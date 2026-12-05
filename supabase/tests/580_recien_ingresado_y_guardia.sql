@@ -1,12 +1,13 @@
 -- Pruebas de 0580–0582 (Ángel, 4 dic): el corte de guardia con el servicio (gemelas de
 -- src/lib/dominio/corte-guardia.ts), «Ingresos nuevos» (la guardia anterior), el contador del censo,
--- la entrega que se cierra hasta el fin del relevo, el jefe que la da por entregada y el jefe que
--- pide la entrega. Dos unidades: la vecina no ve ni toca nada.
+-- la guardia que se debe (desde 0592, hasta las 07:00 siguientes), el jefe que la da por entregada
+-- y el jefe que pide la entrega. Dos unidades: la vecina no ve ni toca nada. La entrega tardía y
+-- cada hora del tramo (09:01, 19:01, 06:59, 07:01) se prueban en 592_entrega_tardia.sql.
 --
 -- Sin depender de la hora del día: la unidad A usa una zona fija (Etc/GMT±N) en la que ahora son
--- las 12:00 (la guardia pasada terminó a las 07:00) y su jefe eligió «Todo el relevo» (hora de
--- corte 19:00); la vecina B, una en la que ahora son las 03:00 (su guardia todavía no termina). Las
--- fechas fijas usan una tercera unidad C en Mérida (hora de corte de fábrica, 19:00 desde 0581).
+-- las 12:00 (la guardia pasada terminó a las 07:00) y su jefe eligió la hora de corte 19:00; la
+-- vecina B, una en la que ahora son las 03:00 (la guardia de ayer se sigue debiendo). Las fechas
+-- fijas usan una tercera unidad C en Mérida (hora de corte de fábrica, 09:00).
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -151,9 +152,16 @@ begin
   assert app.inicio_de_guardia(c, date '2026-12-04') = timestamptz '2026-12-03 22:00Z';
   assert app.recien_ingresado_hasta(c, timestamptz '2026-12-04 08:00Z') = timestamptz '2026-12-05 22:00Z';
   update public.unidades set zona_horaria = 'America/Merida' where id = '00000000-0000-0000-0000-0000000580a3';
-  -- La entrega se sigue cerrando hasta la hora de corte (19:00 de fábrica); a las 19:00 el relevo
-  -- ya es el de la guardia siguiente: nunca dos guardias atrasadas.
-  assert app.limite_entrega(c, date '2026-12-05') = timestamp '2026-12-05 19:00' at time zone m;
+  -- A tiempo hasta la hora de corte (09:00 de fábrica); se sigue debiendo, y se puede entregar como
+  -- tardía, hasta las 07:00 siguientes (0592): nunca dos guardias atrasadas.
+  assert app.limite_entrega(c, date '2026-12-05') = timestamp '2026-12-05 09:00' at time zone m;
+  assert app.fin_de_la_entrega(c, date '2026-12-05') = timestamp '2026-12-06 07:00' at time zone m;
+  assert app.relevo_que_se_debe(c, timestamp '2026-12-05 06:59' at time zone m) = date '2026-12-04';
+  assert app.relevo_que_se_debe(c, timestamp '2026-12-05 07:01' at time zone m) = date '2026-12-05';
+  assert app.relevo_que_se_debe(c, timestamp '2026-12-05 19:01' at time zone m) = date '2026-12-05';
+  assert app.relevo_que_se_debe(c, timestamp '2026-12-06 06:59' at time zone m) = date '2026-12-05';
+  assert app.relevo_que_se_debe(c, timestamp '2026-12-06 07:01' at time zone m) = date '2026-12-06';
+  -- El relevo de siempre (sin deuda) cambia a las 19:00.
   assert (select r.corte from app.relevo_de_entrega(c, timestamp '2026-12-05 18:59' at time zone m) r) = date '2026-12-05';
   assert (select r.corte from app.relevo_de_entrega(c, timestamp '2026-12-05 19:01' at time zone m) r) = date '2026-12-06';
   -- Sin guardias no se reclama a nadie.
@@ -231,7 +239,10 @@ declare e jsonb := app.estado_entrega();
 begin
   assert (e ->> 'atrasada')::boolean and (e ->> 'con_residentes')::boolean, e::text;
   assert (e ->> 'corte_en')::timestamptz < now() and (e ->> 'limite')::timestamptz > now();
-  assert (e ->> 'limite')::timestamptz = (e ->> 'corte_en')::timestamptz + interval '12 hours', 'todo el relevo';
+  assert (e ->> 'limite')::timestamptz = (e ->> 'corte_en')::timestamptz + interval '12 hours', 'corte 19:00';
+  assert (e ->> 'hasta')::timestamptz = (e ->> 'corte_en')::timestamptz + interval '24 hours', 'hasta las 07:00 siguientes';
+  assert (e #>> '{debe,corte}')::date = (e ->> 'corte')::date and (e #>> '{debe,es_la_mia}')::boolean
+     and not (e #>> '{debe,tarde}')::boolean and not (e ->> 'tarde')::boolean, e::text;
   assert (e ->> 'puedo_cerrar')::boolean, 'la guardia la puede entregar todavía';
   assert not (e ->> 'puedo_dar_por_entregada')::boolean, 'el residente no la da por entregada';
   assert e -> 'cerrada' = 'null'::jsonb;
@@ -240,14 +251,16 @@ begin
   assert app.prioritarios() -> 'entrega_pedida' = 'null'::jsonb;
 end $$;
 
--- B: su guardia todavía no termina (03:00): ni atrasada ni se pide.
+-- B: a las 03:00 se sigue debiendo la de ayer (desde sus 07:00 hasta las 07:00 de hoy, 0592): roja
+-- para todos y el jefe la puede cerrar. Aquí solo se lee (abajo se comprueba que nada de A cruza).
 select pg_temp.como('00000000-0000-0000-0000-0000000580f2');
 do $$
 declare e jsonb := app.estado_entrega();
 begin
-  assert not (e ->> 'atrasada')::boolean and not (e ->> 'puedo_dar_por_entregada')::boolean, e::text;
-  assert pg_temp.error_de('select app.fn_pedir_entrega(null, gen_random_uuid())') like 'P0001:%';
-  assert pg_temp.error_de('select app.fn_dar_por_entregada(gen_random_uuid())') like 'P0001:%07:00%';
+  assert (e ->> 'atrasada')::boolean and (e ->> 'puedo_dar_por_entregada')::boolean, e::text;
+  assert (e #>> '{debe,corte}')::date = (select corte from relevos where servicio = '00000000-0000-0000-0000-0000000580b2') - 1,
+    'la de ayer, no la que sigue';
+  assert (e #>> '{debe,tarde}')::boolean, 'pasada su hora de corte, tardía';
 end $$;
 
 -- ── 4. El jefe de A la pide con un toque ───────────────────────────────────────
@@ -318,7 +331,8 @@ begin
   assert app.prioritarios() -> 'entrega_pedida' = 'null'::jsonb;
 end $$;
 -- La regla de los residentes sigue igual y la cuenta del mes la anota como no entregada.
--- Pasada la hora de corte se cierra sola: ni nota roja ni «dar por entregada».
+-- Pasada la hora de corte (09:00) ya no se cierra sola (0592): sigue roja, tardía, y el jefe la
+-- puede cerrar hasta las 07:00 siguientes.
 reset role;
 update public.configuracion_servicio set banderas = '{"censo": {"entrega_hora_corte": "09:00"}}'
  where servicio_id = '00000000-0000-0000-0000-0000000580b2';
@@ -328,9 +342,8 @@ select pg_temp.como('00000000-0000-0000-0000-0000000580f2');
 do $$
 declare e jsonb := app.estado_entrega();
 begin
-  assert not (e ->> 'atrasada')::boolean and (e ->> 'vencida')::boolean, e::text;
-  assert pg_temp.error_de('select app.fn_dar_por_entregada(gen_random_uuid())') like 'P0001: Pasó la hora de corte%';
-  assert pg_temp.error_de('select app.fn_pedir_entrega(null, gen_random_uuid())') like 'P0001:%';
+  assert (e ->> 'atrasada')::boolean and not (e ->> 'vencida')::boolean and (e #>> '{debe,tarde}')::boolean, e::text;
+  assert (e ->> 'puedo_dar_por_entregada')::boolean;
 end $$;
 reset role;
 do $$

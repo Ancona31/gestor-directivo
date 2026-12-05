@@ -20,8 +20,8 @@ const minutosDe = (hhmm: string) => {
 
 /** Hora del corte del relevo (las 07:00 de pared): de ella se cuenta el inicio de la ventana. */
 const HORA_DEL_RELEVO = "07:00";
-/** Sin hora de corte leída: la de fábrica (19:00, todo el relevo; 0581). */
-const CORTE_DE_FABRICA_MIN = 12 * 60;
+/** Sin el fin leído: las 07:00 siguientes, cuando le toca entregar a la que sigue (0592). */
+const FIN_DE_FABRICA_MIN = 24 * 60;
 
 /** De cuándo a cuándo se ve el acceso a la entrega del relevo de ahora (instantes ISO). */
 export interface VentanaEntrega {
@@ -30,29 +30,30 @@ export interface VentanaEntrega {
 }
 
 /**
- * La ventana del acceso a la entrega (punto 3): de las 05:00 (`ENTREGA_HORA_INICIO`) a la hora de
- * corte que configura la jefatura (19:00 de fábrica, todo el relevo), del día del relevo, en la hora del servicio.
+ * La ventana del acceso a la entrega (punto 3): de las 05:00 (`ENTREGA_HORA_INICIO`) del día del
+ * relevo a las 07:00 siguientes, en la hora del servicio. Pasada la hora de corte que configura la
+ * jefatura (09:00 de fábrica) se sigue entregando, como tardía (Ángel, 5 dic; 0592).
  *
  * Se arma con lo que ya calcula la base en la zona de la unidad, sin zona en la app:
  *  - `corteRelevo`: el instante de las 07:00 del relevo (app.guardia_en → relevo.corte);
- *  - `limite`: el instante de la hora de corte de ese día (app.estado_entrega → limite);
+ *  - `fin`: hasta cuándo se cierra (app.estado_entrega → hasta);
  *  - `inicioBase`: el instante de las 05:00 que la base ya exige al cerrar (app.estado_entrega →
  *    inicio, 0330). Si llega, manda: la pantalla abre justo cuando la base deja cerrar.
  * Sin `inicioBase`, el inicio son las 07:00 menos la distancia de pared entre las 05:00 y las 07:00.
  */
 export function ventanaDeEntrega(
   corteRelevo: string | null | undefined,
-  limite: string | null | undefined,
+  finBase: string | null | undefined,
   inicioBase?: string | null,
 ): VentanaEntrega | null {
   const corte = corteRelevo ? Date.parse(corteRelevo) : NaN;
   if (!Number.isFinite(corte)) return null;
   const antes = (minutosDe(HORA_DEL_RELEVO) - minutosDe(ENTREGA_HORA_INICIO)) * MINUTO;
-  const fin = limite ? Date.parse(limite) : NaN;
+  const fin = finBase ? Date.parse(finBase) : NaN;
   const inicio = inicioBase ? Date.parse(inicioBase) : NaN;
   return {
     inicio: new Date(Number.isFinite(inicio) ? inicio : corte - antes).toISOString(),
-    fin: new Date(Number.isFinite(fin) ? fin : corte + CORTE_DE_FABRICA_MIN * MINUTO).toISOString(),
+    fin: new Date(Number.isFinite(fin) ? fin : corte + FIN_DE_FABRICA_MIN * MINUTO).toISOString(),
   };
 }
 
@@ -118,9 +119,11 @@ export function textoPeriodoDelRelevo(corte: string | null | undefined): string 
 // ── Hora de corte a la vista durante la entrega (defecto D7) ────────────────────
 
 export interface CorteDeLaEntrega {
-  /** Ya pasó la hora de corte: la entrega no se puede cerrar. */
+  /** Ya le toca entregar a la guardia siguiente (lo dice la base): la entrega no se puede cerrar. */
   vencida: boolean;
-  /** «Corte 09:00 · quedan 40 min» o «Corte 09:00 · ya pasó». */
+  /** Ya pasó la hora de corte: se puede cerrar todavía, como tardía (0592). */
+  tarde: boolean;
+  /** «Corte 09:00 · quedan 40 min», «Corte 09:00 · ya pasó: tardía» o «Corte 09:00 · ya pasó». */
   texto: string;
 }
 
@@ -136,8 +139,9 @@ export function tiempoRestante(ms: number): string {
 /**
  * La hora de corte y lo que falta, para verlo al entrar y en cada pantalla de la entrega (D7: si el
  * corte pasaba a media entrega, se sabía hasta la revisión final). `limite` es el instante que da
- * la base (app.estado_entrega); `hora`, ese instante como «09:00» en la hora del servicio. Las
- * reglas de quién cierra y hasta cuándo no cambian: esto solo las dice antes.
+ * la base (app.estado_entrega); `hora`, ese instante como «09:00» en la hora del servicio. Pasada
+ * la hora de corte se sigue entregando, como tardía (0592); solo la base dice cuándo ya no
+ * (`vencidaSegunLaBase`: le toca a la guardia siguiente).
  */
 export function corteDeLaEntrega(
   limite: string | null | undefined,
@@ -145,14 +149,20 @@ export function corteDeLaEntrega(
   ahora: number,
   vencidaSegunLaBase = false,
 ): CorteDeLaEntrega | null {
+  if (vencidaSegunLaBase)
+    return {
+      vencida: true,
+      tarde: false,
+      texto: hora ? `Corte ${hora} · ya pasó` : "Corte · ya pasó",
+    };
   const fin = limite ? Date.parse(limite) : NaN;
-  if (!Number.isFinite(fin))
-    return vencidaSegunLaBase ? { vencida: true, texto: "Corte · ya pasó" } : null;
-  const vencida = vencidaSegunLaBase || ahora >= fin;
+  if (!Number.isFinite(fin)) return null;
+  const tarde = ahora >= fin;
   return {
-    vencida,
-    texto: vencida
-      ? `Corte ${hora} · ya pasó`
+    vencida: false,
+    tarde,
+    texto: tarde
+      ? `Corte ${hora} · ya pasó: tardía`
       : `Corte ${hora} · quedan ${tiempoRestante(fin - ahora)}`,
   };
 }

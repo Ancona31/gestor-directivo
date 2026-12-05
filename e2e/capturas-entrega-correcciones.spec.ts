@@ -207,7 +207,7 @@ test("capturas de la entrega (ronda del 2 dic) con la demo", async ({ browser })
   const servicio = psql("select id from public.servicios order by creado_en limit 1");
   // Un residente de la guardia que entrega (la cierra): ve «Entregar guardia».
   const residente =
-    psql(`select p.nombre_completo from app.relevo_de_entrega('${servicio}', now()) r
+    psql(`select p.nombre_completo from app.relevo_para('${servicio}', null, now()) r
       join public.guardia_asignaciones a on a.guardia_id = r.entrega and a.anulado_en is null and a.hasta is null
       join public.personal p on p.id = a.residente_id and p.activo
      order by p.nombre_completo limit 1`);

@@ -489,8 +489,9 @@ function Contenido({
   }, [rol, hoy.generado_en, censo.pacientes, prioritarios]);
   const e = guardiaHoy?.entrega ?? null;
   const papel = miPapelEnLaEntrega(guardiaHoy, miId);
-  // «Cómo va la guardia» se reinicia con la ENTREGA (Ángel, 4 dic; 0581): pasado el corte de las
-  // 07:00 y sin entrega, muestra la guardia pasada (congelada) con la nota; si no, la que va.
+  // «Cómo va la guardia» se reinicia con la ENTREGA (Ángel, 4 y 5 dic; 0581, 0592): mientras se
+  // deba una guardia (de sus 07:00 a las 07:00 siguientes), muestra la pasada (congelada) con la
+  // nota, para todos; si no, la que va.
   const entregaAhora = e ?? estadoEntrega;
   const anterior = hoy.guardia_anterior ?? null;
   const cuadro = cuadroDeLaGuardia(entregaAhora, hoy.generado_en);
@@ -1956,8 +1957,8 @@ function Contenido({
   // «No se entregó» (solo el jefe y la guardia a la que le tocaba): pinta de rojo «Cómo va la
   // guardia» y se dice también adentro.
   const noSeEntrego = mostrarEntrega && entregaEstado.noSeEntrego ? entregaEstado : null;
-  // La guardia pasada que no se ha entregado (0581): su letra y lo que ya lleva la de hoy.
-  const letraPasada = entregaAhora?.entrega?.nombre ?? null;
+  // La guardia pasada que no se ha entregado (0581, 0592): su letra y lo que ya lleva la de hoy.
+  const letraPasada = pasada?.guardia ?? null;
   const bloqueGuardia = (
     <SeccionPlegable
       titulo="Cómo va la guardia"
@@ -1981,7 +1982,9 @@ function Contenido({
             nota={pasada.nota}
             guardia={letraPasada}
             enCurso={hoy.ingresos.total ? plural(hoy.ingresos.total, "ingreso", "ingresos") : null}
-            puedoCerrar={!!entregaAhora?.puedo_cerrar}
+            // «Entregar guardia» solo si lo que ve es la que se debe (la que recibió ya entrega la suya).
+            puedoCerrar={!!entregaAhora?.puedo_cerrar && !!entregaAhora?.debe?.es_la_mia}
+            tarde={pasada.tarde}
             esJefe={rol === "jefe"}
             puedoDarPorEntregada={!!entregaAhora?.puedo_dar_por_entregada}
             pedida={prioritarios.entregaPedida?.nota ?? null}

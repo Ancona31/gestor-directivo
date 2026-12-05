@@ -107,44 +107,54 @@ describe("«Ingresos nuevos»: los del día de guardia anterior", () => {
   });
 });
 
-describe("el cuadro «Cómo va la guardia» se reinicia con la entrega", () => {
-  const e = {
-    corte_en: m("2026-12-05T07:00"),
-    limite: m("2026-12-05T19:00"),
-    cerrada: null,
+describe("el cuadro «Cómo va la guardia» se reinicia con la entrega (Ángel, 4 y 5 dic)", () => {
+  // La guardia A (la del día 4) le debe al día 5 su entrega: de las 07:00 del 5 a las 07:00 del 6.
+  const debe = {
+    corte: "2026-12-05",
+    entrega: { id: "a", nombre: "A" },
+    desde: m("2026-12-05T07:00"),
+    hasta: m("2026-12-06T07:00"),
+    limite: m("2026-12-05T09:00"),
+    tarde: false,
     con_residentes: true,
   };
-
-  it("antes del corte, la guardia que va", () => {
-    expect(cuadroDeLaGuardia(e, m("2026-12-05T06:59"))).toEqual({ muestra: "en_curso" });
+  const pasada = (tarde = false) => ({
+    muestra: "pasada",
+    nota: "sin_entregar",
+    guardia: "A",
+    tarde,
   });
 
-  it("pasado el corte sin entrega: la pasada, con la nota roja", () => {
-    expect(cuadroDeLaGuardia(e, m("2026-12-05T07:00"))).toEqual({
-      muestra: "pasada",
-      nota: "sin_entregar",
-    });
-    expect(cuadroDeLaGuardia(e, m("2026-12-05T16:59"))).toEqual({
-      muestra: "pasada",
-      nota: "sin_entregar",
-    });
-  });
-
-  it("entregada, la nueva con lo acumulado (no en cero)", () => {
-    expect(cuadroDeLaGuardia({ ...e, cerrada: {} }, m("2026-12-05T07:01"))).toEqual({
+  it("sin guardia que se deba, la que va", () => {
+    expect(cuadroDeLaGuardia({ debe: null }, m("2026-12-05T08:00"))).toEqual({
       muestra: "en_curso",
     });
+    expect(cuadroDeLaGuardia({}, m("2026-12-05T08:00"))).toEqual({ muestra: "en_curso" });
   });
 
-  it("al pasar el relevo se cierra sola: nunca dos guardias atrasadas", () => {
-    expect(cuadroDeLaGuardia(e, m("2026-12-05T19:01"))).toEqual({ muestra: "en_curso" });
+  it("pasado el corte sin entrega: la pasada, con la nota roja, todo el día", () => {
+    expect(cuadroDeLaGuardia({ debe }, m("2026-12-05T07:00"))).toEqual(pasada());
+    expect(cuadroDeLaGuardia({ debe: { ...debe, tarde: true } }, m("2026-12-05T09:01"))).toEqual(
+      pasada(true),
+    );
+    // A las 19:01 y a las 06:59 del día siguiente, sigue en rojo (antes se cerraba sola).
+    expect(cuadroDeLaGuardia({ debe: { ...debe, tarde: true } }, m("2026-12-05T19:01"))).toEqual(
+      pasada(true),
+    );
+    expect(cuadroDeLaGuardia({ debe: { ...debe, tarde: true } }, m("2026-12-06T06:59"))).toEqual(
+      pasada(true),
+    );
+  });
+
+  it("a las 07:00 siguientes le toca a la que sigue: nunca dos atrasadas", () => {
+    expect(cuadroDeLaGuardia({ debe }, m("2026-12-06T07:00"))).toEqual({ muestra: "en_curso" });
+    expect(cuadroDeLaGuardia({ debe }, m("2026-12-05T06:59"))).toEqual({ muestra: "en_curso" });
   });
 
   it("sin residentes: la pasada sin nota roja (la cierra el jefe)", () => {
-    expect(cuadroDeLaGuardia({ ...e, con_residentes: false }, m("2026-12-05T09:00"))).toEqual({
-      muestra: "pasada",
-      nota: "manual",
-    });
+    expect(
+      cuadroDeLaGuardia({ debe: { ...debe, con_residentes: false } }, m("2026-12-05T09:00")),
+    ).toEqual({ muestra: "pasada", nota: "manual", guardia: "A", tarde: false });
   });
 
   it("sin lectura de la entrega, la que va", () => {

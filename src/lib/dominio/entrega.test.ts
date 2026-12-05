@@ -73,9 +73,9 @@ describe("ventana del acceso a la entrega (punto 3)", () => {
     expect(ventanaDeEntrega(CORTE_RELEVO, LIMITE_0900, null)?.inicio).toBe(v.inicio);
   });
 
-  it("sin límite leído usa el corte de fábrica; sin relevo no hay ventana", () => {
-    // De fábrica, 19:00 («Todo el relevo», 0581): 12 h después de las 07:00 del corte.
-    expect(ventanaDeEntrega(CORTE_RELEVO, null)?.fin).toBe("2026-12-04T01:00:00.000Z");
+  it("sin el fin leído, hasta las 07:00 siguientes; sin relevo no hay ventana", () => {
+    // Desde 0592 se entrega (tardía, pasada la hora de corte) hasta que le toca a la siguiente.
+    expect(ventanaDeEntrega(CORTE_RELEVO, null)?.fin).toBe("2026-12-04T13:00:00.000Z");
     expect(ventanaDeEntrega(null, LIMITE_0900)).toBeNull();
     expect(entregaAbierta(null, en("2026-12-03T13:00:00Z"))).toBe(false);
   });
@@ -100,6 +100,7 @@ describe("hora de corte a la vista durante la entrega (D7)", () => {
   it("al entrar y en cada pantalla: la hora de corte y cuánto queda", () => {
     expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T14:20:00Z"))).toEqual({
       vencida: false,
+      tarde: false,
       texto: "Corte 09:00 · quedan 40 min",
     });
     expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T12:30:00Z"))?.texto).toBe(
@@ -110,15 +111,22 @@ describe("hora de corte a la vista durante la entrega (D7)", () => {
     );
   });
 
-  it("pasó el corte (en el aparato o según la base): vencida antes de recorrer", () => {
+  it("pasó el corte: todavía se entrega, como tardía (Ángel, 5 dic)", () => {
     expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T15:00:00Z"))).toEqual({
+      vencida: false,
+      tarde: true,
+      texto: "Corte 09:00 · ya pasó: tardía",
+    });
+    expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-04T12:59:00Z"))?.tarde).toBe(true);
+  });
+
+  it("solo la base dice cuándo ya no (le toca a la siguiente)", () => {
+    // El aparato dice 06:30, pero la base ya la da por vencida (el caso de la mesa).
+    expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T12:30:00Z"), true)).toEqual({
       vencida: true,
+      tarde: false,
       texto: "Corte 09:00 · ya pasó",
     });
-    // El aparato dice 06:30, pero la base ya la da por vencida (el caso de la mesa).
-    expect(corteDeLaEntrega(LIMITE_0900, "09:00", t("2026-12-03T12:30:00Z"), true)?.vencida).toBe(
-      true,
-    );
     expect(corteDeLaEntrega(null, "09:00", 0)).toBeNull();
   });
 

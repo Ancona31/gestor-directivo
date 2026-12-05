@@ -517,8 +517,9 @@ export function resumenPendientes(
  * «3 ingresos · 2 de 5 cirugías realizadas»; la cuenta es la letra de la guardia. Rojo si la
  * entrega no se hizo y quien mira la puede ver (el jefe y esa guardia). Con la línea del pase de
  * visita adentro (solo el jefe, p2), «pase 3 de 38 vistos» toma el tercer lugar.
- * `sinEntregar` (Ángel, 4 dic; 0581): pasó el corte de las 07:00 y la guardia pasada no se ha
- * entregado: el cuadro la sigue mostrando y el resumen lo dice en rojo, para todos.
+ * `sinEntregar` (Ángel, 4 y 5 dic; 0581, 0592): pasó el corte de las 07:00 y la guardia pasada no
+ * se ha entregado: el cuadro la sigue mostrando, hasta las 07:00 siguientes, y el resumen lo dice
+ * en rojo, para todos.
  */
 export function resumenGuardia(g: {
   letra: string | null;

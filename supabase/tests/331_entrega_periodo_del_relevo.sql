@@ -6,6 +6,13 @@
 -- (el ingreso «de la entrante», que solo existe de 07:00 a 19:00) se comprueba cuando aplica; la
 -- corrida de scripts/bd-reloj.sh a las 06:30, 07:30 y 08:45 cubre los tres casos.
 begin;
+-- De 05:00 a 07:00 la guardia que recibió ya entrega la suya aunque la anterior deba (0592). Estas
+-- pruebas corren «a cualquier hora» (scripts/bd-reloj.sh): esa franja se fija fuera de su alcance
+-- dentro de esta transacción; la prueba 592_entrega_tardia.sql prueba la de verdad.
+create or replace function app.abre_el_relevo_siguiente(p_servicio uuid, p_dia date) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select 'infinity'::timestamptz
+$$;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -61,7 +68,7 @@ select s.unidad_id, s.id, app.dia_de_guardia(now()) - 1, app.dia_de_guardia(now(
        array[pg_temp.g(s.id, 'A'), pg_temp.g(s.id, 'B')]
   from public.servicios s where s.id::text like '00000000-0000-0000-0000-0000000331b%';
 create temp table relevos as
-  select s.id as servicio, r.* from public.servicios s, app.relevo_de_entrega(s.id, now()) r
+  select s.id as servicio, r.* from public.servicios s, app.relevo_para(s.id, null, now()) r
    where s.id::text like '00000000-0000-0000-0000-0000000331b%';
 -- Cada residente, de la guardia que entrega en su servicio.
 insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)

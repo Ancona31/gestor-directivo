@@ -1,15 +1,22 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { abrirSeccion } from "./apoyo/secciones";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
-import { enLaEntrega, instanteDelRelevo, relojALas, relojEnVentanaEntrega } from "./apoyo/entrega";
+import {
+  enLaEntrega,
+  instanteDelRelevo,
+  relojALas,
+  relojEnVentanaEntrega,
+  ventanaEntregaBD,
+} from "./apoyo/entrega";
 import { pacienteEn } from "./apoyo/salidas";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
  * Ronda de correcciones de Piso del 2 dic (Ángel probó la entrega en la app instalada), contra el
  * Supabase local y con datos ficticios:
- *  - punto 3: el acceso a la entrega solo se ve de las 05:00 a la hora de corte (reloj del
- *    navegador inyectado: nada depende de la hora real);
+ *  - punto 3: el acceso a la entrega solo se ve de las 05:00 a las 07:00 siguientes (0592: pasada
+ *    la hora de corte sigue, como entrega tardía; reloj del navegador inyectado: nada depende de
+ *    la hora real);
  *  - punto 4: en «Preparar para mañana» la casilla ya no se desmarca y vuelve a aparecer;
  *  - puntos 26 a 30: chips de la tarjeta, concentrado de pendientes, «Pendientes: N» en la
  *    revisión final y la franja «Guardia A → Guardia A» que se despliega.
@@ -38,7 +45,7 @@ function corteALas(servicioId: string, hhmm: string) {
          where servicio_id = '${uuid(servicioId)}'`);
 }
 
-test.describe("punto 3: el acceso a la entrega solo de las 05:00 a la hora de corte", () => {
+test.describe("punto 3: el acceso a la entrega de las 05:00 a las 07:00 siguientes", () => {
   test.use({ viewport: { width: 1280, height: 860 } });
 
   for (const [hora, visible] of [
@@ -46,8 +53,10 @@ test.describe("punto 3: el acceso a la entrega solo de las 05:00 a la hora de co
     ["05:00", true],
     ["07:30", true],
     ["08:59", true],
-    ["09:00", false],
-    ["13:00", false],
+    // Pasada la hora de corte la guardia todavía la entrega, como tardía (Ángel, 5 dic; 0592).
+    ["09:00", true],
+    ["13:00", true],
+    ["23:30", true],
   ] as const) {
     test(`a las ${hora} ${visible ? "se ve" : "no se ve"} (corte 09:00): Hoy, barra lateral y ⌘4`, async ({
       page,
@@ -83,7 +92,7 @@ test.describe("punto 3: el acceso a la entrega solo de las 05:00 a la hora de co
     });
   }
 
-  test("con la pantalla abierta, el botón aparece a las 05:00 y se va a la hora de corte", async ({
+  test("con la pantalla abierta, el botón aparece a las 05:00, sigue pasado el corte y se va a las 07:00 siguientes", async ({
     page,
   }) => {
     const s = await sembrarCensoIngreso();
@@ -98,13 +107,20 @@ test.describe("punto 3: el acceso a la entrega solo de las 05:00 a la hora de co
     // Pasan las 05:00: la pantalla se pinta sola en el cambio (temporizador al borde).
     await page.clock.setFixedTime(new Date(cinco + 1_000));
     await expect(boton).toBeVisible({ timeout: 20_000 });
-    // Y a la hora de corte se va.
+    // Pasada la hora de corte sigue (entrega tardía) y a las 07:00 siguientes se va: ya le toca
+    // a la guardia siguiente.
     const corte = instanteDelRelevo(s.servicioId, "09:00");
-    await page.clock.setFixedTime(new Date(corte - 6_000));
+    await page.clock.setFixedTime(new Date(corte + 60_000));
     await page.reload();
     await page.waitForLoadState("networkidle");
     await expect(boton).toBeVisible();
-    await page.clock.setFixedTime(new Date(corte + 1_000));
+    const { fin } = ventanaEntregaBD(s.servicioId);
+    expect(fin - instanteDelRelevo(s.servicioId, "07:00")).toBe(24 * 3600_000);
+    await page.clock.setFixedTime(new Date(fin - 6_000));
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(boton).toBeVisible();
+    await page.clock.setFixedTime(new Date(fin + 1_000));
     await expect(boton).toHaveCount(0, { timeout: 20_000 });
   });
 
@@ -113,7 +129,7 @@ test.describe("punto 3: el acceso a la entrega solo de las 05:00 a la hora de co
     corteALas(s.servicioId, "09:00");
     for (const [hora, visible] of [
       ["06:00", true],
-      ["10:00", false],
+      ["04:00", false],
     ] as const) {
       const ctx = await browser.newContext({
         ...devices["iPhone 15"],

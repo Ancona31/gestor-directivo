@@ -161,3 +161,21 @@ Reportes: `docs/estado/reportes/t1-…`, `t2-impresion.md`, `t3-…`, `t4-…`.
 Pendiente acordado con Ángel: cuando termine de probar y lo pida, vaciar todos los pacientes de staging (se quedan personal, camas, catálogos y configuración), apagar la siembra de la demo y dejar la semilla disponible para volver a sembrar.
 
 Lección: `response.body()` de Playwright llega vacío en el Chromium del CI si la página ya leyó el cuerpo; usar `capturarPdfs` de `e2e/apoyo/impresion.ts`.
+
+## Estado al 5 dic: segunda ronda de correcciones en staging
+
+`develop` en `d92aa8e`, migraciones hasta la 0591, demo corrida 14.
+
+- **PR 45** · Diferir alta (0550), donadores (0551), protocolo en el pase (t5); manejo conjunto, egreso por cambio de servicio e ingreso de otro servicio (t6, 0555–0559).
+- **PR 46** · Impresión en iPad: comparte como el iPhone (`src/componentes/impresion/camino.ts`) (u1).
+- **PR 47** · Pendientes con categoría, interconsulta con servicio y dentro/fuera, solicitud de donación (u2, 0565–0566); «Pendientes de hoy» (u3, 0575).
+- **PR 48** · Recién ingresado, ingresos nuevos, guardia que se reinicia con la entrega (u5, 0580–0582).
+- **PR 49** · Pase de visita en vivo (Realtime por broadcast privado, 0590) y candado contra el doble trabajo (0591) (u4).
+
+Pendiente:
+- Decisión de Ángel sobre el corte de la guardia sin entregar (hoy 19:00; él pidió hasta el relevo siguiente: requiere entrega tardía).
+- Comprobar en el panel de staging la política `en_vivo_servicio_recibe` en `realtime.messages` (si falta: `select app.instalar_en_vivo();`).
+- Pruebas de Ángel: botón azul en Edge, iPad (PWA y Safari), tiempo real con dos dispositivos.
+- Etapa 2 del tiempo real (modo pendientes y «Pendientes de hoy») tras su visto bueno.
+- Vaciado de pacientes de staging cuando lo pida (semilla guardada y apagada).
+- Deuda: `guardia.fecha` con `app.fecha_merida` (0142, 0173, 0230) y horas formateadas con `ZONA_HORARIA` fija (ver reporte u5).

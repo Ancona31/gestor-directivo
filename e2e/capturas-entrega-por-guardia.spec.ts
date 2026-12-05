@@ -21,7 +21,7 @@ const RAIZ = resolve("docs/capturas/f1-entrega-por-guardia");
 const SERVICIO = "5e3d0000-0000-4000-8000-000000000101"; // semilla local (supabase/seed)
 /** Desde 0187 solo la guardia que entrega la cierra: un residente de ella según el relevo de ahora. */
 const residente = () =>
-  psql(`select p.nombre_completo from app.relevo_de_entrega('${SERVICIO}', now()) r
+  psql(`select p.nombre_completo from app.relevo_para('${SERVICIO}', null, now()) r
           join public.guardia_asignaciones a on a.guardia_id = r.entrega and a.anulado_en is null and a.hasta is null
           join public.personal p on p.id = a.residente_id and p.activo
          order by p.nombre_completo limit 1`);

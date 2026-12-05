@@ -412,7 +412,7 @@ test.describe("ficha y censo (D5, D6, D11)", () => {
 });
 
 test.describe("entrega (D7, D13, franja)", () => {
-  test("D7: la hora de corte a la vista al entrar y el aviso en cuanto pasa (reloj fijado)", async ({
+  test("D7: la hora de corte a la vista al entrar y, en cuanto pasa, el aviso de tardía (reloj fijado)", async ({
     browser,
   }) => {
     const s = await sembrarCensoIngreso();
@@ -424,29 +424,42 @@ test.describe("entrega (D7, D13, franja)", () => {
     test.skip(!cierreAbiertoEnBD(s.servicioId), "La base está fuera del horario de la entrega");
     const v = ventanaEntregaBD(s.servicioId);
     const { ctx, page } = await telefono(browser);
-    await page.clock.setFixedTime(new Date(v.fin - 40 * 60_000));
-    await entrarComoResidente(page, s);
-    await page.goto("/hoy/entrega");
-    // Sin portada (2 dic): la hora de corte, a la vista desde la tarjeta del primer paciente.
-    await expect(actual(page).locator("[data-tarjeta-entrega]")).toBeVisible();
-    const corte = embudo(page).getByText(/^Corte \d{2}:\d{2} · quedan 40 min$/);
-    await expect(corte).toBeVisible();
-    await expect(page.locator("[data-aviso-corte]")).toHaveCount(0);
-    await captura(page, "390-D7-entrega-con-corte");
-    // Pasa la hora de corte con la pantalla abierta: se avisa ahí mismo.
-    await page.clock.setFixedTime(new Date(v.fin + 1_000));
-    await expect(page.locator("[data-aviso-corte]")).toBeVisible({ timeout: 30_000 });
+    // La base va con la hora real: si ya pasó la hora de corte, la entrega ya es tardía desde que
+    // se abre (lo dice la base) y solo se prueba esa parte.
+    const aTiempo = v.ahora < v.limite - 60_000;
+    if (aTiempo) {
+      await page.clock.setFixedTime(new Date(v.limite - 40 * 60_000));
+      await entrarComoResidente(page, s);
+      await page.goto("/hoy/entrega");
+      // Sin portada (2 dic): la hora de corte, a la vista desde la tarjeta del primer paciente.
+      await expect(actual(page).locator("[data-tarjeta-entrega]")).toBeVisible();
+      const corte = embudo(page).getByText(/^Corte \d{2}:\d{2} · quedan 40 min$/);
+      await expect(corte).toBeVisible();
+      await expect(page.locator("[data-aviso-corte]")).toHaveCount(0);
+      await captura(page, "390-D7-entrega-con-corte");
+      // Pasa la hora de corte con la pantalla abierta: se avisa ahí mismo que va tardía, pero
+      // todavía se entrega (Ángel, 5 dic; 0592): hasta las 07:00 siguientes.
+      await page.clock.setFixedTime(new Date(v.limite + 1_000));
+    } else {
+      await entrarComoResidente(page, s);
+      await page.goto("/hoy/entrega");
+      await expect(actual(page).locator("[data-tarjeta-entrega]")).toBeVisible();
+    }
+    await expect(page.locator('[data-aviso-corte="tarde"]')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("[data-aviso-corte]")).toContainText("Ya pasó la hora de corte");
-    await expect(embudo(page).getByText(/^Corte \d{2}:\d{2} · ya pasó$/)).toBeVisible();
+    await expect(page.locator("[data-aviso-corte]")).toContainText("queda como tardía");
+    await expect(embudo(page).getByText(/^Corte \d{2}:\d{2} · ya pasó: tardía$/)).toBeVisible();
     await captura(page, "390-D7-entrega-corte-pasado");
-    // Al final no hay botón para cerrarla, y la revisión lo dice.
+    // Al final el botón sigue, y la revisión dice que es tardía.
     for (let i = 0; i < 20; i++) {
       if (await embudo(page).getByRole("button", { name: "Siguiente" }).count()) {
         await actual(page).getByRole("button", { name: "Siguiente" }).first().click();
       } else break;
     }
-    await expect(actual(page).getByText(/^No se entregó: se podía cerrar hasta las/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
+    await expect(
+      actual(page).getByText(/^Entrega tardía: la hora de corte era las \d{2}:\d{2}/),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(1);
     await ctx.close();
   });
 

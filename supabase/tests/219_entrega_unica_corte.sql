@@ -1,11 +1,19 @@
 -- Pruebas de 0219 (decisiones del dueño, 1 dic): una sola entrega por relevo, hora de corte del
--- servicio (19:00 de fábrica desde 0581 —antes 09:00—, único punto de lectura) y, si nadie de la guardia que entrega
--- estuvo, la cierra la guardia que recibe y queda anotado. Dos unidades: la vecina no ve ni toca.
--- Lo relativo a "ahora" se calcula con app.relevo_de_entrega(servicio, now()): pasa a cualquier
--- hora. Para cerrar sin depender de la hora, el corte de los servicios se pone en 19:00 (todo el
--- relevo); «pasó la hora de corte» se prueba al final reemplazando app.limite_entrega dentro de
--- la transacción (su cálculo con fechas fijas se prueba aparte, en §1).
+-- servicio (09:00 de fábrica; 0581 la subió a 19:00 y 0592 la regresó; único punto de lectura) y,
+-- si nadie de la guardia que entrega estuvo, la cierra la guardia que recibe y queda anotado. Dos
+-- unidades: la vecina no ve ni toca. Lo relativo a "ahora" se calcula con
+-- app.relevo_para(servicio, null, now()) (0592: el relevo que se debe): pasa a cualquier hora. Para
+-- no depender de la hora, el corte de los servicios se pone en 19:00; «pasó la hora de corte» y
+-- «le toca a la siguiente» se prueban al final reemplazando app.limite_entrega y
+-- app.fin_de_la_entrega dentro de la transacción (su cálculo con fechas fijas, en §1).
 begin;
+-- De 05:00 a 07:00 la guardia que recibió ya entrega la suya aunque la anterior deba (0592). Estas
+-- pruebas corren «a cualquier hora» (scripts/bd-reloj.sh): esa franja se fija fuera de su alcance
+-- dentro de esta transacción; la prueba 592_entrega_tardia.sql prueba la de verdad.
+create or replace function app.abre_el_relevo_siguiente(p_servicio uuid, p_dia date) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select 'infinity'::timestamptz
+$$;
 -- El cierre se acepta desde las 05:00 del día del relevo (0330). Para cerrar a cualquier hora en
 -- esta prueba, la ventana abre «desde siempre» solo dentro de esta transacción (se deshace con el
 -- rollback); el horario se prueba en 330_entrega_clinica.sql.
@@ -79,7 +87,7 @@ select s.u::uuid, s.id::uuid, app.dia_de_guardia(now()) - 1, app.dia_de_guardia(
   from (values ('00000000-0000-0000-0000-0000000219b1', '00000000-0000-0000-0000-0000000219a1'),
                ('00000000-0000-0000-0000-0000000219b2', '00000000-0000-0000-0000-0000000219a2')) s (id, u);
 create temp table relevos as
-  select s.id as servicio, r.* from public.servicios s, app.relevo_de_entrega(s.id, now()) r
+  select s.id as servicio, r.* from public.servicios s, app.relevo_para(s.id, null, now()) r
    where s.id::text like '00000000-0000-0000-0000-0000000219b%';
 insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
 select p.unidad_id, p.servicio_id, p.id,
@@ -124,23 +132,21 @@ declare
   s constant uuid := '00000000-0000-0000-0000-0000000219b1';
   z text := app.zona_horaria_servicio('00000000-0000-0000-0000-0000000219b1');
 begin
-  -- De fábrica, 19:00 («Todo el relevo», 0581): la guardia no se da por no entregada antes de que
-  -- le toque entregar a la siguiente (Ángel, 4 dic).
-  assert app.hora_corte_entrega(s) = time '19:00', 'de fábrica, 19:00';
-  assert app.config_censo(s) ->> 'entrega_hora_corte' = '19:00';
-  assert app.limite_entrega(s, date '2026-12-02') = (timestamp '2026-12-02 19:00' at time zone z);
-  assert app.limite_entrega(s, date '2027-01-01') = (timestamp '2027-01-01 19:00' at time zone z), 'fin de año';
-  -- Una hora más temprana elegida por el jefe se respeta.
-  update public.configuracion_servicio set banderas = '{"censo": {"entrega_hora_corte": "09:00"}}'
-   where servicio_id = s;
+  -- De fábrica, 09:00 (0592 la regresa: 0581 la había subido a 19:00). Desde 0592 solo dice «a
+  -- tiempo»: después todavía se entrega, como tardía, hasta las 07:00 siguientes.
+  assert app.hora_corte_entrega(s) = time '09:00', 'de fábrica, 09:00';
+  assert app.config_censo(s) ->> 'entrega_hora_corte' = '09:00';
   assert app.limite_entrega(s, date '2026-12-02') = (timestamp '2026-12-02 09:00' at time zone z);
-  -- Un valor guardado fuera de rango no se usa: sigue el de fábrica.
+  assert app.limite_entrega(s, date '2027-01-01') = (timestamp '2027-01-01 09:00' at time zone z), 'fin de año';
+  assert app.fin_de_la_entrega(s, date '2026-12-02') = (timestamp '2026-12-03 07:00' at time zone z);
+  -- Un valor guardado fuera de rango no se usa: sigue 09:00.
   update public.configuracion_servicio set banderas = '{"censo": {"entrega_hora_corte": "05:00"}}'
    where servicio_id = s;
-  assert app.hora_corte_entrega(s) = time '19:00';
+  assert app.hora_corte_entrega(s) = time '09:00';
   update public.configuracion_servicio set banderas = '{}' where servicio_id = s;
-  -- Sin residentes en la guardia: la cierra la que recibe.
-  assert app.guardia_que_cierra(s, pg_temp.g(s, 'D'), date '2026-12-02') = 'recibe';
+  -- Sin residentes en la guardia: la cierra la que recibe. Fecha anterior a toda asignación
+  -- sembrada (que es relativa a «ahora»), para no depender del día en que corre la prueba.
+  assert app.guardia_que_cierra(s, pg_temp.g(s, 'D'), date '2020-01-02') = 'recibe';
 end $$;
 
 set local role authenticated;
@@ -175,7 +181,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000219f2');
 do $$
 begin
-  assert app.config_censo('00000000-0000-0000-0000-0000000219b2') ->> 'entrega_hora_corte' = '19:00', 'la vecina sigue en la de fábrica';
+  assert app.config_censo('00000000-0000-0000-0000-0000000219b2') ->> 'entrega_hora_corte' = '09:00', 'la vecina sigue en 09:00';
   assert app.fn_configurar_corte_entrega('19:00') = '19:00';
 end $$;
 
@@ -236,9 +242,10 @@ end $$;
 reset role;
 do $$
 begin
-  assert pg_temp.error_de($q$insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia,
-    guardia_desde, pacientes, entregada_en) values ('00000000-0000-0000-0000-0000000219a1',
-    '00000000-0000-0000-0000-0000000219b1', gen_random_uuid(), now(), 0, now())$q$) like '23505:%', 'índice único';
+  assert pg_temp.error_de(format($q$insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia,
+    guardia_desde, pacientes, entregada_en, relevo) values ('00000000-0000-0000-0000-0000000219a1',
+    '00000000-0000-0000-0000-0000000219b1', gen_random_uuid(), now(), 0, now(), %L)$q$,
+    (select corte from relevos where servicio = '00000000-0000-0000-0000-0000000219b1'))) like '23505:%', 'índice único';
 end $$;
 
 -- ── 4. La vecina: su relevo, su regla; no ve la de A ───────────────────────────
@@ -268,13 +275,18 @@ begin
   assert (app.estado_entrega() ->> 'puedo_cerrar')::boolean, 'cambio de guardia desde hoy';
 end $$;
 
--- ── 5. Pasó la hora de corte: «No se entregó» y ya no se cierra ────────────────
+-- ── 5. Pasó la hora de corte: todavía se entrega, como tardía (0592) ───────────
 -- El cálculo del límite se probó en §1; aquí se adelanta a "hace un minuto" solo en esta
 -- transacción (se deshace con el rollback).
 reset role;
 create or replace function app.limite_entrega(p_servicio uuid, p_corte date) returns timestamptz
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select now() - interval '1 minute'
+$$;
+-- Y a las 07:00 siguientes le toca a la guardia siguiente: ya no se cierra.
+create or replace function app.fin_de_la_entrega(p_servicio uuid, p_corte date) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select now() - interval '1 second'
 $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000000021904');
@@ -283,14 +295,32 @@ declare e jsonb := app.estado_entrega();
 begin
   assert (e ->> 'vencida')::boolean and not (e ->> 'puedo_cerrar')::boolean, format('vencida: %s', e);
   assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid(), 1)')
-    like 'P0001: La entrega de las 07:00 se podía cerrar hasta las 19:00%[fuera_de_hora]';
+    like 'P0001: Ya le toca entregar a la guardia siguiente%[fuera_de_hora]';
   assert (select count(*) from public.entregas_guardia) = 0;
 end $$;
--- La de A ya cerrada no pasa a «No se entregó».
+reset role;
+create or replace function app.fin_de_la_entrega(p_servicio uuid, p_corte date) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select app.inicio_de_guardia(p_servicio, p_corte + 1)
+$$;
+set local role authenticated;
+do $$
+declare
+  e jsonb := app.estado_entrega();
+  r jsonb;
+begin
+  assert (e ->> 'tarde')::boolean and not (e ->> 'vencida')::boolean and (e ->> 'puedo_cerrar')::boolean,
+    format('tardía: %s', e);
+  r := app.fn_entregar_guardia(gen_random_uuid(), 1);
+  assert (r ->> 'tarde')::boolean, format('entregada tarde: %s', r);
+  assert (select tarde from public.entregas_guardia where id = (r ->> 'id')::uuid);
+end $$;
+-- La de A ya cerrada no se vuelve a reclamar: ni tardía ni vencida.
 select pg_temp.como('00000000-0000-0000-0000-000000021901');
 do $$
 declare e jsonb := app.estado_entrega();
 begin
-  assert not (e ->> 'vencida')::boolean and e -> 'cerrada' ->> 'id' is not null;
+  assert not (e ->> 'vencida')::boolean and not (e ->> 'tarde')::boolean
+     and e -> 'cerrada' ->> 'id' is not null and e -> 'debe' = 'null'::jsonb, e::text;
 end $$;
 rollback;

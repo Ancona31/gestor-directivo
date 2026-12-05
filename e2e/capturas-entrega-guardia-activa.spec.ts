@@ -28,7 +28,7 @@ type Tema = "light" | "dark";
 /** Un residente presente de la guardia que entrega (o la que recibe) según el relevo de ahora. */
 function residenteDe(papel: "entrega" | "recibe"): string {
   return psql(`select p.nombre_completo
-                 from app.relevo_de_entrega('${SERVICIO}', now()) r
+                 from app.relevo_para('${SERVICIO}', null, now()) r
                  join public.guardia_asignaciones a on a.guardia_id = r.${papel} and a.anulado_en is null
                   and a.desde <= app.dia_de_guardia(now()) and (a.hasta is null or a.hasta >= app.dia_de_guardia(now()))
                  join public.personal p on p.id = a.residente_id and p.activo
