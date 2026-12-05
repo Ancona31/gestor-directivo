@@ -186,3 +186,11 @@ Pendiente:
 - La guardia que no entrega sigue en rojo para todos hasta las 07:00 del día siguiente; puede entregar tarde («tardía», cuenta en «Entregas no hechas»); la siguiente guardia acumula en el fondo. La idea del corte a las 19:00 quedó descartada.
 - Preguntas abiertas de u5 (sin respuesta de Ángel): cierre del jefe después del corte ¿cuenta como tardía?; servicio que nunca ha entregado; servicio sin residentes; texto de 05:00 a 07:00.
 - Siguiente migración libre: **0593**.
+
+## Estado al 5 dic (madrugada): tercera ronda y piso vacío
+
+- En staging: PR 51 (Hb posquirúrgica que cierra al capturar + candado de prioritarios al egreso, 0593), PR 52 (aviso de pendientes asignados, 0595), PR 53 (reporte del piso para el jefe, 0596, y acción `vaciar` de la demo).
+- Con este cambio: PIN del jefe (0597) y `accion=vaciar corrida=15`: staging queda sin pacientes (se conservan personal, camas, guardias, catálogos y configuración). La demo ya no se siembra sola; para recargarla, `accion=sembrar` con una corrida nueva.
+- El vaciado no borra los archivos clínicos de Storage (no se usa la clave de servicio en CI): se limpian a mano desde el panel.
+- No hay 0594. Siguiente migración libre: **0598**.
+- Preguntas abiertas de esta ronda: en los reportes `v1`, `v2`, `v4`, `v5`, `v6` de `docs/estado/reportes/`.
