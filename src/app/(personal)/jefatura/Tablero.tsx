@@ -28,6 +28,7 @@ import type { AvisosAcceso as DatosAvisos } from "./datos";
 import type { FallasTablero, ValoracionesTablero } from "./datos-tablero";
 import { duracionCorta } from "@/lib/dominio/censo";
 import { FallaLectura } from "./_componentes/FallaLectura";
+import { ImprimirReporteDelPiso } from "./_componentes/ImprimirReporteDelPiso";
 import { ZonaJefe } from "./_componentes/ZonaJefe";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 
@@ -572,6 +573,10 @@ function BloquePiso({
         <div className="min-w-0 shadow-[inset_0_0.5px_0_var(--color-separador)] lg:shadow-[inset_0.5px_0_0_var(--color-separador)]">
           {tratantes}
         </div>
+      </div>
+      {/* Reporte del piso (Ángel, 5 dic): la hoja para la gestión de camas y las juntas. */}
+      <div className="flex px-4 pt-2.5 pb-3 shadow-[inset_0_0.5px_0_var(--color-separador)] md:justify-end md:px-3.5 md:pt-2 md:pb-2.5">
+        <ImprimirReporteDelPiso />
       </div>
     </section>
   );

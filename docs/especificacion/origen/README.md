@@ -12,6 +12,7 @@ Documentos tal como salieron del chat de planeación (27-nov-2026), con el orige
 - `recien-ingresado-y-guardia.md` (4-dic-2026): la marca «Recién ingresado» (hasta las 07:00 del día de guardia siguiente), «Ingresos nuevos» a la vista en Resumen de piso y el tablero, y «Cómo va la guardia» que se reinicia con la entrega (nota roja, «Dar por entregada» y «Pedir que la entreguen» del jefe, cadena de guardias).
 - `tiempo-real-pase.md` (4-dic-2026, u4): el pase de visita se pone al día solo en todos los aparatos (etapa 1; modo pendientes en la etapa 2) y el candado contra el doble trabajo: lo que otra persona ya cerró se rechaza diciendo quién y cuándo.
 - `hb-posquirurgica-y-prioritarios-al-egreso.md` (5-dic-2026, noche): capturar resultados cierra el pendiente que se recaba y dice qué falta si sigue abierto; con un prioritario del jefe abierto no se sale del censo (salvo defunción), y ningún egreso deja pendientes sin decidir.
+- `reporte-del-piso.md` (5-dic-2026): el reporte del piso que el jefe imprime desde el tablero para la gestión de camas y las juntas de gobierno: una hoja carta vertical, sin nombres (puras camas), con logotipos, en verde institucional (maqueta C, «el tablero», en `maquetas/reporte-del-piso.html`).
 
 No son todavía la fuente única del bloque. Antes de construir cada uno se estandariza con Ángel (como se hizo con el censo) y el resultado queda en `docs/especificacion/<bloque>.md`, que es lo que mandan a seguir los escritores.
 
