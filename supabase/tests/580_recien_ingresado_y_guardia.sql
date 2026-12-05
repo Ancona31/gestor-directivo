@@ -151,6 +151,16 @@ begin
   assert app.dia_de_guardia_de(c, timestamptz '2026-12-04 01:00Z') = date '2026-12-04';
   assert app.inicio_de_guardia(c, date '2026-12-04') = timestamptz '2026-12-03 22:00Z';
   assert app.recien_ingresado_hasta(c, timestamptz '2026-12-04 08:00Z') = timestamptz '2026-12-05 22:00Z';
+  -- El relevo de siempre cambia a las 19:00 de SU zona (adelantada a UTC), sin sesión o con la de
+  -- otro servicio (0600; antes tomaba la de la sesión: Mérida, donde a las 12:00Z son las 06:00).
+  assert (select r.corte from app.relevo_de_entrega(c, timestamptz '2026-12-05 09:59Z') r) = date '2026-12-05';
+  assert (select r.corte from app.relevo_de_entrega(c, timestamptz '2026-12-05 10:01Z') r) = date '2026-12-06',
+    'las 19:01 de Tokio';
+  perform pg_temp.como('00000000-0000-0000-0000-0000000580f1');
+  assert app.servicio_id() = '00000000-0000-0000-0000-0000000580b1';
+  assert (select r.corte from app.relevo_de_entrega(c, timestamptz '2026-12-05 12:00Z') r) = date '2026-12-06',
+    'la zona del servicio, no la de la sesión';
+  perform pg_temp.como(null);
   update public.unidades set zona_horaria = 'America/Merida' where id = '00000000-0000-0000-0000-0000000580a3';
   -- A tiempo hasta la hora de corte (09:00 de fábrica); se sigue debiendo, y se puede entregar como
   -- tardía, hasta las 07:00 siguientes (0592): nunca dos guardias atrasadas.
