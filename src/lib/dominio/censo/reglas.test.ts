@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CONFIG_CENSO_FABRICA } from "./config";
 import {
   alertaTiempoEnEstado,
   alertasLaboratorio,
@@ -10,7 +11,8 @@ import {
   relojMeta,
   inicioRelojMeta,
   requiereTsh,
-  requiereValoraciones,
+  requiereVpo,
+  valoracionesDelProtocolo,
   sugerirHbPosquirurgica,
   protocoloSugerido,
   requiereProtocolo,
@@ -36,10 +38,17 @@ const lab = (valor: number, tomado_en = horasAntes(1)) => ({
 });
 
 describe("valoraciones y TSH", () => {
-  it("más de 45 años o alguna comorbilidad", () => {
-    expect(requiereValoraciones(45, [])).toBe(false);
-    expect(requiereValoraciones(46, [])).toBe(true);
-    expect(requiereValoraciones(20, ["otra"])).toBe(true);
+  it("VPO: más de 45 años o alguna comorbilidad", () => {
+    expect(requiereVpo(45, [])).toBe(false);
+    expect(requiereVpo(46, [])).toBe(true);
+    expect(requiereVpo(20, ["otra"])).toBe(true);
+    expect(requiereVpo(50, [], { ...CONFIG_CENSO_FABRICA, edad_valoracion: 55 })).toBe(false);
+  });
+  it("VPA: todo paciente con protocolo, sin importar edad ni enfermedades (Ángel, 5 dic)", () => {
+    expect(valoracionesDelProtocolo(20, [])).toEqual(["vpa"]);
+    expect(valoracionesDelProtocolo(45, [])).toEqual(["vpa"]);
+    expect(valoracionesDelProtocolo(46, [])).toEqual(["vpo", "vpa"]);
+    expect(valoracionesDelProtocolo(19, ["asma"])).toEqual(["vpo", "vpa"]);
   });
   it("tiroides sin TSH → tomar TSH", () => {
     expect(requiereTsh(["tiroides"], null)).toBe(true);

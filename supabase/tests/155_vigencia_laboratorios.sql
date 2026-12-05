@@ -44,11 +44,16 @@ create or replace function pg_temp.abiertos(estancia uuid, t public.tipo_pendien
 language sql as $$ select count(*)::integer from public.pendientes where estancia_id = estancia and tipo = t and estado = 'abierto' $$;
 create or replace function pg_temp.prog(estancia uuid) returns public.pendientes
 language sql as $$ select * from public.pendientes where estancia_id = estancia and tipo = 'programar_cirugia' and estado = 'abierto' $$;
--- Protocolo completo (joven sin crónicas: sin VPO/VPA) con la toma del día indicado.
+-- Protocolo completo (joven sin crónicas: sin VPO; con la VPA apta, de todos desde 0598) con la
+-- toma del día indicado.
 create or replace function pg_temp.completar(estancia uuid, tomado timestamptz) returns void
 language plpgsql as $$
 declare x record;
 begin
+  if not exists (select from public.valoraciones v
+                  where v.estancia_id = estancia and v.tipo = 'vpa' and v.anulado_en is null) then
+    perform app.fn_capturar_valoracion(estancia, 'vpa', 'apto');
+  end if;
   perform app.fn_capturar_bateria(estancia, tomado, gen_random_uuid(), '{"hb": 12.5, "tp_seg": 12, "plaquetas": 250000}');
   for x in select id from public.pendientes
             where estancia_id = estancia and estado = 'abierto' and tipo in ('ecg', 'rx_lesion', 'rx_torax') loop

@@ -345,6 +345,7 @@ export function EmbudoProtocolo({
         vpa: p.vpa && p.vpa !== "pedir" ? p.vpa : paciente.valoraciones.vpa,
       },
       pendientesAbiertos: abiertos,
+      enProtocolo: true,
     },
     cfg,
   );

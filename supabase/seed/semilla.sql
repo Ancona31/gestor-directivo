@@ -458,12 +458,13 @@ begin
           -- «Apto» va sin texto; si dejó indicaciones, es «Apto con recomendaciones» (0450).
           p_nota => case when 'hipertension' = any (e.comorbilidades) then 'Continuar antihipertensivo hasta la cirugía' end,
           p_clave_idempotencia => pg_temp.semilla_uuid('vpo', p.n));
-        perform app.fn_capturar_valoracion(e.id, 'vpa',
-          case when e.edad_al_ingreso > 75 then 'apto_con_recomendaciones' else 'apto' end::public.resultado_valoracion,
-          app.fecha_merida(e.ingreso_en), p_riesgo => 'ASA II',
-          p_nota => case when e.edad_al_ingreso > 75 then 'Manejo cuidadoso de líquidos; vigilar presión arterial' end,
-          p_clave_idempotencia => pg_temp.semilla_uuid('vpa', p.n));
       end if;
+      -- La VPA, para todos los del protocolo (0598); la VPO, solo con la regla de edad o crónicas.
+      perform app.fn_capturar_valoracion(e.id, 'vpa',
+        case when e.edad_al_ingreso > 75 then 'apto_con_recomendaciones' else 'apto' end::public.resultado_valoracion,
+        app.fecha_merida(e.ingreso_en), p_riesgo => 'ASA II',
+        p_nota => case when e.edad_al_ingreso > 75 then 'Manejo cuidadoso de líquidos; vigilar presión arterial' end,
+        p_clave_idempotencia => pg_temp.semilla_uuid('vpa', p.n));
     end if;
   end loop;
 

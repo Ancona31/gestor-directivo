@@ -28,7 +28,7 @@ export interface ConfigCenso {
   plaquetas_bajas: number;
   /** mg/dL: glucosa por arriba = no operable. */
   glucosa_no_operable: number;
-  /** Años: por arriba (o con comorbilidad) requiere VPO y VPA. */
+  /** Años: por arriba (o con comorbilidad) requiere VPO. La VPA va con todo protocolo (0598). */
   edad_valoracion: number;
   /** ml: sangrado transquirúrgico por arriba sugiere Hb posquirúrgica. */
   sangrado_sugiere_hb_ml: number;

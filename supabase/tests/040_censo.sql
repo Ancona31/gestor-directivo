@@ -179,10 +179,11 @@ begin
   assert (select count(*) from public.pendientes where estancia_id = pg_temp.k('mayor')
             and origen = 'regla' and creado_por is null) = 6, 'de regla, por el sistema';
 
-  -- Joven sin comorbilidades por consulta externa, sin cama: solo protocolo
+  -- Joven sin comorbilidades por consulta externa, sin cama: protocolo y VPA (0598: la VPA, para
+  -- todos; la VPO no).
   r := pg_temp.ingresar('00000000-0000-0000-0000-00000000a002', '1000000002', '1M2000OR', 'consulta_externa');
   perform pg_temp.guardar('joven', (r ->> 'estancia_id')::uuid);
-  assert pg_temp.abiertos('joven') = array['ecg', 'labs_prequirurgicos', 'rx_lesion', 'rx_torax'], pg_temp.abiertos('joven')::text;
+  assert pg_temp.abiertos('joven') = array['ecg', 'labs_prequirurgicos', 'rx_lesion', 'rx_torax', 'vpa'], pg_temp.abiertos('joven')::text;
   assert (pg_temp.est('joven')).cama is null, 'en espera de cama';
 
   -- Joven con tiroides (comorbilidad) por urgencias: valoraciones y tomar TSH
@@ -219,18 +220,22 @@ begin
 end $$;
 update public.estancias set comorbilidades = '{}' where id = pg_temp.k('joven');
 set local role authenticated;
--- (las valoraciones ya pedidas no se borran solas; se cancelan a mano)
+-- (la VPO ya pedida no se borra sola; se cancela a mano. La VPA es de todos: se queda)
 select app.fn_cancelar_pendiente(p.id, 'Sin comorbilidad: error de captura')
-  from public.pendientes p where p.estancia_id = pg_temp.k('joven') and p.tipo in ('vpo', 'vpa');
+  from public.pendientes p where p.estancia_id = pg_temp.k('joven') and p.tipo = 'vpo';
 
--- ── Completar ingreso: joven con labs y protocolo → listo desde el ingreso ─────
+-- ── Completar ingreso: joven con labs, protocolo y VPA apta → listo ────────────
 do $$
 declare r jsonb;
 begin
   r := app.fn_completar_ingreso(pg_temp.k('joven'), p_labs_tomados_en => now(), p_hb => 13.5, p_tp_seg => 12, p_plaquetas => 230000,
                                 p_protocolo => array['ecg', 'rx_lesion', 'rx_torax']);
-  assert r ->> 'estado' = 'listo_para_programar' and r #>> '{semaforo,color}' = 'verde', r::text;
-  assert pg_temp.abiertos('joven') = '{}', 'labs prequirúrgicos cerrados al tener Hb, TP y plaquetas';
+  -- 0598: sin la VPA no queda listo.
+  assert r ->> 'estado' = 'recien_ingresado' and pg_temp.claves('joven') = array['falta_vpa'], r::text;
+  assert pg_temp.abiertos('joven') = array['vpa'], 'labs prequirúrgicos cerrados al tener Hb, TP y plaquetas';
+  perform app.fn_capturar_valoracion(pg_temp.k('joven'), 'vpa', 'apto');
+  assert (pg_temp.est('joven')).estado = 'listo_para_programar' and pg_temp.semaforo('joven') ->> 'color' = 'verde';
+  assert pg_temp.abiertos('joven') = '{}';
   assert (pg_temp.est('joven')).hb_ultima = 13.5;
   -- Repetir no duplica
   r := app.fn_completar_ingreso(pg_temp.k('joven'), p_labs_tomados_en => now(), p_hb => 13.5, p_tp_seg => 12, p_plaquetas => 230000);

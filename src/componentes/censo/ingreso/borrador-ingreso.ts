@@ -32,7 +32,7 @@ export interface ContenidoBorrador {
  * "detalle" opcional pasan al complemento, y un diagnóstico sin código deja el código para después.
  */
 export function datosDeBorrador(dato: DatosEmbudoIngreso): DatosEmbudoIngreso {
-  const d = conBateria(dato);
+  const d = conValoracionesEnEstudios(conBateria(dato));
   const viejo = d as DatosEmbudoIngreso & {
     dxDetalle?: string;
     dx: (Omit<NonNullable<DatosEmbudoIngreso["dx"]>, "cie10"> & { cie10: string | null }) | null;
@@ -47,6 +47,26 @@ export function datosDeBorrador(dato: DatosEmbudoIngreso): DatosEmbudoIngreso {
       typeof viejo.complemento === "string"
         ? viejo.complemento
         : [libre, dxDetalle?.trim()].filter(Boolean).join(" · "),
+  };
+}
+
+/**
+ * Borradores de antes de 0598: «¿Ya tiene valoraciones?» (valModo) desaparece; la valoración con
+ * resultado pasa a su casilla de «¿Qué estudios ya tiene?» (sin casilla nacería pendiente).
+ */
+function conValoracionesEnEstudios(d: DatosEmbudoIngreso): DatosEmbudoIngreso {
+  const viejo = d as DatosEmbudoIngreso & { valModo?: "pedir" | "capt" | null };
+  if (viejo.valModo === undefined) return d;
+  const { valModo, ...resto } = viejo;
+  const capt = valModo === "capt";
+  const estudios = [...(resto.estudios ?? [])];
+  for (const k of ["vpo", "vpa"] as const)
+    if (capt && resto[k] && !estudios.includes(k)) estudios.push(k);
+  return {
+    ...resto,
+    estudios: resto.estudios === null && estudios.length === 0 ? null : estudios,
+    vpo: capt ? resto.vpo : null,
+    vpa: capt ? resto.vpa : null,
   };
 }
 

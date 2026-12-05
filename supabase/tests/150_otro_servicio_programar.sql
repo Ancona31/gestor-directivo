@@ -252,11 +252,16 @@ begin
 end $$;
 
 -- ── 4. "Programar cirugía" ─────────────────────────────────────────────────────
--- Protocolo completo (joven sin crónicas: sin VPO/VPA): labs, ECG, Rx de la lesión y tele.
+-- Protocolo completo (joven sin crónicas: sin VPO; la VPA, de todos desde 0598): labs, ECG, Rx de
+-- la lesión, tele y VPA apta.
 create or replace function pg_temp.completar(estancia uuid, tomado timestamptz default now()) returns void
 language plpgsql as $$
 declare x record;
 begin
+  if not exists (select from public.valoraciones v
+                  where v.estancia_id = estancia and v.tipo = 'vpa' and v.anulado_en is null) then
+    perform app.fn_capturar_valoracion(estancia, 'vpa', 'apto');
+  end if;
   perform app.fn_capturar_laboratorios(estancia, 12.5, 12, 250000, null, null, tomado);
   for x in select id from public.pendientes
             where estancia_id = estancia and estado = 'abierto'
