@@ -103,6 +103,11 @@ export function HojaCierre({
     p: PendienteDeHoja,
     mensaje: string,
     deshacer: boolean | { valoracionId: string },
+    /**
+     * Se guardó pero el pendiente sigue abierto (VPO/VPA «no apto»: hay que revalorar, Ángel 3
+     * dic): qué sigue. La tarjeta no se quita y el aviso no va en verde (0593).
+     */
+    sigue?: string,
   ) => void;
   alReimprimir: (p: PendienteDeHoja) => void;
   /**
@@ -152,6 +157,9 @@ export function HojaCierre({
         p,
         `${tipo.toUpperCase()}: ${r === "apto" ? "apto" : r === "no_apto" ? "no apto" : "apto con recomendaciones"}`,
         { valoracionId: g.valor.valoracionId },
+        r === "no_apto"
+          ? `La ${tipo.toUpperCase()} sigue pendiente: hay que revalorar cuando esté en condiciones`
+          : undefined,
       );
     });
   }

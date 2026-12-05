@@ -94,6 +94,8 @@ export interface CerradoDelDia {
   cerradoEn: string;
   estado: "resuelto" | "cancelado";
   egreso: boolean;
+  /** Cómo salió del censo (0593): la defunción y el retiro por error lo cierran solos. */
+  egresoTipo: string | null;
   cerradoPor: PersonaBreve | null;
   primeraToma: string | null;
 }
@@ -247,6 +249,7 @@ function cerrado(x: unknown): CerradoDelDia | null {
     cerradoEn,
     estado: o.estado === "resuelto" ? "resuelto" : "cancelado",
     egreso: o.egreso === true,
+    egresoTipo: txt(o.egreso_tipo),
     cerradoPor: persona(o.cerrado_por),
     primeraToma: txt(o.primera_toma),
   };
@@ -466,10 +469,17 @@ export function estadoParaJefe(
   };
 }
 
-/** «Hecho por R2 Ku en 42 min» / «Egresó sin resolverse». */
+/**
+ * «Hecho por R2 Ku en 42 min» / «Egresó sin resolverse». Con un prioritario abierto solo se sale
+ * por defunción o retiro por error (0593), y ahí se cierra solo: se dice cuál.
+ */
 export function textoCerrado(c: CerradoDelDia): string {
-  if (c.estado === "cancelado")
-    return c.egreso ? "Egresó sin resolverse" : "Se canceló sin resolverse";
+  if (c.estado === "cancelado") {
+    if (!c.egreso) return "Se canceló sin resolverse";
+    if (c.egresoTipo === "defuncion") return "Ya no aplica: falleció";
+    if (c.egresoTipo === "registro_invalido") return "Ya no aplica: registro retirado";
+    return "Egresó sin resolverse";
+  }
   const por = c.cerradoPor ? ` por ${corto(c.cerradoPor)}` : "";
   return `Hecho${por} en ${duracion(c.marcadaEn, c.cerradoEn)}`;
 }

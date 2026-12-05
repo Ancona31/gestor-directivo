@@ -400,6 +400,8 @@ export function ProveedorPiso({
     estancia_id: string;
     ingreso_en: string;
     paciente: { nombre: string };
+    /** El pendiente que se recaba (0593): la base cierra ESE con lo suyo. */
+    pendiente: { id: string; tipo: TipoPendiente; texto: string };
   } | null>(null);
   const [diferir, setDiferir] = useState<PreguntaDiferir | null>(null);
   const preguntarSiDifiere = useCallback((p: PacienteParaDiferir, pendienteId?: string) => {
@@ -545,6 +547,7 @@ export function ProveedorPiso({
             estancia_id: de.estanciaId,
             ingreso_en: de.ingresoEn ?? new Date(0).toISOString(),
             paciente: { nombre: de.paciente ?? "" },
+            pendiente: { id: pendienteId, tipo: de.tipo, texto },
           });
           return;
         }
@@ -885,9 +888,9 @@ export function ProveedorPiso({
               paciente: p.paciente,
             });
         }}
-        alCerrado={(p, mensaje, deshacer) => {
+        alCerrado={(p, mensaje, deshacer, sigue) => {
           setCierre(null);
-          setOcultos((s) => new Set(s).add(p.pendienteId));
+          if (!sigue) setOcultos((s) => new Set(s).add(p.pendienteId));
           const texto = [mensaje, p.paciente].filter(Boolean).join(" · ");
           // VPO, VPA, ECG y rayos X: «Foto» del resultado a la mano (opcional, como antes).
           const tipoFoto = pendienteConFoto(p.tipo) ? p.tipo : null;
@@ -909,10 +912,10 @@ export function ProveedorPiso({
             avisarConDeshacer("Listo", texto, p.pendienteId, "cheque", conFoto);
           else if (deshacer)
             mostrar({
-              titulo: "Listo",
-              mensaje: texto,
-              icono: "cheque",
-              tono: "verde",
+              titulo: sigue ? "Guardada; sigue pendiente" : "Listo",
+              mensaje: sigue ? `${texto}. ${sigue}.` : texto,
+              icono: sigue ? "reloj" : "cheque",
+              tono: sigue ? "naranja" : "verde",
               accionIcono: conFoto,
               accion: {
                 etiqueta: "Deshacer",
@@ -1001,9 +1004,14 @@ export function ProveedorPiso({
         <CapturarLabs
           abierto
           p={labs}
+          pendiente={labs.pendiente}
           sugerencias={[]}
           alCerrar={() => setLabs(null)}
-          alGuardar={() => iniciar(() => router.refresh())}
+          alGuardar={(cerrado) => {
+            // Solo se va de la lista si la base lo cerró; si sigue abierto, sigue a la vista.
+            if (cerrado) setOcultos((s) => new Set(s).add(labs.pendiente.id));
+            iniciar(() => router.refresh());
+          }}
         />
       ) : null}
       <HojaDiferirAlta pregunta={diferir} alCerrar={() => setDiferir(null)} />

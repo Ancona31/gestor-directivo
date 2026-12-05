@@ -59,7 +59,8 @@ language plpgsql as $egr$
 declare r public.estancias;
 begin
   perform app.fn_egresar_censo(estancia, tipo,
-    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end,
+    p_pendientes => 'no_aplican');  -- 0593: ningún egreso deja pendientes sin decidir
   select * into r from public.estancias where id = estancia;
   return r;
 end $egr$;
@@ -142,7 +143,11 @@ reset role;
 do $$
 declare c auditoria.cambios;
 begin
-  c := pg_temp.ultimo('public.estancias', pg_temp.k('estancia'));
+  -- 0593: el egreso decide los pendientes y deshacerlo los reabre, lo que recalcula el estado
+  -- después: se busca el cambio del egreso, no el último.
+  select * into c from auditoria.cambios
+   where tabla = 'public.estancias' and registro_id = pg_temp.k('estancia') and 'egreso_en' = any (campos)
+   order by id desc limit 1;
   assert c.campos = array['egreso_capturado_en', 'egreso_en', 'egreso_medio', 'egreso_registrado_por', 'egreso_tipo'], 'deshacer: ' || c.campos::text;
   assert c.antes ->> 'egreso_tipo' = 'alta' and c.despues -> 'egreso_tipo' = 'null'::jsonb;
   assert c.personal_declarado_id = '00000000-0000-0000-0000-0000000000c3' and c.ambito = 'personal';

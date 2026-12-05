@@ -23,6 +23,8 @@ import {
   pasosCama,
   pasosDestino,
   pasosEgreso,
+  pendientesDelEgreso,
+  TIPOS_EGRESO_INICIAL,
   AHORA_EGRESO,
   diasDelEgreso,
   horaDelDia,
@@ -614,5 +616,30 @@ describe("actualizar hoy a quien ya puede irse (0422)", () => {
       "Regresa a «en evolución»",
     );
     expect(u.ayuda).toContain("Alta demorada");
+  });
+});
+
+describe("prioritarios del jefe al egreso (0593; Ángel, 5 dic)", () => {
+  const c: ContextoEgreso = {
+    estado: "en_evolucion",
+    ambulanciaSugerida: false,
+    diagnostico: "Fractura",
+    pendientes: [
+      { id: "p1", texto: "Llamar a trabajo social", prioritario: true },
+      { id: "p2", texto: "Curación" },
+    ],
+  };
+  it("la defunción no pregunta el prioritario (la base lo cierra sola); los demás egresos sí lo ven", () => {
+    expect(ids([...pendientesDelEgreso({ tipo: "defuncion" }, c)])).toEqual(["p2"]);
+    expect(ids([...pendientesDelEgreso({ tipo: "alta" }, c)])).toEqual(["p1", "p2"]);
+    const plan = planEgreso({ tipo: "defuncion", hora: AHORA_EGRESO, pend: "no_aplican" }, c);
+    expect(plan.pendientes).toBe("no_aplican");
+  });
+  it("defunción se abre ya elegida desde el aviso «No puede salir del censo»", () => {
+    expect(TIPOS_EGRESO_INICIAL).toContain("defuncion");
+    expect(egresoPrecargado("en_evolucion", "defuncion")).toEqual({
+      tipo: "defuncion",
+      hora: AHORA_EGRESO,
+    });
   });
 });

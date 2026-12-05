@@ -779,6 +779,11 @@ export interface PendienteParaEgreso {
   texto: string;
   /** Del protocolo prequirúrgico: si se va sin operarse, se cierra solo (no se pregunta). */
   protocolo?: boolean;
+  /**
+   * Prioritario del jefe (0380): bloquea todo egreso salvo la defunción, que lo cierra sola
+   * («ya no aplica (defunción)») y avisa al jefe; no se pregunta (0593).
+   */
+  prioritario?: boolean;
 }
 
 export interface ContextoEgreso {
@@ -808,12 +813,16 @@ export interface ContextoEgreso {
   servicioInicial?: string | null;
 }
 
-/** Tipos de egreso que se abren ya elegidos desde otra acción. */
-export type TipoEgresoInicial = "alta_voluntaria" | "traslado" | "cambio_servicio";
+/**
+ * Tipos de egreso que se abren ya elegidos desde otra acción. Defunción: desde el aviso «No puede
+ * salir del censo» de un prioritario abierto (0593), el único egreso que no espera.
+ */
+export type TipoEgresoInicial = "alta_voluntaria" | "traslado" | "cambio_servicio" | "defuncion";
 export const TIPOS_EGRESO_INICIAL: readonly TipoEgresoInicial[] = [
   "alta_voluntaria",
   "traslado",
   "cambio_servicio",
+  "defuncion",
 ];
 
 /**
@@ -827,9 +836,18 @@ export function sinCirugiaDelEgreso(a: Respuestas, c: ContextoEgreso): MotivoSin
   return null;
 }
 
-/** Pendientes que pregunta el egreso: sin los del protocolo si se cierran por «sin operarse». */
-function pendientesDelEgreso(a: Respuestas, c: ContextoEgreso): readonly PendienteParaEgreso[] {
-  return sinCirugiaDelEgreso(a, c) ? c.pendientes.filter((p) => !p.protocolo) : c.pendientes;
+/**
+ * Pendientes que pregunta el egreso: sin los del protocolo si se cierran por «sin operarse», y sin
+ * los prioritarios en la defunción (la base los cierra sola, 0593).
+ */
+export function pendientesDelEgreso(
+  a: Respuestas,
+  c: ContextoEgreso,
+): readonly PendienteParaEgreso[] {
+  const sinProtocolo = sinCirugiaDelEgreso(a, c);
+  return c.pendientes.filter(
+    (p) => !(sinProtocolo && p.protocolo) && !(a.tipo === "defuncion" && p.prioritario),
+  );
 }
 
 /** Hora del egreso: «Ahora» por omisión (no se pregunta; se corrige desde el resumen). */
@@ -1281,8 +1299,9 @@ export function pasosEgreso(
         pendientes.length === 1
           ? "Tiene 1 pendiente abierto"
           : `Tiene ${pendientes.length} pendientes abiertos`,
-      // Ángel, 4 dic: cualquier camino al egreso dice que todavía tiene pendientes y los muestra.
-      // El egreso siempre se puede (defunción, traslado, alta voluntaria): aquí se cierran.
+      // Ángel, 4 dic: cualquier camino al egreso dice que todavía tiene pendientes y los muestra;
+      // aquí se cierran. 5 dic (0593): con un prioritario del jefe abierto solo sale por
+      // defunción, y ningún egreso deja pendientes sin decidir (la base lo rechaza).
       ayuda: `${TODAVIA_PENDIENTES}: ${pendientes.map((x) => x.texto).join(" · ")}. Antes de egresar, ¿qué pasa con ellos?`,
       resumen: "Pendientes abiertos",
       opciones: [
