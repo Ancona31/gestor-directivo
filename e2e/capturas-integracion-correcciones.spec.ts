@@ -178,7 +178,7 @@ for (const ancho of ANCHOS) {
   test(`entrega de guardia con la demo · ${ancho}`, async ({ browser }) => {
     const servicio = servicioDemo();
     const residente =
-      psql(`select p.nombre_completo from app.relevo_de_entrega('${servicio}', now()) r
+      psql(`select p.nombre_completo from app.relevo_para('${servicio}', null, now()) r
         join public.guardia_asignaciones a on a.guardia_id = r.entrega and a.anulado_en is null and a.hasta is null
         join public.personal p on p.id = a.residente_id and p.activo
        order by p.nombre_completo limit 1`);

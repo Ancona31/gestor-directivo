@@ -189,13 +189,18 @@ begin
   assert r ->> 'mes' = to_char(hoy, 'YYYY-MM');
   -- Lo mismo que la cuenta interna en ese rango (lo que haya del mes en esta prueba).
   reset role;
-  select coalesce(jsonb_agg(jsonb_build_object('id', x.guardia_id, 'nombre', x.nombre, 'no_hechas', x.no_hechas)
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.guardia_id, 'nombre', x.nombre, 'no_hechas', x.no_hechas,
+                                               'tardias', x.tardias)
                             order by x.nombre), '[]')
     into esperado from app.entregas_no_hechas('00000000-0000-0000-0000-0000000222b1', (r ->> 'desde')::date, hoy) x;
   set local role authenticated;
   assert r -> 'guardias' = esperado, format('%s ≠ %s', r, esperado);
   assert (r ->> 'total')::integer = (select coalesce(sum((g ->> 'no_hechas')::integer), 0)
                                        from jsonb_array_elements(r -> 'guardias') g);
+  -- Las tardías (0592) son parte de las no hechas.
+  assert (r ->> 'tardias')::integer = (select coalesce(sum((g ->> 'tardias')::integer), 0)
+                                         from jsonb_array_elements(r -> 'guardias') g)
+     and (r ->> 'tardias')::integer <= (r ->> 'total')::integer;
   -- Solo guardias de su servicio.
   assert not exists (select from jsonb_array_elements(r -> 'guardias') g
                       where (g ->> 'id')::uuid not in (select id from public.guardias));

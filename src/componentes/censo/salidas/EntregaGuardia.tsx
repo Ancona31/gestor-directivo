@@ -136,10 +136,11 @@ export function EntregaGuardia({
 }) {
   const router = useRouter();
   const yaCerrada = estado?.cerrada ?? null;
-  // El horario (0330): de las 05:00 a la hora de corte. La base lo exige al cerrar; aquí, con el
-  // reloj del aparato (como el acceso, punto 3), también se quita el botón al salir de él.
+  // El horario (0330, 0592): de las 05:00 a las 07:00 siguientes (pasada la hora de corte, como
+  // tardía). La base lo exige al cerrar; aquí, con el reloj del aparato (como el acceso, punto 3),
+  // también se quita el botón al salir de él.
   const inicioVentana = estado?.inicio ?? null;
-  const finVentana = estado?.limite ?? null;
+  const finVentana = estado?.hasta ?? estado?.limite ?? null;
   const ventana = useMemo(
     () => (inicioVentana && finVentana ? { inicio: inicioVentana, fin: finVentana } : null),
     [inicioVentana, finVentana],
@@ -217,8 +218,8 @@ export function EntregaGuardia({
     window.addEventListener("pagehide", alIrse);
     return () => window.removeEventListener("pagehide", alIrse);
   }, [cerrada, flujo.actual, primero]);
-  // A las 19:00 el relevo pasa a ser el de la mañana siguiente: la pantalla se pone al día sola
-  // (y si alguien toca antes de que llegue, la base lo rechaza y también se pone al día).
+  // El relevo de quien mira cambia solo (19:00, 05:00 o 07:00 siguientes, 0592): la pantalla se
+  // pone al día sola (y si alguien toca antes, la base lo rechaza y también se pone al día).
   const vigenteHasta = relevo?.vigenteHasta;
   useEffect(() => {
     if (!vigenteHasta) return;
@@ -229,12 +230,13 @@ export function EntregaGuardia({
   }, [vigenteHasta, router]);
   // D7: la hora de corte y lo que falta, a la vista desde la primera pantalla. El reloj es el del
   // aparato (como el acceso, punto 3); lo que diga la base (vencida) manda. Al pasar el corte con
-  // la pantalla abierta, se avisa en ese momento y se piden datos frescos (el botón se va).
+  // la pantalla abierta, se avisa en ese momento que la entrega va tardía (0592: el botón se queda).
   const limite = estado?.limite ?? null;
   const horaCorte = limite ? fechaHoraCorta(limite).slice(-5) : "";
   const [reloj, setReloj] = useState<number | null>(null);
-  const [vencioAqui, setVencioAqui] = useState(false);
-  const vigilarCorte = !!relevo && !!estado && !yaCerrada && !estado.vencida && !!limite;
+  const [tardeAqui, setTardeAqui] = useState(false);
+  const vigilarCorte =
+    !!relevo && !!estado && !yaCerrada && !estado.vencida && !estado.tarde && !!limite;
   useEffect(() => {
     if (!vigilarCorte || !limite) return;
     const fin = Date.parse(limite);
@@ -242,7 +244,7 @@ export function EntregaGuardia({
       const t = Date.now();
       setReloj(t);
       if (t >= fin) {
-        setVencioAqui(true);
+        setTardeAqui(true);
         router.refresh();
         return true;
       }
@@ -278,16 +280,22 @@ export function EntregaGuardia({
       })} · ${acuseDe(ultima)}`
     : "Aún no se ha entregado ninguna guardia.";
   const avisoHorario = corte?.vencida ? (
-    <div className="mb-3" data-aviso-corte="">
+    <div className="mb-3" data-aviso-corte="vencida">
+      <Aviso tono="atencion" titulo="Ya le toca entregar a la guardia siguiente" anunciar="urgente">
+        Esta entrega quedó como no entregada: puedes recorrerla para leerla.
+      </Aviso>
+    </div>
+  ) : corte?.tarde && puedeCerrar ? (
+    <div className="mb-3" data-aviso-corte="tarde">
       <Aviso tono="atencion" titulo={`Ya pasó la hora de corte (${horaCorte})`} anunciar="urgente">
-        Esta entrega ya no se puede cerrar: puedes recorrerla para leerla.
+        Todavía puedes entregarla: queda como tardía y cuenta como entrega no hecha.
       </Aviso>
     </div>
   ) : antesDeHora ? (
     <div className="mb-3" data-aviso-fuera-de-horario="">
       <Aviso tono="info" titulo="Fuera del horario de la entrega">
-        Se entrega de las 05:00 a las {horaCorte || "19:00"}; mientras, aquí solo se lee.{" "}
-        <span data-historial-entrega="">{historial}</span>
+        Se entrega desde las 05:00 (a tiempo, hasta las {horaCorte || "09:00"}); mientras, aquí solo
+        se lee. <span data-historial-entrega="">{historial}</span>
       </Aviso>
     </div>
   ) : null;
@@ -538,14 +546,18 @@ export function EntregaGuardia({
               en: yaCerrada.entregada_en,
             },
           )}${yaCerrada.cerro_quien_recibe ? " · la cerró quien recibía" : ""}`
-        : estado?.vencida || vencioAqui
-          ? `No se entregó: se podía cerrar hasta las ${horaCorte || "19:00"} · le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
+        : estado?.vencida
+          ? `No se entregó: le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
           : antesDeHora
-            ? `Se entrega de las 05:00 a las ${horaCorte || "19:00"} · la cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`
+            ? `Se entrega desde las 05:00, a tiempo hasta las ${horaCorte || "09:00"} · la cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`
             : puedeCerrar
-              ? cierraRecibe
-                ? `Nadie de la Guardia ${relevo.entrega.guardia} estuvo: la cierra la Guardia ${relevo.recibe.guardia} y queda anotado · ${pacientes}`
-                : `Entrega toda la guardia${horaCorte ? `, hasta las ${horaCorte}` : ""} · ${pacientes}`
+              ? `${
+                  cierraRecibe
+                    ? `Nadie de la Guardia ${relevo.entrega.guardia} estuvo: la cierra la Guardia ${relevo.recibe.guardia} y queda anotado`
+                    : corte?.tarde || tardeAqui
+                      ? `Entrega tardía: la hora de corte era las ${horaCorte}`
+                      : `Entrega toda la guardia${horaCorte ? `, a tiempo hasta las ${horaCorte}` : ""}`
+                } · ${pacientes}`
               : `La cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`;
     contenido = (
       <div className="flex flex-col">
@@ -657,12 +669,12 @@ export function EntregaGuardia({
     );
     posicion = { texto: "Revisión final", textoFaltan: "", fraccion: 1 };
   }
-  // D7: «Corte 09:00 · quedan 40 min» arriba a la derecha, discreto, en cada pantalla de quien la
-  // cierra; y si el corte ya pasó o aún no es hora, el aviso en la primera pantalla.
+  // D7: «Corte 09:00 · quedan 40 min» («ya pasó: tardía») arriba a la derecha, discreto, en cada
+  // pantalla de quien la cierra; y si el corte ya pasó o aún no es hora, el aviso en la primera.
   if (flujo.actual !== RESUMEN && corte && (puedeCerrar || corte.vencida))
     posicion = { ...posicion, textoFaltan: corte.texto };
   const enLaPrimera = flujo.actual === primero && flujo.actual !== RESUMEN;
-  if (enLaPrimera || (flujo.actual !== RESUMEN && vencioAqui))
+  if (enLaPrimera || (flujo.actual !== RESUMEN && tardeAqui))
     contenido = (
       <>
         {enLaPrimera && yaCerrada ? tarjetaAcuse : null}

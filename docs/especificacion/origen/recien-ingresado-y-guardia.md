@@ -73,8 +73,9 @@ ingresos debe pasar lo mismo.
   pasada y tiene que aparecer una nota roja que diga “No se ha entregado guardia, entregar guardia
   para actualizar”. Evidentemente los nuevos ingresos, los nuevos pendientes ya van contando en el
   contador de la nueva guardia.»
-- [Aceptada] La nota dice «No se ha entregado la guardia · entregar guardia para actualizar» y la
-  ven **todos** (antes el «no se entregó» solo lo veían el jefe y la guardia a la que le tocaba).
+- [Aceptada] La nota dice «No se ha entregado la guardia A · entregar guardia para actualizar» (con
+  la letra de la guardia que la debe; 5 dic) y la ven **todos** (antes el «no se entregó» solo lo
+  veían el jefe y la guardia a la que le tocaba).
   Por debajo, la guardia nueva ya acumula desde las 07:00; la nota lo dice («La de hoy ya lleva…»).
 - [Aceptada] Al entregarse, el cuadro pasa a la guardia nueva con lo acumulado desde las 07:00 (no en
   cero).
@@ -94,12 +95,27 @@ ingresos debe pasar lo mismo.
   la de A se cierra sola, queda anotada como «no entregada» en el historial y la B entrega a la C
   con normalidad: «la guardia B no tiene la culpa de que la A no haya entregado». Nunca se acumulan
   dos guardias atrasadas en el cuadro.
-  - [Claude] Para que «se cierra sola» ocurra justo cuando a la B le toca entregar, la hora de corte
-    **de fábrica** pasa de 09:00 a 19:00 («Todo el relevo», que ya era una de las opciones del jefe):
-    a las 19:00 el relevo ya es el de la guardia siguiente. Lo que no se entregó para entonces lo
-    cuenta el historial de «no entregadas» (0222), que ahora también cuenta las que cerró el jefe.
-    Si el jefe eligió una hora más temprana (08, 09, 10 o 12), se respeta: a esa hora la guardia
-    pasa a «no se entregó» y el cuadro pasa a la nueva. Ver preguntas abiertas.
+  - [Descartado] (5 dic) Subir la hora de corte de fábrica a 19:00 para que «se cierra sola» ocurra a
+    las 19:00. Ángel lo corrigió (abajo): la hora de corte vuelve a las 09:00 con sus opciones de
+    siempre y solo dice qué es «a tiempo».
+- [Ángel] (5 dic, la regla que manda) «si los residentes de una guardia no entregan, permanezca en
+  rojo en todas las aplicaciones de todos los usuarios: la guardia no ha entregado. Para que todo el
+  día se esté viendo que la guardia no entregó. Para que lo vea el jefe. Pero eso no quiere decir
+  que los pendientes de la guardia B no estén en background: ellos siguen avanzando. Cuando por fin
+  los de la guardia A se dignen a entregar, entonces aparece la pantalla de la guardia B.»
+  - [Aceptada] **Entrega tardía.** La hora de corte (de fábrica 09:00; 08, 09, 10, 12 o todo el
+    relevo) solo marca hasta cuándo es «a tiempo». Pasada, la guardia A todavía entrega, hasta las
+    07:00 del día siguiente; queda como «entregada tarde» (`entregas_guardia.tarde`) y cuenta en
+    «Entregas no hechas», marcada como tardía (0592).
+  - [Aceptada] **La guardia que se debe manda todo el tramo**, también de 19:00 a 07:00: la entrega
+    de los residentes, «Dar por entregada» y «Pedir que la entreguen» apuntan a la A
+    (`app.relevo_que_se_debe`, `app.relevo_para`). Desde las 05:00 del día siguiente la B ya puede
+    entregar su propio relevo: la A no la bloquea («la guardia B no tiene la culpa»).
+  - [Aceptada] **La nota roja para todos los roles**: «No se ha entregado la guardia A · entregar
+    guardia para actualizar», en «Cómo va la guardia» (plegado y abierto) y en el tablero del jefe.
+    El cuadro sigue congelado en la A y por debajo la B acumula; al entregar la A aparece la B.
+  - [Aceptada] **A las 07:00 del día siguiente** la A queda «no entregada» (cuenta en el historial) y
+    el cuadro pasa a la B. Nunca hay dos guardias atrasadas.
 - [Aceptada] **Servicio sin residentes o sin guardias configuradas**: no se reclama la entrega a
   nadie ni hay nota roja; sale una nota gris («Guardia sin entregar · la cierra el jefe») y el jefe
   la cierra con el mismo toque, que queda registrado.
@@ -110,8 +126,7 @@ ingresos debe pasar lo mismo.
 - [No se habló] El 3 de diciembre se pidió que «Recién ingresado» pasara a «Completar protocolo»
   tras 12 h. Con la marca nueva, el estado guardado se muestra siempre como «Completar protocolo» y
   la marca dura hasta las 07:00 del día de guardia siguiente. ¿Está bien retirar la regla de 12 h?
-- [No se habló] Si el jefe eligió una hora de corte más temprana que 19:00, la guardia queda «no
-  entregada» a esa hora y el cuadro pasa a la nueva sin nota. ¿Se queda así o la hora de corte debe
-  dejar de existir como opción?
-- [No se habló] En un servicio sin residentes, el cuadro se queda en la guardia pasada hasta que el
-  jefe la cierra (o hasta las 19:00). ¿Está bien?
+- [No se habló] En un servicio sin residentes, el cuadro se queda en la guardia pasada (nota gris)
+  hasta que el jefe la cierra o hasta las 07:00 siguientes. ¿Está bien?
+- [No se habló] Si el jefe da por entregada una guardia pasada la hora de corte, queda como cerrada
+  por el jefe (cuenta como no hecha por eso), no además como «tardía». ¿Está bien?

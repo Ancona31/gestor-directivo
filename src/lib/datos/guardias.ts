@@ -1,6 +1,7 @@
 import { errorCenso } from "./censo/errores";
 import type { ClienteSupabase } from "./cookies";
 import { ventanaDeEntrega, type VentanaEntrega } from "@/lib/dominio/entrega";
+import type { GuardiaQueSeDebe } from "@/lib/dominio/corte-guardia";
 
 /**
  * Lectura de la guardia del momento (app.guardia_en, 0174) con la sesión de quien consulta:
@@ -45,6 +46,8 @@ export interface EntregaRegistrada {
   relevo?: string | null;
   /** 'jefe': la dio por entregada el jefe (0581); 'guardia' o ausente: la cerró la guardia. */
   cierre?: "guardia" | "jefe";
+  /** La guardia la entregó pasada la hora de corte (0592): cuenta como no hecha, como tardía. */
+  tarde?: boolean;
 }
 
 /** El acuse «Recibido» de una entrega (0330). */
@@ -55,10 +58,11 @@ export interface AcuseEntrega {
 }
 
 /**
- * La entrega del relevo de ahora (app.estado_entrega, 0187, 0219): qué guardia la cierra, si quien
- * consulta puede cerrarla (misma regla que app.fn_entregar_guardia) y, si ya se cerró, cómo. Una
- * sola por relevo; se puede cerrar hasta la hora de corte (19:00 de fábrica, todo el relevo) y después queda «No
- * se entregó».
+ * La entrega del relevo de quien consulta (app.estado_entrega, 0187, 0219, 0592): qué guardia la
+ * cierra, si quien consulta puede cerrarla (misma regla que app.fn_entregar_guardia) y, si ya se
+ * cerró, cómo. Una sola por relevo; a tiempo hasta la hora de corte (09:00 de fábrica), tardía
+ * hasta las 07:00 siguientes (`hasta`) y después queda «No se entregó». `debe`: la guardia que se
+ * debe ahora, para todos (la nota roja y el cuadro congelado).
  */
 export interface EstadoEntrega {
   /** Día del corte de las 07:00 del relevo (AAAA-MM-DD). */
@@ -67,11 +71,15 @@ export interface EstadoEntrega {
   recibe: { id: string; nombre: string } | null;
   /** Desde cuándo se puede cerrar: las 05:00 del día del corte en la hora del servicio (0330). */
   inicio?: string | null;
-  /** Instante límite para cerrarla (la hora de corte del servicio en el día del corte). */
+  /** La hora de corte del servicio en el día del corte: hasta ahí, «a tiempo». */
   limite?: string | null;
+  /** Hasta cuándo se puede cerrar: las 07:00 siguientes, cuando le toca a la que sigue (0592). */
+  hasta?: string | null;
   /** Todavía no son las 05:00: no se cierra (0330, también en la base). */
   antes_de_hora?: boolean;
-  /** Pasó la hora de corte sin cerrarla: «No se entregó». */
+  /** Pasó la hora de corte sin cerrarla: todavía se entrega, como tardía (0592). */
+  tarde?: boolean;
+  /** Pasaron las 07:00 siguientes sin cerrarla: «No se entregó». */
   vencida?: boolean;
   /** Qué guardia la cierra: la que entrega o, si nadie de ella estuvo, la que recibe. */
   cierra?: "entrega" | "recibe" | null;
@@ -80,8 +88,10 @@ export interface EstadoEntrega {
   puedo_recibir?: boolean;
   /** Las 07:00 del corte (0581): desde ahí, sin entrega, la guardia está atrasada. */
   corte_en?: string | null;
-  /** Pasaron las 07:00 del corte sin entrega y antes de la hora de corte (0581). */
+  /** Se debe una guardia (0581, 0592): la misma condición que `debe`. */
   atrasada?: boolean;
+  /** La guardia que se debe ahora, la vea quien la vea (0592); null si no se debe ninguna. */
+  debe?: GuardiaQueSeDebe | null;
   /** Guardias y residentes en el relevo: corre el flujo completo (nota roja). Sin ellos, manual. */
   con_residentes?: boolean;
   /** El jefe puede darla por entregada (0581). */
@@ -106,8 +116,8 @@ export async function leerGuardiaEn(
 }
 
 /**
- * La guardia del momento y la ventana del acceso a la entrega (de las 05:00 a la hora de corte,
- * punto 3 de la ronda del 2 dic) con las mismas dos lecturas. La ventana existe aunque el servicio
+ * La guardia del momento y la ventana del acceso a la entrega (de las 05:00 a las 07:00 siguientes,
+ * punto 3 de la ronda del 2 dic y 0592) con las mismas dos lecturas. La ventana existe aunque el servicio
  * aún no tenga rotación: la entrega se puede recorrer igual. Si falla la lectura, null: el acceso
  * no se muestra.
  */
@@ -130,7 +140,7 @@ export async function leerGuardiaYVentana(
   if (guardia.error || !guardia.data) return { guardia: null, ventana: null };
   const g = guardia.data as unknown as Omit<GuardiaEn, "entrega">;
   const e = estado.error || !estado.data ? null : (estado.data as unknown as EstadoEntrega);
-  const ventana = e ? ventanaDeEntrega(g.relevo?.corte, e.limite, e.inicio) : null;
+  const ventana = e ? ventanaDeEntrega(g.relevo?.corte, e.hasta ?? e.limite, e.inicio) : null;
   if (!g.configurada) return { guardia: null, ventana, estado: e };
   return { guardia: { ...g, entrega: e }, ventana, estado: e };
 }
@@ -149,12 +159,30 @@ export interface EquipoDelRelevo {
 export interface RelevoDeLaEntrega {
   entrega: EquipoDelRelevo;
   recibe: EquipoDelRelevo;
-  /** Instante en que este relevo deja de ser el de ahora (las 19:00 del día del corte). */
+  /**
+   * Próximo instante en que el relevo de quien mira puede cambiar solo (las 19:00 del corte, las
+   * 05:00 o las 07:00 siguientes): la pantalla se pone al día sola.
+   */
   vigenteHasta: string;
 }
 
 /**
- * El relevo que muestra la entrega (el de las 07:00 más cercano, de app.guardia_en). null si el
+ * Cuándo puede cambiar solo el relevo de quien mira (0592): a las 19:00 del corte (el relevo de
+ * siempre pasa al siguiente), a las 05:00 siguientes (la que recibió ya entrega la suya) o a las
+ * 07:00 siguientes (la que se debía queda no entregada). El primero que no ha pasado. Entregar o
+ * que el jefe la cierre también lo cambian, pero eso refresca la pantalla por su cuenta.
+ */
+function proximoCambio(corte: string, instante: string): string {
+  const c = Date.parse(corte);
+  const t = Date.parse(instante);
+  const h = 3_600_000;
+  const siguiente = [12 * h, 22 * h, 24 * h].map((x) => c + x).find((x) => !(x <= t));
+  return new Date(siguiente ?? c + 24 * h).toISOString();
+}
+
+/**
+ * El relevo que muestra la entrega (el de quien mira, de app.guardia_en: el que se debe o, sin
+ * deuda, el de las 07:00 más cercano). null si el
  * servicio no tiene rotación o le falta la guardia de alguno de los dos días (p. ej. la rotación
  * arranca hoy): la entrega no inventa equipos y no se puede cerrar. Lo que se registra lo vuelve
  * a decidir la base al cerrar (app.fn_entregar_guardia), con la misma regla.
@@ -174,14 +202,13 @@ export function relevoDeLaEntrega(g: GuardiaEn | null): RelevoDeLaEntrega | null
   return {
     entrega: equipo({ ...e, guardia: e.guardia }),
     recibe: equipo({ ...r, guardia: r.guardia }),
-    // El corte de las 07:00 más cercano rige de 19:00 a 19:00: deja de regir 12 h después.
-    vigenteHasta: new Date(Date.parse(g.relevo.corte) + 12 * 3_600_000).toISOString(),
+    vigenteHasta: proximoCambio(g.relevo.corte, g.instante),
   };
 }
 
 /**
- * Solo el jefe: hasta qué hora la guardia saliente puede cerrar la entrega de las 07:00 (0219;
- * 07:15 a 19:00, de fábrica 09:00). Devuelve la vigente ("HH:MM").
+ * Solo el jefe: hasta qué hora la entrega de las 07:00 es «a tiempo» (0219; 07:15 a 19:00, de
+ * fábrica 09:00; después todavía se entrega, como tardía, 0592). Devuelve la vigente ("HH:MM").
  */
 export async function configurarCorteEntrega(
   cliente: ClienteSupabase,
@@ -205,7 +232,7 @@ export async function leerUltimaEntrega(
   const { data, error } = await cliente
     .from("entregas_guardia")
     .select(
-      "id, entregada_en, pacientes, relevo, guardia_entrega_id, guardia_recibe_id, cerro_quien_recibe",
+      "id, entregada_en, pacientes, relevo, guardia_entrega_id, guardia_recibe_id, cerro_quien_recibe, cierre, tarde",
     )
     .order("entregada_en", { ascending: false })
     .limit(1);
@@ -248,6 +275,8 @@ export async function leerUltimaEntrega(
     guardia_recibe: guardia(e.guardia_recibe_id),
     cerro_quien_recibe: e.cerro_quien_recibe,
     relevo: e.relevo,
+    cierre: e.cierre === "jefe" ? "jefe" : "guardia",
+    tarde: e.tarde,
     recibida,
   };
 }

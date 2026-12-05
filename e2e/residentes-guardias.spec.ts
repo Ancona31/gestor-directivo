@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { diaDeGuardia, diaDelRelevo, diasEntre, sumarDias } from "../src/lib/dominio/guardias";
+import { diaDeGuardia, sumarDias } from "../src/lib/dominio/guardias";
 import {
   crearEnlacePersona,
   crearEnlacePiso,
@@ -41,11 +41,16 @@ async function conDosGuardias() {
   return { j, residenteB };
 }
 
-/** Qué guardia recibe en el relevo más cercano (mismo cálculo que app.guardia_en). */
-function guardiaQueRecibe(): "A" | "B" {
-  const ahora = new Date();
-  const arranque = sumarDias(diaDeGuardia(ahora), -12);
-  return diasEntre(arranque, diaDelRelevo(ahora)) % 2 === 0 ? "A" : "B";
+/**
+ * Qué guardia recibe en el relevo de ahora, según la base (0592: el que se debe; sin entrega, el
+ * de hoy hasta las 07:00 siguientes).
+ */
+function guardiaQueRecibe(servicioId: string): "A" | "B" {
+  if (!/^[0-9a-f-]{36}$/.test(servicioId)) throw new Error("id inválido");
+  const g = psql(`select g.nombre from app.guardia_del_dia('${servicioId}',
+                    (select r.corte from app.relevo_para('${servicioId}', null, now()) r)) g`);
+  if (g !== "A" && g !== "B") throw new Error(`guardia inesperada: ${g}`);
+  return g;
 }
 
 test.describe("escritorio", () => {
@@ -172,11 +177,11 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
-  // La base solo acepta el cierre de las 05:00 al corte (0330): de noche no se puede cerrar.
+  // La base solo acepta el cierre de las 05:00 a las 07:00 siguientes (0330, 0592).
   test.skip(!cierreAbiertoEnBD(j.servicioId), "La base está fuera del horario de la entrega");
-  // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+  // El acceso a la entrega solo se ve de las 05:00 a las 07:00 siguientes (2 dic, punto 3; 0592).
   await relojEnVentanaEntrega(page, j.servicioId);
-  const recibe = guardiaQueRecibe();
+  const recibe = guardiaQueRecibe(j.servicioId);
   const entrega = recibe === "A" ? "B" : "A";
   const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
   // Solo la guardia que entrega la cierra (0187): entra un residente de ella.
@@ -199,8 +204,13 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   toques += await e.hastaElFinal();
   // Lo decide la rotación: la que entrega y la que recibe, con su gente como dato.
   await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
-  // Con la hora de corte del servicio (0219; en las pruebas, todo el relevo: 19:00).
-  await expect(e.actual.getByText(/^Entrega toda la guardia, hasta las 19:00 · /)).toBeVisible();
+  // Con la hora de corte del servicio (0219; en las pruebas, todo el relevo: 19:00). La base va
+  // con la hora real: pasada la hora de corte, la entrega todavía se cierra, como tardía (0592).
+  await expect(
+    e.actual.getByText(
+      /^(Entrega toda la guardia, a tiempo hasta las 19:00|Entrega tardía: la hora de corte era las 19:00) · /,
+    ),
+  ).toBeVisible();
   const deA = e.actual.locator("[data-guardia='A'] [data-integrante]");
   const deB = e.actual.locator("[data-guardia='B'] [data-integrante]");
   await expect(deA).toHaveText([/R2\s*Residente E2E/]);
@@ -294,9 +304,9 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
-  // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+  // El acceso a la entrega solo se ve de las 05:00 a las 07:00 siguientes (2 dic, punto 3; 0592).
   await relojEnVentanaEntrega(page, j.servicioId);
-  const recibe = guardiaQueRecibe();
+  const recibe = guardiaQueRecibe(j.servicioId);
   const entrega = recibe === "A" ? "B" : "A";
   const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
   const e = embudoEntrega(page);
@@ -304,13 +314,13 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
     await e.hastaElFinal();
     await expect(e.pregunta).toHaveText(`Guardia ${entrega} entrega a Guardia ${recibe}`);
     // Lo que dice depende de la ventana de cierre que la base calcula con SU hora (no la del
-    // navegador): de las 05:00 al corte, «La cierra la Guardia X · …»; fuera (p. ej. pasadas las
-    // 19:00, cuando el relevo más cercano ya es el de mañana), la base marca «antes de hora» y la
-    // entrega dice «Se entrega de las 05:00 a las HH:MM · la cierra la Guardia X · …». Se afirma
+    // navegador): de las 05:00 a las 07:00 siguientes, «La cierra la Guardia X · …»; fuera, la
+    // base marca «antes de hora» y la entrega dice «Se entrega desde las 05:00, a tiempo hasta las
+    // HH:MM · la cierra la Guardia X · …». Se afirma
     // el texto del estado que la base reporta en este momento: igual de estricto a cualquier hora.
     const texto = cierreAbiertoEnBD(j.servicioId)
       ? `^La cierra la Guardia ${entrega} · `
-      : `^Se entrega de las 05:00 a las \\d{2}:\\d{2} · la cierra la Guardia ${entrega} · `;
+      : `^Se entrega desde las 05:00, a tiempo hasta las \\d{2}:\\d{2} · la cierra la Guardia ${entrega} · `;
     await expect(e.actual.getByText(new RegExp(texto))).toBeVisible();
     await expect(e.actual.locator("[data-equipo]")).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
@@ -331,7 +341,7 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
   const deB = await idDe(j.servicioId, deLaQueRecibe);
   expect(
     psql(`select app.es_de_la_guardia(s.id, '${deB}', r.entrega, app.dia_de_guardia(now()))
-            from public.servicios s, app.relevo_de_entrega(s.id, now()) r where s.id = '${j.servicioId}'`),
+            from public.servicios s, app.relevo_para(s.id, null, now()) r where s.id = '${j.servicioId}'`),
   ).toBe("f");
 
   await page.context().clearCookies();
@@ -366,14 +376,15 @@ test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya 
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
-  const recibe = guardiaQueRecibe();
+  const recibe = guardiaQueRecibe(j.servicioId);
   const entrega = recibe === "A" ? "B" : "A";
   const quienCierra = entrega === "A" ? j.residente : residenteB;
   // Alguien de la guardia ya la cerró en este relevo (la fila la completa el disparador: guardias
   // y día del relevo, como al cerrarla con el botón).
   psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde,
-                                             entrega_por, pacientes, entregada_en)
-        select s.unidad_id, s.id, gen_random_uuid(), app.guardia_desde(), p.id, 0, now()
+                                             entrega_por, pacientes, entregada_en, relevo)
+        select s.unidad_id, s.id, gen_random_uuid(), app.guardia_desde(), p.id, 0, now(),
+               (select r.corte from app.relevo_para(s.id, p.id, now()) r)
           from public.servicios s join public.personal p on p.servicio_id = s.id
          where s.id = '${j.servicioId}' and p.nombre_completo = '${quienCierra}'`);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
@@ -402,14 +413,15 @@ test("«Recibido» desde la tarjeta «Ahora» de Hoy: un toque, sin abrir la ent
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
-  const recibe = guardiaQueRecibe();
+  const recibe = guardiaQueRecibe(j.servicioId);
   const entrega = recibe === "A" ? "B" : "A";
   const quienCierra = entrega === "A" ? j.residente : residenteB;
   const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
   // Ya cerrada por la guardia que entrega (como en la prueba anterior, sin depender de la hora).
   psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde,
-                                             entrega_por, pacientes, entregada_en)
-        select s.unidad_id, s.id, gen_random_uuid(), app.guardia_desde(), p.id, 0, now()
+                                             entrega_por, pacientes, entregada_en, relevo)
+        select s.unidad_id, s.id, gen_random_uuid(), app.guardia_desde(), p.id, 0, now(),
+               (select r.corte from app.relevo_para(s.id, p.id, now()) r)
           from public.servicios s join public.personal p on p.servicio_id = s.id
          where s.id = '${j.servicioId}' and p.nombre_completo = '${quienCierra}'`);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
@@ -454,7 +466,7 @@ test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y q
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
-  const recibe = guardiaQueRecibe();
+  const recibe = guardiaQueRecibe(j.servicioId);
   const entrega = recibe === "A" ? "B" : "A";
   const deLaQueEntrega = entrega === "A" ? j.residente : residenteB;
   const deLaQueRecibe = recibe === "A" ? j.residente : residenteB;
@@ -464,7 +476,7 @@ test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y q
   psql(`insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
         select s.unidad_id, s.id, p.id, 'vacaciones', r.corte - 3, r.corte + 3
           from public.servicios s join public.personal p on p.servicio_id = s.id,
-               app.relevo_de_entrega(s.id, now()) r
+               app.relevo_para(s.id, null, now()) r
          where s.id = '${j.servicioId}' and p.nombre_completo = '${deLaQueEntrega}'`);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
   await expect(page).toHaveURL(/\/hoy$/);
@@ -539,11 +551,11 @@ test("arranque en Argus: «arrancan hoy con la Guardia B» en dos toques, y ese 
     ),
   ).toBe("A");
 
-  // Ese mismo día la entrega se cierra (de las 05:00 al corte, 0330; antes de las 19:00 la cierra
-  // la A; después, la B, ya de madrugada).
+  // Ese mismo día la entrega se cierra (de las 05:00 a las 07:00 siguientes; pasada la hora de
+  // corte, como tardía: 0592). Hasta que la A entregue, la debe ella, también de noche.
   test.skip(!cierreAbiertoEnBD(j.servicioId), "La base está fuera del horario de la entrega");
-  const tarde = new Date().getTime() >= Date.parse(`${diaDeGuardia(new Date())}T19:00:00-06:00`);
-  const quien = tarde ? residenteB : j.residente;
+  const recibe = guardiaQueRecibe(j.servicioId);
+  const quien = recibe === "B" ? j.residente : residenteB;
   await page.context().clearCookies();
   await relojEnVentanaEntrega(page, j.servicioId);
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quien)}`);
@@ -552,7 +564,7 @@ test("arranque en Argus: «arrancan hoy con la Guardia B» en dos toques, y ese 
   const e = embudoEntrega(page);
   await e.hastaElFinal();
   await expect(e.pregunta).toHaveText(
-    tarde ? "Guardia B entrega a Guardia A" : "Guardia A entrega a Guardia B",
+    recibe === "B" ? "Guardia A entrega a Guardia B" : "Guardia B entrega a Guardia A",
   );
   await e.actual.getByRole("button", { name: "Entregar guardia" }).click();
   await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText(

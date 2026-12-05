@@ -396,9 +396,9 @@ test("entrega de guardia: una tarjeta por paciente (sin portadas), ‹ regresa y
     estado: "listo_para_alta",
     ingresoEn: enLaEntrega(s.servicioId, 10),
   });
-  // La base solo acepta el cierre de las 05:00 al corte (0330): de noche no se puede cerrar.
+  // La base solo acepta el cierre de las 05:00 a las 07:00 siguientes (0330, 0592).
   test.skip(!cierreAbiertoEnBD(s.servicioId), "La base está fuera del horario de la entrega");
-  // El acceso a la entrega solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+  // El acceso a la entrega solo se ve de las 05:00 a las 07:00 siguientes (2 dic, punto 3; 0592).
   await relojEnVentanaEntrega(page, s.servicioId);
   await entrar(page, s);
   await page.goto("/hoy");

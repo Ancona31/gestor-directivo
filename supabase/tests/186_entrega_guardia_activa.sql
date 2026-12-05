@@ -12,9 +12,16 @@
 --  · app.estado_entrega() dice lo mismo que la función de cierre (puedo_cerrar) y si ya se cerró.
 --  · cierre_fuera_del_relevo ya no puede ser verdadero en filas nuevas.
 --  · Dos unidades: cada una con su relevo y sus entregas; nada cruza.
--- Lo relativo a "ahora" se calcula con app.relevo_de_entrega(servicio, now()): pasa a cualquier
--- hora (scripts/bd-reloj.sh).
+-- Lo relativo a "ahora" se calcula con app.relevo_para(servicio, null, now()) (0592: el relevo que
+-- se debe, el mismo que ven el jefe y la base): pasa a cualquier hora (scripts/bd-reloj.sh).
 begin;
+-- De 05:00 a 07:00 la guardia que recibió ya entrega la suya aunque la anterior deba (0592). Estas
+-- pruebas corren «a cualquier hora» (scripts/bd-reloj.sh): esa franja se fija fuera de su alcance
+-- dentro de esta transacción; la prueba 592_entrega_tardia.sql prueba la de verdad.
+create or replace function app.abre_el_relevo_siguiente(p_servicio uuid, p_dia date) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select 'infinity'::timestamptz
+$$;
 -- El cierre se acepta desde las 05:00 del día del relevo (0330). Para cerrar a cualquier hora en
 -- esta prueba, la ventana abre «desde siempre» solo dentro de esta transacción (se deshace con el
 -- rollback); el horario se prueba en 330_entrega_clinica.sql.
@@ -100,7 +107,7 @@ update public.residentes set rotante = true, fin_rotacion = app.dia_de_guardia(n
  where personal_id = '00000000-0000-0000-0000-0000000186c3';
 -- Rotante vencido: su rotación terminó antes del día de guardia que se entrega (el anterior al
 -- corte de las 07:00; 0220 mide la pertenencia en ese día).
-update public.residentes set rotante = true, fin_rotacion = app.dia_de_guardia(now() + interval '12 hours') - 2
+update public.residentes set rotante = true, fin_rotacion = app.dia_de_guardia(now()) - 2
  where personal_id = '00000000-0000-0000-0000-0000000186c7';
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
   ('00000000-0000-0000-0000-0000000186c8', '00000000-0000-0000-0000-0000000186a1', '00000000-0000-0000-0000-0000000186b1', '99018601');
@@ -188,7 +195,7 @@ end $$;
 -- Asignaciones en S1 según el relevo de ahora: c1, c2 (ausente hoy) y c3 (rotante vigente) en la
 -- que entrega; c4 en la que recibe; c5 en otra; c6 sin guardia; c7 (rotante vencido) en la que
 -- entrega. La vecina en la que entrega allá (S4 con ancla hoy y la A).
-create temp table relevo_s1 as select * from app.relevo_de_entrega('00000000-0000-0000-0000-0000000186b1', now());
+create temp table relevo_s1 as select * from app.relevo_para('00000000-0000-0000-0000-0000000186b1', null, now());
 insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
 select '00000000-0000-0000-0000-0000000186a1', '00000000-0000-0000-0000-0000000186b1', x.r::uuid, x.g,
        app.dia_de_guardia(now()) - 30
@@ -212,7 +219,7 @@ select '00000000-0000-0000-0000-0000000186a2', '00000000-0000-0000-0000-00000001
 insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
 select '00000000-0000-0000-0000-0000000186a2', '00000000-0000-0000-0000-0000000186b4', '00000000-0000-0000-0000-0000000186e1',
        r.entrega, app.dia_de_guardia(now()) - 30
-  from app.relevo_de_entrega('00000000-0000-0000-0000-0000000186b4', now()) r;
+  from app.relevo_para('00000000-0000-0000-0000-0000000186b4', null, now()) r;
 
 -- La pertenencia (la misma regla que usan el cierre y app.estado_entrega).
 do $$
@@ -408,7 +415,7 @@ select app.fn_guardias_iniciar(array['A', 'B', 'C']);
 insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
 select '00000000-0000-0000-0000-0000000186a1', '00000000-0000-0000-0000-0000000186b3', '00000000-0000-0000-0000-0000000186d1',
        r.entrega, app.dia_de_guardia(now()) - 1
-  from app.relevo_de_entrega('00000000-0000-0000-0000-0000000186b3', now()) r;
+  from app.relevo_para('00000000-0000-0000-0000-0000000186b3', null, now()) r;
 do $$
 declare s constant uuid := '00000000-0000-0000-0000-0000000186b3';
 begin

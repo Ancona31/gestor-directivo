@@ -43,7 +43,7 @@ async function programarDe(estanciaId: string) {
 
 /** Cirugía programada para el día del corte de la entrega (lo que hará Quirófano). */
 function programarParaElCorte(s: ServicioCenso, estanciaId: string) {
-  psql(`with c as (select corte from app.relevo_de_entrega('${uuid(s.servicioId)}', now())),
+  psql(`with c as (select corte from app.relevo_para('${uuid(s.servicioId)}', null, now())),
              x as (
                insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
                                             diagnostico_cie10, procedimiento_planeado_texto)

@@ -271,18 +271,21 @@ insert into public.guardia_rotaciones (unidad_id, servicio_id, desde, orden) val
 insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
 select '00000000-0000-0000-0000-0000000093a1', '00000000-0000-0000-0000-0000000093b1',
        '00000000-0000-0000-0000-0000000093c2', r.entrega, app.dia_de_guardia(now()) - 30
-  from app.relevo_de_entrega('00000000-0000-0000-0000-0000000093b1', now()) r;
+  from app.relevo_para('00000000-0000-0000-0000-0000000093b1', null, now()) r;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000093d1');
 do $$
 declare r jsonb; e public.entregas_guardia; clave uuid := gen_random_uuid();
+  -- El periodo de la guardia que se entrega, leído antes de entregarla (ya entregada, de 05:00 a
+  -- 07:00 el periodo es el del relevo siguiente: 0592).
+  v_desde timestamptz := (select desde from app.periodo_de_la_entrega());
 begin
   r := app.fn_entregar_guardia(clave, 7, '{"ingresos": 2, "altas": 5}');
   select * into e from public.entregas_guardia where id = (r ->> 'id')::uuid;
   assert e.entrega_por = '00000000-0000-0000-0000-0000000093c2' and e.recibe_id is null
      and e.pacientes = 7 and e.secciones ->> 'altas' = '5'
      -- 0331: el inicio de la guardia que entrega (07:00 del día anterior al corte).
-     and e.guardia_desde = (select desde from app.periodo_de_la_entrega())
+     and e.guardia_desde = v_desde
      and e.entrega_sesion = '00000000-0000-0000-0000-0000000093d1'
      and e.guardia_entrega_id is not null and e.guardia_recibe_id is not null;
   assert (app.fn_entregar_guardia(clave) ->> 'id')::uuid = e.id, 'misma clave: la misma entrega';
