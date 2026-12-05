@@ -19,13 +19,16 @@ import {
  * 0580–0582; docs/especificacion/origen/recien-ingresado-y-guardia.md).
  *
  * Sin depender de la hora real: cada prueba siembra su propia unidad y le pone una zona fija
- * (`Etc/GMT±N`) en la que ahora son las 12:xx. A esa hora la guardia de hoy ya empezó (07:00) y el
- * relevo todavía es el de hoy (hasta las 19:00): la guardia pasada está sin entregar.
+ * (`Etc/GMT±N`) en la que ahora son las 12:xx (o las 20:xx, 06:xx, 08:xx, 23:xx). La guardia de
+ * hoy ya empezó (07:00) y la pasada sigue sin entregar: la debe hasta las 07:00 siguientes, en rojo
+ * para todos, y pasada la hora de corte todavía la entrega, como tardía (Ángel, 5 dic; 0592).
  *  · la marca «Recién ingresado»: el de hace 1 h y el de hace 10 h (guardia de ayer) la llevan; el
  *    de hace 60 h no (dura 48 h a lo más);
  *  · «Ingresos nuevos» en Resumen de piso: solo el de la guardia de ayer, y su lista con un toque;
- *  · la nota roja para todos; el jefe pide la entrega (prioritario a los residentes) y la da por
- *    entregada (queda que la cerró él).
+ *  · la nota roja para todos, con la letra de la guardia; el jefe pide la entrega (prioritario a
+ *    los residentes) y la da por entregada (queda que la cerró él), a mediodía y de noche;
+ *  · a las 20:xx sigue roja y el residente la entrega tarde desde la nota; a las 06:xx sigue roja;
+ *    a las 07:xx la debida pasa a la del día siguiente (la de ayer queda «no entregada»).
  * Capturas: CAPTURAS=1 las guarda en docs/capturas/u5-recien-ingresado-y-guardia/.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -36,7 +39,7 @@ test.beforeEach(async ({ context }) => {
 
 const RAIZ = resolve(__dirname, "../docs/capturas/u5-recien-ingresado-y-guardia");
 
-async function foto(page: Page, nombre: string) {
+async function fotoDe(page: Page, nombre: string) {
   if (!process.env.CAPTURAS) return;
   mkdirSync(RAIZ, { recursive: true });
   await page.waitForTimeout(700);
@@ -77,6 +80,8 @@ const nuevos = (page: Page) => page.locator("[data-ingresos-nuevos]:visible").fi
 const renglon = (page: Page, nombre: string) =>
   page.getByText(nombre, { exact: true }).filter({ visible: true }).first().locator("xpath=..");
 
+const foto = fotoDe;
+
 for (const ancho of [390, 1280] as const)
   test(`${ancho} px: marca, ingresos nuevos de la guardia de ayer y la nota roja`, async ({
     page,
@@ -96,7 +101,7 @@ for (const ancho of [390, 1280] as const)
     await abrirSeccion(page, "guardia");
     await expect(nota(page)).toHaveAttribute("data-guardia-sin-entregar", "sin_entregar");
     await expect(nota(page)).toContainText(
-      "No se ha entregado la guardia · entregar guardia para actualizar",
+      "No se ha entregado la guardia A · entregar guardia para actualizar",
     );
     // La guardia que debe la entrega (el residente es de ella) la entrega desde ahí mismo.
     await expect(page.locator("[data-entregar-desde-nota]:visible")).toBeVisible();
@@ -132,65 +137,172 @@ async function entrarJefe(ctx: BrowserContext, j: Jefatura): Promise<Page> {
   return page;
 }
 
-test("jefe: pide la entrega a los residentes y la da por entregada", async ({ browser }) => {
-  const j = await sembrarJefatura();
-  if (!ID.test(j.servicioId)) throw new Error("id inválido");
-  const unidadId = psql(`select unidad_id from public.servicios where id = '${j.servicioId}'`);
-  mediodiaEn(j.servicioId);
-  const s: ServicioCenso = {
-    servicioId: j.servicioId,
-    unidadId,
-    residente: j.residente,
-    medicos: [],
-    sufijo: j.jefe.split(" ").pop()!,
-  };
-  await sembrarTres(s);
+for (const hora of [12, 23] as const)
+  test(`jefe a las ${hora}:xx: pide la entrega a los residentes y la da por entregada`, async ({
+    browser,
+  }) => {
+    const j = await sembrarJefatura();
+    if (!ID.test(j.servicioId)) throw new Error("id inválido");
+    const unidadId = psql(`select unidad_id from public.servicios where id = '${j.servicioId}'`);
+    horaLocalDelServicio(j.servicioId, hora);
+    // Las capturas, solo las de mediodía.
+    const foto = hora === 12 ? fotoDe : async () => {};
+    const s: ServicioCenso = {
+      servicioId: j.servicioId,
+      unidadId,
+      residente: j.residente,
+      medicos: [],
+      sufijo: j.jefe.split(" ").pop()!,
+    };
+    await sembrarTres(s);
 
-  const ctxJefe = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await ctxJefe.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
-  const jefe = await entrarJefe(ctxJefe, j);
-  await expect(nuevos(jefe)).toHaveAttribute("data-ingresos-nuevos", "1");
-  // «Solo tú lo resuelves»: la guardia sin entregar; un toque la abre.
-  await jefe.getByRole("button", { name: /^Guardia sin entregar/ }).click();
-  await expect(nota(jefe)).toContainText("No se ha entregado la guardia");
-  await foto(jefe, "1280-05-tablero-nota-e-ingresos");
+    const ctxJefe = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctxJefe.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+    const jefe = await entrarJefe(ctxJefe, j);
+    // Los ingresos sembrados caen en la guardia de ayer solo a mediodía (hace 10 h = 02:xx).
+    if (hora === 12) await expect(nuevos(jefe)).toHaveAttribute("data-ingresos-nuevos", "1");
+    // «Solo tú lo resuelves»: la guardia sin entregar; un toque la abre.
+    await jefe.getByRole("button", { name: /^Guardia sin entregar/ }).click();
+    await expect(nota(jefe)).toContainText("No se ha entregado la guardia A");
+    await foto(jefe, "1280-05-tablero-nota-e-ingresos");
 
-  // «Pedir que la entreguen»: texto propuesto, editable; un toque más lo manda.
-  await jefe.locator("[data-pedir-entrega]:visible").click();
-  const campo = jefe.getByRole("dialog").getByLabel("Texto");
-  await expect(campo).toHaveValue("Entregar la guardia · la pidió el jefe");
-  await foto(jefe, "1280-06-pedir-entrega");
-  await jefe.locator("[data-confirmar-pedir-entrega]").click();
-  await expect(jefe.getByText("Se pidió la entrega a todos los residentes.")).toBeVisible();
+    // «Pedir que la entreguen»: texto propuesto, editable; un toque más lo manda.
+    await jefe.locator("[data-pedir-entrega]:visible").click();
+    const campo = jefe.getByRole("dialog").getByLabel("Texto");
+    await expect(campo).toHaveValue("Entregar la guardia · la pidió el jefe");
+    await foto(jefe, "1280-06-pedir-entrega");
+    await jefe.locator("[data-confirmar-pedir-entrega]").click();
+    await expect(jefe.getByText("Se pidió la entrega a todos los residentes.")).toBeVisible();
+    expect(
+      psql(`select count(*) from public.entregas_pedidas where servicio_id = '${j.servicioId}'`),
+    ).toBe("1");
+
+    // Al residente le llega en la franja de prioritarios.
+    const ctxRes = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctxRes.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+    const res = await ctxRes.newPage();
+    await entrarComoResidente(res, s);
+    await res.goto("/hoy");
+    const franja = res.locator("[data-franja-entrega-pedida]:visible");
+    await expect(franja).toContainText("Entregar la guardia · la pidió el jefe");
+    await foto(res, "390-07-residente-entrega-pedida");
+
+    // «Dar por entregada»: queda que la cerró el jefe; la nota y el pedido se van solos.
+    await jefe.locator("[data-dar-por-entregada]:visible").click();
+    // (El aviso «La diste por entregada» puede irse enseguida: al entregarse, la nota desaparece.)
+    await expect
+      .poll(() =>
+        psql(
+          `select string_agg(cierre, ',') from public.entregas_guardia where servicio_id = '${j.servicioId}'`,
+        ),
+      )
+      .toBe("jefe");
+    await jefe.reload();
+    await expect(nota(jefe)).toHaveCount(0);
+    await foto(jefe, "1280-08-tablero-entregada-por-el-jefe");
+    await res.reload();
+    await expect(res.locator("[data-franja-entrega-pedida]:visible")).toHaveCount(0);
+    await expect(nota(res)).toHaveCount(0);
+    await foto(res, "390-09-residente-guardia-al-dia");
+    await ctxJefe.close();
+    await ctxRes.close();
+  });
+
+/** La hora de corte del servicio (las demás pruebas usan todo el relevo, 19:00). */
+function corteALas(servicioId: string, hhmm: string) {
+  if (!ID.test(servicioId) || !/^\d{2}:\d{2}$/.test(hhmm)) throw new Error("dato inválido");
+  psql(`update public.configuracion_servicio
+           set banderas = jsonb_set(coalesce(banderas, '{}'::jsonb), '{censo,entrega_hora_corte}', '"${hhmm}"')
+         where servicio_id = '${servicioId}'`);
+}
+
+/** El relevo que se debe ahora (el día del relevo, en la zona de la unidad). */
+const debida = (servicioId: string) =>
+  psql(`select app.relevo_que_se_debe('${servicioId}', now())`);
+
+test("20:xx: la guardia A sigue en rojo y el residente la entrega tarde desde la nota", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const s = await sembrarCensoIngreso();
+  if (!ID.test(s.servicioId)) throw new Error("id inválido");
+  corteALas(s.servicioId, "09:00");
+  horaLocalDelServicio(s.servicioId, 20);
+  await entrarComoResidente(page, s);
+  await page.goto("/hoy");
+  await expect(tituloDeSeccion(page, "guardia")).toContainText("No se ha entregado la guardia A");
+  await abrirSeccion(page, "guardia");
+  await expect(nota(page)).toContainText(
+    "No se ha entregado la guardia A · entregar guardia para actualizar",
+  );
+  await expect(nota(page)).toContainText("Ya pasó la hora de corte: se entrega como tardía.");
+  await nota(page).scrollIntoViewIfNeeded();
+  await fotoDe(page, "390-10-guardia-a-las-20-sigue-roja");
+
+  // Un toque en la nota y otro en «Entregar guardia»: queda como tardía.
+  await page.locator("[data-entregar-desde-nota]:visible").click();
+  await expect(page).toHaveURL(/\/hoy\/entrega$/);
+  const actual = page.getByRole("dialog").locator("[data-paso]:not([data-saliente])");
+  await expect(actual.locator("[data-pregunta]")).toBeVisible({ timeout: 20_000 });
+  for (let i = 0; i < 20; i++) {
+    const p = (await actual.locator("[data-pregunta]").textContent()) ?? "";
+    if (/ entrega a Guardia /.test(p)) break;
+    await actual.getByRole("button", { name: "Siguiente" }).first().click();
+  }
+  await expect(
+    actual.getByText(/^Entrega tardía: la hora de corte era las \d{2}:\d{2}/),
+  ).toBeVisible();
+  await fotoDe(page, "390-11-entrega-tardia");
+  await actual.getByRole("button", { name: "Entregar guardia" }).click();
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toHaveText(
+    "Entrega cerrada",
+  );
   expect(
-    psql(`select count(*) from public.entregas_pedidas where servicio_id = '${j.servicioId}'`),
+    psql(`select string_agg(tarde::text || '|' || cierre || '|' || (relevo = app.dia_de_guardia_de(servicio_id, now()))::text, ',')
+            from public.entregas_guardia where servicio_id = '${s.servicioId}'`),
+  ).toBe("true|guardia|true");
+
+  // Entregada (aunque tarde), la nota roja se va para todos y la guardia ya está al día.
+  await page.goto("/hoy");
+  await expect(tituloDeSeccion(page, "guardia")).not.toContainText("No se ha entregado");
+  await abrirSeccion(page, "guardia");
+  await expect(nota(page)).toHaveCount(0);
+  // Cuenta como entrega no hecha, marcada como tardía.
+  expect(
+    psql(`select tardias from app.entregas_no_hechas('${s.servicioId}',
+                   app.dia_de_guardia_de('${s.servicioId}', now()),
+                   app.dia_de_guardia_de('${s.servicioId}', now())) limit 1`),
   ).toBe("1");
+});
 
-  // Al residente le llega en la franja de prioritarios.
-  const ctxRes = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await ctxRes.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
-  const res = await ctxRes.newPage();
-  await entrarComoResidente(res, s);
-  await res.goto("/hoy");
-  const franja = res.locator("[data-franja-entrega-pedida]:visible");
-  await expect(franja).toContainText("Entregar la guardia · la pidió el jefe");
-  await foto(res, "390-07-residente-entrega-pedida");
+test("06:xx sigue en rojo y todavía se entrega; a las 07:xx la debida pasa a la del día siguiente", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const s = await sembrarCensoIngreso();
+  if (!ID.test(s.servicioId)) throw new Error("id inválido");
+  corteALas(s.servicioId, "09:00");
+  horaLocalDelServicio(s.servicioId, 6);
+  const antes = debida(s.servicioId);
+  // A las 06:xx el día de guardia todavía es el de ayer: se debe su relevo.
+  expect(antes).toBe(psql(`select app.dia_de_guardia_de('${s.servicioId}', now())`));
+  await entrarComoResidente(page, s);
+  await page.goto("/hoy");
+  await expect(tituloDeSeccion(page, "guardia")).toContainText("No se ha entregado la guardia A");
+  await abrirSeccion(page, "guardia");
+  await expect(nota(page)).toContainText("Ya pasó la hora de corte: se entrega como tardía.");
+  await expect(page.locator("[data-entregar-desde-nota]:visible")).toBeVisible();
+  await nota(page).scrollIntoViewIfNeeded();
+  await fotoDe(page, "1280-12-guardia-a-las-06-sigue-roja");
 
-  // «Dar por entregada»: queda que la cerró el jefe; la nota y el pedido se van solos.
-  await jefe.locator("[data-dar-por-entregada]:visible").click();
-  await expect(jefe.getByText(/La diste por entregada/)).toBeVisible();
-  expect(
-    psql(
-      `select string_agg(cierre, ',') from public.entregas_guardia where servicio_id = '${j.servicioId}'`,
-    ),
-  ).toBe("jefe");
-  await jefe.reload();
-  await expect(nota(jefe)).toHaveCount(0);
-  await foto(jefe, "1280-08-tablero-entregada-por-el-jefe");
-  await res.reload();
-  await expect(res.locator("[data-franja-entrega-pedida]:visible")).toHaveCount(0);
-  await expect(nota(res)).toHaveCount(0);
-  await foto(res, "390-09-residente-guardia-al-dia");
-  await ctxJefe.close();
-  await ctxRes.close();
+  // Pasan las 07:00 sin entregar: esa queda «no entregada» y se debe la del día siguiente.
+  horaLocalDelServicio(s.servicioId, 8);
+  expect(debida(s.servicioId)).toBe(psql(`select ('${antes}'::date + 1)::text`));
+  // (El conteo de «Entregas no hechas» empieza con la primera entrega del servicio: 0222, 592.)
+  await page.reload();
+  // La nota sigue roja, ahora por la guardia que se debe hoy (y sin «tardía»: no ha pasado el corte).
+  await expect(tituloDeSeccion(page, "guardia")).toContainText("No se ha entregado la guardia A");
+  await abrirSeccion(page, "guardia");
+  await expect(nota(page)).toBeVisible();
+  await expect(nota(page)).not.toContainText("tardía");
 });

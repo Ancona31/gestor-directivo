@@ -11,7 +11,10 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "adjunto_json":
+            "abre_el_relevo_siguiente":
+{ Args: { "p_dia": string,"p_servicio": string }; Returns: string
+                           },
+"adjunto_json":
 { Args: { "a": Omit<Database["public"]['Tables']["archivos"]['Row'], Database["public"]['Tables']["archivos"]['ComputedFields']>,"j": Omit<Database["public"]['Tables']["adjuntos"]['Row'], Database["public"]['Tables']["adjuntos"]['ComputedFields']> }; Returns: Json
                            },
 "adjuntos_de_estancia":
@@ -356,7 +359,7 @@ export type Database = {
                            },
 "entregas_no_hechas":
 { Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: {
-              "guardia_id": string,"no_hechas": number,"nombre": string
+              "guardia_id": string,"no_hechas": number,"nombre": string,"tardias": number
             }[]
                            },
 "entregas_no_hechas_mes":
@@ -438,6 +441,9 @@ export type Database = {
                            },
 "fin_de_acceso":
 { Args: { "persona": string }; Returns: string
+                           },
+"fin_de_la_entrega":
+{ Args: { "p_corte": string,"p_servicio": string }; Returns: string
                            },
 "fn_a_cargo_otro_servicio":
 { Args: { "p_estancia": string,"p_motivo": string,"p_servicio"?: string }; Returns: Json
@@ -1749,6 +1755,9 @@ export type Database = {
 "puede_anular_pendiente_de":
 { Args: { "p_es_jefe": boolean,"p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
+"puede_cerrar_relevo":
+{ Args: { "p_corte": string,"p_persona": string,"p_servicio": string }; Returns: boolean
+                           },
 "puede_leer_logo":
 { Args: { "p_ruta": string }; Returns: boolean
                            },
@@ -1817,6 +1826,14 @@ export type Database = {
 { Args: { "instante": string,"servicio": string }; Returns: {
               "corte": string,"entrega": string,"recibe": string
             }[]
+                           },
+"relevo_para":
+{ Args: { "p_instante": string,"p_persona": string,"p_servicio": string }; Returns: {
+              "corte": string,"entrega": string,"recibe": string
+            }[]
+                           },
+"relevo_que_se_debe":
+{ Args: { "p_instante": string,"p_servicio": string }; Returns: string
                            },
 "renderizar_mensaje":
 { Args: { "p_plantilla": string,"p_variables": Json }; Returns: {
@@ -2893,14 +2910,14 @@ isOneToOne: false
                   ]
                 },"entregas_guardia": {
                   Row: {
-                    "cerro_quien_recibe": boolean,"cierre": string,"cierre_fuera_del_relevo": boolean | null,"clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"guardia_entrega_id": string | null,"guardia_recibe_id": string | null,"id": string,"pacientes": number,"recibe_id": string | null,"relevo": string | null,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"unidad_id": string
+                    "cerro_quien_recibe": boolean,"cierre": string,"cierre_fuera_del_relevo": boolean | null,"clave_idempotencia": string,"entrega_por": string | null,"entrega_sesion": string | null,"entregada_en": string,"guardia_desde": string,"guardia_entrega_id": string | null,"guardia_recibe_id": string | null,"id": string,"pacientes": number,"recibe_id": string | null,"relevo": string | null,"secciones": NonNullable<Json>,"secuencia": number,"servicio_id": string,"tarde": boolean,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cerro_quien_recibe"?: boolean,"cierre"?: string,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes": number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"unidad_id": string
+                    "cerro_quien_recibe"?: boolean,"cierre"?: string,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia": string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde": string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes": number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id": string,"tarde"?: boolean,"unidad_id": string
                   }
                   Update: {
-                    "cerro_quien_recibe"?: boolean,"cierre"?: string,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes"?: number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
+                    "cerro_quien_recibe"?: boolean,"cierre"?: string,"cierre_fuera_del_relevo"?: boolean | null,"clave_idempotencia"?: string,"entrega_por"?: string | null,"entrega_sesion"?: string | null,"entregada_en"?: string,"guardia_desde"?: string,"guardia_entrega_id"?: string | null,"guardia_recibe_id"?: string | null,"id"?: string,"pacientes"?: number,"recibe_id"?: string | null,"relevo"?: string | null,"secciones"?: NonNullable<Json>,"secuencia"?: never,"servicio_id"?: string,"tarde"?: boolean,"unidad_id"?: string
                   }
                   Relationships: [
                     {

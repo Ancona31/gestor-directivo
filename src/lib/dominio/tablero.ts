@@ -1,3 +1,4 @@
+import type { GuardiaQueSeDebe } from "./corte-guardia";
 import type { CensoCrudo, GrupoPendiente, HoyEnElPisoCrudo, OcupacionCruda } from "./censo";
 import {
   inicioRelojMeta,
@@ -462,8 +463,11 @@ export function cuandoCorto(iso: string, ahora: Date): string {
   return `${Number(dia.slice(8, 10))} ${MESES[Number(dia.slice(5, 7)) - 1]} ${hhmm}`;
 }
 
-/** Hora de corte de la entrega de fábrica (0219) y las opciones de un toque en Servicio. */
-export const HORA_CORTE_ENTREGA_FABRICA = "19:00";
+/**
+ * Hora de corte de la entrega de fábrica (0219; 0592 la regresa a las 09:00) y las opciones de un
+ * toque en Servicio. Desde 0592 solo dice «a tiempo»: después se entrega como tardía.
+ */
+export const HORA_CORTE_ENTREGA_FABRICA = "09:00";
 export const HORAS_CORTE_ENTREGA = ["08:00", "09:00", "10:00", "12:00", "19:00"] as const;
 
 /** Lo que dice la base de la entrega del relevo de ahora (app.estado_entrega, 0187). */
@@ -472,16 +476,22 @@ export interface EstadoEntregaCrudo {
   corte: string;
   entrega: { nombre: string } | null;
   recibe: { nombre: string } | null;
-  /** Pasó la hora de corte sin cerrarla (0219). */
+  /** Le tocaba entregar a la guardia siguiente y no se cerró (0592: a las 07:00 siguientes). */
   vencida?: boolean;
+  /** Pasó la hora de corte sin cerrarla: todavía se entrega, como tardía (0592). */
+  tarde?: boolean;
   /** Quién la cierra: la guardia que entrega o, si nadie de ella estuvo, la que recibe (0219). */
   cierra?: "entrega" | "recibe" | null;
   /** Las 07:00 del corte (0581): desde ahí, sin entrega, la guardia está atrasada. */
   corte_en?: string | null;
-  /** Hasta cuándo se cierra (la hora de corte, 0219); después, «No se entregó». */
+  /** La hora de corte (0219): hasta ahí, «a tiempo». */
   limite?: string | null;
-  /** Pasaron las 07:00 del corte y no se ha entregado, antes de la hora de corte (0581). */
+  /** Hasta cuándo se cierra: las 07:00 siguientes (0592). */
+  hasta?: string | null;
+  /** Se debe una guardia (0581, 0592). */
   atrasada?: boolean;
+  /** La guardia que se debe ahora, para todos (0592); null si ninguna. */
+  debe?: GuardiaQueSeDebe | null;
   /** Hay guardias y residentes en el relevo: corre el flujo completo (nota roja, 0581). */
   con_residentes?: boolean;
   /** El jefe puede darla por entregada (0581). */
@@ -495,6 +505,8 @@ export interface EstadoEntregaCrudo {
     cerro_quien_recibe?: boolean;
     /** 'jefe': la dio por entregada el jefe (0581); 'guardia' o ausente: la cerró la guardia. */
     cierre?: "guardia" | "jefe";
+    /** La entregó pasada la hora de corte (0592). */
+    tarde?: boolean;
   } | null;
 }
 
@@ -540,8 +552,8 @@ export function estadoDeLaEntrega(
         c.cierre === "jefe"
           ? `La dio por entregada el jefe · ${paredMerida(new Date(c.entregada_en)).slice(11, 16)}`
           : `Guardia ${de} → Guardia ${a} · ${paredMerida(new Date(c.entregada_en)).slice(11, 16)}${
-              c.cerro_quien_recibe ? " · la cerró quien recibía" : ""
-            }`,
+              c.tarde ? " · tardía" : ""
+            }${c.cerro_quien_recibe ? " · la cerró quien recibía" : ""}`,
       cerrada: true,
       noSeEntrego: false,
       laCierra,
@@ -557,7 +569,7 @@ export function estadoDeLaEntrega(
     };
   return {
     titulo,
-    texto: `pendiente · la cierra la Guardia ${laCierra}`,
+    texto: `pendiente${e.tarde ? " · tardía" : ""} · la cierra la Guardia ${laCierra}`,
     cerrada: false,
     noSeEntrego: false,
     laCierra,
@@ -570,18 +582,25 @@ export interface EntregasNoHechasMes {
   mes: string;
   desde: string;
   hasta: string;
-  guardias: { id: string; nombre: string; no_hechas: number }[];
+  /** `tardias`: cuántas de las no hechas se entregaron tarde (0592). */
+  guardias: { id: string; nombre: string; no_hechas: number; tardias?: number }[];
   total: number;
+  tardias?: number;
 }
 
 /**
- * «Entregas no hechas este mes: Guardia A 2 · Guardia C 1», o null si no hubo ninguna (no se
- * muestra: sobrio).
+ * «Entregas no hechas este mes: Guardia A 2 (1 tardía) · Guardia C 1», o null si no hubo ninguna
+ * (no se muestra: sobrio). Las tardías cuentan como no hechas y se distinguen (Ángel, 5 dic).
  */
 export function textoEntregasNoHechas(c: EntregasNoHechasMes | null | undefined): string | null {
   if (!c || c.total <= 0) return null;
   const partes = c.guardias
     .filter((g) => g.no_hechas > 0)
-    .map((g) => `Guardia ${g.nombre} ${g.no_hechas}`);
+    .map(
+      (g) =>
+        `Guardia ${g.nombre} ${g.no_hechas}${
+          g.tardias ? ` (${g.tardias} ${g.tardias === 1 ? "tardía" : "tardías"})` : ""
+        }`,
+    );
   return partes.length ? `Entregas no hechas este mes: ${partes.join(" · ")}` : null;
 }

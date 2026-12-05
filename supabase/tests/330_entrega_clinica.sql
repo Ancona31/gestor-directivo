@@ -6,6 +6,13 @@
 -- resto, app.inicio_entrega se reemplaza dentro de esta transacción («hace un minuto» o «dentro de
 -- una hora») y el corte de los dos servicios es 19:00 (todo el relevo), como en 219.
 begin;
+-- De 05:00 a 07:00 la guardia que recibió ya entrega la suya aunque la anterior deba (0592). Estas
+-- pruebas corren «a cualquier hora» (scripts/bd-reloj.sh): esa franja se fija fuera de su alcance
+-- dentro de esta transacción; la prueba 592_entrega_tardia.sql prueba la de verdad.
+create or replace function app.abre_el_relevo_siguiente(p_servicio uuid, p_dia date) returns timestamptz
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select 'infinity'::timestamptz
+$$;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -91,7 +98,7 @@ select s.unidad_id, s.id, app.dia_de_guardia(now()) - 1, app.dia_de_guardia(now(
        array(select pg_temp.g(s.id, n) from unnest(array['A', 'B', 'C', 'D']) n)
   from public.servicios s where s.id::text like '00000000-0000-0000-0000-0000000330b%';
 create temp table relevos as
-  select s.id as servicio, r.* from public.servicios s, app.relevo_de_entrega(s.id, now()) r
+  select s.id as servicio, r.* from public.servicios s, app.relevo_para(s.id, null, now()) r
    where s.id::text like '00000000-0000-0000-0000-0000000330b%';
 insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
 select p.unidad_id, p.servicio_id, p.id,
@@ -206,7 +213,7 @@ begin
   assert not (e ->> 'vencida')::boolean;
   assert (e ->> 'inicio')::timestamptz > now();
   assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid(), 3)')
-    like 'P0001: La entrega se cierra de las 05:00 a las 19:00%[antes_de_hora]', 'cierre antes de hora';
+    like 'P0001: La entrega se cierra desde las 05:00%[antes_de_hora]', 'cierre antes de hora';
   assert pg_temp.error_de(format('select app.fn_guardar_vigilar(%L, ''{Dolor}'', null)', pg_temp.k('g1')))
     like 'P0001:%[fuera_de_hora]', 'vigilar antes de hora';
   assert (select count(*) from public.entregas_guardia) = 0;
@@ -322,8 +329,8 @@ begin
   assert not (app.estado_entrega() ->> 'puedo_recibir')::boolean, 'otra guardia';
   assert pg_temp.error_de(format('select app.fn_acusar_entrega(%L)', pg_temp.k('entrega_a'))) like '42501:%[otra_guardia]';
 end $$;
--- Pasado su relevo (después de las 19:00 del día del corte) ya no se acusa: se simula moviendo
--- el relevo de ahora al siguiente solo en este tramo.
+-- Pasado su relevo (desde 0592, también su día de guardia: hasta las 07:00 siguientes) ya no se acusa: se simula moviendo
+-- el relevo y el día de guardia de ahora al siguiente solo en este tramo.
 reset role;
 create or replace function app.relevo_de_entrega(servicio uuid, instante timestamptz)
 returns table (corte date, entrega uuid, recibe uuid)
@@ -332,6 +339,12 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
          (select g.guardia_id from app.guardia_del_dia(servicio, c.dia) g),
          (select g.guardia_id from app.guardia_del_dia(servicio, c.dia + 1) g)
     from (select app.dia_de_guardia(instante + interval '12 hours') as dia) c
+$$;
+-- Y el día de guardia (0592: la del día de guardia de ahora también se acusa, hasta sus 07:00).
+create or replace function app.dia_de_guardia_de(p_servicio uuid, p_instante timestamptz) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select ((p_instante at time zone coalesce(app.zona_horaria_servicio(p_servicio), app.zona_horaria_de_fabrica()))
+          - interval '7 hours')::date + 1
 $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000000033902');
@@ -349,6 +362,11 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
          (select g.guardia_id from app.guardia_del_dia(servicio, c.dia - 1) g),
          (select g.guardia_id from app.guardia_del_dia(servicio, c.dia) g)
     from (select app.dia_de_guardia(instante + interval '12 hours') as dia) c
+$$;
+create or replace function app.dia_de_guardia_de(p_servicio uuid, p_instante timestamptz) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select ((p_instante at time zone coalesce(app.zona_horaria_servicio(p_servicio), app.zona_horaria_de_fabrica()))
+          - interval '7 hours')::date
 $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000000033902');

@@ -140,7 +140,7 @@ test("fuera del horario (04:30): se lee, con la última entrega; sin «Qué vigi
   await expect(tarjeta).toContainText(grave);
   const aviso = actual(page).locator("[data-aviso-fuera-de-horario]");
   await expect(aviso).toContainText("Fuera del horario de la entrega");
-  await expect(aviso).toContainText("Se entrega de las 05:00 a las 19:00");
+  await expect(aviso).toContainText("Se entrega desde las 05:00 (a tiempo, hasta las 19:00)");
   await expect(aviso.locator("[data-historial-entrega]")).toHaveText(
     "Aún no se ha entregado ninguna guardia.",
   );
@@ -149,6 +149,8 @@ test("fuera del horario (04:30): se lee, con la última entrega; sin «Qué vigi
     if (!(await actual(page).getByRole("button", { name: "Siguiente" }).count())) break;
     await siguiente(page);
   }
-  await expect(actual(page).getByText(/^Se entrega de las 05:00 a las 19:00 · /)).toBeVisible();
+  await expect(
+    actual(page).getByText(/^Se entrega desde las 05:00, a tiempo hasta las 19:00 · /),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
 });

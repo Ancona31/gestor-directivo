@@ -9,9 +9,10 @@ import { darPorEntregadaAccion, pedirEntregaAccion } from "./acciones-entrega-je
 export const NOTA_PEDIR_ENTREGA = "Entregar la guardia · la pidió el jefe";
 
 /**
- * La guardia pasada no se ha entregado (Ángel, 4 dic; 0581): «Cómo va la guardia» la sigue
- * mostrando y aquí se dice, en rojo y para todos, «No se ha entregado la guardia · entregar guardia
- * para actualizar». Con un toque:
+ * La guardia pasada no se ha entregado (Ángel, 4 y 5 dic; 0581, 0592): «Cómo va la guardia» la
+ * sigue mostrando todo el día, hasta las 07:00 siguientes, y aquí se dice, en rojo y para todos,
+ * «No se ha entregado la guardia A · entregar guardia para actualizar». Pasada la hora de corte se
+ * sigue pudiendo entregar, como tardía. Con un toque:
  *  - quien la puede cerrar (la misma regla de la base): «Entregar guardia»;
  *  - el jefe: «Dar por entregada» (queda registrado que la cerró él) y «Pedir que la entreguen»
  *    (prioritario para todos los residentes, texto editable, se cierra solo al entregarse).
@@ -26,6 +27,7 @@ export function GuardiaSinEntregar({
   esJefe,
   puedoDarPorEntregada,
   pedida,
+  tarde = false,
   className,
 }: {
   nota: "sin_entregar" | "manual";
@@ -38,6 +40,8 @@ export function GuardiaSinEntregar({
   puedoDarPorEntregada: boolean;
   /** Ya se pidió (el texto del pedido vigente), o null. */
   pedida?: string | null;
+  /** Ya pasó la hora de corte: si la entregan ahora, queda como tardía (0592). */
+  tarde?: boolean;
   className?: string;
 }) {
   const roja = nota === "sin_entregar";
@@ -91,7 +95,7 @@ export function GuardiaSinEntregar({
       <span className="flex min-w-0 flex-1 flex-col gap-1 text-subencabezado lg:text-pie">
         <b className={clases("font-semibold", roja ? "text-rojo-texto" : "text-texto")}>
           {roja
-            ? "No se ha entregado la guardia · entregar guardia para actualizar"
+            ? `No se ha entregado la guardia${guardia ? ` ${guardia}` : ""} · entregar guardia para actualizar`
             : "Guardia sin entregar · la cierra el jefe"}
         </b>
         <span className="text-texto-secundario">
@@ -99,6 +103,7 @@ export function GuardiaSinEntregar({
             ? `Aquí se ve la guardia${guardia ? ` ${guardia}` : ""} hasta que se entregue.`
             : "Sin residentes en la guardia: aquí se ve la anterior hasta que la cierres."}
           {enCurso ? ` La de hoy ya lleva ${enCurso} desde las 07:00.` : ""}
+          {roja && tarde ? " Ya pasó la hora de corte: se entrega como tardía." : ""}
         </span>
         {pedida ? (
           <span data-entrega-pedida="" className="flex items-center gap-1 text-rojo-texto">

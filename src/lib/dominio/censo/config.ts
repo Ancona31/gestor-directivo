@@ -100,9 +100,9 @@ export interface ConfigCenso {
    */
   columnas_apagadas: ColumnaOrdenable[];
   /**
-   * Hasta qué hora («HH:MM») la guardia saliente puede cerrar la entrega de las 07:00 (0219). De
-   * fábrica 19:00 = todo el relevo (0581: la guardia atrasada tiene que poder «entregar para
-   * actualizar»; antes 09:00). Lo lee la base con app.hora_corte_entrega.
+   * Hasta qué hora («HH:MM») la entrega de las 07:00 es «a tiempo» (0219; de fábrica 09:00). Después
+   * la guardia todavía entrega, como tardía, hasta las 07:00 siguientes (Ángel, 5 dic; 0592). Lo
+   * lee la base con app.hora_corte_entrega.
    */
   entrega_hora_corte: string;
   /**
@@ -190,7 +190,7 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   vigencia_labs_dias: 30,
   orden_columnas: [...COLUMNAS_ORDENABLES],
   columnas_apagadas: [...COLUMNAS_APAGADAS_FABRICA],
-  entrega_hora_corte: "19:00",
+  entrega_hora_corte: "09:00",
   recien_ingresado_horas: 12,
 });
 

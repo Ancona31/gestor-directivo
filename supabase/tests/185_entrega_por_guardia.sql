@@ -195,8 +195,10 @@ select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-000000
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000185d6', null, null)).id;
 select (app.canjear_enlace((select piso from tok), '00000000-0000-0000-0000-0000000185d7', 'Piso', null)).id;
 create temp table hechas (que text primary key, r jsonb);
--- El relevo de ahora en la unidad A (la app no ejecuta app.relevo_de_entrega).
-create temp table relevo_ahora as select * from app.relevo_de_entrega('00000000-0000-0000-0000-0000000185b1', now());
+-- El relevo de ahora en la unidad A para el residente que cierra (la app no ejecuta app.relevo_para):
+-- desde 0592, mientras la guardia del día de guardia de ahora no se entregue, es ese (D→A).
+create temp table relevo_ahora as
+  select * from app.relevo_para('00000000-0000-0000-0000-0000000185b1', '00000000-0000-0000-0000-0000000185c1', now());
 grant execute on all functions in schema pg_temp to public;
 grant select, insert on hechas to authenticated;
 grant select on relevo_ahora to authenticated;

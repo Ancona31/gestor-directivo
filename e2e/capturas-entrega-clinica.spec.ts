@@ -44,7 +44,7 @@ const siguiente = (page: Page) =>
   actual(page).getByRole("button", { name: "Siguiente" }).first().click();
 
 function residenteDe(servicio: string, cual: "entrega" | "recibe") {
-  return psql(`select p.nombre_completo from app.relevo_de_entrega('${servicio}', now()) r
+  return psql(`select p.nombre_completo from app.relevo_para('${servicio}', null, now()) r
       join public.guardia_asignaciones a on a.guardia_id = r.${cual} and a.anulado_en is null
        and a.hasta is null
       join public.personal p on p.id = a.residente_id and p.activo

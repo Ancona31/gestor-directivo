@@ -572,6 +572,12 @@ begin
     ('app.fn_dar_por_entregada(uuid)', '{authenticated}'),
     ('app.fn_pedir_entrega(text, uuid)', '{authenticated}'),
     ('app.entrega_pedida_en(uuid, timestamptz)', '{}'),
+    -- Entrega tardía y la guardia que se debe (0592).
+    ('app.fin_de_la_entrega(uuid, date)', '{}'),
+    ('app.puede_cerrar_relevo(uuid, uuid, date)', '{}'),
+    ('app.relevo_que_se_debe(uuid, timestamptz)', '{}'),
+    ('app.relevo_para(uuid, uuid, timestamptz)', '{}'),
+    ('app.abre_el_relevo_siguiente(uuid, date)', '{}'),
     ('app.rotar_orden(uuid[], integer)', '{}'),
     ('app.fn_ordenar_rotacion(uuid[])', '{authenticated}'),
     ('app.relevo_de_entrega(uuid, timestamptz)', '{}'),

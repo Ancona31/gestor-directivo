@@ -85,7 +85,8 @@ export function Tablero({
   const ahora = new Date(generadoEn);
   const deHoy = estadoDeLaEntrega(guardia?.entrega, ahora);
   const cuentaMes = textoEntregasNoHechas(noHechas);
-  // La guardia pasada que no se ha entregado (0581): el jefe la ve aquí y la cierra o la pide.
+  // La guardia pasada que no se ha entregado (0581, 0592): el jefe la ve aquí, todo el tramo, y la
+  // cierra o la pide.
   const entregaAhora = guardia?.entrega ?? estadoEntrega;
   const cuadro = cuadroDeLaGuardia(entregaAhora, generadoEn);
   const nuevos = t.ingresosNuevos ?? null;
@@ -104,7 +105,8 @@ export function Tablero({
             cuadro.muestra === "pasada" ? (
               <GuardiaSinEntregar
                 nota={cuadro.nota}
-                guardia={entregaAhora?.entrega?.nombre ?? null}
+                guardia={cuadro.guardia}
+                tarde={cuadro.tarde}
                 puedoCerrar={false}
                 esJefe
                 puedoDarPorEntregada={!!entregaAhora?.puedo_dar_por_entregada}

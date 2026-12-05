@@ -5,6 +5,7 @@ import {
   horaLocalDelServicio,
   ipDePrueba,
   motivoSinSupabase,
+  psql,
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
@@ -32,9 +33,18 @@ test.describe("escritorio", () => {
 
   test("el jefe aterriza en el tablero del servicio, con estado vacío digno", async ({ page }) => {
     const j = await sembrarJefatura();
-    // Antes de las 07:00 locales: la guardia que va todavía no termina, nada que entregar (0581:
-    // de las 07:00 a la entrega, la guardia pasada sin entregar sale en «Solo tú lo resuelves»).
+    // Nada que resolver: la guardia que se debe (0592: de 07:00 a 07:00, a cualquier hora) ya la
+    // entregó su residente, a tiempo; si no, sale en «Solo tú lo resuelves» (0581) y, entregada
+    // tarde o por el jefe, cuenta en «Entregas no hechas» (0222, 0592).
     horaLocalDelServicio(j.servicioId, 3);
+    psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde,
+                                               entrega_por, pacientes, entregada_en, relevo, tarde)
+          select s.unidad_id, s.id, gen_random_uuid(), app.inicio_guardia_del_relevo(s.id, d.dia),
+                 p.id, 0, now(), d.dia, false
+            from public.servicios s
+            cross join lateral (select app.relevo_que_se_debe(s.id, now()) as dia) d
+            join public.personal p on p.servicio_id = s.id and p.nombre_completo = '${j.residente}'
+           where s.id = '${j.servicioId}'`);
     await entrarJefe(page, j);
     await expect(
       page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
@@ -64,7 +74,7 @@ test.describe("escritorio", () => {
     page,
   }) => {
     const j = await sembrarJefatura();
-    // La Entrega de guardia solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+    // La Entrega de guardia solo se ve de las 05:00 a las 07:00 siguientes (2 dic, punto 3; 0592).
     await relojEnVentanaEntrega(page, j.servicioId);
     await entrarJefe(page, j);
     const lateral = page.getByRole("navigation", { name: "Secciones" });
@@ -154,7 +164,7 @@ test.describe("escritorio", () => {
 
   test("médico: solo Piso, sin selector, sin Inicio ni Configuración", async ({ page }) => {
     const j = await sembrarJefatura();
-    // La Entrega de guardia solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+    // La Entrega de guardia solo se ve de las 05:00 a las 07:00 siguientes (2 dic, punto 3; 0592).
     await relojEnVentanaEntrega(page, j.servicioId);
     await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
     await expect(page).toHaveURL(/\/hoy$/);
@@ -225,7 +235,7 @@ test.describe("teléfono", () => {
 
   test("médico: Hoy · Censo · Ingresar · Más, sin píldora de bloque", async ({ page }) => {
     const j = await sembrarJefatura();
-    // La Entrega de guardia solo se ve de las 05:00 a la hora de corte (ronda del 2 dic, punto 3).
+    // La Entrega de guardia solo se ve de las 05:00 a las 07:00 siguientes (2 dic, punto 3; 0592).
     await relojEnVentanaEntrega(page, j.servicioId);
     await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
     await expect(page).toHaveURL(/\/hoy$/);

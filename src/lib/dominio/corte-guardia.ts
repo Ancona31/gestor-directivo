@@ -13,7 +13,8 @@
  *   guardia anterior («el censo del día 5 muestra las cirugías realizadas el día 4; con los
  *   ingresos debe pasar lo mismo»).
  * - El cuadro «Cómo va la guardia» se reinicia con la ENTREGA, no a las 07:00: pasado el corte y sin
- *   entrega, muestra la guardia pasada; la de A se cierra sola cuando el relevo pasa al de B.
+ *   entrega, muestra la guardia pasada, para todos, hasta que se entregue (aunque sea tarde), la
+ *   cierre el jefe o, a las 07:00 siguientes, le toque entregar a la que sigue (Ángel, 5 dic; 0592).
  *
  * Sin zona (o con una que el aparato no conoce), la de fábrica (`ZONA_HORARIA`).
  */
@@ -127,41 +128,68 @@ export function esIngresoNuevo(
 
 // ── El cuadro «Cómo va la guardia» ─────────────────────────────────────────────
 
-/** Lo que dice la base de la entrega del relevo de ahora (app.estado_entrega, 0581). */
-export interface EntregaParaElCuadro {
-  /** Las 07:00 del día del relevo (el corte). */
-  corte_en?: string | null;
-  /** Hasta cuándo se puede cerrar (el fin del relevo; a esa hora se cierra sola como no entregada). */
+/** La guardia que se debe, como la da la base (app.estado_entrega → debe, 0592). */
+export interface GuardiaQueSeDebe {
+  /** Día del corte del relevo que se debe (AAAA-MM-DD). */
+  corte: string;
+  /** La guardia que la debe (la que entrega). */
+  entrega?: { id: string; nombre: string } | null;
+  recibe?: { id: string; nombre: string } | null;
+  /** Las 07:00 del corte: desde ahí se debe. */
+  desde: string;
+  /** Las 07:00 siguientes: ahí queda «no entregada» y se debe la siguiente. */
+  hasta: string;
+  /** La hora de corte («a tiempo») de ese día. */
   limite?: string | null;
-  /** Ya se cerró (por la guardia o la dio por entregada el jefe). */
-  cerrada: unknown | null;
-  /** Con guardias y residentes configurados: corre el flujo completo (nota roja). */
+  /** Ya pasó la hora de corte: si la entregan, queda como tardía. */
+  tarde?: boolean;
+  /** Con guardias y residentes: corre el flujo completo (nota roja). Sin ellos, manual. */
   con_residentes?: boolean;
+  /** Es el relevo que ve (y cierra) quien consulta. */
+  es_la_mia?: boolean;
+}
+
+/** Lo que dice la base de la entrega (app.estado_entrega, 0581 y 0592). */
+export interface EntregaParaElCuadro {
+  /** La guardia que se debe; null o ausente si no se debe ninguna. */
+  debe?: GuardiaQueSeDebe | null;
 }
 
 export type CuadroDeLaGuardia =
   /** La guardia en curso, con lo acumulado desde sus 07:00. */
   | { muestra: "en_curso" }
   /**
-   * La guardia pasada, congelada en su corte, hasta que se entregue (o el jefe la cierre, o se
-   * cierre sola). `nota`: «sin_entregar» (roja, para todos) o «manual» (sin residentes: la cierra
-   * el jefe, sin nota roja).
+   * La guardia pasada, congelada en su corte, hasta que se entregue (aunque sea tarde), la cierre
+   * el jefe o le toque entregar a la siguiente (07:00). `nota`: «sin_entregar» (roja, para todos)
+   * o «manual» (sin residentes: la cierra el jefe, sin nota roja). `guardia`: su letra.
    */
-  | { muestra: "pasada"; nota: "sin_entregar" | "manual" };
+  | {
+      muestra: "pasada";
+      nota: "sin_entregar" | "manual";
+      guardia: string | null;
+      /** Ya pasó la hora de corte: entregarla ahora es tardía. */
+      tarde: boolean;
+    };
 
 /**
- * Qué guardia muestra el cuadro: pasado el corte de las 07:00 y sin entrega (y antes de que se
- * cierre sola al pasar el relevo), la pasada; si no, la que va. Nunca dos atrasadas: el relevo de
- * ahora es uno solo.
+ * Qué guardia muestra el cuadro (Ángel, 5 dic): mientras la base diga que se debe una (de sus
+ * 07:00 a las 07:00 siguientes), la pasada, para todos; si no, la que va. Lo de la guardia en curso
+ * sigue acumulándose y aparece completo al entregarse. Nunca dos atrasadas: se debe una sola.
  */
 export function cuadroDeLaGuardia(
   e: EntregaParaElCuadro | null | undefined,
   ahora: string | Date,
 ): CuadroDeLaGuardia {
-  if (!e?.corte_en || e.cerrada) return { muestra: "en_curso" };
+  const d = e?.debe;
+  if (!d?.desde) return { muestra: "en_curso" };
   const t = aFecha(ahora).getTime();
-  const corte = Date.parse(e.corte_en);
-  const fin = e.limite ? Date.parse(e.limite) : corte + 12 * HORA;
-  if (!Number.isFinite(corte) || t < corte || t > fin) return { muestra: "en_curso" };
-  return { muestra: "pasada", nota: e.con_residentes === false ? "manual" : "sin_entregar" };
+  const desde = Date.parse(d.desde);
+  const hasta = d.hasta ? Date.parse(d.hasta) : desde + 24 * HORA;
+  if (!Number.isFinite(desde) || t < desde || t >= hasta) return { muestra: "en_curso" };
+  return {
+    muestra: "pasada",
+    nota: d.con_residentes === false ? "manual" : "sin_entregar",
+    guardia: d.entrega?.nombre ?? null,
+    tarde: Boolean(d.tarde),
+  };
 }
