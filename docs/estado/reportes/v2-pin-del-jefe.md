@@ -114,3 +114,21 @@ Verificación: ver el resumen al final de este reporte.
 3. ¿Arreglamos que a las 12 h en las pantallas del piso lo mande a confirmar y no a «sin acceso»?
 4. ¿El suplente también debe poder usar PIN? Hoy sí (cada quien el suyo); el titular no lo ve ni lo
    restablece: el suplente lo maneja con su propia passkey.
+
+## Verificación (tras mezclar `origin/foundation` con 0595)
+
+Numeración: la migración y su prueba pasaron de 0594 a **0597** por indicación del coordinador
+(0595 aviso de asignados y 0596 reporte del piso suben antes).
+
+- `npm run lint`, `npm run tipos`, `npm run formato:verificar`, `BASE_REF=origin/develop npm run
+  verificar`, `npm run tipos:bd:verificar`: en verde.
+- `npm run pruebas`: 123 archivos, 1370 pruebas en verde.
+- `npm run build`: en verde.
+- `npm run bd:todo` (Postgres 16 propio, `BD_LOCAL=gd_pinjefe`): todas en verde, 597 y 999 incluidas.
+- `scripts/bd-reloj.sh "2026-12-05 07:05" "2026-12-05 00:10" "2026-12-31 23:50"`: las tres en verde.
+- `scripts/probar-demo.sh`: en verde.
+- E2E completo en modo CI (`CI=1`, build + `next start`, `--trace off`) antes de la última mezcla:
+  461 pasaron, 0 fallaron, 3 inestables que pasaron al reintentar (columnas-tipo-hospital 390,
+  pase-de-visita 390 y 1280; no tocan el acceso). El resultado después de la mezcla va abajo.
+- E2E completo en modo CI después de la mezcla (HEAD con 0595): 465 pasaron, 0 fallaron, 1
+  inestable que pasó al reintentar (impresion-fiable, censo 390; no toca el acceso), 130 omitidas.
