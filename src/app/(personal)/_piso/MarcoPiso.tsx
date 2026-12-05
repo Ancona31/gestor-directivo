@@ -7,6 +7,7 @@ import { cargarPrioritarios, cargarVersionPrioritarios, type Quien } from "./dat
 import { VigiaPrioritarios } from "./Prioritarios";
 import { fechaLarga } from "./formato";
 import { ProveedorAsignados } from "./Asignados";
+import { ProveedorSeries } from "./Series";
 import type { AsignadoAMi } from "@/lib/dominio/asignados";
 
 /**
@@ -55,7 +56,8 @@ export function MarcoPiso({
         vigilar={quien?.tipo === "residente"}
         generadoEn={quien ? new Date().toISOString() : ""}
       >
-        {children}
+        {/* Pendientes recurrentes (0599): las omisiones del piso, para la ficha, el pase y el jefe. */}
+        <ProveedorSeries vigilar={quien !== null}>{children}</ProveedorSeries>
       </ProveedorAsignados>
       {/* Aviso de prioritarios del jefe (hoja con «Enterado») y sondeo ligero de su versión. */}
       {quien ? (

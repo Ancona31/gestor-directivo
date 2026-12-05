@@ -62,6 +62,7 @@ import { FICHA_FORMATO, folioImpreso, formatoAlCompletar } from "@/lib/dominio/f
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
 import { HojaAsignar, HojaCierre, HojaOtro, type PendienteDeHoja } from "./CicloPendiente";
+import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { CapturarLabs } from "./LabsPorBateria";
@@ -107,6 +108,8 @@ export interface ContextoPendiente {
   hilo?: NodoHilo | null;
   /** Formato elegido para un estudio especial del hilo (4-30-200 o 4-30-8). */
   formato?: "servicios" | "referencia";
+  /** Vuelta de una serie que pide foto (0599): no se marca hecha sin ella. */
+  exigeFoto?: boolean;
 }
 
 /** Rol de quien mira: el jefe dirige, el médico de base asigna, el residente completa (0401). */
@@ -195,6 +198,7 @@ function hojaDe(pendienteId: string, texto: string, de: ContextoPendiente): Pend
     paciente: de.paciente,
     asignacion: de.asignacion ?? null,
     prioritario: de.prioritario,
+    ...(de.exigeFoto ? { exigeFoto: true } : {}),
   };
 }
 
@@ -554,8 +558,9 @@ export function ProveedorPiso({
         setCierre(hojaDe(pendienteId, texto, de));
         return;
       }
-      // «Pendiente simple» (otro): «¿Quedó hecho?», con nota o foto opcionales (u2, 0565).
-      if (de && de.tipo === "otro") {
+      // «Pendiente simple» (otro): «¿Quedó hecho?», con nota o foto opcionales (u2, 0565). La
+      // vuelta de una serie que pide foto (0599) va por la misma hoja, con la foto obligatoria.
+      if (de && (de.tipo === "otro" || de.exigeFoto)) {
         setOtro(hojaDe(pendienteId, texto, de));
         return;
       }
@@ -1066,5 +1071,6 @@ export function contextoPendiente(
       ? { formato: x.datos.formato }
       : {}),
     ...(enFicha ? { enFicha: true } : {}),
+    ...(marcaDeSerie(x.datos)?.exige_foto ? { exigeFoto: true } : {}),
   };
 }

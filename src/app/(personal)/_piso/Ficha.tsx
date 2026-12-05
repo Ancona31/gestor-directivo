@@ -116,6 +116,12 @@ import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./Ma
 import type { Prioritario } from "@/lib/dominio/prioritarios";
 import { leyendaDeQuienPide, ParaResidente, usePedidoMedicoBase } from "./PedirPendiente";
 import { OpcionesDelJefe, usePedidoDelJefe } from "./PedirDelJefe";
+import { OpcionesSeRepite, SeccionSeries, useSerieNueva } from "./Series";
+import {
+  marcaDeSerie,
+  textoSeRepite,
+  type MarcaDeSerie,
+} from "@/lib/dominio/pendientes-recurrentes";
 import { useDetallesPersonal } from "./detalles-personal";
 import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acciones-ciclo";
 import { paredEnZona } from "@/lib/dominio/fechas";
@@ -475,6 +481,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             />
           ),
           enProceso: textoEnProceso(nacio, x.proceso_desde),
+          serie: marcaDeSerie(x.datos),
         })}
       />
     );
@@ -991,6 +998,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                 />
               ) : null}
             </Lista>
+            {/* Lo que se repite (0599): su tira, las omisiones y sus controles. */}
+            <SeccionSeries
+              estanciaId={p.estancia_id}
+              version={p.pendientes.map((x) => x.id).join(",")}
+            />
           </div>
           <OtrosCompletados
             abierto={verOtros}
@@ -1515,7 +1527,9 @@ export function AgregarPendiente({
   const pedido = usePedidoMedicoBase(abierto);
   // Jefe (a1, añadido B): a quién y si es prioritario, en el mismo paso.
   const delJefe = usePedidoDelJefe(abierto, piso.esJefe);
-  const ocupado = guardando || pedido.pidiendo || delJefe.guardando;
+  // «Se repite» (0599): curación diaria con foto, glucemia cada turno… La pide cualquiera.
+  const serie = useSerieNueva(abierto);
+  const ocupado = guardando || pedido.pidiendo || delJefe.guardando || serie.guardando;
 
   // Cada apertura empieza en la lista, sin categoría ni servicio elegidos.
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
@@ -1536,6 +1550,25 @@ export function AgregarPendiente({
     alCerrar();
   }
   function enviar(que: PedidoPendiente) {
+    if (serie.activa) {
+      if (serie.falta) return setError(serie.falta);
+      const para = piso.esJefe ? delJefe.para : pedido.medicoBase ? pedido.para : null;
+      const lista = piso.esJefe ? delJefe.residentes : pedido.residentes;
+      return serie.crear(
+        p.estancia_id,
+        que,
+        {
+          para,
+          prioritario: piso.esJefe && delJefe.prioritario,
+          nombrePara: lista.find((r) => r.id === para)?.nombre ?? null,
+        },
+        (r) => {
+          if (!r.ok) return setError(r.error);
+          listo();
+          piso.preguntarSiDifiere(p);
+        },
+      );
+    }
     if (delJefe.hayOpciones)
       return delJefe.agregar(p.estancia_id, que, (r) => {
         if (!r.ok) return setError(r.error);
@@ -1600,7 +1633,9 @@ export function AgregarPendiente({
   // Uno por formato, del más frecuente al menos (0401): los primeros a la vista, el resto tras «Más».
   // La interconsulta no se esconde: se pide a varios servicios a la vez.
   const rapidos = PENDIENTES_RAPIDOS.filter(
-    (t) => t === "interconsulta" || !p.pendientes.some((x) => x.tipo === t),
+    (t) =>
+      (t === "interconsulta" || !p.pendientes.some((x) => x.tipo === t)) &&
+      (!serie.activa || serie.admite(t)),
   );
   const visibles = masRapidos ? rapidos : rapidos.slice(0, RAPIDOS_A_LA_VISTA);
   const descripcion = piso.esJefe
@@ -1610,6 +1645,7 @@ export function AgregarPendiente({
       : p.paciente.nombre;
   const opcionesDeQuien = (
     <>
+      <OpcionesSeRepite serie={serie} deshabilitado={ocupado} />
       {piso.esJefe ? <OpcionesDelJefe pedido={delJefe} deshabilitado={ocupado} /> : null}
       {pedido.medicoBase ? (
         <ParaResidente
@@ -1656,7 +1692,7 @@ export function AgregarPendiente({
       cerrarConVelo={!texto && vista === "lista"}
       acciones={
         <>
-          <Boton onClick={guardar} cargando={ocupado} disabled={!porBoton}>
+          <Boton onClick={guardar} cargando={ocupado} disabled={!porBoton || Boolean(serie.falta)}>
             Agregar
           </Boton>
           <Boton variante="gris" onClick={alCerrar}>
@@ -1949,6 +1985,7 @@ function detallePendiente({
   encadenado,
   hace,
   enProceso,
+  serie = null,
 }: {
   /**
    * El tiempo de una solicitud (0401): «Falta pedir» o «Solicitud impresa · folio 000012 · R2 Tun
@@ -1967,6 +2004,8 @@ function detallePendiente({
   hace: ReactNode;
   /** Eslabón de una cadena: "en proceso desde hace 3 días". */
   enProceso?: string | null;
+  /** Vuelta de una serie (0599): «se repite · diario», y si pide foto. */
+  serie?: MarcaDeSerie | null;
 }) {
   const partes = [
     prioritario ? <MarcaPrioritario key="pr" p={prioritario} breve /> : null,
@@ -1983,6 +2022,17 @@ function detallePendiente({
       </span>
     ) : null,
     encadenado ? <span key="e">Encadenado</span> : null,
+    serie ? (
+      <span
+        key="r"
+        className="inline-flex items-center gap-1"
+        data-se-repite-marca={serie.frecuencia}
+      >
+        <Icono nombre="repetir" tamano={12} grosor={2.2} />
+        {textoSeRepite(serie.frecuencia)}
+        {serie.exige_foto ? " · con foto" : ""}
+      </span>
+    ) : null,
     <span key="h">{hace}</span>,
     enProceso ? (
       <span key="p" suppressHydrationWarning>

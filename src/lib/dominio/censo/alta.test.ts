@@ -47,6 +47,14 @@ describe("la regla «al corriente» (espejo de app.alta_bloqueos)", () => {
       expect(alCorriente({ ...alCorrienteBase, pendientes: [{ tipo }] })).toBe(false);
   });
 
+  it("la vuelta de un pendiente que se repite no lo impide (0599: termina al egreso)", () => {
+    const vuelta = { tipo: "curacion", datos: { serie: { id: "s1", frecuencia: "diario" } } };
+    expect(alCorriente({ ...alCorrienteBase, pendientes: [vuelta] })).toBe(true);
+    expect(bloqueosDelAlta({ ...alCorrienteBase, pendientes: [vuelta, { tipo: "ecg" }] })).toEqual([
+      { clave: "pendientes", n: 1 },
+    ]);
+  });
+
   it("una cirugía en cola o programada, estar fuera de la unidad u otro estado lo impiden", () => {
     expect(bloqueosDelAlta({ ...alCorrienteBase, cirugia: { estado: "programada" } })).toEqual([
       { clave: "cirugia" },

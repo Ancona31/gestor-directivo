@@ -103,9 +103,9 @@ begin
   -- Ninguna tabla clínica se publica para postgres_changes: el canal es solo de avisos.
   assert not exists (select from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'),
     'nada de public en supabase_realtime';
-  -- El aviso sale de todo lo que la tarjeta del pase enseña.
+  -- El aviso sale de todo lo que la tarjeta del pase enseña (16; 0599 suma las series y sus vueltas).
   assert (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid
-           where t.tgname = 'en_vivo' and c.relnamespace = 'public'::regnamespace) = 16;
+           where t.tgname = 'en_vivo' and c.relnamespace = 'public'::regnamespace) = 18;
   -- La política de realtime.messages: solo recibir, solo broadcast.
   assert exists (select from pg_policy where polname = 'en_vivo_servicio_recibe' and polcmd = 'r'
                   and polrelid = 'realtime.messages'::regclass);

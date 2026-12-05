@@ -35,11 +35,19 @@ export interface PacienteParaAlta {
 export function bloqueosDelAlta(f: PacienteParaAlta): BloqueoAlta[] {
   const b: BloqueoAlta[] = [];
   if (f.estado !== "en_evolucion") b.push({ clave: "estado", estado: f.estado });
-  if (f.pendientes.length > 0) b.push({ clave: "pendientes", n: f.pendientes.length });
+  // La vuelta de un pendiente que se repite (0599) no cuenta: termina sola al egreso.
+  const vivos = f.pendientes.filter((x) => !esVueltaDeSerie(x)).length;
+  if (vivos > 0) b.push({ clave: "pendientes", n: vivos });
   if (f.cirugia?.estado === "en_cola" || f.cirugia?.estado === "programada")
     b.push({ clave: "cirugia" });
   if (f.fuera) b.push({ clave: "fuera" });
   return b;
+}
+
+/** ¿Es la vuelta de una serie (lleva `datos.serie`, 0599)? */
+function esVueltaDeSerie(x: unknown): boolean {
+  const d = (x as { datos?: unknown } | null)?.datos;
+  return Boolean(d && typeof d === "object" && "serie" in d && (d as { serie?: unknown }).serie);
 }
 
 /** ¿Está al corriente? (nada vivo: el botón «Dar de alta» se ve). */
