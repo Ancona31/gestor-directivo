@@ -81,9 +81,9 @@ begin
   assert not has_table_privilege('service_role', 'public.baterias_laboratorio', 'DELETE, TRUNCATE');
   assert (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.baterias_laboratorio'::regclass);
   assert has_function_privilege('authenticated',
-    'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid)', 'EXECUTE');
+    'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', 'EXECUTE');
   assert not has_function_privilege('anon',
-    'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid)', 'EXECUTE');
+    'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated',
     'app.censo_nueva_bateria(public.estancias, timestamptz, boolean, public.contexto_laboratorio, uuid, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.censo_validar_toma(timestamptz, timestamptz)', 'EXECUTE');

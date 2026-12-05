@@ -410,7 +410,8 @@ declare e uuid; e2 uuid; a jsonb;
 begin
   e := pg_temp.ingresar('Reingreso', '4670000010', '110');
   perform app.fn_capturar_valoracion(e, 'vpo', 'apto_con_recomendaciones', p_nota => 'Control de presión');
-  perform app.fn_egresar_censo(e, 'alta', 'propios_medios', p_egreso_en => now() - interval '2 hours');
+  perform app.fn_egresar_censo(e, 'alta', 'propios_medios', p_pendientes => 'no_aplican',
+                               p_egreso_en => now() - interval '2 hours');
   e2 := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Reingreso',
           p_via_ingreso => 'urgencias', p_nss => '4670000010', p_agregado => '1M1960OR',
           p_diagnostico_texto => 'Fractura de cadera', p_diagnostico_cie10 => 'S72.0', p_lado => 'izquierdo',

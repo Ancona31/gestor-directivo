@@ -21,6 +21,9 @@ import {
   type LabPersonalizado,
 } from "./laboratorios";
 import type { Adjunto } from "./laboratorios";
+import { CICLO_DE_SOLICITUD } from "./ciclo";
+import { ETIQUETA_PENDIENTE } from "./etiquetas";
+import type { TipoPendiente } from "./tipos";
 
 /** Los cinco fijos (entran al semáforo). */
 export type FijoBateria = "hb" | "tp" | "plaquetas" | "glucosa" | "tsh";
@@ -345,4 +348,94 @@ export interface BateriaLeida {
   fijos: Partial<Record<FijoBateria, ValorFijoLeido>>;
   otros: (LabPersonalizado & { vigente: boolean })[];
   fotos: Adjunto[];
+}
+
+// ── Lo que dice la pantalla al guardar (0593) ───────────────────────────────
+/** El pendiente que se recababa, como lo devuelve app.fn_capturar_bateria. */
+export interface PendienteDeLaCaptura {
+  id: string;
+  tipo: TipoPendiente;
+  cerrado: boolean;
+  /** «Hb», «TP», «plaquetas», «TSH»… (vacío si se cerró). */
+  falta: string[];
+  /** Ya lo había cerrado otra persona: quién y cuándo (los valores sí se guardaron). */
+  ya: { por: string | null; en: string; estado: string } | null;
+}
+
+/** Un pendiente de laboratorio que sigue abierto en el internamiento, con lo que le falta. */
+export interface LabAbierto {
+  id: string;
+  tipo: TipoPendiente;
+  descripcion: string | null;
+  falta: string[];
+}
+
+/** «Hb», «Hb y TP», «Hb, TP y plaquetas». */
+export function listaY(xs: readonly string[]): string {
+  if (xs.length <= 1) return xs[0] ?? "";
+  return `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`;
+}
+
+/** Nombre del pendiente de laboratorio en su segundo tiempo («Recabar Hb posquirúrgica»). */
+export function nombreLabPendiente(tipo: TipoPendiente): string {
+  if (tipo === "labs_tomados") return "Recabar laboratorios";
+  if (tipo === "labs_prequirurgicos") return "Laboratorios prequirúrgicos";
+  return CICLO_DE_SOLICITUD[tipo]?.recabar ?? ETIQUETA_PENDIENTE[tipo];
+}
+
+export interface AvisoCapturaLabs {
+  titulo: string;
+  mensaje: string;
+  tono: "verde" | "naranja";
+  /** true: el pendiente que se recababa ya no está abierto (la tarjeta se va). */
+  cerrado: boolean;
+}
+
+/**
+ * Lo que dice la pantalla al guardar la batería. Nunca un «Laboratorios guardados» en verde si
+ * el pendiente que se recababa (o, en una captura suelta, otro de laboratorio) sigue abierto: dice
+ * qué le falta (Ángel, 5 dic: «se guardó y el pendiente seguía ahí»).
+ */
+export function avisoCapturaLabs(r: {
+  /** «3 valores y la hoja · hoy». */
+  resumen: string;
+  pendiente: PendienteDeLaCaptura | null;
+  labsAbiertos: readonly LabAbierto[];
+}): AvisoCapturaLabs {
+  const p = r.pendiente;
+  if (p && !p.cerrado) {
+    const falta = p.falta.length ? `falta ${listaY(p.falta)}` : "no se cerró";
+    return {
+      titulo: "Guardados, pero sigue pendiente",
+      mensaje: `${nombreLabPendiente(p.tipo)}: ${falta}. ${r.resumen}`,
+      tono: "naranja",
+      cerrado: false,
+    };
+  }
+  if (p?.ya)
+    return {
+      titulo: "Laboratorios guardados",
+      mensaje: `${nombreLabPendiente(p.tipo)} ya lo había cerrado ${p.ya.por ?? "el sistema"}. ${r.resumen}`,
+      tono: "verde",
+      cerrado: true,
+    };
+  if (p)
+    return {
+      titulo: "Laboratorios guardados",
+      mensaje: `${nombreLabPendiente(p.tipo)} quedó resuelto. ${r.resumen}`,
+      tono: "verde",
+      cerrado: true,
+    };
+  if (r.labsAbiertos.length) {
+    const lista = r.labsAbiertos
+      .map((x) => `${nombreLabPendiente(x.tipo)}: falta ${listaY(x.falta)}`)
+      .join(" · ");
+    return {
+      titulo: "Guardados; sigue pendiente",
+      mensaje: `${lista}. ${r.resumen}`,
+      tono: "naranja",
+      cerrado: false,
+    };
+  }
+  return { titulo: "Laboratorios guardados", mensaje: r.resumen, tono: "verde", cerrado: false };
 }

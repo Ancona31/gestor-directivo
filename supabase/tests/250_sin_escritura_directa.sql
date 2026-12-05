@@ -241,7 +241,7 @@ begin
   assert (select detalle from public.esperas_de_cama where estancia_id = pg_temp.k('a3') and hasta is null)
          = 'Pasillo de urgencias';
   -- Egreso y deshacer.
-  r := app.fn_egresar_censo(pg_temp.k('a2'), 'alta', 'propios_medios');
+  r := app.fn_egresar_censo(pg_temp.k('a2'), 'alta', 'propios_medios', p_pendientes => 'no_aplican');
   assert (r ->> 'egresado')::boolean, r::text;
   perform app.fn_deshacer_egreso(pg_temp.k('a2'));
   assert (pg_temp.e(pg_temp.k('a2'))).egreso_en is null;

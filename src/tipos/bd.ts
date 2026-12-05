@@ -222,6 +222,9 @@ export type Database = {
 "censo_valores_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"cerrar_prioritarios_al_salir":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_nota": string }; Returns: number
+                           },
 "cie10_empieza_con":
 { Args: { "codigo": string,"prefijo": string }; Returns: boolean
                            },
@@ -585,7 +588,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_capturar_bateria":
-{ Args: { "p_cirugia"?: string,"p_clave_idempotencia": string,"p_con_hora"?: boolean,"p_contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"p_estancia": string,"p_fijos"?: Json,"p_otros"?: Json,"p_tomado_en": string }; Returns: Json
+{ Args: { "p_cirugia"?: string,"p_clave_idempotencia": string,"p_con_hora"?: boolean,"p_contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"p_estancia": string,"p_fijos"?: Json,"p_otros"?: Json,"p_pendiente"?: string,"p_tomado_en": string }; Returns: Json
                            },
 "fn_capturar_laboratorios":
 { Args: { "p_cirugia"?: string,"p_clave_idempotencia"?: string,"p_contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"p_estancia": string,"p_glucosa"?: number,"p_hb"?: number,"p_plaquetas"?: number,"p_tomado_en"?: string,"p_tp_seg"?: number,"p_tsh"?: number }; Returns: Json
@@ -1374,6 +1377,12 @@ export type Database = {
 "lab_dias_restantes":
 { Args: { "p_ahora": string,"p_dias": number,"p_tomado_en": string }; Returns: number
                            },
+"lab_pendiente_falta":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: (string)[]
+                           },
+"lab_pendiente_respuesta":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pendiente": string,"p_ya": Json }; Returns: Json
+                           },
 "lab_personalizado_json":
 { Args: { "l": Omit<Database["public"]['Tables']["laboratorios_personalizados"]['Row'], Database["public"]['Tables']["laboratorios_personalizados"]['ComputedFields']> }; Returns: Json
                            },
@@ -1382,6 +1391,9 @@ export type Database = {
                            },
 "laboratorios_personalizados_de":
 { Args: { "p_estancia": string,"p_incluir_anulados"?: boolean }; Returns: Json
+                           },
+"labs_abiertos":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_sin": string }; Returns: Json
                            },
 "lado_de_texto":
 { Args: { "t": string }; Returns: Database["public"]['Enums']["lado_diagnostico"]
@@ -1690,6 +1702,14 @@ export type Database = {
 "prioritarios":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"prioritarios_activos_de":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["pendientes"]['Row'][]
+                          SetofOptions: {
+        from: "estancias"
+        to: "pendientes"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "prioritarios_del_jefe":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1943,6 +1963,9 @@ export type Database = {
 "sugerencias_laboratorio":
 { Args: { "p_prefijo"?: string }; Returns: Json
                            },
+"texto_breve_pendiente":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
+                           },
 "texto_corto":
 { Args: { "t": string }; Returns: string
                            },
@@ -1977,6 +2000,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
                            },
 "tipos_protocolo":
+{ Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
+                           },
+"tipos_que_cierra_la_bateria":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
                            },
 "toma_vigente":

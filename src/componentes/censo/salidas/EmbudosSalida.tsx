@@ -335,6 +335,8 @@ export function EmbudoSalida({
 // ── Egreso ─────────────────────────────────────────────────────────────────────
 export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
+  const router = useRouter();
+  const conPrioritario = contexto.pendientes.some((x) => x.prioritario);
   // Reloj del embudo: «Ahora» y «Hace 1 h» se cuentan desde que se abrió.
   const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
   const inicial = useMemo(
@@ -380,7 +382,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
               {a.tipo === "alta_voluntaria" ? <FotoFormato estanciaId={p.estanciaId} /> : null}
               <p className="mx-1.5 mt-4 text-pie text-texto-secundario">
                 {a.tipo === "defuncion"
-                  ? "Sale del censo y cuenta como egreso por defunción."
+                  ? `Sale del censo y cuenta como egreso por defunción.${conPrioritario ? " Lo que el jefe marcó como prioritario se cierra como «ya no aplica (defunción)» y él lo ve." : ""}`
                   : a.tipo === "cambio_servicio"
                     ? "Sale del censo de Ortopedia y cuenta como egreso por cambio de servicio; sigue en el hospital a cargo de ellos."
                     : "Sale del censo y cuenta como egreso."}{" "}
@@ -444,6 +446,10 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                   },
                   textoDeshecho: "Sigue en el censo",
                 });
+            } else if (r.codigo === "regla") {
+              // La base no lo dejó salir (0593): un prioritario del jefe, o un pendiente que esta
+              // pantalla no conocía. Se vuelve a leer para mostrarlos; el mensaje dice cuáles.
+              router.refresh();
             }
             return aGuardado(r);
           }}

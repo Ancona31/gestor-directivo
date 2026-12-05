@@ -82,7 +82,8 @@ language plpgsql as $egr$
 declare r public.estancias;
 begin
   perform app.fn_egresar_censo(estancia, tipo,
-    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end);
+    case when tipo <> 'defuncion' then 'propios_medios'::public.medio_egreso end,
+    p_pendientes => 'no_aplican');  -- 0593: ningún egreso deja pendientes sin decidir
   select * into r from public.estancias where id = estancia;
   return r;
 end $egr$;

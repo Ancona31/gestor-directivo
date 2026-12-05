@@ -227,6 +227,7 @@ describe("lo que ve el jefe", () => {
       marcadaEn: min(50),
       cerradoEn: min(8),
       egreso: false,
+      egresoTipo: null,
       cerradoPor: { id: "ku", nombre: "Pedro Ku Canché", grado: "R2" },
       primeraToma: min(45),
     };
@@ -234,5 +235,12 @@ describe("lo que ve el jefe", () => {
     expect(textoCerrado({ ...base, estado: "cancelado", egreso: true })).toBe(
       "Egresó sin resolverse",
     );
+    // 0593: con un prioritario abierto solo se sale por defunción o retiro por error.
+    expect(
+      textoCerrado({ ...base, estado: "cancelado", egreso: true, egresoTipo: "defuncion" }),
+    ).toBe("Ya no aplica: falleció");
+    expect(
+      textoCerrado({ ...base, estado: "cancelado", egreso: true, egresoTipo: "registro_invalido" }),
+    ).toBe("Ya no aplica: registro retirado");
   });
 });

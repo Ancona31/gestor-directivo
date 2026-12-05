@@ -367,17 +367,26 @@ begin
   -- Ya llegó: uno por uno
   select * into p1 from public.pendientes where estancia_id = e.id and tipo = 'lab_especial' and estado = 'abierto' limit 1;
   select * into p2 from public.pendientes where estancia_id = e.id and tipo = 'hb_posquirurgica' and estado = 'abierto';
+  -- 0593: decidir solo algunos ya no egresa; los demás se tienen que decidir (antes quedaban abiertos).
+  assert pg_temp.error_de(format($q$select app.fn_egresar_censo(%L, 'alta', 'ambulancia', 'disponible', 'uno_por_uno', %L::jsonb)$q$,
+           e.id, jsonb_build_array(jsonb_build_object('pendiente_id', p1.id, 'decision', 'consulta_externa'),
+                                   jsonb_build_object('pendiente_id', p2.id, 'decision', 'no_aplica'))))
+    like 'P0001: Todavía tiene pendientes abiertos%', 'sin decidir todos no egresa';
+  assert (select estado = 'abierto' from public.pendientes where id = p1.id), 'el rechazo no cierra nada';
   r := app.fn_egresar_censo(e.id, 'alta', 'ambulancia', 'disponible', 'uno_por_uno',
          jsonb_build_array(jsonb_build_object('pendiente_id', p1.id, 'decision', 'consulta_externa'),
-                           jsonb_build_object('pendiente_id', p2.id, 'decision', 'no_aplica')));
-  assert (r ->> 'egresado')::boolean and (r ->> 'pendientes_cerrados')::int = 2, r::text;
+                           jsonb_build_object('pendiente_id', p2.id, 'decision', 'no_aplica'))
+         || (select jsonb_agg(jsonb_build_object('pendiente_id', x.id, 'decision', 'no_aplica'))
+               from public.pendientes x where x.estancia_id = e.id and x.estado = 'abierto'
+                and x.id not in (p1.id, p2.id) and x.tipo <> 'solicitar_ambulancia'));
+  assert (r ->> 'egresado')::boolean and (r ->> 'pendientes_cerrados')::int >= 2, r::text;
   assert (pg_temp.est('posqx')).egreso_medio = 'ambulancia';
   assert (select cierre_decision = 'consulta_externa' and estado = 'resuelto' from public.pendientes where id = p1.id);
   assert (select cierre_decision = 'no_aplica' and estado = 'cancelado' from public.pendientes where id = p2.id);
   assert (select estado = 'resuelto' from public.pendientes where estancia_id = e.id and tipo = 'solicitar_ambulancia'),
     'la ambulancia ya está';
-  assert (select count(*) from public.pendientes where estancia_id = e.id and estado = 'abierto') >= 1,
-    'los no revisados quedan abiertos: no bloquea';
+  assert (select count(*) from public.pendientes where estancia_id = e.id and estado = 'abierto') = 0,
+    '0593: ningún egreso deja pendientes sin decidir';
   assert (app.fn_egresar_censo(e.id, 'alta', 'ambulancia') ->> 'repetido')::boolean, 'doble toque';
   e := app.fn_deshacer_egreso(e.id);
   assert e.egreso_medio is null, 'deshacer borra el medio';
@@ -385,7 +394,7 @@ begin
   r := app.fn_egresar_censo(e.id, 'alta', 'propios_medios', null, 'resueltos');
   assert (select count(*) from public.pendientes where estancia_id = e.id and estado = 'abierto') = 0;
   -- Defunción: sin medio
-  r := app.fn_egresar_censo(pg_temp.k('suplido'), 'defuncion');
+  r := app.fn_egresar_censo(pg_temp.k('suplido'), 'defuncion', p_pendientes => 'no_aplican');
   assert (r ->> 'egresado')::boolean and (pg_temp.est('suplido')).egreso_medio is null;
   -- Decidir uno por uno fuera del egreso
   r := app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('resumen')
