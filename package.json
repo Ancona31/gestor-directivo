@@ -19,6 +19,7 @@
     "supabase:semilla": "scripts/bd-semilla.sh supabase",
     "bd:demo": "BD_LOCAL=${BD_LOCAL:-gestor_demo} scripts/bd-local.sh reiniciar >/dev/null && scripts/demo.sh simular && scripts/demo.sh sembrar && scripts/demo.sh lecturas",
     "bd:demo:probar": "scripts/probar-demo.sh",
+    "bd:demo:vaciar:probar": "scripts/probar-vaciar.sh",
     "supabase:local": "scripts/supabase-local.sh arrancar",
     "supabase:probar": "scripts/supabase-local.sh probar",
     "supabase:parar": "scripts/supabase-local.sh parar",

@@ -5,9 +5,10 @@ name: Migraciones a staging
 # guarda en su máquina. Nunca se imprimen: van por variables de entorno, sin `set -x`.
 #
 # Después de las migraciones, y SOLO si el push a develop cambió supabase/demo/EJECUTAR, corre la
-# demo de datos ficticios (supabase/demo/sembrar.sql o retirar.sql, según `accion=`), con las
-# mismas credenciales. No hay disparo manual de la demo: workflow_dispatch exige que el workflow
-# esté en la rama por omisión (main), y este archivo vive solo en develop.
+# demo de datos ficticios (supabase/demo/sembrar.sql, retirar.sql o vaciar-pacientes.sql, según
+# `accion=`), con las mismas credenciales. No hay disparo manual de la demo: workflow_dispatch exige
+# que el workflow esté en la rama por omisión (main), y este archivo vive solo en develop. Ninguna
+# tarea programada siembra ni avanza la demo: solo este cambio de EJECUTAR.
 on:
   push:
     branches: [develop]
@@ -95,8 +96,10 @@ jobs:
         run: npx --yes "$SUPABASE_CLI" db push --remote --yes
 
       # ── Demo de datos ficticios (supabase/demo/) ───────────────────────────────────────────
-      # Corre solo en un push a develop que cambió supabase/demo/EJECUTAR y con accion=sembrar o
-      # retirar. Es idempotente: volver a correr la misma corrida no duplica nada.
+      # Corre solo en un push a develop que cambió supabase/demo/EJECUTAR y con accion=sembrar,
+      # retirar o vaciar. Es idempotente: volver a correr la misma corrida no duplica nada. vaciar
+      # (borra TODOS los pacientes de staging) además exige una corrida= distinta de la anterior:
+      # tocar un comentario de EJECUTAR con accion=vaciar no vuelve a vaciar.
       - name: ¿Pide la demo este push?
         id: demo
         run: |
@@ -110,8 +113,17 @@ jobs:
             echo "supabase/demo/EJECUTAR no cambió: la demo no corre."
           else
             accion="$(sed -n 's/^accion=//p' supabase/demo/EJECUTAR | tr -d '[:space:]' | head -1)"
+            corrida="$(sed -n 's/^corrida=//p' supabase/demo/EJECUTAR | tr -d '[:space:]' | head -1)"
+            corrida_antes="$(git show "${antes}:supabase/demo/EJECUTAR" 2>/dev/null | sed -n 's/^corrida=//p' | tr -d '[:space:]' | head -1 || true)"
             case "$accion" in
               sembrar | retirar) correr=si; echo "accion=$accion" >> "$GITHUB_OUTPUT" ;;
+              vaciar)
+                if [[ "$corrida" == "$corrida_antes" ]]; then
+                  echo "::warning::accion=vaciar con la misma corrida ($corrida): no se vacía. Pon una corrida= nueva."
+                else
+                  correr=si; echo "accion=$accion" >> "$GITHUB_OUTPUT"
+                fi
+                ;;
               nada | "") echo "accion=nada: la demo no corre." ;;
               *) echo "::error::accion desconocida en supabase/demo/EJECUTAR: $accion"; exit 1 ;;
             esac
@@ -137,6 +149,26 @@ jobs:
           [[ "$url" == *"?"* ]] || url="${url}?sslmode=require"
           echo "::add-mask::$url"
           echo "DEMO_URL_BD=$url" >> "$GITHUB_ENV"
+
+      # vaciar borra también los objetos clínicos de Storage (fotos, estudios, documentos), y eso
+      # solo se puede por la API de Storage con la clave secreta del proyecto. Se pide a la API de
+      # administración con el mismo token de acceso, ANTES de tocar la base (si falla, no se vacía
+      # nada), y se enmascara; nunca se imprime ni se guarda.
+      - name: Clave de Storage (vaciar)
+        if: steps.demo.outputs.correr == 'si' && steps.demo.outputs.accion == 'vaciar'
+        run: |
+          claves="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/api-keys?reveal=true")" ||
+            { echo "::error::No se pudieron leer las claves del proyecto"; exit 1; }
+          # La secreta nueva (sb_secret_…) o, si no hay, la service_role de siempre (JWT).
+          clave="$(jq -r '[(.[] | select(.type == "secret") | .api_key), (.[] | select(.name == "service_role") | .api_key)]
+                          | map(select(. != null and test("^(sb_secret_[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_.-]{40,})$")))
+                          | first // empty' <<<"$claves")"
+          unset claves
+          [[ -n "$clave" ]] || { echo "::error::El proyecto no tiene una clave secreta legible para Storage"; exit 1; }
+          echo "::add-mask::$clave"
+          echo "DEMO_STORAGE_CLAVE=$clave" >> "$GITHUB_ENV"
+          echo "DEMO_STORAGE_URL=https://${SUPABASE_PROJECT_REF}.supabase.co" >> "$GITHUB_ENV"
 
       - name: Cliente psql
         if: steps.demo.outputs.correr == 'si'
