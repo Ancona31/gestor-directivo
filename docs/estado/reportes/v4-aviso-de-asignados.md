@@ -76,7 +76,37 @@ PR. Solo datos ficticios. Nada de PHEDS ni de otros sistemas del IMSS.
 
 ## Verificación
 
-(ver al final)
+Con una pila de Supabase propia (`gd-v4`, API 59621, base 59622, Realtime encendido) y un Postgres
+16 propio y desechable para `bd-local.sh` (puerto 59632, `BD_LOCAL=gd_v4`). Árbol final con
+`origin/foundation` mezclado (trae 0593 y el arreglo de la prueba de entrega de guardia).
+
+- `npm run lint`, `npm run tipos`, `npm run formato:verificar`: limpios.
+- `npm run pruebas`: 122 archivos, 1365 pruebas en verde (11 nuevas en `asignados.test.ts`).
+- `npm run build`: bien.
+- `BASE_REF=origin/develop npm run verificar`: migraciones, frontera, secretos y aislamiento (sin
+  `America/Merida` nuevos ni caché compartida) en verde.
+- `npm run tipos:bd:verificar`: `bd.ts` al día (solo agrega `mis_asignados`).
+- `npm run bd:todo`: 116 pruebas SQL y de concurrencia en verde, con `595_aviso_de_asignados.sql`
+  (jefe y médico de base asignan; el prioritario dirigido se marca; baja al resolver, cancelar,
+  reasignar y egresar; Res Dos solo ve lo suyo; la unidad B ve lo suyo y nada de A, A nada de B;
+  sin sesión, 42501). La 999 pedía dar de alta `app.mis_asignados()` en la lista blanca: hecho.
+- `scripts/bd-reloj.sh "2026-12-05 07:05" "2026-12-05 00:10" "2026-12-31 23:50"` (en paralelo):
+  las tres en verde.
+- `scripts/probar-demo.sh`: siembra, resiembra y retira en verde.
+- e2e nueva (`CI=1`, `next start`): 2 de 2, varias veces. El aviso llega en 1–2 s por el canal en
+  vivo.
+- e2e completa en modo CI (`--trace off`, 3 trabajadores): 458 pasaron, 4 inestables que pasaron al
+  reintento (`acceso-seguridad` passkey, dos de `cerrar-al-recabar`, `espera-cama`), 130 omitidas
+  (capturas) y 3 fallaron: `residentes-guardias` (176, 375, 465), que dependen de la hora: se
+  corrió pasada la medianoche de Mérida y esperaban «Entrega de hoy». `origin/foundation` trajo
+  justo ese arreglo (4bdc4c0); tras mezclarlo, `residentes-guardias`, `aviso-de-asignados`,
+  `cerrar-al-recabar` y `espera-cama` juntas: 43 de 43.
+- La corrida completa rehízo capturas de m1 y m2; se devolvieron a las de `foundation`.
+- No se probó a mano el camino de solo sondeo (`NEXT_PUBLIC_EN_VIVO=sondeo`, requiere otro build);
+  es el mismo de 0590 con otra lectura.
+
+Al terminar: detuve y borré mi pila (`gd-v4`, contenedores y volúmenes), detuve y borré el Postgres
+desechable y devolví `supabase/config.toml` a sus puertos y `project_id`.
 
 ## Preguntas abiertas
 
