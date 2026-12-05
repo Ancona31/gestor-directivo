@@ -32,6 +32,10 @@ import {
   renglonesIngreso,
   renglonesProtocolo,
   type DatosEmbudoIngreso,
+  alternarEstudio,
+  resultadoValoracion,
+  textoNingunoTodavia,
+  valoracionesDelIngreso,
 } from "./flujo-ingreso";
 import { bateriaEnBlanco, type FijoBateria } from "@/lib/dominio/censo";
 
@@ -191,7 +195,7 @@ describe("previsión y plan", () => {
       cronicas: ["tiroides"],
       labsModo: "capt",
       bateria: bateria({ hb: "13", tp: "12", plaquetas: "250", tsh: "6" }),
-      estudios: ["ecg", "tele", "rx"],
+      estudios: ["ecg", "tele", "rx", "vpo", "vpa"],
       vpo: "apto",
       vpa: "apto",
     });
@@ -456,7 +460,7 @@ describe("ronda nocturna: tratante, valoraciones con comentario y grave", () => 
     const d = base("urgencias", {
       preq: "si",
       cronicas: ["diabetes"],
-      valModo: "capt",
+      estudios: ["vpo", "vpa"],
       vpo: "no_apto",
       vpoNota: "TSH elevada",
       vpa: "apto",
@@ -662,6 +666,83 @@ describe("ronda de correcciones del 2-dic (ingreso)", () => {
     expect(tieneImagenDeLesion(["rm"])).toBe(true);
     expect(tieneImagenDeLesion(["ecg", "tele"])).toBe(false);
     expect(tieneImagenDeLesion(null)).toBe(false);
+  });
+  it("todo el que entra con protocolo nace con la VPA pendiente (Ángel, 5 dic)", () => {
+    // Joven sano: la VPA sí, la VPO no; ni se le pregunta «¿Ya tiene valoraciones?».
+    const joven = conProto({ estudios: ["rx", "ecg", "tele"] });
+    expect(valoracionesDelIngreso(joven)).toEqual(["vpa"]);
+    expect(textos(joven)).toContain("Valoración preanestésica (VPA)");
+    expect(textos(joven).some((t) => t.includes("VPO"))).toBe(false);
+    expect(pasosIngreso(joven)).not.toContain("vpa");
+    expect(pasosIngreso(joven)).not.toContain("vpo");
+    expect(estadoPrevisto(joven).detalle).toMatch(/valoración preanestésica/);
+    expect(planDeIngreso(joven).despues.some((a) => a.tipo === "valoracion")).toBe(false);
+    // Mayor de 45 o con crónica: las dos.
+    expect(valoracionesDelIngreso(conProto({ agregado: "2F1970OR" }))).toEqual(["vpo", "vpa"]);
+    expect(valoracionesDelIngreso(conProto({ cronicas: ["asma"] }))).toEqual(["vpo", "vpa"]);
+    // Sin protocolo y posquirúrgico: ninguna.
+    expect(valoracionesDelIngreso(base("consulta_externa", { preq: "no" }))).toEqual([]);
+    expect(valoracionesDelIngreso(base("posquirurgico"))).toEqual([]);
+    expect(textos(base("posquirurgico")).some((t) => /VP[AO]/.test(t))).toBe(false);
+  });
+  it("la VPA marcada pregunta su resultado y nace hecha; «No apto» lleva su porqué", () => {
+    const d = conProto({ estudios: ["rx", "ecg", "tele", "vpa"] });
+    expect(pasosIngreso(d)).toContain("vpa");
+    expect(pasosIngreso(d)).not.toContain("vpaNota");
+    // Marcada sin resultado todavía: sigue pendiente (no se manda nada).
+    expect(textos(d)).toContain("Valoración preanestésica (VPA)");
+    const apta = { ...d, vpa: "apto" as const };
+    expect(textos(apta).some((t) => t.includes("VPA"))).toBe(false);
+    expect(planDeIngreso(apta).despues).toContainEqual({
+      tipo: "valoracion",
+      valoracion: "vpa",
+      resultado: "apto",
+      nota: null,
+    });
+    expect(estadoPrevisto({ ...apta, labsModo: null }).titulo).not.toMatch(/Listo/);
+    const noApta = { ...d, vpa: "no_apto" as const, vpaNota: "Vía aérea difícil" };
+    expect(pasosIngreso(noApta)).toContain("vpaNota");
+    expect(planDeIngreso(noApta).despues).toContainEqual({
+      tipo: "valoracion",
+      valoracion: "vpa",
+      resultado: "no_apto",
+      nota: "Vía aérea difícil",
+    });
+    expect(estadoPrevisto(noApta).color).toBe("rojo");
+    // Desmarcarla borra el resultado: vuelve a nacer pendiente.
+    const otraVez = alternarEstudio(noApta, "vpa");
+    expect(otraVez.vpa).toBeNull();
+    expect(otraVez.vpaNota).toBeNull();
+    expect(planDeIngreso(otraVez).despues.some((a) => a.tipo === "valoracion")).toBe(false);
+    // Un resultado sin su casilla no cuenta (p. ej. tras «Ninguno todavía»).
+    expect(resultadoValoracion({ ...apta, estudios: [] }, "vpa")).toBeNull();
+    // La VPO de un joven sano no se manda aunque quede un resultado viejo.
+    expect(resultadoValoracion({ ...apta, estudios: ["vpo"], vpo: "apto" }, "vpo")).toBeNull();
+  });
+  it("mayor de 45: VPO y VPA en casillas; solo la marcada pregunta su resultado", () => {
+    const d = conProto({ agregado: "2F1970OR", estudios: ["vpo"], vpo: "apto" });
+    expect(pasosIngreso(d)).toContain("vpo");
+    expect(pasosIngreso(d)).not.toContain("vpa");
+    expect(textos(d)).toContain("Valoración preanestésica (VPA)");
+    expect(textos(d).some((t) => t.includes("VPO"))).toBe(false);
+    expect(textoNingunoTodavia(d)).toBe(
+      "Radiografía de la lesión, ECG, tele de tórax, VPO y VPA quedan pendientes",
+    );
+    expect(textoNingunoTodavia(conProto())).toBe(
+      "Radiografía de la lesión, ECG, tele de tórax y VPA quedan pendientes",
+    );
+  });
+  it("protocolo completo con la VPA apta: entra como listo para programar", () => {
+    const d = conProto({
+      labsModo: "capt",
+      bateria: bateria({ hb: "13", tp: "12", plaquetas: "250", glucosa: "90" }),
+      estudios: ["rx", "ecg", "tele", "vpa"],
+      vpa: "apto",
+    });
+    expect(estadoPrevisto(d).titulo).toBe("Entrará como: Listo para programar");
+    expect(estadoPrevisto({ ...d, estudios: ["rx", "ecg", "tele"] }).titulo).toMatch(
+      /Recién ingresado/,
+    );
   });
   it("23: sin cama se pregunta desde qué hora está en urgencias; con cama, no", () => {
     expect(pasosIngreso(base("urgencias", { cama: "espera" }))).toContain("llegada");

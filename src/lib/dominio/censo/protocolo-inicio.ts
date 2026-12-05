@@ -27,7 +27,8 @@ export type RenglonTipo = (typeof RENGLONES_PROTOCOLO)[number];
 
 /**
  * abierto: ya pedido (no se duplica) · ya_tiene: vigente o hecho · vencido: laboratorios vencidos ·
- * falta · no_la_pide: VPO/VPA que la regla no pide (edad y sin crónicas) · opcional: el material.
+ * falta · no_la_pide: la VPO que la regla no pide (edad y sin crónicas; la VPA la pide siempre, 0598) ·
+ * opcional: el material.
  */
 export type EstadoRenglon =
   "abierto" | "ya_tiene" | "vencido" | "falta" | "no_la_pide" | "opcional";
@@ -35,7 +36,7 @@ export type EstadoRenglon =
 export interface RenglonProtocolo {
   tipo: RenglonTipo;
   estado: EstadoRenglon;
-  /** Marcado por defecto (lo que falta o venció; la VPO/VPA si la regla la pide). */
+  /** Marcado por defecto (lo que falta o venció; la VPA siempre y la VPO si la regla la pide). */
   marcado: boolean;
   /** ISO (o fecha AAAA-MM-DD de la valoración): desde cuándo lo tiene o lo pidió. */
   desde: string | null;

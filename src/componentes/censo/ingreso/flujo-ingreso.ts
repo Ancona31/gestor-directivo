@@ -15,7 +15,7 @@ import {
   ETIQUETA_VIA,
   protocoloSugerido,
   requiereProtocolo,
-  requiereValoraciones,
+  valoracionesDelProtocolo,
   tratanteAlIngresar,
   semaforoPrequirurgico,
   type ConfigCenso,
@@ -123,6 +123,40 @@ export const ESTUDIOS_PROTOCOLO = [
   { valor: "ecg", titulo: "Electrocardiograma" },
   { valor: "tele", titulo: "Tele de tórax" },
 ] as const;
+/**
+ * Valoraciones ya hechas, en la misma pantalla que el ECG y la tele (Ángel, 5 dic: «tiene que
+ * estar en los checkbox donde dice si ya tiene parte del protocolo»). La VPA sale siempre con
+ * protocolo; la VPO, solo si la regla la pide (`valoracionesDelIngreso`).
+ */
+export const VALORACIONES_PROTOCOLO = [
+  { valor: "vpa", titulo: "Valoración preanestésica (VPA)" },
+  { valor: "vpo", titulo: "Valoración preoperatoria (VPO)" },
+] as const;
+
+/**
+ * Marca o desmarca una casilla de «¿Qué estudios ya tiene?». Desmarcar una valoración borra su
+ * resultado y su texto (vuelve a nacer pendiente).
+ */
+export function alternarEstudio(d: DatosEmbudoIngreso, v: string): DatosEmbudoIngreso {
+  const a = d.estudios ?? [];
+  if (!a.includes(v)) return { ...d, estudios: [...a, v] };
+  const x = { ...d, estudios: a.filter((y) => y !== v) };
+  if (v === "vpo" || v === "vpa") return { ...x, [v]: null, [`${v}Nota`]: null };
+  return x;
+}
+
+/** Lo que queda pendiente con «Ninguno todavía» (con protocolo). */
+export function textoNingunoTodavia(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): string {
+  const v = valoracionesDelIngreso(d, cfg);
+  const partes = [
+    "Radiografía de la lesión",
+    "ECG",
+    "tele de tórax",
+    ...(v.includes("vpo") ? ["VPO"] : []),
+    "VPA",
+  ];
+  return `${yLista(partes)} quedan pendientes`;
+}
 
 /** Servicios de origen (no se inventan camas de otros servicios: la cama se escribe). */
 export const SERVICIOS_ORIGEN = [
@@ -441,8 +475,13 @@ export interface DatosEmbudoIngreso {
    * teclean. Vía posquirúrgica: el renglón "hb" es la Hb posquirúrgica.
    */
   bateria: BorradorBateria;
+  /**
+   * Lo que ya tiene, en casillas: imagen de la lesión (rx, tac, rm) y, con protocolo, «ecg»,
+   * «tele», «vpa» y «vpo» (esta solo si la regla la pide). Una valoración marcada pregunta su
+   * resultado; sin marcar nace pendiente (0598: la VPA, para todo el que entra a protocolo).
+   */
   estudios: string[] | null;
-  valModo: "pedir" | "capt" | null;
+  /** Resultado de la VPO/VPA marcada en `estudios` (sin marcar no cuenta: `resultadoValoracion`). */
   vpo: ResultadoValoracion | null;
   vpa: ResultadoValoracion | null;
   /**
@@ -554,7 +593,6 @@ export function datosEnBlanco(
     labs: {},
     bateria: bateriaEnBlanco(),
     estudios: null,
-    valModo: null,
     vpo: null,
     vpa: null,
     vpoNota: null,
@@ -768,13 +806,29 @@ export function conciliarConocido(
       }
     : null;
 }
-/** VPO y VPA: más de 45 años o alguna comorbilidad (regla del dominio). */
-export const necesitaValoraciones = (d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA) =>
-  requiereValoraciones(edadDe(d) ?? 0, d.cronicas ?? [], cfg);
 export const conProtocolo = (d: DatosEmbudoIngreso) =>
   d.via === "otro_servicio"
     ? d.preq === "si"
     : requiereProtocolo(d.via, d.preq === null ? null : d.preq === "si");
+/**
+ * Las valoraciones que pide este ingreso (regla del dominio, 0598): con protocolo, la VPA siempre
+ * y la VPO si pasa de la edad de valoración o tiene alguna crónica; sin protocolo, ninguna.
+ */
+export const valoracionesDelIngreso = (
+  d: DatosEmbudoIngreso,
+  cfg = CONFIG_CENSO_FABRICA,
+): ("vpo" | "vpa")[] =>
+  conProtocolo(d) ? valoracionesDelProtocolo(edadDe(d) ?? 0, d.cronicas ?? [], cfg) : [];
+/**
+ * Resultado de la valoración ya hecha: solo si su casilla está marcada en «¿Qué estudios ya
+ * tiene?» y la regla la pide. null = nace pendiente.
+ */
+export const resultadoValoracion = (
+  d: DatosEmbudoIngreso,
+  k: "vpo" | "vpa",
+  cfg = CONFIG_CENSO_FABRICA,
+): ResultadoValoracion | null =>
+  d.estudios?.includes(k) && valoracionesDelIngreso(d, cfg).includes(k) ? d[k] : null;
 /** De otro servicio que pasa a cargo de Ortopedia en una cama nueva (de Ortopedia, 0558). */
 export const camaPropiaDeOtroServicio = (
   d: Pick<DatosEmbudoIngreso, "via" | "cargo" | "camaQueda" | "cama">,
@@ -930,14 +984,12 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
       if (d.labsModo === "capt") s.push("bateria");
     }
     s.push("estudios");
-    if (conProtocolo(d) && necesitaValoraciones(d, cfg)) {
-      s.push("val");
-      if (d.valModo === "capt") {
-        s.push("vpo");
-        if (d.vpo && d.vpo !== "apto") s.push("vpoNota");
-        s.push("vpa");
-        if (d.vpa && d.vpa !== "apto") s.push("vpaNota");
-      }
+    // Las valoraciones son casillas de «¿Qué estudios ya tiene?» (0598): solo la marcada pregunta
+    // su resultado (y su texto si no es «Apto»); la que no, nace pendiente sin preguntar nada.
+    for (const k of valoracionesDelIngreso(d, cfg)) {
+      if (!d.estudios?.includes(k)) continue;
+      s.push(k);
+      if (d[k] && d[k] !== "apto") s.push(`${k}Nota`);
     }
   } else {
     s.push("salida");
@@ -953,11 +1005,12 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   grave: ["graveMotivo"],
   vpo: ["vpoNota"],
   vpa: ["vpaNota"],
-  nss: ["revisar", "agregado", "nombre", "val", "vpo", "vpa"],
+  nss: ["revisar", "agregado", "nombre", "vpo", "vpa"],
   dx: ["lado"],
   mayor: ["hbpq"],
   labs: ["bateria"],
-  val: ["vpo", "vpa"],
+  // Marcar una valoración ya hecha pregunta su resultado (y su texto si no es «Apto»).
+  estudios: ["vpo", "vpoNota", "vpa", "vpaNota"],
   servicio: ["camaOtro"],
   cargo: ["camaQueda", "cama", "motivoOtro"],
   camaQueda: ["cama"],
@@ -978,13 +1031,13 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
     "alergias",
     "anticoag",
   ],
-  cronicas: ["val", "vpo", "vpa"],
-  agregado: ["nombre", "val", "vpo", "vpa"],
-  revisar: ["val", "vpo", "vpa"],
+  cronicas: ["vpo", "vpa"],
+  agregado: ["nombre", "vpo", "vpa"],
+  revisar: ["vpo", "vpa"],
   // «Actualizar el agregado» (solo desde el resumen) no vuelve a preguntar nada: la persona y su
   // edad (fecha de nacimiento o agregado guardados) son las mismas.
   salida: ["motivoEvol"],
-  preq: ["labs", "bateria", "estudios", "val", "vpo", "vpa", "motivoOtro"],
+  preq: ["labs", "bateria", "estudios", "vpo", "vpa", "motivoOtro"],
 };
 
 export function definicionIngreso(cfg = CONFIG_CENSO_FABRICA): DefinicionFlujo<DatosEmbudoIngreso> {
@@ -1055,10 +1108,9 @@ export function pendientesPrevistos(
     // punto 21: marcarla en el embudo es marcarla; la base la cierra con p_protocolo).
     if (!tieneImagenDeLesion(d.estudios)) P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
     if (!d.estudios?.includes("tele")) P(ETIQUETA_PENDIENTE.rx_torax, "radiografia");
-    if (necesitaValoraciones(d, cfg)) {
-      if (!d.vpo) P(ETIQUETA_PENDIENTE.vpo, "estetoscopio");
-      if (!d.vpa) P(ETIQUETA_PENDIENTE.vpa, "estetoscopio");
-    }
+    // VPA siempre (0598); VPO si la regla la pide. Sin su casilla y su resultado, nace pendiente.
+    for (const k of valoracionesDelIngreso(d, cfg))
+      if (!resultadoValoracion(d, k, cfg)) P(ETIQUETA_PENDIENTE[k], "estetoscopio");
   }
   if (d.via === "otro_servicio") {
     if (cirugiaPorDefinir(d)) P(ETIQUETA_PENDIENTE.preguntar_cirugia, "persona");
@@ -1124,10 +1176,8 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
   if (!d.estudios?.includes("ecg")) abiertos.push("ecg");
   if (!tieneImagenDeLesion(d.estudios)) abiertos.push("rx_lesion");
   if (!d.estudios?.includes("tele")) abiertos.push("rx_torax");
-  if (necesitaValoraciones(d, cfg)) {
-    if (!d.vpo) abiertos.push("vpo");
-    if (!d.vpa) abiertos.push("vpa");
-  }
+  for (const k of valoracionesDelIngreso(d, cfg))
+    if (!resultadoValoracion(d, k, cfg)) abiertos.push(k);
   const capt = labsDe(d);
   const labs = Object.fromEntries(
     (["hb", "tp", "plaquetas", "glucosa", "tsh"] as const).map((k) => {
@@ -1142,13 +1192,14 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
       impedimentos: [],
       comorbilidades: d.cronicas ?? [],
       labs,
-      valoraciones: { vpo: d.vpo, vpa: d.vpa },
+      valoraciones: { vpo: resultadoValoracion(d, "vpo", cfg), vpa: resultadoValoracion(d, "vpa", cfg) },
       pendientesAbiertos: abiertos,
+      enProtocolo: true,
     },
     cfg,
   );
   const conRecomendaciones = (["vpo", "vpa"] as const)
-    .filter((k) => d[k] === "apto_con_recomendaciones")
+    .filter((k) => resultadoValoracion(d, k, cfg) === "apto_con_recomendaciones")
     .map((k) => `${k.toUpperCase()} con recomendaciones: se verán al programar y en la entrega`);
   if (s.color === "verde")
     return {
@@ -1423,20 +1474,16 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
       desde: llego,
       ...(aproximada ? { aproximada: true as const } : {}),
     });
-  if (proto && necesitaValoraciones(d, cfg)) {
-    if (d.vpo)
+  // La valoración marcada como ya hecha se captura con su resultado (cierra el pendiente que la
+  // base hizo nacer; «No apto» lo deja abierto y en rojo). La no marcada queda pendiente.
+  for (const k of valoracionesDelIngreso(d, cfg)) {
+    const r = resultadoValoracion(d, k, cfg);
+    if (r)
       despues.push({
         tipo: "valoracion",
-        valoracion: "vpo",
-        resultado: d.vpo,
-        nota: d.vpo === "apto" ? null : d.vpoNota?.trim() || null,
-      });
-    if (d.vpa)
-      despues.push({
-        tipo: "valoracion",
-        valoracion: "vpa",
-        resultado: d.vpa,
-        nota: d.vpa === "apto" ? null : d.vpaNota?.trim() || null,
+        valoracion: k,
+        resultado: r,
+        nota: r === "apto" ? null : d[`${k}Nota`]?.trim() || null,
       });
   }
   if (otroServicio) {

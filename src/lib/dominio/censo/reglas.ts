@@ -27,13 +27,32 @@ export function camaAjena(f: { cama_ajena?: boolean | null; via_ingreso: ViaIngr
 }
 
 // ── Valoraciones (§7) ──────────────────────────────────────────────────────────
-/** VPO y VPA: más de 45 años o alguna comorbilidad (igual que app.asegurar_pendientes_regla). */
-export function requiereValoraciones(
+/**
+ * VPO (medicina interna): más de `edad_valoracion` años (de fábrica 45) o alguna enfermedad
+ * crónica. Ángel, 5 dic: «todos los pacientes arriba de 45 años requieren valoración por medicina
+ * interna, así como todos los pacientes, aunque sean jóvenes, con alguna enfermedad crónica».
+ */
+export function requiereVpo(
   edad: number,
   comorbilidades: readonly string[],
   cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
 ): boolean {
   return edad > cfg.edad_valoracion || comorbilidades.length > 0;
+}
+
+/**
+ * Las valoraciones que pide el protocolo prequirúrgico (espejo exacto de
+ * app.valoraciones_del_protocolo, 0598). La VPA (preanestésica) va SIEMPRE: «Todos los pacientes,
+ * ya sean enfermos, no enfermos, mayores de 45 o no, van a requerir valoración preanestésica»
+ * (Ángel, 5 dic). La VPO, solo con `requiereVpo`. Quien no está en protocolo (manejo médico,
+ * posquirúrgico) no pide ninguna: eso lo decide quien llama.
+ */
+export function valoracionesDelProtocolo(
+  edad: number,
+  comorbilidades: readonly string[],
+  cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
+): ("vpo" | "vpa")[] {
+  return requiereVpo(edad, comorbilidades, cfg) ? ["vpo", "vpa"] : ["vpa"];
 }
 
 /** Enfermedad tiroidea sin TSH → pendiente "tomar TSH". */

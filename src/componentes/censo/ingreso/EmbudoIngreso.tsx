@@ -136,7 +136,11 @@ import {
   hbpqDe,
   problemaBateriaIngreso,
   lineaResuelto,
-  necesitaValoraciones,
+  alternarEstudio,
+  resultadoValoracion,
+  textoNingunoTodavia,
+  valoracionesDelIngreso,
+  VALORACIONES_PROTOCOLO,
   nombreOk,
   nssOk,
   obligatoriosOk,
@@ -2332,16 +2336,16 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       case "estudios": {
         const proto = conProtocolo(d);
         const marcadas = d.estudios ?? [];
-        const alternar = (v: string) =>
-          cambiar((x) => {
-            const a = x.estudios ?? [];
-            return { ...x, estudios: a.includes(v) ? a.filter((y) => y !== v) : [...a, v] };
-          });
+        const alternar = (v: string) => cambiar((x) => alternarEstudio(x, v));
+        // VPA siempre con protocolo; VPO solo si la regla la pide (0598).
+        const valoraciones = VALORACIONES_PROTOCOLO.filter((o) =>
+          valoracionesDelIngreso(d, cfg).includes(o.valor),
+        );
         return {
           seccion: "Estudios",
           pregunta: proto ? "¿Qué estudios ya tiene?" : "¿Qué estudios de imagen ya tiene?",
           ayuda: proto
-            ? "Marca lo que ya está hecho. Radiografía, TAC o RM cuentan como imagen de la lesión. Lo que falte del protocolo queda pendiente."
+            ? "Marca lo que ya está hecho. Radiografía, TAC o RM cuentan como imagen de la lesión. Lo que falte del protocolo queda pendiente; de la valoración marcada se anota el resultado."
             : "De la lesión. Sin protocolo no se crean pendientes.",
           contenido: (
             <>
@@ -2350,9 +2354,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   id="o-estudios-ninguno"
                   titulo="Ninguno todavía"
                   descripcion={
-                    proto
-                      ? "Radiografía de la lesión, ECG y tele de tórax quedan pendientes"
-                      : undefined
+                    proto ? textoNingunoTodavia(d, cfg) : undefined
                   }
                   icono="reloj"
                   color="gris"
@@ -2373,7 +2375,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               </GrupoOpcionesEmbudo>
               {proto ? (
                 <GrupoOpcionesEmbudo titulo="Del protocolo">
-                  {ESTUDIOS_PROTOCOLO.map((o) => (
+                  {[...ESTUDIOS_PROTOCOLO, ...valoraciones].map((o) => (
                     <CasillaEmbudo
                       key={o.valor}
                       id={`o-estudios-${o.valor}`}
@@ -2393,46 +2395,6 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 Listo
               </BotonPie>
             </>
-          ),
-        };
-      }
-      case "val": {
-        const edad = edadDe(d);
-        const por = [
-          edad !== null && edad > cfg.edad_valoracion ? `${edad} años` : null,
-          d.cronicas?.length
-            ? d.cronicas
-                .map((c) => CRONICAS.find((x) => x.valor === c)?.titulo.toLowerCase() ?? c)
-                .join(", ")
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" y ");
-        return {
-          seccion: "Valoraciones",
-          pregunta: "¿Ya tiene valoraciones?",
-          ayuda: `Las necesita por ${por}: preoperatoria (VPO) y preanestésica (VPA).`,
-          contenido: (
-            <GrupoOpcionesEmbudo etiqueta="Valoraciones">
-              <OpcionEmbudo
-                id="o-val-pedir"
-                titulo="No, pedir VPO y VPA"
-                descripcion="Quedan los dos pendientes"
-                icono="reloj"
-                color="gris"
-                seleccionada={d.valModo === "pedir"}
-                onClick={() => elegir((x) => ({ ...x, valModo: "pedir" }))}
-              />
-              <OpcionEmbudo
-                id="o-val-capt"
-                titulo="Sí, anotar el resultado"
-                descripcion="Apto, apto con recomendaciones o no apto"
-                icono="estetoscopio"
-                color="morado"
-                seleccionada={d.valModo === "capt"}
-                onClick={() => elegir((x) => ({ ...x, valModo: "capt" }))}
-              />
-            </GrupoOpcionesEmbudo>
           ),
         };
       }
@@ -2478,7 +2440,15 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 descripcion="Queda pendiente"
                 icono="reloj"
                 color="gris"
-                onClick={() => elegir((x) => ({ ...x, [k]: null, [`${k}Nota`]: null }))}
+                onClick={() =>
+                  // «Aún no»: no la tiene; se desmarca y nace pendiente.
+                  elegir((x) => ({
+                    ...x,
+                    estudios: (x.estudios ?? []).filter((y) => y !== k),
+                    [k]: null,
+                    [`${k}Nota`]: null,
+                  }))
+                }
               />
             </GrupoOpcionesEmbudo>
           ),
@@ -3380,8 +3350,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               valor={
                 d.estudios === null
                   ? "—"
-                  : d.estudios.length
+                  : d.estudios.some((x) => x !== "vpo" && x !== "vpa")
                     ? d.estudios
+                        // Las valoraciones van en su renglón, con su resultado.
+                        .filter((x) => x !== "vpo" && x !== "vpa")
                         .map(
                           (x) =>
                             [...ESTUDIOS_LESION, ...ESTUDIOS_PROTOCOLO].find((y) => y.valor === x)
@@ -3393,10 +3365,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               etiqueta={pendiente(d.estudios === null)}
               onClick={editar("estudios")}
             />
-            {proto && necesitaValoraciones(d, cfg) ? (
+            {proto ? (
               <>
-                {(["vpo", "vpa"] as const).map((k) => {
-                  const r = d[k];
+                {valoracionesDelIngreso(d, cfg).map((k) => {
+                  const r = resultadoValoracion(d, k, cfg);
                   const nota = d[`${k}Nota`]?.trim();
                   return (
                     <FilaResumen
@@ -3413,7 +3385,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                       }
                       tono={r === "no_apto" ? "rojo" : r ? undefined : "apagado"}
                       etiqueta={r && r !== "apto" && !nota ? "pendiente" : null}
-                      onClick={editar(r && r !== "apto" && !nota ? `${k}Nota` : r ? k : "val")}
+                      onClick={editar(
+                        r && r !== "apto" && !nota
+                          ? `${k}Nota`
+                          : d.estudios?.includes(k)
+                            ? k
+                            : "estudios",
+                      )}
                     />
                   );
                 })}

@@ -322,6 +322,9 @@ begin
     ('app.protocolo_tipos_regla(public.estancias, boolean)', '{}'),
     ('app.protocolo_renglones()', '{}'),
     ('app.protocolo_propuesto_de(public.estancias)', '{}'),
+    -- 0598: la VPA para todo paciente con protocolo (la regla y el arreglo de datos existentes).
+    ('app.valoraciones_del_protocolo(numeric, text[], jsonb)', '{}'),
+    ('app.vpa_faltante_del_protocolo(uuid)', '{}'),
     -- 0530: «Dar de alta» al paciente al corriente.
     ('app.alta_bloqueos(public.estancias)', '{}'),
     ('app.al_corriente(public.estancias)', '{}'),

@@ -37,6 +37,24 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
     ]);
   });
 
+  it("en protocolo, sin VPA apta falta aunque su pendiente se haya cerrado (0598)", () => {
+    // Fuera de protocolo (o sin decirlo) manda el pendiente, como antes.
+    expect(claves({})).toEqual([]);
+    expect(claves({ enProtocolo: true })).toEqual(["falta_vpa"]);
+    expect(claves({ enProtocolo: true, valoraciones: { vpa: "apto" } })).toEqual([]);
+    expect(
+      claves({ enProtocolo: true, valoraciones: { vpa: "apto_con_recomendaciones" } }),
+    ).toEqual([]);
+    // El «No apto» es rojo; no se suma «Falta».
+    expect(claves({ enProtocolo: true, valoraciones: { vpa: "no_apto" } })).toEqual([
+      "vpa_no_apto",
+    ]);
+    // La VPO sigue igual: solo con su pendiente abierto.
+    expect(claves({ enProtocolo: true, valoraciones: { vpa: "apto" } })).not.toContain(
+      "falta_vpo",
+    );
+  });
+
   it("fuera de rango: Hb < 10, TP > 15 s, plaquetas < 150,000 (bordes no cuentan)", () => {
     expect(
       claves({ labs: { hb: { valor: 9.9 }, tp: { valor: 15.1 }, plaquetas: { valor: 149_999 } } }),

@@ -19,6 +19,9 @@
 -- «le falta» (protocolo y lo que lo detiene), sin confirmación ni faltantes ni historial, y
 -- app.programacion_servicio ya no existe. Las copias llevan ese cambio (marcado «0451»).
 --
+-- 0598 (la VPA para todos) también: en protocolo, sin VPA apta el semáforo dice «Falta VPA» aunque
+-- su pendiente se haya cerrado a mano. La copia del semáforo lo lleva (marcado «0598»).
+--
 -- 0580 (recién ingresado e ingresos nuevos) también: el censo trae la zona de la unidad y su
 -- contador «Ingresos» es del día de guardia anterior; Hoy trae «guardia_anterior». Marcado «0580».
 --
@@ -590,7 +593,11 @@ begin
       'texto', 'Falta valoración preoperatoria (VPO)');
   end if;
   -- 0464: si la vigente es «No apto», el pendiente abierto es su revaloración (ya está en rojo).
-  if 'vpa' = any (abiertos) and coalesce(app.censo_valoracion_vigente(e.id, 'vpa') ->> 'resultado', '') <> 'no_apto' then
+  -- 0598: en protocolo y antes de operarse, sin VPA apta falta aunque su pendiente se cerrara.
+  if ('vpa' = any (abiertos) and coalesce(app.censo_valoracion_vigente(e.id, 'vpa') ->> 'resultado', '') <> 'no_apto')
+     or (e.requiere_protocolo and e.estado in ('recien_ingresado', 'listo_para_programar', 'programado')
+         and coalesce(app.censo_valoracion_vigente(e.id, 'vpa') ->> 'resultado', '')
+             not in ('apto', 'apto_con_recomendaciones', 'condicionada', 'no_apto')) then
     motivos := motivos || jsonb_build_object('clave', 'falta_vpa', 'nivel', 'amarillo',
       'texto', 'Falta valoración preanestésica (VPA)');
   end if;
