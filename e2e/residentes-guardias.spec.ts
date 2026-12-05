@@ -192,7 +192,9 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   await expect(page.locator("[data-guardia-hoy='A']").first()).toContainText(j.residente);
   await expect(page.locator("[data-entrega-estado='pendiente']").first()).toHaveText(
     // «El piso ahora» (opción B): estado arriba y quién la cierra debajo.
-    new RegExp(`^Entrega de (hoy|mañana): pendienteLa cierra la Guardia ${entrega}\\b`),
+    new RegExp(
+      `^Entrega (?:de (?:hoy|mañana)|del \\d{1,2} [a-zñ]{3}): pendienteLa cierra la Guardia ${entrega}\\b`,
+    ),
   );
 
   // Toques desde Hoy: "Entregar guardia" + "Siguiente" por pantalla + "Entregar guardia".
@@ -391,7 +393,7 @@ test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya 
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.locator("[data-entrega-estado='cerrada']").first()).toHaveText(
     new RegExp(
-      `^Entrega de (hoy|mañana)Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}Entregas anteriores$`,
+      `^Entrega (?:de (?:hoy|mañana)|del \\d{1,2} [a-zñ]{3})Guardia ${entrega} → Guardia ${recibe} · \\d{2}:\\d{2}Entregas anteriores$`,
     ),
   );
   await page.goto("/hoy/entrega");
@@ -481,7 +483,9 @@ test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y q
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, deLaQueRecibe)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.locator("[data-entrega-estado='pendiente']").first()).toHaveText(
-    new RegExp(`^Entrega de (hoy|mañana): pendienteLa cierra la Guardia ${recibe}\\b`),
+    new RegExp(
+      `^Entrega (?:de (?:hoy|mañana)|del \\d{1,2} [a-zñ]{3}): pendienteLa cierra la Guardia ${recibe}\\b`,
+    ),
   );
   await page.goto("/hoy/entrega");
   const e = embudoEntrega(page);
