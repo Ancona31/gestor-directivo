@@ -1,5 +1,5 @@
 # Control de la demo de staging (supabase/demo/).
 # accion: nada | sembrar | retirar | vaciar. Empujar a develop un cambio de este archivo la ejecuta.
 # vaciar borra TODOS los pacientes de staging (supabase/demo/vaciar-pacientes.sql) y exige una corrida nueva.
-accion=vaciar
+accion=nada
 corrida=15
