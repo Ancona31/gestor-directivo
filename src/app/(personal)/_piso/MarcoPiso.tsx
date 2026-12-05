@@ -6,6 +6,8 @@ import { ContadorEngrane } from "../jefatura/_componentes/Contadores";
 import { cargarPrioritarios, cargarVersionPrioritarios, type Quien } from "./datos";
 import { VigiaPrioritarios } from "./Prioritarios";
 import { fechaLarga } from "./formato";
+import { ProveedorAsignados } from "./Asignados";
+import type { AsignadoAMi } from "@/lib/dominio/asignados";
 
 /**
  * Marco de las pantallas del bloque Piso (Hoy, Censo, Más): navegación por bloques. Médicos y
@@ -18,6 +20,7 @@ export function MarcoPiso({
   servicio = null,
   denso = false,
   pantallaCompleta = false,
+  asignados,
   children,
 }: {
   activo: string;
@@ -27,6 +30,11 @@ export function MarcoPiso({
   denso?: boolean;
   /** Teléfono sin pestañas (modo pendientes). */
   pantallaCompleta?: boolean;
+  /**
+   * Lo asignado a quien mira (0595, `cargarMisAsignados`), leído con la pantalla para que la franja
+   * y las marcas salgan desde el primer cuadro. Sin él, el marco lo lee al montar.
+   */
+  asignados?: AsignadoAMi[] | null;
   children: ReactNode;
 }) {
   const esJefe = quien?.esJefe ?? false;
@@ -41,7 +49,14 @@ export function MarcoPiso({
       denso={denso}
       pantallaCompleta={pantallaCompleta}
     >
-      {children}
+      {/* Aviso de asignados (0595): la franja, las marcas «para ti» y el aviso de lo nuevo. */}
+      <ProveedorAsignados
+        inicial={asignados}
+        vigilar={quien?.tipo === "residente"}
+        generadoEn={quien ? new Date().toISOString() : ""}
+      >
+        {children}
+      </ProveedorAsignados>
       {/* Aviso de prioritarios del jefe (hoja con «Enterado») y sondeo ligero de su versión. */}
       {quien ? (
         <Suspense fallback={null}>

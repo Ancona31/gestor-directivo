@@ -97,6 +97,8 @@ import { MarcaConjunto } from "../_piso/ManejoConjunto";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
 import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
+import { FranjaAsignados, MarcaParaTi, useAbrirAsignado, useAsignados } from "../_piso/Asignados";
+import { marcaParaTi } from "@/lib/dominio/asignados";
 import { CajaCama, CLASE_TEXTO_CAMA_AJENA, fechaCorta, plural, textoCama } from "../_piso/piezas";
 
 /** «Egresos»: los egresos del día natural, solo lectura (0221), en lugar de los internados. */
@@ -214,6 +216,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="font-semibold">{p.paciente.nombre}</span>
             {p.recienIngresado ? <MarcaRecienIngresado /> : null}
+            <MarcaParaTi estanciaId={p.estancia_id} />
             <AlertasDeFila p={p} />
             <MarcaAdjuntos p={p} />
             <MarcaCadera p={p} />
@@ -537,7 +540,13 @@ function Contenido({
   }, []);
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
-  useLlevarAlPendiente(pendienteInicial);
+  const llevarAlPendiente = useLlevarAlPendiente(pendienteInicial);
+  // Lo asignado a quien mira (0595): la franja y el «Ver» del aviso abren la ficha en el pendiente.
+  const abrirAsignado = (estanciaId: string, pendienteId: string) => {
+    setActiva(estanciaId);
+    llevarAlPendiente(pendienteId);
+  };
+  useAbrirAsignado(abrirAsignado);
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
@@ -991,6 +1000,7 @@ function Contenido({
               </div>
             ) : null}
             <AvisoSesionVencida esJefe={esJefe} />
+            {buscando || busqueda.trim() ? null : <FranjaAsignados alAbrir={abrirAsignado} />}
             {buscando || busqueda.trim() ? null : <Contadores censo={censo} />}
             {verEgresos ? (
               <ListaEgresosDeHoy egresos={egresos} busqueda={busqueda} />
@@ -1165,6 +1175,7 @@ function Contenido({
           style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
         >
           <AvisoSesionVencida esJefe={esJefe} />
+          <FranjaAsignados alAbrir={abrirAsignado} />
           <div className="flex min-h-9 items-center gap-3">
             {pestanas}
             {/* «Mis pacientes» junto a las pestañas: un toque, sin apretar la barra (D6). */}
@@ -1411,8 +1422,10 @@ function claseBotonBarra(activo: boolean) {
 /** Fila del teléfono: una línea de datos y como máximo una etiqueta (jerarquía 29-nov). */
 function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void }) {
   const semaforo = semaforoDe(p);
+  const paraTi = marcaParaTi(useAsignados().porEstancia.get(p.estancia_id) ?? []);
   // Lo que dicen las burbujas también va en el nombre de la fila (lector de pantalla, teclado).
   const alertas = [
+    paraTi ? paraTi.toLowerCase() : null,
     semaforo && p.semaforo.motivos.length
       ? `${tituloSemaforo(semaforo)}: ${p.semaforo.motivos.map((m) => sinPrefijoFalta(m.texto)).join(", ")}`
       : null,
@@ -1457,7 +1470,22 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
         </span>
       }
       detalle={
-        // Fuera de la unidad: la marca ocupa la línea de datos (su cama apartada, o "sin cama").
+        // Lo asignado a quien mira (0595) va arriba de la línea de datos: el nombre no se encoge.
+        paraTi ? (
+          <span className="flex min-w-0 flex-col items-start gap-0.5">
+            <MarcaParaTi estanciaId={p.estancia_id} />
+            {!p.fuera && !p.espera_cama && p.manejo_conjunto ? (
+              <MarcaConjunto conjunto={p.manejo_conjunto} />
+            ) : null}
+            {p.fuera ? (
+              <MarcaFueraFila f={p.fuera} sinCama={fueraSinCama(p)} className="max-w-full" />
+            ) : p.espera_cama ? (
+              <MarcaEsperaFila e={p.espera_cama} className="max-w-full" />
+            ) : (
+              datos
+            )}
+          </span>
+        ) : // Fuera de la unidad: la marca ocupa la línea de datos (su cama apartada, o "sin cama").
         p.fuera ? (
           <MarcaFueraFila f={p.fuera} sinCama={fueraSinCama(p)} className="max-w-full" />
         ) : p.espera_cama ? (

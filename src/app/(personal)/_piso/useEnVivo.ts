@@ -34,7 +34,7 @@ const GRACIA_MS = 5_000;
 const RECIENTE_MS = 12_000;
 const VACIO: ReadonlyMap<string, number> = new Map();
 
-function transporteDeSiempre(): TransporteEnVivo {
+export function transporteDeSiempre(): TransporteEnVivo {
   return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
     ? transporteSoloSondeo
     : transporteSupabase(canalEnVivoAccion);
