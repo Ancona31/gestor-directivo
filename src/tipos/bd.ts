@@ -1866,6 +1866,12 @@ export type Database = {
 "renglon_identidad_valido":
 { Args: { "maximo": number,"t": Json }; Returns: boolean
                            },
+"reporte_del_piso":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"reporte_del_piso_en":
+{ Args: { "p_ahora": string }; Returns: Json
+                           },
 "residente_activo":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {

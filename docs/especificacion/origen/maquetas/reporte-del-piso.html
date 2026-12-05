@@ -1,0 +1,129 @@
+<title>Reporte del piso</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--fondo:#e9ecee;--texto:#1c1e22;--suave:#5c6370;--marco:#d5d9e0;--nota:#fff;--verde:#1F4E3D}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--fondo:#0e1110;--texto:#eceef2;--suave:#9aa1ad;--marco:#2a2e35;--nota:#171a19;--verde:#7fc4a6;color-scheme:dark}}
+:root[data-theme="dark"]{--fondo:#0e1110;--texto:#eceef2;--suave:#9aa1ad;--marco:#2a2e35;--nota:#171a19;--verde:#7fc4a6;color-scheme:dark}
+body{background:var(--fondo);color:var(--texto);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.envoltura{max-width:880px;margin:0 auto}
+.intro h1{font-size:20px;margin:0 0 4px;font-weight:700;text-wrap:balance}
+.intro p{margin:0 0 8px;color:var(--suave);font-size:14px;line-height:1.5;max-width:65ch}
+.op{margin:28px 0 10px}
+.op h2{margin:0;font-size:17px;font-weight:700;color:var(--verde)}
+.op p{margin:3px 0 0;font-size:13.5px;color:var(--suave);line-height:1.5;max-width:70ch}
+
+/* Las hojas: papel carta vertical. Es papel: sus colores son fijos en ambos temas. */
+.hoja{--inst:#1F4E3D;--inst2:#2F6B55;--inst3:#7FA996;--tinte:#EEF3F0;--tinte2:#F6F8F7;--tinta:#111;--sec:#4A4F57;--regla:#B9C2BD;--rojo:#C00000;
+  container-type:inline-size;background:#fff;color:var(--tinta);aspect-ratio:8.5/11;width:100%;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.14),0 14px 44px rgba(0,0,0,.2);overflow:hidden}
+.pag{height:100%;box-sizing:border-box;padding:4.4cqw 5.2cqw 3.6cqw;display:flex;flex-direction:column;font-size:1.32cqw;line-height:1.3}
+.logo{width:7.4cqw;height:7.4cqw;border:.14cqw dashed #9aa8a1;color:#6d7a74;display:grid;place-items:center;text-align:center;font-size:.92cqw;line-height:1.2;flex:none}
+.membrete{display:flex;align-items:center;gap:2cqw}
+.membrete .centro{flex:1;text-align:center}
+.u{font-size:1.25cqw;letter-spacing:.14em;text-transform:uppercase;color:var(--sec);font-weight:600}
+.s{font-size:1.75cqw;font-weight:700;color:var(--inst);margin-top:.35cqw;letter-spacing:.02em;text-transform:uppercase}
+.banda{margin-top:1.5cqw;background:var(--inst);color:#fff;display:flex;justify-content:space-between;align-items:baseline;padding:1.05cqw 1.6cqw}
+.banda h3{margin:0;font-size:2.15cqw;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.banda span{font-size:1.25cqw}.banda b{font-weight:600}
+.fila{display:grid;grid-template-columns:29cqw 4.6cqw 1fr;column-gap:1.4cqw;padding:.7cqw 1cqw;border-bottom:.08cqw solid var(--regla);align-items:baseline}
+.fila .q{font-weight:500}
+.fila .n{font-weight:700;font-size:1.62cqw;text-align:right;font-variant-numeric:tabular-nums}
+.fila .c{color:#222;font-size:1.2cqw;font-variant-numeric:tabular-nums}
+.fila .c i{font-style:normal;color:var(--sec);font-size:1.08cqw}
+.fila.rojo .n,.fila.rojo .q{color:var(--rojo)}
+.fila.total{background:var(--tinte2)}.fila.total .q{font-weight:700;color:var(--inst)}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:.08cqw solid var(--regla)}
+.cols div{padding:.7cqw 1cqw;display:flex;justify-content:space-between;align-items:baseline;border-left:.08cqw solid var(--regla)}
+.cols div:first-child{border-left:0}
+.cols b{font-size:1.62cqw;font-variant-numeric:tabular-nums}
+.pie{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;font-size:1cqw;color:var(--sec);padding-top:1.2cqw}
+.pie .gen{border-top:.1cqw solid var(--regla);padding-top:.5cqw;width:42cqw}
+.firma{width:28cqw;border-top:.14cqw solid var(--tinta);text-align:center;padding-top:.45cqw;font-size:1.15cqw;color:var(--tinta);font-weight:600}
+.firma small{display:block;font-weight:400;color:var(--sec);font-size:1cqw;margin-top:.1cqw}
+.sec{margin-top:1.55cqw}
+
+/* A · Sobrio */
+.A .cifras{display:grid;grid-template-columns:repeat(4,1fr);border:.14cqw solid var(--inst);margin-top:1.9cqw}
+.A .cifra{padding:1.15cqw 1.3cqw 1.05cqw;border-left:.1cqw solid var(--regla)}
+.A .cifra:first-child{border-left:0}
+.cifra .e{font-size:1.02cqw;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--inst)}
+.cifra .n{font-size:3.9cqw;font-weight:700;line-height:1.05;margin-top:.35cqw;font-variant-numeric:tabular-nums}
+.cifra .n small{font-size:1.9cqw;font-weight:600}
+.cifra .d{font-size:1.08cqw;color:var(--sec);margin-top:.15cqw}
+.cifra.alerta .n{color:var(--rojo)}
+.A .rot{background:var(--tinte);border-left:.55cqw solid var(--inst);color:var(--inst);font-size:1.18cqw;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:.5cqw 1cqw;display:flex;justify-content:space-between}
+.rot span{font-weight:500;letter-spacing:.02em;text-transform:none;color:var(--sec)}
+
+/* B · Ejecutivo: columna verde con las cifras */
+.B .pag{padding:0;flex-direction:row}
+.B .lado{width:25cqw;background:var(--inst);color:#fff;padding:4cqw 2.4cqw 3.4cqw;display:flex;flex-direction:column;box-sizing:border-box}
+.B .lado .logos{display:flex;gap:1.2cqw}
+.B .lado .logo{width:6.2cqw;height:6.2cqw;background:#fff}
+.B .lado h3{margin:2.6cqw 0 0;font-size:2.7cqw;line-height:1.05;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.B .lado .fe{font-size:1.2cqw;margin-top:1cqw;opacity:.9;line-height:1.45}
+.B .lado .cifra{border-top:.1cqw solid rgba(255,255,255,.35);padding:1.5cqw 0 1.3cqw}
+.B .lado .cifra:first-of-type{margin-top:2.6cqw}
+.B .lado .cifra .e{color:#cfe3d9}.B .lado .cifra .n{font-size:4.6cqw;color:#fff}.B .lado .cifra .d{color:#dbe8e1}
+.B .lado .cifra.alerta .n{color:#fff}
+.B .lado .cifra.alerta .e::after{content:" ▲";font-size:.9cqw}
+.B .lado .info{margin-top:auto;font-size:1cqw;opacity:.8;line-height:1.5}
+.B .cuerpo{flex:1;padding:4cqw 4cqw 3.4cqw 3.2cqw;display:flex;flex-direction:column;min-width:0}
+.B .u{text-align:left}.B .s{font-size:1.6cqw}
+.B .rot{color:var(--inst);font-size:1.18cqw;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:0 0 .4cqw;border-bottom:.22cqw solid var(--inst);display:flex;justify-content:space-between}
+.B .fila{grid-template-columns:23.5cqw 3.6cqw 1fr;column-gap:1.1cqw;padding:.98cqw 0}
+.B .cols{grid-template-columns:repeat(2,1fr)}.B .cols div:nth-child(3){border-left:0}.B .cols div{padding:.45cqw .8cqw .45cqw 0}.B .cols div:nth-child(even){padding-left:.8cqw}
+.B .cols div:nth-child(-n+2){border-bottom:.08cqw solid var(--regla)}
+.B .sec{margin-top:2.3cqw}.B .sec:first-of-type{margin-top:2.6cqw}.B .cols div{padding-block:.9cqw}
+.B .pie{justify-content:flex-end}
+
+/* C · Tablero: recuadros con rótulo verde y barra de ocupación */
+.C .cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:1cqw;margin-top:1.7cqw}
+.C .cifra{border:.12cqw solid var(--inst);text-align:center;padding-bottom:.9cqw}
+.C .cifra .e{background:var(--inst);color:#fff;padding:.42cqw .4cqw}
+.C .cifra .n{font-size:3.6cqw;margin-top:.7cqw}
+.C .ocup{margin-top:1.4cqw}
+.C .barra{display:flex;height:2.2cqw;border:.12cqw solid var(--inst);font-size:1.05cqw;font-weight:600}
+.C .barra div{display:grid;place-items:center;white-space:nowrap}
+.C .barra .p{width:57.7%;background:var(--inst);color:#fff;border-right:.35cqw solid var(--rojo)}
+.C .barra .o{width:26.9%;background:var(--inst3);color:#0f2a20}
+.C .barra .g{width:15.4%;background:#DCE8E1;color:#0f2a20}
+.C .barra + div{display:flex;justify-content:space-between;font-size:1.02cqw;color:var(--sec);margin-top:.35cqw}
+.C .barra + div b{color:var(--rojo)}
+.C .caja{border:.12cqw solid var(--inst);margin-top:1.25cqw}
+.C .rot{background:var(--inst);color:#fff;font-size:1.12cqw;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:.42cqw 1cqw;display:flex;justify-content:space-between}
+.C .rot span{color:#dbe8e1}
+.C .fila{padding:.62cqw 1cqw}.C .fila:nth-child(odd){background:var(--tinte2)}.C .fila:last-child{border-bottom:0}
+.C .cols{background:#fff}
+</style>
+
+<div class="envoltura">
+  <div class="intro">
+    <h1>Reporte del piso · tres opciones de diseño</h1>
+    <p>Las tres son serias, en verde institucional (el mismo del censo impreso), carta vertical, una página y sin nombres de pacientes. Llevan el mismo contenido; cambia el acomodo. Todos los datos son ficticios.</p>
+  </div>
+  <div class="op"><h2>Opción A · Sobria</h2><p>La primera versión, pulida: membrete como el del censo, banda verde, las cuatro cifras en un recuadro y renglones limpios.</p></div>
+  <div class="hoja A" id="A" role="img" aria-label="Opción A de la hoja impresa"></div>
+  <div class="op"><h2>Opción B · Ejecutiva</h2><p>Una columna verde a la izquierda con las cuatro cifras clave, que es lo primero que lee un director; el detalle con camas va a la derecha.</p></div>
+  <div class="hoja B" id="B" role="img" aria-label="Opción B de la hoja impresa"></div>
+  <div class="op"><h2>Opción C · Tablero</h2><p>Recuadros con rótulo verde sólido, como las cabeceras del censo, y una barra de ocupación en tonos de verde que marca dónde se rebasa la capacidad.</p></div>
+  <div class="hoja C" id="C" role="img" aria-label="Opción C de la hoja impresa"></div>
+</div>
+<script>
+(function(){
+var F=function(q,n,c,k){return '<div class="fila '+(k||'')+'"><span class="q">'+q+'</span><span class="n">'+n+'</span><span class="c">'+c+'</span></div>'};
+var S={
+ ocup:['Ocupación','',F('En camas propias',30,'de 30 camas · 100 % ocupadas')+F('En camas de otros servicios',14,'112 · 115 · 118 · 131 · 140 · 142 · 407 · 409 · 411 · 415 · 420 · 421 · 503 · 508')+F('Esperan cama en urgencias',8,'la espera más larga: 31 h')+F('En manejo conjunto con otro servicio',3,'216 · 228 · 407')],
+ mov:['Movimiento','','<div class="cols"><div><span>Ingresos de ayer</span><b>6</b></div><div><span>Ingresos de hoy</span><b>1</b></div><div><span>Altas de ayer</span><b>5</b></div><div><span>Defunciones de ayer</span><b>0</b></div></div>'+F('Altas proyectadas para hoy',7,'222 · 226 · 301 · 304 · 311 · 318 · 409')+F('De alta que siguen ocupando cama',3,'230 <i>(espera familiar)</i> · 305 <i>(espera ambulancia)</i> · 312')+F('Esperan traslado o envío a otra unidad',2,'303 · 316')+F('Balance de camas de hoy','+2','10 camas por liberar − 8 que esperan cama','total')],
+ qx:['Quirúrgico','',F('En protocolo',11,'214 · 216 · 220 · 228 · 302 · 307 · 309 · 313 · 317 · 411 · 503')+F('Valoración preoperatoria pendiente',5,'216 · 228 · 307 · 313 · 411')+F('Valoración preanestésica pendiente',4,'220 · 302 · 309 · 503')+F('Valoraciones detenidas',2,'228 <i>(falta ecocardiograma)</i> · 313 <i>(descontrol glucémico)</i>','rojo')+F('Esperan material de osteosíntesis',3,'214 · 317 · 415')+F('Listos para programar',6,'112 · 308 · 310 · 314 · 315 · 420')+F('Programados',4,'131 · 306 · 319 · 320')],
+ est:['Estancia prolongada','promedio del servicio: 6.4 días',F('De 8 a 14 días',6,'216 <i>(9)</i> · 302 <i>(10)</i> · 307 <i>(8)</i> · 313 <i>(12)</i> · 411 <i>(11)</i> · 503 <i>(14)</i>')+F('Más de 14 días',3,'220 <i>(19)</i> · 228 <i>(23)</i> · 317 <i>(16)</i>','rojo')]
+};
+var sec=function(k,caja){var s=S[k];return '<div class="'+(caja?'caja':'sec')+'"><div class="rot">'+s[0]+(s[1]?'<span>'+s[1]+'</span>':'')+'</div>'+s[2]+'</div>'};
+var C4=function(){return '<div class="cifra"><div class="e">Pacientes a cargo</div><div class="n">52</div><div class="d">30 camas propias</div></div><div class="cifra alerta"><div class="e">Carga real</div><div class="n">173<small> %</small></div><div class="d">52 pacientes / 30 camas</div></div><div class="cifra alerta"><div class="e">Sobreocupación</div><div class="n">73<small> %</small></div><div class="d">22 sobre la capacidad</div></div><div class="cifra alerta"><div class="e">Graves</div><div class="n">4</div><div class="d">camas 214 · 220 · 302 · 306</div></div>'};
+var memb='<div class="membrete"><div class="logo">Logotipo<br>izquierdo</div><div class="centro"><div class="u">Hospital de prueba · Unidad ficticia</div><div class="s">Servicio de Traumatología y Ortopedia</div></div><div class="logo">Logotipo<br>derecho</div></div><div class="banda"><h3>Reporte del piso</h3><span><b>Sábado 5 de diciembre de 2026</b> · corte a las 07:40 h</span></div>';
+var firma='<div class="firma">Dr. Nombre del Jefe<small>Jefe del servicio de Traumatología y Ortopedia</small></div>';
+var gen='<div class="gen">Argus · Información directiva · generado el 5 dic 2026 a las 07:40 h · datos de prueba ficticios · página 1 de 1</div>';
+document.getElementById('A').innerHTML='<div class="pag">'+memb+'<div class="cifras">'+C4()+'</div>'+sec('ocup')+sec('mov')+sec('qx')+sec('est')+'<div class="pie">'+gen+firma+'</div></div>';
+document.getElementById('B').innerHTML='<div class="pag"><div class="lado"><div class="logos"><div class="logo">Logotipo</div><div class="logo">Logotipo</div></div><h3>Reporte<br>del piso</h3><div class="fe"><b>Sábado 5 de diciembre de 2026</b><br>Corte a las 07:40 h</div>'+C4()+'<div class="info">Información directiva<br>Argus · datos de prueba ficticios<br>Página 1 de 1</div></div><div class="cuerpo"><div class="u">Hospital de prueba · Unidad ficticia</div><div class="s">Servicio de Traumatología y Ortopedia</div>'+sec('ocup')+sec('mov')+sec('qx')+sec('est')+'<div class="pie">'+firma+'</div></div></div>';
+document.getElementById('C').innerHTML='<div class="pag">'+memb+'<div class="cifras">'+C4()+'</div><div class="ocup"><div class="barra"><div class="p">30 en camas propias</div><div class="o">14 en otros servicios</div><div class="g">8 en urgencias</div></div><div><span>0</span><b>capacidad: 30 camas ▲ · a la derecha, 22 pacientes sobre la capacidad</b><span>52</span></div></div>'+sec('ocup',1)+sec('mov',1)+sec('qx',1)+sec('est',1)+'<div class="pie">'+gen+firma+'</div></div>';
+})();
+</script>
