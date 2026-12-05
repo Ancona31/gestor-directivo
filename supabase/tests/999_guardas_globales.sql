@@ -653,6 +653,8 @@ begin
     ('app.texto_breve_pendiente(public.pendientes)', '{}'),
     ('app.prioritarios_activos_de(public.estancias)', '{}'),
     ('app.cerrar_prioritarios_al_salir(public.estancias, text)', '{}'),
+    -- Aviso de asignados: lo asignado a quien mira (0595).
+    ('app.mis_asignados()', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),

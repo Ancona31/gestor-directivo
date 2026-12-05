@@ -1470,6 +1470,9 @@ export type Database = {
 "mimes_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (string)[]
                            },
+"mis_asignados":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "mis_dispositivos":
 { Args: Record<PropertyKey, never>; Returns: {
               "creado_en": string,"es_este": boolean,"navegador": string,"sesion_id": string,"ultimo_uso": string

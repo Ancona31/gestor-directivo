@@ -83,6 +83,7 @@ import {
   type Prioritario,
 } from "@/lib/dominio/prioritarios";
 import { FranjaPrioritarios, MarcaPrioritario } from "../_piso/Prioritarios";
+import { FranjaAsignados, useAbrirAsignado } from "../_piso/Asignados";
 import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
 import {
   caderasEsperando,
@@ -1032,6 +1033,8 @@ function Contenido({
     setActiva(id);
     llevarAlPendiente(pendienteId ?? null);
   };
+  // «Ver» del aviso de lo asignado (0595): la ficha en el pendiente, aquí mismo.
+  useAbrirAsignado(abrirFicha);
 
   const servicio = censo.servicio?.nombre ?? "Servicio";
   const n = censo.pacientes.length;
@@ -2393,6 +2396,8 @@ function Contenido({
                 alAbrirFicha={(id) => abrirFicha(id)}
                 soloLectura={rol === "jefe"}
               />
+              {/* Lo que el jefe o un médico de base le asignó a quien mira (0595): sin abrir nada. */}
+              <FranjaAsignados alAbrir={abrirFicha} />
               {ahora.escalon === "prioritario" ? null : (
                 <TarjetaAhoraVista
                   t={ahora}
