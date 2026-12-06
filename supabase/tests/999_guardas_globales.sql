@@ -730,6 +730,10 @@ begin
     ('app.resultado_de_pendiente(public.pendientes)', '{authenticated}'),
     ('app.resultado_de_pendiente_id(uuid, uuid)', '{}'),
     ('app.ultimo_pase_de(uuid, timestamptz)', '{authenticated}'),
+    -- Evolución de fotos y espacio para fotos (0660, f1).
+    ('app.evolucion_de_fotos(uuid)', '{authenticated}'),
+    ('app.fn_configurar_cuota_adjuntos(integer, integer)', '{authenticated}'),
+    ('app.cuota_de_fabrica_al_dia()', '{}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),
