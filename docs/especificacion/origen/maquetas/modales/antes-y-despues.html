@@ -1,0 +1,208 @@
+<title>Modales antes y después</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--fondo:#c9ccd3;--hoja:#f2f2f7;--tarjeta:#fff;--texto:#111114;--sec:#6b6b73;--relleno:rgba(118,118,128,.12);--relleno-f:rgba(118,118,128,.28);--sep:rgba(60,60,67,.14);--acento:#2a62c9;--acento-s:rgba(42,98,201,.12);--verde:#34c759;--rojo:#c9342a;--rojo-s:rgba(201,52,42,.12);--pagina:#eceef2;--sombra:0 24px 60px rgba(20,24,40,.28)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fondo:#17181c;--hoja:#1c1c1e;--tarjeta:#2c2c2e;--texto:#f4f4f6;--sec:#a0a0a8;--relleno:rgba(118,118,128,.24);--relleno-f:rgba(118,118,128,.4);--sep:rgba(84,84,88,.6);--acento:#5b93f5;--acento-s:rgba(91,147,245,.2);--verde:#30d158;--rojo:#ff6b5e;--rojo-s:rgba(255,107,94,.18);--pagina:#0e0f12;--sombra:0 24px 60px rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme="dark"]{--fondo:#17181c;--hoja:#1c1c1e;--tarjeta:#2c2c2e;--texto:#f4f4f6;--sec:#a0a0a8;--relleno:rgba(118,118,128,.24);--relleno-f:rgba(118,118,128,.4);--sep:rgba(84,84,88,.6);--acento:#5b93f5;--acento-s:rgba(91,147,245,.2);--verde:#30d158;--rojo:#ff6b5e;--rojo-s:rgba(255,107,94,.18);--pagina:#0e0f12;--sombra:0 24px 60px rgba(0,0,0,.6);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--pagina);color:var(--texto);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));-webkit-font-smoothing:antialiased}
+.pag{max-width:460px;margin:0 auto}
+.op{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acento)}
+h1{font-size:26px;line-height:1.15;letter-spacing:-.02em;margin:4px 0 6px;text-wrap:balance}
+.idea{color:var(--sec);margin:0 0 20px;font-size:15px}
+.escena{background:var(--fondo);border-radius:28px;padding:18px 12px}
+.modal{background:var(--hoja);border-radius:26px;box-shadow:var(--sombra);padding:20px 16px 16px;overflow:hidden}
+.cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:0 4px}
+.cab h2{font-size:22px;letter-spacing:-.02em;margin:0}
+.cab p{margin:2px 0 0;color:var(--sec);font-size:14px}
+.x{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:var(--tarjeta);color:var(--texto);font-size:17px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.rot{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--sec);margin:18px 6px 6px}
+.campo{width:100%;border:0;border-radius:13px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:17px;padding:13px 14px;outline-offset:2px}
+.campo::placeholder{color:var(--sec);opacity:.7}
+.grupo{background:var(--tarjeta);border-radius:13px;margin-top:12px;overflow:hidden}
+.fila{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 14px;width:100%;border:0;background:none;color:inherit;font:inherit;font-size:17px;text-align:left}
+.fila+.fila,.fila+.sub,.sub+.fila{border-top:1px solid var(--sep)}
+button.fila{cursor:pointer}
+.fila .ico{display:inline-flex;align-items:center;gap:10px}
+.fila .val{color:var(--sec);display:inline-flex;align-items:center;gap:6px;font-size:16px;text-align:right}
+.fila .val.on{color:var(--acento)}
+.chev{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);opacity:.6;transition:transform .2s}
+.chev.ab{transform:rotate(45deg)}
+.sw{appearance:none;-webkit-appearance:none;flex:none;display:block;width:51px;height:31px;margin:0;border-radius:99px;background:var(--relleno-f);position:relative;cursor:pointer;transition:background .24s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .24s cubic-bezier(.3,.7,.2,1)}
+.sw:checked{background:var(--verde)}.sw:checked::after{transform:translateX(20px)}
+.sw.rojo:checked{background:var(--rojo)}
+.sub{background:var(--tarjeta)}
+.sub .opc{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:6px 14px 6px 30px;border:0;border-top:1px solid var(--sep);background:none;color:inherit;font:inherit;font-size:16px;text-align:left;cursor:pointer}
+.sub .opc:first-child{border-top:0}
+.palomita{color:var(--acento);font-weight:700}
+.seg{display:grid;gap:2px;background:var(--relleno);border-radius:11px;padding:2px}
+.seg.c3{grid-template-columns:repeat(3,1fr)}
+.seg button{height:38px;border:0;border-radius:9px;background:none;color:var(--texto);font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--tarjeta);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.paso{display:flex;align-items:center;gap:0;background:var(--relleno);border-radius:9px;overflow:hidden}
+.paso button{width:40px;height:34px;border:0;background:none;color:var(--texto);font-size:20px;cursor:pointer}
+.paso b{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+.fecha{border:0;border-radius:9px;background:var(--relleno);color:var(--texto);font:inherit;font-size:15px;padding:7px 10px}
+.resumen{margin:10px 6px 0;font-size:13.5px;color:var(--sec)}
+.resumen b{color:var(--texto);font-weight:600}
+.btn{display:block;width:100%;height:50px;border:0;border-radius:99px;font:inherit;font-size:17px;font-weight:600;cursor:pointer;margin-top:10px}
+.btn.p{background:var(--acento);color:#fff;margin-top:18px}.btn.p:disabled{opacity:.4}
+.btn.s{background:var(--relleno);color:var(--acento)}
+.entra{animation:entra .22s ease-out}
+@keyframes entra{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.entra{animation:none}.sw,.sw::after{transition:none}}
+.porque{margin:22px 4px 0;padding:0;list-style:none;font-size:15px}
+.porque li{padding:10px 0;border-top:1px solid var(--sep);display:grid;grid-template-columns:74px 1fr;gap:10px}
+.porque span{color:var(--sec);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+.atras{border:0;background:none;color:var(--acento);font:inherit;font-size:17px;padding:6px 4px;cursor:pointer}
+.cab2{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.cab2 h2{font-size:17px;margin:0}
+</style>
+<style>
+.pag{max-width:1040px}
+.intro{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0 8px}
+.num{background:var(--tarjeta);border-radius:14px;padding:12px 14px}
+.num b{display:block;font-size:28px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.num span{font-size:13px;color:var(--sec)}
+.ley{font-size:14px;color:var(--sec);margin:6px 2px 0}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px}
+nav a{font-size:13px;text-decoration:none;color:var(--acento);background:var(--tarjeta);border-radius:99px;padding:5px 11px}
+section{margin-top:34px;padding-top:22px;border-top:1px solid var(--sep);scroll-margin-top:12px}
+.enc{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.enc h2{font-size:21px;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.cal{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:6px;padding:3px 7px}
+.cal.d{background:var(--rojo-s);color:var(--rojo)}.cal.r{background:rgba(217,138,18,.16);color:#a86a08}
+.quien{font-size:13.5px;color:var(--sec);margin:3px 0 0}
+.cambia{font-size:15px;margin:10px 0 14px;max-width:70ch}
+.par{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:760px){.par{grid-template-columns:minmax(0,1fr)}}
+.lado>h3{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px 4px;color:var(--sec)}
+.lado.des>h3{color:var(--acento)}
+.antes{background:var(--fondo);border-radius:22px;padding:10px;display:grid;gap:8px}
+.antes img{display:block;width:100%;border-radius:14px}
+.antes small{font-size:12px;color:var(--sec);padding:0 6px}
+.escena{border-radius:22px;padding:12px 10px}
+.modal{padding:16px 14px 14px;border-radius:22px}
+.modal h4{font-size:19px;letter-spacing:-.02em;margin:0 4px}
+.modal .sb{font-size:13.5px;color:var(--sec);margin:1px 4px 0}
+.rot{margin:16px 6px 6px}
+.grupo{margin-top:0}.grupo+.grupo{margin-top:12px}
+.modal>.grupo:first-of-type{margin-top:12px}
+.fila{font-size:16px;min-height:46px}
+.fila.col{flex-direction:column;align-items:stretch;gap:6px;padding:9px 12px 11px}
+.fila.col>label,.et{font-size:12.5px;color:var(--sec)}
+.fila .val{font-size:15.5px;max-width:62%}
+.vt{font-size:16px}.vt.ar{min-height:46px}
+.rojo{color:var(--rojo)}
+.sub .opc{font-size:15.5px;min-height:42px;padding-left:26px}
+.seg{background:var(--relleno)}.seg button{height:34px;font-size:14.5px}
+.seg.c2{grid-template-columns:repeat(2,1fr)}.seg.c4{grid-template-columns:repeat(4,1fr)}
+.segi{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;background:var(--relleno);border-radius:9px;padding:2px}
+.segi span{font-size:14px;padding:5px 10px;border-radius:7px;text-align:center;white-space:nowrap}
+.segi .on,.seg .on{background:var(--tarjeta);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.rej{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:8px 10px 10px}
+.rej span{background:var(--relleno);border-radius:10px;min-height:40px;padding:5px 9px;font-size:14px;line-height:1.15;display:flex;align-items:center}
+.rej .on{background:var(--acento);color:#fff;font-weight:600}
+.rej.suelta{padding:0}.rej.suelta span{background:var(--tarjeta);min-height:44px}.rej.suelta .on{background:var(--acento)}
+.tab{display:grid;grid-template-columns:76px minmax(0,1fr) 46px;gap:8px;padding:8px 12px;font-size:15px;border-top:1px solid var(--sep)}
+.tab.h{border-top:0;font-size:12px;color:var(--sec);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.mas{color:var(--acento);padding:11px 12px;border-top:1px solid var(--sep);font-size:15.5px}
+.btn{height:46px;font-size:16px}.btn.p{margin-top:14px}.btn.t{background:none;color:var(--acento);height:38px;margin-top:4px}
+.nota{font-size:13px;color:var(--sec);margin:8px 6px 0}
+.cierre{margin-top:40px;padding-top:22px;border-top:1px solid var(--sep);font-size:15px;max-width:72ch}
+.cierre h2{font-size:19px;margin:0 0 8px}.cierre li{margin:5px 0}
+</style>
+<div class="pag">
+<div class="op">Argus · revisión de modales</div>
+<h1>Antes y después de los modales con el mismo desorden</h1>
+<p class="idea">Se revisaron los 59 diálogos de la app contra el patrón que tenía «Agregar pendiente»: pastillas de anchos distintos, sí/no sin interruptor, bloques sin título y demasiadas decisiones abiertas a la vez. Aquí están los que lo tienen, del peor al mejor.</p>
+<div class="intro">
+<div class="num"><b>59</b><span>diálogos revisados</span></div>
+<div class="num"><b>5</b><span>desordenados</span></div>
+<div class="num"><b>13</b><span>regulares</span></div>
+<div class="num"><b>41</b><span>bien, no se tocan</span></div>
+</div>
+<p class="ley">El «antes» es captura real de la app con datos ficticios. El «después» es maqueta: muestra el orden propuesto, no la app. No se agrega ni se quita ninguna función; solo se ordena.</p>
+<nav id="nav"></nav>
+<div id="lista"></div>
+<div class="cierre">
+<h2>Lo que no aparece aquí</h2>
+<ul>
+<li><b>Agregar pendiente prioritario</b> era el peor de todos; ya quedó ordenado en el mismo paquete del modal de pendientes.</li>
+<li><b>Corregir laboratorio</b> (regular, solo las sugerencias en pastillas): no se pudo capturar; el cambio es pasar las sugerencias a lista bajo el campo.</li>
+<li>Los <b>41 que están bien</b>: ingreso, egreso, salidas a quirófano, entrega de guardia, capturar laboratorios, configuración, PIN y los demás. Ya usan renglones y rejillas parejas.</li>
+</ul>
+</div>
+</div>
+<script>
+const R=['R4 Canul','R3 Pech','R2 Tun'];
+const V=(l,v,o)=>({t:'v',l,v,o}),SW=(l,on,rj)=>({t:'sw',l,on,rj}),F=(l,v,ar)=>({t:'f',l,v,ar}),SG=(l,ops,i)=>({t:'sg',l,ops,i}),SI=(l,ops,i)=>({t:'si',l,ops,i}),L=(ops,i)=>({t:'l',ops,i}),RJ=(ops,on)=>({t:'rj',ops,on}),X=(h)=>({t:'x',h});
+const G=(tit,rows)=>({tit,rows});
+const para=V('Para','A quien lo tome',{ops:['A quien lo tome',...R.map(r=>r+' · de guardia'),'Otros residentes · 5'],i:0});
+const papel='Papel: carta vertical, escala predeterminada.';
+const M=[
+{s:'solicitud-laboratorio-rayos-x',t:'Imprimir · Laboratorio y rayos X',c:'d',q:'Residente, médico de base y jefe',ab:1,
+ x:'Cuatro tiras de pastillas (13 estudios, 12 regiones, proyecciones y prioridad) pasan a dos grupos con título. Los estudios y las proyecciones quedan en rejilla de casillas iguales, con un toque como hoy; la región, que es una sola, se elige en un renglón.',
+ m:{h:'Laboratorio y rayos X',g:[G('Laboratorio',[SI('Prioridad',['Ordinaria','Urgente'],1),X('<div class="fila col"><span class="et">Estudios · 4 elegidos</span></div>'),RJ(['Biometría hemática','Química sanguínea','Electrolitos séricos','Tiempos de coagulación','Grupo y Rh','Examen general de orina','Función hepática','Perfil tiroideo / TSH','Proteína C reactiva','Velocidad de sedimentación','Hemoglobina glucosilada','Pruebas cruzadas','Otro…'],[0,1,3,4])]),G('Rayos X',[V('Región','Huesos'),X('<div class="fila col"><span class="et">Proyecciones</span><div class="seg c4"><button class="on">AP</button><button class="on">Lateral</button><button>Oblicua</button><button>Axial</button></div></div>'),F('Datos clínicos y región interesada','Fémur derecho, control posquirúrgico')])],n:papel,b:['Imprimir','Cerrar sin imprimir']}},
+{s:'solicitud-hemoderivados',t:'Imprimir · Hemoderivados',c:'d',q:'Residente, médico de base y jefe',ab:1,
+ x:'Seis tiras de pastillas pasan a cuatro grupos con título. Las cantidades quedan en controles de una sola línea y «Transfusiones previas» deja de ser dos pastillas «Sí / No»: es un interruptor que, encendido, muestra la pregunta de reacciones.',
+ m:{h:'Hemoderivados',g:[G('Lo que se pide',[V('Producto','Suspensión concentrada de G.R.'),SI('Prioridad',['Ordinaria','Urgente'],1),SG('Paquetes',['1','2','3','4'],1)]),G('Sangre',[SG('Disponible inmediata o en quirófano',['0 ml','300 ml','600 ml','900 ml'],1),SG('Reserva',['0 ml','300 ml','600 ml','900 ml'],1)]),G('Antecedentes',[SW('Transfusiones previas',1),F('¿Reacciones postransfusionales?','Ninguna')]),G('Cirugía',[V('Operación el día','7 dic 2026'),V('A las','08:00')])],n:'Salen tres tantos: banco de sangre, laboratorio y enfermería. '+papel,b:['Imprimir','Cerrar sin imprimir']}},
+{s:'solicitud-hoja-quirurgica',t:'Imprimir · Hoja quirúrgica',c:'d',q:'Residente, médico de base y jefe',ab:1,
+ x:'Cinco tiras de pastillas sin agrupar pasan a tres grupos: la cirugía, anestesia y sangre, y prioridad. Los campos de texto, que hoy quedan hasta abajo, suben al primer grupo.',
+ m:{h:'Hoja quirúrgica',g:[G('Cirugía',[F('Diagnóstico preoperatorio','Fractura transtrocantérica de fémur derecho'),F('Operación planeada','Reducción cerrada y clavo centromedular'),V('Tiempo estimado','2 h'),V('Fecha solicitada','7 dic 2026'),V('Hora','08:00')]),G('Anestesia y sangre',[SG('Anestesia proyectada',['Local','Regional','General'],1),SG('Sangre en quirófano',['0 ml','300 ml','600 ml','900 ml'],1),SG('Sangre en reserva',['0 ml','300 ml','600 ml','900 ml'],0)]),G('Prioridad',[SI('Prioridad',['Baja','Media','Alta'],1),SI('Tipo',['Electiva','Urgencia'],0)])],n:'Solo se precarga la banda de solicitud; lo demás se llena a mano. '+papel,b:['Imprimir','Cerrar sin imprimir']}},
+{s:'solicitud-4-30-8',t:'Imprimir · 4-30-8 (referencia)',c:'d',q:'Residente, médico de base y jefe',ab:1,
+ x:'Los ocho motivos, que son frases largas en pastillas de siete renglones, pasan a una lista con palomita que se abre en su renglón. El envío y lo clínico quedan en dos grupos.',
+ m:{h:'4-30-8 · Referencia',g:[G('Envío',[V('Especialidad','Medicina Interna'),V('Motivo','2. Presencia de complicaciones',{ops:['1. Falta de respuesta favorable al tratamiento','2. Presencia de complicaciones','3. Requiere estudios auxiliares de diagnóstico','4. Riesgo de secuelas','5. Complementación diagnóstica','6. Tratamiento especializado','7. Protección anticonceptiva','8. Otros'],i:1}),SI('Prioridad',['Ordinario','Urgente'],0),F('Unidad a la que se envía','HGR 1'),F('Delegación','Yucatán')]),G('Clínico',[F('Diagnóstico(s) de envío','Fractura transtrocantérica de fémur derecho (S72.1)'),F('Resumen clínico','Masculino de 66 años que ingresa el 05/12/2026 con fractura transtrocantérica de fémur derecho. Antecedentes: hipertensión arterial.',1)])],n:'Argus redactó el resumen con lo que hay en la ficha; corrígelo antes de imprimir. '+papel,b:['Imprimir','Cerrar sin imprimir']}},
+{s:'imprimir-censo',t:'Imprimir censo',c:'r',q:'Residente, médico de base y jefe',ab:1,
+ x:'Ocho decisiones sueltas, cada una con su título, pasan a dos grupos: la hoja y el contenido. Cada opción ocupa un renglón en vez de dos, así que ya no hay que deslizar la columna para ver «Columnas», «Filtros» y «Anexo».',
+ m:{h:'Imprimir censo',sb:'Pacientes 2 de 2 · Hojas 1',g:[G('Hoja',[SI('Papel',['Carta','A4','Oficio'],0),SI('Tamaño',['Compacto','Normal','Grande'],0),SI('Estilo',['Banda','Barra','Tinta'],1),SI('Se ve en',['Color','Grises'],0)]),G('Contenido',[SI('Filas',['Como en pantalla','Por grupos'],1),SG('Columnas',['Pantalla','Menos','Fábrica','Más'],2),SW('Aplicar los filtros de la pantalla',1),SW('Anexar recomendaciones',0)])],n:'Papel: carta horizontal, escala predeterminada.',b:['Imprimir','Como la jefatura']}},
+{s:'marcar-prioritario',t:'Marcar como prioritario',c:'r',q:'Jefe',
+ x:'La tira de residentes en pastillas pasa al mismo renglón «Para» del modal de pendientes; la nota queda en el mismo grupo.',
+ m:{h:'Marcar como prioritario',sb:'Recabar consentimiento con la familia',g:[G('',[para,F('Nota (opcional)','Ej. antes del pase')])],b:['Marcar prioritario','Cancelar']}},
+{s:'asignar-pendiente',t:'Asignar pendiente',c:'r',q:'Jefe y médico de base',
+ x:'Mismo renglón «Para». Para el jefe, «Prioritario» pasa de botón a interruptor en el mismo grupo, y «Completarlo yo» queda como acción secundaria en vez de un tercer botón del mismo peso.',
+ m:{h:'Solicitar interconsulta a Medicina Interna',sb:'Paciente de Prueba Uno',g:[G('',[para,SW('Prioritario',0,1)])],b:['Asignar','Cancelar'],t3:'Completarlo yo'}},
+{s:'quedo-hecho',t:'¿Quedó hecho?',c:'r',q:'Residente',
+ x:'Las tres frases pasan de pastillas a una lista con palomita; la nota y la foto quedan en un grupo, y la foto deja de ser una pastilla que cambia de texto: es un renglón que dice su estado.',
+ m:{h:'¿Quedó hecho?',sb:'Hablar con el familiar',g:[G('',[L(['Hecho, sin novedad','Se habló con el familiar','No fue posible: …'],1)]),G('',[F('Nota del resultado (opcional)','Se explicó el plan quirúrgico'),V('Foto como evidencia','Sin foto')])],b:['Hecho','Cancelar']}},
+{s:'cierre-transfusion',t:'Transfundir · cierre',c:'r',q:'Residente',
+ x:'Los paquetes pasan de cuatro pastillas a un control de una línea, en el mismo grupo que la nota.',
+ m:{h:'Transfundir',sb:'En espera de paquetes',g:[G('',[SG('¿Cuántos paquetes? (opcional)',['1','2','3','4'],1),F('Nota (opcional)','Ej. Sin reacciones')])],b:['Ya se transfundió','Reimprimir solicitud']}},
+{s:'cierre-valoracion',t:'Revisar si ya valoró (VPO / VPA)',c:'r',q:'Residente',
+ x:'Los tres resultados, hoy pastillas de anchos distintos, pasan a lista con palomita; el campo que corresponde (recomendaciones o motivo) aparece debajo, en el mismo grupo.',
+ m:{h:'¿Cómo salió la valoración preoperatoria?',g:[G('',[L(['Apto','Apto con recomendaciones','No apto'],1),F('¿Qué recomendaciones dejó?','Control de TA antes de pasar a sala',1)])],b:['Guardar valoración','Cancelar']}},
+{s:'cambiar-serie',t:'Cambiar una serie que se repite',c:'r',q:'Residente, médico de base y jefe',
+ x:'La frecuencia pasa de seis pastillas a un renglón con su valor. «Pausar» deja de ser un botón gris y es el interruptor «En pausa». «Terminar serie» queda aparte, en rojo, para no tocarlo por error.',
+ m:{h:'Curación · diario',sb:'Aplica desde la siguiente vuelta',g:[G('',[V('Cada cuánto','Diario'),SW('En pausa',0)]),G('',[X('<div class="fila rojo">Terminar serie</div>')])],n:'En pausa no salen vueltas ni cuentan omisiones. Al egreso termina sola.',b:[null,'Cerrar']}},
+{s:'prioritario-no-se-pudo',t:'No se pudo (prioritario)',c:'r',q:'Residente',
+ x:'Los cinco motivos pasan de pastillas sin título a una lista titulada con palomita, y la nota queda en el mismo grupo.',
+ m:{h:'No se pudo',sb:'Se avisa al jefe',g:[G('¿Por qué?',[L(['El paciente no está disponible','Depende de otro servicio','Falta material o insumo','Ya no aplica','Otro motivo'],0),F('Nota (opcional)','Ej. está en tomografía')])],b:['Avisar al jefe','Cancelar']}},
+{s:'modo-pendientes-no-se-pudo',t:'Modo pendientes · «No ahora»',c:'r',q:'Residente',
+ x:'«Más tarde» ya es un renglón; los siete motivos pasan de pastillas de anchos distintos a una rejilla de casillas iguales, que se sigue eligiendo con un toque.',
+ m:{h:'¿Qué pasó con 4 cosas en la cama 12?',g:[G('',[V('Más tarde','vuelve a salir en una hora')]),G('No se pudo, porque…',[RJ(['Paciente en estudio','Sin acceso venoso','Sin material','Espera resultado','El paciente no acepta','Falta otro servicio','Otro'],[6]),F('¿Qué pasó?','lo están bañando')])],n:'Se anota con tu nombre. Ninguna de las dos cambia la antigüedad del pendiente.',b:['Seguir',null]}},
+{s:'solicitud-4-30-200',t:'Imprimir · 4-30-200 (interconsulta)',c:'r',q:'Residente, médico de base y jefe',
+ x:'Las ocho pastillas de servicios, de anchos muy distintos, pasan a un renglón con lista; el motivo queda en el mismo grupo.',
+ m:{h:'4-30-200 · Interconsulta',g:[G('',[V('Para ser atendido por','Medicina Interna · valoración preoperatoria',{ops:['Medicina Interna · valoración preoperatoria','Anestesiología · valoración preanestésica','Cardiología','Medicina Interna','Cirugía General','Neurocirugía','Cirugía Vascular','Endocrinología','Otro…'],i:0}),F('Motivo de la solicitud y datos clínicos','Valoración preoperatoria. Hipertenso, 66 años.',1)])],n:papel,b:['Imprimir','Cerrar sin imprimir']}},
+{s:'solicitud-consentimiento',t:'Imprimir · Consentimiento',c:'r',q:'Residente, médico de base y jefe',
+ x:'«Tipo» usa el mismo control que en el resto de la app (hoy aquí es pastilla y en otros lados segmentado). Los campos quedan en dos grupos con título.',
+ m:{h:'Consentimiento',g:[G('Cirugía',[SI('Tipo',['Electiva','Urgencia'],0),F('Diagnóstico previo','Fractura transtrocantérica de fémur derecho'),F('Procedimiento proyectado','Reducción cerrada y clavo centromedular')]),G('Riesgos y beneficios',[F('Riesgos más frecuentes','Sangrado, infección, trombosis, falla del implante.',1),F('Beneficios','Limitación del daño.')])],n:papel,b:['Imprimir','Cerrar sin imprimir']}},
+{s:'solicitud-material',t:'Imprimir · Vale de material',c:'r',q:'Residente, médico de base y jefe',
+ x:'Los campos hoy solo tienen texto de ejemplo adentro: al llenarlos ya no se sabe cuál es cuál. Pasan a dos tablas con encabezado visible y un renglón para agregar.',
+ m:{h:'Vale de material',g:[G('Material solicitado',[X('<div class="tab h"><span>Clave</span><span>Descripción</span><span>Cant.</span></div><div class="tab"><span>060.168</span><span>Clavo centromedular de fémur</span><span>1</span></div><div class="tab"><span>060.203</span><span>Tornillo de bloqueo 5.0</span><span>2</span></div><div class="mas">+ Agregar material</div>')]),G('Material alternativo',[X('<div class="tab h"><span>Clave</span><span>Descripción</span><span>Cant.</span></div><div class="tab"><span>060.455</span><span>Placa DHS 135°</span><span>1</span></div><div class="mas">+ Agregar material</div>')])],n:papel,b:['Imprimir','Cerrar sin imprimir']}},
+];
+function fila(r){
+ if(r.t==='v')return `<div class="fila"><span>${r.l}</span><span class="val on">${r.v}<i class="chev ${r.o?'ab':''}"></i></span></div>`+(r.o?`<div class="sub">${r.o.ops.map((o,i)=>`<div class="opc"><span>${o}</span>${i===r.o.i?'<span class="palomita">✓</span>':''}</div>`).join('')}</div>`:'');
+ if(r.t==='sw')return `<div class="fila"><span>${r.l}</span><input type="checkbox" class="sw ${r.rj?'rojo':''}" ${r.on?'checked':''} aria-label="${r.l}"></div>`;
+ if(r.t==='f')return `<div class="fila col"><span class="et">${r.l}</span><span class="vt ${r.ar?'ar':''}">${r.v}</span></div>`;
+ if(r.t==='sg')return `<div class="fila col"><span class="et">${r.l}</span><div class="seg c${r.ops.length}">${r.ops.map((o,i)=>`<button type="button" class="${i===r.i?'on':''}">${o}</button>`).join('')}</div></div>`;
+ if(r.t==='si')return `<div class="fila"><span>${r.l}</span><span class="segi">${r.ops.map((o,i)=>`<span class="${i===r.i?'on':''}">${o}</span>`).join('')}</span></div>`;
+ if(r.t==='l')return `<div class="sub">${r.ops.map((o,i)=>`<div class="opc" style="padding-left:14px"><span>${o}</span>${i===r.i?'<span class="palomita">✓</span>':''}</div>`).join('')}</div>`;
+ if(r.t==='rj')return `<div class="rej">${r.ops.map((o,i)=>`<span class="${r.on.includes(i)?'on':''}">${o}</span>`).join('')}</div>`;
+ return r.h}
+function modal(m){return `<div class="escena"><div class="modal"><h4>${m.h}</h4>${m.sb?`<p class="sb">${m.sb}</p>`:''}${m.g.map(g=>`${g.tit?`<div class="rot">${g.tit}</div>`:''}<div class="grupo">${g.rows.map(fila).join('').replace(/<\/div><div class="(fila|sub|rej|tab)/g,'</div><div style="border-top:1px solid var(--sep)" class="$1')}</div>`).join('')}${m.n?`<p class="nota">${m.n}</p>`:''}${m.b[0]?`<button type="button" class="btn p">${m.b[0]}</button>`:''}${m.b[1]?`<button type="button" class="btn s" ${m.b[0]?'':'style="margin-top:14px"'}>${m.b[1]}</button>`:''}${m.t3?`<button type="button" class="btn t">${m.t3}</button>`:''}</div></div>`}
+document.getElementById('nav').innerHTML=M.map((m,i)=>`<a href="#m${i+1}">${i+1}. ${m.t.replace('Imprimir · ','')}</a>`).join('');
+document.getElementById('lista').innerHTML=M.map((m,i)=>`<section id="m${i+1}"><div class="enc"><h2>${i+1}. ${m.t}</h2><span class="cal ${m.c}">${m.c==='d'?'Desordenado':'Regular'}</span></div><p class="quien">Lo ve: ${m.q}</p><p class="cambia">${m.x}</p>
+<div class="par"><div class="lado"><h3>Antes · captura real</h3><div class="antes"><img src="antes/${m.s}.jpg" alt="Captura actual de ${m.t}" loading="lazy">${m.ab?`<small>Y al deslizar la columna:</small><img src="antes/${m.s}-abajo.jpg" alt="Parte de abajo de ${m.t}" loading="lazy">`:''}</div></div>
+<div class="lado des"><h3>Después · maqueta</h3>${modal(m.m)}</div></div></section>`).join('');
+</script>
