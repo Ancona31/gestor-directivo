@@ -296,7 +296,7 @@ test("06:xx sigue en rojo y todavía se entrega; a las 07:xx la debida pasa a la
   await fotoDe(page, "1280-12-guardia-a-las-06-sigue-roja");
 
   // Pasan las 07:00 sin entregar: esa queda «no entregada» y se debe la del día siguiente.
-  horaLocalDelServicio(s.servicioId, 8);
+  horaLocalDelServicio(s.servicioId, 8, 6);
   expect(debida(s.servicioId)).toBe(psql(`select ('${antes}'::date + 1)::text`));
   // (El conteo de «Entregas no hechas» empieza con la primera entrega del servicio: 0222, 592.)
   await page.reload();

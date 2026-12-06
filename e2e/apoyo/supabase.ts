@@ -344,8 +344,13 @@ export function psql(consulta: string): string {
  * `hora` (±1 h, por los minutos): pruebas que dependen de la guardia (07:00–07:00) o del relevo
  * (19:00) sin depender de la hora real. No toca el reloj de nadie.
  */
-export function horaLocalDelServicio(servicioId: string, hora: number) {
-  const desfase = ((hora - new Date().getUTCHours() + 36) % 24) - 12; // de −12 a +11
+export function horaLocalDelServicio(servicioId: string, hora: number, despuesDe?: number) {
+  const desfaseDe = (h: number) => ((h - new Date().getUTCHours() + 36) % 24) - 12; // de −12 a +11
+  // Con `despuesDe` (la hora que se puso antes, menor): el mismo día local, unas horas más tarde.
+  // Sin eso, dos llamadas seguidas podían caer a un lado y otro de la línea de fecha (p. ej. 06 →
+  // UTC+11 y 08 → UTC−11 cuando en UTC son las 19) y el «después» quedaba un día ANTES.
+  const desfase =
+    despuesDe === undefined ? desfaseDe(hora) : desfaseDe(despuesDe) + (hora - despuesDe); // ≤ +14
   // Etc/GMT va al revés: UTC+5 es «Etc/GMT-5».
   const zona = desfase === 0 ? "Etc/GMT" : `Etc/GMT${desfase > 0 ? "-" : "+"}${Math.abs(desfase)}`;
   psql(
