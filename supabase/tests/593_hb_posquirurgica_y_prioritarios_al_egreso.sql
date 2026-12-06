@@ -128,9 +128,9 @@ begin
   assert pg_temp.estado(p) = 'resuelto', 'la Hb cierra la Hb posquirúrgica sin cirugía registrada';
   assert r -> 'pendiente' = 'null'::jsonb and r -> 'labs_abiertos' = '[]'::jsonb, r::text;
 
-  -- b) Con el pendiente en la llamada: cierra ESE pendiente aunque la estancia no sea posquirúrgica
-  --    (urgencias sin cirugía) y la toma queda posquirúrgica.
-  perform pg_temp.guardar('q2', pg_temp.ingresar('Urgencia Dos', '5930000002'));
+  -- b) Con el pendiente en la llamada: cierra ESE pendiente y la toma queda posquirúrgica. (0640: la
+  --    Hb posquirúrgica solo existe en un operado; aquí, el de urgencia sin registro.)
+  perform pg_temp.guardar('q2', pg_temp.ingresar('Urgencia Dos', '5930000002', 'posquirurgico'));
   p := pg_temp.pendiente(pg_temp.k('q2'), 'hb_posquirurgica');
   r := app.fn_capturar_bateria(pg_temp.k('q2'), now() - interval '20 minutes', clave, '{"hb": 9.4}',
                                p_pendiente => p);
@@ -146,7 +146,7 @@ begin
   assert (select count(*) from public.baterias_laboratorio where estancia_id = pg_temp.k('q2')) = 1;
 
   -- c) Sin Hb no se cierra: la respuesta dice qué falta (la pantalla no dice «guardados» en verde).
-  perform pg_temp.guardar('q3', pg_temp.ingresar('Urgencia Tres', '5930000003'));
+  perform pg_temp.guardar('q3', pg_temp.ingresar('Urgencia Tres', '5930000003', 'posquirurgico'));
   p := pg_temp.guardar('q3hb', pg_temp.pendiente(pg_temp.k('q3'), 'hb_posquirurgica'));
   r := app.fn_capturar_bateria(pg_temp.k('q3'), now() - interval '20 minutes', gen_random_uuid(), '{"glucosa": 130}',
                                p_pendiente => p);
@@ -154,7 +154,7 @@ begin
      and r #> '{pendiente,falta}' = '["Hb"]'::jsonb, r::text;
 
   -- d) Hora de toma anterior a la salida de quirófano registrada: la Hb es de esa cirugía.
-  perform pg_temp.guardar('q4', pg_temp.ingresar('Urgencia Cuatro', '5930000004'));
+  perform pg_temp.guardar('q4', pg_temp.ingresar('Urgencia Cuatro', '5930000004', 'posquirurgico'));
   p := pg_temp.pendiente(pg_temp.k('q4'), 'hb_posquirurgica');
 end $$;
 reset role;

@@ -35,6 +35,41 @@ Origen: prueba de Ángel en staging (6 dic 2026) y entrevista posterior. Guiones
 | Varios pendientes del mismo tipo | Sí; el rechazo era defecto (q1, 0605) |
 | Reporte del piso, «Esperan envío a otra unidad» | Aprobado |
 
+## Decisiones posteriores del 6 dic (transmitidas por el orquestador)
+
+### 1. Qué detiene el camino normal y qué solo avisa
+
+- Ángel: «sospecho que alguna regla no deja completarlo por el número de plaquetas abajo de 150 mil; está bien que avise que los labs están alterados pero eso no debe bloquear la programación si es que ya tiene el protocolo completo, ya será decisión del servicio si pasa así o no».
+- Ángel: «deberá de ser solo aviso, de que tienen el protocolo completo pero con analíticas anormales».
+- Aclaración de Ángel (sustituye una lectura anterior del orquestador que hacía aviso también a «grave» y «no apto»):
+  - Detiene, «como ahora», si falta un laboratorio, estudio o valoración del protocolo (no capturado, vencido o pendiente abierto): «en dado caso de que el paciente no tenga plaquetas, tiempos o glucosa… no está capturado… no podemos entrar a la cirugía sin saber cómo está el paciente».
+  - Detiene si una VPO/VPA dice «no apto»: «se puede bloquear por un protocolo no apto… por eso se puede detener de manera definitiva».
+  - Solo avisa lo presente pero fuera de rango: «están alterados, no quiere decir que no existan»; «el problema fue que bloqueaba por plaquetas».
+- **Aceptado:** FALTA (detiene «Listo para programar» y «Programar»): lo que no está o está vencido, «no apto» y lo que detiene a «Programar» (piel o infección, otro). AVISO (se ve, no detiene): Hb baja, TP prolongado, plaquetas bajas, glucosa no operable, TSH elevada, baja o crítica. Con todo presente y vigente y sin «no apto», queda «Listo para programar» con «Protocolo completo, con analíticas anormales» y cada valor con su número y su umbral («Plaquetas 132 mil, menor de 150 mil»), con su color, en la ficha, en «Completar protocolo» y en el paso de programar.
+- **Grave (confirmado):** Ángel: «El paciente marcado como grave obviamente bloquea el camino normal… una cirugía programada no tiene por qué entrar de urgencia. Si el paciente está grave y se va a meter a operar, obviamente es por urgencia».
+- **Lista final.** Bloquea el camino normal: falta o está vencido algo del protocolo, VPO/VPA «no apto», paciente grave. Solo avisan: laboratorios presentes fuera de rango. La única salida de lo bloqueado es el camino 2 (programar sin protocolo / de urgencia).
+- La separación es UNA lista (`app.protocolo_es_aviso` en SQL y su espejo `AVISOS_DEL_PROTOCOLO` en TS), con su prueba: mover un motivo de lado es cambiar esa lista.
+- Cuando el camino normal está detenido, la app dice exactamente por qué; nunca «Completar protocolo → no le falta nada».
+
+### Estados: el paso y los avisos (aprobado por Ángel)
+
+- El PASO solo avanza por hechos (Completar protocolo → Listo para programar → Programado → Operado → …). «Programado» es un hecho: ningún laboratorio nuevo, valoración o marca de grave lo regresa; solo cancelar la programación a propósito. Antes de programar, solo retrocede si algo del protocolo vence o falta o aparece un «no apto».
+- Los AVISOS se calculan al leer, nunca se guardan como estado, y se muestran encima del paso.
+- Programado al que después le sale algo serio: sigue «Programado» y la tarjeta muestra «Se sugiere reprogramar: <motivo>»: «un anuncio en la tarjeta del paciente… que no desordene todo, porque ya hay mucha información en la tarjeta». Sin pendiente automático.
+- Después, sobre cómo se ve: «¿por qué no lo pones como una burbuja mejor? Que salga en la tarjeta y salga una burbuja arriba… y uno la pueda cerrar. Porque si la pones con un punto microscópico que nadie pele, nadie lo va a ver». **Aceptado:** burbuja visible arriba de la tarjeta, con «Cerrar»; cerrada queda una señal persistente («Reprogramar», con la burbuja de los íconos del censo al tocarla); vuelve a salir si aparece un motivo nuevo; el cierre es de quien mira, no borra el aviso para los demás.
+- **Descartado:** la insignia discreta como única señal.
+
+### 2. Material de osteosíntesis
+
+- Ángel: «en el flujo de pendiente de material de osteosíntesis, al imprimir la hoja o al entregarla ahí se termina el pendiente, debe salir como material solicitado, no es necesario recabar nada; también esta solicitud saldrá en el flujo de programación cuando programemos cirugía».
+- **Aceptado:** el pendiente termina al imprimir la hoja o al marcarla entregada (lo primero que pase); se muestra «Material solicitado» con quién y cuándo; no tiene paso «recabar». El dato (solicitado sí/no, cuándo, quién) queda consultable para Quirófano; el flujo de Quirófano no se construye aquí.
+
+### 3. Camino 2: programar sin protocolo completo (la única salida)
+
+- Ángel: «recuerda que dijimos que debe de haber una forma de programar sin protocolo completo, en casos excepcionales, evidentemente con un aviso de que al paciente le hacen falta cosas… en ningún lado veo esa opción… la excepción la pueden usar el jefe y los médicos de base, y el motivo sí obligatorio».
+- Ángel: «No puede haber ningún candado» sin salida, pero tampoco se liberan los candados del camino normal.
+- **Aceptado:** «Programar sin protocolo / de urgencia», acción aparte y discreta (no el botón principal), solo jefe y médicos de base (comprobado en la base desde la sesión). Muestra TODO lo que falta o está «no apto» (de la misma fuente), pide motivo obligatorio de un toque (Urgencia · Indicación de la dirección o del servicio · No hay especialista en la unidad · Otro con texto) y registra quién, cuándo, motivo y qué faltaba (sin borrar). El paciente queda en el punto de «Listo para programar» marcado «Sin protocolo completo», con la lista de faltantes, en ficha, censo y pase de visita; los pendientes del protocolo siguen abiertos y la marca se va sola al completarse. Se deshace (quien la puso o el jefe). Es la única puerta para saltar el protocolo: se unifica con la «urgencia aceptada» (0467).
+
 ## No se habló
 
 - Qué hacer con los pacientes que las consultas de detección encuentren atorados en staging (no destrabar a mano sin preguntar).

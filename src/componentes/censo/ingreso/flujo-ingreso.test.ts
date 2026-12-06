@@ -399,6 +399,14 @@ describe("previsión y plan", () => {
 });
 
 describe("completar protocolo", () => {
+  it("con `forzarLabs` (un valor fuera de rango, 0640) pide una toma nueva aunque la haya", () => {
+    const labs = { hb: { valor: 9.1 }, tp: { valor: 12 }, plaquetas: { valor: 200000 } };
+    expect(
+      faltaDelProtocolo({ labs, comorbilidades: [], pendientes: [], forzarLabs: true }).labs,
+    ).toEqual(["hb", "tp", "plaquetas"]);
+    // Sin forzar, con todo capturado, el embudo no tiene nada (y NO por eso está completo).
+    expect(faltaDelProtocolo({ labs, comorbilidades: [], pendientes: [] }).labs).toEqual([]);
+  });
   it("recorre solo lo que falta", () => {
     const f = faltaDelProtocolo({
       labs: { hb: { valor: 12 }, glucosa: { valor: 214 } },

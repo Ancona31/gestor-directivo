@@ -268,8 +268,8 @@ for (const telefono of [true, false]) {
   }) => {
     const e = await escenario();
     // Varios pendientes más en b: el prioritario queda abajo en su ficha.
-    for (const t of ["actualizar_labs", "rx_control", "curacion", "hb_posquirurgica"])
-      await e.b.crear(t);
+    // (Sin «Hb posquirúrgica»: b no está operado y desde 0640 no le nace; un cuarto, «ECG».)
+    for (const t of ["actualizar_labs", "rx_control", "curacion", "ecg"]) await e.b.crear(t);
     const ctx = await contexto(browser, telefono);
     const page = await entrarJefe(ctx, e.j);
     await tocar(page, page.locator('[data-celda-jefe="prioritarios"]:visible'), telefono);

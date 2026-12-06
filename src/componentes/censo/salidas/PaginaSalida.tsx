@@ -543,14 +543,16 @@ async function Cuerpo({
               f.requiere_protocolo === false
                 ? `${f.paciente.nombre} no requiere protocolo prequirúrgico.`
                 : `«Programar cirugía» aparece solo cuando el protocolo está completo. Falta: ${
-                    f.semaforo.motivos.map((m) => m.texto.toLowerCase()).join(", ") ||
-                    "completar el protocolo"
+                    // Lo que falta lo dice el juez (0640), no el semáforo (sus avisos no faltan).
+                    (f.protocolo?.motivos ?? f.semaforo.motivos)
+                      .map((m) => m.texto.toLowerCase())
+                      .join(", ") || "completar el protocolo"
                   }.`
             }
             estanciaId={f.estancia_id}
           />
         );
-      return <EmbudoProgramar p={p} programar={f.programar} fila={f} />;
+      return <EmbudoProgramar p={p} programar={f.programar} fila={f} avisos={f.avisosProtocolo} />;
     case "fuera":
       if (f.fuera)
         return (

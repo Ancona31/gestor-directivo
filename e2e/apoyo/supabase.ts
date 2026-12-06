@@ -322,6 +322,18 @@ export async function crearEnlacePersona(
 }
 
 /**
+ * Deja la estancia operada (0640: la Hb posquirúrgica solo nace en un operado): una cirugía
+ * realizada con salida hace 3 h, como la deja la programación. Datos ficticios.
+ */
+export function marcarOperado(estanciaId: string) {
+  psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
+                                     entrada_quirofano, salida_quirofano)
+        select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'realizada',
+               now() - interval '5 hours', now() - interval '3 hours'
+          from public.estancias e where e.id = '${uuid(estanciaId)}'`);
+}
+
+/**
  * SQL directo como postgres de la base LOCAL (credenciales de desarrollo del stack local), para
  * lo que la API no expone: `privado`, `auditoria` y el reloj de las sesiones.
  */

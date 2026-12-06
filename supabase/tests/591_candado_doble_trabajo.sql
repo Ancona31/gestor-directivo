@@ -115,7 +115,8 @@ do $$
 begin
   perform pg_temp.guardar('a', pg_temp.ingresar('Candado A', '5910000001', '301'));
   perform pg_temp.guardar('cur', (app.fn_crear_pendiente(pg_temp.k('a'), 'curacion')).id);
-  perform pg_temp.guardar('otro', (app.fn_crear_pendiente(pg_temp.k('a'), 'otro', 'Hablar con la familia')).id);
+  perform pg_temp.guardar('otro', (app.fn_crear_pendiente(pg_temp.k('a'), 'otro', 'Hablar con la familia',
+                                                       '{"escrito": true}')).id);
   perform pg_temp.guardar('rx', (app.fn_crear_pendiente(pg_temp.k('a'), 'rx_torax')).id);
   perform pg_temp.guardar('vpo', (app.fn_crear_pendiente(pg_temp.k('a'), 'vpo')).id);
   perform pg_temp.guardar('prio', (app.fn_crear_pendiente(pg_temp.k('a'), 'otro', 'Llamar a trabajo social')).id);
