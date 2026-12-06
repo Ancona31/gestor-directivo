@@ -372,7 +372,7 @@ begin
            (unidad_id, servicio_id, estancia_id, pendiente_id, bateria_id) values (%L, %L, %L, %L, %L)$q$,
            '00000000-0000-0000-0000-0000000630a1', '00000000-0000-0000-0000-0000000630b1', pg_temp.k('e'),
            pg_temp.k('hb_b'), pg_temp.k('b1'))) like '42501:%';
-  -- Su propia captura en su paciente no se liga con nada de A. (0631: la Hb posquirúrgica solo
+  -- Su propia captura en su paciente no se liga con nada de A. (0640: la Hb posquirúrgica solo
   -- nace en un operado: se le registra su cirugía realizada, como dueño.)
   eb := pg_temp.ingresar('Vecino', '6300000009');
   reset role;

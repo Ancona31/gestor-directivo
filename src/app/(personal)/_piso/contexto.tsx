@@ -400,7 +400,7 @@ export function ProveedorPiso({
       ),
     [pacientes],
   );
-  // «No aplica» o «Anular» desde la hoja del pendiente (0631): la hoja se cierra y se abre esta.
+  // «No aplica» o «Anular» desde la hoja del pendiente (0640): la hoja se cierra y se abre esta.
   const abiertosPorId = useMemo(
     () =>
       new Map(

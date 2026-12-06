@@ -44,7 +44,7 @@ export type ObjetivoPrioritario =
       tipo: "crear";
       estanciaId: string;
       p?: PacienteParaDiferir;
-      /** Operado (0631): sin operar, la Hb posquirúrgica se ve apagada con «No está operado». */
+      /** Operado (0640): sin operar, la Hb posquirúrgica se ve apagada con «No está operado». */
       operado?: boolean;
     };
 
@@ -181,7 +181,7 @@ export function HojaPrioritario({
           >
             {crear ? "Agregar prioritario" : "Marcar prioritario"}
           </Boton>
-          {/* Junto a un pendiente que ya existe, «Cancelar» parecía quitarlo (0631): «Cerrar». */}
+          {/* Junto a un pendiente que ya existe, «Cancelar» parecía quitarlo (0640): «Cerrar». */}
           <Boton variante="gris" onClick={alCerrar}>
             {crear ? "Cancelar" : "Cerrar"}
           </Boton>

@@ -1,5 +1,5 @@
 /**
- * Camino 2: «Programar sin protocolo / de urgencia» (0632), la única salida de lo que detiene el
+ * Camino 2: «Programar sin protocolo / de urgencia» (0641), la única salida de lo que detiene el
  * camino normal (falta o vence algo, VPO/VPA «no apto», grave). Ángel: «la excepción la pueden usar
  * el jefe y los médicos de base, y el motivo sí obligatorio». Puro.
  */

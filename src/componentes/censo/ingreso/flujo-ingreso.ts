@@ -1602,7 +1602,7 @@ export function definicionProtocolo(f: FaltaProtocolo): DefinicionFlujo<DatosPro
  * Lo que el embudo de «Completar protocolo» puede capturar, con los mismos criterios del semáforo:
  * Hb, TP y plaquetas siempre; glucosa del diabético; TSH del tiroideo; ECG, tele, VPO y VPA
  * mientras su pendiente siga abierto. NO decide si el protocolo está completo: eso lo dice la base
- * (`protocolo` de la fila, app.protocolo_juicio, 0631; `protocoloCompleto`).
+ * (`protocolo` de la fila, app.protocolo_juicio, 0640; `protocoloCompleto`).
  */
 export function faltaDelProtocolo(fila: {
   labs: Partial<Record<ClaveLab, { valor: number } | null>>;

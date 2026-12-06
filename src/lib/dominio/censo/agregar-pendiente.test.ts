@@ -59,7 +59,7 @@ describe("«Tipo»: la lista completa, sin rápidos (n1, Ángel 6-dic)", () => {
     expect(porQueNoSePide("hb_posquirurgica", serie(true))).toBe("No pide foto en cada vuelta");
   });
 
-  it("la Hb posquirúrgica solo en un operado (0631): si no, apagada con «No está operado»", () => {
+  it("la Hb posquirúrgica solo en un operado (0640): si no, apagada con «No está operado»", () => {
     const sinOperar = tiposDeLaLista(sinSerie, { operado: false });
     expect(sinOperar.filter((t) => t.noVa).map((t) => [t.valor, t.noVa])).toEqual([
       ["hb_posquirurgica", "No está operado"],

@@ -1,4 +1,4 @@
--- 0631 · Fallas de fondo del 6 dic (r1): una sola fuente de «qué le falta» del protocolo, anular y
+-- 0640 · Fallas de fondo del 6 dic (r1): una sola fuente de «qué le falta» del protocolo, anular y
 -- «No aplica» según el origen real, «posquirúrgico» solo con cirugía y una captura de Hb
 -- posquirúrgica que cierra una sola.
 -- Origen: docs/especificacion/origen/fallas-de-fondo-6-dic.md (diagnóstico demostrado y decisiones
@@ -65,7 +65,7 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
                   where c.estancia_id = e.id and c.servicio_id = e.servicio_id and c.estado = 'realizada')
 $$;
 comment on function app.estancia_operada(public.estancias) is
-  'Operado (0631): cirugía realizada de la estancia o ingreso posquirúrgico (operado de urgencia sin registro).';
+  'Operado (0640): cirugía realizada de la estancia o ingreso posquirúrgico (operado de urgencia sin registro).';
 revoke all on function app.estancia_operada(public.estancias) from public, anon, authenticated, service_role;
 grant execute on function app.estancia_operada(public.estancias) to authenticated;
 
@@ -92,7 +92,7 @@ create trigger posquirurgica_solo_operado before insert on public.pendientes
 create or replace function app.pendiente_nace_solo(x public.pendientes) returns boolean
 language sql immutable as $$
   -- Escrito a mano: origen manual y escrito en «Agregar pendiente» (0565/0604/0605). Lo demás nace
-  -- solo (reglas, cadenas, lo que deja una acción). Sin lista de tipos (0631).
+  -- solo (reglas, cadenas, lo que deja una acción). Sin lista de tipos (0640).
   select not (x.origen = 'manual' and coalesce(x.datos ? 'escrito', false))
 $$;
 
@@ -316,7 +316,7 @@ begin
                             'avisos', app.protocolo_avisos(p_semaforo));
 end $$;
 comment on function app.protocolo_juicio(public.estancias, jsonb) is
-  'El juez del protocolo (0631): listo ⇔ sin motivos que falten (semáforo sin sus avisos, laboratorios por recabar, lo que detiene a «Programar»). Las analíticas fuera de rango van en avisos: no bloquean. Lo usan el estado y la lectura del censo.';
+  'El juez del protocolo (0640): listo ⇔ sin motivos que falten (semáforo sin sus avisos, laboratorios por recabar, lo que detiene a «Programar»). Las analíticas fuera de rango van en avisos: no bloquean. Lo usan el estado y la lectura del censo.';
 
 do $$
 declare
@@ -376,13 +376,13 @@ declare
   return e;$v$;
   nuevo text := $v$   where id = e.id and servicio_id = v_servicio
   returning * into e;
-  -- 0631: «Programar» y el estado, juntos (laboratorios vencidos, VPA, detenciones).
+  -- 0640: «Programar» y el estado, juntos (laboratorios vencidos, VPA, detenciones).
   perform app.recalcular_estado(e.id);
   select * into e from public.estancias where id = e.id;
   return e;$v$;
 begin
   if position(viejo in d) = 0 then
-    raise exception '0631: app.fn_cambiar_estado cambió; revisa el parche';
+    raise exception '0640: app.fn_cambiar_estado cambió; revisa el parche';
   end if;
   execute replace(d, viejo, nuevo);
 end $$;
@@ -397,7 +397,7 @@ declare
       raise exception 'Pasados 10 minutos, solo el jefe marca "No aplica" en un pendiente que no agregaste'
         using errcode = '42501';
     end if;$v$;
-  nuevo text := $v$    -- 0631: lo que nace solo, cualquiera con motivo (Ángel, 6 dic); lo escrito a mano, quien lo
+  nuevo text := $v$    -- 0640: lo que nace solo, cualquiera con motivo (Ángel, 6 dic); lo escrito a mano, quien lo
     -- escribió, cualquiera en sus primeros 10 minutos o el jefe.
     if not app.es_jefe() and not app.pendiente_no_aplica_libre(p)
        and p.creado_por is distinct from app.personal_actual()
@@ -407,7 +407,7 @@ declare
     end if;$v$;
 begin
   if position(viejo in d) = 0 then
-    raise exception '0631: app.fn_decidir_pendiente cambió; revisa el parche';
+    raise exception '0640: app.fn_decidir_pendiente cambió; revisa el parche';
   end if;
   execute replace(d, viejo, nuevo);
 end $$;
@@ -424,7 +424,7 @@ declare
   end if;
   perform app.censo_cerrar_pendientes(e.id, v_cerrar, 'resuelto', 'Resultados capturados');$v$;
   nuevo text := $v$  perform app.censo_cerrar_pendientes(e.id, v_cerrar, 'resuelto', 'Resultados capturados');
-  -- 0631 (Ángel, 6 dic): con dos Hb posquirúrgicas abiertas, una captura cierra solo una: la que se
+  -- 0640 (Ángel, 6 dic): con dos Hb posquirúrgicas abiertas, una captura cierra solo una: la que se
   -- recaba (si se capturó desde ella) o la más antigua.
   if p_hb is not null and b.contexto = 'posquirurgico' then
     update public.pendientes
@@ -443,7 +443,7 @@ declare
   end if;$v$;
 begin
   if position(viejo in d) = 0 or position(firma_vieja in d) = 0 then
-    raise exception '0631: app.censo_capturar_fijos cambió; revisa el parche';
+    raise exception '0640: app.censo_capturar_fijos cambió; revisa el parche';
   end if;
   drop function app.censo_capturar_fijos(public.estancias, public.baterias_laboratorio, numeric, numeric, integer,
                                          numeric, numeric, uuid);
@@ -461,7 +461,7 @@ declare
                                     case when v_p.tipo = ''hb_posquirurgica'' then v_p.id end);';
 begin
   if position(viejo in d) = 0 then
-    raise exception '0631: app.fn_capturar_bateria cambió; revisa el parche';
+    raise exception '0640: app.fn_capturar_bateria cambió; revisa el parche';
   end if;
   execute replace(d, viejo, nuevo);
 end $$;
@@ -473,7 +473,7 @@ declare
   cambios text[][] := array[
     array[$v$  v_es_jefe boolean := app.es_jefe();$v$,
           $v$  v_es_jefe boolean := app.es_jefe();
-  -- 0631: quien mira completa pendientes (el médico de base no).
+  -- 0640: quien mira completa pendientes (el médico de base no).
   v_completa boolean := app.es_jefe() or not exists (
     select from public.personal x where x.id = coalesce(app.personal_declarado(), (app.jefe()).id)
        and x.servicio_id = app.servicio_id() and x.tipo = 'medico_base');$v$],
@@ -488,7 +488,7 @@ declare
 begin
   for i in 1 .. array_length(cambios, 1) loop
     if position(cambios[i][1] in d) = 0 then
-      raise exception '0631: app.censo_filas cambió (%); revisa el parche', i;
+      raise exception '0640: app.censo_filas cambió (%); revisa el parche', i;
     end if;
     d := replace(d, cambios[i][1], cambios[i][2]);
   end loop;

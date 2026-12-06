@@ -13,14 +13,14 @@ import {
 } from "./motivos-protocolo";
 import type { JuicioProtocolo } from "./fila";
 
-const E = "00000000-0000-0000-0000-000000000631";
+const E = "00000000-0000-0000-0000-000000000640";
 const juicio = (...motivos: JuicioProtocolo["motivos"]): JuicioProtocolo => ({
   listo: motivos.length === 0,
   requiere: true,
   motivos,
 });
 
-describe("un solo juez del protocolo (0631)", () => {
+describe("un solo juez del protocolo (0640)", () => {
   it("«completo» solo si la base lo dice; sin juicio, nunca", () => {
     expect(protocoloCompleto(juicio())).toBe(true);
     expect(

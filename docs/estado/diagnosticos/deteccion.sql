@@ -20,7 +20,7 @@ select p.estancia_id, p.tipo, p.origen, p.descripcion from public.pendientes p
 select p.estancia_id, e.via_ingreso, p.origen, p.datos ? 'escrito' escrito from public.pendientes p join public.estancias e on e.id=p.estancia_id
  where p.estado='abierto' and p.tipo='hb_posquirurgica' and e.egreso_en is null
    and not exists (select from public.cirugias c where c.estancia_id=e.id and c.estado='realizada');
-\echo '-- (E) «Listo para programar» ⇔ el juez (0631): estado y juicio que no coinciden'
+\echo '-- (E) «Listo para programar» ⇔ el juez (0640): estado y juicio que no coinciden'
 select e.id, e.estado, app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) juicio from public.estancias e
  where e.egreso_en is null and e.invalidada_en is null and not e.estado_manual
    and e.estado in ('recien_ingresado', 'listo_para_programar') and e.requiere_protocolo

@@ -12,7 +12,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Camino 2 (0632): «Programar sin protocolo / de urgencia», la única salida de lo que detiene el
+// Camino 2 (0641): «Programar sin protocolo / de urgencia», la única salida de lo que detiene el
 // camino normal; y «Se sugiere reprogramar» (burbuja que se cierra) en un programado al que le
 // salió algo serio. Ángel, 6 dic. No depende de la hora del día. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);

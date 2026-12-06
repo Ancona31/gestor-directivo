@@ -2,10 +2,10 @@
 
 /**
  * Quitar un pendiente = ANULAR o «NO APLICA», nunca borrar (docs/decisiones/
- * 2026-11-30-historial-de-pendientes.md, última sección; 0141, 0631). Motivo obligatorio de un toque
+ * 2026-11-30-historial-de-pendientes.md, última sección; 0141, 0640). Motivo obligatorio de un toque
  * u «Otro» con texto corto; la base guarda quién, cuándo y por qué, y lo deja en la auditoría.
  *
- * Según el ORIGEN real del pendiente (0631), no según su tipo:
+ * Según el ORIGEN real del pendiente (0640), no según su tipo:
  * - Escrito a mano (`nace_solo` falso): ANULAR, para lo que se agregó por error. Quien lo escribió lo
  *   ve sus primeros 10 minutos con el tiempo dicho en palabras («quedan 8 minutos»); el jefe
  *   (titular o suplente vigente), siempre.
@@ -39,14 +39,14 @@ export function anulableAhora(
   return ahora !== null && Date.parse(p.anulable_hasta) > ahora;
 }
 
-/** Motivos de un toque de «No aplica» (0631); «Otro» pide el texto. */
+/** Motivos de un toque de «No aplica» (0640); «Otro» pide el texto. */
 export const MOTIVOS_NO_APLICA = [
   "No lo necesita",
   "Ya se hizo antes",
   "Lo resolvió otro servicio",
 ] as const;
 
-/** ¿Se ofrece anular este pendiente ahora? Solo lo escrito a mano (0631). */
+/** ¿Se ofrece anular este pendiente ahora? Solo lo escrito a mano (0640). */
 export function anularOfrecido(
   p: Pick<PendienteAbierto, "puede_anular" | "anulable_hasta" | "nace_solo">,
   ahora: number | null,
@@ -98,7 +98,7 @@ export function OpcionesPendiente({
   );
 }
 
-/** La hoja de quitar abierta desde otra hoja (0631: «No aplica…» o «Anular…»), con su reloj. */
+/** La hoja de quitar abierta desde otra hoja (0640: «No aplica…» o «Anular…»), con su reloj. */
 export function ModalQuitar({
   alCerrar,
   p,

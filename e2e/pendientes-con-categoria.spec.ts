@@ -316,7 +316,7 @@ test("1280 Hb posquirúrgica: «Tipo» → Hb posquirúrgica se guarda con su ti
   const ctx = await contexto(browser);
   const page = await entrar(ctx, j);
   let f = await ficha(page, p);
-  // Sin operar (0631): «Hb posquirúrgica» se ve, apagada, con «No está operado».
+  // Sin operar (0640): «Hb posquirúrgica» se ve, apagada, con «No está operado».
   const antes = await abrirAgregar(page, f);
   await antes.getByLabel("Pendiente", { exact: true }).fill("Hb de control");
   const hb = antes.locator('[data-categoria="hb_posquirurgica"]');

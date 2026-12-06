@@ -35,7 +35,7 @@ $$;
 -- Un pendiente "viejo" agregado a mano por alguien (lo inserta el dueño con creado_en en el pasado).
 create or replace function pg_temp.viejo(estancia uuid, t public.tipo_pendiente, texto text, hace interval, por uuid)
 returns uuid language sql as $$
-  -- 0631: lo escrito a mano lleva `escrito` (el origen real); los de la lista de «Agregar pendiente».
+  -- 0640: lo escrito a mano lleva `escrito` (el origen real); los de la lista de «Agregar pendiente».
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, creado_en, creado_por,
                                  actualizado_en, del_jefe, datos)
   select e.unidad_id, e.servicio_id, e.id, t,
@@ -157,7 +157,7 @@ begin
                                  pg_temp.k('inter'))) like '42501:%';
   assert pg_temp.error_de(format($q$select app.fn_cancelar_pendiente(%L, 'Ya no lo necesita')$q$,
                                  pg_temp.k('inter'))) like '42501:%';
-  -- Un renglón del protocolo (nació solo, hace 5 días): 0631, «No aplica» con motivo lo marca
+  -- Un renglón del protocolo (nació solo, hace 5 días): 0640, «No aplica» con motivo lo marca
   -- cualquiera (Ángel, 6 dic); se prueba en 606_fondo_protocolo_anular_posquirurgico.sql.
   assert app.pendiente_no_aplica_libre(pg_temp.abierto(pg_temp.k('p1'), 'vpo'));
   -- La decisión 'anulado' no entra por aquí.

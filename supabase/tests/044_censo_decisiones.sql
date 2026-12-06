@@ -292,7 +292,7 @@ begin
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 4.5);
   assert pg_temp.claves('urg') = '{}', '4.5: normal';
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 4.6);
-  -- 0631: la TSH anormal avisa, no bloquea.
+  -- 0640: la TSH anormal avisa, no bloquea.
   assert pg_temp.claves('urg') = array['tsh_elevada'] and (pg_temp.est('urg')).estado = 'listo_para_programar';
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 10);
   assert pg_temp.claves('urg') = array['tsh_elevada'], '10: aún amarillo';

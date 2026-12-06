@@ -84,7 +84,7 @@ export interface PendienteDeHoja {
 }
 
 /**
- * «No aplica» o «Anular» a la vista desde la hoja del pendiente (0631): la hoja se cierra y se abre
+ * «No aplica» o «Anular» a la vista desde la hoja del pendiente (0640): la hoja se cierra y se abre
  * la de quitar (AnularPendiente). Sin esto, el único botón gris («Cancelar») parecía quitarlo y
  * solo cerraba la hoja; ahora ese botón dice «Cerrar».
  */
@@ -136,7 +136,7 @@ export function HojaCierre({
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
   alYaHecho?: AlYaHecho;
-  /** «No aplica» o «Anular» (0631), si quien mira puede. */
+  /** «No aplica» o «Anular» (0640), si quien mira puede. */
   quitar?: QuitarDesdeHoja;
   /**
    * Ya se cerró: el texto para el aviso y cómo se deshace: el pendiente (`true`), la valoración
@@ -362,7 +362,7 @@ export function HojaOtro({
   alCerrar: () => void;
   alCerrado: (p: PendienteDeHoja, mensaje: string) => void;
   alYaHecho?: AlYaHecho;
-  /** «No aplica» o «Anular» (0631), si quien mira puede. */
+  /** «No aplica» o «Anular» (0640), si quien mira puede. */
   quitar?: QuitarDesdeHoja;
 }) {
   const [nota, setNota] = useState("");
@@ -534,7 +534,7 @@ export function HojaAsignar({
 }: {
   abierta: PendienteDeHoja | null;
   esJefe: boolean;
-  /** «No aplica» o «Anular» (0631), si quien mira puede: a la vista, no escondido en «⋯». */
+  /** «No aplica» o «Anular» (0640), si quien mira puede: a la vista, no escondido en «⋯». */
   quitar?: QuitarDesdeHoja;
   alCerrar: () => void;
   alYaHecho?: AlYaHecho;
@@ -643,7 +643,7 @@ export function HojaAsignar({
           >
             {prioritario && puedeMarcar ? "Marcar prioritario" : "Asignar"}
           </Boton>
-          {/* «Cerrar» (0631): antes «Cancelar», que parecía quitar el pendiente y solo cerraba. */}
+          {/* «Cerrar» (0640): antes «Cancelar», que parecía quitar el pendiente y solo cerraba. */}
           <Boton variante="gris" onClick={alCerrar}>
             Cerrar
           </Boton>

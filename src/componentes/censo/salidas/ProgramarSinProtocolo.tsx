@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Camino 2: «Programar sin protocolo / de urgencia» (0632), la única salida de lo que detiene el
+ * Camino 2: «Programar sin protocolo / de urgencia» (0641), la única salida de lo que detiene el
  * camino normal. Ángel: «evidentemente con un aviso de que al paciente le hacen falta cosas…
  * el motivo sí obligatorio». Primero, TODO lo que falta (de la base); luego el motivo de un toque
  * (Urgencia · Indicación de la dirección o del servicio · No hay especialista en la unidad · Otro

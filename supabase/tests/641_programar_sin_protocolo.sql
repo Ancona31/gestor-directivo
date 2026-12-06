@@ -1,4 +1,4 @@
--- Pruebas de 0632: camino 2, «Programar sin protocolo / de urgencia» (la única salida de lo que
+-- Pruebas de 0641: camino 2, «Programar sin protocolo / de urgencia» (la única salida de lo que
 -- detiene el camino normal). Jefe y médico de base sí; residente no; motivo obligatorio; queda
 -- quién, cuándo, motivo y qué faltaba; el paciente queda «Listo para programar» marcado «Sin
 -- protocolo completo» con lo que falta; los pendientes siguen abiertos; la marca termina sola al
@@ -31,7 +31,7 @@ language sql as $$
     p_via_ingreso => via, p_nss => nss, p_agregado => '1M2000OR', p_diagnostico_texto => 'Fractura de prueba',
     p_ingreso_en => now() - interval '1 day', p_comorbilidades => '{}', p_sin_alergias_conocidas => true,
     p_anticoagulante => false, p_requiere_protocolo => via <> 'posquirurgico',
-    p_cirujano_id => case when via = 'posquirurgico' then '00000000-0000-0000-0000-0000000632e1'::uuid end,
+    p_cirujano_id => case when via = 'posquirurgico' then '00000000-0000-0000-0000-0000000641e1'::uuid end,
     p_grave => grave, p_grave_motivo => case when grave then 'Choque' end) ->> 'estancia_id')::uuid
 $$;
 create or replace function pg_temp.abierto(est uuid, t public.tipo_pendiente) returns uuid
@@ -122,47 +122,47 @@ end $$;
 
 -- ── Datos: dos unidades ────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre) values
-  ('00000000-0000-0000-0000-0000000632a1', 'Hospital de prueba A7'),
-  ('00000000-0000-0000-0000-0000000632a2', 'Hospital de prueba B7');
+  ('00000000-0000-0000-0000-0000000641a1', 'Hospital de prueba A7'),
+  ('00000000-0000-0000-0000-0000000641a2', 'Hospital de prueba B7');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  ('00000000-0000-0000-0000-0000000632b1', '00000000-0000-0000-0000-0000000632a1', 'Ortopedia A', 'ortopedia'),
-  ('00000000-0000-0000-0000-0000000632b2', '00000000-0000-0000-0000-0000000632a2', 'Ortopedia B', 'ortopedia');
+  ('00000000-0000-0000-0000-0000000641b1', '00000000-0000-0000-0000-0000000641a1', 'Ortopedia A', 'ortopedia'),
+  ('00000000-0000-0000-0000-0000000641b2', '00000000-0000-0000-0000-0000000641a2', 'Ortopedia B', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
-select id, unidad_id, 40, '{}' from public.servicios where id::text like '00000000-0000-0000-0000-0000000632b%';
-insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000632f1', false);
+select id, unidad_id, 40, '{}' from public.servicios where id::text like '00000000-0000-0000-0000-0000000641b%';
+insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000641f1', false);
 insert into auth.users (id, is_anonymous)
-select ('00000000-0000-0000-0000-0000000632d' || n)::uuid, true from unnest(array[1, 2, 3, 9]) n;
+select ('00000000-0000-0000-0000-0000000641d' || n)::uuid, true from unnest(array[1, 2, 3, 9]) n;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
-  ('00000000-0000-0000-0000-0000000632e9', '00000000-0000-0000-0000-0000000632a1',
-   '00000000-0000-0000-0000-0000000632b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000632f1');
+  ('00000000-0000-0000-0000-0000000641e9', '00000000-0000-0000-0000-0000000641a1',
+   '00000000-0000-0000-0000-0000000641b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000641f1');
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
-  ('00000000-0000-0000-0000-0000000632c1', '00000000-0000-0000-0000-0000000632a1', '00000000-0000-0000-0000-0000000632b1', 'residente', 'Res Uno Prueba'),
-  ('00000000-0000-0000-0000-0000000632c2', '00000000-0000-0000-0000-0000000632a1', '00000000-0000-0000-0000-0000000632b1', 'residente', 'Res Dos Prueba'),
-  ('00000000-0000-0000-0000-0000000632c3', '00000000-0000-0000-0000-0000000632a1', '00000000-0000-0000-0000-0000000632b1', 'medico_base', 'Dra. Base Prueba'),
-  ('00000000-0000-0000-0000-0000000632e1', '00000000-0000-0000-0000-0000000632a1', '00000000-0000-0000-0000-0000000632b1', 'medico_base', 'Dr. Cirujano Prueba'),
-  ('00000000-0000-0000-0000-0000000632c9', '00000000-0000-0000-0000-0000000632a2', '00000000-0000-0000-0000-0000000632b2', 'residente', 'Res Vecino Prueba');
+  ('00000000-0000-0000-0000-0000000641c1', '00000000-0000-0000-0000-0000000641a1', '00000000-0000-0000-0000-0000000641b1', 'residente', 'Res Uno Prueba'),
+  ('00000000-0000-0000-0000-0000000641c2', '00000000-0000-0000-0000-0000000641a1', '00000000-0000-0000-0000-0000000641b1', 'residente', 'Res Dos Prueba'),
+  ('00000000-0000-0000-0000-0000000641c3', '00000000-0000-0000-0000-0000000641a1', '00000000-0000-0000-0000-0000000641b1', 'medico_base', 'Dra. Base Prueba'),
+  ('00000000-0000-0000-0000-0000000641e1', '00000000-0000-0000-0000-0000000641a1', '00000000-0000-0000-0000-0000000641b1', 'medico_base', 'Dr. Cirujano Prueba'),
+  ('00000000-0000-0000-0000-0000000641c9', '00000000-0000-0000-0000-0000000641a2', '00000000-0000-0000-0000-0000000641b2', 'residente', 'Res Vecino Prueba');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
- where p.id::text like '00000000-0000-0000-0000-0000000632c%' and p.tipo = 'residente';
+ where p.id::text like '00000000-0000-0000-0000-0000000641c%' and p.tipo = 'residente';
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9986070' || right(p.id::text, 1), null, null from public.personal p
- where p.id::text like '00000000-0000-0000-0000-0000000632%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000632b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000632b2', 'personal') as b;
-select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000632d' || n)::uuid, null, null)).id
+ where p.id::text like '00000000-0000-0000-0000-0000000641%' and p.tipo = 'medico_base';
+create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000641b1', 'personal') as a,
+                                app.crear_enlace('00000000-0000-0000-0000-0000000641b2', 'personal') as b;
+select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000641d' || n)::uuid, null, null)).id
   from unnest(array[1, 2, 3]) n;
-select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000632d9', null, null)).id;
+select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000641d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
 
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000632d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000632c9');
-select pg_temp.como('00000000-0000-0000-0000-0000000632d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000632c3');
-select pg_temp.como('00000000-0000-0000-0000-0000000632d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000632c1');
+select pg_temp.como('00000000-0000-0000-0000-0000000641d9');
+select app.declarar_personal('00000000-0000-0000-0000-0000000641c9');
+select pg_temp.como('00000000-0000-0000-0000-0000000641d3');
+select app.declarar_personal('00000000-0000-0000-0000-0000000641c3');
+select pg_temp.como('00000000-0000-0000-0000-0000000641d1');
+select app.declarar_personal('00000000-0000-0000-0000-0000000641c1');
 
 -- Pacientes: le falta la VPA; grave; VPA «no apto»; completo.
 do $$
@@ -192,7 +192,7 @@ end $$;
 
 -- Médico de base: motivo obligatorio; «Otro» con texto.
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000632d3');
+select pg_temp.como('00000000-0000-0000-0000-0000000641d3');
 do $$
 declare r jsonb;
 begin
@@ -225,7 +225,7 @@ declare
   e public.estancias;
   j jsonb;
 begin
-  perform pg_temp.invariantes('00000000-0000-0000-0000-0000000632b1');
+  perform pg_temp.invariantes('00000000-0000-0000-0000-0000000641b1');
   select * into e from public.estancias where id = pg_temp.k('vpa');
   j := app.protocolo_juicio(e, app.semaforo_prequirurgico(e));
   -- Listo, con la marca y la lista de lo que falta (de la misma fuente).
@@ -239,7 +239,7 @@ begin
   -- La lectura del censo la trae.
   assert app.censo_fila(e) #>> '{protocolo,sin_protocolo_completo,motivo}' = 'urgencia';
   -- Registro: quién, cuándo, motivo, qué faltaba; auditado.
-  assert (select puesta_por = '00000000-0000-0000-0000-0000000632c3' and faltaba @> '[{"clave": "falta_vpa"}]'
+  assert (select puesta_por = '00000000-0000-0000-0000-0000000641c3' and faltaba @> '[{"clave": "falta_vpa"}]'
             from public.protocolo_excepciones where id = pg_temp.k('ex_vpa'));
   -- Lo que detiene a «Programar» (piel, otro) NO lo salta el camino 2: es una decisión aparte.
   assert app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) ->> 'listo' = 'true';
@@ -247,7 +247,7 @@ end $$;
 
 -- Sin escritura directa.
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000632d1');
+select pg_temp.como('00000000-0000-0000-0000-0000000641d1');
 do $$
 begin
   assert pg_temp.error_de(format($q$update public.protocolo_excepciones set nota = 'x' where id = %L$q$, pg_temp.k('ex_vpa')))
@@ -275,7 +275,7 @@ end $$;
 
 -- El jefe deshace la de otro: vuelve a detenerse en el camino normal.
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000632f1');
+select pg_temp.como('00000000-0000-0000-0000-0000000641f1');
 do $$
 declare r jsonb;
 begin
@@ -286,16 +286,16 @@ end $$;
 reset role;
 do $$
 begin
-  assert (select deshecha_por = '00000000-0000-0000-0000-0000000632e9' from public.protocolo_excepciones
+  assert (select deshecha_por = '00000000-0000-0000-0000-0000000641e9' from public.protocolo_excepciones
            where id = pg_temp.k('ex_noapto'));
-  perform pg_temp.invariantes('00000000-0000-0000-0000-0000000632b1');
+  perform pg_temp.invariantes('00000000-0000-0000-0000-0000000641b1');
   -- Auditoría: la tabla queda en el registro.
   assert exists (select from pg_trigger where tgrelid = 'public.protocolo_excepciones'::regclass and tgname = 'auditar');
 end $$;
 
 -- La vecina (otra unidad) no ve ni toca nada.
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000632d9');
+select pg_temp.como('00000000-0000-0000-0000-0000000641d9');
 do $$
 begin
   assert (select count(*) from public.protocolo_excepciones) = 0;

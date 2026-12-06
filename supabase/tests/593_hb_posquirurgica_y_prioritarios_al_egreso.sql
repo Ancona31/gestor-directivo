@@ -128,7 +128,7 @@ begin
   assert pg_temp.estado(p) = 'resuelto', 'la Hb cierra la Hb posquirúrgica sin cirugía registrada';
   assert r -> 'pendiente' = 'null'::jsonb and r -> 'labs_abiertos' = '[]'::jsonb, r::text;
 
-  -- b) Con el pendiente en la llamada: cierra ESE pendiente y la toma queda posquirúrgica. (0631: la
+  -- b) Con el pendiente en la llamada: cierra ESE pendiente y la toma queda posquirúrgica. (0640: la
   --    Hb posquirúrgica solo existe en un operado; aquí, el de urgencia sin registro.)
   perform pg_temp.guardar('q2', pg_temp.ingresar('Urgencia Dos', '5930000002', 'posquirurgico'));
   p := pg_temp.pendiente(pg_temp.k('q2'), 'hb_posquirurgica');

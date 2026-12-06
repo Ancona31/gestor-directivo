@@ -281,7 +281,7 @@ export function estadoEfectivo(
   semaforo?: { color: string } | null,
   manual?: boolean | null,
   /**
-   * El juicio del protocolo calculado al leer (app.protocolo_juicio, 0631): el mismo juez que
+   * El juicio del protocolo calculado al leer (app.protocolo_juicio, 0640): el mismo juez que
    * guarda el estado. Con él, «Listo para programar» ⇔ sin motivos, en los dos sentidos.
    */
   protocolo?: { listo: boolean; requiere?: boolean } | null,

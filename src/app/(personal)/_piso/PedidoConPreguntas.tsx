@@ -197,7 +197,7 @@ export function TipoDelPendiente({
   servicios: readonly string[];
   renglones: RenglonAbierto;
   serie: SerieParaTipos;
-  /** El paciente (0631): sin operar, la Hb posquirúrgica se ve apagada con «No está operado». */
+  /** El paciente (0640): sin operar, la Hb posquirúrgica se ve apagada con «No está operado». */
   paciente?: { operado?: boolean } | null;
   /** El del expediente: si lo hay, no se pregunta. */
   tipoSangreExpediente?: string | null;

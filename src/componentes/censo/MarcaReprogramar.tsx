@@ -84,7 +84,7 @@ export function MarcaReprogramar({
 }
 
 /**
- * «Sin protocolo completo» (camino 2, 0632): la marca visible en el renglón y la tarjeta; al tocarla,
+ * «Sin protocolo completo» (camino 2, 0641): la marca visible en el renglón y la tarjeta; al tocarla,
  * lo que falta (de la base).
  */
 export function MarcaSinProtocolo({

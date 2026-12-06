@@ -1,5 +1,5 @@
 /**
- * Lo que la base dice que le falta al protocolo (app.protocolo_juicio, 0631), listo para
+ * Lo que la base dice que le falta al protocolo (app.protocolo_juicio, 0640), listo para
  * mostrarse: cada motivo con su número («Hb 9.1, menor de 10») y su acceso directo.
  *
  * Un solo juez: «Completar protocolo» nunca dice «completo» si la base no lo dice. El embudo sigue
@@ -10,7 +10,7 @@
  * FALTA y AVISO (Ángel, 6 dic): una analítica presente pero fuera de rango AVISA y no bloquea
  * («tienen el protocolo completo pero con analíticas anormales»). Sigue faltando lo no hecho o
  * vencido, la VPO/VPA «no apto» y «grave» (como hoy). La lista de lo que es aviso es UNA: `AVISOS_DEL_PROTOCOLO`,
- * espejo de app.protocolo_es_aviso (0631). Mover un motivo de lado es cambiar esa lista (y la de la
+ * espejo de app.protocolo_es_aviso (0640). Mover un motivo de lado es cambiar esa lista (y la de la
  * base) con su prueba.
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
@@ -196,7 +196,7 @@ export function motivosDelProtocolo(
 }
 
 /**
- * ¿La base dice que está completo? Sin juicio (una base sin 0631) nunca: mejor pedir de más que
+ * ¿La base dice que está completo? Sin juicio (una base sin 0640) nunca: mejor pedir de más que
  * decir «completo» de menos.
  */
 export function protocoloCompleto(juicio: JuicioProtocolo | null | undefined): boolean {

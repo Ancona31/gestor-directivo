@@ -200,8 +200,8 @@ test.describe("se cierran capturando laboratorios", () => {
     );
   });
 
-  test("Hb posquirúrgica de urgencias sin operar: no nace (0631, «No está operado»)", async () => {
-    // Antes nacía en cualquier paciente; desde 0631 solo en un operado (cirugía realizada o
+  test("Hb posquirúrgica de urgencias sin operar: no nace (0640, «No está operado»)", async () => {
+    // Antes nacía en cualquier paciente; desde 0640 solo en un operado (cirugía realizada o
     // ingreso posquirúrgico). La base la rechaza con el mismo porqué que muestra la lista.
     await expect(caso("hb_posquirurgica")).rejects.toThrow(/No está operado/);
   });
@@ -290,7 +290,7 @@ const YA_ESTA: { tipo: string; descripcion?: string; boton?: string }[] = [
   { tipo: "otra_unidad", descripcion: "UMAE de prueba" },
   { tipo: "hoja_quirurgica" },
   { tipo: "consentimiento" },
-  // El material ya no tiene segundo tiempo: termina al imprimir o entregar (0633; ver
+  // El material ya no tiene segundo tiempo: termina al imprimir o entregar (0642; ver
   // iniciar-protocolo.spec.ts).
   { tipo: "donadores", boton: "Ya están los donadores" },
 ];

@@ -12,7 +12,7 @@ const falta: JuicioProtocolo = {
   motivos: [{ clave: "falta_vpa", nivel: "amarillo", texto: "Falta VPA" }],
 };
 
-describe("camino 2: programar sin protocolo (0632)", () => {
+describe("camino 2: programar sin protocolo (0641)", () => {
   it("solo el jefe y los médicos de base", () => {
     expect(puedeProgramarSinProtocolo("jefe")).toBe(true);
     expect(puedeProgramarSinProtocolo("medico_base")).toBe(true);

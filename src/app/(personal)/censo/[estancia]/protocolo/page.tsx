@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: "Completar protocolo · Censo" };
 
 /**
  * "Completar protocolo" de un paciente del censo: recorre lo que se puede capturar y dice, con su
- * número y su acceso directo, lo que no (0631). Un solo juez: la base (`protocolo` de la fila,
+ * número y su acceso directo, lo que no (0640). Un solo juez: la base (`protocolo` de la fila,
  * app.protocolo_juicio). La página dice «Protocolo completo» solo si la base lo dice.
  */
 export default function PaginaProtocolo({
@@ -113,7 +113,7 @@ async function Contenido({
     forzarLabs,
   });
   // La valoración que la base dice que falta se captura aquí aunque su pendiente no esté abierto
-  // (p. ej. una VPA cerrada sin resultado antes de 0631): nunca un motivo sin dónde resolverlo.
+  // (p. ej. una VPA cerrada sin resultado antes de 0640): nunca un motivo sin dónde resolverlo.
   const falta = {
     ...embudo,
     vpo: embudo.vpo || claves.has("falta_vpo"),
@@ -195,7 +195,7 @@ async function Contenido({
           )}
         </Lista>
         {listaAvisos}
-        {/* Camino 2 (0632): la única salida, discreta, para jefe y médicos de base. */}
+        {/* Camino 2 (0641): la única salida, discreta, para jefe y médicos de base. */}
         {ofrecerSinProtocolo(f.protocolo, rol) ? (
           <Link
             href={`/censo/${f.estancia_id}/sin-protocolo`}

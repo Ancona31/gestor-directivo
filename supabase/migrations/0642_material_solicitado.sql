@@ -1,4 +1,4 @@
--- 0633 · Material de osteosíntesis: al imprimir la hoja o al entregarla, se termina el pendiente.
+-- 0642 · Material de osteosíntesis: al imprimir la hoja o al entregarla, se termina el pendiente.
 -- Origen: docs/especificacion/origen/fallas-de-fondo-6-dic.md, decisión 2. Ángel: «en el flujo de
 -- pendiente de material de osteosíntesis, al imprimir la hoja o al entregarla ahí se termina el
 -- pendiente, debe salir como material solicitado, no es necesario recabar nada; también esta

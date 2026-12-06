@@ -1834,7 +1834,7 @@ export async function quitarDetencion(
   await llamar(cliente, "fn_quitar_detencion", { p_detencion: detencionId });
 }
 
-// ── Camino 2: «Programar sin protocolo / de urgencia» (0632) ────────────────────────
+// ── Camino 2: «Programar sin protocolo / de urgencia» (0641) ────────────────────────
 /**
  * Programa sin protocolo completo (jefe y médicos de base; la base lo comprueba). Motivo
  * obligatorio; queda quién, cuándo y qué faltaba. Idempotente por clave (doble toque).

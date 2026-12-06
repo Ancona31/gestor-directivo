@@ -180,7 +180,7 @@ begin
   assert (app.protocolo_para_programar(pg_temp.e(e)) ->> 'cumple')::boolean;
 end $$;
 
--- Cancelar el pendiente de la VPA sin capturarla no la da por hecha. 0631: y la regla la reabre
+-- Cancelar el pendiente de la VPA sin capturarla no la da por hecha. 0640: y la regla la reabre
 -- (encadenada a la cancelada), para que «Falta VPA» siempre tenga su pendiente que capturar.
 do $$
 declare e uuid; r jsonb; c uuid;
@@ -234,7 +234,7 @@ begin
   assert app.vpa_faltante_del_protocolo('00000000-0000-0000-0000-0000000598b2') = 0;
   assert app.vpa_faltante_del_protocolo('00000000-0000-0000-0000-0000000598b1') = 1;
   assert pg_temp.val(e) = '{vpa}' and (pg_temp.e(e)).estado = 'recien_ingresado', (pg_temp.e(e)).estado::text;
-  -- 0631: la misma regla que la reabre al vuelo (app.protocolo_vpa_abierta).
+  -- 0640: la misma regla que la reabre al vuelo (app.protocolo_vpa_abierta).
   assert (select datos ->> 'reabre' = 'vpa_del_protocolo' and origen = 'regla'
             from public.pendientes where id = pg_temp.abierto(e, 'vpa'));
   -- Idempotente: a nadie más (los demás ya la tienen, capturada o pedida; el posquirúrgico no).

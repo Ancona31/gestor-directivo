@@ -262,7 +262,7 @@ test("«Pedir material de osteosíntesis»: un toque lo agrega e imprime su vale
     ),
   ).toBe("material true");
   // Ángel (6 dic): «al imprimir la hoja o al entregarla ahí se termina el pendiente, debe salir
-  // como material solicitado, no es necesario recabar nada» (0633).
+  // como material solicitado, no es necesario recabar nada» (0642).
   await expect
     .poll(
       () =>

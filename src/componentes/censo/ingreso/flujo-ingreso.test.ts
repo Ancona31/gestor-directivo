@@ -399,7 +399,7 @@ describe("previsión y plan", () => {
 });
 
 describe("completar protocolo", () => {
-  it("con `forzarLabs` (un valor fuera de rango, 0631) pide una toma nueva aunque la haya", () => {
+  it("con `forzarLabs` (un valor fuera de rango, 0640) pide una toma nueva aunque la haya", () => {
     const labs = { hb: { valor: 9.1 }, tp: { valor: 12 }, plaquetas: { valor: 200000 } };
     expect(
       faltaDelProtocolo({ labs, comorbilidades: [], pendientes: [], forzarLabs: true }).labs,

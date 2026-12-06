@@ -401,7 +401,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                       : `Resolver: ${texto}`
         }
         extremo={
-          // «⋯» (0631): anular lo escrito a mano por error; «No aplica» con motivo lo que nació
+          // «⋯» (0640): anular lo escrito a mano por error; «No aplica» con motivo lo que nació
           // por regla (cualquiera que completa) o lo escrito (quien lo escribió o el jefe).
           // El jefe además lo marca como prioritario (0380) con la bandera.
           (x.puede_anular && !x.nace_solo) ||
@@ -671,9 +671,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               : ""}
           </span>
         </p>
-        {/* Programado al que le salió algo serio: sigue programado; la burbuja se cierra (0631). */}
+        {/* Programado al que le salió algo serio: sigue programado; la burbuja se cierra (0640). */}
         <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
-        {/* Camino 2 (0632): la marca visible, o la salida discreta para jefe y médicos de base. */}
+        {/* Camino 2 (0641): la marca visible, o la salida discreta para jefe y médicos de base. */}
         {leyendaSinProtocolo(p.protocolo) ? (
           <EnlaceTransicion
             href={`/censo/${p.estancia_id}/sin-protocolo`}

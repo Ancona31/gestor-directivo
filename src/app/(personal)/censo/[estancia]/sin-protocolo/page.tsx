@@ -17,7 +17,7 @@ import {
 export const metadata: Metadata = { title: "Programar sin protocolo · Censo" };
 
 /**
- * Camino 2 (0632): «Programar sin protocolo / de urgencia». Solo jefe y médicos de base (la base lo
+ * Camino 2 (0641): «Programar sin protocolo / de urgencia». Solo jefe y médicos de base (la base lo
  * comprueba desde la sesión; aquí solo no se ofrece a los demás). Lo que falta lo dice la base.
  */
 export default function Pagina({ params }: PageProps<"/censo/[estancia]/sin-protocolo">) {

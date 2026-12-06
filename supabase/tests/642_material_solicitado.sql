@@ -1,4 +1,4 @@
--- Pruebas de 0633: el material de osteosíntesis termina al imprimir la hoja o al entregarla (lo
+-- Pruebas de 0642: el material de osteosíntesis termina al imprimir la hoja o al entregarla (lo
 -- primero), queda «Material solicitado» con quién y cuándo, sin «recabar»; el dato se consulta
 -- (app.material_solicitado_de). Dos unidades: la vecina no ve ni toca nada. Sin hora fija.
 begin;
@@ -28,7 +28,7 @@ language sql as $$
     p_via_ingreso => via, p_nss => nss, p_agregado => '1M2000OR', p_diagnostico_texto => 'Fractura de prueba',
     p_ingreso_en => now() - interval '1 day', p_comorbilidades => '{}', p_sin_alergias_conocidas => true,
     p_anticoagulante => false, p_requiere_protocolo => via <> 'posquirurgico',
-    p_cirujano_id => case when via = 'posquirurgico' then '00000000-0000-0000-0000-0000000633e1'::uuid end,
+    p_cirujano_id => case when via = 'posquirurgico' then '00000000-0000-0000-0000-0000000642e1'::uuid end,
     p_grave => grave, p_grave_motivo => case when grave then 'Choque' end) ->> 'estancia_id')::uuid
 $$;
 create or replace function pg_temp.abierto(est uuid, t public.tipo_pendiente) returns uuid
@@ -119,45 +119,45 @@ end $$;
 
 -- ── Datos: dos unidades ────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre) values
-  ('00000000-0000-0000-0000-0000000633a1', 'Hospital de prueba A33'),
-  ('00000000-0000-0000-0000-0000000633a2', 'Hospital de prueba B33');
+  ('00000000-0000-0000-0000-0000000642a1', 'Hospital de prueba A33'),
+  ('00000000-0000-0000-0000-0000000642a2', 'Hospital de prueba B33');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  ('00000000-0000-0000-0000-0000000633b1', '00000000-0000-0000-0000-0000000633a1', 'Ortopedia A', 'ortopedia'),
-  ('00000000-0000-0000-0000-0000000633b2', '00000000-0000-0000-0000-0000000633a2', 'Ortopedia B', 'ortopedia');
+  ('00000000-0000-0000-0000-0000000642b1', '00000000-0000-0000-0000-0000000642a1', 'Ortopedia A', 'ortopedia'),
+  ('00000000-0000-0000-0000-0000000642b2', '00000000-0000-0000-0000-0000000642a2', 'Ortopedia B', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
-select id, unidad_id, 40, '{}' from public.servicios where id::text like '00000000-0000-0000-0000-0000000633b%';
-insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000633f1', false);
+select id, unidad_id, 40, '{}' from public.servicios where id::text like '00000000-0000-0000-0000-0000000642b%';
+insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000642f1', false);
 insert into auth.users (id, is_anonymous)
-select ('00000000-0000-0000-0000-0000000633d' || n)::uuid, true from unnest(array[1, 2, 3, 9]) n;
+select ('00000000-0000-0000-0000-0000000642d' || n)::uuid, true from unnest(array[1, 2, 3, 9]) n;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
-  ('00000000-0000-0000-0000-0000000633e9', '00000000-0000-0000-0000-0000000633a1',
-   '00000000-0000-0000-0000-0000000633b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000633f1');
+  ('00000000-0000-0000-0000-0000000642e9', '00000000-0000-0000-0000-0000000642a1',
+   '00000000-0000-0000-0000-0000000642b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000642f1');
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
-  ('00000000-0000-0000-0000-0000000633c1', '00000000-0000-0000-0000-0000000633a1', '00000000-0000-0000-0000-0000000633b1', 'residente', 'Res Uno Prueba'),
-  ('00000000-0000-0000-0000-0000000633c2', '00000000-0000-0000-0000-0000000633a1', '00000000-0000-0000-0000-0000000633b1', 'residente', 'Res Dos Prueba'),
-  ('00000000-0000-0000-0000-0000000633c3', '00000000-0000-0000-0000-0000000633a1', '00000000-0000-0000-0000-0000000633b1', 'medico_base', 'Dra. Base Prueba'),
-  ('00000000-0000-0000-0000-0000000633e1', '00000000-0000-0000-0000-0000000633a1', '00000000-0000-0000-0000-0000000633b1', 'medico_base', 'Dr. Cirujano Prueba'),
-  ('00000000-0000-0000-0000-0000000633c9', '00000000-0000-0000-0000-0000000633a2', '00000000-0000-0000-0000-0000000633b2', 'residente', 'Res Vecino Prueba');
+  ('00000000-0000-0000-0000-0000000642c1', '00000000-0000-0000-0000-0000000642a1', '00000000-0000-0000-0000-0000000642b1', 'residente', 'Res Uno Prueba'),
+  ('00000000-0000-0000-0000-0000000642c2', '00000000-0000-0000-0000-0000000642a1', '00000000-0000-0000-0000-0000000642b1', 'residente', 'Res Dos Prueba'),
+  ('00000000-0000-0000-0000-0000000642c3', '00000000-0000-0000-0000-0000000642a1', '00000000-0000-0000-0000-0000000642b1', 'medico_base', 'Dra. Base Prueba'),
+  ('00000000-0000-0000-0000-0000000642e1', '00000000-0000-0000-0000-0000000642a1', '00000000-0000-0000-0000-0000000642b1', 'medico_base', 'Dr. Cirujano Prueba'),
+  ('00000000-0000-0000-0000-0000000642c9', '00000000-0000-0000-0000-0000000642a2', '00000000-0000-0000-0000-0000000642b2', 'residente', 'Res Vecino Prueba');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
- where p.id::text like '00000000-0000-0000-0000-0000000633c%' and p.tipo = 'residente';
+ where p.id::text like '00000000-0000-0000-0000-0000000642c%' and p.tipo = 'residente';
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9986060' || right(p.id::text, 1), null, null from public.personal p
- where p.id::text like '00000000-0000-0000-0000-0000000633%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000633b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000633b2', 'personal') as b;
-select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000633d' || n)::uuid, null, null)).id
+ where p.id::text like '00000000-0000-0000-0000-0000000642%' and p.tipo = 'medico_base';
+create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000642b1', 'personal') as a,
+                                app.crear_enlace('00000000-0000-0000-0000-0000000642b2', 'personal') as b;
+select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000642d' || n)::uuid, null, null)).id
   from unnest(array[1, 2, 3]) n;
-select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000633d9', null, null)).id;
+select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000642d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
 
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000633d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000633c9');
-select pg_temp.como('00000000-0000-0000-0000-0000000633d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000633c1');
+select pg_temp.como('00000000-0000-0000-0000-0000000642d9');
+select app.declarar_personal('00000000-0000-0000-0000-0000000642c9');
+select pg_temp.como('00000000-0000-0000-0000-0000000642d1');
+select app.declarar_personal('00000000-0000-0000-0000-0000000642c1');
 
 do $$
 declare
@@ -172,7 +172,7 @@ begin
   -- «Ya la entregué sin imprimir»: se termina ahí (sin «recabar»).
   perform app.fn_pendiente_solicitar(m.id, gen_random_uuid());
   assert (select estado = 'resuelto' and cierre_decision = 'hecho' and cierre_nota = 'Material solicitado'
-                 and cerrado_por = '00000000-0000-0000-0000-0000000633c1'
+                 and cerrado_por = '00000000-0000-0000-0000-0000000642c1'
             from public.pendientes where id = m.id), 'se cierra al entregarla';
   r := app.material_solicitado_de((select x from public.estancias x where x.id = e));
   assert r @> '{"solicitado": true, "modo": "sin_imprimir", "por": "Res Uno Prueba",
@@ -192,7 +192,7 @@ begin
   -- (La impresa es la misma fila con su hoja: se prueba en la e2e «Imprimir solicitud».)
   insert into public.pendiente_solicitudes (unidad_id, servicio_id, pendiente_id, estancia_id, modo, registrada_por,
                                             heredada_de)
-  select m.unidad_id, m.servicio_id, m.id, m.estancia_id, 'sin_imprimir', '00000000-0000-0000-0000-0000000633c1',
+  select m.unidad_id, m.servicio_id, m.id, m.estancia_id, 'sin_imprimir', '00000000-0000-0000-0000-0000000642c1',
          (select s.id from public.pendiente_solicitudes s where s.pendiente_id = pg_temp.k('m'));
   assert (select estado = 'abierto' from public.pendientes where id = m.id), 'la heredada no cierra';
   -- Un pendiente de otro tipo con solicitud no se toca (solo el material).
@@ -202,7 +202,7 @@ end $$;
 
 -- La vecina no ve el dato ni puede solicitar lo ajeno.
 set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000633d9');
+select pg_temp.como('00000000-0000-0000-0000-0000000642d9');
 do $$
 begin
   assert (select count(*) from public.pendiente_solicitudes) = 0;

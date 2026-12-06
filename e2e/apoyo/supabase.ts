@@ -322,7 +322,7 @@ export async function crearEnlacePersona(
 }
 
 /**
- * Deja la estancia operada (0631: la Hb posquirúrgica solo nace en un operado): una cirugía
+ * Deja la estancia operada (0640: la Hb posquirúrgica solo nace en un operado): una cirugía
  * realizada con salida hace 3 h, como la deja la programación. Datos ficticios.
  */
 export function marcarOperado(estanciaId: string) {

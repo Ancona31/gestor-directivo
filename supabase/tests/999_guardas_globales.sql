@@ -462,7 +462,7 @@ begin
     ('app.censo_contexto_de_toma(public.estancias, timestamptz, public.contexto_laboratorio, uuid)', '{}'),
     ('app.censo_nueva_bateria(public.estancias, timestamptz, boolean, public.contexto_laboratorio, uuid, uuid)', '{}'),
     ('app.censo_capturar_fijos(public.estancias, public.baterias_laboratorio, numeric, numeric, integer, numeric, numeric, uuid, uuid)', '{}'),
-    -- 0631: el juez del protocolo, «operado» y «No aplica» según el origen real
+    -- 0640: el juez del protocolo, «operado» y «No aplica» según el origen real
     ('app.estancia_operada(public.estancias)', '{authenticated}'),
     ('app.pendiente_no_aplica_libre(public.pendientes)', '{authenticated}'),
     ('app.vpa_exigida(public.estancias)', '{authenticated}'),
