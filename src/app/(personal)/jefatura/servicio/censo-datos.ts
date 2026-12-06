@@ -25,6 +25,9 @@ export async function leerCensoServicio(): Promise<{
   esperaHoras: number;
   corteEntrega: string;
   vigenciaDias: number;
+  /** Espacio de adjuntos por internamiento (f1, 0660). */
+  espacioArchivos: number;
+  espacioMb: number;
   /** Estilo con que abre «Imprimir» para todo el servicio (0360). */
   estiloImpreso: EstiloImpreso;
 }> {
@@ -50,6 +53,8 @@ export async function leerCensoServicio(): Promise<{
     esperaHoras: umbralEsperaCama(cfg),
     corteEntrega: cfg.entrega_hora_corte,
     vigenciaDias: cfg.vigencia_labs_dias,
+    espacioArchivos: cfg.adjuntos_max_por_estancia,
+    espacioMb: cfg.adjuntos_mb_por_estancia,
     estiloImpreso: impreso?.servicio ?? ESTILO_IMPRESO_FABRICA,
   };
 }

@@ -168,6 +168,51 @@ describe("resumen del renglón", () => {
   });
 });
 
+// u1 (0650): el laboratorio especial se cierra con su resultado escrito o la foto del reporte, y la
+// curación suelta con foto opcional. Lo ya cerrado sin nada sigue diciendo «sin resultado».
+describe("laboratorio especial y curación suelta", () => {
+  const especial = { ...base, tipo: "lab_especial" as const, cierre_nota: null };
+  it("el texto del resultado va en el renglón, en el pase y en Pendientes de hoy", () => {
+    const r = { ...especial, cierre_nota: "Ferritina 480 ng/mL" };
+    expect(resumenResultado(r)).toMatchObject({
+      clase: "resultado",
+      piezas: [{ texto: "Ferritina 480 ng/mL" }],
+    });
+    // Las listas que no traen la nota la leen de `resultado.nota` (0630).
+    expect(
+      textoResultado({
+        ...especial,
+        cierre_nota: undefined,
+        resultado: { nota: "Ferritina 480 ng/mL" },
+      }),
+    ).toBe("Ferritina 480 ng/mL");
+  });
+  it("con solo la foto del reporte: «1 foto»", () => {
+    expect(
+      textoResultado({
+        ...especial,
+        cierre_nota: undefined,
+        fotos: undefined,
+        resultado: { fotos: 1 },
+      }),
+    ).toBe("1 foto");
+  });
+  it("lo cerrado antes sin nada sigue diciendo «sin resultado capturado»", () => {
+    expect(textoResultado({ ...especial, resultado: {} })).toBe(SIN_RESULTADO);
+  });
+  it("curación suelta con foto: «1 foto»", () => {
+    expect(
+      textoResultado({
+        ...base,
+        tipo: "curacion",
+        cierre_nota: null,
+        fotos: undefined,
+        resultado: { fotos: 1 },
+      }),
+    ).toBe("1 foto");
+  });
+});
+
 describe("desde el último pase", () => {
   it("lo cerrado desde entonces, sin anulados, del más reciente al más antiguo", () => {
     const viejo = { ...base, id: "v", cerrado_en: "2026-12-05T12:00:00Z" };

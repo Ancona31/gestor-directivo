@@ -27,6 +27,7 @@ import {
 import { CorteEntrega } from "./CorteEntrega";
 import { UmbralEspera } from "./UmbralEspera";
 import { UmbralFuera } from "./UmbralFuera";
+import { EspacioAdjuntos } from "./EspacioAdjuntos";
 import { EstiloImpreso } from "./EstiloImpreso";
 import type { EstiloImpreso as TipoEstiloImpreso } from "@/lib/dominio/censo/opciones-impreso";
 
@@ -68,6 +69,8 @@ export function CensoServicio({
   corteEntrega,
   vigenciaDias = VIGENCIA_LABS_FABRICA,
   estiloImpreso,
+  espacioArchivos,
+  espacioMb,
 }: {
   camas: Cama[];
   carga: CargaPorMedico | null;
@@ -88,6 +91,9 @@ export function CensoServicio({
   vigenciaDias?: number;
   /** Estilo con que abre «Imprimir» del censo para todo el servicio (0360). */
   estiloImpreso?: TipoEstiloImpreso;
+  /** Espacio de adjuntos por internamiento (f1, 0660). */
+  espacioArchivos?: number;
+  espacioMb?: number;
 }) {
   const { guardar, ocupado, avisos } = useCambios();
   const [agregar, setAgregar] = useState(false);
@@ -274,6 +280,8 @@ export function CensoServicio({
       <CorteEntrega hora={corteEntrega} />
 
       <EstiloImpreso estilo={estiloImpreso} />
+
+      <EspacioAdjuntos archivos={espacioArchivos} mb={espacioMb} />
 
       <Lista
         titulo="Vigencia de laboratorios prequirúrgicos"
