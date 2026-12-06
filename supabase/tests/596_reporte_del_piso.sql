@@ -2,7 +2,7 @@
 -- suplente vigente lo genera (el residente y el médico de base sin suplencia, 42501); el
 -- movimiento de ayer y de hoy por día de guardia del SERVICIO (07:00 a 07:00 en la zona de su
 -- unidad: 06:59 es de anteayer, 07:01 de ayer, 23:55 y 06:58 del mismo día); las altas
--- voluntarias cuentan como altas; los registros inválidos no cuentan; la firma; la unidad vecina
+-- voluntarias van aparte de las altas (0602); los registros inválidos no cuentan; la firma; la unidad vecina
 -- (en otra zona) no ve ni cuenta nada de la otra. Independiente de la hora real.
 begin;
 set constraints all immediate;
@@ -179,9 +179,9 @@ begin
   assert (r -> 'ayer' ->> 'fecha') = '2026-12-04', r::text;
   assert (r -> 'ayer' ->> 'desde')::timestamptz = pg_temp.en_a('2026-12-04 07:00'), r::text;
   assert (r -> 'ayer' ->> 'hasta')::timestamptz = pg_temp.en_a('2026-12-05 07:00'), r::text;
-  -- Ayer: alta de las 07:01, voluntaria de las 23:55 (cuenta como alta), defunción de las 06:58,
-  -- traslado. No la de las 06:59 del día anterior ni el registro inválido.
-  assert (r -> 'ayer' ->> 'altas')::int = 2, r::text;
+  -- Ayer: alta de las 07:01, voluntaria de las 23:55 (aparte de las altas desde 0602), defunción
+  -- de las 06:58, traslado. No la de las 06:59 del día anterior ni el registro inválido.
+  assert (r -> 'ayer' ->> 'altas')::int = 1, r::text;
   assert (r -> 'ayer' ->> 'altas_voluntarias')::int = 1, r::text;
   assert (r -> 'ayer' ->> 'defunciones')::int = 1, r::text;
   assert (r -> 'ayer' ->> 'traslados')::int = 1, r::text;
@@ -193,7 +193,8 @@ begin
   r := pg_temp.reporte('00000000-0000-0000-0000-0000000596f1', pg_temp.en_a('2026-12-05 06:55'));
   assert r ->> 'dia' = '2026-12-04', r::text;
   assert (r -> 'ayer' ->> 'altas')::int = 1, 'el alta de las 06:59 del 4 es del día de guardia del 3';
-  assert (r -> 'hoy' ->> 'altas')::int = 2 and (r -> 'hoy' ->> 'defunciones')::int = 1, r::text;
+  assert (r -> 'hoy' ->> 'altas')::int = 1 and (r -> 'hoy' ->> 'altas_voluntarias')::int = 1
+     and (r -> 'hoy' ->> 'defunciones')::int = 1, r::text;
 end $$;
 
 -- ── 4. La unidad vecina: su zona y solo lo suyo ───────────────────────────────

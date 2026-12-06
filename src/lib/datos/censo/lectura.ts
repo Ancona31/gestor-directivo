@@ -223,7 +223,12 @@ export async function leerCensoDelDia(
     leerHilos(cliente),
     leerAltasIniciadas(cliente),
   ]);
-  if (opciones.sinParaMi) for (const a of asignaciones.values()) a.paraMi = false;
+  // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
+  if (opciones.sinParaMi)
+    for (const a of asignaciones.values()) {
+      a.paraMi = false;
+      a.porMi = false;
+    }
   return armarCenso(
     crudo,
     ahora,

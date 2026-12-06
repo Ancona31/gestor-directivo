@@ -227,6 +227,14 @@ export function pisoDePrueba(n: number, censables = 30): PisoDePrueba {
     generado_en: CORTE,
     ayer: egresos(Math.min(5, n), 0),
     hoy: { ...egresos(0, 0), fecha: "2026-12-05" },
+    // Una serie viva cada 9 pacientes; cada 18, sin hacer en su último periodo (2 seguidas de 3).
+    series: filas
+      .filter((_, i) => i % 9 === 0)
+      .map((f, j) => ({
+        estancia_id: f.estancia_id,
+        omisiones: j % 2 === 0 ? 3 : 0,
+        seguidas: j % 2 === 0 ? 2 : 0,
+      })),
     firma: { nombre: "Dr. Jefe de Prueba", suplente: false },
   };
   return { hoy, censo, hilos, movimiento };

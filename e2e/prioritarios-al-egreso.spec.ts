@@ -7,8 +7,10 @@ import { pacienteEn } from "./apoyo/salidas";
  * Regresión del 5 dic (staging): el prioritario del jefe de un paciente ya egresado se quedaba en
  * la banda «Prioritarios del jefe» para siempre y «No se pudo» respondía «El paciente ya egresó
  * del censo». Decisión de Ángel esa noche: «no debería poderse sacar del censo si tiene un
- * pendiente prioritario»; «que bloquee alta y cambio de servicio, defunción no» (0593). Y ningún
- * egreso deja pendientes sin decidir. Datos ficticios; nada depende de la hora.
+ * pendiente prioritario»; «que bloquee alta y cambio de servicio, defunción no» (0593). Ángel, 6 dic
+ * (0602): el candado es solo para el alta y el cambio de servicio; la defunción, el alta voluntaria
+ * y el traslado a otra unidad no esperan (el prioritario se cierra con su nota y el jefe lo ve). Y
+ * ningún egreso deja pendientes sin decidir. Datos ficticios; nada depende de la hora.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 120_000 });
@@ -32,8 +34,8 @@ const estado = (id: string) =>
   );
 
 /** Un paciente con un solo pendiente abierto («otro», con su texto). */
-async function conPendiente(s: ServicioCenso, nombre: string, texto: string) {
-  const p = await pacienteEn(s, { nombre: `${nombre} ${s.sufijo}`, cama: "301" });
+async function conPendiente(s: ServicioCenso, nombre: string, texto: string, cama = "301") {
+  const p = await pacienteEn(s, { nombre: `${nombre} ${s.sufijo}`, cama });
   const e = uuid(p.estanciaId);
   psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(), cierre_decision = 'no_aplica'
          where estancia_id = '${e}' and estado = 'abierto'`);
@@ -66,13 +68,8 @@ test("con un prioritario abierto no sale del censo: lo dice antes del embudo; de
     (await c.d.schema("app").rpc("fn_prioridad_tomar", { p_prioridad: prio } as never)).error,
   ).toBeNull();
 
-  // La base: alta, traslado, alta voluntaria y cambio de servicio, rechazados (aunque digan «ya no
-  // aplican»); nada se cierra.
-  for (const args of [
-    { p_tipo: "alta", p_medio: "propios_medios" },
-    { p_tipo: "traslado", p_medio: "propios_medios", p_destino: "UMAE de prueba" },
-    { p_tipo: "alta_voluntaria", p_medio: "propios_medios" },
-  ]) {
+  // La base: alta y cambio de servicio, rechazados (aunque digan «ya no aplican»); nada se cierra.
+  for (const args of [{ p_tipo: "alta", p_medio: "propios_medios" }]) {
     const r = await c.d.schema("app").rpc("fn_egresar_censo", {
       p_estancia: c.estanciaId,
       p_pendientes: "no_aplican",
@@ -90,16 +87,24 @@ test("con un prioritario abierto no sale del censo: lo dice antes del embudo; de
   expect(cs.error?.hint).toBe("prioritario_abierto");
   expect(estado(c.pendienteId)).toBe("abierto");
 
-  // La pantalla: lo dice antes de entrar al embudo (también «Alta voluntaria» y «Pasa a su cargo»).
+  // La pantalla: lo dice antes de entrar al embudo del alta y de «Pasa a su cargo», y ofrece las
+  // salidas que no esperan.
   await entrarComoResidente(page, s);
-  for (const q of ["", "?tipo=alta_voluntaria", "?tipo=cambio_servicio"]) {
+  for (const q of ["", "?tipo=cambio_servicio"]) {
     await page.goto(`/censo/${c.estanciaId}/egreso${q}`);
     const aviso = page.locator("[data-bloqueo=prioritario]");
     await expect(aviso).toContainText("No puede salir del censo");
     await expect(aviso).toContainText("«Llamar a trabajo social»");
     await expect(aviso).toContainText("que el jefe le quite la prioridad");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    for (const n of ["Alta voluntaria", "Traslado a otra unidad", "Fue defunción"])
+      await expect(page.getByRole("link", { name: n })).toBeVisible();
   }
+  // El alta voluntaria entra directo a su embudo, sin aviso.
+  await page.goto(`/censo/${c.estanciaId}/egreso?tipo=alta_voluntaria`);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator("[data-bloqueo=prioritario]")).toHaveCount(0);
+  await page.goto(`/censo/${c.estanciaId}/egreso`);
 
   // Defunción: no espera. El prioritario no se pregunta (se cierra solo).
   await page.getByRole("link", { name: "Fue defunción" }).click();
@@ -176,4 +181,47 @@ test("ningún egreso deja pendientes sin decidir: lo que la pantalla no conocía
     .click();
   await expect(resultado(page)).toHaveText("Egresado · Alta");
   expect(estado(otroId)).toBe("cancelado · Al egreso: ya no aplica");
+});
+
+test("alta voluntaria y traslado no esperan al prioritario: se cierra con su nota; deshacer lo devuelve", async () => {
+  const s = await sembrarCensoIngreso();
+  const v = await conPendiente(s, "Paciente Prueba Voluntaria", "Llamar a la familia");
+  const pv = marcarPrioritario(v.estanciaId, v.pendienteId);
+  const t = await conPendiente(s, "Paciente Prueba Traslado", "Pedir ambulancia", "302");
+  marcarPrioritario(t.estanciaId, t.pendienteId);
+
+  const rv = await v.d.schema("app").rpc("fn_egresar_censo", {
+    p_estancia: v.estanciaId,
+    p_tipo: "alta_voluntaria",
+    p_medio: "propios_medios",
+    p_pendientes: "no_aplican",
+  } as never);
+  expect(rv.error).toBeNull();
+  expect(estado(v.pendienteId)).toBe("cancelado · Al egreso: no se completó (alta voluntaria)");
+
+  const rt = await t.d.schema("app").rpc("fn_egresar_censo", {
+    p_estancia: t.estanciaId,
+    p_tipo: "traslado",
+    p_medio: "ambulancia",
+    p_destino: "UMAE de prueba",
+    p_pendientes: "no_aplican",
+  } as never);
+  expect(rt.error).toBeNull();
+  expect(estado(t.pendienteId)).toBe(
+    "cancelado · Al egreso: no se completó (traslado a otra unidad)",
+  );
+
+  // Deshacer la voluntaria: el pendiente vuelve abierto y sigue siendo prioritario del jefe.
+  const d = await v.d
+    .schema("app")
+    .rpc("fn_deshacer_egreso", { p_estancia: v.estanciaId } as never);
+  expect(d.error).toBeNull();
+  expect(
+    psql(`select count(*) from public.pendiente_prioridades r
+            join public.pendientes x on x.id = r.pendiente_id and x.estado = 'abierto'
+           where r.estancia_id = '${v.estanciaId}' and r.retirada_en is null`),
+  ).toBe("1");
+  expect(psql(`select count(*) from public.pendiente_prioridades where id = '${uuid(pv)}'`)).toBe(
+    "1",
+  );
 });

@@ -255,5 +255,24 @@ test("el residente pide «Curación» diaria con foto, la hace con su foto; al d
     await foto(tel, "390-3-se-repite");
     await tel.context().close();
   }
+
+  // ── Terminar pregunta antes, en el sitio (Ángel, 6 dic); «Cancelar» no toca nada ──────────
+  const estadoSerie = () =>
+    psql(`select estado from public.pendiente_series where id = '${uuid(s1.id)}'`);
+  f = await ficha(page, e);
+  const opciones = f.locator(`[data-serie="${s1.id}"] [data-opciones-serie]`);
+  await esperarHidratacion(opciones);
+  await opciones.click();
+  const ajustes = page.getByRole("dialog", { name: "Curación" });
+  await ajustes.locator("[data-terminar-serie]").click();
+  await expect(ajustes.locator("[data-confirmar-terminar]")).toContainText(
+    "¿Terminar «Curación»? Ya no nacen más vueltas",
+  );
+  await ajustes.locator("[data-terminar-serie-no]").click();
+  await expect(ajustes.locator("[data-confirmar-terminar]")).toHaveCount(0);
+  expect(estadoSerie()).toBe("activa");
+  await ajustes.locator("[data-terminar-serie]").click();
+  await ajustes.locator("[data-terminar-serie-si]").click();
+  await expect.poll(estadoSerie, { timeout: 20_000 }).toBe("terminada");
   await page.context().close();
 });

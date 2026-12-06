@@ -780,8 +780,9 @@ export interface PendienteParaEgreso {
   /** Del protocolo prequirúrgico: si se va sin operarse, se cierra solo (no se pregunta). */
   protocolo?: boolean;
   /**
-   * Prioritario del jefe (0380): bloquea todo egreso salvo la defunción, que lo cierra sola
-   * («ya no aplica (defunción)») y avisa al jefe; no se pregunta (0593).
+   * Prioritario del jefe (0380): bloquea el alta y el cambio de servicio. La defunción, el alta
+   * voluntaria y el traslado a otra unidad salen y la base lo cierra sola (con la nota de su tipo) y
+   * avisa al jefe; no se pregunta (0593; 0602, Ángel, 6 dic).
    */
   prioritario?: boolean;
 }
@@ -814,8 +815,9 @@ export interface ContextoEgreso {
 }
 
 /**
- * Tipos de egreso que se abren ya elegidos desde otra acción. Defunción: desde el aviso «No puede
- * salir del censo» de un prioritario abierto (0593), el único egreso que no espera.
+ * Tipos de egreso que se abren ya elegidos desde otra acción. Defunción (y alta voluntaria y
+ * traslado): también desde el aviso «No puede salir del censo» de un prioritario abierto (0593,
+ * 0602), los egresos que no esperan.
  */
 export type TipoEgresoInicial = "alta_voluntaria" | "traslado" | "cambio_servicio" | "defuncion";
 export const TIPOS_EGRESO_INICIAL: readonly TipoEgresoInicial[] = [
@@ -824,6 +826,30 @@ export const TIPOS_EGRESO_INICIAL: readonly TipoEgresoInicial[] = [
   "cambio_servicio",
   "defuncion",
 ];
+
+/**
+ * Egresos que no esperan a un prioritario del jefe abierto (Ángel, 6 dic: «Alta voluntaria también
+ * debe permitir, así como defunción, y en caso de traslado a otra unidad también; […] no son cosas
+ * que podamos decidir nosotros directamente»). Alta y cambio de servicio, no (0593, 0602).
+ */
+export const EGRESOS_PESE_AL_PRIORITARIO: readonly TipoEgresoInicial[] = [
+  "defuncion",
+  "alta_voluntaria",
+  "traslado",
+];
+
+/** ¿Este tipo de egreso sale aunque haya un prioritario del jefe abierto? */
+export function salePeseAlPrioritario(tipo: string | null | undefined): boolean {
+  return EGRESOS_PESE_AL_PRIORITARIO.some((t) => t === tipo);
+}
+
+/** Cómo cierra la base el prioritario de quien sale por ese tipo (0602; la defunción, 0593). */
+export function notaPrioritarioAlEgreso(tipo: string | null | undefined): string | null {
+  if (tipo === "defuncion") return "ya no aplica (defunción)";
+  if (tipo === "alta_voluntaria") return "no se completó (alta voluntaria)";
+  if (tipo === "traslado") return "no se completó (traslado a otra unidad)";
+  return null;
+}
 
 /**
  * ¿Este egreso cierra el protocolo como «se va sin operarse»? Alta voluntaria y traslado, sí (su
@@ -838,7 +864,8 @@ export function sinCirugiaDelEgreso(a: Respuestas, c: ContextoEgreso): MotivoSin
 
 /**
  * Pendientes que pregunta el egreso: sin los del protocolo si se cierran por «sin operarse», y sin
- * los prioritarios en la defunción (la base los cierra sola, 0593).
+ * los prioritarios en la defunción, el alta voluntaria y el traslado (la base los cierra sola, 0593,
+ * 0602).
  */
 export function pendientesDelEgreso(
   a: Respuestas,
@@ -846,7 +873,7 @@ export function pendientesDelEgreso(
 ): readonly PendienteParaEgreso[] {
   const sinProtocolo = sinCirugiaDelEgreso(a, c);
   return c.pendientes.filter(
-    (p) => !(sinProtocolo && p.protocolo) && !(a.tipo === "defuncion" && p.prioritario),
+    (p) => !(sinProtocolo && p.protocolo) && !(salePeseAlPrioritario(a.tipo) && p.prioritario),
   );
 }
 
@@ -1169,37 +1196,43 @@ export function pasosEgreso(
   precargado: Respuestas,
 ): PasoSalida[] {
   const def = a.tipo === "defuncion";
+  // Con un prioritario del jefe abierto solo se ofrecen los egresos que no esperan (0602).
+  const conPrioritario = c.pendientes.some((p) => p.prioritario);
   const pasos: PasoSalida[] = [
     {
       id: "tipo",
       pregunta: "¿Cómo egresa?",
-      ayuda: "Sale del censo y cuenta como egreso.",
+      ayuda: conPrioritario
+        ? "Tiene un prioritario del jefe abierto: no puede irse de alta ni pasar a otro servicio hasta resolverlo."
+        : "Sale del censo y cuenta como egreso.",
       resumen: "Tipo de egreso",
-      opciones: [
-        {
-          valor: "alta",
-          titulo: "Alta",
-          descripcion: "Se va a su casa",
-          icono: "puerta",
-          color: "verde",
-        },
-        { valor: "defuncion", titulo: "Defunción", icono: "cruz", color: "gris" },
-        { valor: "traslado", titulo: "Traslado a otra unidad", icono: "edificio", color: "azul" },
-        {
-          valor: "alta_voluntaria",
-          titulo: "Alta voluntaria",
-          descripcion: "A petición del paciente o familiar",
-          icono: "lapiz",
-          color: "gris",
-        },
-        {
-          valor: "cambio_servicio",
-          titulo: "Pasa a otro servicio",
-          descripcion: "Queda a cargo de ellos · sigue en el hospital",
-          icono: "edificio",
-          color: "morado",
-        },
-      ],
+      opciones: (
+        [
+          {
+            valor: "alta",
+            titulo: "Alta",
+            descripcion: "Se va a su casa",
+            icono: "puerta",
+            color: "verde",
+          },
+          { valor: "defuncion", titulo: "Defunción", icono: "cruz", color: "gris" },
+          { valor: "traslado", titulo: "Traslado a otra unidad", icono: "edificio", color: "azul" },
+          {
+            valor: "alta_voluntaria",
+            titulo: "Alta voluntaria",
+            descripcion: "A petición del paciente o familiar",
+            icono: "lapiz",
+            color: "gris",
+          },
+          {
+            valor: "cambio_servicio",
+            titulo: "Pasa a otro servicio",
+            descripcion: "Queda a cargo de ellos · sigue en el hospital",
+            icono: "edificio",
+            color: "morado",
+          },
+        ] satisfies OpcionPaso[]
+      ).filter((o) => !conPrioritario || salePeseAlPrioritario(o.valor)),
     },
   ];
   if (a.tipo === "traslado") pasos.push(...pasosDestino(a, c.unidadesDestino ?? [], "", "tipo"));

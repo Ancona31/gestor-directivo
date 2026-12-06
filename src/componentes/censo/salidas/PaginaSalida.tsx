@@ -51,7 +51,12 @@ import { EmbudoProgramar } from "./EmbudoProgramar";
 import { EmbudoValoracion } from "./EmbudoValoracion";
 import { EmbudoFuera, EmbudoRegreso } from "./EmbudosFuera";
 import { camaApartadaDe } from "./camas-apartadas";
-import { cuando, TIPOS_EGRESO_INICIAL, type TipoEgresoInicial } from "./flujo-salidas";
+import {
+  cuando,
+  salePeseAlPrioritario,
+  TIPOS_EGRESO_INICIAL,
+  type TipoEgresoInicial,
+} from "./flujo-salidas";
 
 export type ClaveSalida =
   | "salida"
@@ -124,9 +129,11 @@ function Vacio({
 }
 
 /**
- * Con un prioritario del jefe abierto no sale del censo, salvo por defunción (Ángel, 5 dic: «no
+ * Con un prioritario del jefe abierto no se va de alta ni pasa a otro servicio (Ángel, 5 dic: «no
  * debería poderse sacar del censo si tiene un pendiente prioritario»; «que bloquee alta y cambio
- * de servicio, defunción no»). Se dice antes de entrar al embudo; la base también lo rechaza (0593).
+ * de servicio, defunción no»). La defunción, el alta voluntaria y el traslado a otra unidad no
+ * esperan (Ángel, 6 dic: «no son cosas que podamos decidir nosotros directamente»): un toque abre
+ * su egreso. Se dice antes de entrar al embudo; la base también lo rechaza (0593, 0602).
  */
 function BloqueoPrioritario({
   estanciaId,
@@ -138,12 +145,13 @@ function BloqueoPrioritario({
   prioritarios: readonly string[];
 }) {
   const lista = prioritarios.map((t) => `«${t}»`).join(", ");
+  const egreso = (tipo: string) => `/censo/${estanciaId}/egreso?tipo=${tipo}`;
   return (
     <div className="flex flex-1 flex-col px-4" data-bloqueo="prioritario">
       <EstadoVacio
         icono="bandera"
         titulo="No puede salir del censo"
-        descripcion={`El jefe marcó como prioritario ${lista} de ${nombre}. Hay que resolverlo, o que el jefe le quite la prioridad. Solo la defunción no espera.`}
+        descripcion={`El jefe marcó como prioritario ${lista} de ${nombre}. Para darlo de alta o pasarlo a otro servicio hay que resolverlo, o que el jefe le quite la prioridad. La defunción, el alta voluntaria y el traslado a otra unidad no esperan.`}
         className="mt-16"
         accion={
           <div className="flex flex-col items-center gap-2">
@@ -151,10 +159,16 @@ function BloqueoPrioritario({
               Ir a sus pendientes
             </Link>
             <Link
-              href={`/censo/${estanciaId}/egreso?tipo=defuncion`}
+              href={egreso("alta_voluntaria")}
               replace
               className={clasesBoton({ variante: "gris" })}
             >
+              Alta voluntaria
+            </Link>
+            <Link href={egreso("traslado")} replace className={clasesBoton({ variante: "gris" })}>
+              Traslado a otra unidad
+            </Link>
+            <Link href={egreso("defuncion")} replace className={clasesBoton({ variante: "gris" })}>
               Fue defunción
             </Link>
           </div>
@@ -374,7 +388,7 @@ async function Cuerpo({
       const prioritarios = f.pendientes.flatMap((x, i) =>
         x.prioritario ? [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo] : [],
       );
-      if (prioritarios.length && tipoInicial !== "defuncion")
+      if (prioritarios.length && !salePeseAlPrioritario(tipoInicial))
         return (
           <BloqueoPrioritario
             estanciaId={f.estancia_id}

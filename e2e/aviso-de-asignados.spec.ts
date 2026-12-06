@@ -11,6 +11,7 @@ import {
   idDe,
   ipDePrueba,
   motivoSinSupabase,
+  psql,
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
@@ -24,6 +25,8 @@ import {
  *    de piso; la misma franja en el censo (con «Para ti» en el renglón) y en el modo pendientes.
  *  - El médico de base asigna → igual, nombrándolo; la franja cuenta de quién es cada uno.
  *  - Al resolver, el conteo baja solo; otro residente no ve nada.
+ *  - «Visto» (0602, Ángel 6 dic): lo que el aviso o la franja le mostraron al residente queda con
+ *    su hora, y quien asignó lee discreto «visto 14:32»; los demás, no.
  * Datos ficticios. Con CAPTURAS_V4=1 deja capturas a 390 y 1280 en docs/capturas/.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -197,6 +200,19 @@ test("el jefe y el médico de base asignan → aviso sin recargar y franja en Re
   await expect(page.locator(`[id="pendiente-${p3}"]:visible`)).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // ── Visto: el aviso y la franja ya se le mostraron; quien asignó lo lee ────────
+  const vistos = () =>
+    psql(`select count(*) from public.pendiente_asignaciones
+           where pendiente_id in ('${e.p1}', '${p3}') and retirada_en is null and vista_en is not null`);
+  await expect.poll(vistos, { timeout: 20_000 }).toBe("2");
+  const medico = await entrar(browser, e, e.j.medicos[0]);
+  await medico.goto(`/censo?paciente=${e.estanciaId}`);
+  await expect(
+    medico.locator(`[id="pendiente-${p3}"]:visible`).getByText(/· visto \d{2}:\d{2}/),
+  ).toBeVisible({ timeout: 20_000 });
+  await foto(medico, "1280-2b-visto-para-quien-asigno");
+  await medico.context().close();
+
   // ── Censo: la misma franja y «Para ti» en el renglón ──────────────────────────
   await page.goto("/censo");
   await expect(franja(page)).toHaveAttribute("data-franja-asignados", "2", { timeout: 20_000 });
@@ -225,6 +241,7 @@ test("el jefe y el médico de base asignan → aviso sin recargar y franja en Re
     timeout: 20_000,
   });
   await expect(otro.locator("[data-marca-para-ti]")).toHaveCount(0);
+  await expect(otro.getByText(/· visto \d{2}:\d{2}/)).toHaveCount(0);
   await otro.context().close();
 
   // ── Se apaga sola: al resolver, el conteo baja sin recargar ───────────────────

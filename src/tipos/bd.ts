@@ -561,6 +561,9 @@ export type Database = {
 "fn_apagar_columnas_censo":
 { Args: { "p_apagadas": (string)[] }; Returns: Json
                            },
+"fn_asignados_vistos":
+{ Args: { "p_pendientes": (string)[] }; Returns: number
+                           },
 "fn_asignar_guardia":
 { Args: { "p_desde"?: string,"p_guardia": string,"p_residente": string }; Returns: string
                            },
@@ -2039,6 +2042,9 @@ export type Database = {
                            },
 "series_terminar":
 { Args: { "p_estancia": string,"p_motivo": string,"p_por": string,"p_servicio": string }; Returns: number
+                           },
+"series_vuelven_al_deshacer":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_captura": string }; Returns: number
                            },
 "servicio_id":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -4278,14 +4284,14 @@ isOneToOne: false
                   ]
                 },"pendiente_asignaciones": {
                   Row: {
-                    "actualizado_en": string,"asignada_a": string,"asignada_en": string,"asignada_por": string,"clave_idempotencia": string | null,"creado_en": string,"estancia_id": string,"id": string,"origen": string,"pendiente_id": string,"retirada_en": string | null,"retirada_por": string | null,"servicio_id": string,"unidad_id": string,"version": number
+                    "actualizado_en": string,"asignada_a": string,"asignada_en": string,"asignada_por": string,"clave_idempotencia": string | null,"creado_en": string,"estancia_id": string,"id": string,"origen": string,"pendiente_id": string,"retirada_en": string | null,"retirada_por": string | null,"servicio_id": string,"unidad_id": string,"version": number,"vista_en": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"asignada_a": string,"asignada_en"?: string,"asignada_por": string,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id": string,"id"?: string,"origen"?: string,"pendiente_id": string,"retirada_en"?: string | null,"retirada_por"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"asignada_a": string,"asignada_en"?: string,"asignada_por": string,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id": string,"id"?: string,"origen"?: string,"pendiente_id": string,"retirada_en"?: string | null,"retirada_por"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number,"vista_en"?: string | null
                   }
                   Update: {
-                    "actualizado_en"?: string,"asignada_a"?: string,"asignada_en"?: string,"asignada_por"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"origen"?: string,"pendiente_id"?: string,"retirada_en"?: string | null,"retirada_por"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"asignada_a"?: string,"asignada_en"?: string,"asignada_por"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"origen"?: string,"pendiente_id"?: string,"retirada_en"?: string | null,"retirada_por"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vista_en"?: string | null
                   }
                   Relationships: [
                     {

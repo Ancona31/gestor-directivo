@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerCensoCrudo, leerHilos, leerHoyEnElPiso } from "@/lib/datos/censo";
+import { ponerSeriesAlDia } from "@/lib/datos/series";
 import { unidadImpresa } from "@/lib/dominio/identidad";
 import {
   armarReporteDelPiso,
@@ -32,7 +33,10 @@ export async function generarReporteDelPisoImpreso(
   cliente: ClienteSupabase,
   ahora = new Date(),
 ): Promise<ReporteImpreso> {
-  // Primero la puerta: sin ella no se lee nada más.
+  // Las series, al día antes de contar sus omisiones (lo mismo que hace la pantalla; cualquiera del
+  // servicio puede pedirlo y no lee nada). Si falla, se lee igual.
+  await ponerSeriesAlDia(cliente);
+  // Luego la puerta: sin ella no se lee nada más.
   const { data: mov, error } = await cliente.schema("app").rpc("reporte_del_piso");
   if (error) {
     if (error.code === "42501")

@@ -242,5 +242,12 @@ describe("lo que ve el jefe", () => {
     expect(
       textoCerrado({ ...base, estado: "cancelado", egreso: true, egresoTipo: "registro_invalido" }),
     ).toBe("Ya no aplica: registro retirado");
+    // 0602: alta voluntaria y traslado a otra unidad también salen; el pendiente no se completó.
+    expect(
+      textoCerrado({ ...base, estado: "cancelado", egreso: true, egresoTipo: "alta_voluntaria" }),
+    ).toBe("No se completó: alta voluntaria");
+    expect(
+      textoCerrado({ ...base, estado: "cancelado", egreso: true, egresoTipo: "traslado" }),
+    ).toBe("No se completó: traslado a otra unidad");
   });
 });
