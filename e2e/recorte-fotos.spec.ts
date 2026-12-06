@@ -521,8 +521,15 @@ test("lugar fijo: la VPA ya resuelta (sin aviso) se fotografía desde Estudios y
   const nombre = "Paciente Prueba Lugar Fijo VPA";
   const { j, dispositivo, estanciaId } = await servicio(nombre);
   const vpa = await pendiente(dispositivo, estanciaId, "vpa");
-  // Resuelta antes (el aviso de 9 s ya se fue).
-  await dispositivo.schema("app").rpc("fn_resolver_pendiente", { p_pendiente: vpa } as never);
+  // Resuelta antes (el aviso de 9 s ya se fue), con su resultado: desde 0670 (g1) la VPA ya no
+  // se cierra con «Ya está».
+  const cierre = await dispositivo.schema("app").rpc("fn_capturar_valoracion", {
+    p_estancia: estanciaId,
+    p_tipo: "vpa",
+    p_resultado: "apto",
+    p_pendiente: vpa,
+  } as never);
+  if (cierre.error) throw new Error(`VPA: ${cierre.error.message}`);
   const ctx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },

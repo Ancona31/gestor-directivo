@@ -12,13 +12,18 @@
  *
  * Lista de ajustes, como las demás hojas del piso: un grupo con el resultado y la foto, un solo
  * botón relleno.
+ *
+ * `agregar` (g1, 0671; decisión del jefe, 6 dic, noche): la misma hoja abre desde el detalle de un
+ * laboratorio especial YA cerrado (sin resultado, al egreso, o al que le llegó tarde). El texto se
+ * añade con quién y cuándo (app.fn_agregar_resultado_pendiente) y la foto se liga igual; el cierre
+ * original no se reescribe.
  */
 import { useState, useTransition } from "react";
 import { Aviso, Boton, Icono, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { cerrarPendienteAccion } from "./acciones-ciclo";
+import { agregarResultadoAccion, cerrarPendienteAccion } from "./acciones-ciclo";
 import type { Resultado } from "./acciones";
 import { GrupoAjustes, RenglonAccion, RenglonCampo } from "./AjustesDelPendiente";
 import { lineaDelTiempo, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
@@ -34,16 +39,19 @@ export function HojaLabEspecial({
   alReimprimir,
   alYaHecho,
   quitar,
+  agregar = false,
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
-  /** Ya se cerró: el texto para el aviso (con «Deshacer»). */
+  /** Ya se cerró (o, con `agregar`, ya se agregó): el texto para el aviso. */
   alCerrado: (p: PendienteDeHoja, mensaje: string) => void;
-  alReimprimir: (p: PendienteDeHoja) => void;
+  alReimprimir?: (p: PendienteDeHoja) => void;
   /** Otra persona ya lo cerró (0591): la hoja se cierra y el piso lo avisa. */
   alYaHecho?: (r: Extract<Resultado, { ok: false }>) => void;
   /** «No aplica» o «Anular», con su motivo, por su propio camino (0640). */
   quitar?: QuitarDesdeHoja;
+  /** Ya está cerrado: se le agrega el resultado (g1, 0671), sin reescribir el cierre. */
+  agregar?: boolean;
 }) {
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +60,8 @@ export function HojaLabEspecial({
   const [tomada, setTomada] = useState<File | null>(null);
   const [conFoto, setConFoto] = useState(false);
   const subida = useFotoComoPdf(abierta?.estanciaId ?? "");
+  // Un doble toque en «Guardar resultado» no agrega dos veces (la base guarda la clave).
+  const [clave, setClave] = useState(() => crypto.randomUUID());
   const [de, setDe] = useState<string | null>(null);
   if ((abierta?.pendienteId ?? null) !== de) {
     setDe(abierta?.pendienteId ?? null);
@@ -59,6 +69,7 @@ export function HojaLabEspecial({
     setError(null);
     setTomada(null);
     setConFoto(false);
+    setClave(crypto.randomUUID());
   }
   const subiendo = subida.fase === "preparando" || subida.fase === "subiendo";
   const resultado = texto.trim();
@@ -79,9 +90,16 @@ export function HojaLabEspecial({
   function guardar() {
     if (!abierta || !listo || subiendo) return;
     iniciar(async () => {
-      const r = await cerrarPendienteAccion(abierta.pendienteId, resultado || undefined).catch(
-        siFallaLaAccion((): Resultado => ({ ok: false, error: SIN_RED })),
-      );
+      const r: Resultado<unknown> = agregar
+        ? // Ya cerrado: solo la foto ya quedó ligada; el texto se agrega con quién y cuándo.
+          resultado
+          ? await agregarResultadoAccion(abierta.pendienteId, resultado, clave).catch(
+              siFallaLaAccion((): Resultado => ({ ok: false, error: SIN_RED })),
+            )
+          : { ok: true, valor: undefined }
+        : await cerrarPendienteAccion(abierta.pendienteId, resultado || undefined).catch(
+            siFallaLaAccion((): Resultado => ({ ok: false, error: SIN_RED })),
+          );
       if (!r.ok) {
         if (!r.yaHecho || !alYaHecho) return setError(r.error);
         subida.reiniciar();
@@ -100,21 +118,23 @@ export function HojaLabEspecial({
         alCerrar={() => {
           if (!subiendo) alCerrar();
         }}
-        titulo={abierta?.texto ?? ""}
+        titulo={agregar ? "Agregar resultado" : (abierta?.texto ?? "")}
         descripcion={
-          abierta
-            ? [
-                abierta.paciente,
-                lineaDelTiempo({
-                  tipo: abierta.tipo,
-                  solicitud: s,
-                  nacio_en: abierta.nacioEn,
-                  creado_en: abierta.creadoEn ?? new Date().toISOString(),
-                }),
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : undefined
+          abierta && agregar
+            ? [abierta.texto, abierta.paciente].filter(Boolean).join(" · ")
+            : abierta
+              ? [
+                  abierta.paciente,
+                  lineaDelTiempo({
+                    tipo: abierta.tipo,
+                    solicitud: s,
+                    nacio_en: abierta.nacioEn,
+                    creado_en: abierta.creadoEn ?? new Date().toISOString(),
+                  }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : undefined
         }
         tamano="chico"
         cerrarConVelo={!texto && !conFoto}
@@ -128,7 +148,7 @@ export function HojaLabEspecial({
             >
               Guardar resultado
             </Boton>
-            {s?.modo === "impresa" && s.formatoEmitidoId && abierta ? (
+            {!agregar && alReimprimir && s?.modo === "impresa" && s.formatoEmitidoId && abierta ? (
               <Boton
                 variante="gris"
                 icono="imprimir"
@@ -142,7 +162,7 @@ export function HojaLabEspecial({
                 Cerrar
               </Boton>
             )}
-            {quitar && abierta && !subiendo ? (
+            {!agregar && quitar && abierta && !subiendo ? (
               <Boton
                 variante="plano"
                 onClick={() => quitar.alElegir(abierta)}
@@ -154,7 +174,7 @@ export function HojaLabEspecial({
           </>
         }
       >
-        <div className="flex flex-col gap-3 pb-1" data-hoja-especial="">
+        <div className="flex flex-col gap-3 pb-1" data-hoja-especial={agregar ? "agregar" : ""}>
           <GrupoAjustes>
             <RenglonCampo
               etiqueta="Resultado"
@@ -200,6 +220,7 @@ export function HojaLabEspecial({
             data-falta-resultado={listo ? undefined : ""}
           >
             Escribe lo que dice el reporte o tómale foto: con uno basta.
+            {agregar ? " Queda con tu nombre y la hora; el cierre no se cambia." : null}
           </p>
           {error ? (
             <Aviso tono="error" anunciar="urgente">

@@ -1,7 +1,7 @@
 -- Pruebas de 0643 (r2, regresión tras r1): la VPA cerrada sin capturar no renace al hacer otra cosa.
 --  1. Piso al día (todo lo que dejó el ingreso cerrado «No aplica»): cerrar un trámite no hace nacer
 --     ninguna VPA; el servicio queda sin pendientes abiertos («al corriente»).
---  2. VPA resuelta con «Ya está» (sin resultado): sigue siendo UNA (sin renglón nuevo); el juez dice
+--  2. VPA resuelta con «Ya está» (sin resultado; desde 0670 solo como dato viejo): sigue siendo UNA (sin renglón nuevo); el juez dice
 --     «Falta VPA» y el paciente no queda listo; al capturarla queda listo (un solo juez).
 --  3. Lo que el jefe no cambió: grave y VPA «no apto» detienen; una analítica fuera de rango avisa.
 --  4. app.protocolo_vpa_abierta (datos viejos) solo da VPA a quien nunca tuvo una.
@@ -132,12 +132,27 @@ begin
 end $$;
 
 -- ── 2. VPA resuelta con «Ya está», sin resultado ─────────────────────────────────
+-- Desde 0670 (g1) «Ya está» ya no cierra la VPA; la cerrada así ANTES (datos viejos) se simula sin
+-- el disparador, como quedó en staging.
 do $$
 declare
   e uuid := pg_temp.guardar('ya', pg_temp.ingresar('Ya esta', '6430000011'));
 begin
   perform pg_temp.completar_sin_vpa(e);
-  perform app.fn_resolver_pendiente(pg_temp.abierto(e, 'vpa'), 'Ya está');
+  assert pg_temp.error_de(format($q$select app.fn_resolver_pendiente(%L, 'Ya está')$q$, pg_temp.abierto(e, 'vpa')))
+    like 'P0001:%';
+end $$;
+reset role;
+alter table public.pendientes disable trigger vpa_pide_resultado;
+set local role authenticated;
+select app.fn_resolver_pendiente(pg_temp.abierto(pg_temp.k('ya'), 'vpa'), 'Ya está') is not null as cerrada_antes;
+reset role;
+alter table public.pendientes enable trigger vpa_pide_resultado;
+set local role authenticated;
+do $$
+declare
+  e uuid := pg_temp.k('ya');
+begin
   -- Otro evento cualquiera (un trámite que se hace) tampoco la hace renacer.
   perform app.fn_resolver_pendiente((app.fn_crear_pendiente(e, 'solicitar_ambulancia')).id, 'Hecho');
   assert pg_temp.vpas(e) = 1 and pg_temp.abierto(e, 'vpa') is null, pg_temp.vpas(e)::text;

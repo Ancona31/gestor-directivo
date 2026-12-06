@@ -98,8 +98,10 @@ begin
   perform pg_temp.guardar('otro', (app.fn_crear_pendiente(pg_temp.k('p1'), 'otro', 'Llamar a familiar')).id);
   perform pg_temp.guardar('vpa2', (app.fn_crear_pendiente(pg_temp.k('p2'), 'vpa')).id);
 
-  -- Lo normal: se palomea y luego se toma la foto (pendiente ya resuelto).
-  perform app.fn_resolver_pendiente(pg_temp.k('vpa'));
+  -- Lo normal: se captura su resultado y luego se toma la foto (pendiente ya resuelto). Desde 0670
+  -- la VPA ya no se palomea con «Ya está»: se cierra con su valoración.
+  perform app.fn_capturar_valoracion(pg_temp.k('p1'), 'vpa', 'apto', p_pendiente => pg_temp.k('vpa'));
+  assert (select estado from public.pendientes where id = pg_temp.k('vpa')) = 'resuelto';
   r := app.fn_reservar_adjunto(pg_temp.k('p1'), 'documento', 'application/pdf', 250000,
                                p_titulo => 'Valoración preanestésica (VPA)', p_paginas => 1,
                                p_pendiente => pg_temp.k('vpa'));

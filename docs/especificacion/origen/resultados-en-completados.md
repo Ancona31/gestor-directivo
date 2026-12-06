@@ -128,3 +128,42 @@ que había decidido el escritor de t1 (curación simple sin foto; laboratorio es
   naranja (regla de t1). Si la foto no es obligatoria, quizá no debería salir ese aviso.
 - [Claude] Al laboratorio especial ya cerrado no se le ofrece «Agregar foto» en el detalle (sí a la
   curación). Se puede agregar si se quiere.
+
+## Decisiones del 6 dic, noche (g1)
+
+Entrevista del jefe, transmitida por el orquestador. Construido en g1: migración
+`supabase/migrations/0671_resultado_agregado_al_lab_especial.sql` (y 0670 para la VPA, ver
+`fallas-de-fondo-6-dic.md`), reporte `docs/estado/reportes/g1-decisiones-vpa-curacion-lab.md`.
+Contestan los dos «A confirmar con Ángel» de u1.
+
+- [Ángel] **Curación cerrada sin foto dice solo «Hecho».** «Sin el aviso naranja "Completado sin
+  resultado capturado": la foto es opcional y la curación no tiene resultado que capturar. Aplica a
+  curación suelta y a vueltas de serie que no piden foto. El naranja queda para lo que sí debía traer
+  dato (laboratorios, valoraciones, lab especial cerrado sin resultado).» Por regla en el lugar único
+  que decide ese texto, no caso por caso.
+- [Claude] Se quitó la curación de la lista única de tipos que esperan resultado
+  (`TIPOS_QUE_ESPERAN_RESULTADO`, `src/lib/dominio/censo/resultado.ts`); todas las listas de
+  completados pasan por ella. Las vueltas que piden foto no se cierran sin ella (0599). Las vueltas
+  de series de otros tipos (p. ej. «otro», transfusión) no cambian: el jefe habló de curación.
+- [Ángel] **Laboratorio especial: agregar el resultado después de cerrado.** «Igual que la curación
+  deja "Agregar foto" desde el detalle del completado, un laboratorio especial cerrado sin resultado
+  (p. ej. al egreso) o al que le llegó tarde debe permitir agregar el texto del resultado y/o la foto
+  del reporte desde su detalle; queda registrado quién y cuándo lo agregó (auditoría; sin delete; no
+  reescribas el cierre original, añade). Permiso: el mismo de completar pendientes.»
+- [Claude] «Agregar resultado» en el detalle del laboratorio especial cerrado (hecho, al egreso o en
+  consulta externa; no en «No aplica» ni anulado) abre la misma hoja de «Recabar laboratorio
+  especial» con «Resultado» y «Foto del reporte». El texto va a una tabla propia
+  (`pendiente_resultados_agregados`: texto, quién, cuándo; inmutable) y sale tras la nota del cierre
+  en el renglón, el detalle («Agregado después», con nombre y hora), el pase y «Pendientes de hoy».
+  Agregar algo quita el naranja.
+- [Claude] No hay ficha de egresados, así que en pantalla solo se agrega mientras el paciente sigue
+  en el censo; la base ya acepta el texto aunque haya egresado (la foto no: subir adjuntos pide al
+  paciente en el censo, como siempre).
+
+### Confirmadas, no cambian
+
+- [Ángel] El resultado del laboratorio especial es texto en el pendiente y no entra a la pestaña de
+  laboratorios.
+- [Ángel] Al egreso el laboratorio especial se cierra sin pedir resultado.
+- [Ángel] «Desde el último pase» queda como se definió: desde el último «visto» de un día anterior;
+  el pase de hoy no cuenta.

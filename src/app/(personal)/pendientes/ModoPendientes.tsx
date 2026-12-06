@@ -122,9 +122,11 @@ function accionDe(t: Tarea): AccionTarea {
       ? { texto: "Capturar resultados", icono: "matraz" }
       : p.tipo === "lab_especial" // u1 (0650): pide su resultado
         ? { texto: "Capturar resultado", icono: "matraz" }
-        : cierreDe(p.tipo) === "transfusion"
-          ? { texto: "Hecho: transfundido", icono: "gota" }
-          : { texto: "Ya está", icono: "cheque" };
+        : cierreDe(p.tipo) === "valoracion" // g1 (0670): la VPA no se cierra con «Ya está»
+          ? { texto: "Capturar valoración", icono: "cheque" }
+          : cierreDe(p.tipo) === "transfusion"
+            ? { texto: "Hecho: transfundido", icono: "gota" }
+            : { texto: "Ya está", icono: "cheque" };
   if (EMBUDO_DE_PENDIENTE[p.tipo]) return { texto: "Abrir", icono: "chevron-derecha" };
   if (PREGUNTA_DE_PENDIENTE[p.tipo]) return { texto: "Contestar", icono: "pregunta" };
   return { texto: "Hecho", icono: "cheque", palomita: true };

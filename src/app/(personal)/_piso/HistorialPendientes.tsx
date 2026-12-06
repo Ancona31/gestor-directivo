@@ -30,6 +30,7 @@ import {
   estadoRenglon,
   nacimiento,
   fotoEsEstudio,
+  resumenResultado,
   textoAdjunto,
   textoPendiente,
   type HistorialPendientes as Historial,
@@ -45,6 +46,7 @@ import {
 } from "@/lib/dominio/evolucion-fotos";
 import { agruparSeries, FilaSerie, GaleriaDeFotos, serieDeRenglon } from "./EvolucionDeFotos";
 import { fotoAlCompletar } from "./FotoDePendiente";
+import { HojaLabEspecial } from "./HojaLabEspecial";
 import { useDetallesPersonal } from "./detalles-personal";
 import { fechaCorta, iconoDePendiente } from "./piezas";
 import { BloqueDesdeElPase, DetalleResultado, ResultadoEnRenglon } from "./ResultadoDePendiente";
@@ -230,7 +232,11 @@ export function FilaHecha({
   );
 }
 
-/** Detalle de un pendiente hecho: fecha, quién, comentario, fotos y "Agregar foto". */
+/**
+ * Detalle de un pendiente hecho: fecha, quién, comentario, fotos y "Agregar foto". El laboratorio
+ * especial ya cerrado ofrece «Agregar resultado» (g1, 0671): texto y/o foto del reporte, con quién y
+ * cuándo, sin reescribir el cierre.
+ */
 export function DetallePendiente({
   r,
   alCerrar,
@@ -260,6 +266,10 @@ export function DetallePendiente({
   // También la curación (u1, 0650): su foto es opcional y se agrega aquí si no se tomó al cerrarla.
   const conFoto = r ? fotoAlCompletar(r.tipo) : false;
   const e = r ? estadoRenglon(r) : "hecho";
+  // Laboratorio especial cerrado (hecho, al egreso o en consulta externa): se le agrega el resultado.
+  const agregaResultado =
+    r?.tipo === "lab_especial" && r.estado === "resuelto" && e !== "anulado" && piso.completa;
+  const [agregando, setAgregando] = useState(false);
 
   function deshacer() {
     if (!r) return;
@@ -288,6 +298,16 @@ export function DetallePendiente({
         acciones={
           r ? (
             <>
+              {agregaResultado ? (
+                <Boton
+                  variante={resumenResultado(r).clase === "sin_resultado" ? "relleno" : "gris"}
+                  icono="matraz"
+                  onClick={() => setAgregando(true)}
+                  data-agregar-resultado=""
+                >
+                  Agregar resultado
+                </Boton>
+              ) : null}
               {conFoto && r.tipo !== "labs_tomados" && e !== "anulado" ? (
                 <Boton
                   variante={fotos.length ? "gris" : "relleno"}
@@ -403,6 +423,36 @@ export function DetallePendiente({
           </div>
         ) : null}
       </Modal>
+      {agregaResultado ? (
+        <HojaLabEspecial
+          agregar
+          abierta={
+            agregando && r
+              ? {
+                  pendienteId: r.id,
+                  estanciaId,
+                  tipo: r.tipo,
+                  texto,
+                  descripcion: r.descripcion,
+                  paciente,
+                }
+              : null
+          }
+          alCerrar={() => setAgregando(false)}
+          alCerrado={(_, mensaje) => {
+            setAgregando(false);
+            piso.avisar({
+              titulo: "Resultado agregado",
+              mensaje: `${mensaje} · ${texto}`,
+              icono: "cheque",
+              tono: "verde",
+              enPagina: true,
+            });
+            alCambiar();
+            alCerrar();
+          }}
+        />
+      ) : null}
     </>
   );
 }

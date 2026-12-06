@@ -111,6 +111,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.pendiente_envios', 'vaciar', 'claves de envío de «Agregar pendiente» (doble toque)'),
   ('public.pendiente_prioridades', 'vaciar', 'prioritarios del jefe'),
   ('public.pendiente_resultados', 'vaciar', 'resultado con que se cerró cada pendiente (batería o valoración)'),
+  ('public.pendiente_resultados_agregados', 'vaciar', 'resultado agregado después al laboratorio especial (quién y cuándo)'),
   ('public.pendiente_series', 'vaciar', 'pendientes que se repiten'),
   ('public.pendiente_serie_vueltas', 'vaciar', 'vueltas de los pendientes que se repiten'),
   ('public.pendiente_serie_cambios', 'vaciar', 'cambios de los pendientes que se repiten'),
