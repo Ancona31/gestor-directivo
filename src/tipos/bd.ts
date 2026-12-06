@@ -307,6 +307,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"cuota_de_fabrica_al_dia":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "curp_fecha_nacimiento":
 { Args: { "t": string }; Returns: string
                            },
@@ -439,6 +442,9 @@ export type Database = {
                            },
 "estancia_operada":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
+                           },
+"evolucion_de_fotos":
+{ Args: { "p_estancia": string }; Returns: Json
                            },
 "exigir_captura":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -649,6 +655,9 @@ export type Database = {
                            },
 "fn_configurar_corte_entrega":
 { Args: { "p_hora": string }; Returns: string
+                           },
+"fn_configurar_cuota_adjuntos":
+{ Args: { "p_archivos": number,"p_mb": number }; Returns: Json
                            },
 "fn_configurar_formatos":
 { Args: { "p_config": Json }; Returns: Json

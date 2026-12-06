@@ -13,6 +13,7 @@ import type {
   HistorialPendientes,
   ModalidadEstudio,
 } from "@/lib/dominio/censo";
+import type { EvolucionDeFotos } from "@/lib/dominio/evolucion-fotos";
 import { errorCenso } from "./errores";
 
 export type FilaAdjunto = Database["public"]["Tables"]["adjuntos"]["Row"];
@@ -65,6 +66,26 @@ export async function leerHistorialPendientes(
   estanciaId: string,
 ): Promise<HistorialPendientes> {
   return rpc(cliente, "historial_pendientes", { p_estancia: estanciaId });
+}
+
+/**
+ * Evolución de las fotos (0660, f1): las series con foto del paciente, cada vuelta con su día de
+ * guardia («Día N») y sus fotos, los días sin foto incluidos; con «hoy» y la zona de la unidad.
+ */
+export async function leerEvolucionDeFotos(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<EvolucionDeFotos> {
+  return rpc(cliente, "evolucion_de_fotos", { p_estancia: estanciaId });
+}
+
+/** Solo el jefe: archivos y MB por internamiento de su servicio (0660; 1–500 y 1–2000). */
+export async function configurarCuotaAdjuntos(
+  cliente: ClienteSupabase,
+  archivos: number,
+  mb: number,
+): Promise<{ archivos: number; mb: number }> {
+  return rpc(cliente, "fn_configurar_cuota_adjuntos", { p_archivos: archivos, p_mb: mb });
 }
 
 /** Historial del paciente: sus adjuntos de todos los internamientos en el servicio. */

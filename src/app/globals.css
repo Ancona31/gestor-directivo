@@ -2384,6 +2384,20 @@ kbd.tecla {
     background-color: transparent;
   }
 }
+/* Visor de fotos (f1): la capa negra se funde (no sube como hoja: la foto manda). */
+dialog.capa-fotos[open] {
+  animation: fundir var(--duracion-media) var(--ease-salida) both;
+}
+dialog.capa-fotos[data-cerrando] {
+  animation: fundir var(--duracion-rapida) var(--ease-entrada) reverse both;
+}
+dialog.capa-fotos::backdrop {
+  background: #000;
+}
+/* Con movimiento reducido no se desliza: la foto nueva se funde en su lugar. */
+.panel-foto-entra {
+  animation: fundir var(--duracion-rapida) linear both;
+}
 .resalte-en-vivo {
   border-radius: 8px;
   animation: resalte-en-vivo 1.8s var(--ease-salida) both;
@@ -2412,6 +2426,10 @@ kbd.tecla {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+  /* La foto que llega se funde (sin desplazamiento): un fundido corto sí se permite. */
+  .panel-foto-entra {
+    animation-duration: var(--duracion-rapida) !important;
   }
   /* Sin fundido: el tinte queda quieto mientras dura (la pantalla lo quita sola). */
   .resalte-en-vivo {

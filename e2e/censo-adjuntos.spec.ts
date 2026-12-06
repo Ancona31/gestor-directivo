@@ -372,7 +372,8 @@ test("cuota de la estancia y rechazo entre servicios", async ({ browser }) => {
 
   // Llena: la ficha lo dice y no ofrece agregar más.
   ficha = await abrirEstudios(page);
-  await expect(ficha.getByText(/Se llegó al límite de este internamiento/)).toBeVisible();
+  // f1: el medidor «Espacio del internamiento» lo dice (antes, una nota al pie).
+  await expect(ficha.locator("[data-espacio-aviso]")).toContainText("Ya no hay espacio");
   await expect(ficha.getByRole("button", { name: "Agregar documento" })).toBeDisabled();
   // Y la base lo rechaza aunque se intente directo (con la cuenta del jefe: el enlace del
   // residente se regeneró al entrar en el navegador).

@@ -22,7 +22,8 @@ import {
  *   - Hb posquirúrgica capturada con su pendiente (9.1, baja: en rojo) → «Hb 9.1 g/dL» en el
  *     renglón y en el detalle;
  *   - una curación de serie con foto en cada vuelta → miniatura en el renglón y foto grande;
- *   - un laboratorio especial cerrado con «Ya está», sin valor → «Completado sin resultado capturado»;
+ *   - una radiografía de control cerrada con «Ya está», sin foto → «Completado sin resultado
+ *     capturado» (antes era un laboratorio especial; desde 0650, u1, ese pide su resultado);
  *   - un «No aplica» con su motivo, distinto del sin resultado;
  *   - el bloque «Desde el último pase» (sin pase anterior: desde el ingreso, que es de hoy).
  * Capturas a 390 px y escritorio, claro y oscuro, deviceScaleFactor 2, en
@@ -151,17 +152,18 @@ async function escena(page: Page): Promise<Escena> {
     "resolver curación",
   );
 
-  // 3. Laboratorio especial cerrado con «Ya está», sin valor: sin resultado capturado.
-  const especial = await crear(d, estanciaId, "lab_especial", "Ferritina sérica");
+  // 3. Radiografía de control cerrada con «Ya está», sin foto: sin resultado capturado. (El
+  // laboratorio especial ya no se cierra así: pide su resultado desde 0650, u1.)
+  const especial = await crear(d, estanciaId, "rx_control", "Rx de control de cadera");
   sinError(
     await d
       .schema("app")
       .rpc("fn_pendiente_solicitar", { p_pendiente: especial, p_clave: randomUUID() } as never),
-    "solicitar especial",
+    "solicitar rx de control",
   );
   sinError(
     await d.schema("app").rpc("fn_resolver_pendiente", { p_pendiente: especial } as never),
-    "resolver especial",
+    "resolver rx de control",
   );
 
   // 4. «No aplica», con su motivo.
@@ -259,12 +261,12 @@ test("cada completado dice su resultado: Hb en rojo, foto, sin resultado y «Des
   await expect(hb).toContainText("Hb 9.1 g/dL");
   await expect(hb.locator("[data-fuera]")).toContainText("Hb 9.1 g/dL");
 
-  // Curación con foto: miniatura en el renglón.
-  const curacion = lista.getByRole("button", { name: /^Ver: .*Curación/ }).last();
+  // Curación de una serie con foto: un solo renglón con su miniatura (f1: abre la evolución).
+  const curacion = lista.getByRole("button", { name: /^Ver la evolución: .*Curación/ }).last();
   await expect(curacion.locator("[data-miniatura='lista']")).toBeVisible({ timeout: 20_000 });
 
-  // Laboratorio especial cerrado sin valor: lo dice.
-  const especial = lista.getByRole("button", { name: /^Ver: .*Ferritina/ }).last();
+  // Radiografía de control cerrada sin foto: lo dice.
+  const especial = lista.getByRole("button", { name: /^Ver: .*Rx de control de cadera/ }).last();
   await expect(especial.locator("[data-sin-resultado]")).toHaveText(
     "Completado sin resultado capturado",
   );
@@ -284,11 +286,16 @@ test("cada completado dice su resultado: Hb en rojo, foto, sin resultado y «Des
   await expect(detalle.locator("[data-ver-estudios]")).toBeVisible();
   await volverALista(page, f, lista);
 
-  // Detalle de la curación: la foto en grande (URL firmada de vida corta, sin caché).
+  // La curación de la serie: su evolución y la foto en grande (URL firmada de vida corta, sin
+  // caché) en el visor de fotos (f1).
   await curacion.click();
-  const detalleFoto = page.getByRole("dialog").filter({ hasText: "Lo pidió" }).last();
-  await expect(detalleFoto.locator("[data-foto-grande='lista']")).toBeVisible({ timeout: 20_000 });
-  await volverALista(page, f, lista);
+  const evolucion = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+  await evolucion.getByRole("button", { name: "Ver en grande" }).click();
+  const visorFoto = page.locator("dialog[data-visor-fotos][open]");
+  await expect(visorFoto.locator("img[data-foto-visor='lista']")).toBeVisible({ timeout: 20_000 });
+  await visorFoto.getByRole("button", { name: "Cerrar" }).click();
+  await evolucion.getByRole("button", { name: "Cerrar" }).first().click();
+  await expect(evolucion).toBeHidden();
 
   // Detalle del sin resultado: lo dice también.
   await especial.click();
@@ -330,11 +337,14 @@ for (const { nombre, ancho, alto } of [
       await captura(page, `03-detalle-hb-${sufijo}`);
       await volverALista(page, f, lista);
       await lista
-        .getByRole("button", { name: /^Ver: .*Curación/ })
+        .getByRole("button", { name: /^Ver la evolución: .*Curación/ })
         .last()
         .click();
-      const foto = page.getByRole("dialog").filter({ hasText: "Lo pidió" }).last();
-      await expect(foto.locator("[data-foto-grande='lista']")).toBeVisible({ timeout: 20_000 });
+      // f1: la serie con foto abre su evolución (la foto en grande, en el visor de fotos).
+      const foto = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+      await expect(foto.locator("[data-tira-fotos] [data-miniatura='lista']").first()).toBeVisible({
+        timeout: 20_000,
+      });
       await captura(page, `04-detalle-foto-${sufijo}`);
       await page.context().close();
     });

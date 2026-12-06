@@ -1,34 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
-import {
-  Alerta,
-  Aviso,
-  Boton,
-  Campo,
-  clases,
-  Esqueleto,
-  Icono,
-  Modal,
-  Notificacion,
-} from "@/componentes/ui";
+import { useEffect, useState } from "react";
+import { Aviso, Boton, clases, Esqueleto, Icono, Modal } from "@/componentes/ui";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
-import { anularAdjunto, registrarCompartido, urlAdjunto } from "./adjuntos-acciones";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { urlAdjunto } from "./adjuntos-acciones";
+import { nombreNeutro, useAccionesDeArchivo } from "./fotos/acciones-de-archivo";
 
-/**
- * Nombre neutro para descargar o compartir: sin nombre, NSS ni cama del paciente (el archivo
- * puede reenviarse fuera de la plataforma). "estudio-rx-2026-11-29.jpg", "documento-2026-11-29.pdf".
- */
-export function nombreNeutro(
-  a: Pick<Adjunto, "tipo" | "modalidad" | "fecha" | "subido_en" | "mime">,
-): string {
-  const fecha = (a.fecha ?? a.subido_en).slice(0, 10);
-  const ext = a.mime === "application/pdf" ? "pdf" : a.mime === "image/png" ? "png" : "jpg";
-  return a.tipo === "estudio"
-    ? `estudio-${a.modalidad ?? "otro"}-${fecha}.${ext}`
-    : `documento-${fecha}.${ext}`;
-}
+export { nombreNeutro };
 
 const fechaCorta = (iso: string) =>
   new Date(iso.length === 10 ? `${iso}T12:00:00` : iso)
@@ -70,11 +49,6 @@ export function VisorAdjuntos({
   const [archivo, setArchivo] = useState<{ blob: Blob; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [aviso, setAviso] = useState<"compartir" | "descargar" | null>(null);
-  const [anular, setAnular] = useState(false);
-  const [motivo, setMotivo] = useState("");
-  const [nota, setNota] = useState<string | null>(null);
-  const [ocupado, iniciar] = useTransition();
   const [intento, setIntento] = useState(0);
   const id = adjunto?.archivo_id ?? null;
 
@@ -84,7 +58,12 @@ export function VisorAdjuntos({
     let vigente = true;
     let local: string | null = null;
     void (async () => {
-      const r = await urlAdjunto(id);
+      const r = await urlAdjunto(id).catch(
+        siFallaLaAccion(() => ({
+          ok: false as const,
+          error: "No se pudo abrir el archivo. Revisa la conexión y reintenta.",
+        })),
+      );
       if (!vigente) return;
       if (!r.ok) {
         setError(r.error);
@@ -110,63 +89,15 @@ export function VisorAdjuntos({
     };
   }, [id, intento]);
 
-  const nombre = adjunto ? nombreNeutro(adjunto) : "";
-  const puedeCompartir =
-    typeof navigator !== "undefined" &&
-    "canShare" in navigator &&
-    archivo !== null &&
-    navigator.canShare({ files: [new File([archivo.blob], nombre, { type: archivo.blob.type })] });
-
-  function continuar() {
-    const tipo = aviso;
-    setAviso(null);
-    if (!adjunto || !archivo) return;
-    if (tipo === "compartir") {
-      // El registro sale primero (queda aunque se cancele el menú); el menú se abre en el mismo
-      // toque para no perder el permiso del gesto.
-      const registro = registrarCompartido(adjunto.archivo_id);
-      const file = new File([archivo.blob], nombre, { type: archivo.blob.type });
-      void navigator.share({ files: [file] }).catch(() => undefined);
-      void registro.then((r) => {
-        if (!r.ok) setNota(r.error);
-      });
-      return;
-    }
-    iniciar(async () => {
-      // Descargar: una URL nueva marcada como exportación (queda registrada).
-      const r = await urlAdjunto(adjunto.archivo_id, true);
-      if (!r.ok) {
-        setNota(r.error);
-        return;
-      }
-      const resp = await fetch(r.valor.url, { cache: "no-store" }).catch(() => null);
-      const blob = resp?.ok ? await resp.blob() : archivo.blob;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = nombre;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setNota(`Descargado: ${nombre}`);
-    });
-  }
-
-  function confirmarAnular() {
-    if (!adjunto) return;
-    iniciar(async () => {
-      const r = await anularAdjunto(adjunto.archivo_id, motivo);
-      if (!r.ok) {
-        setNota(r.error);
-        return;
-      }
-      setAnular(false);
-      setMotivo("");
-      alAnular?.(adjunto);
+  const acciones = useAccionesDeArchivo({
+    adjunto,
+    blob: archivo?.blob ?? null,
+    esJefe,
+    alAnulado: (a) => {
+      alAnular?.(a);
       alCerrar();
-    });
-  }
+    },
+  });
 
   const esPdf = adjunto?.mime === "application/pdf";
   const anterior = indice > 0 ? adjuntos[indice - 1] : null;
@@ -174,7 +105,7 @@ export function VisorAdjuntos({
   return (
     <>
       <Modal
-        abierto={adjunto !== null && !anular}
+        abierto={adjunto !== null && !acciones.anulando}
         alCerrar={alCerrar}
         titulo={adjunto ? textoAdjunto(adjunto) : ""}
         descripcion={
@@ -190,23 +121,7 @@ export function VisorAdjuntos({
             : undefined
         }
         tamano="grande"
-        acciones={
-          <>
-            <Boton
-              icono={puedeCompartir ? "compartir" : "documento"}
-              disabled={!archivo}
-              onClick={() => setAviso(puedeCompartir ? "compartir" : "descargar")}
-              cargando={ocupado}
-            >
-              {puedeCompartir ? "Compartir" : "Descargar"}
-            </Boton>
-            {esJefe ? (
-              <Boton variante="peligro-tintado" onClick={() => setAnular(true)}>
-                Anular…
-              </Boton>
-            ) : null}
-          </>
-        }
+        acciones={acciones.botones}
       >
         <div className="flex flex-col gap-2">
           {error ? (
@@ -299,68 +214,7 @@ export function VisorAdjuntos({
         </div>
       </Modal>
 
-      <Alerta
-        abierto={aviso !== null}
-        alCerrar={() => setAviso(null)}
-        icono="escudo"
-        tonoIcono="naranja"
-        titulo="Datos sensibles de un paciente"
-        mensaje="Este archivo contiene información clínica. Quien lo comparte o lo descarga es responsable de su uso. Queda registrado."
-        acciones={[{ etiqueta: "Continuar", alElegir: continuar }]}
-      />
-
-      <Modal
-        abierto={anular}
-        alCerrar={() => setAnular(false)}
-        titulo="Anular adjunto"
-        descripcion="Deja de verse para el equipo y libera espacio. Es definitivo y queda registrado."
-        tamano="chico"
-        acciones={
-          <>
-            <Boton
-              variante="peligro"
-              onClick={confirmarAnular}
-              cargando={ocupado}
-              disabled={!motivo.trim()}
-            >
-              Anular
-            </Boton>
-            <Boton variante="gris" onClick={() => setAnular(false)}>
-              Cancelar
-            </Boton>
-          </>
-        }
-      >
-        <Campo
-          variante="area"
-          etiqueta="Motivo"
-          rows={2}
-          placeholder="Ej. Foto de otro paciente"
-          value={motivo}
-          onChange={(e) => setMotivo(e.target.value)}
-          maxLength={300}
-        />
-      </Modal>
-
-      {nota !== null
-        ? (() => {
-            // Con el visor abierto el resto de la página está inerte: el aviso va dentro del
-            // <dialog> abierto para verse y poder cerrarse.
-            const n = (
-              <Notificacion
-                visible
-                alCerrar={() => setNota(null)}
-                titulo={nota}
-                icono="documento"
-                tono="acento"
-                duracion={3200}
-              />
-            );
-            const destino =
-              typeof document !== "undefined" ? document.querySelector("dialog[open]") : null;
-            return destino ? createPortal(n, destino) : n;
-          })()
-        : null}
+      {acciones.capas}
     </>
   );
 }

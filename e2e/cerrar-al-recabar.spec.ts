@@ -283,7 +283,6 @@ const YA_ESTA: { tipo: string; descripcion?: string; boton?: string }[] = [
   { tipo: "rx_lesion" },
   { tipo: "rx_torax" },
   { tipo: "rx_control", descripcion: "Radiografía de control de cadera" },
-  { tipo: "lab_especial", descripcion: "Ferritina" },
   { tipo: "ecg" },
   { tipo: "estudio_gabinete", descripcion: "Ecocardiograma" },
   { tipo: "interconsulta", descripcion: "Cardiología" },
@@ -309,6 +308,19 @@ test.describe("se cierran con «Ya está»", () => {
       await page.waitForTimeout(9_000);
       await expect(mio.locator("[data-hacer]")).toHaveCount(0);
     });
+
+  // u1 (0650; Ángel, 6 dic): «Sí, laboratorio especial debe pedir resultado».
+  test("lab_especial: «Capturar resultado» con lo que dice el reporte", async ({ browser }) => {
+    const c = await caso("lab_especial", { descripcion: "Ferritina" });
+    const page = await entrar(browser, c);
+    const mio = await abrirDesdeElModo(page, "Capturar resultado");
+    const hoja = page.getByRole("dialog");
+    await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
+    await hoja.getByLabel("Resultado").fill("Ferritina 480 ng/mL");
+    await hoja.locator("[data-cerrar-especial]").click();
+    await expect(hoja).toBeHidden({ timeout: 20_000 });
+    await seCerro(page, mio, c, "Ferritina");
+  });
 
   test("transfundir: «Ya se transfundió»", async ({ browser }) => {
     const c = await caso("transfundir");

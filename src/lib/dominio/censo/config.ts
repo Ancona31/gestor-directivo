@@ -181,7 +181,7 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   ],
   tratante_modo: "quien_ingresa",
   anular_ingreso_min: 15,
-  adjuntos_max_por_estancia: 30,
+  adjuntos_max_por_estancia: 150,
   adjuntos_mb_por_estancia: 60,
   unidades_destino: [],
   alerta_pendiente_horas: 72,

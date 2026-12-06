@@ -9,6 +9,7 @@ import {
   corregirLaboratorio,
   ErrorCenso,
   leerAdjuntos,
+  leerEvolucionDeFotos,
   leerFotosDePendientes,
   leerHistorialPendientes,
   leerLaboratoriosPersonalizados,
@@ -32,6 +33,7 @@ import {
   prepararSubidaAdjunto,
   type EntradaAdjunto,
 } from "@/lib/servidor/adjuntos";
+import type { EvolucionDeFotos } from "@/lib/dominio/evolucion-fotos";
 import type { Resultado } from "./acciones";
 import { diagnosticarAdjunto, type PasoAdjunto } from "./errores-adjuntos";
 
@@ -206,6 +208,13 @@ export async function leerFotosDePendientesAccion(
   estanciaId: string,
 ): Promise<Resultado<FotosDePendiente[]>> {
   return conSesion((c) => leerFotosDePendientes(c, estanciaId));
+}
+
+/** Evolución de las fotos de las series del paciente (0660): días, huecos y fotos. */
+export async function leerEvolucionDeFotosAccion(
+  estanciaId: string,
+): Promise<Resultado<EvolucionDeFotos>> {
+  return conSesion((c) => leerEvolucionDeFotos(c, estanciaId));
 }
 
 /** Historial de pendientes de la ficha: protocolo siempre visible y "Otros" ya cerrados. */
