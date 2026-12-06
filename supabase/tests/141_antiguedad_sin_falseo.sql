@@ -33,7 +33,7 @@ $$;
 -- Un pendiente "viejo" agregado a mano por alguien (lo inserta el dueño con creado_en en el pasado).
 create or replace function pg_temp.viejo(estancia uuid, t public.tipo_pendiente, texto text, hace interval, por uuid)
 returns uuid language sql as $$
-  -- 0606: lo escrito a mano lleva `escrito` (el origen real); los de la lista de «Agregar pendiente».
+  -- 0631: lo escrito a mano lleva `escrito` (el origen real); los de la lista de «Agregar pendiente».
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, creado_en, creado_por,
                                  actualizado_en, del_jefe, datos)
   select e.unidad_id, e.servicio_id, e.id, t,
@@ -273,7 +273,7 @@ end $$;
 do $$
 declare r jsonb; x public.pendientes;
 begin
-  -- Escrito a mano en «Agregar pendiente» (0606: el origen real, `datos.escrito`, no el tipo).
+  -- Escrito a mano en «Agregar pendiente» (0631: el origen real, `datos.escrito`, no el tipo).
   x := app.fn_crear_pendiente(pg_temp.k('p2'), 'otro', 'Pedir silla de ruedas', '{"escrito": true}');
   perform pg_temp.guardar('silla', x.id);
   assert x.nacio_en = now();
@@ -310,7 +310,7 @@ begin
                                  (pg_temp.abierto(pg_temp.k('p2'), 'ecg')).id, 'no_se_pidio')) like '42501:%';
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)',
                                  (pg_temp.abierto(pg_temp.k('p1'), 'actualizar_labs')).id, 'no_se_pidio')) like '42501:%';
-  -- (0606: la Hb posquirúrgica, solo en un operado; el rápido de antes sin «escrito» nace solo.)
+  -- (0631: la Hb posquirúrgica, solo en un operado; el rápido de antes sin «escrito» nace solo.)
   assert pg_temp.error_de(format('select app.fn_crear_pendiente(%L, %L)', pg_temp.k('p2'), 'hb_posquirurgica'))
     like '22023:%';
   x := app.fn_crear_pendiente(pg_temp.k('p2'), 'rx_control');

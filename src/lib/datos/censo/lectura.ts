@@ -92,7 +92,7 @@ export interface PacienteDelCenso extends FilaCenso {
   avisosProgramacion: string[];
   /**
    * Analíticas fuera de rango que AVISAN y no bloquean, con su número
-   * y su umbral: «Plaquetas 132 mil, menor de 150 mil» (app.protocolo_juicio, 0606).
+   * y su umbral: «Plaquetas 132 mil, menor de 150 mil» (app.protocolo_juicio, 0631).
    */
   avisosProtocolo: string[];
   /**

@@ -268,7 +268,7 @@ for (const telefono of [true, false]) {
   }) => {
     const e = await escenario();
     // Varios pendientes más en b: el prioritario queda abajo en su ficha.
-    // (Sin «Hb posquirúrgica»: b no está operado y desde 0606 no le nace; un cuarto, «ECG».)
+    // (Sin «Hb posquirúrgica»: b no está operado y desde 0631 no le nace; un cuarto, «ECG».)
     for (const t of ["actualizar_labs", "rx_control", "curacion", "ecg"]) await e.b.crear(t);
     const ctx = await contexto(browser, telefono);
     const page = await entrarJefe(ctx, e.j);

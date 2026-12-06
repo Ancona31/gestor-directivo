@@ -15,7 +15,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// r1 (0606, fallas de fondo del 6 dic):
+// r1 (0631, fallas de fondo del 6 dic):
 //  · «Completar protocolo» decía «no le falta nada» con la VPA cerrada sin resultado. Un solo juez
 //    (la base): la página dice el motivo con su número y su acceso directo. Lo anormal (plaquetas
 //    bajas) avisa con su número y su umbral y no bloquea la programación.
@@ -186,7 +186,7 @@ test("/protocolo con la VPA cerrada sin resultado: la pide (y la base la reabre)
 }) => {
   const j = await sembrarJefatura();
   const p = await conProtocolo(j, "Paciente Prueba Vpa Cerrada", { vpa: false });
-  // Como quedaron algunos en staging antes de 0606: la VPA cancelada sin capturarla.
+  // Como quedaron algunos en staging antes de 0631: la VPA cancelada sin capturarla.
   const vpa = abiertoDe(p.estanciaId, "vpa");
   expect(vpa).not.toBe("");
   psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(), cierre_decision = 'no_aplica',

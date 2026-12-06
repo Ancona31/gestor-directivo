@@ -112,7 +112,7 @@ export async function cerrarPendienteAccion(
 }
 
 /**
- * «No aplica» con motivo (0606): lo nacido por regla, cualquiera del servicio que completa; lo
+ * «No aplica» con motivo (0631): lo nacido por regla, cualquiera del servicio que completa; lo
  * escrito a mano, quien lo escribió (10 min) o el jefe. La base decide y guarda quién y por qué.
  */
 export async function noAplicaPendienteAccion(

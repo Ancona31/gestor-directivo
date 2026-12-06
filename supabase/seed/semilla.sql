@@ -473,7 +473,7 @@ begin
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(7), 'curacion');
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(10), 'donadores');
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(20), 'rx_control');
-  -- «Actualizar laboratorios» detiene el protocolo (0606: un solo juez): va en uno que aún lo completa.
+  -- «Actualizar laboratorios» detiene el protocolo (0631: un solo juez): va en uno que aún lo completa.
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(19), 'actualizar_labs');
 
 

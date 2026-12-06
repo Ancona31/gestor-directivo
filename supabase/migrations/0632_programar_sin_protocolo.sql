@@ -1,4 +1,4 @@
--- 0607 · Camino 2: «Programar sin protocolo / de urgencia», la ÚNICA salida de lo que detiene el
+-- 0632 · Camino 2: «Programar sin protocolo / de urgencia», la ÚNICA salida de lo que detiene el
 -- camino normal (falta o vence algo del protocolo, VPO/VPA «no apto», paciente grave).
 -- Origen: docs/especificacion/origen/fallas-de-fondo-6-dic.md, decisión 3. Ángel: «debe de haber
 -- una forma de programar sin protocolo completo, en casos excepcionales, evidentemente con un aviso
@@ -56,7 +56,7 @@ create table public.protocolo_excepciones (
   check (deshecha_en is null or terminada_en is null)
 );
 comment on table public.protocolo_excepciones is
-  'Camino 2 (0607): programar sin protocolo completo. Quién, cuándo, motivo y qué faltaba. Vigente = sin deshacer ni terminar; termina sola al completarse el protocolo.';
+  'Camino 2 (0632): programar sin protocolo completo. Quién, cuándo, motivo y qué faltaba. Vigente = sin deshacer ni terminar; termina sola al completarse el protocolo.';
 create unique index protocolo_excepciones_vigente on public.protocolo_excepciones (servicio_id, estancia_id)
   where deshecha_en is null and terminada_en is null;
 create unique index protocolo_excepciones_clave on public.protocolo_excepciones (servicio_id, clave_idempotencia)
@@ -170,7 +170,7 @@ begin
                  else '{}'::jsonb end;
 end $$;
 comment on function app.protocolo_juicio(public.estancias, jsonb) is
-  'El juez del protocolo (0606, 0607): listo ⇔ sin motivos (lo que falta, «no apto», grave, laboratorios por recabar, lo que detiene a «Programar»). Las analíticas fuera de rango van en avisos. Con la excepción vigente (camino 2), lo que falta va en sin_protocolo_completo y no detiene.';
+  'El juez del protocolo (0631, 0632): listo ⇔ sin motivos (lo que falta, «no apto», grave, laboratorios por recabar, lo que detiene a «Programar»). Las analíticas fuera de rango van en avisos. Con la excepción vigente (camino 2), lo que falta va en sin_protocolo_completo y no detiene.';
 
 create or replace function app.protocolo_de(e public.estancias, p_semaforo jsonb, p_labs_abiertos text[])
 returns jsonb
@@ -178,7 +178,7 @@ language plpgsql stable set search_path = pg_catalog, public, pg_temp as $$
 declare
   d jsonb := app.protocolo_detalle(e, p_semaforo, p_labs_abiertos);
 begin
-  -- Camino 2 (0607): con la excepción vigente, lo que falta no detiene a «Programar» (sí el estado).
+  -- Camino 2 (0632): con la excepción vigente, lo que falta no detiene a «Programar» (sí el estado).
   if e.requiere_protocolo and jsonb_array_length(app.protocolo_faltas_de(d)) > 0
      and app.protocolo_excepcion_vigente(e) is not null then
     d := (select coalesce(jsonb_agg(m order by o), '[]'::jsonb)
@@ -217,11 +217,11 @@ declare
   d text := pg_get_functiondef('app.recalcular_estado(uuid)'::regprocedure);
   viejo text := $v$  perform app.protocolo_vpa_abierta(e.id);$v$;
   nuevo text := $v$  perform app.protocolo_vpa_abierta(e.id);
-  -- 0607: el camino 2 termina solo cuando ya no falta nada.
+  -- 0632: el camino 2 termina solo cuando ya no falta nada.
   perform app.protocolo_excepcion_terminar(e.id);$v$;
 begin
   if position(viejo in d) = 0 then
-    raise exception '0607: app.recalcular_estado cambió; revisa el parche';
+    raise exception '0632: app.recalcular_estado cambió; revisa el parche';
   end if;
   execute replace(d, viejo, nuevo);
 end $$;

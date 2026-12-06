@@ -96,7 +96,7 @@ select app.declarar_personal('00000000-0000-0000-0000-0000000605c1');
 -- ── A. Los 10 tipos de la lista: dos abiertos de cada uno conviven ─────────────
 do $$
 declare
-  -- Operado (0606: la Hb posquirúrgica solo en un operado).
+  -- Operado (0631: la Hb posquirúrgica solo en un operado).
   e uuid := pg_temp.guardar('e', pg_temp.ingresar('Varios', '6050000001', '101', 'posquirurgico'));
   t text;
   datos jsonb;

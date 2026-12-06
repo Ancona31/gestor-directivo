@@ -5,7 +5,7 @@
  *  - Ya no hay rápidos: se escribe el pendiente y se elige su «Tipo» de la lista completa
  *    (`CATEGORIAS_ESCRITAS`). Cada tipo se ofrece siempre; si no se puede pedir, se ve apagado con
  *    el porqué (`porQueNoSePide`): con «Se repite», la serie no lo admite.
- *  - La Hb posquirúrgica solo en un operado (0606): sin cirugía realizada ni ingreso posquirúrgico,
+ *  - La Hb posquirúrgica solo en un operado (0631): sin cirugía realizada ni ingreso posquirúrgico,
  *    apagada con «No está operado» (la base tampoco la deja nacer).
  *  - Varios abiertos del mismo tipo para el mismo paciente valen (q1, Ángel 6-dic: «tiene que haber
  *    varios… ese más bien es un defecto»): una segunda curación o transfusión no se apaga.
@@ -14,7 +14,7 @@
 import { CATEGORIAS_ESCRITAS, type CategoriaEscrita } from "./pedido";
 import type { TipoPendiente } from "./tipos";
 
-/** Por qué la Hb posquirúrgica no se pide (0606; la base dice lo mismo con el código no_operado). */
+/** Por qué la Hb posquirúrgica no se pide (0631; la base dice lo mismo con el código no_operado). */
 export const NO_OPERADO = "No está operado";
 
 /** Lo que la serie nueva deja pedir («Se repite»): encendida y qué tipos admite. */

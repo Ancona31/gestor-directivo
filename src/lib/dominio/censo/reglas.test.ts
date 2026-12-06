@@ -147,7 +147,7 @@ describe("estado efectivo y tiempo en estado", () => {
     );
     expect(estadoEfectivo("en_evolucion", null, ahora)).toBe("en_evolucion");
   });
-  it("con el juicio del protocolo (0606), «Listo para programar» ⇔ sin motivos, en los dos sentidos", () => {
+  it("con el juicio del protocolo (0631), «Listo para programar» ⇔ sin motivos, en los dos sentidos", () => {
     const listo = { listo: true, requiere: true };
     const falta = { listo: false, requiere: true };
     const verde = { color: "verde" };

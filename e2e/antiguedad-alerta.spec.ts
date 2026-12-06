@@ -56,7 +56,7 @@ async function escenario(nombre: string): Promise<Escenario> {
   const residente = await idDe(j.servicioId, j.residente);
   const viejo = "Interconsulta a Cardiología";
   // Como si se hubiera pedido hace 4 días (la base pone el nacimiento = creado_en). Escrito a
-  // mano («escrito», como lo deja «Agregar pendiente»; 0606: anular depende del origen real).
+  // mano («escrito», como lo deja «Agregar pendiente»; 0631: anular depende del origen real).
   const viejoId =
     psql(`insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen,
                                                         datos, creado_en, actualizado_en, creado_por)
@@ -158,7 +158,7 @@ test.describe("residente", () => {
     await expect(renglon).toContainText("hace 4 días");
     await expect(renglon.locator("[data-alerta]")).toHaveText("hace 4 días");
     // El residente no lo anula: ya pasaron sus 10 minutos (no se le ofrece). Lo escribió él: sí
-    // puede decir «No aplica» con motivo (0606).
+    // puede decir «No aplica» con motivo (0631).
     await f.getByRole("button", { name: `Opciones: ${e.viejo}` }).click();
     const opciones = page.getByRole("dialog", { name: e.viejo });
     await expect(opciones.getByRole("button", { name: "No aplica", exact: true })).toBeVisible();

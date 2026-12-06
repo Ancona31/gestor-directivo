@@ -200,8 +200,8 @@ test.describe("se cierran capturando laboratorios", () => {
     );
   });
 
-  test("Hb posquirúrgica de urgencias sin operar: no nace (0606, «No está operado»)", async () => {
-    // Antes nacía en cualquier paciente; desde 0606 solo en un operado (cirugía realizada o
+  test("Hb posquirúrgica de urgencias sin operar: no nace (0631, «No está operado»)", async () => {
+    // Antes nacía en cualquier paciente; desde 0631 solo en un operado (cirugía realizada o
     // ingreso posquirúrgico). La base la rechaza con el mismo porqué que muestra la lista.
     await expect(caso("hb_posquirurgica")).rejects.toThrow(/No está operado/);
   });

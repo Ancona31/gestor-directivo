@@ -120,7 +120,7 @@ export function EmbudoProtocolo({
   config: ConfigCenso;
   espacio: string;
   /**
-   * Lo que la base dice que le falta y este embudo no captura ni predice (0606: lo que detiene a
+   * Lo que la base dice que le falta y este embudo no captura ni predice (0631: lo que detiene a
    * «Programar», el estado, «Actualizar laboratorios» sin toma aquí). Con algo aquí, el resumen
    * nunca dice «Tiene protocolo completo».
    */
@@ -590,7 +590,7 @@ export function EmbudoProtocolo({
       }
       default: {
         const ed = (x: string) => () => enviar({ tipo: "editar", paso: x });
-        // Un solo juez (0606): lo que el semáforo predice y lo que la base dice fuera del embudo.
+        // Un solo juez (0631): lo que el semáforo predice y lo que la base dice fuera del embudo.
         // Las analíticas fuera de rango avisan, no faltan (Ángel, 6 dic).
         const faltan = [...sem.motivos.filter((m) => !esAvisoDelProtocolo(m.clave)), ...otros];
         const avisos = sem.motivos.filter((m) => esAvisoDelProtocolo(m.clave));

@@ -581,7 +581,7 @@ export async function detenerProgramarAccion(
 }
 
 /**
- * Camino 2 (0607): programar sin protocolo completo. Jefe y médicos de base (la base lo comprueba
+ * Camino 2 (0632): programar sin protocolo completo. Jefe y médicos de base (la base lo comprueba
  * desde la sesión); motivo obligatorio («Otro» con texto). Idempotente por clave.
  */
 export async function programarSinProtocoloAccion(

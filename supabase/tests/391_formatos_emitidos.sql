@@ -250,7 +250,7 @@ declare
   d jsonb;
 begin
   -- Un pendiente de laboratorio (lo pide el residente para su paciente). (Antes una Hb
-  -- posquirúrgica; 0606: esa solo en un operado, y este no lo está.)
+  -- posquirúrgica; 0631: esa solo en un operado, y este no lo está.)
   p := (app.fn_crear_pendiente(e, 'lab_especial', 'Biometría hemática')).id;
   h := app.fn_emitir_formato(e, 'estudios',
          '{"laboratorio": {"estudios": ["Biometría hemática", "Química sanguínea"], "prioridad": "urgente"}}', p, clave);
