@@ -161,7 +161,10 @@ test("el jefe marca desde la ficha → aviso a todos con «Enterado» → «Voy 
   await bandera.click();
   const hojaMarcar = page.getByRole("dialog", { name: "Marcar como prioritario" });
   await expect(hojaMarcar).toBeVisible();
-  await expect(hojaMarcar.getByRole("radio", { name: "A quien lo tome" })).toBeVisible();
+  // «Para» en su renglón (z1): «A quien lo tome» por omisión, a la derecha.
+  await expect(hojaMarcar.locator('[data-renglon="para"] [data-valor]')).toHaveText(
+    "A quien lo tome",
+  );
   await hojaMarcar.getByLabel("Nota (opcional)").fill("antes del pase");
   await hojaMarcar.getByRole("button", { name: "Marcar prioritario" }).click();
   await expect(page.getByText(/Tienes 1 prioritario abierto/)).toBeVisible();

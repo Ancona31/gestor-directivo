@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { clases } from "@/componentes/ui";
-import { nombreCorto, residenteCorto, type PedidoPendiente } from "@/lib/dominio/censo";
+import {
+  nombreCorto,
+  residenteCorto,
+  residentesDeLaLista,
+  type PedidoPendiente,
+} from "@/lib/dominio/censo";
 import {
   pedirPendienteAccion,
   prepararPedidoAccion,
@@ -10,6 +15,12 @@ import {
   type ResidenteParaPedir,
 } from "./acciones-pedir";
 import { usePiso } from "./contexto";
+import {
+  AccionDeLista,
+  ListaDeOpciones,
+  RenglonElegir,
+  type RenglonAbierto,
+} from "./AjustesDelPendiente";
 
 /**
  * «Agregar pendiente» del médico de base (0352; entrevista del 2 dic, punto 17). El diálogo es el
@@ -147,6 +158,72 @@ export function ParaResidente({
           </button>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * «Para» de «Agregar pendiente» (z1, lista de ajustes): el renglón con el residente elegido a la
+ * derecha; al tocarlo se abre en el sitio la lista (primero la guardia de ahora, marcada «de
+ * guardia», y «Otros residentes · N»). Elegir cierra la lista. Sin residentes, no aparece.
+ */
+export function RenglonPara({
+  residentes,
+  para,
+  alElegir,
+  renglones,
+  deshabilitado,
+  textoNadie = "Nadie en especial",
+}: {
+  residentes: readonly ResidenteParaPedir[];
+  para: string | null;
+  alElegir: (id: string | null) => void;
+  renglones: RenglonAbierto;
+  deshabilitado?: boolean;
+  textoNadie?: string;
+}) {
+  const [todos, setTodos] = useState(false);
+  if (residentes.length === 0) return null;
+  const { visibles, otros } = residentesDeLaLista(residentes, para, todos);
+  const elegido = residentes.find((r) => r.id === para) ?? null;
+  const NADIE = "";
+  return (
+    <div data-para-residente="">
+      <RenglonElegir
+        clave="para"
+        etiqueta="Para"
+        valor={elegido ? residenteCorto(elegido) : textoNadie}
+        resaltado={Boolean(elegido)}
+        renglones={renglones}
+        deshabilitado={deshabilitado}
+      >
+        <ListaDeOpciones
+          etiqueta="Asignar a un residente"
+          elegida={para ?? NADIE}
+          deshabilitado={deshabilitado}
+          alElegir={(v) => {
+            alElegir(v === NADIE ? null : v);
+            renglones.cerrar();
+          }}
+          opciones={[
+            { valor: NADIE, titulo: textoNadie },
+            ...visibles.map((r) => ({
+              valor: r.id,
+              titulo: residenteCorto(r),
+              marca: r.deGuardia ? "de guardia" : undefined,
+              tituloNativo: [r.nombre, r.guardia ? `Guardia ${r.guardia}` : null]
+                .filter(Boolean)
+                .join(" · "),
+            })),
+          ]}
+        >
+          {otros > 0 ? (
+            <AccionDeLista onClick={() => setTodos(true)} data-otros-residentes="">
+              Otros residentes · {otros}
+            </AccionDeLista>
+          ) : null}
+        </ListaDeOpciones>
+      </RenglonElegir>
     </div>
   );
 }

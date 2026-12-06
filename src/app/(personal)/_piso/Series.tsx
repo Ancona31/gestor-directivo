@@ -25,7 +25,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Boton, clases, Icono, Interruptor, Lista, Modal } from "@/componentes/ui";
+import { Boton, clases, Icono, Lista, Modal, Stepper } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import type { Adjunto, PedidoPendiente, TipoPendiente } from "@/lib/dominio/censo";
 import {
@@ -54,6 +54,12 @@ import {
   seriesDelPisoAccion,
 } from "./acciones-series";
 import { usePiso } from "./contexto";
+import {
+  ListaDeOpciones,
+  RenglonElegir,
+  RenglonInterruptor,
+  type RenglonAbierto,
+} from "./AjustesDelPendiente";
 import { fechaCorta, hora } from "./formato";
 import { transporteDeSiempre } from "./useEnVivo";
 
@@ -174,124 +180,154 @@ function mananaLocal(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** El interruptor «Se repite» y, encendido, sus opciones (todo de un toque). */
-export function OpcionesSeRepite({
+/** «Hasta cuándo» en su renglón: «Hasta el alta», «3 veces», «Hasta el 12 dic». */
+function valorHasta(o: OpcionesSerie): string {
+  const t = textoHasta({
+    hasta: o.hasta,
+    veces: o.veces ?? null,
+    hasta_fecha: o.hastaFecha ?? null,
+  });
+  if (o.hasta === "fecha" && !o.hastaFecha) return "Hasta una fecha";
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/**
+ * «Se repite» en el grupo de renglones de «Agregar pendiente» (z1, lista de ajustes): el interruptor
+ * y, encendido, «Cada cuánto» y «Hasta cuándo» (cada uno se abre en el sitio) y «Foto en cada
+ * vuelta». Las reglas son las de 0599; solo cambió cómo se ven. Va DENTRO de un `GrupoAjustes`; la
+ * nota de ayuda y lo que falta van debajo del grupo, con `PieSeRepite`.
+ */
+export function RenglonesSeRepite({
   serie,
+  renglones,
   deshabilitado,
 }: {
   serie: ReturnType<typeof useSerieNueva>;
+  renglones: RenglonAbierto;
   deshabilitado?: boolean;
 }) {
   const o = serie.opciones;
   const cambiar = (c: Partial<OpcionesSerie>) => serie.setOpciones({ ...o, ...c });
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-superficie px-3.5 py-3" data-se-repite="">
-      <Interruptor
+    <>
+      <RenglonInterruptor
         etiqueta="Se repite"
-        descripcion={serie.activa ? undefined : "Curación diaria, glucemia cada turno…"}
         checked={serie.activa}
         disabled={deshabilitado}
-        onChange={(e) => serie.setActiva(e.currentTarget.checked)}
+        onChange={(e) => {
+          serie.setActiva(e.currentTarget.checked);
+          if (renglones.abierto === "cada" || renglones.abierto === "hasta") renglones.cerrar();
+        }}
         data-interruptor-se-repite=""
       />
       {serie.activa ? (
         <>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Cada cuánto">
-            {FRECUENCIAS.map((f) => (
-              <Pastilla
-                key={f}
-                activo={o.frecuencia === f}
-                deshabilitado={deshabilitado}
-                onClick={() => cambiar({ frecuencia: f })}
-                data-frecuencia={f}
-              >
-                {ETIQUETA_FRECUENCIA[f]}
-              </Pastilla>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Hasta cuándo">
-            {HASTA.map((h) => (
-              <Pastilla
-                key={h.valor}
-                activo={o.hasta === h.valor}
-                deshabilitado={deshabilitado}
-                onClick={() =>
-                  cambiar({
-                    hasta: h.valor,
-                    veces: h.valor === "veces" ? (o.veces ?? 3) : o.veces,
-                    hastaFecha:
-                      h.valor === "fecha" ? (o.hastaFecha ?? mananaLocal()) : o.hastaFecha,
-                  })
-                }
-                data-hasta={h.valor}
-              >
-                {h.texto}
-              </Pastilla>
-            ))}
-          </div>
-          {o.hasta === "veces" ? (
-            <div className="flex items-center gap-3 px-1">
-              <button
-                type="button"
-                aria-label="Una vez menos"
-                disabled={deshabilitado || (o.veces ?? 1) <= 1}
-                onClick={() => cambiar({ veces: Math.max(1, (o.veces ?? 1) - 1) })}
-                className="boton-resorte inline-flex size-9 items-center justify-center rounded-full bg-relleno text-texto disabled:opacity-40"
-              >
-                −
-              </button>
-              <span
-                className="min-w-16 text-center text-subencabezado font-semibold"
-                data-veces={o.veces ?? 1}
-              >
-                {o.veces === 1 ? "1 vez" : `${o.veces ?? 1} veces`}
-              </span>
-              <button
-                type="button"
-                aria-label="Una vez más"
-                disabled={deshabilitado || (o.veces ?? 1) >= 60}
-                onClick={() => cambiar({ veces: Math.min(60, (o.veces ?? 1) + 1) })}
-                className="boton-resorte inline-flex size-9 items-center justify-center rounded-full bg-relleno text-texto disabled:opacity-40"
-              >
-                +
-              </button>
-            </div>
-          ) : null}
-          {o.hasta === "fecha" ? (
-            <label className="flex items-center gap-3 px-1 text-subencabezado text-texto">
-              Termina el
-              <input
-                type="date"
-                value={o.hastaFecha ?? ""}
-                disabled={deshabilitado}
-                onChange={(e) => cambiar({ hastaFecha: e.target.value || null })}
-                className="h-9 rounded-lg bg-relleno px-2 text-subencabezado text-texto"
-                data-hasta-fecha=""
-              />
-            </label>
-          ) : null}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={o.exigeFoto}
-            disabled={deshabilitado}
-            onClick={() => cambiar({ exigeFoto: !o.exigeFoto })}
-            data-pide-foto-serie=""
-            className={clases(
-              "boton-resorte inline-flex h-9 items-center gap-1.5 self-start rounded-full px-3.5 text-subencabezado disabled:opacity-50",
-              o.exigeFoto ? "bg-acento-suave font-semibold text-acento" : "bg-relleno text-texto",
-            )}
+          <RenglonElegir
+            clave="cada"
+            etiqueta="Cada cuánto"
+            valor={ETIQUETA_FRECUENCIA[o.frecuencia]}
+            resaltado
+            renglones={renglones}
+            deshabilitado={deshabilitado}
           >
-            <Icono nombre="camara" tamano={15} grosor={2.2} />
-            Pide foto en cada vuelta
-          </button>
-          <p className="px-1 text-pie text-texto-secundario">
-            {o.exigeFoto
-              ? "Curación, transfusión o un pendiente escrito: no se marca hecha sin su foto."
-              : "Si no se hace en su periodo, queda como no realizada y sale la siguiente."}
-          </p>
-          {serie.falta ? <p className="px-1 text-pie text-rojo">{serie.falta}</p> : null}
+            <ListaDeOpciones
+              etiqueta="Cada cuánto"
+              elegida={o.frecuencia}
+              deshabilitado={deshabilitado}
+              alElegir={(f) => {
+                cambiar({ frecuencia: f as FrecuenciaSerie });
+                renglones.cerrar();
+              }}
+              opciones={FRECUENCIAS.map((f) => ({
+                valor: f,
+                titulo: ETIQUETA_FRECUENCIA[f],
+                datos: { "data-frecuencia": f },
+              }))}
+            />
+          </RenglonElegir>
+          <RenglonElegir
+            clave="hasta"
+            etiqueta="Hasta cuándo"
+            valor={valorHasta(o)}
+            resaltado
+            renglones={renglones}
+            deshabilitado={deshabilitado}
+          >
+            <ListaDeOpciones
+              etiqueta="Hasta cuándo"
+              elegida={o.hasta}
+              deshabilitado={deshabilitado}
+              alElegir={(v) => {
+                const h = v as HastaSerie;
+                cambiar({
+                  hasta: h,
+                  veces: h === "veces" ? (o.veces ?? 3) : o.veces,
+                  hastaFecha: h === "fecha" ? (o.hastaFecha ?? mananaLocal()) : o.hastaFecha,
+                });
+                // «Hasta el alta» cierra; «Unas veces» y «Hasta una fecha» piden algo más aquí.
+                if (h === "alta") renglones.cerrar();
+              }}
+              opciones={HASTA.map((h) => ({
+                valor: h.valor,
+                titulo: h.texto,
+                datos: { "data-hasta": h.valor },
+              }))}
+            >
+              {o.hasta === "veces" ? (
+                <div className="flex min-h-toque items-center justify-between gap-3 py-1.5 pr-4 pl-8">
+                  <span className="text-cuerpo text-texto">¿Cuántas?</span>
+                  <Stepper
+                    etiqueta="veces"
+                    valor={o.veces ?? 1}
+                    minimo={1}
+                    maximo={60}
+                    alCambiar={(v) => cambiar({ veces: v })}
+                    formato={(v) => (v === 1 ? "1 vez" : `${v} veces`)}
+                  />
+                </div>
+              ) : null}
+              {o.hasta === "fecha" ? (
+                <label className="flex min-h-toque items-center justify-between gap-3 py-1.5 pr-4 pl-8">
+                  <span className="text-cuerpo text-texto">Termina el</span>
+                  <input
+                    type="date"
+                    value={o.hastaFecha ?? ""}
+                    disabled={deshabilitado}
+                    onChange={(e) => cambiar({ hastaFecha: e.target.value || null })}
+                    className="h-9 min-w-0 rounded-lg bg-relleno px-2 text-subencabezado text-texto"
+                    data-hasta-fecha=""
+                  />
+                </label>
+              ) : null}
+            </ListaDeOpciones>
+          </RenglonElegir>
+          <RenglonInterruptor
+            etiqueta="Foto en cada vuelta"
+            checked={o.exigeFoto}
+            disabled={deshabilitado}
+            onChange={(e) => cambiar({ exigeFoto: e.currentTarget.checked })}
+            data-pide-foto-serie=""
+          />
         </>
+      ) : null}
+    </>
+  );
+}
+
+/** Debajo del grupo, con «Se repite» encendido: la nota de ayuda y lo que falta. */
+export function PieSeRepite({ serie }: { serie: ReturnType<typeof useSerieNueva> }) {
+  if (!serie.activa) return null;
+  return (
+    <div className="flex flex-col gap-1 px-4" data-se-repite="">
+      <p className="text-pie text-texto-secundario">
+        {serie.opciones.exigeFoto
+          ? "Curación, transfusión o un pendiente escrito: no se marca hecha sin su foto."
+          : "Si no se hace en su periodo, queda como no realizada y sale la siguiente."}
+      </p>
+      {serie.falta ? (
+        <p role="alert" className="text-pie text-rojo-texto">
+          {serie.falta}
+        </p>
       ) : null}
     </div>
   );

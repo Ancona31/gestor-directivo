@@ -194,3 +194,11 @@ Pendiente:
 - El vaciado no borra los archivos clínicos de Storage (no se usa la clave de servicio en CI): se limpian a mano desde el panel.
 - No hay 0594. Siguiente migración libre: **0598**.
 - Preguntas abiertas de esta ronda: en los reportes `v1`, `v2`, `v4`, `v5`, `v6` de `docs/estado/reportes/`.
+
+## Estado al 5 dic (mediodía): preanestésica para todos y pendientes recurrentes
+
+- En staging (develop `439ac4c`, humo en verde): PR 56 (valoración preanestésica para todo paciente en protocolo, 0598) y PR 57 (pendientes recurrentes, 0599; relevo de entrega con la zona del servicio, 0600).
+- 0600 corrige un defecto latente: `app.relevo_de_entrega` fechaba con la zona de la sesión y no con la del servicio. No afectaba a Mérida; hacía fallar la prueba 580 de 10:00 a 19:00.
+- Mismo patrón pendiente, sin tocar (detalle en `docs/estado/reportes/y1-prueba-580-hora.md`): `app.continuar_rotacion`, `app.orden_vigente`, `app.residente_activo`, `app.insertar_archivo`, `app.tomar_turno`.
+- Siguiente migración libre: 0601.
+- Sin verificar a mano con cuentas reales: recurrentes, VPA, PIN del jefe, reporte del piso.
