@@ -237,10 +237,12 @@ function BotonRedondo({
       type="button"
       aria-label={etiqueta}
       title={etiqueta}
-      onClick={onClick}
-      disabled={disabled}
+      // aria-disabled y no disabled: al llegar a la primera o la última el foco se queda en el
+      // botón (con disabled se iría al documento y las flechas del teclado dejarían de servir).
+      onClick={disabled ? undefined : onClick}
+      aria-disabled={disabled || undefined}
       {...datos}
-      className="boton-resorte relative inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white/16 text-white after:absolute after:-inset-1 after:content-[''] disabled:opacity-30"
+      className="boton-resorte relative inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white/16 text-white after:absolute after:-inset-1 after:content-[''] aria-disabled:opacity-30"
     >
       {children}
     </button>
@@ -460,7 +462,7 @@ export function VisorFotos({
                 {actual.titulo}
               </b>
               <span
-                className="w-10 shrink-0 text-right text-subencabezado text-white/75 tabular-nums"
+                className="min-w-10 shrink-0 text-right whitespace-nowrap text-subencabezado text-white/75 tabular-nums"
                 data-visor-posicion=""
               >
                 {i + 1} de {fotos.length}
@@ -657,7 +659,7 @@ export function CompararFotos({
               <Icono nombre="cruz" tamano={18} grosor={2.3} />
             </BotonRedondo>
             <b className="text-encabezado">Comparar</b>
-            <span className="w-10 shrink-0 text-right text-subencabezado text-white/75">
+            <span className="min-w-10 shrink-0 text-right whitespace-nowrap text-subencabezado text-white/75">
               {unidad}
             </span>
           </div>

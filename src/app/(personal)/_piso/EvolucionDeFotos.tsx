@@ -133,7 +133,8 @@ export function GaleriaDeFotos({
       {conFotoGrande && actual?.clase === "foto" ? (
         <FotoGrande adjunto={actual.adjunto} alAbrir={() => setVisor(actual.clave)} />
       ) : null}
-      {cuadros.length > 1 ? (
+      {/* Sin foto en grande (la evolución), la tira va siempre, aunque sea de un día. */}
+      {cuadros.length > 1 || !conFotoGrande ? (
         <section aria-label="Fotos en orden" className="flex flex-col">
           {!conFotoGrande ? (
             <h3 className="px-4 pb-1.5 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">

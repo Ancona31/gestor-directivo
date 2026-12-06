@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Adjunto } from "./censo";
+import { ZONA_HORARIA } from "./fechas";
 import {
   cuadrosDeFotos,
   cuadrosDeSerie,
@@ -71,7 +72,7 @@ const serie: SerieConFotos = {
     vuelta(5, "2026-12-08", { resultado: null, cerrada_en: null, por: null }),
   ],
 };
-const reloj = { hoy: "2026-12-08", zona: "America/Merida" };
+const reloj = { hoy: "2026-12-08", zona: ZONA_HORARIA };
 
 describe("fechas del día de guardia", () => {
   it("«6 dic», «hoy», «ayer»", () => {

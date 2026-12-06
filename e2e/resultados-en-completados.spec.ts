@@ -261,8 +261,8 @@ test("cada completado dice su resultado: Hb en rojo, foto, sin resultado y «Des
   await expect(hb).toContainText("Hb 9.1 g/dL");
   await expect(hb.locator("[data-fuera]")).toContainText("Hb 9.1 g/dL");
 
-  // Curación con foto: miniatura en el renglón.
-  const curacion = lista.getByRole("button", { name: /^Ver: .*Curación/ }).last();
+  // Curación de una serie con foto: un solo renglón con su miniatura (f1: abre la evolución).
+  const curacion = lista.getByRole("button", { name: /^Ver la evolución: .*Curación/ }).last();
   await expect(curacion.locator("[data-miniatura='lista']")).toBeVisible({ timeout: 20_000 });
 
   // Radiografía de control cerrada sin foto: lo dice.
@@ -286,11 +286,16 @@ test("cada completado dice su resultado: Hb en rojo, foto, sin resultado y «Des
   await expect(detalle.locator("[data-ver-estudios]")).toBeVisible();
   await volverALista(page, f, lista);
 
-  // Detalle de la curación: la foto en grande (URL firmada de vida corta, sin caché).
+  // La curación de la serie: su evolución y la foto en grande (URL firmada de vida corta, sin
+  // caché) en el visor de fotos (f1).
   await curacion.click();
-  const detalleFoto = page.getByRole("dialog").filter({ hasText: "Lo pidió" }).last();
-  await expect(detalleFoto.locator("[data-foto-grande='lista']")).toBeVisible({ timeout: 20_000 });
-  await volverALista(page, f, lista);
+  const evolucion = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+  await evolucion.getByRole("button", { name: "Ver en grande" }).click();
+  const visorFoto = page.locator("dialog[data-visor-fotos][open]");
+  await expect(visorFoto.locator("img[data-foto-visor='lista']")).toBeVisible({ timeout: 20_000 });
+  await visorFoto.getByRole("button", { name: "Cerrar" }).click();
+  await evolucion.getByRole("button", { name: "Cerrar" }).first().click();
+  await expect(evolucion).toBeHidden();
 
   // Detalle del sin resultado: lo dice también.
   await especial.click();
@@ -332,11 +337,14 @@ for (const { nombre, ancho, alto } of [
       await captura(page, `03-detalle-hb-${sufijo}`);
       await volverALista(page, f, lista);
       await lista
-        .getByRole("button", { name: /^Ver: .*Curación/ })
+        .getByRole("button", { name: /^Ver la evolución: .*Curación/ })
         .last()
         .click();
-      const foto = page.getByRole("dialog").filter({ hasText: "Lo pidió" }).last();
-      await expect(foto.locator("[data-foto-grande='lista']")).toBeVisible({ timeout: 20_000 });
+      // f1: la serie con foto abre su evolución (la foto en grande, en el visor de fotos).
+      const foto = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+      await expect(foto.locator("[data-tira-fotos] [data-miniatura='lista']").first()).toBeVisible({
+        timeout: 20_000,
+      });
       await captura(page, `04-detalle-foto-${sufijo}`);
       await page.context().close();
     });
