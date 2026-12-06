@@ -473,7 +473,8 @@ begin
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(7), 'curacion');
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(10), 'donadores');
   perform app.fn_crear_pendiente(pg_temp.semilla_estancia(20), 'rx_control');
-  perform app.fn_crear_pendiente(pg_temp.semilla_estancia(21), 'actualizar_labs');
+  -- «Actualizar laboratorios» detiene el protocolo (0606: un solo juez): va en uno que aún lo completa.
+  perform app.fn_crear_pendiente(pg_temp.semilla_estancia(19), 'actualizar_labs');
 
 
   -- Manejo conjunto con Medicina Interna (0556: una marca, no un pendiente), con su actualización de hoy

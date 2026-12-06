@@ -33,11 +33,20 @@ $$;
 -- Un pendiente "viejo" agregado a mano por alguien (lo inserta el dueño con creado_en en el pasado).
 create or replace function pg_temp.viejo(estancia uuid, t public.tipo_pendiente, texto text, hace interval, por uuid)
 returns uuid language sql as $$
+  -- 0606: lo escrito a mano lleva `escrito` (el origen real); los de la lista de «Agregar pendiente».
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, creado_en, creado_por,
-                                 actualizado_en, del_jefe)
-  select e.unidad_id, e.servicio_id, e.id, t, texto, 'manual', now() - hace, por, now() - hace,
-         exists (select from public.personal m where m.id = por and m.tipo = 'jefe')
-    from public.estancias e where e.id = estancia
+                                 actualizado_en, del_jefe, datos)
+  select e.unidad_id, e.servicio_id, e.id, t,
+         case when es then coalesce(texto, initcap(replace(t::text, '_', ' '))) else texto end,
+         'manual', now() - hace, por, now() - hace,
+         exists (select from public.personal m where m.id = por and m.tipo = 'jefe'),
+         case when not es then '{}'::jsonb
+              when t = 'donadores' then '{"escrito": true, "paquetes": 2}'::jsonb
+              else '{"escrito": true}'::jsonb end
+    from public.estancias e,
+         lateral (select t in ('otro', 'lab_especial', 'rx_control', 'interconsulta', 'otra_unidad', 'hb_posquirurgica',
+                               'transfundir', 'curacion', 'material_osteosintesis', 'donadores') as es) x
+   where e.id = estancia
   returning id
 $$;
 -- Envejece los pendientes de una estancia (como si llevaran días): solo el dueño, disparador apagado.
@@ -264,7 +273,8 @@ end $$;
 do $$
 declare r jsonb; x public.pendientes;
 begin
-  x := app.fn_crear_pendiente(pg_temp.k('p2'), 'otro', 'Pedir silla de ruedas');
+  -- Escrito a mano en «Agregar pendiente» (0606: el origen real, `datos.escrito`, no el tipo).
+  x := app.fn_crear_pendiente(pg_temp.k('p2'), 'otro', 'Pedir silla de ruedas', '{"escrito": true}');
   perform pg_temp.guardar('silla', x.id);
   assert x.nacio_en = now();
   -- La ficha dice que quien lo creó puede anularlo y hasta cuándo.
@@ -292,15 +302,18 @@ begin
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)', pg_temp.k('curacion_vieja'), 'repetido'))
     like 'P0001:%';
   -- "Otro" con su texto.
-  x := app.fn_crear_pendiente(pg_temp.k('p2'), 'otro', 'Llamar a trabajo social');
+  x := app.fn_crear_pendiente(pg_temp.k('p2'), 'otro', 'Llamar a trabajo social', '{"escrito": true}');
   perform app.fn_anular_pendiente(x.id, 'otro', ' Lo pidió   el familiar  ');
   assert (pg_temp.p(x.id)).cierre_nota = 'Lo pidió el familiar';
-  -- Lo que nace solo (protocolo de regla, eslabón, Hb posquirúrgica aunque se pida a mano): no.
+  -- Lo que nace solo (protocolo de regla, eslabón, lo que no se escribió en «Agregar pendiente»): no.
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)',
                                  (pg_temp.abierto(pg_temp.k('p2'), 'ecg')).id, 'no_se_pidio')) like '42501:%';
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)',
                                  (pg_temp.abierto(pg_temp.k('p1'), 'actualizar_labs')).id, 'no_se_pidio')) like '42501:%';
-  x := app.fn_crear_pendiente(pg_temp.k('p2'), 'hb_posquirurgica');
+  -- (0606: la Hb posquirúrgica, solo en un operado; el rápido de antes sin «escrito» nace solo.)
+  assert pg_temp.error_de(format('select app.fn_crear_pendiente(%L, %L)', pg_temp.k('p2'), 'hb_posquirurgica'))
+    like '22023:%';
+  x := app.fn_crear_pendiente(pg_temp.k('p2'), 'rx_control');
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)', x.id, 'repetido')) like '42501:%';
   -- Lo reabierto por deshacer (hereda un nacimiento viejo): tampoco.
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)',

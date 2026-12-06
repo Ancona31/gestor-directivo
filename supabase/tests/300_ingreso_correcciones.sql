@@ -125,7 +125,7 @@ end $$;
 do $$
 declare p public.pendientes;
 begin
-  perform pg_temp.guardar('pq', pg_temp.ingresar('Operado', '3000000004'));
+  perform pg_temp.guardar('pq', pg_temp.ingresar('Operado', '3000000004', 'posquirurgico'));
   p := app.fn_crear_pendiente(pg_temp.k('pq'), 'hb_posquirurgica',
          'biometría hemática, química sanguínea y electrolitos',
          '{"pedido": ["Biometría hemática", "Química sanguínea", "Electrolitos"]}');

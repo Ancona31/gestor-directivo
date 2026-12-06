@@ -93,7 +93,8 @@ select app.declarar_personal('00000000-0000-0000-0000-0000000604c1');
 -- ── A. Cada tipo de la lista se escribe: su tipo de siempre y su texto como nombre ─
 do $$
 declare
-  e uuid := pg_temp.guardar('e', pg_temp.ingresar('Escrito', '6040000001', '101'));
+  -- Operado (0606: la Hb posquirúrgica solo en un operado; aquí, el de urgencia sin registro).
+  e uuid := pg_temp.guardar('e', pg_temp.ingresar('Escrito', '6040000001', '101', 'posquirurgico'));
   x public.pendientes;
   otra public.pendientes;
   t text;

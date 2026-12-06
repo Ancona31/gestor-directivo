@@ -249,8 +249,9 @@ declare
   clave uuid := gen_random_uuid();
   d jsonb;
 begin
-  -- Un pendiente de Hb posquirúrgica (lo pide el residente para su paciente).
-  p := (app.fn_crear_pendiente(e, 'hb_posquirurgica', null)).id;
+  -- Un pendiente de laboratorio (lo pide el residente para su paciente). (Antes una Hb
+  -- posquirúrgica; 0606: esa solo en un operado, y este no lo está.)
+  p := (app.fn_crear_pendiente(e, 'lab_especial', 'Biometría hemática')).id;
   h := app.fn_emitir_formato(e, 'estudios',
          '{"laboratorio": {"estudios": ["Biometría hemática", "Química sanguínea"], "prioridad": "urgente"}}', p, clave);
   assert h.folio = 1 and h.pendiente_id = p and h.emitido_por = '00000000-0000-0000-0000-0000000390e1', h::text;
