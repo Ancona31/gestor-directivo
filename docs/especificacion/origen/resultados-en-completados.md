@@ -84,3 +84,47 @@ aprobó; [Claude] lo decidió el escritor por ser lo más conservador (a confirm
 - [No se habló] La entrega de guardia no lista completados, así que no se tocó.
 - [No se habló] El modo pendientes solo da un conteo de completados. La lista de «Pendientes de
   hoy» sí lleva ya el resultado de lo hecho.
+
+## Decisiones del 6 dic (u1)
+
+Construido en u1: migración `supabase/migrations/0650_foto_de_curacion_y_resultado_de_lab_especial.sql`,
+reporte `docs/estado/reportes/u1-foto-curacion-y-lab-especial.md`. Corrigen dos puntos de arriba
+que había decidido el escritor de t1 (curación simple sin foto; laboratorio especial sin valor).
+
+- [Ángel] Curación suelta: «sí [puede llevar foto] pero no debe de ser obligatorio».
+- [Ángel] «Sí, laboratorio especial debe pedir resultado.»
+
+### Curación suelta
+
+- [Claude] Se sigue cerrando con **un toque**, sin hoja de por medio. La foto se ofrece después,
+  en el aviso de «Resuelto» (botón «Foto», como VPO, VPA y ECG) y en el detalle del completado
+  («Agregar foto»). Quien no la quiere no da ningún toque de más.
+- [Claude] Mismo camino que la foto de una vuelta de serie: foto recortada en PDF, reservada con
+  `app.fn_reservar_adjunto`, subida a Storage con URL firmada y ligada por `adjuntos.pendiente_id`.
+- [Claude] También se ofrece en la vuelta de una serie **sin** «pide foto en cada vuelta» (también es
+  una curación). Las series con «pide foto en cada vuelta» no cambian.
+- [Claude] Se ve en el completado con lo de t1: miniatura en «Otros pendientes completados» y foto
+  grande en el detalle.
+
+### Laboratorio especial
+
+- [Claude] Al recabarlo se abre «Recabar laboratorio especial: …» con dos renglones: «Resultado»
+  (texto libre, p. ej. «Ferritina 480 ng/mL») y «Foto del reporte». «Guardar resultado» se activa
+  con cualquiera de los dos. En el modo pendientes el botón dice «Capturar resultado».
+- [Claude] El texto se guarda como nota de cierre de **su** pendiente (`pendientes.cierre_nota`,
+  la misma fila, por id) y la foto en `adjuntos.pendiente_id`. No se usó `pendiente_resultados`
+  (0630): esa tabla liga lo que vive en otra tabla (batería, valoración). Así sale, sin más
+  cambios, en el renglón, el detalle, «Desde el último pase», el pase de visita y «Pendientes de
+  hoy».
+- [Claude] La base lo exige: un disparador impide cerrarlo como hecho sin nota ni foto ya subida.
+  «No aplica», anular y «consulta externa» siguen su camino con motivo. El egreso que cierra todo
+  lleva su propia nota («Al egreso: …») y no se bloquea.
+- [Aceptada] Lo cerrado antes sin resultado sigue diciendo «Completado sin resultado capturado». No
+  se tocan datos.
+
+### A confirmar con Ángel
+
+- [Claude] Una curación cerrada sin foto sigue diciendo «Completado sin resultado capturado» en
+  naranja (regla de t1). Si la foto no es obligatoria, quizá no debería salir ese aviso.
+- [Claude] Al laboratorio especial ya cerrado no se le ofrece «Agregar foto» en el detalle (sí a la
+  curación). Se puede agregar si se quiere.
