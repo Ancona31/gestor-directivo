@@ -10,7 +10,7 @@ import {
 } from "./acciones-prioritarios";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
 import { usePiso } from "./contexto";
-import { ParaResidente } from "./PedirPendiente";
+import { RenglonPara } from "./PedirPendiente";
 import {
   CategoriaDelEscrito,
   ESCRITO_INICIAL,
@@ -19,7 +19,8 @@ import {
   type EstadoEscrito,
 } from "./PedidoConPreguntas";
 import type { PacienteParaDiferir } from "./DarDeAlta";
-import { OpcionesSeRepite, useSerieNueva } from "./Series";
+import { PieSeRepite, RenglonesSeRepite, useSerieNueva } from "./Series";
+import { GrupoAjustes, useRenglonAbierto } from "./AjustesDelPendiente";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
@@ -59,6 +60,8 @@ export function HojaPrioritario({
   const clave = useRef<string>("");
   // «Se repite» (0599): el prioritario marca la vuelta de ahora; las siguientes nacen normales.
   const serie = useSerieNueva(abierto && objetivo?.tipo === "crear");
+  // Lista de ajustes (z1): el mismo orden que «Agregar pendiente», un renglón abierto a la vez.
+  const renglones = useRenglonAbierto(abierto);
 
   useEffect(() => {
     if (!abierto) return;
@@ -179,19 +182,30 @@ export function HojaPrioritario({
             valor={escrito}
             alCambiar={setEscrito}
             servicios={servicios}
+            renglones={renglones}
             deshabilitado={guardando}
           />
         ) : null}
-        <ParaResidente
-          residentes={residentes}
-          para={para}
-          alElegir={setPara}
-          deshabilitado={guardando}
-          textoNadie="A quien lo tome"
-        />
-        {crear ? (
-          <OpcionesSeRepite serie={serie} deshabilitado={guardando || serie.guardando} />
+        {residentes.length > 0 || crear ? (
+          <GrupoAjustes data-opciones-pendiente="">
+            <RenglonPara
+              residentes={residentes}
+              para={para}
+              alElegir={setPara}
+              renglones={renglones}
+              deshabilitado={guardando}
+              textoNadie="A quien lo tome"
+            />
+            {crear ? (
+              <RenglonesSeRepite
+                serie={serie}
+                renglones={renglones}
+                deshabilitado={guardando || serie.guardando}
+              />
+            ) : null}
+          </GrupoAjustes>
         ) : null}
+        {crear ? <PieSeRepite serie={serie} /> : null}
         <Campo
           etiqueta="Nota (opcional)"
           placeholder="Ej. antes del pase"

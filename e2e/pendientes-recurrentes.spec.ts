@@ -128,12 +128,17 @@ test("el residente pide «Curación» diaria con foto, la hace con su foto; al d
   const dialogo = page.getByRole("dialog", { name: "Agregar pendiente" });
   await expect(dialogo).toBeVisible();
   await dialogo.getByRole("switch", { name: "Se repite" }).check();
+  // Lista de ajustes (z1): cada renglón con su valor a la derecha; «Cada cuánto» se abre en el sitio.
+  await expect(dialogo.locator('[data-renglon="cada"] [data-valor]')).toHaveText("Diario");
+  await expect(dialogo.locator('[data-renglon="hasta"] [data-valor]')).toHaveText("Hasta el alta");
+  await dialogo.locator('[data-renglon="cada"] > button').click();
   await expect(dialogo.locator('[data-frecuencia="diario"]')).toHaveAttribute(
-    "aria-pressed",
+    "aria-checked",
     "true",
   );
-  await expect(dialogo.locator('[data-hasta="alta"]')).toHaveAttribute("aria-pressed", "true");
-  await dialogo.locator("[data-pide-foto-serie]").click();
+  await dialogo.locator('[data-frecuencia="diario"]').click();
+  await dialogo.getByRole("switch", { name: "Foto en cada vuelta" }).check();
+  await expect(dialogo.locator("[data-pide-foto-serie]")).toBeChecked();
   await foto(page, "1280-1-se-repite");
   await dialogo.getByRole("button", { name: "Curación" }).click();
   await expect(dialogo).toBeHidden({ timeout: 20_000 });

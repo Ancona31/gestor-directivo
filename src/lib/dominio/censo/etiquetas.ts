@@ -85,38 +85,34 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
 };
 
 /**
- * Pendientes rápidos de «Agregar pendiente» y de la burbuja, del más frecuente al menos (decisión 4
- * del 3 dic): uno por cada formato, para que todo lo que se pide tenga su hoja y su final, más
- * Donadores (con la solicitud de hemoderivados desde t5, 0551) y Curación (sin formato: se cierra
- * con nota). Los primeros `RAPIDOS_A_LA_VISTA` caben sin desplazar en el teléfono; el resto, tras
- * «Más». El
- * material de osteosíntesis va a la vista (t3: Ángel no lo encontraba tras «Más»).
+ * Pendientes rápidos de «Agregar pendiente», del más frecuente al menos (decisión 4 del 3 dic; z1,
+ * Ángel 5-dic): los 8 a la vista, en rejilla de dos columnas y sin «Más». Uno por cada formato que
+ * se pide suelto, más Donadores (con la solicitud de hemoderivados desde t5, 0551) y Curación (sin
+ * formato: se cierra con nota).
+ *  - Hoja quirúrgica y consentimiento ya no son rápidos: «son del flujo de cirugías» (Ángel) y salen
+ *    en paquete con «Programar cirugía» (`FORMATOS_DE_PENDIENTE.programar_cirugia`).
+ *  - La Hb posquirúrgica tampoco: nace sola (ingreso posquirúrgico, regreso de quirófano) y a mano
+ *    se pide dentro de «¿Qué es?» → Laboratorio («se podría agrupar dentro de laboratorios»).
+ * Los tipos siguen existiendo: los pendientes abiertos de esos tipos funcionan como siempre.
  */
 export const PENDIENTES_RAPIDOS: readonly TipoPendiente[] = [
   "actualizar_labs",
   "rx_control",
-  "hb_posquirurgica",
   "interconsulta",
   "transfundir",
   "curacion",
   "material_osteosintesis",
-  "hoja_quirurgica",
-  "consentimiento",
   "otra_unidad",
   "donadores",
 ];
-export const RAPIDOS_A_LA_VISTA = 7;
 
-/** Texto corto del rápido (el chip): «Laboratorios», «Estudio de imagen»… */
+/** Texto corto del rápido (la casilla): «Laboratorios», «Estudio de imagen»… */
 export const ETIQUETA_RAPIDO: Partial<Record<TipoPendiente, string>> = {
   actualizar_labs: "Laboratorios",
   rx_control: "Estudio de imagen",
-  hb_posquirurgica: "Hb posquirúrgica",
   interconsulta: "Valoración o interconsulta",
   transfundir: "Transfundir",
   curacion: "Curación",
-  hoja_quirurgica: "Hoja quirúrgica",
-  consentimiento: "Consentimiento",
   material_osteosintesis: "Material de osteosíntesis",
   otra_unidad: "Envío a otra unidad",
   donadores: "Donadores",

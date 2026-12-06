@@ -33,3 +33,4 @@ export * from "./protocolo-inicio";
 export * from "./alta";
 export * from "./conjunto";
 export * from "./pedido";
+export * from "./agregar-pendiente";

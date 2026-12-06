@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { clases, Icono } from "@/componentes/ui";
 import type { PedidoPendiente } from "@/lib/dominio/censo";
 import { agregarPendienteDelJefeAccion } from "./acciones-pedir-jefe";
 import { prepararPrioritarioAccion } from "./acciones-prioritarios";
 import { usePiso } from "./contexto";
-import { ParaResidente } from "./PedirPendiente";
+import { RenglonInterruptor } from "./AjustesDelPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
 
 /**
@@ -113,8 +112,11 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
   };
 }
 
-/** Lo que el jefe decide al agregar: para quién (opcional) y si es prioritario. */
-export function OpcionesDelJefe({
+/**
+ * «Prioritario» del jefe en «Agregar pendiente» (z1, lista de ajustes): su renglón con interruptor,
+ * en rojo al encenderse. «Para» va en su propio renglón (`RenglonPara`).
+ */
+export function RenglonPrioritario({
   pedido,
   deshabilitado,
 }: {
@@ -122,31 +124,13 @@ export function OpcionesDelJefe({
   deshabilitado?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-3" data-opciones-jefe="">
-      <ParaResidente
-        residentes={pedido.residentes}
-        para={pedido.para}
-        alElegir={pedido.setPara}
-        deshabilitado={deshabilitado}
-        textoNadie="Sin asignar"
-      />
-      <button
-        type="button"
-        role="switch"
-        aria-checked={pedido.prioritario}
-        disabled={deshabilitado}
-        onClick={() => pedido.setPrioritario(!pedido.prioritario)}
-        data-agregar-prioritario=""
-        className={clases(
-          "boton-resorte inline-flex h-9 items-center gap-1.5 self-start rounded-full px-3.5 text-subencabezado disabled:opacity-50",
-          pedido.prioritario
-            ? "bg-rojo-suave font-semibold text-rojo-texto ring-2 ring-rojo-borde"
-            : "bg-superficie text-texto",
-        )}
-      >
-        <Icono nombre="bandera" tamano={15} grosor={2.2} />
-        Prioritario
-      </button>
-    </div>
+    <RenglonInterruptor
+      etiqueta="Prioritario"
+      tono="rojo"
+      checked={pedido.prioritario}
+      disabled={deshabilitado}
+      onChange={(e) => pedido.setPrioritario(e.currentTarget.checked)}
+      data-agregar-prioritario=""
+    />
   );
 }
