@@ -290,7 +290,8 @@ const YA_ESTA: { tipo: string; descripcion?: string; boton?: string }[] = [
   { tipo: "otra_unidad", descripcion: "UMAE de prueba" },
   { tipo: "hoja_quirurgica" },
   { tipo: "consentimiento" },
-  { tipo: "material_osteosintesis", boton: "Ya llegó el material" },
+  // El material ya no tiene segundo tiempo: termina al imprimir o entregar (0633; ver
+  // iniciar-protocolo.spec.ts).
   { tipo: "donadores", boton: "Ya están los donadores" },
 ];
 

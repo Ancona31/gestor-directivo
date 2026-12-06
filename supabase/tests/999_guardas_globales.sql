@@ -480,6 +480,7 @@ begin
     ('app.protocolo_excepcion_terminar(uuid)', '{}'),
     ('app.fn_programar_sin_protocolo(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_sin_protocolo(uuid)', '{authenticated}'),
+    ('app.material_solicitado_de(public.estancias)', '{authenticated,service_role}'),
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),

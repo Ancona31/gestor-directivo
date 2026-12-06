@@ -223,7 +223,7 @@ test("«Volver a pedir el protocolo» desde «Más»: lo ya pedido no se duplica
   await ctx.close();
 });
 
-test("«Pedir material de osteosíntesis»: un toque lo agrega, imprime su vale y después «Ya llegó el material»", async ({
+test("«Pedir material de osteosíntesis»: un toque lo agrega e imprime su vale; ahí termina: «Material solicitado»", async ({
   browser,
 }) => {
   const e = await escenario("Paciente Prueba Material", { protocolo: true });
@@ -261,18 +261,8 @@ test("«Pedir material de osteosíntesis»: un toque lo agrega, imprime su vale 
       `select formato || ' ' || (folio > 0) from public.formatos_emitidos where pendiente_id = '${id}'`,
     ),
   ).toBe("material true");
-  // Segundo tiempo: confirmar que llegó.
-  await expect(f.locator(`[id="pendiente-${id}"]`)).toContainText(
-    "Confirmar que llegó: Placa de compresión de 4.5 mm",
-    {
-      timeout: 20_000,
-    },
-  );
-  await r.click();
-  const cierre = page.getByRole("dialog", { name: /^Confirmar que llegó/ });
-  await expect(cierre).toBeVisible();
-  await foto(page, "05-confirmar-material-1280");
-  await cierre.getByRole("button", { name: "Ya llegó el material" }).click();
+  // Ángel (6 dic): «al imprimir la hoja o al entregarla ahí se termina el pendiente, debe salir
+  // como material solicitado, no es necesario recabar nada» (0633).
   await expect
     .poll(
       () =>
@@ -281,7 +271,13 @@ test("«Pedir material de osteosíntesis»: un toque lo agrega, imprime su vale 
         ),
       { timeout: 15_000 },
     )
-    .toBe("resuelto · Ya llegó el material");
+    .toBe("resuelto · Material solicitado");
+  // El dato queda para Quirófano: solicitado, cuándo y quién.
+  expect(
+    psql(`select (app.material_solicitado_de(e) ->> 'solicitado') || ' · ' ||
+                 (app.material_solicitado_de(e) ->> 'modo')
+            from public.estancias e where e.id = '${e.estanciaId}'`),
+  ).toBe("true · impresa");
   await ctx.close();
 });
 
