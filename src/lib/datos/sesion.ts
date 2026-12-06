@@ -115,6 +115,40 @@ export async function estadoCuenta(cliente: ClienteSupabase): Promise<EstadoCuen
   };
 }
 
+/** Ventana del segundo factor de la cuenta (0603): 12 h desde el último uso, tope de 7 días. */
+export interface UsoSegundoFactor {
+  /** La cuenta exige segundo factor (si no, no hay ventana que vigilar). */
+  requerido: boolean;
+  /** Segundos que le quedan a la verificación de ESTA sesión (0: vencida o sin confirmar). */
+  restanteS: number;
+  /** Vence por el tope de 7 días desde que confirmó, no por falta de uso. */
+  porTope: boolean;
+}
+
+/**
+ * Lee (y con `renovar`, registra como uso) la ventana del segundo factor de la sesión de quien
+ * llama: app.fn_segundo_factor_uso toma la cuenta y la sesión del JWT, nunca del cliente, y
+ * escribe como mucho cada 5 min. null: no es una cuenta con contraseña ligada a una persona.
+ */
+export async function usoSegundoFactor(
+  cliente: ClienteSupabase,
+  { renovar = false }: { renovar?: boolean } = {},
+): Promise<UsoSegundoFactor | null> {
+  const { data: claims } = await cliente.auth.getClaims();
+  if (!claims?.claims?.sub || claims.claims.is_anonymous) return null;
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_segundo_factor_uso", { p_renovar: renovar });
+  if (error) throw new Error(`No se pudo leer el segundo factor: ${error.message}`);
+  const fila = data?.[0];
+  if (!fila) return null;
+  return {
+    requerido: fila.requerido,
+    restanteS: fila.restante_s ?? 0,
+    porTope: fila.por_tope,
+  };
+}
+
 /** Pantalla que le toca a una cuenta que entró con contraseña pero aún no es jefe vigente. */
 export function pasoDeCuenta(
   cuenta: EstadoCuenta,

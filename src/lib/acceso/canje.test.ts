@@ -64,6 +64,14 @@ describe("destinoTrasEntrar", () => {
     expect(destinoTrasEntrar("/inicio")).toBe("/jefatura");
     expect(destinoTrasEntrar("https://otro.ejemplo/jefatura")).toBe("/jefatura");
     expect(destinoTrasEntrar("//otro.ejemplo/jefatura")).toBe("/jefatura");
+    expect(destinoTrasEntrar("/\\otro.ejemplo/censo")).toBe("/jefatura");
+  });
+  it("regresa a las pantallas del piso que usa el jefe (0603)", () => {
+    expect(destinoTrasEntrar("/censo?vista=mis")).toBe("/censo?vista=mis");
+    expect(destinoTrasEntrar("/hoy")).toBe("/hoy");
+    expect(destinoTrasEntrar("/pendientes")).toBe("/pendientes");
+    expect(destinoTrasEntrar("/censorio")).toBe("/jefatura");
+    expect(destinoTrasEntrar("/mi-acceso")).toBe("/jefatura");
   });
 });
 

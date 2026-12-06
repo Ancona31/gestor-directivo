@@ -540,6 +540,9 @@ begin
     ('app.pin_cuenta_fallos_vigentes(uuid)', '{}'),
     ('app.cuenta_con_passkey(uuid, uuid)', '{}'),
     ('app.pin_cuenta_perdonar(uuid)', '{}'),
+    -- PIN del jefe, ajustes (0603): último uso del segundo factor y PIN obvios.
+    ('app.fn_segundo_factor_uso(boolean)', '{authenticated}'),
+    ('app.pin_es_obvio(text)', '{}'),
     ('app.passkey_usada_cuenta(text, uuid, bigint)', '{service_role}'),
     -- Primer arranque y salud (0091)
     ('app.hay_cuenta_ligada()', '{service_role}'),
