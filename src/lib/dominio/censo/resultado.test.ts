@@ -7,6 +7,7 @@ import {
   SIN_RESULTADO,
   textoResultado,
   textoValor,
+  TIPOS_QUE_ESPERAN_RESULTADO,
 } from "./resultado";
 
 const base: RenglonHistorial = {
@@ -140,7 +141,7 @@ describe("resumen del renglón", () => {
 
   it("cerrado sin resultado: lo dice, solo en los tipos que lo esperan", () => {
     expect(resumenResultado({ ...base, resultado: {} }).clase).toBe("sin_resultado");
-    expect(textoResultado({ ...base, tipo: "curacion", cierre_nota: null })).toBe(SIN_RESULTADO);
+    expect(textoResultado({ ...base, tipo: "ecg", cierre_nota: null })).toBe(SIN_RESULTADO);
     // La hoja quirúrgica se cumple con el cierre: nada de más.
     expect(resumenResultado({ ...base, tipo: "hoja_quirurgica", cierre_nota: null }).clase).toBe(
       "ninguno",
@@ -210,6 +211,56 @@ describe("laboratorio especial y curación suelta", () => {
         resultado: { fotos: 1 },
       }),
     ).toBe("1 foto");
+  });
+});
+
+// g1 (decisión del jefe, 6 dic, noche): la curación cerrada sin foto dice solo «Hecho»; el naranja
+// queda para lo que sí debía traer dato. Y al laboratorio especial cerrado se le agrega el resultado
+// después (0671), sin reescribir el cierre.
+describe("curación sin foto y resultado agregado después", () => {
+  it("curación (suelta o vuelta de serie) sin foto: nada de «sin resultado capturado»", () => {
+    const r = { ...base, tipo: "curacion" as const, cierre_nota: null, resultado: {} };
+    expect(resumenResultado(r).clase).toBe("ninguno");
+    expect(textoResultado(r)).toBeNull();
+    expect(TIPOS_QUE_ESPERAN_RESULTADO.has("curacion")).toBe(false);
+  });
+  it("lo que sí debía traer dato sigue en naranja", () => {
+    for (const tipo of [
+      "hb_posquirurgica",
+      "vpa",
+      "vpo",
+      "lab_especial",
+      "labs_prequirurgicos",
+    ] as const)
+      expect(textoResultado({ ...base, tipo, cierre_nota: null, resultado: {} })).toBe(
+        SIN_RESULTADO,
+      );
+  });
+  it("laboratorio especial: lo agregado después sale tras la nota del cierre y quita el naranja", () => {
+    const agregado = {
+      texto: "Ferritina 480 ng/mL",
+      en: "2026-12-07T16:00:00Z",
+      por: { id: "p", nombre: "R2 Prueba" },
+    };
+    expect(
+      textoResultado({
+        ...base,
+        tipo: "lab_especial",
+        cierre_nota: null,
+        resultado: { agregados: [agregado] },
+      }),
+    ).toBe("Ferritina 480 ng/mL");
+    expect(
+      textoResultado({
+        ...base,
+        tipo: "lab_especial",
+        cierre_nota: "Al egreso: ya se resolvieron",
+        resultado: { agregados: [agregado, { ...agregado, texto: "Corregido: 470", por: null }] },
+      }),
+    ).toBe("Al egreso: ya se resolvieron · Ferritina 480 ng/mL · Corregido: 470");
+    expect(leerResultado({ agregados: [agregado, { texto: "" }, null] })?.agregados).toEqual([
+      agregado,
+    ]);
   });
 });
 

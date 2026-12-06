@@ -108,3 +108,8 @@ lo decidió el escritor por ser lo más conservador (a confirmar); [No se habló
 - [No se habló] Fotos de un internamiento anterior (reingreso) en la misma evolución.
 - [No se habló] Ampliar el espacio de un solo paciente.
 - [No se habló] Anotar o marcar sobre la foto.
+
+## Confirmado por el jefe (6 dic, noche; anotado en g1)
+
+- [Ángel] El espacio para fotos se amplía por servicio, no por paciente (como quedó en f1). No se
+  cambia nada.

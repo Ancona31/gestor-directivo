@@ -73,3 +73,36 @@ Origen: prueba de Ángel en staging (6 dic 2026) y entrevista posterior. Guiones
 ## No se habló
 
 - Qué hacer con los pacientes que las consultas de detección encuentren atorados en staging (no destrabar a mano sin preguntar).
+
+## Decisiones de la noche del 6 dic (entrevista con el jefe; construido en g1)
+
+Transmitidas por el orquestador; texto de las decisiones tal como llegó. Construido en g1:
+migraciones `0670_vpa_se_cierra_con_su_resultado.sql` y `0671_resultado_agregado_al_lab_especial.sql`,
+reporte `docs/estado/reportes/g1-decisiones-vpa-curacion-lab.md`.
+
+### A construir
+
+- [Ángel] **Quitar «Ya está» en la VPA.** «Problema: una valoración preanestésica cerrada con "Ya
+  está" sin capturar apto/no apto queda cerrada como pendiente pero el protocolo sigue diciendo
+  "Falta VPA". Decisión: la VPA ya no se puede cerrar con "Ya está"; solo capturando su resultado
+  (apto / no apto, como ya hace la captura de valoración). La foto de la hoja puede acompañar, pero
+  una VPA no se da por hecha sin resultado.» Si algún camino (foto sola, modo pendientes, cierre en
+  lote, atajos de teclado, embudo) la cerraba sin resultado, se cierra también, salvo el egreso (que
+  cierra todo) y anular/«No aplica» por sus propias reglas. Se impone en la base, no solo en la
+  interfaz. «Las VPA ya cerradas con "Ya está" sin resultado no se tocan: siguen diciendo "Falta
+  VPA" y se capturan desde "Completar protocolo".» Sin hacer renacer pendientes (lección de r2).
+- [Claude] La base lo impone con un disparador en el cambio de estado del pendiente: la VPA solo pasa
+  a «hecha» si en la misma operación se capturó su valoración con resultado (apto o apto con
+  recomendaciones; «no apto» la deja abierta para revalorar), si se anuló un «no apto» y vale la
+  apta anterior, o si es el egreso (que la base marca, no el texto de la nota). «No aplica», anular y
+  «consulta externa» siguen su camino. En el modo pendientes el botón de la VPO/VPA en recabar dice
+  «Capturar valoración» (antes «Ya está», aunque ya abría la hoja de la valoración).
+- [Claude] **VPO: no se cambió.** El semáforo solo dice «Falta VPO» mientras su pendiente está
+  abierto (no la exige por estar en protocolo, como a la VPA), así que cerrarla sin resultado no deja
+  al protocolo contradiciéndose; la pantalla ya la cierra solo con su resultado. A confirmar con el
+  jefe si la quiere igual que la VPA.
+
+### Confirmadas, no cambian
+
+- [Ángel] La VPA del protocolo sigue obligatoria y sin «No aplica»: el caso raro entra por
+  «Programar sin protocolo / de urgencia».

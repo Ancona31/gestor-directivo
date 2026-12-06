@@ -61,6 +61,17 @@ export interface ResultadoPendiente {
   fotos: number;
   /** La nota con que se cerró (para las listas que no la traen). */
   nota: string | null;
+  /**
+   * Lo que se agregó después de cerrarlo (g1, 0671; hoy solo el laboratorio especial): el texto del
+   * reporte, quién y cuándo. No reescribe el cierre.
+   */
+  agregados: AgregadoResultado[];
+}
+
+export interface AgregadoResultado {
+  texto: string;
+  en: string;
+  por: { id: string; nombre: string } | null;
 }
 
 export interface UltimoPase {
@@ -156,6 +167,23 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
       a && texto(a.texto) && texto(a.en) ? { texto: texto(a.texto)!, en: texto(a.en)! } : null,
     fotos: typeof c.fotos === "number" && c.fotos > 0 ? Math.floor(c.fotos) : 0,
     nota: texto(c.nota),
+    agregados: lista(c.agregados).flatMap((g): AgregadoResultado[] => {
+      const t = texto(g.texto);
+      const en = texto(g.en);
+      const por = objeto(g.por);
+      return t && en
+        ? [
+            {
+              texto: t,
+              en,
+              por:
+                por && texto(por.id) && texto(por.nombre)
+                  ? { id: texto(por.id)!, nombre: texto(por.nombre)! }
+                  : null,
+            },
+          ]
+        : [];
+    }),
   };
 }
 
@@ -213,9 +241,15 @@ export function valoresPedidos(tipo: TipoPendiente): readonly ClaveValorLab[] | 
 
 /**
  * Tipos cuyo cierre trae (o debería traer) algo que corroborar: si se cierran sin nada, el renglón
- * dice «Completado sin resultado capturado». Los demás (hoja quirúrgica, consentimiento, material,
- * programar cirugía, las preguntas del ingreso…) se cumplen con el cierre mismo: ahí no se dice nada
- * de más.
+ * dice «Completado sin resultado capturado» (en naranja). Los demás (hoja quirúrgica, consentimiento,
+ * material, programar cirugía, las preguntas del ingreso…) se cumplen con el cierre mismo: ahí no se
+ * dice nada de más.
+ *
+ * La curación NO está (g1; decisión del jefe, 6 dic, noche): «Curación cerrada sin foto dice solo
+ * "Hecho"»: la foto es opcional y la curación no tiene resultado que capturar. Vale para la suelta y
+ * para las vueltas de una serie (las que piden foto no se cierran sin ella, 0599). El naranja queda
+ * para lo que sí debía traer dato: laboratorios, valoraciones, laboratorio especial sin resultado…
+ * Este es el único lugar que lo decide: toda lista de completados pasa por `resumenResultado`.
  */
 export const TIPOS_QUE_ESPERAN_RESULTADO: ReadonlySet<TipoPendiente> = new Set<TipoPendiente>([
   "labs_prequirurgicos",
@@ -231,7 +265,6 @@ export const TIPOS_QUE_ESPERAN_RESULTADO: ReadonlySet<TipoPendiente> = new Set<T
   "estudio_gabinete",
   "vpo",
   "vpa",
-  "curacion",
   "transfundir",
   "interconsulta",
   "otra_unidad",
@@ -307,6 +340,8 @@ export function resumenResultado(r: ConResultado): ResumenResultado {
   // La nota sale si dice algo propio (la de «Resultados capturados» es de la base) y no repite lo
   // que ya se mostró (la valoración ya dice «Apto»).
   if (nota && !NOTAS_GENERICAS.some((x) => x.test(nota))) piezas.push({ texto: nota });
+  // Lo agregado después (g1, 0671): va tras el cierre, en orden.
+  for (const g of res?.agregados ?? []) piezas.push({ texto: g.texto });
   // Los valores de la captura se anularon después: se dice, no se esconde.
   const anulado =
     res !== null &&
