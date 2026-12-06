@@ -44,6 +44,11 @@ export interface RenglonHistorial {
    * (0155): no cuenta como cumplido. Lo calcula la lectura (app.historial_pendientes).
    */
   vencido?: boolean;
+  /**
+   * Lo que se registró al cerrarlo (0630, t1): laboratorios, valoración, solicitud… Crudo de la base;
+   * se lee con `leerResultado` / `resumenResultado` (resultado.ts).
+   */
+  resultado?: unknown;
 }
 
 export interface HistorialPendientes {
@@ -51,6 +56,8 @@ export interface HistorialPendientes {
   otros: RenglonHistorial[];
   /** Solo para el jefe (0142): los anulados, con motivo y quién. Vacío para los demás. */
   anulados?: RenglonHistorial[];
+  /** Desde cuándo cuenta «Desde el último pase» (0630, `app.ultimo_pase_de`); crudo. */
+  ultimo_pase?: unknown;
 }
 
 /** Nacimiento de un renglón: `nacio_en` (0141) o, en datos anteriores, `creado_en`. */

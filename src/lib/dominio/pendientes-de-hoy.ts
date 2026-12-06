@@ -57,6 +57,8 @@ export interface PedidoDeHoy {
   dia: string | null;
   /** Vuelta de un pendiente que se repite (0599): su frecuencia. */
   serie?: { frecuencia: FrecuenciaSerie; numero: number | null } | null;
+  /** Lo que se registró al cerrarlo (0630, t1; crudo): valores, valoración, fotos. */
+  resultado?: unknown;
 }
 
 export interface PacienteDeHoy {
@@ -189,6 +191,7 @@ export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
           solicitud: solicitud(p.solicitud),
           dia: texto(p.dia),
           serie: serieDe(p.serie),
+          ...(p.resultado !== undefined && p.resultado !== null ? { resultado: p.resultado } : {}),
         },
       ];
     }),

@@ -30,6 +30,7 @@ import {
   RUTA_RESUMEN_PISO,
 } from "@/lib/navegacion/bloques";
 import { contextoPendiente, ProveedorPiso, usePiso } from "../_piso/contexto";
+import { LineaResultado } from "../_piso/ResultadoDePendiente";
 import { ImprimirPendientesDeHoy } from "./ImprimirPendientesDeHoy";
 
 /**
@@ -462,6 +463,16 @@ function Renglon({
               <span className="font-normal text-texto-secundario"> · {p.nota}</span>
             ) : null}
           </p>
+        ) : null}
+        {/* Su resultado, para corroborar sin salir (t1). */}
+        {s === "hecho" && !optimista ? (
+          <LineaResultado
+            tipo={p.tipo}
+            decision={p.decision}
+            nota={p.nota}
+            resultado={p.resultado}
+            notaYaVisible
+          />
         ) : null}
       </div>
       {boton}
