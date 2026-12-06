@@ -24,6 +24,7 @@ import {
   type Mostrado,
 } from "./barra-sigue";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { EVENTO_VIEWPORT } from "@/lib/navegacion/viewport";
 
 /** Cuánto se queda a la vista (la pendientera pide no menos de 10 s). */
 const DURACION_MS = 10_000;
@@ -66,10 +67,19 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
     medir();
     // La pantalla de destino termina de pintarse un momento después del regreso.
     const t = window.setTimeout(medir, 350);
+    // Al girar o cambiar el alto visible (y cuando el ancla corrige el viewport, b1), se vuelve a
+    // medir: la altura de la barra de pestañas no se guarda de una orientación a otra.
+    const vv = window.visualViewport;
     window.addEventListener("resize", medir);
+    window.addEventListener("orientationchange", medir);
+    window.addEventListener(EVENTO_VIEWPORT, medir);
+    vv?.addEventListener("resize", medir);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener("resize", medir);
+      window.removeEventListener("orientationchange", medir);
+      window.removeEventListener(EVENTO_VIEWPORT, medir);
+      vv?.removeEventListener("resize", medir);
     };
   }, [ruta]);
   useEffect(() => {
@@ -147,7 +157,10 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
       role="status"
       aria-live="polite"
       data-barra-sigue=""
-      style={{ bottom: `calc(${abajo}px + max(0.75rem, env(safe-area-inset-bottom)))` }}
+      data-fijo-abajo=""
+      style={{
+        bottom: `calc(${abajo}px + max(0.75rem, env(safe-area-inset-bottom)) - var(--desfase-viewport, 0px))`,
+      }}
       className={clases(
         "vidrio vidrio-barra esquina-continua fixed left-1/2 z-[70] flex w-[min(26rem,calc(100%-1.5rem))] -translate-x-1/2 flex-col gap-2.5 rounded-[1.6rem] p-3",
         "motion-safe:animate-[barra-sigue-entra_var(--duracion-media)_var(--ease-salida)_both]",
