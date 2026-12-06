@@ -293,7 +293,9 @@ test("escritorio, «Formatos» de la ficha (4-30-200, sin pendiente): «Imprimir
     "true",
     { timeout: 45_000 },
   );
-  await hoja.getByRole("button", { name: "Cardiología", exact: true }).click();
+  // «Para ser atendido por» se abre en su renglón y un toque elige (m2).
+  await hoja.locator('[data-renglon="para"] > button').click();
+  await hoja.getByRole("radio", { name: "Cardiología", exact: true }).click();
   // La vista previa nueva sale 450 ms después del cambio: se espera a que empiece y termine (si
   // no, el clic puede caer justo cuando «Imprimir» se desactiva para la vista nueva).
   await page.waitForTimeout(700);
@@ -888,7 +890,9 @@ for (const motor of motoresIPad) {
       .click();
     const hoja = page.getByRole("dialog", { name: /Imprimir · 4-30-200/ });
     await expect(hoja).toBeVisible();
-    await hoja.getByRole("button", { name: "Cardiología", exact: true }).click();
+    // «Para ser atendido por» se abre en su renglón y un toque elige (m2).
+    await hoja.locator('[data-renglon="para"] > button').click();
+    await hoja.getByRole("radio", { name: "Cardiología", exact: true }).click();
     // La vista previa nueva sale 450 ms después del cambio: se espera a que empiece y termine
     // (si no, el toque puede caer justo cuando «Imprimir» se desactiva para la vista nueva).
     await page.waitForTimeout(700);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Boton, Campo, clases, Hoja, IndicadorActividad } from "@/componentes/ui";
+import { Boton, clases, Hoja, IndicadorActividad } from "@/componentes/ui";
 import {
   FICHA_FORMATO,
   LIMITE,
@@ -16,8 +16,12 @@ import {
   SERVICIOS_FRECUENTES,
   folioImpreso,
   type ContenidoPorFormato,
+  type ContenidoReferencia,
   type Contenido,
   type Formato,
+  type Prioridad2,
+  type ProductoSangre,
+  type RegionRx,
   type RenglonMaterial,
 } from "@/lib/dominio/formatos";
 import {
@@ -33,7 +37,25 @@ import { dibujarHojas, liberarHojas, type HojaDibujada } from "@/componentes/imp
 import { VisorPDF } from "@/componentes/impresion/VisorPDF";
 import { marcarSolicitudImpresaAccion } from "../acciones-ciclo";
 import { AvisoPapel } from "../AvisoPapel";
+import { RenglonInterruptor, useRenglonAbierto, type RenglonAbierto } from "../AjustesDelPendiente";
 import { prepararFormatoAccion, type Preparado } from "./acciones";
+import {
+  alternar,
+  cambiarRenglon,
+  conRenglonVacio,
+  previasDeInterruptor,
+  textoRegiones,
+} from "./captura";
+import {
+  CasillaRejilla,
+  RejillaCasillas,
+  RenglonCampo,
+  RenglonFecha,
+  RenglonLista,
+  RenglonSegmentado,
+  RenglonVarios,
+  SeccionHoja,
+} from "./PiezasDeHoja";
 
 /** Qué hoja se va a imprimir. Sin `hojaId`: una nueva; con `hojaId`: reimprimir esa. */
 export interface SolicitudAbierta {
@@ -581,14 +603,6 @@ export function HojaSolicitud({
                 alCompartir={fase === "marcando" ? undefined : () => void compartirHoja(emitida)}
               />
             ) : null}
-            {camino === "imprimir" && !emitida ? (
-              <AvisoPapel
-                papel="Carta"
-                enElDialogo="Carta"
-                medida="21.6 × 27.9 cm"
-                orientacion="vertical"
-              />
-            ) : null}
             {error ? (
               <p role="alert" className="text-subencabezado font-semibold text-rojo-texto">
                 {error}{" "}
@@ -616,7 +630,7 @@ export function HojaSolicitud({
                   Sale igual que la primera vez, con el mismo folio y la leyenda «Reimpresión».
                 </p>
               ) : contenido && preparado ? (
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-5">
                   <Captura
                     formato={abierta.formato}
                     contenido={contenido}
@@ -630,7 +644,16 @@ export function HojaSolicitud({
                 </p>
               ) : null}
             </div>
-            <p className="text-pie text-texto-secundario">
+            {/* El aviso del papel, completo, abajo: junto a «Imprimir», donde se usa (m2). */}
+            {camino === "imprimir" && !emitida ? (
+              <AvisoPapel
+                papel="Carta"
+                enElDialogo="Carta"
+                medida="21.6 × 27.9 cm"
+                orientacion="vertical"
+              />
+            ) : null}
+            <p className="px-4 text-pie text-texto-secundario">
               Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y
               cuándo.
             </p>
@@ -657,53 +680,12 @@ export function HojaSolicitud({
 }
 
 // ── Piezas de captura ──────────────────────────────────────────────────────────
-function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-2 px-0.5 text-[0.75rem] font-semibold tracking-[0.03em] text-texto-secundario uppercase">
-        {titulo}
-      </legend>
-      {children}
-    </fieldset>
-  );
-}
+// Ordenadas en grupos con título y renglones dentro de tarjeta (m2; piezas en PiezasDeHoja.tsx).
+// Lo que escribe cada toque en el contenido es lo mismo que antes (captura.ts y su prueba).
 
-/** Botón grande de un toque (casilla de la hoja). */
-function Chip({
-  activo,
-  onClick,
-  children,
-  punteado = false,
-}: {
-  activo: boolean;
-  onClick: () => void;
-  children: ReactNode;
-  punteado?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={activo}
-      onClick={onClick}
-      className={clases(
-        "boton-resorte min-h-11 rounded-full border px-3.5 py-2 text-subencabezado font-semibold transition-colors duration-(--duracion-rapida)",
-        activo
-          ? "border-acento bg-acento-suave text-acento"
-          : "border-separador bg-superficie text-texto",
-        punteado && !activo && "border-dashed font-medium text-texto-secundario",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Chips({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap gap-2">{children}</div>;
-}
-
-const alternar = <T,>(lista: readonly T[], x: T): T[] =>
-  lista.includes(x) ? lista.filter((y) => y !== x) : [...lista, x];
+/** El valor del renglón cuando no hay nada elegido. */
+const SIN_ELEGIR = "Sin elegir";
+const OTRO = "__otro";
 
 function Captura({
   formato,
@@ -763,6 +745,16 @@ function Captura({
 
 type Cambiar = (c: Contenido) => void;
 
+const PRIORIDAD_2 = [
+  { valor: "ordinaria", etiqueta: "Ordinaria" },
+  { valor: "urgente", etiqueta: "Urgente" },
+] as const;
+const TIPO_CIRUGIA = [
+  { valor: "electiva", etiqueta: "Electiva" },
+  { valor: "urgencia", etiqueta: "Urgencia" },
+] as const;
+const OPCIONES_ML = MILILITROS.map((m) => ({ valor: String(m), etiqueta: `${m} ml` }));
+
 function CapturaEstudios({
   c,
   catalogo,
@@ -772,6 +764,7 @@ function CapturaEstudios({
   catalogo: string[];
   cambiar: Cambiar;
 }) {
+  const renglones = useRenglonAbierto(true);
   const lab = c.laboratorio ?? { estudios: [], prioridad: "ordinaria" as const };
   const rx = c.rayos ?? { regiones: [], proyecciones: [] };
   const [otro, setOtro] = useState(Boolean(lab.otros));
@@ -780,138 +773,143 @@ function CapturaEstudios({
   const lista = [...catalogo, ...lab.estudios.filter((x) => !catalogo.includes(x))];
   return (
     <>
-      <Grupo titulo="Laboratorio · qué se pide">
-        <Chips>
+      <SeccionHoja titulo="Laboratorio" data-grupo-hoja="laboratorio">
+        <RejillaCasillas etiqueta="Laboratorio · qué se pide" titulo="Qué se pide">
           {lista.map((x) => (
-            <Chip
+            <CasillaRejilla
               key={x}
               activo={lab.estudios.includes(x)}
               onClick={() => cambiar(conLab({ ...lab, estudios: alternar(lab.estudios, x) }))}
             >
               {x}
-            </Chip>
+            </CasillaRejilla>
           ))}
-          <Chip activo={otro} punteado onClick={() => setOtro((v) => !v)}>
+          <CasillaRejilla activo={otro} punteado onClick={() => setOtro((v) => !v)}>
             Otro…
-          </Chip>
-        </Chips>
+          </CasillaRejilla>
+        </RejillaCasillas>
         {otro ? (
-          <Campo
+          <RenglonCampo
             etiqueta="Otros estudios"
-            value={lab.otros ?? ""}
+            valor={lab.otros ?? ""}
             maxLength={LIMITE.otrosLab}
             placeholder="p. ej. Ferritina"
-            onChange={(e) => cambiar(conLab({ ...lab, otros: e.currentTarget.value }))}
+            alCambiar={(v) => cambiar(conLab({ ...lab, otros: v }))}
           />
         ) : null}
-      </Grupo>
-      {lab.estudios.length || lab.otros ? (
-        <Grupo titulo="Prioridad">
-          <Chips>
-            {(["ordinaria", "urgente"] as const).map((p) => (
-              <Chip
-                key={p}
-                activo={lab.prioridad === p}
-                onClick={() => cambiar(conLab({ ...lab, prioridad: p }))}
-              >
-                {p === "ordinaria" ? "Ordinaria" : "Urgente"}
-              </Chip>
-            ))}
-          </Chips>
-        </Grupo>
-      ) : null}
-      <Grupo titulo="Rayos X · región anatómica">
-        <Chips>
-          {REGIONES_RX.map((r) => (
-            <Chip
-              key={r.clave}
-              activo={rx.regiones.includes(r.clave)}
-              onClick={() => cambiar(conRx({ ...rx, regiones: alternar(rx.regiones, r.clave) }))}
-            >
-              {r.etiqueta}
-            </Chip>
-          ))}
-        </Chips>
-      </Grupo>
-      {rx.regiones.length ? (
-        <>
-          <Grupo titulo="Proyecciones">
-            <Chips>
+        {lab.estudios.length || lab.otros ? (
+          <RenglonSegmentado
+            etiqueta="Prioridad"
+            opciones={PRIORIDAD_2}
+            valor={lab.prioridad}
+            alCambiar={(v) => cambiar(conLab({ ...lab, prioridad: v as Prioridad2 }))}
+          />
+        ) : null}
+      </SeccionHoja>
+      <SeccionHoja
+        titulo="Rayos X"
+        data-grupo-hoja="rayos"
+        pie={
+          lab.estudios.length && rx.regiones.length
+            ? "Se piden los dos: salen en una hoja, cada uno en su mitad."
+            : "Sale solo la solicitud que se pide, en hoja completa."
+        }
+      >
+        <RenglonVarios
+          clave="region"
+          etiqueta="Región"
+          valor={textoRegiones(rx.regiones) || SIN_ELEGIR}
+          opciones={REGIONES_RX.map((r) => ({ valor: r.clave, titulo: r.etiqueta }))}
+          marcadas={rx.regiones}
+          alAlternar={(k) =>
+            cambiar(conRx({ ...rx, regiones: alternar(rx.regiones, k as RegionRx) }))
+          }
+          renglones={renglones}
+        />
+        {rx.regiones.length ? (
+          <>
+            <RejillaCasillas etiqueta="Proyecciones" titulo="Proyecciones" columnas={4}>
               {PROYECCIONES.map((p) => (
-                <Chip
+                <CasillaRejilla
                   key={p}
+                  centrado
                   activo={rx.proyecciones.includes(p)}
                   onClick={() =>
                     cambiar(conRx({ ...rx, proyecciones: alternar(rx.proyecciones, p) }))
                   }
                 >
                   {p}
-                </Chip>
+                </CasillaRejilla>
               ))}
-            </Chips>
-          </Grupo>
-          <Campo
-            variante="area"
-            etiqueta="Datos clínicos y región interesada"
-            rows={3}
-            value={rx.datos_clinicos ?? ""}
-            maxLength={LIMITE.datosClinicos}
-            onChange={(e) => cambiar(conRx({ ...rx, datos_clinicos: e.currentTarget.value }))}
-          />
-        </>
-      ) : null}
-      <p className="text-pie text-texto-secundario">
-        {lab.estudios.length && rx.regiones.length
-          ? "Se piden los dos: salen en una hoja, cada uno en su mitad."
-          : "Sale solo la solicitud que se pide, en hoja completa."}
-      </p>
+            </RejillaCasillas>
+            <RenglonCampo
+              etiqueta="Datos clínicos y región interesada"
+              filas={3}
+              valor={rx.datos_clinicos ?? ""}
+              maxLength={LIMITE.datosClinicos}
+              alCambiar={(v) => cambiar(conRx({ ...rx, datos_clinicos: v }))}
+            />
+          </>
+        ) : null}
+      </SeccionHoja>
     </>
   );
 }
 
-function ConOtro({
-  titulo,
+/**
+ * Renglón «elige uno» de una lista frecuente con «Otro…» al final: elegir «Otro…» deja escribir
+ * en «¿Cuál?» (debajo, en el mismo grupo). Igual que las pastillas de antes: «Otro…» no borra lo
+ * elegido hasta que se escribe.
+ */
+function RenglonConOtro({
+  clave,
+  etiqueta,
   opciones,
   valor,
   alCambiar,
   maximo,
+  renglones,
 }: {
-  titulo: string;
+  clave: string;
+  etiqueta: string;
   opciones: readonly string[];
   valor: string;
   alCambiar: (v: string) => void;
   maximo: number;
+  renglones: RenglonAbierto;
 }) {
   const enLista = opciones.includes(valor);
   const [otro, setOtro] = useState(!enLista && valor !== "");
   return (
-    <Grupo titulo={titulo}>
-      <Chips>
-        {opciones.map((o) => (
-          <Chip
-            key={o}
-            activo={valor === o && !otro}
-            onClick={() => {
-              setOtro(false);
-              alCambiar(o);
-            }}
-          >
-            {o}
-          </Chip>
-        ))}
-        <Chip activo={otro} punteado onClick={() => setOtro(true)}>
-          Otro…
-        </Chip>
-      </Chips>
+    <>
+      <RenglonLista
+        clave={clave}
+        etiqueta={etiqueta}
+        valor={valor || (otro ? "Otro…" : SIN_ELEGIR)}
+        opciones={[
+          ...opciones.map((o) => ({ valor: o, titulo: o })),
+          { valor: OTRO, titulo: "Otro…" },
+        ]}
+        elegida={otro ? OTRO : enLista ? valor : null}
+        alElegir={(v) => {
+          if (v === OTRO) {
+            setOtro(true);
+            return;
+          }
+          setOtro(false);
+          alCambiar(v);
+        }}
+        renglones={renglones}
+      />
       {otro ? (
-        <Campo
+        <RenglonCampo
           etiqueta="¿Cuál?"
-          value={enLista ? "" : valor}
+          valor={enLista ? "" : valor}
           maxLength={maximo}
-          onChange={(e) => alCambiar(e.currentTarget.value)}
+          alCambiar={alCambiar}
         />
       ) : null}
-    </Grupo>
+    </>
   );
 }
 
@@ -922,28 +920,27 @@ function CapturaServicios({
   c: ContenidoPorFormato["servicios"];
   cambiar: Cambiar;
 }) {
+  const renglones = useRenglonAbierto(true);
   return (
-    <>
-      <ConOtro
-        titulo="Para ser atendido por"
+    <SeccionHoja pie="Salen dos tantos: el original y el acuse con «Recibió».">
+      <RenglonConOtro
+        clave="para"
+        etiqueta="Para ser atendido por"
         opciones={SERVICIOS_FRECUENTES}
         valor={c.para}
         maximo={120}
         alCambiar={(v) => cambiar({ ...c, para: v })}
+        renglones={renglones}
       />
-      <Campo
-        variante="area"
+      <RenglonCampo
         etiqueta="Motivo de la solicitud y datos clínicos"
-        rows={5}
-        value={c.motivo ?? ""}
+        filas={5}
+        valor={c.motivo ?? ""}
         maxLength={LIMITE.motivo}
         ayuda="Argus lo redactó con lo que hay en la ficha; corrígelo si hace falta."
-        onChange={(e) => cambiar({ ...c, motivo: e.currentTarget.value })}
+        alCambiar={(v) => cambiar({ ...c, motivo: v })}
       />
-      <p className="text-pie text-texto-secundario">
-        Salen dos tantos: el original y el acuse con «Recibió».
-      </p>
-    </>
+    </SeccionHoja>
   );
 }
 
@@ -954,119 +951,71 @@ function CapturaReferencia({
   c: ContenidoPorFormato["referencia"];
   cambiar: Cambiar;
 }) {
+  const renglones = useRenglonAbierto(true);
   return (
     <>
-      <Grupo titulo="Prioridad">
-        <Chips>
-          {(["ordinario", "urgente"] as const).map((p) => (
-            <Chip
-              key={p}
-              activo={c.prioridad === p}
-              onClick={() => cambiar({ ...c, prioridad: p })}
-            >
-              {p === "ordinario" ? "Ordinario" : "Urgente"}
-            </Chip>
-          ))}
-        </Chips>
-      </Grupo>
-      <ConOtro
-        titulo="Envío a la especialidad de"
-        opciones={SERVICIOS_FRECUENTES.slice(2)}
-        valor={c.especialidad ?? ""}
-        maximo={120}
-        alCambiar={(v) => cambiar({ ...c, especialidad: v })}
-      />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Campo
+      <SeccionHoja titulo="Envío">
+        <RenglonConOtro
+          clave="especialidad"
+          etiqueta="Especialidad"
+          opciones={SERVICIOS_FRECUENTES.slice(2)}
+          valor={c.especialidad ?? ""}
+          maximo={120}
+          alCambiar={(v) => cambiar({ ...c, especialidad: v })}
+          renglones={renglones}
+        />
+        <RenglonLista
+          clave="motivo"
+          etiqueta="Motivo"
+          valor={c.motivo ? `${c.motivo}. ${MOTIVOS_REFERENCIA[c.motivo - 1]}` : SIN_ELEGIR}
+          opciones={MOTIVOS_REFERENCIA.map((m, i) => ({
+            valor: String(i + 1),
+            titulo: `${i + 1}. ${m}`,
+          }))}
+          elegida={c.motivo ? String(c.motivo) : null}
+          alElegir={(v) => cambiar({ ...c, motivo: Number(v) })}
+          renglones={renglones}
+        />
+        <RenglonSegmentado
+          etiqueta="Prioridad"
+          opciones={[
+            { valor: "ordinario", etiqueta: "Ordinario" },
+            { valor: "urgente", etiqueta: "Urgente" },
+          ]}
+          valor={c.prioridad}
+          alCambiar={(v) => cambiar({ ...c, prioridad: v as ContenidoReferencia["prioridad"] })}
+        />
+        <RenglonCampo
           etiqueta="Unidad a la que se envía"
-          value={c.unidad_destino ?? ""}
+          valor={c.unidad_destino ?? ""}
           maxLength={160}
-          onChange={(e) => cambiar({ ...c, unidad_destino: e.currentTarget.value })}
+          alCambiar={(v) => cambiar({ ...c, unidad_destino: v })}
         />
-        <Campo
+        <RenglonCampo
           etiqueta="Delegación"
-          value={c.delegacion_destino ?? ""}
+          valor={c.delegacion_destino ?? ""}
           maxLength={80}
-          onChange={(e) => cambiar({ ...c, delegacion_destino: e.currentTarget.value })}
+          alCambiar={(v) => cambiar({ ...c, delegacion_destino: v })}
         />
-      </div>
-      <Campo
-        variante="area"
-        etiqueta="Diagnóstico(s) de envío"
-        rows={2}
-        value={c.diagnostico ?? ""}
-        maxLength={LIMITE.diagnostico}
-        onChange={(e) => cambiar({ ...c, diagnostico: e.currentTarget.value })}
-      />
-      <Campo
-        variante="area"
-        etiqueta="Resumen clínico"
-        rows={6}
-        value={c.resumen ?? ""}
-        maxLength={LIMITE.resumen}
-        ayuda="Argus lo redactó con lo que hay en la ficha; corrígelo antes de imprimir."
-        onChange={(e) => cambiar({ ...c, resumen: e.currentTarget.value })}
-      />
-      <Grupo titulo="Motivo del envío">
-        <Chips>
-          {MOTIVOS_REFERENCIA.map((m, i) => (
-            <Chip
-              key={m}
-              activo={c.motivo === i + 1}
-              onClick={() => cambiar({ ...c, motivo: i + 1 })}
-            >
-              {`${i + 1}. ${m}`}
-            </Chip>
-          ))}
-        </Chips>
-      </Grupo>
+      </SeccionHoja>
+      <SeccionHoja titulo="Clínico">
+        <RenglonCampo
+          etiqueta="Diagnóstico(s) de envío"
+          filas={2}
+          valor={c.diagnostico ?? ""}
+          maxLength={LIMITE.diagnostico}
+          alCambiar={(v) => cambiar({ ...c, diagnostico: v })}
+        />
+        <RenglonCampo
+          etiqueta="Resumen clínico"
+          filas={6}
+          valor={c.resumen ?? ""}
+          maxLength={LIMITE.resumen}
+          ayuda="Argus lo redactó con lo que hay en la ficha; corrígelo antes de imprimir."
+          alCambiar={(v) => cambiar({ ...c, resumen: v })}
+        />
+      </SeccionHoja>
     </>
-  );
-}
-
-function Opciones<T extends string>({
-  titulo,
-  valor,
-  opciones,
-  alCambiar,
-}: {
-  titulo: string;
-  valor: T | undefined;
-  opciones: readonly (readonly [T, string])[];
-  alCambiar: (v: T) => void;
-}) {
-  return (
-    <Grupo titulo={titulo}>
-      <Chips>
-        {opciones.map(([v, e]) => (
-          <Chip key={v} activo={valor === v} onClick={() => alCambiar(v)}>
-            {e}
-          </Chip>
-        ))}
-      </Chips>
-    </Grupo>
-  );
-}
-
-function Mililitros({
-  titulo,
-  valor,
-  alCambiar,
-}: {
-  titulo: string;
-  valor: number | undefined;
-  alCambiar: (v: number) => void;
-}) {
-  return (
-    <Grupo titulo={titulo}>
-      <Chips>
-        {MILILITROS.map((m) => (
-          <Chip key={m} activo={valor === m} onClick={() => alCambiar(m)}>
-            {`${m} ml`}
-          </Chip>
-        ))}
-      </Chips>
-    </Grupo>
   );
 }
 
@@ -1079,87 +1028,90 @@ function CapturaQuirurgica({
 }) {
   return (
     <>
-      <p className="text-pie text-texto-secundario">
-        Solo se precarga la banda de solicitud; la programación y el registro en sala se llenan a
-        mano.
-      </p>
-      <Opciones
-        titulo="Anestesia proyectada"
-        valor={c.anestesia}
-        opciones={
-          [
-            ["local", "Local"],
-            ["regional", "Regional"],
-            ["general", "General"],
-          ] as const
-        }
-        alCambiar={(v) => cambiar({ ...c, anestesia: v })}
-      />
-      <Mililitros
-        titulo="Sangre en quirófano"
-        valor={c.sangre_quirofano_ml}
-        alCambiar={(v) => cambiar({ ...c, sangre_quirofano_ml: v })}
-      />
-      <Mililitros
-        titulo="Sangre en reserva"
-        valor={c.sangre_reserva_ml}
-        alCambiar={(v) => cambiar({ ...c, sangre_reserva_ml: v })}
-      />
-      <Opciones
-        titulo="Prioridad"
-        valor={c.prioridad}
-        opciones={
-          [
-            ["baja", "Baja"],
-            ["media", "Media"],
-            ["alta", "Alta"],
-          ] as const
-        }
-        alCambiar={(v) => cambiar({ ...c, prioridad: v })}
-      />
-      <Opciones
-        titulo="Tipo"
-        valor={c.tipo}
-        opciones={
-          [
-            ["electiva", "Electiva"],
-            ["urgencia", "Urgencia"],
-          ] as const
-        }
-        alCambiar={(v) => cambiar({ ...c, tipo: v })}
-      />
-      <div className="grid grid-cols-2 gap-3">
-        <Campo
+      <SeccionHoja titulo="Cirugía">
+        <RenglonCampo
+          etiqueta="Diagnóstico preoperatorio"
+          valor={c.diagnostico ?? ""}
+          maxLength={LIMITE.diagnostico}
+          alCambiar={(v) => cambiar({ ...c, diagnostico: v })}
+        />
+        <RenglonCampo
+          etiqueta="Operación planeada"
+          valor={c.operacion ?? ""}
+          maxLength={LIMITE.diagnostico}
+          alCambiar={(v) => cambiar({ ...c, operacion: v })}
+        />
+        <RenglonCampo
+          etiqueta="Tiempo estimado"
+          valor={c.tiempo_estimado ?? ""}
+          maxLength={40}
+          alCambiar={(v) => cambiar({ ...c, tiempo_estimado: v })}
+        />
+        <RenglonFecha
           etiqueta="Fecha solicitada"
-          type="date"
-          value={c.fecha_solicitada ?? ""}
-          onChange={(e) => cambiar({ ...c, fecha_solicitada: e.currentTarget.value })}
+          tipo="date"
+          valor={c.fecha_solicitada ?? ""}
+          alCambiar={(v) => cambiar({ ...c, fecha_solicitada: v })}
         />
-        <Campo
+        <RenglonFecha
           etiqueta="Hora"
-          type="time"
-          value={c.hora ?? ""}
-          onChange={(e) => cambiar({ ...c, hora: e.currentTarget.value })}
+          tipo="time"
+          valor={c.hora ?? ""}
+          alCambiar={(v) => cambiar({ ...c, hora: v })}
         />
-      </div>
-      <Campo
-        etiqueta="Diagnóstico preoperatorio"
-        value={c.diagnostico ?? ""}
-        maxLength={LIMITE.diagnostico}
-        onChange={(e) => cambiar({ ...c, diagnostico: e.currentTarget.value })}
-      />
-      <Campo
-        etiqueta="Operación planeada"
-        value={c.operacion ?? ""}
-        maxLength={LIMITE.diagnostico}
-        onChange={(e) => cambiar({ ...c, operacion: e.currentTarget.value })}
-      />
-      <Campo
-        etiqueta="Tiempo estimado"
-        value={c.tiempo_estimado ?? ""}
-        maxLength={40}
-        onChange={(e) => cambiar({ ...c, tiempo_estimado: e.currentTarget.value })}
-      />
+      </SeccionHoja>
+      <SeccionHoja titulo="Anestesia y sangre">
+        <RenglonSegmentado
+          apilado
+          etiqueta="Anestesia proyectada"
+          opciones={[
+            { valor: "local", etiqueta: "Local" },
+            { valor: "regional", etiqueta: "Regional" },
+            { valor: "general", etiqueta: "General" },
+          ]}
+          valor={c.anestesia}
+          alCambiar={(v) =>
+            cambiar({ ...c, anestesia: v as ContenidoPorFormato["hoja_quirurgica"]["anestesia"] })
+          }
+        />
+        <RenglonSegmentado
+          apilado
+          etiqueta="Sangre en quirófano"
+          opciones={OPCIONES_ML}
+          valor={c.sangre_quirofano_ml === undefined ? undefined : String(c.sangre_quirofano_ml)}
+          alCambiar={(v) => cambiar({ ...c, sangre_quirofano_ml: Number(v) })}
+        />
+        <RenglonSegmentado
+          apilado
+          etiqueta="Sangre en reserva"
+          opciones={OPCIONES_ML}
+          valor={c.sangre_reserva_ml === undefined ? undefined : String(c.sangre_reserva_ml)}
+          alCambiar={(v) => cambiar({ ...c, sangre_reserva_ml: Number(v) })}
+        />
+      </SeccionHoja>
+      <SeccionHoja
+        titulo="Prioridad"
+        pie="Solo se precarga la banda de solicitud; la programación y el registro en sala se llenan a mano."
+      >
+        <RenglonSegmentado
+          etiqueta="Prioridad"
+          opciones={[
+            { valor: "baja", etiqueta: "Baja" },
+            { valor: "media", etiqueta: "Media" },
+            { valor: "alta", etiqueta: "Alta" },
+          ]}
+          valor={c.prioridad}
+          alCambiar={(v) =>
+            cambiar({ ...c, prioridad: v as ContenidoPorFormato["hoja_quirurgica"]["prioridad"] })
+          }
+        />
+        <RenglonSegmentado
+          etiqueta="Tipo"
+          opciones={TIPO_CIRUGIA}
+          valor={c.tipo}
+          alCambiar={(v) => cambiar({ ...c, tipo: v as "electiva" | "urgencia" })}
+        />
+      </SeccionHoja>
     </>
   );
 }
@@ -1173,50 +1125,53 @@ function CapturaConsentimiento({
 }) {
   return (
     <>
-      <Opciones
-        titulo="Tipo"
-        valor={c.tipo}
-        opciones={
-          [
-            ["electiva", "Electiva"],
-            ["urgencia", "Urgencia"],
-          ] as const
-        }
-        alCambiar={(v) => cambiar({ ...c, tipo: v })}
-      />
-      <Campo
-        etiqueta="Diagnóstico previo"
-        value={c.diagnostico ?? ""}
-        maxLength={LIMITE.diagnostico}
-        onChange={(e) => cambiar({ ...c, diagnostico: e.currentTarget.value })}
-      />
-      <Campo
-        etiqueta="Procedimiento proyectado"
-        value={c.procedimiento ?? ""}
-        maxLength={LIMITE.diagnostico}
-        onChange={(e) => cambiar({ ...c, procedimiento: e.currentTarget.value })}
-      />
-      <Campo
-        variante="area"
-        etiqueta="Riesgos más frecuentes"
-        rows={5}
-        value={c.riesgos ?? ""}
-        maxLength={LIMITE.riesgos}
-        ayuda="El texto habitual del servicio; ajústalo a este paciente si hace falta."
-        onChange={(e) => cambiar({ ...c, riesgos: e.currentTarget.value })}
-      />
-      <Campo
-        variante="area"
-        etiqueta="Beneficios"
-        rows={2}
-        value={c.beneficios ?? ""}
-        maxLength={LIMITE.beneficios}
-        onChange={(e) => cambiar({ ...c, beneficios: e.currentTarget.value })}
-      />
+      <SeccionHoja titulo="Cirugía">
+        <RenglonSegmentado
+          etiqueta="Tipo"
+          opciones={TIPO_CIRUGIA}
+          valor={c.tipo}
+          alCambiar={(v) => cambiar({ ...c, tipo: v as "electiva" | "urgencia" })}
+        />
+        <RenglonCampo
+          etiqueta="Diagnóstico previo"
+          valor={c.diagnostico ?? ""}
+          maxLength={LIMITE.diagnostico}
+          alCambiar={(v) => cambiar({ ...c, diagnostico: v })}
+        />
+        <RenglonCampo
+          etiqueta="Procedimiento proyectado"
+          valor={c.procedimiento ?? ""}
+          maxLength={LIMITE.diagnostico}
+          alCambiar={(v) => cambiar({ ...c, procedimiento: v })}
+        />
+      </SeccionHoja>
+      <SeccionHoja titulo="Riesgos y beneficios">
+        <RenglonCampo
+          etiqueta="Riesgos más frecuentes"
+          filas={5}
+          valor={c.riesgos ?? ""}
+          maxLength={LIMITE.riesgos}
+          ayuda="El texto habitual del servicio; ajústalo a este paciente si hace falta."
+          alCambiar={(v) => cambiar({ ...c, riesgos: v })}
+        />
+        <RenglonCampo
+          etiqueta="Beneficios"
+          filas={2}
+          valor={c.beneficios ?? ""}
+          maxLength={LIMITE.beneficios}
+          alCambiar={(v) => cambiar({ ...c, beneficios: v })}
+        />
+      </SeccionHoja>
     </>
   );
 }
 
+/** Columnas del vale: clave, descripción y cantidad (las mismas en el encabezado y los renglones). */
+const COLUMNAS_VALE = "grid grid-cols-[4.75rem_minmax(0,1fr)_3.25rem] items-center gap-x-3 px-4";
+const ENTRADA_VALE =
+  "-mx-1 min-h-11 w-[calc(100%+0.5rem)] min-w-0 rounded-md border-0 bg-transparent px-1 text-cuerpo text-texto outline-none placeholder:text-texto-terciario focus-visible:ring-2 focus-visible:ring-foco";
+
+/** Una tabla del vale con su encabezado visible; siempre queda un renglón vacío para seguir. */
 function Renglones({
   titulo,
   filas,
@@ -1228,64 +1183,75 @@ function Renglones({
   maximo: number;
   alCambiar: (f: RenglonMaterial[]) => void;
 }) {
-  const con = filas.length < maximo ? [...filas, { descripcion: "" }] : filas;
+  const con = conRenglonVacio(filas, maximo);
   return (
-    <Grupo titulo={titulo}>
-      {con.map((r, i) => (
-        <div key={i} className="grid grid-cols-[5.5rem_minmax(0,1fr)_4rem] gap-2">
-          <Campo
-            etiqueta={`Clave ${i + 1}`}
-            etiquetaOculta
-            placeholder="Clave"
-            value={r.clave ?? ""}
-            maxLength={20}
-            onChange={(e) =>
-              alCambiar(
-                Object.assign([...con], { [i]: { ...r, clave: e.currentTarget.value } }).filter(
-                  (x) => x.descripcion || x.clave,
-                ),
-              )
-            }
-          />
-          <Campo
-            etiqueta={`Descripción ${i + 1}`}
-            etiquetaOculta
-            placeholder={`Renglón ${i + 1}`}
-            value={r.descripcion}
-            maxLength={160}
-            onChange={(e) =>
-              alCambiar(
-                Object.assign([...con], {
-                  [i]: { ...r, descripcion: e.currentTarget.value },
-                }).filter((x) => x.descripcion || x.clave),
-              )
-            }
-          />
-          <Campo
-            etiqueta={`Cantidad ${i + 1}`}
-            etiquetaOculta
-            placeholder="Cant."
-            value={r.cantidad ?? ""}
-            maxLength={6}
-            inputMode="numeric"
-            onChange={(e) =>
-              alCambiar(
-                Object.assign([...con], { [i]: { ...r, cantidad: e.currentTarget.value } }).filter(
-                  (x) => x.descripcion || x.clave,
-                ),
-              )
-            }
-          />
+    <SeccionHoja titulo={titulo}>
+      <div
+        role="table"
+        aria-label={titulo}
+        className="flex min-w-0 flex-col divide-y divide-separador"
+      >
+        <div
+          role="row"
+          className={clases(
+            COLUMNAS_VALE,
+            "py-2 text-leyenda font-semibold text-texto-secundario uppercase",
+          )}
+        >
+          <span role="columnheader">Clave</span>
+          <span role="columnheader">Descripción</span>
+          <span role="columnheader" className="text-center">
+            Cant.
+          </span>
         </div>
-      ))}
-    </Grupo>
+        {con.map((r, i) => (
+          <div key={i} role="row" className={COLUMNAS_VALE}>
+            <span role="cell" className="min-w-0">
+              <input
+                aria-label={`Clave ${i + 1}`}
+                placeholder="Clave"
+                value={r.clave ?? ""}
+                maxLength={20}
+                onChange={(e) => alCambiar(cambiarRenglon(con, i, "clave", e.currentTarget.value))}
+                className={ENTRADA_VALE}
+              />
+            </span>
+            <span role="cell" className="min-w-0">
+              <input
+                aria-label={`Descripción ${i + 1}`}
+                placeholder={`Renglón ${i + 1}`}
+                value={r.descripcion}
+                maxLength={160}
+                onChange={(e) =>
+                  alCambiar(cambiarRenglon(con, i, "descripcion", e.currentTarget.value))
+                }
+                className={ENTRADA_VALE}
+              />
+            </span>
+            <span role="cell" className="min-w-0">
+              <input
+                aria-label={`Cantidad ${i + 1}`}
+                placeholder="Cant."
+                value={r.cantidad ?? ""}
+                maxLength={6}
+                inputMode="numeric"
+                onChange={(e) =>
+                  alCambiar(cambiarRenglon(con, i, "cantidad", e.currentTarget.value))
+                }
+                className={clases(ENTRADA_VALE, "text-center")}
+              />
+            </span>
+          </div>
+        ))}
+      </div>
+    </SeccionHoja>
   );
 }
 
 function CapturaMaterial({ c, cambiar }: { c: ContenidoPorFormato["material"]; cambiar: Cambiar }) {
   return (
     <>
-      <p className="text-pie text-texto-secundario">
+      <p className="px-4 text-pie text-texto-secundario">
         Sin catálogo de material todavía: escribe la clave (si la sabes), la descripción y la
         cantidad. Lo que no escribas queda en renglones a pluma.
       </p>
@@ -1312,87 +1278,91 @@ function CapturaTransfusion({
   c: ContenidoPorFormato["transfusion"];
   cambiar: Cambiar;
 }) {
+  const renglones = useRenglonAbierto(true);
   return (
     <>
-      <Opciones
-        titulo="Por"
-        valor={c.producto}
-        opciones={PRODUCTOS_SANGRE.map((p) => [p.clave, p.etiqueta] as const)}
-        alCambiar={(v) => cambiar({ ...c, producto: v })}
-      />
-      {c.producto === "otros" ? (
-        <Campo
-          etiqueta="¿Cuál?"
-          value={c.producto_otro ?? ""}
-          maxLength={30}
-          onChange={(e) => cambiar({ ...c, producto_otro: e.currentTarget.value })}
+      <SeccionHoja titulo="Lo que se pide">
+        <RenglonLista
+          clave="producto"
+          etiqueta="Producto"
+          valor={PRODUCTOS_SANGRE.find((p) => p.clave === c.producto)?.etiqueta ?? SIN_ELEGIR}
+          opciones={PRODUCTOS_SANGRE.map((p) => ({ valor: p.clave, titulo: p.etiqueta }))}
+          elegida={c.producto}
+          alElegir={(v) => cambiar({ ...c, producto: v as ProductoSangre })}
+          renglones={renglones}
         />
-      ) : null}
-      <Opciones
-        titulo="Prioridad"
-        valor={c.prioridad}
-        opciones={
-          [
-            ["ordinaria", "Ordinaria"],
-            ["urgente", "Urgente"],
-          ] as const
-        }
-        alCambiar={(v) => cambiar({ ...c, prioridad: v })}
-      />
-      <Grupo titulo="Volumen total solicitado (paquetes)">
-        <Chips>
-          {PAQUETES.map((p) => (
-            <Chip key={p} activo={c.paquetes === p} onClick={() => cambiar({ ...c, paquetes: p })}>
-              {String(p)}
-            </Chip>
-          ))}
-        </Chips>
-      </Grupo>
-      <Mililitros
-        titulo="Disponible para aplicación inmediata o en quirófano"
-        valor={c.inmediata_ml}
-        alCambiar={(v) => cambiar({ ...c, inmediata_ml: v })}
-      />
-      <Mililitros
-        titulo="Reserva"
-        valor={c.reserva_ml}
-        alCambiar={(v) => cambiar({ ...c, reserva_ml: v })}
-      />
-      <Opciones
-        titulo="Transfusiones previas"
-        valor={c.transfusiones_previas}
-        opciones={
-          [
-            ["si", "Sí"],
-            ["no", "No"],
-          ] as const
-        }
-        alCambiar={(v) => cambiar({ ...c, transfusiones_previas: v })}
-      />
-      <Campo
-        etiqueta="¿Reacciones postransfusionales?"
-        value={c.reacciones ?? ""}
-        maxLength={60}
-        onChange={(e) => cambiar({ ...c, reacciones: e.currentTarget.value })}
-      />
-      <div className="grid grid-cols-2 gap-3">
-        <Campo
+        {c.producto === "otros" ? (
+          <RenglonCampo
+            etiqueta="¿Cuál?"
+            valor={c.producto_otro ?? ""}
+            maxLength={30}
+            alCambiar={(v) => cambiar({ ...c, producto_otro: v })}
+          />
+        ) : null}
+        <RenglonSegmentado
+          etiqueta="Prioridad"
+          opciones={PRIORIDAD_2}
+          valor={c.prioridad}
+          alCambiar={(v) => cambiar({ ...c, prioridad: v as Prioridad2 })}
+        />
+        <RenglonSegmentado
+          etiqueta="Paquetes"
+          opciones={PAQUETES.map((p) => ({ valor: String(p), etiqueta: String(p) }))}
+          valor={c.paquetes === undefined ? undefined : String(c.paquetes)}
+          alCambiar={(v) => cambiar({ ...c, paquetes: Number(v) })}
+        />
+      </SeccionHoja>
+      <SeccionHoja titulo="Sangre">
+        <RenglonSegmentado
+          apilado
+          etiqueta="Disponible inmediata o en quirófano"
+          opciones={OPCIONES_ML}
+          valor={c.inmediata_ml === undefined ? undefined : String(c.inmediata_ml)}
+          alCambiar={(v) => cambiar({ ...c, inmediata_ml: Number(v) })}
+        />
+        <RenglonSegmentado
+          apilado
+          etiqueta="Reserva"
+          opciones={OPCIONES_ML}
+          valor={c.reserva_ml === undefined ? undefined : String(c.reserva_ml)}
+          alCambiar={(v) => cambiar({ ...c, reserva_ml: Number(v) })}
+        />
+      </SeccionHoja>
+      <SeccionHoja titulo="Antecedentes">
+        <RenglonInterruptor
+          etiqueta="Transfusiones previas"
+          checked={c.transfusiones_previas === "si"}
+          onChange={(e) =>
+            cambiar({ ...c, transfusiones_previas: previasDeInterruptor(e.currentTarget.checked) })
+          }
+          data-transfusiones-previas={c.transfusiones_previas ?? ""}
+        />
+        {c.transfusiones_previas === "si" ? (
+          <RenglonCampo
+            etiqueta="¿Reacciones postransfusionales?"
+            valor={c.reacciones ?? ""}
+            maxLength={60}
+            alCambiar={(v) => cambiar({ ...c, reacciones: v })}
+          />
+        ) : null}
+      </SeccionHoja>
+      <SeccionHoja
+        titulo="Cirugía"
+        pie="Salen tres tantos: banco de sangre, laboratorio y enfermería. Hematocrito y embarazos previos, a pluma."
+      >
+        <RenglonFecha
           etiqueta="Operación el día"
-          type="date"
-          value={c.fecha_operacion ?? ""}
-          onChange={(e) => cambiar({ ...c, fecha_operacion: e.currentTarget.value })}
+          tipo="date"
+          valor={c.fecha_operacion ?? ""}
+          alCambiar={(v) => cambiar({ ...c, fecha_operacion: v })}
         />
-        <Campo
+        <RenglonFecha
           etiqueta="A las"
-          type="time"
-          value={c.hora_operacion ?? ""}
-          onChange={(e) => cambiar({ ...c, hora_operacion: e.currentTarget.value })}
+          tipo="time"
+          valor={c.hora_operacion ?? ""}
+          alCambiar={(v) => cambiar({ ...c, hora_operacion: v })}
         />
-      </div>
-      <p className="text-pie text-texto-secundario">
-        Salen tres tantos: banco de sangre, laboratorio y enfermería. Hematocrito y embarazos
-        previos, a pluma.
-      </p>
+      </SeccionHoja>
     </>
   );
 }
