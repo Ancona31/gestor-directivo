@@ -210,3 +210,20 @@ Pendiente:
 - Origen y maquetas: `docs/especificacion/origen/agregar-pendiente-ordenado.md`, `modales-ordenados.md` y `maquetas/`.
 - Decisiones abiertas de Ángel: región de rayos X (una o varias), botón «Agregar material», «Transfusiones previas» en donadores sin valor, confirmación de «Terminar serie», «Apto» de un toque, listas que arrancan abiertas, estudio precargado que se apaga sin aviso, «Guardar» en tipo de hospital, Hb posquirúrgica a mano, iconos de Transfundir y Donadores; más las de recurrentes, PIN y reporte.
 - Sin verificar a mano: el interruptor en un iPad real (no se reprodujo en WebKit de Linux).
+
+## Estado al 6 dic (madrugada): entrevista de decisiones, construida
+
+En staging (versión `7ad451e`, migraciones hasta la **0604**; siguiente libre **0605**, no existe 0601):
+
+- **PR 59** — 17 diálogos rediseñados como «lista de ajustes» (m2 hojas de impresión, m3 diálogos del piso). Se desplegó junto con el PR 60; Vercel no había desplegado el 59 por su cuenta.
+- **PR 60** — decisiones del piso (p1, `0602`): marca «visto» en asignados, candado al egreso (bloquea alta y cambio de servicio; permite defunción, alta voluntaria y traslado), las series vuelven al deshacer un egreso, reporte con estancia promedio, altas voluntarias y «Esperan envío a otra unidad».
+- **PR 61** — pendiente de un solo camino (n1, `0604`): sin accesos rápidos, la lista de tipos se despliega al escribir, texto obligatorio; el prioritario usa el mismo modal. PIN del jefe (p2, `0603`): 12 h desde el último uso con tope absoluto de 7 días, confirmar sin perder lo escrito, PIN obvios rechazados, renglón siempre visible.
+
+Origen de cada decisión: `docs/especificacion/origen/entrevista-6-dic.md`. Reportes de los escritores en `docs/estado/reportes/` (p1, n1, p2).
+
+Preguntas abiertas para Ángel:
+
+- PIN: tope de 7 o 3 días; regla de PIN obvios para residentes y médicos de base; aviso antes del tope.
+- Pendientes: laboratorio a mano crea `lab_especial`; uno abierto por tipo (segunda curación o transfusión se rechaza); regla del nombre; colores de iconos.
+- Piso: «Esperan envío a otra unidad» cuenta solo pendientes de envío abiertos (y confirmar el nombre); «Devolver al censo» no revive series; la tira plegada del teléfono no cuenta como «visto».
+- Pruebas suyas pendientes: interruptor en iPad real, botón de imprimir en Edge, impresión en iPad, tiempo real con dos dispositivos.
