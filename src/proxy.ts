@@ -17,7 +17,13 @@ import {
   primerArranqueDisponible,
   recuperacionJefeDisponible,
 } from "@/lib/servidor/primer-arranque-disponible";
-import { estadoCuenta, estadoDispositivo, jefeVigente, pasoDeCuenta } from "@/lib/datos/sesion";
+import {
+  estadoCuenta,
+  estadoDispositivo,
+  jefeVigente,
+  pasoDeCuenta,
+  usoSegundoFactor,
+} from "@/lib/datos/sesion";
 import {
   COOKIE_APARIENCIA,
   deFilaBase,
@@ -107,6 +113,20 @@ export async function proxy(request: NextRequest) {
   // sesión bloqueada). Cada acción valida la sesión por su cuenta y lo dice (sesión vencida,
   // sin permiso); la barrera real sigue siendo la base.
   const esAccion = request.method === "POST" && request.headers.has("next-action");
+  // Precargas que Next o el navegador hacen por su cuenta: no son uso (0216).
+  const precarga =
+    request.headers.has("next-router-prefetch") ||
+    request.headers.get("sec-purpose")?.includes("prefetch") === true ||
+    request.headers.get("purpose") === "prefetch";
+  // Ventana del segundo factor del jefe (0603): 12 h desde el último uso. Cada carga de página
+  // del jefe cuenta como uso (la base escribe como mucho cada 5 min); los toques a media
+  // pantalla los registra el latido (/api/actividad). Las precargas y las acciones no.
+  const marcarUsoJefe = async () => {
+    if (!precarga && esDocumento(request))
+      await usoSegundoFactor(cliente, { renovar: true }).catch(() => null);
+  };
+  /** Volver a esta misma pantalla (con su consulta) tras confirmar. */
+  const aqui = encodeURIComponent(ruta + request.nextUrl.search);
 
   // Portada (y start_url de la app instalada): sin contenido propio; cada quien a su pantalla
   // (punto 36 del 2-dic). Solo lee: no marca actividad del dispositivo.
@@ -133,13 +153,13 @@ export async function proxy(request: NextRequest) {
     // Sin cuenta de jefe: a la entrada, sin cerrar la sesión del dispositivo que hubiera. Una
     // cuenta que entró con contraseña pero aún no pasa su huella o cara: a su segundo factor.
     const jefe = await jefeVigente(cliente).catch(() => null);
-    if (jefe) return listo(respuesta);
+    if (jefe) {
+      await marcarUsoJefe();
+      return listo(respuesta);
+    }
     const cuenta = await estadoCuenta(cliente).catch(() => null);
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
-    const fuera = redirigir(
-      request,
-      `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${encodeURIComponent(ruta)}`,
-    );
+    const fuera = redirigir(request, `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${aqui}`);
     // Una cuenta con contraseña (aún sin segundo factor) sí conserva su sesión renovada.
     return cuenta ? conSesion(fuera) : sinTocarSesion(fuera);
   }
@@ -156,15 +176,21 @@ export async function proxy(request: NextRequest) {
 
   // Estado del dispositivo (0080–0081); marca actividad si está vigente, salvo en las precargas
   // que Next hace por su cuenta: no son uso y una en vuelo rejuvenecía una sesión ya vencida (0216).
-  const precarga =
-    request.headers.has("next-router-prefetch") ||
-    request.headers.get("sec-purpose")?.includes("prefetch") === true ||
-    request.headers.get("purpose") === "prefetch";
   const dispositivo = await estadoDispositivo(cliente, { marcar: !precarga }).catch(() => null);
-  if (!dispositivo) {
+  if (!dispositivo && !rutaDeAcceso(ruta)) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
-    if (!rutaDeAcceso(ruta) && (await jefeVigente(cliente).catch(() => null)))
+    if (await jefeVigente(cliente).catch(() => null)) {
+      if (!esAccion) await marcarUsoJefe();
       return listo(respuesta);
+    }
+    // Su cuenta con contraseña cuya confirmación venció (12 h sin uso o el tope de 7 días): a
+    // confirmar y de vuelta aquí, como en la jefatura (antes caía en «sin acceso», que habla del
+    // enlace del servicio). Una acción en vuelo no se redirige: conserva su sesión y la propia
+    // acción falla por permisos; la pantalla ya lo previó (VigiladorCuenta).
+    const cuenta = await estadoCuenta(cliente).catch(() => null);
+    if (cuenta && esAccion) return conSesion(respuesta);
+    const paso = cuenta ? pasoDeCuenta(cuenta) : null;
+    if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
   }
   if (esAccion) {
     // Sin redirigir (ver arriba); las cookies solo si la sesión sigue siendo usable.
@@ -213,14 +239,7 @@ async function conApariencia(
   cliente: ReturnType<typeof clienteConCookies>,
   fuera: NextResponse,
 ): Promise<NextResponse> {
-  // Carga de página: pide HTML y no es una petición de React (RSC) ni una precarga. No se usa
-  // Sec-Fetch-Dest: cuando el service worker (public/sw.js) reenvía la navegación, llega vacío.
-  const esDocumento =
-    request.method === "GET" &&
-    (request.headers.get("accept") ?? "").includes("text/html") &&
-    !request.headers.has("rsc") &&
-    !request.headers.has("next-router-prefetch");
-  if (!esDocumento) return fuera;
+  if (!esDocumento(request)) return fuera;
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_mi_apariencia")
@@ -235,6 +254,19 @@ async function conApariencia(
     fuera.cookies.set(COOKIE_APARIENCIA, valor, OPCIONES_COOKIE_APARIENCIA);
   }
   return fuera;
+}
+
+/**
+ * Carga de página: pide HTML y no es una petición de React (RSC) ni una precarga. No se usa
+ * Sec-Fetch-Dest: cuando el service worker (public/sw.js) reenvía la navegación, llega vacío.
+ */
+function esDocumento(request: NextRequest): boolean {
+  return (
+    request.method === "GET" &&
+    (request.headers.get("accept") ?? "").includes("text/html") &&
+    !request.headers.has("rsc") &&
+    !request.headers.has("next-router-prefetch")
+  );
 }
 
 /**

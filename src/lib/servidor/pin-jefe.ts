@@ -2,8 +2,15 @@
 
 import { headers } from "next/headers";
 import { ipDeCabeceras } from "@/lib/acceso/canje";
-import { recordarConfirmarCon } from "@/lib/servidor/confirmar-con";
-import { mensajePinIncorrecto, type BloqueoPin } from "@/lib/acceso/pin-jefe";
+import { leerConfirmarCon, recordarConfirmarCon } from "@/lib/servidor/confirmar-con";
+import { leerIntentosPin, leerPinCuenta } from "@/lib/servidor/pin-cuenta-lectura";
+import {
+  MENSAJE_PIN_OBVIO,
+  mensajePinIncorrecto,
+  pinObvio,
+  type BloqueoPin,
+  type PinDeLaCuenta,
+} from "@/lib/acceso/pin-jefe";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
 import {
   definirPinCuenta,
@@ -63,14 +70,40 @@ export async function entrarConPinJefe(pin: string): Promise<ResultadoPinJefe> {
   }
 }
 
-/** Crear o cambiar el PIN. */
+/** Crear o cambiar el PIN. Los obvios se rechazan aquí y, de verdad, en la base (0603). */
 export async function definirPinJefe(pin: string): Promise<ResultadoPinJefe> {
   if (!/^\d{4}$/.test(pin)) return { ok: false, error: "El PIN son 4 números." };
+  if (pinObvio(pin)) return { ok: false, error: MENSAJE_PIN_OBVIO };
   try {
-    return (await definirPinCuenta(pin)) ? { ok: true } : { ok: false, error: CON_PASSKEY };
+    const r = await definirPinCuenta(pin);
+    if (r === "ok") return { ok: true };
+    return { ok: false, error: r === "obvio" ? MENSAJE_PIN_OBVIO : CON_PASSKEY };
   } catch {
     return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
   }
+}
+
+/**
+ * Para confirmar a media pantalla cuando la verificación venció (0603): si la cuenta tiene PIN,
+ * si está bloqueado y si en este equipo se confirmó con PIN la última vez. Comprueba la sesión
+ * con contraseña antes de leer (null si no lo es o si la base no contesta: queda la passkey).
+ */
+export async function pinParaConfirmar(): Promise<PinDeLaCuenta | null> {
+  const [pin, ultimo] = await Promise.all([leerPinCuenta(), leerConfirmarCon()]);
+  if (!pin?.tienePin) return null;
+  return {
+    tiene: true,
+    bloqueo:
+      pin.bloqueoTotal || pin.bloqueadoHasta
+        ? { hasta: pin.bloqueadoHasta, total: pin.bloqueoTotal }
+        : null,
+    preferido: ultimo === "pin",
+  };
+}
+
+/** Tras confirmar con la passkey a media pantalla: ¿hay intentos de su PIN que no ha visto? */
+export async function hayIntentosPinSinVer(): Promise<boolean> {
+  return ((await leerIntentosPin()) ?? []).some((i) => i.sinVer > 0);
 }
 
 async function conPasskey(accion: () => Promise<boolean>): Promise<ResultadoPinJefe> {

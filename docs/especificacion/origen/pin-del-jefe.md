@@ -52,9 +52,13 @@ Reporte: `docs/estado/reportes/v2-pin-del-jefe.md`.
 - [Claude] La recuperación de emergencia del titular (código de un solo uso, 0091) borra también
   su PIN.
 
-## Lo que no se habló
+## Lo que no se habló (el 5 dic) y se decidió el 6 dic
 
-- Si el PIN debería rechazar los obvios (0000, 1234). Hoy, igual que el de residentes, se acepta
-  cualquiera de 4 números.
+- Si el PIN debería rechazar los obvios (0000, 1234). → [Aceptada, 6 dic] Rechazarlos al crear o
+  cambiar; el vigente sigue valiendo. [Claude] La lista (408 de 10 000, años incluidos) en
+  `docs/estado/reportes/p2-pin-del-jefe-ajustes.md`. El PIN de residentes no cambia.
 - Si las 12 h del segundo factor deberían contar desde el último uso en lugar de desde que se
-  confirmó (ver el reporte: hoy se pide a media sesión al cumplirse las 12 h).
+  confirmó. → [Aceptada, 6 dic] Desde el último uso; al vencer, a confirmar (con el PIN si así
+  confirmó) en vez de «sin acceso». [Claude] Tope absoluto de 7 días desde la confirmación y
+  confirmar a media pantalla sin perder lo escrito. Migración 0603.
+- [Aceptada, 6 dic] Renglón «PIN de la computadora» siempre visible, explicando qué falta.

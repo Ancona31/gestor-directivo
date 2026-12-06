@@ -69,10 +69,24 @@ export function esRutaJefatura(ruta: string): boolean {
 /** Intentos de entrada del jefe por IP: 8 cada 15 minutos. */
 export const LIMITE_ENTRADA_JEFE = { maximo: 8, ventanaSegundos: 15 * 60 } as const;
 
-/** Destino seguro tras entrar: solo rutas de la jefatura, nunca otro origen. */
+/**
+ * Pantallas del piso que el jefe usa con su cuenta: si su confirmación vence ahí, vuelve ahí tras
+ * confirmar (0603).
+ */
+const PISO_DEL_JEFE = ["/hoy", "/censo", "/pendientes", "/tema"] as const;
+
+/** Destino seguro tras entrar: la jefatura o las pantallas del piso del jefe, nunca otro origen. */
 export function destinoTrasEntrar(siguiente: string | null | undefined): string {
-  if (!siguiente || !siguiente.startsWith("/") || siguiente.startsWith("//")) return RUTA_JEFATURA;
-  return esRutaJefatura(siguiente.split(/[?#]/)[0]) ? siguiente : RUTA_JEFATURA;
+  if (
+    !siguiente ||
+    !siguiente.startsWith("/") ||
+    siguiente.startsWith("//") ||
+    siguiente.includes("\\")
+  )
+    return RUTA_JEFATURA;
+  const ruta = siguiente.split(/[?#]/)[0];
+  const delPiso = PISO_DEL_JEFE.some((base) => ruta === base || ruta.startsWith(`${base}/`));
+  return esRutaJefatura(ruta) || delPiso ? siguiente : RUTA_JEFATURA;
 }
 
 /**

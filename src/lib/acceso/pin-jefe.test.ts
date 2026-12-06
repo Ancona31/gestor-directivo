@@ -8,7 +8,58 @@ import {
   mensajeBloqueoPin,
   mensajePinIncorrecto,
   minutosRestantes,
+  pinObvio,
+  textoConfirmacionVencida,
+  textoSinPin,
 } from "./pin-jefe";
+
+describe("PIN obvios (0603)", () => {
+  it("rechaza los obvios y deja los demás", () => {
+    for (const p of [
+      "0000",
+      "7777",
+      "1234",
+      "0123",
+      "6789",
+      "4321",
+      "9876",
+      "3210",
+      "1212",
+      "2020",
+      "6969",
+      "1122",
+      "7788",
+      "2580",
+      "0852",
+      "1470",
+      "3690",
+      "1987",
+      "2001",
+      "1900",
+      "2099",
+    ])
+      expect(pinObvio(p), p).toBe(true);
+    for (const p of ["4831", "7294", "1357", "2468", "1221", "0911", "1890", "2101", "8520"])
+      expect(pinObvio(p), p).toBe(false);
+    expect(pinObvio("12a4")).toBe(false);
+    expect(pinObvio("12345")).toBe(false);
+  });
+
+  it("son 408 de 10 000, igual que app.pin_es_obvio (supabase/tests/603)", () => {
+    let n = 0;
+    for (let i = 0; i < 10_000; i++) if (pinObvio(String(i).padStart(4, "0"))) n++;
+    expect(n).toBe(408);
+  });
+
+  it("el renglón explica por qué no se puede usar el PIN y la confirmación vencida", () => {
+    expect(textoSinPin("sin_contrasena")).toBe(
+      "Entra con tu correo y contraseña para crear tu PIN",
+    );
+    expect(textoSinPin("fallo")).toMatch(/vuelve a intentarlo/);
+    expect(textoConfirmacionVencida(false)).toMatch(/^Pasaron 12 horas sin usar Argus/);
+    expect(textoConfirmacionVencida(true)).toMatch(/cada 7 días/);
+  });
+});
 
 const AHORA = new Date("2026-12-05T20:00:00Z"); // 14:00 en Mérida
 

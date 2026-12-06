@@ -10,6 +10,7 @@ import {
   cerrarMiDispositivo,
   marcarAvisoLeido,
 } from "@/lib/servidor/acceso-personal";
+import { VigiladorCuenta } from "./VigiladorCuenta";
 
 interface Estado {
   estado: string;
@@ -17,6 +18,9 @@ interface Estado {
   nombreFijo?: boolean;
   bloqueoMin?: number | null;
   avisos?: { id: string; sesionId: string | null; creado: string }[];
+  /** Cuenta del jefe (0603): segundos que le quedan a su confirmación y si vence por el tope. */
+  restanteS?: number;
+  porTope?: boolean;
 }
 
 const LATIDO_MS = 30_000;
@@ -25,7 +29,8 @@ const LATIDO_MS = 30_000;
  * Bloqueo por inactividad del lado del cliente: avisa al servidor de la actividad (como mucho cada
  * 30 s) y, pasado el tiempo sin uso, lleva a la pantalla de desbloqueo. Es solo comodidad: el
  * bloqueo de verdad lo aplica la base (0080), que deja de reconocer la sesión. En la computadora
- * del piso muestra "Terminar" siempre a la vista.
+ * del piso muestra "Terminar" siempre a la vista. Con la cuenta del jefe (sin dispositivo), vigila
+ * su confirmación de 12 h desde el último uso (VigiladorCuenta, 0603).
  */
 export function VigiladorSesion() {
   const ruta = usePathname();
@@ -103,6 +108,10 @@ export function VigiladorSesion() {
     />
   ) : null;
 
+  if (estado?.estado === "cuenta" && typeof estado.restanteS === "number")
+    return (
+      <VigiladorCuenta restanteS={estado.restanteS} porTope={Boolean(estado.porTope)} ruta={ruta} />
+    );
   if (!estado?.compartida || estado.estado !== "vigente" || rutaDeAcceso(ruta))
     return alertaDispositivo;
   return (

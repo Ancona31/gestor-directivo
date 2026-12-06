@@ -81,13 +81,13 @@ end $$;
 do $$
 begin
   assert pg_temp.rechazo($q$select app.pin_cuenta_definir('00000000-0000-0000-0000-0000000594f1',
-    '00000000-0000-0000-0000-0000000aa001', '4321')$q$) = '42501', 'sin verificar no crea PIN';
+    '00000000-0000-0000-0000-0000000aa001', '4831')$q$) = '42501', 'sin verificar no crea PIN';
   perform app.marcar_segundo_factor('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa001');
   assert app.verificada_con('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa001') = 'passkey';
   assert pg_temp.rechazo($q$select app.pin_cuenta_definir('00000000-0000-0000-0000-0000000594f1',
     '00000000-0000-0000-0000-0000000aa001', '12a4')$q$) = '22023', 'solo 4 números';
-  perform app.pin_cuenta_definir('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa001', '4321');
-  assert (select hash like '$2a$10$%' and hash <> '4321' from privado.pines_cuenta
+  perform app.pin_cuenta_definir('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa001', '4831');
+  assert (select hash like '$2a$10$%' and hash <> '4831' from privado.pines_cuenta
            where personal_id = '00000000-0000-0000-0000-0000000594e1'), 'bcrypt, nunca en claro';
   assert not exists (select from public.eventos_acceso where detalle like '%4321%'), 'ni en los eventos';
   assert exists (select from public.eventos_acceso where tipo = 'pin_cuenta_definido'
@@ -101,19 +101,19 @@ end $$;
 do $$
 begin
   assert pg_temp.rechazo($q$select pg_temp.pin('00000000-0000-0000-0000-0000000594d1',
-    '00000000-0000-0000-0000-0000000aa009', 'x', '4321')$q$) = '42501', 'dispositivo anónimo';
+    '00000000-0000-0000-0000-0000000aa009', 'x', '4831')$q$) = '42501', 'dispositivo anónimo';
   assert pg_temp.rechazo($q$select pg_temp.pin('00000000-0000-0000-0000-0000000594f3',
-    '00000000-0000-0000-0000-0000000aa009', 'x', '4321')$q$) = '42501', 'cuenta sin ligar';
-  assert pg_temp.rechazo($q$select pg_temp.pin('00000000-0000-0000-0000-0000000594f1', null, 'x', '4321')$q$) = '42501',
+    '00000000-0000-0000-0000-0000000aa009', 'x', '4831')$q$) = '42501', 'cuenta sin ligar';
+  assert pg_temp.rechazo($q$select pg_temp.pin('00000000-0000-0000-0000-0000000594f1', null, 'x', '4831')$q$) = '42501',
     'sin sesión de Auth';
   assert pg_temp.rechazo($q$select app.pin_cuenta_verificar('00000000-0000-0000-0000-0000000594f1',
-    '00000000-0000-0000-0000-0000000aa009', '\x01', null, '4321')$q$) = '42501', 'equipo inválido';
+    '00000000-0000-0000-0000-0000000aa009', '\x01', null, '4831')$q$) = '42501', 'equipo inválido';
   assert (select count(*) from app.pin_cuenta_estado('00000000-0000-0000-0000-0000000594d1',
            '00000000-0000-0000-0000-0000000aa009', null)) = 0, 'el anónimo no ve estado';
   -- La sesión de Auth de OTRA cuenta (B, ya verificada) no se puede tomar con el PIN de A.
   perform app.marcar_segundo_factor('00000000-0000-0000-0000-0000000594f2', '00000000-0000-0000-0000-0000000bb001');
   assert pg_temp.rechazo($q$select pg_temp.pin('00000000-0000-0000-0000-0000000594f1',
-    '00000000-0000-0000-0000-0000000bb001', 'x', '4321')$q$) = '42501', 'sesión ajena';
+    '00000000-0000-0000-0000-0000000bb001', 'x', '4831')$q$) = '42501', 'sesión ajena';
   assert app.verificada_con('00000000-0000-0000-0000-0000000594f2', '00000000-0000-0000-0000-0000000bb001') = 'passkey';
 end $$;
 
@@ -124,7 +124,7 @@ begin
   select * into r from app.pin_cuenta_estado('00000000-0000-0000-0000-0000000594f1',
     '00000000-0000-0000-0000-0000000aa002', pg_temp.eq('casa'));
   assert r.tiene_pin and r.bloqueado_hasta is null and not r.bloqueo_total and r.verificada_con is null, r::text;
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa002', 'casa', '4321') = 'ok';
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa002', 'casa', '4831') = 'ok';
   assert app.verificada_con('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa002') = 'pin';
   assert exists (select from public.eventos_acceso where tipo = 'segundo_factor_pin'
                   and personal_id = '00000000-0000-0000-0000-0000000594e1' and detalle = 'Windows · Chrome');
@@ -138,7 +138,7 @@ begin
   assert pg_temp.rechazo($q$select app.pin_cuenta_quitar('00000000-0000-0000-0000-0000000594f1',
     '00000000-0000-0000-0000-0000000aa002')$q$) = '42501';
   -- Una sesión ya verificada con passkey no baja a PIN.
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa001', 'casa', '4321') = 'ok';
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa001', 'casa', '4831') = 'ok';
   assert app.verificada_con('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa001') = 'passkey';
 end $$;
 set local role authenticated;
@@ -172,7 +172,7 @@ begin
   select * into r from app.pin_cuenta_verificar('00000000-0000-0000-0000-0000000594f1',
     '00000000-0000-0000-0000-0000000aa003', pg_temp.eq('intruso'), 'Linux · Firefox', '0000');
   assert r.resultado = 'bloqueado' and r.bloqueado_hasta between now() + interval '9 minutes' and now() + interval '11 minutes', r::text;
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa003', 'intruso', '4321') = 'bloqueado',
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa003', 'intruso', '4831') = 'bloqueado',
     'bloqueado: ni el correcto pasa';
   assert app.verificada_con('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa003') is null;
   select * into r from app.pin_cuenta_estado('00000000-0000-0000-0000-0000000594f1',
@@ -181,7 +181,7 @@ begin
   assert exists (select from public.eventos_acceso where tipo = 'pin_cuenta_bloqueado'
                   and personal_id = '00000000-0000-0000-0000-0000000594e1');
   -- Otro equipo de la misma cuenta sigue con su PIN.
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa004', 'oficina', '4321') = 'ok';
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa004', 'oficina', '4831') = 'ok';
   -- La passkey en la sesión bloqueada sigue funcionando.
   perform app.marcar_segundo_factor('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa003');
   assert app.verificada_con('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa003') = 'passkey';
@@ -193,7 +193,7 @@ begin
   select * into r from app.pin_cuenta_intentos('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa003');
   assert r.sin_ver = 0 and r.bloqueado_hasta is not null, 'verlo no desbloquea';
   perform app.pin_cuenta_desbloquear('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa003');
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa005', 'intruso', '4321') = 'ok',
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa005', 'intruso', '4831') = 'ok',
     'desbloqueado al instante';
   assert exists (select from public.eventos_acceso where tipo = 'pin_cuenta_desbloqueado');
 end $$;
@@ -208,9 +208,9 @@ begin
                         'red-' || ((i - 1) / 5)::text, '9999');
   end loop;
   assert app.pin_cuenta_fallos_vigentes('00000000-0000-0000-0000-0000000594e1') = 15;
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa006', 'otro-mas', '4321') = 'bloqueo_total',
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa006', 'otro-mas', '4831') = 'bloqueo_total',
     'el tope apaga el PIN en un equipo nuevo';
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa006', 'oficina', '4321') = 'bloqueo_total',
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa006', 'oficina', '4831') = 'bloqueo_total',
     'y en el equipo de siempre';
   select * into r from app.pin_cuenta_estado('00000000-0000-0000-0000-0000000594f1',
     '00000000-0000-0000-0000-0000000aa006', pg_temp.eq('oficina'));
@@ -220,11 +220,11 @@ begin
   perform app.marcar_segundo_factor('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa006');
   select * into r from app.pin_cuenta_intentos('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa006') limit 1;
   assert r.bloqueo_total, r::text;
-  perform app.pin_cuenta_definir('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa006', '2580');
+  perform app.pin_cuenta_definir('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa006', '7294');
   assert app.pin_cuenta_fallos_vigentes('00000000-0000-0000-0000-0000000594e1') = 0;
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa007', 'otro-mas', '4321') = 'incorrecto',
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa007', 'otro-mas', '4831') = 'incorrecto',
     'el PIN anterior ya no sirve';
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa007', 'otro-mas', '2580') = 'ok';
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa007', 'otro-mas', '7294') = 'ok';
 end $$;
 
 -- ── 7. La vecina no ve ni toca nada ────────────────────────────────────────────
@@ -233,10 +233,10 @@ declare r record; antes text;
 begin
   select hash into antes from privado.pines_cuenta where personal_id = '00000000-0000-0000-0000-0000000594e1';
   -- Jefe B (verificado con passkey en bb001) no tiene PIN, no ve los intentos de A y lo suyo no toca A.
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f2', '00000000-0000-0000-0000-0000000bb002', 'casa', '2580') = 'sin_pin';
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f2', '00000000-0000-0000-0000-0000000bb002', 'casa', '7294') = 'sin_pin';
   assert (select count(*) from app.pin_cuenta_intentos('00000000-0000-0000-0000-0000000594f2',
            '00000000-0000-0000-0000-0000000bb001')) = 0, 'no ve los intentos de A';
-  perform app.pin_cuenta_definir('00000000-0000-0000-0000-0000000594f2', '00000000-0000-0000-0000-0000000bb001', '2580');
+  perform app.pin_cuenta_definir('00000000-0000-0000-0000-0000000594f2', '00000000-0000-0000-0000-0000000bb001', '7294');
   perform app.pin_cuenta_desbloquear('00000000-0000-0000-0000-0000000594f2', '00000000-0000-0000-0000-0000000bb001');
   assert (select hash from privado.pines_cuenta where personal_id = '00000000-0000-0000-0000-0000000594e1') = antes,
     'el PIN de A sigue igual';
@@ -271,7 +271,7 @@ begin
   assert app.recuperar_jefe(sha256(convert_to('codigo-594', 'UTF8')), 'jefe-a-594@ejemplo.test')
          = '00000000-0000-0000-0000-0000000594f1';
   assert (select hash from privado.pines_cuenta where personal_id = '00000000-0000-0000-0000-0000000594e1') is null;
-  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa008', 'casa', '2580') = 'sin_pin';
+  assert pg_temp.pin('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa008', 'casa', '7294') = 'sin_pin';
   assert app.verificada_con('00000000-0000-0000-0000-0000000594f1', '00000000-0000-0000-0000-0000000aa007') is null,
     'la recuperación anula también la sesión verificada con PIN';
   assert (select hash from privado.pines_cuenta where personal_id = '00000000-0000-0000-0000-0000000594e2') is not null,
