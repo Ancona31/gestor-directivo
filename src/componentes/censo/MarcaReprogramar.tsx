@@ -84,6 +84,34 @@ export function MarcaReprogramar({
 }
 
 /**
+ * «Sin protocolo completo» (camino 2, 0607): la marca visible en el renglón y la tarjeta; al tocarla,
+ * lo que falta (de la base).
+ */
+export function MarcaSinProtocolo({
+  leyenda,
+  faltan,
+  dentroDeControl = false,
+}: {
+  leyenda: string | null | undefined;
+  faltan: readonly string[];
+  dentroDeControl?: boolean;
+}) {
+  if (!leyenda) return null;
+  return (
+    <BurbujaIcono
+      titulo={leyenda}
+      lista={faltan}
+      dentroDeControl={dentroDeControl}
+      datos={{ "data-marca-sin-protocolo": "" }}
+    >
+      <span className="inline-flex shrink-0 items-center rounded-[7px] bg-naranja-suave px-2 text-pie leading-[22px] font-semibold text-naranja-texto">
+        Sin protocolo completo
+      </span>
+    </BurbujaIcono>
+  );
+}
+
+/**
  * La burbuja arriba de la tarjeta: «Se sugiere reprogramar: <motivo>» y «Cerrar». Cerrada (por quien
  * mira, para ese motivo), deja la señal persistente.
  */

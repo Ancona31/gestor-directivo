@@ -7,6 +7,7 @@
  * Idempotencia: las capturas que pueden repetirse por doble toque o reintento de red aceptan
  * una `clave` (UUID que la pantalla genera al abrir el formulario y conserva hasta guardar).
  */
+import type { MotivoSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import type { Database, Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
@@ -1831,6 +1832,36 @@ export async function quitarDetencion(
   detencionId: string,
 ): Promise<void> {
   await llamar(cliente, "fn_quitar_detencion", { p_detencion: detencionId });
+}
+
+// ── Camino 2: «Programar sin protocolo / de urgencia» (0607) ────────────────────────
+/**
+ * Programa sin protocolo completo (jefe y médicos de base; la base lo comprueba). Motivo
+ * obligatorio; queda quién, cuándo y qué faltaba. Idempotente por clave (doble toque).
+ */
+export async function programarSinProtocolo(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { motivo: MotivoSinProtocolo; nota?: string; clave?: string },
+): Promise<{ excepcionId: string; estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_programar_sin_protocolo", {
+    p_estancia: estanciaId,
+    p_motivo: d.motivo,
+    p_nota: d.nota,
+    p_clave_idempotencia: d.clave,
+  })) as { excepcion_id: string; estado: EstadoEstancia };
+  return { excepcionId: r.excepcion_id, estado: r.estado };
+}
+
+/** Deshace la excepción (quien la puso o el jefe): vuelve el camino normal. */
+export async function deshacerSinProtocolo(
+  cliente: ClienteSupabase,
+  excepcionId: string,
+): Promise<{ estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_deshacer_sin_protocolo", { p_excepcion: excepcionId })) as {
+    estado: EstadoEstancia;
+  };
+  return { estado: r.estado };
 }
 
 // ── «Iniciar protocolo quirúrgico» (0510) ────────────────────────────────────────

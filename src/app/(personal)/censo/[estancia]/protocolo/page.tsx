@@ -6,6 +6,7 @@ import { EmbudoProtocolo } from "@/componentes/censo/ingreso/EmbudoProtocolo";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { faltaDelProtocolo } from "@/componentes/censo/ingreso/flujo-ingreso";
 import { EstadoVacio, FilaLista, Lista, clasesBoton } from "@/componentes/ui";
+import { leerQuien } from "@/app/(personal)/_piso/datos";
 import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import {
@@ -14,6 +15,7 @@ import {
   leyendaAvisos,
   motivosDelProtocolo,
   motivosFueraDelEmbudo,
+  ofrecerSinProtocolo,
   protocoloCompleto,
   type ResultadoValoracion,
 } from "@/lib/dominio/censo";
@@ -51,6 +53,8 @@ async function Contenido({
   /** «Capturar laboratorios» desde un motivo (`?labs=1`): pide una toma nueva aunque la haya. */
   const forzarLabs = (await searchParams).labs === "1";
   const { cliente, captura } = await exigirCaptura();
+  const quien = await leerQuien().catch(() => null);
+  const rol = quien ? (quien.tipo ?? (quien.esJefe ? "jefe" : null)) : null;
   let censo: CensoDelDia;
   try {
     censo = await leerCensoDelDia(cliente);
@@ -191,6 +195,16 @@ async function Contenido({
           )}
         </Lista>
         {listaAvisos}
+        {/* Camino 2 (0607): la única salida, discreta, para jefe y médicos de base. */}
+        {ofrecerSinProtocolo(f.protocolo, rol) ? (
+          <Link
+            href={`/censo/${f.estancia_id}/sin-protocolo`}
+            data-programar-sin-protocolo=""
+            className="self-center px-3 py-2.5 text-subencabezado font-semibold text-acento"
+          >
+            Programar sin protocolo…
+          </Link>
+        ) : null}
       </div>
     );
   }

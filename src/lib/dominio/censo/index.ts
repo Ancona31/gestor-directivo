@@ -35,3 +35,4 @@ export * from "./conjunto";
 export * from "./pedido";
 export * from "./agregar-pendiente";
 export * from "./motivos-protocolo";
+export * from "./sin-protocolo";

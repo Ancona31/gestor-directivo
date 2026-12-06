@@ -79,7 +79,8 @@ import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
-import { MarcaReprogramar } from "@/componentes/censo/MarcaReprogramar";
+import { MarcaReprogramar, MarcaSinProtocolo } from "@/componentes/censo/MarcaReprogramar";
+import { leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { TextoCama, type TamanosCama } from "@/componentes/censo/TextoCama";
 import type { PresentacionImpreso } from "./imprimir";
@@ -1446,6 +1447,11 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
           {p.recienIngresado ? <MarcaRecienIngresado /> : null}
           <MarcaCadera p={p} dentroDeControl />
           <MarcaReprogramar texto={p.sugerirReprogramar} dentroDeControl />
+          <MarcaSinProtocolo
+            leyenda={leyendaSinProtocolo(p.protocolo)}
+            faltan={(p.protocolo?.sin_protocolo_completo?.faltan ?? []).map((m) => m.texto)}
+            dentroDeControl
+          />
           <AlertasClinicasConBurbuja p={p} dentroDeControl />
         </span>
       }

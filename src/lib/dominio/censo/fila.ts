@@ -165,6 +165,22 @@ export interface MotivoProtocolo {
  * programar» y la condición de «Programar cirugía». Calculado al leer: lo que vence con el reloj ya
  * se ve. Ninguna pantalla dice «completo» si `listo` es falso.
  */
+/**
+ * Camino 2 (0607): programado sin protocolo completo. La excepción vigente (o la urgencia aceptada
+ * de 0467, leída igual), con la lista de lo que falta, de la misma fuente.
+ */
+export interface SinProtocoloCompleto {
+  origen: "excepcion" | "urgencia_aceptada";
+  id: string;
+  motivo: string;
+  motivo_texto: string;
+  nota: string | null;
+  en: string;
+  por: string | null;
+  puede_deshacer: boolean;
+  faltan: MotivoProtocolo[];
+}
+
 export interface JuicioProtocolo {
   listo: boolean;
   requiere: boolean;
@@ -175,6 +191,8 @@ export interface JuicioProtocolo {
    * analíticas anormales»). Conservan su nivel para el color.
    */
   avisos?: MotivoProtocolo[];
+  /** Camino 2 vigente: lo que falta ya no detiene el paso; se dice aquí. */
+  sin_protocolo_completo?: SinProtocoloCompleto;
 }
 
 export interface SalidaMarcada {

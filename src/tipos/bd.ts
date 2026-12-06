@@ -777,6 +777,9 @@ export type Database = {
 "fn_deshacer_sin_operarse":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"fn_deshacer_sin_protocolo":
+{ Args: { "p_excepcion": string }; Returns: Json
+                           },
 "fn_deshacer_valoracion":
 { Args: { "p_valoracion": string }; Returns: Database["public"]['Tables']["valoraciones"]['Row']
                           SetofOptions: {
@@ -1041,6 +1044,9 @@ export type Database = {
                            },
 "fn_prioridad_tomar":
 { Args: { "p_prioridad": string }; Returns: Json
+                           },
+"fn_programar_sin_protocolo":
+{ Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
                            },
 "fn_protocolo_propuesto":
 { Args: { "p_estancia": string }; Returns: Json
@@ -1541,6 +1547,9 @@ export type Database = {
 "motivo_ausencia_visible":
 { Args: { "persona": string }; Returns: boolean
                            },
+"motivo_sin_protocolo_texto":
+{ Args: { "p_motivo": string }; Returns: string
+                           },
 "motivos_en_evolucion":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
@@ -1840,6 +1849,15 @@ export type Database = {
                            },
 "protocolo_es_aviso":
 { Args: { "p_clave": string }; Returns: boolean
+                           },
+"protocolo_excepcion_terminar":
+{ Args: { "p_estancia": string }; Returns: undefined
+                           },
+"protocolo_excepcion_vigente":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
+"protocolo_faltas_de":
+{ Args: { "d": Json }; Returns: Json
                            },
 "protocolo_juicio":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_semaforo": Json }; Returns: Json
@@ -5197,6 +5215,56 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "programar_eventos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"protocolo_excepciones": {
+                  Row: {
+                    "actualizado_en": string,"clave_idempotencia": string | null,"deshecha_en": string | null,"deshecha_por": string | null,"estancia_id": string,"faltaba": NonNullable<Json>,"id": string,"motivo": string,"nota": string | null,"puesta_en": string,"puesta_por": string,"servicio_id": string,"terminada_en": string | null,"terminada_nota": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"clave_idempotencia"?: string | null,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"estancia_id": string,"faltaba": NonNullable<Json>,"id"?: string,"motivo": string,"nota"?: string | null,"puesta_en"?: string,"puesta_por": string,"servicio_id": string,"terminada_en"?: string | null,"terminada_nota"?: string | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"clave_idempotencia"?: string | null,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"estancia_id"?: string,"faltaba"?: NonNullable<Json>,"id"?: string,"motivo"?: string,"nota"?: string | null,"puesta_en"?: string,"puesta_por"?: string,"servicio_id"?: string,"terminada_en"?: string | null,"terminada_nota"?: string | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "protocolo_excepciones_deshecha_por_servicio_id_fkey"
+      columns: ["deshecha_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "protocolo_excepciones_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "protocolo_excepciones_puesta_por_servicio_id_fkey"
+      columns: ["puesta_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "protocolo_excepciones_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "protocolo_excepciones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "protocolo_excepciones_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

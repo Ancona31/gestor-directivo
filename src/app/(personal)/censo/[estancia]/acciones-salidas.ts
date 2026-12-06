@@ -7,6 +7,8 @@ import {
   deshacerCambioServicio,
   detenerProgramar,
   quitarDetencion,
+  programarSinProtocolo,
+  deshacerSinProtocolo,
   pasarAOtroServicio,
   regresarAOrtopedia,
   responderRequiereCirugia,
@@ -41,7 +43,12 @@ import {
 } from "@/lib/datos/censo";
 import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { LUGARES_ESPERA, RENGLONES_PROTOCOLO, type RenglonTipo } from "@/lib/dominio/censo";
+import {
+  LUGARES_ESPERA,
+  MOTIVOS_SIN_PROTOCOLO,
+  RENGLONES_PROTOCOLO,
+  type RenglonTipo,
+} from "@/lib/dominio/censo";
 import type {
   EsperaCama,
   LugarEspera,
@@ -571,6 +578,33 @@ export async function detenerProgramarAccion(
     });
     return { detencionId: r.detencionId, sigueEnListos: r.sigueEnListos };
   });
+}
+
+/**
+ * Camino 2 (0607): programar sin protocolo completo. Jefe y médicos de base (la base lo comprueba
+ * desde la sesión); motivo obligatorio («Otro» con texto). Idempotente por clave.
+ */
+export async function programarSinProtocoloAccion(
+  estanciaId: string,
+  d: { motivo: string; nota?: string; clave?: string },
+): Promise<RespuestaSalida<{ excepcionId: string; estado: EstadoEstancia }>> {
+  const motivo = MOTIVOS_SIN_PROTOCOLO.find((m) => m === d.motivo);
+  if (!motivo) return { ok: false, codigo: "dato", error: "Elige el motivo." };
+  const nota = texto(d.nota, 300);
+  if (motivo === "otro" && !nota) return { ok: false, codigo: "dato", error: "Escribe el motivo." };
+  const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
+  return conCaptura(estanciaId, (c) =>
+    programarSinProtocolo(c, estanciaId, { motivo, nota: nota || undefined, clave }),
+  );
+}
+
+/** Deshace «Sin protocolo completo» (quien la puso o el jefe): vuelve el camino normal. */
+export async function deshacerSinProtocoloAccion(
+  estanciaId: string,
+  excepcionId: string,
+): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
+  if (!UUID.test(excepcionId)) return { ok: false, codigo: "dato", error: "No válido." };
+  return conCaptura(estanciaId, (c) => deshacerSinProtocolo(c, excepcionId));
 }
 
 /** Deshace la detención en su plazo (10 min, quien la puso o el jefe). */

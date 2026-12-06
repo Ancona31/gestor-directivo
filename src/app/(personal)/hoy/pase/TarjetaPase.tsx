@@ -13,7 +13,8 @@
  * encima de «Lo último» (4 dic). Si en una pantalla baja no cabe todo, la tarjeta se desplaza por
  * dentro; «＋ Pendiente» y «Visto» siguen fijos abajo y la barra, los filtros y la tira, arriba.
  */
-import { BurbujaReprogramar } from "@/componentes/censo/MarcaReprogramar";
+import { BurbujaReprogramar, MarcaSinProtocolo } from "@/componentes/censo/MarcaReprogramar";
+import { leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import { useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
@@ -237,6 +238,10 @@ export function TarjetaPase({
     <div className="flex flex-wrap gap-1.5">
       <ChipEstado estado={p.estadoEfectivo} corto={!mesa} />
       {p.recienIngresado ? <MarcaRecienIngresado className="leading-[22px]" /> : null}
+      <MarcaSinProtocolo
+        leyenda={leyendaSinProtocolo(p.protocolo)}
+        faltan={(p.protocolo?.sin_protocolo_completo?.faltan ?? []).map((m) => m.texto)}
+      />
       {/* Lo asignado a quien mira (0595): «Para ti · del jefe», sin abrir la tarjeta. */}
       <MarcaParaTi estanciaId={p.estancia_id} className="leading-[22px]" />
       {p.grave ? (
