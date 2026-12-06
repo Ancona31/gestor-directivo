@@ -10,8 +10,8 @@ Origen: `origen/agregar-pendiente-ordenado.md` (Ángel, 5 dic 2026; maqueta eleg
 Un solo diálogo, `AgregarPendiente` (`src/app/(personal)/_piso/Ficha.tsx`), en la ficha, en
 «＋ Pendiente» del pase de visita y en el censo. La hoja «Agregar pendiente prioritario» / «Marcar
 como prioritario» del jefe (`MarcarPrioritario.tsx`) usa el mismo orden y las mismas piezas
-(`AjustesDelPendiente.tsx`). La hoja «Asignar» de un pendiente ya hecho (`CicloPendiente.tsx`) no
-agrega pendientes y se queda con su lista de pastillas.
+(`AjustesDelPendiente.tsx`). La hoja «Asignar» de un pendiente que ya existe (`CicloPendiente.tsx`)
+no agrega pendientes; desde m3 usa el mismo renglón «Para» (ver `dialogos-del-piso.md`).
 
 ## Orden, de arriba abajo
 

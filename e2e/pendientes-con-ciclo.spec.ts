@@ -318,7 +318,8 @@ test("pendiente simple: se cierra con o sin nota (u2); nota de un toque", async 
   await expect(hoja).toBeVisible();
   const hecho = hoja.getByRole("button", { name: "Hecho", exact: true });
   await expect(hecho).toBeEnabled();
-  await expect(hoja.getByRole("button", { name: "Agregar foto como evidencia" })).toBeVisible();
+  // La foto es un renglón que dice su estado (m3).
+  await expect(hoja.getByRole("button", { name: /^Foto como evidencia\s*Sin foto/ })).toBeVisible();
   await foto(page, "escritorio-1280-otro-como-se-cumplio");
   // Una frase a medias («No fue posible: …») se completa antes de cerrar.
   await hoja.getByRole("button", { name: "No fue posible: …" }).click();
@@ -416,13 +417,12 @@ test("jefe: «Asignar» en primer plano (completar es secundario) y «Ahora» mu
   await r.click();
   const hoja = page.getByRole("dialog", { name: /Tele de tórax/ });
   await expect(hoja.locator("[data-hoja-asignar]")).toBeVisible();
-  // Lo principal: asignar (relleno) y marcar prioritario; completar, secundario (plano).
+  // Lo principal: asignar (relleno); «Prioritario» es un interruptor en el grupo (m3) y
+  // completar, secundario (plano).
   await expect(hoja.getByRole("button", { name: "Asignar", exact: true })).toHaveClass(
     /bg-acento-solido/,
   );
-  await expect(hoja.getByRole("button", { name: "Marcar prioritario" })).not.toHaveClass(
-    /bg-acento-solido/,
-  );
+  await expect(hoja.getByRole("switch", { name: /^Prioritario/ })).not.toBeChecked();
   await expect(hoja.getByRole("button", { name: "Completarlo yo" })).not.toHaveClass(
     /bg-acento-solido/,
   );

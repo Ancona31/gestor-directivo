@@ -55,9 +55,12 @@ import {
 } from "./acciones-series";
 import { usePiso } from "./contexto";
 import {
+  GrupoAjustes,
   ListaDeOpciones,
+  RenglonAccion,
   RenglonElegir,
   RenglonInterruptor,
+  useRenglonAbierto,
   type RenglonAbierto,
 } from "./AjustesDelPendiente";
 import { fechaCorta, hora } from "./formato";
@@ -143,36 +146,6 @@ const HASTA: { valor: HastaSerie; texto: string }[] = [
   { valor: "veces", texto: "Unas veces" },
   { valor: "fecha", texto: "Hasta una fecha" },
 ];
-
-function Pastilla({
-  activo,
-  onClick,
-  children,
-  deshabilitado,
-  ...datos
-}: {
-  activo: boolean;
-  onClick: () => void;
-  children: ReactNode;
-  deshabilitado?: boolean;
-  [k: `data-${string}`]: string | undefined;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={activo}
-      disabled={deshabilitado}
-      onClick={onClick}
-      {...datos}
-      className={clases(
-        "boton-resorte inline-flex h-9 items-center rounded-full px-3.5 text-subencabezado disabled:opacity-50",
-        activo ? "bg-acento-solido font-semibold text-sobre-acento" : "bg-superficie text-texto",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
 
 /** Mañana (AAAA-MM-DD) en el reloj del aparato: solo el valor inicial del selector de fecha. */
 function mananaLocal(): string {
@@ -636,10 +609,15 @@ function CambiarSerie({
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   const [de, setDe] = useState<string | null>(null);
+  // «En pausa» se ve movido en el acto; si la base dice que no, regresa (m3).
+  const [enPausa, setEnPausa] = useState(false);
   const clave = useRef("");
+  // La hoja existe para cambiar esto: «Cada cuánto» empieza abierto y elegir sigue de un toque.
+  const renglones = useRenglonAbierto(serie !== null, "cada");
   if ((serie?.id ?? null) !== de) {
     setDe(serie?.id ?? null);
     setError(null);
+    setEnPausa(serie?.estado === "pausada");
   }
   useEffect(() => {
     if (serie) clave.current = crypto.randomUUID();
@@ -649,6 +627,7 @@ function CambiarSerie({
     frecuencia: FrecuenciaSerie | null = null,
   ) {
     if (!serie) return;
+    if (accion === "pausar" || accion === "reanudar") setEnPausa(accion === "pausar");
     iniciar(async () => {
       const r = await cambiarSerieAccion(
         serie.id,
@@ -659,6 +638,7 @@ function CambiarSerie({
       if (!r.ok) {
         if (r.sesionVencida) piso.revisar(r);
         setError(r.error);
+        setEnPausa(serie.estado === "pausada");
         return;
       }
       piso.avisar({
@@ -696,54 +676,58 @@ function CambiarSerie({
       }
     >
       {serie ? (
-        <div className="flex flex-col gap-4 pb-1" data-cambiar-serie="">
-          <div className="flex flex-col gap-2">
-            <p className="px-1 text-pie text-texto-secundario">
-              Cada cuánto (aplica desde la siguiente vuelta)
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {FRECUENCIAS.map((f) => (
-                <Pastilla
-                  key={f}
-                  activo={serie.frecuencia === f}
-                  deshabilitado={guardando}
-                  onClick={() => (f === serie.frecuencia ? undefined : hacer("frecuencia", f))}
-                  data-cambiar-frecuencia={f}
-                >
-                  {ETIQUETA_FRECUENCIA[f]}
-                </Pastilla>
-              ))}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {serie.estado === "pausada" ? (
-              <Boton onClick={() => hacer("reanudar")} cargando={guardando} data-reanudar-serie="">
-                Reanudar
-              </Boton>
-            ) : (
-              <Boton
-                variante="gris"
-                onClick={() => hacer("pausar")}
-                cargando={guardando}
-                data-pausar-serie=""
-              >
-                Pausar
-              </Boton>
-            )}
-            <Boton
-              variante="gris"
-              onClick={() => hacer("terminar")}
-              cargando={guardando}
-              data-terminar-serie=""
+        <div className="flex flex-col gap-3 pb-1" data-cambiar-serie="">
+          {/* Un grupo (m3): «Cada cuánto» con su lista en el sitio y «En pausa» (interruptor). */}
+          <GrupoAjustes>
+            <RenglonElegir
+              clave="cada"
+              etiqueta="Cada cuánto"
+              valor={ETIQUETA_FRECUENCIA[serie.frecuencia]}
+              resaltado
+              renglones={renglones}
+              deshabilitado={guardando}
             >
-              <span className="text-rojo">Terminar</span>
-            </Boton>
-          </div>
-          <p className="px-1 text-pie text-texto-secundario">
-            En pausa no salen vueltas ni cuentan omisiones. Al egreso termina sola.
+              <ListaDeOpciones
+                etiqueta="Cada cuánto"
+                elegida={serie.frecuencia}
+                deshabilitado={guardando}
+                alElegir={(v) => {
+                  const f = v as FrecuenciaSerie;
+                  // La de ahora no se vuelve a guardar: solo cierra la lista.
+                  if (f === serie.frecuencia) return renglones.cerrar();
+                  hacer("frecuencia", f);
+                }}
+                opciones={FRECUENCIAS.map((f) => ({
+                  valor: f,
+                  titulo: ETIQUETA_FRECUENCIA[f],
+                  datos: { "data-cambiar-frecuencia": f },
+                }))}
+              />
+            </RenglonElegir>
+            <RenglonInterruptor
+              etiqueta="En pausa"
+              checked={enPausa}
+              disabled={guardando}
+              onChange={(e) => hacer(e.currentTarget.checked ? "pausar" : "reanudar")}
+              data-pausar-serie=""
+            />
+          </GrupoAjustes>
+          <p className="px-4 text-pie text-texto-secundario">
+            Cada cuánto aplica desde la siguiente vuelta. En pausa no salen vueltas ni cuentan
+            omisiones. Al egreso termina sola.
           </p>
+          {/* Aparte y en rojo, para no tocarlo por error. */}
+          <GrupoAjustes>
+            <RenglonAccion
+              etiqueta="Terminar serie"
+              tono="rojo"
+              onClick={() => hacer("terminar")}
+              deshabilitado={guardando}
+              data-terminar-serie=""
+            />
+          </GrupoAjustes>
           {error ? (
-            <p role="alert" className="px-1 text-pie text-rojo">
+            <p role="alert" className="px-4 text-pie text-rojo-texto">
               {error}
             </p>
           ) : null}

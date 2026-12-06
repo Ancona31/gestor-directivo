@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Alerta, Boton, Campo, Modal } from "@/componentes/ui";
+import { Alerta, Aviso, Boton, Campo, Modal } from "@/componentes/ui";
 import {
   crearPrioritarioAccion,
   marcarPrioritarioAccion,
@@ -20,7 +20,7 @@ import {
 } from "./PedidoConPreguntas";
 import type { PacienteParaDiferir } from "./DarDeAlta";
 import { PieSeRepite, RenglonesSeRepite, useSerieNueva } from "./Series";
-import { GrupoAjustes, useRenglonAbierto } from "./AjustesDelPendiente";
+import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendiente";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
@@ -63,6 +63,22 @@ export function HojaPrioritario({
   // Lista de ajustes (z1): el mismo orden que «Agregar pendiente», un renglón abierto a la vez.
   const renglones = useRenglonAbierto(abierto);
 
+  // Cada apertura empieza en blanco EN EL ACTO, no cuando llega la lista de residentes: antes se
+  // limpiaba al llegar la respuesta y se borraba lo que el jefe ya había escrito (defecto visto el
+  // 6 dic, docs/especificacion/origen/modales-ordenados.md).
+  const [abiertoAntes, setAbiertoAntes] = useState(abierto);
+  if (abierto !== abiertoAntes) {
+    setAbiertoAntes(abierto);
+    if (abierto) {
+      setPara(null);
+      setNota("");
+      setTexto("");
+      setEscrito(ESCRITO_INICIAL);
+      setError(null);
+      setResidentes([]);
+    }
+  }
+
   useEffect(() => {
     if (!abierto) return;
     clave.current = crypto.randomUUID();
@@ -71,11 +87,6 @@ export function HojaPrioritario({
       .catch(() => null)
       .then((r) => {
         if (!vigente) return;
-        setPara(null);
-        setNota("");
-        setTexto("");
-        setEscrito(ESCRITO_INICIAL);
-        setError(null);
         setResidentes(r && r.ok ? r.valor.residentes : []);
       });
     return () => {
@@ -186,34 +197,38 @@ export function HojaPrioritario({
             deshabilitado={guardando}
           />
         ) : null}
-        {residentes.length > 0 || crear ? (
-          <GrupoAjustes data-opciones-pendiente="">
-            <RenglonPara
-              residentes={residentes}
-              para={para}
-              alElegir={setPara}
+        {/* Un grupo (m3): «Para», «Se repite» (al crear) y la nota como último renglón. */}
+        <GrupoAjustes data-opciones-pendiente="">
+          <RenglonPara
+            residentes={residentes}
+            para={para}
+            alElegir={setPara}
+            renglones={renglones}
+            deshabilitado={guardando}
+            textoNadie="A quien lo tome"
+          />
+          {crear ? (
+            <RenglonesSeRepite
+              serie={serie}
               renglones={renglones}
-              deshabilitado={guardando}
-              textoNadie="A quien lo tome"
+              deshabilitado={guardando || serie.guardando}
             />
-            {crear ? (
-              <RenglonesSeRepite
-                serie={serie}
-                renglones={renglones}
-                deshabilitado={guardando || serie.guardando}
-              />
-            ) : null}
-          </GrupoAjustes>
-        ) : null}
+          ) : null}
+          <RenglonCampo
+            etiqueta="Nota (opcional)"
+            placeholder="Ej. antes del pase"
+            value={nota}
+            onChange={(e) => setNota(e.target.value)}
+            maxLength={140}
+            enterKeyHint="done"
+          />
+        </GrupoAjustes>
         {crear ? <PieSeRepite serie={serie} /> : null}
-        <Campo
-          etiqueta="Nota (opcional)"
-          placeholder="Ej. antes del pase"
-          value={nota}
-          onChange={(e) => setNota(e.target.value)}
-          maxLength={140}
-          error={!crear ? (error ?? undefined) : undefined}
-        />
+        {!crear && error ? (
+          <Aviso tono="error" anunciar="urgente">
+            {error}
+          </Aviso>
+        ) : null}
       </form>
     </Modal>
   );

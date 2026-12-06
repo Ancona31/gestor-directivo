@@ -22,7 +22,6 @@ import {
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
   tiempoDe,
-  textoBasePendiente,
   type AsignacionPendiente,
   type NodoHilo,
   type PendienteAbierto,
@@ -66,7 +65,6 @@ import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { CapturarLabs } from "./LabsPorBateria";
-import { HojaPrioritario, type ObjetivoPrioritario } from "./MarcarPrioritario";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
 
 interface AvisoPiso {
@@ -414,10 +412,6 @@ export function ProveedorPiso({
   const diferirAlta = useCallback((p: PacienteParaDiferir) => {
     if (deAlta(p)) setDiferir({ p, desdePendiente: false });
   }, []);
-  const [prioritarioDe, setPrioritarioDe] = useState<{
-    objetivo: ObjetivoPrioritario;
-    paciente: string;
-  } | null>(null);
   /** Aviso con «Deshacer» (regresa al tiempo anterior o reabre lo cerrado). */
   const avisarConDeshacer = useCallback(
     (
@@ -988,15 +982,14 @@ export function ProveedorPiso({
             enPagina: true,
           });
         }}
-        alMarcarPrioritario={(p) => {
+        alPrioritario={(_p, para, n) => {
           setAsignar(null);
-          setPrioritarioDe({
-            objetivo: {
-              tipo: "marcar",
-              pendienteId: p.pendienteId,
-              texto: textoBasePendiente({ tipo: p.tipo, descripcion: p.descripcion ?? null }),
-            },
-            paciente: p.paciente ?? "",
+          // El mismo aviso que «Marcar como prioritario» (MarcarPrioritario.tsx).
+          mostrar({
+            titulo: para ? `Prioritario para ${para.nombre}` : "Marcado como prioritario",
+            mensaje: `Tienes ${n} ${n === 1 ? "prioritario abierto" : "prioritarios abiertos"} · se avisa a todos los residentes`,
+            icono: "bandera",
+            tono: "rojo",
           });
         }}
         alCompletar={(p) => {
@@ -1020,11 +1013,6 @@ export function ProveedorPiso({
         />
       ) : null}
       <HojaDiferirAlta pregunta={diferir} alCerrar={() => setDiferir(null)} />
-      <HojaPrioritario
-        objetivo={prioritarioDe?.objetivo ?? null}
-        paciente={prioritarioDe?.paciente ?? ""}
-        alCerrar={() => setPrioritarioDe(null)}
-      />
       <FotoDePendiente
         ref={foto}
         alGuardando={() =>

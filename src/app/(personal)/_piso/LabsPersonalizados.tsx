@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Boton, Campo, FilaCampos, Modal } from "@/componentes/ui";
+import { Boton, Campo, clases, FilaCampos, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   fechaMerida,
@@ -218,11 +218,13 @@ export function EditarLab({
             autoFocus={!lab}
             autoComplete="off"
           />
+          {/* Sugerencias como lista de renglones bajo el campo (m3): nombre y, a la derecha, su unidad. */}
           {coincidencias.length > 0 ? (
             <div
-              className="-mt-1 flex flex-wrap gap-1.5"
+              className="esquina-continua -mt-1 flex min-w-0 flex-col divide-y divide-separador overflow-hidden rounded-grupo bg-superficie"
               role="group"
               aria-label="Usados en el servicio"
+              data-sugerencias-lab=""
             >
               {coincidencias.slice(0, 6).map((s) => (
                 <button
@@ -232,10 +234,18 @@ export function EditarLab({
                     setNombre(s.nombre);
                     if (s.unidad && !unidad) setUnidad(s.unidad);
                   }}
-                  className="boton-resorte inline-flex h-8 items-center rounded-full bg-superficie px-3 text-pie text-texto"
+                  className={clases(
+                    "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 px-4 py-1.5 text-left",
+                    "active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60",
+                    "focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco",
+                  )}
                 >
-                  {s.nombre}
-                  {s.unidad ? <span className="ml-1 text-texto-secundario">{s.unidad}</span> : null}
+                  <span className="min-w-0 truncate text-cuerpo text-texto">{s.nombre}</span>
+                  {s.unidad ? (
+                    <span className="shrink-0 text-subencabezado text-texto-secundario">
+                      {s.unidad}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>

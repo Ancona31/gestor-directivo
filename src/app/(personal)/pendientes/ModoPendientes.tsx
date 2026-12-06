@@ -2,15 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import {
-  Boton,
-  Campo,
-  clases,
-  EnlaceTransicion,
-  Hoja,
-  Icono,
-  type NombreIcono,
-} from "@/componentes/ui";
+import { Boton, clases, EnlaceTransicion, Hoja, Icono, type NombreIcono } from "@/componentes/ui";
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia } from "@/lib/datos/censo";
 import { cierreDe, EMBUDO_DE_PENDIENTE, PREGUNTA_DE_PENDIENTE } from "@/lib/dominio/censo";
@@ -41,6 +33,13 @@ import {
   useAccionesPrioritario,
 } from "../_piso/Prioritarios";
 import { FranjaAsignados } from "../_piso/Asignados";
+import {
+  GrupoAjustes,
+  RejillaDeCasillas,
+  RenglonAccion,
+  RenglonCampo,
+  TituloDeGrupo,
+} from "../_piso/AjustesDelPendiente";
 import { umbralEsperaCama } from "@/lib/dominio/censo";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
@@ -908,55 +907,40 @@ function HojaNoAhora({
         </Boton>
       }
     >
-      <div className="flex flex-col gap-4 pb-2" data-hoja-no-ahora="">
-        <button
-          type="button"
-          onClick={() => enviar("mas_tarde")}
-          disabled={enviando}
-          data-mas-tarde=""
-          className="boton-resorte esquina-continua flex min-h-[3.375rem] items-center justify-between rounded-grupo bg-superficie px-4 text-left text-cuerpo font-semibold text-texto"
-        >
-          Más tarde
-          <small className="text-pie font-normal text-texto-secundario">
-            vuelve a salir en una hora
-          </small>
-        </button>
-        <div className="flex flex-col gap-2">
-          <span className="text-pie font-semibold text-texto-secundario">No se pudo, porque…</span>
-          <div role="radiogroup" aria-label="Por qué no se pudo" className="flex flex-wrap gap-2">
-            {MOTIVOS.map(([m, t]) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={motivo === m}
-                onClick={() => setMotivo(m)}
-                className={clases(
-                  "boton-resorte inline-flex h-9 items-center rounded-full px-3.5 text-subencabezado",
-                  motivo === m
-                    ? "bg-acento-solido font-semibold text-sobre-acento"
-                    : "bg-superficie text-texto",
-                )}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-        {motivo === "otro" ? (
-          <Campo
-            etiqueta="¿Qué pasó?"
-            value={nota}
-            maxLength={140}
-            onChange={(e) => setNota(e.target.value)}
-            placeholder="Ej. lo están bañando"
+      <div className="flex flex-col gap-3 pb-2" data-hoja-no-ahora="">
+        {/* «Más tarde» es un renglón de un toque; los motivos, una rejilla de casillas iguales (m3). */}
+        <GrupoAjustes>
+          <RenglonAccion
+            etiqueta={<span className="font-semibold">Más tarde</span>}
+            valor="vuelve a salir en una hora"
+            onClick={() => enviar("mas_tarde")}
+            deshabilitado={enviando}
+            data-mas-tarde=""
           />
-        ) : null}
-        <span className="text-pie text-texto-secundario">
+        </GrupoAjustes>
+        <TituloDeGrupo>No se pudo, porque…</TituloDeGrupo>
+        <GrupoAjustes>
+          <RejillaDeCasillas
+            etiqueta="Por qué no se pudo"
+            opciones={MOTIVOS.map(([m, t]) => ({ valor: m, titulo: t }))}
+            elegida={motivo}
+            alElegir={(m) => setMotivo(m as MotivoNoSePudoModo)}
+          />
+          {motivo === "otro" ? (
+            <RenglonCampo
+              etiqueta="¿Qué pasó?"
+              value={nota}
+              maxLength={140}
+              onChange={(e) => setNota(e.target.value)}
+              placeholder="Ej. lo están bañando"
+            />
+          ) : null}
+        </GrupoAjustes>
+        <span className="px-4 text-pie text-texto-secundario">
           Se anota con tu nombre. Ninguna de las dos cambia la antigüedad del pendiente.
         </span>
         {error ? (
-          <span role="alert" className="text-subencabezado text-rojo-texto">
+          <span role="alert" className="px-4 text-subencabezado text-rojo-texto">
             {error}
           </span>
         ) : null}
