@@ -11,3 +11,11 @@ test("a 390 px el nombre tiene su renglón, en claro y en oscuro", async ({ brow
   await revisarTarjeta(browser, s, "light");
   await revisarTarjeta(browser, s, "dark");
 });
+
+test("con fuentes más anchas el corto se ve entero (corto o en dos renglones)", async ({
+  browser,
+}) => {
+  const s = await sembrarNombreLargo();
+  await revisarTarjeta(browser, s, "light", { fuente: "ancha" });
+  await revisarTarjeta(browser, s, "dark", { fuente: "muy-ancha" });
+});
