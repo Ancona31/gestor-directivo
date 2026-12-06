@@ -10,6 +10,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { nssFicticio } from "./apoyo/censo";
 import { capturarPdfs, imprimirFormato, textoDePdf } from "./apoyo/impresion";
 import { esperarHidratacion } from "./apoyo/reposo";
@@ -170,7 +171,7 @@ const hojaDe = (id: string) =>
                           where s.pendiente_id = '${id}' and s.deshecha_en is null), '')`);
 
 // ── A. Interconsulta con su servicio ─────────────────────────────────────────────
-test("1280 interconsulta: servicio de un toque, fuera de la unidad → 4-30-8 con el servicio", async ({
+test("1280 interconsulta: texto, tipo y servicio de un toque; fuera de la unidad → 4-30-8 con el servicio", async ({
   browser,
 }) => {
   const j = await sembrarJefatura();
@@ -179,40 +180,49 @@ test("1280 interconsulta: servicio de un toque, fuera de la unidad → 4-30-8 co
   const page = await entrar(ctx, j);
   const f = await ficha(page, p);
   let modal = await abrirAgregar(page, f);
-  await modal.locator('[data-rapido="interconsulta"]').click();
-  const inter = page.getByRole("dialog", { name: "Valoración o interconsulta" });
-  await expect(inter.locator("[data-elegir-interconsulta]")).toBeVisible();
+  // n1: un solo camino. Al elegir «Valoración o interconsulta», «Servicio» se abre solo.
+  await agregarPendiente(modal, {
+    texto: "Valorar riesgo de sangrado",
+    tipo: "interconsulta",
+    agregar: false,
+  });
   // Dentro de la unidad por omisión.
-  await expect(inter.getByRole("radio", { name: /Dentro de la unidad/ })).toBeChecked();
+  await expect(modal.locator('[data-ambito="dentro"]').locator("xpath=..")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(modal.locator('[data-servicio="Medicina interna"]')).toBeVisible();
   await foto(page, "1280-1-interconsulta-servicio");
-  // Medicina interna dentro (un toque) …
-  await inter.locator('[data-servicio="Medicina interna"]').click();
-  await expect(inter).toBeHidden({ timeout: 20_000 });
+  await modal.locator('[data-servicio="Medicina interna"]').click();
+  await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect(modal).toBeHidden({ timeout: 20_000 });
   await expect
     .poll(() => ultimo(p, "interconsulta").descripcion, { timeout: 15_000 })
-    .toBe("Medicina interna");
-  // … y Cardiología fuera: el chip no se esconde (varias a la vez).
+    .toBe("Valorar riesgo de sangrado");
+  // … y Cardiología fuera: varias a la vez (por texto).
   modal = await abrirAgregar(page, f);
-  await modal.locator('[data-rapido="interconsulta"]').click();
-  await inter.locator("label").filter({ hasText: "Fuera · 4-30-8" }).click();
-  await expect(inter.getByRole("radio", { name: /Fuera de la unidad/ })).toBeChecked();
-  await inter.locator('[data-servicio="Cardiología"]').click();
-  await expect(inter).toBeHidden({ timeout: 20_000 });
+  await agregarPendiente(modal, {
+    texto: "Valoración de la arritmia",
+    tipo: "interconsulta",
+    fuera: true,
+    servicio: "Cardiología",
+  });
+  await expect(modal).toBeHidden({ timeout: 20_000 });
   await expect
     .poll(() => ultimo(p, "interconsulta").descripcion, { timeout: 15_000 })
-    .toBe("Cardiología");
+    .toBe("Valoración de la arritmia");
   const fuera = ultimo(p, "interconsulta");
   expect(JSON.parse(fuera.datos)).toMatchObject({
+    escrito: true,
     servicio: "Cardiología",
     ambito: "fuera",
     formato: "referencia",
   });
   const r = f.locator(`[id="pendiente-${fuera.id}"] > button`);
-  await expect(r).toHaveAccessibleName(
-    /^Imprimir solicitud: Interconsulta a Cardiología · fuera de la unidad/,
-    { timeout: 20_000 },
-  );
-  await expect(f).toContainText("Interconsulta a Medicina interna");
+  await expect(r).toHaveAccessibleName(/^Imprimir solicitud: Valoración de la arritmia/, {
+    timeout: 20_000,
+  });
+  await expect(f).toContainText("Valorar riesgo de sangrado");
   await foto(page, "1280-2-dos-interconsultas");
   await r.click();
   const hoja = page.getByRole("dialog", { name: /Imprimir solicitud/ });
@@ -224,7 +234,7 @@ test("1280 interconsulta: servicio de un toque, fuera de la unidad → 4-30-8 co
   expect(texto).toMatch(/4-30-8/);
   expect(hojaDe(fuera.id)).toBe("referencia");
   await expect(f.locator(`[id="pendiente-${fuera.id}"]`)).toContainText(
-    "Revisar si ya contestó la interconsulta a Cardiología",
+    "Revisar si ya contestó: Valoración de la arritmia",
     { timeout: 20_000 },
   );
   await ctx.close();
@@ -240,17 +250,18 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
   const page = await entrar(ctx, j);
   const f = await ficha(page, p);
   const modal = await abrirAgregar(page, f);
-  await modal.getByLabel("Pendiente", { exact: true }).fill("Solicitar PCR de tuberculosis");
-  // Pendiente simple elegido al abrir; «¿Qué es?» abre la lista y un toque cambia la categoría.
-  await expect(modal.locator('[data-renglon="categoria"] [data-valor]')).toHaveText(
-    "Pendiente simple",
-  );
-  await modal.locator('[data-renglon="categoria"] > button').click();
+  // Sin texto no hay «Tipo»; la primera letra lo trae con su lista abierta y «Pendiente simple».
+  await expect(modal.locator('[data-renglon="tipo"]')).toHaveCount(0);
+  await modal.getByLabel("Pendiente", { exact: true }).fill("S");
   await expect(modal.getByRole("radio", { name: /^Pendiente simple/ })).toHaveAttribute(
     "aria-checked",
     "true",
   );
-  await modal.locator('[data-categoria="laboratorio"]').click();
+  await agregarPendiente(modal, {
+    texto: "Solicitar PCR de tuberculosis",
+    tipo: "laboratorio",
+    agregar: false,
+  });
   await foto(page, "1280-3-escrito-con-categoria");
   await modal.getByRole("button", { name: "Agregar", exact: true }).click();
   await expect(modal).toBeHidden({ timeout: 20_000 });
@@ -278,8 +289,7 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
 
   // Pendiente simple: sin categoría, un solo paso; se cierra sin nota.
   const otra = await abrirAgregar(page, f);
-  await otra.getByLabel("Pendiente", { exact: true }).fill("Llamar a trabajo social");
-  await otra.getByRole("button", { name: "Agregar", exact: true }).click();
+  await agregarPendiente(otra, { texto: "Llamar a trabajo social" });
   await expect(otra).toBeHidden({ timeout: 20_000 });
   await expect
     .poll(() => ultimo(p, "otro").descripcion, { timeout: 15_000 })
@@ -297,8 +307,8 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
   await ctx.close();
 });
 
-// ── B2. Hb posquirúrgica a mano: dentro de «¿Qué es?» → Laboratorio (z1) ───────────
-test("1280 Hb posquirúrgica a mano: «¿Qué es?» → Hb posquirúrgica se guarda con su tipo de siempre", async ({
+// ── B2. Hb posquirúrgica: un tipo más de la lista (n1) ───────────────────────────
+test("1280 Hb posquirúrgica: «Tipo» → Hb posquirúrgica se guarda con su tipo y su texto; con una abierta se apaga", async ({
   browser,
 }) => {
   const j = await sembrarJefatura();
@@ -307,24 +317,22 @@ test("1280 Hb posquirúrgica a mano: «¿Qué es?» → Hb posquirúrgica se gua
   const page = await entrar(ctx, j);
   const f = await ficha(page, p);
   const modal = await abrirAgregar(page, f);
-  // Ya no es rápido; «Laboratorios» sigue de un toque.
-  await expect(modal.locator('[data-rapido="hb_posquirurgica"]')).toHaveCount(0);
-  await expect(modal.locator('[data-rapido="actualizar_labs"]')).toBeVisible();
-  await modal.getByLabel("Pendiente", { exact: true }).fill("Hb de control");
-  await modal.locator('[data-renglon="categoria"] > button').click();
-  await modal.locator('[data-categoria="hb_posquirurgica"]').click();
-  await expect(modal.locator('[data-renglon="categoria"] [data-valor]')).toHaveText(
-    "Hb posquirúrgica",
-  );
-  await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+  // n1: ya no hay rápidos.
+  await expect(modal.locator("[data-rapido]")).toHaveCount(0);
+  await agregarPendiente(modal, { texto: "Hb de control a las 6 h", tipo: "hb_posquirurgica" });
   await expect(modal).toBeHidden({ timeout: 20_000 });
-  await expect.poll(() => ultimo(p, "hb_posquirurgica").id, { timeout: 15_000 }).not.toBe("");
-  // Con una abierta, ya no se ofrece.
+  await expect
+    .poll(() => ultimo(p, "hb_posquirurgica").descripcion, { timeout: 15_000 })
+    .toBe("Hb de control a las 6 h");
+  expect(JSON.parse(ultimo(p, "hb_posquirurgica").datos)).toMatchObject({ escrito: true });
+  // Con una abierta, se ve apagada con su porqué.
   const otra = await abrirAgregar(page, f);
   await otra.getByLabel("Pendiente", { exact: true }).fill("Otra Hb");
-  await otra.locator('[data-renglon="categoria"] > button').click();
-  await expect(otra.locator('[data-categoria="laboratorio"]')).toBeVisible();
-  await expect(otra.locator('[data-categoria="hb_posquirurgica"]')).toHaveCount(0);
+  await expect(otra.locator('[data-categoria="laboratorio"]')).toBeEnabled();
+  await expect(otra.locator('[data-categoria="hb_posquirurgica"]')).toBeDisabled();
+  await expect(otra.locator('[data-categoria="hb_posquirurgica"]')).toContainText(
+    "Ya hay uno abierto",
+  );
   await ctx.close();
 });
 
@@ -342,22 +350,28 @@ test("390 → 1280 donadores: tipo de sangre y paquetes de un toque; «Solicitud
   await esperarHidratacion(agregar);
   await agregar.tap();
   const modal = page.getByRole("dialog", { name: "Agregar pendiente" });
-  // Los 8 rápidos a la vista, sin «Más» (z1).
-  await modal.locator('[data-rapido="donadores"]').tap();
-  const don = page.getByRole("dialog", { name: "Donadores de sangre" });
-  await expect(don.locator("[data-elegir-donacion]")).toBeVisible();
-  await don.locator('[data-tipo-sangre="O+"]').tap();
+  await agregarPendiente(modal, {
+    texto: "Donadores para la cirugía del lunes",
+    tipo: "donadores",
+    tipoSangre: "O+",
+    paquetes: 3,
+    toque: true,
+    agregar: false,
+  });
   await foto(page, "390-1-donadores-paquetes");
-  await don.locator('[data-paquetes="3"]').tap();
-  await expect(don).toBeHidden({ timeout: 20_000 });
+  await modal.getByRole("button", { name: "Agregar", exact: true }).tap();
+  await expect(modal).toBeHidden({ timeout: 20_000 });
   await expect
     .poll(() => ultimo(p, "donadores").datos, { timeout: 15_000 })
     .toContain('"paquetes": 3');
   const d = ultimo(p, "donadores");
-  expect(JSON.parse(d.datos)).toEqual({ paquetes: 3, tipo_sangre: "O+" });
-  await expect(pase).toContainText("Donadores de sangre · 3 paquetes globulares · O+", {
-    timeout: 20_000,
-  });
+  expect(JSON.parse(d.datos)).toEqual({ escrito: true, paquetes: 3, tipo_sangre: "O+" });
+  await expect(pase).toContainText(
+    "Donadores para la cirugía del lunes · 3 paquetes globulares · O+",
+    {
+      timeout: 20_000,
+    },
+  );
   await foto(page, "390-2-pase-donadores");
   await tel.close();
 
@@ -365,9 +379,12 @@ test("390 → 1280 donadores: tipo de sangre y paquetes de un toque; «Solicitud
   const esc = await entrar(ctx, j);
   const f = await ficha(esc, p);
   const r = f.locator(`[id="pendiente-${d.id}"] > button`);
-  await expect(r).toHaveAccessibleName(/^Imprimir solicitud: Donadores de sangre · 3 paquetes/, {
-    timeout: 20_000,
-  });
+  await expect(r).toHaveAccessibleName(
+    /^Imprimir solicitud: Donadores para la cirugía del lunes · 3 paquetes/,
+    {
+      timeout: 20_000,
+    },
+  );
   await r.click();
   const hoja = esc.getByRole("dialog", { name: /Imprimir solicitud/ });
   await expect(hoja).toBeVisible({ timeout: 20_000 });
@@ -392,7 +409,7 @@ test("390 → 1280 donadores: tipo de sangre y paquetes de un toque; «Solicitud
            where s.pendiente_id = '${d.id}' and s.deshecha_en is null`),
   ).toBe("true");
   await expect(f.locator(`[id="pendiente-${d.id}"]`)).toContainText(
-    "Confirmar donadores · 3 paquetes globulares",
+    "Confirmar que llegaron: Donadores para la cirugía del lunes",
     { timeout: 20_000 },
   );
   await ctx.close();

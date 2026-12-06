@@ -68,8 +68,20 @@ export interface EstadoPinCuenta {
 
 /** Para pintar la pantalla de confirmación y la del PIN. null: no es una cuenta con contraseña. */
 export async function estadoPinCuenta(): Promise<EstadoPinCuenta | null> {
+  const r = await lecturaPinCuenta();
+  return "estado" in r ? r.estado : null;
+}
+
+/**
+ * Lo mismo, diciendo por qué no hay estado (0603: el renglón «PIN de la computadora» siempre se
+ * ve y explica qué falta): la sesión no entró con contraseña, o la base no reconoce la cuenta.
+ * Si la base falla, lanza (quien la llama lo dice como «no se pudo leer»).
+ */
+export async function lecturaPinCuenta(): Promise<
+  { estado: EstadoPinCuenta } | { motivo: "sin_contrasena" | "sin_cuenta" }
+> {
   const cuenta = await cuentaConContrasena();
-  if (!cuenta) return null;
+  if (!cuenta) return { motivo: "sin_contrasena" };
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("pin_cuenta_estado", {
@@ -79,15 +91,17 @@ export async function estadoPinCuenta(): Promise<EstadoPinCuenta | null> {
     });
   if (error) falla("pin_cuenta_estado", error);
   const fila = data?.[0];
-  if (!fila) return null;
+  if (!fila) return { motivo: "sin_cuenta" };
   return {
-    tienePin: fila.tiene_pin,
-    bloqueadoHasta: fila.bloqueado_hasta ?? null,
-    bloqueoTotal: fila.bloqueo_total,
-    verificadaCon:
-      fila.verificada_con === "passkey" || fila.verificada_con === "pin"
-        ? fila.verificada_con
-        : null,
+    estado: {
+      tienePin: fila.tiene_pin,
+      bloqueadoHasta: fila.bloqueado_hasta ?? null,
+      bloqueoTotal: fila.bloqueo_total,
+      verificadaCon:
+        fila.verificada_con === "passkey" || fila.verificada_con === "pin"
+          ? fila.verificada_con
+          : null,
+    },
   };
 }
 
@@ -146,16 +160,20 @@ async function conPasskey(
   return true;
 }
 
-/** Crear o cambiar el PIN (solo con la sesión verificada con passkey). */
-export async function definirPinCuenta(pin: string): Promise<boolean> {
+/**
+ * Crear o cambiar el PIN (solo con la sesión verificada con passkey). «obvio»: la base lo
+ * rechazó por fácil de adivinar (0603, app.pin_es_obvio).
+ */
+export async function definirPinCuenta(pin: string): Promise<"ok" | "sin_passkey" | "obvio"> {
   const cuenta = await cuentaConContrasena();
-  if (!cuenta) return false;
+  if (!cuenta) return "sin_passkey";
   const { error } = await clientePrivilegiado()
     .schema("app")
     .rpc("pin_cuenta_definir", { usuario: cuenta.usuario, sesion_auth: cuenta.sesionAuth, pin });
-  if (error?.code === "42501") return false;
+  if (error?.code === "42501") return "sin_passkey";
+  if (error?.code === "22023" && error.message.startsWith("PIN obvio")) return "obvio";
   if (error) falla("pin_cuenta_definir", error);
-  return true;
+  return "ok";
 }
 
 export const quitarPinCuenta = () => conPasskey("pin_cuenta_quitar");

@@ -17,7 +17,7 @@ import {
 } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { armarPedido, ETIQUETA_PENDIENTE, type PedidoPendiente } from "@/lib/dominio/censo";
+import { armarPedido, type PedidoPendiente } from "@/lib/dominio/censo";
 import type { MotivoNoSePudo } from "@/lib/dominio/prioritarios";
 import type { Resultado } from "./acciones";
 import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
@@ -124,7 +124,7 @@ export async function crearPrioritarioAccion(
   pedido: PedidoPendiente,
   opciones: { nota: string | null; para: string | null; clave: string },
 ): Promise<Resultado<MarcaHecha>> {
-  const armado = armarPedido(pedido, (t) => ETIQUETA_PENDIENTE[t]);
+  const armado = armarPedido(pedido);
   if (!armado.ok) return { ok: false, error: armado.error };
   const { tipo, descripcion, datos } = armado.valor;
   return hacer((c) =>

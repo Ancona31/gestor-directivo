@@ -1,43 +1,51 @@
 /**
- * Lo que decide «Agregar pendiente» en su diseño de lista de ajustes (z1, Ángel 5-dic;
+ * Lo que decide «Agregar pendiente» (z1, lista de ajustes; n1, un solo camino: Ángel 6-dic;
  * docs/especificacion/agregar-pendiente.md). Puro.
  *
- *  - Los rápidos que se ofrecen: los 8 de `PENDIENTES_RAPIDOS`, sin los que ya están abiertos (la
- *    interconsulta nunca se esconde: se pide a varios servicios) y, con «Se repite», solo los que
- *    admite la serie.
- *  - La Hb posquirúrgica a mano: ya no es rápido; se ofrece dentro de «¿Qué es?» → Laboratorio,
- *    con las mismas reglas que tenía de rápido.
+ *  - Ya no hay rápidos: se escribe el pendiente y se elige su «Tipo» de la lista completa
+ *    (`CATEGORIAS_ESCRITAS`). Cada tipo se ofrece siempre; si no se puede pedir, se ve apagado con
+ *    el porqué (`porQueNoSePide`): ya hay uno abierto de los que solo admiten uno (Hb posquirúrgica,
+ *    Transfundir, Curación, Material de osteosíntesis, Donadores: las mismas reglas que tenían de
+ *    rápidos) o, con «Se repite», la serie no lo admite.
  *  - La lista de «Para»: primero la guardia de ahora; los demás tras «Otros residentes · N».
  */
-import { PENDIENTES_RAPIDOS } from "./etiquetas";
+import { CATEGORIAS_ESCRITAS, TIPOS_POR_TEXTO, type CategoriaEscrita } from "./pedido";
 import type { TipoPendiente } from "./tipos";
 
 /** Lo que la serie nueva deja pedir («Se repite»): encendida y qué tipos admite. */
-export interface SerieParaRapidos {
+export interface SerieParaTipos {
   activa: boolean;
+  /** Con «Foto en cada vuelta» encendida (para decir por qué un tipo no va). */
+  exigeFoto?: boolean;
   admite: (t: TipoPendiente) => boolean;
 }
 
-export function rapidosDisponibles(
+/** Por qué un tipo de la lista no se puede pedir ahora; null si sí. */
+export function porQueNoSePide(
+  categoria: CategoriaEscrita,
   abiertos: readonly { tipo: TipoPendiente }[],
-  serie: SerieParaRapidos,
-): TipoPendiente[] {
-  return PENDIENTES_RAPIDOS.filter(
-    (t) =>
-      (t === "interconsulta" || !abiertos.some((x) => x.tipo === t)) &&
-      (!serie.activa || serie.admite(t)),
-  );
+  serie: SerieParaTipos,
+): string | null {
+  const c = CATEGORIAS_ESCRITAS.find((x) => x.valor === categoria);
+  if (!c) return "No existe";
+  if (!TIPOS_POR_TEXTO.includes(c.tipo) && abiertos.some((x) => x.tipo === c.tipo))
+    return "Ya hay uno abierto";
+  if (serie.activa && !serie.admite(c.tipo))
+    return serie.exigeFoto ? "No pide foto en cada vuelta" : "No se repite";
+  return null;
 }
 
-/** ¿Se ofrece «Hb posquirúrgica» dentro de Laboratorio? Las mismas reglas que tenía de rápido. */
-export function hbManualDisponible(
+/** La lista de «Tipo» con lo que no se puede pedir ahora y por qué. */
+export function tiposDeLaLista(
   abiertos: readonly { tipo: TipoPendiente }[],
-  serie: SerieParaRapidos,
-): boolean {
-  return (
-    !abiertos.some((x) => x.tipo === "hb_posquirurgica") &&
-    (!serie.activa || serie.admite("hb_posquirurgica"))
-  );
+  serie: SerieParaTipos,
+): { valor: CategoriaEscrita; titulo: string; tipo: TipoPendiente; noVa: string | null }[] {
+  return CATEGORIAS_ESCRITAS.map((c) => ({
+    valor: c.valor,
+    titulo: c.titulo,
+    tipo: c.tipo,
+    noVa: porQueNoSePide(c.valor, abiertos, serie),
+  }));
 }
 
 /** Sin guardia configurada, la lista corta son los primeros seis (como antes). */

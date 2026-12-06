@@ -11,6 +11,7 @@ import {
 } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { imprimirFormato } from "./apoyo/impresion";
+import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -233,14 +234,14 @@ test("«Pedir material de osteosíntesis»: un toque lo agrega, imprime su vale 
   await esperarHidratacion(agregar);
   await agregar.click();
   const modal = page.getByRole("dialog", { name: "Agregar pendiente" });
-  // A la vista, sin «Más».
-  await modal.locator('[data-rapido="material_osteosintesis"]').click();
+  // n1: escrito, con su tipo.
+  await agregarPendiente(modal, { texto: "Placa de compresión de 4.5 mm", tipo: "material" });
   await expect(modal).toBeHidden();
   await expect.poll(() => abiertos(e, "material_osteosintesis"), { timeout: 15_000 }).toBe("1");
   const id = psql(`select id from public.pendientes where estancia_id = '${e.estanciaId}'
                      and tipo = 'material_osteosintesis' and estado = 'abierto'`);
   const r = f.locator(`[id="pendiente-${id}"] > button`);
-  await expect(r).toHaveAccessibleName(/^Imprimir solicitud: Pedir material de osteosíntesis/, {
+  await expect(r).toHaveAccessibleName(/^Imprimir solicitud: Placa de compresión de 4\.5 mm/, {
     timeout: 20_000,
   });
   await r.click();
@@ -262,13 +263,13 @@ test("«Pedir material de osteosíntesis»: un toque lo agrega, imprime su vale 
   ).toBe("material true");
   // Segundo tiempo: confirmar que llegó.
   await expect(f.locator(`[id="pendiente-${id}"]`)).toContainText(
-    "Confirmar que llegó el material",
+    "Confirmar que llegó: Placa de compresión de 4.5 mm",
     {
       timeout: 20_000,
     },
   );
   await r.click();
-  const cierre = page.getByRole("dialog", { name: /^Confirmar que llegó el material/ });
+  const cierre = page.getByRole("dialog", { name: /^Confirmar que llegó/ });
   await expect(cierre).toBeVisible();
   await foto(page, "05-confirmar-material-1280");
   await cierre.getByRole("button", { name: "Ya llegó el material" }).click();

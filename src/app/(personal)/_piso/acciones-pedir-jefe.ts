@@ -9,13 +9,13 @@ import {
   fallaCenso,
 } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
-import { armarPedido, ETIQUETA_PENDIENTE, type PedidoPendiente } from "@/lib/dominio/censo";
+import { armarPedido, type PedidoPendiente } from "@/lib/dominio/censo";
 import type { Resultado } from "./acciones";
 
 /**
  * «Agregar pendiente» del jefe en UN paso (a1-ver-y-asignar, añadido B): elige el pendiente y, en
  * el mismo diálogo, a quién se asigna y/o si es prioritario. Sin nada elegido, la ficha sigue con
- * su camino de siempre (`crearPendienteAccion`); esto solo corre con alguna de las dos.
+ * su camino de siempre (`crearPedidoAccion`); esto solo corre con alguna de las dos.
  *  - Prioritario: `fn_pendiente_prioritario_crear` (0380) crea, marca y dirige en una operación.
  *  - Solo asignado: `fn_crear_pendiente` y luego `fn_asignar_pendiente` (origen «jefe»), con la
  *    clave del toque. Si la asignación falla, el pendiente ya quedó: se dice, no se repite.
@@ -41,7 +41,7 @@ export async function agregarPendienteDelJefeAccion(
   pedido: PedidoPendiente,
   opciones: { para: string | null; prioritario: boolean; clave: string },
 ): Promise<Resultado<AgregadoPorElJefe>> {
-  const armado = armarPedido(pedido, (t) => ETIQUETA_PENDIENTE[t]);
+  const armado = armarPedido(pedido);
   if (!armado.ok) return { ok: false, error: armado.error };
   if (
     !UUID.test(estanciaId) ||

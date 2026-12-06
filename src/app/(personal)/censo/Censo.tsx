@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertaClinica,
   BarraBusqueda,
@@ -28,7 +28,6 @@ import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import type { EgresosDeHoy } from "@/lib/dominio/censo";
 import {
   ETIQUETA_ESTADO,
-  ETIQUETA_PENDIENTE,
   camaAjena,
   fueraSinCama,
   umbralEsperaCama,
@@ -75,7 +74,6 @@ import {
 } from "@/lib/dominio/censo/vista";
 import type { MiVistaCenso } from "@/lib/datos/censo/vista";
 import { ordenarFilas } from "@/componentes/ui/tabla-orden";
-import { crearPendienteAccion } from "../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
@@ -551,7 +549,6 @@ function Contenido({
   const buscador = useRef<HTMLInputElement>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
   const [agregarA, setAgregarA] = useState<string | null>(null);
-  const [, iniciarRapido] = useTransition();
   // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
   const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
   const { orden } = ordenColumnas;
@@ -1322,25 +1319,6 @@ function Contenido({
           p={
             pacientes.find((x) => x.estancia_id === agregarA) ?? pacientes[0] ?? censo.pacientes[0]
           }
-          agregarRapido={(t) => {
-            const id = agregarA;
-            setAgregarA(null);
-            if (!id) return;
-            iniciarRapido(async () => {
-              const r = await crearPendienteAccion(id, t);
-              if (piso.revisar(r)) {
-                piso.avisar({
-                  titulo: "Pendiente asignado al equipo",
-                  mensaje: ETIQUETA_PENDIENTE[t],
-                  icono: "mas",
-                  tono: "acento",
-                });
-                // De alta: «¿Se difiere el alta?» (0550).
-                const de = pacientes.find((x) => x.estancia_id === id);
-                if (de) piso.preguntarSiDifiere(de, r.valor.id);
-              }
-            });
-          }}
         />
       ) : null}
 

@@ -184,8 +184,9 @@ begin
 
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'interconsulta', 'Algo', '{"escrito": true}')$q$, e))
          like '22023:%servicio%', 'la interconsulta escrita también dice a qué servicio';
-  assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'curacion', 'Algo', '{"escrito": true}')$q$, e))
-         like '22023:%categoría%';
+  -- 0604 (n1): la curación también se escribe; un tipo fuera de la lista de «Agregar pendiente», no.
+  assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'ecg', 'Algo', '{"escrito": true}')$q$, e))
+         like '22023:%no existe%';
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'lab_especial', 'Algo', '{"escrito": "sí"}')$q$, e))
          like '22023:%';
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'rx_control', null, '{"escrito": true}')$q$, e))

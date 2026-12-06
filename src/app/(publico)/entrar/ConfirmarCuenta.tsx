@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Aviso, Boton } from "@/componentes/ui";
 import { CampoPin } from "@/app/(personal)/_acceso/CampoPin";
 import { registrarPasskey, usarPasskey } from "@/lib/acceso/passkey-cliente";
-import { mensajeBloqueoPin, type BloqueoPin } from "@/lib/acceso/pin-jefe";
+import { mensajeBloqueoPin, type BloqueoPin, type PinDeLaCuenta } from "@/lib/acceso/pin-jefe";
 import { salirJefe } from "@/lib/servidor/jefatura";
 import {
   opcionesRegistroCuenta,
@@ -15,27 +15,24 @@ import {
 } from "@/lib/servidor/passkeys";
 import { entrarConPinJefe } from "@/lib/servidor/pin-jefe";
 
-/** Lo que la página sabe del PIN de la cuenta (0597) al pintar. */
-export interface PinDeLaCuenta {
-  tiene: boolean;
-  bloqueo: BloqueoPin | null;
-  /** En este equipo se confirmó con PIN la última vez: se abre directo en el PIN. */
-  preferido: boolean;
-}
-
 /**
  * Segundo factor del jefe: registrar (la primera vez) o confirmar con su huella o cara (passkey,
  * o el teléfono por QR en una computadora sin passkey propia) o con su PIN de 4 números (0597).
  * El PIN bloqueado nunca quita la passkey: la pantalla lo dice y el botón sigue ahí.
+ *
+ * `alConfirmar` (0603): confirmar a media pantalla, cuando la confirmación venció. Al confirmar
+ * (con PIN o passkey) se llama en lugar de navegar, así no se pierde lo que había en pantalla.
  */
 export function ConfirmarCuenta({
   modo,
   siguiente,
   pin,
+  alConfirmar,
 }: {
   modo: "registrar" | "verificar";
   siguiente: string;
   pin?: PinDeLaCuenta | null;
+  alConfirmar?: (metodo: "pin" | "passkey") => void;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +55,7 @@ export function ConfirmarCuenta({
   }, [bloqueo]);
 
   const seguir = () => {
+    if (alConfirmar) return alConfirmar("pin");
     router.replace(siguiente);
     router.refresh();
   };
@@ -71,6 +69,7 @@ export function ConfirmarCuenta({
           : await usarPasskey(opcionesVerificacionCuenta, verificarCuenta);
       if (e) return setError(e);
       if (modo === "registrar") return seguir();
+      if (alConfirmar) return alConfirmar("passkey");
       // Verificada con passkey: la página decide (el aviso de intentos con su PIN, o seguir).
       router.refresh();
     });

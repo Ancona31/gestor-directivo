@@ -83,8 +83,8 @@ test("PIN del jefe: lo crea con passkey, entra con él, 5 fallos lo bloquean sin
   await expect(page).toHaveURL(/\/jefatura\/mi-pin$/);
   await page.getByRole("button", { name: "Crear mi PIN" }).click();
   const modal = page.getByRole("dialog", { name: "Crear mi PIN" });
-  await modal.getByLabel("PIN nuevo").fill("2580");
-  await modal.getByLabel("Escríbelo otra vez").fill("2580");
+  await modal.getByLabel("PIN nuevo").fill("7294");
+  await modal.getByLabel("Escríbelo otra vez").fill("7294");
   await modal.getByRole("button", { name: "Guardar PIN" }).click();
   await expect(page.getByText("PIN creado.").first()).toBeVisible();
 
@@ -94,7 +94,7 @@ test("PIN del jefe: lo crea con passkey, entra con él, 5 fallos lo bloquean sin
   await expect(page).toHaveURL(/\/entrar\/verificar/);
   await expect(page.getByRole("button", { name: "Confirmar con huella o cara" })).toBeVisible();
   await page.getByRole("button", { name: "Usar mi PIN" }).click();
-  await page.getByLabel("PIN", { exact: true }).pressSequentially("2580");
+  await page.getByLabel("PIN", { exact: true }).pressSequentially("7294");
   await expect(page).toHaveURL(/\/jefatura$/);
   expect(ultimoMetodo(j.servicioId)).toBe("pin");
 
@@ -141,7 +141,77 @@ test("PIN del jefe: lo crea con passkey, entra con él, 5 fallos lo bloquean sin
   await contrasena(page, j);
   await expect(page).toHaveURL(/\/entrar\/verificar/);
   await page.getByRole("button", { name: "Usar mi PIN" }).click();
-  await page.getByLabel("PIN", { exact: true }).pressSequentially("2580");
+  await page.getByLabel("PIN", { exact: true }).pressSequentially("7294");
   await expect(page).toHaveURL(/\/jefatura$/);
+  await context.close();
+});
+
+// Ajustes del 6 dic (0603): «ventana de 12 h desde el último uso; al vencer, mandar a confirmar
+// con el PIN en vez de “sin acceso”», PIN obvios rechazados y el renglón siempre a la vista.
+test("PIN del jefe: rechaza los obvios, a las 12 h sin uso pide el PIN y regresa, y a media pantalla no pierde lo escrito", async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const j = await sembrarJefatura();
+  exigirSegundoFactor(await idDe(j.servicioId, j.jefe));
+  const context = await browser.newContext({
+    baseURL: LOCAL,
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await context.newPage();
+  await page.clock.install();
+  await autenticadorVirtual(context, page);
+
+  await contrasena(page, j);
+  await page.getByRole("button", { name: "Registrar huella o cara" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+
+  // El renglón siempre a la vista; un PIN obvio no se acepta.
+  await page.goto(`${LOCAL}/jefatura/configuracion`);
+  await expect(page.getByRole("link", { name: /PIN de la computadora/ })).toBeVisible();
+  await page.goto(`${LOCAL}/jefatura/mi-pin`);
+  await page.getByRole("button", { name: "Crear mi PIN" }).click();
+  const modal = page.getByRole("dialog", { name: "Crear mi PIN" });
+  await modal.getByLabel("PIN nuevo").fill("1234");
+  await modal.getByLabel("Escríbelo otra vez").fill("1234");
+  await modal.getByRole("button", { name: "Guardar PIN" }).click();
+  await expect(modal.getByText(/Ese PIN es fácil de adivinar/)).toBeVisible();
+  await modal.getByLabel("PIN nuevo").fill("7294");
+  await modal.getByLabel("Escríbelo otra vez").fill("7294");
+  await modal.getByRole("button", { name: "Guardar PIN" }).click();
+  await expect(page.getByText("PIN creado.").first()).toBeVisible();
+
+  // 12 h sin usarla, en una pantalla del piso: a confirmar (no a «sin acceso») y de vuelta.
+  const usuario = psql(`select auth_user_id from public.personal
+                         where servicio_id = '${j.servicioId}' and tipo = 'jefe'`);
+  const sinUso = () =>
+    psql(`update privado.segundo_factor_sesiones set verificado_en = now() - interval '13 hours'
+           where user_id = '${usuario}'`);
+  sinUso();
+  await page.goto(`${LOCAL}/censo`);
+  await expect(page).toHaveURL(/\/entrar\/verificar\?siguiente=%2Fcenso$/);
+  await page.getByRole("button", { name: "Usar mi PIN" }).click();
+  await page.getByLabel("PIN", { exact: true }).pressSequentially("7294");
+  await expect(page).toHaveURL(/\/censo$/);
+
+  // A media pantalla: escribió algo y se fue 12 h; al volver confirma ahí mismo con su PIN
+  // (así confirmó la última vez en este equipo) y lo escrito sigue ahí.
+  await page.goto(`${LOCAL}/jefatura/plantilla`);
+  const busqueda = page.getByPlaceholder("Buscar nombre o matrícula").locator("visible=true");
+  await busqueda.fill("Zacarías");
+  sinUso();
+  await page.clock.fastForward("12:01:00");
+  const confirmar = page.getByRole("dialog", { name: "Confirma que eres tú" });
+  await expect(confirmar.getByText(/^Pasaron 12 horas sin usar Argus/)).toBeVisible();
+  await confirmar.getByLabel("PIN", { exact: true }).pressSequentially("7294");
+  await expect(confirmar).toHaveCount(0);
+  await expect(page).toHaveURL(/\/jefatura\/plantilla$/);
+  await expect(busqueda).toHaveValue("Zacarías");
+  expect(
+    psql(`select count(*) from privado.segundo_factor_sesiones
+           where user_id = '${usuario}' and verificado_en > now() - interval '1 minute'
+             and confirmado_en > now() - interval '1 minute'`),
+  ).not.toBe("0");
   await context.close();
 });

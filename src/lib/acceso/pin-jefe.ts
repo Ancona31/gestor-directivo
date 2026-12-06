@@ -74,3 +74,72 @@ export function avisoIntento(i: IntentoPin, ahora: Date): string {
   const veces = i.veces === 1 ? "1 vez" : `${i.veces} veces`;
   return `Intentaron tu PIN ${veces} en ${i.equipo} ${cuandoIntento(i.ultimo, i.zona, ahora)}`;
 }
+
+/** Lo que la pantalla de confirmación sabe del PIN de la cuenta al pintar. */
+export interface PinDeLaCuenta {
+  tiene: boolean;
+  bloqueo: BloqueoPin | null;
+  /** En este equipo se confirmó con PIN la última vez: se abre directo en el PIN. */
+  preferido: boolean;
+}
+
+/** Columnas del teclado numérico (de arriba abajo y de abajo arriba). */
+const COLUMNAS_TECLADO = new Set(["2580", "0852", "1470", "0741", "3690", "0963"]);
+
+/**
+ * PIN demasiado fácil de adivinar (0603; la misma regla en app.pin_es_obvio, que es la que
+ * decide): cuatro iguales (0000), cuatro seguidos hacia arriba o hacia abajo (1234, 9876),
+ * ABAB (1212, 2020), AABB (1122), columnas del teclado (2580) y años 1900–2099. 408 de 10 000.
+ * Solo se revisa al crear o cambiar: un PIN ya creado sigue valiendo.
+ */
+export function pinObvio(pin: string): boolean {
+  if (!/^\d{4}$/.test(pin)) return false;
+  const [a, b, c, d] = [...pin].map(Number);
+  return (
+    (a === b && b === c && c === d) ||
+    (b - a === 1 && c - b === 1 && d - c === 1) ||
+    (a - b === 1 && b - c === 1 && c - d === 1) ||
+    (a === c && b === d) ||
+    (a === b && c === d) ||
+    COLUMNAS_TECLADO.has(pin) ||
+    pin.startsWith("19") ||
+    pin.startsWith("20")
+  );
+}
+
+export const MENSAJE_PIN_OBVIO =
+  "Ese PIN es fácil de adivinar. Elige otro: sin números iguales ni seguidos, sin años y sin patrones como 1212 o 2580.";
+
+/** Por qué en esta sesión no se puede usar el PIN (la fila de Configuración y su pantalla). */
+export type MotivoSinPin = "sin_contrasena" | "sin_cuenta" | "fallo";
+
+/** Texto corto del renglón «PIN de la computadora» cuando no se puede usar. */
+export function textoSinPin(motivo: MotivoSinPin): string {
+  switch (motivo) {
+    case "sin_contrasena":
+      return "Entra con tu correo y contraseña para crear tu PIN";
+    case "sin_cuenta":
+      return "Tu cuenta no puede usar PIN";
+    case "fallo":
+      return "No se pudo leer tu PIN · vuelve a intentarlo";
+  }
+}
+
+/** Explicación larga en /jefatura/mi-pin. */
+export function explicacionSinPin(motivo: MotivoSinPin): string {
+  switch (motivo) {
+    case "sin_contrasena":
+      return "Entraste sin tu contraseña (por ejemplo, con el correo de recuperación). El PIN solo se crea y se usa después de tu correo y contraseña: sal y vuelve a entrar con ellos.";
+    case "sin_cuenta":
+      return "El PIN de la computadora es para la cuenta del jefe o del suplente con correo y contraseña. Esta cuenta no lo tiene.";
+    case "fallo":
+      return "No se pudo leer tu PIN en este momento. Vuelve a intentarlo en un momento; tu huella o cara siguen funcionando.";
+  }
+}
+
+/** La confirmación venció a media pantalla: por qué. */
+export function textoConfirmacionVencida(porTope: boolean): string {
+  return porTope
+    ? "Por seguridad, cada 7 días confirma que eres tú. Lo que tengas en pantalla se queda."
+    : "Pasaron 12 horas sin usar Argus. Confirma que eres tú para seguir; lo que tengas en pantalla se queda.";
+}

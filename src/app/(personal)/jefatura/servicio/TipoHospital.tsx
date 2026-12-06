@@ -122,6 +122,7 @@ export function TipoHospital({
         alGuardar={(v) => typeof v === "string" && elegir(v as Tipo)}
         guardando={ocupado}
         error={error}
+        guardarConToque
       />
     </div>
   );

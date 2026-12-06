@@ -119,6 +119,18 @@ describe("lo que llega marcado", () => {
     ).toEqual([]);
   });
 
+  it("hemoderivados: «Transfusiones previas» arranca en «No» también para donadores (n1)", () => {
+    for (const tipo of ["transfundir", "donadores"] as const)
+      expect(
+        contenidoInicial("transfusion", d, CATALOGOS_FABRICA, {
+          id: "x",
+          tipo,
+          datos: tipo === "donadores" ? { paquetes: 2 } : {},
+        }).transfusiones_previas,
+        tipo,
+      ).toBe("no");
+  });
+
   it("prequirúrgicos: el paquete de la jefatura; TSH: perfil tiroideo", () => {
     expect(
       contenidoInicial("estudios", d, CATALOGOS_FABRICA, { id: "x", tipo: "labs_prequirurgicos" })

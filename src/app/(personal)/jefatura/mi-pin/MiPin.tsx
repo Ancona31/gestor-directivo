@@ -4,7 +4,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Alerta, Aviso, Boton, FilaLista, Lista, Modal, Pantalla } from "@/componentes/ui";
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
-import { cuandoIntento, type IntentoPin } from "@/lib/acceso/pin-jefe";
+import {
+  cuandoIntento,
+  explicacionSinPin,
+  MENSAJE_PIN_OBVIO,
+  pinObvio,
+  type IntentoPin,
+  type MotivoSinPin,
+} from "@/lib/acceso/pin-jefe";
+import { salirJefe } from "@/lib/servidor/jefatura";
 import { opcionesVerificacionCuenta, verificarCuenta } from "@/lib/servidor/passkeys";
 import {
   definirPinJefe,
@@ -14,13 +22,18 @@ import {
 } from "@/lib/servidor/pin-jefe";
 import { CampoPin } from "../../_acceso/CampoPin";
 
-/** PIN de la cuenta del jefe: crear, cambiar, quitar, intentos y desbloquear. */
+/**
+ * PIN de la cuenta del jefe: crear, cambiar, quitar, intentos y desbloquear. `sinPin`: en esta
+ * sesión no se puede usar (0603) y la pantalla dice por qué y qué hacer.
+ */
 export function MiPin({
+  sinPin = null,
   tienePin,
   conPasskey,
   intentos,
   bloqueoTotal,
 }: {
+  sinPin?: MotivoSinPin | null;
   tienePin: boolean;
   conPasskey: boolean;
   intentos: IntentoPin[];
@@ -56,6 +69,7 @@ export function MiPin({
   function guardar() {
     setError(null);
     if (!/^\d{4}$/.test(pin)) return setError("El PIN son 4 números.");
+    if (pinObvio(pin)) return setError(MENSAJE_PIN_OBVIO);
     if (pin !== otraVez) return setError("Los dos PIN no coinciden.");
     iniciar(async () => {
       const r = await definirPinJefe(pin);
@@ -81,7 +95,25 @@ export function MiPin({
           </Aviso>
         ) : null}
 
-        {!conPasskey ? (
+        {sinPin ? (
+          <div className="flex flex-col gap-4">
+            <Aviso tono={sinPin === "fallo" ? "error" : "info"}>{explicacionSinPin(sinPin)}</Aviso>
+            {sinPin === "fallo" ? (
+              <Boton tamano="grande" ancho="completo" onClick={() => router.refresh()}>
+                Volver a intentar
+              </Boton>
+            ) : sinPin === "sin_contrasena" ? (
+              <Boton
+                tamano="grande"
+                ancho="completo"
+                cargando={ocupado}
+                onClick={() => iniciar(() => salirJefe())}
+              >
+                Salir y entrar con mi contraseña
+              </Boton>
+            ) : null}
+          </div>
+        ) : !conPasskey ? (
           <div className="flex flex-col gap-4">
             <Aviso tono="info">
               Para crear, cambiar o desbloquear tu PIN, confirma primero con tu teléfono, huella o
@@ -106,7 +138,7 @@ export function MiPin({
           <>
             <Lista
               titulo="Tu PIN"
-              pie="4 números. En la computadora lo pones en lugar de usar el teléfono, siempre después de tu contraseña. Si alguien lo intenta 5 veces en un equipo, se bloquea 10 minutos ahí; tu huella o cara siguen funcionando."
+              pie="4 números que no sean fáciles de adivinar (nada de 1234, 0000, 1212, 2580 ni años). En la computadora lo pones en lugar de usar el teléfono, siempre después de tu contraseña. Si alguien lo intenta 5 veces en un equipo, se bloquea 10 minutos ahí; tu huella o cara siguen funcionando."
             >
               <FilaLista
                 icono="candado"

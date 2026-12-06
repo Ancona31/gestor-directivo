@@ -47,6 +47,7 @@ export function Pregunta({
   error,
   textoGuardar = "Guardar",
   vaciable = false,
+  guardarConToque = false,
 }: {
   abierta: boolean;
   titulo: string;
@@ -59,6 +60,11 @@ export function Pregunta({
   textoGuardar?: string;
   /** Permite guardar vacío (borra el dato opcional). */
   vaciable?: boolean;
+  /**
+   * Elección única que se guarda al tocar la opción (n1: «Tipo de hospital»): sin botón «Guardar»;
+   * mientras guarda lo dice, y si falla, el error queda bajo las opciones para volver a tocar.
+   */
+  guardarConToque?: boolean;
 }) {
   return (
     <Modal
@@ -81,6 +87,7 @@ export function Pregunta({
           error={error}
           textoGuardar={textoGuardar}
           vaciable={vaciable}
+          guardarConToque={guardarConToque && definicion.tipo === "opcion"}
         />
       ) : null}
     </Modal>
@@ -96,6 +103,7 @@ function Formulario({
   error,
   textoGuardar,
   vaciable,
+  guardarConToque = false,
 }: {
   titulo: string;
   definicion: DefinicionPregunta;
@@ -105,6 +113,7 @@ function Formulario({
   error?: string | null;
   textoGuardar: string;
   vaciable: boolean;
+  guardarConToque?: boolean;
 }) {
   const [texto, setTexto] = useState(() =>
     definicion.tipo === "numero"
@@ -239,16 +248,33 @@ function Formulario({
           error={mensaje}
         />
       )}
-      <div className="flex flex-col gap-2.5">
-        <Boton
-          type="submit"
-          tamano="grande"
-          ancho="completo"
-          cargando={guardando}
-          textoCargando="Guardando…"
+      {guardarConToque ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="-mt-2 min-h-5 px-1 text-pie text-texto-secundario"
+          data-guardando-con-toque={guardando ? "" : undefined}
         >
-          {textoGuardar}
-        </Boton>
+          {guardando ? "Guardando…" : null}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-2.5">
+        {guardarConToque ? (
+          // Sin botón a la vista: con el teclado, Intro guarda la opción marcada.
+          <button type="submit" className="sr-only" tabIndex={-1} disabled={guardando}>
+            {textoGuardar}
+          </button>
+        ) : (
+          <Boton
+            type="submit"
+            tamano="grande"
+            ancho="completo"
+            cargando={guardando}
+            textoCargando="Guardando…"
+          >
+            {textoGuardar}
+          </Boton>
+        )}
         <Boton
           variante="gris"
           tamano="grande"

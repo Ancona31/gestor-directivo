@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Campo, ControlSegmentado } from "@/componentes/ui";
+import { IconoRecuadro } from "@/componentes/ui";
 import {
   AMBITO_INICIAL,
   AMBITOS,
@@ -13,31 +13,37 @@ import {
   SERVICIOS_DE_FABRICA,
   TIPOS_SANGRE,
   servicioEnTexto,
+  tiposDeLaLista,
   type AmbitoInterconsulta,
   type CategoriaEscrita,
   type Interconsulta,
   type PedidoPendiente,
+  type SerieParaTipos,
+  type TipoPendiente,
   type TipoSangreDonacion,
 } from "@/lib/dominio/censo";
 import { leerServiciosAccion } from "./acciones";
-import { Opcion } from "./PedirPendiente";
 import {
   GrupoAjustes,
   ListaDeOpciones,
+  RenglonCampo,
   RenglonElegir,
+  RenglonSegmentos,
   type OpcionAjuste,
   type RenglonAbierto,
 } from "./AjustesDelPendiente";
+import { iconoDePendiente } from "./formato";
 
 /**
- * Lo que «Agregar pendiente» pregunta además del pendiente (u2, Ángel 4-dic;
- * docs/especificacion/origen/pendientes-con-categoria.md):
- *  - la interconsulta: «¿A qué servicio?» (los del catálogo, un toque; «Otro» con texto) y
- *    «¿Dentro o fuera de la unidad?» (dentro por omisión: 4-30-200; fuera: 4-30-8);
- *  - los donadores: «¿Cuántos paquetes?» (1·2·3·4, un toque; «Otro» hasta 10) y el tipo de sangre
- *    solo si el expediente no lo trae;
- *  - el pendiente escrito: su categoría (renglón «¿Qué es?»; «Pendiente simple» elegida al abrir).
- * Sirve igual en la ficha, el pase, el censo del jefe, el médico de base y el prioritario.
+ * El «Tipo» del pendiente y lo que pregunta cada tipo (n1, un solo camino: Ángel 6-dic;
+ * docs/especificacion/agregar-pendiente.md). Sirve igual en «Agregar pendiente» (ficha, pase, censo
+ * del jefe, médico de base, residente) y en «Agregar pendiente prioritario».
+ *  - «Tipo»: la lista completa con el icono de cada tipo; «Pendiente simple» elegido al abrir. Quien
+ *    la usa la abre sola al escribir la primera letra; elegir la cierra y el renglón muestra el valor.
+ *  - Valoración o interconsulta: «¿Dentro o fuera?» (dentro por omisión: 4-30-200; fuera: 4-30-8) y
+ *    «Servicio» (los del catálogo y «Otro» con texto), como renglones del mismo grupo.
+ *  - Donadores: «Tipo de sangre» (solo si el expediente no lo trae) y «Paquetes globulares»
+ *    (1·2·3·4 o «Más», hasta 10), también en el grupo.
  */
 
 /** Servicios para «¿A qué servicio?»: los de fábrica de inmediato y los del catálogo al llegar. */
@@ -79,221 +85,109 @@ export function interconsultaElegida(e: EstadoInterconsulta): Interconsulta | nu
   return servicio ? { servicio: servicio.slice(0, MAX_SERVICIO), ambito: e.ambito } : null;
 }
 
-/**
- * «¿Dentro o fuera de la unidad?» y «¿A qué servicio?». Con `alTocar`, tocar un servicio ya
- * agrega el pendiente (un toque); sin él, lo deja elegido (el escrito se agrega con «Agregar»).
- */
-export function ElegirInterconsulta({
-  servicios,
-  valor,
-  alCambiar,
-  alTocar,
-  deshabilitado,
-}: {
-  servicios: readonly string[];
-  valor: EstadoInterconsulta;
-  alCambiar: (v: EstadoInterconsulta) => void;
-  alTocar?: (i: Interconsulta) => void;
-  deshabilitado?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-3" data-elegir-interconsulta="">
-      <ControlSegmentado
-        etiqueta="¿Dentro o fuera de la unidad?"
-        anchoCompleto
-        opciones={AMBITOS.map((a) => ({
-          valor: a.valor,
-          etiqueta: (
-            <span className="truncate">
-              {a.valor === "dentro" ? "Dentro" : "Fuera"} · {a.formato}
-            </span>
-          ),
-          etiquetaAccesible: `${a.titulo} (${a.formato})`,
-        }))}
-        valor={valor.ambito}
-        alCambiar={(a) => alCambiar({ ...valor, ambito: a === "fuera" ? "fuera" : "dentro" })}
-      />
-      <div className="flex flex-col gap-2">
-        <p className="px-1 text-pie text-texto-secundario">¿A qué servicio?</p>
-        <div role="radiogroup" aria-label="¿A qué servicio?" className="flex flex-wrap gap-2">
-          {servicios.map((s) => (
-            <Opcion
-              key={s}
-              marcada={!valor.otro && valor.servicio === s}
-              deshabilitado={deshabilitado}
-              alElegir={() => {
-                const v = { ...valor, servicio: s, otro: false };
-                alCambiar(v);
-                if (alTocar) alTocar({ servicio: s, ambito: v.ambito });
-              }}
-            >
-              <span data-servicio={s}>{s}</span>
-            </Opcion>
-          ))}
-          <Opcion
-            marcada={valor.otro}
-            deshabilitado={deshabilitado}
-            alElegir={() => alCambiar({ ...valor, otro: true, servicio: null })}
-          >
-            <span data-servicio-otro="">Otro</span>
-          </Opcion>
-        </div>
-      </div>
-      {valor.otro ? (
-        <Campo
-          etiqueta="Servicio"
-          placeholder="Ej. Hematología"
-          value={valor.otroTexto}
-          onChange={(e) => alCambiar({ ...valor, otroTexto: e.target.value })}
-          maxLength={MAX_SERVICIO}
-          autoFocus
-          enterKeyHint="done"
-          data-servicio-escrito=""
-        />
-      ) : null}
-    </div>
-  );
-}
-
 // ── Donadores ─────────────────────────────────────────────────────────────────
 export interface EstadoDonacion {
-  /** «Otro»: los paquetes se escriben (5 a 10). */
+  /** 1 a 4 de un toque; null: sin elegir (o «Más»). */
+  paquetes: number | null;
+  /** «Más»: los paquetes se escriben (5 a 10). */
   otro: boolean;
   otroTexto: string;
   tipoSangre: TipoSangreDonacion | null;
 }
-export const DONACION_VACIA: EstadoDonacion = { otro: false, otroTexto: "", tipoSangre: null };
+export const DONACION_VACIA: EstadoDonacion = {
+  paquetes: null,
+  otro: false,
+  otroTexto: "",
+  tipoSangre: null,
+};
 
-export function paquetesEscritos(e: EstadoDonacion): number | null {
+/** Los paquetes elegidos (1 a 10), o null si falta. */
+export function paquetesElegidos(e: EstadoDonacion): number | null {
+  if (!e.otro) return e.paquetes;
   const n = Number(e.otroTexto.trim());
-  return e.otro && Number.isInteger(n) && n >= 1 && n <= MAX_PAQUETES ? n : null;
+  return e.otroTexto.trim() && Number.isInteger(n) && n >= 1 && n <= MAX_PAQUETES ? n : null;
 }
 
-/**
- * «¿Cuántos paquetes?»: un toque agrega el pendiente. El tipo de sangre se pregunta solo si el
- * expediente no lo trae (`pideTipo`), antes, y es opcional.
- */
-export function ElegirDonacion({
-  valor,
-  alCambiar,
-  alTocar,
-  pideTipo,
-  deshabilitado,
-}: {
-  valor: EstadoDonacion;
-  alCambiar: (v: EstadoDonacion) => void;
-  alTocar: (paquetes: number) => void;
-  pideTipo: boolean;
-  deshabilitado?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-3" data-elegir-donacion="">
-      {pideTipo ? (
-        <div className="flex flex-col gap-2">
-          <p className="px-1 text-pie text-texto-secundario">
-            Tipo de sangre <span className="text-leyenda">(si lo sabes)</span>
-          </p>
-          <div role="radiogroup" aria-label="Tipo de sangre" className="flex flex-wrap gap-2">
-            {TIPOS_SANGRE.map((t) => (
-              <Opcion
-                key={t}
-                marcada={valor.tipoSangre === t}
-                deshabilitado={deshabilitado}
-                alElegir={() =>
-                  alCambiar({ ...valor, tipoSangre: valor.tipoSangre === t ? null : t })
-                }
-              >
-                <span data-tipo-sangre={t}>{t}</span>
-              </Opcion>
-            ))}
-          </div>
-        </div>
-      ) : null}
-      <div className="flex flex-col gap-2">
-        <p className="px-1 text-pie text-texto-secundario">¿Cuántos paquetes globulares?</p>
-        <div
-          role="group"
-          aria-label="¿Cuántos paquetes globulares?"
-          className="flex flex-wrap gap-2"
-        >
-          {PAQUETES_RAPIDOS.map((n) => (
-            <button
-              key={n}
-              type="button"
-              disabled={deshabilitado}
-              data-paquetes={n}
-              onClick={() => alTocar(n)}
-              className="boton-resorte inline-flex h-9 min-w-11 items-center justify-center rounded-full bg-superficie px-3.5 text-subencabezado text-texto disabled:opacity-50"
-            >
-              {n}
-            </button>
-          ))}
-          <Opcion
-            marcada={valor.otro}
-            deshabilitado={deshabilitado}
-            alElegir={() => alCambiar({ ...valor, otro: !valor.otro })}
-          >
-            <span data-paquetes-otro="">Otro</span>
-          </Opcion>
-        </div>
-      </div>
-      {valor.otro ? (
-        <Campo
-          etiqueta={`Paquetes (hasta ${MAX_PAQUETES})`}
-          inputMode="numeric"
-          placeholder="Ej. 6"
-          value={valor.otroTexto}
-          onChange={(e) => alCambiar({ ...valor, otroTexto: e.target.value.replace(/\D/g, "") })}
-          maxLength={2}
-          autoFocus
-          enterKeyHint="done"
-          data-paquetes-escritos=""
-        />
-      ) : null}
-    </div>
-  );
-}
-
-// ── Escrito con su categoría ──────────────────────────────────────────────────
+// ── El pendiente con su tipo ──────────────────────────────────────────────────
 export interface EstadoEscrito {
   categoria: CategoriaEscrita;
+  /** Se eligió a mano (si no, «Tipo» se vuelve a abrir solo cuando reaparece). */
+  elegida: boolean;
   interconsulta: EstadoInterconsulta;
-  /**
-   * «Hb posquirúrgica», dentro de Laboratorio (z1): se guarda como el tipo `hb_posquirurgica` de
-   * siempre (con su nombre de siempre), no como un laboratorio escrito: de eso depende que la
-   * captura de la Hb la marque posquirúrgica y cierre el pendiente (0593).
-   */
-  hb: boolean;
+  donacion: EstadoDonacion;
 }
 export const ESCRITO_INICIAL: EstadoEscrito = {
   categoria: CATEGORIA_INICIAL,
+  elegida: false,
   interconsulta: INTERCONSULTA_VACIA,
-  hb: false,
+  donacion: DONACION_VACIA,
 };
 
-/** El pedido del texto escrito con su categoría; null si falta algo (texto o servicio). */
-export function pedidoEscrito(texto: string, e: EstadoEscrito): PedidoPendiente | null {
+/**
+ * El pedido del texto con su tipo; null si falta algo (texto, servicio o paquetes). El tipo de
+ * sangre solo se manda si el expediente no lo trae (`conTipoSangre`).
+ */
+export function pedidoEscrito(
+  texto: string,
+  e: EstadoEscrito,
+  conTipoSangre = true,
+): PedidoPendiente | null {
   if (!texto.trim()) return null;
-  if (e.categoria === "laboratorio" && e.hb) return { tipo: "hb_posquirurgica" };
-  if (e.categoria !== "interconsulta") return { texto, categoria: e.categoria };
-  const i = interconsultaElegida(e.interconsulta);
-  return i ? { texto, categoria: "interconsulta", interconsulta: i } : null;
+  if (e.categoria === "interconsulta") {
+    const i = interconsultaElegida(e.interconsulta);
+    return i ? { texto, categoria: "interconsulta", interconsulta: i } : null;
+  }
+  if (e.categoria === "donadores") {
+    const n = paquetesElegidos(e.donacion);
+    if (!n) return null;
+    return {
+      texto,
+      categoria: "donadores",
+      donacion: { paquetes: n, tipoSangre: conTipoSangre ? e.donacion.tipoSangre : null },
+    };
+  }
+  return { texto, categoria: e.categoria };
 }
 
-const HB = "hb_posquirurgica";
+/** Lo que falta para poder agregarlo, en una línea; null si nada. */
+export function faltaEnEscrito(e: EstadoEscrito): string | null {
+  if (e.categoria === "interconsulta" && !interconsultaElegida(e.interconsulta))
+    return "Elige a qué servicio.";
+  if (e.categoria === "donadores" && !paquetesElegidos(e.donacion))
+    return e.donacion.otro
+      ? `Escribe cuántos paquetes (hasta ${MAX_PAQUETES}).`
+      : "Elige cuántos paquetes.";
+  return null;
+}
+
+function Mosaico({ tipo }: { tipo: TipoPendiente }) {
+  const g = iconoDePendiente(tipo);
+  return (
+    <IconoRecuadro
+      icono={g.icono}
+      color={g.color}
+      className="size-[26px]! rounded-[7px]! [&_svg]:size-[15px]"
+    />
+  );
+}
+
+const SIN_TIPO_SANGRE = "no_se";
+const MAS_PAQUETES = "mas";
 
 /**
- * «¿Qué es?»: la categoría del pendiente escrito, en su renglón (z1, lista de ajustes). Al tocarlo
- * se abre en el sitio la lista con la ayuda de cada una; elegir cierra. Dentro de Laboratorio, si
- * `hbDisponible`, va «Hb posquirúrgica». La interconsulta pregunta lo suyo debajo del renglón.
+ * «Tipo» del pendiente y, debajo en el mismo grupo, lo que pregunta el elegido. El renglón «Tipo»
+ * lo abre quien lo usa (al escribir la primera letra); los tipos que no se pueden pedir ahora se
+ * ven apagados con su porqué.
  */
-export function CategoriaDelEscrito({
+export function TipoDelPendiente({
   texto,
   valor,
   alCambiar,
   servicios,
   renglones,
-  hbDisponible = false,
+  abiertos,
+  serie,
+  tipoSangreExpediente,
   deshabilitado,
 }: {
   texto: string;
@@ -301,72 +195,219 @@ export function CategoriaDelEscrito({
   alCambiar: (v: EstadoEscrito) => void;
   servicios: readonly string[];
   renglones: RenglonAbierto;
-  hbDisponible?: boolean;
+  /** Los pendientes abiertos del paciente (para apagar los que solo admiten uno). */
+  abiertos: readonly { tipo: TipoPendiente }[];
+  serie: SerieParaTipos;
+  /** El del expediente: si lo hay, no se pregunta. */
+  tipoSangreExpediente?: string | null;
   deshabilitado?: boolean;
 }) {
-  const hb = valor.hb && valor.categoria === "laboratorio";
-  const elegida = CATEGORIAS_ESCRITAS.find((c) => c.valor === valor.categoria);
-  const opciones: OpcionAjuste[] = [];
-  for (const c of CATEGORIAS_ESCRITAS) {
-    opciones.push({
-      valor: c.valor,
-      titulo: c.titulo,
-      detalle: c.ayuda,
-      datos: { "data-categoria": c.valor },
-    });
-    if (c.valor === "laboratorio" && hbDisponible)
-      opciones.push({
-        valor: HB,
-        titulo: "Hb posquirúrgica",
-        detalle: "La de siempre: al capturar la Hb se marca posquirúrgica y se cierra.",
-        dentro: true,
-        datos: { "data-categoria": HB },
-      });
-  }
+  const lista = tiposDeLaLista(abiertos, serie);
+  const elegida = CATEGORIAS_ESCRITAS.find((c) => c.valor === valor.categoria)!;
+  const noVa = lista.find((t) => t.valor === valor.categoria)?.noVa ?? null;
+  const opciones: OpcionAjuste[] = lista.map((t) => ({
+    valor: t.valor,
+    titulo: t.titulo,
+    icono: <Mosaico tipo={t.tipo} />,
+    // La elegida se puede ver aunque ya no vaya (p. ej. al encender «Se repite»); las demás no.
+    apagada: t.noVa !== null && t.valor !== valor.categoria,
+    marca: t.noVa ?? undefined,
+    datos: { "data-categoria": t.valor },
+  }));
+
   function elegir(v: string) {
-    renglones.cerrar();
-    if (v === HB) return alCambiar({ ...valor, categoria: "laboratorio", hb: true });
-    const nueva = { ...valor, categoria: v as CategoriaEscrita, hb: false };
-    // El servicio que ya viene en el texto («… a Hematología») queda elegido.
+    const nueva: EstadoEscrito = { ...valor, categoria: v as CategoriaEscrita, elegida: true };
+    // El servicio que ya viene en el texto («… a Hematología») queda elegido; si no, «Servicio» se
+    // abre para elegirlo de un toque.
     if (v === "interconsulta" && !nueva.interconsulta.servicio && !nueva.interconsulta.otro) {
       const s = servicioEnTexto(texto, servicios);
       if (s) nueva.interconsulta = { ...nueva.interconsulta, servicio: s };
     }
     alCambiar(nueva);
+    if (v === "interconsulta" && !interconsultaElegida(nueva.interconsulta))
+      renglones.abrir("servicio");
+    else renglones.cerrar();
   }
-  const ayuda = hb
-    ? "Se guarda como «Hb posquirúrgica», con su solicitud y su captura de siempre."
-    : elegida?.ayuda;
+
+  const inter = valor.interconsulta;
+  const cambiarInter = (i: EstadoInterconsulta) => alCambiar({ ...valor, interconsulta: i });
+  const don = valor.donacion;
+  const cambiarDon = (d: EstadoDonacion) => alCambiar({ ...valor, donacion: d });
+  const servicioElegido = inter.otro ? inter.otroTexto.trim() || "Otro" : inter.servicio;
+
   return (
-    <div className="flex flex-col gap-2" data-categoria-escrito="">
+    <div className="flex flex-col gap-2" data-tipo-pendiente="">
       <GrupoAjustes>
         <RenglonElegir
-          clave="categoria"
-          etiqueta="¿Qué es?"
-          valor={hb ? "Hb posquirúrgica" : (elegida?.titulo ?? "")}
-          resaltado={hb || valor.categoria !== CATEGORIA_INICIAL}
+          clave="tipo"
+          etiqueta="Tipo"
+          valor={
+            <span
+              className="inline-flex min-w-0 items-center gap-2"
+              data-tipo-elegido={elegida.valor}
+            >
+              <Mosaico tipo={elegida.tipo} />
+              <span className="truncate">{elegida.titulo}</span>
+            </span>
+          }
+          resaltado={valor.categoria !== CATEGORIA_INICIAL}
           renglones={renglones}
           deshabilitado={deshabilitado}
         >
           <ListaDeOpciones
-            etiqueta="Categoría del pendiente"
+            etiqueta="Tipo del pendiente"
             opciones={opciones}
-            elegida={hb ? HB : valor.categoria}
+            elegida={valor.categoria}
             alElegir={elegir}
             deshabilitado={deshabilitado}
           />
         </RenglonElegir>
+
+        {valor.categoria === "interconsulta" ? (
+          <>
+            <RenglonSegmentos
+              etiqueta="¿Dentro o fuera de la unidad?"
+              opciones={AMBITOS.map((a) => ({
+                valor: a.valor,
+                titulo: (
+                  <span data-ambito={a.valor}>
+                    {a.valor === "dentro" ? "Dentro" : "Fuera"} · {a.formato}
+                  </span>
+                ),
+              }))}
+              elegida={inter.ambito}
+              // Siempre hay uno: otro toque en el elegido no lo suelta.
+              alElegir={(a) =>
+                a && cambiarInter({ ...inter, ambito: a === "fuera" ? "fuera" : "dentro" })
+              }
+              deshabilitado={deshabilitado}
+            />
+            <RenglonElegir
+              clave="servicio"
+              etiqueta="Servicio"
+              valor={servicioElegido ?? "Elegir"}
+              resaltado
+              renglones={renglones}
+              deshabilitado={deshabilitado}
+            >
+              <ListaDeOpciones
+                etiqueta="¿A qué servicio?"
+                opciones={[
+                  ...servicios.map((s) => ({
+                    valor: s,
+                    titulo: s,
+                    datos: { "data-servicio": s } as Record<`data-${string}`, string>,
+                  })),
+                  { valor: "__otro", titulo: "Otro", datos: { "data-servicio-otro": "" } },
+                ]}
+                elegida={inter.otro ? "__otro" : inter.servicio}
+                alElegir={(s) => {
+                  if (s === "__otro") cambiarInter({ ...inter, otro: true, servicio: null });
+                  else cambiarInter({ ...inter, servicio: s, otro: false });
+                  renglones.cerrar();
+                }}
+                deshabilitado={deshabilitado}
+              />
+            </RenglonElegir>
+            {inter.otro ? (
+              <RenglonCampo
+                etiqueta="¿Qué servicio?"
+                placeholder="Ej. Hematología"
+                value={inter.otroTexto}
+                onChange={(e) => cambiarInter({ ...inter, otroTexto: e.target.value })}
+                maxLength={MAX_SERVICIO}
+                autoFocus
+                enterKeyHint="done"
+                disabled={deshabilitado}
+                data-servicio-escrito=""
+              />
+            ) : null}
+          </>
+        ) : null}
+
+        {valor.categoria === "donadores" ? (
+          <>
+            {tipoSangreExpediente ? null : (
+              <RenglonElegir
+                clave="sangre"
+                etiqueta="Tipo de sangre"
+                valor={don.tipoSangre ?? "No lo sé"}
+                resaltado={don.tipoSangre !== null}
+                renglones={renglones}
+                deshabilitado={deshabilitado}
+              >
+                <ListaDeOpciones
+                  etiqueta="Tipo de sangre"
+                  opciones={[
+                    { valor: SIN_TIPO_SANGRE, titulo: "No lo sé" },
+                    ...TIPOS_SANGRE.map((t) => ({
+                      valor: t,
+                      titulo: t,
+                      datos: { "data-tipo-sangre": t } as Record<`data-${string}`, string>,
+                    })),
+                  ]}
+                  elegida={don.tipoSangre ?? SIN_TIPO_SANGRE}
+                  alElegir={(t) => {
+                    cambiarDon({
+                      ...don,
+                      tipoSangre: t === SIN_TIPO_SANGRE ? null : (t as TipoSangreDonacion),
+                    });
+                    renglones.cerrar();
+                  }}
+                  deshabilitado={deshabilitado}
+                />
+              </RenglonElegir>
+            )}
+            <RenglonSegmentos
+              etiqueta="¿Cuántos paquetes globulares?"
+              opciones={[
+                ...PAQUETES_RAPIDOS.map((n) => ({
+                  valor: String(n),
+                  titulo: <span data-paquetes={n}>{n}</span>,
+                })),
+                { valor: MAS_PAQUETES, titulo: <span data-paquetes-otro="">Más</span> },
+              ]}
+              elegida={don.otro ? MAS_PAQUETES : don.paquetes ? String(don.paquetes) : null}
+              alElegir={(v) =>
+                cambiarDon(
+                  v === MAS_PAQUETES
+                    ? { ...don, otro: true, paquetes: null }
+                    : { ...don, otro: false, paquetes: v ? Number(v) : null },
+                )
+              }
+              deshabilitado={deshabilitado}
+            />
+            {don.otro ? (
+              <RenglonCampo
+                etiqueta={`¿Cuántos? (hasta ${MAX_PAQUETES})`}
+                inputMode="numeric"
+                placeholder="Ej. 6"
+                value={don.otroTexto}
+                onChange={(e) =>
+                  cambiarDon({ ...don, otroTexto: e.target.value.replace(/\D/g, "") })
+                }
+                maxLength={2}
+                autoFocus
+                enterKeyHint="done"
+                disabled={deshabilitado}
+                data-paquetes-escritos=""
+              />
+            ) : null}
+          </>
+        ) : null}
       </GrupoAjustes>
-      {ayuda && renglones.abierto !== "categoria" ? (
-        <p className="px-4 text-pie text-texto-secundario">{ayuda}</p>
-      ) : null}
-      {valor.categoria === "interconsulta" ? (
-        <ElegirInterconsulta
-          servicios={servicios}
-          valor={valor.interconsulta}
-          alCambiar={(i) => alCambiar({ ...valor, interconsulta: i })}
-          deshabilitado={deshabilitado}
-        />
+      {noVa ? (
+        <p role="alert" className="px-4 text-pie text-rojo-texto" data-tipo-no-va="">
+          {noVa === "Ya hay uno abierto"
+            ? `Ya hay un pendiente de «${elegida.titulo}» abierto: elige otro tipo o complétalo primero.`
+            : `«${elegida.titulo}» ${noVa === "No se repite" ? "no se repite" : "no pide foto en cada vuelta"}: elige otro tipo o apaga «Se repite».`}
+        </p>
+      ) : renglones.abierto !== "tipo" ? (
+        <p className="px-4 text-pie text-texto-secundario" data-ayuda-tipo="">
+          {tipoSangreExpediente && valor.categoria === "donadores"
+            ? `${elegida.ayuda} Tipo de sangre del expediente: ${tipoSangreExpediente}.`
+            : elegida.ayuda}
+        </p>
       ) : null}
     </div>
   );

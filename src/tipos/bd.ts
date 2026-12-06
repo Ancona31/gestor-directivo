@@ -1152,6 +1152,11 @@ export type Database = {
 "fn_se_va_sin_operarse":
 { Args: { "p_estancia": string,"p_motivo": string }; Returns: Json
                            },
+"fn_segundo_factor_uso":
+{ Args: { "p_renovar"?: boolean }; Returns: {
+              "por_tope": boolean,"requerido": boolean,"restante_s": number,"vence_en": string
+            }[]
+                           },
 "fn_serie_cambiar":
 { Args: { "p_accion": string,"p_clave"?: string,"p_frecuencia"?: Database["public"]['Enums']["frecuencia_serie"],"p_serie": string }; Returns: Json
                            },
@@ -1732,6 +1737,9 @@ export type Database = {
                            },
 "pin_cuenta_visto":
 { Args: { "sesion_auth": string,"usuario": string }; Returns: undefined
+                           },
+"pin_es_obvio":
+{ Args: { "pin": string }; Returns: boolean
                            },
 "pines_bloqueados":
 { Args: Record<PropertyKey, never>; Returns: {

@@ -31,6 +31,8 @@ export function useRenglonAbierto(abierto: boolean, inicial: string | null = nul
   return {
     abierto: renglon,
     alternar: (k: string) => setRenglon((r) => (r === k ? null : k)),
+    /** Abre ese renglón (n1: «Tipo» se abre solo al escribir la primera letra). */
+    abrir: (k: string) => setRenglon(k),
     cerrar: () => setRenglon(null),
   };
 }
@@ -132,8 +134,12 @@ export interface OpcionAjuste {
   detalle?: ReactNode;
   /** Marca a la derecha del título («de guardia»). */
   marca?: string;
-  /** Sangría extra: una opción dentro de otra (la Hb dentro de Laboratorio). */
+  /** Sangría extra: una opción dentro de otra. */
   dentro?: boolean;
+  /** Mosaico a la izquierda del título (n1: el icono de cada tipo en la lista «Tipo»). */
+  icono?: ReactNode;
+  /** Se ve pero no se elige (con `marca` diciendo por qué: «Ya hay uno abierto»). */
+  apagada?: boolean;
   datos?: Record<`data-${string}`, string>;
   tituloNativo?: string;
 }
@@ -185,17 +191,19 @@ export function ListaDeOpciones({
               aria-checked={radio ? marcada : undefined}
               aria-pressed={radio ? undefined : marcada}
               title={o.tituloNativo}
-              disabled={deshabilitado}
+              disabled={deshabilitado || o.apagada}
+              aria-disabled={o.apagada || undefined}
               onClick={() => alElegir(o.valor)}
               {...o.datos}
               className={clases(
                 "flex min-h-toque w-full items-center gap-3 py-2 pr-4 text-left",
-                o.dentro ? "pl-12" : aRas ? "pl-4" : "pl-8",
+                o.dentro ? "pl-12" : aRas || o.icono ? "pl-4" : "pl-8",
                 "active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60",
                 "focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco",
                 "disabled:opacity-50",
               )}
             >
+              {o.icono ? <span className="flex shrink-0 items-center">{o.icono}</span> : null}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className={clases("text-cuerpo text-texto", marcada && "font-semibold")}>
@@ -267,8 +275,13 @@ export function TituloDeGrupo({ id, children }: { id?: string; children: ReactNo
   );
 }
 
-const claseRenglonCampo =
-  "flex min-w-0 flex-col px-4 pt-2 pb-1 focus-within:shadow-[inset_0_0_0_2px_var(--color-foco)]";
+// El anillo de foco va por dentro y con la misma esquina que el grupo cuando el renglón es el primero
+// o el último: así no se recorta en las esquinas redondeadas (n1).
+const claseRenglonCampo = clases(
+  "esquina-continua flex min-w-0 flex-col px-4 pt-2 pb-1",
+  "first:rounded-t-grupo last:rounded-b-grupo",
+  "focus-within:shadow-[inset_0_0_0_2px_var(--color-foco)]",
+);
 const claseControlDeRenglon = clases(
   "w-full min-w-0 border-0 bg-transparent p-0 text-cuerpo text-texto outline-none",
   "placeholder:text-texto-terciario disabled:opacity-60",
