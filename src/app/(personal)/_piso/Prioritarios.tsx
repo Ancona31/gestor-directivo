@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { Boton, Campo, clases, EnlaceTransicion, Icono, Modal } from "@/componentes/ui";
+import { Aviso, Boton, clases, EnlaceTransicion, Icono, Modal } from "@/componentes/ui";
 import { RUTA_ENTREGA_GUARDIA } from "@/lib/navegacion/bloques";
 import {
   EMBUDO_DE_PENDIENTE,
@@ -32,6 +32,7 @@ import {
   versionPrioritariosAccion,
 } from "./acciones-prioritarios";
 import { usePiso } from "./contexto";
+import { GrupoAjustes, ListaDeOpciones, RenglonCampo, TituloDeGrupo } from "./AjustesDelPendiente";
 
 /**
  * Prioritarios del jefe en las pantallas del piso (0380; decisiones del 2-dic, puntos 6–9;
@@ -264,34 +265,32 @@ function HojaNoSePudo({
         </>
       }
     >
-      <div className="flex flex-col gap-3 pb-1">
-        <div role="radiogroup" aria-label="Motivo" className="flex flex-wrap gap-2">
-          {MOTIVOS_NO_SE_PUDO.map((m) => (
-            <button
-              key={m.clave}
-              type="button"
-              role="radio"
-              aria-checked={motivo === m.clave}
-              onClick={() => setMotivo(m.clave)}
-              className={clases(
-                "boton-resorte inline-flex h-9 items-center rounded-full px-3.5 text-subencabezado",
-                motivo === m.clave
-                  ? "bg-acento-solido font-semibold text-sobre-acento"
-                  : "bg-superficie text-texto",
-              )}
-            >
-              {m.texto}
-            </button>
-          ))}
-        </div>
-        <Campo
-          etiqueta="Nota (opcional)"
-          placeholder="Ej. está en tomografía"
-          value={nota}
-          maxLength={200}
-          onChange={(e) => setNota(e.target.value)}
-          error={error ?? undefined}
-        />
+      {/* «¿Por qué?» como lista titulada con palomita y la nota en el mismo grupo (m3). */}
+      <div className="flex flex-col gap-3 pb-1" data-hoja-no-se-pudo="">
+        <TituloDeGrupo>¿Por qué?</TituloDeGrupo>
+        <GrupoAjustes>
+          <ListaDeOpciones
+            etiqueta="Motivo"
+            aRas
+            opciones={MOTIVOS_NO_SE_PUDO.map((m) => ({ valor: m.clave, titulo: m.texto }))}
+            elegida={motivo}
+            alElegir={(v) => setMotivo(v as MotivoNoSePudo)}
+            deshabilitado={enviando}
+          />
+          <RenglonCampo
+            etiqueta="Nota (opcional)"
+            placeholder="Ej. está en tomografía"
+            value={nota}
+            maxLength={200}
+            onChange={(e) => setNota(e.target.value)}
+            enterKeyHint="done"
+          />
+        </GrupoAjustes>
+        {error ? (
+          <Aviso tono="error" anunciar="urgente">
+            {error}
+          </Aviso>
+        ) : null}
       </div>
     </Modal>
   );

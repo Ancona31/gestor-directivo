@@ -18,7 +18,7 @@
  * piso y las listas. Un solo botón relleno por hoja.
  */
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Aviso, Boton, Campo, clases, Icono, Modal } from "@/componentes/ui";
+import { Aviso, Boton, Icono, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import {
@@ -40,10 +40,23 @@ import {
   cerrarPendienteAccion,
   residentesParaAsignarAccion,
 } from "./acciones-ciclo";
+import { marcarPrioritarioAccion } from "./acciones-prioritarios";
 import { abrirCamara } from "./FotoDePendiente";
-import { ParaResidente } from "./PedirPendiente";
+import { esFraseACompletar, fraseDeLaNota, FRASES_OTRO, textoDeFrase } from "./frases-del-cierre";
+import { RenglonPara } from "./PedirPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
 import type { Resultado } from "./acciones";
+import {
+  GrupoAjustes,
+  ListaDeOpciones,
+  RenglonAccion,
+  RenglonArea,
+  RenglonCampo,
+  RenglonInterruptor,
+  RenglonSegmentos,
+  TituloDeGrupo,
+  useRenglonAbierto,
+} from "./AjustesDelPendiente";
 
 /**
  * Otra persona ya lo cerró o ya lo avanzó (0591): la hoja se cierra y el piso lo avisa con quién y
@@ -83,7 +96,11 @@ export function lineaDelTiempo(p: {
   return p.solicitud ? `${detalleSolicitud(p.solicitud)} · pedida ${desde}` : `Pedido ${desde}`;
 }
 
-const FRASES_OTRO = ["Hecho, sin novedad", "Se habló con el familiar", "No fue posible: "];
+const RESULTADOS_VALORACION = [
+  { valor: "apto", titulo: "Apto" },
+  { valor: "apto_con_recomendaciones", titulo: "Apto con recomendaciones" },
+  { valor: "no_apto", titulo: "No apto" },
+] as const;
 
 // ── Cierre del segundo tiempo ───────────────────────────────────────────────────
 export function HojaCierre({
@@ -233,80 +250,71 @@ export function HojaCierre({
       }
     >
       <div className="flex flex-col gap-3 pb-1" data-hoja-cierre={cierre}>
-        {cierre === "transfusion" ? (
-          <Grupo titulo="¿Cuántos paquetes? (opcional)">
-            {PAQUETES.map((n) => (
-              <Chip
-                key={n}
-                activo={paquetes === n}
-                onClick={() => setPaquetes(paquetes === n ? null : n)}
-              >
-                {n}
-              </Chip>
-            ))}
-          </Grupo>
-        ) : null}
         {cierre === "valoracion" ? (
-          <Grupo
-            titulo={`¿Cómo salió la valoración ${abierta?.tipo === "vpa" ? "preanestésica" : "preoperatoria"}?`}
-          >
-            {/* «Apto» guarda en ese toque: el aviso trae «Deshacer». */}
-            <Chip
-              activo={resultado === "apto"}
-              onClick={() => {
-                setResultado("apto");
-                if (abierta && !guardando) guardarValoracion(abierta, "apto");
-              }}
-            >
-              Apto
-            </Chip>
-            <Chip
-              activo={conRecomendaciones}
-              onClick={() => setResultado("apto_con_recomendaciones")}
-            >
-              Apto con recomendaciones
-            </Chip>
-            <Chip
-              activo={resultado === "no_apto"}
-              onClick={() => {
-                if (alNoApto && abierta) return alNoApto(abierta);
-                setResultado("no_apto");
-              }}
-            >
-              No apto
-            </Chip>
-          </Grupo>
+          <TituloDeGrupo>
+            {`¿Cómo salió la valoración ${abierta?.tipo === "vpa" ? "preanestésica" : "preoperatoria"}?`}
+          </TituloDeGrupo>
         ) : null}
-        {cierre === "valoracion" && conRecomendaciones ? (
-          <Campo
-            variante="area"
-            etiqueta="¿Qué recomendaciones dejó?"
-            ayuda={`Escríbelas como vienen en la nota. Se verán al programar y en la entrega. ${nota.length}/500`}
-            obligatorio
-            autoFocus
-            rows={4}
-            data-recomendaciones-texto=""
-            placeholder="Ej. Tomar antihipertensivo la mañana de la cirugía"
-            value={nota}
-            onChange={(e) => setNota(e.target.value)}
-            maxLength={500}
-          />
-        ) : cierre !== "valoracion" || resultado === "no_apto" ? (
-          <Campo
-            etiqueta={cierre === "valoracion" ? "Motivo (opcional)" : "Nota (opcional)"}
-            placeholder={
-              cierre === "transfusion"
-                ? "Ej. Sin reacciones"
-                : cierre === "valoracion"
-                  ? "Ej. Descompensado, revalorar en 48 h"
-                  : "Ej. Resultado en el expediente"
-            }
-            value={nota}
-            onChange={(e) => setNota(e.target.value)}
-            maxLength={cierre === "valoracion" ? 500 : 200}
-            enterKeyHint="done"
-          />
-        ) : null}
+        {/* Un grupo (m3): lo que se elige y, debajo, su campo. */}
+        <GrupoAjustes>
+          {cierre === "transfusion" ? (
+            <RenglonSegmentos
+              etiqueta="¿Cuántos paquetes? (opcional)"
+              opciones={PAQUETES.map((n) => ({ valor: String(n), titulo: n }))}
+              elegida={paquetes === null ? null : String(paquetes)}
+              alElegir={(v) => setPaquetes(v === null ? null : Number(v))}
+              deshabilitado={guardando}
+            />
+          ) : null}
+          {cierre === "valoracion" ? (
+            <ListaDeOpciones
+              etiqueta="Resultado de la valoración"
+              aRas
+              modo="boton"
+              opciones={RESULTADOS_VALORACION}
+              elegida={resultado}
+              alElegir={(v) => {
+                // «Apto» guarda en ese toque: el aviso trae «Deshacer».
+                if (v === "apto") {
+                  setResultado("apto");
+                  if (abierta && !guardando) guardarValoracion(abierta, "apto");
+                } else if (v === "no_apto") {
+                  if (alNoApto && abierta) return alNoApto(abierta);
+                  setResultado("no_apto");
+                } else setResultado("apto_con_recomendaciones");
+              }}
+            />
+          ) : null}
+          {cierre === "valoracion" && conRecomendaciones ? (
+            <RenglonArea
+              etiqueta="¿Qué recomendaciones dejó?"
+              ayuda={`Escríbelas como vienen en la nota. Se verán al programar y en la entrega. ${nota.length}/500`}
+              obligatorio
+              autoFocus
+              rows={4}
+              data-recomendaciones-texto=""
+              placeholder="Ej. Tomar antihipertensivo la mañana de la cirugía"
+              value={nota}
+              onChange={(e) => setNota(e.target.value)}
+              maxLength={500}
+            />
+          ) : cierre !== "valoracion" || resultado === "no_apto" ? (
+            <RenglonCampo
+              etiqueta={cierre === "valoracion" ? "Motivo (opcional)" : "Nota (opcional)"}
+              placeholder={
+                cierre === "transfusion"
+                  ? "Ej. Sin reacciones"
+                  : cierre === "valoracion"
+                    ? "Ej. Descompensado, revalorar en 48 h"
+                    : "Ej. Resultado en el expediente"
+              }
+              value={nota}
+              onChange={(e) => setNota(e.target.value)}
+              maxLength={cierre === "valoracion" ? 500 : 200}
+              enterKeyHint="done"
+            />
+          ) : null}
+        </GrupoAjustes>
         {error ? (
           <Aviso tono="error" anunciar="urgente">
             {error}
@@ -336,6 +344,7 @@ export function HojaOtro({
   const [tomada, setTomada] = useState<File | null>(null);
   const [conFoto, setConFoto] = useState(false);
   const subida = useFotoComoPdf(abierta?.estanciaId ?? "");
+  const campoNota = useRef<HTMLInputElement>(null);
   const [de, setDe] = useState<string | null>(null);
   if ((abierta?.pendienteId ?? null) !== de) {
     setDe(abierta?.pendienteId ?? null);
@@ -406,52 +415,55 @@ export function HojaOtro({
         }
       >
         <div className="flex flex-col gap-3 pb-1" data-hoja-otro="">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Frases de un toque">
-            {FRASES_OTRO.map((f) => (
-              <Chip
-                key={f}
-                activo={nota === f}
-                onClick={() => {
-                  setNota(f);
-                  if (f.endsWith(": "))
-                    window.setTimeout(
-                      () =>
-                        document.querySelector<HTMLInputElement>("[data-hoja-otro] input")?.focus(),
-                      0,
-                    );
-                }}
-              >
-                {f.replace(/: $/, ": …")}
-              </Chip>
-            ))}
-          </div>
-          <Campo
-            etiqueta="Nota del resultado (opcional)"
-            placeholder="Ej. Ya se habló con la familiar"
-            value={nota}
-            onChange={(e) => setNota(e.target.value)}
-            maxLength={300}
-            enterKeyHint="done"
-          />
-          <button
-            type="button"
-            disabled={subiendo || guardando}
-            onClick={() => abrirCamara(setTomada)}
-            data-foto-evidencia=""
-            className={clases(
-              "boton-resorte inline-flex min-h-11 items-center gap-2 self-start rounded-full px-3.5 text-subencabezado font-semibold disabled:opacity-50",
-              conFoto ? "bg-verde-suave text-verde-texto" : "bg-relleno text-acento",
-            )}
-          >
-            <Icono nombre={conFoto ? "cheque" : "camara"} tamano={17} grosor={2.2} />
-            {subiendo
-              ? "Guardando la foto…"
-              : conFoto
-                ? "Foto guardada"
-                : abierta?.exigeFoto
-                  ? "Tomar la foto de hoy"
-                  : "Agregar foto como evidencia"}
-          </button>
+          {/* Las frases de un toque, como lista con palomita (m3). */}
+          <GrupoAjustes>
+            <ListaDeOpciones
+              etiqueta="Frases de un toque"
+              aRas
+              modo="boton"
+              opciones={FRASES_OTRO.map((f) => ({ valor: f, titulo: textoDeFrase(f) }))}
+              elegida={fraseDeLaNota(nota)}
+              alElegir={(f) => {
+                // Una frase a completar que ya está no se pisa: se sigue escribiendo el porqué.
+                if (!esFraseACompletar(f) || !nota.startsWith(f)) setNota(f);
+                if (esFraseACompletar(f)) window.setTimeout(() => campoNota.current?.focus(), 0);
+              }}
+            />
+          </GrupoAjustes>
+          {/* La nota y la foto en un grupo; la foto es un renglón que dice su estado. */}
+          <GrupoAjustes>
+            <RenglonCampo
+              ref={campoNota}
+              etiqueta="Nota del resultado (opcional)"
+              placeholder="Ej. Ya se habló con la familiar"
+              value={nota}
+              onChange={(e) => setNota(e.target.value)}
+              maxLength={300}
+              enterKeyHint="done"
+            />
+            <RenglonAccion
+              etiqueta={abierta?.exigeFoto ? "Foto de hoy" : "Foto como evidencia"}
+              valor={
+                subiendo ? (
+                  "Guardando…"
+                ) : conFoto ? (
+                  <span className="flex items-center gap-1 font-semibold text-verde-texto">
+                    <Icono nombre="cheque" tamano={16} grosor={2.4} />
+                    Guardada
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1.5 text-acento">
+                    {abierta?.exigeFoto ? "Tomarla" : "Sin foto"}
+                    <Icono nombre="camara" tamano={17} grosor={2.2} />
+                  </span>
+                )
+              }
+              onClick={() => abrirCamara(setTomada)}
+              deshabilitado={subiendo || guardando}
+              data-foto-evidencia=""
+              data-foto-guardada={conFoto ? "" : undefined}
+            />
+          </GrupoAjustes>
           <p
             className="px-1 text-pie text-texto-secundario"
             data-pide-foto={faltaFoto ? "" : undefined}
@@ -486,7 +498,7 @@ export function HojaAsignar({
   esJefe,
   alCerrar,
   alAsignado,
-  alMarcarPrioritario,
+  alPrioritario,
   alCompletar,
   alYaHecho,
 }: {
@@ -495,22 +507,33 @@ export function HojaAsignar({
   alCerrar: () => void;
   alYaHecho?: AlYaHecho;
   alAsignado: (p: PendienteDeHoja, para: ResidenteParaPedir | null) => void;
-  /** Solo el jefe: «Marcar prioritario» (si no lo es ya). */
-  alMarcarPrioritario?: (p: PendienteDeHoja) => void;
+  /**
+   * Solo el jefe, si no es prioritario ya: el interruptor «Prioritario» (m3; antes un botón que
+   * abría «Marcar como prioritario»). Encendido, el botón dice «Marcar prioritario» y aparece la
+   * nota; al guardar se marca para quien diga «Para». Aquí llega el aviso.
+   */
+  alPrioritario?: (p: PendienteDeHoja, para: ResidenteParaPedir | null, activos: number) => void;
   /** Solo el jefe, secundaria: completarlo él (es administrador, aunque no es lo suyo). */
   alCompletar?: (p: PendienteDeHoja) => void;
 }) {
   const [residentes, setResidentes] = useState<ResidenteParaPedir[]>([]);
   const [para, setPara] = useState<string | null>(null);
+  const [prioritario, setPrioritario] = useState(false);
+  const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   const clave = useRef("");
+  const claveMarca = useRef("");
   const abierto = abierta !== null;
   const actual = abierta?.asignacion?.a.id ?? null;
+  // La hoja existe para elegir a quién: «Para» empieza abierto y elegir sigue siendo de un toque.
+  const renglones = useRenglonAbierto(abierto, "para");
+  const puedeMarcar = Boolean(esJefe && abierta && !abierta.prioritario && alPrioritario);
 
   useEffect(() => {
     if (!abierto) return;
     clave.current = crypto.randomUUID();
+    claveMarca.current = crypto.randomUUID();
     let vigente = true;
     void residentesParaAsignarAccion()
       .catch(() => null)
@@ -526,12 +549,26 @@ export function HojaAsignar({
   if ((abierta?.pendienteId ?? null) !== de) {
     setDe(abierta?.pendienteId ?? null);
     setPara(actual);
+    setPrioritario(false);
+    setNota("");
     setError(null);
   }
 
   function guardar() {
     if (!abierta) return;
     const elegido = residentes.find((r) => r.id === para) ?? null;
+    if (prioritario && puedeMarcar) {
+      // Lo mismo que hacía «Marcar como prioritario» (MarcarPrioritario.tsx), sin la segunda hoja.
+      return iniciar(async () => {
+        const r = await marcarPrioritarioAccion(abierta.pendienteId, {
+          nota: nota.trim() || null,
+          para,
+          clave: claveMarca.current,
+        });
+        if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
+        alPrioritario?.(abierta, elegido, r.valor.activos);
+      });
+    }
     iniciar(async () => {
       const r = await asignarPendienteAccion(abierta.pendienteId, para, clave.current);
       if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
@@ -564,39 +601,68 @@ export function HojaAsignar({
       tamano="chico"
       acciones={
         <>
-          <Boton onClick={guardar} cargando={guardando} disabled={para === actual} data-asignar="">
-            Asignar
+          {/* Uno relleno: «Asignar», o «Marcar prioritario» con el interruptor encendido. */}
+          <Boton
+            onClick={guardar}
+            cargando={guardando}
+            disabled={!(prioritario && puedeMarcar) && para === actual}
+            data-asignar=""
+            data-marca-prioritario={prioritario && puedeMarcar ? "" : undefined}
+          >
+            {prioritario && puedeMarcar ? "Marcar prioritario" : "Asignar"}
           </Boton>
-          {esJefe && abierta && !abierta.prioritario && alMarcarPrioritario ? (
-            <Boton
-              variante="tintado"
-              icono="bandera"
-              onClick={() => alMarcarPrioritario(abierta)}
-              data-hoja-marcar-prioritario=""
-            >
-              Marcar prioritario
-            </Boton>
-          ) : null}
+          <Boton variante="gris" onClick={alCerrar}>
+            Cancelar
+          </Boton>
           {esJefe && abierta && alCompletar ? (
             <Boton variante="plano" onClick={() => alCompletar(abierta)} data-completar-yo="">
               Completarlo yo
             </Boton>
-          ) : (
-            <Boton variante="gris" onClick={alCerrar}>
-              Cancelar
-            </Boton>
-          )}
+          ) : null}
         </>
       }
     >
       <div className="flex flex-col gap-3 pb-1" data-hoja-asignar="">
-        <ParaResidente
-          residentes={residentes}
-          para={para}
-          alElegir={setPara}
-          deshabilitado={guardando}
-          textoNadie="A quien lo tome"
-        />
+        {residentes.length > 0 || puedeMarcar ? (
+          <GrupoAjustes>
+            <RenglonPara
+              residentes={residentes}
+              para={para}
+              alElegir={setPara}
+              renglones={renglones}
+              deshabilitado={guardando}
+              textoNadie="A quien lo tome"
+            />
+            {puedeMarcar ? (
+              <RenglonInterruptor
+                etiqueta="Prioritario"
+                tono="rojo"
+                descripcion={
+                  prioritario
+                    ? "A la brevedad: se avisa a todos y se realerta cada hora"
+                    : undefined
+                }
+                checked={prioritario}
+                disabled={guardando}
+                onChange={(e) => {
+                  setPrioritario(e.currentTarget.checked);
+                  renglones.cerrar();
+                }}
+                data-hoja-marcar-prioritario=""
+              />
+            ) : null}
+            {prioritario && puedeMarcar ? (
+              <RenglonCampo
+                etiqueta="Nota (opcional)"
+                placeholder="Ej. antes del pase"
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
+                maxLength={140}
+                enterKeyHint="done"
+              />
+            ) : null}
+          </GrupoAjustes>
+        ) : null}
         {!esJefe ? (
           <p className="px-1 text-pie text-texto-secundario">
             Los médicos de base agregan y asignan; lo completa el residente.
@@ -609,39 +675,5 @@ export function HojaAsignar({
         ) : null}
       </div>
     </Modal>
-  );
-}
-
-// ── Piezas ─────────────────────────────────────────────────────────────────────
-function Grupo({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-2 px-1 text-pie text-texto-secundario">{titulo}</legend>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </fieldset>
-  );
-}
-
-function Chip({
-  activo,
-  onClick,
-  children,
-}: {
-  activo: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={activo}
-      onClick={onClick}
-      className={clases(
-        "boton-resorte inline-flex h-10 min-w-11 items-center justify-center rounded-full px-3.5 text-subencabezado",
-        activo ? "bg-acento-solido font-semibold text-sobre-acento" : "bg-superficie text-texto",
-      )}
-    >
-      {children}
-    </button>
   );
 }

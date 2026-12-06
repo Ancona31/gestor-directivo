@@ -99,69 +99,6 @@ export function usePedidoMedicoBase(abierto: boolean) {
   };
 }
 
-/** Lista corta de residentes para asignar el pendiente (opcional, un toque). */
-export function ParaResidente({
-  residentes,
-  para,
-  alElegir,
-  deshabilitado,
-  textoNadie = "Nadie en especial",
-}: {
-  residentes: readonly ResidenteParaPedir[];
-  para: string | null;
-  alElegir: (id: string | null) => void;
-  deshabilitado?: boolean;
-  /** La opción sin residente («A quien lo tome» para un prioritario del jefe). */
-  textoNadie?: string;
-}) {
-  const [todos, setTodos] = useState(false);
-  if (residentes.length === 0) return null;
-  // Lista corta: los de la guardia de ahora; sin guardia configurada, los primeros seis.
-  const deGuardia = residentes.filter((r) => r.deGuardia);
-  const corta = deGuardia.length ? deGuardia : residentes.slice(0, 6);
-  const elegido = residentes.find((r) => r.id === para) ?? null;
-  const visibles = todos || (elegido && !corta.includes(elegido)) ? residentes : corta;
-  const hayMas = visibles.length < residentes.length;
-  return (
-    <div className="flex flex-col gap-2" data-para-residente="">
-      <p className="px-1 text-pie text-texto-secundario">
-        ¿Para un residente? <span className="text-leyenda">(opcional)</span>
-      </p>
-      <div role="radiogroup" aria-label="Asignar a un residente" className="flex flex-wrap gap-2">
-        <Opcion
-          marcada={para === null}
-          alElegir={() => alElegir(null)}
-          deshabilitado={deshabilitado}
-        >
-          {textoNadie}
-        </Opcion>
-        {visibles.map((r) => (
-          <Opcion
-            key={r.id}
-            marcada={para === r.id}
-            alElegir={() => alElegir(r.id)}
-            deshabilitado={deshabilitado}
-            titulo={[r.nombre, r.guardia ? `Guardia ${r.guardia}` : null]
-              .filter(Boolean)
-              .join(" · ")}
-          >
-            {residenteCorto(r)}
-          </Opcion>
-        ))}
-        {hayMas ? (
-          <button
-            type="button"
-            onClick={() => setTodos(true)}
-            className="boton-resorte inline-flex h-9 items-center rounded-full px-3 text-subencabezado text-acento"
-          >
-            Otros residentes · {residentes.length - visibles.length}
-          </button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 /**
  * «Para» de «Agregar pendiente» (z1, lista de ajustes): el renglón con el residente elegido a la
  * derecha; al tocarlo se abre en el sitio la lista (primero la guardia de ahora, marcada «de
