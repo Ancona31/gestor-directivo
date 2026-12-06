@@ -46,8 +46,8 @@ Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para 
 |---|---|
 | Recién ingresado | Protocolo prequirúrgico incompleto y **menos de 12 h** desde el ingreso (`recien_ingresado_horas`, por servicio; de fábrica 12) |
 | Completar protocolo | Lo mismo con **12 h o más** desde el ingreso. Se deduce al leer (no se guarda; en la base sigue `recien_ingresado`). Chip amarillo con portapapeles; nombre corto «En protocolo» |
-| Listo para programar | Protocolo completo (semáforo verde) y sin fecha. No listo si hay algo que impida operar: grave, TCE sin resolver, derrame pleural |
-| Programado | Tiene fecha de cirugía (calendario del jefe) |
+| Listo para programar | Protocolo completo y sin fecha, según **un solo juez** en la base (`app.protocolo_juicio`, 0640). No listo si falta algo del protocolo (no hecho, vencido o por recabar), VPO/VPA «no apto», grave, o lo que detiene «Programar» (piel o infección, otro). Las analíticas fuera de rango solo **avisan** (§ «Protocolo: un juez», abajo) |
+| Programado | Tiene fecha de cirugía (calendario del jefe). Es un hecho: ningún laboratorio, valoración ni bandera de grave lo regresa; si después sale algo serio, «Se sugiere reprogramar» (abajo) |
 | **Alta** (salida 1) | Salida del operado: cirugía pequeña o ambulatoria; pasa a listo para alta |
 | **Prealta** (salida 2) | Salida del operado: a las 24 h de la salida de quirófano es listo para alta (al leer, y la tarea de cada 15 min lo guarda) |
 | **En evolución** (salida 3) | Ya se operó y sigue (salida del operado, con motivo) o es de manejo conservador: ingresó sin protocolo, «Sin protocolo» o «se va sin operarse» |
@@ -58,7 +58,7 @@ Reversa natural: «Actualizar hoy» sigue para quien ya puede irse; «Empeoró»
 
 **Candado de alta** (0421): con el protocolo prequirúrgico abierto y sin cirugía realizada, ningún camino entra a listo para alta, prealta o alta demorada sin elegir por qué se va sin operarse: «Manejo conservador (no se opera)», «Alta voluntaria» o «Traslado a otra unidad». Al elegir, los pendientes del protocolo se cierran como «ya no aplica» con ese motivo (quién y cuándo; se puede deshacer); alta voluntaria y traslado siguen al embudo de egreso con ese tipo. La base lo exige (disparador), no solo la pantalla. «Alta voluntaria» también está directa en «Más» de la ficha.
 
-Semáforo de "listo para programar": verde (listo), amarillo (le falta algo), rojo (no operable). Requiere: valoraciones que apliquen (§7), laboratorios capturados en rango, y que no esté grave. Turno, cirujano y material son de la programación, no del censo.
+Semáforo de "listo para programar": verde (listo), amarillo (le falta algo), rojo (no operable). Requiere: valoraciones que apliquen (§7) sin «no apto», laboratorios capturados y vigentes, y que no esté grave. Un laboratorio capturado fuera de rango **no** lo detiene: avisa con su número y su umbral (6 dic 2026, 0640). Turno, cirujano y material son de la programación, no del censo.
 
 ## 5. Médico tratante por rol
 
@@ -73,7 +73,7 @@ Todos opcionales, capturables al ingreso y después desde el censo, siempre con 
 | Hemoglobina | < 10 g/dL |
 | Tiempo de protrombina | > 15 s (bajo no es problema) |
 | Plaquetas | < 150,000 |
-| Glucosa | > 200 (no operable) |
+| Glucosa | > 200 («no operable»: aviso, no bloquea; 0640) |
 | TSH | Solo si hay enfermedad tiroidea; sin corte |
 
 No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificación breve; < 8 alerta "valorar transfusión". Se sugiere Hb posquirúrgica cuando el sangrado transquirúrgico fue > 100 ml.
@@ -160,3 +160,34 @@ El número de camas censables del servicio lo captura el jefe en la configuraci�
 - **Copiar es función de primera clase** (práctica diaria: pegar en hojas de cálculo, interconsultas y notas): el texto se selecciona con normalidad; botón de copiar en nombre y NSS; "Copiar datos" por fila (nombre, NSS, agregado, edad, género, cama, diagnóstico); y selección de varias filas que se copia separada por tabuladores, lista para pegar en una hoja de cálculo.
 - La ficha del paciente en escritorio se abre como panel lateral, con la tabla visible.
 - Barra de herramientas del jefe: búsqueda, filtros, orden, columnas, densidad, vistas guardadas e impresión.
+
+### Protocolo: un juez, avisos, «Se sugiere reprogramar» y camino 2 (6-dic-2026)
+
+Origen y citas: `docs/especificacion/origen/fallas-de-fondo-6-dic.md`. Migraciones 0640–0642.
+
+- **Un solo juez.** La base decide qué le falta al protocolo (`app.protocolo_juicio`): el estado
+  «Listo para programar», «Programar» en la ficha y la página «Completar protocolo» leen la misma
+  lista. La app no recalcula: muestra lo que trae la fila (`protocolo.motivos` y `protocolo.avisos`).
+- **Falta o aviso, en una sola lista** (`app.protocolo_es_aviso`; espejo en
+  `AVISOS_DEL_PROTOCOLO`, con prueba que los compara). **Bloquean** el camino normal: lo que
+  falta, está vencido o por recabar; VPO o VPA «no apto»; grave; y las detenciones de «Programar».
+  **Avisan** (no bloquean): Hb baja, TP prolongado, plaquetas bajas, glucosa no operable, TSH
+  elevada, baja o crítica. El aviso se ve con su número y su umbral («Plaquetas 132 mil, menor de
+  150 mil») en la ficha, en «Completar protocolo» y en el paso de programar. Los avisos se calculan
+  al leer; no se guardan.
+- **Programado es un hecho.** Si a un programado le aparece algo serio (grave, VPO/VPA «no apto»,
+  glucosa no operable o TSH crítica), arriba de su tarjeta sale la burbuja **«Se sugiere
+  reprogramar: <motivo>»**, que cada quien cierra; queda una marca discreta «Reprogramar» en la
+  fila. Si el motivo cambia, la burbuja vuelve. No crea pendientes ni cambia el estado. (El cierre
+  se recuerda por dispositivo.)
+- **Camino 2: «Programar sin protocolo / de urgencia»** (0641). Solo jefe y médicos de base (lo
+  comprueba la base). Motivo obligatorio de un toque: Urgencia · Indicación de la dirección o del
+  servicio · No hay especialista en la unidad · Otro (con texto). Muestra todo lo que falta o es
+  «no apto» antes de confirmar y guarda quién, cuándo, motivo y lo que faltaba
+  (`public.protocolo_excepciones`). El paciente queda «Sin protocolo completo» en la ficha, el
+  censo y el pase; los pendientes siguen abiertos; la marca termina sola cuando el protocolo se
+  completa. La deshace quien la puso o el jefe. La urgencia aceptada (0467) se lee como la misma
+  excepción. No salta las detenciones de «Programar» (piel o infección, otro).
+- **Material de osteosíntesis** (0642): termina al imprimir la hoja o al entregarla sin imprimir
+  (lo primero), como «Material solicitado» con quién y cuándo; sin recabar. El dato queda para
+  Quirófano (`app.material_solicitado_de`); el flujo de Quirófano no se construye aquí.

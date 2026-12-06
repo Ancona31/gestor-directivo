@@ -23,10 +23,11 @@ create temp table k (nombre text primary key, id uuid not null);
 create or replace function pg_temp.k(n text) returns uuid language sql as $$ select id from k where nombre = n $$;
 create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
-create or replace function pg_temp.ingresar(nombre text, nss text, cama text default null) returns uuid
+create or replace function pg_temp.ingresar(nombre text, nss text, cama text default null,
+                                            via public.via_ingreso default 'urgencias') returns uuid
 language sql as $$
   select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
-    p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1980OR', p_diagnostico_texto => 'Fractura de prueba',
+    p_via_ingreso => via, p_nss => nss, p_agregado => '1M1980OR', p_diagnostico_texto => 'Fractura de prueba',
     p_cama => cama, p_ingreso_en => now() - interval '1 day',
     p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false,
     p_requiere_protocolo => false) ->> 'estancia_id')::uuid
@@ -95,7 +96,8 @@ select app.declarar_personal('00000000-0000-0000-0000-0000000605c1');
 -- ── A. Los 10 tipos de la lista: dos abiertos de cada uno conviven ─────────────
 do $$
 declare
-  e uuid := pg_temp.guardar('e', pg_temp.ingresar('Varios', '6050000001', '101'));
+  -- Operado (0640: la Hb posquirúrgica solo en un operado).
+  e uuid := pg_temp.guardar('e', pg_temp.ingresar('Varios', '6050000001', '101', 'posquirurgico'));
   t text;
   datos jsonb;
   uno public.pendientes;

@@ -25,6 +25,10 @@
 -- 0580 (recién ingresado e ingresos nuevos) también: el censo trae la zona de la unidad y su
 -- contador «Ingresos» es del día de guardia anterior; Hoy trae «guardia_anterior». Marcado «0580».
 --
+-- 0640 (r1: un solo juez del protocolo; anular y «No aplica» según el origen real) también: el
+-- renglón trae `protocolo` (app.protocolo_juicio), `operado` y, por pendiente, `puede_no_aplica`; lo
+-- que «nace solo» ya no es una lista de tipos. Las copias lo llevan (marcado «0640»).
+--
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
 -- esperada…) en su versión VIGENTE: si alguien cambia una sin la otra, esta prueba falla.
@@ -52,6 +56,9 @@ AS $function$
                             'llegada_aproximada', coalesce(app.llegada_urgencias_aproximada(e), false),
                             'fuera', app.fuera_de_unidad_json(e),
                             'salidas_unidad', app.salidas_de_unidad_json(e)) || jsonb_build_object(
+    -- 0640
+    'protocolo', app.protocolo_juicio(e, pg_temp.semaforo_prequirurgico(e)),
+    'operado', app.estancia_operada(e)) || jsonb_build_object(
     'estancia_id', e.id,
     'version', e.version,
     'paciente', (
@@ -141,6 +148,7 @@ AS $function$
                                           'proceso_desde', x.proceso_desde,
                                           'puede_anular', pg_temp.puede_anular_pendiente(x),
                                           'nace_solo', pg_temp.pendiente_nace_solo(x),
+                                          'puede_no_aplica', pg_temp.puede_no_aplica(x, e),  -- 0640
                                           'anulable_hasta', pg_temp.pendiente_anulable_hasta(x),
                                           'creado_por', case when x.creado_por is not null then jsonb_build_object(
                                             'id', x.creado_por,
@@ -678,6 +686,8 @@ begin
       else 'Ya no está en protocolo (' || replace(e.estado::text, '_', ' ') || ')' end;
   end if;
   for m in select * from jsonb_array_elements(pg_temp.semaforo_prequirurgico(e) -> 'motivos') loop
+    -- 0640: lo anormal avisa, no falta.
+    continue when app.protocolo_es_aviso(m ->> 'clave');
     motivos := motivos || (m ->> 'texto');
     vencidos := vencidos or m ->> 'clave' = 'labs_vencidos';
   end loop;
@@ -908,11 +918,22 @@ create function pg_temp.pendiente_nace_solo(x pendientes)
  IMMUTABLE
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
-  select x.origen <> 'manual'
-      or x.tipo in ('labs_prequirurgicos', 'labs_tomados', 'ecg', 'rx_lesion', 'rx_torax', 'vpo', 'vpa',
-                    'tomar_tsh', 'rx_control', 'hb_posquirurgica', 'codigo_cie10', 'complemento_diagnostico',
-                    'preguntar_cronicas', 'preguntar_alergias', 'preguntar_anticoagulante',
-                    'a_cargo_otro_servicio', 'envio_tercer_nivel')
+  -- 0640: el origen real (escrito a mano en «Agregar pendiente»), no una lista de tipos.
+  select not (x.origen = 'manual' and coalesce(x.datos ? 'escrito', false))
+$function$
+;
+
+-- 0640
+create function pg_temp.puede_no_aplica(x pendientes, e estancias)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+  select app.puede_no_aplica_de(x, e, coalesce(app.es_jefe(), false), app.personal_actual(),
+                                coalesce(app.es_jefe(), false) or not exists (
+                                  select from public.personal m where m.id = app.personal_actual()
+                                     and m.servicio_id = app.servicio_id() and m.tipo = 'medico_base'))
 $function$
 ;
 

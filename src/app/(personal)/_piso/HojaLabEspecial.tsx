@@ -21,7 +21,7 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { cerrarPendienteAccion } from "./acciones-ciclo";
 import type { Resultado } from "./acciones";
 import { GrupoAjustes, RenglonAccion, RenglonCampo } from "./AjustesDelPendiente";
-import { lineaDelTiempo, type PendienteDeHoja } from "./CicloPendiente";
+import { lineaDelTiempo, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
 import { abrirCamara } from "./FotoDePendiente";
 
 /** Lo que se dice si la acción ni siquiera llegó (sin red). */
@@ -33,6 +33,7 @@ export function HojaLabEspecial({
   alCerrado,
   alReimprimir,
   alYaHecho,
+  quitar,
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
@@ -41,6 +42,8 @@ export function HojaLabEspecial({
   alReimprimir: (p: PendienteDeHoja) => void;
   /** Otra persona ya lo cerró (0591): la hoja se cierra y el piso lo avisa. */
   alYaHecho?: (r: Extract<Resultado, { ok: false }>) => void;
+  /** «No aplica» o «Anular», con su motivo, por su propio camino (0640). */
+  quitar?: QuitarDesdeHoja;
 }) {
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -136,9 +139,18 @@ export function HojaLabEspecial({
               </Boton>
             ) : (
               <Boton variante="gris" onClick={alCerrar} disabled={subiendo}>
-                Cancelar
+                Cerrar
               </Boton>
             )}
+            {quitar && abierta && !subiendo ? (
+              <Boton
+                variante="plano"
+                onClick={() => quitar.alElegir(abierta)}
+                data-quitar-desde-hoja=""
+              >
+                {quitar.etiqueta}
+              </Boton>
+            ) : null}
           </>
         }
       >

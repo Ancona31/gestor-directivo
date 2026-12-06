@@ -5,28 +5,56 @@ import { Suspense } from "react";
 import { EmbudoProtocolo } from "@/componentes/censo/ingreso/EmbudoProtocolo";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { faltaDelProtocolo } from "@/componentes/censo/ingreso/flujo-ingreso";
-import { EstadoVacio, clasesBoton } from "@/componentes/ui";
+import { EstadoVacio, FilaLista, Lista, clasesBoton } from "@/componentes/ui";
+import { leerQuien } from "@/app/(personal)/_piso/datos";
 import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { formatoDiagnostico, type ResultadoValoracion } from "@/lib/dominio/censo";
+import {
+  formatoDiagnostico,
+  avisosDelProtocolo,
+  leyendaAvisos,
+  motivosDelProtocolo,
+  motivosFueraDelEmbudo,
+  ofrecerSinProtocolo,
+  protocoloCompleto,
+  type ResultadoValoracion,
+} from "@/lib/dominio/censo";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 
 export const metadata: Metadata = { title: "Completar protocolo · Censo" };
 
-/** "Completar protocolo" de un paciente del censo: recorre solo lo que le falta. */
-export default function PaginaProtocolo({ params }: PageProps<"/censo/[estancia]/protocolo">) {
+/**
+ * "Completar protocolo" de un paciente del censo: recorre lo que se puede capturar y dice, con su
+ * número y su acceso directo, lo que no (0640). Un solo juez: la base (`protocolo` de la fila,
+ * app.protocolo_juicio). La página dice «Protocolo completo» solo si la base lo dice.
+ */
+export default function PaginaProtocolo({
+  params,
+  searchParams,
+}: PageProps<"/censo/[estancia]/protocolo">) {
   return (
     <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
       <Suspense fallback={<CargandoEmbudo />}>
-        <Contenido params={params} />
+        <Contenido params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Contenido({ params }: { params: Promise<{ estancia: string }> }) {
+async function Contenido({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ estancia: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { estancia } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(estancia)) notFound();
+  /** «Capturar laboratorios» desde un motivo (`?labs=1`): pide una toma nueva aunque la haya. */
+  const forzarLabs = (await searchParams).labs === "1";
   const { cliente, captura } = await exigirCaptura();
+  const quien = await leerQuien().catch(() => null);
+  const rol = quien ? (quien.tipo ?? (quien.esJefe ? "jefe" : null)) : null;
   let censo: CensoDelDia;
   try {
     censo = await leerCensoDelDia(cliente);
@@ -58,46 +86,140 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
     glucosa: f.labs.glucosa,
     tsh: f.labs.tsh,
   };
-  const falta = faltaDelProtocolo({
+  const motivos = motivosDelProtocolo(f.protocolo, f.estancia_id, labs, censo.config);
+  // Analíticas presentes pero fuera de rango: avisan, no bloquean (Ángel, 6 dic).
+  const avisos = avisosDelProtocolo(f.protocolo, labs, censo.config, f.estancia_id);
+  const listaAvisos = avisos.length ? (
+    <Lista titulo="Avisos · no detienen la programación">
+      {avisos.map((a, i) => (
+        <FilaLista
+          key={`${a.clave}-${i}`}
+          titulo={a.texto}
+          detalle={a.acceso?.etiqueta}
+          icono="atencion"
+          colorIcono={a.nivel === "rojo" ? "rojo" : "naranja"}
+          href={a.acceso?.href}
+          chevron
+        />
+      ))}
+    </Lista>
+  ) : null;
+  const claves = new Set(motivos.map((m) => m.clave));
+  const embudo = faltaDelProtocolo({
     labs,
     comorbilidades: f.comorbilidades,
     pendientes: f.pendientes,
     vencidos: f.vigencia_labs?.aplica ? f.vigencia_labs.vencidos : [],
+    forzarLabs,
   });
+  // La valoración que la base dice que falta se captura aquí aunque su pendiente no esté abierto
+  // (p. ej. una VPA cerrada sin resultado antes de 0640): nunca un motivo sin dónde resolverlo.
+  const falta = {
+    ...embudo,
+    vpo: embudo.vpo || claves.has("falta_vpo"),
+    vpa: embudo.vpa || claves.has("falta_vpa"),
+  };
   const nada =
     !falta.labs.length && !falta.ecg && !falta.rxLesion && !falta.tele && !falta.vpo && !falta.vpa;
-  if (nada || f.requiere_protocolo === false) {
+  const irAlCenso = (
+    <Link href={`/censo?paciente=${f.estancia_id}`} className={clasesBoton({})}>
+      Ir a la ficha
+    </Link>
+  );
+  if (f.requiere_protocolo === false) {
     return (
       <EstadoVacio
         icono="cheque"
-        titulo={
-          f.requiere_protocolo === false ? "Sin protocolo prequirúrgico" : "Protocolo completo"
-        }
-        descripcion={
-          f.requiere_protocolo === false
-            ? `${f.paciente.nombre} ingresó sin protocolo prequirúrgico.`
-            : `A ${f.paciente.nombre} no le falta nada del protocolo.`
-        }
+        titulo="Sin protocolo prequirúrgico"
+        descripcion={`${f.paciente.nombre} ingresó sin protocolo prequirúrgico.`}
         className="mt-16"
-        accion={
-          <Link href="/censo" className={clasesBoton({})}>
-            Ir al censo
-          </Link>
-        }
+        accion={irAlCenso}
       />
+    );
+  }
+  // «Completo» solo si la base lo dice (y no se pidió una toma nueva).
+  if (protocoloCompleto(f.protocolo) && !forzarLabs) {
+    if (avisos.length)
+      return (
+        <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-10 pb-12">
+          <div className="flex flex-col gap-1 px-1" data-protocolo-completo="">
+            <h1 className="text-titulo-2 font-bold text-texto">Protocolo completo</h1>
+            <p className="text-subencabezado text-texto-secundario">
+              {`${f.paciente.nombre} tiene el protocolo completo, ${leyendaAvisos(avisos)?.includes("analíticas") ? "con analíticas anormales" : "con avisos"}. Ya está para programar: decide el servicio.`}
+            </p>
+          </div>
+          {listaAvisos}
+          <div className="px-1">{irAlCenso}</div>
+        </div>
+      );
+    return (
+      <EstadoVacio
+        icono="cheque"
+        titulo="Protocolo completo"
+        descripcion={`A ${f.paciente.nombre} no le falta nada del protocolo.`}
+        className="mt-16"
+        accion={irAlCenso}
+      />
+    );
+  }
+  // Nada que capturar aquí, pero la base dice que le falta: el motivo y a dónde ir.
+  if (nada) {
+    return (
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-10 pb-12">
+        <div className="flex flex-col gap-1 px-1">
+          <h1 className="text-titulo-2 font-bold text-texto">Le falta para el protocolo</h1>
+          <p className="text-subencabezado text-texto-secundario">
+            {f.paciente.nombre}: no hay nada que capturar aquí. Esto es lo que lo detiene.
+          </p>
+        </div>
+        <Lista titulo="Motivo y acceso directo">
+          {motivos.length ? (
+            motivos.map((m, i) => (
+              <FilaLista
+                key={`${m.clave}-${i}`}
+                titulo={m.texto}
+                detalle={m.acceso.etiqueta}
+                icono={m.nivel === "rojo" ? "error" : "atencion"}
+                colorIcono={m.nivel === "rojo" ? "rojo" : "naranja"}
+                href={m.acceso.href}
+                chevron
+              />
+            ))
+          ) : (
+            <FilaLista
+              titulo="Sin motivo a la vista"
+              detalle="La ficha dice cómo va"
+              href={`/censo?paciente=${f.estancia_id}`}
+              chevron
+            />
+          )}
+        </Lista>
+        {listaAvisos}
+        {/* Camino 2 (0641): la única salida, discreta, para jefe y médicos de base. */}
+        {ofrecerSinProtocolo(f.protocolo, rol) ? (
+          <Link
+            href={`/censo/${f.estancia_id}/sin-protocolo`}
+            data-programar-sin-protocolo=""
+            className="self-center px-3 py-2.5 text-subencabezado font-semibold text-acento"
+          >
+            Programar sin protocolo…
+          </Link>
+        ) : null}
+      </div>
     );
   }
   const fecha = (iso: string) =>
     new Date(iso).toLocaleDateString("es-MX", {
       day: "numeric",
       month: "short",
-      timeZone: "America/Merida",
+      timeZone: ZONA_HORARIA,
     });
   return (
     <EmbudoProtocolo
       espacio={`protocolo:${captura.personalId ?? "sin-nombre"}`}
       config={censo.config}
       falta={falta}
+      otros={motivosFueraDelEmbudo(motivos, falta.labs.length > 0)}
       paciente={{
         estanciaId: f.estancia_id,
         ingresoEn: f.ingreso_en,

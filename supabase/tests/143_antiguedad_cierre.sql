@@ -35,11 +35,20 @@ $$;
 -- Un pendiente "viejo" agregado a mano por alguien (lo inserta el dueño con creado_en en el pasado).
 create or replace function pg_temp.viejo(estancia uuid, t public.tipo_pendiente, texto text, hace interval, por uuid)
 returns uuid language sql as $$
+  -- 0640: lo escrito a mano lleva `escrito` (el origen real); los de la lista de «Agregar pendiente».
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, creado_en, creado_por,
-                                 actualizado_en, del_jefe)
-  select e.unidad_id, e.servicio_id, e.id, t, texto, 'manual', now() - hace, por, now() - hace,
-         exists (select from public.personal m where m.id = por and m.tipo = 'jefe')
-    from public.estancias e where e.id = estancia
+                                 actualizado_en, del_jefe, datos)
+  select e.unidad_id, e.servicio_id, e.id, t,
+         case when es then coalesce(texto, initcap(replace(t::text, '_', ' '))) else texto end,
+         'manual', now() - hace, por, now() - hace,
+         exists (select from public.personal m where m.id = por and m.tipo = 'jefe'),
+         case when not es then '{}'::jsonb
+              when t = 'donadores' then '{"escrito": true, "paquetes": 2}'::jsonb
+              else '{"escrito": true}'::jsonb end
+    from public.estancias e,
+         lateral (select t in ('otro', 'lab_especial', 'rx_control', 'interconsulta', 'otra_unidad', 'hb_posquirurgica',
+                               'transfundir', 'curacion', 'material_osteosintesis', 'donadores') as es) x
+   where e.id = estancia
   returning id
 $$;
 -- Envejece los pendientes de una estancia (como si llevaran días): solo el dueño, disparador apagado.
@@ -148,9 +157,9 @@ begin
                                  pg_temp.k('inter'))) like '42501:%';
   assert pg_temp.error_de(format($q$select app.fn_cancelar_pendiente(%L, 'Ya no lo necesita')$q$,
                                  pg_temp.k('inter'))) like '42501:%';
-  -- Un renglón del protocolo (nació solo, hace 5 días): tampoco.
-  assert pg_temp.error_de(format($q$select app.fn_decidir_pendiente(%L, 'no_aplica', 'Ya no lo necesita')$q$,
-                                 (pg_temp.abierto(pg_temp.k('p1'), 'vpo')).id)) like '42501:%';
+  -- Un renglón del protocolo (nació solo, hace 5 días): 0640, «No aplica» con motivo lo marca
+  -- cualquiera (Ángel, 6 dic); se prueba en 606_fondo_protocolo_anular_posquirurgico.sql.
+  assert app.pendiente_no_aplica_libre(pg_temp.abierto(pg_temp.k('p1'), 'vpo'));
   -- La decisión 'anulado' no entra por aquí.
   assert pg_temp.error_de(format($q$select app.fn_decidir_pendiente(%L, 'anulado', 'x')$q$,
                                  pg_temp.k('inter'))) like '22023:%';
@@ -251,7 +260,7 @@ end $$;
 do $$
 declare x public.pendientes;
 begin
-  x := app.fn_crear_pendiente(pg_temp.k('p3'), 'otro', 'Pedir silla de ruedas');
+  x := app.fn_crear_pendiente(pg_temp.k('p3'), 'otro', 'Pedir silla de ruedas', '{"escrito": true}');
   perform pg_temp.guardar('silla', x.id);
   perform app.fn_anular_pendiente(x.id, 'no_se_pidio');
 end $$;
@@ -262,7 +271,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000143d1');
 do $$
 declare n public.pendientes;
 begin
-  n := app.fn_crear_pendiente(pg_temp.k('p3'), 'otro', 'Pedir silla de ruedas');
+  n := app.fn_crear_pendiente(pg_temp.k('p3'), 'otro', 'Pedir silla de ruedas', '{"escrito": true}');
   assert n.nacio_en = now() and n.nacio_de is null, 'lo anulado por error no hereda días';
 end $$;
 

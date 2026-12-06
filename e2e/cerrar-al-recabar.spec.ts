@@ -200,15 +200,10 @@ test.describe("se cierran capturando laboratorios", () => {
     );
   });
 
-  test("Hb posquirúrgica de urgencias, sin cama ni cirugía registrada: la cierra ESE pendiente", async ({
-    browser,
-  }) => {
-    const c = await caso("hb_posquirurgica");
-    const page = await entrar(browser, c);
-    const mio = await abrirDesdeElModo(page, "Capturar resultados");
-    await capturar(page, TODOS);
-    expect(contextoUltimaBateria(c.estanciaId)).toBe("posquirurgico");
-    await seCerro(page, mio, c, "Recabar Hb posquirúrgica");
+  test("Hb posquirúrgica de urgencias sin operar: no nace (0640, «No está operado»)", async () => {
+    // Antes nacía en cualquier paciente; desde 0640 solo en un operado (cirugía realizada o
+    // ingreso posquirúrgico). La base la rechaza con el mismo porqué que muestra la lista.
+    await expect(caso("hb_posquirurgica")).rejects.toThrow(/No está operado/);
   });
 
   test("Hb posquirúrgica con cama y cirugía realizada (lo que ya funcionaba)", async ({
@@ -225,7 +220,7 @@ test.describe("se cierran capturando laboratorios", () => {
   test("Hb posquirúrgica sin Hb: se guarda, pero dice que falta la Hb y la tarjeta se queda", async ({
     browser,
   }) => {
-    const c = await caso("hb_posquirurgica", { cama: "306" });
+    const c = await caso("hb_posquirurgica", { cama: "306", cirugia: true });
     const page = await entrar(browser, c);
     const mio = await abrirDesdeElModo(page, "Capturar resultados");
     await capturar(page, { glucosa: "120" });
@@ -294,7 +289,8 @@ const YA_ESTA: { tipo: string; descripcion?: string; boton?: string }[] = [
   { tipo: "otra_unidad", descripcion: "UMAE de prueba" },
   { tipo: "hoja_quirurgica" },
   { tipo: "consentimiento" },
-  { tipo: "material_osteosintesis", boton: "Ya llegó el material" },
+  // El material ya no tiene segundo tiempo: termina al imprimir o entregar (0642; ver
+  // iniciar-protocolo.spec.ts).
   { tipo: "donadores", boton: "Ya están los donadores" },
 ];
 

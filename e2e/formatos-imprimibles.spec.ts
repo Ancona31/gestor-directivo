@@ -20,6 +20,7 @@ import {
   dispositivoDe,
   haySupabase,
   ipDePrueba,
+  marcarOperado,
   motivoSinSupabase,
   psql,
   sembrarJefatura,
@@ -165,6 +166,7 @@ test("completar «Hb posquirúrgica» → Imprimir solicitud → vista previa �
 }) => {
   const nombre = "Paciente Prueba Formatos Lab";
   const { j, d, estanciaId } = await preparar(nombre);
+  marcarOperado(estanciaId); // 0640: la Hb posquirúrgica solo nace en un operado.
   const { data: p, error } = await d.schema("app").rpc("fn_crear_pendiente", {
     p_estancia: estanciaId,
     p_tipo: "hb_posquirurgica",
@@ -412,6 +414,7 @@ test("capturas de la hoja de captura y la vista previa a 390 y 1280", async () =
   for (const ancho of [1280, 390]) {
     // Un servicio por ancho: cada uno con su pendiente abierto de Hb posquirúrgica.
     const { j, d, estanciaId } = await preparar(nombre);
+    marcarOperado(estanciaId); // 0640: la Hb posquirúrgica solo nace en un operado.
     await d.schema("app").rpc("fn_crear_pendiente", {
       p_estancia: estanciaId,
       p_tipo: "hb_posquirurgica",

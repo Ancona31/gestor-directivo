@@ -559,7 +559,7 @@ export function CapturarLabs({
                 alCerrar();
               }}
             >
-              {guardada ? "Cerrar sin la foto" : "Cancelar"}
+              {guardada ? "Cerrar sin la foto" : "Cerrar"}
             </Boton>
           </>
         }

@@ -40,6 +40,7 @@ import {
   ETIQUETA_PENDIENTE,
   ETIQUETA_ESTADO,
   ETIQUETA_RESULTADO_VALORACION,
+  esAvisoDelProtocolo,
   estadoVisible,
   semaforoPrequirurgico,
   type ConfigCenso,
@@ -112,11 +113,18 @@ export function EmbudoProtocolo({
   falta,
   config: cfg,
   espacio,
+  otros = [],
 }: {
   paciente: PacienteProtocolo;
   falta: FaltaProtocolo;
   config: ConfigCenso;
   espacio: string;
+  /**
+   * Lo que la base dice que le falta y este embudo no captura ni predice (0640: lo que detiene a
+   * «Programar», el estado, «Actualizar laboratorios» sin toma aquí). Con algo aquí, el resumen
+   * nunca dice «Tiene protocolo completo».
+   */
+  otros?: readonly { texto: string }[];
 }) {
   const router = useRouter();
   const def = useMemo(() => definicionProtocolo(falta), [falta]);
@@ -582,13 +590,22 @@ export function EmbudoProtocolo({
       }
       default: {
         const ed = (x: string) => () => enviar({ tipo: "editar", paso: x });
+        // Un solo juez (0640): lo que el semáforo predice y lo que la base dice fuera del embudo.
+        // Las analíticas fuera de rango avisan, no faltan (Ángel, 6 dic).
+        const faltan = [...sem.motivos.filter((m) => !esAvisoDelProtocolo(m.clave)), ...otros];
+        const avisos = sem.motivos.filter((m) => esAvisoDelProtocolo(m.clave));
+        const bloquea = faltan.some((m) => "nivel" in m && m.nivel === "rojo");
         const detalleColor =
-          sem.color === "verde"
-            ? "Tiene protocolo completo."
-            : `${sem.color === "rojo" ? "No operable por ahora" : "Le falta protocolo"}: ${sem.motivos
+          faltan.length === 0
+            ? avisos.length
+              ? `Tiene protocolo completo, con analíticas anormales: ${avisos
+                  .map((m) => minusculaInicial(m.texto))
+                  .join(", ")}.`
+              : "Tiene protocolo completo."
+            : `${bloquea ? "No operable por ahora" : "Le falta protocolo"}: ${faltan
                 .slice(0, 4)
                 .map((m) => minusculaInicial(m.texto))
-                .join(", ")}${sem.motivos.length > 4 ? "…" : "."}`;
+                .join(", ")}${faltan.length > 4 ? "…" : "."}`;
         return {
           seccion: "Último paso",
           pregunta: "Revisa y guarda",
@@ -616,9 +633,17 @@ export function EmbudoProtocolo({
                 }
               />
               <EstadoResumen
-                color={sem.color}
+                color={
+                  faltan.length === 0
+                    ? avisos.length
+                      ? "amarillo"
+                      : "verde"
+                    : bloquea
+                      ? "rojo"
+                      : "amarillo"
+                }
                 titulo={`Queda como: ${
-                  sem.color === "verde"
+                  faltan.length === 0
                     ? ETIQUETA_ESTADO.listo_para_programar
                     : // «Completar protocolo» (lo que dirá el censo; «Recién ingresado» es la marca).
                       ETIQUETA_ESTADO[estadoVisible("recien_ingresado")]

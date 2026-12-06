@@ -39,10 +39,13 @@ export function EmbudoProgramar({
   p,
   programar,
   fila,
+  avisos = [],
 }: {
   p: PacienteSalida;
   programar: ProgramarCirugia;
   fila: Evidencia;
+  /** Lo anormal que avisa y no bloquea, con su número: «Plaquetas 132 mil, menor de 150 mil». */
+  avisos?: readonly string[];
 }) {
   const [detener, setDetener] = useState(false);
   return (
@@ -61,6 +64,7 @@ export function EmbudoProgramar({
             p={p}
             programar={programar}
             fila={fila}
+            avisos={avisos}
             alDetener={() => setDetener(true)}
             alSalir={salir}
           />
@@ -136,12 +140,14 @@ function EstadoProgramar({
   p,
   programar,
   fila,
+  avisos,
   alDetener,
   alSalir,
 }: {
   p: PacienteSalida;
   programar: ProgramarCirugia;
   fila: Evidencia;
+  avisos: readonly string[];
   alDetener: () => void;
   alSalir: () => void;
 }) {
@@ -189,6 +195,12 @@ function EstadoProgramar({
         {labs ? (
           <Aviso tono="atencion" titulo={labs}>
             Si vencen antes de operarse, sale solo de Listos y renace «Pedir laboratorios».
+          </Aviso>
+        ) : null}
+        {avisos.length ? (
+          // Lo anormal avisa, no bloquea (Ángel, 6 dic): «ya será decisión del servicio».
+          <Aviso tono="atencion" titulo="Con avisos · decide el servicio">
+            <span data-avisos-protocolo="">{avisos.join(" · ")}</span>
           </Aviso>
         ) : null}
         <Recomendaciones recomendaciones={recomendaciones} />

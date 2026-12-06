@@ -65,8 +65,19 @@ export interface PendienteAbierto {
   puede_anular?: boolean;
   /** Hasta cuándo puede anularlo quien lo agregó; nulo para el jefe (sin plazo). */
   anulable_hasta?: string | null;
-  /** Nació solo (regla, cadena o flujo del sistema): la ficha no ofrece anularlo. */
+  /**
+   * No se escribió a mano (0640: origen distinto de «manual» o sin `datos.escrito`): nació de una
+   * regla, una cadena o un flujo del sistema. Solo el jefe lo anula; cualquiera del servicio puede
+   * decir «No aplica» con motivo (`puede_no_aplica`).
+   */
   nace_solo?: boolean;
+  /**
+   * Quien mira puede cerrarlo «No aplica» con motivo (app.puede_no_aplica_de, 0640): lo nacido por
+   * regla, cualquiera que completa pendientes; lo escrito a mano, quien lo escribió (10 min) o el
+   * jefe. Nunca «Programar cirugía», «A cargo de otro servicio», el envío ni la VPA que el protocolo
+   * exige.
+   */
+  puede_no_aplica?: boolean;
   /** Grupo de "Hoy en el piso" (app.grupo_pendiente). */
   grupo?: string;
   /** Quién lo creó (ronda 2). */
@@ -134,6 +145,54 @@ export interface ProgramarCirugia {
   /** Último «le falta» de su linaje. */
   le_falta_desde: string | null;
   detenciones: DetencionProgramar[];
+}
+
+/** Un motivo del juicio del protocolo (app.protocolo_detalle y app.protocolo_detenciones, 0640). */
+export interface MotivoProtocolo {
+  /**
+   * La clave del semáforo (`hb_baja`, `falta_vpa`, `vpa_no_apto`, `grave`…), el tipo del laboratorio
+   * abierto (`actualizar_labs`, `tomar_tsh`…), `detencion`, `estado` o `sin_protocolo`.
+   */
+  clave: string;
+  nivel: string;
+  texto: string;
+  detencion_id?: string;
+  pendiente_id?: string | null;
+}
+
+/**
+ * El único juez del protocolo (app.protocolo_juicio, 0640): el mismo que fija el estado «Listo para
+ * programar» y la condición de «Programar cirugía». Calculado al leer: lo que vence con el reloj ya
+ * se ve. Ninguna pantalla dice «completo» si `listo` es falso.
+ */
+/**
+ * Camino 2 (0641): programado sin protocolo completo. La excepción vigente (o la urgencia aceptada
+ * de 0467, leída igual), con la lista de lo que falta, de la misma fuente.
+ */
+export interface SinProtocoloCompleto {
+  origen: "excepcion" | "urgencia_aceptada";
+  id: string;
+  motivo: string;
+  motivo_texto: string;
+  nota: string | null;
+  en: string;
+  por: string | null;
+  puede_deshacer: boolean;
+  faltan: MotivoProtocolo[];
+}
+
+export interface JuicioProtocolo {
+  listo: boolean;
+  requiere: boolean;
+  /** Lo que FALTA: bloquea «Listo para programar» y «Programar». */
+  motivos: MotivoProtocolo[];
+  /**
+   * AVISOS (Ángel, 6 dic): analíticas anormales que no bloquean («protocolo completo pero con
+   * analíticas anormales»). Conservan su nivel para el color.
+   */
+  avisos?: MotivoProtocolo[];
+  /** Camino 2 vigente: lo que falta ya no detiene el paso; se dice aquí. */
+  sin_protocolo_completo?: SinProtocoloCompleto;
 }
 
 export interface SalidaMarcada {
@@ -280,6 +339,10 @@ export interface FilaCenso {
   valoraciones_anteriores?: ValoracionAnterior[];
   /** "Programar cirugía" abierto (0152): condición, faltantes e historial; null si no hay. */
   programar?: ProgramarCirugia | null;
+  /** El juicio del protocolo (0640): el único que dice si está completo. */
+  protocolo?: JuicioProtocolo | null;
+  /** Operado (cirugía realizada o ingreso posquirúrgico; app.estancia_operada, 0640). */
+  operado?: boolean;
   cirugia: {
     id: string;
     estado: EstadoCirugia;
