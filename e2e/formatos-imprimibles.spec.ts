@@ -190,7 +190,10 @@ test("completar «Hb posquirúrgica» → Imprimir solicitud → vista previa �
   await expect(
     hoja.getByRole("button", { name: "Química sanguínea", pressed: true }),
   ).toBeVisible();
-  await expect(hoja.getByRole("button", { name: "Urgente", pressed: true })).toBeVisible();
+  // La prioridad es «elige uno»: segmentado (m2), con la urgente marcada.
+  await expect(
+    hoja.getByRole("radiogroup", { name: "Prioridad" }).getByRole("radio", { name: "Urgente" }),
+  ).toBeChecked();
   // Un toque más: tiempos de coagulación (la vista previa se vuelve a generar).
   await hoja.getByRole("button", { name: "Tiempos de coagulación" }).click();
   await expect(
@@ -251,7 +254,11 @@ test("«Formatos» de la ficha: emitir un 4-30-200 sin pendiente y reimprimirlo 
   await lista.getByRole("button", { name: /^4-30-200/ }).click();
 
   const hoja = await hojaLista(page, /Imprimir · 4-30-200/);
-  await hoja.getByRole("button", { name: "Cardiología", exact: true }).click();
+  // «Para ser atendido por» es un renglón con su valor: se abre la lista en el sitio y un toque
+  // elige (m2); la lista se cierra sola.
+  await hoja.locator('[data-renglon="para"] > button').click();
+  await hoja.getByRole("radio", { name: "Cardiología", exact: true }).click();
+  await expect(hoja.locator('[data-renglon="para"] [data-valor]')).toHaveText("Cardiología");
   await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
     "aria-busy",
     "true",
