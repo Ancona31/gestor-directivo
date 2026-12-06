@@ -158,7 +158,8 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
   await expect(detalle.getByText("Hecho", { exact: true })).toBeVisible();
   // Nacimiento y cierre exactos; quién lo hizo.
   await expect(detalle.getByText("Nació")).toBeVisible();
-  await expect(detalle.getByText("Quién")).toBeVisible();
+  // t1: «Lo pidió» y «Lo hizo» (antes «Quién»).
+  await expect(detalle.getByText("Lo hizo")).toBeVisible();
   await expect(detalle.getByText("Sin foto")).toBeVisible();
   // Agregar la foto después: cámara → recorte → PDF ligado al pendiente.
   const espera = page.waitForEvent("filechooser");
@@ -236,20 +237,25 @@ test("otros pendientes: salen de la lista al resolverse, viven en su historial p
   );
   await lista.getByRole("button", { name: /^Otros pendientes completados/ }).click();
   const historial = page.getByRole("dialog", { name: "Otros pendientes completados" });
-  await expect(historial.getByRole("button", { name: "Ver: Llamar a familiar" })).toBeVisible();
-  // En el historial, lo hecho dice cuánto tardó.
-  await expect(historial.getByRole("button", { name: "Ver: Llamar a familiar" })).toContainText(
-    "tardó",
-  );
+  // t1: arriba va «Desde el último pase» con lo cerrado desde entonces; la lista por día, después.
+  await expect(historial.locator("[data-desde-el-pase]")).toContainText("Llamar a familiar");
   await expect(
-    historial.getByRole("button", { name: "Ver: Pedir cita de rehabilitación" }),
+    historial.getByRole("button", { name: "Ver: Llamar a familiar" }).last(),
+  ).toBeVisible();
+  // En el historial, lo hecho dice cuánto tardó.
+  await expect(
+    historial.getByRole("button", { name: "Ver: Llamar a familiar" }).last(),
+  ).toContainText("tardó");
+  await expect(
+    historial.getByRole("button", { name: "Ver: Pedir cita de rehabilitación" }).last(),
   ).toBeVisible();
   // Agrupado por día: un encabezado con la fecha de hoy.
   await expect(historial.getByRole("heading")).not.toHaveCount(0);
   // Detalle y Deshacer (quien lo cerró, dentro de 10 min): vuelve a la lista activa.
-  await historial.getByRole("button", { name: "Ver: Pedir cita de rehabilitación" }).click();
+  await historial.getByRole("button", { name: "Ver: Pedir cita de rehabilitación" }).last().click();
   const detalle = page.getByRole("dialog", { name: "Pedir cita de rehabilitación" });
-  await expect(detalle.getByText("Quién")).toBeVisible();
+  // t1: «Lo pidió» y «Lo hizo» (antes «Quién»).
+  await expect(detalle.getByText("Lo hizo")).toBeVisible();
   await expect(detalle.getByRole("button", { name: "Agregar foto" })).toHaveCount(0);
   await detalle.getByRole("button", { name: "Deshacer" }).click();
   await expect(detalle).toBeHidden();

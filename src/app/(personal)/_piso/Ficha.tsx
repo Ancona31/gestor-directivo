@@ -95,6 +95,7 @@ import {
   sinRespuesta,
   useHistorialPendientes,
 } from "./HistorialPendientes";
+import { FilaDesdeElPase } from "./ResultadoDePendiente";
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { contextoPendiente, usePiso } from "./contexto";
@@ -991,6 +992,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               ) : (
                 abiertosOtros.map((x) => filaAbierta(x))
               )}
+              <FilaDesdeElPase historial={historial} alAbrir={() => setVerOtros(true)} />
               {otrosCompletados.length > 0 ? (
                 <FilaLista
                   icono="reloj"
@@ -1022,6 +1024,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             otros={otrosCompletados}
             alElegir={(r) => setDetalle(r.id)}
             paciente={p.paciente.nombre}
+            historial={historial}
           />
           <OtrosCompletados
             abierto={verAnulados}
@@ -1039,6 +1042,11 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             alCambiar={() => {
               recargarHistorial();
               router.refresh();
+            }}
+            alVerEstudios={() => {
+              setDetalle(null);
+              setVerOtros(false);
+              setPestana("estudios");
             }}
           />
 

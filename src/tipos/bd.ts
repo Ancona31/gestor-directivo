@@ -97,6 +97,12 @@ export type Database = {
 "avisos_programacion":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"bateria_resultado_json":
+{ Args: { "b": Omit<Database["public"]['Tables']["baterias_laboratorio"]['Row'], Database["public"]['Tables']["baterias_laboratorio"]['ComputedFields']> }; Returns: Json
+                           },
+"bateria_sirve_a":
+{ Args: { "b": Omit<Database["public"]['Tables']["baterias_laboratorio"]['Row'], Database["public"]['Tables']["baterias_laboratorio"]['ComputedFields']>,"t": Database["public"]['Enums']["tipo_pendiente"] }; Returns: boolean
+                           },
 "bateria_tiene_valores":
 { Args: { "p_bateria": string }; Returns: boolean
                            },
@@ -2003,6 +2009,18 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"resultado_anotar":
+{ Args: { "p_clase": string,"p_estancia": string,"p_id": string }; Returns: undefined
+                           },
+"resultado_de_pendiente":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
+                           },
+"resultado_de_pendiente_id":
+{ Args: { "p_pendiente": string,"p_servicio": string }; Returns: Json
+                           },
+"resultados_ligados_desde":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "reto_consumir":
 { Args: { "id": string,"proposito": string,"sujeto": string }; Returns: string
                            },
@@ -2178,6 +2196,9 @@ export type Database = {
 "tipos_con_foto_de_vuelta":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
                            },
+"tipos_con_resultado_de_laboratorio":
+{ Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
+                           },
 "tipos_de_laboratorio_con_resultado":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
                            },
@@ -2236,6 +2257,9 @@ export type Database = {
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: {
               "en": string,"que": string
             }[]
+                           },
+"ultimo_pase_de":
+{ Args: { "p_ahora": string,"p_estancia": string }; Returns: Json
                            },
 "umbral_espera_cama":
 { Args: { "p_servicio": string }; Returns: number
@@ -4507,6 +4531,68 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "unidades"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"pendiente_resultados": {
+                  Row: {
+                    "bateria_id": string | null,"creado_en": string,"estancia_id": string,"id": string,"pendiente_id": string,"servicio_id": string,"unidad_id": string,"valoracion_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bateria_id"?: string | null,"creado_en"?: string,"estancia_id": string,"id"?: string,"pendiente_id": string,"servicio_id": string,"unidad_id": string,"valoracion_id"?: string | null
+                  }
+                  Update: {
+                    "bateria_id"?: string | null,"creado_en"?: string,"estancia_id"?: string,"id"?: string,"pendiente_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"valoracion_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pendiente_resultados_bateria_id_estancia_id_fkey"
+      columns: ["bateria_id","estancia_id"]
+isOneToOne: false
+      referencedRelation: "baterias_laboratorio"
+      referencedColumns: ["id","estancia_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_pendiente_id_estancia_id_fkey"
+      columns: ["pendiente_id","estancia_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","estancia_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_resultados_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_resultados_valoracion_id_servicio_id_fkey"
+      columns: ["valoracion_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "valoraciones"
+      referencedColumns: ["id","servicio_id"]
     }
                   ]
                 },"pendiente_serie_cambios": {

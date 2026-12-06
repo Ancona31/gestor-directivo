@@ -15,6 +15,7 @@ export * from "./laboratorios";
 export * from "./bateria";
 export * from "./diagnostico";
 export * from "./historial";
+export * from "./resultado";
 export * from "./antiguedad";
 export * from "./antiguos";
 export * from "./fuera";
