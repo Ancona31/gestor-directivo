@@ -696,6 +696,9 @@ begin
     ('app.serie_de_pendiente(uuid, uuid)', '{}'),
     ('app.serie_resumen(public.pendiente_series)', '{}'),
     ('app.serie_cadena_de_pendiente(uuid, uuid)', '{}'),
+    -- Decisiones del piso (0602): las series vuelven al deshacer el egreso; «visto» del asignado.
+    ('app.series_vuelven_al_deshacer(public.estancias, timestamptz)', '{}'),
+    ('app.fn_asignados_vistos(uuid[])', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),

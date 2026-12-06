@@ -75,6 +75,7 @@ import {
   pasosSalida,
   pasosTercerNivel,
   planEgreso,
+  notaPrioritarioAlEgreso,
   planOtroServicio,
   planSalida,
   planTercerNivel,
@@ -382,10 +383,13 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
               {a.tipo === "alta_voluntaria" ? <FotoFormato estanciaId={p.estanciaId} /> : null}
               <p className="mx-1.5 mt-4 text-pie text-texto-secundario">
                 {a.tipo === "defuncion"
-                  ? `Sale del censo y cuenta como egreso por defunción.${conPrioritario ? " Lo que el jefe marcó como prioritario se cierra como «ya no aplica (defunción)» y él lo ve." : ""}`
+                  ? "Sale del censo y cuenta como egreso por defunción."
                   : a.tipo === "cambio_servicio"
                     ? "Sale del censo de Ortopedia y cuenta como egreso por cambio de servicio; sigue en el hospital a cargo de ellos."
-                    : "Sale del censo y cuenta como egreso."}{" "}
+                    : "Sale del censo y cuenta como egreso."}
+                {conPrioritario && notaPrioritarioAlEgreso(a.tipo)
+                  ? ` Lo que el jefe marcó como prioritario se cierra como «${notaPrioritarioAlEgreso(a.tipo)}» y él lo ve.`
+                  : null}{" "}
                 Se puede regresar hasta el corte de las 07:00; después, solo el jefe.
               </p>
             </>

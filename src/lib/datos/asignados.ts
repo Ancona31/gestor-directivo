@@ -12,3 +12,18 @@ export async function leerMisAsignados(cliente: ClienteSupabase): Promise<Asigna
   if (error) throw errorCenso(error);
   return misAsignadosDesdeBase(data);
 }
+
+/**
+ * «Visto» (0602): el residente vio el aviso de estos pendientes. La base solo marca lo que es suyo,
+ * vigente y sin ver, del servicio de la sesión; devuelve cuántos marcó.
+ */
+export async function marcarAsignadosVistos(
+  cliente: ClienteSupabase,
+  pendientes: string[],
+): Promise<number> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_asignados_vistos", { p_pendientes: pendientes });
+  if (error) throw errorCenso(error);
+  return typeof data === "number" ? data : 0;
+}

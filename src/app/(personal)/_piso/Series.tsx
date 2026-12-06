@@ -611,6 +611,8 @@ function CambiarSerie({
   const [de, setDe] = useState<string | null>(null);
   // «En pausa» se ve movido en el acto; si la base dice que no, regresa (m3).
   const [enPausa, setEnPausa] = useState(false);
+  // «Terminar» no se deshace: pide confirmación en el sitio (Ángel, 6 dic: «que pregunte antes»).
+  const [confirmar, setConfirmar] = useState(false);
   const clave = useRef("");
   // La hoja existe para cambiar esto: «Cada cuánto» empieza abierto y elegir sigue de un toque.
   const renglones = useRenglonAbierto(serie !== null, "cada");
@@ -618,6 +620,7 @@ function CambiarSerie({
     setDe(serie?.id ?? null);
     setError(null);
     setEnPausa(serie?.estado === "pausada");
+    setConfirmar(false);
   }
   useEffect(() => {
     if (serie) clave.current = crypto.randomUUID();
@@ -716,15 +719,40 @@ function CambiarSerie({
             Cada cuánto aplica desde la siguiente vuelta. En pausa no salen vueltas ni cuentan
             omisiones. Al egreso termina sola.
           </p>
-          {/* Aparte y en rojo, para no tocarlo por error. */}
+          {/* Aparte y en rojo, para no tocarlo por error; antes de terminar, pregunta en el sitio. */}
           <GrupoAjustes>
-            <RenglonAccion
-              etiqueta="Terminar serie"
-              tono="rojo"
-              onClick={() => hacer("terminar")}
-              deshabilitado={guardando}
-              data-terminar-serie=""
-            />
+            {confirmar ? (
+              <>
+                <p
+                  role="alert"
+                  data-confirmar-terminar=""
+                  className="px-4 py-2.5 text-pie text-pretty text-texto-secundario"
+                >
+                  ¿Terminar «{serie.nombre}»? Ya no nacen más vueltas y no se puede deshacer.
+                </p>
+                <RenglonAccion
+                  etiqueta="Sí, terminar"
+                  tono="rojo"
+                  onClick={() => hacer("terminar")}
+                  deshabilitado={guardando}
+                  data-terminar-serie-si=""
+                />
+                <RenglonAccion
+                  etiqueta="Cancelar"
+                  onClick={() => setConfirmar(false)}
+                  deshabilitado={guardando}
+                  data-terminar-serie-no=""
+                />
+              </>
+            ) : (
+              <RenglonAccion
+                etiqueta="Terminar serie"
+                tono="rojo"
+                onClick={() => setConfirmar(true)}
+                deshabilitado={guardando}
+                data-terminar-serie=""
+              />
+            )}
           </GrupoAjustes>
           {error ? (
             <p role="alert" className="px-4 text-pie text-rojo-texto">

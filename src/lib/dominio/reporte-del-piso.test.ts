@@ -4,10 +4,11 @@ import {
   armarReporteDelPiso,
   cifraDe,
   conSigno,
+  esperaEnvio,
   esperaMaterial,
-  esperaTraslado,
   ordenCamas,
   rangosEstancia,
+  seriesDelReporte,
   textoHoras,
   unDecimal,
   type ReporteDelPiso,
@@ -130,6 +131,99 @@ describe("movimiento", () => {
   });
 });
 
+describe("decisiones del 6 dic", () => {
+  it("«Esperan envío a otra unidad»: los que tienen el pendiente abierto, con sus camas", () => {
+    const { r, p } = armar(52);
+    const x = renglon(r, "espera-envio");
+    expect(x.concepto).toBe("Esperan envío a otra unidad");
+    expect(Number(x.cifra)).toBe(
+      p.censo.pacientes.filter((f) =>
+        f.pendientes.some((y) => y.tipo === "otra_unidad" || y.tipo === "envio_tercer_nivel"),
+      ).length,
+    );
+    expect(x.camas.length).toBe(Number(x.cifra));
+    expect(cifraDe(r, "espera-traslado")).toBeNull();
+  });
+
+  it("altas voluntarias de ayer, aparte de las altas", () => {
+    const p = pisoDePrueba(5);
+    const r = armarReporteDelPiso({
+      ...p,
+      movimiento: {
+        ...p.movimiento,
+        ayer: { ...p.movimiento.ayer, altas: 2, altas_voluntarias: 1 },
+      },
+      servicio: "Ortopedia",
+    });
+    expect(cifraDe(r, "altas-ayer")).toBe("2");
+    expect(cifraDe(r, "altas-voluntarias-ayer")).toBe("1");
+    const columnas = r.secciones.find((x) => x.clave === "movimiento")!.columnas!;
+    expect(columnas.map((c) => c.concepto)).toEqual([
+      "Ingresos de ayer",
+      "Ingresos de hoy",
+      "Altas de ayer",
+      "Voluntarias de ayer",
+      "Defunciones de ayer",
+    ]);
+    expect(cifraDe(armar(5).r, "altas-voluntarias-ayer")).toBe("0");
+  });
+
+  it("estancia promedio de los internados hoy", () => {
+    const { r, p } = armar(52);
+    const prom =
+      p.censo.pacientes.reduce((n, f) => n + f.dias_estancia, 0) / p.censo.pacientes.length;
+    const s = r.secciones.find((x) => x.clave === "estancia")!;
+    expect(s.nota).toBe(
+      `corte del servicio: más de 7 días · promedio: ${unDecimal(prom)} días (52 internados)`,
+    );
+  });
+
+  it("pendientes que se repiten: las que no se hicieron en su último periodo, con camas", () => {
+    const { r, p } = armar(52);
+    const s = r.secciones.find((x) => x.clave === "series")!;
+    expect(s.titulo).toBe("Pendientes que se repiten");
+    const vivas = p.movimiento.series!;
+    const sin = vivas.filter((x) => x.seguidas > 0);
+    expect(s.nota).toBe(
+      `${vivas.length} series activas · ${vivas.reduce((n, x) => n + x.omisiones, 0)} omisiones en total`,
+    );
+    const x = renglon(r, "series-sin-hacer");
+    expect(x.cifra).toBe(String(sin.length));
+    expect(x.camas.length).toBe(sin.length);
+    expect(x.camas.every((c) => c.detalle === "2 seguidas")).toBe(true);
+    // Sin series: lo dice, sin camas.
+    const nada = armarReporteDelPiso({
+      ...p,
+      movimiento: { ...p.movimiento, series: [] },
+      servicio: "Ortopedia",
+    });
+    expect(nada.secciones.find((y) => y.clave === "series")!.nota).toBe("ninguna serie activa");
+    expect(renglon(nada, "series-sin-hacer").texto).toBe("ninguna");
+  });
+
+  it("las series se juntan por cama y no cuentan pacientes fuera del censo", () => {
+    const camas = new Map([
+      ["e1", "305"],
+      ["e2", "espera cama"],
+    ]);
+    const r = seriesDelReporte(
+      [
+        { estancia_id: "e1", omisiones: 3, seguidas: 3 },
+        { estancia_id: "e1", omisiones: 1, seguidas: 1 },
+        { estancia_id: "e2", omisiones: 1, seguidas: 0 },
+        { estancia_id: "fuera", omisiones: 9, seguidas: 9 },
+      ],
+      camas,
+    );
+    expect(r).toEqual({
+      vivas: 3,
+      omisiones: 5,
+      sinHacer: 2,
+      camas: [{ cama: "305", detalle: "2 series, 3 seguidas" }],
+    });
+  });
+});
+
 describe("sin nombres: puras camas", () => {
   it("ningún nombre de paciente ni de médico en el reporte", () => {
     const { r } = armar(120);
@@ -183,15 +277,13 @@ describe("reglas pequeñas", () => {
     expect(conSigno(2)).toBe("+2");
     expect(conSigno(-3)).toBe("−3");
   });
-  it("traslado y material salen de su fuente", () => {
+  it("envío a otra unidad y material salen de su fuente", () => {
     const base = { pendientes: [], envio_tercer_nivel: null, programar: null } as never;
-    expect(esperaTraslado(base)).toBe(false);
-    expect(
-      esperaTraslado({
-        pendientes: [{ tipo: "envio_tercer_nivel" }],
-        envio_tercer_nivel: null,
-      } as never),
-    ).toBe(true);
+    expect(esperaEnvio(base)).toBe(false);
+    expect(esperaEnvio({ pendientes: [{ tipo: "envio_tercer_nivel" }] } as never)).toBe(true);
+    expect(esperaEnvio({ pendientes: [{ tipo: "otra_unidad" }] } as never)).toBe(true);
+    // Ángel, 6 dic: no es «espera ambulancia para irse de alta»; solo el envío a otra unidad.
+    expect(esperaEnvio({ pendientes: [{ tipo: "solicitar_ambulancia" }] } as never)).toBe(false);
     expect(esperaMaterial(base)).toBe(false);
     expect(
       esperaMaterial({

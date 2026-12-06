@@ -11,14 +11,20 @@
  *  - altas proyectadas para hoy: «Por egresar» de Hoy en el piso (listo para alta, o prealta cuyo
  *    día tentativo ya llegó: el alta iniciada de 0530/0550 pone ahí su fecha);
  *  - de alta que siguen ocupando cama: «Altas detenidas» (alta demorada) con su causa;
- *  - esperan traslado o envío a otra unidad: el traslado registrado (envío a tercer nivel) o un
- *    pendiente abierto del grupo «tercer nivel» (envío a tercer nivel u otra unidad, 0401);
+ *  - esperan envío a otra unidad: un pendiente abierto de envío a otra unidad (los dos tipos que
+ *    lo piden: «Traslado a otra unidad», antes envío a tercer nivel, y «Envío a otra unidad», 0401).
+ *    Ángel, 6 dic: «esperan traslado» se leía también como «esperan ambulancia para irse de alta»;
+ *    se rotula «Esperan envío a otra unidad» y cuenta solo eso;
  *  - quirúrgico: estado «Completar protocolo», pendientes VPO/VPA abiertos, el hilo de la valoración
  *    (0462–0469), material de osteosíntesis (0510 y la detención «material», 0451), «Listos para
  *    programar» (la regla de Resumen de piso) y la cirugía con fecha;
- *  - estancia: los días de estancia del censo contra el umbral del servicio (estancia prolongada).
- * El movimiento de ayer (altas y defunciones) lo da app.reporte_del_piso (0596) con el día de
- * guardia del servicio. Puro: lo prueba vitest.
+ *  - estancia: los días de estancia del censo contra el umbral del servicio (estancia prolongada) y
+ *    la estancia promedio de los internados (Ángel, 6 dic);
+ *  - pendientes que se repiten: las series vivas con su vuelta sin hacer en su último periodo, por
+ *    cama (0599; Ángel, 6 dic: «omisiones en el reporte impreso del piso: sí, con camas»).
+ * El movimiento de ayer (altas, altas voluntarias aparte, defunciones) y las omisiones de las
+ * series los da app.reporte_del_piso (0596, 0602) con el día de guardia del servicio (07:00 a
+ * 07:00 en la zona de su unidad: «hoy» es el día de guardia). Puro: lo prueba vitest.
  */
 import type { CensoCrudo, FilaCenso, HoyEnElPisoCrudo } from "./censo/fila";
 import { normalizarConfig } from "./censo/config";
@@ -34,7 +40,7 @@ export interface EgresosDelDia {
   fecha: string;
   desde: string;
   hasta: string;
-  /** Altas (incluye las voluntarias). */
+  /** Altas (sin las voluntarias, que van aparte desde 0602). */
   altas: number;
   altas_voluntarias: number;
   defunciones: number;
@@ -49,7 +55,18 @@ export interface MovimientoCrudo {
   generado_en: string;
   ayer: EgresosDelDia;
   hoy: EgresosDelDia;
+  /**
+   * Las series vivas de los pacientes en el censo (0602): sus omisiones en total y las seguidas al
+   * final (las de su último periodo). Sin nombres: la cama la pone el censo.
+   */
+  series?: SerieDelReporte[];
   firma: { nombre: string; suplente: boolean };
+}
+
+export interface SerieDelReporte {
+  estancia_id: string;
+  omisiones: number;
+  seguidas: number;
 }
 
 // ── El reporte ─────────────────────────────────────────────────────────────────
@@ -74,7 +91,7 @@ export interface RenglonReporte {
 }
 
 export interface SeccionReporte {
-  clave: "ocupacion" | "movimiento" | "quirurgico" | "estancia";
+  clave: "ocupacion" | "movimiento" | "quirurgico" | "estancia" | "series";
   titulo: string;
   /** A la derecha del rótulo. */
   nota?: string | null;
@@ -164,11 +181,11 @@ export function conSigno(n: number): string {
   return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0";
 }
 
-const TERCER_NIVEL = new Set(["envio_tercer_nivel", "otra_unidad"]);
+const ENVIO_A_OTRA_UNIDAD = new Set(["envio_tercer_nivel", "otra_unidad"]);
 
-/** ¿Espera traslado o envío a otra unidad? (traslado registrado o su pendiente abierto). */
-export function esperaTraslado(f: Pick<FilaCenso, "envio_tercer_nivel" | "pendientes">): boolean {
-  return Boolean(f.envio_tercer_nivel) || f.pendientes.some((x) => TERCER_NIVEL.has(x.tipo));
+/** ¿Espera envío a otra unidad? (un pendiente abierto de envío a otra unidad; 0602). */
+export function esperaEnvio(f: Pick<FilaCenso, "pendientes">): boolean {
+  return f.pendientes.some((x) => ENVIO_A_OTRA_UNIDAD.has(x.tipo));
 }
 
 /** ¿Espera material de osteosíntesis? (su pendiente abierto, 0510, o la detención «material»). */
@@ -355,7 +372,7 @@ export function armarReporteDelPiso(e: EntradaReporte): ReporteDelPiso {
       detalle: x.causa?.trim() ? minusculaInicial(x.causa.trim()) : null,
     })),
   );
-  const traslado = pacientes.filter(esperaTraslado);
+  const envio = pacientes.filter(esperaEnvio);
   const porLiberar = proyectadas.length + deAltaEnCama.length;
   const balance = porLiberar - t.espera.total;
   const otrosEgresos = [
@@ -372,6 +389,12 @@ export function armarReporteDelPiso(e: EntradaReporte): ReporteDelPiso {
       { clave: "ingresos-ayer", concepto: "Ingresos de ayer", cifra: ingresosAyer },
       { clave: "ingresos-hoy", concepto: "Ingresos de hoy", cifra: hoy.ingresos.total },
       { clave: "altas-ayer", concepto: "Altas de ayer", cifra: mov.ayer.altas },
+      // Ángel, 6 dic: las altas voluntarias, aparte de las altas (0602: «altas» ya no las cuenta).
+      {
+        clave: "altas-voluntarias-ayer",
+        concepto: "Voluntarias de ayer",
+        cifra: mov.ayer.altas_voluntarias,
+      },
       { clave: "defunciones-ayer", concepto: "Defunciones de ayer", cifra: mov.ayer.defunciones },
     ],
     renglones: [
@@ -401,11 +424,11 @@ export function armarReporteDelPiso(e: EntradaReporte): ReporteDelPiso {
         texto: deAltaEnCama.length ? null : "ninguno",
       },
       {
-        clave: "espera-traslado",
-        concepto: "Esperan traslado o envío a otra unidad",
-        cifra: String(traslado.length),
-        camas: camas(traslado),
-        texto: traslado.length ? null : "ninguno",
+        clave: "espera-envio",
+        concepto: "Esperan envío a otra unidad",
+        cifra: String(envio.length),
+        camas: camas(envio),
+        texto: envio.length ? null : "ninguno",
       },
       {
         clave: "balance",
@@ -481,10 +504,13 @@ export function armarReporteDelPiso(e: EntradaReporte): ReporteDelPiso {
   const estancia: SeccionReporte = {
     clave: "estancia",
     titulo: "Estancia prolongada",
+    // Ángel, 6 dic: la estancia promedio, de los internados de hoy (días del censo). Va en la nota
+    // para que el reporte siga cabiendo en una hoja con el piso lleno.
     nota:
-      promedio !== null
-        ? `estancia promedio de los internados: ${unDecimal(promedio)} días`
-        : "sin internados",
+      `corte del servicio: más de ${umbral} días · promedio: ` +
+      (promedio !== null
+        ? `${unDecimal(promedio)} días (${plural(pacientes.length, "internado", "internados")})`
+        : "sin internados"),
     renglones: [
       {
         clave: "estancia-media",
@@ -504,19 +530,70 @@ export function armarReporteDelPiso(e: EntradaReporte): ReporteDelPiso {
     ],
   };
 
+  // ── Pendientes que se repiten (0599, 0602) ──────────────────────────────────
+  const series = seriesDelReporte(mov.series ?? [], camaPorEstancia);
+  const seccionSeries: SeccionReporte = {
+    clave: "series",
+    titulo: "Pendientes que se repiten",
+    nota: series.vivas
+      ? `${plural(series.vivas, "serie activa", "series activas")} · ${plural(series.omisiones, "omisión", "omisiones")} en total`
+      : "ninguna serie activa",
+    renglones: [
+      {
+        clave: "series-sin-hacer",
+        concepto: "No se hicieron en su último periodo",
+        cifra: String(series.sinHacer),
+        camas: series.camas,
+        texto: series.sinHacer ? null : series.vivas ? "todas al día" : "ninguna",
+      },
+    ],
+  };
+
   return {
     corte: hoy.generado_en,
     zona: mov.zona_horaria ?? censo.zona_horaria ?? null,
     dia: mov.dia,
     cifras,
     barra,
-    secciones: [ocupacion, movimiento, quirurgico, estancia],
+    secciones: [ocupacion, movimiento, quirurgico, estancia, seccionSeries],
     firma: {
       nombre: mov.firma.nombre,
       cargo: mov.firma.suplente
         ? `Encargado de la jefatura del servicio de ${e.servicio}`
         : `Jefe del servicio de ${e.servicio}`,
     },
+  };
+}
+
+/**
+ * Las series vivas de los pacientes del censo: cuántas no se hicieron en su último periodo (como el
+ * tablero, «Se repiten»), las omisiones en total y las camas (una vez por paciente, con «2 series»
+ * o «3 seguidas» si hace falta). Las de pacientes que ya no están en el censo no cuentan.
+ */
+export function seriesDelReporte(
+  xs: readonly SerieDelReporte[],
+  camaPorEstancia: ReadonlyMap<string, string>,
+): { vivas: number; omisiones: number; sinHacer: number; camas: CamaReporte[] } {
+  const del = xs.filter((x) => camaPorEstancia.has(x.estancia_id));
+  const porEstancia = new Map<string, { n: number; seguidas: number }>();
+  for (const x of del) {
+    if (!(x.seguidas > 0)) continue;
+    const a = porEstancia.get(x.estancia_id) ?? { n: 0, seguidas: 0 };
+    porEstancia.set(x.estancia_id, { n: a.n + 1, seguidas: Math.max(a.seguidas, x.seguidas) });
+  }
+  return {
+    vivas: del.length,
+    omisiones: del.reduce((n, x) => n + Math.max(0, x.omisiones), 0),
+    sinHacer: del.filter((x) => x.seguidas > 0).length,
+    camas: ordenCamas(
+      [...porEstancia].map(([id, a]) => ({
+        cama: camaPorEstancia.get(id)!,
+        detalle:
+          [a.n > 1 ? `${a.n} series` : null, a.seguidas > 1 ? `${a.seguidas} seguidas` : null]
+            .filter(Boolean)
+            .join(", ") || null,
+      })),
+    ),
   };
 }
 

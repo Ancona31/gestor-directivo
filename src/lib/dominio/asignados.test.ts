@@ -8,6 +8,7 @@ import {
   misAsignadosDesdeBase,
   nuevos,
   porEstancia,
+  porMarcarVistos,
   renglon,
   textoAviso,
   tituloFranja,
@@ -32,6 +33,7 @@ function a(n: number, por = JEFE, extra: Partial<AsignadoAMi> = {}): AsignadoAMi
     asignadaEn: "2026-12-05T14:55:00.000Z",
     por,
     prioritario: false,
+    vistaEn: null,
     ...extra,
   };
 }
@@ -51,13 +53,19 @@ describe("misAsignadosDesdeBase", () => {
         asignada_en: AHORA,
         por: { id: "j", nombre: "Jefe", jefe: true },
         prioritario: true,
+        vista_en: "2026-12-05T20:32:00+00:00",
       },
       { pendiente_id: "p2" },
       null,
       "x",
     ]);
     expect(l).toHaveLength(1);
-    expect(l[0]).toMatchObject({ pendienteId: "p1", prioritario: true, por: { jefe: true } });
+    expect(l[0]).toMatchObject({
+      pendienteId: "p1",
+      prioritario: true,
+      por: { jefe: true },
+      vistaEn: "2026-12-05T20:32:00+00:00",
+    });
     expect(dondeEsta(l[0])).toBe("URG");
     expect(misAsignadosDesdeBase(null)).toEqual([]);
   });
@@ -138,5 +146,26 @@ describe("lo nuevo", () => {
     expect(porEstancia(l).get("e1")).toHaveLength(2);
     expect(huella(l)).toBe(huella([...l].reverse()));
     expect(huella(l)).not.toBe(huella([a(1)]));
+  });
+});
+
+describe("visto (0602)", () => {
+  const U1 = "00000000-0000-4000-8000-000000000001";
+  const U2 = "00000000-0000-4000-8000-000000000002";
+  it("solo lo que no está visto ni enviado, sin repetir y con ids válidos", () => {
+    const l = [
+      a(1, JEFE, { pendienteId: U1 }),
+      a(2, JEFE, { pendienteId: U1 }),
+      a(3, JEFE, { pendienteId: U2, vistaEn: AHORA }),
+      a(4),
+    ];
+    expect(porMarcarVistos(l, new Set())).toEqual([U1]);
+    expect(porMarcarVistos(l, new Set([U1]))).toEqual([]);
+  });
+  it("a lo más 200 por llamada", () => {
+    const l = Array.from({ length: 250 }, (_, i) =>
+      a(i, JEFE, { pendienteId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}` }),
+    );
+    expect(porMarcarVistos(l, new Set())).toHaveLength(200);
   });
 });

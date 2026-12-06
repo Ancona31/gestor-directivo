@@ -7,7 +7,8 @@
  * (por el jefe o por un médico de base), de pacientes en el censo. Con ella se arman la franja
  * («El jefe te asignó 2 pendientes»), la marca del renglón y de la tarjeta («Para ti · del jefe»)
  * y el aviso de lo nuevo. No hay «leído»: lo que se resuelve, se cancela o se reasigna sale de la
- * lectura y el conteo baja solo.
+ * lectura y el conteo baja solo. Sí hay «visto» (0602, Ángel 6 dic): la primera vez que el aviso o
+ * la franja se le muestran al residente queda la hora, y quien asignó lee discreto «visto 14:32».
  *
  * Puro.
  */
@@ -30,6 +31,8 @@ export interface AsignadoAMi {
   por: { id: string; nombre: string; jefe: boolean };
   /** Es además prioritario del jefe (ese ya tiene su franja roja y su hoja «Enterado»). */
   prioritario: boolean;
+  /** Cuándo vio el residente el aviso (0602); null si todavía no. */
+  vistaEn: string | null;
 }
 
 const texto = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
@@ -69,6 +72,7 @@ export function misAsignadosDesdeBase(entrada: unknown): AsignadoAMi[] {
       asignadaEn,
       por: { id: porId, nombre: porNombre, jefe: por.jefe === true },
       prioritario: f.prioritario === true,
+      vistaEn: texto(f.vista_en),
     });
   }
   return salida;
@@ -219,4 +223,22 @@ export function huella(lista: readonly AsignadoAMi[]): string {
     .map((a) => `${a.pendienteId}:${a.asignadaEn}`)
     .sort()
     .join("|");
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Lo que falta marcar como visto (0602) de lo que se le acaba de mostrar: sin repetir, sin lo que la
+ * base ya trae visto ni lo que ya se mandó en esta pantalla, solo ids válidos y a lo más 200 (el
+ * tope de `app.fn_asignados_vistos`).
+ */
+export function porMarcarVistos(
+  mostrados: readonly Pick<AsignadoAMi, "pendienteId" | "vistaEn">[],
+  enviados: ReadonlySet<string>,
+): string[] {
+  const salida = new Set<string>();
+  for (const a of mostrados)
+    if (!a.vistaEn && !enviados.has(a.pendienteId) && UUID.test(a.pendienteId))
+      salida.add(a.pendienteId);
+  return [...salida].slice(0, 200);
 }

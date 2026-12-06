@@ -19,6 +19,7 @@ import { renderizarPDF } from "../renderizar";
 import {
   abreviar,
   acomodo,
+  fechaDelMembrete,
   ALTO_UTIL,
   PlantillaReporteDelPiso,
   renglonesDeCamas,
@@ -103,9 +104,11 @@ describe("una sola hoja carta vertical", () => {
     }
   });
 
-  it("piso lleno sin sobrecupo: letra completa, sin abreviar", () => {
+  // Con «Voluntarias de ayer» y «Pendientes que se repiten» (0602, 6 dic) el piso lleno ya no cabe
+  // con la letra al 100 %: baja un paso (95 %), sin abreviar camas.
+  it("piso lleno sin sobrecupo: casi letra completa, sin abreviar", () => {
     const a = acomodo(datos(30));
-    expect(a.m.s).toBe(1);
+    expect(a.m.s).toBeGreaterThanOrEqual(0.95);
     expect(a.tope).toBe(Infinity);
   });
 
@@ -139,6 +142,25 @@ describe("una sola hoja carta vertical", () => {
     const pdf = await renderizarPDF(createElement(PlantillaReporteDelPiso, { datos: d }));
     expect(contarHojasPDF(pdf)).toBe(1);
   }, 60_000);
+});
+
+describe("fecha del membrete: el día de guardia", () => {
+  const zona = "America/Mexico_City";
+  it("de día, la fecha del calendario y la hora del corte", () => {
+    expect(fechaDelMembrete("2026-12-05", new Date("2026-12-05T13:40:00Z"), zona)).toBe(
+      "Sábado 5 de diciembre de 2026 · corte a las 07:40 h",
+    );
+  });
+  it("de madrugada, la guardia que sigue corriendo y el corte aparte", () => {
+    expect(fechaDelMembrete("2026-12-05", new Date("2026-12-06T09:10:00Z"), zona)).toBe(
+      "Guardia del sábado 5 de diciembre de 2026 · corte: 6 dic 2026 a las 03:10 h",
+    );
+  });
+  it("sin día, como antes", () => {
+    expect(fechaDelMembrete(null, new Date("2026-12-05T13:40:00Z"), zona)).toBe(
+      "Sábado 5 de diciembre de 2026 · corte a las 07:40 h",
+    );
+  });
 });
 
 describe("camas partidas con sangría", () => {

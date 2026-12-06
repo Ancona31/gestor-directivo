@@ -747,9 +747,22 @@ function Pie({ d, generado }: { d: DatosReporteImpreso; generado: string }) {
   );
 }
 
+/**
+ * La fecha del membrete: la del día de guardia (07:00 a 07:00 del servicio), que es el «hoy» de las
+ * cifras. Si el corte cae de madrugada, ya en el día siguiente del calendario, se dice las dos
+ * cosas: «Guardia del sábado 5 de diciembre de 2026 · corte: 6 dic 2026 a las 03:10 h».
+ */
+export function fechaDelMembrete(dia: string | null | undefined, corte: Date, zona: string | null) {
+  const c = fechaYHora(corte, zona);
+  const d =
+    dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? fechaYHora(new Date(`${dia}T12:00:00Z`), "UTC") : null;
+  if (!d || d.larga === c.larga) return `${c.larga} · corte a las ${c.hora} h`;
+  const larga = d.larga.charAt(0).toLowerCase() + d.larga.slice(1);
+  return `Guardia del ${larga} · corte: ${c.corta} a las ${c.hora} h`;
+}
+
 export function PlantillaReporteDelPiso({ datos }: { datos: DatosReporteImpreso }) {
   const r = datos.reporte;
-  const corte = fechaYHora(new Date(r.corte), r.zona);
   const gen = fechaYHora(datos.generadoEn, r.zona);
   const { m, secciones } = acomodo(datos);
   return (
@@ -774,7 +787,7 @@ export function PlantillaReporteDelPiso({ datos }: { datos: DatosReporteImpreso 
           paddingHorizontal: MARGEN.lados,
         }}
       >
-        <Membrete d={datos} m={m} fecha={`${corte.larga} · corte a las ${corte.hora} h`} />
+        <Membrete d={datos} m={m} fecha={fechaDelMembrete(r.dia, new Date(r.corte), r.zona)} />
         <View style={{ flexDirection: "row", marginTop: m.cifra.top, gap: HUECO_CIFRAS }}>
           {r.cifras.map((c) => (
             <Cifra key={c.clave} c={c} m={m} />
