@@ -161,9 +161,11 @@ test("el residente pide «Curación» diaria con foto, la hace con su foto; al d
   await hoja.locator("[data-foto-evidencia]").click();
   await (await elegir).setFiles({ name: "curacion.jpg", mimeType: "image/jpeg", buffer: imagen });
   await usarRecorte(page, { completa: true });
-  await expect(hoja.locator("[data-foto-evidencia]")).toContainText("Foto guardada", {
+  // La foto es un renglón que dice su estado (m3): «Foto de hoy · Guardada».
+  await expect(hoja.locator("[data-foto-evidencia]")).toHaveAttribute("data-foto-guardada", "", {
     timeout: 30_000,
   });
+  await expect(hoja.locator("[data-foto-evidencia]")).toContainText("Guardada");
   await hoja.locator("[data-cerrar-otro]").click();
   await expect(hoja).toBeHidden({ timeout: 20_000 });
   await expect

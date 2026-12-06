@@ -1,0 +1,1077 @@
+[
+  {
+    "slug": "agregar-pendiente-prioritario",
+    "titulo": "Agregar pendiente prioritario",
+    "archivo": "src/app/(personal)/_piso/MarcarPrioritario.tsx:131 (piezas: PedidoConPreguntas.tsx CategoriaDelEscrito/ElegirInterconsulta; PedirPendiente.tsx:93 ParaResidente; Series.tsx:178 OpcionesSeRepite)",
+    "quien": "jefe (o su suplente)",
+    "como_se_llega": "Censo › ficha del paciente › «Agregar pendiente prioritario».",
+    "calificacion": "desordenado",
+    "patrones": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "evidencia": "Versión del jefe del diálogo que se rediseña, pero es otro componente y no se toca en esa rama. Seis bloques al mismo nivel, sin tarjeta salvo «Se repite». Cinco tiras de pastillas con flex-wrap: «¿Qué es?» 5, «¿A qué servicio?» 11, residentes 4+«Otros», «Cada cuánto» 6, «Hasta cuándo» 3. «Pide foto en cada vuelta» es una pastilla con role=switch hecha a mano (Series.tsx:273) junto a un Interruptor real. Los títulos son de pie de página. Con interconsulta y «Se repite» mide unos 1,500 px y no cabe en el iPad. Para elegir uno de N mezcla pastillas, un segmentado (Dentro/Fuera) y un stepper −/+.",
+    "controles": [
+      "Descripción «<Paciente> · a la brevedad: se avisa a todos y se realerta cada hora»",
+      "Campo «Pendiente» (placeholder «Ej. Solicitar interconsulta a Hematología», máx. 300)",
+      "«¿Qué es?» (uno): Pendiente simple · Laboratorio · Estudio de imagen · Interconsulta o valoración · Envío a otra unidad (+ línea de ayuda por categoría)",
+      "Con interconsulta, segmentado «¿Dentro o fuera de la unidad?»: Dentro · 4-30-200 | Fuera · 4-30-8",
+      "«¿A qué servicio?» (uno): Anestesiología · Angiología y cirugía vascular · Cardiología · Cirugía general · Geriatría · Infectología · Medicina física y rehabilitación · Medicina interna · Nefrología · Neurocirugía · Otro (campo «Servicio», «Ej. Hematología»)",
+      "«¿Para un residente? (opcional)» (uno): A quien lo tome · <residentes de guardia> · «Otros residentes · N»",
+      "Tarjeta «Se repite» (Interruptor; «Curación diaria, glucemia cada turno…»). Encendido: «Cada cuánto»: Cada turno · Cada 12 h · Diario · Cada 2 días · Cada 3 días · Semanal; «Hasta cuándo»: Hasta el alta · Unas veces · Hasta una fecha; stepper − «3 veces» + (1–60) o «Termina el» + fecha; pastilla-interruptor «Pide foto en cada vuelta»; ayudas «Curación, transfusión o un pendiente escrito: no se marca hecha sin su foto.» / «Si no se hace en su periodo, queda como no realizada y sale la siguiente.»",
+      "Campo «Nota (opcional)» («Ej. antes del pase», máx. 140)",
+      "Botones «Agregar prioritario» · «Cancelar»"
+    ],
+    "propuesta": "Igual que el «Agregar pendiente» rediseñado: campo «Pendiente» y debajo un grupo con renglones de valor («Qué es», y si es interconsulta «Servicio» y «Dentro/Fuera»; «Para · A quien lo tome»). «Se repite» va como interruptor; encendido muestra «Cada cuánto», «Hasta cuándo» y «Foto en cada vuelta» (interruptor). Cada lista se abre en el sitio, una a la vez, y la nota queda como último renglón.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/agregar-pendiente-prioritario.png"
+  },
+  {
+    "slug": "solicitud-laboratorio-rayos-x",
+    "titulo": "Imprimir · Laboratorio y rayos X",
+    "archivo": "src/app/(personal)/_piso/formatos/HojaSolicitud.tsx:544 (CapturaEstudios :766; Chips :701)",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Ficha › Más › Formatos › «Laboratorio y rayos X», o un pendiente de lab/imagen › «Imprimir solicitud».",
+    "calificacion": "desordenado",
+    "patrones": [
+      1,
+      3,
+      4,
+      5
+    ],
+    "evidencia": "Columna de 380 px con cuatro tiras flex-wrap seguidas: 13 estudios, Prioridad (2), 12 regiones (6 renglones desiguales) y 4 proyecciones. Los títulos van en versalitas de 12 px y no hay tarjetas. La misma pastilla sirve para elegir uno (Prioridad) y varios (estudios, regiones). La mitad queda bajo el pliegue de la columna.",
+    "controles": [
+      "Hoja amplia «Imprimir · <formato>». Izquierda: vista previa PDF. Derecha (columna con desplazamiento propio): ",
+      "«LABORATORIO · QUÉ SE PIDE» (varios): Biometría hemática · Química sanguínea · Electrolitos séricos · Tiempos de coagulación · Grupo y Rh · Examen general de orina · Pruebas de función hepática · Perfil tiroideo / TSH · Proteína C reactiva · Velocidad de sedimentación · Hemoglobina glucosilada · Pruebas cruzadas · «Otro…» (campo «Otros estudios»)",
+      "«PRIORIDAD» (uno): Ordinaria · Urgente",
+      "«RAYOS X · REGIÓN ANATÓMICA» (varios): Cráneo · Senos paranasales · Abdomen simple · Esófago estómago · Colecistografía · Colon por enema · Tórax PA · Urografía excretora · Columna vertebral · Huesos · Otros exámenes · Especial",
+      "«PROYECCIONES» (varios): AP · Lateral · Oblicua · Axial; área «Datos clínicos y región interesada»",
+      "Aviso de papel: «Papel: Carta vertical (21.6 × 27.9 cm)» + «Entendido, no volver a mostrar»",
+      "Pie: «Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y cuándo.»",
+      "Botones: «Cerrar sin imprimir» · «Imprimir»"
+    ],
+    "propuesta": "Dos grupos con título, «Laboratorio» y «Rayos X», cada uno con renglones de valor («Estudios · 4», «Prioridad · Urgente», «Región · Huesos», «Proyecciones · AP, Lateral»). Cada renglón abre su lista con marca en el sitio, una a la vez; «Datos clínicos» va como campo al final de Rayos X.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/solicitud-laboratorio-rayos-x.png"
+  },
+  {
+    "slug": "solicitud-hemoderivados",
+    "titulo": "Imprimir · Hemoderivados",
+    "archivo": "src/app/(personal)/_piso/formatos/HojaSolicitud.tsx:544 (CapturaTransfusion :1308)",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Ficha › Más › Formatos › «Hemoderivados», o pendiente «Transfundir» › «Imprimir solicitud».",
+    "calificacion": "desordenado",
+    "patrones": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "evidencia": "Seis tiras de pastillas seguidas y tres campos, todo al mismo nivel y sin tarjetas; la columna se desplaza dos pantallas. «Transfusiones previas» es un sí/no hecho con pastillas «Sí»/«No».",
+    "controles": [
+      "Hoja amplia «Imprimir · <formato>». Izquierda: vista previa PDF. Derecha (columna con desplazamiento propio): ",
+      "«POR» (uno): Sangre · Plasma · Suspensión concentrada de G.R. · Otros (campo «¿Cuál?»)",
+      "«PRIORIDAD»: Ordinaria · Urgente",
+      "«VOLUMEN TOTAL SOLICITADO (PAQUETES)»: 1 · 2 · 3 · 4",
+      "«DISPONIBLE PARA APLICACIÓN INMEDIATA O EN QUIRÓFANO»: 0 ml · 300 ml · 600 ml · 900 ml",
+      "«RESERVA»: 0 ml · 300 ml · 600 ml · 900 ml",
+      "«TRANSFUSIONES PREVIAS»: Sí · No",
+      "Campo «¿Reacciones postransfusionales?»",
+      "«Operación el día» (fecha) · «A las» (hora)",
+      "Ayuda «Salen tres tantos: banco de sangre, laboratorio y enfermería…»",
+      "Aviso de papel: «Papel: Carta vertical (21.6 × 27.9 cm)» + «Entendido, no volver a mostrar»",
+      "Pie: «Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y cuándo.»",
+      "Botones: «Cerrar sin imprimir» · «Imprimir»"
+    ],
+    "propuesta": "Grupo «Lo que se pide» con renglones de valor (Producto, Prioridad) y una rejilla de casillas iguales para los paquetes 1–4. Grupo «Sangre» con «Disponible en quirófano» y «Reserva». «Transfusiones previas» pasa a interruptor que, encendido, muestra el campo de reacciones. Grupo «Cirugía» con fecha y hora.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/solicitud-hemoderivados.png"
+  },
+  {
+    "slug": "solicitud-hoja-quirurgica",
+    "titulo": "Imprimir · Hoja quirúrgica",
+    "archivo": "src/app/(personal)/_piso/formatos/HojaSolicitud.tsx:544 (CapturaQuirurgica :1073)",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Ficha › Más › Formatos › «Hoja quirúrgica».",
+    "calificacion": "desordenado",
+    "patrones": [
+      1,
+      3,
+      4,
+      5
+    ],
+    "evidencia": "Cinco tiras de pastillas y cinco campos, todo seguido y sin grupos. «Tipo», que es binario, también va en pastillas, y los campos nativos de fecha y hora quedan intercalados entre ellas.",
+    "controles": [
+      "Hoja amplia «Imprimir · <formato>». Izquierda: vista previa PDF. Derecha (columna con desplazamiento propio): ",
+      "Ayuda «Solo se precarga la banda de solicitud; la programación y el registro en sala se llenan a mano.»",
+      "«ANESTESIA PROYECTADA»: Local · Regional · General",
+      "«SANGRE EN QUIRÓFANO»: 0/300/600/900 ml",
+      "«SANGRE EN RESERVA»: 0/300/600/900 ml",
+      "«PRIORIDAD»: Baja · Media · Alta",
+      "«TIPO»: Electiva · Urgencia",
+      "«Fecha solicitada» · «Hora»",
+      "Campos «Diagnóstico preoperatorio» · «Operación planeada» · «Tiempo estimado»",
+      "Aviso de papel: «Papel: Carta vertical (21.6 × 27.9 cm)» + «Entendido, no volver a mostrar»",
+      "Pie: «Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y cuándo.»",
+      "Botones: «Cerrar sin imprimir» · «Imprimir»"
+    ],
+    "propuesta": "Tres grupos con renglones de valor y listas en el sitio, una a la vez. «Cirugía»: diagnóstico, operación, tiempo, fecha y hora. «Anestesia y sangre»: anestesia, quirófano, reserva. «Prioridad»: prioridad y Tipo como segmentado de dos.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/solicitud-hoja-quirurgica.png"
+  },
+  {
+    "slug": "solicitud-4-30-8",
+    "titulo": "Imprimir · 4-30-8 (Referencia – contrarreferencia)",
+    "archivo": "src/app/(personal)/_piso/formatos/HojaSolicitud.tsx:544 (CapturaReferencia :950)",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Ficha › Más › Formatos › «4-30-8», o interconsulta «Fuera» › «Imprimir solicitud».",
+    "calificacion": "desordenado",
+    "patrones": [
+      1,
+      3,
+      4
+    ],
+    "evidencia": "Los ocho motivos son frases largas en pastillas flex-wrap y ocupan siete renglones desiguales. La especialidad es otra tira (6 + «Otro…») y entre ambas hay dos áreas grandes de texto; la columna mide más de dos pantallas.",
+    "controles": [
+      "Hoja amplia «Imprimir · <formato>». Izquierda: vista previa PDF. Derecha (columna con desplazamiento propio): ",
+      "«PRIORIDAD»: Ordinario · Urgente",
+      "«ENVÍO A LA ESPECIALIDAD DE»: Cardiología · Medicina Interna · Cirugía General · Neurocirugía · Cirugía Vascular · Endocrinología · «Otro…»",
+      "«Unidad a la que se envía» · «Delegación»",
+      "Área «Diagnóstico(s) de envío»",
+      "Área «Resumen clínico» («Argus lo redactó con lo que hay en la ficha; corrígelo antes de imprimir.»)",
+      "«MOTIVO DEL ENVÍO» (uno): 1. Falta de respuesta favorable al tratamiento · 2. Presencia de complicaciones · 3. Requiere estudios auxiliares de diagnóstico · 4. Riesgo de secuelas · 5. Complementación diagnóstica · 6. Tratamiento especializado · 7. Protección anticonceptiva · 8. Otros",
+      "Aviso de papel: «Papel: Carta vertical (21.6 × 27.9 cm)» + «Entendido, no volver a mostrar»",
+      "Pie: «Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y cuándo.»",
+      "Botones: «Cerrar sin imprimir» · «Imprimir»"
+    ],
+    "propuesta": "Grupo «Envío» con renglones de valor (Especialidad, Motivo, Prioridad, Unidad, Delegación); los ocho motivos se abren en el sitio como lista con marca. Grupo «Clínico» con el diagnóstico y el resumen como campos.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/solicitud-4-30-8.png"
+  },
+  {
+    "slug": "imprimir-censo",
+    "titulo": "Imprimir censo",
+    "archivo": "src/app/(personal)/censo/ModalImprimir.tsx:362",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Censo › «Imprimir».",
+    "calificacion": "regular",
+    "patrones": [
+      3,
+      4,
+      5
+    ],
+    "evidencia": "Ocho decisiones abiertas a la vez: seis segmentados y dos interruptores, cada uno con su título suelto de pie de página y sin agrupar. Los interruptores van en cajas propias (OpcionInterruptor). «Anexo» queda bajo el pliegue y hay que desplazar.",
+    "controles": [
+      "Vista previa PDF; «Pacientes N de N · Hojas N»",
+      "«Papel»: Carta | A4 | Oficio",
+      "«Estilo»: Banda | Barra | Tinta",
+      "«Se ve en»: Color | Escala de grises",
+      "«Tamaño»: Compacto | Normal | Grande",
+      "«Filas»: Como en pantalla | Por grupos",
+      "«Columnas»: Pantalla | Menos | Fábrica | Más",
+      "«Filtros»: interruptor «Aplicar los filtros de la pantalla» (solo con filtros activos)",
+      "«Anexo»: interruptor «Anexar recomendaciones»",
+      "Botones «Como la jefatura» · «Imprimir»"
+    ],
+    "propuesta": "Grupo «Hoja» con renglones de valor (Papel, Tamaño, Se ve en, Estilo). Grupo «Contenido» con Filas, Columnas y los dos interruptores como renglones. Así cabe sin desplazar.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/imprimir-censo.png"
+  },
+  {
+    "slug": "marcar-prioritario",
+    "titulo": "Marcar como prioritario",
+    "archivo": "src/app/(personal)/_piso/MarcarPrioritario.tsx:131 (objetivo «marcar»)",
+    "quien": "jefe",
+    "como_se_llega": "Ficha › bandera de un pendiente abierto, o la hoja de asignar › «Marcar prioritario».",
+    "calificacion": "regular",
+    "patrones": [
+      1,
+      3
+    ],
+    "evidencia": "Los residentes van en una tira flex-wrap de anchos distintos, con «Otros residentes · N» cayendo al segundo renglón. El título es de pie de página.",
+    "controles": [
+      "«¿Para un residente? (opcional)»: A quien lo tome · <residentes de guardia> · «Otros residentes · N»",
+      "Campo «Nota (opcional)» («Ej. antes del pase»)",
+      "«Marcar prioritario» · «Cancelar»"
+    ],
+    "propuesta": "Un grupo con dos renglones: «Para · A quien lo tome», que se abre en el sitio, y «Nota».",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/marcar-prioritario.png"
+  },
+  {
+    "slug": "asignar-pendiente",
+    "titulo": "Asignar pendiente (título = el pendiente)",
+    "archivo": "src/app/(personal)/_piso/CicloPendiente.tsx:520 (HojaAsignar)",
+    "quien": "jefe y médico de base",
+    "como_se_llega": "Ficha › tocar un pendiente abierto; Resumen de piso › «Ver y asignar» › «Asignar».",
+    "calificacion": "regular",
+    "patrones": [
+      1,
+      3
+    ],
+    "evidencia": "Tiene la misma tira flex-wrap de residentes y tres botones apilados de pesos distintos (relleno, tintado y texto).",
+    "controles": [
+      "«¿Para un residente? (opcional)»: A quien lo tome · <residentes> · «Otros residentes · N»",
+      "Médico de base: «Los médicos de base agregan y asignan; lo completa el residente.»",
+      "«Asignar» · «Marcar prioritario» (jefe) · «Completarlo yo» (jefe) / «Cancelar»"
+    ],
+    "propuesta": "Renglón «Para · <valor>» que se abre en el sitio. Para el jefe, «Prioritario» va como interruptor en el mismo grupo y «Completarlo yo» queda como acción secundaria.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/asignar-pendiente.png"
+  },
+  {
+    "slug": "quedo-hecho",
+    "titulo": "¿Quedó hecho?",
+    "archivo": "src/app/(personal)/_piso/CicloPendiente.tsx:381 (HojaOtro)",
+    "quien": "residente",
+    "como_se_llega": "Tocar un pendiente simple abierto, o «Hecho» en un prioritario.",
+    "calificacion": "regular",
+    "patrones": [
+      1,
+      5
+    ],
+    "evidencia": "Las frases de un toque son pastillas flex-wrap. La foto es otra pastilla con estado hecho a mano, y la frase elegida no queda marcada al editar la nota.",
+    "controles": [
+      "Frases: Hecho, sin novedad · Se habló con el familiar · No fue posible: …",
+      "Campo «Nota del resultado (opcional)»",
+      "Pastilla «Agregar foto como evidencia» / «Tomar la foto de hoy» / «Foto guardada»",
+      "«Hecho» · «Cancelar»"
+    ],
+    "propuesta": "Frases en una rejilla de tres casillas iguales. Debajo, un grupo con la nota y un renglón «Foto · Sin foto / Guardada».",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/quedo-hecho.png"
+  },
+  {
+    "slug": "cierre-transfusion",
+    "titulo": "Transfundir · en espera de paquetes (cierre)",
+    "archivo": "src/app/(personal)/_piso/CicloPendiente.tsx:191 (HojaCierre)",
+    "quien": "residente",
+    "como_se_llega": "Ficha › tocar «Transfundir» ya solicitado.",
+    "calificacion": "regular",
+    "patrones": [
+      1,
+      5
+    ],
+    "evidencia": "«¿Cuántos paquetes?» son pastillas flex-wrap, con un estilo distinto al de la solicitud. El título es de pie de página.",
+    "controles": [
+      "«¿Cuántos paquetes? (opcional)»: 1 · 2 · 3 · 4",
+      "Campo «Nota (opcional)» («Ej. Sin reacciones»)",
+      "«Ya se transfundió» · «Reimprimir solicitud»/«Cancelar»"
+    ],
+    "propuesta": "Rejilla de cuatro casillas iguales para los paquetes y la nota en el mismo grupo.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/cierre-transfusion.png"
+  },
+  {
+    "slug": "cierre-valoracion",
+    "titulo": "Revisar si ya valoró (VPO / VPA)",
+    "archivo": "src/app/(personal)/_piso/CicloPendiente.tsx:191 (HojaCierre)",
+    "quien": "residente",
+    "como_se_llega": "Ficha › tocar la valoración solicitada.",
+    "calificacion": "regular",
+    "patrones": [
+      1,
+      5
+    ],
+    "evidencia": "Los tres resultados son pastillas flex-wrap de anchos muy distintos («No apto» cae solo al segundo renglón). «Apto» guarda al tocar y las otras dos solo eligen.",
+    "controles": [
+      "«¿Cómo salió la valoración …?»: Apto · Apto con recomendaciones · No apto",
+      "Área «¿Qué recomendaciones dejó?» (N/500)",
+      "Campo «Motivo (opcional)»",
+      "«Guardar valoración» · «Cancelar»/«Reimprimir solicitud»"
+    ],
+    "propuesta": "Rejilla de tres casillas iguales o tres renglones; el campo correspondiente aparece debajo, en el mismo grupo.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/cierre-valoracion.png"
+  },
+  {
+    "slug": "cambiar-serie",
+    "titulo": "<Serie> (pausar, frecuencia, terminar)",
+    "archivo": "src/app/(personal)/_piso/Series.tsx:648 (CambiarSerie)",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Ficha › serie «Se repite» › «Cambiar».",
+    "calificacion": "regular",
+    "patrones": [
+      1,
+      5
+    ],
+    "evidencia": "«Cada cuánto» son seis pastillas flex-wrap. «Pausar» y «Terminar» son botones grises sueltos, y «Terminar» lleva el texto en rojo.",
+    "controles": [
+      "«Cada cuánto (aplica desde la siguiente vuelta)»: Cada turno · Cada 12 h · Diario · Cada 2 días · Cada 3 días · Semanal",
+      "«Pausar»/«Reanudar» · «Terminar»",
+      "Ayuda «En pausa no salen vueltas ni cuentan omisiones. Al egreso termina sola.»",
+      "«Cerrar»"
+    ],
+    "propuesta": "Renglón «Cada cuánto · Diario» con lista en el sitio, «En pausa» como interruptor y «Terminar serie» como renglón rojo aparte.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/cambiar-serie.png"
+  },
+  {
+    "slug": "prioritario-no-se-pudo",
+    "titulo": "No se pudo (prioritario)",
+    "archivo": "src/app/(personal)/_piso/Prioritarios.tsx:248",
+    "quien": "residente",
+    "como_se_llega": "Resumen de piso › prioritario › «Voy yo» › «No se pudo».",
+    "calificacion": "regular",
+    "patrones": [
+      1,
+      3
+    ],
+    "evidencia": "Los cinco motivos son pastillas flex-wrap en cuatro renglones desiguales, sin título visible (solo aria-label).",
+    "controles": [
+      "Motivo: El paciente no está disponible · Depende de otro servicio · Falta material o insumo · Ya no aplica · Otro motivo",
+      "Campo «Nota (opcional)» («Ej. está en tomografía»)",
+      "«Avisar al jefe» · «Cancelar»"
+    ],
+    "propuesta": "Grupo «¿Por qué?» como lista de cinco renglones con marca y la nota debajo.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/prioritario-no-se-pudo.png"
+  },
+  {
+    "slug": "modo-pendientes-no-se-pudo",
+    "titulo": "¿Qué pasó con <tanda>? (No ahora)",
+    "archivo": "src/app/(personal)/pendientes/ModoPendientes.tsx:894 (HojaNoAhora)",
+    "quien": "residente",
+    "como_se_llega": "Modo pendientes › «Empezar» › «No ahora».",
+    "calificacion": "regular",
+    "patrones": [
+      1,
+      5
+    ],
+    "evidencia": "«Más tarde» es un renglón, pero los siete motivos son pastillas flex-wrap: dos estilos para la misma pregunta.",
+    "controles": [
+      "Renglón «Más tarde» («vuelve a salir en una hora»)",
+      "«No se pudo, porque…»: Paciente en estudio · Sin acceso venoso · Sin material · Espera resultado · El paciente no acepta · Falta otro servicio · Otro (campo «¿Qué pasó?»)",
+      "«Seguir»"
+    ],
+    "propuesta": "«Más tarde» como un renglón y «No se pudo, porque…» como lista de siete renglones con marca (o rejilla de dos columnas).",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/modo-pendientes-no-se-pudo.png"
+  },
+  {
+    "slug": "solicitud-4-30-200",
+    "titulo": "Imprimir · 4-30-200",
+    "archivo": "src/app/(personal)/_piso/formatos/HojaSolicitud.tsx:544 (CapturaServicios :918)",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Ficha › Más › Formatos › «4-30-200».",
+    "calificacion": "regular",
+    "patrones": [
+      1,
+      3
+    ],
+    "evidencia": "«Para ser atendido por» son ocho pastillas flex-wrap de anchos muy distintos, más «Otro…».",
+    "controles": [
+      "Hoja amplia «Imprimir · <formato>». Izquierda: vista previa PDF. Derecha (columna con desplazamiento propio): ",
+      "«PARA SER ATENDIDO POR»: Medicina Interna · valoración preoperatoria · Anestesiología · valoración preanestésica · Cardiología · Medicina Interna · Cirugía General · Neurocirugía · Cirugía Vascular · Endocrinología · «Otro…»",
+      "Área «Motivo de la solicitud y datos clínicos»",
+      "Aviso de papel: «Papel: Carta vertical (21.6 × 27.9 cm)» + «Entendido, no volver a mostrar»",
+      "Pie: «Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y cuándo.»",
+      "Botones: «Cerrar sin imprimir» · «Imprimir»"
+    ],
+    "propuesta": "Renglón «Para · <servicio>» con lista en el sitio y el motivo como campo del mismo grupo.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/solicitud-4-30-200.png"
+  },
+  {
+    "slug": "solicitud-consentimiento",
+    "titulo": "Imprimir · Consentimiento",
+    "archivo": "src/app/(personal)/_piso/formatos/HojaSolicitud.tsx:544 (CapturaConsentimiento :1167)",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Ficha › Más › Formatos › «Consentimiento».",
+    "calificacion": "regular",
+    "patrones": [
+      3,
+      5
+    ],
+    "evidencia": "Electiva/Urgencia va en pastillas aquí y como segmentado en otros modales, y los campos no están agrupados.",
+    "controles": [
+      "Hoja amplia «Imprimir · <formato>». Izquierda: vista previa PDF. Derecha (columna con desplazamiento propio): ",
+      "«TIPO»: Electiva · Urgencia",
+      "«Diagnóstico previo» · «Procedimiento proyectado»",
+      "Área «Riesgos más frecuentes» (precargada)",
+      "Área «Beneficios» (precargada «Limitación del daño.»)",
+      "Aviso de papel: «Papel: Carta vertical (21.6 × 27.9 cm)» + «Entendido, no volver a mostrar»",
+      "Pie: «Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y cuándo.»",
+      "Botones: «Cerrar sin imprimir» · «Imprimir»"
+    ],
+    "propuesta": "«Tipo» como segmentado de dos, un grupo «Cirugía» y otro grupo «Riesgos y beneficios».",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/solicitud-consentimiento.png"
+  },
+  {
+    "slug": "solicitud-material",
+    "titulo": "Imprimir · Vale de material",
+    "archivo": "src/app/(personal)/_piso/formatos/HojaSolicitud.tsx:544 (CapturaMaterial :1285)",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Ficha › Más › Formatos › «Vale de material».",
+    "calificacion": "regular",
+    "patrones": [
+      3
+    ],
+    "evidencia": "Renglones de tres campos sin etiqueta visible, solo con placeholder, bajo títulos en versalitas.",
+    "controles": [
+      "Hoja amplia «Imprimir · <formato>». Izquierda: vista previa PDF. Derecha (columna con desplazamiento propio): ",
+      "«MATERIAL SOLICITADO»: renglones Clave | Descripción | Cant.",
+      "«MATERIAL ALTERNATIVO»: renglones Clave | Descripción | Cant.",
+      "Aviso de papel: «Papel: Carta vertical (21.6 × 27.9 cm)» + «Entendido, no volver a mostrar»",
+      "Pie: «Hoja en papel: se imprime y se entrega en mano. Queda registrado qué se pidió, quién y cuándo.»",
+      "Botones: «Cerrar sin imprimir» · «Imprimir»"
+    ],
+    "propuesta": "Dos grupos con encabezado de columnas visible y un renglón «Agregar material».",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/solicitud-material.png"
+  },
+  {
+    "slug": "corregir-laboratorio",
+    "titulo": "Agregar / Corregir / Anular laboratorio",
+    "archivo": "src/app/(personal)/_piso/LabsPersonalizados.tsx:152",
+    "quien": "residente, médico de base y jefe",
+    "como_se_llega": "Ficha › «Estudios y labs» › tocar un lab agregado a mano.",
+    "calificacion": "regular",
+    "patrones": [
+      1
+    ],
+    "evidencia": "Las sugerencias «Usados en el servicio» son pastillas flex-wrap; el resto está ordenado.",
+    "controles": [
+      "Campo «Laboratorio» + sugerencias",
+      "«Valor» · «Unidad»",
+      "«Fecha de la toma» · «Hora»",
+      "«Guardar» · «Anular…»/«Cancelar»",
+      "Anular: «Motivo»"
+    ],
+    "propuesta": "Las sugerencias pasan a lista desplegable de renglones bajo el campo.",
+    "captura": null
+  },
+  {
+    "slug": "para-cuando",
+    "titulo": "¿Para cuándo? (Dar de alta)",
+    "archivo": "src/app/(personal)/_piso/DarDeAlta.tsx:154",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha › «Dar de alta».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Hoy · Mañana · En 2 días · En 3 días · Otra fecha (campo «Día del egreso»)"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "diferir-alta",
+    "titulo": "¿Se difiere el alta? / ¿Está grave? / ¿Por qué está grave?",
+    "archivo": "src/app/(personal)/_piso/DarDeAlta.tsx:477",
+    "quien": "todos los médicos",
+    "como_se_llega": "Pendiente nuevo a paciente de alta, o «Diferir alta».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "No, sigue de alta · Sí, diferir",
+      "No · Sí, está grave",
+      "Posinfartado · Traumatismo craneoencefálico · Derrame pleural · «Otro motivo»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "anular-pendiente",
+    "titulo": "Anular pendiente / ¿Por qué se anula?",
+    "archivo": "src/app/(personal)/_piso/AnularPendiente.tsx:144",
+    "quien": "autor (10 min) y jefe",
+    "como_se_llega": "Ficha › «…» de un pendiente.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Detalle + «Anular pendiente · quedan N minutos»",
+      "Repetido · Paciente equivocado · No se pidió · Otro ›"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/anular-pendiente.png"
+  },
+  {
+    "slug": "capturar-laboratorios",
+    "titulo": "Capturar laboratorios",
+    "archivo": "src/app/(personal)/_piso/LabsPorBateria.tsx:530",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha › «Estudios y labs» › «Capturar laboratorios».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Ya usa rejilla de casillas iguales y renglones con valor: es el modelo a seguir.",
+    "controles": [
+      "Fecha: Hoy · Ayer · Antier · Otra fecha (rejilla)",
+      "Renglones con valor",
+      "«Agregar otro»",
+      "«Foto de la hoja»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "historial-pendiente",
+    "titulo": "Detalle de pendiente cerrado",
+    "archivo": "src/app/(personal)/_piso/HistorialPendientes.tsx:263",
+    "quien": "todos",
+    "como_se_llega": "Ficha › completados › tocar uno.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Lista de datos",
+      "Fotos",
+      "«Agregar foto» · «Deshacer»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "otros-completados",
+    "titulo": "Otros pendientes completados / Anulados",
+    "archivo": "src/app/(personal)/_piso/HistorialPendientes.tsx:404",
+    "quien": "todos",
+    "como_se_llega": "Ficha › «Otros pendientes completados».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Listas por día"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "reasignar-medico-tratante",
+    "titulo": "Reasignar médico tratante",
+    "archivo": "src/app/(personal)/_piso/Ficha.tsx:1871",
+    "quien": "jefe",
+    "como_se_llega": "Ficha › Más › «Reasignar médico tratante».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Lista de médicos de base con carga"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/reasignar-medico-tratante.png"
+  },
+  {
+    "slug": "retirar-por-error",
+    "titulo": "Retirar por error",
+    "archivo": "src/app/(personal)/_piso/Ficha.tsx:1942",
+    "quien": "jefe",
+    "como_se_llega": "Ficha › Más › «Retirar por error».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Área «Motivo»",
+      "«Retirar del censo» · «Cancelar»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/retirar-por-error.png"
+  },
+  {
+    "slug": "corregir-diagnostico",
+    "titulo": "Diagnóstico",
+    "archivo": "src/app/(personal)/_piso/CorregirDiagnostico.tsx:131",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha › Más › «Corregir diagnóstico».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "«Complemento diagnóstico»",
+      "«Código CIE-10» (búsqueda)",
+      "Lado",
+      "«Guardar»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/corregir-diagnostico.png"
+  },
+  {
+    "slug": "editar-recomendaciones",
+    "titulo": "Editar recomendaciones",
+    "archivo": "src/app/(personal)/_piso/EditarRecomendaciones.tsx:59",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha › valoración › «Editar recomendaciones».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Área",
+      "«Guardar»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "hoja-pregunta",
+    "titulo": "Pregunta de antecedentes",
+    "archivo": "src/app/(personal)/_piso/HojaPregunta.tsx:46",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha › pendiente de antecedentes.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Renglón «No…» + casillas «Sí: …»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "hoja-hilo",
+    "titulo": "Hilo de valoración",
+    "archivo": "src/app/(personal)/_piso/HojaHilo.tsx:51",
+    "quien": "todos",
+    "como_se_llega": "Ficha › valoración.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Detalle + «Agregar algo que pidieron»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "error-foto-labs",
+    "titulo": "No se guardó la foto de la hoja",
+    "archivo": "src/app/(personal)/_piso/LabsPorBateria.tsx:354",
+    "quien": "quien captura",
+    "como_se_llega": "Al fallar la subida.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "«Reintentar» · «Descartar la foto»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "error-foto-pendiente",
+    "titulo": "No se guardó la foto",
+    "archivo": "src/app/(personal)/_piso/FotoDePendiente.tsx:181",
+    "quien": "quien captura",
+    "como_se_llega": "Al fallar la subida.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "«Reintentar» · «Descartar la foto»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "aviso-prioritario",
+    "titulo": "Aviso de prioritario",
+    "archivo": "src/app/(personal)/_piso/Prioritarios.tsx:708",
+    "quien": "residentes",
+    "como_se_llega": "Sale solo al marcarse un prioritario.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Lista de prioritarios",
+      "«Enterado»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/aviso-prioritario.png"
+  },
+  {
+    "slug": "agregar-estudio",
+    "titulo": "Agregar estudio",
+    "archivo": "src/app/(personal)/_piso/Adjuntos.tsx:558",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha › «Agregar estudio».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Foto + «Recortar»",
+      "Segmentado Rx | TAC | RM | Otro",
+      "«Descripción (opcional)»",
+      "«Guardar estudio»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "agregar-documento",
+    "titulo": "Agregar documento",
+    "archivo": "src/app/(personal)/_piso/Adjuntos.tsx:820",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha › «Agregar documento».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "«Título»",
+      "Páginas",
+      "«Guardar documento»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "lista-de-hoy",
+    "titulo": "Listas de Resumen de piso",
+    "archivo": "src/app/(personal)/hoy/HoyEnElPiso.tsx:2474",
+    "quien": "todos",
+    "como_se_llega": "Resumen de piso › indicador.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Lista de renglones con «Asignar»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "pedir-entrega-guardia",
+    "titulo": "Pedir que entreguen la guardia",
+    "archivo": "src/app/(personal)/_piso/GuardiaSinEntregar.tsx:163",
+    "quien": "jefe",
+    "como_se_llega": "Resumen de piso › aviso.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Campo «Texto»",
+      "«Pedir»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "mi-pin",
+    "titulo": "Crear / Cambiar mi PIN",
+    "archivo": "src/app/(personal)/mi-acceso/MiAcceso.tsx:129 y src/app/(personal)/jefatura/mi-pin/MiPin.tsx:174",
+    "quien": "todos",
+    "como_se_llega": "Mi acceso / Jefatura › Mi PIN.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "«PIN nuevo»",
+      "«Escríbelo otra vez»",
+      "«Guardar PIN»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/mi-pin.png"
+  },
+  {
+    "slug": "jefatura-pregunta",
+    "titulo": "Pregunta de configuración (Tipo de hospital, Servicio, Turnos, Guardias, Plantilla)",
+    "archivo": "src/app/(personal)/jefatura/_componentes/Pregunta.tsx:64",
+    "quien": "jefe",
+    "como_se_llega": "Jefatura › tocar un dato.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Una pregunta por modal, en lista agrupada. Detalle menor: «Tipo de hospital» dice «Con un toque se guarda» y aun así muestra «Guardar».",
+    "controles": [
+      "Un campo o lista GrupoOpciones",
+      "«Guardar» · «Cancelar»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/jefatura-pregunta-tipo-hospital.png"
+  },
+  {
+    "slug": "enlace-nuevo",
+    "titulo": "Enlace de <persona>",
+    "archivo": "src/app/(personal)/jefatura/_componentes/EnlaceNuevo.tsx:26",
+    "quien": "jefe",
+    "como_se_llega": "Jefatura › generar enlace.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Enlace",
+      "«Copiar enlace» · «Listo»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "turno-fuera-de-cupo",
+    "titulo": "Turno fuera de cupo",
+    "archivo": "src/app/(personal)/jefatura/turnos/Turnos.tsx:240",
+    "quien": "jefe",
+    "como_se_llega": "Jefatura › Turnos.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "«Nombre del paciente»",
+      "Lista «¿A qué viene?»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "jefatura-agregar-camas",
+    "titulo": "Agregar camas",
+    "archivo": "src/app/(personal)/jefatura/servicio/CensoServicio.tsx:427",
+    "quien": "jefe",
+    "como_se_llega": "Jefatura › Servicio › «Agregar camas».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Área «Camas»",
+      "«Agregar»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/jefatura-agregar-camas.png"
+  },
+  {
+    "slug": "agregar-unidades-destino",
+    "titulo": "Agregar unidades de destino",
+    "archivo": "src/app/(personal)/jefatura/servicio/CensoServicio.tsx:466",
+    "quien": "jefe",
+    "como_se_llega": "Jefatura › Servicio.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Área «Unidades»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "editar-cama",
+    "titulo": "Cama <id>",
+    "archivo": "src/app/(personal)/jefatura/servicio/CensoServicio.tsx:495",
+    "quien": "jefe",
+    "como_se_llega": "Jefatura › Servicio › cama.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "«Identificador»",
+      "Interruptor «Activa»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "visor-adjuntos",
+    "titulo": "Visor de adjuntos / Anular adjunto",
+    "archivo": "src/componentes/censo/VisorAdjuntos.tsx:176 y :312",
+    "quien": "todos",
+    "como_se_llega": "Ficha › foto o documento.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Visor",
+      "Anular: «Motivo»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "formatos",
+    "titulo": "Formatos",
+    "archivo": "src/app/(personal)/_piso/formatos/HojaFormatos.tsx:72",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha › Más › «Formatos».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Lista «Imprimir» (7 formatos)",
+      "Lista «Ya emitidas»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/formatos.png"
+  },
+  {
+    "slug": "imprimir-pendientes-de-hoy",
+    "titulo": "Imprimir pendientes de hoy",
+    "archivo": "src/app/(personal)/pendientes/ImprimirPendientesDeHoy.tsx:193",
+    "quien": "todos los médicos",
+    "como_se_llega": "Pendientes › «Imprimir».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Vista previa",
+      "«Imprimir»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "reporte-del-piso",
+    "titulo": "Reporte del piso",
+    "archivo": "src/app/(personal)/jefatura/_componentes/ImprimirReporteDelPiso.tsx:194",
+    "quien": "jefe",
+    "como_se_llega": "Jefatura › «Reporte del piso».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Vista previa",
+      "«Imprimir»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "modo-pendientes-todos",
+    "titulo": "Todos los pendientes del piso",
+    "archivo": "src/app/(personal)/pendientes/ModoPendientes.tsx:985",
+    "quien": "residente",
+    "como_se_llega": "Modo pendientes › «Ver todos».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Grupos con título y renglones. Detalle menor: los separadores de «Lo tuyo, en curso» son inconsistentes.",
+    "controles": [
+      "Grupos con renglones"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": "/tmp/claude-0/-home-user-gestor-directivo/6041321f-ec10-53c4-903f-f5a5ca3d4ba4/scratchpad/modales/antes/modo-pendientes-todos.png"
+  },
+  {
+    "slug": "embudo-ingreso",
+    "titulo": "Ingresar paciente",
+    "archivo": "src/componentes/censo/ingreso/EmbudoIngreso.tsx:3503",
+    "quien": "residente y médicos",
+    "como_se_llega": "Censo › «Ingresar».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Embudo guiado: una decisión por paso.",
+    "controles": [
+      "Una pregunta por paso"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "embudo-protocolo",
+    "titulo": "Completar protocolo",
+    "archivo": "src/componentes/censo/ingreso/EmbudoProtocolo.tsx:786",
+    "quien": "residente",
+    "como_se_llega": "Ficha › protocolo.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Pasos"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "embudos-salida",
+    "titulo": "Embudos de salida (Actualizar hoy, Cambio de cama, Egreso, Sale de la unidad, Regresó, Regresa a Ortopedia, Salida del operado, Marcar grave, Programar, Valoración)",
+    "archivo": "src/componentes/censo/salidas/EmbudoPasos.tsx:569",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha › acciones.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Una pregunta por paso"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "iniciar-protocolo",
+    "titulo": "Iniciar protocolo quirúrgico",
+    "archivo": "src/componentes/censo/salidas/EmbudoIniciarProtocolo.tsx:124",
+    "quien": "todos los médicos",
+    "como_se_llega": "Ficha.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Pasos"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "entrega-guardia",
+    "titulo": "Entrega de guardia",
+    "archivo": "src/componentes/censo/salidas/EntregaGuardia.tsx:710",
+    "quien": "residentes",
+    "como_se_llega": "Menú › «Entrega de guardia».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Pasos"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "alta-personal",
+    "titulo": "Alta de médico de base / residente",
+    "archivo": "src/app/(personal)/jefatura/plantilla/alta/AltaPersonal.tsx:260",
+    "quien": "jefe",
+    "como_se_llega": "Jefatura › Plantilla › «Agregar».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Embudo"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "registrar-ausencia",
+    "titulo": "Ausencia de <persona>",
+    "archivo": "src/app/(personal)/jefatura/plantilla/[id]/ausencia/RegistrarAusencia.tsx:121",
+    "quien": "jefe",
+    "como_se_llega": "Jefatura › Plantilla › persona.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Embudo"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "alertas",
+    "titulo": "Alertas de confirmación (varias)",
+    "archivo": "src/componentes/ui/Alerta.tsx (usos en MarcarPrioritario, MiAcceso, MiPin, VigiladorSesion, Dispositivos, Plantilla, Turnos, VisorAdjuntos)",
+    "quien": "según el caso",
+    "como_se_llega": "Acciones destructivas.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Título, mensaje, 2 botones"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "recorte-documento",
+    "titulo": "Recortar documento",
+    "archivo": "src/componentes/fotos/RecorteDocumento.tsx:337",
+    "quien": "todos",
+    "como_se_llega": "Tras tomar una foto.",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Esquinas · «Usar» · «Cancelar»"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  },
+  {
+    "slug": "popovers-censo",
+    "titulo": "Filtro por columna / Columnas del censo",
+    "archivo": "src/app/(personal)/censo/FiltroColumna.tsx y src/app/(personal)/censo/PanelColumnas.tsx:277",
+    "quien": "todos",
+    "como_se_llega": "Censo › encabezado / «Columnas».",
+    "calificacion": "bien",
+    "patrones": [],
+    "evidencia": "Lista de renglones o una sola decisión; no hay tiras de pastillas.",
+    "controles": [
+      "Listas"
+    ],
+    "propuesta": "Ya sigue el patrón; solo hay que igualar el estilo con el rediseño.",
+    "captura": null
+  }
+]

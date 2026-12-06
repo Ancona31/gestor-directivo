@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Boton, ControlSegmentado, Hoja, Interruptor } from "@/componentes/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Boton, Hoja } from "@/componentes/ui";
 import {
   compartir,
   imprimirHojas,
@@ -37,6 +37,8 @@ import {
   type OpcionesImpreso,
 } from "@/lib/dominio/censo/opciones-impreso";
 import { AvisoPapel } from "../_piso/AvisoPapel";
+import { RenglonInterruptor } from "../_piso/AjustesDelPendiente";
+import { RenglonSegmentado, SeccionHoja } from "../_piso/formatos/PiezasDeHoja";
 import { usePiso } from "../_piso/contexto";
 import { guardarEstiloImpresoAccion, guardarFilasImpresoAccion } from "./acciones-vista";
 import { pedirVistaPrevia, type PresentacionImpreso, type VistaPrevia } from "./imprimir";
@@ -351,13 +353,6 @@ export function useModalImprimir({
     </div>
   );
 
-  const fila = (titulo: string, contenido: ReactNode) => (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-pie font-semibold text-texto-secundario">{titulo}</span>
-      {contenido}
-    </div>
-  );
-
   const modal = (
     <Hoja
       abierto={abierto}
@@ -386,9 +381,12 @@ export function useModalImprimir({
       }
     >
       {abierto ? (
-        <div className="flex flex-col gap-4 lg:grid lg:h-[min(62dvh,640px)] lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
+        <div className="flex flex-col gap-4 lg:grid lg:h-[min(66dvh,700px)] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5">
           {previa}
-          <div className="flex min-w-0 flex-col gap-3.5 lg:overflow-y-auto lg:pr-0.5">
+          <div
+            className="flex min-w-0 flex-col gap-4 lg:overflow-y-auto lg:pr-0.5"
+            data-opciones-impreso=""
+          >
             {resumen}
             {error ? (
               <p role="alert" className="text-subencabezado font-semibold text-rojo-texto">
@@ -411,69 +409,59 @@ export function useModalImprimir({
                 alCompartir={() => void entregar()}
               />
             ) : null}
-            {camino === "imprimir" ? (
-              <AvisoPapel
-                papel={ETIQUETA_PAPEL[opciones.papel]}
-                enElDialogo={PAPEL_EN_EL_DIALOGO[opciones.papel]}
-                medida={MEDIDA_PAPEL[opciones.papel]}
-                orientacion="horizontal"
-              />
-            ) : null}
-            {fila(
-              "Papel",
-              <ControlSegmentado
+            <SeccionHoja titulo="Hoja">
+              <RenglonSegmentado
                 etiqueta="Papel"
-                anchoCompleto
                 valor={opciones.papel}
                 alCambiar={(v) => cambiar({ papel: v as OpcionesImpreso["papel"] })}
                 opciones={PAPELES.map((p) => ({ valor: p, etiqueta: ETIQUETA_PAPEL[p] }))}
-              />,
-            )}
-            {fila(
-              "Estilo",
-              <ControlSegmentado
-                etiqueta="Estilo"
-                anchoCompleto
-                valor={opciones.estilo}
-                alCambiar={(v) => cambiar({ estilo: v as OpcionesImpreso["estilo"] })}
-                opciones={ESTILOS.map((e) => ({ valor: e, etiqueta: ETIQUETA_ESTILO[e] }))}
-              />,
-            )}
-            {fila(
-              "Se ve en",
-              <ControlSegmentado
-                etiqueta="Color"
-                anchoCompleto
-                valor={opciones.color}
-                alCambiar={(v) => cambiar({ color: v as OpcionesImpreso["color"] })}
-                opciones={COLORES.map((c) => ({ valor: c, etiqueta: ETIQUETA_COLOR[c] }))}
-              />,
-            )}
-            {fila(
-              "Tamaño",
-              <ControlSegmentado
+              />
+              <RenglonSegmentado
                 etiqueta="Tamaño"
-                anchoCompleto
                 valor={opciones.tamano}
                 alCambiar={(v) => cambiar({ tamano: v as OpcionesImpreso["tamano"] })}
                 opciones={TAMANOS.map((t) => ({ valor: t, etiqueta: ETIQUETA_TAMANO[t] }))}
-              />,
-            )}
-            {fila(
-              "Filas",
-              <ControlSegmentado
+              />
+              <RenglonSegmentado
+                etiqueta="Estilo"
+                valor={opciones.estilo}
+                alCambiar={(v) => cambiar({ estilo: v as OpcionesImpreso["estilo"] })}
+                opciones={ESTILOS.map((e) => ({ valor: e, etiqueta: ETIQUETA_ESTILO[e] }))}
+              />
+              <RenglonSegmentado
+                etiqueta="Se ve en"
+                etiquetaAccesible="Color"
+                valor={opciones.color}
+                alCambiar={(v) => cambiar({ color: v as OpcionesImpreso["color"] })}
+                opciones={COLORES.map((c) => ({ valor: c, etiqueta: ETIQUETA_COLOR[c] }))}
+              />
+            </SeccionHoja>
+            <SeccionHoja
+              titulo="Contenido"
+              pie={
+                <>
+                  <p data-ayuda-filas="">
+                    {filas === "pantalla"
+                      ? "Como en pantalla: mismo orden que tu censo, en una sola lista."
+                      : "Por grupos: graves, en piso, en cama de otro servicio, esperando cama y fuera."}
+                  </p>
+                  <p>
+                    {opciones.columnas === "pantalla"
+                      ? "Columnas como en pantalla: la pestaña abierta, en su orden, sin las apagadas ni las colapsadas."
+                      : "El preajuste de columnas cambia solo este papel, no tu vista."}
+                  </p>
+                </>
+              }
+            >
+              <RenglonSegmentado
                 etiqueta="Filas"
-                anchoCompleto
                 valor={filas}
                 alCambiar={(v) => cambiarFilas(v as FilasImpreso)}
                 opciones={FILAS.map((f) => ({ valor: f, etiqueta: ETIQUETA_FILAS[f] }))}
-              />,
-            )}
-            {fila(
-              "Columnas",
-              <ControlSegmentado
+              />
+              <RenglonSegmentado
+                apilado
                 etiqueta="Columnas"
-                anchoCompleto
                 valor={opciones.columnas}
                 alCambiar={(v) => cambiar({ columnas: v as OpcionesImpreso["columnas"] })}
                 opciones={PREAJUSTES_COLUMNAS.map((c) => ({
@@ -486,36 +474,35 @@ export function useModalImprimir({
                         : ETIQUETA_COLUMNAS[c],
                   etiquetaAccesible: ETIQUETA_COLUMNAS[c],
                 }))}
-              />,
-            )}
-            {hayFiltros ? (
-              <OpcionInterruptor
-                titulo="Filtros"
-                etiqueta="Aplicar los filtros de la pantalla"
-                descripcion="Solo salen los pacientes que ves."
-                marca="filtros"
-                valor={opciones.filtros}
-                alCambiar={(v) => cambiar({ filtros: v })}
+              />
+              {hayFiltros ? (
+                <div data-interruptor-impreso="filtros">
+                  <RenglonInterruptor
+                    etiqueta="Aplicar los filtros de la pantalla"
+                    descripcion="Solo salen los pacientes que ves."
+                    checked={opciones.filtros}
+                    onChange={(e) => cambiar({ filtros: e.currentTarget.checked })}
+                  />
+                </div>
+              ) : null}
+              <div data-interruptor-impreso="anexo">
+                <RenglonInterruptor
+                  etiqueta="Anexar recomendaciones"
+                  descripcion="Las de listos y programados, al final del censo."
+                  checked={opciones.anexoRecomendaciones}
+                  onChange={(e) => cambiar({ anexoRecomendaciones: e.currentTarget.checked })}
+                />
+              </div>
+            </SeccionHoja>
+            {/* El aviso del papel, completo, abajo: junto a «Imprimir», donde se usa (m2). */}
+            {camino === "imprimir" ? (
+              <AvisoPapel
+                papel={ETIQUETA_PAPEL[opciones.papel]}
+                enElDialogo={PAPEL_EN_EL_DIALOGO[opciones.papel]}
+                medida={MEDIDA_PAPEL[opciones.papel]}
+                orientacion="horizontal"
               />
             ) : null}
-            <OpcionInterruptor
-              titulo="Anexo"
-              etiqueta="Anexar recomendaciones"
-              descripcion="Las de listos y programados, al final del censo."
-              marca="anexo"
-              valor={opciones.anexoRecomendaciones}
-              alCambiar={(v) => cambiar({ anexoRecomendaciones: v })}
-            />
-            <p className="text-pie text-texto-secundario" data-ayuda-filas="">
-              {filas === "pantalla"
-                ? "Como en pantalla: mismo orden que tu censo, en una sola lista."
-                : "Por grupos: graves, en piso, en cama de otro servicio, esperando cama y fuera."}
-            </p>
-            <p className="text-pie text-texto-secundario">
-              {opciones.columnas === "pantalla"
-                ? "Columnas como en pantalla: la pestaña abierta, en su orden, sin las apagadas ni las colapsadas."
-                : "El preajuste de columnas cambia solo este papel, no tu vista."}
-            </p>
           </div>
         </div>
       ) : null}
@@ -523,43 +510,4 @@ export function useModalImprimir({
   );
 
   return { abrir, abierto, entregar, modal, cargando };
-}
-
-/**
- * Un interruptor con la misma anatomía que las demás opciones del modal: título chico arriba y,
- * debajo, una celda agrupada (como los controles segmentados) con su etiqueta, una línea que dice
- * qué hace y el interruptor de 44 px a la derecha. No se parte ni desborda a 320 px.
- */
-function OpcionInterruptor({
-  titulo,
-  etiqueta,
-  descripcion,
-  marca,
-  valor,
-  alCambiar,
-}: {
-  titulo: string;
-  etiqueta: string;
-  descripcion: string;
-  marca: string;
-  valor: boolean;
-  alCambiar: (v: boolean) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-pie font-semibold text-texto-secundario">{titulo}</span>
-      <div
-        className="rounded-[12px] bg-relleno px-3.5 esquina-continua"
-        data-interruptor-impreso={marca}
-      >
-        <Interruptor
-          etiqueta={etiqueta}
-          descripcion={descripcion}
-          checked={valor}
-          onChange={(e) => alCambiar(e.currentTarget.checked)}
-          className="py-2"
-        />
-      </div>
-    </div>
-  );
 }
