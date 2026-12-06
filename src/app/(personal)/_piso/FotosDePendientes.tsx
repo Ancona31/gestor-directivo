@@ -15,7 +15,6 @@ import { Icono, IconoRecuadro, Lista } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import {
   ETIQUETA_PENDIENTE,
-  GRUPO_PENDIENTE,
   textoAdjunto,
   type FotosDePendiente,
   type TipoPendienteConFoto,
@@ -23,7 +22,7 @@ import {
 import { leerFotosDePendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
-import { fechaCorta, ICONO_GRUPO } from "./piezas";
+import { fechaCorta, iconoDePendiente } from "./piezas";
 
 /** Pendientes con foto del internamiento; se vuelve a leer al guardar o anular una foto. */
 export function useFotosDePendientes(estanciaId: string) {
@@ -94,7 +93,7 @@ export function SeccionFotosDePendientes({
     <>
       <Lista titulo="Fotos de valoraciones y estudios">
         {lista.map((f) => {
-          const g = ICONO_GRUPO[GRUPO_PENDIENTE[f.tipo]];
+          const g = iconoDePendiente(f.tipo);
           const fotos = vivas(f);
           const nombre = ETIQUETA_PENDIENTE[f.tipo];
           return (

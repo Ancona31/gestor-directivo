@@ -13,6 +13,7 @@ import {
 } from "@playwright/test";
 import { imprimirFormato } from "./apoyo/impresion";
 import { nssFicticio } from "./apoyo/censo";
+import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -253,7 +254,7 @@ test("transfundir: solicitud impresa, en espera de paquetes → «Ya se transfun
   await ctx.close();
 });
 
-test("rápido «Envío a otra unidad»: un toque lo agrega y su hoja es la 4-30-8", async ({
+test("tipo «Envío a otra unidad»: escrito con su tipo y su hoja es la 4-30-8", async ({
   browser,
 }) => {
   const e = await escenario("Paciente Prueba Ciclo Envío");
@@ -265,13 +266,16 @@ test("rápido «Envío a otra unidad»: un toque lo agrega y su hoja es la 4-30-
   await agregar.click();
   const modal = page.getByRole("dialog", { name: "Agregar pendiente" });
   await expect(modal).toBeVisible();
-  // Los 8 rápidos a la vista, sin «Más» (z1); sin hoja quirúrgica, consentimiento ni Hb.
-  await expect(modal.locator("[data-mas-rapidos]")).toHaveCount(0);
-  for (const t of ["hoja_quirurgica", "consentimiento", "hb_posquirurgica"])
-    await expect(modal.locator(`[data-rapido="${t}"]`)).toHaveCount(0);
-  // El material de osteosíntesis, a la vista (t3).
-  await expect(modal.locator('[data-rapido="material_osteosintesis"]')).toBeVisible();
-  await modal.locator('[data-rapido="otra_unidad"]').click();
+  // n1: sin rápidos; un solo camino. Sin hoja quirúrgica ni consentimiento en la lista.
+  await expect(modal.locator("[data-rapido]")).toHaveCount(0);
+  await modal.getByLabel("Pendiente", { exact: true }).fill("E");
+  for (const t of ["hoja_quirurgica", "consentimiento"])
+    await expect(modal.locator(`[data-categoria="${t}"]`)).toHaveCount(0);
+  await expect(modal.locator('[data-categoria="material"]')).toBeVisible();
+  await agregarPendiente(modal, {
+    texto: "Envío a Hospital General Regional",
+    tipo: "otra_unidad",
+  });
   await expect(modal).toBeHidden();
   await expect
     .poll(() =>
@@ -281,9 +285,12 @@ test("rápido «Envío a otra unidad»: un toque lo agrega y su hoja es la 4-30-
     .toBe("1");
   const id = psql(`select id from public.pendientes
                     where estancia_id = '${e.estanciaId}' and tipo = 'otra_unidad' and estado = 'abierto'`);
-  await expect(renglon(f, id)).toHaveAccessibleName(/^Imprimir solicitud: Envío a otra unidad/, {
-    timeout: 20_000,
-  });
+  await expect(renglon(f, id)).toHaveAccessibleName(
+    /^Imprimir solicitud: Envío a Hospital General Regional/,
+    {
+      timeout: 20_000,
+    },
+  );
   await renglon(f, id).click();
   const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · 4-30-8/ });
   await expect(hoja).toBeVisible({ timeout: 20_000 });
@@ -294,7 +301,7 @@ test("rápido «Envío a otra unidad»: un toque lo agrega y su hoja es la 4-30-
     ),
   ).toBe("referencia 1");
   await expect(f.locator(`[id="pendiente-${id}"]`)).toContainText(
-    "Esperar respuesta de la unidad",
+    "Esperar respuesta: Envío a Hospital General Regional",
     { timeout: 20_000 },
   );
   await ctx.close();
@@ -509,10 +516,10 @@ test("capturas: pedir, recabar, cierre, «Otro», asignar y lo atorado a 390 y 1
     await expect(page.getByRole("dialog", { name: /Transfundir/ })).toBeVisible();
     await foto(page, `${n}-ya-se-transfundio`);
     await page.keyboard.press("Escape");
-    // Agregar pendiente: los rápidos ligados a su hoja.
+    // Agregar pendiente (n1: un solo camino, sin rápidos).
     await f2.getByRole("button", { name: "Agregar pendiente", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Agregar pendiente" })).toBeVisible();
-    await foto(page, `${n}-agregar-rapidos`);
+    await foto(page, `${n}-agregar-pendiente`);
     await page.keyboard.press("Escape");
     // Resumen de piso del residente.
     await page.goto("/hoy");

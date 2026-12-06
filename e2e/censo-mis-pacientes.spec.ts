@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   clienteDePruebas,
@@ -263,7 +264,7 @@ test("el médico de base pide un pendiente a su nombre y lo asigna a un resident
   await ficha.getByRole("button", { name: "Agregar pendiente" }).click();
   const dialogo = page.getByRole("dialog", { name: "Agregar pendiente" });
   await expect(dialogo).toContainText("Solicitado por Dr. Uno");
-  // «Para» se abre en el sitio (z1), un toque elige al residente (opcional) y otro agrega el rápido.
+  // «Para» se abre en el sitio (z1), un toque elige al residente (opcional); luego texto, «Tipo» y «Agregar» (n1).
   await dialogo.locator('[data-renglon="para"] > button').click();
   const para = dialogo.getByRole("radiogroup", { name: "Asignar a un residente" });
   await expect(para.getByRole("radio", { name: "Nadie en especial" })).toHaveAttribute(
@@ -271,7 +272,7 @@ test("el médico de base pide un pendiente a su nombre y lo asigna a un resident
     "true",
   );
   await para.getByRole("radio", { name: "R1 Dos" }).click();
-  await dialogo.getByRole("button", { name: "Curación" }).click();
+  await agregarPendiente(dialogo, { texto: "Curación", tipo: "curacion" });
   await expect(dialogo).toBeHidden();
 
   // En la base: pendiente común (no del jefe) con su leyenda, y la asignación aparte.

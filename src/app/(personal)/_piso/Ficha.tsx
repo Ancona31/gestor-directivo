@@ -25,14 +25,11 @@ import {
   ETIQUETA_ESTADO,
   formatoDiagnostico,
   ETIQUETA_PENDIENTE,
-  ETIQUETA_RAPIDO,
   ETIQUETA_RESULTADO_VALORACION,
-  hbManualDisponible,
-  rapidosDisponibles,
+  porQueNoSePide,
   EMBUDO_DE_PENDIENTE,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_VIA,
-  GRUPO_PENDIENTE,
   camaAjena,
   esDeProtocolo,
   estadoProgramar,
@@ -61,13 +58,11 @@ import {
   type RenglonHistorial,
   type AlertaLab,
   type EstudioLab,
-  type TipoPendiente,
   type PedidoPendiente,
   textoManejoConjunto,
   deAlta,
 } from "@/lib/dominio/censo";
 import {
-  crearPendienteAccion,
   crearPedidoAccion,
   leerCargaAccion,
   leerRegistroAccion,
@@ -81,19 +76,11 @@ import { AnularIngreso } from "@/componentes/censo/ingreso/AnularIngreso";
 import { SeccionFotosDePendientes, useFotosDePendientes } from "./FotosDePendientes";
 import { SeccionAdjuntos } from "./Adjuntos";
 import {
-  CategoriaDelEscrito,
-  DONACION_VACIA,
-  ElegirDonacion,
-  ElegirInterconsulta,
   ESCRITO_INICIAL,
-  INTERCONSULTA_VACIA,
-  interconsultaElegida,
-  paquetesEscritos,
   pedidoEscrito,
+  TipoDelPendiente,
   useServicios,
-  type EstadoDonacion,
   type EstadoEscrito,
-  type EstadoInterconsulta,
 } from "./PedidoConPreguntas";
 import { ResultadoCirugia } from "./ResultadoCirugia";
 import {
@@ -136,7 +123,7 @@ import {
   CajaCama,
   fechaCorta,
   hora,
-  ICONO_GRUPO,
+  iconoDePendiente,
   rutaSiguientePaso,
   textoCama,
   textoEnProceso,
@@ -372,7 +359,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   /** Renglón de un pendiente abierto: casilla vacía; un toque lo resuelve (o corrige el dx). */
   function filaAbierta(x: (typeof pendientes)[number]) {
     const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
-    const g = ICONO_GRUPO[GRUPO_PENDIENTE[x.tipo]];
+    const g = iconoDePendiente(x.tipo);
     const nacio = nacimiento(x);
     // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo.
     const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
@@ -554,22 +541,6 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             }),
         },
       });
-    });
-  }
-
-  function agregar(tipo: TipoPendiente) {
-    iniciar(async () => {
-      const r = await crearPendienteAccion(p.estancia_id, tipo);
-      if (piso.revisar(r)) {
-        piso.avisar({
-          titulo: "Pendiente agregado",
-          mensaje: ETIQUETA_PENDIENTE[tipo],
-          icono: "mas",
-          tono: "acento",
-        });
-        // De alta: «¿Se difiere el alta?» (0550). El pendiente ya quedó.
-        piso.preguntarSiDifiere(p, r.valor.id);
-      }
     });
   }
 
@@ -886,7 +857,13 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
             alAgregarPrioritario={
               piso.esJefe
-                ? () => setHojaPrioritario({ tipo: "crear", estanciaId: p.estancia_id, p })
+                ? () =>
+                    setHojaPrioritario({
+                      tipo: "crear",
+                      estanciaId: p.estancia_id,
+                      p,
+                      abiertos: p.pendientes,
+                    })
                 : undefined
             }
           />
@@ -1351,15 +1328,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         paciente={p.paciente.nombre}
         alCerrar={() => setHojaPrioritario(null)}
       />
-      <AgregarPendiente
-        abierto={modalAgregar}
-        alCerrar={() => setModalAgregar(false)}
-        p={p}
-        agregarRapido={(t) => {
-          setModalAgregar(false);
-          agregar(t);
-        }}
-      />
+      <AgregarPendiente abierto={modalAgregar} alCerrar={() => setModalAgregar(false)} p={p} />
       <CorregirDiagnostico abierto={modalDx} alCerrar={() => setModalDx(false)} p={p} />
       <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={p} />
       {piso.esJefe ? (
@@ -1498,34 +1467,26 @@ function FilaAccion({
 }
 
 /**
- * Pendiente escrito con su categoría (u2: escribir y «Agregar»; «¿Qué es?» para la categoría) o
- * uno de los rápidos (un toque). «Valoración o interconsulta» pregunta el servicio (un toque más:
- * dentro de la unidad por omisión) y «Donadores» cuántos paquetes (un toque más).
- *
- * Diseño «lista de ajustes» (z1, Ángel 5-dic; docs/especificacion/agregar-pendiente.md): el campo,
- * «¿Qué es?» al escribir, UN grupo de renglones (Para · Prioritario · Se repite, con lo suyo) y los
- * 8 rápidos en rejilla de dos columnas. Igual para jefe, médico de base y residente, cada uno con lo
- * que le toca. Solo se abre un renglón a la vez. La Hb posquirúrgica a mano va en «¿Qué es?» →
- * Laboratorio (ya no es rápido).
+ * «Agregar pendiente» (z1, lista de ajustes; n1, un solo camino: Ángel 6-dic;
+ * docs/especificacion/agregar-pendiente.md): el campo «Pendiente»; al escribir la primera letra,
+ * «Tipo» con su lista ya desplegada (el icono de cada tipo, «Pendiente simple» elegido); lo que pide
+ * el tipo elegido en el mismo grupo; UN grupo de renglones (Para · Prioritario · Se repite, con lo
+ * suyo) y «Agregar». Sin rápidos: «no nos sirve de nada un pendiente aplicado rápido si los demás no
+ * saben qué es». Igual para jefe, médico de base y residente, cada uno con lo que le toca. Solo se
+ * abre un renglón a la vez.
  */
 export function AgregarPendiente({
   abierto,
   alCerrar,
   p,
-  agregarRapido,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   p: PacienteDelCenso;
-  agregarRapido: (t: TipoPendiente) => void;
 }) {
   const piso = usePiso();
   const [texto, setTexto] = useState("");
   const [escrito, setEscrito] = useState<EstadoEscrito>(ESCRITO_INICIAL);
-  // Lo que pregunta un rápido: el servicio de la interconsulta o los paquetes de los donadores.
-  const [vista, setVista] = useState<"lista" | "interconsulta" | "donadores">("lista");
-  const [inter, setInter] = useState<EstadoInterconsulta>(INTERCONSULTA_VACIA);
-  const [donacion, setDonacion] = useState<EstadoDonacion>(DONACION_VACIA);
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   const servicios = useServicios(abierto);
@@ -1536,22 +1497,28 @@ export function AgregarPendiente({
   // «Se repite» (0599): curación diaria con foto, glucemia cada turno… La pide cualquiera.
   const serie = useSerieNueva(abierto);
   const ocupado = guardando || pedido.pidiendo || delJefe.guardando || serie.guardando;
-  // Lista de ajustes: solo un renglón abierto a la vez («¿Qué es?», «Para», «Cada cuánto»…).
+  // Lista de ajustes: solo un renglón abierto a la vez («Tipo», «Para», «Cada cuánto»…).
   const renglones = useRenglonAbierto(abierto);
 
-  // Cada apertura empieza en la lista, sin categoría ni servicio elegidos.
+  // Cada apertura empieza en blanco: sin texto, «Pendiente simple», sin servicio ni paquetes.
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
   if (abierto !== abiertoAntes) {
     setAbiertoAntes(abierto);
     if (abierto) {
-      setVista("lista");
+      setTexto("");
       setEscrito(ESCRITO_INICIAL);
-      setInter(INTERCONSULTA_VACIA);
-      setDonacion(DONACION_VACIA);
       setError(null);
     }
   }
 
+  function escribir(nuevo: string) {
+    // La primera letra hace aparecer «Tipo» con su lista ya abierta (Ángel: «sin tener que picarle
+    // al tipo… para que así no se pase ese flujo»). Si se borra y se vuelve a escribir sin haber
+    // elegido, se abre otra vez.
+    if (!texto.trim() && nuevo.trim() && !escrito.elegida) renglones.abrir("tipo");
+    setTexto(nuevo);
+    setError(null);
+  }
   function listo() {
     setTexto("");
     setError(null);
@@ -1589,9 +1556,6 @@ export function AgregarPendiente({
         listo();
         piso.preguntarSiDifiere(p);
       });
-    // Un rápido sin preguntas: su camino de siempre (con su aviso y su «¿Se difiere el alta?»).
-    if (!("texto" in que) && !("interconsulta" in que) && !("donacion" in que))
-      return agregarRapido(que.tipo);
     iniciar(async () => {
       const r = await crearPedidoAccion(p.estancia_id, que);
       if (!r.ok) {
@@ -1609,114 +1573,39 @@ export function AgregarPendiente({
       piso.preguntarSiDifiere(p, r.valor.id);
     });
   }
-  // La Hb posquirúrgica a mano (dentro de Laboratorio), con las reglas que tenía de rápido.
-  const hbDisponible = hbManualDisponible(p.pendientes, serie);
-  const hbNoVa = escrito.hb && escrito.categoria === "laboratorio" && !hbDisponible;
-  // Lo que agrega el botón «Agregar» en cada vista (null: aún falta algo).
   const tipoSangreExpediente = p.paciente.tipo_sangre;
-  const interEscrita = inter.otro ? interconsultaElegida(inter) : null;
-  const paquetesOtro = paquetesEscritos(donacion);
-  const porBoton: PedidoPendiente | null =
-    vista === "interconsulta"
-      ? interEscrita
-        ? { tipo: "interconsulta", interconsulta: interEscrita }
-        : null
-      : vista === "donadores"
-        ? paquetesOtro
-          ? {
-              tipo: "donadores",
-              donacion: {
-                paquetes: paquetesOtro,
-                tipoSangre: tipoSangreExpediente ? null : donacion.tipoSangre,
-              },
-            }
-          : null
-        : hbNoVa
-          ? null
-          : pedidoEscrito(texto, escrito);
+  const serieTipos = {
+    activa: serie.activa,
+    exigeFoto: serie.opciones.exigeFoto,
+    admite: serie.admite,
+  };
+  // El tipo elegido ya no se puede pedir (hay uno abierto, o «Se repite» no lo admite).
+  const noVa = porQueNoSePide(escrito.categoria, p.pendientes, serieTipos);
+  const porBoton = noVa ? null : pedidoEscrito(texto, escrito, !tipoSangreExpediente);
   function guardar() {
     if (porBoton) enviar(porBoton);
   }
-  function tocarRapido(t: TipoPendiente) {
-    setError(null);
-    renglones.cerrar();
-    if (t === "interconsulta") return setVista("interconsulta");
-    if (t === "donadores") return setVista("donadores");
-    enviar({ tipo: t });
-  }
-  // Los 8 a la vista (z1), del más frecuente al menos. La interconsulta no se esconde: se pide a
-  // varios servicios a la vez. Con «Se repite», solo los que admite la serie.
-  const rapidos = rapidosDisponibles(p.pendientes, serie);
   const descripcion = piso.esJefe
     ? `${p.paciente.nombre} · al equipo le aparece como nuevo, marcado como del jefe`
     : pedido.medicoBase
       ? `${p.paciente.nombre} · ${leyendaDeQuienPide(pedido.nombre)}`
       : p.paciente.nombre;
-  // UN grupo de renglones: «Para» (jefe y médico de base), «Prioritario» (jefe) y «Se repite».
-  const opcionesDeQuien = (
-    <>
-      <GrupoAjustes data-opciones-jefe={piso.esJefe ? "" : undefined} data-opciones-pendiente="">
-        {piso.esJefe ? (
-          <RenglonPara
-            residentes={delJefe.residentes}
-            para={delJefe.para}
-            alElegir={delJefe.setPara}
-            renglones={renglones}
-            deshabilitado={ocupado}
-            textoNadie="Sin asignar"
-          />
-        ) : pedido.medicoBase ? (
-          <RenglonPara
-            residentes={pedido.residentes}
-            para={pedido.para}
-            alElegir={pedido.setPara}
-            renglones={renglones}
-            deshabilitado={ocupado}
-          />
-        ) : null}
-        {piso.esJefe ? <RenglonPrioritario pedido={delJefe} deshabilitado={ocupado} /> : null}
-        <RenglonesSeRepite serie={serie} renglones={renglones} deshabilitado={ocupado} />
-      </GrupoAjustes>
-      <PieSeRepite serie={serie} />
-    </>
-  );
-  const errorAbajo = error ? (
-    <p role="alert" className="px-1 text-pie text-rojo">
-      {error}
-    </p>
-  ) : null;
-  const volver = (
-    <button
-      type="button"
-      onClick={() => {
-        setError(null);
-        renglones.cerrar();
-        setVista("lista");
-      }}
-      className="boton-resorte inline-flex h-9 items-center gap-1 self-start rounded-full pr-3 pl-1 text-subencabezado text-acento"
-      data-volver-lista=""
-    >
-      <Icono nombre="flecha-izquierda" tamano={16} />
-      Otros pendientes
-    </button>
-  );
   return (
     <Modal
       abierto={abierto}
       alCerrar={alCerrar}
-      titulo={
-        vista === "interconsulta"
-          ? "Valoración o interconsulta"
-          : vista === "donadores"
-            ? "Donadores de sangre"
-            : "Agregar pendiente"
-      }
+      titulo="Agregar pendiente"
       descripcion={descripcion}
       tamano="chico"
-      cerrarConVelo={!texto && vista === "lista"}
+      cerrarConVelo={!texto}
       acciones={
         <>
-          <Boton onClick={guardar} cargando={ocupado} disabled={!porBoton || Boolean(serie.falta)}>
+          <Boton
+            onClick={guardar}
+            cargando={ocupado}
+            disabled={!porBoton || Boolean(serie.falta)}
+            data-agregar-pendiente=""
+          >
             Agregar
           </Boton>
           <Boton variante="gris" onClick={alCerrar}>
@@ -1732,115 +1621,54 @@ export function AgregarPendiente({
           guardar();
         }}
       >
-        {vista === "interconsulta" ? (
-          <>
-            {volver}
-            <ElegirInterconsulta
-              servicios={servicios}
-              valor={inter}
-              alCambiar={setInter}
-              alTocar={(i) => enviar({ tipo: "interconsulta", interconsulta: i })}
+        <Campo
+          etiqueta="Pendiente"
+          placeholder="Ej. Curación de herida quirúrgica cada 24 h"
+          value={texto}
+          onChange={(e) => escribir(e.target.value)}
+          error={error ?? undefined}
+          maxLength={300}
+          autoFocus
+          enterKeyHint="done"
+          data-campo-pendiente=""
+        />
+        {texto.trim() ? (
+          <TipoDelPendiente
+            texto={texto}
+            valor={escrito}
+            alCambiar={setEscrito}
+            servicios={servicios}
+            renglones={renglones}
+            abiertos={p.pendientes}
+            serie={serieTipos}
+            tipoSangreExpediente={tipoSangreExpediente}
+            deshabilitado={ocupado}
+          />
+        ) : null}
+        {/* UN grupo: «Para» (jefe y médico de base), «Prioritario» (jefe) y «Se repite». */}
+        <GrupoAjustes data-opciones-jefe={piso.esJefe ? "" : undefined} data-opciones-pendiente="">
+          {piso.esJefe ? (
+            <RenglonPara
+              residentes={delJefe.residentes}
+              para={delJefe.para}
+              alElegir={delJefe.setPara}
+              renglones={renglones}
+              deshabilitado={ocupado}
+              textoNadie="Sin asignar"
+            />
+          ) : pedido.medicoBase ? (
+            <RenglonPara
+              residentes={pedido.residentes}
+              para={pedido.para}
+              alElegir={pedido.setPara}
+              renglones={renglones}
               deshabilitado={ocupado}
             />
-            {errorAbajo}
-            {opcionesDeQuien}
-          </>
-        ) : vista === "donadores" ? (
-          <>
-            {volver}
-            {tipoSangreExpediente ? (
-              <p className="px-1 text-pie text-texto-secundario">
-                Tipo de sangre del expediente: {tipoSangreExpediente}
-              </p>
-            ) : null}
-            <ElegirDonacion
-              valor={donacion}
-              alCambiar={setDonacion}
-              pideTipo={!tipoSangreExpediente}
-              alTocar={(n) =>
-                enviar({
-                  tipo: "donadores",
-                  donacion: {
-                    paquetes: n,
-                    tipoSangre: tipoSangreExpediente ? null : donacion.tipoSangre,
-                  },
-                })
-              }
-              deshabilitado={ocupado}
-            />
-            {errorAbajo}
-            {opcionesDeQuien}
-          </>
-        ) : (
-          <>
-            <Campo
-              etiqueta="Pendiente"
-              placeholder="Ej. Solicitar PCR de tuberculosis"
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              error={error ?? undefined}
-              maxLength={300}
-              autoFocus
-              enterKeyHint="done"
-            />
-            {texto.trim() ? (
-              <CategoriaDelEscrito
-                texto={texto}
-                valor={escrito}
-                alCambiar={setEscrito}
-                servicios={servicios}
-                renglones={renglones}
-                hbDisponible={hbDisponible || (escrito.hb && escrito.categoria === "laboratorio")}
-                deshabilitado={ocupado}
-              />
-            ) : null}
-            {hbNoVa ? (
-              <p role="alert" className="px-4 text-pie text-rojo-texto">
-                {serie.activa && !serie.admite("hb_posquirurgica")
-                  ? "La Hb posquirúrgica se cierra con su captura: no pide foto en cada vuelta."
-                  : "Ya hay una Hb posquirúrgica abierta."}
-              </p>
-            ) : null}
-            {opcionesDeQuien}
-            {rapidos.length > 0 ? (
-              <div
-                className="flex flex-col gap-2 pt-1"
-                role="group"
-                aria-label="Pendientes rápidos"
-              >
-                <p className="px-4 text-pie text-texto-secundario">O uno rápido, con un toque</p>
-                <div className="grid auto-rows-fr grid-cols-2 gap-2">
-                  {rapidos.map((t) => {
-                    const g = ICONO_GRUPO[GRUPO_PENDIENTE[t]];
-                    const nombre = ETIQUETA_RAPIDO[t] ?? ETIQUETA_PENDIENTE[t];
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        disabled={ocupado}
-                        data-rapido={t}
-                        aria-label={nombre}
-                        onClick={() => tocarRapido(t)}
-                        className={clases(
-                          "boton-resorte esquina-continua flex min-h-13 min-w-0 items-center gap-2.5 rounded-lg bg-superficie py-1.5 pr-2 pl-2.5 text-left",
-                          "text-subencabezado leading-tight text-texto disabled:opacity-50",
-                          "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco",
-                        )}
-                      >
-                        <IconoRecuadro
-                          icono={g.icono}
-                          color={g.color}
-                          className="size-[26px]! rounded-[7px]! [&_svg]:size-[15px]"
-                        />
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{nombre}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-          </>
-        )}
+          ) : null}
+          {piso.esJefe ? <RenglonPrioritario pedido={delJefe} deshabilitado={ocupado} /> : null}
+          <RenglonesSeRepite serie={serie} renglones={renglones} deshabilitado={ocupado} />
+        </GrupoAjustes>
+        <PieSeRepite serie={serie} />
       </form>
     </Modal>
   );

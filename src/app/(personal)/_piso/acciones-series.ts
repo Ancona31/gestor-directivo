@@ -10,7 +10,7 @@ import {
   leerSeriesDelPiso,
   type AccionSerie,
 } from "@/lib/datos/series";
-import { armarPedido, ETIQUETA_PENDIENTE, type PedidoPendiente } from "@/lib/dominio/censo";
+import { armarPedido, type PedidoPendiente } from "@/lib/dominio/censo";
 import {
   faltaEnOpciones,
   FRECUENCIAS,
@@ -42,7 +42,7 @@ export async function crearSerieAccion(
   quien: { para: string | null; prioritario: boolean },
   clave: string,
 ): Promise<Resultado<{ serieId: string; pendienteId: string | null; texto: string }>> {
-  const armado = armarPedido(pedido, (t) => ETIQUETA_PENDIENTE[t]);
+  const armado = armarPedido(pedido);
   if (!armado.ok) return { ok: false, error: armado.error };
   if (!FRECUENCIAS.includes(opciones.frecuencia))
     return { ok: false, error: "Elige cada cuánto se repite" };

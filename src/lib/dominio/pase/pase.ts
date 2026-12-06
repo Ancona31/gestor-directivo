@@ -6,6 +6,7 @@
  * se retoma. Puro: los instantes entran como ISO y la zona la manda la base (la de la unidad).
  */
 import {
+  CATEGORIAS_ESCRITAS,
   EMBUDO_DE_PENDIENTE,
   ETIQUETA_DECISION,
   ETIQUETA_PENDIENTE,
@@ -545,13 +546,22 @@ export function cuandoCorto(iso: string, ahora: string, zona?: string | null): s
   return `${Number(dia.slice(8, 10))} ${meses[Number(dia.slice(5, 7)) - 1]} ${hhmm}`;
 }
 
+/** Tipos de «Agregar pendiente» cuyo texto, si lo tienen, es su nombre (sin la interconsulta). */
+const TIPOS_CON_NOMBRE_ESCRITO: ReadonlySet<string> = new Set(
+  CATEGORIAS_ESCRITAS.map((c) => c.tipo).filter((t) => t !== "interconsulta"),
+);
+
 /** Texto de un hecho de «Lo último»: «VPO · hecho», «Otro: … · ya no aplica», «Visto en pase de visita». */
 export function textoHecho(h: HechoPase): string {
   if (h.clase === "visto") return "Visto en pase de visita";
+  // Lo escrito es su nombre (n1: todos los tipos de «Agregar pendiente» llevan texto). La
+  // interconsulta de antes guardaba ahí solo el servicio: esa se sigue leyendo por su tipo.
   const que =
-    !h.tipo || h.tipo === "otro" || !ETIQUETA_PENDIENTE[h.tipo]
+    !h.tipo || !ETIQUETA_PENDIENTE[h.tipo]
       ? (h.descripcion ?? "Pendiente")
-      : ETIQUETA_PENDIENTE[h.tipo];
+      : h.descripcion?.trim() && (h.tipo === "otro" || TIPOS_CON_NOMBRE_ESCRITO.has(h.tipo))
+        ? h.descripcion.trim()
+        : ETIQUETA_PENDIENTE[h.tipo];
   const decision = h.decision ? ETIQUETA_DECISION[h.decision] : "Hecho";
   return `${que} · ${decision.toLowerCase()}`;
 }

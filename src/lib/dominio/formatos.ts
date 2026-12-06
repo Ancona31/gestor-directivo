@@ -1049,6 +1049,8 @@ export function contenidoInicial<F extends Formato>(
           fecha_operacion: datos.cirugia?.fecha ?? undefined,
           diagnostico: dxEstancia || undefined,
           donacion: true,
+          // n1 (Ángel, 6-dic): arranca en «No» como la de transfundir; antes salía en blanco.
+          transfusiones_previas: "no",
           tipo_sangre: datos.paciente.tipoSangre ? undefined : (d?.tipoSangre ?? undefined),
         }) as unknown as ContenidoPorFormato[F];
       }

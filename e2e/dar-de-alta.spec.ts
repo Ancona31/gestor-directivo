@@ -10,6 +10,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
+import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -285,7 +286,7 @@ test("1280: si se agrega un pendiente, el botón desaparece; «Ya puede irse» d
   const agregar = f.getByRole("button", { name: "Agregar pendiente", exact: true });
   await agregar.click();
   const modal = page.getByRole("dialog", { name: "Agregar pendiente" });
-  await modal.locator('[data-rapido="rx_control"]').click();
+  await agregarPendiente(modal, { texto: "Rx de control de cadera", tipo: "imagen" });
   await expect(modal).toBeHidden();
   await expect(boton).toHaveCount(0, { timeout: 15_000 });
   await foto(page, "1280-4-con-pendiente-sin-boton");
@@ -302,7 +303,7 @@ test("1280: si se agrega un pendiente, el botón desaparece; «Ya puede irse» d
   await expect(irse).toContainText("Este paciente todavía tiene pendientes");
   await irse.click();
   await expect(page.getByText("Este paciente todavía tiene pendientes").first()).toBeVisible();
-  await expect(page.getByText(/Estudio de imagen/).first()).toBeVisible();
+  await expect(page.getByText(/Rx de control de cadera/).first()).toBeVisible();
   await foto(page, "1280-5-ya-puede-irse-con-pendientes");
   await page.getByRole("button", { name: /^Ver sus pendientes/ }).click();
   await expect(page).toHaveURL(new RegExp(`/censo\\?paciente=${e.estanciaId}`), {

@@ -19,6 +19,7 @@ import {
   donacionDe,
   esEscrito,
   interconsultaDe,
+  nombreDelEscrito,
   nombreDonadores,
   nombreInterconsulta,
 } from "./pedido";
@@ -82,40 +83,6 @@ export const ETIQUETA_PENDIENTE: Record<TipoPendiente, string> = {
   // Lo que pidió un valorador (0460): estudio de gabinete o especial, y esperar a que mejore.
   estudio_gabinete: "Estudio de gabinete",
   en_condiciones: "Revisar si ya está en condiciones",
-};
-
-/**
- * Pendientes rápidos de «Agregar pendiente», del más frecuente al menos (decisión 4 del 3 dic; z1,
- * Ángel 5-dic): los 8 a la vista, en rejilla de dos columnas y sin «Más». Uno por cada formato que
- * se pide suelto, más Donadores (con la solicitud de hemoderivados desde t5, 0551) y Curación (sin
- * formato: se cierra con nota).
- *  - Hoja quirúrgica y consentimiento ya no son rápidos: «son del flujo de cirugías» (Ángel) y salen
- *    en paquete con «Programar cirugía» (`FORMATOS_DE_PENDIENTE.programar_cirugia`).
- *  - La Hb posquirúrgica tampoco: nace sola (ingreso posquirúrgico, regreso de quirófano) y a mano
- *    se pide dentro de «¿Qué es?» → Laboratorio («se podría agrupar dentro de laboratorios»).
- * Los tipos siguen existiendo: los pendientes abiertos de esos tipos funcionan como siempre.
- */
-export const PENDIENTES_RAPIDOS: readonly TipoPendiente[] = [
-  "actualizar_labs",
-  "rx_control",
-  "interconsulta",
-  "transfundir",
-  "curacion",
-  "material_osteosintesis",
-  "otra_unidad",
-  "donadores",
-];
-
-/** Texto corto del rápido (la casilla): «Laboratorios», «Estudio de imagen»… */
-export const ETIQUETA_RAPIDO: Partial<Record<TipoPendiente, string>> = {
-  actualizar_labs: "Laboratorios",
-  rx_control: "Estudio de imagen",
-  interconsulta: "Valoración o interconsulta",
-  transfundir: "Transfundir",
-  curacion: "Curación",
-  material_osteosintesis: "Material de osteosíntesis",
-  otra_unidad: "Envío a otra unidad",
-  donadores: "Donadores",
 };
 
 export const ETIQUETA_VIA: Record<ViaIngreso, string> = {
@@ -186,8 +153,9 @@ export function textoBasePendiente(p: {
   if (p.descripcion && p.tipo === "labs_prequirurgicos") {
     return `${ETIQUETA_PENDIENTE[p.tipo]} · ${p.descripcion.charAt(0).toLowerCase()}${p.descripcion.slice(1)}`;
   }
-  // Escrito a mano con su categoría (u2): «Solicitar PCR de tuberculosis» se llama así.
-  if (p.descripcion && esEscrito(p.datos)) return p.descripcion;
+  // Escrito a mano con su tipo (u2, n1): «Solicitar PCR de tuberculosis» se llama así; los donadores,
+  // con sus paquetes.
+  if (p.descripcion && esEscrito(p.datos)) return nombreDelEscrito(p.descripcion, p.datos, p.tipo);
   // La interconsulta con su servicio: «Interconsulta a Medicina Interna» (u2).
   if (p.tipo === "interconsulta" && p.descripcion)
     return nombreInterconsulta(p.descripcion, interconsultaDe(p.datos)?.ambito);

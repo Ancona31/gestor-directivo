@@ -1,71 +1,132 @@
 /**
- * Lo que se pide al agregar un pendiente (u2, Ángel 4-dic; docs/especificacion/origen/pendientes-con-categoria.md):
+ * Lo que se pide al agregar un pendiente. Desde n1 (Ángel, 6-dic; docs/especificacion/origen/
+ * agregar-pendiente-ordenado.md, «Segunda vuelta»): UN solo camino, sin rápidos. Se escribe el
+ * pendiente (siempre obligatorio: «no nos sirve de nada un pendiente aplicado rápido si los demás no
+ * saben qué es») y se elige su TIPO de la lista completa:
+ *   Pendiente simple · Laboratorio · Hb posquirúrgica · Estudio de imagen · Valoración o
+ *   interconsulta · Transfundir · Curación · Material de osteosíntesis · Envío a otra unidad ·
+ *   Donadores.
+ * Cada tipo se guarda con el tipo de pendiente que ya tenía su comportamiento (ciclo en dos tiempos,
+ * formato, captura, foto, serie, bloqueo de duplicados) y el texto como su nombre:
+ *   · «Valoración o interconsulta» pregunta además «¿Dentro o fuera?» (dentro → 4-30-200; fuera →
+ *     4-30-8) y «¿A qué servicio?»;
+ *   · «Donadores» pregunta cuántos paquetes y, si no está en el expediente, el tipo de sangre.
  *
- *  - Uno rápido de la lista, por su tipo (un toque), salvo dos que preguntan algo más:
- *    · «Valoración o interconsulta»: «¿A qué servicio?» y «¿Dentro o fuera de la unidad?» (dentro →
- *      4-30-200; fuera → 4-30-8). Se llama con el servicio: «Interconsulta a Medicina Interna».
- *    · «Donadores»: «¿Cuántos paquetes?» y, si no está en el expediente, el tipo de sangre. Su hoja
- *      es la «Solicitud de donación» (la de hemoderivados con su leyenda).
- *  - Uno escrito a mano con su CATEGORÍA: Laboratorio · Estudio de imagen · Interconsulta o
- *    valoración · Envío a otra unidad · Pendiente simple. Con categoría de formato conserva el texto
- *    como nombre y nace en sus dos tiempos (imprimir la solicitud con el texto ya escrito → recabar),
- *    igual que los rápidos de esa categoría; el simple es de un solo paso (al cerrarlo, una nota
- *    opcional).
- *
- * Cada pedido se guarda con un tipo que ya existe (mismo ciclo, mismo formato, misma clase en el modo
- * pendientes) y lo propio en `pendientes.datos`:
+ * Lo propio va en `pendientes.datos` (la base vuelve a validar cada llave: 0565, 0604):
+ *   · escrito (true): el texto es el nombre del pendiente (todos los tipos salvo el simple, que
+ *     siempre se leyó por su texto);
  *   · servicio, ambito ('dentro'|'fuera') y formato ('servicios'|'referencia'): la interconsulta;
- *   · escrito (true): el texto es el nombre del pendiente;
  *   · paquetes (1–10) y tipo_sangre: los donadores.
- * La base vuelve a validar cada llave (0565, app.pendiente_datos_pedido). Puro.
+ *
+ * Cómo se lee el texto (regla de n1, `nombreEscrito`): tal cual, como los escritos de u2 («si el jefe
+ * desea poner “Solicitar PCR de tuberculosis”, para que salga con dicho nombre»). Solo si empieza con
+ * un conector («de», «para», «cada»…) o con un número, se antepone el nombre del tipo para que se lea
+ * natural: Curación + «de herida quirúrgica cada 24 h» → «Curación de herida quirúrgica cada 24 h».
+ * Se guarda ya compuesto en `descripcion`: la ficha, el pase, el censo, el modo pendientes, los avisos
+ * y las hojas impresas leen exactamente lo mismo. Puro.
  */
 import type { Json } from "@/tipos/bd";
 import type { TipoPendiente } from "./tipos";
 
-// ── Categorías del pendiente escrito ──────────────────────────────────────────
+// ── Tipos del pendiente ───────────────────────────────────────────────────────
 export type CategoriaEscrita =
-  "simple" | "laboratorio" | "imagen" | "interconsulta" | "otra_unidad";
+  | "simple"
+  | "laboratorio"
+  | "hb_posquirurgica"
+  | "imagen"
+  | "interconsulta"
+  | "transfundir"
+  | "curacion"
+  | "material"
+  | "otra_unidad"
+  | "donadores";
 
-export const CATEGORIAS_ESCRITAS: readonly {
+export interface TipoDeLaLista {
   valor: CategoriaEscrita;
+  /** Como se ve en la lista «Tipo». */
   titulo: string;
   tipo: TipoPendiente;
-  /** Lo que pasa con esa categoría, en una línea (bajo los chips). */
+  /** Lo que pasa con ese tipo, en una línea (debajo del renglón «Tipo»). */
   ayuda: string;
-}[] = [
+  /** Lo que se antepone al texto cuando empieza con un conector o un número. */
+  nombre: string;
+}
+
+/** La lista completa de «Tipo», en el orden que dio Ángel (6-dic). */
+export const CATEGORIAS_ESCRITAS: readonly TipoDeLaLista[] = [
   {
     valor: "simple",
     titulo: "Pendiente simple",
     tipo: "otro",
     ayuda: "Un solo paso. Al cerrarlo puedes dejar una nota corta.",
+    nombre: "",
   },
   {
     valor: "laboratorio",
     titulo: "Laboratorio",
     tipo: "lab_especial",
     ayuda: "Imprime la solicitud de laboratorio con este texto; después se recaba el resultado.",
+    nombre: "Laboratorio",
+  },
+  {
+    valor: "hb_posquirurgica",
+    titulo: "Hb posquirúrgica",
+    tipo: "hb_posquirurgica",
+    ayuda: "Imprime la solicitud urgente; al capturar la Hb se marca posquirúrgica y se cierra.",
+    nombre: "Hb posquirúrgica",
   },
   {
     valor: "imagen",
     titulo: "Estudio de imagen",
     tipo: "rx_control",
     ayuda: "Imprime la solicitud de rayos X con este texto; después se recaba el estudio.",
+    nombre: "Estudio de imagen",
   },
   {
     valor: "interconsulta",
-    titulo: "Interconsulta o valoración",
+    titulo: "Valoración o interconsulta",
     tipo: "interconsulta",
     ayuda: "Imprime la 4-30-200 (dentro) o la 4-30-8 (fuera); después se revisa si ya contestó.",
+    nombre: "Interconsulta",
+  },
+  {
+    valor: "transfundir",
+    titulo: "Transfundir",
+    tipo: "transfundir",
+    ayuda: "Imprime la solicitud de hemoderivados; después se confirma la transfusión.",
+    nombre: "Transfundir",
+  },
+  {
+    valor: "curacion",
+    titulo: "Curación",
+    tipo: "curacion",
+    ayuda: "Un solo paso: se marca hecha y puede llevar foto de la herida.",
+    nombre: "Curación",
+  },
+  {
+    valor: "material",
+    titulo: "Material de osteosíntesis",
+    tipo: "material_osteosintesis",
+    ayuda: "Imprime la solicitud de material con este texto; después se confirma que llegó.",
+    nombre: "Material de osteosíntesis",
   },
   {
     valor: "otra_unidad",
     titulo: "Envío a otra unidad",
     tipo: "otra_unidad",
     ayuda: "Imprime la 4-30-8 con este texto; después se espera la respuesta de la unidad.",
+    nombre: "Envío a otra unidad",
+  },
+  {
+    valor: "donadores",
+    titulo: "Donadores",
+    tipo: "donadores",
+    ayuda: "Imprime la solicitud de donación con los paquetes; después se confirma que llegaron.",
+    nombre: "Donadores",
   },
 ];
 
-/** La que va elegida al abrir: la de hoy (escribir y «Agregar», sin un toque más). */
+/** La que va elegida al abrir: «Pendiente simple» (no bloquea; la lista abierta invita a revisarla). */
 export const CATEGORIA_INICIAL: CategoriaEscrita = "simple";
 
 export function esCategoria(x: unknown): x is CategoriaEscrita {
@@ -75,6 +136,62 @@ export function esCategoria(x: unknown): x is CategoriaEscrita {
 export function tipoDeCategoria(c: CategoriaEscrita): TipoPendiente {
   return CATEGORIAS_ESCRITAS.find((x) => x.valor === c)!.tipo;
 }
+
+/**
+ * Los tipos que pueden tener varios abiertos a la vez si su texto es distinto (gemela de
+ * `app.tipos_por_texto()`, 0461). Los demás de la lista (Hb posquirúrgica, Transfundir, Curación,
+ * Material de osteosíntesis, Donadores) solo uno abierto por paciente, como cuando eran rápidos.
+ */
+export const TIPOS_POR_TEXTO: readonly TipoPendiente[] = [
+  "otro",
+  "lab_especial",
+  "interconsulta",
+  "otra_unidad",
+  "rx_control",
+  "estudio_gabinete",
+  "en_condiciones",
+];
+
+/** Palabras con que el texto «sigue» al tipo: «de herida…», «para mañana», «cada 24 h». */
+const CONECTORES = new Set([
+  "a",
+  "al",
+  "antes",
+  "cada",
+  "con",
+  "de",
+  "del",
+  "desde",
+  "despues",
+  "en",
+  "hasta",
+  "para",
+  "por",
+  "sin",
+  "y",
+]);
+
+const sinAcentos = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * El nombre con que todos leen un pendiente escrito (regla de n1): el texto tal cual; si empieza con
+ * un conector o un número, el nombre del tipo y el texto («Curación de herida quirúrgica cada 24 h»,
+ * «Transfundir 2 paquetes globulares»). El pendiente simple, siempre tal cual.
+ */
+export function nombreEscrito(categoria: CategoriaEscrita, texto: string): string {
+  const t = texto.trim().replace(/\s+/g, " ");
+  const c = CATEGORIAS_ESCRITAS.find((x) => x.valor === categoria);
+  if (!t || !c || !c.nombre) return t;
+  const primera = t.split(" ")[0];
+  const sigue = /^\d/.test(primera) || CONECTORES.has(sinAcentos(primera));
+  if (!sigue) return t;
+  // «De herida…» → «Curación de herida…» (el teclado del teléfono pone mayúscula al empezar).
+  const resto = /^\p{Lu}\p{Ll}/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+  return `${c.nombre} ${resto}`.slice(0, MAX_TEXTO);
+}
+
+/** Largo del texto del pendiente (igual que la base: `left(…, 300)`). */
+export const MAX_TEXTO = 300;
 
 // ── Interconsulta ─────────────────────────────────────────────────────────────
 export type AmbitoInterconsulta = "dentro" | "fuera";
@@ -138,22 +255,24 @@ export function leyendaDonacion(paquetes: number, tipoSangre?: string | null): s
 }
 
 // ── El pedido ─────────────────────────────────────────────────────────────────
-export type PedidoPendiente =
-  /** Uno rápido sin preguntas. */
-  | { tipo: TipoPendiente }
-  /** «Valoración o interconsulta» rápido, con su servicio y su ámbito. */
-  | { tipo: "interconsulta"; interconsulta: Interconsulta }
-  /** «Donadores» con sus paquetes. */
-  | { tipo: "donadores"; donacion: Donacion }
-  /** Escrito a mano, con su categoría (sin categoría = pendiente simple). */
-  | { texto: string; categoria?: CategoriaEscrita; interconsulta?: Interconsulta };
+/**
+ * Lo que manda «Agregar pendiente»: SIEMPRE el texto y su tipo (n1: ya no hay rápidos que se creen
+ * solo con su tipo). La interconsulta lleva su servicio y su ámbito; los donadores, sus paquetes.
+ */
+export interface PedidoPendiente {
+  texto: string;
+  /** Sin tipo: pendiente simple. */
+  categoria?: CategoriaEscrita;
+  interconsulta?: Interconsulta;
+  donacion?: Donacion;
+}
 
 /** Lo que se manda a la base: tipo, descripción y datos, más su nombre para el aviso. */
 export interface PedidoArmado {
   tipo: TipoPendiente;
-  descripcion?: string;
+  descripcion: string;
   datos?: Record<string, Json>;
-  /** Cómo se va a llamar («Interconsulta a Medicina Interna», el texto escrito…). */
+  /** Cómo se va a llamar (el texto, con los paquetes de los donadores). */
   nombre: string;
 }
 
@@ -180,71 +299,66 @@ export function nombreInterconsulta(servicio: string, ambito?: string | null): s
   return `Interconsulta a ${servicio}${ambito === "fuera" ? " · fuera de la unidad" : ""}`;
 }
 
+/** «2 paquetes globulares» (· O+): lo que se agrega al texto de los donadores. */
+export function paquetesDeDonacion(paquetes: number, tipoSangre?: string | null): string {
+  return `${paquetes} ${paquetes === 1 ? "paquete globular" : "paquetes globulares"}${tipoSangre ? ` · ${tipoSangre}` : ""}`;
+}
+
 /**
- * Del pedido de la pantalla a lo que se guarda. Lo mal formado da un error que se puede decir.
- * Nunca lleva servicio ni unidad de la sesión: eso sale de la sesión en la base.
+ * Del pedido de la pantalla a lo que se guarda. Lo mal formado (o sin texto) da un error que se
+ * puede decir. Nunca lleva servicio ni unidad de la sesión: eso sale de la sesión en la base.
  */
 export function armarPedido(
   crudo: unknown,
-  etiqueta: (t: TipoPendiente) => string,
 ): { ok: true; valor: PedidoArmado } | { ok: false; error: string } {
   if (!crudo || typeof crudo !== "object")
     return { ok: false, error: "No se entendió el pendiente." };
   const o = crudo as Record<string, unknown>;
-  if ("texto" in o) {
-    const texto = limpio(o.texto, 300);
-    if (!texto) return { ok: false, error: "Escribe el pendiente." };
-    const categoria = o.categoria === undefined ? CATEGORIA_INICIAL : o.categoria;
-    if (!esCategoria(categoria)) return { ok: false, error: "Elige qué es el pendiente." };
-    const tipo = tipoDeCategoria(categoria);
-    if (categoria === "simple")
-      return { ok: true, valor: { tipo, descripcion: texto, nombre: texto } };
-    const datos: Record<string, Json> = { escrito: true };
-    if (categoria === "interconsulta") {
-      const i = interconsultaValida(o.interconsulta);
-      if (!i) return { ok: false, error: "Elige a qué servicio." };
-      Object.assign(datos, datosInterconsulta(i));
-    }
-    return { ok: true, valor: { tipo, descripcion: texto, datos, nombre: texto } };
-  }
-  const tipo = o.tipo as TipoPendiente;
-  if (typeof tipo !== "string" || !tipo)
-    return { ok: false, error: "No se entendió el pendiente." };
-  if (tipo === "interconsulta") {
+  const texto = limpio(o.texto, MAX_TEXTO);
+  if (!texto) return { ok: false, error: "Escribe el pendiente." };
+  const categoria = o.categoria === undefined ? CATEGORIA_INICIAL : o.categoria;
+  if (!esCategoria(categoria)) return { ok: false, error: "Elige el tipo del pendiente." };
+  const tipo = tipoDeCategoria(categoria);
+  if (categoria === "simple")
+    return { ok: true, valor: { tipo, descripcion: texto, nombre: texto } };
+  const descripcion = nombreEscrito(categoria, texto);
+  const datos: Record<string, Json> = { escrito: true };
+  if (categoria === "interconsulta") {
     const i = interconsultaValida(o.interconsulta);
     if (!i) return { ok: false, error: "Elige a qué servicio." };
-    return {
-      ok: true,
-      valor: {
-        tipo,
-        // El servicio es su texto, como las interconsultas que pide un valorador (0468).
-        descripcion: i.servicio,
-        datos: datosInterconsulta(i),
-        nombre: nombreInterconsulta(i.servicio, i.ambito),
-      },
-    };
+    Object.assign(datos, datosInterconsulta(i));
   }
-  if (tipo === "donadores" && o.donacion !== undefined) {
-    const d = o.donacion as Record<string, unknown> | null;
+  if (categoria === "donadores") {
+    const d = o.donacion as Record<string, unknown> | null | undefined;
     const n = typeof d?.paquetes === "number" ? d.paquetes : NaN;
     if (!Number.isInteger(n) || n < 1 || n > MAX_PAQUETES)
       return { ok: false, error: `Elige cuántos paquetes (1 a ${MAX_PAQUETES}).` };
-    const datos: Record<string, Json> = { paquetes: n };
+    datos.paquetes = n;
     if (d?.tipoSangre !== undefined && d.tipoSangre !== null) {
       if (!esTipoSangre(d.tipoSangre)) return { ok: false, error: "Tipo de sangre no válido." };
       datos.tipo_sangre = d.tipoSangre;
     }
-    return {
-      ok: true,
-      valor: { tipo, datos, nombre: nombreDonadores(n, datos.tipo_sangre as string | undefined) },
-    };
   }
-  return { ok: true, valor: { tipo, nombre: etiqueta(tipo) } };
+  return {
+    ok: true,
+    valor: { tipo, descripcion, datos, nombre: nombreDelEscrito(descripcion, datos, tipo) },
+  };
+}
+
+/**
+ * El nombre de un pendiente escrito como se lee: su texto y, en los donadores, los paquetes («…
+ * · 2 paquetes globulares»), salvo que el texto ya los diga.
+ */
+export function nombreDelEscrito(descripcion: string, datos: unknown, tipo: TipoPendiente): string {
+  if (tipo !== "donadores") return descripcion;
+  const d = donacionDe(datos);
+  if (!d || /paquete/i.test(descripcion)) return descripcion;
+  return `${descripcion} · ${paquetesDeDonacion(d.paquetes, d.tipoSangre)}`;
 }
 
 /** «Donadores de sangre · 2 paquetes globulares» (· O+). */
 export function nombreDonadores(paquetes: number, tipoSangre?: string | null): string {
-  return `Donadores de sangre · ${paquetes} ${paquetes === 1 ? "paquete globular" : "paquetes globulares"}${tipoSangre ? ` · ${tipoSangre}` : ""}`;
+  return `Donadores de sangre · ${paquetesDeDonacion(paquetes, tipoSangre)}`;
 }
 
 // ── Lectura de los datos de un pendiente ──────────────────────────────────────
@@ -269,7 +383,7 @@ export function donacionDe(datos: unknown): Donacion | null {
   return { paquetes: n, tipoSangre: esTipoSangre(o.tipo_sangre) ? o.tipo_sangre : null };
 }
 
-/** La categoría con que se lee un pendiente escrito (los de texto de antes: pendiente simple). */
+/** El tipo de la lista con que se lee un pendiente escrito (los de texto de antes: pendiente simple). */
 export function categoriaDe(p: { tipo: TipoPendiente; datos?: unknown }): CategoriaEscrita | null {
   if (p.tipo === "otro") return "simple";
   if (!esEscrito(p.datos)) return null;
@@ -282,6 +396,10 @@ export const RECABAR_ESCRITO: Partial<Record<TipoPendiente, string>> = {
   rx_control: "Recabar estudio",
   interconsulta: "Revisar si ya contestó",
   otra_unidad: "Esperar respuesta",
+  // n1: los demás tipos también se escriben.
+  hb_posquirurgica: "Recabar resultado",
+  material_osteosintesis: "Confirmar que llegó",
+  donadores: "Confirmar que llegaron",
 };
 
 /** Servicio de la lista que aparece en el texto («… a Hematología» → «Hematología»). */

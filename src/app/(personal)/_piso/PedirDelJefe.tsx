@@ -11,7 +11,7 @@ import type { ResidenteParaPedir } from "./residentes-para-asignar";
 /**
  * «Agregar pendiente» del jefe en un solo paso (a1-ver-y-asignar, añadido B): en el mismo diálogo
  * elige a quién se asigna («¿Para un residente?», opcional) y si es prioritario, y el pendiente
- * (uno rápido de un toque o el de texto con «Agregar») se guarda ya así. Sin elegir nada, se guarda
+ * (escrito con su tipo, con «Agregar») se guarda ya así. Sin elegir nada, se guarda
  * como siempre con un toque (`hayOpciones` falso: quien llama sigue su camino de siempre).
  * El médico de base tiene lo suyo en `usePedidoMedicoBase` (asigna; no marca prioritario).
  */

@@ -171,6 +171,9 @@ test("«Agregar pendiente prioritario»: lo escrito antes de que lleguen los res
   await expect(campo).toHaveValue("Interconsulta a Cardiología");
   // La nota es el último renglón del grupo (m3).
   await expect(hoja.locator("[data-opciones-pendiente] [data-renglon-campo]")).toHaveCount(1);
+  // n1: el mismo camino que «Agregar pendiente»: «Tipo» con su lista, sin rápidos.
+  await expect(hoja.locator("[data-rapido]")).toHaveCount(0);
+  await expect(hoja.locator('[data-renglon="tipo"]')).toBeVisible();
   await ctx.close();
 });
 

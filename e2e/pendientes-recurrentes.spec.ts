@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
 import {
@@ -140,7 +141,7 @@ test("el residente pide «Curación» diaria con foto, la hace con su foto; al d
   await dialogo.getByRole("switch", { name: "Foto en cada vuelta" }).check();
   await expect(dialogo.locator("[data-pide-foto-serie]")).toBeChecked();
   await foto(page, "1280-1-se-repite");
-  await dialogo.getByRole("button", { name: "Curación" }).click();
+  await agregarPendiente(dialogo, { texto: "Curación", tipo: "curacion" });
   await expect(dialogo).toBeHidden({ timeout: 20_000 });
 
   // La vuelta es un pendiente normal con su marca.
