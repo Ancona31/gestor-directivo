@@ -34,6 +34,7 @@ import {
 } from "@/lib/dominio/censo";
 import {
   FotoDePendiente,
+  fotoAlCompletar,
   pendienteConFoto,
   tituloFotoPendiente,
   type ControlFotoPendiente,
@@ -68,6 +69,7 @@ import {
   type QuitarDesdeHoja,
 } from "./CicloPendiente";
 import { ModalQuitar } from "./AnularPendiente";
+import { HojaLabEspecial } from "./HojaLabEspecial";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
@@ -438,6 +440,7 @@ export function ProveedorPiso({
   const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
   const [hiloAbierto, setHiloAbierto] = useState<HiloAbierto | null>(null);
   const [otro, setOtro] = useState<PendienteDeHoja | null>(null);
+  const [especial, setEspecial] = useState<PendienteDeHoja | null>(null);
   const [asignar, setAsignar] = useState<{ p: PendienteDeHoja; de: ContextoPendiente } | null>(
     null,
   );
@@ -592,7 +595,9 @@ export function ProveedorPiso({
           });
           return;
         }
-        setCierre(hojaDe(pendienteId, texto, de));
+        // Laboratorio especial (u1, 0650): pide su resultado (texto y/o foto del reporte).
+        if (de.tipo === "lab_especial") setEspecial(hojaDe(pendienteId, texto, de));
+        else setCierre(hojaDe(pendienteId, texto, de));
         return;
       }
       // «Pendiente simple» (otro): «¿Quedó hecho?», con nota o foto opcionales (u2, 0565). La
@@ -608,7 +613,8 @@ export function ProveedorPiso({
           quitar(pendienteId);
           return;
         }
-        const tipoFoto = de && pendienteConFoto(de.tipo) ? de.tipo : null;
+        // La curación también ofrece «Foto», opcional (u1, 0650).
+        const tipoFoto = de && fotoAlCompletar(de.tipo) ? de.tipo : null;
         // «Imprimir solicitud»: último paso opcional de los pendientes de pedir estudios.
         const formato = de ? formatoAlCompletar(de.tipo) : null;
         const imprimirDe =
@@ -793,6 +799,18 @@ export function ProveedorPiso({
     ],
   );
 
+  /** «Reimprimir solicitud» desde una hoja de cierre: la misma hoja, con su folio. */
+  const reimprimir = (p: PendienteDeHoja) => {
+    if (p.solicitud?.formatoEmitidoId && p.solicitud.formato)
+      setSolicitud({
+        estanciaId: p.estanciaId,
+        formato: p.solicitud.formato,
+        hojaId: p.solicitud.formatoEmitidoId,
+        folio: p.solicitud.folio,
+        paciente: p.paciente,
+      });
+  };
+
   return (
     <Contexto.Provider value={valor}>
       {children}
@@ -924,14 +942,7 @@ export function ProveedorPiso({
         }
         alReimprimir={(p) => {
           setCierre(null);
-          if (p.solicitud?.formatoEmitidoId && p.solicitud.formato)
-            setSolicitud({
-              estanciaId: p.estanciaId,
-              formato: p.solicitud.formato,
-              hojaId: p.solicitud.formatoEmitidoId,
-              folio: p.solicitud.folio,
-              paciente: p.paciente,
-            });
+          reimprimir(p);
         }}
         alCerrado={(p, mensaje, deshacer, sigue) => {
           setCierre(null);
@@ -987,6 +998,29 @@ export function ProveedorPiso({
               tono: "verde",
               accionIcono: conFoto,
             });
+        }}
+      />
+      <HojaLabEspecial
+        abierta={especial}
+        alCerrar={() => setEspecial(null)}
+        quitar={quitarDe(especial, () => setEspecial(null))}
+        alYaHecho={(r) => {
+          setEspecial(null);
+          revisar(r);
+        }}
+        alReimprimir={(p) => {
+          setEspecial(null);
+          reimprimir(p);
+        }}
+        alCerrado={(p, mensaje) => {
+          setEspecial(null);
+          setOcultos((s) => new Set(s).add(p.pendienteId));
+          avisarConDeshacer(
+            "Listo",
+            [mensaje, p.paciente].filter(Boolean).join(" · "),
+            p.pendienteId,
+            "cheque",
+          );
         }}
       />
       <HojaOtro
