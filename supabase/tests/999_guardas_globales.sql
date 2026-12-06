@@ -346,7 +346,7 @@ begin
     ('app.donadores_con_hoja(public.pendiente_solicitudes, uuid)', '{}'),
     ('app.hilo_tomar_madre(uuid, uuid)', '{}'),
     ('app.no_apto_vigente(public.estancias)', '{}'),
-    ('app.fn_crear_pendiente(uuid, public.tipo_pendiente, text, jsonb)', '{authenticated}'),
+    ('app.fn_crear_pendiente(uuid, public.tipo_pendiente, text, jsonb, uuid)', '{authenticated}'),
     ('app.fn_resolver_pendiente(uuid, text)', '{authenticated}'),
     ('app.fn_cancelar_pendiente(uuid, text)', '{authenticated}'),
     ('app.fn_envio_tercer_nivel(uuid, boolean, timestamptz, text, text)', '{authenticated}'),
@@ -823,7 +823,7 @@ begin
     ('app.persona_de_formato(uuid, uuid)', '{}'),
     ('app.fn_datos_formato(uuid)', '{authenticated}'),
     -- Pendientes que pide el médico de base y su asignación a un residente (0352).
-    ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb)', '{}'),
+    ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb, uuid)', '{}'),
     ('app.fn_pedir_pendiente(uuid, public.tipo_pendiente, text, uuid, uuid, jsonb)', '{authenticated}'),
     ('app.asignaciones_de_pendientes()', '{authenticated}'),
     -- Prioritarios del jefe (0380): el jefe marca, dirige y quita; el residente toma, dice «no se

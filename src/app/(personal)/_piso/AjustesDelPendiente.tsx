@@ -138,7 +138,7 @@ export interface OpcionAjuste {
   dentro?: boolean;
   /** Mosaico a la izquierda del título (n1: el icono de cada tipo en la lista «Tipo»). */
   icono?: ReactNode;
-  /** Se ve pero no se elige (con `marca` diciendo por qué: «Ya hay uno abierto»). */
+  /** Se ve pero no se elige (con `marca` diciendo por qué: «No se repite»). */
   apagada?: boolean;
   datos?: Record<`data-${string}`, string>;
   tituloNativo?: string;
