@@ -192,11 +192,15 @@ export function textoRecabar(p: {
   if (p.tipo === "labs_tomados") return "Recabar laboratorios";
   const c = CICLO_DE_SOLICITUD[p.tipo];
   if (!c) return null;
-  if (p.tipo === "transfundir")
-    return p.solicitud?.modo === "impresa"
-      ? "Transfundir · solicitud impresa, en espera de paquetes"
-      : "Transfundir · solicitud entregada, en espera de paquetes";
   const desc = p.descripcion?.trim();
+  if (p.tipo === "transfundir") {
+    const estado =
+      p.solicitud?.modo === "impresa"
+        ? "solicitud impresa, en espera de paquetes"
+        : "solicitud entregada, en espera de paquetes";
+    // Escrita (n1): su texto, para que se sepa qué se transfunde.
+    return desc && esEscrito(p.datos) ? `${desc} · ${estado}` : `Transfundir · ${estado}`;
+  }
   // Escrito a mano con su categoría (u2): su texto es su nombre.
   const verbo = RECABAR_ESCRITO[p.tipo];
   if (desc && verbo && esEscrito(p.datos)) return `${verbo}: ${desc}`;

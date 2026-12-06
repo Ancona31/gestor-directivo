@@ -22,7 +22,6 @@ import { avisarVersionNueva, esClienteDesactualizado } from "@/lib/navegacion/ve
 import { Aviso, Boton, FilaLista, Icono, IconoRecuadro, Lista, Modal } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import {
-  GRUPO_PENDIENTE,
   agruparPorDia,
   cuantoTardo,
   fechaHoraMerida,
@@ -39,7 +38,7 @@ import { deshacerPendienteAccion } from "./acciones";
 import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { useDetallesPersonal } from "./detalles-personal";
-import { fechaCorta, ICONO_GRUPO } from "./piezas";
+import { fechaCorta, iconoDePendiente } from "./piezas";
 
 /** Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos o se guarda una foto. */
 export function useHistorialPendientes(estanciaId: string, clave: string) {
@@ -175,7 +174,7 @@ export function FilaHecha({
   /** Muestra cuánto tardó (historial de "Otros"). */
   conDuracion?: boolean;
 }) {
-  const g = ICONO_GRUPO[GRUPO_PENDIENTE[r.tipo]];
+  const g = iconoDePendiente(r.tipo);
   const texto = textoPendiente(r);
   return (
     <FilaLista

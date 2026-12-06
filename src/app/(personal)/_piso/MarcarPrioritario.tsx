@@ -12,20 +12,21 @@ import type { ResidenteParaPedir } from "./residentes-para-asignar";
 import { usePiso } from "./contexto";
 import { RenglonPara } from "./PedirPendiente";
 import {
-  CategoriaDelEscrito,
   ESCRITO_INICIAL,
   pedidoEscrito,
+  TipoDelPendiente,
   useServicios,
   type EstadoEscrito,
 } from "./PedidoConPreguntas";
+import { porQueNoSePide, type TipoPendiente } from "@/lib/dominio/censo";
 import type { PacienteParaDiferir } from "./DarDeAlta";
 import { PieSeRepite, RenglonesSeRepite, useSerieNueva } from "./Series";
 import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendiente";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
- *  - «Agregar pendiente prioritario»: escribe el pendiente con su categoría (u2: Laboratorio, Estudio
- *    de imagen, Interconsulta o valoración, Envío a otra unidad o Pendiente simple) y queda
+ *  - «Agregar pendiente prioritario»: escribe el pendiente y elige su «Tipo» de la lista completa,
+ *    igual que «Agregar pendiente» (n1: un solo camino, la lista se abre sola al escribir), y queda
  *    prioritario (y «del jefe»);
  *  - «Marcar como prioritario» un pendiente abierto, del tipo y origen que sea;
  *  - «Quitar prioridad»: el pendiente sigue abierto como uno más.
@@ -34,8 +35,16 @@ import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendi
  */
 export type ObjetivoPrioritario =
   | { tipo: "marcar"; pendienteId: string; texto: string }
-  /** `p`: el paciente, para preguntar «¿Se difiere el alta?» si está de alta (0550). */
-  | { tipo: "crear"; estanciaId: string; p?: PacienteParaDiferir };
+  /**
+   * `p`: el paciente, para preguntar «¿Se difiere el alta?» si está de alta (0550). `abiertos`: sus
+   * pendientes abiertos, para apagar los tipos que solo admiten uno (n1).
+   */
+  | {
+      tipo: "crear";
+      estanciaId: string;
+      p?: PacienteParaDiferir;
+      abiertos?: readonly { tipo: TipoPendiente }[];
+    };
 
 export function HojaPrioritario({
   objetivo,
@@ -95,7 +104,14 @@ export function HojaPrioritario({
   }, [abierto]);
 
   const crear = objetivo?.tipo === "crear";
-  const pedido = crear ? pedidoEscrito(texto, escrito) : null;
+  const abiertos = objetivo?.tipo === "crear" ? (objetivo.abiertos ?? []) : [];
+  const serieTipos = {
+    activa: serie.activa,
+    exigeFoto: serie.opciones.exigeFoto,
+    admite: serie.admite,
+  };
+  const noVa = crear ? porQueNoSePide(escrito.categoria, abiertos, serieTipos) : null;
+  const pedido = crear && !noVa ? pedidoEscrito(texto, escrito) : null;
   const listo = crear ? pedido !== null && !serie.falta : true;
 
   function guardar() {
@@ -181,19 +197,27 @@ export function HojaPrioritario({
             etiqueta="Pendiente"
             placeholder="Ej. Solicitar interconsulta a Hematología"
             value={texto}
-            onChange={(e) => setTexto(e.target.value)}
+            onChange={(e) => {
+              // Como «Agregar pendiente»: la primera letra abre «Tipo» con su lista.
+              if (!texto.trim() && e.target.value.trim() && !escrito.elegida)
+                renglones.abrir("tipo");
+              setTexto(e.target.value);
+            }}
             maxLength={300}
             autoFocus
             error={error ?? undefined}
+            data-campo-pendiente=""
           />
         ) : null}
         {crear && texto.trim() ? (
-          <CategoriaDelEscrito
+          <TipoDelPendiente
             texto={texto}
             valor={escrito}
             alCambiar={setEscrito}
             servicios={servicios}
             renglones={renglones}
+            abiertos={abiertos}
+            serie={serieTipos}
             deshabilitado={guardando}
           />
         ) : null}

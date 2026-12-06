@@ -1,5 +1,5 @@
 import type { ColorSistema, NombreIcono } from "@/componentes/ui";
-import type { GrupoPendiente } from "@/lib/dominio/censo";
+import { GRUPO_PENDIENTE, type GrupoPendiente, type TipoPendiente } from "@/lib/dominio/censo";
 
 /**
  * Formato de fechas y cifras del piso, y el mosaico de cada grupo de pendientes. Sin "use client":
@@ -59,6 +59,16 @@ export const ICONO_GRUPO: Record<
   otros: { icono: "documento", color: "gris" },
   sin_actualizar_hoy: { icono: "reloj", color: "amarillo" },
 };
+
+/**
+ * El mosaico de un pendiente: el de su grupo, salvo los donadores, que comparten grupo («Donadores
+ * y transfusión») con transfundir pero no su gota: llevan personas (n1, Ángel 6-dic: «Transfundir»
+ * y «Donadores» con iconos distintos).
+ */
+export function iconoDePendiente(tipo: TipoPendiente): { icono: NombreIcono; color: ColorSistema } {
+  if (tipo === "donadores") return { icono: "personas", color: "rojo" };
+  return ICONO_GRUPO[GRUPO_PENDIENTE[tipo]];
+}
 
 /**
  * Cuántos hay en una lista de Hoy en el piso. En las de un tipo de pendiente, un paciente con

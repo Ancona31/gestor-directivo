@@ -11,6 +11,7 @@ import {
   webkit,
 } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
+import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   clienteAnonimo,
@@ -316,17 +317,21 @@ for (const telefono of [true, false]) {
       psql(`select id from public.pendientes where estancia_id = '${a.estanciaId}' and tipo = '${tipo}'
               ${texto ? `and descripcion = '${texto}'` : ""} and estado = 'abierto' order by creado_en desc limit 1`);
 
-    // 1. Residente + uno rápido: un toque guarda ya asignado.
+    // 1. Residente + uno con tipo: «Agregar» lo guarda ya asignado.
     let d = await abrir();
     // «Para» se abre en el sitio; elegir cierra la lista y deja el nombre a la derecha.
     await tocar(page, d.locator('[data-renglon="para"] > button'), telefono);
     await tocar(page, d.getByRole("radio", { name: /R2/ }), telefono);
     await expect(d.locator('[data-renglon="para"] [data-valor]')).toContainText("R2");
     await foto(page, `${ancho}-5-agregar-con-residente`);
-    await tocar(page, d.locator('[data-rapido="actualizar_labs"]'), telefono);
+    await agregarPendiente(d, {
+      texto: "Química sanguínea de control",
+      tipo: "laboratorio",
+      toque: telefono,
+    });
     await expect(d).toBeHidden({ timeout: 15_000 });
-    await expect.poll(() => pendienteDe("actualizar_labs")).not.toBe("");
-    expect(asignacion(pendienteDe("actualizar_labs"))).toBe(`${residenteId} jefe`);
+    await expect.poll(() => pendienteDe("lab_especial")).not.toBe("");
+    expect(asignacion(pendienteDe("lab_especial"))).toBe(`${residenteId} jefe`);
 
     // 2. Prioritario + residente + texto libre, con «Agregar».
     d = await abrir();
@@ -346,9 +351,13 @@ for (const telefono of [true, false]) {
     ).toBe("1");
     expect(asignacion(cardio)).toContain(residenteId);
 
-    // 3. Sin elegir nada: un toque, como siempre (sin asignar, sin prioridad).
+    // 3. Sin elegir nada: texto, tipo y «Agregar» (sin asignar, sin prioridad).
     d = await abrir();
-    await tocar(page, d.locator('[data-rapido="rx_control"]'), telefono);
+    await agregarPendiente(d, {
+      texto: "Rx de control de rodilla",
+      tipo: "imagen",
+      toque: telefono,
+    });
     await expect(d).toBeHidden({ timeout: 15_000 });
     await expect.poll(() => pendienteDe("rx_control")).not.toBe("");
     const control = pendienteDe("rx_control");

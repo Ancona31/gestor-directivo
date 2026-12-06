@@ -294,7 +294,7 @@ export function PieSeRepite({ serie }: { serie: ReturnType<typeof useSerieNueva>
     <div className="flex flex-col gap-1 px-4" data-se-repite="">
       <p className="text-pie text-texto-secundario">
         {serie.opciones.exigeFoto
-          ? "Curación, transfusión o un pendiente escrito: no se marca hecha sin su foto."
+          ? "Curación, transfusión o un pendiente simple: no se marca hecha sin su foto."
           : "Si no se hace en su periodo, queda como no realizada y sale la siguiente."}
       </p>
       {serie.falta ? (

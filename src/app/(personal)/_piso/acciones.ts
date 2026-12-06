@@ -35,7 +35,6 @@ import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captu
 import { detalleResidente } from "@/lib/dominio/guardias";
 import {
   armarPedido,
-  ETIQUETA_PENDIENTE,
   SERVICIOS_DE_FABRICA,
   type PedidoPendiente,
   MAX_DIAS_ALTA,
@@ -45,7 +44,6 @@ import {
   type LadoDiagnostico,
   type MotivoAnulacion,
   type TareaPreparacion,
-  type TipoPendiente,
   type YaHecho,
 } from "@/lib/dominio/censo";
 
@@ -163,13 +161,6 @@ export async function anularPendienteAccion(
   });
 }
 
-export async function crearPendienteAccion(
-  estanciaId: string,
-  tipo: TipoPendiente,
-): Promise<Resultado<{ id: string }>> {
-  return conCaptura(async (c) => ({ id: (await crearPendiente(c, estanciaId, tipo)).id }));
-}
-
 export async function marcarPreparacionAccion(
   cirugiaId: string,
   tarea: TareaPreparacion,
@@ -234,21 +225,13 @@ export async function crearPedidoAccion(
   estanciaId: string,
   pedido: PedidoPendiente,
 ): Promise<Resultado<{ id: string; nombre: string }>> {
-  const armado = armarPedido(pedido, (t) => ETIQUETA_PENDIENTE[t]);
+  const armado = armarPedido(pedido);
   if (!armado.ok) return { ok: false, error: armado.error };
   const { nombre, tipo, descripcion, datos } = armado.valor;
   return conCaptura(async (c) => ({
     id: (await crearPendiente(c, estanciaId, tipo, { descripcion, datos })).id,
     nombre,
   }));
-}
-
-/** Pendiente de texto libre sin categoría: «Pendiente simple» (lo de siempre). */
-export async function crearPendienteLibreAccion(
-  estanciaId: string,
-  texto: string,
-): Promise<Resultado<{ id: string }>> {
-  return crearPedidoAccion(estanciaId, { texto, categoria: "simple" });
 }
 
 /**

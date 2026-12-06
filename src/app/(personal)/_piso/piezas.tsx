@@ -21,11 +21,11 @@ import {
   type SiguientePaso,
 } from "@/lib/dominio/censo";
 import { TextoCama } from "@/componentes/censo/TextoCama";
-import { fechaCorta, fechaLarga, hora, ICONO_GRUPO, plural } from "./formato";
+import { fechaCorta, fechaLarga, hora, ICONO_GRUPO, iconoDePendiente, plural } from "./formato";
 
 // Formato y mosaicos de grupo: viven en ./formato (sin "use client") para que también los usen
 // los componentes del servidor (el tablero del jefe).
-export { fechaCorta, fechaLarga, hora, ICONO_GRUPO, plural };
+export { fechaCorta, fechaLarga, hora, ICONO_GRUPO, iconoDePendiente, plural };
 
 export function textoSexo(sexo: "M" | "F" | null, largo = false): string {
   if (!sexo) return "";

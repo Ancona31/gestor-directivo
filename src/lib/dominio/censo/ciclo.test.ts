@@ -13,12 +13,8 @@ import {
   TIPOS_DE_SOLICITUD,
   type SolicitudPendiente,
 } from "./ciclo";
-import {
-  ETIQUETA_PENDIENTE,
-  ETIQUETA_RAPIDO,
-  PENDIENTES_RAPIDOS,
-  textoPendiente,
-} from "./etiquetas";
+import { ETIQUETA_PENDIENTE, textoPendiente } from "./etiquetas";
+import { CATEGORIAS_ESCRITAS } from "./pedido";
 
 // La última definición de app.tipos_de_solicitud() (0461 sumó el estudio de gabinete del hilo).
 const SQL = readFileSync(
@@ -46,9 +42,10 @@ describe("pendientes de solicitud (0401)", () => {
       expect(CICLO_DE_SOLICITUD[t]!.formato, t).toBe(FORMATOS_DE_PENDIENTE[t]![0]);
   });
 
-  it("cada formato suelto tiene su pendiente rápido; los de cirugía van con «Programar cirugía»", () => {
+  it("cada formato suelto tiene su tipo en la lista; los de cirugía van con «Programar cirugía»", () => {
+    const tipos = CATEGORIAS_ESCRITAS.map((c) => c.tipo);
     const formatos = new Set(
-      PENDIENTES_RAPIDOS.filter(esDeSolicitud).map((t) => CICLO_DE_SOLICITUD[t]!.formato),
+      tipos.filter(esDeSolicitud).map((t) => CICLO_DE_SOLICITUD[t]!.formato),
     );
     expect([...formatos].sort()).toEqual(
       ["estudios", "material", "referencia", "servicios", "transfusion"].sort(),
@@ -57,8 +54,10 @@ describe("pendientes de solicitud (0401)", () => {
     expect(FORMATOS_DE_PENDIENTE.programar_cirugia).toEqual(
       expect.arrayContaining(["hoja_quirurgica", "consentimiento", "material", "transfusion"]),
     );
-    expect(PENDIENTES_RAPIDOS).toContain("donadores");
-    expect(PENDIENTES_RAPIDOS).toContain("curacion");
+    expect(tipos).not.toContain("hoja_quirurgica");
+    expect(tipos).not.toContain("consentimiento");
+    expect(tipos).toContain("donadores");
+    expect(tipos).toContain("curacion");
     // Donadores (t5, 0551): con la solicitud de hemoderivados; la curación no se pide con hoja.
     expect(esDeSolicitud("donadores")).toBe(true);
     expect(CICLO_DE_SOLICITUD.donadores).toMatchObject({
@@ -67,10 +66,7 @@ describe("pendientes de solicitud (0401)", () => {
       confirmar: "Ya están los donadores",
     });
     expect(esDeSolicitud("curacion")).toBe(false);
-    // Laboratorios y rayos X son dos rápidos aunque compartan hoja (Ángel cuenta 8 formatos).
-    expect(PENDIENTES_RAPIDOS).toEqual(expect.arrayContaining(["actualizar_labs", "rx_control"]));
     expect(ETIQUETA_PENDIENTE.rx_control).toBe("Estudio de imagen");
-    for (const t of PENDIENTES_RAPIDOS) expect(ETIQUETA_RAPIDO[t], t).toBeTruthy();
   });
 
   it("el tiempo: «pedir» sin solicitud, «recabar» con ella; los «¿Ya se tomaron?» viejos, en recabar", () => {

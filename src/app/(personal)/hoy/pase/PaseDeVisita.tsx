@@ -41,12 +41,10 @@ import {
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
-  ETIQUETA_PENDIENTE,
   iniciarProtocoloALaVista,
   TITULO_ACCION_PROTOCOLO,
   textoEsperaCama,
   umbralEsperaCama,
-  type TipoPendiente,
 } from "@/lib/dominio/censo";
 import {
   cambiosDePase,
@@ -65,7 +63,6 @@ import {
   type RolPase,
 } from "@/lib/dominio/pase/pase";
 import { RUTA_PENDIENTES_DE_HOY, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
-import { crearPendienteAccion } from "../../_piso/acciones";
 import { ProveedorPiso, usePiso } from "../../_piso/contexto";
 import { AgregarPendiente, Ficha } from "../../_piso/Ficha";
 import { BotonDarDeAlta, darDeAltaALaVista, HojaParaCuando } from "../../_piso/DarDeAlta";
@@ -243,23 +240,6 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   // sin nada del protocolo abierto). Al volver del embudo, el pase sigue en este paciente.
   const protocoloALaVista = !!actual && !alFinal && iniciarProtocoloALaVista(actual);
   const [, iniciar] = useTransition();
-  function agregarRapido(p: PacienteDelCenso, tipo: TipoPendiente) {
-    setAgregando(false);
-    iniciar(async () => {
-      const r = await crearPendienteAccion(p.estancia_id, tipo);
-      if (piso.revisar(r)) {
-        piso.avisar({
-          titulo: "Pendiente agregado",
-          mensaje: `${ETIQUETA_PENDIENTE[tipo]} · ${p.paciente.nombre}`,
-          icono: "mas",
-          tono: "acento",
-        });
-        // De alta: «¿Se difiere el alta?» (0550).
-        piso.preguntarSiDifiere(p, r.valor.id);
-      }
-    });
-  }
-
   // ── Galería del teléfono ──
   const carril = useRef<HTMLDivElement>(null);
   // Dónde está (o va) el carril, al instante: no espera a que React pinte el índice nuevo. Una
@@ -738,12 +718,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
         // ENGANCHE a1: «＋ Pendiente» usa el diálogo de la ficha (con «¿Para un residente?» y
         // «Prioritario» del jefe, y la asignación del médico de base). Cuando el pendiente traiga
         // su origen, este lugar lo marca como «nació en el pase de visita».
-        <AgregarPendiente
-          abierto={agregando}
-          alCerrar={() => setAgregando(false)}
-          p={actual}
-          agregarRapido={(t) => agregarRapido(actual, t)}
-        />
+        <AgregarPendiente abierto={agregando} alCerrar={() => setAgregando(false)} p={actual} />
       ) : null}
       {actual ? (
         <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={actual} />

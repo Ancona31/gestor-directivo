@@ -397,6 +397,23 @@ describe("laboratorios y lo último", () => {
       }),
     ).toMatch(/ hecho$/);
   });
+
+  it("lo escrito se lee por su texto (n1); la interconsulta de antes, por su tipo", () => {
+    const h = {
+      estancia_id: "e",
+      en: AHORA,
+      clase: "pendiente" as const,
+      decision: "hecho" as const,
+      por: null,
+    };
+    expect(textoHecho({ ...h, tipo: "curacion", descripcion: "Curación de herida" })).toBe(
+      "Curación de herida · hecho",
+    );
+    expect(textoHecho({ ...h, tipo: "curacion", descripcion: null })).toBe("Curación · hecho");
+    expect(textoHecho({ ...h, tipo: "interconsulta", descripcion: "Cardiología" })).toBe(
+      "Valoración o interconsulta · hecho",
+    );
+  });
 });
 
 describe("retomar", () => {

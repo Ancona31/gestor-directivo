@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatoDelPrimerTiempo, textoRecabar } from "./ciclo";
-import { ETIQUETA_PENDIENTE, textoBasePendiente } from "./etiquetas";
+import { textoBasePendiente } from "./etiquetas";
 import {
   armarPedido,
   CATEGORIA_INICIAL,
@@ -10,12 +10,12 @@ import {
   formatoDeAmbito,
   interconsultaDe,
   leyendaDonacion,
+  nombreEscrito,
   nombreInterconsulta,
   servicioEnTexto,
   SERVICIOS_DE_FABRICA,
 } from "./pedido";
 
-const etiqueta = (t: keyof typeof ETIQUETA_PENDIENTE) => ETIQUETA_PENDIENTE[t];
 const solicitud = {
   modo: "impresa" as const,
   folio: 1,
@@ -25,24 +25,26 @@ const solicitud = {
   por: null,
 };
 
-describe("categorías del pendiente escrito (Ángel, 4-dic)", () => {
-  it("son las cinco, con «Pendiente simple» elegida al abrir (no «sin formato»)", () => {
+describe("tipos del pendiente escrito (u2, 4-dic; n1, 6-dic)", () => {
+  it("son los diez de la lista, con «Pendiente simple» elegido al abrir (no «sin formato»)", () => {
     expect(CATEGORIAS_ESCRITAS.map((c) => c.titulo)).toEqual([
       "Pendiente simple",
       "Laboratorio",
+      "Hb posquirúrgica",
       "Estudio de imagen",
-      "Interconsulta o valoración",
+      "Valoración o interconsulta",
+      "Transfundir",
+      "Curación",
+      "Material de osteosíntesis",
       "Envío a otra unidad",
+      "Donadores",
     ]);
     expect(CATEGORIA_INICIAL).toBe("simple");
     expect(CATEGORIAS_ESCRITAS.some((c) => /sin formato/i.test(c.titulo))).toBe(false);
   });
 
   it("«Solicitar PCR de tuberculosis» como Laboratorio sale con ese nombre y nace en dos tiempos", () => {
-    const r = armarPedido(
-      { texto: "  Solicitar PCR  de tuberculosis ", categoria: "laboratorio" },
-      etiqueta,
-    );
+    const r = armarPedido({ texto: "  Solicitar PCR  de tuberculosis ", categoria: "laboratorio" });
     expect(r).toEqual({
       ok: true,
       valor: {
@@ -63,7 +65,7 @@ describe("categorías del pendiente escrito (Ángel, 4-dic)", () => {
   });
 
   it("sin categoría es un pendiente simple (lo de siempre, un solo paso)", () => {
-    const r = armarPedido({ texto: "Llamar al familiar" }, etiqueta);
+    const r = armarPedido({ texto: "Llamar al familiar" });
     expect(r).toEqual({
       ok: true,
       valor: { tipo: "otro", descripcion: "Llamar al familiar", nombre: "Llamar al familiar" },
@@ -73,8 +75,8 @@ describe("categorías del pendiente escrito (Ángel, 4-dic)", () => {
   });
 
   it("imagen y envío a otra unidad: su hoja de siempre", () => {
-    const img = armarPedido({ texto: "TAC de columna", categoria: "imagen" }, etiqueta);
-    const env = armarPedido({ texto: "Envío a Oncología", categoria: "otra_unidad" }, etiqueta);
+    const img = armarPedido({ texto: "TAC de columna", categoria: "imagen" });
+    const env = armarPedido({ texto: "Envío a Oncología", categoria: "otra_unidad" });
     expect(img.ok && img.valor.tipo).toBe("rx_control");
     expect(env.ok && env.valor.tipo).toBe("otra_unidad");
     if (env.ok)
@@ -89,18 +91,15 @@ describe("categorías del pendiente escrito (Ángel, 4-dic)", () => {
   });
 
   it("la interconsulta escrita pide servicio y ámbito", () => {
-    expect(armarPedido({ texto: "Valorar anemia", categoria: "interconsulta" }, etiqueta)).toEqual({
+    expect(armarPedido({ texto: "Valorar anemia", categoria: "interconsulta" })).toEqual({
       ok: false,
       error: "Elige a qué servicio.",
     });
-    const r = armarPedido(
-      {
-        texto: "Valorar anemia",
-        categoria: "interconsulta",
-        interconsulta: { servicio: "Hematología", ambito: "fuera" },
-      },
-      etiqueta,
-    );
+    const r = armarPedido({
+      texto: "Valorar anemia",
+      categoria: "interconsulta",
+      interconsulta: { servicio: "Hematología", ambito: "fuera" },
+    });
     expect(r.ok && r.valor.datos).toEqual({
       escrito: true,
       servicio: "Hematología",
@@ -111,10 +110,15 @@ describe("categorías del pendiente escrito (Ángel, 4-dic)", () => {
   });
 
   it("rechaza lo mal formado", () => {
-    expect(armarPedido({ texto: "   " }, etiqueta).ok).toBe(false);
-    expect(armarPedido({ texto: "x", categoria: "sin_formato" }, etiqueta).ok).toBe(false);
-    expect(armarPedido(null, etiqueta).ok).toBe(false);
-    expect(armarPedido({ tipo: "interconsulta" }, etiqueta).ok).toBe(false);
+    expect(armarPedido({ texto: "   " }).ok).toBe(false);
+    expect(armarPedido({ texto: "x", categoria: "sin_formato" }).ok).toBe(false);
+    expect(armarPedido(null).ok).toBe(false);
+    expect(armarPedido({ tipo: "interconsulta" }).ok).toBe(false);
+    // n1: ya no hay rápidos sin texto.
+    expect(armarPedido({ tipo: "curacion" })).toEqual({
+      ok: false,
+      error: "Escribe el pendiente.",
+    });
   });
 });
 
@@ -124,20 +128,11 @@ describe("«Valoración o interconsulta» con su servicio", () => {
     expect(formatoDeAmbito("fuera")).toBe("referencia");
   });
 
-  it("se llama con el servicio en todas partes", () => {
-    const r = armarPedido(
-      { tipo: "interconsulta", interconsulta: { servicio: "Medicina Interna", ambito: "dentro" } },
-      etiqueta,
-    );
-    expect(r).toEqual({
-      ok: true,
-      valor: {
-        tipo: "interconsulta",
-        descripcion: "Medicina Interna",
-        datos: { servicio: "Medicina Interna", ambito: "dentro", formato: "servicios" },
-        nombre: "Interconsulta a Medicina Interna",
-      },
-    });
+  it("las de antes (rápidas: el servicio era su texto) se siguen llamando con el servicio", () => {
+    const r = {
+      ok: true as const,
+      valor: { datos: { servicio: "Medicina Interna", ambito: "dentro", formato: "servicios" } },
+    };
     if (!r.ok) return;
     const p = {
       tipo: "interconsulta" as const,
@@ -180,32 +175,129 @@ describe("donadores: cuántos paquetes", () => {
     );
   });
 
-  it("pide 1 a 10 y el tipo de sangre solo si se dijo", () => {
-    const r = armarPedido(
-      { tipo: "donadores", donacion: { paquetes: 3, tipoSangre: "A-" } },
-      etiqueta,
-    );
+  it("pide 1 a 10 y el tipo de sangre solo si se dijo; el texto lleva sus paquetes", () => {
+    const pedir = (donacion: unknown) =>
+      armarPedido({
+        texto: "Donadores para la cirugía del lunes",
+        categoria: "donadores",
+        donacion,
+      });
+    const r = pedir({ paquetes: 3, tipoSangre: "A-" });
     expect(r.ok && r.valor).toEqual({
       tipo: "donadores",
-      datos: { paquetes: 3, tipo_sangre: "A-" },
-      nombre: "Donadores de sangre · 3 paquetes globulares · A-",
+      descripcion: "Donadores para la cirugía del lunes",
+      datos: { escrito: true, paquetes: 3, tipo_sangre: "A-" },
+      nombre: "Donadores para la cirugía del lunes · 3 paquetes globulares · A-",
     });
-    expect(armarPedido({ tipo: "donadores", donacion: { paquetes: 0 } }, etiqueta).ok).toBe(false);
-    expect(armarPedido({ tipo: "donadores", donacion: { paquetes: 11 } }, etiqueta).ok).toBe(false);
-    expect(
-      armarPedido({ tipo: "donadores", donacion: { paquetes: 2, tipoSangre: "Z" } }, etiqueta).ok,
-    ).toBe(false);
+    if (r.ok) {
+      const p = {
+        tipo: "donadores" as const,
+        descripcion: r.valor.descripcion,
+        datos: r.valor.datos,
+      };
+      expect(textoBasePendiente(p)).toBe(
+        "Donadores para la cirugía del lunes · 3 paquetes globulares · A-",
+      );
+      expect(textoBasePendiente({ ...p, solicitud })).toBe(
+        "Confirmar que llegaron: Donadores para la cirugía del lunes",
+      );
+    }
+    expect(pedir({ paquetes: 0 }).ok).toBe(false);
+    expect(pedir({ paquetes: 11 }).ok).toBe(false);
+    expect(pedir(undefined)).toEqual({ ok: false, error: "Elige cuántos paquetes (1 a 10)." });
+    expect(pedir({ paquetes: 2, tipoSangre: "Z" }).ok).toBe(false);
     expect(donacionDe({ paquetes: 4 })).toEqual({ paquetes: 4, tipoSangre: null });
     expect(donacionDe({})).toBeNull();
+    // Los de antes (rápidos, sin texto) se siguen leyendo igual.
+    expect(
+      textoBasePendiente({ tipo: "donadores", descripcion: null, datos: { paquetes: 4 } }),
+    ).toBe("Donadores de sangre · 4 paquetes globulares");
     expect(
       textoRecabar({ tipo: "donadores", descripcion: null, datos: { paquetes: 4 }, solicitud }),
     ).toBe("Confirmar donadores · 4 paquetes globulares");
   });
+});
 
-  it("un rápido sin preguntas sigue igual", () => {
-    expect(armarPedido({ tipo: "curacion" }, etiqueta)).toEqual({
-      ok: true,
-      valor: { tipo: "curacion", nombre: ETIQUETA_PENDIENTE.curacion },
-    });
+describe("cada tipo con su texto (n1): lo que todos leen", () => {
+  it("el texto tal cual; con conector o número, el nombre del tipo delante", () => {
+    expect(nombreEscrito("curacion", "De herida quirúrgica cada 24 h")).toBe(
+      "Curación de herida quirúrgica cada 24 h",
+    );
+    expect(nombreEscrito("curacion", "Curación de herida con foto")).toBe(
+      "Curación de herida con foto",
+    );
+    expect(nombreEscrito("transfundir", "2 paquetes globulares antes de la cirugía")).toBe(
+      "Transfundir 2 paquetes globulares antes de la cirugía",
+    );
+    expect(nombreEscrito("hb_posquirurgica", "a las 6 h del posquirúrgico")).toBe(
+      "Hb posquirúrgica a las 6 h del posquirúrgico",
+    );
+    expect(nombreEscrito("laboratorio", "Solicitar PCR de tuberculosis")).toBe(
+      "Solicitar PCR de tuberculosis",
+    );
+    expect(nombreEscrito("simple", "de nuevo llamar al familiar")).toBe(
+      "de nuevo llamar al familiar",
+    );
+    expect(nombreEscrito("material", "Para placa LCP de 8 orificios")).toBe(
+      "Material de osteosíntesis para placa LCP de 8 orificios",
+    );
+  });
+
+  it("curación, transfundir, material y Hb se guardan con su tipo, su texto y la marca de escrito", () => {
+    const casos = [
+      ["curacion", "curacion"],
+      ["transfundir", "transfundir"],
+      ["material", "material_osteosintesis"],
+      ["hb_posquirurgica", "hb_posquirurgica"],
+    ] as const;
+    for (const [categoria, tipo] of casos) {
+      const r = armarPedido({ texto: "Lo que dijo el jefe", categoria });
+      expect(r).toEqual({
+        ok: true,
+        valor: {
+          tipo,
+          descripcion: "Lo que dijo el jefe",
+          datos: { escrito: true },
+          nombre: "Lo que dijo el jefe",
+        },
+      });
+      if (r.ok) expect(categoriaDe({ tipo, datos: r.valor.datos })).toBe(categoria);
+    }
+  });
+
+  it("ninguno se lee solo por su tipo: en el segundo tiempo sigue el texto", () => {
+    const escrito = { escrito: true };
+    expect(
+      textoBasePendiente({
+        tipo: "transfundir",
+        descripcion: "Transfundir 2 paquetes globulares",
+        datos: escrito,
+        solicitud,
+      }),
+    ).toBe("Transfundir 2 paquetes globulares · solicitud impresa, en espera de paquetes");
+    expect(
+      textoBasePendiente({
+        tipo: "hb_posquirurgica",
+        descripcion: "Hb de control a las 6 h",
+        datos: escrito,
+        solicitud,
+      }),
+    ).toBe("Recabar resultado: Hb de control a las 6 h");
+    expect(
+      textoBasePendiente({
+        tipo: "material_osteosintesis",
+        descripcion: "Placa LCP 4.5",
+        datos: escrito,
+        solicitud,
+      }),
+    ).toBe("Confirmar que llegó: Placa LCP 4.5");
+    expect(
+      textoBasePendiente({ tipo: "curacion", descripcion: "Curación de herida", datos: escrito }),
+    ).toBe("Curación de herida");
+    // Los de antes, sin texto, se siguen leyendo por su tipo.
+    expect(textoBasePendiente({ tipo: "curacion", descripcion: null })).toBe("Curación");
+    expect(textoBasePendiente({ tipo: "transfundir", descripcion: null, solicitud })).toBe(
+      "Transfundir · solicitud impresa, en espera de paquetes",
+    );
   });
 });

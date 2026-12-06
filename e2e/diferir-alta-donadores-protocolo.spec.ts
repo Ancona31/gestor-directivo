@@ -11,6 +11,7 @@ import {
 } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { imprimirFormato } from "./apoyo/impresion";
+import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -168,7 +169,7 @@ test("390 pase: «＋ Pendiente» a un paciente listo para alta → «Sí, difer
   await esperarHidratacion(agregar);
   await agregar.tap();
   const modal = page.getByRole("dialog", { name: "Agregar pendiente" });
-  await modal.locator('[data-rapido="rx_control"]').tap();
+  await agregarPendiente(modal, { texto: "Rx de control de cadera", tipo: "imagen", toque: true });
   // El pendiente ya quedó; la pregunta, en seguida.
   const difiere = page.getByRole("dialog", { name: "¿Se difiere el alta?" });
   await expect(difiere).toBeVisible({ timeout: 20_000 });
@@ -221,17 +222,17 @@ test("1280 ficha: con un pendiente nuevo «No, sigue de alta» no cambia nada; �
   const agregar = f.getByRole("button", { name: "Agregar pendiente", exact: true });
   await esperarHidratacion(agregar);
   await agregar.click();
-  await page
-    .getByRole("dialog", { name: "Agregar pendiente" })
-    .locator('[data-rapido="actualizar_labs"]')
-    .click();
+  await agregarPendiente(page.getByRole("dialog", { name: "Agregar pendiente" }), {
+    texto: "Biometría hemática de control",
+    tipo: "laboratorio",
+  });
   const difiere = page.getByRole("dialog", { name: "¿Se difiere el alta?" });
   await expect(difiere).toBeVisible({ timeout: 20_000 });
   await difiere.locator('[data-diferir="no"]').click();
   await expect(difiere).toBeHidden();
   // El pendiente no impide el alta: sigue en prealta, con su pendiente.
   expect(estado(p)).toBe("prealta");
-  expect(abiertos(p, "actualizar_labs")).toBe("1");
+  expect(abiertos(p, "lab_especial")).toBe("1");
   expect(
     psql(`select count(*) from public.altas_diferidas where estancia_id = '${p.estanciaId}'`),
   ).toBe("0");

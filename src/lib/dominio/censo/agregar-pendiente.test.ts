@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { puedeExigirFoto, seRepiteTipo } from "@/lib/dominio/pendientes-recurrentes";
-import { hbManualDisponible, rapidosDisponibles, residentesDeLaLista } from "./agregar-pendiente";
-import { ETIQUETA_RAPIDO, PENDIENTES_RAPIDOS } from "./etiquetas";
+import { porQueNoSePide, residentesDeLaLista, tiposDeLaLista } from "./agregar-pendiente";
 import type { TipoPendiente } from "./tipos";
 
 const sinSerie = { activa: false, admite: () => true };
 const serie = (exigeFoto: boolean) => ({
   activa: true,
+  exigeFoto,
   admite: (t: TipoPendiente) => seRepiteTipo(t) && (!exigeFoto || puedeExigirFoto(t)),
 });
 
-describe("los rápidos de «Agregar pendiente» (z1)", () => {
-  it("son 8, en el orden que pidió Ángel, y sin hoja quirúrgica, consentimiento ni Hb", () => {
-    expect(PENDIENTES_RAPIDOS.map((t) => ETIQUETA_RAPIDO[t])).toEqual([
-      "Laboratorios",
+describe("«Tipo»: la lista completa, sin rápidos (n1, Ángel 6-dic)", () => {
+  it("son los 10 en el orden de Ángel, con «Pendiente simple» primero", () => {
+    expect(tiposDeLaLista([], sinSerie).map((t) => t.titulo)).toEqual([
+      "Pendiente simple",
+      "Laboratorio",
+      "Hb posquirúrgica",
       "Estudio de imagen",
       "Valoración o interconsulta",
       "Transfundir",
@@ -22,33 +24,37 @@ describe("los rápidos de «Agregar pendiente» (z1)", () => {
       "Envío a otra unidad",
       "Donadores",
     ]);
-    for (const t of ["hoja_quirurgica", "consentimiento", "hb_posquirurgica"] as const)
-      expect(PENDIENTES_RAPIDOS).not.toContain(t);
+    expect(tiposDeLaLista([], sinSerie).every((t) => t.noVa === null)).toBe(true);
   });
 
-  it("esconde los que ya están abiertos, salvo la interconsulta", () => {
-    const abiertos = [{ tipo: "curacion" as const }, { tipo: "interconsulta" as const }];
-    const r = rapidosDisponibles(abiertos, sinSerie);
-    expect(r).not.toContain("curacion");
-    expect(r).toContain("interconsulta");
-    expect(r).toHaveLength(7);
+  it("apaga los que solo admiten uno abierto (como cuando eran rápidos); los de texto, no", () => {
+    const abiertos: { tipo: TipoPendiente }[] = [
+      { tipo: "curacion" },
+      { tipo: "hb_posquirurgica" },
+      { tipo: "interconsulta" },
+      { tipo: "lab_especial" },
+      { tipo: "otro" },
+    ];
+    expect(porQueNoSePide("curacion", abiertos, sinSerie)).toBe("Ya hay uno abierto");
+    expect(porQueNoSePide("hb_posquirurgica", abiertos, sinSerie)).toBe("Ya hay uno abierto");
+    expect(porQueNoSePide("interconsulta", abiertos, sinSerie)).toBeNull();
+    expect(porQueNoSePide("laboratorio", abiertos, sinSerie)).toBeNull();
+    expect(porQueNoSePide("simple", abiertos, sinSerie)).toBeNull();
+    expect(porQueNoSePide("transfundir", abiertos, sinSerie)).toBeNull();
   });
 
-  it("con «Se repite» solo los que admite la serie; con foto, solo los de un paso", () => {
-    expect(rapidosDisponibles([], serie(false))).toEqual(
-      PENDIENTES_RAPIDOS.filter((t) => seRepiteTipo(t)),
-    );
-    expect(rapidosDisponibles([], serie(true))).toEqual(["transfundir", "curacion"]);
-  });
-});
-
-describe("Hb posquirúrgica a mano (dentro de Laboratorio)", () => {
-  it("se ofrece si no hay una abierta y la serie la admite", () => {
-    expect(hbManualDisponible([], sinSerie)).toBe(true);
-    expect(hbManualDisponible([{ tipo: "hb_posquirurgica" }], sinSerie)).toBe(false);
-    expect(hbManualDisponible([], serie(false))).toBe(true);
-    // Con «Foto en cada vuelta» no: la Hb se cierra con su captura, no con una foto.
-    expect(hbManualDisponible([], serie(true))).toBe(false);
+  it("con «Se repite», solo los que admite la serie; con foto, solo los de un paso", () => {
+    const repite = tiposDeLaLista([], serie(false));
+    expect(repite.filter((t) => t.noVa).map((t) => t.valor)).toEqual(["material"]);
+    expect(repite.find((t) => t.valor === "material")?.noVa).toBe("No se repite");
+    const conFoto = tiposDeLaLista([], serie(true));
+    expect(conFoto.filter((t) => !t.noVa).map((t) => t.valor)).toEqual([
+      "simple",
+      "transfundir",
+      "curacion",
+    ]);
+    // La Hb se cierra con su captura, no con una foto.
+    expect(porQueNoSePide("hb_posquirurgica", [], serie(true))).toBe("No pide foto en cada vuelta");
   });
 });
 

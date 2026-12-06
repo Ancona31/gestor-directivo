@@ -21,7 +21,7 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * Capturas de «Agregar pendiente» en su diseño de lista de ajustes (z1): jefe, médico de base y
+ * Capturas de «Agregar pendiente» en su diseño de lista de ajustes (z1, n1: un solo camino): jefe, médico de base y
  * residente; iPad y teléfono de 375 px; claro y oscuro; Chromium y WebKit (si está instalado). Con
  * «Se repite» encendido y un renglón abierto, y el interruptor entero. Solo con CAPTURAS_Z1=1; las
  * fotos van a CAPTURAS_Z1_DIR (fuera del repo) o a docs/capturas/z1-agregar-pendiente.
@@ -134,10 +134,21 @@ test("capturas de «Agregar pendiente» (lista de ajustes)", async () => {
           const nombre = `${nombreNav}-${rol}-${ancho}-${tema === "light" ? "claro" : "oscuro"}`;
           const page = await entrar(navegador, e.j, rol, ancho, tema);
           const d = await abrirModal(page, e.estanciaId, e.paciente);
-          // 1. Recién abierto: campo, grupo y los 8 rápidos.
-          await foto(page, `${nombre}-1-abierto`);
-          // 2. Con texto, «Se repite» encendido y un renglón abierto.
-          await d.getByLabel("Pendiente", { exact: true }).fill("Curación de herida quirúrgica");
+          // 1. Recién abierto: solo el campo y el grupo de opciones (n1: sin rápidos).
+          await foto(page, `${nombre}-1-vacio`);
+          // 2. La primera letra trae «Tipo» con la lista abierta y «Pendiente simple» elegido.
+          await d.getByLabel("Pendiente", { exact: true }).fill("C");
+          await expect(d.getByRole("radiogroup", { name: "Tipo del pendiente" })).toBeVisible();
+          await foto(page, `${nombre}-2-tipo-abierto`);
+          // 3. Un tipo con subpaso: interconsulta con «¿Dentro o fuera?» y «Servicio».
+          await d.getByLabel("Pendiente", { exact: true }).fill("Valoración por riesgo quirúrgico");
+          await d.locator('[data-categoria="interconsulta"]').click();
+          await expect(d.locator('[data-tipo-elegido="interconsulta"]')).toBeVisible();
+          await foto(page, `${nombre}-3-tipo-con-subpaso`);
+          // 4. Curación con «Se repite» encendido y un renglón abierto.
+          await d.locator('[data-renglon="tipo"] > button').click();
+          await d.getByLabel("Pendiente", { exact: true }).fill("De herida quirúrgica cada 24 h");
+          await d.locator('[data-categoria="curacion"]').click();
           await d.getByRole("switch", { name: "Se repite" }).check();
           if (rol === "residente") await d.locator('[data-renglon="hasta"] > button').click();
           else {
@@ -145,16 +156,7 @@ test("capturas de «Agregar pendiente» (lista de ajustes)", async () => {
             await d.locator('[data-renglon="para"] > button').click();
           }
           if (rol === "jefe") await d.getByRole("switch", { name: "Prioritario" }).check();
-          await foto(page, `${nombre}-2-se-repite-renglon-abierto`);
-          // 3. «¿Qué es?» abierto (con la Hb dentro de Laboratorio) y abajo los rápidos.
-          await d.locator('[data-renglon="categoria"] > button').click();
-          await foto(page, `${nombre}-3-que-es`);
-          await d.locator('[data-renglon="categoria"] > button').click();
-          await d
-            .getByRole("group", { name: "Pendientes rápidos" })
-            .scrollIntoViewIfNeeded()
-            .catch(() => {});
-          await foto(page, `${nombre}-4-rapidos`);
+          await foto(page, `${nombre}-4-se-repite`);
           await page.context().close();
         }
     await navegador.close();
