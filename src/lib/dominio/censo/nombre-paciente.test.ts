@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nombrePacienteCorto } from "./nombre-paciente";
+import { formaDelNombre, nombrePacienteCorto } from "./nombre-paciente";
 
 describe("nombrePacienteCorto", () => {
   it("nombre y primer apellido", () => {
@@ -34,5 +34,31 @@ describe("nombrePacienteCorto", () => {
     expect(nombrePacienteCorto("Tun,")).toBe("Tun");
     expect(nombrePacienteCorto("")).toBe("");
     expect(nombrePacienteCorto(null)).toBe("");
+  });
+});
+
+describe("formaDelNombre", () => {
+  it("el completo si cabe; si no, el corto; si tampoco, el corto en dos renglones", () => {
+    expect(formaDelNombre({ completo: 180, corto: 140, disponible: 199 })).toBe("completo");
+    expect(formaDelNombre({ completo: 238.6, corto: 181, disponible: 199 })).toBe("corto");
+    // El WebKit del CI (DejaVu Sans): el corto mide 212.7 px en 199 px.
+    expect(formaDelNombre({ completo: 281.6, corto: 212.7, disponible: 199 })).toBe(
+      "dos-renglones",
+    );
+  });
+
+  it("holgura de 1 px en contra de la forma larga (redondeo subpíxel)", () => {
+    expect(formaDelNombre({ completo: 198, corto: 150, disponible: 199 })).toBe("completo");
+    expect(formaDelNombre({ completo: 198.4, corto: 150, disponible: 199 })).toBe("corto");
+    expect(formaDelNombre({ completo: 240, corto: 198.4, disponible: 199 })).toBe("dos-renglones");
+  });
+
+  it("sin forma corta (corto = completo) no hay «corto»: va a dos renglones", () => {
+    expect(formaDelNombre({ completo: 250, corto: 250, disponible: 199 })).toBe("dos-renglones");
+  });
+
+  it("sin medida válida se queda en el completo, como sale del servidor", () => {
+    expect(formaDelNombre({ completo: 250, corto: 150, disponible: 0 })).toBe("completo");
+    expect(formaDelNombre({ completo: Number.NaN, corto: 150, disponible: 199 })).toBe("completo");
   });
 });
