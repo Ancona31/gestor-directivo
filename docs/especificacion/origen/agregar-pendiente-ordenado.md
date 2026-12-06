@@ -23,3 +23,21 @@ Chat del 5 dic 2026. Maqueta elegida: `maquetas/agregar-pendiente-lista-de-ajust
 ## No se habló
 - Las vistas «Valoración o interconsulta» y «Donadores» dentro del modal (segundo paso): conservan su comportamiento.
 - Dónde exactamente dentro de Laboratorios se ofrece la Hb posquirúrgica.
+
+## Segunda vuelta (6 dic 2026): un solo camino, sin rápidos
+
+### Lo que dijo Ángel
+- «Creo que sería mejor opción quitar los accesos rápidos de los pendientes porque al clicarlos se generan pero no son personalizables, y agregar iconos a la lista desplegable de "Qué es"; es decir, agregar la lista completa de tipos de pendientes en el menú y quitar los accesos rápidos.»
+- «Se crea el pendiente de actualizar laboratorios, pero no se dice ni cuál, ni cómo, ni bajo qué condiciones… queda muy ambiguo asignar pendientes rápidos. Debemos centralizar el flujo: que uno escriba el nombre del pendiente, entonces que despliegue la lista y que ahí el jefe elija cuál y que ya le agregue la temporalidad, etcétera. Sí, es más toques, pero es más específico. No nos sirve de nada un pendiente aplicado rápido si los demás no saben qué es.»
+- El renglón se llama «Tipo» (no «¿Qué es?»): «al escribir una letra en el campo del pendiente, ahí se despliega la lista, sin tener que picarle al tipo… para que así no se pase ese flujo».
+- De primera intención no captó para qué servía «¿Qué es?».
+
+### Lo aceptado
+- Se quitan los accesos rápidos del modal. Un solo camino: escribir → elegir «Tipo» → opciones → «Agregar».
+- El texto es siempre obligatorio y es lo que todos leen como el pendiente.
+- Al escribir la primera letra aparece «Tipo» con su lista YA desplegada, con icono por tipo y la lista completa: Pendiente simple, Laboratorio, Hb posquirúrgica, Estudio de imagen, Valoración o interconsulta, Transfundir, Curación, Material de osteosíntesis, Envío a otra unidad, Donadores.
+- «Transfundir» y «Donadores» con iconos distintos.
+
+### No se habló (decisión del orquestador, a confirmar)
+- «Pendiente simple» viene elegido de inicio para no bloquear; la lista abierta hace visible que hay que revisarlo.
+- Al elegir un tipo la lista se cierra y el renglón muestra el valor.
