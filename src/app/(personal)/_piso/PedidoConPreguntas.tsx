@@ -185,7 +185,6 @@ export function TipoDelPendiente({
   alCambiar,
   servicios,
   renglones,
-  abiertos,
   serie,
   tipoSangreExpediente,
   deshabilitado,
@@ -195,14 +194,12 @@ export function TipoDelPendiente({
   alCambiar: (v: EstadoEscrito) => void;
   servicios: readonly string[];
   renglones: RenglonAbierto;
-  /** Los pendientes abiertos del paciente (para apagar los que solo admiten uno). */
-  abiertos: readonly { tipo: TipoPendiente }[];
   serie: SerieParaTipos;
   /** El del expediente: si lo hay, no se pregunta. */
   tipoSangreExpediente?: string | null;
   deshabilitado?: boolean;
 }) {
-  const lista = tiposDeLaLista(abiertos, serie);
+  const lista = tiposDeLaLista(serie);
   const elegida = CATEGORIAS_ESCRITAS.find((c) => c.valor === valor.categoria)!;
   const noVa = lista.find((t) => t.valor === valor.categoria)?.noVa ?? null;
   const opciones: OpcionAjuste[] = lista.map((t) => ({
@@ -398,9 +395,7 @@ export function TipoDelPendiente({
       </GrupoAjustes>
       {noVa ? (
         <p role="alert" className="px-4 text-pie text-rojo-texto" data-tipo-no-va="">
-          {noVa === "Ya hay uno abierto"
-            ? `Ya hay un pendiente de «${elegida.titulo}» abierto: elige otro tipo o complétalo primero.`
-            : `«${elegida.titulo}» ${noVa === "No se repite" ? "no se repite" : "no pide foto en cada vuelta"}: elige otro tipo o apaga «Se repite».`}
+          {`«${elegida.titulo}» ${noVa === "No se repite" ? "no se repite" : "no pide foto en cada vuelta"}: elige otro tipo o apaga «Se repite».`}
         </p>
       ) : renglones.abierto !== "tipo" ? (
         <p className="px-4 text-pie text-texto-secundario" data-ayuda-tipo="">

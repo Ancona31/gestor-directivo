@@ -137,21 +137,6 @@ export function tipoDeCategoria(c: CategoriaEscrita): TipoPendiente {
   return CATEGORIAS_ESCRITAS.find((x) => x.valor === c)!.tipo;
 }
 
-/**
- * Los tipos que pueden tener varios abiertos a la vez si su texto es distinto (gemela de
- * `app.tipos_por_texto()`, 0461). Los demás de la lista (Hb posquirúrgica, Transfundir, Curación,
- * Material de osteosíntesis, Donadores) solo uno abierto por paciente, como cuando eran rápidos.
- */
-export const TIPOS_POR_TEXTO: readonly TipoPendiente[] = [
-  "otro",
-  "lab_especial",
-  "interconsulta",
-  "otra_unidad",
-  "rx_control",
-  "estudio_gabinete",
-  "en_condiciones",
-];
-
 /** Palabras con que el texto «sigue» al tipo: «de herida…», «para mañana», «cada 24 h». */
 const CONECTORES = new Set([
   "a",
@@ -319,8 +304,13 @@ export function armarPedido(
   const categoria = o.categoria === undefined ? CATEGORIA_INICIAL : o.categoria;
   if (!esCategoria(categoria)) return { ok: false, error: "Elige el tipo del pendiente." };
   const tipo = tipoDeCategoria(categoria);
+  // También el simple lleva la marca de escrito (q1, 0605): lo escrito admite varios abiertos del
+  // mismo tipo y texto; lo que evita duplicar un doble toque es la clave del envío.
   if (categoria === "simple")
-    return { ok: true, valor: { tipo, descripcion: texto, nombre: texto } };
+    return {
+      ok: true,
+      valor: { tipo, descripcion: texto, datos: { escrito: true }, nombre: texto },
+    };
   const descripcion = nombreEscrito(categoria, texto);
   const datos: Record<string, Json> = { escrito: true };
   if (categoria === "interconsulta") {

@@ -68,7 +68,14 @@ describe("tipos del pendiente escrito (u2, 4-dic; n1, 6-dic)", () => {
     const r = armarPedido({ texto: "Llamar al familiar" });
     expect(r).toEqual({
       ok: true,
-      valor: { tipo: "otro", descripcion: "Llamar al familiar", nombre: "Llamar al familiar" },
+      // q1: también lleva la marca de escrito (admite varios abiertos; la clave del envío evita el
+      // doble toque).
+      valor: {
+        tipo: "otro",
+        descripcion: "Llamar al familiar",
+        datos: { escrito: true },
+        nombre: "Llamar al familiar",
+      },
     });
     expect(categoriaDe({ tipo: "otro" })).toBe("simple");
     expect(formatoDelPrimerTiempo({ tipo: "otro" })).toBeNull();

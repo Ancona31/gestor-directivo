@@ -29,9 +29,9 @@ aplicado rápido si los demás no saben qué es».
      unidad y Donadores.
    - Al elegir, la lista se cierra y el renglón muestra el icono y el nombre del tipo. Se vuelve a
      abrir tocándolo. Solo hay un renglón abierto a la vez en todo el diálogo.
-   - Si el paciente ya tiene abierto un tipo que solo admite uno (Hb posquirúrgica, Transfundir,
-     Curación, Material de osteosíntesis, Donadores), la opción se ve apagada y dice «Ya hay uno
-     abierto». Con «Se repite» encendido, también se apagan los tipos que la serie no admite: «No se
+   - Ningún tipo se apaga porque el paciente ya tenga uno abierto: puede llevar varios del mismo
+     tipo, cada uno con su texto (q1, Ángel 6 dic: «tiene que haber varios… ese más bien es un
+     defecto»). Con «Se repite» encendido se apagan los tipos que la serie no admite: «No se
      repite», o «No pide foto en cada vuelta» si la foto está encendida.
    - Debajo del grupo va la ayuda del tipo elegido. Si el tipo ya no es válido (por ejemplo, porque
      se encendió «Se repite»), en su lugar aparece el motivo en rojo y «Agregar» se apaga.
@@ -79,26 +79,32 @@ compuesto en `pendientes.descripcion`, así que el impreso y la base leen lo mis
 
 ## Qué hace cada tipo (sin cambios de comportamiento)
 
-| Tipo de la lista            | `tipo` en la base        | Uno abierto por paciente |
-| --------------------------- | ------------------------ | ------------------------ |
-| Pendiente simple            | `otro`                   | no                       |
-| Laboratorio                 | `lab_especial`           | no                       |
-| Hb posquirúrgica            | `hb_posquirurgica`       | sí                       |
-| Estudio de imagen           | `rx_control`             | no                       |
-| Valoración o interconsulta  | `interconsulta`          | no                       |
-| Transfundir                 | `transfundir`            | sí                       |
-| Curación                    | `curacion`               | sí                       |
-| Material de osteosíntesis   | `material_osteosintesis` | sí                       |
-| Envío a otra unidad         | `otra_unidad`            | no                       |
-| Donadores                   | `donadores`              | sí                       |
+| Tipo de la lista            | `tipo` en la base        |
+| --------------------------- | ------------------------ |
+| Pendiente simple            | `otro`                   |
+| Laboratorio                 | `lab_especial`           |
+| Hb posquirúrgica            | `hb_posquirurgica`       |
+| Estudio de imagen           | `rx_control`             |
+| Valoración o interconsulta  | `interconsulta`          |
+| Transfundir                 | `transfundir`            |
+| Curación                    | `curacion`               |
+| Material de osteosíntesis   | `material_osteosintesis` |
+| Envío a otra unidad         | `otra_unidad`            |
+| Donadores                   | `donadores`              |
 
-- Todos, salvo el simple, se guardan con `datos.escrito = true`.
+- Todos se guardan con `datos.escrito = true` (el simple, desde q1).
+- Varios abiertos del mismo tipo por paciente (q1, 0605), de cualquiera de los 10. Cada envío es su
+  propio pendiente; se ven y se cierran por separado.
 - La captura de una Hb cierra la Hb posquirúrgica escrita (0593), igual que antes.
 - Formatos, ciclo de dos tiempos, avisos, «¿Se difiere el alta?», idempotencia por apertura y
   `serie.admite` funcionan como antes.
-- En los tipos de uno abierto, repetir el mismo toque devuelve el mismo pendiente. Escribir otro
-  texto con uno ya abierto lo rechaza la base (0604): «Ya hay un pendiente de ese tipo abierto:
-  «…». Complétalo o elige otro tipo.». Las series (0599) siguen adoptando el abierto.
+- El doble toque no duplica: el diálogo genera una clave al abrirse (se renueva tras guardar) y la
+  base devuelve el mismo pendiente si llega la misma clave (`public.pendiente_envios`, 0605). Un
+  segundo envío, aunque diga lo mismo, es otro pendiente.
+- Las series escritas (0599) no adoptan un pendiente suelto del mismo tipo: su vuelta nace propia, y
+  nunca hay dos vueltas abiertas de la misma serie.
+- Lo que nace por reglas (o de los rápidos de antes, sin `escrito`) sigue siendo uno abierto por
+  tipo, como siempre, y no estorba a los escritos.
 - Los pendientes de antes sin texto (de rápidos o de reglas) siguen con su nombre de siempre.
 - No cambian los pendientes que nacen por reglas: Hb al ingreso posquirúrgico o al regreso de
   quirófano, laboratorios por captura, protocolo, hoja quirúrgica y consentimiento con

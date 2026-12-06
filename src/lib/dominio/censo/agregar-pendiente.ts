@@ -4,12 +4,12 @@
  *
  *  - Ya no hay rápidos: se escribe el pendiente y se elige su «Tipo» de la lista completa
  *    (`CATEGORIAS_ESCRITAS`). Cada tipo se ofrece siempre; si no se puede pedir, se ve apagado con
- *    el porqué (`porQueNoSePide`): ya hay uno abierto de los que solo admiten uno (Hb posquirúrgica,
- *    Transfundir, Curación, Material de osteosíntesis, Donadores: las mismas reglas que tenían de
- *    rápidos) o, con «Se repite», la serie no lo admite.
+ *    el porqué (`porQueNoSePide`): con «Se repite», la serie no lo admite.
+ *  - Varios abiertos del mismo tipo para el mismo paciente valen (q1, Ángel 6-dic: «tiene que haber
+ *    varios… ese más bien es un defecto»): una segunda curación o transfusión no se apaga.
  *  - La lista de «Para»: primero la guardia de ahora; los demás tras «Otros residentes · N».
  */
-import { CATEGORIAS_ESCRITAS, TIPOS_POR_TEXTO, type CategoriaEscrita } from "./pedido";
+import { CATEGORIAS_ESCRITAS, type CategoriaEscrita } from "./pedido";
 import type { TipoPendiente } from "./tipos";
 
 /** Lo que la serie nueva deja pedir («Se repite»): encendida y qué tipos admite. */
@@ -20,16 +20,13 @@ export interface SerieParaTipos {
   admite: (t: TipoPendiente) => boolean;
 }
 
-/** Por qué un tipo de la lista no se puede pedir ahora; null si sí. */
-export function porQueNoSePide(
-  categoria: CategoriaEscrita,
-  abiertos: readonly { tipo: TipoPendiente }[],
-  serie: SerieParaTipos,
-): string | null {
+/**
+ * Por qué un tipo de la lista no se puede pedir ahora; null si sí. Lo que ya tiene abierto el
+ * paciente no cuenta (q1): puede llevar varios del mismo tipo, cada uno con su texto.
+ */
+export function porQueNoSePide(categoria: CategoriaEscrita, serie: SerieParaTipos): string | null {
   const c = CATEGORIAS_ESCRITAS.find((x) => x.valor === categoria);
   if (!c) return "No existe";
-  if (!TIPOS_POR_TEXTO.includes(c.tipo) && abiertos.some((x) => x.tipo === c.tipo))
-    return "Ya hay uno abierto";
   if (serie.activa && !serie.admite(c.tipo))
     return serie.exigeFoto ? "No pide foto en cada vuelta" : "No se repite";
   return null;
@@ -37,14 +34,13 @@ export function porQueNoSePide(
 
 /** La lista de «Tipo» con lo que no se puede pedir ahora y por qué. */
 export function tiposDeLaLista(
-  abiertos: readonly { tipo: TipoPendiente }[],
   serie: SerieParaTipos,
 ): { valor: CategoriaEscrita; titulo: string; tipo: TipoPendiente; noVa: string | null }[] {
   return CATEGORIAS_ESCRITAS.map((c) => ({
     valor: c.valor,
     titulo: c.titulo,
     tipo: c.tipo,
-    noVa: porQueNoSePide(c.valor, abiertos, serie),
+    noVa: porQueNoSePide(c.valor, serie),
   }));
 }
 

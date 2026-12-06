@@ -18,7 +18,7 @@ import {
   useServicios,
   type EstadoEscrito,
 } from "./PedidoConPreguntas";
-import { porQueNoSePide, type TipoPendiente } from "@/lib/dominio/censo";
+import { porQueNoSePide } from "@/lib/dominio/censo";
 import type { PacienteParaDiferir } from "./DarDeAlta";
 import { PieSeRepite, RenglonesSeRepite, useSerieNueva } from "./Series";
 import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendiente";
@@ -36,14 +36,13 @@ import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendi
 export type ObjetivoPrioritario =
   | { tipo: "marcar"; pendienteId: string; texto: string }
   /**
-   * `p`: el paciente, para preguntar «¿Se difiere el alta?» si está de alta (0550). `abiertos`: sus
-   * pendientes abiertos, para apagar los tipos que solo admiten uno (n1).
+   * `p`: el paciente, para preguntar «¿Se difiere el alta?» si está de alta (0550). Lo que ya tiene
+   * abierto no apaga ningún tipo: puede llevar varios del mismo (q1).
    */
   | {
       tipo: "crear";
       estanciaId: string;
       p?: PacienteParaDiferir;
-      abiertos?: readonly { tipo: TipoPendiente }[];
     };
 
 export function HojaPrioritario({
@@ -104,13 +103,12 @@ export function HojaPrioritario({
   }, [abierto]);
 
   const crear = objetivo?.tipo === "crear";
-  const abiertos = objetivo?.tipo === "crear" ? (objetivo.abiertos ?? []) : [];
   const serieTipos = {
     activa: serie.activa,
     exigeFoto: serie.opciones.exigeFoto,
     admite: serie.admite,
   };
-  const noVa = crear ? porQueNoSePide(escrito.categoria, abiertos, serieTipos) : null;
+  const noVa = crear ? porQueNoSePide(escrito.categoria, serieTipos) : null;
   const pedido = crear && !noVa ? pedidoEscrito(texto, escrito) : null;
   const listo = crear ? pedido !== null && !serie.falta : true;
 
@@ -216,7 +214,6 @@ export function HojaPrioritario({
             alCambiar={setEscrito}
             servicios={servicios}
             renglones={renglones}
-            abiertos={abiertos}
             serie={serieTipos}
             deshabilitado={guardando}
           />

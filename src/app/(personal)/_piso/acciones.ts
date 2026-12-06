@@ -220,16 +220,22 @@ export async function leerRegistroAccion(estanciaId: string): Promise<Resultado<
  * Pendiente con lo que pregunta (u2): la interconsulta con su servicio y su ámbito, los donadores
  * con sus paquetes, o uno escrito con su categoría («Solicitar PCR de tuberculosis» →
  * Laboratorio). Del jefe si lo crea él. Servicio y unidad salen de la sesión, en la base.
+ * Varios del mismo tipo para el mismo paciente valen (q1, 0605); `clave`, la del envío (se genera al
+ * abrir el diálogo), hace que un doble toque o un reintento no dupliquen.
  */
+const UUID_CLAVE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function crearPedidoAccion(
   estanciaId: string,
   pedido: PedidoPendiente,
+  clave: string,
 ): Promise<Resultado<{ id: string; nombre: string }>> {
   const armado = armarPedido(pedido);
   if (!armado.ok) return { ok: false, error: armado.error };
+  if (!UUID_CLAVE.test(clave)) return { ok: false, error: "No se entendió el pendiente." };
   const { nombre, tipo, descripcion, datos } = armado.valor;
   return conCaptura(async (c) => ({
-    id: (await crearPendiente(c, estanciaId, tipo, { descripcion, datos })).id,
+    id: (await crearPendiente(c, estanciaId, tipo, { descripcion, datos, clave })).id,
     nombre,
   }));
 }

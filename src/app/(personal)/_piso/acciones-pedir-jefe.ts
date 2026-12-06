@@ -74,6 +74,7 @@ export async function agregarPendienteDelJefeAccion(
     const p = await crearPendiente(s.cliente, estanciaId, que.tipo, {
       descripcion: que.descripcion,
       datos: que.datos,
+      clave: opciones.clave,
     });
     let sinAsignar: string | null = null;
     if (opciones.para) {

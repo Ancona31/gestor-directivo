@@ -862,7 +862,6 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                       tipo: "crear",
                       estanciaId: p.estancia_id,
                       p,
-                      abiertos: p.pendientes,
                     })
                 : undefined
             }
@@ -1499,6 +1498,12 @@ export function AgregarPendiente({
   const ocupado = guardando || pedido.pidiendo || delJefe.guardando || serie.guardando;
   // Lista de ajustes: solo un renglón abierto a la vez («Tipo», «Para», «Cada cuánto»…).
   const renglones = useRenglonAbierto(abierto);
+  // Una clave por envío (q1, 0605): varios del mismo tipo valen, así que lo que evita duplicar un
+  // doble toque o un reintento es esta clave; nace al abrir y se renueva tras guardar.
+  const clave = useRef("");
+  useEffect(() => {
+    if (abierto) clave.current = crypto.randomUUID();
+  }, [abierto]);
 
   // Cada apertura empieza en blanco: sin texto, «Pendiente simple», sin servicio ni paquetes.
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
@@ -1557,12 +1562,13 @@ export function AgregarPendiente({
         piso.preguntarSiDifiere(p);
       });
     iniciar(async () => {
-      const r = await crearPedidoAccion(p.estancia_id, que);
+      const r = await crearPedidoAccion(p.estancia_id, que, clave.current || crypto.randomUUID());
       if (!r.ok) {
         if (r.sesionVencida) piso.revisar(r);
         setError(r.error);
         return;
       }
+      clave.current = crypto.randomUUID();
       piso.avisar({
         titulo: piso.esJefe ? "Pendiente asignado al equipo" : "Pendiente agregado",
         mensaje: r.valor.nombre,
@@ -1579,8 +1585,9 @@ export function AgregarPendiente({
     exigeFoto: serie.opciones.exigeFoto,
     admite: serie.admite,
   };
-  // El tipo elegido ya no se puede pedir (hay uno abierto, o «Se repite» no lo admite).
-  const noVa = porQueNoSePide(escrito.categoria, p.pendientes, serieTipos);
+  // El tipo elegido no se puede pedir con «Se repite» (la serie no lo admite). Varios abiertos del
+  // mismo tipo sí valen (q1).
+  const noVa = porQueNoSePide(escrito.categoria, serieTipos);
   const porBoton = noVa ? null : pedidoEscrito(texto, escrito, !tipoSangreExpediente);
   function guardar() {
     if (porBoton) enviar(porBoton);
@@ -1639,7 +1646,6 @@ export function AgregarPendiente({
             alCambiar={setEscrito}
             servicios={servicios}
             renglones={renglones}
-            abiertos={p.pendientes}
             serie={serieTipos}
             tipoSangreExpediente={tipoSangreExpediente}
             deshabilitado={ocupado}
