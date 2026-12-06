@@ -278,7 +278,7 @@ export type Database = {
 { Args: { "persona": string }; Returns: string
                            },
 "crear_pendiente_manual":
-{ Args: { "p_datos": Json,"p_descripcion": string,"p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Database["public"]['Tables']["pendientes"]['Row']
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_descripcion": string,"p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Database["public"]['Tables']["pendientes"]['Row']
                           SetofOptions: {
         from: "*"
         to: "pendientes"
@@ -699,7 +699,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "fn_crear_pendiente":
-{ Args: { "p_datos"?: Json,"p_descripcion"?: string,"p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Database["public"]['Tables']["pendientes"]['Row']
+{ Args: { "p_clave"?: string,"p_datos"?: Json,"p_descripcion"?: string,"p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Database["public"]['Tables']["pendientes"]['Row']
                           SetofOptions: {
         from: "*"
         to: "pendientes"
@@ -4346,6 +4346,56 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "pendiente_asignaciones_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pendiente_envios": {
+                  Row: {
+                    "clave_idempotencia": string,"creado_en": string,"creado_por": string | null,"estancia_id": string,"id": string,"pendiente_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clave_idempotencia": string,"creado_en"?: string,"creado_por"?: string | null,"estancia_id": string,"id"?: string,"pendiente_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "clave_idempotencia"?: string,"creado_en"?: string,"creado_por"?: string | null,"estancia_id"?: string,"id"?: string,"pendiente_id"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pendiente_envios_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_envios_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_envios_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_envios_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_envios_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pendiente_envios_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

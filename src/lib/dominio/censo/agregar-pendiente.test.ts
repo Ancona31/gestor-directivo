@@ -12,7 +12,7 @@ const serie = (exigeFoto: boolean) => ({
 
 describe("«Tipo»: la lista completa, sin rápidos (n1, Ángel 6-dic)", () => {
   it("son los 10 en el orden de Ángel, con «Pendiente simple» primero", () => {
-    expect(tiposDeLaLista([], sinSerie).map((t) => t.titulo)).toEqual([
+    expect(tiposDeLaLista(sinSerie).map((t) => t.titulo)).toEqual([
       "Pendiente simple",
       "Laboratorio",
       "Hb posquirúrgica",
@@ -24,37 +24,39 @@ describe("«Tipo»: la lista completa, sin rápidos (n1, Ángel 6-dic)", () => {
       "Envío a otra unidad",
       "Donadores",
     ]);
-    expect(tiposDeLaLista([], sinSerie).every((t) => t.noVa === null)).toBe(true);
+    expect(tiposDeLaLista(sinSerie).every((t) => t.noVa === null)).toBe(true);
   });
 
-  it("apaga los que solo admiten uno abierto (como cuando eran rápidos); los de texto, no", () => {
-    const abiertos: { tipo: TipoPendiente }[] = [
-      { tipo: "curacion" },
-      { tipo: "hb_posquirurgica" },
-      { tipo: "interconsulta" },
-      { tipo: "lab_especial" },
-      { tipo: "otro" },
-    ];
-    expect(porQueNoSePide("curacion", abiertos, sinSerie)).toBe("Ya hay uno abierto");
-    expect(porQueNoSePide("hb_posquirurgica", abiertos, sinSerie)).toBe("Ya hay uno abierto");
-    expect(porQueNoSePide("interconsulta", abiertos, sinSerie)).toBeNull();
-    expect(porQueNoSePide("laboratorio", abiertos, sinSerie)).toBeNull();
-    expect(porQueNoSePide("simple", abiertos, sinSerie)).toBeNull();
-    expect(porQueNoSePide("transfundir", abiertos, sinSerie)).toBeNull();
+  it("ningún tipo se apaga por tener ya uno abierto: varios del mismo tipo valen (q1)", () => {
+    // Antes (n1) una segunda curación, Hb, transfusión, material o donadores se apagaba con «Ya hay
+    // uno abierto». Ángel (6-dic): «tiene que haber varios… ese más bien es un defecto».
+    for (const c of [
+      "simple",
+      "laboratorio",
+      "hb_posquirurgica",
+      "imagen",
+      "interconsulta",
+      "transfundir",
+      "curacion",
+      "material",
+      "otra_unidad",
+      "donadores",
+    ] as const)
+      expect(porQueNoSePide(c, sinSerie)).toBeNull();
   });
 
   it("con «Se repite», solo los que admite la serie; con foto, solo los de un paso", () => {
-    const repite = tiposDeLaLista([], serie(false));
+    const repite = tiposDeLaLista(serie(false));
     expect(repite.filter((t) => t.noVa).map((t) => t.valor)).toEqual(["material"]);
     expect(repite.find((t) => t.valor === "material")?.noVa).toBe("No se repite");
-    const conFoto = tiposDeLaLista([], serie(true));
+    const conFoto = tiposDeLaLista(serie(true));
     expect(conFoto.filter((t) => !t.noVa).map((t) => t.valor)).toEqual([
       "simple",
       "transfundir",
       "curacion",
     ]);
     // La Hb se cierra con su captura, no con una foto.
-    expect(porQueNoSePide("hb_posquirurgica", [], serie(true))).toBe("No pide foto en cada vuelta");
+    expect(porQueNoSePide("hb_posquirurgica", serie(true))).toBe("No pide foto en cada vuelta");
   });
 });
 

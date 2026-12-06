@@ -308,7 +308,7 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
 });
 
 // ── B2. Hb posquirúrgica: un tipo más de la lista (n1) ───────────────────────────
-test("1280 Hb posquirúrgica: «Tipo» → Hb posquirúrgica se guarda con su tipo y su texto; con una abierta se apaga", async ({
+test("1280 Hb posquirúrgica: «Tipo» → Hb posquirúrgica se guarda con su tipo y su texto; con una abierta se puede pedir otra", async ({
   browser,
 }) => {
   const j = await sembrarJefatura();
@@ -325,14 +325,24 @@ test("1280 Hb posquirúrgica: «Tipo» → Hb posquirúrgica se guarda con su ti
     .poll(() => ultimo(p, "hb_posquirurgica").descripcion, { timeout: 15_000 })
     .toBe("Hb de control a las 6 h");
   expect(JSON.parse(ultimo(p, "hb_posquirurgica").datos)).toMatchObject({ escrito: true });
-  // Con una abierta, se ve apagada con su porqué.
+  // Con una abierta se puede pedir otra (q1, Ángel 6-dic: «tiene que haber varios»).
   const otra = await abrirAgregar(page, f);
   await otra.getByLabel("Pendiente", { exact: true }).fill("Otra Hb");
-  await expect(otra.locator('[data-categoria="laboratorio"]')).toBeEnabled();
-  await expect(otra.locator('[data-categoria="hb_posquirurgica"]')).toBeDisabled();
-  await expect(otra.locator('[data-categoria="hb_posquirurgica"]')).toContainText(
+  await expect(otra.locator('[data-categoria="hb_posquirurgica"]')).toBeEnabled();
+  await expect(otra.locator('[data-categoria="hb_posquirurgica"]')).not.toContainText(
     "Ya hay uno abierto",
   );
+  await agregarPendiente(otra, { texto: "Hb de control a las 24 h", tipo: "hb_posquirurgica" });
+  await expect(otra).toBeHidden({ timeout: 20_000 });
+  await expect
+    .poll(
+      () =>
+        psql(
+          `select count(*) from public.pendientes where estancia_id = '${p.estanciaId}' and tipo = 'hb_posquirurgica' and estado = 'abierto'`,
+        ),
+      { timeout: 15_000 },
+    )
+    .toBe("2");
   await ctx.close();
 });
 

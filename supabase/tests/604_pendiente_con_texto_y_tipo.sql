@@ -1,6 +1,6 @@
 -- Pruebas de 0604 (n1; Ángel, 6 dic): «Agregar pendiente» con un solo camino. Todo tipo de la lista
 -- lleva su texto: curación, transfundir, material, Hb posquirúrgica y donadores se escriben como los
--- escritos de 0565; los que solo admiten uno abierto siguen así y otro texto no se funde en silencio;
+-- escritos de 0565 (desde 0605, varios abiertos del mismo tipo: ver 605_*);
 -- lo de antes (sin texto) no cambia; el médico de base y las series lo piden igual.
 -- Dos unidades: la vecina no ve ni toca nada. Sin hora fija.
 begin;
@@ -118,15 +118,15 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'lab_especial', '   ', '{"escrito": true}')$q$, e))
          like '22023:%Escribe%';
 
-  -- Uno abierto por paciente (como cuando eran rápidos): el mismo texto (doble toque) es el mismo;
-  -- otro texto se rechaza con su porqué, sin fundirse en silencio.
+  -- q1 (0605): varios del mismo tipo. Sin clave, el mismo texto (el doble toque de antes) es el
+  -- mismo; otro texto es otro pendiente, sin fundirse ni rechazarse.
   otra := app.fn_crear_pendiente(e, 'curacion', 'lo que pidió el jefe para curacion', '{"escrito": true}');
   assert otra.id = pg_temp.k('curacion'), 'el doble toque devuelve el mismo';
-  assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'curacion', 'Curación de otra herida', '{"escrito": true}')$q$, e))
-         like '23505:%Ya hay un pendiente de ese tipo abierto%';
-  assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'hb_posquirurgica', 'Otra Hb', '{"escrito": true}')$q$, e))
-         like '23505:%';
-  assert (select count(*) from public.pendientes where estancia_id = e and tipo = 'curacion' and estado = 'abierto') = 1;
+  otra := app.fn_crear_pendiente(e, 'curacion', 'Curación de otra herida', '{"escrito": true}');
+  assert otra.id <> pg_temp.k('curacion'), 'otra curación es otro pendiente';
+  otra := app.fn_crear_pendiente(e, 'hb_posquirurgica', 'Otra Hb', '{"escrito": true}');
+  assert otra.id <> pg_temp.k('hb_posquirurgica');
+  assert (select count(*) from public.pendientes where estancia_id = e and tipo = 'curacion' and estado = 'abierto') = 2;
   -- Los de texto (laboratorio, imagen…) sí admiten varios.
   x := app.fn_crear_pendiente(e, 'lab_especial', 'PCR de tuberculosis', '{"escrito": true}');
   otra := app.fn_crear_pendiente(e, 'lab_especial', 'Procalcitonina', '{"escrito": true}');
@@ -138,9 +138,10 @@ begin
   assert x.descripcion is null and x.datos = '{}'::jsonb;
   otra := app.fn_crear_pendiente(e, 'curacion');
   assert otra.id = x.id, 'el rápido de antes sigue siendo idempotente';
-  -- Con uno sin texto abierto, uno escrito de ese tipo se rechaza (no se funde con el de antes).
-  assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'curacion', 'Curación diaria', '{"escrito": true}')$q$, e))
-         like '23505:%«Curación»%';
+  -- Con uno sin texto abierto, uno escrito de ese tipo es otro pendiente (0605).
+  otra := app.fn_crear_pendiente(e, 'curacion', 'Curación diaria', '{"escrito": true}');
+  assert otra.id <> x.id and otra.descripcion = 'Curación diaria';
+  perform pg_temp.guardar('curacion_e2', otra.id);
 end $$;
 
 -- ── B. El médico de base lo pide igual (a su nombre) ───────────────────────────
@@ -155,7 +156,7 @@ begin
      and x.datos -> 'escrito' = 'true'::jsonb and x.datos ? 'solicitado_por', x.datos::text;
 end $$;
 
--- ── C. Una serie escrita no choca con la regla de uno abierto ─────────────────
+-- ── C. Una serie escrita no choca con los sueltos del mismo tipo ──────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000604d1');
 do $$
 declare r jsonb; x public.pendientes;
@@ -163,9 +164,11 @@ begin
   r := app.fn_serie_crear(p_estancia => pg_temp.k('e2'), p_tipo => 'curacion',
                           p_descripcion => 'Curación de herida con foto',
                           p_datos => '{"escrito": true}', p_frecuencia => 'diario');
-  -- Ya había una curación abierta (sin texto): esa es la vuelta de este periodo, como antes.
+  -- 0605: su vuelta es propia; no adopta las curaciones sueltas que ya estaban abiertas.
   x := pg_temp.p((r ->> 'pendiente_id')::uuid);
-  assert x.tipo = 'curacion', r::text;
+  assert x.tipo = 'curacion' and x.descripcion = 'Curación de herida con foto' and x.datos ? 'serie', r::text;
+  assert x.id <> pg_temp.k('curacion_e2');
+  assert (pg_temp.p(pg_temp.k('curacion_e2'))).estado = 'abierto';
 end $$;
 
 -- ── La vecina no ve ni toca nada ──────────────────────────────────────────────

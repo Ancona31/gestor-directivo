@@ -792,12 +792,17 @@ export async function todaviaNoEnCondiciones(
 }
 
 // ── Pendientes ─────────────────────────────────────────────────────────────────
-/** Pendiente rápido (idempotente: si ya hay uno abierto igual, devuelve ese). */
+/**
+ * Crea un pendiente. Lo escrito en «Agregar pendiente» (`datos.escrito`) admite varios abiertos del
+ * mismo tipo (0605); `clave`, la del envío (se genera al abrir el diálogo), hace que un doble toque o
+ * un reintento devuelvan el mismo. Lo de las reglas y los rápidos de antes sigue siendo uno por tipo
+ * (si ya hay uno abierto igual, devuelve ese).
+ */
 export async function crearPendiente(
   cliente: ClienteSupabase,
   estanciaId: string,
   tipo: TipoPendiente,
-  opciones: { descripcion?: string; datos?: Record<string, Json> } = {},
+  opciones: { descripcion?: string; datos?: Record<string, Json>; clave?: string } = {},
 ): Promise<Pendiente> {
   return llamar(
     cliente,
@@ -807,6 +812,7 @@ export async function crearPendiente(
       p_tipo: tipo,
       p_descripcion: opciones.descripcion,
       p_datos: opciones.datos,
+      p_clave: opciones.clave,
     }),
   );
 }
