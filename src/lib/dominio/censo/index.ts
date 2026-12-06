@@ -35,4 +35,6 @@ export * from "./alta";
 export * from "./conjunto";
 export * from "./pedido";
 export * from "./agregar-pendiente";
+export * from "./motivos-protocolo";
+export * from "./sin-protocolo";
 export * from "./nombre-paciente";

@@ -10,6 +10,7 @@ import {
   dispositivoDe,
   haySupabase,
   ipDePrueba,
+  marcarOperado,
   motivoSinSupabase,
   sembrarJefatura,
   type Jefatura,
@@ -81,6 +82,8 @@ async function escena(page: Page): Promise<Escena> {
     "ingreso",
   ) as unknown as { estancia_id: string };
   const estanciaId = ingreso.estancia_id;
+  // r1 (0640): la Hb posquirúrgica solo nace en un operado; se le registra su cirugía realizada.
+  marcarOperado(estanciaId);
 
   // 1. Hb posquirúrgica: se pide y se captura CON su pendiente (lo que hace «Capturar resultados»).
   const hb = await crear(d, estanciaId, "hb_posquirurgica");

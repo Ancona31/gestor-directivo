@@ -315,7 +315,22 @@ test("1280 Hb posquirúrgica: «Tipo» → Hb posquirúrgica se guarda con su ti
   const p = await paciente(j, "Paciente Prueba Hb Manual");
   const ctx = await contexto(browser);
   const page = await entrar(ctx, j);
-  const f = await ficha(page, p);
+  let f = await ficha(page, p);
+  // Sin operar (0640): «Hb posquirúrgica» se ve, apagada, con «No está operado».
+  const antes = await abrirAgregar(page, f);
+  await antes.getByLabel("Pendiente", { exact: true }).fill("Hb de control");
+  const hb = antes.locator('[data-categoria="hb_posquirurgica"]');
+  await expect(hb).toBeDisabled();
+  await expect(hb).toContainText("No está operado");
+  await antes.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(antes).toBeHidden();
+  // Operado (cirugía realizada, como la deja la programación): ya se pide.
+  psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
+                                     entrada_quirofano, salida_quirofano)
+        select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'realizada',
+               now() - interval '5 hours', now() - interval '3 hours'
+          from public.estancias e where e.id = '${p.estanciaId}'`);
+  f = await ficha(page, p);
   const modal = await abrirAgregar(page, f);
   // n1: ya no hay rápidos.
   await expect(modal.locator("[data-rapido]")).toHaveCount(0);

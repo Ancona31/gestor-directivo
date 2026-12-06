@@ -113,7 +113,7 @@ begin
   perform pg_temp.guardar('p1', (app.fn_crear_pendiente(pg_temp.k('a'), 'curacion')).id);
   perform pg_temp.guardar('p2', (app.fn_crear_pendiente(pg_temp.k('a'), 'otro', 'Hablar con la familia')).id);
   perform pg_temp.guardar('p3', (app.fn_crear_pendiente(pg_temp.k('b'), 'rx_torax')).id);
-  perform pg_temp.guardar('p4', (app.fn_crear_pendiente(pg_temp.k('b'), 'otro', 'Pedido repetido')).id);
+  perform pg_temp.guardar('p4', (app.fn_crear_pendiente(pg_temp.k('b'), 'otro', 'Pedido repetido', '{"escrito": true}')).id);
   perform pg_temp.guardar('p5', (app.fn_crear_pendiente(pg_temp.k('b'), 'ecg')).id);
   perform pg_temp.guardar('p6', (app.fn_crear_pendiente(pg_temp.k('a'), 'interconsulta', 'Medicina interna')).id);
   perform pg_temp.guardar('p7', (app.fn_crear_pendiente(pg_temp.k('a'), 'otro', 'Llamar a trabajo social')).id);

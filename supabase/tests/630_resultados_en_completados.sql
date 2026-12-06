@@ -372,8 +372,16 @@ begin
            (unidad_id, servicio_id, estancia_id, pendiente_id, bateria_id) values (%L, %L, %L, %L, %L)$q$,
            '00000000-0000-0000-0000-0000000630a1', '00000000-0000-0000-0000-0000000630b1', pg_temp.k('e'),
            pg_temp.k('hb_b'), pg_temp.k('b1'))) like '42501:%';
-  -- Su propia captura en su paciente no se liga con nada de A.
+  -- Su propia captura en su paciente no se liga con nada de A. (0640: la Hb posquirúrgica solo
+  -- nace en un operado: se le registra su cirugía realizada, como dueño.)
   eb := pg_temp.ingresar('Vecino', '6300000009');
+  reset role;
+  insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado, entrada_quirofano,
+                               salida_quirofano)
+  select x.unidad_id, x.servicio_id, x.paciente_id, x.id, 'piso', 'realizada', now() - interval '5 hours',
+         now() - interval '3 hours'
+    from public.estancias x where x.id = eb;
+  set local role authenticated;
   vb := (app.fn_crear_pendiente(eb, 'hb_posquirurgica', 'Hb posquirúrgica', '{"escrito": true}', gen_random_uuid())).id;
   r := app.fn_capturar_bateria(eb, now() - interval '10 minutes', gen_random_uuid(), '{"hb": 12.0}', '[]', true,
                                null, null, vb);

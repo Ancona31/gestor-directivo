@@ -13,6 +13,8 @@ import {
   faltaActualizacionHoy,
   ambulanciaSugerida,
   avisosProgramacion,
+  avisosDelProtocolo,
+  sugerenciaReprogramar,
   diagnosticoHbControl,
   textoSuplencia,
   type EntregaDeGuardiaCrudo,
@@ -88,6 +90,16 @@ export interface PacienteDelCenso extends FilaCenso {
   faltaActualizacionHoy: boolean;
   /** Lo que viaja a la programación: Hb < 10 y comentarios de VPO/VPA (app.avisos_programacion). */
   avisosProgramacion: string[];
+  /**
+   * Analíticas fuera de rango que AVISAN y no bloquean, con su número
+   * y su umbral: «Plaquetas 132 mil, menor de 150 mil» (app.protocolo_juicio, 0640).
+   */
+  avisosProtocolo: string[];
+  /**
+   * Programado al que después le salió algo serio (no apto, grave, valor rojo): sigue «Programado»
+   * y la tarjeta lo dice en un renglón. Calculado al leer; nunca un estado.
+   */
+  sugerirReprogramar: string | null;
   /** Tratante temporal (modo "rol al asignar cama", sin cama todavía). */
   tratanteTemporal: boolean;
   /** Hasta cuándo puede anular el ingreso quien lo hizo (o el jefe). */
@@ -353,6 +365,18 @@ export function armarCenso(
       avisosProgramacion:
         f.avisos_programacion ??
         avisosProgramacion(f.labs.hb?.valor ?? null, f.valoraciones, config),
+      avisosProtocolo: avisosDelProtocolo(
+        f.protocolo,
+        {
+          hb: f.labs.hb,
+          tp: f.labs.tp,
+          plaquetas: f.labs.plaquetas,
+          glucosa: f.labs.glucosa,
+          tsh: f.labs.tsh,
+        },
+        config,
+      ).map((a) => a.texto),
+      sugerirReprogramar: sugerenciaReprogramar(f.estado, f.semaforo?.motivos ?? []),
       tratanteTemporal: f.medico_tratante?.temporal ?? false,
       // Solo quien ingresó y el jefe ven "Anular ingreso" (la base lo exige igual).
       anulableHasta:
