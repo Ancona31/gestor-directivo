@@ -251,7 +251,8 @@ begin
   r := app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_hb => 9.4);
   l := (r ->> 'laboratorio_id')::uuid;
   assert r ->> 'contexto' = 'prequirurgico' and r -> 'alertas' = '[]'::jsonb, 'Hb baja prequirúrgica: solo rojo';
-  assert (pg_temp.est('joven')).estado = 'recien_ingresado', 'Hb < 10: ya no está listo';
+  -- 0640 (Ángel, 6 dic): lo anormal avisa, no bloquea.
+  assert (pg_temp.est('joven')).estado = 'listo_para_programar', 'Hb < 10: avisa, sigue listo';
   assert pg_temp.claves('joven') = array['hb_baja'];
   perform app.fn_anular_laboratorio(l, 'Era de otro paciente');
   assert (pg_temp.est('joven')).estado = 'listo_para_programar' and (pg_temp.est('joven')).hb_ultima = 13.5,
@@ -266,7 +267,7 @@ begin
   -- Glucosa > 200: no operable
   perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_glucosa => 201);
   assert pg_temp.semaforo('joven') ->> 'color' = 'rojo' and pg_temp.claves('joven') = array['glucosa_alta'];
-  assert (pg_temp.est('joven')).estado = 'recien_ingresado';
+  assert (pg_temp.est('joven')).estado = 'listo_para_programar', 'glucosa no operable: avisa (0640)';
   perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_glucosa => 110);
   assert (pg_temp.est('joven')).estado = 'listo_para_programar';
   -- Sin valores, fecha futura

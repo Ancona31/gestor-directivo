@@ -19,6 +19,7 @@ import {
   reintentarPrioritarioAccion,
 } from "../../_piso/acciones-prioritarios";
 import type { ResidenteParaPedir } from "../../_piso/residentes-para-asignar";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /**
  * «Mis prioritarios» del tablero (celda de «Solo tú lo resuelves»; 0380): cada prioritario abierto
@@ -131,7 +132,7 @@ function RenglonJefe({
   const hacer = (f: () => Promise<{ ok: boolean; error?: string }>) =>
     iniciar(async () => {
       setError(null);
-      const r = await f().catch(() => ({ ok: false, error: "No hubo conexión." }));
+      const r = await f().catch(siFallaLaAccion(() => ({ ok: false, error: "No hubo conexión." })));
       if (!r.ok) setError(r.error ?? "No se pudo.");
       else setDirigiendo(null);
     });
@@ -198,7 +199,7 @@ function RenglonJefe({
             dirigiendo
               ? setDirigiendo(null)
               : iniciar(async () => {
-                  const r = await prepararPrioritarioAccion().catch(() => null);
+                  const r = await prepararPrioritarioAccion().catch(siFallaLaAccion(() => null));
                   if (r?.ok) setDirigiendo(r.valor.residentes);
                   else setError(r && !r.ok ? r.error : "No hubo conexión.");
                 })

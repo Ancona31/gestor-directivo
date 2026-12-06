@@ -65,6 +65,7 @@ import {
 } from "./AjustesDelPendiente";
 import { fechaCorta, hora } from "./formato";
 import { transporteDeSiempre } from "./useEnVivo";
+import { fallaDeAccion, fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 
 // ── Pedir: «Se repite» ──────────────────────────────────────────────────────────
 
@@ -357,7 +358,7 @@ export function ProveedorSeries({
     const leer = async () => {
       if (leyendo) return;
       leyendo = true;
-      const l = await seriesDelPisoAccion().catch(() => null);
+      const l = await seriesDelPisoAccion().catch(fallaDeAccionCallada);
       leyendo = false;
       if (!vigente || !l || huella(l) === actual.current) return;
       setLista(l);
@@ -451,7 +452,7 @@ export function SeccionSeries({ estanciaId, version }: { estanciaId: string; ver
   useEffect(() => {
     let vigente = true;
     void seriesDeEstanciaAccion(estanciaId)
-      .catch(() => null)
+      .catch(fallaDeAccion)
       .then((l) => {
         if (vigente && l) setSeries(l);
       });

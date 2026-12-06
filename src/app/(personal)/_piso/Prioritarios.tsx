@@ -33,6 +33,7 @@ import {
 } from "./acciones-prioritarios";
 import { usePiso } from "./contexto";
 import { GrupoAjustes, ListaDeOpciones, RenglonCampo, TituloDeGrupo } from "./AjustesDelPendiente";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Prioritarios del jefe en las pantallas del piso (0380; decisiones del 2-dic, puntos 6–9;
@@ -69,7 +70,7 @@ export function useAccionesPrioritario(
 
   function tomar(p: Prioritario) {
     iniciar(async () => {
-      const r = await tomarPrioritarioAccion(p.id).catch(() => null);
+      const r = await tomarPrioritarioAccion(p.id).catch(siFallaLaAccion(() => null));
       if (!r) {
         piso.avisar({
           titulo: "No hubo conexión",
@@ -127,7 +128,7 @@ export function useAccionesPrioritario(
           const p = noSePudo;
           if (!p) return listo(null);
           iniciar(async () => {
-            const r = await noSePudoAccion(p.id, motivo, nota).catch(() => null);
+            const r = await noSePudoAccion(p.id, motivo, nota).catch(siFallaLaAccion(() => null));
             if (!r) return listo("No hubo conexión. Vuelve a intentarlo.");
             if (!r.ok) {
               if (r.yaHecho) {
@@ -260,7 +261,7 @@ function HojaNoSePudo({
             Avisar al jefe
           </Boton>
           <Boton variante="gris" onClick={alCerrar}>
-            Cancelar
+            Cerrar
           </Boton>
         </>
       }
@@ -648,7 +649,7 @@ export function VigiaPrioritarios({
     let vivo = true;
     async function preguntar() {
       if (document.visibilityState !== "visible") return;
-      const v = await versionPrioritariosAccion().catch(() => null);
+      const v = await versionPrioritariosAccion().catch(fallaDeAccionCallada);
       if (!vivo || v === null) return;
       if (vista.current !== null && v !== vista.current) {
         vista.current = v;
@@ -693,7 +694,7 @@ export function VigiaPrioritarios({
     setEnviando(true);
     setError(null);
     const claves = lista.flatMap((x) => x.a.claves);
-    const r = await enteradoAccion(claves).catch(() => null);
+    const r = await enteradoAccion(claves).catch(siFallaLaAccion(() => null));
     setEnviando(false);
     if (!r || !r.ok) {
       setError(r && !r.ok ? r.error : "No hubo conexión. Toca «Enterado» de nuevo.");

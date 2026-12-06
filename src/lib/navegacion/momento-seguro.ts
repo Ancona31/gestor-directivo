@@ -1,0 +1,201 @@
+/**
+ * «Momento seguro» para recargar sola la app (versión nueva; decisión del jefe, 6 dic: «sola, en
+ * momento seguro… nunca con un diálogo abierto ni con algo a medio escribir»). Definición ÚNICA,
+ * en un solo lugar, para que se pueda probar y nadie la reinvente:
+ *
+ *   Es seguro recargar si y solo si NO hay:
+ *   1. «dialogo»: hoja, modal, alerta, embudo, menú, popover o inspector abierto
+ *      (SELECTOR_ABIERTO: <dialog open>, role dialog/alertdialog/menu, aria-modal, el inspector
+ *      lateral del censo abierto).
+ *   2. «texto»: un campo en el que la persona escribió y que aún tiene texto (campoAMedioEscribir).
+ *      No cuentan buscadores (type=search o dentro de role=search) ni casillas, opciones, archivos,
+ *      ni lo marcado con [data-version-ignorar], ni lo que quedó dentro de una hoja ya cerrada
+ *      (<dialog> sin open: la persona la cerró, eso es terminar).
+ *   3. «envio»: una acción de servidor en curso (llamarAccion la registra) o un botón «cargando»
+ *      (<button aria-busy=true>).
+ *   4. «captura»: cámara o selector de archivo abierto, o el lector de cartilla trabajando
+ *      (useOcupacion("captura", …)), o algo marcado con [data-captura-en-curso].
+ *
+ * Lo puro (motivosNoSeguro, campoAMedioEscribir) no toca el DOM; leerSenales() lo junta con la
+ * página real. Sin datos de pacientes: solo cuenta cosas.
+ */
+
+export type MotivoNoSeguro = "dialogo" | "texto" | "envio" | "captura";
+
+export interface SenalesPantalla {
+  dialogosAbiertos: number;
+  camposAMedioEscribir: number;
+  enviosEnCurso: number;
+  capturasEnCurso: number;
+}
+
+/** Por qué NO es momento seguro (vacío = sí lo es). */
+export function motivosNoSeguro(s: SenalesPantalla): MotivoNoSeguro[] {
+  const m: MotivoNoSeguro[] = [];
+  if (s.dialogosAbiertos > 0) m.push("dialogo");
+  if (s.camposAMedioEscribir > 0) m.push("texto");
+  if (s.enviosEnCurso > 0) m.push("envio");
+  if (s.capturasEnCurso > 0) m.push("captura");
+  return m;
+}
+
+export function esMomentoSeguro(s: SenalesPantalla): boolean {
+  return motivosNoSeguro(s).length === 0;
+}
+
+/** Lo que importa de un campo para saber si quedó algo a medio escribir. */
+export interface Campo {
+  /** "textarea", "contenteditable" o el type del <input> ("text", "search", "checkbox"…). */
+  tipo: string;
+  valor: string;
+  /** La persona tecleó en él (evento input de verdad) desde que cargó la página. */
+  escritoPorPersona: boolean;
+  /** Buscador o marcado para no contar. */
+  ignorado: boolean;
+}
+
+/** Tipos de <input> que no guardan «texto a medio escribir». */
+const SIN_TEXTO = new Set([
+  "search",
+  "checkbox",
+  "radio",
+  "range",
+  "color",
+  "file",
+  "button",
+  "submit",
+  "reset",
+  "image",
+  "hidden",
+]);
+
+export function campoAMedioEscribir(c: Campo): boolean {
+  if (c.ignorado || !c.escritoPorPersona) return false;
+  if (SIN_TEXTO.has(c.tipo.toLowerCase())) return false;
+  return c.valor.trim().length > 0;
+}
+
+// ── Lo que se cuenta fuera del DOM ───────────────────────────────────────────────────────────
+
+export type Ocupacion = "envio" | "captura";
+
+const ocupaciones: Record<Ocupacion, number> = { envio: 0, captura: 0 };
+const oyentes = new Set<() => void>();
+
+/** Marca algo en curso; devuelve con qué soltarlo (soltar dos veces no descuenta de más). */
+export function ocupar(que: Ocupacion): () => void {
+  ocupaciones[que] += 1;
+  let suelto = false;
+  return () => {
+    if (suelto) return;
+    suelto = true;
+    ocupaciones[que] = Math.max(0, ocupaciones[que] - 1);
+    for (const o of oyentes) o();
+  };
+}
+
+export function ocupacionesEnCurso(): Readonly<Record<Ocupacion, number>> {
+  return { ...ocupaciones };
+}
+
+/** Avisa cada vez que algo se suelta (para reintentar la recarga en cuanto sea seguro). */
+export function alSoltarOcupacion(oyente: () => void): () => void {
+  oyentes.add(oyente);
+  return () => oyentes.delete(oyente);
+}
+
+// ── Lo que se lee de la página ───────────────────────────────────────────────────────────────
+
+export const SELECTOR_ABIERTO = [
+  "dialog[open]",
+  ':not(dialog)[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="menu"]',
+  '[aria-modal="true"]',
+  '[data-inspector="abierto"]',
+].join(",");
+
+const SELECTOR_CAMPO = 'input, textarea, [contenteditable=""], [contenteditable="true"]';
+const SELECTOR_IGNORADO = '[role="search"], [data-version-ignorar], dialog:not([open])';
+
+/** Campos en los que la persona tecleó (se llena con vigilarPagina). */
+const escritos = new WeakSet<EventTarget>();
+/** Selectores de archivo / cámara abiertos ahora. */
+const archivosAbiertos = new Map<EventTarget, () => void>();
+/** Si nunca llega change ni cancel (algunos navegadores), el selector se da por cerrado. */
+const ARCHIVO_ABIERTO_MAX_MS = 5 * 60_000;
+
+function describirCampo(el: Element): Campo {
+  const editable = (el as HTMLElement).isContentEditable && el.tagName !== "INPUT";
+  const tipo =
+    el.tagName === "TEXTAREA"
+      ? "textarea"
+      : editable
+        ? "contenteditable"
+        : ((el as HTMLInputElement).type ?? "text");
+  const valor = editable
+    ? (el.textContent ?? "")
+    : String((el as HTMLInputElement | HTMLTextAreaElement).value ?? "");
+  return {
+    tipo,
+    valor,
+    escritoPorPersona: escritos.has(el),
+    ignorado: el.closest(SELECTOR_IGNORADO) !== null,
+  };
+}
+
+/** Las señales de la página tal como está ahora. */
+export function leerSenales(doc: Document = document): SenalesPantalla {
+  const o = ocupacionesEnCurso();
+  let campos = 0;
+  for (const el of Array.from(doc.querySelectorAll(SELECTOR_CAMPO)))
+    if (campoAMedioEscribir(describirCampo(el))) campos += 1;
+  return {
+    dialogosAbiertos: doc.querySelectorAll(SELECTOR_ABIERTO).length,
+    camposAMedioEscribir: campos,
+    enviosEnCurso: o.envio + doc.querySelectorAll('button[aria-busy="true"]').length,
+    capturasEnCurso:
+      o.captura + archivosAbiertos.size + doc.querySelectorAll("[data-captura-en-curso]").length,
+  };
+}
+
+/**
+ * Empieza a observar la página: qué campos tecleó la persona y cuándo abre la cámara o el
+ * selector de archivos. Devuelve con qué dejar de observar.
+ */
+export function vigilarPagina(doc: Document = document): () => void {
+  const alEscribir = (e: Event) => {
+    if (e.isTrusted && e.target) escritos.add(e.target);
+  };
+  const cerrarArchivo = (e: Event) => {
+    const soltar = e.target ? archivosAbiertos.get(e.target) : undefined;
+    if (!soltar || !e.target) return;
+    archivosAbiertos.delete(e.target);
+    soltar();
+  };
+  const alClic = (e: Event) => {
+    const t = e.target as HTMLInputElement | null;
+    if (!t || t.tagName !== "INPUT" || t.type !== "file" || archivosAbiertos.has(t)) return;
+    const soltarOcupacion = ocupar("captura");
+    const tope = setTimeout(
+      () => cerrarArchivo({ target: t } as unknown as Event),
+      ARCHIVO_ABIERTO_MAX_MS,
+    );
+    archivosAbiertos.set(t, () => {
+      clearTimeout(tope);
+      soltarOcupacion();
+    });
+  };
+  doc.addEventListener("input", alEscribir, true);
+  doc.addEventListener("click", alClic, true);
+  doc.addEventListener("change", cerrarArchivo, true);
+  doc.addEventListener("cancel", cerrarArchivo, true);
+  return () => {
+    doc.removeEventListener("input", alEscribir, true);
+    doc.removeEventListener("click", alClic, true);
+    doc.removeEventListener("change", cerrarArchivo, true);
+    doc.removeEventListener("cancel", cerrarArchivo, true);
+    for (const soltar of archivosAbiertos.values()) soltar();
+    archivosAbiertos.clear();
+  };
+}

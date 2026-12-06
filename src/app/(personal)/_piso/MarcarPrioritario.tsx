@@ -22,6 +22,7 @@ import { porQueNoSePide } from "@/lib/dominio/censo";
 import type { PacienteParaDiferir } from "./DarDeAlta";
 import { PieSeRepite, RenglonesSeRepite, useSerieNueva } from "./Series";
 import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendiente";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
@@ -43,6 +44,8 @@ export type ObjetivoPrioritario =
       tipo: "crear";
       estanciaId: string;
       p?: PacienteParaDiferir;
+      /** Operado (0640): sin operar, la Hb posquirúrgica se ve apagada con «No está operado». */
+      operado?: boolean;
     };
 
 export function HojaPrioritario({
@@ -92,7 +95,7 @@ export function HojaPrioritario({
     clave.current = crypto.randomUUID();
     let vigente = true;
     void prepararPrioritarioAccion()
-      .catch(() => null)
+      .catch(fallaDeAccion)
       .then((r) => {
         if (!vigente) return;
         setResidentes(r && r.ok ? r.valor.residentes : []);
@@ -108,7 +111,8 @@ export function HojaPrioritario({
     exigeFoto: serie.opciones.exigeFoto,
     admite: serie.admite,
   };
-  const noVa = crear ? porQueNoSePide(escrito.categoria, serieTipos) : null;
+  const delPaciente = objetivo?.tipo === "crear" ? { operado: objetivo.operado } : null;
+  const noVa = crear ? porQueNoSePide(escrito.categoria, serieTipos, delPaciente) : null;
   const pedido = crear && !noVa ? pedidoEscrito(texto, escrito) : null;
   const listo = crear ? pedido !== null && !serie.falta : true;
 
@@ -177,8 +181,9 @@ export function HojaPrioritario({
           >
             {crear ? "Agregar prioritario" : "Marcar prioritario"}
           </Boton>
+          {/* Junto a un pendiente que ya existe, «Cancelar» parecía quitarlo (0640): «Cerrar». */}
           <Boton variante="gris" onClick={alCerrar}>
-            Cancelar
+            {crear ? "Cancelar" : "Cerrar"}
           </Boton>
         </>
       }
@@ -215,6 +220,7 @@ export function HojaPrioritario({
             servicios={servicios}
             renglones={renglones}
             serie={serieTipos}
+            paciente={delPaciente}
             deshabilitado={guardando}
           />
         ) : null}

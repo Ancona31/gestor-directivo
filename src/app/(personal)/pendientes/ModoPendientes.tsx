@@ -43,6 +43,7 @@ import {
 import { umbralEsperaCama } from "@/lib/dominio/censo";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Modo pendientes (Pieza 2; maqueta «modo» de docs/maquetas/pase-de-visita-y-modo-pendientes.html).
@@ -157,7 +158,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     let vivo = true;
     async function latir() {
       if (document.visibilityState !== "visible") return;
-      const v = await latidoModoAccion(dispositivo).catch(() => null);
+      const v = await latidoModoAccion(dispositivo).catch(fallaDeAccionCallada);
       if (!vivo || v === null) return;
       if (vista.current !== null && v !== vista.current) {
         vista.current = v;
@@ -210,7 +211,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       return;
     }
     iniciar(async () => {
-      const r = await tomarTandaAccion(ids, crypto.randomUUID()).catch(() => null);
+      const r = await tomarTandaAccion(ids, crypto.randomUUID()).catch(siFallaLaAccion(() => null));
       if (!r) {
         piso.avisar({
           titulo: "No hubo conexión",
@@ -870,7 +871,7 @@ function HojaNoAhora({
       motivo: clase === "no_se_pudo" ? motivo : null,
       nota: clase === "no_se_pudo" && nota.trim() ? nota.trim() : null,
       clave: crypto.randomUUID(),
-    }).catch(() => null);
+    }).catch(siFallaLaAccion(() => null));
     setEnviando(false);
     if (!r) return setError("No hubo conexión. Vuelve a intentarlo.");
     if (!r.ok) {

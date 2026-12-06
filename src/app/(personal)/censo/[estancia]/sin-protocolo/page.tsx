@@ -1,0 +1,132 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
+import { ProgramarSinProtocolo } from "@/componentes/censo/salidas/ProgramarSinProtocolo";
+import { EstadoVacio, clasesBoton } from "@/componentes/ui";
+import { leerQuien } from "@/app/(personal)/_piso/datos";
+import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
+import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+import {
+  leyendaSinProtocolo,
+  motivosDelProtocolo,
+  puedeProgramarSinProtocolo,
+} from "@/lib/dominio/censo";
+
+export const metadata: Metadata = { title: "Programar sin protocolo · Censo" };
+
+/**
+ * Camino 2 (0641): «Programar sin protocolo / de urgencia». Solo jefe y médicos de base (la base lo
+ * comprueba desde la sesión; aquí solo no se ofrece a los demás). Lo que falta lo dice la base.
+ */
+export default function Pagina({ params }: PageProps<"/censo/[estancia]/sin-protocolo">) {
+  return (
+    <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
+      <Suspense fallback={<CargandoEmbudo />}>
+        <Contenido params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Contenido({ params }: { params: Promise<{ estancia: string }> }) {
+  const { estancia } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(estancia)) notFound();
+  const { cliente } = await exigirCaptura();
+  let censo: CensoDelDia;
+  let quien: Awaited<ReturnType<typeof leerQuien>>;
+  try {
+    [censo, quien] = await Promise.all([leerCensoDelDia(cliente), leerQuien()]);
+  } catch {
+    return (
+      <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
+    );
+  }
+  const f = censo.pacientes.find((x) => x.estancia_id === estancia);
+  const ficha = (
+    <Link href={f ? `/censo?paciente=${f.estancia_id}` : "/censo"} className={clasesBoton({})}>
+      {f ? "Ir a la ficha" : "Ir al censo"}
+    </Link>
+  );
+  if (!f)
+    return (
+      <EstadoVacio
+        icono="bandeja"
+        titulo="No está en el censo"
+        descripcion="El paciente ya egresó o no es de este servicio."
+        className="mt-16"
+        accion={ficha}
+      />
+    );
+  const j = f.protocolo;
+  const rol = quien.tipo ?? (quien.esJefe ? "jefe" : null);
+  const labs = {
+    hb: f.labs.hb,
+    tp: f.labs.tp,
+    plaquetas: f.labs.plaquetas,
+    glucosa: f.labs.glucosa,
+    tsh: f.labs.tsh,
+  };
+  const s = j?.sin_protocolo_completo;
+  if (s)
+    return (
+      <ProgramarSinProtocolo
+        estanciaId={f.estancia_id}
+        nombre={f.paciente.nombre}
+        faltan={motivosDelProtocolo(
+          { ...j, motivos: s.faltan },
+          f.estancia_id,
+          labs,
+          censo.config,
+        ).map((m) => ({ texto: m.texto, rojo: m.nivel === "rojo" }))}
+        marca={{
+          id: s.id,
+          leyenda: leyendaSinProtocolo(j) ?? "Sin protocolo completo",
+          puedeDeshacer: s.puede_deshacer,
+          esUrgenciaAceptada: s.origen === "urgencia_aceptada",
+        }}
+      />
+    );
+  if (!j || j.requiere === false || f.estado_manual)
+    return (
+      <EstadoVacio
+        icono="bandeja"
+        titulo="No está en «Completar protocolo»"
+        descripcion={`${f.paciente.nombre} no tiene un protocolo que saltar.`}
+        className="mt-16"
+        accion={ficha}
+      />
+    );
+  if (j.listo)
+    return (
+      <EstadoVacio
+        icono="cheque"
+        titulo="Ya está para programar"
+        descripcion={`A ${f.paciente.nombre} no le falta nada: sigue el camino normal.`}
+        className="mt-16"
+        accion={ficha}
+      />
+    );
+  if (!puedeProgramarSinProtocolo(rol))
+    return (
+      <EstadoVacio
+        icono="candado"
+        titulo="Solo el jefe y los médicos de base"
+        descripcion="Programar sin protocolo completo es una excepción con motivo; pídesela a ellos."
+        className="mt-16"
+        accion={ficha}
+      />
+    );
+  const faltan = motivosDelProtocolo(j, f.estancia_id, labs, censo.config).filter(
+    (m) => m.clave !== "estado" && m.clave !== "detencion",
+  );
+  return (
+    <ProgramarSinProtocolo
+      estanciaId={f.estancia_id}
+      nombre={f.paciente.nombre}
+      faltan={faltan.map((m) => ({ texto: m.texto, rojo: m.nivel === "rojo" }))}
+      marca={null}
+    />
+  );
+}

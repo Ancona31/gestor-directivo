@@ -107,7 +107,10 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
     recabar: "Recabar firma del consentimiento",
     cierre: "ya_esta",
   },
-  // Ángel (t3): «imprimir la solicitud y entregarla»; después, confirmar que llegó.
+  // Ángel (t3): «imprimir la solicitud y entregarla». Y el 6 dic (0642): «al imprimir la hoja o al
+  // entregarla ahí se termina el pendiente, debe salir como material solicitado, no es necesario
+  // recabar nada». La base lo cierra al registrar la solicitud («Material solicitado»); el segundo
+  // tiempo queda solo para los que ya estaban en él (y un reabierto con «Deshacer»).
   material_osteosintesis: {
     formato: "material",
     recabar: "Confirmar que llegó el material",

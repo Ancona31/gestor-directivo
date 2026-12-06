@@ -1,0 +1,225 @@
+<title>Evolución de fotos</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--pagina:#0b0c0f;--fondo:#000;--hoja:#1c1c1e;--tarjeta:#2c2c2e;--texto:#f4f4f6;--sec:#a0a0a8;--relleno:rgba(118,118,128,.24);--sep:rgba(84,84,88,.6);--acento:#5b93f5;--acento-s:rgba(91,147,245,.2);--verde:#34c759;--rojo:#ff6961;--ambar:#f5a623;--ambar-s:rgba(245,166,35,.16);--nuevo:#7ee0a1;color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--pagina:#e9eaee;--fondo:#c9ccd3;--hoja:#f2f2f7;--tarjeta:#fff;--texto:#111114;--sec:#6b6b73;--relleno:rgba(118,118,128,.12);--sep:rgba(60,60,67,.14);--acento:#2a62c9;--acento-s:rgba(42,98,201,.12);--verde:#248a3d;--rojo:#d70015;--ambar:#a86a08;--ambar-s:rgba(217,138,18,.16);--nuevo:#1f7a44;color-scheme:light}}
+:root[data-theme="light"]{--pagina:#e9eaee;--fondo:#c9ccd3;--hoja:#f2f2f7;--tarjeta:#fff;--texto:#111114;--sec:#6b6b73;--relleno:rgba(118,118,128,.12);--sep:rgba(60,60,67,.14);--acento:#2a62c9;--acento-s:rgba(42,98,201,.12);--verde:#248a3d;--rojo:#d70015;--ambar:#a86a08;--ambar-s:rgba(217,138,18,.16);--nuevo:#1f7a44;color-scheme:light}
+*{box-sizing:border-box}
+body{background:var(--pagina);color:var(--texto);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pag{max-width:1080px;margin:0 auto}
+.op{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acento)}
+h1{font-size:28px;line-height:1.15;letter-spacing:-.02em;margin:4px 0 6px;text-wrap:balance}
+.idea{color:var(--sec);margin:0 0 6px;font-size:15px;max-width:70ch}
+.nota{font-size:13px;color:var(--sec);margin:0 0 18px}
+.cuadricula{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:26px 20px;align-items:start}
+.paso>h2{font-size:17px;margin:0 0 2px;letter-spacing:-.01em}
+.paso>h2 span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acento);color:#fff;font-size:13px;margin-right:8px}
+.paso>p{font-size:14px;color:var(--sec);margin:0 0 10px;min-height:40px}
+.tel{background:var(--fondo);border-radius:30px;padding:12px 10px;border:1px solid var(--sep);max-width:390px;margin:0 auto}
+.hoja{background:var(--hoja);border-radius:24px;padding:16px 14px 14px}
+.cab{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:0 4px}
+.cab h3{font-size:20px;letter-spacing:-.02em;margin:0;line-height:1.15}
+.cab p{margin:2px 0 0;color:var(--sec);font-size:13.5px}
+.x{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:var(--tarjeta);color:var(--texto);font-size:16px}
+.rot{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--sec);margin:16px 6px 6px}
+.grupo{background:var(--tarjeta);border-radius:14px;overflow:hidden}
+.fila{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 12px;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.fila+.fila{border-top:1px solid var(--sep)}
+.ic{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:17px;background:#8a6a1f;color:#fff}
+.ic.g{background:#8e2940}.ic.gr{background:#55565c}
+.tx{min-width:0;flex:1}
+.tx b{display:block;font-weight:500;font-size:16.5px}
+.tx small{display:block;color:var(--sec);font-size:13.5px}
+.tx .res{display:block;font-size:14px;margin-top:2px}
+.res.rojo{color:var(--rojo);font-weight:600}
+.chev{flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);opacity:.5;margin-right:4px}
+.nuevo{outline:2px solid var(--nuevo);outline-offset:-2px;border-radius:14px;position:relative}
+.et{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--nuevo);border:1px solid var(--nuevo);border-radius:5px;padding:1px 5px;margin-left:6px;vertical-align:2px}
+/* fotos ficticias dibujadas */
+.f{display:block;border-radius:10px;background:linear-gradient(135deg,#d9b9a4,#c79a86);position:relative;overflow:hidden;flex:none}
+.f::before{content:"";position:absolute;left:18%;right:18%;top:46%;height:var(--h,10%);border-radius:99px;background:var(--c,#8c2f39);transform:rotate(-8deg);box-shadow:0 0 0 var(--b,6px) rgba(170,60,60,var(--a,.35))}
+.f::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(82deg,transparent 0 17%,rgba(60,30,30,var(--p,.5)) 17% 18.2%);-webkit-mask:linear-gradient(#000,#000) center/64% 22% no-repeat;mask:linear-gradient(#000,#000) center/64% 22% no-repeat}
+.d1{--h:11%;--b:9px;--a:.5;--c:#8c1f2b}.d2{--h:10%;--b:8px;--a:.42;--c:#8c2a33}.d3{--h:9%;--b:6px;--a:.32;--c:#93404a}.d4{--h:8%;--b:5px;--a:.24;--c:#9c5560}.d6{--h:6%;--b:3px;--a:.14;--c:#a8727a;--p:.35}.d7{--h:5%;--b:2px;--a:.08;--c:#b58a8e;--p:.2}
+.mini{width:44px;height:44px}
+.tira{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity}
+.dia{flex:none;width:76px;border:0;background:none;color:inherit;font:inherit;padding:0;text-align:center;scroll-snap-align:start;cursor:pointer}
+.dia .f,.dia .hueco{width:76px;height:76px;border-radius:12px}
+.dia.on .f{outline:3px solid var(--acento);outline-offset:1px}
+.dia b{display:block;font-size:12.5px;font-weight:600;margin-top:5px}
+.dia small{display:block;font-size:11.5px;color:var(--sec)}
+.hueco{display:grid;place-items:center;border:1.5px dashed var(--sep);color:var(--ambar);font-size:11.5px;font-weight:600;line-height:1.2;background:var(--ambar-s)}
+.acc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btn{height:46px;border:0;border-radius:99px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;background:var(--relleno);color:var(--acento)}
+.btn.p{background:var(--acento);color:#fff}
+.visor{background:#000;border-radius:24px;padding:12px;color:#fff}
+.visor .barra{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:2px 4px 10px}
+.visor .barra b{font-size:15px}
+.visor .grande{width:100%;aspect-ratio:3/4;border-radius:14px}
+.visor .pie{display:flex;justify-content:space-between;align-items:center;padding:10px 4px 2px;font-size:13.5px;color:#c8c8cf}
+.fl{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px;cursor:pointer}
+.puntos{display:flex;gap:5px;justify-content:center;padding-top:8px}
+.puntos i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3)}.puntos i.on{background:#fff}.puntos i.h{background:none;border:1px dashed #f5a623}
+.comp{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.comp figure{margin:0}.comp .f{width:100%;aspect-ratio:3/4;border-radius:12px}
+.comp figcaption{font-size:12.5px;color:#c8c8cf;padding:6px 2px 0}.comp figcaption b{display:block;color:#fff;font-size:13.5px}
+.sel{display:flex;gap:6px;margin-top:10px}
+.sel select{flex:1;min-width:0;height:38px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:14px;padding:0 8px}
+.medidor{padding:12px}
+.barra2{height:8px;border-radius:99px;background:var(--relleno);overflow:hidden;margin:8px 0 6px}
+.barra2 i{display:block;height:100%;border-radius:99px;background:var(--acento)}
+.barra2 i.am{background:var(--ambar)}
+.medidor small{color:var(--sec);font-size:13px}
+.aviso{background:var(--ambar-s);color:var(--ambar);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+.aviso b{display:block}
+.resumen{margin-top:34px;padding-top:20px;border-top:1px solid var(--sep)}
+.resumen h2{font-size:19px;margin:0 0 8px}
+.resumen ul{margin:0;padding-left:20px;max-width:75ch}
+.resumen li{margin:6px 0;font-size:15px}
+</style>
+
+<div class="pag">
+  <div class="op">Maqueta · no está construido</div>
+  <h1>Fotos diarias de un pendiente: dónde se ven y cómo se comparan</h1>
+  <p class="idea">Así quedaría la evolución de una curación diaria con foto. Lo nuevo va marcado con borde verde y la etiqueta «nuevo»; lo demás es lo que ya existe. Puedes tocar las miniaturas, las flechas y los selectores.</p>
+  <p class="nota">Paciente inventado. Las «fotos» son dibujos de ejemplo, no imágenes reales.</p>
+
+  <div class="cuadricula">
+
+    <div class="paso">
+      <h2><span>1</span>En la ficha del paciente</h2>
+      <p>La serie abierta muestra cuántas fotos lleva y abre la evolución de un toque.</p>
+      <div class="tel"><div class="hoja">
+        <div class="cab"><div><h3>Rosa Ek Canul</h3><p>Cama 305 · 68 años · día 7</p></div><button class="x" aria-label="Cerrar">✕</button></div>
+        <div class="rot">Pendientes · 2</div>
+        <div class="grupo">
+          <div class="fila nuevo"><span class="ic">🩹</span><span class="tx"><b>Curación de herida <span class="et">nuevo</span></b><small>Diario · hasta el alta · con foto</small><span class="res" style="color:var(--acento)">6 fotos · falta la de hoy · Ver evolución</span></span><span class="chev"></span></div>
+          <div class="fila"><span class="ic g">🩸</span><span class="tx"><b>Hb posquirúrgica</b><small>Pedida hoy 08:10</small></span><span class="chev"></span></div>
+        </div>
+        <div class="rot">Completados</div>
+        <div class="grupo">
+          <div class="fila"><span class="ic gr">🕘</span><span class="tx"><b>Otros pendientes completados</b></span><span style="color:var(--sec)">9</span><span class="chev"></span></div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="paso">
+      <h2><span>2</span>En «Otros pendientes completados»</h2>
+      <p>La serie ocupa un solo renglón, no uno por día. Hoy serían seis renglones repetidos.</p>
+      <div class="tel"><div class="hoja">
+        <div class="cab"><div><h3>Otros pendientes completados</h3><p>Rosa Ek Canul · 9 en este internamiento</p></div><button class="x" aria-label="Cerrar">✕</button></div>
+        <div class="rot">Desde el último pase</div>
+        <div class="grupo">
+          <div class="fila nuevo"><span class="ic">🩹</span><span class="tx"><b>Curación de herida · diaria <span class="et">nuevo</span></b><small>6 de 7 días con foto · última ayer 09:12</small><span class="res" style="display:flex;gap:5px;margin-top:6px"><i class="f mini d4"></i><i class="f mini d6"></i><i class="f mini d7"></i><span style="align-self:center;color:var(--sec);font-size:13px">+3</span></span></span><span class="chev"></span></div>
+          <div class="fila"><span class="ic g">🩸</span><span class="tx"><b>Hb posquirúrgica</b><small>Hecho 9 dic · tardó 3 h</small><span class="res rojo">Hb 9.1 g/dL</span></span><span class="chev"></span></div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="paso">
+      <h2><span>3</span>Evolución de la serie</h2>
+      <p>Todas las fotos en orden con su día. El día sin foto se ve como hueco, para que se note.</p>
+      <div class="tel"><div class="hoja nuevo" style="border-radius:24px">
+        <div class="cab"><div><h3>Curación de herida <span class="et">nuevo</span></h3><p>Diario · desde 4 dic · 6 de 7 días con foto</p></div><button class="x" aria-label="Cerrar">✕</button></div>
+        <div class="rot">Evolución</div>
+        <div class="tira" id="tira"></div>
+        <div class="grupo" style="margin-top:6px">
+          <div class="fila"><span class="tx"><b id="det-t">Día 7 · 10 dic</b><small id="det-s">09:12 · R2 Daniela Chan Pech · «Bordes afrontados, sin secreción»</small></span></div>
+        </div>
+        <div class="acc"><button class="btn" data-ir="comparar">Comparar dos</button><button class="btn p" data-ir="visor">Ver en grande</button></div>
+      </div></div>
+    </div>
+
+    <div class="paso" id="visor">
+      <h2><span>4</span>Foto en grande</h2>
+      <p>Se desliza a la anterior o a la siguiente sin cerrar. Los puntos marcan dónde vas y los días sin foto.</p>
+      <div class="tel"><div class="visor nuevo">
+        <div class="barra"><button class="fl" aria-label="Cerrar">✕</button><b id="v-t">Día 7 · 10 dic</b><span id="v-n">6 de 6</span></div>
+        <i class="f grande d7" id="v-f"></i>
+        <div class="pie"><button class="fl" id="ant" aria-label="Anterior">‹</button><span id="v-s">09:12 · R2 Daniela Chan Pech</span><button class="fl" id="sig" aria-label="Siguiente">›</button></div>
+        <div class="puntos" id="puntos"></div>
+      </div></div>
+    </div>
+
+    <div class="paso" id="comparar">
+      <h2><span>5</span>Comparar dos fotos</h2>
+      <p>Arranca en primera contra última, que es lo que sirve en el pase de visita. Se puede cambiar cualquiera.</p>
+      <div class="tel"><div class="visor nuevo">
+        <div class="barra"><button class="fl" aria-label="Cerrar">✕</button><b>Comparar</b><span>6 días</span></div>
+        <div class="comp">
+          <figure><i class="f d1" id="c-a"></i><figcaption><b id="c-at">Día 1 · 4 dic</b><span id="c-as">Ingreso</span></figcaption></figure>
+          <figure><i class="f d7" id="c-b"></i><figcaption><b id="c-bt">Día 7 · 10 dic</b><span id="c-bs">Ayer</span></figcaption></figure>
+        </div>
+        <div class="sel"><select id="s-a" aria-label="Foto de la izquierda"></select><select id="s-b" aria-label="Foto de la derecha"></select></div>
+      </div></div>
+    </div>
+
+    <div class="paso">
+      <h2><span>6</span>Espacio para fotos</h2>
+      <p>El tope sube de 30 a 150 archivos. La ficha avisa con tiempo en vez de rechazar de golpe.</p>
+      <div class="tel"><div class="hoja">
+        <div class="cab"><div><h3>Estudios y fotos</h3><p>Rosa Ek Canul</p></div><button class="x" aria-label="Cerrar">✕</button></div>
+        <div class="rot">Espacio del internamiento <span class="et">nuevo</span></div>
+        <div class="grupo nuevo medidor">
+          <b>14 de 150 archivos</b>
+          <div class="barra2"><i style="width:9%"></i></div>
+          <small>5.2 de 60 MB · alcanza para unas 130 fotos más</small>
+        </div>
+        <div class="rot">Cuando esté por llenarse</div>
+        <div class="grupo nuevo medidor">
+          <b>141 de 150 archivos</b>
+          <div class="barra2"><i class="am" style="width:94%"></i></div>
+          <small>52 de 60 MB</small>
+          <div class="aviso"><b>Quedan 9 fotos</b>Avisa al jefe: puede ampliar el espacio de este paciente.</div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="resumen">
+    <h2>Lo que cambia, en corto</h2>
+    <ul>
+      <li><b>Ficha:</b> el renglón de la serie dice cuántas fotos lleva y si falta la de hoy.</li>
+      <li><b>Completados:</b> la serie es un renglón con sus últimas miniaturas, no uno por día.</li>
+      <li><b>Evolución:</b> tira de fotos con día y fecha; los días sin foto quedan como hueco visible.</li>
+      <li><b>En grande:</b> se pasa de una a otra deslizando.</li>
+      <li><b>Comparar:</b> dos fotos lado a lado, por defecto primera contra última.</li>
+      <li><b>Espacio:</b> 150 archivos y 60 MB por internamiento, con aviso cuando queden pocas.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const dias=[
+ {n:1,f:"4 dic",c:"d1",s:"10:40 · R1 Luis Pat Uc · «Eritema perilesional»"},
+ {n:2,f:"5 dic",c:"d2",s:"09:05 · R1 Luis Pat Uc · «Escasa secreción serosa»"},
+ {n:3,f:"6 dic",c:"d3",s:"09:30 · R2 Daniela Chan Pech · «Menos eritema»"},
+ {n:4,f:"7 dic",c:"d4",s:"08:55 · R2 Daniela Chan Pech · «Sin secreción»"},
+ {n:5,f:"8 dic",c:null,s:"No se registró foto este día"},
+ {n:6,f:"9 dic",c:"d6",s:"09:20 · R1 Luis Pat Uc · «Bordes afrontados»"},
+ {n:7,f:"10 dic",c:"d7",s:"09:12 · R2 Daniela Chan Pech · «Bordes afrontados, sin secreción»"}
+];
+const con=dias.filter(d=>d.c);let act=con.length-1;
+const $=id=>document.getElementById(id);
+function pinta(){
+  const d=con[act];
+  $("tira").innerHTML=dias.map(x=>x.c
+    ?`<button class="dia${x===d?" on":""}" data-n="${x.n}"><i class="f ${x.c}"></i><b>Día ${x.n}</b><small>${x.f}</small></button>`
+    :`<div class="dia"><span class="hueco">Sin<br>foto</span><b>Día ${x.n}</b><small>${x.f}</small></div>`).join("");
+  $("det-t").textContent=`Día ${d.n} · ${d.f}`;$("det-s").textContent=d.s;
+  $("v-t").textContent=`Día ${d.n} · ${d.f}`;$("v-n").textContent=`${act+1} de ${con.length}`;
+  $("v-f").className=`f grande ${d.c}`;$("v-s").textContent=d.s.split(" · ").slice(0,2).join(" · ");
+  $("puntos").innerHTML=dias.map(x=>`<i class="${x.c?(x===d?"on":""):"h"}"></i>`).join("");
+}
+$("tira").addEventListener("click",e=>{const b=e.target.closest("button[data-n]");if(!b)return;act=con.findIndex(x=>x.n==b.dataset.n);pinta()});
+$("ant").onclick=()=>{act=Math.max(0,act-1);pinta()};
+$("sig").onclick=()=>{act=Math.min(con.length-1,act+1);pinta()};
+document.querySelectorAll("[data-ir]").forEach(b=>b.onclick=()=>$(b.dataset.ir).scrollIntoView({behavior:"smooth",block:"center"}));
+const ops=con.map((x,i)=>`<option value="${i}">Día ${x.n} · ${x.f}</option>`).join("");
+$("s-a").innerHTML=ops;$("s-b").innerHTML=ops;$("s-a").value=0;$("s-b").value=con.length-1;
+function comp(){const a=con[$("s-a").value],b=con[$("s-b").value];
+  $("c-a").className=`f ${a.c}`;$("c-b").className=`f ${b.c}`;
+  $("c-at").textContent=`Día ${a.n} · ${a.f}`;$("c-bt").textContent=`Día ${b.n} · ${b.f}`;
+  $("c-as").textContent=a.s.split(" · ").pop();$("c-bs").textContent=b.s.split(" · ").pop();}
+$("s-a").onchange=comp;$("s-b").onchange=comp;
+pinta();comp();
+</script>

@@ -57,6 +57,7 @@ import {
   TituloDeGrupo,
   useRenglonAbierto,
 } from "./AjustesDelPendiente";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Otra persona ya lo cerró o ya lo avanzó (0591): la hoja se cierra y el piso lo avisa con quién y
@@ -80,6 +81,26 @@ export interface PendienteDeHoja {
   prioritario?: boolean;
   /** Vuelta de una serie que pide foto (0599): «Hecho» espera la foto. */
   exigeFoto?: boolean;
+}
+
+/**
+ * «No aplica» o «Anular» a la vista desde la hoja del pendiente (0640): la hoja se cierra y se abre
+ * la de quitar (AnularPendiente). Sin esto, el único botón gris («Cancelar») parecía quitarlo y
+ * solo cerraba la hoja; ahora ese botón dice «Cerrar».
+ */
+export interface QuitarDesdeHoja {
+  etiqueta: string;
+  alElegir: (p: PendienteDeHoja) => void;
+}
+
+/** El renglón discreto para quitar el pendiente, bajo los botones de la hoja. */
+function BotonQuitar({ quitar, p }: { quitar?: QuitarDesdeHoja; p: PendienteDeHoja | null }) {
+  if (!quitar || !p) return null;
+  return (
+    <Boton variante="plano" onClick={() => quitar.alElegir(p)} data-quitar-desde-hoja="">
+      {quitar.etiqueta}
+    </Boton>
+  );
 }
 
 /** «Solicitud impresa · folio 000012 · R2 Tun · desde hace 3 h». */
@@ -110,10 +131,13 @@ export function HojaCierre({
   alReimprimir,
   alNoApto,
   alYaHecho,
+  quitar,
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
   alYaHecho?: AlYaHecho;
+  /** «No aplica» o «Anular» (0640), si quien mira puede. */
+  quitar?: QuitarDesdeHoja;
   /**
    * Ya se cerró: el texto para el aviso y cómo se deshace: el pendiente (`true`), la valoración
    * capturada (su id; 10 min, en la base) o nada.
@@ -243,9 +267,10 @@ export function HojaCierre({
             </Boton>
           ) : (
             <Boton variante="gris" onClick={alCerrar}>
-              Cancelar
+              Cerrar
             </Boton>
           )}
+          <BotonQuitar quitar={quitar} p={abierta} />
         </>
       }
     >
@@ -331,11 +356,14 @@ export function HojaOtro({
   alCerrar,
   alCerrado,
   alYaHecho,
+  quitar,
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
   alCerrado: (p: PendienteDeHoja, mensaje: string) => void;
   alYaHecho?: AlYaHecho;
+  /** «No aplica» o «Anular» (0640), si quien mira puede. */
+  quitar?: QuitarDesdeHoja;
 }) {
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -409,8 +437,9 @@ export function HojaOtro({
               Hecho
             </Boton>
             <Boton variante="gris" onClick={alCerrar} disabled={subiendo}>
-              Cancelar
+              Cerrar
             </Boton>
+            {subiendo ? null : <BotonQuitar quitar={quitar} p={abierta} />}
           </>
         }
       >
@@ -501,9 +530,12 @@ export function HojaAsignar({
   alPrioritario,
   alCompletar,
   alYaHecho,
+  quitar,
 }: {
   abierta: PendienteDeHoja | null;
   esJefe: boolean;
+  /** «No aplica» o «Anular» (0640), si quien mira puede: a la vista, no escondido en «⋯». */
+  quitar?: QuitarDesdeHoja;
   alCerrar: () => void;
   alYaHecho?: AlYaHecho;
   alAsignado: (p: PendienteDeHoja, para: ResidenteParaPedir | null) => void;
@@ -536,7 +568,7 @@ export function HojaAsignar({
     claveMarca.current = crypto.randomUUID();
     let vigente = true;
     void residentesParaAsignarAccion()
-      .catch(() => null)
+      .catch(fallaDeAccion)
       .then((r) => {
         if (!vigente) return;
         setResidentes(r && r.ok ? r.valor : []);
@@ -611,14 +643,16 @@ export function HojaAsignar({
           >
             {prioritario && puedeMarcar ? "Marcar prioritario" : "Asignar"}
           </Boton>
+          {/* «Cerrar» (0640): antes «Cancelar», que parecía quitar el pendiente y solo cerraba. */}
           <Boton variante="gris" onClick={alCerrar}>
-            Cancelar
+            Cerrar
           </Boton>
           {esJefe && abierta && alCompletar ? (
             <Boton variante="plano" onClick={() => alCompletar(abierta)} data-completar-yo="">
               Completarlo yo
             </Boton>
           ) : null}
+          <BotonQuitar quitar={quitar} p={abierta} />
         </>
       }
     >

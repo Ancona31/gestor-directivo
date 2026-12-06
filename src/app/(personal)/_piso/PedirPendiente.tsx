@@ -21,6 +21,7 @@ import {
   RenglonElegir,
   type RenglonAbierto,
 } from "./AjustesDelPendiente";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 
 /**
  * «Agregar pendiente» del médico de base (0352; entrevista del 2 dic, punto 17). El diálogo es el
@@ -43,7 +44,7 @@ export function usePedidoMedicoBase(abierto: boolean) {
     clave.current = crypto.randomUUID();
     let vigente = true;
     void prepararPedidoAccion()
-      .catch(() => null)
+      .catch(fallaDeAccion)
       .then((r) => {
         if (!vigente) return;
         // Cada apertura empieza sin residente elegido.

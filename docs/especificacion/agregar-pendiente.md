@@ -64,7 +64,8 @@ solicitudes. El tipo decide el comportamiento (ciclo, formato, captura, avisos),
   - Imagen: «Recabar estudio: …».
   - Interconsulta: «Revisar si ya contestó: …».
   - Envío: «Esperar respuesta: …».
-  - Material: «Confirmar que llegó: …».
+  - Material: ya no tiene segundo tiempo (0642): al imprimir la hoja o entregarla termina como
+    «Material solicitado». «Confirmar que llegó: …» queda solo para los que ya estaban en él.
   - Donadores: «Confirmar que llegaron: …».
   - Transfundir: «… · solicitud impresa, en espera de paquetes».
 
@@ -95,7 +96,15 @@ compuesto en `pendientes.descripcion`, así que el impreso y la base leen lo mis
 - Todos se guardan con `datos.escrito = true` (el simple, desde q1).
 - Varios abiertos del mismo tipo por paciente (q1, 0605), de cualquiera de los 10. Cada envío es su
   propio pendiente; se ven y se cierran por separado.
-- La captura de una Hb cierra la Hb posquirúrgica escrita (0593), igual que antes.
+- La captura de una Hb cierra **una sola** Hb posquirúrgica: la que se recaba si se capturó desde
+  ella; si no, la más antigua (0640; antes cerraba todas).
+- La Hb posquirúrgica solo se puede pedir en un operado (cirugía realizada o ingreso por vía
+  posquirúrgica; 0640). Sin operar, se ve apagada con «No está operado».
+- Quitar un pendiente depende de su **origen real**, no de su tipo (0640): lo escrito aquí
+  (`datos.escrito`) se **anula** (quien lo escribió, 10 min; el jefe, siempre); lo que nació por
+  regla, cadena o flujo se marca **«No aplica»** con motivo de un toque (No lo necesita · Ya se
+  hizo antes · Lo resolvió otro servicio · Otro), por cualquiera del servicio que completa
+  pendientes. Ambos traen «Deshacer».
 - Formatos, ciclo de dos tiempos, avisos, «¿Se difiere el alta?», idempotencia por apertura y
   `serie.admite` funcionan como antes.
 - El doble toque no duplica: el diálogo genera una clave al abrirse (se renueva tras guardar) y la

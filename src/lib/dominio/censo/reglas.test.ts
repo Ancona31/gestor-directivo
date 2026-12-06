@@ -147,6 +147,24 @@ describe("estado efectivo y tiempo en estado", () => {
     );
     expect(estadoEfectivo("en_evolucion", null, ahora)).toBe("en_evolucion");
   });
+  it("con el juicio del protocolo (0640), «Listo para programar» ⇔ sin motivos, en los dos sentidos", () => {
+    const listo = { listo: true, requiere: true };
+    const falta = { listo: false, requiere: true };
+    const verde = { color: "verde" };
+    // El semáforo verde ya no basta: «Actualizar laboratorios» abierto lo detiene.
+    expect(estadoEfectivo("listo_para_programar", null, ahora, verde, false, falta)).toBe(
+      "recien_ingresado",
+    );
+    expect(estadoEfectivo("recien_ingresado", null, ahora, verde, false, listo)).toBe(
+      "listo_para_programar",
+    );
+    // El estado puesto a mano y los demás estados no los toca.
+    expect(estadoEfectivo("recien_ingresado", null, ahora, verde, true, listo)).toBe(
+      "recien_ingresado",
+    );
+    expect(estadoEfectivo("en_evolucion", null, ahora, verde, false, listo)).toBe("en_evolucion");
+    expect(estadoEfectivo("programado", null, ahora, verde, false, falta)).toBe("programado");
+  });
   it("parpadea en listo para alta > 1 día y en evolución > 3 días", () => {
     expect(alertaTiempoEnEstado("listo_para_alta", horasAntes(24), ahora)).toBeNull();
     expect(alertaTiempoEnEstado("listo_para_alta", horasAntes(25), ahora)).toBe(
