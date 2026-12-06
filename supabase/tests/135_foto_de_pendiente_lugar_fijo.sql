@@ -72,7 +72,9 @@ begin
   assert not has_function_privilege('anon', 'app.fotos_de_pendientes(uuid)', 'EXECUTE');
   assert not has_table_privilege('authenticated', 'public.adjuntos', 'INSERT, UPDATE, DELETE');
   assert app.pendientes_con_foto('estudio') = array['rx_lesion', 'rx_torax', 'rx_control']::public.tipo_pendiente[];
-  assert app.pendientes_con_foto('documento') = array['vpo', 'vpa', 'ecg', 'otro']::public.tipo_pendiente[];
+  -- 0650 (u1): también la curación suelta y el laboratorio especial (foto del reporte).
+  assert app.pendientes_con_foto('documento')
+         = array['vpo', 'vpa', 'ecg', 'otro', 'curacion', 'lab_especial']::public.tipo_pendiente[];
   assert app.pendientes_con_foto('cartilla') = '{}';
 end $$;
 

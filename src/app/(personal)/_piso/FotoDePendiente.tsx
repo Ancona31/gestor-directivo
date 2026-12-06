@@ -7,6 +7,9 @@
  *    de una página y queda como documento del paciente (0120).
  *  - Tele de tórax y radiografía de control: la foto COMPLETA va como estudio de imagen (Rx por
  *    omisión, editable; "Recortar" en la vista previa), en "Agregar estudio" (0135).
+ *  - Curación (u1, 0650; Ángel, 6 dic: «sí [puede llevar foto] pero no debe de ser obligatorio»):
+ *    como documento, igual que la de una vuelta de serie. Se ofrece en el aviso de «Resuelto» y en
+ *    el detalle del completado; cerrar sin foto sigue siendo un toque.
  * Se pide desde el aviso de "Resuelto" ("Foto", 9 s) y desde el lugar fijo (FotosDePendientes:
  * pestaña "Estudios y labs", tarjeta de valoraciones, renglón del pendiente en la ficha y en Hoy en
  * el piso), también después de resuelto. Se ve en "Estudios y labs" y en la entrega de guardia
@@ -34,10 +37,21 @@ import { SubirEstudio } from "./Adjuntos";
 export const pendienteConFoto = (t: TipoPendiente): t is TipoPendienteConFoto =>
   esPendienteConFoto(t);
 
+/** A qué se le toma foto desde aquí: los de lugar fijo y, opcional al cerrarla, la curación (0650). */
+export type TipoObjetivoFoto = TipoPendienteConFoto | "curacion";
+
+/** Ofrece «Foto» al completarlo y en su detalle: los de lugar fijo y la curación (u1, 0650). */
+export const fotoAlCompletar = (t: TipoPendiente): t is TipoObjetivoFoto =>
+  pendienteConFoto(t) || t === "curacion";
+
+/** La foto completa va como estudio de imagen (Rx); las demás, recortadas como documento. */
+const esEstudio = (t: TipoObjetivoFoto): t is TipoPendienteConFoto =>
+  t !== "curacion" && fotoEsEstudio(t);
+
 export interface ObjetivoFoto {
   pendienteId: string;
   estanciaId: string;
-  tipo: TipoPendienteConFoto;
+  tipo: TipoObjetivoFoto;
   /** Nombre del paciente, para los avisos. */
   paciente?: string;
 }
@@ -51,16 +65,18 @@ export interface ControlFotoPendiente {
 export const tituloFotoPendiente = (tipo: TipoPendiente) => ETIQUETA_PENDIENTE[tipo];
 
 /** Abreviatura para títulos cortos. */
-export const cortoPendiente = (t: TipoPendienteConFoto) =>
-  t === "ecg"
-    ? "ECG"
-    : t === "rx_lesion"
-      ? "Rx de la lesión"
-      : t === "rx_torax"
-        ? "Tele de tórax"
-        : t === "rx_control"
-          ? "Rx de control"
-          : t.toUpperCase();
+export const cortoPendiente = (t: TipoObjetivoFoto) =>
+  t === "curacion"
+    ? "Curación"
+    : t === "ecg"
+      ? "ECG"
+      : t === "rx_lesion"
+        ? "Rx de la lesión"
+        : t === "rx_torax"
+          ? "Tele de tórax"
+          : t === "rx_control"
+            ? "Rx de control"
+            : t.toUpperCase();
 
 let entradaVigente: HTMLInputElement | null = null;
 
@@ -104,11 +120,12 @@ export const FotoDePendiente = forwardRef<
   if (!captura) return null;
   const { objetivo, foto } = captura;
   const terminar = (ok: boolean) => {
-    if (ok) alGuardar(objetivo, !fotoEsEstudio(objetivo.tipo));
+    if (ok) alGuardar(objetivo, !esEstudio(objetivo.tipo));
     setCaptura(null);
     setProblema(false);
   };
-  if (fotoEsEstudio(objetivo.tipo)) {
+  const tipo = objetivo.tipo;
+  if (esEstudio(tipo)) {
     return (
       <SubirEstudio
         key={`${objetivo.pendienteId}:${foto.name}:${foto.lastModified}:${foto.size}`}
@@ -118,7 +135,7 @@ export const FotoDePendiente = forwardRef<
         nombrePaciente={objetivo.paciente ?? ""}
         alSubir={() => alGuardar(objetivo, false)}
         archivoInicial={foto}
-        pendiente={{ id: objetivo.pendienteId, tipo: objetivo.tipo }}
+        pendiente={{ id: objetivo.pendienteId, tipo }}
       />
     );
   }

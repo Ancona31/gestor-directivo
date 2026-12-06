@@ -21,7 +21,8 @@ import {
  *   - Hb posquirúrgica capturada con su pendiente (9.1, baja: en rojo) → «Hb 9.1 g/dL» en el
  *     renglón y en el detalle;
  *   - una curación de serie con foto en cada vuelta → miniatura en el renglón y foto grande;
- *   - un laboratorio especial cerrado con «Ya está», sin valor → «Completado sin resultado capturado»;
+ *   - una radiografía de control cerrada con «Ya está», sin foto → «Completado sin resultado
+ *     capturado» (antes era un laboratorio especial; desde 0650, u1, ese pide su resultado);
  *   - un «No aplica» con su motivo, distinto del sin resultado;
  *   - el bloque «Desde el último pase» (sin pase anterior: desde el ingreso, que es de hoy).
  * Capturas a 390 px y escritorio, claro y oscuro, deviceScaleFactor 2, en
@@ -148,17 +149,18 @@ async function escena(page: Page): Promise<Escena> {
     "resolver curación",
   );
 
-  // 3. Laboratorio especial cerrado con «Ya está», sin valor: sin resultado capturado.
-  const especial = await crear(d, estanciaId, "lab_especial", "Ferritina sérica");
+  // 3. Radiografía de control cerrada con «Ya está», sin foto: sin resultado capturado. (El
+  // laboratorio especial ya no se cierra así: pide su resultado desde 0650, u1.)
+  const especial = await crear(d, estanciaId, "rx_control", "Rx de control de cadera");
   sinError(
     await d
       .schema("app")
       .rpc("fn_pendiente_solicitar", { p_pendiente: especial, p_clave: randomUUID() } as never),
-    "solicitar especial",
+    "solicitar rx de control",
   );
   sinError(
     await d.schema("app").rpc("fn_resolver_pendiente", { p_pendiente: especial } as never),
-    "resolver especial",
+    "resolver rx de control",
   );
 
   // 4. «No aplica», con su motivo.
@@ -260,8 +262,8 @@ test("cada completado dice su resultado: Hb en rojo, foto, sin resultado y «Des
   const curacion = lista.getByRole("button", { name: /^Ver: .*Curación/ }).last();
   await expect(curacion.locator("[data-miniatura='lista']")).toBeVisible({ timeout: 20_000 });
 
-  // Laboratorio especial cerrado sin valor: lo dice.
-  const especial = lista.getByRole("button", { name: /^Ver: .*Ferritina/ }).last();
+  // Radiografía de control cerrada sin foto: lo dice.
+  const especial = lista.getByRole("button", { name: /^Ver: .*Rx de control de cadera/ }).last();
   await expect(especial.locator("[data-sin-resultado]")).toHaveText(
     "Completado sin resultado capturado",
   );

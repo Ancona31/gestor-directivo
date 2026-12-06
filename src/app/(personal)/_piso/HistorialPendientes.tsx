@@ -28,7 +28,6 @@ import {
   agruparPorDia,
   cuantoTardo,
   fechaHoraMerida,
-  esPendienteConFoto,
   estadoRenglon,
   nacimiento,
   fotoEsEstudio,
@@ -40,6 +39,7 @@ import {
 import { deshacerPendienteAccion } from "./acciones";
 import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { fotoAlCompletar } from "./FotoDePendiente";
 import { useDetallesPersonal } from "./detalles-personal";
 import { fechaCorta, iconoDePendiente } from "./piezas";
 import {
@@ -255,7 +255,8 @@ export function DetallePendiente({
   const [ocupado, iniciar] = useTransition();
   const texto = r ? textoPendiente(r) : "";
   const fotos = r ? vivas(r) : [];
-  const conFoto = r ? esPendienteConFoto(r.tipo) : false;
+  // También la curación (u1, 0650): su foto es opcional y se agrega aquí si no se tomó al cerrarla.
+  const conFoto = r ? fotoAlCompletar(r.tipo) : false;
   const e = r ? estadoRenglon(r) : "hecho";
 
   function deshacer() {
