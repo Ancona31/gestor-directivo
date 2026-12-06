@@ -112,6 +112,7 @@ import {
   resumenSalidas,
   type CirugiaDeManana,
 } from "@/lib/dominio/hoy/secciones";
+import { NombrePaciente } from "@/componentes/censo/NombrePaciente";
 import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
 import { estadoDeLaEntrega } from "@/lib/dominio/tablero";
 import { RUTA_ENTREGAS_ANTERIORES, RUTA_PENDIENTES_ANTIGUOS } from "@/lib/navegacion/bloques";
@@ -2757,10 +2758,13 @@ function ListaModal({
               onClick={() => alAbrir(f.estanciaId, f.pendiente?.id)}
               className="flex min-w-0 flex-1 flex-col text-left disabled:cursor-default"
             >
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-[45%] shrink-[0.2] truncate text-encabezado font-semibold text-texto">
-                  {f.nombre}
-                </span>
+              {/* El nombre no compite con la alergia por el ancho (6 dic): si no caben juntos,
+                  la alergia baja a su renglón y el nombre conserva todo el ancho. */}
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <NombrePaciente
+                  nombre={f.nombre}
+                  className="text-encabezado font-semibold text-texto"
+                />
                 {p ? (
                   <AlertasEnLinea
                     alergias={p.paciente.alergias}
