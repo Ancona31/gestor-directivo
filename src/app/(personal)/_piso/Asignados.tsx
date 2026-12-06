@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -19,6 +20,7 @@ import {
   marcaParaTi,
   nuevos,
   porEstancia,
+  porMarcarVistos,
   renglon,
   textoAviso,
   tituloFranja,
@@ -26,7 +28,7 @@ import {
 } from "@/lib/dominio/asignados";
 import { suscribirEnVivo } from "@/lib/en-vivo/conexion";
 import { crearRafaga } from "@/lib/en-vivo/rafaga";
-import { misAsignadosAccion } from "./acciones-asignados";
+import { marcarVistosAccion, misAsignadosAccion } from "./acciones-asignados";
 import { transporteDeSiempre } from "./useEnVivo";
 
 /**
@@ -41,6 +43,9 @@ import { transporteDeSiempre } from "./useEnVivo";
  *  - `FranjaAsignados`: arriba de Resumen de piso, del censo y del modo pendientes.
  *  - `MarcaParaTi`: en el renglón del censo y en la tarjeta del pase.
  * No hay «marcar como leído»: lo resuelto, cancelado o reasignado deja de llegar y el conteo baja.
+ * Sí queda el «visto» (0602, Ángel 6 dic): lo que el aviso o la franja abierta le muestran al
+ * residente con la pestaña a la vista se manda, en un solo paquete, a `app.fn_asignados_vistos`;
+ * la base pone la hora (la primera vez, no se mueve) y quien asignó lee «visto 14:32».
  */
 
 interface ValorAsignados {
@@ -49,6 +54,8 @@ interface ValorAsignados {
   ahora: string;
   /** La pantalla abre la ficha en el pendiente (si no, se va al censo). */
   registrarAbrir: (f: Abrir | null) => void;
+  /** «Se le mostró al residente» (0602): marca el visto de lo que falte. */
+  marcarVistos: (mostrados: readonly AsignadoAMi[]) => void;
 }
 type Abrir = (estanciaId: string, pendienteId: string) => void;
 
@@ -57,6 +64,7 @@ const VACIO: ValorAsignados = {
   porEstancia: new Map(),
   ahora: "",
   registrarAbrir: () => undefined,
+  marcarVistos: () => undefined,
 };
 const Contexto = createContext<ValorAsignados>(VACIO);
 
@@ -76,6 +84,8 @@ export function useAbrirAsignado(abrir: Abrir) {
 }
 
 const SONDEO_MS = 15_000;
+/** Lo que se muestra en el mismo momento (aviso y franja) va junto en una sola llamada. */
+const PAQUETE_VISTOS_MS = 1_000;
 
 type Estado = {
   lista: AsignadoAMi[];
@@ -136,6 +146,43 @@ export function ProveedorAsignados({
   }, [s.lista]);
   const abridor = useRef<Abrir | null>(null);
 
+  // «Visto» (0602): solo el residente (quien recibe asignaciones), con la pestaña a la vista. Lo ya
+  // mandado no se repite en esta pantalla; si la llamada falla, se intenta la próxima vez.
+  const enviados = useRef(new Set<string>());
+  const porMandar = useRef(new Set<string>());
+  const reloj = useRef<number | null>(null);
+  const marcarVistos = useCallback(
+    (mostrados: readonly AsignadoAMi[]) => {
+      if (!vigilar || document.visibilityState !== "visible") return;
+      const ids = porMarcarVistos(mostrados, enviados.current);
+      if (!ids.length) return;
+      for (const id of ids) {
+        enviados.current.add(id);
+        porMandar.current.add(id);
+      }
+      if (reloj.current !== null) return;
+      reloj.current = window.setTimeout(() => {
+        reloj.current = null;
+        const paquete = [...porMandar.current];
+        porMandar.current.clear();
+        void marcarVistosAccion(paquete).then((ok) => {
+          if (!ok) for (const id of paquete) enviados.current.delete(id);
+        });
+      }, PAQUETE_VISTOS_MS);
+    },
+    [vigilar],
+  );
+  useEffect(
+    () => () => {
+      if (reloj.current !== null) window.clearTimeout(reloj.current);
+    },
+    [],
+  );
+  // El aviso de lo nuevo, en cuanto sale.
+  useEffect(() => {
+    if (s.aviso) marcarVistos(s.aviso);
+  }, [s.aviso, marcarVistos]);
+
   // Lo nuevo sin recargar: la señal en vivo del servicio (o el sondeo, sin canal).
   const sinInicial = !inicial;
   useEffect(() => {
@@ -191,8 +238,9 @@ export function ProveedorAsignados({
       registrarAbrir: (f) => {
         abridor.current = f;
       },
+      marcarVistos,
     }),
-    [s.lista, ahora],
+    [s.lista, ahora, marcarVistos],
   );
 
   const aviso = s.aviso;
@@ -241,13 +289,17 @@ export function FranjaAsignados({
   plegada?: boolean;
   className?: string;
 }) {
-  const { lista, ahora } = useAsignados();
+  const { lista, ahora, marcarVistos } = useAsignados();
   const [abierta, setAbierta] = useState(!plegada);
   const [todos, setTodos] = useState(false);
   const id = useId();
   const titulo = tituloFranja(lista);
-  if (!titulo) return null;
   const visibles = todos ? lista : lista.slice(0, VISIBLES);
+  // Lo que la franja abierta deja leer cuenta como visto (0602); plegada, solo el título, no.
+  useEffect(() => {
+    if (abierta) marcarVistos(todos ? lista : lista.slice(0, VISIBLES));
+  }, [abierta, todos, lista, marcarVistos]);
+  if (!titulo) return null;
   const resto = lista.length - visibles.length;
   return (
     <section

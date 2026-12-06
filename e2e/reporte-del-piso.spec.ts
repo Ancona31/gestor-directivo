@@ -186,6 +186,13 @@ test("el jefe imprime el reporte del piso: una hoja carta, las cifras del tabler
   expect(texto).toContain("de 2 camas · 100 % ocupadas"); // camas propias 2/2
   expect(texto).toContain("cama 202"); // graves: 1, con su cama
   expect(texto).toContain("Información directiva");
+  // Decisiones del 6 dic (0602): envío a otra unidad, voluntarias aparte, estancia promedio y las
+  // series (pendientes que se repiten).
+  expect(texto).toContain("Esperan envío a otra unidad");
+  expect(texto).not.toMatch(/[Ee]speran traslado/);
+  expect(texto).toContain("Voluntarias de ayer");
+  expect(texto).toMatch(/promedio: (\d+(\.\d)? días \(\d+ internados?\)|sin internados)/);
+  expect(plano).toContain("PENDIENTESQUESEREPITEN");
   expect(texto).toContain(p.j.jefe); // la firma
   expect(texto).not.toContain("Paciente Prueba"); // sin nombres
   for (const m of p.j.medicos) expect(texto).not.toContain(m);

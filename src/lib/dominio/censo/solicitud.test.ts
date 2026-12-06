@@ -69,8 +69,45 @@ describe("pendientes que pide el médico de base (0352)", () => {
       "x",
     ]);
     expect([...m.keys()]).toEqual(["p1"]);
-    expect(m.get("p1")).toEqual({ ...aTun, paraMi: true });
+    expect(m.get("p1")).toEqual({ ...aTun, paraMi: true, porMi: false, vistaHora: null });
     expect(asignacionesPorPendiente({}).size).toBe(0);
+  });
+
+  it("visto (0602): a quien asignó se le dice a qué hora lo vio el residente; a nadie más", () => {
+    const m = asignacionesPorPendiente([
+      {
+        pendiente_id: "p1",
+        asignada_a: { id: "r2", nombre: "Luis Felipe Tun Cauich", grado: "R2" },
+        asignada_por: { id: "m1", nombre: "Dra. Ana Cámara Ruiz" },
+        para_mi: false,
+        por_mi: true,
+        vista_hora: "14:32",
+      },
+      {
+        pendiente_id: "p2",
+        asignada_a: { id: "r2", nombre: "Luis Felipe Tun Cauich", grado: "R2" },
+        asignada_por: { id: "m1", nombre: "Dra. Ana Cámara Ruiz" },
+        por_mi: true,
+        vista_hora: "2026-12-06T14:32",
+      },
+    ]);
+    expect(m.get("p1")).toMatchObject({ porMi: true, vistaHora: "14:32" });
+    expect(m.get("p2")!.vistaHora).toBeNull();
+    expect(leyendaPendiente({ datos: pidio, asignacion: m.get("p1") })).toBe(
+      "Solicitado por Dra. Cámara · para R2 Tun · visto 14:32",
+    );
+    // Sin ver todavía: igual que antes.
+    expect(leyendaPendiente({ datos: pidio, asignacion: m.get("p2") })).toBe(
+      "Solicitado por Dra. Cámara · para R2 Tun",
+    );
+    // Los demás (otro residente, el jefe) no ven el «visto».
+    expect(leyendaPendiente({ datos: pidio, asignacion: { ...m.get("p1")!, porMi: false } })).toBe(
+      "Solicitado por Dra. Cámara · para R2 Tun",
+    );
+    // El residente mismo sigue leyendo «Para ti».
+    expect(leyendaPendiente({ datos: pidio, asignacion: { ...m.get("p1")!, paraMi: true } })).toBe(
+      "Para ti · lo pidió Dra. Cámara",
+    );
   });
 
   it("el censo junta la asignación con su pendiente y la pinta en el texto", () => {

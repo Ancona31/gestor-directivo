@@ -25,6 +25,9 @@ import {
   pasosEgreso,
   pendientesDelEgreso,
   TIPOS_EGRESO_INICIAL,
+  EGRESOS_PESE_AL_PRIORITARIO,
+  notaPrioritarioAlEgreso,
+  salePeseAlPrioritario,
   AHORA_EGRESO,
   diasDelEgreso,
   horaDelDia,
@@ -629,11 +632,31 @@ describe("prioritarios del jefe al egreso (0593; Ángel, 5 dic)", () => {
       { id: "p2", texto: "Curación" },
     ],
   };
-  it("la defunción no pregunta el prioritario (la base lo cierra sola); los demás egresos sí lo ven", () => {
+  it("defunción, alta voluntaria y traslado no preguntan el prioritario (la base lo cierra sola)", () => {
     expect(ids([...pendientesDelEgreso({ tipo: "defuncion" }, c)])).toEqual(["p2"]);
+    expect(ids([...pendientesDelEgreso({ tipo: "alta_voluntaria" }, c)])).toEqual(["p2"]);
+    expect(ids([...pendientesDelEgreso({ tipo: "traslado" }, c)])).toEqual(["p2"]);
     expect(ids([...pendientesDelEgreso({ tipo: "alta" }, c)])).toEqual(["p1", "p2"]);
     const plan = planEgreso({ tipo: "defuncion", hora: AHORA_EGRESO, pend: "no_aplican" }, c);
     expect(plan.pendientes).toBe("no_aplican");
+  });
+  it("con un prioritario solo se ofrecen defunción, traslado y alta voluntaria (Ángel, 6 dic)", () => {
+    const tipo = pasosEgreso({}, c, {}).find((p) => p.id === "tipo");
+    expect(tipo?.opciones?.map((o) => o.valor)).toEqual([
+      "defuncion",
+      "traslado",
+      "alta_voluntaria",
+    ]);
+    expect(tipo?.ayuda).toContain("no puede irse de alta ni pasar a otro servicio");
+    const sin = pasosEgreso({}, { ...c, pendientes: [{ id: "p2", texto: "Curación" }] }, {});
+    expect(sin.find((p) => p.id === "tipo")?.opciones?.map((o) => o.valor)).toContain("alta");
+    expect(EGRESOS_PESE_AL_PRIORITARIO.every((t) => salePeseAlPrioritario(t))).toBe(true);
+    expect(salePeseAlPrioritario("alta")).toBe(false);
+    expect(salePeseAlPrioritario("cambio_servicio")).toBe(false);
+    expect(salePeseAlPrioritario(null)).toBe(false);
+    expect(notaPrioritarioAlEgreso("alta_voluntaria")).toBe("no se completó (alta voluntaria)");
+    expect(notaPrioritarioAlEgreso("traslado")).toBe("no se completó (traslado a otra unidad)");
+    expect(notaPrioritarioAlEgreso("alta")).toBeNull();
   });
   it("defunción se abre ya elegida desde el aviso «No puede salir del censo»", () => {
     expect(TIPOS_EGRESO_INICIAL).toContain("defuncion");

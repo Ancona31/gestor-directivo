@@ -3,8 +3,8 @@
 --    urgencia sin registro (sin fila en cirugias), con o sin el pendiente en la llamada; la toma
 --    anterior a la salida de quirófano; lo que falta cuando el pendiente sigue abierto; tomar_tsh,
 --    actualizar_labs y labs_prequirurgicos; el pendiente que ya cerró otra persona.
--- 2. Con un prioritario del jefe activo no se sale del censo (alta, traslado, alta voluntaria,
---    cambio de servicio); defunción sí y lo limpia; retirar por error y anular también lo limpian y
+-- 2. Con un prioritario del jefe activo no se sale del censo por alta ni cambio de servicio (0602:
+--    alta voluntaria y traslado sí salen; los prueba 602); defunción sí y lo limpia; retirar por error y anular también lo limpian y
 --    «Devolver al censo» lo reabre; ningún egreso deja pendientes sin decidir; la banda no muestra
 --    egresados.
 -- 3. La unidad vecina no ve ni toca nada.
@@ -254,11 +254,10 @@ begin
   perform app.fn_prioridad_tomar(pg_temp.k('pr_b'));
   perform app.fn_prioridad_no_se_pudo(pg_temp.k('pr_b'), 'paciente_no_disponible');
 
-  -- a) Alta, traslado y alta voluntaria: rechazados aunque digan «ya no aplican»; nada se cierra.
+  -- a) Alta y cambio de servicio: rechazados aunque digan «ya no aplican»; nada se cierra (0602:
+  --    alta voluntaria y traslado salen, ver 602_decisiones_del_piso.sql).
   foreach c in array array[
     format($q$select app.fn_egresar_censo(%L, 'alta', 'propios_medios', p_pendientes => 'no_aplican')$q$, pg_temp.k('pa')),
-    format($q$select app.fn_egresar_censo(%L, 'traslado', 'propios_medios', p_pendientes => 'resueltos', p_destino => 'UMAE')$q$, pg_temp.k('pa')),
-    format($q$select app.fn_egresar_censo(%L, 'alta_voluntaria', 'propios_medios', p_pendientes => 'no_aplican')$q$, pg_temp.k('pa')),
     format($q$select app.fn_egresar_cambio_servicio(%L, 'Medicina interna', p_pendientes => 'no_aplican')$q$, pg_temp.k('pa'))] loop
     r := pg_temp.rechazo(c);
     assert r ->> 'estado' = 'P0001' and r ->> 'hint' = 'prioritario_abierto', r::text;

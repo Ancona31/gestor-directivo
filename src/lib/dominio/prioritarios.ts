@@ -471,13 +471,16 @@ export function estadoParaJefe(
 
 /**
  * «Hecho por R2 Ku en 42 min» / «Egresó sin resolverse». Con un prioritario abierto solo se sale
- * por defunción o retiro por error (0593), y ahí se cierra solo: se dice cuál.
+ * por defunción, alta voluntaria, traslado a otra unidad (0602) o retiro por error (0593), y ahí
+ * se cierra solo: se dice cuál.
  */
 export function textoCerrado(c: CerradoDelDia): string {
   if (c.estado === "cancelado") {
     if (!c.egreso) return "Se canceló sin resolverse";
     if (c.egresoTipo === "defuncion") return "Ya no aplica: falleció";
     if (c.egresoTipo === "registro_invalido") return "Ya no aplica: registro retirado";
+    if (c.egresoTipo === "alta_voluntaria") return "No se completó: alta voluntaria";
+    if (c.egresoTipo === "traslado") return "No se completó: traslado a otra unidad";
     return "Egresó sin resolverse";
   }
   const por = c.cerradoPor ? ` por ${corto(c.cerradoPor)}` : "";
