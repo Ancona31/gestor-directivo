@@ -79,6 +79,7 @@ import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
+import { MarcaReprogramar } from "@/componentes/censo/MarcaReprogramar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { TextoCama, type TamanosCama } from "@/componentes/censo/TextoCama";
 import type { PresentacionImpreso } from "./imprimir";
@@ -1444,6 +1445,7 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
           <span className="truncate font-semibold">{p.paciente.nombre}</span>
           {p.recienIngresado ? <MarcaRecienIngresado /> : null}
           <MarcaCadera p={p} dentroDeControl />
+          <MarcaReprogramar texto={p.sugerirReprogramar} dentroDeControl />
           <AlertasClinicasConBurbuja p={p} dentroDeControl />
         </span>
       }

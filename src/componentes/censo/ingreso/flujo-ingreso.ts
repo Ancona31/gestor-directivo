@@ -1599,9 +1599,10 @@ export function definicionProtocolo(f: FaltaProtocolo): DefinicionFlujo<DatosPro
 }
 
 /**
- * Qué le falta del protocolo a un paciente del censo, con los mismos criterios del semáforo:
+ * Lo que el embudo de «Completar protocolo» puede capturar, con los mismos criterios del semáforo:
  * Hb, TP y plaquetas siempre; glucosa del diabético; TSH del tiroideo; ECG, tele, VPO y VPA
- * mientras su pendiente siga abierto.
+ * mientras su pendiente siga abierto. NO decide si el protocolo está completo: eso lo dice la base
+ * (`protocolo` de la fila, app.protocolo_juicio, 0606; `protocoloCompleto`).
  */
 export function faltaDelProtocolo(fila: {
   labs: Partial<Record<ClaveLab, { valor: number } | null>>;
@@ -1609,12 +1610,18 @@ export function faltaDelProtocolo(fila: {
   pendientes: readonly { tipo: TipoPendiente }[];
   /** Requeridos con la toma vencida (app.vigencia_labs, 0155): faltan como si no estuvieran. */
   vencidos?: readonly string[];
+  /**
+   * Pedir una toma nueva aunque la haya (un valor fuera de rango o «Actualizar laboratorios»; el
+   * acceso directo `?labs=1`): todos los requeridos, más la TSH si la pide el protocolo.
+   */
+  forzarLabs?: boolean;
 }): FaltaProtocolo {
   const abiertos = new Set(fila.pendientes.map((p) => p.tipo));
-  const no = (k: ClaveLab) => !fila.labs[k] || (fila.vencidos ?? []).includes(k);
+  const no = (k: ClaveLab) => fila.forzarLabs || !fila.labs[k] || (fila.vencidos ?? []).includes(k);
   const labs: ClaveLab[] = (["hb", "tp", "plaquetas"] as const).filter(no);
   if (fila.comorbilidades.includes("diabetes") && no("glucosa")) labs.push("glucosa");
   if (fila.comorbilidades.includes("tiroides") && no("tsh")) labs.push("tsh");
+  else if (fila.forzarLabs && (abiertos.has("tomar_tsh") || fila.labs.tsh)) labs.push("tsh");
   return {
     labs,
     ecg: abiertos.has("ecg"),

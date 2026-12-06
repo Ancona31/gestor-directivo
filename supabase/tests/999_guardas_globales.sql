@@ -469,6 +469,8 @@ begin
     ('app.puede_no_aplica_de(public.pendientes, public.estancias, boolean, uuid, boolean)', '{authenticated}'),
     ('app.protocolo_vpa_abierta(uuid)', '{}'),
     ('app.protocolo_labs_abiertos(public.estancias)', '{authenticated,service_role}'),
+    ('app.protocolo_es_aviso(text)', '{authenticated,service_role}'),
+    ('app.protocolo_avisos(jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_detalle(public.estancias, jsonb, text[])', '{authenticated,service_role}'),
     ('app.protocolo_detenciones(public.estancias)', '{authenticated,service_role}'),
     ('app.protocolo_juicio(public.estancias, jsonb)', '{authenticated,service_role}'),

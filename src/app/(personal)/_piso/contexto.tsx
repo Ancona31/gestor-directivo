@@ -60,7 +60,14 @@ import { mostrarSigue } from "./barra-sigue";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar } from "@/lib/dominio/formatos";
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
-import { HojaAsignar, HojaCierre, HojaOtro, type PendienteDeHoja } from "./CicloPendiente";
+import {
+  HojaAsignar,
+  HojaCierre,
+  HojaOtro,
+  type PendienteDeHoja,
+  type QuitarDesdeHoja,
+} from "./CicloPendiente";
+import { ModalQuitar } from "./AnularPendiente";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
@@ -391,6 +398,41 @@ export function ProveedorPiso({
         ),
       ),
     [pacientes],
+  );
+  // «No aplica» o «Anular» desde la hoja del pendiente (0606): la hoja se cierra y se abre esta.
+  const abiertosPorId = useMemo(
+    () =>
+      new Map(
+        (pacientes ?? []).flatMap((p) =>
+          p.pendientes.map((x) => [x.id, { x, paciente: p.paciente.nombre }] as const),
+        ),
+      ),
+    [pacientes],
+  );
+  const [quitarAbierto, setQuitarAbierto] = useState<{
+    x: PendienteAbierto;
+    texto: string;
+    paciente: string;
+  } | null>(null);
+  const quitarDe = useCallback(
+    (
+      h: PendienteDeHoja | null | undefined,
+      cerrarHoja: () => void,
+    ): QuitarDesdeHoja | undefined => {
+      const r = h ? abiertosPorId.get(h.pendienteId) : undefined;
+      if (!r) return undefined;
+      const noAplica = !!r.x.puede_no_aplica;
+      const anular = !r.x.nace_solo && !!r.x.puede_anular;
+      if (!noAplica && !anular) return undefined;
+      return {
+        etiqueta: noAplica && anular ? "No aplica o anular…" : noAplica ? "No aplica…" : "Anular…",
+        alElegir: (p) => {
+          cerrarHoja();
+          setQuitarAbierto({ x: r.x, texto: p.texto, paciente: r.paciente });
+        },
+      };
+    },
+    [abiertosPorId],
   );
   const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
   const [hiloAbierto, setHiloAbierto] = useState<HiloAbierto | null>(null);
@@ -864,6 +906,7 @@ export function ProveedorPiso({
       <HojaCierre
         abierta={cierre}
         alCerrar={() => setCierre(null)}
+        quitar={quitarDe(cierre, () => setCierre(null))}
         alYaHecho={(r) => {
           setCierre(null);
           revisar(r);
@@ -946,6 +989,7 @@ export function ProveedorPiso({
       <HojaOtro
         abierta={otro}
         alCerrar={() => setOtro(null)}
+        quitar={quitarDe(otro, () => setOtro(null))}
         alYaHecho={(r) => {
           setOtro(null);
           revisar(r);
@@ -965,6 +1009,7 @@ export function ProveedorPiso({
         abierta={asignar?.p ?? null}
         esJefe={rolEfectivo === "jefe"}
         alCerrar={() => setAsignar(null)}
+        quitar={quitarDe(asignar?.p, () => setAsignar(null))}
         alYaHecho={(r) => {
           setAsignar(null);
           revisar(r);
@@ -998,6 +1043,14 @@ export function ProveedorPiso({
           if (de) resolver(p.pendienteId, p.texto, de, { comoResidente: true });
         }}
       />
+      {quitarAbierto ? (
+        <ModalQuitar
+          alCerrar={() => setQuitarAbierto(null)}
+          p={quitarAbierto.x}
+          texto={quitarAbierto.texto}
+          paciente={quitarAbierto.paciente}
+        />
+      ) : null}
       {labs ? (
         <CapturarLabs
           abierto

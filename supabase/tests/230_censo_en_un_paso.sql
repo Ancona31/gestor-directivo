@@ -686,6 +686,8 @@ begin
       else 'Ya no está en protocolo (' || replace(e.estado::text, '_', ' ') || ')' end;
   end if;
   for m in select * from jsonb_array_elements(pg_temp.semaforo_prequirurgico(e) -> 'motivos') loop
+    -- 0606: lo anormal avisa, no falta.
+    continue when app.protocolo_es_aviso(m ->> 'clave');
     motivos := motivos || (m ->> 'texto');
     vencidos := vencidos or m ->> 'clave' = 'labs_vencidos';
   end loop;

@@ -186,6 +186,7 @@ export function TipoDelPendiente({
   servicios,
   renglones,
   serie,
+  paciente,
   tipoSangreExpediente,
   deshabilitado,
 }: {
@@ -195,11 +196,13 @@ export function TipoDelPendiente({
   servicios: readonly string[];
   renglones: RenglonAbierto;
   serie: SerieParaTipos;
+  /** El paciente (0606): sin operar, la Hb posquirúrgica se ve apagada con «No está operado». */
+  paciente?: { operado?: boolean } | null;
   /** El del expediente: si lo hay, no se pregunta. */
   tipoSangreExpediente?: string | null;
   deshabilitado?: boolean;
 }) {
-  const lista = tiposDeLaLista(serie);
+  const lista = tiposDeLaLista(serie, paciente);
   const elegida = CATEGORIAS_ESCRITAS.find((c) => c.valor === valor.categoria)!;
   const noVa = lista.find((t) => t.valor === valor.categoria)?.noVa ?? null;
   const opciones: OpcionAjuste[] = lista.map((t) => ({

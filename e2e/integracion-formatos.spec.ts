@@ -24,6 +24,7 @@ import {
   idDe,
   ipDePrueba,
   motivoSinSupabase,
+  marcarOperado,
   psql,
   sembrarJefatura,
   type Jefatura,
@@ -84,6 +85,8 @@ async function escenario(nombre: string, otroPrioritario = false): Promise<Escen
     if (r.error) throw new Error(`pendiente: ${r.error.message}`);
     return (r.data as { id: string }).id;
   };
+  // Operado (0606): la Hb posquirúrgica solo nace en un operado.
+  marcarOperado(estanciaId);
   const pendienteId = await crear("hb_posquirurgica", "Biometría hemática y química sanguínea");
   const jefe = clienteAnonimo();
   const { error: e } = await jefe.auth.signInWithPassword({

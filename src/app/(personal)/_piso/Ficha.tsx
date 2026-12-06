@@ -1,5 +1,6 @@
 "use client";
 
+import { BurbujaReprogramar } from "@/componentes/censo/MarcaReprogramar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
@@ -372,7 +373,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
     const lineaCiclo =
       x.tipo === "programar_cirugia" && p.programar
-        ? lineaProgramar(p.programar, abiertaEn)
+        ? lineaProgramar(p.programar, abiertaEn, p.avisosProtocolo)
         : (lineaDelHilo(x.hilo) ?? lineaDelTiempo(x));
     return (
       <FilaLista
@@ -397,10 +398,12 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                       : `Resolver: ${texto}`
         }
         extremo={
-          // Anular es para lo agregado a mano por error; lo que nace solo se cierra con su
-          // decisión ("No aplica", "Sin protocolo"). Sin ruido de ⋯ en el protocolo.
+          // «⋯» (0606): anular lo escrito a mano por error; «No aplica» con motivo lo que nació
+          // por regla (cualquiera que completa) o lo escrito (quien lo escribió o el jefe).
           // El jefe además lo marca como prioritario (0380) con la bandera.
-          (x.puede_anular && !x.nace_solo) || (piso.esJefe && !x.prioritario) ? (
+          (x.puede_anular && !x.nace_solo) ||
+          x.puede_no_aplica ||
+          (piso.esJefe && !x.prioritario) ? (
             <span className="flex items-center gap-0.5">
               {piso.esJefe && !x.prioritario ? (
                 <button
@@ -414,7 +417,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                   <Icono nombre="bandera" tamano={17} grosor={2.2} />
                 </button>
               ) : null}
-              {x.puede_anular && !x.nace_solo ? (
+              {(x.puede_anular && !x.nace_solo) || x.puede_no_aplica ? (
                 <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
               ) : null}
             </span>
@@ -665,6 +668,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               : ""}
           </span>
         </p>
+        {/* Programado al que le salió algo serio: sigue programado; la burbuja se cierra (0606). */}
+        <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
         {p.grave ? (
           <p className="flex items-center gap-1.5 text-subencabezado font-semibold text-rojo-texto">
             <Icono nombre="atencion" tamano={15} grosor={2.4} />
@@ -862,6 +867,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                       tipo: "crear",
                       estanciaId: p.estancia_id,
                       p,
+                      operado: p.operado,
                     })
                 : undefined
             }
@@ -1587,7 +1593,7 @@ export function AgregarPendiente({
   };
   // El tipo elegido no se puede pedir con «Se repite» (la serie no lo admite). Varios abiertos del
   // mismo tipo sí valen (q1).
-  const noVa = porQueNoSePide(escrito.categoria, serieTipos);
+  const noVa = porQueNoSePide(escrito.categoria, serieTipos, p);
   const porBoton = noVa ? null : pedidoEscrito(texto, escrito, !tipoSangreExpediente);
   function guardar() {
     if (porBoton) enviar(porBoton);
@@ -1647,6 +1653,7 @@ export function AgregarPendiente({
             servicios={servicios}
             renglones={renglones}
             serie={serieTipos}
+            paciente={p}
             tipoSangreExpediente={tipoSangreExpediente}
             deshabilitado={ocupado}
           />
@@ -1934,13 +1941,20 @@ function programarLeFalta(p: PacienteDelCenso): boolean {
 function lineaProgramar(
   programar: NonNullable<PacienteDelCenso["programar"]>,
   ahora: Date,
+  avisos: readonly string[] = [],
 ): string {
   const { condicion, falta } = estadoProgramar(programar);
+  // Lo anormal avisa, no bloquea (Ángel, 6 dic): se dice con su número, también si le falta algo.
+  const conAvisos = avisos.length ? `Con avisos: ${avisos.join(", ")}` : null;
   if (condicion === "le_falta")
-    return ["Completar protocolo", falta.length ? `Falta: ${falta.join(", ")}` : null]
+    return ["Completar protocolo", falta.length ? `Falta: ${falta.join(", ")}` : null, conAvisos]
       .filter(Boolean)
       .join(" · ");
-  return ["Listo para programar", ...leyendasDeListo(programar, ahora.toISOString())].join(" · ");
+  return [
+    "Listo para programar",
+    ...leyendasDeListo(programar, ahora.toISOString()),
+    ...(conAvisos ? [conAvisos] : []),
+  ].join(" · ");
 }
 
 /**

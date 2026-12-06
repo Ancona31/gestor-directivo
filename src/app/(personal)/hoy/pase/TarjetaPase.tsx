@@ -13,6 +13,7 @@
  * encima de «Lo último» (4 dic). Si en una pantalla baja no cabe todo, la tarjeta se desplaza por
  * dentro; «＋ Pendiente» y «Visto» siguen fijos abajo y la barra, los filtros y la tira, arriba.
  */
+import { BurbujaReprogramar } from "@/componentes/censo/MarcaReprogramar";
 import { useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
@@ -474,6 +475,7 @@ export function TarjetaPase({
         <>
           <div className="xl:col-span-2">{cabeza}</div>
           <div className="flex min-w-0 flex-col gap-2.5">
+            <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
             {chips}
             {diagnostico}
             {sigueIgual}
@@ -489,6 +491,7 @@ export function TarjetaPase({
       ) : (
         <>
           {cabeza}
+          <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
           {chips}
           {diagnostico}
           {sigueIgual}

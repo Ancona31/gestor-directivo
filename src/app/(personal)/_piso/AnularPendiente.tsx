@@ -1,16 +1,18 @@
 "use client";
 
 /**
- * Quitar un pendiente agregado por error = ANULAR, no borrar (docs/decisiones/
- * 2026-11-30-historial-de-pendientes.md, última sección; 0141). Motivo obligatorio de un toque
- * ("Repetido", "Paciente equivocado", "No se pidió") u "Otro" con texto corto; la base guarda
- * quién y cuándo y lo deja en la auditoría.
+ * Quitar un pendiente = ANULAR o «NO APLICA», nunca borrar (docs/decisiones/
+ * 2026-11-30-historial-de-pendientes.md, última sección; 0141, 0606). Motivo obligatorio de un toque
+ * u «Otro» con texto corto; la base guarda quién, cuándo y por qué, y lo deja en la auditoría.
  *
- * Misma mecánica y textos que los demás "deshacer con plazo" de la app (Anular ingreso): quien lo
- * agregó lo ve durante sus primeros 10 minutos con el tiempo dicho en palabras ("quedan 8
- * minutos") y, pasado el plazo, la opción desaparece; el jefe (titular o suplente vigente) puede
- * siempre. Los que nacen solos (protocolo, Rx de control, Hb posquirúrgica…) no los anula el
- * personal: la base no lo deja y aquí no se ofrece. Tras anular, el aviso trae "Deshacer".
+ * Según el ORIGEN real del pendiente (0606), no según su tipo:
+ * - Escrito a mano (`nace_solo` falso): ANULAR, para lo que se agregó por error. Quien lo escribió lo
+ *   ve sus primeros 10 minutos con el tiempo dicho en palabras («quedan 8 minutos»); el jefe
+ *   (titular o suplente vigente), siempre.
+ * - Nacido por una regla, una cadena o un flujo (protocolo, Rx de control, Hb posquirúrgica…):
+ *   «NO APLICA» con motivo, de cualquiera del servicio que completa pendientes (`puede_no_aplica`).
+ *   No se anula: no es un error de captura, es que a este paciente no le toca.
+ * Tras cualquiera de los dos, el aviso trae «Deshacer».
  */
 import { useState, useTransition } from "react";
 import { Aviso, Boton, Campo, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
@@ -23,6 +25,7 @@ import {
 } from "@/lib/dominio/censo";
 import { tiempoRestanteEnPalabras, useAhora } from "@/componentes/censo/ingreso/AnularIngreso";
 import { anularPendienteAccion, deshacerPendienteAccion } from "./acciones";
+import { noAplicaPendienteAccion } from "./acciones-ciclo";
 import { usePiso } from "./contexto";
 import { textoEnProceso } from "./piezas";
 
@@ -36,7 +39,30 @@ export function anulableAhora(
   return ahora !== null && Date.parse(p.anulable_hasta) > ahora;
 }
 
-/** Botón discreto (⋯) a la derecha del renglón abierto; solo si se puede anular. */
+/** Motivos de un toque de «No aplica» (0606); «Otro» pide el texto. */
+export const MOTIVOS_NO_APLICA = [
+  "No lo necesita",
+  "Ya se hizo antes",
+  "Lo resolvió otro servicio",
+] as const;
+
+/** ¿Se ofrece anular este pendiente ahora? Solo lo escrito a mano (0606). */
+export function anularOfrecido(
+  p: Pick<PendienteAbierto, "puede_anular" | "anulable_hasta" | "nace_solo">,
+  ahora: number | null,
+): boolean {
+  return !p.nace_solo && anulableAhora(p, ahora);
+}
+
+/** ¿Hay algo que ofrecer en «⋯»? Anular (escrito a mano) o «No aplica». */
+export function tieneOpciones(
+  p: Pick<PendienteAbierto, "puede_anular" | "anulable_hasta" | "nace_solo" | "puede_no_aplica">,
+  ahora: number | null,
+): boolean {
+  return anularOfrecido(p, ahora) || !!p.puede_no_aplica;
+}
+
+/** Botón discreto (⋯) a la derecha del renglón abierto; solo si hay algo que ofrecer. */
 export function OpcionesPendiente({
   p,
   texto,
@@ -48,7 +74,7 @@ export function OpcionesPendiente({
 }) {
   const ahora = useAhora();
   const [abierto, setAbierto] = useState(false);
-  if (!anulableAhora(p, ahora)) return null;
+  if (!tieneOpciones(p, ahora)) return null;
   return (
     <>
       <button
@@ -72,6 +98,31 @@ export function OpcionesPendiente({
   );
 }
 
+/** La hoja de quitar abierta desde otra hoja (0606: «No aplica…» o «Anular…»), con su reloj. */
+export function ModalQuitar({
+  alCerrar,
+  p,
+  texto,
+  paciente,
+}: {
+  alCerrar: () => void;
+  p: PendienteAbierto;
+  texto: string;
+  paciente: string;
+}) {
+  const ahora = useAhora();
+  return (
+    <ModalAnular
+      abierto
+      alCerrar={alCerrar}
+      p={p}
+      texto={texto}
+      paciente={paciente}
+      ahora={ahora}
+    />
+  );
+}
+
 function ModalAnular({
   abierto,
   alCerrar,
@@ -88,7 +139,11 @@ function ModalAnular({
   ahora: number | null;
 }) {
   const piso = usePiso();
-  const [paso, setPaso] = useState<"detalle" | "motivo" | "otro">("detalle");
+  const [paso, setPaso] = useState<"detalle" | "motivo" | "otro" | "no_aplica" | "no_aplica_otro">(
+    "detalle",
+  );
+  const puedeAnular = anularOfrecido(p, ahora);
+  const puedeNoAplica = !!p.puede_no_aplica;
   const [detalle, setDetalle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
@@ -140,24 +195,91 @@ function ModalAnular({
     });
   }
 
+  function noAplica(motivo: string) {
+    setError(null);
+    iniciar(async () => {
+      const r = await noAplicaPendienteAccion(p.id, motivo);
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      cerrar();
+      piso.avisar({
+        enPagina: true,
+        titulo: "No aplica",
+        mensaje: texto,
+        icono: "cheque",
+        tono: "acento",
+        accion: {
+          etiqueta: "Deshacer",
+          alElegir: () =>
+            void deshacerPendienteAccion(p.id).then((d) => {
+              if (piso.revisar(d))
+                piso.avisar({
+                  titulo: "Se deshizo",
+                  mensaje: texto,
+                  icono: "deshacer",
+                  tono: "acento",
+                });
+            }),
+        },
+      });
+    });
+  }
+
+  const titulo =
+    paso === "detalle"
+      ? texto
+      : paso === "no_aplica" || paso === "no_aplica_otro"
+        ? "¿Por qué no aplica?"
+        : "¿Por qué se anula?";
+
   return (
     <Modal
       abierto={abierto}
       alCerrar={cerrar}
-      titulo={paso === "detalle" ? texto : "¿Por qué se anula?"}
+      titulo={titulo}
       descripcion={paso === "detalle" ? paciente : `${texto} · ${paciente}`}
       tamano="chico"
       cerrarConVelo={!detalle}
       acciones={
         paso === "detalle" ? (
-          <Boton
-            variante="peligro-tintado"
-            ancho="completo"
-            onClick={() => setPaso("motivo")}
-            data-anular-pendiente=""
-          >
-            {restante ? `Anular pendiente · ${restante}` : "Anular pendiente"}
-          </Boton>
+          <>
+            {puedeNoAplica ? (
+              <Boton
+                variante="gris"
+                ancho="completo"
+                onClick={() => setPaso("no_aplica")}
+                data-no-aplica-pendiente=""
+              >
+                No aplica
+              </Boton>
+            ) : null}
+            {puedeAnular ? (
+              <Boton
+                variante="peligro-tintado"
+                ancho="completo"
+                onClick={() => setPaso("motivo")}
+                data-anular-pendiente=""
+              >
+                {restante ? `Anular pendiente · ${restante}` : "Anular pendiente"}
+              </Boton>
+            ) : null}
+          </>
+        ) : paso === "no_aplica_otro" ? (
+          <>
+            <Boton
+              onClick={() => noAplica(detalle)}
+              cargando={ocupado}
+              textoCargando="Guardando…"
+              disabled={!detalle.trim()}
+            >
+              No aplica
+            </Boton>
+            <Boton variante="gris" onClick={() => setPaso("no_aplica")}>
+              Atrás
+            </Boton>
+          </>
         ) : paso === "otro" ? (
           <>
             <Boton
@@ -191,9 +313,27 @@ function ModalAnular({
         ) : null}
         {paso === "detalle" ? (
           <p className="px-1 text-pie text-texto-secundario">
-            Anular es para lo que se agregó por error: no se borra, queda en el historial con el
-            motivo y quién lo anuló.
+            {puedeNoAplica && puedeAnular
+              ? "«No aplica» es para lo que a este paciente no le toca; anular, para lo que se agregó por error. Ninguno se borra: queda en el historial con el motivo y quién fue."
+              : !puedeNoAplica && !puedeAnular
+                ? "Ya pasó el plazo para anularlo: pídeselo al jefe."
+                : puedeNoAplica
+                  ? "«No aplica» es para lo que a este paciente no le toca: no se borra, queda en el historial con el motivo y quién lo marcó."
+                  : "Anular es para lo que se agregó por error: no se borra, queda en el historial con el motivo y quién lo anuló."}
           </p>
+        ) : null}
+        {paso === "no_aplica" ? (
+          <Lista>
+            {MOTIVOS_NO_APLICA.map((m) => (
+              <FilaLista key={m} titulo={m} deshabilitada={ocupado} onClick={() => noAplica(m)} />
+            ))}
+            <FilaLista
+              titulo="Otro"
+              chevron
+              deshabilitada={ocupado}
+              onClick={() => setPaso("no_aplica_otro")}
+            />
+          </Lista>
         ) : null}
         {paso === "motivo" ? (
           <Lista>
@@ -208,7 +348,7 @@ function ModalAnular({
             ))}
           </Lista>
         ) : null}
-        {paso === "otro" ? (
+        {paso === "otro" || paso === "no_aplica_otro" ? (
           <Campo
             etiqueta="Motivo"
             placeholder="Ej. Lo pidió otro servicio"

@@ -260,7 +260,7 @@ function HojaNoSePudo({
             Avisar al jefe
           </Boton>
           <Boton variante="gris" onClick={alCerrar}>
-            Cancelar
+            Cerrar
           </Boton>
         </>
       }

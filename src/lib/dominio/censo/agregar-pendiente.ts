@@ -5,12 +5,17 @@
  *  - Ya no hay rápidos: se escribe el pendiente y se elige su «Tipo» de la lista completa
  *    (`CATEGORIAS_ESCRITAS`). Cada tipo se ofrece siempre; si no se puede pedir, se ve apagado con
  *    el porqué (`porQueNoSePide`): con «Se repite», la serie no lo admite.
+ *  - La Hb posquirúrgica solo en un operado (0606): sin cirugía realizada ni ingreso posquirúrgico,
+ *    apagada con «No está operado» (la base tampoco la deja nacer).
  *  - Varios abiertos del mismo tipo para el mismo paciente valen (q1, Ángel 6-dic: «tiene que haber
  *    varios… ese más bien es un defecto»): una segunda curación o transfusión no se apaga.
  *  - La lista de «Para»: primero la guardia de ahora; los demás tras «Otros residentes · N».
  */
 import { CATEGORIAS_ESCRITAS, type CategoriaEscrita } from "./pedido";
 import type { TipoPendiente } from "./tipos";
+
+/** Por qué la Hb posquirúrgica no se pide (0606; la base dice lo mismo con el código no_operado). */
+export const NO_OPERADO = "No está operado";
 
 /** Lo que la serie nueva deja pedir («Se repite»): encendida y qué tipos admite. */
 export interface SerieParaTipos {
@@ -24,9 +29,15 @@ export interface SerieParaTipos {
  * Por qué un tipo de la lista no se puede pedir ahora; null si sí. Lo que ya tiene abierto el
  * paciente no cuenta (q1): puede llevar varios del mismo tipo, cada uno con su texto.
  */
-export function porQueNoSePide(categoria: CategoriaEscrita, serie: SerieParaTipos): string | null {
+export function porQueNoSePide(
+  categoria: CategoriaEscrita,
+  serie: SerieParaTipos,
+  /** El paciente: `operado` falso apaga la Hb posquirúrgica. Sin saberlo, no se apaga. */
+  paciente?: { operado?: boolean } | null,
+): string | null {
   const c = CATEGORIAS_ESCRITAS.find((x) => x.valor === categoria);
   if (!c) return "No existe";
+  if (c.tipo === "hb_posquirurgica" && paciente?.operado === false) return NO_OPERADO;
   if (serie.activa && !serie.admite(c.tipo))
     return serie.exigeFoto ? "No pide foto en cada vuelta" : "No se repite";
   return null;
@@ -35,12 +46,13 @@ export function porQueNoSePide(categoria: CategoriaEscrita, serie: SerieParaTipo
 /** La lista de «Tipo» con lo que no se puede pedir ahora y por qué. */
 export function tiposDeLaLista(
   serie: SerieParaTipos,
+  paciente?: { operado?: boolean } | null,
 ): { valor: CategoriaEscrita; titulo: string; tipo: TipoPendiente; noVa: string | null }[] {
   return CATEGORIAS_ESCRITAS.map((c) => ({
     valor: c.valor,
     titulo: c.titulo,
     tipo: c.tipo,
-    noVa: porQueNoSePide(c.valor, serie),
+    noVa: porQueNoSePide(c.valor, serie, paciente),
   }));
 }
 

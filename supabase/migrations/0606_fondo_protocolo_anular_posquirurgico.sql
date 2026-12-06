@@ -16,6 +16,11 @@
 --      detiene al «Programar» abierto (piel o infección, otro); listo = sin motivos. Sin protocolo
 --      (requiere_protocolo = false) el estado sigue la regla de antes (semáforo verde): ese
 --      paciente no tiene «Programar» y su estado lo fija «Sin protocolo» (en evolución, a mano).
+--    · FALTA y AVISO (Ángel, 6 dic: «los labs alterados avisan, no bloquean»): Hb baja, TP
+--      prolongado, plaquetas bajas, glucosa no operable y TSH elevada, baja o crítica son AVISO
+--      (app.protocolo_avisos; el juicio los trae en `avisos`) y no impiden «Listo para programar»
+--      ni «Programar». Lo que falta (no hecho, vencido, por recabar), VPO/VPA «no apto», «grave»
+--      y las detenciones de «Programar» siguen bloqueando.
 --    · app.estado_derivado usa el juez: «Listo para programar» ⇔ «Programar» abierto y listo.
 --    · app.recalcular_estado sincroniza «Programar» ANTES de derivar el estado (para que lo vea) y
 --      app.fn_cambiar_estado termina recalculando (antes dejaba el estado sin sincronizar).
@@ -191,7 +196,34 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
                 order by 1)
 $$;
 
--- LA lista de motivos (sin lo que detiene a «Programar»). Mismos textos y orden que protocolo_de.
+-- «Laboratorios alterados avisan, no bloquean» (Ángel, 6 dic: «está bien que avise que los labs
+-- están alterados pero eso no debe bloquear la programación si es que ya tiene el protocolo
+-- completo, ya será decisión del servicio si pasa así o no»). Dos conceptos: FALTA (bloquea) y
+-- AVISO (no bloquea). Y después: «deberá de ser solo aviso, de que tienen el protocolo completo
+-- pero con analíticas anormales»: TODA analítica anormal es aviso (Hb, TP, plaquetas, glucosa no
+-- operable, TSH elevada, baja o crítica), con su nivel para el color: «están alterados, no quiere
+-- decir que no existan». Sigue siendo FALTA (camino normal detenido, «como ahora»): lo que no está
+-- (laboratorio, vigencia, estudio, valoración, pendiente abierto del protocolo), la VPO/VPA «no apto»
+-- («se puede detener de manera definitiva») y «grave» (como hoy; confirmación pendiente del jefe), y
+-- lo que detiene a «Programar». Mover un motivo de lado = cambiar ESTA lista (y su espejo
+-- AVISOS_DEL_PROTOCOLO en src/lib/dominio/censo/motivos-protocolo.ts) con su prueba.
+create or replace function app.protocolo_es_aviso(p_clave text) returns boolean
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(p_clave in ('hb_baja', 'tp_prolongado', 'plaquetas_bajas', 'glucosa_alta',
+                              'tsh_elevada', 'tsh_baja', 'tsh_critica'), false)
+$$;
+
+-- Los avisos del semáforo (no bloquean): {clave, nivel, texto}, en su orden.
+create or replace function app.protocolo_avisos(p_semaforo jsonb) returns jsonb
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object('clave', m ->> 'clave', 'nivel', m ->> 'nivel',
+                                               'texto', m ->> 'texto') order by o), '[]'::jsonb)
+    from jsonb_array_elements(coalesce(p_semaforo -> 'motivos', '[]'::jsonb)) with ordinality x (m, o)
+   where app.protocolo_es_aviso(m ->> 'clave')
+$$;
+
+-- LA lista de lo que FALTA (sin lo que detiene a «Programar» ni los avisos). Mismos textos y orden
+-- que protocolo_de.
 create or replace function app.protocolo_detalle(e public.estancias, p_semaforo jsonb, p_labs_abiertos text[])
 returns jsonb
 language plpgsql stable set search_path = pg_catalog, public, pg_temp as $$
@@ -212,6 +244,8 @@ begin
       else 'Ya no está en protocolo (' || replace(e.estado::text, '_', ' ') || ')' end);
   end if;
   for m in select * from jsonb_array_elements(p_semaforo -> 'motivos') loop
+    -- Una analítica presente pero fuera de rango avisa, no falta (Ángel, 6 dic).
+    continue when app.protocolo_es_aviso(m ->> 'clave');
     d := d || jsonb_build_object('clave', m ->> 'clave', 'nivel', m ->> 'nivel', 'texto', m ->> 'texto');
     vencidos := vencidos or m ->> 'clave' = 'labs_vencidos';
   end loop;
@@ -269,21 +303,28 @@ begin
   if e.requiere_protocolo is false then
     -- Sin protocolo: no hay «Programar»; el estado lo fija «Sin protocolo» (en evolución, a mano).
     -- Si algo lo dejó en recién ingresado o listo, manda el semáforo, como antes.
-    return jsonb_build_object('listo', coalesce(p_semaforo ->> 'color', '') = 'verde',
+    -- Si algo lo dejó en recién ingresado o listo, manda el semáforo sin sus avisos, como antes.
+    return jsonb_build_object('listo', not exists (
+                                select from jsonb_array_elements(coalesce(p_semaforo -> 'motivos', '[]'::jsonb)) m
+                                 where not app.protocolo_es_aviso(m ->> 'clave')),
                               'requiere', false,
-                              'motivos', app.protocolo_detalle(e, p_semaforo, '{}'));
+                              'motivos', app.protocolo_detalle(e, p_semaforo, '{}'),
+                              'avisos', app.protocolo_avisos(p_semaforo));
   end if;
   d := app.protocolo_detalle(e, p_semaforo, app.protocolo_labs_abiertos(e)) || app.protocolo_detenciones(e);
-  return jsonb_build_object('listo', jsonb_array_length(d) = 0, 'requiere', true, 'motivos', d);
+  return jsonb_build_object('listo', jsonb_array_length(d) = 0, 'requiere', true, 'motivos', d,
+                            'avisos', app.protocolo_avisos(p_semaforo));
 end $$;
 comment on function app.protocolo_juicio(public.estancias, jsonb) is
-  'El juez del protocolo (0606): listo ⇔ sin motivos (semáforo, laboratorios por recabar, lo que detiene a «Programar»). Lo usan el estado y la lectura del censo.';
+  'El juez del protocolo (0606): listo ⇔ sin motivos que falten (semáforo sin sus avisos, laboratorios por recabar, lo que detiene a «Programar»). Las analíticas fuera de rango van en avisos: no bloquean. Lo usan el estado y la lectura del censo.';
 
 do $$
 declare
   f text;
 begin
   foreach f in array array['app.protocolo_labs_abiertos(public.estancias)',
+                           'app.protocolo_es_aviso(text)',
+                           'app.protocolo_avisos(jsonb)',
                            'app.protocolo_detalle(public.estancias, jsonb, text[])',
                            'app.protocolo_detenciones(public.estancias)',
                            'app.protocolo_juicio(public.estancias, jsonb)'] loop

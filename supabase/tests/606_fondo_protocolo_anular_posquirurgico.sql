@@ -1,6 +1,8 @@
 -- Pruebas de 0606 (r1; fallas de fondo del 6 dic): invariantes que impiden que vuelvan.
 --  A. Un solo juez del protocolo: para cada motivo por separado, estado guardado = derivado y
---     «Listo para programar» ⇔ «Programar» abierto y listo ⇔ el juicio sin motivos. La VPA cerrada
+--     «Listo para programar» ⇔ «Programar» abierto y listo ⇔ el juicio sin motivos. Un laboratorio
+--     presente pero fuera de rango es AVISO (no bloquea; Ángel, 6 dic); lo que falta, VPO/VPA «no apto»,
+--     «grave» y lo que detiene a «Programar» son FALTA. La VPA cerrada
 --     sin capturar se reabre (falta VPA ⇒ siempre hay una VPA que capturar).
 --  B. Anular y «No aplica» según el origen real: quien escribió cada uno de los 10 tipos lo anula en
 --     10 min; el jefe siempre; lo nacido por regla, «No aplica» con motivo de cualquiera (queda
@@ -68,6 +70,14 @@ language sql as $$
                       jsonb_array_elements(app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos') m
                 where e.id = est)
 $$;
+-- Claves de los avisos (no bloquean) de una estancia.
+create or replace function pg_temp.avisos(est uuid) returns text[]
+language sql as $$
+  select array(select m ->> 'clave'
+                 from public.estancias e,
+                      jsonb_array_elements(app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'avisos') m
+                where e.id = est)
+$$;
 -- Envejece un pendiente (como si llevara ese tiempo): solo el dueño, disparador apagado.
 create or replace function pg_temp.envejecer(pendiente uuid, hace interval) returns void
 language plpgsql as $$
@@ -104,6 +114,10 @@ begin
     assert (e.estado = 'listo_para_programar')
            = (prog.id is not null and coalesce(prog.datos ->> 'condicion', 'listo') = 'listo'),
            format('estado %s, «Programar» %s', e.estado, prog.datos);
+    -- (5) Falta y aviso no se mezclan: un aviso nunca bloquea, una falta nunca es aviso.
+    assert not exists (select from jsonb_array_elements(j -> 'motivos') m where app.protocolo_es_aviso(m ->> 'clave'))
+       and not exists (select from jsonb_array_elements(j -> 'avisos') m where not app.protocolo_es_aviso(m ->> 'clave')),
+           j::text;
     -- (4) «Falta VPA» siempre tiene su VPA abierta que capturar.
     assert not (j -> 'motivos' @> '[{"clave": "falta_vpa"}]')
            or exists (select from public.pendientes p where p.estancia_id = e.id and p.tipo = 'vpa' and p.estado = 'abierto'),
@@ -224,13 +238,25 @@ declare
   e public.estancias;
 begin
   assert pg_temp.invariantes('00000000-0000-0000-0000-0000000606b1') >= 14;
-  for c in select * from (values ('grave', 'grave'), ('hb', 'hb_baja'), ('tp', 'tp_prolongado'),
-                                 ('plt', 'plaquetas_bajas'), ('glu', 'glucosa_alta'), ('tsh_c', 'tsh_critica'),
-                                 ('tsh_e', 'tsh_elevada'), ('tsh_b', 'tsh_baja'), ('vpa_no', 'vpa_no_apto'),
-                                 ('vpa_na', 'falta_vpa'), ('act', 'actualizar_labs'), ('piel', 'detencion')) x (n, clave) loop
+  -- Cada FALTA sola: no listo, con su clave.
+  for c in select * from (values ('grave', 'grave'), ('vpa_no', 'vpa_no_apto'), ('vpa_na', 'falta_vpa'),
+                                 ('act', 'actualizar_labs'),
+                                 ('piel', 'detencion')) x (n, clave) loop
     assert pg_temp.claves(pg_temp.k(c.n)) = array[c.clave], c.n || ': ' || pg_temp.claves(pg_temp.k(c.n))::text;
     select * into e from public.estancias where id = pg_temp.k(c.n);
     assert e.estado = 'recien_ingresado', c.n || ' ' || e.estado;
+  end loop;
+  -- Cada AVISO solo (Ángel, 6 dic: «solo aviso, de que tienen el protocolo completo pero con
+  -- analíticas anormales»; «están alterados, no quiere decir que no existan»): listo, con su aviso.
+  for c in select * from (values ('hb', 'hb_baja'), ('tp', 'tp_prolongado'), ('plt', 'plaquetas_bajas'),
+                                 ('glu', 'glucosa_alta'), ('tsh_c', 'tsh_critica'),
+                                 ('tsh_e', 'tsh_elevada'), ('tsh_b', 'tsh_baja')) x (n, clave) loop
+    assert pg_temp.claves(pg_temp.k(c.n)) = '{}', c.n || ': ' || pg_temp.claves(pg_temp.k(c.n))::text;
+    assert pg_temp.avisos(pg_temp.k(c.n)) = array[c.clave], c.n || ': ' || pg_temp.avisos(pg_temp.k(c.n))::text;
+    select * into e from public.estancias where id = pg_temp.k(c.n);
+    assert e.estado = 'listo_para_programar', c.n || ' ' || e.estado;
+    assert exists (select from public.pendientes p where p.estancia_id = e.id and p.tipo = 'programar_cirugia'
+                      and p.estado = 'abierto' and coalesce(p.datos ->> 'condicion', 'listo') = 'listo'), c.n;
   end loop;
   assert (select estado from public.estancias where id = pg_temp.k('listo')) = 'listo_para_programar';
   assert pg_temp.claves(pg_temp.k('listo')) = '{}';
@@ -243,8 +269,18 @@ begin
   assert (select estado = 'en_evolucion' and estado_manual from public.estancias where id = pg_temp.k('manual'));
   -- La lectura del censo trae el juicio (con claves) y «operado».
   assert (select (app.censo_fila(x) #>> '{protocolo,listo}')::boolean from public.estancias x where x.id = pg_temp.k('listo'));
-  assert (select app.censo_fila(x) #> '{protocolo,motivos,0,clave}' = '"hb_baja"' from public.estancias x
+  assert (select app.censo_fila(x) #> '{protocolo,avisos,0,clave}' = '"hb_baja"'
+                 and (app.censo_fila(x) #>> '{protocolo,listo}')::boolean from public.estancias x
            where x.id = pg_temp.k('hb'));
+  -- La glucosa no operable avisa en rojo (su nivel), sin bloquear.
+  assert (select app.censo_fila(x) #> '{protocolo,avisos,0}' @> '{"clave": "glucosa_alta", "nivel": "rojo"}'
+                 and (app.censo_fila(x) #>> '{protocolo,listo}')::boolean
+            from public.estancias x where x.id = pg_temp.k('glu'));
+  -- La lista de avisos es UNA (app.protocolo_es_aviso): solo las analíticas fuera de rango.
+  assert (select array_agg(cl order by cl) from unnest(array['hb_baja', 'tp_prolongado', 'plaquetas_bajas',
+            'glucosa_alta', 'tsh_elevada', 'tsh_baja', 'tsh_critica', 'grave', 'vpo_no_apto', 'vpa_no_apto',
+            'falta_vpa', 'falta_hb', 'labs_vencidos', 'detencion']) cl where app.protocolo_es_aviso(cl))
+         = '{glucosa_alta,hb_baja,plaquetas_bajas,tp_prolongado,tsh_baja,tsh_critica,tsh_elevada}';
   assert (select not (app.censo_fila(x) ->> 'operado')::boolean from public.estancias x where x.id = pg_temp.k('hb'));
 end $$;
 
@@ -271,6 +307,30 @@ begin
     assert (select estado from public.estancias where id = pg_temp.k(n)) = 'listo_para_programar',
       n || ': ' || pg_temp.claves(pg_temp.k(n))::text;
   end loop;
+end $$;
+
+-- «Programado» es un hecho (Ángel, 6 dic): ningún laboratorio, valoración o «grave» lo regresa.
+-- (El hecho lo pone Quirófano, que no existe aún: aquí se fija como dueño.)
+update public.estancias set estado = 'programado', estado_manual = false where id = pg_temp.k('hb');
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000606d1');
+do $$
+begin
+  perform app.fn_capturar_laboratorios(pg_temp.k('hb'), 7.9, null, 90000, 300, null, now() - interval '5 minutes',
+                                       'prequirurgico', null, gen_random_uuid());
+  perform app.fn_marcar_grave(pg_temp.k('hb'), true, 'Choque');
+  perform app.fn_capturar_valoracion(pg_temp.k('hb'), 'vpa', 'no_apto', current_date, null, 'Nota de prueba',
+                                     gen_random_uuid(), null);
+end $$;
+reset role;
+do $$
+begin
+  perform app.recalcular_estado(pg_temp.k('hb'));
+  assert (select estado from public.estancias where id = pg_temp.k('hb')) = 'programado';
+  perform pg_temp.invariantes('00000000-0000-0000-0000-0000000606b1');
+  -- La lectura sigue diciendo lo serio (para «Se sugiere reprogramar», que calcula la app).
+  assert (select app.censo_fila(x) #> '{semaforo,motivos}' @> '[{"clave": "grave"}, {"clave": "vpa_no_apto"}]'
+            from public.estancias x where x.id = pg_temp.k('hb'));
 end $$;
 
 -- ── B. Anular y «No aplica» según el origen real ────────────────────────────────

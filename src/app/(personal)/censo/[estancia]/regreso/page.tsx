@@ -3,9 +3,6 @@ import { PaginaSalida } from "@/componentes/censo/salidas/PaginaSalida";
 
 export const metadata: Metadata = { title: "Regresó · Censo" };
 
-export default function Pagina({
-  params,
-  searchParams,
-}: PageProps<"/censo/[estancia]/regreso">) {
+export default function Pagina({ params, searchParams }: PageProps<"/censo/[estancia]/regreso">) {
   return <PaginaSalida params={params} embudo="regreso" busqueda={searchParams} />;
 }

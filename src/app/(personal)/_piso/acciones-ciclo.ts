@@ -112,6 +112,23 @@ export async function cerrarPendienteAccion(
 }
 
 /**
+ * «No aplica» con motivo (0606): lo nacido por regla, cualquiera del servicio que completa; lo
+ * escrito a mano, quien lo escribió (10 min) o el jefe. La base decide y guarda quién y por qué.
+ */
+export async function noAplicaPendienteAccion(
+  pendienteId: string,
+  motivo: string,
+): Promise<Resultado> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
+  const nota = limpio(motivo, 120);
+  if (!nota) return { ok: false, error: "Escribe por qué no aplica." };
+  return conCaptura(async (c) => {
+    await decidirPendiente(c, pendienteId, "no_aplica", nota);
+    return undefined;
+  });
+}
+
+/**
  * Las recomendaciones se guardan como se escribieron (con sus renglones), sin recortar en silencio:
  * más de 500 letras es un error que se dice (0450).
  */

@@ -280,9 +280,22 @@ export function estadoEfectivo(
    */
   semaforo?: { color: string } | null,
   manual?: boolean | null,
+  /**
+   * El juicio del protocolo calculado al leer (app.protocolo_juicio, 0606): el mismo juez que
+   * guarda el estado. Con él, «Listo para programar» ⇔ sin motivos, en los dos sentidos.
+   */
+  protocolo?: { listo: boolean; requiere?: boolean } | null,
 ): EstadoEstancia {
   if (estado === "prealta" && prealtaHasta && ms(prealtaHasta) <= ahora.getTime()) {
     return "listo_para_alta";
+  }
+  if (
+    protocolo &&
+    protocolo.requiere !== false &&
+    !manual &&
+    (estado === "recien_ingresado" || estado === "listo_para_programar")
+  ) {
+    return protocolo.listo ? "listo_para_programar" : "recien_ingresado";
   }
   if (estado === "listo_para_programar" && !manual && semaforo && semaforo.color !== "verde") {
     return "recien_ingresado";
@@ -360,13 +373,14 @@ export function estadoDelPaciente(
     semaforo?: { color: string; urgencia?: unknown } | null;
     estado_manual?: boolean | null;
     valoraciones?: ValoracionesVigentes;
+    protocolo?: { listo: boolean; requiere?: boolean } | null;
   },
   ahora: Date,
   horasDemora: number = CONFIG_CENSO_FABRICA.alerta_listo_alta_dias * 24,
 ): EstadoVisible {
   if (altaDemoradaDesde(f, ahora, horasDemora)) return "alta_demorada";
   const visible = estadoVisible(
-    estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual),
+    estadoEfectivo(f.estado, f.prealta_hasta, ahora, f.semaforo, f.estado_manual, f.protocolo),
   );
   // «Se opera aceptando el riesgo» (0467): la jefatura decidió; ya no está en evolución.
   if (noAptoVigente(f.valoraciones) && !f.semaforo?.urgencia && ANTES_DE_OPERARSE.includes(visible))

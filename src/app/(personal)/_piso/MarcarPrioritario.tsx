@@ -43,6 +43,8 @@ export type ObjetivoPrioritario =
       tipo: "crear";
       estanciaId: string;
       p?: PacienteParaDiferir;
+      /** Operado (0606): sin operar, la Hb posquirúrgica se ve apagada con «No está operado». */
+      operado?: boolean;
     };
 
 export function HojaPrioritario({
@@ -108,7 +110,8 @@ export function HojaPrioritario({
     exigeFoto: serie.opciones.exigeFoto,
     admite: serie.admite,
   };
-  const noVa = crear ? porQueNoSePide(escrito.categoria, serieTipos) : null;
+  const delPaciente = objetivo?.tipo === "crear" ? { operado: objetivo.operado } : null;
+  const noVa = crear ? porQueNoSePide(escrito.categoria, serieTipos, delPaciente) : null;
   const pedido = crear && !noVa ? pedidoEscrito(texto, escrito) : null;
   const listo = crear ? pedido !== null && !serie.falta : true;
 
@@ -177,8 +180,9 @@ export function HojaPrioritario({
           >
             {crear ? "Agregar prioritario" : "Marcar prioritario"}
           </Boton>
+          {/* Junto a un pendiente que ya existe, «Cancelar» parecía quitarlo (0606): «Cerrar». */}
           <Boton variante="gris" onClick={alCerrar}>
-            Cancelar
+            {crear ? "Cancelar" : "Cerrar"}
           </Boton>
         </>
       }
@@ -215,6 +219,7 @@ export function HojaPrioritario({
             servicios={servicios}
             renglones={renglones}
             serie={serieTipos}
+            paciente={delPaciente}
             deshabilitado={guardando}
           />
         ) : null}

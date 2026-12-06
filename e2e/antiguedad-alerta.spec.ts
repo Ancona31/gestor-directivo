@@ -55,12 +55,14 @@ async function escenario(nombre: string): Promise<Escenario> {
   const estanciaId = (data as { estancia_id: string }).estancia_id;
   const residente = await idDe(j.servicioId, j.residente);
   const viejo = "Interconsulta a Cardiología";
-  // Como si se hubiera pedido hace 4 días (la base pone el nacimiento = creado_en).
+  // Como si se hubiera pedido hace 4 días (la base pone el nacimiento = creado_en). Escrito a
+  // mano («escrito», como lo deja «Agregar pendiente»; 0606: anular depende del origen real).
   const viejoId =
     psql(`insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen,
-                                                        creado_en, actualizado_en, creado_por)
+                                                        datos, creado_en, actualizado_en, creado_por)
                         select e.unidad_id, e.servicio_id, e.id, 'otro', '${viejo}', 'manual',
-                               now() - interval '4 days 2 hours', now() - interval '4 days 2 hours', '${residente}'
+                               '{"escrito": true}', now() - interval '4 days 2 hours',
+                               now() - interval '4 days 2 hours', '${residente}'
                           from public.estancias e where e.id = '${estanciaId}'
                         returning id`);
   return { j, estanciaId, nombre, viejoId, viejo, d };
@@ -155,8 +157,14 @@ test.describe("residente", () => {
     const renglon = f.getByRole("button", { name: `Resolver: ${e.viejo}` });
     await expect(renglon).toContainText("hace 4 días");
     await expect(renglon.locator("[data-alerta]")).toHaveText("hace 4 días");
-    // El residente no lo anula: ya pasaron sus 10 minutos (no se le ofrece).
-    await expect(f.getByRole("button", { name: `Opciones: ${e.viejo}` })).toHaveCount(0);
+    // El residente no lo anula: ya pasaron sus 10 minutos (no se le ofrece). Lo escribió él: sí
+    // puede decir «No aplica» con motivo (0606).
+    await f.getByRole("button", { name: `Opciones: ${e.viejo}` }).click();
+    const opciones = page.getByRole("dialog", { name: e.viejo });
+    await expect(opciones.getByRole("button", { name: "No aplica", exact: true })).toBeVisible();
+    await expect(opciones.getByRole("button", { name: /^Anular pendiente/ })).toHaveCount(0);
+    await opciones.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(opciones).toBeHidden();
 
     // Lo marca hecho y lo deshace: vuelve con sus 4 días (antes volvía a "hace un momento").
     // «Otro» se cierra diciendo cómo (0401): una frase de un toque y «Hecho».
@@ -183,6 +191,7 @@ test.describe("residente", () => {
       p_estancia: e.estanciaId,
       p_tipo: "otro",
       p_descripcion: "Pedir silla de ruedas",
+      p_datos: { escrito: true },
     } as never);
     if (error) throw new Error(error.message);
     const id = (data as { id: string }).id;
