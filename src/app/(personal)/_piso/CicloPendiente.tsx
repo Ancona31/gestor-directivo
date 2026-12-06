@@ -57,6 +57,7 @@ import {
   TituloDeGrupo,
   useRenglonAbierto,
 } from "./AjustesDelPendiente";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Otra persona ya lo cerró o ya lo avanzó (0591): la hoja se cierra y el piso lo avisa con quién y
@@ -536,7 +537,7 @@ export function HojaAsignar({
     claveMarca.current = crypto.randomUUID();
     let vigente = true;
     void residentesParaAsignarAccion()
-      .catch(() => null)
+      .catch(fallaDeAccion)
       .then((r) => {
         if (!vigente) return;
         setResidentes(r && r.ok ? r.valor : []);

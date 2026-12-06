@@ -15,6 +15,7 @@ import {
 import { buscarDiagnosticos } from "@/app/(personal)/censo/ingresar/acciones";
 import { corregirDiagnosticoAccion } from "./acciones";
 import { usePiso } from "./contexto";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 
 const LADOS: LadoDiagnostico[] = ["derecho", "izquierdo", "bilateral", "no_aplica"];
 
@@ -82,7 +83,10 @@ export function CorregirDiagnostico({
     const id = window.setTimeout(() => {
       void buscarDiagnosticos(t)
         .then((r) => vigente && setResultados(r.ok ? r.valor : []))
-        .catch(() => vigente && setResultados([]));
+        .catch((e: unknown) => {
+          fallaDeAccion(e);
+          if (vigente) setResultados([]);
+        });
     }, 220);
     return () => {
       vigente = false;

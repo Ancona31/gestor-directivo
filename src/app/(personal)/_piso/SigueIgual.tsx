@@ -15,6 +15,7 @@ import {
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { marcarSigueIgual, mostrarSigue, useMarcadoSigueIgual } from "./barra-sigue";
 import { usePiso } from "./contexto";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 export function BotonSigueIgual({ estanciaId, nombre }: { estanciaId: string; nombre: string }) {
   const piso = usePiso();
@@ -43,7 +44,9 @@ export function BotonSigueIgual({ estanciaId, nombre }: { estanciaId: string; no
         // Se ve hecho al instante; si la base no lo guarda, regresa el botón.
         marcarSigueIgual(estanciaId, true);
         iniciar(async () => {
-          const r = await sigueIgualAccion(estanciaId, crypto.randomUUID()).catch(() => null);
+          const r = await sigueIgualAccion(estanciaId, crypto.randomUUID()).catch(
+            siFallaLaAccion(() => null),
+          );
           if (!r || !r.ok) {
             marcarSigueIgual(estanciaId, false);
             piso.avisar({

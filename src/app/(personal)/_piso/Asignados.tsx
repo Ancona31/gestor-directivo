@@ -30,6 +30,7 @@ import { suscribirEnVivo } from "@/lib/en-vivo/conexion";
 import { crearRafaga } from "@/lib/en-vivo/rafaga";
 import { marcarVistosAccion, misAsignadosAccion } from "./acciones-asignados";
 import { transporteDeSiempre } from "./useEnVivo";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 
 /**
  * Aviso de asignados (0595; Ángel, 5 dic: «debe de salir una alerta que diga: el jefe te asignó un
@@ -193,7 +194,7 @@ export function ProveedorAsignados({
     const leer = async () => {
       if (leyendo) return;
       leyendo = true;
-      const l = await misAsignadosAccion().catch(() => null);
+      const l = await misAsignadosAccion().catch(fallaDeAccionCallada);
       leyendo = false;
       if (!vigente || !l) return;
       const cambio = huella(l) !== actual.current;

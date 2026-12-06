@@ -415,10 +415,15 @@ test.describe("la ficha que falla al cargar", () => {
     const aviso = page.locator("[data-version-nueva]");
     await expect(aviso).toBeVisible();
     await expect(aviso).toContainText("Hay una versión nueva de la app");
+    // Momento seguro (decisión del jefe, 6 dic): con el inspector abierto NO recarga; espera y
+    // lo dice. Al cerrarlo, se recarga sola.
+    await expect(aviso).toHaveAttribute("data-version-nueva", "esperando");
+    await expect(aviso).toContainText("Se actualizará sola al cerrar lo que tienes abierto");
     // Ya desplegada la versión "nueva", la recarga la trae.
     await page.unroute("**/censo**", desconocida);
     const cargo = page.waitForEvent("load", { timeout: 15_000 });
     soltar();
+    await cerrarConBoton(page);
     await cargo;
     await page.unroute(esElCenso, recarga);
     await expect(page).toHaveURL(/\/censo$/);

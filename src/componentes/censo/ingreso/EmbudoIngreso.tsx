@@ -185,6 +185,7 @@ import { abrirCamara } from "@/app/(personal)/_piso/FotoDePendiente";
 import { liberarCamaFueraAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { CamasApartadas } from "@/componentes/censo/salidas/CamasApartadas";
 import { camaApartadaDe } from "@/componentes/censo/salidas/camas-apartadas";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 
 const ESPERA_TOQUE = 170;
 
@@ -509,9 +510,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           setFamilia({ nss: nssClave, pacientes: conocidosDe({ ...r.valor, nss: nssClave }) });
       })
       // Sin red: se sigue como paciente nuevo (la base no duplica ni pisa el nombre guardado).
-      .catch(
-        () => vigente && setNssInfo({ ...sinRespuesta, nss: nssClave, agregado: agrConsulta }),
-      );
+      .catch((e: unknown) => {
+        fallaDeAccionCallada(e);
+        if (vigente) setNssInfo({ ...sinRespuesta, nss: nssClave, agregado: agrConsulta });
+      });
     return () => {
       vigente = false;
     };
@@ -545,7 +547,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         if (vigente && r.ok)
           setFamilia({ nss: nssClave, pacientes: conocidosDe({ ...r.valor, nss: nssClave }) });
       })
-      .catch(() => undefined);
+      .catch(fallaDeAccionCallada);
     return () => {
       vigente = false;
     };
@@ -573,7 +575,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           setDxError(!r.ok);
           if (r.ok) setDxRes(r.valor);
         })
-        .catch(() => vigente && setDxError(true));
+        .catch((e: unknown) => {
+          fallaDeAccionCallada(e);
+          if (vigente) setDxError(true);
+        });
     }, 220);
     return () => {
       vigente = false;

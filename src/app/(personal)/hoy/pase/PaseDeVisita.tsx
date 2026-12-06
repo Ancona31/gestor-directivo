@@ -73,6 +73,7 @@ import { useEnVivo } from "../../_piso/useEnVivo";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
 import { guardarRetorno, olvidarRetorno } from "./retorno";
 import { TarjetaPase, type VistoLocal } from "./TarjetaPase";
+import { fallaDeAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsPase {
   censo: CensoDelDia;
@@ -339,7 +340,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     const aparato = ancho === false ? "telefono" : ancho ? "computadora" : null;
     iniciar(async () => {
       const r = await marcarVistoAccion(p.estancia_id, crypto.randomUUID(), aparato).catch(
-        () => null,
+        siFallaLaAccion(() => null),
       );
       if (r?.ok) {
         setLocales((m) =>
@@ -369,7 +370,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
       const id = v.id;
       setLocales((m) => new Map(m).set(p.estancia_id, null));
       iniciar(async () => {
-        const r = await anularVistoAccion(id).catch(() => null);
+        const r = await anularVistoAccion(id).catch(fallaDeAccion);
         if (r?.ok) {
           setAviso(`Se deshizo el visto: ${cama(p)}`);
           return;

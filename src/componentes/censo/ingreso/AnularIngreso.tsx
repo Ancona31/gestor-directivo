@@ -10,6 +10,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Aviso, Boton } from "@/componentes/ui";
 import { anulableAun } from "@/lib/dominio/censo";
 import { anularIngresoAccion } from "@/app/(personal)/censo/ingresar/acciones";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /** "quedan 14 minutos" · "queda 1 minuto" · "queda menos de un minuto". */
 export function tiempoRestanteEnPalabras(ms: number): string {
@@ -53,7 +54,7 @@ export function AnularIngreso({
   const anular = () =>
     iniciar(async () => {
       setError(null);
-      const r = await anularIngresoAccion(estanciaId).catch(() => null);
+      const r = await anularIngresoAccion(estanciaId).catch(siFallaLaAccion(() => null));
       if (r?.ok) alAnular();
       else setError(r?.error ?? "No hubo conexión. Intenta de nuevo.");
     });

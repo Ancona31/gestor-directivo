@@ -25,6 +25,7 @@ import type {
 } from "@/lib/cartilla/tipos";
 import { validarAgregado } from "@/lib/dominio/agregado";
 import { validarNss } from "@/lib/dominio/nss";
+import { useOcupacion } from "@/lib/navegacion/useOcupacion";
 
 export interface PropsLectorCartilla {
   /** Cómo leer la foto; null si no hay lector (solo "Escribir a mano"). */
@@ -94,6 +95,8 @@ export function useLecturaDeCartilla(
   const pendiente = useRef<Blob | null>(null);
   const [etapa, setEtapa] = useState<EtapaVisible | null>(null);
   const [preparacion, setPreparacion] = useState<EstadoPreparacion | null>(null);
+  // Leyendo la foto (o bajando el lector): la app no se recarga sola por versión nueva.
+  useOcupacion("captura", etapa !== null);
   const alLeerRef = useRef(alLeer);
   useEffect(() => {
     alLeerRef.current = alLeer;

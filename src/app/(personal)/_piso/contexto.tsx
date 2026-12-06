@@ -66,6 +66,7 @@ import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 interface AvisoPiso {
   titulo: string;
@@ -683,10 +684,12 @@ export function ProveedorPiso({
       const toque = ++toques.current;
       setTareas((m) => marcar(m, clave, hecho, toque));
       iniciar(async () => {
-        const r = await marcarPreparacionAccion(cirugiaId, tarea, hecho).catch(() => ({
-          ok: false as const,
-          error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.",
-        }));
+        const r = await marcarPreparacionAccion(cirugiaId, tarea, hecho).catch(
+          siFallaLaAccion(() => ({
+            ok: false as const,
+            error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.",
+          })),
+        );
         setTareas((m) => (r.ok ? confirmar(m, clave, toque) : revertir(m, clave, toque)));
         revisar(r);
       });

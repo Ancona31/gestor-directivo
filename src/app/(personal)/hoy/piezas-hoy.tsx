@@ -19,6 +19,7 @@ import { buscarPacientes } from "@/lib/dominio/hoy/piso";
 import { camaAjena, formatoDiagnostico } from "@/lib/dominio/censo";
 import { CajaCama } from "../_piso/piezas";
 import { acusarEntregaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 // ── Sección ────────────────────────────────────────────────────────────────────
 export function Seccion({
@@ -84,7 +85,7 @@ export function TarjetaAhoraVista({
     if (recibiendo) return;
     setRecibiendo(true);
     setErrorRecibir(null);
-    const r = await acusarEntregaAccion(entregaId).catch(() => null);
+    const r = await acusarEntregaAccion(entregaId).catch(siFallaLaAccion(() => null));
     if (r?.ok) {
       router.refresh();
       return;

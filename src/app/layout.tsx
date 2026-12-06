@@ -5,7 +5,7 @@ import { guionApariencia } from "@/lib/apariencia/apariencia";
 import { guionEfectos } from "@/lib/apariencia/efectos";
 import { AplicadorApariencia } from "./AplicadorApariencia";
 import { AplicadorEfectos } from "./AplicadorEfectos";
-import { AvisoVersionNueva } from "./AvisoVersionNueva";
+import { AvisoVersionNueva, VigiaRuta } from "./AvisoVersionNueva";
 import { RegistroServicio } from "./RegistroServicio";
 import { NOMBRE_PRODUCTO } from "@/lib/marca";
 import "./globals.css";
@@ -64,6 +64,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <RastreadorRuta />
           <AplicadorApariencia />
+          <VigiaRuta />
         </Suspense>
       </body>
     </html>
