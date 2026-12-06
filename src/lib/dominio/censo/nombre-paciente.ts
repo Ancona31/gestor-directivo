@@ -47,3 +47,37 @@ export function nombrePacienteCorto(nombre: string | null | undefined): string {
   const p = partes(limpio);
   return p.length >= 3 ? p.slice(0, -1).join(" ") : limpio;
 }
+
+/**
+ * Cómo se ve el nombre en su renglón, según lo que mide cada forma en una sola línea con la
+ * tipografía real (anchos de la maquetación, en px con decimales) contra el ancho disponible:
+ * - «completo» si el nombre entero cabe;
+ * - si no, «corto» (nombre y primer apellido) si ese cabe;
+ * - si tampoco, «dos-renglones»: el corto se parte por palabras en dos renglones en vez de
+ *   cortarse con elipsis (el jefe: «aunque sea el nombre y el primer apellido»). La elipsis queda
+ *   solo para lo que ni en dos renglones cabe.
+ *
+ * Holgura de 1 px en contra de la forma más larga: el redondeo subpíxel (Safari) no debe dejar
+ * una forma con elipsis por una fracción. Sin medida válida (0, NaN) se queda en «completo», como
+ * sale del servidor.
+ */
+export type FormaDelNombre = "completo" | "corto" | "dos-renglones";
+
+export const HOLGURA_NOMBRE_PX = 1;
+
+export function formaDelNombre({
+  completo,
+  corto,
+  disponible,
+}: {
+  completo: number;
+  /** Ancho del corto; igual al del completo si el nombre no tiene forma corta. */
+  corto: number;
+  disponible: number;
+}): FormaDelNombre {
+  if (!(disponible > 0) || !(completo > 0)) return "completo";
+  const cabe = (ancho: number) => ancho + HOLGURA_NOMBRE_PX <= disponible;
+  if (cabe(completo)) return "completo";
+  if (corto > 0 && corto < completo && cabe(corto)) return "corto";
+  return "dos-renglones";
+}
