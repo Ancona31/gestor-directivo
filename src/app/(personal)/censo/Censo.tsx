@@ -80,6 +80,7 @@ import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColu
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
+import { NombrePaciente } from "@/componentes/censo/NombrePaciente";
 import { TextoCama, type TamanosCama } from "@/componentes/censo/TextoCama";
 import type { PresentacionImpreso } from "./imprimir";
 import { useModalImprimir } from "./ModalImprimir";
@@ -1440,11 +1441,22 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
         </span>
       }
       titulo={
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-semibold">{p.paciente.nombre}</span>
-          {p.recienIngresado ? <MarcaRecienIngresado /> : null}
-          <MarcaCadera p={p} dentroDeControl />
-          <AlertasClinicasConBurbuja p={p} dentroDeControl />
+        // El nombre nunca compite por ancho con las insignias (el jefe, 6 dic: la 304 «salía sin
+        // nombre»). En el teléfono va en su propio renglón y las insignias debajo; desde `sm`,
+        // en uno solo mientras quepa, y si no, las insignias bajan y el nombre conserva el ancho.
+        <span
+          data-titulo-paciente=""
+          className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2"
+        >
+          <NombrePaciente nombre={p.paciente.nombre} className="font-semibold" />
+          <span
+            data-insignias-paciente=""
+            className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 empty:hidden"
+          >
+            {p.recienIngresado ? <MarcaRecienIngresado /> : null}
+            <MarcaCadera p={p} dentroDeControl />
+            <AlertasClinicasConBurbuja p={p} dentroDeControl />
+          </span>
         </span>
       }
       detalle={
