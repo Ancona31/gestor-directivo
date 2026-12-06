@@ -734,6 +734,8 @@ begin
     ('app.evolucion_de_fotos(uuid)', '{authenticated}'),
     ('app.fn_configurar_cuota_adjuntos(integer, integer)', '{authenticated}'),
     ('app.cuota_de_fabrica_al_dia()', '{}'),
+    -- Resultado agregado después al laboratorio especial (0671, g1).
+    ('app.fn_agregar_resultado_pendiente(uuid, text, uuid)', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),

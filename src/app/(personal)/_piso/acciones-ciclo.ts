@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import {
   agregarPedido,
+  agregarResultadoPendiente,
   asignarPendiente,
   decidirNoCandidato,
   decidirNoSePudo,
@@ -109,6 +110,23 @@ export async function cerrarPendienteAccion(
     await decidirPendiente(c, pendienteId, "hecho", limpio(nota, 300));
     return undefined;
   });
+}
+
+/**
+ * Agrega el resultado a un laboratorio especial ya cerrado (g1, 0671): el texto del reporte queda
+ * con quién y cuándo, sin reescribir el cierre. Mismo permiso que completar (la base lo decide).
+ */
+export async function agregarResultadoAccion(
+  pendienteId: string,
+  texto: string,
+  clave?: string,
+): Promise<Resultado<{ repetido: boolean }>> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
+  const t = limpio(texto, 300);
+  if (!t) return { ok: false, error: "Escribe lo que dice el reporte." };
+  return conCaptura((c) =>
+    agregarResultadoPendiente(c, pendienteId, t, clave && UUID.test(clave) ? clave : undefined),
+  );
 }
 
 /**

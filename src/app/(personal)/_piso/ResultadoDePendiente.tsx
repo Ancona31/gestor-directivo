@@ -223,6 +223,20 @@ export function DetalleResultado({
           ))}
         </Lista>
       ) : null}
+      {/* Lo que se agregó después de cerrarlo (g1, 0671): con quién y cuándo. */}
+      {res?.agregados.length ? (
+        <div data-agregados="">
+          <Lista titulo="Agregado después">
+            {res.agregados.map((g, i) => (
+              <FilaLista
+                key={`${g.en}-${i}`}
+                titulo={<span className="select-text">{g.texto}</span>}
+                detalle={`${fechaCorta(g.en)} ${hora(g.en)}${g.por ? ` · ${g.por.nombre}` : ""}`}
+              />
+            ))}
+          </Lista>
+        </div>
+      ) : null}
       {res?.solicitud || res?.actualizacion ? (
         <Lista>
           {res.solicitud ? (

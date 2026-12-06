@@ -1247,6 +1247,24 @@ export async function decidirPendiente(
   )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null };
 }
 
+/**
+ * Agrega el resultado a un laboratorio especial ya cerrado (g1, 0671): el texto del reporte, con
+ * quién y cuándo, sin reescribir el cierre. La clave evita el doble toque.
+ */
+export async function agregarResultadoPendiente(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  texto: string,
+  clave?: string,
+): Promise<{ repetido: boolean }> {
+  const r = (await llamar(
+    cliente,
+    "fn_agregar_resultado_pendiente",
+    sinVacios({ p_pendiente: pendienteId, p_texto: texto, p_clave_idempotencia: clave }),
+  )) as { repetido?: boolean } | null;
+  return { repetido: r?.repetido === true };
+}
+
 // ── Preparación prequirúrgica del día previo ───────────────────────────────────
 export type Preparacion = Fila<"cirugia_preparacion">;
 

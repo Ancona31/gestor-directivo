@@ -515,6 +515,9 @@ export type Database = {
 "fn_agregar_pedido":
 { Args: { "p_nodo": string,"p_pedidos": Json }; Returns: Json
                            },
+"fn_agregar_resultado_pendiente":
+{ Args: { "p_clave_idempotencia"?: string,"p_pendiente": string,"p_texto": string }; Returns: Json
+                           },
 "fn_alta_cama":
 { Args: { "p_identificador": string,"p_orden"?: number }; Returns: Database["public"]['Tables']["camas"]['Row']
                           SetofOptions: {
@@ -4605,6 +4608,62 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "valoraciones"
       referencedColumns: ["id","servicio_id"]
+    }
+                  ]
+                },"pendiente_resultados_agregados": {
+                  Row: {
+                    "clave_idempotencia": string | null,"creado_en": string,"creado_por": string,"estancia_id": string,"id": string,"pendiente_id": string,"servicio_id": string,"texto": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por": string,"estancia_id": string,"id"?: string,"pendiente_id": string,"servicio_id": string,"texto": string,"unidad_id": string
+                  }
+                  Update: {
+                    "clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string,"estancia_id"?: string,"id"?: string,"pendiente_id"?: string,"servicio_id"?: string,"texto"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pendiente_resultados_agregados_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_agregados_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_agregados_pendiente_id_estancia_id_fkey"
+      columns: ["pendiente_id","estancia_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","estancia_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_agregados_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_agregados_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_resultados_agregados_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pendiente_resultados_agregados_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
     }
                   ]
                 },"pendiente_serie_cambios": {
