@@ -22,6 +22,7 @@ import { porQueNoSePide } from "@/lib/dominio/censo";
 import type { PacienteParaDiferir } from "./DarDeAlta";
 import { PieSeRepite, RenglonesSeRepite, useSerieNueva } from "./Series";
 import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendiente";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
@@ -94,7 +95,7 @@ export function HojaPrioritario({
     clave.current = crypto.randomUUID();
     let vigente = true;
     void prepararPrioritarioAccion()
-      .catch(() => null)
+      .catch(fallaDeAccion)
       .then((r) => {
         if (!vigente) return;
         setResidentes(r && r.ok ? r.valor.residentes : []);

@@ -1,7 +1,24 @@
 import type { NextConfig } from "next";
 
+/**
+ * Identidad de esta compilación (fallas de fondo del 6 dic, punto 4: versión vieja abierta).
+ * - `deploymentId`: en Vercel, el id del despliegue. Next lo usa contra el desfase de versión
+ *   (node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/deploymentId.md):
+ *   pone ?dpl= en los fragmentos, manda x-deployment-id en navegaciones y acciones, y si el
+ *   servidor es de otro despliegue hace navegación completa en vez de una del cliente. Si Vercel
+ *   ya da NEXT_DEPLOYMENT_ID (Skew Protection encendida), manda ese: Next exige que coincidan.
+ *   Fuera de Vercel (local, CI) no hay ninguno y queda sin definir, como antes.
+ * - `VERSION_APP`: la misma identidad, incrustada en el JavaScript del cliente y del servidor.
+ *   El cliente la compara con /api/version para recargar solo en un momento seguro
+ *   (src/app/AvisoVersionNueva.tsx). Sin secretos: un id de despliegue o de commit.
+ */
+const ID_DESPLIEGUE =
+  process.env.NEXT_DEPLOYMENT_ID || process.env.VERCEL_DEPLOYMENT_ID || undefined;
+const VERSION_APP = ID_DESPLIEGUE ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  deploymentId: ID_DESPLIEGUE,
+  env: { VERSION_APP },
   cacheComponents: true,
   partialPrefetching: true,
   // Las rutas de PDF leen la tipografía Inter del disco (src/lib/pdf/tipografia.ts).

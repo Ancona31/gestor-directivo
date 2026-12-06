@@ -33,6 +33,7 @@ import {
   type RenglonAbierto,
 } from "./AjustesDelPendiente";
 import { iconoDePendiente } from "./formato";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 
 /**
  * El «Tipo» del pendiente y lo que pregunta cada tipo (n1, un solo camino: Ángel 6-dic;
@@ -53,7 +54,7 @@ export function useServicios(abierto: boolean): readonly string[] {
     if (!abierto) return;
     let vigente = true;
     void leerServiciosAccion()
-      .catch(() => null)
+      .catch(fallaDeAccion)
       .then((r) => {
         if (vigente && r && r.ok && r.valor.length) setLista(r.valor);
       });

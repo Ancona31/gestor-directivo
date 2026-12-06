@@ -56,6 +56,7 @@ import {
   RenglonVarios,
   SeccionHoja,
 } from "./PiezasDeHoja";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /** Qué hoja se va a imprimir. Sin `hojaId`: una nueva; con `hojaId`: reimprimir esa. */
 export interface SolicitudAbierta {
@@ -325,10 +326,9 @@ export function HojaSolicitud({
     if (!abierta) return;
     if (abierta.ciclo && abierta.pendienteId && !reimpresion && e.id) {
       setFase("marcando");
-      const r = await marcarSolicitudImpresaAccion(e.id, claveMarca.current).catch(() => ({
-        ok: false as const,
-        error: SIN_CONEXION,
-      }));
+      const r = await marcarSolicitudImpresaAccion(e.id, claveMarca.current).catch(
+        siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
+      );
       if (!r.ok) {
         setError(r.error);
         setFase("reintentar");
@@ -533,7 +533,7 @@ export function HojaSolicitud({
             onClick={async () => {
               setSinImprimir(true);
               setError(null);
-              const e = await alSinImprimir(abierta).catch(() => SIN_CONEXION);
+              const e = await alSinImprimir(abierta).catch(siFallaLaAccion(() => SIN_CONEXION));
               setSinImprimir(false);
               if (e) setError(e);
             }}
@@ -665,7 +665,9 @@ export function HojaSolicitud({
                 className="self-start text-subencabezado text-acento underline-offset-2 hover:underline disabled:opacity-45"
                 onClick={async () => {
                   setError(null);
-                  const e = await abierta.aparte!.hacer().catch(() => SIN_CONEXION);
+                  const e = await abierta
+                    .aparte!.hacer()
+                    .catch(siFallaLaAccion(() => SIN_CONEXION));
                   if (e) setError(e);
                 }}
               >

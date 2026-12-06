@@ -23,6 +23,7 @@ import {
 } from "@/lib/apariencia/cliente";
 import { guardarApariencia } from "@/lib/servidor/apariencia";
 import { SelectorEfectos } from "./SelectorEfectos";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /** Espera tras el último cambio antes de guardar (el deslizador manda muchos). */
 const ESPERA_GUARDAR_MS = 450;
@@ -74,7 +75,7 @@ export function EditorTema({
       }
       setEstado("guardando");
       cola.current = cola.current.then(async () => {
-        const r = await guardarApariencia(p).catch(() => null);
+        const r = await guardarApariencia(p).catch(siFallaLaAccion(() => null));
         if (r?.ok) {
           guardada.current = r.preferencia;
           setError(null);

@@ -26,6 +26,7 @@ import {
 } from "@/lib/en-vivo/conexion";
 import { crearRafaga } from "@/lib/en-vivo/rafaga";
 import { canalEnVivoAccion, versionEnVivoAccion } from "./acciones-en-vivo";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 
 const SONDEO_MS = 6_000;
 /** Cuánto sin canal antes de decir «Sin conexión en vivo». */
@@ -116,7 +117,7 @@ export function useEnVivo({ yo }: { yo: string | null }): EnVivo {
     const revisar = async () => {
       reloj = null;
       if (document.visibilityState === "visible") {
-        const v = await versionEnVivoAccion().catch(() => null);
+        const v = await versionEnVivoAccion().catch(fallaDeAccionCallada);
         if (!vigente) return;
         if (v !== null) {
           if (ultima !== undefined && ultima !== v) iniciar(() => router.refresh());
