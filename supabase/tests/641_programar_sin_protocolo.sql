@@ -112,10 +112,14 @@ begin
     assert not exists (select from jsonb_array_elements(j -> 'motivos') m where app.protocolo_es_aviso(m ->> 'clave'))
        and not exists (select from jsonb_array_elements(j -> 'avisos') m where not app.protocolo_es_aviso(m ->> 'clave')),
            j::text;
-    -- (4) «Falta VPA» siempre tiene su VPA abierta que capturar.
-    assert not (j -> 'motivos' @> '[{"clave": "falta_vpa"}]')
-           or exists (select from public.pendientes p where p.estancia_id = e.id and p.tipo = 'vpa' and p.estado = 'abierto'),
-           format('falta VPA sin pendiente en %s', e.id);
+    -- (4) La VPA no renace ni se duplica (0643): a lo más una abierta, y ninguna nacida al
+    --     recalcular. «Falta VPA» sin pendiente se captura en «Completar protocolo».
+    assert (select count(*) from public.pendientes p
+             where p.estancia_id = e.id and p.tipo = 'vpa' and p.estado = 'abierto') <= 1,
+           format('VPA duplicada en %s', e.id);
+    assert not exists (select from public.pendientes p
+                        where p.estancia_id = e.id and p.tipo = 'vpa' and p.datos ->> 'reabre' = 'vpa_del_protocolo'),
+           format('VPA renacida en %s', e.id);
   end loop;
   return n;
 end $$;

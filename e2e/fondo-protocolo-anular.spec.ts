@@ -181,7 +181,7 @@ test("/protocolo con plaquetas bajas: «Protocolo completo» con el aviso, su n�
   await ctx.close();
 });
 
-test("/protocolo con la VPA cerrada sin resultado: la pide (y la base la reabre), nunca «completo»", async ({
+test("/protocolo con la VPA cerrada sin resultado: la pide (sin pendiente nuevo), nunca «completo»", async ({
   browser,
 }) => {
   const j = await sembrarJefatura();
@@ -200,13 +200,17 @@ test("/protocolo con la VPA cerrada sin resultado: la pide (y la base la reabre)
   });
   await expect(page.getByText("Protocolo completo")).toHaveCount(0);
   await expect(page.getByText(/no le falta nada/)).toHaveCount(0);
-  // La regla (cada hora o con cualquier cambio) la reabre encadenada a la cancelada.
+  // 0643 (r2): la VPA cerrada no renace como pendiente nuevo (antes duplicaba la VPA en la ficha y
+  // le daba trabajo nuevo al modo pendientes). Falta igual y se captura aquí, sin pendiente.
   psql(`select app.vpa_faltante_del_protocolo(e.servicio_id) from public.estancias e
          where e.id = '${p.estanciaId}'`);
   expect(
-    psql(`select origen || ' · ' || coalesce(anterior_id::text, '') from public.pendientes
+    psql(`select count(*) from public.pendientes
            where estancia_id = '${p.estanciaId}' and tipo = 'vpa' and estado = 'abierto'`),
-  ).toBe(`cadena · ${vpa}`);
+  ).toBe("0");
+  expect(psql(`select estado from public.estancias where id = '${p.estanciaId}'`)).toBe(
+    "recien_ingresado",
+  );
   await ctx.close();
 });
 

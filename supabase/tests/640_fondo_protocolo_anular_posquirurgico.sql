@@ -3,7 +3,7 @@
 --     «Listo para programar» ⇔ «Programar» abierto y listo ⇔ el juicio sin motivos. Un laboratorio
 --     presente pero fuera de rango es AVISO (no bloquea; Ángel, 6 dic); lo que falta, VPO/VPA «no apto»,
 --     «grave» y lo que detiene a «Programar» son FALTA. La VPA cerrada
---     sin capturar se reabre (falta VPA ⇒ siempre hay una VPA que capturar).
+--     sin capturar sigue faltando, pero no renace (0643): se captura en «Completar protocolo».
 --  B. Anular y «No aplica» según el origen real: quien escribió cada uno de los 10 tipos lo anula en
 --     10 min; el jefe siempre; lo nacido por regla, «No aplica» con motivo de cualquiera (queda
 --     quién y por qué); el médico de base no completa.
@@ -118,10 +118,14 @@ begin
     assert not exists (select from jsonb_array_elements(j -> 'motivos') m where app.protocolo_es_aviso(m ->> 'clave'))
        and not exists (select from jsonb_array_elements(j -> 'avisos') m where not app.protocolo_es_aviso(m ->> 'clave')),
            j::text;
-    -- (4) «Falta VPA» siempre tiene su VPA abierta que capturar.
-    assert not (j -> 'motivos' @> '[{"clave": "falta_vpa"}]')
-           or exists (select from public.pendientes p where p.estancia_id = e.id and p.tipo = 'vpa' and p.estado = 'abierto'),
-           format('falta VPA sin pendiente en %s', e.id);
+    -- (4) La VPA no renace ni se duplica (0643): a lo más una abierta, y ninguna nacida al
+    --     recalcular. «Falta VPA» sin pendiente se captura en «Completar protocolo».
+    assert (select count(*) from public.pendientes p
+             where p.estancia_id = e.id and p.tipo = 'vpa' and p.estado = 'abierto') <= 1,
+           format('VPA duplicada en %s', e.id);
+    assert not exists (select from public.pendientes p
+                        where p.estancia_id = e.id and p.tipo = 'vpa' and p.datos ->> 'reabre' = 'vpa_del_protocolo'),
+           format('VPA renacida en %s', e.id);
   end loop;
   return n;
 end $$;
@@ -210,7 +214,7 @@ begin
   perform pg_temp.completar(pg_temp.k('tsh_b'), tsh => 0.2);
   perform pg_temp.guardar('vpa_no', pg_temp.ingresar('Vpa no apta', '6060000010'));
   perform pg_temp.completar(pg_temp.k('vpa_no'), vpa => 'no_apto');
-  -- VPA cerrada «No aplica» sin capturarla (el caso de staging): la regla la reabre.
+  -- VPA cerrada «No aplica» sin capturarla (el caso de staging): sigue faltando; no renace (0643).
   perform pg_temp.guardar('vpa_na', pg_temp.ingresar('Vpa no aplica', '6060000011'));
   perform pg_temp.guardar('vpa_na_p', pg_temp.abierto(pg_temp.k('vpa_na'), 'vpa'));
   perform app.fn_decidir_pendiente(pg_temp.k('vpa_na_p'), 'no_aplica', 'Ya la traía');
@@ -260,9 +264,10 @@ begin
   end loop;
   assert (select estado from public.estancias where id = pg_temp.k('listo')) = 'listo_para_programar';
   assert pg_temp.claves(pg_temp.k('listo')) = '{}';
-  -- La VPA «No aplica» volvió encadenada: la cerrada guarda quién y por qué.
-  assert (select origen = 'cadena' and anterior_id = pg_temp.k('vpa_na_p') from public.pendientes
-           where id = pg_temp.abierto(pg_temp.k('vpa_na'), 'vpa'));
+  -- La VPA «No aplica» no volvió (0643): sigue faltando, sin pendiente nuevo; la cerrada guarda
+  -- quién y por qué.
+  assert pg_temp.abierto(pg_temp.k('vpa_na'), 'vpa') is null;
+  assert (select count(*) from public.pendientes where estancia_id = pg_temp.k('vpa_na') and tipo = 'vpa') = 1;
   assert (select cierre_decision = 'no_aplica' and cierre_nota = 'Ya la traía'
                  and cerrado_por = '00000000-0000-0000-0000-0000000640c1'
             from public.pendientes where id = pg_temp.k('vpa_na_p'));
@@ -402,7 +407,7 @@ begin
   assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)',
                                  pg_temp.abierto(pg_temp.k('listo'), 'programar_cirugia'), 'no_aplica', 'x'))
     like '42501:%';
-  -- La VPA que el protocolo exige no se ofrece como «No aplica» (la regla la reabre).
+  -- La VPA que el protocolo exige no se ofrece como «No aplica» («sí o sí», 0598: se cierra capturándola).
   assert (select not (y ->> 'puede_no_aplica')::boolean
             from public.estancias z, jsonb_array_elements(app.censo_fila(z) -> 'pendientes') y
            where z.id = pg_temp.k('regla') and y ->> 'tipo' = 'vpa');

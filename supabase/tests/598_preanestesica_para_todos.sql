@@ -180,19 +180,18 @@ begin
   assert (app.protocolo_para_programar(pg_temp.e(e)) ->> 'cumple')::boolean;
 end $$;
 
--- Cancelar el pendiente de la VPA sin capturarla no la da por hecha. 0640: y la regla la reabre
--- (encadenada a la cancelada), para que «Falta VPA» siempre tenga su pendiente que capturar.
+-- Cancelar el pendiente de la VPA sin capturarla no la da por hecha («Falta VPA», que se captura
+-- en «Completar protocolo»). 0643: tampoco renace como pendiente nuevo.
 do $$
 declare e uuid; r jsonb; c uuid;
 begin
   e := pg_temp.guardar('cancelada', pg_temp.ingresar('Cancelada', '5980000010', '110'));
   c := pg_temp.abierto(e, 'vpa');
   perform app.fn_cancelar_pendiente(c, 'No la quiso pedir');
-  assert pg_temp.val(e) = '{vpa}', pg_temp.val(e)::text;
-  assert (select origen = 'cadena' and anterior_id = c and nacio_de = c from public.pendientes
-           where id = pg_temp.abierto(e, 'vpa'));
+  assert pg_temp.val(e) = '{}', pg_temp.val(e)::text;
   assert (select estado = 'cancelado' and cierre_nota = 'No la quiso pedir' from public.pendientes where id = c);
   r := pg_temp.completar(e);
+  assert pg_temp.val(e) = '{}', pg_temp.val(e)::text;
   assert r ->> 'estado' = 'recien_ingresado' and pg_temp.claves(e) = '{falta_vpa}', r::text || pg_temp.claves(e)::text;
   -- Con recomendaciones cuenta como hecha.
   perform app.fn_capturar_valoracion(e, 'vpa', 'apto_con_recomendaciones', p_nota => 'Reserva de 2 paquetes');
@@ -234,8 +233,8 @@ begin
   assert app.vpa_faltante_del_protocolo('00000000-0000-0000-0000-0000000598b2') = 0;
   assert app.vpa_faltante_del_protocolo('00000000-0000-0000-0000-0000000598b1') = 1;
   assert pg_temp.val(e) = '{vpa}' and (pg_temp.e(e)).estado = 'recien_ingresado', (pg_temp.e(e)).estado::text;
-  -- 0640: la misma regla que la reabre al vuelo (app.protocolo_vpa_abierta).
-  assert (select datos ->> 'reabre' = 'vpa_del_protocolo' and origen = 'regla'
+  -- 0643: la de 0598 (solo a quien nunca tuvo VPA), de regla.
+  assert (select datos ->> 'migracion' = '0598' and origen = 'regla'
             from public.pendientes where id = pg_temp.abierto(e, 'vpa'));
   -- Idempotente: a nadie más (los demás ya la tienen, capturada o pedida; el posquirúrgico no).
   assert app.vpa_faltante_del_protocolo('00000000-0000-0000-0000-0000000598b1') = 0;

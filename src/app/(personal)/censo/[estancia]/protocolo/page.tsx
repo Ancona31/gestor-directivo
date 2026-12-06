@@ -113,7 +113,8 @@ async function Contenido({
     forzarLabs,
   });
   // La valoración que la base dice que falta se captura aquí aunque su pendiente no esté abierto
-  // (p. ej. una VPA cerrada sin resultado antes de 0640): nunca un motivo sin dónde resolverlo.
+  // (p. ej. una VPA cerrada sin resultado: desde 0643 no renace como pendiente nuevo). Nunca un
+  // motivo sin dónde resolverlo.
   const falta = {
     ...embudo,
     vpo: embudo.vpo || claves.has("falta_vpo"),
