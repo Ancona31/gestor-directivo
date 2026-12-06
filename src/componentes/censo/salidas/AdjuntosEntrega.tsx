@@ -6,6 +6,7 @@ import { leerAdjuntosEstancia } from "@/componentes/censo/adjuntos-acciones";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import type { Adjunto } from "@/lib/dominio/censo";
 import { gruposDeAdjuntos, type ClaveGrupoAdjuntos } from "@/lib/dominio/entrega";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /**
  * Fotos, documentos y radiografías del paciente desde su tarjeta de la entrega (ronda del 2 dic,
@@ -32,7 +33,9 @@ function leer(estanciaId: string): Promise<Lectura> {
   let p = leidas.get(estanciaId);
   if (!p) {
     p = leerAdjuntosEstancia(estanciaId).catch(
-      () => ({ ok: false, error: "No se pudo abrir. Revisa la conexión." }) as const,
+      siFallaLaAccion(
+        () => ({ ok: false, error: "No se pudo abrir. Revisa la conexión." }) as const,
+      ),
     );
     leidas.set(estanciaId, p);
     // Un error no se queda guardado: «Reintentar» vuelve a pedir.

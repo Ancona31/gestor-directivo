@@ -7,6 +7,7 @@ import { prepararPrioritarioAccion } from "./acciones-prioritarios";
 import { usePiso } from "./contexto";
 import { RenglonInterruptor } from "./AjustesDelPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
+import { fallaDeAccion } from "@/lib/navegacion/acciones";
 
 /**
  * «Agregar pendiente» del jefe en un solo paso (a1-ver-y-asignar, añadido B): en el mismo diálogo
@@ -40,7 +41,7 @@ export function usePedidoDelJefe(abierto: boolean, esJefe: boolean) {
     clave.current = crypto.randomUUID();
     let vigente = true;
     void prepararPrioritarioAccion()
-      .catch(() => null)
+      .catch(fallaDeAccion)
       .then((r) => {
         if (!vigente) return;
         setResidentes(r && r.ok ? r.valor.residentes : []);

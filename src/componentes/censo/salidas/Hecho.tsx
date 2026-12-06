@@ -8,6 +8,7 @@
  */
 import { useState, useTransition } from "react";
 import { Aviso, Boton, CuadroIcono, type ColorSistema, type NombreIcono } from "@/componentes/ui";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsHecho {
   titulo: string;
@@ -73,7 +74,9 @@ export function Hecho({
             onClick={() =>
               iniciar(async () => {
                 setError(null);
-                const e = await deshacer.hacer().catch(() => "No hubo conexión. Intenta de nuevo.");
+                const e = await deshacer
+                  .hacer()
+                  .catch(siFallaLaAccion(() => "No hubo conexión. Intenta de nuevo."));
                 if (e) setError(e);
                 else setDeshecho(true);
               })

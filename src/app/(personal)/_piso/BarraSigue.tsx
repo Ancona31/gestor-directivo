@@ -23,6 +23,7 @@ import {
   usePasoVisible,
   type Mostrado,
 } from "./barra-sigue";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /** Cuánto se queda a la vista (la pendientera pide no menos de 10 s). */
 const DURACION_MS = 10_000;
@@ -131,7 +132,9 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
     iniciar(async () => {
       if (!h.deshacer) return;
       setError(null);
-      const e = await h.deshacer.hacer().catch(() => "No hubo conexión. Intenta de nuevo.");
+      const e = await h.deshacer
+        .hacer()
+        .catch(siFallaLaAccion(() => "No hubo conexión. Intenta de nuevo."));
       if (e) setError(e);
       else {
         setDeshecho(true);

@@ -77,6 +77,7 @@ import { TarjetaEntrega } from "./TarjetaEntrega";
 import { VigilarTarjeta } from "./VigilarTarjeta";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
 import { pantallasEntrega, seccionesEntrega } from "./pantallas-entrega";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 const RUTA_ENTREGA = "/hoy/entrega";
 
@@ -311,7 +312,7 @@ export function EntregaGuardia({
     if (!yaCerrada || acusando) return;
     setAcusando(true);
     setErrorAcuse(null);
-    const r = await acusarEntregaAccion(yaCerrada.id).catch(() => null);
+    const r = await acusarEntregaAccion(yaCerrada.id).catch(siFallaLaAccion(() => null));
     setAcusando(false);
     if (r?.ok) setAcuse({ por: r.valor.por, en: r.valor.en });
     else {
@@ -403,7 +404,7 @@ export function EntregaGuardia({
       total,
       Object.fromEntries(conteo),
       relevo ? { entrega: relevo.entrega.id, recibe: relevo.recibe.id } : null,
-    ).catch(() => null);
+    ).catch(siFallaLaAccion(() => null));
     setCerrando(false);
     // Regla (otra guardia, el relevo cambió, fuera del horario): la pantalla se pone al día.
     if (r && !r.ok && r.codigo === "regla") router.refresh();

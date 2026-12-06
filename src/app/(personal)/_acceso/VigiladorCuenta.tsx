@@ -6,6 +6,7 @@ import { Esqueleto, Modal } from "@/componentes/ui";
 import { textoConfirmacionVencida, type PinDeLaCuenta } from "@/lib/acceso/pin-jefe";
 import { hayIntentosPinSinVer, pinParaConfirmar } from "@/lib/servidor/pin-jefe";
 import { ConfirmarCuenta } from "@/app/(publico)/entrar/ConfirmarCuenta";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 /** Latido de la cuenta: como mucho uno cada 5 min (la base tampoco escribe más seguido). */
 const LATIDO_MS = 5 * 60_000;
@@ -102,7 +103,7 @@ export function VigiladorCuenta({
     if (!vencida || pin !== undefined) return;
     let vivo = true;
     pinParaConfirmar()
-      .catch(() => null)
+      .catch(fallaDeAccionCallada)
       .then((p) => vivo && setPin(p));
     return () => {
       vivo = false;
@@ -112,7 +113,10 @@ export function VigiladorCuenta({
   async function confirmado(metodo: "pin" | "passkey") {
     const aqui = `${ruta}${window.location.search}`;
     // Con la passkey, si alguien intentó su PIN se lo decimos antes de seguir (como al entrar).
-    if (metodo === "passkey" && (await hayIntentosPinSinVer().catch(() => false))) {
+    if (
+      metodo === "passkey" &&
+      (await hayIntentosPinSinVer().catch(siFallaLaAccion(() => false)))
+    ) {
       router.push(`/entrar/verificar?siguiente=${encodeURIComponent(aqui)}`);
       return;
     }
