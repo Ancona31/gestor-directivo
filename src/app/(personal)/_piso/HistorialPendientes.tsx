@@ -23,7 +23,6 @@ import { unstable_isUnrecognizedActionError } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { avisarVersionNueva, esClienteDesactualizado } from "@/lib/navegacion/version-nueva";
 import { Aviso, Boton, FilaLista, Icono, IconoRecuadro, Lista, Modal } from "@/componentes/ui";
-import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import {
   agruparPorDia,
   cuantoTardo,
@@ -39,15 +38,16 @@ import {
 import { deshacerPendienteAccion } from "./acciones";
 import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import {
+  cuadrosDeFotos,
+  type EvolucionDeFotos,
+  type RelojDelServicio,
+} from "@/lib/dominio/evolucion-fotos";
+import { agruparSeries, FilaSerie, GaleriaDeFotos, serieDeRenglon } from "./EvolucionDeFotos";
 import { fotoAlCompletar } from "./FotoDePendiente";
 import { useDetallesPersonal } from "./detalles-personal";
 import { fechaCorta, iconoDePendiente } from "./piezas";
-import {
-  BloqueDesdeElPase,
-  DetalleResultado,
-  FotoGrande,
-  ResultadoEnRenglon,
-} from "./ResultadoDePendiente";
+import { BloqueDesdeElPase, DetalleResultado, ResultadoEnRenglon } from "./ResultadoDePendiente";
 
 /** Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos o se guarda una foto. */
 export function useHistorialPendientes(estanciaId: string, clave: string) {
@@ -238,6 +238,7 @@ export function DetallePendiente({
   paciente,
   alCambiar,
   alVerEstudios,
+  reloj = null,
 }: {
   r: RenglonHistorial | null;
   alCerrar: () => void;
@@ -247,10 +248,11 @@ export function DetallePendiente({
   alCambiar: () => void;
   /** Lleva a «Estudios y labs» de la ficha (la tendencia de los laboratorios, fotos y estudios). */
   alVerEstudios?: () => void;
+  /** Día de guardia y zona del servicio (de la evolución de fotos), para «hoy», «ayer» y la hora. */
+  reloj?: RelojDelServicio | null;
 }) {
   const piso = usePiso();
   const detalles = useDetallesPersonal();
-  const [visor, setVisor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
   const texto = r ? textoPendiente(r) : "";
@@ -352,35 +354,45 @@ export function DetallePendiente({
                 />
               ) : null}
             </Lista>
-            {/* Lo que se registró al cerrar (t1): valores, valoración, hoja; la foto en grande. */}
-            {fotos[0] ? (
-              <FotoGrande adjunto={fotos[0]} alAbrir={() => setVisor(fotos[0].id)} />
-            ) : null}
-            <DetalleResultado r={r} alVerEstudios={alVerEstudios} />
-            {(conFoto && e !== "anulado") || fotos.length > 0 ? (
-              <Lista titulo={fotos.length ? "Fotos" : undefined}>
-                {fotos.length ? (
-                  fotos.map((a) => (
-                    <FilaLista
-                      key={a.id}
-                      icono={
-                        a.tipo === "estudio" || (conFoto && fotoEsEstudio(r.tipo as never))
-                          ? "radiografia"
-                          : "documento"
-                      }
-                      colorIcono="gris"
-                      titulo={textoAdjunto(a)}
-                      detalle={`${fechaCorta(a.subido_en ?? a.creado_en)}${a.creado_por?.nombre ? ` · ${a.creado_por.nombre}` : ""}`}
-                      onClick={() => setVisor(a.id)}
-                      etiqueta={`Ver foto: ${textoAdjunto(a)}`}
-                    />
-                  ))
-                ) : (
-                  <FilaLista
-                    titulo={<span className="text-texto-secundario">Sin foto</span>}
-                    detalle="Se puede agregar aunque ya haya pasado el día."
-                  />
+            {/* Sus fotos (f1): en grande, en orden si son varias, el visor que se desliza y
+                «Comparar dos»; el mismo de la evolución de una serie. */}
+            {fotos.length ? (
+              <GaleriaDeFotos
+                key={r.id}
+                cuadros={cuadrosDeFotos(fotos, reloj ?? {}, r.cierre_nota)}
+                nombre={texto}
+                conFotoGrande
+                conDetalle={false}
+                alAnular={() => alCambiar()}
+                debajo={(abrir) => (
+                  <Lista titulo="Fotos">
+                    {fotos.map((a) => (
+                      <FilaLista
+                        key={a.id}
+                        icono={
+                          a.tipo === "estudio" || (conFoto && fotoEsEstudio(r.tipo as never))
+                            ? "radiografia"
+                            : "documento"
+                        }
+                        colorIcono="gris"
+                        titulo={textoAdjunto(a)}
+                        detalle={`${fechaCorta(a.subido_en ?? a.creado_en)}${a.creado_por?.nombre ? ` · ${a.creado_por.nombre}` : ""}`}
+                        onClick={() => abrir(a.id)}
+                        etiqueta={`Ver foto: ${textoAdjunto(a)}`}
+                      />
+                    ))}
+                  </Lista>
                 )}
+              />
+            ) : null}
+            {/* Lo que se registró al cerrar (t1): valores, valoración, hoja. */}
+            <DetalleResultado r={r} alVerEstudios={alVerEstudios} />
+            {!fotos.length && conFoto && e !== "anulado" ? (
+              <Lista>
+                <FilaLista
+                  titulo={<span className="text-texto-secundario">Sin foto</span>}
+                  detalle="Se puede agregar aunque ya haya pasado el día."
+                />
               </Lista>
             ) : null}
             {error ? (
@@ -391,17 +403,6 @@ export function DetallePendiente({
           </div>
         ) : null}
       </Modal>
-      <VisorAdjuntos
-        adjuntos={fotos}
-        abierto={visor}
-        alCerrar={() => setVisor(null)}
-        alCambiar={setVisor}
-        esJefe={piso.esJefe}
-        alAnular={() => {
-          setVisor(null);
-          alCambiar();
-        }}
-      />
     </>
   );
 }
@@ -418,6 +419,8 @@ export function OtrosCompletados({
   paciente,
   titulo = "Otros pendientes completados",
   historial = null,
+  evolucion = null,
+  alVerSerie,
 }: {
   abierto: boolean;
   alCerrar: () => void;
@@ -427,30 +430,46 @@ export function OtrosCompletados({
   titulo?: string;
   /** Con él, arriba: «Desde el último pase» (t1), con el protocolo y los demás. */
   historial?: Historial | null;
+  /** Las series con foto (f1): cada una en UN renglón que abre su evolución. */
+  evolucion?: EvolucionDeFotos | null;
+  alVerSerie?: (serieId: string) => void;
 }) {
-  const grupos = agruparPorDia(otros);
+  const agrupar = (rs: RenglonHistorial[]) => (alVerSerie ? agruparSeries(rs, evolucion) : rs);
+  const juntos = agrupar(otros);
+  const grupos = agruparPorDia(juntos);
+  const renglon = (r: RenglonHistorial, alAbrir: () => void) => {
+    const s = alVerSerie && evolucion ? serieDeRenglon(evolucion, r.id) : null;
+    return s && evolucion && alVerSerie ? (
+      <FilaSerie
+        key={`serie-${s.id}`}
+        serie={s}
+        reloj={evolucion}
+        tipo={r.tipo}
+        alAbrir={() => alVerSerie(s.id)}
+      />
+    ) : (
+      <FilaHecha key={r.id} r={r} alAbrir={alAbrir} conDuracion conMiniatura />
+    );
+  };
   return (
     <Modal
       abierto={abierto}
       alCerrar={alCerrar}
       titulo={titulo}
-      descripcion={`${paciente} · ${otros.length} en este internamiento`}
+      descripcion={`${paciente} · ${juntos.length} en este internamiento`}
     >
       <div className="flex flex-col gap-4 pb-2">
         {historial ? (
           <BloqueDesdeElPase
             historial={historial}
             alElegir={alElegir}
-            renglon={(r, alAbrir) => (
-              <FilaHecha key={r.id} r={r} alAbrir={alAbrir} conDuracion conMiniatura />
-            )}
+            renglon={renglon}
+            agrupar={agrupar}
           />
         ) : null}
         {grupos.map((g) => (
           <Lista key={g.dia} titulo={fechaCorta(g.dia)}>
-            {g.renglones.map((r) => (
-              <FilaHecha key={r.id} r={r} alAbrir={() => alElegir(r)} conDuracion conMiniatura />
-            ))}
+            {g.renglones.map((r) => renglon(r, () => alElegir(r)))}
           </Lista>
         ))}
       </div>

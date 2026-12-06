@@ -154,7 +154,12 @@ export type Cuadro = CuadroFoto | CuadroHueco;
 
 /** ¿La vuelta entra en la tira? Lo cancelado o terminado sin foto (pausa, egreso) no es un día. */
 function cuenta(v: VueltaConFotos): boolean {
-  return v.fotos.length > 0 || v.resultado === null || v.resultado === "hecha" || v.resultado === "no_realizada";
+  return (
+    v.fotos.length > 0 ||
+    v.resultado === null ||
+    v.resultado === "hecha" ||
+    v.resultado === "no_realizada"
+  );
 }
 
 function motivoDeHueco(v: VueltaConFotos): string {
@@ -198,7 +203,10 @@ export function cuadrosDeSerie(s: SerieConFotos, reloj: RelojDelServicio): Cuadr
         abajo,
         titulo,
         opcion: v.fotos.length > 1 ? `${titulo} · ${i + 1}` : titulo,
-        quien: [horaEnZona(cuando, reloj.zona), nombreConGrado(v.por) ?? nombreConGrado(a.creado_por)]
+        quien: [
+          horaEnZona(cuando, reloj.zona),
+          nombreConGrado(v.por) ?? nombreConGrado(a.creado_por),
+        ]
           .filter(Boolean)
           .join(" · "),
         nota: v.resultado === "hecha" ? (v.nota?.trim() ?? null) || null : null,
@@ -405,7 +413,10 @@ export function espacioDeAdjuntos({
       : alcanza === 1
         ? "alcanza para 1 foto más"
         : `alcanza para ${alcanza >= 20 ? "unas " : ""}${unas} fotos más`,
-    ocupado: Math.min(1, Math.max(archivos / Math.max(1, maxArchivos), bytes / Math.max(1, maxBytes))),
+    ocupado: Math.min(
+      1,
+      Math.max(archivos / Math.max(1, maxArchivos), bytes / Math.max(1, maxBytes)),
+    ),
     bajo,
     lleno,
     aviso: !bajo

@@ -12,14 +12,14 @@
  *    ancho con el título; mismo criterio que el nombre en el censo).
  *  - `DetalleResultado`: dentro del detalle del pendiente: todos los valores, la valoración, la hoja
  *    con su folio, la foto en grande y el acceso a «Estudios y labs» para ver la tendencia.
- *  - `MiniaturaAdjunto` / `FotoGrande`: la imagen por URL firmada de 60 s, al momento y en memoria
- *    (blob:), como el visor; nada se guarda en el navegador. La miniatura solo se pide cuando el
- *    renglón se ve (cada apertura queda registrada en la base) y solo en las listas de completados
- *    que se abren a propósito, nunca en la ficha al abrirla.
+ *  - La miniatura (`Miniatura`, componentes/censo/fotos, f1): URL firmada de 60 s, al momento y en
+ *    memoria (blob:); nada se guarda en el navegador. Solo se pide cuando el renglón se ve (cada
+ *    apertura queda registrada en la base) y solo en las listas de completados que se abren a
+ *    propósito, nunca en la ficha al abrirla.
  *  - `BloqueDesdeElPase` / `FilaDesdeElPase`: lo que se cerró desde el pase anterior, con su resultado.
  */
-import { useEffect, useRef, useState } from "react";
-import { Boton, clases, FilaLista, Icono, Lista } from "@/componentes/ui";
+import { Boton, clases, FilaLista, Lista } from "@/componentes/ui";
+import { Miniatura } from "@/componentes/censo/fotos/Galeria";
 import {
   leerResultado,
   resumenResultado,
@@ -28,11 +28,9 @@ import {
   textoValor,
   textoValoracion,
   desdeElUltimoPase,
-  type Adjunto,
   type HistorialPendientes,
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
-import { urlAdjunto } from "@/componentes/censo/adjuntos-acciones";
 import { fechaCorta, hora } from "./formato";
 
 const vivas = (r: Pick<RenglonHistorial, "fotos">) => (r.fotos ?? []).filter((a) => !a.anulado_en);
@@ -57,7 +55,7 @@ export function ResultadoEnRenglon({
   const fotos = vivas(r);
   return (
     <span className="flex min-w-0 items-center gap-2" data-resultado-renglon={r.tipo}>
-      {conMiniatura && fotos[0] ? <MiniaturaAdjunto adjunto={fotos[0]} /> : null}
+      {conMiniatura && fotos[0] ? <Miniatura adjunto={fotos[0]} /> : null}
       <span className="min-w-0 text-texto">
         {s.piezas.map((p, i) => (
           <span key={i}>
@@ -133,140 +131,6 @@ export function LineaResultado({
         </span>
       ))}
     </p>
-  );
-}
-
-// ── Imagen al momento (URL firmada de vida corta → memoria) ─────────────────────
-type Carga = { url: string; error?: undefined } | { url?: undefined; error: string } | null;
-
-/** Dibuja la primera hoja de un PDF (las fotos de las vueltas se guardan como PDF) en una imagen. */
-async function primeraHoja(blob: Blob, ppp: number): Promise<string> {
-  const { cargarPdfjs } = await import("@/componentes/impresion/pdf");
-  const pdfjs = await cargarPdfjs();
-  const tarea = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
-  try {
-    const doc = await tarea.promise;
-    const pagina = await doc.getPage(1);
-    const base = pagina.getViewport({ scale: 1 });
-    const vista = pagina.getViewport({
-      scale: Math.min(ppp / 72, 2048 / Math.max(base.width, base.height)),
-    });
-    const lienzo = document.createElement("canvas");
-    lienzo.width = Math.ceil(vista.width);
-    lienzo.height = Math.ceil(vista.height);
-    await pagina.render({ canvas: lienzo, viewport: vista, background: "#ffffff" }).promise;
-    const imagen = await new Promise<Blob>((listo, falla) =>
-      lienzo.toBlob((b) => (b ? listo(b) : falla(new Error("Sin imagen"))), "image/png"),
-    );
-    lienzo.width = 0;
-    lienzo.height = 0;
-    return URL.createObjectURL(imagen);
-  } finally {
-    void tarea.destroy();
-  }
-}
-
-/** La imagen de un adjunto en memoria, pedida solo cuando `activo`. Se libera al desmontar. */
-function useImagenAdjunto(adjunto: Adjunto, activo: boolean, ppp: number): Carga {
-  const [carga, setCarga] = useState<Carga>(null);
-  useEffect(() => {
-    if (!activo) return;
-    let vigente = true;
-    let local: string | null = null;
-    void (async () => {
-      try {
-        const r = await urlAdjunto(adjunto.archivo_id);
-        if (!r.ok) throw new Error(r.error);
-        // Nunca de caché: la URL vence en 60 s y el archivo es clínico.
-        const resp = await fetch(r.valor.url, { cache: "no-store" });
-        if (!resp.ok) throw new Error(String(resp.status));
-        const blob = await resp.blob();
-        local =
-          adjunto.mime === "application/pdf"
-            ? await primeraHoja(blob, ppp)
-            : URL.createObjectURL(blob);
-        if (vigente) setCarga({ url: local });
-        else URL.revokeObjectURL(local);
-      } catch {
-        if (vigente) setCarga({ error: "No se pudo abrir" });
-      }
-    })();
-    return () => {
-      vigente = false;
-      if (local) URL.revokeObjectURL(local);
-      setCarga(null);
-    };
-  }, [adjunto.archivo_id, adjunto.mime, activo, ppp]);
-  return carga;
-}
-
-/** ¿Ya se ve en pantalla? (una vez visto, se queda). */
-function useVisible<T extends Element>(): [React.RefObject<T | null>, boolean] {
-  const ref = useRef<T>(null);
-  // Sin IntersectionObserver (navegadores viejos), se carga de una vez.
-  const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || visible) return;
-    const o = new IntersectionObserver((e) => {
-      if (e.some((x) => x.isIntersecting)) {
-        setVisible(true);
-        o.disconnect();
-      }
-    });
-    o.observe(el);
-    return () => o.disconnect();
-  }, [visible]);
-  return [ref, visible];
-}
-
-/** Miniatura cuadrada (40 px) de la primera foto, en el renglón del resultado. */
-export function MiniaturaAdjunto({ adjunto }: { adjunto: Adjunto }) {
-  const [ref, visible] = useVisible<HTMLSpanElement>();
-  const carga = useImagenAdjunto(adjunto, visible, 48);
-  return (
-    <span
-      ref={ref}
-      aria-hidden="true"
-      data-miniatura={carga?.url ? "lista" : "cargando"}
-      className="relative inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[9px] bg-relleno text-texto-terciario"
-    >
-      {carga?.url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:)
-        <img src={carga.url} alt="" className="size-full object-cover" />
-      ) : (
-        <Icono nombre={adjunto.tipo === "estudio" ? "radiografia" : "camara"} tamano={16} />
-      )}
-    </span>
-  );
-}
-
-/** La foto en grande dentro del detalle; tocarla abre el visor (zoom, compartir). */
-export function FotoGrande({ adjunto, alAbrir }: { adjunto: Adjunto; alAbrir: () => void }) {
-  const carga = useImagenAdjunto(adjunto, true, 110);
-  return (
-    <button
-      type="button"
-      onClick={alAbrir}
-      aria-label="Ver la foto en grande"
-      data-foto-grande={carga?.url ? "lista" : "cargando"}
-      className="boton-resorte esquina-continua flex max-h-[46dvh] min-h-40 w-full items-center justify-center overflow-hidden rounded-grupo bg-black/90"
-    >
-      {carga?.url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:)
-        <img
-          src={carga.url}
-          alt="Foto del pendiente"
-          className="max-h-[46dvh] w-full object-contain"
-        />
-      ) : carga?.error ? (
-        <span className="text-pie text-white/80">
-          {carga.error} · toca para reintentar en el visor
-        </span>
-      ) : (
-        <span className="text-pie text-white/70">Abriendo la foto…</span>
-      )}
-    </button>
   );
 }
 
@@ -402,22 +266,26 @@ export function BloqueDesdeElPase({
   historial,
   alElegir,
   renglon,
+  agrupar,
 }: {
   historial: HistorialPendientes | null;
   alElegir: (r: RenglonHistorial) => void;
   renglon: (r: RenglonHistorial, alAbrir: () => void) => React.ReactNode;
+  /** Junta los renglones de una serie con foto en uno (f1). */
+  agrupar?: (rs: RenglonHistorial[]) => RenglonHistorial[];
 }) {
   const d = historial ? desdeElUltimoPase(historial) : null;
   if (!d) return null;
+  const renglones = agrupar ? agrupar(d.renglones) : d.renglones;
   return (
     <section data-desde-el-pase="" aria-label="Desde el último pase">
       <Lista titulo="Desde el último pase" pie={textoDesde(d.pase)}>
-        {d.renglones.length === 0 ? (
+        {renglones.length === 0 ? (
           <FilaLista
             titulo={<span className="text-texto-secundario">Nada se cerró desde entonces</span>}
           />
         ) : (
-          d.renglones.map((r) => renglon(r, () => alElegir(r)))
+          renglones.map((r) => renglon(r, () => alElegir(r)))
         )}
       </Lista>
     </section>
@@ -428,19 +296,23 @@ export function BloqueDesdeElPase({
 export function FilaDesdeElPase({
   historial,
   alAbrir,
+  agrupar,
 }: {
   historial: HistorialPendientes | null;
   alAbrir: () => void;
+  /** Una serie con foto cuenta como uno (f1). */
+  agrupar?: (rs: RenglonHistorial[]) => RenglonHistorial[];
 }) {
   const d = historial ? desdeElUltimoPase(historial) : null;
-  if (!d || d.renglones.length === 0) return null;
+  const n = d ? (agrupar ? agrupar(d.renglones) : d.renglones).length : 0;
+  if (!d || n === 0) return null;
   return (
     <FilaLista
       icono="cheque"
       colorIcono="verde"
-      etiqueta={`Desde el último pase: ${d.renglones.length} completados`}
+      etiqueta={`Desde el último pase: ${n} completados`}
       titulo="Desde el último pase"
-      valor={String(d.renglones.length)}
+      valor={String(n)}
       detalle={textoDesde(d.pase)}
       onClick={alAbrir}
     />

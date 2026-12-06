@@ -26,8 +26,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { Boton, clases, Icono, Lista, Modal, Stepper } from "@/componentes/ui";
-import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
-import type { Adjunto, PedidoPendiente, TipoPendiente } from "@/lib/dominio/censo";
+import type { PedidoPendiente, TipoPendiente } from "@/lib/dominio/censo";
 import {
   ETIQUETA_FRECUENCIA,
   faltaEnOpciones,
@@ -442,11 +441,18 @@ function quienYCuando(v: VueltaDeSerie): string {
 }
 
 /** «Se repite»: la sección de la ficha con cada serie del paciente. */
-export function SeccionSeries({ estanciaId, version }: { estanciaId: string; version: string }) {
-  const piso = usePiso();
+export function SeccionSeries({
+  estanciaId,
+  version,
+  alVerEvolucion,
+}: {
+  estanciaId: string;
+  version: string;
+  /** Abre la evolución de fotos de la serie (f1): el mismo visor que en completados. */
+  alVerEvolucion?: (serieId: string) => void;
+}) {
   const [series, setSeries] = useState<ResumenSerie[] | null>(null);
   const [vuelta, setVuelta] = useState(0);
-  const [visor, setVisor] = useState<{ fotos: Adjunto[]; id: string } | null>(null);
   const [cambio, setCambio] = useState<ResumenSerie | null>(null);
   const [verTerminadas, setVerTerminadas] = useState(false);
   useEffect(() => {
@@ -469,7 +475,6 @@ export function SeccionSeries({ estanciaId, version }: { estanciaId: string; ver
       <Lista titulo={`Se repite · ${vivas.length}`}>
         {mostrar.map((s) => {
           const tira = s.tira ?? [];
-          const fotos = tira.flatMap((v) => v.fotos ?? []);
           const marca = marcaDeOmisiones(s);
           return (
             <li
@@ -543,10 +548,10 @@ export function SeccionSeries({ estanciaId, version }: { estanciaId: string; ver
                           </span>{" "}
                           · {quienYCuando(v)}
                         </span>
-                        {v.fotos?.length ? (
+                        {v.fotos?.length && alVerEvolucion ? (
                           <button
                             type="button"
-                            onClick={() => setVisor({ fotos, id: v.fotos[0].id })}
+                            onClick={() => alVerEvolucion(s.id)}
                             className="inline-flex shrink-0 items-center gap-1 text-acento"
                             aria-label={`Ver la foto de la vuelta ${v.numero}`}
                           >
@@ -573,17 +578,6 @@ export function SeccionSeries({ estanciaId, version }: { estanciaId: string; ver
             : `Ver las que terminaron · ${terminadas.length}`}
         </button>
       ) : null}
-      <VisorAdjuntos
-        adjuntos={visor?.fotos ?? []}
-        abierto={visor?.id ?? null}
-        alCerrar={() => setVisor(null)}
-        alCambiar={(id) => setVisor((v) => (v ? { ...v, id } : v))}
-        esJefe={piso.esJefe}
-        alAnular={() => {
-          setVisor(null);
-          setVuelta((x) => x + 1);
-        }}
-      />
       <CambiarSerie
         serie={cambio}
         alCerrar={() => setCambio(null)}

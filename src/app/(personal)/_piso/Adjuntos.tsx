@@ -5,6 +5,7 @@ import {
   Aviso,
   Boton,
   Campo,
+  clases,
   ControlSegmentado,
   Esqueleto,
   FilaLista,
@@ -25,6 +26,7 @@ import {
   type ModalidadEstudio,
 } from "@/lib/dominio/censo";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
+import { espacioDeAdjuntos, type EspacioDeAdjuntos } from "@/lib/dominio/evolucion-fotos";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import {
   confirmarAdjuntoAccion,
@@ -41,6 +43,64 @@ import { subirConProgreso, SubidaInterrumpida } from "./subida";
 const BYTES_MAXIMOS_ORIGINAL = 40 * 1024 * 1024;
 const MB = 1024 * 1024;
 const mb = (b: number) => (b / MB).toLocaleString("es-MX", { maximumFractionDigits: 1 });
+
+/**
+ * «Espacio del internamiento» (f1, 0660): «14 de 150 archivos», una barra y «5.2 de 60 MB ·
+ * alcanza para unas 130 fotos más». Con 10 archivos o menos, o el 10 % de los MB, avisa con
+ * tiempo: «Quedan 9 fotos · Avisa al jefe: puede ampliar el espacio» (antes solo se rechazaba).
+ */
+function EspacioDelInternamiento({ espacio }: { espacio: EspacioDeAdjuntos }) {
+  const pct = Math.round(espacio.ocupado * 100);
+  return (
+    <section
+      aria-label="Espacio del internamiento"
+      data-espacio-adjuntos=""
+      data-espacio-bajo={espacio.bajo ? "" : undefined}
+      className="flex flex-col"
+    >
+      <h3 className="px-4 pb-1.5 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+        Espacio del internamiento
+      </h3>
+      <div className="esquina-continua flex flex-col gap-1.5 rounded-grupo bg-superficie px-4 py-3">
+        <p className="text-cuerpo text-texto tabular-nums escritorio:text-subencabezado">
+          {espacio.textoArchivos}
+        </p>
+        <div
+          role="meter"
+          aria-label="Espacio ocupado"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          aria-valuetext={`${espacio.textoArchivos}, ${espacio.textoMb}`}
+          className="h-2 overflow-hidden rounded-full bg-relleno"
+        >
+          <div
+            className={clases(
+              "h-full rounded-full transition-[width] duration-(--duracion-media) ease-(--ease-salida)",
+              espacio.bajo ? "bg-naranja" : "bg-acento-solido",
+            )}
+            style={{ width: `${Math.max(pct, espacio.ocupado > 0 ? 2 : 0)}%` }}
+          />
+        </div>
+        <p className="text-pie text-texto-secundario tabular-nums" data-espacio-texto="">
+          {espacio.textoMb} · {espacio.textoAlcanza}
+        </p>
+        {espacio.aviso ? (
+          <p
+            role="status"
+            data-espacio-aviso=""
+            className="mt-1.5 rounded-xl bg-naranja-suave px-3 py-2.5 text-subencabezado text-naranja-texto"
+          >
+            <span className="block font-semibold">{espacio.aviso}</span>
+            {espacio.lleno
+              ? "Avisa al jefe: puede ampliar el espacio o anular algún archivo."
+              : "Avisa al jefe: puede ampliar el espacio."}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
 
 /**
  * "Estudios y documentos" del paciente (ronda 3): fotos de estudios (Rx, TAC, RM…) y documentos
@@ -89,17 +149,17 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
   const maxArchivos = piso.cuotaAdjuntos.archivos;
   const maxBytes = piso.cuotaAdjuntos.mb * MB;
   const lleno = vivos.length >= maxArchivos || bytes >= maxBytes;
+  // Cuánto espacio queda y para cuántas fotos alcanza (f1, 0660; Ángel, 6 dic: «con el límite de
+  // 60 MB por paciente, ¿para cuántas fotos tiene espacio?»).
+  const espacio = espacioDeAdjuntos({
+    bytesDeCadaUno: vivos.map((a) => a.bytes),
+    maxArchivos,
+    maxMb: piso.cuotaAdjuntos.mb,
+  });
 
   return (
     <section className="flex flex-col gap-2" aria-label="Estudios y documentos">
-      <Lista
-        titulo={`Estudios y documentos${adjuntos ? ` · ${vivos.length}` : ""}`}
-        pie={
-          adjuntos
-            ? `${vivos.length} de ${maxArchivos} · ${mb(bytes)} de ${mb(maxBytes)} MB en este internamiento`
-            : undefined
-        }
-      >
+      <Lista titulo={`Estudios y documentos${adjuntos ? ` · ${vivos.length}` : ""}`}>
         {error ? (
           <FilaLista
             titulo={<span className="text-texto-secundario">{error}</span>}
@@ -158,12 +218,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
           onClick={() => setModal("documento")}
         />
       </Lista>
-      {lleno ? (
-        <p className="px-1 text-pie text-texto-secundario">
-          Se llegó al límite de este internamiento. El jefe puede anular alguno para liberar
-          espacio.
-        </p>
-      ) : null}
+      {adjuntos ? <EspacioDelInternamiento espacio={espacio} /> : null}
 
       <SubirEstudio
         abierto={modal === "estudio"}

@@ -216,7 +216,8 @@ export function usePiso(): ValorPiso {
   return v;
 }
 
-const CUOTA_FABRICA = { archivos: 30, mb: 60 };
+// 150 archivos (f1, 0660): ~6 fotos al día en un internamiento largo; los MB siguen en 60.
+const CUOTA_FABRICA = { archivos: 150, mb: 60 };
 
 /** Cada cuánto, como mínimo, se piden datos frescos al volver a la pestaña. */
 const FRESCURA_MS = 20_000;

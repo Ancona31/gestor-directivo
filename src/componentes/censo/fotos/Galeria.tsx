@@ -34,12 +34,7 @@ import {
 } from "@/componentes/ui/resorte";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
-import {
-  parInicial,
-  soloFotos,
-  type Cuadro,
-  type CuadroFoto,
-} from "@/lib/dominio/evolucion-fotos";
+import { parInicial, soloFotos, type Cuadro, type CuadroFoto } from "@/lib/dominio/evolucion-fotos";
 import { useAccionesDeArchivo } from "./acciones-de-archivo";
 import { useBlobDe, useImagen, useVisible, useYaAbierto } from "./imagenes";
 
@@ -403,8 +398,7 @@ export function VisorFotos({
     }
     let x = g.base + (e.clientX - g.x0);
     const w = ancho();
-    if ((x > 0 && !vivo.current.anterior) || (x < 0 && !vivo.current.siguiente))
-      x = elastico(x, w);
+    if ((x > 0 && !vivo.current.anterior) || (x < 0 && !vivo.current.siguiente)) x = elastico(x, w);
     obtener().fijar(x);
     g.muestras.push({ valor: x, t: e.timeStamp });
     if (g.muestras.length > 8) g.muestras.shift();
@@ -615,7 +609,9 @@ function Panel({
           {carga.error} · Reintentar
         </button>
       ) : (
-        <span className="text-pie text-white/60">{lugar === 0 ? "Abriendo la foto…" : cuadro.titulo}</span>
+        <span className="text-pie text-white/60">
+          {lugar === 0 ? "Abriendo la foto…" : cuadro.titulo}
+        </span>
       )}
     </div>
   );

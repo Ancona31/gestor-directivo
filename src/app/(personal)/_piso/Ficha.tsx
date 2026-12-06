@@ -96,6 +96,14 @@ import {
   useHistorialPendientes,
 } from "./HistorialPendientes";
 import { FilaDesdeElPase } from "./ResultadoDePendiente";
+import { ProveedorImagenes } from "@/componentes/censo/fotos/imagenes";
+import { serieDePendiente } from "@/lib/dominio/evolucion-fotos";
+import {
+  agruparSeries,
+  HojaEvolucion,
+  LineaDeSerie,
+  useEvolucionDeFotos,
+} from "./EvolucionDeFotos";
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { contextoPendiente, usePiso } from "./contexto";
@@ -259,6 +267,15 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   // (abierta o hecha), y no se va a "Otros pendientes completados".
   const abiertosOtros = pendientes.filter((x) => !esDeProtocolo(x.tipo) && x.tipo !== "rx_control");
   const otrosCompletados = (historial?.otros ?? []).filter((r) => r.tipo !== "rx_control");
+  // Evolución de fotos (f1, 0660): cada serie con foto es UN renglón en completados y abre su
+  // evolución; en la ficha, la vuelta abierta dice cuántas fotos lleva y si falta la de hoy.
+  const { evolucion, recargar: recargarEvolucion } = useEvolucionDeFotos(
+    p.estancia_id,
+    p.pendientes.map((x) => x.id).join(","),
+  );
+  const [serieAbierta, setSerieAbierta] = useState<string | null>(null);
+  const agruparCompletados = (rs: RenglonHistorial[]) => agruparSeries(rs, evolucion);
+  const completadosJuntos = agruparCompletados(otrosCompletados);
   // Solo el jefe los recibe (0142): lo anulado, apagado, con motivo y quién.
   const anulados = historial?.anulados ?? [];
 
@@ -361,7 +378,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         ) ?? null);
 
   /** Renglón de un pendiente abierto: casilla vacía; un toque lo resuelve (o corrige el dx). */
-  function filaAbierta(x: (typeof pendientes)[number]) {
+  function filaAbierta(x: (typeof pendientes)[number], className?: string) {
     const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
     const g = iconoDePendiente(x.tipo);
     const nacio = nacimiento(x);
@@ -382,6 +399,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       <FilaLista
         key={x.id}
         id={`pendiente-${x.id}`}
+        className={className}
         chevron={Boolean(embudo || pregunta)}
         href={embudo ? `/censo/${p.estancia_id}/${embudo.embudo}` : undefined}
         transicion="presentar"
@@ -990,15 +1008,31 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               {abiertosOtros.length === 0 ? (
                 <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
               ) : (
-                abiertosOtros.map((x) => filaAbierta(x))
+                abiertosOtros.map((x) => {
+                  const s = serieDePendiente(evolucion, x.id);
+                  if (!s || !evolucion) return filaAbierta(x);
+                  return [
+                    filaAbierta(x, "after:hidden"),
+                    <LineaDeSerie
+                      key={`serie-${x.id}`}
+                      serie={s}
+                      reloj={evolucion}
+                      alAbrir={() => setSerieAbierta(s.id)}
+                    />,
+                  ];
+                })
               )}
-              <FilaDesdeElPase historial={historial} alAbrir={() => setVerOtros(true)} />
+              <FilaDesdeElPase
+                historial={historial}
+                alAbrir={() => setVerOtros(true)}
+                agrupar={agruparCompletados}
+              />
               {otrosCompletados.length > 0 ? (
                 <FilaLista
                   icono="reloj"
                   colorIcono="gris"
                   titulo="Otros pendientes completados"
-                  valor={String(otrosCompletados.length)}
+                  valor={String(completadosJuntos.length)}
                   onClick={() => setVerOtros(true)}
                 />
               ) : null}
@@ -1016,39 +1050,58 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             <SeccionSeries
               estanciaId={p.estancia_id}
               version={p.pendientes.map((x) => x.id).join(",")}
+              alVerEvolucion={setSerieAbierta}
             />
           </div>
-          <OtrosCompletados
-            abierto={verOtros}
-            alCerrar={() => setVerOtros(false)}
-            otros={otrosCompletados}
-            alElegir={(r) => setDetalle(r.id)}
-            paciente={p.paciente.nombre}
-            historial={historial}
-          />
-          <OtrosCompletados
-            abierto={verAnulados}
-            alCerrar={() => setVerAnulados(false)}
-            otros={anulados}
-            alElegir={(r) => setDetalle(r.id)}
-            paciente={p.paciente.nombre}
-            titulo="Anulados"
-          />
-          <DetallePendiente
-            r={renglonDetalle}
-            alCerrar={() => setDetalle(null)}
-            estanciaId={p.estancia_id}
-            paciente={p.paciente.nombre}
-            alCambiar={() => {
-              recargarHistorial();
-              router.refresh();
-            }}
-            alVerEstudios={() => {
-              setDetalle(null);
-              setVerOtros(false);
-              setPestana("estudios");
-            }}
-          />
+          {/* Las hojas de fotos comparten lo abierto (una apertura por foto); al cerrarse todas,
+              se libera la memoria. */}
+          <ProveedorImagenes
+            activo={verOtros || verAnulados || detalle !== null || serieAbierta !== null}
+          >
+            <OtrosCompletados
+              abierto={verOtros}
+              alCerrar={() => setVerOtros(false)}
+              otros={otrosCompletados}
+              alElegir={(r) => setDetalle(r.id)}
+              paciente={p.paciente.nombre}
+              historial={historial}
+              evolucion={evolucion}
+              alVerSerie={setSerieAbierta}
+            />
+            <OtrosCompletados
+              abierto={verAnulados}
+              alCerrar={() => setVerAnulados(false)}
+              otros={anulados}
+              alElegir={(r) => setDetalle(r.id)}
+              paciente={p.paciente.nombre}
+              titulo="Anulados"
+            />
+            <DetallePendiente
+              r={renglonDetalle}
+              alCerrar={() => setDetalle(null)}
+              estanciaId={p.estancia_id}
+              paciente={p.paciente.nombre}
+              alCambiar={() => {
+                recargarHistorial();
+                router.refresh();
+              }}
+              alVerEstudios={() => {
+                setDetalle(null);
+                setVerOtros(false);
+                setPestana("estudios");
+              }}
+              reloj={evolucion}
+            />
+            <HojaEvolucion
+              serie={evolucion?.series.find((s) => s.id === serieAbierta) ?? null}
+              reloj={evolucion}
+              alCerrar={() => setSerieAbierta(null)}
+              alAnular={() => {
+                recargarEvolucion();
+                recargarHistorial();
+              }}
+            />
+          </ProveedorImagenes>
 
           <p className="px-1 text-subencabezado text-texto-secundario">
             <button

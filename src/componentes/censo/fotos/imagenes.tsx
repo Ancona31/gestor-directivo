@@ -26,9 +26,7 @@ import type { Adjunto } from "@/lib/dominio/censo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 export type CargaImagen =
-  | { url: string; error?: undefined }
-  | { url?: undefined; error: string }
-  | null;
+  { url: string; error?: undefined } | { url?: undefined; error: string } | null;
 
 const NO_ABRE = "No se pudo abrir";
 

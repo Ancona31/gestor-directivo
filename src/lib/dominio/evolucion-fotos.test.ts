@@ -108,9 +108,9 @@ describe("cuadrosDeSerie", () => {
     expect(f[1].nota).toBe("Bordes afrontados");
     expect(f[1].opcion).toBe("Día 3 · 6 dic · 1");
     // La misma foto en otra zona dice otra hora.
-    expect(soloFotos(cuadrosDeSerie(serie, { ...reloj, zona: "America/Hermosillo" }))[1].quien).toBe(
-      "08:12 · R2 Daniela Chan Pech",
-    );
+    expect(
+      soloFotos(cuadrosDeSerie(serie, { ...reloj, zona: "America/Hermosillo" }))[1].quien,
+    ).toBe("08:12 · R2 Daniela Chan Pech");
   });
   it("comparar arranca en la primera contra la última", () => {
     const par = parInicial(c);
@@ -138,7 +138,9 @@ describe("resumenDeSerie", () => {
   it("sin falta cuando la vigente ya tiene foto o la serie no pide foto", () => {
     const conFoto: SerieConFotos = {
       ...serie,
-      vueltas: [vuelta(1, "2026-12-08", { resultado: null, fotos: [foto("h", "2026-12-08T15:00:00Z")] })],
+      vueltas: [
+        vuelta(1, "2026-12-08", { resultado: null, fotos: [foto("h", "2026-12-08T15:00:00Z")] }),
+      ],
     };
     expect(resumenDeSerie(conFoto, reloj).lineaFicha).toBe("1 foto");
     expect(resumenDeSerie({ ...serie, exige_foto: false }, reloj).faltaHoy).toBe(false);
@@ -203,7 +205,9 @@ describe("espacioDeAdjuntos", () => {
     expect(e.aviso).toBe("Queda 1 foto");
   });
   it("sin adjuntos usa 400 KB por foto; lleno no deja ninguna", () => {
-    expect(espacioDeAdjuntos({ bytesDeCadaUno: [], maxArchivos: 150, maxMb: 60 }).alcanza).toBe(150);
+    expect(espacioDeAdjuntos({ bytesDeCadaUno: [], maxArchivos: 150, maxMb: 60 }).alcanza).toBe(
+      150,
+    );
     const lleno = espacioDeAdjuntos({
       bytesDeCadaUno: Array.from({ length: 150 }, () => KB),
       maxArchivos: 150,

@@ -5,20 +5,22 @@
  * electrocardiograma, tele de tórax y radiografía de control tienen su foto a la mano aunque el
  * aviso de "Resuelto" ya se haya ido y aunque el pendiente ya esté resuelto.
  *  - Pestaña "Estudios y labs": una fila por pendiente (abierto o resuelto). Sin foto: tocar la
- *    fila abre la cámara (un toque). Con foto: tocar la fila la abre en el visor (ver, descargar,
- *    compartir registrado; el jefe la anula); la cámara discreta a la derecha agrega otra.
+ *    fila abre la cámara (un toque). Con foto: tocar la fila abre la más reciente en el visor de
+ *    fotos (f1: se desliza a las demás; descargar, compartir registrado; el jefe la anula); la
+ *    cámara discreta a la derecha agrega otra.
  * La foto queda ligada a su pendiente (0120, 0135). No hay borrar: "reemplazar" es agregar otra
  * y que el jefe anule la anterior, como el resto de los adjuntos.
  */
 import { useEffect, useState } from "react";
 import { Icono, IconoRecuadro, Lista } from "@/componentes/ui";
-import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
+import { VisorFotos } from "@/componentes/censo/fotos/Galeria";
 import {
   ETIQUETA_PENDIENTE,
   textoAdjunto,
   type FotosDePendiente,
   type TipoPendienteConFoto,
 } from "@/lib/dominio/censo";
+import { cuadrosDeFotos } from "@/lib/dominio/evolucion-fotos";
 import { leerFotosDePendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
@@ -106,7 +108,9 @@ export function SeccionFotosDePendientes({
               <button
                 type="button"
                 onClick={() =>
-                  fotos.length ? setVisor({ tipo: f.tipo, id: fotos[0].id }) : tomar(f)
+                  fotos.length
+                    ? setVisor({ tipo: f.tipo, id: cuadrosDeFotos(fotos, {}).at(-1)!.clave })
+                    : tomar(f)
                 }
                 aria-label={fotos.length ? `Ver foto: ${nombre}` : `Tomar foto: ${nombre}`}
                 className="flex min-w-0 flex-1 items-center gap-2 py-[11px] text-left"
@@ -136,9 +140,10 @@ export function SeccionFotosDePendientes({
           );
         })}
       </Lista>
-      <VisorAdjuntos
-        adjuntos={enVisor ? vivas(enVisor) : []}
+      <VisorFotos
+        cuadros={enVisor ? cuadrosDeFotos(vivas(enVisor), {}) : []}
         abierto={enVisor ? visor!.id : null}
+        nombre={enVisor ? ETIQUETA_PENDIENTE[enVisor.tipo] : undefined}
         alCerrar={() => setVisor(null)}
         alCambiar={(id) => setVisor((v) => (v ? { ...v, id } : v))}
         esJefe={piso.esJefe}
