@@ -52,7 +52,7 @@ begin
   perform app.fn_resolver_pendiente(p.id, 'Ya está') from public.pendientes p
    where p.estancia_id = est and p.estado = 'abierto' and p.tipo in ('ecg', 'rx_torax', 'rx_lesion');
   if vpa is not null then
-    perform app.fn_capturar_valoracion(est, 'vpa', vpa::public.resultado_valoracion, current_date, null,
+    perform app.fn_capturar_valoracion(est, 'vpa', vpa::public.resultado_valoracion, app.fecha_merida(now()), null,
                                        case when vpa <> 'apto' then 'Nota de prueba' end, gen_random_uuid(), null);
   end if;
 end $$;
@@ -259,7 +259,7 @@ begin
   -- El residente sí ve la marca (lectura del servicio).
   assert (select count(*) from public.protocolo_excepciones) = 3;
   -- Completar lo que faltaba: la marca se va sola.
-  perform app.fn_capturar_valoracion(pg_temp.k('vpa'), 'vpa', 'apto', current_date, null, null, gen_random_uuid(), null);
+  perform app.fn_capturar_valoracion(pg_temp.k('vpa'), 'vpa', 'apto', app.fecha_merida(now()), null, null, gen_random_uuid(), null);
 end $$;
 
 reset role;

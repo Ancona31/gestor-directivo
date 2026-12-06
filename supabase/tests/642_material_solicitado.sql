@@ -49,7 +49,7 @@ begin
   perform app.fn_resolver_pendiente(p.id, 'Ya está') from public.pendientes p
    where p.estancia_id = est and p.estado = 'abierto' and p.tipo in ('ecg', 'rx_torax', 'rx_lesion');
   if vpa is not null then
-    perform app.fn_capturar_valoracion(est, 'vpa', vpa::public.resultado_valoracion, current_date, null,
+    perform app.fn_capturar_valoracion(est, 'vpa', vpa::public.resultado_valoracion, app.fecha_merida(now()), null,
                                        case when vpa <> 'apto' then 'Nota de prueba' end, gen_random_uuid(), null);
   end if;
 end $$;

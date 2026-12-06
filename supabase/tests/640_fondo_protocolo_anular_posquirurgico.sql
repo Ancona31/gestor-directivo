@@ -58,7 +58,7 @@ begin
   perform app.fn_resolver_pendiente(p.id, 'Ya está') from public.pendientes p
    where p.estancia_id = est and p.estado = 'abierto' and p.tipo in ('ecg', 'rx_torax', 'rx_lesion');
   if vpa is not null then
-    perform app.fn_capturar_valoracion(est, 'vpa', vpa::public.resultado_valoracion, current_date, null,
+    perform app.fn_capturar_valoracion(est, 'vpa', vpa::public.resultado_valoracion, app.fecha_merida(now()), null,
                                        case when vpa <> 'apto' then 'Nota de prueba' end, gen_random_uuid(), null);
   end if;
 end $$;
@@ -292,7 +292,7 @@ begin
   -- laboratorios capturados, el estado «según su protocolo».
   perform app.fn_capturar_laboratorios(pg_temp.k('hb'), 12.5, null, null, null, null, now() - interval '10 minutes',
                                        'prequirurgico', null, gen_random_uuid());
-  perform app.fn_capturar_valoracion(pg_temp.k('vpa_na'), 'vpa', 'apto', current_date, null, null, gen_random_uuid(), null);
+  perform app.fn_capturar_valoracion(pg_temp.k('vpa_na'), 'vpa', 'apto', app.fecha_merida(now()), null, null, gen_random_uuid(), null);
   perform app.fn_resolver_pendiente(pg_temp.k('piel_d'), 'Ya cicatrizó');
   perform app.fn_capturar_laboratorios(pg_temp.k('act'), 13, 12, 250000, null, null, now() - interval '10 minutes',
                                        'prequirurgico', null, gen_random_uuid());
@@ -319,7 +319,7 @@ begin
   perform app.fn_capturar_laboratorios(pg_temp.k('hb'), 7.9, null, 90000, 300, null, now() - interval '5 minutes',
                                        'prequirurgico', null, gen_random_uuid());
   perform app.fn_marcar_grave(pg_temp.k('hb'), true, 'Choque');
-  perform app.fn_capturar_valoracion(pg_temp.k('hb'), 'vpa', 'no_apto', current_date, null, 'Nota de prueba',
+  perform app.fn_capturar_valoracion(pg_temp.k('hb'), 'vpa', 'no_apto', app.fecha_merida(now()), null, 'Nota de prueba',
                                      gen_random_uuid(), null);
 end $$;
 reset role;
