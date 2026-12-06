@@ -202,3 +202,11 @@ Pendiente:
 - Mismo patrón pendiente, sin tocar (detalle en `docs/estado/reportes/y1-prueba-580-hora.md`): `app.continuar_rotacion`, `app.orden_vigente`, `app.residente_activo`, `app.insertar_archivo`, `app.tomar_turno`.
 - Siguiente migración libre: 0601.
 - Sin verificar a mano con cuentas reales: recurrentes, VPA, PIN del jefe, reporte del piso.
+
+## Estado al 5 dic (noche): modales ordenados
+
+- Fusionado en develop: PR 58 (`cd9b16d`: «Agregar pendiente» en lista de ajustes, 8 rápidos, interruptor) y PR 59 (`dcae168`: 8 hojas de impresión y 9 diálogos del piso ordenados; dos defectos corregidos). Sin SQL; siguiente migración libre: 0601.
+- **Staging no publicó `dcae168`**: Vercel no reportó despliegue para esa fusión (45 min después seguía sirviendo `cd9b16d`). Revisar el panel de Vercel.
+- Origen y maquetas: `docs/especificacion/origen/agregar-pendiente-ordenado.md`, `modales-ordenados.md` y `maquetas/`.
+- Decisiones abiertas de Ángel: región de rayos X (una o varias), botón «Agregar material», «Transfusiones previas» en donadores sin valor, confirmación de «Terminar serie», «Apto» de un toque, listas que arrancan abiertas, estudio precargado que se apaga sin aviso, «Guardar» en tipo de hospital, Hb posquirúrgica a mano, iconos de Transfundir y Donadores; más las de recurrentes, PIN y reporte.
+- Sin verificar a mano: el interruptor en un iPad real (no se reprodujo en WebKit de Linux).
