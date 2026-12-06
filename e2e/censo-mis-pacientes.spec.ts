@@ -263,7 +263,8 @@ test("el médico de base pide un pendiente a su nombre y lo asigna a un resident
   await ficha.getByRole("button", { name: "Agregar pendiente" }).click();
   const dialogo = page.getByRole("dialog", { name: "Agregar pendiente" });
   await expect(dialogo).toContainText("Solicitado por Dr. Uno");
-  // Un toque elige al residente (opcional) y otro agrega el pendiente rápido.
+  // «Para» se abre en el sitio (z1), un toque elige al residente (opcional) y otro agrega el rápido.
+  await dialogo.locator('[data-renglon="para"] > button').click();
   const para = dialogo.getByRole("radiogroup", { name: "Asignar a un residente" });
   await expect(para.getByRole("radio", { name: "Nadie en especial" })).toHaveAttribute(
     "aria-checked",

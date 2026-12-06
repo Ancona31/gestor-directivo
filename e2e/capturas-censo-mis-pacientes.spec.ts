@@ -135,6 +135,7 @@ test("el médico de base pide un pendiente y lo asigna; el residente lo ve «par
   const ficha = m.page.getByRole("complementary").first();
   await ficha.getByRole("button", { name: "Agregar pendiente" }).click();
   const dialogo = m.page.getByRole("dialog", { name: "Agregar pendiente" });
+  await dialogo.locator('[data-renglon="para"] > button').click();
   const para = dialogo.getByRole("radiogroup", { name: "Asignar a un residente" });
   const residente = para.getByRole("radio").nth(1);
   await residente.waitFor();

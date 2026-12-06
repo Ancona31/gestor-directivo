@@ -9,6 +9,8 @@ export interface PropsInterruptor extends Omit<
   etiqueta?: ReactNode;
   etiquetaAccesible?: string;
   descripcion?: ReactNode;
+  /** Color encendido: verde (el de iOS) o rojo (p. ej. «Prioritario»). */
+  tono?: "verde" | "rojo";
   className?: string;
 }
 
@@ -17,11 +19,18 @@ export interface PropsInterruptor extends Omit<
  * un resorte crítico rápido (1 · 0.24 s, curva --ease-control) y sin rebote ni
  * estiramiento. Lleva las marcas I / O de "Etiquetas de activado/desactivado"
  * para no depender solo del color.
+ *
+ * El dibujo (riel, marcas y perilla) son `span`, y el `input` va invisible encima con ancho y alto
+ * explícitos (65 × 45: el área táctil de 44 px). Antes el `input` era el riel, con `appearance-none`
+ * y `absolute inset-0`: es un elemento reemplazado y Safari de iPad no lo estira con `inset` (se
+ * quedaba en su tamaño propio: el riel se encogía a un puntito verde y la perilla quedaba suelta).
+ * Tampoco dependemos de `::after` sobre un `input`, que WebKit no siempre pinta.
  */
 export function Interruptor({
   etiqueta,
   etiquetaAccesible,
   descripcion,
+  tono = "verde",
   className,
   id: idDado,
   ...resto
@@ -38,12 +47,20 @@ export function Interruptor({
         aria-label={etiqueta ? undefined : etiquetaAccesible}
         aria-describedby={descripcion ? `${id}-desc` : undefined}
         className={clases(
-          "peer absolute inset-0 m-0 cursor-pointer appearance-none rounded-full bg-relleno-fuerte",
-          "transition-colors duration-(--duracion-control) ease-(--ease-control) checked:bg-interruptor",
-          "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco",
-          "disabled:cursor-not-allowed disabled:opacity-40",
-          // Área táctil de 44 px.
-          "after:absolute after:-inset-[7px] after:content-['']",
+          // Ancho y alto explícitos: un elemento reemplazado no se estira con `inset`.
+          "peer absolute -top-[7px] -left-[7px] m-0 h-[45px] w-[65px] cursor-pointer appearance-none rounded-full opacity-0",
+          "disabled:cursor-not-allowed",
+        )}
+      />
+      {/* Riel: un span sí se estira con inset-0. */}
+      <span
+        aria-hidden="true"
+        className={clases(
+          "pointer-events-none absolute inset-0 rounded-full bg-relleno-fuerte",
+          "transition-colors duration-(--duracion-control) ease-(--ease-control)",
+          tono === "rojo" ? "peer-checked:bg-rojo" : "peer-checked:bg-interruptor",
+          "peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foco",
+          "peer-disabled:opacity-40",
         )}
       />
       {/* Marcas I/O */}
@@ -60,7 +77,7 @@ export function Interruptor({
         className={clases(
           "pointer-events-none absolute left-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-perilla",
           "transition-transform duration-(--duracion-control) ease-(--ease-control)",
-          "peer-checked:translate-x-5",
+          "peer-checked:translate-x-5 peer-disabled:opacity-60",
         )}
       />
     </span>
@@ -74,7 +91,7 @@ export function Interruptor({
         className,
       )}
     >
-      <span className="flex flex-col">
+      <span className="flex min-w-0 flex-col">
         <span className="text-cuerpo text-texto">{etiqueta}</span>
         {descripcion ? (
           <span id={`${id}-desc`} className="text-subencabezado text-texto-secundario">

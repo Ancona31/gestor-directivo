@@ -17,7 +17,6 @@ import {
   ETIQUETA_PENDIENTE,
   ETIQUETA_RAPIDO,
   PENDIENTES_RAPIDOS,
-  RAPIDOS_A_LA_VISTA,
   textoPendiente,
 } from "./etiquetas";
 
@@ -47,20 +46,16 @@ describe("pendientes de solicitud (0401)", () => {
       expect(CICLO_DE_SOLICITUD[t]!.formato, t).toBe(FORMATOS_DE_PENDIENTE[t]![0]);
   });
 
-  it("cada formato tiene su pendiente rápido; Donadores van con la transfusión y Curación sin formato", () => {
+  it("cada formato suelto tiene su pendiente rápido; los de cirugía van con «Programar cirugía»", () => {
     const formatos = new Set(
       PENDIENTES_RAPIDOS.filter(esDeSolicitud).map((t) => CICLO_DE_SOLICITUD[t]!.formato),
     );
     expect([...formatos].sort()).toEqual(
-      [
-        "consentimiento",
-        "estudios",
-        "hoja_quirurgica",
-        "material",
-        "referencia",
-        "servicios",
-        "transfusion",
-      ].sort(),
+      ["estudios", "material", "referencia", "servicios", "transfusion"].sort(),
+    );
+    // z1 (Ángel, 5 dic): hoja quirúrgica y consentimiento salen en paquete con la programación.
+    expect(FORMATOS_DE_PENDIENTE.programar_cirugia).toEqual(
+      expect.arrayContaining(["hoja_quirurgica", "consentimiento", "material", "transfusion"]),
     );
     expect(PENDIENTES_RAPIDOS).toContain("donadores");
     expect(PENDIENTES_RAPIDOS).toContain("curacion");
@@ -75,7 +70,6 @@ describe("pendientes de solicitud (0401)", () => {
     // Laboratorios y rayos X son dos rápidos aunque compartan hoja (Ángel cuenta 8 formatos).
     expect(PENDIENTES_RAPIDOS).toEqual(expect.arrayContaining(["actualizar_labs", "rx_control"]));
     expect(ETIQUETA_PENDIENTE.rx_control).toBe("Estudio de imagen");
-    expect(RAPIDOS_A_LA_VISTA).toBeLessThanOrEqual(PENDIENTES_RAPIDOS.length);
     for (const t of PENDIENTES_RAPIDOS) expect(ETIQUETA_RAPIDO[t], t).toBeTruthy();
   });
 

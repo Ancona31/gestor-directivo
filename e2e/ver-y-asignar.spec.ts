@@ -308,8 +308,8 @@ for (const telefono of [true, false]) {
       );
       const d = page.getByRole("dialog", { name: "Agregar pendiente" });
       await expect(d.locator("[data-opciones-jefe]")).toBeVisible();
-      // Espera a que la lista de residentes llegue.
-      await expect(d.getByRole("radio", { name: /R2/ })).toBeVisible({ timeout: 10_000 });
+      // Espera a que la lista de residentes llegue: el renglón «Para» aparece con ella.
+      await expect(d.locator('[data-renglon="para"]')).toBeVisible({ timeout: 10_000 });
       return d;
     };
     const pendienteDe = (tipo: string, texto?: string) =>
@@ -318,7 +318,10 @@ for (const telefono of [true, false]) {
 
     // 1. Residente + uno rápido: un toque guarda ya asignado.
     let d = await abrir();
+    // «Para» se abre en el sitio; elegir cierra la lista y deja el nombre a la derecha.
+    await tocar(page, d.locator('[data-renglon="para"] > button'), telefono);
     await tocar(page, d.getByRole("radio", { name: /R2/ }), telefono);
+    await expect(d.locator('[data-renglon="para"] [data-valor]')).toContainText("R2");
     await foto(page, `${ancho}-5-agregar-con-residente`);
     await tocar(page, d.locator('[data-rapido="actualizar_labs"]'), telefono);
     await expect(d).toBeHidden({ timeout: 15_000 });
@@ -328,12 +331,10 @@ for (const telefono of [true, false]) {
     // 2. Prioritario + residente + texto libre, con «Agregar».
     d = await abrir();
     await d.getByRole("textbox", { name: "Pendiente" }).fill("Interconsulta a Cardiología");
+    await tocar(page, d.locator('[data-renglon="para"] > button'), telefono);
     await tocar(page, d.getByRole("radio", { name: /R2/ }), telefono);
     await tocar(page, d.getByRole("switch", { name: "Prioritario" }), telefono);
-    await expect(d.getByRole("switch", { name: "Prioritario" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    await expect(d.getByRole("switch", { name: "Prioritario" })).toBeChecked();
     await foto(page, `${ancho}-6-agregar-prioritario`);
     await tocar(page, d.getByRole("button", { name: "Agregar", exact: true }), telefono);
     await expect(d).toBeHidden({ timeout: 15_000 });

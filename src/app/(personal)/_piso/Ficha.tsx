@@ -27,8 +27,8 @@ import {
   ETIQUETA_PENDIENTE,
   ETIQUETA_RAPIDO,
   ETIQUETA_RESULTADO_VALORACION,
-  PENDIENTES_RAPIDOS,
-  RAPIDOS_A_LA_VISTA,
+  hbManualDisponible,
+  rapidosDisponibles,
   EMBUDO_DE_PENDIENTE,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_VIA,
@@ -114,9 +114,10 @@ import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
 import { BloquePrioritarioFicha, MarcaPrioritario, textoDe } from "./Prioritarios";
 import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./MarcarPrioritario";
 import type { Prioritario } from "@/lib/dominio/prioritarios";
-import { leyendaDeQuienPide, ParaResidente, usePedidoMedicoBase } from "./PedirPendiente";
-import { OpcionesDelJefe, usePedidoDelJefe } from "./PedirDelJefe";
-import { OpcionesSeRepite, SeccionSeries, useSerieNueva } from "./Series";
+import { leyendaDeQuienPide, RenglonPara, usePedidoMedicoBase } from "./PedirPendiente";
+import { RenglonPrioritario, usePedidoDelJefe } from "./PedirDelJefe";
+import { PieSeRepite, RenglonesSeRepite, SeccionSeries, useSerieNueva } from "./Series";
+import { GrupoAjustes, useRenglonAbierto } from "./AjustesDelPendiente";
 import {
   marcaDeSerie,
   textoSeRepite,
@@ -1497,9 +1498,15 @@ function FilaAccion({
 }
 
 /**
- * Pendiente escrito con su categoría (u2: escribir y «Agregar»; un toque más para la categoría) o
+ * Pendiente escrito con su categoría (u2: escribir y «Agregar»; «¿Qué es?» para la categoría) o
  * uno de los rápidos (un toque). «Valoración o interconsulta» pregunta el servicio (un toque más:
  * dentro de la unidad por omisión) y «Donadores» cuántos paquetes (un toque más).
+ *
+ * Diseño «lista de ajustes» (z1, Ángel 5-dic; docs/especificacion/agregar-pendiente.md): el campo,
+ * «¿Qué es?» al escribir, UN grupo de renglones (Para · Prioritario · Se repite, con lo suyo) y los
+ * 8 rápidos en rejilla de dos columnas. Igual para jefe, médico de base y residente, cada uno con lo
+ * que le toca. Solo se abre un renglón a la vez. La Hb posquirúrgica a mano va en «¿Qué es?» →
+ * Laboratorio (ya no es rápido).
  */
 export function AgregarPendiente({
   abierto,
@@ -1521,7 +1528,6 @@ export function AgregarPendiente({
   const [donacion, setDonacion] = useState<EstadoDonacion>(DONACION_VACIA);
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
-  const [masRapidos, setMasRapidos] = useState(false);
   const servicios = useServicios(abierto);
   // Médico de base (0352): lo que agrega queda a su nombre y lo puede asignar a un residente.
   const pedido = usePedidoMedicoBase(abierto);
@@ -1530,6 +1536,8 @@ export function AgregarPendiente({
   // «Se repite» (0599): curación diaria con foto, glucemia cada turno… La pide cualquiera.
   const serie = useSerieNueva(abierto);
   const ocupado = guardando || pedido.pidiendo || delJefe.guardando || serie.guardando;
+  // Lista de ajustes: solo un renglón abierto a la vez («¿Qué es?», «Para», «Cada cuánto»…).
+  const renglones = useRenglonAbierto(abierto);
 
   // Cada apertura empieza en la lista, sin categoría ni servicio elegidos.
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
@@ -1601,6 +1609,9 @@ export function AgregarPendiente({
       piso.preguntarSiDifiere(p, r.valor.id);
     });
   }
+  // La Hb posquirúrgica a mano (dentro de Laboratorio), con las reglas que tenía de rápido.
+  const hbDisponible = hbManualDisponible(p.pendientes, serie);
+  const hbNoVa = escrito.hb && escrito.categoria === "laboratorio" && !hbDisponible;
   // Lo que agrega el botón «Agregar» en cada vista (null: aún falta algo).
   const tipoSangreExpediente = p.paciente.tipo_sangre;
   const interEscrita = inter.otro ? interconsultaElegida(inter) : null;
@@ -1620,41 +1631,53 @@ export function AgregarPendiente({
               },
             }
           : null
-        : pedidoEscrito(texto, escrito);
+        : hbNoVa
+          ? null
+          : pedidoEscrito(texto, escrito);
   function guardar() {
     if (porBoton) enviar(porBoton);
   }
   function tocarRapido(t: TipoPendiente) {
     setError(null);
+    renglones.cerrar();
     if (t === "interconsulta") return setVista("interconsulta");
     if (t === "donadores") return setVista("donadores");
     enviar({ tipo: t });
   }
-  // Uno por formato, del más frecuente al menos (0401): los primeros a la vista, el resto tras «Más».
-  // La interconsulta no se esconde: se pide a varios servicios a la vez.
-  const rapidos = PENDIENTES_RAPIDOS.filter(
-    (t) =>
-      (t === "interconsulta" || !p.pendientes.some((x) => x.tipo === t)) &&
-      (!serie.activa || serie.admite(t)),
-  );
-  const visibles = masRapidos ? rapidos : rapidos.slice(0, RAPIDOS_A_LA_VISTA);
+  // Los 8 a la vista (z1), del más frecuente al menos. La interconsulta no se esconde: se pide a
+  // varios servicios a la vez. Con «Se repite», solo los que admite la serie.
+  const rapidos = rapidosDisponibles(p.pendientes, serie);
   const descripcion = piso.esJefe
     ? `${p.paciente.nombre} · al equipo le aparece como nuevo, marcado como del jefe`
     : pedido.medicoBase
       ? `${p.paciente.nombre} · ${leyendaDeQuienPide(pedido.nombre)}`
       : p.paciente.nombre;
+  // UN grupo de renglones: «Para» (jefe y médico de base), «Prioritario» (jefe) y «Se repite».
   const opcionesDeQuien = (
     <>
-      <OpcionesSeRepite serie={serie} deshabilitado={ocupado} />
-      {piso.esJefe ? <OpcionesDelJefe pedido={delJefe} deshabilitado={ocupado} /> : null}
-      {pedido.medicoBase ? (
-        <ParaResidente
-          residentes={pedido.residentes}
-          para={pedido.para}
-          alElegir={pedido.setPara}
-          deshabilitado={ocupado}
-        />
-      ) : null}
+      <GrupoAjustes data-opciones-jefe={piso.esJefe ? "" : undefined} data-opciones-pendiente="">
+        {piso.esJefe ? (
+          <RenglonPara
+            residentes={delJefe.residentes}
+            para={delJefe.para}
+            alElegir={delJefe.setPara}
+            renglones={renglones}
+            deshabilitado={ocupado}
+            textoNadie="Sin asignar"
+          />
+        ) : pedido.medicoBase ? (
+          <RenglonPara
+            residentes={pedido.residentes}
+            para={pedido.para}
+            alElegir={pedido.setPara}
+            renglones={renglones}
+            deshabilitado={ocupado}
+          />
+        ) : null}
+        {piso.esJefe ? <RenglonPrioritario pedido={delJefe} deshabilitado={ocupado} /> : null}
+        <RenglonesSeRepite serie={serie} renglones={renglones} deshabilitado={ocupado} />
+      </GrupoAjustes>
+      <PieSeRepite serie={serie} />
     </>
   );
   const errorAbajo = error ? (
@@ -1667,6 +1690,7 @@ export function AgregarPendiente({
       type="button"
       onClick={() => {
         setError(null);
+        renglones.cerrar();
         setVista("lista");
       }}
       className="boton-resorte inline-flex h-9 items-center gap-1 self-start rounded-full pr-3 pl-1 text-subencabezado text-acento"
@@ -1765,45 +1789,53 @@ export function AgregarPendiente({
                 valor={escrito}
                 alCambiar={setEscrito}
                 servicios={servicios}
+                renglones={renglones}
+                hbDisponible={hbDisponible || (escrito.hb && escrito.categoria === "laboratorio")}
                 deshabilitado={ocupado}
               />
             ) : null}
+            {hbNoVa ? (
+              <p role="alert" className="px-4 text-pie text-rojo-texto">
+                {serie.activa && !serie.admite("hb_posquirurgica")
+                  ? "La Hb posquirúrgica se cierra con su captura: no pide foto en cada vuelta."
+                  : "Ya hay una Hb posquirúrgica abierta."}
+              </p>
+            ) : null}
             {opcionesDeQuien}
             {rapidos.length > 0 ? (
-              <div className="flex flex-col gap-2" role="group" aria-label="Pendientes rápidos">
-                <p className="px-1 text-pie text-texto-secundario">O uno rápido, con un toque</p>
-                <div className="flex flex-wrap gap-2">
-                  {visibles.map((t) => {
+              <div
+                className="flex flex-col gap-2 pt-1"
+                role="group"
+                aria-label="Pendientes rápidos"
+              >
+                <p className="px-4 text-pie text-texto-secundario">O uno rápido, con un toque</p>
+                <div className="grid auto-rows-fr grid-cols-2 gap-2">
+                  {rapidos.map((t) => {
                     const g = ICONO_GRUPO[GRUPO_PENDIENTE[t]];
+                    const nombre = ETIQUETA_RAPIDO[t] ?? ETIQUETA_PENDIENTE[t];
                     return (
                       <button
                         key={t}
                         type="button"
                         disabled={ocupado}
                         data-rapido={t}
-                        aria-label={ETIQUETA_RAPIDO[t] ?? ETIQUETA_PENDIENTE[t]}
+                        aria-label={nombre}
                         onClick={() => tocarRapido(t)}
-                        className="boton-resorte inline-flex h-9 items-center gap-2 rounded-full bg-superficie pr-3.5 pl-1.5 text-subencabezado text-texto disabled:opacity-50"
+                        className={clases(
+                          "boton-resorte esquina-continua flex min-h-13 min-w-0 items-center gap-2.5 rounded-lg bg-superficie py-1.5 pr-2 pl-2.5 text-left",
+                          "text-subencabezado leading-tight text-texto disabled:opacity-50",
+                          "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco",
+                        )}
                       >
                         <IconoRecuadro
                           icono={g.icono}
                           color={g.color}
-                          className="size-6! rounded-full! [&_svg]:size-[14px]"
+                          className="size-[26px]! rounded-[7px]! [&_svg]:size-[15px]"
                         />
-                        {ETIQUETA_RAPIDO[t] ?? ETIQUETA_PENDIENTE[t]}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{nombre}</span>
                       </button>
                     );
                   })}
-                  {rapidos.length > visibles.length ? (
-                    <button
-                      type="button"
-                      onClick={() => setMasRapidos(true)}
-                      className="boton-resorte inline-flex h-9 items-center rounded-full px-3 text-subencabezado text-acento"
-                      data-mas-rapidos=""
-                    >
-                      Más · {rapidos.length - visibles.length}
-                    </button>
-                  ) : null}
                 </div>
               </div>
             ) : null}

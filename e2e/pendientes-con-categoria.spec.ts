@@ -241,8 +241,12 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
   const f = await ficha(page, p);
   const modal = await abrirAgregar(page, f);
   await modal.getByLabel("Pendiente", { exact: true }).fill("Solicitar PCR de tuberculosis");
-  // Pendiente simple elegido al abrir; un toque cambia la categoría.
-  await expect(modal.getByRole("radio", { name: "Pendiente simple" })).toHaveAttribute(
+  // Pendiente simple elegido al abrir; «¿Qué es?» abre la lista y un toque cambia la categoría.
+  await expect(modal.locator('[data-renglon="categoria"] [data-valor]')).toHaveText(
+    "Pendiente simple",
+  );
+  await modal.locator('[data-renglon="categoria"] > button').click();
+  await expect(modal.getByRole("radio", { name: /^Pendiente simple/ })).toHaveAttribute(
     "aria-checked",
     "true",
   );
@@ -293,6 +297,37 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
   await ctx.close();
 });
 
+// ── B2. Hb posquirúrgica a mano: dentro de «¿Qué es?» → Laboratorio (z1) ───────────
+test("1280 Hb posquirúrgica a mano: «¿Qué es?» → Hb posquirúrgica se guarda con su tipo de siempre", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const p = await paciente(j, "Paciente Prueba Hb Manual");
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, p);
+  const modal = await abrirAgregar(page, f);
+  // Ya no es rápido; «Laboratorios» sigue de un toque.
+  await expect(modal.locator('[data-rapido="hb_posquirurgica"]')).toHaveCount(0);
+  await expect(modal.locator('[data-rapido="actualizar_labs"]')).toBeVisible();
+  await modal.getByLabel("Pendiente", { exact: true }).fill("Hb de control");
+  await modal.locator('[data-renglon="categoria"] > button').click();
+  await modal.locator('[data-categoria="hb_posquirurgica"]').click();
+  await expect(modal.locator('[data-renglon="categoria"] [data-valor]')).toHaveText(
+    "Hb posquirúrgica",
+  );
+  await modal.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect(modal).toBeHidden({ timeout: 20_000 });
+  await expect.poll(() => ultimo(p, "hb_posquirurgica").id, { timeout: 15_000 }).not.toBe("");
+  // Con una abierta, ya no se ofrece.
+  const otra = await abrirAgregar(page, f);
+  await otra.getByLabel("Pendiente", { exact: true }).fill("Otra Hb");
+  await otra.locator('[data-renglon="categoria"] > button').click();
+  await expect(otra.locator('[data-categoria="laboratorio"]')).toBeVisible();
+  await expect(otra.locator('[data-categoria="hb_posquirurgica"]')).toHaveCount(0);
+  await ctx.close();
+});
+
 // ── C. Donadores: cuántos paquetes y su solicitud de donación ─────────────────────
 test("390 → 1280 donadores: tipo de sangre y paquetes de un toque; «Solicitud de donación» con la leyenda", async ({
   browser,
@@ -307,8 +342,7 @@ test("390 → 1280 donadores: tipo de sangre y paquetes de un toque; «Solicitud
   await esperarHidratacion(agregar);
   await agregar.tap();
   const modal = page.getByRole("dialog", { name: "Agregar pendiente" });
-  const mas = modal.locator("[data-mas-rapidos]");
-  if (await mas.isVisible()) await mas.tap();
+  // Los 8 rápidos a la vista, sin «Más» (z1).
   await modal.locator('[data-rapido="donadores"]').tap();
   const don = page.getByRole("dialog", { name: "Donadores de sangre" });
   await expect(don.locator("[data-elegir-donacion]")).toBeVisible();

@@ -21,6 +21,13 @@ import {
 } from "@/lib/dominio/censo";
 import { leerServiciosAccion } from "./acciones";
 import { Opcion } from "./PedirPendiente";
+import {
+  GrupoAjustes,
+  ListaDeOpciones,
+  RenglonElegir,
+  type OpcionAjuste,
+  type RenglonAbierto,
+} from "./AjustesDelPendiente";
 
 /**
  * Lo que «Agregar pendiente» pregunta además del pendiente (u2, Ángel 4-dic;
@@ -29,7 +36,7 @@ import { Opcion } from "./PedirPendiente";
  *    «¿Dentro o fuera de la unidad?» (dentro por omisión: 4-30-200; fuera: 4-30-8);
  *  - los donadores: «¿Cuántos paquetes?» (1·2·3·4, un toque; «Otro» hasta 10) y el tipo de sangre
  *    solo si el expediente no lo trae;
- *  - el pendiente escrito: su categoría (chips; «Pendiente simple» elegida al abrir).
+ *  - el pendiente escrito: su categoría (renglón «¿Qué es?»; «Pendiente simple» elegida al abrir).
  * Sirve igual en la ficha, el pase, el censo del jefe, el médico de base y el prioritario.
  */
 
@@ -251,63 +258,108 @@ export function ElegirDonacion({
 export interface EstadoEscrito {
   categoria: CategoriaEscrita;
   interconsulta: EstadoInterconsulta;
+  /**
+   * «Hb posquirúrgica», dentro de Laboratorio (z1): se guarda como el tipo `hb_posquirurgica` de
+   * siempre (con su nombre de siempre), no como un laboratorio escrito: de eso depende que la
+   * captura de la Hb la marque posquirúrgica y cierre el pendiente (0593).
+   */
+  hb: boolean;
 }
 export const ESCRITO_INICIAL: EstadoEscrito = {
   categoria: CATEGORIA_INICIAL,
   interconsulta: INTERCONSULTA_VACIA,
+  hb: false,
 };
 
 /** El pedido del texto escrito con su categoría; null si falta algo (texto o servicio). */
 export function pedidoEscrito(texto: string, e: EstadoEscrito): PedidoPendiente | null {
   if (!texto.trim()) return null;
+  if (e.categoria === "laboratorio" && e.hb) return { tipo: "hb_posquirurgica" };
   if (e.categoria !== "interconsulta") return { texto, categoria: e.categoria };
   const i = interconsultaElegida(e.interconsulta);
   return i ? { texto, categoria: "interconsulta", interconsulta: i } : null;
 }
 
-/** «¿Qué es?»: la categoría del pendiente escrito, un toque. La interconsulta pregunta lo suyo. */
+const HB = "hb_posquirurgica";
+
+/**
+ * «¿Qué es?»: la categoría del pendiente escrito, en su renglón (z1, lista de ajustes). Al tocarlo
+ * se abre en el sitio la lista con la ayuda de cada una; elegir cierra. Dentro de Laboratorio, si
+ * `hbDisponible`, va «Hb posquirúrgica». La interconsulta pregunta lo suyo debajo del renglón.
+ */
 export function CategoriaDelEscrito({
   texto,
   valor,
   alCambiar,
   servicios,
+  renglones,
+  hbDisponible = false,
   deshabilitado,
 }: {
   texto: string;
   valor: EstadoEscrito;
   alCambiar: (v: EstadoEscrito) => void;
   servicios: readonly string[];
+  renglones: RenglonAbierto;
+  hbDisponible?: boolean;
   deshabilitado?: boolean;
 }) {
-  const ayuda = CATEGORIAS_ESCRITAS.find((c) => c.valor === valor.categoria)?.ayuda;
+  const hb = valor.hb && valor.categoria === "laboratorio";
+  const elegida = CATEGORIAS_ESCRITAS.find((c) => c.valor === valor.categoria);
+  const opciones: OpcionAjuste[] = [];
+  for (const c of CATEGORIAS_ESCRITAS) {
+    opciones.push({
+      valor: c.valor,
+      titulo: c.titulo,
+      detalle: c.ayuda,
+      datos: { "data-categoria": c.valor },
+    });
+    if (c.valor === "laboratorio" && hbDisponible)
+      opciones.push({
+        valor: HB,
+        titulo: "Hb posquirúrgica",
+        detalle: "La de siempre: al capturar la Hb se marca posquirúrgica y se cierra.",
+        dentro: true,
+        datos: { "data-categoria": HB },
+      });
+  }
+  function elegir(v: string) {
+    renglones.cerrar();
+    if (v === HB) return alCambiar({ ...valor, categoria: "laboratorio", hb: true });
+    const nueva = { ...valor, categoria: v as CategoriaEscrita, hb: false };
+    // El servicio que ya viene en el texto («… a Hematología») queda elegido.
+    if (v === "interconsulta" && !nueva.interconsulta.servicio && !nueva.interconsulta.otro) {
+      const s = servicioEnTexto(texto, servicios);
+      if (s) nueva.interconsulta = { ...nueva.interconsulta, servicio: s };
+    }
+    alCambiar(nueva);
+  }
+  const ayuda = hb
+    ? "Se guarda como «Hb posquirúrgica», con su solicitud y su captura de siempre."
+    : elegida?.ayuda;
   return (
     <div className="flex flex-col gap-2" data-categoria-escrito="">
-      <p className="px-1 text-pie text-texto-secundario">¿Qué es?</p>
-      <div role="radiogroup" aria-label="Categoría del pendiente" className="flex flex-wrap gap-2">
-        {CATEGORIAS_ESCRITAS.map((c) => (
-          <Opcion
-            key={c.valor}
-            marcada={valor.categoria === c.valor}
+      <GrupoAjustes>
+        <RenglonElegir
+          clave="categoria"
+          etiqueta="¿Qué es?"
+          valor={hb ? "Hb posquirúrgica" : (elegida?.titulo ?? "")}
+          resaltado={hb || valor.categoria !== CATEGORIA_INICIAL}
+          renglones={renglones}
+          deshabilitado={deshabilitado}
+        >
+          <ListaDeOpciones
+            etiqueta="Categoría del pendiente"
+            opciones={opciones}
+            elegida={hb ? HB : valor.categoria}
+            alElegir={elegir}
             deshabilitado={deshabilitado}
-            alElegir={() => {
-              const v = { ...valor, categoria: c.valor };
-              // El servicio que ya viene en el texto («… a Hematología») queda elegido.
-              if (
-                c.valor === "interconsulta" &&
-                !v.interconsulta.servicio &&
-                !v.interconsulta.otro
-              ) {
-                const s = servicioEnTexto(texto, servicios);
-                if (s) v.interconsulta = { ...v.interconsulta, servicio: s };
-              }
-              alCambiar(v);
-            }}
-          >
-            <span data-categoria={c.valor}>{c.titulo}</span>
-          </Opcion>
-        ))}
-      </div>
-      {ayuda ? <p className="px-1 text-leyenda text-texto-secundario">{ayuda}</p> : null}
+          />
+        </RenglonElegir>
+      </GrupoAjustes>
+      {ayuda && renglones.abierto !== "categoria" ? (
+        <p className="px-4 text-pie text-texto-secundario">{ayuda}</p>
+      ) : null}
       {valor.categoria === "interconsulta" ? (
         <ElegirInterconsulta
           servicios={servicios}
