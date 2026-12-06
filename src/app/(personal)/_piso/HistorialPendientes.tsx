@@ -15,6 +15,9 @@
  * 0136). "Hoy en el piso" no cambia.
  *  - Antigüedad desde el NACIMIENTO (0141): "Nació" y "tardó" no vuelven a cero al deshacer.
  *  - Anulados (0141–0142): solo el jefe los recibe; se ven apagados, "Anulado · motivo · quién".
+ *  - Resultado ahí mismo (t1, 0630): cada renglón hecho dice con qué se cerró (valores, valoración,
+ *    nota, foto) en su propio renglón, o «Completado sin resultado capturado»; el detalle trae todo
+ *    y «Otros pendientes completados» abre con «Desde el último pase» (ResultadoDePendiente.tsx).
  */
 import { unstable_isUnrecognizedActionError } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -39,6 +42,12 @@ import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { useDetallesPersonal } from "./detalles-personal";
 import { fechaCorta, iconoDePendiente } from "./piezas";
+import {
+  BloqueDesdeElPase,
+  DetalleResultado,
+  FotoGrande,
+  ResultadoEnRenglon,
+} from "./ResultadoDePendiente";
 
 /** Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos o se guarda una foto. */
 export function useHistorialPendientes(estanciaId: string, clave: string) {
@@ -139,10 +148,9 @@ export function detalleHecho(r: RenglonHistorial, conDuracion = false): string {
   return [
     `${etiqueta} ${cuando}`.trim(),
     conDuracion && e === "hecho" && r.cerrado_en ? cuantoTardo(nacimiento(r), r.cerrado_en) : null,
-    // Cómo se cumplió un «Otro» (0401) y cuántos paquetes se transfundieron: a la vista de quien
-    // lo pidió.
-    e === "hecho" && (r.tipo === "otro" || r.tipo === "transfundir") ? r.cierre_nota : null,
-    n ? (n === 1 ? "1 foto" : `${n} fotos`) : null,
+    // Lo hecho dice su resultado (nota, valores, fotos) en su propio renglón (t1, ResultadoEnRenglon);
+    // lo que no está hecho conserva aquí su nota y sus fotos.
+    e !== "hecho" && n ? (n === 1 ? "1 foto" : `${n} fotos`) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -166,6 +174,7 @@ export function FilaHecha({
   alAbrir,
   optimista = false,
   conDuracion = false,
+  conMiniatura = false,
 }: {
   r: RenglonHistorial;
   alAbrir: () => void;
@@ -173,6 +182,8 @@ export function FilaHecha({
   optimista?: boolean;
   /** Muestra cuánto tardó (historial de "Otros"). */
   conDuracion?: boolean;
+  /** Miniatura de la foto (solo en las listas de completados que se abren a propósito). */
+  conMiniatura?: boolean;
 }) {
   const g = iconoDePendiente(r.tipo);
   const texto = textoPendiente(r);
@@ -209,7 +220,10 @@ export function FilaHecha({
         ) : r.vencido ? (
           <span className="text-naranja-texto">Los laboratorios vencieron · tomarlos de nuevo</span>
         ) : (
-          detalleHecho(r, conDuracion)
+          <>
+            <span className="block">{detalleHecho(r, conDuracion)}</span>
+            <ResultadoEnRenglon r={r} conMiniatura={conMiniatura} />
+          </>
         )
       }
     />
@@ -223,6 +237,7 @@ export function DetallePendiente({
   estanciaId,
   paciente,
   alCambiar,
+  alVerEstudios,
 }: {
   r: RenglonHistorial | null;
   alCerrar: () => void;
@@ -230,6 +245,8 @@ export function DetallePendiente({
   paciente: string;
   /** Tras deshacer o anular: volver a leer. */
   alCambiar: () => void;
+  /** Lleva a «Estudios y labs» de la ficha (la tendencia de los laboratorios, fotos y estudios). */
+  alVerEstudios?: () => void;
 }) {
   const piso = usePiso();
   const detalles = useDetallesPersonal();
@@ -313,7 +330,7 @@ export function DetallePendiente({
                 }
               />
               <FilaLista titulo="Nació" valor={fechaHoraMerida(nacimiento(r))} />
-              {r.creado_por?.nombre && e === "anulado" ? (
+              {r.creado_por?.nombre ? (
                 <FilaLista
                   titulo="Lo pidió"
                   valor={r.creado_por.nombre}
@@ -322,7 +339,7 @@ export function DetallePendiente({
               ) : null}
               {r.cerrado_por?.nombre ? (
                 <FilaLista
-                  titulo={e === "anulado" ? "Lo anuló" : "Quién"}
+                  titulo={e === "anulado" ? "Lo anuló" : e === "hecho" ? "Lo hizo" : "Quién"}
                   valor={r.cerrado_por.nombre}
                   detalle={detalles[r.cerrado_por.id]}
                 />
@@ -334,13 +351,22 @@ export function DetallePendiente({
                 />
               ) : null}
             </Lista>
-            {conFoto && (e !== "anulado" || fotos.length > 0) ? (
+            {/* Lo que se registró al cerrar (t1): valores, valoración, hoja; la foto en grande. */}
+            {fotos[0] ? (
+              <FotoGrande adjunto={fotos[0]} alAbrir={() => setVisor(fotos[0].id)} />
+            ) : null}
+            <DetalleResultado r={r} alVerEstudios={alVerEstudios} />
+            {(conFoto && e !== "anulado") || fotos.length > 0 ? (
               <Lista titulo={fotos.length ? "Fotos" : undefined}>
                 {fotos.length ? (
                   fotos.map((a) => (
                     <FilaLista
                       key={a.id}
-                      icono={fotoEsEstudio(r.tipo as never) ? "radiografia" : "documento"}
+                      icono={
+                        a.tipo === "estudio" || (conFoto && fotoEsEstudio(r.tipo as never))
+                          ? "radiografia"
+                          : "documento"
+                      }
                       colorIcono="gris"
                       titulo={textoAdjunto(a)}
                       detalle={`${fechaCorta(a.subido_en ?? a.creado_en)}${a.creado_por?.nombre ? ` · ${a.creado_por.nombre}` : ""}`}
@@ -390,6 +416,7 @@ export function OtrosCompletados({
   alElegir,
   paciente,
   titulo = "Otros pendientes completados",
+  historial = null,
 }: {
   abierto: boolean;
   alCerrar: () => void;
@@ -397,6 +424,8 @@ export function OtrosCompletados({
   alElegir: (r: RenglonHistorial) => void;
   paciente: string;
   titulo?: string;
+  /** Con él, arriba: «Desde el último pase» (t1), con el protocolo y los demás. */
+  historial?: Historial | null;
 }) {
   const grupos = agruparPorDia(otros);
   return (
@@ -407,10 +436,19 @@ export function OtrosCompletados({
       descripcion={`${paciente} · ${otros.length} en este internamiento`}
     >
       <div className="flex flex-col gap-4 pb-2">
+        {historial ? (
+          <BloqueDesdeElPase
+            historial={historial}
+            alElegir={alElegir}
+            renglon={(r, alAbrir) => (
+              <FilaHecha key={r.id} r={r} alAbrir={alAbrir} conDuracion conMiniatura />
+            )}
+          />
+        ) : null}
         {grupos.map((g) => (
           <Lista key={g.dia} titulo={fechaCorta(g.dia)}>
             {g.renglones.map((r) => (
-              <FilaHecha key={r.id} r={r} alAbrir={() => alElegir(r)} conDuracion />
+              <FilaHecha key={r.id} r={r} alAbrir={() => alElegir(r)} conDuracion conMiniatura />
             ))}
           </Lista>
         ))}

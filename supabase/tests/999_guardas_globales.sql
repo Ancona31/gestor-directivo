@@ -702,6 +702,15 @@ begin
     -- Decisiones del piso (0602): las series vuelven al deshacer el egreso; «visto» del asignado.
     ('app.series_vuelven_al_deshacer(public.estancias, timestamptz)', '{}'),
     ('app.fn_asignados_vistos(uuid[])', '{authenticated}'),
+    -- Resultados en completados (0630, t1): lecturas invoker del historial y su enlace.
+    ('app.resultados_ligados_desde()', '{authenticated}'),
+    ('app.tipos_con_resultado_de_laboratorio()', '{authenticated}'),
+    ('app.resultado_anotar(uuid, text, uuid)', '{}'),
+    ('app.bateria_resultado_json(public.baterias_laboratorio)', '{authenticated}'),
+    ('app.bateria_sirve_a(public.baterias_laboratorio, public.tipo_pendiente)', '{authenticated}'),
+    ('app.resultado_de_pendiente(public.pendientes)', '{authenticated}'),
+    ('app.resultado_de_pendiente_id(uuid, uuid)', '{}'),
+    ('app.ultimo_pase_de(uuid, timestamptz)', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),

@@ -17,6 +17,7 @@ import {
   esPendienteDeDiagnostico,
   pelotaDelPaciente,
   recomendacionesDe,
+  textoResultado,
   tiempoDe,
   type DecisionPendiente,
   type EstudioLab,
@@ -49,6 +50,11 @@ export interface HechoPase {
   descripcion: string | null;
   decision: DecisionPendiente | null;
   por: string | null;
+  /**
+   * Lo que se registró al cerrarlo (0630, t1; crudo): «Lo último» dice el resultado para corroborar
+   * en el pase. Sin el campo (lecturas de antes), no se dice nada de más.
+   */
+  resultado?: unknown;
 }
 
 export interface LecturaPase {
@@ -139,6 +145,7 @@ export function leerLecturaPase(crudo: unknown): LecturaPase {
           descripcion: texto(u.descripcion),
           decision: texto(u.decision) as DecisionPendiente | null,
           por: texto(u.por),
+          ...(u.clase !== "visto" && "resultado" in u ? { resultado: u.resultado } : {}),
         },
       ];
     }),
@@ -577,7 +584,23 @@ export function ultimosDe(
     .filter((u) => u.estancia_id === estanciaId)
     .sort((a, b) => Date.parse(b.en) - Date.parse(a.en))
     .slice(0, 2)
-    .map((u) => [cuandoCorto(u.en, ahora, zona), textoHecho(u), u.por].filter(Boolean).join(" · "));
+    .map((u) =>
+      [cuandoCorto(u.en, ahora, zona), textoHecho(u), resultadoDeHecho(u), u.por]
+        .filter(Boolean)
+        .join(" · "),
+    );
+}
+
+/** El resultado de un pendiente cerrado de «Lo último» (t1): «Hb 9.1 g/dL», «1 foto»… */
+export function resultadoDeHecho(h: HechoPase): string | null {
+  if (h.clase !== "pendiente" || !h.tipo || h.resultado === undefined) return null;
+  const decision = h.decision ?? "hecho";
+  return textoResultado({
+    tipo: h.tipo,
+    estado: decision === "hecho" || decision === "consulta_externa" ? "resuelto" : "cancelado",
+    cierre_decision: decision,
+    resultado: h.resultado,
+  });
 }
 
 // ── Retomar ────────────────────────────────────────────────────────────────────

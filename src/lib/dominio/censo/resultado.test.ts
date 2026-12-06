@@ -1,0 +1,192 @@
+import { describe, expect, it } from "vitest";
+import type { RenglonHistorial } from "./historial";
+import {
+  desdeElUltimoPase,
+  leerResultado,
+  resumenResultado,
+  SIN_RESULTADO,
+  textoResultado,
+  textoValor,
+} from "./resultado";
+
+const base: RenglonHistorial = {
+  id: "p1",
+  tipo: "hb_posquirurgica",
+  descripcion: null,
+  estado: "resuelto",
+  origen: "manual",
+  cierre_decision: "hecho",
+  cierre_nota: "Resultados capturados",
+  creado_en: "2026-12-06T12:00:00Z",
+  cerrado_en: "2026-12-06T17:00:00Z",
+  cerrado_por: { id: "c1", nombre: "Res Uno" },
+  fotos: [],
+};
+
+const bateria = (valores: unknown[], otros: unknown[] = []) => ({
+  bateria_id: "b1",
+  tomado_en: "2026-12-06T16:30:00Z",
+  con_hora: true,
+  contexto: "posquirurgico",
+  valores,
+  otros,
+});
+
+describe("texto de un valor", () => {
+  it("con su unidad", () => {
+    expect(textoValor({ clave: "hb", valor: 10.2 })).toBe("Hb 10.2 g/dL");
+    expect(textoValor({ clave: "plaquetas", valor: 120000 })).toBe("Plaq 120,000 /µL");
+    expect(textoValor({ clave: "tp", valor: 13 })).toBe("TP 13 s");
+    expect(textoValor({ clave: "tsh", valor: 4.125 })).toBe("TSH 4.125 mUI/L");
+  });
+});
+
+describe("lectura defensiva", () => {
+  it("lo mal formado se descarta", () => {
+    expect(leerResultado(null)).toBeNull();
+    const r = leerResultado({
+      ligado: "otro",
+      labs: [{ bateria_id: "b", tomado_en: "x", valores: [{ clave: "nope", valor: 1 }] }, {}],
+      valoraciones: [{ tipo: "vpo", resultado: "quizas" }],
+    });
+    expect(r?.ligado).toBeNull();
+    expect(r?.labs).toHaveLength(1);
+    expect(r?.labs[0].valores).toEqual([]);
+    expect(r?.valoraciones).toEqual([]);
+  });
+});
+
+describe("resumen del renglón", () => {
+  it("Hb posquirúrgica: solo la Hb, en rojo si baja según el servicio", () => {
+    const r = resumenResultado({
+      ...base,
+      resultado: {
+        ligado: "id",
+        labs: [
+          bateria([
+            { clave: "hb", valor: 9.1, fuera: true, anulado: false },
+            { clave: "plaquetas", valor: 200000, fuera: false, anulado: false },
+          ]),
+        ],
+      },
+    });
+    expect(r.clase).toBe("resultado");
+    expect(r.piezas).toEqual([{ texto: "Hb 9.1 g/dL", rojo: true }]);
+    expect(
+      textoResultado({
+        ...base,
+        resultado: { labs: [bateria([{ clave: "hb", valor: 11, fuera: false }])] },
+      }),
+    ).toBe("Hb 11 g/dL");
+  });
+
+  it("laboratorios: todos los valores y los agregados; lo anulado no cuenta", () => {
+    const r = resumenResultado({
+      ...base,
+      tipo: "actualizar_labs",
+      resultado: {
+        labs: [
+          bateria(
+            [
+              { clave: "hb", valor: 12, fuera: false, anulado: true },
+              { clave: "plaquetas", valor: 120000, fuera: true, anulado: false },
+            ],
+            [{ nombre: "Creatinina", valor: "0.9", unidad: "mg/dL", anulado: false }],
+          ),
+        ],
+      },
+    });
+    expect(r.piezas.map((p) => p.texto)).toEqual(["Plaq 120,000 /µL", "Creatinina 0.9 mg/dL"]);
+    expect(r.piezas[0].rojo).toBe(true);
+  });
+
+  it("si todo lo capturado se anuló, lo dice", () => {
+    const r = resumenResultado({
+      ...base,
+      resultado: { labs: [bateria([{ clave: "hb", valor: 9, fuera: true, anulado: true }])] },
+    });
+    expect(r.piezas.map((p) => p.texto)).toEqual(["El resultado capturado se anuló"]);
+  });
+
+  it("pendiente simple: la nota con que se cerró", () => {
+    expect(
+      textoResultado({
+        ...base,
+        tipo: "otro",
+        cierre_nota: "Folio del cultivo de herida es el 1025",
+      }),
+    ).toBe("Folio del cultivo de herida es el 1025");
+  });
+
+  it("valoración: resultado y riesgo, sin repetir la nota de la base", () => {
+    expect(
+      textoResultado({
+        ...base,
+        tipo: "vpa",
+        cierre_nota: "Valoración capturada: apto",
+        resultado: { valoraciones: [{ tipo: "vpa", resultado: "apto", riesgo: "ASA II" }] },
+      }),
+    ).toBe("VPA: Apto · ASA II");
+  });
+
+  it("fotos: cuántas (la miniatura la pone la pantalla)", () => {
+    const foto = { id: "a", anulado_en: null } as RenglonHistorial["fotos"][number];
+    const r = resumenResultado({ ...base, tipo: "curacion", cierre_nota: null, fotos: [foto] });
+    expect(r).toMatchObject({ clase: "resultado", fotos: 1, piezas: [] });
+    expect(textoResultado({ ...base, tipo: "curacion", cierre_nota: null, fotos: [foto] })).toBe(
+      "1 foto",
+    );
+  });
+
+  it("cerrado sin resultado: lo dice, solo en los tipos que lo esperan", () => {
+    expect(resumenResultado({ ...base, resultado: {} }).clase).toBe("sin_resultado");
+    expect(textoResultado({ ...base, tipo: "curacion", cierre_nota: null })).toBe(SIN_RESULTADO);
+    // La hoja quirúrgica se cumple con el cierre: nada de más.
+    expect(resumenResultado({ ...base, tipo: "hoja_quirurgica", cierre_nota: null }).clase).toBe(
+      "ninguno",
+    );
+  });
+
+  it("anulado y no aplica ya dicen su motivo", () => {
+    expect(
+      resumenResultado({ ...base, cierre_decision: "anulado", estado: "cancelado" }).clase,
+    ).toBe("ninguno");
+    expect(
+      resumenResultado({ ...base, cierre_decision: "no_aplica", estado: "cancelado" }).clase,
+    ).toBe("ninguno");
+  });
+
+  it("lo anterior a 0630 ligado por cercanía se marca", () => {
+    const r = resumenResultado({
+      ...base,
+      resultado: {
+        ligado: "aproximado",
+        labs: [bateria([{ clave: "hb", valor: 10.6, fuera: false }])],
+      },
+    });
+    expect(r.aproximado).toBe(true);
+  });
+});
+
+describe("desde el último pase", () => {
+  it("lo cerrado desde entonces, sin anulados, del más reciente al más antiguo", () => {
+    const viejo = { ...base, id: "v", cerrado_en: "2026-12-05T12:00:00Z" };
+    const nuevo = { ...base, id: "n", cerrado_en: "2026-12-06T17:00:00Z" };
+    const medio = { ...base, id: "m", tipo: "vpa" as const, cerrado_en: "2026-12-06T14:00:00Z" };
+    const anulado = { ...base, id: "a", cierre_decision: "anulado" as const };
+    const abierto = { ...base, id: "x", estado: "abierto" as const, cerrado_en: null };
+    const d = desdeElUltimoPase({
+      protocolo: [medio, abierto],
+      otros: [viejo, nuevo, anulado],
+      ultimo_pase: {
+        desde: "2026-12-06T14:00:00Z",
+        de_pase: true,
+        dia: "2026-12-05",
+        por: "Dr. X",
+      },
+    });
+    expect(d?.pase.por).toBe("Dr. X");
+    expect(d?.renglones.map((r) => r.id)).toEqual(["n", "m"]);
+    expect(desdeElUltimoPase({ protocolo: [], otros: [] })).toBeNull();
+  });
+});

@@ -149,9 +149,9 @@ end $$;
 
 -- Otro servicio y quirófano no ven nada.
 select pg_temp.como('00000000-0000-0000-0000-0000000136d2');
-do $$ begin assert app.historial_pendientes(pg_temp.k('p1')) = '{"otros": [], "anulados": [], "protocolo": []}'::jsonb; end $$;
+do $$ begin assert app.historial_pendientes(pg_temp.k('p1')) = '{"otros": [], "anulados": [], "protocolo": [], "ultimo_pase": null}'::jsonb; end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000136d3');
-do $$ begin assert app.historial_pendientes(pg_temp.k('p1')) = '{"otros": [], "anulados": [], "protocolo": []}'::jsonb; end $$;
+do $$ begin assert app.historial_pendientes(pg_temp.k('p1')) = '{"otros": [], "anulados": [], "protocolo": [], "ultimo_pase": null}'::jsonb; end $$;
 reset role;
 
 rollback;

@@ -1,0 +1,86 @@
+# Resultados en los completados (6 dic 2026)
+
+Lo que Ángel pidió el 6 de diciembre al revisar «Otros pendientes completados». Construido en t1:
+migración `supabase/migrations/0630_resultados_en_completados.sql`, reporte
+`docs/estado/reportes/t1-resultados-en-completados.md`.
+
+Origen de cada punto: [Ángel] lo dijo él; [Aceptada] lo propuso el orquestador y Ángel lo
+aprobó; [Claude] lo decidió el escritor por ser lo más conservador (a confirmar); [No se habló].
+
+## Lo que vio
+
+- [Ángel] Completó una Hb posquirúrgica capturando el valor. En «Otros pendientes completados» el
+  renglón decía «Hecho… tardó…», pero no el valor. «¿Dónde quedan?»
+- [Ángel] «Parte del pase de visita es corroborar que los pendientes previos se hayan hecho.»
+
+## La regla
+
+- [Aceptada] **Todo pendiente completado muestra su resultado ahí mismo, sin salir de la
+  pantalla.** Vale en «Otros pendientes completados» y en toda lista de completados: ficha, modo
+  pendientes, pase de visita y entrega de guardia (si los lista).
+
+## En el renglón
+
+- [Aceptada] Hb posquirúrgica: «Hb 10.2 g/dL», en rojo si está baja según la configuración del
+  servicio.
+- [Aceptada] Laboratorios: los valores que se pidieron, con lo fuera de rango marcado.
+- [Aceptada] Curación o fotos: una miniatura. Estudio de imagen: una miniatura o «Ver estudio».
+- [Aceptada] Pendiente simple: su comentario. Transfusión, interconsulta, envío y los demás: lo
+  que se registró al cerrarlos.
+- [Aceptada] En el teléfono, el resultado va en su propia línea, debajo del título.
+
+## Al tocar el renglón
+
+- [Aceptada] Se abre el detalle completo: quién lo pidió, quién lo hizo y cuándo, todos los
+  valores capturados y las fotos en grande, con una URL firmada de vida corta que nunca se guarda
+  en caché.
+- [Aceptada] Hay un enlace directo a la pestaña que corresponde (labs, fotos o estudios).
+
+## Cerrado sin resultado
+
+- [Aceptada] Se muestra visible: «Completado sin resultado capturado».
+- [Aceptada] Anulado y «No aplica» siguen siendo distintos, cada uno con su motivo.
+
+## «Desde el último pase»
+
+- [Aceptada] Un bloque «Desde el último pase», encima de los completados.
+- [Aceptada] «Último pase» se define con lo que ya existe en el dominio: el día de guardia de
+  07:00 a 07:00 y las funciones de zona del servicio, sin zona fija nueva. La definición queda
+  documentada.
+- [Claude] **La definición:**
+  - Se toma el día de guardia anterior más reciente en que alguien marcó al paciente como «visto»
+    en el pase (`pase_vistos`).
+  - Se cuenta desde el **primer** visto de ese día.
+  - El pase de hoy no cuenta. Así, mientras se pasa visita hoy, el bloque enseña lo que se cerró
+    desde el pase anterior, que es justo lo que se corrobora.
+  - Si nunca se le pasó visita, se cuenta desde el inicio del día de guardia de ayer o desde el
+    ingreso, lo que sea más tarde. El pie lo dice: «sin pase registrado».
+
+## Lo que se auditó
+
+- [Aceptada] Se revisó tipo por tipo qué se guarda al cerrar y si queda ligado al pendiente por id
+  o solo por coincidencia. Lo que no estaba ligado se ligó con una tabla, por id y no por tipo:
+  desde 0605 pueden estar abiertos varios pendientes del mismo tipo.
+- [Aceptada] Lo que se cerró antes del arreglo se lee con una regla determinista y documentada.
+  Los datos no se corrigen a mano.
+
+## Lo que decidió el escritor (a confirmar con Ángel)
+
+- [Claude] Las miniaturas solo aparecen dentro de las listas de completados que uno abre (la
+  hoja «Otros pendientes completados»), no en la ficha principal. Cada apertura de una imagen
+  queda en la bitácora, y no se quiere registrar aperturas que nadie pidió. En la ficha va el
+  conteo «1 foto».
+- [Claude] La curación simple (no de serie) no tiene dónde tomar foto al cerrarla. Solo la tienen
+  las vueltas de una serie con «pide foto en cada vuelta». No se amplió.
+- [Claude] El laboratorio especial («Ya está» con nota opcional) no captura un valor ligado. Se
+  muestra su nota o, si no tiene, «Completado sin resultado capturado».
+- [Claude] El resultado de un laboratorio cerrado antes del arreglo cuya batería no se creó en la
+  misma captura se muestra con la leyenda «aproximado», en lugar de esconderlo.
+
+## No se habló
+
+- [No se habló] Si «Desde el último pase» debe contar por residente (su último pase) o por
+  paciente. Se hizo por paciente, sin importar quién pasó.
+- [No se habló] La entrega de guardia no lista completados, así que no se tocó.
+- [No se habló] El modo pendientes solo da un conteo de completados. La lista de «Pendientes de
+  hoy» sí lleva ya el resultado de lo hecho.
