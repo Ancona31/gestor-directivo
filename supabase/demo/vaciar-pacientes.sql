@@ -108,6 +108,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.pendiente_actualizaciones', 'vaciar', 'bitácora de pendientes'),
   ('public.pendiente_aplazamientos', 'vaciar', 'aplazamientos (modo pendientes)'),
   ('public.pendiente_asignaciones', 'vaciar', 'asignaciones de pendientes'),
+  ('public.pendiente_envios', 'vaciar', 'claves de envío de «Agregar pendiente» (doble toque)'),
   ('public.pendiente_prioridades', 'vaciar', 'prioritarios del jefe'),
   ('public.pendiente_series', 'vaciar', 'pendientes que se repiten'),
   ('public.pendiente_serie_vueltas', 'vaciar', 'vueltas de los pendientes que se repiten'),
