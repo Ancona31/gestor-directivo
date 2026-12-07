@@ -257,3 +257,13 @@ Lecciones para el orquestador:
 Sin verificar (falta dispositivo real o el bloque de Quirófano): estado «Programado» y su burbuja, recarga automática en la app instalada, barra de menú del iPhone tras girar, salto de la lista al escribir en «Agregar pendiente», interruptor en iPad, imprimir en Edge y en iPad, tiempo real con dos dispositivos. Quedan 14 objetos huérfanos de Storage en staging.
 
 Preguntas abiertas para Ángel (g1): la misma regla de «solo con resultado» para la VPO; texto «Capturar valoración»; quitar el aviso naranja en las series «otro» y «transfundir» sin foto; agregar resultado a pacientes ya egresados.
+
+## Estado al 7 dic (madrugada): cierre de construcción de Piso
+
+En staging: **PR 65** (g1) y **PR 66** (versión `cb7ebb3`, migraciones hasta la **0690**; siguiente libre **0691**; no existen 0673–0679 ni 0681–0689).
+
+- **PR 66** — la VPO se cierra solo con su resultado y las vueltas de series «otro» y «transfundir» dicen «Hecho» (h1, `0672`); historial de censos por día, copia congelada a las 7:00, solo jefe, en «Censos anteriores» (k1, `0680`); en vivo en censo, ficha, pase, modo pendientes, pendientes de hoy, resumen y tablero (l1, `0690`).
+- Decidido por Ángel: no se construye el resultado tardío para egresados; el historial no reconstruye días anteriores.
+- Pendiente de Ángel: cuánto tiempo se conservan las copias del censo (hoy, para siempre); aviso naranja en pendientes sueltos «otro» nacidos de una valoración; las decisiones menores de los reportes h1, k1 y l1.
+- Lección: las pruebas SQL que tocan `realtime` se corren también con `npm run supabase:local` + `npm run supabase:probar` (el Postgres pelado usa un sustituto con otros tipos).
+- Con esto Ángel da por cerrada la construcción de Piso; faltan solo sus pruebas en dispositivo real.
