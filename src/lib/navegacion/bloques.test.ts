@@ -98,6 +98,25 @@ describe("navegación por bloques", () => {
 });
 
 describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
+  it("censos anteriores: el índice vuelve a Inicio; un mes, al índice; un día, a su mes", () => {
+    expect(padreDeRuta("/jefatura/censos")).toEqual({
+      href: "/jefatura",
+      etiqueta: "Inicio",
+      soloTelefono: true,
+    });
+    expect(padreDeRuta("/jefatura/censos/2026/12")).toEqual({
+      href: "/jefatura/censos",
+      etiqueta: "Censos anteriores",
+      soloTelefono: false,
+    });
+    expect(padreDeRuta("/jefatura/censos/2026/12/06")).toEqual({
+      href: "/jefatura/censos/2026/12",
+      etiqueta: "Diciembre",
+      soloTelefono: false,
+    });
+    expect(vistaDeRuta("/jefatura/censos/2026/12/06")).toEqual({ tipo: "inicio" });
+  });
+
   it("las raíces de cada vista no tienen padre", () => {
     for (const r of ["/jefatura", "/jefatura/configuracion", "/hoy", "/censo", "/mas", "/"])
       expect(padreDeRuta(r)).toBeNull();

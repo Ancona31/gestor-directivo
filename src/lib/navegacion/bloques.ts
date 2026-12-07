@@ -1,4 +1,5 @@
 import type { DestinoNavegacion, NombreIcono } from "@/componentes/ui";
+import { MESES, RUTA_CENSOS_ANTERIORES, rutaDelMes } from "@/lib/dominio/historial-censos";
 
 /**
  * Navegación por bloques (decisión del 30-nov, maqueta `docs/maquetas/navegacion-bloques.html`).
@@ -199,7 +200,12 @@ function dentro(ruta: string, base: string): boolean {
 export function vistaDeRuta(ruta: string): Vista {
   const r = ruta.split(/[?#]/)[0] || "/";
   // La ruta anterior de los pendientes antiguos solo redirige a Resumen de piso.
-  if (r === RUTA_INICIO_JEFE || dentro(r, RUTA_PENDIENTES_ANTIGUOS_ANTERIOR))
+  // Censos anteriores (0680) cuelgan del tablero (Inicio), no de Configuración.
+  if (
+    r === RUTA_INICIO_JEFE ||
+    dentro(r, RUTA_PENDIENTES_ANTIGUOS_ANTERIOR) ||
+    dentro(r, RUTA_CENSOS_ANTERIORES)
+  )
     return { tipo: "inicio" };
   if (dentro(r, RUTA_INICIO_JEFE)) return { tipo: "configuracion" };
   const bloque = BLOQUES.find((b) => b.rutas.some((base) => dentro(r, base)));
@@ -257,6 +263,19 @@ export function padreDeRuta(ruta: string): Padre | null {
   // Lo que cuelga de Resumen de piso vuelve a él en todos los tamaños.
   if (dentro(r, RUTA_PENDIENTES_ANTIGUOS) || dentro(r, RUTA_ENTREGAS_ANTERIORES)) {
     return { href: RUTA_RESUMEN_PISO, etiqueta: "Resumen", soloTelefono: false };
+  }
+  // Censos anteriores (0680): el índice vuelve a Inicio; un mes, al índice; un día, a su mes.
+  if (dentro(r, RUTA_CENSOS_ANTERIORES)) {
+    const [anio, mes, dia] = r.slice(RUTA_CENSOS_ANTERIORES.length + 1).split("/");
+    if (!anio) return { href: RUTA_INICIO_JEFE, etiqueta: "Inicio", soloTelefono: true };
+    if (!dia || !/^\d{4}$/.test(anio) || !/^\d{2}$/.test(mes ?? ""))
+      return { href: RUTA_CENSOS_ANTERIORES, etiqueta: "Censos anteriores", soloTelefono: false };
+    const nombre = MESES[Number(mes) - 1] ?? "";
+    return {
+      href: rutaDelMes(Number(anio), Number(mes)),
+      etiqueta: `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)}`,
+      soloTelefono: false,
+    };
   }
   // El destino de Configuración más largo que contiene la ruta (sin el Resumen).
   let destino: DestinoNavegacion | null = null;

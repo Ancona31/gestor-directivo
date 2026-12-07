@@ -260,6 +260,9 @@ export type Database = {
 "config_censo":
 { Args: { "servicio": string }; Returns: Json
                            },
+"congelar_censo":
+{ Args: { "p_servicio": string }; Returns: Json
+                           },
 "consumir_instalacion_cuenta":
 { Args: { "token": string }; Returns: {
               "auth_user_id": string,"nombre": string,"personal_id": string
@@ -2135,6 +2138,14 @@ export type Database = {
 "series_vuelven_al_deshacer":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_captura": string }; Returns: number
                            },
+"servicio_de_tarea":
+{ Args: Record<PropertyKey, never>; Returns: unknown
+                          SetofOptions: {
+        from: "*"
+        to: "servicio_de_tarea"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "servicio_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -2240,6 +2251,12 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"tomar_censo_diario_servicio":
+{ Args: { "p_servicio": string }; Returns: boolean
+                           },
+"tomar_censos_diarios":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "tomar_fotos_ocupacion":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -2926,6 +2943,38 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "cat_servicios_interconsulta_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"censos_diarios": {
+                  Row: {
+                    "contenido": NonNullable<Json>,"fecha": string,"forma": number,"id": string,"pacientes": number,"programado_para": string,"servicio_id": string,"servicio_nombre": string,"tomado_en": string,"unidad_id": string,"zona_horaria": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contenido": NonNullable<Json>,"fecha": string,"forma"?: number,"id"?: string,"pacientes": number,"programado_para": string,"servicio_id": string,"servicio_nombre": string,"tomado_en"?: string,"unidad_id": string,"zona_horaria": string
+                  }
+                  Update: {
+                    "contenido"?: NonNullable<Json>,"fecha"?: string,"forma"?: number,"id"?: string,"pacientes"?: number,"programado_para"?: string,"servicio_id"?: string,"servicio_nombre"?: string,"tomado_en"?: string,"unidad_id"?: string,"zona_horaria"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "censos_diarios_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "censos_diarios_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "censos_diarios_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
