@@ -188,7 +188,10 @@ export function leerSenales(
   let campos = 0;
   for (const el of Array.from(doc.querySelectorAll(SELECTOR_CAMPO))) {
     if (!campoAMedioEscribir(describirCampo(el))) continue;
-    if (ms !== undefined && !escribiendoAhora(doc.activeElement === el, escritos.get(el), ahora, ms))
+    if (
+      ms !== undefined &&
+      !escribiendoAhora(doc.activeElement === el, escritos.get(el), ahora, ms)
+    )
       continue;
     campos += 1;
   }

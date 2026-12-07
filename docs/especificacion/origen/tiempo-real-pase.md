@@ -62,3 +62,54 @@ decisiones del día.»
 - [Aceptada] Nada de submit automático, scraping ni integración con PHEDS u otro sistema del IMSS.
 - [No se habló] Quién está viendo el mismo paciente a la vez (presencia) y avisar «R2 Tun está
   cerrando esto»: no se pidió y no se construyó.
+
+## Etapa 3: en vivo en toda la app (6 dic, rama `l1-en-vivo-en-toda-la-app`, migración 0690)
+
+Ángel probó el pase con dos aparatos reales y funcionó. Su decisión, 6 de diciembre:
+
+[Ángel] «La función de en tiempo real… la íbamos a aplicar para toda la app».
+
+Con eso se juntan la etapa 2 (modo pendientes y Pendientes de hoy) y el resto del piso.
+
+**Qué pantallas**
+- [Aceptada] Se ponen al día solas: censo (tabla y lista; las vistas Tarjetas y Tablero se
+  quitaron el 1 dic), la ficha completa (pendientes, completados, labs, valoraciones, estudios y
+  fotos, estado, cama, registro), modo pendientes, Pendientes de hoy, Pendientes más antiguos,
+  Resumen de piso y el tablero del jefe. El pase de visita sigue como estaba.
+- [Claude] No se conectan, a propósito: la entrega de guardia (es un recorrido paso a paso por
+  paciente; que se reacomode a medio recorrido estorba), los embudos (`/censo/<paciente>/…`, son
+  formularios), la vista previa del reporte del piso y la del impreso (son el papel tal como se va
+  a imprimir), «Entregas anteriores» y «Más» (no enseñan nada del censo de hoy).
+
+**Que no estorbe**
+- [Aceptada] Si la persona está escribiendo, tiene una hoja o un diálogo abierto, o un envío o una
+  captura en curso, la pantalla no se mueve: se pone al día al terminar. Es la definición única de
+  `src/lib/navegacion/momento-seguro.ts` (la misma de la recarga sola de la app).
+- [Claude] Dos matices para el en vivo: la ficha en el inspector del escritorio no cuenta como
+  diálogo (es la pantalla misma), y el texto cuenta mientras se escribe (el campo tiene el foco o se
+  tecleó hace menos de 3 s). Un dato fresco no borra lo escrito (nada se desmonta), así que un
+  borrador olvidado en un campo no congela la pantalla para siempre.
+- [Claude] El pase de visita sigue «directo», como lo aprobó Ángel en la etapa 1: con la hoja
+  abierta se ve el renglón irse detrás.
+- [Aceptada] No se pierde lo escrito, el desplazamiento, las secciones abiertas ni el foco.
+
+**Que sea barato**
+- [Aceptada] Una sola suscripción por pantalla (en el marco), no una por pieza. Ráfagas juntas
+  (400 ms, tope 1.5 s). Con la pestaña oculta se pausa y se pone al día al volver.
+- [Aceptada] Si el aviso trae al paciente, las lecturas aparte de la ficha (historial, fotos,
+  estudios, labs, registro) se repiten solo en la ficha de ESE paciente; la de otro no se recarga.
+- [Claude] Modo pendientes conserva su latido de 8 s (dice desde dónde trabaja cada quien y trae
+  la versión del modo, que incluye cosas que no son del censo); el canal lo adelanta.
+
+**Lo que avisa (0690)**
+- [Claude] Se sumaron los disparadores que faltaban con el mismo patrón de 0590 (solo ids, por
+  servicio): resultados de pendientes y lo agregado al laboratorio especial, estudios y fotos
+  (adjuntos), baterías de laboratorio, estado del paciente, salidas de la unidad y del operado,
+  cambios de servicio, egreso deshecho, cirugías y su preparación, «Programar», excepciones del
+  protocolo, formatos emitidos, «Vigilar» de la entrega, envíos, aplazamientos y cambios de
+  series, el hilo de valoraciones, pacientes (por su internamiento), camas, configuración del
+  servicio (umbrales y cuota), entregas de guardia y sus acuses, entregas pedidas, guardias y «No
+  se pudo» de prioritarios. El material solicitado ya avisaba (es una solicitud). La huella del
+  sondeo de respaldo creció con todas.
+- [Claude] No avisan: el latido de modo pendientes (cada 8 s por persona, sería ruido) y lo que es
+  de una sola persona (vistos, vistas del censo, apariencia).
