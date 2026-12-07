@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RenglonHistorial } from "./historial";
 import {
   desdeElUltimoPase,
+  esperaResultado,
   leerResultado,
   resumenResultado,
   SIN_RESULTADO,
@@ -261,6 +262,54 @@ describe("curación sin foto y resultado agregado después", () => {
     expect(leerResultado({ agregados: [agregado, { texto: "" }, null] })?.agregados).toEqual([
       agregado,
     ]);
+  });
+});
+
+// h1 (decisión del jefe, 6 dic): la vuelta de una serie de «otro» o «transfundir» cerrada sin foto
+// ni nota dice solo «Hecho»; el pendiente suelto de esos tipos conserva el aviso.
+describe("vueltas de una serie: solo «Hecho»", () => {
+  const vacio = { ...base, cierre_nota: null };
+  it("«otro» y «transfundir» en serie, sin foto ni nota: nada de «sin resultado capturado»", () => {
+    for (const tipo of ["otro", "transfundir"] as const) {
+      const r = { ...vacio, tipo, resultado: { serie: true } };
+      expect(resumenResultado(r).clase).toBe("ninguno");
+      expect(textoResultado(r)).toBeNull();
+      expect(esperaResultado(tipo, true)).toBe(false);
+    }
+  });
+  it("los sueltos de esos tipos conservan el aviso", () => {
+    for (const tipo of ["otro", "transfundir"] as const) {
+      expect(textoResultado({ ...vacio, tipo, resultado: {} })).toBe(SIN_RESULTADO);
+      expect(textoResultado({ ...vacio, tipo, resultado: { serie: false } })).toBe(SIN_RESULTADO);
+      expect(esperaResultado(tipo, false)).toBe(true);
+    }
+  });
+  it("las demás series sí esperan dato", () => {
+    for (const tipo of ["hb_posquirurgica", "rx_control", "lab_especial", "interconsulta"] as const)
+      expect(textoResultado({ ...vacio, tipo, resultado: { serie: true } })).toBe(SIN_RESULTADO);
+  });
+  it("con nota o foto, la vuelta dice lo suyo", () => {
+    expect(
+      textoResultado({
+        ...vacio,
+        tipo: "transfundir",
+        cierre_nota: "Ya se transfundió · 1 paquete",
+        resultado: { serie: true },
+      }),
+    ).toBe("Ya se transfundió · 1 paquete");
+    expect(
+      textoResultado({
+        ...vacio,
+        tipo: "otro",
+        fotos: undefined,
+        resultado: { serie: true, fotos: 1 },
+      }),
+    ).toBe("1 foto");
+  });
+  it("la lectura solo acepta el booleano", () => {
+    expect(leerResultado({ serie: true })?.serie).toBe(true);
+    expect(leerResultado({ serie: "si" })?.serie).toBe(false);
+    expect(leerResultado({})?.serie).toBe(false);
   });
 });
 

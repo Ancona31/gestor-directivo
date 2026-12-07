@@ -122,7 +122,7 @@ function accionDe(t: Tarea): AccionTarea {
       ? { texto: "Capturar resultados", icono: "matraz" }
       : p.tipo === "lab_especial" // u1 (0650): pide su resultado
         ? { texto: "Capturar resultado", icono: "matraz" }
-        : cierreDe(p.tipo) === "valoracion" // g1 (0670): la VPA no se cierra con «Ya está»
+        : cierreDe(p.tipo) === "valoracion" // 0670 y 0672: ni la VPA ni la VPO se cierran con «Ya está»
           ? { texto: "Capturar valoración", icono: "cheque" }
           : cierreDe(p.tipo) === "transfusion"
             ? { texto: "Hecho: transfundido", icono: "gota" }
