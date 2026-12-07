@@ -22,6 +22,12 @@ export interface Aplicador {
   intentar: () => void;
   /** ¿Hay algo anotado sin aplicar? */
   pendiente: () => boolean;
+  /**
+   * ¿Ya se intentó y espera (pestaña oculta o momento no seguro)? Solo entonces vale intentarlo al
+   * cerrar una hoja, soltar el foco o volver a la pestaña: si la ráfaga aún junta avisos, se le deja
+   * juntar (un adelanto pediría datos dos veces y se cruzaría con la navegación).
+   */
+  esperando: () => boolean;
   cancelar: () => void;
 }
 
@@ -37,6 +43,7 @@ export function crearAplicador({
   reintentoMs?: number;
 }): Aplicador {
   let hay = false;
+  let espera = false;
   let todos = false;
   const estancias = new Set<string>();
   let reloj: ReturnType<typeof setTimeout> | null = null;
@@ -49,13 +56,18 @@ export function crearAplicador({
     parar();
     if (!hay) return;
     // Oculta: nada hasta volver (quien lo usa llama a intentar en visibilitychange).
-    if (!visible()) return;
+    if (!visible()) {
+      espera = true;
+      return;
+    }
     if (!seguro()) {
+      espera = true;
       reloj = setTimeout(intentar, reintentoMs);
       return;
     }
     const lote: Lote = todos ? "todos" : new Set(estancias);
     hay = false;
+    espera = false;
     todos = false;
     estancias.clear();
     aplicar(lote);
@@ -68,9 +80,11 @@ export function crearAplicador({
     },
     intentar,
     pendiente: () => hay,
+    esperando: () => hay && espera,
     cancelar() {
       parar();
       hay = false;
+      espera = false;
       todos = false;
       estancias.clear();
     },

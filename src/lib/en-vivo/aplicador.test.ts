@@ -91,6 +91,25 @@ describe("cuándo se aplican los datos frescos", () => {
     expect(lotes).toHaveLength(0);
     expect(ap.pendiente()).toBe(false);
   });
+
+  it("solo «espera» lo que ya se intentó: lo que la ráfaga aún junta no se adelanta", () => {
+    const { estado, lotes, ap } = armar({ seguro: false });
+    ap.anotar(A);
+    // Anotado, pero la ráfaga no ha llamado a intentar: soltar el foco no debe adelantarlo.
+    expect(ap.pendiente()).toBe(true);
+    expect(ap.esperando()).toBe(false);
+    ap.intentar();
+    expect(ap.esperando()).toBe(true);
+    estado.seguro = true;
+    ap.intentar();
+    expect(lotes).toHaveLength(1);
+    expect(ap.esperando()).toBe(false);
+    // Oculta también cuenta como espera (al volver, se intenta en el acto).
+    estado.visible = false;
+    ap.anotar(B);
+    ap.intentar();
+    expect(ap.esperando()).toBe(true);
+  });
 });
 
 describe("versiones por paciente (la ficha de otro no se recarga)", () => {

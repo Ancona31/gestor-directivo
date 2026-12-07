@@ -144,10 +144,12 @@ export function useEnVivo({
       },
       transporteDeSiempre,
     );
-    // Momentos en que puede volverse seguro (o visible): se intenta en el acto, sin esperar el
-    // reintento. Al cerrar una hoja, el <dialog> tarda un cuadro en soltar `open`.
+    // Momentos en que puede volverse seguro (o visible): si ya se intentó y espera, se intenta en
+    // el acto, sin esperar el reintento. Mientras la ráfaga junta avisos, no se adelanta (un foco
+    // que se suelta no debe pedir datos dos veces). Al cerrar una hoja, el <dialog> tarda un
+    // cuadro en soltar `open`.
     const yaMismo = () => {
-      if (aplicador.pendiente()) setTimeout(aplicador.intentar, 0);
+      if (aplicador.esperando()) setTimeout(aplicador.intentar, 0);
     };
     const dejarDeOir = alSoltarOcupacion(yaMismo);
     document.addEventListener("visibilitychange", yaMismo);
