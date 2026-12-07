@@ -363,6 +363,9 @@ export type Database = {
 "en_vivo_canal":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"en_vivo_enviar":
+{ Args: { "p_estancia": string,"p_servicio": string }; Returns: undefined
+                           },
 "en_vivo_version":
 { Args: Record<PropertyKey, never>; Returns: string
                            },

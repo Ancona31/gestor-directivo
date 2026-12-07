@@ -12,9 +12,10 @@
  * La dirección lleva al paciente actual (`?paciente=`): «atrás» o la pastilla regresan a él.
  *
  * En vivo (u4; Ángel, 4 dic): lo que otra persona del servicio cambia aparece solo en 1–2 s
- * (`useEnVivo`). Los datos frescos nunca cambian de paciente a nadie (se sigue por su id), no
- * recolocan el carril si no cambió quién está en él (ni bajo el dedo), no cierran la ficha, las
- * hojas ni los embudos, y respetan la lista congelada de «Faltan de ver». Lo que cambió otra
+ * (`useEnVivo`, montado una vez en el marco: `useEnVivoDelPiso`, modo «directo»). Los datos
+ * frescos nunca cambian de paciente a nadie (se sigue por su id), no recolocan el carril si no
+ * cambió quién está en él (ni bajo el dedo), no cierran la ficha, las hojas ni los embudos, y
+ * respetan la lista congelada de «Faltan de ver». Lo que cambió otra
  * persona se resalta un instante.
  */
 import { useRouter } from "next/navigation";
@@ -69,7 +70,7 @@ import { BotonDarDeAlta, darDeAltaALaVista, HojaParaCuando } from "../../_piso/D
 import { LimiteFicha } from "../../_piso/LimiteFicha";
 import { ANCHO_INSPECTOR, PanelFicha } from "../../_piso/PanelFicha";
 import { SinConexionEnVivo } from "../../_piso/SinConexionEnVivo";
-import { useEnVivo } from "../../_piso/useEnVivo";
+import { useEnVivoDelPiso } from "../../_piso/EnVivo";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
 import { guardarRetorno, olvidarRetorno } from "./retorno";
 import { TarjetaPase, type VistoLocal } from "./TarjetaPase";
@@ -149,7 +150,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   const zona = lectura?.zona ?? null;
 
   // ── En vivo: lo que cambia otra persona llega solo; se resalta un instante ──
-  const { sinConexion, deOtros } = useEnVivo({ yo });
+  const { sinConexion, deOtros } = useEnVivoDelPiso();
   const firmas = useMemo(() => firmasDePendientes(censo.pacientes), [censo.pacientes]);
   const [firmasVistas, setFirmasVistas] = useState(firmas);
   const [cambios, setCambios] = useState(SIN_CAMBIOS);

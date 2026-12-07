@@ -43,11 +43,15 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
   const lectura = await leerPaseDeVisita(cliente).catch(() => null);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   const filtro = typeof params.filtro === "string" ? params.filtro : null;
+  const yo = lectura?.yo ?? (captura.tipo === "jefe" ? null : (captura.personalId ?? null));
   return (
     <MarcoPiso
       activo={RUTA_PASE_VISITA}
       quien={quien}
       asignados={asignados}
+      // En vivo «directo» (u4): se pone al día aunque haya una hoja abierta; el aviso de «Sin
+      // conexión» lo pinta el pase en su lugar.
+      enVivo={{ modo: "directo", yo, indicador: false }}
       servicio={censo.ok ? (censo.datos.servicio?.nombre ?? null) : null}
     >
       {censo.ok ? (
@@ -56,7 +60,7 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
           lectura={lectura}
           rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
           esJefe={quien.esJefe}
-          yo={lectura?.yo ?? (captura.tipo === "jefe" ? null : (captura.personalId ?? null))}
+          yo={yo}
           pacienteInicial={paciente}
           filtroPedido={filtro}
         />

@@ -59,9 +59,11 @@ begin
     assert app.instalar_en_vivo(), 'la política se instala con Realtime presente';
   end if;
 end $$;
--- Los avisos de esta prueba: solo los de sus temas (en Supabase hay otros).
+-- Los avisos de esta prueba: solo los de sus temas (en Supabase hay otros) y de un paciente (desde
+-- 0690 también avisa lo que no es de un paciente, como la configuración que se siembra abajo).
 create or replace function pg_temp.avisos(servicio uuid) returns setof realtime.messages
-language sql as $$ select * from realtime.messages where topic = 'en-vivo:' || servicio::text $$;
+language sql as $$ select * from realtime.messages where topic = 'en-vivo:' || servicio::text
+                                                     and payload ->> 'estancia' is not null $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
 -- Unidad A (…a1/b1): Res Uno (c1/d1), Res Dos (c2/d2). Unidad B (…a2/b2): Res Vecino (c9/d9).
@@ -103,9 +105,10 @@ begin
   -- Ninguna tabla clínica se publica para postgres_changes: el canal es solo de avisos.
   assert not exists (select from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'),
     'nada de public en supabase_realtime';
-  -- El aviso sale de todo lo que la tarjeta del pase enseña (16; 0599 suma las series y sus vueltas).
+  -- El aviso sale de todo lo que la tarjeta del pase enseña (16; 0599 suma las series y sus
+  -- vueltas). 0690 suma lo del resto de la app: la cuenta exacta está en 690_en_vivo_en_toda_la_app.
   assert (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid
-           where t.tgname = 'en_vivo' and c.relnamespace = 'public'::regnamespace) = 18;
+           where t.tgname = 'en_vivo' and c.relnamespace = 'public'::regnamespace) >= 18;
   -- La política de realtime.messages: solo recibir, solo broadcast.
   assert exists (select from pg_policy where polname = 'en_vivo_servicio_recibe' and polcmd = 'r'
                   and polrelid = 'realtime.messages'::regclass);

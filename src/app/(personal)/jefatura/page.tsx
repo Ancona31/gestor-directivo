@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
+import { ProveedorEnVivo } from "../_piso/EnVivo";
 import { ErrorCarga } from "../_piso/Estados";
 import { MarcoJefatura } from "./_componentes/MarcoJefatura";
 import { leerTablero } from "./datos-tablero";
@@ -31,7 +32,13 @@ async function Contenido() {
   } catch (e) {
     unstable_rethrow(e); // la redirección a /entrar sigue su camino
   }
-  if (d) return <Tablero {...d} />;
+  // En vivo (l1): las cifras del piso se ponen al día solas cuando alguien del servicio cambia algo.
+  if (d)
+    return (
+      <ProveedorEnVivo>
+        <Tablero {...d} />
+      </ProveedorEnVivo>
+    );
   return (
     <div className="px-4 py-6 md:px-6">
       <h1 className="text-titulo-1 text-texto">Tablero del servicio</h1>

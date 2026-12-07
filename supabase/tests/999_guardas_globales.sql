@@ -682,6 +682,9 @@ begin
     ('app.en_vivo_canal()', '{authenticated}'),
     ('app.en_vivo_version()', '{authenticated}'),
     ('app.instalar_en_vivo()', '{}'),
+    -- «En vivo» en toda la app: el envío aparte y el aviso de pacientes (0690).
+    ('app.en_vivo_enviar(uuid, uuid)', '{}'),
+    ('app.en_vivo_avisar_paciente()', '{}'),
     -- Candado contra el doble trabajo: el rechazo con quién y cuándo (0591).
     ('app.persona_breve(uuid, uuid)', '{}'),
     ('app.hace_cuanto(timestamptz)', '{}'),
