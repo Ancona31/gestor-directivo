@@ -120,7 +120,7 @@ del mismo servicio cambia algo, la pantalla se pone al día sola. Se usa la mism
 | `npm run lint` | 0 errores |
 | `npm run tipos` | limpio |
 | `npm run formato:verificar` | limpio |
-| `npm run pruebas` | 141 archivos, 1547 pruebas en verde |
+| `npm run pruebas` | 141 archivos, 1548 pruebas en verde |
 | `BASE_REF=origin/develop npm run verificar` | en verde (solo avisos de huecos) |
 | `npm run build` | en verde |
 | `npm run tipos:bd:verificar` | al día |
@@ -129,7 +129,34 @@ del mismo servicio cambia algo, la pantalla se pone al día sola. Se usa la mism
 | `scripts/probar-vaciar.sh` | en verde |
 | E2E nuevas (`en-vivo-en-toda-la-app.spec.ts`) | 8 de 8 |
 | `pase-en-vivo.spec.ts` (u4) | 3 de 3 |
-| E2E completa | ver abajo |
+| E2E completa (`--trace off`, 3 workers) | 521 pasaron, 1 falló (ajena e intermitente), 137 se saltaron |
+
+### La E2E completa y lo que se corrigió
+
+- **Primera corrida:** 517 pasaron y 5 fallaron. Repetí cada falla sola 3 veces y comparé con
+  una compilación de la rama base (`0c6e709`).
+  - `pase-de-visita.spec.ts:323` era mía. Con l1 falló 3 de 3; en la base pasó 3 de 3.
+    - **Causa:** soltar el foco o cerrar una hoja adelantaba lo que la ráfaga todavía juntaba.
+      El pase pedía datos dos veces seguidas mientras la tarjeta cambiaba la dirección
+      (`?paciente=`), y Next recargaba la página entera: se perdía la hoja «Agregar pendiente».
+    - **Arreglo:** el aplicador distingue «anotado» de «ya intentado y esperando»
+      (`esperando()`). Solo lo que espera se reintenta al soltar el foco, cerrar una hoja o
+      volver a la pestaña. Hay una prueba unitaria nueva.
+    - Después del arreglo pasó 3 de 3, y su archivo junto con el pase en vivo, el modo
+      pendientes y lo nuevo pasó 27 de 27.
+  - Las otras cuatro pasaron solas 3 de 3 y no son mías:
+    - `antiguedad-alerta.spec.ts:136`, «el elemento no hidrató»;
+    - `modo-pendientes.spec.ts:214`: lee la base sin esperar después de «Empezar», porque el
+      título «Lo mío, en curso» siempre está;
+    - `barra-pegada-abajo.spec.ts:159` (chromium y webkit): 6 de 6 sola y también 6 de 6 en la
+      base. Falla con carga, cuando la navegación devuelve el scroll arriba justo después de
+      medir.
+- **Segunda corrida completa, con el arreglo:** 521 pasaron y 1 falló:
+  `pendientes-de-hoy.spec.ts:231`, «un toque desde el final del pase», donde la dirección no
+  cambió. Repetida sola pasó 3 de 3, y su archivo completo con 3 workers pasó 9 de 9.
+- **`npm run supabase:probar`** (no se pide; corrió sobre la base del stack con datos de las e2e)
+  falló en 002, 020, 050 y 244, que esperan una base limpia («más de una fila», «29 servicios»).
+  `bd:todo` sobre la base propia `gd_l1` pasó entero.
 
 - **Prueba SQL 690** (dos unidades):
   - comprueba la lista exacta de tablas con disparador;
