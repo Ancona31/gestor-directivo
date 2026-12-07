@@ -177,8 +177,13 @@ for (const motor of ["chromium", "webkit"] as const) {
         await page.waitForLoadState("networkidle");
         await page.goto("/hoy");
         await page.waitForLoadState("networkidle");
-        const alto = await page.evaluate(() => document.documentElement.scrollHeight);
-        expect(alto, `${t}: la página es más larga que la pantalla`).toBeGreaterThan(h);
+        // El contenido llega por partes: se espera a que la página ya sea más larga que la pantalla.
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollHeight), {
+            message: `${t}: la página es más larga que la pantalla`,
+            timeout: 20_000,
+          })
+          .toBeGreaterThan(h);
 
         await pegada(page, `${t} inicio`);
         await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2));

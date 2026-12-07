@@ -66,6 +66,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/pendientes">, "searc
       quien={quien}
       servicio={servicio}
       asignados={asignados}
+      enVivo={{}}
       pantallaCompleta
     >
       {censo.ok ? (
@@ -108,6 +109,7 @@ async function Hoy({
       activo={RUTA_MODO_PENDIENTES}
       quien={quien}
       asignados={asignados}
+      enVivo={{}}
       servicio={
         lectura?.servicio?.nombre ?? (censo.ok ? (censo.datos.servicio?.nombre ?? null) : null)
       }

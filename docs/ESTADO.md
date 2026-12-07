@@ -227,3 +227,33 @@ Preguntas abiertas para Ángel:
 - Pendientes: laboratorio a mano crea `lab_especial`; uno abierto por tipo (segunda curación o transfusión se rechaza); regla del nombre; colores de iconos.
 - Piso: «Esperan envío a otra unidad» cuenta solo pendientes de envío abiertos (y confirmar el nombre); «Devolver al censo» no revive series; la tira plegada del teléfono no cuenta como «visto».
 - Pruebas suyas pendientes: interruptor en iPad real, botón de imprimir en Edge, impresión en iPad, tiempo real con dos dispositivos.
+
+## Estado al 6 dic (noche): fallas de fondo, fotos y decisiones de pendientes
+
+En staging hasta el **PR 64** (versión `af5038d`, migraciones hasta la **0660**). El **PR 65** (g1, `0670` y `0671`) queda en revisión; siguiente migración libre **0672**. No existen 0601, 0606–0629, 0631–0639, 0644–0649, 0651–0659 ni 0661–0669.
+
+- **PR 62** — varios pendientes del mismo tipo (q1, `0605`): `pendiente_envios` con clave de envío contra el doble toque.
+- **PR 63** — fallas de fondo:
+  - nombre del paciente en el teléfono (c1/c1b): nombre corto en dos renglones;
+  - versión nueva (v1): `/api/version`, recarga sola en momento seguro, ningún error mudo en acciones;
+  - resultados en completados (t1, `0630`): valor capturado visible y «Desde el último pase»;
+  - protocolo (r1, `0640`–`0642`; r2, `0643`): laboratorios fuera de rango solo avisan; «Programar sin protocolo / de urgencia» para jefe y médicos de base con motivo obligatorio; material de osteosíntesis termina en «Material solicitado»; la VPA cerrada no renace.
+- **PR 64** — laboratorio especial pide resultado y curación suelta ofrece foto (u1, `0650`); evolución de fotos, visor único y cuota de 150 archivos / 60 MB por paciente (f1, `0660`); ancla del viewport para la barra de menú en la app instalada (b1).
+- **PR 65** — la VPA se cierra solo con su resultado, curación sin foto dice «Hecho», resultado tardío del laboratorio especial (g1).
+
+Reglas de programación decididas por Ángel (origen: `docs/especificacion/origen/fallas-de-fondo-6-dic.md`):
+
+- Camino normal: bloquean protocolo incompleto o vencido, VPO/VPA «no apto» y paciente grave. Los laboratorios fuera de rango solo avisan.
+- Camino 2, «Programar sin protocolo / de urgencia»: única forma de saltarse el protocolo; solo jefe y médicos de base; motivo obligatorio; marca «Sin protocolo completo».
+- «Programado» no retrocede por laboratorios nuevos: sale una burbuja que se puede cerrar, «Se sugiere reprogramar: motivo».
+- PIN: tope de 7 días, sin aviso; la regla de PIN obvios es solo para el jefe.
+
+Lecciones para el orquestador:
+
+- Exigir a cada escritor la suite e2e **completa** (una parcial dejó pasar la regresión de r1).
+- Toda tabla nueva de `public` se clasifica en `supabase/demo/vaciar-pacientes.sql` y se corre `scripts/probar-vaciar.sh`.
+- La numeración de migraciones respeta el orden de envío: staging rechaza un número menor después de uno mayor.
+
+Sin verificar (falta dispositivo real o el bloque de Quirófano): estado «Programado» y su burbuja, recarga automática en la app instalada, barra de menú del iPhone tras girar, salto de la lista al escribir en «Agregar pendiente», interruptor en iPad, imprimir en Edge y en iPad, tiempo real con dos dispositivos. Quedan 14 objetos huérfanos de Storage en staging.
+
+Preguntas abiertas para Ángel (g1): la misma regla de «solo con resultado» para la VPO; texto «Capturar valoración»; quitar el aviso naranja en las series «otro» y «transfundir» sin foto; agregar resultado a pacientes ya egresados.

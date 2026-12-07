@@ -106,3 +106,42 @@ reporte `docs/estado/reportes/g1-decisiones-vpa-curacion-lab.md`.
 
 - [Ángel] La VPA del protocolo sigue obligatoria y sin «No aplica»: el caso raro entra por
   «Programar sin protocolo / de urgencia».
+
+## Respuestas del jefe a g1 (6 dic; construido en h1)
+
+Transmitidas por el orquestador; las frases entre comillas son textuales. Construido en h1:
+migración `0672_vpo_se_cierra_con_su_resultado.sql`, reporte
+`docs/estado/reportes/h1-vpo-candado-y-series-hecho.md`.
+
+### A construir
+
+- [Ángel] **VPO igual que la VPA.** «que vpo sea igual que la preanestesica». Reemplaza la nota
+  «VPO: no se cambió» de g1.
+- [Claude] Mismo candado en la base, con el disparador de 0670 generalizado
+  (`app.valoracion_pide_resultado`, para VPA y VPO): la VPO solo pasa a «hecha» si en la misma
+  operación se capturó su valoración apto o apto con recomendaciones; «No apto» la deja abierta para
+  revalorar; anular un «No apto» con la anterior apta la cierra; el egreso la cierra; «No aplica»,
+  anular, «consulta externa», «Sin protocolo prequirúrgico» y «se operó de urgencia sin valoración»
+  siguen su camino con su motivo. Mensaje: «La VPO se cierra con su resultado: apto, apto con
+  recomendaciones o no apto». En la pantalla la VPO ya iba por la misma hoja que la VPA (solo
+  resultado, sin «Ya está») y su botón en el modo pendientes ya decía «Capturar valoración». Lo ya
+  cerrado no se toca y nada renace. Sigue naciendo igual (por edad o crónicas, según la configuración
+  del servicio) y la dan Medicina interna o Cardiología.
+- [Ángel] **Quitar «Completado sin resultado capturado» donde no tenga sentido.** «quita el
+  completado sin resultado capturado donde no tenga sentido». Acordado con él: las **vueltas de una
+  serie** de tipo «otro» y «transfundir», cerradas sin foto ni nota, dicen solo «Hecho» (como la
+  curación), sin el aviso naranja. Los pendientes **sueltos** de «otro» y «transfundir» conservan el
+  aviso.
+- [Claude] La regla vive en un solo lugar (`src/lib/dominio/censo/resultado.ts`,
+  `TIPOS_QUE_ESPERAN_RESULTADO` + `esperaResultado`); la base solo dice en el resultado del pendiente
+  que es la vuelta de una serie. Otros casos donde el aviso podría no tener sentido quedan listados en
+  el reporte h1 para que el jefe decida; no se cambiaron.
+
+### Confirmadas, no se construyen
+
+- [Ángel] **Resultado tardío de egresados.** «el resultado tardío ya no es necesario si el paciente
+  se egresó del censo de manera definitiva». No se construye «Agregar resultado» para egresados
+  (respuesta a la pregunta 4 de g1). La base ya aceptaba el texto después del egreso (0671) y se deja
+  como está; en pantalla solo se ofrece mientras el paciente sigue en el censo.
+- [Ángel] **«Capturar valoración».** El texto del botón de la VPA (y la VPO) en el modo pendientes
+  quedó aprobado.

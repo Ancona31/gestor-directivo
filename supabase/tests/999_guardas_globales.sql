@@ -127,6 +127,7 @@ begin
     ('pendientes_vistos', 'registro de solo inserción de quién abrió qué pendiente (novedad por persona); no es dato clínico ni se edita'),
     ('eventos_acceso', 'registro de solo inserción de los eventos del acceso (desbloqueos, PIN, passkeys); ya es la bitácora de lo que registra'),
     ('fotos_ocupacion', 'cálculo derivado que escriben solo la tarea programada y la reconstrucción (0244); no es captura de nadie y se rehace cada hora el día en curso'),
+    ('censos_diarios', 'copia inmutable de solo inserción que escribe solo la tarea programada (0680); no es captura de nadie, no cambia ni se borra'),
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
     ('valoracion_pelotas', 'tramos derivados (quién tiene la pelota y desde cuándo) que escribe solo app.hilo_anotar_pelota; no son captura de nadie y se deducen de pendientes, solicitudes y respuestas, ya auditadas'),
     ('pendientera_presencias', 'latido del modo pendientes (quién trabaja ahora y desde qué aparato) que refresca solo el sondeo cada 30 s; no es captura de nadie');
@@ -681,6 +682,9 @@ begin
     ('app.en_vivo_canal()', '{authenticated}'),
     ('app.en_vivo_version()', '{authenticated}'),
     ('app.instalar_en_vivo()', '{}'),
+    -- «En vivo» en toda la app: el envío aparte y el aviso de pacientes (0690).
+    ('app.en_vivo_enviar(uuid, uuid)', '{}'),
+    ('app.en_vivo_avisar_paciente()', '{}'),
     -- Candado contra el doble trabajo: el rechazo con quién y cuándo (0591).
     ('app.persona_breve(uuid, uuid)', '{}'),
     ('app.hace_cuanto(timestamptz)', '{}'),
@@ -772,6 +776,10 @@ begin
     ('app.tomar_fotos_ocupacion_servicio(uuid)', '{}'),
     ('app.tomar_fotos_ocupacion()', '{}'),
     ('app.fn_reconstruir_fotos_ocupacion(date, date)', '{authenticated}'),
+    ('app.servicio_de_tarea()', '{}'),
+    ('app.congelar_censo(uuid)', '{}'),
+    ('app.tomar_censo_diario_servicio(uuid)', '{}'),
+    ('app.tomar_censos_diarios()', '{}'),
     ('app.fn_deshacer_salida_unidad(uuid, text)', '{authenticated}'),
     ('app.fn_configurar_alerta_fuera(integer)', '{authenticated}'),
     ('app.salida_unidad_json(public.salidas_de_unidad)', '{authenticated}'),

@@ -37,11 +37,16 @@ import { ETIQUETA_FRECUENCIA } from "@/lib/dominio/pendientes-recurrentes";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { leerEvolucionDeFotosAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { useVersionEnVivo } from "./EnVivo";
 import { iconoDePendiente } from "./piezas";
 
-/** Las series con foto del internamiento; se vuelve a leer con `clave` y con cada foto guardada. */
+/**
+ * Las series con foto del internamiento; se vuelve a leer con `clave`, con cada foto guardada y
+ * cuando alguien del servicio cambia algo de ESTE paciente (en vivo, l1).
+ */
 export function useEvolucionDeFotos(estanciaId: string, clave: string) {
   const piso = usePiso();
+  const vivo = useVersionEnVivo(estanciaId);
   const [evolucion, setEvolucion] = useState<EvolucionDeFotos | null>(null);
   const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
@@ -55,7 +60,7 @@ export function useEvolucionDeFotos(estanciaId: string, clave: string) {
     return () => {
       vigente = false;
     };
-  }, [estanciaId, clave, piso.versionFotos, vuelta]);
+  }, [estanciaId, clave, piso.versionFotos, vuelta, vivo]);
   return { evolucion, recargar: () => setVuelta((v) => v + 1) };
 }
 

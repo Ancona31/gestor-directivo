@@ -8,6 +8,7 @@ import { VigiaPrioritarios } from "./Prioritarios";
 import { fechaLarga } from "./formato";
 import { ProveedorAsignados } from "./Asignados";
 import { ProveedorSeries } from "./Series";
+import { ProveedorEnVivo, type OpcionesEnVivo } from "./EnVivo";
 import type { AsignadoAMi } from "@/lib/dominio/asignados";
 
 /**
@@ -22,6 +23,7 @@ export function MarcoPiso({
   denso = false,
   pantallaCompleta = false,
   asignados,
+  enVivo,
   children,
 }: {
   activo: string;
@@ -36,9 +38,15 @@ export function MarcoPiso({
    * y las marcas salgan desde el primer cuadro. Sin él, el marco lo lee al montar.
    */
   asignados?: AsignadoAMi[] | null;
+  /**
+   * La pantalla se pone al día sola con lo que cambia otra persona del servicio (l1; Ángel, 6 dic:
+   * «para toda la app»). Una sola suscripción por pantalla, aquí. Sin él, la pantalla no escucha.
+   */
+  enVivo?: OpcionesEnVivo;
   children: ReactNode;
 }) {
   const esJefe = quien?.esJefe ?? false;
+  const contenido = <ProveedorSeries vigilar={quien !== null}>{children}</ProveedorSeries>;
   return (
     <MarcoBloques
       activo={activo}
@@ -57,7 +65,7 @@ export function MarcoPiso({
         generadoEn={quien ? new Date().toISOString() : ""}
       >
         {/* Pendientes recurrentes (0599): las omisiones del piso, para la ficha, el pase y el jefe. */}
-        <ProveedorSeries vigilar={quien !== null}>{children}</ProveedorSeries>
+        {enVivo && quien ? <ProveedorEnVivo {...enVivo}>{contenido}</ProveedorEnVivo> : contenido}
       </ProveedorAsignados>
       {/* Aviso de prioritarios del jefe (hoja con «Enterado») y sondeo ligero de su versión. */}
       {quien ? (

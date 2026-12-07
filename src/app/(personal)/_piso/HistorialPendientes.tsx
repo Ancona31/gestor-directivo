@@ -39,6 +39,7 @@ import {
 import { deshacerPendienteAccion } from "./acciones";
 import { leerHistorialPendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { useVersionEnVivo } from "./EnVivo";
 import {
   cuadrosDeFotos,
   type EvolucionDeFotos,
@@ -51,9 +52,13 @@ import { useDetallesPersonal } from "./detalles-personal";
 import { fechaCorta, iconoDePendiente } from "./piezas";
 import { BloqueDesdeElPase, DetalleResultado, ResultadoEnRenglon } from "./ResultadoDePendiente";
 
-/** Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos o se guarda una foto. */
+/**
+ * Lee el historial; se vuelve a leer cuando cambian los pendientes abiertos, se guarda una foto o
+ * alguien del servicio cambia algo de ESTE paciente (en vivo, l1).
+ */
 export function useHistorialPendientes(estanciaId: string, clave: string) {
   const piso = usePiso();
+  const vivo = useVersionEnVivo(estanciaId);
   const [historial, setHistorial] = useState<Historial | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [vuelta, setVuelta] = useState(0);
@@ -77,7 +82,7 @@ export function useHistorialPendientes(estanciaId: string, clave: string) {
     return () => {
       vigente = false;
     };
-  }, [estanciaId, clave, piso.versionFotos, vuelta]);
+  }, [estanciaId, clave, piso.versionFotos, vuelta, vivo]);
   return { historial, error, recargar: () => setVuelta((v) => v + 1) };
 }
 

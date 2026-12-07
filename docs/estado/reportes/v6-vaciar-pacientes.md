@@ -71,6 +71,7 @@ queda para recargar, apagada.
 | `public.cirugias`, `public.cirugia_preparacion`, `public.incapacidades`, `privado.tokens_recurso` | cirugías, preparación, incapacidades, tokens de cierre de cirugía y de proveedor |
 | `public.entregas_guardia`, `public.acuses_entrega`, `public.entregas_pedidas` | entregas de guardia (la cuenta de «no hechas» arranca de la primera entrega: queda en cero) |
 | `public.fotos_ocupacion` | fotos diarias de ocupación (la tarea horaria toma la de hoy, en cero) |
+| `public.censos_diarios` | historial de censos (0680): las copias congeladas del censo de cada día; la tarea toma la del día siguiente |
 | `public.rol_tratante` | turno del rol de tratantes: el siguiente ingreso vuelve al primero del rol |
 | `public.turnos`, `public.turnos_jornadas` | turnos de consulta (NSS y nombre) y su contador del día |
 | `auditoria.lecturas` | bitácora de lecturas: impresos y exportaciones de datos de pacientes |

@@ -93,7 +93,8 @@ begin
   perform app.fn_resolver_pendiente(pg_temp.k('labs'));             -- pasa a «recabar» (0401)
   perform app.fn_resolver_pendiente(pg_temp.k('labs'), 'Resultados en el expediente'); -- se cierra
   perform app.fn_resolver_pendiente(pg_temp.k('otro1'), 'Se habló con el familiar');
-  perform app.fn_resolver_pendiente(pg_temp.k('vpo'));
+  -- La VPO no se cierra con «Ya está» (0672): «consulta externa» y se deshace igual.
+  perform app.fn_decidir_pendiente(pg_temp.k('vpo'), 'consulta_externa', null);
   perform app.fn_deshacer_pendiente(pg_temp.k('vpo'));               -- vuelve a abrir uno nuevo
 
   -- Foto del ECG, después de resuelto.

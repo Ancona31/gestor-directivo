@@ -133,6 +133,8 @@ begin
 
   -- Fotos diarias de ocupación de las dos unidades (la tarea programada).
   perform app.tomar_fotos_ocupacion();
+  -- Y el censo congelado del día de cada servicio (historial de censos, 0680).
+  perform app.tomar_censos_diarios();
 end $$;
 SQL
 sql <<'SQL'
@@ -142,6 +144,7 @@ begin
   assert (select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id
            where p.nss in ('9911223344', '9911223355', '8811223344', '8811223355')) = 4, 'los cuatro a mano';
   assert exists (select from public.fotos_ocupacion), 'fotos de ocupación';
+  assert (select count(distinct unidad_id) from public.censos_diarios) = 2, 'censos del historial de las dos unidades';
   assert (select count(*) from auditoria.lecturas) >= 3, 'lecturas';
   assert exists (select from public.archivos), 'archivo';
   assert exists (select from public.entregas_pedidas), 'entrega pedida';
@@ -192,7 +195,7 @@ begin
      where c.relkind = 'r' and n.nspname in ('public', 'privado', 'auditoria')
        and (a.attname in ('estancia_id', 'paciente_id', 'pendiente_id', 'cirugia_id')
             or n.nspname || '.' || c.relname in ('public.pacientes', 'public.estancias', 'public.entregas_guardia',
-                 'public.acuses_entrega', 'public.entregas_pedidas', 'public.fotos_ocupacion',
+                 'public.acuses_entrega', 'public.entregas_pedidas', 'public.fotos_ocupacion', 'public.censos_diarios',
                  'public.pendientera_presencias', 'public.rol_tratante', 'public.turnos', 'public.turnos_jornadas',
                  'public.archivos', 'auditoria.lecturas', 'privado.tokens_recurso'))
        and n.nspname || '.' || c.relname <> 'public.telegram_vinculos'
