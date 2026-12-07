@@ -35,6 +35,7 @@ import {
   type DatosAdjunto,
 } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { useVersionEnVivo } from "./EnVivo";
 import { sinRespuesta } from "./HistorialPendientes";
 import { fechaCorta } from "./piezas";
 import { subirConProgreso, SubidaInterrumpida } from "./subida";
@@ -110,6 +111,8 @@ function EspacioDelInternamiento({ espacio }: { espacio: EspacioDeAdjuntos }) {
  */
 export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
   const piso = usePiso();
+  // En vivo (l1): la lista se vuelve a leer cuando alguien del servicio cambia algo de ESTE paciente.
+  const vivo = useVersionEnVivo(p.estancia_id);
   const [adjuntos, setAdjuntos] = useState<Adjunto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [modal, setModal] = useState<"estudio" | "documento" | null>(null);
@@ -142,7 +145,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
       vigente = false;
     };
     // versionFotos: una foto de pendiente recién guardada también aparece aquí.
-  }, [leer, piso.versionFotos]);
+  }, [leer, piso.versionFotos, vivo]);
 
   const vivos = (adjuntos ?? []).filter((a) => !a.anulado_en);
   const bytes = vivos.reduce((s, a) => s + a.bytes, 0);

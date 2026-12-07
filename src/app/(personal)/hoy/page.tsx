@@ -110,6 +110,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
       activo="/hoy"
       quien={quien}
       asignados={asignados}
+      enVivo={{}}
       servicio={lectura.ok ? (lectura.datos.censo.servicio?.nombre ?? null) : null}
     >
       {lectura.ok ? (

@@ -42,6 +42,7 @@ import {
 } from "@/lib/dominio/censo";
 import { capturarBateriaAccion, leerBateriasAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { useVersionEnVivo } from "./EnVivo";
 import { abrirCamara } from "./FotoDePendiente";
 import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { EditarLab } from "./LabsPersonalizados";
@@ -71,6 +72,8 @@ export function tituloToma(b: Pick<BateriaLeida, "tomado_en" | "con_hora">, ahor
 
 export function LabsPorBateria({ p }: { p: PacienteDelCenso }) {
   const piso = usePiso();
+  // En vivo (l1): se vuelven a leer cuando alguien del servicio cambia algo de ESTE paciente.
+  const vivo = useVersionEnVivo(p.estancia_id);
   const [datos, setDatos] = useState<{
     baterias: BateriaLeida[];
     sugerencias: SugerenciaLaboratorio[];
@@ -101,7 +104,7 @@ export function LabsPorBateria({ p }: { p: PacienteDelCenso }) {
     return () => {
       vigente = false;
     };
-  }, [p.estancia_id, vuelta, piso.versionFotos]);
+  }, [p.estancia_id, vuelta, piso.versionFotos, vivo]);
   const recargar = () => setVuelta((v) => v + 1);
 
   const baterias = datos?.baterias ?? [];

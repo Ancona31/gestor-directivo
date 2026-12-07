@@ -23,12 +23,15 @@ import {
 import { cuadrosDeFotos } from "@/lib/dominio/evolucion-fotos";
 import { leerFotosDePendientesAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
+import { useVersionEnVivo } from "./EnVivo";
 import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { fechaCorta, iconoDePendiente } from "./piezas";
 
 /** Pendientes con foto del internamiento; se vuelve a leer al guardar o anular una foto. */
 export function useFotosDePendientes(estanciaId: string) {
   const piso = usePiso();
+  // En vivo (l1): también cuando alguien del servicio cambia algo de ESTE paciente.
+  const vivo = useVersionEnVivo(estanciaId);
   const [lista, setLista] = useState<FotosDePendiente[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [vuelta, setVuelta] = useState(0);
@@ -51,7 +54,7 @@ export function useFotosDePendientes(estanciaId: string) {
     return () => {
       vigente = false;
     };
-  }, [estanciaId, piso.versionFotos, vuelta]);
+  }, [estanciaId, piso.versionFotos, vuelta, vivo]);
   return { lista, error, recargar: () => setVuelta((v) => v + 1) };
 }
 

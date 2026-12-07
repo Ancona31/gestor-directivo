@@ -107,6 +107,7 @@ import {
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { contextoPendiente, usePiso } from "./contexto";
+import { useVersionEnVivo } from "./EnVivo";
 import { lineaDelTiempo } from "./CicloPendiente";
 import { EditarRecomendaciones } from "./EditarRecomendaciones";
 import { Recomendaciones } from "@/componentes/censo/Recomendaciones";
@@ -2225,6 +2226,8 @@ function Registro({ estanciaId }: { estanciaId: string }) {
   const [cambios, setCambios] = useState<CambioRegistro[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, iniciar] = useTransition();
+  // En vivo (l1): se vuelve a leer cuando alguien del servicio cambia algo de ESTE paciente.
+  const vivo = useVersionEnVivo(estanciaId);
 
   useEffect(() => {
     let vigente = true;
@@ -2241,7 +2244,7 @@ function Registro({ estanciaId }: { estanciaId: string }) {
     return () => {
       vigente = false;
     };
-  }, [estanciaId]);
+  }, [estanciaId, vivo]);
 
   return (
     <Lista titulo="Registro de cambios">

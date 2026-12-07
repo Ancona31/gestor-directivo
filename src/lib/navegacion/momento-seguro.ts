@@ -18,6 +18,12 @@
  *
  * Lo puro (motivosNoSeguro, campoAMedioEscribir) no toca el DOM; leerSenales() lo junta con la
  * página real. Sin datos de pacientes: solo cuenta cosas.
+ *
+ * El «en vivo» (l1, 6 dic) usa la MISMA definición para no mover la pantalla con datos frescos,
+ * con dos matices que pasa en `OpcionesSenales` (OPCIONES_EN_VIVO): la ficha en el inspector del
+ * escritorio no cuenta como diálogo (es la pantalla misma: se pone al día con ella), y el texto
+ * cuenta mientras se escribe (el campo tiene el foco o se tecleó hace un momento): un dato fresco no
+ * borra lo escrito (nada se desmonta), así que un borrador olvidado no congela la pantalla.
  */
 
 export type MotivoNoSeguro = "dialogo" | "texto" | "envio" | "captura";
@@ -118,8 +124,8 @@ export const SELECTOR_ABIERTO = [
 const SELECTOR_CAMPO = 'input, textarea, [contenteditable=""], [contenteditable="true"]';
 const SELECTOR_IGNORADO = '[role="search"], [data-version-ignorar], dialog:not([open])';
 
-/** Campos en los que la persona tecleó (se llena con vigilarPagina). */
-const escritos = new WeakSet<EventTarget>();
+/** Campos en los que la persona tecleó, y cuándo por última vez (se llena con vigilarPagina). */
+const escritos = new WeakMap<EventTarget, number>();
 /** Selectores de archivo / cámara abiertos ahora. */
 const archivosAbiertos = new Map<EventTarget, () => void>();
 /** Si nunca llega change ni cancel (algunos navegadores), el selector se da por cerrado. */
@@ -144,14 +150,52 @@ function describirCampo(el: Element): Campo {
   };
 }
 
+/** Matices de quien lee las señales (el «en vivo»); sin ellos, la regla de recargar la app. */
+export interface OpcionesSenales {
+  /** Lo abierto que NO cuenta como diálogo (p. ej. la ficha en el inspector). */
+  noCuentaComoDialogo?: string;
+  /**
+   * El texto solo cuenta si se está escribiendo: el campo tiene el foco o se tecleó en él en los
+   * últimos N ms.
+   */
+  textoSoloMientrasSeEscribe?: number;
+}
+
+/** Para el «en vivo»: la ficha del inspector es la pantalla; el texto, mientras se escribe. */
+export const OPCIONES_EN_VIVO: OpcionesSenales = {
+  noCuentaComoDialogo: "[data-inspector]",
+  textoSoloMientrasSeEscribe: 3_000,
+};
+
+/** ¿La persona está escribiendo en este campo (foco, o tecleó hace menos de `ms`)? */
+export function escribiendoAhora(
+  enfocado: boolean,
+  ultimaTecla: number | undefined,
+  ahora: number,
+  ms: number,
+): boolean {
+  return enfocado || (ultimaTecla !== undefined && ahora - ultimaTecla < ms);
+}
+
 /** Las señales de la página tal como está ahora. */
-export function leerSenales(doc: Document = document): SenalesPantalla {
+export function leerSenales(
+  doc: Document = document,
+  opciones: OpcionesSenales = {},
+): SenalesPantalla {
   const o = ocupacionesEnCurso();
+  const ahora = Date.now();
+  const ms = opciones.textoSoloMientrasSeEscribe;
   let campos = 0;
-  for (const el of Array.from(doc.querySelectorAll(SELECTOR_CAMPO)))
-    if (campoAMedioEscribir(describirCampo(el))) campos += 1;
+  for (const el of Array.from(doc.querySelectorAll(SELECTOR_CAMPO))) {
+    if (!campoAMedioEscribir(describirCampo(el))) continue;
+    if (ms !== undefined && !escribiendoAhora(doc.activeElement === el, escritos.get(el), ahora, ms))
+      continue;
+    campos += 1;
+  }
+  const abiertos = Array.from(doc.querySelectorAll(SELECTOR_ABIERTO));
+  const fuera = opciones.noCuentaComoDialogo;
   return {
-    dialogosAbiertos: doc.querySelectorAll(SELECTOR_ABIERTO).length,
+    dialogosAbiertos: fuera ? abiertos.filter((el) => !el.matches(fuera)).length : abiertos.length,
     camposAMedioEscribir: campos,
     enviosEnCurso: o.envio + doc.querySelectorAll('button[aria-busy="true"]').length,
     capturasEnCurso:
@@ -165,7 +209,7 @@ export function leerSenales(doc: Document = document): SenalesPantalla {
  */
 export function vigilarPagina(doc: Document = document): () => void {
   const alEscribir = (e: Event) => {
-    if (e.isTrusted && e.target) escritos.add(e.target);
+    if (e.isTrusted && e.target) escritos.set(e.target, Date.now());
   };
   const cerrarArchivo = (e: Event) => {
     const soltar = e.target ? archivosAbiertos.get(e.target) : undefined;

@@ -42,7 +42,7 @@ export default function PaginaPendientesAntiguos({ searchParams }: PageProps<"/h
 async function Contenido({ searchParams }: Pick<PageProps<"/hoy/pendientes">, "searchParams">) {
   const [params, quien] = await Promise.all([searchParams, leerQuien()]);
   return (
-    <MarcoPiso activo={RUTA_PENDIENTES_ANTIGUOS} quien={quien}>
+    <MarcoPiso activo={RUTA_PENDIENTES_ANTIGUOS} quien={quien} enVivo={{}}>
       <Vista grupo={params.grupo} />
     </MarcoPiso>
   );
