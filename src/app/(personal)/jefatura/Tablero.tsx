@@ -23,6 +23,7 @@ import {
   type Tablero as DatosDelTablero,
 } from "@/lib/dominio/tablero";
 import { RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
+import { RUTA_CENSOS_ANTERIORES } from "@/lib/dominio/historial-censos";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
 import { fechaLarga, hora, plural } from "../_piso/formato";
 import type { AvisosAcceso as DatosAvisos } from "./datos";
@@ -577,8 +578,17 @@ function BloquePiso({
       </div>
       {/* Pendientes que se repiten (0599): cuántos no se hicieron y en qué camas. */}
       <SeriesDelTablero />
-      {/* Reporte del piso (Ángel, 5 dic): la hoja para la gestión de camas y las juntas. */}
-      <div className="flex px-4 pt-2.5 pb-3 shadow-[inset_0_0.5px_0_var(--color-separador)] md:justify-end md:px-3.5 md:pt-2 md:pb-2.5">
+      {/* Reporte del piso (Ángel, 5 dic): la hoja para la gestión de camas y las juntas. Y los
+          censos anteriores (Ángel, 6 dic; 0680): el historial del censo por año, mes y día. */}
+      <div className="flex flex-col gap-2 px-4 pt-2.5 pb-3 shadow-[inset_0_0.5px_0_var(--color-separador)] md:flex-row md:justify-end md:px-3.5 md:pt-2 md:pb-2.5">
+        <EnlaceTransicion
+          href={RUTA_CENSOS_ANTERIORES}
+          data-censos-anteriores=""
+          className="boton-resorte inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-relleno px-4 text-[0.9375rem] font-semibold whitespace-nowrap text-acento md:min-h-[30px] md:w-auto md:px-3 md:text-[0.8125rem]"
+        >
+          <Icono nombre="calendario" tamano={15} grosor={2.2} />
+          Censos anteriores
+        </EnlaceTransicion>
         <ImprimirReporteDelPiso />
       </div>
     </section>

@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { ErrorCenso, leerCensoDelDia } from "@/lib/datos/censo";
+import { ErrorCenso, leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
 import { datosDelImpreso } from "@/lib/datos/censo/impreso";
 import { columnasDelImpreso, esOrdenable } from "@/lib/dominio/censo/columnas";
 import {
@@ -18,7 +18,7 @@ import {
 } from "@/lib/dominio/censo/vista";
 import { porTiempoDeEspera } from "@/lib/dominio/censo/espera";
 import { ordenarFilas } from "@/componentes/ui/tabla-orden";
-import { leerGuardiaEn } from "@/lib/datos/guardias";
+import { leerGuardiaEn, type GuardiaEn } from "@/lib/datos/guardias";
 import { leerEstiloImpreso } from "@/lib/datos/censo/estilo-impreso";
 import {
   COLUMNAS_PREAJUSTE,
@@ -124,6 +124,18 @@ export interface CensoImpreso {
   tiempos: { lectura: number; censo: number; registro: number; render: number };
 }
 
+/** Una copia del historial de censos lista para el papel (0680). */
+export interface CensoParaImprimir {
+  /** Id de la copia: la impresión queda en la bitácora de lecturas con él. */
+  id: string;
+  /** Día de guardia de la copia (AAAA-MM-DD): nombre del archivo. */
+  fecha: string;
+  censo: CensoDelDia;
+  guardia: GuardiaEn | null;
+  /** Renglón del encabezado: «Copia del censo del 6 dic 2026 · tomada a las 07:00 · solo lectura». */
+  marca: string;
+}
+
 export class ErrorImpreso extends Error {
   constructor(
     readonly estado: 401 | 403 | 500,
@@ -159,20 +171,29 @@ export async function generarCensoImpreso(
    * como tratante. null: ese filtro no quita a nadie.
    */
   yo: string | null = null,
+  /**
+   * Una copia del historial de censos (0680) en lugar del censo de ahora: ya leída con la sesión
+   * del jefe (la RLS); se dibuja tal cual, con su guardia y «ahora» = la hora de la toma.
+   */
+  congelado: CensoParaImprimir | null = null,
 ): Promise<CensoImpreso> {
   const t0 = performance.now();
   let tCenso = 0;
   const [censo, unidad, guardia, estiloGuardado, identidad] = await Promise.all([
-    leerCensoDelDia(cliente, ahora, { sinParaMi: true })
-      .finally(() => (tCenso = performance.now() - t0))
-      .catch((e: unknown) => {
-        if (e instanceof ErrorCenso && e.codigo === "sin_permiso") {
-          throw new ErrorImpreso(403, "Tu sesión no tiene permiso para imprimir el censo.");
-        }
-        throw new ErrorImpreso(500, "No se pudo leer el censo. Vuelve a intentarlo.");
-      }),
+    congelado
+      ? Promise.resolve(congelado.censo)
+      : leerCensoDelDia(cliente, ahora, { sinParaMi: true })
+          .finally(() => (tCenso = performance.now() - t0))
+          .catch((e: unknown) => {
+            if (e instanceof ErrorCenso && e.codigo === "sin_permiso") {
+              throw new ErrorImpreso(403, "Tu sesión no tiene permiso para imprimir el censo.");
+            }
+            throw new ErrorImpreso(500, "No se pudo leer el censo. Vuelve a intentarlo.");
+          }),
     nombreDeUnidad(cliente).catch(() => null),
-    leerGuardiaEn(cliente, ahora).catch(() => null),
+    congelado
+      ? Promise.resolve(congelado.guardia)
+      : leerGuardiaEn(cliente, ahora).catch(() => null),
     // Estilo de la jefatura (0360): lo que vale si el pedido no trae opciones (GET).
     leerEstiloImpreso(cliente).catch(() => null),
     // Identidad de la unidad (0390): institución, unidad, delegación y logos.
@@ -184,8 +205,8 @@ export async function generarCensoImpreso(
   const t1 = performance.now();
 
   const { error } = await cliente.schema("app").rpc("registrar_lectura", {
-    objeto_tipo: "censo_impreso",
-    objeto_id: censo.servicio.id,
+    objeto_tipo: congelado ? "censo_historico" : "censo_impreso",
+    objeto_id: congelado ? congelado.id : censo.servicio.id,
     accion: "exportar",
   });
   if (error) throw new ErrorImpreso(500, "No se pudo registrar la impresión. Vuelve a intentarlo.");
@@ -245,7 +266,11 @@ export async function generarCensoImpreso(
       ordenarPorCama:
         !comoEnPantalla && !(vista?.ordenFilas && vista.ordenFilas.clave !== "estado"),
       filtro,
-      vista: vista ? "Mi vista (vista personal, no la oficial)" : null,
+      vista: congelado
+        ? congelado.marca
+        : vista
+          ? "Mi vista (vista personal, no la oficial)"
+          : null,
       identidad: identidad
         ? {
             titulos: identidad.instituciones,
@@ -284,7 +309,7 @@ export async function generarCensoImpreso(
 
   return {
     pdf,
-    archivo: `censo-${censo.fechaBitacora}.pdf`,
+    archivo: congelado ? `censo-${congelado.fecha}-copia.pdf` : `censo-${censo.fechaBitacora}.pdf`,
     pacientes: datos.pacientes.length,
     total,
     hojas: contarHojasPDF(pdf),
