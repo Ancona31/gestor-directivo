@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ZONA_HORARIA } from "./fechas";
 import {
   agruparPorAnio,
   diaEnPalabras,
@@ -16,7 +17,7 @@ import {
 } from "./historial-censos";
 
 // Las 07:00 de Mérida (UTC−6) son las 13:00 UTC.
-const copia = (fecha: string, tomado: string, zona = "America/Merida") => ({
+const copia = (fecha: string, tomado: string, zona = ZONA_HORARIA) => ({
   fecha,
   tomadoEn: tomado,
   programadoPara: new Date(`${fecha}T13:00:00Z`).toISOString(),

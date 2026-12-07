@@ -22,7 +22,11 @@ import {
 import type { PacienteCenso } from "@/lib/pdf/plantillas/censo-datos";
 import { plural } from "../../../../../_piso/formato";
 import { FallaLectura } from "../../../../_componentes/FallaLectura";
-import { CargandoPantalla, MarcoJefatura } from "../../../../_componentes/MarcoJefatura";
+import {
+  CargandoPantalla,
+  EsperaDeRuta,
+  MarcoJefatura,
+} from "../../../../_componentes/MarcoJefatura";
 import { jefeDeLaPeticion } from "../../../../datos";
 import { leerHistorial } from "../../../datos";
 import { ImprimirCopia } from "./ImprimirCopia";
@@ -39,11 +43,14 @@ export default function PaginaCensoDelDia({
   params,
 }: PageProps<"/jefatura/censos/[anio]/[mes]/[dia]">) {
   return (
-    <MarcoJefatura activo={RUTA_CENSOS_ANTERIORES}>
-      <Suspense fallback={<CargandoPantalla titulo="Censo" />}>
-        <Contenido params={params} />
-      </Suspense>
-    </MarcoJefatura>
+    // Ruta con parámetros: el marco (que lee la ruta) espera dentro de un Suspense propio.
+    <Suspense fallback={<EsperaDeRuta />}>
+      <MarcoJefatura activo={RUTA_CENSOS_ANTERIORES}>
+        <Suspense fallback={<CargandoPantalla titulo="Censo" />}>
+          <Contenido params={params} />
+        </Suspense>
+      </MarcoJefatura>
+    </Suspense>
   );
 }
 

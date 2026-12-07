@@ -79,3 +79,17 @@ export function CargandoPantalla({ titulo }: { titulo: string }) {
     </Pantalla>
   );
 }
+
+/**
+ * Espera de una pantalla de la jefatura con parámetros en la ruta (/jefatura/censos/2026/12): el
+ * marco lee la ruta, que en esas pantallas solo se conoce al pedirlas, así que mientras tanto se ve
+ * solo un esqueleto, sin marco.
+ */
+export function EsperaDeRuta() {
+  return (
+    <main className="lienzo-ambiente flex min-h-dvh flex-col gap-6 p-6" aria-busy="true">
+      <Esqueleto forma="bloque" className="h-24 w-full" etiqueta="Cargando" />
+      <Esqueleto forma="linea" lineas={4} />
+    </main>
+  );
+}

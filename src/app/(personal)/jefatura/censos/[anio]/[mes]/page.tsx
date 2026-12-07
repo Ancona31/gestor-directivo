@@ -14,7 +14,7 @@ import {
 } from "@/lib/dominio/historial-censos";
 import { plural } from "../../../../_piso/formato";
 import { FallaLectura } from "../../../_componentes/FallaLectura";
-import { CargandoPantalla, MarcoJefatura } from "../../../_componentes/MarcoJefatura";
+import { CargandoPantalla, EsperaDeRuta, MarcoJefatura } from "../../../_componentes/MarcoJefatura";
 import { leerHistorial } from "../../datos";
 
 export const metadata: Metadata = { title: "Censos anteriores" };
@@ -36,11 +36,14 @@ function mesDeRuta(anio: string, mes: string): { anio: number; mes: number } | n
  */
 export default function PaginaMesDeCensos({ params }: PageProps<"/jefatura/censos/[anio]/[mes]">) {
   return (
-    <MarcoJefatura activo={RUTA_CENSOS_ANTERIORES}>
-      <Suspense fallback={<CargandoPantalla titulo="Censos anteriores" />}>
-        <Contenido params={params} />
-      </Suspense>
-    </MarcoJefatura>
+    // Ruta con parámetros: el marco (que lee la ruta) espera dentro de un Suspense propio.
+    <Suspense fallback={<EsperaDeRuta />}>
+      <MarcoJefatura activo={RUTA_CENSOS_ANTERIORES}>
+        <Suspense fallback={<CargandoPantalla titulo="Censos anteriores" />}>
+          <Contenido params={params} />
+        </Suspense>
+      </MarcoJefatura>
+    </Suspense>
   );
 }
 

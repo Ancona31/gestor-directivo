@@ -42,7 +42,7 @@ describe("historial de censos: la copia se arma como el censo de entonces", () =
     // El papel de la copia sale de lo mismo que el del censo de hoy.
     const datos = datosDelImpreso(censo, { unidad: null, guardia, ahora: new Date(tomado) });
     expect(datos.pacientes[0].nombre).toBe(censo.pacientes[0].paciente.nombre);
-    expect(datos.generadoEn.toISOString()).toBe(tomado);
+    expect(datos.generadoEn?.toISOString()).toBe(tomado);
   });
 
   it("sin contenido del censo no inventa nada", () => {
