@@ -46,13 +46,13 @@ begin
 end $$;
 create or replace function pg_temp.avisos(servicio uuid) returns setof realtime.messages
 language sql as $$ select * from realtime.messages where topic = 'en-vivo:' || servicio::text $$;
-create temp table marca (n bigint);
-insert into marca values (0);
+-- Los ids ya vistos, como texto: en Supabase real `realtime.messages.id` es uuid; en el sustituto, bigint.
+create temp table marca (id text primary key);
 -- Los avisos de A desde la última marca.
 create or replace function pg_temp.nuevos(servicio uuid) returns setof realtime.messages
-language sql as $$ select * from pg_temp.avisos(servicio) where id > (select n from marca) $$;
+language sql as $$ select a.* from pg_temp.avisos(servicio) a where a.id::text not in (select id from marca) $$;
 create or replace function pg_temp.marcar() returns void
-language sql as $$ update marca set n = coalesce((select max(id) from realtime.messages), 0) $$;
+language sql as $$ insert into marca select id::text from realtime.messages on conflict do nothing $$;
 
 -- ── Datos: dos unidades ────────────────────────────────────────────────────────
 -- Unidad A (…a1/b1): Res Uno (c1/d1). Unidad B (…a2/b2): Res Vecino (c9/d9).
