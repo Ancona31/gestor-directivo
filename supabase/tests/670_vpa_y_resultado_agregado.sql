@@ -7,7 +7,7 @@
 --   3. «No aplica» (con motivo) y «consulta externa» siguen su camino.
 --   4. Anular un «No apto» cuando vale el apto anterior la cierra (0463).
 --   5. El egreso cierra todo, VPA y laboratorio especial incluidos, sin pedir resultado.
---   6. La VPO no cambia (su «Ya está» sigue valiendo; el semáforo solo la pide con pendiente abierto).
+--   6. La VPO, igual desde 0672 (h1): su «Ya está» ya no vale (detalle en 672_vpo_y_series_hecho.sql).
 -- 0671 · Agregar el resultado a un laboratorio especial ya cerrado.
 --   7. Se añade (texto, quién, cuándo) sin reescribir el cierre; sale en el resultado y el historial;
 --      la clave de idempotencia no duplica; también después del egreso.
@@ -104,9 +104,10 @@ grant select, insert, update on k to authenticated;
 -- ── 0. Estructura ──────────────────────────────────────────────────────────────
 do $$
 begin
-  assert exists (select from pg_trigger where tgname = 'vpa_pide_resultado'
+  -- 0672 generalizó el disparador de 0670 a la VPO: mismo candado, otro nombre.
+  assert exists (select from pg_trigger where tgname = 'valoracion_pide_resultado'
                   and tgrelid = 'public.pendientes'::regclass and not tgisinternal);
-  assert not has_function_privilege('authenticated', 'app.vpa_pide_resultado()', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.valoracion_pide_resultado()', 'EXECUTE');
   assert (select relrowsecurity and relforcerowsecurity from pg_class
            where oid = 'public.pendiente_resultados_agregados'::regclass);
   assert has_table_privilege('authenticated', 'public.pendiente_resultados_agregados', 'SELECT');
@@ -231,13 +232,16 @@ begin
   assert (pg_temp.p(l)).estado = 'resuelto' and (pg_temp.p(l)).cierre_nota like 'Al egreso:%';
 end $$;
 
--- ── 6. La VPO no cambia ────────────────────────────────────────────────────────
+-- ── 6. La VPO, igual que la VPA (0672) ─────────────────────────────────────────
 do $$
 declare
   e uuid := pg_temp.guardar('vpo', pg_temp.ingresar('Vpo', '6700000006'));
   o uuid := (app.fn_crear_pendiente(e, 'vpo')).id;
 begin
-  perform app.fn_resolver_pendiente(o, 'Ya está');
+  assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L, %L)', o, 'Ya está'))
+         = 'P0001: La VPO se cierra con su resultado: apto, apto con recomendaciones o no apto';
+  assert (pg_temp.p(o)).estado = 'abierto';
+  perform app.fn_capturar_valoracion(e, 'vpo', 'apto', p_clave_idempotencia => gen_random_uuid(), p_pendiente => o);
   assert (pg_temp.p(o)).estado = 'resuelto';
   assert not ('falta_vpo' = any (pg_temp.claves(e)));
 end $$;

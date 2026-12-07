@@ -143,11 +143,11 @@ begin
     like 'P0001:%';
 end $$;
 reset role;
-alter table public.pendientes disable trigger vpa_pide_resultado;
+alter table public.pendientes disable trigger valoracion_pide_resultado;
 set local role authenticated;
 select app.fn_resolver_pendiente(pg_temp.abierto(pg_temp.k('ya'), 'vpa'), 'Ya está') is not null as cerrada_antes;
 reset role;
-alter table public.pendientes enable trigger vpa_pide_resultado;
+alter table public.pendientes enable trigger valoracion_pide_resultado;
 set local role authenticated;
 do $$
 declare

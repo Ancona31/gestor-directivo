@@ -66,6 +66,8 @@ export interface ResultadoPendiente {
    * reporte, quién y cuándo. No reescribe el cierre.
    */
   agregados: AgregadoResultado[];
+  /** Es la vuelta de una serie (0599; la base lo dice desde 0672). */
+  serie: boolean;
 }
 
 export interface AgregadoResultado {
@@ -184,6 +186,7 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
           ]
         : [];
     }),
+    serie: c.serie === true,
   };
 }
 
@@ -249,7 +252,15 @@ export function valoresPedidos(tipo: TipoPendiente): readonly ClaveValorLab[] | 
  * "Hecho"»: la foto es opcional y la curación no tiene resultado que capturar. Vale para la suelta y
  * para las vueltas de una serie (las que piden foto no se cierran sin ella, 0599). El naranja queda
  * para lo que sí debía traer dato: laboratorios, valoraciones, laboratorio especial sin resultado…
- * Este es el único lugar que lo decide: toda lista de completados pasa por `resumenResultado`.
+ * Las vueltas de una serie de «otro» y «transfundir» tampoco (h1; decisión del jefe, 6 dic: «quita
+ * el completado sin resultado capturado donde no tenga sentido»): cerradas sin foto ni nota dicen
+ * solo «Hecho», como la curación. Lo que se repite es la tarea misma (curar, transfundir, revisar
+ * algo cada turno), no algo que traiga dato. El pendiente SUELTO de esos tipos conserva el aviso.
+ * Las demás series (Hb posquirúrgica, Rx de control, laboratorio especial, interconsulta…) sí
+ * esperan dato y lo conservan.
+ *
+ * Este es el único lugar que lo decide: toda lista de completados pasa por `resumenResultado`
+ * (con `esperaResultado`).
  */
 export const TIPOS_QUE_ESPERAN_RESULTADO: ReadonlySet<TipoPendiente> = new Set<TipoPendiente>([
   "labs_prequirurgicos",
@@ -270,6 +281,17 @@ export const TIPOS_QUE_ESPERAN_RESULTADO: ReadonlySet<TipoPendiente> = new Set<T
   "otra_unidad",
   "otro",
 ]);
+
+/** Tipos cuya vuelta de serie se cumple con el cierre mismo (h1): ver arriba. */
+const TIPOS_HECHO_EN_SERIE: ReadonlySet<TipoPendiente> = new Set<TipoPendiente>([
+  "otro",
+  "transfundir",
+]);
+
+/** Si un pendiente cerrado sin nada debe decir «Completado sin resultado capturado». */
+export function esperaResultado(tipo: TipoPendiente, serie: boolean): boolean {
+  return TIPOS_QUE_ESPERAN_RESULTADO.has(tipo) && !(serie && TIPOS_HECHO_EN_SERIE.has(tipo));
+}
 
 /** Notas de cierre que pone la base y no dicen nada que corroborar. */
 const NOTAS_GENERICAS = [/^resultados capturados/i, /^valoración capturada/i];
@@ -351,7 +373,7 @@ export function resumenResultado(r: ConResultado): ResumenResultado {
   if (piezas.length || fotos)
     return { clase: "resultado", piezas, fotos, aproximado: res?.ligado === "aproximado" };
   return {
-    clase: TIPOS_QUE_ESPERAN_RESULTADO.has(r.tipo) ? "sin_resultado" : "ninguno",
+    clase: esperaResultado(r.tipo, res?.serie === true) ? "sin_resultado" : "ninguno",
     piezas: [],
     fotos,
     aproximado: false,
