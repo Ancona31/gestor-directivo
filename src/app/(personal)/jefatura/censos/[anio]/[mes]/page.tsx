@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
-import { clases, FilaLista, Lista, Pantalla } from "@/componentes/ui";
+import { clases, clasesBoton, FilaLista, Icono, Lista, Pantalla } from "@/componentes/ui";
 import type { CopiaDeCenso } from "@/lib/datos/censo/historial";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
 import {
@@ -10,6 +10,7 @@ import {
   mesEnPalabras,
   RUTA_CENSOS_ANTERIORES,
   rutaDelDia,
+  rutaDelZipDelMes,
   textoDeToma,
 } from "@/lib/dominio/historial-censos";
 import { plural } from "../../../../_piso/formato";
@@ -33,6 +34,9 @@ function mesDeRuta(anio: string, mes: string): { anio: number; mes: number } | n
  * Los días de un mes del historial de censos (0680): cada día desde que empezó el historial hasta
  * hoy, con la hora en que se tomó su copia y cuántos pacientes tenía. Un toque abre el censo de ese
  * día. Los días sin copia (la tarea no corrió) se ven, atenuados y sin enlace.
+ *
+ * «Exportar el mes» (m1, 0691): baja un ZIP con un PDF por día y queda registrado (lo que luego deja
+ * depurarlo).
  */
 export default function PaginaMesDeCensos({ params }: PageProps<"/jefatura/censos/[anio]/[mes]">) {
   return (
@@ -76,6 +80,22 @@ async function Contenido({ params }: { params: Promise<{ anio: string; mes: stri
       subtitulo={`${plural(conCopia, "censo guardado", "censos guardados")}. Toca un día para verlo.`}
     >
       <div className="flex flex-col gap-4 pb-8" data-historial-mes={`${p.anio}-${p.mes}`}>
+        {conCopia ? (
+          <div className="flex flex-col gap-1.5 px-1 sm:flex-row sm:items-center sm:gap-3">
+            <a
+              href={rutaDelZipDelMes(elegido.anio, elegido.mes)}
+              download
+              data-exportar-mes={`${p.anio}-${p.mes}`}
+              className={clasesBoton({ variante: "tintado", ancho: "movil" })}
+            >
+              <Icono nombre="compartir" tamano={17} grosor={2.2} />
+              Exportar el mes (ZIP)
+            </a>
+            <span className="text-pie text-texto-secundario">
+              Un PDF por día. Puede tardar un minuto.
+            </span>
+          </div>
+        ) : null}
         <Lista aria-label={`Días de ${titulo}`}>
           {dias.map(({ fecha, copia }) =>
             copia ? (

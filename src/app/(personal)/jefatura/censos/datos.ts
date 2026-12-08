@@ -1,5 +1,13 @@
 import { cache } from "react";
-import { leerHistorialDeCensos, type CopiaDeCenso } from "@/lib/datos/censo/historial";
+import {
+  leerAlmacenamientoCensos,
+  leerDepuraciones,
+  leerHistorialDeCensos,
+  leerMesesDeCensos,
+  type CopiaDeCenso,
+  type Depuracion,
+} from "@/lib/datos/censo/historial";
+import type { Almacenamiento, MesDelArchivo } from "@/lib/dominio/historial-censos";
 import { jefeDeLaPeticion } from "../datos";
 
 /**
@@ -11,3 +19,23 @@ export const leerHistorial = cache(async (): Promise<CopiaDeCenso[]> => {
   const { cliente } = await jefeDeLaPeticion();
   return leerHistorialDeCensos(cliente);
 });
+
+/**
+ * El archivo (m1, 0691): el medidor contra el límite, cada mes con lo exportado y las depuraciones
+ * hechas. Solo el jefe de su servicio (las funciones de la base toman el servicio de la sesión).
+ */
+export const leerArchivo = cache(
+  async (): Promise<{
+    almacenamiento: Almacenamiento | null;
+    meses: MesDelArchivo[];
+    depuraciones: Depuracion[];
+  }> => {
+    const { cliente } = await jefeDeLaPeticion();
+    const [almacenamiento, meses, depuraciones] = await Promise.all([
+      leerAlmacenamientoCensos(cliente),
+      leerMesesDeCensos(cliente),
+      leerDepuraciones(cliente),
+    ]);
+    return { almacenamiento, meses, depuraciones };
+  },
+);

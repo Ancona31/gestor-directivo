@@ -1,0 +1,1 @@
+ZIP de 31 días con 30 pacientes: 20148 ms, 1293497 bytes (41726 por PDF)

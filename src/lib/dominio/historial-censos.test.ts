@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest";
 import { ZONA_HORARIA } from "./fechas";
 import {
   agruparPorAnio,
+  archivoDelDia,
+  archivoDelMes,
+  candadoDelPeriodo,
+  leerAlmacenamiento,
+  leerMesesDelArchivo,
+  mesDePeriodo,
+  nivelAlmacenamiento,
+  rangoDelMes,
+  rutaDeDescarga,
+  rutaDelZipDelMes,
+  textoExportado,
+  textoMotivoDepuracion,
+  textoTamano,
+  ultimoMesDepurable,
   diaEnPalabras,
   diasDelMes,
   esFechaDeCenso,
@@ -122,5 +136,138 @@ describe("historial de censos: año, mes y día", () => {
       siguiente: copias[1],
     });
     expect(vecinos(copias, "2027-01-02")).toEqual({ anterior: copias[1], siguiente: null });
+  });
+});
+
+describe("exportar, depurar y límite (m1)", () => {
+  it("nombra los archivos con el servicio y la fecha, sin acentos ni espacios", () => {
+    expect(archivoDelDia("Ortopedia Pediátrica", "2026-12-06")).toBe(
+      "censo-ortopedia-pediatrica-2026-12-06.pdf",
+    );
+    expect(archivoDelMes("Traumatología · Torre B", 2026, 3)).toBe(
+      "censos-traumatologia-torre-b-2026-03.zip",
+    );
+    expect(archivoDelDia("¿?", "2026-12-06")).toBe("censo-servicio-2026-12-06.pdf");
+  });
+
+  it("rutas y periodos", () => {
+    expect(rutaDelZipDelMes(2024, 3)).toBe("/api/censo/historial/mes/2024-03/zip");
+    expect(rutaDeDescarga("2024-03-05")).toBe(
+      "/api/censo/historial/2024-03-05/impreso?descargar=1",
+    );
+    expect(mesDePeriodo("2024-02")).toEqual({ anio: 2024, mes: 2 });
+    expect(mesDePeriodo("2024-13")).toBeNull();
+    expect(mesDePeriodo("24-02")).toBeNull();
+    expect(rangoDelMes(2024, 2)).toEqual({ desde: "2024-02-01", hasta: "2024-02-29" });
+    expect(rangoDelMes(2025, 12)).toEqual({ desde: "2025-12-01", hasta: "2025-12-31" });
+  });
+
+  it("tamaños legibles", () => {
+    expect(textoTamano(0)).toBe("0 KB");
+    expect(textoTamano(850 * 1024)).toBe("850 KB");
+    expect(textoTamano(12.4 * 1024 ** 2)).toBe("12.4 MB");
+    expect(textoTamano(1.25 * 1024 ** 3)).toBe("1.3 GB");
+  });
+
+  it("avisa desde el 80 % y marca lleno desde el 100 %", () => {
+    const mb = 1024 * 1024;
+    expect(nivelAlmacenamiento({ usadoBytes: 0, limiteMb: 500 })).toEqual({
+      porcentaje: 0,
+      nivel: "normal",
+    });
+    expect(nivelAlmacenamiento({ usadoBytes: 1000, limiteMb: 500 }).porcentaje).toBe(1);
+    expect(nivelAlmacenamiento({ usadoBytes: 399 * mb, limiteMb: 500 }).nivel).toBe("normal");
+    expect(nivelAlmacenamiento({ usadoBytes: 400 * mb, limiteMb: 500 })).toEqual({
+      porcentaje: 80,
+      nivel: "aviso",
+    });
+    expect(nivelAlmacenamiento({ usadoBytes: 600 * mb, limiteMb: 500 })).toEqual({
+      porcentaje: 120,
+      nivel: "lleno",
+    });
+  });
+
+  it("lee el almacenamiento y los meses con cuidado", () => {
+    expect(leerAlmacenamiento(null)).toBeNull();
+    expect(leerAlmacenamiento({ usado_bytes: "x" })).toBeNull();
+    expect(
+      leerAlmacenamiento({
+        usado_bytes: "2048",
+        limite_mb: 500,
+        copias: 2,
+        desde: "2024-03-01",
+        hasta: "no",
+        corte: "2025-12-08",
+        titular: true,
+        tiene_pin: false,
+      }),
+    ).toEqual({
+      usadoBytes: 2048,
+      limiteMb: 500,
+      copias: 2,
+      desde: "2024-03-01",
+      hasta: null,
+      corte: "2025-12-08",
+      titular: true,
+      tienePin: false,
+    });
+    expect(
+      leerMesesDelArchivo([
+        { anio: 2024, mes: 3, copias: 3, exportadas: 3, bytes: 10 },
+        { anio: 2024, mes: 13, copias: 1, exportadas: 0, bytes: 1 },
+        "basura",
+      ]),
+    ).toEqual([
+      { anio: 2024, mes: 3, copias: 3, exportadas: 3, bytes: 10, ultimaExportacion: null },
+    ]);
+    expect(leerMesesDelArchivo("no")).toEqual([]);
+  });
+
+  it("dice qué tanto está exportado", () => {
+    expect(textoExportado({ copias: 3, exportadas: 3 })).toBe("Exportado");
+    expect(textoExportado({ copias: 31, exportadas: 3 })).toBe("3 de 31 exportados");
+    expect(textoExportado({ copias: 3, exportadas: 0 })).toBe("Sin exportar");
+  });
+
+  it("nunca depura los últimos 12 meses", () => {
+    expect(ultimoMesDepurable("2025-12-08")).toEqual({ anio: 2025, mes: 11 });
+    expect(ultimoMesDepurable("2026-01-31")).toEqual({ anio: 2025, mes: 12 });
+    const meses = [
+      { anio: 2024, mes: 3, copias: 3, exportadas: 3, bytes: 30, ultimaExportacion: null },
+      { anio: 2024, mes: 4, copias: 2, exportadas: 1, bytes: 20, ultimaExportacion: null },
+      { anio: 2025, mes: 11, copias: 1, exportadas: 1, bytes: 10, ultimaExportacion: null },
+    ];
+    const corte = "2025-12-08";
+    expect(candadoDelPeriodo(meses, corte, 2024, 3)).toEqual({
+      motivo: null,
+      copias: 3,
+      exportadas: 3,
+      bytes: 30,
+    });
+    expect(candadoDelPeriodo(meses, corte, 2024, 4).motivo).toBe("sin_exportar");
+    expect(candadoDelPeriodo(meses, corte, 2024, null)).toMatchObject({
+      motivo: "sin_exportar",
+      copias: 5,
+      exportadas: 4,
+    });
+    expect(candadoDelPeriodo(meses, corte, 2024, 5).motivo).toBe("vacio");
+    expect(candadoDelPeriodo(meses, corte, 2025, 11).motivo).toBeNull();
+    expect(candadoDelPeriodo(meses, corte, 2025, 12).motivo).toBe("reciente");
+    expect(candadoDelPeriodo(meses, corte, 2025, null).motivo).toBe("reciente");
+    expect(candadoDelPeriodo(meses, null, 2024, 3).motivo).toBe("reciente");
+  });
+
+  it("explica cada candado en palabras", () => {
+    expect(textoMotivoDepuracion("reciente", { corte: "2025-12-08" })).toContain(
+      "hasta noviembre de 2025",
+    );
+    expect(textoMotivoDepuracion("sin_exportar", { copias: 5, exportadas: 4 })).toContain(
+      "falta 1 censo",
+    );
+    expect(textoMotivoDepuracion("pin_incorrecto", { restantes: 4 })).toContain(
+      "quedan 4 intentos",
+    );
+    expect(textoMotivoDepuracion("pin_incorrecto")).toBe("PIN incorrecto.");
+    expect(textoMotivoDepuracion("palabra")).toBe("Escribe DEPURAR para confirmar.");
   });
 });
