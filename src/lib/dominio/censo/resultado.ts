@@ -68,6 +68,11 @@ export interface ResultadoPendiente {
   agregados: AgregadoResultado[];
   /** Es la vuelta de una serie (0599; la base lo dice desde 0672). */
   serie: boolean;
+  /**
+   * Es un «otro» que nació de lo que pidió una valoración («Actualizar indicaciones: …» o el texto
+   * libre «Otro»; la base lo dice desde 0691).
+   */
+  deValoracion: boolean;
 }
 
 export interface AgregadoResultado {
@@ -187,6 +192,7 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
         : [];
     }),
     serie: c.serie === true,
+    deValoracion: c.de_valoracion === true,
   };
 }
 
@@ -258,6 +264,10 @@ export function valoresPedidos(tipo: TipoPendiente): readonly ClaveValorLab[] | 
  * algo cada turno), no algo que traiga dato. El pendiente SUELTO de esos tipos conserva el aviso.
  * Las demás series (Hb posquirúrgica, Rx de control, laboratorio especial, interconsulta…) sí
  * esperan dato y lo conservan.
+ * Tampoco el «otro» suelto que nació de lo que pidió una valoración (m1; decisión del jefe, 8 dic:
+ * «el aviso naranja quitalo»): «Actualizar indicaciones: …» y lo que el valorador pidió con texto
+ * libre («Otro»). Se cumplen con hacerlo; no traen dato que capturar. Los demás «otro» sueltos
+ * conservan el aviso.
  *
  * Este es el único lugar que lo decide: toda lista de completados pasa por `resumenResultado`
  * (con `esperaResultado`).
@@ -289,8 +299,16 @@ const TIPOS_HECHO_EN_SERIE: ReadonlySet<TipoPendiente> = new Set<TipoPendiente>(
 ]);
 
 /** Si un pendiente cerrado sin nada debe decir «Completado sin resultado capturado». */
-export function esperaResultado(tipo: TipoPendiente, serie: boolean): boolean {
-  return TIPOS_QUE_ESPERAN_RESULTADO.has(tipo) && !(serie && TIPOS_HECHO_EN_SERIE.has(tipo));
+export function esperaResultado(
+  tipo: TipoPendiente,
+  serie: boolean,
+  /** Nació de lo que pidió una valoración (m1, 0691). */
+  deValoracion = false,
+): boolean {
+  if (!TIPOS_QUE_ESPERAN_RESULTADO.has(tipo)) return false;
+  if (serie && TIPOS_HECHO_EN_SERIE.has(tipo)) return false;
+  if (deValoracion && tipo === "otro") return false;
+  return true;
 }
 
 /** Notas de cierre que pone la base y no dicen nada que corroborar. */
@@ -373,7 +391,9 @@ export function resumenResultado(r: ConResultado): ResumenResultado {
   if (piezas.length || fotos)
     return { clase: "resultado", piezas, fotos, aproximado: res?.ligado === "aproximado" };
   return {
-    clase: esperaResultado(r.tipo, res?.serie === true) ? "sin_resultado" : "ninguno",
+    clase: esperaResultado(r.tipo, res?.serie === true, res?.deValoracion === true)
+      ? "sin_resultado"
+      : "ninguno",
     piezas: [],
     fotos,
     aproximado: false,

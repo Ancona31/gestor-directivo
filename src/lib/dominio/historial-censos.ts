@@ -210,3 +210,255 @@ export function rutaDelDia(fecha: string): string {
 export function rutaDelImpreso(fecha: string): string {
   return `/api/censo/historial/${fecha}/impreso`;
 }
+
+// ── Exportar, depurar y límite (m1, 0691; Ángel, 8 dic) ─────────────────────────
+
+/** Ruta del ZIP de un mes (un PDF por día). */
+export function rutaDelZipDelMes(anio: number, mes: number): string {
+  return `/api/censo/historial/mes/${anio}-${String(mes).padStart(2, "0")}/zip`;
+}
+
+/** PDF de un día, para bajarlo como archivo (queda registrado como exportación). */
+export function rutaDeDescarga(fecha: string): string {
+  return `${rutaDelImpreso(fecha)}?descargar=1`;
+}
+
+/** «2026-12» del pedido → año y mes; null si no lo es. */
+export function mesDePeriodo(periodo: string): { anio: number; mes: number } | null {
+  if (!/^\d{4}-\d{2}$/.test(periodo)) return null;
+  const [anio, mes] = periodo.split("-").map(Number);
+  return anio >= 2000 && anio <= 2999 && mes >= 1 && mes <= 12 ? { anio, mes } : null;
+}
+
+/** Primer y último día de un mes (AAAA-MM-DD). */
+export function rangoDelMes(anio: number, mes: number): { desde: string; hasta: string } {
+  const ultimo = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  return { desde: fechaDe(anio, mes, 1), hasta: fechaDe(anio, mes, ultimo) };
+}
+
+/** «Ortopedia E2E 3fa» → «ortopedia-e2e-3fa»: para el nombre del archivo, sin acentos ni espacios. */
+export function parteDeArchivo(texto: string): string {
+  return (
+    texto
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60)
+      .replace(/-+$/, "") || "servicio"
+  );
+}
+
+/** «censo-ortopedia-2026-12-06.pdf». */
+export function archivoDelDia(servicio: string, fecha: string): string {
+  return `censo-${parteDeArchivo(servicio)}-${fecha}.pdf`;
+}
+
+/** «censos-ortopedia-2026-12.zip». */
+export function archivoDelMes(servicio: string, anio: number, mes: number): string {
+  return `censos-${parteDeArchivo(servicio)}-${anio}-${String(mes).padStart(2, "0")}.zip`;
+}
+
+/** «12.4 MB», «850 KB», «1.2 GB». */
+export function textoTamano(bytes: number): string {
+  const uno = (x: number) => x.toLocaleString("es-MX", { maximumFractionDigits: 1 });
+  if (bytes >= 1024 ** 3) return `${uno(bytes / 1024 ** 3)} GB`;
+  if (bytes >= 1024 ** 2) return `${uno(bytes / 1024 ** 2)} MB`;
+  return `${Math.max(0, Math.round(bytes / 1024)).toLocaleString("es-MX")} KB`;
+}
+
+/** Límite de fábrica del archivo de censos por servicio (0691). */
+export const LIMITE_CENSOS_FABRICA_MB = 500;
+/** Desde aquí se avisa (Ángel: «avisar y seguir guardando»). */
+export const AVISO_LIMITE_PORCENTAJE = 80;
+
+export interface Almacenamiento {
+  usadoBytes: number;
+  limiteMb: number;
+  copias: number;
+  desde: string | null;
+  hasta: string | null;
+  /** Hoy − 12 meses en el día de guardia del servicio: lo que termina antes se puede depurar. */
+  corte: string | null;
+  /** Quien mira es el jefe titular (el suplente no depura). */
+  titular: boolean;
+  /** Tiene PIN de la computadora (lo pide la depuración). */
+  tienePin: boolean;
+}
+
+/**
+ * Cómo va el archivo: «normal», «aviso» (80 % o más) o «lleno» (100 % o más). Nunca detiene la
+ * copia diaria: solo cambia lo que se dice.
+ */
+export function nivelAlmacenamiento(a: Pick<Almacenamiento, "usadoBytes" | "limiteMb">): {
+  porcentaje: number;
+  nivel: "normal" | "aviso" | "lleno";
+} {
+  const limite = Math.max(1, a.limiteMb) * 1024 * 1024;
+  const exacto = (a.usadoBytes / limite) * 100;
+  const porcentaje = exacto > 0 && exacto < 1 ? 1 : Math.floor(exacto);
+  return {
+    porcentaje,
+    nivel: exacto >= 100 ? "lleno" : exacto >= AVISO_LIMITE_PORCENTAJE ? "aviso" : "normal",
+  };
+}
+
+const numero = (x: unknown) =>
+  typeof x === "number" ? x : typeof x === "string" && x.trim() ? Number(x) : NaN;
+
+/** Lectura defensiva de app.almacenamiento_censos(). */
+export function leerAlmacenamiento(crudo: unknown): Almacenamiento | null {
+  if (!crudo || typeof crudo !== "object") return null;
+  const c = crudo as Record<string, unknown>;
+  const usado = numero(c.usado_bytes);
+  const limite = numero(c.limite_mb);
+  const copias = numero(c.copias);
+  if (![usado, limite, copias].every(Number.isFinite)) return null;
+  const fecha = (x: unknown) => (typeof x === "string" && esFechaDeCenso(x) ? x : null);
+  return {
+    usadoBytes: usado,
+    limiteMb: limite,
+    copias,
+    desde: fecha(c.desde),
+    hasta: fecha(c.hasta),
+    corte: fecha(c.corte),
+    titular: c.titular === true,
+    tienePin: c.tiene_pin === true,
+  };
+}
+
+/** Un mes del archivo con lo que ocupa y cuánto está exportado (app.meses_de_censos()). */
+export interface MesDelArchivo {
+  anio: number;
+  mes: number;
+  copias: number;
+  exportadas: number;
+  bytes: number;
+  ultimaExportacion: string | null;
+}
+
+export function leerMesesDelArchivo(crudo: unknown): MesDelArchivo[] {
+  if (!Array.isArray(crudo)) return [];
+  return crudo.flatMap((x): MesDelArchivo[] => {
+    if (!x || typeof x !== "object") return [];
+    const c = x as Record<string, unknown>;
+    const [anio, mes, copias, exportadas, bytes] = [
+      c.anio,
+      c.mes,
+      c.copias,
+      c.exportadas,
+      c.bytes,
+    ].map(numero);
+    if (![anio, mes, copias, exportadas, bytes].every(Number.isFinite) || mes < 1 || mes > 12)
+      return [];
+    return [
+      {
+        anio,
+        mes,
+        copias,
+        exportadas,
+        bytes,
+        ultimaExportacion: typeof c.ultima_exportacion === "string" ? c.ultima_exportacion : null,
+      },
+    ];
+  });
+}
+
+/** «Exportado» si todas sus copias lo están; «3 de 31 exportados»; «Sin exportar». */
+export function textoExportado(m: Pick<MesDelArchivo, "copias" | "exportadas">): string {
+  if (m.copias > 0 && m.exportadas >= m.copias) return "Exportado";
+  if (m.exportadas > 0) return `${m.exportadas} de ${m.copias} exportados`;
+  return "Sin exportar";
+}
+
+/** Por qué no se puede depurar un periodo (app.fn_depurar_censos / depuracion_censos_posible). */
+export type MotivoDepuracion =
+  | "reciente"
+  | "vacio"
+  | "sin_exportar"
+  | "suplente"
+  | "palabra"
+  | "pin_incorrecto"
+  | "pin_bloqueado"
+  | "pin_bloqueo_total"
+  | "pin_sin_pin";
+
+/**
+ * El último mes que ya se puede depurar con este corte (hoy − 12 meses): el periodo entero debe
+ * terminar antes del corte, y el mes del corte nunca termina antes de él; el anterior, siempre.
+ */
+export function ultimoMesDepurable(corte: string): { anio: number; mes: number } {
+  const { anio, mes } = partesDeFecha(corte);
+  return mes === 1 ? { anio: anio - 1, mes: 12 } : { anio, mes: mes - 1 };
+}
+
+/**
+ * Si un periodo (un mes, o un año con `mes` nulo) se puede depurar con lo que ya se sabe en la
+ * pantalla (el corte y lo exportado de cada mes); la base lo vuelve a comprobar todo al depurar.
+ */
+export function candadoDelPeriodo(
+  meses: readonly MesDelArchivo[],
+  corte: string | null,
+  anio: number,
+  mes: number | null,
+): {
+  motivo: MotivoDepuracion | null;
+  copias: number;
+  exportadas: number;
+  bytes: number;
+} {
+  const del = meses.filter((m) => m.anio === anio && (mes === null || m.mes === mes));
+  const copias = del.reduce((n, m) => n + m.copias, 0);
+  const exportadas = del.reduce((n, m) => n + Math.min(m.exportadas, m.copias), 0);
+  const bytes = del.reduce((n, m) => n + m.bytes, 0);
+  const hasta = mes === null ? fechaDe(anio, 12, 31) : rangoDelMes(anio, mes).hasta;
+  const motivo: MotivoDepuracion | null =
+    !corte || hasta >= corte
+      ? "reciente"
+      : copias === 0
+        ? "vacio"
+        : exportadas < copias
+          ? "sin_exportar"
+          : null;
+  return { motivo, copias, exportadas, bytes };
+}
+
+/** El porqué de un candado, en palabras para el jefe. */
+export function textoMotivoDepuracion(
+  motivo: MotivoDepuracion,
+  extra: {
+    copias?: number;
+    exportadas?: number;
+    corte?: string | null;
+    restantes?: number | null;
+  } = {},
+): string {
+  switch (motivo) {
+    case "reciente": {
+      if (!extra.corte) return "Los últimos 12 meses no se depuran.";
+      const u = ultimoMesDepurable(extra.corte);
+      return `Los últimos 12 meses no se depuran. Hoy se puede depurar hasta ${MESES[u.mes - 1]} de ${u.anio}.`;
+    }
+    case "vacio":
+      return "Ese periodo no tiene censos guardados.";
+    case "sin_exportar": {
+      const faltan = Math.max(0, (extra.copias ?? 0) - (extra.exportadas ?? 0));
+      return `Primero expórtalo: ${faltan === 1 ? "falta 1 censo" : `faltan ${faltan} censos`} por exportar. Solo se borra lo que ya está exportado.`;
+    }
+    case "suplente":
+      return "Solo el jefe titular depura el archivo de censos.";
+    case "palabra":
+      return "Escribe DEPURAR para confirmar.";
+    case "pin_sin_pin":
+      return "Para depurar necesitas tu PIN de la computadora. Créalo en Configuración › PIN de la computadora.";
+    case "pin_incorrecto":
+      return extra.restantes != null && extra.restantes > 0
+        ? `PIN incorrecto. Te ${extra.restantes === 1 ? "queda 1 intento" : `quedan ${extra.restantes} intentos`} en este equipo.`
+        : "PIN incorrecto.";
+    case "pin_bloqueado":
+      return "Tu PIN quedó bloqueado 10 minutos en este equipo.";
+    case "pin_bloqueo_total":
+      return "Tu PIN está apagado por demasiados intentos. Entra con tu teléfono y desbloquéalo en Configuración.";
+  }
+}

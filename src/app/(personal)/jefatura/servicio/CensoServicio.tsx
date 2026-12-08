@@ -28,6 +28,7 @@ import { CorteEntrega } from "./CorteEntrega";
 import { UmbralEspera } from "./UmbralEspera";
 import { UmbralFuera } from "./UmbralFuera";
 import { EspacioAdjuntos } from "./EspacioAdjuntos";
+import { LimiteCensos } from "./LimiteCensos";
 import { EstiloImpreso } from "./EstiloImpreso";
 import type { EstiloImpreso as TipoEstiloImpreso } from "@/lib/dominio/censo/opciones-impreso";
 
@@ -71,6 +72,7 @@ export function CensoServicio({
   estiloImpreso,
   espacioArchivos,
   espacioMb,
+  limiteCensosMb,
 }: {
   camas: Cama[];
   carga: CargaPorMedico | null;
@@ -94,6 +96,8 @@ export function CensoServicio({
   /** Espacio de adjuntos por internamiento (f1, 0660). */
   espacioArchivos?: number;
   espacioMb?: number;
+  /** Límite del archivo de censos (m1, 0691). */
+  limiteCensosMb?: number;
 }) {
   const { guardar, ocupado, avisos } = useCambios();
   const [agregar, setAgregar] = useState(false);
@@ -282,6 +286,8 @@ export function CensoServicio({
       <EstiloImpreso estilo={estiloImpreso} />
 
       <EspacioAdjuntos archivos={espacioArchivos} mb={espacioMb} />
+
+      <LimiteCensos mb={limiteCensosMb} />
 
       <Lista
         titulo="Vigencia de laboratorios prequirúrgicos"

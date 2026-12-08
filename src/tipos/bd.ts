@@ -40,6 +40,9 @@ export type Database = {
 "al_corriente":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
                            },
+"almacenamiento_censos":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "alta_aplicar_fecha":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_fecha": string,"p_hoy": string,"p_zona": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -126,6 +129,9 @@ export type Database = {
 { Args: { "limite"?: number,"servicio": string,"texto": string }; Returns: {
               "cie9mc": string,"complejidad": Database["public"]['Enums']["complejidad_procedimiento"],"duracion_estimada_min": number,"id": string,"nombre": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
             }[]
+                           },
+"bytes_de_censo":
+{ Args: { "c": Omit<Database["public"]['Tables']["censos_diarios"]['Row'], Database["public"]['Tables']["censos_diarios"]['ComputedFields']> }; Returns: number
                            },
 "caducidad_enlace":
 { Args: { "servicio": string }; Returns: string
@@ -243,6 +249,11 @@ export type Database = {
 "cirugia_hb_control_de":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_lista": Json }; Returns: boolean[]
                            },
+"cobertura_censos":
+{ Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: {
+              "bytes": number,"copias": number,"exportadas": number,"ultima_exportacion": string
+            }[]
+                           },
 "cobertura_guardia":
 { Args: { "dia": string,"servicio": string }; Returns: Json
                            },
@@ -324,6 +335,9 @@ export type Database = {
                            },
 "declarar_personal":
 { Args: { "personal": string }; Returns: undefined
+                           },
+"depuracion_censos_posible":
+{ Args: { "p_anio": number,"p_mes": number }; Returns: Json
                            },
 "detalle_persona":
 { Args: { "dia"?: string,"persona": string }; Returns: string
@@ -677,6 +691,9 @@ export type Database = {
 "fn_configurar_impreso_censo":
 { Args: { "p_impreso": Json }; Returns: Json
                            },
+"fn_configurar_limite_censos":
+{ Args: { "p_mb": number }; Returns: number
+                           },
 "fn_configurar_tratante_modo":
 { Args: { "p_modo": string }; Returns: string
                            },
@@ -753,6 +770,9 @@ export type Database = {
                            },
 "fn_definir_pin":
 { Args: { "pin": string }; Returns: undefined
+                           },
+"fn_depurar_censos":
+{ Args: { "p_anio": number,"p_descripcion": string,"p_equipo": string,"p_mes": number,"p_palabra": string,"p_pin": string }; Returns: Json
                            },
 "fn_desbloquear_con_pin":
 { Args: { "pin": string }; Returns: string
@@ -1100,6 +1120,9 @@ export type Database = {
                            },
 "fn_registrar_compartido":
 { Args: { "p_archivo": string }; Returns: Json
+                           },
+"fn_registrar_exportacion_censos":
+{ Args: { "p_desde": string,"p_hasta": string,"p_tomado_hasta": string }; Returns: Json
                            },
 "fn_registrar_logo":
 { Args: { "p_ranura": string,"p_ruta": string }; Returns: Json
@@ -1487,6 +1510,9 @@ export type Database = {
 "limite_bytes_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: number
                            },
+"limite_censos_mb":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
 "limite_entrega":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: string
                            },
@@ -1530,6 +1556,9 @@ export type Database = {
                            },
 "mensajes_max_intentos":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"meses_de_censos":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "meta_tiempo_para":
 { Args: { "cie10": string,"servicio": string }; Returns: Database["public"]['Tables']["metas_tiempo"]['Row']
@@ -1703,6 +1732,11 @@ export type Database = {
 "pendientes_de_hoy_en":
 { Args: { "p_ahora": string }; Returns: Json
                            },
+"periodo_de_depuracion":
+{ Args: { "p_anio": number,"p_mes": number,"p_servicio": string }; Returns: {
+              "bytes": number,"copias": number,"corte": string,"desde": string,"exportadas": number,"hasta": string,"motivo": string,"tipo": string
+            }[]
+                           },
 "periodo_de_la_entrega":
 { Args: Record<PropertyKey, never>; Returns: {
               "corte": string,"desde": string,"hasta": string
@@ -1745,6 +1779,11 @@ export type Database = {
 "personal_telegram":
 { Args: Record<PropertyKey, never>; Returns: {
               "personal_id": string,"telegram_usuario": string
+            }[]
+                           },
+"pin_cuenta_comprobar":
+{ Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_descripcion": string,"p_equipo": string,"p_pin": string }; Returns: {
+              "bloqueado_hasta": string,"restantes": number,"resultado": string
             }[]
                            },
 "pin_cuenta_definir":
@@ -3184,6 +3223,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"depuraciones_censos": {
+                  Row: {
+                    "bytes": number,"copias": number,"creado_en": string,"desde": string,"hasta": string,"id": string,"persona_nombre": string,"personal_id": string,"servicio_id": string,"tipo": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bytes": number,"copias": number,"creado_en"?: string,"desde": string,"hasta": string,"id"?: string,"persona_nombre": string,"personal_id": string,"servicio_id": string,"tipo": string,"unidad_id": string
+                  }
+                  Update: {
+                    "bytes"?: number,"copias"?: number,"creado_en"?: string,"desde"?: string,"hasta"?: string,"id"?: string,"persona_nombre"?: string,"personal_id"?: string,"servicio_id"?: string,"tipo"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "depuraciones_censos_personal_id_servicio_id_fkey"
+      columns: ["personal_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "depuraciones_censos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "depuraciones_censos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "depuraciones_censos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"entrega_vigilar": {
                   Row: {
                     "actualizado_en": string,"creado_en": string,"escrito_por": string,"estancia_id": string,"etiquetas": (string)[],"id": string,"relevo": string,"servicio_id": string,"texto": string | null,"unidad_id": string,"version": number
@@ -3610,6 +3687,44 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "eventos_acceso_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"exportaciones_censos": {
+                  Row: {
+                    "copias": number,"creado_en": string,"cubre_hasta": string,"desde": string,"hasta": string,"id": string,"personal_id": string,"servicio_id": string,"tipo": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "copias": number,"creado_en"?: string,"cubre_hasta": string,"desde": string,"hasta": string,"id"?: string,"personal_id": string,"servicio_id": string,"tipo": string,"unidad_id": string
+                  }
+                  Update: {
+                    "copias"?: number,"creado_en"?: string,"cubre_hasta"?: string,"desde"?: string,"hasta"?: string,"id"?: string,"personal_id"?: string,"servicio_id"?: string,"tipo"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "exportaciones_censos_personal_id_servicio_id_fkey"
+      columns: ["personal_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "exportaciones_censos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exportaciones_censos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "exportaciones_censos_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

@@ -16,7 +16,13 @@ import {
 } from "@/lib/dominio/censo";
 import { leerPrioritarios, prioritariosPorPendiente } from "@/lib/dominio/prioritarios";
 import type { GuardiaEn } from "@/lib/datos/guardias";
-import { esFechaDeCenso } from "@/lib/dominio/historial-censos";
+import {
+  esFechaDeCenso,
+  leerAlmacenamiento,
+  leerMesesDelArchivo,
+  type Almacenamiento,
+  type MesDelArchivo,
+} from "@/lib/dominio/historial-censos";
 import { armarCenso, type CensoDelDia } from "./lectura";
 import { errorCenso } from "./errores";
 
@@ -66,6 +72,91 @@ export async function leerHistorialDeCensos(cliente: ClienteSupabase): Promise<C
     .order("fecha", { ascending: false });
   if (error) throw errorCenso(error);
   return (data ?? []).map(copia);
+}
+
+/** Las copias de un periodo (AAAA-MM-DD a AAAA-MM-DD), de la más vieja a la más nueva. */
+export async function leerCopiasDelPeriodo(
+  cliente: ClienteSupabase,
+  desde: string,
+  hasta: string,
+): Promise<CopiaDeCenso[]> {
+  if (!esFechaDeCenso(desde) || !esFechaDeCenso(hasta)) return [];
+  const { data, error } = await cliente
+    .from("censos_diarios")
+    .select(COLUMNAS)
+    .gte("fecha", desde)
+    .lte("fecha", hasta)
+    .order("fecha", { ascending: true });
+  if (error) throw errorCenso(error);
+  return (data ?? []).map(copia);
+}
+
+/** El medidor del archivo de censos del servicio de la sesión (0691); null si no es el jefe. */
+export async function leerAlmacenamientoCensos(
+  cliente: ClienteSupabase,
+): Promise<Almacenamiento | null> {
+  const { data, error } = await cliente.schema("app").rpc("almacenamiento_censos");
+  if (error) throw errorCenso(error);
+  return leerAlmacenamiento(data);
+}
+
+/** Cada mes del archivo con lo que ocupa y cuánto está exportado (0691). */
+export async function leerMesesDeCensos(cliente: ClienteSupabase): Promise<MesDelArchivo[]> {
+  const { data, error } = await cliente.schema("app").rpc("meses_de_censos");
+  if (error) throw errorCenso(error);
+  return leerMesesDelArchivo(data);
+}
+
+/** Una depuración del archivo (registro permanente, 0691). */
+export interface Depuracion {
+  id: string;
+  tipo: "mes" | "anio";
+  desde: string;
+  hasta: string;
+  copias: number;
+  bytes: number;
+  persona: string;
+  en: string;
+}
+
+export async function leerDepuraciones(cliente: ClienteSupabase): Promise<Depuracion[]> {
+  const { data, error } = await cliente
+    .from("depuraciones_censos")
+    .select("id, tipo, desde, hasta, copias, bytes, persona_nombre, creado_en")
+    .order("creado_en", { ascending: false });
+  if (error) throw errorCenso(error);
+  return (data ?? []).map((d) => ({
+    id: d.id,
+    tipo: d.tipo === "anio" ? "anio" : "mes",
+    desde: d.desde,
+    hasta: d.hasta,
+    copias: d.copias,
+    bytes: Number(d.bytes),
+    persona: d.persona_nombre,
+    en: d.creado_en,
+  }));
+}
+
+/**
+ * Deja registrada una exportación (0691) de un día o de un mes completo, con la sesión del jefe.
+ * Se llama DESPUÉS de armar el PDF o el ZIP: es lo que luego permite depurar ese periodo.
+ * `tomadoHasta`: la hora de toma de la copia más nueva que entró en el archivo (cubre las que ya
+ * existían; una tomada mientras se armaba no cuenta).
+ */
+export async function registrarExportacionCensos(
+  cliente: ClienteSupabase,
+  desde: string,
+  hasta: string,
+  tomadoHasta: string,
+): Promise<{ id: string; copias: number }> {
+  const { data, error } = await cliente.schema("app").rpc("fn_registrar_exportacion_censos", {
+    p_desde: desde,
+    p_hasta: hasta,
+    p_tomado_hasta: tomadoHasta,
+  });
+  if (error) throw errorCenso(error);
+  const r = (data ?? {}) as { id?: string; copias?: number };
+  return { id: String(r.id ?? ""), copias: Number(r.copias ?? 0) };
 }
 
 /** La copia de un día, armada como el censo de entonces; null si ese día no tiene copia. */

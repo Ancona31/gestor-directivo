@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
-import { clases, EnlaceTransicion, Icono, Pantalla } from "@/componentes/ui";
+import { clases, clasesBoton, EnlaceTransicion, Icono, Pantalla } from "@/componentes/ui";
 import { leerCensoCongelado, type CensoCongelado } from "@/lib/datos/censo/historial";
 import { ordenarPorCama, pacienteImpreso, textoGuardia } from "@/lib/datos/censo/impreso";
 import { ETIQUETA_ESTADO } from "@/lib/dominio/censo/etiquetas";
@@ -14,6 +14,7 @@ import {
   mesEnPalabras,
   partesDeFecha,
   RUTA_CENSOS_ANTERIORES,
+  rutaDeDescarga,
   rutaDelDia,
   rutaDelMes,
   textoDeToma,
@@ -121,7 +122,20 @@ async function Contenido({
             Así estaba el censo de {copia.servicio} a esa hora. No cambia aunque los pacientes
             cambien después.
           </p>
-          <ImprimirCopia fecha={fecha} />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            {/* m1 (0691): «Exportar» baja el PDF de este día con un nombre claro (servicio y
+                fecha) y queda registrado: es lo que después deja depurarlo. */}
+            <a
+              href={rutaDeDescarga(fecha)}
+              download
+              data-exportar-dia={fecha}
+              className={clasesBoton({ variante: "tintado", ancho: "movil" })}
+            >
+              <Icono nombre="compartir" tamano={17} grosor={2.2} />
+              Exportar
+            </a>
+            <ImprimirCopia fecha={fecha} />
+          </div>
         </div>
 
         <section

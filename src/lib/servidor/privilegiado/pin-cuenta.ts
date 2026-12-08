@@ -1,8 +1,8 @@
-import { createHash, randomBytes } from "node:crypto";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { describirEquipo } from "@/lib/acceso/equipo";
 import { entroConContrasena, type IntentoPin } from "@/lib/acceso/pin-jefe";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { huellaEquipo } from "@/lib/servidor/equipo";
 import { clientePrivilegiado } from "./cliente";
 
 /**
@@ -12,13 +12,8 @@ import { clientePrivilegiado } from "./cliente";
  * sesión de Auth de ese JWT. La base vuelve a comprobar que esa cuenta está ligada a una persona
  * activa y que la sesión se verificó con passkey para lo que lo exige.
  *
- * El equipo: una cookie httpOnly propia de este navegador (32 bytes al azar) que la base solo ve
- * como SHA-256. Sirve para contar los fallos «en este equipo»; no es un secreto ni una prueba (si
- * alguien la borra, cae en el tope de toda la cuenta).
+ * El equipo (cookie httpOnly; la base solo ve su SHA-256) vive en `@/lib/servidor/equipo`.
  */
-
-export const COOKIE_EQUIPO = "gd_equipo";
-const COOKIE_EQUIPO_SEGUNDOS = 400 * 24 * 60 * 60;
 
 interface Cuenta {
   usuario: string;
@@ -35,24 +30,6 @@ async function cuentaConContrasena(): Promise<Cuenta | null> {
   if (typeof sesion !== "string" || !/^[0-9a-f-]{36}$/i.test(sesion)) return null;
   if (!entroConContrasena((c as { amr?: unknown }).amr)) return null;
   return { usuario: c.sub, sesionAuth: sesion };
-}
-
-/** SHA-256 de la cookie del equipo en el formato bytea de PostgREST; la crea si se pide. */
-async function huellaEquipo(crear: boolean): Promise<string | null> {
-  const almacen = await cookies();
-  let valor = almacen.get(COOKIE_EQUIPO)?.value ?? null;
-  if (!valor || !/^[A-Za-z0-9_-]{43}$/.test(valor)) {
-    if (!crear) return null;
-    valor = randomBytes(32).toString("base64url");
-    almacen.set(COOKIE_EQUIPO, valor, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: COOKIE_EQUIPO_SEGUNDOS,
-    });
-  }
-  return `\\x${createHash("sha256").update(valor).digest("hex")}`;
 }
 
 function falla(que: string, error: { message: string } | null): never {
