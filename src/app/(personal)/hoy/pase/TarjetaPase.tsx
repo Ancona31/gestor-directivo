@@ -57,6 +57,8 @@ import {
 } from "@/lib/dominio/pase/pase";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
 import { lineaDelTiempo } from "../../_piso/CicloPendiente";
+import { HistoricoLaboratorios } from "../../_piso/HistoricoLaboratorios";
+import { FLECHA_TENDENCIA, type ClaveParametro } from "@/lib/dominio/historico-labs";
 import { CorregirDiagnostico } from "../../_piso/CorregirDiagnostico";
 import { textoDiagnostico } from "../../_piso/Ficha";
 import { BotonSigueIgual } from "../../_piso/SigueIgual";
@@ -123,6 +125,8 @@ export function TarjetaPase({
 }: PropsTarjeta) {
   const piso = usePiso();
   const [dx, setDx] = useState(false);
+  // Histórico de laboratorios (0710): se abre sobre el pase, sin salir de él.
+  const [historico, setHistorico] = useState<ClaveParametro | null | false>(false);
   const mesa = variante === "mesa";
   const rol = piso.rol;
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
@@ -143,8 +147,8 @@ export function TarjetaPase({
   // Con «Sin actualizar hoy» a la vista, la franja diría lo mismo («Actualizar hoy»): no se repite.
   const conFranja = !(sinActualizar && p.siguientePaso.accion === "actualizar_hoy" && !p.grave);
   const orden = ordenarPendientesDelPase(pendientes);
-  const labs = labsClave(p);
-  const toma = ultimaTomaLabs(p);
+  const labs = labsClave(p, piso.configLabs);
+  const toma = ultimaTomaLabs(p, piso.configLabs);
   const vigencia = p.vigencia_labs;
   // El visto propio: el de aquí (recién marcado o anulado) manda sobre el de la lectura.
   const mio =
@@ -361,13 +365,18 @@ export function TarjetaPase({
     <div className="flex flex-col gap-1">
       <div className="grid grid-cols-5 gap-1" role="list" aria-label="Laboratorios clave">
         {labs.map((l) => (
-          <div
+          <button
+            type="button"
             key={l.clave}
             role="listitem"
+            tabIndex={actual ? 0 : -1}
             data-lab={l.clave}
             data-fuera={l.fuera ? "" : undefined}
+            data-tendencia={l.tendencia ?? undefined}
+            onClick={() => setHistorico(l.clave)}
+            aria-label={`${l.etiqueta} ${l.falta ? "sin dato" : l.valor}${l.fuera ? ", fuera del normal" : ""}${l.tendencia ? `, ${l.tendencia === "igual" ? "igual que" : l.tendencia} respecto a la toma anterior` : ""}. Ver su gráfica`}
             className={clases(
-              "min-w-0 rounded-[9px] px-0.5 py-1 text-center",
+              "boton-resorte relative min-w-0 rounded-[9px] px-0.5 py-1 text-center",
               l.fuera ? "bg-rojo-suave" : "bg-superficie-hundida",
             )}
           >
@@ -381,8 +390,16 @@ export function TarjetaPase({
               )}
             >
               {l.valor}
+              {l.tendencia && l.tendencia !== "igual" ? (
+                <span
+                  aria-hidden="true"
+                  className="ml-0.5 align-[0.1em] text-leyenda-2 font-normal text-texto-terciario"
+                >
+                  {FLECHA_TENDENCIA[l.tendencia]}
+                </span>
+              ) : null}
             </b>
-          </div>
+          </button>
         ))}
       </div>
       <p
@@ -557,6 +574,15 @@ export function TarjetaPase({
         </>
       )}
       {dx ? <CorregirDiagnostico abierto={dx} alCerrar={() => setDx(false)} p={p} /> : null}
+      {historico !== false ? (
+        <HistoricoLaboratorios
+          abierto
+          alCerrar={() => setHistorico(false)}
+          estanciaId={p.estancia_id}
+          inicial={historico}
+          paciente={{ nombre: p.paciente.nombre, cama: p.cama }}
+        />
+      ) : null}
     </article>
   );
 }

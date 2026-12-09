@@ -20,6 +20,7 @@ import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
+  RENGLONES_AMPLIADOS,
   RENGLONES_FIJOS,
   avisoCapturaLabs,
   bateriaEnBlanco,
@@ -28,6 +29,7 @@ import {
   fechaMerida,
   horaMerida,
   problemaBateria,
+  renglonesDeLaFicha,
   renglonesHabituales,
   textoAntiguedadToma,
   textoDia,
@@ -46,6 +48,13 @@ import { useVersionEnVivo } from "./EnVivo";
 import { abrirCamara } from "./FotoDePendiente";
 import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { EditarLab } from "./LabsPersonalizados";
+import {
+  estadoValor,
+  textoEstado,
+  textoRango,
+  unidadDe,
+  type ClaveParametro,
+} from "@/lib/dominio/historico-labs";
 
 const TITULO_HOJA = "Hoja de laboratorio";
 
@@ -70,7 +79,14 @@ export function tituloToma(b: Pick<BateriaLeida, "tomado_en" | "con_hora">, ahor
   return b.con_hora ? `${dia} · ${horaMerida(new Date(b.tomado_en))}` : dia;
 }
 
-export function LabsPorBateria({ p }: { p: PacienteDelCenso }) {
+export function LabsPorBateria({
+  p,
+  alAbrirHistorico,
+}: {
+  p: PacienteDelCenso;
+  /** «Histórico de laboratorios · N tomas» (0710): gráfica y tabla de todo el internamiento. */
+  alAbrirHistorico?: () => void;
+}) {
   const piso = usePiso();
   // En vivo (l1): se vuelven a leer cuando alguien del servicio cambia algo de ESTE paciente.
   const vivo = useVersionEnVivo(p.estancia_id);
@@ -113,6 +129,18 @@ export function LabsPorBateria({ p }: { p: PacienteDelCenso }) {
 
   return (
     <div className="flex flex-col gap-4" data-baterias>
+      {alAbrirHistorico && baterias.length > 0 ? (
+        <Lista>
+          <FilaLista
+            icono="grafica"
+            colorIcono="azul"
+            titulo="Histórico de laboratorios"
+            valor={`${baterias.length} ${baterias.length === 1 ? "toma" : "tomas"}`}
+            onClick={alAbrirHistorico}
+            etiqueta={`Histórico de laboratorios, ${baterias.length} ${baterias.length === 1 ? "toma" : "tomas"}`}
+          />
+        </Lista>
+      ) : null}
       <Boton
         variante="tintado"
         ancho="completo"
@@ -190,7 +218,7 @@ export function LabsPorBateria({ p }: { p: PacienteDelCenso }) {
                       >
                         {formato(k, Number(v.valor))}
                         <span className="ml-1 font-normal text-texto-secundario">
-                          {RENGLONES_FIJOS[k].unidad}
+                          {k === "pcr" ? (v.unidad ?? "") : RENGLONES_FIJOS[k].unidad}
                         </span>
                       </span>
                     }
@@ -411,6 +439,7 @@ export function CapturarLabs({
 }) {
   const piso = usePiso();
   const renglones = renglonesHabituales(true);
+  const cfg = piso.configLabs;
   const [b, setB] = useState<BorradorBateria>(bateriaEnBlanco);
   const [clave, setClave] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
@@ -459,7 +488,7 @@ export function CapturarLabs({
       if (ok) terminar();
       return;
     }
-    const problema = problemaBateria(b, new Date(p.ingreso_en), new Date(), renglones);
+    const problema = problemaBateria(b, new Date(p.ingreso_en), new Date(), renglonesDeLaFicha());
     if (problema) {
       setError(problema);
       return;
@@ -580,6 +609,19 @@ export function CapturarLabs({
               setB(c);
             }}
             renglones={renglones}
+            ampliados={RENGLONES_AMPLIADOS}
+            unidades={{ pcr: unidadDe("pcr", cfg) }}
+            juzgar={(k, v) => {
+              // Solo los opcionales: fuera del rango del servicio, en rojo y con su rango.
+              if (!(RENGLONES_AMPLIADOS as readonly string[]).includes(k)) return null;
+              const c = k as ClaveParametro;
+              return estadoValor(c, v, cfg) === 0
+                ? null
+                : {
+                    fuera: true,
+                    texto: `${textoEstado(c, v, cfg)} · normal ${textoRango(c, cfg)}`,
+                  };
+            }}
             sugerencias={sugerencias}
             ingresoEn={p.ingreso_en}
             alTerminar={() => void guardar()}

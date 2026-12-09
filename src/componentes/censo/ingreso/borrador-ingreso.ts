@@ -12,7 +12,12 @@ import {
 } from "@/componentes/ui";
 import type { ClavesIngreso } from "@/app/(personal)/censo/ingresar/acciones";
 import type { DatosEmbudoIngreso } from "./flujo-ingreso";
-import { bateriaEnBlanco, RENGLONES_FIJOS, type FijoBateria } from "@/lib/dominio/censo";
+import {
+  bateriaEnBlanco,
+  esRenglonClasico,
+  RENGLONES_FIJOS,
+  type FijoBateria,
+} from "@/lib/dominio/censo";
 
 export const VERSION_BORRADOR = 1;
 /** Lo que dura el plazo de anular en la base (anular_ingreso_min). */
@@ -78,6 +83,7 @@ function conBateria(d: DatosEmbudoIngreso): DatosEmbudoIngreso {
   if (d.bateria) return d;
   const b = bateriaEnBlanco();
   for (const k of Object.keys(RENGLONES_FIJOS) as FijoBateria[]) {
+    if (!esRenglonClasico(k)) continue;
     const v = d.labs?.[k];
     if (typeof v === "number") b.valores[k] = String(v);
   }

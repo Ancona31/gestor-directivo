@@ -73,6 +73,7 @@ import { HojaLabEspecial } from "./HojaLabEspecial";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
+import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-labs";
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
@@ -188,6 +189,8 @@ interface ValorPiso {
   preguntarSiDifiere: (p: PacienteParaDiferir, pendienteId?: string) => void;
   /** «Diferir alta» de la tarjeta de la ficha: directo a «¿Está grave?». */
   diferirAlta: (p: PacienteParaDiferir) => void;
+  /** Rangos de laboratorio del servicio, unidad de la PCR y los 5 del pase (0710). */
+  configLabs: ConfigLabs;
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
@@ -237,8 +240,11 @@ export function ProveedorPiso({
   versionDatos,
   rol = null,
   pacientes,
+  configLabs = CONFIG_LABS_FABRICA,
 }: {
   children: ReactNode;
+  /** Del censo (app.config_labs); sin él, los de fábrica. */
+  configLabs?: ConfigLabs;
   /**
    * Los pacientes del censo a la vista: con ellos, cualquier `resolver` (listas, franja de
    * prioritarios) conoce el tiempo, la asignación y el ingreso de cada pendiente (0401).
@@ -774,6 +780,7 @@ export function ProveedorPiso({
       lugarAviso,
       preguntarSiDifiere,
       diferirAlta,
+      configLabs,
     }),
     [
       ocultos,
@@ -797,6 +804,7 @@ export function ProveedorPiso({
       lugarAviso,
       preguntarSiDifiere,
       diferirAlta,
+      configLabs,
     ],
   );
 

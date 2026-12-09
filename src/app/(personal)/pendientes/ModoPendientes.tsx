@@ -79,6 +79,7 @@ export function ModoPendientes(props: PropsModo) {
 function ModoDeEstaVisita(props: PropsModo) {
   return (
     <ProveedorPiso
+      configLabs={props.censo.configLabs}
       rol="residente"
       pacientes={props.censo.pacientes}
       versionDatos={props.estado?.generadoEn ?? props.censo.generadoEn}

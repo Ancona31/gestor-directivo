@@ -43,6 +43,7 @@ export function Servicio({
   versiones,
   censo,
   tipo,
+  labs,
 }: {
   config: { version: number; camas: number | null; umbrales: unknown; quirofano: unknown };
   ocupacion: {
@@ -58,6 +59,8 @@ export function Servicio({
   censo?: ReactNode;
   /** Tipo de hospital y lo que se deriva de él (TipoHospital). */
   tipo?: ReactNode;
+  /** «Rangos de laboratorio» y los 5 de la tarjeta del pase (0710). */
+  labs?: ReactNode;
 }) {
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -267,6 +270,8 @@ export function Servicio({
             })}
           </Lista>
         ))}
+
+        {labs}
 
         <Lista titulo="Quirófano">
           <FilaLista

@@ -463,6 +463,7 @@ export function Censo(props: {
 }) {
   return (
     <ProveedorPiso
+      configLabs={props.censo.configLabs}
       esJefe={props.esJefe}
       rol={props.tipo ?? (props.esJefe ? "jefe" : null)}
       pacientes={props.censo.pacientes}

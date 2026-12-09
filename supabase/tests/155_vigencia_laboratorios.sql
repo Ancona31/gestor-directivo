@@ -330,7 +330,7 @@ declare b jsonb; r jsonb;
 begin
   perform pg_temp.guardar('foto', pg_temp.ingresar('SoloFoto', '1550000003', '103', 1));
   -- Batería solo con un agregado (no requerido): la hoja se puede adjuntar…
-  b := app.fn_capturar_bateria(pg_temp.k('foto'), now(), gen_random_uuid(), '{}', '[{"nombre": "PCR", "valor": "3"}]');
+  b := app.fn_capturar_bateria(pg_temp.k('foto'), now(), gen_random_uuid(), '{}', '[{"nombre": "DHL", "valor": "3"}]');
   r := app.fn_reservar_hoja_laboratorio((b ->> 'bateria_id')::uuid, 1000);
   assert r ->> 'adjunto_id' is not null;
   -- … pero no cierra el pendiente de laboratorios ni da vigencia ni completa el protocolo.
