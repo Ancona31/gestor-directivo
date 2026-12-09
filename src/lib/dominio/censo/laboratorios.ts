@@ -80,12 +80,16 @@ export function esLaboratorioClasico(nombre: string): boolean {
 }
 
 /**
- * ¿Tiene renglón propio en la batería? Los clásicos y, desde 0710, INR, TTPa, creatinina, PCR y
- * procalcitonina con sus sinónimos (app.lab_otro_nuevo_valido). Lo ya capturado como «otro» con
- * esos nombres se puede seguir corrigiendo: no se reescribe nada.
+ * ¿Va en su renglón de la batería y no como «otro»? Los clásicos siempre; desde 0710, INR, TTPa,
+ * creatinina, PCR y procalcitonina (con sus sinónimos) cuando el valor es un número
+ * (app.lab_otro_nuevo_valido). Un resultado que no es número («< 0.05») sí se queda como «otro»:
+ * el renglón es numérico. Lo ya capturado como «otro» se puede seguir corrigiendo.
  */
-export function esLaboratorioFijo(nombre: string): boolean {
-  return esLaboratorioClasico(nombre) || claveDeNombre(nombre) !== null;
+export function esLaboratorioFijo(nombre: string, valor?: string | null): boolean {
+  if (esLaboratorioClasico(nombre)) return true;
+  if (claveDeNombre(nombre) === null) return false;
+  const v = textoCorto(valor ?? "");
+  return valor === undefined || valor === null || !v || valorNumerico(v) !== null;
 }
 
 /**
@@ -108,7 +112,7 @@ export function problemaLaboratorio(
   const valor = textoCorto(entrada.valor);
   const unidad = textoCorto(entrada.unidad);
   if (!nombre || nombre.length > LARGO_NOMBRE_LAB) return "El nombre va de 1 a 60 caracteres";
-  if (entrada.corrige ? esLaboratorioClasico(nombre) : esLaboratorioFijo(nombre))
+  if (entrada.corrige ? esLaboratorioClasico(nombre) : esLaboratorioFijo(nombre, valor))
     return `${nombre} ya tiene su renglón: captúralo en la batería de laboratorios`;
   if (!valor || valor.length > LARGO_VALOR_LAB) return "El valor va de 1 a 40 caracteres";
   if (unidad && unidad.length > LARGO_UNIDAD_LAB) return "La unidad va hasta 20 caracteres";

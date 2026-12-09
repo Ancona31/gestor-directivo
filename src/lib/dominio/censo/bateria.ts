@@ -20,6 +20,7 @@ import {
   TOMA_DEMASIADO_VIEJA,
   type LabPersonalizado,
 } from "./laboratorios";
+import { claveDeNombre } from "../historico-labs";
 import type { Adjunto } from "./laboratorios";
 import { CICLO_DE_SOLICITUD } from "./ciclo";
 import { ETIQUETA_PENDIENTE } from "./etiquetas";
@@ -376,7 +377,19 @@ export function problemaBateria(
     if (valor.length > LARGO_VALOR_LAB) return "El valor va hasta 40 caracteres";
     if ((textoCorto(o.unidad) ?? "").length > LARGO_UNIDAD_LAB)
       return "La unidad va hasta 20 caracteres";
-    if (esLaboratorioFijo(nombre)) return `${nombre} ya está en la lista: escríbelo en su renglón`;
+    if (esLaboratorioFijo(nombre, valor)) {
+      // Los opcionales de 0710 (INR, PCR…) solo salen en «Capturar laboratorios» de la ficha; en el
+      // ingreso y el protocolo se dice dónde capturarlos.
+      const k = claveDeNombre(nombre);
+      const enLista =
+        !k ||
+        !esRenglonAmpliado(k as FijoBateria) ||
+        !soloFijos ||
+        soloFijos.includes(k as FijoBateria);
+      return enLista
+        ? `${nombre} ya está en la lista: escríbelo en su renglón`
+        : `${nombre} tiene su renglón en la ficha del paciente: captúralo ahí, en «Capturar laboratorios»`;
+    }
     if (vistos.has(nombre.toLowerCase())) return `${nombre} está dos veces`;
     vistos.add(nombre.toLowerCase());
   }

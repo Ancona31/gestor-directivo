@@ -413,7 +413,7 @@ test("jefatura: unidad de la PCR, un rango y los 5 del pase cambian lo que se ve
   const rangos = jefe.locator("[data-rangos-laboratorio]");
   await expect(rangos).toBeVisible({ timeout: 20_000 });
   await expect(rangos).toContainText("100–180");
-  await rangos.scrollIntoViewIfNeeded();
+  await rangos.evaluate((x) => x.scrollIntoView({ block: "start" }));
   await captura(jefe, "09-jefatura-rangos-1440");
 
   // Glucosa: normal hasta 200 (así 190 queda dentro).

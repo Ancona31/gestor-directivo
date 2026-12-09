@@ -75,8 +75,10 @@ confirmar); [No se habló].
   distintas y una gráfica con dos ejes se lee mal.
 - [Claude] Los nuevos se guardan en un renglón aparte de la misma batería; así no tocan el
   protocolo, el semáforo ni los pendientes.
-- [Claude] Un «otro» nuevo con el nombre de un laboratorio que ya tiene renglón (p. ej. «PCR») se
-  rechaza y se pide capturarlo en su renglón; los viejos se quedan como están y se reconocen.
+- [Claude] Un «otro» nuevo con el nombre de un laboratorio que ya tiene renglón (p. ej. «PCR»)
+  con un número se rechaza y se pide capturarlo en su renglón (en el ingreso y el protocolo, que
+  solo muestran los cinco de siempre, se pide hacerlo desde la ficha); un resultado que no es
+  número («< 0.05») sí se queda como «otro». Los viejos se quedan como están y se reconocen.
 - [Claude] Un «otro» reconocido sin unidad toma la del parámetro, salvo la PCR (sin unidad no se
   sabe si es mg/L o mg/dL): esa va solo a la tabla.
 - [Claude] Los extremos del rango cuentan como normales (glucosa 180 está dentro).

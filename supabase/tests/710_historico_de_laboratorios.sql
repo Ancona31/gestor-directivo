@@ -138,6 +138,10 @@ begin
                                  pg_temp.k('a'))) like '22023:%ya tiene su renglón%', 'PCR nueva como otro: no';
   assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio(%L, 'Creatinina', '1.2', 'mg/dL', now(), gen_random_uuid())$q$,
                                  pg_temp.k('a'))) like '22023:%', 'tampoco suelta';
+  -- Un resultado que no es número sí se queda como «otro» (el renglón es numérico).
+  r := app.fn_capturar_bateria(pg_temp.k('a'), now() - interval '3 days', gen_random_uuid(), '{}',
+         '[{"nombre": "Procalcitonina", "valor": "< 0.05", "unidad": "ng/mL"}]');
+  assert jsonb_array_length(r -> 'otros') = 1, 'procalcitonina «< 0.05» como otro';
 end $$;
 
 -- Lo capturado antes de 0710 como «otro» (se siembra directo, como lo dejó la versión anterior).
@@ -158,7 +162,7 @@ declare
   u jsonb := app.labs_ultimos(pg_temp.k('a'));
 begin
   assert jsonb_array_length(h -> 'fijos') = 3, 'tres renglones de laboratorios: ' || (h -> 'fijos')::text;
-  assert jsonb_array_length(h -> 'otros') = 4;
+  assert jsonb_array_length(h -> 'otros') = 5, 'con la procalcitonina «< 0.05»';
   assert (select o ->> 'clave' from jsonb_array_elements(h -> 'otros') o where o ->> 'nombre' = 'PCT') = 'procalcitonina';
   assert (select o ->> 'unidad_normal' from jsonb_array_elements(h -> 'otros') o where o ->> 'nombre' = 'PCR') is null,
     'PCR sin unidad: solo en la tabla';

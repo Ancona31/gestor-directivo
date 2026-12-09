@@ -41,6 +41,10 @@ describe("laboratorios personalizados (ronda 3)", () => {
     expect(esLaboratorioFijo("Proteína C reactiva")).toBe(true);
     expect(esLaboratorioFijo("TTPa")).toBe(true);
     expect(esLaboratorioFijo("PCR ultrasensible")).toBe(false);
+    // Un resultado que no es número se queda como «otro» (el renglón es numérico).
+    expect(esLaboratorioFijo("Procalcitonina", "0.6")).toBe(true);
+    expect(esLaboratorioFijo("Procalcitonina", "< 0.05")).toBe(false);
+    expect(esLaboratorioFijo("Hb", "< 5")).toBe(true);
   });
 
   it("lo que la base rechazaría", () => {

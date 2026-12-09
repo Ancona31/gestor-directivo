@@ -93,11 +93,14 @@ language sql immutable parallel safe set search_path = pg_catalog as $$
     from (select replace(lower(coalesce(p_unidad, '')), ' ', '') as u) x
 $$;
 
--- Captura nueva: un nombre con renglón propio no se agrega como «otro».
-create or replace function app.lab_otro_nuevo_valido(p_nombre text) returns void
+-- Captura nueva: un nombre con renglón propio no se agrega como «otro» si es un número (va en su
+-- renglón). Un resultado que no es número («< 0.05», «negativa») sí se queda como «otro»: el
+-- renglón es numérico y no lo admite; en el histórico va solo a la tabla.
+create or replace function app.lab_otro_nuevo_valido(p_nombre text, p_valor text) returns void
 language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
 begin
-  if app.lab_clave_de_nombre(p_nombre) is not null then
+  if app.lab_clave_de_nombre(p_nombre) is not null
+     and coalesce(p_valor, '') ~ '^-?[0-9]{1,12}(\.[0-9]{1,6})?$' then
     raise exception '% ya tiene su renglón: escríbelo ahí', p_nombre
       using errcode = '22023', hint = 'laboratorio_fijo';
   end if;
@@ -540,7 +543,7 @@ begin
     v_valor := app.texto_corto(x ->> 'valor');
     v_unidad := app.texto_corto(x ->> 'unidad');
     perform app.lab_personalizado_validar(v_nombre, v_valor, v_unidad, p_tomado_en, e.ingreso_en);
-    perform app.lab_otro_nuevo_valido(v_nombre);
+    perform app.lab_otro_nuevo_valido(v_nombre, v_valor);
     if lower(v_nombre) = any (v_vistos) then
       raise exception '% está dos veces en la misma toma', v_nombre using errcode = '22023';
     end if;
@@ -605,7 +608,7 @@ begin
   if position(viejo in d) = 0 then
     raise exception '0710: app.fn_agregar_laboratorio cambió; revisa el parche';
   end if;
-  execute replace(d, viejo, viejo || ' perform app.lab_otro_nuevo_valido(v_nombre);');
+  execute replace(d, viejo, viejo || ' perform app.lab_otro_nuevo_valido(v_nombre, v_valor);');
 end $$;
 
 -- ── 5. Lectura ─────────────────────────────────────────────────────────────────
@@ -767,7 +770,7 @@ grant execute on function app.labs_ultimos(uuid) to authenticated;
 revoke all on function app.historico_laboratorios(uuid) from public, anon, service_role;
 grant execute on function app.historico_laboratorios(uuid) to authenticated;
 -- Internas: nadie de la app.
-revoke all on function app.lab_otro_nuevo_valido(text) from public, anon, authenticated, service_role;
+revoke all on function app.lab_otro_nuevo_valido(text, text) from public, anon, authenticated, service_role;
 revoke all on function app.labs_exigir_jefe() from public, anon, authenticated, service_role;
 revoke all on function app.censo_capturar_ampliados(public.estancias, public.baterias_laboratorio, jsonb)
   from public, anon, authenticated, service_role;

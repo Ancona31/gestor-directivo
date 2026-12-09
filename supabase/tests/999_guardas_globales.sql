@@ -703,7 +703,7 @@ begin
     ('app.config_labs_de_sesion()', '{authenticated}'),
     ('app.labs_ultimos(uuid)', '{authenticated}'),
     ('app.historico_laboratorios(uuid)', '{authenticated}'),
-    ('app.lab_otro_nuevo_valido(text)', '{}'),
+    ('app.lab_otro_nuevo_valido(text, text)', '{}'),
     ('app.labs_exigir_jefe()', '{}'),
     ('app.censo_capturar_ampliados(public.estancias, public.baterias_laboratorio, jsonb)', '{}'),
     ('app.fn_configurar_rango_lab(text, numeric, numeric)', '{authenticated}'),

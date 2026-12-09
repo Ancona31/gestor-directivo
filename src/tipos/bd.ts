@@ -1512,7 +1512,7 @@ export type Database = {
 { Args: { "p": string }; Returns: string
                            },
 "lab_otro_nuevo_valido":
-{ Args: { "p_nombre": string }; Returns: undefined
+{ Args: { "p_nombre": string,"p_valor": string }; Returns: undefined
                            },
 "lab_pendiente_falta":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: (string)[]
