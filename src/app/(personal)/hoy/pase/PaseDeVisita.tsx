@@ -25,11 +25,9 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   useTransition,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
 import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import {
   Boton,
@@ -113,8 +111,6 @@ export function PaseDeVisita(props: PropsPase) {
     </ProveedorPiso>
   );
 }
-
-const nadaQueOir = () => () => undefined;
 
 const ETIQUETA_FILTRO: Record<FiltroPase, string> = {
   todos: "Todo el piso",
@@ -562,13 +558,12 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   );
 
   // ── Teléfono: pantalla completa, encima de las pestañas ──
-  // En el servidor y al hidratar, en su lugar; ya montado, va directo al body (fuera de la escena,
-  // para que nada la desplace ni la encoja).
-  const montado = useSyncExternalStore(
-    nadaQueOir,
-    () => true,
-    () => false,
-  );
+  // Vive SIEMPRE en su lugar, dentro de la escena, desde el servidor (o1). Antes se pintaba aquí al
+  // hidratar y en seguida se mudaba al body con un portal: React la desmontaba y la volvía a montar
+  // entera justo después de hidratar (se perdía el toque, el foco y el desplazamiento del carril, y
+  // «Dar de alta» se desprendía bajo el dedo). Lo que el portal evitaba (que la escena retraída o
+  // empujada la encogiera o la volviera relativa a ella) lo impide `globals.css`: mientras el pase
+  // del teléfono se ve, la escena que lo contiene no se transforma.
   // Con el pase del teléfono encima, la página de abajo no se desplaza: en pantallas bajas (o
   // acostado) su pie y sus pestañas la hacían más alta que la pantalla, y un dedo sobre la barra
   // movía lo de atrás (y la barra de Safari).
@@ -732,9 +727,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     // La evidencia (n2) se lee de la tarjeta visible y de sus dos vecinas (solo metadatos).
     <ProveedorEvidencia ids={idsEvidencia}>
       {mesa}
-      {pantallaTelefono && montado
-        ? createPortal(pantallaTelefono, document.body)
-        : pantallaTelefono}
+      {pantallaTelefono}
       {actual ? (
         // ENGANCHE a1: «＋ Pendiente» usa el diálogo de la ficha (con «¿Para un residente?» y
         // «Prioritario» del jefe, y la asignación del médico de base). Cuando el pendiente traiga

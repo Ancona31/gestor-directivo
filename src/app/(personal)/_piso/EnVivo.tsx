@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { VERSIONES_INICIALES, versionDe } from "@/lib/en-vivo/aplicador";
 import { SinConexionEnVivo } from "./SinConexionEnVivo";
 import { useEnVivo, type EnVivo, type ModoEnVivo } from "./useEnVivo";
@@ -36,18 +37,35 @@ export function ProveedorEnVivo({
   children,
 }: OpcionesEnVivo & { children: ReactNode }) {
   const en = useEnVivo({ yo, modo });
+  const enCliente = useSyncExternalStore(
+    sinSuscripcion,
+    () => true,
+    () => false,
+  );
   return (
     <Contexto.Provider value={en}>
       {children}
-      {indicador ? (
-        // Flota (no empuja nada) sobre la barra de pestañas del teléfono, sin tapar toques.
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-30 flex justify-center lg:bottom-3">
-          <SinConexionEnVivo visible={en.sinConexion} flotante />
-        </div>
-      ) : null}
+      {indicador && enCliente
+        ? // Flota (no empuja nada) sobre la barra de pestañas del teléfono, sin tapar toques. Va
+          // al body, fuera de [data-escena] (o1): la escena se transforma (la ficha la empuja, las
+          // hojas la retraen) y un fijo dentro de ella se movía y encogía con ella. En el servidor
+          // no se pinta: empieza sin aviso y se monta una sola vez, ya en su lugar.
+          createPortal(
+            <div
+              data-fijo-abajo=""
+              data-aviso-en-vivo=""
+              className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)_+_4.75rem_-_var(--desfase-viewport,0px))] z-30 flex justify-center lg:bottom-3"
+            >
+              <SinConexionEnVivo visible={en.sinConexion} flotante />
+            </div>,
+            document.body,
+          )
+        : null}
     </Contexto.Provider>
   );
 }
+
+const sinSuscripcion = () => () => undefined;
 
 /** Lo del en vivo de esta pantalla (o todo quieto si no lo hay). */
 export function useEnVivoDelPiso(): EnVivo {
