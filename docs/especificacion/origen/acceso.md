@@ -50,11 +50,14 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
   - [Ángel] Tras la aclaración: «Prefiero que esa función solamente sea del jefe y del suplente,
     porque… un residente podría suplantar un médico de base, que ese sería el pedo.»
   - [Descartado] Que un médico de base (o cualquier compañero) genere el código.
-  - [Claude] El moderador para la gente de la colegiada es propuesta; Ángel solo nombró jefe y
-    suplente. Por confirmar.
 - [Aceptada, 2A] Equipo nuevo: nombre + PIN basta, con límites y aviso al teléfono anterior.
-- [Aceptada, 3A] Nombre en equipo desconocido: 3 letras y aparecen coincidencias; lista completa
-  solo en la computadora del piso.
+- [Decidido 9-dic] Nombre: en TODOS los equipos, incluida la computadora del piso, se escribe el
+  nombre o el apellido y con 3 letras aparecen las coincidencias para elegir. Nunca se muestra la
+  lista completa.
+  - [Ángel, al ver la maqueta] «En la pantalla de la computadora de piso… que sea algo así como
+    escribe tu nombre… sale la lista desplegable y ellos eligen su nombre, porque mostrar todos los
+    nombres de todos los registrados es un pedo… ellos ponen su apellido, nombre y ahí se encuentra.»
+  - [Descartado] Lista completa de nombres en la computadora del piso (era parte de la 3A).
 - [Aceptada, 4A] Transición: los enlaces actuales sirven 30 días; al abrirlos se pide crear el PIN;
   luego se apagan.
 - [Aceptada] Seguridad: 5 fallos pausan ese nombre 10 min y cada tanda espera más; a los 10 el PIN
@@ -63,8 +66,18 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
   PIN está mal; avisos de equipo nuevo y de PIN restablecido; PIN guardado de modo que una copia de
   la base no lo revele.
 
+## Maqueta aprobada el 9-dic
+
+- [Ángel] «Me parece bien», con el cambio de la computadora del piso de arriba. Maqueta:
+  `maquetas/acceso.html`. Con eso quedan aceptados los supuestos que la maqueta listaba:
+  - [Aceptada] A la gente de la colegiada el código de 10 minutos se lo da el moderador.
+  - [Aceptada] Máximo 2 equipos recordados por persona; con 2 ocupados, cerrar uno o «Entrar solo
+    esta vez».
+  - [Aceptada] Teléfono sin huella ni cara: pide el PIN cada vez que se bloquea.
+  - [Aceptada] «Agregar personas» pide lo mínimo (nombre, grupo, fecha de fin); lo demás en
+    Plantilla. A la colegiada no la agrega esa pantalla.
+  - [Aceptada] Avisos de equipo nuevo y PIN cambiado: solo dentro de la app por ahora.
+
 ## No se habló
 
-- [No se habló] Cuántos equipos recordados por persona (30-nov: máximo 2).
 - [No se habló] Quién da de alta a médicos y asistentes de la colegiada (lo define Quirófano).
-- [No se habló] Teléfonos sin huella ni cara.
