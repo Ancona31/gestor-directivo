@@ -194,6 +194,14 @@ envío del enlace) · enlace público (envío automático, copiar, apagar, cambi
   nombre de la sala en su historial. Tablero, «Mover a», acta y enlace público se adaptan al número
   de salas.
 - Turnos del hospital, con horarios editables (§3) y la preparación de sala.
+- Disposición: lista angosta de salas a la izquierda, siempre a la vista, y editor ancho de la sala
+  elegida a la derecha; en teléfono, tocar una sala abre su pantalla con «Atrás».
+- Lo primero del editor de cada sala: **«¿Esta sala es fija de un solo servicio?»**
+  - **Sí** → se elige el servicio. Toda la semana tipo queda de ese servicio. «Ofrecer los huecos
+    libres a otros servicios» arranca apagado y se puede encender (no es bloqueante).
+  - **No** → **«¿Qué servicios pueden usarla?»**: «Todos (colegiada)» o una lista de servicios
+    elegidos. En la semana tipo cada casilla solo admite esos servicios, «Colegiada» (entre los
+    permitidos) o «Sin turno»; y solo esos servicios pueden cargar o pedir huecos en ella.
 - Por sala: qué turnos opera (matutino, vespertino, nocturno, jornada acumulada). Un turno apagado
   sale «Sin turno».
 - Reparto por sala: semana tipo, día × turno, cada casilla de un servicio, «Colegiada» o «Sin

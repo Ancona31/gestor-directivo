@@ -297,3 +297,17 @@ hora de cierre ni liberación de tiempo no usado.
   tienen programados eventos, no deben de poderse borrar. Eso sí, debe de avisar.» Sustituye la
   «baja desde una fecha».
 - [Claude] Las cirugías pasadas de una sala quitada conservan su nombre en el historial.
+
+## 14. Configuración de cada sala (9 de diciembre, sobre la maqueta comparativa)
+
+- [Ángel] Disposición: «En definitiva queda la mía, opción A»: lista angosta de salas y editor ancho;
+  en teléfono, tocar una sala abre su pantalla con «Atrás». [Descartado] la rejilla que se pinta.
+- [Ángel] Sala fija: «En las salas no hay ninguna forma de fijarla o bloquearla directamente para un
+  servicio… Debe de haber al principio de la edición de cada sala una pregunta donde esta sala está
+  fija únicamente para un servicio, y si es así, seleccionar el servicio… Y entonces ahí sí se apaga
+  el botón de ofrecerlos a otros servicios. O puede estar fija la sala de ortopedia y ofrecer turnos
+  libres para otros servicios. Eso no debe ser bloqueante.»
+- [Ángel] Sala de varios servicios: «si esa sala se ofrece a múltiples servicios, agregar a qué
+  servicio se va a ofrecer».
+- [Claude] En la sala de varios servicios, además de la lista de elegidos existe «Todos
+  (colegiada)».
