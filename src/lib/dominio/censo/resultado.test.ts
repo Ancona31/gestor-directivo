@@ -102,6 +102,35 @@ describe("resumen del renglón", () => {
     expect(r.piezas[0].rojo).toBe(true);
   });
 
+  it("glucosa en alerta (0711): amarilla, no roja; la base la calcula", () => {
+    const r = resumenResultado({
+      ...base,
+      tipo: "actualizar_labs",
+      resultado: {
+        labs: [
+          bateria([
+            { clave: "glucosa", valor: 150, fuera: false, alerta: true, anulado: false },
+            { clave: "hb", valor: 11, fuera: false, alerta: false, anulado: false },
+          ]),
+        ],
+      },
+    });
+    expect(r.piezas).toEqual([
+      { texto: "Glu 150 mg/dL", rojo: false, alerta: true },
+      { texto: "Hb 11 g/dL", rojo: false },
+    ]);
+    // Lo fuera manda sobre la alerta (no debería venir juntos).
+    const l = leerResultado({
+      labs: [bateria([{ clave: "glucosa", valor: 195, fuera: true, alerta: true }])],
+    });
+    expect(l?.labs[0].valores[0]).toEqual({
+      clave: "glucosa",
+      valor: 195,
+      fuera: true,
+      anulado: false,
+    });
+  });
+
   it("si todo lo capturado se anuló, lo dice", () => {
     const r = resumenResultado({
       ...base,

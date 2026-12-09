@@ -12,12 +12,15 @@ import {
   estadoValor,
   fechaToma,
   formatoValor,
+  limitesGlucosaDe,
   marcasEje,
+  nivelValor,
   normalizarConfigLabs,
   tendencia,
   tendenciaEnFila,
   textoEstado,
   textoRango,
+  textoRangoTabla,
   ultimoLab,
   unidadReconocida,
   type HistoricoCrudo,
@@ -38,14 +41,53 @@ describe("cómo se marca un valor (decisiones del 9 dic)", () => {
       "Anemia severa 8",
     ]);
   });
-  it("glucosa: meta de hospital 100–180; el «no operable 200» se conserva", () => {
-    expect(estadoValor("glucosa", 150, cfg)).toBe(0);
-    expect(estadoValor("glucosa", 190, cfg)).toBe(1);
-    expect(estadoValor("glucosa", 90, cfg)).toBe(-1);
-    expect(cortesRebasados("glucosa", 212, cfg).map((c) => c.clave)).toEqual([
+  it("glucosa en tres bandas (Ángel, 9 dic): 60–125 normal, hasta 190 alerta, rojo fuera", () => {
+    const nivel = (v: number) => nivelValor("glucosa", v, cfg);
+    expect([59, 60, 86, 125, 126, 150, 190, 191].map(nivel)).toEqual([
+      "rojo",
+      "normal",
+      "normal",
+      "normal",
+      "alerta",
+      "alerta",
+      "alerta",
+      "rojo",
+    ]);
+    expect(textoEstado("glucosa", 59, cfg)).toBe("Hipoglucemia");
+    expect(textoEstado("glucosa", 86, cfg)).toBe("Dentro del normal");
+    expect(textoEstado("glucosa", 150, cfg)).toBe("Alerta");
+    expect(textoEstado("glucosa", 195, cfg)).toBe("Descontrol metabólico");
+    expect(estadoValor("glucosa", 86, cfg)).toBe(0);
+    expect(estadoValor("glucosa", 150, cfg)).toBe(1);
+    expect(estadoValor("glucosa", 59, cfg)).toBe(-1);
+    expect(cortesRebasados("glucosa", 190, cfg)).toEqual([]);
+    expect(cortesRebasados("glucosa", 191, cfg).map((c) => c.clave)).toEqual([
       "glucosa_no_operable",
     ]);
-    expect(textoRango("glucosa", cfg)).toBe("100–180");
+    expect(textoRango("glucosa", cfg)).toBe("60–125");
+    expect(textoRangoTabla("glucosa", cfg)).toBe("60–125 · alerta hasta 190");
+    expect(textoRangoTabla("creatinina", cfg)).toBe("0.7–1.3");
+    // Solo la glucosa tiene banda de alerta: lo demás fuera del normal es rojo.
+    expect(nivelValor("creatinina", 1.4, cfg)).toBe("rojo");
+    expect(nivelValor("hb", 9.5, cfg)).toBe("rojo");
+    expect(nivelValor("hb", 10.5, cfg)).toBe("normal");
+  });
+  it("glucosa: el corte de no operable del jefe mueve el amarillo y el rojo a la vez", () => {
+    const c = normalizarConfigLabs({
+      rangos: { glucosa: { min: 70, max: 140 } },
+      cortes: { glucosa_no_operable: 250 },
+    });
+    expect(limitesGlucosaDe(c)).toEqual({ min: 70, max: 140, noOperable: 250 });
+    expect(nivelValor("glucosa", 200, c)).toBe("alerta");
+    expect(nivelValor("glucosa", 251, c)).toBe("rojo");
+    // Un normal que llegara a pasar del corte no se usa: vale el de fábrica recortado al corte.
+    const mal = normalizarConfigLabs({
+      rangos: { glucosa: { min: 70, max: 220 } },
+      cortes: { glucosa_no_operable: 200 },
+    });
+    expect(mal.rangos.glucosa).toEqual({ min: 60, max: 125 });
+    const bajo = normalizarConfigLabs({ cortes: { glucosa_no_operable: 110 } });
+    expect(bajo.rangos.glucosa).toEqual({ min: 60, max: 110 });
   });
   it("rangos de fábrica en texto", () => {
     expect(textoRango("hb", cfg)).toBe("10 o más");
@@ -93,7 +135,7 @@ describe("configuración", () => {
       pase: ["hb", "hb", "tp", "glucosa", "pcr"],
       pcr_unidad: "g/L",
     });
-    expect(c.rangos.glucosa).toEqual({ min: 100, max: 180 });
+    expect(c.rangos.glucosa).toEqual({ min: 60, max: 125 });
     expect(c.rangos.creatinina).toEqual({ min: 0.5, max: 1.1 });
     expect(c.pase).toEqual(["hb", "tp", "plaquetas", "glucosa", "creatinina"]);
     expect(c.pcrUnidad).toBe("mg/L");

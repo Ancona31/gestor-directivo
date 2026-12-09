@@ -71,13 +71,13 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
     expect(s.motivos[0].texto).toBe("Plaquetas menores de 150,000");
   });
 
-  it("rojo SOLO: grave, glucosa > 200, TSH > 10, no apto (con su motivo); sin impedimentos", () => {
+  it("rojo SOLO: grave, glucosa > 190, TSH > 10, no apto (con su motivo); sin impedimentos", () => {
     const s = semaforoPrequirurgico({
       ...completo,
       grave: true,
       graveMotivo: " Choque ",
       impedimentos: ["tce_sin_resolver", "derrame_pleural"],
-      labs: { ...completo.labs, glucosa: { valor: 201 }, tsh: { valor: 10.1 } },
+      labs: { ...completo.labs, glucosa: { valor: 191 }, tsh: { valor: 10.1 } },
       valoraciones: { vpo: "no_apto", vpa: "apto_con_recomendaciones" },
       notasValoracion: { vpo: "TSH elevada; control tiroideo" },
     });
@@ -94,7 +94,10 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
       "verde",
     );
     expect(s.motivos[0].texto).toBe("Grave: Choque");
-    expect(claves({ labs: { ...completo.labs, glucosa: { valor: 200 } } })).toEqual([]);
+    // 0711: 190 es alerta (amarillo en el censo) pero NO toca el semáforo; la hipoglucemia tampoco.
+    expect(claves({ labs: { ...completo.labs, glucosa: { valor: 190 } } })).toEqual([]);
+    expect(claves({ labs: { ...completo.labs, glucosa: { valor: 150 } } })).toEqual([]);
+    expect(claves({ labs: { ...completo.labs, glucosa: { valor: 59 } } })).toEqual([]);
   });
 
   it("rojo con faltantes: el color es rojo y lo amarillo va después", () => {
@@ -195,7 +198,9 @@ describe("configuración", () => {
       hb_transfusion: 8,
       tp_prolongado_seg: 15,
       plaquetas_bajas: 150_000,
-      glucosa_no_operable: 200,
+      glucosa_no_operable: 190,
+      glucosa_normal_min: 60,
+      glucosa_normal_max: 125,
       edad_valoracion: 45,
       sangrado_sugiere_hb_ml: 100,
     });

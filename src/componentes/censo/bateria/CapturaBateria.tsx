@@ -35,6 +35,8 @@ import {
 
 export interface JuicioRenglon {
   fuera: boolean;
+  /** Amarillo (la glucosa en alerta, 0711): no bloquea. */
+  alerta?: boolean;
   texto: string;
 }
 
@@ -207,9 +209,14 @@ export function CapturaBateria({
         {juicio ? (
           <p
             id={`${id}-nota`}
+            data-juicio={juicio.fuera ? "fuera" : juicio.alerta ? "alerta" : undefined}
             className={clases(
               "-mt-0.5 pb-0.5 text-leyenda",
-              juicio.fuera ? "text-rojo-texto" : "text-texto-secundario",
+              juicio.fuera
+                ? "text-rojo-texto"
+                : juicio.alerta
+                  ? "text-amarillo-texto"
+                  : "text-texto-secundario",
             )}
           >
             {juicio.texto}

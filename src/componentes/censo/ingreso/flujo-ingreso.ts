@@ -11,6 +11,7 @@ import type { DefinicionFlujo } from "@/componentes/ui";
 import type { DatosIngreso } from "@/lib/datos/censo/operaciones";
 import {
   CONFIG_CENSO_FABRICA,
+  limitesGlucosa,
   ETIQUETA_PENDIENTE,
   ETIQUETA_VIA,
   protocoloSugerido,
@@ -42,6 +43,7 @@ import {
 import { complementoValido } from "@/lib/dominio/censo/diagnostico";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
 import { fechaMerida } from "@/lib/dominio/fechas";
+import { nivelGlucosa } from "@/lib/dominio/glucosa";
 import { validarNss } from "@/lib/dominio/nss";
 
 // ── Catálogos de un toque ──────────────────────────────────────────────────────
@@ -224,6 +226,8 @@ export interface DefLab {
   /** Rojo (fuera de rango) y nota discreta. */
   fuera: (v: number) => boolean;
   nota: (v: number) => string;
+  /** Amarillo (solo la glucosa, 0711): la nota si el valor está en alerta; null si no. */
+  alerta?: (v: number) => string | null;
   /** Riesgo real: bloque rojo una sola vez. */
   riesgo?: (v: number) => { titulo: string; subtitulo: string; detalle: string } | null;
 }
@@ -235,6 +239,7 @@ export function definicionesLabs(
   cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
 ): Record<ClaveTeclado, DefLab> {
   const pltMil = cfg.plaquetas_bajas / 1000;
+  const glu = limitesGlucosa(cfg);
   return {
     hb: {
       corto: "Hb",
@@ -279,10 +284,16 @@ export function definicionesLabs(
       unidad: "mg/dL",
       decimales: 0,
       menorQue: false,
-      rango: `Mayor de ${cfg.glucosa_no_operable}: no operable.`,
+      // Tres bandas (Ángel, 9 dic; 0711).
+      rango: `Normal ${glu.min}–${glu.max}; hasta ${glu.noOperable}, alerta. Mayor de ${glu.noOperable}: no operable. Menor de ${glu.min}: hipoglucemia.`,
       sinDato: "No hay dato · pedir",
-      fuera: (v) => v > cfg.glucosa_no_operable,
-      nota: () => `Mayor de ${cfg.glucosa_no_operable} · no operable`,
+      fuera: (v) => nivelGlucosa(v, glu) === "rojo",
+      nota: (v) =>
+        v < glu.min
+          ? `Menor de ${glu.min} · hipoglucemia`
+          : `Mayor de ${glu.noOperable} · descontrol metabólico, no operable`,
+      alerta: (v) =>
+        nivelGlucosa(v, glu) === "alerta" ? `Mayor de ${glu.max} · alerta, no bloquea` : null,
       riesgo: (v) =>
         v > cfg.glucosa_no_operable
           ? {

@@ -1304,6 +1304,18 @@ export type Database = {
 "generar_codigo_vinculo_telegram":
 { Args: { "p_personal_id": string }; Returns: string
                            },
+"glucosa_corte_guardado":
+{ Args: { "b": Json }; Returns: number
+                           },
+"glucosa_de_fabrica_al_dia":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"glucosa_normal":
+{ Args: { "p_servicio": string }; Returns: Json
+                           },
+"glucosa_rango_guardado":
+{ Args: { "b": Json }; Returns: Json
+                           },
 "grupo_pendiente":
 { Args: { "tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: string
                            },

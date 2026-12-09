@@ -38,6 +38,7 @@ import {
   type DensidadCenso,
   type EstadoCenso,
   type EstudioImagen,
+  type NivelLabCenso,
   type OpcionesCenso,
   type PacienteCenso,
   type ResultadoValoracion,
@@ -596,13 +597,15 @@ function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
   );
 }
 
-function gruposLab(p: PacienteCenso): [string, { clave: ClaveLab; valor: number }[]][] {
-  const grupos = new Map<string, { clave: ClaveLab; valor: number }[]>();
+type LabDelGrupo = { clave: ClaveLab; valor: number; nivel?: NivelLabCenso };
+
+function gruposLab(p: PacienteCenso): [string, LabDelGrupo[]][] {
+  const grupos = new Map<string, LabDelGrupo[]>();
   for (const clave of ORDEN_LABS) {
     const med = p.laboratorios[clave];
     if (!med) continue;
     const lista = grupos.get(med.fecha) ?? [];
-    lista.push({ clave, valor: med.valor });
+    lista.push({ clave, valor: med.valor, nivel: med.nivel });
     grupos.set(med.fecha, lista);
   }
   return [...grupos.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
@@ -610,7 +613,9 @@ function gruposLab(p: PacienteCenso): [string, { clave: ClaveLab; valor: number 
 
 /**
  * "28/11: Hb 8.4▼ TP 16.2▲ Plaq 138,000▼" — cada dato es una pieza que no se
- * parte de su etiqueta; los fuera de corte, en alarma con flecha.
+ * parte de su etiqueta; los fuera de corte, en alarma con flecha. La glucosa en
+ * alerta (0711: amarillo en pantalla) lleva ↑ sin negritas, en ámbar si hay
+ * color: se distingue de la alarma ▲ en negritas aun en grises.
  */
 function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
   const grupos = gruposLab(p);
@@ -620,15 +625,27 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
       {grupos.map(([fecha, labs]) => (
         <View key={fecha} style={k.e.piezas}>
           <Text style={[k.e.texto, TABULAR, { marginRight: 2 }]}>{`${fechaCorta(fecha)}:`}</Text>
-          {labs.map(({ clave, valor }) => {
-            const fuera = fueraDeCorte(clave, valor);
-            const flecha = fuera ? (clave === "tp" || clave === "glucosa" ? "▲" : "▼") : "";
+          {labs.map(({ clave, valor, nivel }) => {
+            const fuera = nivel ? nivel === "alta" || nivel === "baja" : fueraDeCorte(clave, valor);
+            const alerta = nivel === "alerta";
+            const flecha = fuera
+              ? nivel === "baja" || (!nivel && clave !== "tp" && clave !== "glucosa")
+                ? "▼"
+                : "▲"
+              : alerta
+                ? "↑"
+                : "";
             const cifra = numero(valor, clave === "hb" || clave === "tp" ? 1 : undefined);
             return (
               <Text
                 key={clave}
                 wrap={false}
-                style={[k.e.texto, TABULAR, { marginRight: 2.2 }, fuera ? k.e.alarma : {}]}
+                style={[
+                  k.e.texto,
+                  TABULAR,
+                  { marginRight: 2.2 },
+                  fuera ? k.e.alarma : alerta && k.n ? { color: k.n.ambar } : {},
+                ]}
               >
                 {`${LAB[clave].etiqueta} ${cifra}${flecha}`}
               </Text>

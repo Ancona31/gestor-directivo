@@ -419,7 +419,7 @@ export function Demostracion() {
         <section className="flex flex-col gap-2.5">
           <h2 className="text-titulo-3">Rojo solo para el riesgo real</h2>
           <BloqueRiesgo
-            titulo="Glucosa mayor de 200"
+            titulo="Glucosa mayor de 190"
             subtitulo="No operable por ahora"
             detalle="214 mg/dL. No bloquea el ingreso; el semáforo queda en rojo."
           />

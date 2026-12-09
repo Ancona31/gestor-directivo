@@ -4,7 +4,7 @@
  * mismos textos y mismo orden (primero lo rojo, luego lo amarillo). Nunca bloquea nada; solo
  * deduce el estado.
  *
- * - Rojo (no operable), SOLO: grave, glucosa > 200, TSH > 10, VPO o VPA "no apto".
+ * - Rojo (no operable), SOLO: grave, glucosa > 190 (corte del servicio), TSH > 10, VPO o VPA "no apto".
  * - Amarillo (le falta algo o algo está fuera de rango): Hb,
  *   TP o plaquetas sin capturar o fuera de rango (Hb < 10, TP > 15 s, plaquetas < 150,000);
  *   glucosa del diabético; TSH del tiroideo, TSH > 4.5 o < 0.4; ECG, tele de tórax, VPO o VPA

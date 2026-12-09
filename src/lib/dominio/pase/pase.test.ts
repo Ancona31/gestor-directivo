@@ -348,6 +348,36 @@ describe("laboratorios y lo último", () => {
     expect(l.filter((x) => x.fuera).map((x) => x.clave)).toEqual(["hb", "glucosa"]);
   });
 
+  it("glucosa en tres bandas (0711): 86 normal, 150 amarillo, 195 y 59 rojo", () => {
+    const con = (valor: number, cfg?: Parameters<typeof labsClave>[1]) =>
+      labsClave(
+        {
+          labs: {
+            hb: null,
+            tp: null,
+            plaquetas: null,
+            glucosa: {
+              valor,
+              tomado_en: AHORA,
+              contexto: "prequirurgico" as never,
+              laboratorio_id: "1",
+            },
+            tsh: null,
+          },
+        },
+        cfg,
+      ).find((x) => x.clave === "glucosa")!;
+    expect([86, 150, 195, 59].map((v) => [con(v).fuera, con(v).alerta])).toEqual([
+      [false, false],
+      [false, true],
+      [true, false],
+      [true, false],
+    ]);
+    // Con el corte del servicio (Jefatura): 195 ya es alerta si el corte es 250.
+    const cfg = normalizarConfigLabs({ cortes: { glucosa_no_operable: 250 } });
+    expect([con(195, cfg).fuera, con(195, cfg).alerta]).toEqual([false, true]);
+  });
+
   it("los cinco que eligió el jefe, con su tendencia y la PCR en la unidad del servicio", () => {
     const cfg = normalizarConfigLabs({
       pase: ["pcr", "hb", "creatinina", "procalcitonina", "tsh"],
