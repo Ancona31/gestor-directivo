@@ -250,3 +250,57 @@ run verificar`, `build`, `bd:todo` y la suite e2e completa.
 - `app.servicio_id()` nulo para la colegiada toca una función crítica en rendimiento: medir
   `censo_del_dia`.
 - Un PIN obvio solo se frena en el servidor de la app (SQL recibe el prehash).
+
+## 8. Ajuste por las decisiones de Quirófano (sustituye lo de colegiada y moderador en §1, §2 y §5)
+
+**Moderador: cuenta propia y nombramiento como membresía.**
+- `moderador` en `tipo_personal`. Check de 0082: `auth_user_id is null or tipo in
+  ('jefe','medico_base','moderador')`. Instalación por enlace de un solo uso:
+  `fn_puede_instalar_suplente` → `fn_puede_instalar_cuenta(persona)` (instalan el jefe titular del
+  anfitrión o un moderador vigente, solo a personas de la colegiada). Mismo segundo factor que el
+  jefe (passkey, 12 h, PIN de 4 de 0597).
+- `public.moderadores_colegiada (id, unidad_id, servicio_id anfitrión, personal_id,
+  personal_servicio_id, desde, anulado_en, nombrado_por)`, llave `(personal_id,
+  personal_servicio_id)` a `personal (id, servicio_id)`; misma unidad por llave compuesta a
+  `servicios (id, unidad_id)`; RLS forzada; «conservar».
+  - Jefe con cuenta en un servicio que ya usa la app: se le nombra sobre su propia fila (sin segunda
+    cuenta); con `app.jefe()` sigue viendo solo su servicio.
+  - Persona sin cuenta en la app: fila `personal` de tipo `moderador` en el anfitrión; `app.jefe()` y
+    `app.servicio_id()` nulos; no ve nada de Piso.
+- `app.moderador()`: fila de personal de la cuenta autenticada con membresía vigente y segundo
+  factor; no depende de `tipo`. `app.fn_nombrar_moderador(persona, servicio_de_la_persona)`,
+  `app.fn_quitar_moderador(id)` (jefe titular del anfitrión o moderador vigente).
+- `fn_estado_cuenta` y `/entrar` agregan `grupo`. El moderador sin jefatura cae en `RUTA_COLEGIADA`
+  (constante; Acceso deja un marcador `/colegiada`).
+
+**Anfitrión.** `privado.colegiada_anfitrion (unidad_id unique, servicio_id)`: una colegiada por
+unidad, sembrada por operador o por el jefe que la estrena; nunca del cliente. Ahí cuelgan las filas
+`personal` de la colegiada y de los moderadores sin cuenta en otro servicio.
+
+**Alta en bloque para Quirófano (reemplaza `fn_agregar_colegiada`).**
+- `app.fn_alta_colegiada_en_bloque(p_personas jsonb) → table (referencia uuid, personal_id uuid,
+  codigo text, ya_existia boolean)`; cada elemento `{referencia uuid, nombre text, grupo
+  'colegiada_medico'|'colegiada_asistente', servicio_origen_nombre text}`. La llama el jefe titular
+  del anfitrión o un moderador. Idempotente por `(servicio_id, referencia_externa)` (texto opaco en
+  `colegiada_miembros.referencia_externa`, índice único).
+- `app.fn_nuevo_codigo_alta(persona)` y `app.fn_dar_codigo_pin(persona)`: para la colegiada, también
+  el moderador. `app.fn_baja_colegiada(persona)`, `app.fn_cambiar_datos_colegiada(persona, nombre,
+  grupo, servicio_origen_nombre)`.
+- Referencias en un solo sentido: Quirófano guarda `personal_id` (llave desde 0850+); Acceso no
+  menciona ningún objeto 0850+.
+- La hoja imprimible es componente reutilizable `src/app/(personal)/_acceso/HojaCodigos.tsx`
+  (`{nombre, grupo, codigo, venceEn}[]` + dirección del hospital).
+- En Jefatura › Accesos, el filtro «Colegiada» solo lista.
+
+**Contrato (definitivo).** `app.contexto_acceso() → (personal_id, nombre, unidad_id, grupo,
+servicio_id, servicio_anfitrion_id, servicio_origen_nombre, via, es_moderador)`;
+`app.unidad_de_acceso()`; `app.servicio_colegiada()`; `app.es_moderador()`. App:
+`src/lib/datos/acceso.ts` exporta `contextoAcceso(cliente)`, `exigirGrupo(grupos)`, `esModerador`.
+La colegiada y el moderador sin jefatura no leen nada de Piso (prueba SQL tabla por tabla). El enlace
+público semanal es de Quirófano: ruta pública, sin sesión de dispositivo.
+
+**0810** contiene: `colegiada_anfitrion`, `colegiada_miembros` (con `referencia_externa`),
+`moderadores_colegiada`, check de cuenta, `app.moderador()`, `fn_puede_instalar_cuenta`, alta en
+bloque, contrato v2 y el filtro de tipo en lecturas de Piso. **Adelanto:** las firmas del contrato y
+de `fn_alta_colegiada_en_bloque` se publican como stubs en 0800 (devuelven los grupos actuales o
+rechazan con 42501) para que Quirófano programe contra ellas.
