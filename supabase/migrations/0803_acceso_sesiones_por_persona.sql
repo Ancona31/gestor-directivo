@@ -316,6 +316,8 @@ create table privado.boletos_acceso (
   foreign key (servicio_id, unidad_id) references public.servicios (id, unidad_id)
 );
 create unique index boletos_acceso_huella on privado.boletos_acceso (unidad_id, huella);
+-- El canje busca solo por la huella (el boleto es la credencial: trae su unidad).
+create index boletos_acceso_buscar on privado.boletos_acceso (huella);
 create index boletos_acceso_persona on privado.boletos_acceso (personal_id, creado_en desc);
 alter table privado.boletos_acceso enable row level security;
 alter table privado.boletos_acceso force row level security;
