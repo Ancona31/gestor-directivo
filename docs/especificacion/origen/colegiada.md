@@ -311,3 +311,14 @@ hora de cierre ni liberación de tiempo no usado.
   servicio se va a ofrecer».
 - [Claude] En la sala de varios servicios, además de la lista de elegidos existe «Todos
   (colegiada)».
+- [Ángel] «La sala fija que opera en jornada acumulada también es de su servicio.»
+
+## 15. Usuarios de la colegiada en un solo panel (9 de diciembre)
+
+- [Ángel] «Así como corregimos la vista de cómo se configuran las salas, también debe de haber algo
+  similar con los usuarios… se repite mucho toda la lista de usuarios, uno para darlos de alta, otros
+  para los que van a recibir el correo. Debe haber un panel de gestión de usuarios para agregarlos,
+  quién va a recibir el correo o Telegram o por ambas vías… todo lo que tenga que ver con los
+  usuarios agregados debe de estar en un panel nada más, así como se configuran las salas. No tiene
+  sentido que haya la misma lista de todos los usuarios 2 veces.»
+- [Ángel] Pidió alternativas maquetadas solo de esa parte para elegir.

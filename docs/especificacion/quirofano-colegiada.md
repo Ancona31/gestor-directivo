@@ -197,7 +197,8 @@ envío del enlace) · enlace público (envío automático, copiar, apagar, cambi
 - Disposición: lista angosta de salas a la izquierda, siempre a la vista, y editor ancho de la sala
   elegida a la derecha; en teléfono, tocar una sala abre su pantalla con «Atrás».
 - Lo primero del editor de cada sala: **«¿Esta sala es fija de un solo servicio?»**
-  - **Sí** → se elige el servicio. Toda la semana tipo queda de ese servicio. «Ofrecer los huecos
+  - **Sí** → se elige el servicio. Toda la semana tipo queda de ese servicio. También la jornada
+    acumulada (fin de semana); prestarla un día es una excepción por fecha. «Ofrecer los huecos
     libres a otros servicios» arranca apagado y se puede encender (no es bloqueante).
   - **No** → **«¿Qué servicios pueden usarla?»**: «Todos (colegiada)» o una lista de servicios
     elegidos. En la semana tipo cada casilla solo admite esos servicios, «Colegiada» (entre los
