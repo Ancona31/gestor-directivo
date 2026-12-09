@@ -1,4 +1,4 @@
-# Especificación · Modo colegiado de Quirófano (borrador 3, 9-dic-2026)
+# Especificación · Modo colegiado de Quirófano (borrador 4, 9-dic-2026)
 
 **Estado: borrador para aprobación de Ángel. No autoriza a construir.** El origen de cada punto está
 en `docs/especificacion/origen/colegiada.md` (etiquetas [Ángel], [Aceptada], [Claude], [No se habló]).
@@ -126,6 +126,11 @@ semana; se puede configurar más de una, cada una con su rango.
 - Tocar un hueco libre o «Agregar cirugía». Quien tiene censo elige de sus pacientes listos para
   programar; los otros servicios llenan el formulario corto: paciente, NSS, edad, diagnóstico,
   operación, cirujano, duración estimada, material sí/no y cuál, sangre sí/no.
+- Diagnóstico y operación con el buscador de Piso, sin cambios: se escribe («fractura húmero»), salen
+  al instante las opciones que traen esas palabras, se elige el código (CIE-10 para el diagnóstico,
+  CIE-9 para la operación) y después se escribe el texto como se quiera que aparezca. Catálogos
+  CIE-10 y CIE-9 completos, uno solo para toda la app (Piso incluido), con los sinónimos de
+  ortopedia que ya existen.
 - La app propone el primer horario libre del tramo; se puede cambiar la hora. El día se muestra en
   columnas por sala con sus bloques de horas, igual que el tablero.
 - Mover: arrastrar y soltar; «Mover a…» abre un mini tablero de salas y horas donde se toca el
@@ -160,10 +165,25 @@ semana; se puede configurar más de una, cada una con su rango.
 Se imprime y se firma a mano. La app guarda el archivo del acta tal como se generó (como el censo
 de cada día) y, opcional, la foto del acta firmada.
 
+### 6.7 Enlace público de la programación (solo lectura)
+
+- Un enlace por colegiada, sin cuenta ni clave. Antes del cierre dice «La colegiada de esta semana
+  aún no está autorizada» y no muestra nada. Después muestra el tablero autorizado (semana y día) y
+  sus cambios posteriores resaltados con fecha y hora.
+- Sirve de hoja de referencia para capturar a mano en el sistema institucional: **botón de copiar en
+  cada dato** (nombre completo, NSS, edad, diagnóstico, código CIE-10, operación, código CIE-9,
+  cirujano, sala, fecha, hora, duración) y «Copiar todo» por cirugía. Palomita «Ya lo capturé» por
+  cirugía, guardada solo en ese equipo.
+- La app no llena ni envía nada a ningún sistema del IMSS.
+- Al cerrar la colegiada el enlace se comparte solo, por correo o Telegram, a las personas del
+  directorio. El moderador puede copiarlo, apagarlo o cambiarlo. Caduca solo al terminar la semana
+  que cubre. No aparece en buscadores.
+
 ### 6.6 Configuración de la colegiada (moderador)
 
 Lista de ajustes: día y hora de la junta · apertura de la carga · semana que cubre · pausa ·
-moderadores · directorio (servicios y personas) · salas que no se ofrecen.
+moderadores · directorio (servicios y personas, con su correo o Telegram para el envío del enlace) ·
+salas que no se ofrecen · enlace público (envío automático, copiar, apagar, cambiar).
 
 ## 7. Encaje con «Mi servicio» y con Piso
 

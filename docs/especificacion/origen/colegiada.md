@@ -237,3 +237,41 @@ hora de cierre ni liberación de tiempo no usado.
 - [Ángel] «Un moderador que no es de ortopedia no puede ver los pacientes» (la lista de listos).
 - [Ángel] Vista de semana: «¿dónde está la vista por semana completa que te pedí?… sigo viendo la
   vista por días.» El tablero debe tener vista de **semana completa** además de la de día.
+
+## 12. Enlace público y catálogos (9 de diciembre)
+
+**Enlace público de la programación colegiada**
+- [Ángel] «Vamos a agregar un enlace público donde todo el mundo puede entrar a ver cómo quedó la
+  programación colegiada. Evidentemente a los que se les comparte el enlace. Va a ser únicamente
+  como lectura y tiene que tener botones… para copiar tanto el nombre completo, como el número de
+  afiliación, diagnósticos, todo eso.»
+- [Ángel] Para qué: «para poder abrirlo mientras se tiene abierto el PHEDS… ya la secretaria o la
+  asistente del jefe de quirófano… pueda tener su hoja de referencia para subirlo… únicamente
+  copiando y pegando».
+- [Ángel] Sin clave: «El enlace público no debe llevar clave, debe entrar directo… son pasos de
+  fricción… Debe de ser un enlace efectivamente público.» [Descartado] la clave aparte.
+- [Ángel] «Estoy de acuerdo en que se renueve cada colegiada… pero compartirlo debe ser de manera
+  automática. Se puede mandar por correo o por Telegram… así solamente se compartiría
+  automáticamente cada semana a los que estuvieron en el directorio.»
+- [Ángel] Antes del cierre: «efectivamente no muestra nada».
+- [Aceptada] Botón de copiar por dato y «Copiar todo» por cirugía; palomita «ya lo capturé» guardada
+  solo en ese equipo; cambios posteriores resaltados; el moderador puede apagar o cambiar el enlace;
+  caduca solo al terminar la semana; no aparece en buscadores.
+- [Aceptada] La app no llena ni envía nada a PHEDS: todo es copiar y pegar a mano.
+- [Claude] Riesgo dicho a Ángel: el enlace muestra nombres, NSS y diagnósticos a quien lo tenga; él
+  eligió sin clave.
+
+**Catálogos CIE-10 y CIE-9**
+- [Ángel] «Para agregar un paciente programado aquí, es importante cargar el catálogo de CIE-10, así
+  como lo tenemos en el censo de ortopedia, pero se tiene que cargar completo… del CIE-10 y del
+  CIE-9… creo que es más trabajo filtrar el catálogo para saber qué es quirúrgico y qué no, que es
+  más fácil subirlo completo.»
+- [Ángel] Igual que en Piso: «uno busca, selecciona el padecimiento del CIE-10 y ya después anota el
+  diagnóstico como quiera… eso quiero que lo hagas exactamente igual a piso. Aparece casi
+  instantáneo… puedo poner yo fractura de húmero, y me salen… todas las opciones que tienen que ver
+  fractura y húmero. Esa función está excelente y quiero que se conserve.»
+- [Ángel] Un solo catálogo para toda la app: «no tener dos catálogos, uno para colegiada y otro para
+  piso… es más limpio. Y ya queda listo en dado caso que agreguemos más especialidades.»
+- [Aceptada] La operación funciona igual: se elige el CIE-9 y se escribe el nombre como se quiera. Se
+  conservan los sinónimos de ortopedia. La velocidad se mide con el catálogo completo antes de
+  entregar.
