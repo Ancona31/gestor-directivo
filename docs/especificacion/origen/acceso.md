@@ -41,14 +41,17 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
   un código de un solo uso (y QR) por persona, válido 7 días; cada quien crea su PIN y registra su
   huella.
 - [Aceptada] PIN olvidado con teléfono recordado: «Olvidé mi PIN», huella, PIN nuevo.
-- [Aceptada, pregunta 1A, con duda] PIN olvidado sin teléfono: un médico de base de su servicio, el
-  jefe o el suplente (en la colegiada, el moderador) le genera un código de 10 minutos; se avisa al
-  afectado y al jefe. [Ángel] «No me queda claro eso de que otro compañero logueado genere un
-  código… estos cabrones van a poder dar de alta a cualquier persona dentro de la aplicación… Pero
-  si eso recomienda la OWASP, pues adelante.» [Claude] Aclarado: el código NO da de alta a nadie
-  (solo sirve para alguien que ya está en la plantilla, y solo para crear PIN nuevo); el alta sigue
-  siendo solo del jefe, suplente o moderador. OWASP no lo exige; NIST lo admite con controles.
-  Queda por confirmar tras la aclaración.
+- [Decidido 9-dic, pregunta 1B] PIN olvidado sin teléfono: SOLO el jefe o el suplente (en la
+  colegiada, el moderador) generan el código de 10 minutos y de un solo uso; se avisa al afectado y
+  queda registrado. El código no da de alta a nadie: solo sirve para alguien que ya está en la
+  plantilla y solo para crear PIN nuevo.
+  - [Ángel] Primero aceptó la recomendación (cualquier médico de base) con duda: «estos cabrones
+    van a poder dar de alta a cualquier persona dentro de la aplicación».
+  - [Ángel] Tras la aclaración: «Prefiero que esa función solamente sea del jefe y del suplente,
+    porque… un residente podría suplantar un médico de base, que ese sería el pedo.»
+  - [Descartado] Que un médico de base (o cualquier compañero) genere el código.
+  - [Claude] El moderador para la gente de la colegiada es propuesta; Ángel solo nombró jefe y
+    suplente. Por confirmar.
 - [Aceptada, 2A] Equipo nuevo: nombre + PIN basta, con límites y aviso al teléfono anterior.
 - [Aceptada, 3A] Nombre en equipo desconocido: 3 letras y aparecen coincidencias; lista completa
   solo en la computadora del piso.
