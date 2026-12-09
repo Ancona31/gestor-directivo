@@ -146,6 +146,27 @@ export class ErrorImpreso extends Error {
   }
 }
 
+/**
+ * Lo que comparten todas las hojas de un mismo pedido (unidad, estilo de la jefatura, identidad y
+ * logos): al exportar un mes del historial (m1, 0691) se lee una vez y no una por día.
+ */
+export interface BaseImpreso {
+  unidad: string | null;
+  estilo: Awaited<ReturnType<typeof leerEstiloImpreso>> | null;
+  identidad: Awaited<ReturnType<typeof leerIdentidad>> | null;
+  /** Logos ya preparados, por color (a color / en grises). */
+  logos: Map<boolean, Awaited<ReturnType<typeof logosParaImprimir>>>;
+}
+
+export async function leerBaseImpreso(cliente: ClienteSupabase): Promise<BaseImpreso> {
+  const [unidad, estilo, identidad] = await Promise.all([
+    nombreDeUnidad(cliente).catch(() => null),
+    leerEstiloImpreso(cliente).catch(() => null),
+    leerIdentidad(cliente).catch(() => null),
+  ]);
+  return { unidad, estilo, identidad, logos: new Map() };
+}
+
 async function nombreDeUnidad(cliente: ClienteSupabase): Promise<string | null> {
   // La RLS (unidades_leer) solo deja ver la unidad de la sesión; no se filtra por un id ajeno.
   const { data } = await cliente.from("unidades").select("nombre");
@@ -176,6 +197,8 @@ export async function generarCensoImpreso(
    * del jefe (la RLS); se dibuja tal cual, con su guardia y «ahora» = la hora de la toma.
    */
   congelado: CensoParaImprimir | null = null,
+  /** Lo común ya leído (exportar un mes): unidad, estilo, identidad y logos. */
+  base: BaseImpreso | null = null,
 ): Promise<CensoImpreso> {
   const t0 = performance.now();
   let tCenso = 0;
@@ -190,14 +213,14 @@ export async function generarCensoImpreso(
             }
             throw new ErrorImpreso(500, "No se pudo leer el censo. Vuelve a intentarlo.");
           }),
-    nombreDeUnidad(cliente).catch(() => null),
+    base ? Promise.resolve(base.unidad) : nombreDeUnidad(cliente).catch(() => null),
     congelado
       ? Promise.resolve(congelado.guardia)
       : leerGuardiaEn(cliente, ahora).catch(() => null),
     // Estilo de la jefatura (0360): lo que vale si el pedido no trae opciones (GET).
-    leerEstiloImpreso(cliente).catch(() => null),
+    base ? Promise.resolve(base.estilo) : leerEstiloImpreso(cliente).catch(() => null),
     // Identidad de la unidad (0390): institución, unidad, delegación y logos.
-    leerIdentidad(cliente).catch(() => null),
+    base ? Promise.resolve(base.identidad) : leerIdentidad(cliente).catch(() => null),
   ]);
   if (!censo.servicio) {
     throw new ErrorImpreso(403, "Tu sesión no tiene un servicio para imprimir.");
@@ -248,9 +271,11 @@ export async function generarCensoImpreso(
       ? `Viendo ${filtrados.length} de ${total} pacientes${enPalabras.length ? ` · filtros: ${enPalabras.join("; ")}` : ""}`
       : null;
   // Logos: a color, o en escala de grises si el papel sale en grises (generada aquí, no guardada).
+  const grises = opciones.color === "grises";
   const logos = identidad
-    ? await logosParaImprimir(cliente, identidad, opciones.color === "grises")
+    ? (base?.logos.get(grises) ?? (await logosParaImprimir(cliente, identidad, grises)))
     : { logo: null, logoSecundario: null };
+  if (base && identidad) base.logos.set(grises, logos);
   const datos = datosDelImpreso(
     { ...censo, pacientes: filtrados },
     {

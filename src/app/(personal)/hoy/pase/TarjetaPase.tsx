@@ -3,9 +3,18 @@
 /**
  * La tarjeta de un paciente en el pase de visita (propuesta §2.4; maqueta
  * docs/maquetas/pase-de-visita-y-modo-pendientes.html, `.tj` y `.tarjE`). La misma para residente,
- * médico de base y jefe: solo cambia el botón del renglón. Lo que no cabe se resume («y 3 más ·
- * abrir ficha», «… y 2 más» en «Le falta»). Usa las piezas de la ficha (chip de estado, «Sigue
- * igual», `piso.resolver` con las hojas del ciclo, corregir diagnóstico) para no divergir de ella.
+ * médico de base y jefe: solo cambia el botón del renglón. «Le falta» se resume («… y 2 más»). Usa
+ * las piezas de la ficha (chip de estado, «Sigue igual», `piso.resolver` con las hojas del ciclo,
+ * corregir diagnóstico) para no divergir de ella.
+ *
+ * n2 (Ángel, 8 dic; maqueta docs/especificacion/origen/maquetas/tarjeta-del-pase.html):
+ *  - «Evidencia reciente» bajo los laboratorios (Evidencia.tsx): solo si hay fotos.
+ *  - Los pendientes ya no se cortan con «y N más · abrir ficha»: la lista COMPLETA va en un
+ *    recuadro que se desplaza por dentro (CajaDesplaza): en el teléfono, al menos 3 renglones y un
+ *    asomo (menos con «Sigue igual», con la tira de evidencia o en pantallas bajas) y crece hasta
+ *    ocupar el alto libre de la tarjeta; 5 en el iPad y la computadora. Prioritarios arriba y luego
+ *    lo más reciente.
+ *  - «Lo último» completo en el iPad y la computadora (recuadro de 5); en el teléfono, 2 renglones.
  *
  * En el teléfono la tarjeta tiene el alto que le deja la pantalla. Sus bloques NUNCA se encogen
  * (`shrink-0`): con alturas fijas y bloques encogibles, en un iPhone con la barra de Safari
@@ -40,7 +49,7 @@ import {
   franjaDe,
   labsClave,
   marcaRenglon,
-  pendientesDeTarjeta,
+  ordenarPendientesDelPase,
   resumirFalta,
   ultimaTomaLabs,
   type Franja,
@@ -52,6 +61,9 @@ import { CorregirDiagnostico } from "../../_piso/CorregirDiagnostico";
 import { textoDiagnostico } from "../../_piso/Ficha";
 import { BotonSigueIgual } from "../../_piso/SigueIgual";
 import { textoSexo } from "../../_piso/piezas";
+import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
+import { CajaDesplaza } from "./CajaDesplaza";
+import { TiraEvidencia, useEvidencia } from "./Evidencia";
 
 export interface VistoLocal {
   id: string | null;
@@ -73,9 +85,9 @@ export interface PropsTarjeta {
   alAbrirFicha: () => void;
   alDeshacerVisto?: (() => void) | null;
   /**
-   * Renglones de más (o de menos, si es negativo) que caben en esta pantalla: la regla de la
-   * propuesta (3, 2 o 1) está medida para 690 px de alto; con más alto caben más sin desplazar y en
-   * una pantalla baja, uno menos (nunca menos de uno).
+   * Renglones de más (o de menos, si es negativo) que se ven en el recuadro de pendientes del
+   * teléfono: la regla de la propuesta (3, 2 o 1) está medida para 690 px de alto; con más alto se
+   * ven más y en una pantalla baja, uno menos (nunca menos de uno). El resto se desplaza.
    */
   cupoExtra?: number;
   /** Botones fijos (solo en la mesa: en el teléfono van al pie de la pantalla). */
@@ -116,15 +128,21 @@ export function TarjetaPase({
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
   const franja = franjaDe(p, ahora);
   const sinActualizar = p.siguientePaso.accion === "actualizar_hoy" && rol !== "medico_base";
+  const reloj = { hoy: diaDeGuardiaEn(ahora, zona), zona };
+  // La tira de evidencia ocupa ~1 renglón y medio: en el teléfono, el mínimo de la lista baja uno
+  // para que «Lo último» no quede fuera (si sobra alto, la lista crece igual: CajaDesplaza llenar).
+  const conEvidencia = useEvidencia(p.estancia_id, reloj).elementos.length > 0;
   const cupo = mesa
-    ? 6
+    ? 5
     : Math.max(
         1,
-        cupoPendientes({ conRecomendaciones: !!franja.recomendaciones, sinActualizar }) + cupoExtra,
+        cupoPendientes({ conRecomendaciones: !!franja.recomendaciones, sinActualizar }) +
+          cupoExtra -
+          (conEvidencia ? 1 : 0),
       );
   // Con «Sin actualizar hoy» a la vista, la franja diría lo mismo («Actualizar hoy»): no se repite.
   const conFranja = !(sinActualizar && p.siguientePaso.accion === "actualizar_hoy" && !p.grave);
-  const { visibles, mas } = pendientesDeTarjeta(pendientes, cupo);
+  const orden = ordenarPendientesDelPase(pendientes);
   const labs = labsClave(p);
   const toma = ultimaTomaLabs(p);
   const vigencia = p.vigencia_labs;
@@ -390,7 +408,7 @@ export function TarjetaPase({
   );
 
   const bloquePendientes = (
-    <div data-bloque-pendientes="" className="flex flex-col">
+    <div data-bloque-pendientes="" className={clases("flex flex-col", !mesa && "grow")}>
       <div className="flex items-baseline justify-between text-leyenda-2 font-bold tracking-[0.05em] text-texto-terciario uppercase">
         <span>Pendientes · {pendientes.length}</span>
         <button
@@ -409,29 +427,30 @@ export function TarjetaPase({
           detalle="Agrega lo que salga en el pase"
         />
       ) : (
-        visibles.map((x, i) => (
-          <RenglonPendiente
-            key={x.id}
-            primero={i === 0}
-            p={p}
-            x={x}
-            actual={actual}
-            alCorregir={() => setDx(true)}
-            resaltar={resaltados?.has(x.id) ?? false}
-          />
-        ))
-      )}
-      {mas > 0 ? (
-        <button
-          type="button"
-          tabIndex={actual ? 0 : -1}
-          data-mas-pendientes=""
-          onClick={alAbrirFicha}
-          className="boton-resorte self-start pt-0.5 text-pie font-semibold text-acento"
+        // La lista completa, sin salir del pase (Ángel, 8 dic): se desplaza por dentro.
+        <CajaDesplaza
+          filas={cupo}
+          total={orden.length}
+          altoFila={44}
+          // En el teléfono, el cupo es el mínimo y la lista ocupa el alto libre de la tarjeta.
+          llenar={!mesa}
+          etiqueta={`Pendientes de ${p.paciente.nombre}, se desplaza`}
+          data-caja-pendientes=""
+          className="-mx-1.5 px-1.5"
         >
-          y {mas} más · abrir ficha
-        </button>
-      ) : null}
+          {orden.map((x, i) => (
+            <RenglonPendiente
+              key={x.id}
+              primero={i === 0}
+              p={p}
+              x={x}
+              actual={actual}
+              alCorregir={() => setDx(true)}
+              resaltar={resaltados?.has(x.id) ?? false}
+            />
+          ))}
+        </CajaDesplaza>
+      )}
     </div>
   );
 
@@ -448,8 +467,25 @@ export function TarjetaPase({
       </b>
       {ultimos.length === 0 ? (
         <span className="block truncate">Nada registrado en los últimos días</span>
+      ) : mesa ? (
+        // Completo en el iPad y la computadora (n2): cinco a la vista y se desplaza.
+        <CajaDesplaza
+          filas={5}
+          total={ultimos.length}
+          altoFila={16}
+          etiqueta={`Lo último de ${p.paciente.nombre}, se desplaza`}
+          enfocable={actual}
+          data-caja-ultimo=""
+        >
+          {ultimos.map((u) => (
+            <span key={u} className="block truncate">
+              {u}
+            </span>
+          ))}
+        </CajaDesplaza>
       ) : (
-        ultimos.map((u, i) => (
+        // En el teléfono, dos renglones (el jefe, 8 dic: que la tarjeta no crezca de más).
+        ultimos.slice(0, 2).map((u, i) => (
           <span
             key={u}
             className={clases("block truncate", i > 0 && "[@media(max-height:670px)]:hidden")}
@@ -459,6 +495,18 @@ export function TarjetaPase({
         ))
       )}
     </div>
+  );
+
+  // Evidencia reciente (n2): solo aparece si hay fotos; solo la tarjeta visible abre las suyas.
+  const evidencia = (
+    <TiraEvidencia
+      estanciaId={p.estancia_id}
+      paciente={p.paciente.nombre}
+      cama={p.cama ? `cama ${p.cama}` : espera ? textoEsperaCama(espera) : "sin cama"}
+      reloj={reloj}
+      actual={actual}
+      mesa={mesa}
+    />
   );
 
   return (
@@ -486,6 +534,7 @@ export function TarjetaPase({
             {sigueIgual}
             {conFranja ? bandaFranja : null}
             {bloqueLabs}
+            {evidencia}
             {bloqueUltimo}
           </div>
           <div className="flex min-w-0 flex-col gap-3">
@@ -502,6 +551,7 @@ export function TarjetaPase({
           {sigueIgual}
           {conFranja ? bandaFranja : null}
           {bloqueLabs}
+          {evidencia}
           {bloquePendientes}
           {bloqueUltimo}
         </>

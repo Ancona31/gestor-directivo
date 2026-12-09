@@ -145,3 +145,17 @@ migración `0672_vpo_se_cierra_con_su_resultado.sql`, reporte
   como está; en pantalla solo se ofrece mientras el paciente sigue en el censo.
 - [Ángel] **«Capturar valoración».** El texto del botón de la VPA (y la VPO) en el modo pendientes
   quedó aprobado.
+
+## Aviso naranja de lo que pidió una valoración (8 dic; construido en m1)
+
+Rama `m1-censos-exportar-depurar-limite`, migración `0691_censos_exportar_depurar_limite.sql`.
+
+- [Ángel] «el aviso naranja quitalo». Se refiere a los pendientes **sueltos** de tipo «otro» que
+  nacen de lo que pide una valoración («Actualizar indicaciones: …» y el «Otro» de texto libre):
+  cerrados sin nota dicen solo «Hecho», sin «Completado sin resultado capturado».
+- [Aceptada] Los demás «otro» sueltos conservan el aviso (lo decidido en h1 no cambia).
+- [Claude] La regla sigue en un solo lugar (`src/lib/dominio/censo/resultado.ts`,
+  `esperaResultado`). La base solo dice de dónde nació: el resultado del pendiente lleva
+  `de_valoracion` cuando el pendiente es hijo de un pedido de valoración
+  (`valoracion_pedidos.hijo_id`) del mismo servicio.
+

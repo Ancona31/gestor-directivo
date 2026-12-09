@@ -135,6 +135,17 @@ begin
   perform app.tomar_fotos_ocupacion();
   -- Y el censo congelado del día de cada servicio (historial de censos, 0680).
   perform app.tomar_censos_diarios();
+  -- Y su exportación y una depuración registradas (0691), como las dejaría el jefe.
+  insert into public.exportaciones_censos (unidad_id, servicio_id, personal_id, tipo, desde, hasta, copias,
+                                          cubre_hasta)
+  select c.unidad_id, c.servicio_id, p.id, 'dia', c.fecha, c.fecha, 1, c.tomado_en
+    from public.censos_diarios c
+    join lateral (select x.id from public.personal x where x.servicio_id = c.servicio_id
+                   order by x.tipo = 'jefe' desc, x.id limit 1) p on true;
+  insert into public.depuraciones_censos (unidad_id, servicio_id, personal_id, persona_nombre, tipo, desde, hasta,
+                                          copias, bytes)
+  select e.unidad_id, e.servicio_id, e.personal_id, 'Jefe de prueba', 'mes', date '2024-01-01', date '2024-01-31', 3, 1000
+    from public.exportaciones_censos e;
 end $$;
 SQL
 sql <<'SQL'
@@ -145,6 +156,8 @@ begin
            where p.nss in ('9911223344', '9911223355', '8811223344', '8811223355')) = 4, 'los cuatro a mano';
   assert exists (select from public.fotos_ocupacion), 'fotos de ocupación';
   assert (select count(distinct unidad_id) from public.censos_diarios) = 2, 'censos del historial de las dos unidades';
+  assert (select count(distinct unidad_id) from public.exportaciones_censos) = 2, 'exportaciones de las dos unidades';
+  assert (select count(distinct unidad_id) from public.depuraciones_censos) = 2, 'depuraciones de las dos unidades';
   assert (select count(*) from auditoria.lecturas) >= 3, 'lecturas';
   assert exists (select from public.archivos), 'archivo';
   assert exists (select from public.entregas_pedidas), 'entrega pedida';
@@ -196,6 +209,7 @@ begin
        and (a.attname in ('estancia_id', 'paciente_id', 'pendiente_id', 'cirugia_id')
             or n.nspname || '.' || c.relname in ('public.pacientes', 'public.estancias', 'public.entregas_guardia',
                  'public.acuses_entrega', 'public.entregas_pedidas', 'public.fotos_ocupacion', 'public.censos_diarios',
+                 'public.exportaciones_censos', 'public.depuraciones_censos',
                  'public.pendientera_presencias', 'public.rol_tratante', 'public.turnos', 'public.turnos_jornadas',
                  'public.archivos', 'auditoria.lecturas', 'privado.tokens_recurso'))
        and n.nspname || '.' || c.relname <> 'public.telegram_vinculos'

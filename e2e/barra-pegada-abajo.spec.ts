@@ -78,7 +78,92 @@ async function pegada(page: Page, cuando: string) {
   expect(b!.hueco, `${cuando}: la barra está en el fondo del viewport`).toBe(0);
 }
 
+/**
+ * La pantalla visible terminó de llegar: su escena ya no tiene marcadores de carga (Esqueleto, con
+ * su brillo). El título de la pantalla sale desde el esqueleto (CargandoPiso lo pinta), así que
+ * verlo no basta: medir «el fondo» con el esqueleto todavía puesto medía una página que luego
+ * crecía (o1: la falla de «censo» y «de regreso» en WebKit con carga).
+ */
+async function contenidoCompleto(page: Page, cuando: string) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const escena = [...document.querySelectorAll<HTMLElement>("[data-escena]")].find(
+            (e) => e.getClientRects().length > 0,
+          );
+          if (!escena) return -1;
+          return [...escena.querySelectorAll(".animate-brillo")].filter(
+            (e) => e.getClientRects().length > 0,
+          ).length;
+        }),
+      { message: `${cuando}: la pantalla terminó de cargar`, timeout: 20_000 },
+    )
+    .toBe(0);
+}
+
+/**
+ * La escena quedó quieta: sin transform (ni el de la ficha que la empuja), sin data-moviendo y
+ * sin animaciones del resorte en curso. Es la condición que antes se esperaba con 700 ms fijos: en
+ * WebKit con carga, la animación de regreso puede arrancar tarde (y mientras tanto pinta su primer
+ * cuadro, la escena aún empujada).
+ */
+async function escenaQuieta(page: Page, cuando: string) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const escena = [...document.querySelectorAll<HTMLElement>("[data-escena]")].find(
+            (e) => e.getClientRects().length > 0,
+          );
+          const vivas = document
+            .getAnimations()
+            .filter(
+              (a) =>
+                a.playState !== "finished" &&
+                a.playState !== "idle" &&
+                !(typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation) &&
+                !(typeof CSSTransition !== "undefined" && a instanceof CSSTransition),
+            ).length;
+          return {
+            transform: escena ? getComputedStyle(escena).transform : "sin escena",
+            moviendo: document.querySelectorAll("[data-moviendo]").length,
+            vivas,
+          };
+        }),
+      { message: `${cuando}: la escena quedó quieta`, timeout: 15_000 },
+    )
+    .toEqual({ transform: "none", moviendo: 0, vivas: 0 });
+}
+
+/** Con la ficha encima: la escena empujada y el resorte ya en reposo. */
+async function escenaEmpujada(page: Page, cuando: string) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const escena = [...document.querySelectorAll<HTMLElement>("[data-escena]")].find(
+            (e) => e.getClientRects().length > 0,
+          );
+          const t = escena ? getComputedStyle(escena).transform : "none";
+          const vivas = document
+            .getAnimations()
+            .filter(
+              (a) =>
+                a.playState !== "finished" &&
+                a.playState !== "idle" &&
+                !(typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation) &&
+                !(typeof CSSTransition !== "undefined" && a instanceof CSSTransition),
+            ).length;
+          return t !== "none" && vivas === 0 && !document.querySelector("[data-moviendo]");
+        }),
+      { message: `${cuando}: la ficha terminó de entrar y empujó la escena`, timeout: 15_000 },
+    )
+    .toBe(true);
+}
+
 async function alFondoSinTapar(page: Page, cuando: string) {
+  await contenidoCompleto(page, cuando);
   // Al llegar a una pantalla, la navegación puede devolver el scroll arriba un momento después:
   // se insiste hasta estar de verdad al fondo.
   await expect
@@ -235,10 +320,15 @@ for (const motor of ["chromium", "webkit"] as const) {
           .filter({ visible: true })
           .first();
         await expect(ficha).toBeVisible();
-        await page.waitForTimeout(700);
+        // Con la escena empujada (transform), ningún fijo de la app puede vivir dentro de ella: se
+        // movería y encogería con la lista (o1: el aviso «Sin conexión en vivo» de l1 vivía ahí).
+        await escenaEmpujada(page, `${t} ficha abierta`);
+        expect(await fijosAtrapados(page), `${t}: fijos atrapados con la ficha abierta`).toEqual(
+          [],
+        );
         await page.keyboard.press("Escape");
         await expect(ficha).toBeHidden();
-        await page.waitForTimeout(700);
+        await escenaQuieta(page, `${t} ficha cerrada`);
         await pegada(page, `${t} ficha cerrada`);
         expect(await fijosAtrapados(page), `${t}: fijos atrapados tras la ficha`).toEqual([]);
         await alFondoSinTapar(page, `${t} ficha cerrada`);

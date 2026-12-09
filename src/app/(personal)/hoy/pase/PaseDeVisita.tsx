@@ -25,11 +25,9 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   useTransition,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
 import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import {
   Boton,
@@ -74,6 +72,7 @@ import { useEnVivoDelPiso } from "../../_piso/EnVivo";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
 import { guardarRetorno, olvidarRetorno } from "./retorno";
 import { TarjetaPase, type VistoLocal } from "./TarjetaPase";
+import { ProveedorEvidencia } from "./Evidencia";
 import { fallaDeAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsPase {
@@ -113,8 +112,6 @@ export function PaseDeVisita(props: PropsPase) {
   );
 }
 
-const nadaQueOir = () => () => undefined;
-
 const ETIQUETA_FILTRO: Record<FiltroPase, string> = {
   todos: "Todo el piso",
   mios: "Mis pacientes",
@@ -138,14 +135,13 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   const ancho = useConsultaMedia(CONSULTA_MESA);
   const escritorio = useConsultaMedia("(min-width: 1024px)");
   const reducido = useConsultaMedia("(prefers-reduced-motion: reduce)") === true;
-  // Teléfonos altos: más renglones de pendientes sin desplazar (la regla base es para 690 px);
-  // pantallas bajas (iPhone con la barra de Safari, ~580 px útiles): uno menos. Lo que aun así no
-  // quepa se desplaza dentro de la tarjeta.
-  const alto1 = useConsultaMedia("(min-height: 760px)") === true;
-  const alto2 = useConsultaMedia("(min-height: 830px)") === true;
+  // Renglones de pendientes a la vista en el teléfono (n2, Ángel 8 dic): tres y un asomo del
+  // siguiente, en un recuadro que se desplaza; en pantallas bajas (iPhone con la barra de Safari,
+  // ~580 px útiles), uno menos. Antes los teléfonos altos mostraban hasta dos más: con la lista
+  // completa dentro del recuadro y la evidencia a la vista, se queda en tres.
   const bajo = useConsultaMedia("(max-height: 640px)") === true;
   const acostado = useConsultaMedia("(max-height: 460px) and (min-width: 480px)") === true;
-  const cupoExtra = (alto1 ? 1 : 0) + (alto2 ? 1 : 0) - (bajo ? 1 : 0);
+  const cupoExtra = bajo ? -1 : 0;
   const ahora = lectura?.generado_en || censo.generadoEn;
   const zona = lectura?.zona ?? null;
 
@@ -420,8 +416,11 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
       const siguiente = e.key === "ArrowRight" || (ancho && e.key === "ArrowDown");
       const anterior = e.key === "ArrowLeft" || (ancho && e.key === "ArrowUp");
       if (siguiente || anterior) {
-        // El control segmentado usa las flechas para sí.
+        // El control segmentado usa las flechas para sí; un recuadro que se desplaza (pendientes,
+        // «Lo último», n2), ↑ ↓ para desplazarse.
         if (t?.closest("[role='radiogroup']")) return;
+        if ((e.key === "ArrowUp" || e.key === "ArrowDown") && t?.closest("[data-caja-desplaza]"))
+          return;
         e.preventDefault();
         irA(indice + (siguiente ? 1 : -1));
         return;
@@ -461,7 +460,14 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     mioLocal: locales.has(p.estancia_id) ? (locales.get(p.estancia_id) ?? null) : undefined,
     ahora,
     zona,
-    ultimos: ultimosDe(lectura?.ultimos ?? [], p.estancia_id, ahora, zona),
+    // «Lo último»: dos en el teléfono; completo (lo que trae la lectura) en el iPad (n2).
+    ultimos: ultimosDe(
+      lectura?.ultimos ?? [],
+      p.estancia_id,
+      ahora,
+      zona,
+      variante === "mesa" ? 10 : 2,
+    ),
     variante,
     actual: i === indice,
     alAbrirFicha: () => setFichaDe(p.estancia_id),
@@ -552,13 +558,12 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   );
 
   // ── Teléfono: pantalla completa, encima de las pestañas ──
-  // En el servidor y al hidratar, en su lugar; ya montado, va directo al body (fuera de la escena,
-  // para que nada la desplace ni la encoja).
-  const montado = useSyncExternalStore(
-    nadaQueOir,
-    () => true,
-    () => false,
-  );
+  // Vive SIEMPRE en su lugar, dentro de la escena, desde el servidor (o1). Antes se pintaba aquí al
+  // hidratar y en seguida se mudaba al body con un portal: React la desmontaba y la volvía a montar
+  // entera justo después de hidratar (se perdía el toque, el foco y el desplazamiento del carril, y
+  // «Dar de alta» se desprendía bajo el dedo). Lo que el portal evitaba (que la escena retraída o
+  // empujada la encogiera o la volviera relativa a ella) lo impide `globals.css`: mientras el pase
+  // del teléfono se ve, la escena que lo contiene no se transforma.
   // Con el pase del teléfono encima, la página de abajo no se desplaza: en pantallas bajas (o
   // acostado) su pie y sus pestañas la hacían más alta que la pantalla, y un dedo sobre la barra
   // movía lo de atrás (y la barra de Safari).
@@ -710,12 +715,19 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
       </div>
     );
 
+  const idsEvidencia = useMemo(
+    () =>
+      [lista[indice], lista[indice + 1], lista[indice - 1]].flatMap((p) =>
+        p ? [p.estancia_id] : [],
+      ),
+    [lista, indice],
+  );
+
   return (
-    <>
+    // La evidencia (n2) se lee de la tarjeta visible y de sus dos vecinas (solo metadatos).
+    <ProveedorEvidencia ids={idsEvidencia}>
       {mesa}
-      {pantallaTelefono && montado
-        ? createPortal(pantallaTelefono, document.body)
-        : pantallaTelefono}
+      {pantallaTelefono}
       {actual ? (
         // ENGANCHE a1: «＋ Pendiente» usa el diálogo de la ficha (con «¿Para un residente?» y
         // «Prioritario» del jefe, y la asignación del médico de base). Cuando el pendiente traiga
@@ -725,7 +737,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
       {actual ? (
         <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={actual} />
       ) : null}
-    </>
+    </ProveedorEvidencia>
   );
 }
 

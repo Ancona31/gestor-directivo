@@ -69,6 +69,8 @@ sirve para lo que quiero». No se tocaron.
 - [Aceptada] Sin actualizar ni borrar: un disparador lo impide en la base (como en
   `fotos_ocupacion`).
 - [No se habló] Cuánto tiempo se guardan. Por ahora nunca se borran; la retención la decide el jefe.
+  **Resuelto el 8 dic** (abajo, «Exportar, depurar y límite»): para siempre, salvo que el jefe
+  depure a mano.
 
 **Pantallas**
 - [Aceptada] En Jefatura, «Censos anteriores» (junto a «Imprimir reporte del piso» en el tablero):
@@ -79,3 +81,72 @@ sirve para lo que quiero». No se tocaron.
 - [Aceptada] Los días sin copia se ven atenuados, sin enlace («Sin copia»). El día de hoy, antes de
   las 7:00, dice «Todavía no se toma: se toma a las 7:00».
 - [Claude] Desde el día se pasa al anterior o al siguiente con un toque.
+
+## Exportar, depurar y límite (8 dic; construido en m1)
+
+Rama `m1-censos-exportar-depurar-limite`, migración `0691_censos_exportar_depurar_limite.sql`,
+reporte `docs/estado/reportes/m1-censos-exportar-depurar-limite.md`.
+
+[Ángel] «las copias del censo que se queden para siempre, agrega un boton de exportar uno por uno o
+exportar todos, asi como boton de depurar el almacenamiento. seria bueno añadir un limite de
+almacenamiento para los censos»
+
+En la entrevista (transmitida por el orquestador) eligió: exportar «uno por uno» (un día en PDF) y
+«todos» como **ZIP por mes o año**; depurar **«con candados»**; el límite **«avisar y seguir
+guardando»**.
+
+**Se guardan para siempre**
+- [Ángel] Las copias se quedan para siempre. Solo se borran si el jefe depura a mano.
+
+**Exportar**
+- [Ángel] Un día: botón «Exportar» en el día, baja el PDF (la misma hoja del censo impreso) con
+  nombre claro: `censo-<servicio>-AAAA-MM-DD.pdf`.
+- [Ángel] Todos: «Exportar el mes (ZIP)» en el mes, y «Exportar un mes o un año» en Censos
+  anteriores. Un ZIP por mes con un PDF por día (`censos-<servicio>-AAAA-MM.zip`).
+- [Claude] **Un año = un ZIP por cada mes**, que se bajan uno tras otro («Preparando marzo de 2024
+  (3 de 12)…»). Un solo ZIP de un año tardaría unos 4 minutos (medido: ~20 s por mes de 31 días con 30
+  pacientes) y quedaría al borde del tiempo máximo de una función de Vercel; por mes queda muy lejos.
+  El ZIP sale por partes (streaming): en memoria solo está el PDF del día en curso. Sin dependencias:
+  un ZIP «sin comprimir» propio (los PDF ya vienen comprimidos), ~120 líneas con su prueba.
+- [Aceptada] Cada exportación queda registrada (quién, cuándo, qué periodo, cuántas copias) en
+  `exportaciones_censos`, sin datos de pacientes. Se registra cuando el servidor terminó de armar el
+  archivo; si falla a medias, no cuenta.
+- [Claude] Exportar un solo día también cuenta como «exportado» para ese día.
+- [Claude] Una copia tomada mientras se armaba un ZIP no cuenta como exportada por ese ZIP.
+- [Claude] El suplente con la jefatura vigente también exporta (ve el historial; ver «Quién lo ve»).
+
+**Depurar «con candados»**
+- [Ángel] Con candados. Lo aceptado al encargarlo:
+  - [Aceptada] Solo el jefe, un mes entero o un año entero.
+  - [Aceptada] Solo lo ya exportado (todas las copias del periodo).
+  - [Aceptada] Con su PIN de la computadora (el de 0597/0603) y escribiendo «DEPURAR».
+  - [Aceptada] Nunca los últimos 12 meses: el periodo entero debe terminar antes de «hoy − 12
+    meses» (hoy del día de guardia del servicio).
+  - [Aceptada] Registro permanente (`depuraciones_censos`): quién, cuándo, qué periodo, cuántas
+    copias y cuánto ocupaban; sin datos de pacientes. La pantalla lo muestra en «Depurado».
+  - [Aceptada] El diálogo dice qué se borra (periodo, número de censos, tamaño) y que no se puede
+    deshacer, o por qué no se puede (falta exportar N, es de los últimos 12 meses, sin PIN…).
+- [Claude] **Solo el jefe titular depura**; el suplente exporta y ve, pero no depura.
+- [Claude] Los fallos del PIN cuentan igual que al entrar con PIN: 5 en este equipo lo bloquean 10
+  minutos; 15 en 24 horas lo apagan.
+- [Aceptada] **Excepción a «sin delete desde la app»**: es el único borrado de censos y vive solo en
+  `app.fn_depurar_censos` (security definer; el servicio sale de la sesión en su primera línea). El
+  disparador que vuelve inmutable el historial sigue bloqueando cualquier otro update o delete: solo
+  deja pasar el borrado de esa transacción y de ese periodo, con un permiso que no se puede falsificar
+  (una fila en `privado.depuracion_en_curso` con el id de la transacción, como en 0680; nunca
+  `set_config`). `authenticated` no tiene permiso de delete.
+
+**Límite «avisar y seguir guardando»**
+- [Ángel] Avisar y seguir guardando.
+- [Aceptada] Por servicio, en Jefatura › Servicio junto al espacio de adjuntos; de fábrica 500 MB.
+- [Claude] Opciones de 250 MB, 500 MB, 1 GB, 2 GB y 5 GB (la base acepta de 50 MB a 50 GB).
+- [Aceptada] Medidor en Censos anteriores: usado de límite, número de copias y desde cuándo. Aviso
+  naranja desde el 80 %, rojo desde el 100 %. La copia diaria nunca se detiene. El aviso sugiere
+  exportar y depurar.
+- [Claude] El tamaño de una copia es lo que ocupa su contenido en la base (más un fijo por fila).
+  Medido en la base local: una copia con 24 pacientes ocupa ~60 KB y una con 60 pacientes
+  ~157 KB (≈ 57 MB al año): 500 MB alcanzan para unos 9 años con 60 pacientes diarios.
+
+**Demo**
+- [Claude] Al vaciar los pacientes de la demo, los registros de exportaciones y depuraciones se
+  vacían junto con el historial de censos.

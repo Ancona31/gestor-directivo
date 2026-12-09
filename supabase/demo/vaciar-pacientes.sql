@@ -147,6 +147,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.entregas_pedidas', 'vaciar', 'entregas pedidas por el jefe'),
   ('public.fotos_ocupacion', 'vaciar', 'fotos diarias de ocupación'),
   ('public.censos_diarios', 'vaciar', 'historial de censos: copias congeladas del censo de cada día (0680)'),
+  ('public.exportaciones_censos', 'vaciar', 'exportaciones del historial de censos (0691): van con las copias que cubren'),
+  ('public.depuraciones_censos', 'vaciar', 'depuraciones del historial de censos (0691): van con el historial que se vacía'),
   ('public.rol_tratante', 'vaciar', 'turno del rol de tratantes (el siguiente vuelve al primero)'),
   ('public.turnos', 'vaciar', 'turnos de consulta (NSS y nombre)'),
   ('public.turnos_jornadas', 'vaciar', 'jornadas de turnos (contador del día)'),
@@ -197,7 +199,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.recuperaciones_usadas', 'conservar', 'recuperaciones usadas'),
   ('privado.retos_webauthn', 'conservar', 'retos de passkey'),
   ('privado.segundo_factor_sesiones', 'conservar', 'segundo factor verificado'),
-  ('privado.servicio_de_tarea', 'conservar', 'contexto de la tarea del historial de censos (siempre vacía fuera de su transacción)');
+  ('privado.servicio_de_tarea', 'conservar', 'contexto de la tarea del historial de censos (siempre vacía fuera de su transacción)'),
+  ('privado.depuracion_en_curso', 'conservar', 'contexto de la depuración del historial de censos (siempre vacía fuera de su transacción, 0691)');
 
 -- Tablas que existen y nadie clasificó (una migración nueva): por su llave, o se detiene.
 do $$

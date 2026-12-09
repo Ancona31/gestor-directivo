@@ -177,6 +177,10 @@ begin
   perform app.fn_pendiente_solicitar(h);
   i := pg_temp.hijo(m, 'otro');
   perform app.fn_resolver_pendiente(i, 'Hecho');
+  -- 0691 (m1): el «otro» que pidió la valoración lo dice en su resultado (cerrado sin nada dice
+  -- solo «Hecho»).
+  assert (select app.resultado_de_pendiente(x) ->> 'de_valoracion' from public.pendientes x where x.id = i) = 'true',
+    'de_valoracion del otro';
   assert pg_temp.nodo(pg_temp.k('a'), m) #>> '{pelota,pelota}' = 'estudio', pg_temp.nodo(pg_temp.k('a'), m);
   -- «Todavía no está en condiciones» (discreto): se agrega a lo que se espera.
   r := app.fn_agregar_pedido(m, '[{"que":"esperar"}]');

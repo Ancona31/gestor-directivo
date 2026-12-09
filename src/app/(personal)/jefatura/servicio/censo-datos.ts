@@ -8,6 +8,7 @@ import {
 import { normalizarConfig, umbralEsperaCama } from "@/lib/dominio/censo";
 import { jefeDeLaPeticion } from "../datos";
 import { leerEstiloImpreso } from "@/lib/datos/censo/estilo-impreso";
+import { leerAlmacenamientoCensos } from "@/lib/datos/censo/historial";
 import { ESTILO_IMPRESO_FABRICA, type EstiloImpreso } from "@/lib/dominio/censo/opciones-impreso";
 
 /**
@@ -30,9 +31,11 @@ export async function leerCensoServicio(): Promise<{
   espacioMb: number;
   /** Estilo con que abre «Imprimir» para todo el servicio (0360). */
   estiloImpreso: EstiloImpreso;
+  /** Límite del archivo de censos (m1, 0691); undefined: el de fábrica. */
+  limiteCensosMb: number | undefined;
 }> {
   const { cliente, jefe } = await jefeDeLaPeticion();
-  const [camas, carga, invalidadas, config, impreso] = await Promise.all([
+  const [camas, carga, invalidadas, config, impreso, archivo] = await Promise.all([
     leerCamas(cliente),
     leerCargaPorMedico(cliente).catch(() => null),
     leerEstanciasInvalidadas(cliente),
@@ -41,6 +44,7 @@ export async function leerCensoServicio(): Promise<{
       .rpc("config_censo", { servicio: jefe.servicioId })
       .then((r) => r.data),
     leerEstiloImpreso(cliente).catch(() => null),
+    leerAlmacenamientoCensos(cliente).catch(() => null),
   ]);
   const cfg = normalizarConfig(config);
   return {
@@ -56,5 +60,6 @@ export async function leerCensoServicio(): Promise<{
     espacioArchivos: cfg.adjuntos_max_por_estancia,
     espacioMb: cfg.adjuntos_mb_por_estancia,
     estiloImpreso: impreso?.servicio ?? ESTILO_IMPRESO_FABRICA,
+    limiteCensosMb: archivo?.limiteMb,
   };
 }

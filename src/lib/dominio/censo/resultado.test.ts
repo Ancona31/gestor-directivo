@@ -313,6 +313,52 @@ describe("vueltas de una serie: solo «Hecho»", () => {
   });
 });
 
+// m1 (decisión del jefe, 8 dic: «el aviso naranja quitalo»): el «otro» suelto que nació de lo que
+// pidió una valoración («Actualizar indicaciones: …» o el texto libre «Otro») cerrado sin nada dice
+// solo «Hecho»; los demás «otro» sueltos conservan el aviso.
+describe("lo que pidió una valoración: solo «Hecho»", () => {
+  const vacio = { ...base, cierre_nota: null };
+  it("«otro» que nació de una valoración, sin nota ni foto: nada de «sin resultado capturado»", () => {
+    const r = { ...vacio, tipo: "otro" as const, resultado: { de_valoracion: true } };
+    expect(resumenResultado(r).clase).toBe("ninguno");
+    expect(textoResultado(r)).toBeNull();
+    expect(esperaResultado("otro", false, true)).toBe(false);
+  });
+  it("los demás «otro» sueltos conservan el aviso", () => {
+    expect(textoResultado({ ...vacio, tipo: "otro", resultado: {} })).toBe(SIN_RESULTADO);
+    expect(textoResultado({ ...vacio, tipo: "otro", resultado: { de_valoracion: false } })).toBe(
+      SIN_RESULTADO,
+    );
+    expect(esperaResultado("otro", false)).toBe(true);
+  });
+  it("solo vale para «otro»: lo demás que pide una valoración sí espera dato", () => {
+    for (const tipo of [
+      "lab_especial",
+      "interconsulta",
+      "estudio_gabinete",
+      "otra_unidad",
+    ] as const)
+      expect(textoResultado({ ...vacio, tipo, resultado: { de_valoracion: true } })).toBe(
+        SIN_RESULTADO,
+      );
+  });
+  it("con nota, dice la nota", () => {
+    expect(
+      textoResultado({
+        ...vacio,
+        tipo: "otro",
+        cierre_nota: "Se ajustó la dosis",
+        resultado: { de_valoracion: true },
+      }),
+    ).toBe("Se ajustó la dosis");
+  });
+  it("la lectura solo acepta el booleano", () => {
+    expect(leerResultado({ de_valoracion: true })?.deValoracion).toBe(true);
+    expect(leerResultado({ de_valoracion: "si" })?.deValoracion).toBe(false);
+    expect(leerResultado({})?.deValoracion).toBe(false);
+  });
+});
+
 describe("desde el último pase", () => {
   it("lo cerrado desde entonces, sin anulados, del más reciente al más antiguo", () => {
     const viejo = { ...base, id: "v", cerrado_en: "2026-12-05T12:00:00Z" };
