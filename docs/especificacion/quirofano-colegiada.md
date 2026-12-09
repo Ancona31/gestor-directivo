@@ -188,9 +188,11 @@ envío del enlace) · enlace público (envío automático, copiar, apagar, cambi
 
 **Salas y turnos**
 
-- Salas del hospital: agregar, renombrar y dar de baja (no se borra; deja de aparecer desde una
-  fecha y avisa si tiene cirugías futuras). Tablero, «Mover a», acta y enlace público se adaptan al
-  número de salas.
+- Salas del hospital: agregar, renombrar y **quitar**. Quitar la desaparece por completo de la
+  configuración y de las vistas; si tiene cirugías programadas a futuro no se puede y la app lo dice
+  («tiene N cirugías programadas; muévelas o cancélalas primero»). Las cirugías pasadas conservan el
+  nombre de la sala en su historial. Tablero, «Mover a», acta y enlace público se adaptan al número
+  de salas.
 - Turnos del hospital, con horarios editables (§3) y la preparación de sala.
 - Por sala: qué turnos opera (matutino, vespertino, nocturno, jornada acumulada). Un turno apagado
   sale «Sin turno».

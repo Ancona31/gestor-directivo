@@ -291,3 +291,9 @@ hora de cierre ni liberación de tiempo no usado.
 - [Aceptada] «Salas y turnos» en Configuración: agregar, renombrar y dar de baja salas; horarios de
   los turnos; qué turnos opera cada sala; reparto por semana tipo (día × turno: un servicio,
   colegiada o sin turno) con excepciones por fecha; «No se ofrece».
+- [Ángel] Quitar sala: «Dar de baja una sala sí la tiene que quitar por completo. Si tiene eventos ya
+  programados a futuro, va a decir no se puede borrar porque hay cirugías. Pero sí se debe poder
+  desaparecer… va a ser porque alguien se equivocó… no debe ser bloqueante… Solamente que si ya
+  tienen programados eventos, no deben de poderse borrar. Eso sí, debe de avisar.» Sustituye la
+  «baja desde una fecha».
+- [Claude] Las cirugías pasadas de una sala quitada conservan su nombre en el historial.
