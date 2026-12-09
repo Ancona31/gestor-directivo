@@ -34,9 +34,19 @@ export function ProveedorEnVivo({
   modo = "cuidadoso",
   yo = null,
   indicador = true,
+  huella,
   children,
-}: OpcionesEnVivo & { children: ReactNode }) {
-  const en = useEnVivo({ yo, modo });
+}: OpcionesEnVivo & {
+  /**
+   * La huella del en vivo con que el servidor pintó la pantalla (q2), leída ANTES que sus datos
+   * (`capturaDeLaPeticion` en el piso, `leerTablero` en el tablero). Al quedar suscrito el canal se
+   * compara con la de ahora: si cambió, la pantalla se pone al día una vez. null: no se pudo leer
+   * (se pone al día una vez al conectar).
+   */
+  huella: string | null;
+  children: ReactNode;
+}) {
+  const en = useEnVivo({ yo, modo, huella });
   const enCliente = useSyncExternalStore(
     sinSuscripcion,
     () => true,

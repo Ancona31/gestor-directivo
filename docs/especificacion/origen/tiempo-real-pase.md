@@ -113,3 +113,36 @@ Con eso se juntan la etapa 2 (modo pendientes y Pendientes de hoy) y el resto de
   sondeo de respaldo creció con todas.
 - [Claude] No avisan: el latido de modo pendientes (cada 8 s por persona, sería ruido) y lo que es
   de una sola persona (vistos, vistas del censo, apariencia).
+
+## Al quedar suscrito (9 dic, rama `q2-en-vivo-al-suscribir`, migración 0701)
+
+**El hueco.** Lo que cambiaba entre que el servidor pintaba la pantalla y el momento en que el
+canal quedaba suscrito (SUBSCRIBED) no llegaba nunca: el aviso salía antes de que la pantalla
+escuchara, y el sondeo de respaldo comparaba contra la primera huella que él mismo leía (ya con el
+cambio), así que tampoco lo veía. Además la huella (`app.en_vivo_version()`, 0590/0690/0700) se
+armaba con máximos de `actualizado_en` y de `xmin`: un cambio que no tocaba `actualizado_en`, uno
+con sello más viejo, el de una fila que no era la más reciente, o el de un archivo que quedaba
+listo, no la movía.
+
+**Decisión**
+- [Claude] Cada pantalla sabe con qué huella se pintó: el servidor la lee antes que cualquier dato
+  de la petición (`capturaDeLaPeticion` en `_piso/datos.ts`; el tablero en `leerTablero`) y la pasa
+  al `ProveedorEnVivo`. Leída antes, cualquier cambio que la pantalla no alcanzó a enseñar mueve la
+  huella después; lo peor que pasa es una lectura de más, nunca una de menos.
+- [Claude] Un solo lugar decide: `src/lib/en-vivo/al-dia.ts` (`crearPuestaAlDia`). Al quedar
+  suscrito, al reconectar, al volver de una pestaña oculta y en el sondeo de respaldo hace lo mismo:
+  lee la huella y la compara con la de la pantalla (o la última vista). Si cambió, se pone al día
+  UNA vez por el camino normal (`router.refresh` con las mismas reglas de «que no estorbe»); si es
+  igual, no pide nada. Censo, ficha, pase, modo pendientes, Pendientes de hoy, Resumen y tablero
+  pasan todos por ahí (`useEnVivo`).
+- [Claude] Sin carrera nueva: mientras compara o mientras hay una recarga en vuelo, un aviso que
+  llega se junta con lo que esté por hacerse (una sola lectura, con «todos» si la huella cambió, o
+  solo su paciente si no); una comparación pedida a media recarga se hace al aterrizar ésta.
+- [Claude] La huella nueva (0701) cuenta las filas y suma `hashtext(xmin)` de cada tabla que avisa,
+  incluidos `archivos` (0700) y cuántos están listos. El orden en que se confirman las transacciones
+  ya no importa. Alcance: los renglones de los internamientos vivos o de hoy (y los pendientes
+  abiertos), y lo que no es de un paciente, todo lo del servicio. Una prueba SQL falla si una tabla
+  con disparador `en_vivo` no está en la huella.
+- [Claude] El canal sigue llevando solo ids. La huella es un md5; no dice nada de pacientes.
+- [Claude] La espera de la suscripción que tenía `e2e/dar-de-alta.spec.ts` se quitó: ya no hace
+  falta, la comparación al suscribir cubre el hueco.

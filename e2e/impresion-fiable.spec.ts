@@ -551,14 +551,29 @@ for (const vista of [ESCRITORIO, TELEFONO]) {
       await cerrar(modal);
     }
 
-    // Ir a Resumen y volver (sin recargar), varias veces.
+    // Ir a Resumen y volver (sin recargar), varias veces. Next conserva oculta la ruta que se deja
+    // (<Activity>), con su propio enlace «Censo» (aria-current): la dirección cambia antes de que
+    // la pantalla de Resumen quede a la vista, y en ese instante el enlace «Censo» visible todavía
+    // es el de la ruta que se va (y se oculta en seguida). Se espera a que Resumen sea la pantalla
+    // visible y entonces se toca el «Censo» visible.
+    const alCenso = async () => {
+      await expect(page).toHaveURL(/\/hoy/);
+      await expect(
+        page.locator('a[href="/hoy"][aria-current="page"]:visible').first(),
+      ).toBeVisible();
+      await page
+        .getByRole("link", { name: "Censo", exact: true })
+        .filter({ visible: true })
+        .first()
+        .click();
+    };
     for (let i = 0; i < 3; i++) {
       await page
         .getByRole("link", { name: telefono ? "Resumen" : "Resumen de piso", exact: true })
+        .filter({ visible: true })
         .first()
         .click();
-      await expect(page).toHaveURL(/\/hoy/);
-      await page.getByRole("link", { name: "Censo", exact: true }).first().click();
+      await alCenso();
       await expect(page).toHaveURL(/\/censo$/);
       await cerrar(await abrirCenso(page, telefono));
     }
@@ -566,8 +581,7 @@ for (const vista of [ESCRITORIO, TELEFONO]) {
     // «Atrás» con el modal abierto y volver: sigue abriendo.
     await abrirCenso(page, telefono);
     await page.goBack();
-    await expect(page).toHaveURL(/\/hoy/);
-    await page.getByRole("link", { name: "Censo", exact: true }).first().click();
+    await alCenso();
     await expect(page).toHaveURL(/\/censo$/);
     // La ruta vuelve como se dejó (Next la conserva oculta): el modal puede reaparecer abierto.
     await page.waitForTimeout(1_500);

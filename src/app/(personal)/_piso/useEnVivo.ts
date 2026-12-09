@@ -5,8 +5,12 @@
  * (u4; Ángel, 4 dic: «tendría que actualizarse solo en todos los dispositivos que estén viendo
  * esa pantalla»; l1, 6 dic: «la íbamos a aplicar para toda la app»).
  *
- *  - El canal es solo una señal: los avisos se juntan en ráfaga (400 ms, nunca más de 1.5 s) y se
- *    piden datos frescos por el camino de siempre (`router.refresh`, en una transición: nada se
+ *  - Cuándo pedir datos frescos lo decide `crearPuestaAlDia` (src/lib/en-vivo/al-dia.ts), un solo
+ *    lugar para todas las pantallas: avisos del canal en ráfaga (400 ms, nunca más de 1.5 s), y la
+ *    huella con que se pintó la pantalla (`huella`, leída por el servidor antes que los datos)
+ *    comparada con la de ahora al quedar suscrito el canal, al reconectar, al volver a la pestaña y,
+ *    sin canal, en el sondeo de respaldo (q2). Si cambió, una lectura; si no, nada.
+ *  - Los datos llegan por el camino de siempre (`router.refresh`, en una transición: nada se
  *    desmonta, no se pierde el desplazamiento ni lo que se escribe).
  *  - Con la pestaña oculta no se lee nada: se anota y se pone al día al volver.
  *  - Modo «cuidadoso» (toda la app): no se mueve la pantalla mientras alguien escribe, tiene una
@@ -15,9 +19,8 @@
  *    aprobó Ángel en u4): se aplica aunque haya una hoja abierta (se ve el renglón irse detrás).
  *  - `versiones`: cuántas veces se puso al día cada paciente. Las partes de la ficha que se leen
  *    aparte (historial, fotos, estudios, labs, registro) se vuelven a leer solo si cambió SU
- *    paciente (o llegó un «algo cambió» sin paciente): la ficha de otro no se recarga.
- *  - Sin canal (no conecta, se cayó, la red se fue): sondeo de la huella del servicio cada 6 s con
- *    la pestaña a la vista; al volver el canal, una lectura para lo que se haya perdido.
+ *    paciente (o llegó un «algo cambió» sin paciente, o la huella cambió): la ficha de otro no se
+ *    recarga.
  *  - `sinConexion` se enciende solo tras unos segundos sin canal (no parpadea al entrar).
  *  - `deOtros`: los pacientes que otra persona cambió hace poco (para resaltar sus renglones).
  *
@@ -32,14 +35,8 @@ import {
   transporteSupabase,
   type TransporteEnVivo,
 } from "@/lib/en-vivo/conexion";
-import {
-  crearAplicador,
-  subirVersiones,
-  VERSIONES_INICIALES,
-  type Aplicador,
-  type VersionesEnVivo,
-} from "@/lib/en-vivo/aplicador";
-import { crearRafaga } from "@/lib/en-vivo/rafaga";
+import { subirVersiones, VERSIONES_INICIALES, type VersionesEnVivo } from "@/lib/en-vivo/aplicador";
+import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
 import {
   alSoltarOcupacion,
   esMomentoSeguro,
@@ -49,7 +46,6 @@ import {
 import { canalEnVivoAccion, versionEnVivoAccion } from "./acciones-en-vivo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 
-const SONDEO_MS = 6_000;
 /** Cuánto sin canal antes de decir «Sin conexión en vivo». */
 const GRACIA_MS = 5_000;
 /** Cuánto dura un paciente como «lo cambió otra persona» (para resaltar al llegar los datos). */
@@ -82,12 +78,15 @@ function momentoSeguroEnVivo(): boolean {
 export function useEnVivo({
   yo,
   modo = "cuidadoso",
+  huella = null,
 }: {
   yo: string | null;
   modo?: ModoEnVivo;
+  /** La huella con que el servidor pintó la pantalla (q2); null si no la pudo leer. */
+  huella?: string | null;
 }): EnVivo {
   const router = useRouter();
-  const [, iniciar] = useTransition();
+  const [refrescando, iniciar] = useTransition();
   const [vivo, setVivo] = useState<boolean | null>(null);
   const [sinConexion, setSinConexion] = useState(false);
   const [deOtros, setDeOtros] = useState<ReadonlyMap<string, number>>(VACIO);
@@ -96,29 +95,30 @@ export function useEnVivo({
   useEffect(() => {
     yoRef.current = yo;
   }, [yo]);
-  /** Lo anotado y cuándo aplicarlo (lo usan el canal y el sondeo). */
-  const aplicadorRef = useRef<Aplicador | null>(null);
+  /** La huella del último pintado (cada `router.refresh` trae la suya). */
+  const huellaRef = useRef(huella);
+  const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
 
-  // Canal: avisos → se anotan → en ráfaga, una lectura fresca cuando sea buen momento.
+  // Canal y huella → una lectura fresca cuando haga falta y sea buen momento.
   useEffect(() => {
-    const aplicador = crearAplicador({
+    const alDia = crearPuestaAlDia({
       visible: () => document.visibilityState === "visible",
       seguro: modo === "directo" ? () => true : momentoSeguroEnVivo,
+      pintada: () => huellaRef.current,
+      leerHuella: () => versionEnVivoAccion().catch(fallaDeAccionCallada),
       aplicar: (lote) => {
         iniciar(() => router.refresh());
         setVersiones((v) => subirVersiones(v, lote));
       },
+      graciaMs: GRACIA_MS,
     });
-    aplicadorRef.current = aplicador;
-    const rafaga = crearRafaga(() => aplicador.intentar());
+    alDiaRef.current = alDia;
     const olvidos = new Set<ReturnType<typeof setTimeout>>();
-    let yaConecto = false;
     const quitar = suscribirEnVivo(
       {
         alAviso: (a) => {
           const { estancia, por } = a;
-          aplicador.anotar(estancia);
-          rafaga.avisar();
+          alDia.aviso(estancia);
           if (!estancia || (por !== null && por === yoRef.current)) return;
           setDeOtros((m) => new Map(m).set(estancia, (m.get(estancia) ?? 0) + 1));
           const t = setTimeout(() => {
@@ -134,12 +134,7 @@ export function useEnVivo({
         },
         alEstado: (v) => {
           setVivo(v);
-          // Reconectó: lo que pasó mientras no había canal no llegó como aviso.
-          if (v && yaConecto) {
-            aplicador.anotar(null);
-            rafaga.avisar();
-          }
-          if (v) yaConecto = true;
+          alDia.estado(v);
         },
       },
       transporteDeSiempre,
@@ -148,25 +143,38 @@ export function useEnVivo({
     // el acto, sin esperar el reintento. Mientras la ráfaga junta avisos, no se adelanta (un foco
     // que se suelta no debe pedir datos dos veces). Al cerrar una hoja, el <dialog> tarda un
     // cuadro en soltar `open`.
-    const yaMismo = () => {
-      if (aplicador.esperando()) setTimeout(aplicador.intentar, 0);
+    const yaMismo = () => setTimeout(alDia.yaMismo, 0);
+    // Al volver a la pestaña, además, se compara la huella: un teléfono puede dormir el websocket
+    // sin que el canal se entere.
+    const alVolver = () => {
+      if (document.visibilityState !== "visible") return;
+      yaMismo();
+      alDia.revisar();
     };
     const dejarDeOir = alSoltarOcupacion(yaMismo);
-    document.addEventListener("visibilitychange", yaMismo);
+    document.addEventListener("visibilitychange", alVolver);
     document.addEventListener("close", yaMismo, true);
     document.addEventListener("focusout", yaMismo, true);
     return () => {
       quitar();
-      rafaga.cancelar();
-      aplicador.cancelar();
-      aplicadorRef.current = null;
+      alDia.cancelar();
+      alDiaRef.current = null;
       dejarDeOir();
-      document.removeEventListener("visibilitychange", yaMismo);
+      document.removeEventListener("visibilitychange", alVolver);
       document.removeEventListener("close", yaMismo, true);
       document.removeEventListener("focusout", yaMismo, true);
       olvidos.forEach(clearTimeout);
     };
   }, [router, modo]);
+
+  // El pintado nuevo trae su huella. Va ANTES que el aviso de «aterrizó» (mismo commit): la
+  // comparación que esperaba al refresco ya ve la huella nueva.
+  useEffect(() => {
+    huellaRef.current = huella;
+  }, [huella]);
+  useEffect(() => {
+    if (!refrescando) alDiaRef.current?.refrescoTermino();
+  }, [refrescando]);
 
   // «Sin conexión en vivo», con gracia.
   useEffect(() => {
@@ -176,34 +184,6 @@ export function useEnVivo({
     }
     const t = setTimeout(() => setSinConexion(true), GRACIA_MS);
     return () => clearTimeout(t);
-  }, [vivo]);
-
-  // Respaldo: sin canal, sondeo de la huella con la pestaña a la vista.
-  useEffect(() => {
-    if (vivo) return;
-    let ultima: string | null | undefined;
-    let vigente = true;
-    let reloj: ReturnType<typeof setTimeout> | null = null;
-    const revisar = async () => {
-      reloj = null;
-      if (document.visibilityState === "visible") {
-        const v = await versionEnVivoAccion().catch(fallaDeAccionCallada);
-        if (!vigente) return;
-        if (v !== null) {
-          if (ultima !== undefined && ultima !== v) {
-            aplicadorRef.current?.anotar(null);
-            aplicadorRef.current?.intentar();
-          }
-          ultima = v;
-        }
-      }
-      if (vigente) reloj = setTimeout(revisar, SONDEO_MS);
-    };
-    reloj = setTimeout(revisar, vivo === null ? GRACIA_MS : 0);
-    return () => {
-      vigente = false;
-      if (reloj) clearTimeout(reloj);
-    };
   }, [vivo]);
 
   return { sinConexion, deOtros, versiones };

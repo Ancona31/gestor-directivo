@@ -3,7 +3,12 @@ import { Esqueleto, Pantalla } from "@/componentes/ui";
 import { MarcoBloques } from "@/componentes/navegacion/MarcoBloques";
 import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
 import { ContadorEngrane } from "../jefatura/_componentes/Contadores";
-import { cargarPrioritarios, cargarVersionPrioritarios, type Quien } from "./datos";
+import {
+  capturaDeLaPeticion,
+  cargarPrioritarios,
+  cargarVersionPrioritarios,
+  type Quien,
+} from "./datos";
 import { VigiaPrioritarios } from "./Prioritarios";
 import { fechaLarga } from "./formato";
 import { ProveedorAsignados } from "./Asignados";
@@ -65,7 +70,11 @@ export function MarcoPiso({
         generadoEn={quien ? new Date().toISOString() : ""}
       >
         {/* Pendientes recurrentes (0599): las omisiones del piso, para la ficha, el pase y el jefe. */}
-        {enVivo && quien ? <ProveedorEnVivo {...enVivo}>{contenido}</ProveedorEnVivo> : contenido}
+        {enVivo && quien ? (
+          <EnVivoDeLaPantalla {...enVivo}>{contenido}</EnVivoDeLaPantalla>
+        ) : (
+          contenido
+        )}
       </ProveedorAsignados>
       {/* Aviso de prioritarios del jefe (hoja con «Enterado») y sondeo ligero de su versión. */}
       {quien ? (
@@ -74,6 +83,22 @@ export function MarcoPiso({
         </Suspense>
       ) : null}
     </MarcoBloques>
+  );
+}
+
+/**
+ * El en vivo de la pantalla con la huella con que se pintó (q2): la de `capturaDeLaPeticion`, que
+ * toda lectura de la pantalla espera antes de leer (ya está resuelta cuando se llega aquí).
+ */
+async function EnVivoDeLaPantalla({
+  children,
+  ...opciones
+}: OpcionesEnVivo & { children: ReactNode }) {
+  const { huellaEnVivo } = await capturaDeLaPeticion();
+  return (
+    <ProveedorEnVivo {...opciones} huella={huellaEnVivo}>
+      {children}
+    </ProveedorEnVivo>
   );
 }
 

@@ -250,10 +250,16 @@ test("dos residentes a la vez: lo que toma uno sale de la propuesta del otro", a
   await expect(e2.locator("[data-caja=mio]")).toContainText("Lo mío, en curso", {
     timeout: 20_000,
   });
-  expect(
-    psql(`select count(distinct persona_id) from public.pendiente_tomas
-           where servicio_id = '${uuid(p.j.servicioId)}' and soltada_en is null and origen = 'modo'`),
-  ).toBe("2");
+  // «Lo mío, en curso» sale en cuanto se toca (optimista): la toma del otro puede guardarse un poco
+  // después. Se espera a que quede en la base, en vez de leerla una sola vez.
+  await expect
+    .poll(
+      () =>
+        psql(`select count(distinct persona_id) from public.pendiente_tomas
+               where servicio_id = '${uuid(p.j.servicioId)}' and soltada_en is null and origen = 'modo'`),
+      { timeout: 15_000 },
+    )
+    .toBe("2");
 });
 
 /**

@@ -33,12 +33,14 @@ async function Contenido() {
     unstable_rethrow(e); // la redirección a /entrar sigue su camino
   }
   // En vivo (l1): las cifras del piso se ponen al día solas cuando alguien del servicio cambia algo.
-  if (d)
+  if (d) {
+    const { huellaEnVivo, ...tablero } = d;
     return (
-      <ProveedorEnVivo>
-        <Tablero {...d} />
+      <ProveedorEnVivo huella={huellaEnVivo ?? null}>
+        <Tablero {...tablero} />
       </ProveedorEnVivo>
     );
+  }
   return (
     <div className="px-4 py-6 md:px-6">
       <h1 className="text-titulo-1 text-texto">Tablero del servicio</h1>
