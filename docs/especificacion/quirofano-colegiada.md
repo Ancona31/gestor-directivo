@@ -1,4 +1,4 @@
-# Especificación · Modo colegiado de Quirófano (borrador 4, 9-dic-2026)
+# Especificación · Modo colegiado de Quirófano (borrador 5, 9-dic-2026)
 
 **Estado: borrador para aprobación de Ángel. No autoriza a construir.** El origen de cada punto está
 en `docs/especificacion/origen/colegiada.md` (etiquetas [Ángel], [Aceptada], [Claude], [No se habló]).
@@ -109,7 +109,8 @@ semana; se puede configurar más de una, cada una con su rango.
 
 ### 6.1 Tablero colegiado (todos)
 
-- Dos vistas, con un selector **Semana | Día**:
+- Dos vistas, siempre disponibles, como un calendario: barra propia con flechas de anterior y
+  siguiente, título del periodo y un control grande **Semana | Día**:
   - **Semana completa** (la de entrada en computadora): todos los días del rango y todas las salas a
     la vez, con cada cirugía en compacto (hora, abreviatura del servicio, paciente). Tocar un día o
     una cirugía lleva al detalle. El moderador puede arrastrar de un día a otro.
@@ -179,11 +180,23 @@ de cada día) y, opcional, la foto del acta firmada.
   directorio. El moderador puede copiarlo, apagarlo o cambiarlo. Caduca solo al terminar la semana
   que cubre. No aparece en buscadores.
 
-### 6.6 Configuración de la colegiada (moderador)
+### 6.6 Configuración (moderador)
 
-Lista de ajustes: día y hora de la junta · apertura de la carga · semana que cubre · pausa ·
-moderadores · directorio (servicios y personas, con su correo o Telegram para el envío del enlace) ·
-salas que no se ofrecen · enlace público (envío automático, copiar, apagar, cambiar).
+**Colegiada** (lista de ajustes): día y hora de la junta · apertura de la carga · rango que cubre ·
+otra junta · pausa · moderadores · directorio (servicios y personas, con su correo o Telegram para el
+envío del enlace) · enlace público (envío automático, copiar, apagar, cambiar).
+
+**Salas y turnos**
+
+- Salas del hospital: agregar, renombrar y dar de baja (no se borra; deja de aparecer desde una
+  fecha y avisa si tiene cirugías futuras). Tablero, «Mover a», acta y enlace público se adaptan al
+  número de salas.
+- Turnos del hospital, con horarios editables (§3) y la preparación de sala.
+- Por sala: qué turnos opera (matutino, vespertino, nocturno, jornada acumulada). Un turno apagado
+  sale «Sin turno».
+- Reparto por sala: semana tipo, día × turno, cada casilla de un servicio, «Colegiada» o «Sin
+  turno»; excepciones por fecha (fecha, turno, a quién o «cerrada», motivo).
+- Por sala: «No se ofrece a otros servicios».
 
 ## 7. Encaje con «Mi servicio» y con Piso
 

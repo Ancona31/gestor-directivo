@@ -275,3 +275,19 @@ hora de cierre ni liberación de tiempo no usado.
 - [Aceptada] La operación funciona igual: se elige el CIE-9 y se escribe el nombre como se quiera. Se
   conservan los sinónimos de ortopedia. La velocidad se mide con el catálogo completo antes de
   entregar.
+
+## 13. Vistas y configuración de salas (9 de diciembre, sobre la maqueta 3)
+
+- [Ángel] Vistas: «quería las dos vistas, no solo una… Se tiene que tener las dos, como si fuera un
+  calendario… Tanto semanal, para ver toda la semana, tanto día para ver los días y ver más amplio la
+  información.» (La vista de día existía pero el cambio no se veía.)
+- [Aceptada] Barra de calendario propia con flechas, título del periodo y control grande «Semana |
+  Día»; tocar un día en la semana lo abre; «Volver a la semana». Igual en el panel del moderador y
+  en el enlace público.
+- [Ángel] Salas: «en esta configuración debe poderse agregar salas o quitar salas. No todos los
+  hospitales van a tener 6 salas. Además también se debe poder configurar qué turno se ofrece para
+  operar esa sala. Matutino, vespertino, nocturno, jornada acumulada… Ahorita solamente sale la
+  opción de si ofrece o no se ofrece.»
+- [Aceptada] «Salas y turnos» en Configuración: agregar, renombrar y dar de baja salas; horarios de
+  los turnos; qué turnos opera cada sala; reparto por semana tipo (día × turno: un servicio,
+  colegiada o sin turno) con excepciones por fecha; «No se ofrece».
