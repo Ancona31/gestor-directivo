@@ -1,14 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Aviso, Boton, GrupoOpciones, IconoRecuadro } from "@/componentes/ui";
-import { TIPOS_PERSONAL, type TipoPersonal } from "@/lib/dominio/plantilla";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Avatar, Aviso, Boton, Campo, FilaLista, IconoRecuadro, Lista } from "@/componentes/ui";
+import { esPinAnterior, LARGO_PIN } from "@/lib/acceso/pin";
+import { iniciales, TIPOS_PERSONAL, type TipoPersonal } from "@/lib/dominio/plantilla";
 import {
+  buscarEnPiso,
   desbloquearConPin,
   desbloquearPiso,
-  mensajePin,
-  type ResultadoPin,
+  type CoincidenciaPiso,
+  type RespuestaPin,
 } from "@/lib/servidor/acceso-personal";
 import { opcionesDesbloqueo, verificarDesbloqueo } from "@/lib/servidor/passkeys";
 import { CampoPin } from "../_acceso/CampoPin";
@@ -17,34 +19,45 @@ import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 
 type Modo = "passkey" | "pin" | "piso" | "sin_proteccion";
 
-/** Pantalla de desbloqueo: un toque y la huella; o el PIN; o, en el piso, nombre y PIN. */
+const MINIMO_LETRAS = 3;
+/** Espera tras la última tecla antes de buscar: no una búsqueda por letra. */
+const ESPERA_BUSQUEDA_MS = 220;
+
+/** «Residente · R2 · Guardia A»: al elegir se sabe de quién se trata. */
+function describirGrupo(p: CoincidenciaPiso): string {
+  return [TIPOS_PERSONAL[p.grupo as TipoPersonal] ?? null, p.detalle].filter(Boolean).join(" · ");
+}
+
+function letrasDe(texto: string): number {
+  return texto.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").length;
+}
+
+/**
+ * Pantalla de desbloqueo: un toque y la huella; o el PIN de 6 (se envía solo al sexto número); o,
+ * en la computadora del piso, escribir el nombre (desde 3 letras salen las coincidencias, nunca
+ * la lista completa) y el PIN. Mientras dure la transición, el PIN de 4 de antes también sirve
+ * en el piso y en el propio teléfono («Entrar con mi PIN de 4 números»).
+ */
 export function Desbloquear({
   modo,
   nombre,
-  personas,
   siguiente,
 }: {
   modo: Modo;
   nombre: string | null;
-  personas: { id: string; nombre: string; tipo: string; detalle?: string | null }[];
   siguiente: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pin, setPin] = useState("");
-  const [persona, setPersona] = useState<string | null>(null);
+  const [persona, setPersona] = useState<CoincidenciaPiso | null>(null);
   const [ocupado, iniciar] = useTransition();
+  const enviando = useRef(false);
 
   const seguir = () => {
     router.replace(siguiente);
     router.refresh();
   };
-
-  async function tras(r: ResultadoPin) {
-    if (r === "ok") return seguir();
-    setPin("");
-    setError(await mensajePin(r));
-  }
 
   function conHuella() {
     setError(null);
@@ -62,15 +75,22 @@ export function Desbloquear({
     });
   }
 
-  function conPin() {
+  function conPin(valor: string) {
+    if (enviando.current) return;
+    enviando.current = true;
     setError(null);
-    if (!/^\d{4}$/.test(pin)) return setError("El PIN son 4 números.");
     iniciar(async () => {
-      await tras(
-        modo === "piso" && persona
-          ? await desbloquearPiso(persona, pin)
-          : await desbloquearConPin(pin),
-      );
+      try {
+        const r: RespuestaPin =
+          modo === "piso" && persona
+            ? await desbloquearPiso(persona.ref, valor)
+            : await desbloquearConPin(valor);
+        if (r.resultado === "ok") return seguir();
+        setPin("");
+        setError(r.mensaje);
+      } finally {
+        enviando.current = false;
+      }
     });
   }
 
@@ -85,11 +105,6 @@ export function Desbloquear({
       <p className="text-subencabezado text-texto-secundario">{detalle}</p>
     </div>
   );
-  const avisoError = error ? (
-    <Aviso tono="error" anunciar="urgente">
-      {error}
-    </Aviso>
-  ) : null;
 
   if (modo === "sin_proteccion") {
     return (
@@ -109,7 +124,11 @@ export function Desbloquear({
           nombre ? `Hola, ${nombre}` : "Bloqueado",
           "Pasó un rato sin uso. Confirma que eres tú.",
         )}
-        {avisoError}
+        {error ? (
+          <Aviso tono="error" anunciar="urgente">
+            {error}
+          </Aviso>
+        ) : null}
         <Boton
           tamano="grande"
           ancho="completo"
@@ -125,68 +144,161 @@ export function Desbloquear({
 
   if (modo === "piso" && !persona) {
     return (
+      <BuscarNombre
+        alElegir={(p) => {
+          setError(null);
+          setPin("");
+          setPersona(p);
+        }}
+      />
+    );
+  }
+
+  const campoPin = (
+    <div className="flex flex-col gap-2.5">
+      <CampoPin
+        etiqueta="Tu PIN"
+        valor={pin}
+        alCambiar={setPin}
+        alCompletar={conPin}
+        largo={LARGO_PIN}
+        autoFocus
+        ayuda={ocupado ? "Comprobando…" : undefined}
+        error={error}
+      />
+      {/* Transición: el PIN de 4 de antes no llega al sexto número; se envía con este botón. */}
+      {esPinAnterior(pin) ? (
+        <Boton
+          variante="tintado"
+          ancho="completo"
+          cargando={ocupado}
+          textoCargando="Comprobando…"
+          onClick={() => conPin(pin)}
+        >
+          Entrar con mi PIN de 4 números
+        </Boton>
+      ) : null}
+    </div>
+  );
+
+  if (modo === "piso" && persona) {
+    return (
       <div className="flex flex-col gap-6">
-        {encabezado("Computadora del piso", "Elige tu nombre y pon tu PIN para capturar.")}
-        <GrupoOpciones
-          etiqueta="¿Quién eres?"
-          etiquetaOculta
-          opciones={personas.map((p) => ({
-            valor: p.id,
-            etiqueta: p.nombre,
-            // "Residente · R2 · Guardia A": al elegir se sabe a qué guardia pertenece.
-            descripcion: [TIPOS_PERSONAL[p.tipo as TipoPersonal], p.detalle]
-              .filter(Boolean)
-              .join(" · "),
-          }))}
-          valor={persona}
-          alCambiar={setPersona}
-          alElegirConToque={(v) => {
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Avatar texto={iniciales(persona.nombre)} semilla={persona.ref} tamano="grande" />
+          <h1 className="text-titulo-1 text-texto">{persona.nombre}</h1>
+          <p className="text-subencabezado text-texto-secundario">{describirGrupo(persona)}</p>
+        </div>
+        {campoPin}
+        <Boton
+          variante="plano"
+          ancho="completo"
+          icono="flecha-izquierda"
+          onClick={() => {
+            setPersona(null);
+            setPin("");
             setError(null);
-            setPersona(v);
           }}
-        />
+        >
+          No soy yo
+        </Boton>
       </div>
     );
   }
 
-  const elegido = personas.find((p) => p.id === persona);
   return (
-    <form
-      className="flex flex-col gap-6"
-      onSubmit={(e) => {
-        e.preventDefault();
-        conPin();
-      }}
-    >
+    <div className="flex flex-col gap-6">
       {encabezado(
-        elegido ? elegido.nombre : nombre ? `Hola, ${nombre}` : "Bloqueado",
-        modo === "piso" ? "Tu PIN de 4 números." : "Pasó un rato sin uso. Pon tu PIN.",
+        nombre ? `Hola, ${nombre}` : "Bloqueado",
+        "Pasó un rato sin uso. Pon tu PIN de 6 números.",
       )}
-      <CampoPin etiqueta="PIN" valor={pin} alCambiar={setPin} autoFocus error={error} />
-      <div className="flex flex-col gap-2.5">
-        <Boton
-          type="submit"
-          tamano="grande"
-          ancho="completo"
-          cargando={ocupado}
-          textoCargando="Comprobando…"
-        >
-          Entrar
-        </Boton>
-        {modo === "piso" ? (
-          <Boton
-            variante="plano"
-            ancho="completo"
-            onClick={() => {
-              setPersona(null);
-              setPin("");
-              setError(null);
-            }}
-          >
-            No soy yo
-          </Boton>
-        ) : null}
+      {campoPin}
+    </div>
+  );
+}
+
+/** Computadora del piso: «Escribe tu nombre» y, desde 3 letras, hasta 6 coincidencias. */
+function BuscarNombre({ alElegir }: { alElegir: (p: CoincidenciaPiso) => void }) {
+  const [texto, setTexto] = useState("");
+  const [personas, setPersonas] = useState<CoincidenciaPiso[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const turno = useRef(0);
+  const suficiente = letrasDe(texto) >= MINIMO_LETRAS;
+
+  useEffect(() => {
+    const mio = ++turno.current;
+    if (!suficiente) return;
+    const espera = window.setTimeout(() => {
+      void buscarEnPiso(texto).then((r) => {
+        // Solo la respuesta de lo último que se escribió.
+        if (mio !== turno.current) return;
+        if (r.ok) {
+          setPersonas(r.personas);
+          setError(null);
+        } else {
+          setPersonas(null);
+          setError(r.error);
+        }
+      });
+    }, ESPERA_BUSQUEDA_MS);
+    return () => window.clearTimeout(espera);
+  }, [texto, suficiente]);
+
+  const visibles = suficiente ? personas : null;
+  const pie = !suficiente
+    ? "Escribe al menos 3 letras de tu nombre o apellido."
+    : error
+      ? error
+      : visibles && visibles.length === 0
+        ? "Sin coincidencias. Revisa cómo lo escribiste."
+        : null;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <IconoRecuadro icono="escudo" color="azul" className="size-14! rounded-[14px]!" />
+        <p className="text-pie font-semibold text-texto-secundario">Computadora del piso</p>
+        <h1 className="text-titulo-1 text-texto">¿Quién eres?</h1>
+        <p className="text-subencabezado text-texto-secundario">
+          Escribe tu nombre o apellido y pon tu PIN de 6 números.
+        </p>
       </div>
-    </form>
+      <div className="flex flex-col gap-2">
+        <Campo
+          etiqueta="Escribe tu nombre"
+          type="search"
+          placeholder="Nombre o apellido"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="search"
+          maxLength={60}
+          autoFocus
+          value={texto}
+          onChange={(e) => setTexto(e.currentTarget.value)}
+        />
+        {visibles && visibles.length > 0 ? (
+          <Lista aria-label="Coincidencias">
+            {visibles.map((p) => (
+              <FilaLista
+                key={p.ref}
+                inicio={<Avatar texto={iniciales(p.nombre)} semilla={p.ref} tamano="chico" />}
+                titulo={p.nombre}
+                detalle={describirGrupo(p)}
+                onClick={() => alElegir(p)}
+              />
+            ))}
+          </Lista>
+        ) : null}
+        <p
+          className="min-h-[1.25rem] px-1 text-pie text-texto-secundario"
+          role={error ? "alert" : "status"}
+          aria-live="polite"
+        >
+          {pie}
+        </p>
+      </div>
+    </div>
   );
 }

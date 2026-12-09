@@ -11,8 +11,9 @@ import { Desbloquear } from "./Desbloquear";
 export const metadata: Metadata = { title: "Desbloquear" };
 
 /**
- * Desbloqueo (0080–0081): el teléfono con su huella o cara (o su PIN si no tiene), y la
- * computadora del piso con nombre + PIN. La base no reconoce la sesión hasta que se desbloquea.
+ * Desbloqueo (0080–0081, 0802): el teléfono con su huella o cara (o su PIN si no tiene), y la
+ * computadora del piso con nombre (se escribe y se elige entre las coincidencias, nunca de una
+ * lista completa) + PIN. La base no reconoce la sesión hasta que se desbloquea.
  */
 export default function PaginaDesbloquear({ searchParams }: PageProps<"/desbloquear">) {
   return (
@@ -43,16 +44,6 @@ async function Contenido({
   const destino = estado.compartida && siguiente === "/inicio" ? "/hoy" : siguiente;
   if (estado.estado === "vigente") redirect(destino);
 
-  let personas: { id: string; nombre: string; tipo: string; detalle: string | null }[] = [];
-  if (estado.compartida) {
-    const { data } = await cliente.schema("app").rpc("personal_para_piso");
-    personas = (data ?? []).map((p) => ({
-      id: p.id,
-      nombre: p.nombre_completo,
-      tipo: p.tipo,
-      detalle: p.detalle,
-    }));
-  }
   return (
     <Desbloquear
       modo={
@@ -65,7 +56,6 @@ async function Contenido({
               : "sin_proteccion"
       }
       nombre={estado.personaNombre}
-      personas={personas}
       siguiente={destino}
     />
   );
