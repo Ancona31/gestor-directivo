@@ -66,6 +66,7 @@ import {
   textoDia,
   valoresBateria,
   type BorradorBateria,
+  esRenglonClasico,
   type FijoBateria,
 } from "@/lib/dominio/censo";
 
@@ -442,7 +443,8 @@ export function EmbudoProtocolo({
         const riesgo = (() => {
           for (const k of renglones) {
             const v = nuevos[k];
-            const r = v === undefined ? null : (labsDef[k].riesgo?.(v) ?? null);
+            const r =
+              v === undefined || !esRenglonClasico(k) ? null : (labsDef[k].riesgo?.(v) ?? null);
             if (r) return r;
           }
           return null;
@@ -458,11 +460,13 @@ export function EmbudoProtocolo({
               renglones={renglones}
               faltan={falta.labs}
               juzgar={(k, v) =>
-                labsDef[k].fuera(v)
-                  ? { fuera: true, texto: labsDef[k].nota(v) }
-                  : k === "plaquetas"
-                    ? { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` }
-                    : null
+                !esRenglonClasico(k)
+                  ? null
+                  : labsDef[k].fuera(v)
+                    ? { fuera: true, texto: labsDef[k].nota(v) }
+                    : k === "plaquetas"
+                      ? { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` }
+                      : null
               }
               ingresoEn={paciente.ingresoEn}
               alTerminar={terminarBateria}

@@ -486,7 +486,8 @@ test.describe("ingreso con foto de la hoja", () => {
       p_estancia: estanciaId,
       p_tomado_en: new Date().toISOString(),
       p_clave_idempotencia: crypto.randomUUID(),
-      p_otros: [{ nombre: "PCR", valor: "3" }],
+      // 0710: la PCR con número ya tiene su renglón; un «otro» que no lo tiene.
+      p_otros: [{ nombre: "Ferritina", valor: "3" }],
     } as never);
     expect(error).toBeNull();
     const bateriaId = (b as { bateria_id: string }).bateria_id;

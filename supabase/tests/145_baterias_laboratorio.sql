@@ -149,7 +149,7 @@ begin
 
   -- Solo el día (sin hora) y solo agregados: batería de un renglón.
   r := app.fn_capturar_bateria(pg_temp.k('p1'), now() - interval '2 days', gen_random_uuid(),
-         p_otros => '[{"nombre": "Procalcitonina", "valor": "< 0.05", "unidad": "ng/mL"}]');
+         p_otros => '[{"nombre": "Ferritina", "valor": "< 5", "unidad": "ng/mL"}]');
   perform pg_temp.guardar('b0', (r ->> 'bateria_id')::uuid);
   assert r ->> 'laboratorio_id' is null and jsonb_array_length(r -> 'otros') = 1;
   assert not (select con_hora from public.baterias_laboratorio where id = pg_temp.k('b0'));

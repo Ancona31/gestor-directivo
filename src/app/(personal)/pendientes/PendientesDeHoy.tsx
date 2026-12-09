@@ -56,6 +56,7 @@ export function PendientesDeHoy(props: PropsPendientesDeHoy) {
   const { censo } = props;
   return (
     <ProveedorPiso
+      configLabs={censo?.configLabs}
       esJefe={props.esJefe}
       rol={props.rol}
       pacientes={censo?.pacientes ?? []}

@@ -29,6 +29,9 @@
 -- renglón trae `protocolo` (app.protocolo_juicio), `operado` y, por pendiente, `puede_no_aplica`; lo
 -- que «nace solo» ya no es una lista de tipos. Las copias lo llevan (marcado «0640»).
 --
+-- 0710 (histórico de laboratorios) también: el renglón trae `labs_ultimos` (app.labs_ultimos, los
+-- dos últimos valores de cada parámetro para el pase y la ficha). La copia lo lleva.
+--
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
 -- esperada…) en su versión VIGENTE: si alguien cambia una sin la otra, esta prueba falla.
@@ -131,7 +134,7 @@ AS $function$
                      extract(epoch from now() - app.alta_demorada_desde(
                        e.estado, e.estado_desde, e.prealta_hasta,
                        app.horas_demora_alta(app.config_censo(e.servicio_id)), now())) as d) x),
-    'labs', app.censo_labs_vigentes(e.id),
+    'labs', app.censo_labs_vigentes(e.id)) || jsonb_build_object('labs_ultimos', app.labs_ultimos(e.id),
     'vigencia_labs', pg_temp.vigencia_labs(e),
     'hb_posquirurgica', (
       select jsonb_build_object('valor', l.hb, 'tomado_en', l.tomado_en, 'cirugia_id', l.cirugia_id)
@@ -220,6 +223,7 @@ select jsonb_build_object(
   'servicio', (select jsonb_build_object('id', sv.id, 'nombre', sv.nombre)
                  from public.servicios sv where sv.id = (select id from s)),
   'config', app.config_censo((select id from s)),
+  'config_labs', app.config_labs((select id from s)),
   'ocupacion', (select to_jsonb(o) from app.ocupacion_servicio((select id from s)) o),
   'camas_libres', app.camas_libres((select id from s)),
   'contadores_base', jsonb_build_object(

@@ -113,6 +113,22 @@ describe("lo que la base rechazaría", () => {
         ahora,
       ),
     ).toMatch(/ya está en la lista/);
+    // 0710: la PCR con número va en su renglón; en el ingreso (sin ese renglón) se dice dónde.
+    const pcr = b({ ...f, otros: [{ id: "1", nombre: "PCR", valor: "12", unidad: "mg/L" }] });
+    expect(problemaBateria(pcr, ingreso, ahora, ["hb", "tp"])).toMatch(/en la ficha del paciente/);
+    expect(problemaBateria(pcr, ingreso, ahora, ["hb", "pcr"])).toMatch(/ya está en la lista/);
+    // Un resultado que no es número se queda como «otro».
+    expect(
+      problemaBateria(
+        b({
+          ...f,
+          otros: [{ id: "1", nombre: "Procalcitonina", valor: "< 0.05", unidad: "ng/mL" }],
+        }),
+        ingreso,
+        ahora,
+        ["hb", "tp"],
+      ),
+    ).toBeNull();
     expect(
       problemaBateria(
         b({

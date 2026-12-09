@@ -61,6 +61,7 @@ import {
   type Prioritario,
 } from "@/lib/dominio/prioritarios";
 import { errorCenso } from "./errores";
+import { normalizarConfigLabs, type ConfigLabs } from "@/lib/dominio/historico-labs";
 import { esRecienIngresado } from "@/lib/dominio/corte-guardia";
 import { leerVistosDe } from "@/lib/datos/pase";
 
@@ -124,6 +125,8 @@ export interface CensoDelDia {
   generadoEn: string;
   servicio: { id: string; nombre: string } | null;
   config: ConfigCenso;
+  /** Rangos de laboratorio del servicio, unidad de la PCR y los 5 del pase (0710). */
+  configLabs: ConfigLabs;
   contadores: ContadoresEncabezado;
   pacientes: PacienteDelCenso[];
   /** Ids de los graves, para su sección propia arriba. */
@@ -395,6 +398,7 @@ export function armarCenso(
     zonaHoraria: c.zona_horaria ?? null,
     servicio: c.servicio,
     config,
+    configLabs: normalizarConfigLabs(c.config_labs),
     contadores: contadoresEncabezado(
       c.pacientes,
       {

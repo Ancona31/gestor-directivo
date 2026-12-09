@@ -37,6 +37,14 @@ describe("laboratorios personalizados (ronda 3)", () => {
     expect(esLaboratorioFijo(" glucosa ")).toBe(true);
     expect(esLaboratorioFijo("Glucosa capilar")).toBe(false);
     expect(esLaboratorioFijo("NT-proBNP")).toBe(false);
+    // 0710: los cinco nuevos tienen renglón propio en la batería.
+    expect(esLaboratorioFijo("Proteína C reactiva")).toBe(true);
+    expect(esLaboratorioFijo("TTPa")).toBe(true);
+    expect(esLaboratorioFijo("PCR ultrasensible")).toBe(false);
+    // Un resultado que no es número se queda como «otro» (el renglón es numérico).
+    expect(esLaboratorioFijo("Procalcitonina", "0.6")).toBe(true);
+    expect(esLaboratorioFijo("Procalcitonina", "< 0.05")).toBe(false);
+    expect(esLaboratorioFijo("Hb", "< 5")).toBe(true);
   });
 
   it("lo que la base rechazaría", () => {
@@ -45,7 +53,12 @@ describe("laboratorios personalizados (ronda 3)", () => {
     expect(
       problemaLaboratorio({ nombre: "NT-proBNP", valor: "1450", unidad: "pg/mL" }, ingreso, ahora),
     ).toBeNull();
-    expect(problemaLaboratorio({ nombre: "Hb", valor: "9" }, ingreso, ahora)).toMatch(/fijo/);
+    expect(problemaLaboratorio({ nombre: "Hb", valor: "9" }, ingreso, ahora)).toMatch(/su renglón/);
+    expect(problemaLaboratorio({ nombre: "PCR", valor: "9" }, ingreso, ahora)).toMatch(/renglón/);
+    // Corregir una PCR capturada antes como «otro» sigue permitido (la base tampoco la rechaza).
+    expect(
+      problemaLaboratorio({ nombre: "PCR", valor: "9", corrige: true }, ingreso, ahora),
+    ).toBeNull();
     expect(problemaLaboratorio({ nombre: " ", valor: "9" }, ingreso, ahora)).toMatch(/nombre/);
     expect(problemaLaboratorio({ nombre: "Lactato", valor: "" }, ingreso, ahora)).toMatch(/valor/);
     expect(

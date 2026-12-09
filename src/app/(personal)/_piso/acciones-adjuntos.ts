@@ -6,6 +6,7 @@ import {
   anularLaboratorioPersonalizado,
   capturarBateria,
   leerBaterias,
+  leerHistoricoLaboratorios,
   corregirLaboratorio,
   ErrorCenso,
   leerAdjuntos,
@@ -17,6 +18,7 @@ import {
   leerUltimoPase,
 } from "@/lib/datos/censo";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
+import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import type {
   Adjunto,
   BateriaLeida,
@@ -111,6 +113,13 @@ export async function leerBateriasAccion(
     ]);
     return { baterias, sugerencias };
   });
+}
+
+/** Histórico de laboratorios (0710): la hoja de gráfica y tabla. */
+export async function leerHistoricoLabsAccion(
+  estanciaId: string,
+): Promise<Resultado<HistoricoCrudo | null>> {
+  return conSesion((c) => leerHistoricoLaboratorios(c, estanciaId));
 }
 
 /**

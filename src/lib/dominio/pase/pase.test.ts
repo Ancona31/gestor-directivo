@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PendienteAbierto, SiguientePaso } from "@/lib/dominio/censo";
 import { ZONA_HORARIA } from "@/lib/dominio/fechas";
+import { normalizarConfigLabs } from "@/lib/dominio/historico-labs";
 import {
   accionDeRenglon,
   cuandoCorto,
@@ -341,8 +342,47 @@ describe("laboratorios y lo último", () => {
         tsh: null,
       },
     });
+    // De fábrica (9 dic): Hb, TP, plaquetas, glucosa y creatinina; la TSH sale de la tarjeta.
     expect(l.map((x) => x.valor)).toEqual(["9.4", "—", "236k", "212", "—"]);
+    expect(l.map((x) => x.clave)).toEqual(["hb", "tp", "plaquetas", "glucosa", "creatinina"]);
     expect(l.filter((x) => x.fuera).map((x) => x.clave)).toEqual(["hb", "glucosa"]);
+  });
+
+  it("los cinco que eligió el jefe, con su tendencia y la PCR en la unidad del servicio", () => {
+    const cfg = normalizarConfigLabs({
+      pase: ["pcr", "hb", "creatinina", "procalcitonina", "tsh"],
+      pcr_unidad: "mg/dL",
+    });
+    const l = labsClave(
+      {
+        labs: {
+          hb: { valor: 10.6, tomado_en: AHORA, contexto: "control" as never, laboratorio_id: "1" },
+          tp: null,
+          plaquetas: null,
+          glucosa: null,
+          tsh: null,
+        },
+        labs_ultimos: {
+          hb: [
+            { valor: 10.6, unidad: null, tomado_en: AHORA, otro: false },
+            { valor: 10.2, unidad: null, tomado_en: AHORA, otro: false },
+          ],
+          pcr: [
+            { valor: 61, unidad: "mg/L", tomado_en: AHORA, otro: false },
+            { valor: 9.8, unidad: "mg/dL", tomado_en: AHORA, otro: true },
+          ],
+          creatinina: [{ valor: 1.4, unidad: "mg/dL", tomado_en: AHORA, otro: false }],
+        },
+      },
+      cfg,
+    );
+    expect(l.map((x) => [x.clave, x.valor, x.fuera, x.tendencia])).toEqual([
+      ["pcr", "6.1", true, "baja"],
+      ["hb", "10.6", false, "sube"],
+      ["creatinina", "1.4", true, null],
+      ["procalcitonina", "—", false, null],
+      ["tsh", "—", false, null],
+    ]);
   });
 
   it("hoy, ayer o la fecha, en la zona de la unidad", () => {

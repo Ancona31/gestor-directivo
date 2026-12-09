@@ -194,12 +194,12 @@ begin
   a := (app.fn_crear_pendiente(e, 'actualizar_labs')).id;
   perform pg_temp.guardar('act_a', a);
   r := app.fn_capturar_bateria(e, now() - interval '5 minutes', gen_random_uuid(), '{"plaquetas": 120000}',
-                               '[{"nombre": "Creatinina", "valor": "0.9", "unidad": "mg/dL"}]', true, null, null, a);
+                               '[{"nombre": "Urea", "valor": "0.9", "unidad": "mg/dL"}]', true, null, null, a);
   perform pg_temp.guardar('b3', (r ->> 'bateria_id')::uuid);
   assert pg_temp.bateria_de(a) = pg_temp.k('b3');
   r := pg_temp.res(a);
   assert r -> 'labs' -> 0 -> 'valores' @> '[{"clave": "plaquetas", "valor": 120000, "fuera": true}]', r::text;
-  assert r -> 'labs' -> 0 -> 'otros' @> '[{"nombre": "Creatinina", "valor": "0.9", "unidad": "mg/dL"}]', r::text;
+  assert r -> 'labs' -> 0 -> 'otros' @> '[{"nombre": "Urea", "valor": "0.9", "unidad": "mg/dL"}]', r::text;
 end $$;
 do $$
 declare b uuid; r jsonb;
