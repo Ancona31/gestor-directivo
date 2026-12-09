@@ -12,7 +12,7 @@ import {
   leerLecturaPase,
   ordenPase,
   pelotaDe,
-  pendientesDeTarjeta,
+  ordenarPendientesDelPase,
   puntoDeRetorno,
   resumirFalta,
   resumenPase,
@@ -150,10 +150,24 @@ describe("pendientes de la tarjeta", () => {
     pendiente({ id: "nuevo", tipo: "otro", nacio_en: "2026-12-03T13:00:00Z" }),
   ];
 
-  it("prioritario, luego protocolo, luego el más antiguo; con «y N más»", () => {
-    const { visibles, mas } = pendientesDeTarjeta(lista, 3);
-    expect(visibles.map((x) => x.id)).toEqual(["prio", "proto", "viejo"]);
-    expect(mas).toBe(1);
+  it("n2: la lista completa, prioritarios fijos arriba y luego lo más reciente primero", () => {
+    const viejoPrio = pendiente({
+      id: "prio-viejo",
+      tipo: "otro",
+      nacio_en: "2026-11-20T12:00:00Z",
+      prioritario: { id: "y" } as never,
+    });
+    expect(ordenarPendientesDelPase([...lista, viejoPrio]).map((x) => x.id)).toEqual([
+      "prio",
+      "prio-viejo",
+      "nuevo",
+      "proto",
+      "viejo",
+    ]);
+    // Sin «nacio_en» cuenta su «creado_en»; la entrada no se toca.
+    const sinNacio = pendiente({ id: "s", tipo: "otro", creado_en: "2026-12-04T12:00:00Z" });
+    expect(ordenarPendientesDelPase([...lista, sinNacio])[1].id).toBe("s");
+    expect(lista.map((x) => x.id)).toEqual(["viejo", "proto", "prio", "nuevo"]);
   });
 
   it("cupo: 3, 2 con recomendaciones, 1 sin actualizar hoy", () => {
@@ -337,54 +351,54 @@ describe("laboratorios y lo último", () => {
     expect(cuandoCorto("2026-11-28T19:15:00Z", AHORA, ZONA)).toBe("28 nov 13:15");
   });
 
-  it("los dos más recientes del paciente, con quién", () => {
-    const r = ultimosDe(
-      [
-        {
-          estancia_id: "e",
-          en: "2026-12-01T15:00:00Z",
-          clase: "pendiente",
-          tipo: "ecg",
-          descripcion: null,
-          decision: "hecho",
-          por: "Dr. Ku",
-        },
-        {
-          estancia_id: "e",
-          en: "2026-12-03T14:00:00Z",
-          clase: "visto",
-          tipo: null,
-          descripcion: null,
-          decision: null,
-          por: "Dra. Pech",
-        },
-        {
-          estancia_id: "e",
-          en: "2026-12-02T15:00:00Z",
-          clase: "pendiente",
-          tipo: "otro",
-          descripcion: "Hablar con familiar",
-          decision: "no_aplica",
-          por: null,
-        },
-        {
-          estancia_id: "otra",
-          en: AHORA,
-          clase: "visto",
-          tipo: null,
-          descripcion: null,
-          decision: null,
-          por: "X",
-        },
-      ],
-      "e",
-      AHORA,
-      ZONA,
-    );
+  it("los dos más recientes del paciente, con quién (todos con tope, n2)", () => {
+    const hechos: Parameters<typeof ultimosDe>[0] = [
+      {
+        estancia_id: "e",
+        en: "2026-12-01T15:00:00Z",
+        clase: "pendiente",
+        tipo: "ecg",
+        descripcion: null,
+        decision: "hecho",
+        por: "Dr. Ku",
+      },
+      {
+        estancia_id: "e",
+        en: "2026-12-03T14:00:00Z",
+        clase: "visto",
+        tipo: null,
+        descripcion: null,
+        decision: null,
+        por: "Dra. Pech",
+      },
+      {
+        estancia_id: "e",
+        en: "2026-12-02T15:00:00Z",
+        clase: "pendiente",
+        tipo: "otro",
+        descripcion: "Hablar con familiar",
+        decision: "no_aplica",
+        por: null,
+      },
+      {
+        estancia_id: "otra",
+        en: AHORA,
+        clase: "visto",
+        tipo: null,
+        descripcion: null,
+        decision: null,
+        por: "X",
+      },
+    ];
+    const r = ultimosDe(hechos, "e", AHORA, ZONA);
     expect(r).toEqual([
       "Hoy 08:00 · Visto en pase de visita · Dra. Pech",
       "Ayer 09:00 · Hablar con familiar · ya no aplica",
     ]);
+    // En el iPad, todos los que trae la lectura (del paciente), el más reciente primero.
+    const todos = ultimosDe(hechos, "e", AHORA, ZONA, 10);
+    expect(todos).toHaveLength(3);
+    expect(todos[2]).toMatch(/Electrocardiograma · hecho · Dr\. Ku$/);
     expect(
       textoHecho({
         estancia_id: "e",
