@@ -748,17 +748,24 @@ textarea.campo{min-height:150px;resize:vertical;line-height:1.45;font-size:16px}
 <!-- ═════════ I ═════════ -->
 <section class="sec" id="i">
   <h2><span class="letra">I</span>Computadora del piso</h2>
-  <p class="idea">La computadora compartida del servicio muestra la lista completa del servicio (sin la colegiada, que no usa Piso). Nombre, el mismo PIN, y a trabajar. Se bloquea sola a los 3 minutos sin uso.</p>
+  <p class="idea">La computadora compartida del servicio no muestra la lista de nombres: igual que en la entrada, escribes 3 letras de tu nombre o apellido y eliges el tuyo. Solo salen médicos de base y residentes (la colegiada no usa Piso). Luego el mismo PIN, y a trabajar. Se bloquea sola a los 3 minutos sin uso.</p>
   <div class="rejilla">
     <div class="pantalla ancha" data-inicio="lista">
       <h3 class="rot">I1 · Elegir nombre, PIN, capturar y terminar</h3>
-      <p class="nota">La cuenta de 3 minutos se reinicia cada vez que mueves el ratón o tecleas dentro del marco.</p>
+      <p class="nota">Escribe «fic», «ens» o «paz» (nombre o apellido, con o sin acentos) y elige. La cuenta de 3 minutos se reinicia cada vez que mueves el ratón o tecleas dentro del marco.</p>
       <div class="estados"><button type="button" data-ir="lista">Elegir nombre</button><button type="button" data-ir="pin">PIN</button><button type="button" data-ir="capturando">Capturando</button><button type="button" data-ir="bloqueada">Se bloqueó</button></div>
       <div class="disp pc" data-inactividad>
         <div class="pc-barra"><i></i><i></i><i></i><span>Computadora del piso · Cirugía General</span></div>
         <div class="vista" data-v="lista">
-          <div class="piso-cab"><div><p class="tgrande" style="font-size:28px">¿Quién eres?</p><p class="idea" style="margin:4px 0 0">Elige tu nombre y pon tu PIN de 6 números.</p></div><span class="url" style="align-self:flex-start">Hospital General de Zona (demo)</span></div>
-          <div class="piso-cols" id="piso-lista"></div>
+          <div class="piso-cab"><div><p class="tgrande" style="font-size:28px">¿Quién eres?</p><p class="idea" style="margin:4px 0 0">Escribe tu nombre o apellido y pon tu PIN de 6 números.</p></div><span class="url" style="align-self:flex-start">Hospital General de Zona (demo)</span></div>
+          <div class="centro" style="margin:8px 0 0;max-width:440px">
+            <p class="gt">Escribe tu nombre</p>
+            <div class="busca" id="piso-busca" data-fuente="piso" data-min="3" data-max="6" data-ir="pin" data-limpiar>
+              <div class="grupo"><input class="campo" type="text" autocomplete="off" spellcheck="false" placeholder="Nombre o apellido" aria-label="Escribe tu nombre"></div>
+              <div class="grupo con-av coinc" hidden style="margin-top:8px"></div>
+              <p class="gp gp-b" style="margin-top:8px">Escribe al menos 3 letras de tu nombre o apellido.</p>
+            </div>
+          </div>
         </div>
         <div class="vista" data-v="pin">
           <div class="centro">
@@ -1024,6 +1031,7 @@ function ir(p,v){
     $$('.pin',vis).forEach(pin=>{if(!pin.classList.contains('mal-fijo')) reiniciarPin(pin)});
     $$('.cuenta',vis).forEach(c=>{c._r=+c.dataset.seg;pintaCuenta(c)});
     $$('.cod6',vis).forEach(c=>c.value='');
+    $$('.busca[data-limpiar]',vis).forEach(b=>{$('input',b).value='';pintaBusca(b);});
   });
 }
 function toast(p,t){
@@ -1109,12 +1117,12 @@ $$('.cod6').forEach(c=>c.addEventListener('input',()=>{
 }));
 
 /* Búsqueda de nombres */
-function coincide(p,q){ if(!q) return true; const n=norm(p.n); return palabras(n).some(w=>w.startsWith(q))||(q.includes(' ')&&n.includes(q)); }
+function coincide(p,q){ if(!q) return true; const ws=palabras(norm(p.n)); return q.replace(/,/g,' ').split(/\s+/).filter(Boolean).every(t=>ws.some(w=>w.startsWith(t))); }
 function pintaBusca(w){
   const inp=$('input',w), out=$('.coinc',w), pie=$('.gp-b',w), min=+w.dataset.min||0, max=+w.dataset.max||99;
   const q=norm(inp.value.trim());
   if(q.length<min){out.hidden=true;out.innerHTML='';pie.textContent='Escribe al menos 3 letras de tu nombre o apellido.';return;}
-  const base=w.dataset.fuente==='servicio'?P.filter(p=>p.g!=='col'):P;
+  const base=(w.dataset.fuente==='servicio'||w.dataset.fuente==='piso')?P.filter(p=>p.g!=='col'):P;
   const r=base.filter(p=>coincide(p,q));
   if(!r.length){out.hidden=true;out.innerHTML='';pie.textContent=min?'Sin coincidencias. Revisa cómo lo escribiste.':'Nadie con ese nombre en la plantilla de tu servicio.';return;}
   out.hidden=false;
@@ -1125,8 +1133,7 @@ $$('.busca').forEach(w=>{ $('input',w).addEventListener('input',()=>pintaBusca(w
 
 /* Computadora del piso */
 (()=>{
-  const cont=document.getElementById('piso-lista');
-  cont.innerHTML=['base','res'].map(g=>`<div><p class="gt" style="margin-bottom:-8px">${g==='base'?'Médicos de base':'Residentes'}</p><div class="grupo con-av" data-ir="pin">${P.filter(p=>p.g===g).map(p=>`<button type="button" class="fila" data-elige="${P.indexOf(p)}"><span class="avatar ch">${ini(p.n)}</span><span class="txt">${esc(p.n)}<small>${esc(grupo(p))}</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>`).join('')}</div></div>`).join('');
+  const cont=document.getElementById('piso-busca');
   const d=cont.closest('.disp');
   const reinicia=()=>$$('.cuenta[data-alfin]',d).forEach(c=>{ if(!c.closest('.vista').hidden){c._r=+c.dataset.seg;pintaCuenta(c);} });
   ['pointermove','keydown','pointerdown'].forEach(ev=>d.addEventListener(ev,reinicia,{passive:true}));
