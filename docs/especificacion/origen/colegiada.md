@@ -322,3 +322,15 @@ hora de cierre ni liberación de tiempo no usado.
   usuarios agregados debe de estar en un panel nada más, así como se configuran las salas. No tiene
   sentido que haya la misma lista de todos los usuarios 2 veces.»
 - [Ángel] Pidió alternativas maquetadas solo de esa parte para elegir.
+
+## 16. Sangre: paquetes y tipo (9 de diciembre)
+
+- [Ángel] «En los requerimientos de cirugía veo que hay una opción para ver si se va a solicitar
+  sangre o no. Está bien, pero también tiene que haber… cuántos va a haber en cantidad y el tipo de
+  sangre, porque hay veces en que los pacientes son O negativo y eso tiene que permanecer ahí
+  colegiado, debe estar escrito que sea O negativo, porque si nomás dice sangre y nosotros no
+  sabemos qué, ahí va a haber un pedo.»
+- [Claude] Paquetes de un toque (1 a 4; «Otro» hasta 10), como en «Donadores» de Piso. Tipo
+  obligatorio con salida «Sin tipificar», que queda a la vista como pendiente. Se muestra en
+  tablero, acta y enlace público.
+- [No se habló] Otros hemoderivados (plasma, plaquetas): hoy solo paquetes globulares.

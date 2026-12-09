@@ -127,6 +127,11 @@ semana; se puede configurar más de una, cada una con su rango.
 - Tocar un hueco libre o «Agregar cirugía». Quien tiene censo elige de sus pacientes listos para
   programar; los otros servicios llenan el formulario corto: paciente, NSS, edad, diagnóstico,
   operación, cirujano, duración estimada, material sí/no y cuál, sangre sí/no.
+- **Sangre**: si la cirugía requiere sangre se captura **cuántos paquetes** (1 · 2 · 3 · 4 de un
+  toque; «Otro» hasta 10) y el **tipo de sangre** (grupo y Rh: O+, O−, A+, A−, B+, B−, AB+, AB−). El
+  tipo es obligatorio; si aún no se conoce se marca «Sin tipificar» y la cirugía lo muestra como
+  pendiente. Para pacientes del servicio se precarga del expediente si ya está. Se ve en el tablero
+  («Sangre 2 · O−»), en el detalle, en el acta y en el enlace público (con su botón de copiar).
 - Diagnóstico y operación con el buscador de Piso, sin cambios: se escribe («fractura húmero»), salen
   al instante las opciones que traen esas palabras, se elige el código (CIE-10 para el diagnóstico,
   CIE-9 para la operación) y después se escribe el texto como se quiera que aparezca. Catálogos
