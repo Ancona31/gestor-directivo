@@ -93,6 +93,15 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
 - [Aceptada] Los que ya están la suben al crear su PIN en la transición.
 - [Claude] Se guarda privada; antes del PIN (búsqueda de nombre) se muestran iniciales, nunca fotos.
 
+## Luz verde para construir (9-dic)
+
+- [Ángel] Sobre la maqueta con la foto: no encontraba el paso («en ningún puto lado veo cuándo es
+  que se toma la foto de perfil en el flujo… de registro»). Se añadió la sección «Foto de perfil»
+  con todos los pasos a la vista y la tira de pasos en el primer ingreso.
+- [Ángel] «Me parece ya cómo quedó completo. Ya puedes iniciar la construcción.»
+- [Ángel] «Me imagino que toda esta configuración va a ir en una parte especial de mi perfil en
+  cada usuario, ¿verdad?» [Claude] Sí: «Mi acceso» de cada usuario (foto, PIN, huella, equipos).
+
 ## No se habló
 
 - [No se habló] Quién da de alta a médicos y asistentes de la colegiada (lo define Quirófano).
