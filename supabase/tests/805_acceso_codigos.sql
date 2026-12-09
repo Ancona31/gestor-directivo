@@ -105,7 +105,7 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
 insert into privado.pines (personal_id, hash, version, pimienta_version)
   values (pg_temp.u('c1'), crypt(pg_temp.ph(pg_temp.u('c1'), '135792'), gen_salt('bf', 4)), 2, 1);
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c1'), 'pin', pg_temp.eq('tel1'), 'Tel 1', null),
-                           pg_temp.u('d1'), true)).id;
+                           pg_temp.u('d1'), true, pg_temp.eq('tel1'))).id;
 grant execute on all functions in schema pg_temp to public;
 
 -- ── 0. Privilegios y forma ─────────────────────────────────────────────────────
@@ -227,9 +227,12 @@ begin
   b1 := r.boleto;
   b2 := (app.canjear_codigo('hgz-prueba-805-a', pg_temp.h('ACDEFGHJ'), pg_temp.eq('zoe2'), 'Tel Zoe 2', null)).boleto;
   assert pg_temp.revisar('hgz-prueba-805-a', 'ACDEFGHJ') = 'ok', 'revisar y emitir el boleto no lo gastan';
-  s := app.canjear_boleto(b1, pg_temp.u('d2'), true);
+  -- El boleto de zoe1 no se canjea desde el navegador de zoe2 (y no se gasta).
+  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, %L)', b1, pg_temp.u('d2'),
+                                 pg_temp.eq('zoe2'))) = '28000', 'otro equipo';
+  s := app.canjear_boleto(b1, pg_temp.u('d2'), true, pg_temp.eq('zoe1'));
   assert s.origen = 'codigo' and s.personal_declarado_id = zoe and s.unidad_id = pg_temp.u('a1') and s.recordado;
-  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true)', b2, pg_temp.u('d3'))) = '28000', 'ya gastado';
+  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, %L)', b2, pg_temp.u('d3'), pg_temp.eq('zoe2'))) = '28000', 'ya gastado';
   assert pg_temp.revisar('hgz-prueba-805-a', 'ACDEFGHJ') = 'usado';
   assert (app.canjear_codigo('hgz-prueba-805-a', pg_temp.h('ACDEFGHJ'), pg_temp.eq('zoe3'), 'X', null)).boleto is null;
   assert pg_temp.revisar('hgz-prueba-805-b', 'ACDEFGHJ') = 'ok', 'el de B sigue';
@@ -364,7 +367,7 @@ begin
   assert pg_temp.revisar('hgz-prueba-805-b', 'PIN111') = 'no_valido', 'el de A en B';
   r := app.canjear_codigo('hgz-prueba-805-a', pg_temp.h('PIN111'), pg_temp.eq('c1nuevo'), 'Tel nuevo', null);
   assert r.resultado = 'ok' and r.tipo = 'pin' and r.persona = pg_temp.u('c1');
-  s := app.canjear_boleto(r.boleto, pg_temp.u('d4'), true);
+  s := app.canjear_boleto(r.boleto, pg_temp.u('d4'), true, pg_temp.eq('c1nuevo'));
   assert s.origen = 'codigo' and s.personal_declarado_id = pg_temp.u('c1');
   assert pg_temp.revisar('hgz-prueba-805-a', 'PIN111') = 'no_valido', 'el de PIN usado: misma respuesta';
 end $$;

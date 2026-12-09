@@ -177,7 +177,7 @@ export type Database = {
             }[]
                            },
 "canjear_boleto":
-{ Args: { "p_boleto": string,"p_recordar": boolean,"p_usuario": string }; Returns: Database["public"]['Tables']["sesiones_dispositivo"]['Row']
+{ Args: { "p_boleto": string,"p_equipo": string,"p_recordar": boolean,"p_usuario": string }; Returns: Database["public"]['Tables']["sesiones_dispositivo"]['Row']
                           SetofOptions: {
         from: "*"
         to: "sesiones_dispositivo"
@@ -990,7 +990,7 @@ export type Database = {
                            },
 "fn_estado_sesion":
 { Args: { "p_marcar"?: boolean }; Returns: {
-              "ambito": string,"bloqueo_min": number,"compartida": boolean,"estado": string,"nombre_fijo": boolean,"personal_id": string,"personal_nombre": string,"tiene_passkey": boolean,"tiene_pin": boolean
+              "ambito": string,"bloqueo_min": number,"compartida": boolean,"estado": string,"nombre_fijo": boolean,"personal_id": string,"personal_nombre": string,"por_persona": boolean,"recordado": boolean,"tiene_passkey": boolean,"tiene_pin": boolean,"tiene_pin_6": boolean
             }[]
                            },
 "fn_fijar_rotacion":
@@ -1539,6 +1539,9 @@ export type Database = {
                            },
 "horas_demora_alta":
 { Args: { "p_cfg": Json }; Returns: number
+                           },
+"hospital_de_codigo":
+{ Args: { "p_hospital": string }; Returns: string
                            },
 "hoy_del_servicio":
 { Args: { "p_servicio": string }; Returns: string

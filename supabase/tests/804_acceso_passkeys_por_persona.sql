@@ -52,7 +52,8 @@ $$;
 -- Una sesión por persona (como la que deja el servidor tras un boleto).
 create or replace function pg_temp.equipo(persona uuid, usuario uuid, nombre text) returns uuid
 language sql security definer set search_path = pg_catalog, public as $$
-  select (app.canjear_boleto(app.emitir_boleto(persona, 'pin', pg_temp.eq(nombre), nombre, null), usuario, true)).id
+  select (app.canjear_boleto(app.emitir_boleto(persona, 'pin', pg_temp.eq(nombre), nombre, null), usuario, true,
+                             pg_temp.eq(nombre))).id
 $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
@@ -204,7 +205,7 @@ begin
   assert r.resultado = 'no_valida';
   r := app.entrar_con_passkey('hgz-prueba-804-a', 'credencial-c1-tel1', 7, pg_temp.eq('nuevo'), 'Nuevo', null);
   assert r.resultado = 'ok' and r.boleto is not null;
-  s := app.canjear_boleto(r.boleto, pg_temp.u('d5'), true);
+  s := app.canjear_boleto(r.boleto, pg_temp.u('d5'), true, pg_temp.eq('nuevo'));
   assert s.origen = 'passkey' and s.personal_declarado_id = pg_temp.u('c1') and s.unidad_id = pg_temp.u('a1');
   assert not s.recordado, 'd1 (en requiere PIN) y d2 ocupan los 2 lugares';
 end $$;

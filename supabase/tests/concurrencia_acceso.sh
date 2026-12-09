@@ -333,7 +333,7 @@ for i in 19 20 21 22 23; do
 done
 abrir_barrera_en 0.8; sleep 0.3
 for i in 19 20 21 22 23; do
-  { esperar_barrera; echo "select (app.canjear_boleto('$(cat "$TMP/l_boleto_$i")', '${D[$i]}', true)).recordado;"; } \
+  { esperar_barrera; echo "select (app.canjear_boleto('$(cat "$TMP/l_boleto_$i")', '${D[$i]}', true, sha256(convert_to('conc-l-$i', 'UTF8')))).recordado;"; } \
     | q_tolerante > "$TMP/l_$i.out" &
 done
 wait
@@ -356,7 +356,7 @@ abrir_barrera_en 0.8; sleep 0.3
 n=0
 for i in 24 25; do
   n=$((n + 1))
-  { esperar_barrera; echo "select (app.canjear_boleto('$(cat "$TMP/m_boleto_$n")', '${D[$i]}', false)).origen;"; } \
+  { esperar_barrera; echo "select (app.canjear_boleto('$(cat "$TMP/m_boleto_$n")', '${D[$i]}', false, sha256(convert_to('conc-m-equipo-$n', 'UTF8')))).origen;"; } \
     | q_tolerante > "$TMP/m_$i.out" &
 done
 wait
