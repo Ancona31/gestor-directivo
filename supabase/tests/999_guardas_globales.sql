@@ -542,7 +542,7 @@ begin
     ('app.reto_consumir(uuid, uuid, text)', '{service_role}'),
     ('app.passkey_registrar(text, uuid, uuid, bytea, bigint, text[])', '{service_role}'),
     ('app.passkeys_de(uuid, uuid)', '{service_role}'),
-    ('app.passkey_usada_dispositivo(text, uuid, bigint)', '{service_role}'),
+    ('app.passkey_usada(text, uuid, bigint)', '{service_role}'),  -- 0804: sustituye a passkey_usada_dispositivo
     ('app.sesion_auth_id()', '{authenticated,service_role}'),
     ('app.fn_estado_cuenta()', '{authenticated}'),
     ('app.marcar_segundo_factor(uuid, uuid)', '{service_role}'),
@@ -1001,7 +1001,18 @@ begin
     ('app.palabras_de_busqueda(text)', '{}'),
     ('app.nombre_coincide(text, text[])', '{}'),
     ('app.buscar_en_piso(text)', '{authenticated}'),
-    ('app.buscar_personas(text, text, bytea)', '{service_role}');
+    ('app.buscar_personas(text, text, bytea)', '{service_role}'),
+    -- Acceso, sesiones por persona y boletos (0803): entrada con nombre + PIN en equipo nuevo.
+    ('app.entrar_con_pin(text, uuid, text, bytea, text, inet)', '{service_role}'),
+    ('app.emitir_boleto(uuid, text, bytea, text, inet)', '{}'),
+    ('app.canjear_boleto(text, uuid, boolean)', '{service_role}'),
+    ('app.fn_recordar_este_equipo()', '{authenticated}'),
+    -- Acceso, passkeys por persona y olvido con huella (0804).
+    ('app.manejador_webauthn(uuid)', '{service_role}'),
+    ('app.persona_de_credencial(text, text)', '{service_role}'),
+    ('app.entrar_con_passkey(text, text, bigint, bytea, text, inet)', '{service_role}'),
+    ('app.passkey_para_olvido(text, uuid, bigint)', '{service_role}'),
+    ('app.fn_olvide_con_passkey(text)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

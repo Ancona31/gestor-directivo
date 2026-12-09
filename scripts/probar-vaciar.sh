@@ -40,7 +40,8 @@ CONSERVADAS="public.unidades public.servicios public.configuracion_servicio publ
   public.eventos_acceso public.telegram_entrantes privado.actividad_sesiones privado.codigos_vinculo_telegram
   privado.credenciales_webauthn privado.enlaces_acceso privado.instalaciones_cuenta privado.limites_intentos
   privado.personal_columnas_retiradas privado.pin_intentos privado.pines privado.recuperaciones_usadas
-  privado.retos_webauthn privado.segundo_factor_sesiones auth.users"
+  privado.retos_webauthn privado.segundo_factor_sesiones privado.boletos_acceso
+  privado.manejadores_webauthn auth.users"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done

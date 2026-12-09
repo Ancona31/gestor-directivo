@@ -194,6 +194,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.personal_columnas_retiradas', 'conservar', 'columnas retiradas del personal'),
   ('privado.pin_intentos', 'conservar', 'intentos de PIN (en desuso desde 0802)'),
   ('privado.pin_fallos', 'conservar', 'fallos de PIN por persona y clase (0802)'),
+  ('privado.boletos_acceso', 'conservar', 'boletos de un solo uso de la entrada (0803)'),
+  ('privado.manejadores_webauthn', 'conservar', 'userHandle de passkeys por persona (0804)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),
