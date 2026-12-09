@@ -13,6 +13,7 @@ import {
 } from "@/lib/datos/censo";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+import { leerHuellaEnVivo } from "@/lib/datos/en-vivo";
 import { leerMiVista, MI_VISTA_SIN_GUARDAR, type MiVistaCenso } from "@/lib/datos/censo/vista";
 import {
   ESTILO_IMPRESO_SIN_GUARDAR,
@@ -28,8 +29,17 @@ import type { AsignadoAMi } from "@/lib/dominio/asignados";
 /**
  * Lecturas de las pantallas del piso (Hoy en el piso, Censo) con la sesión de quien mira: la RLS
  * de su servicio decide qué ve. Una sola comprobación de sesión por petición.
+ *
+ * Y la huella del «en vivo» con que se pinta la pantalla (q2), leída AQUÍ, antes de soltar el
+ * cliente: toda lectura de la pantalla espera a `capturaDeLaPeticion`, así que la huella siempre
+ * es de antes que los datos. Un cambio que entre en medio queda en los datos y mueve la huella (a
+ * lo más, una lectura de más al conectar); nunca al revés (un cambio fuera de los datos con la
+ * huella ya movida), que sería un cambio perdido. `MarcoPiso` la entrega al en vivo de la pantalla.
  */
-export const capturaDeLaPeticion = cache(exigirCaptura);
+export const capturaDeLaPeticion = cache(async () => {
+  const c = await exigirCaptura();
+  return { ...c, huellaEnVivo: await leerHuellaEnVivo(c.cliente) };
+});
 
 export interface Quien {
   nombre: string;

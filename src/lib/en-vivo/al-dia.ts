@@ -1,0 +1,199 @@
+/**
+ * Cuándo se pone al día una pantalla en vivo: el ÚNICO lugar que lo decide (q2). Lo usan todas las
+ * pantallas en vivo a través de `useEnVivo` (censo, ficha, pase, modo pendientes, Pendientes de hoy,
+ * Pendientes más antiguos, Resumen de piso y el tablero).
+ *
+ * Dos fuentes:
+ *  1. Los avisos del canal: se anotan, se juntan en ráfaga y se aplican cuando es buen momento
+ *     (`crearAplicador`: visible y momento seguro).
+ *  2. La huella del servicio (`app.en_vivo_version()`): la pantalla se pintó con una huella (la
+ *     leyó el servidor ANTES que los datos). Lo que cambie antes de que el canal quede suscrito no
+ *     llega como aviso; por eso, cuando conviene, se compara la huella de ahora con la pintada y, si
+ *     cambió, se pone al día UNA vez por el camino normal. Si no cambió, no se pide nada.
+ *
+ * Cuándo se compara (un solo camino, `revisar`):
+ *  - al quedar suscrito el canal (la primera vez y al reconectar; también al montar una pantalla
+ *    con el canal de la pestaña ya abierto);
+ *  - al volver a la pestaña (un teléfono puede dormir el websocket sin avisar);
+ *  - sin canal, en el sondeo de respaldo (a los `graciaMs` de montar o al caerse el canal, y luego
+ *    cada `sondeoMs`).
+ *
+ * Sin carreras nuevas:
+ *  - Mientras se compara, lo anotado por el canal espera (no se aplica a medias): al terminar, la
+ *    comparación y los avisos salen en UNA lectura. Nada se pierde (lo anotado sigue anotado).
+ *  - Si hay un refresco nuestro en camino, la comparación espera a que aterrice y compara con la
+ *    huella NUEVA (si no, vería la vieja y pediría otra lectura de más).
+ *  - Pestaña oculta: no se lee nada; se compara al volver.
+ *
+ * Lo puro: sin DOM ni React (quien lo usa le da cómo saber si es visible, si es seguro, la huella
+ * pintada, cómo leer la de ahora y cómo aplicar).
+ */
+import { crearAplicador, type Lote } from "./aplicador";
+import { crearRafaga } from "./rafaga";
+
+export interface OpcionesAlDia {
+  visible: () => boolean;
+  /** Momento seguro (escribir, hoja abierta, envío): ver `crearAplicador`. */
+  seguro: () => boolean;
+  /** La huella con que se pintó lo que se ve (la del último pintado del servidor), o null. */
+  pintada: () => string | null;
+  /** La huella de ahora; null si no se pudo leer (no se decide nada). */
+  leerHuella: () => Promise<string | null>;
+  /** Pedir datos frescos (`router.refresh`) para el lote. Llama a `refrescoTermino` al aterrizar. */
+  aplicar: (lote: Lote) => void;
+  sondeoMs?: number;
+  graciaMs?: number;
+  /** Si el refresco no avisa que aterrizó (no debería pasar), se da por terminado tras esto. */
+  refrescoMaxMs?: number;
+  calma?: number;
+  tope?: number;
+  reintentoMs?: number;
+}
+
+export interface PuestaAlDia {
+  /** Aviso del canal: el internamiento que cambió, o null («algo cambió»). */
+  aviso: (estancia: string | null) => void;
+  /** El canal quedó suscrito (true) o no hay canal (false). */
+  estado: (vivo: boolean) => void;
+  /** Comparar la huella de ahora con la pintada (al volver a la pestaña, por ejemplo). */
+  revisar: () => void;
+  /** Pudo volverse seguro o visible: lo que ya esperaba se intenta en el acto. */
+  yaMismo: () => void;
+  /** El refresco pedido aterrizó (con su huella nueva ya pintada). */
+  refrescoTermino: () => void;
+  cancelar: () => void;
+}
+
+export function crearPuestaAlDia(o: OpcionesAlDia): PuestaAlDia {
+  const sondeoMs = o.sondeoMs ?? 6_000;
+  const graciaMs = o.graciaMs ?? 5_000;
+  const refrescoMaxMs = o.refrescoMaxMs ?? 10_000;
+
+  let cancelado = false;
+  /** Comparando: la lectura de la huella va en camino. */
+  let leyendo = false;
+  /** Se pidió comparar mientras se comparaba: otra vez al terminar. */
+  let otraVez = false;
+  /** Se pidió comparar con un refresco nuestro en camino: al aterrizar. */
+  let alAterrizar = false;
+  let refrescando = false;
+  let reloRefresco: ReturnType<typeof setTimeout> | null = null;
+  /** La última huella leída, por si el servidor no pudo dar la pintada. */
+  let vista: string | null = null;
+  let vivo: boolean | null = null;
+  let reloSondeo: ReturnType<typeof setTimeout> | null = null;
+
+  const aplicador = crearAplicador({
+    visible: o.visible,
+    // Mientras se compara, lo anotado espera: sale junto con lo que diga la huella.
+    seguro: () => !leyendo && o.seguro(),
+    reintentoMs: o.reintentoMs,
+    aplicar: (lote) => {
+      refrescando = true;
+      if (reloRefresco) clearTimeout(reloRefresco);
+      reloRefresco = setTimeout(refrescoTermino, refrescoMaxMs);
+      o.aplicar(lote);
+    },
+  });
+  const rafaga = crearRafaga(() => aplicador.intentar(), o.calma, o.tope);
+
+  const revisar = (): void => {
+    if (cancelado) return;
+    // Oculta: nada; al volver se compara. Con un refresco en camino: al aterrizar.
+    if (!o.visible()) return;
+    if (refrescando) {
+      alAterrizar = true;
+      return;
+    }
+    if (leyendo) {
+      otraVez = true;
+      return;
+    }
+    leyendo = true;
+    void o
+      .leerHuella()
+      .catch(() => null)
+      .then((actual) => {
+        leyendo = false;
+        if (cancelado) return;
+        const base = o.pintada() ?? vista;
+        const cambio = actual !== null && actual !== base;
+        if (actual !== null) vista = actual;
+        if (cambio) {
+          // Lo que cambió en medio: una lectura de todo (también las partes de la ficha que se
+          // leen aparte), junto con lo que el canal haya anotado mientras tanto.
+          aplicador.anotar(null);
+          aplicador.intentar();
+        } else if (aplicador.esperando()) {
+          // Lo que el canal anotó y esperó a la comparación.
+          aplicador.intentar();
+        }
+        if (otraVez) {
+          otraVez = false;
+          revisar();
+        }
+      });
+  };
+
+  function refrescoTermino(): void {
+    if (reloRefresco) clearTimeout(reloRefresco);
+    reloRefresco = null;
+    if (!refrescando) return;
+    refrescando = false;
+    if (alAterrizar) {
+      alAterrizar = false;
+      revisar();
+    }
+  }
+
+  const pararSondeo = () => {
+    if (reloSondeo) clearTimeout(reloSondeo);
+    reloSondeo = null;
+  };
+  const sondear = (ms: number) => {
+    pararSondeo();
+    reloSondeo = setTimeout(() => {
+      reloSondeo = null;
+      if (cancelado || vivo) return;
+      revisar();
+      sondear(sondeoMs);
+    }, ms);
+  };
+  // Hasta saber del canal, el sondeo empieza tras la gracia (no se lee de más al entrar).
+  sondear(graciaMs);
+
+  return {
+    aviso(estancia) {
+      aplicador.anotar(estancia);
+      rafaga.avisar();
+    },
+    estado(v) {
+      if (cancelado || v === vivo) return;
+      const antes = vivo;
+      vivo = v;
+      if (v) {
+        pararSondeo();
+        // Suscrito: lo que cambió desde el pintado (o mientras no había canal) no llegó como aviso.
+        revisar();
+        return;
+      }
+      // Se cayó el canal: se compara ya y luego cada `sondeoMs`. Si nunca había conectado (aún
+      // conecta, o no hay canal), el sondeo sigue esperando la gracia que empezó al montar.
+      if (antes === null) return;
+      revisar();
+      sondear(sondeoMs);
+    },
+    revisar,
+    yaMismo() {
+      if (aplicador.esperando()) aplicador.intentar();
+    },
+    refrescoTermino,
+    cancelar() {
+      cancelado = true;
+      pararSondeo();
+      if (reloRefresco) clearTimeout(reloRefresco);
+      rafaga.cancelar();
+      aplicador.cancelar();
+    },
+  };
+}

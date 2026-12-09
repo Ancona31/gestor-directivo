@@ -363,10 +363,20 @@ export function ProveedorSeries({
       setLista(l);
     };
     const rafaga = crearRafaga(() => void leer(), 1_000, 3_000);
+    // Suscrito (o de vuelta): lo que cambió entre la lectura de la lista y la suscripción no llegó
+    // como aviso (q2). Una lectura; si nada cambió, la huella de la lista lo descarta. Si el canal
+    // de la pestaña ya estaba suscrito al montar, no hace falta: la lectura del montaje va después.
+    let montando = true;
     const quitar = suscribirEnVivo(
-      { alAviso: () => rafaga.avisar(), alEstado: () => undefined },
+      {
+        alAviso: () => rafaga.avisar(),
+        alEstado: (v) => {
+          if (v && !(montando && sinInicial)) rafaga.avisar();
+        },
+      },
       transporteDeSiempre,
     );
+    montando = false;
     const alVolver = () => {
       if (document.visibilityState === "visible") void leer();
     };
