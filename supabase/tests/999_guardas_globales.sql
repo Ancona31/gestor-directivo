@@ -542,7 +542,7 @@ begin
     ('app.reto_consumir(uuid, uuid, text)', '{service_role}'),
     ('app.passkey_registrar(text, uuid, uuid, bytea, bigint, text[])', '{service_role}'),
     ('app.passkeys_de(uuid, uuid)', '{service_role}'),
-    ('app.passkey_usada_dispositivo(text, uuid, bigint)', '{service_role}'),
+    ('app.passkey_usada(text, uuid, bigint)', '{service_role}'),  -- 0804: sustituye a passkey_usada_dispositivo
     ('app.sesion_auth_id()', '{authenticated,service_role}'),
     ('app.fn_estado_cuenta()', '{authenticated}'),
     ('app.marcar_segundo_factor(uuid, uuid)', '{service_role}'),
@@ -1001,7 +1001,35 @@ begin
     ('app.palabras_de_busqueda(text)', '{}'),
     ('app.nombre_coincide(text, text[])', '{}'),
     ('app.buscar_en_piso(text)', '{authenticated}'),
-    ('app.buscar_personas(text, text, bytea)', '{service_role}');
+    ('app.buscar_personas(text, text, bytea)', '{service_role}'),
+    -- Acceso, sesiones por persona y boletos (0803): entrada con nombre + PIN en equipo nuevo.
+    ('app.entrar_con_pin(text, uuid, text, bytea, text, inet)', '{service_role}'),
+    ('app.canjear_boleto(text, uuid, boolean)', '{service_role}'),
+    ('app.fn_recordar_este_equipo()', '{authenticated}'),
+    -- Acceso, passkeys por persona y olvido con huella (0804).
+    ('app.manejador_webauthn(uuid)', '{service_role}'),
+    ('app.persona_de_credencial(text, text)', '{service_role}'),
+    ('app.entrar_con_passkey(text, text, bigint, bytea, text, inet)', '{service_role}'),
+    ('app.passkey_para_olvido(text, uuid, bigint)', '{service_role}'),
+    ('app.fn_olvide_con_passkey(text)', '{authenticated}'),
+    -- Acceso, códigos de alta y de PIN, alta en bloque (0805).
+    ('app.emitir_boleto(uuid, text, bytea, text, inet, uuid)', '{}'),
+    ('app.nombre_normalizado(text)', '{}'),
+    ('app.persona_para_codigo(uuid, uuid, uuid)', '{}'),
+    ('app.tiene_pin_v2(uuid)', '{}'),
+    ('app.guardar_codigo(public.personal, text, bytea, uuid)', '{}'),
+    ('app.codigo_de(uuid, bytea)', '{}'),
+    ('app.intento_de_codigo(uuid, bytea, bytea)', '{}'),
+    ('app.fn_nuevo_codigo_alta(uuid, bytea)', '{authenticated}'),
+    ('app.fn_dar_codigo_pin(uuid, bytea)', '{authenticated}'),
+    ('app.fn_anular_codigo(uuid)', '{authenticated}'),
+    ('app.fn_agregar_personas(text[], bytea[], text, date)', '{authenticated}'),
+    ('app.revisar_codigo(text, bytea, bytea)', '{service_role}'),
+    ('app.canjear_codigo(text, bytea, bytea, text, inet)', '{service_role}'),
+    -- Acceso, lecturas de Jefatura › Accesos (0807).
+    ('app.accesos_del_servicio()', '{authenticated}'),
+    ('app.resumen_accesos_del_servicio()', '{authenticated}'),
+    ('app.revisar_personas_nuevas(text[])', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

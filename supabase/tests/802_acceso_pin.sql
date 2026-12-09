@@ -12,7 +12,8 @@
 --   su jefe); B sigue sin pausa.
 -- · Búsquedas: 3 letras, sin acentos ni mayúsculas, nombre o apellido en cualquier orden, máximo
 --   6, solo médicos de base y residentes activos del servicio de la sesión (o de la unidad del
---   código del hospital), límite de 30 por 10 min.
+--   código del hospital), límite de 60 por 10 min en la computadora del piso y de 30 por equipo
+--   desconocido.
 -- · Jefatura: pausas vigentes, quitar pausa y restablecer solo en su servicio y unidad.
 begin;
 set constraints all immediate;
@@ -459,8 +460,8 @@ begin
   assert (select count(*) from app.buscar_en_piso('ens')) = 0, 'rotación terminada';
   assert (select grupo from app.buscar_en_piso('perez')) = 'medico_base';
   assert (select grupo = 'residente' and detalle like 'R1%' from app.buscar_en_piso('paez'));
-  -- Límite: 30 búsquedas por 10 min en esta computadora (ya van 10; las cortas no cuentan).
-  for i in 1 .. 40 loop
+  -- Límite: 60 búsquedas por 10 min en esta computadora (ya van 10; las cortas no cuentan).
+  for i in 1 .. 70 loop
     e := null;
     begin
       perform app.buscar_en_piso('zeta');
@@ -471,7 +472,7 @@ begin
     n := n + 1;
   end loop;
   assert e = '54000', 'demasiadas búsquedas';
-  assert n between 1 and 20, format('el límite llegó tras %s más', n);
+  assert n between 40 and 50, format('el límite llegó tras %s más', n);
 end $$;
 -- El piso de B: solo lo suyo, con su propio límite.
 select pg_temp.como(pg_temp.u('d9'));

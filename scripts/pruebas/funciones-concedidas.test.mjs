@@ -23,6 +23,22 @@ const SIN_LLAMADA_EN_SRC = {
   fn_alta_colegiada_en_bloque:
     "contrato con Quirófano (0800, plan de Acceso §8): firma publicada para que Quirófano la " +
     "llame; hasta 0810 rechaza con 42501",
+  fn_recordar_este_equipo:
+    "«Entrar solo esta vez» → recordar este equipo tras cerrar otro (0803); la pantalla llega en " +
+    "la tanda 2b de Acceso (/entrada)",
+  fn_olvide_con_passkey:
+    "«Olvidé mi PIN» con huella en el propio teléfono (0804); la pantalla llega en la tanda 2b de " +
+    "Acceso (FlujoCrearPin)",
+  fn_nuevo_codigo_alta:
+    "nuevo código de alta desde el «⋯» de Jefatura › Accesos (0805); la pantalla llega en la " +
+    "tanda 2b de Acceso",
+  fn_dar_codigo_pin:
+    "código de 10 minutos para el PIN olvidado, con la huella del jefe (0805); la pantalla llega " +
+    "en la tanda 2b de Acceso",
+  fn_anular_codigo:
+    "anular los códigos vigentes de una persona (0805); la pantalla llega en la tanda 2b de Acceso",
+  fn_agregar_personas:
+    "«Agregar personas» con hoja de códigos (0805); la pantalla llega en la tanda 2b de Acceso",
 };
 
 function listaBlanca() {

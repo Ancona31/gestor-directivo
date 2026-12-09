@@ -44,7 +44,8 @@ export async function jefeVigente(cliente: ClienteSupabase): Promise<JefeVigente
 
 /** Estado del dispositivo de quien llama, aunque esté bloqueado (app.fn_estado_sesion, 0081). */
 export interface EstadoDispositivo {
-  estado: "vigente" | "bloqueada" | "cerrada";
+  /** requiere_pin (0803): equipo recordado 30 días sin entrar; solo su PIN lo abre. */
+  estado: "vigente" | "bloqueada" | "requiere_pin" | "cerrada";
   ambito: string;
   compartida: boolean;
   nombreFijo: boolean;

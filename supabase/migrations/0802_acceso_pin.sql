@@ -42,11 +42,12 @@
 --      El PIN v1 llega en p_pin_v1 (con p_prehash nulo); nunca los dos.
 -- 6. Búsquedas de nombre (nunca la lista completa ni si tiene PIN): mínimo 3 letras, sin acentos
 --    ni mayúsculas, cada palabra escrita es el inicio de una palabra del nombre (nombre o
---    apellido, en cualquier orden), máximo 6, límite de 30 búsquedas por 10 min.
+--    apellido, en cualquier orden), máximo 6.
 --    · app.buscar_en_piso(texto): sesión de la computadora del piso; médicos de base y residentes
---      activos y con acceso vigente del servicio de la sesión.
+--      activos y con acceso vigente del servicio de la sesión. Límite de 60 búsquedas por 10 min
+--      por computadora (es de todos: en el cambio de turno buscan muchos).
 --    · app.buscar_personas(hospital, texto, equipo): solo service_role; la unidad sale del código del
---      hospital (app.unidad_de_codigo); límite por equipo y unidad.
+--      hospital (app.unidad_de_codigo); límite de 30 búsquedas por 10 min por equipo y unidad.
 --    · Se retira app.personal_para_piso (sin grants).
 -- 7. Funciones del jefe que siguen hasta que se retiren sus botones: app.fn_desbloquear_pin
 --    (quita la pausa), app.fn_restablecer_pin (borra el PIN y los fallos) y app.pines_bloqueados
@@ -405,7 +406,7 @@ begin
   if length(array_to_string(v_palabras, '')) < 3 then
     return;
   end if;
-  if not app.registrar_intento('buscar_en_piso:' || s.unidad_id::text || ':' || s.id::text, 30,
+  if not app.registrar_intento('buscar_en_piso:' || s.unidad_id::text || ':' || s.id::text, 60,
                                interval '10 minutes') then
     raise exception 'Demasiadas búsquedas' using errcode = '54000';
   end if;

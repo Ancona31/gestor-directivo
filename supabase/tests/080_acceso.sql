@@ -214,12 +214,12 @@ begin
   r := app.reto_crear('00000000-0000-0000-0000-000000008002', 'desbloqueo_dispositivo', 'reto-de-prueba-0001');
   assert app.reto_consumir(r, '00000000-0000-0000-0000-000000008002', 'desbloqueo_dispositivo') = 'reto-de-prueba-0001';
   assert app.reto_consumir(r, '00000000-0000-0000-0000-000000008002', 'desbloqueo_dispositivo') is null, 'una sola vez';
-  assert app.passkey_usada_dispositivo('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 3);
-  assert not app.passkey_usada_dispositivo('credencial-ajena', '00000000-0000-0000-0000-000000008002', 3);
+  assert app.passkey_usada('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 3);
+  assert not app.passkey_usada('credencial-ajena', '00000000-0000-0000-0000-000000008002', 3);
   -- El contador de firmas debe subir: repetir o bajar es una firma copiada.
-  assert not app.passkey_usada_dispositivo('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 3), 'repetido';
-  assert not app.passkey_usada_dispositivo('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 2), 'menor';
-  assert app.passkey_usada_dispositivo('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 4);
+  assert not app.passkey_usada('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 3), 'repetido';
+  assert not app.passkey_usada('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 2), 'menor';
+  assert app.passkey_usada('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', 4);
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000000008002');

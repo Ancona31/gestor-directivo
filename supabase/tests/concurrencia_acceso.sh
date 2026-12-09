@@ -22,6 +22,11 @@
 #   k) 8 intentos simultáneos de PIN equivocado en la computadora del piso: el conteo es exacto
 #      (4 "incorrecto", 4 "pausado"; 0802: por persona, en privado.pin_fallos), un solo aviso al
 #      jefe.
+#   Acceso por persona (0803–0805):
+#   l) 5 canjes simultáneos de boletos de la misma persona pidiendo recordar: exactamente 2
+#      equipos recordados; los otros 3 entran «solo esta vez».
+#   m) dos canjes simultáneos de boletos del mismo código de un solo uso: entra uno solo y el
+#      código queda gastado.
 #   e) dos jefes se desactivan mutuamente a la vez: el servicio nunca queda sin jefe activo.
 set -euo pipefail
 
@@ -321,6 +326,46 @@ avisos=$(q -c "select count(*) from public.notificaciones where servicio_id = '$
 [[ "$incorrectos" == 4 && "$bloqueados" == 4 ]] && bien "4 incorrectos y 4 pausados" \
   || { falla "incorrectos $incorrectos, pausados $bloqueados"; cat "$TMP"/k_*.out | grep -v '^t$\|^f$' | head -5; }
 [[ "$avisos" == 1 ]] && bien "un solo aviso al jefe" || falla "avisos: $avisos"
+
+echo "l) 5 canjes simultáneos de boletos de la misma persona (máximo 2 recordados)"
+for i in 19 20 21 22 23; do
+  q -c "select app.emitir_boleto('$R2', 'pin', sha256(convert_to('conc-l-$i', 'UTF8')), 'concurrencia', null)" > "$TMP/l_boleto_$i"
+done
+abrir_barrera_en 0.8; sleep 0.3
+for i in 19 20 21 22 23; do
+  { esperar_barrera; echo "select (app.canjear_boleto('$(cat "$TMP/l_boleto_$i")', '${D[$i]}', true)).recordado;"; } \
+    | q_tolerante > "$TMP/l_$i.out" &
+done
+wait
+recordados=$(cat "$TMP"/l_*.out | grep -c '^t$' || true)
+esta_vez=$(cat "$TMP"/l_*.out | grep -c '^f$' || true)
+en_base=$(q -c "select count(*) from public.sesiones_dispositivo where personal_declarado_id = '$R2' and recordado and revocada_en is null")
+[[ "$recordados" == 2 && "$esta_vez" == 3 && "$en_base" == 2 ]] && bien "2 recordados y 3 «solo esta vez»" \
+  || { falla "recordados $recordados, solo esta vez $esta_vez, en la base $en_base"; cat "$TMP"/l_*.out | head -5; }
+
+echo "m) dos canjes simultáneos del mismo código"
+q -c "insert into privado.codigos_hospital (unidad_id, codigo) values ('$UNIDAD', 'conc-$CORRIDA')" >/dev/null
+q -c "insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, vence_en)
+      values ('$UNIDAD', '$SERVICIO', '$R3', 'pin', sha256(convert_to('conc-m-$CORRIDA', 'UTF8')), '$P1',
+              now() + interval '10 minutes')" >/dev/null
+for n in 1 2; do
+  q -c "select boleto from app.canjear_codigo('conc-$CORRIDA', sha256(convert_to('conc-m-$CORRIDA', 'UTF8')),
+          sha256(convert_to('conc-m-equipo-$n', 'UTF8')), 'concurrencia', null)" > "$TMP/m_boleto_$n"
+done
+abrir_barrera_en 0.8; sleep 0.3
+n=0
+for i in 24 25; do
+  n=$((n + 1))
+  { esperar_barrera; echo "select (app.canjear_boleto('$(cat "$TMP/m_boleto_$n")', '${D[$i]}', false)).origen;"; } \
+    | q_tolerante > "$TMP/m_$i.out" &
+done
+wait
+entradas=$(cat "$TMP"/m_*.out | grep -c '^codigo$' || true)
+sesiones=$(q -c "select count(*) from public.sesiones_dispositivo where personal_declarado_id = '$R3' and origen = 'codigo'")
+gastado=$(q -c "select usado_en is not null from privado.codigos_acceso where personal_id = '$R3'")
+[[ "$entradas" == 1 && "$sesiones" == 1 ]] && bien "entra uno solo" \
+  || { falla "entradas $entradas, sesiones $sesiones"; cat "$TMP"/m_*.out | head -5; }
+[[ "$gastado" == t ]] && bien "el código quedó gastado" || falla "código gastado: $gastado"
 
 echo "e) dos jefes se desactivan mutuamente a la vez"
 q_tolerante > "$TMP/e1.out" <<SQL &

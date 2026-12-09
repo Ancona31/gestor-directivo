@@ -77,7 +77,10 @@ export async function passkeysDe(sujeto: { sesion?: string; usuario?: string }) 
   }));
 }
 
-/** Tras verificar la firma: guarda el contador y desbloquea el dispositivo. */
+/**
+ * Tras verificar la firma: guarda el contador y desbloquea el dispositivo si la passkey es de su
+ * persona (0804: la passkey es de la persona, no del equipo donde se registró).
+ */
 export async function passkeyUsadaEnDispositivo(
   credencial: string,
   sesion: string,
@@ -85,8 +88,8 @@ export async function passkeyUsadaEnDispositivo(
 ) {
   const { data, error } = await clientePrivilegiado()
     .schema("app")
-    .rpc("passkey_usada_dispositivo", { credencial, sesion, contador });
-  if (error) falla("passkey_usada_dispositivo", error);
+    .rpc("passkey_usada", { credencial, sesion, contador });
+  if (error) falla("passkey_usada", error);
   return data === true;
 }
 
