@@ -6,6 +6,7 @@ import {
   type ValoracionDelJefe,
 } from "@/lib/dominio/censo";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
+import { leerHuellaEnVivo } from "@/lib/datos/en-vivo";
 import { leerEntregasRecientes } from "@/lib/datos/entregas-recientes";
 import { leerGuardiaYVentana, type EstadoEntrega, type GuardiaEn } from "@/lib/datos/guardias";
 import type { CensoCrudo, HoyEnElPisoCrudo } from "@/lib/dominio/censo";
@@ -44,6 +45,8 @@ export interface DatosTablero {
   valoraciones: ValoracionesTablero | null;
   /** Lecturas que fallaron: su bloque dice «No se pudo leer» con «Reintentar»; el resto se ve. */
   fallas: FallasTablero;
+  /** La huella del en vivo con que se pinta (q2), leída antes que todo lo demás. */
+  huellaEnVivo?: string | null;
 }
 
 export interface ValoracionesTablero {
@@ -114,6 +117,9 @@ async function leerEntregasNoHechas(
  */
 export async function leerTablero(): Promise<DatosTablero> {
   const { cliente } = await jefeDeLaPeticion();
+  // En vivo (q2): la huella con que se pinta el tablero, ANTES que sus lecturas (ver
+  // `capturaDeLaPeticion` en _piso/datos.ts: así un cambio en medio nunca se pierde).
+  const huellaEnVivo = await leerHuellaEnVivo(cliente);
   const [{ servicio }, hoy, censo, entregas, accesos, guardia, noHechas, prioritarios, hilos] =
     await Promise.all([
       leerServicio(),
@@ -143,6 +149,7 @@ export async function leerTablero(): Promise<DatosTablero> {
   const ahora = hoy?.generado_en ?? censo?.generado_en ?? new Date().toISOString();
   const tablero = armarTablero(hoy ?? hoyVacio(ahora), censo ?? censoVacio(ahora), [], new Map());
   return {
+    huellaEnVivo,
     servicio,
     generadoEn: ahora,
     tablero: { ...tablero, entregas: entregas ?? [] },

@@ -300,23 +300,13 @@ test("pase del teléfono: la zona de acciones y la tarjeta no se remontan al hid
     }).observe(document, { childList: true, subtree: true });
   });
   const page = await entrar(ctx, e.j);
-  // El canal en vivo del pase quedó suscrito (la respuesta «ok» de Realtime a su tema): los
-  // avisos de abajo se mandan cuando la pantalla ya escucha.
-  const suscrito = new Promise<void>((listo) =>
-    page.on("websocket", (ws) =>
-      ws.on("framereceived", ({ payload }) => {
-        const t = String(payload);
-        if (t.includes("phx_reply") && t.includes("en-vivo:") && t.includes('"status":"ok"'))
-          listo();
-      }),
-    ),
-  );
+  // No se espera a que el canal en vivo quede suscrito (q2): lo que llegue antes (la Rx de abajo,
+  // subida justo al hidratar) lo trae la comparación de la huella al suscribirse.
   await page.goto(`/hoy/pase?paciente=${e.estanciaId}&filtro=todos`);
   const pase = page.locator("[data-pase-telefono]");
   const boton = pase.locator("[data-dar-de-alta]");
   const tarjeta = pase.locator("[data-tarjeta-pase][data-actual]");
   await esperarHidratacion(boton);
-  await suscrito;
   const mismos = async (cuando: string) => {
     for (const [nombre, l, clave] of [
       ["«Dar de alta»", boton, "boton"],

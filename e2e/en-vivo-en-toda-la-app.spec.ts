@@ -499,3 +499,116 @@ test("sin canal: el aviso flota sin empujar nada y el censo se pone al día con 
   expect(await sinRecargar(page)).toBe(true);
   expect(errores).toEqual([]);
 });
+
+// ── q2 · Lo que cambia antes de que el canal quede suscrito ────────────────────
+// Antes, lo que otra persona cambiaba entre que el servidor pintaba la pantalla y que el canal
+// quedaba suscrito no llegaba nunca (hasta otro cambio o recargar). Aquí se RETIENE la suscripción
+// del navegador que mira (lo de su tema `en-vivo:`, empezando por el `phx_join`, no sale hacia
+// Realtime) mientras la otra persona hace el cambio; con el cambio ya en la base, se suelta y la
+// pantalla debe enseñarlo sola, sin recargar y sin ningún otro cambio. No depende de tiempos: la
+// retención dura lo que tarde el cambio y el orden lo fijan esperas por condición.
+
+/** Retiene la suscripción en vivo del contexto hasta `soltar()`. */
+async function retenerSuscripcion(ctx: BrowserContext) {
+  let retener = true;
+  const retenidos: (() => void)[] = [];
+  let uniones = 0;
+  const esperando: { n: number; listo: () => void }[] = [];
+  await ctx.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+    const servidor = ws.connectToServer();
+    ws.onMessage((m) => {
+      // Todo lo del tema en vivo (unirse, el token del tema) espera; lo demás (latidos) sigue.
+      if (retener && typeof m === "string" && m.includes("en-vivo:")) {
+        retenidos.push(() => {
+          try {
+            servidor.send(m);
+          } catch {
+            // El socket de una página que ya se fue: nada que mandar.
+          }
+        });
+        if (m.includes("phx_join")) {
+          uniones++;
+          for (const x of esperando.splice(0)) if (uniones >= x.n) x.listo();
+        }
+        return;
+      }
+      servidor.send(m);
+    });
+    servidor.onMessage((m) => ws.send(m));
+  });
+  return {
+    /** Promesa de la SIGUIENTE petición de unirse al tema (pídela antes de abrir la pantalla). */
+    siguienteUnion(): Promise<void> {
+      const n = uniones + 1;
+      return new Promise((listo) => esperando.push({ n, listo }));
+    },
+    soltar() {
+      retener = false;
+      for (const enviar of retenidos.splice(0)) enviar();
+    },
+  };
+}
+
+/** La otra persona deja listo «Agregar pendiente» en la ficha, para que el cambio sea un toque. */
+async function prepararPendiente(page: Page, nombre: string, texto: string) {
+  const ficha = await abrirFicha(page, nombre);
+  await ficha.getByRole("button", { name: "Agregar pendiente", exact: true }).click();
+  const dialogo = page.getByRole("dialog", { name: "Agregar pendiente" });
+  await dialogo.getByRole("textbox", { name: "Pendiente" }).fill(texto);
+  return async () => {
+    await dialogo.getByRole("button", { name: "Agregar", exact: true }).click();
+    await expect(dialogo).toBeHidden({ timeout: 15_000 });
+  };
+}
+
+for (const pantalla of ["censo", "ficha", "pase"] as const) {
+  test(`${pantalla}: lo que otra persona cambia antes de quedar suscrito aparece al suscribirse, sin recargar`, async ({
+    browser,
+  }) => {
+    const e = await escenario();
+    const [, b] = e.pacientes;
+    const texto = `Cambio antes de suscribir ${pantalla}`;
+    // La otra persona, lista para agregar el pendiente con un toque.
+    const otra = await entrarPersona(browser, e.j, e.otra);
+    const agregar = await prepararPendiente(otra, b.nombre, texto);
+
+    // Quien mira entra con la suscripción retenida y se pinta la pantalla (con su huella).
+    const ctx = await contexto(browser);
+    const retenida = await retenerSuscripcion(ctx);
+    const page = await ctx.newPage();
+    const errores = sinErrores(page);
+    await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.residente)}`);
+    await expect(page).toHaveURL(/\/(hoy|inicio)$/, { timeout: 20_000 });
+    const union = retenida.siguienteUnion();
+    let dondeSeVe: Locator;
+    if (pantalla === "pase") {
+      await page.goto(`/hoy/pase?paciente=${b.estanciaId}&filtro=todos`);
+      dondeSeVe = page.locator(`[data-tarjeta-pase="${b.estanciaId}"]:visible`).first();
+      await esperarHidratacion(dondeSeVe);
+    } else if (pantalla === "ficha") {
+      dondeSeVe = await abrirFicha(page, b.nombre);
+    } else {
+      await page.goto("/censo");
+      await sinAviso(page);
+      dondeSeVe = tablaCenso(page);
+      await esperarHidratacion(dondeSeVe.locator("tr[data-clave]").first());
+    }
+    await expect(dondeSeVe).toContainText(b.nombre);
+    await expect(dondeSeVe).not.toContainText(texto);
+    await marcar(page);
+    // La pantalla ya pidió unirse al tema en vivo y está retenida: aún no oye nada.
+    await union;
+
+    // El cambio, con la suscripción retenida: su aviso no le llega a quien mira.
+    await agregar();
+    await enLaBase(e, texto);
+
+    // Se suelta: al quedar suscrita, la pantalla compara la huella con que se pintó con la de
+    // ahora y se pone al día sola, una vez. Sin recargar y sin ningún otro cambio.
+    retenida.soltar();
+    await expect(dondeSeVe).toContainText(texto, EN_VIVO);
+    expect(await sinRecargar(page)).toBe(true);
+    expect(errores).toEqual([]);
+    await ctx.close();
+  });
+}

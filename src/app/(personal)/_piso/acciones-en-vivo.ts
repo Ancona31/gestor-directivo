@@ -1,5 +1,6 @@
 "use server";
 
+import { leerHuellaEnVivo } from "@/lib/datos/en-vivo";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type { CanalEnVivo } from "@/lib/en-vivo/tipos";
 
@@ -10,8 +11,9 @@ import type { CanalEnVivo } from "@/lib/en-vivo/tipos";
  *    `app.en_vivo_canal()`, 0590) y el token de la sesión de quien mira, para que el canal se
  *    autorice con SU sesión (RLS de realtime.messages). Es el mismo token que ya vive en sus
  *    cookies; la clave de servicio nunca sale de `privilegiado/`.
- *  - `versionEnVivoAccion`: la huella barata del servicio para el sondeo de respaldo, cuando el
- *    canal no está conectado. Si cambia, la pantalla pide datos frescos.
+ *  - `versionEnVivoAccion`: la huella barata del servicio (`app.en_vivo_version()`). La pantalla
+ *    la compara con la huella con que se pintó al quedar suscrito el canal, al volver a la pestaña
+ *    y, sin canal, en el sondeo de respaldo (q2). Si cambió, pide datos frescos una vez.
  *
  * Ninguna marca actividad ni escribe nada. Sin sesión: null.
  */
@@ -32,9 +34,7 @@ export async function canalEnVivoAccion(): Promise<CanalEnVivo | null> {
 
 export async function versionEnVivoAccion(): Promise<string | null> {
   try {
-    const cliente = await clienteServidor();
-    const { data, error } = await cliente.schema("app").rpc("en_vivo_version");
-    return error || typeof data !== "string" ? null : data;
+    return await leerHuellaEnVivo(await clienteServidor());
   } catch {
     return null;
   }
