@@ -282,3 +282,16 @@ Pendiente:
 - Intermitentes con carga, ajenas: `impresion-fiable:514`, `modo-pendientes:214`, `pase-de-visita:185`.
 - iPad vertical (820 px): «Visto ›» de la tarjeta del pase se recorta a la derecha (n2 lo vio, sin comparar contra antes).
 - Decisiones menores de los reportes m1 y n2 sin objeción de Ángel.
+
+## Estado al 9 dic (madrugada): en vivo al suscribir e histórico de laboratorios en staging
+
+En staging: **PR 68** y **PR 69** (versión `479587f`, migraciones hasta la **0710**; siguiente libre de Piso **0711**; no existen 0702–0709).
+
+- **q2 (`0701`)** — la pantalla recuerda la huella con que se pintó y, al quedar suscrita, reconectar, volver a la pestaña o en el sondeo de respaldo, se pone al día una sola vez (`src/lib/en-vivo/al-dia.ts`). Huella sin huecos: conteo y suma de versiones por tabla, incluidos los archivos listos. Cierra el defecto que dejó anotado o1. Arregladas `modo-pendientes:214` e `impresion-fiable:514`.
+- **r3 (`0710`)** — histórico de laboratorios por internamiento (gráfica, tabla e impresión) desde la ficha y la tarjeta del pase; INR, TTPa, creatinina, PCR y procalcitonina con renglón propio; Jefatura → Servicio → «Rangos de laboratorio» (rangos, cortes, unidad de la PCR y los 5 laboratorios del pase). Decisiones de Ángel en `docs/especificacion/origen/historico-de-laboratorios.md`.
+- Prueba `historial-de-censos:147`: acepta «Tomado tarde, el <día> a las…» cuando corre pasada la medianoche de Mérida.
+
+Pendiente:
+
+- Intermitente sin causa confirmada: `pase-de-visita:185` / `:327` (Esc durante un refresco en vivo a veces vuelve al pase); `tarjeta-del-pase:504` falló una vez con carga.
+- Decisiones del reporte r3 sin confirmar por Ángel (creatinina con un solo rango; extremos del rango cuentan como normales; los 5 del pase solo cambian la tarjeta; PCR vieja sin unidad va solo a la tabla).

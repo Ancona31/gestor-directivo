@@ -464,9 +464,11 @@ export function EmbudoProtocolo({
                   ? null
                   : labsDef[k].fuera(v)
                     ? { fuera: true, texto: labsDef[k].nota(v) }
-                    : k === "plaquetas"
-                      ? { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` }
-                      : null
+                    : labsDef[k].alerta?.(v)
+                      ? { fuera: false, alerta: true, texto: labsDef[k].alerta!(v)! }
+                      : k === "plaquetas"
+                        ? { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` }
+                        : null
               }
               ingresoEn={paciente.ingresoEn}
               alTerminar={terminarBateria}
@@ -690,7 +692,13 @@ export function EmbudoProtocolo({
                               ? `${antes.fecha} · ya estaba`
                               : undefined
                         }
-                        tono={v !== null && L.fuera(v) ? "rojo" : undefined}
+                        tono={
+                          v !== null && L.fuera(v)
+                            ? "rojo"
+                            : v !== null && L.alerta?.(v)
+                              ? "amarillo"
+                              : undefined
+                        }
                         etiqueta={v === null ? "pendiente" : null}
                         disabled={!falta.labs.includes(k)}
                         onClick={

@@ -61,8 +61,12 @@ export function ResultadoEnRenglon({
           <span key={i}>
             {i > 0 ? <span className="text-texto-secundario"> · </span> : null}
             <span
-              className={clases(p.rojo && "font-semibold text-rojo-texto")}
+              className={clases(
+                p.rojo && "font-semibold text-rojo-texto",
+                p.alerta && "font-semibold text-amarillo-texto",
+              )}
               data-fuera={p.rojo ? "" : undefined}
+              data-alerta={p.alerta ? "" : undefined}
             >
               {p.texto}
             </span>
@@ -127,7 +131,14 @@ export function LineaResultado({
       {partes.map((p, i) => (
         <span key={i}>
           {i > 0 ? <span className="text-texto-secundario"> · </span> : null}
-          <span className={clases(p.rojo && "font-semibold text-rojo-texto")}>{p.texto}</span>
+          <span
+            className={clases(
+              p.rojo && "font-semibold text-rojo-texto",
+              "alerta" in p && p.alerta && "font-semibold text-amarillo-texto",
+            )}
+          >
+            {p.texto}
+          </span>
         </span>
       ))}
     </p>
@@ -183,6 +194,10 @@ export function DetalleResultado({
                     v.fuera && !v.anulado ? (
                       <span className="font-semibold text-rojo-texto" data-fuera="">
                         Fuera de rango
+                      </span>
+                    ) : v.alerta && !v.anulado ? (
+                      <span className="font-semibold text-amarillo-texto" data-alerta="">
+                        Alerta
                       </span>
                     ) : undefined
                   }

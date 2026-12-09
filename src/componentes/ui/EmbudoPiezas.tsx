@@ -674,7 +674,7 @@ export function TarjetaNota({
 }
 
 /**
- * Riesgo real (glucosa > 200, TSH > 10, Hb posquirúrgica < 8): el bloque del momento de riesgo
+ * Riesgo real (glucosa > 190, TSH > 10, Hb posquirúrgica < 8): el bloque del momento de riesgo
  * del sistema (`Aviso` llamativo en rojo: aparece UNA vez, sin pulso). No bloquea.
  */
 export function BloqueRiesgo({
@@ -983,7 +983,8 @@ export function FilaResumen({
   clave: string;
   valor: ReactNode;
   detalle?: ReactNode;
-  tono?: "rojo" | "apagado";
+  /** «amarillo»: la glucosa en alerta (0711). */
+  tono?: "rojo" | "amarillo" | "apagado";
   /** Máximo una etiqueta: "pendiente" (neutra) u "obligatorio" (roja, exige acción). */
   etiqueta?: "pendiente" | "obligatorio" | null;
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -1001,6 +1002,7 @@ export function FilaResumen({
         className={clases(
           "min-w-0 flex-1 text-[15px] leading-[19px] font-semibold [overflow-wrap:anywhere]",
           tono === "rojo" && "text-rojo-texto",
+          tono === "amarillo" && "text-amarillo-texto",
           tono === "apagado" && "font-medium text-texto-cuaternario",
         )}
       >

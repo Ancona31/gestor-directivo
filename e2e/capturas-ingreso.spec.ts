@@ -83,7 +83,7 @@ for (const [ancho, alto, etiqueta] of [
       await boton(page, /Derecho/).click();
       await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
       if (completo) await foto(page, n("04-urg-cama"));
-      // Glucosa > 200: bloque rojo una vez (camino largo: protocolo y laboratorios)
+      // Glucosa > 190: bloque rojo una vez (camino largo: protocolo y laboratorios)
       await boton(page, /^Espera cama en urgencias/).click();
       await boton(page, /^Acaba de llegar/).click();
       await boton(page, /Diabetes/).click();

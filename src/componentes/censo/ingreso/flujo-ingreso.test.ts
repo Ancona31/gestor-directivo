@@ -182,7 +182,7 @@ describe("previsión y plan", () => {
     expect(estadoPrevisto(d).titulo).toBe("Entrará como: En evolución · manejo médico");
     expect(pendientesPrevistos(d)).toEqual([]);
   });
-  it("glucosa > 200 pone el semáforo en rojo; TSH entre 4.5 y 10 solo amarillo", () => {
+  it("glucosa > 190 pone el semáforo en rojo; TSH entre 4.5 y 10 solo amarillo", () => {
     const d = base("urgencias", {
       preq: "si",
       cronicas: ["diabetes"],

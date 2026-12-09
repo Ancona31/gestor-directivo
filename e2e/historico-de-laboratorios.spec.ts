@@ -21,7 +21,7 @@ import {
  * Supabase local, con datos ficticios. Las tomas son relativas a «ahora» (nada depende de la hora):
  *   - el renglón «Histórico de laboratorios · N tomas» de la ficha y los mosaicos abren la hoja;
  *   - la gráfica: banda normal, punto fuera (forma y color), lectura al tocar, «capturado como
- *     otro» y la PCR convertida; Hb 9.5 roja y 10.5 no; glucosa 150 dentro y 190 fuera;
+ *     otro» y la PCR convertida; Hb 9.5 roja y 10.5 no; glucosa 150 y 132 en alerta (amarilla) y 195 en rojo (s1, 9 dic);
  *   - la tabla: anulado tachado, corregido marcado; la impresión carta horizontal;
  *   - la batería captura INR, creatinina, PCR… como renglones numéricos, sin toques de más;
  *   - en el pase, tocar un laboratorio abre la hoja sin salir del pase;
@@ -104,7 +104,7 @@ async function escenario(): Promise<Escenario> {
     { hb: 9.5, tp_seg: 12.4, plaquetas: 182000, glucosa: 150, creatinina: 1.1, pcr: 12 },
     [{ nombre: "Ferritina", valor: "250", unidad: "ng/mL" }],
   );
-  await bateria(48, { hb: 10.5, glucosa: 190, inr: 1.05, creatinina: 1.4, pcr: 4.2 });
+  await bateria(48, { hb: 10.5, glucosa: 195, inr: 1.05, creatinina: 1.4, pcr: 4.2 });
   await bateria(20, { hb: 11.2, tp_seg: 12.9, plaquetas: 205000, glucosa: 132 });
   const { data: ferr } = await bd()
     .from("laboratorios_personalizados")
@@ -228,6 +228,13 @@ async function verTabla(page: Page) {
   await expect(hoja(page).getByRole("radio", { name: "Tabla" })).toBeChecked();
 }
 
+/** Niveles (normal, alerta, rojo) de los puntos de la gráfica visible, en orden de tiempo. */
+async function niveles(page: Page) {
+  return hoja(page)
+    .locator("[data-punto]")
+    .evaluateAll((xs) => xs.map((x) => x.getAttribute("data-nivel")));
+}
+
 /** Estados de los puntos de la gráfica visible, en orden de tiempo. */
 async function estados(page: Page) {
   return hoja(page)
@@ -268,11 +275,14 @@ for (const ancho of [390, 1440] as const) {
     await expect(hoja(page).locator("[data-lectura]")).toContainText(/abajo|bajo|Anemia/i);
     await captura(page, `02-grafica-hb-${ancho}`);
 
-    // Glucosa: 150 dentro (100–180), 190 fuera arriba.
+    // Glucosa (tres bandas, s1): 150 y 132 arriba del normal (60–125) pero en alerta, amarilla;
+    // 195 pasa el corte de no operable (190) y va en rojo.
     await elegir(page, "glucosa");
-    expect(await estados(page)).toEqual(["dentro", "arriba", "dentro"]);
+    expect(await estados(page)).toEqual(["arriba", "arriba", "arriba"]);
+    expect(await niveles(page)).toEqual(["alerta", "rojo", "alerta"]);
+    await expect(hoja(page).locator("[data-banda-alerta]")).toHaveCount(1);
     await punto(page, 1).click();
-    await expect(hoja(page).locator("[data-lectura]")).toContainText("190");
+    await expect(hoja(page).locator("[data-lectura]")).toContainText("195");
     await expect(hoja(page).locator("[data-lectura]")).toContainText("150"); // el anterior
 
     // PCR: el «otro» viejo (2.1 mg/dL) se reconoce, se convierte a 21 mg/L y lo dice.
@@ -292,7 +302,9 @@ for (const ancho of [390, 1440] as const) {
     await expect(tabla.locator("[data-anulado]")).toContainText("19");
     await expect(tabla.locator("[data-corregido]")).toHaveCount(1);
     await expect(tabla.locator('[data-fila="hb"] [data-fuera="abajo"]')).toHaveCount(1);
-    await expect(tabla.locator('[data-fila="glucosa"] [data-fuera="arriba"]')).toHaveCount(1);
+    await expect(tabla.locator('[data-fila="glucosa"] [data-fuera="arriba"]')).toHaveCount(3);
+    await expect(tabla.locator('[data-fila="glucosa"] [data-nivel="alerta"]')).toHaveCount(2);
+    await expect(tabla.locator('[data-fila="glucosa"] [data-nivel="rojo"]')).toHaveCount(1);
     await expect(tabla.locator("[data-fila]").filter({ hasText: "Ferritina" })).toHaveCount(1);
     const fechas = await tabla
       .locator("[data-columna-toma]")
@@ -331,6 +343,7 @@ for (const ancho of [390, 1440] as const) {
 
     // Un mosaico abre la hoja en su laboratorio.
     const mosaico = f.locator('[data-mosaico-lab="glucosa"]');
+    await expect(mosaico).toHaveAttribute("data-nivel", "amarillo"); // la última, 132: alerta
     await mosaico.click();
     await expect(hoja(page).locator('[data-chip="glucosa"]')).toHaveAttribute(
       "aria-checked",
@@ -388,6 +401,9 @@ test("pase: tocar un laboratorio abre su gráfica sin salir del pase", async ({ 
     // La última creatinina (1.4) está fuera de 0.7–1.3 y subió desde 1.1: ▴.
     await expect(t.locator('[data-lab="creatinina"]')).toHaveAttribute("data-fuera", /.*/);
     await expect(t.locator('[data-lab="creatinina"]')).toHaveAttribute("data-tendencia", "sube");
+    // La glucosa (132) va en alerta, amarilla, no en rojo.
+    await expect(t.locator('[data-lab="glucosa"]')).toHaveAttribute("data-alerta", "");
+    await expect(t.locator('[data-lab="glucosa"]')).not.toHaveAttribute("data-fuera", /.*/);
     await captura(page, `07-pase-${ancho}`);
     const hb = t.locator('[data-lab="hb"]');
     await esperarHidratacion(hb);
@@ -412,19 +428,24 @@ test("jefatura: unidad de la PCR, un rango y los 5 del pase cambian lo que se ve
   await jefe.goto("/jefatura/servicio");
   const rangos = jefe.locator("[data-rangos-laboratorio]");
   await expect(rangos).toBeVisible({ timeout: 20_000 });
-  await expect(rangos).toContainText("100–180");
+  await expect(rangos).toContainText("60–125");
   await rangos.evaluate((x) => x.scrollIntoView({ block: "start" }));
   await captura(jefe, "09-jefatura-rangos-1440");
 
-  // Glucosa: normal hasta 200 (así 190 queda dentro).
+  // Glucosa: normal hasta 160 (así 150 y 132 dejan de ser alerta). No puede pasar del corte de
+  // no operable (190): el editor lo dice y no guarda.
   const glu = rangos.getByRole("button", { name: /^Glucosa: normal/ });
   await esperarHidratacion(glu);
   await glu.click();
   const editor = jefe.getByRole("dialog", { name: "Glucosa: rango normal" });
   await editor.getByLabel("Máximo").fill("200");
   await editor.getByRole("button", { name: "Guardar" }).click();
+  await expect(editor).toContainText("debajo del corte de no operable");
+  await editor.getByLabel("Máximo").fill("160");
+  await editor.getByRole("button", { name: "Guardar" }).click();
   await expect(editor).toBeHidden();
-  await expect(glu).toHaveAccessibleName(/100–200/);
+  await expect(glu).toHaveAccessibleName(/60–160/);
+  await expect(glu).toHaveAccessibleName(/alerta hasta 190/);
 
   // PCR en mg/dL: su rango de fábrica pasa a < 0.5.
   await rangos.getByRole("button", { name: /^mg\/dL/ }).click();
@@ -444,7 +465,7 @@ test("jefatura: unidad de la PCR, un rango y los 5 del pase cambian lo que se ve
   await rangos.getByRole("button", { name: /^mg\/dL/ }).scrollIntoViewIfNeeded();
   await captura(jefe, "10-jefatura-cambiada-1440");
 
-  // El residente lo ve: 190 ya no es rojo, la PCR en mg/dL, y la PCR en la tarjeta del pase.
+  // El residente lo ve: 150 y 132 ya no son alerta (195 sigue en rojo), la PCR en mg/dL, y la PCR en la tarjeta del pase.
   const ctx = await contexto(browser, 390, { tactil: true });
   const page = await entrarResidente(ctx, e.j);
   await page.goto(`/hoy/pase?paciente=${e.estanciaId}&filtro=todos`);
@@ -459,13 +480,14 @@ test("jefatura: unidad de la PCR, un rango y los 5 del pase cambian lo que se ve
   await expect(hoja(page).locator("[data-ultimo]")).toContainText("mg/dL");
   await expect(hoja(page).locator("[data-pcr-convertida]")).toContainText("mg/L");
   await elegir(page, "glucosa");
-  expect(await estados(page)).toEqual(["dentro", "dentro", "dentro"]);
+  expect(await estados(page)).toEqual(["dentro", "arriba", "dentro"]);
+  expect(await niveles(page)).toEqual(["normal", "rojo", "normal"]);
   await ctx.close();
 
   // «Restaurar valores de fábrica» lo devuelve todo; lo capturado no cambió.
   await rangos.getByRole("button", { name: "Restaurar valores de fábrica" }).click();
   await jefe.getByRole("button", { name: "Restaurar", exact: true }).click();
-  await expect(rangos).toContainText("100–180");
+  await expect(rangos).toContainText("60–125");
   // Los 5 del pase son aparte: tienen su propio «Volver a los de fábrica».
   await expect(rangos.getByRole("button", { name: /^Lugar 5: Proteína C reactiva/ })).toBeVisible();
   expect(psql(`select app.config_labs('${e.j.servicioId}') ->> 'pcr_unidad'`)).toBe("mg/L");
@@ -476,7 +498,7 @@ test("jefatura: unidad de la PCR, un rango y los 5 del pase cambian lo que se ve
     .select("glucosa")
     .eq("estancia_id", e.estanciaId)
     .not("glucosa", "is", null);
-  expect((glus ?? []).map((x) => x.glucosa).sort()).toEqual([132, 150, 190]);
+  expect((glus ?? []).map((x) => x.glucosa).sort()).toEqual([132, 150, 195]);
   await ctxJ.close();
 });
 

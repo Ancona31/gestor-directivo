@@ -50,6 +50,9 @@ import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { EditarLab } from "./LabsPersonalizados";
 import {
   estadoValor,
+  formatoValor,
+  limitesGlucosaDe,
+  nivelValor,
   textoEstado,
   textoRango,
   unidadDe,
@@ -612,7 +615,17 @@ export function CapturarLabs({
             ampliados={RENGLONES_AMPLIADOS}
             unidades={{ pcr: unidadDe("pcr", cfg) }}
             juzgar={(k, v) => {
-              // Solo los opcionales: fuera del rango del servicio, en rojo y con su rango.
+              // La glucosa en tres bandas (0711): rojo o amarillo, con sus límites.
+              if (k === "glucosa") {
+                const nivel = nivelValor("glucosa", v, cfg);
+                if (nivel === "normal") return null;
+                return {
+                  fuera: nivel === "rojo",
+                  alerta: nivel === "alerta",
+                  texto: `${textoEstado("glucosa", v, cfg)} · normal ${textoRango("glucosa", cfg)}, alerta hasta ${formatoValor("glucosa", limitesGlucosaDe(cfg).noOperable, cfg)}`,
+                };
+              }
+              // Los opcionales: fuera del rango del servicio, en rojo y con su rango.
               if (!(RENGLONES_AMPLIADOS as readonly string[]).includes(k)) return null;
               const c = k as ClaveParametro;
               return estadoValor(c, v, cfg) === 0

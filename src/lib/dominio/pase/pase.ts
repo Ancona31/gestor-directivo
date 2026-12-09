@@ -7,6 +7,7 @@
  */
 import {
   CATEGORIAS_ESCRITAS,
+  CONFIG_CENSO_FABRICA,
   EMBUDO_DE_PENDIENTE,
   ETIQUETA_DECISION,
   ETIQUETA_PENDIENTE,
@@ -33,6 +34,7 @@ import {
   PASE_FABRICA,
   estadoValor,
   formatoValor,
+  limitesGlucosaDe,
   tendencia,
   ultimoLab,
   type ClaveParametro,
@@ -505,7 +507,10 @@ export interface LabClave {
   etiqueta: string;
   /** «13.1», «236k», «—» sin valor. */
   valor: string;
+  /** Rojo. */
   fuera: boolean;
+  /** Amarillo: la glucosa en alerta (0711: arriba del normal, sin pasar del corte de no operable). */
+  alerta: boolean;
   falta: boolean;
   /** Respecto a la toma anterior (flecha gris ▴ ▾); null con una sola toma. */
   tendencia: Tendencia | null;
@@ -519,15 +524,26 @@ function valorLab(clave: ClaveParametro, v: number, cfg: ConfigLabs): string {
 
 /**
  * Los laboratorios de la tarjeta, en el orden que eligió el jefe. Hb, TP, plaquetas, glucosa y TSH
- * salen del valor vigente (el del semáforo) y se ponen en rojo con los cortes de siempre (Hb baja,
- * TP prolongado, plaquetas bajas, glucosa no operable, TSH); los de 0710, con el rango normal del
+ * salen del valor vigente (el del semáforo) y se pintan con las mismas alertas del censo y la ficha
+ * (`alertasLaboratorio`) con los cortes del servicio (Hb baja, TP prolongado, plaquetas bajas, TSH y
+ * la glucosa en tres bandas de 0711: rojo o amarillo); los de 0710, con el rango normal del
  * servicio. La flecha de tendencia sale de app.labs_ultimos.
  */
 export function labsClave(
   p: Pick<PacientePase, "labs" | "labs_ultimos">,
   cfg: ConfigLabs = CONFIG_LABS_FABRICA,
 ): LabClave[] {
-  const alertas = new Set(alertasLaboratorio(p.labs ?? {}).map((a) => a.estudio));
+  const g = limitesGlucosaDe(cfg);
+  const niveles = new Map<EstudioLab, "rojo" | "amarillo">();
+  for (const a of alertasLaboratorio(p.labs ?? {}, {
+    ...CONFIG_CENSO_FABRICA,
+    ...cfg.cortes,
+    glucosa_normal_min: g.min,
+    glucosa_normal_max: g.max,
+  })) {
+    if (a.nivel === "amarillo" && niveles.has(a.estudio)) continue;
+    niveles.set(a.estudio, a.nivel === "amarillo" ? "amarillo" : "rojo");
+  }
   return cfg.pase.map((clave) => {
     const u = ultimoLab(p.labs_ultimos, clave, cfg);
     const t = u ? tendencia(u.valor, u.anterior) : null;
@@ -538,7 +554,9 @@ export function labsClave(
         clave,
         etiqueta: LAB[k].etiqueta,
         valor: m ? valorLab(clave, m.valor, cfg) : "—",
-        fuera: !!m && alertas.has(k),
+        fuera: !!m && (k === "glucosa" ? niveles.get(k) === "rojo" : niveles.has(k)),
+        // Solo la glucosa tiene amarillo propio (0711); el resto sigue en rojo como antes.
+        alerta: !!m && k === "glucosa" && niveles.get(k) === "amarillo",
         falta: !m,
         tendencia: m ? t : null,
       };
@@ -548,6 +566,7 @@ export function labsClave(
       etiqueta: PARAMETROS[clave].corto,
       valor: u ? valorLab(clave, u.valor, cfg) : "—",
       fuera: !!u && estadoValor(clave, u.valor, cfg) !== 0,
+      alerta: false,
       falta: !u,
       tendencia: t,
     };

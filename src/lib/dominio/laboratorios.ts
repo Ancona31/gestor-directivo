@@ -16,7 +16,7 @@ export const CORTES_LAB: Record<ClaveLab, Corte | null> = {
   hb: { menorQue: 10 }, // g/dL
   tp: { mayorQue: 15 }, // segundos; un TP bajo no es problema
   plaquetas: { menorQue: 150_000 }, // /µL
-  glucosa: { mayorQue: 200 }, // mg/dL
+  glucosa: { menorQue: 60, mayorQue: 190 }, // mg/dL: hipoglucemia y descontrol (0711)
   tsh: null, // pendiente de definir con Ángel
 };
 

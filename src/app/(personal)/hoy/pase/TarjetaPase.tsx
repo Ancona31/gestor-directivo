@@ -372,12 +372,13 @@ export function TarjetaPase({
             tabIndex={actual ? 0 : -1}
             data-lab={l.clave}
             data-fuera={l.fuera ? "" : undefined}
+            data-alerta={l.alerta ? "" : undefined}
             data-tendencia={l.tendencia ?? undefined}
             onClick={() => setHistorico(l.clave)}
-            aria-label={`${l.etiqueta} ${l.falta ? "sin dato" : l.valor}${l.fuera ? ", fuera del normal" : ""}${l.tendencia ? `, ${l.tendencia === "igual" ? "igual que" : l.tendencia} respecto a la toma anterior` : ""}. Ver su gráfica`}
+            aria-label={`${l.etiqueta} ${l.falta ? "sin dato" : l.valor}${l.fuera ? ", fuera del normal" : l.alerta ? ", en alerta" : ""}${l.tendencia ? `, ${l.tendencia === "igual" ? "igual que" : l.tendencia} respecto a la toma anterior` : ""}. Ver su gráfica`}
             className={clases(
               "boton-resorte relative min-w-0 rounded-[9px] px-0.5 py-1 text-center",
-              l.fuera ? "bg-rojo-suave" : "bg-superficie-hundida",
+              l.fuera ? "bg-rojo-suave" : l.alerta ? "bg-amarillo-suave" : "bg-superficie-hundida",
             )}
           >
             <small className="block text-leyenda-2 font-semibold text-texto-terciario">
@@ -386,7 +387,13 @@ export function TarjetaPase({
             <b
               className={clases(
                 "block font-[family-name:var(--font-redondeada)] text-subencabezado font-bold tabular-nums",
-                l.fuera ? "text-rojo-texto" : l.falta ? "text-texto-terciario" : "text-texto",
+                l.fuera
+                  ? "text-rojo-texto"
+                  : l.alerta
+                    ? "text-amarillo-texto"
+                    : l.falta
+                      ? "text-texto-terciario"
+                      : "text-texto",
               )}
             >
               {l.valor}

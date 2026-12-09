@@ -13,11 +13,13 @@ describe("cortes de laboratorio", () => {
     expect(fueraDeCorte("tp", 9)).toBe(false);
   });
 
-  it("plaquetas menores de 150,000 y glucosa mayor de 200", () => {
+  it("plaquetas menores de 150,000; glucosa en rojo menor de 60 o mayor de 190 (0711)", () => {
     expect(fueraDeCorte("plaquetas", 149_999)).toBe(true);
     expect(fueraDeCorte("plaquetas", 150_000)).toBe(false);
-    expect(fueraDeCorte("glucosa", 201)).toBe(true);
-    expect(fueraDeCorte("glucosa", 200)).toBe(false);
+    expect(fueraDeCorte("glucosa", 191)).toBe(true);
+    expect(fueraDeCorte("glucosa", 190)).toBe(false);
+    expect(fueraDeCorte("glucosa", 60)).toBe(false);
+    expect(fueraDeCorte("glucosa", 59)).toBe(true);
   });
 
   it("TSH sin corte definido nunca se marca", () => {

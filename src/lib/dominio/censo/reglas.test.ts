@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONFIG_CENSO_FABRICA } from "./config";
+import { CONFIG_CENSO_FABRICA, normalizarConfig } from "./config";
 import {
   alertaTiempoEnEstado,
   alertasLaboratorio,
@@ -73,7 +73,7 @@ describe("alertas de laboratorio", () => {
     expect(alertasLaboratorio({ hb: { valor: 8, contexto: "posquirurgico" } })).toHaveLength(1);
     expect(alertasLaboratorio({ hb: { valor: 7, contexto: "prequirurgico" } })).toHaveLength(1);
   });
-  it("TP > 15, plaquetas < 150,000, glucosa > 200; TSH > 10 rojo", () => {
+  it("TP > 15, plaquetas < 150,000, glucosa > 190; TSH > 10 rojo", () => {
     expect(
       alertasLaboratorio({
         tp: { valor: 16 },
@@ -86,13 +86,41 @@ describe("alertas de laboratorio", () => {
       alertasLaboratorio({
         tp: { valor: 15 },
         plaquetas: { valor: 150_000 },
-        glucosa: { valor: 200 },
+        glucosa: { valor: 125 },
       }),
     ).toEqual([]);
     expect(labEnRojo("tsh", 99)).toBe(true);
     expect(labEnRojo("tsh", 10)).toBe(false);
     expect(labEnRojo("hb", 9.9)).toBe(true);
     expect(labEnRojo("tp", 9)).toBe(false);
+  });
+  it("glucosa en tres bandas (Ángel, 9 dic): bordes 59, 60, 125, 126, 190, 191", () => {
+    const glu = (valor: number) =>
+      alertasLaboratorio({ glucosa: { valor } }).map((a) => [a.clave, a.nivel, a.texto]);
+    expect(glu(59)).toEqual([["hipoglucemia", "rojo", "Glucosa menor de 60: hipoglucemia"]]);
+    expect(glu(60)).toEqual([]);
+    expect(glu(86)).toEqual([]);
+    expect(glu(125)).toEqual([]);
+    expect(glu(126)).toEqual([["glucosa_alerta", "amarillo", "Glucosa mayor de 125: alerta"]]);
+    expect(glu(190)).toEqual([["glucosa_alerta", "amarillo", "Glucosa mayor de 125: alerta"]]);
+    expect(glu(191)).toEqual([
+      ["glucosa_no_operable", "rojo", "Glucosa mayor de 190: descontrol metabólico, no operable"],
+    ]);
+    expect(labEnRojo("glucosa", 59)).toBe(true);
+    expect(labEnRojo("glucosa", 150)).toBe(false);
+    expect(labEnRojo("glucosa", 191)).toBe(true);
+    // Con la configuración del servicio (el jefe la cambia en Rangos de laboratorio).
+    const cfg = normalizarConfig({
+      glucosa_normal_min: 70,
+      glucosa_normal_max: 140,
+      glucosa_no_operable: 250,
+    });
+    expect(alertasLaboratorio({ glucosa: { valor: 69 } }, cfg)[0].clave).toBe("hipoglucemia");
+    expect(alertasLaboratorio({ glucosa: { valor: 140 } }, cfg)).toEqual([]);
+    expect(alertasLaboratorio({ glucosa: { valor: 250 } }, cfg)[0].nivel).toBe("amarillo");
+    expect(alertasLaboratorio({ glucosa: { valor: 251 } }, cfg)[0].clave).toBe(
+      "glucosa_no_operable",
+    );
   });
   it("Hb < 10 al programar: aviso no bloqueante", () => {
     expect(avisoHbAlProgramar(9.8)).toMatch(/menor de 10.*riesgo alto de suspensión/);

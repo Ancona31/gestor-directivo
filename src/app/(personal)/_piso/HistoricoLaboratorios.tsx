@@ -7,8 +7,9 @@
  * Una hoja sobre la ficha o el pase (no se sale de donde se estaba) con dos vistas:
  * - Gráfica: un parámetro a la vez sobre un eje de tiempo real, su rango normal sombreado, los
  *   cortes del servicio punteados, la cirugía como línea vertical, y cada punto fuera del normal
- *   con triángulo (forma y color, no solo color). Tocar un punto dice valor, fecha, estado y el
- *   anterior. Debajo, «Todas de un vistazo» (minigráficas).
+ *   con triángulo (forma y color, no solo color). La glucosa además lleva su banda amarilla de
+ *   alerta (0711: del normal al corte de no operable) y sus puntos ahí son rombos ámbar. Tocar un
+ *   punto dice valor, fecha, estado y el anterior. Debajo, «Todas de un vistazo» (minigráficas).
  * - Tabla: lo más reciente a la izquierda, la primera columna fija con el rango, ↑ ↓ fuera del
  *   normal, ▴ ▾ la tendencia, lo anulado tachado y lo corregido marcado. «Imprimir o PDF»: carta
  *   horizontal (el mismo mecanismo que el censo impreso).
@@ -35,7 +36,9 @@ import {
   estadoValor,
   fechaToma,
   formatoValor,
+  limitesGlucosaDe,
   marcasEje,
+  nivelValor,
   tendencia,
   tendenciaEnFila,
   textoEstado,
@@ -46,6 +49,7 @@ import {
   type Estado,
   type Historico,
   type Medicion,
+  type Nivel,
   type Periodo,
 } from "@/lib/dominio/historico-labs";
 import { leerHistoricoLabsAccion } from "./acciones-adjuntos";
@@ -93,6 +97,31 @@ const estadoDe = (s: Serie, v: number, cfg: ConfigLabs): Estado =>
   s.clave ? estadoValor(s.clave, v, cfg) : 0;
 
 const FLECHA_ESTADO: Record<Estado, string> = { [-1]: "↓", 0: "", 1: "↑" };
+
+/** Rojo, amarillo (solo la glucosa: 0711) o normal. */
+const nivelDe = (s: Serie, v: number, cfg: ConfigLabs): Nivel =>
+  s.clave ? nivelValor(s.clave, v, cfg) : "normal";
+
+/** Texto del valor según su nivel (tokens del sistema: rojo y amarillo). */
+const TEXTO_NIVEL: Record<Nivel, string> = {
+  normal: "text-texto",
+  alerta: "font-semibold text-amarillo-texto",
+  rojo: "font-semibold text-rojo-texto",
+};
+
+/** Color de la marca en la gráfica. */
+const COLOR_NIVEL: Record<Nivel, string> = {
+  normal: "var(--color-acento-solido)",
+  alerta: "var(--color-amarillo-texto)",
+  rojo: "var(--color-rojo)",
+};
+
+/** La banda amarilla de la glucosa: del máximo del normal al corte de no operable. */
+function bandaAlerta(s: Serie, cfg: ConfigLabs): { desde: number; hasta: number } | null {
+  if (s.clave !== "glucosa") return null;
+  const l = limitesGlucosaDe(cfg);
+  return l.noOperable > l.max ? { desde: l.max, hasta: l.noOperable } : null;
+}
 
 export function HistoricoLaboratorios({
   abierto,
@@ -261,6 +290,7 @@ function VistaGrafica({
   const ultimo = actual?.puntos.at(-1) ?? null;
   const previo = actual?.puntos.at(-2) ?? null;
   const e = actual && ultimo ? estadoDe(actual, ultimo.valor, cfg) : 0;
+  const nivel = actual && ultimo ? nivelDe(actual, ultimo.valor, cfg) : "normal";
   const t = ultimo ? tendencia(ultimo.valor, previo?.valor) : null;
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -303,11 +333,19 @@ function VistaGrafica({
       />
       {actual ? (
         <>
-          <div className="flex flex-col gap-0.5 px-1" data-ultimo={actual.id}>
+          <div
+            className="flex flex-col gap-0.5 px-1"
+            data-ultimo={actual.id}
+            data-nivel={ultimo ? nivel : undefined}
+          >
             <p
               className={clases(
                 "text-titulo-2 font-bold tabular-nums",
-                e !== 0 ? "text-rojo-texto" : "text-texto",
+                nivel === "rojo"
+                  ? "text-rojo-texto"
+                  : nivel === "alerta"
+                    ? "text-amarillo-texto"
+                    : "text-texto",
               )}
             >
               {ultimo ? (
@@ -374,6 +412,11 @@ function useAncho<T extends HTMLElement>() {
 const ALTO = 248;
 const M = { izq: 40, der: 14, arriba: 22, abajo: 26 };
 
+/** Rombo: la glucosa en alerta (amarillo); forma además de color. */
+function rombo(x: number, y: number, r = 6): string {
+  return `M${x},${y - r} L${x + r},${y} L${x},${y + r} L${x - r},${y} Z`;
+}
+
 /** Triángulo con la punta hacia donde se salió (▲ arriba del normal, ▼ abajo). */
 function triangulo(x: number, y: number, arriba: boolean, r = 6): string {
   return arriba
@@ -401,6 +444,7 @@ function Grafica({
   });
   const [elegido, setElegido] = useState<number | null>(puntos.length ? puntos.length - 1 : null);
   const rango = serie.clave ? cfg.rangos[serie.clave] : null;
+  const alerta = bandaAlerta(serie, cfg);
   const cortes = serie.clave ? cortesDeParametro(serie.clave, cfg) : [];
   const [y0, y1] = escalaY(
     puntos.map((p) => p.valor),
@@ -476,6 +520,37 @@ function Grafica({
                 </text>
               </g>
             ))}
+            {/* Glucosa: banda amarilla de alerta (del normal al corte de no operable). */}
+            {alerta
+              ? (() => {
+                  const arriba = Y(Math.min(alerta.hasta, y1));
+                  const abajo = Y(Math.max(alerta.desde, y0));
+                  if (abajo - arriba <= 0) return null;
+                  return (
+                    <g data-banda-alerta="">
+                      <rect
+                        x={M.izq}
+                        y={arriba}
+                        width={W - M.izq - M.der}
+                        height={abajo - arriba}
+                        fill="var(--color-amarillo-suave)"
+                        opacity={0.9}
+                      />
+                      {abajo - arriba > 30 ? (
+                        <text
+                          x={W - M.der - 6}
+                          y={abajo - 5}
+                          textAnchor="end"
+                          fontSize={11}
+                          fill="var(--color-amarillo-texto)"
+                        >
+                          Alerta
+                        </text>
+                      ) : null}
+                    </g>
+                  );
+                })()
+              : null}
             {/* Rango normal sombreado. */}
             {rango && serie.clave
               ? (() => {
@@ -598,18 +673,21 @@ function Grafica({
                 strokeLinecap="round"
               />
             ) : null}
-            {/* Los puntos: círculo dentro, triángulo fuera; hueco si vino de un «otro». */}
+            {/* Los puntos: círculo dentro, rombo en alerta (glucosa), triángulo fuera; hueco si
+                vino de un «otro». */}
             {puntos.map((m, i) => {
               const x = X(Date.parse(m.tomadoEn));
               const y = Y(m.valor);
               const e = estadoDe(serie, m.valor, cfg);
-              const color = e !== 0 ? "var(--color-rojo)" : "var(--color-acento-solido)";
+              const nivel = nivelDe(serie, m.valor, cfg);
+              const color = COLOR_NIVEL[nivel];
               const relleno = m.otro ? "var(--color-superficie)" : color;
               return (
                 <g
                   key={`${m.toma}:${i}`}
                   data-punto={i}
                   data-estado={e > 0 ? "arriba" : e < 0 ? "abajo" : "dentro"}
+                  data-nivel={nivel}
                   data-otro={m.otro ? "" : undefined}
                   role="button"
                   tabIndex={-1}
@@ -628,7 +706,7 @@ function Grafica({
                       strokeWidth={1.5}
                     />
                   ) : null}
-                  {e === 0 ? (
+                  {nivel === "normal" ? (
                     <circle
                       cx={x}
                       cy={y}
@@ -636,6 +714,14 @@ function Grafica({
                       fill={relleno}
                       stroke={m.otro ? color : "var(--color-superficie)"}
                       strokeWidth={2}
+                    />
+                  ) : nivel === "alerta" ? (
+                    <path
+                      d={rombo(x, y)}
+                      fill={relleno}
+                      stroke={m.otro ? color : "var(--color-superficie)"}
+                      strokeWidth={2}
+                      strokeLinejoin="round"
                     />
                   ) : (
                     <path
@@ -683,6 +769,7 @@ function Lectura({
 }) {
   const cfg = h.config;
   const e = estadoDe(serie, p.valor, cfg);
+  const nivel = nivelDe(serie, p.valor, cfg);
   const rebasa = serie.clave ? cortesRebasados(serie.clave, p.valor, cfg) : [];
   const v = formatoSerie(serie, p.valor, cfg);
   return (
@@ -699,7 +786,10 @@ function Lectura({
       {serie.clave ? (
         <>
           {" · "}
-          <span className={e !== 0 ? "font-semibold text-rojo-texto" : "text-texto-secundario"}>
+          <span
+            data-lectura-nivel={nivel}
+            className={nivel === "normal" ? "text-texto-secundario" : TEXTO_NIVEL[nivel]}
+          >
             {FLECHA_ESTADO[e]}
             {textoEstado(serie.clave, p.valor, cfg).toLowerCase()}
           </span>{" "}
@@ -753,7 +843,13 @@ function Leyenda({ h, serie }: { h: Historico; serie: Serie }) {
             "Rango normal",
           )
         : null}
+      {bandaAlerta(serie, h.config)
+        ? item(<rect width={16} height={12} rx={2} fill="var(--color-amarillo-suave)" />, "Alerta")
+        : null}
       {item(<circle cx={8} cy={6} r={4.5} fill="var(--color-acento-solido)" />, "Dentro")}
+      {bandaAlerta(serie, h.config)
+        ? item(<path d={rombo(8, 6, 5)} fill="var(--color-amarillo-texto)" />, "En alerta")
+        : null}
       {serie.clave
         ? item(<path d={triangulo(8, 6, true, 5)} fill="var(--color-rojo)" />, "Fuera del normal")
         : null}
@@ -817,8 +913,10 @@ function Mini({
   const ult = s.puntos.at(-1)!;
   const ant = s.puntos.at(-2);
   const e = estadoDe(s, ult.valor, cfg);
+  const nivel = nivelDe(s, ult.valor, cfg);
   const t = tendencia(ult.valor, ant?.valor);
   const rango = s.clave ? cfg.rangos[s.clave] : null;
+  const alerta = bandaAlerta(s, cfg);
   const [y0, y1] = escalaY(
     s.puntos.map((p) => p.valor),
     rango,
@@ -837,7 +935,7 @@ function Mini({
         alElegir(s.id);
         document.querySelector("[data-historico-labs]")?.scrollIntoView({ block: "start" });
       }}
-      aria-label={`${s.nombre} ${formatoSerie(s, ult.valor, cfg)} ${s.unidad}${e ? `, ${e > 0 ? "arriba" : "abajo"} del normal` : ""}. Ver su gráfica`}
+      aria-label={`${s.nombre} ${formatoSerie(s, ult.valor, cfg)} ${s.unidad}${nivel === "alerta" ? ", en alerta" : e ? `, ${e > 0 ? "arriba" : "abajo"} del normal` : ""}. Ver su gráfica`}
       className={clases(
         "boton-resorte esquina-continua flex min-w-0 flex-col gap-1 rounded-[12px] bg-superficie p-2.5 text-left",
         marcado && "shadow-[inset_0_0_0_2px_var(--color-acento-solido)]",
@@ -847,10 +945,8 @@ function Mini({
         {s.clave ? s.nombre : s.nombre}
       </span>
       <span
-        className={clases(
-          "text-cuerpo font-semibold tabular-nums",
-          e !== 0 ? "text-rojo-texto" : "text-texto",
-        )}
+        className={clases("text-cuerpo font-semibold tabular-nums", TEXTO_NIVEL[nivel])}
+        data-mini-nivel={nivel}
       >
         {FLECHA_ESTADO[e]}
         {formatoSerie(s, ult.valor, cfg)}
@@ -866,6 +962,15 @@ function Mini({
         className="h-9 w-full"
         aria-hidden="true"
       >
+        {alerta ? (
+          <rect
+            x={0}
+            width={W}
+            y={Y(Math.min(alerta.hasta, y1))}
+            height={Math.max(0, Y(Math.max(alerta.desde, y0)) - Y(Math.min(alerta.hasta, y1)))}
+            fill="var(--color-amarillo-suave)"
+          />
+        ) : null}
         {rango && (rango.min !== null || rango.max !== null) ? (
           <rect
             x={0}
@@ -893,7 +998,7 @@ function Mini({
           x2={X(Date.parse(ult.tomadoEn))}
           y1={Y(ult.valor)}
           y2={Y(ult.valor)}
-          stroke={e !== 0 ? "var(--color-rojo)" : "var(--color-acento-solido)"}
+          stroke={COLOR_NIVEL[nivel]}
           strokeWidth={6}
           strokeLinecap="round"
           vectorEffect="non-scaling-stroke"
@@ -911,7 +1016,8 @@ function VistaTabla({ h, alImprimir }: { h: Historico; alImprimir: () => void })
     <div className="flex min-w-0 flex-col gap-3">
       <p className="px-1 text-pie text-texto-secundario">
         Lo más reciente a la izquierda; desliza para ver tomas anteriores. ↑ ↓ en rojo: fuera del
-        rango normal. ▴ ▾ en gris: sube o baja respecto a la toma anterior.
+        rango normal; en ámbar, glucosa en alerta. ▴ ▾ en gris: sube o baja respecto a la toma
+        anterior.
       </p>
       <div
         className="esquina-continua max-h-[60dvh] overflow-auto rounded-[14px] bg-superficie"
@@ -977,6 +1083,10 @@ function VistaTabla({ h, alImprimir }: { h: Historico; alImprimir: () => void })
                         cs.map((c, i) => {
                           const e =
                             f.clave && c.valor !== null ? estadoValor(f.clave, c.valor, cfg) : 0;
+                          const nivel: Nivel =
+                            f.clave && c.valor !== null
+                              ? nivelValor(f.clave, c.valor, cfg)
+                              : "normal";
                           if (c.anulado)
                             return (
                               <span
@@ -1005,7 +1115,8 @@ function VistaTabla({ h, alImprimir }: { h: Historico; alImprimir: () => void })
                               ) : null}
                               <span
                                 data-fuera={e !== 0 ? (e > 0 ? "arriba" : "abajo") : undefined}
-                                className={e !== 0 ? "font-semibold text-rojo-texto" : "text-texto"}
+                                data-nivel={nivel !== "normal" ? nivel : undefined}
+                                className={TEXTO_NIVEL[nivel]}
                               >
                                 {FLECHA_ESTADO[e]}
                                 {c.texto}

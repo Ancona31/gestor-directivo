@@ -247,6 +247,8 @@ function juzgarRenglon(
     if (!esRenglonClasico(k)) return null;
     const L = labsDef[k === "hb" ? clave : k];
     if (L.fuera(v)) return { fuera: true, texto: L.nota(v) };
+    const alerta = L.alerta?.(v) ?? null;
+    if (alerta) return { fuera: false, alerta: true, texto: alerta };
     if (k === "plaquetas")
       return { fuera: false, texto: `= ${formatoLab(v * 1000, 0)} plaquetas por µL` };
     return null;
@@ -2950,7 +2952,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   return (
                     <span
                       key={k}
-                      className={`whitespace-nowrap ${typeof v === "number" && L.fuera(v) ? "text-rojo-texto" : typeof v === "number" ? "" : "text-texto-cuaternario"}`}
+                      className={`whitespace-nowrap ${typeof v === "number" && L.fuera(v) ? "text-rojo-texto" : typeof v === "number" && L.alerta?.(v) ? "text-amarillo-texto" : typeof v === "number" ? "" : "text-texto-cuaternario"}`}
                     >
                       {L.corto} {typeof v === "number" ? formatoLab(v, L.decimales) : "—"}
                       {k !== labsDelIngreso(d).at(-1) ? " · " : ""}

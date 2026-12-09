@@ -711,6 +711,11 @@ begin
     ('app.fn_configurar_unidad_pcr(text)', '{authenticated}'),
     ('app.fn_configurar_labs_del_pase(text[])', '{authenticated}'),
     ('app.fn_restaurar_rangos_lab()', '{authenticated}'),
+    -- Glucosa en tres bandas: el normal y el corte del servicio; el ajuste de datos (0711).
+    ('app.glucosa_corte_guardado(jsonb)', '{authenticated,service_role}'),
+    ('app.glucosa_rango_guardado(jsonb)', '{authenticated,service_role}'),
+    ('app.glucosa_normal(uuid)', '{authenticated,service_role}'),
+    ('app.glucosa_de_fabrica_al_dia()', '{}'),
     -- Candado contra el doble trabajo: el rechazo con quién y cuándo (0591).
     ('app.persona_breve(uuid, uuid)', '{}'),
     ('app.hace_cuanto(timestamptz)', '{}'),

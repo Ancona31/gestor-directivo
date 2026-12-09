@@ -13,6 +13,7 @@ import {
   normalizarOrden,
   type ColumnaOrdenable,
 } from "./columnas";
+import type { LimitesGlucosa } from "../glucosa";
 
 /** Presión del pendiente "a cargo de otro servicio" (pendiente de decidir con Ángel). */
 export type PresionActualizacionDiaria = "aviso" | "insistente";
@@ -26,8 +27,18 @@ export interface ConfigCenso {
   tp_prolongado_seg: number;
   /** /µL: plaquetas en rojo por debajo. */
   plaquetas_bajas: number;
-  /** mg/dL: glucosa por arriba = no operable. */
+  /**
+   * mg/dL: glucosa por arriba = rojo, descontrol metabólico y no operable (0711: 190). Es también el
+   * tope de la banda amarilla (`glucosa.ts`).
+   */
   glucosa_no_operable: number;
+  /**
+   * mg/dL: mínimo del normal de la glucosa (debajo, hipoglucemia). De solo lectura: la base lo
+   * resuelve desde el rango de la glucosa del servicio (app.glucosa_normal, 0711).
+   */
+  glucosa_normal_min: number;
+  /** mg/dL: máximo del normal de la glucosa (arriba y hasta `glucosa_no_operable`, alerta). */
+  glucosa_normal_max: number;
   /** Años: por arriba (o con comorbilidad) requiere VPO. La VPA va con todo protocolo (0598). */
   edad_valoracion: number;
   /** ml: sangrado transquirúrgico por arriba sugiere Hb posquirúrgica. */
@@ -129,7 +140,9 @@ export const CONFIG_CENSO_FABRICA: Readonly<ConfigCenso> = Object.freeze({
   hb_transfusion: 8,
   tp_prolongado_seg: 15,
   plaquetas_bajas: 150_000,
-  glucosa_no_operable: 200,
+  glucosa_no_operable: 190,
+  glucosa_normal_min: 60,
+  glucosa_normal_max: 125,
   edad_valoracion: 45,
   sangrado_sugiere_hb_ml: 100,
   estancia_prolongada_dias: 7,
@@ -217,4 +230,15 @@ export function normalizarConfig(entrada: unknown): ConfigCenso {
     }
   }
   return salida as unknown as ConfigCenso;
+}
+
+/** Los límites de la glucosa en tres bandas (0711) desde la configuración del censo. */
+export function limitesGlucosa(
+  cfg: Pick<ConfigCenso, "glucosa_normal_min" | "glucosa_normal_max" | "glucosa_no_operable">,
+): LimitesGlucosa {
+  return {
+    min: cfg.glucosa_normal_min,
+    max: Math.min(cfg.glucosa_normal_max, cfg.glucosa_no_operable),
+    noOperable: cfg.glucosa_no_operable,
+  };
 }

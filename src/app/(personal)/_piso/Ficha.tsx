@@ -2138,6 +2138,7 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
               type="button"
               key={l.clave}
               data-mosaico-lab={l.clave}
+              data-nivel={nivel ?? undefined}
               onClick={() => abrir(l.clave)}
               aria-label={`${l.nombre}${m ? ` ${l.fmt(m.valor)} ${l.unidad}` : ", sin dato"}. Ver su gráfica`}
               className={clases(

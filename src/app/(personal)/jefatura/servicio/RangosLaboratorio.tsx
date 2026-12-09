@@ -52,9 +52,10 @@ const CORTES: { clave: ClaveCorte; titulo: string; de: ClaveParametro; ayuda: st
   },
   {
     clave: "glucosa_no_operable",
-    titulo: "Glucosa no operable",
+    titulo: "Glucosa: descontrol, no operable",
     de: "glucosa",
-    ayuda: "En el censo, de aquí para arriba la glucosa va en rojo.",
+    ayuda:
+      "De aquí para arriba la glucosa va en rojo (descontrol metabólico) y el paciente no es operable. Del máximo de su normal a este valor va en amarillo (alerta), sin bloquear. Es el mismo número para la gráfica y para el censo.",
   },
   {
     clave: "tsh_critica",
@@ -114,7 +115,7 @@ export function RangosLaboratorio({ config }: { config: unknown }) {
       {avisos}
       <Lista
         titulo="Rangos de laboratorio"
-        pie="El rango normal del laboratorio del hospital: lo de adentro va sombreado en la gráfica y lo de afuera, en rojo con ↑ ↓. Cambiarlo no altera lo capturado; solo cómo se marca."
+        pie="El rango normal del laboratorio del hospital: lo de adentro va sombreado en la gráfica y lo de afuera, en rojo con ↑ ↓. La glucosa tiene además una banda amarilla de alerta, del máximo de su normal al corte de no operable; debajo de su mínimo, hipoglucemia en rojo. Cambiarlo no altera lo capturado; solo cómo se marca."
       >
         {CLAVES_PARAMETRO.map((k) => {
           const fabrica = textoRango(k, cfg, cfg.fabrica.rangos[k]);
@@ -130,7 +131,7 @@ export function RangosLaboratorio({ config }: { config: unknown }) {
                   : `De fábrica: ${fabrica}`
               }
               valor={`${actual}${unidad ? ` ${unidad}` : ""}`}
-              etiqueta={`${PARAMETROS[k].nombre}: normal ${actual} ${unidad}. Cambiar`}
+              etiqueta={`${PARAMETROS[k].nombre}: normal ${actual} ${unidad}${k === "glucosa" ? `, alerta hasta ${formatoValor(k, cfg.cortes.glucosa_no_operable, cfg)}` : ""}. Cambiar`}
               onClick={() =>
                 k === "hb"
                   ? abrir({ tipo: "corte", clave: "hb_baja" })
@@ -404,12 +405,15 @@ function Editor({
       : edicion.tipo === "tsh"
         ? "TSH: rango normal"
         : (CORTES.find((c) => c.clave === edicion.clave)?.titulo ?? "Corte");
+  const corteGlucosa = cfg.cortes.glucosa_no_operable;
   const descripcion =
-    edicion.tipo === "rango"
-      ? `De fábrica: ${textoRango(clave, cfg, cfg.fabrica.rangos[clave])} ${unidad}. Deja vacío el mínimo o el máximo si no tiene.`
-      : edicion.tipo === "tsh"
-        ? `De fábrica: ${cfg.fabrica.cortes.tsh_baja}–${cfg.fabrica.cortes.tsh_alta} mUI/L. Son los mismos cortes que usa el censo.`
-        : `${CORTES.find((c) => c.clave === edicion.clave)?.ayuda ?? ""} De fábrica: ${texto(cfg.fabrica.cortes[edicion.clave], clave)} ${unidad}.`;
+    edicion.tipo === "rango" && clave === "glucosa"
+      ? `De fábrica: ${textoRango(clave, cfg, cfg.fabrica.rangos[clave])} ${unidad}. Debajo del mínimo, hipoglucemia (rojo). Del máximo al corte de no operable (${corteGlucosa} ${unidad}), alerta (amarillo). El máximo va debajo de ese corte.`
+      : edicion.tipo === "rango"
+        ? `De fábrica: ${textoRango(clave, cfg, cfg.fabrica.rangos[clave])} ${unidad}. Deja vacío el mínimo o el máximo si no tiene.`
+        : edicion.tipo === "tsh"
+          ? `De fábrica: ${cfg.fabrica.cortes.tsh_baja}–${cfg.fabrica.cortes.tsh_alta} mUI/L. Son los mismos cortes que usa el censo.`
+          : `${CORTES.find((c) => c.clave === edicion.clave)?.ayuda ?? ""} De fábrica: ${texto(cfg.fabrica.cortes[edicion.clave], clave)} ${unidad}.`;
 
   function enviar() {
     setAviso(null);
@@ -417,6 +421,9 @@ function Editor({
     const y = numero(b);
     if (edicion?.tipo === "corte") {
       if (x === null || Number.isNaN(x)) return setAviso("Escribe un número.");
+      const normal = cfg.rangos.glucosa.max;
+      if (edicion.clave === "glucosa_no_operable" && normal !== null && x <= normal)
+        return setAviso(`Va arriba del normal de la glucosa (hasta ${normal}).`);
       return alGuardarCorte(edicion.clave, x * factor(clave));
     }
     if (Number.isNaN(x) || Number.isNaN(y)) return setAviso("Escribe solo números.");
@@ -427,7 +434,11 @@ function Editor({
     }
     if (edicion?.tipo === "rango") {
       if (x === null && y === null) return setAviso("Escribe al menos el mínimo o el máximo.");
+      if (clave === "glucosa" && (x === null || y === null))
+        return setAviso("La glucosa lleva mínimo (hipoglucemia) y máximo (alerta).");
       if (x !== null && y !== null && x >= y) return setAviso("El mínimo va antes que el máximo.");
+      if (clave === "glucosa" && y !== null && y >= corteGlucosa)
+        return setAviso(`El máximo va debajo del corte de no operable (${corteGlucosa}).`);
       const f = factor(clave);
       return alGuardarRango(edicion.clave, {
         min: x === null ? null : x * f,

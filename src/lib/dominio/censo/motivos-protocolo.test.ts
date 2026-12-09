@@ -42,7 +42,7 @@ describe("un solo juez del protocolo (0640)", () => {
     expect(t("hb_baja")).toBe("Hb 9.1, menor de 10");
     expect(t("tp_prolongado")).toBe("TP 16 s, mayor de 15 s");
     expect(t("plaquetas_bajas")).toBe("Plaquetas 100 mil, menor de 150 mil");
-    expect(t("glucosa_alta")).toBe("Glucosa 250 mg/dL, mayor de 200");
+    expect(t("glucosa_alta")).toBe("Glucosa 250 mg/dL, mayor de 190");
     expect(t("tsh_critica")).toBe("TSH 12, mayor de 10");
     // Sin valor, el texto de la base tal cual.
     expect(textoMotivoProtocolo({ clave: "hb_baja", texto: "Hb menor de 10 g/dL" }, {})).toBe(
@@ -127,11 +127,11 @@ describe("un solo juez del protocolo (0640)", () => {
     );
     expect(a.map((x) => x.texto)).toEqual([
       "Plaquetas 132 mil, menor de 150 mil",
-      "Glucosa 250 mg/dL, mayor de 200",
+      "Glucosa 250 mg/dL, mayor de 190",
     ]);
     expect(a[0].acceso?.href).toBe(`/censo/${E}/protocolo?labs=1`);
     expect(leyendaAvisos(a)).toBe(
-      "Protocolo completo, con analíticas anormales: Plaquetas 132 mil, menor de 150 mil · Glucosa 250 mg/dL, mayor de 200",
+      "Protocolo completo, con analíticas anormales: Plaquetas 132 mil, menor de 150 mil · Glucosa 250 mg/dL, mayor de 190",
     );
     expect(leyendaAvisos([{ clave: "grave", texto: "Grave: choque" }])).toBe(
       "Protocolo completo, con avisos: Grave: choque",
