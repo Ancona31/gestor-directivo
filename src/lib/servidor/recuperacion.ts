@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ipDeCabeceras } from "@/lib/acceso/canje";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { origenPublico } from "@/lib/servidor/origen";
 import { estadoCuenta, pasoDeCuenta } from "@/lib/datos/sesion";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
 
@@ -39,12 +40,10 @@ export async function pedirRecuperacion(
   ).catch(() => false);
   // Misma respuesta exista o no la cuenta (no se revela quién tiene cuenta).
   if (permitido) {
-    const host = cabeceras.get("x-forwarded-host") ?? cabeceras.get("host") ?? "localhost";
-    const protocolo = cabeceras.get("x-forwarded-proto") ?? "https";
     const cliente = await clienteServidor();
     await cliente.auth
       .resetPasswordForEmail(correo, {
-        redirectTo: `${protocolo}://${host}/entrar/recuperar/confirmar`,
+        redirectTo: `${origenPublico(cabeceras)}/entrar/recuperar/confirmar`,
       })
       .catch(() => undefined);
   }

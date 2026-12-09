@@ -294,6 +294,11 @@ export type Database = {
 "contenido_formato_valido":
 { Args: { "p": Json,"p_formato": string }; Returns: boolean
                            },
+"contexto_acceso":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "es_moderador": boolean,"grupo": string,"nombre": string,"personal_id": string,"servicio_anfitrion_id": string,"servicio_id": string,"servicio_origen_nombre": string,"unidad_id": string,"via": string
+            }[]
+                           },
 "continuar_rotacion":
 { Args: { "p_orden": (string)[],"servicio": string }; Returns: undefined
                            },
@@ -434,6 +439,9 @@ export type Database = {
 "es_mio_o_jefe":
 { Args: { "por": string }; Returns: boolean
                            },
+"es_moderador":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "espera_cama_abierta_json":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
@@ -561,6 +569,11 @@ export type Database = {
 "fn_alta_camas":
 { Args: { "p_identificadores": (string)[] }; Returns: number
                            },
+"fn_alta_colegiada_en_bloque":
+{ Args: { "p_personas": Json }; Returns: {
+              "codigo": string,"personal_id": string,"referencia": string,"ya_existia": boolean
+            }[]
+                           },
 "fn_alta_medico_base":
 { Args: { "p_entra_al_rol"?: boolean,"p_matricula": string,"p_nombre": string,"p_turno"?: Database["public"]['Enums']["turno_laboral"] }; Returns: string
                            },
@@ -670,6 +683,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_cerrar_equipos_de":
+{ Args: { "persona": string }; Returns: number
+                           },
 "fn_cerrar_mi_dispositivo":
 { Args: { "sesion": string }; Returns: boolean
                            },
@@ -1457,6 +1473,9 @@ export type Database = {
 "horas_demora_alta":
 { Args: { "p_cfg": Json }; Returns: number
                            },
+"hoy_del_servicio":
+{ Args: { "p_servicio": string }; Returns: string
+                           },
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1610,6 +1629,9 @@ export type Database = {
                            },
 "mantener_accesos":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"mantener_accesos_servicio":
+{ Args: { "p_servicio": string }; Returns: number
                            },
 "marcar_enviado":
 { Args: { "p_id": string,"p_toma_id"?: string }; Returns: boolean
@@ -2163,7 +2185,7 @@ export type Database = {
 { Args: { "proposito": string,"reto": string,"sujeto": string }; Returns: string
                            },
 "revocar_sesion":
-{ Args: { "sesion": string }; Returns: undefined
+{ Args: { "nueva": string,"sesion": string }; Returns: undefined
                            },
 "rol_del_servicio":
 { Args: { "fecha"?: string }; Returns: {
@@ -2254,6 +2276,9 @@ export type Database = {
                            },
 "series_vuelven_al_deshacer":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_captura": string }; Returns: number
+                           },
+"servicio_colegiada":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "servicio_de_tarea":
 { Args: Record<PropertyKey, never>; Returns: unknown
@@ -2424,6 +2449,12 @@ export type Database = {
                            },
 "umbrales_validos":
 { Args: { "u": Json }; Returns: boolean
+                           },
+"unidad_de_acceso":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"unidad_de_codigo":
+{ Args: { "p_hospital": string }; Returns: string
                            },
 "unidad_id":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -6581,7 +6612,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "actividad_semanal": "quirofano"|"consulta","ambito_acceso": "personal"|"quirofano"|"kiosko"|"pantalla","canal_mensaje": "telegram"|"correo","canal_turno": "qr"|"tablet"|"jefe","cierre_salida_unidad": "regreso"|"egreso"|"otro_servicio"|"deshecho","complejidad_procedimiento": "menor"|"mayor"|"alta","contexto_laboratorio": "prequirurgico"|"posquirurgico"|"control","decision_pendiente": "hecho"|"no_aplica"|"consulta_externa"|"anulado","destinatario_mensaje": "personal"|"paciente"|"proveedor","estado_cirugia": "en_cola"|"programada"|"realizada"|"suspendida"|"cancelada","estado_estancia": "recien_ingresado"|"listo_para_programar"|"programado"|"en_evolucion"|"prealta"|"listo_para_alta"|"alta_demorada","estado_mensaje": "pendiente"|"enviando"|"enviado"|"fallido"|"cancelado","estado_pendiente": "abierto"|"resuelto"|"cancelado","frecuencia_serie": "cada_turno"|"cada_12h"|"diario"|"cada_2_dias"|"cada_3_dias"|"semanal","invalidacion_estancia": "anulado"|"error","lado_diagnostico": "derecho"|"izquierdo"|"bilateral"|"no_aplica","medio_egreso": "propios_medios"|"ambulancia","modalidad_cirugia": "ambulatoria"|"hospitalizacion","modalidad_estudio": "rx"|"tac"|"rm"|"otro","motivo_salida_unidad": "estudio"|"interconsulta"|"procedimiento"|"otro","motivo_turno": "fecha_cirugia"|"duda"|"conflicto"|"otro","origen_cirugia": "piso"|"externa"|"urgencia","origen_pendiente": "regla"|"manual"|"cadena","region_anatomica": "hombro"|"humero"|"codo"|"antebrazo"|"muneca"|"mano"|"columna"|"pelvis"|"cadera"|"femur"|"rodilla"|"tibia"|"tobillo"|"pie"|"otro","resultado_valoracion": "apto"|"no_apto"|"apto_con_recomendaciones","salida_operado": "alta"|"prealta"|"en_evolucion","sangrado_cirugia": "minimo"|"moderado"|"importante","severidad_notificacion": "info"|"atencion"|"urgente","sexo_paciente": "M"|"F","tarea_preparacion": "ayuno"|"indicaciones"|"suspender_anticoagulante"|"antibiotico","tipo_archivo": "cartilla"|"hoja_consumo"|"documento_conflicto"|"pdf_snapshot"|"pdf_reporte"|"respaldo"|"importacion"|"otro"|"estudio"|"documento","tipo_ausentismo": "vacaciones"|"incapacidad"|"permiso"|"comision"|"otro","tipo_egreso": "alta"|"defuncion"|"traslado"|"alta_voluntaria"|"registro_invalido"|"cambio_servicio","tipo_hospital": "hgs"|"hgz"|"hgr"|"umae_traumatologia"|"umae_especialidades"|"umae_pediatria"|"umae_cardiologia"|"umae_otra","tipo_incapacidad": "riesgo_trabajo"|"enfermedad_general","tipo_pendiente": "labs_prequirurgicos"|"ecg"|"rx_torax"|"vpo"|"vpa"|"tomar_tsh"|"labs_tomados"|"hb_posquirurgica"|"rx_control"|"actualizar_labs"|"donadores"|"transfundir"|"curacion"|"envio_tercer_nivel"|"a_cargo_otro_servicio"|"otro"|"preguntar_cronicas"|"preguntar_alergias"|"preguntar_anticoagulante"|"lab_especial"|"solicitar_ambulancia"|"codigo_cie10"|"complemento_diagnostico"|"rx_lesion"|"preguntar_cirugia"|"anotar_cama"|"programar_cirugia"|"interconsulta"|"otra_unidad"|"hoja_quirurgica"|"consentimiento"|"material_osteosintesis"|"estudio_gabinete"|"en_condiciones","tipo_personal": "jefe"|"medico_base"|"residente","tipo_valoracion": "vpo"|"vpa","tipo_vinculo_telegram": "personal"|"paciente","turno_laboral": "matutino"|"vespertino"|"nocturno"|"jornada_acumulada","valor_actualizacion": "sigue_igual"|"mejoro"|"empeoro"|"puede_irse"|"regresa_ortopedia","valoracion_preop": "si"|"no"|"no_requiere","via_ingreso": "posquirurgico"|"urgencias"|"otro_servicio"|"consulta_externa"
+            "actividad_semanal": "quirofano"|"consulta","ambito_acceso": "personal"|"quirofano"|"kiosko"|"pantalla"|"colegiada","canal_mensaje": "telegram"|"correo","canal_turno": "qr"|"tablet"|"jefe","cierre_salida_unidad": "regreso"|"egreso"|"otro_servicio"|"deshecho","complejidad_procedimiento": "menor"|"mayor"|"alta","contexto_laboratorio": "prequirurgico"|"posquirurgico"|"control","decision_pendiente": "hecho"|"no_aplica"|"consulta_externa"|"anulado","destinatario_mensaje": "personal"|"paciente"|"proveedor","estado_cirugia": "en_cola"|"programada"|"realizada"|"suspendida"|"cancelada","estado_estancia": "recien_ingresado"|"listo_para_programar"|"programado"|"en_evolucion"|"prealta"|"listo_para_alta"|"alta_demorada","estado_mensaje": "pendiente"|"enviando"|"enviado"|"fallido"|"cancelado","estado_pendiente": "abierto"|"resuelto"|"cancelado","frecuencia_serie": "cada_turno"|"cada_12h"|"diario"|"cada_2_dias"|"cada_3_dias"|"semanal","invalidacion_estancia": "anulado"|"error","lado_diagnostico": "derecho"|"izquierdo"|"bilateral"|"no_aplica","medio_egreso": "propios_medios"|"ambulancia","modalidad_cirugia": "ambulatoria"|"hospitalizacion","modalidad_estudio": "rx"|"tac"|"rm"|"otro","motivo_salida_unidad": "estudio"|"interconsulta"|"procedimiento"|"otro","motivo_turno": "fecha_cirugia"|"duda"|"conflicto"|"otro","origen_cirugia": "piso"|"externa"|"urgencia","origen_pendiente": "regla"|"manual"|"cadena","region_anatomica": "hombro"|"humero"|"codo"|"antebrazo"|"muneca"|"mano"|"columna"|"pelvis"|"cadera"|"femur"|"rodilla"|"tibia"|"tobillo"|"pie"|"otro","resultado_valoracion": "apto"|"no_apto"|"apto_con_recomendaciones","salida_operado": "alta"|"prealta"|"en_evolucion","sangrado_cirugia": "minimo"|"moderado"|"importante","severidad_notificacion": "info"|"atencion"|"urgente","sexo_paciente": "M"|"F","tarea_preparacion": "ayuno"|"indicaciones"|"suspender_anticoagulante"|"antibiotico","tipo_archivo": "cartilla"|"hoja_consumo"|"documento_conflicto"|"pdf_snapshot"|"pdf_reporte"|"respaldo"|"importacion"|"otro"|"estudio"|"documento","tipo_ausentismo": "vacaciones"|"incapacidad"|"permiso"|"comision"|"otro","tipo_egreso": "alta"|"defuncion"|"traslado"|"alta_voluntaria"|"registro_invalido"|"cambio_servicio","tipo_hospital": "hgs"|"hgz"|"hgr"|"umae_traumatologia"|"umae_especialidades"|"umae_pediatria"|"umae_cardiologia"|"umae_otra","tipo_incapacidad": "riesgo_trabajo"|"enfermedad_general","tipo_pendiente": "labs_prequirurgicos"|"ecg"|"rx_torax"|"vpo"|"vpa"|"tomar_tsh"|"labs_tomados"|"hb_posquirurgica"|"rx_control"|"actualizar_labs"|"donadores"|"transfundir"|"curacion"|"envio_tercer_nivel"|"a_cargo_otro_servicio"|"otro"|"preguntar_cronicas"|"preguntar_alergias"|"preguntar_anticoagulante"|"lab_especial"|"solicitar_ambulancia"|"codigo_cie10"|"complemento_diagnostico"|"rx_lesion"|"preguntar_cirugia"|"anotar_cama"|"programar_cirugia"|"interconsulta"|"otra_unidad"|"hoja_quirurgica"|"consentimiento"|"material_osteosintesis"|"estudio_gabinete"|"en_condiciones","tipo_personal": "jefe"|"medico_base"|"residente"|"colegiada_medico"|"colegiada_asistente"|"moderador","tipo_valoracion": "vpo"|"vpa","tipo_vinculo_telegram": "personal"|"paciente","turno_laboral": "matutino"|"vespertino"|"nocturno"|"jornada_acumulada","valor_actualizacion": "sigue_igual"|"mejoro"|"empeoro"|"puede_irse"|"regresa_ortopedia","valoracion_preop": "si"|"no"|"no_requiere","via_ingreso": "posquirurgico"|"urgencias"|"otro_servicio"|"consulta_externa"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -6701,7 +6732,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "actividad_semanal": ["quirofano", "consulta"],"ambito_acceso": ["personal", "quirofano", "kiosko", "pantalla"],"canal_mensaje": ["telegram", "correo"],"canal_turno": ["qr", "tablet", "jefe"],"cierre_salida_unidad": ["regreso", "egreso", "otro_servicio", "deshecho"],"complejidad_procedimiento": ["menor", "mayor", "alta"],"contexto_laboratorio": ["prequirurgico", "posquirurgico", "control"],"decision_pendiente": ["hecho", "no_aplica", "consulta_externa", "anulado"],"destinatario_mensaje": ["personal", "paciente", "proveedor"],"estado_cirugia": ["en_cola", "programada", "realizada", "suspendida", "cancelada"],"estado_estancia": ["recien_ingresado", "listo_para_programar", "programado", "en_evolucion", "prealta", "listo_para_alta", "alta_demorada"],"estado_mensaje": ["pendiente", "enviando", "enviado", "fallido", "cancelado"],"estado_pendiente": ["abierto", "resuelto", "cancelado"],"frecuencia_serie": ["cada_turno", "cada_12h", "diario", "cada_2_dias", "cada_3_dias", "semanal"],"invalidacion_estancia": ["anulado", "error"],"lado_diagnostico": ["derecho", "izquierdo", "bilateral", "no_aplica"],"medio_egreso": ["propios_medios", "ambulancia"],"modalidad_cirugia": ["ambulatoria", "hospitalizacion"],"modalidad_estudio": ["rx", "tac", "rm", "otro"],"motivo_salida_unidad": ["estudio", "interconsulta", "procedimiento", "otro"],"motivo_turno": ["fecha_cirugia", "duda", "conflicto", "otro"],"origen_cirugia": ["piso", "externa", "urgencia"],"origen_pendiente": ["regla", "manual", "cadena"],"region_anatomica": ["hombro", "humero", "codo", "antebrazo", "muneca", "mano", "columna", "pelvis", "cadera", "femur", "rodilla", "tibia", "tobillo", "pie", "otro"],"resultado_valoracion": ["apto", "no_apto", "apto_con_recomendaciones"],"salida_operado": ["alta", "prealta", "en_evolucion"],"sangrado_cirugia": ["minimo", "moderado", "importante"],"severidad_notificacion": ["info", "atencion", "urgente"],"sexo_paciente": ["M", "F"],"tarea_preparacion": ["ayuno", "indicaciones", "suspender_anticoagulante", "antibiotico"],"tipo_archivo": ["cartilla", "hoja_consumo", "documento_conflicto", "pdf_snapshot", "pdf_reporte", "respaldo", "importacion", "otro", "estudio", "documento"],"tipo_ausentismo": ["vacaciones", "incapacidad", "permiso", "comision", "otro"],"tipo_egreso": ["alta", "defuncion", "traslado", "alta_voluntaria", "registro_invalido", "cambio_servicio"],"tipo_hospital": ["hgs", "hgz", "hgr", "umae_traumatologia", "umae_especialidades", "umae_pediatria", "umae_cardiologia", "umae_otra"],"tipo_incapacidad": ["riesgo_trabajo", "enfermedad_general"],"tipo_pendiente": ["labs_prequirurgicos", "ecg", "rx_torax", "vpo", "vpa", "tomar_tsh", "labs_tomados", "hb_posquirurgica", "rx_control", "actualizar_labs", "donadores", "transfundir", "curacion", "envio_tercer_nivel", "a_cargo_otro_servicio", "otro", "preguntar_cronicas", "preguntar_alergias", "preguntar_anticoagulante", "lab_especial", "solicitar_ambulancia", "codigo_cie10", "complemento_diagnostico", "rx_lesion", "preguntar_cirugia", "anotar_cama", "programar_cirugia", "interconsulta", "otra_unidad", "hoja_quirurgica", "consentimiento", "material_osteosintesis", "estudio_gabinete", "en_condiciones"],"tipo_personal": ["jefe", "medico_base", "residente"],"tipo_valoracion": ["vpo", "vpa"],"tipo_vinculo_telegram": ["personal", "paciente"],"turno_laboral": ["matutino", "vespertino", "nocturno", "jornada_acumulada"],"valor_actualizacion": ["sigue_igual", "mejoro", "empeoro", "puede_irse", "regresa_ortopedia"],"valoracion_preop": ["si", "no", "no_requiere"],"via_ingreso": ["posquirurgico", "urgencias", "otro_servicio", "consulta_externa"]
+            "actividad_semanal": ["quirofano", "consulta"],"ambito_acceso": ["personal", "quirofano", "kiosko", "pantalla", "colegiada"],"canal_mensaje": ["telegram", "correo"],"canal_turno": ["qr", "tablet", "jefe"],"cierre_salida_unidad": ["regreso", "egreso", "otro_servicio", "deshecho"],"complejidad_procedimiento": ["menor", "mayor", "alta"],"contexto_laboratorio": ["prequirurgico", "posquirurgico", "control"],"decision_pendiente": ["hecho", "no_aplica", "consulta_externa", "anulado"],"destinatario_mensaje": ["personal", "paciente", "proveedor"],"estado_cirugia": ["en_cola", "programada", "realizada", "suspendida", "cancelada"],"estado_estancia": ["recien_ingresado", "listo_para_programar", "programado", "en_evolucion", "prealta", "listo_para_alta", "alta_demorada"],"estado_mensaje": ["pendiente", "enviando", "enviado", "fallido", "cancelado"],"estado_pendiente": ["abierto", "resuelto", "cancelado"],"frecuencia_serie": ["cada_turno", "cada_12h", "diario", "cada_2_dias", "cada_3_dias", "semanal"],"invalidacion_estancia": ["anulado", "error"],"lado_diagnostico": ["derecho", "izquierdo", "bilateral", "no_aplica"],"medio_egreso": ["propios_medios", "ambulancia"],"modalidad_cirugia": ["ambulatoria", "hospitalizacion"],"modalidad_estudio": ["rx", "tac", "rm", "otro"],"motivo_salida_unidad": ["estudio", "interconsulta", "procedimiento", "otro"],"motivo_turno": ["fecha_cirugia", "duda", "conflicto", "otro"],"origen_cirugia": ["piso", "externa", "urgencia"],"origen_pendiente": ["regla", "manual", "cadena"],"region_anatomica": ["hombro", "humero", "codo", "antebrazo", "muneca", "mano", "columna", "pelvis", "cadera", "femur", "rodilla", "tibia", "tobillo", "pie", "otro"],"resultado_valoracion": ["apto", "no_apto", "apto_con_recomendaciones"],"salida_operado": ["alta", "prealta", "en_evolucion"],"sangrado_cirugia": ["minimo", "moderado", "importante"],"severidad_notificacion": ["info", "atencion", "urgente"],"sexo_paciente": ["M", "F"],"tarea_preparacion": ["ayuno", "indicaciones", "suspender_anticoagulante", "antibiotico"],"tipo_archivo": ["cartilla", "hoja_consumo", "documento_conflicto", "pdf_snapshot", "pdf_reporte", "respaldo", "importacion", "otro", "estudio", "documento"],"tipo_ausentismo": ["vacaciones", "incapacidad", "permiso", "comision", "otro"],"tipo_egreso": ["alta", "defuncion", "traslado", "alta_voluntaria", "registro_invalido", "cambio_servicio"],"tipo_hospital": ["hgs", "hgz", "hgr", "umae_traumatologia", "umae_especialidades", "umae_pediatria", "umae_cardiologia", "umae_otra"],"tipo_incapacidad": ["riesgo_trabajo", "enfermedad_general"],"tipo_pendiente": ["labs_prequirurgicos", "ecg", "rx_torax", "vpo", "vpa", "tomar_tsh", "labs_tomados", "hb_posquirurgica", "rx_control", "actualizar_labs", "donadores", "transfundir", "curacion", "envio_tercer_nivel", "a_cargo_otro_servicio", "otro", "preguntar_cronicas", "preguntar_alergias", "preguntar_anticoagulante", "lab_especial", "solicitar_ambulancia", "codigo_cie10", "complemento_diagnostico", "rx_lesion", "preguntar_cirugia", "anotar_cama", "programar_cirugia", "interconsulta", "otra_unidad", "hoja_quirurgica", "consentimiento", "material_osteosintesis", "estudio_gabinete", "en_condiciones"],"tipo_personal": ["jefe", "medico_base", "residente", "colegiada_medico", "colegiada_asistente", "moderador"],"tipo_valoracion": ["vpo", "vpa"],"tipo_vinculo_telegram": ["personal", "paciente"],"turno_laboral": ["matutino", "vespertino", "nocturno", "jornada_acumulada"],"valor_actualizacion": ["sigue_igual", "mejoro", "empeoro", "puede_irse", "regresa_ortopedia"],"valoracion_preop": ["si", "no", "no_requiere"],"via_ingreso": ["posquirurgico", "urgencias", "otro_servicio", "consulta_externa"]
           }
         }
 } as const

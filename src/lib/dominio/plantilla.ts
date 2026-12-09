@@ -4,7 +4,14 @@
  * 0016, 0030), para avisar antes de enviar.
  */
 
-export type TipoPersonal = "jefe" | "medico_base" | "residente";
+export type TipoPersonal =
+  | "jefe"
+  | "medico_base"
+  | "residente"
+  // Acceso (0800): la colegiada y su moderador viven en el servicio anfitrión; Piso no los usa.
+  | "colegiada_medico"
+  | "colegiada_asistente"
+  | "moderador";
 export type TurnoLaboral = "matutino" | "vespertino" | "nocturno" | "jornada_acumulada";
 /** Grado de residencia: R1 a R8 (ortopedia llega a R4; otras especialidades, a R5–R8). */
 export type Grado = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8";
@@ -15,6 +22,9 @@ export const TIPOS_PERSONAL: Record<TipoPersonal, string> = {
   jefe: "Jefe de servicio",
   medico_base: "Médico de base",
   residente: "Residente",
+  colegiada_medico: "Médico de la colegiada",
+  colegiada_asistente: "Asistente de la colegiada",
+  moderador: "Moderador de la colegiada",
 };
 
 export const TURNOS_LABORALES: Record<TurnoLaboral, string> = {

@@ -46,5 +46,9 @@ export default defineConfig({
     // Si está ocupado, cambia E2E_PUERTO.
     reuseExistingServer: false,
     timeout: 60_000,
+    // Cada prueba manda su propia IP en x-forwarded-for (ipDePrueba) para que los frenos de
+    // intentos no se estorben. Solo aquí se confía en esa cabecera (src/lib/servidor/origen.ts);
+    // en Vercel no tiene efecto.
+    env: { CONFIAR_X_FORWARDED_FOR: "1" },
   },
 });

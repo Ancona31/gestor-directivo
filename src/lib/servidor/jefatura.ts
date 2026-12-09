@@ -9,6 +9,7 @@ import {
   RUTA_ENTRAR_JEFE,
 } from "@/lib/acceso/canje";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { origenPublico } from "@/lib/servidor/origen";
 import { estadoCuenta, pasoDeCuenta, sesionVigente } from "@/lib/datos/sesion";
 import {
   claveDeIntento,
@@ -59,7 +60,10 @@ export async function entrarComoJefe(
   // Si este navegador traía una sesión de dispositivo, se reemplaza y se revoca al entrar.
   const anterior = await sesionVigente(cliente).catch(() => null);
 
-  const { error } = await cliente.auth.signInWithPassword({ email: correo, password: contrasena });
+  const { data: entrada, error } = await cliente.auth.signInWithPassword({
+    email: correo,
+    password: contrasena,
+  });
   if (error) return { error: ERROR_GENERICO, correo };
 
   const cuenta = await estadoCuenta(cliente).catch(() => null);
@@ -68,7 +72,9 @@ export async function entrarComoJefe(
     await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
     return { error: ERROR_GENERICO, correo };
   }
-  if (anterior) await revocarSesion(anterior.id).catch(() => undefined);
+  // Solo si era del mismo servicio y unidad que la cuenta (app.revocar_sesion, 0801).
+  if (anterior && entrada.user)
+    await revocarSesion(anterior.id, entrada.user.id).catch(() => undefined);
 
   // Segundo factor (0082): registrar su huella o cara la primera vez; confirmarla las demás.
   const paso = pasoDeCuenta(cuenta);
@@ -157,9 +163,5 @@ export async function crearInstalacionSuplente(personaId: string): Promise<Resul
 }
 
 async function urlDelEnlaceDe(ruta: string): Promise<string> {
-  const cabeceras = await headers();
-  const host = cabeceras.get("x-forwarded-host") ?? cabeceras.get("host") ?? "localhost";
-  const local = /^(localhost|127\.)/.test(host);
-  const protocolo = cabeceras.get("x-forwarded-proto") ?? (local ? "http" : "https");
-  return `${protocolo}://${host}${ruta}`;
+  return `${origenPublico(await headers())}${ruta}`;
 }

@@ -20,6 +20,9 @@ const SIN_LLAMADA_EN_SRC = {
   fn_reconstruir_fotos_ocupacion:
     "reconstrucción de la foto diaria por el jefe (0244; solo jefe, servicio de la sesión, días " +
     "terminados): sin pantalla hasta el bloque de Indicadores; la tarea programada ya cubre 31 días",
+  fn_alta_colegiada_en_bloque:
+    "contrato con Quirófano (0800, plan de Acceso §8): firma publicada para que Quirófano la " +
+    "llame; hasta 0810 rechaza con 42501",
 };
 
 function listaBlanca() {
