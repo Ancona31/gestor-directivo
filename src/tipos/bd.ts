@@ -14,6 +14,11 @@ export type Database = {
             "abre_el_relevo_siguiente":
 { Args: { "p_dia": string,"p_servicio": string }; Returns: string
                            },
+"accesos_del_servicio":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "codigo_tipo": string,"codigo_vence_en": string,"equipos": number,"estado": string,"falta_foto": boolean,"fin_acceso": string,"grupo": string,"nombre": string,"personal_id": string,"tiene_pin": boolean,"ultimo_ingreso": string
+            }[]
+                           },
 "adjunto_json":
 { Args: { "a": Omit<Database["public"]['Tables']["archivos"]['Row'], Database["public"]['Tables']["archivos"]['ComputedFields']>,"j": Omit<Database["public"]['Tables']["adjuntos"]['Row'], Database["public"]['Tables']["adjuntos"]['ComputedFields']> }; Returns: Json
                            },
@@ -171,6 +176,17 @@ export type Database = {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"registro_id": string,"sesion_id": string,"tabla": string
             }[]
                            },
+"canjear_boleto":
+{ Args: { "p_boleto": string,"p_recordar": boolean,"p_usuario": string }; Returns: Database["public"]['Tables']["sesiones_dispositivo"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "sesiones_dispositivo"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"canjear_codigo":
+{ Args: { "p_equipo": string,"p_hospital": string,"p_huella": string,"p_ip": unknown,"p_navegador": string }; Returns: Record<string, unknown>
+                           },
 "canjear_enlace":
 { Args: { "ip": unknown,"navegador": string,"reemplaza"?: string,"token": string,"usuario": string }; Returns: Database["public"]['Tables']["sesiones_dispositivo"]['Row']
                           SetofOptions: {
@@ -277,6 +293,9 @@ export type Database = {
 { Args: { "dia": string,"guardia": string,"servicio": string }; Returns: {
               "ausente": boolean,"ausente_hasta": string,"grado": string,"id": string,"motivo": string,"nombre": string
             }[]
+                           },
+"codigo_de":
+{ Args: { "p_huella": string,"p_unidad": string }; Returns: Record<string, unknown>
                            },
 "columnas_censo_apagadas_fabrica":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
@@ -404,6 +423,9 @@ export type Database = {
 "egresos_entre":
 { Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: Json
                            },
+"emitir_boleto":
+{ Args: { "p_codigo"?: string,"p_equipo": string,"p_ip": unknown,"p_navegador": string,"p_origen": string,"p_persona": string }; Returns: string
+                           },
 "en_vivo_canal":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -417,6 +439,12 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "agotado": boolean,"creado_en": string,"dispositivos": number,"personal_id": string
             }[]
+                           },
+"entrar_con_passkey":
+{ Args: { "p_contador": number,"p_credencial": string,"p_equipo": string,"p_hospital": string,"p_ip": unknown,"p_navegador": string }; Returns: Record<string, unknown>
+                           },
+"entrar_con_pin":
+{ Args: { "p_equipo": string,"p_hospital": string,"p_ip": unknown,"p_navegador": string,"p_persona": string,"p_prehash": string }; Returns: Record<string, unknown>
                            },
 "entrega_de_guardia":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -568,6 +596,11 @@ export type Database = {
 "fn_agregar_pedido":
 { Args: { "p_nodo": string,"p_pedidos": Json }; Returns: Json
                            },
+"fn_agregar_personas":
+{ Args: { "p_fin": string,"p_grupo": string,"p_huellas": (string)[],"p_nombres": (string)[] }; Returns: {
+              "nombre": string,"orden": number,"persona": string,"vence_en": string,"ya_estaba": boolean
+            }[]
+                           },
 "fn_agregar_resultado_pendiente":
 { Args: { "p_clave_idempotencia"?: string,"p_pendiente": string,"p_texto": string }; Returns: Json
                            },
@@ -604,6 +637,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_anular_codigo":
+{ Args: { "p_persona": string }; Returns: number
+                           },
 "fn_anular_ingreso":
 { Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Json
                            },
@@ -803,6 +839,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_dar_codigo_pin":
+{ Args: { "p_huella": string,"p_persona": string }; Returns: string
+                           },
 "fn_dar_de_alta":
 { Args: { "p_clave"?: string,"p_dias"?: number,"p_estancia": string,"p_fecha"?: string }; Returns: Json
                            },
@@ -1077,6 +1116,12 @@ export type Database = {
 "fn_notificar":
 { Args: { "p_clave_dedupe": string,"p_cuerpo"?: string,"p_destinatario_id"?: string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_servicio_id": string,"p_severidad": Database["public"]['Enums']["severidad_notificacion"],"p_tipo": string,"p_titulo": string }; Returns: string
                            },
+"fn_nuevo_codigo_alta":
+{ Args: { "p_huella": string,"p_persona": string }; Returns: string
+                           },
+"fn_olvide_con_passkey":
+{ Args: { "prehash": string }; Returns: undefined
+                           },
 "fn_ordenar_columnas_censo":
 { Args: { "p_orden": (string)[] }; Returns: Json
                            },
@@ -1170,6 +1215,9 @@ export type Database = {
       } },
 "fn_reconstruir_fotos_ocupacion":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: number
+                           },
+"fn_recordar_este_equipo":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "fn_registrar_compartido":
 { Args: { "p_archivo": string }; Returns: Json
@@ -1347,6 +1395,9 @@ export type Database = {
                            },
 "grupo_pendiente":
 { Args: { "tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: string
+                           },
+"guardar_codigo":
+{ Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_creado_por": string,"p_huella": string,"p_tipo": string }; Returns: string
                            },
 "guardar_foto_ocupacion":
 { Args: { "p_fecha": string,"p_reconstruir": boolean,"p_servicio": string }; Returns: boolean
@@ -1535,6 +1586,9 @@ export type Database = {
 "instalar_en_vivo":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"intento_de_codigo":
+{ Args: { "p_equipo": string,"p_huella": string,"p_unidad": string }; Returns: undefined
+                           },
 "jefe":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -1631,6 +1685,9 @@ export type Database = {
                            },
 "llegada_urgencias_aproximada":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
+                           },
+"manejador_webauthn":
+{ Args: { "p_sesion": string }; Returns: string
                            },
 "manejo_conjunto_iniciar":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_clave"?: string,"p_motivo": string,"p_origen": string,"p_servicio": string }; Returns: Database["public"]['Tables']["manejos_conjuntos"]['Row']
@@ -1734,6 +1791,9 @@ export type Database = {
 "nombre_coincide":
 { Args: { "p_nombre": string,"p_palabras": (string)[] }; Returns: boolean
                            },
+"nombre_normalizado":
+{ Args: { "p_nombre": string }; Returns: string
+                           },
 "normalizar_agregado":
 { Args: { "t": string }; Returns: string
                            },
@@ -1795,14 +1855,17 @@ export type Database = {
 "pase_vistos_de":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"passkey_para_olvido":
+{ Args: { "contador": number,"credencial": string,"sesion": string }; Returns: boolean
+                           },
 "passkey_registrar":
 { Args: { "auth_user": string,"contador": number,"credencial": string,"llave": string,"sesion": string,"transportes": (string)[] }; Returns: undefined
                            },
+"passkey_usada":
+{ Args: { "contador": number,"credencial": string,"sesion": string }; Returns: boolean
+                           },
 "passkey_usada_cuenta":
 { Args: { "contador": number,"credencial": string,"usuario": string }; Returns: boolean
-                           },
-"passkey_usada_dispositivo":
-{ Args: { "contador": number,"credencial": string,"sesion": string }; Returns: boolean
                            },
 "passkeys_de":
 { Args: { "auth_user": string,"sesion": string }; Returns: {
@@ -1867,9 +1930,22 @@ export type Database = {
 "persona_breve":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: Json
                            },
+"persona_de_credencial":
+{ Args: { "p_credencial": string,"p_hospital": string }; Returns: {
+              "contador": number,"llave_publica": string,"manejador": string,"personal_id": string,"transportes": (string)[]
+            }[]
+                           },
 "persona_de_formato":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: Json
                            },
+"persona_para_codigo":
+{ Args: { "p_persona": string,"p_servicio": string,"p_unidad": string }; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "persona_vista_censo":
 { Args: { "p_servicio": string }; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -2203,11 +2279,24 @@ export type Database = {
 "resultados_ligados_desde":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"resumen_accesos_del_servicio":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "con_pin": number,"total": number
+            }[]
+                           },
 "reto_consumir":
 { Args: { "id": string,"proposito": string,"sujeto": string }; Returns: string
                            },
 "reto_crear":
 { Args: { "proposito": string,"reto": string,"sujeto": string }; Returns: string
+                           },
+"revisar_codigo":
+{ Args: { "p_equipo": string,"p_hospital": string,"p_huella": string }; Returns: Record<string, unknown>
+                           },
+"revisar_personas_nuevas":
+{ Args: { "p_nombres": (string)[] }; Returns: {
+              "nombre": string,"orden": number,"persona": string
+            }[]
                            },
 "revocar_sesion":
 { Args: { "nueva": string,"sesion": string }; Returns: undefined
@@ -2382,6 +2471,9 @@ export type Database = {
                            },
 "texto_sin_cirugia":
 { Args: { "motivo": string }; Returns: string
+                           },
+"tiene_pin_v2":
+{ Args: { "p_persona": string }; Returns: boolean
                            },
 "tipo_hospital_servicio":
 { Args: { "p_servicio": string }; Returns: Json
@@ -4290,14 +4382,14 @@ isOneToOne: false
                   ]
                 },"medicos_base": {
                   Row: {
-                    "actualizado_en": string,"creado_en": string,"matricula": string,"orden_rol": number | null,"personal_id": string,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_personal"],"turno": Database["public"]['Enums']["turno_laboral"] | null,"unidad_id": string,"version": number
+                    "actualizado_en": string,"creado_en": string,"matricula": string | null,"orden_rol": number | null,"personal_id": string,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_personal"],"turno": Database["public"]['Enums']["turno_laboral"] | null,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"creado_en"?: string,"matricula": string,"orden_rol"?: number | null,"personal_id": string,"servicio_id": string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"turno"?: Database["public"]['Enums']["turno_laboral"] | null,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"creado_en"?: string,"matricula"?: string | null,"orden_rol"?: number | null,"personal_id": string,"servicio_id": string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"turno"?: Database["public"]['Enums']["turno_laboral"] | null,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"creado_en"?: string,"matricula"?: string,"orden_rol"?: number | null,"personal_id"?: string,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"turno"?: Database["public"]['Enums']["turno_laboral"] | null,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"creado_en"?: string,"matricula"?: string | null,"orden_rol"?: number | null,"personal_id"?: string,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"turno"?: Database["public"]['Enums']["turno_laboral"] | null,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -5992,14 +6084,14 @@ isOneToOne: false
                   ]
                 },"sesiones_dispositivo": {
                   Row: {
-                    "ambito": Database["public"]['Enums']["ambito_acceso"],"compartida": boolean,"creado_en": string,"enlace_id": string,"etiqueta": string | null,"id": string,"ip": unknown,"navegador": string | null,"nombre_fijo": boolean,"personal_declarado_id": string | null,"revocada_en": string | null,"servicio_id": string,"ultimo_uso_en": string,"unidad_id": string
+                    "ambito": Database["public"]['Enums']["ambito_acceso"],"compartida": boolean,"creado_en": string,"enlace_id": string | null,"equipo": string | null,"etiqueta": string | null,"id": string,"ip": unknown,"migrada_en": string | null,"navegador": string | null,"nombre_fijo": boolean,"origen": string,"personal_declarado_id": string | null,"recordado": boolean,"revocada_en": string | null,"servicio_id": string,"ultimo_uso_en": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ambito": Database["public"]['Enums']["ambito_acceso"],"compartida"?: boolean,"creado_en"?: string,"enlace_id": string,"etiqueta"?: string | null,"id": string,"ip"?: unknown,"navegador"?: string | null,"nombre_fijo"?: boolean,"personal_declarado_id"?: string | null,"revocada_en"?: string | null,"servicio_id": string,"ultimo_uso_en"?: string,"unidad_id": string
+                    "ambito": Database["public"]['Enums']["ambito_acceso"],"compartida"?: boolean,"creado_en"?: string,"enlace_id"?: string | null,"equipo"?: string | null,"etiqueta"?: string | null,"id": string,"ip"?: unknown,"migrada_en"?: string | null,"navegador"?: string | null,"nombre_fijo"?: boolean,"origen"?: string,"personal_declarado_id"?: string | null,"recordado"?: boolean,"revocada_en"?: string | null,"servicio_id": string,"ultimo_uso_en"?: string,"unidad_id": string
                   }
                   Update: {
-                    "ambito"?: Database["public"]['Enums']["ambito_acceso"],"compartida"?: boolean,"creado_en"?: string,"enlace_id"?: string,"etiqueta"?: string | null,"id"?: string,"ip"?: unknown,"navegador"?: string | null,"nombre_fijo"?: boolean,"personal_declarado_id"?: string | null,"revocada_en"?: string | null,"servicio_id"?: string,"ultimo_uso_en"?: string,"unidad_id"?: string
+                    "ambito"?: Database["public"]['Enums']["ambito_acceso"],"compartida"?: boolean,"creado_en"?: string,"enlace_id"?: string | null,"equipo"?: string | null,"etiqueta"?: string | null,"id"?: string,"ip"?: unknown,"migrada_en"?: string | null,"navegador"?: string | null,"nombre_fijo"?: boolean,"origen"?: string,"personal_declarado_id"?: string | null,"recordado"?: boolean,"revocada_en"?: string | null,"servicio_id"?: string,"ultimo_uso_en"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {

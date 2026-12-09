@@ -206,8 +206,9 @@ export async function proxy(request: NextRequest) {
     return sinTocarSesion(redirigir(request, RUTA_SIN_ACCESO));
   }
   const conNombre = dispositivo.ambito === "personal" || dispositivo.ambito === "quirofano";
-  if (conNombre && dispositivo.estado === "bloqueada") {
-    // Bloqueado de verdad en la base: solo la pantalla de desbloqueo.
+  if (conNombre && (dispositivo.estado === "bloqueada" || dispositivo.estado === "requiere_pin")) {
+    // Bloqueado de verdad en la base (o, tras 30 días sin entrar, solo con su PIN: 0803): solo la
+    // pantalla de desbloqueo.
     if (ruta === RUTA_DESBLOQUEAR) return listo(respuesta);
     return conSesion(
       redirigir(request, `${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`),

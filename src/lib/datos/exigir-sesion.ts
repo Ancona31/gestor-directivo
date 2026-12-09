@@ -18,7 +18,8 @@ import { estadoDispositivo, jefeVigente, sesionVigente } from "@/lib/datos/sesio
  */
 export async function fueraSinSesion(cliente: ClienteSupabase): Promise<never> {
   const dispositivo = await estadoDispositivo(cliente).catch(() => null);
-  if (dispositivo?.estado === "bloqueada") redirect(RUTA_DESBLOQUEAR);
+  if (dispositivo?.estado === "bloqueada" || dispositivo?.estado === "requiere_pin")
+    redirect(RUTA_DESBLOQUEAR);
   redirect(RUTA_SIN_ACCESO);
 }
 
