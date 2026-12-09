@@ -1214,6 +1214,21 @@ html:has(dialog[data-retrae][open]:not([data-cerrando])) [data-escena],
 html[data-menu-abierto] [data-escena] {
   scale: var(--escala-fondo-alerta);
 }
+/* El pase de visita del teléfono (fijo, a pantalla completa) vive dentro de la escena desde el
+   servidor y no se muda al hidratar (o1: mudarlo lo remontaba entero). Mientras se ve, nada
+   transforma la escena que lo contiene (hojas que la retraen, alertas, menús, empuje): un
+   transform la volvería su bloque contenedor y el pase se encogería o se movería con ella. Gana
+   también al estilo en línea y a las animaciones del resorte (!important). Van en dos reglas: en
+   una sola, el minificador funde `transform` con `scale` en `transform: scale(1)`, que ya no es
+   «none» y SÍ crea bloque contenedor. */
+@media not all and (min-width: 768px) and (min-height: 500px) {
+  [data-escena]:has([data-pase-telefono]) {
+    transform: none !important;
+  }
+  :where([data-escena]):has([data-pase-telefono]) {
+    scale: none !important;
+  }
+}
 
 @layer base {
   html {

@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   expect,
   test,
@@ -13,6 +13,7 @@ import { nssFicticio } from "./apoyo/censo";
 import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
+  clienteDePruebas,
   crearEnlacePersona,
   dispositivoDe,
   haySupabase,
@@ -219,6 +220,181 @@ test("pase a 390×560, 320×568 y 844×390: «Dar de alta» en la zona de accion
     await foto(page, `${ancho}x${alto}-pase`);
     await ctx.close();
   }
+});
+
+/** Una «radiografía» ficticia dibujada en la página (nunca una imagen real), en JPEG. */
+async function dibujoFicticio(page: Page, n: number): Promise<Buffer> {
+  const b64 = await page.evaluate((n) => {
+    const c = document.createElement("canvas");
+    c.width = 300;
+    c.height = 400;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#0a0b0d";
+    g.fillRect(0, 0, 300, 400);
+    g.fillStyle = "rgba(200,206,214,.85)";
+    g.fillRect(120, 0, 45 + n * 5, 190);
+    g.fillStyle = "#fff";
+    g.font = "bold 24px sans-serif";
+    g.fillText(`Ficticia ${n}`, 20, 380);
+    return c.toDataURL("image/jpeg", 0.8).split(",")[1];
+  }, n);
+  return Buffer.from(b64, "base64");
+}
+
+/** Sube una Rx al paciente como lo hace la app (reserva, Storage y confirmación con su hash). */
+async function subirRx(e: Escenario, quien: string, jpeg: Buffer) {
+  const d = await dispositivoDe(e.j.servicioId, quien);
+  const { data, error } = await d.schema("app").rpc("fn_reservar_adjunto", {
+    p_estancia: e.estanciaId,
+    p_mime: "image/jpeg",
+    p_bytes: jpeg.length,
+    p_tipo: "estudio",
+    p_modalidad: "rx",
+  } as never);
+  if (error) throw new Error(`reserva: ${error.message}`);
+  const r = data as unknown as { archivo_id: string; bucket: string; ruta: string };
+  const bd = clienteDePruebas();
+  const subida = await bd.storage
+    .from(r.bucket)
+    .upload(r.ruta, jpeg, { contentType: "image/jpeg", upsert: true });
+  if (subida.error) throw new Error(`subida: ${subida.error.message}`);
+  const confirmar = await bd
+    .from("archivos")
+    .update({
+      subido_en: new Date().toISOString(),
+      sha256: `\\x${createHash("sha256").update(jpeg).digest("hex")}`,
+    } as never)
+    .eq("id", r.archivo_id)
+    .select("id");
+  if (confirmar.error) throw new Error(`confirmar: ${confirmar.error.message}`);
+}
+
+test("pase del teléfono: la zona de acciones y la tarjeta no se remontan al hidratar, al llegar la evidencia, con avisos en vivo ni al cambiar el alto", async ({
+  browser,
+}) => {
+  // o1: el pase del teléfono se pintaba en su lugar al hidratar y en seguida se mudaba al body
+  // con un portal; React lo desmontaba y lo volvía a montar entero, y «Dar de alta» (ya hidratado)
+  // se desprendía del documento. Aquí se guarda el PRIMER nodo del botón y de la tarjeta que pone
+  // el HTML del servidor (el que React hidrata) y se comprueba que el que se ve sigue siendo ese
+  // tras hidratar, al llegar la evidencia, con avisos en vivo y al cambiar el alto.
+  const e = await escenario("Paciente Prueba Remonte");
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 560 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+    hasTouch: true,
+  });
+  await ctx.addInitScript(() => {
+    const w = window as unknown as { __primeros: Record<string, Element> };
+    w.__primeros = {};
+    const QUE: Record<string, string> = {
+      boton: "[data-pase-telefono] [data-dar-de-alta]",
+      tarjeta: "[data-pase-telefono] [data-tarjeta-pase][data-actual]",
+    };
+    new MutationObserver(() => {
+      for (const [k, s] of Object.entries(QUE)) {
+        if (w.__primeros[k]) continue;
+        const el = document.querySelector(s);
+        if (el) w.__primeros[k] = el;
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const page = await entrar(ctx, e.j);
+  // El canal en vivo del pase quedó suscrito (la respuesta «ok» de Realtime a su tema): los
+  // avisos de abajo se mandan cuando la pantalla ya escucha.
+  const suscrito = new Promise<void>((listo) =>
+    page.on("websocket", (ws) =>
+      ws.on("framereceived", ({ payload }) => {
+        const t = String(payload);
+        if (t.includes("phx_reply") && t.includes("en-vivo:") && t.includes('"status":"ok"'))
+          listo();
+      }),
+    ),
+  );
+  await page.goto(`/hoy/pase?paciente=${e.estanciaId}&filtro=todos`);
+  const pase = page.locator("[data-pase-telefono]");
+  const boton = pase.locator("[data-dar-de-alta]");
+  const tarjeta = pase.locator("[data-tarjeta-pase][data-actual]");
+  await esperarHidratacion(boton);
+  await suscrito;
+  const mismos = async (cuando: string) => {
+    for (const [nombre, l, clave] of [
+      ["«Dar de alta»", boton, "boton"],
+      ["la tarjeta", tarjeta, "tarjeta"],
+    ] as const)
+      expect(
+        await l.evaluate(
+          (el, k) =>
+            el.isConnected &&
+            el === (window as unknown as { __primeros: Record<string, Element> }).__primeros[k],
+          clave,
+        ),
+        `${cuando}: ${nombre} es el mismo nodo que pintó el servidor`,
+      ).toBe(true);
+  };
+  await mismos("al hidratar");
+
+  // Llega la evidencia: otra persona sube una Rx (aviso en vivo de `archivos`) y la tira aparece.
+  await subirRx(e, e.j.medicos[0], await dibujoFicticio(page, 1));
+  await expect(tarjeta.locator("[data-evidencia-mini]")).toHaveCount(1, { timeout: 20_000 });
+  await mismos("con la evidencia");
+  await subirRx(e, e.j.medicos[0], await dibujoFicticio(page, 2));
+  await expect(tarjeta.locator("[data-evidencia-mini]")).toHaveCount(2, { timeout: 20_000 });
+  await mismos("con otra foto en vivo");
+
+  // Un aviso en vivo de otra cosa del paciente (su nombre): la pantalla se pone al día sola.
+  psql(`update public.pacientes set nombre_completo = nombre_completo || ' Corregido'
+         where id = (select paciente_id from public.estancias where id = '${e.estanciaId}')`);
+  await expect(tarjeta).toContainText(`${e.paciente} Corregido`, { timeout: 20_000 });
+  await mismos("tras el aviso en vivo");
+
+  // Cambia el alto (cupo de renglones) y se acuesta el teléfono (los filtros suben a la barra).
+  for (const [ancho, alto] of [
+    [390, 844],
+    [844, 390],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await expect(boton).toBeInViewport();
+    await mismos(`a ${ancho}×${alto}`);
+  }
+
+  // Lo que el portal cuidaba: aunque algo pida transformar la escena (el menú y las alertas la
+  // retraen con `scale`; el empuje de la ficha y las hojas que retraen, con `transform` en línea),
+  // el pase sigue a pantalla completa, sin encogerse ni moverse: la escena que lo contiene no se
+  // transforma mientras se ve (globals.css). Y una hoja encima no lo toca.
+  await page.setViewportSize({ width: 390, height: 560 });
+  const geometriaDelPase = () =>
+    pase.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const transformados: string[] = [];
+      for (let a = el.parentElement; a; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (cs.transform !== "none" || cs.scale !== "none")
+          transformados.push(`${a.tagName}.${String(a.className).slice(0, 40)}`);
+      }
+      return { caja: [r.x, r.y, r.width, r.height].map(Math.round), transformados };
+    });
+  const quieto = { caja: [0, 0, 390, 560], transformados: [] };
+  await page.evaluate(() => document.documentElement.setAttribute("data-menu-abierto", ""));
+  expect(await geometriaDelPase(), "con el menú abierto").toEqual(quieto);
+  await page.evaluate(() => {
+    document.documentElement.removeAttribute("data-menu-abierto");
+    document.querySelector<HTMLElement>("[data-escena]")!.style.transform =
+      "translate3d(-109px, 10px, 0) scale(0.94)";
+  });
+  expect(await geometriaDelPase(), "con la escena empujada o retraída").toEqual(quieto);
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>("[data-escena]")!.style.transform = "";
+  });
+  await boton.tap();
+  const hoja = page.getByRole("dialog", { name: "¿Para cuándo?" });
+  await expect(hoja).toBeVisible();
+  expect(await geometriaDelPase(), "con una hoja encima").toEqual(quieto);
+  await page.keyboard.press("Escape");
+  await expect(hoja).toBeHidden();
+  await mismos("tras abrir y cerrar una hoja");
+  await ctx.close();
 });
 
 test("1280 ficha: «En 2 días» → prealta de ese día; «Cambiar día» a otra fecha; «Deshacer» la cancela", async ({
