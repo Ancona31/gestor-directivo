@@ -5,6 +5,7 @@ import { PESO, TABULAR } from "../tipografia";
 import {
   estadoValor,
   fechaToma,
+  nivelValor,
   tendenciaEnFila,
   type FilaTabla,
   type Historico,
@@ -15,7 +16,9 @@ import {
  * Histórico de laboratorios en papel (carta horizontal, blanco y negro): la misma tabla de la
  * pantalla, con nombre, cama y rango normal de cada renglón. Lo más reciente a la izquierda; si no
  * caben todas las tomas, siguen en otra hoja con la primera columna repetida. Fuera de rango con
- * ↑ ↓; la tendencia con ▲ ▼ pequeños; lo anulado tachado; lo corregido marcado.
+ * ↑ ↓ en negritas; la glucosa en alerta (0711, amarillo en pantalla) con ↑ subrayado, sin negritas,
+ * para que se distinga sin color; la tendencia con ▲ ▼ pequeños; lo anulado tachado; lo corregido
+ * marcado.
  */
 export interface DatosHistoricoImpreso {
   historico: Historico;
@@ -46,6 +49,7 @@ const s = StyleSheet.create({
   hora: { fontSize: 6.8, color: TINTA.secundaria, textAlign: "right" },
   valor: { fontSize: 8.6, ...TABULAR, textAlign: "right" },
   fuera: { fontWeight: PESO.semi },
+  alerta: { textDecoration: "underline" },
   marca: { fontSize: 6.2, color: TINTA.secundaria, textAlign: "right" },
   anulado: { fontSize: 7.4, color: TINTA.secundaria, textDecoration: "line-through" },
   vacio: { fontSize: 8.6, color: "#BBBBBB", textAlign: "right" },
@@ -72,6 +76,8 @@ function Celdas({
     <View>
       {cs.map((c, i) => {
         const e = fila.clave && c.valor !== null ? estadoValor(fila.clave, c.valor, h.config) : 0;
+        const nivel =
+          fila.clave && c.valor !== null ? nivelValor(fila.clave, c.valor, h.config) : "normal";
         if (c.anulado)
           return (
             <Text key={i} style={s.anulado}>
@@ -87,7 +93,15 @@ function Celdas({
                   .join(" · ")}
               </Text>
             ) : null}
-            <Text style={e !== 0 ? [s.valor, s.fuera] : s.valor}>
+            <Text
+              style={
+                nivel === "rojo"
+                  ? [s.valor, s.fuera]
+                  : nivel === "alerta"
+                    ? [s.valor, s.alerta]
+                    : s.valor
+              }
+            >
               {e > 0 ? "↑" : e < 0 ? "↓" : ""}
               {c.texto}
               {t && i === cs.findIndex((x) => !x.anulado) ? ` ${FLECHA[t]}` : ""}
@@ -168,8 +182,11 @@ export function PlantillaHistoricoLabs({ datos }: { datos: DatosHistoricoImpreso
         </View>
       ))}
       <Text style={s.nota}>
-        Lo más reciente a la izquierda. ↑ ↓ fuera del rango normal del servicio; ▲ ▼ sube o baja
-        respecto a la toma anterior. Lo anulado va tachado; lo corregido, marcado.
+        Lo más reciente a la izquierda. ↑ ↓ en negritas: fuera del rango normal del servicio;
+        {h.filas.some((f) => f.clave === "glucosa")
+          ? " ↑ subrayado, sin negritas: glucosa en alerta (arriba del normal, sin pasar del corte de no operable);"
+          : ""}{" "}
+        ▲ ▼ sube o baja respecto a la toma anterior. Lo anulado va tachado; lo corregido, marcado.
         {convertidos
           ? ` PCR capturada en otra unidad, convertida a ${h.config.pcrUnidad} (1 mg/dL = 10 mg/L).`
           : ""}{" "}

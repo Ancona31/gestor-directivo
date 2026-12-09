@@ -36,11 +36,19 @@ export type EstadoCenso =
   | "listo_para_alta"
   | "alta_demorada";
 
+/**
+ * Cómo se pinta un laboratorio con la configuración del servicio: «alta» y «baja» en alarma (▲ ▼),
+ * «alerta» con ↑ sin negritas (la glucosa en amarillo, 0711).
+ */
+export type NivelLabCenso = "normal" | "alerta" | "alta" | "baja";
+
 /** Un valor de laboratorio con la fecha de la toma. */
 export interface MedicionLab {
   valor: number;
   /** AAAA-MM-DD de la toma. */
   fecha: string;
+  /** Hoy solo la glucosa (0711); sin él, los cortes de fábrica (`fueraDeCorte`). */
+  nivel?: NivelLabCenso;
 }
 
 /** Últimos laboratorios de referencia. Cada uno `null` si no hay dato. */
@@ -51,7 +59,9 @@ export interface LaboratoriosCenso {
   tp: MedicionLab | null;
   /** Plaquetas por µL (p. ej. 142000). Rojo si < 150,000. */
   plaquetas: MedicionLab | null;
-  /** Glucosa sérica, mg/dL. Rojo si > 200. */
+  /**
+   * Glucosa sérica, mg/dL (0711): rojo si > 190 (descontrol) o < 60 (hipoglucemia); ámbar 126–190.
+   */
   glucosa: MedicionLab | null;
   /** TSH, mUI/L. Solo si el paciente tiene enfermedad tiroidea; sin corte aún. */
   tsh: MedicionLab | null;

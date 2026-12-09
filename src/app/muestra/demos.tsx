@@ -626,7 +626,7 @@ export function DemoAlertas() {
               forma="detalle"
               faltantes={["Valoración preanestésica (VPA)", "Plaquetas sin capturar"]}
             />
-            <Semaforo estado="rojo" forma="detalle" faltantes={["Glucosa 236 mg/dL (> 200)"]} />
+            <Semaforo estado="rojo" forma="detalle" faltantes={["Glucosa 236 mg/dL (> 190)"]} />
           </div>
         }
       />

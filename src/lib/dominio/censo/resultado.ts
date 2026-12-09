@@ -18,6 +18,8 @@ export interface ValorResultado {
   valor: number;
   /** Fuera de rango según la configuración del servicio (la base lo calcula). */
   fuera: boolean;
+  /** La glucosa en alerta (0711, amarillo): arriba del normal sin pasar del corte de no operable. */
+  alerta?: boolean;
   /** Se anuló después (corregido): no cuenta. */
   anulado: boolean;
 }
@@ -121,6 +123,7 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
                   clave: v.clave as ClaveValorLab,
                   valor: v.valor,
                   fuera: v.fuera === true,
+                  ...(v.alerta === true && v.fuera !== true ? { alerta: true } : {}),
                   anulado: v.anulado === true,
                 },
               ]
@@ -314,10 +317,11 @@ export function esperaResultado(
 /** Notas de cierre que pone la base y no dicen nada que corroborar. */
 const NOTAS_GENERICAS = [/^resultados capturados/i, /^valoración capturada/i];
 
-/** Pieza de texto del resultado; `rojo`: fuera de rango. */
+/** Pieza de texto del resultado; `rojo`: fuera de rango; `alerta`: la glucosa en amarillo (0711). */
 export interface PiezaResultado {
   texto: string;
   rojo?: boolean;
+  alerta?: boolean;
 }
 
 export interface ResumenResultado {
@@ -353,7 +357,11 @@ export function piezasDeLabs(
   for (const b of labs) {
     for (const v of b.valores)
       if (!v.anulado && (!pedidos || pedidos.includes(v.clave)))
-        piezas.push({ texto: textoValor(v), rojo: v.fuera });
+        piezas.push({
+          texto: textoValor(v),
+          rojo: v.fuera,
+          ...(v.alerta && !v.fuera ? { alerta: true } : {}),
+        });
     if (!pedidos) for (const o of b.otros) if (!o.anulado) piezas.push({ texto: textoOtro(o) });
   }
   return piezas;

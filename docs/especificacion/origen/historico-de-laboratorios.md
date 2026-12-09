@@ -30,8 +30,22 @@ confirmar); [No se habló].
 
 ## Decisiones (mandan sobre la maqueta donde difieren)
 
-1. [Aceptada] **Glucosa:** normal 100–180 mg/dL (meta hospitalaria, no la de ayuno). El corte «no
-   operable 200» se queda.
+1. [Aceptada, cambiada por Ángel el 9 dic] **Glucosa en tres bandas.** Sustituye a la decisión
+   original («normal 100–180 mg/dL, meta hospitalaria; el corte no operable 200 se queda»).
+   Motivo: con 100–180, una glucosa de 86 salía marcada como baja. Desde el 9 dic, de fábrica:
+   - menos de 60: rojo, «hipoglucemia»;
+   - 60–125: verde, normal (los extremos cuentan como normales);
+   - 126–190: amarillo, alerta; no bloquea la cirugía ni genera pendiente;
+   - más de 190: rojo, «descontrol metabólico», no operable. El corte de no operable baja de 200
+     a 190 y es el mismo número para el rojo de la gráfica y para no operable (no son dos cortes
+     que el jefe pueda desalinear).
+   El jefe edita el normal (60–125) y el corte (190) en «Rangos de laboratorio»; el máximo del
+   normal va siempre debajo del corte. «Restaurar valores de fábrica» devuelve estos valores. El
+   amarillo se ve en la gráfica (banda amarilla además de la verde), la tabla, la hoja impresa
+   (distinguible en blanco y negro), los mosaicos de la ficha, la columna de laboratorios del
+   censo, el censo impreso y la tarjeta del pase. Solo la glucosa: los demás laboratorios siguen
+   con dos estados. Construido en s1 (`0711_glucosa_tres_bandas`;
+   `docs/estado/reportes/s1-glucosa-tres-bandas.md`).
 2. [Aceptada] **Hemoglobina:** sin rango por sexo. Normal de 10 hacia arriba, sin tope rojo;
    menos de 10 en rojo «anemia»; menos de 8 «anemia severa». Son los cortes que ya existían
    (`hb_baja` 10, `hb_transfusion` 8): no se duplican.
@@ -81,7 +95,8 @@ confirmar); [No se habló].
   número («< 0.05») sí se queda como «otro». Los viejos se quedan como están y se reconocen.
 - [Claude] Un «otro» reconocido sin unidad toma la del parámetro, salvo la PCR (sin unidad no se
   sabe si es mg/L o mg/dL): esa va solo a la tabla.
-- [Claude] Los extremos del rango cuentan como normales (glucosa 180 está dentro).
+- [Claude] Los extremos del rango cuentan como normales (glucosa 125 está dentro; 190 es alerta,
+  no rojo).
 - [Claude] En el pase, el rojo de Hb, TP, plaquetas, glucosa y TSH sigue los cortes de siempre del
   censo; el de los nuevos, su rango normal.
 - [Claude] Qué sigue la elección del jefe: la tarjeta del pase sí. Los mosaicos de la ficha siguen
@@ -100,7 +115,7 @@ confirmar); [No se habló].
 | INR | 0.8–1.1 | [MedlinePlus, TP/INR](https://medlineplus.gov/ency/article/003652.htm) |
 | TTPa | 25–35 s | [MedlinePlus, TTP](https://medlineplus.gov/ency/article/003653.htm) |
 | Plaquetas | 150–400 mil/µL | [MedlinePlus, Plaquetas](https://medlineplus.gov/ency/article/003647.htm) |
-| Glucosa | 100–180 mg/dL (hospitalizado no crítico) | [ADA, hospital](https://pmc.ncbi.nlm.nih.gov/articles/11635037); [ADA Standards 2025](https://doi.org/10.2337/dc25-S002) |
+| Glucosa | 60–125 mg/dL normal; 126–190 alerta; > 190 no operable; < 60 hipoglucemia (Ángel, 9 dic) | Decisión de Ángel, 9 dic (antes 100–180, meta hospitalaria: [ADA, hospital](https://pmc.ncbi.nlm.nih.gov/articles/11635037); [ADA Standards 2025](https://doi.org/10.2337/dc25-S002)) |
 | Creatinina | 0.7–1.3 mg/dL | [MedlinePlus, Creatinina](https://medlineplus.gov/ency/article/003475.htm) |
 | PCR | < 5 mg/L (< 0.5 mg/dL) | [Mayo Clinic Labs, CRP](https://www.mayocliniclabs.com/test-catalog/overview/9731); [MedlinePlus, PCR](https://medlineplus.gov/ency/article/003356.htm) |
 | Procalcitonina | < 0.1 ng/mL; 0.25 / 0.5 / 2 | [UNMC](https://www.unmc.edu/intmed/divisions/id/asp/procal.html); [U. Michigan](https://mlabs.umich.edu/tests/procalcitonin); [Labcorp](https://www.labcorp.com/test-menu/33581/procalcitonin) |

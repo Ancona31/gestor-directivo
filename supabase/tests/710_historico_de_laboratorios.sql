@@ -101,7 +101,7 @@ declare
   c jsonb := app.config_labs_de_sesion();
 begin
   assert c #>> '{rangos,hb,min}' = '10' and c #> '{rangos,hb,max}' = 'null'::jsonb, 'Hb: 10 o más: ' || c::text;
-  assert c #>> '{rangos,glucosa,min}' = '100' and c #>> '{rangos,glucosa,max}' = '180', 'glucosa 100–180';
+  assert c #>> '{rangos,glucosa,min}' = '60' and c #>> '{rangos,glucosa,max}' = '125', 'glucosa 60–125 (0711)';
   assert c #>> '{rangos,pcr,max}' = '5' and c ->> 'pcr_unidad' = 'mg/L', 'PCR < 5 mg/L';
   assert c #>> '{rangos,tsh,min}' = '0.4' and c #>> '{rangos,tsh,max}' = '4.5', 'TSH de sus cortes';
   assert c #>> '{rangos,creatinina,max}' = '1.3';
@@ -253,7 +253,7 @@ do $$
 declare
   c jsonb := app.config_labs_de_sesion();
 begin
-  assert c #>> '{rangos,glucosa,max}' = '180', 'los rangos de A no tocan a B: ' || c::text;
+  assert c #>> '{rangos,glucosa,max}' = '125', 'los rangos de A no tocan a B: ' || c::text;
   assert c ->> 'pcr_unidad' = 'mg/L' and c #>> '{rangos,hb,min}' = '10';
   assert c -> 'pase' = '["hb", "tp", "plaquetas", "glucosa", "creatinina"]'::jsonb;
   assert app.historico_laboratorios(pg_temp.k('a')) is null, 'el jefe vecino tampoco ve el histórico';
@@ -265,8 +265,8 @@ do $$
 declare
   c jsonb := app.fn_restaurar_rangos_lab();
 begin
-  assert c #>> '{rangos,glucosa,max}' = '180' and c ->> 'pcr_unidad' = 'mg/L' and c #>> '{rangos,pcr,max}' = '5';
-  assert c #>> '{cortes,hb_baja}' = '10' and c #>> '{cortes,glucosa_no_operable}' = '200', c::text;
+  assert c #>> '{rangos,glucosa,max}' = '125' and c ->> 'pcr_unidad' = 'mg/L' and c #>> '{rangos,pcr,max}' = '5';
+  assert c #>> '{cortes,hb_baja}' = '10' and c #>> '{cortes,glucosa_no_operable}' = '190', c::text;
   assert c -> 'pase' = '["hb", "pcr", "plaquetas", "glucosa", "creatinina"]'::jsonb, 'los del pase se quedan';
 end $$;
 

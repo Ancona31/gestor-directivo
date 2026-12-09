@@ -140,7 +140,8 @@ begin
   assert (c ->> 'hb_baja')::numeric = 10 and (c ->> 'hb_transfusion')::numeric = 8, c::text;
   assert (c ->> 'tp_prolongado_seg')::numeric = 15 and (c ->> 'plaquetas_bajas')::numeric = 150000,
     'decisiones del 28-nov, no los umbrales viejos de F0';
-  assert (c ->> 'glucosa_no_operable')::numeric = 200 and (c ->> 'edad_valoracion')::numeric = 45;
+  assert (c ->> 'glucosa_no_operable')::numeric = 190 and (c ->> 'edad_valoracion')::numeric = 45;
+  assert (c ->> 'glucosa_normal_min')::numeric = 60 and (c ->> 'glucosa_normal_max')::numeric = 125, '0711';
   assert (c ->> 'cama_unica')::boolean and c ->> 'actualizacion_diaria' = 'aviso';
   assert app.config_censo('00000000-0000-0000-0000-0000000000ff') = app.censo_valores_de_fabrica(),
     'sin configuración: fábrica';

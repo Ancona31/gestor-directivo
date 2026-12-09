@@ -10,6 +10,7 @@
  * capturado: solo cómo se marca.
  */
 import { paredEnZona } from "./fechas";
+import { GLUCOSA_FABRICA, TEXTO_BANDA_GLUCOSA, bandaGlucosa, type LimitesGlucosa } from "./glucosa";
 
 // ── Parámetros ──────────────────────────────────────────────────────────────────
 export type ClaveParametro =
@@ -249,7 +250,8 @@ const RANGOS_FABRICA: Readonly<Record<ClaveParametro, Rango>> = {
   inr: { min: 0.8, max: 1.1 },
   ttpa: { min: 25, max: 35 },
   plaquetas: { min: 150_000, max: 400_000 },
-  glucosa: { min: 100, max: 180 },
+  // 0711 (Ángel, 9 dic): en ayuno. Arriba y hasta el corte de no operable, amarillo.
+  glucosa: { min: GLUCOSA_FABRICA.min, max: GLUCOSA_FABRICA.max },
   creatinina: { min: 0.7, max: 1.3 },
   pcr: RANGO_PCR_FABRICA["mg/L"],
   procalcitonina: { min: null, max: 0.1 },
@@ -261,7 +263,7 @@ const CORTES_FABRICA: Readonly<Record<ClaveCorte, number>> = {
   hb_transfusion: 8,
   tp_prolongado_seg: 15,
   plaquetas_bajas: 150_000,
-  glucosa_no_operable: 200,
+  glucosa_no_operable: GLUCOSA_FABRICA.noOperable,
   tsh_baja: 0.4,
   tsh_alta: 4.5,
   tsh_critica: 10,
@@ -340,6 +342,28 @@ function paseDe(x: unknown, fabrica: readonly ClaveParametro[]): ClaveParametro[
 const unidadPcr = (x: unknown, defecto: UnidadPcr): UnidadPcr =>
   x === "mg/L" || x === "mg/dL" ? x : defecto;
 
+/**
+ * La glucosa con mínimo y máximo, y el máximo debajo del corte de no operable (espejo de
+ * app.glucosa_normal, 0711); si no, la de fábrica con el máximo recortado al corte.
+ */
+function glucosaAlineada(
+  rangos: Record<ClaveParametro, Rango>,
+  fabrica: Record<ClaveParametro, Rango>,
+  cortes: Record<ClaveCorte, number>,
+): Record<ClaveParametro, Rango> {
+  const g = rangos.glucosa;
+  const corte = cortes.glucosa_no_operable;
+  if (g.min !== null && g.max !== null && g.max < corte) return rangos;
+  const f = fabrica.glucosa;
+  return {
+    ...rangos,
+    glucosa: {
+      min: f.min ?? GLUCOSA_FABRICA.min,
+      max: Math.min(f.max ?? GLUCOSA_FABRICA.max, corte),
+    },
+  };
+}
+
 /** Lo que devuelve la base (app.config_labs) o cualquier objeto parcial; lo malformado, de fábrica. */
 export function normalizarConfigLabs(entrada: unknown): ConfigLabs {
   const o = (entrada && typeof entrada === "object" ? entrada : {}) as Record<string, unknown>;
@@ -355,9 +379,10 @@ export function normalizarConfigLabs(entrada: unknown): ConfigLabs {
   });
   const cortesFabrica = cortesDe(f.cortes, CORTES_FABRICA);
   const paseFabrica = paseDe(f.pase, PASE_FABRICA);
+  const cortes = cortesDe(o.cortes, cortesFabrica);
   return {
-    rangos: rangosDe(o.rangos, rangosFabrica),
-    cortes: cortesDe(o.cortes, cortesFabrica),
+    rangos: glucosaAlineada(rangosDe(o.rangos, rangosFabrica), rangosFabrica, cortes),
+    cortes,
     pcrUnidad: pcrUnidadActual,
     pase: paseDe(o.pase, paseFabrica),
     fabrica: {
@@ -380,13 +405,48 @@ export function estadoValor(clave: ClaveParametro, valor: number, cfg: ConfigLab
   return 0;
 }
 
-/** «10 o más», «100–180», «hasta 5»: el rango normal en la unidad que se muestra. */
+/** Los límites de la glucosa en tres bandas (0711) con la configuración del servicio. */
+export function limitesGlucosaDe(cfg: Pick<ConfigLabs, "rangos" | "cortes">): LimitesGlucosa {
+  const r = cfg.rangos.glucosa;
+  const noOperable = cfg.cortes.glucosa_no_operable;
+  return {
+    min: r.min ?? GLUCOSA_FABRICA.min,
+    max: Math.min(r.max ?? GLUCOSA_FABRICA.max, noOperable),
+    noOperable,
+  };
+}
+
+/**
+ * Cómo se pinta un valor: «normal», «alerta» (amarillo) o «rojo». Solo la glucosa tiene banda de
+ * alerta (Ángel, 9 dic: 126–190); en los demás, todo lo que sale del normal es rojo.
+ */
+export type Nivel = "normal" | "alerta" | "rojo";
+
+export function nivelValor(clave: ClaveParametro, valor: number, cfg: ConfigLabs): Nivel {
+  if (clave === "glucosa") {
+    const b = bandaGlucosa(valor, limitesGlucosaDe(cfg));
+    return b === "normal" ? "normal" : b === "alerta" ? "alerta" : "rojo";
+  }
+  return estadoValor(clave, valor, cfg) === 0 ? "normal" : "rojo";
+}
+
+/** «10 o más», «60–125», «hasta 5»: el rango normal en la unidad que se muestra. */
 export function textoRango(clave: ClaveParametro, cfg: ConfigLabs, r = cfg.rangos[clave]): string {
   const f = (v: number) => formatoValor(clave, v, cfg);
   if (r.min !== null && r.max !== null) return `${f(r.min)}–${f(r.max)}`;
   if (r.min !== null) return `${f(r.min)} o más`;
   if (r.max !== null) return `hasta ${f(r.max)}`;
   return "sin rango";
+}
+
+/**
+ * El rango de la primera columna de la tabla (y la hoja impresa): el normal, y en la glucosa además
+ * hasta dónde llega el amarillo («60–125 · alerta hasta 190»).
+ */
+export function textoRangoTabla(clave: ClaveParametro, cfg: ConfigLabs): string {
+  const r = textoRango(clave, cfg);
+  if (clave !== "glucosa") return r;
+  return `${r} · alerta hasta ${formatoValor(clave, limitesGlucosaDe(cfg).noOperable, cfg)}`;
 }
 
 export interface CorteLinea {
@@ -441,7 +501,7 @@ export function cortesDeParametro(clave: ClaveParametro, cfg: ConfigLabs): Corte
         {
           clave: "glucosa_no_operable",
           valor: c.glucosa_no_operable,
-          etiqueta: `No operable ${f(c.glucosa_no_operable)}`,
+          etiqueta: `Descontrol, no operable ${f(c.glucosa_no_operable)}`,
           sentido: "arriba",
         },
       ];
@@ -493,6 +553,7 @@ export function textoEstado(clave: ClaveParametro, valor: number, cfg: ConfigLab
   const e = estadoValor(clave, valor, cfg);
   if (clave === "hb" && e < 0)
     return valor < cfg.cortes.hb_transfusion ? "Anemia severa" : "Anemia";
+  if (clave === "glucosa") return TEXTO_BANDA_GLUCOSA[bandaGlucosa(valor, limitesGlucosaDe(cfg))];
   return e > 0 ? "Arriba del normal" : e < 0 ? "Debajo del normal" : "Dentro del normal";
 }
 
@@ -651,7 +712,7 @@ export function armarHistorico(h: HistoricoCrudo): Historico {
         clave,
         nombre,
         unidad,
-        rango: clave ? textoRango(clave, config) : null,
+        rango: clave ? textoRangoTabla(clave, config) : null,
         celdas: {},
       };
       filas.set(id, f);

@@ -3,7 +3,8 @@
  * Las que también decide la base (valoraciones requeridas, alertas de Hb posquirúrgica)
  * repiten exactamente la regla de 0041/0042.
  */
-import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
+import { CONFIG_CENSO_FABRICA, limitesGlucosa, type ConfigCenso } from "./config";
+import { avisoGlucosa, bandaGlucosa } from "../glucosa";
 import type {
   ContextoLaboratorio,
   EstadoEstancia,
@@ -71,6 +72,8 @@ export interface AlertaLab {
     | "tp_prolongado"
     | "plaquetas_bajas"
     | "glucosa_no_operable"
+    | "glucosa_alerta"
+    | "hipoglucemia"
     | "tsh_elevada"
     | "tsh_baja"
     | "tsh_critica";
@@ -83,7 +86,9 @@ export interface AlertaLab {
  * Qué se pinta y qué se avisa con los laboratorios vigentes. Solo referencia; nunca bloquea.
  * - Hb < 10: rojo (posquirúrgica: rojo + un solo aviso breve, que manda la base).
  * - Hb posquirúrgica < 8: "valorar transfusión" (urgente).
- * - TP > 15 s, plaquetas < 150,000, glucosa > 200 (no operable): rojo.
+ * - TP > 15 s, plaquetas < 150,000: rojo.
+ * - Glucosa en tres bandas (Ángel, 9 dic; `glucosa.ts`): > 190 rojo (descontrol metabólico, no
+ *   operable); 126–190 amarillo (alerta, no bloquea); 60–125 normal; < 60 rojo (hipoglucemia).
  * - TSH (cortes del 29-nov-2026): > 10 rojo ("probable hipotiroidismo sin control; valorar antes
  *   de programar"); > 4.5 o < 0.4 amarillo; 0.4–4.5 normal.
  */
@@ -126,13 +131,22 @@ export function alertasLaboratorio(
       texto: `Plaquetas menores de ${cfg.plaquetas_bajas.toLocaleString("en-US")}`,
     });
   }
-  if (labs.glucosa && labs.glucosa.valor > cfg.glucosa_no_operable) {
-    alertas.push({
-      clave: "glucosa_no_operable",
-      estudio: "glucosa",
-      nivel: "rojo",
-      texto: `Glucosa mayor de ${cfg.glucosa_no_operable}: no operable`,
-    });
+  if (labs.glucosa) {
+    const l = limitesGlucosa(cfg);
+    const banda = bandaGlucosa(labs.glucosa.valor, l);
+    const texto = avisoGlucosa(labs.glucosa.valor, l);
+    if (banda !== "normal" && texto)
+      alertas.push({
+        clave:
+          banda === "descontrol"
+            ? "glucosa_no_operable"
+            : banda === "alerta"
+              ? "glucosa_alerta"
+              : "hipoglucemia",
+        estudio: "glucosa",
+        nivel: banda === "alerta" ? "amarillo" : "rojo",
+        texto,
+      });
   }
   const tsh = labs.tsh?.valor;
   if (tsh !== undefined) {
@@ -170,8 +184,10 @@ export function labEnRojo(
       return valor > cfg.tp_prolongado_seg;
     case "plaquetas":
       return valor < cfg.plaquetas_bajas;
-    case "glucosa":
-      return valor > cfg.glucosa_no_operable;
+    case "glucosa": {
+      const b = bandaGlucosa(valor, limitesGlucosa(cfg));
+      return b === "descontrol" || b === "hipoglucemia";
+    }
     case "tsh":
       return valor > cfg.tsh_critica;
   }

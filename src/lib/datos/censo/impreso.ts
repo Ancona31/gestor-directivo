@@ -111,6 +111,24 @@ function lab(m: MedicionVigente | null | undefined): MedicionLab | null {
   return m ? { valor: m.valor, fecha: fechaMerida(new Date(m.tomado_en)) } : null;
 }
 
+/**
+ * La glucosa con su banda (0711), con la configuración del servicio: la misma alerta que pinta la
+ * pantalla (`alertasLab`). Solo la glucosa lleva nivel; los demás siguen con sus cortes de siempre.
+ */
+function glucosa(p: PacienteDelCenso): MedicionLab | null {
+  const m = lab(p.labs.glucosa);
+  if (!m) return null;
+  const a = p.alertasLab.find((x) => x.estudio === "glucosa");
+  const nivel = !a
+    ? "normal"
+    : a.nivel === "amarillo"
+      ? "alerta"
+      : a.clave === "hipoglucemia"
+        ? "baja"
+        : "alta";
+  return { ...m, nivel };
+}
+
 function valoracion(v: ValoracionVigente | null | undefined): ValoracionCenso | null {
   return v ? { resultado: v.resultado, fecha: diaDe(v.fecha), riesgo: v.riesgo } : null;
 }
@@ -265,7 +283,7 @@ export function pacienteImpreso(
       hb: lab(p.labs.hb),
       tp: lab(p.labs.tp),
       plaquetas: lab(p.labs.plaquetas),
-      glucosa: lab(p.labs.glucosa),
+      glucosa: glucosa(p),
       tsh: lab(p.labs.tsh),
     },
     vpo: valoracion(p.valoraciones.vpo),

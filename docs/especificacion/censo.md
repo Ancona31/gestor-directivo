@@ -73,7 +73,7 @@ Todos opcionales, capturables al ingreso y después desde el censo, siempre con 
 | Hemoglobina | < 10 g/dL |
 | Tiempo de protrombina | > 15 s (bajo no es problema) |
 | Plaquetas | < 150,000 |
-| Glucosa | > 200 («no operable»: aviso, no bloquea; 0640) |
+| Glucosa | > 190 («descontrol metabólico, no operable»: aviso, no bloquea; 0640; corte 200 → 190 por Ángel el 9 dic, 0711). 126–190 alerta amarilla sin efecto; < 60 hipoglucemia en rojo, sin efecto en el semáforo |
 | TSH | Solo si hay enfermedad tiroidea; sin corte |
 
 No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificación breve; < 8 alerta "valorar transfusión". Se sugiere Hb posquirúrgica cuando el sangrado transquirúrgico fue > 100 ml.
