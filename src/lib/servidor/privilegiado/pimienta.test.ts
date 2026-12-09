@@ -1,6 +1,13 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { hmacPin, leerPimienta, pimientaActual, pimientaAnterior } from "./pimienta";
+import {
+  comoBytea,
+  hmacPin,
+  huellaCodigo,
+  leerPimienta,
+  pimientaActual,
+  pimientaAnterior,
+} from "./pimienta";
 
 const PERSONA = "00000000-0000-0000-0000-0000000000a1";
 
@@ -40,5 +47,20 @@ describe("pimienta del PIN", () => {
   it("la anterior es opcional", () => {
     expect(pimientaAnterior({})).toBeNull();
     expect(pimientaAnterior({ ACCESO_PIMIENTA_ANTERIOR: base64 })?.equals(pimienta)).toBe(true);
+  });
+
+  it("huella del código = HMAC-SHA256(pimienta, 'codigo:' ‖ código) de 32 bytes", () => {
+    const h = huellaCodigo(pimienta, "7KQM4DXP");
+    expect(h).toHaveLength(32);
+    expect(h.equals(createHmac("sha256", pimienta).update("codigo:7KQM4DXP").digest())).toBe(true);
+    expect(huellaCodigo(pimienta, "K7QM4D").equals(h)).toBe(false);
+    expect(huellaCodigo(randomBytes(32), "7KQM4DXP").equals(h)).toBe(false);
+    expect(comoBytea(h)).toBe(`\\x${h.toString("hex")}`);
+  });
+
+  it("la huella solo acepta códigos normalizados del alfabeto", () => {
+    expect(() => huellaCodigo(pimienta, "7kqm-4dxp")).toThrow();
+    expect(() => huellaCodigo(pimienta, "7KQM4DX0")).toThrow();
+    expect(() => huellaCodigo(pimienta, "K7QM")).toThrow();
   });
 });

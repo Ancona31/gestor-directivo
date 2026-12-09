@@ -61,6 +61,7 @@ import type { AusenciaFicha, GuardiaCatalogo, PersonaFicha } from "../datos";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import { Pregunta, type DefinicionPregunta } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
+import { CodigosDeAcceso } from "./CodigosDeAcceso";
 
 type Filtro = "activos" | "inactivos";
 const ANCHO_INSPECTOR = 384;
@@ -784,6 +785,10 @@ export function Plantilla({
             />
           ) : null}
         </Lista>
+
+        {p.activo && (p.tipo === "medico_base" || p.tipo === "residente") ? (
+          <CodigosDeAcceso key={p.id} personaId={p.id} nombre={p.nombre} />
+        ) : null}
 
         {p.activo ? (
           <Lista
