@@ -53,6 +53,26 @@ h2{font-size:24px;line-height:1.15;letter-spacing:-.025em;margin:0 0 6px}
 .estados{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .estados button{border:0;border-radius:18px;min-height:36px;padding:0 12px;background:var(--relleno);font-size:13px;font-weight:600;color:var(--texto)}
 .estados button[aria-pressed="true"]{background:var(--texto);color:var(--fondo)}
+.pasos-tira{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin:0 0 10px;padding:0;list-style:none}
+.pasos-tira li{display:flex;align-items:center}
+.pasos-tira li+li::before{content:"→";color:var(--t3);margin:0 4px;font-size:14px}
+.pasos-tira button{border:1px solid var(--sep);background:var(--sup);border-radius:18px;min-height:36px;padding:0 12px;font-size:13px;font-weight:600;color:var(--texto);display:inline-flex;align-items:center;gap:6px}
+.pasos-tira button.act{background:var(--acento-sol);border-color:var(--acento-sol);color:#fff}
+.pasos-tira .nv,.rot .nv{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--nuevo);border:1px solid currentColor;border-radius:5px;padding:0 4px;line-height:14px}
+.pasos-tira button.act .nv{color:#fff}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:12px;background:var(--acento-sol);color:#fff;font:700 14px var(--red);margin-right:6px;vertical-align:1px}
+.camara{background:#000;color:#fff;margin:-10px -18px -26px;padding:10px 18px 26px;display:flex;flex-direction:column;gap:14px;flex:1}
+.visor{position:relative;flex:1;min-height:330px;border-radius:14px;overflow:hidden;background:#222}
+.visor .retr{position:absolute;inset:0}
+.visor .retr svg{width:100%;height:100%;display:block}
+.visor .guia{position:absolute;left:50%;top:46%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(255,255,255,.9),0 0 0 999px rgba(0,0,0,.35)}
+.visor .ayuda{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.cam-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.cam-bar .txtb{background:none;border:0;color:#fff;font-size:16px;min-height:44px;justify-self:start}
+.obturador{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:none;padding:4px}
+.obturador::after{content:"";display:block;width:100%;height:100%;border-radius:50%;background:#fff}
+.miniatura{justify-self:end;width:44px;height:44px;border-radius:8px;overflow:hidden;border:2px solid #fff;background:none;padding:0}
+.miniatura svg{width:100%;height:100%;display:block}
 .estados::before{content:"Ver:";font-size:13px;color:var(--t2);align-self:center;margin-right:2px}
 
 /* ── Marcos ── */
@@ -313,7 +333,7 @@ textarea.campo{min-height:150px;resize:vertical;line-height:1.45;font-size:16px}
 
 <nav class="barra" aria-label="Secciones">
   <div class="barra-in">
-    <a href="#a"><b>A</b>Entrada</a><a href="#b"><b>B</b>Errores</a><a href="#c"><b>C</b>Primer ingreso</a><a href="#d"><b>D</b>Teléfono recordado</a><a href="#e"><b>E</b>Olvidé mi PIN</a><a href="#f"><b>F</b>Código de la jefatura</a><a href="#g"><b>G</b>Equipo nuevo</a><a href="#h"><b>H</b>Mi acceso</a><a href="#i"><b>I</b>Computadora del piso</a><a href="#j"><b>J</b>Jefatura</a><a href="#k"><b>K</b>Hoja de códigos</a><a href="#l"><b>L</b>Transición</a><a href="#m"><b>M</b>Con cuenta</a><a href="#n"><b>✓</b>El encargado</a>
+    <a href="#a"><b>A</b>Entrada</a><a href="#b"><b>B</b>Errores</a><a href="#c"><b>C</b>Primer ingreso</a><a href="#foto"><b>C·</b>Foto de perfil</a><a href="#d"><b>D</b>Teléfono recordado</a><a href="#e"><b>E</b>Olvidé mi PIN</a><a href="#f"><b>F</b>Código de la jefatura</a><a href="#g"><b>G</b>Equipo nuevo</a><a href="#h"><b>H</b>Mi acceso</a><a href="#i"><b>I</b>Computadora del piso</a><a href="#j"><b>J</b>Jefatura</a><a href="#k"><b>K</b>Hoja de códigos</a><a href="#l"><b>L</b>Transición</a><a href="#m"><b>M</b>Con cuenta</a><a href="#n"><b>✓</b>El encargado</a>
   </div>
 </nav>
 
@@ -345,7 +365,7 @@ textarea.campo{min-height:150px;resize:vertical;line-height:1.45;font-size:16px}
     <div class="pantalla" data-inicio="nombre">
       <h3 class="rot">A1 · Entrar desde un teléfono nuevo</h3>
       <p class="nota">Escribe «ens», «boc» o «bor» y elige un nombre. El PIN se envía solo al sexto número (en la maqueta, 246810 entra).</p>
-      <div class="estados"><button type="button" data-ir="nombre">Nombre</button><button type="button" data-ir="pin">PIN</button><button type="button" data-ir="listo">Entraste</button><button type="button" data-ir="tope">Ya tiene 2 equipos</button></div>
+      <div class="estados"><button type="button" data-ir="nombre">Nombre</button><button type="button" data-ir="pin">PIN</button><button type="button" data-ir="listo">Entraste</button><button type="button" data-ir="tope">Ya tiene 2 equipos</button><button type="button" data-ir="adentro">Adentro</button></div>
       <div class="disp tel">
         <div class="barra-est"><span>10:42</span><span class="bat"></span></div>
         <div class="vista" data-v="nombre">
@@ -468,7 +488,8 @@ textarea.campo{min-height:150px;resize:vertical;line-height:1.45;font-size:16px}
     <div class="pantalla" data-inicio="codigo">
       <h3 class="rot">C1 · De código a PIN y huella</h3>
       <p class="nota">Prueba crear el PIN: 123456 o 111111 se rechazan; luego hay que escribirlo dos veces igual. Después viene la foto: obligatoria para residentes, opcional para los demás.</p>
-      <div class="estados"><button type="button" data-ir="codigo">Código</button><button type="button" data-ir="eres">¿Eres tú?</button><button type="button" data-ir="crear">Crear PIN</button><button type="button" data-ir="foto">Foto (residente)</button><button type="button" data-ir="fotob">Foto (médico de base o colegiada)</button><button type="button" data-ir="encuadre">Encuadre</button><button type="button" data-ir="huella">Huella</button><button type="button" data-ir="listo">Listo</button><button type="button" data-ir="vencido">Código vencido</button><button type="button" data-ir="usado">Código ya usado</button></div>
+      <ol class="pasos-tira" aria-label="Pasos"><li><button type="button" data-ir="codigo" data-cubre="codigo vencido usado">Código</button></li><li><button type="button" data-ir="eres" data-cubre="eres noyo">¿Eres tú?</button></li><li><button type="button" data-ir="crear" data-cubre="crear">Crear PIN</button></li><li><button type="button" data-ir="foto" data-cubre="foto fotob encuadre">Tu foto <span class="nv">nuevo</span></button></li><li><button type="button" data-ir="huella" data-cubre="huella">Huella o cara</button></li><li><button type="button" data-ir="listo" data-cubre="listo">Listo</button></li></ol>
+      <div class="estados"><button type="button" data-ir="codigo">Código</button><button type="button" data-ir="eres">¿Eres tú?</button><button type="button" data-ir="crear">Crear PIN</button><button type="button" data-ir="noyo">No soy yo</button><button type="button" data-ir="foto">Tu foto (residente)</button><button type="button" data-ir="fotob">Tu foto (médico de base o colegiada)</button><button type="button" data-ir="encuadre">Encuadre</button><button type="button" data-ir="huella">Huella</button><button type="button" data-ir="listo">Listo</button><button type="button" data-ir="vencido">Código vencido</button><button type="button" data-ir="usado">Código ya usado</button></div>
       <div class="disp tel">
         <div class="barra-est"><span>10:42</span><span class="bat"></span></div>
         <div class="vista" data-v="codigo">
@@ -525,6 +546,71 @@ textarea.campo{min-height:150px;resize:vertical;line-height:1.45;font-size:16px}
   </div>
 </section>
 
+<!-- ═════════ Foto de perfil ═════════ -->
+<section class="sec" id="foto">
+  <h2><span class="letra" style="width:auto;padding:0 7px">C·</span>Foto de perfil</h2>
+  <p class="idea"><b>Cuándo:</b> en el primer ingreso, justo después de crear el PIN y antes de la huella. También al crear el PIN desde un enlace viejo, y después en Mi acceso › Cambiar foto.</p>
+  <p class="nota">Todos los pasos a la vez. La sube cada quien; es obligatoria solo para residentes. Solo la ven quienes ya entraron a la app.</p>
+  <div class="rejilla">
+    <div class="pantalla">
+      <h3 class="rot"><span class="num">1</span>Tu foto · residente</h3>
+      <p class="nota">Obligatoria: no hay «Ahora no».</p>
+      <div class="disp tel"><div class="barra-est"><span>10:42</span><span class="bat"></span></div>
+        <div class="vista">
+          <div class="enc" style="padding-top:20px"><span class="avatar xl">NF</span><h4>Tu foto</h4><p>Los residentes necesitan foto para entrar.</p></div>
+          <p class="gp" style="margin:0 12px;text-align:center">Solo la ven quienes ya entraron a la app. Puedes cambiarla después en «Mi acceso».</p>
+          <div class="pila" style="margin-top:auto"><a class="btn pri" href="#foto-3"><svg class="i"><use href="#i-camara"/></svg>Tomar foto</a><a class="btn sec" href="#foto-3"><svg class="i"><use href="#i-fotos"/></svg>Elegir de mis fotos</a></div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla">
+      <h3 class="rot"><span class="num">2</span>Tu foto · médico de base o colegiada</h3>
+      <p class="nota">Opcional: «Ahora no» sigue a la huella; luego verá «Agrega tu foto» en Mi acceso.</p>
+      <div class="disp tel"><div class="barra-est"><span>10:42</span><span class="bat"></span></div>
+        <div class="vista">
+          <div class="enc" style="padding-top:20px"><span class="avatar xl">DE</span><h4>Tu foto</h4><p>Así te reconocen tus compañeros en el pase y en el piso.</p></div>
+          <p class="gp" style="margin:0 12px;text-align:center">Solo la ven quienes ya entraron a la app. Puedes cambiarla después en «Mi acceso».</p>
+          <div class="pila" style="margin-top:auto"><a class="btn pri" href="#foto-3"><svg class="i"><use href="#i-camara"/></svg>Tomar foto</a><a class="btn sec" href="#foto-3"><svg class="i"><use href="#i-fotos"/></svg>Elegir de mis fotos</a><a class="btn pla" href="#foto-5">Ahora no</a></div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla" id="foto-3">
+      <h3 class="rot"><span class="num">3</span>Cámara abierta (o mis fotos)</h3>
+      <p class="nota">Es la cámara o la galería del propio teléfono; se ve como el teléfono la muestre.</p>
+      <div class="disp tel" style="background:#000;color:#fff"><div class="barra-est"><span>10:42</span><span class="bat"></span></div>
+        <div class="vista">
+          <div class="camara">
+            <div class="visor"><div class="retr" data-retrato-cam="Dra. Nora Ficción Rey"></div><div class="guia"></div><p class="ayuda">Pon tu cara dentro del círculo</p></div>
+            <div class="cam-bar"><a class="txtb" href="#foto" style="color:#fff;text-decoration:none;display:flex;align-items:center">Cancelar</a><a class="obturador" href="#foto-4" aria-label="Tomar foto"></a><a class="miniatura" href="#foto-4" aria-label="Elegir de mis fotos" data-retrato-cam="Dra. Laura Boceto Paz"></a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla" id="foto-4">
+      <h3 class="rot"><span class="num">4</span>Encuadra tu cara</h3>
+      <p class="nota">Pruébalo: arrastra la foto y mueve la barra.</p>
+      <div class="disp tel"><div class="barra-est"><span>10:42</span><span class="bat"></span></div>
+        <div class="vista">
+          <div class="nav"><a class="atras" href="#foto-3"><svg class="i"><use href="#i-atras"/></svg>Atrás</a></div>
+          <div class="enc" style="padding-top:0"><h4>Encuadra tu cara</h4><p>Arrastra la foto para moverla y usa la barra para acercar.</p></div>
+          <div class="encuadre" data-retrato-g="Dra. Nora Ficción Rey"><div class="enc-caja" aria-label="Arrastra para mover la foto"><div class="enc-img"></div><div class="enc-masc"></div></div><label class="zoom"><svg class="i"><use href="#i-menos"/></svg><input type="range" min="1" max="2.4" step="0.01" value="1.3" aria-label="Acercar o alejar"><svg class="i"><use href="#i-mas"/></svg></label></div>
+          <div class="pila" style="margin-top:auto"><a class="btn pri" href="#foto-5">Usar esta foto</a><a class="btn pla" href="#foto-3">Elegir otra</a></div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla" id="foto-5">
+      <h3 class="rot"><span class="num">5</span>Foto puesta; sigue la huella</h3>
+      <p class="nota">La foto ya aparece en su círculo y el flujo continúa con huella o cara.</p>
+      <div class="disp tel"><div class="barra-est"><span>10:42</span><span class="bat"></span></div>
+        <div class="vista">
+          <div class="enc" style="padding-top:20px"><span class="avatar xl" data-retrato="Dra. Nora Ficción Rey">NF</span><p style="color:var(--verde-t);font-weight:600;display:flex;align-items:center;gap:4px"><svg class="i" style="width:18px;height:18px"><use href="#i-ok"/></svg>Foto guardada</p><h4>Abrir con huella o cara en este teléfono</h4><p>Así no tendrás que escribir tu PIN aquí. Tu huella no sale de tu teléfono.</p></div>
+          <div class="pila" style="margin-top:auto"><a class="btn pri" href="#c"><svg class="i"><use href="#i-huella"/></svg>Activar</a><a class="btn pla" href="#c">Ahora no</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ═════════ D ═════════ -->
 <section class="sec" id="d">
   <h2><span class="letra">D</span>Teléfono recordado</h2>
@@ -533,7 +619,7 @@ textarea.campo{min-height:150px;resize:vertical;line-height:1.45;font-size:16px}
     <div class="pantalla" data-inicio="huella">
       <h3 class="rot">D1 · Entrar con un toque</h3>
       <p class="nota">Toca el botón para ver la confirmación del teléfono. Si pasan 30 días sin entrar, pide el PIN una vez.</p>
-      <div class="estados"><button type="button" data-ir="huella">Huella o cara</button><button type="button" data-ir="pin">Usar mi PIN</button><button type="button" data-ir="treinta">30 días sin entrar</button></div>
+      <div class="estados"><button type="button" data-ir="huella">Huella o cara</button><button type="button" data-ir="pin">Usar mi PIN</button><button type="button" data-ir="treinta">30 días sin entrar</button><button type="button" data-ir="adentro">Adentro</button></div>
       <div class="disp tel">
         <div class="barra-est"><span>10:42</span><span class="bat"></span></div>
         <div class="vista" data-v="huella">
@@ -734,7 +820,7 @@ textarea.campo{min-height:150px;resize:vertical;line-height:1.45;font-size:16px}
     <div class="pantalla" data-inicio="base">
       <h3 class="rot">H1 · Ajustes de acceso del usuario</h3>
       <p class="nota">Arriba, la foto con «Cambiar foto». Quien no es residente y no tiene foto ve un recordatorio discreto.</p>
-      <div class="estados"><button type="button" data-ir="base">Con foto</button><button type="button" data-ir="sinfoto">Sin foto (no residente)</button><button type="button" data-ir="hfoto">Cambiar foto</button><button type="button" data-ir="cambiar">Cambiar PIN</button></div>
+      <div class="estados"><button type="button" data-ir="base">Con foto</button><button type="button" data-ir="sinfoto">Sin foto (no residente)</button><button type="button" data-ir="hfoto">Cambiar foto</button><button type="button" data-ir="hencuadre">Encuadre</button><button type="button" data-ir="cambiar">Cambiar PIN</button><button type="button" data-ir="cambiar2">PIN nuevo</button></div>
       <div class="disp tel">
         <div class="barra-est"><span>10:42</span><span class="bat"></span></div>
         <div class="vista" data-v="base sinfoto">
@@ -911,7 +997,8 @@ Dra. Laura Boceto Paz</textarea></div>
     <div class="pantalla" data-inicio="aviso">
       <h3 class="rot">L1 · Al abrir un enlace viejo</h3>
       <p class="nota">Mismo flujo de crear PIN, foto y huella que en el primer ingreso. El Dr. Demo es residente: la foto es obligatoria.</p>
-      <div class="estados"><button type="button" data-ir="aviso">Aviso</button><button type="button" data-ir="crear">Crear PIN</button><button type="button" data-ir="foto">Foto</button><button type="button" data-ir="encuadre">Encuadre</button><button type="button" data-ir="huella">Huella</button><button type="button" data-ir="listo">Listo</button><button type="button" data-ir="apagado">Después del 8 ene</button></div>
+      <ol class="pasos-tira" aria-label="Pasos"><li><button type="button" data-ir="aviso" data-cubre="aviso adentro apagado">Aviso</button></li><li><button type="button" data-ir="crear" data-cubre="crear">Crear PIN</button></li><li><button type="button" data-ir="foto" data-cubre="foto encuadre">Tu foto <span class="nv">nuevo</span></button></li><li><button type="button" data-ir="huella" data-cubre="huella">Huella o cara</button></li><li><button type="button" data-ir="listo" data-cubre="listo">Listo</button></li></ol>
+      <div class="estados"><button type="button" data-ir="aviso">Aviso</button><button type="button" data-ir="adentro">«Después»</button><button type="button" data-ir="crear">Crear PIN</button><button type="button" data-ir="foto">Tu foto</button><button type="button" data-ir="encuadre">Encuadre</button><button type="button" data-ir="huella">Huella</button><button type="button" data-ir="listo">Listo</button><button type="button" data-ir="apagado">Después del 8 ene</button></div>
       <div class="disp tel">
         <div class="barra-est"><span>10:42</span><span class="bat"></span></div>
         <div class="vista" data-v="aviso">
@@ -1092,6 +1179,7 @@ function ir(p,v){
   p.dataset.actual=v;
   $$('.vista',p).forEach(x=>{ if(x.dataset.v) x.hidden=!x.dataset.v.split(' ').includes(v); });
   $$('.estados button',p).forEach(b=>b.setAttribute('aria-pressed',b.dataset.ir===v));
+  $$('.pasos-tira button',p).forEach(b=>{const a=b.dataset.cubre.split(' ').includes(v); b.classList.toggle('act',a); if(a) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current');});
   $$('.solo-nosirve',p).forEach(e=>e.hidden=v!=='nosirve');
   $$('[data-solo]',p).forEach(e=>e.hidden=!e.dataset.solo.split(' ').includes(v));
   $$('.alerta',p).forEach(a=>a.hidden=true);
@@ -1287,6 +1375,7 @@ document.getElementById('faltan').innerHTML=P.filter(p=>p.e==='falta'||p.e==='ve
 
 /* Retratos dibujados (nunca fotos reales) */
 $$('[data-retrato]').forEach(el=>ponFoto(el,el.dataset.retrato));
+$$('[data-retrato-cam]').forEach(el=>el.innerHTML=retrato(el.dataset.retratoCam));
 /* Encuadre: arrastrar y acercar dentro del círculo */
 $$('.encuadre').forEach(w=>{
   const caja=$('.enc-caja',w), img=$('.enc-img',w), rg=$('input',w); img.innerHTML=retrato(w.dataset.retratoG);
