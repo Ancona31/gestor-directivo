@@ -1,6 +1,6 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Quirófano · Modo colegiado</title>
-<meta name="claude:search" content="Maqueta navegable del modo colegiado de un quirófano de hospital: tablero semanal de salas y turnos con las cirugías de todos los servicios, alta de cirugías con choque de horarios, panel del moderador con asistentes y compromisos, lista de compromisos, acta imprimible y configuración del ciclo. Se parece a una agenda de quirófanos o a un programa quirúrgico semanal. Todos los datos son ficticios.">
+<meta name="claude:search" content="Maqueta navegable del modo colegiado de un quirófano de hospital: tablero semanal de ocho salas por turno con cirugías de quince especialidades, arrastrar y soltar, mover a un lugar en un mini tablero, alta de cirugías con choque de horarios, panel del moderador con revisión de compromisos, asistentes, suspendidas y solicitudes de cambio, acta imprimible con anexo y configuración del ciclo. Se parece a una agenda de quirófanos o a un programa quirúrgico semanal. Todos los datos son ficticios.">
 <meta name="description" content="Maqueta navegable del modo colegiado de Quirófano de Argus. Datos ficticios.">
 <style>
 /* VOICE  trabajo institucional, sobrio, tipo Apple (skill apple-design del repo)
@@ -21,6 +21,7 @@
   --line:rgba(0,0,0,.07); --sh-1:rgba(0,0,0,.07); --sh-2:rgba(0,0,0,.14); --sh-3:rgba(0,0,0,.22);
   --thumb:#FFFFFF; --thumb-line:rgba(0,0,0,.04); --desk:#E6E8EC; --dash:rgba(60,60,67,.30); --velo:rgba(0,0,0,.22);
   --hatch:rgba(60,60,67,.10); --focus:rgba(0,113,227,.55); --purple-text:#8e2fc0;
+  --c1:#1d5fd0;--c2:#18793a;--c3:#b8186a;--c4:#b54800;--c5:#7a3cc2;--c6:#00727a;--c7:#c42727;--c8:#7b5634;--c9:#3a3fae;--c10:#557000;--c11:#0a6a9c;--c12:#8a6500;--c0:#68686e;--on-sc:#ffffff;--ctl:#e6e6eb;--ctl2:#efeff3;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
@@ -36,6 +37,7 @@
     --line:rgba(255,255,255,.09); --sh-1:rgba(0,0,0,.35); --sh-2:rgba(0,0,0,.5); --sh-3:rgba(0,0,0,.6);
     --thumb:#636366; --thumb-line:rgba(255,255,255,.06); --desk:#0E0F12; --dash:rgba(235,235,245,.26); --velo:rgba(0,0,0,.45);
     --hatch:rgba(235,235,245,.08); --focus:rgba(59,155,255,.7); --purple-text:#d48cf7;
+    --c1:#7fb0ff;--c2:#5fd38a;--c3:#ff86bd;--c4:#ffa25e;--c5:#c79bff;--c6:#4fd6d6;--c7:#ff8a80;--c8:#d6ab80;--c9:#a9adff;--c10:#b9d95a;--c11:#6cc8f5;--c12:#f0c75e;--c0:#a1a1a6;--on-sc:#111114;--ctl:#2c2c2e;--ctl2:#3a3a3c;
     color-scheme:dark;
   }
 }
@@ -51,6 +53,7 @@
   --line:rgba(255,255,255,.09); --sh-1:rgba(0,0,0,.35); --sh-2:rgba(0,0,0,.5); --sh-3:rgba(0,0,0,.6);
   --thumb:#636366; --thumb-line:rgba(255,255,255,.06); --desk:#0E0F12; --dash:rgba(235,235,245,.26); --velo:rgba(0,0,0,.45);
   --hatch:rgba(235,235,245,.08); --focus:rgba(59,155,255,.7); --purple-text:#d48cf7;
+  --c1:#7fb0ff;--c2:#5fd38a;--c3:#ff86bd;--c4:#ffa25e;--c5:#c79bff;--c6:#4fd6d6;--c7:#ff8a80;--c8:#d6ab80;--c9:#a9adff;--c10:#b9d95a;--c11:#6cc8f5;--c12:#f0c75e;--c0:#a1a1a6;--on-sc:#111114;--ctl:#2c2c2e;--ctl2:#3a3a3c;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -61,6 +64,11 @@ body{background:var(--bg);color:var(--label);margin:0;overflow-x:clip;
 button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
 button[disabled]{cursor:default}
 input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+select{color:var(--label);background-color:var(--ctl)}
+select option,select optgroup{background-color:var(--cell);color:var(--label)}
+select option:checked{background-color:var(--acc-soft);color:var(--label)}
+select:disabled{opacity:.55}
+input::placeholder{color:var(--label3);opacity:1}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
 .num{font-variant-numeric:tabular-nums}
 .ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
@@ -81,7 +89,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .seg::-webkit-scrollbar{display:none}
 .seg button{min-height:30px;padding:0 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--label2);white-space:nowrap;flex:none}
 .seg button[aria-pressed="true"]{background:var(--thumb);color:var(--label);box-shadow:0 1px 3px var(--sh-1),0 0 0 .5px var(--thumb-line)}
-.sel{min-height:32px;padding:0 28px 0 10px;border-radius:9px;border:0;background:var(--fill3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238e8e93' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;-webkit-appearance:none;appearance:none;font-size:13.5px;font-weight:600;max-width:100%}
+.sel{min-height:32px;padding:0 28px 0 10px;border-radius:9px;border:0;background:var(--ctl) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238e8e93' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;-webkit-appearance:none;appearance:none;font-size:13.5px;font-weight:600;max-width:100%}
 .scrs{width:100%}
 @media (max-width:760px){.mbar{position:relative;top:0}.mt{width:100%}.mg{width:100%}.mg .seg,.mg .sel{flex:1}.hide-s{display:none!important}}
 
@@ -102,7 +110,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .mom.carga{background:var(--acc-soft);color:var(--acc)}
 .mom.sesion{background:var(--green-soft);color:var(--green-text)}
 .mom.cerrada{background:var(--gray-soft);color:var(--label)}
-.mom.pausa{background:var(--orange-soft);color:var(--orange-text)}
+.mom.pausa,.mom.cong{background:var(--orange-soft);color:var(--orange-text)}
 .live{width:8px;height:8px;border-radius:9px;background:var(--green);box-shadow:0 0 0 0 color-mix(in srgb,var(--green) 60%,transparent);animation:live 2s ease-out infinite}
 @keyframes live{70%{box-shadow:0 0 0 7px transparent}}
 .perm{font-size:13px;color:var(--label2);display:flex;gap:6px;align-items:flex-start;flex-basis:100%}
@@ -128,7 +136,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .chip.green{background:var(--green-soft);color:var(--green-text)}
 .chip.blue{background:var(--acc-soft);color:var(--acc)}
 .chip.line{background:none;box-shadow:inset 0 0 0 1px var(--dash);color:var(--label2)}
-.ab{display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:5px;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:#fff;background:var(--sc);flex:none}
+.ab{display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:5px;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:var(--on-sc);background:var(--sc);flex:none}
 .dotc{width:9px;height:9px;border-radius:9px;background:var(--sc);flex:none;display:inline-block}
 .pc{display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 7px 0 6px;border-radius:999px;font-size:11px;font-weight:700;color:var(--purple-text);background:color-mix(in srgb,var(--purple) 11%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--purple) 30%,transparent);white-space:nowrap;vertical-align:middle;flex:none;letter-spacing:0}
 .pc::before{content:"";width:5px;height:5px;border-radius:9px;background:currentColor}
@@ -158,7 +166,7 @@ button.set:active,.set.tap:active{background:var(--press)}
 .set .v{color:var(--label2);text-align:right;display:flex;align-items:center;gap:6px;justify-content:flex-end;flex:0 1 auto;min-width:0;max-width:100%}
 .set .chev{color:var(--label4)}
 .set input.f,.set select.f{border:0;background:var(--fill4);border-radius:9px;min-height:34px;padding:0 10px;font-size:15px;text-align:right;color:var(--label);max-width:100%;width:230px}
-.set select.f{-webkit-appearance:none;appearance:none;padding-right:26px;background:var(--fill4) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238e8e93' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;text-align:left}
+.set select.f{-webkit-appearance:none;appearance:none;padding-right:26px;background:var(--ctl2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238e8e93' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;text-align:left}
 .set input.f:focus,.set select.f:focus{outline:2px solid var(--focus)}
 .set.blue{color:var(--acc);font-weight:500}
 .set.redt{color:var(--red-text);font-weight:500}
@@ -236,7 +244,7 @@ button.libre:active{background:color-mix(in srgb,var(--green) 18%,transparent)}
 }
 
 /* Agregar */
-.ag{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:18px;align-items:start}
+.ag{display:grid;grid-template-columns:minmax(0,480px) minmax(0,1fr);gap:18px;align-items:start}
 .ag .sheet{background:var(--bg);border-radius:22px;box-shadow:0 0 0 .5px var(--glass-edge),0 18px 50px -18px var(--sh-3),0 4px 12px -4px var(--sh-1);overflow:hidden}
 :root[data-theme="dark"] .ag .sheet{background:var(--cell)}
 .sh-h{display:grid;grid-template-columns:90px 1fr 90px;align-items:center;padding:12px 12px 6px}
@@ -260,7 +268,7 @@ button.libre:active{background:color-mix(in srgb,var(--green) 18%,transparent)}
 .demo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;font-size:13px;color:var(--label2)}
 
 /* Moderador */
-.mod{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.mod{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;align-items:start}
 .mini{width:100%;border-collapse:collapse;font-size:12.5px}
 .mini th{font-size:12px;font-weight:600;color:var(--label2);text-align:left;padding:7px 8px;box-shadow:inset 0 -.5px 0 var(--sep)}
 .mini td{padding:6px 8px;vertical-align:top;box-shadow:inset 0 -.5px 0 var(--sep)}
@@ -329,6 +337,97 @@ button.libre:active{background:color-mix(in srgb,var(--green) 18%,transparent)}
 @keyframes toast{from{opacity:0;transform:translate(-50%,10px)}}
 .foot-n{font-size:12.5px;color:var(--label2);margin:22px 2px 40px;line-height:18px}
 
+
+/* Resaltar mi servicio, arrastre y tablero compacto */
+.cc.gris,.mp.gris{--sc:var(--c0)!important}
+.cc.gris{background:var(--fill4);color:var(--label2)}
+.cc.gris .n{color:var(--label2)}
+[data-drag]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cc[data-drag],.mp[data-drag]{cursor:grab}
+body.dragging,body.dragging *{cursor:grabbing!important}
+.ghost{position:fixed;left:0;top:0;z-index:200;pointer-events:none;margin:0;box-shadow:0 18px 40px -12px var(--sh-3),0 4px 10px -4px var(--sh-2);opacity:.97;transition:none}
+.dragsrc{opacity:.3}
+.tgt{outline:2px dashed var(--orange)!important;outline-offset:1px}
+.tb.cpt{grid-template-columns:52px repeat(var(--ns),minmax(0,1fr))}
+.tb.cpt .tb-h{padding:7px 6px}
+.tb.cpt .tb-h b{font-size:13.5px}
+.tb.cpt .tb-h small{font-size:11px}
+.tb.cpt .tb-tl{padding:7px 6px;font-size:12px}
+.tb.cpt .tb-c{min-height:60px;padding:4px;gap:3px}
+.tb.cpt .own{font-size:11px;padding:0 1px}
+.tb.cpt .libre{min-height:24px;font-size:11px;padding:2px 3px;border-radius:7px}
+.mp{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:1px 4px;width:100%;text-align:left;padding:4px 5px;border-radius:7px;font-size:11.5px;line-height:14px;background:color-mix(in srgb,var(--sc) 11%,var(--cell));box-shadow:inset 2.5px 0 0 var(--sc)}
+.mp .ab{height:16px;font-size:10px;padding:0 4px}
+.mp .pn{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.mp .tm{display:flex;align-items:center;gap:3px;font-weight:700}
+.mp.prop{background:color-mix(in srgb,var(--sc) 5%,var(--cell));box-shadow:inset 2.5px 0 0 var(--sc),inset 0 0 0 1px color-mix(in srgb,var(--sc) 40%,transparent)}
+.mp.prop .pn{font-style:italic}
+.mp.dim{opacity:.3}
+.cpnote{display:flex;gap:6px;align-items:flex-start;font-size:12.5px;color:var(--label2);margin:-2px 2px 10px}
+.cpnote .ic{color:var(--label3);margin-top:1px}
+
+/* Día en columnas (Agregar y Mover a) */
+.dcw{overflow-x:auto;overscroll-behavior-x:contain;border-radius:14px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);margin-top:10px}
+.dc{display:grid;grid-template-columns:42px repeat(var(--ns),minmax(78px,1fr));min-width:min-content}
+.dc-h{height:44px;padding:6px 6px 4px;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);background:var(--sunk);min-width:0}
+.dc-h b{display:block;font-size:13px;letter-spacing:-.01em}
+.dc-h small{display:block;font-size:11px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-ax .dc-h{box-shadow:inset 0 -.5px 0 var(--sep)}
+.dc-axb{position:relative}
+.dc-axb span{position:absolute;right:5px;transform:translateY(-1px);font-size:10.5px;color:var(--label2);font-variant-numeric:tabular-nums}
+.dc-b{position:relative;cursor:crosshair;box-shadow:inset .5px 0 0 var(--sep);background-image:repeating-linear-gradient(to bottom,var(--sep) 0 .5px,transparent .5px var(--hs,24px))}
+.dc-col.na .dc-b{background-color:transparent;background-image:repeating-linear-gradient(135deg,var(--hatch) 0 5px,transparent 5px 10px)}
+.dc-col.na .dc-h{opacity:.6}
+.dc-col.act .dc-h{background:var(--acc-soft)}
+.dbk{position:absolute;left:3px;right:3px;border-radius:6px;padding:2px 4px;font-size:10.5px;line-height:13px;overflow:hidden;background:color-mix(in srgb,var(--sc) 16%,var(--cell));box-shadow:inset 3px 0 0 var(--sc);color:var(--label);cursor:pointer;display:flex;flex-wrap:wrap;align-content:flex-start;gap:1px 3px}
+.dbk.prop{background:color-mix(in srgb,var(--sc) 7%,var(--cell));box-shadow:inset 3px 0 0 var(--sc),inset 0 0 0 1px color-mix(in srgb,var(--sc) 45%,transparent)}
+.dbk .ab{height:14px;font-size:9.5px;padding:0 3px;border-radius:4px}
+.dbk .nm{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.dbk.cur{outline:2px dashed var(--acc);outline-offset:-1px}
+.dbk em{font-style:normal;font-weight:700;color:var(--acc);font-size:10px}
+.dprep{position:absolute;left:5px;right:5px;border-radius:4px;background:repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 8px);pointer-events:none}
+.dsug{position:absolute;left:2px;right:2px;border-radius:7px;background:color-mix(in srgb,var(--green) 12%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--green) 70%,transparent);pointer-events:none;display:flex;justify-content:center;padding-top:3px}
+.dsug span{font-size:10px;font-weight:700;color:var(--green-text)}
+.dnew{position:absolute;left:2px;right:2px;border-radius:7px;background:color-mix(in srgb,var(--acc-solid) 22%,var(--cell));box-shadow:inset 0 0 0 2px var(--acc-solid);color:var(--sel-text);font-size:11px;font-weight:700;padding:3px 5px;pointer-events:none;z-index:2;overflow:hidden}
+.dnew.bad{background:color-mix(in srgb,var(--red) 22%,var(--cell));box-shadow:inset 0 0 0 2px var(--red);color:var(--red-text)}
+.dfin{position:absolute;left:0;right:0;border-top:1.5px dashed var(--label3);pointer-events:none}
+.dcleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--label2);margin-top:8px}
+.dcleg span{display:inline-flex;align-items:center;gap:5px}
+.dcleg i{display:inline-block;width:14px;height:10px;border-radius:3px}
+.mini-days{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:6px 0 8px}
+.mini-days button{flex:none;min-height:34px;padding:0 10px;border-radius:9px;background:var(--fill3);font-size:13px;font-weight:600}
+.mini-days button[aria-pressed="true"]{background:var(--acc-solid);color:#fff}
+
+/* Revisión, solicitudes, catálogo */
+.st2{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--fill3);flex:none}
+.st2 button{min-height:30px;padding:0 10px;border-radius:7px;font-size:13px;font-weight:600;color:var(--label2);white-space:nowrap}
+.st2 button[aria-pressed="true"].c{background:var(--green-text);color:#fff}
+.st2 button[aria-pressed="true"].n{background:var(--red-text);color:#fff}
+:root[data-theme="dark"] .st2 button[aria-pressed="true"]{color:#111}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .st2 button[aria-pressed="true"]{color:#111}}
+.st2 button[disabled]{opacity:.5}
+.sol{position:relative;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.sol+.sol::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.sol .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--label2)}
+.sol .tx{font-size:15px;line-height:20px}
+.sol .mot{font-size:13.5px;color:var(--label2)}
+.sol .ac{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sol .ac .rj{min-height:32px;padding:0 11px;border-radius:999px;background:var(--red-soft);color:var(--red-text);font-size:13px;font-weight:600}
+.sw{width:22px;height:22px;border-radius:6px;background:var(--sc);flex:none;display:inline-block;box-shadow:inset 0 0 0 .5px var(--line)}
+.errt{color:var(--red-text);font-size:13px;margin:6px 16px 0;display:flex;gap:6px;align-items:flex-start}
+.errt .ic{margin-top:1px}
+.set input.f.bad{outline:2px solid var(--red)}
+.tabs{overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 0 auto}
+.modal .ft{flex-wrap:wrap}
+.modal .ft .btn{flex:1 1 140px}
+.modal.noanim{animation:none}
+.modal.wide{width:min(860px,calc(100vw - 32px))}
+.set[disabled]{opacity:.45}
+.optl button{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.optl button b{font-weight:600}
+
 @media (max-width:980px){.ag,.mod{grid-template-columns:minmax(0,1fr)}.side-p{position:static}}
 @media (max-width:760px){.vh h1{font-size:26px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -350,7 +449,8 @@ const SP={
   band:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', lapiz:'<path d="M4 20h4L20 8l-4-4L4 16z"/>', cr:'<path d="M9 6l6 6-6 6"/>',
   candado:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', reloj:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   imp:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>', mover:'<path d="M5 12h14M13 6l6 6-6 6"/>',
-  personas:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 7M18 13.5a7 7 0 0 1 4 6.5"/>', pausa:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>'
+  personas:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 7M18 13.5a7 7 0 0 1 4 6.5"/>', pausa:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+  bandeja:'<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>', hielo:'<path d="M12 2v20M4 6l16 12M20 6L4 18"/>'
 };
 const I=(n,c='')=>`<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 document.body.insertAdjacentHTML('afterbegin','<svg width="0" height="0" style="position:absolute" aria-hidden="true">'+Object.entries(SP).map(([k,v])=>`<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('')+'</svg>');
@@ -359,59 +459,82 @@ const pd2=n=>String(n).padStart(2,'0');
 const hm=m=>`${pd2(Math.floor(m/60)%24)}:${pd2(m%60)}`;
 const am=t=>{const [h,m]=t.split(':').map(Number);return h*60+m;};
 const dur=m=>{const h=Math.floor(m/60),r=m%60;return h?(r?`${h} h ${r} min`:`${h} h`):`${r} min`;};
-const PC='<span class="pc" title="Valor por confirmar con el jefe del servicio">por confirmar</span>';
+const r5=m=>Math.ceil(m/5)*5;
+/* Solo para las preguntas abiertas de la especificación (§9) */
+const PC='<span class="pc" title="Pregunta abierta: falta la respuesta del jefe del servicio">por confirmar</span>';
 
-/* ───── Hospital, servicios y personas (todo ficticio) ───── */
+/* ───── Hospital y catálogo de servicios (todo ficticio) ───── */
 const UNIDAD='Hospital General de Zona · Unidad de ejemplo';
-const SV={
-  ORT:{n:'Ortopedia',a:'ORT',c:'blue',p:1}, CG:{n:'Cirugía general',a:'CG',c:'green',p:1}, GIN:{n:'Ginecología',a:'GIN',c:'pink',p:1},
-  URO:{n:'Urología',a:'URO',c:'orange',p:1}, CPR:{n:'Cirugía plástica y reconstructiva',a:'CPR',c:'purple',p:1}, ORL:{n:'Otorrinolaringología',a:'ORL',c:'teal',p:1},
-  QX:{n:'Jefatura de Quirófano',a:'QX',c:'gray',p:0}, ANE:{n:'Anestesiología',a:'ANE',c:'indigo',p:0}, ENF:{n:'Enfermería quirúrgica',a:'ENF',c:'mint',p:0},
-  CEYE:{n:'CEyE',a:'CEYE',c:'gray',p:0}, ALM:{n:'Almacén',a:'ALM',c:'brown',p:0}, BS:{n:'Banco de sangre',a:'BS',c:'red',p:0},
-  UCI:{n:'Terapia intensiva',a:'UTI',c:'yellow',p:0}, TS:{n:'Trabajo social',a:'TS',c:'gray',p:0}
-};
-const scv=k=>`--sc:var(--${SV[k].c})`;
+const COLN=['Azul','Verde','Magenta','Naranja','Morado','Turquesa','Rojo','Café','Índigo','Oliva','Cielo','Ocre'];
+/* [abreviatura, nombre, programa (1) o solo asiste (0), nombre corto] */
+const SVL=[
+  ['ORT','Traumatología y Ortopedia',1,'Ortopedia'],['CG','Cirugía general',1],['GIN','Ginecología',1],['ANG','Angiología',1],
+  ['OFT','Oftalmología',1],['URO','Urología',1],['NCX','Neurocirugía',1],['ORL','Otorrinolaringología',1],['MAX','Maxilofacial',1],
+  ['CPR','Cirugía plástica',1],['CPED','Cirugía pediátrica',1],['ONC','Oncología quirúrgica',1],['CTX','Cardiotórax',1],
+  ['CPX','Coloproctología',1],['END','Endoscopia',1],
+  ['ANE','Anestesiología',0],['ENF','Enfermería',0],['ALM','Almacén',0],['BS','Banco de sangre',0],
+  ['QX','Jefatura de Quirófano',0],['CEYE','CEyE',0],['UTI','Terapia intensiva',0]
+];
+let SV={};
+function armarSV(){SV={};let i=0;SVL.forEach(([a,n,p,c])=>{SV[a]={a,n,p,c:c||n,k:p?(i++%12)+1:0};});}
+armarSV();
+const sn=k=>SV[k]?SV[k].c:k;
+const progs=()=>Object.keys(SV).filter(k=>SV[k].p);
+
 const PER=[
+  {id:'chan',n:'Dr. Julio César Chan Medina',cg:'Jefe de Traumatología y Ortopedia',s:'ORT',mod:1,pres:1},
   {id:'cauich',n:'Dr. Efraín Cauich Novelo',cg:'Jefe de Quirófano',s:'QX',mod:1,pres:1},
   {id:'pool',n:'Dra. Leticia Pool Arceo',cg:'Jefa de Anestesiología',s:'ANE',mod:1,pres:1},
-  {id:'chan',n:'Dr. Julio César Chan Medina',cg:'Jefe de Ortopedia',s:'ORT',pres:1},
   {id:'moo',n:'Dr. Iván Moo Castillo',cg:'Suplente de la jefatura de Ortopedia',s:'ORT',pres:0},
   {id:'pech',n:'Dr. Gilberto Pech Baeza',cg:'Jefe de Cirugía general',s:'CG',pres:1},
   {id:'euan',n:'Dra. Mariana Euán Solís',cg:'Encargada de programación de Ginecología',s:'GIN',pres:1},
+  {id:'cime',n:'Dr. Fausto Cimé Herrera',cg:'Jefe de Angiología',s:'ANG',pres:1},
+  {id:'tzuc',n:'Dra. Beatriz Tzuc Alpuche',cg:'Jefa de Oftalmología',s:'OFT',pres:1},
   {id:'ku',n:'Dr. Raúl Kú Herrera',cg:'Jefe de Urología',s:'URO',pres:1},
-  {id:'dzib',n:'Dra. Silvia Dzib Ramírez',cg:'Jefa de Cirugía plástica',s:'CPR',pres:0},
+  {id:'interian',n:'Dr. Leonel Interián Vázquez',cg:'Jefe de Neurocirugía',s:'NCX',pres:0},
   {id:'puc',n:'Dr. Andrés Puc Ojeda',cg:'Encargado de programación de Otorrino',s:'ORL',pres:1},
+  {id:'baas',n:'Dr. Emilio Baas Quintal',cg:'Encargado de programación de Maxilofacial',s:'MAX',pres:1},
+  {id:'dzib',n:'Dra. Silvia Dzib Ramírez',cg:'Jefa de Cirugía plástica',s:'CPR',pres:0},
+  {id:'chi',n:'Dra. Noemí Chi Arjona',cg:'Jefa de Cirugía pediátrica',s:'CPED',pres:1},
+  {id:'medina',n:'Dr. Teodoro Medina Cauich',cg:'Jefe de Oncología quirúrgica',s:'ONC',pres:1},
+  {id:'gongora',n:'Dr. Armando Góngora Pech',cg:'Jefe de Cardiotórax',s:'CTX',pres:1},
+  {id:'canul',n:'Dra. Irma Canul Escalante',cg:'Encargada de programación de Coloproctología',s:'CPX',pres:0},
+  {id:'ucan',n:'Dr. Wilbert Ucán May',cg:'Jefe de Endoscopia',s:'END',pres:1},
   {id:'caamal',n:'Enf. Marisol Caamal Poot',cg:'Jefa de Enfermería quirúrgica',s:'ENF',pres:1},
   {id:'tun',n:'Enf. Lorena Tun Chi',cg:'Jefa de CEyE',s:'CEYE',pres:1},
   {id:'uc',n:'Rosa María Uc Tzab',cg:'Coordinadora de Almacén',s:'ALM',pres:1},
   {id:'couoh',n:'QFB Damaris Couoh May',cg:'Responsable del Banco de sangre',s:'BS',pres:1},
-  {id:'balam',n:'Dr. Hernán Balam Sosa',cg:'Jefe de Terapia intensiva',s:'UCI',pres:1},
-  {id:'sosa',n:'Lic. Verónica Sosa Pat',cg:'Trabajo social',s:'TS',pres:0}
+  {id:'balam',n:'Dr. Hernán Balam Sosa',cg:'Jefe de Terapia intensiva',s:'UTI',pres:1}
 ];
-const per=id=>PER.find(p=>p.id===id);
-const CIR={ORT:['Dr. Julio César Chan Medina','Dr. Manuel Ek Chablé','Dra. Karla Yam Góngora'],CG:['Dr. Gilberto Pech Baeza','Dr. Óscar Navarrete Cen'],GIN:['Dra. Mariana Euán Solís','Dr. Ramiro Sansores Can'],URO:['Dr. Raúl Kú Herrera'],CPR:['Dra. Silvia Dzib Ramírez'],ORL:['Dr. Andrés Puc Ojeda']};
+const PERX=[{id:'ek',n:'Dr. Manuel Ek Chablé',cg:'Médico de base de Ortopedia',s:'ORT'}];
+const per=id=>PER.find(p=>p.id===id)||PERX.find(p=>p.id===id);
+const jefe=sv=>(PER.find(p=>p.s===sv)||{n:'—'}).n;
+const CIR={ORT:['Dr. Julio César Chan Medina','Dr. Manuel Ek Chablé','Dra. Karla Yam Góngora'],CG:['Dr. Gilberto Pech Baeza','Dr. Óscar Navarrete Cen'],GIN:['Dra. Mariana Euán Solís','Dr. Ramiro Sansores Can'],
+  ANG:['Dr. Fausto Cimé Herrera'],OFT:['Dra. Beatriz Tzuc Alpuche'],URO:['Dr. Raúl Kú Herrera'],NCX:['Dr. Leonel Interián Vázquez'],ORL:['Dr. Andrés Puc Ojeda'],MAX:['Dr. Emilio Baas Quintal'],
+  CPR:['Dra. Silvia Dzib Ramírez'],CPED:['Dra. Noemí Chi Arjona'],ONC:['Dr. Teodoro Medina Cauich'],CTX:['Dr. Armando Góngora Pech'],CPX:['Dra. Irma Canul Escalante'],END:['Dr. Wilbert Ucán May']};
 const ROLES={
-  mod:{t:'Moderador',p:'cauich',svc:'QX',acc:'cuenta, contraseña y huella'},
-  ort:{t:'Jefe de Ortopedia',p:'chan',svc:'ORT',censo:1,acc:'cuenta, contraseña y huella'},
-  gin:{t:'Médica de la colegiada (Ginecología)',p:'euan',svc:'GIN',acc:'nombre y PIN'},
+  mod_ort:{t:'Moderador (jefe de Ortopedia)',p:'chan',svc:'ORT',mod:1,prog:1,acc:'cuenta, contraseña y huella'},
+  mod_qx:{t:'Moderador (jefe de Quirófano)',p:'cauich',svc:'QX',mod:1,prog:1,acc:'cuenta, contraseña y huella'},
+  gin:{t:'Médica de la colegiada (Ginecología)',p:'euan',svc:'GIN',prog:1,acc:'nombre y PIN'},
+  med_ort:{t:'Médico de base de Ortopedia',p:'ek',svc:'ORT',acc:'nombre y PIN'},
   alm:{t:'Asistente de Almacén',p:'uc',svc:'ALM',acc:'nombre y PIN'}
 };
 
 /* ───── Semana, salas, turnos y reparto ───── */
 const DIAS=[['Lunes','Lun',14],['Martes','Mar',15],['Miércoles','Mié',16],['Jueves','Jue',17],['Viernes','Vie',18],['Sábado','Sáb',19],['Domingo','Dom',20]];
 const dl=d=>`${DIAS[d][0].toLowerCase()} ${DIAS[d][2]} dic`;
-const SALAS=['Sala 1','Sala 2','Sala 3','Sala 4','Sala 5'];
+const NS=8,SALAS=[...Array(NS)].map((_,i)=>'Sala '+(i+1));
 const TUR=[{k:'mat',n:'Matutino',a:480,b:840,r:'08:00–14:00'},{k:'ves',n:'Vespertino',a:840,b:1230,r:'14:00–20:30'},{k:'noc',n:'Nocturno',a:1230,b:1440,r:'20:30 en adelante'}];
-const OFRECE=[true,true,true,false,true]; /* Sala 4 (Ginecología): «No se ofrece» */
-const BASE=[['ORT','ORT','no'],['ORT','col','no'],['CG','col','no'],['GIN','GIN','no'],['col','col','no']];
-const EXC={'0-4-2':'col','2-4-2':'col','3-2-0':'disp:CG','4-0-1':'disp:ORT'};
-function owner(d,s,t){const k=`${d}-${s}-${t}`;if(EXC[k])return EXC[k];if(d>=5)return (s===4&&t===0)?'col':'no';return BASE[s][t];}
-const isCol=o=>o==='col'||o.startsWith('disp');
-function ownLabel(o){
-  if(o==='col')return {t:'Colegiada',c:'indigo'};
-  if(o==='no')return {t:'No se ofrece',c:'gray'};
-  if(o.startsWith('disp'))return {t:`Disponible · lo ofrece ${SV[o.slice(5)].n}`,c:'green'};
-  return {t:SV[o].n,c:SV[o].c};
+const OFRECE=[true,true,true,false,true,true,true,true]; /* Sala 4 (Ginecología): «No se ofrece» */
+const BASE=[['ORT','ORT'],['ORT','col'],['CG','col'],['GIN','GIN'],['col','col'],[null,'col'],['col','col'],['END','col']];
+const EXC={'0-4-2':'col'};
+function owner(d,s,t){const k=`${d}-${s}-${t}`;if(EXC[k])return EXC[k];if(d>=5)return (s===4&&t===0)?'col':'no';if(t===2)return 'no';if(s===5&&t===0)return d%2?'ORL':'OFT';return BASE[s][t];}
+const isCol=o=>o==='col';
+const isSvc=o=>o!=='col'&&o!=='no';
+function ownLabel(o,s,d){
+  if(o==='col')return {t:'Colegiada',c:'var(--acc)'};
+  if(o==='no')return {t:'Sin turno',c:'var(--label4)'};
+  return {t:sn(o)+(OFRECE[s]?'':' · no se ofrece'),c:`var(--c${cx(o,d)})`};
 }
 const turnoDe=m=>m>=1230?2:m>=840?1:0;
 
@@ -420,36 +543,61 @@ const RAW=[
  [0,0,'08:00',150,'ORT','Rodolfo Canché Pech',67,'Gonartrosis derecha grado IV','Artroplastia total de rodilla derecha',1,'Prótesis total de rodilla',1],
  [0,0,'11:15',120,'ORT','Jorge Luis May Tzec',34,'Fractura de meseta tibial izquierda','Reducción abierta y fijación interna de tibia',2,'Placa bloqueada de tibia proximal',0],
  [0,0,'14:00',90,'ORT','Fernanda Escalante Dzul',41,'Lesión del manguito rotador derecho','Artroscopia de hombro con reparación',2,'Anclas de sutura',0],
- [0,0,'16:15',120,'ORT','María Candelaria Chi Pool',82,'Fractura intertrocantérica de cadera derecha','Osteosíntesis con tornillo dinámico de cadera',1,'Tornillo dinámico de cadera',1],
+ [0,0,'16:15',120,'ORT','María Candelaria Chi Pool',82,'Fractura intertrocantérica de cadera derecha','Osteosíntesis con tornillo dinámico de cadera',0,'Tornillo dinámico de cadera',1],
  [0,1,'08:00',180,'ORT','Ernesto Aké Cervera',71,'Coxartrosis izquierda','Artroplastia total de cadera izquierda',0,'Prótesis total de cadera',1],
  [0,1,'14:00',120,'URO','Wilberth Caamal Ku',69,'Hiperplasia prostática','Resección transuretral de próstata',0,'',0],
  [0,1,'16:45',90,'ORL','Diana Pat Uc',22,'Amigdalitis crónica','Amigdalectomía',0,'',0],
- [0,2,'08:00',90,'CG','Guadalupe Tuyub Euan',45,'Colecistitis crónica litiásica','Colecistectomía laparoscópica',0,'',0],
+ [0,2,'08:00',90,'CG','Guadalupe Tuyub Euán',45,'Colecistitis crónica litiásica','Colecistectomía laparoscópica',0,'',0],
  [0,2,'10:15',120,'CG','Felipe Dzib Chablé',58,'Hernia inguinal derecha','Hernioplastia inguinal con malla',1,'Malla de polipropileno',0],
- [0,2,'14:30',150,'CPR','Andrés Chuc Balam',37,'Úlcera crónica de pierna izquierda','Injerto de piel de espesor parcial',0,'Matriz dérmica',0],
- [0,3,'08:00',120,'GIN','Josefina Cen Moo',48,'Miomatosis uterina','Histerectomía total abdominal',1,'',1],
+ [0,2,'14:00',150,'CPR','Andrés Chuc Balam',37,'Úlcera crónica de pierna izquierda','Injerto de piel de espesor parcial',0,'Matriz dérmica',0],
+ [0,2,'17:15',75,'CPX','Socorro Herrera Tun',52,'Hemorroides grado IV','Hemorroidectomía',0,'',0],
+ [0,3,'08:00',120,'GIN','Josefina Cen Moo',48,'Miomatosis uterina','Histerectomía total abdominal',0,'',1],
  [0,3,'10:45',60,'GIN','Liliana Mex Uicab',31,'Paridad satisfecha','Salpingoclasia bilateral',1,'',0],
  [0,3,'14:00',90,'GIN','Yesenia Balam Can',27,'Quiste de ovario derecho','Quistectomía de ovario laparoscópica',1,'',0],
  [0,4,'09:00',120,'ORT','Teresa Noh Cauich',72,'Gonartrosis izquierda grado IV','Artroplastia total de rodilla izquierda',1,'Prótesis total de rodilla',1],
- [0,4,'11:45',90,'CG','Pedro Couoh Ek',39,'Colecistitis crónica','Colecistectomía laparoscópica',1,'',0],
+ [0,4,'11:45',90,'CTX','Abraham Pech Dzul',61,'Derrame pericárdico','Ventana pericárdica',0,'',1],
  [0,4,'14:00',180,'URO','Mario Euán Chan',55,'Litiasis renal izquierda','Nefrolitotomía percutánea',0,'Equipo de nefroscopia',1],
  [0,4,'20:30',90,'CG','Roberto Sulub Ek',29,'Dolor abdominal crónico en estudio','Laparoscopia diagnóstica',1,'',0],
+ [0,5,'08:00',45,'OFT','Herminia Koh Pacheco',74,'Catarata senil derecha','Facoemulsificación con lente intraocular',0,'Lente intraocular',0],
+ [0,5,'09:30',45,'OFT','Bernardo Tec Uc',68,'Catarata senil izquierda','Facoemulsificación con lente intraocular',0,'Lente intraocular',0],
+ [0,5,'11:00',60,'OFT','Lucía Chablé Pat',47,'Pterigión nasal derecho','Resección de pterigión con autoinjerto',0,'',0],
+ [0,5,'14:00',120,'MAX','Kevin Uc Balam',23,'Fractura de mandíbula','Reducción abierta y fijación de mandíbula',0,'Placas de titanio',0],
+ [0,6,'08:00',120,'ANG','Leonor Cetz Can',56,'Insuficiencia venosa de pierna izquierda','Safenectomía izquierda',0,'',0],
+ [0,6,'10:45',150,'ONC','Carmen Pool Medina',53,'Cáncer de mama izquierda','Mastectomía radical modificada',0,'',1],
+ [0,6,'15:00',90,'CPED','Santiago Ek Can',4,'Testículo no descendido derecho','Orquidopexia derecha',0,'',0],
+ [0,7,'08:00',45,'END','Ramiro Cocom Ek',60,'Sangrado de tubo digestivo bajo','Colonoscopia diagnóstica',0,'',0],
+ [0,7,'09:30',45,'END','Alicia Canul May',49,'Dispepsia en estudio','Endoscopia alta con biopsia',0,'',0],
+ [0,7,'11:00',75,'END','Fermín Dzul Ku',66,'Coledocolitiasis','Colangiopancreatografía retrógrada endoscópica',0,'',0],
+ [0,7,'14:00',240,'NCX','Óscar Chi Herrera',45,'Tumor cerebral frontal derecho','Craneotomía para resección de tumor',0,'Neuronavegador',1],
  [1,0,'08:00',120,'ORT','Claudia Puc Herrera',52,'Fractura de radio distal derecho','Reducción abierta y placa volar de radio',2,'Placa volar de radio',0],
  [1,0,'10:45',150,'ORT','Alberto Cocom Pacheco',66,'Artrosis glenohumeral derecha','Artroplastia total de hombro derecho',0,'Prótesis de hombro',1],
  [1,0,'14:00',120,'ORT','Elías Cetz Ramírez',45,'Pseudoartrosis de clavícula izquierda','Retiro de material e injerto óseo',1,'Placa de clavícula',0],
+ [1,1,'08:00',90,'ORT','Elena Poot Medina',50,'Síndrome del túnel del carpo derecho','Liberación del túnel del carpo',2,'',0],
+ [1,1,'14:00',150,'GIN','Patricia Dzul Can',38,'Miomatosis uterina','Miomectomía abdominal',0,'',1],
  [1,2,'08:00',180,'CG','Adolfo Ciau Tamayo',63,'Tumor de colon derecho','Hemicolectomía derecha',0,'Engrapadora lineal',1],
  [1,2,'15:00',90,'ORL','Karen Hau Canul',28,'Desviación septal','Septoplastia',0,'',0],
  [1,3,'08:00',120,'GIN','Rosario Chablé Uc',46,'Hiperplasia endometrial','Histerectomía laparoscópica',1,'',1],
  [1,4,'09:00',120,'CG','Pedro Ruiz Chan',39,'Colecistitis crónica litiásica','Colecistectomía laparoscópica',0,'',0],
  [1,4,'15:00',120,'ORT','Dolores Ek Sansores',74,'Coxartrosis derecha','Artroplastia total de cadera derecha',1,'Prótesis total de cadera',1],
+ [1,5,'08:00',90,'ORL','Mónica Tamayo Ku',33,'Perforación timpánica derecha','Timpanoplastia',0,'',0],
+ [1,5,'10:15',60,'ORL','Iker Balam Pech',7,'Hipertrofia adenoamigdalina','Adenoamigdalectomía',0,'',0],
+ [1,5,'14:00',120,'CPED','Valeria Moo Tun',3,'Hernia inguinal bilateral','Plastía inguinal bilateral',0,'',0],
+ [1,6,'08:00',150,'NCX','Gerardo Couoh Pat',58,'Conducto lumbar estrecho','Laminectomía descompresiva lumbar',0,'',0],
+ [1,6,'11:15',90,'CPX','Raquel Yam Ek',41,'Fístula anal','Fistulectomía anal',0,'',0],
+ [1,6,'14:30',120,'ONC','Norma Ek Cervera',47,'Cáncer de tiroides','Tiroidectomía total',0,'',0],
+ [1,7,'08:00',60,'END','Eusebio Chan Pool',71,'Anemia en estudio','Colonoscopia con biopsia',0,'',0],
+ [1,7,'09:45',45,'END','Dora Kú Canché',55,'Várices esofágicas','Ligadura endoscópica de várices',0,'',0],
+ [1,7,'14:00',180,'CTX','Tomás Uicab Dzib',64,'Empiema pleural derecho','Toracotomía con decorticación pulmonar',0,'',1],
  [2,0,'08:00',180,'ORT','Gaspar Yam Chan',58,'Espondilolistesis L4–L5','Fijación transpedicular L4–L5',0,'Sistema de tornillos transpediculares',1],
- [2,1,'08:00',90,'ORT','Elena Poot Medina',50,'Síndrome del túnel del carpo derecho','Liberación del túnel del carpo',2,'',0],
- [2,1,'10:15',120,'ORT','Daniel Kuk Cauich',31,'Fractura bimaleolar de tobillo izquierdo','Reducción abierta y fijación de tobillo',1,'Placa de peroné y tornillos',0],
- [2,1,'14:00',150,'GIN','Patricia Dzul Can',38,'Miomatosis uterina','Miomectomía abdominal',0,'',1],
+ [2,1,'08:00',120,'ORT','Daniel Kuk Cauich',31,'Fractura bimaleolar de tobillo izquierdo','Reducción abierta y fijación de tobillo',1,'Placa de peroné y tornillos',0],
+ [2,1,'14:00',120,'ANG','Rogelio Poot Ek',70,'Pie diabético izquierdo','Amputación transmetatarsiana',0,'',0],
  [2,2,'08:00',120,'CG','Raquel Moo Chi',44,'Enfermedad por reflujo','Funduplicatura laparoscópica',1,'',0],
  [2,3,'09:00',90,'GIN','Sandra Uicab Pech',35,'Pólipo endometrial','Histeroscopia con polipectomía',1,'',0],
  [2,4,'08:00',120,'URO','Javier Tzuc May',47,'Litiasis ureteral derecha','Ureteroscopia con litotricia',0,'Fibra de láser',0],
  [2,4,'10:45',180,'CPR','Isaac Pech Novelo',26,'Secuelas de quemadura en mano derecha','Liberación de contractura y colgajo',0,'',0],
+ [2,5,'08:00',90,'OFT','Gloria Can Herrera',59,'Desprendimiento de retina izquierda','Vitrectomía',0,'Equipo de vitrectomía',0],
+ [2,6,'08:00',90,'MAX','Brenda Couoh Tec',21,'Terceros molares incluidos','Extracción de terceros molares',0,'',0],
+ [2,7,'08:00',60,'END','Hilario May Ku',62,'Disfagia en estudio','Endoscopia alta con dilatación',0,'',0],
  [3,0,'08:00',150,'ORT','Juana Euán Cob',69,'Gonartrosis derecha grado IV','Artroplastia total de rodilla derecha',2,'Prótesis total de rodilla',1],
  [3,0,'11:15',90,'ORT','Luis Ángel Herrera Pool',24,'Lesión del ligamento cruzado anterior','Reconstrucción artroscópica del ligamento cruzado',2,'Torre de artroscopia e implantes',0],
  [3,0,'14:00',120,'ORT','Martín Cetina Chan',40,'Fractura diafisaria de fémur izquierdo','Clavo centromedular de fémur',1,'Clavo centromedular',1],
@@ -457,7 +605,10 @@ const RAW=[
  [3,3,'08:00',120,'GIN','Gabriela Pool Ek',42,'Tumor de ovario izquierdo','Ooforectomía laparoscópica',0,'',0],
  [3,4,'08:00',150,'CG','Arturo Chan Uc',60,'Hernia ventral','Hernioplastia ventral con malla',1,'Malla de polipropileno',0],
  [3,4,'11:15',60,'URO','Saúl Mena Ku',33,'Varicocele izquierdo','Varicocelectomía',0,'',0],
- [3,4,'14:00',120,'ORL','Mónica Tamayo Ku',33,'Perforación timpánica derecha','Timpanoplastia',0,'',0],
+ [3,4,'14:00',90,'ORL','Jazmín Tun Cauich',30,'Sinusitis crónica','Cirugía endoscópica de senos paranasales',0,'',0],
+ [3,5,'08:00',90,'ORL','Wendy Ek Ramírez',39,'Desviación septal','Septoplastia',0,'',0],
+ [3,6,'08:00',120,'ANG','Crescencio Tun Balam',73,'Isquemia crítica de pierna derecha','Amputación supracondílea derecha',0,'',1],
+ [3,7,'08:00',60,'END','Paulina Cetina Ek',58,'Pólipo de colon','Polipectomía endoscópica',0,'',0],
  [4,0,'08:00',120,'ORT','Ricardo Balam Couoh',49,'Genu varo con artrosis medial','Osteotomía tibial alta',1,'Placa de osteotomía',0],
  [4,1,'08:00',90,'ORT','Sofía Chi Tzec',30,'Material de osteosíntesis doloroso','Retiro de material de osteosíntesis',2,'',0],
  [4,1,'10:15',150,'ORT','Antonia May Canché',85,'Fractura de cuello femoral izquierdo','Artroplastia parcial de cadera izquierda',1,'Prótesis parcial de cadera',1],
@@ -465,95 +616,125 @@ const RAW=[
  [4,3,'08:00',60,'GIN','Elsy Novelo Canul',39,'Lesión cervical de alto grado','Conización cervical',1,'',0],
  [4,4,'08:00',120,'CPR','Hugo Cab Tun',34,'Cicatriz hipertrófica en antebrazo','Resección de cicatriz y colgajo local',0,'',0],
  [4,4,'14:00',120,'URO','Abelardo Chuc Dzib',70,'Tumor de vejiga','Resección transuretral de vejiga',0,'',1],
+ [4,5,'08:00',45,'OFT','Celia Pat Medina',77,'Catarata senil derecha','Facoemulsificación con lente intraocular',0,'Lente intraocular',0],
+ [4,6,'09:00',180,'ONC','Rafael Cimé Pool',66,'Cáncer gástrico','Gastrectomía subtotal',0,'Engrapadora lineal',1],
+ [4,7,'08:00',45,'END','Teodora Uc Chan',53,'Dispepsia en estudio','Endoscopia alta',0,'',0],
  [5,4,'08:00',120,'ORT','Esteban Pat Ek',28,'Fractura de diáfisis humeral derecha','Reducción abierta y placa de húmero',1,'Placa de húmero',0]
 ];
-const QUIEN={ORT:'Dr. Julio César Chan Medina',CG:'Dr. Gilberto Pech Baeza',GIN:'Dra. Mariana Euán Solís',URO:'Dr. Raúl Kú Herrera',CPR:'Dra. Silvia Dzib Ramírez',ORL:'Dr. Andrés Puc Ojeda'};
 const CARGA=['lun 7 dic 09:12','lun 7 dic 17:40','mar 8 dic 08:55','mar 8 dic 13:20','mié 9 dic 10:05'];
+let nid=500;
 let CS=RAW.map((r,i)=>{
   const [d,s,h,du,sv,pac,ed,dx,op,ci,mat,san]=r;
-  return {id:i+1,d,s,a:am(h),du,sv,pac,ed,dx,op,cir:CIR[sv][ci]||CIR[sv][0],mat,san,
-    nss:String(4100000000+((i+3)*7919*104729)%899999999),cp:'',h:[{q:QUIEN[sv],w:CARGA[i%5],t:'La cargó'}]};
+  return {id:i+1,d,s,a:am(h),du,sv,pac,ed,dx,op,cir:CIR[sv][ci]||CIR[sv][0],mat,san,x:0,
+    nss:String(4100000000+((i+3)*7919*104729)%899999999),cp:'',h:[{q:jefe(sv),w:CARGA[i%5],t:'La cargó'}]};
 });
 const byPac=n=>CS.find(c=>c.pac===n);
+const byId=id=>CS.find(c=>c.id===id);
+const vivas=()=>CS.filter(c=>!c.x);
 const fin=c=>c.a+c.du;
-/* Ejemplo de historial con un movimiento previo */
-byPac('Leticia Can Tun').h.push({q:'Dra. Mariana Euán Solís',w:'mié 9 dic 11:30',t:'La movió de Sala 5 · 11:30 a Sala 3 · 09:00'});
+const lugar=c=>`${DIAS[c.d][1]} ${DIAS[c.d][2]} · ${SALAS[c.s]} · ${hm(c.a)}`;
+byPac('Leticia Can Tun').h.push({q:'Dra. Mariana Euán Solís',w:'mié 9 dic 11:30',t:'La pidió en un hueco disponible de Cirugía general (Sala 3 · 09:00)'});
 
 /* ───── Compromisos ───── */
 let CM=[
   {id:1,q:'uc',t:'Material listo: prótesis total de rodilla izquierda',d:0,c:byPac('Teresa Noh Cauich').id,e:'p',ci:'act'},
-  {id:2,q:'couoh',t:'Sangre disponible: 2 paquetes globulares',d:1,c:byPac('Dolores Ek Sansores').id,e:'p',ci:'act'},
-  {id:3,q:'balam',t:'Cama de terapia para el posoperatorio',d:1,c:byPac('Adolfo Ciau Tamayo').id,e:'p',ci:'act'},
-  {id:4,q:'couoh',t:'Sangre disponible: 2 paquetes globulares',d:2,c:byPac('Gaspar Yam Chan').id,e:'p',ci:'act'},
-  {id:5,q:'uc',t:'Material listo: prótesis total de rodilla derecha',d:3,c:byPac('Juana Euán Cob').id,e:'p',ci:'act'},
-  {id:6,q:'tun',t:'Equipo: torre de artroscopia con motor',d:3,c:byPac('Luis Ángel Herrera Pool').id,e:'p',ci:'act'},
-  {id:7,q:'uc',t:'Material listo: malla de polipropileno 30 × 30 cm',d:3,c:byPac('Arturo Chan Uc').id,e:'p',ci:'act'},
+  {id:2,q:'tun',t:'Equipo: neuronavegador revisado',d:0,c:byPac('Óscar Chi Herrera').id,e:'p',ci:'act'},
+  {id:3,q:'couoh',t:'Sangre disponible: 2 paquetes globulares',d:1,c:byPac('Dolores Ek Sansores').id,e:'p',ci:'act'},
+  {id:4,q:'balam',t:'Cama de terapia para el posoperatorio',d:1,c:byPac('Tomás Uicab Dzib').id,e:'p',ci:'act'},
+  {id:5,q:'couoh',t:'Sangre disponible: 2 paquetes globulares',d:2,c:byPac('Gaspar Yam Chan').id,e:'p',ci:'act'},
+  {id:6,q:'uc',t:'Material listo: prótesis total de rodilla derecha',d:3,c:byPac('Juana Euán Cob').id,e:'p',ci:'act'},
+  {id:7,q:'tun',t:'Equipo: torre de artroscopia con motor',d:3,c:byPac('Luis Ángel Herrera Pool').id,e:'p',ci:'act'},
   {id:8,q:'caamal',t:'Personal: instrumentista para el turno nocturno',d:0,c:null,e:'p',ci:'act'},
-  {id:9,q:'uc',t:'Material listo: clavo centromedular de fémur',f:'mar 8 dic',cx:'Martín Cetina Chan · Ortopedia',e:'c',ci:'ant'},
-  {id:10,q:'couoh',t:'Sangre disponible: 2 paquetes globulares',f:'mar 8 dic',cx:'Ernesto Ruiz Medina · Cirugía general',e:'c',ci:'ant'},
-  {id:11,q:'uc',t:'Material listo: prótesis total de cadera',f:'mié 9 dic',cx:'Ernesto Aké Cervera · Ortopedia',e:'n',ci:'ant'},
-  {id:12,q:'balam',t:'Cama de terapia para el posoperatorio',f:'vie 11 dic',cx:'Héctor Dzul Cen · Cirugía general',e:'n',ci:'ant'}
+  {id:9,q:'uc',t:'Material listo: clavo centromedular de fémur',f:'mar 8 dic',cx:'Saúl Novelo Pech · Ortopedia',e:'p',ci:'ant'},
+  {id:10,q:'couoh',t:'Sangre disponible: 2 paquetes globulares',f:'mar 8 dic',cx:'Ernesto Ruiz Medina · Cirugía general',e:'p',ci:'ant'},
+  {id:11,q:'uc',t:'Material listo: prótesis total de cadera',f:'mié 9 dic',cx:'Ernesto Aké Cervera · Ortopedia',e:'p',ci:'ant'},
+  {id:12,q:'balam',t:'Cama de terapia para el posoperatorio',f:'vie 11 dic',cx:'Héctor Dzul Cen · Cirugía general',e:'p',ci:'ant'}
 ];
+const ESTN={p:'Pendiente',c:'Cumplido',n:'No cumplido'};
+const estTxt=m=>m.ci==='ant'&&m.e==='p'?'Por revisar':ESTN[m.e];
+const estCls=m=>m.e==='c'?'green':m.e==='n'?'red':m.ci==='ant'?'line':'';
+/* Suspendidas: las de Ortopedia salen solas (se registran en la app); las demás las anota el moderador */
 const SUSP=[
   {p:'Ernesto Aké Cervera',sv:'ORT',op:'Artroplastia total de cadera izquierda',f:'mié 9 dic · Sala 1',causa:'Material incompleto: faltó el componente acetabular',paso:'Reprogramada: lunes 14, Sala 2, 08:00'},
-  {p:'Leticia Can Tun',sv:'GIN',op:'Histerectomía vaginal',f:'jue 10 dic · Sala 5',causa:'Falta de tiempo quirúrgico: se alargó la cirugía previa',paso:'Propuesta: jueves 17, Sala 3, 09:00'},
-  {p:'Ramón Cupul Dzul',sv:'CG',op:'Colecistectomía laparoscópica',f:'vie 11 dic · Sala 3',causa:'No apto por Anestesiología: presión arterial descontrolada',paso:'Sin reprogramar: en control con Medicina interna'}
+  {p:'Marcos Tzab Chan',sv:'ORT',op:'Osteosíntesis de tibia derecha',f:'jue 10 dic · Sala 2',causa:'Falta de tiempo quirúrgico: se alargó la cirugía previa',paso:'De vuelta en «Listos para programar» de Ortopedia'},
+  {p:'Ramón Cupul Dzul',sv:'CG',op:'Colecistectomía laparoscópica',f:'vie 11 dic · Sala 3',causa:'No apto por Anestesiología',paso:'Sin reprogramar',m:1}
 ];
 const LISTOS=[
-  {pac:'Wendy Cauich Tec',ed:63,dx:'Gonartrosis izquierda grado IV',op:'Artroplastia total de rodilla izquierda',cir:'Dr. Manuel Ek Chablé',du:150,mat:'Prótesis total de rodilla',san:1,nss:'4318762045',lis:'Valoraciones completas · listo desde el 3 dic'},
+  {pac:'Wendy Cauich Tec',ed:63,dx:'Gonartrosis izquierda grado IV',op:'Artroplastia total de rodilla izquierda',cir:'Dr. Manuel Ek Chablé',du:150,mat:'Prótesis total de rodilla',san:1,nss:'4318762045',lis:'Valoraciones completas · lista desde el 3 dic'},
   {pac:'Joaquín Tzec Dzul',ed:38,dx:'Fractura de olécranon derecho',op:'Reducción abierta y banda de tensión',cir:'Dra. Karla Yam Góngora',du:90,mat:'Clavos y alambre',san:0,nss:'4421093387',lis:'Listo desde el 6 dic'},
-  {pac:'Amalia Pool Chuc',ed:77,dx:'Fractura subcapital de cadera derecha',op:'Artroplastia parcial de cadera derecha',cir:'Dr. Julio César Chan Medina',du:120,mat:'Prótesis parcial de cadera',san:1,nss:'4209876153',lis:'Listo desde el 8 dic · paciente hospitalizada'},
+  {pac:'Amalia Pool Chuc',ed:77,dx:'Fractura subcapital de cadera derecha',op:'Artroplastia parcial de cadera derecha',cir:'Dr. Julio César Chan Medina',du:120,mat:'Prótesis parcial de cadera',san:1,nss:'4209876153',lis:'Lista desde el 8 dic · paciente hospitalizada'},
   {pac:'Fabián Uitz Herrera',ed:29,dx:'Lesión de menisco medial derecho',op:'Meniscectomía artroscópica',cir:'Dra. Karla Yam Góngora',du:60,mat:'Torre de artroscopia',san:0,nss:'4512340987',lis:'Listo desde el 1 dic'}
 ];
+let SOL=[],ANX=[];
 
 /* ───── Estado ───── */
-const S={scr:'tab',role:'mod',mom:'carga',day:1,fSvc:'',fMine:false,fSala:-1,tab:'asis',cmBy:'resp',cmMine:false,
-  junta:{dia:'Jueves',h:'12:00'},abre:'Lunes 08:00',pausa:false,
-  ag:{svc:'GIN',d:1,s:4,a:am('11:45'),du:120,pick:-1,pac:'Lorena Ek Canché',nss:'4387120956',ed:'44',dx:'Miomatosis uterina',op:'Histerectomía total abdominal',cir:'Dra. Mariana Euán Solís',mat:false,matq:'',san:true,race:false,err:'',motivo:''},
-  nc:{q:'uc',t:'',d:1,c:''},cerradaA:''};
+const S={scr:'tab',role:'mod_ort',mom:'carga',day:0,fSvc:'',fMine:false,fRes:false,fSala:-1,tab:'asis',cmBy:'resp',cmMine:false,
+  junta:{dia:'Jueves',h:'12:00'},abre:'Lunes 08:00',limite:'15:00',pausa:false,prep:45,revOk:false,acta:'acta',
+  ag:{svc:'ORT',d:1,s:1,a:am('10:15'),du:150,pick:0,pac:'Lorena Ek Canché',nss:'4387120956',ed:'44',dx:'Miomatosis uterina',op:'Histerectomía total abdominal',cir:'Dra. Mariana Euán Solís',mat:false,matq:'',san:true,race:false,err:'',motivo:''},
+  nc:{q:'uc',t:'',d:0,c:''},ns:{open:false,sv:'CG',p:'',op:'',causa:'Falta de tiempo quirúrgico'},nsv:{n:'Cirugía de mano',a:'CPR',p:1},
+  mv:null,enc:null,cerradaA:'',snap:null};
 try{const t=localStorage.getItem('colegiada-tema');if(t)document.documentElement.dataset.theme=t;}catch(e){}
 const R=()=>ROLES[S.role];
 const me=()=>per(R().p);
-const isMod=()=>S.role==='mod';
+const isMod=()=>!!R().mod;
+const miSvc=()=>SV[R().svc]&&SV[R().svc].p?R().svc:'';
+
+/* ───── Colores: base por catálogo; si dos del mismo color comparten sala ese día, el segundo toma uno libre ───── */
+let COLD={};
+function colores(d){
+  const par={};
+  for(let s=0;s<NS;s++){const set=[...new Set(vivas().filter(c=>c.d===d&&c.s===s).map(c=>c.sv))];set.forEach(a=>{par[a]=par[a]||new Set();set.forEach(b=>b!==a&&par[a].add(b));});}
+  const out={};
+  Object.keys(SV).forEach(k=>{const v=SV[k];
+    if(!v.p||!par[k]){out[k]=v.k;return;}
+    const hechos=new Set([...par[k]].filter(b=>out[b]!=null).map(b=>out[b]));
+    if(!hechos.has(v.k)){out[k]=v.k;return;}
+    const evitar=new Set([...hechos,...[...par[k]].filter(b=>out[b]==null).map(b=>SV[b].k)]);
+    for(let i=1;i<=12;i++)if(!evitar.has(i)){out[k]=i;break;}
+    if(out[k]==null)out[k]=v.k;
+  });
+  return out;
+}
+const cx=(k,d)=>{if(d==null||!SV[k])return SV[k]?SV[k].k:0;COLD[d]=COLD[d]||colores(d);return COLD[d][k]??SV[k].k;};
+const scv=(k,d)=>`--sc:var(--c${cx(k,d)})`;
 
 /* ───── Reglas ───── */
 function canAddAt(d,s,t,svc){
-  if(S.role==='alm')return {ok:false,w:'Tu cuenta ve el tablero y tus compromisos; no agrega cirugías.'};
+  if(!R().prog)return {ok:false,w:'Tu cuenta solo mira el modo colegiado; no agrega ni mueve cirugías.'};
   const o=owner(d,s,t);
-  if(S.pausa&&isCol(o)&&!isMod())return {ok:false,w:'La colegiada está en pausa: las salas colegiadas no se cargan.'};
-  if(o==='no')return {ok:false,w:`${SALAS[s]} no se ofrece en el turno ${TUR[t].n.toLowerCase()} de ese día.`};
-  if(o===svc){if(isMod()||R().svc===svc)return {ok:true,dir:1};return {ok:false,w:`Es sala propia de ${SV[o].n}.`};}
-  if(isCol(o)){
-    if(isMod())return {ok:true};
-    if(R().svc!==svc)return {ok:false,w:'Solo cargas cirugías de tu servicio.'};
-    if(S.mom!=='carga')return {ok:false,w:S.mom==='sesion'?'Durante la junta solo el moderador agrega y mueve.':'La colegiada ya se cerró: solo el moderador hace cambios.'};
-    return {ok:true};
-  }
-  if(!OFRECE[s])return {ok:false,w:`${SALAS[s]} es de ${SV[o].n} y no se ofrece a otros servicios.`};
+  if(o==='no')return isMod()?{ok:true,w:''}:{ok:false,w:`${SALAS[s]} no tiene turno ${TUR[t].n.toLowerCase()} ese día.`};
+  if(o===svc){if(isMod()||R().svc===svc)return {ok:true,dir:1};return {ok:false,w:`Es sala propia de ${sn(o)}.`};}
+  if(isSvc(o)&&!OFRECE[s])return isMod()?{ok:true}:{ok:false,w:`${SALAS[s]} es de ${sn(o)} y no se ofrece: solo la usa su servicio.`};
+  if(S.pausa&&!isMod())return {ok:false,w:'La colegiada está en pausa: las salas colegiadas y los huecos disponibles no se cargan.'};
   if(isMod())return {ok:true};
-  return {ok:false,w:`Es sala propia de ${SV[o].n}. Sus huecos se ofrecen y el moderador los asigna en la junta.`};
+  if(R().svc!==svc)return {ok:false,w:'Solo cargas cirugías de tu servicio.'};
+  if(S.mom==='carga')return {ok:true};
+  if(S.mom==='cerrada')return {ok:true,sol:1};
+  return {ok:false,w:S.mom==='sesion'?'Durante la junta solo el moderador agrega y mueve en salas colegiadas.':'La carga está congelada hasta que el moderador cierre la colegiada.'};
 }
 function canMove(c){
+  if(c.x||!R().prog)return false;
   if(isMod())return true;
   if(R().svc!==c.sv)return false;
   const o=owner(c.d,c.s,turnoDe(c.a));
-  return o===c.sv||S.mom==='carga';
+  return o===c.sv||(S.mom==='carga'&&!S.pausa);
 }
 function estado(c){
   const o=owner(c.d,c.s,turnoDe(c.a));
-  if(!isCol(o))return 'propia';
+  if(o===c.sv)return 'propia';
   return S.mom==='cerrada'?'aut':'prop';
 }
-function enSala(d,s,ex){return CS.filter(c=>c.d===d&&c.s===s&&c.id!==ex).sort((x,y)=>x.a-y.a);}
+function enSala(d,s,ex){return vivas().filter(c=>c.d===d&&c.s===s&&c.id!==ex).sort((x,y)=>x.a-y.a);}
 function revisar(d,s,a,du,ex){
-  const b=a+du,L=enSala(d,s,ex),t=turnoDe(a),T=TUR[t];
+  const b=a+du,L=enSala(d,s,ex),t=turnoDe(a),T=TUR[t],P=S.prep;
   const hit=L.find(c=>c.a<b&&a<fin(c));
-  if(hit)return {block:hit};
+  if(hit)return {block:hit,av:[]};
   const av=[];
   const prev=[...L].reverse().find(c=>fin(c)<=a), next=L.find(c=>c.a>=b);
-  if(prev&&a-fin(prev)<45)av.push(`Quedan ${a-fin(prev)} min de aseo después de ${prev.pac.split(' ')[0]} ${prev.pac.split(' ')[1]} (termina a las ${hm(fin(prev))}). Se recomiendan 45 min.`);
-  if(next&&next.a-b<45)av.push(`Quedan ${next.a-b} min de aseo antes de la cirugía de las ${hm(next.a)}. Se recomiendan 45 min.`);
+  if(P>0&&prev&&a-fin(prev)<P)av.push(`Quedan ${a-fin(prev)} min de preparación de sala después de la cirugía que termina a las ${hm(fin(prev))}. Lo configurado son ${P} min.`);
+  if(P>0&&next&&next.a-b<P)av.push(`Quedan ${next.a-b} min de preparación de sala antes de la cirugía de las ${hm(next.a)}. Lo configurado son ${P} min.`);
   if(t<2&&b>T.b)av.push(`Termina a las ${hm(b)}, después del fin del turno ${T.n.toLowerCase()} (${hm(T.b)}).`);
+  if(owner(d,s,t)==='no')av.push(`${SALAS[s]} no tiene turno ${T.n.toLowerCase()} ese día.`);
   return {av};
 }
 function primerLibre(d,s,t,du,ex){
@@ -562,18 +743,25 @@ function primerLibre(d,s,t,du,ex){
   for(let a=T.a;a<T.b;a+=15){const r=revisar(d,s,a,du,ex);if(!r.block&&a+du<=1440)return a;}
   return null;
 }
-function huecos(d,s,t){
-  const T=TUR[t],L=enSala(d,s).filter(c=>fin(c)>T.a&&c.a<T.b),out=[];let p=T.a;
-  L.forEach(c=>{if(c.a-p>=30)out.push([p,c.a]);p=Math.max(p,fin(c));});
-  if(T.b-p>=30)out.push([p,T.b]);
+/* Huecos donde la cirugía cabe respetando la preparación de sala */
+function huecosSug(d,s,t,ex,du){
+  const T=TUR[t],L=enSala(d,s,ex),out=[];
+  let p=T.a;const prev=[...L].reverse().find(c=>fin(c)<=T.a&&fin(c)>T.a-S.prep);if(prev)p=fin(prev)+S.prep;
+  L.filter(c=>fin(c)>T.a&&c.a<T.b).forEach(c=>{const e=c.a-S.prep;if(e-p>=du)out.push([p,e]);p=Math.max(p,fin(c)+S.prep);});
+  if(T.b-p>=du)out.push([p,T.b]);
   return out;
 }
 const pendDe=c=>CM.filter(m=>m.c===c.id&&m.e==='p'&&m.ci==='act');
+const solDe=c=>SOL.find(q=>q.c===c.id&&q.e==='p');
 function esMia(c){
   if(S.role==='alm')return CM.some(m=>m.c===c.id&&m.q==='uc');
-  if(S.role==='mod')return true;
-  return c.sv===R().svc;
+  if(S.role==='med_ort')return c.cir===me().n;
+  return c.sv===miSvc();
 }
+function encimadas(){
+  const out=[];vivas().forEach(a=>vivas().forEach(b=>{if(a.id<b.id&&a.d===b.d&&a.s===b.s&&a.a<fin(b)&&b.a<fin(a))out.push([a.pac,b.pac]);}));return out;
+}
+window.maqueta={encimadas,get CS(){return CS;},S};
 
 /* ───── Barra de maqueta ───── */
 const SCR=[['tab','Tablero'],['ag','Agregar cirugía'],['mod','Panel del moderador'],['cm','Compromisos'],['acta','Acta'],['cfg','Configuración']];
@@ -583,109 +771,169 @@ function bar(){
   <div class="mt"><b>Quirófano · Colegiado</b><span class="fict">Maqueta · datos ficticios</span></div>
   <div class="mg"><span class="lbl-m hide-s">Pantalla</span><div class="seg" role="group" aria-label="Pantalla">${SCR.map(([k,n])=>`<button aria-pressed="${S.scr===k}" data-scr="${k}">${n}</button>`).join('')}</div></div>
   <div class="mg"><span class="lbl-m">Ver como</span><select class="sel" id="vercomo" aria-label="Ver como">${Object.entries(ROLES).map(([k,r])=>`<option value="${k}" ${S.role===k?'selected':''}>${r.t}</option>`).join('')}</select></div>
-  <div class="mg"><span class="lbl-m">Momento</span><div class="seg" role="group" aria-label="Simular momento del ciclo">${[['carga','Carga preliminar'],['sesion','En sesión'],['cerrada','Cerrada']].map(([k,n])=>`<button aria-pressed="${S.mom===k}" data-mom="${k}">${n}</button>`).join('')}</div></div>
+  <div class="mg"><span class="lbl-m">Momento</span><div class="seg" role="group" aria-label="Simular momento del ciclo">${[['carga','Carga preliminar'],['sesion','En sesión'],['cong','Sin cerrar'],['cerrada','Cerrada']].map(([k,n])=>`<button aria-pressed="${S.mom===k}" data-mom="${k}">${n}</button>`).join('')}</div></div>
   <div class="mg"><span class="lbl-m">Tema</span><div class="seg" role="group" aria-label="Tema">${[['','Sistema'],['light','Claro'],['dark','Oscuro']].map(([k,n])=>`<button aria-pressed="${th===k}" data-th="${k}">${n}</button>`).join('')}</div></div>`;
 }
 
 /* ───── Encabezado común ───── */
 function momInfo(){
-  if(S.pausa)return {c:'pausa',p:'En pausa',t:'La colegiada está en pausa por tiempo indefinido',s:'Las semanas en pausa no abren ciclo. Las salas colegiadas quedan sin autorizar hasta reanudar.'};
-  if(S.mom==='carga')return {c:'carga',p:'Carga preliminar',t:`La junta es el ${S.junta.dia.toLowerCase()} 10 de diciembre a las ${S.junta.h}`,s:'Cada servicio carga lo suyo. Todo lo de salas colegiadas nace como propuesta.'};
-  if(S.mom==='sesion')return {c:'sesion',p:'En sesión',t:`Junta en curso desde las ${S.junta.h} · modera el Dr. Efraín Cauich Novelo`,s:'Solo el moderador mueve. Los cambios se ven al momento en todas las pantallas.'};
-  return {c:'cerrada',p:'Cerrada',t:`Cerrada el jueves 10 de diciembre a las ${S.cerradaA||'13:42'}`,s:'Las cirugías quedaron autorizadas. Cada cambio posterior lo hace el moderador con motivo y queda marcado.'};
+  if(S.pausa)return {c:'pausa',p:'En pausa',t:'La colegiada está en pausa por tiempo indefinido',s:'Las semanas en pausa no abren ciclo. Las salas colegiadas quedan sin autorizar hasta reanudar; las salas propias siguen programando.'};
+  if(S.mom==='carga')return {c:'carga',p:'Carga preliminar',t:`La junta es el ${S.junta.dia.toLowerCase()} 10 de diciembre a las ${S.junta.h}`,s:'Cada servicio carga lo suyo. En salas colegiadas y en huecos disponibles nace como propuesta; las salas propias programan directo.'};
+  if(S.mom==='sesion')return {c:'sesion',p:'En sesión',t:`Junta en curso desde las ${S.junta.h} · modera el Dr. Julio César Chan Medina`,s:'Primero se revisan los compromisos de la sesión pasada. Solo el moderador mueve lo de salas colegiadas; los cambios se ven al momento en todas las pantallas.'};
+  if(S.mom==='cong')return {c:'cong',p:'Sin cerrar',t:`La junta pasó de las ${S.limite} sin cerrarse · la carga está congelada`,s:'Nada se autoriza solo. Ya se avisó a los moderadores; las cirugías siguen como propuestas hasta que se cierre.'};
+  return {c:'cerrada',p:'Cerrada',t:`Cerrada el jueves 10 de diciembre a las ${S.cerradaA||'13:42'}`,s:'Lo de salas colegiadas quedó autorizado. Para cambiarlo, el servicio lo solicita y el moderador aprueba; todo queda marcado «cambio posterior».'};
 }
 function permTxt(){
-  const m=S.mom;
-  if(S.role==='mod')return m==='cerrada'?'Como moderador puedes cambiar después del cierre; te pediremos el motivo.':'Como moderador mueves cualquier cirugía, anotas asistencia y compromisos, y cierras la colegiada.';
-  if(S.role==='alm')return 'Ves el tablero completo y tus compromisos; marcas los tuyos como cumplidos.';
-  const sv=SV[R().svc].n;
-  if(m==='carga')return `Cargas y mueves lo de ${sv} en salas colegiadas${S.role==='ort'?' y en tus salas propias':''}. Ves todo lo demás.`;
-  return `Ves todo. ${m==='sesion'?'Durante la junta':'Después del cierre'} solo el moderador mueve lo de salas colegiadas${S.role==='ort'?'; tus salas propias las sigues programando directo':''}.`;
+  const m=S.mom,r=S.role;
+  if(isMod()){
+    const ort=r==='mod_ort'?' Las salas de Ortopedia las programas en cualquier momento.':'';
+    if(m==='carga')return 'Como moderador cargas y mueves cualquier cirugía, a cualquier lugar.'+ort;
+    if(m==='sesion')return 'Arrastra cualquier cirugía a donde sea; si cae sobre otra, eliges intercambiar o recorrer. Anotas asistencia y compromisos, y cierras la colegiada.'+ort;
+    if(m==='cong')return 'La carga está congelada: ciérrala desde el panel del moderador para autorizar.'+ort;
+    return 'Revisas las solicitudes de cambio y también puedes cambiar directo; te pedimos el motivo.'+ort;
+  }
+  if(r==='alm')return 'Ves el tablero completo y tus compromisos. El moderador los revisa al iniciar la junta siguiente.';
+  if(r==='med_ort')return 'Ves el modo colegiado completo; no cargas ni mueves cirugías.';
+  if(m==='carga')return 'Cargas y mueves lo de Ginecología en salas colegiadas y en huecos disponibles de otros servicios. Tu sala propia la programas directo.';
+  if(m==='cerrada')return 'Ves todo. En salas colegiadas pides el cambio con «Solicitar cambio»; tu sala propia la sigues programando directo.';
+  return 'Ves todo. Mientras la junta no se cierre solo el moderador mueve lo de salas colegiadas; tu sala propia la sigues programando directo.';
 }
 function head(h1,sub,extra=''){
   const p=me(),mi=momInfo();
   return `<div class="vh"><div><h1>${h1}</h1><p>${sub}</p></div>
-  <div class="who"><span class="ava" style="background:var(--${SV[p.s].c})">${p.n.replace(/^(Dra?\.|Enf\.|QFB|Lic\.)\s/,'').split(' ').slice(0,2).map(x=>x[0]).join('')}</span><div><b>${esc(p.n)}</b>${esc(p.cg)} · entra con ${R().acc}</div></div></div>
+  <div class="who"><span class="ava" style="background:var(--c${SV[p.s].k});color:var(--on-sc)">${p.n.replace(/^(Dra?\.|Enf\.|QFB|Lic\.)\s/,'').split(' ').slice(0,2).map(x=>x[0]).join('')}</span><div><b>${esc(p.n)}</b>${esc(R().t.startsWith('Moderador')?R().t:p.cg)} · entra con ${R().acc}</div></div></div>
   <div class="ciclo"><span class="mom ${mi.c}">${mi.c==='sesion'?'<i class="live"></i>':''}${mi.p}</span><div class="tx"><b>${mi.t}</b><small>${mi.s} Semana que cubre: lunes 14 a domingo 20 de diciembre ${PC}</small></div>${extra}
   <div class="perm">${I('info','s15')}<span>${permTxt()}</span></div></div>`;
 }
 
-/* ───── Tarjeta de cirugía ───── */
-function card(c,opts={}){
-  const e=estado(c),pe=pendDe(c),mine=esMia(c);
-  const dim=(S.fSvc&&c.sv!==S.fSvc)||(S.fMine&&!mine);
-  const mk=[e==='prop'?'<span class="chip line">Propuesta</span>':e==='aut'?'<span class="chip green">Autorizada</span>':'<span class="chip">Sala propia</span>'];
+/* ───── Tarjetas de cirugía ───── */
+function marcas(c){
+  const e=estado(c),pe=pendDe(c),mk=[e==='prop'?'<span class="chip line">Propuesta</span>':e==='aut'?'<span class="chip green">Autorizada</span>':'<span class="chip">Sala propia</span>'];
   if(c.mat)mk.push(`<span class="chip" title="${esc(c.mat)}">${I('caja')}Material</span>`);
   if(c.san)mk.push(`<span class="chip red">${I('gota')}Sangre</span>`);
   if(pe.length)mk.push(`<span class="chip yellow">${I('band')}Compromiso</span>`);
   if(c.cp)mk.push(`<span class="chip orange">${I('lapiz')}Cambio posterior</span>`);
-  return `<button class="cc ${e==='prop'?'prop':''} ${dim?'dim':''} ${S.fMine&&mine&&S.role!=='mod'?'mine':''}" style="${scv(c.sv)}" data-cir="${c.id}" ${canMove(c)?'draggable="true"':''} aria-label="${esc(c.pac)}, ${hm(c.a)}">
+  if(solDe(c))mk.push(`<span class="chip blue">${I('bandeja')}Cambio solicitado</span>`);
+  return mk.join('');
+}
+const flags=c=>{const mine=esMia(c);return {dim:(S.fSvc&&c.sv!==S.fSvc)||(S.fMine&&!mine),gris:S.fRes&&miSvc()&&c.sv!==miSvc()};};
+function card(c){
+  const e=estado(c),f=flags(c);
+  return `<button class="cc ${e==='prop'?'prop':''} ${f.dim?'dim':''} ${f.gris?'gris':''}" style="${scv(c.sv,c.d)}" data-cir="${c.id}" ${canMove(c)?'data-drag="1"':''} aria-label="${esc(c.pac)}, ${hm(c.a)}, ${esc(SV[c.sv].n)}">
    <div class="h">${hm(c.a)} · ${dur(c.du)}<span class="ab">${SV[c.sv].a}</span></div>
    <div class="n">${esc(c.pac)}</div><div class="s num">NSS ${c.nss}</div>
    <div class="o">${esc(c.op)}</div><div class="s">${esc(c.cir)}</div>
-   <div class="mk">${mk.join('')}</div></button>`;
+   <div class="mk">${marcas(c)}</div></button>`;
 }
-
-/* ───── 1. Tablero ───── */
-function vTablero(){
-  const d=S.day,ss=S.fSala<0?[0,1,2,3,4]:[S.fSala];
-  const svcOpts=Object.entries(SV).filter(([,v])=>v.p).map(([k,v])=>`<option value="${k}" ${S.fSvc===k?'selected':''}>${v.n}</option>`).join('');
-  const mineLbl=S.role==='alm'?'Con mis compromisos':S.role==='mod'?'Mis cirugías':'Mis cirugías';
-  let g=`<div class="tb" style="--ns:${ss.length}"><div class="tb-corner" style="grid-row:1;grid-column:1"></div>`;
-  TUR.forEach((T,t)=>g+=`<div class="tb-tl" style="grid-row:${t+2};grid-column:1">${T.n}<small>${T.r.replace(' en adelante',' →')}</small></div>`);
+function chipC(c){
+  const f=flags(c);
+  return `<button class="mp ${estado(c)==='prop'?'prop':''} ${f.dim?'dim':''} ${f.gris?'gris':''}" data-cir="${c.id}" ${canMove(c)?'data-drag="1"':''} style="${scv(c.sv,c.d)}" aria-label="${esc(c.pac)}, ${hm(c.a)}"><span class="ab">${SV[c.sv].a}</span><span class="tm num">${hm(c.a)}${pendDe(c).length?I('band','s13'):''}${c.cp?I('lapiz','s13'):''}</span><span class="pn">${esc(c.pac.split(' ').slice(-2).join(' '))}</span></button>`;
+}
+function addSvcFor(o){return isMod()?(isSvc(o)?o:S.ag.svc):R().svc;}
+function huecoHTML(d,s,t,a,b,o,cpt){
+  const rng=`${hm(a)}–${t===2&&b===1440?'→':hm(b)}`;
+  const own=isSvc(o)&&(R().svc===o);
+  if(isSvc(o)&&!OFRECE[s]&&!own&&!isMod())return `<div class="libre ro">${cpt?'Solo '+SV[o].a:'Libre · solo '+sn(o)}</div>`;
+  const lab=isSvc(o)&&OFRECE[s]&&!own?'Disponible':'Libre';
+  const perm=canAddAt(d,s,t,addSvcFor(o));
+  return perm.ok?`<button class="libre" data-hueco="${d},${s},${t},${a}">${I('mas','s13')}${lab} ${rng}</button>`:`<div class="libre ro" title="${esc(perm.w)}">${lab} ${rng}</div>`;
+}
+function tablero(d,cpt){
+  const ss=S.fSala<0||cpt?[...Array(NS).keys()]:[S.fSala];
+  const tur=TUR.map((_,t)=>t).filter(t=>t<2||ss.some(s=>owner(d,s,t)!=='no'||vivas().some(c=>c.d===d&&c.s===s&&turnoDe(c.a)===t)));
+  let g=`<div class="tb ${cpt?'cpt':''}" style="--ns:${ss.length}"><div class="tb-corner" style="grid-row:1;grid-column:1"></div>`;
+  tur.forEach((t,r)=>g+=`<div class="tb-tl" style="grid-row:${r+2};grid-column:1">${cpt?TUR[t].n.slice(0,3)+'.':TUR[t].n}<small>${cpt?hm(TUR[t].a):TUR[t].r.replace(' en adelante',' →')}</small></div>`);
   ss.forEach((s,i)=>{
-    const n=CS.filter(c=>c.d===d&&c.s===s).length;
-    const owns=[...new Set(TUR.map((_,t)=>owner(d,s,t)).filter(o=>o!=='no').map(o=>ownLabel(o).t.split(' · ')[0]))];
-    g+=`<section class="sala"><div class="tb-h" style="grid-row:1;grid-column:${i+2}"><b>${SALAS[s]}</b><small>${n} cirugía${n===1?'':'s'} · ${owns.join(', ')||'sin uso'}${OFRECE[s]?'':' · no se ofrece'}</small></div>`;
-    TUR.forEach((T,t)=>{
-      const o=owner(d,s,t),ol=ownLabel(o);
-      const L=CS.filter(c=>c.d===d&&c.s===s&&turnoDe(c.a)===t).sort((x,y)=>x.a-y.a);
+    const n=vivas().filter(c=>c.d===d&&c.s===s).length;
+    const owns=[...new Set(tur.map(t=>owner(d,s,t)).filter(o=>o!=='no').map(o=>o==='col'?'colegiada':sn(o)))];
+    g+=`<section class="sala"><div class="tb-h" style="grid-row:1;grid-column:${i+2}"><b>${cpt?'S'+(s+1):SALAS[s]}</b><small>${cpt?owns.map(x=>x==='colegiada'?'Col.':SV[Object.keys(SV).find(k=>SV[k].c===x)]?.a||x).join(' · '):`${n} cirugía${n===1?'':'s'} · ${owns.join(', ')||'sin turno'}${OFRECE[s]?'':' · no se ofrece'}`}</small></div>`;
+    tur.forEach((t,r)=>{
+      const T=TUR[t],o=owner(d,s,t),ol=ownLabel(o,s,d);
+      const L=vivas().filter(c=>c.d===d&&c.s===s&&turnoDe(c.a)===t).sort((x,y)=>x.a-y.a);
       let body='';
-      if(o==='no'&&!L.length){body=`<div class="nooff">Sin programación</div>`;}
+      if(o==='no'&&!L.length)body=cpt?'':`<div class="nooff">Sin programación</div>`;
       else{
-        const H=huecos(d,s,t),items=L.map(c=>({a:c.a,h:card(c)})).concat(H.map(([a,b])=>{
-          const perm=canAddAt(d,s,t,S.role==='mod'?(isCol(o)?'GIN':o):R().svc);
-          const txt=`Libre ${hm(a)}–${t===2&&b===1440?'→':hm(b)}`;
-          const off=!isCol(o)&&!OFRECE[s]&&R().svc!==o&&!isMod();
-          if(off)return {a,h:`<div class="libre ro">Hueco de ${SV[o].n} · no se ofrece</div>`};
-          return {a,h:perm.ok?`<button class="libre" data-hueco="${d},${s},${t},${a}">${I('mas','s13')}${txt}</button>`:`<div class="libre ro" title="${esc(perm.w)}">${txt}</div>`};
-        })).sort((x,y)=>x.a-y.a);
+        const items=L.map(c=>({a:c.a,h:cpt?chipC(c):card(c)})).concat(o==='no'?[]:huecosSug(d,s,t,null,30).map(([a,b])=>({a,h:huecoHTML(d,s,t,a,b,o,cpt)}))).sort((x,y)=>x.a-y.a);
         body=items.map(x=>x.h).join('');
       }
-      g+=`<div class="tb-c ${o==='no'?'no':''}" style="grid-row:${t+2};grid-column:${i+2}" data-cel="${d},${s},${t}"><div class="own" style="--sc:var(--${ol.c})"><span class="dotc"></span><span>${ol.t}</span><span class="tt">${T.n} · ${T.r.replace(' en adelante',' →')}</span></div>${body}</div>`;
+      const lbl=cpt?(o==='col'?'Colegiada':o==='no'?'—':SV[o].a+(OFRECE[s]?'':' · no se ofrece')):ol.t;
+      g+=`<div class="tb-c ${o==='no'?'no':''}" style="grid-row:${r+2};grid-column:${i+2}" data-cel="${d},${s},${t}"><div class="own"><span class="dotc" style="background:${ol.c}"></span><span>${lbl}</span><span class="tt">${T.n} · ${T.r.replace(' en adelante',' →')}</span></div>${body}</div>`;
     });
     g+='</section>';
   });
-  g+='</div>';
-  const add=S.role!=='alm'?`<button class="btn solid" data-go="ag">${I('mas','s15')}Agregar cirugía</button>`:'';
-  return head('Tablero colegiado',`${UNIDAD} · 5 salas · todas las cirugías de todos los servicios`,add)+
-  `<div class="days" role="group" aria-label="Día">${DIAS.map((x,i)=>{const n=CS.filter(c=>c.d===i).length;return `<button aria-pressed="${S.day===i}" data-day="${i}">${x[1]}<b>${x[2]}</b><small>${n?n+' cir.':'—'}</small></button>`;}).join('')}</div>
-  <div class="filt">
-    <select class="sel" id="fsvc" aria-label="Servicio"><option value="">Todos los servicios</option>${svcOpts}</select>
-    ${S.role==='mod'?'':`<button class="tog" aria-pressed="${S.fMine}" id="fmine">${I('check','s13')}${mineLbl}</button>`}
+  return g+'</div>';
+}
+function notaColor(d){
+  const C=colores(d),out=[];
+  Object.keys(C).forEach(k=>{if(SV[k].p&&C[k]!==SV[k].k){
+    const otro=Object.keys(SV).find(b=>b!==k&&SV[b].p&&SV[b].k===SV[k].k&&vivas().some(x=>x.d===d&&x.sv===b));
+    out.push(`${SV[k].n} usa ${COLN[C[k]-1].toLowerCase()} en vez de ${COLN[SV[k].k-1].toLowerCase()} porque comparte sala con ${otro?sn(otro):'otro servicio del mismo color'}`);
+  }});
+  return out.length?`<div class="cpnote">${I('info','s15')}<span>Hoy ${out.join('; ')}. La abreviatura es la que identifica.</span></div>`:'';
+}
+const puedeArrastrar=()=>R().prog;
+function days(d,showN){return `<div class="days" role="group" aria-label="Día">${DIAS.map((x,i)=>{const n=vivas().filter(c=>c.d===i).length;return `<button aria-pressed="${d===i}" data-day="${i}">${x[1]}<b>${x[2]}</b>${showN?`<small>${n?n+' cir.':'—'}</small>`:''}</button>`;}).join('')}</div>`;}
+
+/* ───── 1. Tablero ───── */
+function vTablero(){
+  const d=S.day;
+  const svcOpts=progs().map(k=>`<option value="${k}" ${S.fSvc===k?'selected':''}>${SV[k].a} · ${SV[k].n}</option>`).join('');
+  const mineLbl=S.role==='alm'?'Con mis compromisos':S.role==='med_ort'?'Donde opero':'Mis cirugías';
+  const add=R().prog?`<button class="btn solid" data-go="ag">${I('mas','s15')}Agregar cirugía</button>`:'';
+  return head('Tablero colegiado',`${UNIDAD} · ${NS} salas · todas las cirugías de todos los servicios`,add)+days(d,1)+
+  `<div class="filt">
+    <select class="sel" id="fsvc" aria-label="Servicio"><option value="">Todos los servicios (${progs().length})</option>${svcOpts}</select>
+    ${miSvc()||S.role==='alm'?`<button class="tog" aria-pressed="${S.fMine}" id="fmine">${I('check','s13')}${mineLbl}</button>`:''}
+    ${miSvc()?`<button class="tog" aria-pressed="${S.fRes}" id="fres">${I('check','s13')}Resaltar mi servicio</button>`:''}
     <select class="sel" id="fsala" aria-label="Sala"><option value="-1">Todas las salas</option>${SALAS.map((n,i)=>`<option value="${i}" ${S.fSala===i?'selected':''}>${n}</option>`).join('')}</select>
-    <div class="legend"><span><span class="chip line">Propuesta</span></span><span><span class="chip green">Autorizada</span></span><span><span class="libre" style="width:auto;min-height:21px;padding:0 7px">Libre</span>hueco</span></div>
-  </div>
-  <div class="sec-h">${DIAS[d][0]} ${DIAS[d][2]} de diciembre<span>${isMod()||S.role==='ort'?'Arrastra una cirugía a un hueco para moverla, o tócala para «Mover a…»':'Toca una cirugía para ver todo y sus compromisos'}</span></div>
-  ${g}
-  <p class="foot-n">Nada se encima: cada cirugía ocupa su sala de la hora de inicio a la hora de fin estimada. Si dos personas toman el mismo hueco a la vez, entra una y la otra recibe «Ese horario se acaba de ocupar». Los huecos de una sala propia que su servicio no llenó se ofrecen en la colegiada y el moderador los asigna.</p>`;
+    <div class="legend"><span><span class="chip line">Propuesta</span></span><span><span class="chip green">Autorizada</span></span><span><span class="libre" style="width:auto;min-height:21px;padding:0 7px">Libre</span>o</span><span><span class="libre" style="width:auto;min-height:21px;padding:0 7px">Disponible</span>hueco que se puede pedir</span></div>
+  </div>${notaColor(d)}
+  <div class="sec-h">${DIAS[d][0]} ${DIAS[d][2]} de diciembre<span>${puedeArrastrar()?'Arrastra una cirugía para moverla (en teléfono, deja el dedo sobre ella un momento) o tócala y elige «Mover a…»':'Toca una cirugía para ver todo y sus compromisos'}</span></div>
+  ${tablero(d,false)}
+  <p class="foot-n">Nada se encima: cada cirugía ocupa su sala de la hora de inicio a la hora de fin estimada. Si dos personas toman el mismo hueco a la vez, entra una y la otra recibe «Ese horario se acaba de ocupar». Los huecos que una sala propia no llenó salen como «Disponible»: cualquier servicio los pide en la carga preliminar y quedan propuestos hasta el cierre. Una sala que «No se ofrece» solo la usa su servicio. Cada servicio se reconoce por su abreviatura; el color solo ayuda.</p>`;
+}
+
+/* ───── Día en columnas por sala (Agregar y Mover a) ───── */
+function dayCols(d,t,o){
+  const T=TUR[t],T0=T.a,T1=Math.min(1440,T.b+(t<2?60:0)),k=.8,H=Math.round((T1-T0)*k);
+  const Y=m=>Math.round((m-T0)*k);
+  let ax='';for(let m=Math.ceil(T0/60)*60;m<T1;m+=60)ax+=`<span style="top:${Y(m)}px">${hm(m)}</span>`;
+  if(T0%60)ax=`<span style="top:0">${hm(T0)}</span>`+ax;
+  let cols='';
+  for(let s=0;s<NS;s++){
+    const own=owner(d,s,t),perm=o.allow(s,own);
+    const L=vivas().filter(c=>c.d===d&&c.s===s&&fin(c)>T0&&c.a<T1).sort((x,y)=>x.a-y.a);
+    let b='';
+    if(o.sug&&perm.ok)huecosSug(d,s,t,o.ex,o.du).forEach(([a,e])=>{b+=`<i class="dsug" style="top:${Y(a)}px;height:${Math.round((Math.min(e,T1)-a)*k)}px"><span>Cabe</span></i>`;});
+    L.forEach(c=>{
+      if(S.prep&&fin(c)<T1)b+=`<i class="dprep" style="top:${Y(fin(c))}px;height:${Math.round(Math.min(S.prep,T1-fin(c))*k)}px"></i>`;
+      const top=Y(Math.max(c.a,T0)),h=Math.max(14,Math.round((Math.min(fin(c),T1)-Math.max(c.a,T0))*k));
+      b+=`<div class="dbk ${estado(c)==='prop'?'prop':''} ${o.cur===c.id?'cur':''}" data-bk="${c.id}" style="${scv(c.sv,d)};top:${top}px;height:${h}px" title="${esc(c.pac)} · ${hm(c.a)}–${hm(fin(c))}"><b class="num">${hm(c.a)}</b><span class="ab">${SV[c.sv].a}</span>${o.cur===c.id?'<em>Ahora</em>':''}<span class="nm">${esc(c.pac.split(' ').slice(-2).join(' '))}</span></div>`;
+    });
+    if(o.sel&&o.sel.s===s&&turnoDe(o.sel.a)===t){const bad=!!revisar(d,s,o.sel.a,o.du,o.ex).block;b+=`<div class="dnew ${bad?'bad':''}" style="top:${Y(o.sel.a)}px;height:${Math.round(o.du*k)}px">${o.lbl} ${hm(o.sel.a)}</div>`;}
+    if(t<2)b+=`<i class="dfin" style="top:${Y(T.b)}px"></i>`;
+    const ol=own==='col'?'Colegiada':own==='no'?'Sin turno':sn(own)+(OFRECE[s]?'':' · no se ofrece');
+    cols+=`<div class="dc-col ${perm.ok?'':'na'} ${o.sel&&o.sel.s===s?'act':''}" data-col="${s}" ${perm.ok?'':`title="${esc(perm.w)}"`}><div class="dc-h"><b>${SALAS[s]}</b><small>${esc(ol)}</small></div><div class="dc-b" data-dcb="${s}" data-k="${k}" data-t0="${T0}" data-t1="${T1}" style="height:${H}px;--hs:${Math.round(30*k)}px">${b}</div></div>`;
+  }
+  return `<div class="dcw" data-dcw="${o.act}"><div class="dc" style="--ns:${NS}"><div class="dc-ax"><div class="dc-h"></div><div class="dc-axb" style="height:${H}px">${ax}</div></div>${cols}</div></div>
+  <div class="dcleg"><span><i style="background:color-mix(in srgb,var(--green) 14%,transparent);box-shadow:inset 0 0 0 1.5px var(--green)"></i>Cabe aquí</span><span><i style="background:repeating-linear-gradient(135deg,var(--hatch) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 .5px var(--dash)"></i>Preparación de sala (${S.prep} min)</span><span><i style="border-top:1.5px dashed var(--label3);height:0;border-radius:0"></i>Fin del turno</span>${o.cur?'<span><i style="box-shadow:inset 0 0 0 1.5px var(--acc)"></i>Lugar actual</span>':''}</div>`;
 }
 
 /* ───── 2. Agregar cirugía ───── */
 function vAgregar(){
   const A=S.ag;
-  if(S.role==='alm')return head('Agregar cirugía','Hoja para cargar una cirugía en el tablero')+`<div class="banner gray">${I('candado')}<div class="tx"><b>Tu cuenta no agrega cirugías.</b><small>Como asistente ves el tablero y tus compromisos. Cambia «Ver como» a un jefe, a la médica de Ginecología o al moderador.</small></div></div>`;
+  if(!R().prog)return head('Agregar cirugía','Hoja para cargar una cirugía en el tablero')+`<div class="banner gray">${I('candado')}<div class="tx"><b>Tu cuenta no agrega cirugías.</b><small>${S.role==='alm'?'Como asistente ves el tablero y tus compromisos.':'Como médico de base del servicio ves el modo colegiado; carga el jefe del servicio o el moderador.'} Cambia «Ver como» a un moderador o a la médica de Ginecología.</small></div></div>`;
   if(!isMod())A.svc=R().svc;
-  const censo=A.svc==='ORT';
-  const t=turnoDe(A.a),perm=canAddAt(A.d,A.s,t,A.svc),rv=revisar(A.d,A.s,A.a,A.du);
+  const listos=A.svc==='ORT'&&isMod();
+  const t=turnoDe(A.a),perm=canAddAt(A.d,A.s,t,A.svc);
   const prop=primerLibre(A.d,A.s,t,A.du);
   const sel=(id,opts,v)=>`<select class="f" id="${id}">${opts.map(([k,n])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${n}</option>`).join('')}</select>`;
   const horas=[];for(let m=TUR[t].a;m<Math.min(TUR[t].b+60,1440);m+=15)horas.push([m,hm(m)]);
   if(!horas.some(h=>h[0]===A.a))horas.unshift([A.a,hm(A.a)]);
-  const durs=[30,45,60,90,120,150,180,210,240].map(m=>[m,dur(m)]);
+  const durs=[30,45,60,75,90,120,150,180,210,240].map(m=>[m,dur(m)]);
   let pac;
-  if(censo){
-    pac=`<div class="gt">Paciente · Listos para programar (del censo de Ortopedia)</div><div class="grp pick">${LISTOS.map((p,i)=>`<button data-pick="${i}"><span class="ck ${A.pick===i?'on':''}">${A.pick===i?I('check','s13'):''}</span><span style="flex:1;min-width:0"><b>${p.pac}</b> · ${p.ed} años<small>${p.op} · ${p.cir} · ${dur(p.du)}</small><small>${p.lis}</small></span></button>`).join('')}</div>
+  if(listos){
+    pac=`<div class="gt">Paciente · Listos para programar de Ortopedia</div><div class="grp pick">${LISTOS.map((p,i)=>`<button data-pick="${i}"><span class="ck ${A.pick===i?'on':''}">${A.pick===i?I('check','s13'):''}</span><span style="flex:1;min-width:0"><b>${p.pac}</b> · ${p.ed} años<small>${p.op} · ${p.cir} · ${dur(p.du)}</small><small>${p.lis}</small></span></button>`).join('')}</div>
     <div class="gf">El diagnóstico, la operación, el cirujano y lo que requiere vienen de la ficha del paciente.</div>`;
   }else{
     pac=`<div class="gt">Paciente</div><div class="grp">
@@ -702,275 +950,471 @@ function vAgregar(){
       ${A.mat?`<label class="set"><span class="k">¿Cuál?</span><input class="f" id="a-matq" value="${esc(A.matq)}" placeholder="Por ejemplo, separador autoestático"></label>`:''}
       <div class="set"><span class="k">Sangre</span><button class="switch" role="switch" aria-checked="${A.san}" id="a-san" aria-label="Requiere sangre"></button></div></div>`;
   }
-  const sc=revisar(A.d,A.s,A.a,A.du);
+  const sc=revisar(A.d,A.s,A.a,A.du),motReq=S.mom==='cerrada'&&perm.ok&&!perm.dir;
   let stat='';
   if(A.err)stat+=`<div class="banner red">${I('x')}<div class="tx"><b>Ese horario se acaba de ocupar.</b><small>${A.err} Te proponemos el siguiente libre: ${prop!=null?hm(prop):'no hay en este turno'}.</small></div>${prop!=null?`<button class="btn tint" data-usar="${prop}">Usar ${hm(prop)}</button>`:''}</div>`;
   if(!perm.ok)stat+=`<div class="banner gray">${I('candado')}<div class="tx"><b>No puedes cargar aquí.</b><small>${perm.w}</small></div></div>`;
-  else if(sc.block){const b=sc.block;stat+=`<div class="banner red">${I('x')}<div class="tx"><b>Se encima con otra cirugía.</b><small>${SALAS[A.s]} está ocupada de ${hm(b.a)} a ${hm(fin(b))} (${b.pac}, ${SV[b.sv].n}). Con inicio a las ${hm(A.a)} se pisan. Elige otra hora u otra sala.</small></div></div>`;}
+  else if(sc.block){const b=sc.block;stat+=`<div class="banner red">${I('x')}<div class="tx"><b>Se encima con otra cirugía.</b><small>${SALAS[A.s]} está ocupada de ${hm(b.a)} a ${hm(fin(b))} (${esc(b.pac)}, ${SV[b.sv].n}). Con inicio a las ${hm(A.a)} se pisan. Elige otra hora u otra sala.</small></div></div>`;}
   else{
-    stat+=`<div class="banner green">${I('check')}<div class="tx"><b>Libre de ${hm(A.a)} a ${hm(A.a+A.du)}.</b><small>${perm.dir?'Sala propia: queda programada directo, sin pasar por la junta.':S.mom==='cerrada'?'Después del cierre queda autorizada y marcada «cambio posterior».':'Queda como propuesta hasta que el moderador cierre la colegiada.'}</small></div></div>`;
-    sc.av.forEach(a=>stat+=`<div class="banner orange">${I('warn')}<div class="tx"><b>Aviso, no bloquea ${PC}</b><small>${a}</small></div></div>`);
+    const o=owner(A.d,A.s,t);
+    const how=perm.dir?'Sala propia: queda programada directo, sin pasar por la junta.':perm.sol?'Después del cierre, en sala colegiada se pide al moderador: queda como solicitud hasta que la apruebe.':S.mom==='cerrada'?'Después del cierre queda autorizada y marcada «cambio posterior».':isSvc(o)?`Hueco disponible de ${sn(o)}: queda como propuesta hasta que el moderador cierre la colegiada.`:'Queda como propuesta hasta que el moderador cierre la colegiada.';
+    stat+=`<div class="banner green">${I('check')}<div class="tx"><b>Libre de ${hm(A.a)} a ${hm(A.a+A.du)}.</b><small>${how}</small></div></div>`;
+    sc.av.forEach(a=>stat+=`<div class="banner orange">${I('warn')}<div class="tx"><b>Aviso, no bloquea</b><small>${a}</small></div></div>`);
   }
-  const ok=perm.ok&&!sc.block&&(!censo||A.pick>=0)&&(S.mom!=='cerrada'||!isMod()||A.motivo.trim());
-  const L=enSala(A.d,A.s),T=TUR[t],span=(T.b===1440?1440:T.b+60)-T.a,X=m=>Math.max(0,Math.min(100,(m-T.a)/span*100));
-  const tl=`<div class="tl">${L.filter(c=>fin(c)>T.a&&c.a<T.a+span).map(c=>`<div class="ase" style="left:${X(fin(c))}%;width:${X(fin(c)+45)-X(fin(c))}%"></div><div class="bk" style="${scv(c.sv)};left:${X(c.a)}%;width:${X(fin(c))-X(c.a)}%">${hm(c.a)} ${SV[c.sv].a}</div>`).join('')}
-    <div class="bk nw ${sc.block?'bad':''}" style="left:${X(A.a)}%;width:${X(A.a+A.du)-X(A.a)}%">Nueva ${hm(A.a)}</div>
-    <div style="position:absolute;top:0;bottom:0;left:${X(T.b)}%;border-left:1.5px dashed var(--label3)"></div></div>
-    <div class="tl-ax"><span>${hm(T.a)}</span><span>${hm(T.a+span/2)}</span><span>${hm(Math.min(1440,T.a+span))}</span></div>`;
-  const svcSel=isMod()?`<div class="gt">Servicio</div><div class="grp"><label class="set"><span class="k">Servicio que programa</span>${sel('a-svc',Object.entries(SV).filter(([,v])=>v.p).map(([k,v])=>[k,v.n]),A.svc)}</label></div><div class="gf">Ortopedia elige del censo; los demás servicios llenan el formulario corto.</div>`:'';
-  return head('Agregar cirugía',censo?'Variante con censo: Ortopedia elige de sus pacientes listos para programar':'Variante de otro servicio: formulario corto, sin censo ni ficha')+
+  const ok=perm.ok&&!sc.block&&(!listos||A.pick>=0)&&(!motReq||A.motivo.trim());
+  const svcSel=isMod()?`<div class="gt">Servicio</div><div class="grp"><label class="set"><span class="k">Servicio que programa</span>${sel('a-svc',progs().map(k=>[k,`${SV[k].a} · ${SV[k].n}`]),A.svc)}</label></div><div class="gf">Ortopedia, dueña de la plataforma, elige de sus pacientes listos; los demás servicios llenan el formulario corto.</div>`:'';
+  const T=TUR[t];
+  const allow=(s)=>canAddAt(A.d,s,t,A.svc);
+  const btxt=perm.sol?'Enviar':'Agregar';
+  return head('Agregar cirugía',listos?'Ortopedia elige de sus pacientes listos para programar':'Formulario corto: paciente, cirugía y lo que requiere')+
   `<div class="demo">Ver ejemplo:
-    <div class="quick"><button data-ej="libre">Horario libre</button><button data-ej="encima">Se encima (10:30)</button><button data-ej="aseo">Aseo corto</button><button data-ej="turno">Pasa del turno</button><button data-ej="race">Se acaba de ocupar</button></div></div>
-  <div class="ag"><div class="sheet"><div class="sh-h"><button class="btn plain" data-go="tab" style="justify-self:start">Cancelar</button><h2>Agregar cirugía</h2><button class="btn plain r" id="a-ok" ${ok?'':'disabled'} style="font-weight:700">Agregar</button></div>
+    <div class="quick"><button data-ej="libre">Horario libre</button><button data-ej="encima">Se encima (10:30)</button><button data-ej="aseo">Preparación corta</button><button data-ej="turno">Pasa del turno</button><button data-ej="race">Se acaba de ocupar</button></div></div>
+  <div class="ag"><div class="sheet"><div class="sh-h"><button class="btn plain" data-go="tab" style="justify-self:start">Cancelar</button><h2>Agregar cirugía</h2><button class="btn plain r" id="a-ok" ${ok?'':'disabled'} style="font-weight:700">${btxt}</button></div>
   <div class="sh-b">${svcSel}${pac}
     <div class="gt">Horario</div><div class="grp">
       <label class="set"><span class="k">Día</span>${sel('a-d',DIAS.map((x,i)=>[i,`${x[0]} ${x[2]} dic`]),A.d)}</label>
-      <label class="set"><span class="k">Sala</span>${sel('a-s',SALAS.map((n,i)=>[i,`${n} · ${ownLabel(owner(A.d,i,t)).t.split(' · ')[0]}`]),A.s)}</label>
       <div class="set"><span class="k">Turno</span><div class="seg">${TUR.map((x,i)=>`<button aria-pressed="${t===i}" data-tur="${i}">${x.n}</button>`).join('')}</div></div>
+      <label class="set"><span class="k">Sala</span>${sel('a-s',SALAS.map((n,i)=>{const o=owner(A.d,i,t);return [i,`${n} · ${o==='col'?'Colegiada':o==='no'?'Sin turno':sn(o)}`];}),A.s)}</label>
       <label class="set"><span class="k">Hora de inicio<small>${prop!=null?`Primer horario libre del tramo: ${hm(prop)}`:'No hay horario libre en este tramo'}</small></span>${sel('a-a',horas,A.a)}</label>
-      ${censo?`<div class="set"><span class="k">Duración estimada</span><span class="v">${dur(A.du)}</span></div>`:''}
+      ${listos?`<div class="set"><span class="k">Duración estimada</span><span class="v">${dur(A.du)}</span></div>`:''}
       <div class="set"><span class="k">Termina (estimado)</span><span class="v num">${hm(A.a+A.du)}</span></div>
       ${prop!=null&&prop!==A.a?`<button class="set blue" data-usar="${prop}">Usar el primer horario libre (${hm(prop)})</button>`:''}
+      <div class="set"><span class="k">Preparación de sala<small>Entre una cirugía y la siguiente; solo avisa</small></span><span class="v num">${S.prep} min</span>${isMod()?'<button class="btn plain" data-go="cfg">Cambiar</button>':''}</div>
     </div>
-    ${S.mom==='cerrada'&&isMod()?`<div class="gt">Motivo del cambio posterior</div><div class="grp"><label class="set"><span class="k">Motivo</span><input class="f" id="a-mot" value="${esc(A.motivo)}" placeholder="Obligatorio después del cierre"></label></div>`:''}
+    ${S.prep===0?`<div class="banner orange" style="margin-top:8px">${I('warn')}<div class="tx"><b>No se recomienda dejarlo en 0.</b><small>Sin tiempo de preparación, una cirugía puede empezar en cuanto termina la anterior.</small></div></div>`:''}
+    ${motReq?`<div class="gt">${perm.sol?'Motivo de la solicitud':'Motivo del cambio posterior'}</div><div class="grp"><label class="set"><span class="k">Motivo</span><input class="f" id="a-mot" value="${esc(A.motivo)}" placeholder="Obligatorio después del cierre"></label></div>`:''}
     <div style="margin-top:14px">${stat}</div>
     <div class="grp"><div class="set"><span class="k">Simular que otra persona toma este horario al mismo tiempo<small>Control de la maqueta para ver el choque</small></span><button class="switch" role="switch" aria-checked="${A.race}" id="a-race" aria-label="Simular choque"></button></div></div>
   </div></div>
-  <div class="side-p"><div class="card" style="padding:14px 16px"><div class="hst" style="justify-content:space-between"><b style="font-size:16px">${SALAS[A.s]} · ${DIAS[A.d][0]} ${DIAS[A.d][2]}</b><span class="chip" style="${scv(SV[owner(A.d,A.s,t)]?owner(A.d,A.s,t):'ORT')}">${ownLabel(owner(A.d,A.s,t)).t}</span></div>
-   <div class="muted" style="font-size:13px;margin-top:2px">Turno ${T.n.toLowerCase()} · ${T.r}. La línea punteada es el fin del turno; lo rayado, 45 min de aseo.</div>
-   ${tl}
-   <div class="gt" style="margin:14px 0 6px">En esta sala ese día</div>
-   ${L.length?L.map(c=>`<div class="hst" style="padding:5px 0;border-top:.5px solid var(--sep);font-size:13.5px;flex-wrap:nowrap"><span class="num" style="width:96px;flex:none;font-weight:600">${hm(c.a)}–${hm(fin(c))}</span><span class="ab" style="${scv(c.sv)}">${SV[c.sv].a}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.pac)} · ${esc(c.op)}</span></div>`).join(''):'<div class="muted">Sin cirugías.</div>'}
+  <div class="side-p"><div class="card" style="padding:14px 16px"><div class="hst" style="justify-content:space-between"><b style="font-size:16px">${DIAS[A.d][0]} ${DIAS[A.d][2]} · turno ${T.n.toLowerCase()}</b><span class="muted" style="font-size:13px">${T.r}</span></div>
+   <div class="muted" style="font-size:13px;margin-top:2px">Las salas en columnas, como en el tablero. Toca un lugar para elegir sala y hora; lo rayado no se puede usar.</div>
+   ${dayCols(A.d,t,{du:A.du,sel:{s:A.s,a:A.a},sug:1,act:'ag',allow,lbl:'Nueva'})}
   </div></div></div>`;
 }
 
 /* ───── 3. Panel del moderador ───── */
-function miniTab(){
-  const d=S.day;
-  return `<div class="days" style="margin-bottom:8px">${DIAS.map((x,i)=>`<button aria-pressed="${S.day===i}" data-day="${i}">${x[1]}<b>${x[2]}</b></button>`).join('')}</div>
-  <div class="card"><div style="overflow-x:auto"><table class="mini"><thead><tr><th>Sala</th>${TUR.map(T=>`<th>${T.n}</th>`).join('')}</tr></thead><tbody>
-  ${SALAS.map((n,s)=>`<tr><td class="sl">${n.replace('Sala ','S')}</td>${TUR.map((T,t)=>{const o=owner(d,s,t),L=CS.filter(c=>c.d===d&&c.s===s&&turnoDe(c.a)===t).sort((x,y)=>x.a-y.a);
-    return `<td style="${o==='no'?'background:repeating-linear-gradient(135deg,var(--hatch) 0 5px,transparent 5px 10px)':''}">${L.map(c=>`<button class="mp ${estado(c)==='prop'?'prop':''}" data-cir="${c.id}" style="${scv(c.sv)}"><span class="ab">${SV[c.sv].a}</span><span class="num">${hm(c.a)}</span><span>${esc(c.pac.split(' ').slice(-2).join(' '))}</span>${pendDe(c).length?I('band','s13'):''}</button>`).join('')||`<span class="muted">${o==='no'?'—':'Libre'}</span>`}</td>`;}).join('')}</tr>`).join('')}
-  </tbody></table></div></div>`;
-}
 function vModerador(){
-  const pres=PER.filter(p=>p.pres).length,act=CM.filter(m=>m.ci==='act');
-  const can=isMod(),live=S.mom!=='carga';
+  const can=isMod(),M=S.mom,pres=PER.filter(p=>p.pres).length,act=CM.filter(m=>m.ci==='act'),ant=CM.filter(m=>m.ci==='ant');
+  const revPend=ant.filter(m=>m.e==='p').length,solPend=SOL.filter(q=>q.e==='p').length;
+  const T=[];
+  if(M!=='carga')T.push(['rev','Revisión',revPend]);
+  T.push(['asis','Asistentes',pres],['comp','Compromisos',act.length],['pend','Pendientes',SUSP.length+ant.filter(m=>m.e==='n').length]);
+  if(M==='cerrada')T.push(['sol','Solicitudes',solPend]);
+  if(!T.some(x=>x[0]===S.tab))S.tab=T[0][0];
   let top='';
-  if(!can)top=`<div class="banner gray">${I('candado')}<div class="tx"><b>Este panel es del moderador.</b><small>Lo ves como consulta: no puedes palomear asistencia, anotar compromisos ni cerrar.</small></div></div>`;
-  else if(S.mom==='carga')top=`<div class="banner blue">${I('reloj')}<div class="tx"><b>El panel se usa durante la junta.</b><small>La junta empieza sola el ${S.junta.dia.toLowerCase()} a las ${S.junta.h}. Si ya están reunidos, puedes adelantarla.</small></div><button class="btn solid" data-adelantar="1">Iniciar la junta ahora</button></div>`;
-  else if(S.mom==='cerrada')top=`<div class="banner green">${I('check')}<div class="tx"><b>Colegiada cerrada a las ${S.cerradaA||'13:42'}.</b><small>Lo que muevas desde ahora pide motivo y queda marcado «cambio posterior».</small></div><button class="btn tint" data-go="acta">${I('imp','s15')}Ver acta</button></div>`;
+  if(!can)top=`<div class="banner gray">${I('candado')}<div class="tx"><b>Este panel es del moderador.</b><small>Lo ves como consulta: no revisas compromisos, ni palomeas asistencia, ni cierras.</small></div></div>`;
+  else if(S.pausa)top=`<div class="banner orange">${I('pausa')}<div class="tx"><b>La colegiada está en pausa.</b><small>Reanúdala en Configuración para abrir el siguiente ciclo.</small></div></div>`;
+  else if(M==='carga')top=`<div class="banner blue">${I('reloj')}<div class="tx"><b>El panel se usa durante la junta.</b><small>La junta empieza sola el ${S.junta.dia.toLowerCase()} a las ${S.junta.h}. Si ya están reunidos, puedes adelantarla.</small></div><button class="btn solid" data-adelantar="1">Iniciar la junta ahora</button></div>`;
+  else if(M==='cong')top=`<div class="banner orange">${I('warn')}<div class="tx"><b>La junta pasó de las ${S.limite} sin cerrarse.</b><small>La carga está congelada y nada se autorizó solo. Cuando terminen, ciérrala para autorizar.</small></div><button class="btn solid" data-cerrar="1">Cerrar colegiada</button></div>`;
+  else if(M==='cerrada')top=`<div class="banner green">${I('check')}<div class="tx"><b>Colegiada cerrada a las ${S.cerradaA||'13:42'}.</b><small>Los servicios piden cambios en salas colegiadas y te llegan en «Solicitudes». Lo que cambies queda marcado «cambio posterior» y va al anexo del acta.</small></div><button class="btn tint" data-acta="anexo">${I('imp','s15')}Anexo al acta</button></div>`;
+  if(can&&M==='sesion'&&!S.revOk)top+=`<div class="banner blue">${I('band')}<div class="tx"><b>Paso 1 · Revisar compromisos de la sesión pasada</b><small>Marca cada uno cumplido o no cumplido. Nadie más los marca; queda en el acta.</small></div>${S.tab!=='rev'?'<button class="btn solid" data-tab="rev">Revisar</button>':''}</div>`;
   const dis=!can?'disabled':'';
-  const tabs=`<div class="tabs" role="group"><button aria-pressed="${S.tab==='asis'}" data-tab="asis">Asistentes<i>${pres}</i></button><button aria-pressed="${S.tab==='comp'}" data-tab="comp">Compromisos<i>${act.length}</i></button><button aria-pressed="${S.tab==='pend'}" data-tab="pend">Pendientes<i>${SUSP.length+CM.filter(m=>m.e==='n').length}</i></button></div>`;
+  const tabs=`<div class="tabs" role="group">${T.map(([k,n,c])=>`<button aria-pressed="${S.tab===k}" data-tab="${k}">${n}<i>${c}</i></button>`).join('')}</div>`;
   let body='';
-  if(S.tab==='asis'){
+  if(S.tab==='rev'){
+    const live=can&&(M==='sesion'||M==='cong');
+    body=`<div class="gt" style="margin-top:0">Compromisos de la junta del 3 de diciembre · ${ant.length-revPend} de ${ant.length} revisados</div><div class="grp">${ant.map(m=>`<div class="set"><span class="k"><b style="font-weight:600">${esc(m.t)}</b><small>${esc(per(m.q).n)} · ${SV[per(m.q).s].n} · era para el ${m.f} · ${m.cx}</small></span>${live?`<div class="st2" role="group" aria-label="Resultado"><button class="c" aria-pressed="${m.e==='c'}" data-rev="${m.id},c">Cumplido</button><button class="n" aria-pressed="${m.e==='n'}" data-rev="${m.id},n">No cumplido</button></div>`:`<span class="chip ${estCls(m)}">${estTxt(m)}</span>`}</div>`).join('')}
+    ${live?`<button class="set blue" id="rev-ok" ${revPend?'disabled':''} style="justify-content:center;font-weight:600">${revPend?`Faltan ${revPend} por revisar`:'Listo, seguir con la junta'}</button>`:''}</div>
+    <div class="gf">Lo que marques aquí queda en el acta. Los no cumplidos pasan a «Pendientes».</div>`;
+  }else if(S.tab==='asis'){
     body=`<div class="grp">${PER.map(p=>`<button class="set" data-pres="${p.id}" ${dis}><span class="ck ${p.pres?'on g':''}">${p.pres?I('check','s13'):''}</span><span class="k"><b style="font-weight:600">${esc(p.n)}</b><small>${esc(p.cg)} · ${SV[p.s].n}${p.mod?' · moderador':''}</small></span><span class="ab" style="${scv(p.s)}">${SV[p.s].a}</span></button>`).join('')}
-    <button class="set blue" data-toast="En la app se abre la hoja para dar de alta a una persona del directorio (nombre, cargo, servicio)." ${can?'':'disabled'}>${I('mas','s15')}Agregar persona al directorio</button></div>
+    <button class="set blue" data-toast="En la app se abre la hoja para dar de alta a una persona del directorio (nombre, cargo, servicio)." ${dis}>${I('mas','s15')}Agregar persona al directorio</button></div>
     <div class="gf">${pres} de ${PER.length} presentes. El directorio se da de alta una vez y se reutiliza cada semana.</div>`;
   }else if(S.tab==='comp'){
-    const N=S.nc,cirs=CS.filter(c=>c.d===N.d).sort((x,y)=>x.s-y.s||x.a-y.a);
+    const N=S.nc,cirs=vivas().filter(c=>c.d===N.d).sort((x,y)=>x.s-y.s||x.a-y.a);
     body=`<div class="gt" style="margin-top:0">Anotar compromiso</div><div class="grp">
-      <label class="set"><span class="k">Quién</span><select class="f" id="nc-q" ${dis}>${PER.filter(p=>!p.mod).map(p=>`<option value="${p.id}" ${N.q===p.id?'selected':''}>${p.n.replace(/^(Dra?\.|Enf\.|QFB|Lic\.)\s/,'')} · ${SV[p.s].n}</option>`).join('')}</select></label>
+      <label class="set"><span class="k">Quién</span><select class="f" id="nc-q" ${dis}>${PER.map(p=>`<option value="${p.id}" ${N.q===p.id?'selected':''}>${p.n.replace(/^(Dra?\.|Enf\.|QFB|Lic\.)\s/,'')} · ${SV[p.s].a}</option>`).join('')}</select></label>
       <div class="set" style="flex-direction:column;align-items:stretch"><span class="k" style="flex:none">A qué</span><div class="quick">${['Material listo','Sangre disponible','Cama de terapia','Equipo','Personal'].map(q=>`<button data-qk="${q}" aria-pressed="${N.t.startsWith(q)}" ${dis}>${q}</button>`).join('')}</div>
         <input class="f" id="nc-t" value="${esc(N.t)}" placeholder="Texto corto" style="width:100%;text-align:left" ${dis}></div>
       <label class="set"><span class="k">Para cuándo<small>De fábrica, la fecha de la cirugía</small></span><select class="f" id="nc-d" ${dis}>${DIAS.map((x,i)=>`<option value="${i}" ${+N.d===i?'selected':''}>${x[0]} ${x[2]} dic</option>`).join('')}</select></label>
-      <label class="set"><span class="k">De qué cirugía<small>Opcional: puede ser general</small></span><select class="f" id="nc-c" ${dis}><option value="">General, sin cirugía</option>${cirs.map(c=>`<option value="${c.id}" ${String(N.c)===String(c.id)?'selected':''}>${SALAS[c.s]} ${hm(c.a)} · ${c.pac}</option>`).join('')}</select></label>
+      <label class="set"><span class="k">De qué cirugía<small>Opcional: puede ser general</small></span><select class="f" id="nc-c" ${dis}><option value="">General, sin cirugía</option>${cirs.map(c=>`<option value="${c.id}" ${String(N.c)===String(c.id)?'selected':''}>${SALAS[c.s]} ${hm(c.a)} · ${SV[c.sv].a} · ${c.pac}</option>`).join('')}</select></label>
       <button class="set blue" id="nc-ok" ${dis} style="justify-content:center;font-weight:600">${I('mas','s15')}Anotar compromiso</button></div>
-      <div class="gt">Anotados en esta colegiada</div><div class="grp">${act.map(m=>{const c=CS.find(x=>x.id===m.c);return `<div class="set"><span class="k"><b style="font-weight:600">${esc(m.t)}</b><small>${esc(per(m.q).n)} · ${SV[per(m.q).s].n} · para el ${dl(m.d)}${c?` · ${esc(c.pac)}`:' · general'}</small></span><span class="chip ${m.e==='c'?'green':m.e==='n'?'red':''}">${m.e==='c'?'Cumplido':m.e==='n'?'No cumplido':'Pendiente'}</span></div>`;}).join('')}</div>`;
-  }else{
-    body=`<div class="gt" style="margin-top:0">Cirugías suspendidas la semana pasada ${PC}</div><div class="grp">${SUSP.map(x=>`<div class="set"><span class="ab" style="${scv(x.sv)}">${SV[x.sv].a}</span><span class="k"><b style="font-weight:600">${x.p}</b> · ${x.op}<small>${x.f} · Causa: ${x.causa}</small><small style="color:var(--label)">${x.paso}</small></span></div>`).join('')}</div>
-    <div class="gt">Compromisos no cumplidos</div><div class="grp">${CM.filter(m=>m.e==='n').map(m=>`<div class="set"><span class="k"><b style="font-weight:600">${esc(m.t)}</b><small>${esc(per(m.q).n)} · ${SV[per(m.q).s].n} · ${m.f} · ${m.cx}</small></span><span class="chip red">No cumplido</span></div>`).join('')}</div>
+      <div class="gt">Anotados en esta colegiada</div><div class="grp">${act.map(m=>{const c=byId(m.c);return `<div class="set"><span class="k"><b style="font-weight:600">${esc(m.t)}</b><small>${esc(per(m.q).n)} · ${SV[per(m.q).s].n} · para el ${dl(m.d)}${c?` · ${esc(c.pac)}`:' · general'}</small></span><span class="chip">${estTxt(m)}</span></div>`;}).join('')}</div>
+      <div class="gf">Su estado se marca al iniciar la junta siguiente, en «Revisar compromisos de la sesión pasada».</div>`;
+  }else if(S.tab==='pend'){
+    const F=S.ns,noORT=progs().filter(k=>k!=='ORT');
+    body=`<div class="gt" style="margin-top:0">Cirugías suspendidas la semana pasada</div>
+    <div class="cpnote" style="margin:0 4px 8px">${I('info','s15')}<span>Salen solas las de Ortopedia, que las registra en la app. Las de otros servicios no están en la app: el moderador las anota a mano.</span></div>
+    <div class="grp">${SUSP.map(x=>`<div class="set"><span class="ab" style="${scv(x.sv)}">${SV[x.sv].a}</span><span class="k"><b style="font-weight:600">${esc(x.p)}</b> · ${esc(x.op)}<small>${x.f} · Causa: ${esc(x.causa)}</small><small style="color:var(--label)">${esc(x.paso)}</small></span><span class="chip ${x.m?'line':''}">${x.m?'Anotada a mano':'De la app'}</span></div>`).join('')}
+    ${can?(F.open?`<div class="set" style="flex-direction:column;align-items:stretch;gap:8px">
+      <label class="hst" style="justify-content:space-between"><span>Servicio</span><select class="f" id="ns-sv">${noORT.map(k=>`<option value="${k}" ${F.sv===k?'selected':''}>${SV[k].a} · ${SV[k].n}</option>`).join('')}</select></label>
+      <input class="f" id="ns-p" value="${esc(F.p)}" placeholder="Paciente" style="width:100%;text-align:left">
+      <input class="f" id="ns-op" value="${esc(F.op)}" placeholder="Operación" style="width:100%;text-align:left">
+      <div class="quick">${['Falta de tiempo quirúrgico','No apto por Anestesiología','Falta de material','Falta de cama','Otra'].map(q=>`<button data-nsc="${q}" aria-pressed="${F.causa===q}">${q}</button>`).join('')}</div>
+      <div class="hst"><button class="btn gray" id="ns-no">Cancelar</button><button class="btn solid" id="ns-ok">Anotar</button></div></div>`
+      :`<button class="set blue" id="ns-open">${I('mas','s15')}Anotar suspendida de otro servicio</button>`):''}</div>
+    <div class="gt">Compromisos no cumplidos de la sesión pasada</div><div class="grp">${ant.filter(m=>m.e==='n').map(m=>`<div class="set"><span class="k"><b style="font-weight:600">${esc(m.t)}</b><small>${esc(per(m.q).n)} · ${SV[per(m.q).s].n} · ${m.f} · ${m.cx}</small></span><span class="chip red">No cumplido</span></div>`).join('')||`<div class="set"><span class="k muted" style="font-size:14px">${revPend?'Aparecen aquí al revisar los compromisos de la sesión pasada.':'Ninguno: todos se cumplieron.'}</span></div>`}</div>
     <div class="gf">La norma pide revisar lo incumplido del programa anterior al abrir la junta.</div>`;
+  }else{
+    const P=SOL.filter(q=>q.e==='p'),H=SOL.filter(q=>q.e!=='p');
+    body=`<div class="gt" style="margin-top:0">${I('bandeja','s15')}Solicitudes de cambio · ${P.length} por resolver</div><div class="grp">${P.map(q=>solRow(q,can)).join('')||'<div class="set"><span class="k muted">No hay solicitudes por resolver.</span></div>'}</div>
+    ${H.length?`<div class="gt">Resueltas</div><div class="grp">${H.map(q=>solRow(q,false)).join('')}</div>`:''}
+    <div class="gf">Al aprobar se avisa a los servicios afectados y el cambio queda en el anexo del acta. También puedes cambiar directo: arrastra una cirugía o tócala y elige «Mover a…»; te pedimos el motivo.</div>`;
   }
-  const btn=can?`<button class="btn ${S.mom==='sesion'?'solid':'gray'}" id="cerrar" ${S.mom==='sesion'?'':'disabled'}>${I('candado','s15')}Cerrar colegiada</button>`:'';
-  return head('Panel del moderador','A un lado el tablero; al otro, asistencia, compromisos y pendientes',btn)+top+
-  `<div class="mod"><div><div class="sec-h" style="margin-top:4px">Tablero · ${DIAS[S.day][0]} ${DIAS[S.day][2]}<span>Toca una cirugía para moverla · en cursiva, propuestas</span></div>${miniTab()}</div>
+  const btn=can?`<button class="btn ${M==='sesion'||M==='cong'?'solid':'gray'}" id="cerrar" ${M==='sesion'||M==='cong'?'':'disabled'}>${I('candado','s15')}Cerrar colegiada</button>`:'';
+  return head('Panel del moderador','A un lado el tablero; al otro, revisión, asistencia, compromisos, pendientes y solicitudes',btn)+top+
+  `<div class="mod"><div><div class="sec-h" style="margin-top:4px">Tablero · ${DIAS[S.day][0]} ${DIAS[S.day][2]}<span>${can?'Arrastra cualquier cirugía a donde sea; en teléfono, tócala y elige «Mover a…». En cursiva, propuestas':'En cursiva, propuestas'}</span></div>${days(S.day,0)}${tablero(S.day,true)}</div>
   <div><div class="sec-h" style="margin-top:4px">Junta del jueves 10 de diciembre</div>${tabs}${body}</div></div>`;
+}
+function solDesc(q){
+  const c=q.c?byId(q.c):null;
+  if(q.tipo==='mover')return `Mover <b>${esc(c.pac)}</b> (${esc(c.op)}) de ${lugar(c)} a <b>${DIAS[q.d][1]} ${DIAS[q.d][2]} · ${SALAS[q.s]} · ${hm(q.a)}</b>`;
+  if(q.tipo==='cancelar')return `Cancelar <b>${esc(c.pac)}</b> (${esc(c.op)}) · ${lugar(c)}`;
+  return `Agregar <b>${esc(q.n.pac)}</b> (${esc(q.n.op)}, ${dur(q.n.du)}) en <b>${DIAS[q.n.d][1]} ${DIAS[q.n.d][2]} · ${SALAS[q.n.s]} · ${hm(q.n.a)}</b>`;
+}
+function solRow(q,act){
+  const p=per(q.q),sv=q.n?q.n.sv:byId(q.c).sv;
+  const res=q.e==='a'?'<span class="chip green">Aprobada</span>':q.e==='r'?`<span class="chip red">Rechazada · ${esc(q.rm)}</span>`:'';
+  return `<div class="sol"><div class="hd"><span class="ab" style="${scv(sv)}">${SV[sv].a}</span>${esc(p.n)} · ${q.w}${res}</div><div class="tx">${solDesc(q)}</div><div class="mot">Motivo: ${esc(q.mot)}</div>
+  ${act&&q.e==='p'?`<div class="ac"><button class="btn solid" data-apr="${q.id}">${I('check','s15')}Aprobar</button><span class="muted" style="font-size:13px;margin-left:4px">Rechazar:</span>${['Sin hueco','Afecta a otro servicio','Falta material','Otro'].map(r=>`<button class="rj" data-rech="${q.id}|${r}">${r}</button>`).join('')}</div>`:''}</div>`;
 }
 
 /* ───── 4. Compromisos ───── */
 function vCompromisos(){
-  const mine=S.role==='alm'?'uc':S.role==='gin'?'euan':S.role==='ort'?'chan':null;
+  const mine=S.role==='alm'?'uc':S.role==='gin'?'euan':S.role==='mod_ort'?'chan':null;
   let L=CM.slice();
   if(S.cmMine&&mine)L=L.filter(m=>m.q===mine);
-  const canMark=m=>isMod()||(S.role==='alm'&&m.q==='uc');
-  const row=m=>{const c=CS.find(x=>x.id===m.c),p=per(m.q);
+  const row=m=>{const c=byId(m.c),p=per(m.q);
     return `<div class="cm"><div class="l"><b>${esc(m.t)}</b><small>${S.cmBy==='resp'?'':esc(p.n)+' · '+SV[p.s].n+' · '}${m.ci==='act'?'Para el '+dl(m.d):'Era para el '+m.f}${c?` · ${esc(c.pac)} · ${SALAS[c.s]} ${hm(c.a)} · ${esc(c.op)}`:m.cx?` · ${m.cx}`:' · general'}</small></div>
-    <div class="r">${canMark(m)?`<div class="st3" role="group" aria-label="Estado">${[['p','Pendiente'],['c','Cumplido'],['n','No cumplido']].map(([k,n])=>`<button class="${k}" aria-pressed="${m.e===k}" data-est="${m.id},${k}">${n}</button>`).join('')}</div>`:`<span class="chip ${m.e==='c'?'green':m.e==='n'?'red':''}">${m.e==='c'?'Cumplido':m.e==='n'?'No cumplido':'Pendiente'}</span>`}</div></div>`;};
+    <div class="r"><span class="chip ${estCls(m)}">${estTxt(m)}</span></div></div>`;};
   let groups;
   if(S.cmBy==='resp'){
     const ids=[...new Set(L.map(m=>m.q))];
     groups=ids.map(id=>{const p=per(id);return `<div class="gt"><span class="ab" style="${scv(p.s)}">${SV[p.s].a}</span><b style="color:var(--label)">${esc(p.n)}</b> · ${esc(p.cg)}</div><div class="grp">${L.filter(m=>m.q===id).map(row).join('')}</div>`;}).join('');
   }else{
     const keys=[...DIAS.map((_,i)=>i).filter(i=>L.some(m=>m.ci==='act'&&m.d===i)).map(i=>['act',i]),...(L.some(m=>m.ci==='ant')?[['ant']]:[])];
-    groups=keys.map(k=>`<div class="gt"><b style="color:var(--label)">${k[0]==='act'?DIAS[k[1]][0]+' '+DIAS[k[1]][2]+' de diciembre':'Ciclo anterior · semana del 7 al 13 de diciembre'}</b></div><div class="grp">${L.filter(m=>k[0]==='act'?m.ci==='act'&&m.d===k[1]:m.ci==='ant').map(row).join('')}</div>`).join('');
+    groups=keys.map(k=>`<div class="gt"><b style="color:var(--label)">${k[0]==='act'?DIAS[k[1]][0]+' '+DIAS[k[1]][2]+' de diciembre':'Sesión pasada · semana del 7 al 13 de diciembre'}</b></div><div class="grp">${L.filter(m=>k[0]==='act'?m.ci==='act'&&m.d===k[1]:m.ci==='ant').map(row).join('')}</div>`).join('');
   }
-  const cnt=e=>CM.filter(m=>m.e===e).length;
+  const cnt=f=>CM.filter(f).length;
+  const irRev=isMod()&&(S.mom==='sesion'||S.mom==='cong');
   return head('Compromisos','Lo que cada servicio se comprometió a tener listo, por responsable y por fecha')+
-  `<div class="filt"><div class="seg"><button aria-pressed="${S.cmBy==='resp'}" data-cmby="resp">Por responsable</button><button aria-pressed="${S.cmBy==='fecha'}" data-cmby="fecha">Por fecha</button></div>
+  `<div class="banner gray">${I('info')}<div class="tx"><b>Nadie marca los compromisos por su cuenta.</b><small>Al iniciar la junta, el moderador revisa los de la sesión pasada y marca cada uno cumplido o no cumplido. Aquí se consultan.</small></div>${irRev?'<button class="btn solid" data-gorev="1">Ir a la revisión</button>':''}</div>
+  <div class="filt"><div class="seg"><button aria-pressed="${S.cmBy==='resp'}" data-cmby="resp">Por responsable</button><button aria-pressed="${S.cmBy==='fecha'}" data-cmby="fecha">Por fecha</button></div>
    ${mine?`<button class="tog" aria-pressed="${S.cmMine}" id="cmmine">${I('check','s13')}Solo los míos</button>`:''}
-   <div class="legend"><span><span class="chip">Pendiente</span>${cnt('p')}</span><span><span class="chip green">Cumplido</span>${cnt('c')}</span><span><span class="chip red">No cumplido</span>${cnt('n')}</span></div></div>
-  ${S.role==='alm'?`<div class="banner blue">${I('info')}<div class="tx"><b>Marcas los tuyos como cumplidos ${PC}</b><small>Falta decidir si los marca el responsable, el moderador o ambos.</small></div></div>`:''}
+   <div class="legend"><span><span class="chip">Pendiente</span>${cnt(m=>m.ci==='act')}</span><span><span class="chip line">Por revisar</span>${cnt(m=>m.ci==='ant'&&m.e==='p')}</span><span><span class="chip green">Cumplido</span>${cnt(m=>m.e==='c')}</span><span><span class="chip red">No cumplido</span>${cnt(m=>m.e==='n')}</span></div></div>
   ${groups||'<div class="banner gray">'+I('info')+'<div class="tx">No tienes compromisos anotados.</div></div>'}
   <p class="foot-n">Cada cirugía muestra sus compromisos pendientes en el tablero y en la vista del servicio. Los no cumplidos aparecen en los pendientes de la siguiente colegiada.</p>`;
 }
 
-/* ───── 5. Acta ───── */
+/* ───── 5. Acta y anexo ───── */
 function vActa(){
-  const pres=PER.filter(p=>p.pres),closed=S.mom==='cerrada';
+  const pres=PER.filter(p=>p.pres),closed=S.mom==='cerrada',ant=CM.filter(m=>m.ci==='ant');
+  const seg=`<div class="filt"><div class="seg"><button aria-pressed="${S.acta==='acta'}" data-acta="acta">Acta</button><button aria-pressed="${S.acta==='anexo'}" data-acta="anexo">Anexo al acta${ANX.length?' ('+ANX.length+')':''}</button></div></div>`;
+  if(S.acta==='anexo'){
+    const rech=SOL.filter(q=>q.e==='r');
+    return head('Anexo al acta','Cambios posteriores al cierre. Se imprime y se firma a mano junto con el acta',`<button class="btn solid" data-toast="En la app se abre la impresión del anexo en hoja carta.">${I('imp','s15')}Imprimir anexo</button>`)+seg+
+    (!closed?`<div class="banner gray">${I('info')}<div class="tx"><b>Todavía no hay anexo.</b><small>Se forma con los cambios posteriores al cierre. Cambia el momento a «Cerrada» para verlo.</small></div></div>`:
+    `<div class="desk"><article class="paper"><div class="hd"><div><h2>Anexo al acta núm. 50/2026 · Cambios posteriores al cierre</h2><small>${UNIDAD}</small><small>Colegiada del jueves 10 de diciembre de 2026 · semana del 14 al 20 de diciembre</small></div><div style="text-align:right"><small>Generado el ${ANX.length?ANX[ANX.length-1].w:'—'}</small></div></div>
+     <h3>1. Cambios aplicados (${ANX.length})</h3><div class="pt"><table><thead><tr><th>Cuándo</th><th>Cirugía</th><th>Cambio</th><th>Motivo</th><th>Solicitó</th><th>Decidió</th></tr></thead><tbody>${ANX.map(x=>{const c=byId(x.c);return `<tr><td style="white-space:nowrap">${x.w}</td><td><b>${esc(c.pac)}</b><br>${SV[c.sv].a} · NSS ${c.nss}</td><td>${esc(x.tx)}</td><td>${esc(x.mot)}</td><td>${esc(x.sol)}</td><td>${esc(x.ap)}</td></tr>`;}).join('')||'<tr><td colspan="6">Sin cambios.</td></tr>'}</tbody></table></div>
+     <h3>2. Solicitudes rechazadas (${rech.length})</h3><div class="pt"><table><thead><tr><th>Solicitud</th><th>Motivo del servicio</th><th>Motivo del rechazo</th></tr></thead><tbody>${rech.map(q=>`<tr><td>${solDesc(q).replace(/<\/?b>/g,'')} (${esc(per(q.q).n)})</td><td>${esc(q.mot)}</td><td>${esc(q.rm)}</td></tr>`).join('')||'<tr><td colspan="3">Ninguna.</td></tr>'}</tbody></table></div>
+     <div class="sg"><div>Dr. Julio César Chan Medina<small>Moderador · Jefe de Traumatología y Ortopedia</small></div><div>Recibe: Jefatura de Quirófano<small>Nombre y firma</small></div></div>
+     <div class="foot">Cada cambio quedó marcado «cambio posterior» en el tablero y se avisó a los servicios afectados.</div></article></div>`);
+  }
   const tablero=DIAS.map((x,d)=>{
     const rows=[];
-    SALAS.forEach((n,s)=>TUR.forEach((T,t)=>{const o=owner(d,s,t);if(o==='no')return;
-      const L=CS.filter(c=>c.d===d&&c.s===s&&turnoDe(c.a)===t).sort((a,b)=>a.a-b.a);
+    SALAS.forEach((n,s)=>TUR.forEach((T,t)=>{const o=owner(d,s,t);
+      const L=vivas().filter(c=>c.d===d&&c.s===s&&turnoDe(c.a)===t).sort((a,b)=>a.a-b.a);
+      if(o==='no'&&!L.length)return;
       const lab=`${n} · ${T.n}`;
-      if(!L.length)rows.push(`<tr><td class="g">${lab}</td><td colspan="6" style="color:#666">Sin cirugías (${ownLabel(o).t.split(' · ')[0].toLowerCase()})</td></tr>`);
+      if(!L.length)rows.push(`<tr><td class="g">${lab}</td><td colspan="6" style="color:#666">Sin cirugías (${o==='col'?'colegiada':sn(o).toLowerCase()})</td></tr>`);
       L.forEach((c,i)=>rows.push(`<tr>${i===0?`<td class="g" rowspan="${L.length}">${lab}</td>`:''}<td class="num" style="white-space:nowrap">${hm(c.a)}–${hm(fin(c))}</td><td style="min-width:120px"><b>${esc(c.pac)}</b><br>NSS ${c.nss}</td><td>${esc(c.dx)}</td><td>${esc(c.op)}</td><td>${esc(c.cir)}</td><td>${SV[c.sv].a}${c.cp?'<br><i>cambio posterior</i>':''}</td></tr>`));
     }));
+    if(!rows.length)return '';
     return `<h4>${x[0]} ${x[2]} de diciembre de 2026</h4><div class="pt"><table><thead><tr><th>Sala y turno</th><th>Hora</th><th>Paciente</th><th>Diagnóstico</th><th>Operación</th><th>Cirujano</th><th>Serv.</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   }).join('');
-  return head('Acta de la colegiada','Vista previa de impresión, hoja carta. Se imprime y se firma a mano',`<button class="btn solid" data-toast="En la app se abre la impresión del acta en hoja carta.">${I('imp','s15')}Imprimir acta</button>`)+
+  return head('Acta de la colegiada','Vista previa de impresión, hoja carta. Se imprime y se firma a mano',`<button class="btn solid" data-toast="En la app se abre la impresión del acta en hoja carta.">${I('imp','s15')}Imprimir acta</button>`)+seg+
   (closed?'':`<div class="banner orange">${I('warn')}<div class="tx"><b>Borrador.</b><small>La colegiada sigue abierta; el acta final se genera al cerrar y la app la guarda (la firmada queda en papel).</small></div></div>`)+
   `<div class="desk"><article class="paper">${closed?'':'<div class="wm">BORRADOR</div>'}
-   <div class="hd"><div><h2>Acta de la sesión colegiada de programación quirúrgica</h2><small>${UNIDAD}</small><small>Quirófano central · 5 salas</small></div><div style="text-align:right"><small>Acta núm. 50/2026</small><small>Generada el jueves 10 de diciembre de 2026${closed?', '+(S.cerradaA||'13:42'):''}</small></div></div>
-   <dl><dt>Fecha y hora de la junta</dt><dd>Jueves 10 de diciembre de 2026, 12:00${closed?' a '+(S.cerradaA||'13:42'):''}</dd><dt>Semana que cubre</dt><dd>Lunes 14 a domingo 20 de diciembre de 2026</dd><dt>Moderador</dt><dd>Dr. Efraín Cauich Novelo, Jefe de Quirófano</dd><dt>Cirugías</dt><dd>${CS.length} en el tablero · ${CS.filter(c=>isCol(owner(c.d,c.s,turnoDe(c.a)))).length} en salas colegiadas</dd></dl>
+   <div class="hd"><div><h2>Acta de la sesión colegiada de programación quirúrgica</h2><small>${UNIDAD}</small><small>Quirófano central · ${NS} salas</small></div><div style="text-align:right"><small>Acta núm. 50/2026</small><small>Generada el jueves 10 de diciembre de 2026${closed?', '+(S.cerradaA||'13:42'):''}</small></div></div>
+   <dl><dt>Fecha y hora de la junta</dt><dd>Jueves 10 de diciembre de 2026, 12:00${closed?' a '+(S.cerradaA||'13:42'):''}</dd><dt>Semana que cubre</dt><dd>Lunes 14 a domingo 20 de diciembre de 2026</dd><dt>Moderador</dt><dd>Dr. Julio César Chan Medina, Jefe de Traumatología y Ortopedia</dd><dt>Cirugías</dt><dd>${vivas().length} en el tablero · ${vivas().filter(c=>estado(c)!=='propia').length} en salas colegiadas y huecos disponibles · ${new Set(vivas().map(c=>c.sv)).size} servicios</dd></dl>
    <h3>1. Asistentes (${pres.length})</h3><div class="pt"><table><thead><tr><th>Nombre</th><th>Cargo</th><th>Servicio</th></tr></thead><tbody>${pres.map(p=>`<tr><td>${esc(p.n)}</td><td>${esc(p.cg)}</td><td>${SV[p.s].n}</td></tr>`).join('')}</tbody></table></div>
-   <h3>2. Tablero de la semana</h3>${tablero}
-   <h3>3. Compromisos</h3><div class="pt"><table><thead><tr><th>Responsable</th><th>Compromiso</th><th>Fecha</th><th>Cirugía</th></tr></thead><tbody>${CM.filter(m=>m.ci==='act').map(m=>{const c=CS.find(x=>x.id===m.c);return `<tr><td>${esc(per(m.q).n)}<br>${SV[per(m.q).s].n}</td><td>${esc(m.t)}</td><td style="white-space:nowrap">${dl(m.d)}</td><td>${c?esc(c.pac)+', '+SALAS[c.s]+' '+hm(c.a):'General'}</td></tr>`;}).join('')}</tbody></table></div>
-   <h3>4. Pendientes del ciclo anterior</h3><div class="pt"><table><thead><tr><th>Pendiente</th><th>Causa</th><th>Qué pasó</th></tr></thead><tbody>${SUSP.map(x=>`<tr><td>Suspendida: ${x.p}, ${x.op} (${SV[x.sv].a}, ${x.f})</td><td>${x.causa}</td><td>${x.paso}</td></tr>`).join('')}${CM.filter(m=>m.e==='n').map(m=>`<tr><td>Compromiso no cumplido: ${esc(m.t)} (${esc(per(m.q).n)})</td><td>${m.cx}, ${m.f}</td><td>Se revisó en esta junta</td></tr>`).join('')}</tbody></table></div>
-   <h3>5. Firmas de los presentes</h3><div class="sg">${pres.map(p=>`<div>${esc(p.n)}<small>${esc(p.cg)}</small></div>`).join('')}</div>
-   <div class="foot">Documento generado para imprimir y firmar a mano. La plataforma guarda el acta generada, no la firmada. Página 1 de 1 en esta vista previa; al imprimir se reparte en hojas carta.</div>
+   <h3>2. Revisión de compromisos de la sesión pasada</h3><div class="pt"><table><thead><tr><th>Compromiso</th><th>Responsable</th><th>Fecha y cirugía</th><th>Resultado</th></tr></thead><tbody>${ant.map(m=>`<tr><td>${esc(m.t)}</td><td>${esc(per(m.q).n)}</td><td>${m.f} · ${m.cx}</td><td><b>${m.e==='p'?'Sin revisar':ESTN[m.e]}</b></td></tr>`).join('')}</tbody></table></div>
+   <h3>3. Tablero de la semana</h3>${tablero}
+   <h3>4. Compromisos de esta junta</h3><div class="pt"><table><thead><tr><th>Responsable</th><th>Compromiso</th><th>Fecha</th><th>Cirugía</th></tr></thead><tbody>${CM.filter(m=>m.ci==='act').map(m=>{const c=byId(m.c);return `<tr><td>${esc(per(m.q).n)}<br>${SV[per(m.q).s].n}</td><td>${esc(m.t)}</td><td style="white-space:nowrap">${dl(m.d)}</td><td>${c?esc(c.pac)+', '+SALAS[c.s]+' '+hm(c.a):'General'}</td></tr>`;}).join('')}</tbody></table></div>
+   <h3>5. Suspendidas de la semana pasada</h3><div class="pt"><table><thead><tr><th>Suspendida</th><th>Causa</th><th>Qué pasó</th></tr></thead><tbody>${SUSP.map(x=>`<tr><td>${esc(x.p)}, ${esc(x.op)} (${SV[x.sv].a}, ${x.f})${x.m?'<br><i>anotada a mano</i>':''}</td><td>${esc(x.causa)}</td><td>${esc(x.paso)}</td></tr>`).join('')}</tbody></table></div>
+   <h3>6. Firmas de los presentes</h3><div class="sg">${pres.map(p=>`<div>${esc(p.n)}<small>${esc(p.cg)}</small></div>`).join('')}</div>
+   <div class="foot">Documento generado para imprimir y firmar a mano. La plataforma guarda el acta generada, no la firmada. Guardar la foto del acta firmada: ${PC}. Al imprimir se reparte en hojas carta.</div>
   </article></div>`;
 }
 
 /* ───── 6. Configuración ───── */
+function errAbr(a){
+  a=a.trim().toUpperCase();
+  if(!/^[A-ZÑ]{2,4}$/.test(a))return 'La abreviatura lleva de 2 a 4 letras, sin números ni espacios.';
+  const o=Object.values(SV).find(v=>v.a===a);
+  if(o)return `${a} ya es de ${o.n}. Elige otra: la abreviatura es la que identifica al servicio.`;
+  return '';
+}
+const sigColor=()=>(progs().length%12)+1;
 function vConfig(){
-  const can=isMod(),dirOk=isMod()||S.role==='ort';
+  const can=isMod(),dirOk=isMod();
   const d=can?'':'disabled',dd=dirOk?'':'disabled';
   const sel=(id,opts,v)=>`<select class="f" id="${id}" ${d}>${opts.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`;
-  const lock=!can?`<div class="banner gray">${I('candado')}<div class="tx"><b>${dirOk?'El ciclo lo configura el moderador.':'La configuración es del moderador.'}</b><small>${dirOk?'Como jefe del servicio administras el directorio junto con el moderador.':'Lo ves como consulta.'}</small></div></div>`:'';
+  const lock=!can?`<div class="banner gray">${I('candado')}<div class="tx"><b>La configuración es del moderador.</b><small>Lo ves como consulta.</small></div></div>`:'';
+  const N=S.nsv,er=errAbr(N.a);
+  const np=progs().length,na=Object.keys(SV).length-np;
   return head('Configuración de la colegiada','Ciclo semanal automático, con controles manuales')+lock+
-  `<div style="max-width:720px">
+  `<div style="max-width:760px">
   <div class="gt">Junta</div><div class="grp">
     <label class="set"><span class="k">Día de la junta</span>${sel('c-dia',['Lunes','Martes','Miércoles','Jueves','Viernes'],S.junta.dia)}</label>
     <label class="set"><span class="k">Hora de la junta<small>A esta hora empieza «En sesión» y se corta la carga</small></span>${sel('c-h',['08:00','09:00','10:00','11:00','12:00','13:00'],S.junta.h)}</label>
     <label class="set"><span class="k">Apertura de la carga preliminar</span>${sel('c-ab',['Lunes 08:00','Martes 08:00','Al cerrar la junta anterior'],S.abre)}</label>
-    <div class="set"><span class="k">Semana que cubre</span><span class="v">La siguiente, de lunes a domingo ${PC}</span></div>
-    <div class="set"><span class="k">Si el moderador no cierra</span><span class="v">Se congela la carga y avisa ${PC}</span></div></div>
+    <label class="set"><span class="k">Hora límite para cerrar<small>Si a esta hora no se ha cerrado, la carga se congela y se avisa a los moderadores; nada se autoriza solo</small></span>${sel('c-lim',['14:00','15:00','16:00','18:00'],S.limite)}</label>
+    <div class="set"><span class="k">Semana que cubre</span><span class="v">La siguiente, de lunes a domingo ${PC}</span></div></div>
   <div class="gf">El ciclo es automático: abre, empieza y congela solo. Solo el cierre lo hace el moderador.</div>
+  <div class="gt">Preparación de sala</div><div class="grp">
+    <label class="set"><span class="k">Tiempo entre cirugías<small>Limpieza y preparación de la sala. De fábrica, 45 min</small></span><select class="f" id="c-prep" ${d} style="width:130px">${[0,10,15,20,30,45,60,75,90].map(m=>`<option value="${m}" ${S.prep===m?'selected':''}>${m} min</option>`).join('')}</select></label></div>
+  ${S.prep===0?`<div class="banner orange" style="margin-top:8px">${I('warn')}<div class="tx"><b>No se recomienda dejarlo en 0.</b><small>Sin tiempo de preparación, la app no avisará cuando dos cirugías queden pegadas.</small></div></div>`:''}
+  <div class="gf">Si no se respeta, la app solo avisa; no bloquea. Se ve al agregar o mover una cirugía.</div>
   <div class="gt">Control manual</div><div class="grp">
     <button class="set tap" data-man="abrir" ${d}><span class="k">Abrir la carga antes<small>Abre ya la carga de la semana del 21 de diciembre</small></span><span class="v">${I('cr','chev')}</span></button>
     <button class="set tap" data-man="adelantar" ${d}><span class="k">Adelantar la junta<small>Mueve esta junta a otro día u hora anterior</small></span><span class="v">${I('cr','chev')}</span></button>
     <button class="set tap" data-man="retrasar" ${d}><span class="k">Retrasar la junta<small>Mueve esta junta a otro día u hora posterior</small></span><span class="v">${I('cr','chev')}</span></button>
     <div class="set"><span class="k">Pausar por tiempo indefinido<small>Las semanas en pausa no abren ciclo; las salas colegiadas quedan sin autorizar hasta reanudar</small></span><button class="switch" role="switch" aria-checked="${S.pausa}" id="c-pausa" aria-label="Pausar la colegiada" ${d}></button></div></div>
-  <div class="gt">Moderadores</div><div class="grp">${PER.filter(p=>p.mod).map(p=>`<div class="set"><span class="k">${esc(p.n)}<small>${esc(p.cg)} · cuenta, contraseña y huella</small></span></div>`).join('')}
-    <button class="set blue" data-toast="En la app eliges a la persona; el jefe dueño de la plataforma también puede ser moderador." ${d}>${I('mas','s15')}Agregar moderador</button></div>
-  <div class="gt">Directorio · servicios del hospital</div><div class="grp">${Object.entries(SV).map(([k,v])=>`<div class="set"><span class="ab" style="${scv(k)}">${v.a}</span><span class="k">${v.n}</span><span class="v">${v.p?'Programa':'Solo asiste'}</span></div>`).join('')}
-    <button class="set blue" data-toast="En la app: nombre, abreviatura, color y si programa o solo asiste." ${dd}>${I('mas','s15')}Agregar servicio</button></div>
-  <div class="gt">Directorio · personas</div><div class="grp">${PER.filter(p=>!p.mod).map(p=>`<div class="set"><span class="k">${esc(p.n)}<small>${esc(p.cg)} · ${SV[p.s].n} · ${p.s==='ORT'?'cuenta, contraseña y huella':'nombre y PIN'}</small></span><button class="btn plain" data-toast="Se da de baja del directorio; su historial se conserva." ${dd}>Dar de baja</button></div>`).join('')}
+  <div class="gt">Moderadores</div><div class="grp">${PER.filter(p=>p.mod).map(p=>`<div class="set"><span class="k">${esc(p.n)}<small>${esc(p.cg)}${p.id==='chan'?' · dueño de la plataforma, moderador de fábrica':''} · cuenta, contraseña y huella</small></span></div>`).join('')}
+    <button class="set blue" data-toast="En la app eliges a la persona del directorio." ${d}>${I('mas','s15')}Agregar moderador</button></div>
+  <div class="gt">Directorio · servicios del hospital<span>· ${np} programan · ${na} solo asisten</span></div><div class="grp">${Object.keys(SV).map(k=>{const v=SV[k];return `<div class="set"><span class="ab" style="${scv(k)};min-width:44px;justify-content:center">${v.a}</span><span class="k">${esc(v.n)}<small>${v.p?'Programa cirugías':'Solo asiste'}</small></span><span class="v" style="font-size:13.5px"><span class="sw" style="${scv(k)}"></span>${v.p?COLN[v.k-1]:'Gris'}</span></div>`;}).join('')}</div>
+  <div class="gf">Paleta de 12 colores, asignada sola en orden. Con más de 12 servicios se repite el color de base (aquí Cardiotórax, Coloproctología y Endoscopia), pero nunca entre servicios que comparten sala ese día: si coinciden, la app le da a uno otro color libre solo ese día. Los que solo asisten van en gris porque no ocupan salas.</div>
+  <div class="gt">Agregar servicio</div><div class="grp">
+    <label class="set"><span class="k">Nombre</span><input class="f" id="ns-n" value="${esc(N.n)}" ${dd}></label>
+    <label class="set"><span class="k">Abreviatura<small>Única, de 2 a 4 letras</small></span><input class="f ${er?'bad':''}" id="ns-a" value="${esc(N.a)}" maxlength="4" style="width:110px;text-transform:uppercase" ${dd} aria-invalid="${!!er}" aria-describedby="ns-err"></label>
+    <div class="set"><span class="k">Programa cirugías</span><button class="switch" role="switch" aria-checked="${!!N.p}" id="ns-p2" aria-label="Programa cirugías" ${dd}></button></div>
+    <div class="set"><span class="k">Color<small>Se asigna solo</small></span><span class="v" id="ns-col"><span class="sw" style="--sc:var(--c${N.p?sigColor():0})"></span>${N.p?COLN[sigColor()-1]+' (se repite)':'Gris'}</span></div>
+    <button class="set blue" id="ns-add" ${er||!dirOk?'disabled':''} style="justify-content:center;font-weight:600">${I('mas','s15')}Agregar servicio</button></div>
+  <div class="errt" id="ns-err" ${er?'':'hidden'}>${I('warn','s15')}<span>${esc(er)}</span></div>
+  <div class="gt">Directorio · personas</div><div class="grp">${PER.filter(p=>!p.mod).map(p=>`<div class="set"><span class="ab" style="${scv(p.s)};min-width:44px;justify-content:center">${SV[p.s].a}</span><span class="k">${esc(p.n)}<small>${esc(p.cg)} · ${p.s==='ORT'?'cuenta, contraseña y huella':'nombre y PIN'}</small></span><button class="btn plain" data-toast="Se da de baja del directorio; su historial se conserva." ${dd}>Dar de baja</button></div>`).join('')}
     <button class="set blue" data-toast="En la app: nombre, cargo y servicio. Entra con nombre y PIN." ${dd}>${I('mas','s15')}Agregar persona</button></div>
-  <div class="gt">Salas del hospital</div><div class="grp">${SALAS.map((n,i)=>`<div class="set"><span class="k">${n}<small>${['Ortopedia (mañana y tarde)','Ortopedia (mañana) · colegiada (tarde)','Cirugía general (mañana) · colegiada (tarde)','Ginecología (mañana y tarde)','Colegiada (mañana y tarde)'][i]}</small></span><span class="v" style="font-size:13.5px">${OFRECE[i]?'Se ofrece':'No se ofrece'}</span><button class="switch" role="switch" aria-checked="${OFRECE[i]}" data-ofr="${i}" aria-label="${n} se ofrece" ${d}></button></div>`).join('')}</div>
-  <div class="gf">«Se ofrece»: los huecos que su servicio no llene pasan a la colegiada y el moderador los asigna. Apágalo para bloquear la sala.</div>
+  <div class="gt">Salas del hospital</div><div class="grp">${SALAS.map((n,i)=>{const o0=BASE[i][0]||'OFT',o1=BASE[i][1];const tx=i===5?'Oftalmología y Otorrino alternan (mañana) · colegiada (tarde)':`${o0==='col'?'Colegiada':sn(o0)} (mañana) · ${o1==='col'?'colegiada':sn(o1)} (tarde)`;return `<div class="set"><span class="k">${n}<small>${tx}</small></span><span class="v" style="font-size:13.5px">${OFRECE[i]?'Se ofrece':'No se ofrece'}</span><button class="switch" role="switch" aria-checked="${OFRECE[i]}" data-ofr="${i}" aria-label="${n} se ofrece" ${d}></button></div>`;}).join('')}</div>
+  <div class="gf">«Se ofrece»: los huecos que su servicio no llene salen como «Disponible» y cualquier servicio los pide en la carga preliminar. Apágalo y solo su servicio usa la sala.</div>
   <div class="gt">Turnos</div><div class="grp">${TUR.map(T=>`<div class="set"><span class="k">${T.n}</span><span class="v num">${T.r}</span></div>`).join('')}<div class="set"><span class="k">Jornada acumulada</span><span class="v">Desde las 08:00, con los mismos tramos</span></div></div>
-  <div class="gt">Reparto</div><div class="grp"><button class="set tap" data-toast="En la app: la semana tipo (sala × turno × día) y sus excepciones por fecha."><span class="k">Semana tipo y excepciones<small>2 excepciones en la semana del 14 de diciembre</small></span><span class="v">${I('cr','chev')}</span></button></div>
+  <div class="gt">Reparto</div><div class="grp"><button class="set tap" data-toast="En la app: la semana tipo (sala × turno × día) y sus excepciones por fecha."><span class="k">Semana tipo y excepciones<small>1 excepción en la semana del 14 de diciembre</small></span><span class="v">${I('cr','chev')}</span></button></div>
   </div>`;
 }
 
-/* ───── Hojas modales ───── */
-function modal(title,body,foot){
-  document.getElementById('capa').innerHTML=`<div class="velo" data-close="1"></div><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh-h"><button class="btn plain" data-close="1" style="justify-self:start">Cerrar</button><h2>${esc(title)}</h2><span></span></div><div class="sh-b">${body}</div>${foot?`<div class="ft">${foot}</div>`:''}</div>`;
+/* ───── Hojas ───── */
+function modal(title,body,foot,keep,wide){
+  const prev=document.querySelector('#capa .dcw'),sl=prev?prev.scrollLeft:0,sb=document.querySelector('#capa .modal .sh-b'),st=sb?sb.scrollTop:0;
+  document.getElementById('capa').innerHTML=`<div class="velo" data-close="1"></div><div class="modal ${keep?'noanim':''} ${wide?'wide':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh-h"><button class="btn plain" data-close="1" style="justify-self:start">Cerrar</button><h2>${esc(title)}</h2><span></span></div><div class="sh-b">${body}</div>${foot?`<div class="ft">${foot}</div>`:''}</div>`;
+  if(keep){const w=document.querySelector('#capa .dcw');if(w)w.scrollLeft=sl;const b=document.querySelector('#capa .modal .sh-b');if(b)b.scrollTop=st;}
 }
-const closeM=()=>document.getElementById('capa').innerHTML='';
+const closeM=()=>{document.getElementById('capa').innerHTML='';S.mv=null;S.enc=null;};
 function hojaCir(id){
-  const c=CS.find(x=>x.id===id),e=estado(c),cm=CM.filter(m=>m.c===id),t=turnoDe(c.a);
+  const c=byId(id),e=estado(c),cm=CM.filter(m=>m.c===id),t=turnoDe(c.a);
   const r=(k,v)=>`<div class="set"><span class="k">${k}</span><span class="v" style="text-align:right;white-space:normal">${v}</span></div>`;
-  modal(c.pac,`<div class="gt" style="margin-top:6px"><span class="ab" style="${scv(c.sv)}">${SV[c.sv].a}</span>${SV[c.sv].n} · ${e==='prop'?'Propuesta':e==='aut'?'Autorizada':'Sala propia'}${c.cp?' · cambio posterior':''}</div>
+  const sp=solDe(c);
+  let foot;
+  if(canMove(c))foot=`<button class="btn tint big" data-movera="${id}">${I('mover','s15')}Mover a…</button>`;
+  else if(S.mom==='cerrada'&&R().prog&&R().svc===c.sv)foot=sp?`<span class="muted" style="font-size:13px;flex:1;text-align:center;padding:8px 0">Solicitud enviada: espera la respuesta del moderador.</span>`:`<button class="btn tint big" data-solc="${id}">${I('bandeja','s15')}Solicitar cambio</button>`;
+  else foot=`<span class="muted" style="font-size:13px;flex:1;text-align:center;padding:8px 0">${!R().prog?'Solo consulta.':c.sv!==R().svc?`La mueven ${sn(c.sv)} o el moderador.`:'Mientras la junta no se cierre, solo el moderador la mueve.'}</span>`;
+  modal(c.pac,`<div class="gt" style="margin-top:6px"><span class="ab" style="${scv(c.sv,c.d)}">${SV[c.sv].a}</span>${SV[c.sv].n} · ${e==='prop'?'Propuesta':e==='aut'?'Autorizada':'Sala propia'}${c.cp?' · cambio posterior':''}</div>
   <div class="grp">${r('Paciente',esc(c.pac)+' · '+c.ed+' años')+r('NSS','<span class="num">'+c.nss+'</span>')+r('Diagnóstico',esc(c.dx))+r('Operación',esc(c.op))+r('Cirujano',esc(c.cir))}</div>
-  <div class="gt">Horario</div><div class="grp">${r('Día y turno',`${DIAS[c.d][0]} ${DIAS[c.d][2]} dic · ${TUR[t].n.toLowerCase()}`)+r('Sala',SALAS[c.s])+r('Hora',`${hm(c.a)} a ${hm(fin(c))} · ${dur(c.du)}`)}</div>
+  <div class="gt">Horario</div><div class="grp">${r('Día y turno',`${DIAS[c.d][0]} ${DIAS[c.d][2]} dic · ${TUR[t].n.toLowerCase()}`)+r('Sala',SALAS[c.s]+' · '+(owner(c.d,c.s,t)==='col'?'colegiada':'de '+sn(owner(c.d,c.s,t))))+r('Hora',`${hm(c.a)} a ${hm(fin(c))} · ${dur(c.du)}`)}${c.sv==='ORT'&&e!=='propia'?r('En la ficha del paciente',`«Propuesta» hasta el cierre; «Programado» al quedar autorizada ${PC}`):''}</div>
+  ${c.cp?`<div class="gt">Cambio posterior</div><div class="grp">${r('Motivo',esc(c.cp))}</div>`:''}
+  ${sp?`<div class="gt">Solicitud de cambio</div><div class="grp"><div class="set"><span class="k">${solDesc(sp)}<small>Motivo: ${esc(sp.mot)}</small></span></div></div>`:''}
   <div class="gt">Requiere</div><div class="grp">${r('Material',c.mat?esc(c.mat):'No')+r('Sangre',c.san?'Sí':'No')}</div>
-  <div class="gt">Compromisos</div><div class="grp">${cm.length?cm.map(m=>`<div class="set"><span class="k">${esc(m.t)}<small>${esc(per(m.q).n)} · para el ${dl(m.d)}</small></span><span class="chip ${m.e==='c'?'green':m.e==='n'?'red':'yellow'}">${m.e==='c'?'Cumplido':m.e==='n'?'No cumplido':'Pendiente'}</span></div>`).join(''):'<div class="set"><span class="k muted">Sin compromisos</span></div>'}</div>
-  <div class="gt">Historial</div><div class="grp">${c.h.map(x=>`<div class="set"><span class="k">${esc(x.t)}<small>${esc(x.q)} · ${esc(x.w)}</small></span></div>`).join('')}</div>`,
-  canMove(c)?`<button class="btn tint big" data-moverA="${id}">${I('mover','s15')}Mover a…</button>`:`<span class="muted" style="font-size:13px;flex:1;text-align:center;padding:8px 0">${S.role==='alm'?'Solo consulta.':c.sv!==R().svc?`La mueven ${SV[c.sv].n} o el moderador.`:'Solo el moderador puede moverla ahora.'}</span>`);
+  <div class="gt">Compromisos</div><div class="grp">${cm.length?cm.map(m=>`<div class="set"><span class="k">${esc(m.t)}<small>${esc(per(m.q).n)} · para el ${dl(m.d)}</small></span><span class="chip ${m.e==='p'?'yellow':estCls(m)}">${estTxt(m)}</span></div>`).join(''):'<div class="set"><span class="k muted">Sin compromisos</span></div>'}</div>
+  <div class="gt">Historial</div><div class="grp">${c.h.map(x=>`<div class="set"><span class="k">${esc(x.t)}<small>${esc(x.q)} · ${esc(x.w)}</small></span></div>`).join('')}</div>`,foot);
 }
-function hojaMover(id,dest){
-  const c=CS.find(x=>x.id===id),post=S.mom==='cerrada';
-  const ops=[];
-  for(let d=0;d<7;d++)for(let s=0;s<5;s++)for(let t=0;t<3;t++){
-    if(!canAddAt(d,s,t,c.sv).ok)continue;
-    const a=primerLibre(d,s,t,c.du,c.id);if(a==null||(d===c.d&&s===c.s&&a===c.a))continue;
-    ops.push([d,s,a]);
+const MOTQ=['Acuerdo con el servicio','Falta de cama de terapia','No llegó el material','Cambio de anestesiólogo'];
+const MOTS=['Paciente aún no apto','Falta material','Cambio de cirujano','Petición del paciente'];
+function abrirMover(id,mode){const c=byId(id);S.mv={id,mode:mode||'mv',tipo:'mover',d:c.d,t:turnoDe(c.a),sel:null,mot:''};pintarMover(false);}
+function necesitaMot(c,dest){
+  if(S.mom!=='cerrada'||!isMod())return false;
+  if(!dest)return estado(c)!=='propia';
+  return estado(c)!=='propia'||owner(dest.d,dest.s,turnoDe(dest.a))!==c.sv;
+}
+function pintarMover(keep){
+  const M=S.mv,c=byId(M.id),sol=M.mode==='sol';
+  const allow=(s)=>{if(isMod()&&!sol)return {ok:true};return canAddAt(M.d,s,M.t,c.sv);};
+  let st='',foot='';
+  const dest=M.sel?{d:M.d,s:M.sel.s,a:M.sel.a}:null;
+  const motReq=sol||necesitaMot(c,dest);
+  const motOk=!motReq||M.mot.trim();
+  let body=`<div class="gf" style="margin:6px 4px 4px"><b style="color:var(--label)">${esc(c.pac)}</b> · ${esc(c.op)} · ${dur(c.du)}. Ahora: ${DIAS[c.d][0]} ${DIAS[c.d][2]}, ${SALAS[c.s]}, ${hm(c.a)}–${hm(fin(c))}.</div>`;
+  if(sol)body+=`<div class="tabs" role="group" style="margin:10px 0 6px"><button aria-pressed="${M.tipo==='mover'}" data-mvtipo="mover">Mover</button><button aria-pressed="${M.tipo==='cancelar'}" data-mvtipo="cancelar">Cancelar</button></div>`;
+  if(M.tipo==='mover'){
+    body+=`<div class="mini-days" role="group" aria-label="Día">${DIAS.map((x,i)=>`<button aria-pressed="${M.d===i}" data-mvd="${i}">${x[1]} ${x[2]}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Turno">${TUR.map((x,i)=>`<button aria-pressed="${M.t===i}" data-mvt="${i}">${x.n}</button>`).join('')}</div>
+    ${dayCols(M.d,M.t,{du:c.du,ex:c.id,cur:(c.d===M.d&&turnoDe(c.a)===M.t)?c.id:null,sel:M.sel,sug:1,act:'mv',allow,lbl:'Aquí'})}`;
+    if(!M.sel)st=`<div class="banner gray">${I('info')}<div class="tx"><b>Toca el lugar en el tablero.</b><small>En verde, los huecos donde cabe sin encimarse. ${isMod()&&!sol?'Puedes elegir cualquier otro lugar, aunque esté ocupado.':'Puedes elegir otro lugar libre.'}</small></div></div>`;
+    else{
+      const p=allow(M.sel.s),rv=revisar(M.d,M.sel.s,M.sel.a,c.du,c.id);
+      const lug=`${DIAS[M.d][0]} ${DIAS[M.d][2]} · ${SALAS[M.sel.s]} · ${hm(M.sel.a)}–${hm(M.sel.a+c.du)}`;
+      if(!p.ok)st=`<div class="banner gray">${I('candado')}<div class="tx"><b>No disponible.</b><small>${p.w}</small></div></div>`;
+      else if(rv.block){const y=rv.block;
+        if(isMod()&&!sol){st=`<div class="banner orange">${I('warn')}<div class="tx"><b>Cae sobre ${esc(y.pac)} (${SV[y.sv].a}, ${hm(y.a)}–${hm(fin(y))}).</b><small>Elige cómo acomodarlas; al terminar nada queda encimado.</small></div></div>`;
+          foot=`<button class="btn tint big" data-encx="inter" data-needmot="${motReq?1:''}" ${motOk?'':'disabled'}>Intercambiar las dos</button><button class="btn solid big" data-encx="recor" data-needmot="${motReq?1:''}" ${motOk?'':'disabled'}>Recorrer las siguientes</button>`;
+          S.enc={id:c.id,yId:y.id,d:M.d,s:M.sel.s,a:M.sel.a};}
+        else st=`<div class="banner red">${I('x')}<div class="tx"><b>Se encima con ${esc(y.pac)}.</b><small>Ocupa de ${hm(y.a)} a ${hm(fin(y))}. Elige otro lugar.</small></div></div>`;
+      }else{
+        st=`<div class="banner green">${I('check')}<div class="tx"><b>${lug}</b><small>${p.dir?'Sala propia: queda directo.':sol?'Se envía como solicitud al moderador.':S.mom==='cerrada'?'Queda autorizada y marcada «cambio posterior».':'Libre: se mueve en una sola operación.'}</small></div></div>`+rv.av.map(a=>`<div class="banner orange">${I('warn')}<div class="tx"><b>Aviso, no bloquea</b><small>${a}</small></div></div>`).join('');
+        foot=`<button class="btn solid big" data-${sol?'solenv':'mvgo'}="1" data-needmot="${motReq?1:''}" ${motOk?'':'disabled'}>${sol?'Enviar solicitud':'Mover aquí'}</button>`;
+      }
+    }
+  }else{
+    st=`<div class="banner orange">${I('warn')}<div class="tx"><b>Se pedirá cancelar esta cirugía.</b><small>Si el moderador aprueba, sale del tablero y queda en el anexo del acta.</small></div></div>`;
+    foot=`<button class="btn solid big" data-solenv="1" data-needmot="1" ${motOk?'':'disabled'}>Enviar solicitud</button>`;
   }
-  const list=dest?[dest]:ops.slice(0,8);
-  modal('Mover a…',`<div class="gf" style="margin:6px 4px 10px">${esc(c.pac)} · ${esc(c.op)} · ${dur(c.du)}. Ahora: ${DIAS[c.d][0]} ${DIAS[c.d][2]}, ${SALAS[c.s]}, ${hm(c.a)}. Se mueve en una sola operación: queda en el lugar nuevo o se queda donde estaba.</div>
-  ${post?`<div class="gt">Motivo (obligatorio después del cierre)</div><div class="grp"><label class="set"><span class="k">Motivo</span><input class="f" id="m-mot" placeholder="Por ejemplo, falta de cama de terapia"></label></div><div class="quick" style="margin:8px 4px">${['Falta de cama de terapia','No llegó el material','Acuerdo con el servicio'].map(q=>`<button data-mq="${q}">${q}</button>`).join('')}</div>`:''}
-  <div class="gt">${dest?'Lugar elegido':'Huecos propuestos'}</div><div class="grp">${list.length?list.map(([d,s,a])=>{const rv=revisar(d,s,a,c.du,c.id);return `<button class="set tap" data-mv="${id},${d},${s},${a}" ${rv.block?'disabled':''}><span class="k"><b style="font-weight:600">${DIAS[d][0]} ${DIAS[d][2]} · ${SALAS[s]} · ${hm(a)}–${hm(a+c.du)}</b><small>${rv.block?'Se encima con '+esc(rv.block.pac):ownLabel(owner(d,s,turnoDe(a))).t+(rv.av.length?' · aviso: '+rv.av[0]:'')}</small></span><span class="v">${I('cr','chev')}</span></button>`;}).join(''):'<div class="set"><span class="k muted">No hay huecos donde quepa.</span></div>'}</div>`);
+  body+=`<div style="margin-top:10px">${st}</div>`;
+  if(motReq)body+=`<div class="gt">${sol?'Motivo de la solicitud':'Motivo del cambio posterior'} (obligatorio)</div><div class="grp"><label class="set"><span class="k">Motivo</span><input class="f" id="m-mot" value="${esc(M.mot)}" placeholder="Escribe o elige uno"></label></div><div class="quick" style="margin:8px 4px">${(sol?MOTS:MOTQ).map(q=>`<button data-mq="${q}">${q}</button>`).join('')}</div>`;
+  if(!foot)foot=`<button class="btn gray big" data-close="1">Cancelar</button>`;
+  modal(sol?'Solicitar cambio':'Mover a…',body,foot,keep,true);
 }
-function aplicarMover(id,d,s,a){
-  const c=CS.find(x=>x.id===id),post=S.mom==='cerrada';
-  let mot='';
-  if(post){const el=document.getElementById('m-mot');mot=el?el.value.trim():'';if(!mot){toast('Escribe el motivo del cambio posterior.','warn');el&&el.focus();return;}}
-  const rv=revisar(d,s,a,c.du,c.id);if(rv.block){toast('Ese horario se acaba de ocupar.','x');return;}
-  const de=`${DIAS[c.d][1]} ${DIAS[c.d][2]} · ${SALAS[c.s]} · ${hm(c.a)}`;
-  c.d=d;c.s=s;c.a=a;if(post)c.cp=mot;
-  c.h.push({q:me().n,w:'ahora',t:`La movió de ${de} a ${DIAS[d][1]} ${DIAS[d][2]} · ${SALAS[s]} · ${hm(a)}${post?' · motivo: '+mot:''}`});
-  S.day=d;closeM();render();toast(`Movida a ${DIAS[d][0]} ${DIAS[d][2]}, ${SALAS[s]}, ${hm(a)}${post?' · cambio posterior':''}`);
+function hojaEncima(id,yId,d,s,a){
+  const c=byId(id),y=byId(yId);S.enc={id,yId,d,s,a};
+  const pi=planInter(id,yId),pr=planRec(id,d,s,a);
+  const motReq=necesitaMot(c,{d,s,a});
+  const nI=pi.length-2,nR=pr.length-1;
+  const nr=pr.find(x=>x.id===yId);
+  modal('Ese horario está ocupado',`<div class="gf" style="margin:6px 4px 10px"><b style="color:var(--label)">${esc(c.pac)}</b> (${SV[c.sv].a}, ${dur(c.du)}) cae sobre <b style="color:var(--label)">${esc(y.pac)}</b> (${SV[y.sv].a}), ${SALAS[y.s]} ${hm(y.a)}–${hm(fin(y))}. Elige cómo acomodarlas: al terminar nada queda encimado.</div>
+  <div class="grp optl">
+    <button class="set tap" data-encx="inter" data-needmot="${motReq?1:''}"><b>Intercambiar las dos</b><small>${esc(c.pac.split(' ')[0])} pasa a ${SALAS[y.s]} ${hm(y.a)}; ${esc(y.pac.split(' ')[0])} pasa a ${DIAS[c.d][1]} ${DIAS[c.d][2]}, ${SALAS[c.s]} ${hm(c.a)}${nI>0?`; se recorren ${nI} más para que nada se encime`:''}.</small></button>
+    <button class="set tap" data-encx="recor" data-needmot="${motReq?1:''}"><b>Recorrer las siguientes</b><small>${esc(c.pac.split(' ')[0])} entra a las ${hm(a)}; ${nR} cirugía${nR===1?'':'s'} se recorre${nR===1?'':'n'}${nr?` (${esc(y.pac.split(' ')[0])} a las ${hm(nr.a)})`:''}, con ${S.prep} min de preparación entre cada una.</small></button>
+  </div>
+  ${motReq?`<div class="gt">Motivo del cambio posterior (obligatorio)</div><div class="grp"><label class="set"><span class="k">Motivo</span><input class="f" id="m-mot" placeholder="Escribe o elige uno"></label></div><div class="quick" style="margin:8px 4px">${MOTQ.map(q=>`<button data-mq="${q}">${q}</button>`).join('')}</div>`:''}`,
+  `<button class="btn gray big" data-close="1">Cancelar</button>`);
 }
+/* Planes: devuelven las cirugías que cambian de lugar; nunca dejan encimadas */
+function posMap(){return new Map(vivas().map(c=>[c.id,{d:c.d,s:c.s,a:c.a,du:c.du}]));}
+function normal(P,d,s,pri){
+  const L=[...P].filter(([,p])=>p.d===d&&p.s===s).sort((x,y)=>x[1].a-y[1].a||(x[0]===pri?-1:y[0]===pri?1:0));
+  let end=-1;
+  L.forEach(([,p])=>{if(end>=0&&p.a<end)p.a=r5(end+S.prep);end=p.a+p.du;});
+}
+function diffP(P){const out=[];P.forEach((p,id)=>{const c=byId(id);if(c.d!==p.d||c.s!==p.s||c.a!==p.a)out.push({id,d:p.d,s:p.s,a:p.a});});return out;}
+function planRec(id,d,s,a){const P=posMap(),p=P.get(id);p.d=d;p.s=s;p.a=a;normal(P,d,s,id);const o=diffP(P);o.sort((x,y)=>x.id===id?-1:y.id===id?1:0);return o;}
+function planInter(id,yId){
+  const P=posMap(),p=P.get(id),q=P.get(yId),o={d:p.d,s:p.s,a:p.a};
+  p.d=q.d;p.s=q.s;p.a=q.a;q.d=o.d;q.s=o.s;q.a=o.a;
+  normal(P,p.d,p.s,id);if(q.d!==p.d||q.s!==p.s)normal(P,q.d,q.s,yId);
+  const out=diffP(P);out.sort((x,y)=>x.id===id?-1:y.id===id?1:x.id===yId?-1:y.id===yId?1:0);return out;
+}
+const ahora=()=>'jue 10 dic '+(S.mom==='cerrada'?'17:20':'12:40');
+function aplicar(ch,mot,quien){
+  const post=S.mom==='cerrada';
+  ch.forEach((x,i)=>{const c=byId(x.id),de=lugar(c);c.d=x.d;c.s=x.s;c.a=x.a;
+    c.h.push({q:me().n,w:'ahora',t:`${i===0?'La movió':'Se acomodó'} de ${de} a ${lugar(c)}${mot?' · motivo: '+mot:''}`});
+    if(post&&mot){c.cp=mot;ANX.push({w:ahora(),c:c.id,tx:`Movida de ${de} a ${lugar(c)}`,mot,sol:quien||'Directo del moderador',ap:me().n});}
+  });
+  const f=byId(ch[0].id);S.day=f.d;closeM();render();
+  const bad=encimadas().length;
+  toast(`${f.pac.split(' ')[0]} ${f.pac.split(' ')[1]}: ${DIAS[f.d][0]} ${DIAS[f.d][2]}, ${SALAS[f.s]}, ${hm(f.a)}${ch.length>1?` · se acomodaron ${ch.length-1} más`:''}${post&&mot?' · cambio posterior':''}${bad?'':'. Nada quedó encimado.'}`);
+}
+function leerMot(){const el=document.getElementById('m-mot');return el?el.value.trim():'';}
 function hojaCerrar(){
-  const col=CS.filter(c=>isCol(owner(c.d,c.s,turnoDe(c.a))));
+  const col=vivas().filter(c=>estado(c)==='prop');
   const by={};col.forEach(c=>by[c.sv]=(by[c.sv]||0)+1);
-  const pres=PER.filter(p=>p.pres),aus=PER.filter(p=>!p.pres),act=CM.filter(m=>m.ci==='act');
-  modal('Cerrar colegiada',`<div class="q" style="font-size:20px;font-weight:700;text-align:center;margin:8px 0 4px">Quedan autorizadas ${col.length} cirugías</div><div class="gf" style="text-align:center;margin:0 0 6px">Semana del 14 al 20 de diciembre. Después del cierre, cada cambio pide motivo.</div>
-  <div class="gt">Cirugías que quedan autorizadas</div><div class="grp">${Object.entries(by).map(([k,n])=>`<div class="set"><span class="ab" style="${scv(k)}">${SV[k].a}</span><span class="k">${SV[k].n}</span><span class="v num">${n}</span></div>`).join('')}</div>
+  const pres=PER.filter(p=>p.pres),aus=PER.filter(p=>!p.pres),act=CM.filter(m=>m.ci==='act'),rp=CM.filter(m=>m.ci==='ant'&&m.e==='p').length;
+  modal('Cerrar colegiada',`<div style="font-size:20px;font-weight:700;text-align:center;margin:8px 0 4px">Quedan autorizadas ${col.length} cirugías</div><div class="gf" style="text-align:center;margin:0 0 6px">Semana del 14 al 20 de diciembre. Después del cierre, los cambios en salas colegiadas se solicitan y llevan motivo.</div>
+  ${rp?`<div class="banner orange">${I('warn')}<div class="tx"><b>Faltan ${rp} compromisos de la sesión pasada por revisar.</b><small>En el acta quedarán como «sin revisar».</small></div></div>`:''}
+  <div class="gt">Cirugías que quedan autorizadas</div><div class="grp">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="set"><span class="ab" style="${scv(k)}">${SV[k].a}</span><span class="k">${SV[k].n}</span><span class="v num">${n}</span></div>`).join('')}</div>
   <div class="gt">Compromisos</div><div class="grp"><div class="set"><span class="k">Anotados en esta junta</span><span class="v num">${act.length}</span></div><div class="set"><span class="k">Cirugías con compromiso pendiente</span><span class="v num">${new Set(act.filter(m=>m.c).map(m=>m.c)).size}</span></div></div>
   <div class="gt">Asistentes (${pres.length})</div><div class="grp"><div class="set"><span class="k" style="font-size:14px">${pres.map(p=>esc(p.n)).join(', ')}</span></div>${aus.length?`<div class="set"><span class="k"><small>No marcados presentes: ${aus.map(p=>esc(p.n)).join(', ')}</small></span></div>`:''}</div>`,
   `<button class="btn gray big" data-close="1">Cancelar</button><button class="btn solid big" id="cerrar-ok">Cerrar y autorizar</button>`);
 }
+function sembrarCierre(){
+  S.snap=JSON.stringify(CS);ANX=[];
+  const m=byPac('Brenda Couoh Tec');
+  if(m){const de=lugar(m);m.s=4;m.a=870;m.cp='Acuerdo con Anestesiología: sin anestesiólogo en la mañana';m.h.push({q:'Dr. Julio César Chan Medina',w:'jue 10 dic 16:05',t:`La movió de ${de} a ${lugar(m)} · motivo: ${m.cp}`});
+    ANX.push({w:'jue 10 dic 16:05',c:m.id,tx:`Movida de ${de} a ${lugar(m)}`,mot:m.cp,sol:'Directo del moderador',ap:'Dr. Julio César Chan Medina'});}
+  SOL=[
+    {id:1,q:'euan',c:byPac('Patricia Dzul Can').id,tipo:'mover',d:3,s:1,a:840,mot:'Falta la valoración de Cardiología; estará lista el miércoles',w:'vie 11 dic 09:10',e:'p'},
+    {id:2,q:'ku',c:byPac('Wilberth Caamal Ku').id,tipo:'cancelar',mot:'Paciente con infección urinaria activa',w:'vie 11 dic 10:32',e:'p'},
+    {id:3,q:'chi',tipo:'agregar',n:{d:2,s:6,a:840,du:90,sv:'CPED',pac:'Mateo Ek Pool',ed:6,dx:'Hernia umbilical sintomática',op:'Plastía umbilical',cir:'Dra. Noemí Chi Arjona',mat:'',san:0,nss:'4390217765'},mot:'Paciente referido con hernia umbilical que duele',w:'vie 11 dic 11:48',e:'p'}
+  ];
+}
+function aprobar(id){
+  const q=SOL.find(x=>x.id===id),quien=per(q.q).n;
+  if(q.tipo==='mover'){const c=byId(q.c),rv=revisar(q.d,q.s,q.a,c.du,c.id);if(rv.block){toast('Ese lugar ya se ocupó. Recházala con «Sin hueco» o muévela tú.','warn');return;}
+    const de=lugar(c);c.d=q.d;c.s=q.s;c.a=q.a;c.cp=q.mot;c.h.push({q:me().n,w:'ahora',t:`Aprobó mover de ${de} a ${lugar(c)} (lo pidió ${quien})`});ANX.push({w:ahora(),c:c.id,tx:`Movida de ${de} a ${lugar(c)}`,mot:q.mot,sol:quien,ap:me().n});}
+  else if(q.tipo==='cancelar'){const c=byId(q.c);c.x=1;c.cp=q.mot;ANX.push({w:ahora(),c:c.id,tx:`Cancelada (estaba en ${lugar(c)})`,mot:q.mot,sol:quien,ap:me().n});}
+  else{const n=q.n,rv=revisar(n.d,n.s,n.a,n.du);if(rv.block){toast('Ese hueco ya se ocupó. Recházala con «Sin hueco».','warn');return;}
+    const c=Object.assign({id:++nid,x:0,cp:q.mot,h:[{q:quien,w:q.w,t:'La pidió después del cierre'},{q:me().n,w:'ahora',t:'Aprobó agregarla'}]},n);CS.push(c);ANX.push({w:ahora(),c:c.id,tx:`Agregada en ${lugar(c)}`,mot:q.mot,sol:quien,ap:me().n});}
+  q.e='a';render();toast(`Aprobada. Se avisó a ${sn(q.n?q.n.sv:byId(q.c).sv)} y a los servicios de la sala.`);
+}
 
 /* ───── Aviso ───── */
-let tt;function toast(m,ic='check'){document.querySelectorAll('.toast').forEach(x=>x.remove());const el=document.createElement('div');el.className='toast';el.setAttribute('role','status');el.innerHTML=I(ic)+`<span>${esc(m)}</span>`;if(ic!=='check')el.querySelector('.ic').style.color='var(--orange)';document.body.appendChild(el);clearTimeout(tt);tt=setTimeout(()=>el.remove(),3200);}
+let tt;function toast(m,ic='check'){document.querySelectorAll('.toast').forEach(x=>x.remove());const el=document.createElement('div');el.className='toast';el.setAttribute('role','status');el.innerHTML=I(ic)+`<span>${esc(m)}</span>`;if(ic!=='check')el.querySelector('.ic').style.color='var(--orange)';document.body.appendChild(el);clearTimeout(tt);tt=setTimeout(()=>el.remove(),3600);}
 
 /* ───── Render ───── */
 const V={tab:vTablero,ag:vAgregar,mod:vModerador,cm:vCompromisos,acta:vActa,cfg:vConfig};
-function render(){bar();document.getElementById('app').innerHTML=V[S.scr]();}
+function render(){COLD={};bar();document.getElementById('app').innerHTML=V[S.scr]();}
 function ejemplo(k){
   const A=S.ag;A.err='';A.race=k==='race';
-  if(S.role==='ort'){A.pick=A.pick<0?0:A.pick;A.du=LISTOS[A.pick].du;}
-  else A.du=120;
+  if(A.svc==='ORT'&&isMod()){A.pick=Math.max(0,A.pick);A.du=LISTOS[A.pick]?LISTOS[A.pick].du:120;}else A.du=120;
   A.d=1;A.s=4;
-  if(isMod()&&A.svc==='ORT'){A.du=LISTOS[Math.max(0,A.pick)].du;}
-  const map={libre:primerLibre(1,4,0,A.du),encima:am('10:30'),aseo:am('11:15'),turno:am('12:15'),race:primerLibre(1,4,0,A.du)};
+  const map={libre:primerLibre(1,4,0,A.du),encima:am('10:30'),aseo:am('11:15'),turno:am('12:15'),race:0};
   A.a=map[k]??am('11:45');
-  if(k==='race'){A.d=2;A.s=4;A.a=primerLibre(2,4,1,A.du)??840;}
-  if(k==='race')toast('Toca «Agregar»: otra persona toma el mismo horario al mismo tiempo.','info');
+  if(k==='race'){A.d=2;A.s=4;A.a=primerLibre(2,4,1,A.du)??840;toast('Toca «Agregar»: otra persona toma el mismo horario al mismo tiempo.','info');}
 }
 function agregar(){
-  const A=S.ag,censo=A.svc==='ORT',src=censo?LISTOS[A.pick]:A;
+  const A=S.ag,listos=A.svc==='ORT'&&isMod(),src=listos?LISTOS[A.pick]:A;
   if(A.race){
-    CS.push({id:CS.length+100,d:A.d,s:A.s,a:A.a,du:60,sv:'URO',pac:'Ignacio Chim Poot',ed:58,dx:'Litiasis vesical',op:'Cistolitotomía',cir:'Dr. Raúl Kú Herrera',mat:'',san:0,nss:'4376501298',cp:'',h:[{q:'Dr. Raúl Kú Herrera',w:'ahora',t:'La cargó'}]});
+    CS.push({id:++nid,d:A.d,s:A.s,a:A.a,du:60,sv:'URO',pac:'Ignacio Chim Poot',ed:58,dx:'Litiasis vesical',op:'Cistolitotomía',cir:'Dr. Raúl Kú Herrera',mat:'',san:0,x:0,nss:'4376501298',cp:'',h:[{q:'Dr. Raúl Kú Herrera',w:'ahora',t:'La cargó'}]});
     A.race=false;A.err=`El Dr. Raúl Kú Herrera (Urología) cargó una cirugía de ${hm(A.a)} a ${hm(A.a+60)} en ${SALAS[A.s]} un instante antes.`;
     A.a=primerLibre(A.d,A.s,turnoDe(A.a),A.du)??A.a;render();return;
   }
-  const t=turnoDe(A.a),perm=canAddAt(A.d,A.s,t,A.svc);
-  const c={id:CS.length+200,d:A.d,s:A.s,a:A.a,du:A.du,sv:A.svc,pac:src.pac,ed:src.ed,dx:src.dx,op:src.op,cir:src.cir,mat:censo?src.mat:(A.mat?(A.matq||'Sí'):''),san:censo?src.san:(A.san?1:0),nss:src.nss,cp:S.mom==='cerrada'?A.motivo:'',h:[{q:me().n,w:'ahora',t:'La cargó'}]};
-  CS.push(c);if(censo)LISTOS.splice(A.pick,1),A.pick=-1;
-  S.day=A.d;S.scr='tab';A.err='';render();
-  toast(`${c.pac} quedó ${perm.dir?'programada en sala propia':S.mom==='cerrada'?'autorizada como cambio posterior':'como propuesta'}: ${DIAS[c.d][0]} ${DIAS[c.d][2]}, ${SALAS[c.s]}, ${hm(c.a)}.`);
+  const t=turnoDe(A.a),perm=canAddAt(A.d,A.s,t,A.svc),post=S.mom==='cerrada'&&!perm.dir;
+  const n={d:A.d,s:A.s,a:A.a,du:A.du,sv:A.svc,pac:src.pac,ed:src.ed,dx:src.dx,op:src.op,cir:src.cir,mat:listos?src.mat:(A.mat?(A.matq||'Sí'):''),san:listos?src.san:(A.san?1:0),nss:src.nss};
+  if(perm.sol){SOL.push({id:SOL.length+1,q:R().p,tipo:'agregar',n,mot:A.motivo.trim(),w:'ahora',e:'p'});A.motivo='';S.scr='tab';S.day=A.d;render();toast('Solicitud enviada al moderador. Te avisamos cuando la apruebe o la rechace.');return;}
+  const c=Object.assign({id:++nid,x:0,cp:post?A.motivo.trim():'',h:[{q:me().n,w:'ahora',t:'La cargó'}]},n);
+  CS.push(c);if(post)ANX.push({w:ahora(),c:c.id,tx:`Agregada en ${lugar(c)}`,mot:c.cp,sol:'Directo del moderador',ap:me().n});
+  if(listos){LISTOS.splice(A.pick,1);A.pick=LISTOS.length?0:-1;if(LISTOS.length)A.du=LISTOS[0].du;}
+  A.motivo='';S.day=A.d;S.scr='tab';A.err='';render();
+  toast(`${c.pac} quedó ${perm.dir?'programada en sala propia':post?'autorizada como cambio posterior':'como propuesta'}: ${DIAS[c.d][0]} ${DIAS[c.d][2]}, ${SALAS[c.s]}, ${hm(c.a)}.`);
+}
+function cambiarMom(k){
+  const prev=S.mom;
+  if(prev==='cerrada'&&k!=='cerrada'&&S.snap){CS=JSON.parse(S.snap);S.snap=null;SOL=[];ANX=[];}
+  S.mom=k;
+  if(k==='cerrada'&&prev!=='cerrada'){S.cerradaA=S.cerradaA||'13:42';sembrarCierre();S.tab='sol';}
+  if(k==='sesion'&&!S.revOk)S.tab='rev';
+  if(k==='carga')S.tab='asis';
+}
+function rolDefaults(){
+  const A=S.ag;A.err='';
+  if(S.role==='gin')Object.assign(A,{svc:'GIN',cir:'Dra. Mariana Euán Solís',d:1,s:4,du:120,a:am('11:45')});
+  if(S.role==='mod_ort'){A.svc='ORT';A.pick=LISTOS.length?0:-1;A.du=LISTOS[0]?LISTOS[0].du:120;A.d=1;A.s=1;A.a=am('10:15');}
+  if(S.role==='mod_qx')Object.assign(A,{svc:'GIN',cir:'Dra. Mariana Euán Solís',d:1,s:4,du:120,a:am('11:45')});
+}
+function dcbClick(e,dcb){
+  const s=+dcb.dataset.dcb,k=+dcb.dataset.k,T0=+dcb.dataset.t0,T1=+dcb.dataset.t1;
+  const blk=e.target.closest('[data-bk]');
+  let a,over=null;
+  if(blk&&(!S.mv||+blk.dataset.bk!==S.mv.id)){const c=byId(+blk.dataset.bk);a=c.a;over=c.id;}
+  else{const y=e.clientY-dcb.getBoundingClientRect().top;a=T0+Math.floor(y/k/15)*15;a=Math.max(T0,Math.min(a,T1-15));}
+  const w=dcb.closest('[data-dcw]').dataset.dcw;
+  if(w==='ag'){const A=S.ag;A.s=s;A.a=a;A.err='';const sl=dcb.closest('.dcw').scrollLeft;render();const nw=document.querySelector('[data-dcw="ag"]');if(nw)nw.scrollLeft=sl;return;}
+  if(S.mv){S.mv.sel={s,a,over};pintarMover(true);}
 }
 
 document.addEventListener('click',e=>{
+  if(Date.now()-noClick<300){e.preventDefault();e.stopPropagation();return;}
+  const dcb=e.target.closest('[data-dcb]');if(dcb){dcbClick(e,dcb);return;}
   const b=e.target.closest('button,[data-close]');if(!b)return;const D=b.dataset;
   if(D.close){closeM();return;}
   if(D.scr){S.scr=D.scr;render();scrollTo(0,0);return;}
-  if(D.mom){S.mom=D.mom;if(D.mom==='cerrada'&&!S.cerradaA){S.cerradaA='13:42';const x=byPac('Adolfo Ciau Tamayo');if(x&&!x.cp){x.cp='Sin cama de terapia el martes';}}if(D.mom!=='cerrada'){CS.forEach(c=>c.cp='');}render();return;}
+  if(D.mom){cambiarMom(D.mom);render();return;}
   if('th' in D){const r=document.documentElement;if(D.th)r.dataset.theme=D.th;else delete r.dataset.theme;try{localStorage.setItem('colegiada-tema',D.th);}catch(err){}render();return;}
   if(D.go){S.scr=D.go;render();scrollTo(0,0);return;}
   if(D.day){S.day=+D.day;render();return;}
   if(b.id==='fmine'){S.fMine=!S.fMine;render();return;}
+  if(b.id==='fres'){S.fRes=!S.fRes;render();return;}
   if(D.cir){hojaCir(+D.cir);return;}
-  if(D.movera){hojaMover(+D.movera);return;}
-  if(D.mv){const [id,d,s,a]=D.mv.split(',').map(Number);aplicarMover(id,d,s,a);return;}
-  if(D.mq){const el=document.getElementById('m-mot');if(el)el.value=D.mq;return;}
+  if(D.movera){abrirMover(+D.movera,'mv');return;}
+  if(D.solc){abrirMover(+D.solc,'sol');return;}
+  if(D.mvd){S.mv.d=+D.mvd;S.mv.sel=null;pintarMover(true);return;}
+  if(D.mvt){S.mv.t=+D.mvt;S.mv.sel=null;pintarMover(true);return;}
+  if(D.mvtipo){S.mv.tipo=D.mvtipo;pintarMover(true);return;}
+  if(D.mvgo){const M=S.mv,c=byId(M.id);const dest={id:c.id,d:M.d,s:M.sel.s,a:M.sel.a};const mot=leerMot();if(D.needmot&&!mot){toast('Escribe el motivo.','warn');return;}aplicar([dest],mot);return;}
+  if(D.solenv){const M=S.mv,mot=leerMot();if(!mot){toast('Escribe el motivo de la solicitud.','warn');return;}
+    SOL.push(Object.assign({id:SOL.length+1,q:R().p,c:M.id,tipo:M.tipo,mot,w:'ahora',e:'p'},M.tipo==='mover'?{d:M.d,s:M.sel.s,a:M.sel.a}:{}));closeM();render();toast('Solicitud enviada al moderador. Te avisamos cuando la apruebe o la rechace.');return;}
+  if(D.encx){const E=S.enc;if(!E)return;const mot=leerMot();if(D.needmot&&!mot){toast('Escribe el motivo del cambio posterior.','warn');document.getElementById('m-mot')?.focus();return;}
+    const plan=D.encx==='inter'?planInter(E.id,E.yId):planRec(E.id,E.d,E.s,E.a);aplicar(plan,mot);return;}
+  if(D.mq){const el=document.getElementById('m-mot');if(el){el.value=D.mq;if(S.mv)S.mv.mot=D.mq;document.querySelectorAll('[data-needmot="1"]').forEach(x=>x.disabled=false);}return;}
   if(D.hueco){const [d,s,t,a]=D.hueco.split(',').map(Number);const A=S.ag;A.d=d;A.s=s;A.err='';
-    const o=owner(d,s,t);if(isMod())A.svc=isCol(o)?(A.svc||'GIN'):o;A.a=primerLibre(d,s,t,A.du)??a;S.scr='ag';render();scrollTo(0,0);return;}
+    const o=owner(d,s,t);if(isMod())A.svc=isSvc(o)?o:(A.svc||'GIN');if(A.svc==='ORT'&&isMod()&&LISTOS[A.pick])A.du=LISTOS[A.pick].du;else if(A.svc!=='ORT')A.cir=(CIR[A.svc]||[''])[0];
+    A.a=primerLibre(d,s,t,A.du)??a;S.scr='ag';render();scrollTo(0,0);return;}
   if(D.ej){ejemplo(D.ej);render();return;}
   if(D.pick){const A=S.ag;A.pick=+D.pick;A.du=LISTOS[A.pick].du;A.err='';render();return;}
   if(D.tur){const A=S.ag;A.a=primerLibre(A.d,A.s,+D.tur,A.du)??TUR[+D.tur].a;A.err='';render();return;}
@@ -980,27 +1424,39 @@ document.addEventListener('click',e=>{
   if(b.id==='a-race'){S.ag.race=!S.ag.race;render();return;}
   if(b.id==='a-ok'){agregar();return;}
   if(D.tab){S.tab=D.tab;render();return;}
+  if(D.rev){const [id,k]=D.rev.split(',');const m=CM.find(x=>x.id===+id);m.e=m.e===k?'p':k;render();return;}
+  if(b.id==='rev-ok'){S.revOk=true;S.tab='asis';render();toast('Revisión anotada. Queda en el acta.');return;}
+  if(D.gorev){S.scr='mod';S.tab='rev';render();scrollTo(0,0);return;}
   if(D.pres){const p=per(D.pres);p.pres=p.pres?0:1;render();return;}
   if(D.qk){S.nc.t=D.qk+': ';render();const el=document.getElementById('nc-t');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}return;}
   if(b.id==='nc-ok'){const N=S.nc;if(!N.t.trim()){toast('Escribe a qué se compromete.','warn');return;}
     CM.push({id:CM.length+1,q:N.q,t:N.t.trim().replace(/:\s*$/,''),d:+N.d,c:N.c?+N.c:null,e:'p',ci:'act'});N.t='';N.c='';render();toast('Compromiso anotado.');return;}
-  if(b.id==='cerrar'){hojaCerrar();return;}
-  if(b.id==='cerrar-ok'){S.mom='cerrada';S.cerradaA='13:42';closeM();render();toast('Colegiada cerrada. Las cirugías quedaron autorizadas y el acta está lista.');return;}
-  if(D.adelantar){S.mom='sesion';render();toast('La junta empezó. Solo el moderador mueve.');return;}
+  if(b.id==='ns-open'){S.ns.open=true;render();return;}
+  if(b.id==='ns-no'){S.ns.open=false;render();return;}
+  if(D.nsc){S.ns.causa=D.nsc;render();return;}
+  if(b.id==='ns-ok'){const F=S.ns;if(!F.p.trim()||!F.op.trim()){toast('Escribe el paciente y la operación.','warn');return;}
+    SUSP.push({p:F.p.trim(),sv:F.sv,op:F.op.trim(),f:'semana pasada',causa:F.causa,paso:'Anotada por el moderador',m:1});Object.assign(F,{open:false,p:'',op:''});render();toast('Suspendida anotada. Queda en el acta.');return;}
+  if(D.apr){aprobar(+D.apr);return;}
+  if(D.rech){const [id,r]=D.rech.split('|');const q=SOL.find(x=>x.id===+id);q.e='r';q.rm=r;render();toast(`Rechazada: ${r}. Se avisó a ${per(q.q).n}.`);return;}
+  if(b.id==='cerrar'||D.cerrar){hojaCerrar();return;}
+  if(b.id==='cerrar-ok'){closeM();S.cerradaA='13:42';cambiarMom('cerrada');S.tab='sol';render();toast('Colegiada cerrada. Las cirugías quedaron autorizadas y el acta está lista.');return;}
+  if(D.adelantar){cambiarMom('sesion');render();toast('La junta empezó. Primero, revisar los compromisos de la sesión pasada.');return;}
+  if(D.acta){S.acta=D.acta;S.scr='acta';render();scrollTo(0,0);return;}
   if(D.cmby){S.cmBy=D.cmby;render();return;}
   if(b.id==='cmmine'){S.cmMine=!S.cmMine;render();return;}
-  if(D.est){const [id,k]=D.est.split(',');CM.find(m=>m.id===+id).e=k;render();return;}
   if(D.man){const m={abrir:'Se abrió la carga preliminar de la semana del 21 de diciembre.',adelantar:'En la app eliges la nueva fecha y hora; todos ven el cambio.',retrasar:'En la app eliges la nueva fecha y hora; todos ven el cambio.'};toast(m[D.man],'info');return;}
   if(b.id==='c-pausa'){S.pausa=!S.pausa;render();toast(S.pausa?'Colegiada en pausa por tiempo indefinido.':'Colegiada reanudada.');return;}
+  if(b.id==='ns-p2'){S.nsv.p=S.nsv.p?0:1;render();return;}
+  if(b.id==='ns-add'){const N=S.nsv,er=errAbr(N.a);if(er){toast(er,'warn');return;}const a=N.a.trim().toUpperCase(),col=N.p?COLN[sigColor()-1]:'gris';SVL.push([a,N.n.trim()||'Servicio nuevo',N.p]);armarSV();Object.assign(N,{n:'',a:''});render();toast(`Se agregó ${a} con color ${col.toLowerCase()}.`);return;}
   if(D.ofr){OFRECE[+D.ofr]=!OFRECE[+D.ofr];render();return;}
   if(D.toast){toast(D.toast,'info');return;}
-});
+},true);
 document.addEventListener('change',e=>{
   const el=e.target,A=S.ag;
-  if(el.id==='vercomo'){S.role=el.value;S.fMine=false;S.cmMine=false;S.ag.err='';if(S.role==='gin')Object.assign(A,{svc:'GIN',cir:'Dra. Mariana Euán Solís'});if(S.role==='ort')A.svc='ORT';render();return;}
+  if(el.id==='vercomo'){S.role=el.value;S.fMine=false;S.fRes=false;S.cmMine=false;rolDefaults();render();return;}
   if(el.id==='fsvc'){S.fSvc=el.value;render();return;}
   if(el.id==='fsala'){S.fSala=+el.value;render();return;}
-  if(el.id==='a-svc'){A.svc=el.value;A.cir=(CIR[A.svc]||[''])[0];A.err='';render();return;}
+  if(el.id==='a-svc'){A.svc=el.value;A.cir=(CIR[A.svc]||[''])[0];if(A.svc==='ORT'&&LISTOS[Math.max(0,A.pick)]){A.pick=Math.max(0,A.pick);A.du=LISTOS[A.pick].du;}A.err='';render();return;}
   if(el.id==='a-d'){A.d=+el.value;A.a=primerLibre(A.d,A.s,turnoDe(A.a),A.du)??A.a;A.err='';render();return;}
   if(el.id==='a-s'){A.s=+el.value;A.a=primerLibre(A.d,A.s,turnoDe(A.a),A.du)??A.a;A.err='';render();return;}
   if(el.id==='a-a'){A.a=+el.value;A.err='';render();return;}
@@ -1008,29 +1464,101 @@ document.addEventListener('change',e=>{
   if(el.id==='a-cir'){A.cir=el.value;return;}
   if(el.id==='nc-q'){S.nc.q=el.value;return;}
   if(el.id==='nc-d'){S.nc.d=+el.value;S.nc.c='';render();return;}
-  if(el.id==='nc-c'){S.nc.c=el.value;if(el.value){const c=CS.find(x=>x.id===+el.value);S.nc.d=c.d;}render();return;}
+  if(el.id==='nc-c'){S.nc.c=el.value;if(el.value){const c=byId(+el.value);S.nc.d=c.d;}render();return;}
+  if(el.id==='ns-sv'){S.ns.sv=el.value;return;}
   if(el.id==='c-dia'){S.junta.dia=el.value;render();return;}
   if(el.id==='c-h'){S.junta.h=el.value;render();return;}
   if(el.id==='c-ab'){S.abre=el.value;return;}
+  if(el.id==='c-lim'){S.limite=el.value;render();return;}
+  if(el.id==='c-prep'){S.prep=+el.value;render();toast(S.prep===0?'Preparación de sala en 0 min. No se recomienda dejarlo en 0.':`Preparación de sala: ${S.prep} min.`,S.prep===0?'warn':'check');return;}
 });
 document.addEventListener('input',e=>{
   const el=e.target,A=S.ag,m={'a-pac':'pac','a-nss':'nss','a-ed':'ed','a-dx':'dx','a-op':'op','a-matq':'matq'};
   if(m[el.id]){A[m[el.id]]=el.value;return;}
-  if(el.id==='a-mot'){A.motivo=el.value;const ok=document.getElementById('a-ok');if(ok&&!revisar(A.d,A.s,A.a,A.du).block)ok.disabled=!el.value.trim();return;}
+  if(el.id==='a-mot'){A.motivo=el.value;const ok=document.getElementById('a-ok');if(ok){const t=turnoDe(A.a),p=canAddAt(A.d,A.s,t,A.svc);ok.disabled=!(p.ok&&!revisar(A.d,A.s,A.a,A.du).block&&el.value.trim());}return;}
+  if(el.id==='m-mot'){if(S.mv)S.mv.mot=el.value;document.querySelectorAll('[data-needmot="1"]').forEach(x=>x.disabled=!el.value.trim());return;}
   if(el.id==='nc-t'){S.nc.t=el.value;return;}
+  if(el.id==='ns-p'){S.ns.p=el.value;return;}
+  if(el.id==='ns-op'){S.ns.op=el.value;return;}
+  if(el.id==='ns-n'){S.nsv.n=el.value;return;}
+  if(el.id==='ns-a'){S.nsv.a=el.value;const er=errAbr(el.value),box=document.getElementById('ns-err');el.classList.toggle('bad',!!er);el.setAttribute('aria-invalid',!!er);box.hidden=!er;box.querySelector('span').textContent=er;document.getElementById('ns-add').disabled=!!er;return;}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM();});
-/* Arrastrar en computadora */
-let drag=null;
-document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('.cc[draggable="true"]');if(!c)return;drag=+c.dataset.cir;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',String(drag));}catch(err){}});
-document.addEventListener('dragover',e=>{const z=e.target.closest&&e.target.closest('[data-cel]');if(!z||drag==null)return;e.preventDefault();document.querySelectorAll('.drop').forEach(x=>x!==z&&x.classList.remove('drop'));z.classList.add('drop');});
-document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('[data-cel]');if(!z||drag==null)return;e.preventDefault();z.classList.remove('drop');
-  const [d,s,t]=z.dataset.cel.split(',').map(Number),c=CS.find(x=>x.id===drag),id=drag;drag=null;
-  const p=canAddAt(d,s,t,c.sv);if(!p.ok){toast(p.w,'warn');return;}
-  const a=primerLibre(d,s,t,c.du,c.id);if(a==null){toast('No cabe en ese tramo sin encimarse.','warn');return;}
-  if(S.mom==='cerrada'){hojaMover(id,[d,s,a]);return;}
-  aplicarMover(id,d,s,a);});
-document.addEventListener('dragend',()=>{drag=null;document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));});
+
+/* ───── Arrastrar y soltar (ratón, pluma y dedo con pulsación larga) ───── */
+let dg=null,ghost=null,noClick=0,tgtEl=null;
+function objetivo(x,y){
+  const el=document.elementFromPoint(x,y);if(!el)return null;
+  const card=el.closest('[data-cir]');
+  if(card&&card.closest('.tb')&&+card.dataset.cir!==dg.id){const c=byId(+card.dataset.cir);return {k:'card',id:c.id,el:card};}
+  const h=el.closest('[data-hueco]');
+  if(h){const [d,s,t,a]=h.dataset.hueco.split(',').map(Number);return {k:'hueco',d,s,t,a,el:h.closest('[data-cel]')};}
+  const cel=el.closest('[data-cel]');
+  if(cel){const [d,s,t]=cel.dataset.cel.split(',').map(Number);return {k:'cel',d,s,t,el:cel};}
+  return null;
+}
+function marcar(o){
+  if(tgtEl&&(!o||tgtEl!==o.el)){tgtEl.classList.remove('drop','tgt');tgtEl=null;}
+  if(o){tgtEl=o.el;o.el.classList.add(o.k==='card'?'tgt':'drop');}
+}
+function iniciar(x,y){
+  dg.on=true;const r=dg.el.getBoundingClientRect();dg.ox=x-r.left;dg.oy=y-r.top;
+  ghost=dg.el.cloneNode(true);ghost.classList.add('ghost');ghost.removeAttribute('data-cir');ghost.removeAttribute('data-drag');ghost.style.width=r.width+'px';
+  ghost.style.transform=`translate(${r.left}px,${r.top}px) scale(1.04)`;document.body.appendChild(ghost);
+  dg.el.classList.add('dragsrc');document.body.classList.add('dragging');
+  try{navigator.vibrate&&navigator.vibrate(8);}catch(err){}
+}
+function mover(x,y){
+  ghost.style.transform=`translate(${x-dg.ox}px,${y-dg.oy}px) scale(1.04) rotate(-1deg)`;
+  marcar(objetivo(x,y));
+  if(y<70)scrollBy(0,-14);else if(y>innerHeight-70)scrollBy(0,14);
+}
+function terminar(){
+  if(ghost)ghost.remove();ghost=null;marcar(null);
+  document.querySelectorAll('.dragsrc').forEach(x=>x.classList.remove('dragsrc'));document.body.classList.remove('dragging');
+  if(dg&&dg.tm)clearTimeout(dg.tm);dg=null;
+}
+document.addEventListener('pointerdown',e=>{
+  const el=e.target.closest&&e.target.closest('[data-drag]');if(!el||e.button>0)return;
+  dg={id:+el.dataset.cir,el,x:e.clientX,y:e.clientY,on:false,pt:e.pointerType};
+  if(e.pointerType==='touch')dg.tm=setTimeout(()=>{if(dg&&!dg.on)iniciar(dg.x,dg.y);},380);
+});
+document.addEventListener('pointermove',e=>{
+  if(!dg)return;
+  if(!dg.on){const dist=Math.hypot(e.clientX-dg.x,e.clientY-dg.y);
+    if(dg.pt==='touch'){if(dist>8){clearTimeout(dg.tm);dg=null;}return;}
+    if(dist<6)return;iniciar(dg.x,dg.y);}
+  mover(e.clientX,e.clientY);
+});
+document.addEventListener('touchmove',e=>{if(dg&&dg.on)e.preventDefault();},{passive:false});
+document.addEventListener('pointerup',e=>{
+  if(!dg)return;if(!dg.on){terminar();return;}
+  const id=dg.id,o=objetivo(e.clientX,e.clientY);terminar();noClick=Date.now();
+  if(o)soltar(id,o);
+});
+document.addEventListener('pointercancel',()=>{if(dg)terminar();});
+function soltar(id,t){
+  const c=byId(id);
+  if(t.k==='card'){
+    const y=byId(t.id);
+    if(!isMod()){toast('Ese horario está ocupado. Solo el moderador intercambia o recorre cirugías.','warn');return;}
+    hojaEncima(id,y.id,y.d,y.s,y.a);return;
+  }
+  const {d,s}=t,tu=t.t;
+  const p=isMod()?{ok:true}:canAddAt(d,s,tu,c.sv);
+  if(!p.ok){toast(p.w,'warn');return;}
+  if(p.sol){toast('Después del cierre, pide el cambio: toca la cirugía y elige «Solicitar cambio».','info');return;}
+  let a=t.k==='hueco'?t.a:primerLibre(d,s,tu,c.du,id);
+  if(a==null){
+    if(!isMod()){toast('No cabe en ese turno sin encimarse.','warn');return;}
+    const L=enSala(d,s,id).filter(x=>turnoDe(x.a)===tu);const y=L[L.length-1];a=y?r5(fin(y)+S.prep):TUR[tu].a;
+  }
+  if(d===c.d&&s===c.s&&a===c.a)return;
+  const rv=revisar(d,s,a,c.du,id);
+  if(rv.block){if(isMod()){hojaEncima(id,rv.block.id,d,s,a);return;}toast(`No cabe sin encimarse con ${rv.block.pac}.`,'warn');return;}
+  if(necesitaMot(c,{d,s,a})){S.mv={id,mode:'mv',tipo:'mover',d,t:tu,sel:{s,a},mot:''};pintarMover(false);return;}
+  aplicar([{id,d,s,a}],'');
+}
 render();
 }
 </script>
