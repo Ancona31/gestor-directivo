@@ -192,7 +192,7 @@ test("la copia del día no cambia; el jefe navega año, mes y día, la ve y la i
   await expect(censo).toBeVisible();
   await expect(page.locator("[data-copia-tomada]").first()).toContainText("Copia de solo lectura");
   await expect(page.locator("[data-copia-tomada]").first()).toContainText(
-    /Tomado (tarde, )?a las? \d/,
+    /Tomado (tarde, )?(el \d+ de \S+ )?a las? \d/,
   );
   // La copia: como estaba al tomarla.
   await expect(censo.getByText(uno)).toBeVisible();
