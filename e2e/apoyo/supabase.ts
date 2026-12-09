@@ -468,9 +468,14 @@ export async function sesionesDe(servicioId: string) {
   );
 }
 
+/** Revoca una sesión directo con el rol de pruebas (app.revocar_sesion pide la sesión nueva, 0801). */
 export async function revocarSesion(sesionId: string) {
   sinError(
-    await base().schema("app").rpc("revocar_sesion", { sesion: sesionId }),
+    await base()
+      .from("sesiones_dispositivo")
+      .update({ revocada_en: new Date().toISOString() })
+      .eq("id", sesionId)
+      .is("revocada_en", null),
     "revocar_sesion",
   );
 }

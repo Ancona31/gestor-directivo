@@ -62,11 +62,15 @@ export async function canjearEnlace(entrada: {
   return data;
 }
 
-/** Revoca una sesión de dispositivo (celular perdido, residente que rotó, re-canje). */
-export async function revocarSesion(sesionId: string): Promise<void> {
+/**
+ * Revoca la sesión anterior de este navegador (re-canje o entrada del jefe), solo si es del mismo
+ * servicio y unidad que `nuevaId`: la sesión de dispositivo recién canjeada o el usuario de Auth
+ * de la cuenta que acaba de entrar (app.revocar_sesion, 0801).
+ */
+export async function revocarSesion(sesionId: string, nuevaId: string): Promise<void> {
   const { error } = await clientePrivilegiado()
     .schema("app")
-    .rpc("revocar_sesion", { sesion: sesionId });
+    .rpc("revocar_sesion", { sesion: sesionId, nueva: nuevaId });
   if (error) throw new Error(`revocar_sesion falló: ${error.message}`);
 }
 

@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { origenPublico } from "./origen";
 
 /**
  * Enlaces de acceso por persona (0050), del lado del servidor. Sin la clave de servicio: corre
@@ -11,13 +12,9 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
  * el jefe la vea ni la copie.
  */
 
-/** URL pública del canje para un token, con el origen por el que llegó la petición. */
+/** URL pública del canje para un token, con el origen público de la app (./origen). */
 export async function urlDelEnlace(token: string): Promise<string> {
-  const cabeceras = await headers();
-  const host = cabeceras.get("x-forwarded-host") ?? cabeceras.get("host") ?? "localhost";
-  const local = host.startsWith("127.") || host.startsWith("localhost");
-  const protocolo = cabeceras.get("x-forwarded-proto") ?? (local ? "http" : "https");
-  return `${protocolo}://${host}/e/${token}`;
+  return `${origenPublico(await headers())}/e/${token}`;
 }
 
 /**

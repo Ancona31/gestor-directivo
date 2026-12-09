@@ -103,7 +103,7 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
         if (!error) personalDeclarado = anterior.personal_declarado_id;
       }
     }
-    if (idAnterior) await revocarSesion(idAnterior);
+    if (idAnterior) await revocarSesion(idAnterior, sesion.id);
 
     return conCookies(
       // La computadora del piso entra bloqueada: nombre + PIN para capturar.

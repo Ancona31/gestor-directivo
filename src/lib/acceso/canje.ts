@@ -1,4 +1,4 @@
-import { isIP } from "node:net";
+import { ipDelCliente } from "@/lib/servidor/origen";
 import { rutaDeAcceso } from "./rutas-acceso";
 
 /**
@@ -90,16 +90,11 @@ export function destinoTrasEntrar(siguiente: string | null | undefined): string 
 }
 
 /**
- * IP del cliente según el proxy de la plataforma (Vercel pone la real al inicio de
- * x-forwarded-for). Devuelve null si no hay una IP válida.
+ * IP del cliente que fija la plataforma (src/lib/servidor/origen.ts): en Vercel,
+ * x-vercel-forwarded-for; fuera, null. Nunca x-forwarded-for ni x-real-ip tal cual.
  */
 export function ipDeCabeceras(cabeceras: Pick<Headers, "get">): string | null {
-  const candidatas = [cabeceras.get("x-forwarded-for")?.split(",")[0], cabeceras.get("x-real-ip")];
-  for (const candidata of candidatas) {
-    const ip = candidata?.trim();
-    if (ip && isIP(ip)) return ip;
-  }
-  return null;
+  return ipDelCliente(cabeceras);
 }
 
 /** Cabeceras propias que la bitácora lee (0015: contexto_origen 'cabeceras_app'). */
@@ -109,13 +104,13 @@ export const CABECERA_IP = "x-dispositivo-ip";
 /**
  * Lo que el servidor de Next reenvía a Supabase en cada llamada hecha a nombre de un
  * dispositivo o del jefe: el user-agent real y la IP que fija la plataforma. Se arma SOLO con
- * `user-agent` y `x-forwarded-for`/`x-real-ip`; nunca se reenvían x-dispositivo-* que traiga
- * la petición, para que el navegador no las dicte a través del servidor.
+ * `user-agent` y la IP de ipDeCabeceras; nunca se reenvían x-dispositivo-* que traiga la
+ * petición, para que el navegador no las dicte a través del servidor.
  *
  * Límite: son declarativas. El user-agent lo pone el navegador, y quien tenga la clave pública
  * y una sesión puede llamar a la API de Supabase directo con las cabeceras que quiera. Sirven
  * para reconstruir qué pasó, no como prueba; la IP verificada es la que el servidor guardó al
- * canjear (sesiones_dispositivo.ip). Fuera de Vercel, x-forwarded-for también es del cliente.
+ * canjear (sesiones_dispositivo.ip).
  */
 export function cabecerasDeDispositivo(peticion: Pick<Headers, "get">): Record<string, string> {
   const cabeceras: Record<string, string> = {};
