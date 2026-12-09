@@ -1,7 +1,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Quirófano · Modo colegiado</title>
-<meta name="claude:search" content="Maqueta navegable del modo colegiado de un quirófano de hospital: calendario de semana y día con salas por turno, arrastrar y soltar, alta de cirugías con buscador de diagnósticos CIE-10 y procedimientos CIE-9, panel del moderador, acta imprimible, configuración de salas y turnos con una lista de salas y un editor donde cada sala se marca fija de un servicio o abierta a varios, y un enlace público de solo lectura con botones para copiar cada dato. Se parece a una agenda de quirófanos o a un programa quirúrgico semanal. Todos los datos son ficticios.">
+<meta name="claude:search" content="Maqueta navegable del modo colegiado de un quirófano de hospital: calendario de semana y día con salas por turno, arrastrar y soltar, alta de cirugías con buscador de diagnósticos CIE-10 y procedimientos CIE-9 y con paquetes y tipo de sangre, panel del moderador, acta imprimible, configuración de salas y turnos con una lista de salas y un editor donde cada sala se marca fija de un servicio o abierta a varios, y un enlace público de solo lectura con botones para copiar cada dato. Se parece a una agenda de quirófanos o a un programa quirúrgico semanal. Todos los datos son ficticios.">
 <meta name="description" content="Maqueta navegable del modo colegiado de Quirófano de Argus. Datos ficticios.">
 <style>
 /* VOICE  trabajo institucional, sobrio, tipo Apple (skill apple-design del repo)
@@ -137,6 +137,16 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .chip.green{background:var(--green-soft);color:var(--green-text)}
 .chip.blue{background:var(--acc-soft);color:var(--acc)}
 .chip.line{background:none;box-shadow:inset 0 0 0 1px var(--dash);color:var(--label2)}
+/* Sangre: Rh negativo en recuadro lleno; sin tipificar con borde punteado y aviso */
+.rhn{display:inline-flex;align-items:center;height:16px;padding:0 4px;border-radius:4px;background:var(--red-text);color:var(--red-soft);font-weight:800}
+.chip.sgst{outline:1px dashed currentColor;outline-offset:-1px}
+.sgm{display:inline-flex;align-items:center;gap:2px;flex:none;font-size:10.5px;line-height:13px;font-weight:700;color:var(--red-text);font-variant-numeric:tabular-nums}
+.sgm i{font-style:normal;padding:0 3px;border-radius:4px;box-shadow:inset 0 0 0 1px currentColor}
+.sgm.neg i{background:var(--red-text);color:var(--red-soft);box-shadow:none;font-weight:800}
+.sgm.st{color:var(--orange-text)}
+.sgm.st i{box-shadow:none;outline:1px dashed currentColor;outline-offset:-1px}
+.sgsel .quick button.neg{font-weight:800}
+.mp .sgr{grid-column:1/-1;display:flex}
 .ab{display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:5px;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:var(--on-sc);background:var(--sc);flex:none}
 .dotc{width:9px;height:9px;border-radius:9px;background:var(--sc);flex:none;display:inline-block}
 .pc{display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 7px 0 6px;border-radius:999px;font-size:11px;font-weight:700;color:var(--purple-text);background:color-mix(in srgb,var(--purple) 11%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--purple) 30%,transparent);white-space:nowrap;vertical-align:middle;flex:none;letter-spacing:0}
@@ -1397,23 +1407,48 @@ const byId=id=>CS.find(c=>c.id===id);
 const vivas=()=>CS.filter(c=>!c.x);
 const fin=c=>c.a+c.du;
 const lugar=c=>`${DIAS[c.d][1]} ${DIAS[c.d][2]} · ${SALAS[c.s]} · ${hm(c.a)}`;
+/* Sangre: paquetes globulares y tipo (grupo y Rh). 'ST' = sin tipificar, queda como pendiente */
+const TIPOS=['O+','O−','A+','A−','B+','B−','AB+','AB−'];
+const SANG={'Rodolfo Canché Pech':[2,'O+'],'María Candelaria Chi Pool':[2,'A+'],'Ernesto Aké Cervera':[2,'O+'],'Josefina Cen Moo':[2,'B+'],'Teresa Noh Cauich':[2,'O−'],'Abraham Pech Dzul':[2,'A+'],'Mario Euán Chan':[1,'O+'],'Carmen Pool Medina':[2,'O+'],'Óscar Chi Herrera':[2,'AB+'],'Alberto Cocom Pacheco':[2,'A−'],'Patricia Dzul Can':[2,'O+'],'Adolfo Ciau Tamayo':[2,'O+'],'Rosario Chablé Uc':[1,'O+'],'Dolores Ek Sansores':[2,'O−'],'Tomás Uicab Dzib':[3,'B+'],'Gaspar Yam Chan':[2,'O+'],'Juana Euán Cob':[2,'A+'],'Martín Cetina Chan':[4,'O+'],'Leticia Can Tun':[1,'A+'],'Crescencio Tun Balam':[2,'ST'],'Antonia May Canché':[2,'B−'],'Abelardo Chuc Dzib':[1,'O+'],'Rafael Cimé Pool':[3,'O+'],'Ofelia Dzib Canul':[2,'O−']};
+CS.forEach(c=>{const x=c.san&&SANG[c.pac]||[2,'O+'];c.sp=c.san?x[0]:0;c.st=c.san?x[1]:'';});
+const rhNeg=t=>/−$/.test(t||'');
+const paqTxt=n=>`${n} paquete${n===1?'':'s'}`;
+const tipoTxt=c=>c.st==='ST'?'Sin tipificar':c.st;
+/* «2 · O−» para el tablero; «2 paquetes · O−» para el detalle, el acta y el enlace */
+const sanCorto=c=>`${c.sp} · ${tipoTxt(c)}`;
+const sanLargo=c=>`${paqTxt(c.sp)} · ${c.st==='ST'?'sin tipificar (pendiente)':c.st}`;
+function sanTipoHTML(c){return c.st==='ST'?'Sin tipificar':rhNeg(c.st)?`<b class="rhn" title="Rh negativo">${c.st}</b>`:c.st;}
+function sanChip(c){
+  if(c.st==='ST')return `<span class="chip orange sgst" title="Sangre: ${paqTxt(c.sp)}, tipo pendiente">${I('warn')}Sangre ${c.sp} · Sin tipificar</span>`;
+  return `<span class="chip red" title="Sangre: ${paqTxt(c.sp)} ${c.st}${rhNeg(c.st)?' (Rh negativo)':''}">${I('gota')}Sangre ${c.sp} · ${sanTipoHTML(c)}</span>`;
+}
+/* Versión mínima para la semana y el día compacto: «2 O−» */
+function sanMini(c){
+  if(!c.san)return '';
+  const lab=`Sangre: ${paqTxt(c.sp)} ${c.st==='ST'?'sin tipificar':c.st}`;
+  return c.st==='ST'?`<span class="sgm st" title="${lab}" aria-label="${lab}">${c.sp}<i>?</i></span>`:`<span class="sgm ${rhNeg(c.st)?'neg':''}" title="${lab}" aria-label="${lab}">${c.sp}<i>${c.st}</i></span>`;
+}
 byPac('Leticia Can Tun').h.push({q:'Dra. Mariana Euán Solís',w:'mié 9 dic 11:30',t:'La pidió en un hueco disponible de Cirugía general (Sala 3 · 09:00)'});
 
 /* ───── Compromisos ───── */
 let CM=[
   {id:1,q:'uc',t:'Material listo: prótesis total de rodilla izquierda',d:0,c:byPac('Teresa Noh Cauich').id,e:'p',ci:'act'},
   {id:2,q:'tun',t:'Equipo: neuronavegador revisado',d:0,c:byPac('Óscar Chi Herrera').id,e:'p',ci:'act'},
-  {id:3,q:'couoh',t:'Sangre disponible: 2 paquetes globulares',d:1,c:byPac('Dolores Ek Sansores').id,e:'p',ci:'act'},
+  {id:3,q:'couoh',t:'Banco de sangre: 2 paquetes O− para Dolores Ek Sansores',d:1,c:byPac('Dolores Ek Sansores').id,e:'p',ci:'act'},
   {id:4,q:'balam',t:'Cama de terapia para el posoperatorio',d:1,c:byPac('Tomás Uicab Dzib').id,e:'p',ci:'act'},
-  {id:5,q:'couoh',t:'Sangre disponible: 2 paquetes globulares',d:2,c:byPac('Gaspar Yam Chan').id,e:'p',ci:'act'},
+  {id:5,q:'couoh',t:'Banco de sangre: 2 paquetes O+ para Gaspar Yam Chan',d:2,c:byPac('Gaspar Yam Chan').id,e:'p',ci:'act'},
   {id:6,q:'uc',t:'Material listo: prótesis total de rodilla derecha',d:3,c:byPac('Juana Euán Cob').id,e:'p',ci:'act'},
   {id:7,q:'tun',t:'Equipo: torre de artroscopia con motor',d:3,c:byPac('Luis Ángel Herrera Pool').id,e:'p',ci:'act'},
   {id:8,q:'caamal',t:'Personal: instrumentista para el turno nocturno',d:0,c:null,e:'p',ci:'act'},
   {id:9,q:'uc',t:'Material listo: clavo centromedular de fémur',f:'mar 8 dic',cx:'Saúl Novelo Pech · Ortopedia',e:'p',ci:'ant'},
-  {id:10,q:'couoh',t:'Sangre disponible: 2 paquetes globulares',f:'mar 8 dic',cx:'Ernesto Ruiz Medina · Cirugía general',e:'p',ci:'ant'},
+  {id:10,q:'couoh',t:'Banco de sangre: 2 paquetes A+ para Ernesto Ruiz Medina',f:'mar 8 dic',cx:'Ernesto Ruiz Medina · Cirugía general',e:'p',ci:'ant'},
   {id:11,q:'uc',t:'Material listo: prótesis total de cadera',f:'mié 9 dic',cx:'Ernesto Aké Cervera · Ortopedia',e:'p',ci:'ant'},
   {id:12,q:'balam',t:'Cama de terapia para el posoperatorio',f:'vie 11 dic',cx:'Héctor Dzul Cen · Cirugía general',e:'p',ci:'ant'}
 ];
+/* «Sangre disponible» ligado a una cirugía: se precarga con la cantidad y el tipo */
+function txtSangre(id){const c=id?byId(+id):null;
+  if(!c||!c.san)return 'Sangre disponible: ';
+  return `Banco de sangre: ${paqTxt(c.sp)} ${c.st==='ST'?'(tipo pendiente: sin tipificar)':c.st} para ${c.pac}`;}
 const ESTN={p:'Pendiente',c:'Cumplido',n:'No cumplido'};
 const estTxt=m=>m.ci==='ant'&&m.e==='p'?'Por revisar':ESTN[m.e];
 const estCls=m=>m.e==='c'?'green':m.e==='n'?'red':m.ci==='ant'?'line':'';
@@ -1424,9 +1459,9 @@ const SUSP=[
   {p:'Ramón Cupul Dzul',sv:'CG',op:'Colecistectomía laparoscópica',f:'vie 11 dic · Sala 3',causa:'No apto por Anestesiología',paso:'Sin reprogramar',m:1}
 ];
 const LISTOS=[
-  {pac:'Wendy Cauich Tec',ed:63,dx:'Gonartrosis izquierda grado IV',op:'Artroplastia total de rodilla izquierda',cdx:'M17.1',cop:'81.54',cir:'Dr. Manuel Ek Chablé',du:150,mat:'Prótesis total de rodilla',san:1,nss:'4318762045',lis:'Consulta externa · valoraciones completas · lista desde el 3 dic'},
+  {pac:'Wendy Cauich Tec',ed:63,dx:'Gonartrosis izquierda grado IV',op:'Artroplastia total de rodilla izquierda',cdx:'M17.1',cop:'81.54',cir:'Dr. Manuel Ek Chablé',du:150,mat:'Prótesis total de rodilla',san:1,sp:2,st:'O−',nss:'4318762045',lis:'Consulta externa · valoraciones completas · lista desde el 3 dic'},
   {pac:'Joaquín Tzec Dzul',ed:38,dx:'Fractura de olécranon derecho',op:'Reducción abierta y banda de tensión',cdx:'S52.0',cop:'79.32',cir:'Dra. Karla Yam Góngora',du:90,mat:'Clavos y alambre',san:0,nss:'4421093387',lis:'Consulta externa · listo desde el 6 dic'},
-  {pac:'Amalia Pool Chuc',ed:77,dx:'Fractura subcapital de cadera derecha',op:'Artroplastia parcial de cadera derecha',cdx:'S72.0',cop:'81.52',cir:'Dr. Julio César Chan Medina',du:120,mat:'Prótesis parcial de cadera',san:1,nss:'4209876153',lis:'Lista desde el 8 dic · hospitalizada en la cama 310 (2 días)',hosp:{cama:310,dias:2}},
+  {pac:'Amalia Pool Chuc',ed:77,dx:'Fractura subcapital de cadera derecha',op:'Artroplastia parcial de cadera derecha',cdx:'S72.0',cop:'81.52',cir:'Dr. Julio César Chan Medina',du:120,mat:'Prótesis parcial de cadera',san:1,sp:2,st:'',nss:'4209876153',lis:'Lista desde el 8 dic · hospitalizada en la cama 310 (2 días)',hosp:{cama:310,dias:2}},
   {pac:'Fabián Uitz Herrera',ed:29,dx:'Lesión de menisco medial derecho',op:'Meniscectomía artroscópica',cdx:'S83.2',cop:'80.6',cir:'Dra. Karla Yam Góngora',du:60,mat:'Torre de artroscopia',san:0,nss:'4512340987',lis:'Consulta externa · listo desde el 1 dic'}
 ];
 let SOL=[],ANX=[];
@@ -1435,15 +1470,15 @@ let SOL=[],ANX=[];
 const S={scr:'tab',role:'mod_ort',mom:'carga',day:0,fSvc:'',fMine:false,fRes:false,fSala:-1,tab:'asis',cmBy:'resp',cmMine:false,
   juntas:[{dia:'Jueves',h:'12:00',rng:'sig'}],abre:'Lunes 08:00',limite:'15:00',pausa:false,prep:45,revOk:false,acta:'acta',foto:false,
   vista:'sem',modV:'dia',wkOpen:new Set([0]),pend:null,
-  ag:{svc:'ORT',d:1,s:1,a:am('10:15'),du:150,pick:0,pac:'Lorena Ek Canché',nss:'4387120956',ed:'44',dx:'Miomatosis uterina',dxc:'D25.9',op:'Histerectomía total abdominal',opc:'68.49',dxq:'',opq:'',dxi:0,opi:0,cir:'Dra. Mariana Euán Solís',mat:false,matq:'',san:true,race:false,err:'',motivo:''},
+  ag:{svc:'ORT',d:1,s:1,a:am('10:15'),du:150,pick:0,pac:'Lorena Ek Canché',nss:'4387120956',ed:'44',dx:'Miomatosis uterina',dxc:'D25.9',op:'Histerectomía total abdominal',opc:'68.49',dxq:'',opq:'',dxi:0,opi:0,cir:'Dra. Mariana Euán Solís',mat:false,matq:'',san:true,sp:2,spO:false,st:'',stExp:false,race:false,err:'',motivo:''},
   pub:{v:'dia',svc:'',sala:-1,sel:null,fx:false,on:true,cod:'7KX2M9QD',auto:true},cs:0,nsala:'',nx:{d:4,t:0,o:'no',mot:''},
   nc:{q:'uc',t:'',d:0,c:''},ns:{open:false,sv:'CG',p:'',op:'',causa:'Falta de tiempo quirúrgico'},nsv:{n:'Cirugía de mano',a:'CPR',p:1},
   mv:null,enc:null,cerradaA:'',snap:null,cfgT:'col',cfgV:'list',hOpen:false,fpend:-1,fchg:false,cq:'',fconf:null};
 try{const t=localStorage.getItem('colegiada-tema');if(t)document.documentElement.dataset.theme=t;}catch(e){}
 /* Diagnóstico y operación: Ortopedia los trae de la ficha del paciente; el formulario corto empieza con un ejemplo */
 const FORM0={dx:'Miomatosis uterina',dxc:'D25.9',op:'Histerectomía total abdominal',opc:'68.49'};
-function cargarCir(i){const p=LISTOS[i];if(p)Object.assign(S.ag,{dx:p.dx,dxc:p.cdx,op:p.op,opc:p.cop,dxq:'',opq:''});}
-function formCorto(){Object.assign(S.ag,FORM0,{dxq:'',opq:''});}
+function cargarCir(i){const p=LISTOS[i];if(p)Object.assign(S.ag,{dx:p.dx,dxc:p.cdx,op:p.op,opc:p.cop,dxq:'',opq:'',san:!!p.san,sp:p.sp||2,spO:(p.sp||2)>4,st:p.st||'',stExp:!!p.st,stNo:!!p.san&&!p.st});}
+function formCorto(){Object.assign(S.ag,FORM0,{dxq:'',opq:'',san:true,sp:2,spO:false,st:'',stExp:false,stNo:false});}
 cargarCir(0);
 const R=()=>ROLES[S.role];
 const J0=()=>S.juntas[0];
@@ -1598,7 +1633,7 @@ function marcas(c){
   const e=estado(c),pe=pendDe(c),mk=[e==='prop'?'<span class="chip line">Propuesta</span>':e==='aut'?'<span class="chip green">Autorizada</span>':e==='hosp'?'<span class="chip green">Programado</span>':'<span class="chip">Sala propia</span>'];
   if(c.hosp)mk.push(`<span class="chip blue" title="Paciente hospitalizado: ${c.hosp.dias} día${c.hosp.dias===1?'':'s'} de estancia">${I('cama')}Cama ${c.hosp.cama}</span>`);
   if(c.mat)mk.push(`<span class="chip" title="${esc(c.mat)}">${I('caja')}Material</span>`);
-  if(c.san)mk.push(`<span class="chip red">${I('gota')}Sangre</span>`);
+  if(c.san)mk.push(sanChip(c));
   if(pe.length)mk.push(`<span class="chip yellow">${I('band')}Compromiso</span>`);
   if(c.cp)mk.push(`<span class="chip orange">${I('lapiz')}Cambio posterior</span>`);
   if(solDe(c))mk.push(`<span class="chip blue">${I('bandeja')}Cambio solicitado</span>`);
@@ -1615,7 +1650,7 @@ function card(c){
 }
 function chipC(c){
   const f=flags(c);
-  return `<button class="mp ${estado(c)==='prop'?'prop':''} ${f.dim?'dim':''} ${f.gris?'gris':''}" data-cir="${c.id}" ${canMove(c)?'data-drag="1"':''} style="${scv(c.sv,c.d)}" aria-label="${esc(c.pac)}, ${hm(c.a)}"><span class="ab">${SV[c.sv].a}</span><span class="tm num">${hm(c.a)}${pendDe(c).length?I('band','s13'):''}${c.cp?I('lapiz','s13'):''}</span><span class="pn">${esc(c.pac.split(' ').slice(-2).join(' '))}</span></button>`;
+  return `<button class="mp ${estado(c)==='prop'?'prop':''} ${f.dim?'dim':''} ${f.gris?'gris':''}" data-cir="${c.id}" ${canMove(c)?'data-drag="1"':''} style="${scv(c.sv,c.d)}" aria-label="${esc(c.pac)}, ${hm(c.a)}"><span class="ab">${SV[c.sv].a}</span><span class="tm num">${hm(c.a)}${pendDe(c).length?I('band','s13'):''}${c.cp?I('lapiz','s13'):''}</span><span class="pn">${esc(c.pac.split(' ').slice(-2).join(' '))}</span>${c.san?`<span class="sgr">${sanMini(c)}</span>`:''}</button>`;
 }
 function addSvcFor(o){return isMod()?(isSvc(o)?o:S.ag.svc):R().svc;}
 function huecoHTML(d,s,t,a,b,o,cpt){
@@ -1674,7 +1709,7 @@ function chipW(c,ro){
   const ce=PUBMODE?capEst(c):'';
   const ic=PUBMODE?(c.cp?I('lapiz','s13'):'')+(ce==='ok'?I('check','s13'):ce==='rev'?I('warn','s13'):''):(c.hosp?I('cama','s13'):'')+(pendDe(c).length?I('band','s13'):'')+(c.cp?I('lapiz','s13'):'')+(solDe(c)?I('bandeja','s13'):'');
   const est=e==='prop'?'propuesta':e==='aut'?'autorizada':e==='hosp'?`programado, hospitalizado en la cama ${c.hosp.cama}`:'sala propia';
-  return `<button class="wc ${e==='prop'?'prop':''} ${f.dim?'dim':''} ${f.gris?'gris':''}" style="${scv(c.sv,c.d)}" data-cir="${c.id}" ${!ro&&canMove(c)?'data-drag="1"':''} title="${hm(c.a)}–${hm(fin(c))} · ${esc(c.pac)} · ${esc(c.op)} · ${est}" aria-label="${esc(c.pac)}, ${hm(c.a)}, ${esc(SV[c.sv].n)}, ${est}"><span class="t">${hm(c.a)}</span><span class="ab">${SV[c.sv].a}</span><span class="p">${esc(apell(c.pac))}</span>${ic?`<span class="k">${ic}</span>`:''}</button>`;
+  return `<button class="wc ${e==='prop'?'prop':''} ${f.dim?'dim':''} ${f.gris?'gris':''}" style="${scv(c.sv,c.d)}" data-cir="${c.id}" ${!ro&&canMove(c)?'data-drag="1"':''} title="${hm(c.a)}–${hm(fin(c))} · ${esc(c.pac)} · ${esc(c.op)} · ${est}" aria-label="${esc(c.pac)}, ${hm(c.a)}, ${esc(SV[c.sv].n)}, ${est}"><span class="t">${hm(c.a)}</span><span class="ab">${SV[c.sv].a}</span><span class="p">${esc(apell(c.pac))}</span>${ic||c.san?`<span class="k">${sanMini(c)}${ic}</span>`:''}</button>`;
 }
 function libreW(d,s,t,o,ro){
   if(o==='no'||PUBMODE)return '';
@@ -1732,7 +1767,7 @@ function semanaTel(ro){
   }).join('')+'</div>';
 }
 function leyendaSem(){
-  return `<div class="wleg"><span><span class="chip line" style="font-style:italic">Propuesta</span>borde punteado</span><span>${I('cama')}Hospitalizado: programado directo</span><span>${I('band')}Compromiso pendiente</span><span><i style="background:var(--c1)"></i>Barra de color: sala del servicio</span><span><i style="background:repeating-linear-gradient(to bottom,var(--label3) 0 3px,transparent 3px 6px)"></i>Barra punteada: colegiada</span><span><span class="hx"></span>Sin turno</span><span><span class="wl" style="width:auto">Libre 2 h</span>lo que queda del tramo</span></div>`;
+  return `<div class="wleg"><span><span class="chip line" style="font-style:italic">Propuesta</span>borde punteado</span><span>${I('cama')}Hospitalizado: programado directo</span><span>${I('band')}Compromiso pendiente</span><span><span class="sgm">2<i>O+</i></span>Sangre: paquetes y tipo</span><span><span class="sgm neg">2<i>O−</i></span>Rh negativo, recuadro lleno</span><span><span class="sgm st">2<i>?</i></span>Sin tipificar, pendiente</span><span><i style="background:var(--c1)"></i>Barra de color: sala del servicio</span><span><i style="background:repeating-linear-gradient(to bottom,var(--label3) 0 3px,transparent 3px 6px)"></i>Barra punteada: colegiada</span><span><span class="hx"></span>Sin turno</span><span><span class="wl" style="width:auto">Libre 2 h</span>lo que queda del tramo</span></div>`;
 }
 
 
@@ -1823,6 +1858,19 @@ function elegir(k,code){
   const f=document.getElementById('a-'+k);if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length);}
 }
 /* ───── 2. Agregar cirugía ───── */
+/* Sangre: interruptor y, encendido, paquetes y tipo de un toque. El tipo es obligatorio («Sin tipificar» se acepta como pendiente) */
+function sangreRows(A){
+  let h=`<div class="set"><span class="k">Requiere sangre</span><button class="switch" role="switch" aria-checked="${A.san}" id="a-san" aria-label="Requiere sangre"></button></div>`;
+  if(!A.san)return h;
+  const otro=A.spO||A.sp>4;
+  h+=`<div class="set sgsel" style="flex-direction:column;align-items:stretch;gap:8px"><span class="k" style="flex:none">Paquetes<small>Paquetes globulares</small></span>
+    <div class="quick" role="group" aria-label="Paquetes">${[1,2,3,4].map(n=>`<button data-sp="${n}" aria-pressed="${!otro&&A.sp===n}">${n}</button>`).join('')}<button data-sp="otro" aria-pressed="${otro}">Otro</button>${otro?`<select class="f" id="a-spo" aria-label="Cuántos paquetes">${[5,6,7,8,9,10].map(n=>`<option value="${n}" ${A.sp===n?'selected':''}>${n} paquetes</option>`).join('')}</select>`:''}</div></div>
+    <div class="set sgsel" style="flex-direction:column;align-items:stretch;gap:8px"><span class="k" style="flex:none">Tipo de sangre<small>${A.stExp&&A.st?'Del expediente del paciente; cámbialo si no es':A.stNo?'No está en el expediente: captúralo aquí':'Grupo y Rh'}</small></span>
+    <div class="quick" role="group" aria-label="Tipo de sangre">${TIPOS.map(t=>`<button data-stp="${t}" class="${rhNeg(t)?'neg':''}" aria-pressed="${A.st===t}"${rhNeg(t)?` aria-label="${t.slice(0,-1)} negativo"`:''}>${t}</button>`).join('')}<button data-stp="ST" aria-pressed="${A.st==='ST'}">Sin tipificar</button></div>
+    ${!A.st?`<div class="errt" style="margin:0">${I('warn','s15')}<span>Falta el tipo de sangre. Elige uno; si todavía no se sabe, toca «Sin tipificar».</span></div>`
+     :A.st==='ST'?`<div class="errt" style="margin:0;color:var(--orange-text)">${I('warn','s15')}<span>Se puede agregar, pero la cirugía queda marcada «Sin tipificar» como pendiente hasta que se capture el tipo.</span></div>`:''}</div>`;
+  return h;
+}
 function vAgregar(){
   const A=S.ag;
   if(!R().prog)return head('Agregar cirugía','Hoja para cargar una cirugía en el tablero')+`<div class="banner gray">${I('candado')}<div class="tx"><b>Tu cuenta no agrega cirugías.</b><small>${S.role==='alm'?'Como asistente ves el tablero y tus compromisos.':'Como médico de base del servicio ves el modo colegiado; carga el jefe del servicio o el moderador.'} Cambia «Ver como» a un moderador o a la médica de Ginecología.</small></div></div>`;
@@ -1838,7 +1886,10 @@ function vAgregar(){
   if(listos){
     pac=`<div class="gt">Paciente · Listos para programar de Ortopedia</div><div class="grp pick">${LISTOS.map((p,i)=>`<button data-pick="${i}"><span class="ck ${A.pick===i?'on':''}">${A.pick===i?I('check','s13'):''}</span><span style="flex:1;min-width:0"><b>${p.pac}</b> · ${p.ed} años<small>${p.op} · ${p.cir} · ${dur(p.du)}</small><small>${p.lis}</small></span></button>`).join('')}</div>
     <div class="gt">Cirugía · de la ficha del paciente</div><div class="grp">${buscador('dx')}${buscador('op')}</div>
-    <div class="gf">El diagnóstico, la operación, el cirujano y lo que requiere vienen de la ficha; puedes ajustar el diagnóstico y la operación aquí. Catálogo de ejemplo; en la app va completo.</div>`;
+    <div class="gf">El diagnóstico, la operación, el cirujano y el material vienen de la ficha; puedes ajustar el diagnóstico y la operación aquí. Catálogo de ejemplo; en la app va completo.</div>
+    <div class="gt">Requiere</div><div class="grp">
+      <div class="set"><span class="k">Material<small>De la ficha</small></span><span class="v" style="white-space:normal;text-align:right">${LISTOS[A.pick]&&LISTOS[A.pick].mat?esc(LISTOS[A.pick].mat):'No'}</span></div>
+      ${sangreRows(A)}</div>`;
   }else{
     pac=`<div class="gt">Paciente</div><div class="grp">
       <label class="set"><span class="k">Nombre</span><input class="f" id="a-pac" value="${esc(A.pac)}" autocomplete="off"></label>
@@ -1852,7 +1903,7 @@ function vAgregar(){
       <div class="gt">Requiere</div><div class="grp">
       <div class="set"><span class="k">Material</span><button class="switch" role="switch" aria-checked="${A.mat}" id="a-mat" aria-label="Requiere material"></button></div>
       ${A.mat?`<label class="set"><span class="k">¿Cuál?</span><input class="f" id="a-matq" value="${esc(A.matq)}" placeholder="Por ejemplo, separador autoestático"></label>`:''}
-      <div class="set"><span class="k">Sangre</span><button class="switch" role="switch" aria-checked="${A.san}" id="a-san" aria-label="Requiere sangre"></button></div></div>`;
+      ${sangreRows(A)}</div>`;
   }
   const sc=revisar(A.d,A.s,A.a,A.du),motReq=S.mom==='cerrada'&&perm.ok&&!perm.dir&&!(listos&&LISTOS[A.pick]&&LISTOS[A.pick].hosp);
   let stat='';
@@ -1867,7 +1918,7 @@ function vAgregar(){
     if(perm.w)stat+=`<div class="banner orange">${I('warn')}<div class="tx"><b>Aviso, no bloquea</b><small>${esc(perm.w)}</small></div></div>`;
     sc.av.forEach(a=>stat+=`<div class="banner orange">${I('warn')}<div class="tx"><b>Aviso, no bloquea</b><small>${a}</small></div></div>`);
   }
-  const ok=perm.ok&&!sc.block&&(!listos||A.pick>=0)&&(!motReq||A.motivo.trim())&&!!A.dxc&&!!A.opc;
+  const ok=perm.ok&&!sc.block&&(!listos||A.pick>=0)&&(!motReq||A.motivo.trim())&&!!A.dxc&&!!A.opc&&(!A.san||!!A.st);
   const svcSel=isMod()?`<div class="gt">Servicio</div><div class="grp"><label class="set"><span class="k">Servicio que programa</span>${sel('a-svc',progs().map(k=>[k,`${SV[k].a} · ${SV[k].n}`]),A.svc)}</label></div><div class="gf">${verListos()?'Ortopedia, dueña de la plataforma, elige de sus pacientes listos; los demás servicios llenan el formulario corto.':'Todos los servicios, Ortopedia incluida, se cargan con el formulario corto: la lista de pacientes listos de Ortopedia solo la ve Ortopedia.'}</div>`:'';
   const T=TUR[t];
   const allow=(s)=>canAddAt(A.d,s,t,A.svc);
@@ -1930,7 +1981,7 @@ function vModerador(){
     const N=S.nc,cirs=vivas().filter(c=>c.d===N.d).sort((x,y)=>x.s-y.s||x.a-y.a);
     body=`<div class="gt" style="margin-top:0">Anotar compromiso</div><div class="grp">
       <label class="set"><span class="k">Quién</span><select class="f" id="nc-q" ${dis}>${PER.map(p=>`<option value="${p.id}" ${N.q===p.id?'selected':''}>${p.n.replace(/^(Dra?\.|Enf\.|QFB|Lic\.)\s/,'')} · ${SV[p.s].a}</option>`).join('')}</select></label>
-      <div class="set" style="flex-direction:column;align-items:stretch"><span class="k" style="flex:none">A qué</span><div class="quick">${['Material listo','Sangre disponible','Cama de terapia','Equipo','Personal'].map(q=>`<button data-qk="${q}" aria-pressed="${N.t.startsWith(q)}" ${dis}>${q}</button>`).join('')}</div>
+      <div class="set" style="flex-direction:column;align-items:stretch"><span class="k" style="flex:none">A qué</span><div class="quick">${['Material listo','Sangre disponible','Cama de terapia','Equipo','Personal'].map(q=>`<button data-qk="${q}" aria-pressed="${N.t.startsWith(q)||(q==='Sangre disponible'&&N.t.startsWith('Banco de sangre'))}" ${dis}>${q}</button>`).join('')}</div>
         <input class="f" id="nc-t" value="${esc(N.t)}" placeholder="Texto corto" style="width:100%;text-align:left" ${dis}></div>
       <label class="set"><span class="k">Para cuándo<small>De fábrica, la fecha de la cirugía</small></span><select class="f" id="nc-d" ${dis}>${DIAS.map((x,i)=>`<option value="${i}" ${+N.d===i?'selected':''}>${x[0]} ${x[2]} dic</option>`).join('')}</select></label>
       <label class="set"><span class="k">De qué cirugía<small>Opcional: puede ser general</small></span><select class="f" id="nc-c" ${dis}><option value="">General, sin cirugía</option>${cirs.map(c=>`<option value="${c.id}" ${String(N.c)===String(c.id)?'selected':''}>${SALAS[c.s]} ${hm(c.a)} · ${SV[c.sv].a} · ${c.pac}</option>`).join('')}</select></label>
@@ -2025,7 +2076,7 @@ function vActa(){
       if(o==='no'&&!L.length)return;
       const lab=`${n} · ${T.n}`;
       if(!L.length)rows.push(`<tr><td class="g">${lab}</td><td colspan="6" style="color:#666">Sin cirugías (${o==='col'?'colegiada':sn(o).toLowerCase()})</td></tr>`);
-      L.forEach((c,i)=>rows.push(`<tr>${i===0?`<td class="g" rowspan="${L.length}">${lab}</td>`:''}<td class="num" style="white-space:nowrap">${hm(c.a)}–${hm(fin(c))}</td><td style="min-width:120px"><b>${esc(c.pac)}</b><br>NSS ${c.nss}${c.hosp?`<br><i>hospitalizado, cama ${c.hosp.cama}</i>`:''}</td><td>${esc(c.dx)}<br><span class="cdg">CIE-10 ${esc(c.cdx||'')}</span></td><td>${esc(c.op)}<br><span class="cdg">CIE-9 ${esc(c.cop||'')}</span></td><td>${esc(c.cir)}</td><td>${SV[c.sv].a}${c.cp?'<br><i>cambio posterior</i>':''}</td></tr>`));
+      L.forEach((c,i)=>rows.push(`<tr>${i===0?`<td class="g" rowspan="${L.length}">${lab}</td>`:''}<td class="num" style="white-space:nowrap">${hm(c.a)}–${hm(fin(c))}</td><td style="min-width:120px"><b>${esc(c.pac)}</b><br>NSS ${c.nss}${c.hosp?`<br><i>hospitalizado, cama ${c.hosp.cama}</i>`:''}</td><td>${esc(c.dx)}<br><span class="cdg">CIE-10 ${esc(c.cdx||'')}</span></td><td>${esc(c.op)}<br><span class="cdg">CIE-9 ${esc(c.cop||'')}</span>${c.san?`<br><b>Sangre: ${esc(sanLargo(c))}</b>`:''}</td><td>${esc(c.cir)}</td><td>${SV[c.sv].a}${c.cp?'<br><i>cambio posterior</i>':''}</td></tr>`));
     }));
     if(!rows.length)return '';
     return `<h4>${x[0]} ${x[2]} de diciembre de 2026</h4><div class="pt"><table><thead><tr><th>Sala y turno</th><th>Hora</th><th>Paciente</th><th>Diagnóstico</th><th>Operación</th><th>Cirujano</th><th>Serv.</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
@@ -2326,7 +2377,7 @@ function copiar(t,btn){
 const pubNar=()=>matchMedia('(max-width:980px)').matches;
 function pubDia(){const P=S.pub;return CS.filter(c=>c.d===S.day&&(!c.x||c.cp)&&!GONE.has(c.s)&&(!P.svc||c.sv===P.svc)&&(P.sala<0||c.s===P.sala)).sort((x,y)=>x.s-y.s||x.a-y.a);}
 function pubSemana(){const P=S.pub;return vivas().filter(c=>!GONE.has(c.s)&&(!P.svc||c.sv===P.svc)&&(P.sala<0||c.s===P.sala));}
-function fichaDatos(c){return [['Nombre completo',c.pac],['NSS',c.nss],['Edad',String(c.ed),'años'],['Diagnóstico',c.dx],['Código CIE-10',c.cdx||''],['Operación',c.op],['Código CIE-9',c.cop||''],['Cirujano',c.cir],['Sala',SALAS[c.s]],['Fecha',`${pd2(DIAS[c.d][2])}/12/2026`,DIAS[c.d][0]],['Hora',hm(c.a),`Termina ${hm(fin(c))}, estimado`],['Duración',c.du+' min',dur(c.du)]];}
+function fichaDatos(c){return [['Nombre completo',c.pac],['NSS',c.nss],['Edad',String(c.ed),'años'],['Diagnóstico',c.dx],['Código CIE-10',c.cdx||''],['Operación',c.op],['Código CIE-9',c.cop||''],['Cirujano',c.cir],['Sala',SALAS[c.s]],['Fecha',`${pd2(DIAS[c.d][2])}/12/2026`,DIAS[c.d][0]],['Hora',hm(c.a),`Termina ${hm(fin(c))}, estimado`],['Duración',c.du+' min',dur(c.du)],['Sangre',c.san?`${paqTxt(c.sp)} ${c.st==='ST'?'sin tipificar':c.st}`:'No requiere',c.san?(c.st==='ST'?'Tipo pendiente':rhNeg(c.st)?'Paquetes globulares · Rh negativo':'Paquetes globulares'):'']];}
 function vPub(){
   PUBMODE=false;const P=S.pub;
   const demo=`<div class="pdemo">${I('info','s15')}<span>Maqueta: así lo ve quien abre el enlace, sin cuenta, sin clave y sin la barra de la app.${S.mom==='cerrada'?'':' Cambia «Momento» a «Cerrada» para ver la programación.'}</span></div>`;
@@ -2357,7 +2408,7 @@ function vPub(){
       const i=L.indexOf(cur),e=capEst(cur),XC=ANX.filter(x=>x.c===cur.id),D=fichaDatos(cur);
       const todo=D.map(([l,v])=>`${l}: ${v}`).join('\n');
       ficha=`<section class="pf" aria-label="Datos de la cirugía"><div class="pf-nav">${nar?`<button class="btn gray" data-pfx="0">${I('cl','s15')}Lista</button>`:''}<span class="n">${i+1} de ${L.length} · ${DIAS[S.day][0].toLowerCase()}</span><button class="btn gray" data-pnav="-1" ${i>0?'':'disabled'} aria-label="Cirugía anterior">${I('cl','s15')}<span class="hide-s">Anterior</span></button><button class="btn gray" data-pnav="1" ${i<L.length-1?'':'disabled'} aria-label="Cirugía siguiente"><span class="hide-s">Siguiente</span>${I('cr','s15')}</button></div>
-      <div class="pf-h"><span class="ab" style="${scv(cur.sv,cur.d)}">${SV[cur.sv].a}</span><div class="who2"><h2>${esc(cur.pac)}</h2><small>${esc(SV[cur.sv].n)} · ${esc(SALAS[cur.s])} · ${hm(cur.a)}–${hm(fin(cur))} · Material: ${cur.mat?esc(cur.mat):'no'} · Sangre: ${cur.san?'sí':'no'}</small></div>
+      <div class="pf-h"><span class="ab" style="${scv(cur.sv,cur.d)}">${SV[cur.sv].a}</span><div class="who2"><h2>${esc(cur.pac)}</h2><small>${esc(SV[cur.sv].n)} · ${esc(SALAS[cur.s])} · ${hm(cur.a)}–${hm(fin(cur))} · Material: ${cur.mat?esc(cur.mat):'no'} · Sangre: ${cur.san?esc(sanCorto(cur)):'no'}</small></div>
         <div class="hst"><button class="btn tint" data-copy="${esc(todo)}">${I('copiar','s15')}<span>Copiar todo</span></button>${cur.x&&!e?'':`<button class="btn ${e==='ok'?'green':e==='rev'?'orange':'solid'}" data-pcap="${cur.id}" data-adv="1" aria-pressed="${e==='ok'}">${e==='rev'?'Ya lo corregí':I('check','s15')+(e==='ok'?'Capturada':'Ya lo capturé')}</button>`}</div></div>
       ${cur.x?`<div class="banner red" style="margin:0">${I('x')}<div class="tx"><b>${XC.length?esc(cambioTxt(XC[XC.length-1])):'Se canceló'}.</b><small>Motivo: ${esc(cur.cp)}. Si ya la capturaste, cancélala también en el sistema institucional.</small></div></div>`
       :XC.length?`<div class="banner orange" style="margin:0">${I('lapiz')}<div class="tx">${XC.map(x=>`<b style="display:block">${esc(cambioTxt(x))}.</b>`).join('')}<small>Motivo: ${esc(cur.cp)}.${e==='rev'?' La capturaste antes de este cambio: corrígela en el sistema institucional y toca «Ya lo corregí».':''}</small></div></div>`:''}
@@ -2390,7 +2441,7 @@ function hojaCir(id){
   <div class="gt">Horario</div><div class="grp">${r('Día y turno',`${DIAS[c.d][0]} ${DIAS[c.d][2]} dic · ${TUR[t].n.toLowerCase()}`)+r('Sala',SALAS[c.s]+' · '+(owner(c.d,c.s,t)==='col'?'colegiada':'de '+sn(owner(c.d,c.s,t))))+r('Hora',`${hm(c.a)} a ${hm(fin(c))} · ${dur(c.du)}`)}${c.sv==='ORT'?r('En la ficha del paciente',e==='hosp'?'«Programado» desde que se cargó':e==='propia'?'«Programado» (sala propia)':'Consulta externa: «Propuesta» hasta el cierre; «Programado» al quedar autorizada'):''}</div>
   ${c.cp?`<div class="gt">Cambio posterior</div><div class="grp">${r('Motivo',esc(c.cp))}</div>`:''}
   ${sp?`<div class="gt">Solicitud de cambio</div><div class="grp"><div class="set"><span class="k">${solDesc(sp)}<small>Motivo: ${esc(sp.mot)}</small></span></div></div>`:''}
-  <div class="gt">Requiere</div><div class="grp">${r('Material',c.mat?esc(c.mat):'No')+r('Sangre',c.san?'Sí':'No')}</div>
+  <div class="gt">Requiere</div><div class="grp">${r('Material',c.mat?esc(c.mat):'No')+r('Sangre',c.san?(c.st==='ST'?`${paqTxt(c.sp)} · <span class="chip orange sgst">${I('warn')}Sin tipificar</span><br><small class="muted">Tipo pendiente: se captura en cuanto se sepa</small>`:`${paqTxt(c.sp)} · ${sanTipoHTML(c)}${rhNeg(c.st)?' <small class="muted">Rh negativo</small>':''}`):'No')}</div>
   <div class="gt">Compromisos</div><div class="grp">${cm.length?cm.map(m=>`<div class="set"><span class="k">${esc(m.t)}<small>${esc(per(m.q).n)} · para el ${dl(m.d)}</small></span><span class="chip ${m.e==='p'?'yellow':estCls(m)}">${estTxt(m)}</span></div>`).join(''):'<div class="set"><span class="k muted">Sin compromisos</span></div>'}</div>
   <div class="gt">Historial</div><div class="grp">${c.h.map(x=>`<div class="set"><span class="k">${esc(x.t)}<small>${esc(x.q)} · ${esc(x.w)}</small></span></div>`).join('')}</div>`,foot);
 }
@@ -2549,8 +2600,9 @@ function agregar(){
     A.a=primerLibre(A.d,A.s,turnoDe(A.a),A.du)??A.a;render();return;
   }
   if(!A.dxc||!A.opc||!A.dx.trim()||!A.op.trim()){toast('Elige el diagnóstico y la operación del catálogo.','warn');return;}
+  if(A.san&&!A.st){toast('Falta el tipo de sangre. Elige uno o «Sin tipificar».','warn');return;}
   const t=turnoDe(A.a),perm=canAddAt(A.d,A.s,t,A.svc),post=S.mom==='cerrada'&&!perm.dir;
-  const n={d:A.d,s:A.s,a:A.a,du:A.du,sv:A.svc,pac:src.pac,ed:src.ed,dx:A.dx.trim(),cdx:A.dxc,op:A.op.trim(),cop:A.opc,cir:src.cir,mat:listos?src.mat:(A.mat?(A.matq||'Sí'):''),san:listos?src.san:(A.san?1:0),nss:src.nss,hosp:listos&&src.hosp?src.hosp:null};
+  const n={d:A.d,s:A.s,a:A.a,du:A.du,sv:A.svc,pac:src.pac,ed:src.ed,dx:A.dx.trim(),cdx:A.dxc,op:A.op.trim(),cop:A.opc,cir:src.cir,mat:listos?src.mat:(A.mat?(A.matq||'Sí'):''),san:A.san?1:0,sp:A.san?A.sp:0,st:A.san?A.st:'',nss:src.nss,hosp:listos&&src.hosp?src.hosp:null};
   if(perm.sol){SOL.push({id:SOL.length+1,q:R().p,tipo:'agregar',n,mot:A.motivo.trim(),w:'ahora',e:'p'});A.motivo='';S.scr='tab';S.day=A.d;render();toast('Solicitud enviada al moderador. Te avisamos cuando la apruebe o la rechace.');return;}
   const c=Object.assign({id:++nid,x:0,cp:post&&!n.hosp?A.motivo.trim():'',h:[{q:me().n,w:'ahora',t:n.hosp?'La programó directo (paciente hospitalizada)':'La cargó'}]},n);
   CS.push(c);if(post&&!c.hosp)ANX.push({w:ahora(),c:c.id,tx:`Agregada en ${lugar(c)}`,mot:c.cp,sol:'Directo del moderador',ap:me().n});
@@ -2688,6 +2740,8 @@ document.addEventListener('click',e=>{
   if(D.usar){S.ag.a=+D.usar;S.ag.err='';render();return;}
   if(b.id==='a-mat'){S.ag.mat=!S.ag.mat;render();return;}
   if(b.id==='a-san'){S.ag.san=!S.ag.san;render();return;}
+  if(D.sp){const A=S.ag;if(D.sp==='otro'){A.spO=true;if(A.sp<5)A.sp=5;}else{A.spO=false;A.sp=+D.sp;}render();return;}
+  if(D.stp){const A=S.ag;A.st=D.stp;A.stExp=false;A.stNo=false;render();return;}
   if(b.id==='a-race'){S.ag.race=!S.ag.race;render();return;}
   if(b.id==='a-ok'){agregar();return;}
   if(D.tab){S.tab=D.tab;render();return;}
@@ -2695,7 +2749,7 @@ document.addEventListener('click',e=>{
   if(b.id==='rev-ok'){S.revOk=true;S.tab='asis';render();toast('Revisión anotada. Queda en el acta.');return;}
   if(D.gorev){S.scr='mod';S.tab='rev';render();scrollTo(0,0);return;}
   if(D.pres){const p=per(D.pres);p.pres=p.pres?0:1;render();return;}
-  if(D.qk){S.nc.t=D.qk+': ';render();const el=document.getElementById('nc-t');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}return;}
+  if(D.qk){S.nc.t=D.qk==='Sangre disponible'?txtSangre(S.nc.c):D.qk+': ';render();const el=document.getElementById('nc-t');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}return;}
   if(b.id==='nc-ok'){const N=S.nc;if(!N.t.trim()){toast('Escribe a qué se compromete.','warn');return;}
     CM.push({id:CM.length+1,q:N.q,t:N.t.trim().replace(/:\s*$/,''),d:+N.d,c:N.c?+N.c:null,e:'p',ci:'act'});N.t='';N.c='';render();toast('Compromiso anotado.');return;}
   if(b.id==='ns-open'){S.ns.open=true;render();return;}
@@ -2737,9 +2791,10 @@ document.addEventListener('change',e=>{
   if(el.id==='a-a'){A.a=+el.value;A.err='';render();return;}
   if(el.id==='a-du'){A.du=+el.value;A.err='';render();return;}
   if(el.id==='a-cir'){A.cir=el.value;return;}
+  if(el.id==='a-spo'){A.sp=+el.value;A.spO=true;render();return;}
   if(el.id==='nc-q'){S.nc.q=el.value;return;}
   if(el.id==='nc-d'){S.nc.d=+el.value;S.nc.c='';render();return;}
-  if(el.id==='nc-c'){S.nc.c=el.value;if(el.value){const c=byId(+el.value);S.nc.d=c.d;}render();return;}
+  if(el.id==='nc-c'){S.nc.c=el.value;if(el.value){const c=byId(+el.value);S.nc.d=c.d;}if(/^(Sangre disponible|Banco de sangre)/.test(S.nc.t))S.nc.t=txtSangre(S.nc.c);render();return;}
   if(el.id==='ns-sv'){S.ns.sv=el.value;return;}
   const mj=/^c-(dia|h|rng)-(\d+)$/.exec(el.id);
   if(mj){S.juntas[+mj[2]][mj[1]]=el.value;render();return;}
