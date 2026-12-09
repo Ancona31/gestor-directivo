@@ -10,7 +10,6 @@ import {
   EMBUDO_DE_PENDIENTE,
   ETIQUETA_DECISION,
   ETIQUETA_PENDIENTE,
-  PENDIENTES_PROTOCOLO,
   PREGUNTA_DE_PENDIENTE,
   alertasLaboratorio,
   cierreDe,
@@ -263,41 +262,35 @@ export function filtroInicial(
 }
 
 // ── Pendientes de la tarjeta ───────────────────────────────────────────────────
-const instante = (x?: string | null) => (x ? Date.parse(x) : Number.POSITIVE_INFINITY);
-
 /**
- * Los que más mueven al paciente primero (§2.4.7). Mientras no exista el motor del modo
- * pendientes (M1), el criterio es: prioritarios del jefe, luego los del protocolo prequirúrgico,
- * luego el más antiguo. ENGANCHE M1: cambiar este orden por el del motor.
+ * El orden de la lista completa de la tarjeta (n2; Ángel, 8 dic): los prioritarios fijos arriba
+ * (aunque sean viejos) y después lo más reciente primero. Entre los prioritarios, también el más
+ * reciente primero.
  */
-export function ordenarPendientes<
-  T extends Pick<PendienteAbierto, "tipo" | "prioritario" | "nacio_en" | "creado_en">,
+export function ordenarPendientesDelPase<
+  T extends Pick<PendienteAbierto, "prioritario" | "nacio_en" | "creado_en">,
 >(pendientes: readonly T[]): T[] {
-  const peso = (x: T) => (x.prioritario ? 0 : PENDIENTES_PROTOCOLO.includes(x.tipo) ? 1 : 2);
+  const cuando = (x: T) => {
+    const t = Date.parse(x.nacio_en ?? x.creado_en ?? "");
+    return Number.isFinite(t) ? t : Number.NEGATIVE_INFINITY;
+  };
   return pendientes
     .map((x, i) => ({ x, i }))
     .sort(
       (a, b) =>
-        peso(a.x) - peso(b.x) ||
-        instante(a.x.nacio_en ?? a.x.creado_en) - instante(b.x.nacio_en ?? b.x.creado_en) ||
+        (a.x.prioritario ? 0 : 1) - (b.x.prioritario ? 0 : 1) ||
+        cuando(b.x) - cuando(a.x) ||
         a.i - b.i,
     )
     .map(({ x }) => x);
 }
 
 /**
- * Cuántos renglones de pendientes caben sin desplazar (§2.4.7): tres; dos si la franja lleva
- * recomendaciones; uno si está «Sin actualizar hoy».
+ * Cuántos renglones de pendientes se ven en el recuadro del teléfono antes de desplazar (§2.4.7;
+ * n2): tres; dos si la franja lleva recomendaciones; uno si está «Sin actualizar hoy».
  */
 export function cupoPendientes(o: { conRecomendaciones: boolean; sinActualizar: boolean }) {
   return o.sinActualizar ? 1 : o.conRecomendaciones ? 2 : 3;
-}
-
-export function pendientesDeTarjeta<
-  T extends Pick<PendienteAbierto, "tipo" | "prioritario" | "nacio_en" | "creado_en">,
->(pendientes: readonly T[], cupo: number): { visibles: T[]; mas: number } {
-  const orden = ordenarPendientes(pendientes);
-  return { visibles: orden.slice(0, cupo), mas: Math.max(0, orden.length - cupo) };
 }
 
 export type RolPase = "jefe" | "medico_base" | "residente" | null;
@@ -573,17 +566,22 @@ export function textoHecho(h: HechoPase): string {
   return `${que} · ${decision.toLowerCase()}`;
 }
 
-/** Los dos hechos más recientes de un paciente, ya en texto: «Hoy 06:40 · … · Dra. Pech». */
+/**
+ * Los hechos más recientes de un paciente, ya en texto: «Hoy 06:40 · … · Dra. Pech». Dos en el
+ * teléfono; en el iPad y la computadora, todos los que trae la lectura (hasta 10 de los últimos 14
+ * días, 0700), en un recuadro que se desplaza (n2).
+ */
 export function ultimosDe(
   ultimos: readonly HechoPase[],
   estanciaId: string,
   ahora: string,
   zona?: string | null,
+  tope = 2,
 ): string[] {
   return ultimos
     .filter((u) => u.estancia_id === estanciaId)
     .sort((a, b) => Date.parse(b.en) - Date.parse(a.en))
-    .slice(0, 2)
+    .slice(0, tope)
     .map((u) =>
       [cuandoCorto(u.en, ahora, zona), textoHecho(u), resultadoDeHecho(u), u.por]
         .filter(Boolean)

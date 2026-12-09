@@ -1,0 +1,756 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Tarjeta del pase</title>
+<style>
+:root{
+  --pagina:#e5e5ea;--fondo:#f2f2f7;--superficie:#ffffff;--hundida:#eaeaef;
+  --relleno:rgba(118,118,128,.12);--relleno-fuerte:rgba(120,120,128,.2);--relleno-suave:rgba(116,116,128,.08);
+  --texto:#000000;--texto-2:#58585d;--texto-3:#616166;--texto-4:#b8b8bd;--separador:rgba(60,60,67,.17);
+  --acento:#0060c9;--acento-solido:#0071e3;--acento-suave:#dcebff;--sobre-acento:#ffffff;
+  --verde:#1e7f37;--verde-suave:#dff6e4;--verde-texto:#1b7a34;
+  --naranja-suave:#ffeed6;--naranja-texto:#a33f00;
+  --rojo:#d70015;--rojo-suave:#ffe0de;--rojo-texto:#c4140c;
+  --amarillo-suave:#fff7d6;--amarillo-texto:#8a5a00;
+  --sis-naranja:#ff9500;--sis-amarillo:#ffcc00;--sis-cian:#32ade6;--sis-azul:#007aff;
+  --segmento:#ffffff;--bisel:#1c1c1e;--bisel-borde:rgba(0,0,0,.25);
+  --nuevo:#1f7a44;--nuevo-suave:rgba(31,122,68,.10);
+  --sombra-tarjeta:0 0 0 .5px rgba(0,0,0,.07);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --pagina:#0b0b0d;--fondo:#000000;--superficie:#1c1c1e;--hundida:#2c2c2e;
+    --relleno:rgba(118,118,128,.24);--relleno-fuerte:rgba(120,120,128,.36);--relleno-suave:rgba(118,118,128,.18);
+    --texto:#ffffff;--texto-2:#aeaeb2;--texto-3:#98989f;--texto-4:#5a5a5f;--separador:rgba(84,84,88,.6);
+    --acento:#3b9bff;--acento-solido:#0071e3;--acento-suave:#13314f;--sobre-acento:#ffffff;
+    --verde:#30d158;--verde-suave:#1d3a25;--verde-texto:#30d158;
+    --naranja-suave:#42301a;--naranja-texto:#ff9f0a;
+    --rojo:#e5251b;--rojo-suave:#44201f;--rojo-texto:#ff6961;
+    --amarillo-suave:#3f3714;--amarillo-texto:#ffd60a;
+    --sis-naranja:#ff9f0a;--sis-amarillo:#ffd60a;--sis-cian:#64d2ff;--sis-azul:#0a84ff;
+    --segmento:#636366;--bisel:#2c2c2e;--bisel-borde:rgba(255,255,255,.14);
+    --nuevo:#7ee0a1;--nuevo-suave:rgba(126,224,161,.12);
+    --sombra-tarjeta:0 0 0 .5px rgba(255,255,255,.09);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --pagina:#0b0b0d;--fondo:#000000;--superficie:#1c1c1e;--hundida:#2c2c2e;
+  --relleno:rgba(118,118,128,.24);--relleno-fuerte:rgba(120,120,128,.36);--relleno-suave:rgba(118,118,128,.18);
+  --texto:#ffffff;--texto-2:#aeaeb2;--texto-3:#98989f;--texto-4:#5a5a5f;--separador:rgba(84,84,88,.6);
+  --acento:#3b9bff;--acento-solido:#0071e3;--acento-suave:#13314f;--sobre-acento:#ffffff;
+  --verde:#30d158;--verde-suave:#1d3a25;--verde-texto:#30d158;
+  --naranja-suave:#42301a;--naranja-texto:#ff9f0a;
+  --rojo:#e5251b;--rojo-suave:#44201f;--rojo-texto:#ff6961;
+  --amarillo-suave:#3f3714;--amarillo-texto:#ffd60a;
+  --sis-naranja:#ff9f0a;--sis-amarillo:#ffd60a;--sis-cian:#64d2ff;--sis-azul:#0a84ff;
+  --segmento:#636366;--bisel:#2c2c2e;--bisel-borde:rgba(255,255,255,.14);
+  --nuevo:#7ee0a1;--nuevo-suave:rgba(126,224,161,.12);
+  --sombra-tarjeta:0 0 0 .5px rgba(255,255,255,.09);
+  color-scheme:dark;
+}
+:root{
+  --f-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,sans-serif;
+  --f-red:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --ease-resorte:cubic-bezier(.2,.9,.3,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--pagina);color:var(--texto);font:16px/1.4 var(--f-sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pag{max-width:1100px;margin:0 auto;padding-top:28px;padding-bottom:56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.op{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acento)}
+h1{font-size:28px;line-height:1.15;letter-spacing:-.025em;margin:4px 0 8px;text-wrap:balance}
+.idea{color:var(--texto-2);margin:0 0 6px;font-size:15px;max-width:72ch}
+.nota-chica{font-size:13px;color:var(--texto-2);margin:0 0 16px}
+.et-nuevo{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--nuevo);border:1px solid var(--nuevo);border-radius:5px;padding:0 4px;margin-left:6px;line-height:13px;vertical-align:1px}
+
+/* ── Controles de la maqueta ── */
+.controles{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0 18px}
+.control{display:flex;flex-direction:column;gap:4px;min-width:0}
+.control>span{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--texto-3)}
+.seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--relleno);border-radius:10px;padding:2px;gap:2px;max-width:100%}
+.seg button{border:0;background:none;border-radius:8px;height:30px;padding:0 12px;font-size:13px;font-weight:600;color:var(--texto);white-space:nowrap;transition:background-color .16s}
+.seg button[aria-pressed="true"]{background:var(--segmento);box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+
+/* ── Escenario ── */
+.escenario{display:grid;gap:26px 22px;justify-content:center;align-items:start}
+.escenario.dos-tel{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),410px))}
+.cuadro-escena{min-width:0}
+.pastilla{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:99px;padding:3px 10px;margin:0 0 8px;background:var(--relleno);color:var(--texto-2)}
+.pastilla.prop{background:var(--acento-suave);color:var(--acento)}
+.pie-escena{font-size:13.5px;color:var(--texto-2);margin:10px 4px 0;max-width:60ch}
+
+/* Teléfono */
+.tel{width:min(410px,100%);margin:0 auto;background:var(--bisel);border-radius:46px;padding:10px;box-shadow:0 0 0 1px var(--bisel-borde),0 18px 50px rgba(0,0,0,.18)}
+.pantalla{position:relative;height:780px;border-radius:36px;overflow:hidden;background:var(--fondo);display:flex;flex-direction:column;padding-top:10px}
+.t-barra{display:flex;height:44px;flex:none;align-items:center;justify-content:space-between;padding:0 8px}
+.t-barra button{border:0;background:none;height:44px;padding:0 8px;color:var(--acento);font-size:17px;letter-spacing:-.022em;display:inline-flex;align-items:center;gap:4px}
+.t-barra h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.022em}
+.t-filtros{flex:none;padding:0 14px 8px}
+.t-filtros .seg{display:grid;width:100%}
+.t-filtros .seg button{font-size:13px;padding:0 6px}
+.t-tira{flex:none;display:flex;flex-direction:column;gap:6px;padding:0 14px 8px}
+.t-tira .fila{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--texto-2)}
+.t-tira .fila b{font-family:var(--f-red);color:var(--texto);font-variant-numeric:tabular-nums}
+.flecha{display:grid;place-items:center;width:34px;height:30px;border-radius:9px;border:0;background:var(--relleno);color:var(--acento)}
+.puntos-tira{display:flex;gap:4px}
+.puntos-tira i{flex:1;height:6px;border-radius:99px;background:var(--separador);align-self:center}
+.puntos-tira i.v{background:var(--verde)}
+.puntos-tira i.on{height:10px;outline:2px solid var(--acento-solido);outline-offset:1px}
+.carril{flex:1;min-height:0;display:flex;padding:0 10px}
+.carril>.tarjeta{flex:1;min-width:0}
+.t-abajo{flex:none;display:grid;grid-template-columns:auto 1fr;gap:8px;padding:10px 12px 22px}
+.boton{min-height:44px;border:0;border-radius:99px;padding:0 20px;font-size:17px;font-weight:600;letter-spacing:-.022em;background:var(--acento-solido);color:var(--sobre-acento);transition:transform .1s ease-out}
+.boton.gris{background:var(--relleno);color:var(--acento)}
+.boton:active,.btn-renglon:active,.mini-ev:active{transform:scale(.97)}
+
+/* Mesa (iPad / computadora), dibujada a 1024 px y escalada para caber */
+.mesa-escala{width:100%;overflow:hidden;position:relative}
+.mesa{width:1024px;transform-origin:0 0;position:absolute;left:0;top:0}
+.ventana{background:var(--fondo);border-radius:22px;padding:22px 24px 26px;box-shadow:0 0 0 1px var(--bisel-borde),0 18px 50px rgba(0,0,0,.14);position:relative;overflow:hidden}
+.m-cab{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px}
+.m-cab h2{margin:0;font-size:28px;line-height:34px;letter-spacing:-.03em;font-weight:700}
+.m-cab p{margin:2px 0 0;font-size:15px;color:var(--texto-2)}
+.salir{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:99px;border:0;background:var(--superficie);box-shadow:var(--sombra-tarjeta);color:var(--acento);font-size:15px;font-weight:600}
+.m-grid{display:grid;grid-template-columns:19rem minmax(0,1fr);gap:16px;align-items:start}
+.m-izq{display:flex;flex-direction:column;gap:12px;min-width:0}
+.camas{background:var(--superficie);border-radius:16px;overflow:hidden;box-shadow:var(--sombra-tarjeta)}
+.camas div{display:grid;grid-template-columns:8px 3rem minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 12px;font-size:15px;letter-spacing:-.015em}
+.camas div+div{border-top:.5px solid var(--separador)}
+.camas div.on{background:var(--acento-suave)}
+.camas i{width:8px;height:8px;border-radius:50%;background:var(--separador)}
+.camas i.v{background:var(--verde)}.camas i.g{background:var(--rojo)}
+.camas b{font-family:var(--f-red);font-weight:700;font-variant-numeric:tabular-nums}
+.camas span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camas em{font-style:normal;font-family:var(--f-red);font-weight:700;font-size:13px;color:var(--texto-2)}
+.atajos{font-size:12px;color:var(--texto-3);padding:0 4px;margin:0}
+
+/* ── La tarjeta (TarjetaPase) ── */
+.tarjeta{background:var(--superficie);box-shadow:var(--sombra-tarjeta);min-width:0;position:relative;corner-shape:superellipse(1.6)}
+.tarjeta.tel-v{display:flex;flex-direction:column;gap:6px;overflow-y:auto;overscroll-behavior-y:contain;border-radius:22px;padding:12px 14px;scrollbar-width:none}
+.tarjeta.tel-v::-webkit-scrollbar{display:none}
+.tarjeta.tel-v>*{flex-shrink:0}
+.tarjeta.mesa-v{display:flex;flex-direction:column;gap:12px;border-radius:20px;padding:20px}
+.tarjeta.suelta{overflow:visible}
+.cabeza{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.cama{display:grid;place-items:center;height:46px;min-width:56px;max-width:8.5rem;padding:0 8px;border-radius:13px;background:var(--acento-suave);color:var(--acento);font-family:var(--f-red);font-weight:700;font-size:21px;font-variant-numeric:tabular-nums}
+.mesa-v .cama{height:56px;min-width:70px;font-size:26px}
+.cabeza h3{margin:0;font-size:17px;line-height:22px;font-weight:700;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mesa-v .cabeza h3{font-size:20px;line-height:25px}
+.cabeza p{margin:0;font-size:12px;line-height:16px;color:var(--texto-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mesa-v .cabeza p{font-size:15px;line-height:20px}
+.visto{text-align:right;font-size:11px;line-height:1.2;font-weight:600;color:var(--texto-2);max-width:6rem}
+.visto span{font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:7px;padding:2px 7px 2px 3px;line-height:18px;background:color-mix(in srgb,var(--chip) 14%,var(--superficie));color:color-mix(in srgb,var(--chip) 62%,var(--texto))}
+.chip .mos{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;background:var(--chip);color:#fff}
+.chip.amar{color:var(--amarillo-texto)}.chip.amar .mos{color:rgba(0,0,0,.78)}
+.dx{margin:0;font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mesa-v .dx{font-size:15px;line-height:20px;-webkit-line-clamp:3}
+.dx span{color:var(--texto-2)}
+.franja{border-radius:13px;padding:6px 12px}
+.franja.acento{background:var(--acento-suave);color:var(--acento)}
+.franja.naranja{background:var(--naranja-suave);color:var(--naranja-texto)}
+.franja.verde{background:var(--verde-suave);color:var(--verde-texto)}
+.franja .rot{display:block;font-size:11px;line-height:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.franja .rot span{font-weight:600;letter-spacing:0;text-transform:none}
+.franja b{display:block;font-size:15px;line-height:1.25;letter-spacing:-.02em;color:var(--texto)}
+.labs{display:flex;flex-direction:column;gap:4px}
+.labs .rej{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.labs .lab{border-radius:9px;padding:4px 2px;text-align:center;background:var(--hundida);min-width:0}
+.labs .lab small{display:block;font-size:11px;line-height:13px;font-weight:600;color:var(--texto-3)}
+.labs .lab b{display:block;font-family:var(--f-red);font-size:15px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.labs .lab.fuera{background:var(--rojo-suave)}.labs .lab.fuera b{color:var(--rojo-texto)}
+.labs .lab.falta b{color:var(--texto-3)}
+.labs p{margin:0;font-size:12px;line-height:16px;color:var(--texto-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rotulo{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;line-height:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--texto-3)}
+.rotulo .enlace{border:0;background:none;padding:0;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--acento)}
+.pend{display:flex;flex-direction:column}
+.renglon{display:grid;min-height:37px;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:4px 0}
+.renglon+.renglon{border-top:.5px solid var(--separador)}
+.renglon i{width:9px;height:9px;border-radius:50%;background:var(--acento-solido)}
+.renglon i.prioritario{background:var(--rojo)}
+.renglon i.en_curso{background:none;border:2px solid var(--naranja-texto)}
+.renglon i.vacio{background:var(--verde)}
+.renglon b{display:block;font-size:15px;line-height:1.25;font-weight:600;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.renglon small{display:block;font-size:12px;line-height:16px;color:var(--texto-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn-renglon{position:relative;display:inline-flex;align-items:center;min-height:30px;border:0;border-radius:99px;background:var(--acento-suave);color:var(--acento);padding:0 12px;font-size:13px;font-weight:700;white-space:nowrap;transition:transform .1s ease-out}
+.y-mas{align-self:flex-start;border:0;background:none;padding:2px 0 0;font-size:13px;font-weight:600;color:var(--acento)}
+.ultimo{border-top:.5px solid var(--separador);padding-top:6px;font-size:12px;line-height:1.35;color:var(--texto-2)}
+.tel-v .ultimo{margin-top:auto}
+.ultimo>b{display:block;font-size:11px;line-height:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--texto-3)}
+.ultimo span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ultimo span.et-nuevo{display:inline-block;overflow:visible}
+.pie-mesa{display:grid;grid-template-columns:auto 1fr;gap:8px;margin-top:4px}
+
+/* Cambio B: recuadro de alto fijo que se desplaza por dentro */
+.caja{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;position:relative;-webkit-overflow-scrolling:touch}
+.caja.hay-mas{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 30px),transparent)}
+.caja.hay-arriba.hay-mas{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 14px,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(to bottom,transparent,#000 14px,#000 calc(100% - 30px),transparent)}
+.caja.hay-arriba:not(.hay-mas){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 14px);mask-image:linear-gradient(to bottom,transparent,#000 14px)}
+
+/* Cambio A: evidencia reciente */
+.evid{display:flex;flex-direction:column;gap:5px}
+.minis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.mesa-v .minis{grid-template-columns:repeat(5,88px);gap:10px}
+.mini-ev{border:0;background:none;padding:0;text-align:left;min-width:0;display:flex;flex-direction:column;transition:transform .1s ease-out}
+.mini-ev .cuadro{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#0b0c0f}
+.mini-ev .cuadro>*{position:absolute;inset:0;width:100%;height:100%}
+.mini-ev b{display:block;margin-top:4px;font-size:11px;line-height:13px;font-weight:600;color:var(--texto);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-ev small{display:block;font-size:11px;line-height:13px;color:var(--texto-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mesa-v .mini-ev b,.mesa-v .mini-ev small{font-size:12px;line-height:15px}
+.mini-ev .punto-nuevo{position:absolute;inset:auto;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:var(--sis-azul);box-shadow:0 0 0 2px rgba(255,255,255,.9)}
+.mini-ev .falta{position:absolute;inset:auto 0 0 0;height:auto;width:auto;background:rgba(255,149,0,.94);color:#1d1200;font-size:9.5px;line-height:15px;font-weight:700;text-align:center;letter-spacing:.01em}
+.mesa-v .mini-ev .falta{font-size:11px;line-height:18px}
+.mini-ev.con-falta .cuadro{outline:2px solid var(--sis-naranja);outline-offset:-2px}
+.mini-ev.con-falta small{color:var(--naranja-texto);font-weight:600}
+.cuadro.mas{background:var(--relleno)!important;display:grid!important;place-items:center;color:var(--acento);font-family:var(--f-red);font-weight:700;font-size:20px}
+.mesa-v .cuadro.mas{font-size:24px}
+
+/* Dibujos ficticios (nunca fotos reales) */
+.f{display:block;background:linear-gradient(135deg,#d9b9a4,#c79a86);position:relative;overflow:hidden}
+.f::before{content:"";position:absolute;left:18%;right:18%;top:46%;height:var(--h,10%);border-radius:99px;background:var(--c,#8c2f39);transform:rotate(-8deg);box-shadow:0 0 0 var(--b,6px) rgba(170,60,60,var(--a,.35))}
+.f::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(82deg,transparent 0 17%,rgba(60,30,30,var(--p,.5)) 17% 18.2%);-webkit-mask:linear-gradient(#000,#000) center/64% 22% no-repeat;mask:linear-gradient(#000,#000) center/64% 22% no-repeat}
+.d1{--h:11%;--b:9px;--a:.5;--c:#8c1f2b}.d2{--h:10%;--b:8px;--a:.42;--c:#8c2a33}.d3{--h:9%;--b:6px;--a:.32;--c:#93404a}.d4{--h:8%;--b:5px;--a:.24;--c:#9c5560}
+.clavos{display:block;background:linear-gradient(160deg,#d6b39c,#c3937d);position:relative;overflow:hidden}
+.clavos::before{content:"";position:absolute;left:8%;right:8%;top:30%;height:9%;background:linear-gradient(#9aa3ad,#6e7781);border-radius:3px}
+.clavos::after{content:"";position:absolute;left:20%;top:38%;width:6%;height:40%;background:#8e969f;box-shadow:calc(var(--w,60px)*.18) 0 0 #8e969f,calc(var(--w,60px)*.36) 0 0 #8e969f,calc(var(--w,60px)*.54) 0 0 #8e969f;border-radius:2px}
+.rx{display:block;background:#0a0b0d}.rx svg,.ecg svg{display:block;width:100%;height:100%}
+.ecg{display:block;background-color:#fbecec;background-image:linear-gradient(rgba(220,90,90,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(220,90,90,.28) 1px,transparent 1px);background-size:8px 8px}
+.hoja{display:block;background:#cfcac0;position:relative}
+.hoja::before{content:"";position:absolute;left:16%;right:14%;top:9%;bottom:7%;background:#fbfaf7 linear-gradient(#5b7fb5,#5b7fb5) 12% 9%/50% 5% no-repeat;transform:rotate(-3deg);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.hoja::after{content:"";position:absolute;left:24%;right:22%;top:28%;bottom:18%;background:repeating-linear-gradient(#9a9a9a 0 1.5px,transparent 1.5px 11%);transform:rotate(-3deg);opacity:.7}
+
+/* ── Capa: visor de fotos y «todas» ── */
+.capa{position:absolute;inset:0;z-index:40}
+.capa.fija{position:fixed}
+.visor{background:#000;color:#fff;display:flex;flex-direction:column;height:100%;padding:12px 12px 16px;animation:aparece .28s var(--ease-resorte) both}
+.capa.fija .visor{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+@keyframes aparece{from{opacity:0;transform:scale(.96)}}
+.v-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px}
+.v-barra b{min-width:0;flex:1;text-align:center;font-size:17px;font-weight:600;letter-spacing:-.022em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-barra span{min-width:40px;text-align:right;font-size:15px;color:rgba(255,255,255,.75);font-variant-numeric:tabular-nums;white-space:nowrap}
+.v-btn{position:relative;flex:none;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff}
+.v-btn[aria-disabled="true"]{opacity:.3}
+.v-vista{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:14px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.v-pista{position:absolute;inset:0;display:flex;will-change:transform}
+.v-panel{flex:0 0 100%;height:100%;display:grid;place-items:center;padding:0 2px}
+.v-panel>*{width:100%;height:100%;border-radius:12px}
+.v-panel .alto{width:auto;max-width:100%;aspect-ratio:3/4}
+.v-pie{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px}
+.v-pie .quien{min-width:0;flex:1;text-align:center;font-size:15px;color:rgba(255,255,255,.82)}
+.v-pie .quien span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-pie .quien small{display:block;font-size:13px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-puntos{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;padding-top:8px}
+.v-puntos i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3)}
+.v-puntos i.on{background:#fff}
+.v-puntos i.h{background:none;border:1px dashed #ff9f0a}
+.v-acc{display:flex;gap:8px;justify-content:center;padding-top:12px;max-width:28rem;margin:0 auto;width:100%}
+.v-acc button{flex:1;height:44px;border:0;border-radius:99px;background:rgba(255,255,255,.16);color:#fff;font-size:15px;font-weight:600}
+.v-acc button.p{background:#0071e3}
+.v-acc button.rojo{background:rgba(255,69,58,.22);color:#ff8a80}
+.evo-sub{margin:-4px 0 10px;text-align:center;font-size:13px;color:rgba(255,255,255,.65)}
+.evo-grande{flex:1;min-height:0;display:grid;place-items:center}
+.evo-grande>*{height:100%;max-width:100%;aspect-ratio:3/4;border-radius:12px}
+.evo-quien{text-align:center;font-size:14px;color:rgba(255,255,255,.8);padding:8px 0 2px;min-height:40px}
+.evo-tira{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 4px;scrollbar-width:none}
+.evo-dia{flex:none;width:64px;border:0;background:none;color:#fff;padding:0;text-align:center}
+.evo-dia .f,.evo-dia .clavos,.evo-dia .hueco{display:block;width:64px;height:64px;border-radius:11px}
+.evo-dia.on .f,.evo-dia.on .clavos{outline:3px solid #0a84ff;outline-offset:1px}
+.evo-dia b{display:block;font-size:12px;margin-top:5px}
+.evo-dia small{display:block;font-size:11px;color:rgba(255,255,255,.6)}
+.hueco{display:grid!important;place-items:center;border:1.5px dashed rgba(255,159,10,.8);color:#ff9f0a;font-size:11.5px;font-weight:600;background:rgba(255,159,10,.12)}
+.hoja-todas{position:absolute;inset:0;background:rgba(0,0,0,.28);display:flex;align-items:flex-end;animation:velo .2s ease-out both}
+.capa.fija .hoja-todas{align-items:center;justify-content:center}
+@keyframes velo{from{opacity:0}}
+.hoja-todas>div{background:var(--fondo);color:var(--texto);width:100%;max-height:88%;overflow-y:auto;border-radius:22px 22px 0 0;padding:16px 16px 26px;animation:sube .42s var(--ease-resorte) both}
+.capa.fija .hoja-todas>div{max-width:560px;border-radius:22px;max-height:86vh}
+@keyframes sube{from{transform:translateY(100%)}}
+.ht-cab{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ht-cab h3{margin:0;font-size:20px;letter-spacing:-.025em;line-height:1.2}
+.ht-cab p{margin:2px 0 0;font-size:13px;color:var(--texto-2)}
+.x{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:var(--relleno);color:var(--texto-2);display:grid;place-items:center}
+.ht-grupo{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--texto-2);margin:16px 2px 8px}
+.ht-minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px}
+.aviso-maq{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);z-index:45;background:rgba(30,30,32,.94);color:#fff;font-size:13.5px;padding:9px 14px;border-radius:14px;max-width:88%;text-align:center;animation:aparece .28s var(--ease-resorte) both;pointer-events:none}
+.aviso-maq.fijo{position:fixed;bottom:24px}
+
+/* Variantes y notas */
+h2.sec{font-size:20px;letter-spacing:-.02em;margin:40px 0 4px}
+.sec-sub{margin:0 0 14px;color:var(--texto-2);font-size:14.5px}
+.variantes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 18px;align-items:start}
+.variante h3{font-size:15px;margin:0 0 2px;letter-spacing:-.01em}
+.variante p{font-size:13.5px;color:var(--texto-2);margin:0 0 10px;min-height:38px}
+.variante .fondo-v{background:var(--fondo);border-radius:26px;padding:10px}
+.resumen{margin-top:36px;padding-top:20px;border-top:.5px solid var(--separador)}
+.resumen h2{font-size:19px;margin:0 0 8px}
+.resumen p{margin:0 0 6px;font-size:15px;max-width:75ch}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="pag">
+  <div class="op">Maqueta · no está construido</div>
+  <h1>La tarjeta del pase de visita: evidencia a la vista y pendientes completos</h1>
+  <p class="idea">La misma tarjeta de hoy, con dos cambios: una tira de <b>evidencia reciente</b> (radiografías, fotos de la curación y estudios nuevos) y la <b>lista completa de pendientes</b> dentro de la tarjeta, sin salir a la ficha. Cambia entre «Hoy» y «Propuesta» para comparar. Toca las miniaturas: se abren en grande y se cierran.</p>
+  <p class="nota-chica">Paciente inventado. Las «fotos» y radiografías son dibujos de ejemplo, no imágenes reales. Lo nuevo lleva la etiqueta <span class="et-nuevo" style="margin:0">Nuevo</span>.</p>
+
+  <div class="controles">
+    <div class="control"><span>Versión</span>
+      <div class="seg" id="c-modo" role="group" aria-label="Versión">
+        <button data-v="hoy" aria-pressed="false">Hoy</button>
+        <button data-v="propuesta" aria-pressed="true">Propuesta</button>
+        <button data-v="las-dos" aria-pressed="false">Las dos</button>
+      </div></div>
+    <div class="control"><span>Pantalla</span>
+      <div class="seg" id="c-pantalla" role="group" aria-label="Pantalla">
+        <button data-v="telefono" aria-pressed="true">Teléfono</button>
+        <button data-v="mesa" aria-pressed="false">iPad / computadora</button>
+      </div></div>
+    <div class="control"><span>Apariencia</span>
+      <div class="seg" id="c-tema" role="group" aria-label="Apariencia">
+        <button data-v="auto" aria-pressed="true">Auto</button>
+        <button data-v="light" aria-pressed="false">Claro</button>
+        <button data-v="dark" aria-pressed="false">Oscuro</button>
+      </div></div>
+  </div>
+
+  <div id="escenario" class="escenario"></div>
+
+  <h2 class="sec">Otros pacientes (propuesta)</h2>
+  <p class="sec-sub">Cómo queda la tarjeta según cuántas fotos haya. Sin fotos, la tarjeta queda igual que hoy.</p>
+  <div class="variantes" id="variantes"></div>
+
+  <div class="resumen">
+    <h2>Qué cambia y qué no</h2>
+    <p><b>Cambia:</b> la tarjeta muestra la evidencia reciente (Rx de la lesión y de control, la última foto de cada curación con su aviso «falta la de hoy», y lo que se subió desde el último pase), y la lista de pendientes ya no se corta: se desliza dentro de la tarjeta, lo más reciente arriba. «Lo último» también se muestra completo.</p>
+    <p><b>No cambia:</b> no se toca la base de datos ni lo que se guarda. Completar un pendiente sigue igual (mismos botones: Capturar, Recabar, Imprimir, Hecho). «＋ Pendiente», «Visto» y la ficha siguen donde están.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const menosMovimiento=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ── Dibujos ficticios ── */
+function rxCadera(implante){
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect width="100" height="100" fill="#0a0b0d"/>
+  <path d="M-4 20 Q22 6 46 18" stroke="#7d848d" stroke-width="9" fill="none" opacity=".55"/>
+  <circle cx="35" cy="31" r="11.5" fill="#c9ced6" opacity=".82"/>
+  <path d="M39 35 L56 46 L51 56 L34 42 Z" fill="#bfc5cd" opacity=".82"/>
+  <path d="M52 39 Q63 37 65 48 L61 61 L50 56 Z" fill="#b5bbc4" opacity=".78"/>
+  <path d="M49 54 L62 58 L67 104 L52 104 Z" fill="#c4c9d1" opacity=".84"/>
+  <path d="M55 63 L60 64 L62 104 L56 104 Z" fill="#6f757e" opacity=".55"/>
+  <path d="M45 43 L51 50 L48 53 L57 58 L55 63" stroke="#0a0b0d" stroke-width="${implante?1.2:2.4}" fill="none"/>
+  ${implante?`<path d="M60 64 L33 31" stroke="#f4f6f8" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M36 34 L33 31" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+  <rect x="62" y="58" width="5" height="40" rx="1.5" fill="#f4f6f8" transform="rotate(-3 64 78)"/>
+  <path d="M54 72 H67 M54.5 80 H67.5 M55 88 H68" stroke="#e9edf1" stroke-width="2.2" stroke-linecap="round"/>`:""}
+  </svg>`;
+}
+function rxTibia(fijador){
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect width="100" height="100" fill="#0a0b0d"/>
+  <path d="M40 -4 L56 -4 L55 46 L41 46 Z" fill="#c4c9d1" opacity=".84"/>
+  <path d="M42 54 L56 52 L57 104 L43 104 Z" fill="#c4c9d1" opacity=".84"/>
+  <path d="M62 -4 L67 -4 L67 104 L62 104 Z" fill="#9aa0a8" opacity=".6"/>
+  <path d="M40 46 L47 50 L44 53 L56 52" stroke="#0a0b0d" stroke-width="${fijador?1.2:2.4}" fill="#0a0b0d"/>
+  ${fijador?`<rect x="18" y="6" width="6" height="88" rx="2" fill="#f1f3f5"/>
+  <path d="M21 18 H55 M21 32 H55 M21 66 H56 M21 80 H56" stroke="#e7ebef" stroke-width="2.6" stroke-linecap="round"/>`:""}
+  </svg>`;
+}
+function rxTorax(){
+  let costillas="";
+  for(let i=0;i<6;i++){const y=26+i*10;costillas+=`<path d="M50 ${y} Q30 ${y-6} 14 ${y+8}" stroke="#a9afb8" stroke-width="2" fill="none" opacity=".55"/><path d="M50 ${y} Q70 ${y-6} 86 ${y+8}" stroke="#a9afb8" stroke-width="2" fill="none" opacity=".55"/>`;}
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect width="100" height="100" fill="#0a0b0d"/>
+  <ellipse cx="30" cy="54" rx="17" ry="32" fill="#2a2d33"/><ellipse cx="70" cy="54" rx="17" ry="32" fill="#2a2d33"/>
+  <path d="M44 18 L56 18 L60 60 Q58 80 50 84 Q40 80 40 60 Z" fill="#9097a1" opacity=".75"/>
+  ${costillas}
+  <path d="M6 18 Q30 10 46 16 M94 18 Q70 10 54 16" stroke="#c9ced6" stroke-width="3" fill="none" opacity=".7"/>
+  </svg>`;
+}
+function ecgTrazo(){
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="#2b2b2e" stroke-width="1.6" stroke-linejoin="round" points="0,52 10,52 13,48 16,52 20,52 22,56 24,24 27,64 29,52 36,52 40,46 45,52 54,52 57,48 60,52 64,52 66,56 68,24 71,64 73,52 80,52 84,46 89,52 100,52"/></svg>`;
+}
+const DIBUJO={
+  "rx-cadera":()=>`<span class="rx">${rxCadera(false)}</span>`,
+  "rx-cadera-dhs":()=>`<span class="rx">${rxCadera(true)}</span>`,
+  "rx-tibia":()=>`<span class="rx">${rxTibia(false)}</span>`,
+  "rx-tibia-fijador":()=>`<span class="rx">${rxTibia(true)}</span>`,
+  "rx-torax":()=>`<span class="rx">${rxTorax()}</span>`,
+  "ecg":()=>`<span class="ecg">${ecgTrazo()}</span>`,
+  "hoja":()=>`<span class="hoja"></span>`,
+  "d1":()=>`<span class="f d1"></span>`,"d2":()=>`<span class="f d2"></span>`,"d3":()=>`<span class="f d3"></span>`,"d4":()=>`<span class="f d4"></span>`,
+  "c1":()=>`<span class="clavos"></span>`
+};
+const dibujo=k=>(DIBUJO[k]||DIBUJO.hoja)();
+
+/* ── Datos ficticios ── */
+const P1={
+  id:"P1",nombre:"Paciente Prueba Uno",cama:"204",sub:"67 a · F · día 6 · Dr. Prueba Cinco",
+  visto:{quien:"Lo vio R2 Prueba",hora:"07:58"},
+  estado:{texto:"En evolución",color:"var(--sis-naranja)",icono:"act"},
+  dx:"Fractura transtrocantérica de cadera derecha y fractura de radio distal derecho.",plan:"Operado: RAFI de cadera con DHS (5 dic).",
+  franja:{tono:"acento",rotulo:"Sigue",detalle:"Prioritario",titulo:"Hb posquirúrgica"},
+  labs:[["Hb","9.4","fuera"],["TP","12.8"],["Plaq","245k"],["Glu","112"],["TSH","—","falta"]],
+  toma:"Hoy 06:10",
+  pendientes:[
+    {t:"Hb posquirúrgica",m:"prioritario",d:"Prioritario · Pedido hace 40 min",b:"Capturar",min:40,prio:1},
+    {t:"Curación de herida",m:"abierto",d:"Desde hace 1 h",b:"Hecho",min:70},
+    {t:"Rx de control de cadera",m:"en_curso",d:"Pedido hace 3 h",b:"Recabar",min:180},
+    {t:"Laboratorio especial: albúmina",m:"en_curso",d:"Pedido hace 18 h",b:"Recabar",min:1080},
+    {t:"Valoración preanestésica",m:"abierto",d:"Falta pedir",b:"Imprimir",min:1300,prot:1},
+    {t:"Interconsulta a Medicina Interna",m:"en_curso",d:"Pedido hace 1 día",b:"Recabar",min:1500},
+    {t:"Material de osteosíntesis: placa volar 3.5",m:"abierto",d:"Desde hace 2 días",b:"Hecho",min:2900}
+  ],
+  ultimos:[
+    "Hoy 07:30 · Electrocardiograma · hecho · R1 Prueba Dos",
+    "Ayer 19:10 · Visto en pase de visita · Dr. Prueba Cinco",
+    "Ayer 16:45 · Biometría hemática · Hb 9.4 g/dL · R2 Prueba Tres",
+    "Ayer 11:20 · Tele de tórax · hecho · R1 Prueba Dos",
+    "Ayer 09:05 · Curación de herida · 1 foto · R1 Prueba Dos",
+    "6 dic 09:30 · Curación de herida · 1 foto · R2 Prueba Tres",
+    "5 dic 18:30 · Rx de control · 1 foto · R2 Prueba Tres"
+  ],
+  evidencia:[
+    {grupo:"rx",que:"Rx lesión",cuando:"3 dic",titulo:"Radiografía de la lesión · 3 dic",quien:"22:40 · R1 Prueba Dos",nota:"Urgencias, AP de pelvis",dib:"rx-cadera"},
+    {grupo:"rx",que:"Rx control",cuando:"5 dic",titulo:"Rx de control · 5 dic",quien:"18:30 · R2 Prueba Tres",nota:"Posquirúrgica inmediata",dib:"rx-cadera-dhs"},
+    {grupo:"serie",que:"Curación",cuando:"ayer",falta:true,titulo:"Curación de herida · ayer",quien:"09:05 · R1 Prueba Dos",nota:"Bordes afrontados, sin secreción",dib:"d3",
+     serie:{nombre:"Curación de herida",sub:"Diaria · desde 6 dic · falta la de hoy",dias:[
+       {n:1,f:"6 dic",dib:"d1",q:"09:30 · R2 Prueba Tres · «Eritema perilesional»"},
+       {n:2,f:"7 dic",dib:"d3",q:"09:05 · R1 Prueba Dos · «Bordes afrontados, sin secreción»"},
+       {n:3,f:"hoy",dib:null,q:"Falta la de hoy"}]}},
+    {grupo:"nuevo",nuevo:true,que:"ECG",cuando:"hoy 07:30",titulo:"Electrocardiograma · hoy",quien:"07:30 · R1 Prueba Dos",nota:"Para la valoración preanestésica",dib:"ecg"},
+    {grupo:"nuevo",nuevo:true,que:"BH",cuando:"ayer 16:45",titulo:"Biometría hemática · ayer",quien:"16:45 · R2 Prueba Tres",nota:"Hoja del laboratorio",dib:"hoja"},
+    {grupo:"nuevo",nuevo:true,que:"Tele tórax",cuando:"ayer 11:20",titulo:"Tele de tórax · ayer",quien:"11:20 · R1 Prueba Dos",nota:"",dib:"rx-torax"}
+  ]
+};
+const P2={
+  id:"P2",nombre:"Paciente Prueba Dos",cama:"207",sub:"45 a · M · día 2 · Dra. Prueba Seis",
+  estado:{texto:"En protocolo",color:"var(--sis-amarillo)",icono:"port",amar:1},
+  dx:"Fractura de diáfisis de tibia izquierda.",plan:"Cirugía: enclavado centromedular.",
+  franja:{tono:"naranja",rotulo:"Le falta",detalle:"Para programar",titulo:"Valoración preanestésica, Tele de tórax"},
+  labs:[["Hb","13.9"],["TP","13.1"],["Plaq","310k"],["Glu","96"],["TSH","2.1"]],toma:"Ayer 06:20 · vence en 5 días",
+  pendientes:[
+    {t:"Tele de tórax",m:"en_curso",d:"Pedido hace 2 h",b:"Recabar",min:120,prot:1},
+    {t:"Valoración preanestésica",m:"abierto",d:"Falta pedir",b:"Imprimir",min:600,prot:1}
+  ],
+  ultimos:["Ayer 18:40 · Laboratorios prequirúrgicos · hecho · R1 Prueba Dos","Ayer 10:05 · Visto en pase de visita · Dr. Prueba Cinco"],
+  evidencia:[]
+};
+const P3={
+  id:"P3",nombre:"Paciente Prueba Tres",cama:"211",sub:"72 a · F · día 1 · Dr. Prueba Cinco",
+  estado:{texto:"Recién ingresado",color:"var(--sis-cian)",icono:"pers"},
+  dx:"Fractura de radio distal derecho.",plan:"Plan: reducción cerrada y aparato de yeso.",
+  franja:{tono:"acento",rotulo:"Sigue",detalle:null,titulo:"Rx de control posreducción"},
+  labs:[["Hb","—","falta"],["TP","—","falta"],["Plaq","—","falta"],["Glu","—","falta"],["TSH","—","falta"]],toma:null,
+  pendientes:[{t:"Rx de control posreducción",m:"abierto",d:"Falta pedir",b:"Imprimir",min:90}],
+  ultimos:["Hoy 03:15 · Ingresó por guardia · R1 Prueba Dos"],
+  evidencia:[{grupo:"rx",nuevo:true,que:"Rx lesión",cuando:"hoy 02:50",titulo:"Radiografía de la lesión · hoy",quien:"02:50 · R1 Prueba Dos",nota:"Urgencias, AP y lateral",dib:"rx-tibia"}]
+};
+const P4={
+  id:"P4",nombre:"Paciente Prueba Cuatro",cama:"215",sub:"58 a · M · día 9 · Dra. Prueba Seis",
+  estado:{texto:"En evolución",color:"var(--sis-naranja)",icono:"act"},
+  dx:"Fractura expuesta de tibia derecha, Gustilo II.",plan:"Operado: fijador externo (1 dic).",
+  franja:{tono:"acento",rotulo:"Sigue",detalle:null,titulo:"Cuidado de clavos"},
+  labs:[["Hb","10.8"],["TP","12.5"],["Plaq","288k"],["Glu","104"],["TSH","—","falta"]],toma:"Ayer 06:05",
+  pendientes:[
+    {t:"Cuidado de clavos",m:"abierto",d:"Desde hace 1 h",b:"Hecho",min:60},
+    {t:"Biometría hemática de control",m:"en_curso",d:"Pedido hace 2 h",b:"Recabar",min:120}
+  ],
+  ultimos:["Ayer 09:40 · Cuidado de clavos · 1 foto · R2 Prueba Tres","Ayer 08:55 · Visto en pase de visita · Dra. Prueba Seis"],
+  evidencia:[
+    {grupo:"rx",que:"Rx lesión",cuando:"30 nov",titulo:"Radiografía de la lesión · 30 nov",quien:"23:10 · R1 Prueba Dos",nota:"",dib:"rx-tibia"},
+    {grupo:"rx",que:"Rx control",cuando:"1 dic",titulo:"Rx de control · 1 dic",quien:"16:20 · R2 Prueba Tres",nota:"",dib:"rx-tibia-fijador"},
+    {grupo:"serie",que:"Clavos",cuando:"ayer",falta:true,titulo:"Cuidado de clavos · ayer",quien:"09:40 · R2 Prueba Tres",nota:"Sin secreción en los trayectos",dib:"c1",
+     serie:{nombre:"Cuidado de clavos",sub:"Diario · desde 2 dic · falta la de hoy",dias:[
+       {n:5,f:"5 dic",dib:"c1",q:"09:10 · R1 Prueba Dos"},{n:6,f:"6 dic",dib:"c1",q:"09:35 · R2 Prueba Tres"},
+       {n:7,f:"7 dic",dib:"c1",q:"09:40 · R2 Prueba Tres · «Sin secreción en los trayectos»"},{n:8,f:"hoy",dib:null,q:"Falta la de hoy"}]}}
+  ]
+};
+const PACIENTES={P1,P2,P3,P4};
+const CAMAS=[["201","Paciente Prueba Diez",3,"v"],["202","Paciente Prueba Once",1,"v"],["204","Paciente Prueba Uno",7,""],["205","Paciente Prueba Doce",2,"g"],["207","Paciente Prueba Dos",2,""],["208","Paciente Prueba Trece",0,""],["210","Paciente Prueba Catorce",4,""],["211","Paciente Prueba Tres",1,""],["212","Paciente Prueba Quince",2,"v"],["213","Paciente Prueba Dieciséis",1,""],["215","Paciente Prueba Cuatro",2,""],["216","Paciente Prueba Diecisiete",3,""]];
+
+/* ── Íconos ── */
+const ICONO={
+  act:'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
+  port:'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h4"/></svg>',
+  pers:'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="8" r="4"/><path d="M3 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg>',
+  cruz:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  izq:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  der:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>'
+};
+
+/* ── Piezas de la tarjeta (mismo orden que TarjetaPase.tsx) ── */
+function cabeza(p){
+  return `<div class="cabeza"><span class="cama">${esc(p.cama)}</span>
+  <div style="min-width:0"><h3>${esc(p.nombre)}</h3><p>${esc(p.sub)}</p></div>
+  <div class="visto">${p.visto?`${esc(p.visto.quien)}<br><span>${esc(p.visto.hora)}</span>`:""}</div></div>`;
+}
+function chips(p){
+  const e=p.estado;
+  return `<div class="chips"><span class="chip${e.amar?" amar":""}" style="--chip:${e.color}"><span class="mos">${ICONO[e.icono]}</span>${esc(e.texto)}</span></div>`;
+}
+const diag=p=>`<p class="dx">${esc(p.dx)} <span>${esc(p.plan)}</span></p>`;
+function franja(p){
+  const f=p.franja;
+  return `<div class="franja ${f.tono}"><span class="rot">${esc(f.rotulo)}${f.detalle?`<span> · ${esc(f.detalle)}</span>`:""}</span><b>${esc(f.titulo)}</b></div>`;
+}
+function labs(p){
+  return `<div class="labs"><div class="rej" role="list" aria-label="Laboratorios clave">${p.labs.map(([e,v,c])=>`<div role="listitem" class="lab ${c||""}"><small>${e}</small><b>${v}</b></div>`).join("")}</div>
+  <p>${p.toma?esc(p.toma):"Sin laboratorios en esta estancia"}</p></div>`;
+}
+function ordenHoy(lista){
+  const peso=x=>x.prio?0:x.prot?1:2;
+  return lista.slice().sort((a,b)=>peso(a)-peso(b)||b.min-a.min);
+}
+const ordenReciente=lista=>lista.slice().sort((a,b)=>a.min-b.min);
+function renglon(x){
+  return `<div class="renglon"><i class="${x.m}" aria-hidden="true"></i><div style="min-width:0"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></div><button class="btn-renglon" data-maqueta="Se abre «${esc(x.b)}» igual que hoy">${esc(x.b)}</button></div>`;
+}
+function pendientes(p,modo,mesa){
+  const cab=`<div class="rotulo"><span>Pendientes · ${p.pendientes.length}${modo==="propuesta"&&p.pendientes.length>(mesa?5:3)?'<span class="et-nuevo">Completa</span>':""}</span><button class="enlace" data-maqueta="Se abre la ficha (igual que hoy)">Ficha</button></div>`;
+  if(!p.pendientes.length) return `<div class="pend">${cab}<div class="renglon"><i class="vacio"></i><div><b>Sin pendientes abiertos</b><small>Agrega lo que salga en el pase</small></div><span></span></div></div>`;
+  if(modo==="hoy"){
+    const cupo=mesa?6:3, orden=ordenHoy(p.pendientes), mas=orden.length-cupo;
+    return `<div class="pend" data-bloque-pendientes>${cab}${orden.slice(0,cupo).map(renglon).join("")}${mas>0?`<button class="y-mas" data-maqueta="Hoy: sale del pase y abre la ficha">y ${mas} más · abrir ficha</button>`:""}</div>`;
+  }
+  return `<div class="pend" data-bloque-pendientes>${cab}<div class="caja" data-filas="${mesa?5:3}" tabindex="0" aria-label="Pendientes, se desplaza">${ordenReciente(p.pendientes).map(renglon).join("")}</div></div>`;
+}
+function ultimo(p,modo,mesa){
+  if(modo==="hoy"){
+    return `<div class="ultimo" data-bloque-ultimo><b>Lo último</b>${p.ultimos.slice(0,2).map(u=>`<span>${esc(u)}</span>`).join("")}</div>`;
+  }
+  return `<div class="ultimo" data-bloque-ultimo><b>Lo último${p.ultimos.length>(mesa?5:3)?'<span class="et-nuevo">Completo</span>':""}</b><div class="caja" data-filas="${mesa?5:3}" tabindex="0" aria-label="Lo último, se desplaza">${p.ultimos.map(u=>`<span>${esc(u)}</span>`).join("")}</div></div>`;
+}
+function ordenEvidencia(p){
+  const g={rx:0,serie:1,nuevo:2};
+  return p.evidencia.map((e,i)=>({e,i})).sort((a,b)=>g[a.e.grupo]-g[b.e.grupo]||a.i-b.i);
+}
+function miniatura(p,e,i,mesa){
+  const falta=e.falta;
+  return `<button class="mini-ev${falta?" con-falta":""}" data-foto="${p.id}:${i}" aria-label="${esc(e.titulo)}${falta?", falta la de hoy":""}${e.nuevo?", nuevo desde el último pase":""}">
+    <span class="cuadro">${dibujo(e.dib)}${e.nuevo?'<i class="punto-nuevo"></i>':""}${falta?`<span class="falta">${mesa?"Falta la de hoy":"falta hoy"}</span>`:""}</span>
+    <b>${esc(e.que)}</b><small>${esc(e.cuando)}</small></button>`;
+}
+function evidencia(p,mesa){
+  if(!p.evidencia.length) return "";
+  const orden=ordenEvidencia(p), vis=orden.slice(0,4), resto=orden.length-vis.length;
+  return `<div class="evid" data-evidencia><div class="rotulo"><span>Evidencia reciente · ${orden.length}<span class="et-nuevo">Nuevo</span></span></div>
+  <div class="minis">${vis.map(({e,i})=>miniatura(p,e,i,mesa)).join("")}${resto>0?`<button class="mini-ev" data-todas="${p.id}" aria-label="Ver las ${orden.length}"><span class="cuadro mas">+${resto}</span><b>Ver todo</b><small>${orden.length} en total</small></button>`:""}</div></div>`;
+}
+function tarjeta(p,modo,variante,suelta){
+  const mesa=variante==="mesa";
+  const ev=modo==="propuesta"?evidencia(p,mesa):"";
+  const partes=mesa
+    ? [cabeza(p),chips(p),diag(p),franja(p),labs(p),ev,ultimo(p,modo,mesa),pendientes(p,modo,mesa),
+       `<div class="pie-mesa"><button class="boton gris" data-maqueta="＋ Pendiente: igual que hoy">＋ Pendiente</button><button class="boton" data-maqueta="Visto: igual que hoy">Visto ›</button></div>`]
+    : [cabeza(p),chips(p),diag(p),franja(p),labs(p),ev,pendientes(p,modo,mesa),ultimo(p,modo,mesa)];
+  return `<article class="tarjeta ${mesa?"mesa-v":"tel-v"}${suelta?" suelta":""}" aria-label="Cama ${esc(p.cama)}, ${esc(p.nombre)}">${partes.join("")}</article>`;
+}
+
+/* ── Marcos ── */
+function telefono(p,modo){
+  return `<div class="tel"><div class="pantalla" data-host>
+  <div class="t-barra"><button data-maqueta="Salir del pase">${ICONO.cruz} Salir</button><h2>Pase de visita</h2><button data-maqueta="Ir al censo">Censo</button></div>
+  <div class="t-filtros"><div class="seg" role="group" aria-label="Qué pacientes"><button aria-pressed="true">Todo el piso</button><button aria-pressed="false">Mis pacientes</button><button aria-pressed="false">Faltan de ver</button></div></div>
+  <div class="t-tira"><div class="fila"><button class="flecha" aria-label="Paciente anterior">${ICONO.izq}</button><span><b>3 de 12</b> · faltan 8 de ver</span><button class="flecha" aria-label="Paciente siguiente">${ICONO.der}</button></div>
+  <div class="puntos-tira" aria-hidden="true">${CAMAS.map((c,i)=>`<i class="${c[3]==="v"?"v":""}${i===2?" on":""}"></i>`).join("")}</div></div>
+  <div class="carril">${tarjeta(p,modo,"telefono")}</div>
+  <div class="t-abajo"><button class="boton gris" data-maqueta="＋ Pendiente: igual que hoy">＋ Pendiente</button><button class="boton" data-maqueta="Visto: igual que hoy">Visto ›</button></div>
+  </div></div>`;
+}
+function mesa(p,modo){
+  return `<div class="mesa-escala"><div class="mesa"><div class="ventana" data-host>
+  <div class="m-cab"><div><h2>Pase de visita</h2><p>3 de 12 · faltan 8 de ver</p></div><button class="salir" data-maqueta="Salir del pase">${ICONO.cruz} Salir</button></div>
+  <div class="m-grid"><div class="m-izq">
+    <div class="seg" style="display:grid" role="group" aria-label="Qué pacientes"><button aria-pressed="true">Todo el piso</button><button aria-pressed="false">Mis pacientes</button><button aria-pressed="false">Faltan de ver</button></div>
+    <div class="camas" role="list">${CAMAS.map((c,i)=>`<div role="listitem" class="${i===2?"on":""}"><i class="${c[3]}"></i><b>${c[0]}</b><span>${c[1]}</span><em>${c[2]||""}</em></div>`).join("")}</div>
+    <p class="atajos">↑ ↓ cambian de paciente · V visto · P pendiente · I sigue igual · Enter abre el primer pendiente · Esc sale</p>
+  </div><div style="min-width:0">${tarjeta(p,modo,"mesa")}</div></div>
+  </div></div></div>`;
+}
+const PIE={
+  telefono:{hoy:"Se ven 3 pendientes; los otros 4 obligan a salir del pase («y 4 más · abrir ficha»). «Lo último» muestra solo 2. No hay fotos en la tarjeta.",
+            propuesta:"Los 7 pendientes dentro de la tarjeta: el recuadro se desliza con el dedo, lo más reciente arriba. Evidencia reciente a un toque."},
+  mesa:{hoy:"En iPad caben 6 pendientes; el 7.º obliga a abrir la ficha.",
+        propuesta:"En iPad se ven 5 pendientes y se desliza para el resto. Las miniaturas son más grandes."}
+};
+
+/* ── Estado de la maqueta ── */
+const estado={modo:"propuesta",pantalla:"telefono"};
+function pintar(){
+  const modos=estado.modo==="las-dos"?["hoy","propuesta"]:[estado.modo];
+  const esc_=$("#escenario");
+  esc_.className="escenario"+(estado.pantalla==="telefono"&&modos.length>1?" dos-tel":"");
+  esc_.innerHTML=modos.map(m=>`<div class="cuadro-escena"><div style="text-align:center"><span class="pastilla${m==="propuesta"?" prop":""}">${m==="hoy"?"Hoy":"Propuesta"}</span></div>
+    ${estado.pantalla==="telefono"?telefono(P1,m):mesa(P1,m)}<p class="pie-escena" style="${estado.pantalla==="telefono"?"margin-inline:auto;max-width:400px":""}">${PIE[estado.pantalla][m]}</p></div>`).join("");
+  $("#variantes").innerHTML=[
+    [P2,"Sin fotos","No aparece la tira: la tarjeta queda como hoy."],
+    [P3,"Con una foto","Una sola miniatura; el punto azul dice que llegó desde el último pase."],
+    [P4,"Serie a la que falta la de hoy","La última foto de la serie, con la marca «falta hoy»."]
+  ].map(([p,t,d])=>`<div class="variante"><h3>${t}</h3><p>${d}</p><div class="fondo-v" data-host>${tarjeta(p,"propuesta","telefono",true)}</div></div>`).join("");
+  ajustar();
+}
+function ajustar(){
+  $$(".mesa-escala").forEach(w=>{
+    const m=w.firstElementChild;const s=Math.min(1,w.clientWidth/1024);
+    m.style.transform=`scale(${s})`;w.style.height=(m.offsetHeight*s)+"px";
+  });
+  $$(".caja").forEach(c=>{
+    const n=+c.dataset.filas, hijos=Array.from(c.children);
+    c.style.maxHeight="none";
+    if(hijos.length>n){
+      let h=0;for(let i=0;i<n;i++)h+=hijos[i].offsetHeight;
+      h+=Math.round(hijos[n].offsetHeight*0.42);
+      c.style.maxHeight=h+"px";
+    }
+    marcarCaja(c);
+  });
+  $$(".mesa-escala").forEach(w=>{const m=w.firstElementChild;const s=Math.min(1,w.clientWidth/1024);w.style.height=(m.offsetHeight*s)+"px";});
+}
+function marcarCaja(c){
+  c.classList.toggle("hay-mas",c.scrollTop+c.clientHeight<c.scrollHeight-2);
+  c.classList.toggle("hay-arriba",c.scrollTop>2);
+}
+document.addEventListener("scroll",e=>{const c=e.target;if(c&&c.classList&&c.classList.contains("caja"))marcarCaja(c);},true);
+let tAjuste=0;window.addEventListener("resize",()=>{cancelAnimationFrame(tAjuste);tAjuste=requestAnimationFrame(ajustar);});
+
+/* Controles */
+function conmutador(id,al){
+  $(id).addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;
+    $$("button",$(id)).forEach(x=>x.setAttribute("aria-pressed",String(x===b)));al(b.dataset.v);});
+}
+conmutador("#c-modo",v=>{estado.modo=v;cerrarCapa();pintar();});
+conmutador("#c-pantalla",v=>{estado.pantalla=v;cerrarCapa();pintar();});
+conmutador("#c-tema",v=>{if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",v);});
+
+/* ── Avisos de la maqueta ── */
+let tAviso=0;
+function aviso(texto,origen){
+  $$(".aviso-maq").forEach(x=>x.remove());
+  const host=origen&&origen.closest(".pantalla");
+  const el=document.createElement("div");el.className="aviso-maq"+(host?"":" fijo");el.setAttribute("role","status");el.textContent=texto;
+  (host||document.body).appendChild(el);clearTimeout(tAviso);tAviso=setTimeout(()=>el.remove(),1800);
+}
+
+/* ── Capa: visor y «todas» ── */
+let capa=null,volverFoco=null;
+function abrirCapa(origen){
+  cerrarCapa(true);
+  const host=origen.closest(".pantalla");
+  capa=document.createElement("div");capa.className="capa"+(host?"":" fija");
+  (host||document.body).appendChild(capa);
+  volverFoco=origen;
+  return capa;
+}
+function cerrarCapa(silencio){
+  if(!capa)return;capa.remove();capa=null;
+  if(!silencio&&volverFoco&&document.contains(volverFoco))volverFoco.focus({preventScroll:true});
+}
+function abrirTodas(p,origen){
+  const c=abrirCapa(origen);
+  const orden=ordenEvidencia(p);
+  const grupos=[["rx","Radiografías"],["serie","Series activas"],["nuevo","Desde el último pase"]];
+  c.innerHTML=`<div class="hoja-todas" data-velo><div role="dialog" aria-label="Evidencia reciente">
+    <div class="ht-cab"><div><h3>Evidencia reciente</h3><p>${esc(p.nombre)} · cama ${esc(p.cama)} · ${orden.length} elementos</p></div><button class="x" data-cerrar aria-label="Cerrar">${ICONO.cruz}</button></div>
+    ${grupos.map(([g,t])=>{const xs=orden.filter(o=>o.e.grupo===g);return xs.length?`<div class="ht-grupo">${t}</div><div class="ht-minis">${xs.map(({e,i})=>miniatura(p,e,i,false)).join("")}</div>`:"";}).join("")}
+  </div></div>`;
+  c._todas={p,origen};
+  $("[data-cerrar]",c).focus({preventScroll:true});
+}
+
+function abrirVisor(p,indice,origen,desdeTodas){
+  const previa=desdeTodas?capa&&capa._todas:null;
+  const c=abrirCapa(desdeTodas&&previa?previa.origen:origen);
+  const fotos=ordenEvidencia(p).map(o=>o.e);
+  let i=fotos.indexOf(p.evidencia[indice]);
+  c.innerHTML=`<div class="visor" role="dialog" aria-label="Foto en grande">
+    <div class="v-barra"><button class="v-btn" data-cerrar aria-label="Cerrar">${ICONO.cruz}</button><b data-t></b><span data-n></span></div>
+    <div class="v-vista" data-vista><div class="v-pista" data-pista>${fotos.map(e=>`<div class="v-panel">${dibujo(e.dib).replace("xMidYMid slice","xMidYMid meet").replace('class="','class="'+(e.grupo==="serie"?"alto ":""))}</div>`).join("")}</div></div>
+    <div class="v-pie"><button class="v-btn" data-ant aria-label="Anterior">${ICONO.izq}</button><span class="quien"><span data-q></span><small data-nota></small></span><button class="v-btn" data-sig aria-label="Siguiente">${ICONO.der}</button></div>
+    <div class="v-puntos" data-puntos aria-hidden="true"></div>
+    <div class="v-acc" data-acc></div></div>`;
+  const pista=$("[data-pista]",c),vista=$("[data-vista]",c);
+  function poner(animar){
+    const e=fotos[i];
+    $("[data-t]",c).textContent=e.titulo;$("[data-n]",c).textContent=`${i+1} de ${fotos.length}`;
+    $("[data-q]",c).textContent=e.quien;$("[data-nota]",c).textContent=e.nota?`«${e.nota}»`:"";
+    $("[data-puntos]",c).innerHTML=fotos.map((x,k)=>`<i class="${k===i?"on":""}"></i>`).join("");
+    $("[data-ant]",c).setAttribute("aria-disabled",String(i===0));$("[data-sig]",c).setAttribute("aria-disabled",String(i===fotos.length-1));
+    $("[data-acc]",c).innerHTML=(e.serie?`<button class="p" data-evo>Ver evolución</button>`:"")+`<button data-maqueta="Compartir (igual que el visor de hoy)">Compartir</button>`;
+    if(menosMovimiento()){pista.style.transition="none";pista.style.opacity="0";requestAnimationFrame(()=>{pista.style.transform=`translateX(${-i*100}%)`;pista.style.transition="opacity .2s";pista.style.opacity="1";});return;}
+    pista.style.transition=animar?"transform .42s var(--ease-resorte)":"none";
+    pista.style.transform=`translateX(${-i*100}%)`;
+  }
+  function ir(d){const n=Math.max(0,Math.min(fotos.length-1,i+d));const cambio=n!==i;i=n;poner(true);return cambio;}
+  c._ir=ir;c._evo=()=>{const actual=fotos[i];abrirEvolucion(c,actual,()=>{const prev=c._todasPrev;abrirVisor(p,p.evidencia.indexOf(actual),origen,false);if(prev&&capa)capa._todasPrev=prev;});};
+  $("[data-ant]",c).onclick=()=>ir(-1);$("[data-sig]",c).onclick=()=>ir(1);
+  /* Deslizar: sigue al dedo 1:1, resiste en los extremos, proyecta la inercia al soltar */
+  let x0=0,t0=0,dx=0,arrastre=false,muestras=[];
+  vista.addEventListener("pointerdown",e=>{arrastre=true;x0=e.clientX;dx=0;muestras=[[e.clientX,performance.now()]];vista.setPointerCapture(e.pointerId);pista.style.transition="none";});
+  vista.addEventListener("pointermove",e=>{if(!arrastre)return;dx=e.clientX-x0;muestras.push([e.clientX,performance.now()]);if(muestras.length>5)muestras.shift();
+    const borde=(i===0&&dx>0)||(i===fotos.length-1&&dx<0);const v=borde?dx*0.35:dx;
+    if(!menosMovimiento())pista.style.transform=`translateX(calc(${-i*100}% + ${v}px))`;});
+  const soltar=()=>{if(!arrastre)return;arrastre=false;const w=vista.clientWidth||1;
+    const [a,b]=[muestras[0],muestras[muestras.length-1]];const vel=b&&a&&b[1]>a[1]?(b[0]-a[0])/(b[1]-a[1]):0;
+    const proyectado=dx+vel*200;
+    if(proyectado<-w*0.4)ir(1);else if(proyectado>w*0.4)ir(-1);else poner(true);};
+  vista.addEventListener("pointerup",soltar);vista.addEventListener("pointercancel",soltar);
+  poner(false);
+  $("[data-cerrar]",c).focus({preventScroll:true});
+}
+function abrirEvolucion(c,e,alVolver){
+  c._ir=null;const s=e.serie;const con=s.dias.filter(d=>d.dib);let sel=con[con.length-1];
+  c.innerHTML=`<div class="visor" role="dialog" aria-label="Evolución">
+    <div class="v-barra"><button class="v-btn" data-volver aria-label="Volver a la foto">${ICONO.izq}</button><b>${esc(s.nombre)}</b><button class="v-btn" data-cerrar aria-label="Cerrar">${ICONO.cruz}</button></div>
+    <p class="evo-sub">${esc(s.sub)}</p>
+    <div class="evo-grande" data-g></div><div class="evo-quien" data-q></div>
+    <div class="evo-tira" data-tira></div></div>`;
+  function pinta(){
+    $("[data-g]",c).innerHTML=dibujo(sel.dib);$("[data-q]",c).textContent=`Día ${sel.n} · ${sel.f} · ${sel.q}`;
+    $("[data-tira]",c).innerHTML=s.dias.map(d=>d.dib?`<button class="evo-dia${d===sel?" on":""}" data-dia="${d.n}">${dibujo(d.dib)}<b>Día ${d.n}</b><small>${d.f}</small></button>`:`<div class="evo-dia"><span class="hueco">Falta</span><b>Día ${d.n}</b><small>${d.f}</small></div>`).join("");
+  }
+  $("[data-tira]",c).addEventListener("click",ev=>{const b=ev.target.closest("[data-dia]");if(!b)return;sel=s.dias.find(d=>String(d.n)===b.dataset.dia);pinta();});
+  $("[data-volver]",c).onclick=alVolver;
+  pinta();$("[data-volver]",c).focus({preventScroll:true});
+}
+
+/* ── Clics y teclado ── */
+document.addEventListener("click",e=>{
+  const t=e.target;
+  const cerrar=t.closest("[data-cerrar]");
+  if(cerrar){
+    if(capa&&capa._todasPrev){const prev=capa._todasPrev;abrirTodas(prev.p,prev.origen);return;}
+    cerrarCapa();return;
+  }
+  if(t.matches("[data-velo]")){cerrarCapa();return;}
+  const foto=t.closest("[data-foto]");
+  if(foto){const [pid,ix]=foto.dataset.foto.split(":");const p=PACIENTES[pid];
+    const prev=capa&&capa._todas?capa._todas:null;
+    abrirVisor(p,+ix,foto,!!prev);if(prev)capa._todasPrev=prev;return;}
+  const todas=t.closest("[data-todas]");
+  if(todas){abrirTodas(PACIENTES[todas.dataset.todas],todas);return;}
+  const evo=t.closest("[data-evo]");
+  if(evo&&capa&&capa._evo){const prev=capa._todasPrev;capa._evo();if(prev)capa._todasPrev=prev;return;}
+  const m=t.closest("[data-maqueta]");
+  if(m){aviso(m.dataset.maqueta,m);return;}
+  const seg=t.closest(".t-filtros .seg button, .m-izq .seg button");
+  if(seg){$$("button",seg.parentElement).forEach(x=>x.setAttribute("aria-pressed",String(x===seg)));}
+});
+document.addEventListener("keydown",e=>{
+  if(!capa)return;
+  if(e.key==="Escape"){e.preventDefault();cerrarCapa();}
+  else if(e.key==="ArrowRight"&&capa._ir){e.preventDefault();capa._ir(1);}
+  else if(e.key==="ArrowLeft"&&capa._ir){e.preventDefault();capa._ir(-1);}
+});
+
+pintar();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ajustar);
+})();
+</script>

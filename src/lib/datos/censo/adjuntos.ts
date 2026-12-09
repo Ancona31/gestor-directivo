@@ -79,6 +79,21 @@ export async function leerEvolucionDeFotos(
   return rpc(cliente, "evolucion_de_fotos", { p_estancia: estanciaId });
 }
 
+/**
+ * Desde cuándo cuenta «Desde el último pase» de un paciente (0630, t1): el primer visto del día de
+ * guardia anterior más reciente en que CUALQUIERA del servicio lo marcó, o desde ayer a las 07:00.
+ * La base toma el servicio de la sesión; el instante es el del servidor. null sin sesión del piso.
+ */
+export async function leerUltimoPase(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<{ desde: string; de_pase: boolean; dia: string | null; por: string | null } | null> {
+  return rpc(cliente, "ultimo_pase_de", {
+    p_estancia: estanciaId,
+    p_ahora: new Date().toISOString(),
+  });
+}
+
 /** Solo el jefe: archivos y MB por internamiento de su servicio (0660; 1–500 y 1–2000). */
 export async function configurarCuotaAdjuntos(
   cliente: ClienteSupabase,

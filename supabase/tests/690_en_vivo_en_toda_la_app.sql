@@ -98,7 +98,9 @@ declare
     'programar_detenciones', 'protocolo_excepciones', 'formatos_emitidos', 'entrega_vigilar',
     'valoracion_pedidos', 'valoracion_vueltas', 'valoracion_pelotas', 'valoracion_decisiones',
     'camas', 'configuracion_servicio', 'entregas_guardia', 'acuses_entrega', 'entregas_pedidas',
-    'guardia_asignaciones', 'prioridad_no_se_pudo', 'pacientes'];
+    'guardia_asignaciones', 'prioridad_no_se_pudo', 'pacientes',
+    -- 0700: la confirmación de una subida (archivos) avisa a los pacientes que la adjuntan.
+    'archivos'];
   v_faltan text[];
 begin
   select array_agg(t order by t) into v_faltan from unnest(v_tablas) t
@@ -120,6 +122,7 @@ begin
   assert not has_function_privilege('authenticated', 'app.en_vivo_enviar(uuid, uuid)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.en_vivo_enviar(uuid, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.en_vivo_avisar_paciente()', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.en_vivo_avisar_archivo()', 'EXECUTE');
   assert not exists (select from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'),
     'nada de public en supabase_realtime';
 end $$;

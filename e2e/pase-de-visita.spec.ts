@@ -200,7 +200,11 @@ test("390 residente: tarjeta sin desplazar, completa, «Visto ›», censo y de 
   let t = tarjetaActual(page);
   await expect(t).toHaveAttribute("data-tarjeta-pase", a.estanciaId);
   await expect(pase.locator("[data-cuenta-pase]")).toContainText("1 de 4");
-  await expect(t).toContainText("y 1 más");
+  // n2: ya no hay «y N más · abrir ficha»: todos los pendientes viven en un recuadro que se desplaza.
+  await expect(t).not.toContainText("abrir ficha");
+  await expect(t.locator("[data-mas-pendientes]")).toHaveCount(0);
+  // (aquí el recuadro llena el alto libre de la tarjeta y le caben todos: no difumina).
+  await expect(t.locator("[data-caja-pendientes]")).toBeVisible();
   await expect(t.getByRole("button", { name: /^Imprimir: / })).toHaveCount(3);
   await expect(t.locator("[data-sigue-igual]")).toBeVisible();
   await sinDesplazar(page);
@@ -607,7 +611,8 @@ for (const [ancho, alto] of [
     expect(rt0.height, "la tarjeta conserva alto útil").toBeGreaterThanOrEqual(120);
 
     // Si no cabe, la tarjeta se desplaza por dentro (con la rueda o el dedo): al fondo, el último
-    // bloque y (si lo hay) «y N más · abrir ficha» quedan enteros dentro de la tarjeta.
+    // bloque queda entero dentro de la tarjeta (n2: ya no hay «y N más · abrir ficha»; los
+    // pendientes se desplazan dentro de su recuadro).
     const sobra = await t.evaluate((art) => art.scrollHeight - art.clientHeight);
     if (sobra > 1) {
       await page.mouse.move(rt0.x + rt0.width / 2, rt0.y + rt0.height / 2);
@@ -615,7 +620,7 @@ for (const [ancho, alto] of [
       await expect.poll(() => t.evaluate((art) => art.scrollTop)).toBeGreaterThan(0);
     }
     await t.evaluate((art) => art.scrollTo({ top: art.scrollHeight, behavior: "instant" }));
-    for (const l of [t.locator("[data-mas-pendientes]"), t.locator("[data-bloque-ultimo]")]) {
+    for (const l of [t.locator("[data-bloque-ultimo]")]) {
       if ((await l.count()) === 0) continue;
       const [rm, rt] = [(await l.boundingBox())!, (await t.boundingBox())!];
       expect(rm.y).toBeGreaterThanOrEqual(rt.y - 0.5);

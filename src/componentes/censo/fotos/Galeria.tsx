@@ -20,7 +20,14 @@
  * abren una sola vez (ProveedorImagenes). Las vecinas del visor solo se pintan si ya estaban
  * abiertas: deslizar no abre fotos de más.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 import { clases, Icono } from "@/componentes/ui";
 import { useDialogo } from "@/componentes/ui/useDialogo";
@@ -285,7 +292,16 @@ export interface PropsVisorFotos {
   alAnular?: (a: Adjunto) => void;
   /** Nombre del pendiente (para lectores de pantalla). */
   nombre?: string;
+  /**
+   * Botones de más para la foto que se ve (n2: «Ver evolución» desde el pase, cuando la foto es de
+   * una serie). Van junto a compartir y descargar, con el mismo aspecto.
+   */
+  accionesExtra?: (actual: CuadroFoto) => ReactNode;
 }
+
+/** Clase de los botones de la barra de abajo del visor (para `accionesExtra`). */
+export const CLASE_BOTON_VISOR =
+  "h-11 rounded-full bg-white/16 px-4 text-subencabezado font-semibold text-white";
 
 export function VisorFotos({
   cuadros,
@@ -295,6 +311,7 @@ export function VisorFotos({
   esJefe = false,
   alAnular,
   nombre = "Fotos del pendiente",
+  accionesExtra,
 }: PropsVisorFotos) {
   const fotos = soloFotos(cuadros);
   const i = abierto ? fotos.findIndex((c) => c.clave === abierto) : -1;
@@ -546,6 +563,7 @@ export function VisorFotos({
                   Ver las {actual.adjunto.paginas} hojas
                 </button>
               ) : null}
+              {accionesExtra?.(actual)}
               {acciones.botones}
             </div>
           </div>

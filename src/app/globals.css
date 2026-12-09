@@ -2402,6 +2402,48 @@ dialog.capa-fotos::backdrop {
   border-radius: 8px;
   animation: resalte-en-vivo 1.8s var(--ease-salida) both;
 }
+/*
+ * Tarjeta del pase (n2): recuadro de alto fijo que se desplaza por dentro (pendientes completos y
+ * «Lo último»). Contiene su propio desplazamiento: al llegar al final no arrastra la tarjeta, la
+ * página ni el carril. El difuminado dice que hay más abajo (o arriba, si ya se bajó). Sin
+ * movimiento: solo una máscara, igual con movimiento reducido.
+ */
+.caja-desplaza {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.caja-desplaza:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.caja-desplaza[data-mas-abajo] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
+}
+.caja-desplaza[data-mas-arriba] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px);
+  mask-image: linear-gradient(to bottom, transparent, #000 14px);
+}
+.caja-desplaza[data-mas-arriba][data-mas-abajo] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 14px,
+    #000 calc(100% - 30px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 14px,
+    #000 calc(100% - 30px),
+    transparent
+  );
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
