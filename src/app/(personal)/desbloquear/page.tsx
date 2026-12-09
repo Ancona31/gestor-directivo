@@ -44,19 +44,24 @@ async function Contenido({
   const destino = estado.compartida && siguiente === "/inicio" ? "/hoy" : siguiente;
   if (estado.estado === "vigente") redirect(destino);
 
+  // Tras 30 días sin entrar en este equipo (0803) solo lo abre el PIN, aunque tenga huella.
+  const requierePin = estado.estado === "requiere_pin";
   return (
     <Desbloquear
       modo={
         estado.compartida
           ? "piso"
-          : estado.tienePasskey
+          : estado.tienePasskey && !requierePin
             ? "passkey"
-            : estado.tienePin
+            : estado.tienePin || requierePin
               ? "pin"
               : "sin_proteccion"
       }
       nombre={estado.personaNombre}
       siguiente={destino}
+      porPersona={estado.porPersona}
+      requierePin={requierePin}
+      tienePasskey={estado.tienePasskey}
     />
   );
 }

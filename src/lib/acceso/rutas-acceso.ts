@@ -13,9 +13,24 @@ export const RUTA_TEMA = "/tema";
 /** Registro de la huella, cara o PIN de un dispositivo personal recién dado de alta. */
 export const RUTA_PROTEGER = "/proteger";
 
+/** Primer ingreso con código (o sin PIN de 6 todavía): crear el PIN y la huella (0805, 0811). */
+export const RUTA_BIENVENIDA = "/bienvenida";
+
+/** Entrada del jefe con correo y contraseña (pública). */
+export const RUTA_ENTRAR_JEFE = "/entrar";
+
+/** Entrada del hospital en un equipo nuevo: nombre + PIN, huella o código (pública). */
+export const RUTA_ENTRADA = "/entrada";
+
+/** Dirección fija de cada hospital: /h/<código> (pública; deja el hospital en el equipo). */
+export const RUTA_HOSPITAL = "/h";
+
+/** Cookie httpOnly con el código del hospital que este equipo recuerda (nunca un id de unidad). */
+export const COOKIE_HOSPITAL = "gd_hospital";
+
 /** Pantallas que un dispositivo bloqueado o sin proteger todavía puede abrir. */
 export function rutaDeAcceso(ruta: string): boolean {
-  return [RUTA_DESBLOQUEAR, RUTA_PROTEGER].some(
+  return [RUTA_DESBLOQUEAR, RUTA_PROTEGER, RUTA_BIENVENIDA].some(
     (base) => ruta === base || ruta.startsWith(`${base}/`),
   );
 }

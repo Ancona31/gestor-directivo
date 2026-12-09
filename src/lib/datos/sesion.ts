@@ -54,6 +54,12 @@ export interface EstadoDispositivo {
   tienePasskey: boolean;
   tienePin: boolean;
   bloqueoMin: number | null;
+  /** Sesión del acceso nuevo (entró con PIN, huella o código; o enlace ya migrado). 0811. */
+  porPersona: boolean;
+  /** Equipo recordado (false: «Entrar solo esta vez»). */
+  recordado: boolean;
+  /** PIN de 6 encendido (tienePin también cuenta el de 4 de antes). */
+  tienePin6: boolean;
 }
 
 /**
@@ -84,6 +90,9 @@ export async function estadoDispositivo(
     tienePasskey: fila.tiene_passkey,
     tienePin: fila.tiene_pin,
     bloqueoMin: fila.bloqueo_min,
+    porPersona: fila.por_persona,
+    recordado: fila.recordado,
+    tienePin6: fila.tiene_pin_6,
   };
 }
 

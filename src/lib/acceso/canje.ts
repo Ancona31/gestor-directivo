@@ -1,5 +1,5 @@
 import { ipDelCliente } from "@/lib/servidor/origen";
-import { rutaDeAcceso } from "./rutas-acceso";
+import { RUTA_ENTRADA, RUTA_ENTRAR_JEFE, rutaDeAcceso } from "./rutas-acceso";
 
 /**
  * Reglas puras del canje del enlace secreto (AUDITORIA §5.2). Sin red ni secretos: las
@@ -33,11 +33,22 @@ export const RUTAS_PERSONAL = [
   "/proteger",
   "/desbloquear",
   "/mi-acceso",
+  // Primer ingreso con código: crear el PIN de 6 y la huella (tanda 2b de Acceso).
+  "/bienvenida",
   // Apariencia de cada persona (0130): tema del modo claro, intensidad y claro/oscuro.
   "/tema",
 ] as const;
 
-export { RUTA_DESBLOQUEAR, RUTA_MI_ACCESO, RUTA_PROTEGER, rutaDeAcceso } from "./rutas-acceso";
+export {
+  RUTA_BIENVENIDA,
+  RUTA_DESBLOQUEAR,
+  RUTA_ENTRADA,
+  RUTA_ENTRAR_JEFE,
+  RUTA_HOSPITAL,
+  RUTA_MI_ACCESO,
+  RUTA_PROTEGER,
+  rutaDeAcceso,
+} from "./rutas-acceso";
 /** Destino seguro tras desbloquear: solo rutas del personal, nunca otro origen. */
 export function destinoTrasDesbloquear(siguiente: string | null | undefined): string {
   if (!siguiente || !siguiente.startsWith("/") || siguiente.startsWith("//")) return "/inicio";
@@ -58,9 +69,6 @@ export function esRutaPersonal(ruta: string): boolean {
  * no basta, porque el enlace se comparte.
  */
 export const RUTA_JEFATURA = "/jefatura";
-
-/** Entrada del jefe con correo y contraseña (pública). */
-export const RUTA_ENTRAR_JEFE = "/entrar";
 
 export function esRutaJefatura(ruta: string): boolean {
   return ruta === RUTA_JEFATURA || ruta.startsWith(`${RUTA_JEFATURA}/`);
@@ -162,13 +170,15 @@ export function destinoDePortada(sesion: {
   jefe: boolean;
   pasoCuenta: string | null;
   dispositivo: { estado: string; ambito: string; personaId: string | null } | null;
+  /** Este equipo ya abrió la dirección de su hospital: sin sesión, a /entrada. */
+  hospitalRecordado?: boolean;
 }): string {
   if (sesion.jefe) return RUTA_JEFATURA;
   if (sesion.pasoCuenta)
     return `${sesion.pasoCuenta}?siguiente=${encodeURIComponent(RUTA_JEFATURA)}`;
   const d = sesion.dispositivo;
   if (d && d.estado !== "cerrada") return destinoTrasCanje(d.ambito, d.personaId);
-  return RUTA_ENTRAR_JEFE;
+  return sesion.hospitalRecordado ? RUTA_ENTRADA : RUTA_ENTRAR_JEFE;
 }
 
 /**
