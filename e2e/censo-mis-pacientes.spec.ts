@@ -18,6 +18,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { elegirEnElPiso, ponerPin } from "./apoyo/piso";
 
 // Entrevista del 2 dic, puntos 17–19 (e4): orden de fábrica que enseña qué falta, «Mis pacientes»
 // de un toque, filtros rápidos visibles en el teléfono, la columna colapsada no sale en el impreso
@@ -321,12 +322,11 @@ test("computadora del piso: «Mi vista» se guarda a nombre de quien la desbloqu
 }) => {
   const { j } = await escenario();
   const residenteId = await idDe(j.servicioId, j.residente);
-  darPin(residenteId, "1357");
+  darPin(residenteId, "135792");
   await page.goto(`/e/${await crearEnlacePiso(j.servicioId)}`);
   await expect(page).toHaveURL(/\/desbloquear/);
-  await page.getByText(j.residente, { exact: true }).click();
-  await page.getByLabel("PIN", { exact: true }).fill("1357");
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await elegirEnElPiso(page, j.residente);
+  await ponerPin(page, "135792");
   await expect(page).toHaveURL(/\/(hoy|inicio)$/);
   await abrirCenso(page);
   await page

@@ -44,8 +44,8 @@ async function bloquearYDesbloquear(page: Page, s: ServicioCenso, ruta: string) 
     ruta,
   );
   await expect(page).toHaveURL(/\/desbloquear/);
-  await page.getByLabel("PIN", { exact: true }).fill(PIN_DE_PRUEBA);
-  await page.getByRole("button", { name: "Entrar" }).click();
+  // 0802: el PIN de 6 se envía solo al sexto número.
+  await page.getByLabel("Tu PIN").fill(PIN_DE_PRUEBA);
   await expect(page).toHaveURL(new RegExp(`${ruta.replace(/\//g, "\\/")}$`));
 }
 

@@ -21,7 +21,9 @@ import {
   sesionesDe,
   type Jefatura,
   clienteDePruebas,
+  psql,
 } from "./apoyo/supabase";
+import { elegirEnElPiso, ponerPin } from "./apoyo/piso";
 
 // Seguridad del acceso (0080–0083): passkeys con el autenticador virtual de Chromium (CDP
 // WebAuthn), bloqueo que vale en el servidor, máximo de dispositivos, computadora del piso con
@@ -105,7 +107,9 @@ test("passkey: se registra al dar de alta el teléfono y desbloquea; bloqueado n
   envejecerSesion(sesion.id, 16);
   const bloqueado = await navegador.from("personal_lista").select("id");
   expect(bloqueado.data ?? []).toHaveLength(0);
-  const escritura = await navegador.schema("app").rpc("fn_definir_pin", { pin: "1111" });
+  const escritura = await navegador
+    .schema("app")
+    .rpc("fn_definir_pin", { prehash: "0".repeat(64) });
   expect(escritura.error).not.toBeNull();
 
   await page.goto(`${LOCAL}/hoy`);
@@ -157,8 +161,8 @@ test("sin passkey: PIN de respaldo para desbloquear el teléfono", async ({ page
   await page.goto(`/e/${token}`);
   await expect(page).toHaveURL(/\/proteger$/);
   await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
-  await page.getByLabel("PIN nuevo").fill("4826");
-  await page.getByLabel("Escríbelo otra vez").fill("4826");
+  await page.getByLabel("PIN nuevo").fill("482615");
+  await page.getByLabel("Escríbelo otra vez").fill("482615");
   await page.getByRole("button", { name: "Guardar PIN" }).click();
   await expect(page).toHaveURL(/\/(hoy|inicio)$/);
 
@@ -169,11 +173,10 @@ test("sin passkey: PIN de respaldo para desbloquear el teléfono", async ({ page
   envejecerSesion(sesion.id, 16);
   await page.goto("/hoy");
   await expect(page).toHaveURL(/\/desbloquear/);
-  await page.getByLabel("PIN", { exact: true }).fill("0000");
-  await page.getByRole("button", { name: "Entrar" }).click();
+  // El PIN de 6 se envía solo al sexto número (0802).
+  await page.getByLabel("Tu PIN").fill("000000");
   await expect(page.getByText("PIN incorrecto.")).toBeVisible();
-  await page.getByLabel("PIN", { exact: true }).fill("4826");
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByLabel("Tu PIN").fill("482615");
   await expect(page).toHaveURL(/\/hoy$/);
 
   // "Mi acceso": en escritorio, el bloque de usuario de la barra lateral; en teléfono, el encabezado.
@@ -226,38 +229,61 @@ test("máximo 2 dispositivos: el enlace se apaga, el jefe recibe aviso y la pers
   await otro.close();
 });
 
-test("computadora del piso: nombre + PIN, 5 fallos bloquean el nombre, el jefe lo desbloquea y Terminar cierra", async ({
+test("computadora del piso: se busca el nombre (sin lista completa, sin acentos), respuesta pareja, 5 fallos pausan aunque se reabra el enlace, el jefe quita la pausa y Terminar cierra", async ({
   page,
   browser,
 }) => {
   const j = await sembrarJefatura();
   const residenteId = await idDe(j.servicioId, j.residente);
-  darPin(residenteId, "1357");
+  // Un apellido con acentos y eñe (ficticio): se encuentra escribiéndolo sin ellos.
+  const sufijo = j.residente.split(" ").pop()!;
+  const nombre = `Dra. Lucía Ensayo Ñúñez ${sufijo}`;
+  psql(`update public.personal set nombre_completo = '${nombre}' where id = '${residenteId}'`);
+  darPin(residenteId, "135792");
   const token = await crearEnlacePiso(j.servicioId);
 
   await page.goto(`/e/${token}`);
   await expect(page).toHaveURL(/\/desbloquear/);
-  await expect(page.getByRole("heading", { name: "Computadora del piso" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "¿Quién eres?" })).toBeVisible();
+  // Nunca la lista completa: nada hasta 3 letras.
+  await expect(page.getByRole("button", { name: new RegExp(j.medicos[0]) })).toHaveCount(0);
+  await page.getByLabel("Escribe tu nombre").fill("nu");
+  await expect(page.getByText("Escribe al menos 3 letras de tu nombre o apellido.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Ñúñez/ })).toHaveCount(0);
+  // Por apellido, sin acentos ni mayúsculas.
+  await page.getByLabel("Escribe tu nombre").fill(`nunez ${sufijo}`);
+  await expect(page.getByRole("button", { name: /Ñúñez/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(j.medicos[0]) })).toHaveCount(0);
+  await page.getByLabel("Escribe tu nombre").fill(`zzz${sufijo}`);
+  await expect(page.getByText("Sin coincidencias. Revisa cómo lo escribiste.")).toBeVisible();
 
-  // Sin PIN creado no se puede capturar aquí; el mensaje dice cómo crearlo.
-  await page.getByText(j.medicos[0], { exact: true }).click();
-  await page.getByLabel("PIN", { exact: true }).fill("1234");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText(/Aún no tienes PIN/)).toBeVisible();
+  // Sin PIN creado: el mismo mensaje que un PIN mal (nadie averigua quién tiene PIN).
+  await elegirEnElPiso(page, j.medicos[0]);
+  await ponerPin(page, "135792");
+  await expect(page.getByText("Nombre o PIN incorrectos.")).toBeVisible();
   await page.getByRole("button", { name: "No soy yo" }).click();
 
-  await page.getByText(j.residente, { exact: true }).click();
-  for (let i = 0; i < 5; i++) {
-    await page.getByLabel("PIN", { exact: true }).fill("9999");
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(page.getByText(i < 4 ? "PIN incorrecto." : /Demasiados intentos/)).toBeVisible();
+  await elegirEnElPiso(page, nombre, "ensayo LUCIA");
+  for (let i = 0; i < 4; i++) {
+    await ponerPin(page, "000111");
+    await expect(page.getByText("Nombre o PIN incorrectos.")).toBeVisible();
+    await expect(page.getByLabel("Tu PIN")).toHaveValue("");
   }
-  await page.getByLabel("PIN", { exact: true }).fill("1357");
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await ponerPin(page, "000111");
+  await expect(page.getByText(/Demasiados intentos\. Vuelve a intentar en 10 min\./)).toBeVisible();
+  await ponerPin(page, "135792");
   await expect(page.getByText(/Demasiados intentos/)).toBeVisible();
   expect(avisosDelJefe(j.servicioId).map((a) => a.tipo)).toContain("pin_bloqueado");
 
-  // El jefe lo desbloquea desde la ficha (inmediato).
+  // Reabrir el enlace del piso (sesión nueva) no reinicia la cuenta: la pausa es de la persona.
+  await page.goto(`/e/${token}`);
+  await expect(page).toHaveURL(/\/desbloquear/);
+  await elegirEnElPiso(page, nombre, "nunez");
+  await ponerPin(page, "135792");
+  await expect(page.getByText(/Demasiados intentos/)).toBeVisible();
+  await expect(page).toHaveURL(/\/desbloquear/);
+
+  // El jefe quita la pausa desde la ficha (inmediato).
   const jefatura = await browser.newContext({
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
     viewport: { width: 1440, height: 900 },
@@ -267,22 +293,19 @@ test("computadora del piso: nombre + PIN, 5 fallos bloquean el nombre, el jefe l
   await expect(jefe.getByText(/PIN bloqueado|intentos fallidos/).first()).toBeVisible();
   await jefe.goto(`/jefatura/residentes?persona=${residenteId}`);
   await jefe.getByRole("button", { name: "Desbloquear PIN" }).click();
-  await expect(
-    jefe.getByText(`${j.residente} ya puede volver a usar su PIN.`).first(),
-  ).toBeVisible();
+  await expect(jefe.getByText(`${nombre} ya puede volver a usar su PIN.`).first()).toBeVisible();
   await jefatura.close();
 
-  await page.getByLabel("PIN", { exact: true }).fill("1357");
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await ponerPin(page, "135792");
   await expect(page).toHaveURL(/\/(hoy|inicio)$/);
   // Lo capturado queda a nombre de quien desbloqueó.
-  const [piso] = await sesionesDe(j.servicioId);
+  const piso = (await sesionesDe(j.servicioId)).find((s) => !s.revocada_en)!;
   expect(piso.personal_declarado_id).toBe(residenteId);
 
   await page.getByRole("button", { name: "Terminar" }).click();
   await expect(page).toHaveURL(/\/desbloquear/);
-  await expect(page.getByRole("heading", { name: "Computadora del piso" })).toBeVisible();
-  const [cerrada] = await sesionesDe(j.servicioId);
+  await expect(page.getByRole("heading", { name: "¿Quién eres?" })).toBeVisible();
+  const cerrada = (await sesionesDe(j.servicioId)).find((s) => s.id === piso.id)!;
   expect(cerrada.personal_declarado_id).toBeNull();
 });
 
