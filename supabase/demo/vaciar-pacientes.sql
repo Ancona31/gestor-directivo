@@ -185,6 +185,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.eventos_acceso', 'conservar', 'bitácora de accesos'),
   ('public.telegram_entrantes', 'conservar', 'entradas de Telegram (sin pacientes)'),
   ('privado.actividad_sesiones', 'conservar', 'actividad de sesiones'),
+  ('privado.codigos_hospital', 'conservar', 'códigos del hospital (dirección /h/, 0800)'),
   ('privado.codigos_vinculo_telegram', 'conservar', 'códigos de vínculo de Telegram del personal'),
   ('privado.credenciales_webauthn', 'conservar', 'passkeys'),
   ('privado.enlaces_acceso', 'conservar', 'enlaces de acceso'),

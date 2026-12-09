@@ -630,7 +630,8 @@ begin
     ('app.fn_pendientes_diagnostico(uuid)', '{authenticated}'),
     ('app.fn_corregir_diagnostico(uuid, text, text, public.lado_diagnostico, integer)', '{authenticated}'),
     ('app.sincronizar_pendientes_diagnostico(uuid)', '{}'),
-    ('app.revocar_sesion(uuid)', '{service_role}'),
+    -- 0801: solo del mismo servicio y unidad que la sesión nueva.
+    ('app.revocar_sesion(uuid, uuid)', '{service_role}'),
     ('app.registrar_intento(text, integer, interval)', '{service_role}'),
     ('app.fn_notificar(uuid, text, public.severidad_notificacion, text, text, text, uuid, text, uuid)', '{service_role}'),
     ('app.fn_encolar_mensaje(uuid, public.canal_mensaje, public.destinatario_mensaje, uuid, text, jsonb, text, text, uuid, timestamptz)', '{service_role}'),
@@ -979,7 +980,18 @@ begin
     ('auditoria.uuid_seguro(text)', '{}'),
     ('auditoria.ip_segura(text)', '{}'),
     ('auditoria.columnas_reservadas()', '{}'),
-    ('auditoria.activar(regclass, text[], text[])', '{}');
+    ('auditoria.activar(regclass, text[], text[])', '{}'),
+    -- Acceso, base (0800): hoy en la zona de la unidad, código del hospital y contrato con Quirófano.
+    ('app.hoy_del_servicio(uuid)', '{}'),
+    ('app.unidad_de_codigo(text)', '{service_role}'),
+    ('app.contexto_acceso()', '{authenticated}'),
+    ('app.unidad_de_acceso()', '{authenticated}'),
+    ('app.servicio_colegiada()', '{authenticated}'),
+    ('app.es_moderador()', '{authenticated}'),
+    ('app.fn_alta_colegiada_en_bloque(jsonb)', '{authenticated}'),
+    -- Acceso, arreglos (0801): cerrar equipos (jefatura) y la tarea diaria servicio por servicio.
+    ('app.fn_cerrar_equipos_de(uuid)', '{authenticated}'),
+    ('app.mantener_accesos_servicio(uuid)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -1421,7 +1433,7 @@ begin
     -- Avisos: marcar leído (el jefe los del servicio; el dispositivo los suyos).
     ('notificaciones', 'UPDATE', '{leida_en}', 'marcarAvisoJefe / marcarAvisoLeido / cerrarMiDispositivo'),
     -- Dispositivos (jefe): revocar.
-    ('sesiones_dispositivo', 'UPDATE', '{revocada_en}', 'revocarDispositivo / cerrarDispositivosDe'),
+    ('sesiones_dispositivo', 'UPDATE', '{revocada_en}', 'revocarDispositivo (cerrarDispositivosDe usa app.fn_cerrar_equipos_de, 0801)'),
     -- Configuración (jefe): parámetros sin función propia, con versión e historial.
     -- Banderas no (0254): cada opción tiene su función con su rango.
     ('configuracion_servicio', 'UPDATE', '{camas_censables,umbrales,quirofano,turnos_atencion}', 'guardarConfiguracion')
