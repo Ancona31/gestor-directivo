@@ -1,4 +1,4 @@
-# Especificación · Modo colegiado de Quirófano (borrador 1, 9-dic-2026)
+# Especificación · Modo colegiado de Quirófano (borrador 2, 9-dic-2026)
 
 **Estado: borrador para aprobación de Ángel. No autoriza a construir.** El origen de cada punto está
 en `docs/especificacion/origen/colegiada.md` (etiquetas [Ángel], [Aceptada], [Claude], [No se habló]).
@@ -22,10 +22,10 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
 
 | Quién | Cómo entra | Qué hace en modo colegiado |
 |---|---|---|
-| **Moderador** (jefe de quirófano, de anestesiología, o el jefe dueño de la plataforma; puede haber varios) | Cuenta, contraseña y huella | Todo: configura el ciclo, mueve cualquier cirugía, palomea asistencia, anota compromisos, cierra, imprime el acta, cambia después del cierre |
+| **Moderador** (el jefe dueño de la plataforma, de fábrica; además el jefe de quirófano o de anestesiología; puede haber varios) | Cuenta, contraseña y huella | Todo: configura el ciclo, mueve cualquier cirugía, palomea asistencia, anota compromisos, cierra, imprime el acta, cambia después del cierre |
 | **Jefe del servicio** y su suplente | Cuenta, contraseña y huella | Carga y mueve lo de su servicio durante la carga preliminar; ve todo |
 | **Médicos de la colegiada** (jefe o encargado de programación de otro servicio) | Nombre y PIN | Igual que el jefe, para su servicio. No ven Piso |
-| **Asistentes** (enfermería, almacén, banco de sangre, otros no quirúrgicos) | Nombre y PIN | Ven el tablero y sus compromisos; marcan los suyos como cumplidos (por confirmar) |
+| **Asistentes** (enfermería, almacén, banco de sangre, otros no quirúrgicos) | Nombre y PIN | Ven el tablero y sus compromisos; no marcan nada |
 | Médicos de base y residentes del servicio | Nombre y PIN | Ven el modo colegiado; no cargan ni mueven |
 
 - Todos ven todo de cada cirugía (paciente, NSS, diagnóstico, operación, cirujano).
@@ -33,7 +33,14 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
   servicio. Se dan de alta una vez; se pueden dar de baja. Lo administran el moderador y el jefe.
 - El catálogo de **servicios del hospital** (Cirugía general, Ginecología, Almacén…) se configura
   junto con el directorio; cada servicio lleva nombre, abreviatura y color, y si programa o solo
-  asiste.
+  asiste. Viene precargado y editable con las especialidades quirúrgicas (Angiología, Oftalmología,
+  Urología, Neurocirugía, Otorrinolaringología, Maxilofacial, Cirugía plástica, Cirugía pediátrica,
+  Oncología quirúrgica, Cardiotórax, Coloproctología, Ginecología, Cirugía general, Traumatología y
+  Ortopedia, Endoscopia).
+- **La abreviatura identifica** (única en el hospital, 2 a 4 letras); el color solo ayuda. Paleta de
+  12 colores asignada sola; con más de 12 servicios se repite color, nunca entre los que comparten
+  sala ese día. El tablero tiene «Resaltar mi servicio» (lo propio a color, lo demás en gris).
+- La lista de pacientes «Listos para programar» solo la ve el servicio dueño de la plataforma.
 
 ## 3. Salas, turnos y reparto
 
@@ -42,10 +49,14 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
   adelante, jornada acumulada desde las 08:00 con los mismos tramos.
 - **Reparto**: cada sala × turno × día es *de un servicio* o *colegiada*. Semana tipo y excepciones
   por fecha.
-  - Sala propia: su servicio programa directo, sin pasar por la junta.
+  - Sala propia: su servicio programa directo en cualquier momento del ciclo (también durante la
+    junta y después del cierre), sin pasar por la junta.
   - Sala colegiada: lo que se carga nace **propuesto** y se autoriza al cierre.
-- **Huecos sin usar** de una sala propia: de fábrica se ofrecen a los demás en la colegiada, y el
-  moderador los asigna. Cada sala tiene el interruptor **«No se ofrece»**.
+- **Huecos sin usar** de una sala propia: de fábrica quedan «disponibles»; cualquier servicio los
+  pide en la carga preliminar como en una sala colegiada (propuesta hasta el cierre). Cada sala
+  tiene el interruptor **«No se ofrece»**.
+- **Preparación de sala** entre cirugías: 45 minutos de fábrica, editable; admite 0 con el aviso «No
+  se recomienda dejarlo en 0».
 
 ## 4. Regla de oro: nada se encima
 
@@ -54,8 +65,10 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
   si dos personas toman el mismo tramo a la vez, entra una y la otra recibe «Ese horario se acaba de
   ocupar».
 - Caben las que quepan en el turno mientras no se pisen.
-- Solo avisan, no bloquean (por confirmar): menos de 45 minutos de aseo entre dos cirugías; terminar
+- Solo avisan, no bloquean: menos del tiempo de preparación de sala entre dos cirugías; terminar
   después del fin del turno.
+- El moderador puede soltar una cirugía en cualquier lugar. Si cae sobre un horario ocupado, la app
+  pregunta «Intercambiar las dos» o «Recorrer las siguientes»; al terminar nada queda encimado.
 - Mover una cirugía es una sola operación: o queda en el lugar nuevo o se queda donde estaba.
 
 ## 5. El ciclo semanal
@@ -72,12 +85,23 @@ cubre (por confirmar: la semana siguiente, de lunes a domingo); hora de corte de
 - Controles manuales del moderador: abrir antes, adelantar o retrasar la junta, y **pausar por
   tiempo indefinido** (las semanas en pausa no abren ciclo; las salas colegiadas quedan sin
   autorizar hasta reanudar).
-- Si el moderador no cierra: la carga queda congelada y la app avisa; no autoriza sola (por
-  confirmar).
+- Si el moderador no cierra: la carga queda congelada y la app le avisa; nada se autoriza solo.
 - Todo cambio queda registrado con quién, cuándo y de dónde a dónde, y se ve en vivo en todas las
   pantallas.
-- Al abrir un ciclo se muestra lo del ciclo anterior: cirugías suspendidas con su causa y compromisos
-  no cumplidos (por confirmar).
+- Al iniciar la junta, el primer paso del moderador es **«Revisar compromisos de la sesión pasada»**:
+  marca cada uno cumplido o no cumplido. Nadie más los marca. Queda en el acta.
+- Suspendidas de la semana pasada: salen solas las del servicio dueño de la plataforma (las registra
+  en la app); de los demás servicios, el moderador puede anotar una a mano.
+
+### 5.1 Cambios después del cierre
+
+- Sala propia: sin trámite (§3).
+- Sala colegiada: el servicio toca **«Solicitar cambio»** (mover, cancelar o agregar en un hueco
+  libre) con motivo. Al moderador le llega para **aprobar o rechazar con un toque**; el rechazo lleva
+  motivo de un toque (sin hueco, afecta a otro servicio, falta material, otro).
+- El moderador también cambia directo, con motivo.
+- Todo queda marcado «cambio posterior», se avisa a los servicios afectados y se imprime un
+  **«Anexo al acta»** con los cambios.
 
 ## 6. Pantallas
 
@@ -96,12 +120,14 @@ cubre (por confirmar: la semana siguiente, de lunes a domingo); hora de corte de
 - Tocar un hueco libre o «Agregar cirugía». Quien tiene censo elige de sus pacientes listos para
   programar; los otros servicios llenan el formulario corto: paciente, NSS, edad, diagnóstico,
   operación, cirujano, duración estimada, material sí/no y cuál, sangre sí/no.
-- La app propone el primer horario libre del tramo; se puede cambiar la hora.
-- Mover: arrastrar en computadora; en teléfono «Mover a…» con huecos propuestos.
+- La app propone el primer horario libre del tramo; se puede cambiar la hora. El día se muestra en
+  columnas por sala con sus bloques de horas, igual que el tablero.
+- Mover: arrastrar y soltar; «Mover a…» abre un mini tablero de salas y horas donde se toca el
+  lugar, con los huecos sugeridos resaltados. No se limita a los sugeridos.
 
 ### 6.3 Panel del moderador (solo en sesión y después)
 
-- A un lado el tablero; al otro tres listas: **Asistentes** (directorio con palomita de presente),
+- A un lado el tablero, con arrastrar y soltar; al otro tres listas: **Asistentes** (directorio con palomita de presente),
   **Compromisos** y **Pendientes del ciclo anterior**.
 - Compromiso: quién (persona o servicio del directorio), a qué (texto corto; rápidos: «Material
   listo», «Sangre disponible», «Cama de terapia», «Equipo», «Personal»), para cuándo (de fábrica la
@@ -111,7 +137,8 @@ cubre (por confirmar: la semana siguiente, de lunes a domingo); hora de corte de
 
 ### 6.4 Compromisos (todos)
 
-- Lista por responsable y por fecha; cada uno «Pendiente», «Cumplido» o «No cumplido».
+- Lista por responsable y por fecha; cada uno «Pendiente», «Cumplido» o «No cumplido» (lo marca el
+  moderador al revisar en la junta siguiente).
 - La cirugía muestra sus compromisos en el tablero y en la vista del servicio.
 
 ### 6.5 Acta (PDF)
@@ -149,9 +176,6 @@ moderadores · directorio (servicios y personas) · salas que no se ofrecen.
 
 ## 9. Preguntas abiertas
 
-1. Si el moderador no cierra a tiempo: ¿se autoriza sola o solo se congela y avisa?
-2. Semana que cubre cada colegiada y si puede haber más de una junta por semana.
-3. Seguimiento de compromisos (cumplido / no cumplido) y quién lo marca.
-4. ¿Se guarda la foto del acta firmada?
-5. El paciente en sala colegiada: ¿«Programado» desde la propuesta o hasta la autorización?
-6. Aseo de 45 minutos y fin de turno como avisos.
+1. Semana que cubre cada colegiada y si puede haber más de una junta por semana.
+2. ¿Se guarda la foto del acta firmada?
+3. El paciente en sala colegiada: ¿«Programado» desde la propuesta o hasta la autorización?

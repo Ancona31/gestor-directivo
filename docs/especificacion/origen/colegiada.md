@@ -152,3 +152,65 @@ hora de cierre ni liberación de tiempo no usado.
 
 - [Aceptada] Ninguna conexión con PHEDS, INDOQ ni otro sistema del IMSS. El programa y el acta son
   hojas para imprimir y copiar a mano.
+
+## 10. Respuestas y observaciones del 9 de diciembre (sobre la maqueta 1)
+
+**Respuestas (contestan «No se habló» y «por confirmar» de arriba)**
+- [Aceptada] Sala propia: su servicio programa en cualquier momento, también durante la junta y
+  después del cierre; no pasa por la colegiada.
+- [Aceptada] Huecos «disponibles» (los que un servicio no usó): cualquier servicio los pide en la
+  carga preliminar, como en sala colegiada; quedan propuestos hasta el cierre.
+- [Aceptada] Si el moderador no cierra a tiempo: la carga se congela y la app le avisa; nada se
+  autoriza solo.
+- [Ángel] «Sí, déjame como moderador»: el jefe dueño de la plataforma es moderador de fábrica.
+
+**Servicios: colores y abreviaturas**
+- [Ángel] «Valorar si los colores y las abreviaturas de los servicios serán suficientes, recuerda que
+  hay muchas especialidades quirúrgicas como angio, oftalmo que no estás incluyendo, debemos poder
+  soportar todas sin que haya conflictos de color.»
+- [Aceptada] La abreviatura identifica (única, 2 a 4 letras); el color solo ayuda. Catálogo
+  precargado y editable de especialidades quirúrgicas. Paleta de 12 colores asignada sola; si hay
+  más servicios se repite color, nunca entre los que comparten sala ese día. «Resaltar mi servicio».
+
+**Agregar cirugía**
+- [Ángel] Los bloques de horas del día «tienen una disposición en fila, esto debe ser en columnas
+  similar al tablero para que no se confunda el usuario».
+- [Ángel] «El tiempo de preparación de la sala (limpieza, etc.) por default está en 45 min, pero debe
+  ser editable y puede estar en 0 min, evidentemente con anuncio de que no se recomienda dejar en 0.»
+- [Ángel] La lista de pacientes listos: «solo deben de estar disponibles para el dueño de la
+  plataforma, los servicios invitados no deben de ver la lista de los pacientes listos».
+
+**Panel del moderador**
+- [Ángel] «Agregar drag and drop para las cirugías.»
+- [Ángel] «Mover a»: los huecos sugeridos están bien, «pero solo se puede mover a esos; los
+  movimientos de cirugías en el panel de administrador deben ser al lugar que sea sin ser
+  bloqueante». «El modal de mover a… es 0% visual, trae puro texto, así que no sirve para identificar
+  de manera sencilla un lugar.»
+- [Aceptada] Al soltar sobre un horario ocupado la app pregunta «Intercambiar las dos» o «Recorrer
+  las siguientes»; al terminar nada queda encimado (la regla de oro sigue).
+- [Aceptada] «Mover a» es un mini tablero de salas y horas con los huecos sugeridos resaltados.
+
+**Suspendidas y compromisos**
+- [Ángel] Las suspendidas de la semana pasada «solo podrán ser alimentadas por el servicio de
+  ortopedia porque son donde se registrarán… los demás servicios no habrá manera de marcarlas porque
+  no están dentro del sistema, no es queja, solo es para tomar en cuenta».
+- [Claude] Un renglón para que el moderador anote a mano una suspendida de otro servicio.
+- [Ángel] «No hay manera de saber si los compromisos se cumplieron o no, eso solo se podrá corroborar
+  que al iniciar la colegiada se revisen si se cumplieron los compromisos de la sesión pasada de
+  manera manual.»
+- [Aceptada] Nadie marca compromisos por su cuenta: al iniciar la junta el moderador revisa los de la
+  sesión pasada y marca cumplido o no cumplido; queda en el acta. Sustituye lo de §6 («cada
+  compromiso se marca después…») y que el asistente marque los suyos.
+
+**Cambios después del cierre**
+- [Ángel] «¿Qué pasa si alguien quiere modificar algo tiempo después de que la sesión colegiada
+  cerró? Actualmente no se puede, pero en hospital real en ocasiones es necesario hacerlo, hay que
+  pensar en soluciones.»
+- [Aceptada] Un servicio «solicita cambio» (mover, cancelar o agregar en hueco libre) con motivo; al
+  moderador le llega para aprobar o rechazar con un toque (el rechazo lleva motivo de un toque: sin
+  hueco, afecta a otro servicio, falta material, otro). El moderador también cambia directo con
+  motivo. Todo queda marcado «cambio posterior», se avisa a los servicios afectados y se imprime un
+  «anexo al acta».
+
+**Otros**
+- [Ángel] «Los menús desplegables del modo oscuro están rotos, no tienen adecuado contraste.»
