@@ -102,9 +102,12 @@ begin
       where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
     (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_serie_cambios x
       where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
-    -- Estudios y fotos: el adjunto y su archivo (que queda listo o se anula después; 0700).
+    -- Estudios y fotos: el adjunto y su archivo (que queda listo o se anula después; 0700). El
+    -- conteo de archivos listos va aparte del xmin: si la reserva y la confirmación cayeran en la
+    -- misma transacción (solo pasa en las pruebas SQL), el xmin no se movería y el listo sí.
     (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0)
             || '.' || coalesce(sum(hashtext(a.xmin::text)::bigint), 0)
+            || '.' || count(a.subido_en)
        from public.adjuntos x
        left join public.archivos a on a.id = x.archivo_id and a.servicio_id = x.servicio_id
       where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
