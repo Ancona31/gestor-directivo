@@ -143,11 +143,14 @@ set local role authenticated;
 select pg_temp.como(pg_temp.u('d3'));
 do $$
 begin
-  assert app.fn_desbloquear_piso(pg_temp.u('c1'), '8011') = 'ok', 'c1 desbloquea el piso';
-  assert pg_temp.error_de(format('select app.fn_desbloquear_piso(%L, %L)', pg_temp.u('c2'), '8011')) = '42501';
-  assert pg_temp.error_de(format('select app.fn_desbloquear_piso(%L, %L)', pg_temp.u('e1'), '8011')) = '42501';
-  assert pg_temp.error_de(format('select app.fn_desbloquear_piso(%L, %L)', pg_temp.u('c8'), '8011')) = '42501',
-    'nadie de la vecina';
+  -- 0802: el PIN de 4 (v1) llega aparte; quien no debe entrar recibe la respuesta de un PIN mal
+  -- (o «terminado», solo con su PIN correcto), nunca un error que delate quién es del servicio.
+  assert (app.fn_desbloquear_piso(pg_temp.u('c1'), null, '8011')).resultado = 'ok', 'c1 desbloquea el piso';
+  perform app.fn_bloquear_ahora();
+  assert (app.fn_desbloquear_piso(pg_temp.u('c2'), null, '8011')).resultado = 'incorrecto', 'c2 sin PIN';
+  assert (app.fn_desbloquear_piso(pg_temp.u('e1'), null, '8011')).resultado = 'incorrecto', 'el jefe no';
+  assert (app.fn_desbloquear_piso(pg_temp.u('c8'), null, '8011')).resultado = 'incorrecto', 'nadie de la vecina';
+  assert (app.fn_desbloquear_piso(pg_temp.u('c1'), null, '8011')).resultado = 'ok', 'c1 otra vez';
 end $$;
 reset role;
 do $$

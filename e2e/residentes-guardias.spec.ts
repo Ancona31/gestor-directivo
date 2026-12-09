@@ -611,6 +611,8 @@ test("computadora del piso: al elegir nombre se ve «R2 · Guardia A»", async (
   const { j } = await conDosGuardias();
   await page.goto(`/e/${await crearEnlacePiso(j.servicioId)}`);
   await expect(page).toHaveURL(/\/desbloquear/);
+  // 0802: sin lista completa; las coincidencias salen al escribir.
+  await page.getByLabel("Escribe tu nombre").fill("residente");
   await expect(page.getByText("Residente · R2 · Guardia A")).toBeVisible();
   await expect(page.getByText("Residente · R4 · Guardia B")).toBeVisible();
 });

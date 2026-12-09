@@ -128,6 +128,16 @@ export type Database = {
               "admite_lado": boolean,"cie10": string,"descripcion": string,"mayor": boolean
             }[]
                            },
+"buscar_en_piso":
+{ Args: { "p_texto": string }; Returns: {
+              "detalle": string,"grupo": string,"nombre": string,"ref": string
+            }[]
+                           },
+"buscar_personas":
+{ Args: { "p_equipo": string,"p_hospital": string,"p_texto": string }; Returns: {
+              "detalle": string,"grupo": string,"nombre": string,"ref": string
+            }[]
+                           },
 "buscar_procedimientos":
 { Args: { "limite"?: number,"servicio": string,"texto": string }; Returns: {
               "cie9mc": string,"complejidad": Database["public"]['Enums']["complejidad_procedimiento"],"duracion_estimada_min": number,"id": string,"nombre": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
@@ -273,6 +283,9 @@ export type Database = {
                            },
 "columnas_censo_fabrica":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"comprobar_pin":
+{ Args: { "p_clase": string,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
                            },
 "config_censo":
 { Args: { "servicio": string }; Returns: Json
@@ -809,19 +822,19 @@ export type Database = {
 { Args: { "p_decision": Database["public"]['Enums']["decision_pendiente"],"p_nota"?: string,"p_pendiente": string }; Returns: Json
                            },
 "fn_definir_pin":
-{ Args: { "pin": string }; Returns: undefined
+{ Args: { "prehash": string }; Returns: undefined
                            },
 "fn_depurar_censos":
 { Args: { "p_anio": number,"p_descripcion": string,"p_equipo": string,"p_mes": number,"p_palabra": string,"p_pin": string }; Returns: Json
                            },
 "fn_desbloquear_con_pin":
-{ Args: { "pin": string }; Returns: string
+{ Args: { "pin_v1"?: string,"prehash"?: string }; Returns: Record<string, unknown>
                            },
 "fn_desbloquear_pin":
 { Args: { "persona": string }; Returns: undefined
                            },
 "fn_desbloquear_piso":
-{ Args: { "persona": string,"pin": string }; Returns: string
+{ Args: { "persona": string,"pin_v1"?: string,"prehash"?: string }; Returns: Record<string, unknown>
                            },
 "fn_deshacer_cambio_servicio":
 { Args: { "p_cambio": string }; Returns: Json
@@ -1364,6 +1377,9 @@ export type Database = {
 "hace_cuanto":
 { Args: { "p_en": string }; Returns: string
                            },
+"hash_pin_ficticio":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "hay_cuenta_ligada":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1715,6 +1731,9 @@ export type Database = {
 "nombre_busqueda":
 { Args: { "t": string }; Returns: string
                            },
+"nombre_coincide":
+{ Args: { "p_nombre": string,"p_palabras": (string)[] }; Returns: boolean
+                           },
 "normalizar_agregado":
 { Args: { "t": string }; Returns: string
                            },
@@ -1760,6 +1779,9 @@ export type Database = {
                            },
 "paciente_por_nss":
 { Args: { "p_agregado"?: string,"p_nss": string }; Returns: Json
+                           },
+"palabras_de_busqueda":
+{ Args: { "p_texto": string }; Returns: (string)[]
                            },
 "parametro_acceso":
 { Args: { "clave": string,"defecto": number,"servicio": string }; Returns: number
@@ -1915,6 +1937,9 @@ export type Database = {
                            },
 "pin_es_obvio":
 { Args: { "pin": string }; Returns: boolean
+                           },
+"pin_v1_vigente":
+{ Args: { "p_servicio": string }; Returns: boolean
                            },
 "pines_bloqueados":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -2418,6 +2443,12 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"tope_hospital_contar":
+{ Args: { "p_unidad": string }; Returns: boolean
+                           },
+"tope_hospital_vigente":
+{ Args: { "p_unidad": string }; Returns: boolean
+                           },
 "tratante_modo":
 { Args: { "servicio": string }; Returns: string
                            },

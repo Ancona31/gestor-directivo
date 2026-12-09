@@ -13,6 +13,7 @@ import {
   Pantalla,
 } from "@/componentes/ui";
 import { describirEquipo } from "@/lib/acceso/equipo";
+import { LARGO_PIN, MENSAJE_PIN_NO_COINCIDE, problemaPinNuevo } from "@/lib/acceso/pin";
 import { RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { bloquearAhora, cerrarMiDispositivo, definirPin } from "@/lib/servidor/acceso-personal";
@@ -45,8 +46,9 @@ export function MiAcceso({
 
   function guardarPin() {
     setError(null);
-    if (!/^\d{4}$/.test(pin)) return setError("El PIN son 4 números.");
-    if (pin !== otraVez) return setError("Los dos PIN no coinciden.");
+    const problema = problemaPinNuevo(pin);
+    if (problema) return setError(problema);
+    if (pin !== otraVez) return setError(MENSAJE_PIN_NO_COINCIDE);
     iniciar(async () => {
       const r = await definirPin(pin);
       if (!r.ok) return setError(r.error);
@@ -68,7 +70,7 @@ export function MiAcceso({
         ) : null}
         <Lista
           titulo="PIN personal"
-          pie="4 números. Te identifica en la computadora del piso y desbloquea un teléfono sin huella."
+          pie="Tu PIN son 6 números. Te sirve en un equipo nuevo y en la computadora del piso."
         >
           <FilaLista
             icono="escudo"
@@ -149,11 +151,18 @@ export function MiAcceso({
         }
       >
         <div className="flex flex-col gap-4 pt-1">
-          <CampoPin etiqueta="PIN nuevo" valor={pin} alCambiar={setPin} autoFocus />
+          <CampoPin
+            etiqueta="PIN nuevo"
+            valor={pin}
+            alCambiar={setPin}
+            largo={LARGO_PIN}
+            autoFocus
+          />
           <CampoPin
             etiqueta="Escríbelo otra vez"
             valor={otraVez}
             alCambiar={setOtraVez}
+            largo={LARGO_PIN}
             error={error}
           />
         </div>

@@ -168,7 +168,7 @@ begin
   assert app.servicio_id() is null, 'bloqueada sin nombre';
   assert pg_temp.error_de(format($q$select app.fn_cambiar_estado(%L, 'en_evolucion', 'x')$q$, pg_temp.k('a2')))
          like '42501: Sin sesión%';
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000252c2', '2522') = 'ok';
+  assert (app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000252c2', null, '2522')).resultado = 'ok';
   perform app.fn_cambiar_estado(pg_temp.k('a2'), 'en_evolucion', 'Desde el piso');
 end $$;
 reset role;

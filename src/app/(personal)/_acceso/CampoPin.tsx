@@ -2,19 +2,29 @@
 
 import { Campo } from "@/componentes/ui";
 
-/** PIN de 4 números: teclado numérico, sin autocompletar ni mostrarlo. */
+/**
+ * PIN de números: teclado numérico, sin autocompletar ni mostrarlo. El largo es el del PIN que se
+ * pide: 6 el personal (0802), 4 el de la cuenta del jefe (0597, por omisión). Con `alCompletar`,
+ * se envía solo al escribir el último número (menos toques): no hace falta un botón.
+ */
 export function CampoPin({
   etiqueta,
   valor,
   alCambiar,
+  alCompletar,
   error,
+  ayuda,
   autoFocus,
+  largo = 4,
 }: {
   etiqueta: string;
   valor: string;
   alCambiar: (v: string) => void;
+  alCompletar?: (v: string) => void;
   error?: string | null;
+  ayuda?: string;
   autoFocus?: boolean;
+  largo?: number;
 }) {
   return (
     <Campo
@@ -22,10 +32,15 @@ export function CampoPin({
       type="password"
       inputMode="numeric"
       autoComplete="off"
-      maxLength={4}
+      maxLength={largo}
       autoFocus={autoFocus}
       value={valor}
-      onChange={(e) => alCambiar(e.currentTarget.value.replace(/\D/g, "").slice(0, 4))}
+      onChange={(e) => {
+        const v = e.currentTarget.value.replace(/\D/g, "").slice(0, largo);
+        alCambiar(v);
+        if (alCompletar && v.length === largo && v !== valor) alCompletar(v);
+      }}
+      ayuda={ayuda}
       error={error}
     />
   );

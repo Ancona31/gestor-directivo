@@ -78,7 +78,7 @@ begin
   assert (select version from public.preferencias_apariencia) = 2;
   assert (select count(*) from public.preferencias_apariencia) = 1, 'lee solo la suya';
   -- Para el PIN del piso (más abajo).
-  perform app.fn_definir_pin('1357');
+  perform app.fn_definir_pin(encode(sha256(convert_to('prehash-de-prueba-130', 'UTF8')), 'hex'));
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-000000013002');
 do $$
@@ -124,7 +124,7 @@ select pg_temp.como('00000000-0000-0000-0000-000000013004');
 do $$
 begin
   assert pg_temp.mia() = 'actual.100.automatica.true.false', 'piso sin desbloquear: ' || pg_temp.mia();
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000130e1', '1357') = 'ok';
+  assert (app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000130e1', encode(sha256(convert_to('prehash-de-prueba-130', 'UTF8')), 'hex'))).resultado = 'ok';
   assert (app.sesion()).personal_declarado_id = '00000000-0000-0000-0000-0000000130e1';
   assert pg_temp.mia() = 'actual.100.automatica.true.false',
     'desbloqueada por el residente sigue de fábrica: ' || pg_temp.mia();

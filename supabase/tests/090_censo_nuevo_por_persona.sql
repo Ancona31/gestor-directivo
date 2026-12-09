@@ -192,7 +192,7 @@ do $$
 begin
   assert pg_temp.error_de(format('select app.fn_marcar_pendientes_vistos(%L)', pg_temp.k('e')))
     like '42501:%', 'sin desbloquear no marca';
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000090c5', '1234') = 'ok';
+  assert (app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000090c5', null, '1234')).resultado = 'ok';
   assert pg_temp.nuevo_en_fila(pg_temp.k('p')), 'nuevo para Cinco';
   assert app.fn_marcar_pendientes_vistos(pg_temp.k('e')) = 1;
   assert (select array_agg(personal_id) from public.pendientes_vistos)
@@ -202,7 +202,7 @@ begin
     like '42501:%', 'terminada no marca';
   assert (select count(*) from public.pendientes_vistos) = 0, 'terminada no lee';
   -- Otra persona en la MISMA computadora: para ella sigue nuevo.
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000090c6', '5678') = 'ok';
+  assert (app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000090c6', null, '5678')).resultado = 'ok';
   assert pg_temp.nuevo_en_fila(pg_temp.k('p')), 'por persona, no por dispositivo';
   assert pg_temp.nuevos_en_hoy() = 1;
   perform app.fn_bloquear_ahora();
