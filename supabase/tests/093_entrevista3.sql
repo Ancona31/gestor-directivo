@@ -148,16 +148,16 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000093d4');
 do $$
 begin
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000093c5', '1234') = 'ok';
+  assert (app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000093c5', null, '1234')).resultado = 'ok';
   perform pg_temp.guardar('piso', pg_temp.ingresar('Paciente Piso 93', '9300000902', '932'));
   assert (pg_temp.fila('piso') -> 'ingreso' ->> 'puede_anular')::boolean;
   perform app.fn_bloquear_ahora();
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000093c6', '5678') = 'ok';
+  assert (app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000093c6', null, '5678')).resultado = 'ok';
   assert not (pg_temp.fila('piso') -> 'ingreso' ->> 'puede_anular')::boolean,
     'mismo dispositivo, otra persona: no';
   assert pg_temp.error_de(format('select app.fn_anular_ingreso(%L)', pg_temp.k('piso'))) like '42501:%';
   perform app.fn_bloquear_ahora();
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000093c5', '1234') = 'ok';
+  assert (app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000093c5', null, '1234')).resultado = 'ok';
   assert (app.fn_anular_ingreso(pg_temp.k('piso')) ->> 'anulada')::boolean, 'quien ingresó sí anula';
   perform app.fn_bloquear_ahora();
 end $$;

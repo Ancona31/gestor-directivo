@@ -21,6 +21,12 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 
+-- Prehash del PIN como el del servidor (HMAC-SHA256 con una pimienta de prueba, 0802).
+create or replace function pg_temp.ph(persona uuid, pin text) returns text
+language sql as $$ select encode(hmac(persona::text || ':' || pin, 'pimienta-de-prueba-080', 'sha256'), 'hex') $$;
+-- Computadora del piso con nombre + PIN de 6 (0802): solo el resultado.
+create or replace function pg_temp.piso(persona uuid, pin text) returns text
+language sql as $$ select (app.fn_desbloquear_piso(persona, pg_temp.ph(persona, pin))).resultado $$;
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$ select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true) $$;
 create or replace function pg_temp.claims(sesion_auth uuid) returns void
@@ -156,30 +162,32 @@ begin
   assert pg_temp.error_de($q$select app.fn_marcar_actividad()$q$) = '42501', 'directo, no';
   assert (select count(*) from public.personal_lista) = 0, 'bloqueada no lee';
   assert pg_temp.error_de($q$select pg_temp.ingresar('Bloqueado', '5555555502')$q$) = '42501', 'bloqueada no escribe';
-  assert pg_temp.error_de($q$select app.fn_definir_pin('1234')$q$) = '42501', 'ni crea su PIN';
+  assert pg_temp.error_de(format('select app.fn_definir_pin(%L)', pg_temp.ph('00000000-0000-0000-0000-0000000080e1', '120634'))) = '42501',
+    'ni crea su PIN';
 end $$;
 
 -- ── 3. PIN: respaldo del dispositivo sin passkey, hash, intentos y jefe ────────
--- Desbloquea con PIN: todavía no tiene → 'sin_pin'. El médico (vigente) crea el suyo.
+-- Desbloquea con PIN: todavía no tiene → 'incorrecto' (0802: misma respuesta). El médico
+-- (vigente) crea el suyo.
 do $$
 begin
-  assert app.fn_desbloquear_con_pin('1234') = 'sin_pin';
+  assert (app.fn_desbloquear_con_pin(pg_temp.ph('00000000-0000-0000-0000-0000000080e1', '120634'))).resultado = 'incorrecto';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-000000008005');
-select app.fn_definir_pin('4321');
+select app.fn_definir_pin(pg_temp.ph('00000000-0000-0000-0000-0000000080e2', '430621'));
 reset role;
 -- El residente crea su PIN desde su teléfono desbloqueado (lo desbloqueamos con passkey, abajo).
 select app.passkey_registrar('credencial-residente-0001', '00000000-0000-0000-0000-000000008002', null,
                              '\x01'::bytea, 0, '{internal}');
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000000008002');
-select app.fn_definir_pin('1234');
+select app.fn_definir_pin(pg_temp.ph('00000000-0000-0000-0000-0000000080e1', '120634'));
 do $$
 begin
   assert (app.sesion()).id is not null, 'registrar la passkey desbloquea';
   assert (select tiene_passkey and tiene_pin from app.fn_estado_sesion());
   assert pg_temp.error_de($q$select app.fn_definir_pin('12a4')$q$) = '22023';
-  assert pg_temp.error_de($q$select app.fn_desbloquear_con_pin('1234')$q$) = '42501',
+  assert pg_temp.error_de(format('select app.fn_desbloquear_con_pin(%L)', pg_temp.ph('00000000-0000-0000-0000-0000000080e1', '120634'))) = '42501',
     'con passkey, el PIN no desbloquea ESE dispositivo';
 end $$;
 reset role;
@@ -187,14 +195,14 @@ do $$
 declare h text;
 begin
   select hash into h from privado.pines where personal_id = '00000000-0000-0000-0000-0000000080e1';
-  assert h like '$2%' and h <> '1234', 'bcrypt con sal';
+  assert h like '$2%' and h <> pg_temp.ph('00000000-0000-0000-0000-0000000080e1', '120634'), 'bcrypt con sal';
   assert (select hash from privado.pines where personal_id = '00000000-0000-0000-0000-0000000080e2') <> h,
     'sal distinta aunque el PIN se pareciera';
-  -- Ni el PIN como valor (en cualquier nivel del JSON) ni su hash. No se busca "1234" como
+  -- Ni el PIN como valor (en cualquier nivel del JSON) ni su hash. No se busca "120634" como
   -- subcadena del texto: sellos de tiempo con microsegundos y UUID aleatorios lo contienen a veces.
   assert not exists (select from auditoria.cambios where servicio_id = '00000000-0000-0000-0000-0000000080b1'
                        and (jsonb_path_exists(coalesce(antes, '{}') || coalesce(despues, '{}'),
-                                              'strict $.** ? (@ == "1234" || @ == "4321" || @ == 1234 || @ == 4321)')
+                                              'strict $.** ? (@ == "120634" || @ == "430621" || @ == 120634 || @ == 430621)')
                          or coalesce(antes::text, '') || coalesce(despues::text, '') like '%$2_$__$%')),
     'el PIN nunca llega a la bitácora';
 end $$;
@@ -235,20 +243,22 @@ declare i integer; r text;
 begin
   assert (app.sesion()).id is null, 'sin desbloquear no vale';
   assert (select compartida from app.fn_estado_sesion());
-  assert (select count(*) from app.personal_para_piso()) = 3, 'nombres sin el jefe';
+  assert pg_temp.error_de($q$select * from app.personal_para_piso()$q$) = '42501', 'la lista completa se retiró (0802)';
+  assert (select count(*) from app.buscar_en_piso('residente')) + (select count(*) from app.buscar_en_piso('medico')) = 3,
+    'nombres sin el jefe';
   assert pg_temp.error_de($q$select app.declarar_personal('00000000-0000-0000-0000-0000000080e1')$q$) = '42501',
     'en el piso no se elige nombre sin PIN';
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000080e3', '0000') = 'sin_pin',
-    'sin PIN creado no puede capturar ahí';
+  assert pg_temp.piso('00000000-0000-0000-0000-0000000080e3', '000000') = 'incorrecto',
+    'sin PIN creado no puede capturar ahí (misma respuesta que un PIN mal)';
   -- Mismo PIN de dos personas: cada uno vale solo con su nombre.
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000080e2', '1234') = 'incorrecto';
+  assert pg_temp.piso('00000000-0000-0000-0000-0000000080e2', '120634') = 'incorrecto';
   for i in 1 .. 3 loop
-    r := app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000080e2', '9999');
+    r := pg_temp.piso('00000000-0000-0000-0000-0000000080e2', '999000');
   end loop;
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000080e2', '9999') = 'bloqueado', '5.º fallo bloquea';
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000080e2', '4321') = 'bloqueado',
-    'bloqueado aunque ponga el bueno';
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000080e1', '1234') = 'ok', 'otra persona sí entra';
+  assert pg_temp.piso('00000000-0000-0000-0000-0000000080e2', '999000') = 'pausado', '5.º fallo pausa';
+  assert pg_temp.piso('00000000-0000-0000-0000-0000000080e2', '430621') = 'pausado',
+    'en pausa aunque ponga el bueno';
+  assert pg_temp.piso('00000000-0000-0000-0000-0000000080e1', '120634') = 'ok', 'otra persona sí entra';
   assert (app.sesion()).personal_declarado_id = '00000000-0000-0000-0000-0000000080e1';
   perform pg_temp.ingresar('Piso', '5555555503');
 end $$;
@@ -259,8 +269,10 @@ begin
                     and sesion_id = '00000000-0000-0000-0000-000000008006'
                     and personal_declarado_id = '00000000-0000-0000-0000-0000000080e1'),
     'lo capturado queda a nombre de quien desbloqueó';
-  assert pg_temp.avisos('pin_bloqueado') = 1 and pg_temp.eventos('pin_bloqueado') = 1, 'aviso al jefe';
-  assert pg_temp.eventos('pin_fallido') = 4;
+  assert pg_temp.avisos('pin_bloqueado') = 1 and pg_temp.eventos('pin_pausado') = 1, 'aviso al jefe';
+  -- 0802: también cuenta el fallo de quien no tiene PIN (el del teléfono de Residente Uno y el
+  -- de Residente Rotante en el piso) y el 5.º (el que pausa).
+  assert pg_temp.eventos('pin_fallido') = 7;
 end $$;
 -- El jefe ve el bloqueo, lo desbloquea y restablece; un dispositivo no puede.
 set local role authenticated;
@@ -279,7 +291,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-000000008006');
 do $$
 begin
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000080e2', '4321') = 'ok', 'desbloqueado por el jefe';
+  assert pg_temp.piso('00000000-0000-0000-0000-0000000080e2', '430621') = 'ok', 'desbloqueado por el jefe';
   assert (app.sesion()).personal_declarado_id = '00000000-0000-0000-0000-0000000080e2', 'cambia la autoría';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000080f1');
@@ -289,8 +301,8 @@ do $$
 begin
   perform app.fn_bloquear_ahora();
   assert (app.sesion()).id is null, 'Terminar';
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000080e2', '4321') = 'sin_pin', 'restablecido';
-  assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000080e1', '1234') = 'ok';
+  assert pg_temp.piso('00000000-0000-0000-0000-0000000080e2', '430621') = 'incorrecto', 'restablecido';
+  assert pg_temp.piso('00000000-0000-0000-0000-0000000080e1', '120634') = 'ok';
 end $$;
 select pg_temp.envejecer('00000000-0000-0000-0000-000000008006', interval '4 minutes');
 do $$

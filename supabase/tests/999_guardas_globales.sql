@@ -506,10 +506,8 @@ begin
     ('app.fn_cerrar_mi_dispositivo(uuid)', '{authenticated}'),
     ('app.mantener_accesos()', '{service_role}'),
     ('app.fn_definir_pin(text)', '{authenticated}'),
-    ('app.verificar_pin(uuid, uuid, text)', '{}'),
-    ('app.fn_desbloquear_piso(uuid, text)', '{authenticated}'),
-    ('app.fn_desbloquear_con_pin(text)', '{authenticated}'),
-    ('app.personal_para_piso()', '{authenticated}'),
+    ('app.verificar_pin(uuid, uuid, text)', '{}'),  -- 0802: en desuso (pin_intentos)
+    ('app.personal_para_piso()', '{}'),  -- 0802: retirada (la sustituye app.buscar_en_piso)
     -- Residentes aparte y guardias (0171–0175).
     ('app.orden_rol(uuid)', '{}'),
     ('app.fin_de_acceso(uuid)', '{}'),
@@ -991,7 +989,19 @@ begin
     ('app.fn_alta_colegiada_en_bloque(jsonb)', '{authenticated}'),
     -- Acceso, arreglos (0801): cerrar equipos (jefatura) y la tarea diaria servicio por servicio.
     ('app.fn_cerrar_equipos_de(uuid)', '{authenticated}'),
-    ('app.mantener_accesos_servicio(uuid)', '{}');
+    ('app.mantener_accesos_servicio(uuid)', '{}'),
+    -- Acceso, PIN de 6 con prehash (0802): comprobación interna, tope del hospital y búsquedas.
+    ('app.hash_pin_ficticio()', '{}'),
+    ('app.pin_v1_vigente(uuid)', '{}'),
+    ('app.tope_hospital_vigente(uuid)', '{}'),
+    ('app.tope_hospital_contar(uuid)', '{}'),
+    ('app.comprobar_pin(uuid, text, text, text)', '{}'),
+    ('app.fn_desbloquear_con_pin(text, text)', '{authenticated}'),
+    ('app.fn_desbloquear_piso(uuid, text, text)', '{authenticated}'),
+    ('app.palabras_de_busqueda(text)', '{}'),
+    ('app.nombre_coincide(text, text[])', '{}'),
+    ('app.buscar_en_piso(text)', '{authenticated}'),
+    ('app.buscar_personas(text, text, bytea)', '{service_role}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

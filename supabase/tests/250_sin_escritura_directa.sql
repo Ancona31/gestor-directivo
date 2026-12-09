@@ -157,7 +157,7 @@ grant select on huella to authenticated;
 -- Computadora del piso desbloqueada por la residente de A.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000250d4');
-select app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000250c2', '2501') = 'ok';
+select (app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000250c2', null, '2501')).resultado = 'ok';
 do $$
 declare
   quien uuid;

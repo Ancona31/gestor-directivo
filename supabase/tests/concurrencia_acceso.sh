@@ -20,7 +20,8 @@
 #   j) 5 canjes simultáneos del enlace de una persona con máximo 2: exactamente 2 dispositivos
 #      y el enlace queda agotado.
 #   k) 8 intentos simultáneos de PIN equivocado en la computadora del piso: el conteo es exacto
-#      (4 "incorrecto", 4 "bloqueado"), un solo aviso al jefe.
+#      (4 "incorrecto", 4 "pausado"; 0802: por persona, en privado.pin_fallos), un solo aviso al
+#      jefe.
 #   e) dos jefes se desactivan mutuamente a la vez: el servicio nunca queda sin jefe activo.
 set -euo pipefail
 
@@ -49,6 +50,7 @@ set session_replication_role = replica;
 delete from public.notificaciones where servicio_id = '$SERVICIO';
 delete from public.eventos_acceso where servicio_id = '$SERVICIO';
 delete from privado.pin_intentos where personal_id in ('$R1', '$R2', '$R3');
+delete from privado.pin_fallos where personal_id in ('$R1', '$R2', '$R3');
 delete from privado.pines where personal_id in ('$R1', '$R2', '$R3');
 delete from privado.actividad_sesiones a using public.sesiones_dispositivo s where s.id = a.sesion_id and s.servicio_id = '$SERVICIO';
 delete from public.sesiones_dispositivo where servicio_id = '$SERVICIO';
@@ -308,16 +310,16 @@ for i in $(seq 8); do
   { esperar_barrera; cat <<SQL
 set role authenticated;
 select set_config('request.jwt.claim.sub', '${D[18]}', false) is null;
-select app.fn_desbloquear_piso('$R1', '9999');
+select (app.fn_desbloquear_piso('$R1', null, '9999')).resultado;
 SQL
   } | q_tolerante > "$TMP/k_$i.out" &
 done
 wait
 incorrectos=$(cat "$TMP"/k_*.out | grep -c '^incorrecto$' || true)
-bloqueados=$(cat "$TMP"/k_*.out | grep -c '^bloqueado$' || true)
+bloqueados=$(cat "$TMP"/k_*.out | grep -c '^pausado$' || true)
 avisos=$(q -c "select count(*) from public.notificaciones where servicio_id = '$SERVICIO' and tipo = 'pin_bloqueado'")
-[[ "$incorrectos" == 4 && "$bloqueados" == 4 ]] && bien "4 incorrectos y 4 bloqueados" \
-  || { falla "incorrectos $incorrectos, bloqueados $bloqueados"; cat "$TMP"/k_*.out | grep -v '^t$\|^f$' | head -5; }
+[[ "$incorrectos" == 4 && "$bloqueados" == 4 ]] && bien "4 incorrectos y 4 pausados" \
+  || { falla "incorrectos $incorrectos, pausados $bloqueados"; cat "$TMP"/k_*.out | grep -v '^t$\|^f$' | head -5; }
 [[ "$avisos" == 1 ]] && bien "un solo aviso al jefe" || falla "avisos: $avisos"
 
 echo "e) dos jefes se desactivan mutuamente a la vez"
