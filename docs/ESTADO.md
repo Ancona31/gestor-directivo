@@ -267,3 +267,18 @@ En staging: **PR 65** (g1) y **PR 66** (versión `cb7ebb3`, migraciones hasta la
 - Pendiente de Ángel: cuánto tiempo se conservan las copias del censo (hoy, para siempre); aviso naranja en pendientes sueltos «otro» nacidos de una valoración; las decisiones menores de los reportes h1, k1 y l1.
 - Lección: las pruebas SQL que tocan `realtime` se corren también con `npm run supabase:local` + `npm run supabase:probar` (el Postgres pelado usa un sustituto con otros tipos).
 - Con esto Ángel da por cerrada la construcción de Piso; faltan solo sus pruebas en dispositivo real.
+
+## Estado al 9 dic: censos (exportar, depurar, límite) y tarjeta del pase en staging
+
+En staging: **PR 67** (versión `e5ee33b`, migraciones hasta la **0700**; siguiente libre de Piso **0701**; no existen 0692–0699). Quirófano se lleva en otra sesión («Argus · Quirófano: diseño y construcción»): rama `quirofano`, migraciones desde la **0800**, no toca Piso.
+
+- **m1 (`0691`)** — Censos anteriores: exportar un día (PDF), exportar mes o año (un ZIP por mes, un PDF por día), depurar con candados (jefe titular, periodo completo ya exportado, PIN y «DEPURAR», nunca los últimos 12 meses, registro permanente) y límite de almacenamiento (500 MB de fábrica; avisa al 80 % y al 100 %; la copia diaria nunca se deja de tomar). Depurar es la única excepción a «sin delete desde la app», decidida por Ángel el 8 dic. Sin aviso naranja en los «otro» que nacen de una valoración.
+- **n2 (`0700`)** — Tarjeta del pase: «Evidencia reciente» (Rx de la lesión, Rx de control más reciente, última foto de cada serie con «falta hoy», lo subido desde el último pase de cualquiera del servicio) con el visor único; lista completa de pendientes con desplazamiento (prioritarios arriba, luego lo más reciente), sin «y N más · abrir ficha»; «Lo último» completo en iPad/computadora y 2 renglones en teléfono. Maqueta: `docs/especificacion/origen/maquetas/tarjeta-del-pase.html`.
+- **o1** — causa de raíz de dos fallas e2e: el pase del teléfono se remontaba al hidratar (portal al `body`); el aviso «Sin conexión en vivo» vivía dentro de la escena transformada.
+
+Pendiente:
+
+- Defecto conocido sin arreglar (o1): lo que otra persona cambia entre que se pinta una pantalla y que el canal en vivo queda suscrito no llega hasta el siguiente cambio (`useEnVivo` solo se pone al día al reconectar). Ángel decide si entra en la siguiente tanda.
+- Intermitentes con carga, ajenas: `impresion-fiable:514`, `modo-pendientes:214`, `pase-de-visita:185`.
+- iPad vertical (820 px): «Visto ›» de la tarjeta del pase se recorta a la derecha (n2 lo vio, sin comparar contra antes).
+- Decisiones menores de los reportes m1 y n2 sin objeción de Ángel.
