@@ -304,3 +304,9 @@ público semanal es de Quirófano: ruta pública, sin sesión de dispositivo.
 bloque, contrato v2 y el filtro de tipo en lecturas de Piso. **Adelanto:** las firmas del contrato y
 de `fn_alta_colegiada_en_bloque` se publican como stubs en 0800 (devuelven los grupos actuales o
 rechazan con 42501) para que Quirófano programe contra ellas.
+
+**Confirmado por Quirófano (9-dic):** le basta `referencia` uuid opaca y `servicio_origen_nombre`
+texto. Dos peticiones aceptadas para 0810: (1) `fn_cambiar_datos_colegiada` cambia grupo y
+`servicio_origen_nombre` sin generar código nuevo; (2) `app.contexto_acceso()` devuelve
+`servicio_anfitrion_id` también para médicos de base, residentes y jefe cuando su servicio es el
+anfitrión de la unidad.
