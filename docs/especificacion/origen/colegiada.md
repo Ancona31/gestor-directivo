@@ -214,3 +214,26 @@ hora de cierre ni liberación de tiempo no usado.
 
 **Otros**
 - [Ángel] «Los menús desplegables del modo oscuro están rotos, no tienen adecuado contraste.»
+
+## 11. Respuestas del 9 de diciembre (sobre la maqueta 2)
+
+- [Ángel] Semana que cubre: «La semana siguiente completa, efectivamente, de lunes a domingo, junta
+  por semana… las juntas para la colegiada son una semana antes… la colegiada es de la mitad de la
+  semana en adelante, ya sea jueves o viernes, o inclusive el miércoles. En mi hospital regularmente
+  eran los jueves, pero los días de la colegiada pueden ser de lunes a viernes.»
+- [Ángel] El rango que cubre es configurable («efectivamente es un rango») y «puede haber más de una
+  junta por semana, sí, está bien, pero regularmente es una».
+- [Ángel] Pacientes de piso: «Regularmente los pacientes de piso en ortopedia se programan directo.
+  No se colegian porque son de piso. Regularmente la colegiada sirve para consulta externa. Sugiero
+  que pasen directamente ya programados.» [Descartado] la marca «por autorizar» para el paciente de
+  piso.
+- [Ángel] Mover a un hospitalizado en la junta: «si durante la colegiada se llega a mover algún
+  paciente de ortopedia o algún paciente hospitalizado, al moderador le tiene que salir: este
+  paciente tiene tantos días de estancia intrahospitalaria, está actualmente en la cama tal, ¿desea
+  moverlo? Para que se recuerde que está en piso. Y eso se heredará en dado caso de que se vayan
+  agregando los demás servicios a la app.»
+- [Ángel] Acta: «se debe de grabar como el censo, así que se graba directamente el archivo. Como
+  opcional… se puede subir una foto del acta firmada.»
+- [Ángel] «Un moderador que no es de ortopedia no puede ver los pacientes» (la lista de listos).
+- [Ángel] Vista de semana: «¿dónde está la vista por semana completa que te pedí?… sigo viendo la
+  vista por días.» El tablero debe tener vista de **semana completa** además de la de día.

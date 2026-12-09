@@ -1,4 +1,4 @@
-# Especificación · Modo colegiado de Quirófano (borrador 2, 9-dic-2026)
+# Especificación · Modo colegiado de Quirófano (borrador 3, 9-dic-2026)
 
 **Estado: borrador para aprobación de Ángel. No autoriza a construir.** El origen de cada punto está
 en `docs/especificacion/origen/colegiada.md` (etiquetas [Ángel], [Aceptada], [Claude], [No se habló]).
@@ -73,8 +73,10 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
 
 ## 5. El ciclo semanal
 
-Configuración (moderador): día y hora de la junta; cuándo se abre la carga preliminar; qué semana
-cubre (por confirmar: la semana siguiente, de lunes a domingo); hora de corte de la carga.
+Configuración (moderador): día y hora de la junta (de lunes a viernes; de fábrica jueves); cuándo se
+abre la carga preliminar; rango que cubre (de fábrica la semana siguiente completa, de lunes a
+domingo; editable); hora de corte de la carga; hora límite para cerrar. Lo normal es una junta por
+semana; se puede configurar más de una, cada una con su rango.
 
 | Momento | Empieza | Quién mueve | Estado de las cirugías |
 |---|---|---|---|
@@ -107,8 +109,12 @@ cubre (por confirmar: la semana siguiente, de lunes a domingo); hora de corte de
 
 ### 6.1 Tablero colegiado (todos)
 
-- Semana del ciclo, día por día; por cada día, columnas de salas y filas de turno, con las cirugías
-  en su horario. En teléfono: un día a la vez, sala por sala.
+- Dos vistas, con un selector **Semana | Día**:
+  - **Semana completa** (la de entrada en computadora): todos los días del rango y todas las salas a
+    la vez, con cada cirugía en compacto (hora, abreviatura del servicio, paciente). Tocar un día o
+    una cirugía lleva al detalle. El moderador puede arrastrar de un día a otro.
+  - **Día**: columnas de salas y filas de turno, con las cirugías en su horario y todo su detalle.
+  - En teléfono: la semana es una lista por día que se despliega; el día, sala por sala.
 - Cada cirugía: hora y duración, servicio (color y abreviatura), paciente, operación, cirujano,
   marcas (propuesta / autorizada, material, sangre, compromiso pendiente, cambio posterior).
 - Dueño de cada tramo a la vista («Ortopedia», «Colegiada», «Disponible», «No se ofrece»).
@@ -151,7 +157,8 @@ cubre (por confirmar: la semana siguiente, de lunes a domingo); hora de corte de
 5. Pendientes del ciclo anterior y qué pasó con ellos.
 6. Renglones de firma, uno por presente.
 
-Se imprime y se firma a mano. La app guarda el acta generada (no la firmada).
+Se imprime y se firma a mano. La app guarda el archivo del acta tal como se generó (como el censo
+de cada día) y, opcional, la foto del acta firmada.
 
 ### 6.6 Configuración de la colegiada (moderador)
 
@@ -160,9 +167,13 @@ moderadores · directorio (servicios y personas) · salas que no se ofrecen.
 
 ## 7. Encaje con «Mi servicio» y con Piso
 
-- Una cirugía del servicio en sala colegiada dice «Propuesta» hasta el cierre; el paciente pasa a
-  «Programado» al quedar autorizada (por confirmar: o desde que se propone, con la marca
-  «por autorizar»).
+- Los pacientes hospitalizados del servicio se programan directo y pasan a «Programado» de
+  inmediato, también si caen en sala colegiada; no llevan marca «por autorizar». La colegiada sirve
+  sobre todo para consulta externa.
+- Si el moderador mueve en la junta a un paciente hospitalizado, la app le recuerda antes de mover:
+  «Este paciente lleva N días hospitalizado y está en la cama X. ¿Desea moverlo?». Vale para todo
+  servicio que use Piso.
+- Un moderador que no es del servicio no ve la lista de pacientes listos de ese servicio.
 - En la ficha se nombra como siempre: día, turno y hora.
 - Las reglas de programar del servicio (protocolo, «no apto», grave, camino 2) no cambian; los otros
   servicios no tienen esas reglas porque no usan Piso.
@@ -176,6 +187,4 @@ moderadores · directorio (servicios y personas) · salas que no se ofrecen.
 
 ## 9. Preguntas abiertas
 
-1. Semana que cubre cada colegiada y si puede haber más de una junta por semana.
-2. ¿Se guarda la foto del acta firmada?
-3. El paciente en sala colegiada: ¿«Programado» desde la propuesta o hasta la autorización?
+Ninguna por ahora.
