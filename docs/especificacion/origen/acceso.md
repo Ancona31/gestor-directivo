@@ -78,6 +78,21 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
     Plantilla. A la colegiada no la agrega esa pantalla.
   - [Aceptada] Avisos de equipo nuevo y PIN cambiado: solo dentro de la app por ahora.
 
+## Foto de perfil (9-dic, tras aprobar la maqueta)
+
+- [Ángel] «Actualmente… se ve como un circulito que es como el avatar que dice la primera letra del
+  nombre y el apellido. Sería bueno… que cuando estén dando de alta a los usuarios introduzcan una
+  foto de ellos. Así en formato circular para que en lugar del avatar con la letra aparezca la foto
+  de ellos. En residentes esto debe ser obligatorio.»
+- [Decidido 9-dic, 1A] La sube cada quien en su primer ingreso, después de crear su PIN (cámara o
+  galería, encuadre en círculo). El encargado no sube fotos.
+- [Decidido 9-dic, 2A] Obligatoria para residentes (no terminan sin foto); opcional para médicos de
+  base y colegiada, con recordatorio discreto.
+- [Decidido 9-dic, 3A] La cambia la persona en «Mi acceso»; el jefe puede quitar una foto no
+  adecuada (el residente sube otra al volver a entrar).
+- [Aceptada] Los que ya están la suben al crear su PIN en la transición.
+- [Claude] Se guarda privada; antes del PIN (búsqueda de nombre) se muestran iniciales, nunca fotos.
+
 ## No se habló
 
 - [No se habló] Quién da de alta a médicos y asistentes de la colegiada (lo define Quirófano).

@@ -42,8 +42,8 @@ los define Quirófano (contrato en §9).
    Crea a la persona con lo mínimo; lo demás se completa en Plantilla.
 3. **Hoja carta** de tiras recortables: nombre, código de un solo uso, QR, dirección del hospital,
    «Válido hasta…» (7 días) y 3 pasos.
-4. **Primer ingreso:** código → «Hola, [nombre]» («No soy yo») → PIN de 6 dos veces → «Abrir con
-   huella o cara en este teléfono» (Activar / Ahora no) → listo. Estados: código vencido, ya usado.
+4. **Primer ingreso:** código → «Hola, [nombre]» («No soy yo») → PIN de 6 dos veces → «Tu foto»
+   (§6.1) → «Abrir con huella o cara en este teléfono» (Activar / Ahora no) → listo. Estados: código vencido, ya usado.
 5. Código vencido: la jefatura genera otro desde el renglón de la persona.
 
 ## 4. PIN
@@ -75,16 +75,31 @@ los define Quirófano (contrato en §9).
    intentos. Todo queda en el registro de accesos.
 7. Baja o fin de rotación cierran sus equipos y apagan PIN y huellas (como hoy).
 
-## 6. Mi acceso (cada usuario)
+## 6. Foto de perfil
 
-Cambiar PIN; huella o cara en este equipo; mis equipos (cerrar uno); bloquear ahora; cerrar todos
+1. Cada quien sube la suya en el primer ingreso, tras crear el PIN: «Tomar foto» o «Elegir de mis
+   fotos», encuadre dentro del círculo, «Usar esta foto». El encargado no sube fotos.
+2. **Obligatoria para residentes** (no terminan el ingreso sin foto). Opcional para médicos de base
+   y colegiada («Ahora no»), con recordatorio discreto en «Mi acceso».
+3. Sustituye a las iniciales en toda la app. Sin foto, iniciales.
+4. La persona la cambia en «Mi acceso». El jefe puede quitarla desde «⋯» en Accesos; al residente se
+   le pide otra al volver a entrar.
+5. Privada: solo la ve quien ya entró. **Antes del PIN (búsqueda de nombre) siempre iniciales.**
+6. En la transición, el mismo paso tras crear el PIN.
+7. Técnica: se recorta y reduce en el teléfono antes de subir; archivo privado por unidad y
+   servicio; al cambiarla, la anterior deja de servirse. En pruebas, solo imágenes generadas, nunca
+   fotos de personas reales.
+
+## 6 bis. Mi acceso (cada usuario)
+
+Foto; cambiar PIN; huella o cara en este equipo; mis equipos (cerrar uno); bloquear ahora; cerrar todos
 mis accesos.
 
 ## 7. Jefatura › Accesos
 
 Lista con estado por persona (Activo, Falta crear PIN, Código vencido, PIN apagado, Termina rotación
 el…), filtro por grupo, contador de la transición, «Agregar personas» y, en «⋯»: nuevo código de
-alta, código de 10 min, cerrar equipos, dar de baja. Ya no existen «regenerar enlace» ni
+alta, código de 10 min, quitar foto, cerrar equipos, dar de baja. Estado extra: «Falta su foto». Ya no existen «regenerar enlace» ni
 «restablecer PIN».
 
 ## 8. Transición
