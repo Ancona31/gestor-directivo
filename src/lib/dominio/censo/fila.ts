@@ -4,6 +4,7 @@
  * tablero; las reglas de este directorio derivan lo demás sobre estas filas.
  */
 import type { Prioritario } from "../prioritarios";
+import type { LabsUltimos } from "../historico-labs";
 import type {
   LadoDiagnostico,
   MedioEgreso,
@@ -305,6 +306,11 @@ export interface FilaCenso {
   } | null;
   horas_alta_demorada: number | null;
   labs: LabsVigentes;
+  /**
+   * El último y el anterior de cada parámetro graficable (app.labs_ultimos, 0710), con los «otros»
+   * reconocidos por su nombre: la tarjeta del pase y los mosaicos de la ficha (flecha ▴▾).
+   */
+  labs_ultimos?: LabsUltimos;
   /** Vigencia de los laboratorios requeridos (app.vigencia_labs, 0155), calculada al leer. */
   vigencia_labs?: VigenciaLabs | null;
   hb_posquirurgica: { valor: number; tomado_en: string; cirugia_id: string | null } | null;
@@ -442,6 +448,8 @@ export interface CensoCrudo {
   zona_horaria?: string | null;
   servicio: { id: string; nombre: string } | null;
   config: unknown;
+  /** Rangos, cortes, unidad de la PCR y los 5 del pase (app.config_labs, 0710). */
+  config_labs?: unknown;
   ocupacion: OcupacionCruda | null;
   /** Camas libres para ofrecer (catálogo, o las usadas en 120 días si no hay catálogo). */
   camas_libres?: string[];

@@ -128,6 +128,16 @@ import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acci
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
+import { HistoricoLaboratorios } from "./HistoricoLaboratorios";
+import {
+  PARAMETROS,
+  estadoValor,
+  formatoValor,
+  ultimoLab,
+  unidadDe,
+  type ClaveParametro,
+} from "@/lib/dominio/historico-labs";
+
 import { BotonDarDeAlta, HojaParaCuando, TarjetaDeAlta, useDarDeAltaALaVista } from "./DarDeAlta";
 import { TarjetaManejoConjunto } from "./ManejoConjunto";
 import {
@@ -185,6 +195,15 @@ export function lineaIdentidad(p: PacienteDelCenso): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/** Los de 0710: en la ficha, un mosaico más cuando tienen dato. */
+const CLAVES_AMPLIADAS: readonly ClaveParametro[] = [
+  "inr",
+  "ttpa",
+  "creatinina",
+  "pcr",
+  "procalcitonina",
+];
 
 const LABS: { clave: EstudioLab; nombre: string; unidad: string; fmt: (v: number) => string }[] = [
   { clave: "hb", nombre: "Hb", unidad: "g/dL", fmt: (v) => v.toFixed(1) },
@@ -2091,8 +2110,22 @@ function nivelLab(alertas: AlertaLab[], estudio: EstudioLab): "rojo" | "amarillo
   return a.length > 0 ? "amarillo" : null;
 }
 
-/** Los cinco fijos siempre presentes (con o sin dato), con el nivel del dominio. */
+/**
+ * Los cinco fijos siempre presentes (con o sin dato), con el nivel del dominio; después, los de
+ * 0710 que tengan dato (INR, TTPa, creatinina, PCR, procalcitonina), en rojo si salen del rango
+ * del servicio. Cada mosaico se toca y abre su gráfica (histórico de laboratorios).
+ */
 function Laboratorios({ p }: { p: PacienteDelCenso }) {
+  const piso = usePiso();
+  const cfg = piso.configLabs;
+  const [historico, setHistorico] = useState<{ clave: ClaveParametro | null } | null>(null);
+  const abrir = (clave: ClaveParametro | null) => setHistorico({ clave });
+  const ampliados = CLAVES_AMPLIADAS.flatMap((k) => {
+    const u = ultimoLab(p.labs_ultimos, k, cfg);
+    return u ? [u] : [];
+  });
+  const mosaico =
+    "boton-resorte esquina-continua flex flex-col rounded-[0.875rem] px-3 py-2.5 text-left";
   return (
     <section className="flex flex-col gap-2" aria-label="Laboratorios">
       <h3 className="px-4 text-pie text-texto-secundario uppercase">Laboratorios</h3>
@@ -2101,10 +2134,14 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
           const m = p.labs[l.clave];
           const nivel = m ? nivelLab(p.alertasLab, l.clave) : null;
           return (
-            <div
+            <button
+              type="button"
               key={l.clave}
+              data-mosaico-lab={l.clave}
+              onClick={() => abrir(l.clave)}
+              aria-label={`${l.nombre}${m ? ` ${l.fmt(m.valor)} ${l.unidad}` : ", sin dato"}. Ver su gráfica`}
               className={clases(
-                "esquina-continua flex flex-col rounded-[0.875rem] px-3 py-2.5",
+                mosaico,
                 nivel === "rojo"
                   ? "bg-rojo-suave text-rojo-texto"
                   : nivel === "amarillo"
@@ -2138,7 +2175,41 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
                   <span className="text-leyenda text-texto-secundario">Sin dato</span>
                 </>
               )}
-            </div>
+            </button>
+          );
+        })}
+        {ampliados.map((u) => {
+          const fuera = estadoValor(u.clave, u.valor, cfg) !== 0;
+          const unidad = unidadDe(u.clave, cfg);
+          return (
+            <button
+              type="button"
+              key={u.clave}
+              data-mosaico-lab={u.clave}
+              data-fuera={fuera ? "" : undefined}
+              onClick={() => abrir(u.clave)}
+              aria-label={`${PARAMETROS[u.clave].corto} ${formatoValor(u.clave, u.valor, cfg)} ${unidad}${fuera ? ", fuera del normal" : ""}. Ver su gráfica`}
+              className={clases(
+                mosaico,
+                fuera ? "bg-rojo-suave text-rojo-texto" : "bg-superficie text-texto",
+              )}
+            >
+              <span className="flex items-center justify-between text-pie font-semibold">
+                {PARAMETROS[u.clave].corto}
+                {fuera ? <Icono nombre="atencion" tamano={13} grosor={2.4} /> : null}
+              </span>
+              <span className="text-titulo-3 font-bold tabular-nums">
+                {formatoValor(u.clave, u.valor, cfg)}
+                {unidad ? (
+                  <span className="ml-0.5 text-leyenda font-semibold">{unidad}</span>
+                ) : null}
+              </span>
+              <span
+                className={clases("text-leyenda", fuera ? "opacity-80" : "text-texto-secundario")}
+              >
+                {fechaCorta(u.tomadoEn)}
+              </span>
+            </button>
           );
         })}
       </div>
@@ -2147,7 +2218,14 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
           {p.alertasLab.map((a) => a.texto).join(" · ")}
         </p>
       ) : null}
-      <LabsPorBateria p={p} />
+      <LabsPorBateria p={p} alAbrirHistorico={() => abrir(null)} />
+      <HistoricoLaboratorios
+        abierto={historico !== null}
+        alCerrar={() => setHistorico(null)}
+        estanciaId={p.estancia_id}
+        inicial={historico?.clave ?? null}
+        paciente={{ nombre: p.paciente.nombre, cama: p.cama }}
+      />
     </section>
   );
 }

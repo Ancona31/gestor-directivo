@@ -100,6 +100,9 @@ export type Database = {
 "avisos_programacion":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"banderas_labs":
+{ Args: { "b": Json,"parte"?: string }; Returns: Json
+                           },
 "bateria_resultado_json":
 { Args: { "b": Omit<Database["public"]['Tables']["baterias_laboratorio"]['Row'], Database["public"]['Tables']["baterias_laboratorio"]['ComputedFields']> }; Returns: Json
                            },
@@ -177,6 +180,9 @@ export type Database = {
                            },
 "censo_adjuntos_conteo":
 { Args: { "estancia": string }; Returns: Json
+                           },
+"censo_capturar_ampliados":
+{ Args: { "b": Omit<Database["public"]['Tables']["baterias_laboratorio"]['Row'], Database["public"]['Tables']["baterias_laboratorio"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"f": Json }; Returns: string
                            },
 "censo_capturar_fijos":
 { Args: { "b": Omit<Database["public"]['Tables']["baterias_laboratorio"]['Row'], Database["public"]['Tables']["baterias_laboratorio"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_clave": string,"p_glucosa": number,"p_hb": number,"p_hb_pendiente"?: string,"p_plaquetas": number,"p_tp_seg": number,"p_tsh": number }; Returns: Json
@@ -270,6 +276,12 @@ export type Database = {
                            },
 "config_censo":
 { Args: { "servicio": string }; Returns: Json
+                           },
+"config_labs":
+{ Args: { "p_servicio": string }; Returns: Json
+                           },
+"config_labs_de_sesion":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "congelar_censo":
 { Args: { "p_servicio": string }; Returns: Json
@@ -679,6 +691,9 @@ export type Database = {
 "fn_configurar_corte_entrega":
 { Args: { "p_hora": string }; Returns: string
                            },
+"fn_configurar_corte_lab":
+{ Args: { "p_clave": string,"p_valor": number }; Returns: Json
+                           },
 "fn_configurar_cuota_adjuntos":
 { Args: { "p_archivos": number,"p_mb": number }; Returns: Json
                            },
@@ -691,11 +706,20 @@ export type Database = {
 "fn_configurar_impreso_censo":
 { Args: { "p_impreso": Json }; Returns: Json
                            },
+"fn_configurar_labs_del_pase":
+{ Args: { "p_claves": (string)[] }; Returns: Json
+                           },
 "fn_configurar_limite_censos":
 { Args: { "p_mb": number }; Returns: number
                            },
+"fn_configurar_rango_lab":
+{ Args: { "p_clave": string,"p_maximo": number,"p_minimo": number }; Returns: Json
+                           },
 "fn_configurar_tratante_modo":
 { Args: { "p_modo": string }; Returns: string
+                           },
+"fn_configurar_unidad_pcr":
+{ Args: { "p_unidad": string }; Returns: Json
                            },
 "fn_configurar_unidades_destino":
 { Args: { "p_unidades": (string)[] }; Returns: Json
@@ -1180,6 +1204,9 @@ export type Database = {
 "fn_restablecer_pin":
 { Args: { "persona": string }; Returns: undefined
                            },
+"fn_restaurar_rangos_lab":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "fn_restituir_estancia":
 { Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -1401,6 +1428,9 @@ export type Database = {
 "historial_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"historico_laboratorios":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "hoja_transfusion_vigente":
 { Args: { "p_estancia": string,"p_servicio": string }; Returns: Database["public"]['Tables']["pendiente_solicitudes"]['Row']
                           SetofOptions: {
@@ -1466,8 +1496,23 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"lab_clave_de_nombre":
+{ Args: { "p": string }; Returns: string
+                           },
 "lab_dias_restantes":
 { Args: { "p_ahora": string,"p_dias": number,"p_tomado_en": string }; Returns: number
+                           },
+"lab_limite":
+{ Args: { "p_clave": string,"p_unidad_pcr": string }; Returns: unknown
+                           },
+"lab_limite_corte":
+{ Args: { "p_clave": string }; Returns: unknown
+                           },
+"lab_nombre_normal":
+{ Args: { "p": string }; Returns: string
+                           },
+"lab_otro_nuevo_valido":
+{ Args: { "p_nombre": string }; Returns: undefined
                            },
 "lab_pendiente_falta":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: (string)[]
@@ -1481,11 +1526,26 @@ export type Database = {
 "lab_personalizado_validar":
 { Args: { "p_ingreso": string,"p_nombre": string,"p_tomado_en": string,"p_unidad": string,"p_valor": string }; Returns: undefined
                            },
+"lab_unidad_de":
+{ Args: { "p_clave": string,"p_unidad": string }; Returns: string
+                           },
 "laboratorios_personalizados_de":
 { Args: { "p_estancia": string,"p_incluir_anulados"?: boolean }; Returns: Json
                            },
 "labs_abiertos":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_sin": string }; Returns: Json
+                           },
+"labs_claves":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"labs_de_fabrica":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"labs_exigir_jefe":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"labs_ultimos":
+{ Args: { "p_estancia": string }; Returns: Json
                            },
 "lado_de_texto":
 { Args: { "t": string }; Returns: Database["public"]['Enums']["lado_diagnostico"]
@@ -1987,6 +2047,9 @@ export type Database = {
                            },
 "rango_bandera_censo":
 { Args: { "clave": string }; Returns: unknown
+                           },
+"rango_lab_valido":
+{ Args: { "p_clave": string,"p_unidad_pcr": string,"r": Json }; Returns: boolean
                            },
 "recalcular_estado":
 { Args: { "estancia": string }; Returns: Database["public"]['Enums']["estado_estancia"]
@@ -3979,14 +4042,14 @@ isOneToOne: false
                   ]
                 },"laboratorios": {
                   Row: {
-                    "actualizado_en": string,"anulado_en": string | null,"anulado_motivo": string | null,"bateria_id": string | null,"capturado_por": string | null,"cirugia_id": string | null,"clave_idempotencia": string | null,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en": string,"estancia_id": string,"glucosa": number | null,"hb": number | null,"id": string,"plaquetas": number | null,"secuencia": number,"servicio_id": string,"tomado_en": string,"tp_seg": number | null,"tsh": number | null,"unidad_id": string,"version": number
+                    "actualizado_en": string,"anulado_en": string | null,"anulado_motivo": string | null,"bateria_id": string | null,"capturado_por": string | null,"cirugia_id": string | null,"clave_idempotencia": string | null,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en": string,"creatinina": number | null,"estancia_id": string,"glucosa": number | null,"hb": number | null,"id": string,"inr": number | null,"pcr": number | null,"pcr_unidad": string | null,"plaquetas": number | null,"procalcitonina": number | null,"secuencia": number,"servicio_id": string,"tomado_en": string,"tp_seg": number | null,"tsh": number | null,"ttpa_seg": number | null,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"bateria_id"?: string | null,"capturado_por"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"estancia_id": string,"glucosa"?: number | null,"hb"?: number | null,"id"?: string,"plaquetas"?: number | null,"secuencia"?: never,"servicio_id": string,"tomado_en": string,"tp_seg"?: number | null,"tsh"?: number | null,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"bateria_id"?: string | null,"capturado_por"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contexto": Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"creatinina"?: number | null,"estancia_id": string,"glucosa"?: number | null,"hb"?: number | null,"id"?: string,"inr"?: number | null,"pcr"?: number | null,"pcr_unidad"?: string | null,"plaquetas"?: number | null,"procalcitonina"?: number | null,"secuencia"?: never,"servicio_id": string,"tomado_en": string,"tp_seg"?: number | null,"tsh"?: number | null,"ttpa_seg"?: number | null,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"bateria_id"?: string | null,"capturado_por"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"estancia_id"?: string,"glucosa"?: number | null,"hb"?: number | null,"id"?: string,"plaquetas"?: number | null,"secuencia"?: never,"servicio_id"?: string,"tomado_en"?: string,"tp_seg"?: number | null,"tsh"?: number | null,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"anulado_motivo"?: string | null,"bateria_id"?: string | null,"capturado_por"?: string | null,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contexto"?: Database["public"]['Enums']["contexto_laboratorio"],"creado_en"?: string,"creatinina"?: number | null,"estancia_id"?: string,"glucosa"?: number | null,"hb"?: number | null,"id"?: string,"inr"?: number | null,"pcr"?: number | null,"pcr_unidad"?: string | null,"plaquetas"?: number | null,"procalcitonina"?: number | null,"secuencia"?: never,"servicio_id"?: string,"tomado_en"?: string,"tp_seg"?: number | null,"tsh"?: number | null,"ttpa_seg"?: number | null,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

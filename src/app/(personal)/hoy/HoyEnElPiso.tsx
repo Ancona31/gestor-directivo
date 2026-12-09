@@ -262,6 +262,7 @@ export interface PropsHoy {
 export function HoyEnElPiso(props: PropsHoy) {
   return (
     <ProveedorPiso
+      configLabs={props.censo.configLabs}
       esJefe={props.esJefe}
       rol={props.rol ?? (props.esJefe ? "jefe" : null)}
       pacientes={props.censo.pacientes}

@@ -99,7 +99,7 @@ export function EditarLab({
           : instanteDeToma(fecha, conHora ? hora : null).toISOString(),
     };
     const problema = problemaLaboratorio(
-      { ...datos, tomadoEn: new Date(datos.tomadoEn) },
+      { ...datos, tomadoEn: new Date(datos.tomadoEn), corrige: !!lab },
       new Date(p.ingreso_en),
     );
     if (problema) {

@@ -176,6 +176,7 @@ import {
   textoDia,
   valoresBateria,
   type BorradorBateria,
+  esRenglonClasico,
   type FijoBateria,
 } from "@/lib/dominio/censo";
 import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
@@ -243,6 +244,7 @@ function juzgarRenglon(
   clave: ClaveTeclado,
 ): (k: FijoBateria, v: number) => JuicioRenglon | null {
   return (k, v) => {
+    if (!esRenglonClasico(k)) return null;
     const L = labsDef[k === "hb" ? clave : k];
     if (L.fuera(v)) return { fuera: true, texto: L.nota(v) };
     if (k === "plaquetas")
@@ -261,7 +263,7 @@ function riesgoBateria(
   const v = valoresBateria(b);
   for (const k of renglones) {
     const x = v[k];
-    if (x === undefined) continue;
+    if (x === undefined || !esRenglonClasico(k)) continue;
     const r = labsDef[k === "hb" && posqx ? "hbpq" : k].riesgo?.(x) ?? null;
     if (r) return r;
   }

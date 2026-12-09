@@ -25,8 +25,35 @@ import { CICLO_DE_SOLICITUD } from "./ciclo";
 import { ETIQUETA_PENDIENTE } from "./etiquetas";
 import type { TipoPendiente } from "./tipos";
 
-/** Los cinco fijos (entran al semáforo). */
-export type FijoBateria = "hb" | "tp" | "plaquetas" | "glucosa" | "tsh";
+/**
+ * Los renglones con clave. Hb, TP, plaquetas, glucosa y TSH entran al semáforo y al protocolo;
+ * INR, TTPa, creatinina, PCR y procalcitonina (0710, histórico de laboratorios) solo se guardan
+ * y se grafican: no cierran ni abren nada.
+ */
+export type FijoBateria =
+  | "hb"
+  | "tp"
+  | "plaquetas"
+  | "glucosa"
+  | "tsh"
+  | "inr"
+  | "ttpa"
+  | "creatinina"
+  | "pcr"
+  | "procalcitonina";
+
+/** Los de 0710: opcionales, debajo de los habituales, sin efecto en el protocolo. */
+export const RENGLONES_AMPLIADOS: readonly FijoBateria[] = [
+  "inr",
+  "ttpa",
+  "creatinina",
+  "pcr",
+  "procalcitonina",
+];
+export const esRenglonAmpliado = (k: FijoBateria) => RENGLONES_AMPLIADOS.includes(k);
+/** Los cinco de siempre (semáforo y protocolo). */
+export type FijoClasico = "hb" | "tp" | "plaquetas" | "glucosa" | "tsh";
+export const esRenglonClasico = (k: FijoBateria): k is FijoClasico => !esRenglonAmpliado(k);
 
 /** Un renglón agregado a mano (nombre, valor tal como se lee, unidad). */
 export interface OtroBateria {
@@ -181,7 +208,57 @@ export const RENGLONES_FIJOS: Readonly<Record<FijoBateria, RenglonFijo>> = {
     maximo: 1000,
     factor: 1,
   },
+  inr: {
+    clave: "inr",
+    nombre: "INR",
+    corto: "INR",
+    unidad: "",
+    decimales: 2,
+    maximo: 20,
+    factor: 1,
+  },
+  ttpa: {
+    clave: "ttpa",
+    nombre: "TTPa",
+    corto: "TTPa",
+    unidad: "s",
+    decimales: 1,
+    maximo: 300,
+    factor: 1,
+  },
+  creatinina: {
+    clave: "creatinina",
+    nombre: "Creatinina",
+    corto: "Cr",
+    unidad: "mg/dL",
+    decimales: 2,
+    maximo: 40,
+    factor: 1,
+  },
+  pcr: {
+    clave: "pcr",
+    nombre: "PCR",
+    corto: "PCR",
+    // La del servicio (mg/L o mg/dL): la pantalla la toma de la configuración; la base la guarda.
+    unidad: "mg/L",
+    decimales: 2,
+    maximo: 2000,
+    factor: 1,
+  },
+  procalcitonina: {
+    clave: "procalcitonina",
+    nombre: "Procalcitonina",
+    corto: "PCT",
+    unidad: "ng/mL",
+    decimales: 2,
+    maximo: 1000,
+    factor: 1,
+  },
 };
+
+/** La unidad que se muestra en un renglón (la PCR, la del servicio). */
+export const unidadRenglon = (k: FijoBateria, pcrUnidad?: string | null) =>
+  k === "pcr" && pcrUnidad ? pcrUnidad : RENGLONES_FIJOS[k].unidad;
 
 /**
  * Los laboratorios habituales del servicio: los que maneja el protocolo prequirúrgico y el censo
@@ -192,6 +269,12 @@ export const RENGLONES_FIJOS: Readonly<Record<FijoBateria, RenglonFijo>> = {
 export function renglonesHabituales(conTsh = true): FijoBateria[] {
   return ["hb", "tp", "plaquetas", "glucosa", ...(conTsh ? (["tsh"] as const) : [])];
 }
+
+/** La captura de la ficha: los habituales y, debajo, los de 0710 (todos opcionales). */
+export const renglonesDeLaFicha = (): FijoBateria[] => [
+  ...renglonesHabituales(true),
+  ...RENGLONES_AMPLIADOS,
+];
 
 /** Número tecleado ("12.4", "12,4", ".5"); null si está vacío o no es número. */
 export function numeroDeTexto(texto: string | null | undefined): number | null {
@@ -233,7 +316,18 @@ export interface EntradaBateria {
   /** ISO. */
   tomadoEn: string;
   conHora: boolean;
-  fijos: { hb?: number; tp_seg?: number; plaquetas?: number; glucosa?: number; tsh?: number };
+  fijos: {
+    hb?: number;
+    tp_seg?: number;
+    plaquetas?: number;
+    glucosa?: number;
+    tsh?: number;
+    inr?: number;
+    ttpa_seg?: number;
+    creatinina?: number;
+    pcr?: number;
+    procalcitonina?: number;
+  };
   otros: { nombre: string; valor: string; unidad: string | null }[];
   contexto?: "prequirurgico" | "posquirurgico" | "control";
 }
@@ -269,7 +363,8 @@ export function problemaBateria(
     const v = numeroDeTexto(t);
     const R = RENGLONES_FIJOS[k];
     if (v === null) return `${R.nombre}: escribe solo el número`;
-    if (v > R.maximo) return `${R.nombre}: revisa el valor (${t} ${R.unidad})`;
+    if (v > R.maximo)
+      return `${R.nombre}: revisa el valor (${[t, R.unidad].filter(Boolean).join(" ")})`;
   }
   const vistos = new Set<string>();
   for (const o of otrosConValor(b)) {
@@ -315,6 +410,11 @@ export function entradaDeBateria(
   if (plt !== undefined) fijos.plaquetas = Math.round(plt * RENGLONES_FIJOS.plaquetas.factor);
   if (usa("glucosa") !== undefined) fijos.glucosa = usa("glucosa");
   if (usa("tsh") !== undefined) fijos.tsh = usa("tsh");
+  if (usa("inr") !== undefined) fijos.inr = usa("inr");
+  if (usa("ttpa") !== undefined) fijos.ttpa_seg = usa("ttpa");
+  if (usa("creatinina") !== undefined) fijos.creatinina = usa("creatinina");
+  if (usa("pcr") !== undefined) fijos.pcr = usa("pcr");
+  if (usa("procalcitonina") !== undefined) fijos.procalcitonina = usa("procalcitonina");
   return {
     tomadoEn: (tomaDeBateria(b, ahora) as Date).toISOString(),
     conHora: !!b.hora,
@@ -332,6 +432,8 @@ export function entradaDeBateria(
 export interface ValorFijoLeido {
   valor: number;
   laboratorio_id: string;
+  /** Solo la PCR: la unidad con que se capturó. */
+  unidad?: string | null;
   /** El último no anulado de ese laboratorio: el que usa el semáforo. */
   vigente: boolean;
 }

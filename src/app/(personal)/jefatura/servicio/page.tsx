@@ -12,6 +12,7 @@ import { CensoServicio } from "./CensoServicio";
 import { leerCensoServicio } from "./censo-datos";
 import { Servicio } from "./Servicio";
 import { TipoHospital } from "./TipoHospital";
+import { RangosLaboratorio } from "./RangosLaboratorio";
 
 export const metadata: Metadata = { title: "Servicio · Jefatura" };
 
@@ -35,6 +36,14 @@ async function Contenido() {
     leerCensoServicio(),
     leerTipoHospital(cliente, jefe.servicioId).catch(() => leerTipoDelServicio(null)),
   ]);
+  // Rangos de laboratorio (0710): del servicio de la sesión; si no se pueden leer, los de fábrica.
+  const configLabs = await cliente
+    .schema("app")
+    .rpc("config_labs_de_sesion")
+    .then(
+      (r) => (r.error ? null : r.data),
+      () => null,
+    );
   if (!config) {
     return (
       <Pantalla titulo="Servicio">
@@ -60,6 +69,7 @@ async function Contenido() {
       versiones={versiones}
       censo={<CensoServicio {...censo} esperaDelTipo={tipo.umbralUrgenciasHoras} />}
       tipo={<TipoHospital actual={tipo} esperaHoras={censo.esperaHoras} />}
+      labs={<RangosLaboratorio config={configLabs} />}
     />
   );
 }

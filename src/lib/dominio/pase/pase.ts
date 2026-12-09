@@ -27,6 +27,18 @@ import {
 } from "@/lib/dominio/censo";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { LAB } from "@/lib/dominio/laboratorios";
+import {
+  CONFIG_LABS_FABRICA,
+  PARAMETROS,
+  PASE_FABRICA,
+  estadoValor,
+  formatoValor,
+  tendencia,
+  ultimoLab,
+  type ClaveParametro,
+  type ConfigLabs,
+  type Tendencia,
+} from "@/lib/dominio/historico-labs";
 
 // ── Lectura de la base (app.pase_de_visita, 0480) ──────────────────────────────
 export interface VistoPase {
@@ -172,7 +184,7 @@ export type PacientePase = Pick<
   | "comorbilidades"
 > &
   // Para «Quién tiene la pelota» (si no vienen, la pelota sale solo de los pendientes).
-  Partial<Pick<FilaCenso, "programar" | "cirugia">> & {
+  Partial<Pick<FilaCenso, "programar" | "cirugia" | "labs_ultimos">> & {
     paciente: { nombre: string };
     siguientePaso: SiguientePaso;
     pendientesTexto: string[];
@@ -479,41 +491,79 @@ export function franjaDe(p: PacientePase, ahora: string | Date = new Date()): Fr
  * creatinina; el censo solo captura Hb, TP, plaquetas, glucosa y TSH como fijos (leucocitos y
  * creatinina no existen como laboratorio fijo): se muestran los que hay (pregunta abierta a Ángel).
  */
-export const LABS_CLAVE: readonly EstudioLab[] = ["hb", "tp", "plaquetas", "glucosa", "tsh"];
+/**
+ * Los cinco de fábrica de la tarjeta (decisión del 9 dic): Hb, TP, plaquetas, glucosa y creatinina.
+ * El jefe los elige en Jefatura › Servicio (`ConfigLabs.pase`, 0710). La TSH se sigue capturando y
+ * cuenta para el protocolo igual que antes; solo deja de ocupar un lugar fijo en la tarjeta.
+ */
+export const LABS_CLAVE: readonly ClaveParametro[] = PASE_FABRICA;
+
+const CLASICOS: ReadonlySet<string> = new Set(["hb", "tp", "plaquetas", "glucosa", "tsh"]);
 
 export interface LabClave {
-  clave: EstudioLab;
+  clave: ClaveParametro;
   etiqueta: string;
-  /** «13.1», «236 mil», «—» sin valor. */
+  /** «13.1», «236k», «—» sin valor. */
   valor: string;
   fuera: boolean;
   falta: boolean;
+  /** Respecto a la toma anterior (flecha gris ▴ ▾); null con una sola toma. */
+  tendencia: Tendencia | null;
 }
 
-function valorLab(clave: EstudioLab, v: number): string {
+function valorLab(clave: ClaveParametro, v: number, cfg: ConfigLabs): string {
   if (clave === "plaquetas") return v >= 1000 ? `${Math.round(v / 1000)}k` : String(v);
+  if (clave !== "hb" && clave !== "tp" && clave !== "glucosa") return formatoValor(clave, v, cfg);
   return Number.isInteger(v) ? String(v) : v.toLocaleString("es-MX", { maximumFractionDigits: 1 });
 }
 
-export function labsClave(p: Pick<PacientePase, "labs">): LabClave[] {
+/**
+ * Los laboratorios de la tarjeta, en el orden que eligió el jefe. Hb, TP, plaquetas, glucosa y TSH
+ * salen del valor vigente (el del semáforo) y se ponen en rojo con los cortes de siempre (Hb baja,
+ * TP prolongado, plaquetas bajas, glucosa no operable, TSH); los de 0710, con el rango normal del
+ * servicio. La flecha de tendencia sale de app.labs_ultimos.
+ */
+export function labsClave(
+  p: Pick<PacientePase, "labs" | "labs_ultimos">,
+  cfg: ConfigLabs = CONFIG_LABS_FABRICA,
+): LabClave[] {
   const alertas = new Set(alertasLaboratorio(p.labs ?? {}).map((a) => a.estudio));
-  return LABS_CLAVE.map((clave) => {
-    const m = p.labs?.[clave] ?? null;
+  return cfg.pase.map((clave) => {
+    const u = ultimoLab(p.labs_ultimos, clave, cfg);
+    const t = u ? tendencia(u.valor, u.anterior) : null;
+    if (CLASICOS.has(clave)) {
+      const k = clave as EstudioLab;
+      const m = p.labs?.[k] ?? null;
+      return {
+        clave,
+        etiqueta: LAB[k].etiqueta,
+        valor: m ? valorLab(clave, m.valor, cfg) : "—",
+        fuera: !!m && alertas.has(k),
+        falta: !m,
+        tendencia: m ? t : null,
+      };
+    }
     return {
       clave,
-      etiqueta: LAB[clave].etiqueta,
-      valor: m ? valorLab(clave, m.valor) : "—",
-      fuera: !!m && alertas.has(clave),
-      falta: !m,
+      etiqueta: PARAMETROS[clave].corto,
+      valor: u ? valorLab(clave, u.valor, cfg) : "—",
+      fuera: !!u && estadoValor(clave, u.valor, cfg) !== 0,
+      falta: !u,
+      tendencia: t,
     };
   });
 }
 
-/** Toma más reciente de los cinco (para «Hoy 06:10 · …»); null sin laboratorios. */
-export function ultimaTomaLabs(p: Pick<PacientePase, "labs">): string | null {
+/** Toma más reciente de los de la tarjeta (para «Hoy 06:10 · …»); null sin laboratorios. */
+export function ultimaTomaLabs(
+  p: Pick<PacientePase, "labs" | "labs_ultimos">,
+  cfg: ConfigLabs = CONFIG_LABS_FABRICA,
+): string | null {
   let mejor: string | null = null;
-  for (const k of LABS_CLAVE) {
-    const t = p.labs?.[k]?.tomado_en;
+  for (const k of cfg.pase) {
+    const t = CLASICOS.has(k)
+      ? p.labs?.[k as EstudioLab]?.tomado_en
+      : ultimoLab(p.labs_ultimos, k, cfg)?.tomadoEn;
     if (t && (!mejor || Date.parse(t) > Date.parse(mejor))) mejor = t;
   }
   return mejor;

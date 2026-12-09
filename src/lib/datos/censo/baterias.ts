@@ -9,6 +9,7 @@ import type {
   LabAbierto,
   PendienteDeLaCaptura,
 } from "@/lib/dominio/censo";
+import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import { errorCenso } from "./errores";
 
 async function rpc<T>(
@@ -94,4 +95,16 @@ export async function leerBaterias(
   estanciaId: string,
 ): Promise<BateriaLeida[]> {
   return rpc(cliente, "baterias_de", { p_estancia: estanciaId });
+}
+
+/**
+ * Histórico de laboratorios del internamiento (0710): todo lo capturado, también lo anulado (para
+ * la tabla, tachado), los «otros», las cirugías y la configuración del servicio. null si el
+ * internamiento no es del servicio de la sesión.
+ */
+export async function leerHistoricoLaboratorios(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<HistoricoCrudo | null> {
+  return rpc(cliente, "historico_laboratorios", { p_estancia: estanciaId });
 }

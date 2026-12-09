@@ -8,6 +8,7 @@
  * ("negativo", "1:160", "< 0.01"). Cuando el texto es un número simple, la base deriva
  * `valor_numero` (columna generada) para ordenar o graficar; aquí, `valorNumerico`.
  */
+import { claveDeNombre } from "../historico-labs";
 
 export interface LabPersonalizado {
   id: string;
@@ -73,8 +74,18 @@ export function valorNumerico(valor: string): number | null {
   return /^-?[0-9]{1,12}(\.[0-9]{1,6})?$/.test(valor) ? Number(valor) : null;
 }
 
-export function esLaboratorioFijo(nombre: string): boolean {
+/** Hb, TP, plaquetas, glucosa o TSH: ni nuevos ni corregidos como «otro» (0076). */
+export function esLaboratorioClasico(nombre: string): boolean {
   return NOMBRES_FIJOS.has((textoCorto(nombre) ?? "").toLowerCase());
+}
+
+/**
+ * ¿Tiene renglón propio en la batería? Los clásicos y, desde 0710, INR, TTPa, creatinina, PCR y
+ * procalcitonina con sus sinónimos (app.lab_otro_nuevo_valido). Lo ya capturado como «otro» con
+ * esos nombres se puede seguir corrigiendo: no se reescribe nada.
+ */
+export function esLaboratorioFijo(nombre: string): boolean {
+  return esLaboratorioClasico(nombre) || claveDeNombre(nombre) !== null;
 }
 
 /**
@@ -82,7 +93,14 @@ export function esLaboratorioFijo(nombre: string): boolean {
  * para la fecha de toma: no futura (5 min de margen) ni de más de DIAS_MAXIMOS_TOMA antes del ingreso.
  */
 export function problemaLaboratorio(
-  entrada: { nombre: string; valor: string; unidad?: string | null; tomadoEn?: Date },
+  entrada: {
+    nombre: string;
+    valor: string;
+    unidad?: string | null;
+    tomadoEn?: Date;
+    /** true al corregir uno ya guardado: solo los clásicos se rechazan (igual que la base). */
+    corrige?: boolean;
+  },
   ingresoEn: Date,
   ahora: Date = new Date(),
 ): string | null {
@@ -90,8 +108,8 @@ export function problemaLaboratorio(
   const valor = textoCorto(entrada.valor);
   const unidad = textoCorto(entrada.unidad);
   if (!nombre || nombre.length > LARGO_NOMBRE_LAB) return "El nombre va de 1 a 60 caracteres";
-  if (esLaboratorioFijo(nombre))
-    return `${nombre} es un laboratorio fijo: captúralo en sus laboratorios`;
+  if (entrada.corrige ? esLaboratorioClasico(nombre) : esLaboratorioFijo(nombre))
+    return `${nombre} ya tiene su renglón: captúralo en la batería de laboratorios`;
   if (!valor || valor.length > LARGO_VALOR_LAB) return "El valor va de 1 a 40 caracteres";
   if (unidad && unidad.length > LARGO_UNIDAD_LAB) return "La unidad va hasta 20 caracteres";
   const tomado = entrada.tomadoEn ?? ahora;

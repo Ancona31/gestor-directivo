@@ -66,6 +66,13 @@ export interface PropsCapturaBateria {
    * preguntar (D9); queda «Tomados el …» con «Cambiar».
    */
   fechaYaElegida?: boolean;
+  /**
+   * Renglones opcionales debajo de los habituales (0710: INR, TTPa, creatinina, PCR y
+   * procalcitonina). Enter en los habituales no pasa por ellos: el flujo de siempre no gana toques.
+   */
+  ampliados?: readonly FijoBateria[];
+  /** Unidad propia de un renglón (la PCR, la del servicio). */
+  unidades?: Partial<Record<FijoBateria, string>>;
 }
 
 const nuevoId = () =>
@@ -87,6 +94,8 @@ export function CapturaBateria({
   error,
   pie,
   fechaYaElegida = false,
+  ampliados = [],
+  unidades,
 }: PropsCapturaBateria) {
   const base = useId();
   const lista = useRef<HTMLDivElement>(null);
@@ -125,11 +134,12 @@ export function CapturaBateria({
       : atajoDeFecha(b.fecha)
     : b.atajo;
 
-  /** Enter: al siguiente campo de la lista; en el último, termina. */
+  /** Enter: al siguiente campo de la lista; en el último, termina. Los opcionales, entre ellos. */
   function siguiente(desde: HTMLElement) {
-    const campos = Array.from(
-      lista.current?.querySelectorAll<HTMLInputElement>("input[data-bateria-campo]") ?? [],
-    );
+    const selector = desde.hasAttribute("data-bateria-ampliado")
+      ? "input[data-bateria-ampliado]"
+      : "input[data-bateria-campo]";
+    const campos = Array.from(lista.current?.querySelectorAll<HTMLInputElement>(selector) ?? []);
     const i = campos.indexOf(desde as HTMLInputElement);
     if (i >= 0 && i < campos.length - 1) campos[i + 1].focus();
     else alTerminar?.();
@@ -152,6 +162,62 @@ export function CapturaBateria({
       ...x,
       otros: x.otros.map((o) => (o.id === id ? { ...o, ...cambio } : o)),
     }));
+
+  /** Un renglón numérico (habitual u opcional). */
+  function renglon(k: FijoBateria, primerVacio: boolean, ampliado: boolean) {
+    const R = RENGLONES_FIJOS[k];
+    const texto = b.valores[k] ?? "";
+    const v = numeroDeTexto(texto);
+    const juicio = v !== null && juzgar ? juzgar(k, v) : null;
+    const id = `${base}-${k}`;
+    return (
+      <li
+        key={k}
+        data-renglon={k}
+        className="relative flex flex-col px-4 py-2 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-separador after:content-[''] last:after:hidden"
+      >
+        <div className="flex min-h-11 items-center gap-3">
+          <label htmlFor={id} className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-cuerpo text-texto">{nombres?.[k] ?? R.nombre}</span>
+            {faltan?.includes(k) ? (
+              <span className="text-leyenda text-texto-secundario">Falta para el protocolo</span>
+            ) : null}
+          </label>
+          <input
+            id={id}
+            {...(ampliado ? { "data-bateria-ampliado": k } : { "data-bateria-campo": k })}
+            data-autofocus={primerVacio ? "" : undefined}
+            inputMode="decimal"
+            enterKeyHint="next"
+            autoComplete="off"
+            placeholder="—"
+            value={texto}
+            onChange={(e) => {
+              const t = limpiarNumero(e.target.value);
+              alCambiar((x) => ({ ...x, valores: { ...x.valores, [k]: t } }));
+            }}
+            onKeyDown={alTecla}
+            aria-describedby={juicio ? `${id}-nota` : undefined}
+            className="h-10 w-24 rounded-[10px] bg-relleno px-3 text-right text-cuerpo font-semibold tabular-nums text-texto outline-none placeholder:font-normal placeholder:text-texto-cuaternario focus:shadow-[0_0_0_3px_var(--color-foco)]"
+          />
+          <span className="w-14 shrink-0 text-pie text-texto-secundario">
+            {unidades?.[k] ?? R.unidad}
+          </span>
+        </div>
+        {juicio ? (
+          <p
+            id={`${id}-nota`}
+            className={clases(
+              "-mt-0.5 pb-0.5 text-leyenda",
+              juicio.fuera ? "text-rojo-texto" : "text-texto-secundario",
+            )}
+          >
+            {juicio.texto}
+          </p>
+        ) : null}
+      </li>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4" data-bateria>
@@ -244,7 +310,6 @@ export function CapturaBateria({
           className="esquina-continua overflow-hidden rounded-[14px] bg-superficie"
         >
           {renglones.map((k, i) => {
-            const R = RENGLONES_FIJOS[k];
             // Con la fecha ya elegida, el embudo lleva el foco al primer renglón vacío (de lo
             // que falta para el protocolo, si se marcó).
             const vacio = (x: FijoBateria) => !(b.valores[x] ?? "").trim();
@@ -252,64 +317,23 @@ export function CapturaBateria({
               ? renglones.filter((x) => faltan.includes(x))
               : renglones;
             const primerVacio = !!b.fecha && candidatos.find(vacio) === renglones[i];
-            const texto = b.valores[k] ?? "";
-            const v = numeroDeTexto(texto);
-            const juicio = v !== null && juzgar ? juzgar(k, v) : null;
-            const id = `${base}-${k}`;
-            return (
-              <li
-                key={k}
-                data-renglon={k}
-                className="relative flex flex-col px-4 py-2 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-separador after:content-[''] last:after:hidden"
-              >
-                <div className="flex min-h-11 items-center gap-3">
-                  <label htmlFor={id} className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-cuerpo text-texto">
-                      {nombres?.[k] ?? R.nombre}
-                    </span>
-                    {faltan?.includes(k) ? (
-                      <span className="text-leyenda text-texto-secundario">
-                        Falta para el protocolo
-                      </span>
-                    ) : null}
-                  </label>
-                  <input
-                    id={id}
-                    data-bateria-campo={k}
-                    data-autofocus={primerVacio ? "" : undefined}
-                    inputMode="decimal"
-                    enterKeyHint="next"
-                    autoComplete="off"
-                    placeholder="—"
-                    value={texto}
-                    onChange={(e) => {
-                      const t = limpiarNumero(e.target.value);
-                      alCambiar((x) => ({ ...x, valores: { ...x.valores, [k]: t } }));
-                    }}
-                    onKeyDown={alTecla}
-                    aria-describedby={juicio ? `${id}-nota` : undefined}
-                    className={clases(
-                      "h-10 w-24 rounded-[10px] bg-relleno px-3 text-right text-cuerpo font-semibold tabular-nums text-texto outline-none placeholder:font-normal placeholder:text-texto-cuaternario focus:shadow-[0_0_0_3px_var(--color-foco)]",
-                    )}
-                  />
-                  <span className="w-14 shrink-0 text-pie text-texto-secundario">{R.unidad}</span>
-                </div>
-                {juicio ? (
-                  <p
-                    id={`${id}-nota`}
-                    className={clases(
-                      "-mt-0.5 pb-0.5 text-leyenda",
-                      juicio.fuera ? "text-rojo-texto" : "text-texto-secundario",
-                    )}
-                  >
-                    {juicio.texto}
-                  </p>
-                ) : null}
-              </li>
-            );
+            return renglon(k, primerVacio, false);
           })}
         </ul>
-
+        {ampliados.length > 0 ? (
+          <section aria-labelledby={`${base}-mas`} className="flex flex-col gap-1.5">
+            <h3 id={`${base}-mas`} className="px-1 text-pie font-semibold text-texto-secundario">
+              También, si vienen en la hoja
+            </h3>
+            <ul
+              aria-label="Más laboratorios (opcionales)"
+              data-bateria-ampliados=""
+              className="esquina-continua overflow-hidden rounded-[14px] bg-superficie"
+            >
+              {ampliados.map((k) => renglon(k, false, true))}
+            </ul>
+          </section>
+        ) : null}
         {b.otros.map((o, i) => (
           <OtroRenglon
             key={o.id}

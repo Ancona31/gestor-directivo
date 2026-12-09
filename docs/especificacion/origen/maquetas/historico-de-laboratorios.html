@@ -1,0 +1,259 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Histórico de laboratorios</title>
+<meta name="claude:search" content="Maqueta de una propuesta: histórico de laboratorios de un paciente ficticio hospitalizado, con gráfica de línea por parámetro, banda de rango normal, cortes del servicio y tabla de tomas por fecha. Muestra dónde se entra desde la ficha y la tarjeta del pase, y la lista de rangos editables por el jefe. Parecida a una hoja de evolución de laboratorios o a un expediente clínico electrónico.">
+<style>
+:root{--pagina:#e5e5ea;--fondo:#f2f2f7;--sup:#fff;--hund:#eaeaef;--relleno:rgba(118,118,128,.12);--texto:#000;--t2:#58585d;--t3:#616166;--t4:#b8b8bd;--sep:rgba(60,60,67,.17);--acento:#0060c9;--acento-s:#dcebff;--rojo-s:#ffe0de;--rojo-t:#c4140c;--fuera:#c4140c;--verde-t:#1b7a34;--banda:rgba(30,127,55,.13);--rej:rgba(60,60,67,.10);--nuevo:#1f7a44;--seg:#fff;--sombra:0 0 0 .5px rgba(0,0,0,.07);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pagina:#0b0b0d;--fondo:#000;--sup:#1c1c1e;--hund:#2c2c2e;--relleno:rgba(118,118,128,.24);--texto:#fff;--t2:#aeaeb2;--t3:#98989f;--t4:#5a5a5f;--sep:rgba(84,84,88,.6);--acento:#3b9bff;--acento-s:#13314f;--rojo-s:#44201f;--rojo-t:#ff6961;--fuera:#f0544c;--verde-t:#30d158;--banda:rgba(48,209,88,.16);--rej:rgba(255,255,255,.09);--nuevo:#7ee0a1;--seg:#636366;--sombra:0 0 0 .5px rgba(255,255,255,.09);color-scheme:dark}}
+:root[data-theme="dark"]{--pagina:#0b0b0d;--fondo:#000;--sup:#1c1c1e;--hund:#2c2c2e;--relleno:rgba(118,118,128,.24);--texto:#fff;--t2:#aeaeb2;--t3:#98989f;--t4:#5a5a5f;--sep:rgba(84,84,88,.6);--acento:#3b9bff;--acento-s:#13314f;--rojo-s:#44201f;--rojo-t:#ff6961;--fuera:#f0544c;--verde-t:#30d158;--banda:rgba(48,209,88,.16);--rej:rgba(255,255,255,.09);--nuevo:#7ee0a1;--seg:#636366;--sombra:0 0 0 .5px rgba(255,255,255,.09);color-scheme:dark}
+:root{--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;--red:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pagina);color:var(--texto);font:16px/1.4 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pag{max-width:1100px;margin:0 auto;padding-top:28px;padding-bottom:56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:30px;line-height:1.1;letter-spacing:-.025em;margin:0 0 8px}
+h2{font-size:21px;letter-spacing:-.02em;margin:40px 0 6px}
+.idea{color:var(--t2);margin:0 0 6px;font-size:15px;max-width:72ch}
+.chica{font-size:13px;color:var(--t2);margin:4px 0 14px;max-width:72ch}
+.nv{display:inline-block;font-size:10px;font-weight:700;color:var(--nuevo);border:1px solid var(--nuevo);border-radius:5px;padding:0 4px;margin-left:6px;line-height:14px;vertical-align:2px}
+.seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--relleno);border-radius:10px;padding:2px;gap:2px;max-width:100%}
+.seg button{border:0;background:none;border-radius:8px;height:32px;padding:0 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--seg);box-shadow:0 3px 8px rgba(0,0,0,.12)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:12px 0 16px}
+.escena{display:grid;gap:20px;align-items:start}
+.tel .escena{grid-template-columns:minmax(0,390px);justify-content:center}
+.mesa .escena{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+@media(max-width:760px){.mesa .escena{grid-template-columns:minmax(0,1fr)}}
+.marco{background:var(--fondo);border-radius:22px;padding:14px;box-shadow:var(--sombra)}
+.rot{font-size:12px;font-weight:600;color:var(--t3);margin:0 0 8px}
+.cab{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:12px}
+.cama{display:grid;place-items:center;height:46px;min-width:56px;padding:0 8px;border-radius:13px;background:var(--acento-s);color:var(--acento);font:700 21px var(--red)}
+.cab b{display:block;font-size:17px;letter-spacing:-.02em}.cab small{font-size:13px;color:var(--t2)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;margin-bottom:14px}
+.h3{font-size:12px;color:var(--t2);text-transform:uppercase;margin:0 0 6px 14px}
+.rej3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{border:0;text-align:left;display:flex;flex-direction:column;border-radius:14px;padding:9px 11px;background:var(--sup)}
+.tile .n{font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+.tile .v{font:700 20px var(--red);font-variant-numeric:tabular-nums}.tile .v i{font:600 12px var(--sans);margin-left:2px}
+.tile .f{font-size:12px;color:var(--t2)}
+.tile:focus-visible,.lab:focus-visible,.fila:focus-visible,.chip:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.lista{background:var(--sup);border-radius:14px;overflow:hidden}
+.fila{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:11px 14px;font-size:15px;min-height:44px}
+.fila+.fila{border-top:.5px solid var(--sep)}
+.fila .x{margin-left:auto;color:var(--t2);font-size:14px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.fila .ch{color:var(--t4);font-weight:700}
+.ico{width:28px;height:28px;border-radius:8px;background:var(--acento);display:grid;place-items:center;flex:none}
+.btn{width:100%;height:44px;border:0;border-radius:12px;background:var(--acento-s);color:var(--acento);font-weight:600;margin:10px 0}
+.pie{font-size:12px;color:var(--t2);margin:6px 14px 0}
+.tarjeta{background:var(--sup);border-radius:20px;padding:14px;box-shadow:var(--sombra)}
+.labs5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.lab{border:0;border-radius:9px;padding:4px 2px;text-align:center;background:var(--hund)}
+.lab small{display:block;font-size:11px;font-weight:600;color:var(--t3)}
+.lab b{font:700 15px var(--red);font-variant-numeric:tabular-nums}
+.td{font-size:11px;color:var(--t2);margin-left:1px}
+.lab.fu{background:var(--rojo-s)}.lab.fu b{color:var(--rojo-t)}
+.hist{background:var(--sup);border-radius:22px;padding:14px;box-shadow:var(--sombra);margin-inline:auto}
+.tel .hist{max-width:420px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chip{flex:none;border:0;height:34px;padding:0 13px;border-radius:17px;background:var(--relleno);font-size:14px;font-weight:600}
+.chip[aria-pressed="true"]{background:var(--acento);color:#fff}
+.fila2{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin:4px 0 10px}
+.chk{font-size:13px;color:var(--t2);display:flex;gap:6px;align-items:center}
+.ult{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:6px 0 2px}
+.ult b{font:700 24px var(--red);font-variant-numeric:tabular-nums}.ult span{font-size:13px;color:var(--t2)}
+.fig{position:relative;width:100%;height:230px}.fig.ch2{height:170px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:11px var(--sans);fill:var(--t2);paint-order:stroke;stroke:var(--sup);stroke-width:3px}
+svg .hit{fill:transparent;cursor:pointer;outline:none}
+.lect{min-height:44px;border-radius:12px;background:var(--hund);padding:8px 12px;font-size:14px;margin:6px 0 14px}
+.lect b{font-variant-numeric:tabular-nums}
+.ley{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--t2);margin:2px 0 4px}
+.ley i{display:inline-block;vertical-align:-2px;margin-right:4px}
+.minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mini{border:0;text-align:left;background:var(--hund);border-radius:12px;padding:8px 10px}
+.mini small{display:block;font-size:12px;font-weight:600;color:var(--t2)}
+.mini b{font:700 17px var(--red);font-variant-numeric:tabular-nums}.mini b.o{color:var(--rojo-t)}
+.mini svg{display:block;width:100%;height:34px;margin-top:4px}
+.caja{overflow-x:auto;border-radius:12px;border:.5px solid var(--sep)}
+table{border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;white-space:nowrap;text-align:right;border-bottom:.5px solid var(--sep);background:var(--sup)}
+thead th{font-size:12px;color:var(--t2);font-weight:600;line-height:1.2}
+th.p{position:sticky;left:0;z-index:1;text-align:left;border-right:.5px solid var(--sep);white-space:normal;min-width:112px;max-width:150px}
+th.p small{display:block;font-weight:400;color:var(--t2);font-size:11px}
+td.o{color:var(--rojo-t);font-weight:700}
+td s{color:var(--t3);font-size:12px;display:block}
+.tg{font-size:10px;font-weight:600;color:var(--t2)}
+ul.q{margin:6px 0;padding-left:20px;max-width:72ch}ul.q li{margin:4px 0;font-size:15px}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.dos{grid-template-columns:minmax(0,1fr)}}
+.ed{display:flex;gap:8px;padding:4px 14px 12px}
+.ed label{flex:1;font-size:12px;color:var(--t2)}
+.ed input{display:block;width:100%;height:40px;margin-top:3px;font-size:16px;border:1px solid var(--sep);border-radius:9px;padding:0 10px;background:var(--fondo);color:var(--texto)}
+@media(prefers-reduced-motion:no-preference){.chip,.seg button{transition:background-color .16s}}
+</style>
+
+<div class="pag tel" id="pag">
+<h1>Histórico de laboratorios</h1>
+<p class="idea">Propuesta para revisar antes de construir. Cada laboratorio capturado queda en una gráfica en el tiempo, con su rango normal sombreado, y en una tabla con las tomas por fecha. Se entra desde lo que ya existe: la ficha y la tarjeta del pase.</p>
+<p class="chica">Paciente, fechas y valores ficticios. «Hoy» en la maqueta: 9 dic, 12:00.</p>
+<div class="ctl"><div class="seg" role="group" aria-label="Tamaño de pantalla"><button data-tam="tel" aria-pressed="true">Teléfono</button><button data-tam="mesa" aria-pressed="false">iPad o computadora</button></div></div>
+
+<h2>1 · Dónde se entra</h2>
+<p class="chica">Lo de hoy se queda igual. Lo marcado <span class="nv">Nuevo</span> es lo que se agrega. Toca un laboratorio para abrir su gráfica.</p>
+<div class="escena">
+<div class="marco"><p class="rot">Ficha del paciente · pestaña «Estudios y labs»</p>
+<div class="cab"><span class="cama">204</span><div><b>Paciente Prueba Uno</b><small>58 a · Hombre · día 9 · Operado: RAFI de tibia</small></div></div>
+<div class="seg tabs"><button aria-pressed="false">Resumen</button><button aria-pressed="true">Estudios y labs</button></div>
+<p class="h3">Laboratorios</p>
+<div class="rej3">
+<button class="tile" data-abre="hb"><span class="n">Hb</span><span class="v">10.6<i>g/dL</i></span><span class="f">9 dic</span></button>
+<button class="tile" data-abre="tp"><span class="n">TP</span><span class="v">13.0<i>s</i></span><span class="f">8 dic</span></button>
+<button class="tile" data-abre="plq"><span class="n">Plaquetas</span><span class="v">236<i>mil</i></span><span class="f">9 dic</span></button>
+<button class="tile" data-abre="glu"><span class="n">Glucosa</span><span class="v">131<i>mg/dL</i></span><span class="f">9 dic</span></button>
+<button class="tile" data-abre="tsh"><span class="n">TSH</span><span class="v">1.80<i>mUI/L</i></span><span class="f">1 dic</span></button>
+</div>
+<div class="lista" style="margin-top:10px"><button class="fila" data-abre="hb"><span class="ico"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><polyline points="2,13 6,8 10,10 16,3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Histórico de laboratorios<span class="nv">Nuevo</span></span><span class="x">8 tomas</span><span class="ch">›</span></button></div>
+<button class="btn">Capturar laboratorios</button>
+<p class="h3" style="margin-top:6px">Hoy, 06:15 · hace 6 h</p>
+<div class="lista"><div class="fila">Hemoglobina<span class="x"><b>10.6</b> g/dL</span></div><div class="fila">Plaquetas<span class="x"><b>236</b> mil</span></div><div class="fila">Glucosa<span class="x"><b>131</b> mg/dL</span></div><div class="fila">PCR<span class="x"><b>61</b> mg/L</span></div><div class="fila">Procalcitonina<span class="x"><b>0.48</b> ng/mL</span></div></div>
+<p class="pie">Control · capturó Dra. Prueba. Hoy PCR y procalcitonina van como «otros» con texto libre.</p>
+</div>
+<div class="marco"><p class="rot">Pase de visita · tarjeta</p>
+<div class="tarjeta"><div class="cab"><span class="cama">204</span><div><b>Paciente Prueba Uno</b><small>58 a · H · día 9 · Dr. Prueba</small></div></div>
+<div class="labs5" role="list" aria-label="Laboratorios clave">
+<button class="lab" role="listitem" data-abre="hb" aria-label="Hb 10.6, sube"><small>Hb</small><b>10.6</b><span class="td" aria-hidden="true">▴</span></button>
+<button class="lab" role="listitem" data-abre="tp" aria-label="TP 13.0, baja"><small>TP</small><b>13</b><span class="td" aria-hidden="true">▾</span></button>
+<button class="lab" role="listitem" data-abre="plq" aria-label="Plaquetas 236 mil, sube"><small>Plaq</small><b>236k</b><span class="td" aria-hidden="true">▴</span></button>
+<button class="lab" role="listitem" data-abre="glu" aria-label="Glucosa 131, baja"><small>Glu</small><b>131</b><span class="td" aria-hidden="true">▾</span></button>
+<button class="lab" role="listitem" data-abre="tsh" aria-label="TSH 1.8, una sola toma"><small>TSH</small><b>1.8</b><span class="td" aria-hidden="true">·</span></button>
+</div>
+<p class="pie" style="margin:6px 0 0">Hoy 06:15 · ▴ sube ▾ baja respecto a la toma anterior <span class="nv">Nuevo</span></p></div>
+<p class="chica" style="margin-top:10px">La flecha es gris y pequeña: no compite con el rojo de «fuera de rango», que sigue igual. Tocar un laboratorio abre su gráfica sin salir del pase.</p>
+</div>
+</div>
+
+<h2 id="h-hist">2 · Histórico: gráfica y tabla</h2>
+<p class="chica">Se abre como hoja sobre la ficha o el pase. Hb, TP, INR, TTPa, plaquetas, glucosa, creatinina, PCR y procalcitonina llevan rango normal; los demás («Otros») solo su línea.</p>
+<div class="hist" id="hist">
+<div class="cab"><span class="cama">204</span><div><b>Histórico de laboratorios</b><small>Paciente Prueba Uno · 8 tomas desde el 1 dic</small></div></div>
+<div class="seg tabs" role="group" aria-label="Vista"><button data-tab="g" aria-pressed="true">Gráfica</button><button data-tab="t" aria-pressed="false">Tabla</button></div>
+<div id="pg">
+<div class="chips" id="chips" role="group" aria-label="Parámetro"></div>
+<div class="fila2"><div class="seg" role="group" aria-label="Periodo"><button data-per="e" aria-pressed="true">Estancia</button><button data-per="7" aria-pressed="false">7 días</button><button data-per="3" aria-pressed="false">72 h</button></div>
+<label class="chk"><input type="checkbox" id="ev" checked> Eventos clínicos (propuesta opcional)</label></div>
+<div id="gr"></div>
+<div class="ley"><span><i><svg width="14" height="10"><rect width="14" height="10" rx="2" fill="var(--banda)"/></svg></i>Rango normal</span><span><i><svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="var(--acento)"/></svg></i>Dentro</span><span><i><svg width="10" height="10"><path d="M5 1 9 9H1Z" fill="var(--fuera)"/></svg></i>Arriba / abajo del normal</span><span><i><svg width="16" height="10"><line x1="0" y1="5" x2="16" y2="5" stroke="var(--t2)" stroke-dasharray="4 3" stroke-width="1.5"/></svg></i>Corte del servicio</span></div>
+<p class="rot" style="margin-top:16px">Todas de un vistazo (minigráficas)</p>
+<div class="minis" id="minis"></div>
+</div>
+<div id="pt" hidden>
+<p class="chica" style="margin-top:0">Lo más reciente a la izquierda; desliza para ver tomas anteriores. ↑ ↓ en rojo: fuera del rango normal. ▴ ▾ en gris: sube o baja respecto a la toma anterior.</p>
+<div class="caja"><table id="tabla"></table></div>
+<p class="pie" style="margin-left:0">Imprimir o PDF: la misma tabla en hoja carta horizontal, con nombre, cama y rangos (como el censo impreso).</p>
+</div>
+</div>
+
+<h2>3 · Jefatura › Servicio: rangos de laboratorio</h2>
+<p class="chica">Una lista más en la pantalla de Servicio. Los cortes que ya usa el censo (Hb baja, transfusión, TP, plaquetas, glucosa, TSH) hoy solo se cambian en la base; aquí quedarían a la vista y editables. Valores de fábrica: MedlinePlus, Mayo Clinic Laboratories y ADA.</p>
+<div class="dos"><div class="lista" id="rangos"></div>
+<div><div class="lista"><div class="fila"><b>Procalcitonina</b><span class="x">ng/mL</span></div>
+<div class="ed"><label>Normal hasta<input id="r1" inputmode="decimal" value="0.1"></label><label>Cortes<input id="r2" value="0.25 · 0.5 · 2"></label></div>
+<div class="fila" style="color:var(--acento)">Restaurar valores de fábrica</div></div>
+<p class="pie">Cada laboratorio reporta su propio rango: el jefe pone el del laboratorio del hospital. Cambiarlo no altera lo capturado; solo cómo se marca.</p></div></div>
+
+<h2>4 · Qué cambia y qué no</h2>
+<div class="dos"><div><p class="rot">Cambia</p><ul class="q">
+<li>Ficha: renglón «Histórico de laboratorios» y los cuadros de laboratorio se pueden tocar.</li>
+<li>Pase: flecha gris de tendencia y toque que abre la gráfica.</li>
+<li>Captura: INR, TTPa, creatinina, PCR y procalcitonina pasan a renglones propios con número, como Hb o glucosa (un toque menos que escribir el nombre).</li>
+<li>Jefatura › Servicio: lista de rangos editables.</li></ul></div>
+<div><p class="rot">No cambia</p><ul class="q">
+<li>Cómo se captura una batería: fecha de toma, un solo «Guardar».</li>
+<li>El semáforo, los avisos de Hb posquirúrgica y qué bloquea la programación.</li>
+<li>Nada se borra: lo anulado se ve tachado; lo corregido, marcado.</li>
+<li>Ningún dato sale a otro sistema.</li></ul></div></div>
+</div>
+
+<script>
+{
+const D=(d,h,m)=>new Date(2026,11,d,h,m),AH=D(9,12,0),ING=D(1,7,0),H=36e5;
+const P={
+hb:{n:'Hemoglobina',c:'Hb',u:'g/dL',d:1,lo:13.8,hi:17.2,r:'13.8–17.2 (H) · 12.1–15.1 (M)',k:[[10,'Hb baja 10'],[8,'Transfusión 8']]},
+tp:{n:'Tiempo de protrombina',c:'TP',u:'s',d:1,lo:11,hi:13.5,r:'11–13.5',k:[[15,'TP prolongado 15']]},
+inr:{n:'INR',c:'INR',u:'',d:1,lo:.8,hi:1.1,r:'0.8–1.1',k:[]},
+ttpa:{n:'TTPa',c:'TTPa',u:'s',d:0,lo:25,hi:35,r:'25–35',k:[]},
+plq:{n:'Plaquetas',c:'Plaquetas',u:'mil/µL',d:0,lo:150,hi:400,r:'150–400',k:[]},
+glu:{n:'Glucosa',c:'Glucosa',u:'mg/dL',d:0,lo:70,hi:99,r:'70–99 en ayuno',k:[[200,'No operable 200']]},
+cr:{n:'Creatinina',c:'Creatinina',u:'mg/dL',d:1,lo:.7,hi:1.3,r:'0.7–1.3 (H) · 0.5–0.95 (M)',k:[]},
+pcr:{n:'Proteína C reactiva',c:'PCR',u:'mg/L',d:0,lo:0,hi:5,r:'menor de 5',k:[]},
+pct:{n:'Procalcitonina',c:'Procalcitonina',u:'ng/mL',d:2,lo:0,hi:.1,r:'menor de 0.1',k:[[.5,'0.5 bacteriana probable'],[2,'2 sepsis probable']]},
+tsh:{n:'TSH',c:'TSH',u:'mUI/L',d:2,lo:.4,hi:4.5,r:'0.4–4.5',k:[]},
+alb:{n:'Albúmina (otro)',c:'Albúmina',u:'g/dL',d:1,r:'sin rango',k:[]}};
+const T=[[1,7,40,{hb:12.8,tp:12.4,inr:1,ttpa:29,plq:238,glu:118,cr:.9,pcr:8,pct:.04,alb:3.9,tsh:1.8}],[3,6,10,{hb:9.6,tp:13.1,inr:1.1,ttpa:31,plq:196,glu:164,cr:1.1,pcr:112,pct:.18}],[4,6,0,{hb:7.6,plq:172,glu:152,cr:1.2,pcr:148,pct:.21}],[4,20,30,{hb:9.1}],[6,5,50,{hb:9.4,tp:14.2,inr:1.2,ttpa:33,plq:141,glu:212,cr:1.4,pcr:186,pct:1.9,alb:3.1}],[7,6,20,{hb:9.8,plq:158,glu:178,cr:1.3,pcr:151,pct:2.4}],[8,6,0,{hb:10.2,tp:13,inr:1.1,ttpa:30,plq:201,glu:146,cr:1.1,pcr:98,pct:1.1,alb:3.3}],[9,6,15,{hb:10.6,plq:236,glu:131,cr:1,pcr:61,pct:.48}]].map(a=>({t:D(a[0],a[1],a[2]),v:a[3]}));
+const EV=[[D(2,10,0),'Cirugía'],[D(4,11,0),'Transfusión'],[D(6,13,0),'Antibiótico']];
+const CH=[['hb',['hb']],['tp','TP / INR',['tp','inr']],['ttpa',['ttpa']],['plq',['plq']],['glu',['glu']],['cr',['cr']],['pcr',['pcr']],['pct',['pct']],['alb','Otros: albúmina',['alb']]].map(a=>a.length==2?{id:a[0],t:P[a[0]].c,k:a[1]}:{id:a[0],t:a[1],k:a[2]});
+const FILAS=['hb','tp','inr','ttpa','plq','glu','cr','pcr','pct','tsh','alb'];
+const S={ch:'hb',per:'e',ev:true,sel:null};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const f=(k,v)=>v.toLocaleString('es-MX',{minimumFractionDigits:P[k].d,maximumFractionDigits:P[k].d});
+const hh=t=>String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
+const fe=t=>t.getDate()+' dic '+hh(t);
+const ser=k=>T.filter(x=>x.v[k]!=null).map(x=>({t:x.t,v:x.v[k]}));
+const est=(k,v)=>{const p=P[k];return p.lo!=null&&v<p.lo?-1:p.hi!=null&&v>p.hi?1:0};
+const ten=(a,b)=>b==null?'':a>b?'▴':a<b?'▾':'=';
+const uni=k=>P[k].u?' '+P[k].u:'';
+const dom=()=>[S.per=='e'?ING:new Date(AH-(S.per=='7'?168:72)*H),AH];
+function ticks(a,b,n){const s=(b-a)/n,p=10**Math.floor(Math.log10(s)),m=s/p,st=(m<1.5?1:m<3?2:m<7?5:10)*p,o=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)o.push(+v.toFixed(6));return o}
+function graf(el,k){
+const W=el.clientWidth||320,Hh=el.clientHeight||230,p=P[k],[x0,x1]=dom(),s=ser(k).filter(o=>o.t>=x0&&o.t<=x1);
+let vs=s.map(o=>o.v);if(p.lo!=null)vs.push(p.lo);if(p.hi!=null)vs.push(p.hi);p.k.forEach(c=>vs.push(c[0]));
+if(!vs.length)vs=[0,1];let y0=Math.min(...vs),y1=Math.max(...vs),pd=(y1-y0)*.12||1;y0=p.lo===0?0:Math.max(0,y0-pd);y1+=pd;
+const ml=38,mr=10,mt=S.ev?24:10,mb=24,X=t=>ml+(t-x0)/(x1-x0)*(W-ml-mr),Y=v=>mt+(1-(v-y0)/(y1-y0))*(Hh-mt-mb);
+const id='g'+k;let o=`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-labelledby="${id}t ${id}d"><title id="${id}t">${p.n}${uni(k)}, ${s.length} tomas</title><desc id="${id}d">${s.map(x=>fe(x.t)+': '+f(k,x.v)).join('; ')}. Rango normal ${p.r}. La tabla tiene los mismos datos.</desc>`;
+ticks(y0,y1,Hh<200?3:4).forEach(v=>{o+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rej)"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end">${v.toLocaleString('es-MX')}</text>`});
+if(p.hi!=null){const a=Y(Math.min(p.hi,y1)),b=Y(Math.max(p.lo,y0));o+=`<rect x="${ml}" y="${a}" width="${W-ml-mr}" height="${b-a}" fill="var(--banda)"/>`;o+=`<text x="${W-mr-6}" y="${b-a>16?a+13:a-4}" text-anchor="end">Normal ${p.r.replace(/ · .*/,'')}</text>`}
+p.k.forEach(([v,t])=>{if(v>y1||v<y0)return;o+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--t2)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${ml+6}" y="${Y(v)-4}">${t}</text>`});
+const dias=[];for(let d=new Date(x0);d<=x1;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){const z=new Date(d.getFullYear(),d.getMonth(),d.getDate());if(z>=x0)dias.push(z)}
+const paso=W<520&&dias.length>5?2:1;dias.forEach((d,i)=>{const x=X(d);o+=`<line x1="${x}" x2="${x}" y1="${Hh-mb}" y2="${Hh-mb+4}" stroke="var(--t4)"/>`;if(i%paso==0)o+=`<text x="${x}" y="${Hh-6}" text-anchor="middle">${d.getDate()} dic</text>`});
+if(S.ev)EV.forEach(([t,n])=>{if(t<x0||t>x1)return;const x=X(t);o+=`<line x1="${x}" x2="${x}" y1="${mt-4}" y2="${Hh-mb}" stroke="var(--t3)" stroke-dasharray="1 3"/><text x="${Math.min(Math.max(x,ml+30),W-mr-34)}" y="${mt-8}" text-anchor="middle">${n}</text>`});
+if(s.length>1)o+=`<path d="${s.map((x,i)=>(i?'L':'M')+X(x.t).toFixed(1)+' '+Y(x.v).toFixed(1)).join('')}" fill="none" stroke="var(--acento)" stroke-width="2" stroke-linejoin="round"/>`;
+s.forEach((x,i)=>{const cx=X(x.t),cy=Y(x.v),e=est(k,x.v),on=S.sel&&S.sel.k==k&&+S.sel.t==+x.t;
+if(on)o+=`<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="var(--texto)" stroke-width="1.5"/>`;
+o+=e?`<path d="M${cx} ${cy+(e>0?-6:6)} ${cx+6} ${cy+(e>0?5:-5)} ${cx-6} ${cy+(e>0?5:-5)}Z" fill="var(--fuera)" stroke="var(--sup)" stroke-width="1.5"/>`:`<circle cx="${cx}" cy="${cy}" r="4.5" fill="var(--acento)" stroke="var(--sup)" stroke-width="2"/>`;
+o+=`<circle class="hit" cx="${cx}" cy="${cy}" r="16" tabindex="0" role="button" data-k="${k}" data-t="${+x.t}" aria-label="${p.c} ${f(k,x.v)}${uni(k)}, ${fe(x.t)}"/>`});
+if(!s.length)o+=`<text x="${W/2}" y="${Hh/2}" text-anchor="middle">Sin tomas en este periodo</text>`;
+el.innerHTML=o+'</svg>'}
+function lectura(){const z=S.sel;if(!z)return'Toca un punto para ver su valor, fecha y hora.';const p=P[z.k],s=ser(z.k),i=s.findIndex(x=>+x.t==z.t),x=s[i],e=est(z.k,x.v),a=s[i-1];
+const ex=p.k.filter(([c])=>z.k=='hb'||z.k=='plq'?x.v<c:x.v>c).map(c=>c[1].replace(/ [\d.]+$/,'')).join(', ');
+return`<b>${p.c} ${f(z.k,x.v)}${uni(z.k)}</b> · ${fe(x.t)}${e?` · <b style="color:var(--rojo-t)">${e>0?'↑ arriba':'↓ debajo'} del normal</b> (${p.r.replace(/ \(H\) · .*/,' en hombre')})`:p.hi!=null?' · dentro del normal':''}${ex?' · '+(z.k=='hb'?'debajo de: ':'pasa: ')+ex:''}${a?` · antes ${f(z.k,a.v)} (${fe(a.t)})`:''}`}
+function pintar(){
+$('#chips').innerHTML=CH.map(c=>`<button class="chip" data-ch="${c.id}" aria-pressed="${c.id==S.ch}">${c.t}</button>`).join('');
+const c=CH.find(c=>c.id==S.ch);
+$('#gr').innerHTML=c.k.map((k,j)=>{const s=ser(k),u=s.at(-1),a=s.at(-2),e=est(k,u.v);return`<div class="ult"><b style="${e?'color:var(--rojo-t)':''}">${e?(e>0?'↑':'↓'):''}${f(k,u.v)}</b><span>${P[k].n}${P[k].u?' ('+P[k].u+')':''} · ${fe(u.t)}${a?' · '+ten(u.v,a.v)+' desde '+f(k,a.v):''}</span></div><div class="fig${j?' ch2':''}" data-g="${k}"></div>`}).join('')+`<div class="lect" aria-live="polite">${lectura()}</div>`;
+$$('[data-g]').forEach(el=>graf(el,el.dataset.g));
+$$('[data-per]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.per==S.per));
+}
+function minis(){$('#minis').innerHTML=['hb','tp','inr','ttpa','plq','glu','cr','pcr','pct','alb'].map(k=>{const s=ser(k),p=P[k],u=s.at(-1),a=s.at(-2),e=est(k,u.v);
+let vs=s.map(x=>x.v);if(p.hi!=null)vs.push(p.hi,p.lo);const y0=Math.min(...vs),y1=Math.max(...vs),X=t=>(t-ING)/(AH-ING)*100,Y=v=>32-(v-y0)/((y1-y0)||1)*28;
+const b=p.hi!=null?`<rect x="0" y="${Y(p.hi)}" width="100" height="${Y(p.lo)-Y(p.hi)}" fill="var(--banda)"/>`:'';
+return`<button class="mini" data-ch2="${k}" aria-label="${p.n} ${f(k,u.v)}, abrir gráfica"><small>${p.c}</small><b class="${e?'o':''}">${e?(e>0?'↑':'↓'):''}${f(k,u.v)}</b> <span class="td">${ten(u.v,a&&a.v)}</span><svg viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">${b}<polyline points="${s.map(x=>X(x.t)+','+Y(x.v)).join(' ')}" fill="none" stroke="var(--acento)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></button>`}).join('')}
+function tabla(){const cols=[...T].reverse();
+let h=`<caption class="tg" style="text-align:left;padding:6px 10px;caption-side:top">Paciente Prueba Uno · cama 204</caption><thead><tr><th class="p" scope="col">Parámetro<small>rango normal</small></th>${cols.map(c=>`<th scope="col">${c.t.getDate()} dic<br>${hh(c.t)}</th>`).join('')}</tr></thead><tbody>`;
+FILAS.forEach(k=>{const p=P[k];h+=`<tr><th class="p" scope="row">${p.c}${p.u?' <span class="tg">'+p.u+'</span>':''}<small>${p.r}</small></th>`;
+cols.forEach((c,i)=>{const v=c.v[k];if(v==null){h+='<td style="color:var(--t4)">—</td>';return}
+const ant=cols.slice(i+1).find(x=>x.v[k]!=null),e=est(k,v);let x='';
+if(k=='glu'&&c.t.getDate()==7)x='<s>417 anulado</s>';if(k=='alb'&&c.t.getDate()==8)x='<span class="tg">corregido</span><br>';
+h+=`<td class="${e?'o':''}">${x}${e?(e>0?'↑':'↓'):''}${f(k,v)} <span class="td">${ten(v,ant&&ant.v[k])}</span></td>`});h+='</tr>'});
+$('#tabla').innerHTML=h+'</tbody>'}
+function rangos(){$('#rangos').innerHTML=[['Hemoglobina','13.8–17.2 H · 12.1–15.1 M'],['Hb baja (rojo)','10 g/dL','ya existe'],['Hb para transfusión','8 g/dL','ya existe'],['TP','11–13.5 s'],['TP prolongado (rojo)','15 s','ya existe'],['INR · TTPa','0.8–1.1 · 25–35 s'],['Plaquetas','150–400 mil'],['Plaquetas bajas (rojo)','150 mil','ya existe'],['Glucosa en ayuno','70–99 mg/dL'],['Glucosa no operable','200 mg/dL','ya existe'],['Creatinina','0.7–1.3 H · 0.5–0.95 M'],['PCR','menor de 5 mg/L'],['Procalcitonina','menor de 0.1 ng/mL'],['TSH','0.4–4.5 mUI/L','ya existe']].map(r=>`<button class="fila"><span>${r[0]}${r[2]?'<br><span class="tg">'+r[2]+', hoy sin pantalla</span>':''}</span><span class="x">${r[1]}</span><span class="ch">›</span></button>`).join('')}
+function abrir(k){const c=CH.find(c=>c.k.includes(k));S.ch=c?c.id:'hb';S.sel=null;if(!c){vista('t')}else{vista('g');pintar()}$('#h-hist').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function vista(v){$$('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab==v));$('#pg').hidden=v!='g';$('#pt').hidden=v!='t';if(v=='g')pintar()}
+document.addEventListener('click',e=>{const t=e.target.closest('button,[data-t]');if(!t)return;const d=t.dataset;
+if(d.tam){$('#pag').className='pag '+d.tam;$$('[data-tam]').forEach(b=>b.setAttribute('aria-pressed',b==t));pintar()}
+else if(d.abre)abrir(d.abre);else if(d.ch){S.ch=d.ch;S.sel=null;pintar()}else if(d.ch2){S.ch=CH.find(c=>c.k.includes(d.ch2)).id;S.sel=null;pintar();$('#gr').scrollIntoView({block:'nearest'})}
+else if(d.per){S.per=d.per;pintar()}else if(d.tab)vista(d.tab);else if(d.t){S.sel={k:d.k,t:+d.t};pintar();const n=$(`.hit[data-k="${d.k}"][data-t="${d.t}"]`);n&&n.focus()}});
+document.addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.classList&&e.target.classList.contains('hit')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+$('#ev').addEventListener('change',e=>{S.ev=e.target.checked;pintar()});
+pintar();minis();tabla();rangos();
+let w=0;const ro=new ResizeObserver(()=>{const n=$('#gr').clientWidth;if(n!=w){w=n;$$('[data-g]').forEach(el=>graf(el,el.dataset.g))}});ro.observe($('#gr'));
+}
+</script>
