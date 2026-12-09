@@ -191,6 +191,30 @@ de cada día) y, opcional, la foto del acta firmada.
 otra junta · pausa · moderadores · directorio (servicios y personas, con su correo o Telegram para el
 envío del enlace) · enlace público (envío automático, copiar, apagar, cambiar).
 
+Configuración tiene cuatro pestañas: Colegiada · Salas y turnos · Personas · Servicios.
+
+**Personas** (un solo panel, una sola lista)
+
+- Disposición lista y editor, como Salas: a la izquierda las personas (buscador, filtros por servicio
+  y papel, iconos de por dónde reciben el enlace y estado de acceso); a la derecha todo lo de la
+  persona elegida: nombre, cargo, servicio, papel (médico de la colegiada o asistente), moderador,
+  enlace público por correo, Telegram, ambos o ninguno (con el dato de contacto; si falta, lo dice),
+  acceso y quitar. En teléfono, tocar una persona abre su pantalla con «Atrás».
+- Resumen arriba: cuántas personas, cuántas programan y asisten, cuántas reciben el enlace por cada
+  vía y cuántas tienen un dato faltante. Agregar una persona o varias pegando una lista.
+- Los moderadores entran con cuenta, contraseña y huella; los demás con nombre y PIN (lo da el
+  módulo de Acceso, igual que el restablecimiento del PIN).
+- Un servicio que solo asiste no puede tener médicos que programen.
+
+**Servicios**
+
+- Dos grupos: **Especialidades que operan** y **Servicios de apoyo que asisten** (Anestesiología,
+  Enfermería quirúrgica, CEyE, Banco de sangre, Almacén, Terapia intensiva y otros).
+- Vienen de fábrica ya marcados; la primera vez el moderador solo desmarca los que su hospital no
+  tiene y agrega los que falten. Después se pueden agregar, quitar y editar (nombre, abreviatura
+  única, color, si opera o solo asiste).
+- No es una lista larga: casillas compactas por grupo.
+
 **Salas y turnos**
 
 - Salas del hospital: agregar, renombrar y **quitar**. Quitar la desaparece por completo de la

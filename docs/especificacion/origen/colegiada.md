@@ -334,3 +334,19 @@ hora de cierre ni liberación de tiempo no usado.
   obligatorio con salida «Sin tipificar», que queda a la vista como pendiente. Se muestra en
   tablero, acta y enlace público.
 - [No se habló] Otros hemoderivados (plasma, plaquetas): hoy solo paquetes globulares.
+
+## 17. Personas y servicios (9 de diciembre)
+
+- [Ángel] Personas: «Me quedo con la opción A» (lista y editor). [Descartado] tabla única y vista por
+  servicio.
+- [Ángel] Servicios: «cómo vamos a introducir los servicios aquí en la colegiada… si no mal recuerdo
+  también es una lista gigante… hay que corregir eso… tanto las especialidades como los servicios
+  asistentes, como terapia intensiva, banco de sangre, CEyE, todo eso.»
+- [Ángel] «Podemos añadir una lista de predeterminados ya elegidos, y el usuario la primera vez que
+  configure esa pantalla, que pongan el checkbox los que les sirvan… que pueda agregar los servicios
+  que le hagan falta o quitar los que no tenga. Y los asistentes que no son servicios médicos,
+  almacén y esas cosas, dejarlos marcados igual por default y que el usuario deje los que le hagan
+  falta y quite los que no… algo predeterminado para poder empezar ya.»
+- [Ángel] «Hay que maquetar también esta parte… y no listas a lo pendejo gigantes.»
+- [Claude] Un servicio con personas, salas o cirugías futuras no se quita sin antes moverlas; la app
+  dice qué tiene.
