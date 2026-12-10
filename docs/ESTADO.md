@@ -295,3 +295,12 @@ Pendiente:
 
 - Intermitente sin causa confirmada: `pase-de-visita:185` / `:327` (Esc durante un refresco en vivo a veces vuelve al pase); `tarjeta-del-pase:504` falló una vez con carga.
 - Decisiones del reporte r3 sin confirmar por Ángel (creatinina con un solo rango; extremos del rango cuentan como normales; los 5 del pase solo cambian la tarjeta; PCR vieja sin unidad va solo a la tabla).
+
+## Estado al 10 dic: Acceso cerrado (rama `acceso-cierre`, sin push)
+
+Rama `acceso-cierre` desde `origin/acceso`: migraciones **0800–0815** (siguiente libre de Acceso **0816**; Quirófano empieza en 0850). Reporte: `docs/estado/reportes/acceso-cierre.md`; plan con lo que cambió al construir: `docs/propuestas/acceso-plan-tecnico.md` §9.
+
+- Entrada por hospital (`/h/<código>` → `/entrada`: nombre + PIN de 6, huella o código), primer ingreso con foto, Mi acceso, Jefatura › Accesos con hoja de códigos, colegiada y moderador, transición de los enlaces personales.
+- Cierre: «Venció el …» y tope de equipos del servicio (0814); rotación de la pimienta de punta a punta (0815); respuestas parejas en `/entrada`; freno por IP en todo lo público; pantallas de acceso sin caché compartida ni Referer; capturas en WebP (46 → 9 MB).
+
+Pendiente antes de producción: `ACCESO_PIMIENTA` en Vercel (producción y preview, distintas), código del hospital de cada unidad en `privado.codigos_hospital`, fecha real de fin de los enlaces por servicio (`privado.transicion_acceso`, hoy + 30 al aplicar 0808) y prueba en iPhone/Safari.
