@@ -46,6 +46,11 @@ const PASOS = [
   "Activa tu huella o cara. Listo: mañana entras con un toque.",
 ];
 
+/** «16 dic», sin año (la hoja vale una semana; el fin de rotación, como la maqueta). */
+function sinAnio(iso: string): string {
+  return diaCorto(iso, new Date(iso));
+}
+
 function Qr({ valor }: { valor: string }) {
   const { lado, d } = useMemo(() => trazoQr(valor), [valor]);
   const margen = 2;
@@ -107,7 +112,7 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
             <div className="text-[18px] font-bold tracking-[-0.01em]">{t.nombre}</div>
             <div className="mb-2 text-[#333]">
               {t.grupo} · {datos.servicio}
-              {t.fin ? ` · hasta el ${diaCorto(`${t.fin}T12:00:00Z`, ahora)}` : ""}
+              {t.fin ? ` · hasta el ${sinAnio(`${t.fin}T12:00:00Z`)}` : ""}
             </div>
             <div>Tu código:</div>
             <div
@@ -117,7 +122,7 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
               {t.codigo}
             </div>
             <div className="font-bold">
-              Válido hasta el {diaCorto(t.venceEn, ahora)} · sirve una sola vez
+              Válido hasta el {sinAnio(t.venceEn)} · sirve una sola vez
             </div>
             {direccionVisible ? (
               <div className="mt-1.5 font-mono text-[13px] font-semibold break-all">

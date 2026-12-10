@@ -9,6 +9,7 @@ import type {
   TurnoLaboral,
 } from "@/lib/dominio/plantilla";
 import { exigirJefe } from "@/lib/datos/exigir-sesion";
+import { miFoto } from "@/lib/servidor/fotos-perfil";
 
 /**
  * Lecturas de las pantallas de la jefatura, siempre con la sesión del jefe (la RLS de su
@@ -473,6 +474,12 @@ export async function leerOcupacion() {
     .schema("app")
     .rpc("ocupacion_servicio", { servicio: jefe.servicioId });
   return data?.[0] ?? null;
+}
+
+/** La foto de perfil del jefe o del suplente (0809) para la barra lateral; null sin foto. */
+export async function leerMiFotoDeJefe(): Promise<string | null> {
+  const { cliente } = await jefeDeLaPeticion();
+  return (await miFoto(cliente).catch(() => null))?.url ?? null;
 }
 
 /** Nombre del servicio del jefe. */
