@@ -7,11 +7,11 @@ import { codigosParaJefatura } from "@/lib/servidor/privilegiado/pimienta";
 
 /**
  * Códigos de un solo uso que da la jefatura (0805; docs/especificacion/acceso.md §3 y §4.5): el
- * de la hoja (alta, 8 caracteres, 7 días) y el de PIN olvidado (6, 10 minutos, con la huella del
- * jefe confirmada hace menos de 5 min). El código lo genera el servidor y a la base solo va su
- * huella con la pimienta; el código en claro se ve una sola vez, aquí. Corren con la sesión del
- * jefe o del suplente: la base comprueba al jefe, a la persona (su servicio y unidad) y la huella.
- * Si la base responde 23505 (otra huella vigente igual en la unidad), se genera otro código.
+ * de alta (7 días) y el de PIN olvidado (10 minutos, con la huella del jefe confirmada hace menos
+ * de 5 min). Desde 0816 los dos son de 8 números y van atados a la persona. El código lo genera
+ * el servidor y a la base solo va su huella con la pimienta; el código en claro se ve una sola
+ * vez, aquí. Corren con la sesión del jefe o del suplente: la base comprueba al jefe, a la persona
+ * (su servicio y unidad) y la huella. Mandarlo por Telegram o compartirlo: envio-codigos.ts.
  */
 
 export type ResultadoCodigoJefe =
@@ -37,7 +37,7 @@ async function crear(
 ): Promise<ResultadoCodigoJefe> {
   const cliente = await clienteServidor();
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
-    const codigos = await codigosParaJefatura(cliente, tipo);
+    const codigos = await codigosParaJefatura(cliente);
     if (!codigos) return { ok: false, error: SIN_JEFATURA };
     const [{ codigo, huella }] = codigos;
     const args = { p_persona: personaId, p_huella: huella };
@@ -118,19 +118,29 @@ export async function agregarPersonas(
   nombres: string[],
   grupo: "medico_base" | "residente",
   fin: string | null,
+  telefonos?: (string | null)[],
 ): Promise<{ ok: true; personas: PersonaAgregada[] } | { ok: false; error: string }> {
-  const limpios = nombres.map((n) => n.replace(/\s+/g, " ").trim()).filter(Boolean);
+  // Con teléfonos (0816), un renglón por persona: no se quitan los vacíos (moverían los renglones).
+  const conTelefonos = Array.isArray(telefonos);
+  const limpios = nombres
+    .map((n) => String(n).replace(/\s+/g, " ").trim())
+    .filter((n) => conTelefonos || Boolean(n));
   if (limpios.length === 0 || limpios.length > 200)
     return { ok: false, error: "Pega de 1 a 200 nombres, uno por renglón." };
+  if (conTelefonos && telefonos.length !== limpios.length)
+    return { ok: false, error: "Un teléfono (o vacío) por persona." };
   const cliente = await clienteServidor();
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
-    const codigos = await codigosParaJefatura(cliente, "alta", limpios.length);
+    const codigos = await codigosParaJefatura(cliente, limpios.length);
     if (!codigos) return { ok: false, error: SIN_JEFATURA };
     const { data, error } = await cliente.schema("app").rpc("fn_agregar_personas", {
       p_nombres: limpios,
       p_huellas: codigos.map((c) => c.huella),
       p_grupo: grupo,
       p_fin: fin as string,
+      ...(conTelefonos
+        ? { p_telefonos: telefonos.map((t) => (t ? String(t).slice(0, 30) : "")) }
+        : {}),
     });
     if (error?.code === "23505") continue;
     if (error || !data)

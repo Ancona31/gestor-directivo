@@ -34,6 +34,9 @@ export const LISTA_BLANCA = [
   ".supabase.in",
   "api.telegram.org", // bot y worker
   "t.me", // enlaces para vincular el chat del bot
+  // Telegram Gateway (códigos de Acceso de 8 números, sin bot; solo desde el servidor:
+  // src/lib/servidor/privilegiado/telegram-codigos.ts). Solo teléfono y código; nada del IMSS.
+  "gatewayapi.telegram.org",
   "api.resend.com", // correo saliente
   // Lector de cartilla (Gemini, solo desde el servidor: src/lib/cartilla/gemini.ts). AUDITORIA
   // H-29 y plan maestro (IA: Google Gemini). Solo la foto que toma el usuario; nada del IMSS.

@@ -84,7 +84,8 @@ language sql security definer set search_path = pg_catalog, public as $$
   select telefono from privado.telefonos_personal where personal_id = persona
 $$;
 create or replace function pg_temp.codigo(persona uuid, huella text, tipo text default 'alta') returns void
-language sql security definer set search_path = pg_catalog, public as $$
+-- extensions: en Supabase pgcrypto (hmac) vive ahí; en local, en public.
+language sql security definer set search_path = pg_catalog, public, extensions as $$
   insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, vence_en)
   select p.unidad_id, p.servicio_id, p.id, codigo.tipo, pg_temp.h(huella),
          (select j.id from public.personal j where j.servicio_id = p.servicio_id and j.tipo = 'jefe' limit 1),
