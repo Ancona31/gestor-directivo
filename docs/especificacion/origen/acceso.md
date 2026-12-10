@@ -105,3 +105,18 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
 ## No se habló
 
 - [No se habló] Quién da de alta a médicos y asistentes de la colegiada (lo define Quirófano).
+
+## Códigos por Telegram (10 dic 2026)
+
+**Lo que dijo Ángel:** imprimir la hoja de códigos le parece poco práctico. Prefiere agregar al usuario con su número de teléfono y que el sistema le mande por Telegram su código y lo necesario para registrarse; lo mismo cuando haya que relanzar credenciales por un bloqueo. No descarta la hoja. Aclaró que no quiere un bot para esto: el envío sale de la aplicación por la API, por su acción directa.
+
+**Lo investigado:** el servicio de códigos de verificación de Telegram (Gateway) escribe a un número sin que la persona abra un bot, pero solo manda un código de 4 a 8 números con texto fijo (sin instrucciones ni dirección), cuesta 0.01 USD por código entregado y exige que el dueño del número haya consentido recibirlo. Un bot no puede iniciar la conversación; automatizar una cuenta personal se descartó (el servidor tendría acceso a toda la cuenta y Telegram la puede suspender).
+
+**Aceptado (respuestas «1C 2A 3A»):**
+- Alta y bloqueos por el servicio de códigos de Telegram, y compartir a mano (menú de compartir con el mensaje completo) cuando Telegram no sirve.
+- La hoja impresa queda como respaldo.
+- Los moderadores de la colegiada envían igual que el jefe y el suplente.
+
+**Descartado:** bot para el envío de códigos; automatizar una cuenta personal de Telegram.
+
+**Consecuencias de diseño (del orquestador, por aprobar en la maqueta):** códigos de 8 números; «Tengo un código» pide primero el nombre y el código se anula a los 5 intentos fallidos; teléfono en la ficha, visible solo para jefe, suplente y moderador. Maqueta: `maquetas/acceso-telegram.html`.
