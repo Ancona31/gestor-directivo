@@ -108,3 +108,4 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
   cuando se programa el evento. No es algo que ya viene por default.»
 - [No se habló] Dónde se ven en el tablero del servicio las cirugías propias que quedaron en una
   sala colegiada.
+- [Ángel] Cirugías propias en sala colegiada: «que se vean en ese renglón aparte» (10-dic).

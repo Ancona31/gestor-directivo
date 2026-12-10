@@ -77,7 +77,8 @@ Formulario corto, lista de ajustes:
   mañana, tarde y noche; crece a dos) y únicamente sus cirugías. No aparecen otras salas ni
   cirugías de otros servicios; eso es del modo colegiado, a un toque.
 - Las cirugías del servicio que estén en una sala colegiada aparecen en un renglón aparte, «En sala
-  colegiada», solo las propias (por confirmar).
+  colegiada», solo las propias, con su estado; ahí no se programa: para pedir tiempo en sala
+  colegiada se va al modo colegiado.
 - Cada cirugía: hora y duración, origen (piso con cama, o externa), paciente, operación, cirujano,
   material (sin pedir · solicitado · confirmado · no hay; en rojo si no está confirmado), sangre,
   estado («Programada», «Propuesta a la colegiada del jueves 10», «Cambió en la colegiada»).
