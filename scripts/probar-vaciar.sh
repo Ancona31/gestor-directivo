@@ -42,6 +42,8 @@ CONSERVADAS="public.unidades public.servicios public.configuracion_servicio publ
   privado.personal_columnas_retiradas privado.pin_intentos privado.pines privado.recuperaciones_usadas
   privado.retos_webauthn privado.segundo_factor_sesiones privado.boletos_acceso
   privado.manejadores_webauthn privado.codigos_acceso auth.users"
+# 0809: foto de perfil.
+CONSERVADAS+=" public.fotos_perfil"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done
