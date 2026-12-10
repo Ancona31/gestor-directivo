@@ -21,9 +21,10 @@ import {
 import {
   accionesDe,
   coincideBusqueda,
-  ETIQUETA_ACCION,
+  etiquetaAccion,
   insigniasDe,
   nombreTres,
+  textoEnvio,
   textoGrupo,
   textoUltimoIngreso,
   type AccionAcceso,
@@ -32,7 +33,7 @@ import {
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { fechaCorta, iniciales } from "@/lib/dominio/plantilla";
 import { quitarFotoDePersona } from "@/lib/servidor/acciones-foto";
-import { anularCodigos, nuevoCodigoAlta, nuevosCodigosAlta } from "@/lib/servidor/codigos-jefatura";
+import { anularCodigos, nuevosCodigosAlta } from "@/lib/servidor/codigos-jefatura";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../../_acceso/HojaCodigos";
 import { cambiarActivo, cambiarRotacion, cerrarDispositivosDe } from "../acciones";
 import { AgregarPersonas } from "./AgregarPersonas";
@@ -50,8 +51,6 @@ const GRUPO_TIRA = {
 
 /** Mensajes de la maqueta J tras cada acción del «⋯». */
 const AVISO: Partial<Record<AccionAcceso, string>> = {
-  reimprimir: "Agregado a la hoja de códigos para imprimir.",
-  codigo_nuevo: "Código nuevo agregado a la hoja para imprimir.",
   cerrar_equipos: "Sus equipos se cerraron. Su PIN sigue sirviendo.",
   anular_codigo: "Código anulado. Ya no sirve.",
 };
@@ -78,7 +77,7 @@ export function Accesos({
 }) {
   const router = useRouter();
   const parametros = useSearchParams();
-  const { personas, colegiada, resumen, direccion, fotos, origen } = lectura;
+  const { personas, colegiada, resumen, direccion, fotos, origen, telegram } = lectura;
   const [filtro, setFiltro] = useState<Filtro>("");
   const [busqueda, setBusqueda] = useState("");
   const [ficha, setFicha] = useState<{ id: string; vista: VistaFicha } | null>(() => {
@@ -110,7 +109,10 @@ export function Accesos({
       ).filter((p) => coincideBusqueda(p, busqueda)),
     [filtro, busqueda, personas, colegiada, todas],
   );
-  const faltan = personas.filter((p) => p.estado === "falta_pin" || p.estado === "codigo_vencido");
+  const faltan = personas.filter(
+    (p) =>
+      p.estado === "falta_pin" || p.estado === "codigo_vencido" || p.estado === "codigo_anulado",
+  );
   const elegida = ficha ? (todas.find((p) => p.id === ficha.id) ?? null) : null;
 
   // Códigos impresos pendientes: avisar antes de salir de la página (se perderían).
@@ -136,16 +138,11 @@ export function Accesos({
   function pedir(pedido: PedidoFicha, p: PersonaAcceso) {
     setError(null);
     switch (pedido) {
-      case "reimprimir":
-      case "codigo_nuevo":
-        return iniciar(async () => {
-          const r = await nuevoCodigoAlta(p.id);
-          if (!r.ok) return setError(r.error);
-          aLaHoja(p, r.codigo, r.venceEn);
-          avisar(AVISO[pedido]!);
-        });
+      case "codigo_alta":
       case "codigo_pin":
-        return setFicha({ id: p.id, vista: "confirmar" });
+        return setFicha({ id: p.id, vista: "codigo" });
+      case "telefono":
+        return setFicha({ id: p.id, vista: "telefono" });
       case "ver_equipos":
         return setFicha({ id: p.id, vista: "ficha" });
       case "cerrar_equipos":
@@ -174,7 +171,7 @@ export function Accesos({
 
   function opciones(p: PersonaAcceso): OpcionMenu[] {
     const lista: OpcionMenu[] = accionesDe(p).map((a) => ({
-      etiqueta: ETIQUETA_ACCION[a],
+      etiqueta: etiquetaAccion(a, p),
       alElegir: () => pedir(a, p),
     }));
     if (fotos[p.id])
@@ -337,7 +334,7 @@ export function Accesos({
           </div>
           <p className="px-4 text-pie text-texto-secundario">
             Los PIN olvidados los resuelve cada quien con su huella. Solo si alguien no trae su
-            teléfono, le das un código desde «⋯».
+            teléfono, le mandas un código desde «⋯».
           </p>
         </div>
 
@@ -348,6 +345,11 @@ export function Accesos({
         persona={elegida}
         foto={elegida ? (fotos[elegida.id] ?? null) : null}
         vistaInicial={ficha?.vista ?? "ficha"}
+        telegram={telegram}
+        alImprimir={(p, codigo, venceEn) => {
+          aLaHoja(p, codigo, venceEn);
+          setHojaAbierta(true);
+        }}
         alCerrar={() => {
           setFicha(null);
           if (parametros.get("persona")) router.replace("/jefatura/accesos", { scroll: false });
@@ -360,11 +362,12 @@ export function Accesos({
         abierta={agregar}
         alCerrar={() => setAgregar(false)}
         existentes={personas.map((p) => p.nombre)}
-        alAgregar={(tiras) => {
-          setAgregar(false);
-          if (!tiras.length) return;
-          setPendientes((ts) => [...ts, ...tiras]);
-          setHojaAbierta(true);
+        telegram={telegram}
+        datosHoja={{
+          hospital: direccion.hospital,
+          servicio: direccion.servicio,
+          codigoHospital: direccion.codigo,
+          origen,
         }}
       />
 
@@ -544,6 +547,8 @@ function Renglon({
   alAbrir: () => void;
 }) {
   const grupo = textoGrupo(p);
+  // En el teléfono no hay columna de último ingreso: cómo va la entrega de su código, debajo.
+  const envio = p.ultimoIngreso ? null : textoEnvio(p, ahora);
   const insignias = insigniasDe(p, anio).map((i) => (
     <Insignia key={i.texto} tono={TONO_INSIGNIA[i.tono]}>
       {i.texto}
@@ -561,15 +566,22 @@ function Renglon({
       >
         <Avatar texto={iniciales(p.nombre)} semilla={p.id} tamano="chico" foto={foto} />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-cuerpo font-medium text-texto">{p.nombre}</span>
-          <small className="truncate text-pie text-texto-secundario @[680px]:hidden">{grupo}</small>
+          <span className="text-cuerpo font-medium text-texto [overflow-wrap:break-word]">
+            {p.nombre}
+          </span>
+          <small className="text-pie text-texto-secundario @[680px]:hidden">{grupo}</small>
         </span>
       </button>
       <span className="hidden truncate text-subencabezado text-texto-secundario [grid-area:gru] @[680px]:block">
         {grupo}
       </span>
-      <span className="flex flex-wrap gap-1 pl-[42px] [grid-area:est] @[680px]:pl-0">
-        {insignias}
+      <span className="flex flex-col items-start gap-1 pl-[42px] [grid-area:est] @[680px]:pl-0">
+        <span className="flex flex-wrap gap-1">{insignias}</span>
+        {envio ? (
+          <small data-envio="" className="text-pie text-texto-secundario @[680px]:hidden">
+            {envio}
+          </small>
+        ) : null}
       </span>
       <span className="hidden text-pie text-texto-secundario [grid-area:ult] @[680px]:block">
         {textoUltimoIngreso(p, ahora)}

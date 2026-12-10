@@ -16,7 +16,13 @@ import { agregarALaColegiada, type PersonaDeLaHoja } from "@/lib/servidor/colegi
 import { origenPublico } from "@/lib/servidor/origen";
 import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
 import { codigosParaJefatura } from "@/lib/servidor/privilegiado/pimienta";
-import { abrirSelloParaQuienEnvia, sellarCodigo } from "@/lib/servidor/privilegiado/sello-codigo";
+import {
+  abrirSelloParaQuienEnvia,
+  abrirSellosParaQuienEnvia,
+  duenoDelSello,
+  sellarCodigo,
+  type DuenoSello,
+} from "@/lib/servidor/privilegiado/sello-codigo";
 import {
   estadoDelEnvio,
   mandarCodigoPorTelegram,
@@ -100,6 +106,15 @@ async function telefonoDe(cliente: ClienteSupabase, personaId: string): Promise<
   return data ?? null;
 }
 
+/** ¿La sesión administra a esa persona? (app.telefono_de: 42501 si no; para abrir un sello.) */
+function administraA(cliente: ClienteSupabase) {
+  return (personaId: string) =>
+    telefonoDe(cliente, personaId).then(
+      () => true,
+      () => false,
+    );
+}
+
 /**
  * Manda por Telegram el código que la base ya aceptó para esa persona y lo apunta en la bitácora
  * (solo si se intentó). Nunca lanza por el proveedor.
@@ -173,6 +188,8 @@ function telefonosDeLaLista(
 // ── (i) Alta en bloque con teléfonos ─────────────────────────────────────────
 
 export interface PersonaConCodigo {
+  /** Renglón de la lista recibida (desde 1). */
+  orden: number;
   personaId: string;
   nombre: string;
   /** Ya estaba en la plantilla (sin código nuevo ni envío). */
@@ -194,23 +211,31 @@ export interface PersonaNueva {
 
 async function enviarLosNuevos(
   cliente: ClienteSupabase,
+  dueno: DuenoSello,
   nuevos: {
+    orden: number;
     personaId: string;
     nombre: string;
     codigo: string;
     venceEn: string;
     telefono: string | null;
   }[],
+  porTelegram: boolean,
 ): Promise<Map<string, PersonaConCodigo>> {
   const resultados = await enLotes(nuevos, ENVIOS_A_LA_VEZ, async (n) => {
     const codigo = n.codigo.replace(/\D/g, "");
-    const envio = await mandarYApuntar(cliente, {
-      personaId: n.personaId,
-      tipo: "alta",
-      codigo,
-      telefono: n.telefono,
-    });
+    const envio: EstadoEnvioCodigo = porTelegram
+      ? await mandarYApuntar(cliente, {
+          personaId: n.personaId,
+          tipo: "alta",
+          codigo,
+          telefono: n.telefono,
+        })
+      : n.telefono
+        ? "no_pedido"
+        : "sin_telefono";
     const fila: PersonaConCodigo = {
+      orden: n.orden,
       personaId: n.personaId,
       nombre: n.nombre,
       yaEstaba: false,
@@ -218,7 +243,13 @@ async function enviarLosNuevos(
       venceEn: n.venceEn,
       telefonoTapado: tapado(n.telefono),
       envio,
-      sello: sellarCodigo({ personaId: n.personaId, codigo, tipo: "alta", venceEn: n.venceEn }),
+      sello: sellarCodigo({
+        personaId: n.personaId,
+        codigo,
+        tipo: "alta",
+        venceEn: n.venceEn,
+        ...dueno,
+      }),
     };
     return fila;
   });
@@ -228,13 +259,14 @@ async function enviarLosNuevos(
 /**
  * «Agregar personas» de Jefatura › Accesos con teléfono por persona (maqueta, sección 1): alta en
  * bloque (todo o nada; errores por renglón), y a cada persona nueva con teléfono le manda su
- * código por Telegram. Devuelve, en el orden recibido, el código en claro de cada persona nueva
- * (una sola vez) y cómo le fue al envío.
+ * código por Telegram (`porTelegram` falso: «Agregar sin enviar (imprimir hoja)»). Devuelve, en el
+ * orden recibido, el código en claro de cada persona nueva (una sola vez) y cómo le fue al envío.
  */
 export async function agregarPersonasYEnviar(
   personas: PersonaNueva[],
   grupo: "medico_base" | "residente",
   fin: string | null,
+  porTelegram = true,
 ): Promise<{ ok: true; personas: PersonaConCodigo[] } | { ok: false; error: string }> {
   if (!Array.isArray(personas) || personas.length === 0 || personas.length > 200)
     return { ok: false, error: "Agrega de 1 a 200 personas." };
@@ -243,6 +275,10 @@ export async function agregarPersonasYEnviar(
     "Renglón",
   );
   if (!revisados.ok) return revisados;
+  const cliente = await clienteServidor();
+  // Primero la sesión: a quién queda atado el sello (la jefatura de su servicio).
+  const dueno = await duenoDelSello(cliente);
+  if (!dueno) return { ok: false, error: SIN_PERMISO };
   const r = await agregarPersonas(
     personas.map((p) => String(p.nombre ?? "")),
     grupo,
@@ -250,25 +286,26 @@ export async function agregarPersonasYEnviar(
     revisados.telefonos,
   );
   if (!r.ok) return r;
-  const cliente = await clienteServidor();
   const nuevos = r.personas
     .filter((p): p is PersonaAgregada & { codigo: string; venceEn: string } =>
       Boolean(!p.yaEstaba && p.codigo && p.venceEn),
     )
     .map((p) => ({
+      orden: p.orden,
       personaId: p.persona,
       nombre: p.nombre,
       codigo: p.codigo,
       venceEn: p.venceEn,
       telefono: revisados.telefonos[p.orden - 1] ?? null,
     }));
-  const enviados = await enviarLosNuevos(cliente, nuevos);
+  const enviados = await enviarLosNuevos(cliente, dueno, nuevos, porTelegram !== false);
   refresh();
   return {
     ok: true,
     personas: r.personas.map(
       (p) =>
         enviados.get(p.persona) ?? {
+          orden: p.orden,
           personaId: p.persona,
           nombre: p.nombre,
           yaEstaba: true,
@@ -290,6 +327,7 @@ export async function agregarALaColegiadaYEnviar(
   personas: PersonaNueva[],
   grupo: GrupoColegiada,
   servicioOrigen: string | null,
+  porTelegram = true,
 ): Promise<{ ok: true; personas: PersonaConCodigo[] } | { ok: false; error: string }> {
   if (!Array.isArray(personas) || personas.length === 0 || personas.length > 200)
     return { ok: false, error: "Agrega de 1 a 200 personas." };
@@ -298,6 +336,9 @@ export async function agregarALaColegiadaYEnviar(
     "Persona",
   );
   if (!revisados.ok) return revisados;
+  const cliente = await clienteServidor();
+  const dueno = await duenoDelSello(cliente);
+  if (!dueno) return { ok: false, error: SIN_PERMISO };
   const r = await agregarALaColegiada(
     personas.map((p) => String(p.nombre ?? "")),
     grupo,
@@ -305,16 +346,18 @@ export async function agregarALaColegiadaYEnviar(
     revisados.telefonos,
   );
   if (!r.ok) return r;
-  const cliente = await clienteServidor();
   const enviados = await enviarLosNuevos(
     cliente,
+    dueno,
     r.personas.map((p: PersonaDeLaHoja) => ({
+      orden: p.orden,
       personaId: p.personaId,
       nombre: p.nombre,
       codigo: p.codigo,
       venceEn: p.venceEn,
       telefono: revisados.telefonos[p.orden - 1] ?? null,
     })),
+    porTelegram !== false,
   );
   refresh();
   return { ok: true, personas: [...enviados.values()] };
@@ -355,6 +398,8 @@ async function mandarUno(
 ): Promise<{ ok: true; envio: CodigoMandado } | { ok: false; error: string }> {
   if (typeof personaId !== "string") return { ok: false, error: NO_SE_PUDO };
   const cliente = await clienteServidor();
+  const dueno = await duenoDelSello(cliente);
+  if (!dueno) return { ok: false, error: SIN_PERMISO };
   const creado = await crearCodigo(cliente, personaId, tipo);
   if (!creado.ok) return creado;
   const telefono = await telefonoDe(cliente, personaId).catch(() => null);
@@ -371,7 +416,13 @@ async function mandarUno(
       estado,
       telefonoTapado: tapado(telefono),
       codigo: mostrarCodigo(estado) ? formatearCodigo(creado.codigo) : null,
-      sello: sellarCodigo({ personaId, codigo: creado.codigo, tipo, venceEn: creado.venceEn }),
+      sello: sellarCodigo({
+        personaId,
+        codigo: creado.codigo,
+        tipo,
+        venceEn: creado.venceEn,
+        ...dueno,
+      }),
     },
   };
 }
@@ -399,9 +450,51 @@ export async function verCodigoEnviado(
   sello: string,
 ): Promise<{ ok: true; codigo: string; venceEn: string } | { ok: false; error: string }> {
   const cliente = await clienteServidor();
-  const d = await abrirSelloParaQuienEnvia(cliente, String(sello)).catch(() => null);
+  const d = await abrirSelloParaQuienEnvia(cliente, String(sello), administraA(cliente)).catch(
+    () => null,
+  );
   if (!d) return { ok: false, error: "Ese código ya venció o tu sesión terminó." };
   return { ok: true, codigo: formatearCodigo(d.codigo), venceEn: d.venceEn };
+}
+
+/**
+ * «Intentar de nuevo por Telegram» (maqueta, 1B): el MISMO código de cada sello, otra vez a su
+ * teléfono (no se crea uno nuevo, así la hoja o el mensaje ya compartido siguen sirviendo). Solo
+ * para la jefatura o el moderador que lo sellaron; el sello que no abre se salta.
+ */
+export async function reintentarPorTelegram(
+  sellos: string[],
+): Promise<{ personaId: string; estado: EstadoEnvioCodigo }[]> {
+  if (!Array.isArray(sellos) || sellos.length === 0) return [];
+  const cliente = await clienteServidor();
+  const abiertos = await abrirSellosParaQuienEnvia(
+    cliente,
+    sellos.slice(0, 200),
+    administraA(cliente),
+  ).catch(() => []);
+  const salida = await enLotes(abiertos, ENVIOS_A_LA_VEZ, async (d) => {
+    if (!d) return null;
+    const telefono = await telefonoDe(cliente, d.personaId).catch(() => null);
+    const estado = await mandarYApuntar(cliente, {
+      personaId: d.personaId,
+      tipo: d.tipo,
+      codigo: d.codigo,
+      telefono,
+    });
+    return { personaId: d.personaId, estado };
+  });
+  refresh();
+  return salida.filter((x): x is { personaId: string; estado: EstadoEnvioCodigo } => x !== null);
+}
+
+/** «Anular este código» (jefatura o moderador): los códigos vigentes de esa persona dejan de servir. */
+export async function anularCodigoDe(personaId: string): Promise<Hecho> {
+  if (typeof personaId !== "string") return { ok: false, error: NO_SE_PUDO };
+  const cliente = await clienteServidor();
+  const { error } = await cliente.schema("app").rpc("fn_anular_codigo", { p_persona: personaId });
+  if (error) return { ok: false, error: mensajeDeError(error) };
+  refresh();
+  return { ok: true };
 }
 
 // ── (iv) «Lo compartí yo» ────────────────────────────────────────────────────
@@ -462,37 +555,47 @@ export async function leerTelefono(
 
 // ── (vi) Mensaje para compartir ──────────────────────────────────────────────
 
-/** Nombre de la persona, su servicio y la dirección del hospital, con la sesión de quien llama. */
-async function datosParaElMensaje(
-  cliente: ClienteSupabase,
+type DatosMensajeDe = (
   personaId: string,
-): Promise<{ nombre: string; servicio: string; direccion: string } | null> {
+) => { nombre: string; servicio: string; direccion: string } | null;
+
+/**
+ * Nombre de cada persona, su servicio y la dirección del hospital, con la sesión de quien llama
+ * (una lectura por lista, para todo un lote de mensajes).
+ */
+async function datosParaLosMensajes(cliente: ClienteSupabase): Promise<DatosMensajeDe> {
   const origen = origenPublico(await headers());
   const app = cliente.schema("app");
-  // Jefatura: su gente de Piso.
-  const { data: piso } = await app.rpc("accesos_del_servicio");
-  const dePiso = piso?.find((p) => p.personal_id === personaId);
-  if (dePiso) {
-    const { data: dir } = await app.rpc("direccion_del_hospital");
-    const d = dir?.[0];
-    if (!d?.codigo) return null;
-    return { nombre: dePiso.nombre, servicio: d.servicio, direccion: `${origen}/h/${d.codigo}` };
-  }
-  // Moderador: su colegiada.
-  const { data: colegiada } = await app.rpc("personas_de_la_colegiada");
-  const deColegiada = colegiada?.find((p) => p.personal_id === personaId);
-  if (deColegiada) {
-    const { data: dir } = await app.rpc("hospital_de_la_colegiada");
-    const d = dir?.[0];
-    if (!d?.codigo) return null;
-    return {
-      nombre: deColegiada.nombre,
-      servicio: d.anfitrion ?? d.hospital,
-      direccion: `${origen}/h/${d.codigo}`,
-    };
-  }
-  return null;
+  // Jefatura: su gente de Piso. Moderador: su colegiada (42501 a quien no modera: lista vacía).
+  const [piso, dirPiso, colegiada, dirColegiada] = await Promise.all([
+    app.rpc("accesos_del_servicio"),
+    app.rpc("direccion_del_hospital"),
+    app.rpc("personas_de_la_colegiada"),
+    app.rpc("hospital_de_la_colegiada"),
+  ]);
+  const dp = dirPiso.data?.[0];
+  const dc = dirColegiada.data?.[0];
+  return (personaId) => {
+    const dePiso = piso.data?.find((p) => p.personal_id === personaId);
+    if (dePiso)
+      return dp?.codigo
+        ? { nombre: dePiso.nombre, servicio: dp.servicio, direccion: `${origen}/h/${dp.codigo}` }
+        : null;
+    const deColegiada = colegiada.data?.find((p) => p.personal_id === personaId);
+    if (deColegiada)
+      return dc?.codigo
+        ? {
+            nombre: deColegiada.nombre,
+            servicio: dc.anfitrion ?? dc.hospital,
+            direccion: `${origen}/h/${dc.codigo}`,
+          }
+        : null;
+    return null;
+  };
 }
+
+const SIN_DIRECCION = "Tu hospital aún no tiene dirección fija: comparte el código de la hoja.";
+const SELLO_VENCIDO = "Ese código ya venció o tu sesión terminó.";
 
 /**
  * El mensaje completo para el menú de compartir o «Copiar mensaje» (maqueta, sección 3): dirección,
@@ -501,19 +604,41 @@ async function datosParaElMensaje(
 export async function mensajeParaCompartirCodigo(
   sello: string,
 ): Promise<{ ok: true; mensaje: string } | { ok: false; error: string }> {
+  const [r] = await mensajesParaCompartir([sello]);
+  return r ?? { ok: false, error: SELLO_VENCIDO };
+}
+
+/**
+ * Los mensajes de un lote de sellos (el resultado de «Agregar personas»), en el mismo orden: la
+ * pantalla los tiene listos antes del toque, porque el menú de compartir del teléfono solo se abre
+ * en el momento del toque.
+ */
+export async function mensajesParaCompartir(
+  sellos: string[],
+): Promise<({ ok: true; mensaje: string } | { ok: false; error: string })[]> {
+  if (!Array.isArray(sellos) || sellos.length === 0) return [];
   const cliente = await clienteServidor();
-  const d = await abrirSelloParaQuienEnvia(cliente, String(sello)).catch(() => null);
-  if (!d) return { ok: false, error: "Ese código ya venció o tu sesión terminó." };
-  const datos = await datosParaElMensaje(cliente, d.personaId).catch(() => null);
-  if (!datos)
+  const abiertos = await abrirSellosParaQuienEnvia(
+    cliente,
+    sellos.slice(0, 200),
+    administraA(cliente),
+  ).catch(() => sellos.slice(0, 200).map(() => null));
+  if (!abiertos.some(Boolean)) return abiertos.map(() => ({ ok: false, error: SELLO_VENCIDO }));
+  const datosDe = await datosParaLosMensajes(cliente).catch(() => null);
+  return abiertos.map((d) => {
+    if (!d) return { ok: false, error: SELLO_VENCIDO };
+    const datos = datosDe?.(d.personaId) ?? null;
+    if (!datos) return { ok: false, error: SIN_DIRECCION };
     return {
-      ok: false,
-      error: "Tu hospital aún no tiene dirección fija: comparte el código de la hoja.",
+      ok: true,
+      mensaje: mensajeParaCompartir({
+        ...datos,
+        codigo: d.codigo,
+        tipo: d.tipo,
+        venceEn: d.venceEn,
+      }),
     };
-  return {
-    ok: true,
-    mensaje: mensajeParaCompartir({ ...datos, codigo: d.codigo, tipo: d.tipo, venceEn: d.venceEn }),
-  };
+  });
 }
 
 // ── Estado del servicio de Telegram y de los envíos ──────────────────────────
@@ -525,10 +650,14 @@ export async function telegramDisponible(): Promise<boolean> {
 
 /**
  * Pregunta a Telegram por los envíos 'pendiente' de la última hora (de la jefatura o del
- * moderador que llama) y apunta los que ya se entregaron o fallaron. Devuelve cuántos cambiaron.
+ * moderador que llama) y apunta los que ya se entregaron o fallaron. Devuelve cuántos cambiaron y
+ * el estado nuevo de cada persona que cambió (para la pantalla de «Enviados»).
  */
-export async function actualizarEnviosPendientes(): Promise<{ actualizados: number }> {
-  if (!telegramConfigurado()) return { actualizados: 0 };
+export async function actualizarEnviosPendientes(): Promise<{
+  actualizados: number;
+  estados: { personaId: string; estado: EstadoTelegram }[];
+}> {
+  if (!telegramConfigurado()) return { actualizados: 0, estados: [] };
   const cliente = await clienteServidor();
   const app = cliente.schema("app");
   const [piso, colegiada] = await Promise.all([
@@ -545,13 +674,13 @@ export async function actualizarEnviosPendientes(): Promise<{ actualizados: numb
         Date.parse(e.creado_en) >= desde,
     )
     .slice(0, 50);
-  let actualizados = 0;
+  const estados: { personaId: string; estado: EstadoTelegram }[] = [];
   await enLotes(pendientes, ENVIOS_A_LA_VEZ, async (e) => {
     const estado = await estadoDelEnvio(e.proveedor_id as string);
     if (!estado || estado === "pendiente") return;
     const { data } = await app.rpc("fn_actualizar_envio", { p_envio: e.id, p_estado: estado });
-    if (data) actualizados++;
+    if (data) estados.push({ personaId: e.personal_id, estado });
   });
-  if (actualizados) refresh();
-  return { actualizados };
+  if (estados.length) refresh();
+  return { actualizados: estados.length, estados };
 }

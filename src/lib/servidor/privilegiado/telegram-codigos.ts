@@ -56,9 +56,65 @@ export interface OpcionesTelegram {
   esperaMs?: number;
 }
 
+/**
+ * Proveedor simulado SOLO para las pruebas e2e (playwright.config.ts lo enciende con
+ * `TELEGRAM_GATEWAY_SIMULADO=1`). Nunca llama a nadie: responde según los dos últimos números del
+ * teléfono. Fuera de Vercel únicamente (en Vercel esa variable no tiene efecto). Datos ficticios.
+ *   …91  ese número no tiene Telegram          …93  sin saldo
+ *   …92  Telegram no responde la primera vez (al reintentar, entrega)
+ *   …94  enviado sin confirmar (al preguntar después, entregado)
+ *   otro entregado
+ */
+export function simuladorActivo(entorno: Entorno = process.env): boolean {
+  return entorno.TELEGRAM_GATEWAY_SIMULADO === "1" && !entorno.VERCEL && !entorno.VERCEL_ENV;
+}
+
+/** Teléfonos …92 que ya fallaron una vez (en este proceso). */
+const fallaronUnaVez = new Set<string>();
+
+/** El `fetch` del simulador: la misma forma de respuesta que Telegram Gateway. */
+const fetchSimulado: typeof fetch = async (entrada, init) => {
+  const metodo = String(entrada).split("/").at(-1);
+  const cuerpo = JSON.parse(String(init?.body ?? "{}")) as {
+    phone_number?: string;
+    request_id?: string;
+  };
+  const responder = (datos: unknown) =>
+    new Response(JSON.stringify(datos), { headers: { "Content-Type": "application/json" } });
+  if (metodo === "checkVerificationStatus")
+    return responder({
+      ok: true,
+      result: { request_id: cuerpo.request_id, delivery_status: { status: "delivered" } },
+    });
+  const final = (cuerpo.phone_number ?? "").slice(-2);
+  if (metodo === "checkSendAbility") {
+    if (final === "91") return responder({ ok: false, error: "PHONE_NUMBER_NOT_FOUND" });
+    if (final === "93") return responder({ ok: false, error: "BALANCE_NOT_ENOUGH" });
+    if (final === "92" && !fallaronUnaVez.has(cuerpo.phone_number ?? "")) {
+      fallaronUnaVez.add(cuerpo.phone_number ?? "");
+      throw new TypeError("sin red (simulado)");
+    }
+    return responder({ ok: true, result: { request_id: `sim-${Date.now()}-${final}` } });
+  }
+  return responder({
+    ok: true,
+    result: {
+      request_id: cuerpo.request_id,
+      delivery_status: { status: final === "94" ? "sent" : "delivered" },
+    },
+  });
+};
+
+/** Token y `fetch` que se usan: el simulador si está encendido; si no, el token del entorno. */
+function proveedor(opciones: OpcionesTelegram): { token: string | null; fetch?: typeof fetch } {
+  const entorno = opciones.entorno ?? process.env;
+  if (simuladorActivo(entorno)) return { token: "simulado", fetch: fetchSimulado };
+  return { token: entorno.TELEGRAM_GATEWAY_TOKEN?.trim() || null, fetch: opciones.fetch };
+}
+
 /** ¿Hay token? (para que la interfaz sepa si ofrecer «Mandar por Telegram»). */
 export function telegramConfigurado(entorno: Entorno = process.env): boolean {
-  return Boolean(entorno.TELEGRAM_GATEWAY_TOKEN?.trim());
+  return Boolean(entorno.TELEGRAM_GATEWAY_TOKEN?.trim()) || simuladorActivo(entorno);
 }
 
 /** 10 dígitos de México → E.164 («+52» lo pone el servidor). */
@@ -136,8 +192,9 @@ export async function mandarCodigoPorTelegram(
   datos: { telefono: string; codigo: string; tipo: "alta" | "pin" },
   opciones: OpcionesTelegram = {},
 ): Promise<ResultadoTelegram> {
-  const token = (opciones.entorno ?? process.env).TELEGRAM_GATEWAY_TOKEN?.trim();
+  const { token, fetch: f } = proveedor(opciones);
   if (!token) return { estado: "no_configurado", proveedorId: null, error: null };
+  opciones = { ...opciones, fetch: f };
   if (!codigoConForma(datos.codigo)) throw new Error("El código son 8 números.");
   const telefono = telefonoE164(datos.telefono);
 
@@ -190,9 +247,12 @@ export async function estadoDelEnvio(
   proveedorId: string,
   opciones: OpcionesTelegram = {},
 ): Promise<EstadoTelegram | null> {
-  const token = (opciones.entorno ?? process.env).TELEGRAM_GATEWAY_TOKEN?.trim();
+  const { token, fetch: f } = proveedor(opciones);
   if (!token || !proveedorId) return null;
-  const r = await llamar("checkVerificationStatus", { request_id: proveedorId }, token, opciones);
+  const r = await llamar("checkVerificationStatus", { request_id: proveedorId }, token, {
+    ...opciones,
+    fetch: f,
+  });
   if (!r?.ok) return null;
   return estadoPorEntrega(r.result?.delivery_status?.status);
 }

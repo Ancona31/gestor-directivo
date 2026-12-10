@@ -174,3 +174,32 @@ describe("Telegram Gateway (proveedor simulado)", () => {
     expect(() => telefonoE164("999555010")).toThrow();
   });
 });
+
+describe("simulador de las pruebas e2e (TELEGRAM_GATEWAY_SIMULADO=1)", () => {
+  const simulado = { TELEGRAM_GATEWAY_SIMULADO: "1" };
+
+  it("responde según el teléfono y nunca llama a nadie", async () => {
+    const red = vi.spyOn(globalThis, "fetch");
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const mandar = (final: string) =>
+      mandarCodigoPorTelegram(
+        { telefono: `99955501${final}`, codigo: CODIGO, tipo: "alta" },
+        { entorno: simulado },
+      );
+    expect(telegramConfigurado(simulado)).toBe(true);
+    expect((await mandar("01")).estado).toBe("entregado");
+    expect((await mandar("91")).estado).toBe("sin_telegram");
+    expect((await mandar("93")).estado).toBe("sin_saldo");
+    expect((await mandar("92")).estado).toBe("fallo");
+    expect((await mandar("92")).estado).toBe("entregado");
+    const pendiente = await mandar("94");
+    expect(pendiente.estado).toBe("pendiente");
+    expect(await estadoDelEnvio(pendiente.proveedorId!, { entorno: simulado })).toBe("entregado");
+    expect(red).not.toHaveBeenCalled();
+  });
+
+  it("en Vercel no tiene efecto", () => {
+    expect(telegramConfigurado({ ...simulado, VERCEL: "1" })).toBe(false);
+    expect(telegramConfigurado({ ...simulado, VERCEL_ENV: "production" })).toBe(false);
+  });
+});

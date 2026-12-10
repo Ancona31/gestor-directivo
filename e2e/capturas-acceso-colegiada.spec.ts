@@ -11,6 +11,7 @@ import {
   psql,
   sembrarPersonas,
 } from "./apoyo/supabase";
+import { llenarPersonas } from "./apoyo/agregar-personas";
 import { guardarCaptura } from "./apoyo/captura";
 
 /**
@@ -123,19 +124,25 @@ for (const tamano of ["telefono", "escritorio"] as const) {
 
     // Alta en bloque.
     await p.getByRole("button", { name: "Agregar personas" }).first().click();
-    await p
-      .getByLabel("Nombres, uno por renglón")
-      .fill(`${N.victor}\n${N.ximena}\n${N.yago}\n${N.zoe}`);
-    await p.getByLabel("Servicio de origen (opcional)").fill("Anestesiología");
+    const alta = p.getByRole("dialog", { name: "Agregar personas" });
+    await llenarPersonas(alta, [
+      { nombre: N.victor },
+      { nombre: N.ximena },
+      { nombre: N.yago },
+      { nombre: N.zoe },
+    ]);
+    await alta.getByLabel("Servicio de origen (opcional)").fill("Anestesiología");
     await foto(p, tamano, "05-agregar-personas");
-    await p.getByRole("button", { name: "Vista previa (4)" }).click();
+    await alta.getByRole("button", { name: "Vista previa (4)" }).click();
     await foto(p, tamano, "06-vista-previa");
-    await p.getByRole("button", { name: "Agregar e imprimir hoja de códigos" }).click();
-    await expect(
-      p.getByRole("dialog", { name: "Hoja de códigos" }).locator("[data-tira]"),
-    ).toHaveCount(4);
+    await p.getByRole("button", { name: "Agregar sin enviar (imprimir hoja)" }).click();
+    const resultado = p.getByRole("dialog", { name: "Códigos", exact: true });
+    await resultado.getByRole("button", { name: "Imprimir hoja (4)" }).click();
+    const hoja = p.getByRole("dialog", { name: "Hoja de códigos" });
+    await expect(hoja.locator("[data-tira]")).toHaveCount(4);
     await foto(p, tamano, "07-hoja-de-codigos");
-    await p.getByRole("button", { name: "Listo" }).click();
+    await hoja.getByRole("button", { name: "Listo" }).click();
+    await resultado.getByRole("button", { name: "Listo" }).last().click();
 
     // Estados variados (como la maqueta J): Víctor con PIN; Ximena, código vencido; Zoe asistente.
     const id = (n: string) =>
@@ -170,7 +177,7 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     // La foto de página completa cambia el tamaño de la ventana un momento: se vuelve a abrir.
     await p.keyboard.press("Escape");
     await p.getByRole("button", { name: `Acciones para ${N.victor}` }).click();
-    await p.getByRole("menuitem", { name: "Dar código para crear PIN nuevo" }).click();
+    await p.getByRole("menuitem", { name: "Mandar código para crear PIN nuevo" }).click();
     await foto(p, tamano, "12-confirmar-codigo");
     await p.getByRole("button", { name: "Confirmar con huella o cara" }).click();
     await expect(p.locator("[data-codigo-pin]")).toBeVisible();

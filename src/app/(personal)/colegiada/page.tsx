@@ -7,6 +7,7 @@ import { comoEstadoColegiada, esDeLaColegiada, type GrupoColegiada } from "@/lib
 import { exigirGrupo, pantallaDelGrupo, type ContextoAcceso } from "@/lib/datos/acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerMisEquipos } from "@/lib/datos/mis-equipos";
+import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { origenPublico } from "@/lib/servidor/origen";
 import { Estrenar } from "./Estrenar";
 import { Moderacion, type Moderador, type PersonaColegiada } from "./Moderacion";
@@ -137,6 +138,16 @@ async function DelModerador({
     vencioEn: p.codigo_vencio_en ?? null,
     ultimoIngreso: p.ultimo_ingreso,
     equipos: p.equipos ?? 0,
+    codigoTipo: p.codigo_tipo === "alta" || p.codigo_tipo === "pin" ? p.codigo_tipo : null,
+    telefonoTapado: p.telefono_tapado ?? null,
+    envio:
+      (p.envio_canal === "telegram" ||
+        p.envio_canal === "compartido" ||
+        p.envio_canal === "hoja") &&
+      p.envio_estado &&
+      p.envio_en
+        ? { canal: p.envio_canal, estado: p.envio_estado, en: p.envio_en }
+        : null,
   }));
   const h = hospital.data?.[0];
   // Dirección fija del hospital (la del QR del servicio): la hoja de códigos la imprime.
@@ -150,6 +161,7 @@ async function DelModerador({
       personas={gente}
       moderadores={lista}
       conCuentaPropia={contexto.grupo === "moderador"}
+      telegram={await telegramDisponible()}
     />
   );
 }

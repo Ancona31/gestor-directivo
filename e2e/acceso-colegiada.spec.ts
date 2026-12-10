@@ -168,13 +168,23 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await expect(jefe.page.getByRole("heading", { name: "Colegiada", exact: true })).toBeVisible();
   await expect(jefe.page.getByText("Aún no hay nadie en la colegiada")).toBeVisible();
 
-  // Alta en bloque: lista pegada, vista previa y hoja de códigos.
+  // Alta en bloque: «Pegar una lista de nombres» (solo nombres), revisión y hoja de códigos.
   await jefe.page.getByRole("button", { name: "Agregar personas" }).first().click();
-  await jefe.page.getByLabel("Nombres, uno por renglón").fill(`${vic}\n\n${zoe}\n${vic}`);
-  await jefe.page.getByLabel("Servicio de origen (opcional)").fill("Anestesiología E2E");
-  await jefe.page.getByRole("button", { name: "Vista previa (2)" }).click();
-  await expect(jefe.page.getByText("Se agregarán 2 personas.", { exact: false })).toBeVisible();
-  await jefe.page.getByRole("button", { name: "Agregar e imprimir hoja de códigos" }).click();
+  const alta = jefe.page.getByRole("dialog", { name: "Agregar personas" });
+  await alta.getByRole("button", { name: "Pegar una lista de nombres" }).click();
+  await jefe.page
+    .getByRole("dialog", { name: "Pegar una lista" })
+    .getByLabel("Nombres, uno por renglón")
+    .fill(`${vic}\n\n${zoe}\n${vic}`);
+  await jefe.page.getByRole("button", { name: "Agregar a la lista" }).click();
+  await alta.getByLabel("Servicio de origen (opcional)").fill("Anestesiología E2E");
+  await alta.getByRole("button", { name: "Vista previa (2)" }).click();
+  const previa = jefe.page.getByRole("dialog", { name: "Revisa antes de enviar" });
+  await expect(previa.getByText(/^2 médicos · Anestesiología E2E\./)).toBeVisible();
+  await previa.getByRole("button", { name: "Agregar sin enviar (imprimir hoja)" }).click();
+  const resultado = jefe.page.getByRole("dialog", { name: "Códigos", exact: true });
+  await expect(resultado.getByRole("heading", { name: "2 personas agregadas" })).toBeVisible();
+  await resultado.getByRole("button", { name: "Imprimir hoja (2)" }).click();
   const hoja = jefe.page.getByRole("dialog", { name: "Hoja de códigos" });
   await expect(hoja).toBeVisible();
   const tiras = hoja.locator("[data-tira]");
@@ -189,8 +199,10 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   expect(
     await jefe.page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })),
   ).not.toContain(codigo.replace(" ", ""));
-  await jefe.page.getByRole("button", { name: "Listo" }).click();
+  await hoja.getByRole("button", { name: "Listo" }).click();
+  await resultado.getByRole("button", { name: "Listo" }).last().click();
   await expect(renglon(jefe.page, vic).getByText("Falta crear PIN", { exact: true })).toBeVisible();
+  await expect(renglon(jefe.page, vic).getByText("Falta entregar su código")).toBeVisible();
 
   // La persona: dirección del hospital → «Tengo un código» → «Hola» → su PIN → /colegiada.
   const persona = await browser.newContext({
@@ -237,7 +249,7 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   // El moderador le da un código de 10 minutos, confirmando con su huella.
   await jefe.page.reload();
   await expect(renglon(jefe.page, vic).getByText("Activo", { exact: true })).toBeVisible();
-  await accion(jefe.page, vic, "Dar código para crear PIN nuevo");
+  await accion(jefe.page, vic, "Mandar código para crear PIN nuevo");
   await jefe.page.getByRole("button", { name: "Confirmar con huella o cara" }).click();
   const pin = (await jefe.page.locator("[data-codigo-pin]").innerText()).trim();
   expect(pin).toMatch(/^\d{4} \d{4}$/);
@@ -253,7 +265,7 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   // Cambiar datos: grupo y servicio de origen, sin código nuevo.
   await accion(jefe.page, vic, "Cambiar datos");
   await jefe.page.getByRole("button", { name: "Asistente" }).click();
-  await jefe.page.getByLabel("Servicio de origen").fill("Urología E2E");
+  await jefe.page.getByLabel("Servicio de origen", { exact: true }).fill("Urología E2E");
   await jefe.page.getByRole("button", { name: "Guardar" }).click();
   await expect(
     renglon(jefe.page, vic).getByText(/Asistente · Colegiada · Urología E2E/),
@@ -263,7 +275,7 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
 
   // Otro código que ella no pidió: «Cerrar mis accesos» desde el aviso cierra su teléfono, apaga su
   // PIN y la deja en la entrada (nada de Piso cambia: prueba SQL 810).
-  await accion(jefe.page, vic, "Dar código para crear PIN nuevo");
+  await accion(jefe.page, vic, "Mandar código para crear PIN nuevo");
   await jefe.page.getByRole("button", { name: "Confirmar con huella o cara" }).click();
   await expect(jefe.page.locator("[data-codigo-pin]")).toBeVisible();
   await jefe.page.getByRole("button", { name: "Listo" }).click();

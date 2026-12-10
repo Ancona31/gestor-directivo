@@ -3,6 +3,7 @@ import {
   accionesDe,
   cuandoFue,
   cuantasNuevas,
+  etiquetaAccion,
   insigniasDe,
   lineasDeNombres,
   nombreNormalizado,
@@ -54,24 +55,70 @@ describe("último ingreso", () => {
     expect(cuandoFue("2026-11-20T15:00:00Z", AHORA)).toBe("20 nov");
   });
 
-  it("sin ingreso: el código de la hoja vigente o una raya", () => {
+  it("sin ingreso: cómo va la entrega de su código, o una raya", () => {
+    const sinIngreso = {
+      ultimoIngreso: null,
+      estado: "falta_pin" as const,
+      codigo: { tipo: "alta" as const, venceEn: "2026-12-17T05:00:00Z" },
+      vencioEn: null,
+    };
+    expect(textoUltimoIngreso({ ...sinIngreso, envio: null }, AHORA)).toBe(
+      "Falta entregar su código",
+    );
+    expect(
+      textoUltimoIngreso(
+        {
+          ...sinIngreso,
+          envio: { canal: "telegram", estado: "entregado", en: "2026-12-10T16:42:00Z" },
+        },
+        AHORA,
+      ),
+    ).toBe("Entregado por Telegram ·\u00a010:42");
+    expect(
+      textoUltimoIngreso(
+        {
+          ...sinIngreso,
+          envio: { canal: "telegram", estado: "pendiente", en: "2026-12-09T16:42:00Z" },
+        },
+        AHORA,
+      ),
+    ).toBe("Enviado por Telegram ·\u00a09 dic");
+    expect(
+      textoUltimoIngreso(
+        {
+          ...sinIngreso,
+          envio: { canal: "telegram", estado: "sin_telegram", en: "2026-12-10T16:42:00Z" },
+        },
+        AHORA,
+      ),
+    ).toBe("Falta entregar su código");
+    expect(
+      textoUltimoIngreso(
+        {
+          ...sinIngreso,
+          envio: { canal: "compartido", estado: "compartido", en: "2026-12-10T16:45:00Z" },
+        },
+        AHORA,
+      ),
+    ).toBe("Lo compartiste tú ·\u00a010:45");
+    expect(
+      textoUltimoIngreso(
+        { ultimoIngreso: null, estado: "falta_pin", codigo: null, vencioEn: null, envio: null },
+        AHORA,
+      ),
+    ).toBe("—");
     expect(
       textoUltimoIngreso(
         {
           ultimoIngreso: null,
-          estado: "falta_pin",
-          codigo: { tipo: "alta", venceEn: "2026-12-17T05:00:00Z" },
+          estado: "codigo_anulado",
+          codigo: null,
           vencioEn: null,
+          envio: null,
         },
         AHORA,
       ),
-    ).toBe("Código hasta el 16 dic");
-    expect(
-      textoUltimoIngreso(
-        { ultimoIngreso: null, estado: "falta_pin", codigo: null, vencioEn: null },
-        AHORA,
-      ),
-    ).toBe("—");
+    ).toBe("Mándale otro código");
   });
 
   it("código vencido: «Venció el 5 dic» (maqueta J)", () => {
@@ -82,6 +129,7 @@ describe("último ingreso", () => {
           estado: "codigo_vencido",
           codigo: null,
           vencioEn: "2026-12-06T03:00:00Z",
+          envio: null,
         },
         AHORA,
       ),
@@ -92,11 +140,13 @@ describe("último ingreso", () => {
 describe("acciones del «⋯»", () => {
   it("por estado, como la maqueta", () => {
     const base = { codigo: null, equipos: 0, grupo: "residente" as const };
-    expect(accionesDe({ ...base, estado: "falta_pin" })).toEqual(["reimprimir"]);
-    expect(accionesDe({ ...base, estado: "codigo_vencido" })).toEqual(["codigo_nuevo"]);
-    expect(accionesDe({ ...base, estado: "pin_apagado" })).toEqual(["codigo_pin"]);
+    expect(accionesDe({ ...base, estado: "falta_pin" })).toEqual(["codigo_alta", "telefono"]);
+    expect(accionesDe({ ...base, estado: "codigo_vencido" })).toEqual(["codigo_alta", "telefono"]);
+    expect(accionesDe({ ...base, estado: "codigo_anulado" })).toEqual(["codigo_alta", "telefono"]);
+    expect(accionesDe({ ...base, estado: "pin_apagado" })).toEqual(["codigo_pin", "telefono"]);
     expect(accionesDe({ ...base, estado: "activo", equipos: 2 })).toEqual([
       "codigo_pin",
+      "telefono",
       "cerrar_equipos",
       "ver_equipos",
     ]);
@@ -106,7 +156,18 @@ describe("acciones del «⋯»", () => {
         estado: "termina_rotacion",
         codigo: { tipo: "pin", venceEn: "2026-12-10T17:00:00Z" },
       }),
-    ).toEqual(["codigo_pin", "fecha_fin", "cerrar_equipos", "anular_codigo"]);
+    ).toEqual(["codigo_pin", "telefono", "fecha_fin", "cerrar_equipos", "anular_codigo"]);
+  });
+
+  it("el teléfono, tapado en el menú", () => {
+    expect(etiquetaAccion("telefono", { telefonoTapado: "···· 0134" })).toBe("Teléfono: ···· 0134");
+    expect(etiquetaAccion("telefono", { telefonoTapado: null })).toBe("Agregar teléfono");
+    expect(etiquetaAccion("codigo_alta", { telefonoTapado: null })).toBe(
+      "Mandar otro código de alta",
+    );
+    expect(textoEstado({ estado: "codigo_anulado", fin: null }).texto).toBe(
+      "Código anulado: mándale otro",
+    );
   });
 
   it("la colegiada solo se lista", () => {
@@ -142,5 +203,8 @@ describe("Agregar personas", () => {
 
   it("nombre corto de tres palabras", () => {
     expect(nombreTres("Dr. Kevin Borrador Lima")).toBe("Dr. Kevin Borrador");
+    expect(nombreTres("Dra. María de los Ángeles Fernández de Córdoba Villaseñor")).toBe(
+      "Dra. María de los Ángeles",
+    );
   });
 });

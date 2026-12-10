@@ -88,6 +88,7 @@ export const ESTADOS_COLEGIADA = {
   activo: { texto: "Activo", tono: "verde" },
   falta_pin: { texto: "Falta crear PIN", tono: "naranja" },
   codigo_vencido: { texto: "Código vencido", tono: "rojo" },
+  codigo_anulado: { texto: "Código anulado: mándale otro", tono: "rojo" },
   pin_apagado: { texto: "PIN apagado", tono: "rojo" },
   baja: { texto: "Dado de baja", tono: "gris" },
 } as const;
