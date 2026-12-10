@@ -45,7 +45,9 @@ Formulario corto, lista de ajustes:
 - Material de osteosíntesis: sí/no y cuál. Sangre: paquetes y tipo.
 - Incapacidad: sí/no; tipo (riesgo de trabajo · enfermedad general); fecha de inicio. **«Prolongada»
   la calcula la app**: más de 100 días desde el inicio, sea riesgo de trabajo o enfermedad general;
-  el médico no la marca. El tipo se conserva («Prolongada · riesgo de trabajo · 132 días»).
+  el médico no la marca. En compacto se ve como una píldora **«RT»** o **«EG»**, cada una con su
+  color; al pasar de 100 días la misma píldora se pone **roja**. No se escribe «prolongada»; los
+  días se ven en el detalle.
 - Prioridad: prioritario o puede esperar. Ruta: ambulatoria o con ingreso.
 - **Protocolo**: tres puntos, cada uno con palomita y **su fecha**: laboratorios, valoración
   preoperatoria (apto) y valoración preanestésica (apto). Queda registrado que el médico lo declaró.

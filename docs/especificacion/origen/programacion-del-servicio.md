@@ -109,3 +109,7 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
 - [No se habló] Dónde se ven en el tablero del servicio las cirugías propias que quedaron en una
   sala colegiada.
 - [Ángel] Cirugías propias en sala colegiada: «que se vean en ese renglón aparte» (10-dic).
+- [Ángel] Incapacidad en las tarjetas (10-dic): «no es necesario que me pongas en las cards
+  prolongada. Solamente que sea RT o enfermedad general, asigna un color a RT y asigna un color a
+  enfermedad general. Si están prolongadas, ese color por default cambiará a rojo y será RT rojo y
+  ya yo sabré que es una prolongada, igual con enfermedad general.»
