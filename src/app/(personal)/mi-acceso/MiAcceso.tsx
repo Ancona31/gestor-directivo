@@ -374,6 +374,7 @@ export function MiAcceso({
             <FilaLista
               icono="candado"
               colorIcono="azul"
+              chevron={false}
               titulo={<span className="text-acento">Bloquear ahora</span>}
               onClick={() =>
                 iniciar(async () => {
@@ -397,6 +398,18 @@ export function MiAcceso({
         </div>
       );
   }
+
+  // Empujadas encima de la lista (maqueta H1): solo «‹ Mi acceso» arriba, sin el título grande.
+  if (vista.v !== "base")
+    return (
+      <div
+        key={vista.v}
+        className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-6 ${animacion}`}
+        data-vista={vista.v}
+      >
+        {contenido}
+      </div>
+    );
 
   return (
     <Pantalla titulo="Mi acceso" volver={{ href: "/hoy", etiqueta: "Resumen" }}>

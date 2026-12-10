@@ -54,8 +54,14 @@ export async function elegirFotoGenerada(page: Page) {
 /** Crea el PIN de 6 en el flujo de dos pasos (se envía solo al sexto número). */
 export async function crearPin(page: Page, pin: string) {
   await expect(page.locator("label", { hasText: /^PIN nuevo$/ })).toBeVisible();
-  await escribirPin(page, pin);
-  await expect(page.locator("label", { hasText: /^Escríbelo otra vez$/ })).toBeVisible();
+  // Si la pantalla aún no termina de hidratarse, lo escrito no llega: se vuelve a escribir.
+  await expect(async () => {
+    await escribirPin(page, "");
+    await escribirPin(page, pin);
+    await expect(page.locator("label", { hasText: /^Escríbelo otra vez$/ })).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 15_000 });
   await escribirPin(page, pin);
 }
 

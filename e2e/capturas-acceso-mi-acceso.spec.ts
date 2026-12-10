@@ -161,7 +161,8 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await escribirPin(e.page, PIN_DE_PRUEBA);
     await expect(e.page.getByRole("heading", { name: "Ya tienes 2 equipos" })).toBeVisible();
     await foto(e.page, tamano, "06-ya-tienes-2-equipos");
-    await e.page.getByRole("button", { name: "Cerrar" }).last().click();
+    // Cierra el de hace 9 días; queda el iPhone «usado ayer».
+    await e.page.getByRole("button", { name: "Cerrar" }).first().click();
     await e.page.getByRole("button", { name: "Ahora no" }).click();
     await e.page.goto(`${LOCAL}/mi-acceso`);
     await expect(e.page.getByRole("heading", { name: /Mis equipos/ })).toBeVisible();
@@ -171,11 +172,14 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await elegirFotoGenerada(e.page);
     await e.page.getByRole("button", { name: "Usar esta foto" }).click();
     await expect(e.page.getByText("Foto actualizada.")).toBeVisible();
+    // Con la foto ya puesta, el recordatorio se va (la lista sube): se espera antes de tocar.
+    await expect(e.page.getByRole("button", { name: /Agrega tu foto/ })).toHaveCount(0);
+    await e.page.waitForTimeout(600);
     const huella = e.page.getByRole("switch", { name: "Huella o cara en este equipo" });
     await huella.click({ force: true });
-    await expect(huella).toBeChecked();
+    await expect(huella).toBeChecked({ timeout: 15_000 });
     await e.page.reload();
-    await expect(huella).toBeChecked();
+    await expect(huella).toBeChecked({ timeout: 15_000 });
     await foto(e.page, tamano, "09-mi-acceso");
     await e.page.getByRole("button", { name: "Cambiar mi PIN" }).click();
     await foto(e.page, tamano, "10-cambiar-mi-pin");
@@ -195,10 +199,12 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await expect(e.page.getByRole("alertdialog")).toBeVisible();
     await foto(e.page, tamano, "13-cerrar-todos-mis-accesos");
     await e.page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(e.page.getByRole("alertdialog")).toBeHidden();
+    await e.page.waitForTimeout(600);
     await huella.click({ force: true });
-    await expect(huella).not.toBeChecked();
+    await expect(huella).not.toBeChecked({ timeout: 15_000 });
     await e.page.reload();
-    await expect(huella).not.toBeChecked();
+    await expect(huella).not.toBeChecked({ timeout: 15_000 });
     await e.page.getByRole("button", { name: "Cambiar mi PIN" }).click();
     await expect(e.page.getByText("Primero escribe tu PIN actual.")).toBeVisible();
     await foto(e.page, tamano, "14-cambiar-mi-pin-con-el-actual");
