@@ -136,8 +136,30 @@ Formulario corto, lista de ajustes:
 - Estados «sin pedir» y «no hay» no existen en la programación: una cirugía que requiere material y
   no lo tiene al menos solicitado **no se programa por el camino normal**; el paciente aparece en
   «Detenidos» con «Falta pedir el material» y acceso a pedirlo. La urgencia conserva su camino.
-- De «Solicitado» a «Confirmado»: lo marca el jefe o su suplente con un toque en el detalle, y se
-  marca solo cuando almacén cumple su compromiso en la colegiada.
+- **Dos opciones de material** por cirugía: la principal y una alternativa («DHS» y, si no hay,
+  «PFN»). La alternativa es opcional pero se sugiere siempre.
+- De «Solicitado» a «Confirmado»: lo marca el jefe o su suplente con un toque en el detalle; se marca
+  solo cuando almacén cumple su compromiso en la colegiada; y se marca solo cuando **el proveedor
+  confirma existencias** en su página («Confirmado por el proveedor · 12 dic 10:40», y si confirmó
+  la alternativa, «Confirmado · opción 2: PFN»).
+- Si el proveedor no tiene ninguna de las dos: la cirugía sigue programada y el material se marca en
+  rojo «Sin existencia» con lo que falta; le llega aviso al jefe, que decide.
+- Si la cirugía cambia de fecha después de confirmada, el material regresa a «Solicitado» y el
+  proveedor reconfirma.
+
+### Página del proveedor
+
+- Entra con nombre y PIN, en un grupo propio «Proveedores» (módulo de Acceso). Solo ve su página.
+- Dos secciones:
+  - **Con fecha**: cirugías programadas con material solicitado. Vista por **día** y por **semana**.
+    De cada una: nombre, NSS y agregado, diagnóstico, día y turno, y el material pedido (opción 1 y
+    opción 2) con clave, descripción y cantidad. Marca clave por clave «sí hay» y cierra con
+    «Confirmar».
+  - **En espera** (informativa): pacientes con material pedido y aún sin fecha, con el aviso «Pueden
+    cambiar». No se puede marcar nada.
+- **Concentrado de material**: todas las claves pedidas en un periodo, sumadas (clave, descripción,
+  cantidad total y para qué cirugías), imprimible.
+- No ve nada más del paciente ni de la app.
 - La pantalla de Piso donde se pide el material es de la sesión de Piso: el cambio a plantillas y
   catálogo se coordina con ella.
 

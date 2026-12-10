@@ -1,0 +1,39 @@
+# Página del proveedor de material de osteosíntesis
+
+Ángel lo dijo el 10 de diciembre de 2026 (y antes, el 27-nov: `quirurgico.md` §13). Nada está
+construido. Etiquetas: **[Ángel]** · **[Aceptada]** · **[Claude]** · **[Descartado]** · **[No se habló]**.
+
+- [Ángel] «Tenemos que hacer una página para el proveedor de osteosíntesis, donde él se pueda meter
+  y vea una vista de la cirugía que se va a programar, pero solamente con los datos que él ocupa:
+  nombre, afiliación, diagnóstico, día que se va a operar y el material que se solicitó. Y él tiene
+  que confirmar si tiene existencias o no para el día de la cirugía.»
+- [Ángel] «Cuando el proveedor lo confirmara, pasara de solicitado a confirmado el estado del
+  material. Evidentemente eso puede fallar. ¿Qué tal si el proveedor dice que sí hay y a la mera
+  hora no lo lleva? Se va a suspender por falta, pero que nosotros tengamos ese cambio de estado ya
+  nos va a avisar de que el proveedor ya confirmó la disponibilidad.»
+- [Ángel] Entrada: dudó entre enlace por solicitud por correo («ya no quiero agregar fricciones a los
+  proveedores, porque probablemente no la van a usar») y decidió: «vamos a dejarlo con nombre y con
+  PIN, con un grupo nuevo que sea proveedores, ni modo. Es lo más seguro y lo más rápido.»
+  [Descartado] el enlace por solicitud.
+- [Ángel] Confirmar: «va a ir clave por clave y puede ir marcando con checkbox y después ya
+  confirmar, para cerrar».
+- [Ángel] Vistas: «el proveedor debe tener igual la vista por día y por semana. También debe tener un
+  concentrado de todo el material que se está pidiendo».
+- [Ángel] Dos opciones de material: «colocamos en las recomendaciones del material 2 opciones… en
+  dado caso que no haya una, otra. No hay DHS, entonces un PFN. Se solicita una placa anatómica o una
+  placa LCP para diáfisis de húmero y no hubo, entonces placa DCP. Siempre pido 2.»
+- [Ángel] Sin existencia: «es raro… pero en dado caso que diga que no va a tener ningún sistema, que
+  ponga ahí que no hay, que la cirugía siga programada pero que hay falta de material».
+- [Ángel] Desde cuándo lo ve: «desde que se pide el material, aunque se me hace muy pronto… que haya
+  una parte en la página del proveedor que diga que son pacientes que están a la espera, que se
+  pueden presentar cambios en la solicitud del material, solamente informativa… el sistema no va a
+  dejar que le marque checkbox… es para que sepa cuáles son las próximas cirugías a programar.
+  Cuando se programe una cirugía, ahí sí debe de pasar a cirugías ya con fecha probable.»
+- [Aceptada] Queda registrado quién confirmó y cuándo; el tablero del jefe lo muestra al instante.
+- [Aceptada] Si la cirugía cambia de fecha después de confirmada, el material regresa a «Solicitado»
+  y al proveedor le sale para reconfirmar.
+- [Claude] El proveedor confirma por opción: si tiene completa la opción 1, queda «Confirmado»; si
+  no, puede confirmar la opción 2 («Confirmado · opción 2: PFN»); si ninguna, «Sin existencia» con
+  lo que falta, y aviso al jefe.
+- [No se habló] Varios proveedores: cómo se decide a cuál va cada solicitud (por contrato, por tipo
+  de material o a mano).
