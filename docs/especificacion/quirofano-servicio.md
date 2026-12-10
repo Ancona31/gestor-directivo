@@ -136,32 +136,46 @@ Formulario corto, lista de ajustes:
 - Estados «sin pedir» y «no hay» no existen en la programación: una cirugía que requiere material y
   no lo tiene al menos solicitado **no se programa por el camino normal**; el paciente aparece en
   «Detenidos» con «Falta pedir el material» y acceso a pedirlo. La urgencia conserva su camino.
-- **Dos opciones de material** por cirugía: la principal y una alternativa («DHS» y, si no hay,
-  «PFN»). La alternativa es opcional pero se sugiere siempre.
-- De «Solicitado» a «Confirmado»: lo marca el jefe o su suplente con un toque en el detalle; se marca
-  solo cuando almacén cumple su compromiso en la colegiada; y se marca solo cuando **el proveedor
-  confirma existencias** en su página («Confirmado por el proveedor · 12 dic 10:40», y si confirmó
-  la alternativa, «Confirmado · opción 2: PFN»).
-- Si el proveedor no tiene ninguna de las dos: la cirugía sigue programada y el material se marca en
-  rojo «Sin existencia» con lo que falta; le llega aviso al jefe, que decide.
+- **Hasta tres opciones de material** por cirugía (la primera obligatoria). Cada opción es una
+  **plantilla**: un sistema completo con sus claves y cantidades y **el proveedor que lo trae**. El
+  proveedor va ligado a la plantilla, no a la solicitud; nadie elige proveedor al pedir.
+- Todos los proveedores confirman desde el principio su opción. El material queda «Confirmado» en
+  cuanto esté confirmada la opción 1, o la siguiente en orden si la 1 no hay («Confirmado · opción
+  2: DCS»). «Sin existencia», en rojo y con lo que falta, solo si ninguna quedó confirmada: la
+  cirugía sigue programada y le llega aviso al jefe, que decide.
+- También pasa a «Confirmado» cuando lo marca el jefe o su suplente, o cuando almacén cumple su
+  compromiso en la colegiada. Queda registrado quién y cuándo.
 - Si la cirugía cambia de fecha después de confirmada, el material regresa a «Solicitado» y el
   proveedor reconfirma.
+- **Todo lo de material lo construye Quirófano** (catálogo, plantillas, proveedores, panel de
+  solicitud y página del proveedor); Piso cambiará su vale de texto libre por el panel nuevo.
+
+### Configuración de material (jefatura)
+
+Proveedores · catálogo de claves · plantillas por sistema (nombre, proveedor, claves y cantidades),
+con «Crear plantilla» y «Duplicar y ajustar».
+
+### Panel de solicitud de material (el mismo en Piso y en consulta externa)
+
+Opción 1, opción 2 y opción 3: en cada una se elige una plantilla y llega con claves, cantidades y
+proveedor; se ajustan cantidades, se agrega una clave suelta, y se puede «Guardar como plantilla».
+Al final se imprime el vale y el estado pasa a «Solicitado».
 
 ### Página del proveedor
 
-- Entra con nombre y PIN, en un grupo propio «Proveedores» (módulo de Acceso). Solo ve su página.
-- Dos secciones:
-  - **Con fecha**: cirugías programadas con material solicitado. Vista por **día** y por **semana**.
-    De cada una: nombre, NSS y agregado, diagnóstico, día y turno, y el material pedido (opción 1 y
-    opción 2) con clave, descripción y cantidad. Marca clave por clave «sí hay» y cierra con
-    «Confirmar».
-  - **En espera** (informativa): pacientes con material pedido y aún sin fecha, con el aviso «Pueden
-    cambiar». No se puede marcar nada.
-- **Concentrado de material**: todas las claves pedidas en un periodo, sumadas (clave, descripción,
-  cantidad total y para qué cirugías), imprimible.
-- No ve nada más del paciente ni de la app.
-- La pantalla de Piso donde se pide el material es de la sesión de Piso: el cambio a plantillas y
-  catálogo se coordina con ella.
+- Entra con nombre y PIN, en un grupo propio «Proveedores» (módulo de Acceso). Solo ve su página y
+  solo las opciones que son suyas.
+- **Mínima fricción**: confirmar es solo tocar; nada que escribir. La nota es opcional.
+- **Lo que ve al entrar: solo cirugías con fecha, hasta un mes hacia adelante**, por día y por
+  semana. De cada una: nombre, NSS y agregado, diagnóstico, día y turno, médico que opera y sus
+  opciones de material con clave, descripción y cantidad. Marca clave por clave («Tengo todo» las
+  marca todas) y cierra con «Confirmar». Puede cambiar su respuesta hasta el día anterior.
+- **Sin fecha: escondido y solo informativo.** Un acceso discreto, «Próximos por programar», muestra
+  en solo lectura lo pedido que aún no tiene fecha, diciendo exactamente qué es cada uno: «Paciente
+  hospitalizado, esperando cirugía. Todavía no está programado. Solo informativo.» o «Paciente de
+  consulta externa. Todavía no está programado. Solo informativo.» No se puede marcar nada.
+- Lo programado a más de un mes no aparece ni se le avisa hasta que entra en ese mes.
+- **Concentrado de material**: las claves pedidas con fecha, sumadas, imprimible.
 
 ## 7. Pendiente de otras tandas
 

@@ -61,3 +61,19 @@ construido. Etiquetas: **[Ángel]** · **[Aceptada]** · **[Claude]** · **[Desc
   plantilla de DHS y ya trae precargado todo lo que trae el DHS junto con su proveedor; opción 2,
   plantilla de DCS… y como tercera opción, un clavo PFN… La plantilla viene junto con el material
   que se ocupa para hacer la cirugía y el proveedor que lo trae.»
+- [Aceptada] (10-dic) Todos los proveedores confirman desde el principio su opción.
+- [Ángel] Sin fecha, solo informativo y muy específico: «cuando se hace la solicitud de material y el
+  paciente no está programado, solamente van a poder ver solo lectura… tienes que ser muy específico
+  ahí, que diga: este paciente está ingresado en piso esperando cirugía, todavía no está programado,
+  es únicamente para fines informativos. O cuando se manden de la consulta externa, también con
+  fines informativos, nada más.»
+- [Ángel] Qué ve al entrar: «al proveedor únicamente cuando se meta a su página le debe de salir lo
+  que ya está programado, lo que ya tiene fecha. Si él desea meterse a ver qué es lo que pueden
+  programarle, adelante… puede estar escondido ahí de manera discreta, próximos pacientes para
+  programar.»
+- [Ángel] Un mes: «hasta con un mes de antelación. No tiene sentido que le lleguen las notificaciones
+  de cirugías de 3, 4 meses; lo máximo un mes de antelación, hablando por la consulta externa.»
+- [Ángel] Fricción: «tenemos que quitar lo mínimo de fricción al proveedor, porque si hay mucha
+  fricción en su cuenta, no lo va a usar. Literal, solamente tiene que clicar, él no tiene que
+  escribir nada, solamente tiene que confirmarlo. Puede haber alguna sección de notas… pero tiene
+  que ser lo mínimo de fricción.»
