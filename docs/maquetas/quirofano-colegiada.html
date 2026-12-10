@@ -1,7 +1,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Quirófano · Modo colegiado</title>
-<meta name="claude:search" content="Maqueta navegable del modo colegiado de un quirófano de hospital: calendario de semana y día con salas por turno, arrastrar y soltar, alta de cirugías con buscador de diagnósticos CIE-10 y procedimientos CIE-9 y con paquetes y tipo de sangre, panel del moderador, acta imprimible, configuración de salas y turnos con una lista de salas y un editor donde cada sala se marca fija de un servicio o abierta a varios, y un enlace público de solo lectura con botones para copiar cada dato. Se parece a una agenda de quirófanos o a un programa quirúrgico semanal. Todos los datos son ficticios.">
+<meta name="claude:search" content="Maqueta navegable del modo colegiado de un quirófano de hospital: calendario de semana y día con salas por turno, arrastrar y soltar, alta de cirugías con buscadores CIE-10 y CIE-9 y sangre, panel del moderador y acta imprimible. Su configuración tiene salas y turnos, un panel de personas con lista y editor, y servicios del hospital como casillas compactas que se marcan la primera vez. Incluye un enlace público de solo lectura. Parece una agenda de quirófanos o un programa quirúrgico semanal. Datos ficticios.">
 <meta name="description" content="Maqueta navegable del modo colegiado de Quirófano de Argus. Datos ficticios.">
 <style>
 /* VOICE  trabajo institucional, sobrio, tipo Apple (skill apple-design del repo)
@@ -774,6 +774,162 @@ button.sa-cell:not([disabled]):active{transform:scale(.97)}
 @media (max-width:760px){.ph h1{font-size:26px}.pcnt{margin-left:0;width:100%}}
 @media (max-width:980px){.ag,.mod{grid-template-columns:minmax(0,1fr)}.side-p{position:static}}
 @media (max-width:760px){.vh h1{font-size:26px}}
+
+/* Configuración › Personas: lista angosta y editor ancho (Opción A) */
+.pe-sum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:11px 14px;border-radius:16px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);margin:0 0 14px}
+.pe-sum .tx{flex:1 1 420px;min-width:0;font-size:15px;line-height:21px}
+.pe-sum .tx b{font-weight:700;font-variant-numeric:tabular-nums}
+.pe-sum .sp{color:var(--label4)}
+.pe-sum .acts{display:flex;flex-wrap:wrap;gap:8px}
+.pe-lnk{color:var(--orange-text);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:currentColor}
+.warn-t{color:var(--orange-text);font-weight:600}
+.pe{display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px;align-items:start;padding-bottom:40px}
+.pe-ls{position:sticky;top:calc(var(--mbh,0px) + 12px);max-height:calc(100vh - var(--mbh,0px) - 24px);display:flex;flex-direction:column;background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);overflow:hidden}
+.pe-hd{padding:8px 8px 6px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 -.5px 0 var(--sep)}
+.pe-srch{position:relative}
+.pe-srch .ic{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--label3);width:16px;height:16px}
+.pe-srch input{width:100%;min-height:36px;border:0;border-radius:10px;padding:0 10px 0 32px;background:var(--fill3);font-size:15px;color:var(--label)}
+.pe-srch input:focus{outline:2px solid var(--focus)}
+.pe-flt{display:flex;gap:6px}
+.pe-flt .sel{flex:1 1 0;min-width:0;width:0}
+.pe-lh{display:flex;justify-content:space-between;padding:6px 10px 4px;font-size:12.5px;font-weight:600;color:var(--label2)}
+.pe-sc{overflow-y:auto;overscroll-behavior:contain;padding:2px 6px 4px;flex:1 1 auto;min-height:120px}
+.pe-ft{padding:4px 6px 2px;box-shadow:inset 0 .5px 0 var(--sep);display:flex;flex-direction:column}
+.pe-it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;padding:8px 10px;border-radius:10px;text-align:left}
+.pe-it+.pe-it{margin-top:1px}
+.pe-it:hover{background:var(--fill4)}
+.pe-it:active{background:var(--press)}
+.pe-it[aria-current="true"]{background:var(--sel-bg)}
+.pe-it .n{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pe-it .r{display:flex;align-items:center;gap:7px}
+.pe-it .s{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--label2);overflow:hidden;white-space:nowrap;min-width:0}
+.pe-it .s .t{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pe-it .chev{display:none}
+.pe-mtag{font-size:11.5px;font-weight:700;color:var(--purple-text);flex:none;margin-left:auto}
+.pe-addl{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border-radius:10px;color:var(--acc);font-weight:600;font-size:15px}
+.pe-addl:hover{background:var(--fill4)}
+.pe-addl[disabled]{opacity:.4}
+.pe-dot{width:9px;height:9px;border-radius:9px;flex:none;display:inline-block}
+.pe-dot.ok{background:var(--green)}.pe-dot.pend{background:var(--orange)}.pe-dot.cta{background:var(--acc)}
+.pe-chs{display:inline-flex;gap:3px;align-items:center;flex:none}
+.pe-chs .ic{width:15px;height:15px}
+.pe-chs .on{color:var(--acc)}.pe-chs .off{color:var(--label4)}.pe-chs .warn{color:var(--orange)}
+.pe-empty{padding:18px 12px;font-size:14px;color:var(--label2);text-align:center}
+.pe-ed{min-width:0}
+.pe-ed .gt,.pe-ed .gf{margin-left:4px}
+.pe-edh{display:flex;align-items:center;gap:12px;background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);padding:14px 16px}
+.pe-edh .av{width:44px;height:44px;border-radius:99px;display:grid;place-items:center;font-size:15px;font-weight:700;color:var(--on-sc);background:var(--sc);flex:none}
+.pe-edh h2{margin:0;font-size:22px;line-height:1.15;font-weight:700;letter-spacing:-.028em;overflow-wrap:anywhere}
+.pe-edh p{margin:3px 0 0;font-size:13px;color:var(--label2);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.chip.purple{background:color-mix(in srgb,var(--purple) 14%,transparent);color:var(--purple-text)}
+.pe-seg{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:var(--fill3);flex:none;max-width:100%}
+.pe-seg button{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 14px;border-radius:8px;font-size:14px;font-weight:600;color:var(--label2);white-space:nowrap;transition:transform .12s,background-color .15s}
+.pe-seg button[aria-checked="true"]{background:var(--acc-solid);color:#fff;box-shadow:0 1px 3px var(--sh-1)}
+.pe-seg button[disabled]{opacity:.45;cursor:default}
+.pe-seg button[aria-checked="true"][disabled]{opacity:.7}
+.pe-seg button:active{transform:scale(.96)}
+.pe-ch .k{display:flex;align-items:center;gap:8px}
+.pe-ed .set input.f,.pe-ed .set select.f{width:340px}
+.pe-ch .k .ic{color:var(--label2)}
+.set input.f.miss{box-shadow:inset 0 0 0 1.5px var(--orange)}
+.pe-code{font-size:22px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--acc)}
+.pe-quit{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:18px 0 4px}
+.pe-quit .gf{margin:0;flex:1 1 240px}
+.pe-ta{display:block;width:calc(100% - 16px);margin:0 8px;min-height:140px;border:0;border-radius:12px;padding:10px 12px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);font-size:15px;line-height:21px;resize:vertical;color:var(--label)}
+.pe-ta:focus{outline:2px solid var(--focus)}
+.pe-pv{font-size:14px}
+.pe-bad{color:var(--red-text);font-size:12.5px;font-weight:600}
+.modal .sh-b>.grp,.modal .sh-b>.pe-hoja{margin-left:8px;margin-right:8px}
+.pe-hoja{background:#fff;color:#111;border-radius:12px;padding:16px;margin:8px 8px 12px;box-shadow:0 0 0 .5px var(--line)}
+.pe-hoja h3{margin:0 0 2px;font-size:17px}
+.pe-hoja p{margin:0 0 10px;font-size:12.5px;color:#444}
+.pe-hoja table{width:100%;border-collapse:collapse;font-size:13.5px}
+.pe-hoja td{padding:8px 4px;border-top:1px dashed #bbb;vertical-align:top}
+.pe-hoja td.cd{font-size:18px;font-weight:700;letter-spacing:.06em;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Configuración › Servicios: casillas compactas en dos grupos */
+.sg{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start;padding-bottom:40px}
+.sg-main{min-width:0}
+.sg-g+.sg-g{margin-top:18px}
+.sg-gh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0 4px 8px}
+.sg-gh h3{margin:0;font-size:17px;line-height:22px;font-weight:700;letter-spacing:-.02em}
+.sg-gh span{font-size:13px;color:var(--label2)}
+.sg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:8px}
+.sg-t{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:3px 8px;min-height:56px;padding:8px 10px;border-radius:12px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);text-align:left;font-size:14px;line-height:17px;font-weight:600;color:var(--label);transition:transform .12s,background-color .15s,box-shadow .15s}
+.sg-t:active{transform:scale(.97)}
+.sg-t:hover{background:color-mix(in srgb,var(--cell) 92%,var(--label))}
+.sg-t .ab{min-width:44px;justify-content:center;justify-self:start}
+.sg-t .nm{grid-column:1/-1;min-width:0;hyphens:auto;overflow-wrap:break-word}
+.sg-t .nm small{display:block;font-size:12px;font-weight:500;color:var(--label2);margin-top:1px}
+.sg-t.pick .sg-ck{grid-row:1/3}
+.sg-t.pick .nm{grid-column:2}
+.sg-ck{width:22px;height:22px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--label4);display:grid;place-items:center;flex:none;color:#fff}
+.sg-t[aria-checked="true"] .sg-ck{background:var(--acc-solid);box-shadow:none}
+.sg-t.lock .sg-ck{background:var(--label3)}
+.sg-t.off{background:transparent;box-shadow:inset 0 0 0 1px var(--dash);color:var(--label2);font-weight:500}
+.sg-t.off .ab{background:transparent;color:var(--label2);box-shadow:inset 0 0 0 1px var(--dash)}
+.sg-t.sel{background:var(--sel-bg);box-shadow:0 0 0 2px var(--acc-solid)}
+.sg-addt{display:flex;justify-content:center;gap:6px;color:var(--acc);background:transparent;box-shadow:inset 0 0 0 1.5px var(--dash)}
+.sg-addt:hover{background:var(--fill4)}
+.sg-addt[disabled]{opacity:.4}
+.sg-form{grid-column:span 2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--cell);box-shadow:0 0 0 2px var(--acc-solid)}
+.sg-form .f{min-height:36px;border:0;border-radius:9px;background:var(--fill4);padding:0 10px;font-size:15px;font-weight:500;color:var(--label);flex:1 1 150px;min-width:0}
+.sg-form .f:focus{outline:2px solid var(--focus)}
+.sg-abi{text-transform:uppercase;font-weight:700!important;letter-spacing:.04em}
+.sg-form .sg-abi{flex:0 0 72px;text-align:center}
+.sg-form .f.bad{box-shadow:inset 0 0 0 2px var(--red)}
+.sg-fa{display:flex;gap:4px;margin-left:auto}
+.sg-ferr{flex-basis:100%;font-size:12.5px;line-height:16px;color:var(--red-text);font-weight:500}
+.sg-ferr.ok{color:var(--label2)}
+.sg-disp{margin-top:20px}
+.sg-disp summary{cursor:pointer;font-size:15px;font-weight:600;color:var(--label2);padding:8px 4px;list-style:none;display:flex;gap:8px;align-items:center;border-radius:10px}
+.sg-disp summary::-webkit-details-marker{display:none}
+.sg-disp summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .2s;margin:0 2px}
+.sg-disp[open] summary::before{transform:rotate(45deg)}
+.sg-disp .sg-grid{margin-top:4px}
+.sg-ed{position:sticky;top:calc(var(--mbh,0px) + 12px);max-height:calc(100vh - var(--mbh,0px) - 24px);overflow-y:auto;overscroll-behavior:contain;padding:0 2px 12px}
+.sg-ed .gt,.sg-ed .gf,.modal .sg-edh~.gt,.modal .sg-edh~.gf{margin-left:4px}
+.sg-edh{display:flex;align-items:center;gap:12px;background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);padding:14px 16px}
+.sg-edh .ab{height:30px;min-width:58px;font-size:15px;justify-content:center;border-radius:8px}
+.sg-edh h2{margin:0;font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.025em;overflow-wrap:anywhere}
+.sg-edh p{margin:3px 0 0;font-size:13px;color:var(--label2)}
+.modal .sh-b>.sg-edh,.modal .sh-b>.grp,.modal .sh-b>.pe-quit,.modal .sh-b>.errt{margin-left:8px;margin-right:8px}
+.modal .sh-b>.sg-edh{margin-top:8px}
+.modal .sh-b>.pe-quit{margin-bottom:16px}
+.sg-pal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:12px 16px}
+.sg-sw{aspect-ratio:1;max-width:40px;width:100%;justify-self:center;border-radius:99px;background:var(--sc);display:grid;place-items:center;color:var(--on-sc);box-shadow:inset 0 0 0 .5px var(--line);transition:transform .12s}
+.sg-sw:active{transform:scale(.9)}
+.sg-sw .ic{opacity:0}
+.sg-sw[aria-checked="true"]{box-shadow:0 0 0 2px var(--cell),0 0 0 4px var(--sc)}
+.sg-sw[aria-checked="true"] .ic{opacity:1}
+.sg-first{padding:12px 0 0}
+.sg-fh small{display:block;font-size:13px;font-weight:600;color:var(--label2)}
+.sg-fh h1{margin:2px 0 0;font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.033em}
+.sg-fh p{margin:6px 0 16px;font-size:15px;color:var(--label2);max-width:70ch}
+.sg-bar{position:sticky;bottom:0;z-index:5;margin:18px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:12px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);box-shadow:0 -.5px 0 var(--sep)}
+.sg-bar span{margin-right:auto;font-size:15px;color:var(--label2)}
+.sg-bar b{color:var(--label);font-size:17px}
+.sg-bar .btn{min-width:140px}
+@media (max-width:760px){.sg-bar .btn{min-width:96px}.sg-bar span{font-size:14px}}
+@media (max-width:1100px){.sg{grid-template-columns:minmax(0,1fr) 320px}}
+@media (max-width:900px){.pe{grid-template-columns:270px minmax(0,1fr)}}
+@media (max-width:760px){
+  .pe{display:block}
+  .pe.lista .pe-ed,.pe.persona .pe-ls{display:none}
+  .pe-ls{position:static;max-height:none}
+  .pe-sc{overflow:visible}
+  .pe-it{grid-template-columns:minmax(0,1fr) auto 14px;padding:11px 10px}
+  .pe-it .chev{display:block;grid-row:1/span 2;grid-column:3;align-self:center;color:var(--label4);width:14px;height:14px}
+  .pe-ch .f{order:3;width:100%!important}
+  .pe-ed .set input.f,.pe-ed .set select.f{width:100%}
+  .sa-tabs button{font-size:14px;padding:0 6px}
+  .sg{display:block}
+  .sg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .sg-t{min-height:52px;padding:7px 8px;font-size:13.5px;line-height:16px;gap:3px 6px}
+  .sg-t .ab{min-width:40px}
+  .sg-fh h1{font-size:26px}
+  .sg-pal{gap:8px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 
@@ -798,6 +954,8 @@ const SP={
   cama:'<path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/>',
   subir:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>', doc:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
   copiar:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>', cl:'<path d="M15 6l-6 6 6 6"/>',
+  correo:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>', tg:'<path d="M21 4L3 11l6 2.5M21 4l-3 16-9-6.5M21 4L9 13.5V19l3.2-3.4"/>',
+  llave:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>', buscar:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', lista:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   enlace:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
 };
 const I=(n,c='')=>`<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -816,54 +974,79 @@ const nrm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 /* ───── Hospital y catálogo de servicios (todo ficticio) ───── */
 const UNIDAD='Hospital General de Zona · Unidad de ejemplo';
 const COLN=['Azul','Verde','Magenta','Naranja','Morado','Turquesa','Rojo','Café','Índigo','Oliva','Cielo','Ocre'];
-/* [abreviatura, nombre, programa (1) o solo asiste (0), nombre corto] */
-const SVL=[
-  ['ORT','Traumatología y Ortopedia',1,'Ortopedia'],['CG','Cirugía general',1],['GIN','Ginecología',1],['ANG','Angiología',1],
-  ['OFT','Oftalmología',1],['URO','Urología',1],['NCX','Neurocirugía',1],['ORL','Otorrinolaringología',1,'Otorrino'],['MAX','Maxilofacial',1],
-  ['CPR','Cirugía plástica',1],['CPED','Cirugía pediátrica',1],['ONC','Oncología quirúrgica',1],['CTX','Cardiotórax',1],
-  ['CPX','Coloproctología',1],['END','Endoscopia',1],
-  ['ANE','Anestesiología',0],['ENF','Enfermería',0],['ALM','Almacén',0],['BS','Banco de sangre',0],
-  ['QX','Jefatura de Quirófano',0],['CEYE','CEyE',0],['UTI','Terapia intensiva',0]
+/* Catálogo de fábrica: [abreviatura, nombre, opera (1) o solo asiste (0), nombre corto].
+   Viene todo marcado; el hospital desmarca lo que no tiene y agrega lo que falte (Configuración › Servicios) */
+const FAB=[
+  ['ORT','Traumatología y Ortopedia',1,'Ortopedia'],['CG','Cirugía general',1],['GIN','Ginecología y obstetricia',1,'Ginecología'],['URO','Urología',1],
+  ['OFT','Oftalmología',1],['ORL','Otorrinolaringología',1,'Otorrino'],['ANG','Angiología',1],['NCX','Neurocirugía',1],
+  ['CPR','Cirugía plástica',1],['CPED','Cirugía pediátrica',1],['MAX','Cirugía maxilofacial',1,'Maxilofacial'],['ONC','Oncología quirúrgica',1],
+  ['CPX','Coloproctología',1],['CTX','Cirugía cardiotorácica',1,'Cardiotórax'],['END','Endoscopia',1],
+  ['ANE','Anestesiología',0],['ENF','Enfermería quirúrgica',0],['CEYE','CEyE',0],['BS','Banco de sangre',0],['ALM','Almacén',0],['UTI','Terapia intensiva',0],
+  ['LAB','Laboratorio',0],['IMG','Imagenología',0],['TS','Trabajo social',0],['ADM','Admisión',0],['FAR','Farmacia',0],['CYB','Conservación y biomédica',0]
 ];
+/* SV guarda todo el catálogo (marcado o no) con una clave fija; la abreviatura (a) se puede editar.
+   on: marcado en este hospital · fab: viene de fábrica · own: dueño de la plataforma (no se quita) */
 let SV={};
-function armarSV(){SV={};let i=0;SVL.forEach(([a,n,p,c])=>{SV[a]={a,n,p,c:c||n,k:p?(i++%12)+1:0};});}
+function armarSV(){SV={};let i=0;FAB.forEach(([a,n,p,c])=>{SV[a]={key:a,a,n,p,c:c||n,k:p?(i++%12)+1:0,on:1,fab:1,own:a==='ORT'?1:0};});
+  /* Este hospital desmarcó Imagenología y Admisión, y agregó la Jefatura de Quirófano */
+  SV.IMG.on=0;SV.ADM.on=0;
+  SV.QX={key:'QX',a:'QX',n:'Jefatura de Quirófano',p:0,c:'Jefatura de Quirófano',k:0,on:1,fab:0,own:0};}
 armarSV();
 const sn=k=>SV[k]?SV[k].c:k;
-const progs=()=>Object.keys(SV).filter(k=>SV[k].p);
+const onK=()=>Object.keys(SV).filter(k=>SV[k].on);
+const progs=()=>onK().filter(k=>SV[k].p);
+const apoyos=()=>onK().filter(k=>!SV[k].p);
 
-const PER=[
-  {id:'chan',n:'Dr. Julio César Chan Medina',cg:'Jefe de Traumatología y Ortopedia',s:'ORT',mod:1,pres:1},
-  {id:'cauich',n:'Dr. Efraín Cauich Novelo',cg:'Jefe de Quirófano',s:'QX',mod:1,pres:1},
-  {id:'pool',n:'Dra. Leticia Pool Arceo',cg:'Jefa de Anestesiología',s:'ANE',mod:1,pres:1},
-  {id:'moo',n:'Dr. Iván Moo Castillo',cg:'Suplente de la jefatura de Ortopedia',s:'ORT',pres:0},
-  {id:'pech',n:'Dr. Gilberto Pech Baeza',cg:'Jefe de Cirugía general',s:'CG',pres:1},
-  {id:'euan',n:'Dra. Mariana Euán Solís',cg:'Encargada de programación de Ginecología',s:'GIN',pres:1},
-  {id:'cime',n:'Dr. Fausto Cimé Herrera',cg:'Jefe de Angiología',s:'ANG',pres:1},
-  {id:'tzuc',n:'Dra. Beatriz Tzuc Alpuche',cg:'Jefa de Oftalmología',s:'OFT',pres:1},
-  {id:'ku',n:'Dr. Raúl Kú Herrera',cg:'Jefe de Urología',s:'URO',pres:1},
-  {id:'interian',n:'Dr. Leonel Interián Vázquez',cg:'Jefe de Neurocirugía',s:'NCX',pres:0},
-  {id:'puc',n:'Dr. Andrés Puc Ojeda',cg:'Encargado de programación de Otorrino',s:'ORL',pres:1},
-  {id:'baas',n:'Dr. Emilio Baas Quintal',cg:'Encargado de programación de Maxilofacial',s:'MAX',pres:1},
-  {id:'dzib',n:'Dra. Silvia Dzib Ramírez',cg:'Jefa de Cirugía plástica',s:'CPR',pres:0},
-  {id:'chi',n:'Dra. Noemí Chi Arjona',cg:'Jefa de Cirugía pediátrica',s:'CPED',pres:1},
-  {id:'medina',n:'Dr. Teodoro Medina Cauich',cg:'Jefe de Oncología quirúrgica',s:'ONC',pres:1},
-  {id:'gongora',n:'Dr. Armando Góngora Pech',cg:'Jefe de Cardiotórax',s:'CTX',pres:1},
-  {id:'canul',n:'Dra. Irma Canul Escalante',cg:'Encargada de programación de Coloproctología',s:'CPX',pres:0},
-  {id:'ucan',n:'Dr. Wilbert Ucán May',cg:'Jefe de Endoscopia',s:'END',pres:1},
-  {id:'caamal',n:'Enf. Marisol Caamal Poot',cg:'Jefa de Enfermería quirúrgica',s:'ENF',pres:1},
-  {id:'tun',n:'Enf. Lorena Tun Chi',cg:'Jefa de CEyE',s:'CEYE',pres:1},
-  {id:'uc',n:'Rosa María Uc Tzab',cg:'Coordinadora de Almacén',s:'ALM',pres:1},
-  {id:'couoh',n:'QFB Damaris Couoh May',cg:'Responsable del Banco de sangre',s:'BS',pres:1},
-  {id:'balam',n:'Dr. Hernán Balam Sosa',cg:'Jefe de Terapia intensiva',s:'UTI',pres:1}
+/* Personas de la colegiada: UNA sola lista. De aquí salen Asistentes del panel del moderador, compromisos, acta y envío del enlace.
+   [id, nombre, cargo, servicio, papel (med programa · asi asiste), moderador, presente, envía por correo, envía por Telegram, acceso (ok ya entró · pend sin PIN), jefe o suplente del servicio dueño] */
+const SEEDP=[
+  ['chan','Dr. Julio César Chan Medina','Jefe de Traumatología y Ortopedia','ORT','med',1,1,1,1,'',1],
+  ['cauich','Dr. Efraín Cauich Novelo','Jefe de Quirófano','QX','asi',1,1,1,1,'',0],
+  ['pool','Dra. Leticia Pool Arceo','Jefa de Anestesiología','ANE','asi',1,1,0,1,'',0],
+  ['moo','Dr. Iván Moo Castillo','Suplente de la jefatura de Ortopedia','ORT','med',0,0,1,0,'',1],
+  ['may','Karina May Cocom','Secretaria de la jefatura de Ortopedia','ORT','asi',0,0,0,1,'ok',0],
+  ['pech','Dr. Gilberto Pech Baeza','Jefe de Cirugía general','CG','med',0,1,1,1,'ok',0],
+  ['cen','Enf. Adriana Cen Balam','Enfermera de programación de Cirugía general','CG','asi',0,0,0,1,'pend',0],
+  ['euan','Dra. Mariana Euán Solís','Encargada de programación de Ginecología','GIN','med',0,1,0,1,'ok',0],
+  ['cime','Dr. Fausto Cimé Herrera','Jefe de Angiología','ANG','med',0,1,1,0,'ok',0],
+  ['tzuc','Dra. Beatriz Tzuc Alpuche','Jefa de Oftalmología','OFT','med',0,1,1,0,'pend',0],
+  ['ku','Dr. Raúl Kú Herrera','Jefe de Urología','URO','med',0,1,0,1,'ok',0],
+  ['kuu','Dr. Saúl Uc Kumul','Encargado de programación de Urología','URO','med',0,0,1,0,'ok',0],
+  ['interian','Dr. Leonel Interián Vázquez','Jefe de Neurocirugía','NCX','med',0,0,1,0,'ok',0],
+  ['puc','Dr. Andrés Puc Ojeda','Encargado de programación de Otorrino','ORL','med',0,1,1,1,'ok',0],
+  ['baas','Dr. Emilio Baas Quintal','Encargado de programación de Maxilofacial','MAX','med',0,1,1,0,'ok',0],
+  ['dzib','Dra. Silvia Dzib Ramírez','Jefa de Cirugía plástica','CPR','med',0,0,0,0,'pend',0],
+  ['chi','Dra. Noemí Chi Arjona','Jefa de Cirugía pediátrica','CPED','med',0,1,1,0,'ok',0],
+  ['medina','Dr. Teodoro Medina Cauich','Jefe de Oncología quirúrgica','ONC','med',0,1,1,0,'ok',0],
+  ['gongora','Dr. Armando Góngora Pech','Jefe de Cirugía cardiotorácica','CTX','med',0,1,0,1,'ok',0],
+  ['canul','Dra. Irma Canul Escalante','Encargada de programación de Coloproctología','CPX','med',0,0,1,0,'ok',0],
+  ['ucan','Dr. Wilbert Ucán May','Jefe de Endoscopia','END','med',0,1,1,1,'ok',0],
+  ['kantun','Gabriela Kantún Pech','Secretaria del jefe de Quirófano','QX','asi',0,0,1,0,'ok',0],
+  ['ake','Dr. Rodrigo Aké Sulub','Anestesiólogo del turno matutino','ANE','asi',0,0,0,0,'pend',0],
+  ['caamal','Enf. Marisol Caamal Poot','Jefa de Enfermería quirúrgica','ENF','asi',0,1,1,1,'ok',0],
+  ['ekc','Enf. Patricia Ek Canché','Supervisora de Enfermería quirúrgica','ENF','asi',0,0,0,1,'ok',0],
+  ['tun','Enf. Lorena Tun Chi','Jefa de CEyE','CEYE','asi',0,1,1,0,'ok',0],
+  ['uc','Rosa María Uc Tzab','Coordinadora de Almacén','ALM','asi',0,1,1,0,'ok',0],
+  ['noh','Jorge Noh Chan','Auxiliar de Almacén','ALM','asi',0,0,0,0,'pend',0],
+  ['couoh','QFB Damaris Couoh May','Responsable del Banco de sangre','BS','asi',0,1,1,0,'ok',0],
+  ['xool','QFB Héctor Xool Puc','Químico del Banco de sangre','BS','asi',0,0,0,1,'pend',0],
+  ['balam','Dr. Hernán Balam Sosa','Jefe de Terapia intensiva','UTI','asi',0,1,1,0,'ok',0]
 ];
+const ULT=['8 dic','7 dic','8 dic','5 dic','8 dic','2 dic','8 dic','6 dic'];
+/* Correos y usuarios de Telegram ficticios; a dos personas les falta el dato para que se vea el aviso */
+let PER=SEEDP.map(([id,n,cg,s,rol,mod,pres,ce,te,ac,jsv],i)=>{const pa=nrm(n.replace(/^(Dra?\.|Enf\.|QFB)\s/,'')).split(' ');
+  return {id,n,cg,s,rol,mod,pres,ce:!!ce,te:!!te,ac:ac||'ok',jsv,own:id==='chan'?1:0,mail:['tzuc','canul'].includes(id)?'':`${pa[0]}.${pa[pa.length-2]}@ejemplo.mx`,tg:id==='kuu'||id==='xool'?'':'@'+pa[0]+pa[pa.length-2],ult:ULT[i%ULT.length],cod:''};});
 const PERX=[{id:'ek',n:'Dr. Manuel Ek Chablé',cg:'Médico de base de Ortopedia',s:'ORT'}];
-/* Medio por el que cada persona del directorio recibe el enlace público: correo, Telegram o ninguno (direcciones ficticias) */
-const MDS=['correo','correo','tg','correo','tg','correo','','correo','tg','correo','correo'];
-PER.forEach((p,i)=>{p.md=MDS[i%MDS.length];const pa=nrm(p.n.replace(/^(Dra?\.|Enf\.|QFB)\s/,'')).split(' ');p.mail=`${pa[0]}.${pa[pa.length-2]}@unidad.ejemplo`;p.tg='@'+pa[0]+pa[pa.length-2];});
-const nEnv=()=>PER.filter(p=>p.md).length;
-const MDN={correo:'Correo',tg:'Telegram','':'Ninguno'};
-const contacto=p=>p.md==='correo'?p.mail:p.md==='tg'?p.tg+' en Telegram':'No recibe el enlace';
-const per=id=>PER.find(p=>p.id===id)||PERX.find(p=>p.id===id);
+/* Personas quitadas de la colegiada: ya no entran ni reciben el enlace, pero su historial (compromisos) se conserva */
+const BAJA=[];
+const okMail=m=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m||'');
+const okTg=t=>/^@?[A-Za-z0-9_]{3,}$/.test(t||'');
+const porC=p=>p.ce&&okMail(p.mail), porT=p=>p.te&&okTg(p.tg);
+const recibe=p=>porC(p)||porT(p);
+const nEnv=()=>PER.filter(recibe).length;
+/* Acceso: los moderadores (y el jefe y su suplente del servicio dueño) entran con cuenta, contraseña y huella; no llevan PIN */
+const esCta=p=>!!(p.mod||p.jsv);
+const per=id=>PER.find(p=>p.id===id)||PERX.find(p=>p.id===id)||BAJA.find(p=>p.id===id);
 const jefe=sv=>(PER.find(p=>p.s===sv)||{n:'—'}).n;
 const CIR={ORT:['Dr. Julio César Chan Medina','Dr. Manuel Ek Chablé','Dra. Karla Yam Góngora'],CG:['Dr. Gilberto Pech Baeza','Dr. Óscar Navarrete Cen'],GIN:['Dra. Mariana Euán Solís','Dr. Ramiro Sansores Can'],
   ANG:['Dr. Fausto Cimé Herrera'],OFT:['Dra. Beatriz Tzuc Alpuche'],URO:['Dr. Raúl Kú Herrera'],NCX:['Dr. Leonel Interián Vázquez'],ORL:['Dr. Andrés Puc Ojeda'],MAX:['Dr. Emilio Baas Quintal'],
@@ -1472,7 +1655,8 @@ const S={scr:'tab',role:'mod_ort',mom:'carga',day:0,fSvc:'',fMine:false,fRes:fal
   vista:'sem',modV:'dia',wkOpen:new Set([0]),pend:null,
   ag:{svc:'ORT',d:1,s:1,a:am('10:15'),du:150,pick:0,pac:'Lorena Ek Canché',nss:'4387120956',ed:'44',dx:'Miomatosis uterina',dxc:'D25.9',op:'Histerectomía total abdominal',opc:'68.49',dxq:'',opq:'',dxi:0,opi:0,cir:'Dra. Mariana Euán Solís',mat:false,matq:'',san:true,sp:2,spO:false,st:'',stExp:false,race:false,err:'',motivo:''},
   pub:{v:'dia',svc:'',sala:-1,sel:null,fx:false,on:true,cod:'7KX2M9QD',auto:true},cs:0,nsala:'',nx:{d:4,t:0,o:'no',mot:''},
-  nc:{q:'uc',t:'',d:0,c:''},ns:{open:false,sv:'CG',p:'',op:'',causa:'Falta de tiempo quirúrgico'},nsv:{n:'Cirugía de mano',a:'CPR',p:1},
+  nc:{q:'uc',t:'',d:0,c:''},ns:{open:false,sv:'CG',p:'',op:'',causa:'Falta de tiempo quirúrgico'},
+  pe:{q:'',fsv:'',fpa:'',sel:'chan',v:'lista'},pm:null,svNuevo:false,sg:{sel:'URO',add:null,dispOpen:false,sheet:false,aDraft:null,qk:null,dSel:new Set(),dNew:[]},
   mv:null,enc:null,cerradaA:'',snap:null,cfgT:'col',cfgV:'list',hOpen:false,fpend:-1,fchg:false,cq:'',fconf:null};
 try{const t=localStorage.getItem('colegiada-tema');if(t)document.documentElement.dataset.theme=t;}catch(e){}
 /* Diagnóstico y operación: Ortopedia los trae de la ficha del paciente; el formulario corto empieza con un ejemplo */
@@ -1594,6 +1778,7 @@ function bar(){
   <div class="mg"><span class="lbl-m hide-s">Pantalla</span><div class="seg" role="group" aria-label="Pantalla">${SCR.map(([k,n])=>`<button aria-pressed="${S.scr===k}" data-scr="${k}">${n}</button>`).join('')}</div></div>
   <div class="mg"><span class="lbl-m">Ver como</span><select class="sel" id="vercomo" aria-label="Ver como">${Object.entries(ROLES).map(([k,r])=>`<option value="${k}" ${S.role===k?'selected':''}>${r.t}</option>`).join('')}</select></div>
   <div class="mg"><span class="lbl-m">Momento</span><div class="seg" role="group" aria-label="Simular momento del ciclo">${[['carga','Carga preliminar'],['sesion','En sesión'],['cong','Sin cerrar'],['cerrada','Cerrada']].map(([k,n])=>`<button aria-pressed="${S.mom===k}" data-mom="${k}">${n}</button>`).join('')}</div></div>
+  <div class="mg"><span class="lbl-m">Servicios</span><div class="seg" role="group" aria-label="Simular la configuración de servicios"><button aria-pressed="${S.svNuevo}" data-svmodo="nuevo">Sin configurar</button><button aria-pressed="${!S.svNuevo}" data-svmodo="listo">Configurados</button></div></div>
   <div class="mg"><span class="lbl-m">Tema</span><div class="seg" role="group" aria-label="Tema">${[['','Sistema'],['light','Claro'],['dark','Oscuro']].map(([k,n])=>`<button aria-pressed="${th===k}" data-th="${k}">${n}</button>`).join('')}</div></div>`;
 }
 
@@ -1623,7 +1808,7 @@ function permTxt(){
 function head(h1,sub,extra=''){
   const p=me(),mi=momInfo();
   return `<div class="vh"><div><h1>${h1}</h1><p>${sub}</p></div>
-  <div class="who"><span class="ava" style="background:var(--c${SV[p.s].k});color:var(--on-sc)">${p.n.replace(/^(Dra?\.|Enf\.|QFB|Lic\.)\s/,'').split(' ').slice(0,2).map(x=>x[0]).join('')}</span><div><b>${esc(p.n)}</b>${esc(R().t.startsWith('Moderador')?R().t:p.cg)} · entra con ${R().acc}</div></div></div>
+  <div class="who"><span class="ava" style="background:var(--c${(SV[p.s]||{k:0}).k});color:var(--on-sc)">${p.n.replace(/^(Dra?\.|Enf\.|QFB|Lic\.)\s/,'').split(' ').slice(0,2).map(x=>x[0]).join('')}</span><div><b>${esc(p.n)}</b>${esc(R().t.startsWith('Moderador')?R().t:p.cg)} · entra con ${R().acc}</div></div></div>
   <div class="ciclo"><span class="mom ${mi.c}">${mi.c==='sesion'?'<i class="live"></i>':''}${mi.p}</span><div class="tx"><b>${mi.t}</b><small>${mi.s} Semana que cubre: ${rngTxt(J0().rng)}${S.juntas.length>1?` · hay ${S.juntas.length} juntas por semana`:''}.</small></div>${extra}
   <div class="perm">${I('info','s15')}<span>${permTxt()}</span></div></div>`;
 }
@@ -1975,8 +2160,8 @@ function vModerador(){
     <div class="gf">Lo que marques aquí queda en el acta. Los no cumplidos pasan a «Pendientes».</div>`;
   }else if(S.tab==='asis'){
     body=`<div class="grp">${PER.map(p=>`<button class="set" data-pres="${p.id}" ${dis}><span class="ck ${p.pres?'on g':''}">${p.pres?I('check','s13'):''}</span><span class="k"><b style="font-weight:600">${esc(p.n)}</b><small>${esc(p.cg)} · ${SV[p.s].n}${p.mod?' · moderador':''}</small></span><span class="ab" style="${scv(p.s)}">${SV[p.s].a}</span></button>`).join('')}
-    <button class="set blue" data-toast="En la app se abre la hoja para dar de alta a una persona del directorio (nombre, cargo, servicio)." ${dis}>${I('mas','s15')}Agregar persona al directorio</button></div>
-    <div class="gf">${pres} de ${PER.length} presentes. El directorio se da de alta una vez y se reutiliza cada semana.</div>`;
+    <button class="set blue" data-go="cfg" data-cfgt="per" ${dis}>${I('personas','s15')}Agregar o editar personas</button></div>
+    <div class="gf">${pres} de ${PER.length} presentes. Son las personas de Configuración › Personas: se dan de alta una vez y se reutilizan cada semana.</div>`;
   }else if(S.tab==='comp'){
     const N=S.nc,cirs=vivas().filter(c=>c.d===N.d).sort((x,y)=>x.s-y.s||x.a-y.a);
     body=`<div class="gt" style="margin-top:0">Anotar compromiso</div><div class="grp">
@@ -2109,29 +2294,39 @@ function actaSemana(){
 }
 
 /* ───── 6. Configuración ───── */
-function errAbr(a){
-  a=a.trim().toUpperCase();
+/* Abreviatura: única en el hospital (también contra los no marcados), de 2 a 4 letras */
+function errAbr(a,ex,extra){
+  a=String(a||'').trim().toUpperCase();
   if(!/^[A-ZÑ]{2,4}$/.test(a))return 'La abreviatura lleva de 2 a 4 letras, sin números ni espacios.';
-  const o=Object.values(SV).find(v=>v.a===a);
-  if(o)return `${a} ya es de ${o.n}. Elige otra: la abreviatura es la que identifica al servicio.`;
+  const o=Object.values(SV).find(v=>v.a===a&&v.key!==ex)||(extra||[]).find(v=>v.a===a&&v.key!==ex);
+  if(o)return `${a} ya es de ${o.n}${o.on===0?' (en «Disponibles para agregar»)':''}. Elige otra: la abreviatura es la que identifica al servicio.`;
   return '';
 }
-const sigColor=()=>(progs().length%12)+1;
+/* Color que se asigna solo: el primero de la paleta que ningún servicio que opera usa; si ya se usaron los 12, se repite */
+const sigColor=ex=>{const u=progs().filter(k=>k!==ex).map(k=>SV[k].k);for(let i=1;i<=12;i++)if(!u.includes(i))return i;return (u.length%12)+1;};
+const CFGT=[['col','Colegiada'],['salas','Salas<span class="hide-s">&nbsp;y turnos</span>'],['per','Personas'],['svc','Servicios']];
 function vConfig(){
-  const can=isMod(),dirOk=isMod();
-  const d=can?'':'disabled',dd=dirOk?'':'disabled';
+  const can=isMod();
+  const d=can?'':'disabled';
+  if(S.cfgT==='svc'&&S.svNuevo)return vSvPrimera(d);
   const sel=(id,opts,v)=>`<select class="f" id="${id}" ${d}>${opts.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`;
   const lock=!can?`<div class="banner gray">${I('candado')}<div class="tx"><b>La configuración es del moderador.</b><small>Lo ves como consulta.</small></div></div>`:'';
-  const N=S.nsv,er=errAbr(N.a);
   const selJ=(id,opts,v)=>`<select class="f" id="${id}" ${d}>${opts.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`;
   let choqueJ='';
   S.juntas.forEach((a,i)=>S.juntas.forEach((b,k)=>{if(k<=i||choqueJ)return;const com=RNG[a.rng][1].filter(x=>RNG[b.rng][1].includes(x));
     if(com.length)choqueJ=`${DIAS[com[0]][0]} ${DIAS[com[0]][2]}${com.length>1?' a '+DIAS[com[com.length-1]][0].toLowerCase()+' '+DIAS[com[com.length-1]][2]:''} lo cubren la junta ${i+1} y la junta ${k+1}`;}));
-  const np=progs().length,na=Object.keys(SV).length-np;
-  const tabs=`<div class="sa-tabs" role="group" aria-label="Sección de la configuración"><button aria-pressed="${S.cfgT!=='salas'}" data-cfgt="col">Colegiada</button><button aria-pressed="${S.cfgT==='salas'}" data-cfgt="salas">Salas y turnos</button></div>`;
+  const tabs=`<div class="sa-tabs" role="group" aria-label="Sección de la configuración">${CFGT.map(([k,n])=>`<button aria-pressed="${S.cfgT===k}" data-cfgt="${k}">${n}</button>`).join('')}</div>`;
   if(S.cfgT==='salas')return head('Configuración',`Salas y turnos · ${UNIDAD}`)+lock+tabs+cfgSalas(d);
+  if(S.cfgT==='per')return head('Configuración',`Personas de la colegiada · ${UNIDAD}`)+lock+tabs+cfgPersonas(d);
+  if(S.cfgT==='svc')return head('Configuración',`Servicios del hospital · ${UNIDAD}`)+lock+tabs+cfgServicios(d);
+  const mods=PER.filter(p=>p.mod),f=PER.filter(p=>canal(p).w.length).length;
   return head('Configuración de la colegiada','Ciclo semanal automático, con controles manuales')+lock+tabs+
   `<div style="max-width:760px">
+  <div class="gt" style="margin-top:4px">Quiénes y qué servicios</div><div class="grp">
+    <button class="set tap" data-cfgt="per"><span class="k">Personas de la colegiada<small>${PER.length} personas · ${mods.length} moderadores (${esc(yLista(mods.map(p=>apell(p.n))))}) · ${nEnv()} reciben el enlace público${f?` · <span class="warn-t">${f} con dato faltante</span>`:''}</small></span><span class="v">Ver personas${I('cr','chev')}</span></button>
+    <button class="set tap" data-cfgt="svc"><span class="k">Servicios del hospital<small>${progs().length} especialidades operan · ${apoyos().length} servicios de apoyo asisten</small></span><span class="v">Ver servicios${I('cr','chev')}</span></button>
+    <button class="set tap" data-cfgt="salas"><span class="k">Salas y turnos<small>Salas del hospital, turnos, quién usa cada sala y su semana tipo</small></span><span class="v">${act().length} salas${I('cr','chev')}</span></button></div>
+  <div class="gf">Moderadores, papeles, acceso y por dónde recibe cada quien el enlace se ajustan en Personas, en una sola lista.</div>
   <div class="gt">Juntas de la semana<span>· lo normal es una</span></div>
   ${S.juntas.map((j,i)=>`<div class="grp" style="margin-bottom:10px">
     ${S.juntas.length>1?`<div class="set"><span class="k"><b style="font-weight:600">Junta ${i+1}</b></span>${i?`<button class="btn plain" data-jdel="${i}" ${d}>Quitar</button>`:''}</div>`:''}
@@ -2146,27 +2341,266 @@ function vConfig(){
     <label class="set"><span class="k">Apertura de la carga preliminar</span>${sel('c-ab',['Lunes 08:00','Martes 08:00','Al cerrar la junta anterior'],S.abre)}</label>
     <label class="set"><span class="k">Hora límite para cerrar<small>Si a esta hora no se ha cerrado, la carga se congela y se avisa a los moderadores; nada se autoriza solo</small></span>${sel('c-lim',['14:00','15:00','16:00','18:00'],S.limite)}</label></div>
   <div class="gf">El ciclo es automático: abre, empieza y congela solo. Solo el cierre lo hace el moderador.</div>
-  <div class="grp" style="margin-top:12px"><button class="set tap" data-cfgt="salas"><span class="k">Salas y turnos<small>Salas del hospital, turnos, quién usa cada sala y su semana tipo</small></span><span class="v">${act().length} salas${I('cr','chev')}</span></button></div>
   <div class="gt">Control manual</div><div class="grp">
     <button class="set tap" data-man="abrir" ${d}><span class="k">Abrir la carga antes<small>Abre ya la carga de la semana del 21 de diciembre</small></span><span class="v">${I('cr','chev')}</span></button>
     <button class="set tap" data-man="adelantar" ${d}><span class="k">Adelantar la junta<small>Mueve esta junta a otro día u hora anterior</small></span><span class="v">${I('cr','chev')}</span></button>
     <button class="set tap" data-man="retrasar" ${d}><span class="k">Retrasar la junta<small>Mueve esta junta a otro día u hora posterior</small></span><span class="v">${I('cr','chev')}</span></button>
     <div class="set"><span class="k">Pausar por tiempo indefinido<small>Las semanas en pausa no abren ciclo; las salas colegiadas quedan sin autorizar hasta reanudar</small></span><button class="switch" role="switch" aria-checked="${S.pausa}" id="c-pausa" aria-label="Pausar la colegiada" ${d}></button></div></div>
-  <div class="gt">Moderadores</div><div class="grp">${PER.filter(p=>p.mod).map(p=>`<div class="set"><span class="k">${esc(p.n)}<small>${esc(p.cg)}${p.id==='chan'?' · dueño de la plataforma, moderador de fábrica':''} · cuenta, contraseña y huella</small></span></div>`).join('')}
-    <button class="set blue" data-toast="En la app eliges a la persona del directorio." ${d}>${I('mas','s15')}Agregar moderador</button></div>
   ${cfgPub(d)}
-  <div class="gt">Directorio · servicios del hospital<span>· ${np} programan · ${na} solo asisten</span></div><div class="grp">${Object.keys(SV).map(k=>{const v=SV[k];return `<div class="set"><span class="ab" style="${scv(k)};min-width:44px;justify-content:center">${v.a}</span><span class="k">${esc(v.n)}<small>${v.p?'Programa cirugías':'Solo asiste'}</small></span><span class="v" style="font-size:13.5px"><span class="sw" style="${scv(k)}"></span>${v.p?COLN[v.k-1]:'Gris'}</span></div>`;}).join('')}</div>
-  <div class="gf">Paleta de 12 colores, asignada sola en orden. Con más de 12 servicios se repite el color de base (aquí Cardiotórax, Coloproctología y Endoscopia), pero nunca entre servicios que comparten sala ese día: si coinciden, la app le da a uno otro color libre solo ese día. Los que solo asisten van en gris porque no ocupan salas.</div>
-  <div class="gt">Agregar servicio</div><div class="grp">
-    <label class="set"><span class="k">Nombre</span><input class="f" id="ns-n" value="${esc(N.n)}" ${dd}></label>
-    <label class="set"><span class="k">Abreviatura<small>Única, de 2 a 4 letras</small></span><input class="f ${er?'bad':''}" id="ns-a" value="${esc(N.a)}" maxlength="4" style="width:110px;text-transform:uppercase" ${dd} aria-invalid="${!!er}" aria-describedby="ns-err"></label>
-    <div class="set"><span class="k">Programa cirugías</span><button class="switch" role="switch" aria-checked="${!!N.p}" id="ns-p2" aria-label="Programa cirugías" ${dd}></button></div>
-    <div class="set"><span class="k">Color<small>Se asigna solo</small></span><span class="v" id="ns-col"><span class="sw" style="--sc:var(--c${N.p?sigColor():0})"></span>${N.p?COLN[sigColor()-1]+' (se repite)':'Gris'}</span></div>
-    <button class="set blue" id="ns-add" ${er||!dirOk?'disabled':''} style="justify-content:center;font-weight:600">${I('mas','s15')}Agregar servicio</button></div>
-  <div class="errt" id="ns-err" ${er?'':'hidden'}>${I('warn','s15')}<span>${esc(er)}</span></div>
-  <div class="gt">Directorio · personas</div><div class="grp">${PER.filter(p=>!p.mod).map(p=>`<div class="set"><span class="ab" style="${scv(p.s)};min-width:44px;justify-content:center">${SV[p.s].a}</span><span class="k">${esc(p.n)}<small>${esc(p.cg)} · ${p.s==='ORT'?'cuenta, contraseña y huella':'nombre y PIN'}</small></span><button class="btn plain" data-toast="Se da de baja del directorio; su historial se conserva." ${dd}>Dar de baja</button></div>`).join('')}
-    <button class="set blue" data-toast="En la app: nombre, cargo y servicio. Entra con nombre y PIN." ${dd}>${I('mas','s15')}Agregar persona</button></div>
   </div>`;
+}
+
+/* ───── Configuración › Personas: lista angosta con buscador y editor ancho (Opción A, elegida el 9-dic) ───── */
+const sinTit=n=>n.replace(/^(Dra?\.|Enf\.|QFB|Lic\.)\s/,'');
+const iniciales=n=>{const w=sinTit(n).split(' ').filter(Boolean);return ((w[0]||'?')[0]+((w.length>2?w[w.length-2]:w[1])||'')[0]||'').toUpperCase();};
+const apellido=n=>{const w=sinTit(n).split(' ');return nrm(w.slice(-2).join(' ')+' '+w.join(' '));};
+const PAPEL={med:'Médico de la colegiada',asi:'Asistente'};
+function canal(p){
+  const w=[];if(p.ce&&!okMail(p.mail))w.push('falta correo');if(p.te&&!okTg(p.tg))w.push('falta usuario de Telegram');
+  const c=porC(p),t=porT(p);
+  const base=c&&t?'Recibe el enlace por correo y Telegram':c?'Recibe el enlace por correo':t?'Recibe el enlace por Telegram':'No recibe el enlace';
+  return {txt:base,w,html:esc(base)+(w.length?` · <span class="warn-t">${w.map(x=>x[0].toUpperCase()+x.slice(1)).join(' · ')}</span>`:'')};
+}
+const chIcons=p=>{const cl=(on,ok)=>on?(ok?'on':'warn'):'off';const c=cl(p.ce,okMail(p.mail)),t=cl(p.te,okTg(p.tg));
+  const tt=(n,k)=>k==='on'?`Recibe por ${n}`:k==='warn'?(n==='correo'?'Falta correo':'Falta usuario de Telegram'):`No recibe por ${n}`;
+  return `<span class="pe-chs" data-pchi="${p.id}"><span class="${c}" title="${tt('correo',c)}" aria-label="${tt('correo',c)}">${I('correo')}</span><span class="${t}" title="${tt('Telegram',t)}" aria-label="${tt('Telegram',t)}">${I('tg')}</span></span>`;};
+const accTxt=p=>esCta(p)?'Entra con cuenta, contraseña y huella':p.ac==='ok'?'Ya entró con su nombre y PIN':'Pendiente: no ha creado su PIN';
+const accDot=p=>`<i class="pe-dot ${esCta(p)?'cta':p.ac}" title="${esc(accTxt(p))}" aria-label="${esc(accTxt(p))}"></i>`;
+const accChip=p=>esCta(p)?'<span class="chip blue">Cuenta y huella</span>':p.ac==='ok'?'<span class="chip green">Ya entró</span>':'<span class="chip orange">Sin PIN</span>';
+let semilla=7;const rnd=()=>(semilla=semilla*16807%2147483647)/2147483647;
+const nuevoCod=()=>{const n=String(100000+Math.floor(rnd()*900000));return n.slice(0,3)+' '+n.slice(3);};
+const peOrden=l=>l.slice().sort((a,b)=>(b.own-a.own)||apellido(a.n).localeCompare(apellido(b.n)));
+function peFiltrar(){
+  const P=S.pe,q=nrm(P.q.trim());
+  return peOrden(PER.filter(p=>(!P.fsv||p.s===P.fsv)&&(!P.fpa||(P.fpa==='mod'?p.mod:P.fpa==='pend'?!esCta(p)&&p.ac==='pend':P.fpa==='falta'?canal(p).w.length>0:p.rol===P.fpa))
+    &&(!q||nrm(p.n+' '+p.cg+' '+SV[p.s].a+' '+SV[p.s].n+' '+p.mail+' '+p.tg).includes(q))));
+}
+/* Selector de servicio: solo los marcados en Configuración › Servicios */
+const svOpts=sel=>{const g=(t,L)=>L.length?`<optgroup label="${t}">${L.map(k=>`<option value="${k}" ${k===sel?'selected':''}>${esc(SV[k].a)} · ${esc(SV[k].n)}</option>`).join('')}</optgroup>`:'';
+  return g('Especialidades que operan',progs())+g('Servicios de apoyo que asisten',apoyos())+(sel&&SV[sel]&&!SV[sel].on?`<option value="${sel}" selected>${esc(SV[sel].a)} · ${esc(SV[sel].n)}</option>`:'');};
+function peResumen(){
+  const n=PER.length,m=PER.filter(p=>p.rol==='med').length,mo=PER.filter(p=>p.mod).length,r=nEnv(),c=PER.filter(porC).length,t=PER.filter(porT).length,pd=PER.filter(p=>!esCta(p)&&p.ac==='pend').length,f=PER.filter(p=>canal(p).w.length).length;
+  return `<div class="pe-sum"><div class="tx"><b>${n}</b> personas <span class="sp">·</span> <b>${m}</b> programan <span class="sp">·</span> <b>${n-m}</b> asisten <span class="sp">·</span> <b>${mo}</b> moderadores <span class="sp">·</span> <b>${r}</b> reciben el enlace: <b>${c}</b> por correo, <b>${t}</b> por Telegram${f?` <span class="sp">·</span> <button class="pe-lnk" data-pefalta="1">${f} con dato faltante</button>`:''}</div>
+    <div class="acts"><button class="btn tint" data-pehoja="1" ${isMod()?'':'disabled'}>${I('imp','s15')}Hoja de códigos${pd?` · ${pd} sin PIN`:''}</button></div></div>`;
+}
+function peItem(p,cur){return `<button class="pe-it" data-pesel="${p.id}" aria-current="${cur}" id="pei-${p.id}"><span class="n" data-pnm="${p.id}">${esc(p.n)}</span><span class="r">${chIcons(p)}${accDot(p)}</span><span class="s"><span class="ab" style="${scv(p.s)}">${esc(SV[p.s].a)}</span><span class="t" data-pcg="${p.id}">${esc(p.cg)}</span>${p.mod?'<span class="pe-mtag">Moderador</span>':''}</span>${I('cr','chev')}</button>`;}
+function peItems(){const l=peFiltrar();return l.length?l.map(p=>peItem(p,p.id===S.pe.sel&&!tel())).join(''):`<div class="pe-empty">Nadie coincide con la búsqueda.</div>`;}
+const peCnt=()=>{const l=peFiltrar().length;return l===PER.length?`${PER.length} personas`:`${l} de ${PER.length}`;};
+function peEditor(p,d){
+  const s=SV[p.s],ch=canal(p),own=p.own,cta=esCta(p);
+  return `<div class="gt">Datos</div><div class="grp">
+    <label class="set"><span class="k">Nombre</span><input class="f" id="pe-n" data-pf="n" value="${esc(p.n)}" autocomplete="off" ${d}></label>
+    <label class="set"><span class="k">Cargo</span><input class="f" id="pe-cg" data-pf="cg" value="${esc(p.cg)}" autocomplete="off" ${d}></label>
+    <label class="set"><span class="k">Servicio del hospital<small>Los marcados en Servicios</small></span><select class="f" id="pe-s" ${d}>${svOpts(p.s)}</select></label></div>
+  <div class="gt">Papel en la colegiada</div><div class="grp">
+    <div class="set"><span class="k">${PAPEL[p.rol]}<small>${p.rol==='med'?`Programa por ${esc(s.a)}: carga y mueve sus cirugías`:'Ve el tablero y sus compromisos; no marca nada'}${!s.p?' · su servicio solo asiste':''}</small></span>
+      <div class="pe-seg" role="radiogroup" aria-label="Papel">${['med','asi'].map(r=>`<button role="radio" aria-checked="${p.rol===r}" data-perol="${r}" ${(r==='med'&&!s.p)||own||d?'disabled':''} ${r==='med'&&!s.p?'title="Su servicio solo asiste: no programa cirugías"':''}>${r==='med'?'Médico':'Asistente'}</button>`).join('')}</div></div>
+    <div class="set"><span class="k">Moderador<small>${own?'De fábrica: es el jefe dueño de la plataforma':'Configura, mueve cualquier cirugía y cierra la colegiada. Entra con cuenta, contraseña y huella'}</small></span><button class="switch" role="switch" aria-checked="${!!p.mod}" aria-label="Moderador" data-pemod="1" ${own||d?'disabled':''}></button></div></div>
+  <div class="gt">Enlace público de cada semana</div><div class="grp">
+    <div class="set pe-ch"><span class="k">${I('correo','s15')}<span>Por correo</span></span><input class="f ${p.ce&&!okMail(p.mail)?'miss':''}" type="email" id="pe-mail" data-pf="mail" value="${esc(p.mail)}" placeholder="nombre@ejemplo.mx" aria-label="Correo" autocomplete="off" ${d}><button class="switch" role="switch" aria-checked="${p.ce}" aria-label="Enviar por correo" data-pech="ce" ${d}></button></div>
+    <div class="set pe-ch"><span class="k">${I('tg','s15')}<span>Por Telegram</span></span><input class="f ${p.te&&!okTg(p.tg)?'miss':''}" id="pe-tg" data-pf="tg" value="${esc(p.tg)}" placeholder="@usuario" aria-label="Usuario de Telegram" autocomplete="off" ${d}><button class="switch" role="switch" aria-checked="${p.te}" aria-label="Enviar por Telegram" data-pech="te" ${d}></button></div></div>
+  <div class="gf" id="pe-chan">${ch.html}. Se manda solo al cerrar la colegiada.</div>
+  <div class="gt">Acceso</div><div class="grp">
+    <div class="set">${accDot(p)}<span class="k">${esc(accTxt(p))}<small>${cta?(p.mod?'Es moderador: no usa PIN ni código.':'Jefatura del servicio dueño de la plataforma: no usa PIN ni código.'):p.ac==='ok'?`Último ingreso: ${p.ult} · entra con su nombre y PIN`:'Entra a la dirección del hospital con su nombre y un código; ahí crea su PIN'}</small></span>${cta?'':`<button class="btn tint" data-pecod="1" ${d}>${I('llave','s15')}${p.ac==='ok'?'Dar código nuevo':'Dar código'}</button>`}</div>
+    ${p.cod&&!cta?`<div class="set"><span class="k">Código de un solo uso<small>Dáselo en persona o en la hoja de códigos. Deja de servir al crear su PIN.</small></span><span class="pe-code">${p.cod}</span></div>`:''}
+    ${!cta&&p.ac==='ok'?`<div class="set"><span class="k"><small style="margin:0">Si olvidó su PIN, un código nuevo le permite crear otro; el anterior deja de servir.</small></span></div>`:''}</div>
+  <div class="pe-quit">${own?`<button class="btn red" disabled>${I('x','s15')}Quitar</button><span class="gf">Es el jefe dueño de la plataforma: no se puede quitar ni dejar de ser moderador.</span>`:`<button class="btn red" data-pequit="1" ${d}>${I('x','s15')}Quitar de la colegiada</button><span class="gf">Deja de recibir el enlace y ya no puede entrar. Lo que hizo queda en el historial.</span>`}</div>`;
+}
+function cfgPersonas(d){
+  const P=S.pe,l=peFiltrar();if(!PER.some(p=>p.id===P.sel))P.sel=(l[0]||PER[0]).id;
+  const p=per(P.sel),s=SV[p.s],ph=tel();
+  const svF=onK().filter(k=>PER.some(x=>x.s===k));
+  const lista=`<nav class="pe-ls" aria-label="Personas de la colegiada"><div class="pe-hd"><div class="pe-srch">${I('buscar')}<input id="pe-q" type="search" placeholder="Buscar nombre, cargo o servicio" value="${esc(P.q)}" aria-label="Buscar persona" autocomplete="off"></div>
+    <div class="pe-flt"><select class="sel" id="pe-fsv" aria-label="Filtrar por servicio"><option value="">Servicio</option>${svF.map(k=>`<option value="${k}" ${P.fsv===k?'selected':''}>${esc(SV[k].a)} · ${esc(SV[k].n)}</option>`).join('')}</select>
+    <select class="sel" id="pe-fpa" aria-label="Filtrar por papel"><option value="">Papel</option>${[['med','Programan'],['asi','Asisten'],['mod','Moderadores'],['pend','Sin PIN'],['falta','Les falta un dato']].map(([k,v])=>`<option value="${k}" ${P.fpa===k?'selected':''}>${v}</option>`).join('')}</select></div></div>
+    <div class="pe-lh"><span id="pe-cnt">${peCnt()}</span><span>Enlace · acceso</span></div>
+    <div class="pe-sc" id="pe-items">${peItems()}</div>
+    <div class="pe-ft"><button class="pe-addl" data-peadd="1" ${d}>${I('mas')}Agregar persona</button><button class="pe-addl" data-pevar="1" ${d}>${I('lista')}Agregar varias pegando una lista</button><div class="sa-keys">Flechas ↑ ↓ para cambiar de persona</div></div></nav>`;
+  const ed=`<section class="pe-ed" aria-label="Persona elegida"><button class="sa-back" data-peback="1">${I('cl')}Personas</button>
+    <div class="pe-edh" style="${scv(p.s)}"><span class="av">${esc(iniciales(p.n))}</span><div style="min-width:0"><h2 data-pnm="${p.id}">${esc(p.n)}</h2><p><span class="ab" style="${scv(p.s)}">${esc(s.a)}</span><span>${PAPEL[p.rol]}</span>${p.mod?'<span class="chip purple">Moderador</span>':''}${accChip(p)}</p></div></div>
+    ${peEditor(p,d)}</section>`;
+  return (ph&&P.v==='persona'?'':peResumen())+`<div class="pe ${ph?P.v:''}">${lista}${ed}</div>`;
+}
+/* Refresco ligero mientras se escribe: no reconstruye el campo activo */
+function peLigero(p){
+  document.querySelectorAll(`[data-pnm="${p.id}"]`).forEach(e=>e.textContent=p.n);
+  document.querySelectorAll(`[data-pcg="${p.id}"]`).forEach(e=>e.textContent=p.cg);
+  document.querySelectorAll(`[data-pchi="${p.id}"]`).forEach(e=>e.outerHTML=chIcons(p));
+  const ch=document.getElementById('pe-chan');if(ch)ch.innerHTML=canal(p).html+'. Se manda solo al cerrar la colegiada.';
+  const m=document.getElementById('pe-mail');if(m)m.classList.toggle('miss',p.ce&&!okMail(p.mail));
+  const t=document.getElementById('pe-tg');if(t)t.classList.toggle('miss',p.te&&!okTg(p.tg));
+  const sm=document.querySelector('.pe-sum');if(sm)sm.outerHTML=peResumen();
+}
+function peNueva(n,cg,s,mail,tg){
+  const id='p'+Date.now().toString(36)+Math.floor(rnd()*1e4);
+  const p={id,n,cg,s,rol:SV[s].p?'med':'asi',mod:0,pres:0,jsv:0,own:0,mail:mail||'',tg:tg?(tg[0]==='@'?tg:'@'+tg):'',ce:okMail(mail),te:okTg(tg),ac:'pend',ult:'',cod:''};
+  PER.push(p);return p;
+}
+function peMostrar(p){const P=S.pe;P.sel=p.id;P.v='persona';if(P.q||(P.fsv&&P.fsv!==p.s)||P.fpa){P.q='';P.fsv='';P.fpa='';}}
+function peAgregar(){S.pm={t:'add',n:'',cg:'',s:S.pe.fsv||'CG',mail:'',tg:''};peAgregarPintar();}
+function peAgregarPintar(){const M=S.pm,s=SV[M.s];
+  modal('Agregar persona',`<div class="grp" style="margin-top:6px">
+    <label class="set"><span class="k">Nombre</span><input class="f" id="pm-n" value="${esc(M.n)}" placeholder="Dra. Ana Chablé Pech" autocomplete="off"></label>
+    <label class="set"><span class="k">Cargo</span><input class="f" id="pm-cg" value="${esc(M.cg)}" placeholder="Jefa de Urología" autocomplete="off"></label>
+    <label class="set"><span class="k">Servicio</span><select class="f" id="pm-s">${svOpts(M.s)}</select></label></div>
+    <div class="gf" id="pm-pap">Entra como ${s.p?'médico de la colegiada: programa por '+esc(s.a):'asistente: su servicio solo asiste'}. Se puede cambiar después.</div>
+    <div class="gt">Para mandarle el enlace (opcional)</div><div class="grp">
+    <label class="set"><span class="k">Correo</span><input class="f" id="pm-mail" type="email" value="${esc(M.mail)}" placeholder="nombre@ejemplo.mx" autocomplete="off"></label>
+    <label class="set"><span class="k">Telegram</span><input class="f" id="pm-tg" value="${esc(M.tg)}" placeholder="@usuario" autocomplete="off"></label></div>
+    <div class="gf" style="margin-bottom:12px">Entra con su nombre y un PIN que crea con un código de un solo uso. Si lo haces moderador, entra con cuenta, contraseña y huella.</div>`,
+    `<button class="btn gray big" data-close="1">Cancelar</button><button class="btn solid big" id="pm-ok">Agregar</button>`);
+  setTimeout(()=>document.getElementById('pm-n')?.focus(),30);}
+function peVarias(){S.pm={t:'varias',txt:''};
+  modal('Agregar varias personas',`<p class="gf" style="margin:8px 8px 8px">Pega una lista, una persona por renglón: <b>nombre, cargo, servicio</b>. El servicio puede ser su abreviatura o su nombre. Sirve copiar de una hoja de cálculo.</p>
+    <textarea class="pe-ta" id="pm-txt" aria-label="Lista de personas" placeholder="Dra. Ana Chablé Pech, Jefa de programación de Urología, URO&#10;Enf. Luis Pat Canul, Jefe de piso de Quirófano, ENF&#10;Mario Cocom Ek, Auxiliar de Almacén, Almacén"></textarea>
+    <div id="pm-prev"></div>`,`<button class="btn gray big" data-close="1">Cancelar</button><button class="btn solid big" id="pm-ok" disabled>Agregar</button>`);
+  setTimeout(()=>document.getElementById('pm-txt')?.focus(),30);}
+function peParsear(txt){return txt.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const c=l.split(/\t|,|;/).map(x=>x.trim());const [n,cg,sx]=c;let s=null;
+  if(sx){const k=nrm(sx),L=onK();s=L.find(v=>nrm(SV[v].a)===k)||L.find(v=>nrm(SV[v].n)===k||nrm(SV[v].c)===k)||L.find(v=>nrm(SV[v].n).includes(k));}
+  const dup=PER.some(p=>nrm(p.n)===nrm(n||''));
+  return {n:n||'',cg:cg||'',s,bad:!n?'Falta el nombre':!cg?'Falta el cargo':!s?(sx?`No hay servicio «${sx}» marcado`:'Falta el servicio'):dup?'Ya está en la lista':''};});}
+function pePrev(){const r=peParsear(S.pm.txt),ok=r.filter(x=>!x.bad),pv=document.getElementById('pm-prev');
+  pv.innerHTML=r.length?`<div class="gt">Vista previa · ${ok.length} de ${r.length} listas</div><div class="grp">${r.map(x=>`<div class="set pe-pv">${x.s?`<span class="ab" style="${scv(x.s)}">${esc(SV[x.s].a)}</span>`:'<span class="ab" style="--sc:var(--c0)">?</span>'}<span class="k">${esc(x.n||'—')}<small>${esc(x.cg)}</small></span>${x.bad?`<span class="pe-bad">${esc(x.bad)}</span>`:I('check','s15')}</div>`).join('')}</div>`:'';
+  const b=document.getElementById('pm-ok');b.disabled=!ok.length;b.textContent=ok.length?`Agregar ${ok.length} ${ok.length===1?'persona':'personas'}`:'Agregar';}
+function peQuitar(p){if(p.own){toast('El jefe dueño de la plataforma no se puede quitar.','warn');return;}S.pm={t:'quitar',id:p.id};
+  const nc=CM.filter(m=>m.q===p.id&&m.e==='p').length;
+  modal('Quitar persona',`<p class="hq">¿Quitar a ${esc(sinTit(p.n))}?</p><div class="gf" style="text-align:center;margin:0 8px 12px">Deja de recibir el enlace público y ya no puede entrar a la colegiada. Sale de Asistentes y del acta de las juntas siguientes.${nc?` Sus ${nc} compromiso${nc===1?'':'s'} pendiente${nc===1?'':'s'} se conserva${nc===1?'':'n'} en el historial.`:' Lo que hizo queda en el historial.'}</div>`,
+    `<button class="btn gray big" data-close="1">Cancelar</button><button class="btn red big" id="pm-ok">Quitar</button>`);}
+function peHoja(){const base=PER.filter(p=>!esCta(p)&&p.ac==='pend').map(p=>p.id);S.pm={t:'hoja',elig:new Set(base),hecha:false};peHojaPintar();}
+function peHojaPintar(){const M=S.pm,l=peOrden(PER.filter(p=>!esCta(p)));
+  if(!M.hecha){modal('Hoja de códigos',`<p class="gf" style="margin:8px 8px 8px">Cada código sirve una sola vez para crear su PIN. Ya van marcados los que no lo han creado. Los moderadores no aparecen: entran con cuenta, contraseña y huella.</p><div class="grp">${l.map(p=>`<button class="set" data-pehel="${p.id}"><span class="ck ${M.elig.has(p.id)?'on':''}" role="checkbox" aria-checked="${M.elig.has(p.id)}">${M.elig.has(p.id)?I('check','s13'):''}</span><span class="ab" style="${scv(p.s)}">${esc(SV[p.s].a)}</span><span class="k">${esc(p.n)}<small>${esc(accTxt(p))}${p.ac==='ok'?' · su PIN actual deja de servir':''}</small></span></button>`).join('')}</div><div style="height:12px"></div>`,
+    `<button class="btn gray big" data-close="1">Cancelar</button><button class="btn solid big" id="pm-ok" ${M.elig.size?'':'disabled'}>Dar ${M.elig.size} ${M.elig.size===1?'código':'códigos'}</button>`,true);return;}
+  const e=l.filter(p=>M.elig.has(p.id));
+  modal('Hoja de códigos',`<div class="pe-hoja"><h3>Colegiada de Quirófano · códigos de entrada</h3><p>${UNIDAD}. Entra a colegiada.ejemplo.mx, escribe tu nombre y tu código y crea tu PIN. Cada código sirve una sola vez.</p><table>${e.map(p=>`<tr><td><b>${esc(p.n)}</b><br><span style="color:#555">${esc(SV[p.s].a)} · ${esc(p.cg)}</span></td><td class="cd">${p.cod}</td></tr>`).join('')}</table></div>`,
+    `<button class="btn gray big" data-close="1">Listo</button><button class="btn solid big" data-toast="En la app se abre la impresión de esta hoja, para recortarla en tiras.">${I('imp','s15')}Imprimir</button>`,true);}
+function peOk(){const M=S.pm;if(!M)return;
+  if(M.t==='add'){const v=id=>document.getElementById(id).value.trim();M.n=v('pm-n');M.cg=v('pm-cg');M.s=document.getElementById('pm-s').value;M.mail=v('pm-mail');M.tg=v('pm-tg');
+    if(!M.n){toast('Falta el nombre.','warn');document.getElementById('pm-n').focus();return;}
+    if(!M.cg){toast('Falta el cargo.','warn');document.getElementById('pm-cg').focus();return;}
+    const p=peNueva(M.n,M.cg,M.s,M.mail,M.tg);closeM();peMostrar(p);render();document.getElementById('pei-'+p.id)?.scrollIntoView({block:'nearest'});if(tel())scrollTo(0,0);
+    toast(`Se agregó a ${sinTit(p.n)}. ${recibe(p)?canal(p).txt+'.':'Falta su correo o Telegram para mandarle el enlace.'} Ya aparece en Asistentes.`);return;}
+  if(M.t==='varias'){const ok=peParsear(M.txt).filter(x=>!x.bad),nv=ok.map(x=>peNueva(x.n,x.cg,x.s));closeM();if(nv[0])S.pe.sel=nv[0].id;Object.assign(S.pe,{q:'',fsv:'',fpa:''});render();
+    toast(`Se agregaron ${nv.length} personas. Falta su correo o Telegram para mandarles el enlace.`);return;}
+  if(M.t==='quitar'){const p=per(M.id),i=PER.indexOf(p);if(i<0){closeM();return;}PER.splice(i,1);BAJA.push(p);
+    const l=peFiltrar();S.pe.sel=(l[Math.min(i,l.length-1)]||PER[0]).id;S.pe.v='lista';if(S.nc.q===p.id)S.nc.q=PER[0].id;closeM();render();
+    toastF(`Se quitó a ${sinTit(p.n)}. Ya no sale en Asistentes ni recibe el enlace.`,()=>{BAJA.splice(BAJA.indexOf(p),1);PER.splice(Math.min(i,PER.length),0,p);S.pe.sel=p.id;S.pe.v=tel()?'persona':'lista';});return;}
+  if(M.t==='hoja'){M.elig.forEach(id=>{const p=per(id);if(p&&!esCta(p)){p.cod=nuevoCod();p.ac='pend';}});M.hecha=true;render();peHojaPintar();return;}
+}
+
+/* ───── Configuración › Servicios: casillas compactas en dos grupos ───── */
+const VACIAS_AB=new Set(['de','del','la','el','los','las','y','e','en','con','para','a']);
+function sugAbr(n,ex,extra){
+  const w=nrm(n).replace(/[^a-z ]/g,' ').split(/\s+/).filter(x=>x&&!VACIAS_AB.has(x)).map(x=>x.toUpperCase());
+  if(!w.length)return '';
+  const c=[];if(w.length>1)c.push(w.map(x=>x[0]).join('').slice(0,4));
+  c.push(w[0].slice(0,3));if(w.length>1)c.push(w[0].slice(0,2)+w[1][0],w[0].slice(0,3)+w[1][0]);c.push(w[0].slice(0,4));
+  for(const x of c)if(x.length>=2&&!errAbr(x,ex,extra))return x;
+  for(let i=0;i<26;i++){const x=w[0].slice(0,2)+String.fromCharCode(65+i);if(!errAbr(x,ex,extra))return x;}
+  return w[0].slice(0,3);
+}
+function salasDe(k){return act().filter(s=>MODO[s].fija===k||MODO[s].lista.includes(k)||valoresSala(s).includes(k)||EXL.some(e=>e.s===s&&e.o===k));}
+function depsDe(k){return {per:PER.filter(p=>p.s===k),sal:salasDe(k),cir:vivas().filter(c=>c.sv===k)};}
+const plur=(n,a,b)=>`${n} ${n===1?a:b}`;
+function depsTxt(k){const D=depsDe(k),z=[];if(D.per.length)z.push(plur(D.per.length,'persona','personas'));if(D.sal.length)z.push(plur(D.sal.length,'sala','salas'));if(D.cir.length)z.push(plur(D.cir.length,'cirugía programada','cirugías programadas'));return yLista(z);}
+function sgMeta(k){const D=depsDe(k),z=[];if(D.per.length)z.push(plur(D.per.length,'persona','personas'));if(D.sal.length)z.push(plur(D.sal.length,'sala','salas'));if(D.cir.length)z.push(D.cir.length+' cir.');return z.join(' · ')||'Sin personas';}
+function sgAddTile(g,d){const A=S.sg.add;
+  if(A&&A.g===g){const er=A.err||'';return `<div class="sg-t sg-form" role="group" aria-label="Agregar otro servicio"><input class="f" id="sg-nn" value="${esc(A.n)}" placeholder="${g==='op'?'Por ejemplo, Cirugía de mano':'Por ejemplo, Hemodiálisis'}" aria-label="Nombre del servicio" autocomplete="off"><input class="f sg-abi ${er?'bad':''}" id="sg-na" value="${esc(A.a)}" maxlength="4" placeholder="ABR" aria-label="Abreviatura sugerida, se puede cambiar" autocomplete="off" spellcheck="false"><div class="sg-fa"><button class="btn plain" data-sgno="1">Cancelar</button><button class="btn solid" data-sgok="1">Agregar</button></div><div class="sg-ferr ${er?'':'ok'}" id="sg-ferr">${er?esc(er):(A.a?`Abreviatura sugerida; la puedes cambiar. ${g==='op'?'Color: '+COLN[sigColor()-1].toLowerCase()+', asignado solo.':'Color: gris, como los de apoyo.'}`:'Escribe el nombre y te sugerimos la abreviatura.')}</div></div>`;}
+  return `<button class="sg-t sg-addt" data-sgnew="${g}" ${d}>${I('mas','s15')}Agregar otro</button>`;}
+function sgFormErr(){const A=S.sg.add;if(!A)return '';if(!A.n.trim())return 'Escribe el nombre del servicio.';return errAbr(A.a,null,S.svNuevo?S.sg.dNew:null);}
+/* Primera vez: una sola pantalla con todo el catálogo ya marcado */
+function sgItem(k){return SV[k]||S.sg.dNew.find(x=>x.key===k);}
+function vSvPrimera(d){
+  const G=S.sg,keys=[...FAB.map(f=>f[0]),...G.dNew.map(x=>x.key)];
+  const op=keys.filter(k=>sgItem(k).p),ap=keys.filter(k=>!sgItem(k).p);
+  const nOp=op.filter(k=>G.dSel.has(k)).length,nAp=ap.filter(k=>G.dSel.has(k)).length;
+  const tile=k=>{const v=sgItem(k),on=G.dSel.has(k),own=k==='ORT';
+    return `<button class="sg-t pick ${on?'':'off'} ${own?'lock':''}" role="checkbox" aria-checked="${on}" data-sgtog="${k}" ${own?'aria-disabled="true" title="Dueño de la plataforma: siempre va"':''} ${d}><span class="sg-ck">${on?I('check','s13'):''}</span><span class="ab" style="--sc:var(--c${on?v.k:0})">${esc(v.a)}</span><span class="nm">${esc(v.n)}</span></button>`;};
+  const grupo=(g,L,n)=>`<section class="sg-g" aria-label="${g==='op'?'Especialidades que operan':'Servicios de apoyo que asisten'}"><div class="sg-gh"><h3>${g==='op'?'Especialidades que operan':'Servicios de apoyo que asisten'}</h3><span>${n} de ${L.length} marcad${g==='op'?'as':'os'} · ${g==='op'?'programan cirugías y ocupan salas':'van a la junta y tienen compromisos'}</span></div>
+    <div class="sg-grid">${L.map(tile).join('')}${sgAddTile(g,d)}</div></section>`;
+  return `<div class="sg-first" lang="es"><div class="sg-fh"><small>Configuración · primera vez</small><h1>Elige los servicios de tu hospital</h1><p>Ya vienen marcados. Desmarca los que tu hospital no tiene y agrega los que falten. Después lo cambias en Configuración › Servicios.</p></div>
+    ${!isMod()?`<div class="banner gray">${I('candado')}<div class="tx"><b>La configuración es del moderador.</b><small>Lo ves como consulta.</small></div></div>`:''}
+    ${grupo('op',op,nOp)}${grupo('ap',ap,nAp)}
+    <div class="sg-bar"><span class="num" id="sg-cnt"><b>${nOp}</b> especialidad${nOp===1?'':'es'} · <b>${nAp}</b> de apoyo</span><button class="btn solid big" data-sglisto="1" ${nOp&&isMod()?'':'disabled'}>Listo</button></div></div>`;
+}
+function sgListo(){
+  const G=S.sg,qued=[];
+  G.dNew.forEach(x=>{SV[x.key]=Object.assign({},x,{on:1,fab:0,own:0});});
+  Object.keys(SV).forEach(k=>{if(G.dNew.some(x=>x.key===k))return;const quiere=G.dSel.has(k);
+    if(quiere){if(!SV[k].on&&SV[k].p)SV[k].k=sigColor(k);SV[k].on=1;return;}
+    if(!SV[k].on)return;
+    if(SV[k].own||depsTxt(k)){qued.push(SV[k].n);return;}
+    SV[k].on=0;});
+  S.svNuevo=false;G.dNew=[];G.add=null;sgLimpiar();render();scrollTo(0,0);
+  const msg=`Listo: ${progs().length} especialidades y ${apoyos().length} servicios de apoyo. Ya salen en Personas, Salas y turnos, el tablero y Agregar cirugía.`;
+  toast(qued.length?`${msg} En esta maqueta ${yLista(qued)} ya ${qued.length===1?'tiene':'tienen'} personas, salas o cirugías: ${qued.length===1?'se quedó marcado':'se quedaron marcados'}. En un hospital nuevo se quitan sin más.`:msg,qued.length?'warn':'check');
+  if(qued.length){clearTimeout(tt);const el=document.querySelector('.toast');tt=setTimeout(()=>el&&el.remove(),9000);}
+}
+/* Después: la misma cuadrícula como panel de gestión, con el editor corto a un lado (hoja en teléfono) */
+function cfgServicios(d){
+  const G=S.sg;if(!SV[G.sel]||!SV[G.sel].on)G.sel='ORT';const ph=tel();
+  const tile=k=>{const v=SV[k],sel=k===G.sel&&!ph;return `<button class="sg-t ${sel?'sel':''}" data-sgsel="${k}" aria-pressed="${sel}"><span class="ab" data-sgab="${k}" style="${scv(k)}">${esc(v.a)}</span><span class="nm"><span data-sgnm="${k}">${esc(v.n)}</span><small>${sgMeta(k)}</small></span></button>`;};
+  const grupo=(g,L)=>`<section class="sg-g"><div class="sg-gh"><h3>${g==='op'?'Especialidades que operan':'Servicios de apoyo que asisten'}</h3><span>${L.length} · ${g==='op'?'programan cirugías y ocupan salas':'van a la junta y tienen compromisos; no ocupan salas'}</span></div>
+    <div class="sg-grid">${L.map(tile).join('')}${sgAddTile(g,d)}</div></section>`;
+  const disp=Object.keys(SV).filter(k=>!SV[k].on);
+  const dispH=disp.length?`<details class="sg-disp" ${G.dispOpen?'open':''}><summary>Disponibles para agregar<span class="chip">${disp.length}</span></summary>
+    <div class="sg-grid">${disp.map(k=>`<button class="sg-t off" data-sgon="${k}" ${d} aria-label="Agregar ${esc(SV[k].n)}"><span class="ab">${esc(SV[k].a)}</span><span class="nm">${esc(SV[k].n)}<small>${SV[k].p?'Opera':'Apoyo'} · tócalo para agregarlo</small></span></button>`).join('')}</div>
+    <div class="gf" style="margin-left:4px">Del catálogo de fábrica o quitados antes. No salen en ningún selector mientras estén aquí.</div></details>`:'';
+  const main=`<div class="sg-main" lang="es">${grupo('op',progs())}${grupo('ap',apoyos())}${dispH}
+    <div class="gf" style="margin-left:4px">Lo marcado aquí es lo único que aparece al elegir servicio en Personas, Salas y turnos, los filtros del tablero y Agregar cirugía. ${ph?'Toca un servicio para editarlo.':'Toca un servicio para editarlo a un lado.'}</div></div>`;
+  return `<div class="sg">${main}${ph?'':`<aside class="sg-ed" aria-label="Servicio elegido">${sgEditor(G.sel,d)}</aside>`}</div>`;
+}
+function sgEditor(k,d){
+  const v=SV[k],D=depsDe(k),own=v.own,G=S.sg,dr=G.aDraft&&G.aDraft.k===k?G.aDraft:null,er=dr?dr.err:'';
+  const usa=v.p?progs().filter(x=>x!==k&&SV[x].k===v.k):[];
+  const pal=v.p?`<div class="sg-pal" role="radiogroup" aria-label="Color de ${esc(v.n)}">${COLN.map((c,i)=>`<button class="sg-sw" role="radio" aria-checked="${v.k===i+1}" data-sgcol="${i+1}" style="--sc:var(--c${i+1})" title="${c}" aria-label="${c}" ${d}>${I('check','s13')}</button>`).join('')}</div>`
+    :`<div class="set"><span class="sw" style="--sc:var(--c0)"></span><span class="k">Gris<small>Los servicios de apoyo van en gris: no ocupan salas</small></span></div>`;
+  const ver=(t,n,lab,sub)=>`<button class="set tap" data-sgver="${t}" ${n?'':'disabled'}><span class="k">${lab}${sub?`<small>${sub}</small>`:''}</span><span class="v num">${n}${I('cr','chev')}</span></button>`;
+  const dt=depsTxt(k);
+  return `<div class="sg-edh"><span class="ab" data-sgab="${k}" style="${scv(k)}">${esc(v.a)}</span><div style="min-width:0"><h2 data-sgnm="${k}">${esc(v.n)}</h2><p>${v.p?'Opera':'Solo asiste'}${own?' · dueño de la plataforma':''}${v.fab?'':' · agregado por el hospital'}</p></div></div>
+  <div class="gt">Datos</div><div class="grp">
+    <label class="set"><span class="k">Nombre</span><input class="f" id="sg-n" value="${esc(v.n)}" autocomplete="off" ${d}></label>
+    <label class="set"><span class="k">Abreviatura<small>Única, de 2 a 4 letras: es la que identifica</small></span><input class="f sg-abi ${er?'bad':''}" id="sg-a" value="${esc(dr?dr.val:v.a)}" maxlength="4" autocomplete="off" spellcheck="false" aria-invalid="${!!er}" aria-describedby="sg-aerr" ${d}></label></div>
+  <div class="errt" id="sg-aerr" ${er?'':'hidden'}>${I('warn','s15')}<span>${esc(er)}</span></div>
+  <div class="gt">Color</div><div class="grp">${pal}</div>
+  <div class="gf">${v.p?(usa.length?`También lo usa ${esc(yLista(usa.map(x=>SV[x].a)))}. Si comparten sala un día, la app le da a uno otro color solo ese día.`:'Paleta de 12 colores. El color ayuda; la abreviatura es la que identifica.'):'Si pasa a operar, toma un color de la paleta.'}</div>
+  <div class="gt">¿Opera o solo asiste?</div><div class="grp"><div class="set"><span class="k">${v.p?'Opera: programa cirugías y ocupa salas':'Solo asiste: va a la junta y tiene compromisos'}${own?'<small>El servicio dueño de la plataforma siempre opera</small>':''}</span>
+    <div class="pe-seg" role="radiogroup" aria-label="Opera o solo asiste"><button role="radio" aria-checked="${!!v.p}" data-sgop="1" ${own||d?'disabled':''}>Opera</button><button role="radio" aria-checked="${!v.p}" data-sgop="0" ${own||d?'disabled':''}>Solo asiste</button></div></div></div>
+  <div class="gt">Lo que tiene</div><div class="grp">
+    ${ver('per',D.per.length,'Personas',D.per.length?esc(D.per.slice(0,2).map(p=>sinTit(p.n)).join(', ')+(D.per.length>2?'…':'')):'')}
+    ${v.p||D.sal.length?ver('sal',D.sal.length,'Salas',D.sal.map(s=>esc(SALAS[s])).join(', ')):''}
+    ${v.p||D.cir.length?ver('cir',D.cir.length,'Cirugías programadas','Semana del 14 al 20 de diciembre'):''}</div>
+  <div class="pe-quit">${own?`<button class="btn red" disabled>Quitar</button><span class="gf">Traumatología y Ortopedia es el servicio dueño de la plataforma: no se puede quitar.</span>`
+    :`<button class="btn red" data-sgquit="${k}" ${d}>Quitar ${esc(v.c)}</button><span class="gf">${dt?`Tiene ${dt}: para quitarlo, primero muévelas.`:'No tiene personas, salas ni cirugías. Pasa a «Disponibles para agregar».'}</span>`}</div>`;
+}
+/* Refresca la pantalla y, en teléfono, la hoja del servicio abierto */
+function sgPintar(){render();if(tel()&&S.sg.sheet&&SV[S.sg.sel])modal(SV[S.sg.sel].n,sgEditor(S.sg.sel,isMod()?'':'disabled'),'',true);}
+function sgLimpiar(){const ok=k=>SV[k]&&SV[k].on;if(S.fSvc&&!ok(S.fSvc))S.fSvc='';if(S.pe.fsv&&!ok(S.pe.fsv))S.pe.fsv='';if(!ok(S.ag.svc)||!SV[S.ag.svc].p)S.ag.svc='ORT';if(!ok(S.ns.sv)||!SV[S.ns.sv].p)S.ns.sv=progs().find(k=>k!=='ORT')||'ORT';if(S.pub.svc&&!ok(S.pub.svc))S.pub.svc='';}
+function sgVer(k,t){const D=depsDe(k);closeM();
+  if(t==='per'){S.scr='cfg';S.cfgT='per';Object.assign(S.pe,{fsv:k,q:'',fpa:'',v:'lista'});if(D.per[0])S.pe.sel=D.per[0].id;}
+  else if(t==='sal'){S.scr='cfg';S.cfgT='salas';if(D.sal.length)S.cs=D.sal[0];S.cfgV=tel()?'ed':'list';}
+  else{S.scr='tab';S.fSvc=k;S.vista='sem';}
+  render();scrollTo(0,0);}
+function sgQuitar(k){const v=SV[k];if(v.own)return;const D=depsDe(k),dt=depsTxt(k);
+  if(dt){S.sg.qk=k;modal('No se puede quitar',`<div class="banner red" style="margin:8px 0 10px">${I('x')}<div class="tx"><b>${esc(v.n)} tiene ${dt}. Muévelas primero.</b><small>Cambia a esas personas de servicio o quítalas, deja las salas a otro servicio y mueve o cancela las cirugías. Después ya se puede quitar.</small></div></div>
+    <div class="grp">${D.per.length?`<button class="set tap" data-sgver="per"><span class="k">Ver sus personas<small>${esc(D.per.map(p=>sinTit(p.n)).join(', '))}</small></span><span class="v num">${D.per.length}${I('cr','chev')}</span></button>`:''}
+    ${D.sal.length?`<button class="set tap" data-sgver="sal"><span class="k">Ver sus salas<small>${esc(D.sal.map(s=>SALAS[s]).join(', '))}</small></span><span class="v num">${D.sal.length}${I('cr','chev')}</span></button>`:''}
+    ${D.cir.length?`<button class="set tap" data-sgver="cir"><span class="k">Ver sus cirugías en el tablero<small>Semana del 14 al 20 de diciembre</small></span><span class="v num">${D.cir.length}${I('cr','chev')}</span></button>`:''}</div><div style="height:12px"></div>`,
+    `<button class="btn gray big" data-close="1">Entendido</button>`);return;}
+  const L=[...progs(),...apoyos()],i=L.indexOf(k);v.on=0;S.sg.sel=L[i+1]||L[i-1]||'ORT';S.sg.sheet=false;closeM();sgLimpiar();render();
+  toastF(`Se quitó ${v.n}. Quedó en «Disponibles para agregar» y ya no sale en ningún selector.`,()=>{v.on=1;S.sg.sel=k;});
+}
+function sgOp(k,p){const v=SV[k];if(v.own||!!v.p===!!p)return;
+  if(!p){const D=depsDe(k);if(D.sal.length||D.cir.length){const z=[];if(D.cir.length)z.push('mueve sus '+plur(D.cir.length,'cirugía','cirugías'));if(D.sal.length)z.push('deja '+plur(D.sal.length,'sala','salas')+' a otro servicio');toast(`Para que ${v.c} solo asista, primero ${yLista(z)}: un servicio de apoyo no ocupa salas.`,'warn');return;}
+    const meds=D.per.filter(x=>x.rol==='med');const k0=v.k;v.p=0;v.k=0;meds.forEach(x=>x.rol='asi');sgLimpiar();sgPintar();
+    toastF(`${v.c} ahora solo asiste: va en gris.${meds.length?` ${plur(meds.length,'persona pasó','personas pasaron')} a asistente.`:''}`,()=>{v.p=1;v.k=k0;meds.forEach(x=>x.rol='med');});return;}
+  v.p=1;v.k=sigColor(k);sgPintar();toastF(`${v.c} ahora opera: tomó el color ${COLN[v.k-1].toLowerCase()} y ya sale al elegir servicio en salas, tablero y Agregar cirugía.`,()=>{v.p=0;v.k=0;});
+}
+function sgAgregar(){const A=S.sg.add;if(!A)return;const er=sgFormErr();if(er){A.err=er;const f=document.getElementById('sg-ferr');if(f){f.textContent=er;f.classList.remove('ok');}document.getElementById(A.n.trim()?'sg-na':'sg-nn')?.focus();return;}
+  const a=A.a.trim().toUpperCase(),n=A.n.trim().replace(/\s+/g,' ').slice(0,40);let key=a;while(SV[key]||S.sg.dNew.some(x=>x.key===key))key+='_';
+  const p=A.g==='op'?1:0,x={key,a,n,c:n,p,k:p?sigColor():0,on:1,fab:0,own:0};
+  if(S.svNuevo){S.sg.dNew.push(x);S.sg.dSel.add(key);S.sg.add=null;render();toast(`Se agregó ${n} (${a}), ya marcado.`);return;}
+  SV[key]=x;S.sg.add=null;S.sg.sel=key;if(tel())S.sg.sheet=false;render();
+  toastF(`Se agregó ${n} (${a})${p?` con color ${COLN[x.k-1].toLowerCase()}`:''}. Ya sale al elegir servicio.`,()=>{delete SV[key];S.sg.sel='ORT';});
 }
 
 
@@ -2182,6 +2616,8 @@ const svMenu=s=>MODO[s].todos?progs():MODO[s].lista.filter(k=>SV[k]);
 let fotoS=null;
 const tomar=()=>{fotoS=JSON.stringify({REP,TOP,MODO,OFRECE,EXL});};
 function deshacer(){if(!fotoS)return;const x=JSON.parse(fotoS);fotoS=null;[[REP,x.REP],[TOP,x.TOP],[MODO,x.MODO],[OFRECE,x.OFRECE],[EXL,x.EXL]].forEach(([a,b])=>a.splice(0,a.length,...b));S.fpend=-1;S.fchg=false;render();toast('Se deshizo el cambio.','info');}
+let undoF=null;
+function toastF(m,fn,warn){toast(m,warn?'warn':'check');undoF=fn;const el=document.querySelector('.toast');if(!el)return;el.insertAdjacentHTML('beforeend','<button class="btn plain" data-undof="1">Deshacer</button>');clearTimeout(tt);tt=setTimeout(()=>{el.remove();undoF=null;},6500);}
 function toastU(m,warn){toast(m,warn?'warn':'check');const el=document.querySelector('.toast');if(!el)return;el.insertAdjacentHTML('beforeend','<button class="btn plain" data-undo="1">Deshacer</button>');clearTimeout(tt);tt=setTimeout(()=>el.remove(),6500);}
 /* Buscador del catálogo de servicios: busca al escribir, por nombre o abreviatura, sin importar acentos */
 function svBuscar(q,fuera,prim){
@@ -2334,12 +2770,10 @@ function cfgPub(d){
     <div class="set"><span class="k">Enlace de esta colegiada<small class="num" style="overflow-wrap:anywhere">${P.on?linkPub():'Apagado: nadie puede abrirlo'}</small></span>${P.on?`<button class="cpb" data-copy="${linkPub()}" ${d}>${I('copiar','s15')}<span>Copiar enlace</span></button>`:''}</div>
     <div class="set"><span class="k">Enlace activo<small>Apágalo y deja de abrir para todos</small></span><button class="switch" role="switch" aria-checked="${P.on}" id="c-pubon" aria-label="Enlace activo" ${d}></button></div>
     <button class="set tap" id="c-pubnew" ${d}><span class="k">Cambiar enlace<small>Crea uno nuevo; el anterior deja de funcionar</small></span><span class="v">${I('cr','chev')}</span></button>
-    <div class="set"><span class="k">Enviar solo al cerrar la colegiada<small>Por correo o Telegram, a cada persona del directorio con su medio</small></span><button class="switch" role="switch" aria-checked="${P.auto}" id="c-pubauto" aria-label="Enviar solo al cerrar" ${d}></button></div>
+    <div class="set"><span class="k">Enviar solo al cerrar la colegiada<small>A ${n} de ${PER.length} personas, a cada quien por correo, Telegram o ambos. Quién y por dónde se ajusta en Personas</small></span><button class="switch" role="switch" aria-checked="${P.auto}" id="c-pubauto" aria-label="Enviar solo al cerrar" ${d}></button></div>
     <div class="set"><span class="k">Vigencia<small>Caduca solo al terminar la semana que cubre: domingo 20 dic, 23:59</small></span></div>
     <button class="set tap" data-scr="pub"><span class="k">Ver como lo ve quien lo abre</span><span class="v">${I('cr','chev')}</span></button></div>
-  <div class="gf">Se renueva cada colegiada. No pide cuenta ni clave, es de solo lectura y no aparece en buscadores. Antes del cierre solo dice que aún no está autorizada. Quien tenga el enlace ve nombres, NSS y diagnósticos.</div>
-  <div class="gt">Quién recibe el enlace · ${n} de ${PER.length} personas del directorio</div><div class="grp">${PER.map(p=>`<div class="set"><span class="ab" style="${scv(p.s)};min-width:44px;justify-content:center">${SV[p.s].a}</span><span class="k">${esc(p.n)}<small>${esc(contacto(p))}</small></span><select class="f" id="md-${p.id}" ${d} style="width:130px" aria-label="Medio de ${esc(p.n)}">${Object.entries(MDN).map(([k,v])=>`<option value="${k}" ${p.md===k?'selected':''}>${v}</option>`).join('')}</select></div>`).join('')}</div>
-  <div class="gf">Cada persona del directorio con su medio: correo, Telegram o ninguno. La app solo manda el enlace; no envía nada a otros sistemas.</div>`;
+  <div class="gf">Se renueva cada colegiada. No pide cuenta ni clave, es de solo lectura y no aparece en buscadores. Antes del cierre solo dice que aún no está autorizada. Quien tenga el enlace ve nombres, NSS y diagnósticos. La app solo manda el enlace; no envía nada a otros sistemas.</div>`;
 }
 
 
@@ -2426,7 +2860,7 @@ function modal(title,body,foot,keep,wide){
   document.getElementById('capa').innerHTML=`<div class="velo" data-close="1"></div><div class="modal ${keep?'noanim':''} ${wide?'wide':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh-h"><button class="btn plain" data-close="1" style="justify-self:start">Cerrar</button><h2>${esc(title)}</h2><span></span></div><div class="sh-b">${body}</div>${foot?`<div class="ft">${foot}</div>`:''}</div>`;
   if(keep){const w=document.querySelector('#capa .dcw');if(w)w.scrollLeft=sl;const b=document.querySelector('#capa .modal .sh-b');if(b)b.scrollTop=st;}
 }
-const closeM=()=>{document.getElementById('capa').innerHTML='';S.mv=null;S.enc=null;};
+const closeM=()=>{document.getElementById('capa').innerHTML='';S.mv=null;S.enc=null;S.pm=null;S.sg.sheet=false;S.sg.qk=null;};
 function hojaCir(id){
   const c=byId(id),e=estado(c),cm=CM.filter(m=>m.c===id),t=turnoDe(c.a);
   const r=(k,v)=>`<div class="set"><span class="k">${k}</span><span class="v" style="text-align:right;white-space:normal">${v}</span></div>`;
@@ -2545,7 +2979,7 @@ function hojaCerrar(){
   const pres=PER.filter(p=>p.pres),aus=PER.filter(p=>!p.pres),act=CM.filter(m=>m.ci==='act'),rp=CM.filter(m=>m.ci==='ant'&&m.e==='p').length;
   modal('Cerrar colegiada',`<div style="font-size:20px;font-weight:700;text-align:center;margin:8px 0 4px">Quedan autorizadas ${col.length} cirugías</div><div class="gf" style="text-align:center;margin:0 0 6px">Semana del 14 al 20 de diciembre. Después del cierre, los cambios en salas colegiadas se solicitan y llevan motivo.</div>
   ${vivas().some(c=>c.hosp)?`<div class="banner blue">${I('cama')}<div class="tx"><b>${vivas().filter(c=>c.hosp).length} cirugías de pacientes hospitalizados ya están programadas.</b><small>No pasan por la junta: no se cuentan aquí.</small></div></div>`:''}
-  ${S.pub.on&&S.pub.auto?`<div class="banner blue">${I('enlace')}<div class="tx"><b>Se enviará el enlace público a ${nEnv()} personas del directorio.</b><small>Por correo o Telegram, a cada quien por su medio. Es de solo lectura y caduca solo al terminar la semana.</small></div></div>`:`<div class="banner gray">${I('enlace')}<div class="tx"><b>No se enviará el enlace público.</b><small>${S.pub.on?'El envío automático está apagado en Configuración.':'El enlace público está apagado en Configuración.'}</small></div></div>`}
+  ${S.pub.on&&S.pub.auto?`<div class="banner blue">${I('enlace')}<div class="tx"><b>Se enviará el enlace público a ${nEnv()} personas de la colegiada.</b><small>Por correo o Telegram, a cada quien por su medio. Es de solo lectura y caduca solo al terminar la semana.</small></div></div>`:`<div class="banner gray">${I('enlace')}<div class="tx"><b>No se enviará el enlace público.</b><small>${S.pub.on?'El envío automático está apagado en Configuración.':'El enlace público está apagado en Configuración.'}</small></div></div>`}
   ${rp?`<div class="banner orange">${I('warn')}<div class="tx"><b>Faltan ${rp} compromisos de la sesión pasada por revisar.</b><small>En el acta quedarán como «sin revisar».</small></div></div>`:''}
   <div class="gt">Cirugías que quedan autorizadas</div><div class="grp">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="set"><span class="ab" style="${scv(k)}">${SV[k].a}</span><span class="k">${SV[k].n}</span><span class="v num">${n}</span></div>`).join('')}</div>
   <div class="gt">Compromisos</div><div class="grp"><div class="set"><span class="k">Anotados en esta junta</span><span class="v num">${act.length}</span></div><div class="set"><span class="k">Cirugías con compromiso pendiente</span><span class="v num">${new Set(act.filter(m=>m.c).map(m=>m.c)).size}</span></div></div>
@@ -2659,7 +3093,7 @@ document.addEventListener('click',e=>{
   if('pfx' in D){S.pub.fx=D.pfx==='1';render();return;}
   if(D.pclr){CAP={};capSave();render();toast('Se quitaron las palomitas de este equipo.','info');return;}
   if(D.csala){irSala(+D.csala);return;}
-  if(D.cfgt){S.cfgT=D.cfgt;cerrarPop();render();scrollTo(0,0);return;}
+  if(D.cfgt){if(D.go)S.scr=D.go;S.cfgT=D.cfgt;if(D.cfgt==='per')S.pe.v='lista';cerrarPop();render();scrollTo(0,0);return;}
   if(D.hopen){S.hOpen=!S.hOpen;render();return;}
   if(D.saback){const s=S.cs;S.cfgV='list';cerrarPop();render();document.getElementById('sai-'+s)?.scrollIntoView({block:'center'});return;}
   if(D.saadd){let k=act().length+1;const ns=new Set(act().map(i=>SALAS[i].toLowerCase()));while(ns.has(('sala '+k)))k++;const v='Sala '+k;
@@ -2688,6 +3122,37 @@ document.addEventListener('click',e=>{
     if(o!==D.saset){tomar();REP[cs][dd][t]=D.saset;}render();const nc=document.getElementById(`rc-${dd}-${t}`);if(nc){nc.focus({preventScroll:true});nc.classList.add('flash');}
     if(o!==D.saset)toastU(`${DIAS[dd][0]}, ${TURN[t].toLowerCase()}: ${nomO(D.saset)}.`);return;}
   if(D.undo){document.querySelectorAll('.toast').forEach(x=>x.remove());deshacer();return;}
+  if(D.undof){document.querySelectorAll('.toast').forEach(x=>x.remove());const f=undoF;undoF=null;if(f){f();sgLimpiar();render();toast('Se deshizo el cambio.','info');}return;}
+  /* Barra: servicios sin configurar (primera vez) o ya configurados */
+  if(D.svmodo){if(D.svmodo==='nuevo'){S.svNuevo=true;S.sg.dSel=new Set(FAB.map(f=>f[0]));S.sg.dNew=[];S.sg.add=null;S.scr='cfg';S.cfgT='svc';}else{S.svNuevo=false;S.sg.add=null;S.sg.dNew=[];}closeM();render();scrollTo(0,0);return;}
+  /* Configuración › Personas */
+  if(D.pesel){S.pe.sel=D.pesel;S.pe.v='persona';render();if(tel())scrollTo(0,0);return;}
+  if(D.peback){S.pe.v='lista';render();document.getElementById('pei-'+S.pe.sel)?.scrollIntoView({block:'center'});return;}
+  if(D.peadd){peAgregar();return;}
+  if(D.pevar){peVarias();return;}
+  if(D.pehoja){peHoja();return;}
+  if(D.pefalta){Object.assign(S.pe,{fpa:'falta',q:'',fsv:''});render();return;}
+  if(D.pehel&&S.pm){const M=S.pm;M.elig.has(D.pehel)?M.elig.delete(D.pehel):M.elig.add(D.pehel);peHojaPintar();return;}
+  if(b.id==='pm-ok'){peOk();return;}
+  if(D.pequit){peQuitar(per(S.pe.sel));return;}
+  if(D.pecod){const p=per(S.pe.sel);if(esCta(p))return;p.cod=nuevoCod();p.ac='pend';render();toast(`Código para ${sinTit(p.n)}: ${p.cod}. Sirve una sola vez para crear su PIN.`);return;}
+  if(D.pemod){const p=per(S.pe.sel);if(p.own)return;p.mod=p.mod?0:1;
+    if(p.mod){p.cod='';render();toast(`${sinTit(p.n)} ahora es moderador: entra con cuenta, contraseña y huella; no lleva PIN.`);}
+    else{if(!p.jsv)p.ac='pend';render();toast(`${sinTit(p.n)} ya no es moderador. Ahora entra con nombre y PIN: dale un código.`,'info');}return;}
+  if(D.perol){const p=per(S.pe.sel);p.rol=D.perol;render();return;}
+  if(D.pech){const p=per(S.pe.sel);p[D.pech]=!p[D.pech];render();const c=canal(p);if(c.w.length){toast(`${sinTit(p.n)}: ${c.w.join(' y ')}. Escríbelo para que le llegue.`,'warn');document.getElementById(D.pech==='ce'?'pe-mail':'pe-tg')?.focus();}return;}
+  /* Configuración › Servicios */
+  if(D.sgtog){if(D.sgtog==='ORT'){toast('Traumatología y Ortopedia es el servicio dueño de la plataforma: siempre va.','info');return;}const G=S.sg;G.dSel.has(D.sgtog)?G.dSel.delete(D.sgtog):G.dSel.add(D.sgtog);render();document.querySelector(`[data-sgtog="${D.sgtog}"]`)?.focus({preventScroll:true});return;}
+  if(D.sglisto){sgListo();return;}
+  if(D.sgnew){const g=D.sgnew;S.sg.add={g,n:'',a:'',aEdit:false,err:''};render();document.getElementById('sg-nn')?.focus();return;}
+  if(D.sgno){S.sg.add=null;render();return;}
+  if(D.sgok){sgAgregar();return;}
+  if(D.sgsel){const G=S.sg;if(G.sel!==D.sgsel)G.aDraft=null;G.sel=D.sgsel;if(tel()){G.sheet=true;sgPintar();return;}render();return;}
+  if(D.sgon){const k=D.sgon,v=SV[k];v.on=1;if(v.p)v.k=sigColor(k);S.sg.sel=k;render();toastF(`Se agregó ${v.n}. Ya sale al elegir servicio.`,()=>{v.on=0;S.sg.sel='ORT';});return;}
+  if(D.sgcol){const v=SV[S.sg.sel];v.k=+D.sgcol;sgPintar();return;}
+  if(D.sgop){sgOp(S.sg.sel,+D.sgop);return;}
+  if(D.sgquit){sgQuitar(D.sgquit);return;}
+  if(D.sgver){const k=S.sg.qk||S.sg.sel;S.sg.qk=null;sgVer(k,D.sgver);return;}
   if(b.id==='fija-ok'){const F=S.fconf;S.fconf=null;if(F)aplicarFija(F.s,F.svc);return;}
   if(D.ctur){const i=+D.ctur,cs=S.cs;tomar();TOP[cs][i]=TOP[cs][i]?0:1;
     const n=vivas().filter(c=>c.s===cs&&(i===3?c.d>=5:c.d<5&&turnoDe(c.a)===i)).length;render();
@@ -2767,8 +3232,6 @@ document.addEventListener('click',e=>{
   if(b.id==='cmmine'){S.cmMine=!S.cmMine;render();return;}
   if(D.man){const m={abrir:'Se abrió la carga preliminar de la semana del 21 de diciembre.',adelantar:'En la app eliges la nueva fecha y hora; todos ven el cambio.',retrasar:'En la app eliges la nueva fecha y hora; todos ven el cambio.'};toast(m[D.man],'info');return;}
   if(b.id==='c-pausa'){S.pausa=!S.pausa;render();toast(S.pausa?'Colegiada en pausa por tiempo indefinido.':'Colegiada reanudada.');return;}
-  if(b.id==='ns-p2'){S.nsv.p=S.nsv.p?0:1;render();return;}
-  if(b.id==='ns-add'){const N=S.nsv,er=errAbr(N.a);if(er){toast(er,'warn');return;}const a=N.a.trim().toUpperCase(),col=N.p?COLN[sigColor()-1]:'gris';SVL.push([a,N.n.trim()||'Servicio nuevo',N.p]);armarSV();Object.assign(N,{n:'',a:''});render();toast(`Se agregó ${a} con color ${col.toLowerCase()}.`);return;}
   if(D.ofr){const s=+D.ofr;tomar();OFRECE[s]=!OFRECE[s];render();toastU(OFRECE[s]?`Los huecos libres de la ${SALAS[s]} se ofrecen: salen «Disponible» para los demás.`:`Los huecos libres de la ${SALAS[s]} ya no se ofrecen.`);return;}
   if(D.toast){toast(D.toast,'info');return;}
 },true);
@@ -2779,7 +3242,11 @@ document.addEventListener('change',e=>{
   if(el.id==='fsala'){S.fSala=+el.value;render();return;}
   if(el.id==='pf-svc'){S.pub.svc=el.value;render();return;}
   if(el.id==='pf-sala'){S.pub.sala=+el.value;render();return;}
-  if(el.id.startsWith('md-')){const p=per(el.id.slice(3));p.md=el.value;render();return;}
+  if(el.id==='pe-fsv'){S.pe.fsv=el.value;render();return;}
+  if(el.id==='pe-fpa'){S.pe.fpa=el.value;render();return;}
+  if(el.id==='pe-s'){const p=per(S.pe.sel),s=SV[el.value];p.s=el.value;let x='';if(!s.p&&p.rol==='med'){p.rol='asi';x=` ${s.c} solo asiste, así que pasó a asistente.`;}render();toast(`${sinTit(p.n)} pasó a ${s.c}.${x}`);return;}
+  if(el.id==='pm-s'&&S.pm){S.pm.s=el.value;const s=SV[el.value],g=document.getElementById('pm-pap');if(g)g.textContent=`Entra como ${s.p?'médico de la colegiada: programa por '+s.a:'asistente: su servicio solo asiste'}. Se puede cambiar después.`;return;}
+  if(el.id==='pe-tg'){const p=per(S.pe.sel);if(p.tg&&p.tg[0]!=='@'){p.tg='@'+p.tg;el.value=p.tg;peLigero(p);}return;}
   const mt=/^c-t(\d)$/.exec(el.id);if(mt){const i=+mt[1],old=TUR[i].a;TUR[i].a=+el.value;if(!(TUR[0].a<TUR[1].a&&TUR[1].a<TUR[2].a)){TUR[i].a=old;toast('Cada turno debe empezar después del anterior.','warn');}trR();render();return;}
   if(el.id==='c-sname'){render();return;}
   if(el.id==='x-d'){S.nx.d=+el.value;return;}
@@ -2817,9 +3284,16 @@ document.addEventListener('input',e=>{
   if(el.id==='x-mot'){S.nx.mot=el.value;return;}
   if(el.id==='ns-p'){S.ns.p=el.value;return;}
   if(el.id==='ns-op'){S.ns.op=el.value;return;}
-  if(el.id==='ns-n'){S.nsv.n=el.value;return;}
-  if(el.id==='ns-a'){S.nsv.a=el.value;const er=errAbr(el.value),box=document.getElementById('ns-err');el.classList.toggle('bad',!!er);el.setAttribute('aria-invalid',!!er);box.hidden=!er;box.querySelector('span').textContent=er;document.getElementById('ns-add').disabled=!!er;return;}
+  if(el.id==='pe-q'){S.pe.q=el.value;document.getElementById('pe-items').innerHTML=peItems();document.getElementById('pe-cnt').textContent=peCnt();return;}
+  if(el.dataset&&el.dataset.pf){const p=per(S.pe.sel);if(!p)return;const f=el.dataset.pf,v=el.value.replace(/[<>]/g,'');if((f==='n'||f==='cg')&&!v.trim())return;p[f]=f==='n'||f==='cg'?v:v.trim();peLigero(p);return;}
+  if(el.id==='pm-txt'&&S.pm){S.pm.txt=el.value;pePrev();return;}
+  if(el.id==='sg-nn'&&S.sg.add){const A=S.sg.add;A.n=el.value;if(!A.aEdit){A.a=sugAbr(el.value,null,S.svNuevo?S.sg.dNew:null);const ia=document.getElementById('sg-na');if(ia)ia.value=A.a;}A.err='';const f=document.getElementById('sg-ferr');if(f){f.classList.add('ok');f.textContent=A.a?'Abreviatura sugerida; la puedes cambiar. El color se asigna solo.':'Escribe el nombre y te sugerimos la abreviatura.';}document.getElementById('sg-na')?.classList.remove('bad');return;}
+  if(el.id==='sg-na'&&S.sg.add){const A=S.sg.add;A.a=el.value.toUpperCase();A.aEdit=true;const er=A.a?errAbr(A.a,null,S.svNuevo?S.sg.dNew:null):'';A.err=er;el.classList.toggle('bad',!!er);const f=document.getElementById('sg-ferr');if(f){f.textContent=er||'Así se verá en el tablero y en el acta.';f.classList.toggle('ok',!er);}return;}
+  if(el.id==='sg-n'){const v=SV[S.sg.sel],t=el.value.replace(/[<>]/g,'').replace(/\s+/g,' ').slice(0,40);if(!t.trim())return;v.n=t;v.c=t;document.querySelectorAll(`[data-sgnm="${v.key}"]`).forEach(e=>e.textContent=t);return;}
+  if(el.id==='sg-a'){const v=SV[S.sg.sel],a=el.value.trim().toUpperCase(),er=errAbr(a,v.key);S.sg.aDraft={k:v.key,val:el.value,err:er};el.classList.toggle('bad',!!er);el.setAttribute('aria-invalid',!!er);const box=document.getElementById('sg-aerr');if(box){box.hidden=!er;box.querySelector('span').textContent=er;}
+    if(!er){v.a=a;S.sg.aDraft=null;document.querySelectorAll(`[data-sgab="${v.key}"]`).forEach(e=>e.textContent=a);}return;}
 });
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('sg-disp'))S.sg.dispOpen=e.target.open;},true);
 function pubMover(k){const L=pubDia(),i=L.findIndex(x=>x.id===S.pub.sel),j=i+k;if(i<0||j<0||j>=L.length)return;S.pub.sel=L[j].id;render();document.querySelector('.pr.on')?.scrollIntoView({block:'nearest'});}
 document.addEventListener('keydown',e=>{
   const el=e.target,mb=/^b-(dx|op)$/.exec(el.id||'');
@@ -2835,7 +3309,12 @@ document.addEventListener('keydown',e=>{
     let j=i+({ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols}[e.key]);j=Math.max(0,Math.min(L.length-1,j));L[j].focus();e.preventDefault();return;}
   if(S.scr==='cfg'&&S.cfgT==='salas'&&!tel()&&(e.key==='ArrowDown'||e.key==='ArrowUp')&&el.closest&&el.closest('.sa-ls')&&!document.querySelector('#capa .modal')){
     const L=act(),i=L.indexOf(S.cs),j=i+(e.key==='ArrowDown'?1:-1);if(j>=0&&j<L.length){e.preventDefault();irSala(L[j],true);document.getElementById('sai-'+L[j])?.scrollIntoView({block:'nearest'});}return;}
-  if(e.key==='Escape'){closeM();return;}
+  if(e.key==='Enter'&&(el.id==='sg-nn'||el.id==='sg-na')){e.preventDefault();sgAgregar();return;}
+  if(e.key==='Enter'&&S.pm&&S.pm.t==='add'&&el.tagName==='INPUT'){e.preventDefault();peOk();return;}
+  if(S.scr==='cfg'&&S.cfgT==='per'&&!tel()&&(e.key==='ArrowDown'||e.key==='ArrowUp')&&el.closest&&el.closest('.pe-sc')&&!document.querySelector('#capa .modal')){
+    const L=peFiltrar(),i=L.findIndex(p=>p.id===S.pe.sel),n=L[Math.max(0,Math.min(L.length-1,i+(e.key==='ArrowDown'?1:-1)))];if(!n)return;e.preventDefault();S.pe.sel=n.id;
+    const sc=document.getElementById('pe-items'),st=sc?sc.scrollTop:0;render();const sc2=document.getElementById('pe-items');if(sc2)sc2.scrollTop=st;const it=document.getElementById('pei-'+n.id);if(it){it.focus({preventScroll:true});it.scrollIntoView({block:'nearest'});}return;}
+  if(e.key==='Escape'){if(S.sg.add&&!document.querySelector('#capa .modal')){S.sg.add=null;render();return;}closeM();return;}
   if(S.scr==='pub'&&S.pub.v==='dia'&&S.mom==='cerrada'&&(e.key==='ArrowDown'||e.key==='ArrowUp')&&!el.closest('input,select,textarea')&&!document.querySelector('#capa .modal')){e.preventDefault();pubMover(e.key==='ArrowDown'?1:-1);}
 });
 
