@@ -35,7 +35,7 @@ export default function PaginaMiAcceso() {
 async function Contenido() {
   const { cliente, sesion } = await exigirSesion({ conNombre: true });
   if (!sesion.nombre_fijo || sesion.compartida) redirect("/inicio");
-  const [equipos, estado, foto, contexto, servicio] = await Promise.all([
+  const [{ equipos, maximo }, estado, foto, contexto, servicio] = await Promise.all([
     leerMisEquipos(cliente),
     estadoDispositivo(cliente, { marcar: false }).catch(() => null),
     miFoto(cliente).catch(() => null),
@@ -60,6 +60,7 @@ async function Contenido() {
       tienePin6={Boolean(estado?.tienePin6)}
       huellaEnEsteEquipo={Boolean(estado?.tienePasskey)}
       equipos={equipos}
+      maximoEquipos={maximo}
     />
   );
 }

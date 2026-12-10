@@ -310,3 +310,58 @@ texto. Dos peticiones aceptadas para 0810: (1) `fn_cambiar_datos_colegiada` camb
 `servicio_origen_nombre` sin generar código nuevo; (2) `app.contexto_acceso()` devuelve
 `servicio_anfitrion_id` también para médicos de base, residentes y jefe cuando su servicio es el
 anfitrión de la unidad.
+
+## 9. Como quedó construido (cierre, 10 dic)
+
+Rama `acceso-cierre` (desde `acceso`); reporte `docs/estado/reportes/acceso-cierre.md`. Lo que
+cambió respecto a este plan:
+
+**Migraciones.** Además de 0800–0810: **0811** (lo que `/entrada` pide a la base:
+`hospital_de_codigo`, `revisar_codigo`; el boleto solo se canjea en el equipo para el que se
+emitió), **0812** (dirección del hospital para la hoja), **0813** (candidatos a moderador y
+hospital de la colegiada), **0814** (`codigo_vencio_en` en `accesos_del_servicio` y
+`personas_de_la_colegiada`; `maximo` en `mis_equipos`) y **0815** (rotación de la pimienta).
+Siguiente libre: 0816.
+
+**Contrato con Quirófano (firmas reales).**
+- `app.contexto_acceso() → (personal_id, nombre, unidad_id, grupo, servicio_id,
+  servicio_anfitrion_id, servicio_origen_nombre, via, es_moderador)`; `app.unidad_de_acceso()`,
+  `app.servicio_colegiada()`, `app.es_moderador()`.
+- `app.fn_alta_colegiada_en_bloque(p_personas jsonb) → table (referencia uuid, personal_id uuid,
+  vence_en timestamptz, ya_existia boolean)`: devuelve **`vence_en`, no el código**. Cada elemento
+  lleva `{referencia, nombre, grupo, servicio_origen_nombre, huella}`; `huella` (64 hex) es la del
+  código que genera el servidor con la pimienta. Por eso Quirófano no la llama desde el
+  navegador: en el servidor, como `agregarALaColegiada` (`src/lib/servidor/colegiada.ts`), pide
+  los códigos a `codigosParaModerador` (`privilegiado/codigos-colegiada.ts`, que primero comprueba
+  al moderador), manda sus propias `referencia` y con la respuesta arma las tiras de
+  `_acceso/HojaCodigos.tsx` (el código en claro solo vive en esa respuesta).
+- `app.fn_nuevo_codigo_alta(p_persona, p_huella bytea)` y `app.fn_dar_codigo_pin(p_persona,
+  p_huella bytea)` devuelven `timestamptz` (vence); `app.fn_anular_codigo(p_persona) → integer`.
+  `app.fn_cambiar_datos_colegiada(p_persona, p_nombre, p_grupo, p_servicio_origen_nombre)`,
+  `app.fn_baja_colegiada(p_persona)`, `app.fn_nombrar_moderador(p_persona, p_servicio) → uuid`,
+  `app.fn_quitar_moderador(p_id)`, `app.fn_alta_moderador(p_nombre) → uuid`,
+  `app.fn_estrenar_colegiada() → uuid`, `app.personas_de_la_colegiada()`,
+  `app.moderadores_de_la_colegiada()`.
+- `src/lib/datos/acceso.ts` exporta `contextoAcceso(cliente)`, `esModerador(cliente)`,
+  `exigirGrupo(grupos)`, `pantallaDelGrupo(contexto)` y `dentroDeGrupos(...)`; `RUTA_COLEGIADA`
+  vive en `src/lib/acceso/colegiada.ts`. `app.fn_agregar_colegiada` (§2) no existe: la reemplazó
+  el alta en bloque (§8).
+
+**Otras firmas que cambiaron.** `app.fn_agregar_personas(p_nombres, p_huellas bytea[], p_grupo,
+p_fin)`; `app.canjear_codigo(p_hospital, p_huella, p_equipo, p_navegador, p_ip) → (resultado,
+persona, nombre, tipo, boleto)`; `app.canjear_boleto(p_boleto, p_usuario, p_recordar,
+p_equipo)`; `app.entrar_con_passkey(p_hospital, p_credencial, p_contador, p_equipo, p_navegador,
+p_ip)`.
+
+**Desviaciones.**
+- Foto de perfil solo para la gente de Piso (la colegiada no tiene foto ni ese paso), no
+  «opcional para la colegiada».
+- El máximo de equipos recordados es el parámetro `dispositivos_por_persona` del servicio (2 de
+  fábrica), también en los textos («Mis equipos · N de M»).
+- Búsqueda en la computadora del piso: 60 / 10 min por computadora (no 30).
+- Pimienta: la versión no es un número que se lleve a mano; se deriva de la pimienta (HMAC, 2…32767)
+  y viaja en el prehash (`«<hex>:<v>»`, y `«,<hex>:<v_ant>»` durante una rotación). Los códigos no
+  guardan versión: se buscan con la huella de las dos. Ver `.env.example` para rotar.
+- Freno por IP, además de PIN y código, en buscar nombre, huella en equipo nuevo y `/h`.
+- Pantallas de acceso con `Cache-Control: no-store` y `Referrer-Policy: no-referrer` desde el proxy.
+- La hoja de la colegiada usa la misma hoja de Jefatura (`_acceso/HojaCodigos.tsx`, en su diálogo).

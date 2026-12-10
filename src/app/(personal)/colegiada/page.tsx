@@ -6,6 +6,7 @@ import { Esqueleto } from "@/componentes/ui";
 import { comoEstadoColegiada, esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
 import { exigirGrupo, pantallaDelGrupo, type ContextoAcceso } from "@/lib/datos/acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerMisEquipos } from "@/lib/datos/mis-equipos";
 import { origenPublico } from "@/lib/servidor/origen";
 import { Estrenar } from "./Estrenar";
 import { Moderacion, type Moderador, type PersonaColegiada } from "./Moderacion";
@@ -54,10 +55,12 @@ async function DeLaPersona({
   contexto: ContextoAcceso;
 }) {
   const app = cliente.schema("app");
-  const [avisos, equipos, estado] = await Promise.all([
+  const [avisos, equipos, estado, tope] = await Promise.all([
     app.rpc("avisos_de_la_colegiada"),
     app.rpc("mis_dispositivos"),
     app.rpc("fn_estado_sesion", { p_marcar: false }),
+    // Solo por su tope (dispositivos_por_persona del anfitrión, 0814).
+    leerMisEquipos(cliente),
   ]);
   const mios: Equipo[] = (equipos.data ?? []).map((d) => ({
     id: d.sesion_id,
@@ -86,6 +89,7 @@ async function DeLaPersona({
       servicioOrigen={contexto.servicioOrigenNombre}
       avisos={lista}
       equipos={mios}
+      maximoEquipos={tope.maximo}
       tienePasskey={Boolean(fila?.tiene_passkey)}
       recordado={fila?.recordado !== false}
     />
@@ -130,17 +134,19 @@ async function DelModerador({
     servicioOrigen: p.servicio_origen_nombre,
     estado: comoEstadoColegiada(p.estado),
     codigoVence: p.codigo_vence_en,
+    vencioEn: p.codigo_vencio_en ?? null,
     ultimoIngreso: p.ultimo_ingreso,
     equipos: p.equipos ?? 0,
   }));
   const h = hospital.data?.[0];
   // Dirección fija del hospital (la del QR del servicio): la hoja de códigos la imprime.
-  const direccion = h?.codigo ? `${origenPublico(await headers())}/h/${h.codigo}` : null;
+  const origen = origenPublico(await headers());
   return (
     <Moderacion
       hospital={h?.hospital ?? null}
       anfitrion={h?.anfitrion ?? null}
-      direccion={direccion}
+      codigoHospital={h?.codigo ?? null}
+      origen={origen}
       personas={gente}
       moderadores={lista}
       conCuentaPropia={contexto.grupo === "moderador"}

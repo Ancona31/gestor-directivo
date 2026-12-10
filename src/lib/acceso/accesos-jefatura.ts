@@ -24,6 +24,8 @@ export interface PersonaAcceso {
   estado: EstadoAcceso;
   /** Su código vigente sin usar (el más reciente), si tiene. */
   codigo: { tipo: "alta" | "pin"; venceEn: string } | null;
+  /** Código vencido: cuándo venció su código de alta más reciente (0814); si no, null. */
+  vencioEn: string | null;
   /** Fin de rotación (AAAA-MM-DD). */
   fin: string | null;
   ultimoIngreso: string | null;
@@ -89,14 +91,17 @@ export function diaCorto(iso: string, ahora: Date): string {
 }
 
 /**
- * Último ingreso como lo pinta la maqueta: «Hoy 10:42», «Ayer», «Hace 3 días», «5 dic». Sin
- * ingreso: si tiene código de la hoja vigente, «Código hasta el 16 dic»; si no, «—».
+ * Último ingreso como lo pinta la maqueta: «Hoy 10:42», «Ayer», «Hace 3 días», «5 dic». Código
+ * vencido: «Venció el 5 dic». Sin ingreso: si tiene código de la hoja vigente, «Código hasta el
+ * 16 dic»; si no, «—».
  */
 export function textoUltimoIngreso(
-  p: Pick<PersonaAcceso, "ultimoIngreso" | "codigo" | "estado">,
+  p: Pick<PersonaAcceso, "ultimoIngreso" | "codigo" | "estado" | "vencioEn">,
   ahora: Date,
 ): string {
   if (p.estado === "baja") return "—";
+  if (p.estado === "codigo_vencido" && p.vencioEn)
+    return `Venció el ${diaCorto(p.vencioEn, ahora)}`;
   if (p.ultimoIngreso) return cuandoFue(p.ultimoIngreso, ahora);
   if (p.codigo?.tipo === "alta") return `Código hasta el ${diaCorto(p.codigo.venceEn, ahora)}`;
   return "—";

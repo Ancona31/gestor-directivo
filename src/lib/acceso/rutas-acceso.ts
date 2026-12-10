@@ -43,3 +43,31 @@ export const RUTA_MI_PIN = "/jefatura/mi-pin";
 
 /** Cookie (no secreta) con lo que se usó la última vez en este equipo para confirmar la cuenta. */
 export const COOKIE_CONFIRMAR_CON = "gd_confirmar_con";
+
+/** Jefatura › Accesos: lista, códigos de la hoja y de 10 minutos. */
+export const RUTA_JEFATURA_ACCESOS = "/jefatura/accesos";
+
+/**
+ * Pantallas de acceso que no deben quedar en ninguna caché compartida ni dejar su dirección en el
+ * Referer de lo que carguen (cierre de Acceso, parte N): la entrada del hospital, la del jefe, el
+ * primer ingreso, desbloquear, Mi acceso, la colegiada, Jefatura › Accesos y sus vecinas. El proxy
+ * les pone CABECERAS_SIN_RASTRO (src/lib/acceso/canje.ts).
+ */
+const RUTAS_SIN_RASTRO = [
+  RUTA_HOSPITAL,
+  RUTA_ENTRADA,
+  RUTA_ENTRAR_JEFE,
+  RUTA_BIENVENIDA,
+  RUTA_DESBLOQUEAR,
+  RUTA_PROTEGER,
+  RUTA_MI_ACCESO,
+  RUTA_ENLACE_APAGADO,
+  RUTA_JEFATURA_ACCESOS,
+  RUTA_MI_PIN,
+  "/colegiada",
+  "/sin-acceso",
+] as const;
+
+export function esRutaSinRastro(ruta: string): boolean {
+  return RUTAS_SIN_RASTRO.some((base) => ruta === base || ruta.startsWith(`${base}/`));
+}

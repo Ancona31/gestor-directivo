@@ -41,7 +41,7 @@ import { salirJefe } from "@/lib/servidor/jefatura";
 import { opcionesVerificacionCuenta, verificarCuenta } from "@/lib/servidor/passkeys";
 import { GrupoAjustes, RenglonCampo, RenglonSegmentos } from "../_piso/AjustesDelPendiente";
 import { AgregarPersonas } from "./AgregarPersonas";
-import { HojaCodigos } from "./HojaCodigos";
+import { ImprimirHojaCodigos, type TiraCodigo } from "../_acceso/HojaCodigos";
 import { Moderadores } from "./Moderadores";
 
 export interface PersonaColegiada {
@@ -51,6 +51,8 @@ export interface PersonaColegiada {
   servicioOrigen: string | null;
   estado: EstadoColegiada;
   codigoVence: string | null;
+  /** Código vencido: cuándo venció su código de alta (0814). */
+  vencioEn: string | null;
   ultimoIngreso: string | null;
   equipos: number;
 }
@@ -107,17 +109,32 @@ function nombreSinApellido2(nombre: string): string {
  * de 10 minutos con la huella del moderador, cerrar equipos, cambiar datos, dar de baja). Abajo,
  * los moderadores.
  */
+/** Las tiras de la hoja: el grupo y el servicio de origen de cada quien (no el anfitrión). */
+function tirasDe(personas: PersonaDeLaHoja[]): TiraCodigo[] {
+  return personas.map((p) => ({
+    nombre: p.nombre,
+    grupo: NOMBRE_GRUPO_COLEGIADA[p.grupo],
+    linea: `${NOMBRE_GRUPO_COLEGIADA[p.grupo]} · ${etiquetaColegiada(p.servicioOrigen)}`,
+    codigo: p.codigo,
+    venceEn: p.venceEn,
+  }));
+}
+
 export function Moderacion({
   hospital,
   anfitrion,
-  direccion,
+  codigoHospital,
+  origen,
   personas,
   moderadores,
   conCuentaPropia,
 }: {
   hospital: string | null;
   anfitrion: string | null;
-  direccion: string | null;
+  /** Código de la dirección fija del hospital (/h/<código>); null si aún no tiene. */
+  codigoHospital: string | null;
+  /** Origen público de la app (dirección y QR de la hoja). */
+  origen: string;
   personas: PersonaColegiada[];
   moderadores: Moderador[];
   /** Moderador sin jefatura: esta es su única pantalla, aquí sale «Salir». */
@@ -130,6 +147,7 @@ export function Moderacion({
   const [aviso, setAviso] = useState<string | null>(null);
   const [agregar, setAgregar] = useState(false);
   const [hoja, setHoja] = useState<PersonaDeLaHoja[] | null>(null);
+  const [hojaAbierta, setHojaAbierta] = useState(false);
   const [confirmarPin, setConfirmarPin] = useState<PersonaColegiada | null>(null);
   const [codigoPin, setCodigoPin] = useState<CodigoPin | null>(null);
   const [baja, setBaja] = useState<PersonaColegiada | null>(null);
@@ -142,28 +160,26 @@ export function Moderacion({
   const activas = personas.filter((p) => p.estado !== "baja");
   const conPin = activas.filter((p) => p.estado === "activo").length;
 
-  if (hoja)
-    return (
-      <Pantalla
-        titulo="Hoja de códigos"
-        subtitulo={[anfitrion, hospital].filter(Boolean).join(" · ")}
-      >
-        <HojaCodigos
-          personas={hoja}
-          hospital={hospital}
-          anfitrion={anfitrion}
-          direccion={direccion}
-          alTerminar={() => setHoja(null)}
-        />
-      </Pantalla>
-    );
+  // Códigos sin imprimir: avisar antes de salir de la página (se perderían).
+  const pendientes = hoja?.length ?? 0;
+  useEffect(() => {
+    if (!pendientes) return;
+    const antes = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", antes);
+    return () => window.removeEventListener("beforeunload", antes);
+  }, [pendientes]);
+
+  function mostrarHoja(personasDeLaHoja: PersonaDeLaHoja[]) {
+    setHoja(personasDeLaHoja);
+    setHojaAbierta(true);
+  }
 
   function codigoAlta(p: PersonaColegiada) {
     setError(null);
     iniciar(async () => {
       const r = await nuevoCodigoAltaColegiada(p.id);
       if (!r.ok) return setError(r.error);
-      setHoja([
+      mostrarHoja([
         {
           personaId: p.id,
           nombre: p.nombre,
@@ -218,6 +234,7 @@ export function Moderacion({
     if (p.estado === "baja") return "Ya no entra";
     if (p.estado === "falta_pin" && p.codigoVence)
       return `Código hasta el ${diaCorto(p.codigoVence)}`;
+    if (p.estado === "codigo_vencido" && p.vencioEn) return `Venció el ${diaCorto(p.vencioEn)}`;
     if (p.ultimoIngreso) return `Entró ${cuandoCorto(p.ultimoIngreso, ahora)}`;
     return "Aún no entra";
   }
@@ -237,6 +254,20 @@ export function Moderacion({
         {error ? (
           <Aviso tono="error" anunciar="urgente">
             {error}
+          </Aviso>
+        ) : null}
+        {pendientes && !hojaAbierta ? (
+          <Aviso
+            tono="info"
+            accion={
+              <Boton variante="tintado" tamano="compacto" onClick={() => setHojaAbierta(true)}>
+                Ver hoja
+              </Boton>
+            }
+          >
+            {pendientes === 1
+              ? "1 código listo para imprimir."
+              : `${pendientes} códigos listos para imprimir.`}
           </Aviso>
         ) : null}
 
@@ -313,13 +344,29 @@ export function Moderacion({
         ) : null}
       </div>
 
+      <ImprimirHojaCodigos
+        abierta={hojaAbierta && pendientes > 0}
+        tiras={hoja ? tirasDe(hoja) : []}
+        datos={{
+          hospital: hospital ?? "",
+          servicio: anfitrion ?? "Colegiada",
+          codigoHospital,
+          origen,
+        }}
+        alCerrar={() => setHojaAbierta(false)}
+        alTerminar={() => {
+          setHojaAbierta(false);
+          setHoja(null);
+        }}
+      />
+
       <AgregarPersonas
         abierto={agregar}
         alCerrar={() => setAgregar(false)}
         existentes={personas}
         alAgregar={(nuevas) => {
           setAgregar(false);
-          setHoja(nuevas);
+          if (nuevas.length) mostrarHoja(nuevas);
         }}
       />
 

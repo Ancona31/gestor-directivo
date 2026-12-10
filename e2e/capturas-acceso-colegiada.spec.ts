@@ -1,4 +1,3 @@
-import { mkdirSync } from "node:fs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
@@ -12,6 +11,7 @@ import {
   psql,
   sembrarPersonas,
 } from "./apoyo/supabase";
+import { guardarCaptura } from "./apoyo/captura";
 
 /**
  * Capturas de la colegiada y su moderador (Acceso, parte L) para compararlas con la maqueta
@@ -67,9 +67,8 @@ async function equipo(navegador: Browser, tamano: Tamano, local = false) {
 }
 
 async function foto(page: Page, tamano: Tamano, nombre: string) {
-  mkdirSync(RAIZ, { recursive: true });
   await page.waitForTimeout(700);
-  await page.screenshot({ path: `${RAIZ}/${tamano}-${nombre}.png`, fullPage: true });
+  await guardarCaptura(page, `${RAIZ}/${tamano}-${nombre}`);
 }
 
 async function sembrar() {
@@ -132,7 +131,9 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await p.getByRole("button", { name: "Vista previa (4)" }).click();
     await foto(p, tamano, "06-vista-previa");
     await p.getByRole("button", { name: "Agregar e imprimir hoja de códigos" }).click();
-    await expect(p.locator("[data-tira]")).toHaveCount(4);
+    await expect(
+      p.getByRole("dialog", { name: "Hoja de códigos" }).locator("[data-tira]"),
+    ).toHaveCount(4);
     await foto(p, tamano, "07-hoja-de-codigos");
     await p.getByRole("button", { name: "Listo" }).click();
 

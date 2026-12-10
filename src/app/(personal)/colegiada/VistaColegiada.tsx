@@ -21,10 +21,11 @@ import {
 import { describirEquipo } from "@/lib/acceso/equipo";
 import { nombreCorto } from "@/lib/acceso/nombres";
 import { passkeyDisponible, registrarPasskey } from "@/lib/acceso/passkey-cliente";
-import { RUTA_DESBLOQUEAR } from "@/lib/acceso/rutas-acceso";
+import { RUTA_DESBLOQUEAR, RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { bloquearAhora, cerrarMiDispositivo, definirPin } from "@/lib/servidor/acceso-personal";
 import { cerrarEquipoDelAviso, marcarAvisoColegiada } from "@/lib/servidor/colegiada";
+import { cerrarTodosMisAccesos } from "@/lib/servidor/mi-acceso";
 import { opcionesRegistroDispositivo, verificarRegistroDispositivo } from "@/lib/servidor/passkeys";
 import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 
@@ -58,6 +59,7 @@ export function VistaColegiada({
   servicioOrigen,
   avisos,
   equipos,
+  maximoEquipos,
   tienePasskey,
   recordado,
 }: {
@@ -66,6 +68,8 @@ export function VistaColegiada({
   servicioOrigen: string | null;
   avisos: AvisoColegiada[];
   equipos: Equipo[];
+  /** Equipos recordados que admite su servicio (`dispositivos_por_persona`; 2 de fábrica). */
+  maximoEquipos: number;
   tienePasskey: boolean;
   recordado: boolean;
 }) {
@@ -76,6 +80,7 @@ export function VistaColegiada({
   const [hecho, setHecho] = useState<string | null>(null);
   const [cambiarPin, setCambiarPin] = useState(false);
   const [cerrar, setCerrar] = useState<Equipo | null>(null);
+  const [cerrarTodo, setCerrarTodo] = useState(false);
   const [huellaAqui, setHuellaAqui] = useState<boolean | null>(null);
   const [conHuella, setConHuella] = useState(tienePasskey);
   const recordados = equipos.length;
@@ -86,6 +91,8 @@ export function VistaColegiada({
 
   function aviso(a: AvisoColegiada) {
     const equipoNuevo = a.tipo === "equipo_nuevo";
+    // «El moderador te dio un código…»: si no lo pidió, cierra todo (especificación §4.5).
+    const codigoDado = a.tipo === "codigo_pin_dado";
     return (
       <Aviso
         key={a.id}
@@ -121,6 +128,16 @@ export function VistaColegiada({
                 }
               >
                 Cerrar ese equipo
+              </Boton>
+            ) : null}
+            {codigoDado ? (
+              <Boton
+                variante="peligro-tintado"
+                tamano="compacto"
+                disabled={ocupado}
+                onClick={() => setCerrarTodo(true)}
+              >
+                Cerrar mis accesos
               </Boton>
             ) : null}
           </div>
@@ -223,8 +240,8 @@ export function VistaColegiada({
       </Lista>
 
       <Lista
-        titulo={`Mis equipos · ${recordados} de 2`}
-        pie="Puedes tener hasta 2 equipos recordados. Si ves uno que no reconoces, ciérralo."
+        titulo={`Mis equipos · ${recordados} de ${maximoEquipos}`}
+        pie={`Puedes tener hasta ${maximoEquipos} ${maximoEquipos === 1 ? "equipo recordado" : "equipos recordados"}. Si ves uno que no reconoces, ciérralo.`}
       >
         {equipos.map((d) => (
           <FilaLista
@@ -282,6 +299,28 @@ export function VistaColegiada({
           />
         </div>
       </Modal>
+
+      <Alerta
+        abierto={cerrarTodo}
+        alCerrar={() => setCerrarTodo(false)}
+        titulo="¿Cerrar todos tus accesos?"
+        mensaje="Se cierran tus equipos y se apaga tu PIN. Para volver a entrar, pide un código al moderador."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setCerrarTodo(false) },
+          {
+            etiqueta: "Cerrar todo",
+            estilo: "destructiva",
+            alElegir: () => {
+              setCerrarTodo(false);
+              iniciar(async () => {
+                const r = await cerrarTodosMisAccesos();
+                if (!r.ok) return setError(r.error);
+                window.location.replace(RUTA_ENTRADA);
+              });
+            },
+          },
+        ]}
+      />
 
       <Alerta
         abierto={cerrar !== null}

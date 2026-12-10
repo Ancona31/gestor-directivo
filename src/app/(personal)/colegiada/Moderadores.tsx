@@ -117,7 +117,7 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
               key={m.id ?? m.personaId}
               inicio={<Avatar texto={iniciales(m.nombre)} semilla={m.personaId} />}
               titulo={m.esYo ? `${m.nombre} (tú)` : m.nombre}
-              detalle={`${m.servicio} · ${m.deFabrica ? "Jefe del servicio, de fábrica" : m.desde ? `desde el ${diaCorto(m.desde)}` : "moderador"}`}
+              detalle={`${m.servicio} · ${m.deFabrica ? "Jefe del servicio · modera por su cargo" : m.desde ? `desde el ${diaCorto(m.desde)}` : "moderador"}`}
               extremo={
                 menu.length ? (
                   <Menu etiqueta={`Acciones para ${m.nombre}`} opciones={menu} />

@@ -61,13 +61,31 @@ describe("último ingreso", () => {
           ultimoIngreso: null,
           estado: "falta_pin",
           codigo: { tipo: "alta", venceEn: "2026-12-17T05:00:00Z" },
+          vencioEn: null,
         },
         AHORA,
       ),
     ).toBe("Código hasta el 16 dic");
     expect(
-      textoUltimoIngreso({ ultimoIngreso: null, estado: "falta_pin", codigo: null }, AHORA),
+      textoUltimoIngreso(
+        { ultimoIngreso: null, estado: "falta_pin", codigo: null, vencioEn: null },
+        AHORA,
+      ),
     ).toBe("—");
+  });
+
+  it("código vencido: «Venció el 5 dic» (maqueta J)", () => {
+    expect(
+      textoUltimoIngreso(
+        {
+          ultimoIngreso: null,
+          estado: "codigo_vencido",
+          codigo: null,
+          vencioEn: "2026-12-06T03:00:00Z",
+        },
+        AHORA,
+      ),
+    ).toBe("Venció el 5 dic");
   });
 });
 

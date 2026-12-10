@@ -1,4 +1,3 @@
-import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import {
@@ -26,6 +25,7 @@ import {
   psql,
   sembrarPersonas,
 } from "./apoyo/supabase";
+import { guardarCaptura } from "./apoyo/captura";
 
 /**
  * Capturas de «Mi acceso», la foto del primer ingreso y la transición para compararlas con la
@@ -93,9 +93,8 @@ async function conHuella(contexto: BrowserContext, page: Page) {
 }
 
 async function foto(page: Page, tamano: string, nombre: string) {
-  mkdirSync(RAIZ, { recursive: true });
   await page.waitForTimeout(600);
-  await page.screenshot({ path: `${RAIZ}/${tamano}-${nombre}.png`, fullPage: true });
+  await guardarCaptura(page, `${RAIZ}/${tamano}-${nombre}`);
 }
 
 // WebAuthn no acepta una IP como rpID: las capturas con huella van por localhost.

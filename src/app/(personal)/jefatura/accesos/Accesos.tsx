@@ -269,7 +269,17 @@ export function Accesos({
               etiqueta="Grupo"
               opciones={[
                 { valor: "", etiqueta: "Todos" },
-                { valor: "medico_base", etiqueta: "Médicos de base" },
+                {
+                  valor: "medico_base",
+                  // En el teléfono los segmentos miden lo mismo: «De base» cabe entero.
+                  etiqueta: (
+                    <>
+                      <span className="sm:hidden">De base</span>
+                      <span className="hidden sm:inline">Médicos de base</span>
+                    </>
+                  ),
+                  etiquetaAccesible: "Médicos de base",
+                },
                 { valor: "residente", etiqueta: "Residentes" },
                 ...(colegiada ? [{ valor: "colegiada", etiqueta: "Colegiada" }] : []),
               ]}

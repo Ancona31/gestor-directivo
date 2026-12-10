@@ -12,7 +12,8 @@ import { trazoQr } from "@/lib/acceso/qr";
  * Hoja imprimible de códigos (maqueta K; docs/especificacion/acceso.md §3.3): tamaño carta, una
  * tira recortable por persona con su nombre, su código de un solo uso, el QR que abre la dirección
  * del hospital con ese código, «Válido hasta…» y 3 pasos. Reutilizable: la usan «Agregar personas»
- * y el «⋯» de Jefatura › Accesos (y Quirófano para la colegiada, plan técnico §8).
+ * y el «⋯» de Jefatura › Accesos, y la pantalla del moderador de la colegiada (/colegiada; plan
+ * técnico §8).
  *
  * Los códigos en claro solo existen aquí, en memoria, mientras la hoja está abierta: nunca van a la
  * URL ni al almacenamiento del navegador. Al imprimir solo sale la hoja (el resto de la página se
@@ -29,6 +30,11 @@ export interface TiraCodigo {
   venceEn: string;
   /** Fin de rotación (AAAA-MM-DD), si es rotante. */
   fin?: string | null;
+  /**
+   * El renglón bajo el nombre, si no es «grupo · servicio». La colegiada lleva su servicio de origen
+   * («Médico · Colegiada · Urología»), no el anfitrión.
+   */
+  linea?: string;
 }
 
 export interface DatosHoja {
@@ -51,7 +57,7 @@ function sinAnio(iso: string): string {
   return diaCorto(iso, new Date(iso));
 }
 
-function Qr({ valor }: { valor: string }) {
+function Qr({ valor, nombre }: { valor: string; nombre: string }) {
   const { lado, d } = useMemo(() => trazoQr(valor), [valor]);
   const margen = 2;
   const total = lado + margen * 2;
@@ -59,7 +65,7 @@ function Qr({ valor }: { valor: string }) {
     <svg
       viewBox={`${-margen} ${-margen} ${total} ${total}`}
       role="img"
-      aria-label="QR para entrar con este código"
+      aria-label={`QR del código de ${nombre}`}
       shapeRendering="crispEdges"
       className="block size-[96px] shrink-0 sm:size-[118px]"
     >
@@ -104,14 +110,14 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
             ✂
           </span>
           {direccion ? (
-            <Qr valor={`${direccion}?c=${normalizarCodigo(t.codigo)}`} />
+            <Qr valor={`${direccion}?c=${normalizarCodigo(t.codigo)}`} nombre={t.nombre} />
           ) : (
             <span className="size-[96px] sm:size-[118px]" />
           )}
           <div className="min-w-0">
             <div className="text-[18px] font-bold tracking-[-0.01em]">{t.nombre}</div>
             <div className="mb-2 text-[#333]">
-              {t.grupo} · {datos.servicio}
+              {t.linea ?? `${t.grupo} · ${datos.servicio}`}
               {t.fin ? ` · hasta el ${sinAnio(`${t.fin}T12:00:00Z`)}` : ""}
             </div>
             <div>Tu código:</div>

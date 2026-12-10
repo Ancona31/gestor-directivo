@@ -1076,6 +1076,8 @@ begin
     -- 0813 · Acceso: pantalla /colegiada del moderador.
     ('app.candidatos_a_moderador(text)', '{authenticated}'),
     ('app.hospital_de_la_colegiada()', '{authenticated}'),
+    -- 0815 · Acceso: rotación de la pimienta (partes del prehash; interna).
+    ('app.prehash_partes(text)', '{}'),
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).

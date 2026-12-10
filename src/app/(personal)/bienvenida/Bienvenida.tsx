@@ -37,6 +37,7 @@ export function Bienvenida({
   tienePasskey,
   foto,
   enlacesHasta,
+  colegiada = false,
 }: {
   modo: ModoBienvenida;
   nombre: string;
@@ -49,7 +50,12 @@ export function Bienvenida({
   foto: { obligatoria: boolean } | null;
   /** Transición: el día en que se apagan los enlaces (AAAA-MM-DD). */
   enlacesHasta?: string | null;
+  /** De la colegiada: no usa Piso, así que su PIN no es «también para la computadora del piso». */
+  colegiada?: boolean;
 }) {
+  const paraQueSirve = colegiada
+    ? "6 números. Con él entras en un equipo nuevo."
+    : "6 números. Con él entras en un equipo nuevo y en la computadora del piso.";
   const [paso, setPaso] = useState<Paso>(
     modo === "transicion" ? "aviso" : modo === "foto" ? "foto" : "crear",
   );
@@ -145,16 +151,10 @@ export function Bienvenida({
           {transicion ? (
             <div className="flex flex-col items-center gap-3 text-center">
               <Avatar texto={iniciales(nombre)} semilla={personaId} tamano="grande" />
-              {encabezado(
-                `Crea tu PIN, ${nombreCorto(nombre)}`,
-                "6 números. Con él entras en un equipo nuevo y en la computadora del piso.",
-              )}
+              {encabezado(`Crea tu PIN, ${nombreCorto(nombre)}`, paraQueSirve)}
             </div>
           ) : (
-            encabezado(
-              "Crea tu PIN",
-              "6 números. Con él entras en un equipo nuevo y en la computadora del piso.",
-            )
+            encabezado("Crea tu PIN", paraQueSirve)
           )}
           {avisoError}
           <FlujoCrearPin

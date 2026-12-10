@@ -700,6 +700,28 @@ begin
   assert app.es_moderador(), 'con el PIN de su cuenta';
 end $$;
 
+-- 0814: «Venció el …» en la lista del moderador para quien aún no crea su PIN y su código de alta
+-- venció (y nulo para todos los demás). Después se anula ese código de prueba.
+reset role;
+insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, creado_en, vence_en)
+select p.unidad_id, p.servicio_id, p.id, 'alta', sha256('vencido-0814'), pg_temp.u('c5'),
+       now() - interval '8 days', now() - interval '1 day'
+  from public.personal p where p.id = pg_temp.persona('Ana Asistente', pg_temp.u('b1'));
+set local role authenticated;
+do $$
+declare
+  asist uuid := pg_temp.persona('Ana Asistente', pg_temp.u('b1'));
+  r record;
+begin
+  select * into r from app.personas_de_la_colegiada() where personal_id = asist;
+  assert r.estado = 'codigo_vencido' and r.codigo_vencio_en = now() - interval '1 day' and r.codigo_tipo is null, r::text;
+  assert (select count(*) from app.personas_de_la_colegiada()
+           where codigo_vencio_en is not null and personal_id <> asist) = 0;
+end $$;
+reset role;
+update privado.codigos_acceso set anulado_en = now() where huella = sha256('vencido-0814');
+set local role authenticated;
+
 -- ── 3b. Moderador: códigos, datos, baja y moderadores ──────────────────────────────────────────
 do $$
 declare
@@ -948,6 +970,41 @@ begin
     assert not app.fn_puede_instalar_cuenta(pg_temp.persona('Mónica Moderadora', pg_temp.u('b1')));
   end loop;
 end $$;
+
+-- ── 3c bis. «Cerrar mis accesos» desde la colegiada (aviso del moderador; 0806) ───────────────
+-- Marta lo usa desde su teléfono: se cierran sus equipos, sus huellas, su PIN y sus códigos, se
+-- registra y se avisa al anfitrión. Nada de Piso cambia. Después se deshace (savepoint).
+reset role;
+savepoint cerrar_mis_accesos;
+create temp table foto_antes_cierre on commit drop as select * from pg_temp.foto_public();
+set local role authenticated;
+select pg_temp.como(pg_temp.u('d2'));
+do $$
+begin
+  assert app.fn_cerrar_todos_mis_accesos() = 2, 'sus dos equipos';
+end $$;
+reset role;
+do $$
+declare
+  marta uuid := pg_temp.persona('Marta Colegiada', pg_temp.u('b1'));
+  v_cambios text;
+begin
+  select string_agg(a.tabla, ', ' order by a.tabla) into v_cambios
+    from foto_antes_cierre a join pg_temp.foto_public() d using (tabla)
+   where a.foto is distinct from d.foto
+     and a.tabla not in ('public.sesiones_dispositivo', 'public.eventos_acceso', 'public.notificaciones',
+                         'privado.pines', 'privado.credenciales_webauthn', 'privado.codigos_acceso',
+                         'privado.boletos_acceso', 'auditoria.cambios', 'auditoria.cadenas');
+  assert v_cambios is null, 'Cerrar mis accesos de la colegiada cambió: ' || v_cambios;
+  assert not exists (select from public.sesiones_dispositivo
+                      where personal_declarado_id = marta and revocada_en is null);
+  assert exists (select from public.sesiones_dispositivo
+                  where personal_declarado_id <> marta and revocada_en is null), 'los demás siguen';
+  assert (select apagado_en is not null from privado.pines where personal_id = marta);
+  assert pg_temp.eventos(pg_temp.u('b1'), 'accesos_cerrados_por_persona', marta) = 1;
+end $$;
+rollback to savepoint cerrar_mis_accesos;
+set local role authenticated;
 
 -- ── 3d. Baja de la colegiada: cierra sus equipos ───────────────────────────────────────────────
 select pg_temp.cuenta(pg_temp.u('f1'), pg_temp.u('91'));

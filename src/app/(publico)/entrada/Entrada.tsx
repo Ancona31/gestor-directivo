@@ -754,7 +754,7 @@ function Tope({
       <Encabezado
         icono="telefono"
         color="naranja"
-        titulo="Ya tienes 2 equipos"
+        titulo={`Ya tienes ${adentro.maximo} ${adentro.maximo === 1 ? "equipo" : "equipos"}`}
         detalle="Para recordar este teléfono, cierra uno de los otros. O entra solo esta vez."
       />
       <Lista titulo="Mis equipos">

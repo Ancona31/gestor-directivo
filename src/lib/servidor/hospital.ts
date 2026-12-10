@@ -4,6 +4,7 @@ import { huellaEquipo } from "@/lib/servidor/equipo";
 import {
   codigoDeHospital,
   cookiesDelHospital,
+  frenoDeLaDireccion,
   hospitalRecordado,
   nombreDelHospital,
   tomarCodigoDelQr,
@@ -26,7 +27,9 @@ export async function recibirDireccionDelHospital(
     headers: { Location: RUTA_ENTRADA, ...CABECERAS_SIN_RASTRO },
   });
   const hospital = codigoDeHospital(codigo);
-  if (!hospital || !(await nombreDelHospital(hospital).catch(() => null))) return respuesta;
+  // Freno por IP antes de preguntarle a la base (nadie prueba códigos de hospital a ciegas).
+  if (!hospital || !(await frenoDeLaDireccion().catch(() => false))) return respuesta;
+  if (!(await nombreDelHospital(hospital).catch(() => null))) return respuesta;
   // El equipo: su cookie se crea aquí si aún no la tiene (la base solo ve su SHA-256).
   await huellaEquipo(true);
   for (const c of cookiesDelHospital(hospital, codigoHoja))

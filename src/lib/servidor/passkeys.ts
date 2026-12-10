@@ -314,7 +314,7 @@ export async function entrarConHuella(
   if (entrada.resultado === "terminado")
     return { ok: false, error: "Tu acceso terminó. Si es un error, habla con la jefatura." };
   if (!entrada.canje) return { ok: false, error: NO_RECONOCIDA };
-  const equipos = await leerMisEquipos(entrada.canje.cliente);
+  const { equipos, maximo } = await leerMisEquipos(entrada.canje.cliente);
   return {
     ok: true,
     valor: {
@@ -322,6 +322,7 @@ export async function entrarConHuella(
       otros: equipos
         .filter((d) => !d.esEste)
         .map(({ id, nombre, detalle, tipo }) => ({ id, nombre, detalle, tipo })),
+      maximo,
     },
   };
 }

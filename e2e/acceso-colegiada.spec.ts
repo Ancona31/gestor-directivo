@@ -169,13 +169,14 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await jefe.page.getByRole("button", { name: "Vista previa (2)" }).click();
   await expect(jefe.page.getByText("Se agregarán 2 personas.", { exact: false })).toBeVisible();
   await jefe.page.getByRole("button", { name: "Agregar e imprimir hoja de códigos" }).click();
-  await expect(jefe.page.getByRole("heading", { name: "Hoja de códigos" })).toBeVisible();
-  const tiras = jefe.page.locator("[data-tira]");
+  const hoja = jefe.page.getByRole("dialog", { name: "Hoja de códigos" });
+  await expect(hoja).toBeVisible();
+  const tiras = hoja.locator("[data-tira]");
   await expect(tiras).toHaveCount(2);
   const tira = tiras.filter({ hasText: vic });
   await expect(tira.getByText("Médico · Colegiada · Anestesiología E2E")).toBeVisible();
   await expect(tira.getByRole("img", { name: `QR del código de ${vic}` })).toBeVisible();
-  const codigo = (await tira.locator("[data-codigo]").innerText()).trim();
+  const codigo = (await tira.locator("[data-codigo-hoja]").innerText()).trim();
   expect(codigo).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   // El código nunca viaja en la dirección ni se guarda en el navegador.
   expect(jefe.page.url()).not.toContain(codigo.replace("-", ""));
@@ -197,6 +198,11 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await expect(tel.getByRole("heading", { name: `Hola, ${vic}` })).toBeVisible();
   await tel.getByRole("button", { name: "Sí, soy yo" }).click();
   await expect(tel).toHaveURL(/\/bienvenida$/);
+  // Su PIN no es «también para la computadora del piso»: la colegiada no usa Piso.
+  await expect(
+    tel.getByText("6 números. Con él entras en un equipo nuevo.", { exact: true }),
+  ).toBeVisible();
+  await expect(tel.getByText(/computadora del piso/)).toHaveCount(0);
   await crearPin(tel, "482615");
   // Sin autenticador en este navegador: sin el paso de la huella ni el de la foto (solo de Piso).
   await expect(tel.getByRole("heading", { name: /^Listo, / })).toBeVisible();
@@ -235,6 +241,7 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   // Ella recibe el aviso en su pantalla.
   await tel.reload();
   await expect(tel.getByText("El moderador te dio un código para cambiar tu PIN")).toBeVisible();
+  await expect(tel.getByRole("button", { name: "Cerrar mis accesos" })).toBeVisible();
   await tel.getByRole("button", { name: "Fui yo" }).click();
   await expect(tel.getByText("El moderador te dio un código para cambiar tu PIN")).toHaveCount(0);
 
@@ -248,6 +255,23 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   ).toBeVisible();
   await tel.reload();
   await expect(tel.getByText("Asistente · Colegiada · Urología E2E")).toBeVisible();
+
+  // Otro código que ella no pidió: «Cerrar mis accesos» desde el aviso cierra su teléfono, apaga su
+  // PIN y la deja en la entrada (nada de Piso cambia: prueba SQL 810).
+  await accion(jefe.page, vic, "Dar código para crear PIN nuevo");
+  await jefe.page.getByRole("button", { name: "Confirmar con huella o cara" }).click();
+  await expect(jefe.page.locator("[data-codigo-pin]")).toBeVisible();
+  await jefe.page.getByRole("button", { name: "Listo" }).click();
+  await tel.reload();
+  await tel.getByRole("button", { name: "Cerrar mis accesos" }).click();
+  await tel.getByRole("alertdialog").getByRole("button", { name: "Cerrar todo" }).click();
+  await expect(tel).toHaveURL(/\/entrada/);
+  expect(
+    psql(`select count(*) from public.sesiones_dispositivo
+           where personal_declarado_id = '${await idDe(j.servicioId, vic)}' and revocada_en is null`),
+  ).toBe("0");
+  await jefe.page.reload();
+  await expect(renglon(jefe.page, vic).getByText("PIN apagado", { exact: true })).toBeVisible();
 
   // Baja: deja de entrar en todos sus equipos.
   await accion(jefe.page, vic, "Dar de baja");
@@ -284,7 +308,7 @@ test("nombrar y quitar moderador; el moderador sin jefatura entra a /colegiada y
   await jefe.page.goto("/colegiada");
   await expect(jefe.page.getByRole("heading", { name: "Colegiada", exact: true })).toBeVisible();
   const moderadores = jefe.page.getByRole("region", { name: "Moderadores" });
-  await expect(moderadores.getByText(/Jefe del servicio, de fábrica/)).toBeVisible();
+  await expect(moderadores.getByText(/Jefe del servicio · modera por su cargo/)).toBeVisible();
 
   // Nombrar: se escribe su nombre (nunca la lista completa) y se elige.
   await jefe.page.getByRole("button", { name: "Nombrar", exact: true }).click();

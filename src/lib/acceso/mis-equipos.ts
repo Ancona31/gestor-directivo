@@ -5,6 +5,9 @@
  * (app.mis_equipos: creado_dia, uso_dia y hoy, AAAA-MM-DD), así que aquí no se usa ninguna zona.
  */
 
+/** Equipos recordados por persona si el servicio no fijó otro (`dispositivos_por_persona`). */
+export const MAXIMO_EQUIPOS_DE_FABRICA = 2;
+
 export interface EquipoDeLaBase {
   sesion_id: string;
   navegador: string | null;

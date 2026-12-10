@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { darFoto } from "./apoyo/mi-acceso";
 import {
   crearEnlacePersona,
   haySupabase,
+  idDe,
   ipDePrueba,
   motivoSinSupabase,
   sembrarJefatura,
@@ -243,12 +245,18 @@ test("cada persona tiene su enlace: crear, copiar, revocar y cerrar sin tocar a 
   const enlace = ((await tarjeta.locator("[data-enlace]").textContent()) ?? "").trim();
   await tarjeta.getByRole("button", { name: "Listo" }).click();
 
-  // Al abrirlo entra directo con su nombre, sin elegirlo.
+  // Al abrirlo entra directo con su nombre, sin elegirlo. Sin PIN de 6 todavía, la transición de
+  // Acceso (0808) le ofrece crearlo; «Después» entra con el enlace esta vez (su foto ya está: el
+  // paso de la foto se prueba en acceso-transicion.spec.ts).
+  darFoto(await idDe(j.servicioId, j.residente));
   const propio = await browser.newContext({
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
   const celular = await propio.newPage();
   await celular.goto(new URL(enlace).pathname);
+  await expect(celular).toHaveURL(/\/bienvenida$/);
+  await celular.getByRole("button", { name: "Después" }).click();
+  await celular.getByRole("button", { name: "Continuar" }).click();
   // Teléfono recién dado de alta: primero lo protege (aquí sin huella: PIN; 0081).
   await expect(celular).toHaveURL(/\/proteger$/);
   await celular.getByRole("button", { name: "Crear mi PIN" }).click();

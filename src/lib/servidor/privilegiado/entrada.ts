@@ -16,7 +16,7 @@ import {
 } from "./acceso";
 import { clientePrivilegiado } from "./cliente";
 import { deBytea } from "./credenciales";
-import { comoBytea, hmacPin, huellaCodigo, pimientaActual } from "./pimienta";
+import { comoBytea, huellaParaBuscar, prehashParaBase } from "./pimienta";
 
 /**
  * Entrada en un equipo nuevo con la clave de servicio (plan técnico de Acceso §3.1, §3.3 y §3.5).
@@ -38,8 +38,30 @@ const COOKIE_RETO = "gd_reto_entrada";
 const UN_ANIO = 400 * 24 * 60 * 60;
 const FORMA_HOSPITAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const FORMA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Intentos de PIN o de código por IP (además de los de la base por equipo y por unidad). */
-const LIMITE_IP = { maximo: 60, ventanaSegundos: 10 * 60 } as const;
+/**
+ * Freno por IP de cada punto público de la entrada, además del de la base por equipo y por unidad
+ * (que un atacante esquiva cambiando de cookie de equipo, pero no de IP). La IP sale solo de
+ * ipDelCliente (src/lib/servidor/origen.ts); detrás del NAT del hospital comparten IP muchos
+ * teléfonos, por eso los máximos son holgados para el cambio de turno.
+ */
+const FRENO_IP = {
+  entrar_con_pin: { maximo: 60, ventanaSegundos: 10 * 60 },
+  codigo_entrada: { maximo: 60, ventanaSegundos: 10 * 60 },
+  buscar_personas: { maximo: 300, ventanaSegundos: 10 * 60 },
+  huella_entrada: { maximo: 60, ventanaSegundos: 10 * 60 },
+  direccion_hospital: { maximo: 120, ventanaSegundos: 10 * 60 },
+} as const;
+
+/** true si esta IP sigue dentro del freno de esa operación (y cuenta el intento). */
+async function dentroDelFreno(operacion: keyof typeof FRENO_IP, ip: string | null) {
+  const { maximo, ventanaSegundos } = FRENO_IP[operacion];
+  return registrarIntento(claveDeIntento(operacion, ip), maximo, ventanaSegundos);
+}
+
+/** Freno por IP de la dirección fija del hospital (/h/<código>). */
+export async function frenoDeLaDireccion(): Promise<boolean> {
+  return dentroDelFreno("direccion_hospital", ipDelCliente(await headers()));
+}
 
 function opcionesCookie(maxAge: number) {
   return {
@@ -130,6 +152,7 @@ export type ResultadoBusqueda =
 export async function buscarPersonas(texto: string): Promise<ResultadoBusqueda> {
   const c = await contexto();
   if (!c) return { ok: false, motivo: "sin_hospital" };
+  if (!(await dentroDelFreno("buscar_personas", c.ip))) return { ok: false, motivo: "demasiadas" };
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("buscar_personas", {
@@ -218,23 +241,18 @@ const ENTRADAS: readonly string[] = [
 export async function entrarConPin(ref: string, pin: string, recordar = true): Promise<Entrada> {
   const c = await contexto();
   if (!c) return { resultado: "sin_hospital", pausadoHasta: null, canje: null };
-  if (
-    !(await registrarIntento(
-      claveDeIntento("entrar_con_pin", c.ip),
-      LIMITE_IP.maximo,
-      LIMITE_IP.ventanaSegundos,
-    ))
-  )
+  if (!(await dentroDelFreno("entrar_con_pin", c.ip)))
     return { resultado: "demasiados", pausadoHasta: null, canje: null };
-  // Una ref o un PIN con forma inválida responden igual que un PIN incorrecto.
-  if (!FORMA_UUID.test(ref) || !esPinValido(pin))
-    return { resultado: "incorrecto", pausadoHasta: null, canje: null };
+  // Una ref o un PIN con forma inválida responden igual y en el mismo tiempo que un PIN
+  // incorrecto: se comprueba en la base como alguien que no existe (bcrypt ficticio, sin atajo).
+  const conForma = FORMA_UUID.test(ref) && esPinValido(pin);
+  const persona = conForma ? ref : randomUUID();
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("entrar_con_pin", {
       p_hospital: c.hospital,
-      p_persona: ref,
-      p_prehash: hmacPin(pimientaActual(), ref, pin),
+      p_persona: persona,
+      p_prehash: prehashParaBase(persona, conForma ? pin : "000000"),
       p_equipo: c.equipo,
       p_navegador: c.navegador,
       p_ip: c.ip as string,
@@ -272,7 +290,7 @@ function codigoEscrito(texto: string, tipo: TipoCodigo | null) {
   const codigo = normalizarCodigo(texto);
   const porLargo = tipoPorLargo(codigo);
   if (!porLargo || (tipo && porLargo !== tipo)) return null;
-  return comoBytea(huellaCodigo(pimientaActual(), codigo));
+  return comoBytea(huellaParaBuscar(codigo));
 }
 
 /** «Hola, [nombre]» antes de gastar el código (no lo gasta). */
@@ -282,13 +300,7 @@ export async function revisarCodigo(
 ): Promise<RevisionCodigo> {
   const c = await contexto();
   if (!c) return { resultado: "sin_hospital", nombre: null, tipo: null };
-  if (
-    !(await registrarIntento(
-      claveDeIntento("codigo_entrada", c.ip),
-      LIMITE_IP.maximo,
-      LIMITE_IP.ventanaSegundos,
-    ))
-  )
+  if (!(await dentroDelFreno("codigo_entrada", c.ip)))
     return { resultado: "demasiados", nombre: null, tipo: null };
   const huella = codigoEscrito(texto, tipo);
   if (!huella) return { resultado: "no_valido", nombre: null, tipo: null };
@@ -329,14 +341,7 @@ export async function entrarConCodigo(texto: string, tipo: TipoCodigo): Promise<
   });
   const c = await contexto();
   if (!c) return nada("sin_hospital");
-  if (
-    !(await registrarIntento(
-      claveDeIntento("codigo_entrada", c.ip),
-      LIMITE_IP.maximo,
-      LIMITE_IP.ventanaSegundos,
-    ))
-  )
-    return nada("demasiados");
+  if (!(await dentroDelFreno("codigo_entrada", c.ip))) return nada("demasiados");
   const huella = codigoEscrito(texto, tipo);
   if (!huella) return nada("no_valido");
   const { data, error } = await clientePrivilegiado()
@@ -381,10 +386,14 @@ export async function sujetoDeEntrada(crear: boolean): Promise<string | null> {
   return nuevo;
 }
 
-/** La llave de esa credencial si es de una persona del hospital de este equipo (para verificar). */
+/**
+ * La llave de esa credencial si es de una persona del hospital de este equipo (para verificar).
+ * Pasa por el freno por IP: sin lugar, null (como una credencial que no es de nadie).
+ */
 export async function personaDeCredencial(credencial: string) {
   const hospital = await hospitalRecordado();
   if (!hospital || credencial.length > 1024) return null;
+  if (!(await dentroDelFreno("huella_entrada", ipDelCliente(await headers())))) return null;
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("persona_de_credencial", { p_hospital: hospital, p_credencial: credencial });

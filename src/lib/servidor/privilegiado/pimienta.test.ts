@@ -4,9 +4,13 @@ import {
   comoBytea,
   hmacPin,
   huellaCodigo,
+  huellaParaBuscar,
   leerPimienta,
   pimientaActual,
   pimientaAnterior,
+  pimientas,
+  prehashParaBase,
+  versionDePimienta,
 } from "./pimienta";
 
 const PERSONA = "00000000-0000-0000-0000-0000000000a1";
@@ -62,5 +66,79 @@ describe("pimienta del PIN", () => {
     expect(() => huellaCodigo(pimienta, "7kqm-4dxp")).toThrow();
     expect(() => huellaCodigo(pimienta, "7KQM4DX0")).toThrow();
     expect(() => huellaCodigo(pimienta, "K7QM")).toThrow();
+  });
+});
+
+describe("rotación de la pimienta (0815)", () => {
+  const vieja = randomBytes(32);
+  const nueva = randomBytes(32);
+  const sinRotar = { ACCESO_PIMIENTA: vieja.toString("base64") };
+  const rotando = {
+    ACCESO_PIMIENTA: nueva.toString("base64"),
+    ACCESO_PIMIENTA_ANTERIOR: vieja.toString("base64"),
+  };
+
+  it("la versión sale de la pimienta: 2…32767, estable y sin revelarla", () => {
+    for (let i = 0; i < 200; i++) {
+      const v = versionDePimienta(randomBytes(32));
+      expect(Number.isInteger(v)).toBe(true);
+      expect(v).toBeGreaterThanOrEqual(2);
+      expect(v).toBeLessThanOrEqual(32767);
+    }
+    expect(versionDePimienta(vieja)).toBe(versionDePimienta(Buffer.from(vieja)));
+  });
+
+  it("sin rotación: «<hex>:<v>» con la vigente", () => {
+    const p = prehashParaBase(PERSONA, "246810", sinRotar);
+    expect(p).toBe(`${hmacPin(vieja, PERSONA, "246810")}:${versionDePimienta(vieja)}`);
+    // La forma que acepta app.prehash_partes (0815).
+    expect(p).toMatch(/^[0-9a-f]{64}:[0-9]{1,5}$/);
+  });
+
+  it("rotando: la vigente y luego la anterior, con sus versiones", () => {
+    const p = prehashParaBase(PERSONA, "246810", rotando);
+    expect(p).toBe(
+      `${hmacPin(nueva, PERSONA, "246810")}:${versionDePimienta(nueva)},` +
+        `${hmacPin(vieja, PERSONA, "246810")}:${versionDePimienta(vieja)}`,
+    );
+    expect(p).toMatch(/^[0-9a-f]{64}:[0-9]{1,5},[0-9a-f]{64}:[0-9]{1,5}$/);
+  });
+
+  it("la anterior igual a la vigente no cuenta; dos con la misma versión fallan cerrado", () => {
+    expect(
+      pimientas({
+        ACCESO_PIMIENTA: vieja.toString("base64"),
+        ACCESO_PIMIENTA_ANTERIOR: vieja.toString("base64"),
+      }).anterior,
+    ).toBeNull();
+    // Busca dos pimientas que choquen de versión (pasa ~1 de cada 32766): falla cerrado.
+    const porVersion = new Map<number, Buffer>();
+    let choque: [Buffer, Buffer] | null = null;
+    for (let i = 0; i < 100_000 && !choque; i++) {
+      const p = randomBytes(32);
+      const v = versionDePimienta(p);
+      const otra = porVersion.get(v);
+      if (otra) choque = [otra, p];
+      else porVersion.set(v, p);
+    }
+    expect(choque).not.toBeNull();
+    const [a, b] = choque!;
+    expect(() =>
+      pimientas({
+        ACCESO_PIMIENTA: a.toString("base64"),
+        ACCESO_PIMIENTA_ANTERIOR: b.toString("base64"),
+      }),
+    ).toThrow(/misma versión/);
+    expect(() => prehashParaBase(PERSONA, "246810", {})).toThrow(/ACCESO_PIMIENTA/);
+  });
+
+  it("huella para buscar un código: 32 bytes, o 64 (vigente ‖ anterior) rotando", () => {
+    expect(huellaParaBuscar("7KQM4DXP", sinRotar).equals(huellaCodigo(vieja, "7KQM4DXP"))).toBe(
+      true,
+    );
+    const doble = huellaParaBuscar("7KQM4DXP", rotando);
+    expect(doble).toHaveLength(64);
+    expect(doble.subarray(0, 32).equals(huellaCodigo(nueva, "7KQM4DXP"))).toBe(true);
+    expect(doble.subarray(32).equals(huellaCodigo(vieja, "7KQM4DXP"))).toBe(true);
   });
 });
