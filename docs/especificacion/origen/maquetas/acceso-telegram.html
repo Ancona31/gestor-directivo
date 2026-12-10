@@ -360,7 +360,7 @@ textarea.per-n{min-height:44px;height:auto;resize:none;overflow:hidden;line-heig
   <p class="idea">Todo es de prueba: el hospital, los nombres, los teléfonos y los códigos son inventados.</p>
   <div class="resumen">
     <div><b>Agregas nombre y teléfono</b><span>Cada persona en su renglón, con el teléfono revisado al escribirlo. Al confirmar, a cada quien le llega su código.</span></div>
-    <div><b>El código son 8 números</b><span>Telegram solo permite mandar un código numérico, sin texto ni dirección.</span></div>
+    <div><b>El código son 4 números</b><span>Se usa una sola vez. Telegram solo permite mandar el código, sin texto ni dirección.</span></div>
     <div><b>Si no llega, lo compartes tú</b><span>Con el menú de compartir de tu teléfono y el mensaje ya escrito.</span></div>
     <div><b>Bloqueos igual</b><span>Un toque, confirmas con huella y le llega un código de 10 minutos.</span></div>
   </div>
@@ -461,7 +461,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
   <div class="rejilla">
     <div class="pantalla" data-inicio="telegram">
       <h3 class="rot">2A · De Telegram a «Hola, Dra.»</h3>
-      <p class="nota">Lo nuevo: como el código ahora son solo números, primero escribe su nombre. Así nadie puede adivinar códigos a ciegas. En la maqueta, 4829 1735 entra.</p>
+      <p class="nota">Lo nuevo: como el código ahora son solo números, primero escribe su nombre. Así nadie puede adivinar códigos a ciegas. En la maqueta, 4829 entra.</p>
       <ol class="pasos-tira" aria-label="Pasos"><li><button type="button" data-ir="telegram" data-cubre="telegram">Telegram</button></li><li><button type="button" data-ir="entrada" data-cubre="entrada">Entrada</button></li><li><button type="button" data-ir="nombre" data-cubre="nombre">Nombre <span class="nv">nuevo</span></button></li><li><button type="button" data-ir="codigo" data-cubre="codigo mal">Código</button></li><li><button type="button" data-ir="eres" data-cubre="eres">Hola</button></li></ol>
       <div class="estados"><button type="button" data-ir="telegram">Telegram</button><button type="button" data-ir="entrada">Entrada</button><button type="button" data-ir="nombre">Nombre</button><button type="button" data-ir="codigo">Código</button><button type="button" data-ir="eres">Hola</button><button type="button" data-ir="mal">Código incorrecto</button><button type="button" data-ir="anulado">5 intentos fallidos</button><button type="button" data-ir="vencido">Código vencido</button><button type="button" data-ir="usado">Código ya usado</button></div>
       <div class="disp tel">
@@ -470,7 +470,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
           <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--sup);border-bottom:.5px solid var(--sep)"><svg class="i" style="color:var(--acento)"><use href="#i-atras"/></svg><span class="avatar ch" style="background:#2aabee;color:#fff"><svg class="i" style="width:18px;height:18px"><use href="#i-escudo"/></svg></span><span class="txt" style="flex:1;line-height:1.2"><b style="font-size:16px">Verification Codes</b><small style="display:block;font-size:12px;color:var(--t2)">notificaciones de servicio</small></span></div>
           <div style="flex:1;padding:16px 12px;display:flex;flex-direction:column;gap:8px">
             <span style="align-self:center;font-size:12px;color:var(--t2);background:var(--relleno);border-radius:10px;padding:2px 10px">Hoy</span>
-            <div style="align-self:flex-start;max-width:82%;background:var(--sup);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:16px;line-height:1.35;box-shadow:var(--sombra)">Tu código es <b style="font-family:var(--mono);font-size:17px">48291735</b><small style="display:block;text-align:right;font-size:11px;color:var(--t2);margin-top:2px">10:42</small></div>
+            <div style="align-self:flex-start;max-width:82%;background:var(--sup);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:16px;line-height:1.35;box-shadow:var(--sombra)">Tu código es <b style="font-family:var(--mono);font-size:17px">4829</b><small style="display:block;text-align:right;font-size:11px;color:var(--t2);margin-top:2px">10:42</small></div>
           </div>
           <p class="gp" style="margin:0 16px 16px;text-align:center">(maqueta) El texto exacto lo decide Telegram.</p>
           <div style="padding:0 18px 22px"><button type="button" class="btn sec" data-ir="entrada">Abrir la dirección del hospital</button></div>
@@ -499,8 +499,8 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
         </div>
         <div class="vista" data-v="codigo mal">
           <div class="nav"><button type="button" class="atras" data-ir="nombre"><svg class="i"><use href="#i-atras"/></svg>No soy yo</button></div>
-          <div class="enc"><span class="avatar">WR</span><h4>Dra. Wendy Recién Llegada</h4><p>Escribe el código de 8 números que te llegó por Telegram o que te dio la jefatura.</p></div>
-          <div class="grupo"><input class="campo cod" id="cod-t2" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="0000 0000" aria-label="Código de 8 números"></div>
+          <div class="enc"><span class="avatar">WR</span><h4>Dra. Wendy Recién Llegada</h4><p>Escribe el código de 4 números que te llegó por Telegram o que te dio la jefatura.</p></div>
+          <div class="grupo"><input class="campo cod" id="cod-t2" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="0000" aria-label="Código de 4 números"></div>
           <p class="pin-msg err" role="alert" data-solo="mal">Ese código no es correcto. Te quedan 3 intentos.</p>
           <p class="gp" data-solo="codigo">Sirve una sola vez.</p>
           <button type="button" class="btn pri" id="btn-cod-t2">Continuar</button>
@@ -543,7 +543,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
         <div class="barra-est"><span>10:45</span><span class="bat"></span></div>
         <div class="vista" data-v="menu" style="background:var(--velo);margin:0;padding:0;justify-content:flex-end">
           <div style="background:var(--fondo);border-radius:16px 16px 0 0;padding:16px 16px 24px;display:flex;flex-direction:column;gap:14px">
-            <div class="grupo" style="padding:12px 14px;font-size:14px;line-height:1.4">Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:<br>1. Abre entrar.ejemplo.mx/hgz-demo<br>2. Toca «Tengo un código» y escribe tu nombre<br>3. Tu código: 4829 1735<br>Sirve una vez y vence el 17 dic. No lo compartas.</div>
+            <div class="grupo" style="padding:12px 14px;font-size:14px;line-height:1.4">Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:<br>1. Abre entrar.ejemplo.mx/hgz-demo<br>2. Toca «Tengo un código» y escribe tu nombre<br>3. Tu código: 4829<br>Sirve una vez y vence el 17 dic. No lo compartas.</div>
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:12px;color:var(--t2)">
               <button type="button" data-ir="chat" style="border:0;background:none;display:grid;justify-items:center;gap:4px;color:inherit;font-size:12px"><span class="ico" style="background:#2aabee"><svg class="i"><use href="#i-avion"/></svg></span>Telegram</button>
               <button type="button" data-ir="chat" style="border:0;background:none;display:grid;justify-items:center;gap:4px;color:inherit;font-size:12px"><span class="ico verde"><svg class="i"><use href="#i-burbuja"/></svg></span>WhatsApp</button>
@@ -556,7 +556,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
         <div class="vista" data-v="chat" style="background:var(--hund);margin:0;padding:0;gap:0">
           <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--sup);border-bottom:.5px solid var(--sep)"><svg class="i" style="color:var(--acento)"><use href="#i-atras"/></svg><span class="avatar ch">AA</span><span class="txt" style="flex:1"><b style="font-size:16px">Dr. Ángel (jefe)</b></span></div>
           <div style="flex:1;padding:16px 12px;display:flex;flex-direction:column;gap:8px">
-            <div style="align-self:flex-start;max-width:88%;background:var(--sup);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:15px;line-height:1.4;box-shadow:var(--sombra)">Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:<br>1. Abre <span style="color:var(--acento)">entrar.ejemplo.mx/hgz-demo</span><br>2. Toca «Tengo un código» y escribe tu nombre<br>3. Tu código: 4829 1735<br>Sirve una vez y vence el 17 dic. No lo compartas.<small style="display:block;text-align:right;font-size:11px;color:var(--t2);margin-top:2px">10:45</small></div>
+            <div style="align-self:flex-start;max-width:88%;background:var(--sup);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:15px;line-height:1.4;box-shadow:var(--sombra)">Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:<br>1. Abre <span style="color:var(--acento)">entrar.ejemplo.mx/hgz-demo</span><br>2. Toca «Tengo un código» y escribe tu nombre<br>3. Tu código: 4829<br>Sirve una vez y vence el 17 dic. No lo compartas.<small style="display:block;text-align:right;font-size:11px;color:var(--t2);margin-top:2px">10:45</small></div>
           </div>
           <div style="padding:0 18px 22px"><button type="button" class="btn pla" data-ir="volver">(maqueta) Volver a la app</button></div>
         </div>
@@ -566,7 +566,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
         </div>
         <div class="vista" data-v="pc">
           <div class="enc" style="padding-top:0"><h4>Código para Dra. Wendy Recién</h4><p>En computadora no hay menú de compartir: copia el mensaje.</p></div>
-          <div class="grupo" style="padding:12px 14px;font-size:14px;line-height:1.4">Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:<br>1. Abre entrar.ejemplo.mx/hgz-demo<br>2. Toca «Tengo un código» y escribe tu nombre<br>3. Tu código: 4829 1735<br>Sirve una vez y vence el 17 dic. No lo compartas.</div>
+          <div class="grupo" style="padding:12px 14px;font-size:14px;line-height:1.4">Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:<br>1. Abre entrar.ejemplo.mx/hgz-demo<br>2. Toca «Tengo un código» y escribe tu nombre<br>3. Tu código: 4829<br>Sirve una vez y vence el 17 dic. No lo compartas.</div>
           <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-toast="Mensaje copiado"><svg class="i"><use href="#i-copiar"/></svg>Copiar mensaje</button><button type="button" class="btn pla">Listo</button></div>
         </div>
       </div>
@@ -615,7 +615,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
         </div>
         <div class="vista" data-v="sintg">
           <div class="enc"><h4>Código para Dr. Héctor Supuesto</h4><p>No se pudo entregar por Telegram.</p></div>
-          <div class="codigo-g" aria-label="Código 7 3 0 4 1 9 5 2" style="font-size:38px">7304 1952</div>
+          <div class="codigo-g" aria-label="Código 7 3 0 4" style="font-size:46px">7304</div>
           <p class="cuenta-caja">Vence en <b class="cuenta" data-seg="600">10:00</b></p>
           <p class="gp" style="margin:-6px 8px 0;text-align:center">Díctaselo, enséñale la pantalla o compártelo. Lo escribe en «Olvidé mi PIN».</p>
           <div class="pila" style="margin-top:auto"><a class="btn sec" href="#t3"><svg class="i"><use href="#i-compartir"/></svg>Compartir</a><button type="button" class="btn pri" data-ir="ficha">Listo</button><button type="button" class="btn pla" data-ir="ficha" data-toast="Código anulado. Ya no sirve.">Anular este código</button></div>
@@ -624,14 +624,14 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
     </div>
     <div class="pantalla" data-inicio="olvide">
       <h3 class="rot">4B · Donde lo escribe la persona</h3>
-      <p class="nota">«Olvidé mi PIN» ya pide el nombre primero. Solo cambia el campo: 8 números.</p>
+      <p class="nota">«Olvidé mi PIN» ya pide el nombre primero. Solo cambia el campo: 4 números.</p>
       <div class="estados"><button type="button" data-ir="olvide">Olvidé mi PIN</button></div>
       <div class="disp tel">
         <div class="barra-est"><span>10:47</span><span class="bat"></span></div>
         <div class="vista" data-v="olvide">
           <div class="nav"><span class="atras"><svg class="i"><use href="#i-atras"/></svg>Atrás</span></div>
-          <div class="enc"><span class="avatar">HR</span><h4>Dr. Héctor Supuesto Río</h4><p>Escribe el código de 8 números que te mandó la jefatura. Dura 10 minutos.</p></div>
-          <div class="grupo"><input class="campo cod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="0000 0000" aria-label="Código de 8 números" value="7304 1952"></div>
+          <div class="enc"><span class="avatar">HR</span><h4>Dr. Héctor Supuesto Río</h4><p>Escribe el código de 4 números que te mandó la jefatura. Dura 10 minutos.</p></div>
+          <div class="grupo"><input class="campo cod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="0000" aria-label="Código de 4 números" value="7304"></div>
           <button type="button" class="btn pri" data-toast="Sigue como lo aprobaste: crear PIN nuevo.">Continuar</button>
         </div>
       </div>
@@ -718,7 +718,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
 <!-- ═════════ 7 ═════════ -->
 <section class="sec" id="t7">
   <h2><span class="letra">7</span>Hoja impresa (respaldo)</h2>
-  <p class="idea">Sigue igual, con dos cambios: el código son 8 números y el primer paso ya menciona el nombre. Se imprime solo para quien tú elijas. El QR sigue abriendo directo en «Hola, Dra. …» y deja de guardar el código en el historial del teléfono.</p>
+  <p class="idea">Sigue igual, con dos cambios: el código son 4 números y el primer paso ya menciona el nombre. Se imprime solo para quien tú elijas. El QR sigue abriendo directo en «Hola, Dra. …» y deja de guardar el código en el historial del teléfono.</p>
   <div class="rejilla">
     <div class="pantalla ancha">
       <div class="hoja-cont">
@@ -727,7 +727,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
           <p class="hoja-ind">Recorta por la línea punteada y entrega cada tira en persona. No las dejes en el escritorio.</p>
           <div class="tira">
             <svg viewBox="0 0 21 21" shape-rendering="crispEdges" aria-label="QR (dibujo)"><rect width="21" height="21" fill="#fff"/><path fill="#000" d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM14 0h7v7h-7zM15 1v5h5V1zM16 2h3v3h-3zM0 14h7v7H0zM1 15v5h5v-5zM2 16h3v3H2zM8 0h2v1H8zM11 1h2v2h-2zM8 3h1v3H8zM10 5h3v1h-3zM8 8h3v2H8zM12 8h1v3h-1zM0 8h2v1H0zM3 9h3v1H3zM1 11h2v2H1zM5 11h2v1H5zM14 8h2v2h-2zM17 9h4v1h-4zM15 11h2v2h-2zM19 11h2v3h-2zM8 12h3v1H8zM9 14h2v3H9zM12 13h2v2h-2zM8 18h2v3H8zM11 19h3v1h-3zM14 15h3v2h-3zM18 15h1v4h-1zM15 18h2v3h-2zM20 17h1v4h-1z"/></svg>
-            <div><div class="quien">Dra. Laura Boceto Paz</div><div class="gr">Residente · Cirugía General · hasta el 31 ene</div><div>Tu código:</div><div class="cd">6157 2084</div><div class="vig">Válido hasta el 17 dic · sirve una sola vez</div><div class="dir">entrar.ejemplo.mx/hgz-demo</div></div>
+            <div><div class="quien">Dra. Laura Boceto Paz</div><div class="gr">Residente · Cirugía General · hasta el 31 ene</div><div>Tu código:</div><div class="cd">6157</div><div class="vig">Válido hasta el 17 dic · sirve una sola vez</div><div class="dir">entrar.ejemplo.mx/hgz-demo</div></div>
             <div class="pasos"><div class="pt">3 pasos</div><ol><li>Escanea el QR con la cámara de tu teléfono (o entra a la dirección, toca «Tengo un código», escribe tu nombre y el código).</li><li>Crea tu PIN de 6 números.</li><li>Activa tu huella o cara. Listo: mañana entras con un toque.</li></ol></div>
           </div>
         </div>
@@ -832,7 +832,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
       <h3>Lo que cambia</h3>
       <div class="grupo">
         <div class="fila"><span class="n">1</span><span class="txt">«Agregar personas» es un renglón por persona, con su teléfono en casilla aparte y revisado al escribirlo; termina en «Agregar y enviar códigos».</span></div>
-        <div class="fila"><span class="n">2</span><span class="txt">Los códigos pasan a ser de 8 números (alta, 7 días) y también de 8 números (PIN nuevo, 10 minutos).</span></div>
+        <div class="fila"><span class="n">2</span><span class="txt">Los códigos pasan a ser de 4 números: el de alta (7 días) y el de PIN nuevo (10 minutos).</span></div>
         <div class="fila"><span class="n">3</span><span class="txt">«Tengo un código» pide primero el nombre. A los 5 intentos fallidos, ese código se anula.</span></div>
         <div class="fila"><span class="n">4</span><span class="txt">«Dar código para crear PIN nuevo» pasa a «Mandar código…»: le llega por Telegram.</span></div>
         <div class="fila"><span class="n">5</span><span class="txt">Botón «Compartir» con el mensaje completo, para cuando Telegram no sirve.</span></div>
@@ -854,7 +854,7 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
     <li><b>Cuenta y saldo.</b> El envío por Telegram necesita una cuenta en su servicio de códigos, con saldo (1 centavo de dólar por código entregado). La abres tú; la clave va en el servidor, nunca en el repositorio.</li>
     <li><b>Permiso de cada persona.</b> Telegram exige que quien recibe haya dado su número para esto. Basta con que te lo den sabiendo que es para su acceso.</li>
     <li><b>Texto del mensaje de Telegram.</b> No lo podemos escribir nosotros ni poner el nombre del hospital, salvo que más adelante se verifique un canal propio.</li>
-    <li><b>Código de PIN nuevo de 8 números</b> en vez de 6 letras y números, para que sea un solo formato.</li>
+    <li><b>Códigos de 4 números</b> (decisión tuya del 10 dic): lo más corto que admite Telegram. El PIN sigue de 6 para todos.</li>
     <li><b>El teléfono solo lo captura la jefatura.</b> La persona no lo cambia desde «Mi acceso».</li>
   </ol>
 </section>
@@ -889,13 +889,13 @@ function sistema(p,dest){
 document.addEventListener('click',e=>{
   const t=e.target.closest('button,a'); if(!t||t.dataset.tema!=null) return;
   const p=t.closest('.pantalla');
-  if(t.id==='btn-cod-t2'){ const v=$('#cod-t2').value.replace(/\D/g,''); ir(p,v==='48291735'?'eres':'mal'); return; }
+  if(t.id==='btn-cod-t2'){ const v=$('#cod-t2').value.replace(/\D/g,''); ir(p,v==='4829'?'eres':'mal'); return; }
   if(t.dataset.sistema){ sistema(p,t.dataset.sistema); return; }
   if(t.dataset.ir) ir(p,t.dataset.ir);
   if(t.dataset.toast) toast(p,t.dataset.toast);
 });
 document.addEventListener('input',e=>{
-  if(e.target.classList.contains('cod')){ const d=e.target.value.replace(/\D/g,'').slice(0,8); e.target.value=d.length>4?d.slice(0,4)+' '+d.slice(4):d; }
+  if(e.target.classList.contains('cod')){ e.target.value=e.target.value.replace(/\D/g,'').slice(0,4); }
 });
 setInterval(()=>$$('.vista:not([hidden]) .cuenta').forEach(c=>{ if(c._r>0){c._r--;pintaCuenta(c);} }),1000);
 $$('.pantalla[data-inicio]').forEach(p=>ir(p,p.dataset.inicio));
