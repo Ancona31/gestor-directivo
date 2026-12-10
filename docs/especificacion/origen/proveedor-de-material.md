@@ -37,3 +37,18 @@ construido. Etiquetas: **[Ángel]** · **[Aceptada]** · **[Claude]** · **[Desc
   lo que falta, y aviso al jefe.
 - [No se habló] Varios proveedores: cómo se decide a cuál va cada solicitud (por contrato, por tipo
   de material o a mano).
+
+## Varios proveedores y panel de solicitud (10 de diciembre)
+
+- [Ángel] A quién va cada solicitud: «esto lo debe hacer jefatura… como el jefe ya sabe qué proveedor
+  es cada quien, él debe de mandar la solicitud directamente al proveedor que trae el contrato. En
+  algunos hospitales los sistemas de osteosíntesis los trae solamente un proveedor… en otros, no
+  todos traen los mismos sistemas: si hay 7 sistemas, un proveedor trae 5 y otro 2.»
+- [Ángel] «Al agregar la plantilla de los materiales, probablemente sea necesario seleccionar el
+  proveedor para que ya todo eso quede guardado y estipulado y que haya menos rango de falla.»
+- [Ángel] Panel de solicitud: «vamos a tener que construir… un panel o un modal donde vayamos
+  eligiendo. Ya hay construido uno, pero vamos a tener que agregar más opciones: primera opción,
+  segunda opción, qué proveedor, plantillas, usar plantilla o crear nueva plantilla.»
+- [Ángel] Quién lo construye (sin decidir): «va a ser una coordinación entre piso y quirófano, porque
+  no todo es de piso y tampoco todo es de quirófano. Probablemente vamos a encargar la construcción
+  de todo eso a piso y ya después integrarlo aquí con quirófano. Lo estoy pensando todavía.»
