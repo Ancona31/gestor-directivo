@@ -1061,6 +1061,9 @@ begin
     ('app.avisos_de_la_colegiada()', '{authenticated}'),
     ('app.fn_marcar_aviso_colegiada(uuid)', '{authenticated}'),
     ('app.sesion_de_colegiada()', '{}'),  -- disparador del ámbito de la colegiada
+    -- 0813 · Acceso: pantalla /colegiada del moderador.
+    ('app.candidatos_a_moderador(text)', '{authenticated}'),
+    ('app.hospital_de_la_colegiada()', '{authenticated}'),
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
     ('app.hospital_de_codigo(text)', '{service_role}');
 

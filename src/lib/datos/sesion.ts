@@ -96,7 +96,10 @@ export async function estadoDispositivo(
   };
 }
 
-/** Cuenta con contraseña de quien llama (jefe o suplente), aunque aún falte su segundo factor. */
+/**
+ * Cuenta con contraseña de quien llama (jefe, suplente o moderador de la colegiada), aunque aún
+ * falte su segundo factor.
+ */
 export interface EstadoCuenta {
   personaId: string;
   nombre: string;
@@ -105,6 +108,8 @@ export interface EstadoCuenta {
   requiereSegundoFactor: boolean;
   tienePasskey: boolean;
   verificada: boolean;
+  /** 'jefe' | 'suplente' | 'moderador' (sin jefatura, 0810) | el tipo de la persona. */
+  grupo: string;
 }
 
 export async function estadoCuenta(cliente: ClienteSupabase): Promise<EstadoCuenta | null> {
@@ -122,6 +127,7 @@ export async function estadoCuenta(cliente: ClienteSupabase): Promise<EstadoCuen
     requiereSegundoFactor: fila.requiere_segundo_factor,
     tienePasskey: fila.tiene_passkey,
     verificada: fila.verificada,
+    grupo: fila.grupo,
   };
 }
 
@@ -163,7 +169,8 @@ export async function usoSegundoFactor(
 export function pasoDeCuenta(
   cuenta: EstadoCuenta,
 ): "/entrar/segundo-factor" | "/entrar/verificar" | null {
-  if (!cuenta.titular && !cuenta.suplenciaVigente) return null;
+  // El moderador de la colegiada sin jefatura (0810) pasa por el mismo segundo factor que el jefe.
+  if (!cuenta.titular && !cuenta.suplenciaVigente && cuenta.grupo !== "moderador") return null;
   if (cuenta.requiereSegundoFactor && !cuenta.tienePasskey) return "/entrar/segundo-factor";
   if (cuenta.requiereSegundoFactor && !cuenta.verificada) return "/entrar/verificar";
   return null;

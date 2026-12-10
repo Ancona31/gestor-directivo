@@ -14,6 +14,7 @@ import {
   rutaDeAcceso,
 } from "@/lib/acceso/canje";
 import { COOKIE_HOSPITAL } from "@/lib/acceso/rutas-acceso";
+import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { demostracionesDisponibles, esRutaDeDemostracion } from "@/lib/demostraciones";
 import { RUTA_PRIMER_ARRANQUE, RUTA_RECUPERAR_JEFE } from "@/lib/acceso/reglas-primer-arranque";
@@ -145,6 +146,7 @@ export async function proxy(request: NextRequest) {
     const destino = destinoDePortada({
       jefe: Boolean(jefe),
       pasoCuenta,
+      moderador: cuenta?.grupo === "moderador",
       dispositivo,
       // Este equipo ya abrió la dirección de su hospital (/h/<código>): a su entrada.
       hospitalRecordado: request.cookies.has(COOKIE_HOSPITAL),
@@ -169,6 +171,9 @@ export async function proxy(request: NextRequest) {
     }
     const cuenta = await estadoCuenta(cliente).catch(() => null);
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
+    // Colegiada (0810): el moderador sin jefatura no tiene jefatura; a su pantalla.
+    if (cuenta?.grupo === "moderador" && !paso)
+      return conSesion(redirigir(request, RUTA_COLEGIADA));
     const fuera = redirigir(request, `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${aqui}`);
     // Una cuenta con contraseña (aún sin segundo factor) sí conserva su sesión renovada.
     return cuenta ? conSesion(fuera) : sinTocarSesion(fuera);
@@ -200,6 +205,28 @@ export async function proxy(request: NextRequest) {
   // Estado del dispositivo (0080–0081); marca actividad si está vigente, salvo en las precargas
   // que Next hace por su cuenta: no son uso y una en vuelo rejuvenecía una sesión ya vencida (0216).
   const dispositivo = await estadoDispositivo(cliente, { marcar: !precarga }).catch(() => null);
+
+  // ── Colegiada (0810; plan técnico de Acceso §8): bloque aislado ──────────────────────────────
+  // Una sesión de la colegiada (ámbito 'colegiada') solo abre /colegiada, /bienvenida (su PIN) y
+  // /desbloquear: toda otra pantalla del personal (todo Piso) la manda a /colegiada. La cuenta del
+  // moderador sin jefatura entra a /colegiada como el jefe a la jefatura (su mismo segundo factor)
+  // y, en cualquier otra pantalla del personal, va a /colegiada. La base es la barrera real: para
+  // ellos app.servicio_id() es nulo y no leen nada de Piso.
+  if (dispositivo?.ambito === "colegiada" && dispositivo.estado !== "cerrada") {
+    if (esAccion) return conSesion(respuesta);
+    const destino = destinoDeLaColegiada(ruta, dispositivo);
+    return destino ? conSesion(redirigir(request, destino)) : listo(respuesta);
+  }
+  if (!dispositivo && !esAccion && esRutaColegiada(ruta)) {
+    const jefe = await jefeVigente(cliente).catch(() => null);
+    const cuenta = jefe ? null : await estadoCuenta(cliente).catch(() => null);
+    if (cuenta?.grupo === "moderador") {
+      const paso = pasoDeCuenta(cuenta);
+      if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
+      await marcarUsoJefe();
+      return listo(respuesta);
+    }
+  }
   if (!dispositivo && !rutaDeAcceso(ruta)) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
     if (await jefeVigente(cliente).catch(() => null)) {
@@ -214,6 +241,8 @@ export async function proxy(request: NextRequest) {
     if (cuenta && esAccion) return conSesion(respuesta);
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
     if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
+    // Colegiada (0810): el moderador sin jefatura no usa Piso; a su pantalla.
+    if (cuenta?.grupo === "moderador") return conSesion(redirigir(request, RUTA_COLEGIADA));
   }
   if (esAccion) {
     // Sin redirigir (ver arriba); las cookies solo si la sesión sigue siendo usable.

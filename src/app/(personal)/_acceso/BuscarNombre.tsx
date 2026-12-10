@@ -8,6 +8,7 @@ import {
   MINIMO_LETRAS,
   type RespuestaPrevia,
 } from "@/lib/acceso/busqueda";
+import { esDeLaColegiada } from "@/lib/acceso/colegiada";
 import { iniciales, TIPOS_PERSONAL, type TipoPersonal } from "@/lib/dominio/plantilla";
 
 /** Espera tras la última tecla antes de buscar: no una búsqueda por letra. */
@@ -22,6 +23,8 @@ export interface PersonaBuscada {
 
 /** «Residente · Cirugía General · R2»: al elegir se sabe de quién se trata. */
 export function describirGrupo(p: Pick<PersonaBuscada, "grupo" | "detalle">): string {
+  // La colegiada (0810): la base ya manda «Colegiada · <servicio de origen>» (maqueta J).
+  if (esDeLaColegiada(p.grupo)) return p.detalle ?? "Colegiada";
   return [TIPOS_PERSONAL[p.grupo as TipoPersonal] ?? null, p.detalle].filter(Boolean).join(" · ");
 }
 
@@ -34,12 +37,15 @@ export function BuscarNombre({
   buscar,
   alElegir,
   autoFocus = true,
+  deOtro = false,
 }: {
   buscar: (
     texto: string,
   ) => Promise<{ ok: true; personas: PersonaBuscada[] } | { ok: false; error: string }>;
   alElegir: (p: PersonaBuscada) => void;
   autoFocus?: boolean;
+  /** Buscar a otra persona (moderador de la colegiada, 0810): «Escribe su nombre». */
+  deOtro?: boolean;
 }) {
   const [texto, setTexto] = useState("");
   // Última respuesta de la base (con el texto que se buscó) o su error.
@@ -71,7 +77,7 @@ export function BuscarNombre({
 
   const visibles = suficiente ? (local ?? respuesta?.personas ?? null) : null;
   const pie = !suficiente
-    ? "Escribe al menos 3 letras de tu nombre o apellido."
+    ? `Escribe al menos 3 letras de ${deOtro ? "su" : "tu"} nombre o apellido.`
     : error && !local
       ? error
       : visibles && visibles.length === 0
@@ -83,7 +89,7 @@ export function BuscarNombre({
   return (
     <div className="flex flex-col gap-2">
       <Campo
-        etiqueta="Escribe tu nombre"
+        etiqueta={deOtro ? "Escribe su nombre" : "Escribe tu nombre"}
         type="search"
         placeholder="Nombre o apellido"
         autoComplete="off"

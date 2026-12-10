@@ -67,8 +67,9 @@ export async function entrarComoJefe(
   if (error) return { error: ERROR_GENERICO, correo };
 
   const cuenta = await estadoCuenta(cliente).catch(() => null);
-  if (!cuenta || (!cuenta.titular && !cuenta.suplenciaVigente)) {
-    // Cuenta válida pero no es jefe activo (ni suplente en su periodo): misma respuesta.
+  if (!cuenta || (!cuenta.titular && !cuenta.suplenciaVigente && cuenta.grupo !== "moderador")) {
+    // Cuenta válida pero no es jefe activo (ni suplente en su periodo, ni moderador de la
+    // colegiada, 0810): misma respuesta.
     await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
     return { error: ERROR_GENERICO, correo };
   }
@@ -78,7 +79,8 @@ export async function entrarComoJefe(
 
   // Segundo factor (0082): registrar su huella o cara la primera vez; confirmarla las demás.
   const paso = pasoDeCuenta(cuenta);
-  const destino = destinoTrasEntrar(siguiente);
+  // El moderador sin jefatura (0810) va a /colegiada.
+  const destino = destinoTrasEntrar(siguiente, cuenta.grupo);
   redirect(paso ? `${paso}?siguiente=${encodeURIComponent(destino)}` : destino);
 }
 
@@ -144,7 +146,7 @@ export async function crearInstalacionSuplente(personaId: string): Promise<Resul
   const cliente = await clienteServidor();
   const { data, error } = await cliente
     .schema("app")
-    .rpc("fn_puede_instalar_suplente", { persona: personaId });
+    .rpc("fn_puede_instalar_cuenta", { persona: personaId });
   if (error || data !== true)
     return { ok: false, error: "Solo el jefe titular crea la cuenta de su suplente." };
   // Con el PIN de la cuenta (0597) no se crean cuentas: eso pide la huella o cara.

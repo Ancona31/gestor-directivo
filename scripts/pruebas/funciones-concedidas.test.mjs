@@ -20,23 +20,9 @@ const SIN_LLAMADA_EN_SRC = {
   fn_reconstruir_fotos_ocupacion:
     "reconstrucción de la foto diaria por el jefe (0244; solo jefe, servicio de la sesión, días " +
     "terminados): sin pantalla hasta el bloque de Indicadores; la tarea programada ya cubre 31 días",
-  fn_alta_colegiada_en_bloque:
-    "contrato con Quirófano (0800, plan de Acceso §8): firma publicada para que Quirófano la " +
-    "llame; hasta 0810 rechaza con 42501",
-  // 0810 · Acceso: colegiada y moderador. Las llamará la pantalla /colegiada (moderador) y
-  // Quirófano; la base y su prueba (810) ya están.
-  fn_cambiar_datos_colegiada:
-    "contrato con Quirófano (0810): cambia grupo y servicio de origen sin código nuevo",
-  fn_baja_colegiada:
-    "baja de una persona de la colegiada por el moderador (0810); pantalla /colegiada",
-  fn_estrenar_colegiada:
-    "el jefe titular hace de su servicio el anfitrión de la colegiada (0810); pantalla /colegiada",
-  fn_nombrar_moderador: "nombrar moderador de la colegiada (0810); pantalla /colegiada",
-  fn_quitar_moderador: "quitar moderador de la colegiada (0810); pantalla /colegiada",
-  fn_alta_moderador: "alta de un moderador sin cuenta en la app (0810); pantalla /colegiada",
-  fn_puede_instalar_cuenta:
-    "instalación de la cuenta de un moderador (0810); la llamará src/lib/servidor/jefatura.ts",
-  fn_marcar_aviso_colegiada: "avisos propios de la colegiada (0810); pantalla /colegiada",
+  fn_puede_instalar_suplente:
+    "la app pregunta ya con app.fn_puede_instalar_cuenta (0810), que la incluye y la llama por " +
+    "dentro; queda concedida mientras se decide retirarla",
 };
 
 function listaBlanca() {
