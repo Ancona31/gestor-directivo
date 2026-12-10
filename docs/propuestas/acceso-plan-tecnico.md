@@ -365,3 +365,61 @@ p_ip)`.
 - Freno por IP, además de PIN y código, en buscar nombre, huella en equipo nuevo y `/h`.
 - Pantallas de acceso con `Cache-Control: no-store` y `Referrer-Policy: no-referrer` desde el proxy.
 - La hoja de la colegiada usa la misma hoja de Jefatura (`_acceso/HojaCodigos.tsx`, en su diálogo).
+
+### 9.1 Códigos por Telegram: base y entrada (tanda `acceso-telegram-base`, 10 dic)
+
+Origen: `docs/especificacion/origen/acceso.md` «Códigos por Telegram (10 dic 2026)» y la maqueta
+`docs/especificacion/origen/maquetas/acceso-telegram.html` (secciones 2, 4B y 7). Migración
+**0816** (siguiente libre: 0817).
+
+**Cambio de formato de los códigos.** Los dos códigos de un solo uso (alta, 7 días; PIN nuevo, 10
+minutos) son ahora de **8 números** (`src/lib/acceso/codigos.ts`; se escriben «0000 0000»). La
+huella NO cambia de fórmula (`HMAC-SHA256(ACCESO_PIMIENTA, 'codigo:' ‖ CÓDIGO)`), así que el campo
+`huella` del alta en bloque de Quirófano sigue igual. Lo que cambia es la búsqueda: el código ya no
+encuentra a la persona; se elige primero a la persona (la búsqueda de nombre de la entrada) y el
+código se compara solo contra los de ESA persona. La huella deja de ser única por unidad. Los
+códigos de letras vigentes al aplicar 0816 se anulan (`anulado_motivo = 'formato'`).
+
+- `app.revisar_codigo(p_hospital text, p_persona uuid, p_huella bytea, p_equipo bytea) →
+  (resultado, nombre, tipo, restantes)` y `app.canjear_codigo(p_hospital, p_persona, p_huella,
+  p_equipo, p_navegador, p_ip) → (resultado, persona, nombre, tipo, boleto, restantes)` [solo
+  service_role]. `resultado`: `ok`, `incorrecto` (con `restantes` 1–4), `anulado` (el quinto
+  fallo, o un código anulado por fallos), `vencido` (también reemplazado o anulado por la
+  jefatura), `usado`. Se retiran las versiones sin persona y `app.codigo_de`.
+- Fallos por persona (`privado.codigo_fallos`): al quinto se anulan sus códigos vigentes, evento
+  `codigo_anulado_fallos`, aviso a la jefatura y a la persona si tiene un equipo abierto. Un código
+  correcto o uno nuevo dejan la cuenta en cero. La persona inexistente, de otra unidad o sin acceso
+  cuenta igual (en `privado.limites_intentos`) y recibe las mismas respuestas.
+
+**QR de la hoja.** Lleva a la persona y su código en el fragmento:
+`/h/<hospital>#p=<uuid sin guiones>&c=<8 números>`. El fragmento no llega al servidor ni al
+Referer; el navegador lo conserva al seguir la redirección a `/entrada`, que lo lee, lo manda por
+acción de servidor y lo borra con `history.replaceState`. Se quitaron `?c=` y la cookie `gd_codigo`.
+
+**Teléfono.** `privado.telefonos_personal` (10 dígitos; el +52 lo pone el servidor). Solo por
+función: `app.telefono_de(p_persona) → text` y `app.fn_poner_telefono(p_persona, p_telefono) →
+text` (tapado; nulo o '' quita) [authenticated; jefe/suplente su gente de Piso, moderador su
+colegiada]. Único entre personas activas del servicio (23505). Eventos `telefono_cambiado` /
+`telefono_quitado` con el tapado y quién.
+
+**Alta en bloque con teléfono.** `app.fn_agregar_personas(p_nombres, p_huellas, p_grupo, p_fin,
+p_telefonos text[] default null)` y `app.fn_alta_colegiada_en_bloque(jsonb)` (misma firma y
+resultado; campo nuevo opcional `"telefono"` por elemento). Errores 22023 por renglón («Renglón 3:
+el teléfono lleva 10 números», «Renglones 2 y 5: el mismo teléfono», «Persona 4: ese teléfono ya es
+de otra persona del servicio»).
+
+**Bitácora de envíos.** `public.envios_codigo` (persona, tipo de código, canal `telegram` |
+`compartido` | `hoja`, estado `pendiente` | `entregado` | `sin_telegram` | `fallo` | `sin_saldo` |
+`compartido`, `proveedor_id`, últimos 4 del teléfono, quién y cuándo; nunca el código ni el
+teléfono). La lee la jefatura (política) y el moderador (función). `app.fn_registrar_envio(p_persona,
+p_tipo, p_canal, p_estado, p_proveedor_id default null) → uuid`, `app.fn_actualizar_envio(p_envio,
+p_estado) → boolean`, `app.envios_del_servicio(p_limite default 100)`,
+`app.envios_de_la_colegiada(p_limite default 100)`. `app.accesos_del_servicio()` y
+`app.personas_de_la_colegiada()` agregan `tiene_telefono`, `telefono_tapado`, `envio_canal`,
+`envio_estado`, `envio_en` (último envío del código vigente).
+
+**Servidor.** `src/lib/servidor/privilegiado/telegram-codigos.ts` (Telegram Gateway:
+`checkSendAbility` y luego `sendVerificationMessage` con su `request_id`, sin reintentos; `ttl`
+3600 el de alta y 600 el de PIN; sin `TELEGRAM_GATEWAY_TOKEN`, «no configurado»),
+`privilegiado/sello-codigo.ts` (el código cifrado para «No le llegó: ver el código») y las acciones
+de `src/lib/servidor/envio-codigos.ts` para la tanda de pantallas.

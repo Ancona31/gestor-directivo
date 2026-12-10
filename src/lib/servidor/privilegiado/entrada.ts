@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { esPinValido } from "@/lib/acceso/pin";
 import { COOKIE_HOSPITAL } from "@/lib/acceso/rutas-acceso";
-import { normalizarCodigo, tipoPorLargo, type TipoCodigo } from "@/lib/acceso/codigos";
+import {
+  codigoConForma,
+  generarCodigo,
+  normalizarCodigo,
+  type TipoCodigo,
+} from "@/lib/acceso/codigos";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { huellaEquipo } from "@/lib/servidor/equipo";
@@ -30,8 +35,6 @@ import { comoBytea, huellaParaBuscar, prehashParaBase } from "./pimienta";
  * (app.canjear_boleto, que además exige el mismo equipo para el que se emitió).
  */
 
-/** Código de la hoja que trajo el QR (/h/<código>?c=…): 10 min, solo para «Hola, …». */
-export const COOKIE_CODIGO_QR = "gd_codigo";
 /** Sujeto del reto de la entrada con huella (sin sesión todavía): 5 min. */
 const COOKIE_RETO = "gd_reto_entrada";
 
@@ -99,25 +102,13 @@ export async function nombreDelHospital(codigo: string): Promise<string | null> 
   return data ?? null;
 }
 
-/** Cookies que deja la dirección fija del hospital: su código y, si vino en el QR, el de la hoja. */
-export function cookiesDelHospital(hospital: string, codigoQr: string | null) {
-  const lista = [{ nombre: COOKIE_HOSPITAL, valor: hospital, opciones: opcionesCookie(UN_ANIO) }];
-  const codigo = codigoQr ? normalizarCodigo(codigoQr) : "";
-  if (tipoPorLargo(codigo) === "alta")
-    lista.push({ nombre: COOKIE_CODIGO_QR, valor: codigo, opciones: opcionesCookie(10 * 60) });
-  return lista;
-}
-
-/** El código de la hoja que trajo el QR (y se olvida: sirve una vez). */
-export async function tomarCodigoDelQr(): Promise<string | null> {
-  const almacen = await cookies();
-  const codigo = normalizarCodigo(almacen.get(COOKIE_CODIGO_QR)?.value ?? "");
-  try {
-    almacen.delete(COOKIE_CODIGO_QR);
-  } catch {
-    // Server Component: no puede borrar; la cookie vence sola a los 10 min.
-  }
-  return tipoPorLargo(codigo) === "alta" ? codigo : null;
+/**
+ * Cookie que deja la dirección fija del hospital: solo su código. El QR de la hoja (0816) lleva a
+ * la persona y su código en el fragmento (`#p=…&c=…`), que nunca llega al servidor: lo lee la
+ * página de /entrada y lo manda por acción de servidor.
+ */
+export function cookiesDelHospital(hospital: string) {
+  return [{ nombre: COOKIE_HOSPITAL, valor: hospital, opciones: opcionesCookie(UN_ANIO) }];
 }
 
 /** Hospital, equipo, navegador e IP de esta petición. Sin hospital recordado: null. */
@@ -274,53 +265,69 @@ export async function entrarConPin(ref: string, pin: string, recordar = true): P
     : { resultado: "incorrecto", pausadoHasta: null, canje: null };
 }
 
-// ── Códigos de un solo uso ───────────────────────────────────────────────────
+// ── Códigos de un solo uso (0816: atados a la persona) ───────────────────────
 
 export type ResultadoCodigo =
-  "ok" | "no_valido" | "vencido" | "usado" | "demasiados" | "sin_hospital";
+  "ok" | "incorrecto" | "anulado" | "vencido" | "usado" | "demasiados" | "sin_hospital";
+
+const RESULTADOS_CODIGO: readonly string[] = ["ok", "incorrecto", "anulado", "vencido", "usado"];
 
 export interface RevisionCodigo {
   resultado: ResultadoCodigo;
   nombre: string | null;
   tipo: TipoCodigo | null;
+  /** Con «incorrecto»: intentos que le quedan a esa persona (1–4). */
+  restantes: number | null;
 }
 
-/** El código escrito, normalizado, y su huella; null si no tiene la forma de ninguno. */
-function codigoEscrito(texto: string, tipo: TipoCodigo | null) {
-  const codigo = normalizarCodigo(texto);
-  const porLargo = tipoPorLargo(codigo);
-  if (!porLargo || (tipo && porLargo !== tipo)) return null;
-  return comoBytea(huellaParaBuscar(codigo));
+/**
+ * La persona (la `ref` de la búsqueda o la del QR) y la huella del código escrito. Una ref o un
+ * código con forma inválida van igual a la base (como alguien que no existe, o como un código
+ * equivocado): misma respuesta, mismo trabajo y el intento cuenta.
+ */
+function personaYHuella(ref: string, texto: string) {
+  const persona = FORMA_UUID.test(ref) ? ref.toLowerCase() : randomUUID();
+  const escrito = normalizarCodigo(texto);
+  const codigo = codigoConForma(escrito) ? escrito : generarCodigo();
+  return { persona, huella: comoBytea(huellaParaBuscar(codigo)) };
 }
 
-/** «Hola, [nombre]» antes de gastar el código (no lo gasta). */
-export async function revisarCodigo(
-  texto: string,
-  tipo: TipoCodigo | null,
-): Promise<RevisionCodigo> {
+function aResultado(valor: string | undefined): ResultadoCodigo {
+  return (valor && RESULTADOS_CODIGO.includes(valor) ? valor : "incorrecto") as ResultadoCodigo;
+}
+
+/** «Hola, [nombre]» antes de gastar el código (no lo gasta; un código equivocado sí cuenta). */
+export async function revisarCodigo(ref: string, texto: string): Promise<RevisionCodigo> {
+  const nada = (resultado: ResultadoCodigo): RevisionCodigo => ({
+    resultado,
+    nombre: null,
+    tipo: null,
+    restantes: null,
+  });
   const c = await contexto();
-  if (!c) return { resultado: "sin_hospital", nombre: null, tipo: null };
-  if (!(await dentroDelFreno("codigo_entrada", c.ip)))
-    return { resultado: "demasiados", nombre: null, tipo: null };
-  const huella = codigoEscrito(texto, tipo);
-  if (!huella) return { resultado: "no_valido", nombre: null, tipo: null };
-  const { data, error } = await clientePrivilegiado()
-    .schema("app")
-    .rpc("revisar_codigo", { p_hospital: c.hospital, p_huella: huella, p_equipo: c.equipo });
-  if (error?.code === "54000") return { resultado: "demasiados", nombre: null, tipo: null };
+  if (!c) return nada("sin_hospital");
+  if (!(await dentroDelFreno("codigo_entrada", c.ip))) return nada("demasiados");
+  const { persona, huella } = personaYHuella(ref, texto);
+  const { data, error } = await clientePrivilegiado().schema("app").rpc("revisar_codigo", {
+    p_hospital: c.hospital,
+    p_persona: persona,
+    p_huella: huella,
+    p_equipo: c.equipo,
+  });
+  if (error?.code === "54000") return nada("demasiados");
   const fila = (Array.isArray(data) ? data[0] : data) as {
     resultado?: string;
     nombre?: string | null;
     tipo?: string | null;
+    restantes?: number | null;
   } | null;
   if (error || !fila?.resultado) falla("revisar_codigo", error);
-  const resultado = (
-    ["ok", "vencido", "usado"].includes(fila.resultado) ? fila.resultado : "no_valido"
-  ) as ResultadoCodigo;
+  const resultado = aResultado(fila.resultado);
   return {
     resultado,
     nombre: resultado === "ok" ? (fila.nombre ?? null) : null,
     tipo: fila.tipo === "alta" || fila.tipo === "pin" ? fila.tipo : null,
+    restantes: resultado === "incorrecto" ? (fila.restantes ?? null) : null,
   };
 }
 
@@ -328,26 +335,28 @@ export interface EntradaConCodigo {
   resultado: ResultadoCodigo;
   tipo: TipoCodigo | null;
   persona: string | null;
+  restantes: number | null;
   canje: Canje | null;
 }
 
-/** «Sí, soy yo»: gasta el código y crea la sesión de este navegador (origen 'codigo'). */
-export async function entrarConCodigo(texto: string, tipo: TipoCodigo): Promise<EntradaConCodigo> {
-  const nada = (resultado: ResultadoCodigo): EntradaConCodigo => ({
+/** Tras «Hola»: gasta el código y crea la sesión de este navegador (origen 'codigo'). */
+export async function entrarConCodigo(ref: string, texto: string): Promise<EntradaConCodigo> {
+  const nada = (resultado: ResultadoCodigo, restantes: number | null = null): EntradaConCodigo => ({
     resultado,
     tipo: null,
     persona: null,
+    restantes,
     canje: null,
   });
   const c = await contexto();
   if (!c) return nada("sin_hospital");
   if (!(await dentroDelFreno("codigo_entrada", c.ip))) return nada("demasiados");
-  const huella = codigoEscrito(texto, tipo);
-  if (!huella) return nada("no_valido");
+  const { persona, huella } = personaYHuella(ref, texto);
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("canjear_codigo", {
       p_hospital: c.hospital,
+      p_persona: persona,
       p_huella: huella,
       p_equipo: c.equipo,
       p_navegador: c.navegador,
@@ -359,17 +368,16 @@ export async function entrarConCodigo(texto: string, tipo: TipoCodigo): Promise<
     persona?: string | null;
     tipo?: string | null;
     boleto?: string | null;
+    restantes?: number | null;
   } | null;
   if (error || !fila?.resultado) falla("canjear_codigo", error);
-  if (fila.resultado !== "ok" || !fila.boleto || !fila.persona)
-    return nada(
-      (["vencido", "usado"].includes(fila.resultado)
-        ? fila.resultado
-        : "no_valido") as ResultadoCodigo,
-    );
+  const resultado = aResultado(fila.resultado);
+  if (resultado !== "ok" || !fila.boleto || !fila.persona)
+    return nada(resultado === "ok" ? "incorrecto" : resultado, fila.restantes ?? null);
   const canje = await canjear(fila.boleto, c.equipo, true);
-  if (!canje) return nada("no_valido");
-  return { resultado: "ok", tipo, persona: fila.persona, canje };
+  if (!canje) return nada("usado");
+  const tipo = fila.tipo === "pin" ? "pin" : "alta";
+  return { resultado: "ok", tipo, persona: fila.persona, restantes: null, canje };
 }
 
 // ── Huella o cara en un equipo nuevo (passkey reconocible) ───────────────────

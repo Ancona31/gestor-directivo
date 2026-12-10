@@ -11,6 +11,7 @@ import {
 import {
   abrirHospital,
   crearCodigo,
+  fragmentoHoja,
   elegirNombre,
   escribirPin,
   sembrarHospital,
@@ -110,9 +111,9 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     let e = await equipo(browser, tamano);
     await conHuella(e.contexto, e.page);
     await e.page.goto(
-      `${LOCAL}/h/${d.hospital}?c=${crearCodigo(d.ids.get(NOMBRES.nora)!, "alta")}`,
+      `${LOCAL}/h/${d.hospital}${fragmentoHoja(d.ids.get(NOMBRES.nora)!, crearCodigo(d.ids.get(NOMBRES.nora)!, "alta"))}`,
     );
-    await e.page.getByRole("button", { name: "Sí, soy yo" }).click();
+    await e.page.getByRole("button", { name: "Continuar" }).click();
     await crearPin(e.page, PIN_DE_PRUEBA);
     await expect(e.page.getByRole("heading", { name: "Tu foto" })).toBeVisible();
     await foto(e.page, tamano, "01-tu-foto-residente");
@@ -127,8 +128,11 @@ for (const tamano of ["telefono", "escritorio"] as const) {
 
     // Médico de base: «Ahora no».
     e = await equipo(browser, tamano);
-    await abrirHospital(e.page, d.hospital, crearCodigo(d.ids.get(NOMBRES.diego)!, "alta"));
-    await e.page.getByRole("button", { name: "Sí, soy yo" }).click();
+    await abrirHospital(e.page, d.hospital, {
+      persona: d.ids.get(NOMBRES.diego)!,
+      codigo: crearCodigo(d.ids.get(NOMBRES.diego)!, "alta"),
+    });
+    await e.page.getByRole("button", { name: "Continuar" }).click();
     await crearPin(e.page, PIN_DE_PRUEBA);
     await expect(e.page.getByRole("heading", { name: "Tu foto" })).toBeVisible();
     await foto(e.page, tamano, "05-tu-foto-medico-de-base");

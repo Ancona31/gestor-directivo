@@ -32,7 +32,11 @@ function mensaje(error: { code?: string; message?: string } | null): string {
     return /huella/i.test(error.message ?? "")
       ? "Confirma con tu huella o cara."
       : "Solo el moderador de la colegiada, para alguien de su colegiada.";
-  if (error.code === "22023") return "Revisa los datos: hay algo que no es válido.";
+  // «Persona 3: el teléfono lleva 10 números» (0816): el renglón exacto.
+  if (error.code === "22023")
+    return /^Personas? \d/.test(error.message ?? "")
+      ? (error.message as string)
+      : "Revisa los datos: hay algo que no es válido.";
   return NO_SE_PUDO;
 }
 
@@ -58,27 +62,36 @@ export async function estrenarColegiada(): Promise<Hecho> {
 // ── Alta en bloque ───────────────────────────────────────────────────────────
 
 export interface PersonaDeLaHoja {
+  /** Renglón de la lista recibida (desde 1). */
+  orden: number;
   personaId: string;
   nombre: string;
   grupo: GrupoColegiada;
   servicioOrigen: string | null;
-  /** Código en claro («XXXX-XXXX»): se ve una sola vez, en la hoja. */
+  /** Código en claro («0000 0000»): se ve una sola vez, en la hoja. */
   codigo: string;
   venceEn: string;
 }
 
 /**
  * «Agregar personas» de la colegiada: nombres (uno por renglón), grupo y servicio de origen. Cada
- * persona nueva recibe su código de la hoja (8 caracteres, 7 días). Todo o nada. La referencia que
- * pide la base (la de Quirófano) aquí es nueva para cada nombre: lo que ya está lo marca la vista
- * previa por nombre.
+ * persona nueva recibe su código de alta (8 números, 7 días) y, si se da, su teléfono (0816).
+ * Todo o nada. La referencia que pide la base (la de Quirófano) aquí es nueva para cada nombre: lo
+ * que ya está lo marca la vista previa por nombre.
  */
 export async function agregarALaColegiada(
   nombres: string[],
   grupo: GrupoColegiada,
   servicioOrigen: string | null,
+  telefonos?: (string | null)[],
 ): Promise<{ ok: true; personas: PersonaDeLaHoja[] } | { ok: false; error: string }> {
-  const limpios = nombres.map((n) => n.replace(/\s+/g, " ").trim()).filter(Boolean);
+  // Con teléfonos (0816), un renglón por persona: no se quitan los vacíos.
+  const conTelefonos = Array.isArray(telefonos);
+  const limpios = nombres
+    .map((n) => String(n).replace(/\s+/g, " ").trim())
+    .filter((n) => conTelefonos || Boolean(n));
+  if (conTelefonos && telefonos.length !== limpios.length)
+    return { ok: false, error: "Un teléfono (o vacío) por persona." };
   if (limpios.length === 0 || limpios.length > MAXIMO_ALTA_EN_BLOQUE)
     return { ok: false, error: "Pega de 1 a 200 nombres, uno por renglón." };
   if (limpios.some((n) => n.length < 3 || n.length > 200))
@@ -99,6 +112,7 @@ export async function agregarALaColegiada(
         nombre,
         grupo,
         ...(origen ? { servicio_origen_nombre: origen } : {}),
+        ...(conTelefonos && telefonos[i] ? { telefono: String(telefonos[i]).slice(0, 30) } : {}),
         huella: codigos[i].huellaHex,
       })),
     });
@@ -113,6 +127,7 @@ export async function agregarALaColegiada(
         .map((f) => {
           const i = porReferencia.get(f.referencia) ?? 0;
           return {
+            orden: i + 1,
             personaId: f.personal_id,
             nombre: limpios[i],
             grupo,

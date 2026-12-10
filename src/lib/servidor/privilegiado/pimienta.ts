@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { codigoConForma, generarCodigo, type TipoCodigo } from "@/lib/acceso/codigos";
+import { codigoConForma, generarCodigo } from "@/lib/acceso/codigos";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { estadoDispositivo, jefeVigente } from "@/lib/datos/sesion";
 
@@ -137,11 +137,13 @@ export async function prehashEnPiso(
 
 /**
  * Huella de un código de un solo uso (0805): HMAC-SHA256(pimienta, 'codigo:' ‖ CÓDIGO), 32 bytes.
- * El código ya normalizado (src/lib/acceso/codigos.ts). La base nunca ve el código en claro.
+ * El código ya normalizado: 8 números (0816; src/lib/acceso/codigos.ts). La base nunca ve el código
+ * en claro, y desde 0816 solo lo busca entre los códigos de la persona elegida
+ * (app.revisar_codigo / app.canjear_codigo con p_persona): la fórmula no cambia, así que la
+ * `huella` del contrato con Quirófano (app.fn_alta_colegiada_en_bloque) sigue siendo la misma.
  */
 export function huellaCodigo(pimienta: Buffer, codigo: string): Buffer {
-  if (!codigoConForma(codigo, "alta") && !codigoConForma(codigo, "pin"))
-    throw new Error("Código con formato inválido.");
+  if (!codigoConForma(codigo)) throw new Error("Código con formato inválido.");
   return createHmac("sha256", pimienta).update(`codigo:${codigo}`).digest();
 }
 
@@ -168,15 +170,30 @@ export function comoBytea(bytes: Buffer): string {
  */
 export async function codigosParaJefatura(
   cliente: ClienteSupabase,
-  tipo: TipoCodigo,
   cuantos = 1,
 ): Promise<{ codigo: string; huella: string }[] | null> {
   if (!Number.isInteger(cuantos) || cuantos < 1 || cuantos > 200) return null;
   const jefe = await jefeVigente(cliente).catch(() => null);
   if (!jefe) return null;
+  return codigosNuevos(cuantos);
+}
+
+/** Códigos y sus huellas (vigente). Interna: quien la llama ya comprobó la sesión. */
+export function codigosNuevos(
+  cuantos: number,
+): { codigo: string; huella: string; huellaHex: string }[] {
   const pimienta = pimientaActual();
   return Array.from({ length: cuantos }, () => {
-    const codigo = generarCodigo(tipo);
-    return { codigo, huella: comoBytea(huellaCodigo(pimienta, codigo)) };
+    const codigo = generarCodigo();
+    const bytes = huellaCodigo(pimienta, codigo);
+    return { codigo, huella: comoBytea(bytes), huellaHex: bytes.toString("hex") };
   });
+}
+
+/**
+ * Huella de un código que el servidor ya tiene en claro (el del sello de «No le llegó: ver el
+ * código»), para preguntar a la base si sigue vigente. Con la vigente y, rotando, la anterior.
+ */
+export function huellaDeCodigoConocido(codigo: string): string {
+  return comoBytea(huellaParaBuscar(codigo));
 }

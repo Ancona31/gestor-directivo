@@ -185,20 +185,22 @@ declare
   r record;
 begin
   -- Creado con «a»: la huella de «b» sola no lo encuentra; «b ‖ a», sí.
-  r := app.revisar_codigo('hgz-prueba-815-a', pg_temp.huella('b', 'ACDEFGHJ'), pg_temp.eq('k1'));
-  assert r.resultado = 'no_valido', r::text;
-  r := app.revisar_codigo('hgz-prueba-815-a', pg_temp.huella('b', 'ACDEFGHJ') || pg_temp.huella('a', 'ACDEFGHJ'),
-                          pg_temp.eq('k1'));
+  r := app.revisar_codigo('hgz-prueba-815-a', pg_temp.u('c4'), pg_temp.huella('b', 'ACDEFGHJ'), pg_temp.eq('k1'));
+  assert r.resultado = 'incorrecto', r::text;
+  r := app.revisar_codigo('hgz-prueba-815-a', pg_temp.u('c4'),
+                          pg_temp.huella('b', 'ACDEFGHJ') || pg_temp.huella('a', 'ACDEFGHJ'), pg_temp.eq('k1'));
   assert r.resultado = 'ok' and r.nombre = 'Dora Cuatro', r::text;
-  r := app.revisar_codigo('hgz-prueba-815-a', pg_temp.huella('a', 'ACDEFGHJ'), pg_temp.eq('k1'));
+  r := app.revisar_codigo('hgz-prueba-815-a', pg_temp.u('c4'), pg_temp.huella('a', 'ACDEFGHJ'), pg_temp.eq('k1'));
   assert r.resultado = 'ok', 'la de 32 bytes sigue';
-  assert pg_temp.error_de(format('select app.revisar_codigo(%L, %L, %L)', 'hgz-prueba-815-a',
+  assert pg_temp.error_de(format('select app.revisar_codigo(%L, %L, %L, %L)', 'hgz-prueba-815-a', pg_temp.u('c4'),
     pg_temp.huella('a', 'ACDEFGHJ') || '\x00'::bytea, pg_temp.eq('k1'))) = '22023';
   -- El de la vecina no se canjea en A, ni con el par.
-  r := app.canjear_codigo('hgz-prueba-815-a', pg_temp.huella('b', 'KMNPQRTU') || pg_temp.huella('a', 'KMNPQRTU'),
+  r := app.canjear_codigo('hgz-prueba-815-a', pg_temp.u('c8'),
+                          pg_temp.huella('b', 'KMNPQRTU') || pg_temp.huella('a', 'KMNPQRTU'),
                           pg_temp.eq('k8'), 'x', null);
-  assert r.resultado = 'no_valido' and r.boleto is null, r::text;
-  r := app.canjear_codigo('hgz-prueba-815-a', pg_temp.huella('b', 'ACDEFGHJ') || pg_temp.huella('a', 'ACDEFGHJ'),
+  assert r.resultado = 'incorrecto' and r.boleto is null, r::text;
+  r := app.canjear_codigo('hgz-prueba-815-a', pg_temp.u('c4'),
+                          pg_temp.huella('b', 'ACDEFGHJ') || pg_temp.huella('a', 'ACDEFGHJ'),
                           pg_temp.eq('k1'), 'x', null);
   assert r.resultado = 'ok' and r.persona = pg_temp.u('c4') and r.boleto is not null, r::text;
 end $$;

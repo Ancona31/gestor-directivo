@@ -205,6 +205,10 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.colegiada_anfitrion', 'conservar', 'servicio anfitrión de la colegiada de cada unidad (0810)'),
   ('public.colegiada_miembros', 'conservar', 'personas de la colegiada y su referencia de Quirófano (0810)'),
   ('public.moderadores_colegiada', 'conservar', 'moderadores de la colegiada (0810)'),
+  -- 0816 · Acceso: códigos por Telegram.
+  ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
+  ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),
+  ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),

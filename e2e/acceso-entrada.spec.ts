@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import {
   abrirHospital,
   crearCodigo,
+  escribirCodigo,
   elegirNombre,
   equipoNuevo,
   escribirPin,
@@ -201,7 +202,7 @@ test("tercer equipo: cerrar uno de los otros dos o entrar solo esta vez", async 
   for (const e of [...equipos, tercero, cuarto]) await e.contexto.close();
 });
 
-test("código de la hoja por QR: «Sí, soy yo», PIN obvio rechazado, crear PIN y listo", async ({
+test("código de la hoja por QR: «Hola», PIN obvio rechazado, crear PIN y listo", async ({
   page,
 }) => {
   const s = await sembrarServicio();
@@ -210,11 +211,12 @@ test("código de la hoja por QR: «Sí, soy yo», PIN obvio rechazado, crear PIN
   darFoto(residente); // Con foto: «Tu foto» se prueba en acceso-mi-acceso.spec.ts.
   const codigo = crearCodigo(residente, "alta");
 
-  await abrirHospital(page, hospital, `${codigo.slice(0, 4)}-${codigo.slice(4)}`);
-  // El código no se queda en la dirección.
+  await abrirHospital(page, hospital, { persona: residente, codigo });
+  // El código no se queda en la dirección (el fragmento se borra).
   expect(page.url()).not.toContain(codigo);
   await expect(page.getByRole("heading", { name: `Hola, ${s.residente}` })).toBeVisible();
-  await page.getByRole("button", { name: "Sí, soy yo" }).click();
+  await expect(page.getByText("Vamos a crear tu PIN. Toma 1 minuto.")).toBeVisible();
+  await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page).toHaveURL(/\/bienvenida$/);
   await expect(page.getByRole("heading", { name: "Crea tu PIN" })).toBeVisible();
 
@@ -241,10 +243,80 @@ test("código de la hoja por QR: «Sí, soy yo», PIN obvio rechazado, crear PIN
   const p2 = await otro.newPage();
   await abrirHospital(p2, hospital);
   await p2.getByRole("button", { name: "Tengo un código" }).click();
-  await p2.getByLabel("Código de tu hoja").fill(codigo);
-  await p2.getByRole("button", { name: "Continuar" }).click();
+  await escribirCodigo(p2, s.residente, codigo, "resid");
   await expect(p2.getByRole("heading", { name: "Este código ya se usó" })).toBeVisible();
   await otro.close();
+});
+
+test("«Tengo un código»: nombre primero, 8 números, intentos restantes y anulado al quinto", async ({
+  page,
+}) => {
+  const s = await sembrarServicio();
+  const hospital = sembrarHospital(s.servicioId);
+  const residente = await idDe(s.servicioId, s.residente);
+  const medico = await idDe(s.servicioId, s.medico);
+  const codigo = crearCodigo(residente, "alta");
+  crearCodigo(medico, "alta");
+
+  await abrirHospital(page, hospital);
+  await page.getByRole("button", { name: "Tengo un código" }).click();
+  await expect(page.getByText("Primero, escribe tu nombre.")).toBeVisible();
+  await page.getByLabel("Tu nombre").fill("resid");
+  await page.getByRole("button", { name: new RegExp(`^${s.residente}`) }).click();
+  await expect(
+    page.getByText(
+      "Escribe el código de 8 números que te llegó por Telegram o que te dio la jefatura.",
+    ),
+  ).toBeVisible();
+  const campo = page.getByLabel("Código de 8 números");
+  await expect(campo).toHaveAttribute("autocomplete", "one-time-code");
+  await expect(campo).toHaveAttribute("inputmode", "numeric");
+  await campo.fill(codigo);
+  await expect(campo).toHaveValue(`${codigo.slice(0, 4)} ${codigo.slice(4)}`);
+  await page.getByRole("button", { name: "No me llegó el código" }).click();
+  await expect(page.getByText(/Revisa el chat «Verification Codes» en Telegram/)).toBeVisible();
+
+  // El código de otra persona no sirve aquí (y cuenta como intento).
+  const otro = codigo === "00000000" ? "11111111" : "00000000";
+  for (const restantes of [4, 3, 2, 1]) {
+    await campo.fill(otro);
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(
+      page.getByText(
+        `Ese código no es correcto. Te ${restantes === 1 ? "queda 1 intento" : `quedan ${restantes} intentos`}.`,
+      ),
+    ).toBeVisible();
+  }
+  await campo.fill(otro);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Ese código ya no sirve" })).toBeVisible();
+  await expect(
+    page.getByText(/Hubo 5 intentos fallidos y lo anulamos por seguridad/),
+  ).toBeVisible();
+  expect(
+    psql(`select anulado_motivo from privado.codigos_acceso where personal_id = '${residente}'
+           order by creado_en desc limit 1`),
+  ).toBe("fallos");
+  // El bueno ya no sirve: lo dice igual.
+  await page.getByRole("button", { name: "Ir a la entrada" }).click();
+  await page.getByRole("button", { name: "Tengo un código" }).click();
+  await escribirCodigo(page, s.residente, codigo, "resid");
+  await expect(page.getByRole("heading", { name: "Ese código ya no sirve" })).toBeVisible();
+  expect(sesionesDe(residente)).toEqual([]);
+});
+
+test("«Tengo un código»: código vencido", async ({ page }) => {
+  const s = await sembrarServicio();
+  const hospital = sembrarHospital(s.servicioId);
+  const residente = await idDe(s.servicioId, s.residente);
+  const codigo = crearCodigo(residente, "alta");
+  psql(`update privado.codigos_acceso set creado_en = now() - interval '8 days',
+          vence_en = now() - interval '1 minute' where personal_id = '${residente}'`);
+  await abrirHospital(page, hospital);
+  await page.getByRole("button", { name: "Tengo un código" }).click();
+  await escribirCodigo(page, s.residente, codigo, "resid");
+  await expect(page.getByRole("heading", { name: "Este código venció" })).toBeVisible();
+  await expect(page.getByText("Pide a la jefatura que te mande uno nuevo.")).toBeVisible();
 });
 
 // «La jefatura da el código de la hoja y la persona lo escribe» vive ahora en
@@ -262,12 +334,18 @@ test("código de PIN de la jefatura: sin su teléfono crea un PIN nuevo", async 
   await page.getByRole("button", { name: "Olvidé mi PIN" }).click();
   await expect(page.getByText("Pídele un código al jefe o al suplente.")).toBeVisible();
   await page.getByRole("button", { name: "Ya tengo el código" }).click();
-  // Uno que no sirve: misma respuesta para inexistente, vencido o usado.
-  await page.getByLabel("Código de 6 caracteres").fill("AAAAAA");
+  // Nombre primero; luego el campo de 8 números (maqueta de Telegram, 4B).
+  await page.getByLabel("Tu nombre").fill("resid");
+  await page.getByRole("button", { name: new RegExp(`^${s.residente}`) }).click();
   await expect(
-    page.getByText("Ese código no sirve. Puede estar mal escrito, ya usado o vencido. Pide otro."),
+    page.getByText("Escribe el código de 8 números que te mandó la jefatura. Dura 10 minutos."),
   ).toBeVisible();
-  await page.getByLabel("Código de 6 caracteres").fill(codigo.toLowerCase());
+  const otroCodigo = codigo === "00000000" ? "11111111" : "00000000";
+  await page.getByLabel("Código de 8 números").fill(otroCodigo);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByText("Ese código no es correcto. Te quedan 4 intentos.")).toBeVisible();
+  await page.getByLabel("Código de 8 números").fill(codigo);
+  await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByRole("heading", { name: `Hola, ${s.residente}` })).toBeVisible();
   await crearPin(page, "135792");
   await expect(
@@ -306,13 +384,14 @@ test("la unidad vecina no entra con el código ni con la dirección de este hosp
   const vecina = await idDe(b.servicioId, b.residente);
   const codigoB = crearCodigo(vecina, "alta");
 
-  await abrirHospital(page, hospitalA);
-  await page.getByRole("button", { name: "Tengo un código" }).click();
-  await page.getByLabel("Código de tu hoja").fill(codigoB);
-  await page.getByRole("button", { name: "Continuar" }).click();
+  // La persona de B no aparece en A; y su QR (persona + código) no entra por la dirección de A.
+  await abrirHospital(page, hospitalA, { persona: vecina, codigo: codigoB });
+  await expect(page.getByRole("heading", { name: "Tengo un código" })).toBeVisible();
   await expect(
-    page.getByText("Ese código no sirve. Puede estar mal escrito, ya usado o vencido. Pide otro."),
+    page.getByText("El código del QR no sirve. Escribe tu nombre y el código."),
   ).toBeVisible();
+  await page.getByLabel("Tu nombre").fill(b.residente);
+  await expect(page.getByText("Sin coincidencias. Revisa cómo lo escribiste.")).toBeVisible();
   expect(sesionesDe(vecina)).toEqual([]);
 
   // Una dirección que no es de ningún hospital no deja nada recordado.

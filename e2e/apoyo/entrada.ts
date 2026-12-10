@@ -7,8 +7,6 @@ import { ipDePrueba, psql } from "./supabase";
  * de un solo uso y los pasos de /entrada. Datos ficticios; la base es la local.
  */
 
-const ALFABETO = "ACDEFGHJKMNPQRTUVWXY34679";
-
 function uuid(valor: string): string {
   if (!/^[0-9a-f-]{36}$/.test(valor)) throw new Error("id inválido");
   return valor;
@@ -37,16 +35,16 @@ function huella(codigo: string): string {
     .digest("hex");
 }
 
-function codigoAlAzar(largo: number): string {
-  return [...randomBytes(largo)].map((b) => ALFABETO[b % ALFABETO.length]).join("");
+function codigoAlAzar(): string {
+  return [...randomBytes(8)].map((b) => String(b % 10)).join("");
 }
 
 /**
- * Código de un solo uso para alguien del servicio, como lo deja la jefatura (0805): de alta
- * (8, 7 días) o de PIN (6, 10 min). Devuelve el código sin guiones.
+ * Código de un solo uso para alguien del servicio, como lo deja la jefatura (0805, 0816): de alta
+ * (7 días) o de PIN (10 min), los dos de 8 números. Devuelve el código sin espacios.
  */
 export function crearCodigo(personaId: string, tipo: "alta" | "pin"): string {
-  const codigo = codigoAlAzar(tipo === "alta" ? 8 : 6);
+  const codigo = codigoAlAzar();
   const id = uuid(personaId);
   psql(`update privado.codigos_acceso set anulado_en = now()
          where personal_id = '${id}' and tipo = '${tipo}' and usado_en is null and anulado_en is null;
@@ -65,10 +63,35 @@ export async function equipoNuevo(navegador: Browser) {
   return { contexto, page: await contexto.newPage() };
 }
 
-/** Abre la dirección fija del hospital y llega a /entrada. */
-export async function abrirHospital(page: Page, codigo: string, codigoHoja?: string) {
-  await page.goto(`/h/${codigo}${codigoHoja ? `?c=${codigoHoja}` : ""}`);
+/** El fragmento del QR de la hoja (0816): la persona y su código, nunca en la consulta. */
+export function fragmentoHoja(personaId: string, codigo: string): string {
+  return `#p=${uuid(personaId).replace(/-/g, "")}&c=${codigo.replace(/\D/g, "")}`;
+}
+
+/**
+ * Abre la dirección fija del hospital y llega a /entrada. Con `hoja`, como el QR de la hoja: la
+ * persona y su código en el fragmento, que la página lee y borra de la barra.
+ */
+export async function abrirHospital(
+  page: Page,
+  codigo: string,
+  hoja?: { persona: string; codigo: string },
+) {
+  await page.goto(`/h/${codigo}${hoja ? fragmentoHoja(hoja.persona, hoja.codigo) : ""}`);
   await expect(page).toHaveURL(/\/entrada$/);
+}
+
+/** «Tengo un código» (o «Olvidé mi PIN»): nombre primero y luego el código de 8 números. */
+export async function escribirCodigo(
+  page: Page,
+  nombre: string,
+  codigo: string,
+  busqueda = nombre,
+) {
+  await page.getByLabel("Tu nombre").fill(busqueda);
+  await page.getByRole("button", { name: new RegExp(`^${escapar(nombre)}`) }).click();
+  await page.getByLabel("Código de 8 números").fill(codigo);
+  await page.getByRole("button", { name: "Continuar" }).click();
 }
 
 /** Escribe en «Escribe tu nombre» y toca la coincidencia. */

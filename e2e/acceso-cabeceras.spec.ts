@@ -30,12 +30,15 @@ test("dirección del hospital, entrada, jefatura y pantallas de acceso: sin cach
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
 
-  // El QR de la hoja: /h/<hospital>?c=<código> → /entrada, sin el código en la dirección.
+  // La dirección del hospital → /entrada. Una consulta vieja (?c=, antes de 0816) ya no se lee:
+  // ni viaja a /entrada ni deja cookie con el código.
   const h = await peticion.get(`/h/${hospital}?c=${codigo}`, { maxRedirects: 0 });
   expect(h.status()).toBe(303);
   sinRastro(h.headers(), "/h");
   expect(h.headers().location).toMatch(/\/entrada$/);
   expect(h.headers().location).not.toContain(codigo);
+  expect(h.headers()["set-cookie"] ?? "").not.toContain(codigo);
+  expect(h.headers()["set-cookie"] ?? "").not.toContain("gd_codigo");
 
   for (const ruta of ["/entrada", "/entrada?paso=codigo", "/entrar", "/sin-acceso"]) {
     const r = await peticion.get(ruta, { maxRedirects: 0 });
@@ -56,28 +59,32 @@ test("dirección del hospital, entrada, jefatura y pantallas de acceso: sin cach
   await peticion.dispose();
 });
 
-test("con el navegador: el código de la hoja no queda en la dirección ni en el almacenamiento", async ({
+test("con el navegador: el código del QR viaja en el fragmento y no queda en ningún lado", async ({
   browser,
 }) => {
   const s = await sembrarServicio();
   const hospital = sembrarHospital(s.servicioId);
-  const codigo = crearCodigo(await idDe(s.servicioId, s.residente), "alta");
+  const persona = await idDe(s.servicioId, s.residente);
+  const codigo = crearCodigo(persona, "alta");
   const { contexto, page } = await equipoNuevo(browser);
-  const respuestas: string[] = [];
-  page.on("response", (r) => respuestas.push(r.url()));
-  await abrirHospital(page, hospital, codigo);
+  const peticiones: { url: string; referer: string }[] = [];
+  page.on("request", (r) => peticiones.push({ url: r.url(), referer: r.headers().referer ?? "" }));
+  await abrirHospital(page, hospital, { persona, codigo });
   await expect(page.getByRole("heading", { name: /^Hola, / })).toBeVisible();
+  // La página borró el fragmento de la barra (history.replaceState).
   expect(page.url()).not.toContain(codigo);
-  // Solo la petición del QR lleva el código; ninguna otra (ni las de la página de /entrada).
-  expect(respuestas.filter((u) => u.includes(codigo))).toEqual([
-    expect.stringMatching(new RegExp(`/h/${hospital}\\?c=${codigo}$`)),
-  ]);
+  expect(page.url()).not.toContain("#");
+  // El fragmento nunca sale del navegador: ninguna petición (ni su Referer) lleva el código.
+  expect(peticiones.length).toBeGreaterThan(0);
+  for (const p of peticiones) {
+    expect(p.url, "petición").not.toContain(codigo);
+    expect(p.referer, "Referer").not.toContain(codigo);
+  }
   expect(
     await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })),
   ).not.toContain(codigo);
+  // Ninguna cookie lo guarda (ya no existe gd_codigo).
   const galletas = await contexto.cookies();
-  // Solo la cookie httpOnly de 10 minutos del QR (gd_codigo) lo guarda, y es httpOnly.
-  for (const g of galletas.filter((c) => c.value.includes(codigo)))
-    expect(g.httpOnly, g.name).toBe(true);
+  expect(galletas.filter((c) => c.value.includes(codigo) || c.name === "gd_codigo")).toEqual([]);
   await contexto.close();
 });

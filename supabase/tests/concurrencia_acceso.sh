@@ -36,6 +36,10 @@
 #      entra uno solo.
 #   q) 3 equipos «solo esta vez» piden «recordar este equipo» a la vez con un lugar libre: se
 #      recuerda exactamente uno.
+#   Códigos atados a la persona (0816):
+#   r) 5 intentos simultáneos con un código equivocado para la misma persona: 4 «incorrecto» y un
+#      «anulado»; su código se anula UNA vez (un evento, un aviso a la jefatura) y la cuenta de
+#      fallos vuelve a cero.
 #   e) dos jefes se desactivan mutuamente a la vez: el servicio nunca queda sin jefe activo.
 set -euo pipefail
 
@@ -75,7 +79,7 @@ delete from public.personal where servicio_id = '$SERVICIO';
 delete from public.servicios where id = '$SERVICIO';
 delete from public.unidades where id = '$UNIDAD';
 delete from auth.users where id in ('$J1', '$J2', $(printf "'%s'," "${D[@]}" | sed 's/,$//'));
-delete from privado.limites_intentos where clave like 'conc:$CORRIDA%';
+delete from privado.limites_intentos where clave like 'conc:$CORRIDA%' or clave like '%$UNIDAD%';
 -- Bitácora: solo la cadena propia del servicio (la global de unidades se deja íntegra).
 delete from auditoria.cambios where cadena_id = '$SERVICIO';
 delete from auditoria.cadenas where cadena_id = '$SERVICIO';
@@ -363,7 +367,7 @@ q -c "insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, t
       values ('$UNIDAD', '$SERVICIO', '$R3', 'pin', sha256(convert_to('conc-m-$CORRIDA', 'UTF8')), '$P1',
               now() + interval '10 minutes')" >/dev/null
 for n in 1 2; do
-  q -c "select boleto from app.canjear_codigo('conc-$CORRIDA', sha256(convert_to('conc-m-$CORRIDA', 'UTF8')),
+  q -c "select boleto from app.canjear_codigo('conc-$CORRIDA', '$R3', sha256(convert_to('conc-m-$CORRIDA', 'UTF8')),
           sha256(convert_to('conc-m-equipo-$n', 'UTF8')), 'concurrencia', null)" > "$TMP/m_boleto_$n"
 done
 abrir_barrera_en 0.8; sleep 0.3
@@ -433,7 +437,7 @@ abrir_barrera_en 0.8; sleep 0.3
 for i in 30 31 32 33; do
   { esperar_barrera; cat <<SQL
 select (app.canjear_boleto(b.boleto, '${D[$i]}', true, sha256(convert_to('conc-p-equipo-$i', 'UTF8')))).origen
-  from app.canjear_codigo('conc-$CORRIDA', sha256(convert_to('conc-p-$CORRIDA', 'UTF8')),
+  from app.canjear_codigo('conc-$CORRIDA', '$R6', sha256(convert_to('conc-p-$CORRIDA', 'UTF8')),
                           sha256(convert_to('conc-p-equipo-$i', 'UTF8')), 'concurrencia', null) b
  where b.boleto is not null;
 SQL
@@ -468,6 +472,31 @@ recordados=$(q -c "select count(*) from public.sesiones_dispositivo where person
 [[ "${#ESTA_VEZ[@]}" == 3 ]] || falla "se esperaban 3 equipos «solo esta vez», hay ${#ESTA_VEZ[@]}"
 [[ "$si" == 1 && "$recordados" == 2 ]] && bien "se recuerda exactamente uno (2 de 2)" \
   || { falla "aceptados $si, recordados $recordados"; cat "$TMP"/q_*.out | head -8; }
+
+echo "r) 5 intentos simultáneos con un código equivocado (misma persona)"
+q -c "insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, vence_en)
+      values ('$UNIDAD', '$SERVICIO', '$R1', 'alta', sha256(convert_to('conc-r-$CORRIDA', 'UTF8')), '$P1',
+              now() + interval '7 days')" >/dev/null
+abrir_barrera_en 0.8; sleep 0.3
+for i in $(seq 5); do
+  { esperar_barrera; echo "select resultado from app.revisar_codigo('conc-$CORRIDA', '$R1',
+      sha256(convert_to('conc-r-malo-$i', 'UTF8')), sha256(convert_to('conc-r-equipo-$i', 'UTF8')));"; } \
+    | q_tolerante > "$TMP/r_$i.out" &
+done
+wait
+incorrectos=$(cat "$TMP"/r_*.out | grep -c '^incorrecto$' || true)
+anulados=$(cat "$TMP"/r_*.out | grep -c '^anulado$' || true)
+eventos=$(q -c "select count(*) from public.eventos_acceso where servicio_id = '$SERVICIO' and personal_id = '$R1'
+                  and tipo = 'codigo_anulado_fallos'")
+avisos=$(q -c "select count(*) from public.notificaciones where servicio_id = '$SERVICIO' and tipo = 'codigo_anulado'
+                 and recurso_id = '$R1' and destinatario_id is null")
+estado=$(q -c "select anulado_motivo from privado.codigos_acceso where personal_id = '$R1'")
+cuenta=$(q -c "select fallos from privado.codigo_fallos where personal_id = '$R1'")
+[[ "$incorrectos" == 4 && "$anulados" == 1 ]] && bien "4 incorrectos y 1 anulado" \
+  || { falla "incorrectos $incorrectos, anulados $anulados"; cat "$TMP"/r_*.out | head -5; }
+[[ "$eventos" == 1 && "$avisos" == 1 && "$estado" == fallos ]] && bien "se anula una sola vez" \
+  || falla "eventos $eventos, avisos $avisos, motivo $estado"
+[[ "$cuenta" == 0 ]] && bien "la cuenta de fallos vuelve a cero" || falla "fallos: $cuenta"
 
 echo "e) dos jefes se desactivan mutuamente a la vez"
 q_tolerante > "$TMP/e1.out" <<SQL &

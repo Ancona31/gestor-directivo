@@ -128,8 +128,8 @@ export function Accesos({
 
   function aLaHoja(p: PersonaAcceso, codigo: string, venceEn: string) {
     setPendientes((ts) => [
-      ...ts.filter((t) => t.nombre !== p.nombre),
-      { nombre: p.nombre, grupo: GRUPO_TIRA[p.grupo], codigo, venceEn, fin: p.fin },
+      ...ts.filter((t) => t.persona !== p.id),
+      { persona: p.id, nombre: p.nombre, grupo: GRUPO_TIRA[p.grupo], codigo, venceEn, fin: p.fin },
     ]);
   }
 

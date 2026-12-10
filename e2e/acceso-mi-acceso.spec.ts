@@ -50,9 +50,9 @@ async function autenticadorVirtual(context: BrowserContext, page: Page) {
 /** Entra con el código de la hoja y deja a la persona en «Crea tu PIN». */
 async function entrarConCodigo(page: Page, hospital: string, personaId: string, nombre: string) {
   const codigo = crearCodigo(personaId, "alta");
-  await abrirHospital(page, hospital, codigo);
+  await abrirHospital(page, hospital, { persona: personaId, codigo });
   await expect(page.getByRole("heading", { name: `Hola, ${nombre}` })).toBeVisible();
-  await page.getByRole("button", { name: "Sí, soy yo" }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page).toHaveURL(/\/bienvenida$/);
   await expect(page.getByRole("heading", { name: "Crea tu PIN" })).toBeVisible();
 }

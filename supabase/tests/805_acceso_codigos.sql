@@ -2,9 +2,10 @@
 -- prueba) y B (la vecina: su jefe no da códigos a A, su código de hospital no canjea los de A).
 -- · Agregar personas: solo jefe; grupo, fin y nombres validados; marca a quien ya está (sin
 --   código); crea con lo mínimo (médico de base sin matrícula) y un código de alta de 7 días.
--- · Canje: la unidad sale del código del hospital; 'no_valido' parejo (inexistente, anulado, de
---   otra unidad; el de PIN también vencido o usado); 'vencido' y 'usado' solo del de alta; el
---   boleto gasta el código una sola vez; límite por equipo.
+-- · Canje (0816): la unidad sale del código del hospital y el código se busca solo entre los de la
+--   persona elegida; 'incorrecto' parejo (inexistente, de otra persona o de otra unidad);
+--   'vencido' (también reemplazado o anulado por la jefatura) y 'usado'; el boleto gasta el
+--   código una sola vez; límite por equipo. Los fallos por persona se prueban en 816.
 -- · Código de PIN: solo jefe con huella fresca (no con PIN de la cuenta ni huella vieja); avisa a
 --   la persona; vale 10 min; desde su sesión la persona crea el PIN.
 -- · Nuevo código de alta (anula el anterior; no a quien ya tiene PIN de 6) y anular.
@@ -34,8 +35,9 @@ create or replace function pg_temp.h(codigo text) returns bytea
 language sql as $$ select hmac('codigo:' || codigo, 'pimienta-de-prueba-805', 'sha256') $$;
 create or replace function pg_temp.eq(n text) returns bytea
 language sql as $$ select sha256(convert_to('equipo-805-' || n, 'UTF8')) $$;
-create or replace function pg_temp.revisar(hospital text, codigo text, equipo text default 'x') returns text
-language sql as $$ select resultado from app.revisar_codigo(hospital, pg_temp.h(codigo), pg_temp.eq(equipo)) $$;
+-- 0816: el código se revisa contra los de la persona elegida.
+create or replace function pg_temp.revisar(hospital text, persona uuid, codigo text, equipo text default 'x') returns text
+language sql as $$ select resultado from app.revisar_codigo(hospital, persona, pg_temp.h(codigo), pg_temp.eq(equipo)) $$;
 create or replace function pg_temp.persona(nombre text, servicio uuid) returns uuid
 language sql security definer set search_path = pg_catalog, public as $$
   select id from public.personal where nombre_completo = nombre and servicio_id = servicio
@@ -111,14 +113,14 @@ grant execute on all functions in schema pg_temp to public;
 -- ── 0. Privilegios y forma ─────────────────────────────────────────────────────
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_agregar_personas(text[], bytea[], text, date)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_agregar_personas(text[], bytea[], text, date, text[])', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_nuevo_codigo_alta(uuid, bytea)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_dar_codigo_pin(uuid, bytea)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_anular_codigo(uuid)', 'EXECUTE');
-  assert has_function_privilege('service_role', 'app.revisar_codigo(text, bytea, bytea)', 'EXECUTE');
-  assert has_function_privilege('service_role', 'app.canjear_codigo(text, bytea, bytea, text, inet)', 'EXECUTE');
-  assert not has_function_privilege('authenticated', 'app.canjear_codigo(text, bytea, bytea, text, inet)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.revisar_codigo(text, bytea, bytea)', 'EXECUTE');
+  assert has_function_privilege('service_role', 'app.revisar_codigo(text, uuid, bytea, bytea)', 'EXECUTE');
+  assert has_function_privilege('service_role', 'app.canjear_codigo(text, uuid, bytea, bytea, text, inet)', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.canjear_codigo(text, uuid, bytea, bytea, text, inet)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.revisar_codigo(text, uuid, bytea, bytea)', 'EXECUTE');
   assert not has_function_privilege('service_role', 'app.fn_dar_codigo_pin(uuid, bytea)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.guardar_codigo(public.personal, text, bytea, uuid)', 'EXECUTE');
   assert (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'privado.codigos_acceso'::regclass);
@@ -209,33 +211,37 @@ declare
   s public.sesiones_dispositivo;
   zoe uuid := pg_temp.persona('Zoe Nueva', pg_temp.u('b1'));
 begin
-  assert pg_temp.error_de(format('select app.revisar_codigo(%L, %L, %L)', 'hgz-prueba-805-a', pg_temp.h('ACDEFGHJ'),
-                                 '\x00'::bytea)) = '22023';
-  assert pg_temp.error_de(format('select app.revisar_codigo(%L, %L, %L)', 'hgz-prueba-805-a', '\x00'::bytea,
-                                 pg_temp.eq('x'))) = '22023';
-  r := app.revisar_codigo('hgz-prueba-805-a', pg_temp.h('ACDEFGHJ'), pg_temp.eq('x'));
+  assert pg_temp.error_de(format('select app.revisar_codigo(%L, %L, %L, %L)', 'hgz-prueba-805-a', zoe,
+                                 pg_temp.h('ACDEFGHJ'), '\x00'::bytea)) = '22023';
+  assert pg_temp.error_de(format('select app.revisar_codigo(%L, %L, %L, %L)', 'hgz-prueba-805-a', zoe,
+                                 '\x00'::bytea, pg_temp.eq('x'))) = '22023';
+  r := app.revisar_codigo('hgz-prueba-805-a', zoe, pg_temp.h('ACDEFGHJ'), pg_temp.eq('x'));
   assert r.resultado = 'ok' and r.nombre = 'Zoe Nueva' and r.tipo = 'alta';
-  r := app.revisar_codigo('hgz-prueba-805-b', pg_temp.h('ACDEFGHJ'), pg_temp.eq('x'));
+  r := app.revisar_codigo('hgz-prueba-805-b', pg_temp.persona('Zoe Nueva', pg_temp.u('b2')), pg_temp.h('ACDEFGHJ'),
+                          pg_temp.eq('x'));
   assert r.resultado = 'ok' and r.nombre = 'Zoe Nueva', 'en B, la Zoe de B';
-  assert pg_temp.revisar('hgz-prueba-805-b', 'VWXY3467') = 'no_valido', 'el de Pedro (A) no sirve en B';
-  assert pg_temp.revisar('hgz-prueba-805-a', 'XXXXXXXX') = 'no_valido', 'inexistente';
-  assert pg_temp.revisar('no-existe', 'ACDEFGHJ') = 'no_valido';
+  r := app.revisar_codigo('hgz-prueba-805-b', zoe, pg_temp.h('ACDEFGHJ'), pg_temp.eq('x'));
+  assert r.resultado = 'incorrecto' and r.nombre is null, 'la Zoe de A en B: como si no existiera';
+  assert pg_temp.revisar('hgz-prueba-805-a', zoe, 'VWXY3467') = 'incorrecto', 'el de Pedro no sirve para Zoe';
+  assert pg_temp.revisar('hgz-prueba-805-a', zoe, 'XXXXXXXX') = 'incorrecto', 'inexistente';
+  assert pg_temp.revisar('no-existe', zoe, 'ACDEFGHJ') = 'incorrecto';
 
   -- «Sí, soy yo» en dos navegadores a la vez: dos boletos, solo uno entra.
-  r := app.canjear_codigo('hgz-prueba-805-a', pg_temp.h('ACDEFGHJ'), pg_temp.eq('zoe1'), 'Tel Zoe', null);
+  r := app.canjear_codigo('hgz-prueba-805-a', zoe, pg_temp.h('ACDEFGHJ'), pg_temp.eq('zoe1'), 'Tel Zoe', null);
   assert r.resultado = 'ok' and r.persona = zoe and r.tipo = 'alta' and r.boleto is not null;
   b1 := r.boleto;
-  b2 := (app.canjear_codigo('hgz-prueba-805-a', pg_temp.h('ACDEFGHJ'), pg_temp.eq('zoe2'), 'Tel Zoe 2', null)).boleto;
-  assert pg_temp.revisar('hgz-prueba-805-a', 'ACDEFGHJ') = 'ok', 'revisar y emitir el boleto no lo gastan';
+  b2 := (app.canjear_codigo('hgz-prueba-805-a', zoe, pg_temp.h('ACDEFGHJ'), pg_temp.eq('zoe2'), 'Tel Zoe 2', null)).boleto;
+  assert pg_temp.revisar('hgz-prueba-805-a', zoe, 'ACDEFGHJ') = 'ok', 'revisar y emitir el boleto no lo gastan';
   -- El boleto de zoe1 no se canjea desde el navegador de zoe2 (y no se gasta).
   assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, %L)', b1, pg_temp.u('d2'),
                                  pg_temp.eq('zoe2'))) = '28000', 'otro equipo';
   s := app.canjear_boleto(b1, pg_temp.u('d2'), true, pg_temp.eq('zoe1'));
   assert s.origen = 'codigo' and s.personal_declarado_id = zoe and s.unidad_id = pg_temp.u('a1') and s.recordado;
   assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, %L)', b2, pg_temp.u('d3'), pg_temp.eq('zoe2'))) = '28000', 'ya gastado';
-  assert pg_temp.revisar('hgz-prueba-805-a', 'ACDEFGHJ') = 'usado';
-  assert (app.canjear_codigo('hgz-prueba-805-a', pg_temp.h('ACDEFGHJ'), pg_temp.eq('zoe3'), 'X', null)).boleto is null;
-  assert pg_temp.revisar('hgz-prueba-805-b', 'ACDEFGHJ') = 'ok', 'el de B sigue';
+  assert pg_temp.revisar('hgz-prueba-805-a', zoe, 'ACDEFGHJ') = 'usado';
+  assert (app.canjear_codigo('hgz-prueba-805-a', zoe, pg_temp.h('ACDEFGHJ'), pg_temp.eq('zoe3'), 'X', null)).boleto is null;
+  assert pg_temp.revisar('hgz-prueba-805-b', pg_temp.persona('Zoe Nueva', pg_temp.u('b2')), 'ACDEFGHJ') = 'ok',
+    'el de B sigue';
 end $$;
 reset role;
 -- Zoe crea su PIN desde la sesión del código.
@@ -257,14 +263,15 @@ do $$
 declare
   e text;
   n integer;
+  pedro uuid := pg_temp.persona('Pedro Nuevo', pg_temp.u('b1'));
 begin
-  assert pg_temp.revisar('hgz-prueba-805-a', 'VWXY3467') = 'vencido';
-  assert (app.canjear_codigo('hgz-prueba-805-a', pg_temp.h('VWXY3467'), pg_temp.eq('p'), 'X', null)).resultado = 'vencido';
+  assert pg_temp.revisar('hgz-prueba-805-a', pedro, 'VWXY3467') = 'vencido';
+  assert (app.canjear_codigo('hgz-prueba-805-a', pedro, pg_temp.h('VWXY3467'), pg_temp.eq('p'), 'X', null)).resultado = 'vencido';
   -- Límite: 20 intentos por 10 min desde un equipo en la unidad.
   n := 0;
   for i in 1 .. 30 loop
     begin
-      perform pg_temp.revisar('hgz-prueba-805-a', 'XXXXXXX' || i, 'freno');
+      perform pg_temp.revisar('hgz-prueba-805-a', pg_temp.u('99'), 'XXXXXXX' || i, 'freno');
     exception when others then
       e := sqlstate;
       exit;
@@ -272,7 +279,7 @@ begin
     n := n + 1;
   end loop;
   assert e = '54000' and n = 20, format('freno tras %s', n);
-  assert pg_temp.revisar('hgz-prueba-805-b', 'XXXXXXXX', 'freno') = 'no_valido', 'en B, su propio límite';
+  assert pg_temp.revisar('hgz-prueba-805-b', pg_temp.u('99'), 'XXXXXXXX', 'freno') = 'incorrecto', 'en B, su propio límite';
 end $$;
 reset role;
 
@@ -301,10 +308,13 @@ end $$;
 reset role;
 set local role service_role;
 do $$
+declare
+  pedro uuid := pg_temp.persona('Pedro Nuevo', pg_temp.u('b1'));
 begin
-  assert pg_temp.revisar('hgz-prueba-805-a', 'VWXY3467') = 'no_valido', 'el anterior, anulado';
-  assert pg_temp.revisar('hgz-prueba-805-a', 'NUEVOPDR') = 'ok';
-  assert pg_temp.revisar('hgz-prueba-805-a', 'DARIO001') = 'ok';
+  assert pg_temp.revisar('hgz-prueba-805-a', pedro, 'VWXY3467') = 'vencido', 'el anterior, reemplazado';
+  assert pg_temp.revisar('hgz-prueba-805-a', pedro, 'NUEVOPDR') = 'ok';
+  assert pg_temp.revisar('hgz-prueba-805-a', pg_temp.u('c4'), 'DARIO001') = 'ok';
+  assert pg_temp.revisar('hgz-prueba-805-a', pedro, 'DARIO001') = 'incorrecto', 'el de Darío no es de Pedro';
 end $$;
 reset role;
 set local role authenticated;
@@ -317,7 +327,7 @@ reset role;
 set local role service_role;
 do $$
 begin
-  assert pg_temp.revisar('hgz-prueba-805-a', 'DARIO001') = 'no_valido', 'anulado';
+  assert pg_temp.revisar('hgz-prueba-805-a', pg_temp.u('c4'), 'DARIO001') = 'vencido', 'anulado por la jefa';
 end $$;
 reset role;
 
@@ -363,13 +373,13 @@ declare
   r record;
   s public.sesiones_dispositivo;
 begin
-  assert pg_temp.revisar('hgz-prueba-805-a', 'PIN444') = 'no_valido', 'el de PIN vencido: misma respuesta';
-  assert pg_temp.revisar('hgz-prueba-805-b', 'PIN111') = 'no_valido', 'el de A en B';
-  r := app.canjear_codigo('hgz-prueba-805-a', pg_temp.h('PIN111'), pg_temp.eq('c1nuevo'), 'Tel nuevo', null);
+  assert pg_temp.revisar('hgz-prueba-805-a', pg_temp.u('c4'), 'PIN444') = 'vencido', 'el de PIN vencido';
+  assert pg_temp.revisar('hgz-prueba-805-b', pg_temp.u('c1'), 'PIN111') = 'incorrecto', 'el de A en B';
+  r := app.canjear_codigo('hgz-prueba-805-a', pg_temp.u('c1'), pg_temp.h('PIN111'), pg_temp.eq('c1nuevo'), 'Tel nuevo', null);
   assert r.resultado = 'ok' and r.tipo = 'pin' and r.persona = pg_temp.u('c1');
   s := app.canjear_boleto(r.boleto, pg_temp.u('d4'), true, pg_temp.eq('c1nuevo'));
   assert s.origen = 'codigo' and s.personal_declarado_id = pg_temp.u('c1');
-  assert pg_temp.revisar('hgz-prueba-805-a', 'PIN111') = 'no_valido', 'el de PIN usado: misma respuesta';
+  assert pg_temp.revisar('hgz-prueba-805-a', pg_temp.u('c1'), 'PIN111') = 'usado', 'el de PIN usado';
 end $$;
 reset role;
 set local role authenticated;

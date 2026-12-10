@@ -4,14 +4,16 @@ import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Aviso, Boton, Hoja } from "@/componentes/ui";
 import { diaCorto } from "@/lib/acceso/accesos-jefatura";
-import { normalizarCodigo } from "@/lib/acceso/codigos";
+import { fragmentoDelQr } from "@/lib/acceso/codigos";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { trazoQr } from "@/lib/acceso/qr";
 
 /**
  * Hoja imprimible de códigos (maqueta K; docs/especificacion/acceso.md §3.3): tamaño carta, una
- * tira recortable por persona con su nombre, su código de un solo uso, el QR que abre la dirección
- * del hospital con ese código, «Válido hasta…» y 3 pasos. Reutilizable: la usan «Agregar personas»
+ * tira recortable por persona con su nombre, su código de un solo uso (8 números, «0000 0000»), el
+ * QR que abre la dirección del hospital directo en «Hola, …» y 3 pasos. El QR (0816) lleva a la
+ * persona y su código en el fragmento (`/h/<hospital>#p=…&c=…`): nunca llega al servidor ni queda
+ * en sus registros; la página de /entrada lo lee y lo borra de la barra. Reutilizable: la usan «Agregar personas»
  * y el «⋯» de Jefatura › Accesos, y la pantalla del moderador de la colegiada (/colegiada; plan
  * técnico §8).
  *
@@ -21,10 +23,12 @@ import { trazoQr } from "@/lib/acceso/qr";
  */
 
 export interface TiraCodigo {
+  /** La persona (su id): va en el QR para abrir directo en «Hola, …». */
+  persona: string;
   nombre: string;
   /** «Residente», «Médico de base»… */
   grupo: string;
-  /** «XXXX-XXXX». */
+  /** «0000 0000». */
   codigo: string;
   /** Instante en que vence (7 días). */
   venceEn: string;
@@ -47,7 +51,7 @@ export interface DatosHoja {
 }
 
 const PASOS = [
-  "Escanea el QR con la cámara de tu teléfono (o entra a la dirección y toca «Tengo un código»).",
+  "Escanea el QR con la cámara de tu teléfono (o entra a la dirección, toca «Tengo un código», escribe tu nombre y el código).",
   "Crea tu PIN de 6 números.",
   "Activa tu huella o cara. Listo: mañana entras con un toque.",
 ];
@@ -99,7 +103,7 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
       </p>
       {tiras.map((t) => (
         <div
-          key={t.codigo}
+          key={`${t.persona}-${t.codigo}`}
           data-tira=""
           className="relative grid grid-cols-[96px_minmax(0,1fr)] gap-3 border-t-[1.5px] border-dashed border-[#777] pt-5 pb-4.5 break-inside-avoid sm:grid-cols-[118px_minmax(0,1.1fr)_minmax(0,1fr)] sm:gap-[18px]"
         >
@@ -110,7 +114,7 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
             ✂
           </span>
           {direccion ? (
-            <Qr valor={`${direccion}?c=${normalizarCodigo(t.codigo)}`} nombre={t.nombre} />
+            <Qr valor={`${direccion}${fragmentoDelQr(t.persona, t.codigo)}`} nombre={t.nombre} />
           ) : (
             <span className="size-[96px] sm:size-[118px]" />
           )}
@@ -131,8 +135,15 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
               Válido hasta el {sinAnio(t.venceEn)} · sirve una sola vez
             </div>
             {direccionVisible ? (
-              <div className="mt-1.5 font-mono text-[13px] font-semibold break-all">
-                {direccionVisible}
+              <div className="mt-1.5 font-mono text-[13px] font-semibold [overflow-wrap:anywhere]">
+                {/* Da vuelta después de cada «/», no a media palabra (360 px). */}
+                {direccionVisible.split("/").map((parte, i, partes) => (
+                  <span key={i}>
+                    {parte}
+                    {i < partes.length - 1 ? "/" : null}
+                    <wbr />
+                  </span>
+                ))}
               </div>
             ) : null}
           </div>

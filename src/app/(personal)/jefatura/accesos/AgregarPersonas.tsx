@@ -94,6 +94,7 @@ export function AgregarPersonas({
       const tiras = r.personas
         .filter((p) => !p.yaEstaba && p.codigo && p.venceEn)
         .map((p): TiraCodigo => ({
+          persona: p.persona,
           nombre: p.nombre,
           grupo: GRUPO[grupo],
           codigo: p.codigo!,

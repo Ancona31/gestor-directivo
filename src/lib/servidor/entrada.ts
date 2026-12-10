@@ -1,6 +1,6 @@
 "use server";
 
-import type { TipoCodigo } from "@/lib/acceso/codigos";
+import { mensajeIncorrecto, type TipoCodigo } from "@/lib/acceso/codigos";
 import { problemaPinNuevo } from "@/lib/acceso/pin";
 import type { MiEquipo } from "@/lib/acceso/mis-equipos";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -10,7 +10,6 @@ import {
   entrarConCodigo,
   entrarConPin,
   revisarCodigo,
-  tomarCodigoDelQr,
   type Canje,
   type Coincidencia,
   type ResultadoCodigo,
@@ -136,66 +135,72 @@ export async function cerrarOtroYRecordar(sesionId: string): Promise<Adentro> {
   return { recordado: data === true, ...(await otrosEquipos(cliente)) };
 }
 
-// ── Códigos ──────────────────────────────────────────────────────────────────
+// ── Códigos (0816: 8 números, atados a la persona) ───────────────────────────
 
 export interface RespuestaCodigo {
   resultado: ResultadoCodigo | "error";
   nombre: string | null;
   tipo: TipoCodigo | null;
+  /** Con «incorrecto»: intentos que le quedan (1–4). */
+  restantes: number | null;
+  mensaje: string | null;
 }
 
-const CODIGO_NO_SIRVE =
-  "Ese código no sirve. Puede estar mal escrito, ya usado o vencido. Pide otro.";
-
-/** Mensaje de un código que no sirve (alta: «vencido» y «usado» tienen pantalla propia). */
-function mensajeCodigo(r: ResultadoCodigo | "error"): string | null {
-  if (r === "ok" || r === "vencido" || r === "usado") return null;
+/** Mensaje en línea; «anulado», «vencido» y «usado» tienen pantalla propia. */
+function mensajeCodigo(r: ResultadoCodigo | "error", restantes: number | null): string | null {
+  if (r === "ok" || r === "anulado" || r === "vencido" || r === "usado") return null;
+  if (r === "incorrecto") return mensajeIncorrecto(restantes);
   if (r === "demasiados") return "Demasiados intentos. Espera unos minutos.";
   if (r === "sin_hospital") return SIN_HOSPITAL;
-  if (r === "error") return "No se pudo revisar. Vuelve a intentarlo.";
-  return CODIGO_NO_SIRVE;
+  return "No se pudo revisar. Vuelve a intentarlo.";
 }
 
-/** «Hola, [nombre]»: revisa el código sin gastarlo. `tipo` nulo: el de la hoja o el de PIN. */
-export async function revisarCodigoEscrito(
-  texto: string,
-  tipo: TipoCodigo | null,
-): Promise<RespuestaCodigo & { mensaje: string | null }> {
-  const r = await revisarCodigo(texto, tipo).catch(() => null);
-  if (!r) return { resultado: "error", nombre: null, tipo: null, mensaje: mensajeCodigo("error") };
-  // El de PIN no tiene «vencido» ni «usado»: misma respuesta que uno que no existe.
-  const resultado =
-    r.tipo === "pin" && (r.resultado === "vencido" || r.resultado === "usado")
-      ? "no_valido"
-      : r.resultado;
-  return { resultado, nombre: r.nombre, tipo: r.tipo, mensaje: mensajeCodigo(resultado) };
+/**
+ * «Hola, [nombre]»: revisa el código de 8 números de esa persona (la `ref` de la búsqueda o la del
+ * QR) sin gastarlo. El tipo (alta o PIN nuevo) lo dice la base. Un código equivocado cuenta contra
+ * esa persona; al quinto, sus códigos se anulan.
+ */
+export async function revisarCodigoEscrito(ref: string, texto: string): Promise<RespuestaCodigo> {
+  const r = await revisarCodigo(String(ref), String(texto)).catch(() => null);
+  if (!r)
+    return {
+      resultado: "error",
+      nombre: null,
+      tipo: null,
+      restantes: null,
+      mensaje: mensajeCodigo("error", null),
+    };
+  return { ...r, mensaje: mensajeCodigo(r.resultado, r.restantes) };
 }
 
 export type RespuestaEntradaCodigo =
   | ({ resultado: "ok"; tipo: TipoCodigo; pinGuardado: boolean } & Adentro)
-  | { resultado: Exclude<ResultadoCodigo, "ok"> | "error"; mensaje: string | null };
+  | {
+      resultado: Exclude<ResultadoCodigo, "ok"> | "error";
+      restantes: number | null;
+      mensaje: string | null;
+    };
 
 /**
- * «Sí, soy yo» (código de la hoja) o el PIN nuevo ya escrito dos veces (código de PIN): gasta el
- * código, crea la sesión de este navegador y, con el de PIN, guarda el PIN nuevo en esa misma
- * sesión. Sin PIN nuevo, el proxy lleva a /bienvenida a crearlo.
+ * Tras «Hola» (código de alta) o con el PIN nuevo ya escrito dos veces (código de PIN): gasta el
+ * código de esa persona, crea la sesión de este navegador y, con el de PIN, guarda el PIN nuevo en
+ * esa misma sesión. Sin PIN nuevo, el proxy lleva a /bienvenida a crearlo.
  */
 export async function entrarConCodigoEscrito(
+  ref: string,
   texto: string,
-  tipo: TipoCodigo,
   pinNuevo?: string,
 ): Promise<RespuestaEntradaCodigo> {
   if (pinNuevo !== undefined && problemaPinNuevo(pinNuevo))
-    return { resultado: "error", mensaje: problemaPinNuevo(pinNuevo) };
-  const r = await entrarConCodigo(texto, tipo).catch(() => null);
-  if (!r) return { resultado: "error", mensaje: mensajeCodigo("error") };
-  if (r.resultado !== "ok" || !r.canje)
+    return { resultado: "error", restantes: null, mensaje: problemaPinNuevo(pinNuevo) };
+  const r = await entrarConCodigo(String(ref), String(texto)).catch(() => null);
+  if (!r) return { resultado: "error", restantes: null, mensaje: mensajeCodigo("error", null) };
+  if (r.resultado !== "ok" || !r.canje || !r.tipo)
     return {
       resultado: r.resultado === "ok" ? "error" : r.resultado,
-      mensaje: mensajeCodigo(r.resultado === "ok" ? "error" : r.resultado),
+      restantes: r.restantes,
+      mensaje: mensajeCodigo(r.resultado === "ok" ? "error" : r.resultado, r.restantes),
     };
-  // Ya entró: el código del QR (si lo había) no se vuelve a ofrecer.
-  await tomarCodigoDelQr().catch(() => null);
   let pinGuardado = false;
   if (pinNuevo !== undefined) {
     const prehash = await prehashPropio(r.canje.cliente, pinNuevo).catch(() => null);
@@ -204,5 +209,5 @@ export async function entrarConCodigoEscrito(
       pinGuardado = !error;
     }
   }
-  return { resultado: "ok", tipo, pinGuardado, ...(await adentro(r.canje)) };
+  return { resultado: "ok", tipo: r.tipo, pinGuardado, ...(await adentro(r.canje)) };
 }
