@@ -23,7 +23,7 @@ export default function Entrar() {
             <div className="flex flex-col gap-1">
               <h1 className="text-titulo-1 text-texto">Jefatura</h1>
               <p className="text-subencabezado text-texto-secundario">
-                Entra con la cuenta del jefe de servicio.
+                Para jefe, suplente y moderador de la colegiada.
               </p>
             </div>
           </div>

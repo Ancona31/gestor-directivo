@@ -1,4 +1,5 @@
 import { ipDelCliente } from "@/lib/servidor/origen";
+import { RUTA_COLEGIADA } from "./colegiada";
 import { RUTA_ENTRADA, RUTA_ENTRAR_JEFE, rutaDeAcceso } from "./rutas-acceso";
 
 /**
@@ -37,6 +38,8 @@ export const RUTAS_PERSONAL = [
   "/bienvenida",
   // Apariencia de cada persona (0130): tema del modo claro, intensidad y claro/oscuro.
   "/tema",
+  // La colegiada y su moderador (0810): la única pantalla que abre una sesión de la colegiada.
+  RUTA_COLEGIADA,
 ] as const;
 
 export {
@@ -83,8 +86,15 @@ export const LIMITE_ENTRADA_JEFE = { maximo: 8, ventanaSegundos: 15 * 60 } as co
  */
 const PISO_DEL_JEFE = ["/hoy", "/censo", "/pendientes", "/tema"] as const;
 
-/** Destino seguro tras entrar: la jefatura o las pantallas del piso del jefe, nunca otro origen. */
-export function destinoTrasEntrar(siguiente: string | null | undefined): string {
+/**
+ * Destino seguro tras entrar: la jefatura o las pantallas del piso del jefe, nunca otro origen. El
+ * moderador sin jefatura (grupo 'moderador' de app.fn_estado_cuenta, 0810) va a /colegiada.
+ */
+export function destinoTrasEntrar(
+  siguiente: string | null | undefined,
+  grupo?: string | null,
+): string {
+  if (grupo === "moderador") return RUTA_COLEGIADA;
   if (
     !siguiente ||
     !siguiente.startsWith("/") ||
@@ -93,7 +103,9 @@ export function destinoTrasEntrar(siguiente: string | null | undefined): string 
   )
     return RUTA_JEFATURA;
   const ruta = siguiente.split(/[?#]/)[0];
-  const delPiso = PISO_DEL_JEFE.some((base) => ruta === base || ruta.startsWith(`${base}/`));
+  const delPiso = [...PISO_DEL_JEFE, RUTA_COLEGIADA].some(
+    (base) => ruta === base || ruta.startsWith(`${base}/`),
+  );
   return esRutaJefatura(ruta) || delPiso ? siguiente : RUTA_JEFATURA;
 }
 
@@ -145,6 +157,8 @@ export function ambitoConNombre(ambito: string): boolean {
  * compartido de quirófano pasa por "elige tu nombre".
  */
 export function destinoTrasCanje(ambito: string, personalDeclarado: string | null): string {
+  // La colegiada (0810) no tiene Piso: su pantalla.
+  if (ambito === "colegiada") return RUTA_COLEGIADA;
   // Kiosko y pantalla no tienen páginas todavía: marcador propio, nunca /inicio.
   if (!ambitoConNombre(ambito)) return RUTA_DISPOSITIVO;
   if (!personalDeclarado) return "/elige-nombre";
@@ -169,13 +183,16 @@ export const RUTA_PORTADA = "/";
 export function destinoDePortada(sesion: {
   jefe: boolean;
   pasoCuenta: string | null;
+  /** Cuenta del moderador de la colegiada sin jefatura (0810), ya confirmada: a /colegiada. */
+  moderador?: boolean;
   dispositivo: { estado: string; ambito: string; personaId: string | null } | null;
   /** Este equipo ya abrió la dirección de su hospital: sin sesión, a /entrada. */
   hospitalRecordado?: boolean;
 }): string {
   if (sesion.jefe) return RUTA_JEFATURA;
   if (sesion.pasoCuenta)
-    return `${sesion.pasoCuenta}?siguiente=${encodeURIComponent(RUTA_JEFATURA)}`;
+    return `${sesion.pasoCuenta}?siguiente=${encodeURIComponent(sesion.moderador ? RUTA_COLEGIADA : RUTA_JEFATURA)}`;
+  if (sesion.moderador) return RUTA_COLEGIADA;
   const d = sesion.dispositivo;
   if (d && d.estado !== "cerrada") return destinoTrasCanje(d.ambito, d.personaId);
   return sesion.hospitalRecordado ? RUTA_ENTRADA : RUTA_ENTRAR_JEFE;
