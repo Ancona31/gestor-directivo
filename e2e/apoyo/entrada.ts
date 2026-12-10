@@ -1,0 +1,88 @@
+import { createHmac, randomBytes } from "node:crypto";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { ipDePrueba, psql } from "./supabase";
+
+/**
+ * Apoyo de la entrada en equipo nuevo (tanda 2b de Acceso): dirección fija del hospital, códigos
+ * de un solo uso y los pasos de /entrada. Datos ficticios; la base es la local.
+ */
+
+const ALFABETO = "ACDEFGHJKMNPQRTUVWXY34679";
+
+function uuid(valor: string): string {
+  if (!/^[0-9a-f-]{36}$/.test(valor)) throw new Error("id inválido");
+  return valor;
+}
+
+/** Código del hospital (dirección /h/<código>) para la unidad del servicio. */
+export function sembrarHospital(servicioId: string): string {
+  const codigo = `hgz-e2e-${randomBytes(4).toString("hex")}`;
+  psql(`insert into privado.codigos_hospital (unidad_id, codigo)
+        select unidad_id, '${codigo}' from public.servicios where id = '${uuid(servicioId)}'`);
+  return codigo;
+}
+
+/** Nombre de la unidad del servicio (lo que /entrada muestra arriba). */
+export function nombreDelHospital(servicioId: string): string {
+  return psql(`select u.nombre from public.unidades u join public.servicios s on s.unidad_id = u.id
+                where s.id = '${uuid(servicioId)}'`);
+}
+
+/** Huella del código como la calcula el servidor (privilegiado/pimienta.ts::huellaCodigo). */
+function huella(codigo: string): string {
+  const pimienta = process.env.ACCESO_PIMIENTA;
+  if (!pimienta) throw new Error("Falta ACCESO_PIMIENTA: corre `npm run supabase:local`.");
+  return createHmac("sha256", Buffer.from(pimienta, "base64"))
+    .update(`codigo:${codigo}`)
+    .digest("hex");
+}
+
+function codigoAlAzar(largo: number): string {
+  return [...randomBytes(largo)].map((b) => ALFABETO[b % ALFABETO.length]).join("");
+}
+
+/**
+ * Código de un solo uso para alguien del servicio, como lo deja la jefatura (0805): de alta
+ * (8, 7 días) o de PIN (6, 10 min). Devuelve el código sin guiones.
+ */
+export function crearCodigo(personaId: string, tipo: "alta" | "pin"): string {
+  const codigo = codigoAlAzar(tipo === "alta" ? 8 : 6);
+  const id = uuid(personaId);
+  psql(`update privado.codigos_acceso set anulado_en = now()
+         where personal_id = '${id}' and tipo = '${tipo}' and usado_en is null and anulado_en is null;
+        insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, vence_en)
+        select p.unidad_id, p.servicio_id, p.id, '${tipo}', '\\x${huella(codigo)}'::bytea, p.id,
+               now() + ${tipo === "alta" ? "interval '7 days'" : "interval '10 minutes'"}
+          from public.personal p where p.id = '${id}'`);
+  return codigo;
+}
+
+/** Equipo nuevo: contexto limpio (sin cookies) con su propia IP de prueba. */
+export async function equipoNuevo(navegador: Browser) {
+  const contexto = await navegador.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  return { contexto, page: await contexto.newPage() };
+}
+
+/** Abre la dirección fija del hospital y llega a /entrada. */
+export async function abrirHospital(page: Page, codigo: string, codigoHoja?: string) {
+  await page.goto(`/h/${codigo}${codigoHoja ? `?c=${codigoHoja}` : ""}`);
+  await expect(page).toHaveURL(/\/entrada$/);
+}
+
+/** Escribe en «Escribe tu nombre» y toca la coincidencia. */
+export async function elegirNombre(page: Page, nombre: string, busqueda = nombre) {
+  await page.getByLabel("Escribe tu nombre").fill(busqueda);
+  await page.getByRole("button", { name: new RegExp(`^${escapar(nombre)}`) }).click();
+  await expect(page.getByRole("heading", { name: nombre })).toBeVisible();
+}
+
+/** El PIN de 6 en casillas: se envía solo al sexto número. */
+export async function escribirPin(page: Page, pin: string) {
+  await page.getByLabel("PIN de 6 números").fill(pin);
+}
+
+function escapar(texto: string): string {
+  return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
