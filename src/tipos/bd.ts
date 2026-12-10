@@ -615,11 +615,52 @@ export type Database = {
 "fn_alta_camas":
 { Args: { "p_identificadores": (string)[] }; Returns: number
                            },
+// 0810 · Acceso: colegiada y moderador (a mano; se regenera en la integración).
 "fn_alta_colegiada_en_bloque":
 { Args: { "p_personas": Json }; Returns: {
-              "codigo": string,"personal_id": string,"referencia": string,"ya_existia": boolean
+              "personal_id": string,"referencia": string,"vence_en": string,"ya_existia": boolean
             }[]
                            },
+"avisos_de_la_colegiada":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "creado_en": string,"cuerpo": string,"id": string,"leida_en": string,"recurso_id": string,"recurso_tipo": string,"severidad": string,"tipo": string,"titulo": string
+            }[]
+                           },
+"fn_alta_moderador":
+{ Args: { "p_nombre": string }; Returns: string
+                           },
+"fn_baja_colegiada":
+{ Args: { "p_persona": string }; Returns: undefined
+                           },
+"fn_cambiar_datos_colegiada":
+{ Args: { "p_grupo": string,"p_nombre": string,"p_persona": string,"p_servicio_origen_nombre": string }; Returns: undefined
+                           },
+"fn_estrenar_colegiada":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"fn_marcar_aviso_colegiada":
+{ Args: { "p_aviso": string }; Returns: boolean
+                           },
+"fn_nombrar_moderador":
+{ Args: { "p_persona": string,"p_servicio": string }; Returns: string
+                           },
+"fn_puede_instalar_cuenta":
+{ Args: { "persona": string }; Returns: boolean
+                           },
+"fn_quitar_moderador":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"moderadores_de_la_colegiada":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "de_fabrica": boolean,"desde": string,"id": string,"nombre": string,"personal_id": string,"servicio_nombre": string
+            }[]
+                           },
+"personas_de_la_colegiada":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "activo": boolean,"codigo_tipo": string,"codigo_vence_en": string,"equipos": number,"estado": string,"grupo": string,"nombre": string,"personal_id": string,"referencia": string,"servicio_origen_nombre": string,"tiene_pin": boolean,"ultimo_ingreso": string
+            }[]
+                           },
+// Fin del bloque 0810.
 "fn_alta_medico_base":
 { Args: { "p_entra_al_rol"?: boolean,"p_matricula": string,"p_nombre": string,"p_turno"?: Database["public"]['Enums']["turno_laboral"] }; Returns: string
                            },
@@ -988,7 +1029,7 @@ export type Database = {
                            },
 "fn_estado_cuenta":
 { Args: Record<PropertyKey, never>; Returns: {
-              "nombre": string,"personal_id": string,"requiere_segundo_factor": boolean,"suplencia_vigente": boolean,"tiene_passkey": boolean,"titular": boolean,"verificada": boolean
+              "grupo": string,"nombre": string,"personal_id": string,"requiere_segundo_factor": boolean,"suplencia_vigente": boolean,"tiene_passkey": boolean,"titular": boolean,"verificada": boolean
             }[]
                            },
 "fn_estado_sesion":
