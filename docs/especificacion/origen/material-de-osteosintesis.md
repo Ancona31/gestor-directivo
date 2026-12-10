@@ -99,9 +99,8 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   la regleta del clavo estaba averiada, favor de cambiarla". Para eso sirve.»
 - [Ángel] Clavos Kirschner: «es el clavo solo, no hay sistema. El proveedor debe saber que tiene que
   traer un perforador; si el médico lo quiere agregar, para eso está el campo de observaciones.»
-- [Claude] Contradicción por confirmar: en la tanda 3 Ángel eligió que las observaciones «solo las
-  ve jefatura», pero estos ejemplos van dirigidos al proveedor. Se le pregunta; mientras, la
-  maqueta las muestra al proveedor.
+- [Ángel] Las observaciones **las ve también el proveedor** (cambia la tanda 3): «ya viéndolo de esa
+  manera, que la vea también el proveedor». [Descartado] «solo las ve jefatura».
 - [Claude] Juegos completos: por lo dicho, solo las tornilleras; no se agregan juegos de
   instrumental.
 

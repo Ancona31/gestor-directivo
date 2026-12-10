@@ -52,7 +52,8 @@ queda «Confirmado» cuando las dos confirmaron; el detalle muestra quién falta
 - Cada renglón: clave (del catálogo), cantidad y **medida opcional** (texto corto).
 - Un campo **«Observaciones»**, opcional y corto. Se llama solo así: no debe invitar a escribir
   material que no se encontró. Lo escribe quien hace el pedido (médico de base o residente) y queda
-  registrado quién. **Solo lo ve jefatura**; no le llega al proveedor.
+  registrado quién. Lo ven jefatura **y el proveedor** (corregido el 10-dic: sirve para «traer completo el set de
+  colocación», «cambiar la regleta averiada»).
 - Se quita «Guardar como plantilla» y se quita «Agregar sin clave».
 - El médico ve claves y nombres; nunca precios ni proveedor que elegir.
 
@@ -113,7 +114,7 @@ Regla: **manda la fecha de la cirugía.**
 
 - **Jefe y suplente**: toda la configuración, subir contratos, ver precios.
 - **Médicos y residentes**: buscan y piden; ven claves y nombres, nunca precios.
-- **Proveedor**: solo sus claves de los pedidos que le tocan; nunca precios ni observaciones.
+- **Proveedor**: solo sus claves de los pedidos que le tocan; nunca precios; sí las observaciones del pedido.
 - Los precios no viajan al teléfono de quien no puede verlos (se filtra en la base, no en pantalla).
 
 ## 7. Área de configuración (jefatura)
@@ -248,7 +249,5 @@ siguiente conservan su nombre. El nombre oficial completo se guarda y se imprime
 
 
 1. La lectura de §12 (sigue solo, extensiones anotadas, nunca se impide pedir).
-2. Si el proveedor ve las observaciones (antes eligió «solo jefatura»; sus ejemplos nuevos van
-   dirigidos al proveedor). El complemento de medidas sí lo ve el proveedor.
 3. El embudo de plantillas (lista → nueva → elegir sistema → llega armada → apagar y ajustar →
    nombre y guardar) antes de rehacer la maqueta.
