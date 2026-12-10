@@ -72,6 +72,10 @@ export interface PropsPasoFoto {
   alTerminar: (resultado: { foto: string | null }) => void;
   /** «Atrás» en la pantalla «Tu foto» (Mi acceso). Sin él no se muestra. */
   alCancelar?: () => void;
+  /** Texto del botón de regreso (por omisión «Atrás»; en Mi acceso, «Mi acceso»). */
+  volverEtiqueta?: string;
+  /** «Quitar foto» en «cambiar» (Mi acceso), solo si hay foto y no es obligatoria. */
+  alQuitar?: () => void;
   /** Guarda la foto recortada. Por omisión, la acción del servidor guardarMiFoto. */
   guardar?: (datos: FormData) => Promise<ResultadoFoto>;
 }
@@ -120,6 +124,8 @@ export function PasoFoto({
   fotoActual = null,
   alTerminar,
   alCancelar,
+  volverEtiqueta = "Atrás",
+  alQuitar,
   guardar = guardarMiFoto,
 }: PropsPasoFoto) {
   const [fase, setFase] = useState<Fase>({ tipo: "inicio", direccion: "adelante" });
@@ -263,13 +269,8 @@ export function PasoFoto({
           >
             Usar esta foto
           </Boton>
-          {/* Directo a «mis fotos» (un toque menos); si la cierra sin elegir, sigue este encuadre. */}
-          <Boton
-            variante="plano"
-            ancho="completo"
-            onClick={() => galeria.current?.click()}
-            disabled={guardando}
-          >
+          {/* Como la maqueta: de vuelta a «Tu foto», donde se elige tomar otra o la galería. */}
+          <Boton variante="plano" ancho="completo" onClick={volver} disabled={guardando}>
             Elegir otra
           </Boton>
         </div>
@@ -290,7 +291,7 @@ export function PasoFoto({
       {alCancelar ? (
         <div>
           <Boton variante="plano" tamano="compacto" icono="flecha-izquierda" onClick={alCancelar}>
-            Atrás
+            {volverEtiqueta}
           </Boton>
         </div>
       ) : null}
@@ -347,6 +348,11 @@ export function PasoFoto({
             Ahora no
           </Boton>
         )}
+        {cambiar && alQuitar && fotoActual && !obligatoria ? (
+          <Boton variante="peligro-tintado" ancho="completo" onClick={alQuitar}>
+            Quitar foto
+          </Boton>
+        ) : null}
       </div>
     </div>
   );

@@ -81,6 +81,12 @@ function uso(fecha: string, hoy: string, femenino: boolean): string {
   return `${palabra} hace ${d} días`;
 }
 
+/** «8 ene» (AAAA-MM-DD → día y mes cortos), como la maqueta de la transición. */
+export function diaCorto(fecha: string): string {
+  const [, m, d] = fecha.split("-").map(Number);
+  return m >= 1 && m <= 12 && d ? `${d} ${MESES[m - 1]}` : fecha;
+}
+
 function capitalizar(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }

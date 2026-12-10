@@ -3,11 +3,25 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { exigirSesion } from "@/lib/datos/exigir-sesion";
+import { leerMisEquipos } from "@/lib/datos/mis-equipos";
+import { estadoDispositivo } from "@/lib/datos/sesion";
+import { miFoto } from "@/lib/servidor/fotos-perfil";
 import { MiAcceso } from "./MiAcceso";
 
 export const metadata: Metadata = { title: "Mi acceso" };
 
-/** Mi PIN, mis dispositivos y "Bloquear ahora", desde el dispositivo propio desbloqueado. */
+const GRUPOS: Record<string, string> = {
+  medico_base: "Médico de base",
+  residente: "Residente",
+  colegiada_medico: "Médico de la colegiada",
+  colegiada_asistente: "Asistente de la colegiada",
+};
+
+/**
+ * «Mi acceso» (docs/especificacion/acceso.md §6 bis; maqueta H1): la foto, el PIN, la huella o cara
+ * de este equipo, los equipos propios, bloquear ahora y cerrar todos los accesos. Desde el equipo
+ * propio desbloqueado; la base decide de quién es todo (0806).
+ */
 export default function PaginaMiAcceso() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 p-gutter py-8">
@@ -20,21 +34,32 @@ export default function PaginaMiAcceso() {
 
 async function Contenido() {
   const { cliente, sesion } = await exigirSesion({ conNombre: true });
-  if (!sesion.nombre_fijo) redirect("/inicio");
-  const [{ data: dispositivos }, { data: estado }] = await Promise.all([
-    cliente.schema("app").rpc("mis_dispositivos"),
-    cliente.schema("app").rpc("fn_estado_sesion"),
+  if (!sesion.nombre_fijo || sesion.compartida) redirect("/inicio");
+  const [equipos, estado, foto, contexto, servicio] = await Promise.all([
+    leerMisEquipos(cliente),
+    estadoDispositivo(cliente, { marcar: false }).catch(() => null),
+    miFoto(cliente).catch(() => null),
+    cliente
+      .schema("app")
+      .rpc("contexto_acceso")
+      .then(({ data }) => data?.[0] ?? null),
+    cliente
+      .from("servicios")
+      .select("nombre")
+      .eq("id", sesion.servicio_id)
+      .maybeSingle()
+      .then(({ data }) => data?.nombre ?? null),
   ]);
+  const grupo = contexto?.grupo ? GRUPOS[contexto.grupo] : null;
   return (
     <MiAcceso
-      tienePin={Boolean(estado?.[0]?.tiene_pin)}
-      dispositivos={(dispositivos ?? []).map((d) => ({
-        id: d.sesion_id,
-        navegador: d.navegador,
-        creado: d.creado_en,
-        ultimoUso: d.ultimo_uso,
-        esEste: d.es_este,
-      }))}
+      nombre={estado?.personaNombre ?? contexto?.nombre ?? ""}
+      personaId={estado?.personaId ?? null}
+      detalle={[grupo, servicio].filter(Boolean).join(" · ") || null}
+      foto={foto ? { url: foto.url, obligatoria: foto.obligatoria } : null}
+      tienePin6={Boolean(estado?.tienePin6)}
+      huellaEnEsteEquipo={Boolean(estado?.tienePasskey)}
+      equipos={equipos}
     />
   );
 }

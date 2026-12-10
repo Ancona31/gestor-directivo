@@ -63,6 +63,23 @@ export async function canjearEnlace(entrada: {
 }
 
 /**
+ * Transición (0808): si el token es de un enlace personal cuyo servicio ya apagó sus enlaces, el día
+ * en que se apagaron y el código del hospital (para mandar a su dirección). null en cualquier otro
+ * caso (token inventado, enlace del piso, transición aún vigente). El token es la credencial: la
+ * base saca de él el servicio y la unidad.
+ */
+export async function enlaceApagado(
+  token: string,
+): Promise<{ hasta: string; hospital: string | null } | null> {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("enlace_apagado", { p_token: token });
+  const fila = data?.[0];
+  if (error || !fila?.enlaces_hasta) return null;
+  return { hasta: fila.enlaces_hasta, hospital: fila.hospital ?? null };
+}
+
+/**
  * Revoca la sesión anterior de este navegador (re-canje o entrada del jefe), solo si es del mismo
  * servicio y unidad que `nuevaId`: la sesión de dispositivo recién canjeada o el usuario de Auth
  * de la cuenta que acaba de entrar (app.revocar_sesion, 0801).

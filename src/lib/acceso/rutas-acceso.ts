@@ -25,6 +25,9 @@ export const RUTA_ENTRADA = "/entrada";
 /** Dirección fija de cada hospital: /h/<código> (pública; deja el hospital en el equipo). */
 export const RUTA_HOSPITAL = "/h";
 
+/** «Este enlace ya no sirve» (pública): el enlace personal de antes, tras la transición (0808). */
+export const RUTA_ENLACE_APAGADO = "/enlace-apagado";
+
 /** Cookie httpOnly con el código del hospital que este equipo recuerda (nunca un id de unidad). */
 export const COOKIE_HOSPITAL = "gd_hospital";
 
