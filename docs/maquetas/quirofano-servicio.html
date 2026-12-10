@@ -1,7 +1,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Quirófano · Mi servicio</title>
-<meta name="claude:search" content="Maqueta navegable del tablero de programación quirúrgica de un servicio de ortopedia: a un lado la cola de pacientes por programar (piso, consulta externa y suspendidas) y al otro el calendario de salas por día, semana y mes. Se arrastra un paciente al tablero o a un día del mes y la app propone huecos; incluye la hoja de programar con avisos, el formulario de solicitud de consulta externa con protocolo y vigencias. Parece una agenda de quirófano o un planificador de cirugías. Datos ficticios.">
+<meta name="claude:search" content="Maqueta navegable del tablero de programación quirúrgica de un servicio de ortopedia, con tres diseños para comparar: el actual con todo el texto a la vista, uno compacto con detalle al tocar y uno tipo calendario por horas con panel de detalle. A un lado la cola de pacientes por programar (piso, consulta externa y suspendidas) y al otro las salas por día, semana y mes; se arrastra con ratón o con el dedo. Incluye la solicitud de consulta externa con protocolo de tres puntos. Datos ficticios.">
 <meta name="description" content="Maqueta navegable del tablero de programación del servicio de Quirófano de Argus. Datos ficticios.">
 <style>
 /* VOICE  trabajo institucional, sobrio, tipo Apple (skill apple-design del repo); misma app que el modo colegiado
@@ -781,11 +781,248 @@ button.md:active{background:var(--press)}
 @media (max-width:1100px){.fgrid{grid-template-columns:minmax(0,1fr)}.fside{position:static}}
 @media (max-width:600px){.modal.wide{width:auto}}
 @media (max-width:760px){.calx>span{display:none}.calx{margin-top:-2px}}
+
+/* ───── Selector de diseño (maqueta) ───── */
+.drow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;width:100%}
+.dseg{display:inline-flex;gap:3px;padding:3px;border-radius:13px;background:var(--fill3);max-width:100%}
+.dseg button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:10px;font-size:15px;font-weight:700;color:var(--label2);white-space:nowrap;transition:transform .12s,background-color .15s}
+.dseg button[aria-pressed="true"]{background:var(--label);color:var(--bg);box-shadow:0 1px 4px var(--sh-2)}
+.dseg button:active{transform:scale(.96)}
+.dtx{margin:0;font-size:13px;line-height:17px;color:var(--label2);flex:1 1 240px;min-width:0}
+@media (max-width:760px){.drow{gap:6px}.dseg{width:100%}.dseg button{flex:1 1 0;min-width:0;padding:0 6px;font-size:14px}.dseg .dw{display:none}}
+
+/* ───── Piezas comunes de los diseños 2 y 3 ───── */
+.hd2{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:16px 0 12px}
+.hd2 h1{margin:0 4px 0 0;font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.032em}
+.hd2 .sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.cpill{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font-size:13px;font-weight:700;white-space:nowrap;transition:transform .12s}
+.cpill:active,.ib:active{transform:scale(.95)}
+.cpill .live{background:var(--acc)}
+.ib{width:36px;height:36px;border-radius:99px;display:inline-grid;place-items:center;background:var(--fill3);color:var(--label);flex:none;font-size:16px;font-weight:700;transition:transform .12s}
+.ib.sm{width:30px;height:30px;font-size:14px}
+.ib .ic{width:17px;height:17px}
+.mi{width:20px;height:20px;border-radius:6px;display:inline-grid;place-items:center;color:var(--label2);background:var(--fill4);flex:none}
+.mi .ic{width:13px;height:13px;stroke-width:2.2}
+.mi.r{color:var(--red-text);background:var(--red-soft)}
+.mi.o{color:var(--orange-text);background:var(--orange-soft)}
+.mi.y{color:var(--yellow-text);background:var(--yellow-soft)}
+.mis{display:inline-flex;gap:3px;align-items:center;flex:none}
+.pl{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;flex:none}
+.pl .ic{width:12px;height:12px;stroke-width:2.4}
+.pl.blue{background:var(--acc-soft);color:var(--acc)}
+.pl.gray{background:var(--fill3);color:var(--label2)}
+.pl.orange{background:var(--orange-soft);color:var(--orange-text)}
+.pl.red{background:var(--red-soft);color:var(--red-text)}
+.pl.green{background:var(--green-soft);color:var(--green-text)}
+.ring{width:11px;height:11px;border-radius:99px;flex:none;background:conic-gradient(currentColor calc(var(--p)*1%),color-mix(in srgb,currentColor 25%,transparent) 0)}
+.esp{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.esp .sd{width:8px;height:8px}
+[data-det][role="button"]{cursor:pointer}
+[data-ql]>.ins::after{content:"";position:absolute;left:28px;right:8px;top:-2px;height:3px;border-radius:3px;background:var(--acc-solid)}
+[data-ql]>.ins.bot::after{top:auto;bottom:-2px}
+
+/* Cola del diseño 2: dos líneas */
+.ms2{grid-template-columns:minmax(0,320px) minmax(0,1fr)}
+.qh2{display:flex;align-items:center;gap:8px;margin:2px 2px 8px 4px}
+.qh2 h2{margin:0;font-size:19px;letter-spacing:-.022em;margin-right:auto}
+.q2{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;padding:9px 12px 9px 2px;transition:background-color .2s}
+.q2+.q2::before{content:"";position:absolute;top:0;left:30px;right:0;height:.5px;background:var(--sep)}
+.q2[data-qdrag]{cursor:grab}
+.q2:hover{background:var(--fill4)}
+.q2.hl{background:var(--sel-bg)}
+.q2.on{background:var(--acc-soft)}
+.q2.blk .q2b{opacity:.6}
+.asa2{width:26px;height:36px;display:grid;place-items:center;color:var(--label3);cursor:grab;border-radius:8px;touch-action:none}
+.asa2 .ic{width:16px;height:16px;stroke-width:3.4}
+.asa2:hover{background:var(--fill3);color:var(--label)}
+.q2n{display:flex;align-items:baseline;gap:6px;min-width:0}
+.q2n b{font-size:15px;font-weight:650;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.q2n span{font-size:13px;color:var(--label2);white-space:nowrap}
+.q2m{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12.5px;color:var(--label2);min-width:0;white-space:nowrap}
+.q2m .mis{margin-left:auto}
+.q2m>span:first-child{overflow:hidden;text-overflow:ellipsis}
+
+/* Tablero del diseño 2 */
+.tb.lite .tb-h{display:flex;align-items:center;gap:6px}
+.tb.lite .tb-c{position:relative;padding:6px 6px 6px 11px;min-height:64px;gap:4px}
+.tb.lite .tb-c::before{content:"";position:absolute;left:4px;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--ob,var(--label4))}
+.tb.lite .tb-c.col::before{background:repeating-linear-gradient(to bottom,var(--label3) 0 3px,transparent 3px 6px)}
+.tb.lite .tb-c.no::before{display:none}
+.tt2{display:none;font-size:12px;font-weight:700;color:var(--label2)}
+.c2{display:flex;align-items:center;gap:6px;width:100%;min-height:30px;padding:0 5px 0 9px;border-radius:8px;font-size:13px;line-height:16px;background:color-mix(in srgb,var(--sc) 10%,var(--cell));box-shadow:inset 3px 0 0 var(--sc);color:var(--label);text-align:left;transition:transform .12s,opacity .2s}
+.c2:active{transform:scale(.98)}
+.c2 .t{font-weight:700;font-variant-numeric:tabular-nums;flex:none}
+.c2 .p{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.c2 .mi{width:17px;height:17px;background:none}
+.c2 .mi.r,.c2 .mi.o{background:var(--cell)}
+.c2.prop{background:color-mix(in srgb,var(--sc) 4%,var(--cell));background-image:repeating-linear-gradient(135deg,transparent 0 7px,color-mix(in srgb,var(--sc) 9%,transparent) 7px 9px);box-shadow:inset 3px 0 0 var(--sc),inset 0 0 0 1px color-mix(in srgb,var(--sc) 45%,transparent)}
+.c2.prop .p{font-style:italic}
+.c2.sel3{outline:2.5px solid var(--label);outline-offset:1px}
+.c2.nuevo,.b3.nuevo{animation:pop .5s cubic-bezier(.22,1,.36,1)}
+.o2{display:flex;align-items:center;gap:6px;width:100%;min-height:24px;padding:0 6px;border-radius:7px;background:repeating-linear-gradient(135deg,var(--hatch) 0 5px,transparent 5px 10px);box-shadow:inset 0 0 0 1px var(--dash);color:var(--label2)}
+.o2 .ab{height:15px;font-size:9.5px;padding:0 4px}
+.l2{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:26px;border-radius:8px;font-size:12px;font-weight:600;color:var(--green-text);background:color-mix(in srgb,var(--green) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 50%,transparent);font-variant-numeric:tabular-nums}
+.l2 .ic{width:12px;height:12px;stroke-width:2.6}
+.l2.ro{color:var(--label2);background:none;box-shadow:inset 0 0 0 1px var(--dash)}
+.wc .mi{width:13px;height:13px;background:none}
+.wc .mi .ic{width:11px;height:11px}
+.wc .mi.r,.wc .mi.o{background:none}
+.wk.lite .wc.oc{display:flex}
+.tb.lite{grid-template-columns:78px repeat(var(--ns),minmax(0,1fr))}
+.tb.lite .tb-c{container-type:inline-size}
+@container (max-width:180px){.c2 .mi:not(.r):not(.o){display:none}.c2{gap:4px;padding-left:7px}.c2 .a2{display:none}}
+.wkd .hd .cn2{margin-left:auto;display:flex;gap:10px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--label)}
+.wkd .hd .cn2 span{display:inline-flex;align-items:center;gap:5px}
+@media (max-width:760px){.tb.lite .tb-c{padding:8px 12px 10px 16px}.tb.lite .tb-c::before{left:6px}.tb.lite .tt2{display:block}.tb.lite .tb-c.no{min-height:0}.c2{min-height:36px;font-size:14.5px}}
+
+/* Mes ligero */
+.mes.lite .md{min-height:84px;gap:6px}
+.cnt3{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--label)}
+.cnt3 span{display:inline-flex;align-items:center;gap:4px}
+.jd{width:7px;height:7px;border-radius:9px;background:var(--purple);margin-left:auto;flex:none}
+.obar{height:5px;border-radius:9px;background:var(--fill3);overflow:hidden;margin-top:auto}
+.obar i{display:block;height:100%;border-radius:9px;background:var(--c1)}
+
+/* Hoja de detalle anclada */
+.pop{position:fixed;z-index:85;width:min(360px,calc(100vw - 24px));max-height:min(72vh,640px);overflow:auto;overscroll-behavior:contain;background:var(--cell);border-radius:18px;box-shadow:0 0 0 .5px var(--glass-edge),0 22px 54px -14px var(--sh-3),0 4px 12px -4px var(--sh-1);animation:popin .24s cubic-bezier(.22,1,.36,1)}
+:root[data-theme="dark"] .pop{background:var(--cell2)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pop{background:var(--cell2)}}
+@keyframes popin{from{opacity:0;transform:scale(.94)}}
+.pop-h{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;gap:10px;padding:14px 12px 8px 16px;background:inherit}
+.pop-h>div{flex:1;min-width:0}
+.pop-h b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.2}
+.pop-h small{display:block;font-size:13px;color:var(--label2);margin-top:2px}
+.pop-b{padding:0 8px 10px}
+.pop-f,.insp-f{display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px 12px}
+.pop-f{position:sticky;bottom:0;background:inherit;box-shadow:inset 0 .5px 0 var(--sep)}
+.pop-f .btn,.insp-f .btn{flex:1 1 120px}
+.pop .grp,.insp .grp{background:var(--fill4);box-shadow:none}
+.pop .grp .set,.insp .grp .set{font-size:14px;min-height:40px}
+.pop .gt,.insp .gt{margin:12px 8px 6px}
+.pop .grp .set:not(.tap),.insp .grp .set:not(.tap){flex-direction:column;align-items:flex-start;gap:1px;padding:8px 14px}
+.pop .grp .set:not(.tap) .k,.insp .grp .set:not(.tap) .k{flex:none;font-size:12.5px;color:var(--label2)}
+.pop .grp .set:not(.tap) .v,.insp .grp .set:not(.tap) .v{text-align:left!important;justify-content:flex-start;color:var(--label);flex-wrap:wrap}
+.tg-h.we{font-size:11.5px;gap:3px}
+.pop .res,.insp .res{margin:8px 0 0}
+.lg{display:flex;flex-direction:column;gap:7px;padding:4px 8px 2px;font-size:13.5px}
+.lg span{display:flex;align-items:center;gap:9px}
+.lg i.sw{width:18px;height:12px;border-radius:3px;flex:none;display:inline-block}
+.hint{font-size:14px;line-height:19px;padding:0 8px;margin:0 0 8px}
+
+/* ───── Diseño 3: rejilla de horas con inspector ───── */
+.d3 .tabs button{padding:0 5px;font-size:13px}
+.d3{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr) minmax(0,290px);gap:14px;align-items:start;padding-bottom:30px}
+.q3{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:40px;padding:4px 10px 4px 2px;border-radius:10px;font-size:14px;transition:background-color .2s}
+.q3[data-qdrag]{cursor:grab}
+.q3:hover{background:var(--fill4)}
+.q3.on{background:var(--acc-soft)}
+.q3.hl{background:var(--sel-bg)}
+.q3.blk{color:var(--label2)}
+.q3 .asa2{width:22px;height:32px}
+.q3 b{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.01em}
+.q3 .dd{font-size:12.5px;color:var(--label2);white-space:nowrap;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:3px}
+.q3 .dd .ic{width:12px;height:12px}
+.dot3{width:10px;height:10px;border-radius:99px;flex:none;background:var(--d,var(--label4))}
+.dot3.hollow{background:none;box-shadow:inset 0 0 0 1.5px var(--label3)}
+.q3l{padding:4px 6px 8px}
+.q3sec{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--label2);padding:10px 8px 4px}
+.tg{background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);overflow:hidden}
+.tg-row{display:grid;grid-template-columns:44px var(--cols)}
+.tg-hd{background:var(--sunk);box-shadow:inset 0 -.5px 0 var(--sep)}
+.tg-h{display:flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:4px 2px;font-size:13px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;box-shadow:inset .5px 0 0 var(--sep);min-width:0}
+button.tg-h{color:var(--acc)}
+button.tg-h:hover{background:var(--press)}
+.tg-h small{font-size:11.5px;font-weight:600;color:var(--label2);font-variant-numeric:tabular-nums}
+.tg-h.we{color:var(--label2)}
+.tg-h.pas{opacity:.55}
+.tg-ln{background:var(--sunk);box-shadow:inset 0 -.5px 0 var(--sep)}
+.tg-ln>div{display:grid;grid-template-columns:repeat(var(--l),minmax(0,1fr));box-shadow:inset 1px 0 0 var(--label4);font-size:10px;font-weight:600;color:var(--label2);text-align:center;padding:2px 0 3px}
+.tg-bd{position:relative;height:var(--H);background-image:repeating-linear-gradient(to bottom,var(--sep) 0 .5px,transparent .5px var(--hr))}
+.tg-ax{position:relative}
+.tg-ax span{position:absolute;right:6px;transform:translateY(-50%);font-size:11px;line-height:12px;color:var(--label2);font-variant-numeric:tabular-nums;background:var(--cell);padding:0 1px}
+.tg-ax span:first-child{transform:none}
+.tline{position:absolute;left:44px;right:0;border-top:1.5px solid var(--label4);pointer-events:none}
+.tg-day{display:grid;grid-template-columns:repeat(var(--l),minmax(0,1fr));box-shadow:inset 1px 0 0 var(--label4);min-width:0}
+.tg-day.fes{background:repeating-linear-gradient(135deg,var(--hatch) 0 6px,transparent 6px 12px)}
+.tg-c{position:relative;box-shadow:inset .5px 0 0 var(--sep);min-width:0}
+.tg-c[data-past]{background:color-mix(in srgb,var(--fill4) 60%,transparent)}
+.bnd{position:absolute;left:0;right:0;pointer-events:none}
+.bnd::before{content:"";position:absolute;left:1px;top:2px;bottom:2px;width:2px;border-radius:2px}
+.bnd.ORT{background:color-mix(in srgb,var(--c1) 6%,transparent)}
+.bnd.ORT::before{background:var(--c1)}
+.bnd.disp{background:color-mix(in srgb,var(--green) 7%,transparent)}
+.bnd.disp::before{background:var(--green)}
+.bnd.col::before{background:repeating-linear-gradient(to bottom,var(--label3) 0 3px,transparent 3px 6px)}
+.bnd.no{background:repeating-linear-gradient(135deg,var(--hatch) 0 5px,transparent 5px 10px)}
+.bnd.no::before{display:none}
+.b3{position:absolute;left:5px;right:2px;display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:3px 5px;border-radius:6px;overflow:hidden;font-size:12px;line-height:14px;text-align:left;color:var(--label);background:color-mix(in srgb,var(--oc) 17%,var(--cell));box-shadow:inset 3px 0 0 var(--oc);transition:opacity .2s}
+.b3.piso{--oc:var(--acc-solid)}
+.b3.ext{--oc:var(--teal)}
+.b3.prop{background:color-mix(in srgb,var(--oc) 6%,var(--cell));background-image:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--oc) 14%,transparent) 6px 8px);box-shadow:inset 3px 0 0 var(--oc),inset 0 0 0 1px color-mix(in srgb,var(--oc) 55%,transparent)}
+.b3.prop .n{font-style:italic}
+.b3 .n{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b3 .t{font-size:11px;color:var(--label2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.b3.oc{background:repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 8px),var(--fill4);box-shadow:inset 0 0 0 1px var(--dash);cursor:default}
+.b3.thin{left:3px;right:1px;padding:0;border-radius:3px}
+.b3.sel{outline:2.5px solid var(--label);outline-offset:1px;z-index:2}
+.b3 .fl{position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:9px;background:var(--red)}
+.b3 .fl.o{background:var(--orange)}
+.b3.thin .fl{right:50%;margin-right:-3px;top:2px;width:5px;height:5px}
+.sug3{position:absolute;left:4px;right:2px;border-radius:7px;background:color-mix(in srgb,var(--green) 14%,transparent);box-shadow:inset 0 0 0 1.5px var(--green);z-index:1;animation:fade .3s}
+.sug3.thin{left:2px;right:1px;border-radius:3px}
+.ph{position:absolute;left:3px;right:1px;border-radius:6px;background:color-mix(in srgb,var(--acc-solid) 24%,transparent);box-shadow:inset 0 0 0 2px var(--acc-solid);pointer-events:none;z-index:4}
+.ph span{position:absolute;left:calc(100% + 4px);top:0;padding:2px 7px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;background:var(--acc-solid);color:#fff;box-shadow:0 4px 12px -4px var(--sh-2);font-variant-numeric:tabular-nums}
+.ph.bad{background:color-mix(in srgb,var(--red) 26%,transparent);box-shadow:inset 0 0 0 2px var(--red)}
+.ph.bad span{background:var(--red-text);color:var(--cell)}
+.ph.izq span{left:auto;right:calc(100% + 4px)}
+.sum3{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.sum3 button,.sum3 span{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 11px;border-radius:999px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);font-size:13px;color:var(--label2);white-space:nowrap}
+.sum3 b{color:var(--label);font-variant-numeric:tabular-nums}
+.sum3 .r b{color:var(--red-text)}
+/* Inspector */
+.insp{position:sticky;top:calc(var(--mbh,0px) + 12px);max-height:calc(100vh - var(--mbh,0px) - 24px);overflow:auto;overscroll-behavior:contain;background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);padding:4px 4px 6px;min-width:0}
+.insp-h{display:flex;align-items:flex-start;gap:10px;padding:12px 8px 6px 12px}
+.insp-h>div{flex:1;min-width:0}
+.insp-h h3{margin:0;font-size:19px;line-height:1.2;letter-spacing:-.022em}
+.insp-h small{display:block;font-size:13px;color:var(--label2);margin-top:2px}
+.insp-b{padding:0 6px}
+.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 4px}
+.kp div{background:var(--fill4);border-radius:12px;padding:9px 11px}
+.kp b{display:flex;align-items:center;gap:6px;font-size:24px;line-height:28px;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.kp span{font-size:12.5px;color:var(--label2)}
+.hzl{display:flex;flex-direction:column;gap:6px}
+.hzl button{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:6px 12px;border-radius:12px;background:var(--fill4);font-size:14px;text-align:left}
+.hzl button:hover{box-shadow:inset 0 0 0 2px var(--acc-solid)}
+.hzl button span{flex:1;min-width:0}
+.hzl button small{display:block;font-size:12px;color:var(--label2)}
+@media (max-width:1179px){
+  .d3{grid-template-columns:minmax(0,250px) minmax(0,1fr)}
+  .insp{position:fixed;z-index:80;top:auto;bottom:0;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));max-height:58vh;margin:0 auto;max-width:560px;border-radius:22px 22px 0 0;box-shadow:0 0 0 .5px var(--glass-edge),0 -12px 40px -12px var(--sh-3);padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));animation:insup .34s cubic-bezier(.22,1,.36,1)}
+  .insp.vac{display:none}
+}
+@keyframes insup{from{transform:translateY(100%)}}
+@media (min-width:1180px){.sum3{display:none}}
+@media (max-width:760px){.d3{display:block}.tg-row{grid-template-columns:34px var(--cols)}.tline{left:34px}.tg-ax span{right:3px;font-size:10px}.tg-h{font-size:12px}.tg-h small{font-size:10.5px}.mes.lite .md{min-height:58px}}
+@media (max-width:420px){.tg-h .hs{display:none}}
+@media (max-width:760px){button.tg-h{flex-direction:column;gap:0;font-size:11px;line-height:13px;padding:3px 0}button.tg-h small{display:none}}
+
+/* ───── Arrastrar: destinos que se iluminan y se apagan ───── */
+body.dragging [data-cel]:not([data-past]),body.dragging [data-tg]:not([data-past]),body.dragging .md[data-mday]:not([data-past]){background-color:color-mix(in srgb,var(--acc-solid) 6%,transparent)}
+body.dragging [data-past],body.dragging .tb-c.no,body.dragging .wk-x:not([data-cel]),body.dragging .md.fes,body.dragging .md.otro{opacity:.35}
+body.dragging .ptabs [data-pt="t"]{box-shadow:inset 0 0 0 2px var(--acc-solid)}
+.drop{box-shadow:inset 0 0 0 2px var(--acc-solid)!important}
+.tg-c.drop{background-color:color-mix(in srgb,var(--acc-solid) 10%,transparent)!important;box-shadow:inset 0 0 0 1.5px var(--acc-solid)!important}
+.nodrop{box-shadow:inset 0 0 0 2px var(--red)!important;background-color:color-mix(in srgb,var(--red) 9%,transparent)!important}
+.ghost.gpill{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--cell);font-size:14px;font-weight:650;white-space:nowrap;width:auto!important}
+.ghost.gpill i{width:10px;height:10px;border-radius:9px;background:var(--d,var(--acc-solid))}
+.ghost.tenue{opacity:.45}
+.qr[data-qdrag],.q2,.q3{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
 
 <div class="mbar wrapx"><div class="in mrow" id="mbar"></div></div>
 <main class="wrapx"><div class="in" id="app"></div></main>
 <div id="capa"></div>
+<div id="pop"></div>
 <script>
 {
 "use strict";
@@ -1247,7 +1484,7 @@ const ROL={
 };
 /* Vigencias del protocolo de consulta externa (editables por el jefe). Piso: laboratorios 30 días, no cambia aquí */
 const CFG={vpo:6,vpa:3,lab:3,prol:100,espera:20};
-const PROT=[['lab','Laboratorios','lab'],['ecg','Electrocardiograma',''],['tele','Telerradiografía de tórax',''],['rx','Radiografía de la lesión',''],['vpo','Valoración preoperatoria (apto)','vpo'],['vpa','Valoración preanestésica (apto)','vpa']];
+const PROT=[['lab','Laboratorios','lab'],['vpo','Valoración preoperatoria (apto)','vpo'],['vpa','Valoración preanestésica (apto)','vpa']];
 const PCORTO={lab:'laboratorios',vpo:'VPO',vpa:'VPA'};
 const TIPOS=['O+','O−','A+','A−','B+','B−','AB+','AB−'];
 const rhNeg=t=>/−$/.test(t||'');
@@ -1345,7 +1582,7 @@ const QP=[
  {id:'p9',pac:'Andrés Tec Chi',ed:52,cama:317,dias:3,dx:'Fractura de pelvis',cdx:'S32.8',op:'Fijación de anillo pélvico',cop:'79.39',du:180,cir:CIRS[1],mat:'Placas de pelvis',me:'sin',sp:3,st:'A+',
    blk:{t:'Grave',m:'Está marcado como grave desde el 9 de diciembre. Un paciente grave solo entra por urgencia.',falta:['Paciente marcado como grave']}}
 ].map(p=>Object.assign({},P0,p,{org:'piso',nss:nssDe(p.cama*13)}));
-const pr=(lab,vpo,vpa,e,arch)=>({lab,ecg:e||lab,tele:e||lab,rx:e||lab,vpo,vpa,arch:arch||0});
+const pr=(lab,vpo,vpa,e,arch)=>({lab,vpo,vpa,arch:arch||0});
 const QE=[
  {id:'e1',pac:'Joaquín Tzec Dzul',ed:38,dx:'Fractura de olécranon derecho',cdx:'S52.0',op:'Reducción abierta y banda de tensión',cop:'79.32',du:90,cir:CIRS[3],mat:'Clavos y alambre',me:'sol',inc:{t:'RT',ini:'2026-10-30'},pri:1,ruta:'Ambulatoria',desde:'2026-11-16',manda:'Dra. Karla Yam Góngora',prot:pr('2026-11-10','2026-11-11','2026-11-12','',3)},
  {id:'e2',pac:'Fabián Uitz Herrera',ed:29,dx:'Lesión de menisco medial derecho',cdx:'S83.2',op:'Meniscectomía artroscópica',cop:'80.6',du:60,cir:CIRS[3],mat:'Torre de artroscopia',me:'sol',inc:{t:'RT',ini:'2026-10-08'},pri:0,ruta:'Ambulatoria',desde:'2026-12-01',manda:'Dra. Karla Yam Góngora',prot:pr('2026-11-25','2026-11-26','2026-11-27','',0)},
@@ -1383,6 +1620,12 @@ function vence(p,k){return addM(p.prot[k],CFG[k]);}
 function proxVence(p){if(!p.prot)return null;return ['lab','vpo','vpa'].map(k=>({k,f:vence(p,k)})).sort((a,b)=>a.f<b.f?-1:1)[0];}
 const sugerir=()=>{Q.piso.sort(ordPiso);Q.ext.sort(ordExt);};
 Q.piso=QP.slice();Q.ext=QE.slice();sugerir();
+/* Agregado ficticio: parentesco, sexo, año de nacimiento y régimen (8 caracteres, p. ej. 1M1985OR) */
+const FEM=/a$|^(Guadalupe|Lourdes|Nayeli|Socorro|Lizbeth|Flor|Mercedes|Wendy|Marisol|Leonor|Dolores|Beatriz|Ofelia|Elena|Esther|Isabel|Raquel|Carmen|Sofía|Irma|Mirna|Rosa|Yolanda|Adriana)$/;
+const AGR_RE=/^[0-9][MF][0-9]{4}[A-Z]{2}$/;
+function agrDe(p){const n=p.pac.split(' ')[0];return `${p.ed<18?'3':'1'}${FEM.test(n)&&!/^(Josué|Joaquín|Ángel|Jesús|Isidro)$/.test(n)?'F':'M'}${2026-p.ed}${p.ed>=65&&p.id&&String(p.id).length%2?'PE':'OR'}`;}
+[...OC.filter(c=>c.sv==='ORT'),...Q.piso,...Q.ext,...Q.sus].forEach(x=>{if(!x.agr)x.agr=agrDe(x);});
+const afil=p=>`${p.nss}${p.agr?' · '+p.agr:''}`;
 
 /* ───── Ocupación y huecos ───── */
 const fin=c=>c.a+c.du;
@@ -1436,10 +1679,10 @@ function encimadas(){const out=[];const by={};OC.forEach(c=>{(by[c.f+'|'+c.s]=by
 
 /* ───── Estado ───── */
 const PFV=()=>Object.fromEntries(PROT.map(([k])=>[k,{ok:false,f:'',files:[]}]));
-const formVacio=()=>({nss:'',pac:'',ed:'',dx:'',dxc:'',dxq:'',dxi:0,op:'',opc:'',opq:'',opi:0,mat:false,matq:'',san:false,sp:2,st:'',inc:null,it:'',ini:'',pri:null,ruta:'',prot:PFV()});
-const S={scr:'tab',rol:'jefe',vista:'sem',dia:L0,mes:'2026-12-01',qt:'piso',fInc:'',pt:'t',wkOpen:new Set([L0]),hl:null,hp:null,ur:null,f:formVacio(),fInt:false,fEnv:null};
+const formVacio=()=>({nss:'',agr:'',pac:'',ed:'',dx:'',dxc:'',dxq:'',dxi:0,op:'',opc:'',opq:'',opi:0,mat:false,matq:'',san:false,sp:2,st:'',inc:null,it:'',ini:'',pri:null,ruta:'',prot:PFV()});
+const S={scr:'tab',rol:'jefe',vista:'sem',dia:L0,mes:'2026-12-01',qt:'piso',fInc:'',pt:'t',wkOpen:new Set([L0]),dis:2,sel:null,hl:null,hp:null,ur:null,f:formVacio(),fInt:false,fEnv:null};
 const R=()=>ROL[S.rol];
-window.maqueta={encimadas,S,get OC(){return OC;},Q,tramos,stats};
+window.maqueta={encimadas,S,get OC(){return OC;},Q,tramos,stats,huecos:(...a)=>huecos(...a),primerLibre:(...a)=>primerLibre(...a),quien:id=>quien(id)};
 
 /* ───── Piezas ───── */
 const ME={conf:'Confirmado',sol:'Solicitado',sin:'Sin pedir',no:'No hay'};
@@ -1480,7 +1723,7 @@ function rowQ(p,blk){
   if(blk){if(R().urg)ac=`<button class="btn plain sm" data-urg="${p.id}">${I('rayo','s13')}Programar sin protocolo / de urgencia</button>`;}
   else if(jefe&&(!sus||p.sus.ok))ac=`<button class="btn tint sm" data-prog="${p.id}">${I('cal','s13')}${sus?'Reprogramar':'Programar'}</button>`;
   else if(jefe&&sus)ac=`<span class="sm">Se reprograma cuando tenga lo que falta.</span>`;
-  return `<div class="qr ${blk?'blk':''} ${S.hl===p.id?'hl':''}" data-qid="${p.id}" ${jefe&&!blk&&(!sus||p.sus.ok)&&!tel()?'data-qdrag="1"':''}>${asa}<div class="qb">
+  return `<div class="qr ${blk?'blk':''} ${S.hl===p.id?'hl':''}" data-qid="${p.id}" ${jefe&&!blk&&(!sus||p.sus.ok)?'data-qdrag="1"':''}>${asa}<div class="qb">
    <div class="l1"><span class="nm">${esc(p.pac)}</span><span class="ed">${p.ed} años</span></div>
    <div class="ch">${ch}</div><div class="op">${esc(p.op)} <span class="cie">${esc(p.cop)}</span> · ${durC(p.du)}</div>${sm}
    ${av?`<div class="avs">${av}</div>`:''}${ac?`<div class="ac">${ac}</div>`:''}</div></div>`;
@@ -1495,7 +1738,7 @@ function colaHTML(){
   const ord=S.qt==='piso'?'cadera con reloj, mayor estancia, niños y adultos mayores':S.qt==='ext'?'riesgo de trabajo y prolongados, enfermedad general, sin incapacidad':'';
   if(ord)h+=`<div class="qnote">${I('lista','s13')}<span>Orden sugerido: ${ord}.${R().prog?' Reacomoda con el asa.':''}</span>${R().prog?'<button class="btn plain" data-sug="1">Volver al sugerido</button>':''}</div>`;
   else h+=`<div class="qnote">${I('info','s13')}<span>Se reprograman sin volver a capturar; cada una dice qué falta.</span></div>`;
-  if(R().prog&&!tel())h+=`<div class="qnote" style="margin-top:4px">${I('mover','s13')}<span>Arrastra un renglón al tablero o a un día del mes, o toca «Programar».</span></div>`;
+  if(R().prog)h+=`<div class="qnote" style="margin-top:4px">${I('mover','s13')}<span>${tel()?'Mantén el dedo en un renglón y arrástralo al tablero, o toca «Programar».':'Arrastra un renglón al tablero o a un día del mes, o toca «Programar».'}</span></div>`;
   h+='</div><div class="qsc">';
   if(S.qt==='piso'){h+=`<div data-ql="piso">${elig.map(p=>rowQ(p,false)).join('')||'<div class="qempty">Nadie listo para programar.</div>'}</div>`;
     if(blq.length)h+=`<div class="qsec">${I('candado','s13')}No se pueden programar todavía <small>· ${blq.length}</small></div>${blq.map(p=>rowQ(p,true)).join('')}`;}
@@ -1508,7 +1751,7 @@ function colaHTML(){
 function estChip(c){const e=estado(c);
   return e==='prop'?`<span class="chip line" title="${esc(estTxt(c))}">${esc(estTxt(c,1))}</span>`:e==='solc'?'<span class="chip blue">Solicitud de cambio</span>':e==='real'?'<span class="chip">Realizada</span>':e==='prog'?'<span class="chip">Programada</span>':`<span class="chip green">${e==='hosp'?'Programada':'Autorizada'}</span>`;}
 function marcas(c){return estChip(c)+(c.cg?`<span class="chip orange" title="De ${esc(c.cg.de)} a ${esc(c.cg.a)}">${I('lapiz')}Cambió en la colegiada</span>`:'')+matChip(c,1)+sanChip(c)+(c.sinp?'<span class="chip red">Sin protocolo completo</span>':'');}
-const puedeMover=c=>R().prog&&c.f>=MAN&&!tel();
+const puedeMover=c=>R().prog&&c.f>=MAN;
 function card(c){const e=estado(c);
   return `<button class="cc ${e==='prop'||e==='solc'?'prop':''} ${c.nuevo?'nuevo':''}" style="${scv('ORT')}" data-cir="${c.id}" ${puedeMover(c)?'data-cdrag="1"':''} aria-label="${esc(c.pac)}, ${hm(c.a)}, ${esc(estTxt(c))}">
    <div class="h">${hm(c.a)} · ${durC(c.du)}</div><div class="n">${esc(c.pac)}</div>
@@ -1522,16 +1765,16 @@ function libreBtn(k,s,t,a,b){const ok=R().prog&&k>=MAN;
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function semTitulo(k){const a=lunes(k),b=add(a,6),da=DT(a),db=DT(b);
   return da.getMonth()===db.getMonth()?`Semana del ${da.getDate()} al ${db.getDate()} de ${MESES[db.getMonth()]}`:`Semana del ${fD(a)} al ${fD(b)}`;}
-function calBar(){const v=S.vista;let t,pv,nx;
+function calBar(lite){const v=S.vista;let t,pv,nx;
   if(v==='dia'){t=cap(fL(S.dia));pv=S.dia>INI;nx=S.dia<FINR;}
   else if(v==='sem'){t=semTitulo(S.dia);pv=lunes(S.dia)>INI;nx=add(lunes(S.dia),7)<=FINR;}
   else{const d=DT(S.mes);t=`${cap(MESES[d.getMonth()])} ${d.getFullYear()}`;pv=S.mes>INI;nx=S.mes<'2027-01-01';}
   const lb={dia:['Día anterior','Día siguiente'],sem:['Semana anterior','Semana siguiente'],mes:['Mes anterior','Mes siguiente']}[v];
-  return `<div class="calb"><div class="calnav"><button class="cnb" data-cal="-1" ${pv?'':'disabled'} aria-label="${lb[0]}">${I('cl')}</button><button class="cnb" data-cal="1" ${nx?'':'disabled'} aria-label="${lb[1]}">${I('cr')}</button><h2>${t}</h2></div>
-  <div class="calseg" role="group" aria-label="Vista del calendario"><button aria-pressed="${v==='dia'}" data-calv="dia">Día</button><button aria-pressed="${v==='sem'}" data-calv="sem">${I('cal','s15')}Semana</button><button aria-pressed="${v==='mes'}" data-calv="mes">Mes</button></div></div>
-  <div class="calx"><button class="btn plain" data-hoy="1">Ir a la semana que se programa</button><span>Solo las salas donde Ortopedia tiene tiempo; lo de otros servicios sale como «Ocupado».</span><button class="btn plain sp" data-colmode="1">${I('col','s15')}Ver en modo colegiado</button></div>`;}
-function diasSemana(){const a=lunes(S.dia);return `<div class="days" role="group" aria-label="Día">${[0,1,2,3,4,5,6].map(i=>{const k=add(a,i),st=stats(k);
-  return `<button aria-pressed="${S.dia===k}" data-day="${k}" ${k<INI||k>FINR?'disabled':''}>${cap(DSC[dow(k)])}<b>${DT(k).getDate()}</b><small>${FEST[k]?'Festivo':st.n?st.n+' cir.':'—'}</small></button>`;}).join('')}</div>`;}
+  return `<div class="calb"><div class="calnav"><button class="cnb" data-cal="-1" ${pv?'':'disabled'} aria-label="${lb[0]}">${I('cl')}</button><button class="cnb" data-cal="1" ${nx?'':'disabled'} aria-label="${lb[1]}">${I('cr')}</button><h2>${t}</h2>${lite?'<button class="ib sm" data-ayuda="1" aria-label="Ayuda y colores" title="Ayuda y colores">?</button>':''}</div>
+  <div class="calseg" role="group" aria-label="Vista del calendario"><button aria-pressed="${v==='dia'}" data-calv="dia">Día</button><button aria-pressed="${v==='sem'}" data-calv="sem">${I('cal','s15')}Semana</button>${tel()?'':`<button aria-pressed="${v==='mes'}" data-calv="mes">Mes</button>`}</div></div>
+  ${lite?'':`<div class="calx"><button class="btn plain" data-hoy="1">Ir a la semana que se programa</button><span>Solo las salas donde Ortopedia tiene tiempo; lo de otros servicios sale como «Ocupado».</span><button class="btn plain sp" data-colmode="1">${I('col','s15')}Ver en modo colegiado</button></div>`}`;}
+function diasSemana(lite){const a=lunes(S.dia);return `<div class="days" role="group" aria-label="Día">${[0,1,2,3,4,5,6].map(i=>{const k=add(a,i),st=stats(k);
+  return `<button aria-pressed="${S.dia===k}" data-day="${k}" ${k<INI||k>FINR?'disabled':''}>${cap(DSC[dow(k)])}<b>${DT(k).getDate()}</b><small>${lite?(FEST[k]?'—':st.n||'·'):FEST[k]?'Festivo':st.n?st.n+' cir.':'—'}</small></button>`;}).join('')}</div>`;}
 function tabDia(k){
   const T=tramos(k);
   if(!T.length)return `<div class="vacio">${I('cal')}<b>${FEST[k]}: sin quirófano</b><span>Ese día no se programa. Las urgencias van por el modo colegiado.</span></div>`;
@@ -1544,59 +1787,64 @@ function tabDia(k){
       if(!tr){g+=`<div class="tb-c no" style="grid-row:${t+2};grid-column:${i+2}"><div class="own"><span>Sin tiempo de Ortopedia</span><span class="tt">${TUR[t].n}</span></div></div>`;return;}
       const L=OC.filter(c=>c.f===k&&c.s===s&&turnoDe(c.a)===t);
       const it=L.map(c=>({a:c.a,h:c.sv==='ORT'?card(c):ocp(c)})).concat(huecos(k,s,t,30).map(([a,b])=>({a,h:libreBtn(k,s,t,a,b)}))).sort((x,y)=>x.a-y.a);
-      g+=`<div class="tb-c" style="grid-row:${t+2};grid-column:${i+2}" data-cel="${k},${s},${t}"><div class="own"><span class="dotc" style="background:${ownCol(tr)}"></span><span>${tr.o==='ORT'?'Propia':tr.o==='disp'?'Disponible · CG':'Colegiada'}</span><span class="tt">${TUR[t].n} · ${TUR[t].r}</span></div>${it.map(x=>x.h).join('')}</div>`;});
+      g+=`<div class="tb-c" style="grid-row:${t+2};grid-column:${i+2}" data-cel="${k},${s},${t}" ${k<MAN?'data-past="1"':''}><div class="own"><span class="dotc" style="background:${ownCol(tr)}"></span><span>${tr.o==='ORT'?'Propia':tr.o==='disp'?'Disponible · CG':'Colegiada'}</span><span class="tt">${TUR[t].n} · ${TUR[t].r}</span></div>${it.map(x=>x.h).join('')}</div>`;});
     g+='</section>';});
   return g+'</div>';}
-function chipW(c){const e=estado(c);
+function chipW(c,lite){const e=estado(c);
+  if(c.sv!=='ORT'&&lite)return `<button class="wc oc" data-oc="${c.id}" title="Ocupado · ${esc(SV[c.sv][0])} · ${hm(c.a)}–${hm(fin(c))}" aria-label="Ocupado por ${esc(SV[c.sv][0])}"><span class="ab" style="${scv(c.sv)}">${c.sv}</span></button>`;
   if(c.sv!=='ORT')return `<button class="wc oc" data-oc="${c.id}" title="Ocupado · ${c.sv} ${hm(c.a)}–${hm(fin(c))}"><span class="t">${hm(c.a)}</span><span class="ab" style="${scv(c.sv)}">${c.sv}</span><span class="p">Ocupado</span></button>`;
   const ic=(c.org==='piso'?I('cama'):'')+(c.cg?I('lapiz'):'')+(c.mat&&c.me!=='conf'?`<span style="color:var(--red-text)">${I('caja')}</span>`:'');
-  return `<button class="wc ${e==='prop'||e==='solc'?'prop':''}" style="${scv('ORT')}" data-cir="${c.id}" ${puedeMover(c)?'data-cdrag="1"':''} title="${hm(c.a)}–${hm(fin(c))} · ${esc(c.pac)} · ${esc(c.op)} · ${esc(estTxt(c))}"><span class="t">${hm(c.a)}</span><span></span><span class="p">${esc(apell(c.pac))}</span><span class="k">${sanMini(c)}${ic}</span></button>`;}
-function libreW(k,s,t){const H=huecos(k,s,t,30);if(!H.length)return '';const m=H.reduce((n,[a,b])=>n+b-a,0);
+  return `<button class="wc ${e==='prop'||e==='solc'?'prop':''}" style="${scv('ORT')}" data-cir="${c.id}" ${puedeMover(c)?'data-cdrag="1"':''} title="${hm(c.a)}–${hm(fin(c))} · ${esc(c.pac)} · ${esc(c.op)} · ${esc(estTxt(c))}"><span class="t">${hm(c.a)}</span><span></span><span class="p">${esc(apell(c.pac))}</span><span class="k">${lite?icos(c,1):sanMini(c)+ic}</span></button>`;}
+function libreW(k,s,t,lite){const H=huecos(k,s,t,30);if(!H.length)return '';const m=H.reduce((n,[a,b])=>n+b-a,0);
   const tit=`Libre: ${H.map(([a,b])=>hm(a)+'–'+hm(b)).join(', ')}`;
-  return R().prog&&k>=MAN?`<button class="wl" data-hueco="${k},${s},${t},${H[0][0]}" title="${tit}">${I('mas','s13')}Libre ${durC(m)}</button>`:`<div class="wl ro" title="${tit}">Libre ${durC(m)}</div>`;}
-function semana(){
+  return R().prog&&k>=MAN?`<button class="wl" data-hueco="${k},${s},${t},${H[0][0]}" title="${tit}" aria-label="${tit}">${I('mas','s13')}${lite?'':'Libre '}${durC(m)}</button>`:`<div class="wl ro" title="${tit}">${lite?'':'Libre '}${durC(m)}</div>`;}
+function semana(lite){
   const a=lunes(S.dia),ks=[0,1,2,3,4,5,6].map(i=>add(a,i));
-  let g=`<div class="wkw" data-wkw="1"><div class="wk srv"><div class="wk-cn" style="grid-row:1">Sala · turno</div>`;
+  let g=`<div class="wkw" data-wkw="1"><div class="wk srv ${lite?'lite':''}"><div class="wk-cn" style="grid-row:1">Sala · turno</div>`;
   ks.forEach((k,d)=>{const st=stats(k);
-    g+=`<button class="wk-hd ${d>=5?'we':''} ${k<HOY?'pas':''} ${FEST[k]?'fes':''}" style="grid-row:1;grid-column:${d+3}" data-vdia="${k}" aria-label="${fL(k)}: ${st.n} cirugías. Ver el día"><b>${cap(DSC[dow(k)])} ${DT(k).getDate()}</b><small>${FEST[k]?FEST[k]:st.n?st.n+' cir.':d>=5?'Sala 5':'Sin cirugías'}</small>${!FEST[k]&&st.tot&&d<5?`<span class="lt">Libre ${durC(st.lib)}</span>`:''}</button>`;});
+    g+=`<button class="wk-hd ${d>=5?'we':''} ${k<HOY?'pas':''} ${FEST[k]?'fes':''}" style="grid-row:1;grid-column:${d+3}" data-vdia="${k}" aria-label="${fL(k)}: ${st.n} cirugías. Ver el día"><b>${cap(DSC[dow(k)])} ${DT(k).getDate()}</b>${lite?`<small>${FEST[k]?'—':st.n||'·'}</small>`:`<small>${FEST[k]?FEST[k]:st.n?st.n+' cir.':d>=5?'Sala 5':'Sin cirugías'}</small>${!FEST[k]&&st.tot&&d<5?`<span class="lt">Libre ${durC(st.lib)}</span>`:''}`}</button>`;});
   let r=2;
   SCOL.forEach(s=>{const ts=TRW.filter(x=>x[0]===s).map(x=>x[1]);
-    g+=`<div class="wk-sl" style="grid-row:${r}/span ${ts.length};grid-column:1"><b>${SALAS[s]}</b><small>${s<2?'Propia':s===2?'CG · col.':'Colegiada'}</small></div>`;
+    g+=`<div class="wk-sl" style="grid-row:${r}/span ${ts.length};grid-column:1"><b>${SALAS[s]}</b>${lite?'':`<small>${s<2?'Propia':s===2?'CG · col.':'Colegiada'}</small>`}</div>`;
     ts.forEach((t,i)=>{g+=`<div class="wk-tl ${i?'':'s0'}" style="grid-row:${r};grid-column:2">${['Mat','Ves'][t]}</div>`;
       ks.forEach((k,d)=>{const tr=tramo(k,s,t),L=OC.filter(c=>c.f===k&&c.s===s&&turnoDe(c.a)===t).sort((x,y)=>x.a-y.a);
         const cls=FEST[k]?'fes':!tr?'no':tr.o==='col'?'col':'';
         const ob=tr&&tr.o==='ORT'?'--ob:var(--c1)':tr&&tr.o==='disp'?'--ob:var(--green)':'';
-        g+=`<div class="wk-x ${cls} ${i?'':'s0'} ${k<HOY?'pas':''}" style="grid-row:${r};grid-column:${d+3};${ob}" ${tr?`data-cel="${k},${s},${t}"`:''} title="${fC(k)} · ${SALAS[s]} · ${TUR[t].n.toLowerCase()}${tr?' · '+ownTxt(tr):FEST[k]?' · '+FEST[k]:' · sin tiempo de Ortopedia'}">${tr?L.map(chipW).join('')+libreW(k,s,t):''}</div>`;});
+        g+=`<div class="wk-x ${cls} ${i?'':'s0'} ${k<HOY?'pas':''}" style="grid-row:${r};grid-column:${d+3};${ob}" ${tr?`data-cel="${k},${s},${t}"`:''} ${k<MAN?'data-past="1"':''} title="${fC(k)} · ${SALAS[s]} · ${TUR[t].n.toLowerCase()}${tr?' · '+ownTxt(tr):FEST[k]?' · '+FEST[k]:' · sin tiempo de Ortopedia'}">${tr?L.map(c=>chipW(c,lite)).join('')+libreW(k,s,t,lite):''}</div>`;});
       r++;});});
+  if(lite)return g+'</div></div>';
   return g+`</div></div><div class="wleg"><span><i style="background:var(--c1)"></i>Sala propia</span><span><i style="background:repeating-linear-gradient(to bottom,var(--label3) 0 3px,transparent 3px 6px)"></i>Colegiada</span><span><i style="background:var(--green)"></i>Hueco disponible de otro servicio</span><span><span class="chip line" style="font-style:italic">Propuesta</span>borde punteado</span><span>${I('cama')}De piso</span><span>${I('lapiz')}Cambió en la colegiada</span><span><span class="sgm neg">2<i>O−</i></span>Sangre</span><span class="wc oc" style="width:auto;display:inline-flex;padding:0 6px">Ocupado</span><span>Otro servicio, sin detalle</span></div>`;}
-function semanaTel(){
+function semanaTel(lite){
   const a=lunes(S.dia);
   return `<div class="wkl">`+[0,1,2,3,4,5,6].map(i=>{const k=add(a,i),st=stats(k),open=S.wkOpen.has(k);let body='';
     if(open){if(FEST[k])body=`<div class="wks"><span class="muted">${FEST[k]}: sin quirófano.</span></div>`;
       SCOL.forEach(s=>{const ts=[0,1].filter(t=>tramo(k,s,t));if(!ts.length)return;
-        body+=`<div class="wks"><div class="wks-h"><b>${SALAS[s]}</b><span>${finde(k)?'Colegiada':salaTxt(s)}</span></div>`+ts.map(t=>{const tr=tramo(k,s,t),L=OC.filter(c=>c.f===k&&c.s===s&&turnoDe(c.a)===t).sort((x,y)=>x.a-y.a);
-          return `<div class="wkr ${tr.o==='col'?'col':''}" style="${tr.o==='ORT'?'--ob:var(--c1)':tr.o==='disp'?'--ob:var(--green)':''}" data-cel="${k},${s},${t}"><span class="tn">${['Mat','Ves'][t]}</span><div class="wkr-b">${L.map(chipW).join('')}${libreW(k,s,t)||(L.length?'':'<div class="wl ro">Lleno</div>')}</div></div>`;}).join('')+'</div>';});
-      body+=`<div class="wkd-f"><button class="btn tint" data-vdia="${k}">Ver el ${DSEM[dow(k)]} con todo el detalle</button></div>`;}
-    return `<section class="wkd"><div class="hdw"><button class="hd" data-wkopen="${k}" aria-expanded="${open}"><span><b>${cap(DSEM[dow(k)])} ${DT(k).getDate()}</b><small>${FEST[k]?FEST[k]+' · sin quirófano':st.n?`${st.n} cirugía${st.n===1?'':'s'} · ${st.np} de piso, ${st.ne} de externa`:'Sin cirugías'}${!FEST[k]&&st.lib?` · libre ${durC(st.lib)}`:''}</small></span>${I('cr','chev')}</button><button class="vdb" data-vdia="${k}" aria-label="Ver el ${fL(k)}">Ver día${I('cr','s13')}</button></div>${open?body:''}</section>`;}).join('')+'</div>';}
-function mes(){
+        body+=`<div class="wks"><div class="wks-h"><b>${SALAS[s]}</b>${lite?'':`<span>${finde(k)?'Colegiada':salaTxt(s)}</span>`}</div>`+ts.map(t=>{const tr=tramo(k,s,t),L=OC.filter(c=>c.f===k&&c.s===s&&turnoDe(c.a)===t).sort((x,y)=>x.a-y.a);
+          return `<div class="wkr ${tr.o==='col'?'col':''}" style="${tr.o==='ORT'?'--ob:var(--c1)':tr.o==='disp'?'--ob:var(--green)':''}" data-cel="${k},${s},${t}" ${k<MAN?'data-past="1"':''}><span class="tn">${['Mat','Ves'][t]}</span><div class="wkr-b">${L.map(c=>chipW(c,lite)).join('')}${libreW(k,s,t,lite)||(L.length?'':'<div class="wl ro">Lleno</div>')}</div></div>`;}).join('')+'</div>';});
+      if(!lite)body+=`<div class="wkd-f"><button class="btn tint" data-vdia="${k}">Ver el ${DSEM[dow(k)]} con todo el detalle</button></div>`;}
+    return `<section class="wkd"><div class="hdw"><button class="hd" data-wkopen="${k}" aria-expanded="${open}"><span><b>${cap(DSEM[dow(k)])} ${DT(k).getDate()}</b>${lite?'':`<small>${FEST[k]?FEST[k]+' · sin quirófano':st.n?`${st.n} cirugía${st.n===1?'':'s'} · ${st.np} de piso, ${st.ne} de externa`:'Sin cirugías'}${!FEST[k]&&st.lib?` · libre ${durC(st.lib)}`:''}</small>`}</span>${lite?`<span class="cn2">${st.np?`<span title="De piso" aria-label="${st.np} de piso"><i class="dp"></i>${st.np}</span>`:''}${st.ne?`<span title="De consulta externa" aria-label="${st.ne} de consulta externa"><i class="de"></i>${st.ne}</span>`:''}</span>`:''}${I('cr','chev')}</button><button class="vdb" data-vdia="${k}" aria-label="Ver el ${fL(k)}">${lite?'Día':'Ver día'}${I('cr','s13')}</button></div>${open?body:''}</section>`;}).join('')+'</div>';}
+function mes(lite){
   const m0=S.mes,mm=DT(m0).getMonth();let k=lunes(m0);
-  let g=`<div class="mes" role="grid" aria-label="Mes">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x=>`<div class="dh">${x}</div>`).join('')}`;
+  let g=`<div class="mes ${lite?'lite':''}" role="grid" aria-label="Mes">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x=>`<div class="dh">${x}</div>`).join('')}`;
   for(let w=0;w<6;w++){if(w>0&&DT(k).getMonth()!==mm)break;
     for(let i=0;i<7;i++,k=add(k,1)){const x=DT(k);
       if(x.getMonth()!==mm){g+=`<div class="md otro"><div class="t"><span class="n">${x.getDate()}</span></div></div>`;continue;}
       const st=stats(k),cls=[k===HOY?'hoy':'',k===S.dia&&S.vista!=='mes'?'sel':'',k<HOY?'pas':'',FEST[k]?'fes':'',finde(k)?'fin':''].join(' ');
       let b='';
-      if(FEST[k])b=`<span class="fz">${FEST[k]} · sin quirófano</span>`;
+      if(lite){const oc=st.tot?Math.round((1-st.lib/st.tot)*100):0;
+        if(!FEST[k])b=`<div class="cnt3">${st.np?`<span title="De piso"><i class="dp"></i>${st.np}</span>`:''}${st.ne?`<span title="De consulta externa"><i class="de"></i>${st.ne}</span>`:''}</div><div class="obar" title="Ocupado ${oc} %"><i style="width:${oc}%"></i></div>`;}
+      else if(FEST[k])b=`<span class="fz">${FEST[k]} · sin quirófano</span>`;
       else{b+=`<div class="cnt">${st.n?`<span title="De piso"><i class="dp"></i>${st.np}<span class="w"> piso</span></span><span title="De consulta externa"><i class="de"></i>${st.ne}<span class="w"> ext.</span></span>`:'<span class="w" style="color:var(--label2);font-weight:500">Sin cirugías</span>'}</div>`;
         if(finde(k))b+=`<span class="lt">Solo Sala 5 · colegiada</span>`;
         b+=`<div class="lbar" title="Libre ${durC(st.lib)} de ${durC(st.tot)}"><i style="width:${st.tot?Math.round(st.lib/st.tot*100):0}%"></i></div><span class="lt">Libre ${durC(st.lib)}</span>`;}
-      const jn=dow(k)===4?`<span class="pc" title="Junta colegiada a las 12:00: ajusta la semana del ${fD(add(k,4))} al ${fD(add(k,10))}">Junta</span>`:'';
-      g+=`<button class="md ${cls}" data-vdia="${k}" data-mday="${k}" aria-label="${fL(k)}: ${FEST[k]||st.n+' cirugías, libre '+durC(st.lib)}${jn?'; junta colegiada':''}"><div class="t"><span class="n">${x.getDate()}</span>${jn}</div>${b}</button>`;}}
+      const jn=dow(k)===4&&lite?'<i class="jd" title="Junta colegiada"></i>':dow(k)===4?`<span class="pc" title="Junta colegiada a las 12:00: ajusta la semana del ${fD(add(k,4))} al ${fD(add(k,10))}">Junta</span>`:'';
+      g+=`<button class="md ${cls}" data-vdia="${k}" data-mday="${k}" ${k<MAN?'data-past="1"':''} aria-label="${fL(k)}: ${FEST[k]||st.n+' cirugías, libre '+durC(st.lib)}${jn?'; junta colegiada':''}"><div class="t"><span class="n">${x.getDate()}</span>${jn}</div>${b}</button>`;}}
+  if(lite)return g+'</div>';
   return g+`</div><div class="mleg"><span><i class="dp"></i>De piso</span><span><i class="de"></i>De consulta externa</span><span><span class="lbar"><i style="width:60%"></i></span>Tiempo libre en las salas del servicio</span><span><span class="pc">Junta</span>Junta colegiada de los jueves (ajusta la semana siguiente)</span><span><span class="hx" style="display:inline-block;width:16px;height:12px;border-radius:3px;background:repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 .5px var(--dash)"></span>Festivo, sin quirófano</span></div>`;}
 function tableroHTML(){
   const v=S.vista;let body;
   if(v==='mes')body=(R().prog&&!tel()?`<div class="cpnote">${I('info','s15')}<span>Suelta un paciente sobre un día y te propongo sus huecos. Toca un día para abrirlo.</span></div>`:`<div class="cpnote">${I('info','s15')}<span>Toca un día para abrirlo.</span></div>`)+mes();
-  else if(v==='sem')body=`<div class="cpnote">${I('info','s15')}<span>${R().prog?(tel()?'Abre un día para ver sus salas. Para programar, usa «Programar» en la cola.':'Toca un día para verlo completo. Suelta un paciente en una sala y turno, o toca «Libre» para elegir a quién.'):'Toca un día para verlo completo; toca una cirugía para ver todo.'}</span></div>`+(tel()?semanaTel():semana());
+  else if(v==='sem')body=`<div class="cpnote">${I('info','s15')}<span>${R().prog?(tel()?'Abre un día para ver sus salas. Mantén el dedo en un paciente de la cola y suéltalo en un día, o usa «Programar».':'Toca un día para verlo completo. Suelta un paciente en una sala y turno, o toca «Libre» para elegir a quién.'):'Toca un día para verlo completo; toca una cirugía para ver todo.'}</span></div>`+(tel()?semanaTel():semana());
   else body=diasSemana()+`<div class="cpnote">${I('info','s15')}<span>${R().prog?'Suelta un paciente en una sala o toca «Libre». Para mover una cirugía, arrástrala o tócala y elige «Mover».':'Toca una cirugía para ver todo.'}</span></div>`+tabDia(S.dia);
   return calBar()+body;}
 
@@ -1606,11 +1854,14 @@ function bar(){const th=document.documentElement.dataset.theme||'';
   document.getElementById('mbar').innerHTML=`<div class="mt"><b>Quirófano · Mi servicio</b><span class="fict">Maqueta · datos ficticios</span></div>
   <div class="mg"><span class="lbl-m hide-s">Pantalla</span><div class="seg" role="group" aria-label="Pantalla">${SCR.map(([k,n])=>`<button aria-pressed="${S.scr===k}" data-scr="${k}">${n}</button>`).join('')}</div></div>
   <div class="mg"><span class="lbl-m">Ver como</span><div class="seg" role="group" aria-label="Ver como">${Object.entries(ROL).map(([k,r])=>`<button aria-pressed="${S.rol===k}" data-rol="${k}">${r.t}</button>`).join('')}</div></div>
-  <div class="mg"><span class="lbl-m">Tema</span><div class="seg" role="group" aria-label="Tema">${[['','Sistema'],['light','Claro'],['dark','Oscuro']].map(([k,n])=>`<button aria-pressed="${th===k}" data-th="${k}">${n}</button>`).join('')}</div></div>`;}
+  <div class="mg"><span class="lbl-m">Tema</span><div class="seg" role="group" aria-label="Tema">${[['','Sistema'],['light','Claro'],['dark','Oscuro']].map(([k,n])=>`<button aria-pressed="${th===k}" data-th="${k}">${n}</button>`).join('')}</div></div>`+
+  (S.scr==='tab'?`<div class="drow"><div class="dseg" role="group" aria-label="Diseño del tablero">${DIS.map(([n,t,x])=>`<button aria-pressed="${S.dis===n}" data-dis="${n}" ${x?'aria-label="Diseño 1, el actual"':''}>${t}${x?`<span class="dw">&nbsp;${x}</span>`:''}</button>`).join('')}</div><p class="dtx">${DIS[S.dis-1][3]}</p></div>`:'');}
 function head(h1,sub,extra=''){const r=R(),ini=r.n.replace(/^Dra?\.\s/,'').split(' ').slice(0,2).map(x=>x[0]).join('');
   return `<div class="vh"><div><h1>${h1}</h1><p>${sub}</p></div><div class="hdacts">${extra}<div class="who"><span class="ava" style="background:var(--c1);color:var(--on-sc)">${ini}</span><div><b>${esc(r.n)}</b>${esc(r.cg)} · entra con ${r.acc}</div></div></div></div>`;}
 function permTxt(){return S.rol==='jefe'?'Tú das las fechas: solo la jefatura y su suplente programan, mueven y desprograman.':S.rol==='base'?'Ves el tablero, mandas pacientes de consulta externa a la cola y puedes meter una urgencia. Las fechas las da la jefatura.':'Ves el tablero y abres la hoja del día; no programas ni mandas solicitudes.';}
 function vTablero(){
+  if(S.dis===2)return vTablero2();
+  if(S.dis===3)return vTablero3();
   const r=R();let x='';
   if(r.sol&&S.rol!=='jefe')x+=`<button class="btn solid" data-scr="sol">${I('mas','s15')}Nueva solicitud</button>`;
   if(S.rol==='base')x+=`<button class="btn red" data-urgsel="1">${I('rayo','s15')}Urgencia</button>`;
@@ -1621,7 +1872,7 @@ function vTablero(){
   return h+`<div class="ms"><aside class="qcol" aria-label="Por programar">${colaHTML()}</aside><section style="min-width:0">${tableroHTML()}</section></div>`;}
 
 /* ───── Hojas (modales) ───── */
-function modal(title,body,foot,keep,wide){
+function modal(title,body,foot,keep,wide){closePop();
   const sb=document.querySelector('#capa .modal .sh-b'),st=sb?sb.scrollTop:0;
   document.getElementById('capa').innerHTML=`<div class="velo" data-close="1"></div><div class="modal ${keep?'noanim':''} ${wide?'wide':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh-h"><button class="btn plain" data-close="1" style="justify-self:start">Cerrar</button><h2>${esc(title)}</h2><span></span></div><div class="sh-b">${body}</div>${foot?`<div class="ft">${foot}</div>`:''}</div>`;
   if(keep){const b=document.querySelector('#capa .modal .sh-b');if(b)b.scrollTop=st;}}
@@ -1642,7 +1893,7 @@ function tlHTML(f,s,sel){
     h+=c.sv==='ORT'?`<div class="bk" style="${scv('ORT')};left:${X(c.a)};width:${W(c.a,fin(c))}" title="${hm(c.a)} ${esc(c.pac)}">${hm(c.a)} ${esc(apell(c.pac))}</div>`:`<div class="bk ot" style="left:${X(c.a)};width:${W(c.a,fin(c))}" title="Ocupado · ${c.sv} ${hm(c.a)}–${hm(fin(c))}">${c.sv}</div>`;});
   if(sel){const bad=!!revisar(f,s,sel.a,sel.du,sel.ex).block;h+=`<div class="bk nw ${bad?'bad':''}" style="left:${X(sel.a)};width:${W(sel.a,sel.a+sel.du)}">${bad?'Se encima':'Aquí'} ${hm(sel.a)}</div>`;}
   return h+`</div><div class="tl-ax"><span>08:00</span><span>11:00</span><span>14:00</span><span>17:00</span><span>20:30</span></div>`;}
-function resumenPac(p){return `<div class="gf" style="margin:6px 4px 8px"><b style="color:var(--label)">${esc(p.pac)}</b> · ${p.ed} años · ${p.org==='piso'?'piso, cama '+p.cama:'consulta externa'} · ${esc(p.op)} · ${dur(p.du)}${p.ex?`. Ahora: ${fC(p.f)}, ${SALAS[p.s]}, ${hm(p.a)}.`:''}</div>`;}
+function resumenPac(p){return `<div class="gf" style="margin:6px 4px 8px"><b style="color:var(--label)">${esc(p.pac)}</b> · ${p.ed} años · NSS ${afil(p)} · ${p.org==='piso'?'piso, cama '+p.cama:'consulta externa'} · ${esc(p.op)} · ${dur(p.du)}${p.ex?`. Ahora: ${fC(p.f)}, ${SALAS[p.s]}, ${hm(p.a)}.`:''}</div>`;}
 /* Los primeros huecos donde cabe (o los de un día del mes) */
 function abrirHuecos(pid,solo){const p=pac(pid);if(!p)return;
   const L=proponer(p,solo?6:5,MAN,solo);
@@ -1692,7 +1943,7 @@ function programar(){const H=S.hp,{bl,p}=chequeo();if(bl)return;
   const tr=tramo(H.f,H.s,turnoDe(H.a));let c;
   const dat={f:H.f,s:H.s,a:H.a,du:H.du,cir:H.cir,mat:H.mat,me:H.mat?H.me:'',sp:H.san?H.sp:0,st:H.san?(H.st||'ST'):'',nuevo:1};
   if(H.ex){c=byId(H.ex);Object.assign(c,dat);c.cg=null;}
-  else{c=Object.assign({id:nid++,sv:'ORT',pac:p.pac,ed:p.ed,nss:p.nss,dx:p.dx,cdx:p.cdx,op:p.op,cop:p.cop,org:p.org,cama:p.cama||0,dias:p.dias||0,manda:p.manda||'',sinp:p.sinp||null,src:p},dat);OC.push(c);
+  else{c=Object.assign({id:nid++,sv:'ORT',pac:p.pac,ed:p.ed,nss:p.nss,agr:p.agr,dx:p.dx,cdx:p.cdx,op:p.op,cop:p.cop,org:p.org,cama:p.cama||0,dias:p.dias||0,manda:p.manda||'',sinp:p.sinp||null,src:p},dat);OC.push(c);
     ['piso','ext','sus'].forEach(k=>{Q[k]=Q[k].filter(x=>x.id!==p.id);});}
   c.solc=tr.o!=='ORT'&&c.org!=='piso'&&cerrada(c.f)?1:0;
   S.dia=c.f;S.hp=null;closeM();render();listo(c,!!H.ex);
@@ -1701,14 +1952,14 @@ function listo(c,mov){const e=estado(c);
   modal(mov?'Cirugía movida':'Listo',`<div class="res ${e==='prop'||e==='solc'?'prop':'ok'}" style="margin-top:8px">${I('check')}<div><b>${esc(c.pac)} · ${esc(estTxt(c))}</b><small>${esc(cap(nombreCir(c)))} · ${SALAS[c.s]} · ${hm(c.a)} a ${hm(fin(c))}.${e==='prop'?' Al cerrar la junta queda autorizada; si el moderador la mueve, aquí verás «Cambió en la colegiada».':''}${c.org==='ext'?' El médico que la mandó ya la ve en «Mis solicitudes».':' En la ficha del paciente ya dice «Programado».'}</small></div></div>
   <div class="gt">Para imprimir</div><div class="grp"><button class="set tap" data-paq="${c.id}"><span class="k">Imprimir paquete<small>Hoja quirúrgica, consentimiento${c.mat?', vale de material':''}${c.sp?', hemoderivados':''}</small></span>${I('cr','chev')}</button><button class="set tap" data-hdia="${c.f}"><span class="k">Hoja del día<small>${esc(cap(fL(c.f)))} · todas las cirugías del servicio, en PDF</small></span>${I('cr','chev')}</button></div>`,
   `<button class="btn solid big" data-close="1">Listo</button>`);}
-function paquete(id){const c=byId(id);const hj=[['Hoja quirúrgica',`<p><b>${esc(c.pac)}</b> · ${c.ed} años · NSS ${c.nss}</p><p>${esc(c.dx)} (${c.cdx})</p><p>${esc(c.op)} (${c.cop})</p><p>${esc(cap(nombreCir(c)))} · ${SALAS[c.s]}</p><p>Cirujano: ${esc(c.cir)}</p>`],
+function paquete(id){const c=byId(id);const hj=[['Hoja quirúrgica',`<p><b>${esc(c.pac)}</b> · ${c.ed} años · NSS ${afil(c)}</p><p>${esc(c.dx)} (${c.cdx})</p><p>${esc(c.op)} (${c.cop})</p><p>${esc(cap(nombreCir(c)))} · ${SALAS[c.s]}</p><p>Cirujano: ${esc(c.cir)}</p>`],
   ['Consentimiento informado',`<p>Yo, ${esc(c.pac)}, autorizo que se me realice: ${esc(c.op)}.</p><p>Se me explicaron riesgos y beneficios.</p><div class="ln"></div><p>Firma del paciente</p><div class="ln"></div><p>Firma del médico: ${esc(c.cir)}</p>`]];
-  if(c.mat)hj.push(['Vale de material de osteosíntesis',`<p>${esc(c.mat)}</p><p>Paciente: ${esc(c.pac)} · NSS ${c.nss}</p><p>Para el ${fL(c.f)} · ${SALAS[c.s]} · ${hm(c.a)}</p><p>Estado: ${ME[c.me||'sin'].toLowerCase()}</p><div class="ln"></div><p>Recibe almacén</p>`]);
-  if(c.sp)hj.push(['Solicitud de hemoderivados',`<p>${c.sp} paquete${c.sp===1?'':'s'} globulares · ${c.st==='ST'?'sin tipificar':c.st}</p><p>Paciente: ${esc(c.pac)} · NSS ${c.nss}</p><p>Cirugía: ${fL(c.f)}, ${hm(c.a)}</p><div class="ln"></div><p>Banco de sangre</p>`]);
+  if(c.mat)hj.push(['Vale de material de osteosíntesis',`<p>${esc(c.mat)}</p><p>Paciente: ${esc(c.pac)} · NSS ${afil(c)}</p><p>Para el ${fL(c.f)} · ${SALAS[c.s]} · ${hm(c.a)}</p><p>Estado: ${ME[c.me||'sin'].toLowerCase()}</p><div class="ln"></div><p>Recibe almacén</p>`]);
+  if(c.sp)hj.push(['Solicitud de hemoderivados',`<p>${c.sp} paquete${c.sp===1?'':'s'} globulares · ${c.st==='ST'?'sin tipificar':c.st}</p><p>Paciente: ${esc(c.pac)} · NSS ${afil(c)}</p><p>Cirugía: ${fL(c.f)}, ${hm(c.a)}</p><div class="ln"></div><p>Banco de sangre</p>`]);
   modal('Imprimir paquete',`<div class="gf" style="margin:6px 4px 10px">${hj.length} hojas de ${esc(c.pac)}, listas para un solo PDF.</div><div class="desk"><div class="pk">${hj.map(([t,b])=>`<div class="paper"><h2>${t}</h2><p style="color:#555">${UNIDAD} · Traumatología y Ortopedia</p>${b}</div>`).join('')}</div></div>`,`<button class="btn gray big" data-close="1">Cerrar</button><button class="btn solid big" data-pdf="1">${I('imp','s15')}Generar PDF</button>`,false,true);}
 function hojaDia(k){const L=ort().filter(c=>c.f===k).sort((x,y)=>x.s-y.s||x.a-y.a);
   modal('Hoja del día',`<div class="desk"><div class="paper sm"><div class="hd"><div><h2>Programación de Traumatología y Ortopedia</h2><small>${UNIDAD}</small></div><div><b>${cap(fL(k))} de ${DT(k).getFullYear()}</b><small>Impresa el jueves 10 de diciembre · ${L.length} cirugía${L.length===1?'':'s'}</small></div></div>
-  ${L.length?`<div class="pt"><table><thead><tr><th>Sala</th><th>Hora</th><th>Paciente</th><th>NSS</th><th>Edad</th><th>Diagnóstico</th><th>Operación</th><th>Cirujano</th><th>Material</th><th>Sangre</th><th>Origen</th></tr></thead><tbody>${L.map(c=>`<tr><td class="g">${SALAS[c.s]}</td><td class="g">${hm(c.a)}</td><td>${esc(c.pac)}</td><td>${c.nss}</td><td>${c.ed}</td><td>${esc(c.dx)} <span class="cdg">${c.cdx}</span></td><td>${esc(c.op)} <span class="cdg">${c.cop}</span></td><td>${esc(c.cir)}</td><td>${c.mat?esc(c.mat)+' · '+ME[c.me||'sin'].toLowerCase():'No'}</td><td>${c.sp?c.sp+' · '+(c.st==='ST'?'sin tipificar':c.st):'No'}</td><td>${c.org==='piso'?'Piso, cama '+c.cama:'Consulta externa'}</td></tr>`).join('')}</tbody></table></div>`:'<p>Sin cirugías del servicio ese día.</p>'}
+  ${L.length?`<div class="pt"><table><thead><tr><th>Sala</th><th>Hora</th><th>Paciente</th><th>NSS y agregado</th><th>Edad</th><th>Diagnóstico</th><th>Operación</th><th>Cirujano</th><th>Material</th><th>Sangre</th><th>Origen</th></tr></thead><tbody>${L.map(c=>`<tr><td class="g">${SALAS[c.s]}</td><td class="g">${hm(c.a)}</td><td>${esc(c.pac)}</td><td style="white-space:nowrap">${c.nss}<br>${c.agr||''}</td><td>${c.ed}</td><td>${esc(c.dx)} <span class="cdg">${c.cdx}</span></td><td>${esc(c.op)} <span class="cdg">${c.cop}</span></td><td>${esc(c.cir)}</td><td>${c.mat?esc(c.mat)+' · '+ME[c.me||'sin'].toLowerCase():'No'}</td><td>${c.sp?c.sp+' · '+(c.st==='ST'?'sin tipificar':c.st):'No'}</td><td>${c.org==='piso'?'Piso, cama '+c.cama:'Consulta externa'}</td></tr>`).join('')}</tbody></table></div>`:'<p>Sin cirugías del servicio ese día.</p>'}
   <div class="foot">Solo las cirugías de Ortopedia. Las de salas colegiadas que no estén autorizadas dicen «propuesta» en el tablero hasta el cierre de la junta.</div></div></div>`,`<button class="btn gray big" data-close="1">Cerrar</button><button class="btn solid big" data-pdf="1">${I('imp','s15')}Generar PDF</button>`,false,true);}
 function hojaCir(id){const c=byId(id),t=turnoDe(c.a),tr=tramo(c.f,c.s,t);
   const r=(k,v)=>`<div class="set"><span class="k">${k}</span><span class="v" style="text-align:right;white-space:normal">${v}</span></div>`;
@@ -1717,13 +1968,13 @@ function hojaCir(id){const c=byId(id),t=turnoDe(c.a),tr=tramo(c.f,c.s,t);
   else if(R().prog)foot+=`<span class="muted" style="font-size:13px;flex:1 1 100%;text-align:center">Fecha pasada: ya no se mueve ni se desprograma.</span>`;
   modal(c.pac,`<div class="gt" style="margin-top:6px">${estChip(c)} ${esc(cap(nombreCir(c)))}</div>
   ${c.cg?`<div class="banner orange" style="margin:0 8px 10px">${I('lapiz')}<div class="tx"><b>Cambió en la colegiada</b><small>De ${esc(c.cg.de)} a ${esc(c.cg.a)} · lo movió ${esc(c.cg.q)}, ${esc(c.cg.w)}.</small></div></div>`:''}
-  <div class="grp">${r('Paciente',esc(c.pac)+' · '+c.ed+' años')+r('NSS',`<span class="num">${c.nss}</span>`)+r('Origen',c.org==='piso'?`Piso · cama ${c.cama} · ${c.dias} días de estancia`:'Consulta externa'+(c.manda?' · la mandó '+esc(c.manda):''))+r('Diagnóstico',`${esc(c.dx)} <span class="cie">${esc(c.cdx)}</span>`)+r('Operación',`${esc(c.op)} <span class="cie">${esc(c.cop)}</span>`)+r('Cirujano',esc(c.cir))}</div>
+  <div class="grp">${r('Paciente',esc(c.pac)+' · '+c.ed+' años')+r('NSS y agregado',`<span class="num">${afil(c)}</span>`)+r('Origen',c.org==='piso'?`Piso · cama ${c.cama} · ${c.dias} días de estancia`:'Consulta externa'+(c.manda?' · la mandó '+esc(c.manda):''))+r('Diagnóstico',`${esc(c.dx)} <span class="cie">${esc(c.cdx)}</span>`)+r('Operación',`${esc(c.op)} <span class="cie">${esc(c.cop)}</span>`)+r('Cirujano',esc(c.cir))}</div>
   <div class="gt">Horario</div><div class="grp">${r('Sala',`${SALAS[c.s]} · ${tr?ownTxt(tr).toLowerCase():''}`)+r('Hora',`${hm(c.a)} a ${hm(fin(c))} · ${dur(c.du)}`)+r('Estado',esc(estTxt(c)))}</div>
   <div class="gt">Requiere</div><div class="grp">${r('Material',c.mat?`${esc(c.mat)} ${matChip(c)}`:'No')+r('Sangre',c.sp?sanChip(c):'No')}</div>`,foot,false);}
 function desprogramar(id){const c=byId(id);
   modal('Desprogramar',`<div class="banner orange" style="margin:8px">${I('warn')}<div class="tx"><b>${esc(c.pac)} sale del ${fL(c.f)}</b><small>Vuelve a la cola de ${c.org==='piso'?'piso':'consulta externa'} sin volver a capturar. ${estado(c)==='prop'?'También sale de la propuesta a la colegiada.':''}</small></div></div>`,`<button class="btn gray big" data-close="1">Cancelar</button><button class="btn red big" data-despok="${id}">Desprogramar</button>`);}
 function despOk(id){const c=byId(id);OC=OC.filter(x=>x.id!==id);
-  const p=c.src?Object.assign({},c.src):Object.assign({},P0,{id:'r'+id,org:c.org,pac:c.pac,ed:c.ed,nss:c.nss,dx:c.dx,cdx:c.cdx,op:c.op,cop:c.cop,du:c.du,cir:c.cir,mat:c.mat,me:c.me,sp:c.sp,st:c.st,cama:c.cama,dias:c.dias,manda:c.manda||CIRS[2],
+  const p=c.src?Object.assign({},c.src):Object.assign({},P0,{id:'r'+id,org:c.org,pac:c.pac,ed:c.ed,nss:c.nss,agr:c.agr,dx:c.dx,cdx:c.cdx,op:c.op,cop:c.cop,du:c.du,cir:c.cir,mat:c.mat,me:c.me,sp:c.sp,st:c.st,cama:c.cama,dias:c.dias,manda:c.manda||CIRS[2],
     inc:null,pri:1,ruta:'Ambulatoria',desde:HOY,prot:c.org==='ext'?pr('2026-11-20','2026-11-20','2026-11-23','',0):null});
   (c.org==='piso'?Q.piso:Q.ext).unshift(p);S.qt=c.org==='piso'?'piso':'ext';S.hl=p.id;closeM();render();toast(`${c.pac} volvió a la cola «Por programar».`);}
 /* Programar sin protocolo / de urgencia: motivo obligatorio de un toque */
@@ -1761,6 +2012,7 @@ function refrescarRes(k){const el=document.getElementById('bl-'+k),inp=document.
 function elegir(k,code){const A=S.f,e=catDe(k,code);if(!e)return;A[k+'c']=e.c;A[k]=e.d;A[k+'q']='';A[k+'i']=0;render();const f=document.getElementById('a-'+k);if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length);}}
 function faltas(){const F=S.f,L=[];
   if(!/^\d{10}$/.test(F.nss))L.push('El NSS, de 10 dígitos');
+  if(!AGR_RE.test(F.agr))L.push('El agregado: 8 caracteres, como 1M1985OR');
   if(!F.pac.trim())L.push('El nombre del paciente');
   if(!(+F.ed>0))L.push('La edad');
   if(!F.dxc)L.push('El diagnóstico: búscalo y elígelo del catálogo');
@@ -1797,6 +2049,7 @@ function vSolicitud(){const F=S.f,r=R(),fl=faltas();
   <div class="demo">Llenar de ejemplo:<button class="btn gray sm" data-fej="ok">Completo</button><button class="btn gray sm" data-fej="venc">Con VPA vencida</button><button class="btn gray sm" data-fej="inc">Incompleto</button><button class="btn plain" data-fej="vac">Vaciar</button></div>
   <div class="gt">Paciente</div><div class="grp">
    <label class="set ${miss(!/^\d{10}$/.test(F.nss))}"><span class="k">NSS<small>10 dígitos</small></span><input class="f num" id="f-nss" inputmode="numeric" maxlength="10" value="${esc(F.nss)}" placeholder="0000000000"></label>
+   <label class="set ${miss(!AGR_RE.test(F.agr))}"><span class="k">Agregado<small>${F.agr&&!AGR_RE.test(F.agr)&&F.agr.length>=8?'<span style="color:var(--red-text)">Revisa: número, M o F, año de nacimiento y régimen</span>':'8 caracteres, como 1M1985OR'}</small></span><input class="f num" id="f-agr" maxlength="8" value="${esc(F.agr)}" placeholder="1M1985OR" autocapitalize="characters" autocomplete="off" spellcheck="false" style="text-transform:uppercase;width:150px"></label>
    <label class="set ${miss(!F.pac.trim())}"><span class="k">Nombre</span><input class="f" id="f-pac" value="${esc(F.pac)}" placeholder="Nombre y apellidos"></label>
    <label class="set ${miss(!(+F.ed>0))}"><span class="k">Edad</span><input class="f" id="f-ed" inputmode="numeric" maxlength="3" value="${esc(F.ed)}" placeholder="Años" style="width:110px"></label></div>
   <div class="gt">Cirugía</div><div class="grp">${buscador('dx')}${buscador('op')}
@@ -1823,18 +2076,18 @@ function previa(fl){const vg=PROT.filter(x=>x[2]).map(([k,n,v])=>{const f=S.f.pr
   const bd=borrador(),rol=S.rol;S.rol='res';const row=rowQ(bd,false);S.rol=rol;
   return `<aside class="fside"><h3>Así la verá la jefatura en la cola</h3><div class="qcol">${row}</div><h3>Vigencias con las fechas que pusiste</h3><div class="grp">${vg}</div><div class="gf" style="margin:0 4px">${fl.length?`Faltan ${fl.length} cosa${fl.length===1?'':'s'}; abajo te decimos cuáles al tocar «Enviar».`:'Todo completo: al enviar entra en la cola con el día de hoy.'}</div></aside>`;}
 function ejemplo(k){if(k==='vac'){S.f=formVacio();S.fInt=false;return;}
-  const P=PFV();const d={lab:'2026-11-18',ecg:'2026-11-18',tele:'2026-11-19',rx:'2026-11-25',vpo:'2026-11-20',vpa:'2026-11-27'};
+  const P=PFV();const d={lab:'2026-11-18',vpo:'2026-11-20',vpa:'2026-11-27'};
   PROT.forEach(([x])=>{P[x]={ok:true,f:d[x],files:x==='lab'?['laboratorios-18-nov.pdf']:x==='vpa'?['captura-vpa.jpg']:[]};});
   if(k==='venc')P.vpa.f='2026-09-02';
-  if(k==='inc'){P.vpo={ok:false,f:'',files:[]};P.rx.ok=false;}
-  S.f=Object.assign(formVacio(),{nss:'4316207758',pac:'Josué Canul Pech',ed:'41',dx:'Fractura de la diáfisis del radio',dxc:'S52.3',op:'Reducción abierta con fijación interna de radio y cúbito',opc:'79.32',mat:true,matq:'Placa de compresión de radio',
+  if(k==='inc'){P.vpo={ok:false,f:'',files:[]};P.lab.ok=false;}
+  S.f=Object.assign(formVacio(),{nss:'4316207758',agr:'1M1985OR',pac:'Josué Canul Pech',ed:'41',dx:'Fractura de la diáfisis del radio',dxc:'S52.3',op:'Reducción abierta con fijación interna de radio y cúbito',opc:'79.32',mat:true,matq:'Placa de compresión de radio',
     san:false,inc:true,it:'RT',ini:'2026-07-31',pri:1,ruta:'Ambulatoria',prot:P});
   if(k==='inc'){S.f.inc=null;S.f.ruta='';}
   if(!catDe('dx',S.f.dxc))S.f.dxc=CAT.dx[0].c;if(!catDe('op',S.f.opc))S.f.opc=CAT.op[0].c;
   S.fInt=k!=='ok';}
 function enviar(){const fl=faltas();if(fl.length){S.fInt=true;render();document.querySelector('.falta')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
   const F=S.f,id='n'+(nid++);
-  const p=Object.assign({},P0,{id,org:'ext',pac:F.pac.trim(),ed:+F.ed,nss:F.nss,dx:F.dx,cdx:F.dxc,op:F.op,cop:F.opc,du:90,cir:R().n,mat:F.mat?F.matq.trim():'',me:F.mat?'sin':'',sp:F.san?F.sp:0,st:F.san?F.st:'',
+  const p=Object.assign({},P0,{id,org:'ext',pac:F.pac.trim(),ed:+F.ed,nss:F.nss,agr:F.agr,dx:F.dx,cdx:F.dxc,op:F.op,cop:F.opc,du:90,cir:R().n,mat:F.mat?F.matq.trim():'',me:F.mat?'sin':'',sp:F.san?F.sp:0,st:F.san?F.st:'',
     inc:F.inc?{t:F.it,ini:F.ini}:null,pri:F.pri,ruta:F.ruta,desde:HOY,manda:R().n,nuevo:1,prot:Object.assign(Object.fromEntries(PROT.map(([k])=>[k,F.prot[k].f])),{arch:PROT.reduce((n,[k])=>n+F.prot[k].files.length,0)})});
   Q.ext.push(p);S.fEnv=id;S.fInt=false;S.f=formVacio();render();scrollTo(0,0);toast('Se mandó a la cola de consulta externa.');}
 
@@ -1849,7 +2102,7 @@ function vMis(){const me=R().n;
       tx:e==='real'?`Se operó el ${fL(c.f)}.`:`${e==='prop'?'Propuesta a la colegiada del '+juntaTxt(c.f)+' para el':'Programada para el'} ${nombreCir(c)} · ${SALAS[c.s]}${c.cg?' · cambió en la colegiada':''}`});});
   it.sort((a,b)=>a.k<b.k?-1:1);
   return head('Mis solicitudes',`Pacientes que mandó ${esc(me)} a programar`,R().sol?`<button class="btn solid" data-scr="sol">${I('mas','s15')}Nueva solicitud</button>`:'')+
-  (it.length?`<div class="grp" style="max-width:860px">${it.map(x=>`<div class="ml"><div class="l"><b>${esc(x.p.pac)}</b> · ${x.p.ed} años<small>${esc(x.p.op)}</small><div class="st">${esc(x.tx)}</div></div>${x.st}</div>`).join('')}</div>`:`<div class="vacio">${I('bandeja')}<b>Aún no mandas pacientes</b><span>Usa «Nueva solicitud».</span></div>`)+
+  (it.length?`<div class="grp" style="max-width:860px">${it.map(x=>`<div class="ml"><div class="l"><b>${esc(x.p.pac)}</b> · ${x.p.ed} años<small>NSS ${afil(x.p)}</small><small>${esc(x.p.op)}</small><div class="st">${esc(x.tx)}</div></div>${x.st}</div>`).join('')}</div>`:`<div class="vacio">${I('bandeja')}<b>Aún no mandas pacientes</b><span>Usa «Nueva solicitud».</span></div>`)+
   `<p class="foot-n">Las fechas las da la jefatura. Aquí ves cada paciente en cola, programado con su fecha (día, turno y orden) o suspendido con su causa.</p>`;}
 
 /* ───── Vigencias ───── */
@@ -1869,13 +2122,239 @@ function vVig(){const ok=R().cfg,dis=ok?'':'disabled';
   <div class="gt">Incapacidad</div><div class="grp"><div class="set"><span class="k">Prolongada<small>La calcula la app, sea riesgo de trabajo o enfermedad general; el médico no la marca</small></span><span class="v">Más de ${CFG.prol} días desde el inicio</span></div></div>
   <div class="gt">Espera en consulta externa</div><div class="grp"><div class="set"><span class="k">Semáforo de espera<small>Se pone naranja y luego rojo al acercarse</small></span>${stp('espera',['día hábil','días hábiles'],5,60)}</div></div></div>${side}</div>`;}
 
+/* ═════ Diseños 2 y 3: mismos datos y funciones, mucho menos texto ═════ */
+const DIS=[[1,'Diseño 1','(actual)','El de la primera vuelta: cada tarjeta y cada renglón muestran todos sus datos a la vista.'],
+  [2,'Diseño 2','','La misma disposición, con tarjetas de una línea e iconos; el detalle se abre al tocar.'],
+  [3,'Diseño 3','','Calendario por horas: cada cirugía mide lo que dura y el detalle sale en un panel aparte.']];
+const snap=m=>Math.round(m/15)*15;
+const H0=480,H1=1230;
+const mi=(ic,t,c='')=>`<span class="mi ${c}" role="img" aria-label="${esc(t)}" title="${esc(t)}">${I(ic)}</span>`;
+/* Iconos sin texto: rojo solo si algo falta; como mucho tres */
+function icos(p,cir){const L=[];
+  const venc=p.prot&&proxVence(p),vd=venc?diasEntre(HOY,venc.f):99;
+  if(cir&&p.cg)L.push(mi('lapiz','Cambió en la colegiada','o'));
+  if(!cir&&(p.sinp||p.blk||vd<=0))L.push(mi('warn',p.blk?p.blk.t:p.sinp?'Sin protocolo completo':`Venció ${PCORTO[venc.k]}`,'r'));
+  else if(!cir&&((p.av&&p.av.length)||vd<=30))L.push(mi('warn',p.av&&p.av.length?'Analíticas anormales':`Vence ${PCORTO[venc.k]} en ${vd} días`,'o'));
+  if(p.mat&&p.me!=='conf')L.push(mi('caja',`Material ${ME[p.me||'sin'].toLowerCase()}: ${p.mat}`,'r'));
+  if(cir&&p.org==='piso')L.push(mi('cama',`Hospitalizado · cama ${p.cama}`));
+  if(p.sp)L.push(mi('gota',`Sangre: ${p.sp} paquetes ${p.st&&p.st!=='ST'?p.st:'sin tipificar'}`,p.st&&p.st!=='ST'?'':'r'));
+  if(!cir&&p.pri&&p.org==='ext')L.push(mi('band','Prioritario','y'));
+  if(p.mat&&p.me==='conf')L.push(mi('caja',`Material confirmado: ${p.mat}`));
+  return L.slice(0,3).join('');}
+const semC=p=>{const e=espera(p);return e>=CFG.espera-2?'var(--red)':e>=Math.round(CFG.espera*.6)?'var(--orange)':'var(--green)';};
+function grupoPl(p){const g=grupo(p),d=incDias(p);if(g==='SIN')return '';
+  const t=g==='PRO'?`Prolongada · ${INCN[p.inc.t]} · ${d} días`:`${GRN[g]} · ${d} días`;
+  return `<span class="pl ${g==='RT'?'blue':g==='PRO'?'orange':'gray'}" title="${t}" aria-label="${t}">${g==='PRO'?'Prolongada':g}</span>`;}
+function cadPl(p){const t=`Cadera: ${p.cadH} horas desde el ingreso (meta: antes de 48)`;
+  return `<span class="pl ${p.cadH>=48?'red':'orange'}" title="${t}" aria-label="${t}"><i class="ring" style="--p:${Math.min(100,Math.round(p.cadH/48*100))}"></i>${p.cadH} h</span>`;}
+const movible=p=>R().prog&&!p.blk&&(!p.sus||p.sus.ok);
+const asaH=(p,dis)=>movible(p)?`<span class="asa2" data-asa="${p.id}" aria-hidden="true" title="Arrastra al tablero o para reacomodar">${I('asa')}</span>`:'<span></span>';
+/* Diseño 2 · renglón de dos líneas */
+function row2(p,blk){const sel=S.dis===3&&S.sel&&S.sel.t==='q'&&S.sel.id===p.id;let pista='';
+  if(p.sus)pista=`<span class="pl ${p.sus.ok?'orange':'red'}" title="Suspendida el ${fL(p.sus.f)}">${I(p.sus.ok?'pausa':'candado')}${fC(p.sus.f)}</span>`;
+  else if(blk)pista=`<span class="pl red">${I('candado')}${esc(p.blk.t)}</span>`;
+  else if(p.org==='piso')pista=`<span>Cama ${p.cama} · ${p.dias} día${p.dias===1?'':'s'}</span>${p.cadH?cadPl(p):''}${p.urg?`<span class="pl red">${I('rayo')}Urgencia</span>`:''}`;
+  else pista=`${grupoPl(p)}<span class="esp" title="Días hábiles esperando: ${espera(p)} de ${CFG.espera}"><i class="sd" style="color:${semC(p)}"></i>${espera(p)} días</span>`;
+  const mv=movible(p);
+  return `<div class="q2 ${blk?'blk':''} ${S.hl===p.id?'hl':''} ${sel?'on':''}" data-qid="${p.id}" data-det="q:${p.id}" role="button" tabindex="0" ${mv?'data-qdrag="1"':''} aria-label="${esc(p.pac)}, ${p.ed} años. Ver detalle${mv?'; se puede arrastrar al tablero':''}">${asaH(p)}<div class="q2b"><div class="q2n"><b>${esc(p.pac)}</b><span>${p.ed} años</span></div><div class="q2m">${pista}<span class="mis">${icos(p)}</span></div></div></div>`;}
+/* Diseño 3 · ficha mínima */
+function row3(p,blk){const sel=S.sel&&S.sel.t==='q'&&S.sel.id===p.id;let d='',dd='',hol='';
+  if(p.sus){d=p.sus.ok?'var(--orange)':'var(--red)';dd=fC(p.sus.f).replace(/^\w+ /,'');}
+  else if(blk){d='var(--label3)';dd=I('candado');}
+  else if(p.org==='piso'){if(p.cadH){d=p.cadH>=48?'var(--red)':'var(--orange)';dd=`${I('reloj')}${p.cadH} h`;}else{d='var(--acc-solid)';dd=`Cama ${p.cama}`;}}
+  else{const g=grupo(p);d=g==='RT'?'var(--acc)':g==='PRO'?'var(--orange)':g==='EG'?'var(--label3)':'';if(g==='SIN')hol='hollow';dd=`<i class="sd" style="color:${semC(p)};width:7px;height:7px"></i>${espera(p)} d`;}
+  const mv=movible(p),tit=p.sus?'Suspendida':blk?p.blk.t:p.org==='piso'?(p.cadH?`Cadera ${p.cadH} h`:'Piso'):(grupo(p)==='SIN'?'Sin incapacidad':GRN[grupo(p)]);
+  return `<div class="q3 ${blk?'blk':''} ${sel?'on':''} ${S.hl===p.id?'hl':''}" data-qid="${p.id}" data-det="q:${p.id}" role="button" tabindex="0" ${mv?'data-qdrag="1"':''} aria-label="${esc(p.pac)}, ${esc(tit)}. Ver detalle">${asaH(p)}<i class="dot3 ${hol}" style="--d:${d}" title="${esc(tit)}"></i><b>${esc(p.pac)}</b><span class="dd">${dd}</span></div>`;}
+function colaLite(row,cls){
+  const elig=Q.piso.filter(p=>!p.blk),blq=Q.piso.filter(p=>p.blk);
+  const cnt={'':Q.ext.length};['RT','EG','PRO','SIN'].forEach(g=>cnt[g]=Q.ext.filter(p=>grupo(p)===g).length);
+  const ext=Q.ext.filter(p=>!S.fInc||grupo(p)===S.fInc);
+  let h=`<div class="qh"><div class="qh2"><h2>Por programar</h2>${R().prog&&S.qt!=='sus'?`<button class="ib sm" data-sug="1" aria-label="Volver al orden sugerido" title="Volver al orden sugerido">${I('lista')}</button>`:''}</div>
+  <div class="tabs" role="group" aria-label="Cola"><button aria-pressed="${S.qt==='piso'}" data-qt="piso">Piso<i>${Q.piso.length}</i></button><button aria-pressed="${S.qt==='ext'}" data-qt="ext">Externa<i>${Q.ext.length}</i></button><button aria-pressed="${S.qt==='sus'}" data-qt="sus">Suspendidas<i>${Q.sus.length}</i></button></div>`;
+  if(S.qt==='ext')h+=`<div class="qf" role="group" aria-label="Grupo de incapacidad">${[['','Todos'],['RT','RT'],['EG','EG'],['PRO','Prolongada'],['SIN','Sin incap.']].map(([k,n])=>`<button aria-pressed="${S.fInc===k}" data-finc="${k}" title="${k?GRN[k]:'Todos'}">${n} ${cnt[k]}</button>`).join('')}</div>`;
+  h+=`</div><div class="qsc ${cls}">`;
+  if(S.qt==='piso'){h+=`<div data-ql="piso">${elig.map(p=>row(p,false)).join('')||'<div class="qempty">Nadie listo.</div>'}</div>`;
+    if(blq.length)h+=`<div class="q3sec">${I('candado','s13')}Detenidos · ${blq.length}</div>${blq.map(p=>row(p,true)).join('')}`;}
+  else if(S.qt==='ext')h+=`<div data-ql="ext">${ext.map(p=>row(p,false)).join('')||'<div class="qempty">Nadie en este grupo.</div>'}</div>`;
+  else h+=Q.sus.map(p=>row(p,false)).join('')||'<div class="qempty">Sin suspendidas.</div>';
+  return h+'</div>';}
+
+/* Encabezado ligero y píldora de la colegiada */
+function head2(){const r=R();let x='';
+  if(r.sol&&S.rol!=='jefe')x+=`<button class="btn solid sm" data-scr="sol">${I('mas','s13')}Solicitud</button>`;
+  if(S.rol==='base')x+=`<button class="btn red sm" data-urgsel="1">${I('rayo','s13')}Urgencia</button>`;
+  x+=`<button class="ib" data-hdia="${S.dia}" aria-label="Hoja del día" title="Hoja del día">${I('imp')}</button>`;
+  return `<div class="hd2"><h1>Mi servicio</h1><button class="cpill" data-ciclo="1" aria-label="Colegiada de la semana del 14 al 20 de diciembre: carga preliminar. Junta hoy a las 12:00. Ver más" title="Colegiada de la semana del 14 al 20 de diciembre"><span class="live"></span>Carga preliminar · junta 12:00</button><div class="sp">${x}</div></div>`;}
+function cicloPop(){return {tit:'Colegiada del 14 al 20 de diciembre',sub:'Carga preliminar · la junta es hoy, jueves 10, a las 12:00',
+  body:`<p class="hint">Sala propia: queda programada. Sala colegiada o hueco disponible: propuesta hasta el cierre (los hospitalizados, directo). Lo que mueva el moderador se ve aquí al momento.</p><p class="hint muted">${permTxt()}</p>`,
+  foot:`<button class="btn tint" data-hoy="1">Ir a esa semana</button><button class="btn gray" data-colmode="1">${I('col','s15')}Modo colegiado</button>`};}
+function ayudaPop(){const d3=S.dis===3,v=S.vista,sw=(st,t)=>`<span><i class="sw" style="${st}"></i>${t}</span>`;
+  const hatch='background:repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 1px var(--dash)';
+  let lg='';
+  if(v==='mes')lg=`<span><i class="dp"></i>De piso</span><span><i class="de"></i>De consulta externa</span>${sw('background:linear-gradient(90deg,var(--c1) 60%,var(--fill3) 0)','Ocupación de las salas del servicio')}<span><i class="jd" style="margin:0 5px"></i>Junta colegiada (ajusta la semana siguiente)</span>${sw(hatch,'Festivo, sin quirófano')}`;
+  else lg=sw('box-shadow:inset 3px 0 0 var(--c1);background:color-mix(in srgb,var(--c1) 10%,transparent)','Sala propia')+sw('background:repeating-linear-gradient(to right,var(--label3) 0 3px,transparent 3px 6px);height:3px','Sala colegiada')+sw('box-shadow:inset 3px 0 0 var(--green);background:color-mix(in srgb,var(--green) 10%,transparent)','Hueco disponible de otro servicio')+
+    (d3?sw('background:color-mix(in srgb,var(--acc-solid) 30%,var(--cell));box-shadow:inset 3px 0 0 var(--acc-solid)','Cirugía de piso')+sw('background:color-mix(in srgb,var(--teal) 30%,var(--cell));box-shadow:inset 3px 0 0 var(--teal)','Cirugía de consulta externa'):`<span>${mi('cama','Hospitalizado')}De piso (hospitalizado)</span>`)+
+    sw('background:repeating-linear-gradient(135deg,transparent 0 3px,color-mix(in srgb,var(--c1) 30%,transparent) 3px 5px);box-shadow:inset 0 0 0 1px var(--c1)','Propuesta a la colegiada')+sw(hatch,'Ocupado por otro servicio')+
+    (d3?'<span><i class="dot3" style="--d:var(--red);width:8px;height:8px;margin:0 5px"></i>Material sin confirmar</span>':`<span>${mi('caja','Material','r')}Material sin confirmar</span><span>${mi('gota','Sangre')}Sangre (rojo: sin tipificar)</span><span>${mi('lapiz','Cambió','o')}Cambió en la colegiada</span>`);
+  const q=`<span>${mi('warn','Aviso','r')}Protocolo detenido o vencido</span><span>${mi('band','Prioritario','y')}Prioritario</span><span><span class="pl orange"><i class="ring" style="--p:80"></i>38 h</span>Reloj de cadera</span><span><span class="pl blue">RT</span>Riesgo de trabajo · <span class="pl gray">EG</span>Enfermedad general</span>`;
+  const ord=S.qt==='ext'?'riesgo de trabajo y prolongados, enfermedad general, sin incapacidad':'cadera con reloj, mayor estancia, niños y adultos mayores';
+  return {tit:'Cómo se usa',sub:'',
+    body:`<p class="hint">${R().prog?'Arrastra un paciente de la cola al tablero, o una cirugía a otro lugar. Con el dedo: mantenlo apretado medio segundo y luego arrastra.':'Las fechas las da la jefatura.'} Toca cualquier cirugía o paciente para ver todo${R().prog?' y programar, mover o desprogramar':''}.</p>
+    <div class="gt">Colores</div><div class="lg">${lg}</div><div class="gt">En la cola</div><div class="lg">${q}</div>
+    <p class="hint muted" style="margin-top:10px">Orden sugerido: ${ord}.</p>`,
+    foot:`${R().prog?'<button class="btn gray" data-sug="1">Volver al orden sugerido</button>':''}<button class="btn gray" data-colmode="1">${I('col','s15')}Modo colegiado</button>`};}
+
+/* Hoja de detalle: paciente de la cola */
+const fila=(k,v)=>`<div class="set"><span class="k">${k}</span><span class="v" style="text-align:right;white-space:normal">${v}</span></div>`;
+const resB=(c,ic,t,s)=>`<div class="res ${c}">${I(ic)}<div><b>${t}</b>${s?`<small>${s}</small>`:''}</div></div>`;
+function pacDet(p,conHuecos){const jefe=R().prog,blk=!!p.blk,sus=!!p.sus;let b='';
+  (p.av||[]).forEach(a=>b+=resB('av','warn','Aviso',esc(a)));
+  if(p.sinp)b+=resB('bad','warn','Sin protocolo completo',`Falta ${esc(p.sinp.falta.join(', ').toLowerCase())}. ${esc(p.sinp.mot)} · ${esc(p.sinp.q)}, ${esc(p.sinp.w)}.`);
+  if(blk)b+=resB('bad','candado',esc(p.blk.t),esc(p.blk.m));
+  if(sus)b+=resB(p.sus.ok?'av':'bad','pausa',`Suspendida el ${fL(p.sus.f)}`,`${esc(p.sus.lug)}: ${esc(p.sus.causa)}. Falta: ${esc(p.sus.falta)}.`);
+  let g='';
+  g+=fila('NSS y agregado',`<span class="num">${afil(p)}</span>`);
+  if(p.org==='piso'){g+=fila('Cama',`${p.cama} · ${p.dias} día${p.dias===1?'':'s'} de estancia`);if(p.cadH)g+=fila('Reloj de cadera',`${p.cadH} h desde el ingreso`);}
+  else{g+=fila('Espera',`${espera(p)} de ${CFG.espera} días hábiles`)+fila('Incapacidad',grupo(p)==='SIN'?'No':grupo(p)==='PRO'?`Prolongada · ${INCN[p.inc.t]} · ${incDias(p)} días`:`${GRN[grupo(p)]} · ${incDias(p)} días`)+fila('Prioridad',p.pri?'Prioritario':'Puede esperar')+fila('Ruta',esc(p.ruta))+fila('La mandó',`${esc(p.manda)} · ${fD(p.desde)}`);}
+  g+=fila('Diagnóstico',`${esc(p.dx)} <span class="cie">${esc(p.cdx)}</span>`)+fila('Operación',`${esc(p.op)} <span class="cie">${esc(p.cop)}</span> · ${durC(p.du)}`)+fila(p.org==='piso'?'Tratante':'Cirujano',esc(p.cir));
+  g+=fila('Material',p.mat?`${esc(p.mat)} ${matChip(p)}${p.msol?`<br><small class="muted">Lo pidió ${esc(p.msol)}</small>`:''}`:'No requiere')+fila('Sangre',p.sp?sanChip(p):'No');
+  b+=`<div class="grp" style="margin-top:8px">${g}</div>`;
+  if(p.prot)b+=`<div class="gt">Protocolo${p.prot.arch?` · ${p.prot.arch} archivo${p.prot.arch===1?'':'s'}`:''}</div><div class="grp">${['lab','vpo','vpa'].map(k=>{const v=vence(p,k),d=diasEntre(HOY,v);
+    return fila(k==='lab'?'Laboratorios':k==='vpo'?'Valoración preoperatoria':'Valoración preanestésica',`${fD(p.prot[k])} · <span style="color:${d<=0?'var(--red-text)':d<=30?'var(--orange-text)':'inherit'}">${d<=0?'venció':'vale hasta'} el ${fD(v)}</span>`);}).join('')}</div>`;
+  if(conHuecos&&jefe&&!blk&&(!sus||p.sus.ok)){const L=proponer(p,3);
+    b+=`<div class="gt">Dónde cabe primero</div><div class="hzl">${L.map(h=>{const r=resultadoDe(p,h.f,h.s,h.a);return `<button data-hz="${p.id}|${h.f}|${h.s}|${h.a}"><span>${cap(fC(h.f))} · ${SALAS[h.s]} · ${hm(h.a)}<small>${r.c==='ok'?'Queda programada':r.t.includes('solicitud')?'Solicitud de cambio':'Propuesta a la colegiada'}</small></span>${I('cr','s15')}</button>`;}).join('')}</div>`;}
+  let foot='';
+  if(blk){if(R().urg)foot=`<button class="btn tint" data-urg="${p.id}">${I('rayo','s15')}Sin protocolo / urgencia</button>`;}
+  else if(jefe&&(!sus||p.sus.ok))foot=`<button class="btn solid" data-prog="${p.id}">${I('cal','s15')}${sus?'Reprogramar':conHuecos?'Más lugares':'Programar'}</button>`;
+  return {tit:p.pac,sub:`${p.ed} años · ${p.org==='piso'?'piso':'consulta externa'}`,body:b,foot};}
+/* Hoja de detalle: cirugía (la misma información que la hoja del diseño 1) */
+function cirDet(c){const t=turnoDe(c.a),tr=tramo(c.f,c.s,t);
+  let foot=`<button class="btn gray" data-hdia="${c.f}">${I('imp','s15')}Hoja del día</button>`;
+  if(R().prog&&c.f>=MAN)foot=`<button class="btn tint" data-mov="${c.id}">${I('mover','s15')}Mover</button><button class="btn red" data-desp="${c.id}">Desprogramar</button><button class="btn gray" data-paq="${c.id}">${I('imp','s15')}Paquete</button>`;
+  let b=`<div class="gt" style="margin-top:2px">${estChip(c)} ${esc(cap(nombreCir(c)))}</div>`;
+  if(c.cg)b+=resB('av','lapiz','Cambió en la colegiada',`De ${esc(c.cg.de)} a ${esc(c.cg.a)} · lo movió ${esc(c.cg.q)}, ${esc(c.cg.w)}.`);
+  if(c.mat&&c.me!=='conf'&&c.f>=HOY)b+=resB('bad','caja',`Material ${ME[c.me||'sin'].toLowerCase()}`,'Confírmalo con el almacén antes de la cirugía.');
+  b+=`<div class="grp" style="margin-top:8px">${fila('Origen',c.org==='piso'?`Piso · cama ${c.cama} · ${c.dias} días`:'Consulta externa'+(c.manda?' · '+esc(c.manda):''))+fila('NSS y agregado',`<span class="num">${afil(c)}</span>`)+fila('Diagnóstico',`${esc(c.dx)} <span class="cie">${esc(c.cdx)}</span>`)+fila('Operación',`${esc(c.op)} <span class="cie">${esc(c.cop)}</span>`)+fila('Cirujano',esc(c.cir))}</div>
+  <div class="grp" style="margin-top:8px">${fila('Sala',`${SALAS[c.s]} · ${tr?ownTxt(tr).toLowerCase():''}`)+fila('Hora',`${hm(c.a)} a ${hm(fin(c))} · ${dur(c.du)}`)+fila('Material',c.mat?`${esc(c.mat)} ${matChip(c)}`:'No')+fila('Sangre',c.sp?sanChip(c):'No')}</div>`;
+  if(R().prog&&c.f<MAN)b+=`<p class="hint muted" style="margin-top:10px">Fecha pasada o de hoy: ya no se mueve ni se desprograma.</p>`;
+  return {tit:c.pac,sub:`${cap(fC(c.f))} · ${SALAS[c.s]} · ${hm(c.a)}–${hm(fin(c))}`,body:b,foot};}
+/* Popover anclado (computadora) u hoja inferior (teléfono) */
+let popAnc=null;
+function closePop(){const el=document.getElementById('pop');if(el&&el.firstChild){el.innerHTML='';}popAnc=null;}
+function pop(d,anc){closePop();
+  if(innerWidth<=760){modal(d.tit,(d.sub?`<div class="gf" style="margin:2px 8px 6px">${d.sub}</div>`:'')+`<div style="padding:0 8px">${d.body}</div>`,d.foot);return;}
+  const el=document.getElementById('pop');
+  el.innerHTML=`<div class="pop" role="dialog" aria-label="${esc(d.tit)}"><div class="pop-h"><div><b>${esc(d.tit)}</b>${d.sub?`<small>${d.sub}</small>`:''}</div><button class="ib sm" data-popx="1" aria-label="Cerrar">${I('x')}</button></div><div class="pop-b">${d.body}</div>${d.foot?`<div class="pop-f">${d.foot}</div>`:''}</div>`;
+  const p=el.firstElementChild,r=anc.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight,M=12;
+  let x=r.right+10,y=r.top-8;
+  if(x+w>innerWidth-M)x=r.left-10-w;
+  if(x<M){x=Math.min(Math.max(M,r.left),innerWidth-w-M);y=r.bottom+8;if(y+h>innerHeight-M)y=r.top-8-h;}
+  y=Math.max(M+(tel()?0:document.querySelector('.mbar').offsetHeight),Math.min(y,innerHeight-h-M));
+  p.style.left=x+'px';p.style.top=y+'px';p.style.transformOrigin=`${x>r.right?'0':x+w<r.left?'100%':'50%'} ${Math.max(0,Math.min(h,r.top-y+r.height/2))}px`;
+  popAnc=anc;p.querySelector('[data-popx]').focus({preventScroll:true});}
+addEventListener('scroll',()=>{if(popAnc)closePop();},{passive:true});
+addEventListener('resize',()=>{if(popAnc)closePop();});
+function verDet(ref,anc){const [t,id]=ref.split(':');
+  if(S.dis===3){const nid2=t==='c'?+id:id;S.sel=S.sel&&S.sel.t===t&&S.sel.id===nid2?null:{t,id:nid2};render();return;}
+  const d=t==='q'?pacDet(quien(id)):cirDet(byId(+id));if(!d)return;pop(d,anc);}
+
+/* Tarjetas del diseño 2 */
+function card2(c){const e=estado(c),sel=popAnc&&popAnc.dataset&&popAnc.dataset.cir==c.id;
+  return `<button class="c2 ${e==='prop'||e==='solc'?'prop':''} ${c.nuevo?'nuevo':''}" style="${scv('ORT')}" data-cir="${c.id}" ${puedeMover(c)?'data-cdrag="1"':''} aria-label="${esc(c.pac)}, ${hm(c.a)} a ${hm(fin(c))}, ${esc(estTxt(c))}" title="${hm(c.a)}–${hm(fin(c))} · ${esc(c.pac)}"><span class="t">${hm(c.a)}</span><span class="p">${(([x,y])=>`${esc(x)}<span class="a2"> ${esc(y||'')}</span>`)(apell(c.pac).split(' '))}</span><span class="mis">${icos(c,1)}</span></button>`;}
+const ocp2=c=>`<button class="o2" data-oc="${c.id}" title="Ocupado · ${esc(SV[c.sv][0])} · ${hm(c.a)}–${hm(fin(c))}" aria-label="Ocupado por ${esc(SV[c.sv][0])}"><span class="ab" style="${scv(c.sv)}">${c.sv}</span></button>`;
+function libre2(k,s,t,a,b){const ok=R().prog&&k>=MAN,tt=`Libre ${hm(a)}–${hm(b)}`;
+  return ok?`<button class="l2" data-hueco="${k},${s},${t},${a}" title="${tt}" aria-label="${tt}. Elegir a quién">${I('mas')}${durC(b-a)}</button>`:`<div class="l2 ro" title="${tt}">${durC(b-a)}</div>`;}
+function tabDia2(k){const T=tramos(k);
+  if(!T.length)return `<div class="vacio">${I('cal')}<b>${FEST[k]}: sin quirófano</b></div>`;
+  const cols=SCOL.filter(s=>T.some(x=>x.s===s));
+  let g=`<div class="tb lite" style="--ns:${cols.length}"><div class="tb-corner" style="grid-row:1;grid-column:1"></div>`;
+  [0,1].forEach(t=>g+=`<div class="tb-tl" style="grid-row:${t+2};grid-column:1">${TUR[t].n}</div>`);
+  cols.forEach((s,i)=>{g+=`<section class="sala"><div class="tb-h" style="grid-row:1;grid-column:${i+2}"><b>${SALAS[s]}</b></div>`;
+    [0,1].forEach(t=>{const tr=tramo(k,s,t);
+      if(!tr){g+=`<div class="tb-c no" style="grid-row:${t+2};grid-column:${i+2}" title="Sin tiempo de Ortopedia"></div>`;return;}
+      const L=OC.filter(c=>c.f===k&&c.s===s&&turnoDe(c.a)===t);
+      const it=L.map(c=>({a:c.a,h:c.sv==='ORT'?card2(c):ocp2(c)})).concat(huecos(k,s,t,30).map(([a,b])=>({a,h:libre2(k,s,t,a,b)}))).sort((x,y)=>x.a-y.a);
+      g+=`<div class="tb-c ${tr.o==='col'?'col':''}" style="grid-row:${t+2};grid-column:${i+2};--ob:${tr.o==='ORT'?'var(--c1)':tr.o==='disp'?'var(--green)':''}" data-cel="${k},${s},${t}" ${k<MAN?'data-past="1"':''} title="${ownTxt(tr)} · ${TUR[t].n.toLowerCase()}"><span class="tt2">${TUR[t].n}</span>${it.map(x=>x.h).join('')}</div>`;});
+    g+='</section>';});
+  return g+'</div>';}
+function tablero2(){const v=S.vista;let b;
+  if(v==='mes')b=mes(true);else if(v==='sem')b=tel()?semanaTel(true):semana(true);else b=diasSemana(true)+tabDia2(S.dia);
+  return calBar(true)+b;}
+function vTablero2(){const h=head2();
+  if(tel())return h+`<div class="tabs ptabs" role="group" aria-label="Sección"><button aria-pressed="${S.pt==='q'}" data-pt="q">Por programar<i>${Q.piso.length+Q.ext.length+Q.sus.length}</i></button><button aria-pressed="${S.pt==='t'}" data-pt="t">Tablero</button></div>`+(S.pt==='q'?`<div class="qcol">${colaLite(row2,'')}</div>`:tablero2())+'<div style="height:30px"></div>';
+  return h+`<div class="ms ms2"><aside class="qcol" aria-label="Por programar">${colaLite(row2,'')}</aside><section style="min-width:0">${tablero2()}</section></div>`;}
+
+/* ───── Diseño 3: rejilla de horas ───── */
+function ejeH(ppm,paso){let h='';for(let m=H0;m<=H1-30;m+=60*paso)h+=`<span style="top:${(m-H0)*ppm}px">${hm(m)}</span>`;return `<div class="tg-ax">${h}</div>`;}
+let SUG=[];
+function carril(k,s,ppm,thin){const past=k<MAN;
+  let h=`<div class="tg-c" data-tg="${k},${s}" data-ppm="${ppm}" ${past?'data-past="1"':''} aria-label="${SALAS[s]}, ${fL(k)}">`;
+  [0,1].forEach(t=>{const tr=tramo(k,s,t),T=TUR[t];h+=`<div class="bnd ${tr?tr.o:'no'}" style="top:${(T.a-H0)*ppm}px;height:${(T.b-T.a)*ppm}px" title="${tr?ownTxt(tr):'Sin tiempo de Ortopedia'} · ${T.n.toLowerCase()}"></div>`;});
+  SUG.filter(x=>x.f===k&&x.s===s).forEach(x=>h+=`<button class="sug3 ${thin?'thin':''}" style="top:${(x.a-H0)*ppm}px;height:${x.du*ppm}px" data-hz="${x.pid}|${x.f}|${x.s}|${x.a}" aria-label="Lugar propuesto: ${fC(x.f)}, ${SALAS[x.s]}, ${hm(x.a)}" title="Cabe aquí: ${hm(x.a)}"></button>`);
+  OC.filter(c=>c.f===k&&c.s===s).forEach(c=>{const top=(Math.max(H0,c.a)-H0)*ppm,hh=Math.max(6,c.du*ppm-2);
+    if(c.sv!=='ORT'){h+=`<div class="b3 oc ${thin?'thin':''}" style="top:${top}px;height:${hh}px" role="img" aria-label="Ocupado por otro servicio" title="Ocupado · ${esc(SV[c.sv][0])} · ${hm(c.a)}–${hm(fin(c))}"></div>`;return;}
+    const e=estado(c),sel=S.sel&&S.sel.t==='c'&&S.sel.id===c.id,fm=c.mat&&c.me!=='conf';
+    h+=`<button class="b3 ${c.org} ${e==='prop'||e==='solc'?'prop':''} ${sel?'sel':''} ${thin?'thin':''} ${c.nuevo?'nuevo':''}" style="top:${top}px;height:${hh}px" data-cir="${c.id}" ${puedeMover(c)?'data-cdrag="1"':''} aria-label="${esc(c.pac)}, ${hm(c.a)} a ${hm(fin(c))}, ${c.org==='piso'?'de piso':'de consulta externa'}, ${esc(estTxt(c))}${fm?', material sin confirmar':''}" title="${hm(c.a)} · ${esc(c.pac)}">${thin?'':`<span class="n">${esc(apell(c.pac))}</span>${hh>=32?`<span class="t">${hm(c.a)}</span>`:''}`}${fm?'<i class="fl"></i>':c.cg?'<i class="fl o"></i>':''}</button>`;});
+  return h+'</div>';}
+function rejillaDia(k){const T=tramos(k);
+  if(!T.length)return `<div class="vacio">${I('cal')}<b>${FEST[k]}: sin quirófano</b></div>`;
+  const cols=SCOL.filter(s=>T.some(x=>x.s===s)),ppm=tel()?.66:.8;
+  return `<div class="tg" style="--cols:repeat(${cols.length},minmax(0,1fr));--H:${(H1-H0)*ppm}px;--hr:${60*ppm}px"><div class="tg-row tg-hd"><div></div>${cols.map(s=>`<div class="tg-h"><span class="hs">Sala&nbsp;</span>${s+1}</div>`).join('')}</div>
+  <div class="tg-row tg-bd">${ejeH(ppm,1)}${cols.map(s=>carril(k,s,ppm,false)).join('')}<i class="tline" style="top:${(840-H0)*ppm}px"></i></div></div>`;}
+function rejillaSem(){const a=lunes(S.dia),ks=[0,1,2,3,4,5,6].map(i=>add(a,i)),ppm=tel()?.5:.6;
+  const ln=k=>SCOL.filter(s=>tramos(k).some(x=>x.s===s));
+  const cols='repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.6fr))';
+  let hd='',lr='',bd='';
+  ks.forEach((k,d)=>{const st=stats(k),L=ln(k);
+    hd+=`<button class="tg-h ${d>=5?'we':''} ${k<HOY?'pas':''}" data-vdia="${k}" ${k<MAN?'data-past="1"':''} aria-label="${fL(k)}: ${st.n} cirugías. Ver el día"><span>${cap(DSC[dow(k)])}</span><span>${DT(k).getDate()}</span>${st.n&&d<5?`<small>${st.n}</small>`:''}</button>`;
+    lr+=`<div style="--l:${Math.max(1,L.length)}">${L.map(s=>`<span>${s+1}</span>`).join('')}</div>`;
+    bd+=L.length?`<div class="tg-day" style="--l:${L.length}">${L.map(s=>carril(k,s,ppm,true)).join('')}</div>`:`<div class="tg-day fes" title="${FEST[k]||''}: sin quirófano"></div>`;});
+  return `<div class="tg" style="--cols:${cols};--H:${(H1-H0)*ppm}px;--hr:${60*ppm}px"><div class="tg-row tg-hd"><div></div>${hd}</div>${tel()?'':`<div class="tg-row tg-ln" aria-hidden="true"><div></div>${lr}</div>`}
+  <div class="tg-row tg-bd">${ejeH(ppm,2)}${bd}<i class="tline" style="top:${(840-H0)*ppm}px"></i></div></div>`;}
+function rango(){const v=S.vista;if(v==='dia')return [S.dia];if(v==='sem'){const a=lunes(S.dia);return [0,1,2,3,4,5,6].map(i=>add(a,i));}
+  const m=DT(S.mes).getMonth(),L=[];for(let k=S.mes;DT(k).getMonth()===m;k=add(k,1))L.push(k);return L;}
+function avisos(ks){const set=new Set(ks);return ort().filter(c=>set.has(c.f)&&c.f>=HOY&&((c.mat&&c.me!=='conf')||c.cg)).sort((x,y)=>x.f<y.f?-1:x.f>y.f?1:x.a-y.a);}
+function resumenDet(){const ks=rango();let n=0,np=0,ne=0,lib=0,pr=0;
+  ks.forEach(k=>{const st=stats(k);n+=st.n;np+=st.np;ne+=st.ne;if(k>=MAN)lib+=st.lib;});
+  ort().forEach(c=>{if(ks.includes(c.f)&&['prop','solc'].includes(estado(c)))pr++;});
+  const A=avisos(ks),v=S.vista;
+  const tit=v==='dia'?cap(fL(S.dia)):v==='sem'?semTitulo(S.dia):`${cap(MESES[DT(S.mes).getMonth()])} ${DT(S.mes).getFullYear()}`;
+  let b=`<div class="kp"><div><b>${n}</b><span>cirugías</span></div><div><b>${durC(lib)}</b><span>libre por programar</span></div><div><b><i class="dp"></i>${np}</b><span>de piso</span></div><div><b><i class="de"></i>${ne}</b><span>de consulta externa</span></div></div>`;
+  if(pr)b+=`<div class="gt">${pr} propuesta${pr===1?'':'s'} a la colegiada</div>`;
+  b+=`<div class="gt">Avisos · ${A.length}</div>`+(A.length?`<div class="grp">${A.slice(0,8).map(c=>`<button class="set tap" data-cir="${c.id}"><span class="k">${esc(c.pac)}<small>${c.cg?'Cambió en la colegiada':'Material '+ME[c.me||'sin'].toLowerCase()} · ${fC(c.f)} ${hm(c.a)}</small></span>${I('cr','chev')}</button>`).join('')}</div>${A.length>8?`<div class="gf">y ${A.length-8} más</div>`:''}`:'<p class="hint muted">Nada pendiente.</p>');
+  return {tit,sub:'',body:b,foot:''};}
+function huecoDet(f,s,a){const t=turnoDe(a),H=huecos(f,s,t,15).find(([x,y])=>a>=x&&a<y)||[a,TUR[t].b],L=[...Q.piso.filter(p=>!p.blk),...Q.ext,...Q.sus.filter(p=>p.sus.ok)],cab=L.filter(p=>p.du<=H[1]-a);
+  return {tit:`Libre · ${SALAS[s]}`,sub:`${cap(fC(f))} · ${hm(a)} a ${hm(H[1])}`,
+    body:`<div class="gt">¿A quién? · caben ${cab.length}</div><div class="grp">${cab.map(p=>`<button class="set tap" data-pick="${p.id}|${f}|${s}|${a}"><span class="k">${esc(p.pac)}<small>${p.org==='piso'?'Piso':'Consulta externa'} · ${durC(p.du)}</small></span>${I('cr','chev')}</button>`).join('')||'<div class="set muted">Nadie de la cola cabe en este espacio.</div>'}</div>`,foot:''};}
+function inspector(){let d=null;const x=S.sel;
+  if(x&&x.t==='c'){const c=byId(x.id);if(c)d=cirDet(c);}
+  else if(x&&x.t==='q'){const p=quien(x.id);if(p)d=pacDet(p,true);}
+  else if(x&&x.t==='h')d=huecoDet(x.f,x.s,x.a);
+  if(!d){if(x&&x.t!=='r')S.sel=null;d=resumenDet();}
+  return `<div class="insp-h"><div><h3>${esc(d.tit)}</h3>${d.sub?`<small>${d.sub}</small>`:''}</div>${S.sel?`<button class="ib sm" data-selx="1" aria-label="Cerrar el detalle">${I('x')}</button>`:''}</div><div class="insp-b">${d.body}</div>${d.foot?`<div class="insp-f">${d.foot}</div>`:''}`;}
+function tablero3(){const v=S.vista;
+  SUG=[];if(S.sel&&S.sel.t==='q'&&R().prog){const p=quien(S.sel.id);if(p&&movible(p))SUG=proponer(p,3).map(h=>({pid:p.id,f:h.f,s:h.s,a:h.a,du:p.du}));}
+  const ks=rango(),A=avisos(ks);let n=0,lib=0;ks.forEach(k=>{const st=stats(k);n+=st.n;if(k>=MAN)lib+=st.lib;});
+  const sum=`<div class="sum3"><span><b>${n}</b> cirugías</span><span><b>${durC(lib)}</b> libre</span><button class="${A.length?'r':''}" data-sum="1"><b>${A.length}</b> avisos</button></div>`;
+  let b;if(v==='mes')b=mes(true);else if(v==='sem')b=rejillaSem();else b=diasSemana(true)+rejillaDia(S.dia);
+  return calBar(true)+sum+b;}
+function vTablero3(){const h=head2(),insp=`<aside class="insp ${S.sel?'':'vac'}" aria-label="Detalle" aria-live="polite">${inspector()}</aside>`;
+  if(tel())return h+`<div class="tabs ptabs" role="group" aria-label="Sección"><button aria-pressed="${S.pt==='q'}" data-pt="q">Por programar<i>${Q.piso.length+Q.ext.length+Q.sus.length}</i></button><button aria-pressed="${S.pt==='t'}" data-pt="t">Tablero</button></div>`+(S.pt==='q'?`<div class="qcol">${colaLite(row3,'q3l')}</div>`:tablero3())+insp+'<div style="height:30px"></div>';
+  const t3=tablero3();
+  return h+`<div class="d3"><aside class="qcol" aria-label="Por programar">${colaLite(row3,'q3l')}</aside><section style="min-width:0">${t3}</section>${insp}</div>`;}
+function validar(pid,f,s,a){const p=pac(pid);if(!p)return 'No disponible.';
+  if(f<MAN)return 'Solo se programa de mañana en adelante.';if(FEST[f])return `${FEST[f]}: no hay quirófano.`;
+  const t=turnoDe(a);if(!tramo(f,s,t))return `${SALAS[s]} no tiene tiempo de Ortopedia en el turno ${TUR[t].n.toLowerCase()}.`;
+  const rv=revisar(f,s,a,p.du,p.ex);if(rv.block){const y=rv.block;return `Se encima con ${y.sv==='ORT'?apell(y.pac):SV[y.sv][0]} (${hm(y.a)}–${hm(fin(y))}).`;}
+  return '';}
+
 /* ───── Render ───── */
 const V={tab:vTablero,sol:vSolicitud,mis:vMis,vig:vVig};
-function render(){bar();const mb=document.querySelector('.mbar');document.documentElement.style.setProperty('--mbh',(tel()?0:mb.offsetHeight)+'px');
+function render(){if(tel()&&S.vista==='mes')S.vista='sem';closePop();bar();const mb=document.querySelector('.mbar');document.documentElement.style.setProperty('--mbh',(tel()?0:mb.offsetHeight)+'px');
   const sc=document.querySelector('.qsc'),st=sc?sc.scrollTop:0;
   document.getElementById('app').innerHTML=V[S.scr]();
   const sc2=document.querySelector('.qsc');if(sc2)sc2.scrollTop=st;}
-function irVista(v,k){S.vista=v;if(k){S.dia=k;S.mes=K(DT(k).getFullYear(),DT(k).getMonth(),1);}if(tel())S.pt='t';render();}
+function irVista(v,k){if(v==='mes'&&tel())v='sem';S.vista=v;if(k){S.dia=k;S.mes=K(DT(k).getFullYear(),DT(k).getMonth(),1);}if(tel())S.pt='t';render();}
 
 /* ───── Eventos ───── */
 let noClick=0;
@@ -1886,9 +2365,22 @@ function moverCal(n){const v=S.vista;
   render();}
 document.addEventListener('click',e=>{
   if(Date.now()-noClick<350){e.preventDefault();return;}
-  const t=e.target.closest('button,[data-close],label.set');if(!t)return;
+  const pa=popAnc;if(pa&&!e.target.closest('#pop')){closePop();if(pa.contains(e.target))return;}
+  const t=e.target.closest('button,[data-close],label.set,[data-det],[data-tg]');if(!t)return;
   const d=t.dataset;
   if(d.close){closeM();return;}
+  if(d.dis){S.dis=+d.dis;S.sel=null;render();return;}
+  if(d.popx){closePop();return;}
+  if(d.selx){S.sel=null;render();return;}
+  if(d.sum){S.sel={t:'r'};render();return;}
+  if(d.ayuda){pop(ayudaPop(),t);return;}
+  if(d.ciclo){pop(cicloPop(),t);return;}
+  if(d.det){verDet(d.det,t);return;}
+  if(d.tg){if(e.target.closest('.b3')||!R().prog)return;const [f,s]=d.tg.split(',');if(f<MAN)return;
+    const r=t.getBoundingClientRect(),a=Math.floor((H0+(e.clientY-r.top)/+d.ppm)/15)*15,tt=turnoDe(a);
+    if(!tramo(f,+s,tt)){toast('Sin tiempo de Ortopedia en ese turno.','info');return;}
+    const H=huecos(f,+s,tt,15).find(([x,y])=>a>=x-15&&a<y);if(!H){toast('Ahí no hay espacio libre.','info');return;}
+    S.sel={t:'h',f,s:+s,a:Math.max(H[0],a)};render();return;}
   if(d.scr){S.scr=d.scr;closeM();if(d.scr==='sol')S.fEnv=null;render();scrollTo(0,0);return;}
   if(d.rol){S.rol=d.rol;closeM();render();return;}
   if(d.th!==undefined){if(d.th)document.documentElement.dataset.theme=d.th;else delete document.documentElement.dataset.theme;bar();return;}
@@ -1909,7 +2401,7 @@ document.addEventListener('click',e=>{
   if(d.hmano){const [pid,f,s,a]=d.hmano.split('|');abrirHoja(pid,{f,s:+s,a:+a});return;}
   if(d.hueco){const [k,s,t,a]=d.hueco.split(',');elegirPac(k,+s,+t,+a);return;}
   if(d.pick){const [pid,k,s,a]=d.pick.split('|');abrirHoja(pid,{f:k,s:+s,a:+a});return;}
-  if(d.cir){hojaCir(+d.cir);return;}
+  if(d.cir){if(S.dis===1)hojaCir(+d.cir);else verDet('c:'+d.cir,t);return;}
   if(d.oc){const c=byId(+d.oc);toast(`Ocupado por ${SV[c.sv][0]}, ${hm(c.a)}–${hm(fin(c))}. El detalle está en el modo colegiado.`,'info');return;}
   if(d.mov){const c=byId(+d.mov);abrirHoja('c'+c.id,{f:c.f,s:c.s,a:c.a});return;}
   if(d.desp){desprogramar(+d.desp);return;}
@@ -1945,8 +2437,8 @@ document.addEventListener('click',e=>{
   if(d.cfg){const [k,n]=d.cfg.split('|');CFG[k]=Math.max(1,CFG[k]+(+n));render();return;}
 });
 document.addEventListener('input',e=>{const el=e.target;
-  const map={'f-nss':'nss','f-pac':'pac','f-ed':'ed','f-matq':'matq','a-dx':'dx','a-op':'op'};
-  if(map[el.id]){let v=el.value;if(el.id==='f-nss'||el.id==='f-ed'){v=v.replace(/\D/g,'');if(v!==el.value)el.value=v;}S.f[map[el.id]]=v;const tx=document.querySelector('.fbar .tx');if(tx){const n=faltas().length;tx.innerHTML=n?`Falta${n===1?'':'n'} <b>${n}</b> cosa${n===1?'':'s'} para enviar`:'<b>Todo completo y vigente.</b> Listo para enviar';}return;}
+  const map={'f-agr':'agr','f-nss':'nss','f-pac':'pac','f-ed':'ed','f-matq':'matq','a-dx':'dx','a-op':'op'};
+  if(map[el.id]){let v=el.value;if(el.id==='f-nss'||el.id==='f-ed'){v=v.replace(/\D/g,'');if(v!==el.value)el.value=v;}if(el.id==='f-agr'){v=v.toUpperCase().replace(/[^0-9A-Z]/g,'').slice(0,8);if(v!==el.value)el.value=v;}S.f[map[el.id]]=v;const tx=document.querySelector('.fbar .tx');if(tx){const n=faltas().length;tx.innerHTML=n?`Falta${n===1?'':'n'} <b>${n}</b> cosa${n===1?'':'s'} para enviar`:'<b>Todo completo y vigente.</b> Listo para enviar';}return;}
   const mb=/^b-(dx|op)$/.exec(el.id);if(mb){S.f[mb[1]+'q']=el.value;S.f[mb[1]+'i']=0;refrescarRes(mb[1]);return;}
   if(el.id==='u-otro'){S.ur.otro=el.value;const b=document.querySelector('[data-uok]');if(b)b.disabled=!el.value.trim();return;}
   if(el.id==='h-notas'){S.hp.notas=el.value;return;}
@@ -1970,60 +2462,112 @@ document.addEventListener('keydown',e=>{const el=e.target;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!L.length)return;e.preventDefault();A[k+'i']=(A[k+'i']+(e.key==='ArrowDown'?1:-1)+L.length)%L.length;refrescarRes(k);return;}
     if(e.key==='Enter'){e.preventDefault();if(L[A[k+'i']])elegir(k,L[A[k+'i']].c);return;}}
   if(el.dataset&&el.dataset.asa&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();const id=el.dataset.asa;reacomodar(id,e.key==='ArrowUp'?-1:1);document.querySelector(`[data-asa="${id}"]`)?.focus();return;}
-  if(e.key==='Escape'&&document.querySelector('#capa .modal'))closeM();
+  if(el.matches&&el.matches('[data-det][role="button"]')){
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();return;}
+    if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')&&el.querySelector('[data-asa]')){e.preventDefault();const id=el.dataset.qid;reacomodar(id,e.key==='ArrowUp'?-1:1);document.querySelector(`[data-qid="${id}"]`)?.focus();return;}}
+  if(e.key==='Escape'&&document.querySelector('#capa .modal')){closeM();return;}
+  if(e.key==='Escape'&&popAnc){closePop();return;}
+  if(e.key==='Escape'&&S.scr==='tab'&&S.dis===3&&S.sel){S.sel=null;render();}
 });
 function listaDe(id){return Q.piso.some(p=>p.id===id)?'piso':'ext';}
 function reacomodar(id,n){const L=Q[listaDe(id)],vis=L.filter(p=>!p.blk&&(listaDe(id)==='piso'||!S.fInc||grupo(p)===S.fInc));
   const i=vis.findIndex(p=>p.id===id),j=i+n;if(j<0||j>=vis.length)return;
   const a=L.indexOf(vis[i]),b=L.indexOf(vis[j]);[L[a],L[b]]=[L[b],L[a]];S.hl=id;render();}
 
-/* ───── Arrastrar y soltar: de la cola al tablero o al mes, mover cirugías y reacomodar la cola ───── */
-let dg=null,ghost=null,tgtEl=null,insEl=null;
+/* ───── Arrastrar y soltar (eventos de puntero: ratón, dedo y pluma; funciona dentro de un iframe) ─────
+   De la cola al tablero (día, semana o mes), mover cirugías y reacomodar la cola.
+   Ratón: se arrastra desde el asa o el renglón. Dedo: el asa arrastra al momento; el renglón, tras mantenerlo apretado. */
+let dg=null,ghost=null,tgtEl=null,insEl=null,phEl=null;
+function dePac(){return dg?pac(dg.id):null;}
 function objetivo(x,y){const el=document.elementFromPoint(x,y);if(!el)return null;
-  const m=el.closest('[data-mday]');if(m)return {k:'mes',f:m.dataset.mday,el:m};
+  if(dg&&dg.list&&dg.list.isConnected&&el.closest('[data-ql]')===dg.list)return {k:'cola',el:dg.list};
+  if(dg&&dg.k!=='c'&&el.closest('.ptabs [data-pt="t"]'))return {k:'tab',el:el.closest('[data-pt="t"]')};
+  const g=el.closest('[data-tg]');
+  if(g){const [f,s]=g.dataset.tg.split(','),r=g.getBoundingClientRect(),ppm=+g.dataset.ppm,p=dePac(),du=p?p.du:60;
+    let a=snap(H0+(y-r.top)/ppm-(dg?dg.gm:0));a=Math.max(H0,Math.min(H1-15,a));return {k:'tg',f,s:+s,a,el:g};}
   const h=el.closest('[data-hueco]');if(h){const [f,s,t,a]=h.dataset.hueco.split(',');return {k:'hueco',f,s:+s,t:+t,a:+a,el:h.closest('[data-cel]')||h};}
   const c=el.closest('[data-cel]');if(c){const [f,s,t]=c.dataset.cel.split(',');return {k:'cel',f,s:+s,t:+t,el:c};}
+  const m=el.closest('[data-mday],[data-vdia],[data-wkopen],[data-day]');
+  if(m){const f=m.dataset.mday||m.dataset.vdia||m.dataset.wkopen||m.dataset.day;if(dg&&dg.k==='c')return null;return {k:'mes',f,el:m};}
   return null;}
-function marcar(o){if(tgtEl&&(!o||tgtEl!==o.el)){tgtEl.classList.remove('drop');tgtEl=null;}if(o){tgtEl=o.el;o.el.classList.add('drop');}}
-function insPos(y){const list=dg.el.parentElement,rows=[...list.querySelectorAll(':scope > .qr')];let best=null;
+/* ¿Cabe? Para pintar el destino de azul o de rojo antes de soltar */
+function cabe(o){if(!o||!dg)return true;const p=dePac();if(!p)return false;
+  if(o.k==='tab'||o.k==='cola')return true;
+  if(o.f<MAN||FEST[o.f])return false;
+  if(o.k==='tg')return !validar(dg.id,o.f,o.s,o.a);
+  if(o.k==='mes')return !!tramos(o.f).length;
+  if(o.k==='hueco'&&!revisar(o.f,o.s,o.a,p.du,p.ex).block)return true;
+  return primerLibre(o.f,o.s,o.t,p.du,p.ex)!=null;}
+function marcar(o){if(tgtEl&&(!o||tgtEl!==o.el)){tgtEl.classList.remove('drop','nodrop');tgtEl=null;}
+  if(o&&o.k!=='cola'){tgtEl=o.el;const ok=cabe(o);o.el.classList.toggle('drop',ok);o.el.classList.toggle('nodrop',!ok);}
+  fantasma(o);if(ghost)ghost.classList.toggle('tenue',!!o&&o.k==='tg');}
+/* Bloque fantasma: la duración real sobre la rejilla; rojo si se encima */
+function fantasma(o){if(!o||o.k!=='tg'){if(phEl){phEl.remove();phEl=null;}return;}
+  const p=dePac(),ppm=+o.el.dataset.ppm,m=validar(dg.id,o.f,o.s,o.a);
+  if(!phEl){phEl=document.createElement('div');phEl.innerHTML='<span></span>';}
+  if(phEl.parentElement!==o.el)o.el.appendChild(phEl);
+  const r=o.el.getBoundingClientRect();
+  phEl.className='ph'+(m?' bad':'')+(r.right+150>innerWidth?' izq':'');
+  phEl.style.top=(o.a-H0)*ppm+'px';phEl.style.height=Math.max(8,Math.min(p.du,H1-o.a)*ppm)+'px';
+  phEl.firstChild.textContent=m?(m.startsWith('Se encima')?'Se encima':'Aquí no'):`${hm(o.a)}–${hm(o.a+p.du)}`;}
+function insPos(y){const rows=[...dg.list.querySelectorAll(':scope > [data-qid]')];let best=null;
   for(const r of rows){const b=r.getBoundingClientRect();if(y<b.top+b.height/2){best={r,bot:false};break;}}
   if(!best&&rows.length)best={r:rows[rows.length-1],bot:true};
   if(insEl)insEl.classList.remove('ins','bot');insEl=best&&best.r;if(insEl){insEl.classList.add('ins');if(best.bot)insEl.classList.add('bot');}return best;}
-function iniciar(x,y){dg.on=true;const r=dg.el.getBoundingClientRect();dg.ox=x-r.left;dg.oy=y-r.top;
-  ghost=dg.el.cloneNode(true);ghost.classList.add('ghost');ghost.removeAttribute('data-qid');ghost.removeAttribute('data-cir');ghost.style.width=Math.min(r.width,340)+'px';ghost.style.background='var(--cell)';ghost.style.borderRadius='14px';
-  ghost.style.transform=`translate(${r.left}px,${r.top}px) scale(1.03)`;document.body.appendChild(ghost);dg.el.classList.add('dragsrc');document.body.classList.add('dragging');}
-function moverG(x,y){ghost.style.transform=`translate(${x-dg.ox}px,${y-dg.oy}px) scale(1.03) rotate(-1deg)`;
-  if(dg.k==='asa'){dg.ins=insPos(y);}else marcar(objetivo(x,y));
+function limpiarIns(){if(insEl)insEl.classList.remove('ins','bot');insEl=null;}
+function iniciar(x,y){dg.on=true;const r=dg.el.getBoundingClientRect();dg.ox=Math.min(x-r.left,40);dg.oy=Math.min(y-r.top,20);
+  if(dg.el.classList.contains('b3')||dg.el.classList.contains('wc')||dg.el.classList.contains('c2')||dg.el.classList.contains('q3')){const p=dePac();
+    ghost=document.createElement('div');ghost.className='ghost gpill';ghost.innerHTML=`<i style="--d:${p.org==='piso'?'var(--acc-solid)':'var(--teal)'}"></i>${esc(apell(p.pac))} · ${durC(p.du)}`;dg.ox=16;dg.oy=18;}
+  else{ghost=dg.el.cloneNode(true);ghost.classList.add('ghost');['data-qid','data-cir','data-det','data-qdrag','data-cdrag','role','tabindex'].forEach(a=>ghost.removeAttribute(a));ghost.querySelectorAll('[data-asa]').forEach(n=>n.removeAttribute('data-asa'));ghost.style.width=Math.min(r.width,340)+'px';ghost.style.background='var(--cell)';ghost.style.borderRadius='14px';}
+  ghost.setAttribute('aria-hidden','true');ghost.style.transform=`translate(${x-dg.ox}px,${y-dg.oy}px) scale(1.04)`;document.body.appendChild(ghost);
+  dg.el.classList.add('dragsrc');document.body.classList.add('dragging');closePop();
+  try{navigator.vibrate&&navigator.vibrate(8);}catch(err){}
+  /* En teléfono la cola y el tablero son pestañas: al levantar un renglón, el tablero aparece debajo del dedo */
+  if(tel()&&S.pt==='q'&&dg.k==='q'&&!(dg.asa&&dg.pt==='touch'))aTablero();}
+/* El renglón tomado se conserva fuera de la vista: el dedo sigue enviando sus eventos a él */
+function aTablero(){const src=dg.el;S.pt='t';render();dg.list=null;let h=document.getElementById('sosten');if(!h){h=document.createElement('div');h.id='sosten';h.setAttribute('aria-hidden','true');h.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden';document.body.appendChild(h);}h.appendChild(src);}
+function moverG(x,y){ghost.style.transform=`translate(${x-dg.ox}px,${y-dg.oy}px) scale(1.04) rotate(-1deg)`;
+  const o=objetivo(x,y);dg.last=o;
+  if(o&&o.k==='cola'){marcar(null);dg.ins=insPos(y);}else{limpiarIns();dg.ins=null;marcar(o);}
+  if(o&&o.k==='tab'){if(!dg.tabT)dg.tabT=setTimeout(()=>{if(dg&&dg.on)aTablero();},450);}else if(dg.tabT){clearTimeout(dg.tabT);dg.tabT=null;}
   if(y<70)scrollBy(0,-14);else if(y>innerHeight-70)scrollBy(0,14);
-  const q=document.querySelector('.qsc');if(dg.k==='asa'&&q){const b=q.getBoundingClientRect();if(y<b.top+40)q.scrollTop-=10;else if(y>b.bottom-40)q.scrollTop+=10;}}
-function terminar(){if(ghost)ghost.remove();ghost=null;marcar(null);if(insEl)insEl.classList.remove('ins','bot');insEl=null;
-  document.querySelectorAll('.dragsrc').forEach(x=>x.classList.remove('dragsrc'));document.body.classList.remove('dragging');if(dg&&dg.tm)clearTimeout(dg.tm);dg=null;}
+  const q=dg.list&&dg.list.closest('.qsc');if(q&&o&&o.k==='cola'){const b=q.getBoundingClientRect();if(y<b.top+40)q.scrollTop-=10;else if(y>b.bottom-40)q.scrollTop+=10;}}
+function terminar(){if(ghost)ghost.remove();ghost=null;marcar(null);limpiarIns();
+  document.querySelectorAll('.dragsrc').forEach(x=>x.classList.remove('dragsrc'));document.body.classList.remove('dragging');const sh=document.getElementById('sosten');if(sh)sh.innerHTML='';
+  if(dg){if(dg.tm)clearTimeout(dg.tm);if(dg.tabT)clearTimeout(dg.tabT);}dg=null;}
 document.addEventListener('pointerdown',e=>{if(e.button>0||document.querySelector('#capa .modal'))return;
+  if(e.target.closest('#pop'))return;
   const asa=e.target.closest('[data-asa]');
-  if(asa){dg={k:'asa',id:asa.dataset.asa,el:asa.closest('.qr'),x:e.clientX,y:e.clientY,on:false,pt:e.pointerType};return;}
+  if(asa){const row=asa.closest('[data-qid]');dg={k:'q',id:asa.dataset.asa,el:row,list:row.closest('[data-ql]'),asa:1,x:e.clientX,y:e.clientY,on:false,pt:e.pointerType,gm:10};return;}
   const c=e.target.closest('[data-cdrag]');
   if(!c&&e.target.closest('button,a,input,select,textarea,label'))return;
   const q=e.target.closest('[data-qdrag]');const el=c||q;if(!el)return;
-  dg={k:c?'c':'q',id:c?'c'+c.dataset.cir:q.dataset.qid,el,x:e.clientX,y:e.clientY,on:false,pt:e.pointerType};
-  if(e.pointerType==='touch')dg.tm=setTimeout(()=>{if(dg&&!dg.on)iniciar(dg.x,dg.y);},380);});
+  let gm=10;if(c){const lane=c.closest('[data-tg]');if(lane)gm=(e.clientY-c.getBoundingClientRect().top)/+lane.dataset.ppm;}
+  dg={k:c?'c':'q',id:c?'c'+c.dataset.cir:q.dataset.qid,el,list:q?q.closest('[data-ql]'):null,x:e.clientX,y:e.clientY,on:false,pt:e.pointerType,gm};
+  if(e.pointerType!=='mouse')dg.tm=setTimeout(()=>{if(dg&&!dg.on){iniciar(dg.x,dg.y);moverG(dg.x,dg.y);}},380);});
 document.addEventListener('pointermove',e=>{if(!dg)return;
-  if(!dg.on){const dist=Math.hypot(e.clientX-dg.x,e.clientY-dg.y);if(dg.pt==='touch'&&dg.k!=='asa'){if(dist>8){clearTimeout(dg.tm);dg=null;}return;}if(dist<5)return;iniciar(dg.x,dg.y);}
+  if(!dg.on){const dist=Math.hypot(e.clientX-dg.x,e.clientY-dg.y);
+    if(dg.pt!=='mouse'&&!dg.asa){if(dist>8){clearTimeout(dg.tm);dg=null;}return;}
+    if(dist<5)return;iniciar(dg.x,dg.y);}
   moverG(e.clientX,e.clientY);});
-document.addEventListener('touchmove',e=>{if(dg&&dg.on)e.preventDefault();},{passive:false});
+document.addEventListener('touchmove',e=>{if(dg&&(dg.on||dg.asa))e.preventDefault();},{passive:false});
+document.addEventListener('contextmenu',e=>{if(dg)e.preventDefault();});
 document.addEventListener('pointerup',e=>{if(!dg)return;if(!dg.on){terminar();return;}
-  const k=dg.k,id=dg.id,ins=dg.ins,o=k==='asa'?null:objetivo(e.clientX,e.clientY);terminar();noClick=Date.now();
-  if(k==='asa'){if(!ins)return;const L=Q[listaDe(id)],p=L.find(x=>x.id===id),ref=quien(ins.r.dataset.qid);if(!ref||ref===p)return;
+  const id=dg.id,ins=dg.ins,o=objetivo(e.clientX,e.clientY),list=dg.list;terminar();noClick=Date.now();
+  if(o&&o.k==='cola'){if(!ins)return;const L=Q[listaDe(id)],p=L.find(x=>x.id===id),ref=quien(ins.r.dataset.qid);if(!p||!ref||ref===p)return;
     L.splice(L.indexOf(p),1);L.splice(L.indexOf(ref)+(ins.bot?1:0),0,p);S.hl=id;render();return;}
-  if(o)soltar(id,o);});
+  if(o&&o.k!=='tab')soltar(id,o);});
 document.addEventListener('pointercancel',()=>{if(dg)terminar();});
-function soltar(pid,o){
+function soltar(pid,o){const p=pac(pid);if(!p)return;
   if(o.f<MAN){toast('Solo se programa de mañana en adelante.','warn');return;}
   if(FEST[o.f]){toast(`${FEST[o.f]}: ese día no hay quirófano.`,'warn');return;}
   if(o.k==='mes'){abrirHuecos(pid,o.f);return;}
-  const p=pac(pid);
-  if(o.k==='hueco'){abrirHoja(pid,{f:o.f,s:o.s,a:o.a});return;}
-  const a=primerLibre(o.f,o.s,o.t,p.du,p.ex);
-  abrirHoja(pid,{f:o.f,s:o.s,a:a!=null?a:TUR[o.t].a});}
+  if(o.k==='tg'){const m=validar(pid,o.f,o.s,o.a);if(m){toast(`${m} No se programó: suéltalo en un espacio libre.`,'warn');return;}abrirHoja(pid,{f:o.f,s:o.s,a:o.a});return;}
+  let a=null;
+  if(o.k==='hueco'&&!revisar(o.f,o.s,o.a,p.du,p.ex).block)a=o.a;
+  if(a==null)a=primerLibre(o.f,o.s,o.t,p.du,p.ex);
+  if(a==null){toast(`No cabe: ${SALAS[o.s]} no tiene ${durC(p.du)} libres en ese turno sin encimarse.`,'warn');return;}
+  abrirHoja(pid,{f:o.f,s:o.s,a});}
 
 render();
 let wasTel=tel();
