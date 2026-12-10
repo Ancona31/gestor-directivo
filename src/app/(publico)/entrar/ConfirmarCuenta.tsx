@@ -17,7 +17,7 @@ import { entrarConPinJefe } from "@/lib/servidor/pin-jefe";
 
 /**
  * Segundo factor del jefe: registrar (la primera vez) o confirmar con su huella o cara (passkey,
- * o el teléfono por QR en una computadora sin passkey propia) o con su PIN de 4 números (0597).
+ * o el teléfono por QR en una computadora sin passkey propia) o con su PIN de 4 o 6 números (0597, 0821).
  * El PIN bloqueado nunca quita la passkey: la pantalla lo dice y el botón sigue ahí.
  *
  * `alConfirmar` (0603): confirmar a media pantalla, cuando la confirmación venció. Al confirmar
@@ -40,6 +40,8 @@ export function ConfirmarCuenta({
   const conPinDisponible = modo === "verificar" && Boolean(pin?.tiene);
   const [conPin, setConPin] = useState(conPinDisponible && Boolean(pin?.preferido));
   const [valor, setValor] = useState("");
+  // Cuántos números tiene su PIN (0821): al último se envía solo, sea de 4 o de 6.
+  const largo = pin?.largo ?? 4;
   const [bloqueo, setBloqueo] = useState<BloqueoPin | null>(pin?.bloqueo ?? null);
   const [ahora, setAhora] = useState(() => new Date());
 
@@ -126,7 +128,7 @@ export function ConfirmarCuenta({
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (/^\d{4}$/.test(valor)) enviarPin(valor);
+          if (valor.length === largo) enviarPin(valor);
         }}
       >
         {bloqueo ? avisoError : null}
@@ -140,9 +142,10 @@ export function ConfirmarCuenta({
             valor={valor}
             alCambiar={(v) => {
               setValor(v);
-              // Al cuarto número se envía solo: en la computadora, cuatro teclas y listo.
-              if (v.length === 4 && !ocupado) enviarPin(v);
+              // Al último número se envía solo: en la computadora, cuatro (o seis) teclas y listo.
+              if (v.length === largo && !ocupado) enviarPin(v);
             }}
+            largo={largo}
             autoFocus
             error={error}
           />

@@ -12,6 +12,11 @@ hasta 0820). Detalle técnico: `docs/propuestas/acceso-plan-tecnico.md` §9.
 **6** números y códigos de un solo uso de **4** números para todos los grupos. Las únicas diferencias
 aprobadas son las tres de §1.1.
 
+El PIN de la **cuenta del jefe** (Jefatura › Mi PIN, en lugar de la huella o cara en la computadora)
+es otro y no cambia esta regla: **4 o 6** números (10 dic, tarde; 0821). El de 4 que ya tiene sigue
+sirviendo y nadie lo obliga a cambiarlo; al crearlo o cambiarlo elige 4 o 6. Al entrar se envía solo
+al último número: el servidor dice cuántos tiene el guardado (solo el largo, después de la contraseña).
+
 | Grupo | Entra con | Ve |
 |---|---|---|
 | Médico de base del servicio | Nombre + PIN de 6, o huella/cara | Todo lo del personal (como hoy) |

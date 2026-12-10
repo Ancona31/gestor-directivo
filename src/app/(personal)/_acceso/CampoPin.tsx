@@ -4,7 +4,7 @@ import { Campo } from "@/componentes/ui";
 
 /**
  * PIN de números: teclado numérico, sin autocompletar ni mostrarlo. El largo es el del PIN que se
- * pide: 6 el personal (0802), 4 el de la cuenta del jefe (0597, por omisión). Con `alCompletar`,
+ * pide: 6 el personal (0802); el de la cuenta del jefe es de 4 (0597, por omisión) o de 6 (0821). Con `alCompletar`,
  * se envía solo al escribir el último número (menos toques): no hace falta un botón.
  */
 export function CampoPin({

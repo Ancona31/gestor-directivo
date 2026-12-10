@@ -6,7 +6,9 @@ import { Alerta, Aviso, Boton, FilaLista, Lista, Modal, Pantalla } from "@/compo
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
 import {
   cuandoIntento,
+  esPinJefe,
   explicacionSinPin,
+  MENSAJE_LARGO_PIN_JEFE,
   MENSAJE_PIN_OBVIO,
   pinObvio,
   type IntentoPin,
@@ -68,7 +70,7 @@ export function MiPin({
 
   function guardar() {
     setError(null);
-    if (!/^\d{4}$/.test(pin)) return setError("El PIN son 4 números.");
+    if (!esPinJefe(pin)) return setError(MENSAJE_LARGO_PIN_JEFE);
     if (pinObvio(pin)) return setError(MENSAJE_PIN_OBVIO);
     if (pin !== otraVez) return setError("Los dos PIN no coinciden.");
     iniciar(async () => {
@@ -138,7 +140,7 @@ export function MiPin({
           <>
             <Lista
               titulo="Tu PIN"
-              pie="4 números que no sean fáciles de adivinar (nada de 1234, 0000, 1212, 2580 ni años). En la computadora lo pones en lugar de usar el teléfono, siempre después de tu contraseña. Si alguien lo intenta 5 veces en un equipo, se bloquea 10 minutos ahí; tu huella o cara siguen funcionando."
+              pie="4 o 6 números que no sean fáciles de adivinar (nada de 1234, 123456, 0000, 1212, 2580 ni años). Si ya tienes uno de 4, sigue sirviendo. En la computadora lo pones en lugar de usar el teléfono, siempre después de tu contraseña. Si alguien lo intenta 5 veces en un equipo, se bloquea 10 minutos ahí; tu huella o cara siguen funcionando."
             >
               <FilaLista
                 icono="candado"
@@ -227,11 +229,20 @@ export function MiPin({
             guardar();
           }}
         >
-          <CampoPin etiqueta="PIN nuevo" valor={pin} alCambiar={setPin} autoFocus />
+          {/* 4 o 6 números (0821): se guarda con el botón, así que no hace falta elegir el largo. */}
+          <CampoPin
+            etiqueta="PIN nuevo"
+            valor={pin}
+            alCambiar={setPin}
+            largo={6}
+            ayuda="4 o 6 números."
+            autoFocus
+          />
           <CampoPin
             etiqueta="Escríbelo otra vez"
             valor={otraVez}
             alCambiar={setOtraVez}
+            largo={6}
             error={error}
           />
           <button type="submit" hidden aria-hidden tabIndex={-1} />
