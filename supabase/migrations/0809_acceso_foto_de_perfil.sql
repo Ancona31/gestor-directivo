@@ -70,7 +70,10 @@ create index fotos_perfil_persona on public.fotos_perfil (servicio_id, personal_
 alter table public.fotos_perfil enable row level security;
 alter table public.fotos_perfil force row level security;
 revoke all on public.fotos_perfil from public, anon, authenticated, service_role;
-grant select on public.fotos_perfil to authenticated;
+-- Solo columnas sin datos de sesión (creado_por_sesion es el usuario de Auth de un equipo ajeno; lo
+-- de retiro no se ve porque solo se leen las vigentes). La app lee por app.fotos_de y app.mi_foto.
+grant select (id, unidad_id, servicio_id, personal_id, ruta, bytes, creado_en, confirmada_en)
+  on public.fotos_perfil to authenticated;
 -- Solo las vigentes del servicio y la unidad de la sesión (las reservas y las retiradas, nadie).
 create policy fotos_perfil_leer on public.fotos_perfil for select to authenticated
   using (servicio_id = (select app.servicio_id()) and unidad_id = (select app.unidad_id())

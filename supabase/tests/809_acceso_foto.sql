@@ -109,6 +109,10 @@ begin
     'la clave de servicio no reserva por nadie: la reserva es de la sesión';
   assert not has_function_privilege('authenticated', 'app.persona_de_mi_foto()', 'EXECUTE');
   assert not has_table_privilege('authenticated', 'public.fotos_perfil', 'INSERT, UPDATE, DELETE, TRUNCATE');
+  assert not has_column_privilege('authenticated', 'public.fotos_perfil', 'creado_por_sesion', 'SELECT')
+     and not has_column_privilege('authenticated', 'public.fotos_perfil', 'retirada_por', 'SELECT'),
+    'la sesión que la subió y quién la retiró no se leen';
+  assert has_column_privilege('authenticated', 'public.fotos_perfil', 'ruta', 'SELECT');
   assert not has_table_privilege('service_role', 'public.fotos_perfil', 'SELECT, INSERT, UPDATE, DELETE');
   assert (select not public and file_size_limit = 262144 and allowed_mime_types = array['image/webp']
             from storage.buckets where id = 'perfiles'), 'bucket privado, solo WebP de hasta 256 KB';
