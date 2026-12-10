@@ -123,9 +123,7 @@ test("pasado el plazo: «Este enlace ya no sirve» con la dirección del hospita
   // Este equipo ya recuerda su hospital: la entrada muestra su nombre.
   await page.getByRole("link", { name: "Ir a la entrada" }).click();
   await expect(page).toHaveURL(/\/entrada$/);
-  await expect(
-    page.getByRole("heading", { name: nombreDelHospital(s.servicioId) }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: nombreDelHospital(s.servicioId) })).toBeVisible();
   expect(sesionesDe(residente)).toEqual([]);
 
   // La computadora del piso sigue entrando, pero el PIN de 4 ya no abre.

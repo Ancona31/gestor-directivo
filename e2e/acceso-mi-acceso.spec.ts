@@ -188,7 +188,9 @@ test("mis equipos: este, otro «usado ayer» y uno «solo esta vez»; cerrar uno
     .click();
   const alerta = page.getByRole("alertdialog", { name: "¿Cerrar ese equipo?" });
   await expect(
-    alerta.getByText("Quien lo tenga dejará de entrar. Para volver a usarlo, entra con tu nombre y PIN."),
+    alerta.getByText(
+      "Quien lo tenga dejará de entrar. Para volver a usarlo, entra con tu nombre y PIN.",
+    ),
   ).toBeVisible();
   await alerta.getByRole("button", { name: "Cerrar" }).click();
   await expect(page.getByText("Equipo cerrado.")).toBeVisible();

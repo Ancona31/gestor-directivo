@@ -59,7 +59,9 @@ export function nombreDelEquipo(ua: string | null | undefined): {
 }
 
 function dias(desde: string, hasta: string): number {
-  return Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86_400_000);
+  return Math.round(
+    (Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86_400_000,
+  );
 }
 
 /** «hoy», «ayer» o «el 2 dic» (con el año si no es el de hoy). */

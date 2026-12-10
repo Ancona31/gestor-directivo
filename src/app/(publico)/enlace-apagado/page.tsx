@@ -35,7 +35,8 @@ async function Contenido({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { hasta } = await searchParams;
-  const fecha = typeof hasta === "string" && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? diaCorto(hasta) : null;
+  const fecha =
+    typeof hasta === "string" && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? diaCorto(hasta) : null;
   return (
     <div className="flex flex-1 animate-paso-adelante flex-col gap-6">
       <div className="flex flex-col items-center gap-3 pt-4 text-center">

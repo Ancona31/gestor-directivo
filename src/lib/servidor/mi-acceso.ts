@@ -35,10 +35,12 @@ export async function cambiarPinConActual(actual: string, nuevo: string): Promis
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_cambiar_pin", { p_actual: pActual, p_nuevo: pNuevo });
-  if (error) return { ok: false, error: error.code === "42501" ? SIN_SESION : "No se pudo guardar." };
-  const fila = (Array.isArray(data) ? data[0] : data) as
-    | { resultado?: string; pausado_hasta?: string | null }
-    | null;
+  if (error)
+    return { ok: false, error: error.code === "42501" ? SIN_SESION : "No se pudo guardar." };
+  const fila = (Array.isArray(data) ? data[0] : data) as {
+    resultado?: string;
+    pausado_hasta?: string | null;
+  } | null;
   switch (fila?.resultado) {
     case "ok":
       return { ok: true };
@@ -67,7 +69,8 @@ export async function cerrarMiEquipo(sesionId: string): Promise<Hecho> {
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_cerrar_mi_equipo", { p_sesion: sesionId });
-  if (error) return { ok: false, error: error.code === "42501" ? SIN_SESION : "No se pudo cerrar." };
+  if (error)
+    return { ok: false, error: error.code === "42501" ? SIN_SESION : "No se pudo cerrar." };
   return data === true ? { ok: true } : { ok: false, error: "Ese equipo ya estaba cerrado." };
 }
 
@@ -75,7 +78,8 @@ export async function cerrarMiEquipo(sesionId: string): Promise<Hecho> {
 export async function cerrarTodosMisAccesos(): Promise<Hecho> {
   const cliente = await clienteServidor();
   const { error } = await cliente.schema("app").rpc("fn_cerrar_todos_mis_accesos");
-  if (error) return { ok: false, error: error.code === "42501" ? SIN_SESION : "No se pudo cerrar." };
+  if (error)
+    return { ok: false, error: error.code === "42501" ? SIN_SESION : "No se pudo cerrar." };
   return { ok: true };
 }
 
@@ -83,7 +87,8 @@ export async function cerrarTodosMisAccesos(): Promise<Hecho> {
 export async function quitarHuellaAqui(): Promise<Hecho> {
   const cliente = await clienteServidor();
   const { error } = await cliente.schema("app").rpc("fn_quitar_huella_aqui");
-  if (error) return { ok: false, error: error.code === "42501" ? SIN_SESION : "No se pudo quitar." };
+  if (error)
+    return { ok: false, error: error.code === "42501" ? SIN_SESION : "No se pudo quitar." };
   return { ok: true };
 }
 

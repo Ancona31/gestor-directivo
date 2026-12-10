@@ -110,7 +110,9 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     // C1 + «Foto de perfil»: residente con su código.
     let e = await equipo(browser, tamano);
     await conHuella(e.contexto, e.page);
-    await e.page.goto(`${LOCAL}/h/${d.hospital}?c=${crearCodigo(d.ids.get(NOMBRES.nora)!, "alta")}`);
+    await e.page.goto(
+      `${LOCAL}/h/${d.hospital}?c=${crearCodigo(d.ids.get(NOMBRES.nora)!, "alta")}`,
+    );
     await e.page.getByRole("button", { name: "Sí, soy yo" }).click();
     await crearPin(e.page, PIN_DE_PRUEBA);
     await expect(e.page.getByRole("heading", { name: "Tu foto" })).toBeVisible();
@@ -205,7 +207,9 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     // L: transición desde el enlace de antes.
     e = await equipo(browser, tamano);
     await e.page.goto(`/e/${await crearEnlacePersona(d.servicio, NOMBRES.tomas, { pin: null })}`);
-    await expect(e.page.getByRole("heading", { name: /Los enlaces se van a apagar/ })).toBeVisible();
+    await expect(
+      e.page.getByRole("heading", { name: /Los enlaces se van a apagar/ }),
+    ).toBeVisible();
     await foto(e.page, tamano, "15-transicion-aviso");
     await e.page.getByRole("button", { name: "Crear mi PIN ahora" }).click();
     await foto(e.page, tamano, "16-transicion-crea-tu-pin");

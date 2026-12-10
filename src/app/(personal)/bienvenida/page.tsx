@@ -6,7 +6,6 @@ import { Esqueleto, MarcaAutoria } from "@/componentes/ui";
 import { destinoTrasCanje, RUTA_DESBLOQUEAR, RUTA_SIN_ACCESO } from "@/lib/acceso/canje";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { estadoDispositivo } from "@/lib/datos/sesion";
-import { miFoto } from "@/lib/servidor/fotos-perfil";
 import { Bienvenida, type ModoBienvenida } from "./Bienvenida";
 
 export const metadata: Metadata = { title: "Bienvenida" };
@@ -48,13 +47,17 @@ async function Contenido() {
       .schema("app")
       .rpc("mi_transicion")
       .then(({ data }) => data?.[0] ?? null),
-    miFoto(cliente).catch(() => null),
+    // La foto vigente según la base (su ruta), no según si se pudo firmar su URL.
+    cliente
+      .schema("app")
+      .rpc("mi_foto")
+      .then(({ data }) => data?.[0] ?? null),
   ]);
 
   let modo: ModoBienvenida;
   if (estado.porPersona && !estado.tienePin6) modo = "primer_ingreso";
   else if (transicion?.migrable && transicion.vigente && !estado.tienePin6) modo = "transicion";
-  else if (estado.porPersona && foto?.obligatoria && !foto.url) modo = "foto";
+  else if (estado.porPersona && foto?.obligatoria && !foto.ruta) modo = "foto";
   else redirect(destino);
 
   return (
@@ -66,7 +69,7 @@ async function Contenido() {
       recordado={estado.recordado}
       tienePasskey={estado.tienePasskey}
       // Solo la gente de Piso tiene foto (0809), y el paso solo si aún no tiene una.
-      foto={foto && !foto.url ? { obligatoria: foto.obligatoria } : null}
+      foto={foto && !foto.ruta ? { obligatoria: foto.obligatoria } : null}
       enlacesHasta={transicion?.enlaces_hasta ?? null}
     />
   );

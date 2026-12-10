@@ -232,7 +232,8 @@ export function MiAcceso({
                   return r.error;
                 }
               } else {
-                const r = vista.con === "huella" ? await olvideConPasskey(pin) : await definirPin(pin);
+                const r =
+                  vista.con === "huella" ? await olvideConPasskey(pin) : await definirPin(pin);
                 if (!r.ok) return r.error;
               }
               aLaLista(vista.con === "primero" ? "PIN creado." : "PIN cambiado.");
