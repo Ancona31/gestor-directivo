@@ -113,3 +113,23 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
   prolongada. Solamente que sea RT o enfermedad general, asigna un color a RT y asigna un color a
   enfermedad general. Si están prolongadas, ese color por default cambiará a rojo y será RT rojo y
   ya yo sabré que es una prolongada, igual con enfermedad general.»
+
+## 8. Observaciones a la maqueta compacta (10 de diciembre)
+
+- [Ángel] «Mejoró bastante, me gusta más.»
+- [Ángel] Detalle: «cuando doy clic a los pacientes o en los eventos, aparece la burbuja y quiero
+  hacer el scroll para abajo, la burbuja se cierra. Eso no debe ser así, me debe permitir hacer
+  scroll.»
+- [Ángel] Barra de desplazamiento: «tiene errores cuando cambia de claro a oscuro, además está muy
+  amplia. No siempre debe estar visible, debe aparecer únicamente cuando se realiza el scroll y
+  terminando debe desaparecer.»
+- [Ángel] Cola de piso: «deben de poderse agrupar… en piso únicamente por días de estancia».
+- [Ángel] Cola de externa: «no todos esos filtros se ocupan. Me gustaría que aparecieran filtro de
+  riesgo de trabajo, filtro de enfermedad general, que eso se pudiera ordenar de pacientes que más
+  tienen incapacidades a los que tienen menos y viceversa. No es necesario tener un filtro para
+  pacientes sin incapacidad. No es necesario tener un filtro para todos; esa es la vista por
+  default.»
+- [Ángel] Tiempo esperando: «también un filtro por tiempo de programación… el jefe filtra por
+  pacientes que tienen ya mucho tiempo programados y que no han podido concretarse… que los médicos
+  lo mandaron a programar y todavía no tiene fecha tentativa. Esos pacientes deben de correr su
+  contador.»

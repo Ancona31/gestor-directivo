@@ -34,6 +34,12 @@ Dos colas separadas, en pestañas, más las suspendidas:
   mandó, diagnóstico, operación, material, sangre, ambulatoria o con ingreso, y vigencia del
   protocolo («Vence VPA en 12 días»). Orden sugerido: riesgo de trabajo y prolongados → enfermedad
   general → sin incapacidad; el jefe reacomoda.
+- **Ordenar y filtrar dentro de la cola:**
+  - Piso: por días de estancia (de más a menos o al revés), además del orden sugerido.
+  - Consulta externa: filtros **RT** y **EG** (sin ninguno marcado se ven todos; no hay filtro
+    «Todos», «Prolongadas» ni «Sin incapacidad»); ordenar por días de incapacidad y por tiempo
+    esperando fecha desde que el médico lo mandó (de más a menos o al revés). El contador de espera
+    corre mientras no tenga fecha.
 - **Suspendidas por reprogramar**: con su causa y qué falta; se reprograman sin volver a capturar.
 
 ## 4. Solicitud de consulta externa (médico de base, con su nombre y PIN)
@@ -67,6 +73,10 @@ Formulario corto, lista de ajustes:
 - **Diseño elegido: compacto con detalle al tocar.** La tarjeta de cada cirugía muestra hora,
   **nombre del paciente, diagnóstico y cirugía a realizar**, más colores e iconos (cama, material,
   sangre); todo lo demás se ve al tocar. El renglón de la cola: dos líneas como máximo.
+- El detalle que se abre al tocar no se cierra al desplazar la página; se cierra al tocar fuera, con
+  su botón o con Esc.
+- Barras de desplazamiento delgadas, que solo aparecen mientras se desplaza y siguen el tema claro u
+  oscuro.
 - Arrastrar y soltar de la cola al tablero, con ratón y con el dedo; la tarjeta que se lleva se ve
   en la mano mientras se arrastra.
 - En pantallas pequeñas no hay vista de mes: solo Día y Semana.
