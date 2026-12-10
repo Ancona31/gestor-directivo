@@ -77,3 +77,40 @@ construido. Etiquetas: **[Ángel]** · **[Aceptada]** · **[Claude]** · **[Desc
   fricción en su cuenta, no lo va a usar. Literal, solamente tiene que clicar, él no tiene que
   escribir nada, solamente tiene que confirmarlo. Puede haber alguna sección de notas… pero tiene
   que ser lo mínimo de fricción.»
+
+## Catálogo, sistemas, partidas y precios (10 de diciembre, tras ver las maquetas)
+
+- [Ángel] Página del proveedor: «está bien en mobile, pero necesito que hagas una versión para
+  escritorio. No puede quedar así… a pesar de que esto es mobile first, debe de haber alguna versión
+  de desktop.»
+- [Ángel] Cambio anual y carga del contrato: «cada año en ocasiones se cambia el proveedor. Esos
+  proveedores mandan una tabla del contrato donde dice la clave, los sistemas que traen y el precio.
+  ¿Habrá alguna manera de subir el Excel al sistema que detecte la tabla y extraiga las claves junto
+  con los nombres y el precio de los sistemas? Así sería más fácil agregar por proveedor los
+  sistemas… como es una tarea anual, es algo bastante pesado para el jefe y los contratos en
+  ocasiones tardan en salir.»
+- [Ángel] «Tiene que haber un área específicamente para la configuración del material de
+  osteosíntesis y los proveedores. Y agregar los precios por clave en base al contrato, porque si no
+  la cuestión del devengo no nos va a servir de nada.»
+- [Ángel] Médicos y residentes no eligen proveedor: «no tienen por qué seleccionar el proveedor… lo
+  tenemos que dejar ya establecido por sistema. Si nosotros asignamos desde un principio qué
+  proveedor le toca cada clave, aunque el médico ocupe una clave o un implante que él quiera, el
+  proveedor se va a asignar solo.»
+- [Ángel] Sistemas y partidas: «sistema me refiero a, por ejemplo, el sistema de cadera: placa DHS,
+  todos sus tornillos, todo lo que ocupa; sistema de grandes fragmentos, placas DCP. Son
+  agrupaciones de los materiales que se ocupan con cada implante. Los proveedores tienen sus
+  partidas y a cada proveedor le toca una partida con X cantidad de sistemas, 5 sistemas, 7
+  sistemas. Las claves entre sistemas no son intercambiables o no deben de ser intercambiables, por
+  eso están divididas en sistemas. Hay implantes que se pueden usar en uno u otro sistema: un
+  tornillo 4.5 de acero se puede usar tanto en un DHS como en una placa DCP ancha. Si es del mismo
+  proveedor, probablemente no haya problema.»
+- [Ángel] Cómo se trabaja: «Esta es una parte delicada, necesitamos planearla bien… Necesito que
+  hagas otra sesión anidada para el análisis y la planeación de esta parte en específico, para no
+  mezclar tu contexto… antes de lanzarlo tenemos que dejarlo bien pulido. Esto se puede ver en
+  paralelo con quirófano: tú puedes construir el formulario de solicitud de osteosíntesis, pero la
+  configuración del catálogo de osteosíntesis con la asignación de proveedor, yo creo que sí debe
+  ser una sesión anidada aparte.»
+- [Claude] Consecuencia: «Material a medida» no pide proveedor; sale de la clave. Las plantillas de
+  la maqueta `quirofano-material.html` (plantilla = sistema + proveedor) quedan como primer boceto;
+  el modelo definitivo (sistema, partida, proveedor, clave, precio, vigencia del contrato) lo define
+  la sesión «Argus · Material de osteosíntesis».
