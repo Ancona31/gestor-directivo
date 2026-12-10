@@ -120,3 +120,5 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
 **Descartado:** bot para el envío de códigos; automatizar una cuenta personal de Telegram.
 
 **Consecuencias de diseño (del orquestador, por aprobar en la maqueta):** códigos de 8 números; «Tengo un código» pide primero el nombre y el código se anula a los 5 intentos fallidos; teléfono en la ficha, visible solo para jefe, suplente y moderador. Maqueta: `maquetas/acceso-telegram.html`.
+
+**Ángel aprobó la maqueta (10 dic 2026)** con una objeción: en «Agregar personas» no quiere nombre y teléfono juntos en un mismo texto, porque se presta a errores (un dígito de más, etc.); pidió un formulario por persona o una forma de agregar a muchos sin errores. **Respuesta en la maqueta:** un renglón por persona con casillas separadas de nombre y teléfono, revisión al escribir (10 números exactos, sin repetidos), no deja avanzar con un teléfono mal escrito, «Pegar una lista» solo pega nombres, y una pantalla «Revisa antes de enviar». Pendiente su visto bueno a esa pantalla.
