@@ -51,7 +51,8 @@ queda «Confirmado» cuando las dos confirmaron; el detalle muestra quién falta
 - Hasta tres opciones, la primera obligatoria. Cada opción: una plantilla, o a medida.
 - Cada renglón: clave (del catálogo), cantidad y **medida opcional** (texto corto).
 - Un campo **«Observaciones»**, opcional y corto. Se llama solo así: no debe invitar a escribir
-  material que no se encontró. **Solo lo ve jefatura**; no le llega al proveedor.
+  material que no se encontró. Lo escribe quien hace el pedido (médico de base o residente) y queda
+  registrado quién. **Solo lo ve jefatura**; no le llega al proveedor.
 - Se quita «Guardar como plantilla» y se quita «Agregar sin clave».
 - El médico ve claves y nombres; nunca precios ni proveedor que elegir.
 
@@ -87,7 +88,7 @@ Lo que debe aguantar, visto en un Excel de contrato (su forma, no sus datos):
   que no cuadren.
 - Sistema por nombre largo y sin número; región anatómica en su propia columna.
 - Descripción oficial muy larga: se guarda completa, pero para pedir hace falta un **nombre corto**
-  por clave y por sistema (ver §12).
+  por clave y por sistema (ver §13).
 - El archivo no dice quién es el proveedor: se elige al subir, por partida.
 - Mínimos y máximos por hospital en otra hoja: se toma solo el renglón del hospital propio, o se
   captura a mano. Se guarda el precio sin IVA y se muestra también con IVA.
@@ -176,8 +177,23 @@ servicio, sin borrado desde la app, y prueba con dos unidades. Nombres propuesto
 
 Las etapas 1 a 4 no dependen de Quirófano; la 5 se coordina con ellos.
 
-## 12. Pendiente de decidir con Ángel
+## 12. Fin del contrato sin contrato nuevo
 
-1. Hueco de enero a marzo: qué proveedor atiende mientras no sale el contrato nuevo.
-2. Si los residentes pueden escribir observaciones.
-3. Quién pone los nombres cortos de sistemas y claves («DHS», «tornillo cortical 4.5») y cuándo.
+- El contrato **sigue vigente solo** hasta que se aplica el nuevo; pasada su fecha de fin se muestra
+  «En extensión desde…». Mismo proveedor y mismos precios.
+- Jefatura puede anotar cada extensión: fecha y dinero autorizado (se suma al máximo para el
+  devengo).
+- **La app nunca impide pedir material**, ni por fecha vencida ni por dinero agotado: el pedido es
+  la evidencia de que la cirugía hace falta. Que se surta o no ya no depende del servicio.
+- Al aplicar el contrato nuevo vale la regla de la fecha de la cirugía (§5).
+
+## 13. Nombres cortos
+
+Al subir el contrato la app propone un nombre corto para cada sistema y cada pieza nueva, a partir
+del nombre oficial; jefatura los revisa en una lista y corrige. Las claves que se repiten al año
+siguiente conservan su nombre. El nombre oficial completo se guarda y se imprime junto a la clave.
+
+## 14. Pendiente de confirmar con Ángel
+
+1. La lectura de §12 (sigue solo, extensiones anotadas, nunca se impide pedir).
+2. Si el proveedor ve la medida opcional.

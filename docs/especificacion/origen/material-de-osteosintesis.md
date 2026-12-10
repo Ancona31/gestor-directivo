@@ -59,6 +59,28 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   conserva su clave y su precio; al médico le sale una sola en el buscador, la del sistema que está
   pidiendo. [Descartado] solo avisar; [Descartado] esconder las repetidas.
 
+## Tanda 4 de decisiones (10 de diciembre, modo entrevista)
+
+- [Aceptada] **Nombres cortos: la app propone y jefatura corrige.** Al subir el contrato se sugiere
+  un nombre corto por sistema y por pieza nueva; se revisa una sola vez y el año siguiente las
+  claves que se repiten lo conservan. [Descartado] escribirlos todos a mano; [Descartado] nombre
+  corto solo para sistemas.
+- [Ángel] **Fin del contrato sin contrato nuevo:** «Regularmente cuando se acaba el contrato hay una
+  cláusula… donde se realizan extensiones de contrato. O sea, se autoriza más dinero para completar
+  ese término de contrato en lo que inicia el nuevo. Hasta no tener contratos nuevos, seguimos con
+  lo mismo. Evidentemente, en algún momento, a pesar de las peticiones que hagamos nosotros, el
+  servicio de finanzas del hospital nos dice que ya no va a haber disponibilidad. Y aunque yo pida,
+  no va a haber solvencia para los materiales. En ese caso, el jefe de ortopedia debe seguir
+  pidiendo material, porque es la evidencia de que las cirugías siguen faltando. Otra cosa es que
+  no se surtan, eso ya no es asunto nuestro.»
+- [Claude] Lectura de lo anterior (por confirmar): el contrato sigue vigente solo hasta que se sube
+  el nuevo, con un letrero «En extensión desde…»; jefatura puede anotar cada extensión (fecha y
+  dinero autorizado); **la app nunca impide pedir material** por fecha vencida ni por dinero
+  agotado. [Descartado] pedidos sin proveedor durante el hueco.
+- [Aceptada] **Observaciones: las escribe quien hace el pedido** (médico de base o residente); queda
+  registrado quién. [Descartado] solo médico de base.
+- [Ángel] Autorizó hacer la maqueta del área de configuración.
+
 ## Forma del Excel que compartió Ángel (10 de diciembre)
 
 - [Ángel] «Aquí te comparto un contrato de prueba. Más o menos son así regularmente, pero pueden
@@ -107,7 +129,5 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
 
 ## No se habló todavía
 
-- Si los residentes también pueden escribir observaciones (Ángel dijo «médico de base»).
-- Qué pasa entre el 1 de enero y el día que sale el contrato nuevo (febrero o marzo).
-- IVA, y si la app avisa cuando una partida se está agotando (bloque Administrativo).
 - Si el proveedor ve la medida opcional (se propuso que sí al elegir «clave + medida opcional»).
+- Si la app avisa cuando el dinero del contrato se está agotando (bloque Administrativo).
