@@ -1,0 +1,1210 @@
+<title>Quirófano · Día y hojas</title>
+<meta name="claude:search" content="Maqueta navegable del día de quirófano de un servicio de ortopedia: publicar la programación de mañana, la hoja del día y las hojas quirúrgicas impresas con QR y código de barras, el cierre de la cirugía desde el teléfono, la suspensión con sus causas, la cirugía de urgencia con su paquete de hojas y los días festivos. Los impresos llevan encabezado institucional con barras verdes, como el censo impreso. Datos ficticios.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Maqueta navegable del día de quirófano de Argus: publicar, impresos, cierre por QR, suspensión, urgencias y festivos. Datos ficticios.">
+<style>
+/* VOICE  trabajo institucional, sobrio, tipo Apple (skill apple-design del repo); la misma app que el tablero del servicio
+   IDEA   el día de quirófano visto desde la jefatura: lo de mañana, lo que se imprime, cómo termina cada cirugía
+   PICTURE la programación de mañana por sala y turno; las hojas a escala, de la misma familia que el censo impreso
+   COLOUR tokens de la app (tema «Actual»); en papel, el verde institucional del censo (#1F4E3D) y su versión clara
+   TYPE   fuente del sistema en pantalla; en papel, Inter si está y si no la del sistema, como el censo
+   LAYOUT escritorio: encabezado, banda de estado y contenido a todo lo ancho; teléfono: una columna, el cierre a pantalla completa */
+:root{
+  --bg:#F2F2F7; --cell:#FFFFFF; --cell2:#FFFFFF; --sunk:#F2F2F7; --press:#E5E5EA;
+  --label:#000000; --label2:#58585d; --label3:#616166; --label4:#b8b8bd;
+  --sep:rgba(60,60,67,.17); --fill:rgba(120,120,128,.20); --fill3:rgba(118,118,128,.12); --fill4:rgba(116,116,128,.08);
+  --red:#FF3B30; --orange:#FF9500; --green:#34C759; --teal:#30B0C7;
+  --acc:#0060c9; --acc-solid:#0071e3; --acc-press:#0060c2; --acc-soft:#dcebff;
+  --red-text:#c4140c; --red-soft:#ffe0de; --orange-text:#a33f00; --orange-soft:#ffeed6;
+  --green-text:#1b7a34; --green-soft:#dff6e4;
+  --glass-edge:rgba(0,0,0,.06); --line:rgba(0,0,0,.07); --sh-1:rgba(0,0,0,.07); --sh-2:rgba(0,0,0,.14); --sh-3:rgba(0,0,0,.22);
+  --thumb:#FFFFFF; --thumb-line:rgba(0,0,0,.04); --desk:#E6E8EC; --dash:rgba(60,60,67,.30); --velo:rgba(0,0,0,.22);
+  --hatch:rgba(60,60,67,.10); --focus:rgba(0,113,227,.55); --c6:#00727a; --ctl:#e6e6eb; --ctl2:#efeff3;
+  --sb:rgba(60,60,67,.44); --sb2:rgba(60,60,67,.64); --frame:#1d1d1f;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --cell:#1C1C1E; --cell2:#2C2C2E; --sunk:#2C2C2E; --press:#3A3A3C;
+    --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+    --sep:rgba(84,84,88,.6); --fill:rgba(120,120,128,.36); --fill3:rgba(118,118,128,.24); --fill4:rgba(118,118,128,.18);
+    --red:#FF453A; --orange:#FF9F0A; --green:#30D158; --teal:#40C8E0;
+    --acc:#3b9bff; --acc-solid:#0071e3; --acc-press:#005fc0; --acc-soft:#13314f;
+    --red-text:#ff6961; --red-soft:#44201f; --orange-text:#ff9f0a; --orange-soft:#42301a;
+    --green-text:#30d158; --green-soft:#1d3a25;
+    --glass-edge:rgba(255,255,255,.08); --line:rgba(255,255,255,.09); --sh-1:rgba(0,0,0,.35); --sh-2:rgba(0,0,0,.5); --sh-3:rgba(0,0,0,.6);
+    --thumb:#636366; --thumb-line:rgba(255,255,255,.06); --desk:#0E0F12; --dash:rgba(235,235,245,.26); --velo:rgba(0,0,0,.45);
+    --hatch:rgba(235,235,245,.08); --focus:rgba(59,155,255,.7); --c6:#4fd6d6; --ctl:#2c2c2e; --ctl2:#3a3a3c;
+    --sb:rgba(235,235,245,.40); --sb2:rgba(235,235,245,.62); --frame:#3a3a3c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --cell:#1C1C1E; --cell2:#2C2C2E; --sunk:#2C2C2E; --press:#3A3A3C;
+  --label:#FFFFFF; --label2:#aeaeb2; --label3:#98989f; --label4:#5a5a5f;
+  --sep:rgba(84,84,88,.6); --fill:rgba(120,120,128,.36); --fill3:rgba(118,118,128,.24); --fill4:rgba(118,118,128,.18);
+  --red:#FF453A; --orange:#FF9F0A; --green:#30D158; --teal:#40C8E0;
+  --acc:#3b9bff; --acc-solid:#0071e3; --acc-press:#005fc0; --acc-soft:#13314f;
+  --red-text:#ff6961; --red-soft:#44201f; --orange-text:#ff9f0a; --orange-soft:#42301a;
+  --green-text:#30d158; --green-soft:#1d3a25;
+  --glass-edge:rgba(255,255,255,.08); --line:rgba(255,255,255,.09); --sh-1:rgba(0,0,0,.35); --sh-2:rgba(0,0,0,.5); --sh-3:rgba(0,0,0,.6);
+  --thumb:#636366; --thumb-line:rgba(255,255,255,.06); --desk:#0E0F12; --dash:rgba(235,235,245,.26); --velo:rgba(0,0,0,.45);
+  --hatch:rgba(235,235,245,.08); --focus:rgba(59,155,255,.7); --c6:#4fd6d6; --ctl:#2c2c2e; --ctl2:#3a3a3c;
+  --sb:rgba(235,235,245,.40); --sb2:rgba(235,235,245,.62); --frame:#3a3a3c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--label);margin:0;overflow-x:clip;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,sans-serif;
+  font-size:15px;line-height:1.35;letter-spacing:-.012em;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
+button[disabled]{cursor:default}
+input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+select{color:var(--label);background-color:var(--ctl)}
+select option{background-color:var(--cell);color:var(--label)}
+input::placeholder,textarea::placeholder{color:var(--label3);opacity:1}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+.num{font-variant-numeric:tabular-nums}
+.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ic.s13{width:13px;height:13px;stroke-width:2.4}.ic.s15{width:15px;height:15px}
+.wrapx{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.in{max-width:1280px;margin-inline:auto}
+/* Barra de la maqueta */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--desk)}
+.mbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:color-mix(in srgb,var(--desk) 80%,transparent);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);box-shadow:0 .5px 0 var(--sep);padding-block:8px}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.mt{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin-right:auto;min-width:0}
+.mt b{font-size:15px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.fict{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:600;color:var(--orange-text);background:var(--orange-soft);white-space:nowrap}
+.lbl-m{font-size:12px;font-weight:600;color:var(--label2);white-space:nowrap}
+.mg{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:2px;border-radius:10px;background:var(--fill3);max-width:100%}
+.seg button{min-height:30px;padding:0 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--label2);white-space:nowrap;flex:none}
+.seg button[aria-pressed="true"]{background:var(--thumb);color:var(--label);box-shadow:0 1px 3px var(--sh-1),0 0 0 .5px var(--thumb-line)}
+@media (max-width:760px){.mbar{position:relative;top:0}.mt{width:100%}.mg{width:100%;flex-wrap:wrap}.mg .seg{flex:1}.mg .seg button{flex:1 0 auto}}
+/* Encabezado */
+.vh{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;padding:18px 0 12px}
+.vh h1{margin:0;font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.033em}
+.vh p{margin:4px 0 0;font-size:14px;color:var(--label2)}
+.vh .hst{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.who{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--label2);min-width:0}
+.who b{display:block;color:var(--label);font-weight:600;font-size:13.5px}
+.ava{width:30px;height:30px;border-radius:99px;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:#fff;flex:none;background:var(--acc-solid)}
+@media (max-width:760px){.vh .who{display:none}.vh h1{font-size:26px}}
+/* Piezas */
+.card{background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);overflow:hidden;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;transition:transform .12s,background-color .12s}
+.btn:active{transform:scale(.96)}
+.btn.solid{background:var(--acc-solid);color:#fff}
+.btn.solid:active{background:var(--acc-press)}
+.btn.tint{background:var(--acc-soft);color:var(--acc)}
+.btn.gray{background:var(--fill3);color:var(--label)}
+.btn.plain{color:var(--acc);padding:0 6px}
+.btn.red{background:var(--red-soft);color:var(--red-text)}
+.btn.redsolid{background:var(--red-text);color:#fff}
+.btn.big{min-height:48px;border-radius:14px;font-size:16px;padding:0 18px}
+.btn.sm{min-height:30px;padding:0 12px;font-size:13px}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.banner{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 10px;padding:11px 13px;border-radius:14px;font-size:14px;line-height:19px;margin-bottom:10px}
+.banner>.ic{margin-top:1px}
+.banner .tx{flex:1 1 220px;min-width:0}
+.banner .tx small{display:block;color:var(--label2);font-size:13px}
+.banner.red{background:var(--red-soft)}.banner.red>.ic{color:var(--red-text)}
+.banner.orange{background:var(--orange-soft)}.banner.orange>.ic{color:var(--orange-text)}
+.banner.blue{background:var(--acc-soft)}.banner.blue>.ic{color:var(--acc)}
+.banner.green{background:var(--green-soft)}.banner.green>.ic{color:var(--green-text)}
+.banner.gray{background:var(--fill4)}.banner.gray>.ic{color:var(--label3)}
+.muted{color:var(--label2)}
+.demo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;padding:8px 10px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--dash);font-size:13px;color:var(--label2)}
+.demo>span{font-weight:600;margin-right:2px}
+/* Lista de ajustes */
+.gt{font-size:13px;color:var(--label2);margin:16px 16px 6px;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.gf{font-size:12.5px;color:var(--label2);margin:6px 16px 0;line-height:17px}
+.grp{background:var(--cell);border-radius:14px;box-shadow:0 0 0 .5px var(--line);overflow:hidden}
+.set{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;width:100%;min-height:46px;padding:9px 16px;font-size:15px;text-align:left}
+.set+.set,.set+.bq,.bq+.set,.bq+.bq{box-shadow:inset 0 .5px 0 var(--sep)}
+button.set:active{background:var(--press)}
+.set .k{flex:1 1 140px;min-width:0}
+.set .k small{display:block;font-size:12.5px;color:var(--label2);line-height:16px;margin-top:1px}
+.set .v{color:var(--label2);text-align:right;display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-end;flex:0 1 auto;min-width:0;max-width:100%}
+.set .chev{color:var(--label4)}
+.set input.f,.set select.f{border:0;background:var(--fill4);border-radius:9px;min-height:36px;padding:0 10px;font-size:16px;color:var(--label);max-width:100%;width:240px}
+.set select.f{-webkit-appearance:none;appearance:none;padding-right:26px;background:var(--ctl2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238e8e93' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center}
+.set input.f:focus,.set select.f:focus{outline:2px solid var(--focus)}
+.set.blue{color:var(--acc);font-weight:500}
+.set .ck{width:24px;height:24px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--label4);display:grid;place-items:center;flex:none;color:#fff}
+.set .ck.on{background:var(--acc-solid);box-shadow:none}
+.set.full{flex-direction:column;align-items:stretch}
+.set.full .k{flex:none}
+.switch{width:51px;height:31px;border-radius:99px;background:var(--fill);position:relative;flex:none;transition:background-color .2s}
+.switch::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:99px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.switch[aria-checked="true"]{background:var(--green)}
+.switch[aria-checked="true"]::after{transform:translateX(20px)}
+.switch[disabled]{opacity:.5}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
+.quick button{min-height:36px;padding:0 13px;border-radius:999px;background:var(--fill3);font-size:14px;font-weight:600;transition:transform .12s,background-color .15s}
+.quick button:active{transform:scale(.95)}
+.quick button[aria-pressed="true"]{background:var(--acc-solid);color:#fff}
+.quick button.neg{font-weight:800}
+.ta{display:block;width:100%;min-height:64px;border:0;border-radius:10px;padding:8px 10px;background:var(--fill4);font-size:16px;color:var(--label);resize:vertical}
+.ta:focus{outline:2px solid var(--focus)}
+.stp{display:inline-flex;align-items:center;gap:2px;background:var(--fill3);border-radius:10px;padding:2px;flex:none}
+.stp button{width:36px;height:32px;border-radius:8px;font-size:19px;font-weight:600;color:var(--acc);display:grid;place-items:center}
+.stp button:active{background:var(--press)}
+.stp button[disabled]{opacity:.35}
+.stp b{min-width:58px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+.stp.sm b{min-width:30px}
+.sa-seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:2px;border-radius:11px;background:var(--fill3);max-width:100%}
+.sa-seg button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;min-width:72px;padding:0 16px;border-radius:9px;font-size:15px;font-weight:600;color:var(--label2);white-space:nowrap;transition:transform .12s,background-color .15s}
+.sa-seg button[aria-checked="true"]{background:var(--acc-solid);color:#fff;box-shadow:0 1px 3px var(--sh-1)}
+.sa-seg button:active{transform:scale(.96)}
+/* Píldoras e iconos con burbuja */
+.pl{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;flex:none}
+.pl .ic{width:12px;height:12px;stroke-width:2.4}
+.pl.blue{background:var(--acc-soft);color:var(--acc)}
+.pl.gray{background:var(--fill3);color:var(--label2)}
+.pl.orange{background:var(--orange-soft);color:var(--orange-text)}
+.pl.red{background:var(--red-soft);color:var(--red-text)}
+.pl.green{background:var(--green-soft);color:var(--green-text)}
+.pl.line{background:none;box-shadow:inset 0 0 0 1px var(--dash);color:var(--label2)}
+.pl.redsolid{background:var(--red-text);color:var(--cell)}
+.pl.rt{background:var(--orange-soft);color:var(--orange-text)}
+.pl.eg{background:color-mix(in srgb,var(--c6) 15%,var(--cell));color:var(--c6)}
+.mi{width:20px;height:20px;border-radius:6px;display:inline-grid;place-items:center;color:var(--label2);background:var(--fill4);flex:none}
+.mi .ic{width:13px;height:13px;stroke-width:2.2}
+.mi.r{color:var(--red-text);background:var(--red-soft)}
+.mi.o{color:var(--orange-text);background:var(--orange-soft)}
+.mi.g{color:var(--green-text);background:var(--green-soft)}
+.mi.b{color:var(--acc);background:var(--acc-soft)}
+.sgp{display:inline-flex;align-items:center;gap:2px;flex:none;height:18px;padding:0 4px;border-radius:5px;font-size:11px;font-weight:700;line-height:1;color:var(--red-text);background:var(--red-soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sgp .ic{width:10px;height:10px;stroke-width:2.6}
+.sgp b{font-weight:800}
+.sgp.neg b{padding:1px 3px;border-radius:3px;background:var(--red-text);color:var(--red-soft)}
+.cie{display:inline-flex;align-items:center;height:21px;padding:0 6px;border-radius:6px;background:var(--acc-soft);color:var(--acc);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.ib{width:36px;height:36px;border-radius:99px;display:inline-grid;place-items:center;background:var(--fill3);color:var(--label);flex:none;transition:transform .12s}
+.ib:active{transform:scale(.95)}
+.ib.sm{width:30px;height:30px}
+.ib .ic{width:17px;height:17px}
+/* Banda de estado */
+.ciclo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px;border-radius:16px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);margin-bottom:12px}
+.ciclo .tx{flex:1 1 280px;min-width:0;font-size:14px}
+.ciclo .tx b{font-size:16px;letter-spacing:-.02em}
+.ciclo .tx small{display:block;color:var(--label2);font-size:13px;margin-top:1px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.acts2 .btn{width:100%;min-height:56px;font-size:16.5px;border-radius:16px;white-space:normal;text-align:center;line-height:1.2;padding:8px 14px}
+@media (max-width:600px){.acts2{grid-template-columns:minmax(0,1fr)}}
+/* Día: salas en columnas, turnos en filas (igual que el tablero) */
+.dv{display:grid;grid-template-columns:124px repeat(var(--ns),minmax(0,1fr));background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);overflow:hidden}
+.dv-s{display:contents}
+.dv-c0{background:var(--sunk);box-shadow:inset 0 -.5px 0 var(--sep)}
+.dv-sh{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;padding:10px 12px 9px;background:var(--sunk);box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);min-width:0}
+.dv-sh b{font-size:15px;letter-spacing:-.02em}
+.dv-sh small{font-size:12.5px;color:var(--label2)}
+.dv-th{padding:11px 12px;box-shadow:inset 0 -.5px 0 var(--sep)}
+.dv-th b{display:block;font-size:14px;letter-spacing:-.015em}
+.dv-th small{display:block;font-size:12px;color:var(--label2);margin-top:1px}
+.dv-x{position:relative;min-width:0;min-height:84px;padding:8px;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep)}
+.dv-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:6px;align-items:start}
+.dv-f .vac{font-size:12.5px;color:var(--label2);padding:6px 2px}
+.tt2{display:none;font-size:12.5px;font-weight:700;color:var(--label2);margin:0 2px 6px}
+.cx{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:1px;width:100%;min-width:0;padding:6px 8px 7px 11px;border-radius:10px;text-align:left;font-size:12.5px;line-height:16px;color:var(--label);background:color-mix(in srgb,var(--oc) 8%,var(--cell));box-shadow:inset 3px 0 0 var(--oc),inset 0 0 0 .5px color-mix(in srgb,var(--oc) 28%,transparent);transition:transform .12s}
+.cx.piso{--oc:var(--acc-solid)}
+.cx.ext{--oc:var(--teal)}
+.cx:active{transform:scale(.98)}
+.cx.zs{min-height:70px}.cx.zm{min-height:84px}.cx.zl{min-height:100px}
+.cx.cambio{box-shadow:inset 3px 0 0 var(--oc),inset 0 0 0 1.5px var(--orange)}
+.cx-h{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0;min-height:18px}
+.cx-h .t{font-weight:700;font-variant-numeric:tabular-nums;font-size:12px;color:var(--label2);white-space:nowrap}
+.cx-h .mis{margin-left:auto;display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:2px;align-items:center;min-width:0;max-width:100%}
+.cx-n{font-weight:650;font-size:13.5px;line-height:18px;letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cx-d,.cx-o{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:15.5px;color:var(--label2)}
+.cx-o{color:var(--label3)}
+.cx .mi{width:17px;height:17px;background:none;border-radius:5px}
+.cx .mi.r,.cx .mi.o,.cx .mi.g{background:var(--cell)}
+@media (max-width:760px){
+  .dv{display:block;background:none;box-shadow:none;border-radius:0;overflow:visible}
+  .dv-c0,.dv-th{display:none}
+  .dv-s{display:block;background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);overflow:hidden;margin-bottom:12px}
+  .dv-sh{box-shadow:inset 0 -.5px 0 var(--sep);padding:11px 14px}
+  .dv-x{min-height:0;padding:10px 12px 12px;box-shadow:inset 0 -.5px 0 var(--sep)}
+  .dv-x:last-child{box-shadow:none}
+  .dv-f{grid-template-columns:minmax(0,1fr)}
+  .tt2{display:block}
+  .cx{font-size:13px;padding:8px 10px 9px 13px}
+  .cx-n{font-size:15px;line-height:20px}
+  .cx-d,.cx-o{font-size:13px;line-height:17px}
+}
+/* Detalle anclado */
+.pop{position:fixed;z-index:85;width:min(360px,calc(100vw - 24px));max-height:min(72vh,640px);overflow:auto;overscroll-behavior:contain;background:var(--cell);border-radius:18px;box-shadow:0 0 0 .5px var(--glass-edge),0 22px 54px -14px var(--sh-3),0 4px 12px -4px var(--sh-1);animation:popin .24s cubic-bezier(.22,1,.36,1)}
+:root[data-theme="dark"] .pop{background:var(--cell2)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pop{background:var(--cell2)}}
+@keyframes popin{from{opacity:0;transform:scale(.94)}}
+.pop-h{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;gap:10px;padding:14px 12px 8px 16px;background:inherit}
+.pop-h>div{flex:1;min-width:0}
+.pop-h b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.2}
+.pop-h small{display:block;font-size:13px;color:var(--label2);margin-top:2px}
+.pop-b{padding:0 8px 10px}
+.pop-f{position:sticky;bottom:0;background:inherit;display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px 12px;box-shadow:inset 0 .5px 0 var(--sep)}
+.pop-f .btn{flex:1 1 120px}
+.pop .grp,.modal .dl{background:var(--fill4);box-shadow:none}
+.dl .set{flex-direction:column;align-items:flex-start;gap:1px;padding:8px 14px;min-height:40px;font-size:14px}
+.dl .set .k{flex:none;font-size:12.5px;color:var(--label2)}
+.dl .set .v{text-align:left;justify-content:flex-start;color:var(--label)}
+/* Hojas (modales) */
+.velo{position:fixed;inset:0;z-index:90;background:var(--velo);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0}}
+.modal{position:fixed;z-index:91;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));max-height:88vh;display:flex;flex-direction:column;background:var(--bg);border-radius:22px;box-shadow:0 0 0 .5px var(--glass-edge),0 24px 60px -16px var(--sh-3);animation:modal .34s cubic-bezier(.22,1,.36,1)}
+:root[data-theme="dark"] .modal{background:var(--cell)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .modal{background:var(--cell)}}
+@keyframes modal{from{opacity:0;transform:translate(-50%,-50%) scale(.95)}}
+.modal.noanim{animation:none}
+.modal.chico{width:min(400px,calc(100vw - 32px))}
+.sh-h{display:grid;grid-template-columns:90px minmax(0,1fr) 90px;align-items:center;padding:12px 12px 6px}
+.sh-h h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.022em;text-align:center}
+.sh-b{padding:0 16px 16px;overflow-y:auto;flex:1;min-height:0}
+.sh-b .gt{margin-left:4px}
+.sh-b .gf{margin-left:4px}
+.modal .ft{display:flex;flex-wrap:wrap;gap:10px;padding:12px 16px 16px;box-shadow:inset 0 .5px 0 var(--sep)}
+.modal .ft .btn{flex:1 1 140px}
+.modal .grp .set{background:var(--cell)}
+:root[data-theme="dark"] .modal .grp .set{background:var(--cell2)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .modal .grp .set{background:var(--cell2)}}
+.dlg{padding:20px 20px 4px;text-align:center}
+.dlg b{display:block;font-size:17px;letter-spacing:-.02em;margin-bottom:6px}
+.dlg p{margin:0;font-size:14px;color:var(--label2)}
+@media (max-width:600px){
+  .modal{left:0;right:0;top:auto;bottom:0;width:auto;transform:none;border-radius:24px 24px 0 0;max-height:92vh;animation:up .38s cubic-bezier(.22,1,.36,1);padding-bottom:env(safe-area-inset-bottom,0px)}
+  .modal.chico{width:auto}
+  @keyframes up{from{transform:translateY(100%)}}
+}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:120;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:16px;font-size:14px;background:var(--cell2);box-shadow:0 0 0 .5px var(--glass-edge),0 14px 34px -10px var(--sh-3);animation:toast .32s cubic-bezier(.22,1,.36,1)}
+.toast .ic{color:var(--green)}
+.toast span{min-width:0}
+@keyframes toast{from{opacity:0;transform:translate(-50%,10px)}}
+.foot-n{font-size:12.5px;color:var(--label2);margin:22px 2px 40px;line-height:18px}
+/* Buscador CIE */
+.bq{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px 12px 10px 16px}
+.bq>label{font-size:15px}
+.bqi{width:100%;min-height:42px;border:0;border-radius:10px;background:var(--fill4) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M14 14l-3.4-3.4'/%3E%3C/svg%3E") no-repeat 11px center;padding:0 12px 0 34px;font-size:16px;color:var(--label)}
+.bqi:focus{outline:2px solid var(--focus)}
+.bl{display:flex;flex-direction:column;gap:1px}
+.bl:empty{display:none}
+.bo{display:grid;grid-template-columns:58px minmax(0,1fr);gap:2px 10px;align-items:baseline;padding:8px 10px;border-radius:9px;font-size:14.5px;line-height:19px;text-align:left}
+.bo:hover{background:var(--fill4)}
+.bo .cd{font-weight:700;font-variant-numeric:tabular-nums;color:var(--acc);font-size:13.5px}
+.bsel{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;color:var(--label)}
+.bn{font-size:12.5px;color:var(--label2);padding:4px 10px}
+/* Burbujas propias */
+#tip{position:fixed;left:0;top:0;z-index:2147483600;max-width:min(300px,calc(100vw - 16px));padding:6px 10px;border-radius:10px;font-size:12.5px;line-height:17px;font-weight:500;background:#1c1c1e;color:#fff;box-shadow:0 0 0 .5px var(--glass-edge),0 10px 26px -8px var(--sh-3);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .12s}
+#tip.on{opacity:1;visibility:visible}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #tip{background:#3a3a3c}}
+:root[data-theme="dark"] #tip{background:#3a3a3c}
+[data-tip]{cursor:help}
+button[data-tip]{cursor:pointer}
+/* Barras de desplazamiento delgadas (como el tablero) */
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+#sbp{position:fixed;z-index:70;top:calc(env(safe-area-inset-top,0px) + 2px);bottom:2px;right:max(2px,env(safe-area-inset-right,0px));width:8px;pointer-events:none;opacity:0;transition:opacity .8s ease-out}
+#sbp.on{opacity:1;transition-duration:.12s}
+#sbp i{position:absolute;left:1.5px;right:1.5px;top:0;height:40px;border-radius:8px;background:var(--sb)}
+@supports selector(::-webkit-scrollbar){
+  ::-webkit-scrollbar{width:8px;height:8px;background:transparent}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-thumb{background-color:transparent;border:1.5px solid transparent;background-clip:padding-box;border-radius:8px;min-height:36px}
+  .desplazando::-webkit-scrollbar-thumb{background-color:var(--sb)}
+  .pop::-webkit-scrollbar-track,.modal .sh-b::-webkit-scrollbar-track,.tel-s::-webkit-scrollbar-track{margin-block:12px}
+}
+@supports not selector(::-webkit-scrollbar){
+  *{scrollbar-width:thin;scrollbar-color:transparent transparent}
+  .desplazando{scrollbar-color:var(--sb) transparent}
+}
+/* Lista del día (Hoy en quirófano y urgencias) */
+.sec{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:18px 4px 8px;font-size:13px;font-weight:700;color:var(--label2)}
+.sec i{font-style:normal;font-weight:500}
+.sec .sp{margin-left:auto}
+.hl{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:11px 14px 11px 16px;width:100%;text-align:left}
+.hl+.hl{box-shadow:inset 0 .5px 0 var(--sep)}
+.hl .h{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;line-height:18px}
+.hl .h small{display:block;font-size:12px;font-weight:500;color:var(--label2)}
+.hl .p{min-width:0}
+.hl .p b{display:block;font-size:15px;font-weight:650;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hl .p small{display:block;font-size:12.5px;line-height:17px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hl .e{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.hl .e .btn{min-height:30px;padding:0 12px;font-size:13px}
+.hl.tap{cursor:pointer}
+.hl.tap:hover{background:var(--fill4)}
+@media (max-width:600px){.hl{grid-template-columns:52px minmax(0,1fr)}.hl .e{grid-column:2/-1;justify-content:flex-start}}
+.ent{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:18px;border-radius:18px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);margin-bottom:12px}
+.ent .tx{flex:1 1 260px;min-width:0}
+.ent .tx b{display:block;font-size:19px;letter-spacing:-.022em}
+.ent .tx small{display:block;font-size:13.5px;color:var(--label2);margin-top:2px}
+/* Teléfono */
+.telw{display:grid;grid-template-columns:minmax(0,424px) minmax(0,1fr);gap:28px;align-items:start;padding-bottom:30px}
+.tel{position:relative;width:390px;max-width:100%;height:800px;border-radius:48px;background:var(--bg);box-shadow:0 0 0 11px var(--frame),0 0 0 12px color-mix(in srgb,var(--frame) 60%,#888),0 30px 60px -20px var(--sh-3);overflow:hidden;margin:12px auto 0;display:flex;flex-direction:column}
+.tel-bar{flex:none;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;font-weight:600}
+.tel-bar .isla{width:110px;height:30px;border-radius:99px;background:#000}
+.tel-s{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;position:relative}
+.side{display:flex;flex-direction:column;gap:10px;min-width:0;padding-top:12px}
+.side h3{margin:4px 4px 0;font-size:13px;font-weight:600;color:var(--label2)}
+@media (max-width:900px){.telw{grid-template-columns:minmax(0,1fr)}.side{order:-1}}
+@media (max-width:600px){.side{order:1}}
+@media (max-width:600px){
+  .tel{width:auto;height:auto;border-radius:0;box-shadow:none;margin:0;background:var(--bg);overflow:visible}
+  .tel-bar{display:none}
+  .tel-s{overflow:visible}
+}
+/* Formulario de cierre */
+.fc{padding:0 14px 16px}
+.tel-s>.fc{min-height:100%;display:flex;flex-direction:column}
+.tel-s>.fc>.fc-g{margin-top:auto}
+.tel-s>.fc>.qb:last-of-type{margin-bottom:16px}
+.fc-top{position:sticky;top:0;z-index:3;margin:0 -14px 4px;padding:8px 14px 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);box-shadow:0 .5px 0 var(--sep)}
+.fc-top .l1{display:flex;align-items:center;gap:6px;min-width:0}
+.fc-top .l1 b{font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.fc-top .l2{font-size:13px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.toq{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--fill3);color:var(--label2);flex:none;font-variant-numeric:tabular-nums}
+.toq.ok{background:var(--green-soft);color:var(--green-text)}
+.qb{margin-top:14px}
+.qb>.qt{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:15px;font-weight:650;letter-spacing:-.015em;margin:0 4px 8px}
+.qb>.qt small{font-size:12.5px;font-weight:500;color:var(--label2)}
+.qb.pend>.qt::after{content:"";width:7px;height:7px;border-radius:9px;background:var(--acc-solid)}
+.yn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.yn button,.opt{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:6px 12px;border-radius:14px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);font-size:16px;font-weight:600;text-align:center;transition:transform .12s,background-color .15s}
+.yn button:active,.opt:active{transform:scale(.97)}
+.yn button[aria-pressed="true"],.opt[aria-pressed="true"]{background:var(--acc-solid);color:#fff;box-shadow:none}
+.yn button{flex-direction:column;gap:0;line-height:1.2}
+.yn button small,.opt small{display:block;font-size:12px;font-weight:500;opacity:.8}
+.yn.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gr5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gr5 .opt{flex-direction:column;min-height:56px;font-size:15px}
+.ml{display:flex;flex-direction:column;gap:6px}
+.ml .opt{justify-content:flex-start;text-align:left;min-height:46px;font-size:15px;font-weight:500}
+.ml .opt .ck{width:22px;height:22px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--label4);flex:none}
+.ml .opt[aria-pressed="true"] .ck{box-shadow:inset 0 0 0 6px #fff}
+.pre{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--label3)}
+.hrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hr{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:14px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);min-width:0}
+.hr span{font-size:12.5px;color:var(--label2)}
+.mrow2{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 12px}
+.mrow2+.mrow2{box-shadow:inset 0 .5px 0 var(--sep)}
+.mrow2 .mk{width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--label4);display:grid;place-items:center;color:#fff}
+.mrow2 .mk.on{background:var(--green);box-shadow:none}
+.mrow2 .d{min-width:0;font-size:14px;line-height:18px}
+.mrow2 .d small{display:block;font-size:12px;color:var(--acc);font-weight:700;font-variant-numeric:tabular-nums}
+.mrow2 .stp button{width:30px;height:30px}
+.foto{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 12px;border-radius:14px;background:var(--cell);box-shadow:inset 0 0 0 1px var(--dash);color:var(--acc);font-weight:600;font-size:15px;margin-top:8px}
+.foto svg.th{width:44px;height:34px;border-radius:6px;flex:none}
+.fc-g{position:sticky;bottom:0;z-index:3;margin:16px -14px 0;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);box-shadow:0 -.5px 0 var(--sep)}
+.fc-g .btn{width:100%}
+.fc-g small{display:block;text-align:center;font-size:12.5px;color:var(--label2);margin-top:6px}
+.pin{display:flex;justify-content:center;gap:12px;margin:14px 0}
+.pin i{width:14px;height:14px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--label3)}
+.pin i.on{background:var(--label);box-shadow:none}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:290px;margin:0 auto}
+.kp button{height:58px;border-radius:99px;background:var(--fill3);font-size:24px;font-weight:500;font-variant-numeric:tabular-nums}
+.kp button:active{background:var(--press)}
+.fin{padding:24px 6px 10px;text-align:center}
+.fin .okc{width:64px;height:64px;border-radius:99px;margin:0 auto 12px;display:grid;place-items:center;background:var(--green);color:#fff}
+.fin .okc.o{background:var(--orange)}.fin .okc.g{background:var(--label3)}
+.fin .okc .ic{width:32px;height:32px;stroke-width:2.6}
+.fin h3{margin:0;font-size:22px;letter-spacing:-.025em}
+.fin p{margin:6px 0 0;color:var(--label2);font-size:14px}
+.gen{text-align:left;margin-top:16px}
+.gen .set{min-height:44px;font-size:14.5px}
+.gen .set .ic{color:var(--green-text)}
+/* Papel: vista previa a escala */
+.desk{background:var(--desk);border-radius:20px;padding:20px}
+.hv{position:relative;width:100%;overflow:hidden}
+.hv>.hoja{position:absolute;top:0;transform-origin:0 0;box-shadow:0 1px 2px rgba(0,0,0,.12),0 14px 40px -12px rgba(0,0,0,.3)}
+.hv+.hv{margin-top:20px}
+.hvl{font-size:13px;font-weight:600;color:var(--label2);margin:0 2px 8px}
+.hvl+.hv{margin-top:0}
+.hv+.hvl{margin-top:22px}
+.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.tbar .tx{flex:1 1 220px;min-width:0;font-size:14px;color:var(--label2)}
+.tbar .tx b{display:block;color:var(--label);font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav3{display:inline-flex;align-items:center;gap:8px}
+.nav3 span{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:600px){.desk{padding:10px;border-radius:14px}}
+/* Festivos */
+.wkw{overflow-x:auto;border-radius:16px;background:var(--cell);box-shadow:0 0 0 .5px var(--line)}
+.wk{display:grid;grid-template-columns:104px repeat(7,minmax(0,1fr));min-width:820px}
+.wk-hd{display:flex;flex-direction:column;justify-content:center;padding:8px 9px 7px;background:var(--sunk);box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);min-width:0;min-height:52px}
+.wk-hd b{font-size:14.5px;letter-spacing:-.015em;color:var(--acc)}
+.wk-hd small{font-size:11.5px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-hd.fes{background:repeating-linear-gradient(135deg,var(--hatch) 0 5px,var(--sunk) 5px 10px)}
+.wk-hd.fes b{color:var(--red-text)}
+.wk-hd.fes small{color:var(--red-text);font-weight:700;white-space:normal;line-height:14px}
+.wk-tl{padding:9px 10px;box-shadow:inset 0 -.5px 0 var(--sep);min-width:0}
+.wk-tl b{display:block;font-size:13px}
+.wk-tl small{display:block;font-size:11.5px;color:var(--label2)}
+.wk-x{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:64px;padding:5px;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep)}
+.wk-x.fes{background:repeating-linear-gradient(135deg,var(--hatch) 0 5px,transparent 5px 10px)}
+.wk-x.we{background:var(--fill4)}
+.wk .cx{padding:5px 6px 6px 9px;font-size:11.5px;line-height:14px;border-radius:8px;min-height:0}
+.wk .cx-n{font-size:12.5px;line-height:16px}
+.wk .cx-d{font-size:11px;line-height:14px}
+.lx{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:30px;padding:2px 6px;border-radius:9px;font-size:12px;font-weight:600;color:var(--green-text);background:color-mix(in srgb,var(--green) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 50%,transparent);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;transition:transform .12s}
+.lx .ic{width:12px;height:12px;stroke-width:2.6;flex:none}
+.lx span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lx:active{transform:scale(.97)}
+.lx.fes{color:var(--label2);background:var(--cell);box-shadow:inset 0 0 0 1px var(--dash)}
+.wkl{display:flex;flex-direction:column;gap:8px}
+.wkd{background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);overflow:hidden}
+.wkd .hd{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:11px 14px;box-shadow:inset 0 -.5px 0 var(--sep)}
+.wkd .hd b{font-size:16px;letter-spacing:-.02em}
+.wkd.fes .hd{background:repeating-linear-gradient(135deg,var(--hatch) 0 5px,transparent 5px 10px)}
+.wkr{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;align-items:start;padding:8px 12px}
+.wkr+.wkr{box-shadow:inset 0 .5px 0 var(--sep)}
+.wkr .tn{font-size:12.5px;font-weight:700;color:var(--label2);padding-top:7px}
+.wkr .b{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fd{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;width:100%;min-height:50px;padding:8px 14px 8px 16px}
+.fd+.fd{box-shadow:inset 0 .5px 0 var(--sep)}
+.fd .k{flex:1 1 180px;min-width:0;font-size:15px}
+.fd .k small{display:block;font-size:12.5px;color:var(--label2);line-height:16px;margin-top:1px}
+.fd .dt{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--label);text-align:right;min-width:0}
+.fd .dt small{display:block;font-weight:500;color:var(--label2);font-size:12px}
+.fd.off .k,.fd.off .dt{opacity:.45}
+.fadd{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 12px 10px 16px;box-shadow:inset 0 .5px 0 var(--sep)}
+.fadd input{border:0;background:var(--fill4);border-radius:9px;min-height:38px;padding:0 10px;font-size:16px;color:var(--label);width:100%;min-width:0}
+@media (max-width:600px){.fadd{grid-template-columns:minmax(0,1fr) auto}.fadd input[type=text]{grid-column:1/-1;grid-row:1}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ═════ Papel: la misma familia que el censo impreso (estilo «banda»: cabecera verde, grupos verde claro,
+   rejilla gris de 0.35 pt, márgenes de 14 pt, pie con la línea del color de la unidad) ═════ */
+.hoja{--inst:#1F4E3D;--clara:#E4EAE8;--rej:#8A8E94;--sec:#4A4F57;--rojo:#C00000;
+  position:relative;background:#fff;color:#111;font-family:Inter,"Inter var",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:7pt;line-height:1.25;letter-spacing:0;overflow:hidden;color-scheme:light;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.hoja *{box-sizing:border-box}
+.hoja.v{width:8.5in;height:11in;padding:16pt 18pt 34pt}
+.hoja.hz{width:11in;height:8.5in;padding:14pt 14pt 32pt}
+.h-cab{display:flex;align-items:center;gap:7pt;min-height:40pt;margin-bottom:6pt}
+.h-logo{width:38pt;height:38pt;flex:none;display:block}
+.h-id{flex:none;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.hz .h-id{width:300pt}
+.v .h-id{flex:1 1 0}
+.h-inst{font-size:5.8pt;font-weight:600;letter-spacing:.05em;color:var(--sec);text-transform:uppercase;margin-bottom:1pt}
+.h-uni{font-size:11pt;font-weight:600;color:var(--inst);line-height:1.1;margin-bottom:1.2pt}
+.h-srv{display:flex;align-items:center;gap:4pt;font-size:6.8pt;min-width:0}
+.h-srv>span{min-width:0}
+.h-srv b{font-weight:600}
+.h-sello{flex:none;background:var(--rojo);color:#fff;font-size:5.6pt;font-weight:600;padding:.6pt 3pt;white-space:nowrap}
+.h-sello.urg{font-size:6.4pt;padding:1pt 4pt}
+.h-campos{flex:1 1 0;display:flex;border:.35pt solid var(--rej);border-right:0;min-width:0}
+.v .h-campos{flex:0 0 auto}
+.v .h-c{flex:0 0 auto;min-width:46pt}
+.v .h-c>span{padding:1.6pt 5pt}
+.h-urg{background:var(--rojo);color:#fff;font-size:8pt;font-weight:600;padding:3pt 6pt;margin-bottom:2pt}
+.h-ray{border:.35pt solid var(--rej);border-top:0;padding:0 4pt}
+.h-ray i{display:block;height:15pt;border-bottom:.35pt solid #C5C8CD}
+.h-ray i:last-child{border-bottom:0}
+.h-c{flex:1 1 0;display:flex;flex-direction:column;border-right:.35pt solid var(--rej);min-width:0}
+.h-c>b{flex:1;display:flex;align-items:center;justify-content:center;background:var(--inst);color:#fff;font-size:5.4pt;font-weight:600;text-align:center;padding:1.4pt 2pt;line-height:1.15}
+.h-c>span{font-size:6.8pt;text-align:center;padding:1.6pt 2pt;white-space:nowrap}
+.h-logo2{width:38pt;height:38pt;flex:none}
+.h-t{width:100%;border-collapse:collapse;table-layout:fixed}
+.h-t th{background:var(--inst);color:#fff;font-weight:600;font-size:6.4pt;line-height:1.15;padding:2.4pt 3pt;text-align:left;border:.35pt solid var(--inst);border-left-color:#6F8F83;vertical-align:middle}
+.h-t th:first-child{border-left-color:var(--inst)}
+.h-t th.c,.h-t td.c{text-align:center}
+.h-t td{border:.35pt solid var(--rej);padding:2.6pt 3pt;vertical-align:top;overflow-wrap:anywhere}
+.h-t tr.g td{background:var(--clara);color:var(--inst);font-weight:600;font-size:6.8pt;padding:2pt 4pt}
+.h-t tr.g td small{font-weight:500;color:var(--sec);font-size:6pt;margin-left:4pt}
+.h-t tr.chg td{background:#FBEBCB}
+.h-t .n{font-weight:600}
+.h-s{display:block;color:var(--sec);font-size:6pt;margin-top:.6pt}
+.h-k{display:inline-block;font-size:5.8pt;font-weight:600;color:var(--sec);border:.35pt solid var(--rej);padding:0 1.6pt;margin-left:2pt;white-space:nowrap}
+.h-ok{color:#1E6B2D;font-weight:600}.h-sol{color:#8A5200;font-weight:600}.h-no{color:var(--rojo);font-weight:600}
+.h-mk{display:inline-block;width:4.6pt;height:4.6pt;margin-right:2pt;vertical-align:.2pt}
+.h-mk.ok{background:#2E8B3D}.h-mk.sol{background:#C77700;border-radius:50%}.h-mk.no{background:var(--rojo);transform:rotate(45deg) scale(.85)}
+.h-rh{display:inline-block;padding:0 1.6pt;background:var(--rojo);color:#fff;font-weight:700}
+.h-rhp{font-weight:700;color:var(--rojo)}
+.h-av{color:var(--rojo);font-weight:600}
+.h-pie{position:absolute;left:14pt;right:14pt;bottom:12pt;display:flex;align-items:center;gap:10pt;font-size:5.6pt;color:#111;border-top:.6pt solid var(--inst);padding-top:3pt}
+.v .h-pie{left:18pt;right:18pt}
+.h-pie .l{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-pie .pr{color:var(--rojo);font-weight:600;white-space:nowrap}
+.h-pie .ley{display:flex;gap:6pt;white-space:nowrap}
+.h-pie .r{color:var(--inst);font-weight:600;white-space:nowrap}
+.h-bar{display:flex;align-items:center;gap:6pt;background:var(--inst);color:#fff;font-size:7.4pt;font-weight:600;padding:2.4pt 6pt;margin-top:8pt}
+.h-bar small{font-weight:500;font-size:6.4pt;opacity:.9;margin-left:auto}
+.h-grid{display:grid;border-left:.35pt solid var(--rej);border-top:.35pt solid var(--rej)}
+.h-f{border-right:.35pt solid var(--rej);border-bottom:.35pt solid var(--rej);min-width:0}
+.h-f>i{display:block;font-style:normal;background:var(--clara);color:var(--inst);font-size:5.8pt;font-weight:600;padding:1.4pt 4pt}
+.h-f>div{padding:2.6pt 4pt 3pt;font-size:8.4pt;line-height:1.25;min-height:14pt}
+.h-f>div.big{font-size:12.5pt;font-weight:600;letter-spacing:-.01em}
+.h-f>div.md{font-size:9.6pt;font-weight:600}
+.h-f .h-s{font-size:6.8pt}
+.h-sup{display:grid;grid-template-columns:minmax(0,1fr) 150pt;gap:8pt;align-items:stretch}
+.h-qr{border:.8pt solid var(--inst);border-radius:4pt;padding:7pt 7pt 6pt;display:flex;flex-direction:column;align-items:center;gap:4pt;margin-top:8pt;text-align:center}
+.h-qr svg.qr{width:112pt;height:112pt;display:block}
+.h-qr .lq{font-size:7.6pt;font-weight:600;color:var(--inst);line-height:1.2}
+.h-qr .sq{font-size:5.8pt;color:var(--sec);line-height:1.25}
+.h-qr hr{width:100%;border:0;border-top:.35pt solid var(--rej);margin:1pt 0}
+.h-qr svg.cb{width:132pt;height:26pt;display:block}
+.h-qr .cbt{font-size:6.4pt;font-weight:600;letter-spacing:.06em}
+.h-firmas{position:absolute;left:18pt;right:18pt;bottom:44pt;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14pt}
+.h-firmas div{border-top:.6pt solid #111;padding-top:2.5pt;font-size:6.4pt;text-align:center;line-height:1.25}
+.h-firmas div b{display:block;font-weight:600;font-size:6.8pt}
+.h-firmas.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.h-firmas.c2{grid-template-columns:repeat(2,minmax(0,1fr));left:80pt;right:80pt}
+.hz .h-t td{font-size:7.8pt;padding:3pt 3.5pt}
+.hz .h-t th{font-size:6.9pt;padding:3pt 3.5pt}
+.hz .h-s{font-size:6.5pt}
+.hz .h-t tr.g td{font-size:7.2pt;padding:2.4pt 4pt}
+.h-t.mat td,.h-t.mat th{font-size:7.4pt}
+.h-t.mat th{font-size:6.6pt}
+.h-t.lab td{font-size:8pt;padding:3.2pt 4pt}
+.h-ck{display:inline-block;width:7pt;height:7pt;border:.6pt solid #111;vertical-align:-1pt;margin-right:3pt;position:relative}
+.h-ck.on::after{content:"";position:absolute;left:1.6pt;top:.2pt;width:2pt;height:4pt;border:solid #111;border-width:0 1pt 1pt 0;transform:rotate(45deg)}
+.h-nota{font-size:7.4pt;padding:3pt 4pt;border:.35pt solid var(--rej);border-top:0;line-height:1.35}
+.h-marca{position:absolute;top:16pt;right:18pt}
+.h-chg{display:inline-block;background:#FBEBCB;color:#8A5200;border:.5pt solid #C77700;font-size:6.4pt;font-weight:600;padding:1pt 4pt;margin-top:4pt}
+/* Impresión: solo las hojas; carta vertical y carta horizontal con páginas con nombre */
+#impr{display:none}
+@page{size:letter portrait;margin:0}
+@page hz{size:letter landscape;margin:0}
+@media print{
+  html,body{background:#fff!important;margin:0!important}
+  body::before{display:none!important}
+  body>*:not(#impr){display:none!important}
+  #impr{display:block!important}
+  #impr .hoja{break-after:page;page-break-after:always;box-shadow:none;transform:none;margin:0}
+  #impr .hoja:last-child{break-after:auto;page-break-after:auto}
+  #impr .hoja.hz{page:hz}
+}
+</style>
+<div class="mbar wrapx"><div class="in mrow" id="mbar"></div></div>
+<main class="wrapx"><div class="in" id="app"></div></main>
+<div id="capa"></div>
+<div id="pop"></div>
+<div id="tip" role="tooltip" aria-hidden="true"></div>
+<div id="sbp" aria-hidden="true"><i></i></div>
+<div id="impr"></div>
+<script>
+{
+"use strict";
+/* ───── Iconos ───── */
+const SP={
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  mas:'<path d="M12 5v14M5 12h14"/>', check:'<path d="M5 12.5l4.5 4.5L19 7"/>', x:'<path d="M18 6L6 18M6 6l12 12"/>',
+  warn:'<path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 17h.01"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  caja:'<path d="M21 8l-9-5-9 5 9 5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>', gota:'<path d="M12 3s7 7.5 7 12a7 7 0 0 1-14 0c0-4.5 7-12 7-12z"/>',
+  lapiz:'<path d="M4 20h4L20 8l-4-4L4 16z"/>', cr:'<path d="M9 6l6 6-6 6"/>', cl:'<path d="M15 6l-6 6 6 6"/>',
+  reloj:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', imp:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
+  pausa:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>', cama:'<path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/>',
+  doc:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>', candado:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  rayo:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', persona:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17 21h4v-4"/>',
+  foto:'<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/>', ext:'<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>',
+  ban:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>', publicar:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  lista:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>', sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'
+};
+const I=(n,c='')=>`<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+document.body.insertAdjacentHTML('afterbegin','<svg width="0" height="0" style="position:absolute" aria-hidden="true">'+Object.entries(SP).map(([k,v])=>`<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('')+'</svg>');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd2=n=>String(n).padStart(2,'0');
+const am=t=>{const [h,m]=t.split(':').map(Number);return h*60+m;};
+const hm=m=>`${pd2(Math.floor(((m%1440)+1440)%1440/60))}:${pd2(((m%60)+60)%60)}`;
+const dur=m=>{const h=Math.floor(m/60),r=m%60;return h?(r?`${h} h ${r} min`:`${h} h`):`${r} min`;};
+const tel=()=>matchMedia('(max-width:760px)').matches;
+const nrm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const mi=(ic,t,c='')=>`<span class="mi ${c}" role="img" aria-label="${esc(t)}" data-tip="${esc(t)}">${I(ic)}</span>`;
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DSEM=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const DSC=['dom','lun','mar','mié','jue','vie','sáb'];
+const K=(y,m,d)=>{const x=new Date(y,m,d);return x.getFullYear()+'-'+pd2(x.getMonth()+1)+'-'+pd2(x.getDate());};
+const DT=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d);};
+const add=(k,n)=>{const x=DT(k);return K(x.getFullYear(),x.getMonth(),x.getDate()+n);};
+const fL=k=>{const x=DT(k);return `${DSEM[x.getDay()]} ${x.getDate()} de ${MESES[x.getMonth()]}`;};
+const fLA=k=>`${fL(k)} de ${DT(k).getFullYear()}`;
+const fC=k=>{const x=DT(k);return `${DSC[x.getDay()]} ${x.getDate()} ${MESES[x.getMonth()].slice(0,3)}`;};
+
+/* ───── Datos ficticios (los mismos del tablero del servicio) ───── */
+const HOY='2026-12-10',MAN='2026-12-11',AHORA='13:05';
+const UNIDAD='Hospital General de Zona · Unidad de ejemplo',INST='Institución de ejemplo · Delegación de ejemplo',SERV='Traumatología y Ortopedia';
+const TUR=[{n:'Matutino',a:480,b:840,r:'08:00 a 14:00'},{n:'Vespertino',a:840,b:1230,r:'14:00 a 20:30'},{n:'Nocturno',a:1230,b:1860,r:'20:30 en adelante'}];
+const turnoDe=a=>a>=1230?2:a>=840?1:0;
+const CIR={
+  chan:{n:'Dr. Julio César Chan Medina',m:'98765412',c:'Jefe de servicio'},
+  moo:{n:'Dr. Iván Moo Castillo',m:'98761203',c:'Médico de base'},
+  ek:{n:'Dr. Manuel Ek Chablé',m:'98763318',c:'Médico de base'},
+  yam:{n:'Dra. Karla Yam Góngora',m:'98764021',c:'Médica de base'},
+  pacheco:{n:'Dr. Jorge Pacheco Uc',m:'98762297',c:'Médico de base'}};
+const RES=['Dr. Luis Fernando Canché Ku (R3)','Dra. Ana Sofía Pech Cauich (R4)','Dr. Gerardo Uc Balam (R2)'];
+const ROL={jefe:{t:'Jefe de Ortopedia',n:'Dr. Julio César Chan Medina',ini:'JC',jefe:1},base:{t:'Médico de base',n:'Dr. Manuel Ek Chablé',ini:'ME'},res:{t:'Residente',n:'Dr. Luis Fernando Canché Ku',ini:'LC'}};
+/* Sistemas de material: plantilla con sus claves (catálogo de ejemplo) */
+const SIS={
+  ptr:{n:'Prótesis total de rodilla',p:'Ortomédica del Sureste',r:[['060.441.0310','Componente femoral de rodilla, cementado',1],['060.441.0336','Componente tibial de rodilla, cementado',1],['060.441.0352','Inserto tibial de polietileno',1],['060.441.0379','Componente patelar de polietileno',1],['060.551.0021','Cemento óseo de 40 g',2]],alt:'ptrp'},
+  ptrp:{n:'Prótesis de rodilla posteroestabilizada',p:'Implantes Peninsulares',r:[['060.441.0418','Juego de rodilla posteroestabilizada',1],['060.551.0021','Cemento óseo de 40 g',2]]},
+  ptb:{n:'Placa bloqueada de tibia proximal',p:'Implantes Peninsulares',r:[['060.227.0315','Placa bloqueada de tibia proximal lateral, 6 orificios',1],['060.113.0344','Tornillo de bloqueo 5.0 mm × 40 mm',5],['060.112.0538','Tornillo cortical 4.5 mm × 36 mm',3]],alt:'plts'},
+  plts:{n:'Placa en L de soporte 4.5',p:'Distribuidora Quirúrgica del Golfo',r:[['060.224.0451','Placa en L de soporte 4.5 mm, 6 orificios',1],['060.112.0538','Tornillo cortical 4.5 mm × 36 mm',6]]},
+  anc:{n:'Anclas de sutura',p:'Distribuidora Quirúrgica del Golfo',r:[['060.551.0310','Ancla de sutura de 5.0 mm, doble hilo',3],['060.551.0336','Ancla sin nudo de 4.75 mm',2]]},
+  dhs:{n:'DHS',p:'Ortomédica del Sureste',r:[['060.116.0045','Placa DHS de 135°, 4 orificios',1],['060.116.0170','Tornillo deslizante de cadera de 90 mm',1],['060.221.0418','Tornillo de compresión',1],['060.112.0538','Tornillo cortical 4.5 mm × 36 mm',4]],alt:'pfn'},
+  pfn:{n:'PFN',p:'Implantes Peninsulares',r:[['060.331.0247','Clavo femoral proximal de 240 mm',1],['060.331.0263','Tornillo cervical de 95 mm',1],['060.334.0015','Tornillo de bloqueo distal 5.0 mm',1]]},
+  cct:{n:'Clavo centromedular de tibia',p:'Implantes Peninsulares',r:[['060.332.0118','Clavo centromedular de tibia de 330 mm',1],['060.332.0134','Tornillo de bloqueo 4.5 mm',4],['060.334.0015','Tapón de clavo',1]]},
+  ptc:{n:'Prótesis total de cadera',p:'Implantes Peninsulares',r:[['060.442.0203','Vástago femoral no cementado',1],['060.442.0229','Copa acetabular de 52 mm',1],['060.442.0245','Inserto acetabular de polietileno',1],['060.442.0261','Cabeza femoral de 28 mm',1],['060.442.0287','Tornillo acetabular de 6.5 mm',2]],alt:'ptcc'},
+  ptcc:{n:'Prótesis total de cadera cementada',p:'Ortomédica del Sureste',r:[['060.442.0310','Juego de cadera cementada',1],['060.551.0021','Cemento óseo de 40 g',2]]},
+  bt:{n:'Banda de tensión',p:'Distribuidora Quirúrgica del Golfo',r:[['060.335.0177','Clavo de Kirschner de 2.0 mm',2],['060.336.0052','Alambre de cerclaje de 1.0 mm',1]]},
+  tob:{n:'Placa tercio de caña (tobillo)',p:'Distribuidora Quirúrgica del Golfo',r:[['060.223.0301','Placa tercio de caña, 7 orificios',1],['060.112.0451','Tornillo cortical 3.5 mm × 16 mm',4],['060.114.0122','Tornillo de esponjosa 4.0 mm × 30 mm',2]]},
+  pvb:{n:'Placa volar bloqueada',p:'Ortomédica del Sureste',r:[['060.222.0507','Placa volar bloqueada de radio distal',1],['060.113.0318','Tornillo de bloqueo 2.4 mm × 18 mm',6]]},
+  fe:{n:'Fijador externo tubular',p:'Ortomédica del Sureste',r:[['060.661.0104','Barra de fijador externo de 300 mm',2],['060.661.0120','Clavo de Schanz de 5.0 mm',4],['060.661.0146','Rótula de unión barra-clavo',6]]}
+};
+const ME={conf:'Confirmado',sol:'Solicitado, sin confirmar',no:'Sin existencia'};
+/* La programación de mañana: viernes 11 de diciembre, Sala 1 y Sala 2 de Ortopedia */
+const MANL=[
+ {id:1,s:1,a:'08:00',du:150,pac:'Rodolfo Canché Pech',ed:67,sx:'Masculino',nss:'4108236517',agr:'1M1959OR',org:'ext',dx:'Gonartrosis derecha grado IV',cdx:'M17.1',op:'Artroplastia total de rodilla derecha',cop:'81.54',cir:'moo',ayu:RES[0],anes:'Bloqueo subaracnoideo',sis:'ptr',me:'conf',sp:2,st:'O+',lado:'Derecho',av:['Alergia: penicilina'],nota:'Decúbito supino, torniquete neumático. Lado derecho marcado.'},
+ {id:2,s:1,a:'11:15',du:120,pac:'Jorge Luis May Tzec',ed:34,sx:'Masculino',nss:'4117350294',agr:'1M1992OR',org:'piso',cama:'305',dx:'Fractura de meseta tibial izquierda, Schatzker V',cdx:'S82.1',op:'Reducción abierta y fijación interna de tibia proximal',cop:'79.36',cir:'ek',ayu:RES[2],anes:'Bloqueo subaracnoideo',sis:'ptb',me:'sol',sp:0,st:'',lado:'Izquierdo',av:[],nota:'Fluoroscopio en sala.'},
+ {id:3,s:1,a:'14:00',du:90,pac:'Fernanda Escalante Dzul',ed:41,sx:'Femenino',nss:'4120518863',agr:'2F1985OR',org:'ext',dx:'Lesión del manguito rotador derecho',cdx:'S46.0',op:'Artroscopia de hombro con reparación del manguito',cop:'83.63',cir:'ek',ayu:RES[1],anes:'Anestesia general balanceada',sis:'anc',me:'no',sp:0,st:'',lado:'Derecho',av:[],nota:'Posición en silla de playa. Torre de artroscopia.'},
+ {id:4,s:1,a:'16:15',du:120,pac:'María Candelaria Chi Pool',ed:82,sx:'Femenino',nss:'4103927741',agr:'2F1944OR',org:'piso',cama:'312',dx:'Fractura intertrocantérica de cadera derecha',cdx:'S72.1',op:'Osteosíntesis con tornillo dinámico de cadera',cop:'79.35',cir:'chan',ayu:RES[1],anes:'Bloqueo subaracnoideo',sis:'dhs',me:'conf',mop:2,sp:2,st:'A+',lado:'Derecho',av:['Anticoagulada: última enoxaparina 12 h antes'],nota:'Mesa de tracción. Fluoroscopio en sala.'},
+ {id:5,s:1,a:'21:00',du:120,pac:'Ramiro Chablé Uc',ed:37,sx:'Masculino',nss:'4115562038',agr:'1M1989OR',org:'piso',cama:'304',dx:'Fractura diafisaria de tibia derecha',cdx:'S82.2',op:'Clavo centromedular de tibia derecha',cop:'79.36',cir:'moo',ayu:RES[0],anes:'Bloqueo subaracnoideo',sis:'cct',me:'conf',sp:0,st:'',lado:'Derecho',av:[],nota:'Fluoroscopio en sala.'},
+ {id:6,s:2,a:'08:00',du:180,pac:'Ernesto Aké Cervera',ed:71,sx:'Masculino',nss:'4106671185',agr:'1M1955OR',org:'ext',dx:'Coxartrosis izquierda',cdx:'M16.1',op:'Artroplastia total de cadera izquierda',cop:'81.51',cir:'chan',ayu:RES[1],anes:'Bloqueo subaracnoideo',sis:'ptc',me:'sol',sp:2,st:'O−',lado:'Izquierdo',av:['Rh negativo: cruzar 2 paquetes O−'],nota:'Decúbito lateral derecho.'}
+];
+MANL.forEach(c=>{c.f=MAN;c.folio=`QX-261211-${pd2(c.id)}`;});
+const ordQ=(a,b)=>a.s-b.s||am(a.a)-am(b.a);
+const lugar=c=>{const L=MANL.filter(x=>x.s===c.s&&turnoDe(am(x.a))===turnoDe(am(c.a))).sort(ordQ),i=L.indexOf(c);return `Turno ${TUR[turnoDe(am(c.a))].n.toLowerCase()}, ${['primera hora','segunda cirugía','tercera cirugía'][i]||'cirugía '+(i+1)} · ${c.a}`;};
+const fin=c=>hm(am(c.a)+c.du);
+/* Hoy en quirófano: jueves 10 de diciembre */
+const HOYL=[
+ {id:'h1',f:HOY,s:1,a:'08:00',du:60,pac:'Elena Poot Medina',ed:50,dx:'Síndrome del túnel del carpo derecho',cdx:'G56.0',op:'Liberación del túnel del carpo derecho',cop:'04.43',cir:'yam',sis:null,est:'cerrada',q:'Dr. Luis Fernando Canché Ku (R3)',w:'09:42',res:'Se realizó la planeada · sin complicaciones · 50 ml'},
+ {id:'h2',f:HOY,s:1,a:'09:30',du:120,pac:'Saturnino Cab Pech',ed:81,nss:'4102284460',agr:'1M1945OR',org:'piso',cama:'318',dx:'Fractura intertrocantérica de cadera izquierda',cdx:'S72.1',op:'Osteosíntesis con tornillo dinámico de cadera izquierda',cop:'79.35',cir:'ek',sis:'dhs',sp:2,st:'O+',est:'pend'},
+ {id:'h3',f:HOY,s:1,a:'11:45',du:90,pac:'Sofía Chi Tzec',ed:30,dx:'Material de osteosíntesis doloroso',cdx:'T84.8',op:'Retiro de material de osteosíntesis',cop:'78.60',cir:'yam',sis:null,est:'susp',causa:'Paciente · patología agregada',q:'Dr. Manuel Ek Chablé',w:'11:20'},
+ {id:'h4',f:HOY,s:1,a:'14:00',du:90,pac:'Wilberth Kú Cimé',ed:26,dx:'Fractura de la rótula derecha',cdx:'S82.0',op:'Reducción abierta y banda de tensión de rótula',cop:'79.39',cir:'moo',sis:'bt',sp:0,est:'pend'},
+ {id:'h5',f:HOY,s:2,a:'08:00',du:150,pac:'Juana Euán Cob',ed:69,dx:'Gonartrosis derecha grado IV',cdx:'M17.1',op:'Artroplastia total de rodilla derecha',cop:'81.54',cir:'yam',sis:'ptr',est:'canc',causa:'Negativa del paciente',q:'Dra. Karla Yam Góngora',w:'08:20'},
+ {id:'h6',f:HOY,s:2,a:'10:45',du:120,pac:'Norma Cab Uitz',ed:63,dx:'Fractura de tobillo derecho',cdx:'S82.6',op:'Reducción abierta y fijación de tobillo derecho',cop:'79.36',cir:'ek',sis:'tob',est:'cerrada',q:'Dr. Manuel Ek Chablé',w:'12:58',res:'Se realizó la planeada · sin complicaciones · 100 ml'}
+];
+const PREV=[
+ {id:'p1',f:'2026-12-08',s:1,a:'08:00',du:120,pac:'Daniel Kuk Cauich',ed:31,dx:'Fractura bimaleolar de tobillo izquierdo',cdx:'S82.8',op:'Reducción abierta y fijación de tobillo izquierdo',cop:'79.36',cir:'moo',sis:'tob',est:'sin'},
+ {id:'p2',f:'2026-12-09',s:1,a:'21:30',du:90,pac:'Guadalupe Tun Poot',ed:59,dx:'Fractura de radio distal izquierdo',cdx:'S52.5',op:'Reducción abierta y placa volar de radio',cop:'79.32',cir:'ek',sis:'pvb',est:'sin'}
+];
+const GUARDIA_HOY='Guardia del jueves 10 de diciembre';
+const URG=[
+ {id:'u1',f:HOY,ent:'03:40',guard:'Guardia del miércoles 9 de diciembre',pac:'Esteban Pat Ek',ed:28,sx:'Masculino',nss:'4119903374',agr:'1M1998OR',cama:'306-B',dx:'Fractura expuesta de diáfisis de tibia derecha, Gustilo II',cdx:'S82.2',op:'Lavado quirúrgico y fijación externa de tibia',cop:'78.17',mot:'Fractura expuesta',cir:'pacheco',sp:2,st:'O+',sis:'fe',est:'sin',urg:1,quien:'Dra. Ana Sofía Pech Cauich (R4)',w:'03:05'}
+];
+URG.forEach(u=>{u.a=u.ent;u.folio='UR-261210-01';});
+/* Censo de piso para elegir al paciente de una urgencia */
+const CENSO=[
+ {c:'301-A',n:'Raúl Cauich Pech',ed:45,sx:'Masculino',nss:'4111209384',agr:'1M1981OR',st:'O+'},
+ {c:'303-B',n:'Hilda Chan Tzab',ed:58,sx:'Femenino',nss:'4105738812',agr:'2F1968OR',st:'A+'},
+ {c:'307-A',n:'Rubén Euán Koh',ed:39,sx:'Masculino',nss:'4114420963',agr:'1M1987OR',st:'O+'},
+ {c:'309-B',n:'Gregoria Ucán Dzul',ed:72,sx:'Femenino',nss:'4103391520',agr:'2F1954OR',st:'B+'},
+ {c:'310-A',n:'Amalia Pool Chuc',ed:77,sx:'Femenino',nss:'4102176548',agr:'2F1949OR',st:'O−'},
+ {c:'314-A',n:'Felipe Kantún Mex',ed:24,sx:'Masculino',nss:'4121057736',agr:'1M2002OR',st:''}
+];
+const CIE10=[['S82.2','Fractura de la diáfisis de la tibia','expuesta pierna'],['S82.1','Fractura de la epífisis superior de la tibia','meseta'],['S72.3','Fractura de la diáfisis del fémur','femoral'],['S72.0','Fractura del cuello del fémur','cadera'],['S72.1','Fractura pertrocantérea','cadera intertrocanterica'],['S52.4','Fractura de la diáfisis del cúbito y del radio','antebrazo'],['S52.5','Fractura de la epífisis inferior del radio','muñeca'],['S42.3','Fractura de la diáfisis del húmero','brazo'],['S42.4','Fractura de la epífisis inferior del húmero','supracondilea codo'],['S43.0','Luxación de la articulación del hombro','luxacion'],['S73.0','Luxación de la cadera','luxacion'],['S83.1','Luxación de la rodilla','luxacion'],['T79.6','Isquemia traumática del músculo','sindrome compartimental'],['S85.0','Traumatismo de la arteria poplítea','lesion vascular'],['M86.1','Otras osteomielitis agudas','infeccion'],['T84.5','Infección y reacción inflamatoria debidas a prótesis articular interna','infeccion'],['L03.1','Celulitis de otras partes de los miembros','infeccion'],['S82.8','Fractura de otras partes de la pierna','tobillo bimaleolar'],['S62.6','Fractura de otro dedo de la mano','falange'],['S66.1','Traumatismo del tendón flexor de dedo','mano']];
+const CIE9=[['78.17','Aplicación de fijador externo, tibia y peroné','fijacion externa'],['78.15','Aplicación de fijador externo, fémur','fijacion externa'],['79.36','Reducción abierta de fractura con fijación interna, tibia y peroné','rafi'],['79.35','Reducción abierta de fractura con fijación interna, fémur','rafi cadera'],['79.32','Reducción abierta de fractura con fijación interna, radio y cúbito','rafi'],['79.31','Reducción abierta de fractura con fijación interna, húmero','rafi'],['79.16','Reducción cerrada de fractura con fijación interna, tibia y peroné','clavo'],['79.15','Reducción cerrada de fractura con fijación interna, fémur','clavo'],['79.39','Reducción abierta de fractura con fijación interna, otro hueso','rotula'],['83.14','Fasciotomía','compartimental'],['86.22','Desbridamiento escisional de herida','lavado quirurgico'],['80.06','Artrotomía para retiro de prótesis, rodilla','infeccion'],['79.71','Reducción cerrada de luxación de hombro','luxacion'],['79.75','Reducción cerrada de luxación de cadera','luxacion'],['79.85','Reducción abierta de luxación de cadera','luxacion'],['39.31','Sutura de arteria','vascular'],['81.52','Sustitución parcial de cadera','hemiartroplastia'],['81.54','Sustitución total de rodilla','artroplastia'],['78.60','Extracción de dispositivo implantado en hueso','retiro de material'],['82.44','Sutura de otros tendones flexores de la mano','tendon']];
+function buscar(L,q){const t=nrm(q).split(/\s+/).filter(Boolean);if(!t.length)return [];return L.filter(e=>{const s=nrm(e.join(' '));return t.every(w=>s.includes(w));}).slice(0,6);}
+/* Causas oficiales, en los cinco grupos */
+const GRUPOS=[
+ {k:'mat',n:'Material',ic:'caja',m:['Falta de material de osteosíntesis y endoprótesis','Falta de insumos','Falta de instrumental','Falta de hemocomponentes']},
+ {k:'pac',n:'Paciente',ic:'persona',m:['No se presentó el paciente','Patología agregada','Preparación inadecuada','Sin vigencia de derechos']},
+ {k:'val',n:'Valoración',ic:'doc',m:['Por indicación médica','Protocolo administrativo incompleto','Mal programado']},
+ {k:'hos',n:'Recursos del hospital',ic:'ext',m:['Falta de cobertura de personal','Falta de camas','Falta de equipamiento','Falta de servicios integrales','Falta de tiempo quirúrgico','Quirófano no funcional','Remodelación de quirófano']},
+ {k:'fm',n:'Fuerza mayor',ic:'rayo',m:['Por urgencia']}];
+const CANC=['El paciente ya se operó','Defunción','Sin vigencia de derechos o cambio de adscripción','Negativa del paciente','Cambio en la indicación terapéutica'];
+const MOTU=['Fractura expuesta','Síndrome compartimental','Infección','Lesión vascular','Luxación irreductible','Otro'];
+const TIPOS=['O+','O−','A+','A−','B+','B−','AB+','AB−'];
+const rhNeg=t=>/−$/.test(t||'');
+const cirN=k=>CIR[k]?CIR[k].n:k;
+
+/* ───── Festivos del contrato colectivo (de fábrica, editables) ───── */
+function pascua(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1;return K(y,mes-1,dia);}
+function nLunes(y,m,n){let k=K(y,m,1);while(DT(k).getDay()!==1)k=add(k,1);return add(k,7*(n-1));}
+const ELECCION={2027:'2027-06-06'};
+function festivos(y){const P=pascua(y);
+  return [
+   {id:'ano',n:'Año nuevo',f:K(y,0,1)},
+   {id:'const',n:'Día de la Constitución',f:nLunes(y,1,1),r:'primer lunes de febrero'},
+   {id:'juarez',n:'Natalicio de Benito Juárez',f:nLunes(y,2,3),r:'tercer lunes de marzo'},
+   {id:'jsanto',n:'Jueves santo',f:add(P,-3),r:'cambia con la Semana Santa'},
+   {id:'vsanto',n:'Viernes santo',f:add(P,-2),r:'cambia con la Semana Santa'},
+   {id:'ssanto',n:'Sábado santo',f:add(P,-1),r:'cambia con la Semana Santa'},
+   {id:'trab',n:'Día del Trabajo',f:K(y,4,1)},
+   {id:'madre',n:'Día de las Madres',f:K(y,4,10)},
+   {id:'grito',n:'Víspera de la Independencia',f:K(y,8,15)},
+   {id:'indep',n:'Día de la Independencia',f:K(y,8,16)},
+   {id:'rev',n:'Día de la Revolución',f:nLunes(y,10,3),r:'tercer lunes de noviembre'},
+   {id:'navidad',n:'Navidad',f:K(y,11,25)},
+   {id:'elec',n:'Jornada electoral federal',f:ELECCION[y]||null,r:ELECCION[y]?'elección federal':`sin elección federal en ${y}`},
+   {id:'ejec',n:'Transmisión del Poder Ejecutivo',f:(y-2024)%6===0?K(y,9,1):null,r:'1 de octubre, cada seis años · el siguiente es en 2030'}
+  ];}
+
+/* ───── QR de verdad (versión 3, corrección L, modo byte, máscara 0) ───── */
+function qrMatriz(txt){
+  const N=29,mod=[...Array(N)].map(()=>Array(N).fill(false)),fun=[...Array(N)].map(()=>Array(N).fill(false));
+  const set=(x,y,v)=>{mod[y][x]=v;fun[y][x]=true;};
+  for(let i=0;i<N;i++){set(6,i,i%2===0);set(i,6,i%2===0);}
+  const finder=(cx,cy)=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=N||y>=N)continue;const d=Math.max(Math.abs(dx),Math.abs(dy));set(x,y,d!==2&&d!==4);}};
+  finder(3,3);finder(N-4,3);finder(3,N-4);
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(22+dx,22+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);
+  const mask=0,data=(1<<3)|mask;let rem=data;for(let i=0;i<10;i++)rem=(rem<<1)^((rem>>>9)*0x537);
+  const bits=((data<<10)|rem)^0x5412,bit=i=>((bits>>>i)&1)===1;
+  for(let i=0;i<=5;i++)set(8,i,bit(i));set(8,7,bit(6));set(8,8,bit(7));set(7,8,bit(8));
+  for(let i=9;i<15;i++)set(14-i,8,bit(i));
+  for(let i=0;i<8;i++)set(N-1-i,8,bit(i));
+  for(let i=8;i<15;i++)set(8,N-15+i,bit(i));
+  set(8,N-8,true);
+  const by=[...new TextEncoder().encode(txt)],bb=[];const push=(v,n)=>{for(let i=n-1;i>=0;i--)bb.push((v>>>i)&1);};
+  push(4,4);push(by.length,8);by.forEach(b=>push(b,8));
+  const cap=55*8;push(0,Math.min(4,cap-bb.length));while(bb.length%8)bb.push(0);
+  const cw=[];for(let i=0;i<bb.length;i+=8)cw.push(parseInt(bb.slice(i,i+8).join(''),2));
+  for(let p=0xEC;cw.length<55;p^=0xEC^0x11)cw.push(p);
+  const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x;}return z;};
+  const div=[];for(let i=0;i<14;i++)div.push(0);div.push(1);let root=1;
+  for(let i=0;i<15;i++){for(let j=0;j<div.length;j++){div[j]=mul(div[j],root);if(j+1<div.length)div[j]^=div[j+1];}root=mul(root,2);}
+  const r=div.map(()=>0);cw.forEach(b=>{const f=b^r.shift();r.push(0);div.forEach((c,i)=>r[i]^=mul(c,f));});
+  const all=cw.concat(r);let k=0;
+  for(let right=N-1;right>=1;right-=2){if(right===6)right=5;
+    for(let v=0;v<N;v++)for(let j=0;j<2;j++){const x=right-j,up=((right+1)&2)===0,y=up?N-1-v:v;
+      if(!fun[y][x]&&k<all.length*8){mod[y][x]=((all[k>>>3]>>>(7-(k&7)))&1)===1;k++;}}}
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!fun[y][x]&&(x+y)%2===0)mod[y][x]=!mod[y][x];
+  return mod;}
+function qrSVG(txt){const M=qrMatriz(txt),N=M.length,q=2;let d='';
+  M.forEach((row,y)=>row.forEach((v,x)=>{if(v)d+=`M${x+q} ${y+q}h1v1h-1z`;}));
+  return `<svg class="qr" viewBox="0 0 ${N+2*q} ${N+2*q}" shape-rendering="crispEdges" role="img" aria-label="Código QR del cierre"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;}
+/* Código de barras Code 39 (para la hoja de consumo de enfermería) */
+const C39={'0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw','5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn','Q':'nnnnnnwww','X':'nwnnwnnnw','U':'wwnnnnnnw','R':'wnnnnnwwn','-':'nwnnnnwnw','*':'nwnnwnwnn'};
+function barras(txt){const s='*'+txt.replace(/[^0-9QXUR-]/g,'')+'*';let x=6,d='';
+  [...s].forEach(ch=>{const p=C39[ch]||C39['-'];[...p].forEach((e,i)=>{const w=e==='w'?2.6:1;if(i%2===0)d+=`M${x} 0h${w}v40h-${w}z`;x+=w;});x+=1;});
+  return `<svg class="cb" viewBox="0 0 ${x+6} 40" preserveAspectRatio="none" role="img" aria-label="Código de barras ${esc(txt)}"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;}
+/* Logo genérico de marcador de posición (no es el de ninguna institución) */
+const LOGO=`<svg class="h-logo" viewBox="0 0 40 40" aria-label="Logo de la unidad (marcador)"><rect width="40" height="40" rx="7" fill="#1F4E3D"/><circle cx="20" cy="20" r="10" fill="none" stroke="#fff" stroke-width="4.2"/></svg>`;
+const LOGO2=`<svg class="h-logo2" viewBox="0 0 40 40" aria-label="Segundo logo (marcador)"><rect width="40" height="40" rx="7" fill="#7A5A1E"/><circle cx="20" cy="20" r="10" fill="none" stroke="#fff" stroke-width="4.2"/></svg>`;
+
+/* ───── Hojas impresas ───── */
+const S={pant:'man',rol:'jefe',tema:'auto',pub:null,cambio:false,festMan:false,hq:0,reimp:null,fy:2027,fvista:'cfg',fOff:{},fExtra:[{f:'2027-01-06',m:'Fumigación de quirófanos'}],paq:null,reg:false,urgN:0};
+function cab(o){/* o: {doc, campos:[[rótulo,valor]], urg, fecha} */
+  return `<div class="h-cab">${LOGO}<div class="h-id"><div class="h-inst">${esc(INST)}</div><div class="h-uni">${esc(UNIDAD)}</div><div class="h-srv"><span><b>${esc(SERV)}</b> · ${esc(o.doc)}</span><span class="h-sello">DATOS DE PRUEBA</span></div></div><div class="h-campos">${o.campos.map(([r,v])=>`<div class="h-c"><b>${esc(r)}</b><span>${esc(v)}</span></div>`).join('')}</div>${o.logo2?LOGO2:''}</div>`;}
+function pie(o){return `<div class="h-pie"><span class="l">${esc(o.l)}</span><span class="pr">DATOS DE PRUEBA</span>${o.ley?`<span class="ley">${o.ley}</span>`:''}<span class="r">${esc(o.r)}</span></div>`;}
+const pubTxt=()=>S.pub?`Publicada el ${S.pub.w} por ${S.pub.q}`:'Tentativa: aún no se publica';
+const sangreH=c=>c.sp?`${c.sp} PG · ${c.st?(rhNeg(c.st)?`<span class="h-rh">${esc(c.st)}</span>`:`<span class="h-rhp">${esc(c.st)}</span>`):'sin tipificar'}`:'—';
+const matH=c=>{if(!c.sis)return '<span class="h-s">Sin material</span>';const s=SIS[c.sis],alt=s.alt?SIS[s.alt]:null;
+  const est=c.me==='conf'?`<span class="h-ok"><i class="h-mk ok"></i>${c.mop>1?'Confirmado · opción 2':'Confirmado'}</span>`:c.me==='no'?`<span class="h-no"><i class="h-mk no"></i>Sin existencia</span>`:`<span class="h-sol"><i class="h-mk sol"></i>Solicitado</span>`;
+  return `<span class="n">${esc(s.n)}</span>${alt?`<span class="h-s">o ${esc(alt.n)}</span>`:''}<span class="h-s">${est}</span>`;};
+const avisosDe=c=>{const a=[...(c.av||[])];if(c.me==='sol')a.push('Material sin confirmar');if(c.me==='no')a.push('Material sin existencia');if(c.chg)a.push(`Cambió después de publicar: antes ${c.chg}`);return a;};
+function hojaDia(){const L=MANL.slice().sort(ordQ);let rows='';
+  [1,2].forEach(s=>{TUR.forEach((T,t)=>{const X=L.filter(c=>c.s===s&&turnoDe(am(c.a))===t);
+    rows+=`<tr class="g"><td colspan="10">Sala ${s} · Turno ${T.n.toLowerCase()}<small>${T.r}${X.length?'':' · sin cirugías'}</small></td></tr>`;
+    X.forEach(c=>{const av=avisosDe(c);
+      rows+=`<tr class="${c.chg?'chg':''}"><td class="c n">${c.a}<span class="h-s">a ${fin(c)}</span></td><td><span class="n">${esc(c.pac)}</span><span class="h-s">${c.ed} años · ${c.sx[0]}</span></td><td class="c">${c.nss}<span class="h-s">${c.agr}</span></td><td class="c">${c.org==='piso'?`Cama ${c.cama}`:'Consulta externa'}</td><td>${esc(c.dx)}<span class="h-s">CIE-10 ${c.cdx}</span></td><td>${esc(c.op)}<span class="h-s">CIE-9 ${c.cop}</span></td><td>${esc(cirN(c.cir))}</td><td>${matH(c)}</td><td class="c">${sangreH(c)}</td><td>${av.length?av.map(x=>`<span class="${/Alergia|Rh|Anticoag|Cambió/.test(x)?'h-av':''}" style="display:block">${esc(x)}</span>`).join(''):'—'}</td></tr>`;});});});
+  const n=MANL.length,np=MANL.filter(c=>c.org==='piso').length,nc=MANL.filter(c=>c.me==='conf').length,ns=MANL.filter(c=>c.sp).length;
+  return `<div class="hoja hz">${cab({doc:'Hoja del día',logo2:1,campos:[['Fecha',fC(MAN)],['Salas','1 y 2'],['Cirugías',n],['Piso / externa',`${np} / ${n-np}`],['Material confirmado',`${nc} de ${MANL.filter(c=>c.sis).length}`],['Con sangre',ns],['Programación',S.pub?'Publicada':'Tentativa'],['Folio','HD-261211']]})}
+  <table class="h-t"><colgroup><col style="width:5.2%"><col style="width:12.4%"><col style="width:8.6%"><col style="width:7.2%"><col style="width:13.6%"><col style="width:15%"><col style="width:10.4%"><col style="width:11.8%"><col style="width:6.2%"><col style="width:9.6%"></colgroup>
+  <thead><tr><th class="c">Hora</th><th>Paciente</th><th class="c">NSS y agregado</th><th class="c">Cama u origen</th><th>Diagnóstico</th><th>Cirugía</th><th>Cirujano</th><th>Material</th><th class="c">Sangre</th><th>Avisos</th></tr></thead><tbody>${rows}</tbody></table>
+  ${pie({l:`Hoja del día · ${fLA(MAN)} · ${pubTxt()} · Generada el 10/12/2026 ${S.pub?S.pub.w.slice(-5):AHORA} (hora local)`,ley:'<span><i class="h-mk ok"></i>Confirmado</span><span><i class="h-mk sol"></i>Solicitado</span><span><i class="h-mk no"></i>Sin existencia</span><span><span class="h-rh">O−</span> Rh negativo</span>',r:'Argus · Hoja 1 de 1'})}</div>`;}
+function tablaMatH(c){if(!c.sis)return `<div class="h-nota">Sin material de osteosíntesis.</div>`;const s=SIS[c.sis],alt=s.alt?SIS[s.alt]:null;
+  const fila=(o,i,x)=>x.r.map((r,j)=>`<tr>${j===0?`<td rowspan="${x.r.length}" class="n">${i===0?'Opción 1':'Opción 2, si no hay la 1'}<span class="h-s">${esc(x.n)}</span><span class="h-s">${esc(x.p)}</span></td>`:''}<td class="c">${r[0]}</td><td>${esc(r[1])}</td><td class="c">${r[2]}</td></tr>`).join('');
+  return `<table class="h-t mat"><colgroup><col style="width:27%"><col style="width:17%"><col style="width:48%"><col style="width:8%"></colgroup><thead><tr><th>Sistema</th><th class="c">Clave</th><th>Descripción</th><th class="c">Cant.</th></tr></thead><tbody>${fila(0,0,s)}${alt?fila(1,1,alt):''}</tbody></table>
+  <div class="h-nota">Estado del material: ${c.me==='conf'?`<span class="h-ok"><i class="h-mk ok"></i>${c.mop>1?'confirmado, opción 2':'confirmado'}</span>`:c.me==='no'?'<span class="h-no"><i class="h-mk no"></i>sin existencia</span>':'<span class="h-sol"><i class="h-mk sol"></i>solicitado, sin confirmar</span>'} · el consumo se registra con el código de barras de esta hoja.</div>`;}
+const rayado=(t,n)=>`<div class="h-bar">${t}</div><div class="h-ray">${'<i></i>'.repeat(n)}</div>`;
+const F=(r,v,cls='',span=1)=>`<div class="h-f" style="grid-column:span ${span}"><i>${esc(r)}</i><div class="${cls}">${v}</div></div>`;
+function hojaQx(c,o={}){const urg=!!c.urg,qr=`https://argus.ejemplo/cierre/${c.folio}`;
+  const fecha=urg?`${fLA(c.f)} · entró ${c.ent}`:fLA(c.f);
+  return `<div class="hoja v">${cab({doc:urg?'Solicitud quirúrgica de urgencia':'Hoja quirúrgica',urg,campos:urg?[['Fecha',fC(c.f)],['Entró',c.ent],['Folio',c.folio]]:[['Fecha',fC(c.f)],['Sala',`Sala ${c.s}`],['Hora',c.a],['Folio',c.folio]]})}
+  ${urg?`<div class="h-urg">Urgencia · ${esc(c.mot)} · entró ${c.ent} · ${esc(c.guard)}</div>`:''}
+  ${c.chg?`<div class="h-chg">Reimpresa · cambió después de publicar (antes ${esc(c.chg)}) · sustituye a la anterior</div>`:''}
+  <div class="h-sup"><div>
+   <div class="h-bar">Paciente</div>
+   <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Nombre',esc(c.pac),'big',4)}${F('NSS',c.nss||'Sin NSS por ahora','md')}${F('Agregado',c.agr||'—','md')}${F('Edad y sexo',`${c.ed} años · ${esc(c.sx||'')}`)}${F(urg?'Cama':'Cama u origen',c.cama?`Cama ${esc(c.cama)}`:urg?'Urgencias':'Consulta externa')}</div>
+   <div class="h-bar">Cirugía ${urg?'de urgencia':'planeada'}</div>
+   <div class="h-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${F('Diagnóstico preoperatorio',`${esc(c.dx)} <span class="h-k">CIE-10 ${c.cdx}</span>`,'',2)}${F(urg?'Cirugía solicitada':'Cirugía planeada',`<b style="font-weight:600">${esc(c.op)}</b> <span class="h-k">CIE-9 ${c.cop}</span>`,'',2)}${urg?F('Motivo de la urgencia',`<span class="h-av">${esc(c.mot)}</span>`)+F('Recibida en',esc(c.guard)):F('Fecha',esc(fecha))+F('Turno y hora',esc(lugar(c)))}${urg?'':F('Tiempo estimado',dur(c.du))+F('Lado',esc(c.lado||'—'))}</div>
+  </div>
+  <div class="h-qr">${qrSVG(qr)}<div class="lq">Escanea para registrar cómo terminó la cirugía</div><div class="sq">Abre el cierre de esta cirugía en el teléfono. Deja de servir al cerrarse (por confirmar).</div><hr>${barras(c.folio)}<div class="cbt">${c.folio}</div><div class="sq">Hoja de consumo de enfermería</div></div></div>
+  <div class="h-bar">Equipo y anestesia</div>
+  <div class="h-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${F('Cirujano',`<b style="font-weight:600">${esc(cirN(c.cir))}</b><span class="h-s">Matrícula ${CIR[c.cir]?CIR[c.cir].m:'—'}</span>`)}${F('Ayudante',esc(c.ayu||'Residente de guardia'))}${F('Anestesia solicitada',esc(c.anes||'A criterio de Anestesiología'))}</div>
+  <div class="h-bar">Sangre</div>
+  <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Paquetes globulares',c.sp?String(c.sp):'No se solicitan','md')}${F('Grupo y Rh',c.st?(rhNeg(c.st)?`<span class="h-rh">${esc(c.st)}</span>`:`<span class="h-rhp">${esc(c.st)}</span>`):(c.sp?'Sin tipificar':'—'),'md')}${F('Disponible en quirófano',c.sp?`${c.sp} PG cruzados`:'—')}${F('Reserva',c.sp?'Banco de sangre':'—')}</div>
+  <div class="h-bar">Material de osteosíntesis${c.sis?`<small>${esc(SIS[c.sis].n)}${SIS[c.sis].alt?' y su alternativa':''}</small>`:''}</div>
+  ${tablaMatH(c)}
+  <div class="h-bar">Avisos y notas para quirófano</div>
+  <div class="h-nota" style="border-top:.35pt solid var(--rej)">${[...avisosDe(c).map(x=>`<span class="h-av">${esc(x)}</span>`),esc(c.nota||(urg?'Lo de la urgencia se gestiona en paralelo: laboratorio, pruebas cruzadas y banco de sangre.':''))].filter(Boolean).join(' · ')||'—'}</div>
+  ${rayado('Anotaciones en quirófano',3)}
+  <div class="h-firmas"><div><b>${esc(cirN(c.cir))}</b>Cirujano · matrícula y firma</div><div><b>&nbsp;</b>Anestesiología · nombre y firma</div><div><b>&nbsp;</b>Enfermería quirúrgica · nombre y firma</div><div><b>Dr. Julio César Chan Medina</b>Jefe de servicio · firma</div></div>
+  ${pie({l:`${urg?'Solicitud quirúrgica de urgencia':'Hoja quirúrgica'} · ${c.pac} · ${urg?'Es un registro: la hoja oficial sale del sistema institucional':'Se anexa al expediente en quirófano'}`,r:`Argus · ${o.pag||'Hoja 1 de 1'}`})}</div>`;}
+function hojaLab(c,pag){const est=['Biometría hemática completa','Química sanguínea de 6 elementos','Electrolitos séricos','Tiempos de coagulación (TP, TTP, INR)','Grupo sanguíneo y Rh','Pruebas cruzadas','Examen general de orina','Prueba de embarazo, si aplica','Procalcitonina','Proteína C reactiva'],on=[0,1,2,3,4,5,8,9].filter(i=>c.mot==='Infección'||i<8);
+  return `<div class="hoja v">${cab({doc:'Solicitud de laboratorio',campos:[['Fecha',fC(c.f)],['Hora',c.ent],['Folio',c.folio+'-L']]})}
+  <div class="h-bar">Paciente</div>
+  <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Nombre',esc(c.pac),'big',4)}${F('NSS',c.nss||'Sin NSS por ahora','md')}${F('Agregado',c.agr||'—','md')}${F('Edad y sexo',`${c.ed} años · ${esc(c.sx||'')}`)}${F('Cama',c.cama?esc(c.cama):'Urgencias')}${F('Diagnóstico',`${esc(c.dx)} <span class="h-k">CIE-10 ${c.cdx}</span>`,'',4)}</div>
+  <div class="h-bar">Estudios solicitados<small>Para cirugía de urgencia</small></div>
+  <table class="h-t lab"><colgroup><col style="width:58%"><col style="width:20%"><col style="width:22%"></colgroup><thead><tr><th>Estudio</th><th class="c">Tubo</th><th class="c">Hora de toma</th></tr></thead><tbody>${est.map((e,i)=>`<tr><td><i class="h-ck ${on.includes(i)?'on':''}"></i>${esc(e)}</td><td class="c">${['Lila','Rojo','Rojo','Azul','Lila','Rojo','Frasco','Rojo','Rojo','Rojo'][i]}</td><td></td></tr>`).join('')}</tbody></table>
+  <div class="h-nota">Motivo: cirugía de urgencia · ${esc(c.mot)}. Resultados a quirófano y al médico de guardia.</div>
+  ${rayado('Otros estudios y anotaciones del laboratorio',9)}
+  <div class="h-firmas c3"><div><b>${esc(cirN(c.cir))}</b>Solicita · matrícula y firma</div><div><b>&nbsp;</b>Toma de muestra · nombre y hora</div><div><b>&nbsp;</b>Recibe laboratorio · nombre y hora</div></div>
+  ${pie({l:`Solicitud de laboratorio · ${c.pac} · Es un registro: la solicitud oficial sale del sistema institucional`,r:`Argus · ${pag}`})}</div>`;}
+function hojaCruce(c,pag){const n=Math.max(c.sp,2);
+  return `<div class="hoja v">${cab({doc:'Pruebas cruzadas',campos:[['Fecha',fC(c.f)],['Hora',c.ent],['Folio',c.folio+'-C']]})}
+  <div class="h-bar">Paciente</div>
+  <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Nombre',esc(c.pac),'big',4)}${F('NSS',c.nss||'Sin NSS por ahora','md')}${F('Grupo y Rh',c.st?(rhNeg(c.st)?`<span class="h-rh">${esc(c.st)}</span>`:`<span class="h-rhp">${esc(c.st)}</span>`):'Sin tipificar: tipificar antes de cruzar','md',2)}${F('Edad y sexo',`${c.ed} años · ${esc(c.sx||'')}`)}</div>
+  <div class="h-bar">Unidades para cruzar<small>${c.sp||0} paquetes globulares solicitados</small></div>
+  <table class="h-t lab"><colgroup><col style="width:7%"><col style="width:23%"><col style="width:15%"><col style="width:21%"><col style="width:12%"><col style="width:22%"></colgroup><thead><tr><th class="c">Núm.</th><th>Folio de la unidad</th><th class="c">Grupo y Rh</th><th class="c">Compatibilidad</th><th class="c">Hora</th><th>Quién cruzó</th></tr></thead><tbody>${[...Array(Math.max(10,n+2))].map((_,i)=>`<tr><td class="c">${i+1}</td><td></td><td></td><td class="c"><i class="h-ck"></i>Compatible <i class="h-ck" style="margin-left:6pt"></i>No</td><td></td><td></td></tr>`).join('')}</tbody></table>
+  <div class="h-nota">Muestra en tubo lila y rojo, rotulados con nombre y NSS. Rastreo de anticuerpos irregulares según el banco de sangre.</div>
+  ${rayado('Observaciones del banco de sangre',6)}
+  <div class="h-firmas c3"><div><b>${esc(cirN(c.cir))}</b>Solicita · matrícula y firma</div><div><b>&nbsp;</b>Química del banco · nombre y firma</div><div><b>&nbsp;</b>Recibe en quirófano · nombre y hora</div></div>
+  ${pie({l:`Pruebas cruzadas · ${c.pac}`,r:`Argus · ${pag}`})}</div>`;}
+function hojaBanco(c,pag){const ml=(c.sp||0)*300;const ck=(on,t)=>`<i class="h-ck ${on?'on':''}"></i>${t}`;
+  return `<div class="hoja v">${cab({doc:'Solicitud al banco de sangre',campos:[['Fecha',fC(c.f)],['Hora',c.ent],['Folio',c.folio+'-B']]})}
+  <div class="h-bar">Paciente</div>
+  <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Nombre',esc(c.pac),'big',4)}${F('NSS',c.nss||'Sin NSS por ahora','md')}${F('Agregado',c.agr||'—','md')}${F('Edad y sexo',`${c.ed} años · ${esc(c.sx||'')}`)}${F('Situación',ck(!!c.cama,'Hospitalizado')+' &nbsp;'+ck(!c.cama,'Urgencias'))}${F('Diagnóstico',`${esc(c.dx)} <span class="h-k">CIE-10 ${c.cdx}</span>`,'',2)}${F('Operación el día',`${fLA(c.f)} · urgencia`,'',2)}</div>
+  <div class="h-bar">Antecedentes</div>
+  <div class="h-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${F('Grupo sanguíneo A, B, O y Rh(D)',c.st?esc(c.st):'Se desconoce','md')}${F('Transfusiones previas',ck(false,'Sí')+' &nbsp;'+ck(false,'No')+' &nbsp;'+ck(true,'Se desconoce'))}${F('¿Reacciones postransfusionales?',ck(false,'Sí')+' &nbsp;'+ck(false,'No'))}${F('¿Embarazos previos?',ck(false,'Sí')+' &nbsp;'+ck(false,'No')+' &nbsp;'+ck(c.sx==='Masculino','No aplica'))}${F('¿Productos con enf. hemolítica?',ck(false,'Sí')+' &nbsp;'+ck(false,'No')+' &nbsp;'+ck(c.sx==='Masculino','No aplica'))}${F('Fecha de la última',' ')}</div>
+  <div class="h-bar">Lo que se solicita</div>
+  <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Volumen total solicitado (PG)',`${c.sp||0} paquetes`,'md')}${F('Disponible en quirófano (ml)',ml?String(ml):'—','md')}${F('Reserva (ml)','—','md')}${F('Prioridad',ck(false,'Ordinaria')+' &nbsp;'+ck(true,'Urgente'))}</div>
+  <div class="h-bar">Solicitud de donación<small>Se entrega al familiar</small></div>
+  <div class="h-nota" style="border-top:.35pt solid var(--rej)">Para reponer lo transfundido se solicitan ${Math.max(2,c.sp||0)} donadores. Informes en el banco de sangre de la unidad.</div>
+  ${rayado('Indicaciones y observaciones',8)}
+  <div class="h-firmas c2"><div><b>${esc(cirN(c.cir))}</b>Solicita · matrícula y firma</div><div><b>&nbsp;</b>Recibió la solicitud · nombre, fecha y hora</div></div>
+  ${pie({l:`Solicitud al banco de sangre · ${c.pac} · Es un registro: la solicitud oficial sale del sistema institucional`,r:`Argus · ${pag}`})}</div>`;}
+const paquete=c=>[hojaQx(c,{pag:'Hoja 1 de 4'}),hojaLab(c,'Hoja 2 de 4'),hojaCruce(c,'Hoja 3 de 4'),hojaBanco(c,'Hoja 4 de 4')];
+const hojasMan=()=>MANL.slice().sort(ordQ);
+
+/* ───── Formulario de cierre (el mismo en el teléfono y «a mano») ───── */
+function nf(c){return {c,real:null,plan:null,op9:null,q9:'',comp:null,compTx:'',sang:null,sangOtro:'',ent:am(c.a),sal:am(c.a)+(c.du||90),quien:c.cir,cq:false,mayor:'si',herida:null,
+  mat:c.sis?SIS[c.sis].r.map(r=>({c:r[0],d:r[1],p:r[2],n:r[2],on:false})):[],foto:false,tipo:null,grupo:null,motivo:null,nota:'',toques:0,etapa:'form',pin:'',pq:null};}
+const FS={qr:null,mano:null};
+const quienN=F=>CIR[F.quien]?CIR[F.quien].n:F.quien;
+function faltan(F){const f=[];if(F.real===null)return ['¿Se realizó?'];
+  if(F.real==='si'){if(F.plan===null||(F.plan==='no'&&!F.op9))f.push('cirugía realizada');if(F.comp===null)f.push('complicaciones');if(F.sang===null||(F.sang==='otro'&&!(+F.sangOtro>0)))f.push('sangrado');if(F.herida===null)f.push('tipo de herida');if(F.mat.length&&!F.mat.some(m=>m.on))f.push('material usado');}
+  else{if(!F.tipo)f.push('suspendida o cancelada');else if(!F.motivo)f.push('la causa');}
+  return f;}
+const ynB=(k,v,t,on,sm)=>`<button type="button" data-a="${k}:${v}" aria-pressed="${on}">${t}${sm?`<small>${sm}</small>`:''}</button>`;
+const qb=(t,body,pend,sm)=>`<div class="qb ${pend?'pend':''}" ${pend?'data-pend="1"':''}><div class="qt">${t}${sm?` <small>${sm}</small>`:''}</div>${body}</div>`;
+function formHTML(F,ctx){const c=F.c,falta=faltan(F);let h='';
+  if(ctx==='qr')h+=`<div class="fc-top"><div class="l1"><b>${esc(c.pac)}</b><span class="toq ${F.toques<=7?'ok':''}" data-tip="Toques en este cierre. Objetivo del caso normal: 7" role="img" aria-label="Toques: ${F.toques}, objetivo 7">${I('check','s13')}${F.toques} toques · meta 7</span></div><div class="l2">${c.urg?'Urgencia · entró '+c.ent:'Sala '+c.s+' · '+c.a}${c.urg?'':' · '+esc(cirN(c.cir))} · ${esc(c.op)}</div></div>`;
+  h+=qb('¿Se realizó la cirugía?',`<div class="yn">${ynB('real','si','Sí',F.real==='si')}${ynB('real','no','No',F.real==='no')}</div>`,F.real===null);
+  if(F.real==='si'){
+    h+=qb('¿Fue la planeada?',`<div class="yn">${ynB('plan','si','Sí',F.plan==='si')}${ynB('plan','no','No',F.plan==='no')}</div>`+(F.plan==='no'?`<div class="grp" style="margin-top:8px"><div class="bq"><label for="q9-${ctx}">¿Cuál se hizo?</label>${F.op9?`<div class="bsel"><span class="cie">${F.op9[0]}</span><span>${esc(F.op9[1])}</span><button type="button" class="btn plain sm" data-a="op9x:1">Cambiar</button></div>`:`<input class="bqi" id="q9-${ctx}" data-in="q9" value="${esc(F.q9)}" placeholder="Busca por nombre o clave CIE-9" autocomplete="off"><div class="bl" data-bl="q9">${listaCIE(CIE9,F.q9,'op9')}</div>`}</div></div>`:''),F.plan===null||(F.plan==='no'&&!F.op9),`<span class="muted">${esc(c.op)}</span>`);
+    h+=qb('Complicaciones',`<div class="yn">${ynB('comp','no','No',F.comp==='no')}${ynB('comp','si','Sí',F.comp==='si')}</div>`+(F.comp==='si'?`<div class="grp" style="margin-top:8px"><div class="set full"><input class="f" style="width:100%;text-align:left" data-in="compTx" value="${esc(F.compTx)}" placeholder="Cuál, en pocas palabras" aria-label="Cuál complicación"></div></div>`:''),F.comp===null);
+    h+=qb('Sangrado',`<div class="quick">${[50,100,200,300,500].map(v=>`<button type="button" data-a="sang:${v}" aria-pressed="${F.sang===v}">${v} ml</button>`).join('')}<button type="button" data-a="sang:otro" aria-pressed="${F.sang==='otro'}">Otro</button></div>`+(F.sang==='otro'?`<div class="grp" style="margin-top:8px"><div class="set"><span class="k">Mililitros</span><input class="f" style="width:120px" inputmode="numeric" data-in="sangOtro" value="${esc(F.sangOtro)}" aria-label="Sangrado en mililitros"></div></div>`:''),F.sang===null);
+    h+=qb('Entrada y salida de quirófano',`<div class="hrs">${['ent','sal'].map(k=>`<div class="hr"><span>${k==='ent'?'Entró':'Salió'}</span><div class="stp"><button type="button" data-a="${k}:-5" aria-label="5 minutos antes" data-tip="5 minutos antes">−</button><b>${hm(F[k])}</b><button type="button" data-a="${k}:5" aria-label="5 minutos después" data-tip="5 minutos después">+</button></div></div>`).join('')}</div>`,false,`<span class="pre">${I('reloj','s13')}precargadas con la hora programada</span>`);
+    h+=qb('Quién operó',`<div class="grp"><div class="set"><span class="k">${esc(quienN(F))}</span><button type="button" class="btn plain sm" data-a="cq:1">${F.cq?'Listo':'Cambiar'}</button></div>${F.cq?`<div class="set full"><div class="quick">${Object.keys(CIR).map(k=>`<button type="button" data-a="quien:${k}" aria-pressed="${F.quien===k}">${esc(CIR[k].n)}</button>`).join('')}</div></div>`:''}</div>`,false,'<span class="pre">precargado</span>');
+    h+=qb('Cirugía mayor y tipo de herida',`<div class="yn">${ynB('mayor','si','Mayor',F.mayor==='si')}${ynB('mayor','no','Menor',F.mayor==='no')}</div><div class="quick" style="margin-top:8px">${['Limpia','Limpia-contaminada','Contaminada','Sucia'].map(v=>`<button type="button" data-a="her:${v}" aria-pressed="${F.herida===v}">${v}</button>`).join('')}</div>`,F.herida===null);
+    if(F.mat.length){const s=SIS[c.sis];
+      h+=qb('Material usado',`<div class="grp">${F.mat.map((m,i)=>`<div class="mrow2"><button type="button" class="mk ${m.on?'on':''}" data-a="mt:${i}" role="checkbox" aria-checked="${m.on}" aria-label="Usé ${esc(m.d)}">${m.on?I('check','s15'):''}</button><span class="d">${esc(m.d)}<small>${m.c} · pedido ${m.p}</small></span><div class="stp sm"><button type="button" data-a="mq:${i}:-1" aria-label="Uno menos" data-tip="Uno menos" ${m.n<=0?'disabled':''}>−</button><b>${m.n}</b><button type="button" data-a="mq:${i}:1" aria-label="Uno más" data-tip="Uno más">+</button></div></div>`).join('')}</div>
+      <div class="yn" style="margin-top:8px;grid-template-columns:minmax(0,1fr)">${ynB('todo','1',F.mat.every(m=>m.on&&m.n===m.p)?'Usé todo lo pedido':'Usé todo lo pedido',F.mat.every(m=>m.on&&m.n===m.p))}</div>
+      <button type="button" class="foto" data-a="foto:1">${F.foto?`<svg class="th" viewBox="0 0 44 34" aria-hidden="true"><rect width="44" height="34" fill="#e9e4d8"/><rect x="5" y="4" width="34" height="5" fill="#1F4E3D"/>${[12,16,20,24,28].map(y=>`<rect x="5" y="${y}" width="${20+y%9}" height="1.6" fill="#777"/>`).join('')}</svg><span style="flex:1;min-width:0">Foto de la hoja de consumo · adjunta</span>${I('check')}`:`${I('foto')}<span style="flex:1;min-width:0">Foto de la hoja de consumo</span><small class="muted">opcional</small>`}</button>`,!F.mat.some(m=>m.on),`<span class="muted">${esc(s.n)}</span>`);}
+    else h+=qb('Material usado','<div class="grp"><div class="set"><span class="k muted">Esta cirugía no pidió material de osteosíntesis.</span></div></div>');
+  }
+  if(F.real==='no'){
+    h+=qb('¿Qué pasó?',`<div class="yn">${ynB('tipo','susp','Suspendida',F.tipo==='susp','se reprograma')}${ynB('tipo','canc','Cancelada',F.tipo==='canc','ya no se opera')}</div>`,!F.tipo);
+    if(F.tipo==='susp'){
+      h+=qb('Causa',`<div class="gr5">${GRUPOS.map(g=>`<button type="button" class="opt" data-a="grp:${g.k}" aria-pressed="${F.grupo===g.k}">${I(g.ic)}${esc(g.n)}</button>`).join('')}</div>`,!F.grupo,'<span class="muted">primero el grupo</span>');
+      const g=GRUPOS.find(x=>x.k===F.grupo);
+      if(g)h+=qb(`Motivo · ${esc(g.n)}`,`<div class="ml">${g.m.map((m,i)=>`<button type="button" class="opt" data-a="mot:${i}" aria-pressed="${F.motivo===m}"><span class="ck"></span>${esc(m)}</button>`).join('')}</div>`,!F.motivo);}
+    if(F.tipo==='canc')h+=qb('Motivo',`<div class="ml">${CANC.map((m,i)=>`<button type="button" class="opt" data-a="motc:${i}" aria-pressed="${F.motivo===m}"><span class="ck"></span>${esc(m)}</button>`).join('')}</div>`,!F.motivo);
+    if(F.tipo)h+=qb('Nota',`<textarea class="ta" data-in="nota" placeholder="Lo que falta o lo que pasó (opcional)" aria-label="Nota">${esc(F.nota)}</textarea>`,false,'<span class="muted">opcional</span>');
+  }
+  h+=`<div class="fc-g"><button type="button" class="btn solid big" data-a="guardar:1" ${falta.length?'disabled':''}>Guardar</button><small>${falta.length?'Falta: '+esc(falta.join(', ')):ctx==='qr'&&!S.reg?'Al guardar te pedimos nombre y PIN':'Queda a nombre de '+esc(ctx==='qr'?'este teléfono':ROL[S.rol].n)}</small></div>`;
+  return `<div class="fc" data-fcx="${ctx}">${h}</div>`;}
+function listaCIE(L,q,k){if(!q.trim())return '';const R=buscar(L,q);return R.length?R.map(e=>`<button type="button" class="bo" data-a="${k}:${e[0]}"><span class="cd">${e[0]}</span><span>${esc(e[1])}</span></button>`).join(''):'<div class="bn">Sin resultados en el catálogo de ejemplo.</div>';}
+function accion(F,a,ctx){const [k,v,w]=a.split(':');
+  switch(k){
+    case 'real':F.real=v;if(v==='no'){F.plan=null;}break;
+    case 'plan':F.plan=v;if(v==='si')F.op9=null;break;
+    case 'op9':F.op9=CIE9.find(e=>e[0]===v);break;
+    case 'op9x':F.op9=null;F.q9='';break;
+    case 'comp':F.comp=v;break;
+    case 'sang':F.sang=v==='otro'?'otro':+v;break;
+    case 'ent':case 'sal':F[k]+= +v;break;
+    case 'cq':F.cq=!F.cq;break;
+    case 'quien':F.quien=v;F.cq=false;break;
+    case 'mayor':F.mayor=v;break;
+    case 'her':F.herida=v;break;
+    case 'mt':{const m=F.mat[+v];m.on=!m.on;break;}
+    case 'mq':{const m=F.mat[+v];m.n=Math.max(0,m.n+ +w);m.on=m.n>0;break;}
+    case 'todo':F.mat.forEach(m=>{m.on=true;m.n=m.p;});break;
+    case 'foto':F.foto=!F.foto;break;
+    case 'tipo':F.tipo=v;F.motivo=null;F.grupo=null;break;
+    case 'grp':F.grupo=v;F.motivo=null;break;
+    case 'mot':F.motivo=GRUPOS.find(g=>g.k===F.grupo).m[+v];break;
+    case 'motc':F.motivo=CANC[+v];break;
+    case 'guardar':return guardar(F,ctx);
+  }
+  return 'ok';}
+function aplicar(F,quien,cuando){const c=F.c;
+  if(F.real==='si'){c.est='cerrada';const sg=F.sang==='otro'?+F.sangOtro:F.sang;c.res=`${F.plan==='si'?'Se realizó la planeada':'Se realizó otra: '+F.op9[1]} · ${F.comp==='si'?'complicación: '+(F.compTx||'sin detalle'):'sin complicaciones'} · ${sg} ml · ${hm(F.ent)} a ${hm(F.sal)}`;c.sg=sg;}
+  else{c.est=F.tipo;c.causa=F.tipo==='susp'?`${GRUPOS.find(g=>g.k===F.grupo).n} · ${F.motivo.charAt(0).toLowerCase()+F.motivo.slice(1)}`:F.motivo;}
+  c.q=quien;c.w=cuando;c.tarde=c.f<HOY;}
+function guardar(F,ctx){if(faltan(F).length)return 'ok';
+  if(ctx==='qr'){if(S.reg){aplicar(F,RES[0],'13:07');F.etapa='fin';F.pq=RES[0];}else F.etapa='pin';return 'ok';}
+  aplicar(F,ROL[S.rol].n,'13:08');closeM();render();
+  toast(F.real==='si'?`Cerrada · ${F.c.pac}${F.c.tarde?' · queda marcada como captura tardía':''}`:F.tipo==='susp'?'Suspendida · regresa a Suspendidas con su causa':'Cancelada · sale de la programación');return 'cerrado';}
+function finHTML(F){const c=F.c,ok=F.real==='si',sg=F.sang==='otro'?+F.sangOtro:F.sang;
+  const tit=ok?'Cirugía cerrada':F.tipo==='susp'?'Suspendida':'Cancelada';
+  const gen=ok?[['check',sg>100?'Se pidió radiografía de control y Hb de control':'Se pidió radiografía de control',sg>100?'Sangrado de '+sg+' ml: más de 100 ml':'Hb de control: no, sangrado de '+sg+' ml'],
+    ['check','Mañana sale en el censo con lo que se hizo','Para marcar la salida del operado'],
+    ['check',`Consumo registrado: ${F.mat.filter(m=>m.on).length} de ${F.mat.length} claves`,F.foto?'Con foto de la hoja de consumo':'Sin foto de la hoja de consumo']]
+    :[['check',F.tipo==='susp'?'Regresa a Suspendidas con su causa':'Sale de la programación',F.tipo==='susp'?c.causa:F.motivo]];
+  gen.push(['candado','El QR de esta hoja ya no sirve','']);
+  return `<div class="fc"><div class="fin"><div class="okc ${ok?'':F.tipo==='susp'?'o':'g'}">${I(ok?'check':F.tipo==='susp'?'pausa':'ban')}</div><h3>${tit}</h3><p>${esc(c.pac)} · a nombre de ${esc(F.pq||RES[0])} · hoy ${c.w||'13:07'}</p><p class="num">${F.toques} toques${F.toques<=7?' · dentro del objetivo':''}</p></div>
+  <div class="grp gen">${gen.map(([ic,t,s],i)=>`<div class="set"><span class="mi ${i===gen.length-1?'':'g'}" role="img" aria-label="${esc(t)}" data-tip="${esc(t)}">${I(ic)}</span><span class="k">${esc(t)}${s?`<small>${esc(s)}</small>`:''}</span>${i===gen.length-1?'<span class="pl line">por confirmar</span>':''}</div>`).join('')}</div>
+  <div style="margin-top:16px;display:grid"><button type="button" class="btn gray big" data-reqr="1">Escanear otra vez (reiniciar)</button></div></div>`;}
+function pinHTML(F){return `<div class="fc"><div class="fin" style="padding-top:12px"><h3>¿Quién lo llenó?</h3><p>Este teléfono no está registrado. Queda a nombre de quien lo llenó.</p></div>
+  <div class="ml">${[...RES,CIR.ek.n,CIR.moo.n].map(n=>`<button type="button" class="opt" data-pq="${esc(n)}" aria-pressed="${F.pq===n}"><span class="ck"></span>${esc(n)}</button>`).join('')}</div>
+  ${F.pq?`<div class="fin" style="padding:16px 0 0"><p>PIN de 6 dígitos (ilustrativo)</p></div><div class="pin" aria-label="${F.pin.length} de 6 dígitos">${[...Array(6)].map((_,i)=>`<i class="${i<F.pin.length?'on':''}"></i>`).join('')}</div>
+  <div class="kp">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(d=>d===''?'<span></span>':`<button type="button" data-kp="${d}" aria-label="${d==='⌫'?'Borrar':d}" ${d==='⌫'?'data-tip="Borrar"':''}>${d}</button>`).join('')}</div>`:''}</div>`;}
+
+/* ───── Estado de cada cirugía del día ───── */
+const STN={pend:['blue','Por cerrar','reloj'],cerrada:['green','Cerrada','check'],susp:['orange','Suspendida','pausa'],canc:['gray','Cancelada','ban'],sin:['red','Sin cierre registrado','warn']};
+function stPl(x){const [c,t,ic]=STN[x.est];const tip=x.est==='sin'?'Pasaron más de 6 horas desde la hora de entrada sin cierre. Nunca se inventa la hora de salida.':x.est==='pend'?'Se cierra con el QR de su hoja o a mano':x.causa?`Causa: ${x.causa}`:x.res||'';
+  return `<span class="pl ${c}" data-tip="${esc(tip)}">${I(ic)}${t}${x.tarde&&x.est!=='sin'?' · tarde':''}</span>`;}
+function filaHoy(x,pre){const cerrable=x.est==='pend'||x.est==='sin';
+  return `<div class="hl tap" data-det="${x.id}" role="button" tabindex="0" aria-label="${esc(x.pac)}: ver detalle"><span class="h">${x.urg?x.ent:x.a}<small>${pre||(x.urg?'Urgencia':'Sala '+x.s)}</small></span><span class="p"><b>${esc(x.pac)}</b><small>${esc(x.op)}</small></span><span class="e">${x.urg?mi('rayo','Urgencia · '+x.mot,'r'):''}${stPl(x)}${x.urg?`<button type="button" class="btn tint" data-paq="${x.id}">${I('imp','s13')}Paquete</button>`:''}${cerrable?`<button type="button" class="btn gray" data-mano="${x.id}">Cerrar a mano</button>`:''}</span></div>`;}
+const todos=()=>[...HOYL,...PREV,...URG];
+const byId=id=>todos().find(x=>x.id===id);
+function detHoy(x){const fila=(k,v)=>`<div class="set"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  let b=`<div class="grp dl">${fila('Estado',stPl(x))}${x.res?fila('Cómo terminó',esc(x.res)):''}${x.causa?fila('Causa',esc(x.causa)):''}${x.q?fila(x.est==='cerrada'?'Cerró':'Registró',`${esc(x.q)} · ${x.w}${x.tarde?' · captura tardía':''}`):''}${fila('Diagnóstico',`${esc(x.dx)} <span class="cie">${x.cdx}</span>`)}${fila('Cirugía',`${esc(x.op)} <span class="cie">${x.cop}</span>`)}${fila('Cirujano',esc(cirN(x.cir)))}${x.urg?fila('Motivo de la urgencia',esc(x.mot))+fila('Guardia',`${esc(x.guard)} · entró ${x.ent}`):''}${x.sis?fila('Material',esc(SIS[x.sis].n)):''}</div>`;
+  const cerr=x.est==='pend'||x.est==='sin';
+  return {tit:x.pac,sub:`${x.urg?'Urgencia':fC(x.f)+' · Sala '+x.s+' · '+x.a}`,body:b,foot:cerr?`<button type="button" class="btn solid" data-mano="${x.id}">Cerrar a mano</button>`:''};}
+
+/* ───── Vistas ───── */
+const PANT=[['man','Mañana'],['dia','Hoja del día'],['hq','Hojas quirúrgicas'],['qr','Cierre por QR'],['hoy','Hoy en quirófano'],['urg','Urgencia'],['fes','Festivos']];
+function barra(){const seg=(lbl,L,key)=>`<div class="mg"><span class="lbl-m">${lbl}</span><div class="seg" role="group" aria-label="${lbl}">${L.map(([v,t])=>`<button type="button" aria-pressed="${S[key]===v}" data-set="${key}:${v}">${t}</button>`).join('')}</div></div>`;
+  return `<div class="mt"><b>Argus · Quirófano</b><span class="fict">Maqueta · datos ficticios</span></div>${seg('Pantalla',PANT,'pant')}${seg('Ver como',[['jefe','Jefe'],['base','Médico de base'],['res','Residente']],'rol')}${seg('Tema',[['auto','Auto'],['light','Claro'],['dark','Oscuro']],'tema')}`;}
+const who=()=>`<div class="who"><span class="ava">${ROL[S.rol].ini}</span><span><b>${esc(ROL[S.rol].n)}</b>${ROL[S.rol].t}</span></div>`;
+const vh=(t,p,extra='')=>`<div class="vh"><div style="min-width:0"><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="hst">${extra}${who()}</div></div>`;
+function sangreP(c){if(!c.sp)return '';const t=`Sangre: ${c.sp} paquete${c.sp===1?'':'s'} ${c.st||'sin tipificar'}`;return `<span class="sgp ${rhNeg(c.st)?'neg':''}" role="img" aria-label="${t}" data-tip="${t}">${I('gota')}${c.sp} · <b>${c.st||'¿?'}</b></span>`;}
+const matTip=c=>`${SIS[c.sis].n}${SIS[c.sis].alt?' · alternativa '+SIS[SIS[c.sis].alt].n:''} · ${c.me==='conf'&&c.mop>1?'confirmado, opción 2':ME[c.me].toLowerCase()}`;
+function card(c){const ic=(c.org==='piso'?mi('cama',`Hospitalizado · cama ${c.cama}`):mi('ext','Consulta externa'))+(c.chg?mi('lapiz',`Cambió después de publicar: antes ${c.chg}`,'o'):'')+(c.av&&c.av.some(a=>/Alergia|Anticoag/.test(a))?mi('warn',c.av.join(' · '),'r'):'')+(c.sis?mi('caja',matTip(c),c.me==='conf'?'g':c.me==='no'?'r':'o'):'')+sangreP(c);
+  return `<button type="button" class="cx ${c.org} ${c.du<=90?'zs':c.du<=150?'zm':'zl'} ${c.chg?'cambio':''}" data-cir="${c.id}" aria-label="${c.a} a ${fin(c)}: ${esc(c.pac)}. Ver detalle"><span class="cx-h"><span class="t">${c.a}–${fin(c)}</span><span class="mis">${ic}</span></span><span class="cx-n">${esc(c.pac)}</span><span class="cx-d">${esc(c.dx)}</span><span class="cx-o">${esc(c.op)}</span></button>`;}
+function diaGrid(){let h;
+  /* la rejilla se arma por filas: turno × sala */
+  h=`<div class="dv" style="--ns:2"><div class="dv-c0"></div>${[1,2].map(s=>`<div class="dv-sh"><b>Sala ${s}</b><small>Ortopedia</small></div>`).join('')}`;
+  if(!tel()){TUR.forEach((T,t)=>{h+=`<div class="dv-th"><b>${T.n}</b><small>${T.r}</small></div>`+[1,2].map(s=>celda(s,t)).join('');});}
+  else{h=`<div class="dv">`+[1,2].map(s=>`<div class="dv-s"><div class="dv-sh"><b>Sala ${s}</b><small>Ortopedia</small></div>${TUR.map((T,t)=>celda(s,t,T)).join('')}</div>`).join('');}
+  return h+'</div>';}
+function celda(s,t,T){const X=MANL.filter(c=>c.s===s&&turnoDe(am(c.a))===t).sort(ordQ);
+  return `<div class="dv-x">${T?`<div class="tt2">${T.n} · ${T.r}</div>`:''}<div class="dv-f">${X.length?X.map(card).join(''):'<span class="vac">Sin cirugías</span>'}</div></div>`;}
+function vMan(){const r=ROL[S.rol],pub=S.pub,fal=MANL.filter(c=>c.sis&&c.me!=='conf');
+  let h=vh('Mañana',`${cap(fLA(MAN))} · ${MANL.length} cirugías del servicio`);
+  h+=`<div class="demo"><span>Maqueta</span><button type="button" class="btn sm ${S.festMan?'tint':'gray'}" data-demo="fest" aria-pressed="${S.festMan}">Simular: mañana es festivo</button><button type="button" class="btn sm gray" data-demo="cambio" ${pub&&!MANL.some(c=>c.chg)?'':'disabled'}>Simular un cambio después de publicar</button><button type="button" class="btn sm gray" data-demo="tent" ${pub?'':'disabled'}>Volver a tentativa</button></div>`;
+  if(S.festMan)h+=`<div class="banner orange">${I('cal')}<div class="tx"><b>Mañana es festivo</b> (ejemplo: día marcado por el jefe). Hay ${MANL.length} cirugías programadas.<small>No bloquea: se puede publicar igual.</small></div></div>`;
+  if(fal.length)h+=`<div class="banner orange">${I('caja')}<div class="tx"><b>Falta material confirmado en ${fal.length} cirugías</b><small>${fal.map(c=>`${esc(c.pac.split(' ').slice(0,2).join(' '))} (${c.me==='no'?'sin existencia':'solicitado'})`).join(' · ')}. No bloquea la publicación.</small></div></div>`;
+  const chg=MANL.find(c=>c.chg);
+  if(pub&&chg)h+=`<div class="banner red">${I('lapiz')}<div class="tx"><b>Cambió después de publicar: ${esc(chg.pac)}</b><small>Ahora ${chg.a} (antes ${esc(chg.chg)}). Su hoja impresa ya no coincide.</small></div><button type="button" class="btn solid sm" data-reimp="${chg.id}">${I('imp','s13')}Reimprimir su hoja</button></div>`;
+  h+=`<div class="ciclo">${pub?`<span class="pl green">${I('check')}Publicada</span>`:`<span class="pl line">Tentativa</span>`}<div class="tx">${pub?`<b>Publicada · ${esc(pub.w)} · por ${esc(pub.q)}</b><small>Desde ahora todo cambio queda marcado «cambió después de publicar».</small>`:`<b>Programación de mañana</b><small>Es tentativa hasta que el jefe la publique. Al publicar salen la hoja del día y las hojas quirúrgicas.</small>`}</div>${!pub?(r.jefe?`<button type="button" class="btn solid big" data-publicar="1">${I('publicar')}Publicar programación de mañana</button>`:`<span class="muted" style="font-size:13px">Solo el jefe o su suplente la publica.</span>`):''}</div>`;
+  if(pub)h+=`<div class="acts2"><button type="button" class="btn tint" data-ir="dia">${I('doc')}Hoja del día</button><button type="button" class="btn solid" data-ir="hq">${I('imp')}Imprimir hojas quirúrgicas (${MANL.length})</button></div>`;
+  else h+=`<div class="acts" style="margin-bottom:12px"><button type="button" class="btn gray sm" data-ir="dia">${I('doc','s13')}Vista previa de la hoja del día</button></div>`;
+  h+=diaGrid();
+  h+=`<p class="foot-n">Toca una cirugía para ver su detalle. Las hojas se entregan a la jefatura de anestesia a más tardar un día antes y se anexan al expediente en quirófano.</p>`;
+  return h;}
+function detMan(c){const fila=(k,v)=>`<div class="set"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  const b=`<div class="grp dl">${fila('Origen',c.org==='piso'?`Piso · cama ${c.cama}`:'Consulta externa')}${fila('NSS y agregado',`<span class="num">${c.nss} · ${c.agr}</span>`)}${fila('Diagnóstico',`${esc(c.dx)} <span class="cie">${c.cdx}</span>`)}${fila('Cirugía',`${esc(c.op)} <span class="cie">${c.cop}</span>`)}${fila('Cirujano',esc(cirN(c.cir)))}${fila('Anestesia solicitada',esc(c.anes))}${c.sis?fila('Material',`${esc(SIS[c.sis].n)} · <span class="pl ${c.me==='conf'?'green':c.me==='no'?'red':'orange'}">${c.me==='conf'?'Confirmado':c.me==='no'?'Sin existencia':'Solicitado'}</span>`):''}${fila('Sangre',c.sp?sangreP(c):'No se solicita')}${avisosDe(c).length?fila('Avisos',esc(avisosDe(c).join(' · '))):''}</div>`;
+  return {tit:c.pac,sub:`${cap(fC(c.f))} · Sala ${c.s} · ${c.a}–${fin(c)}`,body:b,foot:`<button type="button" class="btn tint" data-verhq="${c.id}">${I('doc','s13')}Ver su hoja quirúrgica</button>`};}
+const hv=h=>`<div class="hv">${h}</div>`;
+function vDia(){let h=vh('Hoja del día',`Carta horizontal · ${fLA(MAN)}`);
+  if(!S.pub)h+=`<div class="banner gray">${I('info')}<div class="tx">La programación sigue tentativa: la hoja lo dice en su encabezado hasta que se publique.</div></div>`;
+  h+=`<div class="tbar"><div class="tx"><b>Por sala y turno</b>Hora, paciente, NSS, cama u origen, diagnóstico, cirugía, cirujano, material, sangre y avisos</div><button type="button" class="btn solid" data-print="dia">${I('imp','s15')}Imprimir</button></div>`;
+  return h+`<div class="desk">${hv(hojaDia())}</div>`;}
+function vHq(){const L=hojasMan(),i=Math.min(S.hq,L.length-1),c=L[i];
+  let h=vh('Hojas quirúrgicas',`Una por cirugía · carta vertical · ${fLA(MAN)}`);
+  const chg=MANL.find(x=>x.chg);
+  if(chg)h+=`<div class="banner orange">${I('lapiz')}<div class="tx"><b>${esc(chg.pac)} cambió después de publicar</b><small>Reimprime solo su hoja: lleva la marca «Reimpresa».</small></div><button type="button" class="btn solid sm" data-print="una:${chg.id}">${I('imp','s13')}Reimprimir su hoja</button></div>`;
+  h+=`<div class="tbar"><div class="nav3"><button type="button" class="ib" data-hq="-1" ${i?'':'disabled'} aria-label="Anterior" data-tip="Hoja anterior">${I('cl')}</button><span>${i+1} de ${L.length}</span><button type="button" class="ib" data-hq="1" ${i<L.length-1?'':'disabled'} aria-label="Siguiente" data-tip="Hoja siguiente">${I('cr')}</button></div><div class="tx"><b>${esc(c.pac)}</b>Sala ${c.s} · ${c.a} · ${esc(c.op)}</div><div class="acts"><button type="button" class="btn gray" data-print="una:${c.id}">Imprimir esta</button><button type="button" class="btn solid" data-print="todas">${I('imp','s15')}Imprimir todas (${L.length})</button></div></div>`;
+  return h+`<div class="desk">${hv(hojaQx(c,{pag:`Hoja ${i+1} de ${L.length}`}))}</div>`;}
+function telHTML(){const F=FS.qr;return F.etapa==='fin'?finHTML(F):F.etapa==='pin'?pinHTML(F):formHTML(F,'qr');}
+function vQr(){let h=vh('Cierre por QR','Así se ve al escanear el QR de la hoja quirúrgica');
+  h+=`<div class="telw"><div class="tel" aria-label="Teléfono"><div class="tel-bar"><span>13:05</span><span class="isla"></span><span>${I('rayo','s13')}</span></div><div class="tel-s" id="tels">${telHTML()}</div></div>
+  <div class="side"><div class="grp"><div class="set"><span class="k">Teléfono ya registrado<small>No pide nombre ni PIN al guardar</small></span><button type="button" class="switch" role="switch" aria-checked="${S.reg}" data-reg="1" aria-label="Teléfono ya registrado"></button></div><button type="button" class="set blue" data-reqr="1">Reiniciar el cierre</button></div>
+  <div class="banner blue" style="margin:0">${I('info')}<div class="tx"><b>Caso normal: 7 toques</b><small>Sí · Sí · Sin complicaciones · 200 ml · Limpia · Usé todo lo pedido · Guardar. Horas y quién operó ya vienen puestos.</small></div></div>
+  <div class="banner gray" style="margin:0">${I('qr')}<div class="tx">Se escaneó la hoja de <b>${esc(FS.qr.c.pac)}</b>, Sala ${FS.qr.c.s}, ${FS.qr.c.a}.<small>El mismo formulario se abre con «Cerrar a mano» en Hoy en quirófano.</small></div></div></div></div>`;
+  return h;}
+function vHoy(){const r=ROL[S.rol];let h=vh('Hoy en quirófano',`${cap(fLA(HOY))} · ${AHORA}`);
+  const cnt=k=>todos().filter(x=>x.f===HOY&&x.est===k).length;
+  h+=`<div class="acts" style="margin-bottom:6px">${['pend','cerrada','susp','canc','sin'].map(k=>`<span class="pl ${STN[k][0]}">${STN[k][1]} · ${cnt(k)}</span>`).join('')}</div>`;
+  const prev=PREV.filter(x=>x.est==='sin'||x.est==='pend');
+  if(r.jefe&&PREV.length){h+=`<div class="sec">${I('warn','s15')}Siguen sin cierre de días anteriores <i>· ${prev.length}</i></div><div class="card">${PREV.map(x=>filaHoy(x,fC(x.f))).join('')}</div>`;}
+  [1,2].forEach(s=>{h+=`<div class="sec">Sala ${s} · programadas</div><div class="card">${HOYL.filter(x=>x.s===s).sort((a,b)=>am(a.a)-am(b.a)).map(x=>filaHoy(x)).join('')}</div>`;});
+  h+=`<div class="sec">${I('rayo','s15')}Urgencias de la guardia<span class="sp"><button type="button" class="btn tint sm" data-urgnueva="1">${I('mas','s13')}Solicitar urgencia</button></span></div><div class="card">${URG.map(x=>filaHoy(x)).join('')}</div>`;
+  h+=`<p class="foot-n">Sin cierre pasadas 6 horas de la entrada: «Sin cierre registrado». La app nunca inventa la hora de salida; lo que se capture después queda marcado como captura tardía.</p>`;
+  return h;}
+function vUrg(){if(S.paq){const c=byId(S.paq);const P=paquete(c),T=['Solicitud quirúrgica de urgencia','Solicitud de laboratorio','Pruebas cruzadas','Solicitud al banco de sangre'];
+    return vh('Paquete de urgencia',`${esc(c.pac)} · ${esc(c.op)}`)+`<div class="tbar"><button type="button" class="btn gray" data-paq="">${I('cl','s15')}Urgencias</button><div class="tx"><b>Cuatro hojas, carta vertical</b>Para gestionar la urgencia en paralelo</div><button type="button" class="btn solid" data-print="paq:${c.id}">${I('imp','s15')}Imprimir paquete (4)</button></div><div class="banner gray">${I('info')}<div class="tx">Es un registro. La hoja oficial sale del sistema institucional.</div></div><div class="desk">${P.map((p,i)=>`<div class="hvl">${i+1} · ${T[i]}</div>${hv(p)}`).join('')}</div>`;}
+  let h=vh('Quirófano','Ortopedia · al entrar al módulo');
+  h+=`<div class="ent"><span class="mi r" style="width:44px;height:44px;border-radius:12px" role="img" aria-label="Urgencia" data-tip="Urgencia">${I('rayo')}</span><div class="tx"><b>¿Llegó una urgencia?</b><small>Regístrala: queda en la guardia en la que entró y puedes imprimir su paquete.</small></div><button type="button" class="btn redsolid big" data-urgnueva="1">${I('rayo')}Solicitar cirugía de urgencia</button></div>`;
+  h+=`<div class="sec">Urgencias de la guardia <i>· ${URG.length}</i></div><div class="card">${URG.map(x=>filaHoy(x)).join('')}</div>`;
+  h+=`<p class="foot-n">Visible para residentes, médicos de base y jefe. No reserva sala ni hora: es un registro de la petición. Se cierra con el QR de su hoja o a mano, con el mismo formulario.</p>`;
+  return h;}
+/* Formulario de urgencia */
+let UF=null;
+const ufNuevo=()=>({modo:'censo',q:'',pac:null,n:'',ed:'',sx:'',nss:'',sinNss:false,dx:null,qdx:'',op:null,qop:'',mot:null,motOtro:'',cir:S.rol==='res'?'pacheco':S.rol==='base'?'ek':'chan',sp:0,st:'',matOn:false,sis:'fe',hecho:null});
+function ufFalta(){const f=[];if(UF.modo==='censo'?!UF.pac:!UF.n.trim())f.push('paciente');if(!UF.dx)f.push('diagnóstico');if(!UF.op)f.push('cirugía');if(!UF.mot||(UF.mot==='Otro'&&!UF.motOtro.trim()))f.push('motivo');return f;}
+function ufHTML(){if(UF.hecho){const c=byId(UF.hecho);return `<div class="banner green" style="margin-top:6px">${I('check')}<div class="tx"><b>Quedó en Urgencias de la guardia</b><small>${esc(c.guard)} · entró ${c.ent} · ${esc(c.pac)}</small></div></div><div class="grp" style="margin-top:10px"><button type="button" class="set blue" data-paq="${c.id}">${I('imp')}<span class="k">Imprimir paquete de urgencia<small>Solicitud quirúrgica con QR, laboratorio, pruebas cruzadas y banco de sangre</small></span>${I('cr','chev')}</button></div>`;}
+  let h=`<div class="banner gray" style="margin-top:4px">${I('info')}<div class="tx">Es un registro. La hoja oficial sale del sistema institucional.</div></div>`;
+  h+=`<div class="gt">Paciente</div><div class="grp"><div class="set"><div class="sa-seg" role="radiogroup" aria-label="Paciente">${[['censo','Del censo'],['nuevo','Paciente nuevo']].map(([v,t])=>`<button type="button" role="radio" aria-checked="${UF.modo===v}" data-u="modo:${v}">${t}</button>`).join('')}</div></div>`;
+  if(UF.modo==='censo'){const p=CENSO.find(x=>x.c===UF.pac);
+    h+=p?`<div class="set"><span class="k"><b>${esc(p.n)}</b><small>Cama ${p.c} · ${p.ed} años · NSS ${p.nss}</small></span><button type="button" class="btn plain sm" data-u="pacx:1">Cambiar</button></div>`:`<div class="bq"><input class="bqi" id="u-q" data-ui="q" value="${esc(UF.q)}" placeholder="Busca por nombre o cama" aria-label="Buscar en el censo" autocomplete="off"><div class="bl" data-bl="censo">${listaCenso()}</div></div>`;}
+  else h+=`<div class="set"><span class="k">Nombre</span><input class="f" id="u-n" data-ui="n" value="${esc(UF.n)}" placeholder="Nombre completo" aria-label="Nombre"></div><div class="set"><span class="k">Edad</span><input class="f" id="u-ed" data-ui="ed" inputmode="numeric" style="width:90px" value="${esc(UF.ed)}" aria-label="Edad"></div><div class="set"><span class="k">Sexo</span><div class="sa-seg" role="radiogroup" aria-label="Sexo">${['Femenino','Masculino'].map(v=>`<button type="button" role="radio" aria-checked="${UF.sx===v}" data-u="sx:${v}">${v}</button>`).join('')}</div></div><div class="set"><span class="k">Sin NSS por ahora<small>Se completa después</small></span><button type="button" class="switch" role="switch" aria-checked="${UF.sinNss}" data-u="sinNss:1" aria-label="Sin NSS por ahora"></button></div>${UF.sinNss?'':`<div class="set"><span class="k">NSS</span><input class="f" id="u-nss" data-ui="nss" inputmode="numeric" value="${esc(UF.nss)}" placeholder="10 dígitos" aria-label="NSS"></div>`}`;
+  h+=`</div><div class="gt">Diagnóstico y cirugía</div><div class="grp">${cieSel('dx','Diagnóstico (CIE-10)',CIE10,'qdx')}${cieSel('op','Cirugía (CIE-9)',CIE9,'qop')}</div>`;
+  h+=`<div class="gt">Motivo de la urgencia</div><div class="grp"><div class="set full"><div class="quick">${MOTU.map(m=>`<button type="button" data-u="mot:${m}" aria-pressed="${UF.mot===m}">${m}</button>`).join('')}</div>${UF.mot==='Otro'?`<input class="f" id="u-mo" data-ui="motOtro" style="width:100%;text-align:left;margin-top:8px" value="${esc(UF.motOtro)}" placeholder="Cuál" aria-label="Otro motivo">`:''}</div></div>`;
+  h+=`<div class="gt">Equipo, sangre y material</div><div class="grp"><div class="set"><span class="k">Cirujano</span><select class="f" id="u-cir" data-ui="cir" aria-label="Cirujano">${Object.keys(CIR).map(k=>`<option value="${k}" ${UF.cir===k?'selected':''}>${esc(CIR[k].n)}</option>`).join('')}</select></div>
+  <div class="set"><span class="k">Paquetes globulares</span><div class="stp"><button type="button" data-u="sp:-1" aria-label="Uno menos" data-tip="Uno menos" ${UF.sp?'':'disabled'}>−</button><b>${UF.sp}</b><button type="button" data-u="sp:1" aria-label="Uno más" data-tip="Uno más">+</button></div></div>
+  ${UF.sp?`<div class="set full"><span class="k">Tipo</span><div class="quick">${[...TIPOS,'Sin tipificar'].map(t=>`<button type="button" class="${rhNeg(t)?'neg':''}" data-u="st:${t}" aria-pressed="${UF.st===t}">${t}</button>`).join('')}</div></div>`:''}
+  <div class="set"><span class="k">Requiere material<small>Si aplica</small></span><button type="button" class="switch" role="switch" aria-checked="${UF.matOn}" data-u="matOn:1" aria-label="Requiere material"></button></div>
+  ${UF.matOn?`<div class="set"><span class="k">Sistema</span><select class="f" id="u-sis" data-ui="sis" aria-label="Sistema de material">${['fe','cct','dhs','pfn','ptb','pvb','tob','bt'].map(k=>`<option value="${k}" ${UF.sis===k?'selected':''}>${esc(SIS[k].n)}</option>`).join('')}</select></div>`:''}</div>`;
+  return h;}
+function cieSel(k,lbl,L,qk){const v=UF[k];return v?`<div class="set"><span class="k"><span style="display:block;font-size:12.5px;color:var(--label2)">${lbl}</span><span class="bsel"><span class="cie">${v[0]}</span><span>${esc(v[1])}</span></span></span><button type="button" class="btn plain sm" data-u="${k}x:1">Cambiar</button></div>`:`<div class="bq"><label for="u-${qk}">${lbl}</label><input class="bqi" id="u-${qk}" data-ui="${qk}" value="${esc(UF[qk])}" placeholder="Busca por nombre o clave" autocomplete="off"><div class="bl" data-bl="${qk}">${listaU(L,UF[qk],k)}</div></div>`;}
+function listaU(L,q,k){if(!q.trim())return '';const R=buscar(L,q);return R.length?R.map(e=>`<button type="button" class="bo" data-u="${k}:${e[0]}"><span class="cd">${e[0]}</span><span>${esc(e[1])}</span></button>`).join(''):'<div class="bn">Sin resultados en el catálogo de ejemplo.</div>';}
+function listaCenso(){const q=nrm(UF.q);const R=CENSO.filter(p=>!q||nrm(p.n+' '+p.c).includes(q));return R.map(p=>`<button type="button" class="bo" data-u="pac:${p.c}"><span class="cd">${p.c}</span><span>${esc(p.n)} · ${p.ed} años</span></button>`).join('')||'<div class="bn">No está en el censo: usa «Paciente nuevo».</div>';}
+function ufAbrir(keep){const f=ufFalta();modal(UF.hecho?'Urgencia registrada':'Cirugía de urgencia',ufHTML(),UF.hecho?`<button type="button" class="btn gray" data-close="1">Listo</button>`:`<button type="button" class="btn gray" data-close="1">Cancelar</button><button type="button" class="btn redsolid" data-uguardar="1" ${f.length?'disabled':''}>Guardar</button>`,keep);
+  if(!UF.hecho&&f.length){const ft=document.querySelector('#capa .ft');if(ft)ft.insertAdjacentHTML('afterbegin',`<div class="gf" id="ufalta" style="flex-basis:100%;margin:0 2px">Falta: ${esc(f.join(', '))}</div>`);}}
+function ufGuardar(){const p=UF.modo==='censo'?CENSO.find(x=>x.c===UF.pac):null;S.urgN++;const n=URG.length+1;
+  const c={id:'u'+n,f:HOY,ent:hm(am('13:10')+S.urgN-1),guard:GUARDIA_HOY,pac:p?p.n:UF.n.trim(),ed:p?p.ed:(+UF.ed||0),sx:p?p.sx:UF.sx,nss:p?p.nss:(UF.sinNss?'':UF.nss),agr:p?p.agr:'',cama:p?p.c:'',dx:UF.dx[1],cdx:UF.dx[0],op:UF.op[1],cop:UF.op[0],mot:UF.mot==='Otro'?UF.motOtro.trim():UF.mot,cir:UF.cir,sp:UF.sp,st:UF.st==='Sin tipificar'?'':UF.st,sis:UF.matOn?UF.sis:null,urg:1,folio:`UR-261210-${pd2(n)}`};
+  c.est='pend';c.a=c.ent;URG.push(c);UF.hecho=c.id;ufAbrir(true);render();}
+/* Festivos */
+const festOn=(y,id)=>!S.fOff[y+':'+id];
+function vFes(){const r=ROL[S.rol];let h=vh('Festivos','Días sin cirugía programada. No bloquean: la app pregunta.');
+  h+=`<div class="tbar"><div class="seg" role="group" aria-label="Vista">${[['cfg','Configuración'],['tab','En el tablero']].map(([v,t])=>`<button type="button" aria-pressed="${S.fvista===v}" data-set="fvista:${v}">${t}</button>`).join('')}</div></div>`;
+  if(S.fvista==='cfg'){const y=S.fy,L=festivos(y);
+    h+=`<div style="max-width:760px"><div class="tbar"><div class="seg" role="group" aria-label="Año">${[2026,2027].map(v=>`<button type="button" aria-pressed="${S.fy===v}" data-fy="${v}">${v}</button>`).join('')}</div>${r.jefe?'':'<span class="muted" style="font-size:13px">Solo el jefe los cambia.</span>'}</div>
+    <div class="gt">Contrato colectivo · de fábrica</div><div class="grp">${L.map(f=>{const on=!!f.f&&festOn(y,f.id);return `<div class="fd ${on?'':'off'}"><span class="k">${esc(f.n)}${f.r?`<small>${esc(f.r)}</small>`:''}</span><span class="dt">${f.f?cap(fL(f.f)):'No aplica'}</span><button type="button" class="switch" role="switch" aria-checked="${on}" aria-label="${esc(f.n)}" data-fes="${y}:${f.id}" ${!f.f||!r.jefe?'disabled':''}></button></div>`;}).join('')}</div>
+    <div class="gf">Las fechas movibles se calculan solas cada año. El 1 de octubre solo aplica cuando cambia el Poder Ejecutivo.</div>
+    <div class="gt">Días sin quirófano que agregó el jefe</div><div class="grp">${S.fExtra.map((x,i)=>`<div class="fd ${x.off?'off':''}"><span class="k">${esc(x.m)}</span><span class="dt">${cap(fLA(x.f))}</span><button type="button" class="switch" role="switch" aria-checked="${!x.off}" aria-label="${esc(x.m)}" data-fx="${i}" ${r.jefe?'':'disabled'}></button></div>`).join('')}
+    ${r.jefe?`<div class="fadd"><input type="date" id="fx-f" aria-label="Fecha" value="2027-02-24"><input type="text" id="fx-m" placeholder="Motivo" aria-label="Motivo"><button type="button" class="btn tint sm" data-fxadd="1">${I('mas','s13')}Agregar día sin quirófano</button></div>`:''}</div></div>`;}
+  else h+=semanaFes();
+  return h;}
+const SEM='2026-12-21';
+const SEMC=[[0,0,'08:00',150,'Hilda Chan Tzab','Fractura bimaleolar de tobillo','piso'],[0,0,'11:15',120,'Rubén Euán Koh','Fractura diafisaria de tibia izquierda','piso'],[0,1,'14:00',90,'Lizbeth Canché Mex','Síndrome del túnel del carpo','ext'],[1,0,'08:00',180,'Arturo Dzib Cocom','Coxartrosis derecha','ext'],[2,0,'08:00',120,'Gregoria Ucán Dzul','Fractura de radio distal','piso'],[2,1,'15:00',90,'Efraín Poot Sulub','Lesión de menisco medial','ext'],[3,0,'08:00',150,'Mirna Uc Tun','Gonartrosis izquierda','ext']];
+function semanaFes(){const fs=festivos(2026),fd=k=>{const f=fs.find(x=>x.f===k&&festOn(2026,x.id));return f?f.n:(S.fExtra.find(x=>x.f===k&&!x.off)||{}).m;};
+  const D=[...Array(7)].map((_,i)=>add(SEM,i));
+  const cards=(i,t)=>SEMC.filter(c=>c[0]===i&&c[1]===t).map(c=>`<button type="button" class="cx ${c[6]}" data-toast="Detalle como en el tablero"><span class="cx-h"><span class="t">${c[2]}–${hm(am(c[2])+c[3])}</span></span><span class="cx-n">${esc(c[4])}</span><span class="cx-d">${esc(c[5])}</span></button>`).join('');
+  const lx=(k,t)=>{const f=fd(k);return `<button type="button" class="lx ${f?'fes':''}" data-libre="${k}:${t}" data-tip="${f?`${f}: se puede programar, pregunta antes`:'Toca para elegir a quién'}" aria-label="Libre en el turno ${TUR[t].n.toLowerCase()}${f?', día festivo':''}">${I('mas')}<span>Libre</span></button>`;};
+  let h=`<div class="tbar"><div class="tx"><b>Semana del 21 al 27 de diciembre de 2026</b>Sala 1 · Ortopedia</div></div>`;
+  if(!tel()){h+=`<div class="wkw"><div class="wk"><div class="wk-hd"></div>${D.map(k=>{const f=fd(k),x=DT(k);return `<div class="wk-hd ${f?'fes':''}"><b>${DSC[x.getDay()]} ${x.getDate()}</b><small>${f?`Festivo · ${x.getDate()} de ${MESES[x.getMonth()]}`:'&nbsp;'}</small></div>`;}).join('')}`;
+    TUR.forEach((T,t)=>{h+=`<div class="wk-tl"><b>${T.n}</b><small>${T.r}</small></div>`+D.map((k,i)=>`<div class="wk-x ${fd(k)?'fes':''} ${DT(k).getDay()%6===0?'we':''}">${cards(i,t)}${lx(k,t)}</div>`).join('');});
+    h+='</div></div>';}
+  else{h+=`<div class="wkl">${D.map((k,i)=>{const f=fd(k),x=DT(k);return `<div class="wkd ${f?'fes':''}"><div class="hd"><b>${cap(fL(k))}</b>${f?`<span class="pl red">${I('cal')}Festivo · ${x.getDate()} de ${MESES[x.getMonth()]}</span>`:''}</div>${TUR.map((T,t)=>`<div class="wkr"><span class="tn">${T.n}</span><div class="b">${cards(i,t)}${lx(k,t)}</div></div>`).join('')}</div>`;}).join('')}</div>`;}
+  return h+`<p class="foot-n">El día festivo se ve rayado y con su nombre. Al tocar un hueco libre en él, la app pregunta antes de programar; no lo bloquea.</p>`;}
+
+/* ───── Ventanas, burbujas, aviso ───── */
+function modal(title,body,foot,keep,cls=''){closePop();const sb=document.querySelector('#capa .modal .sh-b'),st=sb?sb.scrollTop:0;
+  document.getElementById('capa').innerHTML=`<div class="velo" data-close="1"></div><div class="modal ${keep?'noanim':''} ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}">${title?`<div class="sh-h"><button type="button" class="btn plain" data-close="1" style="justify-self:start">Cerrar</button><h2>${esc(title)}</h2><span></span></div>`:''}<div class="sh-b">${body}</div>${foot?`<div class="ft">${foot}</div>`:''}</div>`;
+  ocultarTip();if(keep){const b=document.querySelector('#capa .modal .sh-b');if(b)b.scrollTop=st;}}
+function closeM(){document.getElementById('capa').innerHTML='';FS.mano=null;UF=null;}
+let tt;function toast(m,ic='check'){document.querySelectorAll('.toast').forEach(x=>x.remove());const el=document.createElement('div');el.className='toast';el.setAttribute('role','status');el.innerHTML=I(ic)+`<span>${esc(m)}</span>`;document.body.appendChild(el);clearTimeout(tt);tt=setTimeout(()=>el.remove(),4200);}
+let popAnc=null;
+function closePop(){document.getElementById('pop').innerHTML='';popAnc=null;}
+function pop(d,anc){closePop();ocultarTip();
+  if(innerWidth<=760){modal(d.tit,(d.sub?`<div class="gf" style="margin:2px 8px 8px">${d.sub}</div>`:'')+d.body,d.foot);return;}
+  const el=document.getElementById('pop');
+  el.innerHTML=`<div class="pop" role="dialog" aria-label="${esc(d.tit)}"><div class="pop-h"><div><b>${esc(d.tit)}</b>${d.sub?`<small>${d.sub}</small>`:''}</div><button type="button" class="ib sm" data-popx="1" aria-label="Cerrar" data-tip="Cerrar">${I('x')}</button></div><div class="pop-b">${d.body}</div>${d.foot?`<div class="pop-f">${d.foot}</div>`:''}</div>`;
+  popAnc=anc;colocarPop();}
+function colocarPop(){const p=document.querySelector('#pop .pop');if(!p||!popAnc)return;if(!popAnc.isConnected){closePop();return;}
+  const r=popAnc.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight,M=12,VW=document.documentElement.clientWidth,VH=innerHeight,top0=M+document.querySelector('.mbar').offsetHeight;
+  let x=r.right+10+w<=VW-M?r.right+10:r.left-10-w>=M?r.left-10-w:Math.max(M,Math.min(r.left,VW-w-M)),y=r.top-8;
+  if(x===Math.max(M,Math.min(r.left,VW-w-M)))y=r.bottom+8;
+  y=Math.max(top0,Math.min(y,VH-h-M));p.style.left=Math.round(x)+'px';p.style.top=Math.round(y)+'px';}
+let tipT=0,tipEl=null;
+function ocultarTip(){clearTimeout(tipT);const t=document.getElementById('tip');t.classList.remove('on');t.textContent='';tipEl=null;}
+function mostrarTip(el,txt){const t=document.getElementById('tip');if(!txt)return;tipEl=el;t.textContent=txt;t.classList.add('on');
+  const r=el.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight,M=8;let x=r.left+r.width/2-w/2,y=r.top-h-8;if(y<M)y=r.bottom+8;
+  x=Math.max(M,Math.min(x,innerWidth-w-M));y=Math.max(M,Math.min(y,innerHeight-h-M));t.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;}
+document.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;const el=e.target.closest('[data-tip]');if(el===tipEl)return;ocultarTip();if(!el)return;tipT=setTimeout(()=>mostrarTip(el,el.dataset.tip),150);});
+document.addEventListener('pointerout',e=>{if(e.pointerType!=='mouse')return;const el=e.target.closest('[data-tip]');if(el&&!el.contains(e.relatedTarget))ocultarTip();});
+document.addEventListener('focusin',e=>{const el=e.target;if(el.matches&&el.matches(':focus-visible')&&el.dataset&&el.dataset.tip)mostrarTip(el,el.dataset.tip);});
+document.addEventListener('focusout',()=>ocultarTip());
+/* Barras de desplazamiento: aparecen al desplazar y se desvanecen */
+const sbT=new WeakMap(),sbp=document.getElementById('sbp'),sbpI=sbp.firstElementChild;let sbpT=0;
+function sbpMostrar(){const de=document.documentElement,H=sbp.clientHeight,vh=innerHeight,sh=de.scrollHeight;if(sh<=vh+1)return;const th=Math.max(36,Math.round(H*vh/sh));sbpI.style.height=th+'px';sbpI.style.transform=`translateY(${Math.round((H-th)*scrollY/(sh-vh))}px)`;sbp.classList.add('on');clearTimeout(sbpT);sbpT=setTimeout(()=>sbp.classList.remove('on'),800);}
+addEventListener('scroll',e=>{ocultarTip();const t=e.target;if(t===document||t===document.documentElement){sbpMostrar();}else if(t.classList){clearTimeout(sbT.get(t));t.classList.add('desplazando');sbT.set(t,setTimeout(()=>t.classList.remove('desplazando'),900));}if(popAnc)colocarPop();},{passive:true,capture:true});
+
+/* ───── Impresión ───── */
+function hojasDe(kind){const [k,v]=kind.split(':');
+  if(k==='dia')return [hojaDia()];
+  if(k==='todas'){const L=hojasMan();return L.map((c,i)=>hojaQx(c,{pag:`Hoja ${i+1} de ${L.length}`}));}
+  if(k==='una'){const L=hojasMan(),c=MANL.find(x=>x.id===+v);return [hojaQx(c,{pag:`Hoja ${L.indexOf(c)+1} de ${L.length}`})];}
+  if(k==='paq')return paquete(byId(v));
+  return [];}
+function prep(kind){document.getElementById('impr').innerHTML=hojasDe(kind).join('');}
+window.__prepImpresion=prep;
+function imprimir(kind){prep(kind);try{window.print();}catch(e){}}
+addEventListener('beforeprint',()=>{if(document.getElementById('impr').innerHTML)return;
+  prep(S.pant==='dia'||S.pant==='man'?'dia':S.pant==='hq'?'una:'+hojasMan()[S.hq].id:S.paq?'paq:'+S.paq:'dia');});
+addEventListener('afterprint',()=>{document.getElementById('impr').innerHTML='';});
+function ajustarHojas(){document.querySelectorAll('.hv').forEach(w=>{const h=w.firstElementChild;if(!h)return;h.style.transform='none';const k=Math.min(1,w.clientWidth/h.offsetWidth);h.style.transform=`scale(${k})`;h.style.left=Math.max(0,Math.round((w.clientWidth-h.offsetWidth*k)/2))+'px';w.style.height=Math.ceil(h.offsetHeight*k)+'px';});}
+
+/* ───── Render ───── */
+let ultTel=tel();
+function tema(){const de=document.documentElement;if(S.tema==='auto')delete de.dataset.theme;else de.dataset.theme=S.tema;}
+function render(){tema();document.getElementById('mbar').innerHTML=barra();
+  const V={man:vMan,dia:vDia,hq:vHq,qr:vQr,hoy:vHoy,urg:vUrg,fes:vFes}[S.pant];
+  document.getElementById('app').innerHTML=V();closePop();ajustarHojas();ultTel=tel();}
+function renderTel(scrollNext){const s=document.getElementById('tels');if(!s)return;const top=s.scrollTop,wy=scrollY;s.innerHTML=telHTML();s.scrollTop=top;
+  if(scrollNext)siguiente(s);else if(innerWidth<=600)scrollTo(0,wy);}
+function siguiente(cont){const p=cont.querySelector('[data-pend]');if(!p)return;
+  const fixedScroll=getComputedStyle(cont).overflowY!=='visible';
+  if(fixedScroll){const r=p.getBoundingClientRect(),cr=cont.getBoundingClientRect();if(r.top>cr.bottom-160||r.top<cr.top+70)cont.scrollTo({top:cont.scrollTop+r.top-cr.top-90,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}
+  else{const r=p.getBoundingClientRect();if(r.top>innerHeight-160||r.top<70)scrollTo({top:scrollY+r.top-110,behavior:'smooth'});}}
+const ro=new ResizeObserver(()=>{ajustarHojas();if(tel()!==ultTel&&['man','fes'].includes(S.pant))render();});ro.observe(document.getElementById('app'));
+
+/* ───── Eventos ───── */
+document.addEventListener('click',e=>{const t=e.target.closest('button,[data-det],[data-close]');if(!t)return;const d=t.dataset;
+  if(d.close){closeM();return;}
+  if(d.popx){closePop();return;}
+  if(d.set){const [k,v]=d.set.split(':');S[k]=v;if(k==='pant'){S.paq=null;closeM();scrollTo(0,0);}render();return;}
+  if(d.demo){if(d.demo==='fest')S.festMan=!S.festMan;
+    if(d.demo==='cambio'){const c=MANL.find(x=>x.id===2);c.chg=c.a;c.a='12:00';toast('Jorge Luis May Tzec pasó de 11:15 a 12:00','lapiz');}
+    if(d.demo==='tent'){S.pub=null;MANL.forEach(c=>{if(c.chg){c.a=c.chg;delete c.chg;}});}
+    render();return;}
+  if(d.publicar){S.pub={w:'jue 10 dic 13:05',q:ROL.jefe.n};render();toast('Programación de mañana publicada');return;}
+  if(d.ir){S.pant=d.ir;if(d.ir==='hq')S.hq=0;scrollTo(0,0);render();return;}
+  if(d.reimp){const L=hojasMan();S.pant='hq';S.hq=L.findIndex(c=>c.id===+d.reimp);scrollTo(0,0);render();return;}
+  if(d.cir){pop(detMan(MANL.find(c=>c.id===+d.cir)),t);return;}
+  if(d.verhq){const L=hojasMan();closeM();S.pant='hq';S.hq=L.findIndex(c=>c.id===+d.verhq);scrollTo(0,0);render();return;}
+  if(d.hq){S.hq+= +d.hq;render();return;}
+  if(d.print){imprimir(d.print);return;}
+  if(d.reg){S.reg=!S.reg;t.setAttribute('aria-checked',S.reg);if(FS.qr.etapa==='form')renderTel();return;}
+  if(d.reqr){const c=HOYL.find(x=>x.id==='h2');c.est='pend';delete c.q;delete c.res;delete c.causa;FS.qr=nf(c);renderTel();const s=document.getElementById('tels');if(s)s.scrollTop=0;return;}
+  if(d.pq){FS.qr.pq=d.pq;FS.qr.pin='';renderTel();return;}
+  if(d.kp){const F=FS.qr;if(d.kp==='⌫')F.pin=F.pin.slice(0,-1);else if(F.pin.length<6)F.pin+=d.kp;
+    if(F.pin.length===6){aplicar(F,F.pq,'13:07');F.etapa='fin';}renderTel();return;}
+  if(d.a){const root=t.closest('[data-fcx]');if(!root)return;const ctx=root.dataset.fcx,F=FS[ctx];if(!F)return;
+    if(ctx==='qr')F.toques++;
+    const r=accion(F,d.a,ctx);if(r==='cerrado')return;
+    if(ctx==='qr'){renderTel(!/^(ent|sal|mq|cq|foto|op9x)/.test(d.a));if(F.etapa!=='form'){const s=document.getElementById('tels');if(s)s.scrollTop=0;if(innerWidth<=600)scrollTo(0,0);}}
+    else{const b=document.querySelector('#capa .sh-b');b.innerHTML=formHTML(F,'mano');if(!/^(ent|sal|mq|cq|foto|op9x)/.test(d.a))siguiente(b);}
+    return;}
+  if(d.mano){const x=byId(d.mano);closePop();FS.mano=nf(x);modal(x.pac,formHTML(FS.mano,'mano'),'');return;}
+  if(d.det&&!e.target.closest('button')){pop(detHoy(byId(d.det)),t);return;}
+  if(d.paq!==undefined){closeM();S.pant='urg';S.paq=d.paq||null;scrollTo(0,0);render();return;}
+  if(d.urgnueva){UF=ufNuevo();ufAbrir();return;}
+  if(d.u){const [k,...vs]=d.u.split(':'),v=vs.join(':');
+    if(k==='modo')UF.modo=v;else if(k==='pac')UF.pac=v;else if(k==='pacx'){UF.pac=null;UF.q='';}
+    else if(k==='sx')UF.sx=v;else if(k==='sinNss')UF.sinNss=!UF.sinNss;
+    else if(k==='dx')UF.dx=CIE10.find(x=>x[0]===v);else if(k==='op')UF.op=CIE9.find(x=>x[0]===v);
+    else if(k==='dxx'){UF.dx=null;UF.qdx='';}else if(k==='opx'){UF.op=null;UF.qop='';}
+    else if(k==='mot')UF.mot=v;else if(k==='sp'){UF.sp=Math.max(0,Math.min(8,UF.sp+ +v));}
+    else if(k==='st')UF.st=v;else if(k==='matOn')UF.matOn=!UF.matOn;
+    ufAbrir(true);return;}
+  if(d.uguardar){if(!ufFalta().length)ufGuardar();return;}
+  if(d.fy){S.fy=+d.fy;render();return;}
+  if(d.fes){S.fOff[d.fes]=!S.fOff[d.fes];render();return;}
+  if(d.fx){const x=S.fExtra[+d.fx];x.off=!x.off;render();return;}
+  if(d.fxadd){const f=document.getElementById('fx-f').value,m=document.getElementById('fx-m').value.trim();if(!f||!m){toast('Pon la fecha y el motivo','warn');return;}S.fExtra.push({f,m});render();toast('Día sin quirófano agregado');return;}
+  if(d.libre){const [k,tn]=d.libre.split(':');const fs=festivos(2026),f=fs.find(x=>x.f===k&&festOn(2026,x.id)),ex=S.fExtra.find(x=>x.f===k&&!x.off),n=f?f.n:ex?ex.m:null;
+    if(n){modal('',`<div class="dlg"><b>Es día festivo. ¿Seguro que quieres programar aquí?</b><p>${esc(n)} · ${esc(cap(fL(k)))}, turno ${TUR[+tn].n.toLowerCase()}.</p></div>`,`<button type="button" class="btn gray" data-close="1">Cancelar</button><button type="button" class="btn solid" data-progfes="${esc(n)}">Programar</button>`,false,'chico');}
+    else toast('Aquí sigue elegir a quién, como en el tablero');return;}
+  if(d.progfes){closeM();toast(`Programarás en festivo (${d.progfes}): sigue elegir a quién`);return;}
+  if(d.toast){toast(d.toast,'info');return;}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePop();closeM();}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-det]')){e.preventDefault();e.target.click();}});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.in){const root=t.closest('[data-fcx]'),F=FS[root.dataset.fcx];F[t.dataset.in]=t.value;
+    if(t.dataset.in==='q9'){root.querySelector('[data-bl="q9"]').innerHTML=listaCIE(CIE9,t.value,'op9');}
+    else{const g=root.querySelector('.fc-g');const f=faltan(F);g.querySelector('.btn').disabled=!!f.length;g.querySelector('small').textContent=f.length?'Falta: '+f.join(', '):'Listo para guardar';}
+    return;}
+  if(t.dataset.ui&&UF){UF[t.dataset.ui]=t.value;const k=t.dataset.ui;
+    if(k==='q'){document.querySelector('[data-bl="censo"]').innerHTML=listaCenso();}
+    else if(k==='qdx')document.querySelector('[data-bl="qdx"]').innerHTML=listaU(CIE10,t.value,'dx');
+    else if(k==='qop')document.querySelector('[data-bl="qop"]').innerHTML=listaU(CIE9,t.value,'op');
+    const b=document.querySelector('[data-uguardar]');if(b)b.disabled=!!ufFalta().length;const fz=document.getElementById('ufalta');const f=ufFalta();if(fz){fz.textContent=f.length?'Falta: '+f.join(', '):'Listo para guardar';}}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.ui&&UF){UF[t.dataset.ui]=t.value;}});
+addEventListener('resize',()=>{ocultarTip();if(popAnc)colocarPop();});
+
+FS.qr=nf(HOYL.find(x=>x.id==='h2'));
+render();
+}
+</script>
