@@ -116,6 +116,11 @@ semana; se puede configurar más de una, cada una con su rango.
     una cirugía lleva al detalle. El moderador puede arrastrar de un día a otro.
   - **Día**: columnas de salas y filas de turno, con las cirugías en su horario y todo su detalle.
   - En teléfono: la semana es una lista por día que se despliega; el día, sala por sala.
+- **Ancho seguro de columna**: las columnas del tablero (salas en la vista de día, días en la de
+  semana) no se comprimen con la pantalla ni con el número de salas; tienen un ancho mínimo en el
+  que el texto se lee. Si no caben (un hospital con 15 salas), el tablero se desplaza de lado por
+  dentro, con la columna de turnos fija. Las barras de desplazamiento no se ven: aparecen solo
+  mientras se desplaza.
 - Cada cirugía: hora y duración, servicio (color y abreviatura), paciente, operación, cirujano,
   marcas (propuesta / autorizada, material, sangre, compromiso pendiente, cambio posterior).
 - Dueño de cada tramo a la vista («Ortopedia», «Colegiada», «Disponible», «No se ofrece»).

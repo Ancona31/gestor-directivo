@@ -76,3 +76,13 @@ Etiquetas: **[Ángel]** · **[Aceptada]** · **[Claude]** · **[Descartado]** ·
   lunes de marzo; jueves, viernes y sábado santos; 1 de mayo; 10 de mayo; 15 y 16 de septiembre;
   tercer lunes de noviembre; 25 de diciembre; día de la jornada electoral; 1 de octubre cada seis
   años. Cinco más que la ley: jueves, viernes y sábado santos, 10 de mayo y 15 de septiembre.
+
+## 6. Respuestas del 10 de diciembre (sobre la maqueta)
+
+- [Ángel] Tipo de herida: «que venga para seleccionar directamente, porque ¿qué tal si es un aseo
+  quirúrgico, es una herida infectada? ¿Qué tal si es una fractura expuesta, que es una limpia
+  contaminada?… que el médico elija. De todos modos es un toque.» [Descartado] precargar «Limpia».
+- [Ángel] Paquete de urgencia, una hoja por página: «La solicitud quirúrgica es la hoja donde va a
+  salir el QR para registrar el término de la cirugía. Los laboratorios de urgencia son biometría
+  hemática y tiempos. Pruebas cruzadas, literalmente es la hoja de solicitud de banco de sangre…
+  con eso hacen el cruce. No es una solicitud extra.»

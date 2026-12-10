@@ -25,8 +25,10 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
   matrícula, material, sangre, **QR** para cerrar la cirugía y código de barras para la hoja de
   consumo de enfermería (bloque Administrativo). El QR deja de servir al cerrarse la cirugía (por
   confirmar).
-- **Paquete de urgencia**: solicitud quirúrgica de urgencia, laboratorios, pruebas cruzadas y
-  solicitud al banco de sangre.
+- **Paquete de urgencia**, tres hojas, una por página: solicitud quirúrgica de urgencia (es la que
+  lleva el QR para registrar cómo terminó), laboratorios de urgencia (biometría hemática y tiempos)
+  y solicitud al banco de sangre (con esa misma hoja se hace el cruce; no hay hoja aparte de
+  pruebas cruzadas).
 
 ## 3. Cierre de la cirugía (QR)
 
@@ -39,7 +41,8 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
   2. Si sí: **¿Fue la planeada?** Sí / No (si no, cuál se hizo, con el buscador CIE-9).
   3. Complicaciones: No / Sí (cuál).
   4. Sangrado en ml (rápidos) y horas de entrada y salida de quirófano.
-  5. Quién operó (precargado) y tipo de herida / cirugía mayor.
+  5. Quién operó (precargado), cirugía mayor y **tipo de herida, que siempre se elige** (limpia,
+     limpia contaminada, contaminada, sucia o infectada); no viene marcada.
   6. **Material usado**: la lista del sistema pedido, para palomear lo usado y ajustar cantidades;
      foto de la hoja de consumo.
   7. Guardar. Dispara lo ya decidido en Piso (radiografía y Hb de control, salidas del operado).

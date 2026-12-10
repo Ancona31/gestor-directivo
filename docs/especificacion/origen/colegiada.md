@@ -350,3 +350,12 @@ hora de cierre ni liberación de tiempo no usado.
 - [Ángel] «Hay que maquetar también esta parte… y no listas a lo pendejo gigantes.»
 - [Claude] Un servicio con personas, salas o cirugías futuras no se quita sin antes moverlas; la app
   dice qué tiene.
+
+## 18. Ancho de las columnas del tablero (10 de diciembre)
+
+- [Ángel] «Las columnas de las salas se van adaptando dependiendo del viewport y se van comprimiendo
+  o ensanchando. No debe ser así. Imagínate que tienes un hospital con 15 salas: vas a terminar con
+  una columna de 1 centímetro, saturada de texto y con un chingo de colisiones. Debes ajustarla a un
+  tamaño seguro de amplitud para que salga bien el texto, y en dado caso que se pase de eso, debe de
+  haber un scroll lateral. No quiero barras de scroll visibles: la barra únicamente aparece cuando
+  se mueve hacia lateral y desaparece cuando se termina de scrollear.»
