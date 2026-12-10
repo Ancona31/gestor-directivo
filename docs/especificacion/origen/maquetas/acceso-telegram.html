@@ -348,7 +348,7 @@ textarea.per-n{min-height:44px;height:auto;resize:none;overflow:hidden;line-heig
 </svg>
 <nav class="barra" aria-label="Secciones">
   <div class="barra-in">
-    <a href="#t1"><b>1</b>Agregar y enviar</a><a href="#t2"><b>2</b>Lo que recibe</a><a href="#t3"><b>3</b>Compartir a mano</a><a href="#t4"><b>4</b>PIN bloqueado</a><a href="#t5"><b>5</b>Teléfono</a><a href="#t6"><b>6</b>Colegiada</a><a href="#t7"><b>7</b>Hoja de respaldo</a><a href="#t8"><b>✓</b>Qué cambia</a>
+    <a href="#t1"><b>1</b>Agregar y enviar</a><a href="#t2"><b>2</b>Lo que recibe</a><a href="#t3"><b>3</b>Compartir a mano</a><a href="#t4"><b>4</b>PIN bloqueado</a><a href="#t5"><b>5</b>Teléfono</a><a href="#t6"><b>6</b>Colegiada</a><a href="#t7"><b>7</b>Hoja de respaldo</a><a href="#t9"><b>9</b>Proveedores</a><a href="#t8"><b>✓</b>Qué cambia</a>
   </div>
 </nav>
 
@@ -730,6 +730,94 @@ Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" da
             <div><div class="quien">Dra. Laura Boceto Paz</div><div class="gr">Residente · Cirugía General · hasta el 31 ene</div><div>Tu código:</div><div class="cd">6157 2084</div><div class="vig">Válido hasta el 17 dic · sirve una sola vez</div><div class="dir">entrar.ejemplo.mx/hgz-demo</div></div>
             <div class="pasos"><div class="pt">3 pasos</div><ol><li>Escanea el QR con la cámara de tu teléfono (o entra a la dirección, toca «Tengo un código», escribe tu nombre y el código).</li><li>Crea tu PIN de 6 números.</li><li>Activa tu huella o cara. Listo: mañana entras con un toque.</li></ol></div>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 9 ═════════ -->
+<section class="sec" id="t9">
+  <h2><span class="letra">9</span>Proveedores</h2>
+  <p class="idea">Los proveedores de material son externos: van en su propia lista, debajo del personal, y no cuentan en «N de M ya crearon su PIN». Los das de alta tú o tu suplente, con el nombre de su empresa. Reciben su código igual que los demás.</p>
+  <div class="rejilla">
+    <div class="pantalla" data-inicio="lista">
+      <h3 class="rot">9A · En Jefatura › Accesos</h3>
+      <p class="nota">Debajo de la lista del personal. El menú «⋯» es el mismo, más «Cambiar datos».</p>
+      <div class="estados"><button type="button" data-ir="lista">Lista</button><button type="button" data-ir="menu">Menú «⋯»</button><button type="button" data-ir="datos">Cambiar datos</button><button type="button" data-ir="baja">Dar de baja</button><button type="button" data-ir="vacia">Sin proveedores</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>11:02</span><span class="bat"></span></div>
+        <div class="vista" data-v="lista menu">
+          <p class="gt" style="margin-left:4px">Personal</p>
+          <div class="grupo con-av" style="opacity:.5"><div class="fila"><span class="avatar ch">NR</span><span class="txt">Dra. Nora Ficción Rey<small>Residente R3</small></span></div><div class="fila"><span class="txt" style="color:var(--t2);font-size:14px;padding-left:48px">… el resto del personal, como hoy</span></div></div>
+          <p class="gt" style="margin-left:4px">Proveedores</p>
+          <div class="grupo con-av" style="overflow:visible;position:relative">
+            <div class="fila"><span class="avatar ch">PR</span><span class="txt">Lic. Pablo Representante Demo<small>Osteosíntesis Demo, S.A.</small><span class="est v" style="margin-top:6px">Activo</span></span><span class="punto" style="display:grid;place-items:center">⋯</span></div>
+            <div class="fila"><span class="avatar ch">RV</span><span class="txt">Ing. Rita Ventas Ficticia<small>Osteosíntesis Demo, S.A.</small><span class="est a" style="margin-top:6px">Falta crear PIN</span><small>Entregado por Telegram · 10:58</small></span><span class="punto" style="display:grid;place-items:center">⋯</span></div>
+            <div class="fila"><span class="avatar ch">SI</span><span class="txt">Lic. Saúl Implantes Prueba<small>Placas y Clavos Ejemplo</small><span class="est a" style="margin-top:6px">Falta crear PIN</span><small>Falta entregar su código</small></span><span class="punto" style="display:grid;place-items:center">⋯</span></div>
+            <div class="menu" style="top:52px" data-solo="menu">
+              <button type="button">Mandar código para crear PIN nuevo</button>
+              <button type="button">Teléfono: ···· 0161</button>
+              <button type="button" data-ir="datos">Cambiar datos</button>
+              <button type="button">Cerrar sus equipos</button>
+              <button type="button" class="rojo-t" data-ir="baja">Dar de baja</button>
+            </div>
+          </div>
+          <p class="gp">Solo ven su página de solicitudes de material. No ven Piso ni la colegiada.</p>
+          <button type="button" class="btn sec"><svg class="i"><use href="#i-mas"/></svg>Agregar proveedores</button>
+        </div>
+        <div class="vista" data-v="vacia">
+          <p class="gt" style="margin-left:4px">Proveedores</p>
+          <div class="grupo"><div class="fila"><span class="txt" style="color:var(--t2);font-size:15px">Aún no hay proveedores con acceso.</span></div></div>
+          <p class="gp">Solo ven su página de solicitudes de material. No ven Piso ni la colegiada.</p>
+          <button type="button" class="btn sec"><svg class="i"><use href="#i-mas"/></svg>Agregar proveedores</button>
+        </div>
+        <div class="vista" data-v="datos">
+          <div class="nav"><button type="button" class="atras" data-ir="lista"><svg class="i"><use href="#i-atras"/></svg>Cancelar</button></div>
+          <div class="enc" style="padding-top:0"><span class="avatar">PR</span><h4>Datos de Lic. Pablo Representante</h4></div>
+          <p class="gt">Nombre</p>
+          <div class="grupo"><input class="campo" type="text" value="Lic. Pablo Representante Demo" aria-label="Nombre"></div>
+          <p class="gt">Empresa</p>
+          <div class="grupo"><input class="campo" type="text" value="Osteosíntesis Demo, S.A." aria-label="Empresa"></div>
+          <p class="gp">Verá las solicitudes de material de esa empresa.</p>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-ir="lista" data-toast="Datos guardados.">Guardar</button></div>
+        </div>
+        <div class="vista" data-v="baja">
+          <div class="enc" style="padding-top:60px"><span class="avatar">PR</span><h4>¿Dar de baja a Lic. Pablo Representante?</h4><p>Deja de entrar desde este momento, en todos sus equipos. Lo que confirmó se conserva.</p></div>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn peligro" data-ir="lista" data-toast="Dado de baja.">Dar de baja</button><button type="button" class="btn pla" data-ir="lista">Cancelar</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla" data-inicio="agregar">
+      <h3 class="rot">9B · Agregar proveedores</h3>
+      <p class="nota">El mismo formulario por persona, con la empresa arriba. Después siguen «Revisa antes de enviar» y el resultado, iguales a la sección 1.</p>
+      <div class="estados"><button type="button" data-ir="agregar">Agregar</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>11:03</span><span class="bat"></span></div>
+        <div class="vista" data-v="agregar">
+          <div class="hm-cab"><h4 style="font-size:22px">Agregar proveedores</h4></div>
+          <div class="grupo">
+            <label class="fila apila"><span class="txt">Empresa <small>La misma para toda la lista</small></span><input class="fecha" type="text" value="Osteosíntesis Demo, S.A." aria-label="Empresa"></label>
+          </div>
+          <p class="gp">Si ya existe, elígela de la lista que aparece al escribir. Cada persona verá las solicitudes de su empresa.</p>
+          <p class="gt">Personas</p>
+          <div class="pila" style="gap:10px"><div class="per"><div class="per-cab"><span class="avatar ch">PR</span><textarea class="campo per-n" rows="1" aria-label="Nombre">Lic. Pablo Representante Demo</textarea><button type="button" class="punto per-x" aria-label="Quitar a Lic. Pablo Representante Demo">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="999 555 0161" placeholder="10 números" aria-label="Teléfono de Lic. Pablo Representante Demo"></div><p class="per-msg" role="status">10 números ✓</p></div><div class="per"><div class="per-cab"><span class="avatar ch">RV</span><textarea class="campo per-n" rows="1" aria-label="Nombre">Ing. Rita Ventas Ficticia</textarea><button type="button" class="punto per-x" aria-label="Quitar a Ing. Rita Ventas Ficticia">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="" placeholder="10 números" aria-label="Teléfono de Ing. Rita Ventas Ficticia"></div><p class="per-msg" role="status">Sin teléfono: le compartes el código tú.</p></div></div>
+          <div class="pila"><button type="button" class="btn sec"><svg class="i"><use href="#i-mas"/></svg>Agregar otra persona</button><button type="button" class="btn pla">Pegar una lista de nombres</button></div>
+          <div class="pila"><a class="btn pri" href="#t1">Vista previa (2)</a><button type="button" class="btn pla">Cancelar</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla" data-inicio="pagina">
+      <h3 class="rot">9C · Lo que ve el proveedor al entrar</h3>
+      <p class="nota">Ya construido. El contenido de las solicitudes lo pondrá Quirófano.</p>
+      <div class="estados"><button type="button" data-ir="pagina">Su página</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>11:05</span><span class="bat"></span></div>
+        <div class="vista" data-v="pagina">
+          <p class="tgrande" style="font-size:28px">Hola, Lic. Pablo</p>
+          <p class="idea" style="margin:-8px 0 0;font-size:15px">Proveedor · Osteosíntesis Demo, S.A.</p>
+          <div class="grupo"><div class="fila"><span class="txt" style="color:var(--t2);font-size:15px">Aquí verás las solicitudes de material.</span></div></div>
+          <div class="grupo con-ic"><div class="fila"><span class="ic azul"><svg class="i"><use href="#i-llave"/></svg></span><span class="txt">Mi acceso<small>Tu PIN, tu huella o cara y tus equipos</small></span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
         </div>
       </div>
     </div>
