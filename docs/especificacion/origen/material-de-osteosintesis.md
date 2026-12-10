@@ -81,6 +81,39 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   registrado quién. [Descartado] solo médico de base.
 - [Ángel] Autorizó hacer la maqueta del área de configuración.
 
+## Cómo se pide de verdad y cómo se anota lo consumido (10 de diciembre)
+
+- [Ángel] Sobre rehacer la maqueta con el embudo de plantillas: «igual lo tengo que probar para ver
+  cómo se siente. Todavía no es la versión final.»
+- [Ángel] El pedido no es tan específico: «Te voy a poner un ejemplo de una fractura de diáfisis de
+  radio, donde vamos a usar el sistema 3.5, placa DCP. No creas que la petición se hace de que
+  placa de 6 orificios y 6 tornillos de 30 milímetros cada uno. Las medidas en cada paciente pueden
+  variar. Lo que el médico regularmente pide es: 3 opciones de placas, o sea, placa de 5, 6 y 7
+  orificios 3.5, para ajustar la que más se ajuste al paciente. Y regularmente pedimos la
+  tornillera 3.5, que incluye tornillos corticales 3.5 y tornillos de esponjosa 4.0.
+  Evidentemente pedimos todas las medidas. Es muy raro que un traumatólogo pida "quiero un
+  tornillo de 30 milímetros, otro de 20, otro de 25", porque regularmente lo medimos de manera
+  transquirúrgica. Cuando el médico pide, regularmente pide la tornillera, pero que venga completa.
+  En ese caso podemos poner en la plantilla "tornillería 3.5 completa". El proveedor sabe que tiene
+  que tener la tornillera completa.»
+- [Ángel] Lo fino va en el consumo: «La cosa cambia cuando enfermería registra lo consumido durante
+  la cirugía. Ahí sí anotamos el tornillo que se consumió: se anota la placa que se consumió, placa
+  de 6 orificios 3.5 milímetros, y luego tornillo cortical 3.5 de medida 20 milímetros, tornillo
+  cortical 3.5 de medida 22 milímetros, y a un lado la cantidad: si se consumió uno de 22, al lado
+  1; si se consumieron 3 de 20, se anota tornillo cortical 3.5, de largo 20 milímetros y entre
+  paréntesis los que se hayan consumido de esa misma medida. Así también aplica para los clavos
+  Kirschner, etcétera. Lo fino ya se apunta, lo consumido, ya que el implante está colocado en el
+  paciente, en la hoja de consumo.»
+- [Ángel] Varias medidas y a veces dos placas: «Para la petición regularmente pedimos, de un
+  sistema, una placa de 4, 5 y 6 orificios. También tienes que considerar eso en la plantilla del
+  médico y para la petición del proveedor. Solamente se usará una placa por paciente o, de manera
+  excepcional, 2 placas: un antebrazo, para radio y cúbito, o placas de húmero distal, una lateral
+  y una medial. La plantilla de petición, así como lo ve el proveedor, también tiene que permitir
+  esto.»
+- [Claude] Consecuencia: pedido y consumo son dos cosas distintas. El pedido lleva piezas con las
+  medidas a traer y juegos completos («tornillería 3.5 completa»); el detalle por medida y cantidad
+  solo existe en lo consumido.
+
 ## Catálogo nacional y crítica a la primera maqueta (10 de diciembre)
 
 - [Ángel] Catálogo nacional: «Para que veas cuál es como tal el catálogo de osteosíntesis y
