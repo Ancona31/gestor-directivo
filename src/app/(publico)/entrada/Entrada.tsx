@@ -322,7 +322,7 @@ export function Entrada({
 
   function revisarEscrito(persona: Persona, para: "alta" | "pin") {
     const texto = normalizarCodigo(codigo);
-    if (texto.length !== LARGO_CODIGO) return setError("El código tiene 8 números.");
+    if (texto.length !== LARGO_CODIGO) return setError(`El código tiene ${LARGO_CODIGO} números.`);
     setError(null);
     iniciar(async () => {
       const r = await revisarCodigoEscrito(persona.ref, texto);
@@ -607,8 +607,8 @@ export function Entrada({
             persona={persona}
             detalle={
               para === "alta"
-                ? "Escribe el código de 8 números que te llegó por Telegram o que te dio la jefatura."
-                : "Escribe el código de 8 números que te mandó la jefatura. Dura 10 minutos."
+                ? `Escribe el código de ${LARGO_CODIGO} números que te llegó por Telegram o que te dio la jefatura.`
+                : `Escribe el código de ${LARGO_CODIGO} números que te mandó la jefatura. Dura 10 minutos.`
             }
           />
           <form
@@ -619,21 +619,22 @@ export function Entrada({
             }}
           >
             <Campo
-              etiqueta="Código de 8 números"
+              etiqueta={`Código de ${LARGO_CODIGO} números`}
               etiquetaOculta
-              placeholder="0000 0000"
+              placeholder={"0".repeat(LARGO_CODIGO)}
               inputMode="numeric"
               autoComplete="one-time-code"
               autoCorrect="off"
               spellCheck={false}
-              maxLength={9}
+              maxLength={LARGO_CODIGO}
+              pattern="[0-9]*"
               autoFocus
               value={codigo}
               onChange={(e) => {
                 setCodigo(escribiendoCodigo(e.currentTarget.value));
                 setError(null);
               }}
-              className="[&_input]:h-14 [&_input]:text-center [&_input]:font-mono [&_input]:text-titulo-2 [&_input]:tracking-[0.12em] [&_input]:tabular-nums [&_p]:text-center"
+              className="[&_input]:h-14 [&_input]:text-center [&_input]:font-mono [&_input]:text-titulo-2 [&_input]:indent-[0.4em] [&_input]:tracking-[0.4em] [&_input]:tabular-nums [&_p]:text-center"
               ayuda={error ? undefined : "Sirve una sola vez."}
               error={error}
             />

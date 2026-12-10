@@ -1,6 +1,6 @@
--- Pruebas de 0816 (acceso: códigos de 8 números atados a la persona, teléfono y bitácora de
--- envíos). Dos unidades: A (la que se prueba; Cirugía A es además el anfitrión de su colegiada) y
--- B (la vecina, con su colegiada): la vecina no ve ni toca nada de A.
+-- Pruebas de 0816 (acceso: códigos de un solo uso atados a la persona, de 4 números desde el
+-- 10 dic 2026; teléfono y bitácora de envíos). Dos unidades: A (la que se prueba; Cirugía A es
+-- además el anfitrión de su colegiada) y B (la vecina, con su colegiada): la vecina no ve ni toca nada de A.
 -- 1. Código atado a la persona: el mismo número sirve solo para su dueño; dos personas pueden
 --    tener el mismo número; en otra unidad no existe.
 -- 2. Fallos por persona: 4, 3, 2, 1 intentos restantes y al quinto 'anulado' (sus códigos
@@ -140,11 +140,11 @@ insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c1'), 'pin', pg_temp.eq('c1'), 'Tel c1', null),
                            pg_temp.u('d1'), true, pg_temp.eq('c1'))).id;
 -- Códigos: Rosa (A) y Raúl (A) con el MISMO número 48291735; Rosa (B) también; Mía y Mar, los suyos.
-select pg_temp.codigo(pg_temp.u('c1'), '48291735');
-select pg_temp.codigo(pg_temp.u('c2'), '48291735');
-select pg_temp.codigo(pg_temp.u('c8'), '48291735');
-select pg_temp.codigo(pg_temp.u('c6'), '11112222');
-select pg_temp.codigo(pg_temp.u('c9'), '88889999');
+select pg_temp.codigo(pg_temp.u('c1'), '4829');
+select pg_temp.codigo(pg_temp.u('c2'), '4829');
+select pg_temp.codigo(pg_temp.u('c8'), '4829');
+select pg_temp.codigo(pg_temp.u('c6'), '6157');
+select pg_temp.codigo(pg_temp.u('c9'), '3467');
 grant execute on all functions in schema pg_temp to public;
 
 -- ── 0. Privilegios y forma ─────────────────────────────────────────────────────
@@ -180,17 +180,17 @@ do $$
 declare
   r record;
 begin
-  r := app.revisar_codigo('hgz-prueba-816-a', pg_temp.u('c1'), pg_temp.h('48291735'), pg_temp.eq('x'));
+  r := app.revisar_codigo('hgz-prueba-816-a', pg_temp.u('c1'), pg_temp.h('4829'), pg_temp.eq('x'));
   assert r.resultado = 'ok' and r.nombre = 'Rosa Uno' and r.tipo = 'alta' and r.restantes is null, r::text;
-  r := app.revisar_codigo('hgz-prueba-816-a', pg_temp.u('c2'), pg_temp.h('48291735'), pg_temp.eq('x'));
+  r := app.revisar_codigo('hgz-prueba-816-a', pg_temp.u('c2'), pg_temp.h('4829'), pg_temp.eq('x'));
   assert r.resultado = 'ok' and r.nombre = 'Raúl Dos', 'el mismo número, de otra persona: cada quien el suyo';
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '11112222') = 'incorrecto:4', 'el de Mía no es de Raúl';
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c6'), '11112222') = 'ok', 'la colegiada con el suyo';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '6157') = 'incorrecto:4', 'el de Mía no es de Raúl';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c6'), '6157') = 'ok', 'la colegiada con el suyo';
   -- Otra unidad: la Rosa de B no existe en A, y la de A no existe en B.
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c8'), '48291735') = 'incorrecto:4';
-  assert pg_temp.res('hgz-prueba-816-b', pg_temp.u('c1'), '48291735') = 'incorrecto:4';
-  assert pg_temp.res('hgz-prueba-816-b', pg_temp.u('c8'), '48291735') = 'ok';
-  assert pg_temp.res('hgz-prueba-816-b', pg_temp.u('c6'), '11112222') = 'incorrecto:4', 'la colegiada de A en B';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c8'), '4829') = 'incorrecto:4';
+  assert pg_temp.res('hgz-prueba-816-b', pg_temp.u('c1'), '4829') = 'incorrecto:4';
+  assert pg_temp.res('hgz-prueba-816-b', pg_temp.u('c8'), '4829') = 'ok';
+  assert pg_temp.res('hgz-prueba-816-b', pg_temp.u('c6'), '6157') = 'incorrecto:4', 'la colegiada de A en B';
   assert pg_temp.fallos(pg_temp.u('c8')) = 0, 'lo de A no cuenta contra la persona de B';
   assert pg_temp.fallos(pg_temp.u('c1')) = 0, 'lo de B no cuenta contra la persona de A';
 end $$;
@@ -201,23 +201,23 @@ set local role service_role;
 do $$
 begin
   -- Raúl: 2 fallos y luego el bueno: la cuenta vuelve a cero.
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '00000001') = 'incorrecto:3', 'ya llevaba uno';
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '00000002') = 'incorrecto:2';
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '48291735') = 'ok';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '0001') = 'incorrecto:3', 'ya llevaba uno';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '0002') = 'incorrecto:2';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '4829') = 'ok';
   assert pg_temp.fallos(pg_temp.u('c2')) = 0;
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '00000003') = 'incorrecto:4';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c2'), '0003') = 'incorrecto:4';
   -- Rosa: 4 restantes, 3, 2, 1 y al quinto, anulado.
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '00000001', 'e1') = 'incorrecto:4';
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '00000002', 'e2') = 'incorrecto:3';
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '00000003', 'e3') = 'incorrecto:2';
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '00000004', 'e4') = 'incorrecto:1';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '0001', 'e1') = 'incorrecto:4';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '0002', 'e2') = 'incorrecto:3';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '0003', 'e3') = 'incorrecto:2';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '0004', 'e4') = 'incorrecto:1';
   assert pg_temp.vigentes(pg_temp.u('c1')) = 1;
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '00000005', 'e5') = 'anulado:0';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '0005', 'e5') = 'anulado:0';
   assert pg_temp.vigentes(pg_temp.u('c1')) = 0, 'sus códigos vigentes se anulan';
   assert pg_temp.fallos(pg_temp.u('c1')) = 0;
   -- El bueno, ya anulado, lo dice (y no cuenta como fallo); en el canje, sin boleto.
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '48291735', 'y') = 'anulado:0';
-  assert (app.canjear_codigo('hgz-prueba-816-a', pg_temp.u('c1'), pg_temp.h('48291735'), pg_temp.eq('y'), 'x', null)).boleto is null;
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '4829', 'y') = 'anulado:0';
+  assert (app.canjear_codigo('hgz-prueba-816-a', pg_temp.u('c1'), pg_temp.h('4829'), pg_temp.eq('y'), 'x', null)).boleto is null;
   assert pg_temp.fallos(pg_temp.u('c1')) = 0;
   -- El de Raúl (mismo número) sigue; el de Rosa de B también.
   assert pg_temp.vigentes(pg_temp.u('c2')) = 1 and pg_temp.vigentes(pg_temp.u('c8')) = 1;
@@ -227,11 +227,11 @@ begin
     assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('99'), '0000000' || i, 'i' || i) = 'incorrecto:' || (5 - i);
     assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c9'), '0000000' || i, 'v' || i) = 'incorrecto:' || (5 - i);
   end loop;
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c3'), '00000005', 'b5') = 'anulado:0';
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('99'), '00000005', 'i5') = 'anulado:0';
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c9'), '00000005', 'v5') = 'anulado:0';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c3'), '0005', 'b5') = 'anulado:0';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('99'), '0005', 'i5') = 'anulado:0';
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c9'), '0005', 'v5') = 'anulado:0';
   assert pg_temp.vigentes(pg_temp.u('c9')) = 1, 'el de Mar (B) no se toca desde A';
-  assert pg_temp.res('hgz-prueba-816-b', pg_temp.u('c9'), '88889999') = 'ok';
+  assert pg_temp.res('hgz-prueba-816-b', pg_temp.u('c9'), '3467') = 'ok';
 end $$;
 reset role;
 do $$
@@ -253,7 +253,7 @@ set local role authenticated;
 select pg_temp.como(pg_temp.u('f1'));
 do $$
 begin
-  perform app.fn_nuevo_codigo_alta(pg_temp.u('c1'), pg_temp.h('73041952'));
+  perform app.fn_nuevo_codigo_alta(pg_temp.u('c1'), pg_temp.h('7304'));
 end $$;
 reset role;
 set local role service_role;
@@ -261,8 +261,8 @@ do $$
 declare
   r record;
 begin
-  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '00000009') = 'incorrecto:4';
-  r := app.canjear_codigo('hgz-prueba-816-a', pg_temp.u('c1'), pg_temp.h('73041952'), pg_temp.eq('nuevo'), 'Tel', null);
+  assert pg_temp.res('hgz-prueba-816-a', pg_temp.u('c1'), '0009') = 'incorrecto:4';
+  r := app.canjear_codigo('hgz-prueba-816-a', pg_temp.u('c1'), pg_temp.h('7304'), pg_temp.eq('nuevo'), 'Tel', null);
   assert r.resultado = 'ok' and r.persona = pg_temp.u('c1') and r.boleto is not null and r.tipo = 'alta';
   assert pg_temp.fallos(pg_temp.u('c1')) = 0;
 end $$;
@@ -356,28 +356,28 @@ declare
   r record;
 begin
   assert pg_temp.mensaje_de(format('select * from app.fn_agregar_personas(%L, %L, %L, null, %L)',
-    array['Ema Nueva', 'Iván Nuevo'], array[pg_temp.h('10000001'), pg_temp.h('10000002')], 'residente',
+    array['Ema Nueva', 'Iván Nuevo'], array[pg_temp.h('1001'), pg_temp.h('1002')], 'residente',
     array['9995550121', '999555012'])) = 'Renglón 2: el teléfono lleva 10 números', 'renglón con 9 números';
   assert pg_temp.mensaje_de(format('select * from app.fn_agregar_personas(%L, %L, %L, null, %L)',
-    array['Ema Nueva', 'Iván Nuevo'], array[pg_temp.h('10000001'), pg_temp.h('10000002')], 'residente',
+    array['Ema Nueva', 'Iván Nuevo'], array[pg_temp.h('1001'), pg_temp.h('1002')], 'residente',
     array['999 555 0121', '9995550121'])) = 'Renglones 1 y 2: el mismo teléfono';
   assert pg_temp.mensaje_de(format('select * from app.fn_agregar_personas(%L, %L, %L, null, %L)',
-    array['Ema Nueva', 'Iván Nuevo'], array[pg_temp.h('10000001'), pg_temp.h('10000002')], 'residente',
+    array['Ema Nueva', 'Iván Nuevo'], array[pg_temp.h('1001'), pg_temp.h('1002')], 'residente',
     array[null, '9995550178'])) = 'Renglón 2: ese teléfono ya es de otra persona del servicio';
   assert pg_temp.error_de(format('select * from app.fn_agregar_personas(%L, %L, %L, null, %L)',
-    array['Ema Nueva'], array[pg_temp.h('10000001')], 'residente', array['9995550121', null])) = '22023',
+    array['Ema Nueva'], array[pg_temp.h('1001')], 'residente', array['9995550121', null])) = '22023',
     'un teléfono por persona';
   assert pg_temp.persona('Ema Nueva', pg_temp.u('b1')) is null, 'todo o nada';
   select count(*) as n, count(*) filter (where ya_estaba) as ya into r
     from app.fn_agregar_personas(array['Ema Nueva', 'Iván Nuevo', 'Rosa Uno'],
-                                 array[pg_temp.h('10000001'), pg_temp.h('10000002'), pg_temp.h('10000003')],
+                                 array[pg_temp.h('1001'), pg_temp.h('1002'), pg_temp.h('1003')],
                                  'residente', null, array['9995550121', '', '9995550199']);
   assert r.n = 3 and r.ya = 1;
   assert app.telefono_de(pg_temp.persona('Ema Nueva', pg_temp.u('b1'))) = '9995550121';
   assert app.telefono_de(pg_temp.persona('Iván Nuevo', pg_temp.u('b1'))) is null;
   assert app.telefono_de(pg_temp.u('c1')) = '9995550178', 'quien ya estaba no cambia';
   -- Sin teléfonos, como antes (cuatro argumentos).
-  assert (select count(*) from app.fn_agregar_personas(array['Ofelia Sin Tel'], array[pg_temp.h('10000004')],
+  assert (select count(*) from app.fn_agregar_personas(array['Ofelia Sin Tel'], array[pg_temp.h('1004')],
                                                        'medico_base', null)) = 1;
 end $$;
 -- Alta en bloque de la colegiada con teléfono (campo nuevo opcional).
@@ -385,19 +385,19 @@ do $$
 begin
   assert pg_temp.mensaje_de(format('select * from app.fn_alta_colegiada_en_bloque(%L)', jsonb_build_array(
     jsonb_build_object('referencia', pg_temp.u('72'), 'nombre', 'Lu Colegiada', 'grupo', 'colegiada_medico',
-                       'huella', pg_temp.hx('20000001'), 'telefono', '12345')))) = 'Persona 1: el teléfono lleva 10 números';
+                       'huella', pg_temp.hx('2001'), 'telefono', '12345')))) = 'Persona 1: el teléfono lleva 10 números';
   assert pg_temp.mensaje_de(format('select * from app.fn_alta_colegiada_en_bloque(%L)', jsonb_build_array(
     jsonb_build_object('referencia', pg_temp.u('72'), 'nombre', 'Lu Colegiada', 'grupo', 'colegiada_medico',
-                       'huella', pg_temp.hx('20000001'), 'telefono', '9995550111')))) =
+                       'huella', pg_temp.hx('2001'), 'telefono', '9995550111')))) =
     'Persona 1: ese teléfono ya es de otra persona del servicio', 'ya es de Mía (mismo anfitrión)';
   assert pg_temp.error_de(format('select * from app.fn_alta_colegiada_en_bloque(%L)', jsonb_build_array(
     jsonb_build_object('referencia', pg_temp.u('72'), 'nombre', 'Lu Colegiada', 'grupo', 'colegiada_medico',
-                       'huella', pg_temp.hx('20000001'), 'telefono', 9995550131)))) = '22023', 'texto, no número';
+                       'huella', pg_temp.hx('2001'), 'telefono', 9995550131)))) = '22023', 'texto, no número';
   assert (select not ya_existia from app.fn_alta_colegiada_en_bloque(jsonb_build_array(
     jsonb_build_object('referencia', pg_temp.u('72'), 'nombre', 'Lu Colegiada', 'grupo', 'colegiada_medico',
-                       'huella', pg_temp.hx('20000001'), 'telefono', '999-555-0131'),
+                       'huella', pg_temp.hx('2001'), 'telefono', '999-555-0131'),
     jsonb_build_object('referencia', pg_temp.u('73'), 'nombre', 'Leo Colegiado', 'grupo', 'colegiada_asistente',
-                       'huella', pg_temp.hx('20000002'), 'telefono', null))) limit 1);
+                       'huella', pg_temp.hx('2002'), 'telefono', null))) limit 1);
   assert (select telefono_tapado from app.personas_de_la_colegiada()
            where nombre = 'Lu Colegiada') = '···· 0131';
   assert (select not tiene_telefono from app.personas_de_la_colegiada() where nombre = 'Leo Colegiado');
@@ -440,7 +440,7 @@ begin
   assert (select count(*) from public.envios_codigo) = 2, 'la política deja fuera a la colegiada';
   assert (select envio_estado from app.personas_de_la_colegiada() where nombre = 'Lu Colegiada') = 'sin_telegram';
   -- Un código nuevo deja el envío anterior atrás: vuelve a «falta por entregar».
-  perform app.fn_nuevo_codigo_alta(ema, pg_temp.h('10000099'));
+  perform app.fn_nuevo_codigo_alta(ema, pg_temp.h('1099'));
   assert (select envio_canal is null from app.accesos_del_servicio() where personal_id = ema);
   assert (select not vigente from app.envios_del_servicio() where personal_id = ema);
 end $$;

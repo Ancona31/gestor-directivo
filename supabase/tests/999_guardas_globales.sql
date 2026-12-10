@@ -1078,7 +1078,7 @@ begin
     ('app.hospital_de_la_colegiada()', '{authenticated}'),
     -- 0815 · Acceso: rotación de la pimienta (partes del prehash; interna).
     ('app.prehash_partes(text)', '{}'),
-    -- 0816 · Acceso: códigos de 8 números atados a la persona, teléfono y bitácora de envíos.
+    -- 0816 · Acceso: códigos de un solo uso atados a la persona, teléfono y bitácora de envíos.
     ('app.comprobar_codigo(uuid, uuid, bytea)', '{}'),
     ('app.telefono_normalizado(text)', '{}'),
     ('app.telefono_tapado(text)', '{}'),

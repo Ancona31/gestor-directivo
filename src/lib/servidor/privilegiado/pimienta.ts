@@ -137,7 +137,7 @@ export async function prehashEnPiso(
 
 /**
  * Huella de un código de un solo uso (0805): HMAC-SHA256(pimienta, 'codigo:' ‖ CÓDIGO), 32 bytes.
- * El código ya normalizado: 8 números (0816; src/lib/acceso/codigos.ts). La base nunca ve el código
+ * El código ya normalizado: 4 números (desde el 10 dic 2026; src/lib/acceso/codigos.ts). La base nunca ve el código
  * en claro, y desde 0816 solo lo busca entre los códigos de la persona elegida
  * (app.revisar_codigo / app.canjear_codigo con p_persona): la fórmula no cambia, así que la
  * `huella` del contrato con Quirófano (app.fn_alta_colegiada_en_bloque) sigue siendo la misma.

@@ -36,12 +36,12 @@ function huella(codigo: string): string {
 }
 
 function codigoAlAzar(): string {
-  return [...randomBytes(8)].map((b) => String(b % 10)).join("");
+  return [...randomBytes(4)].map((b) => String(b % 10)).join("");
 }
 
 /**
  * Código de un solo uso para alguien del servicio, como lo deja la jefatura (0805, 0816): de alta
- * (7 días) o de PIN (10 min), los dos de 8 números. Devuelve el código sin espacios.
+ * (7 días) o de PIN (10 min), los dos de 4 números. Devuelve el código.
  */
 export function crearCodigo(personaId: string, tipo: "alta" | "pin"): string {
   const codigo = codigoAlAzar();
@@ -81,7 +81,7 @@ export async function abrirHospital(
   await expect(page).toHaveURL(/\/entrada$/);
 }
 
-/** «Tengo un código» (o «Olvidé mi PIN»): nombre primero y luego el código de 8 números. */
+/** «Tengo un código» (o «Olvidé mi PIN»): nombre primero y luego el código de 4 números. */
 export async function escribirCodigo(
   page: Page,
   nombre: string,
@@ -90,7 +90,7 @@ export async function escribirCodigo(
 ) {
   await page.getByLabel("Tu nombre").fill(busqueda);
   await page.getByRole("button", { name: new RegExp(`^${escapar(nombre)}`) }).click();
-  await page.getByLabel("Código de 8 números").fill(codigo);
+  await page.getByLabel("Código de 4 números").fill(codigo);
   await page.getByRole("button", { name: "Continuar" }).click();
 }
 

@@ -8,7 +8,7 @@ import { codigosParaJefatura } from "@/lib/servidor/privilegiado/pimienta";
 /**
  * Códigos de un solo uso que da la jefatura (0805; docs/especificacion/acceso.md §3 y §4.5): el
  * de alta (7 días) y el de PIN olvidado (10 minutos, con la huella del jefe confirmada hace menos
- * de 5 min). Desde 0816 los dos son de 8 números y van atados a la persona. El código lo genera
+ * de 5 min). Desde 0816 van atados a la persona; son de 4 números. El código lo genera
  * el servidor y a la base solo va su huella con la pimienta; el código en claro se ve una sola
  * vez, aquí. Corren con la sesión del jefe o del suplente: la base comprueba al jefe, a la persona
  * (su servicio y unidad) y la huella. Mandarlo por Telegram o compartirlo: envio-codigos.ts.

@@ -20,7 +20,7 @@ describe("mensaje para compartir un código (maqueta de Telegram, sección 3)", 
         nombre: "Dra. Wendy Recién Llegada",
         servicio: "Cirugía General",
         direccion: "https://entrar.ejemplo.mx/hgz-demo",
-        codigo: "48291735",
+        codigo: "4829",
         tipo: "alta",
         venceEn: "2026-12-17T18:00:00Z",
         ahora: new Date("2026-12-10T16:00:00Z"),
@@ -29,7 +29,7 @@ describe("mensaje para compartir un código (maqueta de Telegram, sección 3)", 
       "Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:\n" +
         "1. Abre entrar.ejemplo.mx/hgz-demo\n" +
         "2. Toca «Tengo un código» y escribe tu nombre\n" +
-        "3. Tu código: 4829 1735\n" +
+        "3. Tu código: 4829\n" +
         "Sirve una vez y vence el 17 dic. No lo compartas.",
     );
   });
@@ -39,7 +39,7 @@ describe("mensaje para compartir un código (maqueta de Telegram, sección 3)", 
       nombre: "Dr. Héctor Supuesto Río",
       servicio: "Cirugía General",
       direccion: "entrar.ejemplo.mx/hgz-demo",
-      codigo: "73041952",
+      codigo: "7304",
       tipo: "pin",
       venceEn: "2026-12-10T16:10:00Z",
     });
@@ -47,7 +47,7 @@ describe("mensaje para compartir un código (maqueta de Telegram, sección 3)", 
       "Hola, Dr. Héctor. Para entrar a Argus de Cirugía General:",
       "1. Abre entrar.ejemplo.mx/hgz-demo",
       "2. Toca «Olvidé mi PIN» y escribe tu nombre",
-      "3. Tu código: 7304 1952",
+      "3. Tu código: 7304",
       "Sirve una vez y dura 10 minutos.",
     ]);
   });

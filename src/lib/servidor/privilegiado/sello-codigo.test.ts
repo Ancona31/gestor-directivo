@@ -30,7 +30,7 @@ const UNIDAD = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const OTRA_UNIDAD = "4a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const datos = {
   personaId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
-  codigo: "73041952",
+  codigo: "7304",
   tipo: "pin" as const,
   venceEn: "2026-12-10T16:10:00Z",
   servicioId: SERVICIO,
@@ -40,8 +40,8 @@ const datos = {
 describe("sello del código (para «No le llegó: ver el código»)", () => {
   it("no deja leer el código y solo este servidor lo abre", () => {
     const sello = sellarCodigo(datos, entorno);
-    expect(sello).not.toContain("73041952");
-    expect(Buffer.from(sello, "base64url").toString("latin1")).not.toContain("73041952");
+    expect(sello).not.toContain("7304");
+    expect(Buffer.from(sello, "base64url").toString("latin1")).not.toContain("7304");
     expect(abrirSello(sello, ahora, entorno)).toEqual(datos);
     expect(abrirSello(sello, ahora, otra)).toBeNull();
   });
@@ -55,8 +55,9 @@ describe("sello del código (para «No le llegó: ver el código»)", () => {
     expect(abrirSello("basura", ahora, entorno)).toBeNull();
   });
 
-  it("solo códigos de 8 números y siempre con dueño", () => {
-    expect(() => sellarCodigo({ ...datos, codigo: "7KQM4DXP" }, entorno)).toThrow();
+  it("solo códigos de 4 números y siempre con dueño", () => {
+    expect(() => sellarCodigo({ ...datos, codigo: "7KQM" }, entorno)).toThrow();
+    expect(() => sellarCodigo({ ...datos, codigo: "73041952" }, entorno)).toThrow();
     expect(() => sellarCodigo({ ...datos, unidadId: "" }, entorno)).toThrow();
     expect(() => sellarCodigo({ ...datos, servicioId: "x" }, entorno)).toThrow();
     const delModerador = sellarCodigo({ ...datos, servicioId: null }, entorno);

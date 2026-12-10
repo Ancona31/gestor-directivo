@@ -373,7 +373,8 @@ Origen: `docs/especificacion/origen/acceso.md` «Códigos por Telegram (10 dic 2
 **0816** (siguiente libre: 0817).
 
 **Cambio de formato de los códigos.** Los dos códigos de un solo uso (alta, 7 días; PIN nuevo, 10
-minutos) son ahora de **8 números** (`src/lib/acceso/codigos.ts`; se escriben «0000 0000»). La
+minutos) son ahora de **8 números** (`src/lib/acceso/codigos.ts`; se escriben «0000 0000»; desde
+el 10 dic son de 4, §9.4). La
 huella NO cambia de fórmula (`HMAC-SHA256(ACCESO_PIMIENTA, 'codigo:' ‖ CÓDIGO)`), así que el campo
 `huella` del alta en bloque de Quirófano sigue igual. Lo que cambia es la búsqueda: el código ya no
 encuentra a la persona; se elige primero a la persona (la búsqueda de nombre de la entrada) y el
@@ -538,3 +539,17 @@ los dos últimos números del teléfono (…91 sin Telegram, …92 falla la prim
 …94 pendiente y luego entregado). `e2e/acceso-telegram.spec.ts` y las capturas
 `e2e/capturas-acceso-telegram.spec.ts` (con `CAPTURAS_ACCESO=1`) en
 `docs/especificacion/origen/capturas/acceso-telegram/`.
+
+### 9.4 Códigos de 4 números (decisión del jefe, 10 dic)
+
+Origen: `docs/especificacion/origen/acceso.md`, «Código de un solo uso de 4 números». El código de
+alta y el de PIN nuevo pasan de 8 a **4 números**; el PIN personal sigue de 6. El largo se fija en
+un solo lugar (`LARGO_CODIGO` en `src/lib/acceso/codigos.ts`) y de ahí salen la generación, la
+forma, el campo de captura (`maxlength` 4, `0000`, `inputmode=numeric`,
+`autocomplete="one-time-code"`), los textos, el mensaje para compartir, la hoja y el QR. Se escribe
+«0000», sin espacio. Al generarlo se evitan los triviales con la misma regla del PIN de 4 del jefe
+(`pinObvio`: 0000, 1234, 1212, 1122, 2580, años): si sale uno, se genera otro al azar. Telegram
+Gateway acepta de 4 a 8 números. Sin migración: la base solo guarda la huella (la fórmula no
+cambia) y no revisa el largo. Lo que protege a un código corto sigue igual: atado a la persona
+(nombre primero), anulado al quinto fallo, un solo uso, vencimiento (7 días y 10 minutos) y los
+frenos por equipo, unidad e IP. Lo dicho arriba sobre «8 números» queda sustituido por esto.

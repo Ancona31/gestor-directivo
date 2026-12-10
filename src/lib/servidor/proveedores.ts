@@ -18,7 +18,7 @@ import { codigosParaJefatura } from "@/lib/servidor/privilegiado/pimienta";
  * De la jefatura (jefe titular o suplente del servicio de la sesión; la base lo comprueba y toma
  * el servicio de la sesión, nunca del navegador). Listas para Jefatura › Accesos (la pantalla es de
  * la tanda siguiente):
- *  - agregarProveedores(personas)          alta en bloque con su código de alta (8 números, 7 días)
+ *  - agregarProveedores(personas)          alta en bloque con su código de alta (4 números, 7 días)
  *                                           y, si se da, su teléfono; el código en claro se devuelve
  *                                           UNA sola vez, aquí (para la hoja o para mandarlo).
  *  - cambiarDatosProveedor(persona, datos) nombre, empresa y referencia de Quirófano.
@@ -75,7 +75,7 @@ export interface ProveedorAgregado {
   empresa: string;
   /** Ya era proveedor activo del servicio (mismo nombre): sin código nuevo ni cambio de datos. */
   yaEstaba: boolean;
-  /** Código de la hoja en claro («0000 0000»): se ve una sola vez. Nulo si ya estaba. */
+  /** Código de la hoja en claro («0000»): se ve una sola vez. Nulo si ya estaba. */
   codigo: string | null;
   venceEn: string | null;
 }

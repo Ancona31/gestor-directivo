@@ -1,10 +1,9 @@
-import { codigoConForma } from "@/lib/acceso/codigos";
-
 /**
  * Envío de códigos de Acceso por Telegram Gateway (docs/especificacion/origen/acceso.md «Códigos
  * por Telegram»; maqueta acceso-telegram.html, secciones 1 y 4). No es un bot: el servicio de
  * códigos de verificación de Telegram escribe al número (chat de sistema «Verification Codes») con
- * un texto fijo que pone Telegram; solo va el código de 8 números.
+ * un texto fijo que pone Telegram; solo va el código (4 números desde el 10 dic 2026;
+ * src/lib/acceso/codigos.ts).
  *
  * API (https://core.telegram.org/gateway/api, leída el 10 dic 2026): `https://gatewayapi.telegram.org/<método>`,
  * POST con JSON y `Authorization: Bearer <token>`; responde `{ ok, result | error }`.
@@ -184,9 +183,12 @@ function avisar(metodo: string, estado: EstadoTelegram, error: string | null) {
   console.warn(`telegram-codigos: ${metodo} → ${estado}${error ? ` (${error.slice(0, 60)})` : ""}`);
 }
 
+/** Lo que acepta Telegram Gateway en `code`: de 4 a 8 números. */
+const FORMA_CODIGO_TELEGRAM = /^\d{4,8}$/;
+
 /**
- * Manda el código de 8 números al teléfono (10 dígitos) por Telegram Gateway. Nunca lanza: todo
- * termina en un estado. `tipo` fija el `ttl` y el `payload` (sin datos de la persona).
+ * Manda el código de un solo uso (4 números) al teléfono (10 dígitos) por Telegram Gateway. Nunca
+ * lanza salvo con un código que Telegram no acepta: todo lo demás termina en un estado. `tipo` fija el `ttl` y el `payload` (sin datos de la persona).
  */
 export async function mandarCodigoPorTelegram(
   datos: { telefono: string; codigo: string; tipo: "alta" | "pin" },
@@ -195,7 +197,8 @@ export async function mandarCodigoPorTelegram(
   const { token, fetch: f } = proveedor(opciones);
   if (!token) return { estado: "no_configurado", proveedorId: null, error: null };
   opciones = { ...opciones, fetch: f };
-  if (!codigoConForma(datos.codigo)) throw new Error("El código son 8 números.");
+  if (!FORMA_CODIGO_TELEGRAM.test(datos.codigo))
+    throw new Error("Telegram solo acepta códigos de 4 a 8 números.");
   const telefono = telefonoE164(datos.telefono);
 
   const revision = await llamar("checkSendAbility", { phone_number: telefono }, token, opciones);

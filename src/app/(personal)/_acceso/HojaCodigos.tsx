@@ -10,7 +10,7 @@ import { trazoQr } from "@/lib/acceso/qr";
 
 /**
  * Hoja imprimible de códigos (maqueta K; docs/especificacion/acceso.md §3.3): tamaño carta, una
- * tira recortable por persona con su nombre, su código de un solo uso (8 números, «0000 0000»), el
+ * tira recortable por persona con su nombre, su código de un solo uso (4 números, «0000»), el
  * QR que abre la dirección del hospital directo en «Hola, …» y 3 pasos. El QR (0816) lleva a la
  * persona y su código en el fragmento (`/h/<hospital>#p=…&c=…`): nunca llega al servidor ni queda
  * en sus registros; la página de /entrada lo lee y lo borra de la barra. Reutilizable: la usan «Agregar personas»
@@ -28,7 +28,7 @@ export interface TiraCodigo {
   nombre: string;
   /** «Residente», «Médico de base»… */
   grupo: string;
-  /** «0000 0000». */
+  /** «0000». */
   codigo: string;
   /** Instante en que vence (7 días). */
   venceEn: string;

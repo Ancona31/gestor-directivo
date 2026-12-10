@@ -1,6 +1,6 @@
--- Pruebas de 0817 (arreglos de auditoría de los códigos de 8 números). Dos unidades: A (la que se
--- prueba; Cirugía A es el anfitrión de su colegiada) y B (la vecina, con su colegiada): la vecina
--- no ve ni toca nada de A.
+-- Pruebas de 0817 (arreglos de auditoría de los códigos de un solo uso; de 4 números desde el
+-- 10 dic 2026). Dos unidades: A (la que se prueba; Cirugía A es el anfitrión de su colegiada) y
+-- B (la vecina, con su colegiada): la vecina no ve ni toca nada de A.
 -- 1. Al quinto fallo solo hay evento y avisos si de verdad se anuló un código vigente; la respuesta
 --    es la misma ('anulado:0') con código, sin código, inexistente y de otra unidad.
 -- 2. «Código anulado: mándale otro» en las listas de la jefatura y del moderador (estado
@@ -98,11 +98,11 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, referencia_externa, creado_por) values
   (pg_temp.u('c6'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', pg_temp.u('71')::text, pg_temp.u('e1')),
   (pg_temp.u('c9'), pg_temp.u('a2'), pg_temp.u('b2'), 'colegiada_medico', pg_temp.u('78')::text, pg_temp.u('e2'));
-select pg_temp.codigo(pg_temp.u('c1'), '48291735');
-select pg_temp.codigo(pg_temp.u('c3'), '33334444');
-select pg_temp.codigo(pg_temp.u('c6'), '11112222');
-select pg_temp.codigo(pg_temp.u('c8'), '48291735');
-select pg_temp.codigo(pg_temp.u('c9'), '88889999');
+select pg_temp.codigo(pg_temp.u('c1'), '4829');
+select pg_temp.codigo(pg_temp.u('c3'), '5803');
+select pg_temp.codigo(pg_temp.u('c6'), '6157');
+select pg_temp.codigo(pg_temp.u('c8'), '4829');
+select pg_temp.codigo(pg_temp.u('c9'), '3467');
 grant execute on all functions in schema pg_temp to public;
 
 do $$
@@ -145,7 +145,7 @@ end $$;
 set local role service_role;
 do $$
 begin
-  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('c2'), '00000006', 'raul6') = 'incorrecto:4';
+  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('c2'), '0006', 'raul6') = 'incorrecto:4';
 end $$;
 reset role;
 
@@ -164,7 +164,7 @@ begin
   assert not exists (select from app.personas_de_la_colegiada() where personal_id = pg_temp.u('c9'));
   assert not exists (select from app.accesos_del_servicio() where personal_id = pg_temp.u('c8'));
   -- Un código nuevo lo quita.
-  perform app.fn_nuevo_codigo_alta(pg_temp.u('c1'), pg_temp.h('73041952'));
+  perform app.fn_nuevo_codigo_alta(pg_temp.u('c1'), pg_temp.h('7304'));
   assert (select estado from app.accesos_del_servicio() where personal_id = pg_temp.u('c1')) = 'falta_pin';
 end $$;
 select pg_temp.como(pg_temp.u('f2'));
@@ -191,8 +191,8 @@ insert into privado.limites_intentos (clave, ventana, conteo) values
 set local role service_role;
 do $$
 begin
-  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('c1'), '00000011', 'n1') = 'incorrecto:4', 'existe: día nuevo';
-  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('98'), '00000011', 'n2') = 'incorrecto:4', 'no existe: igual';
+  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('c1'), '0011', 'n1') = 'incorrecto:4', 'existe: día nuevo';
+  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('98'), '0011', 'n2') = 'incorrecto:4', 'no existe: igual';
   assert pg_temp.vigentes(pg_temp.u('c1')) = 1, 'el código nuevo de Rosa sigue';
 end $$;
 reset role;
