@@ -143,3 +143,5 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
 - [No se habló] Hora exacta de fábrica del fin del vespertino y del inicio del nocturno: el 8-dic
   dijo «de las 2 a las 8:30» y «de 8:30 en adelante»; hoy, «8 y media, bueno, 8 de la noche, y
   nocturno de 9 en adelante». Son editables; falta fijar el valor de fábrica.
+- [Ángel] Horario de fábrica confirmado (10-dic): «Vespertino de 2 a 8:30 y nocturno de 8:30 en
+  adelante.» Cierra el «No se habló» anterior.
