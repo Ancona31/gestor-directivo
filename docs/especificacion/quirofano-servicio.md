@@ -40,7 +40,7 @@ Dos colas separadas, en pestañas, más las suspendidas:
 
 Formulario corto, lista de ajustes:
 
-- Paciente: NSS, nombre, edad.
+- Paciente: NSS y **agregado** (obligatorios), nombre, edad.
 - Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9), con texto libre.
 - Material de osteosíntesis: sí/no y cuál. Sangre: paquetes y tipo.
 - Incapacidad: sí/no; tipo (riesgo de trabajo · enfermedad general); fecha de inicio. **«Prolongada»

@@ -85,3 +85,7 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
 - [Ángel] Arrastrar y soltar: lo esperaba y no lo encontró («cuestión que ahorita no está»).
 - [Ángel] Embudo: «Estoy de acuerdo más o menos cómo hiciste el embudo de las cirugías, donde están
   las de piso y las de consulta externa.»
+- [Ángel] «En la solicitud de la consulta externa se te olvidó agregar el agregado del número de
+  afiliación. Eso también es importante.»
+- [Claude] El agregado va también en el formulario corto de los otros servicios en la colegiada, en
+  el acta y en el enlace público (el programa diario lo pide).

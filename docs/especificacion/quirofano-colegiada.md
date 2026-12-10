@@ -125,7 +125,7 @@ semana; se puede configurar más de una, cada una con su rango.
 ### 6.2 Agregar o mover una cirugía
 
 - Tocar un hueco libre o «Agregar cirugía». Quien tiene censo elige de sus pacientes listos para
-  programar; los otros servicios llenan el formulario corto: paciente, NSS, edad, diagnóstico,
+  programar; los otros servicios llenan el formulario corto: paciente, NSS y agregado, edad, diagnóstico,
   operación, cirujano, duración estimada, material sí/no y cuál, sangre sí/no.
 - **Sangre**: si la cirugía requiere sangre se captura **cuántos paquetes** (1 · 2 · 3 · 4 de un
   toque; «Otro» hasta 10) y el **tipo de sangre** (grupo y Rh: O+, O−, A+, A−, B+, B−, AB+, AB−). El
