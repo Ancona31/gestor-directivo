@@ -710,7 +710,7 @@ function Renglon({
           <small className="text-pie text-texto-secundario @[680px]:hidden">{grupo}</small>
         </span>
       </button>
-      <span className="hidden truncate text-subencabezado text-texto-secundario [grid-area:gru] @[680px]:block">
+      <span className="hidden min-w-0 text-subencabezado text-texto-secundario [overflow-wrap:break-word] [grid-area:gru] @[680px]:block">
         {grupo}
       </span>
       <span className="flex flex-col items-start gap-1 pl-[42px] [grid-area:est] @[680px]:pl-0">

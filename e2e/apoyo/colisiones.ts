@@ -38,6 +38,40 @@ export async function colisiones(page: Page): Promise<string[]> {
       if (e.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1)
         fallas.push(`con puntos suspensivos: «${el.textContent?.trim().slice(0, 50)}»`);
     }
+    // Una palabra tapada por una barra fija o pegada (la barra de pestañas, el encabezado al
+    // desplazar) no se ve: no cuenta como encimada.
+    const fija = (el: Element | null) => {
+      for (let x = el; x; x = x.parentElement) {
+        const p = getComputedStyle(x).position;
+        if (p === "fixed" || p === "sticky") return x;
+      }
+      return null;
+    };
+    // Fuera de la parte visible de un contenedor que desplaza (el cuerpo de una hoja): no se ve.
+    const escondida = (padre: HTMLElement, r: DOMRect) => {
+      for (let x = padre.parentElement; x; x = x.parentElement) {
+        const e = getComputedStyle(x);
+        if (e.overflowX === "visible" && e.overflowY === "visible") continue;
+        const c = x.getBoundingClientRect();
+        const cy = r.top + r.height / 2;
+        const cx = r.left + r.width / 2;
+        if (cy < c.top || cy > c.bottom || cx < c.left || cx > c.right) return true;
+      }
+      return false;
+    };
+    const tapada = (padre: HTMLElement, r: DOMRect) => {
+      if (escondida(padre, r)) return true;
+      const arriba = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!arriba || padre.contains(arriba) || arriba.contains(padre)) return false;
+      const barra = fija(arriba);
+      return Boolean(barra && !barra.contains(padre));
+    };
+    // Una casilla de una línea con más texto del que cabe: lo escrito se corta.
+    for (const c of raiz.querySelectorAll<HTMLInputElement>("input[type='text'], input:not([type])")) {
+      if (fuera(c) || !visible(c)) continue;
+      if (c.value && c.scrollWidth > c.clientWidth + 1)
+        fallas.push(`casilla recortada: «${c.value.slice(0, 50)}»`);
+    }
     // Palabras partidas y encimadas (solo las que se ven en la ventana).
     const cajas: { texto: string; r: DOMRect }[] = [];
     const recorrido = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
@@ -54,7 +88,7 @@ export async function colisiones(page: Page): Promise<string[]> {
         const rects = [...rango.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
         if (!rects.length) continue;
         const r0 = rects[0];
-        if (r0.bottom <= 0 || r0.top >= window.innerHeight) continue;
+        if (r0.bottom <= 0 || r0.top >= window.innerHeight || tapada(padre, r0)) continue;
         // Dos rectángulos en renglones distintos: la palabra se partió.
         if (rects.some((r) => Math.abs(r.top - r0.top) > r0.height / 2))
           fallas.push(`palabra partida: «${m[0]}»`);

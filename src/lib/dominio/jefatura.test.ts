@@ -46,6 +46,8 @@ describe("plantilla", () => {
   it("iniciales sin el título", () => {
     expect(iniciales("Dr. Ernesto Prueba Ficticio")).toBe("EF");
     expect(iniciales("Dra. Ana")).toBe("A");
+    expect(iniciales("Lic. Pablo Representante Demo")).toBe("PD");
+    expect(iniciales("Ing. Rita Ventas")).toBe("RV");
     expect(iniciales("residente prueba")).toBe("RP");
     expect(iniciales("")).toBe("?");
   });

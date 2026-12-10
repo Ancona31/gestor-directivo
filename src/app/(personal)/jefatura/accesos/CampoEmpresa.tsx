@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Icono } from "@/componentes/ui";
 import {
   empresasParaSugerir,
@@ -32,9 +32,20 @@ export function CampoEmpresa({
   etiquetaArriba?: boolean;
 }) {
   const id = useId();
-  const [enfocado, setEnfocado] = useState(false);
+  // Las sugerencias aparecen al escribir y se quedan hasta elegir una (o hasta que lo escrito ya no
+  // se parezca a ninguna): sin cerrarse al perder el foco, para que nada se mueva bajo el dedo.
+  const [escrito, setEscrito] = useState(false);
   const sugeridas = empresasParaSugerir(empresas, valor);
-  const abiertas = enfocado && sugeridas.length > 0;
+  const abiertas = escrito && sugeridas.length > 0;
+  const caja = useRef<HTMLTextAreaElement>(null);
+
+  // Una casilla que crece con lo escrito: los nombres de empresa largos dan vuelta, no se recortan.
+  useLayoutEffect(() => {
+    const t = caja.current;
+    if (!t) return;
+    t.style.height = "auto";
+    t.style.height = `${t.scrollHeight}px`;
+  }, [valor]);
   const rotulo = etiquetaArriba ? (
     <label htmlFor={id} className="px-4 text-pie text-texto-secundario uppercase">
       {etiqueta}
@@ -51,9 +62,10 @@ export function CampoEmpresa({
       data-campo-empresa=""
     >
       {etiquetaArriba ? null : rotulo}
-      <input
+      <textarea
         id={id}
-        type="text"
+        ref={caja}
+        rows={1}
         value={valor}
         maxLength={MAXIMO_EMPRESA}
         autoComplete="off"
@@ -64,17 +76,20 @@ export function CampoEmpresa({
         aria-expanded={abiertas}
         aria-controls={`${id}-sugeridas`}
         aria-autocomplete="list"
-        onChange={(e) => alCambiar(e.currentTarget.value)}
-        onFocus={() => setEnfocado(true)}
-        // Un toque en una sugerencia llega antes de perder el foco (onMouseDown abajo).
-        onBlur={() => setEnfocado(false)}
-        className="min-h-11 w-full min-w-0 rounded-[10px] bg-relleno px-3 text-cuerpo text-texto outline-none placeholder:text-texto-terciario focus:shadow-[inset_0_0_0_2px_var(--color-foco)]"
+        onChange={(e) => {
+          setEscrito(true);
+          alCambiar(e.currentTarget.value.replace(/\r?\n/g, " "));
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
+        className="min-h-11 w-full min-w-0 resize-none overflow-hidden rounded-[10px] bg-relleno px-3 py-2.5 text-cuerpo leading-snug text-texto outline-none placeholder:text-texto-terciario focus:shadow-[inset_0_0_0_2px_var(--color-foco)]"
       />
       {abiertas ? (
         <ul
           id={`${id}-sugeridas`}
           role="listbox"
-          aria-label="Empresas que ya existen"
+          aria-label="Ya existen en el servicio"
           className="flex flex-col divide-y divide-separador overflow-hidden rounded-[10px] bg-relleno"
         >
           {sugeridas.map((e) => (
@@ -82,10 +97,9 @@ export function CampoEmpresa({
               <button
                 type="button"
                 data-empresa-sugerida=""
-                onMouseDown={(ev) => ev.preventDefault()}
                 onClick={() => {
                   alCambiar(e.nombre);
-                  setEnfocado(false);
+                  setEscrito(false);
                 }}
                 className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-cuerpo text-texto [overflow-wrap:break-word] active:bg-relleno-fuerte"
               >
