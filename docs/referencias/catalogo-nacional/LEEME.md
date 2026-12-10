@@ -1,0 +1,85 @@
+# Catálogo nacional de ortopedia (extracto del Cuadro Básico IMSS)
+
+**Qué es.** `catalogo-ortopedia.csv` lista las 548 claves de trauma, ortopedia y columna vertebral del cuadro básico del IMSS, con su descripción en texto plano. Sirve de referencia para nombrar material y armar requisiciones. No es un documento oficial: ante cualquier duda, manda el PDF.
+
+**Fuente.** IMSS, *Cuadro Básico. Categoría V. Osteosíntesis y Endoprótesis*, actualización del **30 de diciembre de 2025** (85 páginas, documento público): `cuadro-basico-osteosintesis-endoprotesis-2025-12-30.pdf`, en esta misma carpeta.
+
+## Columnas
+
+`clave` · `seccion` (título del índice) · `subgrupo` (encabezado intermedio que aplica) · `descripcion` (texto propio de la clave) · `descripcion_completa` (subgrupo + texto propio + notas comunes de la celda, como en un contrato) · `unidad` · `pagina` (página del PDF, no el folio impreso; folio = página − 3) · `revisar` (sí/no) · `nota`.
+
+Cuando varias claves comparten un encabezado y solo traen la medida, la descripción se redacta con la etiqueta de la columna: «Diámetro 2.50 mm, longitud 150 mm, rosca 15 mm».
+
+## Qué entra y qué no
+
+- **Entra:** agujas, alambres, brocas, cable, clavos, clavos intramedulares, fijación interna y posterior de columna, materiales para columna, fijadores externos, fresas, guías de fresado, hojas para sierra, machuelos, artroscopia, cirugía de pie, placas, rondanas, sustituto de hueso, tornillos y, de «Materiales de endoprótesis», anillos acetabulares, unicompartimental de rodilla, cementos, prótesis de cadera, de rodilla, de miembro torácico, tumoral, de pie y patelofemoral.
+- **No entra:** implantes y osteosíntesis maxilofacial y craneal, distractores de maxilares, bandas gástricas, mallas no ortopédicas, implantables, catéteres, marcapasos, neuroestimulación, bombas, glucómetros, cardiología, vascular, urología, oftalmología, oído y mama.
+- **Excluidas aunque están en una sección ortopédica (Brocas, p. 5):** `060.139.2178` (bajo «Sistema de implantes para cirugía maxilofacial») y `060.139.2053` (broca con tope para anclaje dental).
+- **Secciones no ortopédicas que caen dentro de las páginas ortopédicas** (101 claves, se dejaron fuera): osteosíntesis maxilofacial (59), implantes maxilofaciales y craneales (18), distractores (8), implantables de oftalmología (7), malla bioabsorbible (2), catéter con balón (2), banda gástrica (1), malla de incontinencia (1), neuroestimulación sacra (1). El sistema de neuroestimulación para dolor crónico (`060.345.3416`) menciona Ortopedia entre sus servicios, pero es neuroestimulación y no entra.
+
+## Conteos por sección
+
+| Sección | Claves |
+|---|---|
+| Agujas | 2 |
+| Alambres | 4 |
+| Brocas | 11 |
+| Cable | 1 |
+| Clavos | 1 |
+| Clavos intramedulares | 43 |
+| Fijación interna para columna vertebral | 57 |
+| Fijación posterior para columna vertebral | 11 |
+| Fijadores externos | 84 |
+| Fresas | 4 |
+| Guías de fresado | 34 |
+| Hojas para sierra | 3 |
+| Machuelos | 4 |
+| Materiales para artroscopia | 24 |
+| Materiales para cirugía de pie | 12 |
+| Materiales para columna vertebral | 4 |
+| Placas | 65 |
+| Rondanas | 4 |
+| Sustituto de hueso | 32 |
+| Tornillos | 14 |
+| Anillos de reforzamiento acetabular | 2 |
+| Artroplastia unicompartimental de rodilla | 8 |
+| Cementos | 7 |
+| Prótesis de cadera cementada | 18 |
+| Prótesis de cadera no cementada | 13 |
+| Prótesis de cadera para hemiartroplastia | 3 |
+| Prótesis de cadera para revisión | 11 |
+| Prótesis de revisión de rodilla | 14 |
+| Prótesis de rodilla de cromo-cobalto | 7 |
+| Prótesis para miembro torácico | 12 |
+| Prótesis total de rodilla con estabilizador posterior | 3 |
+| Prótesis total de rodilla sin estabilizador (primaria) | 4 |
+| Prótesis tumoral | 23 |
+| Sistema de prótesis de pie | 3 |
+| Sistema de prótesis de rodilla (patelofemoral) | 6 |
+| **Total** | **548** |
+
+## Cómo se verificó
+
+1. Las 548 claves existen en el texto del PDF y ninguna se repite.
+2. Un conteo independiente por sección (texto de `pdftotext` cortado por títulos y contado con expresión regular) coincide con el del extractor en todas las secciones: 649 claves en las páginas 4–35 y 72–85, de las que 548 entran y 101 no.
+3. Se comparó a ojo contra el PDF una muestra de 385 claves en 28 páginas, que cubre 32 de las 35 secciones y todas las tablas de medidas. Hojas para sierra, Tornillos y Rodilla total sin estabilizador solo se revisaron contra el texto extraído, sin abrir la página. Los errores que aparecieron (celdas partidas entre páginas, encabezados mezclados con la descripción, claves desalineadas) se corrigieron en el extractor o con una excepción documentada.
+
+## Limitaciones conocidas
+
+- **Alcance de los encabezados.** El PDF no marca hasta dónde llega cada encabezado («Abordaje posterior», «Para mano y antebrazo», «Componentes femorales»…). El `subgrupo` toma el encabezado de la propia celda, y solo se hereda a las celdas siguientes donde la revisión de la página lo justificó. Es una interpretación y conviene revisarla antes de usar `descripcion_completa` en un contrato.
+- **Unidad.** 29 claves no traen unidad en el PDF (p. ej. fijadores de muñeca y pelvis, la unicompartimental de rodilla y algunos ganchos). Se dejaron vacías, con nota.
+- **Erratas del original que se conservaron tal cual:** «4 5 mm» (`060.139.1998`), «46.0.0 mm» y similares en prótesis de cadera, «10.0 m.m» (se escribió mm, con nota), «150 m»/«220 m» en tornillos de fijador.
+- **Claves con prefijo 537** (árbol flexible y tres instrumentos de artroscopia): están en el cuadro y se incluyeron, con nota.
+- **Filas sin clave** (p. ej. «Placa de bajo contacto… material: acero», p. 31, y «Barra de fibra de carbono…», p. 14) no son claves y no aparecen como filas propias.
+
+## Claves marcadas para revisar (14)
+
+| Clave | Motivo |
+|---|---|
+| 060.139.2145, 060.139.2152, 060.139.2160 | Brocas que siguen al sistema de implantes maxilofaciales, con el mismo rango de diámetros: probablemente no son de ortopedia. |
+| 060.599.0019 | Machuelo «con cierre dental»: podría ser del sistema maxilofacial o dental. |
+| 060.463.1721, 060.463.1713 | En el PDF las claves no están a la altura de sus medidas; se asignaron en orden. |
+| 060.615.0035, 0043, 0076, 0092 | Mangueras: claves desfasadas un renglón respecto a las longitudes; se asignaron en orden (2, 3, 4 y 5 m). |
+| 060.425.1629, 060.425.1637 | El PDF dice «150 m» y «220 m»; casi seguro son milímetros. |
+| 060.859.0030 | Tapón que comparte celda con el encabezado «Barra de fibra de carbono…», que no tiene clave propia. |
+| 060.748.8764 | «27 mm x 77 mm»; por la serie probablemente es 27 x 47 mm. |
