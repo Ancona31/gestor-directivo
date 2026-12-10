@@ -75,9 +75,9 @@ export interface PersonaDeLaHoja {
 
 /**
  * «Agregar personas» de la colegiada: nombres (uno por renglón), grupo y servicio de origen. Cada
- * persona nueva recibe su código de alta (8 números, 7 días) y, si se da, su teléfono (0816). Todo o nada. La referencia que
- * pide la base (la de Quirófano) aquí es nueva para cada nombre: lo que ya está lo marca la vista
- * previa por nombre.
+ * persona nueva recibe su código de alta (8 números, 7 días) y, si se da, su teléfono (0816).
+ * Todo o nada. La referencia que pide la base (la de Quirófano) aquí es nueva para cada nombre: lo
+ * que ya está lo marca la vista previa por nombre.
  */
 export async function agregarALaColegiada(
   nombres: string[],
