@@ -215,7 +215,7 @@ export function Moderacion({
   }
 
   function ultimo(p: PersonaColegiada): string {
-    if (p.estado === "baja") return "Dado de baja";
+    if (p.estado === "baja") return "Ya no entra";
     if (p.estado === "falta_pin" && p.codigoVence)
       return `Código hasta el ${diaCorto(p.codigoVence)}`;
     if (p.ultimoIngreso) return `Entró ${cuandoCorto(p.ultimoIngreso, ahora)}`;
@@ -279,11 +279,18 @@ export function Moderacion({
                     key={p.id}
                     inicio={<Avatar texto={iniciales(p.nombre)} semilla={p.id} />}
                     titulo={p.nombre}
-                    detalle={`${NOMBRE_GRUPO_COLEGIADA[p.grupo]} · ${etiquetaColegiada(p.servicioOrigen)} · ${ultimo(p)}`}
-                    accesorio={
-                      <Insignia tono={e.tono} intensidad="suave">
-                        {e.texto}
-                      </Insignia>
+                    detalle={
+                      <span className="flex flex-col items-start gap-1">
+                        <span>
+                          {NOMBRE_GRUPO_COLEGIADA[p.grupo]} · {etiquetaColegiada(p.servicioOrigen)}
+                        </span>
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <Insignia tono={e.tono} intensidad="suave">
+                            {e.texto}
+                          </Insignia>
+                          <span>{ultimo(p)}</span>
+                        </span>
+                      </span>
                     }
                     extremo={
                       p.estado === "baja" ? undefined : (
