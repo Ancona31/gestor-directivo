@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
+import { codigoConForma, generarCodigo, type TipoCodigo } from "@/lib/acceso/codigos";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { estadoDispositivo } from "@/lib/datos/sesion";
+import { estadoDispositivo, jefeVigente } from "@/lib/datos/sesion";
 
 /**
  * Pimienta del PIN personal (plan técnico de Acceso §2 «Pimienta»). El PIN nunca llega a la base:
@@ -77,4 +78,40 @@ export async function prehashEnPiso(
   if (!estado || estado.estado === "cerrada" || !estado.compartida) return null;
   if (!/^[0-9a-f-]{36}$/i.test(personaId)) return null;
   return hmacPin(pimientaActual(), personaId, pin);
+}
+
+/**
+ * Huella de un código de un solo uso (0805): HMAC-SHA256(pimienta, 'codigo:' ‖ CÓDIGO), 32 bytes.
+ * El código ya normalizado (src/lib/acceso/codigos.ts). La base nunca ve el código en claro.
+ */
+export function huellaCodigo(pimienta: Buffer, codigo: string): Buffer {
+  if (!codigoConForma(codigo, "alta") && !codigoConForma(codigo, "pin"))
+    throw new Error("Código con formato inválido.");
+  return createHmac("sha256", pimienta).update(`codigo:${codigo}`).digest();
+}
+
+/** bytea para PostgREST («\\x…»). */
+export function comoBytea(bytes: Buffer): string {
+  return `\\x${bytes.toString("hex")}`;
+}
+
+/**
+ * Códigos nuevos para que el jefe o su suplente los entreguen (alta, uno por persona, u olvido):
+ * primero comprueba que la sesión es la de la jefatura y solo entonces genera los códigos y sus
+ * huellas. La base vuelve a comprobar al jefe, a cada persona (su servicio y unidad) y, para el de
+ * PIN, su huella reciente. Null sin jefatura vigente.
+ */
+export async function codigosParaJefatura(
+  cliente: ClienteSupabase,
+  tipo: TipoCodigo,
+  cuantos = 1,
+): Promise<{ codigo: string; huella: string }[] | null> {
+  if (!Number.isInteger(cuantos) || cuantos < 1 || cuantos > 200) return null;
+  const jefe = await jefeVigente(cliente).catch(() => null);
+  if (!jefe) return null;
+  const pimienta = pimientaActual();
+  return Array.from({ length: cuantos }, () => {
+    const codigo = generarCodigo(tipo);
+    return { codigo, huella: comoBytea(huellaCodigo(pimienta, codigo)) };
+  });
 }

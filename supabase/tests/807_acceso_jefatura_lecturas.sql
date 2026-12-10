@@ -78,9 +78,9 @@ values
   (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('c4'), 'alta', sha256('c4'), pg_temp.u('e1'),
    now() - interval '8 days', now() - interval '1 day');
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c1'), 'pin', pg_temp.eq('tel1'), 'Tel 1', null),
-                           pg_temp.u('d1'), true)).id;
+                           pg_temp.u('d1'), true, pg_temp.eq('tel1'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c8'), 'pin', pg_temp.eq('tel8'), 'Tel 8', null),
-                           pg_temp.u('d8'), true)).id;
+                           pg_temp.u('d8'), true, pg_temp.eq('tel8'))).id;
 insert into public.eventos_acceso (unidad_id, servicio_id, personal_id, tipo, ocurrido_en)
 values (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('c6'), 'desbloqueo_piso', now() - interval '1 day');
 grant execute on all functions in schema pg_temp to public;

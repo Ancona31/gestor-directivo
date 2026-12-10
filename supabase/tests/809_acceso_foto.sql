@@ -89,11 +89,11 @@ insert into privado.pines (personal_id, hash, version, pimienta_version)
   select x, crypt(pg_temp.ph(x, '135792'), gen_salt('bf', 4)), 2, 1
     from unnest(array[pg_temp.u('c1'), pg_temp.u('c2'), pg_temp.u('c8')]) x;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c1'), 'pin', pg_temp.eq('tel1'), 'Tel 1', null),
-                           pg_temp.u('d1'), true)).id;
+                           pg_temp.u('d1'), true, pg_temp.eq('tel1'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c2'), 'pin', pg_temp.eq('tel2'), 'Tel 2', null),
-                           pg_temp.u('d2'), true)).id;
+                           pg_temp.u('d2'), true, pg_temp.eq('tel2'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c8'), 'pin', pg_temp.eq('tel8'), 'Tel 8', null),
-                           pg_temp.u('d8'), true)).id;
+                           pg_temp.u('d8'), true, pg_temp.eq('tel8'))).id;
 grant execute on all functions in schema pg_temp to public;
 
 -- ── 0. Forma y privilegios ─────────────────────────────────────────────────────
@@ -369,7 +369,7 @@ insert into public.fotos_perfil (unidad_id, servicio_id, personal_id, ruta, crea
 insert into privado.pines (personal_id, hash, version, pimienta_version)
   values (pg_temp.u('c3'), crypt(pg_temp.ph(pg_temp.u('c3'), '135792'), gen_salt('bf', 4)), 2, 1);
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c3'), 'pin', pg_temp.eq('tel3'), 'Tel 3', null),
-                           pg_temp.u('d3'), true)).id;
+                           pg_temp.u('d3'), true, pg_temp.eq('tel3'))).id;
 set local role authenticated;
 select pg_temp.como(pg_temp.u('d3'));
 do $$

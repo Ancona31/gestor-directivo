@@ -51,9 +51,12 @@
 --     Errores: 22023 equipo o prehash con formato inválido; 54000 más de 20 intentos en 10 min
 --     desde ese equipo en esa unidad.
 --
---   app.canjear_boleto(p_boleto text, p_usuario uuid, p_recordar boolean)
+--   app.canjear_boleto(p_boleto text, p_usuario uuid, p_recordar boolean, p_equipo bytea)
 --     → public.sesiones_dispositivo                                        [solo service_role]
---     Tras 'ok', el servidor hace signInAnonymously y canjea el boleto con ese usuario anónimo. La
+--     Tras 'ok', el servidor hace signInAnonymously y canjea el boleto con ese usuario anónimo, en
+--     la misma petición (el boleto nunca llega al navegador). p_equipo es el SHA-256 de la cookie
+--     gd_equipo del navegador que canjea: debe ser el mismo equipo para el que se emitió el boleto
+--     (un boleto robado no sirve en otro navegador). La
 --     sesión nace desbloqueada, de la persona (nombre_fijo), con el origen del boleto ('pin',
 --     'passkey' o 'codigo'), el equipo y el navegador del boleto. Una sesión vigente de la misma
 --     persona en el MISMO equipo (misma cookie gd_equipo) se cierra: volver a entrar no gasta un
@@ -63,8 +66,8 @@
 --     app.fn_recordar_este_equipo(). Registra entrada_pin | entrada_passkey | codigo_usado y
 --     equipo_nuevo, y avisa a la persona («¿No fuiste tú? Cierra ese equipo.», tipo de aviso
 --     'equipo_nuevo', recurso la sesión).
---     Errores: 28000 boleto inexistente, usado, vencido o persona ya sin acceso (misma respuesta);
---     22023 el usuario no es anónimo.
+--     Errores: 28000 boleto inexistente, usado, vencido, de otro equipo o persona ya sin acceso
+--     (misma respuesta); 22023 el usuario no es anónimo.
 --
 --   app.fn_recordar_este_equipo() → boolean                                [authenticated]
 --     Desde una sesión «solo esta vez» vigente: la vuelve recordada si hay lugar (true); si ya hay
@@ -402,7 +405,8 @@ begin
 end $$;
 
 -- ── 5. Canjear un boleto por la sesión del equipo ──────────────────────────────
-create or replace function app.canjear_boleto(p_boleto text, p_usuario uuid, p_recordar boolean)
+create or replace function app.canjear_boleto(p_boleto text, p_usuario uuid, p_recordar boolean,
+                                              p_equipo bytea)
 returns public.sesiones_dispositivo
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -417,7 +421,8 @@ begin
   select * into b from privado.boletos_acceso x
    where x.huella = pg_catalog.sha256(convert_to(coalesce(p_boleto, ''), 'UTF8'))
      for update;
-  if b.id is null or b.usado_en is not null or b.vence_en <= now() then
+  -- Solo en el mismo equipo (cookie gd_equipo) para el que se emitió.
+  if b.id is null or b.usado_en is not null or b.vence_en <= now() or b.equipo is distinct from p_equipo then
     raise exception 'Boleto no válido' using errcode = '28000';
   end if;
   -- Candado de la persona: dos canjes simultáneos de la misma persona se forman en fila (el
@@ -502,8 +507,8 @@ end $$;
 -- ── Ejecución (misma lista en 999) ─────────────────────────────────────────────
 revoke all on function app.emitir_boleto(uuid, text, bytea, text, inet) from public, anon, authenticated, service_role;
 revoke all on function app.entrar_con_pin(text, uuid, text, bytea, text, inet) from public, anon, authenticated, service_role;
-revoke all on function app.canjear_boleto(text, uuid, boolean) from public, anon, authenticated, service_role;
+revoke all on function app.canjear_boleto(text, uuid, boolean, bytea) from public, anon, authenticated, service_role;
 revoke all on function app.fn_recordar_este_equipo() from public, anon, authenticated, service_role;
 grant execute on function app.entrar_con_pin(text, uuid, text, bytea, text, inet) to service_role;
-grant execute on function app.canjear_boleto(text, uuid, boolean) to service_role;
+grant execute on function app.canjear_boleto(text, uuid, boolean, bytea) to service_role;
 grant execute on function app.fn_recordar_este_equipo() to authenticated;

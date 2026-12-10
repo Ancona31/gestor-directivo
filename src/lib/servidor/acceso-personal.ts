@@ -187,6 +187,30 @@ export async function cerrarMiDispositivo(
   return { ok: data === true };
 }
 
+/**
+ * «Olvidé mi PIN» en el propio teléfono, después de confirmar con la huella o cara
+ * (passkeys.ts::verificarOlvido): PIN nuevo de 6; avisa a la persona en sus otros equipos.
+ */
+export async function olvideConPasskey(
+  pin: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const problema = problemaPinNuevo(pin);
+  if (problema) return { ok: false, error: problema };
+  const cliente = await clienteServidor();
+  const prehash = await prehashPropio(cliente, pin);
+  if (!prehash) return { ok: false, error: "El PIN se crea desde tu propio teléfono." };
+  const { error } = await cliente.schema("app").rpc("fn_olvide_con_passkey", { prehash });
+  if (error)
+    return {
+      ok: false,
+      error:
+        error.code === "42501"
+          ? "Primero confirma con tu huella o cara."
+          : "No se pudo guardar. Vuelve a intentarlo.",
+    };
+  return { ok: true };
+}
+
 /** Marcar un aviso propio como leído ("Fui yo"). */
 export async function marcarAvisoLeido(avisoId: string): Promise<void> {
   const cliente = await clienteServidor();

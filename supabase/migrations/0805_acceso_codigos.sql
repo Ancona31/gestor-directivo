@@ -461,8 +461,9 @@ begin
   boleto := app.emitir_boleto(c.persona, 'codigo', p_equipo, p_navegador, p_ip, c.codigo_id);
 end $$;
 
--- canjear_boleto (0803): el boleto de un código lo gasta, una sola vez.
-create or replace function app.canjear_boleto(p_boleto text, p_usuario uuid, p_recordar boolean)
+-- canjear_boleto (0803, mismo equipo del boleto): el boleto de un código lo gasta, una sola vez.
+create or replace function app.canjear_boleto(p_boleto text, p_usuario uuid, p_recordar boolean,
+                                              p_equipo bytea)
 returns public.sesiones_dispositivo
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -478,7 +479,8 @@ begin
   select * into b from privado.boletos_acceso x
    where x.huella = pg_catalog.sha256(convert_to(coalesce(p_boleto, ''), 'UTF8'))
      for update;
-  if b.id is null or b.usado_en is not null or b.vence_en <= now() then
+  -- Solo en el mismo equipo (cookie gd_equipo) para el que se emitió.
+  if b.id is null or b.usado_en is not null or b.vence_en <= now() or b.equipo is distinct from p_equipo then
     raise exception 'Boleto no válido' using errcode = '28000';
   end if;
   -- Candado de la persona: dos canjes simultáneos de la misma persona se forman en fila (el

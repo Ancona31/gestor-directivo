@@ -1,53 +1,63 @@
 "use client";
 
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { Avatar, Aviso, Boton, Campo, FilaLista, IconoRecuadro, Lista } from "@/componentes/ui";
+import { Avatar, Aviso, Boton, IconoRecuadro } from "@/componentes/ui";
 import { esPinAnterior, LARGO_PIN } from "@/lib/acceso/pin";
-import { iniciales, TIPOS_PERSONAL, type TipoPersonal } from "@/lib/dominio/plantilla";
+import { RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
+import { iniciales } from "@/lib/dominio/plantilla";
 import {
   buscarEnPiso,
   desbloquearConPin,
   desbloquearPiso,
+  olvideConPasskey,
   type CoincidenciaPiso,
   type RespuestaPin,
 } from "@/lib/servidor/acceso-personal";
-import { opcionesDesbloqueo, verificarDesbloqueo } from "@/lib/servidor/passkeys";
+import {
+  opcionesDesbloqueo,
+  opcionesOlvido,
+  verificarDesbloqueo,
+  verificarOlvido,
+} from "@/lib/servidor/passkeys";
+import { BuscarNombre, describirGrupo } from "../_acceso/BuscarNombre";
 import { CampoPin } from "../_acceso/CampoPin";
+import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
 import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 
 type Modo = "passkey" | "pin" | "piso" | "sin_proteccion";
-
-const MINIMO_LETRAS = 3;
-/** Espera tras la última tecla antes de buscar: no una búsqueda por letra. */
-const ESPERA_BUSQUEDA_MS = 220;
-
-/** «Residente · R2 · Guardia A»: al elegir se sabe de quién se trata. */
-function describirGrupo(p: CoincidenciaPiso): string {
-  return [TIPOS_PERSONAL[p.grupo as TipoPersonal] ?? null, p.detalle].filter(Boolean).join(" · ");
-}
-
-function letrasDe(texto: string): number {
-  return texto.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").length;
-}
+type Olvido = null | "inicio" | "nuevo" | "listo";
 
 /**
  * Pantalla de desbloqueo: un toque y la huella; o el PIN de 6 (se envía solo al sexto número); o,
  * en la computadora del piso, escribir el nombre (desde 3 letras salen las coincidencias, nunca
  * la lista completa) y el PIN. Mientras dure la transición, el PIN de 4 de antes también sirve
  * en el piso y en el propio teléfono («Entrar con mi PIN de 4 números»).
+ *
+ * En el equipo de una persona del acceso nuevo (0803): «Usar mi PIN» de respaldo junto a la
+ * huella; tras 30 días sin entrar, solo el PIN; y «Olvidé mi PIN» con la huella o cara (0804).
  */
 export function Desbloquear({
-  modo,
+  modo: modoInicial,
   nombre,
   siguiente,
+  porPersona = false,
+  requierePin = false,
+  tienePasskey = false,
 }: {
   modo: Modo;
   nombre: string | null;
   siguiente: string;
+  porPersona?: boolean;
+  /** 30 días sin entrar en este equipo (0803): esta vez va el PIN. */
+  requierePin?: boolean;
+  /** La persona tiene huella o cara en este equipo (para «Olvidé mi PIN»). */
+  tienePasskey?: boolean;
 }) {
   const router = useRouter();
+  const [modo, setModo] = useState<Modo>(modoInicial);
+  const [olvido, setOlvido] = useState<Olvido>(null);
   const [error, setError] = useState<string | null>(null);
   const [pin, setPin] = useState("");
   const [persona, setPersona] = useState<CoincidenciaPiso | null>(null);
@@ -94,6 +104,15 @@ export function Desbloquear({
     });
   }
 
+  function confirmarOlvido() {
+    setError(null);
+    iniciar(async () => {
+      const e = await usarPasskey(opcionesOlvido, verificarOlvido);
+      if (e) setError(e);
+      else setOlvido("nuevo");
+    });
+  }
+
   const encabezado = (titulo: string, detalle: string) => (
     <div className="flex flex-col items-center gap-3 text-center">
       <IconoRecuadro
@@ -105,6 +124,88 @@ export function Desbloquear({
       <p className="text-subencabezado text-texto-secundario">{detalle}</p>
     </div>
   );
+
+  const errorVisible = error ? (
+    <Aviso tono="error" anunciar="urgente">
+      {error}
+    </Aviso>
+  ) : null;
+
+  // «Olvidé mi PIN» con la huella o cara de este teléfono (maqueta E1).
+  if (olvido === "inicio") {
+    return (
+      <div className="flex flex-col gap-6">
+        {encabezado("Olvidé mi PIN", "Confirma con tu huella o cara y crea uno nuevo.")}
+        {errorVisible}
+        <Boton tamano="grande" ancho="completo" cargando={ocupado} onClick={confirmarOlvido}>
+          Continuar con huella o cara
+        </Boton>
+        <Boton variante="plano" ancho="completo" onClick={() => setOlvido(null)}>
+          Atrás
+        </Boton>
+      </div>
+    );
+  }
+  if (olvido === "nuevo") {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-1.5 text-center">
+          <h1 className="text-titulo-1 text-texto">Crea tu PIN nuevo</h1>
+          <p className="text-subencabezado text-texto-secundario">
+            6 números. El anterior deja de servir.
+          </p>
+        </div>
+        <FlujoCrearPin
+          alGuardar={async (v) => {
+            const r = await olvideConPasskey(v);
+            if (!r.ok) return r.error;
+            setOlvido("listo");
+            return null;
+          }}
+        />
+      </div>
+    );
+  }
+  if (olvido === "listo") {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <IconoRecuadro icono="cheque" color="verde" className="size-14! rounded-[14px]!" />
+          <h1 className="text-titulo-1 text-texto">PIN cambiado</h1>
+          <p className="text-subencabezado text-texto-secundario">
+            Tu PIN nuevo ya sirve aquí y en la computadora del piso.
+          </p>
+        </div>
+        <Aviso tono="info">Avisamos a tu otro equipo que cambiaste tu PIN.</Aviso>
+        <Boton tamano="grande" ancho="completo" onClick={seguir}>
+          Listo
+        </Boton>
+      </div>
+    );
+  }
+
+  const olvidePin = porPersona ? (
+    tienePasskey && !requierePin ? (
+      <Boton
+        variante="plano"
+        ancho="completo"
+        onClick={() => {
+          setError(null);
+          setOlvido("inicio");
+        }}
+      >
+        Olvidé mi PIN
+      </Boton>
+    ) : (
+      <Boton
+        variante="plano"
+        ancho="completo"
+        onClick={() => router.push(`${RUTA_ENTRADA}?paso=olvide&otra=1`)}
+      >
+        Olvidé mi PIN
+      </Boton>
+    )
+  ) : null;
 
   if (modo === "sin_proteccion") {
     return (
@@ -124,33 +225,63 @@ export function Desbloquear({
           nombre ? `Hola, ${nombre}` : "Bloqueado",
           "Pasó un rato sin uso. Confirma que eres tú.",
         )}
-        {error ? (
-          <Aviso tono="error" anunciar="urgente">
-            {error}
-          </Aviso>
-        ) : null}
-        <Boton
-          tamano="grande"
-          ancho="completo"
-          icono="escudo"
-          cargando={ocupado}
-          onClick={conHuella}
-        >
-          Desbloquear
-        </Boton>
+        {errorVisible}
+        <div className="flex flex-col gap-2.5">
+          <Boton
+            tamano="grande"
+            ancho="completo"
+            icono="escudo"
+            cargando={ocupado}
+            onClick={conHuella}
+          >
+            {porPersona ? "Entrar con huella o cara" : "Desbloquear"}
+          </Boton>
+          {porPersona ? (
+            <Boton
+              variante="plano"
+              ancho="completo"
+              onClick={() => {
+                setError(null);
+                setModo("pin");
+              }}
+            >
+              Usar mi PIN
+            </Boton>
+          ) : null}
+          {porPersona ? (
+            <Boton
+              variante="plano"
+              ancho="completo"
+              onClick={() => router.push(`${RUTA_ENTRADA}?otra=1`)}
+            >
+              No soy yo
+            </Boton>
+          ) : null}
+        </div>
       </div>
     );
   }
 
   if (modo === "piso" && !persona) {
     return (
-      <BuscarNombre
-        alElegir={(p) => {
-          setError(null);
-          setPin("");
-          setPersona(p);
-        }}
-      />
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <IconoRecuadro icono="escudo" color="azul" className="size-14! rounded-[14px]!" />
+          <p className="text-pie font-semibold text-texto-secundario">Computadora del piso</p>
+          <h1 className="text-titulo-1 text-texto">¿Quién eres?</h1>
+          <p className="text-subencabezado text-texto-secundario">
+            Escribe tu nombre o apellido y pon tu PIN de 6 números.
+          </p>
+        </div>
+        <BuscarNombre
+          buscar={buscarEnPiso}
+          alElegir={(p) => {
+            setError(null);
+            setPin("");
+            setPersona(p);
+          }}
+        />
+      </div>
     );
   }
 
@@ -208,96 +339,31 @@ export function Desbloquear({
 
   return (
     <div className="flex flex-col gap-6">
-      {encabezado(
-        nombre ? `Hola, ${nombre}` : "Bloqueado",
-        "Pasó un rato sin uso. Pon tu PIN de 6 números.",
-      )}
+      {requierePin
+        ? encabezado(
+            "Pon tu PIN",
+            "Hace más de 30 días que no entras en este teléfono. Por seguridad, esta vez va el PIN; después vuelve la huella.",
+          )
+        : encabezado(
+            nombre ? `Hola, ${nombre}` : "Bloqueado",
+            "Pasó un rato sin uso. Pon tu PIN de 6 números.",
+          )}
       {campoPin}
-    </div>
-  );
-}
-
-/** Computadora del piso: «Escribe tu nombre» y, desde 3 letras, hasta 6 coincidencias. */
-function BuscarNombre({ alElegir }: { alElegir: (p: CoincidenciaPiso) => void }) {
-  const [texto, setTexto] = useState("");
-  const [personas, setPersonas] = useState<CoincidenciaPiso[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const turno = useRef(0);
-  const suficiente = letrasDe(texto) >= MINIMO_LETRAS;
-
-  useEffect(() => {
-    const mio = ++turno.current;
-    if (!suficiente) return;
-    const espera = window.setTimeout(() => {
-      void buscarEnPiso(texto).then((r) => {
-        // Solo la respuesta de lo último que se escribió.
-        if (mio !== turno.current) return;
-        if (r.ok) {
-          setPersonas(r.personas);
-          setError(null);
-        } else {
-          setPersonas(null);
-          setError(r.error);
-        }
-      });
-    }, ESPERA_BUSQUEDA_MS);
-    return () => window.clearTimeout(espera);
-  }, [texto, suficiente]);
-
-  const visibles = suficiente ? personas : null;
-  const pie = !suficiente
-    ? "Escribe al menos 3 letras de tu nombre o apellido."
-    : error
-      ? error
-      : visibles && visibles.length === 0
-        ? "Sin coincidencias. Revisa cómo lo escribiste."
-        : null;
-
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <IconoRecuadro icono="escudo" color="azul" className="size-14! rounded-[14px]!" />
-        <p className="text-pie font-semibold text-texto-secundario">Computadora del piso</p>
-        <h1 className="text-titulo-1 text-texto">¿Quién eres?</h1>
-        <p className="text-subencabezado text-texto-secundario">
-          Escribe tu nombre o apellido y pon tu PIN de 6 números.
-        </p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Campo
-          etiqueta="Escribe tu nombre"
-          type="search"
-          placeholder="Nombre o apellido"
-          autoComplete="off"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          enterKeyHint="search"
-          maxLength={60}
-          autoFocus
-          value={texto}
-          onChange={(e) => setTexto(e.currentTarget.value)}
-        />
-        {visibles && visibles.length > 0 ? (
-          <Lista aria-label="Coincidencias">
-            {visibles.map((p) => (
-              <FilaLista
-                key={p.ref}
-                inicio={<Avatar texto={iniciales(p.nombre)} semilla={p.ref} tamano="chico" />}
-                titulo={p.nombre}
-                detalle={describirGrupo(p)}
-                onClick={() => alElegir(p)}
-              />
-            ))}
-          </Lista>
+      <div className="flex flex-col gap-2.5">
+        {modoInicial === "passkey" && !requierePin ? (
+          <Boton
+            variante="plano"
+            ancho="completo"
+            onClick={() => {
+              setError(null);
+              setPin("");
+              setModo("passkey");
+            }}
+          >
+            Atrás
+          </Boton>
         ) : null}
-        <p
-          className="min-h-[1.25rem] px-1 text-pie text-texto-secundario"
-          role={error ? "alert" : "status"}
-          aria-live="polite"
-        >
-          {pie}
-        </p>
+        {olvidePin}
       </div>
     </div>
   );

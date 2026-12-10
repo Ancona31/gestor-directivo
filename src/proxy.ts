@@ -1,15 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   destinoDePortada,
+  destinoTrasCanje,
   esRutaJefatura,
   esRutaPersonal,
+  RUTA_BIENVENIDA,
   RUTA_DESBLOQUEAR,
+  RUTA_ENTRADA,
   RUTA_ENTRAR_JEFE,
   RUTA_PORTADA,
   RUTA_PROTEGER,
   RUTA_SIN_ACCESO,
   rutaDeAcceso,
 } from "@/lib/acceso/canje";
+import { COOKIE_HOSPITAL } from "@/lib/acceso/rutas-acceso";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { demostracionesDisponibles, esRutaDeDemostracion } from "@/lib/demostraciones";
 import { RUTA_PRIMER_ARRANQUE, RUTA_RECUPERAR_JEFE } from "@/lib/acceso/reglas-primer-arranque";
@@ -138,7 +142,13 @@ export async function proxy(request: NextRequest) {
       jefe || pasoCuenta
         ? null
         : await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
-    const destino = destinoDePortada({ jefe: Boolean(jefe), pasoCuenta, dispositivo });
+    const destino = destinoDePortada({
+      jefe: Boolean(jefe),
+      pasoCuenta,
+      dispositivo,
+      // Este equipo ya abrió la dirección de su hospital (/h/<código>): a su entrada.
+      hospitalRecordado: request.cookies.has(COOKIE_HOSPITAL),
+    });
     const fuera = redirigir(request, destino);
     const usable = jefe || cuenta || (dispositivo && dispositivo.estado !== "cerrada");
     return usable ? conSesion(fuera) : sinTocarSesion(fuera);
@@ -162,6 +172,19 @@ export async function proxy(request: NextRequest) {
     const fuera = redirigir(request, `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${aqui}`);
     // Una cuenta con contraseña (aún sin segundo factor) sí conserva su sesión renovada.
     return cuenta ? conSesion(fuera) : sinTocarSesion(fuera);
+  }
+
+  // La entrada del hospital en el teléfono de alguien que ya entró: a su pantalla (el bloqueo lo
+  // resuelve después /desbloquear), salvo «No soy yo» (?otra=1). Solo en la carga de la página:
+  // al entrar, la acción deja la sesión nueva y la pantalla sigue con «Listo».
+  if (
+    ruta === RUTA_ENTRADA &&
+    esDocumento(request) &&
+    request.nextUrl.searchParams.get("otra") !== "1"
+  ) {
+    const d = await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
+    if (d?.nombreFijo && !d.compartida && d.estado !== "cerrada")
+      return conSesion(redirigir(request, destinoTrasCanje(d.ambito, d.personaId)));
   }
 
   if (!esRutaPersonal(ruta)) {
@@ -214,8 +237,15 @@ export async function proxy(request: NextRequest) {
       redirigir(request, `${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`),
     );
   }
+  if (dispositivo.porPersona && !dispositivo.tienePin6) {
+    // Acceso nuevo (0803–0811) sin PIN de 6 todavía (primer ingreso con el código de su hoja, o
+    // su PIN se apagó): primero lo crea.
+    if (ruta === RUTA_BIENVENIDA) return listo(respuesta);
+    return conSesion(redirigir(request, RUTA_BIENVENIDA));
+  }
   if (
     dispositivo.nombreFijo &&
+    !dispositivo.porPersona &&
     !dispositivo.tienePasskey &&
     !dispositivo.tienePin &&
     ruta !== RUTA_PROTEGER

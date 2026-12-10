@@ -157,9 +157,9 @@ select pg_temp.dar_pin(pg_temp.u('c1'), '135792');
 select pg_temp.dar_pin(pg_temp.u('c4'), '135792');
 select pg_temp.dar_pin(pg_temp.u('c6'), '135792');
 -- Teléfonos: c1 (d1), c4 (d4), c6 (d6).
-select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c1'), 'pin', pg_temp.eq('c1'), 'Tel c1', null), pg_temp.u('d1'), true)).id;
-select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c4'), 'pin', pg_temp.eq('c4'), 'Tel c4', null), pg_temp.u('d4'), true)).id;
-select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c6'), 'pin', pg_temp.eq('c6'), 'Tel c6', null), pg_temp.u('d6'), true)).id;
+select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c1'), 'pin', pg_temp.eq('c1'), 'Tel c1', null), pg_temp.u('d1'), true, pg_temp.eq('c1'))).id;
+select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c4'), 'pin', pg_temp.eq('c4'), 'Tel c4', null), pg_temp.u('d4'), true, pg_temp.eq('c4'))).id;
+select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c6'), 'pin', pg_temp.eq('c6'), 'Tel c6', null), pg_temp.u('d6'), true, pg_temp.eq('c6'))).id;
 -- Computadora del piso de Cirugía A (d5).
 insert into privado.enlaces_acceso (servicio_id, unidad_id, ambito, token_hash, para_piso)
   values (pg_temp.u('b1'), pg_temp.u('a1'), 'personal', sha256(convert_to('token-piso-810', 'UTF8')), true);
@@ -316,14 +316,14 @@ begin
   -- Nombre + PIN: la colegiada de A en A; la de B no entra por A (misma respuesta que un PIN malo).
   r := app.entrar_con_pin('hgz-prueba-810-a', marta, pg_temp.ph(marta, '246810'), pg_temp.eq('m1'), 'Tel Marta', null);
   assert r.resultado = 'ok' and r.boleto is not null;
-  s := app.canjear_boleto(r.boleto, pg_temp.u('d2'), true);
+  s := app.canjear_boleto(r.boleto, pg_temp.u('d2'), true, pg_temp.eq('m1'));
   assert s.ambito = 'colegiada' and s.nombre_fijo and not s.compartida and s.servicio_id = pg_temp.u('b1'),
     'la sesión de la colegiada nace con su ámbito';
   r := app.entrar_con_pin('hgz-prueba-810-a', berta, pg_temp.ph(berta, '246810'), pg_temp.eq('m2'), 'Tel', null);
   assert r.resultado = 'incorrecto' and r.boleto is null, 'la vecina no entra por A';
   r := app.entrar_con_pin('hgz-prueba-810-b', berta, pg_temp.ph(berta, '246810'), pg_temp.eq('m2'), 'Tel Berta', null);
   assert r.resultado = 'ok';
-  s := app.canjear_boleto(r.boleto, pg_temp.u('d3'), true);
+  s := app.canjear_boleto(r.boleto, pg_temp.u('d3'), true, pg_temp.eq('m2'));
   assert s.ambito = 'colegiada' and s.servicio_id = pg_temp.u('b2');
   -- Passkey reconocible en un equipo nuevo.
   insert into privado.credenciales_webauthn (id, personal_id, llave_publica, contador)
@@ -334,14 +334,14 @@ begin
   assert r.resultado = 'no_valida';
   r := app.entrar_con_passkey('hgz-prueba-810-a', 'credencial-marta-810', 0, pg_temp.eq('m3'), 'Tablet Marta', null);
   assert r.resultado = 'ok';
-  assert (app.canjear_boleto(r.boleto, pg_temp.u('d7'), false)).ambito = 'colegiada';
+  assert (app.canjear_boleto(r.boleto, pg_temp.u('d7'), false, pg_temp.eq('m3'))).ambito = 'colegiada';
   -- Código de alta: la asistente entra con el suyo.
   r := app.revisar_codigo('hgz-prueba-810-a', pg_temp.h('KMNPQRTU'), pg_temp.eq('m4'));
   assert r.resultado = 'ok' and r.nombre = 'Ana Asistente' and r.tipo = 'alta';
   assert (app.revisar_codigo('hgz-prueba-810-b', pg_temp.h('KMNPQRTU'), pg_temp.eq('m4'))).resultado = 'no_valido';
   r := app.canjear_codigo('hgz-prueba-810-a', pg_temp.h('KMNPQRTU'), pg_temp.eq('m4'), 'Tel Ana', null);
   assert r.resultado = 'ok';
-  s := app.canjear_boleto(r.boleto, pg_temp.u('d8'), true);
+  s := app.canjear_boleto(r.boleto, pg_temp.u('d8'), true, pg_temp.eq('m4'));
   assert s.ambito = 'colegiada' and s.origen = 'codigo';
 end $$;
 -- Ninguna otra sesión con su nombre: ni la computadora del piso, ni un dispositivo compartido, ni

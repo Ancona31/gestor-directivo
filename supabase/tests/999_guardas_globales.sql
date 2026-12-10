@@ -1004,7 +1004,7 @@ begin
     ('app.buscar_personas(text, text, bytea)', '{service_role}'),
     -- Acceso, sesiones por persona y boletos (0803): entrada con nombre + PIN en equipo nuevo.
     ('app.entrar_con_pin(text, uuid, text, bytea, text, inet)', '{service_role}'),
-    ('app.canjear_boleto(text, uuid, boolean)', '{service_role}'),
+    ('app.canjear_boleto(text, uuid, boolean, bytea)', '{service_role}'),
     ('app.fn_recordar_este_equipo()', '{authenticated}'),
     -- Acceso, passkeys por persona y olvido con huella (0804).
     ('app.manejador_webauthn(uuid)', '{service_role}'),
@@ -1060,7 +1060,9 @@ begin
     ('app.fn_puede_instalar_cuenta(uuid)', '{authenticated}'),
     ('app.avisos_de_la_colegiada()', '{authenticated}'),
     ('app.fn_marcar_aviso_colegiada(uuid)', '{authenticated}'),
-    ('app.sesion_de_colegiada()', '{}');  -- disparador del ámbito de la colegiada
+    ('app.sesion_de_colegiada()', '{}'),  -- disparador del ámbito de la colegiada
+    -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
+    ('app.hospital_de_codigo(text)', '{service_role}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

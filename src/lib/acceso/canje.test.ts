@@ -162,6 +162,16 @@ describe("destinoDePortada (punto 36: la app instalada abre en la portada)", () 
       }),
     ).toBe("/entrar");
   });
+  it("sin sesión en un equipo que ya abrió la dirección de su hospital, a su entrada", () => {
+    expect(
+      destinoDePortada({
+        jefe: false,
+        pasoCuenta: null,
+        dispositivo: null,
+        hospitalRecordado: true,
+      }),
+    ).toBe("/entrada");
+  });
   it("el jefe a su tablero; con el segundo factor pendiente, a ese paso", () => {
     expect(destinoDePortada({ jefe: true, pasoCuenta: null, dispositivo: null })).toBe("/jefatura");
     expect(

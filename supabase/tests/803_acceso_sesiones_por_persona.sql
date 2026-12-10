@@ -5,7 +5,7 @@
 --   ('incorrecto') para PIN mal, sin PIN, PIN de 4, persona inexistente, de la vecina, jefe o
 --   código de hospital inválido; 'terminado' solo tras PIN correcto; pausa, apagado y tope del
 --   hospital (el de A no frena a B); límite de 20 intentos por equipo; formatos.
--- · canjear_boleto: un solo uso, 60 s, usuario anónimo; sesión de la persona (origen 'pin', sin
+-- · canjear_boleto: un solo uso, 60 s, usuario anónimo, solo en el equipo del boleto; sesión de la persona (origen 'pin', sin
 --   enlace, recordada); máximo 2 recordados (el tercero entra «solo esta vez»); el mismo
 --   navegador no gasta un lugar; evento y aviso de equipo nuevo.
 -- · fn_recordar_este_equipo: con lugar, true; sin lugar, false.
@@ -136,8 +136,8 @@ begin
   assert has_function_privilege('service_role', 'app.entrar_con_pin(text, uuid, text, bytea, text, inet)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.entrar_con_pin(text, uuid, text, bytea, text, inet)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.entrar_con_pin(text, uuid, text, bytea, text, inet)', 'EXECUTE');
-  assert has_function_privilege('service_role', 'app.canjear_boleto(text, uuid, boolean)', 'EXECUTE');
-  assert not has_function_privilege('authenticated', 'app.canjear_boleto(text, uuid, boolean)', 'EXECUTE');
+  assert has_function_privilege('service_role', 'app.canjear_boleto(text, uuid, boolean, bytea)', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.canjear_boleto(text, uuid, boolean, bytea)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_recordar_este_equipo()', 'EXECUTE');
   assert not has_function_privilege('service_role', 'app.emitir_boleto(uuid, text, bytea, text, inet, uuid)', 'EXECUTE');
   assert (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'privado.boletos_acceso'::regclass);
@@ -258,31 +258,37 @@ do $$
 declare
   s public.sesiones_dispositivo;
 begin
-  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true)', 'no-existe', pg_temp.u('d1'))) = '28000';
-  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true)', (select b from bol where n = 'c1-vencido'),
-                                 pg_temp.u('d1'))) = '28000', 'vencido';
-  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true)', (select b from bol where n = 'c1-1'),
-                                 pg_temp.u('f1'))) = '22023', 'usuario no anónimo';
+  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, %L)', 'no-existe', pg_temp.u('d1'),
+                                 pg_temp.eq('tel1'))) = '28000';
+  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, %L)', (select b from bol where n = 'c1-vencido'),
+                                 pg_temp.u('d1'), pg_temp.eq('tel9'))) = '28000', 'vencido';
+  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, %L)', (select b from bol where n = 'c1-1'),
+                                 pg_temp.u('f1'), pg_temp.eq('tel1'))) = '22023', 'usuario no anónimo';
+  -- El boleto solo se canjea en el equipo para el que se emitió (mismo 28000; no se gasta).
+  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, %L)', (select b from bol where n = 'c1-1'),
+                                 pg_temp.u('d1'), pg_temp.eq('tel2'))) = '28000', 'otro equipo';
+  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, null)', (select b from bol where n = 'c1-1'),
+                                 pg_temp.u('d1'))) = '28000', 'sin equipo';
 
-  s := app.canjear_boleto((select b from bol where n = 'c1-1'), pg_temp.u('d1'), true);
+  s := app.canjear_boleto((select b from bol where n = 'c1-1'), pg_temp.u('d1'), true, pg_temp.eq('tel1'));
   assert s.id = pg_temp.u('d1') and s.servicio_id = pg_temp.u('b1') and s.unidad_id = pg_temp.u('a1')
      and s.personal_declarado_id = pg_temp.u('c1') and s.nombre_fijo and not s.compartida
      and s.enlace_id is null and s.origen = 'pin' and s.recordado and s.equipo = pg_temp.eq('tel1')
      and s.navegador = 'Tel 1';
-  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true)', (select b from bol where n = 'c1-1'),
-                                 pg_temp.u('d2'))) = '28000', 'un solo uso';
-  s := app.canjear_boleto((select b from bol where n = 'c1-2'), pg_temp.u('d2'), true);
+  assert pg_temp.error_de(format('select app.canjear_boleto(%L, %L, true, %L)', (select b from bol where n = 'c1-1'),
+                                 pg_temp.u('d2'), pg_temp.eq('tel1'))) = '28000', 'un solo uso';
+  s := app.canjear_boleto((select b from bol where n = 'c1-2'), pg_temp.u('d2'), true, pg_temp.eq('tel2'));
   assert s.recordado, 'segundo recordado';
-  s := app.canjear_boleto((select b from bol where n = 'c1-3'), pg_temp.u('d3'), true);
+  s := app.canjear_boleto((select b from bol where n = 'c1-3'), pg_temp.u('d3'), true, pg_temp.eq('tel3'));
   assert not s.recordado, 'el tercero entra solo esta vez';
-  s := app.canjear_boleto((select b from bol where n = 'c1-4'), pg_temp.u('d4'), false);
+  s := app.canjear_boleto((select b from bol where n = 'c1-4'), pg_temp.u('d4'), false, pg_temp.eq('tel4'));
   assert not s.recordado, 'pidió solo esta vez';
   -- El mismo navegador (tel1) que vuelve a entrar: cierra su sesión anterior, no gasta lugar.
-  s := app.canjear_boleto((select b from bol where n = 'c1-mismo'), pg_temp.u('d5'), true);
+  s := app.canjear_boleto((select b from bol where n = 'c1-mismo'), pg_temp.u('d5'), true, pg_temp.eq('tel1'));
   assert s.recordado, 'reemplaza a la de ese mismo navegador';
   assert (pg_temp.s(pg_temp.u('d1'))).revocada_en is not null;
   -- Otra persona no se cuenta con c1.
-  s := app.canjear_boleto((select b from bol where n = 'c4'), pg_temp.u('d6'), true);
+  s := app.canjear_boleto((select b from bol where n = 'c4'), pg_temp.u('d6'), true, pg_temp.eq('c4'));
   assert s.recordado and s.personal_declarado_id = pg_temp.u('c4');
 end $$;
 reset role;
@@ -396,7 +402,8 @@ do $$
 declare
   s public.sesiones_dispositivo;
 begin
-  s := app.canjear_boleto(pg_temp.boleto('hgz-prueba-803-b', pg_temp.u('c8'), '135792', 'b'), pg_temp.u('90'), true);
+  s := app.canjear_boleto(pg_temp.boleto('hgz-prueba-803-b', pg_temp.u('c8'), '135792', 'b'), pg_temp.u('90'), true,
+                          pg_temp.eq('b'));
   assert s.unidad_id = pg_temp.u('a2') and s.servicio_id = pg_temp.u('b2') and s.personal_declarado_id = pg_temp.u('c8');
 end $$;
 reset role;
