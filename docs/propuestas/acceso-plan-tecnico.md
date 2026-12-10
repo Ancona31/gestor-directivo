@@ -423,3 +423,34 @@ p_estado) → boolean`, `app.envios_del_servicio(p_limite default 100)`,
 3600 el de alta y 600 el de PIN; sin `TELEGRAM_GATEWAY_TOKEN`, «no configurado»),
 `privilegiado/sello-codigo.ts` (el código cifrado para «No le llegó: ver el código») y las acciones
 de `src/lib/servidor/envio-codigos.ts` para la tanda de pantallas.
+
+### 9.2 Códigos por Telegram: pantallas (tanda `acceso-telegram-pantallas`, 10 dic)
+
+Maqueta `acceso-telegram.html`, secciones 1, 3, 4A, 5 y 6. Migración **0817** (siguiente libre:
+0818, reservada para Proveedores).
+
+**Pantallas (piezas comunes en `src/app/(personal)/_acceso/`).** `AgregarYEnviar.tsx` (un renglón
+por persona con nombre y teléfono, revisión al escribir con `src/lib/acceso/formulario-personas.ts`,
+«Pegar una lista de nombres», «Revisa antes de enviar», «Enviando códigos…» y el resultado con
+«Entregados» / «Faltan por entregar», reintento, sondeo corto de los pendientes e «Imprimir hoja
+(N)» solo de los que faltan), `Compartir.tsx` (`navigator.share` o «Copiar mensaje», y «¿Le
+enviaste su código a …?»), `MandarCodigo.tsx` (PIN nuevo con huella y alta, «Código enviado…»,
+«No le llegó: ver el código», «Anular este código», variante sin Telegram), `CambiarTelefono.tsx`
+y `PiezasEnvio.tsx`. Jefatura › Accesos y `/colegiada` solo ponen sus campos (grupo y «Termina el»;
+grupo y servicio de origen) y su acción. En las listas, donde iba «Código hasta el…», va cómo va la
+entrega («Entregado por Telegram · 10:42», «Falta entregar su código»). Sin
+`TELEGRAM_GATEWAY_TOKEN`, el botón es «Agregar» y todo queda en «Faltan por entregar».
+
+**Arreglos.** El sello lleva el servicio y la unidad de quien lo creó (`servicioId` nulo: el
+moderador de esa unidad) y solo lo abre la jefatura de ESE servicio o un moderador de ESA unidad,
+si aún administra a la persona. 0817: al quinto fallo, evento y avisos solo si se anuló un código
+vigente; las cuentas de fallos (`privado.codigo_fallos` y `codigo_persona:*`) caducan cada día UTC y
+la tarea diaria borra las viejas de su unidad; estado `codigo_anulado` («Código anulado: mándale
+otro») en `app.accesos_del_servicio()` y `app.personas_de_la_colegiada()` (misma firma), que es como
+se entera el moderador.
+
+**Pruebas.** El proveedor simulado (`TELEGRAM_GATEWAY_SIMULADO=1`, solo fuera de Vercel) responde por
+los dos últimos números del teléfono (…91 sin Telegram, …92 falla la primera vez, …93 sin saldo,
+…94 pendiente y luego entregado). `e2e/acceso-telegram.spec.ts` y las capturas
+`e2e/capturas-acceso-telegram.spec.ts` (con `CAPTURAS_ACCESO=1`) en
+`docs/especificacion/origen/capturas/acceso-telegram/`.
