@@ -1,5 +1,6 @@
 import { fechaMerida, paredMerida } from "@/lib/dominio/fechas";
 import { fechaCorta } from "@/lib/dominio/plantilla";
+import { etiquetaProveedor } from "./proveedor";
 
 /**
  * Jefatura › Accesos (docs/especificacion/acceso.md §3 y §7; maqueta J, K y F). Reglas puras de la
@@ -17,7 +18,8 @@ export type EstadoAcceso =
   | "termina_rotacion"
   | "baja";
 
-export type GrupoAcceso = "medico_base" | "residente" | "colegiada";
+/** Grupos de la lista de Jefatura › Accesos (los proveedores van en su propia lista, debajo). */
+export type GrupoAcceso = "medico_base" | "residente" | "colegiada" | "proveedor";
 
 export type TonoEstado = "verde" | "amarillo" | "naranja" | "rojo" | "azul" | "gris";
 
@@ -32,7 +34,7 @@ export interface PersonaAcceso {
   id: string;
   nombre: string;
   grupo: GrupoAcceso;
-  /** Grado del residente («R2») o servicio de origen de la colegiada. */
+  /** Grado del residente («R2»), servicio de origen de la colegiada o empresa del proveedor. */
   detalle: string | null;
   estado: EstadoAcceso;
   /** Su código vigente sin usar (el más reciente), si tiene. */
@@ -92,10 +94,11 @@ export function insigniasDe(
   return p.faltaFoto && p.estado !== "baja" ? [textoEstado(p, anio), foto] : [textoEstado(p, anio)];
 }
 
-/** «Médico de base», «Residente R2», «Colegiada · Anestesiología». */
+/** «Médico de base», «Residente R2», «Colegiada · Anestesiología», «Proveedor · Implantes». */
 export function textoGrupo(p: Pick<PersonaAcceso, "grupo" | "detalle">): string {
   if (p.grupo === "medico_base") return "Médico de base";
   if (p.grupo === "residente") return p.detalle ? `Residente ${p.detalle}` : "Residente";
+  if (p.grupo === "proveedor") return etiquetaProveedor(p.detalle);
   return p.detalle ? `Colegiada · ${p.detalle}` : "Colegiada";
 }
 
@@ -196,7 +199,8 @@ export type AccionAcceso =
   | "fecha_fin"
   | "cerrar_equipos"
   | "anular_codigo"
-  | "ver_equipos";
+  | "ver_equipos"
+  | "cambiar_datos";
 
 /**
  * Etiquetas del «⋯» (maqueta J y acceso-telegram.html, secciones 4 y 5), en su orden. La del
@@ -210,6 +214,7 @@ export const ETIQUETA_ACCION: Readonly<Record<AccionAcceso, string>> = {
   cerrar_equipos: "Cerrar sus equipos",
   anular_codigo: "Anular su código",
   ver_equipos: "Ver sus equipos",
+  cambiar_datos: "Cambiar datos",
 };
 
 /** «Teléfono: ···· 0134» (tapado en el menú; el completo solo en la ficha) o «Agregar teléfono». */
@@ -232,7 +237,8 @@ export function tipoDeCodigoPara(p: Pick<PersonaAcceso, "estado">): "alta" | "pi
  * Acciones del «⋯» por estado (maqueta J y acceso-telegram.html 5A: quien ya tiene PIN ve «Mandar
  * código para crear PIN nuevo» en lugar de «Mandar otro código de alta»), el teléfono, más «Anular
  * su código» si tiene uno vigente y «Ver sus equipos» si tiene alguno. «Quitar foto» y «Dar de baja»
- * las agrega la pantalla.
+ * las agrega la pantalla. El proveedor tiene el MISMO menú (todos entran igual), más «Cambiar datos»
+ * (nombre y empresa) después del teléfono (maqueta acceso-telegram.html, 9A).
  */
 export function accionesDe(
   p: Pick<PersonaAcceso, "estado" | "codigo" | "equipos" | "grupo">,
@@ -248,7 +254,8 @@ export function accionesDe(
   const extra: AccionAcceso[] = [];
   if (p.codigo) extra.push("anular_codigo");
   if (p.equipos > 0) extra.push("ver_equipos");
-  return [codigo, "telefono", ...resto, ...extra];
+  const datos: AccionAcceso[] = p.grupo === "proveedor" ? ["cambiar_datos"] : [];
+  return [codigo, "telefono", ...datos, ...resto, ...extra];
 }
 
 /** Sin acentos, minúsculas y un espacio entre palabras (app.nombre_normalizado, 0805). */
@@ -314,6 +321,8 @@ export const TEXTO_EVENTO: Readonly<Record<string, string>> = {
   dispositivo_cerrado_por_persona: "Cerró uno de sus equipos",
   enlace_migrado: "Dejó su enlace y entra con PIN",
   acceso_vencido: "Terminó su acceso",
+  proveedor_alta: "Se le dio acceso como proveedor",
+  proveedor_cambio: "Se cambiaron sus datos",
 };
 
 /** «iPhone · Safari», «Mac · Chrome»…: lo justo para reconocer el aparato. */

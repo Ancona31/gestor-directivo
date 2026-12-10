@@ -72,6 +72,19 @@ describe("«Enviados» (maqueta 1A y 1B)", () => {
     );
   });
 
+  it("«Entregar códigos a los N que faltan»: cuenta códigos nuevos y usa el teléfono tapado", () => {
+    expect(resumenEntregas(de("entregado", "no_configurado"), { nuevos: true }).titulo).toBe(
+      "2 códigos nuevos",
+    );
+    expect(resumenEntregas(de("no_configurado"), { nuevos: true }).titulo).toBe("1 código nuevo");
+    expect(
+      detalleDeEntrega(
+        { estado: "no_configurado", telefono: null, telefonoTapado: "···· 0134" },
+        "10:42",
+      ),
+    ).toBe("···· 0134");
+  });
+
   it("por qué se muestra el código (4A «Sin Telegram»)", () => {
     expect(porQueSeMuestra("fallo")).toBe("No se pudo entregar por Telegram.");
     expect(porQueSeMuestra("sin_telefono")).toBe("No tiene teléfono guardado.");

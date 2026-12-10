@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alerta, EstadoVacio, FilaLista, Lista, Menu, Pantalla } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { aparato } from "@/lib/acceso/accesos-jefatura";
+import { etiquetaProveedor } from "@/lib/acceso/proveedor";
 import { TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
 import { crearEnlacePiso, revocarDispositivo } from "../acciones";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
@@ -87,12 +88,20 @@ export function Dispositivos({ dispositivos }: { dispositivos: Dispositivo[] }) 
                   titulo={
                     d.compartida ? "Computadora del piso" : (d.persona ?? "Sin nombre elegido")
                   }
-                  detalle={[
-                    !d.compartida && d.personaTipo ? TIPOS_PERSONAL[d.personaTipo] : null,
-                    d.etiqueta ?? a.nombre,
-                    AMBITOS[d.ambito] ?? d.ambito,
-                    fechaHoraMerida(new Date(d.ultimoUso)),
-                  ]
+                  detalle={(d.ambito === "proveedor"
+                    ? // «Proveedor · empresa» (0820): el ámbito ya lo dice.
+                      [
+                        etiquetaProveedor(d.empresa),
+                        d.etiqueta ?? a.nombre,
+                        fechaHoraMerida(new Date(d.ultimoUso)),
+                      ]
+                    : [
+                        !d.compartida && d.personaTipo ? TIPOS_PERSONAL[d.personaTipo] : null,
+                        d.etiqueta ?? a.nombre,
+                        AMBITOS[d.ambito] ?? d.ambito,
+                        fechaHoraMerida(new Date(d.ultimoUso)),
+                      ]
+                  )
                     .filter(Boolean)
                     .join(" · ")}
                   accesorio={

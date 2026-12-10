@@ -18,11 +18,13 @@ import { iniciales } from "@/lib/dominio/plantilla";
 import { leerTelefono } from "@/lib/servidor/envio-codigos";
 import { CambiarTelefono } from "../../_acceso/CambiarTelefono";
 import { MandarCodigo } from "../../_acceso/MandarCodigo";
+import type { EmpresaProveedora } from "@/lib/acceso/proveedor";
 import { revocarDispositivo } from "../acciones";
+import { CambiarDatosProveedor } from "./CambiarDatosProveedor";
 import { fichaDeAcceso, type EquipoDePersona, type EventoDePersona } from "./acciones";
 import { TONO_INSIGNIA } from "./tonos";
 
-export type VistaFicha = "ficha" | "codigo" | "telefono";
+export type VistaFicha = "ficha" | "codigo" | "telefono" | "datos";
 
 /** Lo que la ficha pide a la pantalla (cerrar equipos, fecha de fin, foto, baja…). */
 export type PedidoFicha = AccionAcceso | "quitar_foto" | "baja";
@@ -31,13 +33,15 @@ export type PedidoFicha = AccionAcceso | "quitar_foto" | "baja";
  * Ficha de una persona en Jefatura › Accesos (maqueta F1 y acceso-telegram.html, secciones 4A y
  * 5A): su estado, «Mandar código para crear PIN nuevo» (o «Mandar otro código de alta» a quien aún
  * no crea su PIN), su teléfono (completo solo aquí), sus equipos y su registro. Los flujos de
- * código y de teléfono son las piezas comunes de _acceso/ (MandarCodigo y CambiarTelefono).
+ * código y de teléfono son las piezas comunes de _acceso/ (MandarCodigo y CambiarTelefono). Un
+ * proveedor tiene la MISMA ficha (sin foto), más «Cambiar datos» (nombre y empresa; maqueta 9A).
  */
 export function FichaAcceso({
   persona,
   foto,
   vistaInicial,
   telegram,
+  empresas = [],
   alCerrar,
   alPedir,
   alAviso,
@@ -47,6 +51,8 @@ export function FichaAcceso({
   foto: string | null;
   vistaInicial: VistaFicha;
   telegram: boolean;
+  /** Empresas que ya existen (para «Cambiar datos» de un proveedor). */
+  empresas?: readonly EmpresaProveedora[];
   alCerrar: () => void;
   alPedir: (pedido: PedidoFicha, persona: PersonaAcceso) => void;
   alAviso: (texto: string) => void;
@@ -69,6 +75,7 @@ export function FichaAcceso({
           foto={foto}
           vistaInicial={vistaInicial}
           telegram={telegram}
+          empresas={empresas}
           alCerrar={alCerrar}
           alPedir={alPedir}
           alAviso={alAviso}
@@ -84,6 +91,7 @@ function Contenido({
   foto,
   vistaInicial,
   telegram,
+  empresas,
   alCerrar,
   alPedir,
   alAviso,
@@ -93,6 +101,7 @@ function Contenido({
   foto: string | null;
   vistaInicial: VistaFicha;
   telegram: boolean;
+  empresas: readonly EmpresaProveedora[];
   alCerrar: () => void;
   alPedir: (pedido: PedidoFicha, persona: PersonaAcceso) => void;
   alAviso: (texto: string) => void;
@@ -165,6 +174,20 @@ function Contenido({
     );
   }
 
+  if (vista === "datos") {
+    return (
+      <CambiarDatosProveedor
+        persona={{ id: p.id, nombre: p.nombre }}
+        empresa={p.detalle ?? ""}
+        empresas={empresas}
+        alCancelar={volver}
+        alAviso={alAviso}
+        // Guardado, la ficha se cierra (el aviso va a la pantalla, como el teléfono).
+        alGuardado={alCerrar}
+      />
+    );
+  }
+
   const piso = p.grupo !== "colegiada" && p.estado !== "baja";
   return (
     <div className="flex flex-col gap-6 pb-4" data-vista-ficha="ficha">
@@ -219,6 +242,16 @@ function Contenido({
             chevron
             onClick={() => setVista("telefono")}
           />
+          {p.grupo === "proveedor" ? (
+            <FilaLista
+              icono="lapiz"
+              colorIcono="gris"
+              titulo="Cambiar datos"
+              detalle="Nombre y empresa"
+              chevron
+              onClick={() => setVista("datos")}
+            />
+          ) : null}
           {p.codigo ? (
             <FilaLista
               icono="reloj"

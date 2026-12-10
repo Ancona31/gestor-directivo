@@ -1103,6 +1103,8 @@ begin
     ('app.fn_cambiar_datos_proveedor(uuid, text, text, text)', '{authenticated}'),
     ('app.fn_baja_proveedor(uuid)', '{authenticated}'),
     ('app.proveedores_del_servicio()', '{authenticated}'),
+    -- 0820 · Acceso: nombre y empresa de los proveedores en Jefatura › Dispositivos.
+    ('app.nombres_de_proveedores_con_equipo()', '{authenticated}'),
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).

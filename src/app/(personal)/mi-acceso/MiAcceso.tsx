@@ -65,6 +65,11 @@ export interface PropsMiAcceso {
   volver?: { href: string; etiqueta: string };
   /** Muestra «Apariencia › Tema» (no el proveedor: no abre /tema). */
   conTema?: boolean;
+  /**
+   * La colegiada o un proveedor (no usan Piso): su PIN no es «también para la computadora del
+   * piso». Los mismos textos que la bienvenida (Bienvenida.tsx, `sinPiso`).
+   */
+  sinPiso?: boolean;
 }
 
 export function MiAcceso({
@@ -78,6 +83,7 @@ export function MiAcceso({
   maximoEquipos,
   volver = { href: "/hoy", etiqueta: "Resumen" },
   conTema = true,
+  sinPiso = false,
 }: PropsMiAcceso) {
   const router = useRouter();
   const [vista, setVista] = useState<Vista>({ v: "base" });
@@ -221,7 +227,9 @@ export function MiAcceso({
             titulo={vista.con === "primero" ? "Crea tu PIN" : "PIN nuevo"}
             texto={
               vista.con === "primero"
-                ? "6 números. Con él entras en un equipo nuevo y en la computadora del piso."
+                ? sinPiso
+                  ? "6 números. Con él entras en un equipo nuevo."
+                  : "6 números. Con él entras en un equipo nuevo y en la computadora del piso."
                 : "6 números. El anterior deja de servir."
             }
           />
@@ -297,7 +305,11 @@ export function MiAcceso({
 
           <Lista
             titulo="Entrar"
-            pie="Tu PIN son 6 números. Te sirve en un equipo nuevo y en la computadora del piso."
+            pie={
+              sinPiso
+                ? "Tu PIN son 6 números. Te sirve en un equipo nuevo."
+                : "Tu PIN son 6 números. Te sirve en un equipo nuevo y en la computadora del piso."
+            }
           >
             <FilaLista
               icono="llave"
