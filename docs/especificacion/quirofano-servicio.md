@@ -48,7 +48,9 @@ Formulario corto, lista de ajustes:
 
 - Paciente: NSS y **agregado** (obligatorios), nombre, edad.
 - Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9), con texto libre.
-- Material de osteosíntesis: sí/no y cuál. Sangre: paquetes y tipo.
+- Material de osteosíntesis: sí/no; si sí, se elige una **plantilla por cirugía** (p. ej. «DHS») que
+  trae sus renglones con clave del catálogo y cantidad, ajustables; o se arma a mano buscando en el
+  catálogo. Sangre: paquetes y tipo.
 - Incapacidad: sí/no; tipo (riesgo de trabajo · enfermedad general); fecha de inicio. **«Prolongada»
   la calcula la app**: más de 100 días desde el inicio, sea riesgo de trabajo o enfermedad general;
   el médico no la marca. En compacto se ve como una píldora **«RT»** o **«EG»**, cada una con su
@@ -115,7 +117,29 @@ Formulario corto, lista de ajustes:
   propuesta al ciclo de la colegiada de esa semana (los hospitalizados quedan programados directo).
 - Al terminar se ofrece el paquete de hojas (hoja quirúrgica, consentimiento, vale de material,
   hemoderivados) y la hoja del día en PDF.
+- **Mover una cirugía ya programada es instantáneo**: se arrastra a otro turno o día y queda ahí,
+  con su misma duración y sus mismos datos, sin abrir ninguna hoja (aviso breve con «Deshacer»). Si
+  ahí se encima con otra, no se deja soltar y dice «No alcanza el tiempo quirúrgico para esta
+  cirugía». La hoja de programar solo sale la primera vez (paciente sin fecha).
 - Mover y desprogramar: solo fechas futuras; el mismo día solo cambia sala, hora u orden.
+
+## 6 bis. Material de osteosíntesis
+
+- El material **se elige y se pide antes de programar**, no al programar: en Piso, al quedar listo
+  para programar (pendiente de material y su vale), y en consulta externa, en la solicitud del
+  médico. Programar es solo dar fecha.
+- Catálogo precargado con claves y **plantillas por cirugía** con sus claves y cantidades (depende de
+  los Exceles de contratos que entregará Ángel).
+- En la hoja de programar, en las tarjetas y en el detalle, el material aparece en una línea: nombre
+  de la plantilla (o «Material a medida») y su estado, **Solicitado** o **Confirmado**. El detalle
+  completo, renglón por renglón, se abre aparte.
+- Estados «sin pedir» y «no hay» no existen en la programación: una cirugía que requiere material
+  y no lo tiene al menos solicitado no se programa por el camino normal (por confirmar el alcance
+  del bloqueo).
+- Quién pasa de «Solicitado» a «Confirmado» (por confirmar): el jefe o su suplente, a mano, o el
+  compromiso cumplido de almacén en la colegiada.
+- La pantalla de Piso donde se pide el material es de la sesión de Piso: el cambio a plantillas y
+  catálogo se coordina con ella.
 
 ## 7. Pendiente de otras tandas
 

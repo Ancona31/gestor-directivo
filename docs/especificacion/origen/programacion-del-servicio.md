@@ -145,3 +145,33 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
   nocturno de 9 en adelante». Son editables; falta fijar el valor de fábrica.
 - [Ángel] Horario de fábrica confirmado (10-dic): «Vespertino de 2 a 8:30 y nocturno de 8:30 en
   adelante.» Cierra el «No se habló» anterior.
+
+## 10. Mover al instante y material (10 de diciembre)
+
+- [Ángel] Mover: «si yo quiero cambiar una cirugía a otro turno o moverla de día, debe de ser fácil…
+  a pesar de que ya está programado y yo hago el drag and drop, me abre el modal de mover la cirugía
+  gigante… esto debe de ser instantáneo. Si ya tiene la duración y toda la configuración, no es
+  necesario que me vuelva a mostrar el modal completo… el drag and drop ya directamente en la tabla
+  debe de ser automático. Solamente en dado caso que se encimen los tiempos, ahí sí no debe permitir
+  el drop y debe salir un anuncio de que no alcanza el tiempo quirúrgico para esta cirugía.»
+- [Ángel] Hoja de programar (primera vez): fecha, sala y hora de inicio se quedan «para que no haya
+  errores».
+- [Ángel] Material en la hoja: «la petición de material es mucho más extensa y además ya debe de
+  estar llena. Esto nada más para programar agregaría demasiados problemas al flujo… que sí aparezca
+  el material de osteosíntesis y… el estado… solamente vamos a cambiar esos estados por solicitado y
+  confirmado, porque si no está pedido o no hay, no tiene sentido programar la cirugía. En ese caso,
+  que se programe ya que esté esa disposición.»
+- [Ángel] Catálogo y plantillas: «vamos a precargar el catálogo del material con las claves. Y
+  crearemos también plantillas de los materiales por cirugías ya con las claves precargadas. Por
+  ejemplo, un DHS: el tornillo dinámico, el bloqueo del tornillo dinámico, la placa telescopada, los
+  tornillos corticales, únicamente para seleccionar la plantilla. Y aquí va a salir el nombre de la
+  plantilla, DHS, y solicitado o confirmado, para no tener que ver todo el material uno por uno en
+  la programación.»
+- [Ángel] Dónde se elige: «creo que la selección del material probablemente tenga que ser desde
+  piso, directamente ya listo para programar, o desde la consulta externa, para que aquí ya esté
+  todo disponible y nomás le asignemos la fecha, porque si no va a ser un problema con mucha
+  fricción.»
+- [Claude] Tras mover al instante sale un aviso breve con «Deshacer». Pasarse del turno al mover
+  sigue siendo solo aviso.
+- [No se habló] Si la falta de material solicitado bloquea el camino normal o solo se avisa; quién
+  marca «Confirmado».
