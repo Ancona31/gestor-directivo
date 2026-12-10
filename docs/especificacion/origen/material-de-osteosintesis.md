@@ -59,6 +59,28 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   conserva su clave y su precio; al médico le sale una sola en el buscador, la del sistema que está
   pidiendo. [Descartado] solo avisar; [Descartado] esconder las repetidas.
 
+## Forma del Excel que compartió Ángel (10 de diciembre)
+
+- [Ángel] «Aquí te comparto un contrato de prueba. Más o menos son así regularmente, pero pueden
+  variar dependiendo de las unidades, pero para que te des una idea de cómo vienen y de la
+  información que traen.»
+- El archivo **no se copió al repositorio ni se cita ningún dato suyo**; aquí solo queda su forma:
+  - Varias hojas: la tabla principal, una de presupuesto por hospital, una de sets e instrumental
+    (texto, no sirve al catálogo) y hojas ocultas de resumen.
+  - La tabla principal empieza varias filas abajo, tras títulos con celdas combinadas, y termina
+    con una fila de totales.
+  - Columnas: partida (una sola celda combinada para toda la tabla: «única»), renglón, **región
+    anatómica**, **sistema (por nombre largo, sin número)**, la clave **partida en tres columnas**
+    (grupo, genérico, específico), descripción oficial (muy larga, de cientos de letras), unidad,
+    cantidad, precio unitario, monto y monto con IVA.
+  - Algunas partes de la clave vienen como número y pierden los ceros de la izquierda.
+  - Unos doscientos renglones, unos cuarenta sistemas, unas quince regiones anatómicas.
+  - No trae el nombre del proveedor ni cantidades por clave; los mínimos y máximos vienen **por
+    hospital** (procedimientos y presupuesto, con y sin IVA), en otra hoja.
+- [Claude] Consecuencias: se agrega la región anatómica como agrupador de sistemas; la clave se
+  arma juntando las tres columnas y reponiendo ceros; el proveedor se elige al subir; los montos
+  mínimo y máximo se guardan por hospital; hacen falta nombres cortos para sistemas y claves.
+
 ## Propuesto por Claude en la primera respuesta (Ángel no lo ha objetado ni confirmado)
 
 - [Claude] Orden: contrato del año → proveedor → partida → sistemas → claves con precio.

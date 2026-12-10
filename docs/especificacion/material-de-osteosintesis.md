@@ -12,6 +12,7 @@ la maqueta `quirofano-material.html` (ver «Qué cambia en lo ya escrito»).
 | **Empresa proveedora** | La empresa que trae material. Las personas que entran con nombre y PIN (Acceso) pertenecen a una empresa. | Años |
 | **Contrato** | El del año: número, ejercicio, vigencia (desde–hasta), estado (en revisión · vigente · terminado). Un contrato puede repartirse entre varias empresas. | Un año o menos |
 | **Partida** | El paquete que gana una empresa dentro del contrato: número, nombre, **una sola empresa**, monto mínimo y máximo si vienen. | Lo que el contrato |
+| **Región anatómica** | Agrupador de sistemas tal como viene en el contrato (cadera, rodilla, grandes fragmentos…). Sirve para navegar y filtrar. | Años |
 | **Sistema** | El implante con todo lo que ocupa (DHS, grandes fragmentos, PFN…). Es del servicio y **sobrevive de un año a otro**; cada contrato dice en qué partida cae ese año (y por tanto qué empresa lo trae). | Años |
 | **Clave** | La clave con que cobra el proveedor (060.xxx.xxxx): nombre oficial, nombre corto y nombres en lenguaje ortopédico. Sobrevive de un año a otro. | Años |
 | **Renglón del contrato** | Una clave dentro de un sistema en un contrato: precio unitario sin IVA, cantidad mínima y máxima, presentación y marca si vienen, y la marca «no se requiere». Una misma clave puede estar en dos sistemas, con renglón propio en cada uno. | Lo que el contrato |
@@ -73,6 +74,24 @@ Solo jefe y suplente. Cuatro pasos:
 4. **Aplicar**: todo o nada. Antes muestra el resumen (cuántas claves, cuántos sistemas, monto) y la
    **lista de pedidos abiertos que cambian** (§5). Se puede deshacer: se descarta la versión nueva
    y vuelve la anterior.
+
+Lo que debe aguantar, visto en un Excel de contrato (su forma, no sus datos):
+
+- Varias hojas, algunas ocultas y otras que no son tabla (sets e instrumental): se propone la hoja
+  buena y las demás se ignoran.
+- Títulos y celdas combinadas arriba; fila de totales al final.
+- **Partida en una sola celda combinada** para toda la tabla (partida única): se arrastra a todos
+  los renglones. Con partida única, todo el contrato es de una empresa.
+- **Clave partida en tres columnas** (grupo, genérico, específico), a veces guardadas como número y
+  sin ceros a la izquierda: la app las junta como 060.GGG.EEEE reponiendo los ceros, y avisa de las
+  que no cuadren.
+- Sistema por nombre largo y sin número; región anatómica en su propia columna.
+- Descripción oficial muy larga: se guarda completa, pero para pedir hace falta un **nombre corto**
+  por clave y por sistema (ver §12).
+- El archivo no dice quién es el proveedor: se elige al subir, por partida.
+- Mínimos y máximos por hospital en otra hoja: se toma solo el renglón del hospital propio, o se
+  captura a mano. Se guarda el precio sin IVA y se muestra también con IVA.
+- Otros hospitales mandan otra forma; por eso el acomodo se confirma siempre y se recuerda.
 
 Fuera de la primera versión: PDF (poco fiable justo en claves y precios; se pide el Excel) y
 cualquier uso de inteligencia artificial sobre precios. También debe poder corregirse a mano un
@@ -161,5 +180,4 @@ Las etapas 1 a 4 no dependen de Quirófano; la 5 se coordina con ellos.
 
 1. Hueco de enero a marzo: qué proveedor atiende mientras no sale el contrato nuevo.
 2. Si los residentes pueden escribir observaciones.
-3. IVA (los contratos públicos traen precio sin IVA).
-4. Insumo: ver la forma de un Excel real (sin copiarlo al repositorio).
+3. Quién pone los nombres cortos de sistemas y claves («DHS», «tornillo cortical 4.5») y cuándo.
