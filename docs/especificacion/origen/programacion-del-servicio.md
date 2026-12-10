@@ -89,3 +89,22 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
   afiliación. Eso también es importante.»
 - [Claude] El agregado va también en el formulario corto de los otros servicios en la colegiada, en
   el acta y en el enlace público (el programa diario lo pide).
+
+## 7. Sobre los tres diseños (10 de diciembre)
+
+- [Ángel] «Parece que el diseño 2 es el adecuado» (compacto con detalle al tocar). [Descartado] el
+  diseño 1 (cargado de texto) y el 3 (calendario por horas con panel).
+- [Ángel] Arrastrar: «en el diseño 2… en la mano del drag no aparece nada que traigo yo»; en el 3 sí
+  se veía la tarjeta al agarrarla y soltarla. Debe verse igual en el 2.
+- [Ángel] Solo el servicio: «recuerda que es del servicio, no tienes por qué meter los demás
+  servicios ni las demás salas. Aquí solamente vemos la sala de ortopedia… por muy grande que sea el
+  servicio, no creo que tenga más de 2 salas… vamos a hacer la visión con una sala de ortopedia
+  donde se opere mañana, tarde y noche, con el objetivo de ampliar a 2 salas por servicio, pero no
+  tiene sentido que metas las cirugías de los demás servicios.»
+- [Ángel] Tarjetas: «está bien que la hayas recortado, pero tiene que venir el nombre y el
+  diagnóstico… Nombre, diagnóstico y cirugía que se va a realizar es lo que tiene que venir en cada
+  card.»
+- [Ángel] Duración: «la duración de la cirugía la ponemos nosotros cuando programamos directamente,
+  cuando se programa el evento. No es algo que ya viene por default.»
+- [No se habló] Dónde se ven en el tablero del servicio las cirugías propias que quedaron en una
+  sala colegiada.

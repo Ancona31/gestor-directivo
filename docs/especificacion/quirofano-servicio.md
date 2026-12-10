@@ -62,19 +62,22 @@ Formulario corto, lista de ajustes:
 
 ## 5. Tablero del servicio
 
-- **Poco texto a simple vista**: la tarjeta de cada cirugía y cada renglón de la cola muestran lo
-  mínimo (hora, paciente, colores e iconos); el resto se ve al tocar. Los colores y códigos de color
-  se conservan.
-- Arrastrar y soltar de la cola al tablero, con ratón y con el dedo.
+- **Diseño elegido: compacto con detalle al tocar.** La tarjeta de cada cirugía muestra hora,
+  **nombre del paciente, diagnóstico y cirugía a realizar**, más colores e iconos (cama, material,
+  sangre); todo lo demás se ve al tocar. El renglón de la cola: dos líneas como máximo.
+- Arrastrar y soltar de la cola al tablero, con ratón y con el dedo; la tarjeta que se lleva se ve
+  en la mano mientras se arrastra.
 - En pantallas pequeñas no hay vista de mes: solo Día y Semana.
 - Misma barra de calendario que el colegiado, con **Día | Semana | Mes**.
-  - **Día**: salas donde el servicio tiene tiempo (propias y colegiadas) por turno, con cada cirugía
-    en detalle.
-  - **Semana**: días en columnas, salas y turnos en filas, cirugías en compacto y lo libre.
-  - **Mes**: cada día con cuántas cirugías tiene (piso y externa) y cuánto tiempo queda libre en las
-    salas del servicio; festivos y días sin quirófano marcados; tocar un día lo abre.
-- Solo cirugías del servicio. En sala colegiada, las de otros servicios se ven como «Ocupado · CG»
-  sin detalle, para saber qué está libre; el detalle está en el modo colegiado, a un toque.
+  - **Día**: las salas del servicio por turno (matutino, vespertino, nocturno), con cada cirugía.
+  - **Semana**: días en columnas, salas del servicio y turnos en filas, y lo libre.
+  - **Mes**: cada día con cuántas cirugías tiene (piso y externa) y cuánto tiempo queda libre;
+    festivos y días sin quirófano marcados; tocar un día lo abre. Solo en pantallas grandes.
+- **Solo el servicio**: el tablero muestra únicamente las salas del servicio (lo normal es una, con
+  mañana, tarde y noche; crece a dos) y únicamente sus cirugías. No aparecen otras salas ni
+  cirugías de otros servicios; eso es del modo colegiado, a un toque.
+- Las cirugías del servicio que estén en una sala colegiada aparecen en un renglón aparte, «En sala
+  colegiada», solo las propias (por confirmar).
 - Cada cirugía: hora y duración, origen (piso con cama, o externa), paciente, operación, cirujano,
   material (sin pedir · solicitado · confirmado · no hay; en rojo si no está confirmado), sangre,
   estado («Programada», «Propuesta a la colegiada del jueves 10», «Cambió en la colegiada»).
@@ -85,6 +88,8 @@ Formulario corto, lista de ajustes:
 
 - Arrastrar un paciente de la cola al tablero, o «Programar» en su renglón: la app propone los
   primeros huecos (sala, día, hora) y se elige uno.
+- La **duración la pone quien programa**, al programar; no viene de fábrica ni se pide en la
+  solicitud. Hasta que se pone, el paciente no tiene tamaño en el tablero.
 - Hoja de programar (lista de ajustes): fecha, sala, hora y duración, cirujano (de fábrica el
   tratante; aviso si está ausente o no es su día), material, sangre, notas. Regla de oro: nada se
   encima en la sala.
