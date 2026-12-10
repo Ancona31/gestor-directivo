@@ -27,7 +27,6 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
-  type WheelEvent,
 } from "react";
 import { Avatar, Aviso, Boton, Icono } from "@/componentes/ui";
 import {
@@ -264,7 +263,13 @@ export function PasoFoto({
           >
             Usar esta foto
           </Boton>
-          <Boton variante="plano" ancho="completo" onClick={volver} disabled={guardando}>
+          {/* Directo a «mis fotos» (un toque menos); si la cierra sin elegir, sigue este encuadre. */}
+          <Boton
+            variante="plano"
+            ancho="completo"
+            onClick={() => galeria.current?.click()}
+            disabled={guardando}
+          >
             Elegir otra
           </Boton>
         </div>
@@ -385,6 +390,12 @@ interface Puntero {
   y: number;
 }
 
+/** Punto del evento respecto al centro de la caja (px de pantalla). */
+function centro(ev: { clientX: number; clientY: number }, el: HTMLElement): Puntero {
+  const r = el.getBoundingClientRect();
+  return { x: ev.clientX - r.left - r.width / 2, y: ev.clientY - r.top - r.height / 2 };
+}
+
 /**
  * Caja de 260 px con la foto debajo de un círculo de 220 px. Toda la geometría en
  * src/lib/acceso/recorte-circulo.ts; aquí solo el gesto: 1:1 con el dedo, elástico fuera del borde,
@@ -410,6 +421,7 @@ export function EncuadreCirculo({
     avisar.current = alCambiar;
   });
   const img = useRef<HTMLImageElement>(null);
+  const cajaRef = useRef<HTMLDivElement>(null);
   const [primero] = useState(() => limitarEncuadre(inicial, dims));
   const actual = useRef<Encuadre>(primero);
   const [zoom, setZoom] = useState(primero.zoom);
@@ -459,11 +471,6 @@ export function EncuadreCirculo({
     },
     [caja, dims],
   );
-
-  const centro = (ev: { clientX: number; clientY: number }, el: HTMLElement): Puntero => {
-    const r = el.getBoundingClientRect();
-    return { x: ev.clientX - r.left - r.width / 2, y: ev.clientY - r.top - r.height / 2 };
-  };
 
   function reiniciarGesto() {
     const lista = [...punteros.current.values()];
@@ -586,19 +593,21 @@ export function EncuadreCirculo({
     ];
   }
 
-  function alRueda(ev: WheelEvent<HTMLDivElement>) {
-    // Trackpad (pellizco = ctrl + rueda) o rueda del ratón: acerca hacia el puntero.
-    const factor = Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.002));
-    detener();
-    fijar(
-      acercarHacia(
-        actual.current,
-        actual.current.zoom * factor,
-        centro(ev, ev.currentTarget),
-        dims,
-      ),
-    );
-  }
+  // Trackpad (pellizco = ctrl + rueda) o rueda del ratón: acerca hacia el puntero. Escucha nativa
+  // y no pasiva: la de React es pasiva y no puede impedir que el navegador acerque o desplace la
+  // página entera mientras se encuadra.
+  useEffect(() => {
+    const el = cajaRef.current;
+    if (!el) return;
+    const alRueda = (ev: globalThis.WheelEvent) => {
+      ev.preventDefault();
+      const factor = Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.002));
+      detener();
+      fijar(acercarHacia(actual.current, actual.current.zoom * factor, centro(ev, el), dims));
+    };
+    el.addEventListener("wheel", alRueda, { passive: false });
+    return () => el.removeEventListener("wheel", alRueda);
+  }, [detener, fijar, dims]);
 
   function alTecla(ev: KeyboardEvent<HTMLDivElement>) {
     const paso = ev.shiftKey ? PASO_TECLA_GRANDE : PASO_TECLA;
@@ -627,6 +636,7 @@ export function EncuadreCirculo({
   return (
     <div className="flex flex-col items-center gap-3">
       <div
+        ref={cajaRef}
         role="group"
         tabIndex={0}
         aria-label="Arrastra para mover la foto"
@@ -636,7 +646,6 @@ export function EncuadreCirculo({
         onPointerMove={alMover}
         onPointerUp={alSoltar}
         onPointerCancel={alSoltar}
-        onWheel={alRueda}
         onKeyDown={alTecla}
         className="relative cursor-grab touch-none overflow-hidden rounded-[18px] bg-[#111] select-none outline-offset-2 active:cursor-grabbing"
         style={{ width: caja, height: caja }}
