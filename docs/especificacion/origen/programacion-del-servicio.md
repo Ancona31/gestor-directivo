@@ -175,3 +175,6 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
   sigue siendo solo aviso.
 - [No se habló] Si la falta de material solicitado bloquea el camino normal o solo se avisa; quién
   marca «Confirmado».
+- [Aceptada] (10-dic, «vamos con A1 y B1») Sin material al menos solicitado no se programa por el
+  camino normal («Detenidos · Falta pedir el material»); «Confirmado» lo marca el jefe o su suplente
+  y también el compromiso cumplido de almacén en la colegiada.

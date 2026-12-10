@@ -133,11 +133,11 @@ Formulario corto, lista de ajustes:
 - En la hoja de programar, en las tarjetas y en el detalle, el material aparece en una línea: nombre
   de la plantilla (o «Material a medida») y su estado, **Solicitado** o **Confirmado**. El detalle
   completo, renglón por renglón, se abre aparte.
-- Estados «sin pedir» y «no hay» no existen en la programación: una cirugía que requiere material
-  y no lo tiene al menos solicitado no se programa por el camino normal (por confirmar el alcance
-  del bloqueo).
-- Quién pasa de «Solicitado» a «Confirmado» (por confirmar): el jefe o su suplente, a mano, o el
-  compromiso cumplido de almacén en la colegiada.
+- Estados «sin pedir» y «no hay» no existen en la programación: una cirugía que requiere material y
+  no lo tiene al menos solicitado **no se programa por el camino normal**; el paciente aparece en
+  «Detenidos» con «Falta pedir el material» y acceso a pedirlo. La urgencia conserva su camino.
+- De «Solicitado» a «Confirmado»: lo marca el jefe o su suplente con un toque en el detalle, y se
+  marca solo cuando almacén cumple su compromiso en la colegiada.
 - La pantalla de Piso donde se pide el material es de la sesión de Piso: el cambio a plantillas y
   catálogo se coordina con ella.
 
