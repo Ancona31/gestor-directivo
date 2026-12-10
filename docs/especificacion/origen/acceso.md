@@ -136,3 +136,9 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
 **PIN de 6 definitivo y acceso estandarizado (10 dic 2026).** Ángel: «Todos los pines deben de quedar de 6… ya no quiero que lo vuelvan a regresar a 4. Dejen todo en 6.» Los códigos que se mandan, «trata de reducirlo lo más que se pueda» (quedan en 4, el mínimo que admite Telegram). «Todo tiene que quedar estandarizado. Todos los usuarios tienen que estar igual, no tienen por qué ser diferentes el acceso.» Regla para quien construya: un solo flujo de entrada, un solo largo de PIN (6) y un solo largo de código (4) para todos los grupos (médicos de base, residentes, colegiada, proveedores); no se proponen variantes por grupo sin preguntarle.
 
 **Decisiones del 10 dic 2026 (respuesta «1A, y apruebo la sección 9»):** el PIN anterior de 4 de quien aún entra con su enlace viejo se queda como está (sirve 30 días en su teléfono de siempre, mientras crea el de 6). Ángel **aprobó la sección 9 de la maqueta** `maquetas/acceso-telegram.html`: proveedores en lista propia debajo del personal en Jefatura › Accesos (no cuentan en «N de M ya crearon su PIN»), «Agregar proveedores» con la empresa arriba y el mismo formulario por persona, y el menú «⋯» con «Cambiar datos» (nombre y empresa).
+
+## PIN del jefe (10 dic 2026, tarde)
+
+- **Dicho por Ángel:** «Mi pin de jefe se queda en 4, así, o sea, con opción de cambiar a 6 si después yo lo cambio.»
+- **Queda:** el PIN de la cuenta del jefe (Jefatura › Mi PIN) sigue siendo de 4 y nadie lo obliga a cambiarlo. Al cambiarlo, puede elegir uno de 4 o de 6.
+- **Dicho por Ángel sobre Telegram (tercera vez):** los códigos se mandan solos por la API de Telegram; **no hay bot** en esto. No volver a proponer un bot para los códigos.
