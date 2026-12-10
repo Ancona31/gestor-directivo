@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import {
+  accionesDe,
+  cuandoFue,
+  cuantasNuevas,
+  insigniasDe,
+  lineasDeNombres,
+  nombreNormalizado,
+  nombreTres,
+  resumenPrevia,
+  textoEstado,
+  textoGrupo,
+  textoUltimoIngreso,
+} from "./accesos-jefatura";
+
+// 10 dic 2026, 10:42 en Mérida (UTC−6).
+const AHORA = new Date("2026-12-10T16:42:00Z");
+
+describe("estado y grupo", () => {
+  it("textos de la maqueta", () => {
+    expect(textoEstado({ estado: "activo", fin: null }).texto).toBe("Activo");
+    expect(textoEstado({ estado: "falta_pin", fin: null }).texto).toBe("Falta crear PIN");
+    expect(textoEstado({ estado: "codigo_vencido", fin: null }).texto).toBe("Código vencido");
+    expect(textoEstado({ estado: "pin_apagado", fin: null })).toEqual({
+      texto: "PIN apagado",
+      tono: "rojo",
+    });
+    expect(textoEstado({ estado: "termina_rotacion", fin: "2027-01-31" }, 2027).texto).toBe(
+      "Termina rotación el 31 ene",
+    );
+  });
+
+  it("un activo sin foto solo dice «Falta su foto»; con otro estado, las dos", () => {
+    expect(insigniasDe({ estado: "activo", fin: null, faltaFoto: true })).toEqual([
+      { texto: "Falta su foto", tono: "amarillo" },
+    ]);
+    expect(
+      insigniasDe({ estado: "falta_pin", fin: null, faltaFoto: true }).map((i) => i.texto),
+    ).toEqual(["Falta crear PIN", "Falta su foto"]);
+  });
+
+  it("grupo", () => {
+    expect(textoGrupo({ grupo: "medico_base", detalle: null })).toBe("Médico de base");
+    expect(textoGrupo({ grupo: "residente", detalle: "R2" })).toBe("Residente R2");
+    expect(textoGrupo({ grupo: "colegiada", detalle: "Ortopedia" })).toBe("Colegiada · Ortopedia");
+  });
+});
+
+describe("último ingreso", () => {
+  it("hoy, ayer, hace días y fecha", () => {
+    expect(cuandoFue("2026-12-10T14:05:00Z", AHORA)).toBe("Hoy 08:05");
+    expect(cuandoFue("2026-12-09T23:00:00Z", AHORA)).toBe("Ayer");
+    expect(cuandoFue("2026-12-07T15:00:00Z", AHORA)).toBe("Hace 3 días");
+    expect(cuandoFue("2026-11-20T15:00:00Z", AHORA)).toBe("20 nov");
+  });
+
+  it("sin ingreso: el código de la hoja vigente o una raya", () => {
+    expect(
+      textoUltimoIngreso(
+        {
+          ultimoIngreso: null,
+          estado: "falta_pin",
+          codigo: { tipo: "alta", venceEn: "2026-12-17T05:00:00Z" },
+        },
+        AHORA,
+      ),
+    ).toBe("Código hasta el 16 dic");
+    expect(textoUltimoIngreso({ ultimoIngreso: null, estado: "falta_pin", codigo: null }, AHORA)).toBe(
+      "—",
+    );
+  });
+});
+
+describe("acciones del «⋯»", () => {
+  it("por estado, como la maqueta", () => {
+    const base = { codigo: null, equipos: 0, grupo: "residente" as const };
+    expect(accionesDe({ ...base, estado: "falta_pin" })).toEqual(["reimprimir"]);
+    expect(accionesDe({ ...base, estado: "codigo_vencido" })).toEqual(["codigo_nuevo"]);
+    expect(accionesDe({ ...base, estado: "pin_apagado" })).toEqual(["codigo_pin"]);
+    expect(accionesDe({ ...base, estado: "activo", equipos: 2 })).toEqual([
+      "codigo_pin",
+      "cerrar_equipos",
+      "ver_equipos",
+    ]);
+    expect(
+      accionesDe({
+        ...base,
+        estado: "termina_rotacion",
+        codigo: { tipo: "pin", venceEn: "2026-12-10T17:00:00Z" },
+      }),
+    ).toEqual(["codigo_pin", "fecha_fin", "cerrar_equipos", "anular_codigo"]);
+  });
+
+  it("la colegiada solo se lista", () => {
+    expect(accionesDe({ estado: "activo", codigo: null, equipos: 1, grupo: "colegiada" })).toEqual(
+      [],
+    );
+  });
+});
+
+describe("Agregar personas", () => {
+  it("renglones limpios, sin vacíos ni repetidos (sin acentos ni mayúsculas)", () => {
+    expect(
+      lineasDeNombres("Dra. Wendy  Recién Llegada\n\n  dra. wendy recien llegada\r\nDr.\tAlan Nuevo\n"),
+    ).toEqual(["Dra. Wendy Recién Llegada", "Dr. Alan Nuevo"]);
+  });
+
+  it("cuenta las nuevas frente a la lista que ya está", () => {
+    expect(cuantasNuevas(["Dra. Laura Boceto Paz", "Dr. Alan", "Al"], ["DRA. LAURA BOCETO PAZ"])).toBe(
+      1,
+    );
+    expect(nombreNormalizado("  Óscar   ENSAYO ")).toBe("oscar ensayo");
+  });
+
+  it("resumen de la vista previa", () => {
+    expect(resumenPrevia(5, "16 dic")).toBe(
+      "Se agregarán 5 personas. Cada una recibe un código de un solo uso, válido hasta el 16 dic.",
+    );
+    expect(resumenPrevia(1, "16 dic")).toMatch(/^Se agregarán 1 persona\./);
+    expect(resumenPrevia(0, "16 dic")).toBe("No hay nadie nuevo que agregar.");
+  });
+
+  it("nombre corto de tres palabras", () => {
+    expect(nombreTres("Dr. Kevin Borrador Lima")).toBe("Dr. Kevin Borrador");
+  });
+});
