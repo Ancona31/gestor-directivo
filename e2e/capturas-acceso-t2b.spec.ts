@@ -1,4 +1,3 @@
-import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
@@ -18,6 +17,7 @@ import {
   psql,
   sembrarPersonas,
 } from "./apoyo/supabase";
+import { guardarCaptura } from "./apoyo/captura";
 
 /**
  * Capturas de la tanda 2b de Acceso para compararlas con la maqueta
@@ -72,9 +72,8 @@ async function equipo(navegador: Browser, tamano: keyof typeof TAMANOS) {
 }
 
 async function foto(page: Page, tamano: string, nombre: string) {
-  mkdirSync(RAIZ, { recursive: true });
   await page.waitForTimeout(600);
-  await page.screenshot({ path: `${RAIZ}/${tamano}-${nombre}.png`, fullPage: true });
+  await guardarCaptura(page, `${RAIZ}/${tamano}-${nombre}`);
 }
 
 for (const tamano of ["telefono", "escritorio"] as const) {

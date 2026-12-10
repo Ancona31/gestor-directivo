@@ -1,4 +1,3 @@
-import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { crearCodigo, sembrarHospital } from "./apoyo/entrada";
@@ -15,6 +14,7 @@ import {
   sembrarPersonas,
   type Jefatura,
 } from "./apoyo/supabase";
+import { guardarCaptura } from "./apoyo/captura";
 
 /**
  * Capturas de Jefatura › Accesos (tanda 3 I y M de Acceso) para compararlas con la maqueta
@@ -136,9 +136,8 @@ async function equipo(navegador: Browser, tamano: keyof typeof TAMANOS, tema: "l
 }
 
 async function foto(page: Page, nombre: string, completa = true) {
-  mkdirSync(RAIZ, { recursive: true });
   await page.waitForTimeout(700);
-  await page.screenshot({ path: `${RAIZ}/${nombre}.png`, fullPage: completa });
+  await guardarCaptura(page, `${RAIZ}/${nombre}`, { completa });
 }
 
 for (const tamano of ["telefono", "escritorio"] as const) {
