@@ -28,9 +28,16 @@ export async function fueraSinSesion(cliente: ClienteSupabase): Promise<never> {
  * Repite la comprobación del proxy (que es optimista); sin sesión, fuera. Si la página no es
  * para el ámbito de la sesión (`conNombre`: personal/quirófano o kiosko/pantalla), manda al
  * dispositivo a la suya. El jefe que entró con su cuenta no tiene sesión de dispositivo: va a
- * sus pantallas.
+ * sus pantallas. `tambien`: otros ámbitos que la página admite (Mi acceso, el del proveedor de
+ * material, 0819).
  */
-export async function exigirSesion({ conNombre }: { conNombre: boolean }) {
+export async function exigirSesion({
+  conNombre,
+  tambien = [],
+}: {
+  conNombre: boolean;
+  tambien?: readonly string[];
+}) {
   // Solo en la petición real: nunca en un prerender del App Shell para prefetch (la sesión
   // puede revocarse en cualquier momento y supabase-js lee la hora para validar el token).
   await connection();
@@ -40,7 +47,7 @@ export async function exigirSesion({ conNombre }: { conNombre: boolean }) {
     if (await jefeVigente(cliente).catch(() => null)) redirect(RUTA_JEFATURA);
     return fueraSinSesion(cliente);
   }
-  if (ambitoConNombre(sesion.ambito) !== conNombre) {
+  if (ambitoConNombre(sesion.ambito) !== conNombre && !tambien.includes(sesion.ambito)) {
     redirect(destinoTrasCanje(sesion.ambito, sesion.personal_declarado_id));
   }
   return { cliente, sesion };

@@ -209,6 +209,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
   ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),
   ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
+  -- 0819 · Acceso: grupo «Proveedores».
+  ('public.proveedores_miembros', 'conservar', 'proveedores de material de cada servicio, su empresa y su referencia de Quirófano (0819)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),

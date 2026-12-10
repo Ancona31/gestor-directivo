@@ -37,7 +37,7 @@ export function Bienvenida({
   tienePasskey,
   foto,
   enlacesHasta,
-  colegiada = false,
+  sinPiso = false,
 }: {
   modo: ModoBienvenida;
   nombre: string;
@@ -50,10 +50,13 @@ export function Bienvenida({
   foto: { obligatoria: boolean } | null;
   /** Transición: el día en que se apagan los enlaces (AAAA-MM-DD). */
   enlacesHasta?: string | null;
-  /** De la colegiada: no usa Piso, así que su PIN no es «también para la computadora del piso». */
-  colegiada?: boolean;
+  /**
+   * De la colegiada o un proveedor de material (0819): no usa Piso, así que su PIN no es «también
+   * para la computadora del piso».
+   */
+  sinPiso?: boolean;
 }) {
-  const paraQueSirve = colegiada
+  const paraQueSirve = sinPiso
     ? "6 números. Con él entras en un equipo nuevo."
     : "6 números. Con él entras en un equipo nuevo y en la computadora del piso.";
   const [paso, setPaso] = useState<Paso>(

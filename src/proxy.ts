@@ -9,6 +9,7 @@ import {
   RUTA_DESBLOQUEAR,
   RUTA_ENTRADA,
   RUTA_ENTRAR_JEFE,
+  RUTA_JEFATURA,
   RUTA_PORTADA,
   RUTA_PROTEGER,
   RUTA_SIN_ACCESO,
@@ -16,6 +17,7 @@ import {
 } from "@/lib/acceso/canje";
 import { COOKIE_HOSPITAL, esRutaSinRastro } from "@/lib/acceso/rutas-acceso";
 import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
+import { destinoDelProveedor, esRutaProveedor } from "@/lib/acceso/proveedor";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { demostracionesDisponibles, esRutaDeDemostracion } from "@/lib/demostraciones";
 import { RUTA_PRIMER_ARRANQUE, RUTA_RECUPERAR_JEFE } from "@/lib/acceso/reglas-primer-arranque";
@@ -228,6 +230,33 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     if (esAccion) return conSesion(respuesta);
     const destino = destinoDeLaColegiada(ruta, dispositivo);
     return destino ? conSesion(redirigir(request, destino)) : listo(respuesta);
+  }
+  // ── Proveedor de material (0819; plan técnico de Acceso §9.2): bloque aislado ──────────────────
+  // Una sesión de proveedor (ámbito 'proveedor') solo abre /proveedor, /mi-acceso, /bienvenida (su
+  // PIN) y /desbloquear: toda otra pantalla del personal (Piso, la colegiada) la manda a
+  // /proveedor. Y nadie más abre /proveedor: cada quien va a su pantalla. La base es la barrera
+  // real: para él app.servicio_id() es nulo y no lee nada de Piso ni de la colegiada.
+  if (dispositivo?.ambito === "proveedor" && dispositivo.estado !== "cerrada") {
+    if (esAccion) return conSesion(respuesta);
+    const destino = destinoDelProveedor(ruta, dispositivo);
+    return destino ? conSesion(redirigir(request, destino)) : listo(respuesta);
+  }
+  if (esRutaProveedor(ruta) && !esAccion) {
+    if (dispositivo && dispositivo.estado !== "cerrada")
+      return conSesion(
+        redirigir(request, destinoTrasCanje(dispositivo.ambito, dispositivo.personaId)),
+      );
+    if (await jefeVigente(cliente).catch(() => null))
+      return conSesion(redirigir(request, RUTA_JEFATURA));
+    const cuenta = await estadoCuenta(cliente).catch(() => null);
+    if (cuenta) {
+      const suya = cuenta.grupo === "moderador" ? RUTA_COLEGIADA : RUTA_JEFATURA;
+      const paso = pasoDeCuenta(cuenta);
+      return conSesion(
+        redirigir(request, paso ? `${paso}?siguiente=${encodeURIComponent(suya)}` : suya),
+      );
+    }
+    return sinTocarSesion(redirigir(request, RUTA_SIN_ACCESO));
   }
   if (!dispositivo && !esAccion && esRutaColegiada(ruta)) {
     const jefe = await jefeVigente(cliente).catch(() => null);

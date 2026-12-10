@@ -423,3 +423,87 @@ p_estado) → boolean`, `app.envios_del_servicio(p_limite default 100)`,
 3600 el de alta y 600 el de PIN; sin `TELEGRAM_GATEWAY_TOKEN`, «no configurado»),
 `privilegiado/sello-codigo.ts` (el código cifrado para «No le llegó: ver el código») y las acciones
 de `src/lib/servidor/envio-codigos.ts` para la tanda de pantallas.
+
+### 9.2 Proveedores (tanda `acceso-proveedores`, base; 10 dic)
+
+Origen: `docs/especificacion/origen/acceso.md` «Grupo «Proveedores» (10 dic 2026)» y la nota de
+coordinación con Quirófano. Migraciones **0818** (valores de enum: `tipo_personal.proveedor` y
+`ambito_acceso.proveedor`; van solos porque Postgres no deja usar un valor nuevo en la misma
+transacción) y **0819** (todo lo demás). Las pantallas de Jefatura › Accesos para proveedores son de
+la tanda siguiente; las acciones de servidor ya están.
+
+**Modelo.** El proveedor de material es una fila de `public.personal` de tipo `proveedor` en el
+servicio que lo da de alta, con su fila en `public.proveedores_miembros (personal_id, unidad_id,
+servicio_id, tipo, empresa_nombre, referencia_externa uuid, creado_por, …)` (llave compuesta a
+`personal (id, servicio_id, tipo)` y a `servicios (id, unidad_id)`; RLS forzada; la lee directo solo
+la jefatura de su servicio; «conservar» en el vaciado). `referencia_externa` es la `referencia` de
+Quirófano: el id de su tabla de proveedores, o sea **la empresa**, así que NO es única (varias
+personas de la misma empresa la comparten); es opcional. Lo dan de alta, le cambian datos y lo dan
+de baja **solo el jefe titular o el suplente** del servicio de la sesión (ni el moderador ni un
+médico de base). Sin foto de perfil y sin computadora del piso.
+
+**Blindaje (como la colegiada).** Toda sesión de un proveedor nace con ámbito `proveedor`
+(disparador `app.sesion_de_proveedor`; rechaza la computadora del piso, un compartido, un enlace y
+el ámbito `proveedor` sin proveedor). Para esa sesión `app.servicio_id()`, `app.unidad_id()` y
+`app.personal_declarado()` son nulos: lee cero filas de Piso y de la colegiada (prueba 818, tabla por
+tabla). Piso no lo ve (Plantilla, `accesos_del_servicio`, «ya estaba», búsqueda del piso) ni la
+colegiada (`personas_de_la_colegiada`).
+
+**Contrato para Quirófano.**
+- `app.contexto_acceso() → (personal_id uuid, nombre text, unidad_id uuid, grupo text, servicio_id
+  uuid, servicio_anfitrion_id uuid, servicio_origen_nombre text, via text, es_moderador boolean,
+  referencia uuid, empresa text)`. **Cambio de forma:** `referencia` y `empresa` se agregan al final
+  (las demás columnas siguen igual y en el mismo orden). Para un proveedor: `grupo = 'proveedor'`,
+  `servicio_id` **nulo** (no tiene Piso), `servicio_anfitrion_id` y `servicio_origen_nombre` nulos,
+  `via = 'sesion'`, `es_moderador = false`, `referencia` = la uuid que se le dio en el alta (o nula),
+  `empresa` = el nombre de su empresa. La colegiada también trae su `referencia` (empresa nula); los
+  demás, las dos nulas.
+- `app.unidad_de_acceso() → uuid`: la unidad del proveedor (sin cambio).
+- `app.servicio_proveedor() → uuid` (nueva, análoga a `app.servicio_colegiada()`): para el proveedor,
+  el servicio que lo dio de alta; para el jefe o el suplente (cuenta), el suyo (el que administra a
+  sus proveedores); nulo para todos los demás. Con ella filtra Quirófano las solicitudes de material
+  en sus políticas.
+- La referencia se **pasa** en el alta (`"referencia"` de cada elemento de
+  `app.fn_alta_proveedores_en_bloque`, o la acción `agregarProveedores`) y se cambia con
+  `app.fn_cambiar_datos_proveedor`; se **lee** en `app.contexto_acceso().referencia` (en la app,
+  `contexto.referencia` de `src/lib/datos/acceso.ts`) y, para la jefatura, en
+  `app.proveedores_del_servicio().referencia`.
+- App: grupo `proveedor` en `GRUPOS_ACCESO`; `exigirGrupo(["proveedor"])`; `pantallaDelGrupo` lo
+  manda a `RUTA_PROVEEDOR = "/proveedor"` (`src/lib/acceso/proveedor.ts`). El proxy deja a una sesión
+  de proveedor solo en `/proveedor`, `/mi-acceso`, `/bienvenida` y `/desbloquear` (cualquier otra
+  pantalla del personal lo regresa a `/proveedor`) y saca de `/proveedor` a todos los demás (cada
+  quien a su pantalla; sin sesión, `/sin-acceso`).
+- **Hueco reservado:** `src/app/(personal)/proveedor/VistaProveedor.tsx` tiene
+  `<section data-reservado-quirofano aria-label="Solicitudes de material">` con un texto discreto
+  («Aquí verás las solicitudes de material.»). Quirófano reemplaza su contenido; el saludo, la
+  empresa, los avisos y la fila «Mi acceso» son de Acceso.
+
+**Funciones de la jefatura (jefe titular o suplente; el servicio sale de la sesión).**
+- `app.fn_alta_proveedores_en_bloque(p_personas jsonb) → table (orden integer, personal_id uuid,
+  nombre text, ya_estaba boolean, vence_en timestamptz)`; cada elemento `{nombre (3–200),
+  empresa_nombre (1–120), huella (64 hex, la del código de alta que genera el servidor), telefono?
+  (10 números, como 0816), referencia? (uuid)}`, de 1 a 200. `ya_estaba`: ya hay un proveedor activo
+  del servicio con ese nombre (sin acentos ni mayúsculas): sin código nuevo ni cambio de datos. Todo
+  o nada; errores 22023 por persona («Persona 2: el teléfono lleva 10 números»).
+- `app.fn_cambiar_datos_proveedor(p_persona uuid, p_nombre text, p_empresa_nombre text, p_referencia
+  text) → void`: nulo = no cambia; `p_referencia = ''` la quita.
+- `app.fn_baja_proveedor(p_persona uuid) → void`: cierra sus equipos, apaga sus huellas o caras y
+  anula sus códigos; idempotente.
+- `app.proveedores_del_servicio() → table (personal_id, nombre, empresa_nombre, referencia uuid,
+  activo, estado, tiene_pin, codigo_tipo, codigo_vence_en, ultimo_ingreso, equipos,
+  codigo_vencio_en, tiene_telefono, telefono_tapado, envio_canal, envio_estado, envio_en)`; `estado`:
+  `baja` | `pin_apagado` | `codigo_vencido` | `falta_pin` | `activo`.
+- Con las funciones de siempre (porque `app.persona_para_codigo` ahora incluye a los proveedores del
+  servicio): `fn_nuevo_codigo_alta`, `fn_dar_codigo_pin` (huella del jefe de hace menos de 5 min),
+  `fn_anular_codigo`, `fn_cerrar_equipos_de`, `telefono_de`, `fn_poner_telefono`,
+  `fn_registrar_envio`, `fn_actualizar_envio`, `pines_bloqueados` y `fn_desbloquear_pin`. Sus envíos
+  salen en `envios_del_servicio`.
+- Servidor: `src/lib/servidor/proveedores.ts` (`agregarProveedores`, que devuelve el código en claro
+  una sola vez; `cambiarDatosProveedor`, `bajaProveedor`, `leerProveedores`); los códigos sueltos, el
+  teléfono y los envíos, con `codigos-jefatura.ts` y `envio-codigos.ts`.
+
+**El proveedor desde su teléfono.** Entra por la dirección de su hospital (búsqueda: grupo
+`proveedor`, detalle = su empresa; nombre + PIN, huella o código), crea su PIN en `/bienvenida` (sin
+foto ni «computadora del piso»), ve `/mi-acceso` (su PIN, su huella y sus equipos; sin foto ni tema)
+y cierra sus accesos. Sus avisos: `app.avisos_del_proveedor()` y `app.fn_marcar_aviso_proveedor(
+p_aviso uuid) → boolean` (42501 desde otra sesión).

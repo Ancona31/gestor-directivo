@@ -56,6 +56,8 @@ export const GRUPOS_ACCESO = [
   "jefe",
   "suplente",
   "moderador",
+  // Proveedor de material (0819): sesión de ámbito 'proveedor'; su pantalla es /proveedor.
+  "proveedor",
 ] as const;
 export type GrupoAcceso = (typeof GRUPOS_ACCESO)[number];
 

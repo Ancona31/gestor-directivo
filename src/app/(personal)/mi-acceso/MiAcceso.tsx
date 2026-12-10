@@ -61,6 +61,10 @@ export interface PropsMiAcceso {
   equipos: MiEquipo[];
   /** Equipos recordados que admite su servicio (`dispositivos_por_persona`; 2 de fábrica). */
   maximoEquipos: number;
+  /** A dónde vuelve «‹» (el proveedor, 0819: a /proveedor; los demás, al resumen del piso). */
+  volver?: { href: string; etiqueta: string };
+  /** Muestra «Apariencia › Tema» (no el proveedor: no abre /tema). */
+  conTema?: boolean;
 }
 
 export function MiAcceso({
@@ -72,6 +76,8 @@ export function MiAcceso({
   huellaEnEsteEquipo,
   equipos,
   maximoEquipos,
+  volver = { href: "/hoy", etiqueta: "Resumen" },
+  conTema = true,
 }: PropsMiAcceso) {
   const router = useRouter();
   const [vista, setVista] = useState<Vista>({ v: "base" });
@@ -394,9 +400,11 @@ export function MiAcceso({
             />
           </Lista>
 
-          <Lista titulo="Apariencia" pie="Color del modo claro, intensidad y claro u oscuro.">
-            <FilaLista href={RUTA_TEMA} icono="luna" colorIcono="indigo" titulo="Tema" />
-          </Lista>
+          {conTema ? (
+            <Lista titulo="Apariencia" pie="Color del modo claro, intensidad y claro u oscuro.">
+              <FilaLista href={RUTA_TEMA} icono="luna" colorIcono="indigo" titulo="Tema" />
+            </Lista>
+          ) : null}
         </div>
       );
   }
@@ -414,7 +422,7 @@ export function MiAcceso({
     );
 
   return (
-    <Pantalla titulo="Mi acceso" volver={{ href: "/hoy", etiqueta: "Resumen" }}>
+    <Pantalla titulo="Mi acceso" volver={volver}>
       <div key={vista.v} className={`flex flex-col gap-6 ${animacion}`} data-vista={vista.v}>
         {contenido}
       </div>

@@ -15,6 +15,8 @@ const AMBITOS: Record<string, string> = {
   quirofano: "Quirófano",
   kiosko: "Kiosko",
   pantalla: "Pantalla",
+  // Proveedor de material (0819): sus equipos son del servicio que lo dio de alta.
+  proveedor: "Proveedor",
 };
 
 /**

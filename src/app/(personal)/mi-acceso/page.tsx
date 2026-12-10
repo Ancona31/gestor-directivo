@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
+import { RUTA_PROVEEDOR } from "@/lib/acceso/proveedor";
 import { exigirSesion } from "@/lib/datos/exigir-sesion";
 import { leerMisEquipos } from "@/lib/datos/mis-equipos";
 import { estadoDispositivo } from "@/lib/datos/sesion";
@@ -15,6 +16,7 @@ const GRUPOS: Record<string, string> = {
   residente: "Residente",
   colegiada_medico: "Médico de la colegiada",
   colegiada_asistente: "Asistente de la colegiada",
+  proveedor: "Proveedor",
 };
 
 /**
@@ -33,7 +35,8 @@ export default function PaginaMiAcceso() {
 }
 
 async function Contenido() {
-  const { cliente, sesion } = await exigirSesion({ conNombre: true });
+  // El proveedor de material (0819) también tiene su «Mi acceso».
+  const { cliente, sesion } = await exigirSesion({ conNombre: true, tambien: ["proveedor"] });
   if (!sesion.nombre_fijo || sesion.compartida) redirect("/inicio");
   const [{ equipos, maximo }, estado, foto, contexto, servicio] = await Promise.all([
     leerMisEquipos(cliente),
@@ -51,16 +54,24 @@ async function Contenido() {
       .then(({ data }) => data?.nombre ?? null),
   ]);
   const grupo = contexto?.grupo ? GRUPOS[contexto.grupo] : null;
+  // El proveedor (0819) no tiene Piso: su empresa en vez del servicio, vuelve a /proveedor y sin
+  // «Tema» (no abre /tema).
+  const proveedor = contexto?.grupo === "proveedor";
   return (
     <MiAcceso
       nombre={estado?.personaNombre ?? contexto?.nombre ?? ""}
       personaId={estado?.personaId ?? null}
-      detalle={[grupo, servicio].filter(Boolean).join(" · ") || null}
+      detalle={
+        [grupo, proveedor ? contexto?.empresa : servicio].filter(Boolean).join(" · ") || null
+      }
       foto={foto ? { url: foto.url, obligatoria: foto.obligatoria } : null}
       tienePin6={Boolean(estado?.tienePin6)}
       huellaEnEsteEquipo={Boolean(estado?.tienePasskey)}
       equipos={equipos}
       maximoEquipos={maximo}
+      {...(proveedor
+        ? { volver: { href: RUTA_PROVEEDOR, etiqueta: "Inicio" }, conTema: false }
+        : {})}
     />
   );
 }
