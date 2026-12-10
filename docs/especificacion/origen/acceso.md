@@ -142,3 +142,18 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
 - **Dicho por Ángel:** «Mi pin de jefe se queda en 4, así, o sea, con opción de cambiar a 6 si después yo lo cambio.»
 - **Queda:** el PIN de la cuenta del jefe (Jefatura › Mi PIN) sigue siendo de 4 y nadie lo obliga a cambiarlo. Al cambiarlo, puede elegir uno de 4 o de 6.
 - **Dicho por Ángel sobre Telegram (tercera vez):** los códigos se mandan solos por la API de Telegram; **no hay bot** en esto. No volver a proponer un bot para los códigos.
+
+## Arranque y auditoría externa (10 dic 2026, noche)
+
+- **Dicho por Ángel:** «¿Qué tal si alguien no lo pone? Entonces no va a poder accesar nadie… ¿Cómo se va a dar de alta a alguien si se tiene que configurar dentro de la aplicación si ni siquiera puede entrar?» y «eso se tiene que plantear primero, antes de construir». Ordenó pedir la opinión de un auditor experto en autenticación, corregir **todo** lo que dijera y volver a pedirle opinión al terminar.
+- **Regla que queda:** nada del acceso puede depender de un paso manual dentro o fuera de la app que alguien pueda olvidar. Lo que por seguridad tenga que ponerse fuera (claves del servidor) se comprueba al desplegar y la app dice exactamente qué falta.
+- **Hallazgos del auditor (a corregir todos):**
+  - G1. El plazo de 30 días de los enlaces corre aunque la entrada nueva no funcione (sin dirección del hospital o sin clave de los PIN): ese día todos quedan fuera.
+  - G2. Una clave de los PIN equivocada o perdida cuenta los intentos legítimos como fallos: apaga PIN, avisa a todos y bloquea el hospital.
+  - G3. Los fallos del código de 4 se reinician cada día: se puede adivinar poco a poco sin que se anule. Contarlos por código, sin alargarlo.
+  - G4. La dirección del hospital es la única barrera contra ver los nombres del personal y sabotear la entrada: debe ser al azar, no derivada del nombre, crearse sola al dar de alta la unidad y poder cambiarse si se filtra.
+  - G5. Las pruebas sembraban a mano la dirección del hospital y la clave: ninguna arrancaba de un despliegue vacío con el flujo nuevo.
+  - G6. Solo se puede dar de alta un hospital desde la app; zona horaria fija en el arranque y en la recuperación del jefe.
+  - G7. Mensajes engañosos («Vuelve a intentarlo» ante configuración rota).
+  - Requisitos de Supabase sin documentar ni comprobar: inicios anónimos encendidos, su límite por hora, `pg_cron` con `mantener_accesos` programada.
+- **Descartado (propuesta del orquestador):** derivar la dirección del hospital del nombre del hospital.
