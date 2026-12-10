@@ -227,10 +227,28 @@ siguiente conservan su nombre. El nombre oficial completo se guarda y se imprime
 - Todo se publica en la plataforma de compras del gobierno y en el repositorio de transparencia del
   IMSS; la app no se conecta con ninguno.
 
-## 16. Pendiente de confirmar con Ángel
+## 16. Pedido amplio, consumo fino (cambia §3)
+
+- **El pedido es amplio.** Cada renglón de una plantilla o de un pedido es de uno de dos tipos:
+  - **Pieza**: clave + «¿cuántas vas a ocupar?» (1 por omisión; 2 en antebrazo o húmero distal) +
+    **complemento** en un campo corto («5, 6 y 7 orificios»), con sugerencias de llenado según la
+    pieza (orificios, largo, diámetro, lado). La plantilla lo trae ya lleno; el médico lo cambia.
+  - **Juego completo**: un renglón con nombre («Tornillería 3.5 completa») que jefatura define una
+    vez con las claves que lo forman (corticales 3.5, esponjosa 4.0). Se prende o se apaga; sin
+    cantidades ni medidas. El proveedor debe traerlo entero.
+- No se pide instrumental ni equipo de colocación: el proveedor está obligado a traerlo. Lo
+  especial («traer completo el set», «cambiar la regleta») va en Observaciones.
+- **El proveedor** ve y confirma renglón por renglón: «Placa DCP 3.5 · 5, 6 y 7 orificios · se
+  usará 1», «Tornillería 3.5 completa».
+- **Lo consumido es fino** (Administrativo): pieza por pieza con su medida y cuántas. La app ofrece
+  primero lo pedido; de un juego completo se escogen la clave, la medida y la cantidad usadas.
+
+## 17. Pendiente de confirmar con Ángel
+
 
 
 1. La lectura de §12 (sigue solo, extensiones anotadas, nunca se impide pedir).
-2. Si el proveedor ve la medida opcional.
+2. Si el proveedor ve las observaciones (antes eligió «solo jefatura»; sus ejemplos nuevos van
+   dirigidos al proveedor). El complemento de medidas sí lo ve el proveedor.
 3. El embudo de plantillas (lista → nueva → elegir sistema → llega armada → apagar y ajustar →
    nombre y guardar) antes de rehacer la maqueta.

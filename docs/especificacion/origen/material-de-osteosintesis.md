@@ -81,6 +81,30 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   registrado quién. [Descartado] solo médico de base.
 - [Ángel] Autorizó hacer la maqueta del área de configuración.
 
+## Cantidad, complemento de medidas, equipo de colocación y observaciones (10 de diciembre)
+
+- [Ángel] Cantidad: «en la petición también debe estar un campo para agregar la cantidad de placas
+  que se pueden usar. ¿Cuántas vas a ocupar? Por decir, una placa.»
+- [Ángel] Complemento: «y entonces sí un campo corto donde se puede escribir 5, 6 y 7 orificios o 4
+  orificios, como el complemento de la placa, porque en el catálogo solamente dice placa DCP 3.5
+  milímetros y no dice cuántos orificios… Y en el campo deben venir unas pequeñas sugerencias de
+  llenado, para que el médico sepa qué se puede poner en ese campo.»
+- [Ángel] Equipo de colocación: «cuando se pide un set de clavo centromedular, el equipo de
+  aplicación del clavo, las guías, todo eso ya debe venir dentro del equipo; eso regularmente no lo
+  pedimos porque el clavo no se va a poner solo. El proveedor tiene la obligación de traer el
+  sistema completo de colocación… no creo que haya necesidad de añadir otro campo.» [Descartado] un
+  campo o renglón para pedir instrumental.
+- [Ángel] Observaciones: «si el médico quiere algo en especial, para eso está el campo de
+  observaciones, donde puede poner "favor de traer completo el set de colocación" o "la vez pasada
+  la regleta del clavo estaba averiada, favor de cambiarla". Para eso sirve.»
+- [Ángel] Clavos Kirschner: «es el clavo solo, no hay sistema. El proveedor debe saber que tiene que
+  traer un perforador; si el médico lo quiere agregar, para eso está el campo de observaciones.»
+- [Claude] Contradicción por confirmar: en la tanda 3 Ángel eligió que las observaciones «solo las
+  ve jefatura», pero estos ejemplos van dirigidos al proveedor. Se le pregunta; mientras, la
+  maqueta las muestra al proveedor.
+- [Claude] Juegos completos: por lo dicho, solo las tornilleras; no se agregan juegos de
+  instrumental.
+
 ## Cómo se pide de verdad y cómo se anota lo consumido (10 de diciembre)
 
 - [Ángel] Sobre rehacer la maqueta con el embudo de plantillas: «igual lo tengo que probar para ver
