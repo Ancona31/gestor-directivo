@@ -9,6 +9,7 @@ import {
   ControlSegmentado,
   EstadoVacio,
   FilaLista,
+  Hoja,
   Insignia,
   Lista,
   Menu,
@@ -17,6 +18,7 @@ import {
   Pantalla,
   type ElementoMenu,
 } from "@/componentes/ui";
+import { textoEnvio, type EnvioDeCodigo } from "@/lib/acceso/accesos-jefatura";
 import {
   diaCorto,
   ESTADOS_COLEGIADA,
@@ -25,23 +27,20 @@ import {
   type EstadoColegiada,
   type GrupoColegiada,
 } from "@/lib/acceso/colegiada";
-import { usarPasskey } from "@/lib/acceso/passkey-cliente";
+import type { TipoCodigo } from "@/lib/acceso/codigos";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { cuandoCorto } from "@/lib/dominio/tablero";
 import {
-  anularCodigoColegiada,
   bajaColegiada,
   cambiarDatosColegiada,
   cerrarEquiposColegiada,
-  darCodigoPinColegiada,
-  nuevoCodigoAltaColegiada,
-  type PersonaDeLaHoja,
 } from "@/lib/servidor/colegiada";
 import { salirJefe } from "@/lib/servidor/jefatura";
-import { opcionesVerificacionCuenta, verificarCuenta } from "@/lib/servidor/passkeys";
+import { CambiarTelefono } from "../_acceso/CambiarTelefono";
+import { ImprimirHojaCodigos, type TiraCodigo } from "../_acceso/HojaCodigos";
+import { MandarCodigo } from "../_acceso/MandarCodigo";
 import { GrupoAjustes, RenglonCampo, RenglonSegmentos } from "../_piso/AjustesDelPendiente";
 import { AgregarPersonas } from "./AgregarPersonas";
-import { ImprimirHojaCodigos, type TiraCodigo } from "../_acceso/HojaCodigos";
 import { Moderadores } from "./Moderadores";
 
 export interface PersonaColegiada {
@@ -55,6 +54,12 @@ export interface PersonaColegiada {
   vencioEn: string | null;
   ultimoIngreso: string | null;
   equipos: number;
+  /** Tipo de su código vigente, si tiene. */
+  codigoTipo: TipoCodigo | null;
+  /** «···· 0177», o null sin teléfono (0816). */
+  telefonoTapado: string | null;
+  /** Último envío de su código vigente. */
+  envio: EnvioDeCodigo | null;
 }
 
 export interface Moderador {
@@ -81,21 +86,11 @@ const FILTROS = [
   { valor: "colegiada_asistente", etiqueta: "Asistentes" },
 ];
 
-type CodigoPin = { persona: PersonaColegiada; codigo: string; venceEn: string };
-
-/** «Vence en 9:41»: cuenta regresiva del código de 10 minutos (maqueta F1). */
-function Cuenta({ hasta }: { hasta: string }) {
-  const [ahora, setAhora] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setAhora(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, []);
-  const resta = Math.max(0, Math.round((Date.parse(hasta) - ahora) / 1000));
-  return (
-    <b className="tabular-nums">
-      {Math.floor(resta / 60)}:{String(resta % 60).padStart(2, "0")}
-    </b>
-  );
+/** Quien aún no tiene un PIN que sirva recibe un código de alta; quien ya tiene, uno de PIN nuevo. */
+function tipoDeCodigo(p: PersonaColegiada): TipoCodigo {
+  return p.estado === "falta_pin" || p.estado === "codigo_vencido" || p.estado === "codigo_anulado"
+    ? "alta"
+    : "pin";
 }
 
 function nombreSinApellido2(nombre: string): string {
@@ -109,16 +104,16 @@ function nombreSinApellido2(nombre: string): string {
  * de 10 minutos con la huella del moderador, cerrar equipos, cambiar datos, dar de baja). Abajo,
  * los moderadores.
  */
-/** Las tiras de la hoja: el grupo y el servicio de origen de cada quien (no el anfitrión). */
-function tirasDe(personas: PersonaDeLaHoja[]): TiraCodigo[] {
-  return personas.map((p) => ({
-    persona: p.personaId,
+/** La tira de la hoja: el grupo y el servicio de origen de cada quien (no el anfitrión). */
+function tiraDe(p: PersonaColegiada, codigo: string, venceEn: string): TiraCodigo {
+  return {
+    persona: p.id,
     nombre: p.nombre,
     grupo: NOMBRE_GRUPO_COLEGIADA[p.grupo],
     linea: `${NOMBRE_GRUPO_COLEGIADA[p.grupo]} · ${etiquetaColegiada(p.servicioOrigen)}`,
-    codigo: p.codigo,
-    venceEn: p.venceEn,
-  }));
+    codigo,
+    venceEn,
+  };
 }
 
 export function Moderacion({
@@ -129,6 +124,7 @@ export function Moderacion({
   personas,
   moderadores,
   conCuentaPropia,
+  telegram,
 }: {
   hospital: string | null;
   anfitrion: string | null;
@@ -140,17 +136,19 @@ export function Moderacion({
   moderadores: Moderador[];
   /** Moderador sin jefatura: esta es su única pantalla, aquí sale «Salir». */
   conCuentaPropia: boolean;
+  /** ¿Está configurado el envío de códigos por Telegram? */
+  telegram: boolean;
 }) {
   const [ahora] = useState(() => new Date());
   const [filtro, setFiltro] = useState("");
-  const [ocupado, iniciar] = useTransition();
+  const [, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [agregar, setAgregar] = useState(false);
-  const [hoja, setHoja] = useState<PersonaDeLaHoja[] | null>(null);
+  const [hoja, setHoja] = useState<TiraCodigo[] | null>(null);
   const [hojaAbierta, setHojaAbierta] = useState(false);
-  const [confirmarPin, setConfirmarPin] = useState<PersonaColegiada | null>(null);
-  const [codigoPin, setCodigoPin] = useState<CodigoPin | null>(null);
+  const [codigo, setCodigo] = useState<PersonaColegiada | null>(null);
+  const [telefono, setTelefono] = useState<PersonaColegiada | null>(null);
   const [baja, setBaja] = useState<PersonaColegiada | null>(null);
   const [datos, setDatos] = useState<PersonaColegiada | null>(null);
 
@@ -170,37 +168,24 @@ export function Moderacion({
     return () => window.removeEventListener("beforeunload", antes);
   }, [pendientes]);
 
-  function mostrarHoja(personasDeLaHoja: PersonaDeLaHoja[]) {
-    setHoja(personasDeLaHoja);
-    setHojaAbierta(true);
-  }
-
-  function codigoAlta(p: PersonaColegiada) {
-    setError(null);
-    iniciar(async () => {
-      const r = await nuevoCodigoAltaColegiada(p.id);
-      if (!r.ok) return setError(r.error);
-      mostrarHoja([
-        {
-          orden: 1,
-          personaId: p.id,
-          nombre: p.nombre,
-          grupo: p.grupo,
-          servicioOrigen: p.servicioOrigen,
-          codigo: r.codigo,
-          venceEn: r.venceEn,
-        },
-      ]);
-    });
-  }
-
   function acciones(p: PersonaColegiada): ElementoMenu[] {
-    const dar = {
-      etiqueta: "Dar código para crear PIN nuevo",
-      icono: "candado" as const,
+    const mandar: ElementoMenu = {
+      etiqueta:
+        tipoDeCodigo(p) === "alta"
+          ? "Mandar otro código de alta"
+          : "Mandar código para crear PIN nuevo",
+      icono: "enviar",
       alElegir: () => {
         setError(null);
-        setConfirmarPin(p);
+        setCodigo(p);
+      },
+    };
+    const tel: ElementoMenu = {
+      etiqueta: p.telefonoTapado ? `Teléfono: ${p.telefonoTapado}` : "Agregar teléfono",
+      icono: "telefono",
+      alElegir: () => {
+        setError(null);
+        setTelefono(p);
       },
     };
     const cerrar = {
@@ -213,19 +198,11 @@ export function Moderacion({
           else setError(r.error);
         }),
     };
-    const porEstado: Record<Exclude<EstadoColegiada, "baja">, ElementoMenu[]> = {
-      falta_pin: [
-        { etiqueta: "Reimprimir su código", icono: "imprimir", alElegir: () => codigoAlta(p) },
-      ],
-      codigo_vencido: [
-        { etiqueta: "Imprimir código nuevo", icono: "imprimir", alElegir: () => codigoAlta(p) },
-      ],
-      pin_apagado: [dar],
-      activo: [dar, cerrar],
-    };
     if (p.estado === "baja") return [];
     return [
-      ...porEstado[p.estado],
+      mandar,
+      tel,
+      ...(p.estado === "activo" ? [cerrar] : []),
       { etiqueta: "Cambiar datos", icono: "lapiz", alElegir: () => setDatos(p) },
       "separador",
       { etiqueta: "Dar de baja", icono: "basura", destructiva: true, alElegir: () => setBaja(p) },
@@ -234,8 +211,12 @@ export function Moderacion({
 
   function ultimo(p: PersonaColegiada): string {
     if (p.estado === "baja") return "Ya no entra";
-    if (p.estado === "falta_pin" && p.codigoVence)
-      return `Código hasta el ${diaCorto(p.codigoVence)}`;
+    if (p.estado === "codigo_anulado") return "Mándale otro código";
+    if (p.estado === "falta_pin" && p.codigoVence && p.codigoTipo === "alta")
+      return (
+        textoEnvio({ codigo: { tipo: "alta", venceEn: p.codigoVence }, envio: p.envio }, ahora) ??
+        "Aún no entra"
+      );
     if (p.estado === "codigo_vencido" && p.vencioEn) return `Venció el ${diaCorto(p.vencioEn)}`;
     if (p.ultimoIngreso) return `Entró ${cuandoCorto(p.ultimoIngreso, ahora)}`;
     return "Aún no entra";
@@ -293,7 +274,7 @@ export function Moderacion({
             <EstadoVacio
               icono="personas"
               titulo="Aún no hay nadie en la colegiada"
-              descripcion="Pega la lista de nombres en «Agregar personas» e imprime la hoja de códigos."
+              descripcion="Agrégalas con su teléfono en «Agregar personas»: a cada quien le llega su código por Telegram."
               accion={
                 <Boton icono="mas" onClick={() => setAgregar(true)}>
                   Agregar personas
@@ -303,7 +284,7 @@ export function Moderacion({
           ) : (
             <Lista
               aria-label="Personas de la colegiada"
-              pie="Los PIN olvidados los resuelve cada quien con su huella. Solo si alguien no trae su teléfono, le das un código desde «⋯»."
+              pie="Los PIN olvidados los resuelve cada quien con su huella. Solo si alguien no trae su teléfono, le mandas un código desde «⋯»."
             >
               {visibles.map((p) => {
                 const e = ESTADOS_COLEGIADA[p.estado];
@@ -348,7 +329,7 @@ export function Moderacion({
 
       <ImprimirHojaCodigos
         abierta={hojaAbierta && pendientes > 0}
-        tiras={hoja ? tirasDe(hoja) : []}
+        tiras={hoja ?? []}
         datos={{
           hospital: hospital ?? "",
           servicio: anfitrion ?? "Colegiada",
@@ -366,116 +347,64 @@ export function Moderacion({
         abierto={agregar}
         alCerrar={() => setAgregar(false)}
         existentes={personas}
-        alAgregar={(nuevas) => {
-          setAgregar(false);
-          if (nuevas.length) mostrarHoja(nuevas);
+        telegram={telegram}
+        datosHoja={{
+          hospital: hospital ?? "",
+          servicio: anfitrion ?? "Colegiada",
+          codigoHospital,
+          origen,
         }}
       />
 
-      {/* Código de 10 minutos: confirmar con la huella del moderador (maqueta F1). */}
-      <Modal
-        abierto={confirmarPin !== null}
-        alCerrar={() => setConfirmarPin(null)}
-        titulo={confirmarPin ? `¿Dar un código a ${nombreSinApellido2(confirmarPin.nombre)}?` : ""}
-        tamano="chico"
-        acciones={
-          <>
-            <Boton
-              tamano="grande"
-              icono="escudo"
-              cargando={ocupado}
-              onClick={() => {
-                const p = confirmarPin;
-                if (!p) return;
-                iniciar(async () => {
-                  const e = await usarPasskey(opcionesVerificacionCuenta, verificarCuenta);
-                  if (e) {
-                    setConfirmarPin(null);
-                    return setError(e);
-                  }
-                  const r = await darCodigoPinColegiada(p.id);
-                  setConfirmarPin(null);
-                  if (!r.ok) return setError(r.error);
-                  setCodigoPin({ persona: p, codigo: r.codigo, venceEn: r.venceEn });
-                });
-              }}
-            >
-              Confirmar con huella o cara
-            </Boton>
-            <Boton variante="plano" tamano="grande" onClick={() => setConfirmarPin(null)}>
-              Cancelar
-            </Boton>
-          </>
-        }
+      {/* Mandarle un código (maqueta acceso-telegram.html, 4A y 5A): las piezas de _acceso/. */}
+      <Hoja
+        abierto={codigo !== null}
+        alCerrar={() => setCodigo(null)}
+        titulo={codigo?.nombre ?? ""}
+        tituloLargo
+        tamano="mediano"
       >
-        {confirmarPin ? (
-          <div className="flex flex-col gap-3 pb-1">
-            <Aviso tono="info">
-              Solo sirve para alguien que ya está en la colegiada. No da de alta a nadie.
-            </Aviso>
-            <GrupoAjustes>
-              <FilaValor etiqueta="Sirve para" valor="Crear un PIN nuevo" />
-              <FilaValor etiqueta="Dura" valor="10 minutos, una vez" />
-              <FilaValor etiqueta="Se avisa a" valor={nombreSinApellido2(confirmarPin.nombre)} />
-            </GrupoAjustes>
-            <p className="px-1 text-pie text-texto-secundario">
-              Dáselo en persona. Queda registrado quién lo dio y cuándo.
-            </p>
-          </div>
+        {codigo ? (
+          <MandarCodigo
+            key={codigo.id}
+            persona={{
+              id: codigo.id,
+              nombre: codigo.nombre,
+              telefonoTapado: codigo.telefonoTapado,
+            }}
+            tipo={tipoDeCodigo(codigo)}
+            telegram={telegram}
+            alCerrar={() => setCodigo(null)}
+            alCancelar={() => setCodigo(null)}
+            alAviso={setAviso}
+            alImprimir={(c, venceEn) => {
+              const p = codigo;
+              setCodigo(null);
+              setHoja([tiraDe(p, c, venceEn)]);
+              setHojaAbierta(true);
+            }}
+          />
         ) : null}
-      </Modal>
+      </Hoja>
 
-      <Modal
-        abierto={codigoPin !== null}
-        alCerrar={() => setCodigoPin(null)}
-        titulo={codigoPin ? `Código para ${nombreSinApellido2(codigoPin.persona.nombre)}` : ""}
-        tamano="chico"
-        cerrarConVelo={false}
-        acciones={
-          <>
-            <Boton tamano="grande" onClick={() => setCodigoPin(null)}>
-              Listo
-            </Boton>
-            <Boton
-              variante="plano"
-              tamano="grande"
-              onClick={() => {
-                const c = codigoPin;
-                if (!c) return;
-                iniciar(async () => {
-                  const r = await anularCodigoColegiada(c.persona.id);
-                  setCodigoPin(null);
-                  if (r.ok) setAviso("Código anulado. Ya no sirve.");
-                  else setError(r.error);
-                });
-              }}
-            >
-              Anular este código
-            </Boton>
-          </>
-        }
+      <Hoja
+        abierto={telefono !== null}
+        alCerrar={() => setTelefono(null)}
+        titulo={telefono?.nombre ?? ""}
+        tituloLargo
+        tamano="mediano"
       >
-        {codigoPin ? (
-          <div className="flex flex-col items-center gap-3 pb-1 text-center">
-            <p
-              data-codigo-pin=""
-              aria-label={codigoPin.codigo.replace(/\s/g, "").split("").join(" ")}
-              className="font-mono text-[2.5rem] leading-tight font-bold tracking-[0.12em] text-texto"
-            >
-              {codigoPin.codigo}
-            </p>
-            <p className="text-subencabezado text-texto-secundario">
-              Vence en <Cuenta hasta={codigoPin.venceEn} />
-            </p>
-            <p className="text-pie text-balance text-texto-secundario">
-              Díctaselo o enséñale la pantalla. Lo escribe en «Olvidé mi PIN».
-            </p>
-            <Aviso tono="info">
-              Se le avisará a {nombreSinApellido2(codigoPin.persona.nombre)} y queda en su registro.
-            </Aviso>
-          </div>
+        {telefono ? (
+          <CambiarTelefono
+            key={telefono.id}
+            persona={{ id: telefono.id, nombre: telefono.nombre }}
+            tieneTelefono={Boolean(telefono.telefonoTapado)}
+            alCancelar={() => setTelefono(null)}
+            alAviso={setAviso}
+            alGuardado={() => setTelefono(null)}
+          />
         ) : null}
-      </Modal>
+      </Hoja>
 
       <CambiarDatos persona={datos} alCerrar={() => setDatos(null)} alGuardar={setAviso} />
 
@@ -512,15 +441,6 @@ export function Moderacion({
         duracion={2600}
       />
     </Pantalla>
-  );
-}
-
-function FilaValor({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return (
-    <div className="flex min-h-11 items-center justify-between gap-3 px-4 py-2">
-      <span className="text-cuerpo text-texto">{etiqueta}</span>
-      <span className="text-right text-subencabezado text-texto-secundario">{valor}</span>
-    </div>
   );
 }
 

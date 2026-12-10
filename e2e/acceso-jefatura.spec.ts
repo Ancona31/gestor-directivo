@@ -7,6 +7,7 @@ import {
   escribirPin,
   sembrarHospital,
 } from "./apoyo/entrada";
+import { esperarResultado, llenarPersonas } from "./apoyo/agregar-personas";
 import { sembrarFoto } from "./apoyo/fotos-perfil";
 import {
   darPin,
@@ -87,21 +88,30 @@ test("agregar personas: vista previa, hoja de códigos y la persona entra con su
 
   await page.locator("[data-agregar-personas]:visible").click();
   const alta = page.getByRole("dialog", { name: "Agregar personas" });
-  await alta
-    .getByLabel("Nombres, uno por renglón")
-    .fill(`${nueva}\n\n  ${otra}  \n${j.residente.toUpperCase()}\n${nueva}`);
-  await expect(alta.getByRole("radio", { name: "Residente" })).toBeChecked();
+  await expect(alta.getByRole("button", { name: "Residente" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await alta.getByLabel("Termina el").fill("2099-01-31");
-  // Repetidos y vacíos no cuentan; quien ya está, tampoco.
-  await alta.getByRole("button", { name: "Vista previa (2)" }).click();
+  // Un renglón por persona; quien ya está no se agrega. Sin teléfono: se comparten a mano.
+  await llenarPersonas(alta, [{ nombre: nueva }, { nombre: otra }, { nombre: j.residente }]);
+  await alta.getByRole("button", { name: "Vista previa (3)" }).click();
 
-  const previa = page.getByRole("dialog", { name: "Vista previa" });
+  const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
   await expect(previa.getByText("Ya está en la plantilla; no se agrega")).toBeVisible();
-  await expect(previa.getByText("Residente · termina el 31 ene").first()).toBeVisible();
+  await expect(previa.getByText("Sin teléfono · se comparte a mano")).toHaveCount(2);
   await expect(
-    previa.getByText(/^Se agregarán 2 personas\. Cada una recibe un código de un solo uso/),
+    previa.getByText(
+      "2 residentes · terminan el 31 ene 2099. A las 2 se lo compartes tú o imprimes su hoja.",
+    ),
   ).toBeVisible();
-  await previa.getByRole("button", { name: "Agregar e imprimir hoja de códigos" }).click();
+  await previa.getByRole("button", { name: "Agregar sin enviar (imprimir hoja)" }).click();
+
+  const resultado = await esperarResultado(page, "2 personas agregadas");
+  await expect(
+    resultado.getByText("Ningún código se ha entregado todavía. 1 ya estaba en la plantilla."),
+  ).toBeVisible();
+  await resultado.getByRole("button", { name: "Imprimir hoja (2)" }).click();
 
   const hoja = page.getByRole("dialog", { name: "Hoja de códigos" });
   await expect(hoja.locator("[data-tira]")).toHaveCount(2);
@@ -122,11 +132,15 @@ test("agregar personas: vista previa, hoja de códigos y la persona entra con su
   expect(guardado).not.toContain(codigo.replace(" ", ""));
   await hoja.getByRole("button", { name: "Listo" }).click();
   await expect(hoja).toBeHidden();
+  await resultado.getByRole("button", { name: "Listo" }).last().click();
+  await expect(resultado).toBeHidden();
 
-  // En la lista: las dos nuevas, a las que les falta crear su PIN y con su código vigente.
+  // En la lista: las dos nuevas, a las que les falta crear su PIN y entregarles su código.
   const renglon = page.locator("li[data-persona]", { hasText: nueva });
   await expect(renglon.getByText("Falta crear PIN")).toBeVisible();
-  await expect(renglon.getByText(/^Código hasta el /)).toBeVisible();
+  await expect(
+    renglon.getByText("Falta entregar su código").filter({ visible: true }),
+  ).toBeVisible();
   const persona = await idDe(j.servicioId, nueva);
   expect(psql(`select fin_rotacion from public.residentes where personal_id = '${persona}'`)).toBe(
     "2099-01-31",
@@ -143,12 +157,17 @@ test("agregar personas: vista previa, hoja de códigos y la persona entra con su
   expect(vigentes(persona)).toBe("");
   await tel.contexto.close();
 
-  // «Reimprimir su código» a la otra: código nuevo a la hoja pendiente; el anterior deja de servir.
+  // «Mandar otro código de alta» a la otra (sin teléfono: «Crear código»), a la hoja; el anterior
+  // deja de servir.
   const antes = psql(`select id from privado.codigos_acceso where personal_id =
                         '${await idDe(j.servicioId, otra)}' and anulado_en is null`);
-  await accion(page, otra, "Reimprimir su código");
-  await expect(page.getByText("Agregado a la hoja de códigos para imprimir.")).toBeVisible();
-  await page.getByRole("button", { name: "Ver hoja" }).click();
+  await accion(page, otra, "Mandar otro código de alta");
+  const ficha = page.getByRole("dialog", { name: otra });
+  await expect(ficha.getByRole("heading", { name: /^¿Mandar otro código a / })).toBeVisible();
+  await expect(ficha.getByText("Tú se lo compartes (sin teléfono)")).toBeVisible();
+  await ficha.getByRole("button", { name: "Crear código" }).click();
+  await expect(ficha.locator("[data-codigo-pin]")).toHaveText(CODIGO_HOJA);
+  await ficha.getByRole("button", { name: "Imprimir hoja (1)" }).click();
   await expect(hoja.locator("[data-tira]")).toHaveCount(1);
   await expect(hoja.locator("[data-tira]", { hasText: otra })).toBeVisible();
   expect(
@@ -190,9 +209,9 @@ test("código de PIN con la huella del jefe; la persona crea un PIN nuevo; y anu
   await expect(page).toHaveURL(/\/jefatura$/);
   await abrirAccesos(page, LOCAL);
 
-  await accion(page, j.residente, "Dar código para crear PIN nuevo");
+  await accion(page, j.residente, "Mandar código para crear PIN nuevo");
   const ficha = page.getByRole("dialog", { name: j.residente });
-  await expect(ficha.getByRole("heading", { name: /^¿Dar un código a / })).toBeVisible();
+  await expect(ficha.getByRole("heading", { name: /^¿Mandar un código a / })).toBeVisible();
   await expect(ficha.getByText("10 minutos, una vez")).toBeVisible();
   await ficha.getByRole("button", { name: "Confirmar con huella o cara" }).click();
   const caja = ficha.locator("[data-codigo-pin]");
@@ -223,7 +242,7 @@ test("código de PIN con la huella del jefe; la persona crea un PIN nuevo; y anu
 
   // Otro código y «Anular este código»: deja de servir.
   await page.reload();
-  await accion(page, j.residente, "Dar código para crear PIN nuevo");
+  await accion(page, j.residente, "Mandar código para crear PIN nuevo");
   await ficha.getByRole("button", { name: "Confirmar con huella o cara" }).click();
   await expect(caja).toBeVisible();
   await ficha.getByRole("button", { name: "Anular este código" }).click();

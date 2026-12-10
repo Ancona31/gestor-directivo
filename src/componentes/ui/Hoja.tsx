@@ -48,6 +48,11 @@ export interface PropsHoja {
   cerrarConGesto?: boolean;
   /** Título centrado en la barra (iOS) o grande a la izquierda. */
   estiloTitulo?: "barra" | "grande";
+  /**
+   * Título de la barra que da vuelta en vez de recortarse (el nombre completo de una persona: a
+   * 360 px un nombre largo no se corta; regla de colisiones de Acceso).
+   */
+  tituloLargo?: boolean;
 }
 
 const anchos = { chico: 400, mediano: 540, grande: 720, amplio: 1180 } as const;
@@ -83,6 +88,7 @@ export function Hoja({
   tamano = "mediano",
   cerrarConGesto = true,
   estiloTitulo = "barra",
+  tituloLargo = false,
 }: PropsHoja) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -505,10 +511,23 @@ export function Hoja({
             className="mx-auto mt-[5px] h-[5px] w-9 shrink-0 rounded-full bg-texto-cuaternario sm:hidden"
           />
           {estiloTitulo === "barra" ? (
-            <header className="grid min-h-[3.25rem] shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-1.5 sm:pt-3">
+            <header
+              className={clases(
+                "grid min-h-[3.25rem] shrink-0 touch-none select-none items-center gap-2 px-4 pt-1.5 sm:pt-3",
+                tituloLargo
+                  ? "grid-cols-[minmax(2.75rem,auto)_minmax(0,1fr)_minmax(2.75rem,auto)]"
+                  : "grid-cols-[1fr_auto_1fr]",
+              )}
+            >
               <div className="flex justify-start">{accionIzquierda}</div>
               <div className="flex min-w-0 flex-col items-center text-center">
-                <h2 id={idTitulo} className="truncate text-encabezado text-texto">
+                <h2
+                  id={idTitulo}
+                  className={clases(
+                    "text-encabezado text-texto",
+                    tituloLargo ? "text-balance [overflow-wrap:break-word]" : "truncate",
+                  )}
+                >
                   {titulo}
                 </h2>
                 {descripcion ? (

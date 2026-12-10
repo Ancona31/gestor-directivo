@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
-import type { EstadoAcceso, PersonaAcceso } from "@/lib/acceso/accesos-jefatura";
+import type { EnvioDeCodigo, EstadoAcceso, PersonaAcceso } from "@/lib/acceso/accesos-jefatura";
+import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
 import { origenPublico } from "@/lib/servidor/origen";
 import { jefeDeLaPeticion } from "../datos";
@@ -29,12 +30,15 @@ export interface LecturaAccesos {
   fotos: Record<string, string>;
   /** Hoy en el reloj del servicio, para la fecha mínima del fin de rotación. */
   generadoEn: string;
+  /** ¿Está configurado el envío de códigos por Telegram? (si no, compartir o imprimir). */
+  telegram: boolean;
 }
 
 const ESTADOS = new Set<EstadoAcceso>([
   "activo",
   "falta_pin",
   "codigo_vencido",
+  "codigo_anulado",
   "pin_apagado",
   "termina_rotacion",
   "baja",
@@ -46,6 +50,16 @@ function estado(texto: string | null): EstadoAcceso {
 
 function codigo(tipo: string | null, vence: string | null): PersonaAcceso["codigo"] {
   return (tipo === "alta" || tipo === "pin") && vence ? { tipo, venceEn: vence } : null;
+}
+
+function envio(
+  canal: string | null,
+  estadoEnvio: string | null,
+  en: string | null,
+): EnvioDeCodigo | null {
+  return (canal === "telegram" || canal === "compartido" || canal === "hoja") && estadoEnvio && en
+    ? { canal, estado: estadoEnvio, en }
+    : null;
 }
 
 function falla(que: string, error: { message: string } | null): never {
@@ -84,6 +98,8 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
     equipos: f.equipos ?? 0,
     faltaFoto: f.falta_foto === true,
     version: version.get(f.personal_id) ?? null,
+    telefonoTapado: f.telefono_tapado ?? null,
+    envio: envio(f.envio_canal, f.envio_estado, f.envio_en),
   }));
   // La colegiada: solo si quien mira la modera (si no, la base responde 42501 y no se muestra).
   const deColegiada = colegiada.error
@@ -103,6 +119,8 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
           equipos: c.equipos ?? 0,
           faltaFoto: false,
           version: null,
+          telefonoTapado: c.telefono_tapado ?? null,
+          envio: envio(c.envio_canal, c.envio_estado, c.envio_en),
         }));
 
   const r = resumen.data?.[0] as
@@ -129,5 +147,6 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
     origen: origenPublico(cabeceras),
     fotos,
     generadoEn: new Date().toISOString(),
+    telegram: await telegramDisponible(),
   };
 }

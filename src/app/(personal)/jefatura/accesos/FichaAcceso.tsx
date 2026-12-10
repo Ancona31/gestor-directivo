@@ -1,68 +1,64 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import {
-  Aviso,
-  Avatar,
-  Boton,
-  FilaLista,
-  Hoja,
-  Icono,
-  Insignia,
-  Lista,
-  Menu,
-} from "@/componentes/ui";
+import { Aviso, Avatar, FilaLista, Hoja, Icono, Insignia, Lista, Menu } from "@/componentes/ui";
 import {
   aparato,
   cuandoFue,
   diaCorto,
   insigniasDe,
-  nombreTres,
   TEXTO_EVENTO,
   textoGrupo,
+  tipoDeCodigoPara,
   type AccionAcceso,
   type PersonaAcceso,
 } from "@/lib/acceso/accesos-jefatura";
-import { usarPasskey } from "@/lib/acceso/passkey-cliente";
 import { paredMerida } from "@/lib/dominio/fechas";
 import { iniciales } from "@/lib/dominio/plantilla";
-import { anularCodigos, darCodigoPin } from "@/lib/servidor/codigos-jefatura";
-import { opcionesVerificacionCuenta, verificarCuenta } from "@/lib/servidor/passkeys";
+import { leerTelefono } from "@/lib/servidor/envio-codigos";
+import { CambiarTelefono } from "../../_acceso/CambiarTelefono";
+import { MandarCodigo } from "../../_acceso/MandarCodigo";
 import { revocarDispositivo } from "../acciones";
 import { fichaDeAcceso, type EquipoDePersona, type EventoDePersona } from "./acciones";
 import { TONO_INSIGNIA } from "./tonos";
 
-export type VistaFicha = "ficha" | "confirmar" | "codigo";
+export type VistaFicha = "ficha" | "codigo" | "telefono";
 
-/** Lo que la ficha pide a la pantalla (códigos de la hoja, cerrar equipos, foto, baja…). */
+/** Lo que la ficha pide a la pantalla (cerrar equipos, fecha de fin, foto, baja…). */
 export type PedidoFicha = AccionAcceso | "quitar_foto" | "baja";
 
 /**
- * Ficha de una persona en Jefatura › Accesos (maqueta F1): su estado, las acciones del «⋯», sus
- * equipos y su registro. Aquí vive «Dar código para crear PIN nuevo»: confirmar con la huella o la
- * cara del jefe o del suplente → código de 10 minutos con su cuenta regresiva (se ve una sola vez,
- * en memoria) → «Listo» o «Anular este código».
+ * Ficha de una persona en Jefatura › Accesos (maqueta F1 y acceso-telegram.html, secciones 4A y
+ * 5A): su estado, «Mandar código para crear PIN nuevo» (o «Mandar otro código de alta» a quien aún
+ * no crea su PIN), su teléfono (completo solo aquí), sus equipos y su registro. Los flujos de
+ * código y de teléfono son las piezas comunes de _acceso/ (MandarCodigo y CambiarTelefono).
  */
 export function FichaAcceso({
   persona,
   foto,
   vistaInicial,
+  telegram,
   alCerrar,
   alPedir,
   alAviso,
+  alImprimir,
 }: {
   persona: PersonaAcceso | null;
   foto: string | null;
   vistaInicial: VistaFicha;
+  telegram: boolean;
   alCerrar: () => void;
   alPedir: (pedido: PedidoFicha, persona: PersonaAcceso) => void;
   alAviso: (texto: string) => void;
+  /** Código de alta a la hoja impresa (respaldo). */
+  alImprimir: (persona: PersonaAcceso, codigo: string, venceEn: string) => void;
 }) {
   return (
     <Hoja
       abierto={persona !== null}
       alCerrar={alCerrar}
       titulo={persona?.nombre ?? ""}
+      tituloLargo
       tamano="mediano"
     >
       {persona ? (
@@ -72,51 +68,48 @@ export function FichaAcceso({
           persona={persona}
           foto={foto}
           vistaInicial={vistaInicial}
+          telegram={telegram}
           alCerrar={alCerrar}
           alPedir={alPedir}
           alAviso={alAviso}
+          alImprimir={alImprimir}
         />
       ) : null}
     </Hoja>
   );
 }
 
-function useAhora(activo: boolean): number {
-  const [ahora, setAhora] = useState(() => Date.now());
-  useEffect(() => {
-    if (!activo) return;
-    const t = window.setInterval(() => setAhora(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, [activo]);
-  return ahora;
-}
-
 function Contenido({
   persona: p,
   foto,
   vistaInicial,
+  telegram,
   alCerrar,
   alPedir,
   alAviso,
+  alImprimir,
 }: {
   persona: PersonaAcceso;
   foto: string | null;
   vistaInicial: VistaFicha;
+  telegram: boolean;
   alCerrar: () => void;
   alPedir: (pedido: PedidoFicha, persona: PersonaAcceso) => void;
   alAviso: (texto: string) => void;
+  alImprimir: (persona: PersonaAcceso, codigo: string, venceEn: string) => void;
 }) {
   const [vista, setVista] = useState<VistaFicha>(vistaInicial);
-  const [codigo, setCodigo] = useState<{ codigo: string; venceEn: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [telefono, setTelefono] = useState<string | null>(null);
+  const [tapado, setTapado] = useState(p.telefonoTapado);
   const [datos, setDatos] = useState<{
     equipos: EquipoDePersona[];
     registro: EventoDePersona[];
   } | null>(null);
-  const [ocupado, iniciar] = useTransition();
-  const ahora = useAhora(vista === "codigo");
-  const corto = nombreTres(p.nombre);
+  const [, iniciar] = useTransition();
   const anio = new Date().getFullYear();
+  const tipo = tipoDeCodigoPara(p);
+  const volver = () => (vistaInicial === "ficha" ? setVista("ficha") : alCerrar());
 
   useEffect(() => {
     let vivo = true;
@@ -128,116 +121,50 @@ function Contenido({
     };
   }, [p.id, p.equipos]);
 
-  function confirmar() {
-    setError(null);
-    iniciar(async () => {
-      const e = await usarPasskey(opcionesVerificacionCuenta, verificarCuenta);
-      if (e) return setError(e);
-      const r = await darCodigoPin(p.id);
-      if (!r.ok) return setError(r.error);
-      setCodigo({ codigo: r.codigo, venceEn: r.venceEn });
-      setVista("codigo");
+  // El número completo, solo en la ficha (y solo si tiene).
+  useEffect(() => {
+    if (!tapado || p.grupo === "colegiada") return;
+    let vivo = true;
+    void leerTelefono(p.id).then((r) => {
+      if (vivo && r.ok) setTelefono(r.telefono);
     });
-  }
+    return () => {
+      vivo = false;
+    };
+  }, [p.id, p.grupo, tapado]);
 
-  if (vista === "confirmar") {
+  if (vista === "codigo") {
     return (
-      <div className="flex flex-col gap-6 pb-4" data-vista-ficha="confirmar">
-        <div className="flex flex-col items-center gap-3 pt-2 text-center">
-          <Avatar texto={iniciales(p.nombre)} semilla={p.id} tamano="grande" foto={foto} />
-          <h3 className="text-titulo-3 text-texto">¿Dar un código a {corto}?</h3>
-        </div>
-        <Aviso tono="info">
-          Solo sirve para alguien que ya está en la plantilla. No da de alta a nadie.
-        </Aviso>
-        <Lista>
-          <FilaLista titulo="Sirve para" valor="Crear un PIN nuevo" />
-          <FilaLista titulo="Dura" valor="10 minutos, una vez" />
-          <FilaLista titulo="Se avisa a" valor={corto} />
-        </Lista>
-        <p className="-mt-3 px-4 text-pie text-texto-secundario">
-          Dáselo en persona. Queda registrado quién lo dio y cuándo.
-        </p>
-        {error ? (
-          <Aviso tono="error" anunciar="urgente">
-            {error}
-          </Aviso>
-        ) : null}
-        <div className="flex flex-col gap-2.5">
-          <Boton
-            ancho="completo"
-            tamano="grande"
-            icono="escudo"
-            cargando={ocupado}
-            textoCargando="Confirmando…"
-            onClick={confirmar}
-          >
-            Confirmar con huella o cara
-          </Boton>
-          <Boton
-            ancho="completo"
-            variante="plano"
-            onClick={() => (vistaInicial === "confirmar" ? alCerrar() : setVista("ficha"))}
-          >
-            Cancelar
-          </Boton>
-        </div>
-      </div>
+      <MandarCodigo
+        persona={{ id: p.id, nombre: p.nombre, telefonoTapado: tapado }}
+        tipo={tipo}
+        telegram={telegram}
+        foto={foto}
+        alCerrar={alCerrar}
+        alCancelar={volver}
+        alAviso={alAviso}
+        alImprimir={(codigo, venceEn) => {
+          alImprimir(p, codigo, venceEn);
+          alCerrar();
+        }}
+      />
     );
   }
 
-  if (vista === "codigo" && codigo) {
-    const resta = Math.max(0, Math.round((Date.parse(codigo.venceEn) - ahora) / 1000));
-    const mmss = `${Math.floor(resta / 60)}:${String(resta % 60).padStart(2, "0")}`;
+  if (vista === "telefono") {
     return (
-      <div className="flex flex-col gap-5 pb-4" data-vista-ficha="codigo">
-        <h3 className="pt-2 text-center text-titulo-3 text-texto">Código para {corto}</h3>
-        <div
-          data-codigo-pin=""
-          aria-label={`Código ${codigo.codigo.replace(/\s/g, "").split("").join(" ")}`}
-          className="rounded-2xl bg-superficie px-2 py-[18px] text-center font-mono text-[2.875rem] leading-none font-bold tracking-[0.08em] text-texto"
-        >
-          {codigo.codigo}
-        </div>
-        <p className="text-center text-subencabezado text-texto-secundario" aria-live="off">
-          {resta > 0 ? (
-            <>
-              Vence en <b className="text-texto tabular-nums">{mmss}</b>
-            </>
-          ) : (
-            "Este código ya venció."
-          )}
-        </p>
-        <p className="-mt-2 px-2 text-center text-pie text-texto-secundario">
-          Díctaselo o enséñale la pantalla. Lo escribe en «Olvidé mi PIN».
-        </p>
-        <Aviso tono="info">Se le avisará a {corto} y queda en su registro.</Aviso>
-        <div className="flex flex-col gap-2.5">
-          <Boton ancho="completo" tamano="grande" onClick={alCerrar}>
-            Listo
-          </Boton>
-          <Boton
-            ancho="completo"
-            variante="plano"
-            cargando={ocupado}
-            onClick={() =>
-              iniciar(async () => {
-                const r = await anularCodigos(p.id);
-                if (!r.ok) return setError("No se pudo anular. Vuelve a intentarlo.");
-                alAviso("Código anulado. Ya no sirve.");
-                alCerrar();
-              })
-            }
-          >
-            Anular este código
-          </Boton>
-        </div>
-        {error ? (
-          <Aviso tono="error" anunciar="urgente">
-            {error}
-          </Aviso>
-        ) : null}
-      </div>
+      <CambiarTelefono
+        persona={{ id: p.id, nombre: p.nombre }}
+        tieneTelefono={Boolean(tapado)}
+        foto={foto}
+        alCancelar={volver}
+        alAviso={alAviso}
+        alGuardado={(nuevo) => {
+          setTapado(nuevo);
+          setTelefono(null);
+          volver();
+        }}
+      />
     );
   }
 
@@ -262,31 +189,38 @@ function Contenido({
       ) : null}
       {piso ? (
         <Lista pie="Solo sirve para alguien que ya está en la plantilla. No da de alta a nadie.">
-          {p.estado === "falta_pin" ? (
-            <FilaLista
-              icono="imprimir"
-              colorIcono="azul"
-              titulo="Reimprimir su código"
-              onClick={() => alPedir("reimprimir", p)}
-            />
-          ) : null}
-          {p.estado === "codigo_vencido" ? (
-            <FilaLista
-              icono="imprimir"
-              colorIcono="azul"
-              titulo="Imprimir código nuevo"
-              onClick={() => alPedir("codigo_nuevo", p)}
-            />
-          ) : null}
           <FilaLista
-            icono="sello"
+            icono="enviar"
             colorIcono="azul"
-            titulo={<span className="text-acento">Dar código para crear PIN nuevo</span>}
+            titulo={
+              <span className="text-acento">
+                {tipo === "alta"
+                  ? "Mandar otro código de alta"
+                  : "Mandar código para crear PIN nuevo"}
+              </span>
+            }
+            detalle={
+              telegram && tapado
+                ? `Por Telegram al ${tapado}`
+                : tapado
+                  ? "Se lo compartes tú"
+                  : "Sin teléfono: se lo compartes tú"
+            }
             chevron
             onClick={() => {
               setError(null);
-              setVista("confirmar");
+              setVista("codigo");
             }}
+          />
+          <FilaLista
+            icono="telefono"
+            colorIcono="gris"
+            titulo="Teléfono"
+            detalle={
+              <span className="tabular-nums">{tapado ? (telefono ?? tapado) : "Sin teléfono"}</span>
+            }
+            chevron
+            onClick={() => setVista("telefono")}
           />
           {p.codigo ? (
             <FilaLista
@@ -295,7 +229,7 @@ function Contenido({
               titulo="Anular su código"
               detalle={
                 p.codigo.tipo === "alta"
-                  ? `Código de la hoja · válido hasta el ${diaCorto(p.codigo.venceEn, new Date())}`
+                  ? `Código de alta · válido hasta el ${diaCorto(p.codigo.venceEn, new Date())}`
                   : `Código para PIN nuevo · vence a las ${paredMerida(new Date(p.codigo.venceEn)).slice(11, 16)}`
               }
               onClick={() => alPedir("anular_codigo", p)}

@@ -9,11 +9,24 @@ import { fechaCorta } from "@/lib/dominio/plantilla";
 
 /** Estados de app.accesos_del_servicio (0807) y de app.personas_de_la_colegiada (0810). */
 export type EstadoAcceso =
-  "activo" | "falta_pin" | "codigo_vencido" | "pin_apagado" | "termina_rotacion" | "baja";
+  | "activo"
+  | "falta_pin"
+  | "codigo_vencido"
+  | "codigo_anulado"
+  | "pin_apagado"
+  | "termina_rotacion"
+  | "baja";
 
 export type GrupoAcceso = "medico_base" | "residente" | "colegiada";
 
 export type TonoEstado = "verde" | "amarillo" | "naranja" | "rojo" | "azul" | "gris";
+
+/** Último envío del código vigente (public.envios_codigo, 0816). */
+export interface EnvioDeCodigo {
+  canal: "telegram" | "compartido" | "hoja";
+  estado: string;
+  en: string;
+}
 
 export interface PersonaAcceso {
   id: string;
@@ -34,6 +47,10 @@ export interface PersonaAcceso {
   faltaFoto: boolean;
   /** Versión de su fila de personal (dar de baja). Nula en la colegiada (solo se lista). */
   version: number | null;
+  /** «···· 0177», o null sin teléfono (0816). El completo solo en la ficha (leerTelefono). */
+  telefonoTapado: string | null;
+  /** Último envío de su código vigente, o null. */
+  envio: EnvioDeCodigo | null;
 }
 
 /** Estado y su tono, como la maqueta (Activo, Falta crear PIN, Código vencido…). */
@@ -48,6 +65,8 @@ export function textoEstado(
       return { texto: "Falta crear PIN", tono: "amarillo" };
     case "codigo_vencido":
       return { texto: "Código vencido", tono: "naranja" };
+    case "codigo_anulado":
+      return { texto: "Código anulado: mándale otro", tono: "rojo" };
     case "pin_apagado":
       return { texto: "PIN apagado", tono: "rojo" };
     case "termina_rotacion":
@@ -92,19 +111,46 @@ export function diaCorto(iso: string, ahora: Date): string {
 
 /**
  * Último ingreso como lo pinta la maqueta: «Hoy 10:42», «Ayer», «Hace 3 días», «5 dic». Código
- * vencido: «Venció el 5 dic». Sin ingreso: si tiene código de la hoja vigente, «Código hasta el
- * 16 dic»; si no, «—».
+ * vencido: «Venció el 5 dic». Código anulado por intentos: «Mándale otro código». Sin ingreso y con
+ * código de alta vigente: cómo va su entrega (textoEnvio); si no, «—».
  */
 export function textoUltimoIngreso(
-  p: Pick<PersonaAcceso, "ultimoIngreso" | "codigo" | "estado" | "vencioEn">,
+  p: Pick<PersonaAcceso, "ultimoIngreso" | "codigo" | "estado" | "vencioEn" | "envio">,
   ahora: Date,
 ): string {
   if (p.estado === "baja") return "—";
   if (p.estado === "codigo_vencido" && p.vencioEn)
     return `Venció el ${diaCorto(p.vencioEn, ahora)}`;
+  if (p.estado === "codigo_anulado") return "Mándale otro código";
   if (p.ultimoIngreso) return cuandoFue(p.ultimoIngreso, ahora);
-  if (p.codigo?.tipo === "alta") return `Código hasta el ${diaCorto(p.codigo.venceEn, ahora)}`;
-  return "—";
+  return textoEnvio(p, ahora) ?? "—";
+}
+
+/** «10:42» si fue hoy; si no, «5 dic». */
+function horaODia(iso: string, ahora: Date): string {
+  const instante = new Date(iso);
+  return fechaMerida(instante) === fechaMerida(ahora)
+    ? paredMerida(instante).slice(11, 16)
+    : diaCorto(iso, ahora);
+}
+
+/**
+ * Cómo va la entrega de su código de alta vigente (maqueta acceso-telegram.html, sección 5; donde
+ * antes iba «Código hasta el…»): «Entregado por Telegram · 10:42», «Enviado por Telegram · 10:42»
+ * (sin confirmar), «Lo compartiste tú · 10:45», «Hoja entregada · 10:45» o «Falta entregar su
+ * código». Null si no tiene código de alta vigente.
+ */
+export function textoEnvio(p: Pick<PersonaAcceso, "codigo" | "envio">, ahora: Date): string | null {
+  if (p.codigo?.tipo !== "alta") return null;
+  const e = p.envio;
+  if (!e) return "Falta entregar su código";
+  const cuando = horaODia(e.en, ahora);
+  if (e.canal === "telegram" && e.estado === "entregado")
+    return `Entregado por Telegram · ${cuando}`;
+  if (e.canal === "telegram" && e.estado === "pendiente") return `Enviado por Telegram · ${cuando}`;
+  if (e.canal === "compartido") return `Lo compartiste tú · ${cuando}`;
+  if (e.canal === "hoja") return `Hoja entregada · ${cuando}`;
+  return "Falta entregar su código";
 }
 
 /** «Hoy 10:42», «Ayer», «Hace 3 días» (hasta 6) o «5 dic». */
@@ -121,48 +167,87 @@ export function cuandoFue(iso: string, ahora: Date): string {
 
 /** Nombre corto de la maqueta («Dr. Kevin Borrador»): las tres primeras palabras. */
 export function nombreTres(nombre: string): string {
-  return nombre.trim().split(/\s+/).slice(0, 3).join(" ");
+  // «de», «los»… no cuentan: «Dra. María de los Ángeles Fernández…» → «Dra. María de los Ángeles».
+  const salida: string[] = [];
+  let cuenta = 0;
+  for (const palabra of nombre.trim().split(/\s+/).filter(Boolean)) {
+    salida.push(palabra);
+    if (!PARTICULAS.has(palabra.toLowerCase())) cuenta += 1;
+    if (cuenta === 3) break;
+  }
+  return salida.join(" ");
+}
+
+const PARTICULAS = new Set(["de", "del", "la", "las", "los", "y", "e"]);
+
+/**
+ * nombreTres para un título: el tratamiento va pegado al nombre con un espacio que no se parte
+ * («Código para Dr. / Héctor…» nunca deja «Dr.» solo al final del renglón).
+ */
+export function nombreParaTitulo(nombre: string): string {
+  return nombreTres(nombre).replace(/^([\p{L}]{1,5}\.)\s+/u, "$1 ");
 }
 
 export type AccionAcceso =
-  | "reimprimir"
-  | "codigo_nuevo"
+  | "codigo_alta"
   | "codigo_pin"
+  | "telefono"
   | "fecha_fin"
   | "cerrar_equipos"
   | "anular_codigo"
   | "ver_equipos";
 
-/** Etiquetas del «⋯» (maqueta J), en su orden. */
+/**
+ * Etiquetas del «⋯» (maqueta J y acceso-telegram.html, secciones 4 y 5), en su orden. La del
+ * teléfono lleva el número tapado (etiquetaAccion).
+ */
 export const ETIQUETA_ACCION: Readonly<Record<AccionAcceso, string>> = {
-  reimprimir: "Reimprimir su código",
-  codigo_nuevo: "Imprimir código nuevo",
-  codigo_pin: "Dar código para crear PIN nuevo",
+  codigo_alta: "Mandar otro código de alta",
+  codigo_pin: "Mandar código para crear PIN nuevo",
+  telefono: "Agregar teléfono",
   fecha_fin: "Cambiar fecha de fin",
   cerrar_equipos: "Cerrar sus equipos",
   anular_codigo: "Anular su código",
   ver_equipos: "Ver sus equipos",
 };
 
+/** «Teléfono: ···· 0134» (tapado en el menú; el completo solo en la ficha) o «Agregar teléfono». */
+export function etiquetaAccion(
+  accion: AccionAcceso,
+  p: Pick<PersonaAcceso, "telefonoTapado">,
+): string {
+  if (accion === "telefono" && p.telefonoTapado) return `Teléfono: ${p.telefonoTapado}`;
+  return ETIQUETA_ACCION[accion];
+}
+
+/** ¿Le toca un código de alta (aún no tiene un PIN que sirva) o uno para crear PIN nuevo? */
+export function tipoDeCodigoPara(p: Pick<PersonaAcceso, "estado">): "alta" | "pin" {
+  return p.estado === "falta_pin" || p.estado === "codigo_vencido" || p.estado === "codigo_anulado"
+    ? "alta"
+    : "pin";
+}
+
 /**
- * Acciones del «⋯» por estado (maqueta J, accionesDe) más «Anular su código» si tiene uno vigente y
- * «Ver sus equipos» si tiene alguno. «Quitar foto» y «Dar de baja» las agrega la pantalla.
+ * Acciones del «⋯» por estado (maqueta J y acceso-telegram.html 5A: quien ya tiene PIN ve «Mandar
+ * código para crear PIN nuevo» en lugar de «Mandar otro código de alta»), el teléfono, más «Anular
+ * su código» si tiene uno vigente y «Ver sus equipos» si tiene alguno. «Quitar foto» y «Dar de baja»
+ * las agrega la pantalla.
  */
 export function accionesDe(
   p: Pick<PersonaAcceso, "estado" | "codigo" | "equipos" | "grupo">,
 ): AccionAcceso[] {
   if (p.grupo === "colegiada" || p.estado === "baja") return [];
-  const base: AccionAcceso[] = {
-    falta_pin: ["reimprimir"] as AccionAcceso[],
-    codigo_vencido: ["codigo_nuevo"] as AccionAcceso[],
-    pin_apagado: ["codigo_pin"] as AccionAcceso[],
-    termina_rotacion: ["codigo_pin", "fecha_fin", "cerrar_equipos"] as AccionAcceso[],
-    activo: ["codigo_pin", "cerrar_equipos"] as AccionAcceso[],
-  }[p.estado];
+  const codigo: AccionAcceso = tipoDeCodigoPara(p) === "alta" ? "codigo_alta" : "codigo_pin";
+  const resto: AccionAcceso[] =
+    p.estado === "termina_rotacion"
+      ? ["fecha_fin", "cerrar_equipos"]
+      : p.estado === "activo"
+        ? ["cerrar_equipos"]
+        : [];
   const extra: AccionAcceso[] = [];
   if (p.codigo) extra.push("anular_codigo");
   if (p.equipos > 0) extra.push("ver_equipos");
-  return [...base, ...extra];
+  return [codigo, "telefono", ...resto, ...extra];
 }
 
 /** Sin acentos, minúsculas y un espacio entre palabras (app.nombre_normalizado, 0805). */
@@ -215,6 +300,10 @@ export const TEXTO_EVENTO: Readonly<Record<string, string>> = {
   pin_definido: "Creó su PIN",
   codigo_alta_creado: "Recibió un código de la hoja",
   codigo_pin_dado: "Recibió un código para crear PIN nuevo",
+  codigo_enviado: "Se le mandó su código",
+  codigo_anulado_fallos: "Su código se anuló por 5 intentos fallidos",
+  telefono_cambiado: "Se guardó su teléfono",
+  telefono_quitado: "Se quitó su teléfono",
   pin_pausado: "Su PIN se pausó por intentos fallidos",
   pin_apagado: "Su PIN se apagó por intentos fallidos",
   passkey_registrada: "Activó su huella o cara",

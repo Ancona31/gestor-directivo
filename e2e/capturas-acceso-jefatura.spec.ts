@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
+import { llenarPersonas } from "./apoyo/agregar-personas";
 import { crearCodigo, sembrarHospital } from "./apoyo/entrada";
 import { sembrarFoto } from "./apoyo/fotos-perfil";
 import {
@@ -168,20 +169,22 @@ for (const tamano of ["telefono", "escritorio"] as const) {
 
       await page.locator("[data-agregar-personas]:visible").click();
       const alta = page.getByRole("dialog", { name: "Agregar personas" });
-      await alta
-        .getByLabel("Nombres, uno por renglón")
-        .fill(
-          "Dra. Wendy Recién Llegada\nDr. Alan Nuevo Ingreso\nDra. Bety Rotante Demo\nDr. Ciro Prueba Final\nDra. Laura Boceto Paz",
-        );
       await alta.getByLabel("Termina el").fill("2027-01-31");
+      await llenarPersonas(alta, [
+        { nombre: "Dra. Wendy Recién Llegada" },
+        { nombre: "Dr. Alan Nuevo Ingreso" },
+        { nombre: "Dra. Bety Rotante Demo" },
+        { nombre: "Dr. Ciro Prueba Final" },
+        { nombre: "Dra. Laura Boceto Paz" },
+      ]);
       await foto(page, `${pre}-03-agregar`, false);
       await alta.getByRole("button", { name: /^Vista previa/ }).click();
-      await expect(page.getByRole("dialog", { name: "Vista previa" })).toBeVisible();
+      const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
+      await expect(previa).toBeVisible();
       await foto(page, `${pre}-04-vista-previa`, false);
-      await page
-        .getByRole("dialog", { name: "Vista previa" })
-        .getByRole("button", { name: "Agregar e imprimir hoja de códigos" })
-        .click();
+      await previa.getByRole("button", { name: "Agregar sin enviar (imprimir hoja)" }).click();
+      const resultado = page.getByRole("dialog", { name: "Códigos", exact: true });
+      await resultado.getByRole("button", { name: /^Imprimir hoja/ }).click();
       const hoja = page.getByRole("dialog", { name: "Hoja de códigos" });
       await expect(hoja.locator("[data-tira]")).toHaveCount(4);
       await foto(page, `${pre}-05-hoja-de-codigos`, false);
@@ -191,15 +194,16 @@ for (const tamano of ["telefono", "escritorio"] as const) {
         await page.emulateMedia({ media: "screen" });
       }
       await hoja.getByRole("button", { name: "Listo" }).click();
+      await resultado.getByRole("button", { name: "Listo" }).last().click();
 
       await page
         .locator("li[data-persona]", { hasText: "Dr. Kevin Borrador Lima" })
         .getByRole("button", { name: /^Dr\. Kevin Borrador Lima/ })
         .click();
       const ficha = page.getByRole("dialog", { name: "Dr. Kevin Borrador Lima" });
-      await expect(ficha.getByText("Dar código para crear PIN nuevo")).toBeVisible();
+      await expect(ficha.getByText("Mandar código para crear PIN nuevo")).toBeVisible();
       await foto(page, `${pre}-07-ficha`, false);
-      await ficha.getByText("Dar código para crear PIN nuevo").click();
+      await ficha.getByText("Mandar código para crear PIN nuevo").click();
       await expect(
         ficha.getByRole("button", { name: "Confirmar con huella o cara" }),
       ).toBeVisible();
@@ -216,8 +220,10 @@ for (const tamano of ["telefono", "escritorio"] as const) {
       await page.getByRole("button", { name: "Cancelar" }).click();
 
       await page.getByRole("button", { name: "Acciones para Dr. Mario Esbozo Vega" }).click();
-      await page.getByRole("menuitem", { name: "Imprimir código nuevo" }).click();
-      await expect(page.getByText("Código nuevo agregado a la hoja para imprimir.")).toBeVisible();
+      await page.getByRole("menuitem", { name: "Mandar otro código de alta" }).click();
+      await page.getByRole("button", { name: "Crear código" }).click();
+      await page.getByRole("button", { name: "Imprimir hoja (1)" }).click();
+      await expect(hoja.locator("[data-tira]")).toHaveCount(1);
       await foto(page, `${pre}-11-codigo-agregado`, false);
 
       if (tema === "light" && tamano === "escritorio") {
