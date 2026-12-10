@@ -52,3 +52,12 @@ construido. Etiquetas: **[Ángel]** · **[Aceptada]** · **[Claude]** · **[Desc
 - [Ángel] Quién lo construye (sin decidir): «va a ser una coordinación entre piso y quirófano, porque
   no todo es de piso y tampoco todo es de quirófano. Probablemente vamos a encargar la construcción
   de todo eso a piso y ya después integrarlo aquí con quirófano. Lo estoy pensando todavía.»
+- [Ángel] Quién construye (decidido, 10-dic): «quirófano va a construir todo eso de las solicitudes
+  de osteosíntesis».
+- [Ángel] Proveedor por plantilla: «podemos linkear literal la plantilla a un proveedor: la plantilla
+  de DHS, proveedor número 1… el proveedor va a estar linkeado por plantilla, no por hoja de
+  solicitud de osteosíntesis. Y como cada hoja de solicitud puede tener varias opciones, cada opción
+  va a quedar ligada a un proveedor… En ocasiones se llega a pedir hasta una tercera opción… opción 1
+  plantilla de DHS y ya trae precargado todo lo que trae el DHS junto con su proveedor; opción 2,
+  plantilla de DCS… y como tercera opción, un clavo PFN… La plantilla viene junto con el material
+  que se ocupa para hacer la cirugía y el proveedor que lo trae.»
