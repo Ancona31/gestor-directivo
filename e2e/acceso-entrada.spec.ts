@@ -17,9 +17,7 @@ import {
   motivoSinSupabase,
   PIN_DE_PRUEBA,
   psql,
-  sembrarJefatura,
   sembrarServicio,
-  type Jefatura,
 } from "./apoyo/supabase";
 
 // Entrada en un equipo nuevo (tanda 2b de Acceso; docs/especificacion/acceso.md §2–§5 y la
@@ -59,14 +57,6 @@ function sesionesDe(personaId: string) {
                 order by creado_en`)
     .split("\n")
     .filter(Boolean);
-}
-
-async function entrarJefe(page: Page, j: Jefatura) {
-  await page.goto("/entrar");
-  await page.getByLabel("Correo").fill(j.correo);
-  await page.getByLabel("Contraseña").fill(j.contrasena);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page).toHaveURL(/\/jefatura$/);
 }
 
 /** Crea el PIN de 6 en el flujo de dos pasos (se envía solo al sexto número). */

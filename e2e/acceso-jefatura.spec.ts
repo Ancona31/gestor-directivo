@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import sharp from "sharp";
 import {
   abrirHospital,
   elegirNombre,
@@ -8,8 +6,8 @@ import {
   escribirPin,
   sembrarHospital,
 } from "./apoyo/entrada";
+import { sembrarFoto } from "./apoyo/fotos-perfil";
 import {
-  clienteDePruebas,
   darPin,
   exigirSegundoFactor,
   haySupabase,
@@ -71,34 +69,6 @@ async function entrarConPin(context: BrowserContext, hospital: string, nombre: s
   await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page).toHaveURL(/\/hoy$/);
   return page;
-}
-
-/** Foto de perfil vigente generada (degradado de colores, sin cara) para esa persona. */
-async function sembrarFoto(servicioId: string, personaId: string) {
-  const [unidad] = psql(`select unidad_id from public.servicios where id = '${servicioId}'`).split(
-    "\n",
-  );
-  const ruta = `${unidad}/${servicioId}/${personaId}/${randomUUID()}.webp`;
-  const imagen = await sharp({
-    create: { width: 256, height: 256, channels: 3, background: { r: 80, g: 140, b: 220 } },
-  })
-    .composite([
-      {
-        input: Buffer.from(
-          '<svg width="256" height="256"><circle cx="128" cy="110" r="56" fill="#f3cfb0"/><rect y="180" width="256" height="76" fill="#2f6db5"/></svg>',
-        ),
-      },
-    ])
-    .webp()
-    .toBuffer();
-  const { error } = await clienteDePruebas()
-    .storage.from("perfiles")
-    .upload(ruta, imagen, { contentType: "image/webp", upsert: true });
-  if (error) throw new Error(`foto: ${error.message}`);
-  psql(`insert into public.fotos_perfil (unidad_id, servicio_id, personal_id, ruta, bytes,
-                                         creado_por_sesion, confirmada_en)
-        values ('${unidad}', '${servicioId}', '${personaId}', '${ruta}', ${imagen.length},
-                gen_random_uuid(), now())`);
 }
 
 test("agregar personas: vista previa, hoja de códigos y la persona entra con su código", async ({
