@@ -1,0 +1,578 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import {
+  Alerta,
+  Aviso,
+  Avatar,
+  BarraBusqueda,
+  Boton,
+  ControlSegmentado,
+  EstadoVacio,
+  Hoja,
+  Insignia,
+  Menu,
+  Notificacion,
+  Pantalla,
+  clasesControl,
+  type OpcionMenu,
+} from "@/componentes/ui";
+import {
+  accionesDe,
+  coincideBusqueda,
+  ETIQUETA_ACCION,
+  insigniasDe,
+  nombreTres,
+  textoGrupo,
+  textoUltimoIngreso,
+  type AccionAcceso,
+  type PersonaAcceso,
+} from "@/lib/acceso/accesos-jefatura";
+import { fechaMerida } from "@/lib/dominio/fechas";
+import { fechaCorta, iniciales } from "@/lib/dominio/plantilla";
+import { quitarFotoDePersona } from "@/lib/servidor/acciones-foto";
+import { anularCodigos, nuevoCodigoAlta, nuevosCodigosAlta } from "@/lib/servidor/codigos-jefatura";
+import { ImprimirHojaCodigos, type TiraCodigo } from "../../_acceso/HojaCodigos";
+import { cambiarActivo, cambiarRotacion, cerrarDispositivosDe } from "../acciones";
+import { AgregarPersonas } from "./AgregarPersonas";
+import { FichaAcceso, type PedidoFicha, type VistaFicha } from "./FichaAcceso";
+import type { LecturaAccesos } from "./datos";
+import { TONO_INSIGNIA } from "./tonos";
+
+type Filtro = "" | "medico_base" | "residente" | "colegiada";
+
+const GRUPO_TIRA = {
+  medico_base: "Médico de base",
+  residente: "Residente",
+  colegiada: "Colegiada",
+};
+
+/** Mensajes de la maqueta J tras cada acción del «⋯». */
+const AVISO: Partial<Record<AccionAcceso, string>> = {
+  reimprimir: "Agregado a la hoja de códigos para imprimir.",
+  codigo_nuevo: "Código nuevo agregado a la hoja para imprimir.",
+  cerrar_equipos: "Sus equipos se cerraron. Su PIN sigue sirviendo.",
+  anular_codigo: "Código anulado. Ya no sirve.",
+};
+
+const COLUMNAS =
+  "grid-cols-[minmax(0,1fr)_44px] @[680px]:grid-cols-[minmax(0,2.3fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_minmax(0,1.2fr)_44px]";
+
+/**
+ * Jefatura › Accesos (maqueta J; docs/especificacion/acceso.md §7): quién ya entra, a quién le
+ * falta y qué hacer. Lista con estado por persona, filtro por grupo y búsqueda, el contador de la
+ * transición, «Agregar personas» con su hoja de códigos y, en el «⋯» de cada renglón, las
+ * acciones. Tocar el nombre abre su ficha (equipos, registro y el código de 10 minutos).
+ */
+export function Accesos({
+  lectura,
+  arriba,
+  abajo,
+}: {
+  lectura: LecturaAccesos;
+  /** Avisos de acceso sin leer (los arma el servidor). */
+  arriba?: ReactNode;
+  /** Camino a Dispositivos. */
+  abajo?: ReactNode;
+}) {
+  const router = useRouter();
+  const parametros = useSearchParams();
+  const { personas, colegiada, resumen, direccion, fotos, origen } = lectura;
+  const [filtro, setFiltro] = useState<Filtro>("");
+  const [busqueda, setBusqueda] = useState("");
+  const [ficha, setFicha] = useState<{ id: string; vista: VistaFicha } | null>(() => {
+    const id = parametros.get("persona");
+    return id ? { id, vista: "ficha" } : null;
+  });
+  const [agregar, setAgregar] = useState(false);
+  const [pendientes, setPendientes] = useState<TiraCodigo[]>([]);
+  const [hojaAbierta, setHojaAbierta] = useState(false);
+  const [quitarFoto, setQuitarFoto] = useState<PersonaAcceso | null>(null);
+  const [baja, setBaja] = useState<PersonaAcceso | null>(null);
+  const [fechaFin, setFechaFin] = useState<{ p: PersonaAcceso; valor: string } | null>(null);
+  const [faltantes, setFaltantes] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, iniciar] = useTransition();
+  const ahora = useMemo(() => new Date(lectura.generadoEn), [lectura.generadoEn]);
+  const anio = Number(fechaMerida(ahora).slice(0, 4));
+  const hoy = fechaMerida(ahora);
+
+  const todas = useMemo(() => [...personas, ...(colegiada ?? [])], [personas, colegiada]);
+  const visibles = useMemo(
+    () =>
+      (filtro === "colegiada"
+        ? (colegiada ?? [])
+        : filtro
+          ? personas.filter((p) => p.grupo === filtro)
+          : todas
+      ).filter((p) => coincideBusqueda(p, busqueda)),
+    [filtro, busqueda, personas, colegiada, todas],
+  );
+  const faltan = personas.filter((p) => p.estado === "falta_pin" || p.estado === "codigo_vencido");
+  const elegida = ficha ? (todas.find((p) => p.id === ficha.id) ?? null) : null;
+
+  // Códigos impresos pendientes: avisar antes de salir de la página (se perderían).
+  useEffect(() => {
+    if (!pendientes.length) return;
+    const antes = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", antes);
+    return () => window.removeEventListener("beforeunload", antes);
+  }, [pendientes.length]);
+
+  function avisar(texto: string) {
+    setError(null);
+    setAviso(texto);
+  }
+
+  function aLaHoja(p: PersonaAcceso, codigo: string, venceEn: string) {
+    setPendientes((ts) => [
+      ...ts.filter((t) => t.nombre !== p.nombre),
+      { nombre: p.nombre, grupo: GRUPO_TIRA[p.grupo], codigo, venceEn, fin: p.fin },
+    ]);
+  }
+
+  function pedir(pedido: PedidoFicha, p: PersonaAcceso) {
+    setError(null);
+    switch (pedido) {
+      case "reimprimir":
+      case "codigo_nuevo":
+        return iniciar(async () => {
+          const r = await nuevoCodigoAlta(p.id);
+          if (!r.ok) return setError(r.error);
+          aLaHoja(p, r.codigo, r.venceEn);
+          avisar(AVISO[pedido]!);
+        });
+      case "codigo_pin":
+        return setFicha({ id: p.id, vista: "confirmar" });
+      case "ver_equipos":
+        return setFicha({ id: p.id, vista: "ficha" });
+      case "cerrar_equipos":
+        return iniciar(async () => {
+          const r = await cerrarDispositivosDe(p.id);
+          if (!r.ok) return setError(r.error);
+          avisar(AVISO.cerrar_equipos!);
+        });
+      case "anular_codigo":
+        return iniciar(async () => {
+          const r = await anularCodigos(p.id);
+          if (!r.ok) return setError("No se pudo anular. Vuelve a intentarlo.");
+          avisar(AVISO.anular_codigo!);
+        });
+      case "fecha_fin":
+        setFicha(null);
+        return setFechaFin({ p, valor: p.fin ?? "" });
+      case "quitar_foto":
+        setFicha(null);
+        return setQuitarFoto(p);
+      case "baja":
+        setFicha(null);
+        return setBaja(p);
+    }
+  }
+
+  function opciones(p: PersonaAcceso): OpcionMenu[] {
+    const lista: OpcionMenu[] = accionesDe(p).map((a) => ({
+      etiqueta: ETIQUETA_ACCION[a],
+      alElegir: () => pedir(a, p),
+    }));
+    if (fotos[p.id])
+      lista.push({ etiqueta: "Quitar foto", alElegir: () => pedir("quitar_foto", p) });
+    lista.push({ etiqueta: "Dar de baja", destructiva: true, alElegir: () => pedir("baja", p) });
+    return lista;
+  }
+
+  const porcentaje = resumen.total ? Math.round((resumen.conPin / resumen.total) * 100) : 0;
+  const subtitulo = [direccion.servicio, direccion.hospital].filter(Boolean).join(" · ");
+
+  return (
+    <Pantalla
+      titulo="Accesos"
+      subtitulo={subtitulo}
+      ancho="amplio"
+      compactoEscritorio
+      aLaDerecha={
+        <Boton icono="mas" onClick={() => setAgregar(true)} data-agregar-personas="">
+          Agregar personas
+        </Boton>
+      }
+    >
+      <div className="flex flex-col gap-6 pb-8">
+        {arriba}
+
+        <section
+          aria-label="Cambio a PIN"
+          className="esquina-continua flex flex-col gap-2 rounded-grupo bg-superficie px-4 py-3"
+        >
+          <span className="text-cuerpo text-texto">
+            <b className="font-redondeada text-titulo-3 tabular-nums">
+              {resumen.conPin} de {resumen.total}
+            </b>{" "}
+            ya crearon su PIN
+          </span>
+          <span
+            className="h-2 overflow-hidden rounded-full bg-relleno-fuerte"
+            role="progressbar"
+            aria-valuenow={porcentaje}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Ya crearon su PIN"
+          >
+            <span
+              className="block h-full rounded-full bg-verde transition-[width] duration-(--duracion-media) motion-reduce:transition-none"
+              style={{ width: `${porcentaje}%` }}
+            />
+          </span>
+          {resumen.enlacesHasta ? (
+            <small className="text-pie text-texto-secundario">
+              Los enlaces anteriores se apagan el {fechaCorta(resumen.enlacesHasta, anio)}.
+            </small>
+          ) : null}
+          {faltan.length ? (
+            <div className="pt-1">
+              <Boton
+                variante="tintado"
+                tamano="compacto"
+                icono="imprimir"
+                onClick={() => setFaltantes(true)}
+              >
+                {`Imprimir códigos para ${faltan.length === 1 ? "1 persona" : `los ${faltan.length}`}`}
+              </Boton>
+            </div>
+          ) : null}
+        </section>
+
+        {pendientes.length && !hojaAbierta ? (
+          <Aviso
+            tono="info"
+            accion={
+              <Boton variante="tintado" tamano="compacto" onClick={() => setHojaAbierta(true)}>
+                Ver hoja
+              </Boton>
+            }
+          >
+            {pendientes.length === 1
+              ? "1 código listo para imprimir."
+              : `${pendientes.length} códigos listos para imprimir.`}
+          </Aviso>
+        ) : null}
+        {error ? (
+          <Aviso tono="error" anunciar="urgente">
+            {error}
+          </Aviso>
+        ) : null}
+
+        <div className="flex flex-col gap-3 @container">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <ControlSegmentado
+              etiqueta="Grupo"
+              opciones={[
+                { valor: "", etiqueta: "Todos" },
+                { valor: "medico_base", etiqueta: "Médicos de base" },
+                { valor: "residente", etiqueta: "Residentes" },
+                ...(colegiada ? [{ valor: "colegiada", etiqueta: "Colegiada" }] : []),
+              ]}
+              valor={filtro}
+              alCambiar={(v) => setFiltro(v as Filtro)}
+              className="max-w-full overflow-x-auto"
+            />
+            <BarraBusqueda
+              valor={busqueda}
+              alCambiar={setBusqueda}
+              marcador="Buscar por nombre"
+              etiqueta="Buscar por nombre"
+              className="md:max-w-xs"
+            />
+          </div>
+
+          <div className="esquina-continua @container overflow-visible rounded-grupo bg-superficie">
+            <div
+              aria-hidden="true"
+              className={`hidden min-h-9 items-center gap-x-3 rounded-t-grupo bg-superficie-hundida py-1.5 pr-1.5 pl-4 text-leyenda font-semibold text-texto-secundario @[680px]:grid ${COLUMNAS}`}
+            >
+              <span>Nombre</span>
+              <span>Grupo</span>
+              <span>Estado</span>
+              <span>Último ingreso</span>
+              <span />
+            </div>
+            {visibles.length === 0 ? (
+              <div className="px-4 py-8">
+                <EstadoVacio
+                  icono="personas"
+                  titulo={busqueda ? "Nadie con ese nombre" : "Nadie en este grupo"}
+                  descripcion={
+                    busqueda
+                      ? "Revisa cómo lo escribiste."
+                      : "Agrega personas pegando la lista de nombres."
+                  }
+                />
+              </div>
+            ) : (
+              <ul aria-label="Personas" className="divide-y divide-separador">
+                {visibles.map((p) => (
+                  <Renglon
+                    key={p.id}
+                    p={p}
+                    foto={fotos[p.id] ?? null}
+                    anio={anio}
+                    ahora={ahora}
+                    opciones={p.grupo === "colegiada" ? null : opciones(p)}
+                    alAbrir={() => setFicha({ id: p.id, vista: "ficha" })}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+          <p className="px-4 text-pie text-texto-secundario">
+            Los PIN olvidados los resuelve cada quien con su huella. Solo si alguien no trae su
+            teléfono, le das un código desde «⋯».
+          </p>
+        </div>
+
+        {abajo}
+      </div>
+
+      <FichaAcceso
+        persona={elegida}
+        foto={elegida ? (fotos[elegida.id] ?? null) : null}
+        vistaInicial={ficha?.vista ?? "ficha"}
+        alCerrar={() => {
+          setFicha(null);
+          if (parametros.get("persona")) router.replace("/jefatura/accesos", { scroll: false });
+        }}
+        alPedir={pedir}
+        alAviso={avisar}
+      />
+
+      <AgregarPersonas
+        abierta={agregar}
+        alCerrar={() => setAgregar(false)}
+        existentes={personas.map((p) => p.nombre)}
+        alAgregar={(tiras) => {
+          setAgregar(false);
+          if (!tiras.length) return;
+          setPendientes((ts) => [...ts, ...tiras]);
+          setHojaAbierta(true);
+        }}
+      />
+
+      <ImprimirHojaCodigos
+        abierta={hojaAbierta && pendientes.length > 0}
+        tiras={pendientes}
+        datos={{
+          hospital: direccion.hospital,
+          servicio: direccion.servicio,
+          codigoHospital: direccion.codigo,
+          origen,
+        }}
+        alCerrar={() => setHojaAbierta(false)}
+        alTerminar={() => {
+          setHojaAbierta(false);
+          setPendientes([]);
+        }}
+      />
+
+      <Alerta
+        abierto={faltantes}
+        alCerrar={() => setFaltantes(false)}
+        icono="imprimir"
+        titulo={`¿Imprimir códigos para ${faltan.length === 1 ? "1 persona" : `los ${faltan.length}`}?`}
+        mensaje="A quien aún no crea su PIN se le da un código nuevo; el que tenía deja de servir."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setFaltantes(false) },
+          {
+            etiqueta: "Imprimir",
+            alElegir: () => {
+              setFaltantes(false);
+              const lista = faltan;
+              iniciar(async () => {
+                const r = await nuevosCodigosAlta(lista.map((p) => p.id));
+                for (const c of r.codigos) {
+                  const p = lista.find((x) => x.id === c.persona);
+                  if (p) aLaHoja(p, c.codigo, c.venceEn);
+                }
+                if (r.error) setError(r.error);
+                if (r.codigos.length) {
+                  setAviso(
+                    `Hoja lista con ${r.codigos.length} ${r.codigos.length === 1 ? "código nuevo" : "códigos nuevos"}.`,
+                  );
+                  setHojaAbierta(true);
+                }
+              });
+            },
+          },
+        ]}
+      />
+
+      <Alerta
+        abierto={quitarFoto !== null}
+        alCerrar={() => setQuitarFoto(null)}
+        titulo="¿Quitar la foto?"
+        mensaje={`Se quitará la foto de ${quitarFoto?.nombre ?? ""}. Si es residente, tendrá que subir otra al volver a entrar.`}
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitarFoto(null) },
+          {
+            etiqueta: "Quitar",
+            estilo: "destructiva",
+            alElegir: () => {
+              const p = quitarFoto;
+              setQuitarFoto(null);
+              if (!p) return;
+              iniciar(async () => {
+                const r = await quitarFotoDePersona(p.id);
+                if (!r.ok) return setError(r.error);
+                avisar("Foto quitada.");
+                router.refresh();
+              });
+            },
+          },
+        ]}
+      />
+
+      <Alerta
+        abierto={baja !== null}
+        alCerrar={() => setBaja(null)}
+        titulo={`¿Dar de baja a ${baja?.nombre ?? ""}?`}
+        mensaje="Deja de entrar desde este momento, en todos sus equipos. Lo que capturó se conserva."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setBaja(null) },
+          {
+            etiqueta: "Dar de baja",
+            estilo: "destructiva",
+            alElegir: () => {
+              const p = baja;
+              setBaja(null);
+              if (!p) return;
+              iniciar(async () => {
+                if (p.version === null) return setError("Recarga la página y vuelve a intentarlo.");
+                const r = await cambiarActivo(p.id, p.version, false);
+                if (!r.ok) return setError(r.error);
+                avisar(`${nombreTres(p.nombre)} ya no puede entrar.`);
+              });
+            },
+          },
+        ]}
+      />
+
+      <Hoja
+        abierto={fechaFin !== null}
+        alCerrar={() => setFechaFin(null)}
+        titulo="Fin de rotación"
+        tamano="chico"
+        accionIzquierda={
+          <Boton variante="plano" onClick={() => setFechaFin(null)}>
+            Cancelar
+          </Boton>
+        }
+        accionDerecha={
+          <Boton
+            variante="plano"
+            cargando={ocupado}
+            onClick={() => {
+              const f = fechaFin;
+              if (!f) return;
+              iniciar(async () => {
+                const fin = f.valor || null;
+                const r = await cambiarRotacion(f.p.id, true, fin);
+                if (!r.ok) return setError(r.error);
+                setFechaFin(null);
+                avisar(
+                  fin
+                    ? `${nombreTres(f.p.nombre)} rota hasta el ${fechaCorta(fin, anio)}: ese día termina su acceso.`
+                    : `${nombreTres(f.p.nombre)} es rotante, sin fecha de fin.`,
+                );
+              });
+            }}
+          >
+            Guardar
+          </Boton>
+        }
+      >
+        <div className="flex flex-col gap-2 pb-4">
+          <label className="px-4 text-pie text-texto-secundario" htmlFor="fin-de-rotacion">
+            Termina el
+          </label>
+          <input
+            id="fin-de-rotacion"
+            type="date"
+            min={hoy}
+            value={fechaFin?.valor ?? ""}
+            onChange={(e) => setFechaFin((f) => (f ? { ...f, valor: e.target.value } : f))}
+            className={clasesControl}
+          />
+          <p className="px-4 text-pie text-texto-secundario">Ese día su acceso se apaga solo.</p>
+        </div>
+      </Hoja>
+
+      <Notificacion
+        visible={aviso !== null}
+        alCerrar={() => setAviso(null)}
+        titulo={aviso ?? ""}
+        icono="cheque"
+        tono="verde"
+        duracion={2600}
+      />
+    </Pantalla>
+  );
+}
+
+function Renglon({
+  p,
+  foto,
+  anio,
+  ahora,
+  opciones,
+  alAbrir,
+}: {
+  p: PersonaAcceso;
+  foto: string | null;
+  anio: number;
+  ahora: Date;
+  opciones: OpcionMenu[] | null;
+  alAbrir: () => void;
+}) {
+  const grupo = textoGrupo(p);
+  const insignias = insigniasDe(p, anio).map((i) => (
+    <Insignia key={i.texto} tono={TONO_INSIGNIA[i.tono]}>
+      {i.texto}
+    </Insignia>
+  ));
+  return (
+    <li
+      data-persona={p.id}
+      className={`relative grid items-center gap-x-3 gap-y-1 py-2 pr-1.5 pl-4 ${COLUMNAS} min-h-[54px] [grid-template-areas:'nom_men'_'est_men'] @[680px]:[grid-template-areas:'nom_gru_est_ult_men']`}
+    >
+      <button
+        type="button"
+        onClick={alAbrir}
+        className="flex min-w-0 items-center gap-2.5 rounded-md text-left [grid-area:nom] active:opacity-70"
+      >
+        <Avatar texto={iniciales(p.nombre)} semilla={p.id} tamano="chico" foto={foto} />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-cuerpo font-medium text-texto">{p.nombre}</span>
+          <small className="truncate text-pie text-texto-secundario @[680px]:hidden">{grupo}</small>
+        </span>
+      </button>
+      <span className="hidden truncate text-subencabezado text-texto-secundario [grid-area:gru] @[680px]:block">
+        {grupo}
+      </span>
+      <span className="flex flex-wrap gap-1 pl-[42px] [grid-area:est] @[680px]:pl-0">
+        {insignias}
+      </span>
+      <span className="hidden text-pie text-texto-secundario [grid-area:ult] @[680px]:block">
+        {textoUltimoIngreso(p, ahora)}
+      </span>
+      <span className="[grid-area:men]">
+        {opciones ? (
+          <Menu
+            etiqueta={`Acciones para ${p.nombre}`}
+            opciones={opciones}
+            claseDisparador="relative inline-flex size-11 items-center justify-center rounded-full text-texto-secundario active:bg-relleno [@media(hover:hover)]:hover:bg-relleno"
+          />
+        ) : null}
+      </span>
+    </li>
+  );
+}

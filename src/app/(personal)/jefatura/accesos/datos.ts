@@ -1,0 +1,131 @@
+import { headers } from "next/headers";
+import type { EstadoAcceso, PersonaAcceso } from "@/lib/acceso/accesos-jefatura";
+import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
+import { origenPublico } from "@/lib/servidor/origen";
+import { jefeDeLaPeticion } from "../datos";
+
+/**
+ * Lecturas de Jefatura › Accesos, con la sesión del jefe o del suplente: la base decide el servicio
+ * y la unidad (app.accesos_del_servicio y app.resumen_accesos_del_servicio, 0807;
+ * app.direccion_del_hospital, 0812). Las fotos van en UN lote (fotosDelServicio). La colegiada se
+ * lista solo si quien mira la modera (app.personas_de_la_colegiada, 0810); si no, no aparece.
+ */
+
+export interface DireccionHospital {
+  /** Código de la dirección fija (/h/<código>); null si la unidad aún no tiene uno. */
+  codigo: string | null;
+  hospital: string;
+  servicio: string;
+}
+
+export interface LecturaAccesos {
+  personas: PersonaAcceso[];
+  /** Quien modera la colegiada la ve en el filtro «Colegiada» (solo lista). */
+  colegiada: PersonaAcceso[] | null;
+  resumen: { total: number; conPin: number; enlacesHasta: string | null };
+  direccion: DireccionHospital;
+  /** Origen público de la app (para la dirección y el QR de la hoja). */
+  origen: string;
+  fotos: Record<string, string>;
+  /** Hoy en el reloj del servicio, para la fecha mínima del fin de rotación. */
+  generadoEn: string;
+}
+
+const ESTADOS = new Set<EstadoAcceso>([
+  "activo",
+  "falta_pin",
+  "codigo_vencido",
+  "pin_apagado",
+  "termina_rotacion",
+  "baja",
+]);
+
+function estado(texto: string | null): EstadoAcceso {
+  return ESTADOS.has(texto as EstadoAcceso) ? (texto as EstadoAcceso) : "falta_pin";
+}
+
+function codigo(tipo: string | null, vence: string | null): PersonaAcceso["codigo"] {
+  return (tipo === "alta" || tipo === "pin") && vence ? { tipo, venceEn: vence } : null;
+}
+
+function falla(que: string, error: { message: string } | null): never {
+  throw new Error(`No se pudo leer ${que}: ${error?.message ?? "sin datos"}`);
+}
+
+export async function leerAccesos(): Promise<LecturaAccesos> {
+  const { cliente } = await jefeDeLaPeticion();
+  const [filas, resumen, direccion, residentes, personal, colegiada, cabeceras] = await Promise.all(
+    [
+      cliente.schema("app").rpc("accesos_del_servicio"),
+      cliente.schema("app").rpc("resumen_accesos_del_servicio"),
+      cliente.schema("app").rpc("direccion_del_hospital"),
+      cliente.from("residentes").select("personal_id, grado"),
+      cliente.from("personal").select("id, version").eq("activo", true),
+      cliente.schema("app").rpc("personas_de_la_colegiada"),
+      headers(),
+    ],
+  );
+  if (filas.error || !filas.data) falla("los accesos", filas.error);
+  if (resumen.error) falla("el resumen de accesos", resumen.error);
+  if (direccion.error) falla("la dirección del hospital", direccion.error);
+  const grado = new Map((residentes.data ?? []).map((r) => [r.personal_id, r.grado]));
+  const version = new Map((personal.data ?? []).map((p) => [p.id, p.version]));
+
+  const personas = filas.data.map((f): PersonaAcceso => ({
+    id: f.personal_id,
+    nombre: f.nombre,
+    grupo: f.grupo === "medico_base" ? "medico_base" : "residente",
+    detalle: f.grupo === "residente" ? (grado.get(f.personal_id) ?? null) : null,
+    estado: estado(f.estado),
+    codigo: codigo(f.codigo_tipo, f.codigo_vence_en),
+    fin: f.fin_acceso,
+    ultimoIngreso: f.ultimo_ingreso,
+    equipos: f.equipos ?? 0,
+    faltaFoto: f.falta_foto === true,
+    version: version.get(f.personal_id) ?? null,
+  }));
+  // La colegiada: solo si quien mira la modera (si no, la base responde 42501 y no se muestra).
+  const deColegiada = colegiada.error
+    ? null
+    : (colegiada.data ?? [])
+        .filter((c) => c.activo)
+        .map((c): PersonaAcceso => ({
+          id: c.personal_id,
+          nombre: c.nombre,
+          grupo: "colegiada",
+          detalle: c.servicio_origen_nombre,
+          estado: estado(c.estado),
+          codigo: codigo(c.codigo_tipo, c.codigo_vence_en),
+          fin: null,
+          ultimoIngreso: c.ultimo_ingreso,
+          equipos: c.equipos ?? 0,
+          faltaFoto: false,
+          version: null,
+        }));
+
+  const r = resumen.data?.[0] as
+    { total: number; con_pin: number; enlaces_hasta?: string | null } | undefined;
+  const d = direccion.data?.[0];
+  // Fotos de la gente de Piso del servicio, en un solo lote (la colegiada no tiene foto, 0809).
+  const fotos = await fotosDelServicio(
+    cliente,
+    personas.map((p) => p.id),
+  );
+  return {
+    personas,
+    colegiada: deColegiada && deColegiada.length ? deColegiada : null,
+    resumen: {
+      total: r?.total ?? 0,
+      conPin: r?.con_pin ?? 0,
+      enlacesHasta: r?.enlaces_hasta ?? null,
+    },
+    direccion: {
+      codigo: d?.codigo ?? null,
+      hospital: d?.hospital ?? "",
+      servicio: d?.servicio ?? "",
+    },
+    origen: origenPublico(cabeceras),
+    fotos,
+    generadoEn: new Date().toISOString(),
+  };
+}

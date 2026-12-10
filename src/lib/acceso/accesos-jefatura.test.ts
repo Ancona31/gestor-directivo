@@ -65,9 +65,9 @@ describe("último ingreso", () => {
         AHORA,
       ),
     ).toBe("Código hasta el 16 dic");
-    expect(textoUltimoIngreso({ ultimoIngreso: null, estado: "falta_pin", codigo: null }, AHORA)).toBe(
-      "—",
-    );
+    expect(
+      textoUltimoIngreso({ ultimoIngreso: null, estado: "falta_pin", codigo: null }, AHORA),
+    ).toBe("—");
   });
 });
 
@@ -101,14 +101,16 @@ describe("acciones del «⋯»", () => {
 describe("Agregar personas", () => {
   it("renglones limpios, sin vacíos ni repetidos (sin acentos ni mayúsculas)", () => {
     expect(
-      lineasDeNombres("Dra. Wendy  Recién Llegada\n\n  dra. wendy recien llegada\r\nDr.\tAlan Nuevo\n"),
+      lineasDeNombres(
+        "Dra. Wendy  Recién Llegada\n\n  dra. wendy recien llegada\r\nDr.\tAlan Nuevo\n",
+      ),
     ).toEqual(["Dra. Wendy Recién Llegada", "Dr. Alan Nuevo"]);
   });
 
   it("cuenta las nuevas frente a la lista que ya está", () => {
-    expect(cuantasNuevas(["Dra. Laura Boceto Paz", "Dr. Alan", "Al"], ["DRA. LAURA BOCETO PAZ"])).toBe(
-      1,
-    );
+    expect(
+      cuantasNuevas(["Dra. Laura Boceto Paz", "Dr. Alan", "Al"], ["DRA. LAURA BOCETO PAZ"]),
+    ).toBe(1);
     expect(nombreNormalizado("  Óscar   ENSAYO ")).toBe("oscar ensayo");
   });
 

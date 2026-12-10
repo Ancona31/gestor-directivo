@@ -9,12 +9,7 @@ import { fechaCorta } from "@/lib/dominio/plantilla";
 
 /** Estados de app.accesos_del_servicio (0807) y de app.personas_de_la_colegiada (0810). */
 export type EstadoAcceso =
-  | "activo"
-  | "falta_pin"
-  | "codigo_vencido"
-  | "pin_apagado"
-  | "termina_rotacion"
-  | "baja";
+  "activo" | "falta_pin" | "codigo_vencido" | "pin_apagado" | "termina_rotacion" | "baja";
 
 export type GrupoAcceso = "medico_base" | "residente" | "colegiada";
 
@@ -73,9 +68,7 @@ export function insigniasDe(
 ): { texto: string; tono: TonoEstado }[] {
   const foto = { texto: "Falta su foto", tono: "amarillo" as const };
   if (p.faltaFoto && p.estado === "activo") return [foto];
-  return p.faltaFoto && p.estado !== "baja"
-    ? [textoEstado(p, anio), foto]
-    : [textoEstado(p, anio)];
+  return p.faltaFoto && p.estado !== "baja" ? [textoEstado(p, anio), foto] : [textoEstado(p, anio)];
 }
 
 /** «Médico de base», «Residente R2», «Colegiada · Anestesiología». */
@@ -169,12 +162,7 @@ export function accionesDe(
 
 /** Sin acentos, minúsculas y un espacio entre palabras (app.nombre_normalizado, 0805). */
 export function nombreNormalizado(nombre: string): string {
-  return nombre
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  return nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 export const MAXIMO_PERSONAS = 200;
@@ -211,6 +199,61 @@ export function cuantasNuevas(lineas: readonly string[], existentes: readonly st
 export function resumenPrevia(nuevas: number, hasta: string): string {
   if (nuevas === 0) return "No hay nadie nuevo que agregar.";
   return `Se agregarán ${nuevas} ${nuevas === 1 ? "persona" : "personas"}. Cada una recibe un código de un solo uso, válido hasta el ${hasta}.`;
+}
+
+/** Renglón del registro de la ficha (maqueta F1: «Entró desde un equipo nuevo»). */
+export const TEXTO_EVENTO: Readonly<Record<string, string>> = {
+  equipo_nuevo: "Entró desde un equipo nuevo",
+  entrada_pin: "Entró con su nombre y PIN",
+  entrada_passkey: "Entró con su huella o cara",
+  codigo_usado: "Usó un código de un solo uso",
+  pin_definido: "Creó su PIN",
+  codigo_alta_creado: "Recibió un código de la hoja",
+  codigo_pin_dado: "Recibió un código para crear PIN nuevo",
+  pin_pausado: "Su PIN se pausó por intentos fallidos",
+  pin_apagado: "Su PIN se apagó por intentos fallidos",
+  passkey_registrada: "Activó su huella o cara",
+  foto_cambiada: "Cambió su foto",
+  foto_quitada: "Se quitó su foto",
+  accesos_cerrados_por_persona: "Cerró todos sus accesos",
+  dispositivo_cerrado_por_persona: "Cerró uno de sus equipos",
+  enlace_migrado: "Dejó su enlace y entra con PIN",
+  acceso_vencido: "Terminó su acceso",
+};
+
+/** «iPhone · Safari», «Mac · Chrome»…: lo justo para reconocer el aparato. */
+export function aparato(navegador: string | null): {
+  nombre: string;
+  icono: "telefono" | "barra-lateral";
+} {
+  const ua = navegador ?? "";
+  const movil = /iPhone|Android|Mobile/i.test(ua);
+  const sistema = /iPhone/.test(ua)
+    ? "iPhone"
+    : /iPad/.test(ua)
+      ? "iPad"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Mac OS X|Macintosh/.test(ua)
+          ? "Mac"
+          : /Windows/.test(ua)
+            ? "Windows"
+            : /Linux/.test(ua)
+              ? "Linux"
+              : "Dispositivo";
+  const programa = /Edg\//.test(ua)
+    ? "Edge"
+    : /Chrome\//.test(ua)
+      ? "Chrome"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Safari\//.test(ua)
+          ? "Safari"
+          : null;
+  return {
+    nombre: programa ? `${sistema} · ${programa}` : sistema,
+    icono: movil || /iPad/.test(ua) ? "telefono" : "barra-lateral",
+  };
 }
 
 /** Busca por nombre o grupo, sin acentos ni mayúsculas. */
