@@ -43,8 +43,9 @@ Formulario corto, lista de ajustes:
 - Paciente: NSS, nombre, edad.
 - Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9), con texto libre.
 - Material de osteosíntesis: sí/no y cuál. Sangre: paquetes y tipo.
-- Incapacidad: sí/no; tipo (riesgo de trabajo · enfermedad general); fecha de inicio. «Prolongada»
-  la calcula la app por los días desde el inicio (por confirmar).
+- Incapacidad: sí/no; tipo (riesgo de trabajo · enfermedad general); fecha de inicio. **«Prolongada»
+  la calcula la app**: más de 100 días desde el inicio, sea riesgo de trabajo o enfermedad general;
+  el médico no la marca. El tipo se conserva («Prolongada · riesgo de trabajo · 132 días»).
 - Prioridad: prioritario o puede esperar. Ruta: ambulatoria o con ingreso.
 - **Protocolo**: cada punto se palomea y lleva **su fecha**: laboratorios, electrocardiograma, tele de
   tórax, radiografía de la lesión, valoración preoperatoria (apto), valoración preanestésica (apto).
@@ -53,8 +54,9 @@ Formulario corto, lista de ajustes:
   subir el documento o una captura para corroborar el protocolo si hiciera falta».
 - Solo se puede enviar con el protocolo completo y vigente; lo que falta o está vencido se dice en
   llano. No se aparta fecha a un incompleto.
-- Vigencias de fábrica, configurables por el jefe: valoración preoperatoria 6 meses, preanestésica 3
-  meses, laboratorios 3 meses (por confirmar frente a los 30 días de Piso).
+- Vigencias de fábrica para consulta externa, configurables por el jefe: valoración preoperatoria 6
+  meses, preanestésica 3 meses, laboratorios 3 meses. Son más largas que en Piso (laboratorios 30
+  días) porque son pacientes programados, no hospitalizados; la de Piso no cambia.
 - El médico ve sus solicitudes y su estado (en cola, programada con fecha, suspendida).
 
 ## 5. Tablero del servicio
@@ -99,5 +101,4 @@ material y proveedor, estadística por cirujano.
 
 ## 8. Preguntas abiertas
 
-1. Vigencia de laboratorios: ¿3 meses para externa y 30 días para piso, o una sola?
-2. «Prolongada»: ¿la marca el médico o la calcula la app, y desde cuántos días?
+Ninguna por ahora.

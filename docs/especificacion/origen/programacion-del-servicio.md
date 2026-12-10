@@ -59,3 +59,11 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
   «creo que de 3 meses». ¿Es distinta por origen o cambia también la de Piso?
 - [No se habló] «Prolongado»: ¿lo marca el médico o lo calcula la app por días desde el inicio?
 - [No se habló] Cómo pasa al censo el paciente de externa que ingresa (pendiente desde el 27-nov).
+
+## 5. Respuestas del 10 de diciembre
+
+- [Ángel] Vigencia de laboratorios: «Los laboratorios de consulta externa tienen más vigencia porque
+  son pacientes programados, o sea, que no entraron directamente por una fractura o están
+  hospitalizados con patologías… hasta 3 meses.» La de Piso (30 días) no cambia.
+- [Ángel] Prolongada: «los médicos regularmente no la marcan. Debe calcular la aplicación. Más de 100
+  días es una incapacidad prolongada, ya sea de enfermedad general o riesgo de trabajo.»
