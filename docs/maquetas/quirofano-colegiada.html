@@ -1,7 +1,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Quirófano · Modo colegiado</title>
-<meta name="claude:search" content="Maqueta navegable del modo colegiado de un quirófano de hospital: calendario de semana y día con salas por turno, arrastrar y soltar, alta de cirugías con buscadores CIE-10 y CIE-9 y sangre, panel del moderador y acta imprimible. Su configuración tiene salas y turnos, un panel de personas con lista y editor, y servicios del hospital como casillas compactas que se marcan la primera vez. Incluye un enlace público de solo lectura. Parece una agenda de quirófanos o un programa quirúrgico semanal. Datos ficticios.">
+<meta name="claude:search" content="Maqueta navegable del modo colegiado de un quirófano de hospital: calendario de semana y día con salas por turno, arrastrar y soltar, alta de cirugías con buscadores CIE-10 y CIE-9 y sangre, panel del moderador y acta imprimible. Su configuración tiene salas y turnos, un panel de personas con lista y editor, y servicios del hospital como casillas compactas que se marcan la primera vez. Incluye un enlace público de solo lectura y un selector de 5, 8 o 15 salas. Parece una agenda de quirófanos o un programa quirúrgico semanal. Datos ficticios.">
 <meta name="description" content="Maqueta navegable del modo colegiado de Quirófano de Argus. Datos ficticios.">
 <style>
 /* VOICE  trabajo institucional, sobrio, tipo Apple (skill apple-design del repo)
@@ -230,13 +230,13 @@ button.set:active,.set.tap:active{background:var(--press)}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 
 /* Tablero */
-.tb{display:grid;grid-template-columns:96px repeat(var(--ns),minmax(0,1fr));background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);overflow:hidden}
+.tb{--cmin:216px;display:grid;min-width:min-content;grid-template-columns:96px repeat(var(--ns),minmax(var(--cmin),1fr));background:var(--cell);border-radius:16px}
 .tb .sala{display:contents}
-.tb-h{padding:9px 10px 8px;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);background:var(--sunk);min-width:0}
+.tb-h{position:sticky;top:var(--dsltop,0px);z-index:4;padding:9px 10px 8px;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);background:var(--sunk);min-width:0}
 .tb-h b{display:block;font-size:15px;letter-spacing:-.02em}
 .tb-h small{display:block;font-size:12px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tb-corner{background:var(--sunk);box-shadow:inset 0 -.5px 0 var(--sep)}
-.tb-tl{padding:9px 10px;box-shadow:inset 0 -.5px 0 var(--sep);font-size:13px;font-weight:700}
+.tb-corner{position:sticky;top:var(--dsltop,0px);left:0;z-index:6;background:var(--sunk);box-shadow:inset 0 -.5px 0 var(--sep)}
+.tb-tl{position:sticky;left:0;z-index:3;background:var(--cell);padding:9px 10px;box-shadow:inset 0 -.5px 0 var(--sep);font-size:13px;font-weight:700}
 .tb-tl small{display:block;font-weight:500;color:var(--label2);font-size:12px}
 .tb-c{padding:6px;display:flex;flex-direction:column;gap:5px;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);min-width:0;min-height:96px}
 .tb-c.no{background:repeating-linear-gradient(135deg,var(--hatch) 0 6px,transparent 6px 12px)}
@@ -263,6 +263,8 @@ button.libre:active{background:color-mix(in srgb,var(--green) 18%,transparent)}
 .nooff{font-size:12px;color:var(--label2);padding:2px}
 @media (max-width:760px){
   .tb{display:block;background:none;box-shadow:none;border-radius:0}
+  .dsl.dsl-tel{overflow:visible;background:none;box-shadow:none;border-radius:0}
+  .tb-h{position:static}
   .tb-corner,.tb-tl{display:none}
   .tb .sala{display:block;background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--line);overflow:hidden;margin-bottom:12px}
   .tb-h{box-shadow:inset 0 -.5px 0 var(--sep);display:flex;align-items:baseline;gap:8px;padding:11px 14px}
@@ -380,7 +382,7 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .ghost{position:fixed;left:0;top:0;z-index:200;pointer-events:none;margin:0;box-shadow:0 18px 40px -12px var(--sh-3),0 4px 10px -4px var(--sh-2);opacity:.97;transition:none}
 .dragsrc{opacity:.3}
 .tgt{outline:2px dashed var(--orange)!important;outline-offset:1px}
-.tb.cpt{grid-template-columns:52px repeat(var(--ns),minmax(0,1fr))}
+.tb.cpt{--cmin:124px;grid-template-columns:52px repeat(var(--ns),minmax(var(--cmin),1fr))}
 .tb.cpt .tb-h{padding:7px 6px}
 .tb.cpt .tb-h b{font-size:13.5px}
 .tb.cpt .tb-h small{font-size:11px}
@@ -399,12 +401,14 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .cpnote .ic{color:var(--label3);margin-top:1px}
 
 /* Día en columnas (Agregar y Mover a) */
-.dcw{overflow-x:auto;overscroll-behavior-x:contain;border-radius:14px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);margin-top:10px}
-.dc{display:grid;grid-template-columns:42px repeat(var(--ns),minmax(78px,1fr));min-width:min-content}
-.dc-h{height:44px;padding:6px 6px 4px;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);background:var(--sunk);min-width:0}
+.dcw{border-radius:14px}
+.dslw:has(>.dcw){margin-top:10px}
+.dc{--cmin:116px;display:grid;min-width:min-content;grid-template-columns:42px repeat(var(--ns),minmax(var(--cmin),1fr))}
+.dc-h{position:sticky;top:var(--dsltop,0px);z-index:4;height:44px;padding:6px 6px 4px;box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);background:var(--sunk);min-width:0}
 .dc-h b{display:block;font-size:13px;letter-spacing:-.01em}
 .dc-h small{display:block;font-size:11px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dc-ax .dc-h{box-shadow:inset 0 -.5px 0 var(--sep)}
+.dc-ax{position:sticky;left:0;z-index:5;background:var(--cell)}
+.dc-ax .dc-h{z-index:6;box-shadow:inset 0 -.5px 0 var(--sep)}
 .dc-axb{position:relative}
 .dc-axb span{position:absolute;right:5px;transform:translateY(-1px);font-size:10.5px;color:var(--label2);font-variant-numeric:tabular-nums}
 .dc-b{position:relative;cursor:crosshair;box-shadow:inset .5px 0 0 var(--sep);background-image:repeating-linear-gradient(to bottom,var(--sep) 0 .5px,transparent .5px var(--hs,24px))}
@@ -457,16 +461,15 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .modal .ft .btn{flex:1 1 140px}
 .modal.noanim{animation:none}
 .modal.wide{width:min(860px,calc(100vw - 32px))}
+@media (max-width:600px){.modal.wide{width:auto}}
 .set[disabled]{opacity:.45}
 .optl button{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .optl button b{font-weight:600}
 
 /* Semana completa: filas = salas (partidas por turno), columnas = días */
-.wkw{position:relative;overflow:auto;overscroll-behavior:contain;max-height:max(440px,calc(100dvh - 150px));border-radius:16px;background:var(--cell);box-shadow:0 0 0 .5px var(--line)}
-.wk{display:grid;grid-template-columns:64px 34px repeat(7,minmax(0,1fr));min-width:1060px}
-@media (min-width:1100px){.wkw:not(.ro){overflow:visible;max-height:none}.wkw:not(.ro) .wk-hd,.wkw:not(.ro) .wk-cn{top:var(--mbh,0px)}.wkw:not(.ro) .wk-cn{border-top-left-radius:16px}.wkw:not(.ro) .wk-hd:last-of-type{border-top-right-radius:16px}}
-.wk-cn{position:sticky;top:0;left:0;z-index:5;background:var(--sunk);grid-column:1/3;box-shadow:inset 0 -.5px 0 var(--sep);display:flex;align-items:flex-end;padding:0 8px 6px;font-size:11px;font-weight:600;color:var(--label2)}
-.wk-hd{position:sticky;top:0;z-index:4;display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:7px 8px 6px;background:var(--sunk);box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);min-width:0;transition:background-color .12s}
+.wk{--cmin:164px;display:grid;min-width:min-content;grid-template-columns:64px 34px repeat(7,minmax(var(--cmin),1fr))}
+.wk-cn{position:sticky;top:var(--dsltop,0px);left:0;z-index:5;background:var(--sunk);grid-column:1/3;box-shadow:inset 0 -.5px 0 var(--sep);display:flex;align-items:flex-end;padding:0 8px 6px;font-size:11px;font-weight:600;color:var(--label2)}
+.wk-hd{position:sticky;top:var(--dsltop,0px);z-index:4;display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:7px 8px 6px;background:var(--sunk);box-shadow:inset .5px 0 0 var(--sep),inset 0 -.5px 0 var(--sep);min-width:0;transition:background-color .12s}
 .wk-hd b{font-size:14px;letter-spacing:-.015em;color:var(--acc)}
 .wk-hd small{font-size:11.5px;color:var(--label2);white-space:nowrap}
 .wk-hd:hover{background:var(--press)}.wk-hd:active{background:var(--press)}
@@ -481,12 +484,12 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .wk-x.no,.wkr.no{background:repeating-linear-gradient(135deg,var(--hatch) 0 5px,transparent 5px 10px)}
 .wk-x.no::before,.wkr.no::before{display:none}
 .wk-x.drop,.wkr.drop{background:color-mix(in srgb,var(--acc-solid) 12%,transparent);box-shadow:inset 0 0 0 2px var(--acc-solid)}
-.wc{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:4px;width:100%;min-height:19px;padding:1px 4px;border-radius:5px;font-size:11.5px;line-height:15px;background:color-mix(in srgb,var(--sc) 13%,var(--cell));color:var(--label);text-align:left;transition:transform .12s,opacity .2s}
+.wc{display:flex;flex-wrap:wrap;align-items:center;gap:1px 4px;width:100%;min-height:19px;padding:1px 4px;border-radius:5px;font-size:11.5px;line-height:15px;background:color-mix(in srgb,var(--sc) 13%,var(--cell));color:var(--label);text-align:left;transition:transform .12s,opacity .2s}
 .wc:active{transform:scale(.97)}
 .wc .t{font-weight:700;font-variant-numeric:tabular-nums}
 .wc .ab{height:15px;font-size:9.5px;padding:0 3px;border-radius:4px;letter-spacing:.01em}
-.wc .p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
-.wc .k{display:flex;gap:1px;color:var(--label2)}
+.wc .p{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.wc .k{display:flex;gap:1px;margin-left:auto;color:var(--label2)}
 .wc .k .ic{width:11px;height:11px;stroke-width:2.2}
 .wc.prop{background:color-mix(in srgb,var(--sc) 4%,var(--cell));outline:1px dashed color-mix(in srgb,var(--sc) 75%,transparent);outline-offset:-1px}
 .wc.prop .p{font-style:italic}
@@ -497,12 +500,12 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .wl b{margin-left:auto;font-weight:600;color:var(--label2);font-size:10px}
 .wl.ro{color:var(--label2);background:none;box-shadow:inset 0 0 0 1px var(--dash)}
 button.wl:active{background:color-mix(in srgb,var(--green) 18%,transparent)}
-.wk.nar{grid-template-columns:38px 22px repeat(7,minmax(0,1fr));min-width:660px}
+.wk.nar{--cmin:108px;grid-template-columns:38px 22px repeat(7,minmax(var(--cmin),1fr))}
 .wk.nar .wk-tl{left:38px;padding-left:5px}
 .wk.nar .wk-sl{padding:5px 3px 5px 6px}
 .wk.nar .wk-hd{padding:6px 5px}
 .wk.nar .wk-hd b{font-size:12.5px}.wk.nar .wk-hd small{font-size:10.5px}
-.wk.nar .wc{grid-template-columns:auto minmax(0,1fr);gap:0 3px;padding:2px 4px;line-height:13px;font-size:11px}
+.wk.nar .wc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 3px;padding:2px 4px;line-height:13px;font-size:11px}
 .wk.nar .wc .ab{justify-self:end}
 .wk.nar .wc .p{grid-column:1/-1}
 .wk.nar .wc .k{display:none}
@@ -538,7 +541,12 @@ button.wl:active{background:color-mix(in srgb,var(--green) 18%,transparent)}
 /* Paciente hospitalizado */
 .hq{font-size:17px;line-height:23px;font-weight:600;letter-spacing:-.02em;margin:14px 6px 6px;text-align:center}
 /* Acta: tablero de la semana */
-.paper table.sem{table-layout:fixed;font-size:9.5px;line-height:1.25;min-width:620px}
+.paper table.sem{table-layout:fixed;font-size:9.5px;line-height:1.25;min-width:712px}
+.paper .dslw{--dslc:#fff}
+.paper .dsl{border-radius:0;background:none;box-shadow:none}
+.paper .dsl.dsl-on{max-height:none;overflow-y:hidden}
+.paper .dslf.r{border-radius:0}
+@media screen{.paper table.sem th:nth-child(-n+2),.paper table.sem td.g,.paper table.sem td.tu{position:sticky;background:#fff;z-index:2}.paper table.sem th:first-child,.paper table.sem td.g{left:0}.paper table.sem th:nth-child(2),.paper table.sem td.tu{left:44px}}
 .paper table.sem th,.paper table.sem td{border:.5px solid #9a9a9a;padding:2px 3px;vertical-align:top}
 .paper table.sem th{font-size:10px;white-space:nowrap}
 .paper table.sem td.g{font-size:10px}
@@ -984,6 +992,34 @@ html::-webkit-scrollbar{display:none}
   .desplazando.sb-sale{scrollbar-color:color-mix(in srgb,var(--sb) 55%,transparent) transparent}
   .desplazando.sb-sale2{scrollbar-color:color-mix(in srgb,var(--sb) 22%,transparent) transparent}
 }
+/* ───── Tableros con columnas: cada columna tiene un ancho mínimo en el que su tarjeta se lee completa.
+   Si no caben, el tablero se desplaza de lado dentro de su propio marco (la página nunca): la primera columna
+   queda fija a la izquierda, el encabezado fijo arriba y un desvanecido en el borde avisa que hay más.
+   Se desplaza con la rueda (Mayús + rueda), el trackpad, el dedo o arrastrando el fondo con el puntero ───── */
+.dslw{position:relative;min-width:0;--dslc:var(--cell)}
+.dsl{position:relative;min-width:0;overflow:clip;border-radius:16px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);--dsltop:var(--mbh,0px)}
+.dsl.dsl-on{overflow:auto;overscroll-behavior-x:contain;max-height:max(420px,calc(100dvh - var(--mbh,0px) - 20px));--dsltop:0px}
+.dsl.dsl-on.panea{cursor:grabbing;-webkit-user-select:none;user-select:none}
+.dsl.dsl-on.panea *{cursor:grabbing!important}
+.dslf{position:absolute;top:0;bottom:0;width:34px;pointer-events:none;opacity:0;transition:opacity .25s ease-out;z-index:9}
+.dslf.l{left:var(--dslx,0px);background:linear-gradient(to right,var(--dslc),transparent)}
+.dslf.r{right:0;border-radius:0 16px 16px 0;background:linear-gradient(to left,var(--dslc),transparent)}
+.dslw.mas-l>.dslf.l,.dslw.mas-r>.dslf.r{opacity:1}
+.dsl{scrollbar-width:none}
+.dsl::-webkit-scrollbar{display:none}
+/* Barras propias del tablero, superpuestas: delgadas, sin ocupar lugar; aparecen al desplazar y se desvanecen */
+.dslb{position:absolute;z-index:10;pointer-events:none;opacity:0;transition:opacity .8s ease-out}
+.dslb.on{opacity:1;transition-duration:.12s}
+.dslb.x{height:8px}
+.dslb.y{width:8px}
+.dslb i{position:absolute;border-radius:8px;background:var(--sb);will-change:transform}
+.dslb.x i{top:1.5px;bottom:1.5px;left:0;width:40px}
+.dslb.y i{left:1.5px;right:1.5px;top:0;height:40px}
+.dslb.on i{pointer-events:auto;cursor:default}
+.dslb i:hover,.dslb.arr i{background:var(--sb2)}
+.dslb.x i:hover,.dslb.x.arr i{top:.5px;bottom:.5px}
+.dslb.y i:hover,.dslb.y.arr i{left:.5px;right:.5px}
+@media print{.dslf,.dslb{display:none}.dsl,.dsl.dsl-on{overflow:visible;max-height:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 
@@ -1119,18 +1155,22 @@ const ROLES={
 const DIAS=[['Lunes','Lun',14],['Martes','Mar',15],['Miércoles','Mié',16],['Jueves','Jue',17],['Viernes','Vie',18],['Sábado','Sáb',19],['Domingo','Dom',20]];
 const dl=d=>`${DIAS[d][0].toLowerCase()} ${DIAS[d][2]} dic`;
 /* Salas del hospital: el índice de cada sala no cambia; las que se quitan salen de todas las vistas */
-const SALAS=[...Array(8)].map((_,i)=>'Sala '+(i+1));
+const SALAS=[...Array(15)].map((_,i)=>'Sala '+(i+1));
 const GONE=new Set();
-const act=()=>SALAS.map((_,i)=>i).filter(i=>!GONE.has(i));
+/* Maqueta: cuántas salas tiene el hospital de ejemplo (5, 8 o 15). Las de más quedan fuera de todas las vistas */
+let NSAL=8;const HID=new Set();
+function ponerSalas(n){NSAL=n;HID.clear();for(let i=n;i<15;i++)HID.add(i);}
+ponerSalas(8);
+const act=()=>SALAS.map((_,i)=>i).filter(i=>!GONE.has(i)&&!HID.has(i));
 const salaCorta=s=>{const m=/^Sala (\d+)$/.exec(SALAS[s]);return m?'S'+m[1]:SALAS[s].slice(0,4);};
 const TUR=[{k:'mat',n:'Matutino',a:480,b:840},{k:'ves',n:'Vespertino',a:840,b:1230},{k:'noc',n:'Nocturno',a:1230,b:1440}];
 function trR(){TUR[0].b=TUR[1].a;TUR[1].b=TUR[2].a;TUR.forEach((T,i)=>T.r=i===2?`${hm(T.a)} en adelante`:`${hm(T.a)}–${hm(T.b)}`);}
 trR();
 /* Ofrecer los huecos libres a otros servicios. Sala 1 y Sala 4 no los ofrecen; Sala 2 sí */
-const OFRECE=[false,true,true,false,true,true,true,true];
+const OFRECE=[false,true,true,false,true,true,true,true,true,true,true,true,true,true,true];
 /* Quién puede usar cada sala: fija de un solo servicio, o de varios (todos, colegiada; o solo los de la lista) */
 const MODO=SALAS.map((_,s)=>({fija:({0:'ORT',1:'ORT',3:'GIN'})[s]||'',todos:s!==5,lista:s===5?['OFT','ORL']:[]}));
-const BASE=[['ORT','ORT'],['ORT','col'],['CG','col'],['GIN','GIN'],['col','col'],[null,'col'],['col','col'],['END','col']];
+const BASE=[['ORT','ORT'],['ORT','col'],['CG','col'],['GIN','GIN'],['col','col'],[null,'col'],['col','col'],['END','col'],['URO','col'],['col','col'],['NCX','col'],['CPED','col'],['col','col'],['ONC','col'],['col','col']];
 /* Turnos que opera cada sala: [matutino, vespertino, nocturno]. Sábado y domingo (jornada acumulada) tienen los mismos tres turnos */
 const TOP=SALAS.map(()=>[1,1,0]);
 /* Reparto de la semana tipo: REP[sala][día][turno] = servicio, 'col' (colegiada) o 'no' (sin turno) */
@@ -1250,7 +1290,36 @@ const RAW=[
  [4,6,'09:00',180,'ONC','Rafael Cimé Pool',66,'Cáncer gástrico','Gastrectomía subtotal',0,'Engrapadora lineal',1],
  [4,7,'08:00',45,'END','Teodora Uc Chan',53,'Dispepsia en estudio','Endoscopia alta',0,'',0],
  [5,4,'08:00',120,'ORT','Esteban Pat Ek',28,'Fractura de diáfisis humeral derecha','Reducción abierta y placa de húmero',1,'Placa de húmero',0],
- [2,6,'10:15',120,'ORT','Ofelia Dzib Canul',79,'Fractura de cuello femoral derecho','Artroplastia parcial de cadera derecha',0,'Prótesis parcial de cadera',1]
+ [2,6,'10:15',120,'ORT','Ofelia Dzib Canul',79,'Fractura de cuello femoral derecho','Artroplastia parcial de cadera derecha',0,'Prótesis parcial de cadera',1],
+ /* Salas 9 a 15: solo se ven con «Salas: 15» en la barra de la maqueta */
+ [0,8,'08:00',120,'URO','Gerardo Pech Cocom',62,'Hiperplasia prostática','Resección transuretral de próstata',0,'',0],
+ [0,8,'10:30',60,'URO','Fidel Canul Pat',35,'Varicocele izquierdo','Varicocelectomía',0,'',0],
+ [0,8,'14:00',90,'CG','Norberto Tzuc Ek',47,'Hernia inguinal derecha','Hernioplastia inguinal con malla',0,'Malla de polipropileno',0],
+ [0,9,'08:00',90,'CG','Rosalía Chan Ku',43,'Colecistitis crónica litiásica','Colecistectomía laparoscópica',1,'',0],
+ [0,9,'11:00',120,'GIN','Marisol Yam Tun',45,'Miomatosis uterina','Histerectomía total abdominal',1,'',1],
+ [0,10,'08:00',180,'NCX','Ignacio Balam Ek',54,'Conducto lumbar estrecho','Laminectomía descompresiva lumbar',0,'',0],
+ [0,10,'15:00',90,'ORL','Octavio May Pool',26,'Desviación septal','Septoplastia',0,'',0],
+ [0,11,'08:00',90,'CPED','Emiliano Kuk Chan',5,'Testículo no descendido derecho','Orquidopexia derecha',0,'',0],
+ [0,11,'10:15',75,'CPED','Ximena Cauich Ek',6,'Hernia inguinal bilateral','Plastía inguinal bilateral',0,'',0],
+ [0,12,'09:00',45,'OFT','Clemente Uc Tamayo',71,'Catarata senil izquierda','Facoemulsificación con lente intraocular',0,'Lente intraocular',0],
+ [0,12,'14:30',120,'ANG','Bertha Poot Cen',64,'Insuficiencia venosa de pierna izquierda','Safenectomía izquierda',0,'',0],
+ [0,13,'08:00',150,'ONC','Lourdes Dzib Pat',50,'Cáncer de tiroides','Tiroidectomía total',0,'',0],
+ [0,13,'14:00',60,'URO','Samuel Ek Uicab',41,'Litiasis ureteral derecha','Ureteroscopia con litotricia',0,'Fibra de láser',0],
+ [0,14,'08:00',90,'CPX','Joaquina Tun Ku',58,'Hemorroides grado IV','Hemorroidectomía',0,'',0],
+ [0,14,'11:00',120,'CPR','Damián Couoh Can',33,'Cicatriz hipertrófica en antebrazo','Resección de cicatriz y colgajo local',0,'',0],
+ [1,8,'08:00',120,'URO','Héctor Canché Dzul',66,'Tumor de vejiga','Resección transuretral de vejiga',0,'',1],
+ [1,9,'09:00',120,'CG','Ana Laura Pech Moo',39,'Enfermedad por reflujo','Funduplicatura laparoscópica',0,'',0],
+ [1,10,'08:00',240,'NCX','Ramón Cen Ku',47,'Tumor cerebral frontal derecho','Craneotomía para resección de tumor',0,'Neuronavegador',1],
+ [1,11,'08:00',60,'CPED','Mateo Chi Balam',8,'Hipertrofia adenoamigdalina','Adenoamigdalectomía',0,'',0],
+ [1,13,'09:00',180,'ONC','Graciela Uc Herrera',57,'Cáncer de mama izquierda','Mastectomía radical modificada',0,'',1],
+ [1,14,'14:00',90,'GIN','Paola Kantún Chi',29,'Quiste de ovario derecho','Quistectomía de ovario laparoscópica',0,'',0],
+ [2,8,'08:00',90,'URO','Fausto Chuc Tun',59,'Hiperplasia prostática','Resección transuretral de próstata',0,'',0],
+ [2,12,'08:00',60,'OFT','Amparo Chablé Ek',68,'Pterigión nasal derecho','Resección de pterigión con autoinjerto',0,'',0],
+ [2,13,'10:00',120,'ONC','Rubén Tamayo Cauich',61,'Cáncer gástrico','Gastrectomía subtotal',0,'Engrapadora lineal',1],
+ [3,9,'08:00',120,'CG','Efraín Mex Dzul',52,'Hernia ventral','Hernioplastia ventral con malla',0,'Malla de polipropileno',0],
+ [3,11,'09:00',90,'CPED','Regina Tec Pool',4,'Hernia inguinal bilateral','Plastía inguinal bilateral',0,'',0],
+ [4,8,'08:00',60,'URO','Isidro Pat Canul',44,'Varicocele izquierdo','Varicocelectomía',0,'',0],
+ [4,10,'08:00',150,'NCX','Wilma Ek Chan',63,'Conducto lumbar estrecho','Laminectomía descompresiva lumbar',0,'',0]
 ];
 /* Ortopedia: pacientes de piso (hospitalizados, con cama y días de estancia al día de la junta). Los demás de Ortopedia vienen de consulta externa */
 const HOSP={'Jorge Luis May Tzec':[305,3],'María Candelaria Chi Pool':[312,5],'Martín Cetina Chan':[308,2],'Antonia May Canché':[315,4],
@@ -1635,7 +1704,7 @@ function resaltar(d,t){
 const DXC={'Gonartrosis derecha grado IV':'M17.1','Fractura de meseta tibial izquierda':'S82.1','Lesión del manguito rotador derecho':'S46.0','Fractura intertrocantérica de cadera derecha':'S72.1','Coxartrosis izquierda':'M16.1','Hiperplasia prostática':'N40','Amigdalitis crónica':'J35.0','Colecistitis crónica litiásica':'K80.1','Hernia inguinal derecha':'K40.9','Úlcera crónica de pierna izquierda':'L97','Hemorroides grado IV':'K64.3','Miomatosis uterina':'D25.9','Paridad satisfecha':'Z30.2','Quiste de ovario derecho':'N83.2','Gonartrosis izquierda grado IV':'M17.1','Derrame pericárdico':'I31.3','Litiasis renal izquierda':'N20.0','Dolor abdominal crónico en estudio':'R10.4','Catarata senil derecha':'H25.9','Catarata senil izquierda':'H25.9','Pterigión nasal derecho':'H11.0','Fractura de mandíbula':'S02.6','Insuficiencia venosa de pierna izquierda':'I87.2','Cáncer de mama izquierda':'C50.9','Testículo no descendido derecho':'Q53.1','Sangrado de tubo digestivo bajo':'K92.2','Dispepsia en estudio':'K30','Coledocolitiasis':'K80.5','Tumor cerebral frontal derecho':'C71.1','Fractura de radio distal derecho':'S52.5','Artrosis glenohumeral derecha':'M19.0','Pseudoartrosis de clavícula izquierda':'M84.1','Síndrome del túnel del carpo derecho':'G56.0','Tumor de colon derecho':'C18.2','Desviación septal':'J34.2','Hiperplasia endometrial':'N85.0','Coxartrosis derecha':'M16.1','Perforación timpánica derecha':'H72.9','Hipertrofia adenoamigdalina':'J35.3','Hernia inguinal bilateral':'K40.2','Conducto lumbar estrecho':'M48.0','Fístula anal':'K60.3','Cáncer de tiroides':'C73','Anemia en estudio':'D64.9','Várices esofágicas':'I85.9','Empiema pleural derecho':'J86.9','Espondilolistesis L4–L5':'M43.1','Fractura bimaleolar de tobillo izquierdo':'S82.8','Pie diabético izquierdo':'E11.5','Enfermedad por reflujo':'K21.9','Pólipo endometrial':'N84.0','Litiasis ureteral derecha':'N20.1','Secuelas de quemadura en mano derecha':'T95.2','Desprendimiento de retina izquierda':'H33.0','Terceros molares incluidos':'K01.1','Disfagia en estudio':'R13','Lesión del ligamento cruzado anterior':'S83.5','Fractura diafisaria de fémur izquierdo':'S72.3','Prolapso uterino grado III':'N81.3','Tumor de ovario izquierdo':'D27','Hernia ventral':'K43.9','Varicocele izquierdo':'I86.1','Sinusitis crónica':'J32.9','Isquemia crítica de pierna derecha':'I70.2','Pólipo de colon':'K63.5','Genu varo con artrosis medial':'M21.1','Material de osteosíntesis doloroso':'T84.8','Fractura de cuello femoral izquierdo':'S72.0','Lesión cervical de alto grado':'N87.2','Cicatriz hipertrófica en antebrazo':'L91.0','Tumor de vejiga':'C67.9','Cáncer gástrico':'C16.9','Fractura de diáfisis humeral derecha':'S42.3','Fractura de cuello femoral derecho':'S72.0'};
 const OPC={'Artroplastia total de rodilla derecha':'81.54','Artroplastia total de rodilla izquierda':'81.54','Reducción abierta y fijación interna de tibia':'79.36','Artroscopia de hombro con reparación':'83.63','Osteosíntesis con tornillo dinámico de cadera':'79.35','Artroplastia total de cadera izquierda':'81.51','Artroplastia total de cadera derecha':'81.51','Resección transuretral de próstata':'60.29','Amigdalectomía':'28.2','Colecistectomía laparoscópica':'51.23','Hernioplastia inguinal con malla':'53.05','Injerto de piel de espesor parcial':'86.69','Hemorroidectomía':'49.46','Histerectomía total abdominal':'68.49','Salpingoclasia bilateral':'66.32','Quistectomía de ovario laparoscópica':'65.25','Ventana pericárdica':'37.12','Nefrolitotomía percutánea':'55.04','Laparoscopia diagnóstica':'54.21','Facoemulsificación con lente intraocular':'13.41','Resección de pterigión con autoinjerto':'11.39','Reducción abierta y fijación de mandíbula':'76.76','Safenectomía izquierda':'38.59','Mastectomía radical modificada':'85.43','Orquidopexia derecha':'62.5','Colonoscopia diagnóstica':'45.23','Endoscopia alta con biopsia':'45.16','Colangiopancreatografía retrógrada endoscópica':'51.10','Craneotomía para resección de tumor':'01.59','Reducción abierta y placa volar de radio':'79.32','Artroplastia total de hombro derecho':'81.80','Retiro de material e injerto óseo':'78.01','Liberación del túnel del carpo':'04.43','Miomectomía abdominal':'68.29','Hemicolectomía derecha':'45.73','Septoplastia':'21.88','Histerectomía laparoscópica':'68.41','Timpanoplastia':'19.4','Adenoamigdalectomía':'28.3','Plastía inguinal bilateral':'53.10','Laminectomía descompresiva lumbar':'03.09','Fistulectomía anal':'49.12','Tiroidectomía total':'06.4','Colonoscopia con biopsia':'45.25','Ligadura endoscópica de várices':'42.33','Toracotomía con decorticación pulmonar':'34.51','Fijación transpedicular L4–L5':'81.08','Reducción abierta y fijación de tobillo':'79.36','Amputación transmetatarsiana':'84.12','Funduplicatura laparoscópica':'44.67','Histeroscopia con polipectomía':'68.29','Ureteroscopia con litotricia':'56.0','Liberación de contractura y colgajo':'86.84','Vitrectomía':'14.74','Extracción de terceros molares':'23.19','Endoscopia alta con dilatación':'42.92','Reconstrucción artroscópica del ligamento cruzado':'81.45','Clavo centromedular de fémur':'79.15','Histerectomía vaginal':'68.59','Ooforectomía laparoscópica':'65.31','Hernioplastia ventral con malla':'53.69','Varicocelectomía':'63.1','Cirugía endoscópica de senos paranasales':'22.63','Amputación supracondílea derecha':'84.17','Polipectomía endoscópica':'45.42','Osteotomía tibial alta':'77.27','Retiro de material de osteosíntesis':'78.60','Artroplastia parcial de cadera izquierda':'81.52','Artroplastia parcial de cadera derecha':'81.52','Conización cervical':'67.2','Resección de cicatriz y colgajo local':'86.3','Resección transuretral de vejiga':'57.49','Gastrectomía subtotal':'43.7','Endoscopia alta':'45.13','Reducción abierta y placa de húmero':'79.31'};
 /* Agregado médico (8 caracteres, como «1M1985OR»): número de beneficiario, sexo, año de nacimiento y régimen. Ficticio, armado con el nombre y la edad */
-const FEMS=new Set(['Socorro','Leonor','Carmen','Karen','Rosario','Dolores','Raquel','Jazmín','Wendy','Elsy','Guadalupe','Isabel','Beatriz','Noemí','Irma','Herminia']);
+const FEMS=new Set(['Lourdes','Marisol','Amparo','Socorro','Leonor','Carmen','Karen','Rosario','Dolores','Raquel','Jazmín','Wendy','Elsy','Guadalupe','Isabel','Beatriz','Noemí','Irma','Herminia']);
 const mujer=n=>{const f=n.split(' ')[0];return FEMS.has(f)||/a$/.test(f);};
 function agrDe(pac,ed,i){const f=mujer(pac),k=+ed<16?3:f&&i%3===0?2:1;return `${k}${f?'F':'M'}${2026-(+ed)-(i%2)}OR`;}
 const okAgr=v=>/^[1-9][MF](19|20)\d\d[A-Z]{2}$/.test(v||'');
@@ -1649,7 +1718,7 @@ let CS=RAW.map((r,i)=>{
 });
 const byPac=n=>CS.find(c=>c.pac===n);
 const byId=id=>CS.find(c=>c.id===id);
-const vivas=()=>CS.filter(c=>!c.x);
+const vivas=()=>CS.filter(c=>!c.x&&!HID.has(c.s));
 const fin=c=>c.a+c.du;
 const lugar=c=>`${DIAS[c.d][1]} ${DIAS[c.d][2]} · ${SALAS[c.s]} · ${hm(c.a)}`;
 /* Sangre: paquetes globulares y tipo (grupo y Rh). 'ST' = sin tipificar, queda como pendiente */
@@ -1883,6 +1952,7 @@ function bar(){
   <div class="mg"><span class="lbl-m hide-s">Pantalla</span><div class="seg" role="group" aria-label="Pantalla">${SCR.map(([k,n])=>`<button aria-pressed="${S.scr===k}" data-scr="${k}">${n}</button>`).join('')}</div></div>
   <div class="mg"><span class="lbl-m">Ver como</span><select class="sel" id="vercomo" aria-label="Ver como">${Object.entries(ROLES).map(([k,r])=>`<option value="${k}" ${S.role===k?'selected':''}>${r.t}</option>`).join('')}</select></div>
   <div class="mg"><span class="lbl-m">Momento</span><div class="seg" role="group" aria-label="Simular momento del ciclo">${[['carga','Carga preliminar'],['sesion','En sesión'],['cong','Sin cerrar'],['cerrada','Cerrada']].map(([k,n])=>`<button aria-pressed="${S.mom===k}" data-mom="${k}">${n}</button>`).join('')}</div></div>
+  <div class="mg"><span class="lbl-m">Salas</span><div class="seg" role="group" aria-label="Salas del hospital de ejemplo">${[5,8,15].map(n=>`<button aria-pressed="${NSAL===n}" data-nsal="${n}" title="Hospital de ejemplo con ${n} salas">${n}</button>`).join('')}</div></div>
   <div class="mg"><span class="lbl-m">Servicios</span><div class="seg" role="group" aria-label="Simular la configuración de servicios"><button aria-pressed="${S.svNuevo}" data-svmodo="nuevo">Sin configurar</button><button aria-pressed="${!S.svNuevo}" data-svmodo="listo">Configurados</button></div></div>
   <div class="mg"><span class="lbl-m">Tema</span><div class="seg" role="group" aria-label="Tema">${[['','Sistema'],['light','Claro'],['dark','Oscuro']].map(([k,n])=>`<button aria-pressed="${th===k}" data-th="${k}">${n}</button>`).join('')}</div></div>`;
 }
@@ -1954,7 +2024,7 @@ function huecoHTML(d,s,t,a,b,o,cpt){
 function tablero(d,cpt){
   const ss=S.fSala<0||cpt?act():[S.fSala];
   const tur=TUR.map((_,t)=>t).filter(t=>t<2||ss.some(s=>owner(d,s,t)!=='no'||vivas().some(c=>c.d===d&&c.s===s&&turnoDe(c.a)===t)));
-  let g=`<div class="tb ${cpt?'cpt':''}" style="--ns:${ss.length}"><div class="tb-corner" style="grid-row:1;grid-column:1"></div>`;
+  let g=`<div class="dslw"><div class="dsl dsl-tel" data-dslk="${cpt?'mod':'dia'}"><div class="tb ${cpt?'cpt':''}" style="--ns:${ss.length}"><div class="tb-corner dslc" style="grid-row:1;grid-column:1"></div>`;
   tur.forEach((t,r)=>g+=`<div class="tb-tl" style="grid-row:${r+2};grid-column:1">${cpt?TUR[t].n.slice(0,3)+'.':TUR[t].n}<small>${cpt?hm(TUR[t].a):TUR[t].r.replace(' en adelante',' →')}</small></div>`);
   ss.forEach((s,i)=>{
     const n=vivas().filter(c=>c.d===d&&c.s===s).length;
@@ -1974,7 +2044,7 @@ function tablero(d,cpt){
     });
     g+='</section>';
   });
-  return g+'</div>';
+  return g+'</div></div><i class="dslf l"></i><i class="dslf r"></i></div>';
 }
 function notaColor(d){
   const C=colores(d),out=[];
@@ -2016,7 +2086,7 @@ function libreW(d,s,t,o,ro){
 function obVar(o,d){if(!isSvc(o))return '';const g=S.fRes&&miSvc()&&o!==miSvc();return `--ob:var(--c${g?0:cx(o,d)})`;}
 function semana(ro,nar){
   const ss=S.fSala<0?act():[S.fSala];
-  let g=`<div class="wkw ${ro?'ro':''}" data-wkw="1"><div class="wk ${nar?'nar':''}"><div class="wk-cn" style="grid-row:1">${nar?'':'Sala · turno'}</div>`;
+  let g=`<div class="dslw"><div class="wkw dsl ${ro?'ro':''}" data-wkw="1" data-dslk="${PUBMODE?'pub':nar?'modsem':'sem'}"><div class="wk ${nar?'nar':''}"><div class="wk-cn dslc" style="grid-row:1">${nar?'':'Sala · turno'}</div>`;
   DIAS.forEach((x,d)=>{const n=vivas().filter(c=>c.d===d&&ss.includes(c.s)).length;
     g+=`<button class="wk-hd" style="grid-row:1;grid-column:${d+3}" data-vdia="${d}" title="Ver el ${x[0].toLowerCase()} ${x[2]} en la vista Día" aria-label="${x[0]} ${x[2]}: ${n} cirugías. Ver el día"><b>${x[1]} ${x[2]}</b><small>${n?n+(nar?' cir.':' cirugía'+(n===1?'':'s')):'Sin cirugías'}</small><span class="vd">${nar?'':'Ver día'}${I('cr','s13')}</span></button>`;});
   let r=2;
@@ -2032,7 +2102,7 @@ function semana(ro,nar){
       r++;
     });
   });
-  return g+'</div></div>';
+  return g+'</div></div><i class="dslf l"></i><i class="dslf r"></i></div>';
 }
 function semanaTel(ro){
   const ss=S.fSala<0?act():[S.fSala];
@@ -2110,9 +2180,9 @@ function dayCols(d,t,o){
     if(o.sel&&o.sel.s===s&&turnoDe(o.sel.a)===t){const bad=!!revisar(d,s,o.sel.a,o.du,o.ex).block;b+=`<div class="dnew ${bad?'bad':''}" style="top:${Y(o.sel.a)}px;height:${Math.round(o.du*k)}px">${o.lbl} ${hm(o.sel.a)}</div>`;}
     if(t<2)b+=`<i class="dfin" style="top:${Y(T.b)}px"></i>`;
     const ol=own==='col'?'Colegiada'+(soloEstos(s)?' · solo '+MODO[s].lista.map(k=>SV[k].a).join(', '):''):own==='no'?'Sin turno':sn(own)+(OFRECE[s]?'':' · no se ofrece');
-    cols+=`<div class="dc-col ${perm.ok?'':'na'} ${o.sel&&o.sel.s===s?'act':''}" data-col="${s}" ${perm.ok?'':`title="${esc(perm.w)}"`}><div class="dc-h"><b>${SALAS[s]}</b><small>${esc(ol)}</small></div><div class="dc-b" data-dcb="${s}" data-k="${k}" data-t0="${T0}" data-t1="${T1}" style="height:${H}px;--hs:${Math.round(30*k)}px">${b}</div></div>`;
+    cols+=`<div class="dc-col ${perm.ok?'':'na'} ${o.sel&&o.sel.s===s?'act':''}" data-col="${s}" ${(o.sel?o.sel.s===s:o.cur&&byId(o.cur).s===s)?'data-dslfoco="1"':''} ${perm.ok?'':`title="${esc(perm.w)}"`}><div class="dc-h"><b>${SALAS[s]}</b><small>${esc(ol)}</small></div><div class="dc-b" data-dcb="${s}" data-k="${k}" data-t0="${T0}" data-t1="${T1}" style="height:${H}px;--hs:${Math.round(30*k)}px">${b}</div></div>`;
   }
-  return `<div class="dcw" data-dcw="${o.act}"><div class="dc" style="--ns:${act().length}"><div class="dc-ax"><div class="dc-h"></div><div class="dc-axb" style="height:${H}px">${ax}</div></div>${cols}</div></div>
+  return `<div class="dslw"><div class="dcw dsl" data-dcw="${o.act}" data-dslk="dc-${o.act}"><div class="dc" style="--ns:${act().length}"><div class="dc-ax dslc"><div class="dc-h"></div><div class="dc-axb" style="height:${H}px">${ax}</div></div>${cols}</div></div><i class="dslf l"></i><i class="dslf r"></i></div>
   <div class="dcleg"><span><i style="background:color-mix(in srgb,var(--green) 14%,transparent);box-shadow:inset 0 0 0 1.5px var(--green)"></i>Cabe aquí</span><span><i style="background:repeating-linear-gradient(135deg,var(--hatch) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 .5px var(--dash)"></i>Preparación de sala (${S.prep} min)</span><span><i style="border-top:1.5px dashed var(--label3);height:0;border-radius:0"></i>Fin del turno</span>${o.cur?'<span><i style="box-shadow:inset 0 0 0 1.5px var(--acc)"></i>Lugar actual</span>':''}</div>`;
 }
 
@@ -2391,13 +2461,13 @@ function vActa(){
 }
 
 function actaSemana(){
-  let h=`<div class="pt"><table class="sem"><colgroup><col style="width:44px"><col style="width:38px">${DIAS.map(()=>'<col>').join('')}</colgroup><thead><tr><th>Sala</th><th>Turno</th>${DIAS.map(x=>`<th>${x[1]} ${x[2]}</th>`).join('')}</tr></thead><tbody>`;
+  let h=`<div class="dslw"><div class="pt dsl" data-dslk="acta"><table class="sem"><colgroup><col style="width:44px"><col style="width:38px">${DIAS.map(()=>'<col>').join('')}</colgroup><thead><tr><th class="dslc">Sala</th><th class="dslc">Turno</th>${DIAS.map(x=>`<th>${x[1]} ${x[2]}</th>`).join('')}</tr></thead><tbody>`;
   act().forEach(s=>{const n=SALAS[s],ts=turnosSala(s);ts.forEach((t,i)=>{
     h+=`<tr class="${i?'':'s0'}">${i?'':`<td class="g" rowspan="${ts.length}">${n}</td>`}<td class="tu">${TCOR[t]}</td>${DIAS.map((_,d)=>{
       const o=owner(d,s,t),L=vivas().filter(c=>c.d===d&&c.s===s&&turnoDe(c.a)===t).sort((a,b)=>a.a-b.a);
       if(o==='no'&&!L.length)return '<td class="no">—</td>';
       return `<td>${L.map(c=>`<div class="${estado(c)==='prop'?'pp':''}"><b>${hm(c.a)}</b> ${SV[c.sv].a}${c.hosp?' · H':''}<br>${esc(apell(c.pac))}</div>`).join('')}${L.length?'':`<span class="lb">Libre · ${o==='col'?'col.':o==='no'?'':SV[o].a}</span>`}</td>`;}).join('')}</tr>`;});});
-  return h+`</tbody></table></div><div style="font-size:10.5px;color:#444;margin-top:4px">Cada cirugía: hora de inicio, servicio y apellidos del paciente. H: paciente hospitalizado, programado directo. ${S.mom==='cerrada'?'':'En cursiva, propuestas aún sin autorizar. '}Rayado: sala sin turno. El detalle de cada cirugía va abajo, día por día.</div>`;
+  return h+`</tbody></table></div><i class="dslf l"></i><i class="dslf r"></i></div><div style="font-size:10.5px;color:#444;margin-top:4px">Cada cirugía: hora de inicio, servicio y apellidos del paciente. H: paciente hospitalizado, programado directo. ${S.mom==='cerrada'?'':'En cursiva, propuestas aún sin autorizar. '}Rayado: sala sin turno. El detalle de cada cirugía va abajo, día por día.</div>`;
 }
 
 /* ───── 6. Configuración ───── */
@@ -2916,7 +2986,7 @@ function copiar(t,btn){
   fin_(copiaVieja(t));
 }
 const pubNar=()=>matchMedia('(max-width:980px)').matches;
-function pubDia(){const P=S.pub;return CS.filter(c=>c.d===S.day&&(!c.x||c.cp)&&!GONE.has(c.s)&&(!P.svc||c.sv===P.svc)&&(P.sala<0||c.s===P.sala)).sort((x,y)=>x.s-y.s||x.a-y.a);}
+function pubDia(){const P=S.pub;return CS.filter(c=>c.d===S.day&&(!c.x||c.cp)&&!GONE.has(c.s)&&!HID.has(c.s)&&(!P.svc||c.sv===P.svc)&&(P.sala<0||c.s===P.sala)).sort((x,y)=>x.s-y.s||x.a-y.a);}
 function pubSemana(){const P=S.pub;return vivas().filter(c=>!GONE.has(c.s)&&(!P.svc||c.sv===P.svc)&&(P.sala<0||c.s===P.sala));}
 function fichaDatos(c){return [['Nombre completo',c.pac],['NSS',c.nss],['Agregado',c.agr],['Edad',String(c.ed),'años'],['Diagnóstico',c.dx],['Código CIE-10',c.cdx||''],['Operación',c.op],['Código CIE-9',c.cop||''],['Cirujano',c.cir],['Sala',SALAS[c.s]],['Fecha',`${pd2(DIAS[c.d][2])}/12/2026`,DIAS[c.d][0]],['Hora',hm(c.a),`Termina ${hm(fin(c))}, estimado`],['Duración',c.du+' min',dur(c.du)],['Sangre',c.san?`${paqTxt(c.sp)} ${c.st==='ST'?'sin tipificar':c.st}`:'No requiere',c.san?(c.st==='ST'?'Tipo pendiente':rhNeg(c.st)?'Paquetes globulares · Rh negativo':'Paquetes globulares'):'']];}
 function vPub(){
@@ -2988,7 +3058,7 @@ function hojaCir(id){
 }
 const MOTQ=['Acuerdo con el servicio','Falta de cama de terapia','No llegó el material','Cambio de anestesiólogo'];
 const MOTS=['Paciente aún no apto','Falta material','Cambio de cirujano','Petición del paciente'];
-function abrirMover(id,mode){const c=byId(id);S.mv={id,mode:mode||'mv',tipo:'mover',d:c.d,t:turnoDe(c.a),sel:null,mot:''};pintarMover(false);}
+function abrirMover(id,mode){HXP.delete('dc-mv');const c=byId(id);S.mv={id,mode:mode||'mv',tipo:'mover',d:c.d,t:turnoDe(c.a),sel:null,mot:''};pintarMover(false);}
 function necesitaMot(c,dest){
   if(S.mom!=='cerrada'||!isMod()||c.hosp)return false;
   const col=['prop','aut'].includes(estado(c));
@@ -3173,7 +3243,7 @@ function dcbClick(e,dcb){
   if(blk&&(!S.mv||+blk.dataset.bk!==S.mv.id)){const c=byId(+blk.dataset.bk);a=c.a;over=c.id;}
   else{const y=e.clientY-dcb.getBoundingClientRect().top;a=T0+Math.floor(y/k/15)*15;a=Math.max(T0,Math.min(a,T1-15));}
   const w=dcb.closest('[data-dcw]').dataset.dcw;
-  if(w==='ag'){const A=S.ag;A.s=s;A.a=a;A.err='';const sl=dcb.closest('.dcw').scrollLeft;render();const nw=document.querySelector('[data-dcw="ag"]');if(nw)nw.scrollLeft=sl;return;}
+  if(w==='ag'){const A=S.ag;A.s=s;A.a=a;A.err='';render();return;}
   if(S.mv){S.mv.sel={s,a,over};pintarMover(true);}
 }
 
@@ -3277,6 +3347,7 @@ document.addEventListener('click',e=>{
   if(b.id==='c-pubon'){S.pub.on=!S.pub.on;render();toast(S.pub.on?'El enlace público está activo.':'Enlace apagado: ya no abre para nadie.',S.pub.on?'check':'info');return;}
   if(b.id==='c-pubauto'){S.pub.auto=!S.pub.auto;render();return;}
   if(b.id==='c-pubnew'){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';S.pub.cod=[...Array(8)].map(()=>A[Math.floor(Math.random()*A.length)]).join('');render();toast('Enlace nuevo creado. El anterior dejó de funcionar.');return;}
+  if(D.nsal){ponerSalas(+D.nsal);const A=act();if(HID.has(S.fSala))S.fSala=-1;if(HID.has(S.pub.sala))S.pub.sala=-1;if(!A.includes(S.ag.s))S.ag.s=A[0];if(!A.includes(S.cs))S.cs=A[0];if(S.pub.sel!=null&&byId(S.pub.sel)&&HID.has(byId(S.pub.sel).s))S.pub.sel=null;closeM();render();return;}
   if(D.scr){S.scr=D.scr;render();scrollTo(0,0);return;}
   if(D.mom){cambiarMom(D.mom);render();return;}
   if('th' in D){const r=document.documentElement;if(D.th)r.dataset.theme=D.th;else delete r.dataset.theme;try{localStorage.setItem('colegiada-tema',D.th);}catch(err){}render();return;}
@@ -3450,7 +3521,9 @@ function iniciar(x,y){
   dg.el.classList.add('dragsrc');document.body.classList.add('dragging');
   try{navigator.vibrate&&navigator.vibrate(8);}catch(err){}
 }
+function bucleHx(){if(!dg||!dg.on)return;if(dg.lx!=null&&hxAuto(dg.lx,dg.ly))marcar(objetivo(dg.lx,dg.ly));dg.raf=requestAnimationFrame(bucleHx);}
 function mover(x,y){
+  dg.lx=x;dg.ly=y;if(!dg.raf)dg.raf=requestAnimationFrame(bucleHx);
   ghost.style.transform=`translate(${x-dg.ox}px,${y-dg.oy}px) scale(1.04) rotate(-1deg)`;
   marcar(objetivo(x,y));
   if(y<70)scrollBy(0,-14);else if(y>innerHeight-70)scrollBy(0,14);
@@ -3460,7 +3533,7 @@ function mover(x,y){
 function terminar(){
   if(ghost)ghost.remove();ghost=null;marcar(null);
   document.querySelectorAll('.dragsrc').forEach(x=>x.classList.remove('dragsrc'));document.body.classList.remove('dragging');
-  if(dg&&dg.tm)clearTimeout(dg.tm);dg=null;
+  if(dg&&dg.tm)clearTimeout(dg.tm);if(dg&&dg.raf)cancelAnimationFrame(dg.raf);dg=null;
 }
 document.addEventListener('pointerdown',e=>{
   const el=e.target.closest&&e.target.closest('[data-drag]');if(!el||e.button>0)return;
@@ -3541,16 +3614,77 @@ sbpI.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();
 sbpI.addEventListener('pointermove',e=>{if(!sbpArr)return;const de=document.documentElement,H=sbp.clientHeight,th=sbpI.offsetHeight,k=(de.scrollHeight-innerHeight)/Math.max(1,H-th);scrollTo(0,sbpArr.s+(e.clientY-sbpArr.y)*k);});
 const sbpFin=()=>{if(!sbpArr)return;sbpArr=null;sbp.classList.remove('arr');sbpMostrar();};
 sbpI.addEventListener('pointerup',sbpFin);sbpI.addEventListener('pointercancel',sbpFin);
-function sbMarcar(t){if(t===document||t===document.body||t===document.documentElement){sbpMostrar();return;}const el=t;if(!el||!el.classList)return;
+function sbMarcar(t){if(t===document||t===document.body||t===document.documentElement){sbpMostrar();return;}const el=t;if(!el||!el.classList)return;if(el.classList.contains('dsl')&&typeof dslMostrar==='function')dslMostrar(el);
   clearTimeout(sbT.get(el));el.classList.remove('sb-sale','sb-sale2');el.classList.add('desplazando');
   sbT.set(el,setTimeout(()=>{el.classList.add('sb-sale');sbT.set(el,setTimeout(()=>{el.classList.replace('sb-sale','sb-sale2');sbT.set(el,setTimeout(()=>el.classList.remove('desplazando','sb-sale2'),110));},110));},800));}
 addEventListener('scroll',e=>{ocultarTip();sbMarcar(e.target);},{passive:true,capture:true});
 addEventListener('resize',()=>{ocultarTip();if(sbp.classList.contains('on'))sbpColocar();});
-const desplazable=el=>{if(el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1)return '';const s=getComputedStyle(el);return (el.scrollHeight>el.clientHeight+1&&/auto|scroll/.test(s.overflowY))?'y':(el.scrollWidth>el.clientWidth+1&&/auto|scroll/.test(s.overflowX))?'x':'';};
+const desplazable=el=>{if(el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1)return '';const s=getComputedStyle(el);return ((el.scrollHeight>el.clientHeight+1&&/auto|scroll/.test(s.overflowY))?'y':'')+((el.scrollWidth>el.clientWidth+1&&/auto|scroll/.test(s.overflowX))?'x':'');};
 document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||(dg&&dg.on))return;const x=e.clientX,y=e.clientY,E=14,de=document.documentElement;
   if(x>=de.clientWidth-E&&de.scrollHeight>innerHeight){sbpMostrar();return;}
   for(let el=e.target;el&&el!==document.body&&el.nodeType===1;el=el.parentElement){const ax=desplazable(el);if(!ax)continue;const b=el.getBoundingClientRect();
-    if((ax==='y'&&x>=b.right-E&&x<=b.right)||(ax==='x'&&y>=b.bottom-E&&y<=b.bottom)){sbMarcar(el);return;}break;}},{passive:true});
+    if((ax.includes('y')&&x>=b.right-E&&x<=b.right)||(ax.includes('x')&&y>=b.bottom-E&&y<=b.bottom)){sbMarcar(el);return;}break;}},{passive:true});
+/* ───── Tableros que se desplazan de lado (.dsl): se encienden solo cuando sus columnas, en su ancho mínimo,
+   no caben; guardan su posición al volver a pintarse; el fondo se arrastra con el puntero y, al llevar una
+   cirugía cerca del borde, el tablero se desplaza solo ───── */
+const HXP=new Map();
+let hxObs=null;
+function hxPistas(el){const w=el.parentElement;if(!w||!w.classList.contains('dslw'))return;const m=el.scrollWidth-el.clientWidth,on=el.classList.contains('dsl-on')&&m>1;
+  w.classList.toggle('mas-l',on&&el.scrollLeft>1);w.classList.toggle('mas-r',on&&el.scrollLeft<m-1);}
+function hxMedir(el){const g=el.firstElementChild;if(!g)return;
+  const on=g.scrollWidth>el.clientWidth+1&&getComputedStyle(g).display!=='block';
+  if(on!==el.classList.contains('dsl-on'))el.classList.toggle('dsl-on',on);
+  const w=el.parentElement,f=el.querySelectorAll('.dslc');let l=0;
+  f.forEach(x=>{l=f.length>1?l+x.offsetWidth:Math.max(l,x.offsetWidth);});
+  if(w)w.style.setProperty('--dslx',Math.max(0,Math.round(l))+'px');hxPistas(el);if(w&&w.querySelector(':scope>.dslb.on'))dslColocar(el);}
+function hxPrep(el){if(el.dataset.dslok)return;el.dataset.dslok='1';hxObs&&hxObs.observe(el);hxMedir(el);
+  const k=el.dataset.dslk,p=k&&HXP.get(k);
+  if(p){el.scrollLeft=p.l;el.scrollTop=p.t;}
+  else{const f=el.querySelector('[data-dslfoco]');if(f&&el.classList.contains('dsl-on')){const b=el.getBoundingClientRect(),r=f.getBoundingClientRect(),L=parseFloat(el.parentElement.style.getPropertyValue('--dslx'))||0;
+    if(r.right>b.right||r.left<b.left+L)el.scrollLeft+=r.left-(b.left+L)-Math.max(0,(b.width-L-r.width)/2);}}
+  hxPistas(el);}
+function hxTodos(){document.querySelectorAll('.dsl').forEach(hxPrep);}
+if('ResizeObserver' in window)hxObs=new ResizeObserver(L=>L.forEach(x=>hxMedir(x.target)));
+new MutationObserver(()=>hxTodos()).observe(document.body,{childList:true,subtree:true});
+addEventListener('scroll',e=>{const el=e.target;if(!el||!el.classList||!el.classList.contains('dsl'))return;hxPistas(el);dslMostrar(el);if(el.dataset.dslk)HXP.set(el.dataset.dslk,{l:el.scrollLeft,t:el.scrollTop});},{passive:true,capture:true});
+/* Barras propias del tablero: se colocan según el desplazamiento, aparecen al moverse y se van ~800 ms después */
+const DSLT=new WeakMap();let dslArr=null;
+function dslBarras(el){const w=el.parentElement;if(!w||!w.classList.contains('dslw'))return null;let x=w.querySelector(':scope>.dslb.x'),y=w.querySelector(':scope>.dslb.y');
+  if(!x){w.insertAdjacentHTML('beforeend','<b class="dslb x" aria-hidden="true"><i></i></b><b class="dslb y" aria-hidden="true"><i></i></b>');x=w.querySelector(':scope>.dslb.x');y=w.querySelector(':scope>.dslb.y');
+    [[x,'x'],[y,'y']].forEach(([b,ax])=>{const i=b.firstElementChild;
+      i.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();e.stopPropagation();dslArr={el,b,ax,p:ax==='x'?e.clientX:e.clientY,s:ax==='x'?el.scrollLeft:el.scrollTop};b.classList.add('arr');i.setPointerCapture(e.pointerId);});
+      i.addEventListener('pointermove',e=>{const A=dslArr;if(!A||A.b!==b)return;const tr=(ax==='x'?b.clientWidth:b.clientHeight)-(ax==='x'?i.offsetWidth:i.offsetHeight),k=(ax==='x'?el.scrollWidth-el.clientWidth:el.scrollHeight-el.clientHeight)/Math.max(1,tr);
+        if(ax==='x')el.scrollLeft=A.s+(e.clientX-A.p)*k;else el.scrollTop=A.s+(e.clientY-A.p)*k;});
+      const fin=()=>{if(!dslArr||dslArr.b!==b)return;dslArr=null;b.classList.remove('arr');dslMostrar(el);};
+      i.addEventListener('pointerup',fin);i.addEventListener('pointercancel',fin);});}
+  return {x,y};}
+function dslColocar(el){const B=dslBarras(el);if(!B)return false;const L=parseFloat(el.parentElement.style.getPropertyValue('--dslx'))||0;let alguna=false;
+  const top=el.offsetTop+el.clientTop,left=el.offsetLeft+el.clientLeft,cw=el.clientWidth,ch=el.clientHeight,sw=el.scrollWidth,sh=el.scrollHeight;
+  const ox=el.classList.contains('dsl-on')&&sw>cw+1,oy=el.classList.contains('dsl-on')&&sh>ch+1;
+  B.x.hidden=!ox;B.y.hidden=!oy;
+  if(ox){const tw=cw-L-8-(oy?10:0);Object.assign(B.x.style,{left:left+L+4+'px',top:top+ch-10+'px',width:tw+'px'});const th=Math.max(36,Math.round(tw*cw/sw));const i=B.x.firstElementChild;i.style.width=th+'px';i.style.transform=`translateX(${Math.round((tw-th)*el.scrollLeft/(sw-cw))}px)`;alguna=true;}
+  if(oy){const tt=ch-8-(ox?10:0);Object.assign(B.y.style,{left:left+cw-10+'px',top:top+4+'px',height:tt+'px'});const th=Math.max(36,Math.round(tt*ch/sh));const i=B.y.firstElementChild;i.style.height=th+'px';i.style.transform=`translateY(${Math.round((tt-th)*el.scrollTop/(sh-ch))}px)`;alguna=true;}
+  return alguna;}
+function dslMostrar(el){if(!dslColocar(el))return;const w=el.parentElement;w.querySelectorAll(':scope>.dslb').forEach(b=>b.classList.add('on'));clearTimeout(DSLT.get(el));
+  DSLT.set(el,setTimeout(()=>{if(dslArr&&dslArr.el===el)return;w.querySelectorAll(':scope>.dslb').forEach(b=>b.classList.remove('on'));},800));}
+/* Arrastrar el fondo del tablero con el puntero (ratón o pluma); una cirugía arrastrable se sigue moviendo ella */
+let hxPan=null;
+document.addEventListener('pointerdown',e=>{if(e.button!==0||e.pointerType==='touch')return;const el=e.target.closest&&e.target.closest('.dsl.dsl-on');if(!el)return;
+  if(e.target.closest('[data-drag],[data-cdrag],[data-qdrag],[data-asa],input,select,textarea,a[href]'))return;
+  const b=el.getBoundingClientRect();if(e.clientX>=b.left+el.clientLeft+el.clientWidth||e.clientY>=b.top+el.clientTop+el.clientHeight)return;
+  hxPan={el,x:e.clientX,y:e.clientY,l:el.scrollLeft,t:el.scrollTop,on:false};},true);
+document.addEventListener('pointermove',e=>{const P=hxPan;if(!P)return;if(!(e.buttons&1)){hxFin();return;}const dx=e.clientX-P.x,dy=e.clientY-P.y;
+  if(!P.on){if(Math.hypot(dx,dy)<5)return;P.on=true;P.el.classList.add('panea');if(typeof ocultarTip==='function')ocultarTip();}
+  P.el.scrollLeft=P.l-dx;P.el.scrollTop=P.t-dy;e.preventDefault();});
+function hxFin(){const P=hxPan;hxPan=null;if(!P)return;if(P.on){P.el.classList.remove('panea');noClick=Date.now();}}
+document.addEventListener('pointerup',hxFin,true);document.addEventListener('pointercancel',hxFin,true);
+/* Al llevar una cirugía cerca de un borde del tablero, este se desplaza solo; devuelve si se movió */
+function hxAuto(x,y){let mv=false;document.querySelectorAll('.dsl.dsl-on').forEach(el=>{const b=el.getBoundingClientRect();
+  if(y<b.top-24||y>b.bottom+24||x<b.left-48||x>b.right+48)return;
+  const L=b.left+(parseFloat(el.parentElement.style.getPropertyValue('--dslx'))||0),E=56,l0=el.scrollLeft,t0=el.scrollTop;
+  if(x<L+E)el.scrollLeft-=Math.min(22,Math.ceil((L+E-x)/4));else if(x>b.right-E)el.scrollLeft+=Math.min(22,Math.ceil((x-(b.right-E))/4));
+  if(el.scrollHeight>el.clientHeight+1){if(y<b.top+E+30&&y>b.top-24)el.scrollTop-=Math.min(18,Math.ceil((b.top+E+30-y)/5));else if(y>b.bottom-E)el.scrollTop+=Math.min(18,Math.ceil((y-(b.bottom-E))/5));}
+  if(el.scrollLeft!==l0||el.scrollTop!==t0)mv=true;});return mv;}
 render();
 let wasTel=tel();
 matchMedia('(max-width:760px)').addEventListener('change',()=>{if(tel()!==wasTel){wasTel=tel();render();}});
