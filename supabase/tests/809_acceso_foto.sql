@@ -286,7 +286,13 @@ begin
 end $$;
 -- Update y delete en Storage no alcanzan nada (sin política).
 update storage.objects set name = name || 'x' where bucket_id = 'perfiles';
-delete from storage.objects where bucket_id = 'perfiles';
+-- En Supabase real, además, storage.protect_delete rechaza todo delete directo: también cuenta.
+do $$
+begin
+  delete from storage.objects where bucket_id = 'perfiles';
+exception when others then
+  null;
+end $$;
 reset role;
 do $$
 begin

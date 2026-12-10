@@ -2,7 +2,9 @@
 
 import type { TipoCodigo } from "@/lib/acceso/codigos";
 import { problemaPinNuevo } from "@/lib/acceso/pin";
+import type { MiEquipo } from "@/lib/acceso/mis-equipos";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerMisEquipos } from "@/lib/datos/mis-equipos";
 import {
   buscarPersonas,
   entrarConCodigo,
@@ -25,12 +27,8 @@ import { clienteServidor } from "@/lib/datos/servidor";
  * averigua quién existe ni quién tiene PIN) y el boleto nunca llega al navegador.
  */
 
-export interface EquipoPropio {
-  id: string;
-  navegador: string | null;
-  creado: string;
-  ultimoUso: string | null;
-}
+/** Uno de sus otros equipos, como lo nombra la maqueta («iPhone», «Desde el 2 dic · usado ayer»). */
+export type EquipoPropio = Pick<MiEquipo, "id" | "nombre" | "detalle" | "tipo">;
 
 /** Después de entrar: si quedó recordado y sus otros equipos (para «Ya tienes 2 equipos»). */
 export interface Adentro {
@@ -50,15 +48,9 @@ function minutosHasta(hasta: string | null, porOmision: number): number {
 }
 
 async function otrosEquipos(cliente: ClienteSupabase): Promise<EquipoPropio[]> {
-  const { data } = await cliente.schema("app").rpc("mis_dispositivos");
-  return (data ?? [])
-    .filter((d) => !d.es_este)
-    .map((d) => ({
-      id: d.sesion_id,
-      navegador: d.navegador,
-      creado: d.creado_en,
-      ultimoUso: d.ultimo_uso,
-    }));
+  return (await leerMisEquipos(cliente))
+    .filter((d) => !d.esEste)
+    .map(({ id, nombre, detalle, tipo }) => ({ id, nombre, detalle, tipo }));
 }
 
 async function adentro(canje: Canje): Promise<Adentro> {
@@ -132,7 +124,7 @@ async function traducir(
 /** Cierra uno de sus otros equipos y recuerda este (app.fn_recordar_este_equipo). */
 export async function cerrarOtroYRecordar(sesionId: string): Promise<Adentro> {
   const cliente = await clienteServidor();
-  await cliente.schema("app").rpc("fn_cerrar_mi_dispositivo", { sesion: sesionId });
+  await cliente.schema("app").rpc("fn_cerrar_mi_equipo", { p_sesion: sesionId });
   const { data } = await cliente.schema("app").rpc("fn_recordar_este_equipo");
   return { recordado: data === true, otros: await otrosEquipos(cliente) };
 }

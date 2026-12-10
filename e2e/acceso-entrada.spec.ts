@@ -8,6 +8,7 @@ import {
   nombreDelHospital,
   sembrarHospital,
 } from "./apoyo/entrada";
+import { darFoto } from "./apoyo/mi-acceso";
 import {
   darPin,
   envejecerSesion,
@@ -71,6 +72,7 @@ test("nombre + PIN en un equipo nuevo: queda recordado y entra a su pantalla", a
   const s = await sembrarServicio();
   const hospital = sembrarHospital(s.servicioId);
   const residente = await idDe(s.servicioId, s.residente);
+  darFoto(residente); // Con foto: «Tu foto» se prueba en acceso-mi-acceso.spec.ts.
   darPin(residente, PIN_DE_PRUEBA);
 
   await abrirHospital(page, hospital);
@@ -160,6 +162,7 @@ test("tercer equipo: cerrar uno de los otros dos o entrar solo esta vez", async 
   const s = await sembrarServicio();
   const hospital = sembrarHospital(s.servicioId);
   const residente = await idDe(s.servicioId, s.residente);
+  darFoto(residente); // Con foto: «Tu foto» se prueba en acceso-mi-acceso.spec.ts.
   darPin(residente, PIN_DE_PRUEBA);
 
   const equipos = [];
@@ -204,6 +207,7 @@ test("código de la hoja por QR: «Sí, soy yo», PIN obvio rechazado, crear PIN
   const s = await sembrarServicio();
   const hospital = sembrarHospital(s.servicioId);
   const residente = await idDe(s.servicioId, s.residente);
+  darFoto(residente); // Con foto: «Tu foto» se prueba en acceso-mi-acceso.spec.ts.
   const codigo = crearCodigo(residente, "alta");
 
   await abrirHospital(page, hospital, `${codigo.slice(0, 4)}-${codigo.slice(4)}`);
@@ -250,6 +254,7 @@ test("código de PIN de la jefatura: sin su teléfono crea un PIN nuevo", async 
   const s = await sembrarServicio();
   const hospital = sembrarHospital(s.servicioId);
   const residente = await idDe(s.servicioId, s.residente);
+  darFoto(residente); // Con foto: «Tu foto» se prueba en acceso-mi-acceso.spec.ts.
   darPin(residente, PIN_DE_PRUEBA);
   const codigo = crearCodigo(residente, "pin");
 
@@ -333,6 +338,7 @@ test("huella: se activa al entrar y abre otro equipo sin escribir nada; «Usar m
   const s = await sembrarServicio();
   const hospital = sembrarHospital(s.servicioId);
   const residente = await idDe(s.servicioId, s.residente);
+  darFoto(residente); // Con foto: «Tu foto» se prueba en acceso-mi-acceso.spec.ts.
   darPin(residente, PIN_DE_PRUEBA);
 
   // Teléfono A: nombre + PIN y «Activar» la huella o cara.

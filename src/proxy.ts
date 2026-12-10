@@ -272,6 +272,22 @@ export async function proxy(request: NextRequest) {
     if (ruta === RUTA_BIENVENIDA) return listo(respuesta);
     return conSesion(redirigir(request, RUTA_BIENVENIDA));
   }
+  // ── Acceso, foto y transición (0808, 0809) ──
+  // El residente del acceso nuevo sin foto vigente (no la puso o se la quitaron) vuelve a «Tu
+  // foto». Solo en la carga de una página: no en las navegaciones de React ni en las precargas.
+  if (
+    dispositivo.porPersona &&
+    ruta !== RUTA_BIENVENIDA &&
+    !precarga &&
+    esDocumento(request) &&
+    (await faltaFotoObligatoria(cliente))
+  )
+    return conSesion(redirigir(request, RUTA_BIENVENIDA));
+  // El teléfono que abrió su enlace de antes crea ahí su PIN (antes que /proteger); la página
+  // decide si le toca y, si no, lo manda a su pantalla.
+  if (ruta === RUTA_BIENVENIDA && dispositivo.nombreFijo && !dispositivo.compartida)
+    return listo(respuesta);
+  // ── Fin del bloque de foto y transición ──
   if (
     dispositivo.nombreFijo &&
     !dispositivo.porPersona &&
@@ -314,6 +330,19 @@ async function conApariencia(
     fuera.cookies.set(COOKIE_APARIENCIA, valor, OPCIONES_COOKIE_APARIENCIA);
   }
   return fuera;
+}
+
+/** Acceso, foto (0809): la persona de la sesión debe tener foto (residente) y no la tiene. */
+async function faltaFotoObligatoria(cliente: ReturnType<typeof clienteConCookies>) {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("mi_foto")
+    .then(
+      (r) => r,
+      () => ({ data: null, error: true }),
+    );
+  const fila = data?.[0];
+  return !error && Boolean(fila?.obligatoria) && !fila?.ruta;
 }
 
 /**

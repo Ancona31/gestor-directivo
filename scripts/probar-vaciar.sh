@@ -44,6 +44,8 @@ CONSERVADAS="public.unidades public.servicios public.configuracion_servicio publ
   privado.manejadores_webauthn privado.codigos_acceso auth.users"
 # 0809: foto de perfil.
 CONSERVADAS+=" public.fotos_perfil"
+# 0808 · Acceso: transición desde los enlaces personales.
+CONSERVADAS+=" privado.transicion_acceso"
 # 0810 · Acceso: colegiada y moderador.
 CONSERVADAS+=" privado.colegiada_anfitrion public.colegiada_miembros public.moderadores_colegiada"
 foto_conservadas() {

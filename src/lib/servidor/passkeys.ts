@@ -12,6 +12,7 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import { leerMisEquipos } from "@/lib/datos/mis-equipos";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { estadoCuenta, estadoDispositivo } from "@/lib/datos/sesion";
 import {
@@ -313,19 +314,14 @@ export async function entrarConHuella(
   if (entrada.resultado === "terminado")
     return { ok: false, error: "Tu acceso terminó. Si es un error, habla con la jefatura." };
   if (!entrada.canje) return { ok: false, error: NO_RECONOCIDA };
-  const { data } = await entrada.canje.cliente.schema("app").rpc("mis_dispositivos");
+  const equipos = await leerMisEquipos(entrada.canje.cliente);
   return {
     ok: true,
     valor: {
       recordado: entrada.canje.sesion.recordado,
-      otros: (data ?? [])
-        .filter((d) => !d.es_este)
-        .map((d) => ({
-          id: d.sesion_id,
-          navegador: d.navegador,
-          creado: d.creado_en,
-          ultimoUso: d.ultimo_uso,
-        })),
+      otros: equipos
+        .filter((d) => !d.esEste)
+        .map(({ id, nombre, detalle, tipo }) => ({ id, nombre, detalle, tipo })),
     },
   };
 }

@@ -1026,10 +1026,22 @@ begin
     ('app.fn_agregar_personas(text[], bytea[], text, date)', '{authenticated}'),
     ('app.revisar_codigo(text, bytea, bytea)', '{service_role}'),
     ('app.canjear_codigo(text, bytea, bytea, text, inet)', '{service_role}'),
+    -- Acceso, «Mi acceso» (0806): mis equipos, cerrar uno o todos, cambiar PIN, quitar huella.
+    ('app.mis_equipos()', '{authenticated}'),
+    ('app.fn_cerrar_mi_equipo(uuid)', '{authenticated}'),
+    ('app.fn_cerrar_todos_mis_accesos()', '{authenticated}'),
+    ('app.fn_cambiar_pin(text, text)', '{authenticated}'),
+    ('app.fn_quitar_huella_aqui()', '{authenticated}'),
     -- Acceso, lecturas de Jefatura › Accesos (0807).
     ('app.accesos_del_servicio()', '{authenticated}'),
     ('app.resumen_accesos_del_servicio()', '{authenticated}'),
     ('app.revisar_personas_nuevas(text[])', '{authenticated}'),
+    -- Acceso, transición desde los enlaces personales (0808).
+    ('app.enlaces_hasta(uuid)', '{}'),
+    ('app.transicion_vigente(uuid)', '{}'),
+    ('app.enlace_apagado(text)', '{service_role}'),
+    ('app.mi_transicion()', '{authenticated}'),
+    ('app.fn_migrar_mi_equipo()', '{authenticated}'),
     -- 0809: foto de perfil (bucket privado «perfiles»; sube solo el servidor a la ruta reservada).
     ('app.limite_bytes_foto_perfil()', '{}'),
     ('app.foto_obligatoria(public.tipo_personal)', '{}'),

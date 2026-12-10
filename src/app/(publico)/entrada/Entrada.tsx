@@ -29,7 +29,6 @@ import {
 import { CasillasPin } from "@/app/(personal)/_acceso/CasillasPin";
 import { FlujoCrearPin } from "@/app/(personal)/_acceso/FlujoCrearPin";
 import { escribiendoCodigoAlta, LARGO_CODIGO, normalizarCodigo } from "@/lib/acceso/codigos";
-import { describirEquipo } from "@/lib/acceso/equipo";
 import {
   autenticarCon,
   passkeyDisponible,
@@ -37,7 +36,6 @@ import {
   webauthnDisponible,
 } from "@/lib/acceso/passkey-cliente";
 import { RUTA_ENTRAR_JEFE } from "@/lib/acceso/rutas-acceso";
-import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { iniciales } from "@/lib/dominio/plantilla";
 import {
   buscarNombres,
@@ -763,12 +761,10 @@ function Tope({
         {otros.map((d) => (
           <FilaLista
             key={d.id}
-            icono="telefono"
+            icono={d.tipo === "computadora" ? "computadora" : "telefono"}
             colorIcono="gris"
-            titulo={describirEquipo(d.navegador)}
-            detalle={`Desde el ${fechaHoraMerida(new Date(d.creado))}${
-              d.ultimoUso ? ` · usado el ${fechaHoraMerida(new Date(d.ultimoUso))}` : ""
-            }`}
+            titulo={d.nombre}
+            detalle={d.detalle}
             accesorio={
               <Boton
                 variante="peligro-tintado"

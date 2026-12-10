@@ -453,10 +453,18 @@ export type Database = {
 "en_vivo_version":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"enlace_apagado":
+{ Args: { "p_token": string }; Returns: {
+              "enlaces_hasta": string,"hospital": string
+            }[]
+                           },
 "enlaces_del_personal":
 { Args: Record<PropertyKey, never>; Returns: {
               "agotado": boolean,"creado_en": string,"dispositivos": number,"personal_id": string
             }[]
+                           },
+"enlaces_hasta":
+{ Args: { "p_servicio": string }; Returns: string
                            },
 "entrar_con_passkey":
 { Args: { "p_contador": number,"p_credencial": string,"p_equipo": string,"p_hospital": string,"p_ip": unknown,"p_navegador": string }; Returns: Record<string, unknown>
@@ -742,6 +750,9 @@ export type Database = {
 "fn_cambiar_fecha_alta":
 { Args: { "p_alta": string,"p_dias"?: number,"p_fecha"?: string }; Returns: Json
                            },
+"fn_cambiar_pin":
+{ Args: { "p_actual": string,"p_nuevo": string }; Returns: Record<string, unknown>
+                           },
 "fn_cancelar_alta":
 { Args: { "p_alta": string }; Returns: Json
                            },
@@ -772,6 +783,12 @@ export type Database = {
                            },
 "fn_cerrar_mi_dispositivo":
 { Args: { "sesion": string }; Returns: boolean
+                           },
+"fn_cerrar_mi_equipo":
+{ Args: { "p_sesion": string }; Returns: boolean
+                           },
+"fn_cerrar_todos_mis_accesos":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "fn_completar_ingreso":
 { Args: { "p_estancia": string,"p_glucosa"?: number,"p_hb"?: number,"p_impedimentos"?: (string)[],"p_labs_especiales"?: (string)[],"p_labs_tomados_en"?: string,"p_pedir_hb_posquirurgica"?: boolean,"p_plaquetas"?: number,"p_protocolo"?: (string)[],"p_tp_seg"?: number,"p_tsh"?: number }; Returns: Json
@@ -1145,6 +1162,9 @@ export type Database = {
 "fn_mi_vista_censo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"fn_migrar_mi_equipo":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "fn_modo_aplazar":
 { Args: { "p_clase": string,"p_clave"?: string,"p_motivo"?: string,"p_nota"?: string,"p_pendientes": (string)[] }; Returns: Json
                            },
@@ -1251,6 +1271,9 @@ export type Database = {
                            },
 "fn_quitar_foto":
 { Args: { "p_persona": string }; Returns: boolean
+                           },
+"fn_quitar_huella_aqui":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "fn_quitar_logo":
 { Args: { "p_ranura": string }; Returns: Json
@@ -1823,6 +1846,11 @@ export type Database = {
               "obligatoria": boolean,"personal_id": string,"ruta": string
             }[]
                            },
+"mi_transicion":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "enlaces_hasta": string,"migrable": boolean,"vigente": boolean
+            }[]
+                           },
 "mimes_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (string)[]
                            },
@@ -1832,6 +1860,11 @@ export type Database = {
 "mis_dispositivos":
 { Args: Record<PropertyKey, never>; Returns: {
               "creado_en": string,"es_este": boolean,"navegador": string,"sesion_id": string,"ultimo_uso": string
+            }[]
+                           },
+"mis_equipos":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "creado_dia": string,"creado_en": string,"es_este": boolean,"hoy": string,"huella": boolean,"navegador": string,"recordado": boolean,"sesion_id": string,"ultimo_uso": string,"uso_dia": string
             }[]
                            },
 "moderador":
@@ -2409,7 +2442,7 @@ export type Database = {
                            },
 "resumen_accesos_del_servicio":
 { Args: Record<PropertyKey, never>; Returns: {
-              "con_pin": number,"total": number
+              "con_pin": number,"enlaces_hasta": string,"total": number
             }[]
                            },
 "reto_consumir":
@@ -2671,6 +2704,9 @@ export type Database = {
                            },
 "tope_hospital_vigente":
 { Args: { "p_unidad": string }; Returns: boolean
+                           },
+"transicion_vigente":
+{ Args: { "p_servicio": string }; Returns: boolean
                            },
 "tratante_modo":
 { Args: { "servicio": string }; Returns: string
