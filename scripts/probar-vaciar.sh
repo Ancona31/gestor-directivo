@@ -48,6 +48,8 @@ CONSERVADAS+=" public.fotos_perfil"
 CONSERVADAS+=" privado.transicion_acceso"
 # 0810 · Acceso: colegiada y moderador.
 CONSERVADAS+=" privado.colegiada_anfitrion public.colegiada_miembros public.moderadores_colegiada"
+# 0816 · Acceso: códigos por Telegram.
+CONSERVADAS+=" privado.codigo_fallos privado.telefonos_personal public.envios_codigo"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done

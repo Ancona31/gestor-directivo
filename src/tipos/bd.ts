@@ -16,7 +16,7 @@ export type Database = {
                            },
 "accesos_del_servicio":
 { Args: Record<PropertyKey, never>; Returns: {
-              "codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"equipos": number,"estado": string,"falta_foto": boolean,"fin_acceso": string,"grupo": string,"nombre": string,"personal_id": string,"tiene_pin": boolean,"ultimo_ingreso": string
+              "codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"envio_canal": string,"envio_en": string,"envio_estado": string,"equipos": number,"estado": string,"falta_foto": boolean,"fin_acceso": string,"grupo": string,"nombre": string,"personal_id": string,"telefono_tapado": string,"tiene_pin": boolean,"tiene_telefono": boolean,"ultimo_ingreso": string
             }[]
                            },
 "adjunto_json":
@@ -198,7 +198,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "canjear_codigo":
-{ Args: { "p_equipo": string,"p_hospital": string,"p_huella": string,"p_ip": unknown,"p_navegador": string }; Returns: Record<string, unknown>
+{ Args: { "p_equipo": string,"p_hospital": string,"p_huella": string,"p_ip": unknown,"p_navegador": string,"p_persona": string }; Returns: Record<string, unknown>
                            },
 "canjear_enlace":
 { Args: { "ip": unknown,"navegador": string,"reemplaza"?: string,"token": string,"usuario": string }; Returns: Database["public"]['Tables']["sesiones_dispositivo"]['Row']
@@ -307,14 +307,14 @@ export type Database = {
               "ausente": boolean,"ausente_hasta": string,"grado": string,"id": string,"motivo": string,"nombre": string
             }[]
                            },
-"codigo_de":
-{ Args: { "p_huella": string,"p_unidad": string }; Returns: Record<string, unknown>
-                           },
 "columnas_censo_apagadas_fabrica":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
 "columnas_censo_fabrica":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"comprobar_codigo":
+{ Args: { "p_huella": string,"p_persona": string,"p_unidad": string }; Returns: Record<string, unknown>
                            },
 "comprobar_pin":
 { Args: { "p_clase": string,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
@@ -497,6 +497,21 @@ export type Database = {
 "entregas_no_hechas_mes":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"envios_de":
+{ Args: { "p_colegiada": boolean,"p_limite": number,"p_servicio": string,"p_unidad": string }; Returns: {
+              "actualizado_en": string,"canal": string,"creado_en": string,"estado": string,"id": string,"nombre": string,"pedido_por": string,"personal_id": string,"proveedor_id": string,"telefono_final": string,"tipo_codigo": string,"vigente": boolean
+            }[]
+                           },
+"envios_de_la_colegiada":
+{ Args: { "p_limite"?: number }; Returns: {
+              "actualizado_en": string,"canal": string,"creado_en": string,"estado": string,"id": string,"nombre": string,"pedido_por": string,"personal_id": string,"proveedor_id": string,"telefono_final": string,"tipo_codigo": string,"vigente": boolean
+            }[]
+                           },
+"envios_del_servicio":
+{ Args: { "p_limite"?: number }; Returns: {
+              "actualizado_en": string,"canal": string,"creado_en": string,"estado": string,"id": string,"nombre": string,"pedido_por": string,"personal_id": string,"proveedor_id": string,"telefono_final": string,"tipo_codigo": string,"vigente": boolean
+            }[]
+                           },
 "es_de_la_guardia":
 { Args: { "dia": string,"guardia": string,"persona": string,"servicio": string }; Returns: boolean
                            },
@@ -616,6 +631,9 @@ export type Database = {
 "fn_actualizar_agregado":
 { Args: { "p_agregado": string,"p_agregado_nuevo": string,"p_clave_idempotencia": string,"p_nss": string }; Returns: Json
                            },
+"fn_actualizar_envio":
+{ Args: { "p_envio": string,"p_estado": string }; Returns: boolean
+                           },
 "fn_acusar_entrega":
 { Args: { "p_entrega": string }; Returns: Json
                            },
@@ -631,7 +649,7 @@ export type Database = {
 { Args: { "p_nodo": string,"p_pedidos": Json }; Returns: Json
                            },
 "fn_agregar_personas":
-{ Args: { "p_fin": string,"p_grupo": string,"p_huellas": (string)[],"p_nombres": (string)[] }; Returns: {
+{ Args: { "p_fin": string,"p_grupo": string,"p_huellas": (string)[],"p_nombres": (string)[],"p_telefonos"?: (string)[] }; Returns: {
               "nombre": string,"orden": number,"persona": string,"vence_en": string,"ya_estaba": boolean
             }[]
                            },
@@ -1225,6 +1243,9 @@ export type Database = {
 "fn_pendientes_diagnostico":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"fn_poner_telefono":
+{ Args: { "p_persona": string,"p_telefono": string }; Returns: string
+                           },
 "fn_preparar_cirugia":
 { Args: { "p_cirugia": string,"p_fecha": string }; Returns: Database["public"]['Tables']["cirugia_preparacion"]['Row']
                           SetofOptions: {
@@ -1303,6 +1324,9 @@ export type Database = {
                            },
 "fn_registrar_compartido":
 { Args: { "p_archivo": string }; Returns: Json
+                           },
+"fn_registrar_envio":
+{ Args: { "p_canal": string,"p_estado": string,"p_persona": string,"p_proveedor_id"?: string,"p_tipo": string }; Returns: string
                            },
 "fn_registrar_exportacion_censos":
 { Args: { "p_desde": string,"p_hasta": string,"p_tomado_hasta": string }; Returns: Json
@@ -1499,6 +1523,9 @@ export type Database = {
                            },
 "guardar_rotacion":
 { Args: { "p_ancla": string,"p_desde": string,"p_orden": (string)[],"servicio": string }; Returns: string
+                           },
+"guardar_telefono":
+{ Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_autor": string,"p_telefono": string }; Returns: undefined
                            },
 "guardia_anterior_del_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -2058,6 +2085,9 @@ export type Database = {
 "periodo_de_serie":
 { Args: { "p_ancla": string,"p_frecuencia": Database["public"]['Enums']["frecuencia_serie"],"p_instante": string,"p_servicio": string }; Returns: Record<string, unknown>
                            },
+"persona_administrada":
+{ Args: { "p_persona": string }; Returns: Record<string, unknown>
+                           },
 "persona_apariencia":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -2128,7 +2158,7 @@ export type Database = {
                            },
 "personas_de_la_colegiada":
 { Args: Record<PropertyKey, never>; Returns: {
-              "activo": boolean,"codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"equipos": number,"estado": string,"grupo": string,"nombre": string,"personal_id": string,"referencia": string,"servicio_origen_nombre": string,"tiene_pin": boolean,"ultimo_ingreso": string
+              "activo": boolean,"codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"envio_canal": string,"envio_en": string,"envio_estado": string,"equipos": number,"estado": string,"grupo": string,"nombre": string,"personal_id": string,"referencia": string,"servicio_origen_nombre": string,"telefono_tapado": string,"tiene_pin": boolean,"tiene_telefono": boolean,"ultimo_ingreso": string
             }[]
                            },
 "pin_cuenta_comprobar":
@@ -2455,7 +2485,7 @@ export type Database = {
 { Args: { "proposito": string,"reto": string,"sujeto": string }; Returns: string
                            },
 "revisar_codigo":
-{ Args: { "p_equipo": string,"p_hospital": string,"p_huella": string }; Returns: Record<string, unknown>
+{ Args: { "p_equipo": string,"p_hospital": string,"p_huella": string,"p_persona": string }; Returns: Record<string, unknown>
                            },
 "revisar_personas_nuevas":
 { Args: { "p_nombres": (string)[] }; Returns: {
@@ -2614,6 +2644,18 @@ export type Database = {
                            },
 "sugerencias_laboratorio":
 { Args: { "p_prefijo"?: string }; Returns: Json
+                           },
+"telefono_de":
+{ Args: { "p_persona": string }; Returns: string
+                           },
+"telefono_normalizado":
+{ Args: { "p_texto": string }; Returns: string
+                           },
+"telefono_tapado":
+{ Args: { "p_telefono": string }; Returns: string
+                           },
+"telefonos_de_la_lista":
+{ Args: { "p_n": number,"p_palabra": string,"p_telefonos": (string)[] }; Returns: (string)[]
                            },
 "texto_breve_pendiente":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
@@ -3836,6 +3878,50 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "entregas_pedidas_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"envios_codigo": {
+                  Row: {
+                    "actualizado_en": string,"canal": string,"codigo_id": string,"creado_en": string,"estado": string,"id": string,"pedido_por": string,"personal_id": string,"proveedor_id": string | null,"servicio_id": string,"telefono_final": string | null,"tipo_codigo": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"canal": string,"codigo_id": string,"creado_en"?: string,"estado": string,"id"?: string,"pedido_por": string,"personal_id": string,"proveedor_id"?: string | null,"servicio_id": string,"telefono_final"?: string | null,"tipo_codigo": string,"unidad_id": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"canal"?: string,"codigo_id"?: string,"creado_en"?: string,"estado"?: string,"id"?: string,"pedido_por"?: string,"personal_id"?: string,"proveedor_id"?: string | null,"servicio_id"?: string,"telefono_final"?: string | null,"tipo_codigo"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "envios_codigo_pedido_por_fkey"
+      columns: ["pedido_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "envios_codigo_pedido_por_fkey"
+      columns: ["pedido_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "envios_codigo_personal_id_servicio_id_fkey"
+      columns: ["personal_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "envios_codigo_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "envios_codigo_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

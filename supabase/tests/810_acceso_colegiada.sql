@@ -267,9 +267,15 @@ begin
             pg_temp.elemento('r1', 'Marta Colegiada', 'colegiada_medico', 'Urología', 'CCCCCCCC'),
             pg_temp.elemento('r4', 'Pepe Almacén', 'colegiada_asistente', 'Almacén', 'DDDDDDDD'))))
        = array[true, false];
-  -- Una huella vigente igual en la unidad: 23505 (el servidor genera otro código).
-  assert pg_temp.error_de(format('select * from app.fn_alta_colegiada_en_bloque(%L)',
-    jsonb_build_array(pg_temp.elemento('r5', 'Luis Repetido', 'colegiada_medico', null, 'ACDEFGHJ')))) = '23505';
+  -- 0816: el código va atado a la persona; el mismo número puede ser de dos personas de la unidad.
+  -- (Se deshace para no cambiar las cuentas de abajo.)
+  begin
+    assert (select not ya_existia from app.fn_alta_colegiada_en_bloque(
+      jsonb_build_array(pg_temp.elemento('r5', 'Luis Repetido', 'colegiada_medico', null, 'ACDEFGHJ'))));
+    raise exception 'deshacer' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then
+    null;
+  end;
 end $$;
 reset role;
 do $$
@@ -336,10 +342,13 @@ begin
   assert r.resultado = 'ok';
   assert (app.canjear_boleto(r.boleto, pg_temp.u('d7'), false, pg_temp.eq('m3'))).ambito = 'colegiada';
   -- Código de alta: la asistente entra con el suyo.
-  r := app.revisar_codigo('hgz-prueba-810-a', pg_temp.h('KMNPQRTU'), pg_temp.eq('m4'));
+  r := app.revisar_codigo('hgz-prueba-810-a', pg_temp.persona('Ana Asistente', pg_temp.u('b1')),
+                          pg_temp.h('KMNPQRTU'), pg_temp.eq('m4'));
   assert r.resultado = 'ok' and r.nombre = 'Ana Asistente' and r.tipo = 'alta';
-  assert (app.revisar_codigo('hgz-prueba-810-b', pg_temp.h('KMNPQRTU'), pg_temp.eq('m4'))).resultado = 'no_valido';
-  r := app.canjear_codigo('hgz-prueba-810-a', pg_temp.h('KMNPQRTU'), pg_temp.eq('m4'), 'Tel Ana', null);
+  assert (app.revisar_codigo('hgz-prueba-810-b', pg_temp.persona('Ana Asistente', pg_temp.u('b1')),
+                             pg_temp.h('KMNPQRTU'), pg_temp.eq('m4'))).resultado = 'incorrecto';
+  r := app.canjear_codigo('hgz-prueba-810-a', pg_temp.persona('Ana Asistente', pg_temp.u('b1')),
+                          pg_temp.h('KMNPQRTU'), pg_temp.eq('m4'), 'Tel Ana', null);
   assert r.resultado = 'ok';
   s := app.canjear_boleto(r.boleto, pg_temp.u('d8'), true, pg_temp.eq('m4'));
   assert s.ambito = 'colegiada' and s.origen = 'codigo';

@@ -1018,14 +1018,14 @@ begin
     ('app.persona_para_codigo(uuid, uuid, uuid)', '{}'),
     ('app.tiene_pin_v2(uuid)', '{}'),
     ('app.guardar_codigo(public.personal, text, bytea, uuid)', '{}'),
-    ('app.codigo_de(uuid, bytea)', '{}'),
     ('app.intento_de_codigo(uuid, bytea, bytea)', '{}'),
     ('app.fn_nuevo_codigo_alta(uuid, bytea)', '{authenticated}'),
     ('app.fn_dar_codigo_pin(uuid, bytea)', '{authenticated}'),
     ('app.fn_anular_codigo(uuid)', '{authenticated}'),
-    ('app.fn_agregar_personas(text[], bytea[], text, date)', '{authenticated}'),
-    ('app.revisar_codigo(text, bytea, bytea)', '{service_role}'),
-    ('app.canjear_codigo(text, bytea, bytea, text, inet)', '{service_role}'),
+    -- 0816: fn_agregar_personas con teléfonos; revisar/canjear con la persona.
+    ('app.fn_agregar_personas(text[], bytea[], text, date, text[])', '{authenticated}'),
+    ('app.revisar_codigo(text, uuid, bytea, bytea)', '{service_role}'),
+    ('app.canjear_codigo(text, uuid, bytea, bytea, text, inet)', '{service_role}'),
     -- Acceso, «Mi acceso» (0806): mis equipos, cerrar uno o todos, cambiar PIN, quitar huella.
     ('app.mis_equipos()', '{authenticated}'),
     ('app.fn_cerrar_mi_equipo(uuid)', '{authenticated}'),
@@ -1078,6 +1078,20 @@ begin
     ('app.hospital_de_la_colegiada()', '{authenticated}'),
     -- 0815 · Acceso: rotación de la pimienta (partes del prehash; interna).
     ('app.prehash_partes(text)', '{}'),
+    -- 0816 · Acceso: códigos de 8 números atados a la persona, teléfono y bitácora de envíos.
+    ('app.comprobar_codigo(uuid, uuid, bytea)', '{}'),
+    ('app.telefono_normalizado(text)', '{}'),
+    ('app.telefono_tapado(text)', '{}'),
+    ('app.persona_administrada(uuid)', '{}'),
+    ('app.guardar_telefono(public.personal, text, uuid)', '{}'),
+    ('app.telefonos_de_la_lista(text[], integer, text)', '{}'),
+    ('app.telefono_de(uuid)', '{authenticated}'),
+    ('app.fn_poner_telefono(uuid, text)', '{authenticated}'),
+    ('app.fn_registrar_envio(uuid, text, text, text, text)', '{authenticated}'),
+    ('app.fn_actualizar_envio(uuid, text)', '{authenticated}'),
+    ('app.envios_de(uuid, uuid, boolean, integer)', '{}'),
+    ('app.envios_del_servicio(integer)', '{authenticated}'),
+    ('app.envios_de_la_colegiada(integer)', '{authenticated}'),
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).
