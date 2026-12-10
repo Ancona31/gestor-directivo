@@ -218,14 +218,14 @@ select pg_temp.como(pg_temp.u('d1'));
 do $$
 begin
   assert pg_temp.error_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'Empresa', '11111111')))) = '42501';
+    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'Empresa', '1111')))) = '42501';
   assert pg_temp.error_de('select * from app.proveedores_del_servicio()') = '42501';
 end $$;
 select pg_temp.cuenta(pg_temp.u('f4'), pg_temp.u('94'));
 do $$
 begin
   assert pg_temp.error_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'Empresa', '11111111')))) = '42501', 'médico de base';
+    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'Empresa', '1111')))) = '42501', 'médico de base';
   assert pg_temp.error_de('select * from app.proveedores_del_servicio()') = '42501';
 end $$;
 select pg_temp.cuenta(pg_temp.u('f6'), pg_temp.u('96'));
@@ -233,7 +233,7 @@ do $$
 begin
   assert app.es_moderador(), 'control: sí modera la colegiada';
   assert pg_temp.error_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'Empresa', '11111111')))) = '42501', 'moderadora';
+    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'Empresa', '1111')))) = '42501', 'moderadora';
   assert pg_temp.error_de('select * from app.proveedores_del_servicio()') = '42501';
   assert app.servicio_proveedor() is null;
 end $$;
@@ -248,11 +248,11 @@ begin
   assert pg_temp.error_de('select * from app.fn_alta_proveedores_en_bloque(''{}''::jsonb)') = '22023', 'no es arreglo';
   assert pg_temp.error_de('select * from app.fn_alta_proveedores_en_bloque(''[]''::jsonb)') = '22023', 'vacío';
   assert pg_temp.error_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Na', 'Empresa', '11111111')))) = '22023', 'nombre';
+    jsonb_build_array(pg_temp.prov('Na', 'Empresa', '1111')))) = '22023', 'nombre';
   assert pg_temp.error_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Nadie Nuevo', '  ', '11111111')))) = '22023', 'empresa vacía';
+    jsonb_build_array(pg_temp.prov('Nadie Nuevo', '  ', '1111')))) = '22023', 'empresa vacía';
   assert pg_temp.error_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Nadie Nuevo', repeat('x', 121), '11111111')))) = '22023', 'empresa larga';
+    jsonb_build_array(pg_temp.prov('Nadie Nuevo', repeat('x', 121), '1111')))) = '22023', 'empresa larga';
   assert pg_temp.error_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
     jsonb_build_array(jsonb_build_object('nombre', 'Nadie Nuevo', 'empresa_nombre', 'E', 'huella', '12345678')))) = '22023',
     'nunca el código en claro: solo su huella';
@@ -260,33 +260,33 @@ begin
     jsonb_build_array(jsonb_build_object('nombre', 'Nadie Nuevo', 'empresa_nombre', 'E', 'huella', pg_temp.hx('1'),
                                          'referencia', 'no-uuid')))) = '22023', 'referencia';
   assert pg_temp.error_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'E', '11111111'), pg_temp.prov('NADIE nuevo', 'F', '22222222')))) = '22023',
+    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'E', '1111'), pg_temp.prov('NADIE nuevo', 'F', '2222')))) = '22023',
     'nombres repetidos';
   assert pg_temp.mensaje_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'E', '11111111'),
-                      pg_temp.prov('Otro Nuevo', 'E', '22222222', null, '999 555')))) = 'Persona 2: el teléfono lleva 10 números';
+    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'E', '1111'),
+                      pg_temp.prov('Otro Nuevo', 'E', '2222', null, '999 555')))) = 'Persona 2: el teléfono lleva 10 números';
   assert pg_temp.mensaje_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'E', '11111111', null, '9995550199'),
-                      pg_temp.prov('Otro Nuevo', 'E', '22222222', null, '999-555-0199')))) = 'Personas 1 y 2: el mismo teléfono';
+    jsonb_build_array(pg_temp.prov('Nadie Nuevo', 'E', '1111', null, '9995550199'),
+                      pg_temp.prov('Otro Nuevo', 'E', '2222', null, '999-555-0199')))) = 'Personas 1 y 2: el mismo teléfono';
 
   for r in select * from app.fn_alta_proveedores_en_bloque(jsonb_build_array(
-             pg_temp.prov('Pedro  Proveedor', 'Implantes del Sur ', '10000001', pg_temp.u('71'), '999 555 0101'),
-             pg_temp.prov('Paula Proveedora', 'Implantes del Sur', '10000002', pg_temp.u('71')),
-             pg_temp.prov('Óscar Osteo', 'Osteo Norte', '10000003'))) loop
+             pg_temp.prov('Pedro  Proveedor', 'Implantes del Sur ', '1001', pg_temp.u('71'), '999 555 0101'),
+             pg_temp.prov('Paula Proveedora', 'Implantes del Sur', '1002', pg_temp.u('71')),
+             pg_temp.prov('Óscar Osteo', 'Osteo Norte', '1003'))) loop
     n := n + 1;
     assert r.orden = n and not r.ya_estaba and r.vence_en = now() + interval '7 days' and r.personal_id is not null, r::text;
   end loop;
   assert n = 3;
   -- Idempotente por nombre (sin acentos ni mayúsculas) entre los proveedores activos del servicio.
   select * into r from app.fn_alta_proveedores_en_bloque(jsonb_build_array(
-    pg_temp.prov('PEDRO proveedor', 'Otra', '10000009')));
+    pg_temp.prov('PEDRO proveedor', 'Otra', '1009')));
   assert r.ya_estaba and r.vence_en is null and r.nombre = 'Pedro Proveedor';
   -- Un residente con el mismo nombre que un proveedor no lo hace «ya estaba» (y al revés).
   assert (select ya_estaba from app.fn_alta_proveedores_en_bloque(jsonb_build_array(
-    pg_temp.prov('Ana Uno', 'Implantes del Sur', '10000004')))) = false;
+    pg_temp.prov('Ana Uno', 'Implantes del Sur', '1004')))) = false;
   -- Ese teléfono ya es de otra persona del servicio.
   assert pg_temp.mensaje_de(format('select * from app.fn_alta_proveedores_en_bloque(%L)',
-    jsonb_build_array(pg_temp.prov('Tomás Repetido', 'E', '11111111', null, '9995550101'))))
+    jsonb_build_array(pg_temp.prov('Tomás Repetido', 'E', '1111', null, '9995550101'))))
        = 'Persona 1: ese teléfono ya es de otra persona del servicio';
   assert app.servicio_proveedor() = pg_temp.u('b1'), 'la jefatura administra los de su servicio';
 end $$;
@@ -295,7 +295,7 @@ select pg_temp.cuenta(pg_temp.u('f5'), pg_temp.u('95'));
 do $$
 begin
   assert (select not ya_estaba from app.fn_alta_proveedores_en_bloque(jsonb_build_array(
-    pg_temp.prov('Sara Surtidora', 'Osteo Norte', '10000005'))));
+    pg_temp.prov('Sara Surtidora', 'Osteo Norte', '1005'))));
 end $$;
 -- El jefe de Cirugía A no ve ni toca los de Ortopedia A; su lista es la suya (vacía).
 select pg_temp.cuenta(pg_temp.u('f3'), pg_temp.u('93'));
@@ -311,7 +311,7 @@ select pg_temp.cuenta(pg_temp.u('f2'), pg_temp.u('92'));
 do $$
 begin
   assert (select not ya_estaba from app.fn_alta_proveedores_en_bloque(jsonb_build_array(
-    pg_temp.prov('Pedro Proveedor', 'Implantes del Sur', '10000001', pg_temp.u('71'), '9995550101'))));
+    pg_temp.prov('Pedro Proveedor', 'Implantes del Sur', '1001', pg_temp.u('71'), '9995550101'))));
 end $$;
 reset role;
 do $$
@@ -368,10 +368,10 @@ begin
   assert r.resultado = 'ok';
   assert (app.canjear_boleto(r.boleto, pg_temp.u('d7'), false, pg_temp.eq('p3'))).ambito = 'proveedor';
   -- Código de alta: Paula entra con el suyo (en B no existe).
-  r := app.revisar_codigo('hgz-prueba-818-a', paula, pg_temp.h('10000002'), pg_temp.eq('p4'));
+  r := app.revisar_codigo('hgz-prueba-818-a', paula, pg_temp.h('1002'), pg_temp.eq('p4'));
   assert r.resultado = 'ok' and r.nombre = 'Paula Proveedora' and r.tipo = 'alta';
-  assert (app.revisar_codigo('hgz-prueba-818-b', paula, pg_temp.h('10000002'), pg_temp.eq('p4'))).resultado = 'incorrecto';
-  r := app.canjear_codigo('hgz-prueba-818-a', paula, pg_temp.h('10000002'), pg_temp.eq('p4'), 'Tel Paula', null);
+  assert (app.revisar_codigo('hgz-prueba-818-b', paula, pg_temp.h('1002'), pg_temp.eq('p4'))).resultado = 'incorrecto';
+  r := app.canjear_codigo('hgz-prueba-818-a', paula, pg_temp.h('1002'), pg_temp.eq('p4'), 'Tel Paula', null);
   assert r.resultado = 'ok';
   s := app.canjear_boleto(r.boleto, pg_temp.u('d3'), true, pg_temp.eq('p4'));
   assert s.ambito = 'proveedor' and s.origen = 'codigo';
@@ -548,7 +548,7 @@ begin
   assert not exists (select from app.personal_telegram() where personal_id = pedro);
   -- «Agregar personas» de Piso: un residente con el nombre de un proveedor es nuevo.
   assert (select bool_and(not ya_estaba) from app.fn_agregar_personas(array['Óscar OSTEO'],
-            array[pg_temp.h('20000001')], 'residente', null));
+            array[pg_temp.h('2001')], 'residente', null));
   -- La jefatura sí lee a sus proveedores (tabla y lista).
   assert (select count(*) from public.proveedores_miembros) = 5;
 end $$;
@@ -587,7 +587,7 @@ begin
   assert r.estado = 'falta_pin' and r.codigo_tipo = 'alta' and r.referencia is null and not r.tiene_telefono, r::text;
   assert (select estado from app.proveedores_del_servicio() where personal_id = paula) = 'falta_pin';
   -- Código de alta nuevo, teléfono y envío por las funciones de siempre.
-  assert app.fn_nuevo_codigo_alta(oscar, pg_temp.h('30000001')) = now() + interval '7 days';
+  assert app.fn_nuevo_codigo_alta(oscar, pg_temp.h('3001')) = now() + interval '7 days';
   assert app.fn_poner_telefono(oscar, '999 555 0103') = '···· 0103';
   assert app.telefono_de(oscar) = '9995550103';
   assert app.telefono_de(pedro) = '9995550101';
@@ -597,9 +597,9 @@ begin
   assert exists (select from app.envios_del_servicio() where personal_id = oscar);
   assert exists (select from public.envios_codigo where personal_id = oscar), 'la jefatura los lee';
   -- Código de PIN nuevo: con la huella o cara de hace menos de 5 minutos.
-  assert pg_temp.error_de(format('select app.fn_dar_codigo_pin(%L, %L)', pedro, pg_temp.h('40000001'))) = '42501';
+  assert pg_temp.error_de(format('select app.fn_dar_codigo_pin(%L, %L)', pedro, pg_temp.h('4001'))) = '42501';
   perform pg_temp.huella_fresca(pg_temp.u('f1'), pg_temp.u('91'), 'passkey', interval '1 minute');
-  assert app.fn_dar_codigo_pin(pedro, pg_temp.h('40000001')) = now() + interval '10 minutes';
+  assert app.fn_dar_codigo_pin(pedro, pg_temp.h('4001')) = now() + interval '10 minutes';
   assert app.fn_anular_codigo(oscar) = 1;
   perform app.fn_desbloquear_pin(pedro);
   assert not exists (select from app.pines_bloqueados());
@@ -627,8 +627,8 @@ begin
     assert pg_temp.error_de(format('select app.fn_cambiar_datos_proveedor(%L, null, %L, null)', pedro, 'X')) = '42501', quien.c;
     assert pg_temp.error_de(format('select app.telefono_de(%L)', pedro)) = '42501', quien.c;
     assert pg_temp.error_de(format('select app.fn_poner_telefono(%L, %L)', pedro, '9995550111')) = '42501', quien.c;
-    assert pg_temp.error_de(format('select app.fn_nuevo_codigo_alta(%L, %L)', pedro, pg_temp.h('50000001'))) = '42501', quien.c;
-    assert pg_temp.error_de(format('select app.fn_dar_codigo_pin(%L, %L)', pedro, pg_temp.h('50000002'))) = '42501', quien.c;
+    assert pg_temp.error_de(format('select app.fn_nuevo_codigo_alta(%L, %L)', pedro, pg_temp.h('5001'))) = '42501', quien.c;
+    assert pg_temp.error_de(format('select app.fn_dar_codigo_pin(%L, %L)', pedro, pg_temp.h('5002'))) = '42501', quien.c;
     assert pg_temp.error_de(format('select app.fn_registrar_envio(%L, %L, %L, %L)', pedro, 'pin', 'compartido', 'compartido')) = '42501', quien.c;
   end loop;
   -- La jefatura vecina: su lista es la suya.
@@ -710,7 +710,7 @@ begin
     'de baja no se cambia';
   -- Dar de alta otra vez con el mismo nombre: persona nueva (la de baja no cuenta).
   assert (select not ya_estaba from app.fn_alta_proveedores_en_bloque(jsonb_build_array(
-    pg_temp.prov('Pedro Proveedor Ruiz', 'Implantes del Sureste', '60000001')))) ;
+    pg_temp.prov('Pedro Proveedor Ruiz', 'Implantes del Sureste', '6001')))) ;
 end $$;
 select pg_temp.como(pg_temp.u('d2'));
 do $$ begin assert not exists (select from app.contexto_acceso()), 'su sesión ya no sirve'; end $$;

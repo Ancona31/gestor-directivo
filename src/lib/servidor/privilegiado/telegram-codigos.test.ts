@@ -12,7 +12,7 @@ import {
 // Proveedor simulado: datos ficticios (teléfonos 999 555 01xx), nunca el servicio real.
 const conToken = { TELEGRAM_GATEWAY_TOKEN: "token-de-prueba" };
 const TELEFONO = "9995550177";
-const CODIGO = "48291735";
+const CODIGO = "4829";
 
 type Llamada = { metodo: string; cuerpo: Record<string, unknown>; cabeceras: HeadersInit };
 
@@ -35,6 +35,31 @@ function proveedor(respuestas: Record<string, unknown | Error>) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("Telegram Gateway (proveedor simulado)", () => {
+  it("acepta códigos de 4 a 8 números (lo que acepta Telegram) y nada más", async () => {
+    const ok = {
+      checkSendAbility: { ok: true, result: { request_id: "req-1" } },
+      sendVerificationMessage: { ok: true, result: { request_id: "req-1" } },
+    };
+    for (const codigo of ["4829", "48291735"]) {
+      const { simulado, llamadas } = proveedor(ok);
+      await mandarCodigoPorTelegram(
+        { telefono: TELEFONO, codigo, tipo: "pin" },
+        { entorno: conToken, fetch: simulado },
+      );
+      expect(llamadas[1].cuerpo.code).toBe(codigo);
+    }
+    for (const codigo of ["482", "482917355", "48 29", "482A"]) {
+      const { simulado, llamadas } = proveedor(ok);
+      await expect(
+        mandarCodigoPorTelegram(
+          { telefono: TELEFONO, codigo, tipo: "pin" },
+          { entorno: conToken, fetch: simulado },
+        ),
+      ).rejects.toThrow();
+      expect(llamadas).toHaveLength(0);
+    }
+  });
+
   it("entregado: revisa, manda con el request_id (sin cobrar dos veces) y el ttl máximo", async () => {
     const { simulado, llamadas } = proveedor({
       checkSendAbility: { ok: true, result: { request_id: "req-1", request_cost: 0.01 } },

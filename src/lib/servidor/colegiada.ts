@@ -68,14 +68,14 @@ export interface PersonaDeLaHoja {
   nombre: string;
   grupo: GrupoColegiada;
   servicioOrigen: string | null;
-  /** Código en claro («0000 0000»): se ve una sola vez, en la hoja. */
+  /** Código en claro («0000»): se ve una sola vez, en la hoja. */
   codigo: string;
   venceEn: string;
 }
 
 /**
  * «Agregar personas» de la colegiada: nombres (uno por renglón), grupo y servicio de origen. Cada
- * persona nueva recibe su código de alta (8 números, 7 días) y, si se da, su teléfono (0816).
+ * persona nueva recibe su código de alta (4 números, 7 días) y, si se da, su teléfono (0816).
  * Todo o nada. La referencia que pide la base (la de Quirófano) aquí es nueva para cada nombre: lo
  * que ya está lo marca la vista previa por nombre.
  */

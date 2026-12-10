@@ -198,7 +198,7 @@ test("agregar con teléfonos: revisión al escribir, envío con resultados mixto
   expect(mensaje).toMatch(/^Hola, Dra\. Eva\. Para entrar a Argus de /);
   expect(mensaje).toContain(`/h/${hospital}`);
   expect(mensaje).toContain("2. Toca «Tengo un código» y escribe tu nombre");
-  expect(mensaje).toMatch(/3\. Tu código: \d{4} \d{4}/);
+  expect(mensaje).toMatch(/3\. Tu código: \d{4}\n/);
   await resultado.getByRole("button", { name: "Sí, ya lo envié" }).click();
   await expect(entregados.locator("li", { hasText: p.eva })).toContainText(
     /Lo compartiste tú ·\s\d{2}:\d{2}/,
@@ -252,9 +252,7 @@ test("en computadora: copiar el mensaje; «Mandar otro código de alta» y «Mej
   ).toBeVisible();
   await resultado.getByRole("button", { name: "Copiar mensaje" }).click();
   await expect(resultado.getByText("Mensaje copiado")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-    /Tu código: \d{4} \d{4}/,
-  );
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Tu código: \d{4}\n/);
   await resultado.getByRole("button", { name: "Listo", exact: true }).last().click();
   await resultado.getByRole("button", { name: "Todavía no" }).click();
   await expect(resultado.getByText("Sigue en «Faltan por entregar».")).toBeVisible();
@@ -270,7 +268,7 @@ test("en computadora: copiar el mensaje; «Mandar otro código de alta» y «Mej
   await expect(ficha.getByText("Telegram · ···· 0291")).toBeVisible();
   await expect(ficha.getByText("7 días, una vez")).toBeVisible();
   await ficha.getByRole("button", { name: "Mejor lo comparto yo" }).click();
-  await expect(ficha.locator("[data-codigo-pin]")).toHaveText(/^\d{4} \d{4}$/);
+  await expect(ficha.locator("[data-codigo-pin]")).toHaveText(/^\d{4}$/);
   await expect(ficha.getByText("Compártelo tú o díctaselo.")).toBeVisible();
   expect(
     psql(`select anulado_en is not null from privado.codigos_acceso where id = '${antes}'`),
@@ -314,7 +312,7 @@ test("PIN olvidado: se manda por Telegram con la huella del jefe, «No le llegó
   ).toBe("1");
 
   await ficha.getByRole("button", { name: "No le llegó: ver el código" }).click();
-  await expect(ficha.locator("[data-codigo-pin]")).toHaveText(/^\d{4} \d{4}$/);
+  await expect(ficha.locator("[data-codigo-pin]")).toHaveText(/^\d{4}$/);
   await expect(ficha.getByRole("button", { name: "Compartir" })).toBeVisible();
   await ficha.getByRole("button", { name: "Anular este código" }).click();
   await expect(page.getByText("Código anulado. Ya no sirve.")).toBeVisible();

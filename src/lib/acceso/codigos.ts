@@ -4,18 +4,24 @@
  * escriben y cómo se generan. La huella que va a la base (HMAC con la pimienta) la calcula solo el
  * servidor: src/lib/servidor/privilegiado/pimienta.ts.
  *
- * Desde 0816 los dos son de **8 números** (Telegram Gateway solo manda códigos numéricos de 4 a 8):
+ * Los dos son de **4 números** (decisión del jefe, 10 dic 2026: «debe de ser algo rápido», sirve
+ * una sola vez; de 0816 a ese día fueron de 8). Telegram Gateway manda códigos de 4 a 8 números.
  * - Alta: 7 días (hoja, Telegram o compartido a mano).
  * - PIN nuevo: 10 minutos (lo manda la jefatura o el moderador).
- * Se escriben «0000 0000». Como ya no se distinguen por el largo, el tipo lo dice la base al
- * revisarlo, y el código solo se busca entre los de la persona elegida (nombre primero): un número
- * suelto no dice nada.
+ * Se escriben «0000», sin espacios. Lo que protege a un código tan corto sigue en la base (0816,
+ * 0817): solo se busca entre los de la persona elegida (nombre primero; un número suelto no dice
+ * nada), se anula al quinto intento fallido, sirve una vez, vence, y siguen los frenos por equipo,
+ * unidad e IP. Como no se distinguen por el largo, el tipo lo dice la base al revisarlo.
  */
+
+import { pinObvio } from "./pin-jefe";
 
 export type TipoCodigo = "alta" | "pin";
 
-/** Largo de los dos códigos. */
-export const LARGO_CODIGO = 8;
+/** Largo de los dos códigos: el único lugar donde se fija. */
+export const LARGO_CODIGO = 4;
+
+const FORMA_CODIGO = new RegExp(`^\\d{${LARGO_CODIGO}}$`);
 
 /** Solo los dígitos de lo escrito (lo que va a la huella). */
 export function normalizarCodigo(texto: string): string {
@@ -24,37 +30,48 @@ export function normalizarCodigo(texto: string): string {
 
 /** ¿El texto (ya normalizado) tiene la forma de un código? */
 export function codigoConForma(codigo: string): boolean {
-  return /^\d{8}$/.test(codigo);
+  return FORMA_CODIGO.test(codigo);
 }
 
-/** «48291735» → «4829 1735». */
+/** « 48 29 » → «4829»: el código como se ve y se dicta, sin espacios. */
 export function formatearCodigo(codigo: string): string {
-  const c = normalizarCodigo(codigo);
-  return c.length === LARGO_CODIGO ? `${c.slice(0, 4)} ${c.slice(4)}` : c;
+  return normalizarCodigo(codigo);
 }
 
-/** Lo que se va escribiendo en el campo del código: «4829 17…» (8 números como mucho). */
+/** Lo que se va escribiendo en el campo del código: solo números, 4 como mucho. */
 export function escribiendoCodigo(texto: string): string {
-  const c = normalizarCodigo(texto).slice(0, LARGO_CODIGO);
-  return c.length > 4 ? `${c.slice(0, 4)} ${c.slice(4)}` : c;
+  return normalizarCodigo(texto).slice(0, LARGO_CODIGO);
+}
+
+/**
+ * ¿Es un código fácil de adivinar? La misma regla que el PIN de 4 del jefe (0603,
+ * src/lib/acceso/pin-jefe.ts): iguales (0000), seguidos (1234, 9876), ABAB (1212), AABB (1122),
+ * columnas del teclado (2580) y años 1900–2099. Solo se evita al generarlo.
+ */
+export function codigoTrivial(codigo: string): boolean {
+  return pinObvio(codigo);
 }
 
 /**
  * Código nuevo con números aleatorios seguros (Web Crypto), sin sesgo: se descartan los bytes que
- * no caben en un múltiplo exacto de 10 (250–255).
+ * no caben en un múltiplo exacto de 10 (250–255). Si sale uno trivial (codigoTrivial), se genera
+ * otro al azar.
  */
 export function generarCodigo(
   aleatorio: (bytes: Uint8Array) => Uint8Array = (b) => globalThis.crypto.getRandomValues(b),
 ): string {
-  let codigo = "";
-  while (codigo.length < LARGO_CODIGO) {
-    for (const byte of aleatorio(new Uint8Array(LARGO_CODIGO * 2))) {
-      if (byte >= 250) continue;
-      codigo += String(byte % 10);
-      if (codigo.length === LARGO_CODIGO) break;
+  for (let intento = 0; ; intento++) {
+    let codigo = "";
+    while (codigo.length < LARGO_CODIGO) {
+      for (const byte of aleatorio(new Uint8Array(LARGO_CODIGO * 2))) {
+        if (byte >= 250) continue;
+        codigo += String(byte % 10);
+        if (codigo.length === LARGO_CODIGO) break;
+      }
     }
+    if (!codigoTrivial(codigo)) return codigo;
+    if (intento >= 100) throw new Error("No se pudo generar un código al azar.");
   }
-  return codigo;
 }
 
 /**

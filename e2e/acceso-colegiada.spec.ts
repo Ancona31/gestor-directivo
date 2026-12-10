@@ -193,7 +193,7 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await expect(tira.getByText("Médico · Colegiada · Anestesiología E2E")).toBeVisible();
   await expect(tira.getByRole("img", { name: `QR del código de ${vic}` })).toBeVisible();
   const codigo = (await tira.locator("[data-codigo-hoja]").innerText()).trim();
-  expect(codigo).toMatch(/^\d{4} \d{4}$/);
+  expect(codigo).toMatch(/^\d{4}$/);
   // El código nunca viaja en la dirección ni se guarda en el navegador.
   expect(jefe.page.url()).not.toContain(codigo.replace(" ", ""));
   expect(
@@ -252,7 +252,7 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await accion(jefe.page, vic, "Mandar código para crear PIN nuevo");
   await jefe.page.getByRole("button", { name: "Confirmar con huella o cara" }).click();
   const pin = (await jefe.page.locator("[data-codigo-pin]").innerText()).trim();
-  expect(pin).toMatch(/^\d{4} \d{4}$/);
+  expect(pin).toMatch(/^\d{4}$/);
   await expect(jefe.page.getByText("Vence en")).toBeVisible();
   await jefe.page.getByRole("button", { name: "Listo" }).click();
   // Ella recibe el aviso en su pantalla.

@@ -32,7 +32,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 // WebAuthn no acepta una IP como rpID: las pruebas con passkey van por http://localhost.
 const LOCAL = `http://localhost:${process.env.E2E_PUERTO ?? 3100}`;
-const CODIGO_HOJA = /^\d{4} \d{4}$/;
+const CODIGO_HOJA = /^\d{4}$/;
 
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
@@ -215,7 +215,7 @@ test("código de PIN con la huella del jefe; la persona crea un PIN nuevo; y anu
   await expect(ficha.getByText("10 minutos, una vez")).toBeVisible();
   await ficha.getByRole("button", { name: "Confirmar con huella o cara" }).click();
   const caja = ficha.locator("[data-codigo-pin]");
-  await expect(caja).toHaveText(/^\d{4} \d{4}$/);
+  await expect(caja).toHaveText(/^\d{4}$/);
   const codigo = ((await caja.textContent()) ?? "").replace(/\s/g, "");
   await expect(ficha.getByText(/^Vence en (10:00|9:5\d)$/)).toBeVisible();
   expect(vigentes(residente)).toBe("pin");

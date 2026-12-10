@@ -64,7 +64,7 @@ export interface CodigoMandado {
   estado: EstadoEnvioCodigo;
   /** «···· 0177», o null sin teléfono. */
   telefonoTapado: string | null;
-  /** «0000 0000»: solo si no llegó por Telegram (o no se intentó). Si no, verCodigoEnviado. */
+  /** «0000»: solo si no llegó por Telegram (o no se intentó). Si no, verCodigoEnviado. */
   codigo: string | null;
   /** Para verCodigoEnviado y mensajeParaCompartirCodigo. Opaco: la pantalla no lo puede leer. */
   sello: string;
@@ -194,7 +194,7 @@ export interface PersonaConCodigo {
   nombre: string;
   /** Ya estaba en la plantilla (sin código nuevo ni envío). */
   yaEstaba: boolean;
-  /** «0000 0000»: una sola vez, para la hoja y «Compartir». Nulo si ya estaba. */
+  /** «0000»: una sola vez, para la hoja y «Compartir». Nulo si ya estaba. */
   codigo: string | null;
   venceEn: string | null;
   telefonoTapado: string | null;

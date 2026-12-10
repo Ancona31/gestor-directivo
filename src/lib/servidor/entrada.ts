@@ -135,7 +135,7 @@ export async function cerrarOtroYRecordar(sesionId: string): Promise<Adentro> {
   return { recordado: data === true, ...(await otrosEquipos(cliente)) };
 }
 
-// ── Códigos (0816: 8 números, atados a la persona) ───────────────────────────
+// ── Códigos (4 números, atados a la persona: 0816) ───────────────────────────
 
 export interface RespuestaCodigo {
   resultado: ResultadoCodigo | "error";
@@ -156,7 +156,7 @@ function mensajeCodigo(r: ResultadoCodigo | "error", restantes: number | null): 
 }
 
 /**
- * «Hola, [nombre]»: revisa el código de 8 números de esa persona (la `ref` de la búsqueda o la del
+ * «Hola, [nombre]»: revisa el código de 4 números de esa persona (la `ref` de la búsqueda o la del
  * QR) sin gastarlo. El tipo (alta o PIN nuevo) lo dice la base. Un código equivocado cuenta contra
  * esa persona; al quinto, sus códigos se anulan.
  */

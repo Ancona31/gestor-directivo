@@ -248,7 +248,7 @@ test("código de la hoja por QR: «Hola», PIN obvio rechazado, crear PIN y list
   await otro.close();
 });
 
-test("«Tengo un código»: nombre primero, 8 números, intentos restantes y anulado al quinto", async ({
+test("«Tengo un código»: nombre primero, 4 números, intentos restantes y anulado al quinto", async ({
   page,
 }) => {
   const s = await sembrarServicio();
@@ -265,19 +265,21 @@ test("«Tengo un código»: nombre primero, 8 números, intentos restantes y anu
   await page.getByRole("button", { name: new RegExp(`^${s.residente}`) }).click();
   await expect(
     page.getByText(
-      "Escribe el código de 8 números que te llegó por Telegram o que te dio la jefatura.",
+      "Escribe el código de 4 números que te llegó por Telegram o que te dio la jefatura.",
     ),
   ).toBeVisible();
-  const campo = page.getByLabel("Código de 8 números");
+  const campo = page.getByLabel("Código de 4 números");
   await expect(campo).toHaveAttribute("autocomplete", "one-time-code");
   await expect(campo).toHaveAttribute("inputmode", "numeric");
+  await expect(campo).toHaveAttribute("maxlength", "4");
+  await expect(campo).toHaveAttribute("placeholder", "0000");
   await campo.fill(codigo);
-  await expect(campo).toHaveValue(`${codigo.slice(0, 4)} ${codigo.slice(4)}`);
+  await expect(campo).toHaveValue(codigo);
   await page.getByRole("button", { name: "No me llegó el código" }).click();
   await expect(page.getByText(/Revisa el chat «Verification Codes» en Telegram/)).toBeVisible();
 
   // El código de otra persona no sirve aquí (y cuenta como intento).
-  const otro = codigo === "00000000" ? "11111111" : "00000000";
+  const otro = codigo === "0000" ? "1111" : "0000";
   for (const restantes of [4, 3, 2, 1]) {
     await campo.fill(otro);
     await page.getByRole("button", { name: "Continuar" }).click();
@@ -334,17 +336,17 @@ test("código de PIN de la jefatura: sin su teléfono crea un PIN nuevo", async 
   await page.getByRole("button", { name: "Olvidé mi PIN" }).click();
   await expect(page.getByText("Pídele un código al jefe o al suplente.")).toBeVisible();
   await page.getByRole("button", { name: "Ya tengo el código" }).click();
-  // Nombre primero; luego el campo de 8 números (maqueta de Telegram, 4B).
+  // Nombre primero; luego el campo de 4 números (maqueta de Telegram, 4B).
   await page.getByLabel("Tu nombre").fill("resid");
   await page.getByRole("button", { name: new RegExp(`^${s.residente}`) }).click();
   await expect(
-    page.getByText("Escribe el código de 8 números que te mandó la jefatura. Dura 10 minutos."),
+    page.getByText("Escribe el código de 4 números que te mandó la jefatura. Dura 10 minutos."),
   ).toBeVisible();
-  const otroCodigo = codigo === "00000000" ? "11111111" : "00000000";
-  await page.getByLabel("Código de 8 números").fill(otroCodigo);
+  const otroCodigo = codigo === "0000" ? "1111" : "0000";
+  await page.getByLabel("Código de 4 números").fill(otroCodigo);
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText("Ese código no es correcto. Te quedan 4 intentos.")).toBeVisible();
-  await page.getByLabel("Código de 8 números").fill(codigo);
+  await page.getByLabel("Código de 4 números").fill(codigo);
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByRole("heading", { name: `Hola, ${s.residente}` })).toBeVisible();
   await crearPin(page, "135792");

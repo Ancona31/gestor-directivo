@@ -81,7 +81,7 @@ export function FilaValor({ etiqueta, valor }: { etiqueta: string; valor: ReactN
   );
 }
 
-/** El código en grande, para dictarlo o enseñarlo («7304 1952»). */
+/** El código en grande, para dictarlo o enseñarlo («7304»). */
 export function CajaCodigo({ codigo }: { codigo: string }) {
   return (
     <div

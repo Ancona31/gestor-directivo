@@ -54,18 +54,19 @@ describe("pimienta del PIN", () => {
   });
 
   it("huella del código = HMAC-SHA256(pimienta, 'codigo:' ‖ código) de 32 bytes", () => {
-    const h = huellaCodigo(pimienta, "48291735");
+    const h = huellaCodigo(pimienta, "4829");
     expect(h).toHaveLength(32);
-    expect(h.equals(createHmac("sha256", pimienta).update("codigo:48291735").digest())).toBe(true);
-    expect(huellaCodigo(pimienta, "48291736").equals(h)).toBe(false);
-    expect(huellaCodigo(randomBytes(32), "48291735").equals(h)).toBe(false);
+    expect(h.equals(createHmac("sha256", pimienta).update("codigo:4829").digest())).toBe(true);
+    expect(huellaCodigo(pimienta, "4828").equals(h)).toBe(false);
+    expect(huellaCodigo(randomBytes(32), "4829").equals(h)).toBe(false);
     expect(comoBytea(h)).toBe(`\\x${h.toString("hex")}`);
   });
 
-  it("la huella solo acepta códigos normalizados de 8 números (0816)", () => {
-    expect(() => huellaCodigo(pimienta, "4829 1735")).toThrow();
-    expect(() => huellaCodigo(pimienta, "4829173A")).toThrow();
-    expect(() => huellaCodigo(pimienta, "4829173")).toThrow();
+  it("la huella solo acepta códigos normalizados de 4 números", () => {
+    expect(() => huellaCodigo(pimienta, "48 29")).toThrow();
+    expect(() => huellaCodigo(pimienta, "482A")).toThrow();
+    expect(() => huellaCodigo(pimienta, "482")).toThrow();
+    expect(() => huellaCodigo(pimienta, "48291735")).toThrow();
   });
 });
 
@@ -133,12 +134,10 @@ describe("rotación de la pimienta (0815)", () => {
   });
 
   it("huella para buscar un código: 32 bytes, o 64 (vigente ‖ anterior) rotando", () => {
-    expect(huellaParaBuscar("48291735", sinRotar).equals(huellaCodigo(vieja, "48291735"))).toBe(
-      true,
-    );
-    const doble = huellaParaBuscar("48291735", rotando);
+    expect(huellaParaBuscar("4829", sinRotar).equals(huellaCodigo(vieja, "4829"))).toBe(true);
+    const doble = huellaParaBuscar("4829", rotando);
     expect(doble).toHaveLength(64);
-    expect(doble.subarray(0, 32).equals(huellaCodigo(nueva, "48291735"))).toBe(true);
-    expect(doble.subarray(32).equals(huellaCodigo(vieja, "48291735"))).toBe(true);
+    expect(doble.subarray(0, 32).equals(huellaCodigo(nueva, "4829"))).toBe(true);
+    expect(doble.subarray(32).equals(huellaCodigo(vieja, "4829"))).toBe(true);
   });
 });

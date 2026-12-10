@@ -160,7 +160,7 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await e.page.getByRole("button", { name: "Tengo un código" }).click();
     await e.page.getByLabel("Tu nombre").fill("nora");
     await e.page.getByRole("button", { name: new RegExp(`^${NOMBRES.nora}`) }).click();
-    await e.page.getByLabel("Código de 8 números").fill(alta);
+    await e.page.getByLabel("Código de 4 números").fill(alta);
     await foto(e.page, tamano, "11-tengo-un-codigo");
     await e.page.getByRole("button", { name: "Continuar" }).click();
     await expect(e.page.getByRole("heading", { name: `Hola, ${NOMBRES.nora}` })).toBeVisible();
@@ -189,7 +189,7 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await foto(e.page, tamano, "17-treinta-dias");
     await e.contexto.close();
 
-    // E2: olvidé mi PIN sin teléfono → código de 6 → PIN nuevo → listo.
+    // E2: olvidé mi PIN sin teléfono → código de 4 → PIN nuevo → listo.
     const pin = crearCodigo(d.ids.get(NOMBRES.diego)!, "pin");
     e = await equipo(browser, tamano);
     await abrirHospital(e.page, d.hospital);
@@ -198,13 +198,11 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await e.page.getByRole("button", { name: "Ya tengo el código" }).click();
     await e.page.getByLabel("Tu nombre").fill("diego");
     await e.page.getByRole("button", { name: new RegExp(`^${NOMBRES.diego}`) }).click();
-    await e.page
-      .getByLabel("Código de 8 números")
-      .fill(pin === "00000000" ? "11111111" : "00000000");
+    await e.page.getByLabel("Código de 4 números").fill(pin === "0000" ? "1111" : "0000");
     await e.page.getByRole("button", { name: "Continuar" }).click();
     await expect(e.page.getByText(/Ese código no es correcto/)).toBeVisible();
     await foto(e.page, tamano, "19-codigo-no-sirve");
-    await e.page.getByLabel("Código de 8 números").fill(pin);
+    await e.page.getByLabel("Código de 4 números").fill(pin);
     await e.page.getByRole("button", { name: "Continuar" }).click();
     await expect(e.page.getByRole("heading", { name: `Hola, ${NOMBRES.diego}` })).toBeVisible();
     await foto(e.page, tamano, "20-hola-pin-nuevo");

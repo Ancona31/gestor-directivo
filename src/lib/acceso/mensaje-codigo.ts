@@ -26,7 +26,7 @@ export interface DatosMensaje {
   servicio: string;
   /** Dirección fija del hospital, sin «https://» («entrar.ejemplo.mx/h/hgz-demo»). */
   direccion: string;
-  /** El código (8 números; se escribe «0000 0000»). */
+  /** El código (4 números; se escribe «0000»). */
   codigo: string;
   tipo: TipoCodigo;
   /** Cuándo vence (solo se usa el de alta: «vence el 17 dic»). */
@@ -38,7 +38,7 @@ export interface DatosMensaje {
  * «Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:
  *  1. Abre entrar.ejemplo.mx/h/hgz-demo
  *  2. Toca «Tengo un código» y escribe tu nombre
- *  3. Tu código: 4829 1735
+ *  3. Tu código: 4829
  *  Sirve una vez y vence el 17 dic. No lo compartas.»
  * El de PIN nuevo: paso 2 «Toca «Olvidé mi PIN» y escribe tu nombre» y «Sirve una vez y dura 10
  * minutos.».
