@@ -77,6 +77,16 @@ async function entrarJefe(page: Page, j: Jefatura) {
   await expect(page).toHaveURL(/\/jefatura$/);
 }
 
+/**
+ * Transición (0808): el enlace de alguien sin PIN de 6 avisa que los enlaces se apagan y ofrece
+ * crear el PIN; «Después» deja entrar esta vez y sigue a /proteger (huella o PIN del teléfono).
+ */
+async function despuesDelAviso(page: Page) {
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  await page.getByRole("button", { name: "Después" }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+}
+
 test("passkey: se registra al dar de alta el teléfono y desbloquea; bloqueado no lee nada", async ({
   page,
   context,
@@ -86,6 +96,7 @@ test("passkey: se registra al dar de alta el teléfono y desbloquea; bloqueado n
   await autenticadorVirtual(context, page);
 
   await page.goto(`${LOCAL}/e/${token}`);
+  await despuesDelAviso(page);
   await expect(page).toHaveURL(/\/proteger$/);
   await expect(page.getByRole("heading", { name: "Protege tu teléfono" })).toBeVisible();
   await page.getByRole("button", { name: "Usar huella o cara" }).click();
@@ -131,6 +142,7 @@ test("enlace reabierto en el mismo teléfono: la pantalla vieja de Desbloquear n
   const token = await crearEnlacePersona(servicioId, residente, { pin: null });
   await autenticadorVirtual(context, page);
   await page.goto(`${LOCAL}/e/${token}`);
+  await despuesDelAviso(page);
   await page.getByRole("button", { name: "Usar huella o cara" }).click();
   await page.getByRole("button", { name: "Ahora no" }).click();
   await expect(page).toHaveURL(/\/(hoy|inicio)$/);
@@ -146,6 +158,7 @@ test("enlace reabierto en el mismo teléfono: la pantalla vieja de Desbloquear n
   // Otra pestaña del mismo teléfono abre el enlace otra vez: sesión nueva, sin huella.
   const otra = await context.newPage();
   await otra.goto(`${LOCAL}/e/${token}`);
+  await despuesDelAviso(otra);
   await expect(otra).toHaveURL(/\/proteger$/);
 
   // La pestaña vieja: tocar Desbloquear ya no se queda en «no tiene huella registrada».
@@ -159,6 +172,7 @@ test("sin passkey: PIN de respaldo para desbloquear el teléfono", async ({ page
   const token = await crearEnlacePersona(servicioId, residente, { pin: null });
   // Sin autenticador virtual el navegador no ofrece passkey de plataforma.
   await page.goto(`/e/${token}`);
+  await despuesDelAviso(page);
   await expect(page).toHaveURL(/\/proteger$/);
   await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
   await page.getByLabel("PIN nuevo").fill("482615");

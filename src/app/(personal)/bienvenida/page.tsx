@@ -65,8 +65,8 @@ async function Contenido() {
       destino={destino}
       recordado={estado.recordado}
       tienePasskey={estado.tienePasskey}
-      // Solo la gente de Piso tiene foto (0809): sin persona de foto, sin paso.
-      foto={foto ? { obligatoria: foto.obligatoria } : null}
+      // Solo la gente de Piso tiene foto (0809), y el paso solo si aún no tiene una.
+      foto={foto && !foto.url ? { obligatoria: foto.obligatoria } : null}
       enlacesHasta={transicion?.enlaces_hasta ?? null}
     />
   );
