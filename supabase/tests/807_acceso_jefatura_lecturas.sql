@@ -114,7 +114,7 @@ begin
     'activos, sin la jefa, la baja ni la vecina';
   select * into r from app.accesos_del_servicio() where personal_id = pg_temp.u('c1');
   assert r.estado = 'activo' and r.tiene_pin and r.grupo = 'residente' and r.equipos = 1
-     and r.ultimo_ingreso is not null and r.codigo_tipo is null and r.falta_foto is null;
+     and r.ultimo_ingreso is not null and r.codigo_tipo is null and r.falta_foto; -- 0809: residente sin foto
   select * into r from app.accesos_del_servicio() where personal_id = pg_temp.u('c2');
   assert r.estado = 'termina_rotacion' and r.fin_acceso = pg_temp.hoy() + 20 and r.tiene_pin and r.equipos = 0
      and r.ultimo_ingreso is null;

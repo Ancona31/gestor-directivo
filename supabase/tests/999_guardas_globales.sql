@@ -1029,7 +1029,20 @@ begin
     -- Acceso, lecturas de Jefatura › Accesos (0807).
     ('app.accesos_del_servicio()', '{authenticated}'),
     ('app.resumen_accesos_del_servicio()', '{authenticated}'),
-    ('app.revisar_personas_nuevas(text[])', '{authenticated}');
+    ('app.revisar_personas_nuevas(text[])', '{authenticated}'),
+    -- 0809: foto de perfil (bucket privado «perfiles»; sube solo el servidor a la ruta reservada).
+    ('app.limite_bytes_foto_perfil()', '{}'),
+    ('app.foto_obligatoria(public.tipo_personal)', '{}'),
+    ('app.ruta_foto_perfil(uuid, uuid, uuid, uuid)', '{}'),
+    ('app.persona_de_mi_foto()', '{}'),
+    ('app.fn_reservar_foto()', '{authenticated}'),
+    ('app.fn_confirmar_foto(uuid)', '{authenticated}'),
+    ('app.fn_quitar_mi_foto()', '{authenticated}'),
+    ('app.fn_quitar_foto(uuid)', '{authenticated}'),
+    ('app.mi_foto()', '{authenticated}'),
+    ('app.fotos_de(uuid[])', '{authenticated}'),
+    ('app.puede_leer_foto(text)', '{authenticated}'),
+    ('app.configurar_almacenamiento_perfiles()', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -1564,5 +1577,26 @@ begin
 end $$;
 
 rollback to savepoint guardas_infractores;
+
+-- 0809: el bucket de fotos de perfil es privado, solo WebP, y en él la app solo LEE (ninguna
+-- política de inserción, update ni delete lo alcanza: sube solo el servidor con la clave).
+do $$
+declare culpables text;
+begin
+  if to_regclass('storage.objects') is null then
+    return;
+  end if;
+  execute $q$select count(*)::text from storage.buckets
+               where id = 'perfiles' and not public and allowed_mime_types = array['image/webp']$q$
+    into culpables;
+  assert culpables = '1', 'El bucket «perfiles» falta, es público o acepta otros tipos';
+  select string_agg(p.polname, ', ') into culpables
+    from pg_policy p
+   where p.polrelid = 'storage.objects'::regclass and p.polcmd <> 'r'
+     and (pg_get_expr(p.polqual, p.polrelid) ~ 'perfiles'
+          or pg_get_expr(p.polwithcheck, p.polrelid) ~ 'perfiles'
+          or p.polroles @> array[0::oid]);
+  assert culpables is null, 'Políticas de escritura que alcanzan el bucket «perfiles»: ' || culpables;
+end $$;
 
 rollback;

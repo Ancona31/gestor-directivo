@@ -800,6 +800,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_confirmar_foto":
+{ Args: { "p_foto": string }; Returns: string
+                           },
 "fn_contestar_antecedente":
 { Args: { "p_estancia": string,"p_pregunta": string,"p_respuesta": (string)[] }; Returns: Json
                            },
@@ -1199,8 +1202,14 @@ export type Database = {
 "fn_quitar_detencion":
 { Args: { "p_detencion": string }; Returns: Json
                            },
+"fn_quitar_foto":
+{ Args: { "p_persona": string }; Returns: boolean
+                           },
 "fn_quitar_logo":
 { Args: { "p_ranura": string }; Returns: Json
+                           },
+"fn_quitar_mi_foto":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "fn_reabrir_manejo_conjunto":
 { Args: { "p_manejo": string }; Returns: Json
@@ -1269,6 +1278,11 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_reservar_foto":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"ruta": string
+            }[]
+                           },
 "fn_reservar_hoja_laboratorio":
 { Args: { "p_bateria": string,"p_bytes": number,"p_paginas"?: number }; Returns: Json
                            },
@@ -1365,6 +1379,14 @@ export type Database = {
                            },
 "formatos_imprimibles":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"foto_obligatoria":
+{ Args: { "p_tipo": Database["public"]['Enums']["tipo_personal"] }; Returns: boolean
+                           },
+"fotos_de":
+{ Args: { "p_personas": string[] }; Returns: {
+              "personal_id": string,"ruta": string
+            }[]
                            },
 "fotos_de_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
@@ -1665,6 +1687,9 @@ export type Database = {
 "limite_bytes_bucket":
 { Args: { "bucket": string }; Returns: number
                            },
+"limite_bytes_foto_perfil":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "limite_bytes_logo":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -1735,6 +1760,11 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"mi_foto":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "obligatoria": boolean,"personal_id": string,"ruta": string
+            }[]
+                           },
 "mimes_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (string)[]
                            },
@@ -1937,6 +1967,9 @@ export type Database = {
                            },
 "persona_de_formato":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: Json
+                           },
+"persona_de_mi_foto":
+{ Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                            },
 "persona_para_codigo":
 { Args: { "p_persona": string,"p_servicio": string,"p_unidad": string }; Returns: Database["public"]['Tables']["personal"]['Row']
@@ -2162,6 +2195,9 @@ export type Database = {
 "puede_cerrar_relevo":
 { Args: { "p_corte": string,"p_persona": string,"p_servicio": string }; Returns: boolean
                            },
+"puede_leer_foto":
+{ Args: { "p_ruta": string }; Returns: boolean
+                           },
 "puede_leer_logo":
 { Args: { "p_ruta": string }; Returns: boolean
                            },
@@ -2308,6 +2344,9 @@ export type Database = {
                            },
 "rotar_orden":
 { Args: { "k": number,"orden": (string)[] }; Returns: (string)[]
+                           },
+"ruta_foto_perfil":
+{ Args: { "p_id": string,"p_persona": string,"p_servicio": string,"p_unidad": string }; Returns: string
                            },
 "ruta_logo_valida":
 { Args: { "p_ranura": string,"p_ruta": string,"p_servicio": string }; Returns: boolean
@@ -4042,6 +4081,50 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "fotos_ocupacion_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fotos_perfil": {
+                  Row: {
+                    "bytes": number | null,"confirmada_en": string | null,"creado_en": string,"creado_por_sesion": string,"id": string,"motivo_retiro": string | null,"personal_id": string,"retirada_en": string | null,"retirada_por": string | null,"ruta": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bytes"?: number | null,"confirmada_en"?: string | null,"creado_en"?: string,"creado_por_sesion": string,"id"?: string,"motivo_retiro"?: string | null,"personal_id": string,"retirada_en"?: string | null,"retirada_por"?: string | null,"ruta": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "bytes"?: number | null,"confirmada_en"?: string | null,"creado_en"?: string,"creado_por_sesion"?: string,"id"?: string,"motivo_retiro"?: string | null,"personal_id"?: string,"retirada_en"?: string | null,"retirada_por"?: string | null,"ruta"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fotos_perfil_personal_id_servicio_id_fkey"
+      columns: ["personal_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "fotos_perfil_retirada_por_servicio_id_fkey"
+      columns: ["retirada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "fotos_perfil_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fotos_perfil_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "fotos_perfil_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
