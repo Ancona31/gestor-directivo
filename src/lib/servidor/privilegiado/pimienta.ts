@@ -171,7 +171,7 @@ export function comoBytea(bytes: Buffer): string {
 export async function codigosParaJefatura(
   cliente: ClienteSupabase,
   cuantos = 1,
-): Promise<{ codigo: string; huella: string }[] | null> {
+): Promise<{ codigo: string; huella: string; huellaHex: string }[] | null> {
   if (!Number.isInteger(cuantos) || cuantos < 1 || cuantos > 200) return null;
   const jefe = await jefeVigente(cliente).catch(() => null);
   if (!jefe) return null;

@@ -50,7 +50,8 @@ export const RUTA_JEFATURA_ACCESOS = "/jefatura/accesos";
 /**
  * Pantallas de acceso que no deben quedar en ninguna caché compartida ni dejar su dirección en el
  * Referer de lo que carguen (cierre de Acceso, parte N): la entrada del hospital, la del jefe, el
- * primer ingreso, desbloquear, Mi acceso, la colegiada, Jefatura › Accesos y sus vecinas. El proxy
+ * primer ingreso, desbloquear, Mi acceso, la colegiada, el proveedor, Jefatura › Accesos y sus
+ * vecinas. El proxy
  * les pone CABECERAS_SIN_RASTRO (src/lib/acceso/canje.ts).
  */
 const RUTAS_SIN_RASTRO = [
@@ -65,6 +66,7 @@ const RUTAS_SIN_RASTRO = [
   RUTA_JEFATURA_ACCESOS,
   RUTA_MI_PIN,
   "/colegiada",
+  "/proveedor",
   "/sin-acceso",
 ] as const;
 

@@ -71,7 +71,7 @@ async function Contenido() {
       // Solo la gente de Piso tiene foto (0809), y el paso solo si aún no tiene una.
       foto={foto && !foto.ruta ? { obligatoria: foto.obligatoria } : null}
       enlacesHasta={transicion?.enlaces_hasta ?? null}
-      colegiada={estado.ambito === "colegiada"}
+      sinPiso={estado.ambito === "colegiada" || estado.ambito === "proveedor"}
     />
   );
 }

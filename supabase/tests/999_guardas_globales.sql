@@ -1092,6 +1092,17 @@ begin
     ('app.envios_de(uuid, uuid, boolean, integer)', '{}'),
     ('app.envios_del_servicio(integer)', '{authenticated}'),
     ('app.envios_de_la_colegiada(integer)', '{authenticated}'),
+    -- 0819 · Acceso: grupo «Proveedores» (alta, datos, baja y lista de la jefatura; contrato).
+    ('app.proveedor_del_servicio(uuid, uuid, uuid, boolean)', '{}'),
+    ('app.exigir_jefatura_de_proveedores()', '{}'),
+    ('app.sesion_de_proveedor()', '{}'),  -- disparador del ámbito del proveedor
+    ('app.servicio_proveedor()', '{authenticated}'),
+    ('app.avisos_del_proveedor()', '{authenticated}'),
+    ('app.fn_marcar_aviso_proveedor(uuid)', '{authenticated}'),
+    ('app.fn_alta_proveedores_en_bloque(jsonb)', '{authenticated}'),
+    ('app.fn_cambiar_datos_proveedor(uuid, text, text, text)', '{authenticated}'),
+    ('app.fn_baja_proveedor(uuid)', '{authenticated}'),
+    ('app.proveedores_del_servicio()', '{authenticated}'),
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).

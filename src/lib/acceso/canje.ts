@@ -1,5 +1,6 @@
 import { ipDelCliente } from "@/lib/servidor/origen";
 import { RUTA_COLEGIADA } from "./colegiada";
+import { RUTA_PROVEEDOR } from "./proveedor";
 import { RUTA_ENTRADA, RUTA_ENTRAR_JEFE, rutaDeAcceso } from "./rutas-acceso";
 
 /**
@@ -40,6 +41,8 @@ export const RUTAS_PERSONAL = [
   "/tema",
   // La colegiada y su moderador (0810): la única pantalla que abre una sesión de la colegiada.
   RUTA_COLEGIADA,
+  // El proveedor de material (0819): su pantalla (la llena Quirófano).
+  RUTA_PROVEEDOR,
 ] as const;
 
 export {
@@ -159,6 +162,8 @@ export function ambitoConNombre(ambito: string): boolean {
 export function destinoTrasCanje(ambito: string, personalDeclarado: string | null): string {
   // La colegiada (0810) no tiene Piso: su pantalla.
   if (ambito === "colegiada") return RUTA_COLEGIADA;
+  // El proveedor (0819) tampoco: la suya.
+  if (ambito === "proveedor") return RUTA_PROVEEDOR;
   // Kiosko y pantalla no tienen páginas todavía: marcador propio, nunca /inicio.
   if (!ambitoConNombre(ambito)) return RUTA_DISPOSITIVO;
   if (!personalDeclarado) return "/elige-nombre";
