@@ -49,6 +49,8 @@ export default defineConfig({
     // Cada prueba manda su propia IP en x-forwarded-for (ipDePrueba) para que los frenos de
     // intentos no se estorben. Solo aquí se confía en esa cabecera (src/lib/servidor/origen.ts);
     // en Vercel no tiene efecto.
-    env: { CONFIAR_X_FORWARDED_FOR: "1" },
+    // Telegram Gateway simulado (src/lib/servidor/privilegiado/telegram-codigos.ts): las pruebas
+    // nunca llaman a Telegram; responde según el teléfono. En Vercel no tiene efecto.
+    env: { CONFIAR_X_FORWARDED_FOR: "1", TELEGRAM_GATEWAY_SIMULADO: "1" },
   },
 });
