@@ -2188,6 +2188,9 @@ export type Database = {
 "prefijos_cie10_validos":
 { Args: { "p": (string)[] }; Returns: boolean
                            },
+"prehash_partes":
+{ Args: { "p_prehash": string }; Returns: Record<string, unknown>
+                           },
 "primer_arranque":
 { Args: { "p_clave": string,"p_jefe": string,"p_servicio": string,"p_unidad": string,"p_usuario": string }; Returns: string
                            },
