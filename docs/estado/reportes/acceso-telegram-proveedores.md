@@ -102,12 +102,12 @@ todo en 6». No se cambió.
 | `BASE_REF=origin/develop npm run verificar` | migraciones, frontera, secretos y aislamiento en verde |
 | `npm run build` | compila |
 | `BD_LOCAL=acceso_fin npm run bd:todo` | todas las baterías SQL (incl. 818, 820 y 999) y guiones de concurrencia en verde |
-| `npm run supabase:probar` (base recién reiniciada) | ver el resumen de la entrega |
+| `npm run supabase:probar` (base recién reiniciada) | todas en verde |
 | `npm run tipos:bd:verificar` | `src/tipos/bd.ts` al día |
 | `scripts/probar-vaciar.sh` | en verde |
 | e2e nuevas (`acceso-proveedores-jefatura`) | 2 de 2 |
 | Capturas (`CAPTURAS_ACCESO=1`) | 20 de 20 (5 de proveedores + 15 de las demás) |
-| e2e completa (Chromium) | ver el resumen de la entrega |
+| e2e completa (Chromium, `--trace off`) | 550 pasan, 164 saltadas (capturas sin `CAPTURAS_ACCESO`), 24 fallan: 23 son de WebKit (no instalado aquí) y 1 intermitente (`lector-configurando:46`, tiempo agotado con carga; pasa sola, 3 de 3) |
 
 Capturas (WebP): `docs/especificacion/origen/capturas/acceso-proveedores/` (17 estados × 360/390
 claro y oscuro y 1280 claro; la regla de colisiones se revisa en cada una con `e2e/apoyo/colisiones.ts`:
