@@ -241,9 +241,10 @@ begin
   assert pg_temp.avisos(pg_temp.u('b1'), 'codigo_anulado', null, pg_temp.u('c1')) = 1, 'aviso a la jefatura';
   assert pg_temp.avisos(pg_temp.u('b1'), 'codigo_anulado', pg_temp.u('c1'), pg_temp.u('c1')) = 1,
     'aviso a Rosa: tiene un equipo abierto';
-  assert pg_temp.avisos(pg_temp.u('b1'), 'codigo_anulado', pg_temp.u('c3'), pg_temp.u('c3')) = 0,
-    'Berta no tiene equipo: solo la jefatura';
-  assert pg_temp.avisos(pg_temp.u('b1'), 'codigo_anulado', null, pg_temp.u('c3')) = 1;
+  -- 0817: Berta no tenía código: nada que anular, ni evento ni aviso a nadie.
+  assert pg_temp.avisos(pg_temp.u('b1'), 'codigo_anulado', pg_temp.u('c3'), pg_temp.u('c3')) = 0;
+  assert pg_temp.avisos(pg_temp.u('b1'), 'codigo_anulado', null, pg_temp.u('c3')) = 0;
+  assert pg_temp.eventos(pg_temp.u('b1'), 'codigo_anulado_fallos', pg_temp.u('c3')) = 0;
   assert pg_temp.eventos(pg_temp.u('b2'), 'codigo_anulado_fallos', pg_temp.u('c9')) = 0;
   assert (select count(*) from public.notificaciones where servicio_id = pg_temp.u('b2')) = 0, 'B: sin avisos';
 end $$;
