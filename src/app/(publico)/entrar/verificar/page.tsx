@@ -18,8 +18,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Segundo factor de cada entrada del jefe: su huella o cara (0082) o, si lo creó, su PIN de 4
- * números (0597). Solo llega aquí quien ya puso su contraseña.
+ * Segundo factor de cada entrada del jefe: su huella o cara (0082) o, si lo creó, su PIN de 4 o
+ * 6 números (0597, 0821). Solo llega aquí quien ya puso su contraseña.
  */
 export default function PaginaVerificar({ searchParams }: PageProps<"/entrar/verificar">) {
   return (
@@ -62,6 +62,7 @@ async function Contenido({
         pin?.tienePin
           ? {
               tiene: true,
+              largo: pin.largo ?? 4,
               bloqueo:
                 pin.bloqueoTotal || pin.bloqueadoHasta
                   ? { hasta: pin.bloqueadoHasta, total: pin.bloqueoTotal }

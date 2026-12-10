@@ -9,6 +9,7 @@ import type {
   TurnoLaboral,
 } from "@/lib/dominio/plantilla";
 import { exigirJefe } from "@/lib/datos/exigir-sesion";
+import { miFoto } from "@/lib/servidor/fotos-perfil";
 
 /**
  * Lecturas de las pantallas de la jefatura, siempre con la sesión del jefe (la RLS de su
@@ -391,12 +392,14 @@ export interface Dispositivo {
   ultimoUso: string;
   /** Computadora compartida del piso (0080). */
   compartida: boolean;
+  /** Proveedor de material: su empresa (0820); null si no es proveedor. */
+  empresa: string | null;
 }
 
 /** Dispositivos con sesión vigente en el servicio. */
 export async function leerDispositivos(): Promise<Dispositivo[]> {
   const { cliente } = await jefeDeLaPeticion();
-  const [sesiones, personal] = await Promise.all([
+  const [sesiones, personal, proveedores] = await Promise.all([
     cliente
       .from("sesiones_dispositivo")
       .select(
@@ -405,9 +408,19 @@ export async function leerDispositivos(): Promise<Dispositivo[]> {
       .is("revocada_en", null)
       .order("ultimo_uso_en", { ascending: false }),
     cliente.from("personal").select("id, nombre_completo, tipo"),
+    // Los proveedores no se leen en personal (su RLS solo deja jefe, médicos y residentes): su
+    // nombre y su empresa, con la lectura acotada al servicio de la sesión (0820).
+    cliente.schema("app").rpc("nombres_de_proveedores_con_equipo"),
   ]);
   if (sesiones.error || !sesiones.data) falla("los dispositivos", sesiones.error);
-  const personas = new Map((personal.data ?? []).map((p) => [p.id, p]));
+  const personas = new Map<string, { nombre_completo: string; tipo: TipoPersonal }>(
+    (personal.data ?? []).map((p) => [p.id, p]),
+  );
+  const empresas = new Map<string, string>();
+  for (const p of proveedores.data ?? []) {
+    personas.set(p.personal_id, { nombre_completo: p.nombre, tipo: "proveedor" });
+    empresas.set(p.personal_id, p.empresa_nombre);
+  }
   return sesiones.data.map((s) => ({
     id: s.id,
     ambito: s.ambito,
@@ -423,6 +436,7 @@ export async function leerDispositivos(): Promise<Dispositivo[]> {
     creado: s.creado_en,
     ultimoUso: s.ultimo_uso_en,
     compartida: s.compartida,
+    empresa: s.personal_declarado_id ? (empresas.get(s.personal_declarado_id) ?? null) : null,
   }));
 }
 
@@ -473,6 +487,12 @@ export async function leerOcupacion() {
     .schema("app")
     .rpc("ocupacion_servicio", { servicio: jefe.servicioId });
   return data?.[0] ?? null;
+}
+
+/** La foto de perfil del jefe o del suplente (0809) para la barra lateral; null sin foto. */
+export async function leerMiFotoDeJefe(): Promise<string | null> {
+  const { cliente } = await jefeDeLaPeticion();
+  return (await miFoto(cliente).catch(() => null))?.url ?? null;
 }
 
 /** Nombre del servicio del jefe. */

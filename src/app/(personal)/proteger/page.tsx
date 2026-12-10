@@ -28,7 +28,7 @@ async function Contenido() {
   await connection();
   const estado = await estadoDispositivo(await clienteServidor()).catch(() => null);
   if (!estado?.nombreFijo || estado.estado === "cerrada") redirect(RUTA_SIN_ACCESO);
-  if (estado.estado === "bloqueada") redirect("/desbloquear");
+  if (estado.estado === "bloqueada" || estado.estado === "requiere_pin") redirect("/desbloquear");
   // Directo a su pantalla (/hoy para el personal): /inicio solo reenviaba allá con una redirección
   // del cliente que llegaba tarde, y con la máquina ocupada chocaba con lo siguiente
   // (f1-cierre-piso: el latido de esa navegación tardía rejuvenecía la sesión ya bloqueada).

@@ -15,9 +15,12 @@ import { textoAusencia } from "@/lib/dominio/plantilla";
 export function FranjaGuardias({
   entrega,
   recibe,
+  fotos = {},
 }: {
   entrega: EquipoDelRelevo;
   recibe: EquipoDelRelevo;
+  /** Fotos de perfil vigentes (id → URL firmada, un lote por pantalla, 0809); sin foto, iniciales. */
+  fotos?: Record<string, string>;
 }) {
   const [abierta, setAbierta] = useState(false);
   const id = useId();
@@ -40,7 +43,7 @@ export function FranjaGuardias({
         {/* En el teléfono, con 5 por guardia, la que recibe pasa al segundo renglón. */}
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
           <span className="flex items-center gap-2">
-            <Equipo equipo={entrega} papel="entrega" />
+            <Equipo equipo={entrega} papel="entrega" fotos={fotos} />
             <Icono
               nombre="flecha-derecha"
               tamano={18}
@@ -48,7 +51,7 @@ export function FranjaGuardias({
               className="shrink-0 text-texto-secundario"
             />
           </span>
-          <Equipo equipo={recibe} papel="recibe" />
+          <Equipo equipo={recibe} papel="recibe" fotos={fotos} />
         </span>
         <Icono
           nombre="chevron-abajo"
@@ -88,7 +91,15 @@ export function FranjaGuardias({
 
 const COLOR = { entrega: "bg-sistema-indigo", recibe: "bg-sistema-azul" } as const;
 
-function Equipo({ equipo, papel }: { equipo: EquipoDelRelevo; papel: "entrega" | "recibe" }) {
+function Equipo({
+  equipo,
+  papel,
+  fotos,
+}: {
+  equipo: EquipoDelRelevo;
+  papel: "entrega" | "recibe";
+  fotos: Record<string, string>;
+}) {
   const nadie = !equipo.presentes.length && !equipo.ausentes.length;
   return (
     <span data-franja-equipo={papel} className="flex shrink-0 items-center gap-2">
@@ -102,12 +113,18 @@ function Equipo({ equipo, papel }: { equipo: EquipoDelRelevo; papel: "entrega" |
         // iniciales ya no quedan tapadas por el siguiente (arreglo visual de la integración del 2 dic).
         <span aria-hidden="true" className="flex">
           {equipo.presentes.map((x) => (
-            <Circulo key={x.id} nombre={x.nombre} clase={clases(COLOR[papel], "text-white")} />
+            <Circulo
+              key={x.id}
+              nombre={x.nombre}
+              foto={fotos[x.id]}
+              clase={clases(COLOR[papel], "text-white")}
+            />
           ))}
           {equipo.ausentes.map((x) => (
             <Circulo
               key={x.id}
               nombre={x.nombre}
+              foto={fotos[x.id]}
               ausente
               // Gris opaco: el relleno es translúcido y dejaba ver el círculo de atrás.
               clase="bg-superficie bg-[linear-gradient(var(--color-relleno),var(--color-relleno))] text-texto-cuaternario"
@@ -119,18 +136,43 @@ function Equipo({ equipo, papel }: { equipo: EquipoDelRelevo; papel: "entrega" |
   );
 }
 
-function Circulo({ nombre, clase, ausente }: { nombre: string; clase: string; ausente?: boolean }) {
+function Circulo({
+  nombre,
+  clase,
+  ausente,
+  foto,
+}: {
+  nombre: string;
+  clase: string;
+  ausente?: boolean;
+  foto?: string;
+}) {
   return (
     <span
       data-circulo=""
       data-ausente={ausente ? "" : undefined}
+      data-avatar={foto ? "foto" : "iniciales"}
       title={nombre}
       className={clases(
-        "inline-grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-bold tracking-[0.02em] ring-2 ring-superficie",
+        "relative inline-grid size-7 shrink-0 place-items-center overflow-hidden rounded-full text-[11px] font-bold tracking-[0.02em] ring-2 ring-superficie",
         clase,
       )}
     >
       {inicialesDe(nombre)}
+      {foto ? (
+        // eslint-disable-next-line @next/next/no-img-element -- URL firmada privada de vida corta (sin optimizador ni caché)
+        <img
+          src={foto}
+          alt=""
+          draggable={false}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className={clases(
+            "absolute inset-0 size-full rounded-full object-cover",
+            ausente && "opacity-45 grayscale",
+          )}
+        />
+      ) : null}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cabecerasDeDispositivo,
   CABECERAS_SIN_RASTRO,
@@ -76,17 +76,26 @@ describe("destinoTrasEntrar", () => {
 });
 
 describe("ipDeCabeceras", () => {
-  it("toma la primera IP de x-forwarded-for", () => {
-    expect(ipDeCabeceras(new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))).toBe(
-      "203.0.113.7",
-    );
+  afterEach(() => vi.unstubAllEnvs());
+  it("en Vercel toma la primera IP de x-vercel-forwarded-for", () => {
+    vi.stubEnv("VERCEL", "1");
+    expect(
+      ipDeCabeceras(
+        new Headers({
+          "x-vercel-forwarded-for": "203.0.113.7, 10.0.0.1",
+          "x-forwarded-for": "1.2.3.4",
+        }),
+      ),
+    ).toBe("203.0.113.7");
   });
-  it("acepta IPv6 y cae a x-real-ip", () => {
-    expect(ipDeCabeceras(new Headers({ "x-forwarded-for": "2001:db8::1" }))).toBe("2001:db8::1");
-    expect(ipDeCabeceras(new Headers({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
+  it("nunca confía en x-forwarded-for ni x-real-ip por sí solos", () => {
+    vi.stubEnv("VERCEL", "");
+    expect(ipDeCabeceras(new Headers({ "x-forwarded-for": "2001:db8::1" }))).toBeNull();
+    expect(ipDeCabeceras(new Headers({ "x-real-ip": "198.51.100.2" }))).toBeNull();
   });
   it("devuelve null con basura o sin cabeceras", () => {
-    expect(ipDeCabeceras(new Headers({ "x-forwarded-for": "no-es-ip" }))).toBeNull();
+    vi.stubEnv("VERCEL", "1");
+    expect(ipDeCabeceras(new Headers({ "x-vercel-forwarded-for": "no-es-ip" }))).toBeNull();
     expect(ipDeCabeceras(new Headers())).toBeNull();
   });
 });
@@ -110,10 +119,12 @@ describe("destinoTrasCanje", () => {
 });
 
 describe("cabecerasDeDispositivo", () => {
-  it("arma navegador e IP desde user-agent y x-forwarded-for", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("arma navegador e IP desde user-agent y la IP de la plataforma", () => {
+    vi.stubEnv("VERCEL", "1");
     const h = new Headers({
       "user-agent": "Mozilla/5.0 Prueba",
-      "x-forwarded-for": "203.0.113.9, 10.0.0.1",
+      "x-vercel-forwarded-for": "203.0.113.9, 10.0.0.1",
     });
     expect(cabecerasDeDispositivo(h)).toEqual({
       "x-dispositivo-navegador": "Mozilla/5.0 Prueba",
@@ -150,6 +161,16 @@ describe("destinoDePortada (punto 36: la app instalada abre en la portada)", () 
         dispositivo: { estado: "cerrada", ambito: "personal", personaId: persona },
       }),
     ).toBe("/entrar");
+  });
+  it("sin sesión en un equipo que ya abrió la dirección de su hospital, a su entrada", () => {
+    expect(
+      destinoDePortada({
+        jefe: false,
+        pasoCuenta: null,
+        dispositivo: null,
+        hospitalRecordado: true,
+      }),
+    ).toBe("/entrada");
   });
   it("el jefe a su tablero; con el segundo factor pendiente, a ese paso", () => {
     expect(destinoDePortada({ jefe: true, pasoCuenta: null, dispositivo: null })).toBe("/jefatura");

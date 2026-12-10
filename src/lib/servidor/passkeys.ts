@@ -12,18 +12,27 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import { leerMisEquipos } from "@/lib/datos/mis-equipos";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { estadoCuenta, estadoDispositivo } from "@/lib/datos/sesion";
 import {
   consumirReto,
   guardarReto,
+  manejadorWebauthn,
   marcarSegundoFactor,
+  passkeyParaOlvido,
   passkeyUsadaEnCuenta,
   passkeysDe,
   passkeyUsadaEnDispositivo,
   registrarPasskey,
   type Proposito,
 } from "@/lib/servidor/privilegiado/credenciales";
+import {
+  entrarConPasskey,
+  personaDeCredencial,
+  sujetoDeEntrada,
+} from "@/lib/servidor/privilegiado/entrada";
+import type { Adentro } from "@/lib/servidor/entrada";
 import { configuracionWebAuthn } from "@/lib/servidor/webauthn-config";
 import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 import { recordarConfirmarCon } from "@/lib/servidor/confirmar-con";
@@ -82,17 +91,21 @@ export async function opcionesRegistroDispositivo(): Promise<
   }
   const { rpID, rpName } = await configuracionWebAuthn();
   const existentes = await passkeysDe({ sesion: q.usuario });
+  // Passkey de la PERSONA (0804), reconocible: su userHandle opaco y la llave guardada en el
+  // teléfono (residentKey), para entrar con huella o cara en un equipo nuevo sin escribir nada.
+  const manejador = await manejadorWebauthn(q.usuario).catch(() => null);
+  if (!manejador) return { ok: false, error: "Desbloquea el dispositivo primero." };
   const opciones = await generateRegistrationOptions({
     rpName,
     rpID,
     userName: estado.personaNombre ?? "Personal",
     userDisplayName: estado.personaNombre ?? "Personal",
-    userID: new TextEncoder().encode(q.usuario),
+    userID: manejador,
     attestationType: "none",
     excludeCredentials: existentes.map((c) => ({ id: c.id, transports: c.transportes })),
     authenticatorSelection: {
       authenticatorAttachment: "platform",
-      residentKey: "preferred",
+      residentKey: "required",
       userVerification: "required",
     },
   });
@@ -185,6 +198,133 @@ export async function verificarDesbloqueo(
   } catch {
     return { ok: false, error: NO_SIRVE };
   }
+}
+
+// ── «Olvidé mi PIN» en el propio teléfono (0804) ─────────────────────────────
+
+/** Opciones para confirmar con la huella o cara de la persona de ESTE equipo antes del PIN nuevo. */
+export async function opcionesOlvido(): Promise<
+  Paso<{ opciones: PublicKeyCredentialRequestOptionsJSON; reto: string }>
+> {
+  const q = await quien();
+  if (!q?.anonimo) return { ok: false, error: NO_SIRVE };
+  const credenciales = await passkeysDe({ sesion: q.usuario });
+  if (credenciales.length === 0)
+    return {
+      ok: false,
+      error: "Este teléfono no tiene tu huella o cara. Pide un código a la jefatura.",
+    };
+  const { rpID } = await configuracionWebAuthn();
+  const opciones = await generateAuthenticationOptions({
+    rpID,
+    allowCredentials: credenciales.map((c) => ({ id: c.id, transports: c.transportes })),
+    userVerification: "required",
+  });
+  const reto = await nuevoReto(q.usuario, "olvido_pin", opciones.challenge);
+  return { ok: true, valor: { opciones, reto } };
+}
+
+/** Tras la firma: esta sesión puede crear su PIN nuevo durante 5 min (app.fn_olvide_con_passkey). */
+export async function verificarOlvido(
+  reto: string,
+  respuesta: AuthenticationResponseJSON,
+): Promise<Paso<null>> {
+  const q = await quien();
+  if (!q?.anonimo) return { ok: false, error: NO_SIRVE };
+  const esperado = await consumirReto(reto, q.usuario, "olvido_pin");
+  if (!esperado)
+    return { ok: false, error: "El tiempo para confirmar terminó. Vuelve a intentarlo." };
+  const credencial = (await passkeysDe({ sesion: q.usuario })).find((c) => c.id === respuesta.id);
+  if (!credencial) return { ok: false, error: NO_SIRVE };
+  const { rpID, origenes } = await configuracionWebAuthn();
+  try {
+    const r = await verifyAuthenticationResponse({
+      response: respuesta,
+      expectedChallenge: esperado,
+      expectedOrigin: origenes,
+      expectedRPID: rpID,
+      credential: { id: credencial.id, publicKey: credencial.llave, counter: credencial.contador },
+      requireUserVerification: true,
+    });
+    if (!r.verified) return { ok: false, error: NO_SIRVE };
+    const ok = await passkeyParaOlvido(credencial.id, q.usuario, r.authenticationInfo.newCounter);
+    return ok ? { ok: true, valor: null } : { ok: false, error: NO_SIRVE };
+  } catch {
+    return { ok: false, error: NO_SIRVE };
+  }
+}
+
+// ── Equipo nuevo: entrar con la huella o cara de la cuenta de Apple o Google ──
+
+/**
+ * Opciones SIN allowCredentials (passkey reconocible): el teléfono ofrece las que tenga para este
+ * sitio. Sin sesión todavía: el reto se guarda para un sujeto al azar en una cookie httpOnly, y
+ * solo si este equipo ya recuerda su hospital.
+ */
+export async function opcionesEntradaConHuella(): Promise<
+  Paso<{ opciones: PublicKeyCredentialRequestOptionsJSON; reto: string }>
+> {
+  const sujeto = await sujetoDeEntrada(true);
+  if (!sujeto)
+    return { ok: false, error: "Abre la dirección de tu hospital (la del QR de tu servicio)." };
+  const { rpID } = await configuracionWebAuthn();
+  const opciones = await generateAuthenticationOptions({ rpID, userVerification: "required" });
+  const reto = await nuevoReto(sujeto, "entrada_passkey", opciones.challenge);
+  return { ok: true, valor: { opciones, reto } };
+}
+
+const NO_RECONOCIDA =
+  "No encontramos esa huella o cara en este hospital. Entra con tu nombre y PIN.";
+
+/** Verifica la firma con la llave de esa persona del hospital y, si sirve, entra (boleto y sesión). */
+export async function entrarConHuella(
+  reto: string,
+  respuesta: AuthenticationResponseJSON,
+): Promise<Paso<Adentro>> {
+  const sujeto = await sujetoDeEntrada(false);
+  if (!sujeto) return { ok: false, error: NO_SIRVE };
+  const esperado = await consumirReto(reto, sujeto, "entrada_passkey");
+  if (!esperado)
+    return { ok: false, error: "El tiempo para confirmar terminó. Vuelve a intentarlo." };
+  const credencial = await personaDeCredencial(respuesta.id);
+  if (!credencial) return { ok: false, error: NO_RECONOCIDA };
+  // El userHandle que guarda el teléfono debe ser el de esa persona (si lo manda).
+  const manejador = respuesta.response.userHandle
+    ? Buffer.from(respuesta.response.userHandle, "base64url")
+    : null;
+  if (manejador && credencial.manejador && !manejador.equals(Buffer.from(credencial.manejador)))
+    return { ok: false, error: NO_RECONOCIDA };
+  const { rpID, origenes } = await configuracionWebAuthn();
+  let contador: number;
+  try {
+    const r = await verifyAuthenticationResponse({
+      response: respuesta,
+      expectedChallenge: esperado,
+      expectedOrigin: origenes,
+      expectedRPID: rpID,
+      credential: { id: respuesta.id, publicKey: credencial.llave, counter: credencial.contador },
+      requireUserVerification: true,
+    });
+    if (!r.verified) return { ok: false, error: NO_SIRVE };
+    contador = r.authenticationInfo.newCounter;
+  } catch {
+    return { ok: false, error: NO_SIRVE };
+  }
+  const entrada = await entrarConPasskey(respuesta.id, contador);
+  if (entrada.resultado === "terminado")
+    return { ok: false, error: "Tu acceso terminó. Si es un error, habla con la jefatura." };
+  if (!entrada.canje) return { ok: false, error: NO_RECONOCIDA };
+  const { equipos, maximo } = await leerMisEquipos(entrada.canje.cliente);
+  return {
+    ok: true,
+    valor: {
+      recordado: entrada.canje.sesion.recordado,
+      otros: equipos
+        .filter((d) => !d.esEste)
+        .map(({ id, nombre, detalle, tipo }) => ({ id, nombre, detalle, tipo })),
+      maximo,
+    },
+  };
 }
 
 // ── Cuenta del jefe (segundo factor) ─────────────────────────────────────────

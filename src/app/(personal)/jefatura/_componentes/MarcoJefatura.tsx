@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { Esqueleto, Pantalla } from "@/componentes/ui";
 import { MarcoBloques } from "@/componentes/navegacion/MarcoBloques";
 import { fechaLarga } from "../../_piso/formato";
-import { leerServicio } from "../datos";
+import { leerMiFotoDeJefe, leerServicio } from "../datos";
 import { ContadorEngrane, cuentasConfiguracion } from "./Contadores";
 
 const ROL_JEFE = "Jefe de servicio";
@@ -16,11 +16,11 @@ async function MarcoListo({
   denso: boolean;
   children: ReactNode;
 }) {
-  const { jefe, servicio } = await leerServicio();
+  const [{ jefe, servicio }, foto] = await Promise.all([leerServicio(), leerMiFotoDeJefe()]);
   return (
     <MarcoBloques
       activo={activo}
-      persona={{ nombre: jefe.nombre, rol: ROL_JEFE, esJefe: true, miAcceso: false }}
+      persona={{ nombre: jefe.nombre, rol: ROL_JEFE, esJefe: true, miAcceso: false, foto }}
       servicio={servicio}
       fecha={fechaLarga(new Date().toISOString())}
       contador={<ContadorEngrane />}

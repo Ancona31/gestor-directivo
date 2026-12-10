@@ -293,7 +293,7 @@ select pg_temp.debe_fallar(
   $q$select app.canjear_enlace('x', '00000000-0000-0000-0000-0000000000d1', null, null)$q$,
   'authenticated no canjea');
 select pg_temp.debe_fallar(
-  $q$select app.revocar_sesion('00000000-0000-0000-0000-0000000000d2')$q$,
+  $q$select app.revocar_sesion('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000d1')$q$,
   'authenticated no revoca por función');
 select pg_temp.debe_fallar($q$select app.registrar_intento('x', 1, '1 minute')$q$,
   'authenticated no toca límites');
@@ -505,7 +505,8 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$ begin assert (select count(*) from public.personal) = 4, 'd1 aún tiene acceso (3 + alta del jefe)'; end $$;
 reset role;
 set local role service_role;
-select app.revocar_sesion('00000000-0000-0000-0000-0000000000d1');
+-- La sesión nueva de referencia (d3) es del mismo servicio (0801).
+select app.revocar_sesion('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d3');
 reset role;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');

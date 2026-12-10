@@ -8,7 +8,13 @@ import { clientePrivilegiado } from "./cliente";
  */
 
 export type Proposito =
-  "registro_dispositivo" | "desbloqueo_dispositivo" | "registro_cuenta" | "verificacion_cuenta";
+  | "registro_dispositivo"
+  | "desbloqueo_dispositivo"
+  | "registro_cuenta"
+  | "verificacion_cuenta"
+  // 0804: huella en un equipo nuevo (sin sesión) y «Olvidé mi PIN» en el propio teléfono.
+  | "entrada_passkey"
+  | "olvido_pin";
 
 function falla(que: string, error: { message: string } | null): never {
   throw new Error(`${que} falló: ${error?.message ?? "sin datos"}`);
@@ -77,7 +83,10 @@ export async function passkeysDe(sujeto: { sesion?: string; usuario?: string }) 
   }));
 }
 
-/** Tras verificar la firma: guarda el contador y desbloquea el dispositivo. */
+/**
+ * Tras verificar la firma: guarda el contador y desbloquea el dispositivo si la passkey es de su
+ * persona (0804: la passkey es de la persona, no del equipo donde se registró).
+ */
 export async function passkeyUsadaEnDispositivo(
   credencial: string,
   sesion: string,
@@ -85,8 +94,32 @@ export async function passkeyUsadaEnDispositivo(
 ) {
   const { data, error } = await clientePrivilegiado()
     .schema("app")
-    .rpc("passkey_usada_dispositivo", { credencial, sesion, contador });
-  if (error) falla("passkey_usada_dispositivo", error);
+    .rpc("passkey_usada", { credencial, sesion, contador });
+  if (error) falla("passkey_usada", error);
+  return data === true;
+}
+
+/**
+ * userHandle opaco de la persona de esa sesión personal vigente (32 bytes; lo crea la primera vez):
+ * userID de las passkeys reconocibles (0804). La base exige la sesión personal desbloqueada.
+ */
+export async function manejadorWebauthn(sesion: string) {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("manejador_webauthn", { p_sesion: sesion });
+  if (error || !data) falla("manejador_webauthn", error);
+  return deBytea(data as unknown as string);
+}
+
+/**
+ * «Olvidé mi PIN» en el propio teléfono: tras verificar la firma, autoriza a ESA sesión a crear un
+ * PIN nuevo durante 5 min (app.passkey_para_olvido). false si la passkey no es de su persona.
+ */
+export async function passkeyParaOlvido(credencial: string, sesion: string, contador: number) {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("passkey_para_olvido", { credencial, sesion, contador });
+  if (error) falla("passkey_para_olvido", error);
   return data === true;
 }
 

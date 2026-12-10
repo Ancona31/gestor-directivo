@@ -56,3 +56,24 @@ export async function usarPasskey(
   const v = await verificar(o.valor.reto, respuesta);
   return v.ok ? null : v.error;
 }
+
+/** ¿Este navegador sabe usar passkeys (de este equipo o de un teléfono cercano)? */
+export function webauthnDisponible(): boolean {
+  return browserSupportsWebAuthn();
+}
+
+/** Autenticación cuyo servidor devuelve algo al verificar (p. ej. la entrada en un equipo nuevo). */
+export async function autenticarCon<T>(
+  opciones: () => Promise<Paso<{ opciones: PublicKeyCredentialRequestOptionsJSON; reto: string }>>,
+  verificar: (reto: string, r: AuthenticationResponseJSON) => Promise<Paso<T>>,
+): Promise<Paso<T>> {
+  const o = await opciones();
+  if (!o.ok) return o;
+  let respuesta: AuthenticationResponseJSON;
+  try {
+    respuesta = await startAuthentication({ optionsJSON: o.valor.opciones });
+  } catch {
+    return { ok: false, error: CANCELADO };
+  }
+  return verificar(o.valor.reto, respuesta);
+}

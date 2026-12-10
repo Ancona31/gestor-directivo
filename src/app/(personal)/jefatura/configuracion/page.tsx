@@ -8,6 +8,8 @@ import {
   type DestinoNavegacion,
 } from "@/componentes/ui";
 import { RUTA_MI_PIN, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
+import { RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
+import { contextoAcceso } from "@/lib/datos/acceso";
 import { leerPinCuentaConMotivo } from "@/lib/servidor/pin-cuenta-lectura";
 import { textoSinPin } from "@/lib/acceso/pin-jefe";
 import { describirTurnos, leerConfigTurnos } from "@/lib/dominio/turnos";
@@ -123,8 +125,8 @@ function Grupo({ titulo, opciones }: { titulo: string; opciones: Opcion[] }) {
 
 async function Contenido() {
   const { cliente, jefe } = await jefeDeLaPeticion();
-  const [{ personas }, rol, config, dispositivos, accesos, guardias, tipo, pin] = await Promise.all(
-    [
+  const [{ personas }, rol, config, dispositivos, accesos, guardias, tipo, pin, acceso] =
+    await Promise.all([
       leerPlantilla(),
       leerRol(),
       leerConfiguracion(),
@@ -133,8 +135,8 @@ async function Contenido() {
       leerGuardias(1),
       leerTipoHospital(cliente, jefe.servicioId).catch(() => null),
       leerPinCuentaConMotivo(),
-    ],
-  );
+      contextoAcceso(cliente).catch(() => null),
+    ]);
   const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
   const medicos = activos.filter((p) => p.tipo === "medico_base").length;
   const residentes = activos.filter((p) => p.tipo === "residente").length;
@@ -170,6 +172,24 @@ async function Contenido() {
       valor: sigue ? `Sigue: ${sigue.nombre}` : "Nadie disponible en el rol",
     },
     { href: "/jefatura/turnos", valor: turnos ? describirTurnos(turnos) : "Apagados" },
+    // Colegiada (0810): el jefe titular la estrena o, si la modera, la administra.
+    ...(acceso?.grupo === "jefe" || acceso?.esModerador
+      ? [
+          {
+            href: RUTA_COLEGIADA,
+            valor: acceso.esModerador
+              ? "Médicos y asistentes de otros servicios del hospital"
+              : "Estrénala para los otros servicios del hospital",
+            comoDetalle: true,
+            destino: {
+              href: RUTA_COLEGIADA,
+              etiqueta: "Colegiada",
+              icono: "personas" as const,
+              color: "indigo" as const,
+            },
+          },
+        ]
+      : []),
   ];
   const servicio: Opcion[] = [
     {

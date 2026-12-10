@@ -12,6 +12,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { elegirEnElPiso, ponerPin } from "./apoyo/piso";
 import {
   fondoClaro,
   fondoOscuro,
@@ -284,16 +285,15 @@ test("la computadora compartida del piso usa el de fábrica, no el de quien desb
   const residenteId = await idDe(j.servicioId, j.residente);
   psql(`insert into public.preferencias_apariencia (unidad_id, servicio_id, personal_id, tema_claro, intensidad, apariencia)
         select unidad_id, servicio_id, id, 'verde', 140, 'oscura' from public.personal where id = '${residenteId}'`);
-  darPin(residenteId, "1357");
+  darPin(residenteId, "135792");
 
   const ctx = await contexto(browser);
   const page = await ctx.newPage();
   await page.goto(`/e/${await crearEnlacePiso(j.servicioId)}`);
   await expect(page).toHaveURL(/\/desbloquear/);
   await esperarTema(page, DE_FABRICA);
-  await page.getByText(j.residente, { exact: true }).click();
-  await page.getByLabel("PIN", { exact: true }).fill("1357");
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await elegirEnElPiso(page, j.residente);
+  await ponerPin(page, "135792");
   await expect(page).toHaveURL(/\/(hoy|inicio)$/);
   await esperarTema(page, DE_FABRICA);
   await page.goto("/censo");

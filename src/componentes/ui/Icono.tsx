@@ -312,6 +312,25 @@ const trazos = {
       <circle cx="9.5" cy="17" r="2.3" />
     </>
   ),
+  // Acceso, «Mi acceso» (maqueta H: i-huella, i-llave, i-pc).
+  huella: (
+    <>
+      <path d="M5.5 8.5A7.5 7.5 0 0 1 19 9M4 13v-1.5M19.5 12.5c0 2-.3 3.6-.8 5" />
+      <path d="M8 11.5a4 4 0 0 1 8 0V13c0 2.6-.6 4.9-1.6 6.9M8 14.5c0 2.2-.6 4.1-1.6 5.6M12 11.5v2c0 3-.8 5.5-2.2 7.5" />
+    </>
+  ),
+  llave: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l8-8M16 7l2.5 2.5M13.5 9.5l2 2" />
+    </>
+  ),
+  computadora: (
+    <>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </>
+  ),
 } as const;
 
 export type NombreIcono = keyof typeof trazos;

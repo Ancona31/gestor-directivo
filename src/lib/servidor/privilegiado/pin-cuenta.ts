@@ -1,6 +1,11 @@
 import { headers } from "next/headers";
 import { describirEquipo } from "@/lib/acceso/equipo";
-import { entroConContrasena, type IntentoPin } from "@/lib/acceso/pin-jefe";
+import {
+  entroConContrasena,
+  largoPinJefe,
+  type IntentoPin,
+  type LargoPinJefe,
+} from "@/lib/acceso/pin-jefe";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { huellaEquipo } from "@/lib/servidor/equipo";
 import { clientePrivilegiado } from "./cliente";
@@ -41,6 +46,8 @@ export interface EstadoPinCuenta {
   bloqueadoHasta: string | null;
   bloqueoTotal: boolean;
   verificadaCon: "passkey" | "pin" | null;
+  /** 4 o 6 (0821); null sin PIN. Solo dice cuándo enviarlo solo, nada del PIN en sí. */
+  largo: LargoPinJefe | null;
 }
 
 /** Para pintar la pantalla de confirmación y la del PIN. null: no es una cuenta con contraseña. */
@@ -78,6 +85,7 @@ export async function lecturaPinCuenta(): Promise<
         fila.verificada_con === "passkey" || fila.verificada_con === "pin"
           ? fila.verificada_con
           : null,
+      largo: fila.tiene_pin ? largoPinJefe(fila.largo) : null,
     },
   };
 }

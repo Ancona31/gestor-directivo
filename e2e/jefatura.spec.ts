@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { darFoto } from "./apoyo/mi-acceso";
 import {
   crearEnlacePersona,
   haySupabase,
+  idDe,
   ipDePrueba,
   motivoSinSupabase,
   sembrarJefatura,
@@ -215,7 +217,7 @@ test("turnos: el cierre puede ser 24:00 (fin del día) de un toque", async ({ pa
   expect((data?.turnos_atencion as { cierra: string }).cierra).toBe("24:00");
 });
 
-test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar a otros", async ({
+test("cada persona tiene su enlace: crear, copiar, revocar y cerrar sin tocar a otros", async ({
   page,
   browser,
 }) => {
@@ -243,33 +245,35 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   const enlace = ((await tarjeta.locator("[data-enlace]").textContent()) ?? "").trim();
   await tarjeta.getByRole("button", { name: "Listo" }).click();
 
-  // Al abrirlo entra directo con su nombre, sin elegirlo.
+  // Al abrirlo entra directo con su nombre, sin elegirlo. Sin PIN de 6 todavía, la transición de
+  // Acceso (0808) le ofrece crearlo; «Después» entra con el enlace esta vez (su foto ya está: el
+  // paso de la foto se prueba en acceso-transicion.spec.ts).
+  darFoto(await idDe(j.servicioId, j.residente));
   const propio = await browser.newContext({
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
   const celular = await propio.newPage();
   await celular.goto(new URL(enlace).pathname);
+  await expect(celular).toHaveURL(/\/bienvenida$/);
+  await celular.getByRole("button", { name: "Después" }).click();
+  await celular.getByRole("button", { name: "Continuar" }).click();
   // Teléfono recién dado de alta: primero lo protege (aquí sin huella: PIN; 0081).
   await expect(celular).toHaveURL(/\/proteger$/);
   await celular.getByRole("button", { name: "Crear mi PIN" }).click();
-  await celular.getByLabel("PIN nuevo").fill("3141");
-  await celular.getByLabel("Escríbelo otra vez").fill("3141");
+  await celular.getByLabel("PIN nuevo").fill("583920");
+  await celular.getByLabel("Escríbelo otra vez").fill("583920");
   await celular.getByRole("button", { name: "Guardar PIN" }).click();
   await expect(celular).toHaveURL(/\/hoy$/);
   await expect(celular.getByText(j.residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
-  // Regenerar saca su dispositivo y no el del médico.
+  // Revocar saca su dispositivo y no el del médico («Regenerar enlace» ya no existe:
+  // especificación de Acceso §7).
   await page.reload();
   await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
-  await ficha.getByRole("button", { name: "Regenerar enlace…" }).click();
-  await page.getByRole("button", { name: "Regenerar", exact: true }).click();
-  await expect(tarjeta.locator("[data-enlace]")).toBeVisible();
-  await expect(tarjeta.locator("[data-enlace]")).toHaveText(
-    /^https?:\/\/[^/\s]+\/e\/[A-Za-z0-9_-]{43}$/,
-  );
-  const nuevo = ((await tarjeta.locator("[data-enlace]").textContent()) ?? "").trim();
-  expect(nuevo).not.toBe(enlace);
-  await tarjeta.getByRole("button", { name: "Listo" }).click();
+  await expect(ficha.getByRole("button", { name: "Regenerar enlace…" })).toHaveCount(0);
+  await ficha.getByRole("button", { name: "Revocar enlace…" }).click();
+  await page.getByRole("button", { name: "Revocar", exact: true }).click();
+  await expect(page.getByText(`Enlace de ${j.residente} revocado`).first()).toBeVisible();
   await celular.goto("/inicio");
   await expect(celular).toHaveURL(/\/sin-acceso$/);
   await celularMedico.goto("/inicio");
