@@ -81,6 +81,31 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   registrado quién. [Descartado] solo médico de base.
 - [Ángel] Autorizó hacer la maqueta del área de configuración.
 
+## Crítica a la segunda maqueta (10 de diciembre)
+
+- [Ángel] «Está bien cómo se ve todo.»
+- [Ángel] **La plantilla no dice cuántas ni qué medidas; eso lo dice quien pide.** «La plantilla no
+  debe decir cuánto se va a usar, eso lo va a decir el médico. La plantilla solamente es para que
+  él no la tenga que buscar completa, material por material, clave por clave, porque está en la
+  consulta y eso quita un chingo de tiempo. La cantidad de orificios y todas esas cosas, él las
+  tiene que poner. La plantilla solamente tiene que decir: la plantilla de diáfisis de radio tiene
+  placas DCP y tornillería 3.5 completa. ¿Qué es lo que quieres? O selecciónalo de aquí. Y él tiene
+  que poner literalmente el escrito de 5, 6, 7 orificios. Ese campo es para llenar por el usuario
+  que está pidiendo, no la plantilla… También el que está pidiendo es el que va a decir cuántas
+  quiere. No tiene sentido que la plantilla le imponga al médico cuántas placas va a usar. La
+  plantilla no tiene por qué mandar sobre el médico.» [Descartado] cantidad y complemento
+  precargados en la plantilla.
+- [Ángel] **Falta dónde se liga proveedor, contrato y sistemas.** «No dice en la parte de
+  proveedores cómo es que se asignan las partidas a los proveedores, cómo asignamos qué sistema a
+  qué proveedor. La maqueta ya lo da por sentado, pero eso no está en ninguna parte. Esto debe de
+  estar en la pantalla donde se agregan proveedores: se agrega el proveedor y entonces se debe
+  poder agregar el contrato por el cual este proveedor fue contratado. Y en base a eso, ahí
+  directamente se asignarán qué sistemas o qué partidas tiene cada proveedor… El acceso solamente
+  da el acceso al proveedor y su cuenta… Recuerda que es así: cada proveedor viene contratado con
+  un contrato. Y en base a ese contrato son los sistemas que ese proveedor trae. Así es como se va
+  a identificar qué le pertenece a cada quien.»
+- [Ángel] Pidió que Claude explique qué entiende por partida y por sistema antes de seguir.
+
 ## Cantidad, complemento de medidas, equipo de colocación y observaciones (10 de diciembre)
 
 - [Ángel] Cantidad: «en la petición también debe estar un campo para agregar la cantidad de placas
