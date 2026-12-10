@@ -28,7 +28,12 @@ import {
 } from "@/app/(personal)/_acceso/BuscarNombre";
 import { CasillasPin } from "@/app/(personal)/_acceso/CasillasPin";
 import { FlujoCrearPin } from "@/app/(personal)/_acceso/FlujoCrearPin";
-import { escribiendoCodigoAlta, LARGO_CODIGO, normalizarCodigo } from "@/lib/acceso/codigos";
+import {
+  escribiendoCodigo,
+  LARGO_CODIGO,
+  leerFragmentoDelQr,
+  normalizarCodigo,
+} from "@/lib/acceso/codigos";
 import {
   autenticarCon,
   passkeyDisponible,
@@ -45,6 +50,7 @@ import {
   revisarCodigoEscrito,
   type Adentro,
   type EquipoPropio,
+  type RespuestaCodigo,
 } from "@/lib/servidor/entrada";
 import {
   entrarConHuella,
@@ -57,24 +63,6 @@ import {
 const DESTINO = "/hoy";
 
 export type VistaInicial = "nombre" | "codigo" | "olvide";
-
-type Vista =
-  | { v: "nombre" }
-  | { v: "pin"; persona: PersonaBuscada }
-  | { v: "pausado"; minutos: number; tope: boolean }
-  | { v: "apagado" }
-  | { v: "terminado" }
-  | { v: "listo"; adentro: Adentro }
-  | { v: "tope"; adentro: Adentro }
-  | { v: "codigo" }
-  | { v: "eres"; codigo: string; nombre: string }
-  | { v: "noyo" }
-  | { v: "vencido" }
-  | { v: "usado" }
-  | { v: "olvide" }
-  | { v: "escribir" }
-  | { v: "hola"; codigo: string; nombre: string }
-  | { v: "pin_cambiado"; adentro: Adentro };
 
 /** Lo que el navegador sabe hacer no cambia mientras la pantalla está abierta. */
 const sinSuscripcion = () => () => {};
@@ -139,32 +127,84 @@ function Cuenta({ minutos }: { minutos: number }) {
   );
 }
 
+/** La persona elegida (búsqueda de nombre) o la del QR de su hoja. */
+type Persona = Pick<PersonaBuscada, "ref" | "nombre"> & { detalle: string | null };
+
+function dePersona(p: PersonaBuscada): Persona {
+  return { ref: p.ref, nombre: p.nombre, detalle: describirGrupo(p) || null };
+}
+
+type Vista =
+  | { v: "nombre" }
+  | { v: "pin"; persona: PersonaBuscada }
+  | { v: "pausado"; minutos: number; tope: boolean; persona: Persona | null }
+  | { v: "apagado"; persona: Persona | null }
+  | { v: "terminado" }
+  | { v: "listo"; adentro: Adentro }
+  | { v: "tope"; adentro: Adentro }
+  | { v: "tengo" }
+  | { v: "codigo"; persona: Persona; para: "alta" | "pin" }
+  | { v: "eres"; persona: Persona; codigo: string; delQr: boolean }
+  | { v: "noyo" }
+  | { v: "anulado" }
+  | { v: "vencido" }
+  | { v: "usado" }
+  | { v: "olvide"; persona: Persona | null }
+  | { v: "olvide_nombre" }
+  | { v: "hola"; persona: Persona; codigo: string }
+  | { v: "pin_cambiado"; adentro: Adentro };
+
+function vistaInicial(inicial: VistaInicial): Vista {
+  if (inicial === "codigo") return { v: "tengo" };
+  if (inicial === "olvide") return { v: "olvide", persona: null };
+  return { v: "nombre" };
+}
+
+/** Avatar + nombre + su detalle, arriba de las pantallas de una persona ya elegida. */
+function EncabezadoPersona({
+  persona,
+  titulo,
+  detalle,
+}: {
+  persona: Persona;
+  titulo?: ReactNode;
+  detalle?: ReactNode;
+}) {
+  return (
+    <Encabezado
+      inicio={<Avatar texto={iniciales(persona.nombre)} semilla={persona.ref} tamano="grande" />}
+      titulo={titulo ?? persona.nombre}
+      detalle={detalle}
+    />
+  );
+}
+
 export function Entrada({
   hospital,
-  codigoQr,
   inicial,
 }: {
   /** Nombre del hospital que este equipo recuerda (null: aún no abre su dirección). */
   hospital: string | null;
-  /** Código de la hoja que trajo el QR: abre directo en «Hola, …». */
-  codigoQr: string | null;
   inicial: VistaInicial;
 }) {
-  const [vista, setVistaCruda] = useState<Vista>({ v: inicial });
+  const [vista, setVistaCruda] = useState<Vista>(() => vistaInicial(inicial));
   const [atras, setAtras] = useState(false);
   const [pin, setPin] = useState("");
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [noLlego, setNoLlego] = useState(false);
   const [ocupado, iniciar] = useTransition();
   const conHuella = useSyncExternalStore(sinSuscripcion, webauthnDisponible, () => false);
   const [huellaAqui, setHuellaAqui] = useState<boolean | null>(null);
   const enviando = useRef(false);
-  const revisado = useRef(false);
+  const leidoQr = useRef(false);
 
   function ir(siguiente: Vista, haciaAtras = false) {
     setAtras(haciaAtras);
     setError(null);
     setPin("");
+    setCodigo("");
+    setNoLlego(false);
     setVistaCruda(siguiente);
   }
 
@@ -179,36 +219,55 @@ export function Entrada({
     ir({ v: "listo", adentro });
   }
 
-  // QR de la hoja: «Hola, [nombre]» sin escribir nada.
+  /** Lo que sigue a revisar un código: «Hola», su pantalla propia o el mensaje en línea. */
+  function trasRevisar(
+    persona: Persona,
+    texto: string,
+    r: RespuestaCodigo,
+    delQr: boolean,
+    para: "alta" | "pin",
+  ) {
+    if (r.resultado === "ok") {
+      const conNombre = { ...persona, nombre: r.nombre ?? persona.nombre };
+      return ir(
+        r.tipo === "pin"
+          ? { v: "hola", persona: conNombre, codigo: texto }
+          : { v: "eres", persona: conNombre, codigo: texto, delQr },
+      );
+    }
+    if (r.resultado === "anulado") return ir({ v: "anulado" });
+    if (r.resultado === "vencido") return ir({ v: "vencido" });
+    if (r.resultado === "usado") return ir({ v: "usado" });
+    if (delQr) {
+      ir({ v: "tengo" });
+      setError("El código del QR no sirve. Escribe tu nombre y el código.");
+      return;
+    }
+    setCodigo("");
+    setError(r.mensaje);
+    if (vista.v !== "codigo") ir({ v: "codigo", persona, para });
+  }
+
+  // QR de la hoja (0816): la persona y su código vienen en el fragmento (#p=…&c=…), que nunca
+  // llegó al servidor. Se lee una vez, se borra de la barra y se revisa: «Hola, …» sin escribir.
   useEffect(() => {
-    if (!codigoQr || revisado.current) return;
-    revisado.current = true;
+    if (leidoQr.current) return;
+    leidoQr.current = true;
+    const datos = leerFragmentoDelQr(window.location.hash);
+    if (window.location.hash)
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+    if (!datos || !hospital) return;
+    const persona: Persona = { ref: datos.personaId, nombre: "", detalle: null };
     iniciar(async () => {
-      const r = await revisarCodigoEscrito(codigoQr, "alta");
-      mostrarRevision(codigoQr, r.resultado, r.nombre, r.mensaje, "alta");
+      const r = await revisarCodigoEscrito(datos.personaId, datos.codigo);
+      trasRevisar(persona, datos.codigo, r, true, "alta");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [codigoQr]);
-
-  function mostrarRevision(
-    texto: string,
-    resultado: string,
-    nombre: string | null,
-    mensaje: string | null,
-    tipo: "alta" | "pin",
-  ) {
-    if (resultado === "ok" && nombre)
-      return ir(
-        tipo === "alta"
-          ? { v: "eres", codigo: texto, nombre }
-          : { v: "hola", codigo: texto, nombre },
-      );
-    if (tipo === "alta" && resultado === "vencido") return ir({ v: "vencido" });
-    if (tipo === "alta" && resultado === "usado") return ir({ v: "usado" });
-    setVistaCruda({ v: tipo === "alta" ? "codigo" : "escribir" });
-    setCodigo(tipo === "alta" ? escribiendoCodigoAlta(texto) : normalizarCodigo(texto));
-    setError(mensaje);
-  }
+  }, []);
 
   function entrarConPin(persona: PersonaBuscada, valor: string) {
     if (enviando.current) return;
@@ -224,9 +283,14 @@ export function Entrada({
           case "pausado":
           case "tope_hospital":
           case "demasiados":
-            return ir({ v: "pausado", minutos: r.minutos, tope: r.resultado !== "pausado" });
+            return ir({
+              v: "pausado",
+              minutos: r.minutos,
+              tope: r.resultado !== "pausado",
+              persona: dePersona(persona),
+            });
           case "apagado":
-            return ir({ v: "apagado" });
+            return ir({ v: "apagado", persona: dePersona(persona) });
           case "terminado":
             return ir({ v: "terminado" });
           default:
@@ -256,22 +320,13 @@ export function Entrada({
     });
   }
 
-  function revisarAlta() {
+  function revisarEscrito(persona: Persona, para: "alta" | "pin") {
     const texto = normalizarCodigo(codigo);
-    if (texto.length !== LARGO_CODIGO.alta)
-      return setError("El código de tu hoja tiene 8 letras y números.");
+    if (texto.length !== LARGO_CODIGO) return setError("El código tiene 8 números.");
     setError(null);
     iniciar(async () => {
-      const r = await revisarCodigoEscrito(texto, "alta");
-      mostrarRevision(texto, r.resultado, r.nombre, r.mensaje, "alta");
-    });
-  }
-
-  function revisarPin(texto: string) {
-    setError(null);
-    iniciar(async () => {
-      const r = await revisarCodigoEscrito(texto, "pin");
-      mostrarRevision(texto, r.resultado, r.nombre, r.mensaje, "pin");
+      const r = await revisarCodigoEscrito(persona.ref, texto);
+      trasRevisar(persona, texto, r, false, para);
     });
   }
 
@@ -314,10 +369,14 @@ export function Entrada({
             alElegir={(persona) => ir({ v: "pin", persona })}
           />
           <div className="flex flex-col gap-1">
-            <Boton variante="plano" ancho="completo" onClick={() => ir({ v: "codigo" })}>
+            <Boton variante="plano" ancho="completo" onClick={() => ir({ v: "tengo" })}>
               Tengo un código
             </Boton>
-            <Boton variante="plano" ancho="completo" onClick={() => ir({ v: "olvide" })}>
+            <Boton
+              variante="plano"
+              ancho="completo"
+              onClick={() => ir({ v: "olvide", persona: null })}
+            >
               Olvidé mi PIN
             </Boton>
           </div>
@@ -349,15 +408,8 @@ export function Entrada({
       contenido = (
         <>
           <Atras alTocar={() => ir({ v: "nombre" }, true)}>No soy yo</Atras>
-          <Encabezado
-            inicio={
-              <Avatar
-                texto={iniciales(vista.persona.nombre)}
-                semilla={vista.persona.ref}
-                tamano="grande"
-              />
-            }
-            titulo={vista.persona.nombre}
+          <EncabezadoPersona
+            persona={dePersona(vista.persona)}
             detalle={describirGrupo(vista.persona)}
           />
           <CasillasPin
@@ -372,7 +424,11 @@ export function Entrada({
             error={Boolean(error)}
             mensaje={ocupado ? "Comprobando…" : error}
           />
-          <Boton variante="plano" ancho="completo" onClick={() => ir({ v: "olvide" })}>
+          <Boton
+            variante="plano"
+            ancho="completo"
+            onClick={() => ir({ v: "olvide", persona: dePersona(vista.persona) })}
+          >
             Olvidé mi PIN
           </Boton>
         </>
@@ -394,14 +450,19 @@ export function Entrada({
               ? "Mientras tanto, no se puede entrar con PIN desde un equipo nuevo."
               : "Mientras tanto, no se puede entrar con ese nombre desde aquí."}
           </p>
-          <Boton variante="secundario" ancho="completo" onClick={() => ir({ v: "olvide" })}>
+          <Boton
+            variante="secundario"
+            ancho="completo"
+            onClick={() => ir({ v: "olvide", persona: vista.persona })}
+          >
             Olvidé mi PIN
           </Boton>
         </>
       );
       break;
 
-    case "apagado":
+    case "apagado": {
+      const persona = vista.persona;
       contenido = (
         <>
           <Encabezado
@@ -416,19 +477,22 @@ export function Entrada({
               colorIcono="azul"
               titulo="Con tu huella o cara"
               detalle="En tu teléfono de siempre"
-              onClick={() => ir({ v: "olvide" })}
+              onClick={() => ir({ v: "olvide", persona })}
             />
             <FilaLista
               icono="sello"
               colorIcono="indigo"
               titulo="Con un código"
-              detalle="Te lo da el jefe o el suplente"
-              onClick={() => ir({ v: "escribir" })}
+              detalle="Te lo manda el jefe o el suplente"
+              onClick={() =>
+                ir(persona ? { v: "codigo", persona, para: "pin" } : { v: "olvide_nombre" })
+              }
             />
           </Lista>
         </>
       );
       break;
+    }
 
     case "terminado":
       contenido = (
@@ -488,39 +552,89 @@ export function Entrada({
       );
       break;
 
-    case "codigo":
+    case "tengo":
       contenido = (
         <>
           <Atras alTocar={() => ir({ v: "nombre" }, true)}>Entrada</Atras>
           <Encabezado
-            icono="sello"
+            icono="llave"
             titulo="Tengo un código"
-            detalle="Escanea el QR de tu hoja con la cámara del teléfono, o escribe el código."
+            detalle="Primero, escribe tu nombre."
+          />
+          {avisoError}
+          <BuscarNombre
+            buscar={buscarNombres}
+            etiqueta="Tu nombre"
+            alElegir={(p) => ir({ v: "codigo", persona: dePersona(p), para: "alta" })}
+          />
+          <p className="-mt-4 px-1 text-pie text-texto-secundario">
+            Si no apareces, avisa a la jefatura.
+          </p>
+        </>
+      );
+      break;
+
+    case "olvide_nombre":
+      contenido = (
+        <>
+          <Atras alTocar={() => ir({ v: "olvide", persona: null }, true)}>Atrás</Atras>
+          <Encabezado
+            icono="candado"
+            titulo="Olvidé mi PIN"
+            detalle="Primero, escribe tu nombre."
+          />
+          <BuscarNombre
+            buscar={buscarNombres}
+            etiqueta="Tu nombre"
+            alElegir={(p) => ir({ v: "codigo", persona: dePersona(p), para: "pin" })}
+          />
+        </>
+      );
+      break;
+
+    case "codigo": {
+      const { persona, para } = vista;
+      contenido = (
+        <>
+          <Atras
+            alTocar={() =>
+              ir(para === "alta" ? { v: "tengo" } : { v: "olvide", persona: null }, true)
+            }
+          >
+            {para === "alta" ? "No soy yo" : "Atrás"}
+          </Atras>
+          <EncabezadoPersona
+            persona={persona}
+            detalle={
+              para === "alta"
+                ? "Escribe el código de 8 números que te llegó por Telegram o que te dio la jefatura."
+                : "Escribe el código de 8 números que te mandó la jefatura. Dura 10 minutos."
+            }
           />
           <form
             className="flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
-              revisarAlta();
+              revisarEscrito(persona, para);
             }}
           >
             <Campo
-              etiqueta="Código de tu hoja"
+              etiqueta="Código de 8 números"
               etiquetaOculta
-              placeholder="XXXX-XXXX"
-              autoComplete="off"
-              autoCapitalize="characters"
+              placeholder="0000 0000"
+              inputMode="numeric"
+              autoComplete="one-time-code"
               autoCorrect="off"
               spellCheck={false}
               maxLength={9}
               autoFocus
               value={codigo}
               onChange={(e) => {
-                setCodigo(escribiendoCodigoAlta(e.currentTarget.value));
+                setCodigo(escribiendoCodigo(e.currentTarget.value));
                 setError(null);
               }}
-              className="text-center font-mono text-titulo-2 tracking-[0.18em]"
-              ayuda="Viene en la hoja que te dio la jefatura. Sirve una sola vez."
+              className="[&_input]:h-14 [&_input]:text-center [&_input]:font-mono [&_input]:text-titulo-2 [&_input]:tracking-[0.12em] [&_input]:tabular-nums [&_p]:text-center"
+              ayuda={error ? undefined : "Sirve una sola vez."}
               error={error}
             />
             <Boton
@@ -533,20 +647,41 @@ export function Entrada({
               Continuar
             </Boton>
           </form>
+          {para === "alta" ? (
+            <>
+              <Boton
+                variante="plano"
+                ancho="completo"
+                aria-expanded={noLlego}
+                onClick={() => setNoLlego((v) => !v)}
+              >
+                No me llegó el código
+              </Boton>
+              {noLlego ? (
+                <Aviso tono="info">
+                  Revisa el chat «Verification Codes» en Telegram o pide a la jefatura que te lo
+                  comparta.
+                </Aviso>
+              ) : null}
+            </>
+          ) : null}
         </>
       );
       break;
+    }
 
-    case "eres":
+    case "eres": {
+      const { persona, codigo: escrito, delQr } = vista;
       contenido = (
         <>
-          <Encabezado
-            inicio={
-              <Avatar texto={iniciales(vista.nombre)} semilla={vista.nombre} tamano="grande" />
-            }
-            titulo={`Hola, ${vista.nombre}`}
-            detalle="Vamos a crear tu PIN. Toma 1 minuto."
+          <EncabezadoPersona
+            persona={persona}
+            titulo={`Hola, ${persona.nombre}`}
+            detalle={persona.detalle ?? undefined}
           />
+          <p className="-mt-2 text-center text-cuerpo text-texto-secundario">
+            Vamos a crear tu PIN. Toma 1 minuto.
+          </p>
           {avisoError}
           <div className="flex flex-col gap-2.5">
             <Boton
@@ -555,23 +690,27 @@ export function Entrada({
               cargando={ocupado}
               onClick={() =>
                 iniciar(async () => {
-                  const r = await entrarConCodigoEscrito(vista.codigo, "alta");
+                  const r = await entrarConCodigoEscrito(persona.ref, escrito);
                   if (r.resultado === "ok") return irALaApp();
+                  if (r.resultado === "anulado") return ir({ v: "anulado" });
                   if (r.resultado === "vencido") return ir({ v: "vencido" });
                   if (r.resultado === "usado") return ir({ v: "usado" });
                   setError(r.mensaje);
                 })
               }
             >
-              Sí, soy yo
+              Continuar
             </Boton>
-            <Boton variante="plano" ancho="completo" onClick={() => ir({ v: "noyo" })}>
-              No soy yo
-            </Boton>
+            {delQr ? (
+              <Boton variante="plano" ancho="completo" onClick={() => ir({ v: "noyo" })}>
+                No soy yo
+              </Boton>
+            ) : null}
           </div>
         </>
       );
       break;
+    }
 
     case "noyo":
       contenido = (
@@ -589,6 +728,22 @@ export function Entrada({
       );
       break;
 
+    case "anulado":
+      contenido = (
+        <>
+          <Encabezado
+            icono="atencion"
+            color="naranja"
+            titulo="Ese código ya no sirve"
+            detalle="Hubo 5 intentos fallidos y lo anulamos por seguridad. Pide a la jefatura que te mande uno nuevo."
+          />
+          <Boton variante="secundario" ancho="completo" onClick={() => ir({ v: "nombre" }, true)}>
+            Ir a la entrada
+          </Boton>
+        </>
+      );
+      break;
+
     case "vencido":
       contenido = (
         <>
@@ -596,7 +751,7 @@ export function Entrada({
             icono="reloj"
             color="gris"
             titulo="Este código venció"
-            detalle="Pasaron los 7 días. Pide a la jefatura una hoja nueva."
+            detalle="Pide a la jefatura que te mande uno nuevo."
           />
           <Boton variante="secundario" ancho="completo" onClick={() => ir({ v: "nombre" }, true)}>
             Ir a la entrada
@@ -622,7 +777,8 @@ export function Entrada({
       );
       break;
 
-    case "olvide":
+    case "olvide": {
+      const persona = vista.persona;
       contenido = (
         <>
           <Atras alTocar={() => ir({ v: "nombre" }, true)}>Entrada</Atras>
@@ -636,62 +792,40 @@ export function Entrada({
               detalle="Si eres de la colegiada, pídeselo al moderador."
             />
           </Lista>
-          <Boton tamano="grande" ancho="completo" onClick={() => ir({ v: "escribir" })}>
+          <Boton
+            tamano="grande"
+            ancho="completo"
+            onClick={() =>
+              ir(persona ? { v: "codigo", persona, para: "pin" } : { v: "olvide_nombre" })
+            }
+          >
             Ya tengo el código
           </Boton>
         </>
       );
       break;
+    }
 
-    case "escribir":
+    case "hola": {
+      const { persona, codigo: escrito } = vista;
       contenido = (
         <>
-          <Atras alTocar={() => ir({ v: "olvide" }, true)}>Atrás</Atras>
-          <Encabezado titulo="Escribe el código" detalle="6 letras y números. Dura 10 minutos." />
-          <Campo
-            etiqueta="Código de 6 caracteres"
-            etiquetaOculta
-            placeholder="······"
-            autoComplete="off"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={6}
-            autoFocus
-            disabled={ocupado}
-            value={codigo}
-            onChange={(e) => {
-              const v = normalizarCodigo(e.currentTarget.value).slice(0, LARGO_CODIGO.pin);
-              setCodigo(v);
-              setError(null);
-              // Se revisa solo al escribir el sexto caracter.
-              if (v.length === LARGO_CODIGO.pin && v !== codigo) revisarPin(v);
-            }}
-            className="text-center font-mono text-titulo-2 tracking-[0.3em]"
-            ayuda={ocupado ? "Revisando…" : "Se revisa solo al escribir el sexto caracter."}
-            error={error}
-          />
-        </>
-      );
-      break;
-
-    case "hola":
-      contenido = (
-        <>
-          <Encabezado
-            inicio={
-              <Avatar texto={iniciales(vista.nombre)} semilla={vista.nombre} tamano="grande" />
-            }
-            titulo={`Hola, ${vista.nombre}`}
+          <EncabezadoPersona
+            persona={persona}
+            titulo={`Hola, ${persona.nombre}`}
             detalle="Crea tu PIN nuevo. El anterior deja de servir."
           />
           <FlujoCrearPin
             alGuardar={async (nuevo) => {
-              const r = await entrarConCodigoEscrito(vista.codigo, "pin", nuevo);
+              const r = await entrarConCodigoEscrito(persona.ref, escrito, nuevo);
               if (r.resultado !== "ok") {
-                ir({ v: "escribir" });
-                setCodigo("");
-                setError(r.mensaje);
+                if (r.resultado === "anulado") ir({ v: "anulado" });
+                else if (r.resultado === "vencido") ir({ v: "vencido" });
+                else if (r.resultado === "usado") ir({ v: "usado" });
+                else {
+                  ir({ v: "codigo", persona, para: "pin" });
+                  setError(r.mensaje);
+                }
                 return null;
               }
               if (!r.pinGuardado) {
@@ -706,6 +840,7 @@ export function Entrada({
         </>
       );
       break;
+    }
 
     case "pin_cambiado":
       contenido = (

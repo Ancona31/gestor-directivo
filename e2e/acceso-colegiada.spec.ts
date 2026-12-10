@@ -2,7 +2,13 @@ import { readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
+import {
+  abrirHospital,
+  escribirCodigo,
+  elegirNombre,
+  escribirPin,
+  sembrarHospital,
+} from "./apoyo/entrada";
 import {
   clienteDePruebas,
   darPin,
@@ -177,12 +183,12 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await expect(tira.getByText("Médico · Colegiada · Anestesiología E2E")).toBeVisible();
   await expect(tira.getByRole("img", { name: `QR del código de ${vic}` })).toBeVisible();
   const codigo = (await tira.locator("[data-codigo-hoja]").innerText()).trim();
-  expect(codigo).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  expect(codigo).toMatch(/^\d{4} \d{4}$/);
   // El código nunca viaja en la dirección ni se guarda en el navegador.
-  expect(jefe.page.url()).not.toContain(codigo.replace("-", ""));
+  expect(jefe.page.url()).not.toContain(codigo.replace(" ", ""));
   expect(
     await jefe.page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })),
-  ).not.toContain(codigo.replace("-", ""));
+  ).not.toContain(codigo.replace(" ", ""));
   await jefe.page.getByRole("button", { name: "Listo" }).click();
   await expect(renglon(jefe.page, vic).getByText("Falta crear PIN", { exact: true })).toBeVisible();
 
@@ -193,10 +199,9 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   const tel = await persona.newPage();
   await abrirHospital(tel, hospital);
   await tel.getByRole("button", { name: "Tengo un código" }).click();
-  await tel.getByLabel("Código de tu hoja").fill(codigo);
-  await tel.getByRole("button", { name: "Continuar" }).click();
+  await escribirCodigo(tel, vic, codigo);
   await expect(tel.getByRole("heading", { name: `Hola, ${vic}` })).toBeVisible();
-  await tel.getByRole("button", { name: "Sí, soy yo" }).click();
+  await tel.getByRole("button", { name: "Continuar" }).click();
   await expect(tel).toHaveURL(/\/bienvenida$/);
   // Su PIN no es «también para la computadora del piso»: la colegiada no usa Piso.
   await expect(
@@ -235,7 +240,7 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await accion(jefe.page, vic, "Dar código para crear PIN nuevo");
   await jefe.page.getByRole("button", { name: "Confirmar con huella o cara" }).click();
   const pin = (await jefe.page.locator("[data-codigo-pin]").innerText()).trim();
-  expect(pin).toMatch(/^[A-Z0-9]{3} [A-Z0-9]{3}$/);
+  expect(pin).toMatch(/^\d{4} \d{4}$/);
   await expect(jefe.page.getByText("Vence en")).toBeVisible();
   await jefe.page.getByRole("button", { name: "Listo" }).click();
   // Ella recibe el aviso en su pantalla.

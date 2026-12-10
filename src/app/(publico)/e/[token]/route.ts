@@ -100,7 +100,7 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
         const hospital = codigoDeHospital(apagado.hospital);
         if (hospital) {
           await huellaEquipo(true);
-          for (const c of cookiesDelHospital(hospital, null))
+          for (const c of cookiesDelHospital(hospital))
             fuera.cookies.set(c.nombre, c.valor, c.opciones);
         }
         return fuera;

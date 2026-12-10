@@ -14,6 +14,7 @@ export const metadata: Metadata = {
  * Entrada del hospital en un equipo nuevo (docs/especificacion/acceso.md §2; maqueta A, B, C y E):
  * huella o cara, o nombre + PIN de 6; «Tengo un código» (primer ingreso) y «Olvidé mi PIN». El
  * hospital lo recuerda este equipo desde su dirección fija (/h/<código>); sin él, se pide abrirla.
+ * El QR de la hoja trae a la persona y su código en el fragmento (#p=…&c=…): lo lee Entrada.
  */
 export default function PaginaEntrada({ searchParams }: PageProps<"/entrada">) {
   return (
@@ -39,11 +40,5 @@ async function Contenido({
   const paso = parametros.paso;
   const inicial: VistaInicial =
     paso === "olvide" ? "olvide" : paso === "codigo" ? "codigo" : "nombre";
-  return (
-    <Entrada
-      hospital={hospital?.nombre ?? null}
-      codigoQr={hospital?.codigoQr ?? null}
-      inicial={inicial}
-    />
-  );
+  return <Entrada hospital={hospital?.nombre ?? null} inicial={inicial} />;
 }

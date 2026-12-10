@@ -112,6 +112,7 @@ function nombreSinApellido2(nombre: string): string {
 /** Las tiras de la hoja: el grupo y el servicio de origen de cada quien (no el anfitrión). */
 function tirasDe(personas: PersonaDeLaHoja[]): TiraCodigo[] {
   return personas.map((p) => ({
+    persona: p.personaId,
     nombre: p.nombre,
     grupo: NOMBRE_GRUPO_COLEGIADA[p.grupo],
     linea: `${NOMBRE_GRUPO_COLEGIADA[p.grupo]} · ${etiquetaColegiada(p.servicioOrigen)}`,
@@ -181,6 +182,7 @@ export function Moderacion({
       if (!r.ok) return setError(r.error);
       mostrarHoja([
         {
+          orden: 1,
           personaId: p.id,
           nombre: p.nombre,
           grupo: p.grupo,

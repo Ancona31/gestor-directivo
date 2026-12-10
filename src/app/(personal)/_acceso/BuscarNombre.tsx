@@ -38,6 +38,7 @@ export function BuscarNombre({
   alElegir,
   autoFocus = true,
   deOtro = false,
+  etiqueta,
 }: {
   buscar: (
     texto: string,
@@ -46,6 +47,8 @@ export function BuscarNombre({
   autoFocus?: boolean;
   /** Buscar a otra persona (moderador de la colegiada, 0810): «Escribe su nombre». */
   deOtro?: boolean;
+  /** Otra etiqueta visible («Tu nombre» en «Tengo un código», maqueta de Telegram). */
+  etiqueta?: string;
 }) {
   const [texto, setTexto] = useState("");
   // Última respuesta de la base (con el texto que se buscó) o su error.
@@ -89,7 +92,7 @@ export function BuscarNombre({
   return (
     <div className="flex flex-col gap-2">
       <Campo
-        etiqueta={deOtro ? "Escribe su nombre" : "Escribe tu nombre"}
+        etiqueta={etiqueta ?? (deOtro ? "Escribe su nombre" : "Escribe tu nombre")}
         type="search"
         placeholder="Nombre o apellido"
         autoComplete="off"

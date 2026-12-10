@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import {
   abrirHospital,
+  escribirCodigo,
   elegirNombre,
   equipoNuevo,
   escribirPin,
@@ -30,7 +31,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 // WebAuthn no acepta una IP como rpID: las pruebas con passkey van por http://localhost.
 const LOCAL = `http://localhost:${process.env.E2E_PUERTO ?? 3100}`;
-const CODIGO_HOJA = /^[ACDEFGHJKMNPQRTUVWXY34679]{4}-[ACDEFGHJKMNPQRTUVWXY34679]{4}$/;
+const CODIGO_HOJA = /^\d{4} \d{4}$/;
 
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
@@ -113,12 +114,12 @@ test("agregar personas: vista previa, hoja de códigos y la persona entra con su
     tira.getByText(/^Válido hasta el \d{1,2} [a-z]{3} · sirve una sola vez$/),
   ).toBeVisible();
   // El código en claro no va a la dirección ni al almacenamiento del navegador.
-  expect(page.url()).not.toContain(codigo.replace("-", ""));
+  expect(page.url()).not.toContain(codigo.replace(" ", ""));
   const guardado = await page.evaluate(() =>
     JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
   );
   expect(guardado).not.toContain(codigo);
-  expect(guardado).not.toContain(codigo.replace("-", ""));
+  expect(guardado).not.toContain(codigo.replace(" ", ""));
   await hoja.getByRole("button", { name: "Listo" }).click();
   await expect(hoja).toBeHidden();
 
@@ -135,10 +136,9 @@ test("agregar personas: vista previa, hoja de códigos y la persona entra con su
   const tel = await equipoNuevo(browser);
   await abrirHospital(tel.page, hospital);
   await tel.page.getByRole("button", { name: "Tengo un código" }).click();
-  await tel.page.getByLabel("Código de tu hoja").fill(codigo);
-  await tel.page.getByRole("button", { name: "Continuar" }).click();
+  await escribirCodigo(tel.page, nueva, codigo);
   await expect(tel.page.getByRole("heading", { name: `Hola, ${nueva}` })).toBeVisible();
-  await tel.page.getByRole("button", { name: "Sí, soy yo" }).click();
+  await tel.page.getByRole("button", { name: "Continuar" }).click();
   await expect(tel.page).toHaveURL(/\/bienvenida$/);
   expect(vigentes(persona)).toBe("");
   await tel.contexto.close();
@@ -196,7 +196,7 @@ test("código de PIN con la huella del jefe; la persona crea un PIN nuevo; y anu
   await expect(ficha.getByText("10 minutos, una vez")).toBeVisible();
   await ficha.getByRole("button", { name: "Confirmar con huella o cara" }).click();
   const caja = ficha.locator("[data-codigo-pin]");
-  await expect(caja).toHaveText(/^[ACDEFGHJKMNPQRTUVWXY34679]{3} [ACDEFGHJKMNPQRTUVWXY34679]{3}$/);
+  await expect(caja).toHaveText(/^\d{4} \d{4}$/);
   const codigo = ((await caja.textContent()) ?? "").replace(/\s/g, "");
   await expect(ficha.getByText(/^Vence en (10:00|9:5\d)$/)).toBeVisible();
   expect(vigentes(residente)).toBe("pin");
@@ -211,7 +211,7 @@ test("código de PIN con la huella del jefe; la persona crea un PIN nuevo; y anu
   await abrirHospital(tel.page, hospital);
   await tel.page.getByRole("button", { name: "Olvidé mi PIN" }).click();
   await tel.page.getByRole("button", { name: "Ya tengo el código" }).click();
-  await tel.page.getByLabel("Código de 6 caracteres").fill(codigo);
+  await escribirCodigo(tel.page, j.residente, codigo);
   await expect(tel.page.getByRole("heading", { name: `Hola, ${j.residente}` })).toBeVisible();
   await escribirPin(tel.page, "135792");
   await expect(tel.page.getByText("Escríbelo otra vez", { exact: true })).toBeVisible();

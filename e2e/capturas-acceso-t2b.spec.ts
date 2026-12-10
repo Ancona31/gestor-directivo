@@ -158,12 +158,14 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     e = await equipo(browser, tamano);
     await abrirHospital(e.page, d.hospital);
     await e.page.getByRole("button", { name: "Tengo un código" }).click();
-    await e.page.getByLabel("Código de tu hoja").fill(alta);
+    await e.page.getByLabel("Tu nombre").fill("nora");
+    await e.page.getByRole("button", { name: new RegExp(`^${NOMBRES.nora}`) }).click();
+    await e.page.getByLabel("Código de 8 números").fill(alta);
     await foto(e.page, tamano, "11-tengo-un-codigo");
     await e.page.getByRole("button", { name: "Continuar" }).click();
     await expect(e.page.getByRole("heading", { name: `Hola, ${NOMBRES.nora}` })).toBeVisible();
     await foto(e.page, tamano, "12-hola");
-    await e.page.getByRole("button", { name: "Sí, soy yo" }).click();
+    await e.page.getByRole("button", { name: "Continuar" }).click();
     await expect(e.page.getByRole("heading", { name: "Crea tu PIN" })).toBeVisible();
     await foto(e.page, tamano, "13-bienvenida-crear-pin");
     await escribirPin(e.page, "123456");
@@ -194,10 +196,16 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await e.page.getByRole("button", { name: "Olvidé mi PIN" }).click();
     await foto(e.page, tamano, "18-olvide");
     await e.page.getByRole("button", { name: "Ya tengo el código" }).click();
-    await e.page.getByLabel("Código de 6 caracteres").fill("AAAAAA");
-    await expect(e.page.getByText(/Ese código no sirve/)).toBeVisible();
+    await e.page.getByLabel("Tu nombre").fill("diego");
+    await e.page.getByRole("button", { name: new RegExp(`^${NOMBRES.diego}`) }).click();
+    await e.page
+      .getByLabel("Código de 8 números")
+      .fill(pin === "00000000" ? "11111111" : "00000000");
+    await e.page.getByRole("button", { name: "Continuar" }).click();
+    await expect(e.page.getByText(/Ese código no es correcto/)).toBeVisible();
     await foto(e.page, tamano, "19-codigo-no-sirve");
-    await e.page.getByLabel("Código de 6 caracteres").fill(pin);
+    await e.page.getByLabel("Código de 8 números").fill(pin);
+    await e.page.getByRole("button", { name: "Continuar" }).click();
     await expect(e.page.getByRole("heading", { name: `Hola, ${NOMBRES.diego}` })).toBeVisible();
     await foto(e.page, tamano, "20-hola-pin-nuevo");
     await escribirPin(e.page, "135792");
