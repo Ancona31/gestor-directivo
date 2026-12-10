@@ -81,6 +81,48 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   registrado quién. [Descartado] solo médico de base.
 - [Ángel] Autorizó hacer la maqueta del área de configuración.
 
+## Catálogo nacional y crítica a la primera maqueta (10 de diciembre)
+
+- [Ángel] Catálogo nacional: «Para que veas cuál es como tal el catálogo de osteosíntesis y
+  endoprótesis a nivel nacional que da el seguro. Se supone que todos los proveedores se tienen que
+  adaptar a este catálogo. Este es el más reciente que encontré… Primeramente tenemos que dar de
+  alta todo el catálogo del material en base a los estándares nacionales, que es con este formato.
+  Y así nosotros ir armando las plantillas y también ir agrupando los sistemas.»
+- [Ángel] Qué entra: «Únicamente vas a agarrar todo lo que corresponda con trauma y ortopedia.
+  Cardiología, urología, implantes que no sean de ortopedia, no los vas a meter.» Después:
+  «Maxilofacial por el momento se queda fuera. De columna sí entra todo: cervical, torácica,
+  lumbar. Lo de neurocirugía que tenga que ver con cráneo, eso no.»
+- [Ángel] «El catálogo nacional es público. Sí lo puedes guardar en el repo directamente.» (Queda en
+  `docs/referencias/catalogo-nacional/`. El Excel del contrato sigue fuera del repositorio.)
+- [Ángel] Sin depender de inteligencia artificial: «la aplicación no va a tener un bot con
+  inteligencia artificial para que los agrupe… eso hay que dejarlo completamente automatizado por
+  la aplicación con el código». Después matizó: «no es que sea mala la inteligencia artificial… pero
+  genera un gasto extra y requiere conectar mediante API. Si hay alguna cuestión de IA que sea
+  gratis y que podamos integrar, adelante, pero probablemente no lo haya.»
+- [Ángel] La primera maqueta no le gustó: «No me agrada para nada, hay muchas cosas que le faltan.
+  Aquí tenemos las plantillas, pero no hice cómo editarlas fácilmente, cómo agregarlas.» «Debe de
+  ser fácil la creación de plantillas, edición de plantillas también. Eso debe de ser fácilmente
+  accesible, no debe estar tan rebuscado… tus maquetas se ven bonitas, pero son difíciles de ver y
+  de usar. Hay que estarle pensando cómo hacerle. Tiene que ser, como hemos planteado toda la
+  aplicación, un funnel primeramente. Ya tenemos las claves, por un lado está el catálogo de
+  claves; entonces debe de haber algo de agregar plantilla, crear plantillas o plantillas
+  sugeridas, agregar o no claves, y así. Lo vamos a ir puliendo entre los dos.»
+- [Ángel] Pidió investigar la ley de licitaciones y Compranet: cómo compiten los proveedores y
+  cómo se dan de alta los catálogos.
+- [Aceptada] (propuesta de Claude que Ángel no objetó, por confirmar al ver la maqueta) La base es
+  el catálogo nacional precargado; el Excel del contrato solo dice qué claves están contratadas,
+  a qué precio y con qué proveedor, empatando por clave exacta; el sistema se lee de la columna del
+  Excel con código; los nombres cortos y en lenguaje ortopédico se preparan una sola vez y quedan
+  como datos fijos. [Descartado] «la app propone nombres cortos» al subir cada contrato.
+
+## Cotejo del Excel de ejemplo contra el catálogo nacional (solo conteos)
+
+- De 199 claves del Excel, 190 existen en el catálogo nacional con descripción correspondiente
+  (una de ellas con descripción distinta); 9 no aparecen: una parece error de un dígito, cuatro son
+  de neurocirugía y las demás pueden ser de una versión anterior del catálogo.
+- Lección para el diseño: al subir un contrato hay que señalar «clave que no está en el catálogo
+  nacional» y «clave que existe pero con otra descripción», y que jefatura decida.
+
 ## Forma del Excel que compartió Ángel (10 de diciembre)
 
 - [Ángel] «Aquí te comparto un contrato de prueba. Más o menos son así regularmente, pero pueden
