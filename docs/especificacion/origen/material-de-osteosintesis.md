@@ -43,6 +43,22 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   clave, monto mínimo y máximo por partida); si no vienen, no estorban. [Descartado] solo monto
   total a mano; [Descartado] solo precios.
 
+## Tanda 3 de decisiones (10 de diciembre, modo entrevista)
+
+- [Aceptada] **Opción repartida entre dos proveedores:** cada uno ve y confirma solo sus claves; la
+  opción queda «Confirmado» hasta que los dos confirmaron; en el detalle se ve quién falta.
+  [Descartado] que baste el proveedor del sistema.
+- [Aceptada] **Plantillas de pedido: solo jefatura** las crea y corrige. Los médicos las usan y
+  ajustan cantidades en su pedido, pero no guardan plantillas. [Descartado] plantillas personales
+  por médico; [Descartado] «Guardar como plantilla» para cualquiera (estaba en la maqueta y en
+  `quirofano-servicio.md`: hay que quitarlo).
+- [Ángel] **Observaciones: solo las ve jefatura.** No le llegan al proveedor. [Descartado] que las
+  vea el proveedor.
+- [Aceptada] **Claves distintas que son la misma pieza: se marcan como equivalentes.** La app sugiere
+  pares parecidos al subir el contrato; jefatura dice «son la misma» o «son distintas». Cada clave
+  conserva su clave y su precio; al médico le sale una sola en el buscador, la del sistema que está
+  pidiendo. [Descartado] solo avisar; [Descartado] esconder las repetidas.
+
 ## Propuesto por Claude en la primera respuesta (Ángel no lo ha objetado ni confirmado)
 
 - [Claude] Orden: contrato del año → proveedor → partida → sistemas → claves con precio.
@@ -69,8 +85,7 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
 
 ## No se habló todavía
 
-- Cómo se confirma una opción que termina repartida entre dos proveedores.
-- Quién crea y guarda plantillas de pedido.
-- Quién ve el campo de observaciones y si lo llenan también los residentes.
-- Qué se hace con claves distintas que son la misma pieza.
+- Si los residentes también pueden escribir observaciones (Ángel dijo «médico de base»).
+- Qué pasa entre el 1 de enero y el día que sale el contrato nuevo (febrero o marzo).
 - IVA, y si la app avisa cuando una partida se está agotando (bloque Administrativo).
+- Si el proveedor ve la medida opcional (se propuso que sí al elegir «clave + medida opcional»).

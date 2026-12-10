@@ -1,0 +1,165 @@
+# Material de osteosíntesis: catálogo, contratos y proveedores (especificación)
+
+Estado: **planeación, nada construido** (10 de diciembre de 2026). El origen de cada punto está en
+`origen/material-de-osteosintesis.md` y `origen/proveedor-de-material.md`. Esta especificación
+corrige lo que dicen de material `quirofano-servicio.md` §6 bis, `auditoria/MODELO-DE-DATOS.md` §5 y
+la maqueta `quirofano-material.html` (ver «Qué cambia en lo ya escrito»).
+
+## 1. El modelo, en llano
+
+| Cosa | Qué es | Dura |
+|---|---|---|
+| **Empresa proveedora** | La empresa que trae material. Las personas que entran con nombre y PIN (Acceso) pertenecen a una empresa. | Años |
+| **Contrato** | El del año: número, ejercicio, vigencia (desde–hasta), estado (en revisión · vigente · terminado). Un contrato puede repartirse entre varias empresas. | Un año o menos |
+| **Partida** | El paquete que gana una empresa dentro del contrato: número, nombre, **una sola empresa**, monto mínimo y máximo si vienen. | Lo que el contrato |
+| **Sistema** | El implante con todo lo que ocupa (DHS, grandes fragmentos, PFN…). Es del servicio y **sobrevive de un año a otro**; cada contrato dice en qué partida cae ese año (y por tanto qué empresa lo trae). | Años |
+| **Clave** | La clave con que cobra el proveedor (060.xxx.xxxx): nombre oficial, nombre corto y nombres en lenguaje ortopédico. Sobrevive de un año a otro. | Años |
+| **Renglón del contrato** | Una clave dentro de un sistema en un contrato: precio unitario sin IVA, cantidad mínima y máxima, presentación y marca si vienen, y la marca «no se requiere». Una misma clave puede estar en dos sistemas, con renglón propio en cada uno. | Lo que el contrato |
+| **Equivalencia** | Dos claves que jefatura declaró «son la misma pieza» (o «son distintas», para que no se vuelva a sugerir). | Años |
+| **Plantilla de pedido** | Un pedido armado para una cirugía («DHS», «Tobillo con semitubular»): un sistema, sus claves y cantidades. **Sin proveedor.** Solo jefatura las crea. | Años |
+
+Reglas del modelo:
+
+- Un sistema solo puede estar en una partida vigente a la vez; así el proveedor de un sistema en una
+  fecha es siempre uno.
+- Los precios **nunca se sobrescriben**: un contrato nuevo es una versión nueva; lo viejo queda
+  como estaba. Un precio de $1.00 es válido; «no se requiere» no es precio cero, es una marca.
+- La medida no forma parte de la clave: se escribe aparte, opcional, en cada renglón del pedido.
+- No existe la pieza «sin clave»: **solo se puede pedir lo que está en el catálogo vigente**.
+
+## 2. Cómo se asigna solo el proveedor
+
+Nadie elige proveedor al pedir. La app lo resuelve así, tomando como fecha la de la cirugía (o la de
+hoy si aún no tiene fecha):
+
+1. **Opción con plantilla o con sistema:** el proveedor es la empresa de la partida donde está ese
+   sistema en el contrato vigente en esa fecha.
+2. **Pieza suelta agregada a la opción:** si el proveedor de la opción tiene esa clave en su
+   contrato (en cualquiera de sus sistemas), se le pide a él. Solo si no la tiene, va con la empresa
+   que sí la trae.
+3. **Pedido a medida:** el médico escoge claves en el buscador; cada resultado dice de qué sistema
+   es («Tornillo cortical 4.5 · Grandes fragmentos») y el proveedor sale de ese sistema. Para la
+   siguiente pieza se prefiere al proveedor que ya está en el pedido (regla 2).
+4. **Equivalentes:** en el buscador sale una sola, la del sistema que se está pidiendo.
+
+Si una opción queda repartida entre dos empresas, cada una ve y confirma solo sus claves y la opción
+queda «Confirmado» cuando las dos confirmaron; el detalle muestra quién falta.
+
+## 3. El pedido de material (lo construye Quirófano; aquí solo lo que toca al catálogo)
+
+- Hasta tres opciones, la primera obligatoria. Cada opción: una plantilla, o a medida.
+- Cada renglón: clave (del catálogo), cantidad y **medida opcional** (texto corto).
+- Un campo **«Observaciones»**, opcional y corto. Se llama solo así: no debe invitar a escribir
+  material que no se encontró. **Solo lo ve jefatura**; no le llega al proveedor.
+- Se quita «Guardar como plantilla» y se quita «Agregar sin clave».
+- El médico ve claves y nombres; nunca precios ni proveedor que elegir.
+
+## 4. Subir el contrato (Excel)
+
+Solo jefe y suplente. Cuatro pasos:
+
+1. **Subir**: se arrastra el archivo y se dice de qué empresa y de qué contrato es. El archivo se lee
+   en el navegador; **no se guarda el archivo**, solo sus renglones.
+2. **Reconocer la tabla**: la app propone la hoja, la fila de encabezados y qué columna es clave,
+   nombre, sistema, partida, precio, cantidades. Las filas-título («SISTEMA 3: …») se arrastran a
+   los renglones de abajo; subtotales y totales se apartan, visibles. Jefatura confirma con un
+   toque. El acomodo se recuerda por empresa para el año siguiente.
+3. **Revisar diferencias** contra lo vigente, en pestañas con su conteo y «ver solo problemas»:
+   claves nuevas · claves que desaparecen · precio cambiado (con porcentaje; alerta si cambia más
+   de 20 %) · nombre cambiado · sistema cambiado · posibles duplicados (pares lado a lado: «son la
+   misma», «son distintas», «después»). Errores que impiden aplicar: clave vacía, precio que no es
+   número, la misma clave dos veces en el mismo sistema con precios distintos. La app no junta ni
+   corrige nada sola.
+4. **Aplicar**: todo o nada. Antes muestra el resumen (cuántas claves, cuántos sistemas, monto) y la
+   **lista de pedidos abiertos que cambian** (§5). Se puede deshacer: se descarta la versión nueva
+   y vuelve la anterior.
+
+Fuera de la primera versión: PDF (poco fiable justo en claves y precios; se pide el Excel) y
+cualquier uso de inteligencia artificial sobre precios. También debe poder corregirse a mano un
+renglón, un sistema o una partida sin subir archivo.
+
+## 5. Cambio de contrato o de proveedor con pedidos abiertos
+
+Regla: **manda la fecha de la cirugía.**
+
+- Cirugía con fecha dentro del contrato viejo: se queda con su proveedor y su estado.
+- Cirugía con fecha posterior, o sin fecha: pasa sola al proveedor nuevo y vuelve a «Solicitado».
+- Antes de aplicar el contrato nuevo, jefatura ve la lista de los pedidos que cambian.
+- Casos que la lista marca aparte para que jefatura decida: pedidos con una clave que ya no existe
+  en el contrato nuevo (se ofrece su equivalente si la hay) y plantillas que quedaron incompletas.
+- Reprogramar una cirugía a una fecha de otro contrato vuelve a resolver el proveedor.
+
+## 6. Permisos
+
+- **Jefe y suplente**: toda la configuración, subir contratos, ver precios.
+- **Médicos y residentes**: buscan y piden; ven claves y nombres, nunca precios.
+- **Proveedor**: solo sus claves de los pedidos que le tocan; nunca precios ni observaciones.
+- Los precios no viajan al teléfono de quien no puede verlos (se filtra en la base, no en pantalla).
+
+## 7. Área de configuración (jefatura)
+
+Lista angosta a la izquierda y editor ancho a la derecha. Secciones: **Contratos** (el vigente, los
+anteriores, subir uno nuevo) · **Proveedores** (empresas) · **Sistemas** (con su partida y empresa
+de este año, y sus claves) · **Claves** (buscador, nombres en lenguaje ortopédico, equivalentes) ·
+**Plantillas de pedido**. Avisos a la vista: plantillas incompletas, sistemas sin partida este año,
+duplicados por revisar.
+
+## 8. Lo que queda listo para el devengo (bloque Administrativo)
+
+Cada pieza usada en una cirugía guardará: clave, cantidad, sistema, partida, contrato, empresa,
+cirujano, fecha y **el precio de ese día, congelado**. Con eso Administrativo puede sumar por
+contrato, partida, proveedor, sistema, cirugía, cirujano y mes, y comparar contra el monto máximo de
+cada partida y la cantidad máxima de cada clave. La captura de lo usado, las gráficas y los avisos
+de agotamiento son de Administrativo, no de aquí.
+
+## 9. Contrato de datos (lo que consumen los demás)
+
+Toda tabla lleva unidad y servicio obligatorios, seguridad por fila forzada, únicos que incluyen el
+servicio, sin borrado desde la app, y prueba con dos unidades. Nombres propuestos:
+
+- `empresas_proveedoras` · `contratos_material` · `contrato_partidas` (empresa, montos) ·
+  `sistemas_material` · `contrato_sistemas` (sistema ↔ partida, número local) · `claves_material`
+  (nombres y búsqueda) · `contrato_renglones` (clave en sistema: precio, cantidades, «no se
+  requiere») · `claves_equivalentes` · `plantillas_material` y `plantilla_renglones` ·
+  `importaciones_contrato` y `importacion_renglones`.
+- **Para el pedido (Quirófano):** buscar claves por texto dentro de un sistema o en todo el
+  catálogo vigente (sin precios); listar plantillas activas y completas; y una función que, dada la
+  opción y la fecha, devuelve la empresa de cada renglón. El pedido guarda por renglón: clave,
+  cantidad, medida, y la empresa resuelta.
+- **Para la programación:** estado por opción y por empresa («Solicitado» / «Confirmado» / quién
+  falta) y aviso de «vuelve a Solicitado» al cambiar de fecha o de contrato.
+- **Para la página del proveedor:** sus renglones (clave, nombre, cantidad, medida) de los pedidos
+  donde es la empresa resuelta. La `referencia` de su sesión (Acceso) es el id de
+  `empresas_proveedoras`.
+- **Para Administrativo:** el renglón del contrato y su precio en una fecha.
+- Migraciones: Quirófano usa del 0850 en adelante; el rango exacto se acuerda con esa sesión antes
+  de construir. El rango 0335–0349 del plan viejo ya no sirve.
+
+## 10. Qué cambia en lo ya escrito (avisar a Quirófano)
+
+- `quirofano-servicio.md` §6 bis y maqueta `quirofano-material.html`: la plantilla ya no lleva
+  proveedor; «a medida» no pide proveedor; fuera «sin clave» y «Guardar como plantilla»; entra la
+  medida opcional y «Observaciones»; una opción puede tener dos empresas.
+- `MODELO-DE-DATOS.md` §5: lo que ahí se llama «partida» es un renglón; faltaban partida y sistema.
+- El vale de Piso (texto libre) se cambia por el pedido nuevo cuando Quirófano lo construya; aquí no
+  se toca.
+
+## 11. Plan de construcción por etapas (sin construir todavía)
+
+1. **Cimientos**: empresas, contratos, partidas, sistemas, claves y renglones, con permisos y
+   pruebas de dos unidades; captura y corrección a mano en la configuración.
+2. **Subir el Excel**: reconocer tabla, revisar diferencias, aplicar y deshacer.
+3. **Buscador y equivalentes**: nombres en lenguaje ortopédico, pares parecidos, «son la misma».
+4. **Plantillas de pedido** de jefatura, con aviso de incompletas.
+5. **Proveedor solo y cambio de contrato**: la función que resuelve la empresa, la lista de pedidos
+   que cambian; entrega a Quirófano del contrato de datos.
+6. **Listo para devengo**: precio congelado al registrar lo usado (junto con Administrativo).
+
+Las etapas 1 a 4 no dependen de Quirófano; la 5 se coordina con ellos.
+
+## 12. Pendiente de decidir con Ángel
+
+1. Hueco de enero a marzo: qué proveedor atiende mientras no sale el contrato nuevo.
+2. Si los residentes pueden escribir observaciones.
+3. IVA (los contratos públicos traen precio sin IVA).
+4. Insumo: ver la forma de un Excel real (sin copiarlo al repositorio).
