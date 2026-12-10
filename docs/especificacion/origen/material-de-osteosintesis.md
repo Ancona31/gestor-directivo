@@ -24,6 +24,25 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   o no tienen fecha pasan solas al proveedor nuevo y vuelven a «Solicitado». Antes de aplicar, la
   app enseña la lista de pedidos que cambian. [Descartado] pasar todos; [Descartado] uno por uno.
 
+## Tanda 2 de decisiones (10 de diciembre, modo entrevista)
+
+- [Aceptada] **«A medida» se queda, sin pedir proveedor.** El médico arma el pedido escogiendo
+  claves del catálogo, sin plantilla; el proveedor sale solo del sistema de cada clave.
+  [Descartado] obligar a partir siempre de una plantilla.
+- [Ángel] **Pieza que no está en el catálogo: no se permite.** «No se debe permitir, si no se hará
+  un desmadre. En el formulario que llena el médico hay que poner un espacio para que el médico de
+  base pueda añadir observaciones; ahí podrá poner alguna situación que tenga. Ahora, dicho campo no
+  debe de etiquetarse con el fin de "ponga aquí lo que no encontró", porque los médicos van a
+  ponerse a llenar eso en lugar de seleccionar el material del catálogo.»
+  [Descartado] pedir piezas «sin clave» y que jefatura las arregle después; [Descartado] la bandeja
+  de piezas sin clave; [Descartado] que el médico elija el sistema de una pieza escrita a mano.
+- [Aceptada] **Solo jefe y suplente** entran a la configuración, suben contratos y ven precios.
+  Médicos y residentes ven claves y nombres, nunca precios; el proveedor tampoco ve precios.
+  [Descartado] que médicos de base vean precios; [Descartado] una persona de apoyo con permiso.
+- [Aceptada] **Del contrato se guardan también cantidades y montos si vienen** (cantidad máxima por
+  clave, monto mínimo y máximo por partida); si no vienen, no estorban. [Descartado] solo monto
+  total a mano; [Descartado] solo precios.
+
 ## Propuesto por Claude en la primera respuesta (Ángel no lo ha objetado ni confirmado)
 
 - [Claude] Orden: contrato del año → proveedor → partida → sistemas → claves con precio.
@@ -50,7 +69,8 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
 
 ## No se habló todavía
 
-- Si se queda «Material a medida»; qué pasa con una pieza escrita a mano que no está en el catálogo.
-- Quién entra a la configuración y quién ve precios.
-- Qué más se carga del contrato (cantidades, montos por partida, IVA).
 - Cómo se confirma una opción que termina repartida entre dos proveedores.
+- Quién crea y guarda plantillas de pedido.
+- Quién ve el campo de observaciones y si lo llenan también los residentes.
+- Qué se hace con claves distintas que son la misma pieza.
+- IVA, y si la app avisa cuando una partida se está agotando (bloque Administrativo).
