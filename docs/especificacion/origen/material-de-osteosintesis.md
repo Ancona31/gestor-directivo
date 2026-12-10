@@ -81,6 +81,18 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   registrado quién. [Descartado] solo médico de base.
 - [Ángel] Autorizó hacer la maqueta del área de configuración.
 
+## Dónde vive y cómo se llama (10 de diciembre, tras la tercera maqueta)
+
+- [Ángel] «¿Dónde va a vivir la configuración del material en la aplicación? Debe de ser de
+  administrativo, configuración de proveedores, y ahí se tiene que gestionar la cuestión de los
+  contratos… hay que ver dónde va a vivir todo esto.»
+- [Ángel] «No me gusta la entrada que te dice primeramente plantillas. Si esto es la configuración
+  global de material de osteosíntesis, no puede ser directamente la plantilla; eso no es la
+  configuración, tiene que ser algo más global. Está bien la entrada de proveedores, catálogo de
+  claves, eso también está bien. Y en lugar de plantillas de pedido debemos cambiarle el nombre a
+  algo diferente, así como sistemas de osteosíntesis en lugar de plantilla.»
+- [Descartado] el nombre «Plantillas de pedido» y que sea la entrada principal.
+
 ## Partida opcional, sistema exclusivo y cotejo contra el catálogo (10 de diciembre)
 
 - [Aceptada] La partida queda como **dato opcional** del contrato; lo que manda es proveedor →
