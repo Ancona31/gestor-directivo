@@ -46,7 +46,7 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
 
 - Salas del hospital: cantidad y nombre configurables.
 - Turnos de fábrica, editables: matutino 08:00–14:00, vespertino 14:00–20:30, nocturno 20:30 en
-  adelante, jornada acumulada desde las 08:00 con los mismos tramos.
+  adelante, jornada acumulada (sábados y domingos) con los mismos tres turnos y horarios que entre semana.
 - **Reparto**: cada sala × turno × día es *de un servicio* o *colegiada*. Semana tipo y excepciones
   por fecha.
   - Sala propia: su servicio programa directo en cualquier momento del ciclo (también durante la

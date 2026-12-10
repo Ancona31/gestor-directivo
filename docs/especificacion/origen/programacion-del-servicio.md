@@ -133,3 +133,13 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
   pacientes que tienen ya mucho tiempo programados y que no han podido concretarse… que los médicos
   lo mandaron a programar y todavía no tiene fecha tentativa. Esos pacientes deben de correr su
   contador.»
+
+## 9. Jornada acumulada (10 de diciembre)
+
+- [Ángel] «La jornada tiene los 3 turnos… para fines de programación quirúrgica, igual son los
+  mismos, mañana, tarde y noche, solamente que la jornada acumulada son los días sábados y domingos,
+  pero los turnos quirúrgicos son igual, 2 en la mañana de 8 a 2, 2 en la tarde de 2 a 8… y nocturno
+  de 9 en adelante.» Sustituye la jornada como tramo único.
+- [No se habló] Hora exacta de fábrica del fin del vespertino y del inicio del nocturno: el 8-dic
+  dijo «de las 2 a las 8:30» y «de 8:30 en adelante»; hoy, «8 y media, bueno, 8 de la noche, y
+  nocturno de 9 en adelante». Son editables; falta fijar el valor de fábrica.
