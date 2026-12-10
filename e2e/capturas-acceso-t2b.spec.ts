@@ -18,6 +18,7 @@ import {
   sembrarPersonas,
 } from "./apoyo/supabase";
 import { guardarCaptura } from "./apoyo/captura";
+import { darFoto } from "./apoyo/mi-acceso";
 
 /**
  * Capturas de la tanda 2b de Acceso para compararlas con la maqueta
@@ -53,6 +54,8 @@ function sembrar() {
   ]);
   for (const n of [NOMBRES.diego, NOMBRES.oscar, NOMBRES.kevin, NOMBRES.laura, NOMBRES.raul])
     darPin(ids.get(n)!, PIN_DE_PRUEBA);
+  // Nora ya tiene foto: el paso «Tu foto» tiene sus capturas en capturas-acceso-mi-acceso.
+  darFoto(ids.get(NOMBRES.nora)!);
   return { servicio, hospital: sembrarHospital(servicio), ids };
 }
 

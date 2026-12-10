@@ -169,8 +169,9 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   await jefe.page.getByRole("button", { name: "Vista previa (2)" }).click();
   await expect(jefe.page.getByText("Se agregarán 2 personas.", { exact: false })).toBeVisible();
   await jefe.page.getByRole("button", { name: "Agregar e imprimir hoja de códigos" }).click();
-  await expect(jefe.page.getByRole("dialog", { name: "Hoja de códigos" })).toBeVisible();
-  const tiras = jefe.page.locator("[data-tira]");
+  const hoja = jefe.page.getByRole("dialog", { name: "Hoja de códigos" });
+  await expect(hoja).toBeVisible();
+  const tiras = hoja.locator("[data-tira]");
   await expect(tiras).toHaveCount(2);
   const tira = tiras.filter({ hasText: vic });
   await expect(tira.getByText("Médico · Colegiada · Anestesiología E2E")).toBeVisible();
@@ -307,7 +308,7 @@ test("nombrar y quitar moderador; el moderador sin jefatura entra a /colegiada y
   await jefe.page.goto("/colegiada");
   await expect(jefe.page.getByRole("heading", { name: "Colegiada", exact: true })).toBeVisible();
   const moderadores = jefe.page.getByRole("region", { name: "Moderadores" });
-  await expect(moderadores.getByText(/Jefe del servicio, de fábrica/)).toBeVisible();
+  await expect(moderadores.getByText(/Jefe del servicio · modera por su cargo/)).toBeVisible();
 
   // Nombrar: se escribe su nombre (nunca la lista completa) y se elige.
   await jefe.page.getByRole("button", { name: "Nombrar", exact: true }).click();

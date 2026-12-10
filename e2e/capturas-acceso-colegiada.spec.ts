@@ -131,7 +131,9 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await p.getByRole("button", { name: "Vista previa (4)" }).click();
     await foto(p, tamano, "06-vista-previa");
     await p.getByRole("button", { name: "Agregar e imprimir hoja de códigos" }).click();
-    await expect(p.locator("[data-tira]")).toHaveCount(4);
+    await expect(
+      p.getByRole("dialog", { name: "Hoja de códigos" }).locator("[data-tira]"),
+    ).toHaveCount(4);
     await foto(p, tamano, "07-hoja-de-codigos");
     await p.getByRole("button", { name: "Listo" }).click();
 
