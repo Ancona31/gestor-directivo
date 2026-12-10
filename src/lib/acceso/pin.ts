@@ -2,7 +2,7 @@
  * PIN personal de 6 números (Acceso, 0802; docs/especificacion/acceso.md §4). Reglas puras: el
  * largo y los PIN obvios. Lo que decide de verdad (hash, intentos, pausas, apagado) está en la
  * base, que solo recibe el prehash (src/lib/servidor/privilegiado/pimienta.ts): un PIN obvio solo
- * se puede frenar aquí. El PIN de 4 de la cuenta del jefe es otro (src/lib/acceso/pin-jefe.ts).
+ * se puede frenar aquí. El PIN de la cuenta del jefe (4 o 6) es otro (src/lib/acceso/pin-jefe.ts).
  */
 
 export const LARGO_PIN = 6;

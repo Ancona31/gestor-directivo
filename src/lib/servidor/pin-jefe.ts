@@ -5,6 +5,8 @@ import { ipDeCabeceras } from "@/lib/acceso/canje";
 import { leerConfirmarCon, recordarConfirmarCon } from "@/lib/servidor/confirmar-con";
 import { leerIntentosPin, leerPinCuenta } from "@/lib/servidor/pin-cuenta-lectura";
 import {
+  esPinJefe,
+  MENSAJE_LARGO_PIN_JEFE,
   MENSAJE_PIN_OBVIO,
   mensajePinIncorrecto,
   pinObvio,
@@ -37,7 +39,7 @@ const LIMITE_PIN_JEFE = { maximo: 30, ventanaSegundos: 15 * 60 } as const;
 
 /** Confirmar la cuenta con el PIN (la pantalla tras la contraseña). */
 export async function entrarConPinJefe(pin: string): Promise<ResultadoPinJefe> {
-  if (!/^\d{4}$/.test(pin)) return { ok: false, error: "El PIN son 4 números." };
+  if (!esPinJefe(pin)) return { ok: false, error: MENSAJE_LARGO_PIN_JEFE };
   const permitido = await registrarIntento(
     claveDeIntento("pin_jefe", ipDeCabeceras(await headers())),
     LIMITE_PIN_JEFE.maximo,
@@ -72,7 +74,7 @@ export async function entrarConPinJefe(pin: string): Promise<ResultadoPinJefe> {
 
 /** Crear o cambiar el PIN. Los obvios se rechazan aquí y, de verdad, en la base (0603). */
 export async function definirPinJefe(pin: string): Promise<ResultadoPinJefe> {
-  if (!/^\d{4}$/.test(pin)) return { ok: false, error: "El PIN son 4 números." };
+  if (!esPinJefe(pin)) return { ok: false, error: MENSAJE_LARGO_PIN_JEFE };
   if (pinObvio(pin)) return { ok: false, error: MENSAJE_PIN_OBVIO };
   try {
     const r = await definirPinCuenta(pin);
@@ -93,6 +95,7 @@ export async function pinParaConfirmar(): Promise<PinDeLaCuenta | null> {
   if (!pin?.tienePin) return null;
   return {
     tiene: true,
+    largo: pin.largo ?? 4,
     bloqueo:
       pin.bloqueoTotal || pin.bloqueadoHasta
         ? { hasta: pin.bloqueadoHasta, total: pin.bloqueoTotal }

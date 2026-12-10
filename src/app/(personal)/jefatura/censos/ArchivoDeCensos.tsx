@@ -13,6 +13,7 @@ import {
   type MesDelArchivo,
   type MotivoDepuracion,
 } from "@/lib/dominio/historial-censos";
+import { esPinJefe } from "@/lib/acceso/pin-jefe";
 import { CampoPin } from "../../_acceso/CampoPin";
 import { depurarCensosAccion, refrescarCensosAccion } from "./acciones";
 
@@ -282,7 +283,7 @@ function Depurar({
       ? `todo ${elegido.anio}`
       : nombreMes(elegido.anio, elegido.mes).toLowerCase()
     : "";
-  const listo = palabra.trim().toUpperCase() === "DEPURAR" && /^\d{4}$/.test(pin);
+  const listo = palabra.trim().toUpperCase() === "DEPURAR" && esPinJefe(pin);
 
   function depurar() {
     if (!elegido || !listo) return;
@@ -381,7 +382,13 @@ function Depurar({
                 value={palabra}
                 onChange={(e) => setPalabra(e.currentTarget.value)}
               />
-              <CampoPin etiqueta="Tu PIN de la computadora" valor={pin} alCambiar={setPin} />
+              {/* 4 o 6 números (0821): aquí hay botón, así que no hace falta saber el largo. */}
+              <CampoPin
+                etiqueta="Tu PIN de la computadora"
+                valor={pin}
+                alCambiar={setPin}
+                largo={6}
+              />
             </>
           )}
         </div>

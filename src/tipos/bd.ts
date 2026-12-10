@@ -2206,7 +2206,7 @@ export type Database = {
                            },
 "pin_cuenta_estado":
 { Args: { "equipo": string,"sesion_auth": string,"usuario": string }; Returns: {
-              "bloqueado_hasta": string,"bloqueo_total": boolean,"tiene_pin": boolean,"verificada_con": string
+              "bloqueado_hasta": string,"bloqueo_total": boolean,"largo": number,"tiene_pin": boolean,"verificada_con": string
             }[]
                            },
 "pin_cuenta_fallos_vigentes":
