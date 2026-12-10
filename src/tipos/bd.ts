@@ -424,6 +424,11 @@ export type Database = {
 "digito_verificador_nss":
 { Args: { "diez": string }; Returns: number
                            },
+"direccion_del_hospital":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "codigo": string,"hospital": string,"servicio": string
+            }[]
+                           },
 "donadores_con_hoja":
 { Args: { "p_solo"?: string,"s": Omit<Database["public"]['Tables']["pendiente_solicitudes"]['Row'], Database["public"]['Tables']["pendiente_solicitudes"]['ComputedFields']> }; Returns: number
                            },

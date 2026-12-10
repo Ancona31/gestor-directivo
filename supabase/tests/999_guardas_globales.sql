@@ -1065,7 +1065,9 @@ begin
     ('app.candidatos_a_moderador(text)', '{authenticated}'),
     ('app.hospital_de_la_colegiada()', '{authenticated}'),
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
-    ('app.hospital_de_codigo(text)', '{service_role}');
+    ('app.hospital_de_codigo(text)', '{service_role}'),
+    -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).
+    ('app.direccion_del_hospital()', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

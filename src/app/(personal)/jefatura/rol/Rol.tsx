@@ -30,7 +30,16 @@ import { useCambios } from "../_componentes/useCambios";
  * mientras dure su ausencia y al volver retoma su lugar. Cada movimiento se guarda al instante y
  * se puede deshacer.
  */
-export function Rol({ lugares, hoy }: { lugares: LugarRol[]; hoy: string }) {
+export function Rol({
+  lugares,
+  hoy,
+  fotos = {},
+}: {
+  lugares: LugarRol[];
+  hoy: string;
+  /** Fotos de perfil vigentes (id → URL firmada), leídas en un lote (0809); sin foto, iniciales. */
+  fotos?: Record<string, string>;
+}) {
   const servidor = lugares.filter((l) => l.ordenRol !== null).map((l) => l.id);
   // Orden optimista: se pinta de inmediato y el servidor lo confirma (o se regresa al suyo).
   const [optimista, setOptimista] = useState<{ base: string; orden: string[] } | null>(null);
@@ -166,7 +175,7 @@ export function Rol({ lugares, hoy }: { lugares: LugarRol[]; hoy: string }) {
             {fuera.map((l) => (
               <FilaLista
                 key={l.id}
-                inicio={<Avatar texto={iniciales(l.nombre)} semilla={l.id} />}
+                inicio={<Avatar texto={iniciales(l.nombre)} semilla={l.id} foto={fotos[l.id]} />}
                 titulo={l.nombre}
                 accesorio={
                   <Boton

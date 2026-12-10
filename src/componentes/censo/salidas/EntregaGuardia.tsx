@@ -111,7 +111,10 @@ export function EntregaGuardia({
   egresos = null,
   ultima = null,
   prioritarios = [],
+  fotos,
 }: {
+  /** Fotos de perfil de los residentes del relevo (un lote por pantalla, 0809). */
+  fotos?: Record<string, string>;
   /**
    * Prioritarios del jefe abiertos (0380): encabezan la entrega y pasan a la guardia que entra,
    * fijos y con su realerta hasta que se resuelvan.
@@ -565,7 +568,7 @@ export function EntregaGuardia({
         {tarjetaAcuse}
         {relevo ? (
           // Quién entrega y quién recibe: una franja con iniciales que se despliega (punto 30).
-          <FranjaGuardias entrega={relevo.entrega} recibe={relevo.recibe} />
+          <FranjaGuardias entrega={relevo.entrega} recibe={relevo.recibe} fotos={fotos} />
         ) : (
           <div data-sin-guardias>
             <Aviso

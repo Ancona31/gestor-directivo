@@ -24,6 +24,7 @@ import { leerGuardiaYVentana, type EstadoEntrega, type GuardiaEn } from "@/lib/d
 import type { VentanaEntrega } from "@/lib/dominio/entrega";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import { leerMisAsignados } from "@/lib/datos/asignados";
+import { miFoto } from "@/lib/servidor/fotos-perfil";
 import type { AsignadoAMi } from "@/lib/dominio/asignados";
 
 /**
@@ -50,6 +51,8 @@ export interface Quien {
   tipo?: "jefe" | "medico_base" | "residente" | null;
   /** Teléfono o computadora propia (enlace personal): tiene "Mi acceso" (PIN y dispositivos). */
   miAcceso: boolean;
+  /** Su foto de perfil (URL firmada de vida corta, 0809), para la barra lateral; null sin foto. */
+  foto?: string | null;
 }
 
 const ROL: Record<string, string> = {
@@ -61,6 +64,10 @@ const ROL: Record<string, string> = {
 /** Nombre y rol de quien captura (para el pie de la barra lateral). */
 export const leerQuien = cache(async (): Promise<Quien> => {
   const { cliente, captura } = await capturaDeLaPeticion();
+  // La foto propia (0809) en la misma vuelta; si no se puede leer, iniciales.
+  const foto = miFoto(cliente)
+    .then((f) => f?.url ?? null)
+    .catch(() => null);
   if (captura.tipo === "jefe") {
     return {
       nombre: captura.jefe.nombre,
@@ -68,14 +75,19 @@ export const leerQuien = cache(async (): Promise<Quien> => {
       esJefe: true,
       tipo: "jefe",
       miAcceso: false,
+      foto: await foto,
     };
   }
-  const { data } = await cliente
-    .from("personal_lista")
-    .select("nombre_completo, tipo, grado, guardia")
-    .eq("id", captura.personalId!)
-    .maybeSingle();
+  const [{ data }, url] = await Promise.all([
+    cliente
+      .from("personal_lista")
+      .select("nombre_completo, tipo, grado, guardia")
+      .eq("id", captura.personalId!)
+      .maybeSingle(),
+    foto,
+  ]);
   return {
+    foto: url,
     nombre: data?.nombre_completo ?? "Personal del servicio",
     rol: data
       ? data.tipo === "residente"

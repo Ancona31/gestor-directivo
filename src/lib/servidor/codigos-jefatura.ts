@@ -30,7 +30,11 @@ function mensaje(error: { code?: string; message: string }, tipo: TipoCodigo): s
   return "No se pudo crear el código. Vuelve a intentarlo.";
 }
 
-async function crear(personaId: string, tipo: TipoCodigo): Promise<ResultadoCodigoJefe> {
+async function crear(
+  personaId: string,
+  tipo: TipoCodigo,
+  refrescar = true,
+): Promise<ResultadoCodigoJefe> {
   const cliente = await clienteServidor();
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaJefatura(cliente, tipo);
@@ -43,7 +47,7 @@ async function crear(personaId: string, tipo: TipoCodigo): Promise<ResultadoCodi
         : await cliente.schema("app").rpc("fn_dar_codigo_pin", args);
     if (error?.code === "23505") continue;
     if (error || !data) return { ok: false, error: mensaje(error ?? { message: "" }, tipo) };
-    refresh();
+    if (refrescar) refresh();
     return { ok: true, codigo: formatearCodigo(codigo), venceEn: data };
   }
   return { ok: false, error: "No se pudo crear el código. Vuelve a intentarlo." };
@@ -52,6 +56,32 @@ async function crear(personaId: string, tipo: TipoCodigo): Promise<ResultadoCodi
 /** Código nuevo de la hoja (alta) para alguien de la plantilla que aún no crea su PIN. */
 export async function nuevoCodigoAlta(personaId: string): Promise<ResultadoCodigoJefe> {
   return crear(personaId, "alta");
+}
+
+/**
+ * Códigos nuevos de la hoja para varias personas a la vez («Imprimir códigos para los N» de
+ * Jefatura › Accesos): uno por persona, en el orden recibido; el anterior de cada una deja de
+ * servir. Si una falla, se detiene y devuelve los que sí salieron con el error.
+ */
+export async function nuevosCodigosAlta(personas: string[]): Promise<{
+  codigos: { persona: string; codigo: string; venceEn: string }[];
+  error: string | null;
+}> {
+  const codigos: { persona: string; codigo: string; venceEn: string }[] = [];
+  if (!Array.isArray(personas) || personas.length > 200)
+    return { codigos, error: "Hasta 200 personas a la vez." };
+  let error: string | null = null;
+  for (const persona of personas) {
+    if (typeof persona !== "string") continue;
+    const r = await crear(persona, "alta", false);
+    if (!r.ok) {
+      error = r.error;
+      break;
+    }
+    codigos.push({ persona, codigo: r.codigo, venceEn: r.venceEn });
+  }
+  if (codigos.length) refresh();
+  return { codigos, error };
 }
 
 /**

@@ -722,15 +722,6 @@ export async function desbloquearPin(personaId: string): Promise<Resultado> {
   return bien(undefined);
 }
 
-/** Borra el PIN de alguien: la persona crea otro desde su teléfono. */
-export async function restablecerPin(personaId: string): Promise<Resultado> {
-  const s = await jefe();
-  if (!s) return mal(SIN_SESION);
-  const { error } = await s.cliente.schema("app").rpc("fn_restablecer_pin", { persona: personaId });
-  if (error) return mal(mensajeDeBase(error));
-  return bien(undefined);
-}
-
 /** Nombra suplente de jefatura a un médico de base por fechas (solo el titular). */
 export async function nombrarSuplente(
   personaId: string,
