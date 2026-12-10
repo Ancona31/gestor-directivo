@@ -193,7 +193,44 @@ Al subir el contrato la app propone un nombre corto para cada sistema y cada pie
 del nombre oficial; jefatura los revisa en una lista y corrige. Las claves que se repiten al año
 siguiente conservan su nombre. El nombre oficial completo se guarda y se imprime junto a la clave.
 
-## 14. Pendiente de confirmar con Ángel
+## 14. El catálogo nacional es la base (cambia §1, §4 y §13)
+
+- La app trae cargado el catálogo nacional del IMSS (osteosíntesis y endoprótesis), **solo trauma,
+  ortopedia y columna**: 548 claves, en `docs/referencias/catalogo-nacional/catalogo-ortopedia.csv`
+  (14 marcadas «revisar»). Fuera: maxilofacial, cráneo y demás especialidades.
+- El Excel del contrato **ya no crea el catálogo**: solo dice qué claves están contratadas, a qué
+  precio, en qué sistema y con qué proveedor. Se empata por clave exacta (10 dígitos).
+- Al subir, la app señala y jefatura decide: clave que no está en el catálogo nacional (posible
+  error de dígito o clave de una versión anterior; se puede aceptar como «clave local del
+  contrato»), y clave que existe pero cuya descripción no se parece.
+- Las claves no se borran: tienen estado vigente o excluida; un contrato vivo puede seguir usando
+  una clave excluida y la app lo muestra sin impedirlo. Actualizar el catálogo nacional es una
+  carga nueva de datos, hecha por código.
+- **Sin inteligencia artificial dentro de la app.** El sistema se lee de la columna del Excel; si
+  no viene, jefatura agrupa a mano. Los nombres cortos y en lenguaje ortopédico se preparan una
+  sola vez, los revisa Ángel y quedan como datos fijos (sustituye a §13).
+- Plantillas sugeridas: preparadas de antemano para las cirugías comunes; jefatura las acepta,
+  ajusta o descarta.
+
+## 15. Lo que enseñó la ley y las convocatorias públicas (solo para entender)
+
+- Ley de adquisiciones nueva (2025) y su reglamento (dic-2025). En osteosíntesis se adjudica por
+  precio más bajo entre quienes cumplen, **una partida o agrupamiento completo a un solo
+  proveedor**; la ley permite repartir una partida entre varios, pero no se usa. El modelo lo
+  admite sin depender de ello.
+- Cada delegación numera y agrupa sus sistemas a su modo, cada año: partida → sistemas → claves son
+  datos de cada contrato, nunca fijos.
+- Lo estable es la clave de 10 dígitos. Las altas, cambios y bajas de claves las hace el IMSS
+  central; el hospital no.
+- El contrato trae por clave marca, fabricante y registro sanitario; el número de catálogo del
+  fabricante no es público. Se guardan si vienen; no se exigen.
+- Todo se publica en la plataforma de compras del gobierno y en el repositorio de transparencia del
+  IMSS; la app no se conecta con ninguno.
+
+## 16. Pendiente de confirmar con Ángel
+
 
 1. La lectura de §12 (sigue solo, extensiones anotadas, nunca se impide pedir).
 2. Si el proveedor ve la medida opcional.
+3. El embudo de plantillas (lista → nueva → elegir sistema → llega armada → apagar y ajustar →
+   nombre y guardar) antes de rehacer la maqueta.
