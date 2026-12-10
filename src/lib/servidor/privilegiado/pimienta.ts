@@ -11,9 +11,14 @@ import { estadoDispositivo, jefeVigente } from "@/lib/datos/sesion";
  * - `ACCESO_PIMIENTA`: 32 bytes en base64 (`openssl rand -base64 32`). Distinta en producción y en
  *   preview; nunca en el repo ni en la base. Sin ella, todo lo que usa el PIN falla cerrado (no hay
  *   respaldo «sin pimienta»). En local la genera `scripts/supabase-local.sh` en `.env.local`.
- * - `ACCESO_PIMIENTA_ANTERIOR` (opcional): la de antes de una rotación. La base guarda
- *   `pimienta_version` en cada PIN (hoy siempre 1); comprobar contra la anterior llegará con la
- *   tanda de endurecimiento, que agrega a la base el parámetro del prehash anterior.
+ * - `ACCESO_PIMIENTA_ANTERIOR` (opcional): la de antes de una rotación (0815). Cada pimienta tiene
+ *   una versión (2…32767) que se deriva de ella misma (`versionDePimienta`), así que rotar no pide
+ *   numerar nada. El prehash viaja con su versión («<hex>:<v>») y, mientras la anterior esté puesta,
+ *   con el de la anterior detrás («<hex>:<v>,<hex>:<v_anterior>»). La base compara contra el de la
+ *   pimienta con la que se guardó cada PIN (un solo bcrypt) y, si era la anterior y acierta, lo
+ *   vuelve a guardar con la vigente. Los códigos se buscan con las dos huellas (vigente ‖ anterior).
+ *   Rotar: la vigente pasa a ACCESO_PIMIENTA_ANTERIOR, una nueva a ACCESO_PIMIENTA; la anterior se
+ *   quita cuando ya no quedan PIN con su versión (y nunca antes de 7 días, por los códigos de alta).
  *
  * Sin ids libres: las funciones que exporta para la app PRIMERO leen la sesión del navegador
  * (persona de su propio teléfono; en la computadora del piso, solo si la sesión es la del piso) y
@@ -47,11 +52,61 @@ export function pimientaAnterior(entorno: Entorno = process.env): Buffer | null 
   return leerPimienta(entorno.ACCESO_PIMIENTA_ANTERIOR, "ACCESO_PIMIENTA_ANTERIOR");
 }
 
+/**
+ * Versión de una pimienta para la base (2…32767; la 1 es la de los PIN guardados antes de 0815):
+ * se deriva de la pimienta con HMAC, así que no la revela y no hay que llevar la cuenta a mano.
+ */
+export function versionDePimienta(pimienta: Buffer): number {
+  const h = createHmac("sha256", pimienta).update("argus:version-de-pimienta").digest();
+  return 2 + (h.readUInt16BE(0) % 32766);
+}
+
+interface PimientaConVersion {
+  bytes: Buffer;
+  version: number;
+}
+
+/**
+ * La vigente y, si está puesta, la anterior, con sus versiones. Falla cerrada sin la vigente, y
+ * también si las dos dan la misma versión (genera otra pimienta: no se distinguirían en la base).
+ */
+export function pimientas(entorno: Entorno = process.env): {
+  vigente: PimientaConVersion;
+  anterior: PimientaConVersion | null;
+} {
+  const v = pimientaActual(entorno);
+  const a = pimientaAnterior(entorno);
+  const vigente = { bytes: v, version: versionDePimienta(v) };
+  if (!a || a.equals(v)) return { vigente, anterior: null };
+  const anterior = { bytes: a, version: versionDePimienta(a) };
+  if (anterior.version === vigente.version)
+    throw new Error(
+      "ACCESO_PIMIENTA y ACCESO_PIMIENTA_ANTERIOR dan la misma versión: genera otra.",
+    );
+  return { vigente, anterior };
+}
+
 /** HMAC-SHA256(pimienta, persona ‖ ':' ‖ PIN) en hex: 64 caracteres [0-9a-f]. */
 export function hmacPin(pimienta: Buffer, personaId: string, pin: string): string {
   if (!/^[0-9a-f-]{36}$/i.test(personaId)) throw new Error("Persona inválida.");
   if (!/^\d{6}$/.test(pin)) throw new Error("El PIN son 6 números.");
   return createHmac("sha256", pimienta).update(`${personaId.toLowerCase()}:${pin}`).digest("hex");
+}
+
+/**
+ * El prehash como lo recibe la base (0815): «<hex>:<v>» con la vigente y, durante una rotación,
+ * «,<hex>:<v_anterior>» con la anterior. Las funciones que guardan usan solo la vigente; las que
+ * comprueban, la que corresponde al PIN guardado.
+ */
+export function prehashParaBase(
+  personaId: string,
+  pin: string,
+  entorno: Entorno = process.env,
+): string {
+  const { vigente, anterior } = pimientas(entorno);
+  const partes = [`${hmacPin(vigente.bytes, personaId, pin)}:${vigente.version}`];
+  if (anterior) partes.push(`${hmacPin(anterior.bytes, personaId, pin)}:${anterior.version}`);
+  return partes.join(",");
 }
 
 /**
@@ -62,7 +117,7 @@ export async function prehashPropio(cliente: ClienteSupabase, pin: string): Prom
   const estado = await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
   if (!estado || estado.estado === "cerrada" || !estado.nombreFijo || !estado.personaId)
     return null;
-  return hmacPin(pimientaActual(), estado.personaId, pin);
+  return prehashParaBase(estado.personaId, pin);
 }
 
 /**
@@ -77,7 +132,7 @@ export async function prehashEnPiso(
   const estado = await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
   if (!estado || estado.estado === "cerrada" || !estado.compartida) return null;
   if (!/^[0-9a-f-]{36}$/i.test(personaId)) return null;
-  return hmacPin(pimientaActual(), personaId, pin);
+  return prehashParaBase(personaId, pin);
 }
 
 /**
@@ -88,6 +143,16 @@ export function huellaCodigo(pimienta: Buffer, codigo: string): Buffer {
   if (!codigoConForma(codigo, "alta") && !codigoConForma(codigo, "pin"))
     throw new Error("Código con formato inválido.");
   return createHmac("sha256", pimienta).update(`codigo:${codigo}`).digest();
+}
+
+/**
+ * Huella del código escrito para buscarlo (0815): la de la vigente y, durante una rotación, la de
+ * la anterior detrás (64 bytes). Los códigos nuevos se crean siempre con la vigente (32 bytes).
+ */
+export function huellaParaBuscar(codigo: string, entorno: Entorno = process.env): Buffer {
+  const { vigente, anterior } = pimientas(entorno);
+  const h = huellaCodigo(vigente.bytes, codigo);
+  return anterior ? Buffer.concat([h, huellaCodigo(anterior.bytes, codigo)]) : h;
 }
 
 /** bytea para PostgREST («\\x…»). */

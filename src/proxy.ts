@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  CABECERAS_SIN_RASTRO,
   destinoDePortada,
   destinoTrasCanje,
   esRutaJefatura,
@@ -13,7 +14,7 @@ import {
   RUTA_SIN_ACCESO,
   rutaDeAcceso,
 } from "@/lib/acceso/canje";
-import { COOKIE_HOSPITAL } from "@/lib/acceso/rutas-acceso";
+import { COOKIE_HOSPITAL, esRutaSinRastro } from "@/lib/acceso/rutas-acceso";
 import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { demostracionesDisponibles, esRutaDeDemostracion } from "@/lib/demostraciones";
@@ -52,8 +53,19 @@ import {
  * misma petición, que esa sesión sigue siendo usable (dispositivo vigente o bloqueado, o cuenta
  * del jefe). Una petición tardía con la sesión anterior (ya cerrada por el canje) se responde sin
  * tocar cookies, así no puede pisar la sesión nueva. Ver docs/estado/reportes/f1-arreglo-acceso.md.
+ *
+ * Las pantallas de acceso (esRutaSinRastro) salen siempre sin caché compartida y sin Referer
+ * (CABECERAS_SIN_RASTRO): ni la dirección del hospital ni un código viajan a otro sitio.
  */
 export async function proxy(request: NextRequest) {
+  const respuesta = await decidir(request);
+  if (esRutaSinRastro(request.nextUrl.pathname))
+    for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
+      respuesta.headers.set(nombre, valor);
+  return respuesta;
+}
+
+async function decidir(request: NextRequest): Promise<NextResponse> {
   let respuesta = NextResponse.next({ request });
 
   const ruta = request.nextUrl.pathname;
