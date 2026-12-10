@@ -47,9 +47,10 @@ Formulario corto, lista de ajustes:
   la calcula la app**: más de 100 días desde el inicio, sea riesgo de trabajo o enfermedad general;
   el médico no la marca. El tipo se conserva («Prolongada · riesgo de trabajo · 132 días»).
 - Prioridad: prioritario o puede esperar. Ruta: ambulatoria o con ingreso.
-- **Protocolo**: cada punto se palomea y lleva **su fecha**: laboratorios, electrocardiograma, tele de
-  tórax, radiografía de la lesión, valoración preoperatoria (apto), valoración preanestésica (apto).
-  Queda registrado que el médico lo declaró.
+- **Protocolo**: tres puntos, cada uno con palomita y **su fecha**: laboratorios, valoración
+  preoperatoria (apto) y valoración preanestésica (apto). Queda registrado que el médico lo declaró.
+  No se piden radiografía de la lesión, tele de tórax ni electrocardiograma: se dan por hechos si el
+  médico ya lo mandó y ya hay valoraciones.
 - **Archivos** (opcional): PDF o captura por cada punto. Mensaje fijo: «Se recomienda ampliamente
   subir el documento o una captura para corroborar el protocolo si hiciera falta».
 - Solo se puede enviar con el protocolo completo y vigente; lo que falta o está vencido se dice en
@@ -61,6 +62,11 @@ Formulario corto, lista de ajustes:
 
 ## 5. Tablero del servicio
 
+- **Poco texto a simple vista**: la tarjeta de cada cirugía y cada renglón de la cola muestran lo
+  mínimo (hora, paciente, colores e iconos); el resto se ve al tocar. Los colores y códigos de color
+  se conservan.
+- Arrastrar y soltar de la cola al tablero, con ratón y con el dedo.
+- En pantallas pequeñas no hay vista de mes: solo Día y Semana.
 - Misma barra de calendario que el colegiado, con **Día | Semana | Mes**.
   - **Día**: salas donde el servicio tiene tiempo (propias y colegiadas) por turno, con cada cirugía
     en detalle.

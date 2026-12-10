@@ -67,3 +67,21 @@ del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
   hospitalizados con patologías… hasta 3 meses.» La de Piso (30 días) no cambia.
 - [Ángel] Prolongada: «los médicos regularmente no la marcan. Debe calcular la aplicación. Más de 100
   días es una incapacidad prolongada, ya sea de enfermedad general o riesgo de trabajo.»
+
+## 6. Observaciones a la maqueta 1 del tablero del servicio (10 de diciembre)
+
+- [Ángel] Diseño: «No me gusta el diseño, siento que está muy cargado de texto. Necesito que lo hagas
+  más simple a simple vista; en dado caso de querer ver más información, se puede clicar dentro del
+  evento… debe ser algo más dinámico. Entiendo la necesidad de poner información en las cards de los
+  eventos, pero necesitas hacerlo más compacto. Están bien los colores y los códigos de colores, eso
+  está excelente, pero está muy cargado de texto… es un pedo entenderle.» Pidió «otras dos opciones
+  de diseño aparte de esta».
+- [Ángel] Mes: «La vista del mes se rompe en los viewports pequeños… en dispositivos pequeños la
+  vista de mes va a quedar ausente, solamente día o semana.»
+- [Ángel] Protocolo de externa: «solamente ocupamos laboratorios, valoración preoperatoria y
+  valoración preanestésica. Radiografía de la lesión, tele de tórax y electrocardiograma, eso ya lo
+  damos por sentado porque alguien ya validó en la consulta el caso… Esos tres salen sobrando… El
+  resto está bien.»
+- [Ángel] Arrastrar y soltar: lo esperaba y no lo encontró («cuestión que ahorita no está»).
+- [Ángel] Embudo: «Estoy de acuerdo más o menos cómo hiciste el embudo de las cirugías, donde están
+  las de piso y las de consulta externa.»
