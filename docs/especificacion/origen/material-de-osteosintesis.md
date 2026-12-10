@@ -93,6 +93,17 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   algo diferente, así como sistemas de osteosíntesis en lugar de plantilla.»
 - [Descartado] el nombre «Plantillas de pedido» y que sea la entrada principal.
 
+- [Ángel] (respuesta a la propuesta de Claude) «Procede con las correcciones con tus
+  recomendaciones. Sí, es cierto que no debe de haber dos nombres iguales para cosas diferentes. Y
+  sí, está bien que esté en jefatura, configuración. Después voy a valorar que se pase a lo mejor a
+  administrativo, ya que administrativo esté construido… déjalo por el momento en jefatura.»
+- [Aceptada] Vive en **Jefatura → Configuración → Material de osteosíntesis**, con tres secciones en
+  este orden: Proveedores y contratos · Catálogo de claves · Sistemas de osteosíntesis.
+- [Aceptada] **«Sistemas de osteosíntesis»** es una sola cosa: lo que el médico pide (DHS, DCP
+  3.5, clavo de tibia), definido por jefatura con claves del catálogo. La agrupación con que viene
+  el Excel del proveedor es solo un dato del contrato y lleva otro nombre («grupo del contrato»).
+- [No se habló] Si más adelante la entrada se muda a Administrativo.
+
 ## Partida opcional, sistema exclusivo y cotejo contra el catálogo (10 de diciembre)
 
 - [Aceptada] La partida queda como **dato opcional** del contrato; lo que manda es proveedor →

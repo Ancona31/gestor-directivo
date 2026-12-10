@@ -280,7 +280,30 @@ lista de piezas y juegos que se prenden o apagan, sin cantidades ni medidas.
 - En el consumo (Administrativo) las piezas se eligen del catálogo, no se escriben: clave y
   descripción siempre van juntas, para que no se cobre una clave con otra descripción.
 
-## 18. Pendiente de confirmar con Ángel
+## 18. Dónde vive y nombres definitivos (10-dic; manda sobre lo anterior)
+
+- **Lugar:** Jefatura → Configuración → **Material de osteosíntesis** (solo jefe y suplente).
+  Quirófano y Administrativo consumen lo que ahí se configura; no tienen pantallas propias de
+  proveedores ni contratos. Mudar la entrada a Administrativo se valorará cuando exista.
+- **Tres secciones, en este orden:** Proveedores y contratos · Catálogo de claves · Sistemas de
+  osteosíntesis. La palabra «plantilla» no se usa aquí (en la app ya significa plantilla de
+  personal).
+- **Sistema de osteosíntesis** (antes «plantilla de pedido»): lo que el médico escoge al pedir.
+  Jefatura lo define con nombre corto y una lista de piezas y juegos completos tomados del catálogo
+  de claves. No lleva cantidades, medidas ni proveedor.
+- **Grupo del contrato** (antes «sistema» del contrato): la agrupación con que viene el Excel del
+  proveedor. Es un dato del contrato; sirve al subirlo y como punto de partida para armar un
+  sistema («traer las piezas de este grupo»). El médico no lo ve.
+- **El proveedor sale de la clave:** cada clave contratada pertenece al contrato de un proveedor.
+  **Una misma clave no puede estar contratada con dos proveedores en el mismo periodo**; si se
+  intenta, la app detiene y pregunta a quién se le queda (aplica igual a un grupo completo).
+- Un sistema muestra «Este año lo trae: …»; si sus piezas quedan repartidas entre dos proveedores
+  o alguna no está contratada, lo avisa. Si está repartido, cada proveedor confirma su parte (§2).
+- En el modelo de datos: `sistemas_material` y sus renglones sustituyen a `plantillas_material`; el
+  agrupador del contrato queda como `contrato_grupos`.
+
+## 19. Pendiente de confirmar con Ángel
+
 
 
 
