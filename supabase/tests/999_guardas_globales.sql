@@ -1042,7 +1042,25 @@ begin
     ('app.mi_foto()', '{authenticated}'),
     ('app.fotos_de(uuid[])', '{authenticated}'),
     ('app.puede_leer_foto(text)', '{authenticated}'),
-    ('app.configurar_almacenamiento_perfiles()', '{}');
+    ('app.configurar_almacenamiento_perfiles()', '{}'),
+    -- 0810 · Acceso: colegiada, moderador y contrato v2 (las del contrato ya están en 0800).
+    ('app.anfitrion_de(uuid)', '{}'),
+    ('app.moderador()', '{}'),
+    ('app.persona_de_entrada(uuid, uuid)', '{}'),
+    ('app.persona_de_la_colegiada(uuid, uuid)', '{}'),
+    ('app.exigir_moderador()', '{}'),
+    ('app.fn_cambiar_datos_colegiada(uuid, text, text, text)', '{authenticated}'),
+    ('app.fn_baja_colegiada(uuid)', '{authenticated}'),
+    ('app.fn_estrenar_colegiada()', '{authenticated}'),
+    ('app.fn_nombrar_moderador(uuid, uuid)', '{authenticated}'),
+    ('app.fn_quitar_moderador(uuid)', '{authenticated}'),
+    ('app.fn_alta_moderador(text)', '{authenticated}'),
+    ('app.personas_de_la_colegiada()', '{authenticated}'),
+    ('app.moderadores_de_la_colegiada()', '{authenticated}'),
+    ('app.fn_puede_instalar_cuenta(uuid)', '{authenticated}'),
+    ('app.avisos_de_la_colegiada()', '{authenticated}'),
+    ('app.fn_marcar_aviso_colegiada(uuid)', '{authenticated}'),
+    ('app.sesion_de_colegiada()', '{}');  -- disparador del ámbito de la colegiada
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

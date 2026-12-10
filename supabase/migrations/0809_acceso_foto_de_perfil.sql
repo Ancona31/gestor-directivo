@@ -9,6 +9,10 @@
 --   servidor con la clave de servicio, a la ruta que reservó la base para la sesión) y con lectura
 --   solo de la foto VIGENTE de una persona del servicio y la unidad de la sesión. Antes de entrar
 --   (búsqueda de nombre, sesión bloqueada, computadora del piso sin nombre) no se ve ninguna.
+-- · Solo la gente de Piso (jefe, suplente, médico de base, residente) tiene foto: filtro POSITIVO
+--   de tipos ('jefe', 'medico_base', 'residente'; el suplente es uno de ellos) y de ámbito de la
+--   sesión ('personal', 'quirofano'). Ni la colegiada ni el moderador (0810) suben, quitan ni leen
+--   fotos, y el jefe no quita «fotos» de quien no es de Piso.
 -- · Ruta del objeto: <unidad>/<servicio>/<persona>/<id>.webp (la fija la base, nunca el cliente).
 -- · Sin delete: quitar o cambiar = marcar retirada (retirada_en, retirada_por, motivo). El objeto
 --   viejo se queda en Storage pero deja de servirse (la política solo deja leer la vigente). El repo
@@ -102,8 +106,9 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
 $$;
 
 -- ── 3. Quién es «yo» para la foto ──────────────────────────────────────────────
--- La persona de la sesión vigente: su propio dispositivo (nombre fijo, desbloqueado) o la cuenta
--- del jefe o suplente (con segundo factor). Nunca la computadora del piso ni una sesión bloqueada.
+-- La persona de la sesión vigente: su propio dispositivo (nombre fijo, desbloqueado, de ámbito de
+-- Piso) o la cuenta del jefe o suplente (con segundo factor). Nunca la computadora del piso, una
+-- sesión bloqueada, una sesión de otro ámbito (la de la colegiada) ni alguien que no sea de Piso.
 -- Sin coincidencia, nada.
 create or replace function app.persona_de_mi_foto() returns public.personal
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -112,19 +117,20 @@ declare
   r public.personal;
 begin
   if s.id is not null then
-    if not s.nombre_fijo then
+    if not s.nombre_fijo or s.ambito::text <> all (array['personal', 'quirofano']) then
       return null;
     end if;
     select p.* into r from public.personal p
      where p.id = s.personal_declarado_id and p.servicio_id = s.servicio_id
-       and p.unidad_id = s.unidad_id and p.activo;
+       and p.unidad_id = s.unidad_id and p.activo
+       and p.tipo = any (array['jefe', 'medico_base', 'residente']::public.tipo_personal[]);
     if not found then
       return null;
     end if;
     return r;
   end if;
   r := app.jefe();
-  if r.id is null then
+  if r.id is null or r.tipo <> all (array['jefe', 'medico_base', 'residente']::public.tipo_personal[]) then
     return null;
   end if;
   return r;
@@ -232,8 +238,8 @@ begin
   return v_n > 0;
 end $$;
 
--- La de alguien de su servicio (jefe o suplente; Jefatura › Accesos › «⋯» › Quitar foto). Nunca
--- pone una: el residente sube otra al volver a entrar.
+-- La de alguien de Piso de su servicio (jefe o suplente; Jefatura › Accesos › «⋯» › Quitar foto).
+-- Nunca pone una: el residente sube otra al volver a entrar.
 create or replace function app.fn_quitar_foto(p_persona uuid)
 returns boolean
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -241,11 +247,12 @@ declare
   j public.personal := app.jefe();
   v_n integer;
 begin
-  if j.id is null then
+  if j.id is null or j.tipo <> all (array['jefe', 'medico_base', 'residente']::public.tipo_personal[]) then
     raise exception 'Solo el jefe del servicio o su suplente' using errcode = '42501';
   end if;
   if not exists (select from public.personal p
-                  where p.id = p_persona and p.servicio_id = j.servicio_id and p.unidad_id = j.unidad_id) then
+                  where p.id = p_persona and p.servicio_id = j.servicio_id and p.unidad_id = j.unidad_id
+                    and p.tipo = any (array['jefe', 'medico_base', 'residente']::public.tipo_personal[])) then
     raise exception 'Persona no encontrada en tu servicio' using errcode = 'P0002';
   end if;
   update public.fotos_perfil x
@@ -279,8 +286,9 @@ begin
            app.foto_obligatoria(yo.tipo);
 end $$;
 
--- Fotos vigentes de varias personas del servicio y la unidad de la sesión (avatares de Piso y de
--- Jefatura). Las de otro servicio o unidad no salen. Hasta 500 a la vez.
+-- Fotos vigentes de varias personas de Piso del servicio y la unidad de la sesión (avatares de
+-- Piso y de Jefatura). Las de otro servicio o unidad, o de quien no es de Piso, no salen. Hasta 500
+-- a la vez.
 create or replace function app.fotos_de(p_personas uuid[])
 returns table (personal_id uuid, ruta text)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -297,14 +305,16 @@ begin
   return query
     select f.personal_id, f.ruta
       from public.fotos_perfil f
+      join public.personal p on p.id = f.personal_id and p.servicio_id = f.servicio_id
      where f.servicio_id = v_servicio and f.unidad_id = v_unidad
        and f.personal_id = any (p_personas)
        and f.confirmada_en is not null and f.retirada_en is null
+       and p.tipo = any (array['jefe', 'medico_base', 'residente']::public.tipo_personal[])
      order by f.personal_id;
 end $$;
 
--- Para la política de Storage: el objeto es la foto VIGENTE de alguien del servicio y la unidad de
--- la sesión (jefe o personal con sesión vigente).
+-- Para la política de Storage: el objeto es la foto VIGENTE de alguien de Piso del servicio y la
+-- unidad de la sesión (jefe o personal con sesión vigente).
 create or replace function app.puede_leer_foto(p_ruta text) returns boolean
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -316,8 +326,10 @@ begin
     return false;
   end if;
   return exists (select from public.fotos_perfil f
+                   join public.personal p on p.id = f.personal_id and p.servicio_id = f.servicio_id
                   where f.ruta = p_ruta and f.servicio_id = v_servicio and f.unidad_id = v_unidad
-                    and f.confirmada_en is not null and f.retirada_en is null);
+                    and f.confirmada_en is not null and f.retirada_en is null
+                    and p.tipo = any (array['jefe', 'medico_base', 'residente']::public.tipo_personal[]));
 end $$;
 
 -- ── 7. Storage: bucket privado y su única política (lectura) ───────────────────

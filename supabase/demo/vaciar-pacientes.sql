@@ -199,6 +199,10 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.codigos_acceso', 'conservar', 'códigos de alta y de PIN (huellas, 0805)'),
   -- 0809: foto de perfil.
   ('public.fotos_perfil', 'conservar', 'fotos de perfil del personal (0809)'),
+  -- 0810 · Acceso: colegiada y moderador.
+  ('privado.colegiada_anfitrion', 'conservar', 'servicio anfitrión de la colegiada de cada unidad (0810)'),
+  ('public.colegiada_miembros', 'conservar', 'personas de la colegiada y su referencia de Quirófano (0810)'),
+  ('public.moderadores_colegiada', 'conservar', 'moderadores de la colegiada (0810)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),

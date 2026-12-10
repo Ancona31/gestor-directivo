@@ -39,6 +39,20 @@ const SIN_LLAMADA_EN_SRC = {
     "anular los códigos vigentes de una persona (0805); la pantalla llega en la tanda 2b de Acceso",
   fn_agregar_personas:
     "«Agregar personas» con hoja de códigos (0805); la pantalla llega en la tanda 2b de Acceso",
+  // 0810 · Acceso: colegiada y moderador. Las llamará la pantalla /colegiada (moderador) y
+  // Quirófano; la base y su prueba (810) ya están.
+  fn_cambiar_datos_colegiada:
+    "contrato con Quirófano (0810): cambia grupo y servicio de origen sin código nuevo",
+  fn_baja_colegiada:
+    "baja de una persona de la colegiada por el moderador (0810); pantalla /colegiada",
+  fn_estrenar_colegiada:
+    "el jefe titular hace de su servicio el anfitrión de la colegiada (0810); pantalla /colegiada",
+  fn_nombrar_moderador: "nombrar moderador de la colegiada (0810); pantalla /colegiada",
+  fn_quitar_moderador: "quitar moderador de la colegiada (0810); pantalla /colegiada",
+  fn_alta_moderador: "alta de un moderador sin cuenta en la app (0810); pantalla /colegiada",
+  fn_puede_instalar_cuenta:
+    "instalación de la cuenta de un moderador (0810); la llamará src/lib/servidor/jefatura.ts",
+  fn_marcar_aviso_colegiada: "avisos propios de la colegiada (0810); pantalla /colegiada",
 };
 
 function listaBlanca() {

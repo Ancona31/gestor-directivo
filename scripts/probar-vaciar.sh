@@ -44,6 +44,8 @@ CONSERVADAS="public.unidades public.servicios public.configuracion_servicio publ
   privado.manejadores_webauthn privado.codigos_acceso auth.users"
 # 0809: foto de perfil.
 CONSERVADAS+=" public.fotos_perfil"
+# 0810 · Acceso: colegiada y moderador.
+CONSERVADAS+=" privado.colegiada_anfitrion public.colegiada_miembros public.moderadores_colegiada"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done
