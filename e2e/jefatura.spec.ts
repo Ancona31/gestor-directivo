@@ -215,7 +215,7 @@ test("turnos: el cierre puede ser 24:00 (fin del día) de un toque", async ({ pa
   expect((data?.turnos_atencion as { cierra: string }).cierra).toBe("24:00");
 });
 
-test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar a otros", async ({
+test("cada persona tiene su enlace: crear, copiar, revocar y cerrar sin tocar a otros", async ({
   page,
   browser,
 }) => {
@@ -258,18 +258,14 @@ test("cada persona tiene su enlace: crear, copiar, regenerar y cerrar sin tocar 
   await expect(celular).toHaveURL(/\/hoy$/);
   await expect(celular.getByText(j.residente).first()).toBeVisible(); // Hoy en el piso, con su nombre
 
-  // Regenerar saca su dispositivo y no el del médico.
+  // Revocar saca su dispositivo y no el del médico («Regenerar enlace» ya no existe:
+  // especificación de Acceso §7).
   await page.reload();
   await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
-  await ficha.getByRole("button", { name: "Regenerar enlace…" }).click();
-  await page.getByRole("button", { name: "Regenerar", exact: true }).click();
-  await expect(tarjeta.locator("[data-enlace]")).toBeVisible();
-  await expect(tarjeta.locator("[data-enlace]")).toHaveText(
-    /^https?:\/\/[^/\s]+\/e\/[A-Za-z0-9_-]{43}$/,
-  );
-  const nuevo = ((await tarjeta.locator("[data-enlace]").textContent()) ?? "").trim();
-  expect(nuevo).not.toBe(enlace);
-  await tarjeta.getByRole("button", { name: "Listo" }).click();
+  await expect(ficha.getByRole("button", { name: "Regenerar enlace…" })).toHaveCount(0);
+  await ficha.getByRole("button", { name: "Revocar enlace…" }).click();
+  await page.getByRole("button", { name: "Revocar", exact: true }).click();
+  await expect(page.getByText(`Enlace de ${j.residente} revocado`).first()).toBeVisible();
   await celular.goto("/inicio");
   await expect(celular).toHaveURL(/\/sin-acceso$/);
   await celularMedico.goto("/inicio");

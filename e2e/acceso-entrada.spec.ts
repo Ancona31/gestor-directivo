@@ -253,51 +253,8 @@ test("código de la hoja por QR: «Sí, soy yo», PIN obvio rechazado, crear PIN
   await otro.close();
 });
 
-test("la jefatura da el código de la hoja desde la ficha y la persona lo escribe", async ({
-  page,
-  browser,
-}) => {
-  const j = await sembrarJefatura();
-  const hospital = sembrarHospital(j.servicioId);
-  await entrarJefe(page, j);
-  await page.goto("/jefatura/residentes");
-  await page.locator("tr[data-clave]", { hasText: j.residente }).locator("td").nth(3).click();
-  const ficha = page.getByRole("complementary", { name: j.residente });
-  await ficha.getByRole("button", { name: "Código para crear su PIN" }).click();
-  const fila = ficha.getByText(/^[ACDEFGHJKMNPQRTUVWXY34679]{4}-[ACDEFGHJKMNPQRTUVWXY34679]{4}$/);
-  await expect(fila).toBeVisible();
-  const codigo = ((await fila.textContent()) ?? "").trim();
-
-  const tel = await equipoNuevo(browser);
-  await abrirHospital(tel.page, hospital);
-  await tel.page.getByRole("button", { name: "Tengo un código" }).click();
-  await tel.page.getByLabel("Código de tu hoja").fill(codigo.toLowerCase().replace("-", ""));
-  await tel.page.getByRole("button", { name: "Continuar" }).click();
-  await expect(tel.page.getByRole("heading", { name: `Hola, ${j.residente}` })).toBeVisible();
-  // «No soy yo» no gasta el código.
-  await tel.page.getByRole("button", { name: "No soy yo" }).click();
-  await expect(
-    tel.page.getByRole("heading", { name: "Ese código es de otra persona" }),
-  ).toBeVisible();
-  await tel.page.getByRole("button", { name: "Ir a la entrada" }).click();
-  await tel.page.getByRole("button", { name: "Tengo un código" }).click();
-  await tel.page.getByLabel("Código de tu hoja").fill(codigo);
-  await tel.page.getByRole("button", { name: "Continuar" }).click();
-  await tel.page.getByRole("button", { name: "Sí, soy yo" }).click();
-  await expect(tel.page).toHaveURL(/\/bienvenida$/);
-
-  // Uno nuevo (aún no crea su PIN) y «Anular este código»: deja de servir.
-  await ficha.getByRole("button", { name: "Código para crear su PIN" }).click();
-  await expect(fila).not.toHaveText(codigo);
-  await ficha.getByRole("button", { name: "Anular este código" }).click();
-  await expect(ficha.getByRole("button", { name: "Anular este código" })).toHaveCount(0);
-  const persona = await idDe(j.servicioId, j.residente);
-  expect(
-    psql(`select count(*) from privado.codigos_acceso
-           where personal_id = '${persona}' and usado_en is null and anulado_en is null`),
-  ).toBe("0");
-  await tel.contexto.close();
-});
+// «La jefatura da el código de la hoja y la persona lo escribe» vive ahora en
+// e2e/acceso-jefatura.spec.ts (Jefatura › Accesos sustituyó la sección de la ficha de Plantilla).
 
 test("código de PIN de la jefatura: sin su teléfono crea un PIN nuevo", async ({ page }) => {
   const s = await sembrarServicio();
