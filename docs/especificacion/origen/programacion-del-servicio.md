@@ -1,0 +1,61 @@
+# Tablero de programación del servicio y cola «Por programar»
+
+Ángel lo dijo el 9 y 10 de diciembre de 2026, en la sesión de Quirófano. Nada está construido.
+Complementa `quirurgico.md` (27-nov), las rondas 1 a 6 del 1-dic y `colegiada.md`. Etiquetas:
+**[Ángel]** lo dijo él · **[Aceptada]** propuesta del orquestador que él aceptó · **[Claude]** valor
+del orquestador sin confirmar · **[Descartado]** · **[No se habló]**.
+
+## 1. El tablero del servicio
+
+- [Ángel] «El módulo de quirófano es la programación de cirugías en piso… necesitamos el tablero de
+  las cirugías del servicio… por día y por semana, pero únicamente de las cirugías del servicio…
+  Más o menos con la misma estética.»
+- [Ángel] Mes: «por día, por semana, inclusive por mes, para ir apartando cirugías programadas por
+  mes, para proyectarlas» (por la consulta externa).
+- [Ángel] «Debe estar conectada con la colegiada, para que se vayan cargando también las cosas.»
+- [Aceptada] Es la misma cirugía vista desde dos lados: en sala propia queda programada directo; en
+  sala colegiada o hueco disponible entra como propuesta al ciclo de esa semana; lo que mueva el
+  moderador se ve al instante en el tablero del servicio.
+
+## 2. Quién da fecha
+
+- [Ángel] «Las fechas del tablero del servicio solamente las asigna jefatura. O sea, yo directamente
+  o el suplente. A los médicos de base… no se les libera su agenda porque regularmente siempre
+  programan lo que es más conveniente para ellos, y el servicio tiene otras prioridades, tanto piso
+  como consulta externa, riesgos de trabajo, etcétera.» Confirma el 1-dic.
+- [Aceptada] Los médicos de base mandan pacientes a la cola, ven el tablero y pueden meter una
+  urgencia; «programar sin protocolo / de urgencia» sigue como se decidió el 6-dic.
+
+## 3. Dos colas
+
+- [Ángel] «Debe de haber 2 colas, la cola de piso y la cola de consulta externa, para no mezclarlas.
+  A final de cuentas van al mismo sitio, pero necesitamos tener una separación.» Sustituye la «una
+  sola cola» aceptada el 27-nov (`quirurgico.md` §5).
+- [Ángel] Piso: pacientes con protocolo completo (como ya funciona).
+
+## 4. Consulta externa
+
+- [Ángel] Entrada: «como ya hay entrada con su nombre y con su PIN, como cualquier médico de base
+  para entrar a mandar pacientes. Está bien eso.» [Descartado] el enlace público sin cuenta para el
+  formulario (27-nov).
+- [Ángel] Antes: «tenía yo una hoja de Excel donde les ponía a los médicos de la consulta que
+  eligieran opciones y ya tenían el protocolo completo».
+- [Ángel] Protocolo: el médico palomea lo que ya tiene y queda registrado que él lo declaró; subir
+  archivos «es opcional, solamente que por un mensaje que se recomienda ampliamente subir un
+  screenshot o un documento para corroborar el protocolo en dado caso de que hubiera necesidad».
+  Archivos: «los laboratorios en PDF como las valoraciones en PDF o capturas de pantalla».
+- [Ángel] Solo completos: «Los médicos de base ya saben que no deben de mandar a programación un
+  paciente que esté incompleto, no tiene sentido. Solamente cuando se complete el protocolo, ahí se
+  debe de mandar.» [Descartado] apartar fecha con protocolo incompleto.
+- [Ángel] Fechas de cada estudio: «agregar en el formulario las fechas de los estudios del protocolo:
+  qué fecha se tomaron los laboratorios, de qué fecha es la valoración preoperatoria, de qué fecha
+  es la valoración preanestésica, porque estos tienen una vigencia. La valoración preoperatoria
+  regularmente tiene vigencia hasta 6 meses, dependiendo del hospital. La preanestésica de 3 meses y
+  los laboratorios también creo que de 3 meses. También esto puede ser configurable.»
+- [Ángel] Incapacidad: «también debe de ir si el paciente está incapacitado y si sí, qué tipo de
+  incapacidad tiene, para poder agruparlos en los grupos de prolongado, riesgo de trabajo,
+  enfermedad general». (Fecha de inicio de la incapacidad: 27-nov.)
+- [No se habló] La vigencia de laboratorios en Piso quedó en 30 días (30-nov); para externa dijo
+  «creo que de 3 meses». ¿Es distinta por origen o cambia también la de Piso?
+- [No se habló] «Prolongado»: ¿lo marca el médico o lo calcula la app por días desde el inicio?
+- [No se habló] Cómo pasa al censo el paciente de externa que ingresa (pendiente desde el 27-nov).
