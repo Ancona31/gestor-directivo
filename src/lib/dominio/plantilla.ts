@@ -93,7 +93,8 @@ export function matriculaValida(texto: string): boolean {
 /** Iniciales para el avatar: sin "Dr."/"Dra." y a lo más dos letras. */
 export function iniciales(nombre: string): string {
   const palabras = limpiarNombre(nombre)
-    .replace(/^(dr|dra)\.?\s+/i, "")
+    // El tratamiento no cuenta («Lic. Pablo Representante Demo» → «PD»; también Enf., Ing.…).
+    .replace(/^(dr|dra|enf|lic|ing|mtro|mtra|psic|qfb|nut|sr|sra|srita)\.?\s+/i, "")
     .split(" ")
     .filter(Boolean);
   const letras = [palabras[0], palabras.length > 1 ? palabras[palabras.length - 1] : ""]

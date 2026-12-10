@@ -79,6 +79,8 @@ const TIPOS_REGISTRO = [
   "dispositivo_cerrado_por_persona",
   "enlace_migrado",
   "acceso_vencido",
+  "proveedor_alta",
+  "proveedor_cambio",
 ];
 
 /** Ficha de una persona del servicio: sus equipos abiertos y lo último de su registro. */

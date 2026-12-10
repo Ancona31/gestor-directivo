@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { refresh } from "next/cache";
 import { formatearCodigo, type TipoCodigo } from "@/lib/acceso/codigos";
 import type { GrupoColegiada } from "@/lib/acceso/colegiada";
+import { esReferencia, MAXIMO_EMPRESA } from "@/lib/acceso/proveedor";
 import {
   mensajeParaCompartir,
   revisarTelefono,
@@ -14,6 +15,7 @@ import { clienteServidor } from "@/lib/datos/servidor";
 import { agregarPersonas, type PersonaAgregada } from "@/lib/servidor/codigos-jefatura";
 import { agregarALaColegiada, type PersonaDeLaHoja } from "@/lib/servidor/colegiada";
 import { origenPublico } from "@/lib/servidor/origen";
+import { agregarProveedores, type ProveedorAgregado } from "@/lib/servidor/proveedores";
 import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
 import { codigosParaJefatura } from "@/lib/servidor/privilegiado/pimienta";
 import {
@@ -363,6 +365,137 @@ export async function agregarALaColegiadaYEnviar(
   return { ok: true, personas: [...enviados.values()] };
 }
 
+/**
+ * «Agregar proveedores» de Jefatura › Accesos (maqueta acceso-telegram.html, 9B): lo mismo que
+ * «Agregar personas», con la empresa (y, si se eligió una que ya existe, su `referencia` de
+ * Quirófano) para toda la lista. Solo el jefe titular o el suplente (la base lo comprueba:
+ * app.fn_alta_proveedores_en_bloque). Alta en bloque (todo o nada; errores por persona), envío por
+ * Telegram a quien tenga teléfono, bitácora y sello. Los que ya estaban no vuelven a recibir código.
+ */
+export async function agregarProveedoresYEnviar(
+  personas: PersonaNueva[],
+  empresa: string,
+  referencia: string | null,
+  porTelegram = true,
+): Promise<{ ok: true; personas: PersonaConCodigo[] } | { ok: false; error: string }> {
+  if (!Array.isArray(personas) || personas.length === 0 || personas.length > 200)
+    return { ok: false, error: "Agrega de 1 a 200 proveedores." };
+  const laEmpresa = String(empresa ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!laEmpresa || laEmpresa.length > MAXIMO_EMPRESA)
+    return { ok: false, error: "Escribe el nombre de la empresa (hasta 120 letras)." };
+  const ref = referencia && esReferencia(referencia) ? referencia : null;
+  const revisados = telefonosDeLaLista(
+    personas.map((p) => p.telefono),
+    "Persona",
+  );
+  if (!revisados.ok) return revisados;
+  const cliente = await clienteServidor();
+  // Primero la sesión: a quién queda atado el sello (la jefatura de su servicio).
+  const dueno = await duenoDelSello(cliente);
+  if (!dueno?.servicioId) return { ok: false, error: SIN_PERMISO };
+  const r = await agregarProveedores(
+    personas.map((p, i) => ({
+      nombre: String(p.nombre ?? ""),
+      empresa: laEmpresa,
+      telefono: revisados.telefonos[i],
+      referencia: ref,
+    })),
+  );
+  if (!r.ok) return r;
+  const nuevos = r.personas
+    .filter((p): p is ProveedorAgregado & { codigo: string; venceEn: string } =>
+      Boolean(!p.yaEstaba && p.codigo && p.venceEn),
+    )
+    .map((p) => ({
+      orden: p.orden,
+      personaId: p.personaId,
+      nombre: p.nombre,
+      codigo: p.codigo,
+      venceEn: p.venceEn,
+      telefono: revisados.telefonos[p.orden - 1] ?? null,
+    }));
+  const enviados = await enviarLosNuevos(cliente, dueno, nuevos, porTelegram !== false);
+  refresh();
+  return {
+    ok: true,
+    personas: r.personas.map(
+      (p) =>
+        enviados.get(p.personaId) ?? {
+          orden: p.orden,
+          personaId: p.personaId,
+          nombre: p.nombre,
+          yaEstaba: true,
+          codigo: null,
+          venceEn: null,
+          telefonoTapado: null,
+          envio: null,
+          sello: null,
+        },
+    ),
+  };
+}
+
+/** Estados de app.accesos_del_servicio() de quien aún no tiene un PIN que sirva. */
+const SIN_PIN = new Set(["falta_pin", "codigo_vencido", "codigo_anulado"]);
+
+/**
+ * «Entregar códigos a los N que faltan» (contador de Jefatura › Accesos): a cada persona del
+ * personal (médicos de base y residentes; no los proveedores ni la colegiada) que aún no crea su
+ * PIN, un código de alta NUEVO (el anterior deja de servir) y, si tiene teléfono y Telegram está
+ * configurado, se lo manda. Quiénes son lo decide el servidor con la sesión de la jefatura
+ * (app.accesos_del_servicio), nunca una lista del navegador. Devuelve, como «Agregar personas», el
+ * código en claro de cada una (una sola vez, para compartir o imprimir) y cómo le fue al envío. Si
+ * algo falla a la mitad, devuelve lo que alcanzó a hacer y el error.
+ */
+export async function entregarCodigosFaltantes(
+  porTelegram = true,
+): Promise<
+  { ok: true; personas: PersonaConCodigo[]; error: string | null } | { ok: false; error: string }
+> {
+  const cliente = await clienteServidor();
+  const dueno = await duenoDelSello(cliente);
+  if (!dueno?.servicioId) return { ok: false, error: SIN_PERMISO };
+  const { data, error } = await cliente.schema("app").rpc("accesos_del_servicio");
+  if (error || !data) return { ok: false, error: mensajeDeError(error) };
+  const faltan = data.filter((p) => SIN_PIN.has(p.estado)).slice(0, 200);
+  if (!faltan.length) return { ok: true, personas: [], error: null };
+  const creados: {
+    orden: number;
+    personaId: string;
+    nombre: string;
+    codigo: string;
+    venceEn: string;
+  }[] = [];
+  let fallo: string | null = null;
+  for (const [i, p] of faltan.entries()) {
+    const c = await crearCodigo(cliente, p.personal_id, "alta");
+    if (!c.ok) {
+      fallo = c.error;
+      break;
+    }
+    creados.push({
+      orden: i + 1,
+      personaId: p.personal_id,
+      nombre: p.nombre,
+      codigo: c.codigo,
+      venceEn: c.venceEn,
+    });
+  }
+  const conTelefono = await enLotes(creados, ENVIOS_A_LA_VEZ, async (c) => ({
+    ...c,
+    telefono: await telefonoDe(cliente, c.personaId).catch(() => null),
+  }));
+  const enviados = await enviarLosNuevos(cliente, dueno, conTelefono, porTelegram !== false);
+  if (creados.length) refresh();
+  return {
+    ok: true,
+    personas: creados.map((c) => enviados.get(c.personaId)!).filter(Boolean),
+    error: fallo,
+  };
+}
+
 // ── (ii) y (iii) Un código para una persona ──────────────────────────────────
 
 /**
@@ -567,16 +700,20 @@ async function datosParaLosMensajes(cliente: ClienteSupabase): Promise<DatosMens
   const origen = origenPublico(await headers());
   const app = cliente.schema("app");
   // Jefatura: su gente de Piso. Moderador: su colegiada (42501 a quien no modera: lista vacía).
-  const [piso, dirPiso, colegiada, dirColegiada] = await Promise.all([
+  // Proveedores: solo la jefatura (42501 a los demás: lista vacía).
+  const [piso, dirPiso, colegiada, dirColegiada, proveedores] = await Promise.all([
     app.rpc("accesos_del_servicio"),
     app.rpc("direccion_del_hospital"),
     app.rpc("personas_de_la_colegiada"),
     app.rpc("hospital_de_la_colegiada"),
+    app.rpc("proveedores_del_servicio"),
   ]);
   const dp = dirPiso.data?.[0];
   const dc = dirColegiada.data?.[0];
   return (personaId) => {
-    const dePiso = piso.data?.find((p) => p.personal_id === personaId);
+    const dePiso =
+      piso.data?.find((p) => p.personal_id === personaId) ??
+      proveedores.data?.find((p) => p.personal_id === personaId && p.activo);
     if (dePiso)
       return dp?.codigo
         ? { nombre: dePiso.nombre, servicio: dp.servicio, direccion: `${origen}/h/${dp.codigo}` }

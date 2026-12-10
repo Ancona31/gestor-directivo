@@ -25,6 +25,11 @@ export interface Entrega {
   en: string;
   /** Los 10 números que se escribieron en el formulario, si se conocen. */
   telefono: string | null;
+  /**
+   * «···· 0177» cuando no se conocen los 10 números (al entregar códigos a quienes ya estaban en la
+   * lista, el servidor solo da el tapado).
+   */
+  telefonoTapado?: string | null;
 }
 
 /** Entregado: llegó por Telegram o quien lo agregó dice que ya lo compartió. */
@@ -37,7 +42,10 @@ export function estaEntregado(estado: EstadoEntrega): boolean {
  * 10:45»; en «Faltan por entregar», el motivo («Ese número no tiene Telegram», «Sin teléfono»…) o,
  * si no hubo intento, su teléfono («999 555 0101»).
  */
-export function detalleDeEntrega(e: Pick<Entrega, "estado" | "telefono">, hora: string): string {
+export function detalleDeEntrega(
+  e: Pick<Entrega, "estado" | "telefono" | "telefonoTapado">,
+  hora: string,
+): string {
   switch (e.estado) {
     case "entregado":
       return `Por Telegram ·\u00a0${hora}`;
@@ -53,7 +61,11 @@ export function detalleDeEntrega(e: Pick<Entrega, "estado" | "telefono">, hora: 
     case "sin_saldo":
     case "no_configurado":
     case "no_pedido":
-      return e.telefono ? formatoTelefono(e.telefono) : "Sin teléfono";
+      return e.telefono
+        ? formatoTelefono(e.telefono)
+        : e.telefonoTapado
+          ? e.telefonoTapado
+          : "Sin teléfono";
   }
 }
 
@@ -76,8 +88,15 @@ function personas(n: number): string {
   return `${n} ${n === 1 ? "persona" : "personas"}`;
 }
 
-/** Encabezado de «Enviados» (1A) y de «Cuando Telegram no responde» (1B). */
-export function resumenEntregas(lista: readonly Pick<Entrega, "estado">[]): ResumenEntregas {
+/**
+ * Encabezado de «Enviados» (1A) y de «Cuando Telegram no responde» (1B). Con `nuevos` (botón
+ * «Entregar códigos a los N que faltan»), el título cuenta códigos nuevos en lugar de personas
+ * agregadas.
+ */
+export function resumenEntregas(
+  lista: readonly Pick<Entrega, "estado">[],
+  opciones: { nuevos?: boolean } = {},
+): ResumenEntregas {
   const porTelegram = lista.filter((e) => e.estado === "entregado").length;
   const entregados = lista.filter((e) => estaEntregado(e.estado)).length;
   const faltan = lista.length - entregados;
@@ -87,7 +106,9 @@ export function resumenEntregas(lista: readonly Pick<Entrega, "estado">[]): Resu
     entregados === 0 &&
     lista.some((e) => e.estado === "fallo" || e.estado === "sin_saldo") &&
     !lista.some((e) => e.estado === "pendiente");
-  const titulo = `${personas(lista.length)} ${lista.length === 1 ? "agregada" : "agregadas"}`;
+  const titulo = opciones.nuevos
+    ? `${lista.length} ${lista.length === 1 ? "código nuevo" : "códigos nuevos"}`
+    : `${personas(lista.length)} ${lista.length === 1 ? "agregada" : "agregadas"}`;
   let detalle: string;
   if (fallaTodo) detalle = "No pudimos enviar los códigos por Telegram.";
   else if (entregados === 0) detalle = "Ningún código se ha entregado todavía.";

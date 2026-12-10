@@ -1982,6 +1982,11 @@ export type Database = {
 "nombre_normalizado":
 { Args: { "p_nombre": string }; Returns: string
                            },
+"nombres_de_proveedores_con_equipo":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "empresa_nombre": string,"nombre": string,"personal_id": string
+            }[]
+                           },
 "normalizar_agregado":
 { Args: { "t": string }; Returns: string
                            },

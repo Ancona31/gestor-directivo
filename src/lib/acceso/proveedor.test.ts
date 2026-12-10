@@ -9,6 +9,9 @@ import { esGrupoAcceso } from "./colegiada";
 import {
   comoEstadoProveedor,
   destinoDelProveedor,
+  empresaElegida,
+  empresasDe,
+  empresasParaSugerir,
   esReferencia,
   esRutaDelProveedor,
   esRutaProveedor,
@@ -100,5 +103,41 @@ describe("grupo y textos del proveedor", () => {
     expect(esReferencia("00000000-0000-0000-0000-000000000071")).toBe(true);
     expect(esReferencia("no-uuid")).toBe(false);
     expect(esReferencia(null)).toBe(false);
+  });
+});
+
+describe("empresas: sugerencias al escribir y la referencia de Quirófano", () => {
+  const REF = "00000000-0000-0000-0000-000000000071";
+  const empresas = empresasDe([
+    { empresa: "Osteosíntesis Demo, S.A.", referencia: null },
+    { empresa: "osteosintesis demo  S.A.", referencia: REF },
+    { empresa: "Placas y Clavos Ejemplo", referencia: null },
+  ]);
+
+  it("una por empresa, con la primera referencia que aparezca", () => {
+    expect(empresas).toEqual([
+      { nombre: "Osteosíntesis Demo, S.A.", referencia: REF },
+      { nombre: "Placas y Clavos Ejemplo", referencia: null },
+    ]);
+  });
+
+  it("sugiere desde la primera letra, sin acentos; nunca la ya escrita igual", () => {
+    expect(empresasParaSugerir(empresas, "oste").map((e) => e.nombre)).toEqual([
+      "Osteosíntesis Demo, S.A.",
+    ]);
+    expect(empresasParaSugerir(empresas, "clavos placas")).toHaveLength(1);
+    expect(empresasParaSugerir(empresas, "")).toEqual([]);
+    expect(empresasParaSugerir(empresas, "osteosíntesis demo s.a.")).toEqual([]);
+  });
+
+  it("al guardar: la existente conserva su nombre y su referencia; una nueva va sin referencia", () => {
+    expect(empresaElegida(empresas, "  OSTEOSINTESIS demo, s.a. ")).toEqual({
+      nombre: "Osteosíntesis Demo, S.A.",
+      referencia: REF,
+    });
+    expect(empresaElegida(empresas, "Implantes  Nuevos")).toEqual({
+      nombre: "Implantes Nuevos",
+      referencia: null,
+    });
   });
 });

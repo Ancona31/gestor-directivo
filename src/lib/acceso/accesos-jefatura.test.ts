@@ -170,6 +170,27 @@ describe("acciones del «⋯»", () => {
     );
   });
 
+  it("el proveedor: el mismo menú, más «Cambiar datos» después del teléfono (maqueta 9A)", () => {
+    const base = { codigo: null, grupo: "proveedor" as const };
+    expect(accionesDe({ ...base, estado: "activo", equipos: 1 })).toEqual([
+      "codigo_pin",
+      "telefono",
+      "cambiar_datos",
+      "cerrar_equipos",
+      "ver_equipos",
+    ]);
+    expect(accionesDe({ ...base, estado: "falta_pin", equipos: 0 })).toEqual([
+      "codigo_alta",
+      "telefono",
+      "cambiar_datos",
+    ]);
+    expect(accionesDe({ ...base, estado: "baja", equipos: 0 })).toEqual([]);
+    expect(etiquetaAccion("cambiar_datos", { telefonoTapado: null })).toBe("Cambiar datos");
+    expect(textoGrupo({ grupo: "proveedor", detalle: "Osteosíntesis Demo, S.A." })).toBe(
+      "Proveedor · Osteosíntesis Demo, S.A.",
+    );
+  });
+
   it("la colegiada solo se lista", () => {
     expect(accionesDe({ estado: "activo", codigo: null, equipos: 1, grupo: "colegiada" })).toEqual(
       [],

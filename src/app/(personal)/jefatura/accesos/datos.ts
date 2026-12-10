@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import type { EnvioDeCodigo, EstadoAcceso, PersonaAcceso } from "@/lib/acceso/accesos-jefatura";
+import { empresasDe, type EmpresaProveedora } from "@/lib/acceso/proveedor";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
 import { origenPublico } from "@/lib/servidor/origen";
@@ -9,7 +10,9 @@ import { jefeDeLaPeticion } from "../datos";
  * Lecturas de Jefatura › Accesos, con la sesión del jefe o del suplente: la base decide el servicio
  * y la unidad (app.accesos_del_servicio y app.resumen_accesos_del_servicio, 0807;
  * app.direccion_del_hospital, 0812). Las fotos van en UN lote (fotosDelServicio). La colegiada se
- * lista solo si quien mira la modera (app.personas_de_la_colegiada, 0810); si no, no aparece.
+ * lista solo si quien mira la modera (app.personas_de_la_colegiada, 0810); si no, no aparece. Los
+ * proveedores activos del servicio (app.proveedores_del_servicio, 0819–0820) van en su propia lista,
+ * con los mismos estados que el personal.
  */
 
 export interface DireccionHospital {
@@ -23,6 +26,10 @@ export interface LecturaAccesos {
   personas: PersonaAcceso[];
   /** Quien modera la colegiada la ve en el filtro «Colegiada» (solo lista). */
   colegiada: PersonaAcceso[] | null;
+  /** Proveedores activos del servicio (lista propia; no cuentan en «N de M»). */
+  proveedores: PersonaAcceso[];
+  /** Empresas que ya existen en el servicio (sugerencias de «Agregar proveedores»). */
+  empresas: EmpresaProveedora[];
   resumen: { total: number; conPin: number; enlacesHasta: string | null };
   direccion: DireccionHospital;
   /** Origen público de la app (para la dirección y el QR de la hoja). */
@@ -68,17 +75,17 @@ function falla(que: string, error: { message: string } | null): never {
 
 export async function leerAccesos(): Promise<LecturaAccesos> {
   const { cliente } = await jefeDeLaPeticion();
-  const [filas, resumen, direccion, residentes, personal, colegiada, cabeceras] = await Promise.all(
-    [
+  const [filas, resumen, direccion, residentes, personal, colegiada, proveedores, cabeceras] =
+    await Promise.all([
       cliente.schema("app").rpc("accesos_del_servicio"),
       cliente.schema("app").rpc("resumen_accesos_del_servicio"),
       cliente.schema("app").rpc("direccion_del_hospital"),
       cliente.from("residentes").select("personal_id, grado"),
       cliente.from("personal").select("id, version").eq("activo", true),
       cliente.schema("app").rpc("personas_de_la_colegiada"),
+      cliente.schema("app").rpc("proveedores_del_servicio"),
       headers(),
-    ],
-  );
+    ]);
   if (filas.error || !filas.data) falla("los accesos", filas.error);
   if (resumen.error) falla("el resumen de accesos", resumen.error);
   if (direccion.error) falla("la dirección del hospital", direccion.error);
@@ -123,6 +130,27 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
           envio: envio(c.envio_canal, c.envio_estado, c.envio_en),
         }));
 
+  // Proveedores: solo la jefatura los lee (si la base dice que no, la lista sale vacía).
+  const todosProveedores = proveedores.error ? [] : (proveedores.data ?? []);
+  const deProveedores = todosProveedores
+    .filter((p) => p.activo)
+    .map((p): PersonaAcceso => ({
+      id: p.personal_id,
+      nombre: p.nombre,
+      grupo: "proveedor",
+      detalle: p.empresa_nombre,
+      estado: estado(p.estado),
+      codigo: codigo(p.codigo_tipo, p.codigo_vence_en),
+      vencioEn: p.codigo_vencio_en ?? null,
+      fin: null,
+      ultimoIngreso: p.ultimo_ingreso,
+      equipos: p.equipos ?? 0,
+      faltaFoto: false,
+      version: null,
+      telefonoTapado: p.tiene_telefono ? (p.telefono_tapado ?? null) : null,
+      envio: envio(p.envio_canal, p.envio_estado, p.envio_en),
+    }));
+
   const r = resumen.data?.[0] as
     { total: number; con_pin: number; enlaces_hasta?: string | null } | undefined;
   const d = direccion.data?.[0];
@@ -134,6 +162,13 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
   return {
     personas,
     colegiada: deColegiada && deColegiada.length ? deColegiada : null,
+    proveedores: deProveedores,
+    empresas: empresasDe(
+      todosProveedores.map((p) => ({
+        empresa: p.empresa_nombre,
+        referencia: p.referencia ?? null,
+      })),
+    ),
     resumen: {
       total: r?.total ?? 0,
       conPin: r?.con_pin ?? 0,

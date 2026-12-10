@@ -32,11 +32,16 @@ import {
 } from "@/lib/acceso/accesos-jefatura";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { fechaCorta, iniciales } from "@/lib/dominio/plantilla";
+import { etiquetaProveedor } from "@/lib/acceso/proveedor";
 import { quitarFotoDePersona } from "@/lib/servidor/acciones-foto";
-import { anularCodigos, nuevosCodigosAlta } from "@/lib/servidor/codigos-jefatura";
+import { anularCodigos } from "@/lib/servidor/codigos-jefatura";
+import { entregarCodigosFaltantes } from "@/lib/servidor/envio-codigos";
+import { bajaProveedor } from "@/lib/servidor/proveedores";
+import { EntregarCodigos } from "../../_acceso/AgregarYEnviar";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../../_acceso/HojaCodigos";
 import { cambiarActivo, cambiarRotacion, cerrarDispositivosDe } from "../acciones";
 import { AgregarPersonas } from "./AgregarPersonas";
+import { AgregarProveedores } from "./AgregarProveedores";
 import { FichaAcceso, type PedidoFicha, type VistaFicha } from "./FichaAcceso";
 import type { LecturaAccesos } from "./datos";
 import { TONO_INSIGNIA } from "./tonos";
@@ -47,6 +52,7 @@ const GRUPO_TIRA = {
   medico_base: "Médico de base",
   residente: "Residente",
   colegiada: "Colegiada",
+  proveedor: "Proveedor",
 };
 
 /** Mensajes de la maqueta J tras cada acción del «⋯». */
@@ -61,8 +67,11 @@ const COLUMNAS =
 /**
  * Jefatura › Accesos (maqueta J; docs/especificacion/acceso.md §7): quién ya entra, a quién le
  * falta y qué hacer. Lista con estado por persona, filtro por grupo y búsqueda, el contador de la
- * transición, «Agregar personas» con su hoja de códigos y, en el «⋯» de cada renglón, las
- * acciones. Tocar el nombre abre su ficha (equipos, registro y el código de 10 minutos).
+ * transición (con «Entregar códigos a los N que faltan»), «Agregar personas» con su hoja de
+ * códigos y, en el «⋯» de cada renglón, las acciones. Tocar el nombre abre su ficha (equipos,
+ * registro y el código de 10 minutos). Debajo, los proveedores de material en su propia lista
+ * (maqueta acceso-telegram.html, 9A): no cuentan en «N de M» ni entran en los filtros del personal;
+ * mismo menú y misma ficha (más «Cambiar datos»), y su «Agregar proveedores».
  */
 export function Accesos({
   lectura,
@@ -77,7 +86,17 @@ export function Accesos({
 }) {
   const router = useRouter();
   const parametros = useSearchParams();
-  const { personas, colegiada, resumen, direccion, fotos, origen, telegram } = lectura;
+  const {
+    personas,
+    colegiada,
+    proveedores,
+    empresas,
+    resumen,
+    direccion,
+    fotos,
+    origen,
+    telegram,
+  } = lectura;
   const [filtro, setFiltro] = useState<Filtro>("");
   const [busqueda, setBusqueda] = useState("");
   const [ficha, setFicha] = useState<{ id: string; vista: VistaFicha } | null>(() => {
@@ -85,6 +104,8 @@ export function Accesos({
     return id ? { id, vista: "ficha" } : null;
   });
   const [agregar, setAgregar] = useState(false);
+  const [agregarProveedores, setAgregarProveedores] = useState(false);
+  const [entregar, setEntregar] = useState(false);
   const [pendientes, setPendientes] = useState<TiraCodigo[]>([]);
   const [hojaAbierta, setHojaAbierta] = useState(false);
   const [quitarFoto, setQuitarFoto] = useState<PersonaAcceso | null>(null);
@@ -113,7 +134,9 @@ export function Accesos({
     (p) =>
       p.estado === "falta_pin" || p.estado === "codigo_vencido" || p.estado === "codigo_anulado",
   );
-  const elegida = ficha ? (todas.find((p) => p.id === ficha.id) ?? null) : null;
+  const elegida = ficha
+    ? (todas.find((p) => p.id === ficha.id) ?? proveedores.find((p) => p.id === ficha.id) ?? null)
+    : null;
 
   // Códigos impresos pendientes: avisar antes de salir de la página (se perderían).
   useEffect(() => {
@@ -131,7 +154,15 @@ export function Accesos({
   function aLaHoja(p: PersonaAcceso, codigo: string, venceEn: string) {
     setPendientes((ts) => [
       ...ts.filter((t) => t.persona !== p.id),
-      { persona: p.id, nombre: p.nombre, grupo: GRUPO_TIRA[p.grupo], codigo, venceEn, fin: p.fin },
+      {
+        persona: p.id,
+        nombre: p.nombre,
+        grupo: GRUPO_TIRA[p.grupo],
+        codigo,
+        venceEn,
+        fin: p.fin,
+        ...(p.grupo === "proveedor" ? { linea: etiquetaProveedor(p.detalle) } : {}),
+      },
     ]);
   }
 
@@ -143,6 +174,8 @@ export function Accesos({
         return setFicha({ id: p.id, vista: "codigo" });
       case "telefono":
         return setFicha({ id: p.id, vista: "telefono" });
+      case "cambiar_datos":
+        return setFicha({ id: p.id, vista: "datos" });
       case "ver_equipos":
         return setFicha({ id: p.id, vista: "ficha" });
       case "cerrar_equipos":
@@ -231,10 +264,14 @@ export function Accesos({
               <Boton
                 variante="tintado"
                 tamano="compacto"
-                icono="imprimir"
+                icono="enviar"
                 onClick={() => setFaltantes(true)}
+                data-entregar-faltantes=""
+                className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
               >
-                {`Imprimir códigos para ${faltan.length === 1 ? "1 persona" : `los ${faltan.length}`}`}
+                {faltan.length === 1
+                  ? "Entregar código a la persona que falta"
+                  : `Entregar códigos a los ${faltan.length} que faltan`}
               </Boton>
             </div>
           ) : null}
@@ -261,6 +298,9 @@ export function Accesos({
         ) : null}
 
         <div className="flex flex-col gap-3 @container">
+          <h2 className="-mb-1.5 px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+            Personal
+          </h2>
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <ControlSegmentado
               etiqueta="Grupo"
@@ -294,16 +334,7 @@ export function Accesos({
           </div>
 
           <div className="esquina-continua @container overflow-visible rounded-grupo bg-superficie">
-            <div
-              aria-hidden="true"
-              className={`hidden min-h-9 items-center gap-x-3 rounded-t-grupo bg-superficie-hundida py-1.5 pr-1.5 pl-4 text-leyenda font-semibold text-texto-secundario @[680px]:grid ${COLUMNAS}`}
-            >
-              <span>Nombre</span>
-              <span>Grupo</span>
-              <span>Estado</span>
-              <span>Último ingreso</span>
-              <span />
-            </div>
+            <Encabezados segunda="Grupo" />
             {visibles.length === 0 ? (
               <div className="px-4 py-8">
                 <EstadoVacio
@@ -338,6 +369,57 @@ export function Accesos({
           </p>
         </div>
 
+        <section
+          aria-labelledby="titulo-proveedores"
+          className="flex flex-col gap-1.5 @container"
+          data-proveedores=""
+        >
+          <h2
+            id="titulo-proveedores"
+            className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase"
+          >
+            Proveedores
+          </h2>
+          <div className="esquina-continua @container overflow-visible rounded-grupo bg-superficie">
+            {proveedores.length ? (
+              <>
+                <Encabezados segunda="Empresa" />
+                <ul aria-label="Proveedores" className="divide-y divide-separador">
+                  {proveedores.map((p) => (
+                    <Renglon
+                      key={p.id}
+                      p={p}
+                      foto={null}
+                      anio={anio}
+                      ahora={ahora}
+                      opciones={opciones(p)}
+                      alAbrir={() => setFicha({ id: p.id, vista: "ficha" })}
+                    />
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="px-4 py-3 text-cuerpo text-texto-secundario">
+                Aún no hay proveedores con acceso.
+              </p>
+            )}
+          </div>
+          <p className="px-4 text-pie text-texto-secundario">
+            Solo ven su página de solicitudes de material. No ven Piso ni la colegiada.
+          </p>
+          <div className="pt-1.5 md:max-w-xs">
+            <Boton
+              ancho="completo"
+              variante="secundario"
+              icono="mas"
+              onClick={() => setAgregarProveedores(true)}
+              data-agregar-proveedores=""
+            >
+              Agregar proveedores
+            </Boton>
+          </div>
+        </section>
+
         {abajo}
       </div>
 
@@ -346,6 +428,7 @@ export function Accesos({
         foto={elegida ? (fotos[elegida.id] ?? null) : null}
         vistaInicial={ficha?.vista ?? "ficha"}
         telegram={telegram}
+        empresas={empresas}
         alImprimir={(p, codigo, venceEn) => {
           aLaHoja(p, codigo, venceEn);
           setHojaAbierta(true);
@@ -363,6 +446,45 @@ export function Accesos({
         alCerrar={() => setAgregar(false)}
         existentes={personas.map((p) => p.nombre)}
         telegram={telegram}
+        datosHoja={{
+          hospital: direccion.hospital,
+          servicio: direccion.servicio,
+          codigoHospital: direccion.codigo,
+          origen,
+        }}
+      />
+
+      <AgregarProveedores
+        abierta={agregarProveedores}
+        alCerrar={() => setAgregarProveedores(false)}
+        existentes={proveedores.map((p) => p.nombre)}
+        empresas={empresas}
+        telegram={telegram}
+        datosHoja={{
+          hospital: direccion.hospital,
+          servicio: direccion.servicio,
+          codigoHospital: direccion.codigo,
+          origen,
+        }}
+      />
+
+      <EntregarCodigos
+        abierta={entregar}
+        alCerrar={() => setEntregar(false)}
+        telegram={telegram}
+        cuantas={faltan.length}
+        entregar={(porTelegram) => entregarCodigosFaltantes(porTelegram)}
+        tiraDe={(c) => {
+          const p = personas.find((x) => x.id === c.personaId);
+          return {
+            persona: c.personaId,
+            nombre: c.nombre,
+            grupo: p ? GRUPO_TIRA[p.grupo] : "Personal",
+            codigo: c.codigo ?? "",
+            venceEn: c.venceEn ?? "",
+            fin: p?.fin ?? null,
+          };
+        }}
         datosHoja={{
           hospital: direccion.hospital,
           servicio: direccion.servicio,
@@ -390,30 +512,20 @@ export function Accesos({
       <Alerta
         abierto={faltantes}
         alCerrar={() => setFaltantes(false)}
-        icono="imprimir"
-        titulo={`¿Imprimir códigos para ${faltan.length === 1 ? "1 persona" : `los ${faltan.length}`}?`}
-        mensaje="A quien aún no crea su PIN se le da un código nuevo; el que tenía deja de servir."
+        icono="enviar"
+        titulo={faltan.length === 1 ? "¿Entregar un código nuevo?" : "¿Entregar códigos nuevos?"}
+        mensaje={
+          telegram
+            ? `Se mandará un código nuevo a ${faltan.length === 1 ? "1 persona" : `${faltan.length} personas`}; su código anterior deja de servir.`
+            : `Se hará un código nuevo para ${faltan.length === 1 ? "1 persona" : `${faltan.length} personas`}; su código anterior deja de servir. Telegram no está configurado: se lo compartes tú o imprimes su hoja.`
+        }
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setFaltantes(false) },
           {
-            etiqueta: "Imprimir",
+            etiqueta: "Entregar",
             alElegir: () => {
               setFaltantes(false);
-              const lista = faltan;
-              iniciar(async () => {
-                const r = await nuevosCodigosAlta(lista.map((p) => p.id));
-                for (const c of r.codigos) {
-                  const p = lista.find((x) => x.id === c.persona);
-                  if (p) aLaHoja(p, c.codigo, c.venceEn);
-                }
-                if (r.error) setError(r.error);
-                if (r.codigos.length) {
-                  setAviso(
-                    `Hoja lista con ${r.codigos.length} ${r.codigos.length === 1 ? "código nuevo" : "códigos nuevos"}.`,
-                  );
-                  setHojaAbierta(true);
-                }
-              });
+              setEntregar(true);
             },
           },
         ]}
@@ -447,8 +559,12 @@ export function Accesos({
       <Alerta
         abierto={baja !== null}
         alCerrar={() => setBaja(null)}
-        titulo={`¿Dar de baja a ${baja?.nombre ?? ""}?`}
-        mensaje="Deja de entrar desde este momento, en todos sus equipos. Lo que capturó se conserva."
+        titulo={`¿Dar de baja a ${baja?.grupo === "proveedor" ? nombreTres(baja.nombre) : (baja?.nombre ?? "")}?`}
+        mensaje={
+          baja?.grupo === "proveedor"
+            ? "Deja de entrar desde este momento, en todos sus equipos. Lo que confirmó se conserva."
+            : "Deja de entrar desde este momento, en todos sus equipos. Lo que capturó se conserva."
+        }
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setBaja(null) },
           {
@@ -459,6 +575,11 @@ export function Accesos({
               setBaja(null);
               if (!p) return;
               iniciar(async () => {
+                if (p.grupo === "proveedor") {
+                  const r = await bajaProveedor(p.id);
+                  if (!r.ok) return setError(r.error);
+                  return avisar("Dado de baja.");
+                }
                 if (p.version === null) return setError("Recarga la página y vuelve a intentarlo.");
                 const r = await cambiarActivo(p.id, p.version, false);
                 if (!r.ok) return setError(r.error);
@@ -531,6 +652,22 @@ export function Accesos({
   );
 }
 
+/** Encabezados de columna en pantalla ancha (la segunda: «Grupo» o «Empresa»). */
+function Encabezados({ segunda }: { segunda: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`hidden min-h-9 items-center gap-x-3 rounded-t-grupo bg-superficie-hundida py-1.5 pr-1.5 pl-4 text-leyenda font-semibold text-texto-secundario @[680px]:grid ${COLUMNAS}`}
+    >
+      <span>Nombre</span>
+      <span>{segunda}</span>
+      <span>Estado</span>
+      <span>Último ingreso</span>
+      <span />
+    </div>
+  );
+}
+
 function Renglon({
   p,
   foto,
@@ -546,7 +683,8 @@ function Renglon({
   opciones: OpcionMenu[] | null;
   alAbrir: () => void;
 }) {
-  const grupo = textoGrupo(p);
+  // El proveedor: su empresa bajo el nombre (maqueta 9A); los demás, su grupo.
+  const grupo = p.grupo === "proveedor" ? (p.detalle ?? etiquetaProveedor(null)) : textoGrupo(p);
   // En el teléfono no hay columna de último ingreso: cómo va la entrega de su código, debajo.
   const envio = p.ultimoIngreso ? null : textoEnvio(p, ahora);
   const insignias = insigniasDe(p, anio).map((i) => (
@@ -572,7 +710,7 @@ function Renglon({
           <small className="text-pie text-texto-secundario @[680px]:hidden">{grupo}</small>
         </span>
       </button>
-      <span className="hidden truncate text-subencabezado text-texto-secundario [grid-area:gru] @[680px]:block">
+      <span className="hidden min-w-0 text-subencabezado text-texto-secundario [overflow-wrap:break-word] [grid-area:gru] @[680px]:block">
         {grupo}
       </span>
       <span className="flex flex-col items-start gap-1 pl-[42px] [grid-area:est] @[680px]:pl-0">

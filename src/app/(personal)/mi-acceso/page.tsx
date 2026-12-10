@@ -69,6 +69,7 @@ async function Contenido() {
       huellaEnEsteEquipo={Boolean(estado?.tienePasskey)}
       equipos={equipos}
       maximoEquipos={maximo}
+      sinPiso={proveedor || (contexto !== null && contexto.servicio_id == null)}
       {...(proveedor
         ? { volver: { href: RUTA_PROVEEDOR, etiqueta: "Inicio" }, conTema: false }
         : {})}

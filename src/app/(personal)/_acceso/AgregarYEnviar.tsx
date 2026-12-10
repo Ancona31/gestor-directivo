@@ -45,16 +45,19 @@ import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "./HojaCodi
 import { AvisoFugaz, Encabezado, IconoGrande } from "./PiezasEnvio";
 
 /**
- * «Agregar personas» con envío de códigos (maqueta acceso-telegram.html, secciones 1A, 1B, 3 y 6A;
- * docs/especificacion/origen/acceso.md «Códigos por Telegram»). La misma pieza en Jefatura ›
- * Accesos y en la colegiada; cada una pone arriba sus campos (grupo y fecha de fin, o grupo y
- * servicio de origen) y su acción del servidor.
+ * «Agregar personas» con envío de códigos (maqueta acceso-telegram.html, secciones 1A, 1B, 3, 6A y
+ * 9B; docs/especificacion/origen/acceso.md «Códigos por Telegram»). La misma pieza en Jefatura ›
+ * Accesos (personal y proveedores) y en la colegiada; cada una pone arriba sus campos (grupo y fecha
+ * de fin; empresa; o grupo y servicio de origen) y su acción del servidor.
  *  1. Un renglón por persona, nombre y teléfono en casillas separadas (la objeción del jefe), con la
  *     revisión al escribir; «Pegar una lista de nombres» solo pega nombres.
  *  2. «Revisa antes de enviar»: nombre y teléfono en grande.
  *  3. «Enviando códigos…» y el resultado: «Entregados» y «Faltan por entregar», con «Compartir» por
  *     persona, «Imprimir hoja (N)» solo de los que faltan y, si Telegram falló, «Intentar de nuevo».
  * Sin Telegram configurado, el botón es «Agregar» y todo queda en «Faltan por entregar».
+ *
+ * El resultado (3) es la misma pieza que abre «Entregar códigos a los N que faltan»
+ * (EntregarCodigos, abajo): useEnvios + VistaResultado.
  *
  * Los códigos en claro solo viven aquí, en memoria, mientras la pantalla está abierta.
  */
@@ -75,6 +78,8 @@ interface Resultado {
   >;
   yaEstaban: number;
   porTelegram: boolean;
+  /** «Entregar códigos a los N que faltan»: el título cuenta códigos nuevos. */
+  nuevos: boolean;
 }
 
 /** Sondeo de los envíos sin confirmar: cada 4 s, como mucho 8 veces, solo con la pantalla a la vista. */
@@ -91,85 +96,18 @@ function hora(iso: string): string {
   return paredMerida(new Date(iso)).slice(11, 16);
 }
 
-export function AgregarYEnviar({
-  abierta,
-  alCerrar,
-  campos,
-  pieCampos,
-  camposAbajo = false,
-  describirGrupo,
-  existentes,
-  telegram,
-  enviar,
-  tiraDe,
-  datosHoja,
-}: {
-  abierta: boolean;
-  alCerrar: () => void;
-  /** Los campos de toda la lista (Grupo y «Termina el»; o Grupo y Servicio de origen). */
-  campos: ReactNode;
-  /** Nota bajo los campos. */
-  pieCampos?: ReactNode;
-  /** La colegiada pone sus campos después de las personas (maqueta 6A). */
-  camposAbajo?: boolean;
-  /** «5 residentes · terminan el 31 ene 2027», para la revisión. */
-  describirGrupo: (cuantas: number) => string;
-  /** Nombres de quien ya está (se marcan en la revisión y no se agregan). */
-  existentes: readonly string[];
-  telegram: boolean;
-  enviar: (personas: PersonaNueva[], porTelegram: boolean) => Promise<Respuesta>;
-  tiraDe: (p: PersonaConCodigo) => TiraCodigo;
-  datosHoja: DatosHoja;
-}) {
-  const [paso, setPaso] = useState<Paso>("agregar");
-  const [renglones, setRenglones] = useState<RenglonPersona[]>(() => [renglonNuevo()]);
-  const [erroresBase, setErroresBase] = useState<Record<string, string>>({});
-  const [pegado, setPegado] = useState("");
-  const [error, setError] = useState<string | null>(null);
+/**
+ * Lo que comparten «Agregar personas» y «Entregar códigos»: el resultado del envío, el sondeo de
+ * los pendientes, «Intentar de nuevo por Telegram», «Compartir» por persona y la hoja impresa de
+ * los que faltan.
+ */
+function useEnvios(visible: boolean) {
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [hoja, setHoja] = useState<TiraCodigo[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [reintentando, setReintentando] = useState(false);
-  const [enviandoPorTelegram, setEnviandoPorTelegram] = useState(true);
-  const {
-    paso: pasoCompartir,
-    compartir,
-    setPaso: setPasoCompartir,
-    cerrar: cerrarCompartir,
-  } = useCompartir();
-  const [recienAgregado, setRecienAgregado] = useState<string | null>(null);
-
-  const revision = useMemo(
-    () => revisarRenglones(renglones, erroresBase),
-    [renglones, erroresBase],
-  );
-  const yaEstan = useMemo(() => new Set(existentes.map(nombreNormalizado)), [existentes]);
-  const porRenglon = new Map(revision.renglones.map((r) => [r.id, r]));
-  const listos = renglones.filter((r) => porRenglon.get(r.id)?.estado !== "vacio");
-  const nuevas = listos.filter((r) => !yaEstan.has(nombreNormalizado(r.nombre)));
-  const conTelefono = nuevas.filter((r) => porRenglon.get(r.id)?.telefono).length;
-
-  function reiniciar() {
-    setPaso("agregar");
-    setRenglones([renglonNuevo()]);
-    setErroresBase({});
-    setPegado("");
-    setError(null);
-    setResultado(null);
-    setHoja(null);
-    setAviso(null);
-    cerrarCompartir();
-  }
-
-  function cerrar() {
-    // Con un resultado a la vista, «Listo» olvida los códigos; sin él, se conserva lo escrito.
-    if (paso === "resultado" || paso === "enviando") reiniciar();
-    else {
-      setPaso("agregar");
-      setError(null);
-    }
-    alCerrar();
-  }
+  const compartirApi = useCompartir();
 
   // Códigos a la vista: avisar antes de salir de la página (se perderían).
   useEffect(() => {
@@ -182,7 +120,7 @@ export function AgregarYEnviar({
   // Sondeo corto de los envíos «pendientes» mientras el resultado está abierto.
   const hayPendientes = resultado?.entregas.some((e) => e.estado === "pendiente") ?? false;
   useEffect(() => {
-    if (!abierta || paso !== "resultado" || !hayPendientes) return;
+    if (!visible || !hayPendientes) return;
     let veces = 0;
     let vivo = true;
     const t = window.setInterval(() => {
@@ -211,7 +149,262 @@ export function AgregarYEnviar({
       vivo = false;
       window.clearInterval(t);
     };
-  }, [abierta, paso, hayPendientes]);
+  }, [visible, hayPendientes]);
+
+  /**
+   * Pone el resultado de una tanda (las personas nuevas, con su código) y pide los mensajes para
+   * compartir antes del toque (el menú de compartir del teléfono solo se abre en el toque).
+   */
+  async function mostrar(
+    personas: PersonaConCodigo[],
+    datos: {
+      porTelegram: boolean;
+      yaEstaban: number;
+      nuevos?: boolean;
+      telefonoDe?: (p: PersonaConCodigo) => string | null;
+    },
+  ) {
+    const ahora = new Date().toISOString();
+    const entregas: Entrega[] = personas.map((p) => ({
+      personaId: p.personaId,
+      nombre: p.nombre,
+      estado: (p.envio ?? "no_pedido") as EstadoEntrega,
+      en: ahora,
+      telefono: datos.telefonoDe?.(p) ?? null,
+      telefonoTapado: p.telefonoTapado,
+    }));
+    setError(null);
+    setResultado({
+      entregas,
+      datos: new Map(personas.map((p) => [p.personaId, { persona: p, mensaje: null }])),
+      yaEstaban: datos.yaEstaban,
+      porTelegram: datos.porTelegram,
+      nuevos: datos.nuevos === true,
+    });
+    const conSello = personas.filter((p) => p.sello);
+    if (!conSello.length) return;
+    const mensajes = await mensajesParaCompartir(conSello.map((p) => p.sello!));
+    setResultado((res) => {
+      if (!res) return res;
+      const copia = new Map(res.datos);
+      conSello.forEach((p, i) => {
+        const d = copia.get(p.personaId);
+        if (d) copia.set(p.personaId, { ...d, mensaje: mensajes[i] ?? null });
+      });
+      return { ...res, datos: copia };
+    });
+  }
+
+  async function reintentar() {
+    if (!resultado) return;
+    const fallaron = resultado.entregas.filter((e) => e.estado === "fallo");
+    const sellos = fallaron
+      .map((e) => resultado.datos.get(e.personaId)?.persona.sello)
+      .filter((s): s is string => Boolean(s));
+    if (!sellos.length) return;
+    setReintentando(true);
+    setAviso("Enviando de nuevo…");
+    const r = await reintentarPorTelegram(sellos);
+    setReintentando(false);
+    const ahora = new Date().toISOString();
+    setResultado((res) =>
+      res
+        ? {
+            ...res,
+            entregas: res.entregas.map((e) => {
+              const n = r.find((x) => x.personaId === e.personaId);
+              return n ? { ...e, estado: n.estado as EstadoEntrega, en: ahora } : e;
+            }),
+          }
+        : res,
+    );
+  }
+
+  function compartirDe(e: Entrega) {
+    setError(null);
+    const d = resultado?.datos.get(e.personaId);
+    if (!d?.mensaje) return setError("Preparando el mensaje… vuelve a tocar en un momento.");
+    if (!d.mensaje.ok) return setError(d.mensaje.error);
+    void compartirApi.compartir(
+      { id: e.personaId, nombre: e.nombre, tipo: "alta" },
+      d.mensaje.mensaje,
+    );
+  }
+
+  function marcarEntregado(personaId: string) {
+    const ahora = new Date().toISOString();
+    setResultado((res) =>
+      res
+        ? {
+            ...res,
+            entregas: res.entregas.map((e) =>
+              e.personaId === personaId ? { ...e, estado: "compartido", en: ahora } : e,
+            ),
+          }
+        : res,
+    );
+  }
+
+  function imprimirFaltantes(tiraDe: (p: PersonaConCodigo) => TiraCodigo) {
+    if (!resultado) return;
+    setHoja(
+      resultado.entregas
+        .filter((e) => !estaEntregado(e.estado))
+        .map((e) => resultado.datos.get(e.personaId)?.persona)
+        .filter((p): p is PersonaConCodigo => Boolean(p?.codigo))
+        .map(tiraDe),
+    );
+  }
+
+  function limpiar() {
+    setResultado(null);
+    setHoja(null);
+    setAviso(null);
+    setError(null);
+    compartirApi.cerrar();
+  }
+
+  return {
+    resultado,
+    hoja,
+    setHoja,
+    aviso,
+    setAviso,
+    error,
+    setError,
+    reintentando,
+    compartir: compartirApi,
+    mostrar,
+    reintentar,
+    compartirDe,
+    marcarEntregado,
+    imprimirFaltantes,
+    limpiar,
+  };
+}
+
+type Envios = ReturnType<typeof useEnvios>;
+
+/** El resultado (o el paso de compartir de una persona), dentro de la hoja. */
+function VistaResultado({
+  envios,
+  tiraDe,
+  dondeYaEstan,
+  alListo,
+}: {
+  envios: Envios;
+  tiraDe: (p: PersonaConCodigo) => TiraCodigo;
+  dondeYaEstan: string;
+  alListo: () => void;
+}) {
+  const { resultado, compartir } = envios;
+  if (!resultado) return null;
+  if (compartir.paso)
+    return (
+      <VistaCompartir
+        paso={compartir.paso}
+        alCompartir={(p, m) => void compartir.compartir(p, m)}
+        alPaso={compartir.setPaso}
+        alAviso={envios.setAviso}
+        alTerminar={(marcado) => {
+          if (marcado && compartir.paso) envios.marcarEntregado(compartir.paso.persona.id);
+          compartir.cerrar();
+        }}
+      />
+    );
+  return (
+    <ResultadoEnvio
+      resultado={resultado}
+      error={envios.error}
+      reintentando={envios.reintentando}
+      dondeYaEstan={dondeYaEstan}
+      alCompartir={envios.compartirDe}
+      alReintentar={() => void envios.reintentar()}
+      alImprimir={() => envios.imprimirFaltantes(tiraDe)}
+      alListo={alListo}
+    />
+  );
+}
+
+export function AgregarYEnviar({
+  abierta,
+  alCerrar,
+  titulo: tituloAgregar = "Agregar personas",
+  campos,
+  pieCampos,
+  camposAbajo = false,
+  faltaEnCampos = null,
+  describirGrupo,
+  existentes,
+  textoYaEsta = "Ya está en la plantilla; no se agrega",
+  dondeYaEstan = "en la plantilla",
+  telegram,
+  enviar,
+  tiraDe,
+  datosHoja,
+}: {
+  abierta: boolean;
+  alCerrar: () => void;
+  /** «Agregar personas» o «Agregar proveedores». */
+  titulo?: string;
+  /** Los campos de toda la lista (Grupo y «Termina el»; Empresa; o Grupo y Servicio de origen). */
+  campos: ReactNode;
+  /** Nota bajo los campos. */
+  pieCampos?: ReactNode;
+  /** La colegiada pone sus campos después de las personas (maqueta 6A). */
+  camposAbajo?: boolean;
+  /** Lo que falta en los campos de toda la lista («Escribe la empresa.»): no deja avanzar. */
+  faltaEnCampos?: string | null;
+  /** «5 residentes · terminan el 31 ene 2027», para la revisión. */
+  describirGrupo: (cuantas: number) => string;
+  /** Nombres de quien ya está (se marcan en la revisión y no se agregan). */
+  existentes: readonly string[];
+  /** El aviso de la revisión para quien ya está. */
+  textoYaEsta?: string;
+  /** «1 ya estaba en la plantilla.» (o «en la lista de proveedores»). */
+  dondeYaEstan?: string;
+  telegram: boolean;
+  enviar: (personas: PersonaNueva[], porTelegram: boolean) => Promise<Respuesta>;
+  tiraDe: (p: PersonaConCodigo) => TiraCodigo;
+  datosHoja: DatosHoja;
+}) {
+  const [paso, setPaso] = useState<Paso>("agregar");
+  const [renglones, setRenglones] = useState<RenglonPersona[]>(() => [renglonNuevo()]);
+  const [erroresBase, setErroresBase] = useState<Record<string, string>>({});
+  const [pegado, setPegado] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [enviandoPorTelegram, setEnviandoPorTelegram] = useState(true);
+  const [recienAgregado, setRecienAgregado] = useState<string | null>(null);
+  const envios = useEnvios(abierta && paso === "resultado");
+
+  const revision = useMemo(
+    () => revisarRenglones(renglones, erroresBase),
+    [renglones, erroresBase],
+  );
+  const yaEstan = useMemo(() => new Set(existentes.map(nombreNormalizado)), [existentes]);
+  const porRenglon = new Map(revision.renglones.map((r) => [r.id, r]));
+  const listos = renglones.filter((r) => porRenglon.get(r.id)?.estado !== "vacio");
+  const nuevas = listos.filter((r) => !yaEstan.has(nombreNormalizado(r.nombre)));
+  const conTelefono = nuevas.filter((r) => porRenglon.get(r.id)?.telefono).length;
+
+  function reiniciar() {
+    setPaso("agregar");
+    setRenglones([renglonNuevo()]);
+    setErroresBase({});
+    setPegado("");
+    setError(null);
+    envios.limpiar();
+  }
+
+  function cerrar() {
+    // Con un resultado a la vista, «Listo» olvida los códigos; sin él, se conserva lo escrito.
+    if (paso === "resultado" || paso === "enviando") reiniciar();
+    else {
+      setPaso("agregar");
+      setError(null);
+    }
+    alCerrar();
+  }
 
   function cambiar(id: string, cambio: Partial<RenglonPersona>) {
     setRenglones((rs) => rs.map((r) => (r.id === id ? { ...r, ...cambio } : r)));
@@ -270,111 +463,38 @@ export function AgregarYEnviar({
       setPaso("previa");
       return;
     }
-    const ahora = new Date().toISOString();
     const nuevasPersonas = r.personas.filter((p) => !p.yaEstaba);
-    const entregas: Entrega[] = nuevasPersonas.map((p) => ({
-      personaId: p.personaId,
-      nombre: p.nombre,
-      estado: (p.envio ?? "no_pedido") as EstadoEntrega,
-      en: ahora,
-      telefono: porRenglon.get(enviados[p.orden - 1]?.id ?? "")?.telefono ?? null,
-    }));
-    const datos: Resultado["datos"] = new Map(
-      nuevasPersonas.map((p) => [p.personaId, { persona: p, mensaje: null }]),
-    );
-    setResultado({
-      entregas,
-      datos,
+    setPaso("resultado");
+    await envios.mostrar(nuevasPersonas, {
+      porTelegram,
       // Los que la revisión ya marcó (no se mandaron) y los que la base encontró.
       yaEstaban: listos.length - enviados.length + r.personas.length - nuevasPersonas.length,
-      porTelegram,
+      telefonoDe: (p) => porRenglon.get(enviados[p.orden - 1]?.id ?? "")?.telefono ?? null,
     });
-    setPaso("resultado");
-    // Los mensajes para compartir, antes del toque.
-    const conSello = nuevasPersonas.filter((p) => p.sello);
-    if (conSello.length) {
-      const mensajes = await mensajesParaCompartir(conSello.map((p) => p.sello!));
-      setResultado((res) => {
-        if (!res) return res;
-        const copia = new Map(res.datos);
-        conSello.forEach((p, i) => {
-          const d = copia.get(p.personaId);
-          if (d) copia.set(p.personaId, { ...d, mensaje: mensajes[i] ?? null });
-        });
-        return { ...res, datos: copia };
-      });
-    }
   }
 
-  async function reintentar() {
-    if (!resultado) return;
-    const fallaron = resultado.entregas.filter((e) => e.estado === "fallo");
-    const sellos = fallaron
-      .map((e) => resultado.datos.get(e.personaId)?.persona.sello)
-      .filter((s): s is string => Boolean(s));
-    if (!sellos.length) return;
-    setReintentando(true);
-    setAviso("Enviando de nuevo…");
-    const r = await reintentarPorTelegram(sellos);
-    setReintentando(false);
-    const ahora = new Date().toISOString();
-    setResultado((res) =>
-      res
-        ? {
-            ...res,
-            entregas: res.entregas.map((e) => {
-              const n = r.find((x) => x.personaId === e.personaId);
-              return n ? { ...e, estado: n.estado as EstadoEntrega, en: ahora } : e;
-            }),
-          }
-        : res,
-    );
-  }
-
-  function compartirDe(e: Entrega) {
-    setError(null);
-    const d = resultado?.datos.get(e.personaId);
-    if (!d?.mensaje) return setError("Preparando el mensaje… vuelve a tocar en un momento.");
-    if (!d.mensaje.ok) return setError(d.mensaje.error);
-    void compartir({ id: e.personaId, nombre: e.nombre, tipo: "alta" }, d.mensaje.mensaje);
-  }
-
-  function marcarEntregado(personaId: string) {
-    const ahora = new Date().toISOString();
-    setResultado((res) =>
-      res
-        ? {
-            ...res,
-            entregas: res.entregas.map((e) =>
-              e.personaId === personaId ? { ...e, estado: "compartido", en: ahora } : e,
-            ),
-          }
-        : res,
-    );
-  }
-
-  const faltan = resultado?.entregas.filter((e) => !estaEntregado(e.estado)) ?? [];
+  const listoCampos = !faltaEnCampos;
   const titulo =
     paso === "pegar"
       ? "Pegar una lista"
       : paso === "previa"
         ? "Revisa antes de enviar"
         : paso === "agregar"
-          ? "Agregar personas"
+          ? tituloAgregar
           : "Códigos";
 
   const pie =
     paso === "agregar" ? (
       <div className="flex w-full flex-col gap-2">
-        {revision.resumen ? (
+        {revision.resumen || (faltaEnCampos && revision.personas > 0) ? (
           <p role="alert" className="text-center text-pie font-semibold text-rojo-texto">
-            {revision.resumen}
+            {revision.resumen ?? faltaEnCampos}
           </p>
         ) : null}
         <Boton
           ancho="completo"
           tamano="grande"
-          disabled={!revision.listo}
+          disabled={!revision.listo || !listoCampos}
           onClick={() => {
             setError(null);
             setPaso("previa");
@@ -435,7 +555,7 @@ export function AgregarYEnviar({
           ) : undefined
         }
         accionDerecha={
-          paso === "resultado" && !pasoCompartir ? (
+          paso === "resultado" && !envios.compartir.paso ? (
             <Boton variante="plano" onClick={cerrar}>
               Listo
             </Boton>
@@ -513,9 +633,7 @@ export function AgregarYEnviar({
                         {nombreLimpio(r.nombre)}
                       </span>
                       {ya ? (
-                        <span className="text-pie text-naranja-texto">
-                          Ya está en la plantilla; no se agrega
-                        </span>
+                        <span className="text-pie text-naranja-texto">{textoYaEsta}</span>
                       ) : tel ? (
                         <span className="font-redondeada text-titulo-3 tracking-[0.02em] text-texto tabular-nums">
                           {telefonoConLada(tel)}
@@ -570,47 +688,140 @@ export function AgregarYEnviar({
           </div>
         ) : null}
 
-        {paso === "resultado" && resultado ? (
-          pasoCompartir ? (
-            <VistaCompartir
-              paso={pasoCompartir}
-              alCompartir={(p, m) => void compartir(p, m)}
-              alPaso={setPasoCompartir}
-              alAviso={setAviso}
-              alTerminar={(marcado) => {
-                if (marcado) marcarEntregado(pasoCompartir.persona.id);
-                cerrarCompartir();
-              }}
-            />
-          ) : (
-            <ResultadoEnvio
-              resultado={resultado}
-              error={error}
-              reintentando={reintentando}
-              alCompartir={compartirDe}
-              alReintentar={() => void reintentar()}
-              alImprimir={() =>
-                setHoja(
-                  faltan
-                    .map((e) => resultado.datos.get(e.personaId)?.persona)
-                    .filter((p): p is PersonaConCodigo => Boolean(p?.codigo))
-                    .map(tiraDe),
-                )
-              }
-              alListo={cerrar}
-            />
-          )
+        {paso === "resultado" ? (
+          <VistaResultado
+            envios={envios}
+            tiraDe={tiraDe}
+            dondeYaEstan={dondeYaEstan}
+            alListo={cerrar}
+          />
         ) : null}
 
-        {aviso ? <AvisoFugaz texto={aviso} alTerminar={() => setAviso(null)} /> : null}
+        {envios.aviso ? (
+          <AvisoFugaz texto={envios.aviso} alTerminar={() => envios.setAviso(null)} />
+        ) : null}
       </Hoja>
 
       <ImprimirHojaCodigos
-        abierta={hoja !== null && hoja.length > 0}
-        tiras={hoja ?? []}
+        abierta={envios.hoja !== null && envios.hoja.length > 0}
+        tiras={envios.hoja ?? []}
         datos={datosHoja}
-        alCerrar={() => setHoja(null)}
-        alTerminar={() => setHoja(null)}
+        alCerrar={() => envios.setHoja(null)}
+        alTerminar={() => envios.setHoja(null)}
+      />
+    </>
+  );
+}
+
+/**
+ * «Entregar códigos a los N que faltan» (contador de Jefatura › Accesos): tras la confirmación, la
+ * misma hoja de «Enviando códigos…» y del resultado («Entregados» / «Faltan por entregar», compartir
+ * por persona, «Imprimir hoja (N)» de respaldo). `entregar` corre al abrirse, una vez.
+ */
+export function EntregarCodigos({
+  abierta,
+  alCerrar,
+  telegram,
+  cuantas,
+  entregar,
+  tiraDe,
+  datosHoja,
+}: {
+  abierta: boolean;
+  alCerrar: () => void;
+  telegram: boolean;
+  /** Cuántas personas se espera (para «Enviando códigos…»). */
+  cuantas: number;
+  entregar: (
+    porTelegram: boolean,
+  ) => Promise<
+    { ok: true; personas: PersonaConCodigo[]; error: string | null } | { ok: false; error: string }
+  >;
+  tiraDe: (p: PersonaConCodigo) => TiraCodigo;
+  datosHoja: DatosHoja;
+}) {
+  const [paso, setPaso] = useState<"enviando" | "resultado" | "error">("enviando");
+  const [fallo, setFallo] = useState<string | null>(null);
+  const envios = useEnvios(abierta && paso === "resultado");
+  const corrida = useRef(false);
+  const { mostrar, setError } = envios;
+
+  useEffect(() => {
+    if (!abierta || corrida.current) return;
+    corrida.current = true;
+    void entregar(telegram).then(async (r) => {
+      if (!r.ok) {
+        setFallo(r.error);
+        setPaso("error");
+        return;
+      }
+      setPaso("resultado");
+      await mostrar(r.personas, { porTelegram: telegram, yaEstaban: 0, nuevos: true });
+      if (r.error) setError(r.error);
+    });
+    // Solo al abrirse: `entregar` y `mostrar` cambian en cada pintada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierta]);
+
+  function cerrar() {
+    if (paso === "enviando") return;
+    corrida.current = false;
+    setPaso("enviando");
+    setFallo(null);
+    envios.limpiar();
+    alCerrar();
+  }
+
+  return (
+    <>
+      <Hoja
+        abierto={abierta}
+        alCerrar={cerrar}
+        titulo="Códigos"
+        tamano="mediano"
+        cerrarConGesto={false}
+        accionDerecha={
+          paso !== "enviando" && !envios.compartir.paso ? (
+            <Boton variante="plano" onClick={cerrar}>
+              Listo
+            </Boton>
+          ) : undefined
+        }
+      >
+        {paso === "enviando" ? (
+          <div className="flex flex-col items-center gap-3 py-16 text-center" data-paso-enviando="">
+            <Encabezado
+              arriba={<IconoGrande icono="enviar" tono="azul" />}
+              titulo={telegram ? "Enviando códigos…" : "Preparando códigos…"}
+            >
+              {cuantas === 1 ? "1 persona." : `${cuantas} personas.`} No cierres esta pantalla.
+            </Encabezado>
+          </div>
+        ) : null}
+        {paso === "error" ? (
+          <div className="flex flex-col gap-4 pb-4">
+            <Aviso tono="error" anunciar="urgente">
+              {fallo}
+            </Aviso>
+            <Boton ancho="completo" tamano="grande" onClick={cerrar}>
+              Listo
+            </Boton>
+          </div>
+        ) : null}
+        {paso === "resultado" ? (
+          <VistaResultado envios={envios} tiraDe={tiraDe} dondeYaEstan="" alListo={cerrar} />
+        ) : null}
+        {envios.aviso ? (
+          <AvisoFugaz texto={envios.aviso} alTerminar={() => envios.setAviso(null)} />
+        ) : null}
+      </Hoja>
+
+      <ImprimirHojaCodigos
+        abierta={envios.hoja !== null && envios.hoja.length > 0}
+        tiras={envios.hoja ?? []}
+        datos={datosHoja}
+        alCerrar={() => envios.setHoja(null)}
+        alTerminar={() => envios.setHoja(null)}
       />
     </>
   );
@@ -757,6 +968,7 @@ function ResultadoEnvio({
   resultado,
   error,
   reintentando,
+  dondeYaEstan,
   alCompartir,
   alReintentar,
   alImprimir,
@@ -765,12 +977,13 @@ function ResultadoEnvio({
   resultado: Resultado;
   error: string | null;
   reintentando: boolean;
+  dondeYaEstan: string;
   alCompartir: (e: Entrega) => void;
   alReintentar: () => void;
   alImprimir: () => void;
   alListo: () => void;
 }) {
-  const r = resumenEntregas(resultado.entregas);
+  const r = resumenEntregas(resultado.entregas, { nuevos: resultado.nuevos });
   const entregados = resultado.entregas.filter((e) => estaEntregado(e.estado));
   const faltan = resultado.entregas.filter((e) => !estaEntregado(e.estado));
   const imprimibles = faltan.filter((e) => resultado.datos.get(e.personaId)?.persona.codigo);
@@ -787,7 +1000,7 @@ function ResultadoEnvio({
       >
         {r.detalle}
         {resultado.yaEstaban
-          ? ` ${resultado.yaEstaban === 1 ? "1 ya estaba" : `${resultado.yaEstaban} ya estaban`} en la plantilla.`
+          ? ` ${resultado.yaEstaban === 1 ? "1 ya estaba" : `${resultado.yaEstaban} ya estaban`} ${dondeYaEstan}.`
           : ""}
       </Encabezado>
       {r.reintentar ? (

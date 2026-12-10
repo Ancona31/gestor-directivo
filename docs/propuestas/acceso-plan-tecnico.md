@@ -553,3 +553,46 @@ Gateway acepta de 4 a 8 números. Sin migración: la base solo guarda la huella 
 cambia) y no revisa el largo. Lo que protege a un código corto sigue igual: atado a la persona
 (nombre primero), anulado al quinto fallo, un solo uso, vencimiento (7 días y 10 minutos) y los
 frenos por equipo, unidad e IP. Lo dicho arriba sobre «8 números» queda sustituido por esto.
+
+### 9.5 Proveedores en Jefatura, «Entregar códigos» y acceso estandarizado (tanda `acceso-proveedores-pantallas`, 10 dic)
+
+Origen: `docs/especificacion/origen/acceso.md`, «Grupo «Proveedores»», «PIN de 6 definitivo y acceso
+estandarizado» y las decisiones del 10 dic («1A, y apruebo la sección 9»); maqueta
+`acceso-telegram.html`, sección 9. Migración **0820** (siguiente libre: 0821). Reporte:
+`docs/estado/reportes/acceso-telegram-proveedores.md`.
+
+**0820.** `app.nombres_de_proveedores_con_equipo() → table (personal_id uuid, nombre text,
+empresa_nombre text)` [authenticated]: para Jefatura › Dispositivos, el nombre y la empresa de los
+proveedores del servicio de la sesión con una sesión abierta (la RLS de `personal` no los deja ver);
+solo jefe o suplente (`app.exigir_jefatura_de_proveedores`, 42501 a los demás). Y
+`app.proveedores_del_servicio()` (misma firma) agrega el estado `codigo_anulado`, como el personal
+desde 0817. Prueba `supabase/tests/820_acceso_proveedores_pantallas.sql` (dos unidades: la vecina no
+ve nada; tampoco otro servicio de la misma unidad).
+
+**Pantallas.** En Jefatura › Accesos los proveedores son `PersonaAcceso` de grupo `proveedor`
+(detalle = empresa) y usan el MISMO renglón, menú (`accionesDe`, más `cambiar_datos`) y ficha
+(`FichaAcceso`, más la vista `datos`: `CambiarDatosProveedor.tsx`) que el personal. «Agregar
+proveedores» (`AgregarProveedores.tsx`) es `_acceso/AgregarYEnviar.tsx` con el campo
+`CampoEmpresa.tsx` (sugerencias con `empresasParaSugerir`; al guardar, `empresaElegida` conserva el
+nombre y la referencia de Quirófano de una empresa existente; una empresa nueva va sin referencia).
+`AgregarYEnviar` gana `titulo`, `faltaEnCampos`, `textoYaEsta` y `dondeYaEstan`, y su resultado se
+separó en `useEnvios` + `VistaResultado`, que también usa `EntregarCodigos` (mismo archivo).
+
+**Servidor** (`src/lib/servidor/envio-codigos.ts`). `agregarProveedoresYEnviar(personas, empresa,
+referencia, porTelegram)`: como `agregarPersonasYEnviar` (alta con `fn_alta_proveedores_en_bloque` vía
+`agregarProveedores`, envío por Telegram, bitácora y sello); exige sesión de jefatura. 
+`entregarCodigosFaltantes(porTelegram)`: el servidor lee `app.accesos_del_servicio()` y a cada
+persona del personal en `falta_pin`, `codigo_vencido` o `codigo_anulado` (hasta 200) le crea un código
+de alta nuevo y, si tiene teléfono y Telegram está configurado, se lo manda; devuelve lo mismo que el
+alta (código en claro una vez, sello, estado del envío). Se retiró `nuevosCodigosAlta` («Imprimir
+códigos para los N»). Los mensajes para compartir también encuentran a los proveedores.
+
+**Estandarización revisada** (médico de base, residente, colegiada y proveedor): misma `/h` →
+`/entrada` (nombre primero, PIN de 6 en casillas, código de `LARGO_CODIGO` = 4), misma
+`/bienvenida`, mismo `/desbloquear` y `/mi-acceso`. Corregido: «Mi acceso» decía a la colegiada y
+al proveedor que su PIN sirve «en la computadora del piso» (ahora los mismos textos que la
+bienvenida); los proveedores tenían otros tonos de estado (`ESTADOS_PROVEEDOR`) y les faltaba «Código
+anulado»; las iniciales no quitaban «Lic.», «Ing.», «Enf.». Diferencias que quedan (aprobadas): cuenta
+con contraseña de jefe, suplente y moderador; foto (residentes sí, colegiada y proveedores no); PIN
+anterior de 4 de la transición. Sin cambiar (no es entrada de esos grupos, se reporta): el PIN de 4 de
+la cuenta del jefe (0597).
