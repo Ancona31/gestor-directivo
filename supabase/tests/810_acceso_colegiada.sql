@@ -3,7 +3,8 @@
 -- vecina, anfitrión sembrado por operador).
 -- 1. Una sesión de la colegiada (y el moderador sin jefatura) lee CERO filas de cada tabla de
 --    public (bucle sobre el catálogo; su propia fila de sesión es la única) y ninguna función de
---    authenticated, llamada por ella, cambia una sola fila de public.
+--    authenticated, llamada por ella, cambia una sola fila de public. 1b: ni ella ni el moderador
+--    sin jefatura suben, quitan ni ven fotos de perfil (0809, solo de Piso).
 -- 2. La colegiada de la unidad vecina no entra por A, no ve ni toca nada de A; el moderador de B no
 --    toca a la colegiada de A.
 -- 3. Moderador: alta en bloque (validaciones, idempotencia por referencia, huella del servidor),
@@ -789,6 +790,101 @@ begin
     jsonb_build_array(pg_temp.elemento('r9', 'Nadie Nuevo', 'colegiada_medico', null, 'HHHHHHHH')))) = '42501';
   assert (select grupo from app.fn_estado_cuenta()) = 'medico_base';
 end $$;
+
+-- ── 1b. La foto de perfil es solo de Piso (0809) ───────────────────────────────────────────────
+-- Ana Uno (residente de A) tiene su foto; a Marta (colegiada de A) se le siembra una fila «vigente»
+-- a mano, para ver que ni así sale. La colegiada de A (d2), la de B (d3), la moderadora sin
+-- jefatura (Mónica, f6) y el médico de base con cuenta sin jefatura (Carlos, f5): nada en ninguna
+-- función de foto, y ninguna fila cambia. La jefa de A no quita la «foto» de la colegiada.
+reset role;
+create or replace function pg_temp.subir(ruta text) returns void
+language sql security definer set search_path = pg_catalog, public as $$
+  insert into storage.objects (bucket_id, name, metadata)
+  values ('perfiles', ruta, jsonb_build_object('size', 1000, 'mimetype', 'image/webp'))
+$$;
+grant execute on function pg_temp.subir(text) to public;
+create temp table fotos (n text primary key, id uuid, ruta text) on commit drop;
+grant all on fotos to public;
+set local role authenticated;
+select pg_temp.como(pg_temp.u('d1'));
+insert into fotos select 'ana', x.id, x.ruta from app.fn_reservar_foto() x;
+reset role;
+select pg_temp.subir((select ruta from fotos where n = 'ana'));
+set local role authenticated;
+select pg_temp.como(pg_temp.u('d1'));
+select app.fn_confirmar_foto((select id from fotos where n = 'ana'));
+reset role;
+insert into fotos
+  select 'marta', x, app.ruta_foto_perfil(pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.persona('Marta Colegiada', pg_temp.u('b1')), x)
+    from gen_random_uuid() x;
+insert into public.fotos_perfil (id, unidad_id, servicio_id, personal_id, ruta, bytes, creado_por_sesion, confirmada_en)
+  select f.id, pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.persona('Marta Colegiada', pg_temp.u('b1')), f.ruta, 1000,
+         pg_temp.u('d2'), now()
+    from fotos f where f.n = 'marta';
+select pg_temp.subir((select ruta from fotos where n = 'marta'));
+create temp table foto_antes_fotos on commit drop as select * from pg_temp.foto_public();
+grant all on foto_antes_fotos to public;
+set local role authenticated;
+do $$
+declare
+  ana uuid := pg_temp.u('c1');
+  marta uuid := pg_temp.persona('Marta Colegiada', pg_temp.u('b1'));
+  u uuid;
+begin
+  foreach u in array array[pg_temp.u('d2'), pg_temp.u('d3'), pg_temp.u('f6'), pg_temp.u('f5')] loop
+    if u in (pg_temp.u('f6'), pg_temp.u('f5')) then
+      perform pg_temp.cuenta(u, pg_temp.u('9' || right(u::text, 1)));
+      assert not app.es_jefe(), u::text;
+    else
+      perform pg_temp.como(u);
+      assert app.ambito() = 'colegiada', u::text;
+    end if;
+    assert pg_temp.error_de('select * from app.fn_reservar_foto()') = '42501', u::text;
+    assert pg_temp.error_de(format('select app.fn_confirmar_foto(%L)', (select id from fotos where n = 'marta'))) = '42501';
+    assert pg_temp.error_de(format('select app.fn_confirmar_foto(%L)', (select id from fotos where n = 'ana'))) = '42501';
+    assert pg_temp.error_de('select app.fn_quitar_mi_foto()') = '42501';
+    assert pg_temp.error_de(format('select app.fn_quitar_foto(%L)', ana)) = '42501';
+    assert pg_temp.error_de(format('select app.fn_quitar_foto(%L)', marta)) = '42501';
+    assert not exists (select from app.mi_foto()), 'sin «Mi foto»: ' || u::text;
+    assert pg_temp.error_de(format('select * from app.fotos_de(array[%L, %L]::uuid[])', ana, marta)) = '42501';
+    assert not app.puede_leer_foto((select ruta from fotos where n = 'ana'));
+    assert not app.puede_leer_foto((select ruta from fotos where n = 'marta'));
+    assert not exists (select from storage.objects where bucket_id = 'perfiles'), 'no ve objetos: ' || u::text;
+    assert not exists (select from public.fotos_perfil), 'no ve filas: ' || u::text;
+  end loop;
+end $$;
+-- La jefa de A ve la de Ana, nunca la de la colegiada, y no la quita (no es de Piso).
+select pg_temp.cuenta(pg_temp.u('f1'), pg_temp.u('91'));
+do $$
+declare
+  ana uuid := pg_temp.u('c1');
+  marta uuid := pg_temp.persona('Marta Colegiada', pg_temp.u('b1'));
+begin
+  assert (select array_agg(personal_id) from app.fotos_de(array[ana, marta])) = array[ana];
+  assert app.puede_leer_foto((select ruta from fotos where n = 'ana'));
+  assert not app.puede_leer_foto((select ruta from fotos where n = 'marta'));
+  assert (select array_agg(name) from storage.objects where bucket_id = 'perfiles')
+       = array[(select ruta from fotos where n = 'ana')];
+  assert pg_temp.error_de(format('select app.fn_quitar_foto(%L)', marta)) = 'P0002';
+end $$;
+-- El jefe de B (vecino) tampoco ve ninguna de A ni las quita.
+select pg_temp.cuenta(pg_temp.u('f2'), pg_temp.u('92'));
+do $$
+begin
+  assert not exists (select from storage.objects where bucket_id = 'perfiles');
+  assert not exists (select from app.fotos_de(array[pg_temp.u('c1'), pg_temp.persona('Marta Colegiada', pg_temp.u('b1'))]));
+  assert pg_temp.error_de(format('select app.fn_quitar_foto(%L)', pg_temp.u('c1'))) = 'P0002';
+end $$;
+reset role;
+do $$
+declare
+  v_cambios text;
+begin
+  select string_agg(a.tabla, ', ') into v_cambios
+    from foto_antes_fotos a join pg_temp.foto_public() d using (tabla) where a.foto is distinct from d.foto;
+  assert v_cambios is null, 'Las funciones de foto cambiaron filas de: ' || v_cambios;
+end $$;
+set local role authenticated;
 
 -- ── 2. La vecina (B) no toca a la colegiada de A ───────────────────────────────────────────────
 select pg_temp.cuenta(pg_temp.u('f2'), pg_temp.u('92'));
