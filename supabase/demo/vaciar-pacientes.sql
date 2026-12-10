@@ -197,6 +197,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.boletos_acceso', 'conservar', 'boletos de un solo uso de la entrada (0803)'),
   ('privado.manejadores_webauthn', 'conservar', 'userHandle de passkeys por persona (0804)'),
   ('privado.codigos_acceso', 'conservar', 'códigos de alta y de PIN (huellas, 0805)'),
+  -- 0808 · Acceso: transición desde los enlaces personales.
+  ('privado.transicion_acceso', 'conservar', 'fecha en que se apagan los enlaces personales de cada servicio (0808)'),
   -- 0809: foto de perfil.
   ('public.fotos_perfil', 'conservar', 'fotos de perfil del personal (0809)'),
   -- 0810 · Acceso: colegiada y moderador.
