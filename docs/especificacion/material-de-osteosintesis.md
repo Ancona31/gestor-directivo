@@ -244,7 +244,44 @@ siguiente conservan su nombre. El nombre oficial completo se guarda y se imprime
 - **Lo consumido es fino** (Administrativo): pieza por pieza con su medida y cuántas. La app ofrece
   primero lo pedido; de un juego completo se escogen la clave, la medida y la cantidad usadas.
 
-## 17. Pendiente de confirmar con Ángel
+## 17. Correcciones del 10-dic tras la segunda maqueta (mandan sobre lo anterior)
+
+**La plantilla no manda sobre el médico (cambia §16).** La plantilla solo dice qué piezas y juegos
+lleva. «¿Cuántas vas a ocupar?» y el complemento («5, 6 y 7 orificios») llegan **vacíos** y los
+llena quien hace el pedido, con sugerencias de llenado. En la configuración, una plantilla es una
+lista de piezas y juegos que se prenden o apagan, sin cantidades ni medidas.
+
+**Proveedor → contrato → sistemas (cambia §1, §4 y §7).**
+
+- Todo se captura desde **Proveedores**: agregar proveedor (nombre, contacto) → dentro, «Agregar
+  contrato» (número, año, vigencia; partida como dato opcional) → dentro del contrato, qué trae:
+  subiendo su Excel o agregando sistemas a mano.
+- Cada proveedor tiene su contrato; los sistemas que trae salen de ese contrato.
+- **Un sistema solo puede estar con un proveedor a la vez.** Si se intenta asignar uno que ya tiene
+  otro en el mismo periodo, la app lo impide y pregunta a quién se le queda.
+- Al año siguiente: otro contrato en el mismo proveedor, o un proveedor nuevo con el suyo.
+
+**Cotejo obligatorio al subir el contrato.**
+
+- Cada renglón del Excel se empata con el catálogo nacional **por clave y por descripción**. La
+  comparación de descripciones es por código (palabras y medidas en común), sin inteligencia
+  artificial.
+- Resultado por renglón: «Cuadra» (misma clave, misma pieza) · «La clave existe pero la descripción
+  es de otra pieza» · «La clave no está en el catálogo» · «Precio fuera de lo esperado» (muy
+  distinto al año anterior o al de piezas del mismo tipo).
+- Toda discrepancia **detiene ese renglón** hasta que jefatura decide: «Homologar con el catálogo»
+  (vale la descripción del catálogo nacional para esa clave), «Es otra clave» (se corrige a la
+  clave que sí corresponde a esa descripción, con sugerencias), «Excepción» (se acepta tal cual,
+  con nota y quedando registrado quién y cuándo) o «Dejar fuera». Nada se aplica solo.
+- Ya homologado, el contrato pone precio y proveedor a las claves, y las plantillas (que están
+  hechas con claves del catálogo nacional) quedan ligadas solas: cada plantilla muestra qué piezas
+  suyas están contratadas este año y cuáles no.
+- Queda guardado un registro de discrepancias por contrato, como respaldo de jefatura.
+- En el consumo (Administrativo) las piezas se eligen del catálogo, no se escriben: clave y
+  descripción siempre van juntas, para que no se cobre una clave con otra descripción.
+
+## 18. Pendiente de confirmar con Ángel
+
 
 
 

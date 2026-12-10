@@ -81,6 +81,29 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   registrado quién. [Descartado] solo médico de base.
 - [Ángel] Autorizó hacer la maqueta del área de configuración.
 
+## Partida opcional, sistema exclusivo y cotejo contra el catálogo (10 de diciembre)
+
+- [Aceptada] La partida queda como **dato opcional** del contrato; lo que manda es proveedor →
+  contrato → sistemas. La entrada suelta «Contrato del año» desaparece: el contrato vive dentro de
+  su proveedor.
+- [Ángel] **Un sistema, un solo proveedor:** «El mismo sistema no se puede traer entre proveedores;
+  no puede haber dos contratos con el mismo sistema porque sería una incongruencia, además sería
+  una pérdida de dinero.»
+- [Ángel] **Cotejo al subir el contrato:** «cuando se sube el contrato con el proveedor, el sistema
+  debe cotejar el contrato junto con nuestra base de datos de claves. Así las puede parear para
+  asignarlas ya con las claves que trae el proveedor en su contrato nuevo a una probable plantilla.
+  Las plantillas están en base a las claves del catálogo nacional. Cuando uno sube el contrato, lo
+  que tiene que hacer el sistema es cotejar las claves junto con las descripciones para ver que
+  sea el mismo material, y entonces homologar el contrato ya con los precios.»
+- [Ángel] **Discrepancias: decide el humano.** «Si hay una incongruencia entre alguna clave y algún
+  material o alguna descripción, la aplicación tiene que notificar esa discrepancia para que la
+  persona, el humano, diga qué se va a hacer: si se homologa con la misma clave o si hace una
+  excepción.»
+- [Ángel] **Por qué importa:** «Imagínate que el proveedor mañoso meta una clave que vale 5,000
+  pesos y que la descripción sea una placa que vale 30 pesos. Por cirugía estaría chingando un
+  chingo de dinero solamente por un error de dedo en una clave o por mañosos, porque ya me ha
+  pasado: cobran una clave con otra descripción y así cobran más.»
+
 ## Crítica a la segunda maqueta (10 de diciembre)
 
 - [Ángel] «Está bien cómo se ve todo.»
