@@ -67,7 +67,9 @@ export async function colisiones(page: Page): Promise<string[]> {
       return Boolean(barra && !barra.contains(padre));
     };
     // Una casilla de una línea con más texto del que cabe: lo escrito se corta.
-    for (const c of raiz.querySelectorAll<HTMLInputElement>("input[type='text'], input:not([type])")) {
+    for (const c of raiz.querySelectorAll<HTMLInputElement>(
+      "input[type='text'], input:not([type])",
+    )) {
       if (fuera(c) || !visible(c)) continue;
       if (c.value && c.scrollWidth > c.clientWidth + 1)
         fallas.push(`casilla recortada: «${c.value.slice(0, 50)}»`);

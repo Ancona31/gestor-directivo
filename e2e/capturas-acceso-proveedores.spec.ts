@@ -93,7 +93,11 @@ function sembrarProveedores(servicioId: string) {
                (select j.id from public.personal j where j.servicio_id = c.servicio_id and j.tipo = 'jefe'),
                now() - interval '4 minutes'
           from privado.codigos_acceso c where c.personal_id = '${rita}'`);
-  const saul = sembrarProveedor(servicioId, "Lic. Saúl Implantes Prueba", "Placas y Clavos Ejemplo");
+  const saul = sembrarProveedor(
+    servicioId,
+    "Lic. Saúl Implantes Prueba",
+    "Placas y Clavos Ejemplo",
+  );
   crearCodigo(saul, "alta");
   const larga = sembrarProveedor(servicioId, LARGO, EMPRESA_LARGA);
   crearCodigo(larga, "alta");
@@ -153,7 +157,9 @@ for (const v of VARIANTES) {
     await foto(page, `${pre}-03-menu`);
     await page.getByRole("menuitem", { name: "Cambiar datos" }).click();
     const fichaPablo = page.getByRole("dialog", { name: "Lic. Pablo Representante Demo" });
-    await expect(fichaPablo.getByText("Verá las solicitudes de material de esa empresa.")).toBeVisible();
+    await expect(
+      fichaPablo.getByText("Verá las solicitudes de material de esa empresa."),
+    ).toBeVisible();
     await foto(page, `${pre}-04-cambiar-datos`);
     await fichaPablo.getByLabel("Empresa").fill("dist");
     await expect(fichaPablo.getByRole("option")).toHaveCount(1);
@@ -182,7 +188,10 @@ for (const v of VARIANTES) {
     const alta = page.getByRole("dialog", { name: "Agregar proveedores" });
     await llenarPersonas(alta, [
       { nombre: "Lic. Tomás Surtido Ejemplo", telefono: "9995550171" },
-      { nombre: "Lic. María José de la Rosa Fernández de Córdoba Villaseñor", telefono: "99955501" },
+      {
+        nombre: "Lic. María José de la Rosa Fernández de Córdoba Villaseñor",
+        telefono: "99955501",
+      },
       { nombre: "Ing. Lucía Pedido Demo" },
     ]);
     await alta.getByLabel("Empresa").fill("oste");
