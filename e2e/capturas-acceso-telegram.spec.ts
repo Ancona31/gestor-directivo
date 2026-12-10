@@ -326,7 +326,7 @@ for (const [i, v] of VARIANTES.entries()) {
     await foto(page, `${pre}-20-compartir-copiar`);
     await resultado.getByRole("button", { name: "Listo", exact: true }).last().click();
     await resultado.getByRole("button", { name: "Sí, ya lo envié" }).click();
-    await expect(resultado.getByText(/^Lo compartiste tú · /)).toBeVisible();
+    await expect(resultado.getByText(/^Lo compartiste tú ·\s/)).toBeVisible();
     await foto(page, `${pre}-21-enviados-con-compartido`);
     await resultado.getByRole("button", { name: "Listo" }).last().click();
 
@@ -359,7 +359,7 @@ for (const [i, v] of VARIANTES.entries()) {
     await previa.getByRole("button", { name: "Agregar y enviar códigos" }).click();
     await expect(resultado.getByRole("heading", { name: "2 personas agregadas" })).toBeVisible();
     await resultado.getByRole("button", { name: "Listo" }).last().click();
-    await expect(page.getByText(/^Entregado por Telegram · /)).toBeVisible();
+    await expect(page.getByText(/^Entregado por Telegram ·\s/)).toBeVisible();
     await foto(page, `${pre}-26-colegiada-lista`, true);
     await contexto.close();
   });

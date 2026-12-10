@@ -40,9 +40,9 @@ export function estaEntregado(estado: EstadoEntrega): boolean {
 export function detalleDeEntrega(e: Pick<Entrega, "estado" | "telefono">, hora: string): string {
   switch (e.estado) {
     case "entregado":
-      return `Por Telegram · ${hora}`;
+      return `Por Telegram ·\u00a0${hora}`;
     case "compartido":
-      return `Lo compartiste tú · ${hora}`;
+      return `Lo compartiste tú ·\u00a0${hora}`;
     case "pendiente":
       return "Por Telegram · esperando que llegue";
     case "sin_telegram":

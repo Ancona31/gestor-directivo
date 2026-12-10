@@ -170,7 +170,7 @@ test("agregar con teléfonos: revisión al escribir, envío con resultados mixto
   const entregados = resultado.getByRole("region", { name: "Entregados" });
   const faltan = resultado.getByRole("region", { name: "Faltan por entregar" });
   await expect(entregados.getByText(p.ana)).toBeVisible();
-  await expect(entregados.getByText(/^Por Telegram · \d{2}:\d{2}$/).first()).toBeVisible();
+  await expect(entregados.getByText(/^Por Telegram ·\s\d{2}:\d{2}$/).first()).toBeVisible();
   await expect(faltan.locator("li", { hasText: p.beto })).toContainText(
     "Ese número no tiene Telegram",
   );
@@ -201,7 +201,7 @@ test("agregar con teléfonos: revisión al escribir, envío con resultados mixto
   expect(mensaje).toMatch(/3\. Tu código: \d{4} \d{4}/);
   await resultado.getByRole("button", { name: "Sí, ya lo envié" }).click();
   await expect(entregados.locator("li", { hasText: p.eva })).toContainText(
-    /Lo compartiste tú · \d{2}:\d{2}/,
+    /Lo compartiste tú ·\s\d{2}:\d{2}/,
   );
   await expect(resultado.getByRole("button", { name: "Imprimir hoja (1)" })).toBeVisible();
 
@@ -220,9 +220,9 @@ test("agregar con teléfonos: revisión al escribir, envío con resultados mixto
   await resultado.getByRole("button", { name: "Listo" }).last().click();
   const enLista = (n: string, texto: string | RegExp) =>
     page.locator("li[data-persona]", { hasText: n }).getByText(texto).filter({ visible: true });
-  await expect(enLista(p.ana, /^Entregado por Telegram · /)).toBeVisible();
+  await expect(enLista(p.ana, /^Entregado por Telegram ·\s/)).toBeVisible();
   await expect(enLista(p.beto, "Falta entregar su código")).toBeVisible();
-  await expect(enLista(p.eva, /^Lo compartiste tú · /)).toBeVisible();
+  await expect(enLista(p.eva, /^Lo compartiste tú ·\s/)).toBeVisible();
 });
 
 test("en computadora: copiar el mensaje; «Mandar otro código de alta» y «Mejor lo comparto yo»", async ({
@@ -406,7 +406,7 @@ test("colegiada: el moderador agrega con teléfonos y envía igual que la jefatu
   await resultado.getByRole("button", { name: "Listo" }).last().click();
 
   const renglonDe = (n: string) => page.getByRole("listitem").filter({ hasText: n });
-  await expect(renglonDe(vic).getByText(/^Entregado por Telegram · /)).toBeVisible();
+  await expect(renglonDe(vic).getByText(/^Entregado por Telegram ·\s/)).toBeVisible();
   await expect(renglonDe(zoe).getByText("Falta entregar su código")).toBeVisible();
   await expect(renglonDe(vic).getByText("Asistente · Colegiada · Anestesiología")).toBeVisible();
   // El «⋯» del moderador: mandar otro código de alta y su teléfono, tapado.

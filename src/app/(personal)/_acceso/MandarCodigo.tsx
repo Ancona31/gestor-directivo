@@ -18,6 +18,7 @@ import {
 import { opcionesVerificacionCuenta, verificarCuenta } from "@/lib/servidor/passkeys";
 import { useCompartir, VistaCompartir } from "./Compartir";
 import {
+  AvisoFugaz,
   CajaCodigo,
   CuentaRegresiva,
   Encabezado,
@@ -76,6 +77,8 @@ export function MandarCodigo({
     { ok: true; mensaje: string } | { ok: false; error: string } | null
   >(null);
   const [error, setError] = useState<string | null>(null);
+  /** Aviso dentro de la hoja (mientras sigue abierta). */
+  const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
   const { paso, compartir, setPaso, cerrar: cerrarPaso } = useCompartir();
   const corto = nombreParaTitulo(persona.nombre);
@@ -140,18 +143,26 @@ export function MandarCodigo({
     </Aviso>
   ) : null;
 
+  const avisoFugaz = aviso ? <AvisoFugaz texto={aviso} alTerminar={() => setAviso(null)} /> : null;
+
   if (paso)
     return (
-      <VistaCompartir
-        paso={paso}
-        alCompartir={(p, m) => void compartir(p, m)}
-        alPaso={setPaso}
-        alAviso={alAviso}
-        alTerminar={(marcado) => {
-          cerrarPaso();
-          if (marcado) alCerrar();
-        }}
-      />
+      <>
+        <VistaCompartir
+          paso={paso}
+          alCompartir={(p, m) => void compartir(p, m)}
+          alPaso={setPaso}
+          alAviso={setAviso}
+          alTerminar={(marcado) => {
+            cerrarPaso();
+            if (!marcado) return;
+            // La hoja se cierra: el aviso va a la pantalla.
+            alAviso("Marcado como entregado por ti.");
+            alCerrar();
+          }}
+        />
+        {avisoFugaz}
+      </>
     );
 
   if (vista === "confirmar") {
@@ -328,6 +339,7 @@ export function MandarCodigo({
           Anular este código
         </Boton>
       </div>
+      {avisoFugaz}
     </div>
   );
 }

@@ -265,7 +265,7 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   // Cambiar datos: grupo y servicio de origen, sin código nuevo.
   await accion(jefe.page, vic, "Cambiar datos");
   await jefe.page.getByRole("button", { name: "Asistente" }).click();
-  await jefe.page.getByLabel("Servicio de origen").fill("Urología E2E");
+  await jefe.page.getByLabel("Servicio de origen", { exact: true }).fill("Urología E2E");
   await jefe.page.getByRole("button", { name: "Guardar" }).click();
   await expect(
     renglon(jefe.page, vic).getByText(/Asistente · Colegiada · Urología E2E/),

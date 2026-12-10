@@ -56,7 +56,7 @@ describe("«Enviados» (maqueta 1A y 1B)", () => {
 
   it("el renglón de cada persona", () => {
     expect(detalleDeEntrega({ estado: "entregado", telefono: "9995550101" }, "10:42")).toBe(
-      "Por Telegram · 10:42",
+      "Por Telegram ·\u00a010:42",
     );
     expect(detalleDeEntrega({ estado: "sin_telegram", telefono: "9995550103" }, "10:42")).toBe(
       "Ese número no tiene Telegram",
@@ -68,7 +68,7 @@ describe("«Enviados» (maqueta 1A y 1B)", () => {
       "999 555 0101",
     );
     expect(detalleDeEntrega({ estado: "compartido", telefono: null }, "10:45")).toBe(
-      "Lo compartiste tú · 10:45",
+      "Lo compartiste tú ·\u00a010:45",
     );
   });
 

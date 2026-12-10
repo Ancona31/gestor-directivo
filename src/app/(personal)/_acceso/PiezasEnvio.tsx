@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clases, Icono, type NombreIcono } from "@/componentes/ui";
 
 /**
@@ -120,6 +120,30 @@ export function CuentaRegresiva({ hasta }: { hasta: string }) {
       ) : (
         "Este código ya venció."
       )}
+    </p>
+  );
+}
+
+/**
+ * Un aviso corto («Mensaje copiado») DENTRO de la hoja, que se va solo: la notificación de la
+ * página queda detrás de una hoja abierta.
+ */
+export function AvisoFugaz({ texto, alTerminar }: { texto: string; alTerminar: () => void }) {
+  // El reloj empieza con cada texto nuevo; otro render (el sondeo) no lo reinicia.
+  const terminar = useRef(alTerminar);
+  useLayoutEffect(() => {
+    terminar.current = alTerminar;
+  });
+  useEffect(() => {
+    const t = window.setTimeout(() => terminar.current(), 2600);
+    return () => window.clearTimeout(t);
+  }, [texto]);
+  return (
+    <p
+      role="status"
+      className="pointer-events-none sticky bottom-3 mx-auto w-fit max-w-full rounded-full bg-texto px-4 py-2 text-center text-subencabezado font-semibold text-fondo shadow-lg"
+    >
+      {texto}
     </p>
   );
 }

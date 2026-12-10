@@ -96,7 +96,7 @@ describe("a quién se le abre", () => {
 
 describe("con la sesión (sin ids libres)", () => {
   let administra = true;
-  const rpc = vi.fn(async (_persona: string) => administra);
+  const rpc = vi.fn<(personaId: string) => Promise<boolean>>(async () => administra);
   const cliente = {} as unknown as ClienteSupabase;
 
   beforeEach(() => {

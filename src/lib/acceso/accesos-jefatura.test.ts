@@ -73,7 +73,7 @@ describe("último ingreso", () => {
         },
         AHORA,
       ),
-    ).toBe("Entregado por Telegram · 10:42");
+    ).toBe("Entregado por Telegram ·\u00a010:42");
     expect(
       textoUltimoIngreso(
         {
@@ -82,7 +82,7 @@ describe("último ingreso", () => {
         },
         AHORA,
       ),
-    ).toBe("Enviado por Telegram · 9 dic");
+    ).toBe("Enviado por Telegram ·\u00a09 dic");
     expect(
       textoUltimoIngreso(
         {
@@ -100,7 +100,7 @@ describe("último ingreso", () => {
         },
         AHORA,
       ),
-    ).toBe("Lo compartiste tú · 10:45");
+    ).toBe("Lo compartiste tú ·\u00a010:45");
     expect(
       textoUltimoIngreso(
         { ultimoIngreso: null, estado: "falta_pin", codigo: null, vencioEn: null, envio: null },

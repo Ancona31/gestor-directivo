@@ -101,7 +101,7 @@ function Contenido({
   const [vista, setVista] = useState<VistaFicha>(vistaInicial);
   const [error, setError] = useState<string | null>(null);
   const [telefono, setTelefono] = useState<string | null>(null);
-  const [tapado, setTapado] = useState(p.telefonoTapado);
+  const tapado = p.telefonoTapado;
   const [datos, setDatos] = useState<{
     equipos: EquipoDePersona[];
     registro: EventoDePersona[];
@@ -159,11 +159,8 @@ function Contenido({
         foto={foto}
         alCancelar={volver}
         alAviso={alAviso}
-        alGuardado={(nuevo) => {
-          setTapado(nuevo);
-          setTelefono(null);
-          volver();
-        }}
+        // Guardado, la ficha se cierra (el aviso va a la pantalla, como en la maqueta 5A).
+        alGuardado={alCerrar}
       />
     );
   }

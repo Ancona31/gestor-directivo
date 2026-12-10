@@ -42,7 +42,7 @@ import {
 } from "@/lib/servidor/envio-codigos";
 import { useCompartir, VistaCompartir } from "./Compartir";
 import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "./HojaCodigos";
-import { Encabezado, IconoGrande } from "./PiezasEnvio";
+import { AvisoFugaz, Encabezado, IconoGrande } from "./PiezasEnvio";
 
 /**
  * «Agregar personas» con envío de códigos (maqueta acceso-telegram.html, secciones 1A, 1B, 3 y 6A;
@@ -157,6 +157,7 @@ export function AgregarYEnviar({
     setError(null);
     setResultado(null);
     setHoja(null);
+    setAviso(null);
     cerrarCompartir();
   }
 
@@ -612,22 +613,6 @@ export function AgregarYEnviar({
         alTerminar={() => setHoja(null)}
       />
     </>
-  );
-}
-
-/** Un aviso corto («Mensaje copiado») dentro de la hoja, que se va solo. */
-function AvisoFugaz({ texto, alTerminar }: { texto: string; alTerminar: () => void }) {
-  useEffect(() => {
-    const t = window.setTimeout(alTerminar, 2600);
-    return () => window.clearTimeout(t);
-  }, [texto, alTerminar]);
-  return (
-    <p
-      role="status"
-      className="pointer-events-none sticky bottom-3 mx-auto w-fit max-w-full rounded-full bg-texto px-4 py-2 text-center text-subencabezado font-semibold text-fondo shadow-lg"
-    >
-      {texto}
-    </p>
   );
 }
 

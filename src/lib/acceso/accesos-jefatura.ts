@@ -146,10 +146,11 @@ export function textoEnvio(p: Pick<PersonaAcceso, "codigo" | "envio">, ahora: Da
   if (!e) return "Falta entregar su código";
   const cuando = horaODia(e.en, ahora);
   if (e.canal === "telegram" && e.estado === "entregado")
-    return `Entregado por Telegram · ${cuando}`;
-  if (e.canal === "telegram" && e.estado === "pendiente") return `Enviado por Telegram · ${cuando}`;
-  if (e.canal === "compartido") return `Lo compartiste tú · ${cuando}`;
-  if (e.canal === "hoja") return `Hoja entregada · ${cuando}`;
+    return `Entregado por Telegram ·\u00a0${cuando}`;
+  if (e.canal === "telegram" && e.estado === "pendiente")
+    return `Enviado por Telegram ·\u00a0${cuando}`;
+  if (e.canal === "compartido") return `Lo compartiste tú ·\u00a0${cuando}`;
+  if (e.canal === "hoja") return `Hoja entregada ·\u00a0${cuando}`;
   return "Falta entregar su código";
 }
 
