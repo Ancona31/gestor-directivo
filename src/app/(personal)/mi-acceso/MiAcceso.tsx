@@ -36,9 +36,6 @@ import { CasillasPin } from "../_acceso/CasillasPin";
 import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { PasoFoto } from "../_acceso/PasoFoto";
 
-/** Máximo de equipos recordados por persona (especificación §2.5). */
-const MAXIMO_EQUIPOS = 2;
-
 /**
  * Vistas de «Mi acceso» (maqueta H1): la lista de ajustes y, empujadas encima como en Ajustes, «Cambiar
  * foto» (con su encuadre), «Cambiar mi PIN» (huella o cara; sin ella, el PIN actual) y «PIN nuevo».
@@ -62,6 +59,8 @@ export interface PropsMiAcceso {
   /** Este equipo tiene su huella o cara (para confirmar el cambio de PIN). */
   huellaEnEsteEquipo: boolean;
   equipos: MiEquipo[];
+  /** Equipos recordados que admite su servicio (`dispositivos_por_persona`; 2 de fábrica). */
+  maximoEquipos: number;
 }
 
 export function MiAcceso({
@@ -72,6 +71,7 @@ export function MiAcceso({
   tienePin6,
   huellaEnEsteEquipo,
   equipos,
+  maximoEquipos,
 }: PropsMiAcceso) {
   const router = useRouter();
   const [vista, setVista] = useState<Vista>({ v: "base" });
@@ -326,8 +326,8 @@ export function MiAcceso({
           </Lista>
 
           <Lista
-            titulo={`Mis equipos · ${recordados} de ${MAXIMO_EQUIPOS}`}
-            pie="Puedes tener hasta 2 equipos recordados. Si ves uno que no reconoces, ciérralo."
+            titulo={`Mis equipos · ${recordados} de ${maximoEquipos}`}
+            pie={`Puedes tener hasta ${maximoEquipos} ${maximoEquipos === 1 ? "equipo recordado" : "equipos recordados"}. Si ves uno que no reconoces, ciérralo.`}
           >
             {equipos.map((d) => (
               <FilaLista
@@ -360,7 +360,9 @@ export function MiAcceso({
                     const r = await recordarEsteEquipo();
                     if (!r.ok) return setError(r.error);
                     if (!r.recordado)
-                      return setError("Ya tienes 2 equipos. Cierra uno para recordar este.");
+                      return setError(
+                        `Ya tienes ${maximoEquipos} ${maximoEquipos === 1 ? "equipo" : "equipos"}. Cierra uno para recordar este.`,
+                      );
                     setError(null);
                     setHecho("Este equipo queda recordado.");
                     router.refresh();

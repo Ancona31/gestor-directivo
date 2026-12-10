@@ -107,7 +107,7 @@ test("agregar personas: vista previa, hoja de códigos y la persona entra con su
   const tira = hoja.locator("[data-tira]", { hasText: nueva });
   await expect(tira.locator("[data-codigo-hoja]")).toHaveText(CODIGO_HOJA);
   const codigo = ((await tira.locator("[data-codigo-hoja]").textContent()) ?? "").trim();
-  await expect(tira.getByRole("img", { name: "QR para entrar con este código" })).toBeVisible();
+  await expect(tira.getByRole("img", { name: /^QR del código de / })).toBeVisible();
   await expect(tira.getByText(`/h/${hospital}`)).toBeVisible();
   await expect(
     tira.getByText(/^Válido hasta el \d{1,2} [a-z]{3} · sirve una sola vez$/),

@@ -40,7 +40,7 @@ describe("hoja imprimible de códigos (maqueta K)", () => {
       "Recorta por la línea punteada y entrega cada tira en persona. No las dejes en el escritorio.",
     );
     // Un QR de verdad por tira (trazo del código, no un dibujo).
-    expect(html.match(/aria-label="QR para entrar con este código"/g)).toHaveLength(2);
+    expect(html.match(/aria-label="QR del código de [^"]+"/g)).toHaveLength(2);
     expect(html).toMatch(/<path d="M\d+ \d+h\d+v1h-\d+z/);
   });
 
@@ -48,7 +48,7 @@ describe("hoja imprimible de códigos (maqueta K)", () => {
     const html = renderToStaticMarkup(
       <HojaCodigos tiras={TIRAS.slice(0, 1)} datos={{ ...DATOS, codigoHospital: null }} />,
     );
-    expect(html).not.toContain("QR para entrar");
+    expect(html).not.toContain("QR del código");
     expect(html).not.toContain("/h/");
     expect(html).toContain("7KQM-4DXP");
   });

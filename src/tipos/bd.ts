@@ -16,7 +16,7 @@ export type Database = {
                            },
 "accesos_del_servicio":
 { Args: Record<PropertyKey, never>; Returns: {
-              "codigo_tipo": string,"codigo_vence_en": string,"equipos": number,"estado": string,"falta_foto": boolean,"fin_acceso": string,"grupo": string,"nombre": string,"personal_id": string,"tiene_pin": boolean,"ultimo_ingreso": string
+              "codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"equipos": number,"estado": string,"falta_foto": boolean,"fin_acceso": string,"grupo": string,"nombre": string,"personal_id": string,"tiene_pin": boolean,"ultimo_ingreso": string
             }[]
                            },
 "adjunto_json":
@@ -1864,7 +1864,7 @@ export type Database = {
                            },
 "mis_equipos":
 { Args: Record<PropertyKey, never>; Returns: {
-              "creado_dia": string,"creado_en": string,"es_este": boolean,"hoy": string,"huella": boolean,"navegador": string,"recordado": boolean,"sesion_id": string,"ultimo_uso": string,"uso_dia": string
+              "creado_dia": string,"creado_en": string,"es_este": boolean,"hoy": string,"huella": boolean,"maximo": number,"navegador": string,"recordado": boolean,"sesion_id": string,"ultimo_uso": string,"uso_dia": string
             }[]
                            },
 "moderador":
@@ -2128,7 +2128,7 @@ export type Database = {
                            },
 "personas_de_la_colegiada":
 { Args: Record<PropertyKey, never>; Returns: {
-              "activo": boolean,"codigo_tipo": string,"codigo_vence_en": string,"equipos": number,"estado": string,"grupo": string,"nombre": string,"personal_id": string,"referencia": string,"servicio_origen_nombre": string,"tiene_pin": boolean,"ultimo_ingreso": string
+              "activo": boolean,"codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"equipos": number,"estado": string,"grupo": string,"nombre": string,"personal_id": string,"referencia": string,"servicio_origen_nombre": string,"tiene_pin": boolean,"ultimo_ingreso": string
             }[]
                            },
 "pin_cuenta_comprobar":
