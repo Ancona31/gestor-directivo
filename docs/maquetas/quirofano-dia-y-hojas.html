@@ -303,22 +303,33 @@ button.set:active{background:var(--press)}
 :root[data-theme="dark"] #tip{background:#3a3a3c}
 [data-tip]{cursor:help}
 button[data-tip]{cursor:pointer}
-/* Barras de desplazamiento delgadas (como el tablero) */
+/* ───── Barras de desplazamiento delgadas, superpuestas en apariencia: invisibles en reposo,
+   aparecen mientras se desplaza (clase «desplazando» puesta por script) y se desvanecen al terminar.
+   En listas y hojas el canal de 8 px queda siempre reservado y transparente: el contenido no se mueve al aparecer.
+   La página usa una barra propia superpuesta (#sbp): Chromium no vuelve a pintar la barra nativa de la ventana
+   cuando cambia su estilo (clase o tema), y por eso se quedaba con el color del tema anterior. ───── */
 html{scrollbar-width:none}
 html::-webkit-scrollbar{display:none}
 #sbp{position:fixed;z-index:70;top:calc(env(safe-area-inset-top,0px) + 2px);bottom:2px;right:max(2px,env(safe-area-inset-right,0px));width:8px;pointer-events:none;opacity:0;transition:opacity .8s ease-out}
 #sbp.on{opacity:1;transition-duration:.12s}
-#sbp i{position:absolute;left:1.5px;right:1.5px;top:0;height:40px;border-radius:8px;background:var(--sb)}
+#sbp i{position:absolute;left:1.5px;right:1.5px;top:0;height:40px;border-radius:8px;background:var(--sb);pointer-events:none;will-change:transform}
+#sbp.on i{pointer-events:auto;cursor:default}
+#sbp i:hover,#sbp.arr i{background:var(--sb2);left:.5px;right:.5px}
 @supports selector(::-webkit-scrollbar){
   ::-webkit-scrollbar{width:8px;height:8px;background:transparent}
   ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
-  ::-webkit-scrollbar-thumb{background-color:transparent;border:1.5px solid transparent;background-clip:padding-box;border-radius:8px;min-height:36px}
+  ::-webkit-scrollbar-thumb{background-color:transparent;border:1.5px solid transparent;background-clip:padding-box;border-radius:8px;min-height:36px;min-width:36px}
   .desplazando::-webkit-scrollbar-thumb{background-color:var(--sb)}
-  .pop::-webkit-scrollbar-track,.modal .sh-b::-webkit-scrollbar-track,.tel-s::-webkit-scrollbar-track{margin-block:12px}
+  .desplazando::-webkit-scrollbar-thumb:hover,.desplazando::-webkit-scrollbar-thumb:active{background-color:var(--sb2)}
+  .desplazando.sb-sale::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--sb) 55%,transparent)}
+  .desplazando.sb-sale2::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--sb) 22%,transparent)}
+  .pop::-webkit-scrollbar-track,.tel-s::-webkit-scrollbar-track,.modal .sh-b::-webkit-scrollbar-track{margin-block:10px}
 }
 @supports not selector(::-webkit-scrollbar){
   *{scrollbar-width:thin;scrollbar-color:transparent transparent}
   .desplazando{scrollbar-color:var(--sb) transparent}
+  .desplazando.sb-sale{scrollbar-color:color-mix(in srgb,var(--sb) 55%,transparent) transparent}
+  .desplazando.sb-sale2{scrollbar-color:color-mix(in srgb,var(--sb) 22%,transparent) transparent}
 }
 /* Lista del día (Hoy en quirófano y urgencias) */
 .sec{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:18px 4px 8px;font-size:13px;font-weight:700;color:var(--label2)}
@@ -370,6 +381,11 @@ html::-webkit-scrollbar{display:none}
 .qb>.qt{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:15px;font-weight:650;letter-spacing:-.015em;margin:0 4px 8px}
 .qb>.qt small{font-size:12.5px;font-weight:500;color:var(--label2)}
 .qb.pend>.qt::after{content:"";width:7px;height:7px;border-radius:9px;background:var(--acc-solid)}
+.qb.falta>.qt::after{background:var(--red-text)}
+.qb .qf{display:flex;align-items:center;gap:6px;margin:8px 4px 0;font-size:13.5px;font-weight:600;color:var(--red-text)}
+.qb.falta .yn button[aria-pressed="false"],.qb.falta .quick button[aria-pressed="false"],.qb.falta .opt[aria-pressed="false"]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--red-text) 55%,transparent)}
+.qh{width:22px;height:22px;border-radius:99px;display:inline-grid;place-items:center;background:var(--fill3);color:var(--label2);font-size:13px;font-weight:700;flex:none;line-height:1}
+.qh:active{transform:scale(.92)}
 .yn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .yn button,.opt{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:6px 12px;border-radius:14px;background:var(--cell);box-shadow:0 0 0 .5px var(--line);font-size:16px;font-weight:600;text-align:center;transition:transform .12s,background-color .15s}
 .yn button:active,.opt:active{transform:scale(.97)}
@@ -499,6 +515,8 @@ html::-webkit-scrollbar{display:none}
 .v .h-c>span{padding:1.6pt 5pt}
 .h-urg{background:var(--rojo);color:#fff;font-size:8pt;font-weight:600;padding:3pt 6pt;margin-bottom:2pt}
 .h-ray{border:.35pt solid var(--rej);border-top:0;padding:0 4pt}
+.h-cruce{border:.35pt solid var(--rej);border-top:0;border-left:3pt solid var(--inst);padding:4pt 6pt;font-size:7.6pt;line-height:1.35;background:var(--clara)}
+.h-cruce b{color:var(--inst);font-weight:700}
 .h-ray i{display:block;height:15pt;border-bottom:.35pt solid #C5C8CD}
 .h-ray i:last-child{border-bottom:0}
 .h-c{flex:1 1 0;display:flex;flex-direction:column;border-right:.35pt solid var(--rej);min-width:0}
@@ -820,44 +838,39 @@ function hojaQx(c,o={}){const urg=!!c.urg,qr=`https://argus.ejemplo/cierre/${c.f
   <div class="h-bar">Material de osteosíntesis${c.sis?`<small>${esc(SIS[c.sis].n)}${SIS[c.sis].alt?' y su alternativa':''}</small>`:''}</div>
   ${tablaMatH(c)}
   <div class="h-bar">Avisos y notas para quirófano</div>
-  <div class="h-nota" style="border-top:.35pt solid var(--rej)">${[...avisosDe(c).map(x=>`<span class="h-av">${esc(x)}</span>`),esc(c.nota||(urg?'Lo de la urgencia se gestiona en paralelo: laboratorio, pruebas cruzadas y banco de sangre.':''))].filter(Boolean).join(' · ')||'—'}</div>
+  <div class="h-nota" style="border-top:.35pt solid var(--rej)">${[...avisosDe(c).map(x=>`<span class="h-av">${esc(x)}</span>`),esc(c.nota||(urg?(c.sp?'Lo de la urgencia se gestiona en paralelo: laboratorios de urgencia y banco de sangre, que hace también las pruebas cruzadas.':'Lo de la urgencia se gestiona en paralelo: laboratorios de urgencia. No requiere sangre.'):''))].filter(Boolean).join(' · ')||'—'}</div>
   ${rayado('Anotaciones en quirófano',3)}
   <div class="h-firmas"><div><b>${esc(cirN(c.cir))}</b>Cirujano · matrícula y firma</div><div><b>&nbsp;</b>Anestesiología · nombre y firma</div><div><b>&nbsp;</b>Enfermería quirúrgica · nombre y firma</div><div><b>Dr. Julio César Chan Medina</b>Jefe de servicio · firma</div></div>
   ${pie({l:`${urg?'Solicitud quirúrgica de urgencia':'Hoja quirúrgica'} · ${c.pac} · ${urg?'Es un registro: la hoja oficial sale del sistema institucional':'Se anexa al expediente en quirófano'}`,r:`Argus · ${o.pag||'Hoja 1 de 1'}`})}</div>`;}
-function hojaLab(c,pag){const est=['Biometría hemática completa','Química sanguínea de 6 elementos','Electrolitos séricos','Tiempos de coagulación (TP, TTP, INR)','Grupo sanguíneo y Rh','Pruebas cruzadas','Examen general de orina','Prueba de embarazo, si aplica','Procalcitonina','Proteína C reactiva'],on=[0,1,2,3,4,5,8,9].filter(i=>c.mot==='Infección'||i<8);
-  return `<div class="hoja v">${cab({doc:'Solicitud de laboratorio',campos:[['Fecha',fC(c.f)],['Hora',c.ent],['Folio',c.folio+'-L']]})}
+function hojaLab(c,pag){const est=[['Biometría hemática completa','Lila'],['Tiempos de coagulación: TP, TTPa e INR','Azul']];
+  return `<div class="hoja v">${cab({doc:'Laboratorios de urgencia',campos:[['Fecha',fC(c.f)],['Hora',c.ent],['Folio',c.folio+'-L']]})}
   <div class="h-bar">Paciente</div>
   <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Nombre',esc(c.pac),'big',4)}${F('NSS',c.nss||'Sin NSS por ahora','md')}${F('Agregado',c.agr||'—','md')}${F('Edad y sexo',`${c.ed} años · ${esc(c.sx||'')}`)}${F('Cama',c.cama?esc(c.cama):'Urgencias')}${F('Diagnóstico',`${esc(c.dx)} <span class="h-k">CIE-10 ${c.cdx}</span>`,'',4)}</div>
   <div class="h-bar">Estudios solicitados<small>Para cirugía de urgencia</small></div>
-  <table class="h-t lab"><colgroup><col style="width:58%"><col style="width:20%"><col style="width:22%"></colgroup><thead><tr><th>Estudio</th><th class="c">Tubo</th><th class="c">Hora de toma</th></tr></thead><tbody>${est.map((e,i)=>`<tr><td><i class="h-ck ${on.includes(i)?'on':''}"></i>${esc(e)}</td><td class="c">${['Lila','Rojo','Rojo','Azul','Lila','Rojo','Frasco','Rojo','Rojo','Rojo'][i]}</td><td></td></tr>`).join('')}</tbody></table>
-  <div class="h-nota">Motivo: cirugía de urgencia · ${esc(c.mot)}. Resultados a quirófano y al médico de guardia.</div>
-  ${rayado('Otros estudios y anotaciones del laboratorio',9)}
+  <table class="h-t lab"><colgroup><col style="width:58%"><col style="width:20%"><col style="width:22%"></colgroup><thead><tr><th>Estudio</th><th class="c">Tubo</th><th class="c">Hora de toma</th></tr></thead><tbody>${est.map(([e,t])=>`<tr><td><i class="h-ck on"></i><b style="font-weight:600">${esc(e)}</b></td><td class="c">${t}</td><td></td></tr>`).join('')}${[...Array(4)].map(()=>`<tr><td><i class="h-ck"></i></td><td></td><td></td></tr>`).join('')}</tbody></table>
+  <div class="h-nota">Motivo: cirugía de urgencia · ${esc(c.mot)}. Vienen marcados la biometría hemática y los tiempos de coagulación; otro estudio se agrega a mano en los renglones libres. Resultados a quirófano y al médico de guardia.</div>
+  ${rayado('Anotaciones del laboratorio',8)}
   <div class="h-firmas c3"><div><b>${esc(cirN(c.cir))}</b>Solicita · matrícula y firma</div><div><b>&nbsp;</b>Toma de muestra · nombre y hora</div><div><b>&nbsp;</b>Recibe laboratorio · nombre y hora</div></div>
-  ${pie({l:`Solicitud de laboratorio · ${c.pac} · Es un registro: la solicitud oficial sale del sistema institucional`,r:`Argus · ${pag}`})}</div>`;}
-function hojaCruce(c,pag){const n=Math.max(c.sp,2);
-  return `<div class="hoja v">${cab({doc:'Pruebas cruzadas',campos:[['Fecha',fC(c.f)],['Hora',c.ent],['Folio',c.folio+'-C']]})}
-  <div class="h-bar">Paciente</div>
-  <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Nombre',esc(c.pac),'big',4)}${F('NSS',c.nss||'Sin NSS por ahora','md')}${F('Grupo y Rh',c.st?(rhNeg(c.st)?`<span class="h-rh">${esc(c.st)}</span>`:`<span class="h-rhp">${esc(c.st)}</span>`):'Sin tipificar: tipificar antes de cruzar','md',2)}${F('Edad y sexo',`${c.ed} años · ${esc(c.sx||'')}`)}</div>
-  <div class="h-bar">Unidades para cruzar<small>${c.sp||0} paquetes globulares solicitados</small></div>
-  <table class="h-t lab"><colgroup><col style="width:7%"><col style="width:23%"><col style="width:15%"><col style="width:21%"><col style="width:12%"><col style="width:22%"></colgroup><thead><tr><th class="c">Núm.</th><th>Folio de la unidad</th><th class="c">Grupo y Rh</th><th class="c">Compatibilidad</th><th class="c">Hora</th><th>Quién cruzó</th></tr></thead><tbody>${[...Array(Math.max(10,n+2))].map((_,i)=>`<tr><td class="c">${i+1}</td><td></td><td></td><td class="c"><i class="h-ck"></i>Compatible <i class="h-ck" style="margin-left:6pt"></i>No</td><td></td><td></td></tr>`).join('')}</tbody></table>
-  <div class="h-nota">Muestra en tubo lila y rojo, rotulados con nombre y NSS. Rastreo de anticuerpos irregulares según el banco de sangre.</div>
-  ${rayado('Observaciones del banco de sangre',6)}
-  <div class="h-firmas c3"><div><b>${esc(cirN(c.cir))}</b>Solicita · matrícula y firma</div><div><b>&nbsp;</b>Química del banco · nombre y firma</div><div><b>&nbsp;</b>Recibe en quirófano · nombre y hora</div></div>
-  ${pie({l:`Pruebas cruzadas · ${c.pac}`,r:`Argus · ${pag}`})}</div>`;}
+  ${pie({l:`Laboratorios de urgencia · ${c.pac} · Es un registro: la solicitud oficial sale del sistema institucional`,r:`Argus · ${pag}`})}</div>`;}
 function hojaBanco(c,pag){const ml=(c.sp||0)*300;const ck=(on,t)=>`<i class="h-ck ${on?'on':''}"></i>${t}`;
   return `<div class="hoja v">${cab({doc:'Solicitud al banco de sangre',campos:[['Fecha',fC(c.f)],['Hora',c.ent],['Folio',c.folio+'-B']]})}
   <div class="h-bar">Paciente</div>
   <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Nombre',esc(c.pac),'big',4)}${F('NSS',c.nss||'Sin NSS por ahora','md')}${F('Agregado',c.agr||'—','md')}${F('Edad y sexo',`${c.ed} años · ${esc(c.sx||'')}`)}${F('Situación',ck(!!c.cama,'Hospitalizado')+' &nbsp;'+ck(!c.cama,'Urgencias'))}${F('Diagnóstico',`${esc(c.dx)} <span class="h-k">CIE-10 ${c.cdx}</span>`,'',2)}${F('Operación el día',`${fLA(c.f)} · urgencia`,'',2)}</div>
   <div class="h-bar">Antecedentes</div>
   <div class="h-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${F('Grupo sanguíneo A, B, O y Rh(D)',c.st?esc(c.st):'Se desconoce','md')}${F('Transfusiones previas',ck(false,'Sí')+' &nbsp;'+ck(false,'No')+' &nbsp;'+ck(true,'Se desconoce'))}${F('¿Reacciones postransfusionales?',ck(false,'Sí')+' &nbsp;'+ck(false,'No'))}${F('¿Embarazos previos?',ck(false,'Sí')+' &nbsp;'+ck(false,'No')+' &nbsp;'+ck(c.sx==='Masculino','No aplica'))}${F('¿Productos con enf. hemolítica?',ck(false,'Sí')+' &nbsp;'+ck(false,'No')+' &nbsp;'+ck(c.sx==='Masculino','No aplica'))}${F('Fecha de la última',' ')}</div>
-  <div class="h-bar">Lo que se solicita</div>
-  <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Volumen total solicitado (PG)',`${c.sp||0} paquetes`,'md')}${F('Disponible en quirófano (ml)',ml?String(ml):'—','md')}${F('Reserva (ml)','—','md')}${F('Prioridad',ck(false,'Ordinaria')+' &nbsp;'+ck(true,'Urgente'))}</div>
+  <div class="h-bar">Lo que se solicita<small>Incluye pruebas cruzadas</small></div>
+  <div class="h-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${F('Paquetes globulares',`${c.sp||0} paquetes`,'md')}${F('Grupo y Rh',c.st?(rhNeg(c.st)?`<span class="h-rh">${esc(c.st)}</span>`:`<span class="h-rhp">${esc(c.st)}</span>`):'Sin tipificar: tipificar antes de cruzar','md')}${F('Disponible en quirófano (ml)',ml?String(ml):'—','md')}${F('Prioridad',ck(false,'Ordinaria')+' &nbsp;'+ck(true,'Urgente'))}</div>
+  <div class="h-cruce"><b>Incluye pruebas cruzadas.</b> Con esta misma hoja el banco de sangre hace el cruce: no hace falta otra solicitud. Muestra en tubo lila y rojo, rotulados con nombre y NSS.</div>
+  <div class="h-bar">Pruebas cruzadas<small>Las llena el banco de sangre</small></div>
+  <table class="h-t lab"><colgroup><col style="width:7%"><col style="width:25%"><col style="width:15%"><col style="width:23%"><col style="width:10%"><col style="width:20%"></colgroup><thead><tr><th class="c">Núm.</th><th>Folio de la unidad</th><th class="c">Grupo y Rh</th><th class="c">Compatibilidad</th><th class="c">Hora</th><th>Quién cruzó</th></tr></thead><tbody>${[...Array(Math.max(4,(c.sp||0)+1))].map((_,i)=>`<tr><td class="c">${i+1}</td><td></td><td></td><td class="c"><i class="h-ck"></i>Compatible <i class="h-ck" style="margin-left:6pt"></i>No</td><td></td><td></td></tr>`).join('')}</tbody></table>
   <div class="h-bar">Solicitud de donación<small>Se entrega al familiar</small></div>
   <div class="h-nota" style="border-top:.35pt solid var(--rej)">Para reponer lo transfundido se solicitan ${Math.max(2,c.sp||0)} donadores. Informes en el banco de sangre de la unidad.</div>
-  ${rayado('Indicaciones y observaciones',8)}
-  <div class="h-firmas c2"><div><b>${esc(cirN(c.cir))}</b>Solicita · matrícula y firma</div><div><b>&nbsp;</b>Recibió la solicitud · nombre, fecha y hora</div></div>
-  ${pie({l:`Solicitud al banco de sangre · ${c.pac} · Es un registro: la solicitud oficial sale del sistema institucional`,r:`Argus · ${pag}`})}</div>`;}
-const paquete=c=>[hojaQx(c,{pag:'Hoja 1 de 4'}),hojaLab(c,'Hoja 2 de 4'),hojaCruce(c,'Hoja 3 de 4'),hojaBanco(c,'Hoja 4 de 4')];
+  ${rayado('Indicaciones y observaciones',6)}
+  <div class="h-firmas c3"><div><b>${esc(cirN(c.cir))}</b>Solicita · matrícula y firma</div><div><b>&nbsp;</b>Química del banco · cruzó, nombre y firma</div><div><b>&nbsp;</b>Recibe en quirófano · nombre y hora</div></div>
+  ${pie({l:`Solicitud al banco de sangre · incluye pruebas cruzadas · ${c.pac} · Es un registro: la solicitud oficial sale del sistema institucional`,r:`Argus · ${pag}`})}</div>`;}
+const PAQ_T=['Solicitud quirúrgica de urgencia','Laboratorios de urgencia','Solicitud al banco de sangre'];
+const paqN=c=>c.sp?3:2;
+const paquete=c=>{const n=paqN(c),P=[hojaQx(c,{pag:`Hoja 1 de ${n}`}),hojaLab(c,`Hoja 2 de ${n}`)];if(c.sp)P.push(hojaBanco(c,'Hoja 3 de 3'));return P;};
 const hojasMan=()=>MANL.slice().sort(ordQ);
 
 /* ───── Formulario de cierre (el mismo en el teléfono y «a mano») ───── */
@@ -870,33 +883,36 @@ function faltan(F){const f=[];if(F.real===null)return ['¿Se realizó?'];
   else{if(!F.tipo)f.push('suspendida o cancelada');else if(!F.motivo)f.push('la causa');}
   return f;}
 const ynB=(k,v,t,on,sm)=>`<button type="button" data-a="${k}:${v}" aria-pressed="${on}">${t}${sm?`<small>${sm}</small>`:''}</button>`;
-const qb=(t,body,pend,sm)=>`<div class="qb ${pend?'pend':''}" ${pend?'data-pend="1"':''}><div class="qt">${t}${sm?` <small>${sm}</small>`:''}</div>${body}</div>`;
-function formHTML(F,ctx){const c=F.c,falta=faltan(F);let h='';
+const qbBase=(t,body,pend,sm,msg)=>`<div class="qb ${pend?'pend':''} ${pend&&msg?'falta':''}" ${pend?'data-pend="1"':''}><div class="qt">${t}${sm?` <small>${sm}</small>`:''}</div>${body}${pend&&msg?`<div class="qf" role="alert">${I('warn','s15')}${msg}</div>`:''}</div>`;
+const HERIDAS=['Limpia','Limpia contaminada','Contaminada','Sucia o infectada'];
+const HER_AYUDA='Limpia: sin infección y sin abrir vía respiratoria, digestiva ni urinaria; por ejemplo, una prótesis o una fractura cerrada. Limpia contaminada o contaminada: por ejemplo, una fractura expuesta, según el tiempo que lleva y qué tan sucia llegó. Sucia o infectada: hay pus o infección; por ejemplo, el aseo quirúrgico de una herida infectada.';
+function formHTML(F,ctx){const c=F.c,falta=faltan(F);let h='';const qb=(t,b,p,sm,msg)=>qbBase(t,b,p,sm,F.intento?msg:'');
   if(ctx==='qr')h+=`<div class="fc-top"><div class="l1"><b>${esc(c.pac)}</b><span class="toq ${F.toques<=7?'ok':''}" data-tip="Toques en este cierre. Objetivo del caso normal: 7" role="img" aria-label="Toques: ${F.toques}, objetivo 7">${I('check','s13')}${F.toques} toques · meta 7</span></div><div class="l2">${c.urg?'Urgencia · entró '+c.ent:'Sala '+c.s+' · '+c.a}${c.urg?'':' · '+esc(cirN(c.cir))} · ${esc(c.op)}</div></div>`;
-  h+=qb('¿Se realizó la cirugía?',`<div class="yn">${ynB('real','si','Sí',F.real==='si')}${ynB('real','no','No',F.real==='no')}</div>`,F.real===null);
+  h+=qb('¿Se realizó la cirugía?',`<div class="yn">${ynB('real','si','Sí',F.real==='si')}${ynB('real','no','No',F.real==='no')}</div>`,F.real===null,'','Falta decir si se realizó la cirugía.');
   if(F.real==='si'){
-    h+=qb('¿Fue la planeada?',`<div class="yn">${ynB('plan','si','Sí',F.plan==='si')}${ynB('plan','no','No',F.plan==='no')}</div>`+(F.plan==='no'?`<div class="grp" style="margin-top:8px"><div class="bq"><label for="q9-${ctx}">¿Cuál se hizo?</label>${F.op9?`<div class="bsel"><span class="cie">${F.op9[0]}</span><span>${esc(F.op9[1])}</span><button type="button" class="btn plain sm" data-a="op9x:1">Cambiar</button></div>`:`<input class="bqi" id="q9-${ctx}" data-in="q9" value="${esc(F.q9)}" placeholder="Busca por nombre o clave CIE-9" autocomplete="off"><div class="bl" data-bl="q9">${listaCIE(CIE9,F.q9,'op9')}</div>`}</div></div>`:''),F.plan===null||(F.plan==='no'&&!F.op9),`<span class="muted">${esc(c.op)}</span>`);
-    h+=qb('Complicaciones',`<div class="yn">${ynB('comp','no','No',F.comp==='no')}${ynB('comp','si','Sí',F.comp==='si')}</div>`+(F.comp==='si'?`<div class="grp" style="margin-top:8px"><div class="set full"><input class="f" style="width:100%;text-align:left" data-in="compTx" value="${esc(F.compTx)}" placeholder="Cuál, en pocas palabras" aria-label="Cuál complicación"></div></div>`:''),F.comp===null);
-    h+=qb('Sangrado',`<div class="quick">${[50,100,200,300,500].map(v=>`<button type="button" data-a="sang:${v}" aria-pressed="${F.sang===v}">${v} ml</button>`).join('')}<button type="button" data-a="sang:otro" aria-pressed="${F.sang==='otro'}">Otro</button></div>`+(F.sang==='otro'?`<div class="grp" style="margin-top:8px"><div class="set"><span class="k">Mililitros</span><input class="f" style="width:120px" inputmode="numeric" data-in="sangOtro" value="${esc(F.sangOtro)}" aria-label="Sangrado en mililitros"></div></div>`:''),F.sang===null);
+    h+=qb('¿Fue la planeada?',`<div class="yn">${ynB('plan','si','Sí',F.plan==='si')}${ynB('plan','no','No',F.plan==='no')}</div>`+(F.plan==='no'?`<div class="grp" style="margin-top:8px"><div class="bq"><label for="q9-${ctx}">¿Cuál se hizo?</label>${F.op9?`<div class="bsel"><span class="cie">${F.op9[0]}</span><span>${esc(F.op9[1])}</span><button type="button" class="btn plain sm" data-a="op9x:1">Cambiar</button></div>`:`<input class="bqi" id="q9-${ctx}" data-in="q9" value="${esc(F.q9)}" placeholder="Busca por nombre o clave CIE-9" autocomplete="off"><div class="bl" data-bl="q9">${listaCIE(CIE9,F.q9,'op9')}</div>`}</div></div>`:''),F.plan===null||(F.plan==='no'&&!F.op9),`<span class="muted">${esc(c.op)}</span>`,F.plan==='no'?'Falta buscar la cirugía que se hizo.':'Falta decir si fue la cirugía planeada.');
+    h+=qb('Complicaciones',`<div class="yn">${ynB('comp','no','No',F.comp==='no')}${ynB('comp','si','Sí',F.comp==='si')}</div>`+(F.comp==='si'?`<div class="grp" style="margin-top:8px"><div class="set full"><input class="f" style="width:100%;text-align:left" data-in="compTx" value="${esc(F.compTx)}" placeholder="Cuál, en pocas palabras" aria-label="Cuál complicación"></div></div>`:''),F.comp===null,'','Falta decir si hubo complicaciones.');
+    h+=qb('Sangrado',`<div class="quick">${[50,100,200,300,500].map(v=>`<button type="button" data-a="sang:${v}" aria-pressed="${F.sang===v}">${v} ml</button>`).join('')}<button type="button" data-a="sang:otro" aria-pressed="${F.sang==='otro'}">Otro</button></div>`+(F.sang==='otro'?`<div class="grp" style="margin-top:8px"><div class="set"><span class="k">Mililitros</span><input class="f" style="width:120px" inputmode="numeric" data-in="sangOtro" value="${esc(F.sangOtro)}" aria-label="Sangrado en mililitros"></div></div>`:''),F.sang===null,'','Falta el sangrado.');
     h+=qb('Entrada y salida de quirófano',`<div class="hrs">${['ent','sal'].map(k=>`<div class="hr"><span>${k==='ent'?'Entró':'Salió'}</span><div class="stp"><button type="button" data-a="${k}:-5" aria-label="5 minutos antes" data-tip="5 minutos antes">−</button><b>${hm(F[k])}</b><button type="button" data-a="${k}:5" aria-label="5 minutos después" data-tip="5 minutos después">+</button></div></div>`).join('')}</div>`,false,`<span class="pre">${I('reloj','s13')}precargadas con la hora programada</span>`);
     h+=qb('Quién operó',`<div class="grp"><div class="set"><span class="k">${esc(quienN(F))}</span><button type="button" class="btn plain sm" data-a="cq:1">${F.cq?'Listo':'Cambiar'}</button></div>${F.cq?`<div class="set full"><div class="quick">${Object.keys(CIR).map(k=>`<button type="button" data-a="quien:${k}" aria-pressed="${F.quien===k}">${esc(CIR[k].n)}</button>`).join('')}</div></div>`:''}</div>`,false,'<span class="pre">precargado</span>');
-    h+=qb('Cirugía mayor y tipo de herida',`<div class="yn">${ynB('mayor','si','Mayor',F.mayor==='si')}${ynB('mayor','no','Menor',F.mayor==='no')}</div><div class="quick" style="margin-top:8px">${['Limpia','Limpia-contaminada','Contaminada','Sucia'].map(v=>`<button type="button" data-a="her:${v}" aria-pressed="${F.herida===v}">${v}</button>`).join('')}</div>`,F.herida===null);
+    h+=qb('Cirugía mayor',`<div class="yn">${ynB('mayor','si','Mayor',F.mayor==='si')}${ynB('mayor','no','Menor',F.mayor==='no')}</div>`,false,'<span class="pre">precargada</span>');
+    h+=qb(`Tipo de herida <button type="button" class="qh" data-tip="${HER_AYUDA}" aria-label="Cuándo es cada tipo de herida" data-ayuda="1">?</button>`,`<div class="yn c4" role="group" aria-label="Tipo de herida">${HERIDAS.map((v,i)=>ynB('her',i,v,F.herida===v)).join('')}</div>`,F.herida===null,'<span class="muted">siempre se elige</span>','Falta elegir el tipo de herida.');
     if(F.mat.length){const s=SIS[c.sis];
       h+=qb('Material usado',`<div class="grp">${F.mat.map((m,i)=>`<div class="mrow2"><button type="button" class="mk ${m.on?'on':''}" data-a="mt:${i}" role="checkbox" aria-checked="${m.on}" aria-label="Usé ${esc(m.d)}">${m.on?I('check','s15'):''}</button><span class="d">${esc(m.d)}<small>${m.c} · pedido ${m.p}</small></span><div class="stp sm"><button type="button" data-a="mq:${i}:-1" aria-label="Uno menos" data-tip="Uno menos" ${m.n<=0?'disabled':''}>−</button><b>${m.n}</b><button type="button" data-a="mq:${i}:1" aria-label="Uno más" data-tip="Uno más">+</button></div></div>`).join('')}</div>
       <div class="yn" style="margin-top:8px;grid-template-columns:minmax(0,1fr)">${ynB('todo','1',F.mat.every(m=>m.on&&m.n===m.p)?'Usé todo lo pedido':'Usé todo lo pedido',F.mat.every(m=>m.on&&m.n===m.p))}</div>
-      <button type="button" class="foto" data-a="foto:1">${F.foto?`<svg class="th" viewBox="0 0 44 34" aria-hidden="true"><rect width="44" height="34" fill="#e9e4d8"/><rect x="5" y="4" width="34" height="5" fill="#1F4E3D"/>${[12,16,20,24,28].map(y=>`<rect x="5" y="${y}" width="${20+y%9}" height="1.6" fill="#777"/>`).join('')}</svg><span style="flex:1;min-width:0">Foto de la hoja de consumo · adjunta</span>${I('check')}`:`${I('foto')}<span style="flex:1;min-width:0">Foto de la hoja de consumo</span><small class="muted">opcional</small>`}</button>`,!F.mat.some(m=>m.on),`<span class="muted">${esc(s.n)}</span>`);}
+      <button type="button" class="foto" data-a="foto:1">${F.foto?`<svg class="th" viewBox="0 0 44 34" aria-hidden="true"><rect width="44" height="34" fill="#e9e4d8"/><rect x="5" y="4" width="34" height="5" fill="#1F4E3D"/>${[12,16,20,24,28].map(y=>`<rect x="5" y="${y}" width="${20+y%9}" height="1.6" fill="#777"/>`).join('')}</svg><span style="flex:1;min-width:0">Foto de la hoja de consumo · adjunta</span>${I('check')}`:`${I('foto')}<span style="flex:1;min-width:0">Foto de la hoja de consumo</span><small class="muted">opcional</small>`}</button>`,!F.mat.some(m=>m.on),`<span class="muted">${esc(s.n)}</span>`,'Falta palomear el material usado.');}
     else h+=qb('Material usado','<div class="grp"><div class="set"><span class="k muted">Esta cirugía no pidió material de osteosíntesis.</span></div></div>');
   }
   if(F.real==='no'){
-    h+=qb('¿Qué pasó?',`<div class="yn">${ynB('tipo','susp','Suspendida',F.tipo==='susp','se reprograma')}${ynB('tipo','canc','Cancelada',F.tipo==='canc','ya no se opera')}</div>`,!F.tipo);
+    h+=qb('¿Qué pasó?',`<div class="yn">${ynB('tipo','susp','Suspendida',F.tipo==='susp','se reprograma')}${ynB('tipo','canc','Cancelada',F.tipo==='canc','ya no se opera')}</div>`,!F.tipo,'','Falta decir si se suspendió o se canceló.');
     if(F.tipo==='susp'){
-      h+=qb('Causa',`<div class="gr5">${GRUPOS.map(g=>`<button type="button" class="opt" data-a="grp:${g.k}" aria-pressed="${F.grupo===g.k}">${I(g.ic)}${esc(g.n)}</button>`).join('')}</div>`,!F.grupo,'<span class="muted">primero el grupo</span>');
+      h+=qb('Causa',`<div class="gr5">${GRUPOS.map(g=>`<button type="button" class="opt" data-a="grp:${g.k}" aria-pressed="${F.grupo===g.k}">${I(g.ic)}${esc(g.n)}</button>`).join('')}</div>`,!F.grupo,'<span class="muted">primero el grupo</span>','Falta la causa.');
       const g=GRUPOS.find(x=>x.k===F.grupo);
-      if(g)h+=qb(`Motivo · ${esc(g.n)}`,`<div class="ml">${g.m.map((m,i)=>`<button type="button" class="opt" data-a="mot:${i}" aria-pressed="${F.motivo===m}"><span class="ck"></span>${esc(m)}</button>`).join('')}</div>`,!F.motivo);}
-    if(F.tipo==='canc')h+=qb('Motivo',`<div class="ml">${CANC.map((m,i)=>`<button type="button" class="opt" data-a="motc:${i}" aria-pressed="${F.motivo===m}"><span class="ck"></span>${esc(m)}</button>`).join('')}</div>`,!F.motivo);
+      if(g)h+=qb(`Motivo · ${esc(g.n)}`,`<div class="ml">${g.m.map((m,i)=>`<button type="button" class="opt" data-a="mot:${i}" aria-pressed="${F.motivo===m}"><span class="ck"></span>${esc(m)}</button>`).join('')}</div>`,!F.motivo,'','Falta el motivo.');}
+    if(F.tipo==='canc')h+=qb('Motivo',`<div class="ml">${CANC.map((m,i)=>`<button type="button" class="opt" data-a="motc:${i}" aria-pressed="${F.motivo===m}"><span class="ck"></span>${esc(m)}</button>`).join('')}</div>`,!F.motivo,'','Falta el motivo.');
     if(F.tipo)h+=qb('Nota',`<textarea class="ta" data-in="nota" placeholder="Lo que falta o lo que pasó (opcional)" aria-label="Nota">${esc(F.nota)}</textarea>`,false,'<span class="muted">opcional</span>');
   }
-  h+=`<div class="fc-g"><button type="button" class="btn solid big" data-a="guardar:1" ${falta.length?'disabled':''}>Guardar</button><small>${falta.length?'Falta: '+esc(falta.join(', ')):ctx==='qr'&&!S.reg?'Al guardar te pedimos nombre y PIN':'Queda a nombre de '+esc(ctx==='qr'?'este teléfono':ROL[S.rol].n)}</small></div>`;
+  h+=`<div class="fc-g"><button type="button" class="btn solid big" data-a="guardar:1" ${F.real===null?'disabled':''}>Guardar</button><small>${falta.length?'Falta: '+esc(falta.join(', ')):ctx==='qr'&&!S.reg?'Al guardar te pedimos nombre y PIN':'Queda a nombre de '+esc(ctx==='qr'?'este teléfono':ROL[S.rol].n)}</small></div>`;
   return `<div class="fc" data-fcx="${ctx}">${h}</div>`;}
 function listaCIE(L,q,k){if(!q.trim())return '';const R=buscar(L,q);return R.length?R.map(e=>`<button type="button" class="bo" data-a="${k}:${e[0]}"><span class="cd">${e[0]}</span><span>${esc(e[1])}</span></button>`).join(''):'<div class="bn">Sin resultados en el catálogo de ejemplo.</div>';}
 function accion(F,a,ctx){const [k,v,w]=a.split(':');
@@ -911,7 +927,7 @@ function accion(F,a,ctx){const [k,v,w]=a.split(':');
     case 'cq':F.cq=!F.cq;break;
     case 'quien':F.quien=v;F.cq=false;break;
     case 'mayor':F.mayor=v;break;
-    case 'her':F.herida=v;break;
+    case 'her':F.herida=HERIDAS[+v];break;
     case 'mt':{const m=F.mat[+v];m.on=!m.on;break;}
     case 'mq':{const m=F.mat[+v];m.n=Math.max(0,m.n+ +w);m.on=m.n>0;break;}
     case 'todo':F.mat.forEach(m=>{m.on=true;m.n=m.p;});break;
@@ -927,7 +943,7 @@ function aplicar(F,quien,cuando){const c=F.c;
   if(F.real==='si'){c.est='cerrada';const sg=F.sang==='otro'?+F.sangOtro:F.sang;c.res=`${F.plan==='si'?'Se realizó la planeada':'Se realizó otra: '+F.op9[1]} · ${F.comp==='si'?'complicación: '+(F.compTx||'sin detalle'):'sin complicaciones'} · ${sg} ml · ${hm(F.ent)} a ${hm(F.sal)}`;c.sg=sg;}
   else{c.est=F.tipo;c.causa=F.tipo==='susp'?`${GRUPOS.find(g=>g.k===F.grupo).n} · ${F.motivo.charAt(0).toLowerCase()+F.motivo.slice(1)}`:F.motivo;}
   c.q=quien;c.w=cuando;c.tarde=c.f<HOY;}
-function guardar(F,ctx){if(faltan(F).length)return 'ok';
+function guardar(F,ctx){if(faltan(F).length){F.intento=true;return 'falta';}
   if(ctx==='qr'){if(S.reg){aplicar(F,RES[0],'13:07');F.etapa='fin';F.pq=RES[0];}else F.etapa='pin';return 'ok';}
   aplicar(F,ROL[S.rol].n,'13:08');closeM();render();
   toast(F.real==='si'?`Cerrada · ${F.c.pac}${F.c.tarde?' · queda marcada como captura tardía':''}`:F.tipo==='susp'?'Suspendida · regresa a Suspendidas con su causa':'Cancelada · sale de la programación');return 'cerrado';}
@@ -1006,9 +1022,9 @@ function vHq(){const L=hojasMan(),i=Math.min(S.hq,L.length-1),c=L[i];
   return h+`<div class="desk">${hv(hojaQx(c,{pag:`Hoja ${i+1} de ${L.length}`}))}</div>`;}
 function telHTML(){const F=FS.qr;return F.etapa==='fin'?finHTML(F):F.etapa==='pin'?pinHTML(F):formHTML(F,'qr');}
 function vQr(){let h=vh('Cierre por QR','Así se ve al escanear el QR de la hoja quirúrgica');
-  h+=`<div class="telw"><div class="tel" aria-label="Teléfono"><div class="tel-bar"><span>13:05</span><span class="isla"></span><span>${I('rayo','s13')}</span></div><div class="tel-s" id="tels">${telHTML()}</div></div>
+  h+=`<div class="telw"><div class="tel" aria-label="Teléfono"><div class="tel-bar"><span>13:05</span><span class="isla"></span><span role="img" aria-label="Teléfono cargando (ilustración)" data-tip="Teléfono cargando (ilustración)">${I('rayo','s13')}</span></div><div class="tel-s" id="tels">${telHTML()}</div></div>
   <div class="side"><div class="grp"><div class="set"><span class="k">Teléfono ya registrado<small>No pide nombre ni PIN al guardar</small></span><button type="button" class="switch" role="switch" aria-checked="${S.reg}" data-reg="1" aria-label="Teléfono ya registrado"></button></div><button type="button" class="set blue" data-reqr="1">Reiniciar el cierre</button></div>
-  <div class="banner blue" style="margin:0">${I('info')}<div class="tx"><b>Caso normal: 7 toques</b><small>Sí · Sí · Sin complicaciones · 200 ml · Limpia · Usé todo lo pedido · Guardar. Horas y quién operó ya vienen puestos.</small></div></div>
+  <div class="banner blue" style="margin:0">${I('info')}<div class="tx"><b>Caso normal: 7 toques</b><small>Sí · Sí · Sin complicaciones · 200 ml · tipo de herida · Usé todo lo pedido · Guardar. El tipo de herida no viene marcado: siempre lo elige el médico. Horas, quién operó y cirugía mayor ya vienen puestos.</small></div></div>
   <div class="banner gray" style="margin:0">${I('qr')}<div class="tx">Se escaneó la hoja de <b>${esc(FS.qr.c.pac)}</b>, Sala ${FS.qr.c.s}, ${FS.qr.c.a}.<small>El mismo formulario se abre con «Cerrar a mano» en Hoy en quirófano.</small></div></div></div></div>`;
   return h;}
 function vHoy(){const r=ROL[S.rol];let h=vh('Hoy en quirófano',`${cap(fLA(HOY))} · ${AHORA}`);
@@ -1020,8 +1036,8 @@ function vHoy(){const r=ROL[S.rol];let h=vh('Hoy en quirófano',`${cap(fLA(HOY))
   h+=`<div class="sec">${I('rayo','s15')}Urgencias de la guardia<span class="sp"><button type="button" class="btn tint sm" data-urgnueva="1">${I('mas','s13')}Solicitar urgencia</button></span></div><div class="card">${URG.map(x=>filaHoy(x)).join('')}</div>`;
   h+=`<p class="foot-n">Sin cierre pasadas 6 horas de la entrada: «Sin cierre registrado». La app nunca inventa la hora de salida; lo que se capture después queda marcado como captura tardía.</p>`;
   return h;}
-function vUrg(){if(S.paq){const c=byId(S.paq);const P=paquete(c),T=['Solicitud quirúrgica de urgencia','Solicitud de laboratorio','Pruebas cruzadas','Solicitud al banco de sangre'];
-    return vh('Paquete de urgencia',`${esc(c.pac)} · ${esc(c.op)}`)+`<div class="tbar"><button type="button" class="btn gray" data-paq="">${I('cl','s15')}Urgencias</button><div class="tx"><b>Cuatro hojas, carta vertical</b>Para gestionar la urgencia en paralelo</div><button type="button" class="btn solid" data-print="paq:${c.id}">${I('imp','s15')}Imprimir paquete (4)</button></div><div class="banner gray">${I('info')}<div class="tx">Es un registro. La hoja oficial sale del sistema institucional.</div></div><div class="desk">${P.map((p,i)=>`<div class="hvl">${i+1} · ${T[i]}</div>${hv(p)}`).join('')}</div>`;}
+function vUrg(){if(S.paq){const c=byId(S.paq);const P=paquete(c),T=PAQ_T,n=P.length;
+    return vh('Paquete de urgencia',`${esc(c.pac)} · ${esc(c.op)}`)+`<div class="tbar"><button type="button" class="btn gray" data-paq="">${I('cl','s15')}Urgencias</button><div class="tx"><b>${n===3?'Tres hojas':'Dos hojas'}, una por página</b>Carta vertical · ${n===3?'solicitud quirúrgica con QR, laboratorios y banco de sangre, que incluye las pruebas cruzadas':'no requiere sangre: solicitud quirúrgica con QR y laboratorios'}</div><button type="button" class="btn solid" data-print="paq:${c.id}">${I('imp','s15')}Imprimir paquete (${n})</button></div><div class="banner gray">${I('info')}<div class="tx">Es un registro. La hoja oficial sale del sistema institucional.</div></div><div class="desk">${P.map((p,i)=>`<div class="hvl">${i+1} · ${T[i]}</div>${hv(p)}`).join('')}</div>`;}
   let h=vh('Quirófano','Ortopedia · al entrar al módulo');
   h+=`<div class="ent"><span class="mi r" style="width:44px;height:44px;border-radius:12px" role="img" aria-label="Urgencia" data-tip="Urgencia">${I('rayo')}</span><div class="tx"><b>¿Llegó una urgencia?</b><small>Regístrala: queda en la guardia en la que entró y puedes imprimir su paquete.</small></div><button type="button" class="btn redsolid big" data-urgnueva="1">${I('rayo')}Solicitar cirugía de urgencia</button></div>`;
   h+=`<div class="sec">Urgencias de la guardia <i>· ${URG.length}</i></div><div class="card">${URG.map(x=>filaHoy(x)).join('')}</div>`;
@@ -1031,7 +1047,7 @@ function vUrg(){if(S.paq){const c=byId(S.paq);const P=paquete(c),T=['Solicitud q
 let UF=null;
 const ufNuevo=()=>({modo:'censo',q:'',pac:null,n:'',ed:'',sx:'',nss:'',sinNss:false,dx:null,qdx:'',op:null,qop:'',mot:null,motOtro:'',cir:S.rol==='res'?'pacheco':S.rol==='base'?'ek':'chan',sp:0,st:'',matOn:false,sis:'fe',hecho:null});
 function ufFalta(){const f=[];if(UF.modo==='censo'?!UF.pac:!UF.n.trim())f.push('paciente');if(!UF.dx)f.push('diagnóstico');if(!UF.op)f.push('cirugía');if(!UF.mot||(UF.mot==='Otro'&&!UF.motOtro.trim()))f.push('motivo');return f;}
-function ufHTML(){if(UF.hecho){const c=byId(UF.hecho);return `<div class="banner green" style="margin-top:6px">${I('check')}<div class="tx"><b>Quedó en Urgencias de la guardia</b><small>${esc(c.guard)} · entró ${c.ent} · ${esc(c.pac)}</small></div></div><div class="grp" style="margin-top:10px"><button type="button" class="set blue" data-paq="${c.id}">${I('imp')}<span class="k">Imprimir paquete de urgencia<small>Solicitud quirúrgica con QR, laboratorio, pruebas cruzadas y banco de sangre</small></span>${I('cr','chev')}</button></div>`;}
+function ufHTML(){if(UF.hecho){const c=byId(UF.hecho);return `<div class="banner green" style="margin-top:6px">${I('check')}<div class="tx"><b>Quedó en Urgencias de la guardia</b><small>${esc(c.guard)} · entró ${c.ent} · ${esc(c.pac)}</small></div></div><div class="grp" style="margin-top:10px"><button type="button" class="set blue" data-paq="${c.id}">${I('imp')}<span class="k">Imprimir paquete de urgencia<small>${c.sp?'Tres hojas: solicitud quirúrgica con QR, laboratorios y banco de sangre, que incluye las pruebas cruzadas':'Dos hojas: solicitud quirúrgica con QR y laboratorios. No requiere sangre'}</small></span>${I('cr','chev')}</button></div>`;}
   let h=`<div class="banner gray" style="margin-top:4px">${I('info')}<div class="tx">Es un registro. La hoja oficial sale del sistema institucional.</div></div>`;
   h+=`<div class="gt">Paciente</div><div class="grp"><div class="set"><div class="sa-seg" role="radiogroup" aria-label="Paciente">${[['censo','Del censo'],['nuevo','Paciente nuevo']].map(([v,t])=>`<button type="button" role="radio" aria-checked="${UF.modo===v}" data-u="modo:${v}">${t}</button>`).join('')}</div></div>`;
   if(UF.modo==='censo'){const p=CENSO.find(x=>x.c===UF.pac);
@@ -1105,10 +1121,25 @@ document.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;co
 document.addEventListener('pointerout',e=>{if(e.pointerType!=='mouse')return;const el=e.target.closest('[data-tip]');if(el&&!el.contains(e.relatedTarget))ocultarTip();});
 document.addEventListener('focusin',e=>{const el=e.target;if(el.matches&&el.matches(':focus-visible')&&el.dataset&&el.dataset.tip)mostrarTip(el,el.dataset.tip);});
 document.addEventListener('focusout',()=>ocultarTip());
-/* Barras de desplazamiento: aparecen al desplazar y se desvanecen */
-const sbT=new WeakMap(),sbp=document.getElementById('sbp'),sbpI=sbp.firstElementChild;let sbpT=0;
-function sbpMostrar(){const de=document.documentElement,H=sbp.clientHeight,vh=innerHeight,sh=de.scrollHeight;if(sh<=vh+1)return;const th=Math.max(36,Math.round(H*vh/sh));sbpI.style.height=th+'px';sbpI.style.transform=`translateY(${Math.round((H-th)*scrollY/(sh-vh))}px)`;sbp.classList.add('on');clearTimeout(sbpT);sbpT=setTimeout(()=>sbp.classList.remove('on'),800);}
-addEventListener('scroll',e=>{ocultarTip();const t=e.target;if(t===document||t===document.documentElement){sbpMostrar();}else if(t.classList){clearTimeout(sbT.get(t));t.classList.add('desplazando');sbT.set(t,setTimeout(()=>t.classList.remove('desplazando'),900));}if(popAnc)colocarPop();},{passive:true,capture:true});
+/* Barras de desplazamiento: invisibles en reposo, aparecen al desplazar y se desvanecen (como el tablero) */
+const sbT=new WeakMap(),sbp=document.getElementById('sbp'),sbpI=sbp.firstElementChild;let sbpT=0,sbpArr=null;
+function sbpColocar(){const de=document.documentElement,H=sbp.clientHeight,vh=innerHeight,sh=de.scrollHeight;if(sh<=vh+1){sbp.classList.remove('on');return false;}
+  const th=Math.max(36,Math.round(H*vh/sh)),y=Math.round((H-th)*scrollY/(sh-vh));sbpI.style.height=th+'px';sbpI.style.transform=`translateY(${y}px)`;return true;}
+function sbpMostrar(){if(!sbpColocar())return;sbp.classList.add('on');clearTimeout(sbpT);sbpT=setTimeout(()=>{if(!sbpArr)sbp.classList.remove('on');},800);}
+sbpI.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();e.stopPropagation();sbpArr={y:e.clientY,s:scrollY};sbp.classList.add('arr');sbpI.setPointerCapture(e.pointerId);});
+sbpI.addEventListener('pointermove',e=>{if(!sbpArr)return;const de=document.documentElement,H=sbp.clientHeight,th=sbpI.offsetHeight,k=(de.scrollHeight-innerHeight)/Math.max(1,H-th);scrollTo(0,sbpArr.s+(e.clientY-sbpArr.y)*k);});
+const sbpFin=()=>{if(!sbpArr)return;sbpArr=null;sbp.classList.remove('arr');sbpMostrar();};
+sbpI.addEventListener('pointerup',sbpFin);sbpI.addEventListener('pointercancel',sbpFin);
+function sbMarcar(t){if(t===document||t===document.body||t===document.documentElement){sbpMostrar();return;}const el=t;if(!el||!el.classList)return;
+  clearTimeout(sbT.get(el));el.classList.remove('sb-sale','sb-sale2');el.classList.add('desplazando');
+  sbT.set(el,setTimeout(()=>{el.classList.add('sb-sale');sbT.set(el,setTimeout(()=>{el.classList.replace('sb-sale','sb-sale2');sbT.set(el,setTimeout(()=>el.classList.remove('desplazando','sb-sale2'),110));},110));},800));}
+const desplazable=el=>{if(el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1)return '';const s=getComputedStyle(el);return (el.scrollHeight>el.clientHeight+1&&/auto|scroll/.test(s.overflowY))?'y':(el.scrollWidth>el.clientWidth+1&&/auto|scroll/.test(s.overflowX))?'x':'';};
+document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const x=e.clientX,y=e.clientY,E=14,de=document.documentElement;
+  if(x>=de.clientWidth-E&&de.scrollHeight>innerHeight){sbpMostrar();return;}
+  for(let el=e.target;el&&el!==document.body&&el.nodeType===1;el=el.parentElement){const ax=desplazable(el);if(!ax)continue;const b=el.getBoundingClientRect();
+    if((ax==='y'&&x>=b.right-E&&x<=b.right)||(ax==='x'&&y>=b.bottom-E&&y<=b.bottom)){sbMarcar(el);return;}break;}},{passive:true});
+addEventListener('scroll',e=>{ocultarTip();sbMarcar(e.target);if(popAnc)colocarPop();},{passive:true,capture:true});
+addEventListener('resize',()=>{if(sbp.classList.contains('on'))sbpColocar();});
 
 /* ───── Impresión ───── */
 function hojasDe(kind){const [k,v]=kind.split(':');
@@ -1133,6 +1164,10 @@ function render(){tema();document.getElementById('mbar').innerHTML=barra();
   document.getElementById('app').innerHTML=V();closePop();ajustarHojas();ultTel=tel();}
 function renderTel(scrollNext){const s=document.getElementById('tels');if(!s)return;const top=s.scrollTop,wy=scrollY;s.innerHTML=telHTML();s.scrollTop=top;
   if(scrollNext)siguiente(s);else if(innerWidth<=600)scrollTo(0,wy);}
+function irAFalta(cont){const p=cont&&cont.querySelector('[data-pend]');if(!p)return;const rm=matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
+  if(getComputedStyle(cont).overflowY!=='visible'){const r=p.getBoundingClientRect(),cr=cont.getBoundingClientRect();cont.scrollTo({top:cont.scrollTop+r.top-cr.top-80,behavior:rm});}
+  else{const r=p.getBoundingClientRect();scrollTo({top:scrollY+r.top-110,behavior:rm});}
+  const b=p.querySelector('.yn button,.quick button,.opt,.mk,input');if(b)b.focus({preventScroll:true});}
 function siguiente(cont){const p=cont.querySelector('[data-pend]');if(!p)return;
   const fixedScroll=getComputedStyle(cont).overflowY!=='visible';
   if(fixedScroll){const r=p.getBoundingClientRect(),cr=cont.getBoundingClientRect();if(r.top>cr.bottom-160||r.top<cr.top+70)cont.scrollTo({top:cont.scrollTop+r.top-cr.top-90,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}
@@ -1140,7 +1175,14 @@ function siguiente(cont){const p=cont.querySelector('[data-pend]');if(!p)return;
 const ro=new ResizeObserver(()=>{ajustarHojas();if(tel()!==ultTel&&['man','fes'].includes(S.pant))render();});ro.observe(document.getElementById('app'));
 
 /* ───── Eventos ───── */
-document.addEventListener('click',e=>{const t=e.target.closest('button,[data-det],[data-close]');if(!t)return;const d=t.dataset;
+let ultPt='mouse';document.addEventListener('pointerdown',e=>{ultPt=e.pointerType||'mouse';},true);
+document.addEventListener('click',e=>{
+  /* En táctil, tocar un icono con burbuja (que no sea botón) la muestra; el «?» también la muestra con el ratón */
+  const ti=e.target.closest('[data-tip]');
+  if(ti&&ti.dataset.ayuda){e.preventDefault();if(tipEl===ti&&ultPt!=='mouse')ocultarTip();else mostrarTip(ti,ti.dataset.tip);return;}
+  if(ti&&ultPt!=='mouse'&&!ti.matches('button,a,input,select,label,[role="button"]')){e.preventDefault();ocultarTip();mostrarTip(ti,ti.dataset.tip);return;}
+  if(ultPt!=='mouse')ocultarTip();
+  const t=e.target.closest('button,[data-det],[data-close]');if(!t)return;const d=t.dataset;
   if(d.close){closeM();return;}
   if(d.popx){closePop();return;}
   if(d.set){const [k,v]=d.set.split(':');S[k]=v;if(k==='pant'){S.paq=null;closeM();scrollTo(0,0);}render();return;}
@@ -1163,6 +1205,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-det
   if(d.a){const root=t.closest('[data-fcx]');if(!root)return;const ctx=root.dataset.fcx,F=FS[ctx];if(!F)return;
     if(ctx==='qr')F.toques++;
     const r=accion(F,d.a,ctx);if(r==='cerrado')return;
+    if(r==='falta'){const cont=ctx==='qr'?document.getElementById('tels'):document.querySelector('#capa .sh-b');if(ctx==='qr')renderTel();else cont.innerHTML=formHTML(F,'mano');irAFalta(cont);return;}
     if(ctx==='qr'){renderTel(!/^(ent|sal|mq|cq|foto|op9x)/.test(d.a));if(F.etapa!=='form'){const s=document.getElementById('tels');if(s)s.scrollTop=0;if(innerWidth<=600)scrollTo(0,0);}}
     else{const b=document.querySelector('#capa .sh-b');b.innerHTML=formHTML(F,'mano');if(!/^(ent|sal|mq|cq|foto|op9x)/.test(d.a))siguiente(b);}
     return;}
@@ -1194,7 +1237,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePop();closeM()
 document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.in){const root=t.closest('[data-fcx]'),F=FS[root.dataset.fcx];F[t.dataset.in]=t.value;
     if(t.dataset.in==='q9'){root.querySelector('[data-bl="q9"]').innerHTML=listaCIE(CIE9,t.value,'op9');}
-    else{const g=root.querySelector('.fc-g');const f=faltan(F);g.querySelector('.btn').disabled=!!f.length;g.querySelector('small').textContent=f.length?'Falta: '+f.join(', '):'Listo para guardar';}
+    else{const g=root.querySelector('.fc-g');const f=faltan(F);g.querySelector('small').textContent=f.length?'Falta: '+f.join(', '):'Listo para guardar';}
     return;}
   if(t.dataset.ui&&UF){UF[t.dataset.ui]=t.value;const k=t.dataset.ui;
     if(k==='q'){document.querySelector('[data-bl="censo"]').innerHTML=listaCenso();}
