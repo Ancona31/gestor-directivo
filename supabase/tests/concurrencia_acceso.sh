@@ -28,7 +28,7 @@
 #   m) dos canjes simultáneos de boletos del mismo código de un solo uso: entra uno solo y el
 #      código queda gastado.
 #   Cierre de Acceso (0815, parte N del plan):
-#   n) 8 entradas simultáneas con nombre + PIN equivocado (equipos distintos, prehash en rotación):
+#   n) 8 entradas simultáneas con nombre + PIN equivocado (desde su equipo, prehash en rotación):
 #      conteo exacto (4 «incorrecto», 4 «pausado»), un solo aviso de pausa.
 #   o) 5 entradas simultáneas con el PIN bueno durante una rotación (PIN guardado con la pimienta
 #      anterior): las 5 entran, el PIN queda UNA vez guardado con la vigente y sigue sirviendo.
@@ -410,11 +410,15 @@ q -c "insert into privado.pines (personal_id, hash, version, pimienta_version)
              ('$R5', crypt('$(ph vieja "$R5" 135792)', gen_salt('bf', 4)), 2, 101)" >/dev/null
 
 echo "n) 8 entradas simultáneas con nombre + PIN equivocado"
+# Desde su propio equipo (0828: desde equipos ajenos nadie llega a la pausa).
+q -c "insert into public.sesiones_dispositivo
+        (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado, equipo)
+      values ('${D[38]}', '$SERVICIO', '$UNIDAD', 'personal', '$R4', true, false, 'pin', true, sha256('conc-n-tel'))" >/dev/null
 MALO="$(par "$R4" 000000)"
 abrir_barrera_en 0.8; sleep 0.3
 for i in $(seq 8); do
   { esperar_barrera; echo "select resultado from app.entrar_con_pin('$HOSPITAL', '$R4', '$MALO',
-      sha256(convert_to('conc-n-$i', 'UTF8')), 'concurrencia', null);"; } | q_tolerante > "$TMP/n_$i.out" &
+      sha256('conc-n-tel'), 'concurrencia', null);"; } | q_tolerante > "$TMP/n_$i.out" &
 done
 wait
 incorrectos=$(cat "$TMP"/n_*.out | grep -c '^incorrecto$' || true)

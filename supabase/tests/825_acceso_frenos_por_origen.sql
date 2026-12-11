@@ -8,10 +8,10 @@
 --   a) Pareja: 4 fallos al momento (contados), el 5.º al momento y sin contar ('frenado', 2 h), luego
 --      'en_espera' sin comprobar; a las 2 h, 8 h y 24 h un intento más. Nadie se pausa.
 --   b) Origen barrido: tras 10 contados en 7 días, lo suyo ya no cuenta; aviso a la jefatura (uno).
---   c) Presupuesto de la unidad (100 en 24 h, sin los 2 primeros de cada pareja): aviso urgente; luego
---      solo los 2 primeros de cada pareja.
---   d) Presupuesto de la persona (10 en 24 h): aviso con su nombre; luego solo el primer intento de
---      cada origen.
+--   c) Presupuesto de la unidad (100 en 24 h): aviso urgente; luego lo que no cuenta espera (0828).
+--   d) Presupuesto de la persona (10 en 24 h): aviso con su nombre; luego lo que no cuenta espera
+--      (0828: ya no hay «primer intento por origen»).
+--   (Lo de 0828, orígenes de confianza y techos de la unidad, en 828_acceso_frenos_confianza.sql.)
 --   e) Equipo reconocido (sesión vigente) no es origen; el de una sesión revocada, sí.
 --   f) IPv6 por su /48. Refs que no existen y respuestas 'pausado'/'apagado' no cuentan para nada.
 --   g) «Quitar pausa» (la jefatura), «Quitar la espera del PIN» (el moderador, con su colegiada) y un
@@ -159,6 +159,8 @@ create or replace function pg_temp.envejecer(prefijo text, cuanto interval) retu
 language sql security definer set search_path = pg_catalog, public as $$
   update privado.limites_intentos set ventana = ventana - cuanto - interval '1000 years' where clave like prefijo || '%';
   update privado.limites_intentos set ventana = ventana + interval '1000 years' where ventana < now() - interval '900 years';
+  -- 0828: una pareja anterior al PIN no cuenta; el PIN también «se definió antes».
+  update privado.pines set actualizado_en = actualizado_en - cuanto;
 $$;
 create or replace function pg_temp.sin_pausa(persona uuid) returns void
 language sql security definer set search_path = pg_catalog, public as $$
@@ -240,19 +242,19 @@ end $$;
 reset role;
 select pg_temp.borrar_frenos();
 
--- c) Presupuesto de la unidad: 100 sin contar (parejas con 2 o más fallos) en 24 h.
+-- c) Presupuesto de la unidad: 100 sin contar en 24 h (0828: sin «gracia»).
 set local role service_role;
 do $$
 declare v text; r record;
 begin
-  -- Barrer 192.0.2.2 y gastar: 40 personas × 5 intentos (los 2 primeros de cada pareja no gastan).
+  -- Barrer 192.0.2.2 y gastar: 40 personas × 5 intentos.
   for i in 1 .. 10 loop perform pg_temp.res('a', pg_temp.persona(i), '000111', '192.0.2.2'); end loop;
   for i in 1 .. 40 loop
     for t in 1 .. 5 loop perform pg_temp.res('a', pg_temp.persona(i), '00022' || t, '192.0.2.2'); end loop;
   end loop;
   assert pg_temp.avisos('tope_pin_frenados') = 1, 'aviso urgente';
   assert (pg_temp.aviso('tope_pin_frenados')).severidad::text = 'urgente';
-  -- Agotado: pareja con 2 o más fallos, en espera; pareja nueva o con 1, se comprueba (2 por pareja).
+  -- Agotado: lo que no cuenta, en espera; desde una red sin barrer (cuenta) se comprueba.
   r := pg_temp.entrar('a', pg_temp.persona(30), '000333', '192.0.2.2');
   assert r.resultado = 'en_espera' and r.pausado_hasta > now() + interval '23 hours', r::text;
   assert pg_temp.res('a', pg_temp.persona(39), '000111', '192.0.2.3') = 'incorrecto';
@@ -278,10 +280,19 @@ begin
   assert pg_temp.avisos('pin_persona_frenada') = 1;
   assert (pg_temp.aviso('pin_persona_frenada')).titulo = 'Muchos intentos con el nombre de Ana Tres';
   assert pg_temp.contados(pg_temp.u('c3')) = 0;
-  -- Sin presupuesto: desde un origen con fallos, en espera; desde uno nuevo (aunque barrido), se comprueba.
+  -- Sin presupuesto: desde un origen con fallos, en espera; desde otro barrido también (0828: ya no
+  -- hay «primer intento por origen»); desde una red sin barrer, lo suyo cuenta y se comprueba.
   assert pg_temp.res('a', pg_temp.u('c3'), '135792', '192.0.2.13') = 'en_espera';
   for i in 1 .. 10 loop perform pg_temp.res('a', pg_temp.persona(i), '000111', '192.0.2.14'); end loop;
-  assert pg_temp.res('a', pg_temp.u('c3'), '135792', '192.0.2.14') = 'ok', 'la dueña desde una red nueva';
+  assert pg_temp.res('a', pg_temp.u('c3'), '135792', '192.0.2.14') = 'en_espera', 'barrida: espera';
+  -- Los 30 contados de los barridos llenaron además el techo de contados de la unidad desde fuera
+  -- (0828): desde una red sin barrer también espera; en una de confianza (por donde entraron bien 5
+  -- personas esta semana: la del hospital) entra.
+  assert pg_temp.res('a', pg_temp.u('c3'), '135792', '192.0.2.15') = 'en_espera', 'red sin barrer, sin confianza';
+  for i in 21 .. 25 loop
+    assert pg_temp.res('a', pg_temp.persona(i), '135792', '192.0.2.16') = 'ok';
+  end loop;
+  assert pg_temp.res('a', pg_temp.u('c3'), '135792', '192.0.2.16') = 'ok', 'la dueña desde la red de confianza';
 end $$;
 reset role;
 select pg_temp.borrar_frenos();

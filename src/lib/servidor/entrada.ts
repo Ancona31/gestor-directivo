@@ -139,10 +139,10 @@ async function traducir(
         mensaje: `Nombre o PIN incorrectos. Desde aquí hubo muchos intentos equivocados con este nombre: el siguiente, ${esperaLegible(pausadoHasta)}.`,
       };
     case "en_espera":
-      // 0825: desde esta red todavía no le toca otro intento; el PIN no se comprobó.
+      // 0825 y 0828: desde esta red todavía no le toca otro intento; el PIN no se comprobó.
       return {
         resultado: "en_espera",
-        mensaje: `Desde aquí hubo muchos intentos equivocados con este nombre. Podrás intentar desde aquí ${esperaLegible(pausadoHasta)}; con tu huella o desde otra red (tus datos móviles) entras ya.`,
+        mensaje: `Desde aquí hubo muchos intentos equivocados. Podrás intentar desde aquí ${esperaLegible(pausadoHasta)}; con tu huella o en tu teléfono de siempre entras ya.`,
       };
     case "configuracion":
       return { resultado: "configuracion", mensaje: PIN_NO_DISPONIBLE };

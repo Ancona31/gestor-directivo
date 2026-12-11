@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prueba las migraciones de la auditoría de arranque de Acceso (0822–0826) sobre una base COMO
+# Prueba las migraciones de la auditoría de arranque de Acceso (0822–0828) sobre una base COMO
 # STAGING: 0800–0821 ya aplicadas y gente viva (enlaces personales con su teléfono, PIN de 6 con su
 # versión de pimienta, PIN de 4, códigos de alta vigentes, cuentas de fallos de hoy, el plazo de
 # 0808 corriendo). Dos unidades: A (sin dirección, como staging) y B (con una dirección puesta a
@@ -7,6 +7,9 @@
 # (su plazo se borra: los enlaces siguen). Tercera auditoría: también gente de la colegiada y un
 # proveedor con códigos vivos (se anulan por la clave, con un aviso a la jefatura que dice cuántos,
 # y la lista los muestra «Código anulado»), y un PIN apagado y otro en pausa que siguen igual.
+# Quinta auditoría: 0822–0827 primero; luego frenos de 0825 en uso (una pareja en espera, una red
+# barrida, el presupuesto de la unidad agotado, el tope de códigos lleno y boletos con IP de esta
+# semana); luego 0828 encima.
 #
 #   BD_LOCAL=<base> scripts/probar-migracion-arranque.sh
 #
@@ -118,7 +121,40 @@ commit;
 SQL
 echo "→ gente viva sembrada"
 
-for f in "$RAIZ"/supabase/migrations/082[2-9]_*.sql; do
+for f in "$RAIZ"/supabase/migrations/082[2-7]_*.sql; do
+  sql -f "$f" >/dev/null || { echo "✗ $(basename "$f")"; exit 1; }
+  echo "→ $(basename "$f")"
+done
+
+# ── Frenos de 0825 en uso, como los tendría staging al subir 0828 ──────────────
+sql <<'SQL' >/dev/null
+begin;
+create or replace function pg_temp.u(n text) returns uuid
+language sql as $$ select ('00000000-0000-0000-0000-0000009' || n)::uuid $$;
+-- Ana (PIN de hace 10 días): 6 fallos hace una hora desde 198.51.100.50 (su pareja en espera, 8 h).
+update privado.pines set actualizado_en = now() - interval '10 days' where personal_id = pg_temp.u('000c1');
+insert into privado.limites_intentos (clave, ventana, conteo) values
+  ('pin_par:' || pg_temp.u('000a1') || ':' || pg_temp.u('000c1') || ':' || md5('198.51.100.50'), now() - interval '1 hour', 6),
+  -- Una pareja de hace 31 días (la tarea diaria la borra) y una red barrida (10 contados).
+  ('pin_par:' || pg_temp.u('000a1') || ':' || pg_temp.u('000c2') || ':' || md5('198.51.100.52'), now() - interval '31 days', 2),
+  ('pin_contados_origen:' || pg_temp.u('000a1') || ':' || md5('198.51.100.51'), date_trunc('minute', now()) - interval '2 hours', 10),
+  -- El presupuesto sin contar de A agotado (100) y el tope de códigos de 0815 lleno (600 en la hora).
+  ('pin_sin_contar:' || pg_temp.u('000a1'), date_trunc('minute', now()) - interval '1 hour', 100),
+  ('codigo_unidad:' || pg_temp.u('000a1'), date_trunc('hour', now()), 600);
+-- Cinco personas de A entraron bien por 203.0.113.20 esta semana (sus boletos, con la IP).
+insert into privado.boletos_acceso (unidad_id, servicio_id, personal_id, origen, huella, equipo, ip,
+                                    creado_en, vence_en)
+  select pg_temp.u('000a1'), pg_temp.u('000b1'), p, 'pin', sha256(('boleto-red-' || p)::bytea),
+         sha256(('equipo-red-' || p)::bytea), '203.0.113.20', now() - interval '2 days',
+         now() - interval '2 days' + interval '1 minute'
+    from unnest(array[pg_temp.u('000c1'), pg_temp.u('000c2'), pg_temp.u('000c3'), pg_temp.u('000c4'),
+                      pg_temp.u('000c5')]) p;
+commit;
+SQL
+echo "→ frenos de 0825 en uso"
+for f in "$RAIZ"/supabase/migrations/08[2-9][0-9]_*.sql; do
+  n="$(basename "$f" | cut -c1-4)"
+  [[ "$n" > 0827 ]] || continue
   sql -f "$f" >/dev/null || { echo "✗ $(basename "$f")"; exit 1; }
   echo "→ $(basename "$f")"
 done
@@ -185,18 +221,38 @@ begin
            and clave_dedupe = 'codigos_anulados_clave:' || pg_temp.u('000b1')) = 'Anulamos 3 códigos para entrar';
   assert not exists (select from public.notificaciones where servicio_id = pg_temp.u('000b2')
                        and clave_dedupe like 'codigos_anulados_clave:%'), 'B no tenía códigos vivos';
-  -- El PIN apagado y el que estaba en pausa siguen igual tras migrar.
+  -- El PIN apagado y el que estaba en pausa siguen igual tras migrar (desde la red de confianza:
+  -- desde otra, con el presupuesto de A agotado, la respuesta sería «en espera»).
   r := app.entrar_con_pin(a, pg_temp.u('000c6'), pg_temp.hx(pg_temp.u('000c6'), '135792') || ':101',
-                          sha256('equipo-gina'), 'x', '203.0.113.12');
+                          sha256('equipo-gina'), 'x', '203.0.113.20');
   assert r.resultado = 'apagado', r::text;
   r := app.entrar_con_pin(a, pg_temp.u('000c7'), pg_temp.hx(pg_temp.u('000c7'), '135792') || ':101',
-                          sha256('equipo-hugo'), 'x', '203.0.113.13');
+                          sha256('equipo-hugo'), 'x', '203.0.113.20');
   assert r.resultado = 'pausado' and r.pausado_hasta > now() + interval '7 minutes', r::text;
   assert (select fallos_desde_ok from privado.pin_fallos where personal_id = pg_temp.u('000c7') and clase = 'otros') = 5;
   -- La cuenta de hoy de «nadie» (0817) sigue contando (ya no se borra cada día).
   r := app.revisar_codigo(a, pg_temp.u('00099'), hmac('codigo:0000', 'pimienta-staging', 'sha256'),
                           sha256('equipo-nadie'));
   assert r.resultado = 'incorrecto' and r.restantes = 1, r::text;
+  -- 0828 sobre los frenos de 0825: la pareja de Ana sigue en espera; la red por la que entraron 5
+  -- personas esta semana ya es de confianza (de los boletos) y otra no; el tope de códigos de 600
+  -- por hora ya no frena a nadie (arriba: el 00099 entró a revisar su código).
+  r := app.entrar_con_pin(a, pg_temp.u('000c1'), pg_temp.hx(pg_temp.u('000c1'), '135792') || ':101',
+                          sha256('equipo-ana-2'), 'x', '198.51.100.50');
+  assert r.resultado = 'en_espera' and not r.comprobado, r::text;
+  assert app.origen_de_confianza(a, '203.0.113.20') = 'confianza';
+  assert app.origen_de_confianza(a, '203.0.113.21') = 'normal';
+  assert app.origen_de_confianza('no-existe', '203.0.113.20') is null;
+  -- Con el presupuesto de A agotado, en la red de confianza un error de dedo y luego el PIN bueno.
+  r := app.entrar_con_pin(a, pg_temp.u('000c1'), pg_temp.hx(pg_temp.u('000c1'), '999999') || ':101',
+                          sha256('equipo-ana-3'), 'x', '203.0.113.20');
+  assert r.resultado = 'incorrecto' and r.comprobado, r::text;
+  r := app.entrar_con_pin(a, pg_temp.u('000c1'), pg_temp.hx(pg_temp.u('000c1'), '135792') || ':101',
+                          sha256('equipo-ana-3'), 'x', '203.0.113.20');
+  assert r.resultado = 'ok', r::text;
+  perform app.mantener_accesos();
+  assert not exists (select from privado.limites_intentos where clave like 'pin\_par:%' || pg_temp.u('000c2') || '%');
+  assert exists (select from privado.limites_intentos where clave like 'pin\_par:%' || pg_temp.u('000c1') || ':' || md5('198.51.100.50'));
   -- Salud: nada falta en la base salvo la tarea (sin pg_cron aquí).
   assert (select unidades_sin_direccion from app.salud_acceso()) = 0;
 end $$;
@@ -214,5 +270,5 @@ do $$ begin
 end $$;
 rollback;
 SQL
-echo "✓ 0822–0827 sobre datos como staging: direcciones, plazos, PIN (también apagados y en pausa), códigos (personal, colegiada y proveedores) y enlaces bien"
+echo "✓ 0822–0827 y luego 0828 (con frenos en uso) sobre datos como staging: direcciones, plazos, PIN (también apagados y en pausa), códigos (personal, colegiada y proveedores), enlaces, parejas, redes de confianza y tarea diaria bien"
 psql -X -q -d postgres -c "drop database if exists $BD with (force)"

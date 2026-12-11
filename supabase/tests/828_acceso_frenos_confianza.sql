@@ -109,6 +109,9 @@ begin
    where ventana < now() - interval '900 years';
   update privado.pin_fallos set pausado_hasta = pausado_hasta - cuanto
    where pausado_hasta is not null and unidad_id = pg_temp.unidad(pg_temp.aqui());
+  -- Y cuándo se definió cada PIN (0828: una pareja anterior al PIN no cuenta).
+  update privado.pines k set actualizado_en = k.actualizado_en - cuanto
+    from public.personal x where x.id = k.personal_id and x.unidad_id = pg_temp.unidad(pg_temp.aqui());
   -- La bitácora también (el tope del hospital mira la última hora): su disparador de inmutable
   -- está apagado en esta prueba (arriba, solo dentro de la transacción).
   update public.eventos_acceso set ocurrido_en = ocurrido_en - cuanto
@@ -253,7 +256,9 @@ begin
       if v = 'pausado' then perform pg_temp.pasar(interval '11 minutes'); end if;
     end loop;
   end loop;
-  perform pg_temp.medir('PIN de la víctima comprobados desde fuera', pg_temp.comprobados(current_setting('esc.nombre')));
+  perform pg_temp.medir('PIN de la víctima comprobados desde fuera',
+                        (select count(*) from r where escenario = current_setting('esc.nombre')
+                            and persona = pg_temp.persona(7) and resultado in ('incorrecto', 'frenado')));
   v := pg_temp.pin(pg_temp.persona(7), '999999', '203.0.113.5');
   perform pg_temp.medir('su error de dedo en el hospital', v);
   v := pg_temp.pin(pg_temp.persona(7), '135792', '203.0.113.5');

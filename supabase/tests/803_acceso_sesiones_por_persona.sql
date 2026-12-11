@@ -193,6 +193,15 @@ begin
 end $$;
 
 -- ── 2. Pausa, apagado y límite por equipo ──────────────────────────────────────
+-- 0828: desde un equipo que no es suyo nadie llega a la pausa ni al apagado; desde el suyo (una
+-- sesión suya vigente, «p-suyo» de c4 y «q-suyo» de c6), sí.
+reset role;
+insert into auth.users (id, is_anonymous) values (pg_temp.u('e4'), true), (pg_temp.u('e6'), true);
+insert into public.sesiones_dispositivo
+  (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado, equipo)
+values (pg_temp.u('e4'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c4'), true, false, 'pin', true, pg_temp.eq('p-suyo')),
+       (pg_temp.u('e6'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c6'), true, false, 'pin', true, pg_temp.eq('q-suyo'));
+set local role service_role;
 do $$
 declare
   i integer;
@@ -202,22 +211,27 @@ begin
   for i in 1 .. 4 loop
     assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c4'), '000111', 'p') = 'incorrecto';
   end loop;
-  -- 0825: desde ese mismo origen (sin IP, el equipo) ya no se prueba a c4; el quinto llega de otro.
+  -- 0825: desde ese mismo origen (sin IP, el equipo) ya no se prueba a c4.
   assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c4'), '000111', 'p') = 'frenado';
-  r := pg_temp.entrar('hgz-prueba-803-a', pg_temp.u('c4'), '000111', 'p-otro');
-  assert r.resultado = 'pausado' and r.pausado_hasta = now() + interval '10 minutes';
+  -- 0828: desde otro equipo ajeno, tampoco cuenta (ya lleva 4): no se pausa.
+  assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c4'), '000111', 'p-otro') = 'incorrecto';
+  assert (pg_temp.fallos(pg_temp.u('c4'), 'otros')).pausado_hasta is null;
+  -- Desde su propio equipo, el quinto la pausa.
+  r := pg_temp.entrar('hgz-prueba-803-a', pg_temp.u('c4'), '000111', 'p-suyo');
+  assert r.resultado = 'pausado' and r.pausado_hasta = now() + interval '10 minutes', r::text;
   r := pg_temp.entrar('hgz-prueba-803-a', pg_temp.u('c4'), '135792', 'p-otro');
   assert r.resultado = 'pausado' and r.boleto is null, 'pausado aunque ponga el bueno';
-  -- c6: 10 fallos sin acierto desde equipos nuevos (de 10 orígenes) apagan su PIN (con la pausa
-  -- vencida).
-  for i in 1 .. 5 loop
+  -- c6: 10 fallos desde 10 equipos ajenos no lo apagan (se queda en 4); desde el suyo, 10 sí.
+  for i in 1 .. 10 loop
     perform pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q' || i);
   end loop;
+  assert (pg_temp.fallos(pg_temp.u('c6'), 'otros')).fallos_desde_ok = 4;
+  assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q-suyo') = 'pausado';
   perform pg_temp.expirar(pg_temp.u('c6'));
   for i in 6 .. 9 loop
-    assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q' || i) = 'incorrecto';
+    assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q-suyo') = 'incorrecto';
   end loop;
-  assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q10') = 'apagado';
+  assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '000111', 'q-suyo') = 'apagado';
   assert pg_temp.res('hgz-prueba-803-a', pg_temp.u('c6'), '135792', 'q11') = 'apagado';
   -- El mismo equipo: 20 intentos por 10 min en la unidad (cuentan también los frenados).
   e := null;
@@ -232,6 +246,7 @@ begin
   assert e = '54000', 'demasiados intentos desde un equipo';
 end $$;
 reset role;
+update public.sesiones_dispositivo set revocada_en = now() where id in (pg_temp.u('e4'), pg_temp.u('e6'));
 
 -- ── 3. Tope del hospital: A en pausa, B no ─────────────────────────────────────
 insert into public.eventos_acceso (unidad_id, servicio_id, tipo, detalle)

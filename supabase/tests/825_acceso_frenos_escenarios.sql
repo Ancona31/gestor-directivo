@@ -87,6 +87,9 @@ begin
    where ventana < now() - interval '900 years';
   update privado.pin_fallos set pausado_hasta = pausado_hasta - cuanto
    where pausado_hasta is not null and unidad_id = pg_temp.unidad(pg_temp.aqui());
+  -- Y cuándo se definió cada PIN (0828: una pareja anterior al PIN no cuenta).
+  update privado.pines k set actualizado_en = k.actualizado_en - cuanto
+    from public.personal x where x.id = k.personal_id and x.unidad_id = pg_temp.unidad(pg_temp.aqui());
   -- Con las estadísticas al día el planificador usa los índices (dentro de una sola transacción
   -- larga la tabla crece y un recorrido completo por intento haría la prueba lentísima).
   analyze privado.limites_intentos;
@@ -212,6 +215,8 @@ do $$
 declare
   v text; x record; contra_victima integer := 0; k integer; ip text; j integer := 0;
 begin
+  -- La red del hospital es la de siempre: esta semana entraron bien por ella (0828: de confianza).
+  for i in 390 .. 395 loop perform pg_temp.pin(pg_temp.persona(i), '135792', '203.0.113.5'); end loop;
   -- Barrer las 3 IP del atacante y la del hospital (insider): 10 fallos contados cada una.
   for k in 1 .. 4 loop
     ip := case when k = 4 then '203.0.113.5' else '198.51.100.' || k end;

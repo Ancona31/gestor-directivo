@@ -11,7 +11,7 @@ import {
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { huellaEquipo } from "@/lib/servidor/equipo";
-import { ipDelCliente, origenDeIp } from "@/lib/servidor/origen";
+import { enVercel, ipDelCliente, origenDeIp } from "@/lib/servidor/origen";
 import {
   claveDeIntento,
   descartarUsuarioAnonimo,
@@ -42,59 +42,80 @@ const FORMA_HOSPITAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const FORMA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * Freno por IP de cada punto público de la entrada, además de los de la base por equipo, por
- * persona y por origen (0815–0825). La IP sale solo de ipDelCliente (src/lib/servidor/origen.ts).
- * Detrás del NAT del hospital comparten IP todos los teléfonos, así que (tercera auditoría):
- *  - Ventana DESLIZANTE por minuto (app.freno_por_ip, 0825), no fija: nada se reinicia de golpe ni
- *    se acumula hasta una hora fija.
- *  - En la entrada con PIN y con código cuentan solo los FALLOS (`soloFallos`), nunca los «ok»: un
- *    hospital entero puede entrar por la misma IP.
- *  - Sin IP (fuera de Vercel sin x-forwarded-for confiable) no se junta todo el despliegue en una
- *    clave «sin IP»: el freno por IP no se aplica (quedan los de la base por equipo); el de
- *    búsqueda por IP+equipo usa solo el equipo.
- * Números:
- *  - entrar_con_pin: 150 fallos en 15 min. Un cambio de turno de 150 personas en 15 min con 15 %
- *    que se equivoca (1 o 2 veces) da ~23 personas y ~35 fallos: 4 veces de margen. El freno fino
- *    contra adivinanzas es el de la base (por persona y origen, 0825).
- *  - codigo_entrada: 100 fallos en 15 min (revisar y canjear cuentan solo si fallan). Un día de
- *    altas de 200 con 15 % de error, aun si todos llegan en el mismo cuarto de hora: ~30 personas,
- *    ~60 fallos.
- *  - buscar_personas_equipo: 30 búsquedas en 10 min por IP y equipo (sin IP, por equipo).
- *  - buscar_personas: 200 búsquedas en 2 min por IP. 50 personas que llegan en los mismos 2
- *    minutos y buscan 4 veces cada una. Si alguien en el Wi-Fi lo agota cambiando de cookie, el
- *    resto espera un minuto (la ventana es corta y deslizante), no el resto del día.
+ * persona y por origen (0815–0828). La IP sale solo de ipDelCliente (src/lib/servidor/origen.ts).
+ * Detrás del NAT del hospital comparten IP todos los teléfonos, así que (tercera a quinta auditoría):
+ *  - Ventana DESLIZANTE por minuto (app.freno_por_ip, 0825): nada se reinicia de golpe.
+ *  - La clave es la del hospital y el origen (IPv4, o el /48 de una IPv6): un hospital no gasta el
+ *    freno de otro.
+ *  - Primero el hospital (app.origen_de_confianza, 0828): si no existe, «sin hospital» sin escribir
+ *    nada. Y si la red es «de confianza» (por ella entraron bien 5 personas distintas en 7 días: la
+ *    del hospital), todos los máximos son 10 veces mayores: nadie de fuera la llena.
+ *  - En la entrada con PIN y con código cuentan solo los FALLOS, nunca los «ok», y aparte los que
+ *    la base COMPROBÓ (había un PIN o un código vigente de esa persona) de los que no (refs que no
+ *    existen, gente sin PIN): 300 refs inventadas ya no gastan el freno de los PIN de verdad. La
+ *    marca `comprobado` se queda en el servidor; la respuesta a la persona no cambia.
+ *  - Sin IP: en producción (Vercel, o ACCESO_EXIGIR_IP=1) no se entra con PIN ni con código ni se
+ *    busca (respuesta de configuración: es un problema del servidor, no de la persona). En local y
+ *    en las pruebas (sin esa configuración) el freno por IP no se aplica y quedan los de la base.
+ * Números (fuera de la red de confianza):
+ *  - entrar_con_pin: 150 fallos comprobados en 15 min. El freno fino contra adivinanzas es el de
+ *    la base (por persona, origen y unidad, 0828: a lo más 130 PIN comprobados al día desde fuera).
+ *  - pin_sin_comprobar y codigo_sin_comprobar: 600 en 15 min (nadie de buena fe los produce).
+ *  - codigo_entrada: 100 fallos comprobados en 15 min (revisar y canjear).
+ *  - buscar_personas: 200 búsquedas en 2 min. El freno por equipo de la búsqueda está en la base
+ *    (app.buscar_personas, ya con el hospital comprobado).
  *  - huella_entrada: 300 en 10 min; direccion_hospital: 600 en 10 min (cada apertura de /h/).
  */
 const FRENO_IP = {
   entrar_con_pin: { maximo: 150, ventanaSegundos: 15 * 60, soloFallos: true },
+  pin_sin_comprobar: { maximo: 600, ventanaSegundos: 15 * 60, soloFallos: true },
   codigo_entrada: { maximo: 100, ventanaSegundos: 15 * 60, soloFallos: true },
-  buscar_personas_equipo: { maximo: 30, ventanaSegundos: 10 * 60, soloFallos: false },
+  codigo_sin_comprobar: { maximo: 600, ventanaSegundos: 15 * 60, soloFallos: true },
   buscar_personas: { maximo: 200, ventanaSegundos: 2 * 60, soloFallos: false },
   huella_entrada: { maximo: 300, ventanaSegundos: 10 * 60, soloFallos: false },
   direccion_hospital: { maximo: 600, ventanaSegundos: 10 * 60, soloFallos: false },
 } as const;
 
+/** En una red de confianza los máximos se multiplican por esto. */
+const POR_CONFIANZA = 10;
+
 type OperacionFrenada = keyof typeof FRENO_IP;
+
+/** ¿Hay que tener la IP del cliente para entrar? En Vercel siempre; fuera, si se pide. */
+function ipObligatoria(): boolean {
+  return enVercel() || process.env.ACCESO_EXIGIR_IP === "1";
+}
 
 /**
  * La clave del freno (HMAC del servidor), o null si sin IP ese freno no se aplica. La IP se agrupa
- * como en la base (cuarta auditoría, E): IPv4 tal cual, IPv6 por su /48 (origenDeIp).
+ * como en la base (IPv4 tal cual, IPv6 por su /48) y va con el hospital si se conoce.
  */
-function claveDelFreno(operacion: OperacionFrenada, ip: string | null, equipo?: string) {
+function claveDelFreno(operacion: OperacionFrenada, ip: string | null, hospital?: string) {
   const origen = origenDeIp(ip);
-  if (equipo !== undefined) return claveDeIntento(operacion, `${origen ?? "sin-ip"}|${equipo}`);
-  return origen ? claveDeIntento(operacion, origen) : null;
+  return origen ? claveDeIntento(operacion, `${hospital ?? "-"}|${origen}`) : null;
 }
 
 /** Operaciones cuyo freno lleno se avisa a la jefatura del hospital (app.registrar_freno_ip). */
-const SE_AVISA = new Set<OperacionFrenada>(["entrar_con_pin", "codigo_entrada", "buscar_personas"]);
+const SE_AVISA = new Set<OperacionFrenada>([
+  "entrar_con_pin",
+  "pin_sin_comprobar",
+  "codigo_entrada",
+  "codigo_sin_comprobar",
+  "buscar_personas",
+]);
 
-async function frenoPorIp(clave: string, operacion: OperacionFrenada, sumar: boolean) {
+async function frenoPorIp(
+  clave: string,
+  operacion: OperacionFrenada,
+  sumar: boolean,
+  confianza: boolean,
+) {
   const { maximo, ventanaSegundos } = FRENO_IP[operacion];
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("freno_por_ip", {
       p_clave: clave,
-      p_maximo: maximo,
+      p_maximo: confianza ? maximo * POR_CONFIANZA : maximo,
       p_ventana: `${ventanaSegundos} seconds`,
       p_sumar: sumar,
     });
@@ -103,20 +124,19 @@ async function frenoPorIp(clave: string, operacion: OperacionFrenada, sumar: boo
 }
 
 /**
- * true si esta IP (y, si se da, este equipo) sigue dentro del freno de esa operación. Las que
- * cuentan todo suman este intento; las de `soloFallos` solo consultan (el fallo lo suma
- * `contarFallo`).
+ * true si esta IP sigue dentro del freno de esa operación en ese hospital. Las que cuentan todo
+ * suman este intento; las de `soloFallos` solo consultan (el fallo lo suma `contarFallo`).
  */
 async function dentroDelFreno(
   operacion: OperacionFrenada,
   ip: string | null,
-  equipo?: string,
   hospital?: string,
+  confianza = false,
 ) {
-  const clave = claveDelFreno(operacion, ip, equipo);
+  const clave = claveDelFreno(operacion, ip, hospital);
   if (!clave) return true;
-  const dentro = await frenoPorIp(clave, operacion, !FRENO_IP[operacion].soloFallos);
-  // Lleno: la jefatura se entera (a lo más un aviso por hora y operación; nunca falla hacia arriba).
+  const dentro = await frenoPorIp(clave, operacion, !FRENO_IP[operacion].soloFallos, confianza);
+  // Lleno: la jefatura se entera (a lo más un aviso al día; nunca falla hacia arriba).
   if (!dentro && hospital && SE_AVISA.has(operacion))
     await clientePrivilegiado()
       .schema("app")
@@ -129,9 +149,27 @@ async function dentroDelFreno(
 }
 
 /** Cuenta un fallo en el freno por IP de esa operación (nunca falla hacia arriba). */
-async function contarFallo(operacion: OperacionFrenada, ip: string | null) {
-  const clave = claveDelFreno(operacion, ip);
-  if (clave) await frenoPorIp(clave, operacion, true).catch(() => undefined);
+async function contarFallo(
+  operacion: OperacionFrenada,
+  ip: string | null,
+  hospital: string,
+  confianza: boolean,
+) {
+  const clave = claveDelFreno(operacion, ip, hospital);
+  if (clave) await frenoPorIp(clave, operacion, true, confianza).catch(() => undefined);
+}
+
+/**
+ * Antes de cualquier freno por IP de la entrada: el hospital existe y si esta red es de confianza
+ * (app.origen_de_confianza, 0828). null: el hospital no existe (nada se escribe).
+ */
+async function confianzaDe(hospital: string, ip: string | null): Promise<boolean | null> {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("origen_de_confianza", { p_hospital: hospital, p_ip: ip as string });
+  if (error) falla("origen_de_confianza", error);
+  if (data !== "confianza" && data !== "normal") return null;
+  return data === "confianza";
 }
 
 /** Freno por IP de la dirección fija del hospital (/h/<código>). */
@@ -233,6 +271,23 @@ async function contexto() {
   };
 }
 
+type Contexto = NonNullable<Awaited<ReturnType<typeof contexto>>>;
+
+/**
+ * El contexto y, antes de cualquier freno por IP, si el hospital existe y si esta red es de
+ * confianza. Sin IP donde es obligatoria, no se sigue (ni se escribe nada).
+ */
+async function llegada(): Promise<
+  { c: Contexto; confianza: boolean } | { falta: "sin_hospital" | "sin_ip" }
+> {
+  const c = await contexto();
+  if (!c) return { falta: "sin_hospital" };
+  if (!c.ip && ipObligatoria()) return { falta: "sin_ip" };
+  const confianza = await confianzaDe(c.hospital, c.ip);
+  if (confianza === null) return { falta: "sin_hospital" };
+  return { c, confianza };
+}
+
 // ── Búsqueda de nombre ───────────────────────────────────────────────────────
 
 export interface Coincidencia {
@@ -248,12 +303,11 @@ export type ResultadoBusqueda =
 
 /** Desde 3 letras, hasta 6 coincidencias del hospital de este equipo; nunca la lista completa. */
 export async function buscarPersonas(texto: string): Promise<ResultadoBusqueda> {
-  const c = await contexto();
-  if (!c) return { ok: false, motivo: "sin_hospital" };
-  if (!(await dentroDelFreno("buscar_personas_equipo", c.ip, c.equipo)))
-    return { ok: false, motivo: "demasiadas" };
-  // Lleno el de la IP (todo el hospital): esperar un minuto, no el resto del día.
-  if (!(await dentroDelFreno("buscar_personas", c.ip, undefined, c.hospital)))
+  const l = await llegada();
+  if ("falta" in l) return { ok: false, motivo: l.falta === "sin_ip" ? "error" : "sin_hospital" };
+  const { c, confianza } = l;
+  // Lleno el de la IP: esperar un minuto, no el resto del día. (El de cada equipo está en la base.)
+  if (!(await dentroDelFreno("buscar_personas", c.ip, c.hospital, confianza)))
     return { ok: false, motivo: "espera" };
   const { data, error } = await clientePrivilegiado()
     .schema("app")
@@ -365,9 +419,18 @@ const ENTRADAS: readonly string[] = [
  * unidad en la base; el PIN va como prehash con la pimienta. Solo con «ok» se crea la sesión.
  */
 export async function entrarConPin(ref: string, pin: string, recordar = true): Promise<Entrada> {
-  const c = await contexto();
-  if (!c) return { resultado: "sin_hospital", pausadoHasta: null, canje: null };
-  if (!(await dentroDelFreno("entrar_con_pin", c.ip, undefined, c.hospital)))
+  const l = await llegada();
+  if ("falta" in l)
+    return {
+      resultado: l.falta === "sin_ip" ? "configuracion" : "sin_hospital",
+      pausadoHasta: null,
+      canje: null,
+    };
+  const { c, confianza } = l;
+  if (
+    !(await dentroDelFreno("entrar_con_pin", c.ip, c.hospital, confianza)) ||
+    !(await dentroDelFreno("pin_sin_comprobar", c.ip, c.hospital, confianza))
+  )
     return { resultado: "demasiados", pausadoHasta: null, canje: null };
   // Una ref o un PIN con forma inválida responden igual y en el mismo tiempo que un PIN
   // incorrecto: se comprueba en la base como alguien que no existe (bcrypt ficticio, sin atajo).
@@ -397,11 +460,19 @@ export async function entrarConPin(ref: string, pin: string, recordar = true): P
     resultado?: string;
     boleto?: string | null;
     pausado_hasta?: string | null;
+    comprobado?: boolean | null;
   } | null;
   if (error || !fila?.resultado || !ENTRADAS.includes(fila.resultado))
     falla("entrar_con_pin", error);
   const resultado = fila.resultado as ResultadoEntrada;
-  if (FALLOS_DE_PIN.has(resultado)) await contarFallo("entrar_con_pin", c.ip);
+  // `comprobado` (hubo un PIN contra el cual comparar) decide el freno; nunca sale de aquí.
+  if (FALLOS_DE_PIN.has(resultado))
+    await contarFallo(
+      fila.comprobado ? "entrar_con_pin" : "pin_sin_comprobar",
+      c.ip,
+      c.hospital,
+      confianza,
+    );
   if (resultado !== "ok" || !fila.boleto)
     return { resultado, pausadoHasta: fila.pausado_hasta ?? null, canje: null };
   const canje = await canjear(fila.boleto, c.equipo, recordar);
@@ -460,6 +531,28 @@ function personaYHuella(ref: string, texto: string) {
 /** Lo que cuenta como fallo de código en el freno por IP (adivinar da «incorrecto» o «anulado»). */
 const FALLOS_DE_CODIGO = new Set<ResultadoCodigo>(["incorrecto", "anulado"]);
 
+/** Los dos frenos por IP de los códigos (los comprobados y los que no) tienen lugar. */
+async function dentroDelDeCodigo(c: Contexto, confianza: boolean) {
+  return (
+    (await dentroDelFreno("codigo_entrada", c.ip, c.hospital, confianza)) &&
+    (await dentroDelFreno("codigo_sin_comprobar", c.ip, c.hospital, confianza))
+  );
+}
+
+/** Un código equivocado: al freno de los comprobados (había un código vigente) o al otro. */
+async function contarFalloDeCodigo(
+  c: Contexto,
+  confianza: boolean,
+  comprobado: boolean | null | undefined,
+) {
+  await contarFallo(
+    comprobado ? "codigo_entrada" : "codigo_sin_comprobar",
+    c.ip,
+    c.hospital,
+    confianza,
+  );
+}
+
 function aResultado(valor: string | undefined): ResultadoCodigo {
   return (valor && RESULTADOS_CODIGO.includes(valor) ? valor : "incorrecto") as ResultadoCodigo;
 }
@@ -472,10 +565,10 @@ export async function revisarCodigo(ref: string, texto: string): Promise<Revisio
     tipo: null,
     restantes: null,
   });
-  const c = await contexto();
-  if (!c) return nada("sin_hospital");
-  if (!(await dentroDelFreno("codigo_entrada", c.ip, undefined, c.hospital)))
-    return nada("demasiados");
+  const l = await llegada();
+  if ("falta" in l) return nada(l.falta === "sin_ip" ? "configuracion" : "sin_hospital");
+  const { c, confianza } = l;
+  if (!(await dentroDelDeCodigo(c, confianza))) return nada("demasiados");
   const buscado = personaYHuella(ref, texto);
   if (!buscado) return nada("configuracion");
   const { persona, huella } = buscado;
@@ -491,10 +584,11 @@ export async function revisarCodigo(ref: string, texto: string): Promise<Revisio
     nombre?: string | null;
     tipo?: string | null;
     restantes?: number | null;
+    comprobado?: boolean | null;
   } | null;
   if (error || !fila?.resultado) falla("revisar_codigo", error);
   const resultado = aResultado(fila.resultado);
-  if (FALLOS_DE_CODIGO.has(resultado)) await contarFallo("codigo_entrada", c.ip);
+  if (FALLOS_DE_CODIGO.has(resultado)) await contarFalloDeCodigo(c, confianza, fila.comprobado);
   return {
     resultado,
     nombre: resultado === "ok" ? (fila.nombre ?? null) : null,
@@ -520,10 +614,10 @@ export async function entrarConCodigo(ref: string, texto: string): Promise<Entra
     restantes,
     canje: null,
   });
-  const c = await contexto();
-  if (!c) return nada("sin_hospital");
-  if (!(await dentroDelFreno("codigo_entrada", c.ip, undefined, c.hospital)))
-    return nada("demasiados");
+  const l = await llegada();
+  if ("falta" in l) return nada(l.falta === "sin_ip" ? "configuracion" : "sin_hospital");
+  const { c, confianza } = l;
+  if (!(await dentroDelDeCodigo(c, confianza))) return nada("demasiados");
   const buscado = personaYHuella(ref, texto);
   if (!buscado) return nada("configuracion");
   const { persona, huella } = buscado;
@@ -544,10 +638,11 @@ export async function entrarConCodigo(ref: string, texto: string): Promise<Entra
     tipo?: string | null;
     boleto?: string | null;
     restantes?: number | null;
+    comprobado?: boolean | null;
   } | null;
   if (error || !fila?.resultado) falla("canjear_codigo", error);
   const resultado = aResultado(fila.resultado);
-  if (FALLOS_DE_CODIGO.has(resultado)) await contarFallo("codigo_entrada", c.ip);
+  if (FALLOS_DE_CODIGO.has(resultado)) await contarFalloDeCodigo(c, confianza, fila.comprobado);
   if (resultado !== "ok" || !fila.boleto || !fila.persona)
     return nada(resultado === "ok" ? "incorrecto" : resultado, fila.restantes ?? null);
   const canje = await canjear(fila.boleto, c.equipo, true);
@@ -577,7 +672,8 @@ export async function sujetoDeEntrada(crear: boolean): Promise<string | null> {
 export async function personaDeCredencial(credencial: string) {
   const hospital = await hospitalRecordado();
   if (!hospital || credencial.length > 1024) return null;
-  if (!(await dentroDelFreno("huella_entrada", ipDelCliente(await headers())))) return null;
+  if (!(await dentroDelFreno("huella_entrada", ipDelCliente(await headers()), hospital)))
+    return null;
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("persona_de_credencial", { p_hospital: hospital, p_credencial: credencial });

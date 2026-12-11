@@ -1126,7 +1126,16 @@ begin
     ('app.registrar_freno_ip(text, text)', '{service_role}'),
     ('app.fn_quitar_espera_colegiada(uuid)', '{authenticated}'),
     ('app.libre_desde(text, integer)', '{}'),
-    ('app.version_de_codigos_nuevos(bytea[], smallint)', '{service_role}'),
+    ('app.version_de_codigos_nuevos(uuid, bytea[], smallint)', '{service_role}'),
+    -- 0828 · Acceso: orígenes de confianza (quinta auditoría).
+    ('app.red_de_confianza(inet)', '{}'),
+    ('app.tras_prefijo(text)', '{}'),
+    ('app.con_prefijo(text, text)', '{}'),
+    ('app.apuntar_entrada_buena()', '{}'),  -- disparador de privado.boletos_acceso
+    ('app.es_origen_de_confianza(uuid, inet)', '{}'),
+    ('app.origen_de_confianza(text, inet)', '{service_role}'),
+    ('app.avisar_techo_de_pin(uuid)', '{}'),
+    ('app.hay_codigo_que_probar(uuid, uuid)', '{}'),
     ('app.tarea_de_accesos_programada()', '{}'),
     ('app.salud_acceso()', '{service_role}'),
     ('app.registrar_limite_anonimos(text, text)', '{service_role}'),

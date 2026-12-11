@@ -100,4 +100,17 @@ await comprobar("sin sesión, el piso no se abre", async () => {
 for (const { nombre, ok, detalle } of resultados) {
   console.log(`${ok ? "✓" : "✗"} ${nombre}: ${detalle}`);
 }
+// Quinta auditoría: no saber si los inicios anónimos están encendidos no hace fallar la prueba (la
+// base y la pimienta sí se comprobaron), pero se dice aparte y claro: sin ellos nadie entra en un
+// equipo nuevo.
+if (
+  Array.isArray(salud?.acceso_advertencias) &&
+  salud.acceso_advertencias.includes("anonimos_desconocido")
+) {
+  console.log(
+    "⚠ ADVERTENCIA: no se pudo saber si Supabase tiene encendidos los inicios anónimos " +
+      "(anonimos_desconocido). Revísalo a mano en Supabase › Authentication › Sign In / Providers › " +
+      "«Allow anonymous sign-ins» o vuelve a correr la prueba: sin ellos nadie entra en un equipo nuevo.",
+  );
+}
 process.exit(resultados.every((r) => r.ok) ? 0 : 1);

@@ -105,6 +105,9 @@ export type Database = {
 "avanzar_prealtas":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"avisar_techo_de_pin":
+{ Args: { "p_unidad": string }; Returns: undefined
+                           },
 "avisos_de":
 { Args: { "cfg": Json,"labs": Json,"p_vpa": Json,"p_vpo": Json }; Returns: Json
                            },
@@ -330,6 +333,9 @@ export type Database = {
 "comprobar_pin":
 { Args: { "p_clase": string,"p_origen_frenado"?: boolean,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
                            },
+"con_prefijo":
+{ Args: { "p_clave": string,"p_prefijo": string }; Returns: boolean
+                           },
 "config_censo":
 { Args: { "servicio": string }; Returns: Json
                            },
@@ -543,6 +549,9 @@ export type Database = {
                            },
 "es_moderador":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"es_origen_de_confianza":
+{ Args: { "p_ip": unknown,"p_unidad": string }; Returns: boolean
                            },
 "espera_cama_abierta_json":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
@@ -1604,6 +1613,9 @@ export type Database = {
 "hash_pin_ficticio":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"hay_codigo_que_probar":
+{ Args: { "p_persona": string,"p_unidad": string }; Returns: boolean
+                           },
 "hay_cuenta_ligada":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -2066,6 +2078,9 @@ export type Database = {
 "orden_vigente":
 { Args: { "servicio": string }; Returns: (string)[]
                            },
+"origen_de_confianza":
+{ Args: { "p_hospital": string,"p_ip": unknown }; Returns: string
+                           },
 "origen_de_ip":
 { Args: { "p_ip": unknown }; Returns: string
                            },
@@ -2479,6 +2494,9 @@ export type Database = {
 "recuperar_jefe":
 { Args: { "p_codigo_hash": string,"p_correo": string }; Returns: string
                            },
+"red_de_confianza":
+{ Args: { "p_ip": unknown }; Returns: string
+                           },
 "registrar_entrante_telegram":
 { Args: { "p_chat_id": number,"p_comando": string,"p_resultado": string }; Returns: undefined
                            },
@@ -2862,6 +2880,9 @@ export type Database = {
 "transicion_vigente":
 { Args: { "p_servicio": string }; Returns: boolean
                            },
+"tras_prefijo":
+{ Args: { "p_prefijo": string }; Returns: string
+                           },
 "tratante_modo":
 { Args: { "servicio": string }; Returns: string
                            },
@@ -2925,7 +2946,7 @@ export type Database = {
 { Args: { "persona": string,"pin": string,"sesion": string }; Returns: string
                            },
 "version_de_codigos_nuevos":
-{ Args: { "p_huellas": (string)[],"p_version": number }; Returns: number
+{ Args: { "p_huellas": (string)[],"p_unidad": string,"p_version": number }; Returns: number
                            },
 "vigencia_aplica":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
