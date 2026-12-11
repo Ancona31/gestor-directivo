@@ -157,3 +157,4 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
   - G7. Mensajes engañosos («Vuelve a intentarlo» ante configuración rota).
   - Requisitos de Supabase sin documentar ni comprobar: inicios anónimos encendidos, su límite por hora, `pg_cron` con `mantener_accesos` programada.
 - **Descartado (propuesta del orquestador):** derivar la dirección del hospital del nombre del hospital.
+- **Dicho por Ángel (11 dic):** «Déjalos sin fecha tope». **Queda:** el plazo de 30 días de los enlaces empieza con el primer canje con código o PIN nuevo del servicio; mientras eso no ocurra, los enlaces siguen sirviendo sin corte y Jefatura lo avisa. **Descartado:** un corte fijo (p. ej. a 60 días) pase lo que pase.

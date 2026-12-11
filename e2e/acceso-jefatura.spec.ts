@@ -315,7 +315,8 @@ test("cerrar sus equipos, quitar su foto y la ficha con sus equipos y su registr
 test("otra unidad no ve a nadie de este servicio ni abre su ficha", async ({ page }) => {
   const a = await sembrarJefatura();
   const b = await sembrarJefatura();
-  sembrarHospital(a.servicioId);
+  const direccionA = sembrarHospital(a.servicioId);
+  const direccionB = sembrarHospital(b.servicioId);
   const deA = await idDe(a.servicioId, a.residente);
   await entrarJefe(page, b);
   await expect(page).toHaveURL(/\/jefatura$/);
@@ -325,6 +326,7 @@ test("otra unidad no ve a nadie de este servicio ni abre su ficha", async ({ pag
   await expect(page.getByText(a.residente)).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: a.residente })).toHaveCount(0);
   await expect(page.locator(`li[data-persona="${deA}"]`)).toHaveCount(0);
-  // Sin dirección fija en su hospital: la de A no se le muestra.
-  await expect(page.getByText(/\/h\/hgz-e2e-/)).toHaveCount(0);
+  // Ve la dirección de SU hospital (0822: nace sola), nunca la de A.
+  await expect(page.locator("[data-direccion]")).toContainText(`/h/${direccionB}`);
+  await expect(page.getByText(`/h/${direccionA}`)).toHaveCount(0);
 });

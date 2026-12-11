@@ -22,7 +22,12 @@ import {
   registrarIntento,
   revocarSesion,
 } from "@/lib/servidor/privilegiado/acceso";
-import { codigoDeHospital, cookiesDelHospital } from "@/lib/servidor/privilegiado/entrada";
+import {
+  apuntarLimiteDeAnonimos,
+  codigoDeHospital,
+  cookiesDelHospital,
+  esRespuestaDeLimite,
+} from "@/lib/servidor/privilegiado/entrada";
 
 /**
  * Canje del enlace secreto (AUDITORIA §5.2): el enlace no es la llave, es el boleto para
@@ -74,6 +79,12 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
     const refrescoAnterior = [...porEscribir.values()];
 
     const { data: alta, error: errorAlta } = await cliente.auth.signInAnonymously();
+    if (esRespuestaDeLimite(errorAlta)) {
+      // Límite de inicios anónimos de Supabase (429): se apunta para la jefatura y se le dice a la
+      // persona que espere un minuto (el enlace no se gasta).
+      await apuntarLimiteDeAnonimos({ enlace: token });
+      return conCookies(redirigir(`${RUTA_SIN_ACCESO}?motivo=limite`), refrescoAnterior);
+    }
     if (errorAlta || !alta.user) {
       throw new Error(`signInAnonymously falló: ${errorAlta?.message ?? "sin usuario"}`);
     }

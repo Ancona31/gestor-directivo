@@ -1,4 +1,12 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import {
+  compartirCodigoDe,
+  esperarResultado,
+  llenarPersonas,
+  simularMenuDeCompartir,
+  textosCompartidos,
+} from "./apoyo/agregar-personas";
+import { elegirNombre, escribirCodigo, escribirPin } from "./apoyo/entrada";
 import { pisoTrasPrimerArranque } from "./apoyo/primer-arranque-piso";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -108,8 +116,10 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
     ).toBeVisible();
-    await expect(page.getByText("Ningún paciente grave.")).toBeVisible();
-    await expect(page.getByText("Aún no se ha entregado ninguna guardia")).toBeVisible();
+    await expect(page.locator("dt", { hasText: "Graves" }).locator("+ dd")).toHaveText("Ninguno");
+    await expect(
+      page.getByText("Sin rol de guardias: la guardia de hoy se ve cuando lo configures."),
+    ).toBeVisible();
 
     const fila = JSON.parse(
       psql(`select json_build_object('zona', u.zona_horaria, 'clave', s.clave, 'segundo', p.requiere_segundo_factor,
@@ -125,6 +135,100 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
       confirmada: true, // confirmada por el servidor, sin depender del correo
     });
     jefe = ctx;
+  });
+
+  // Auditoría de arranque (G5): el flujo NUEVO de punta a punta en un despliegue vacío, sin sembrar
+  // nada del acceso por psql. La dirección del hospital nació sola con /instalar (0822).
+  test("despliegue vacío: el jefe ve su dirección, agrega a una persona, le comparte su código, ella crea su PIN por /h/ y luego entra en un equipo nuevo con nombre y PIN", async ({
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    test.skip(!jefe, "la instalación no quedó");
+    expect(psql("select count(*) from privado.codigos_hospital where revocado_en is null")).toBe(
+      "1",
+    );
+    expect(
+      psql("select count(*) from privado.transicion_acceso where enlaces_hasta is not null"),
+    ).toBe("0"); // el plazo de los enlaces no corre todavía (0823)
+    const page = await jefe!.newPage();
+    await simularMenuDeCompartir(page);
+    await page.goto(`${LOCAL}/jefatura/accesos`);
+    await expect(page.getByRole("heading", { level: 1, name: "Accesos" })).toBeVisible();
+    // La dirección, a la vista, y ningún aviso rojo: todo lo de fuera está puesto.
+    const direccion = ((await page.locator("[data-direccion]").textContent()) ?? "").trim();
+    const hospital = /\/h\/([a-z0-9-]+)$/.exec(direccion)?.[1];
+    expect(hospital).toMatch(/^[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}$/);
+    await expect(page.locator("[data-faltas-del-acceso]")).toHaveCount(0);
+
+    const nombre = "Dra. Primera Persona Prueba";
+    await page.locator("[data-agregar-personas]:visible").click();
+    const alta = page.getByRole("dialog", { name: "Agregar personas" });
+    await alta.getByRole("button", { name: "Médico de base" }).click();
+    await llenarPersonas(alta, [{ nombre }]);
+    await alta.getByRole("button", { name: "Vista previa (1)" }).click();
+    const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
+    // Sin teléfono no se manda nada: queda en «Faltan por entregar», para compartirlo a mano.
+    await previa.getByRole("button", { name: "Agregar y enviar códigos" }).click();
+    const resultado = await esperarResultado(page, /1 persona agregada/);
+    await compartirCodigoDe(page, resultado, nombre);
+    const [mensaje] = await textosCompartidos(page);
+    expect(mensaje).toContain(`/h/${hospital}`);
+    const codigo = /Tu código: (\d{4})\n/.exec(mensaje)?.[1];
+    expect(codigo).toBeTruthy();
+
+    // Ella, en su teléfono: la dirección, «Tengo un código», su nombre, el código y su PIN de 6.
+    const telefono = await browser.newContext({
+      baseURL: LOCAL,
+      viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const tel = await telefono.newPage();
+    await tel.goto(`/h/${hospital}`);
+    await expect(tel).toHaveURL(/\/entrada$/);
+    await tel.getByRole("button", { name: "Tengo un código" }).click();
+    await escribirCodigo(tel, nombre, codigo!);
+    await expect(tel.getByRole("heading", { name: `Hola, ${nombre}` })).toBeVisible();
+    await tel.getByRole("button", { name: "Continuar" }).click();
+    await expect(tel).toHaveURL(/\/bienvenida$/);
+    await escribirPin(tel, "482615");
+    await expect(tel.getByText("Escríbelo otra vez", { exact: true })).toBeVisible();
+    await escribirPin(tel, "482615");
+    await expect(tel.getByRole("heading", { name: "Tu foto" })).toBeVisible();
+    await tel.getByRole("button", { name: "Ahora no" }).click();
+    await tel.getByRole("button", { name: "Empezar" }).click();
+    await expect(tel).not.toHaveURL(/\/(entrada|bienvenida)$/, { timeout: 15_000 });
+    expect(
+      psql(`select count(*) from privado.pines k join public.personal p on p.id = k.personal_id
+             where p.nombre_completo = '${nombre}' and k.hash is not null and k.version = 2`),
+    ).toBe("1");
+    // La entrada nueva ya funcionó: ahora sí corre el plazo de 30 días (0823).
+    expect(
+      psql(`select count(*) from privado.transicion_acceso
+             where enlaces_hasta between current_date + 29 and current_date + 31`),
+    ).toBe("1");
+    await telefono.close();
+
+    // Y en un equipo NUEVO (otro teléfono, otra red): la dirección, su nombre y su PIN, y adentro.
+    const otro = await browser.newContext({
+      baseURL: LOCAL,
+      viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const tel2 = await otro.newPage();
+    await tel2.goto(`/h/${hospital}`);
+    await expect(tel2).toHaveURL(/\/entrada$/);
+    await elegirNombre(tel2, nombre, "primera persona");
+    await escribirPin(tel2, "482615");
+    await expect(tel2.getByRole("heading", { name: "Listo" })).toBeVisible();
+    await tel2.getByRole("button", { name: /^(Ahora no|Empezar)$/ }).click();
+    await expect(tel2).not.toHaveURL(/\/(entrada|bienvenida)$/, { timeout: 15_000 });
+    expect(
+      psql(`select count(*) from public.sesiones_dispositivo s join public.personal p
+              on p.id = s.personal_declarado_id
+             where p.nombre_completo = '${nombre}' and s.revocada_en is null and s.origen = 'pin'`),
+    ).toBe("1");
+    await otro.close();
+    await page.close();
   });
 
   test("piso sin semilla: el médico de base entra con su enlace, ingresa y agrega un estudio", async ({
@@ -196,6 +300,8 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
     await expect(page).toHaveURL(/\/entrar\/segundo-factor/);
     await page.getByRole("button", { name: "Registrar huella o cara" }).click();
     await expect(page).toHaveURL(/\/jefatura$/);
+    // El tablero agrupa los avisos de acceso en un renglón; el aviso de la recuperación está ahí.
+    await page.getByRole("button", { name: /avisos? de acceso/ }).click();
     await expect(
       page.getByText("Se restableció tu acceso con el código de recuperación"),
     ).toBeVisible();

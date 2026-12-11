@@ -5,8 +5,8 @@
 --    es la misma ('anulado:0') con código, sin código, inexistente y de otra unidad.
 -- 2. «Código anulado: mándale otro» en las listas de la jefatura y del moderador (estado
 --    'codigo_anulado'), solo para quien no tiene un PIN que sirva; un código nuevo lo quita.
--- 3. Las cuentas de fallos caducan cada día, igual para la persona que existe y la que no; la
---    tarea diaria borra las viejas de su unidad (y no las de la vecina).
+-- 3. (0824) Las cuentas de fallos ya no caducan cada día: la de un código dura lo que el código; la
+--    de quien no tiene código, 8 días; la tarea diaria borra las viejas de su unidad (no las de B).
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -72,6 +72,11 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Cirugía B', 'cirugia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 4, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'));
+-- Desde 0822 cada unidad nace con su dirección al azar: aquí se usa una conocida (la prueba
+-- termina con rollback: la guarda «nunca sin dirección» se prueba en 822).
+set constraints privado.codigo_hospital_siempre deferred;
+update privado.codigos_hospital set revocado_en = now()
+ where revocado_en is null and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
 insert into privado.codigos_hospital (unidad_id, codigo) values
   (pg_temp.u('a1'), 'hgz-prueba-817-a'), (pg_temp.u('a2'), 'hgz-prueba-817-b');
 insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values
@@ -177,34 +182,37 @@ begin
 end $$;
 reset role;
 
--- ── 3. Las cuentas caducan cada día ────────────────────────────────────────────
--- Ayer: Rosa (A) llevaba 4 fallos y «nadie» (A) también; la vecina tiene una cuenta vieja en B.
-update privado.codigo_fallos set fallos = 4, actualizado_en = now() - interval '2 days'
- where personal_id = pg_temp.u('c1');
-insert into privado.codigo_fallos (personal_id, unidad_id, servicio_id, fallos, actualizado_en)
-values (pg_temp.u('c1'), pg_temp.u('a1'), pg_temp.u('b1'), 4, now() - interval '2 days')
-on conflict (personal_id) do nothing;
+-- ── 3. Las cuentas ya no caducan cada día (0824) ───────────────────────────────
+-- Antes (0817) la cuenta empezaba de nuevo cada día: 4 fallos hoy y 4 mañana nunca anulaban. Ahora
+-- la de un código dura lo que el código y la de quien no tiene código, 8 días desde su primer fallo.
+-- Como si fuera ayer: el código nuevo de Rosa ya lleva 4 fallos; «nadie» (A) también, y otra de A
+-- empezó hace 9 días; la vecina tiene una cuenta vieja en B.
+update privado.codigos_acceso set fallos = 4
+ where personal_id = pg_temp.u('c1') and usado_en is null and anulado_en is null;
 insert into privado.limites_intentos (clave, ventana, conteo) values
-  ('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('98'), date_trunc('day', now(), 'UTC') - interval '2 days', 4),
-  ('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('97'), date_trunc('day', now(), 'UTC') - interval '2 days', 4),
-  ('codigo_persona:' || pg_temp.u('a2') || ':' || pg_temp.u('96'), date_trunc('day', now(), 'UTC') - interval '2 days', 4);
+  ('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('98'), now() - interval '1 day', 4),
+  ('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('97'), now() - interval '9 days', 4),
+  ('codigo_persona:' || pg_temp.u('a2') || ':' || pg_temp.u('96'), now() - interval '9 days', 4);
 set local role service_role;
 do $$
 begin
-  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('c1'), '0011', 'n1') = 'incorrecto:4', 'existe: día nuevo';
-  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('98'), '0011', 'n2') = 'incorrecto:4', 'no existe: igual';
-  assert pg_temp.vigentes(pg_temp.u('c1')) = 1, 'el código nuevo de Rosa sigue';
+  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('c1'), '0011', 'n1') = 'anulado:0', 'su quinto, un día después';
+  assert pg_temp.vigentes(pg_temp.u('c1')) = 0, 'el código de Rosa se anuló';
+  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('98'), '0011', 'n2') = 'anulado:0', 'no existe: igual';
+  assert pg_temp.res('hgz-prueba-817-a', pg_temp.u('97'), '0011', 'n3') = 'incorrecto:4',
+    'la cuenta de hace 9 días empieza de nuevo';
 end $$;
 reset role;
 do $$
 begin
-  assert pg_temp.limites('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('98')) = 1, 'la vieja se borró al contar';
-  -- La tarea diaria de A borra las viejas de su unidad, no las de hoy ni las de B.
+  assert pg_temp.eventos('codigo_anulado_fallos', pg_temp.u('c1')) = 2, 'otra vez: el código nuevo';
+  -- La tarea diaria de A borra las de más de 8 días de su unidad, no las recientes ni las de B.
+  update privado.limites_intentos set ventana = now() - interval '9 days'
+   where clave = 'codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('99');
   perform app.mantener_accesos_servicio(pg_temp.u('b1'));
-  assert pg_temp.limites('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('97')) = 0;
-  assert pg_temp.limites('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('98')) = 1, 'la de hoy sigue';
+  assert pg_temp.limites('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('99')) = 0;
+  assert pg_temp.limites('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('97')) = 1, 'la reciente sigue';
   assert pg_temp.limites('codigo_persona:' || pg_temp.u('a2') || ':') = 1, 'la de B no se toca';
-  assert pg_temp.limites('codigo_persona:' || pg_temp.u('a1') || ':' || pg_temp.u('99')) = 1;
   perform app.mantener_accesos_servicio(pg_temp.u('b2'));
   assert pg_temp.limites('codigo_persona:' || pg_temp.u('a2') || ':') = 0;
 end $$;

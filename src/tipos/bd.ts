@@ -42,6 +42,9 @@ export type Database = {
 "agregado_valido":
 { Args: { "t": string }; Returns: boolean
                            },
+"agregar_tipos_evento_acceso":
+{ Args: { "p_tipos": (string)[] }; Returns: undefined
+                           },
 "al_corriente":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
                            },
@@ -312,6 +315,9 @@ export type Database = {
               "ausente": boolean,"ausente_hasta": string,"grado": string,"id": string,"motivo": string,"nombre": string
             }[]
                            },
+"codigo_hospital_al_azar":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "columnas_censo_apagadas_fabrica":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
@@ -322,7 +328,7 @@ export type Database = {
 { Args: { "p_huella": string,"p_persona": string,"p_unidad": string }; Returns: Record<string, unknown>
                            },
 "comprobar_pin":
-{ Args: { "p_clase": string,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
+{ Args: { "p_clase": string,"p_origen_frenado"?: boolean,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
                            },
 "config_censo":
 { Args: { "servicio": string }; Returns: Json
@@ -341,6 +347,9 @@ export type Database = {
               "auth_user_id": string,"nombre": string,"personal_id": string
             }[]
                            },
+"contar_desde_el_primero":
+{ Args: { "p_clave": string,"p_dura": string }; Returns: number
+                           },
 "contenido_formato_valido":
 { Args: { "p": Json,"p_formato": string }; Returns: boolean
                            },
@@ -351,6 +360,9 @@ export type Database = {
                            },
 "continuar_rotacion":
 { Args: { "p_orden": (string)[],"servicio": string }; Returns: undefined
+                           },
+"crear_codigo_hospital":
+{ Args: { "p_unidad": string }; Returns: string
                            },
 "crear_enlace":
 { Args: { "ambito": Database["public"]['Enums']["ambito_acceso"],"servicio": string }; Returns: string
@@ -388,6 +400,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"cuenta_reciente":
+{ Args: { "p_clave": string,"p_intervalo": string }; Returns: number
+                           },
 "cuota_de_fabrica_al_dia":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -780,6 +795,9 @@ export type Database = {
                            },
 "fn_cambiar_datos_proveedor":
 { Args: { "p_empresa_nombre": string,"p_nombre": string,"p_persona": string,"p_referencia": string }; Returns: undefined
+                           },
+"fn_cambiar_direccion_hospital":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "fn_cambiar_estado":
 { Args: { "p_estado": Database["public"]['Enums']["estado_estancia"],"p_estancia": string,"p_motivo"?: string,"p_version"?: number }; Returns: Database["public"]['Tables']["estancias"]['Row']
@@ -1317,6 +1335,9 @@ export type Database = {
 "fn_quitar_detencion":
 { Args: { "p_detencion": string }; Returns: Json
                            },
+"fn_quitar_espera_colegiada":
+{ Args: { "persona": string }; Returns: undefined
+                           },
 "fn_quitar_foto":
 { Args: { "p_persona": string }; Returns: boolean
                            },
@@ -1515,6 +1536,9 @@ export type Database = {
 "fotos_de_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"freno_por_ip":
+{ Args: { "p_clave": string,"p_maximo": number,"p_sumar": boolean,"p_ventana": string }; Returns: boolean
+                           },
 "fuera_de_unidad_json":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
@@ -1703,6 +1727,9 @@ export type Database = {
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"huella_partes":
+{ Args: { "p_huella": string }; Returns: Record<string, unknown>
+                           },
 "identidad_textos_validos":
 { Args: { "p": Json }; Returns: boolean
                            },
@@ -1714,6 +1741,9 @@ export type Database = {
                            },
 "impreso_filas_valido":
 { Args: { "p": Json }; Returns: boolean
+                           },
+"iniciar_plazo_transicion":
+{ Args: { "p_desde": string,"p_servicio": string }; Returns: string
                            },
 "inicio_de_guardia":
 { Args: { "p_dia": string,"p_servicio": string }; Returns: string
@@ -1815,6 +1845,12 @@ export type Database = {
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
               "accion": "ver"|"exportar"|"reimprimir"|"compartir","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
             }[]
+                           },
+"liberar_frenos_de_persona":
+{ Args: { "p_persona": string,"p_unidad": string }; Returns: undefined
+                           },
+"libre_desde":
+{ Args: { "p_clave": string,"p_maximo": number }; Returns: string
                            },
 "ligar_cuenta":
 { Args: { "persona": string,"usuario": string }; Returns: undefined
@@ -2029,6 +2065,9 @@ export type Database = {
                            },
 "orden_vigente":
 { Args: { "servicio": string }; Returns: (string)[]
+                           },
+"origen_de_ip":
+{ Args: { "p_ip": unknown }; Returns: string
                            },
 "paciente_por_nss":
 { Args: { "p_agregado"?: string,"p_nss": string }; Returns: Json
@@ -2446,11 +2485,17 @@ export type Database = {
 "registrar_evento_acceso":
 { Args: { "p_auth_user"?: string,"p_detalle"?: string,"p_personal"?: string,"p_servicio": string,"p_sesion"?: string,"p_tipo": string }; Returns: undefined
                            },
+"registrar_freno_ip":
+{ Args: { "p_hospital": string,"p_operacion": string }; Returns: undefined
+                           },
 "registrar_intento":
 { Args: { "clave": string,"maximo": number,"ventana": string }; Returns: boolean
                            },
 "registrar_lectura":
 { Args: { "accion": string,"objeto_id": string,"objeto_tipo": string }; Returns: undefined
+                           },
+"registrar_limite_anonimos":
+{ Args: { "p_boleto": string,"p_enlace": string }; Returns: undefined
                            },
 "registrar_llegada_urgencias":
 { Args: { "p_aproximada"?: boolean,"p_estancia": string,"p_llegada": string }; Returns: Database["public"]['Tables']["esperas_de_cama"]['Row']
@@ -2520,7 +2565,7 @@ export type Database = {
                            },
 "resumen_accesos_del_servicio":
 { Args: Record<PropertyKey, never>; Returns: {
-              "con_pin": number,"enlaces_hasta": string,"total": number
+              "con_enlace": number,"con_pin": number,"enlaces_hasta": string,"hoy": string,"plazo_iniciado": boolean,"total": number
             }[]
                            },
 "reto_consumir":
@@ -2570,6 +2615,16 @@ export type Database = {
                            },
 "salud":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"salud_acceso":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "tarea_programada": boolean,"unidades": number,"unidades_sin_direccion": number
+            }[]
+                           },
+"salud_acceso_del_servicio":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "con_direccion": boolean,"fallas_de_clave": number,"limite_anonimos": number,"tarea_programada": boolean
+            }[]
                            },
 "semaforo_de":
 { Args: { "abiertos": (string)[],"cfg": Json,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"labs": Json,"p_vpa": Json,"p_vpo": Json,"vig": Json }; Returns: Json
@@ -2692,6 +2747,12 @@ export type Database = {
                            },
 "sugerencias_laboratorio":
 { Args: { "p_prefijo"?: string }; Returns: Json
+                           },
+"sumar_al_minuto":
+{ Args: { "p_clave": string }; Returns: undefined
+                           },
+"tarea_de_accesos_programada":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "telefono_de":
 { Args: { "p_persona": string }; Returns: string
@@ -2862,6 +2923,9 @@ export type Database = {
                            },
 "verificar_pin":
 { Args: { "persona": string,"pin": string,"sesion": string }; Returns: string
+                           },
+"version_de_codigos_nuevos":
+{ Args: { "p_huellas": (string)[],"p_version": number }; Returns: number
                            },
 "vigencia_aplica":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean

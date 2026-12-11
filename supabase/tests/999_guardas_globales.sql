@@ -995,7 +995,7 @@ begin
     ('app.pin_v1_vigente(uuid)', '{}'),
     ('app.tope_hospital_vigente(uuid)', '{}'),
     ('app.tope_hospital_contar(uuid)', '{}'),
-    ('app.comprobar_pin(uuid, text, text, text)', '{}'),
+    ('app.comprobar_pin(uuid, text, text, text, boolean)', '{}'),
     ('app.fn_desbloquear_con_pin(text, text)', '{authenticated}'),
     ('app.fn_desbloquear_piso(uuid, text, text)', '{authenticated}'),
     ('app.palabras_de_busqueda(text)', '{}'),
@@ -1108,7 +1108,29 @@ begin
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).
-    ('app.direccion_del_hospital()', '{authenticated}');
+    ('app.direccion_del_hospital()', '{authenticated}'),
+    -- Acceso, auditoría de arranque (0822–0826): dirección al azar, plazo de la transición, clave
+    -- equivocada, códigos por vida, frenos por origen y salud. Internas sin grants.
+    ('app.agregar_tipos_evento_acceso(text[])', '{}'),
+    ('app.codigo_hospital_al_azar()', '{}'),
+    ('app.crear_codigo_hospital(uuid)', '{}'),
+    ('app.fn_cambiar_direccion_hospital()', '{authenticated}'),
+    ('app.iniciar_plazo_transicion(uuid, timestamp with time zone)', '{}'),
+    ('app.huella_partes(bytea)', '{}'),
+    ('app.contar_desde_el_primero(text, interval)', '{}'),
+    ('app.origen_de_ip(inet)', '{}'),
+    ('app.sumar_al_minuto(text)', '{}'),
+    ('app.cuenta_reciente(text, interval)', '{}'),
+    ('app.liberar_frenos_de_persona(uuid, uuid)', '{}'),
+    ('app.freno_por_ip(text, integer, interval, boolean)', '{service_role}'),
+    ('app.registrar_freno_ip(text, text)', '{service_role}'),
+    ('app.fn_quitar_espera_colegiada(uuid)', '{authenticated}'),
+    ('app.libre_desde(text, integer)', '{}'),
+    ('app.version_de_codigos_nuevos(bytea[], smallint)', '{service_role}'),
+    ('app.tarea_de_accesos_programada()', '{}'),
+    ('app.salud_acceso()', '{service_role}'),
+    ('app.registrar_limite_anonimos(text, text)', '{service_role}'),
+    ('app.salud_acceso_del_servicio()', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
