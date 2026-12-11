@@ -92,13 +92,16 @@ test("cambio de turno: 150 personas por la misma IP, 25 con un error de dedo, to
     psql(`select count(distinct s.personal_declarado_id) from public.sesiones_dispositivo s
            where s.servicio_id = '${s.servicioId}' and s.origen = 'pin' and s.revocada_en is null`),
   ).toBe(String(PERSONAS));
-  // Nadie quedó en pausa ni con el PIN apagado, y no hubo avisos de origen frenado.
+  // Nadie quedó en pausa ni con el PIN apagado. 25 errores desde una red la «barren» (desde ahí ya
+  // no cuentan para pausar a nadie): la jefatura recibe a lo más un aviso, y nadie espera.
   expect(
     psql(`select count(*) from privado.pin_fallos f join public.personal p on p.id = f.personal_id
            where p.servicio_id = '${s.servicioId}' and f.pausado_hasta is not null`),
   ).toBe("0");
   expect(
-    psql(`select count(*) from public.notificaciones
-           where servicio_id = '${s.servicioId}' and tipo = 'origen_frenado'`),
-  ).toBe("0");
+    Number(
+      psql(`select count(*) from public.notificaciones
+             where servicio_id = '${s.servicioId}' and tipo = 'origen_frenado'`),
+    ),
+  ).toBeLessThanOrEqual(1);
 });
