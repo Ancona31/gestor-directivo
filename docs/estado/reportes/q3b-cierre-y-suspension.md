@@ -130,7 +130,24 @@ la cirugía (el QR deja de servir; «por confirmar» en la spec).
 
 ## Verificación
 
-VERIFICACION
+Sobre el commit `702fcbf9` (código final; después solo este reporte). El contenedor se reinició a
+media verificación: todo se volvió a correr tras levantar Docker y el stack.
+
+| Comando | Resultado |
+|---|---|
+| `npm run lint` · `npm run tipos` · `npm run formato:verificar` | sin errores |
+| `npm run pruebas` (`--maxWorkers=3`) | 194 archivos, **2 043 pruebas** en verde (nuevas: `causas`, `cierre`, `qr`, suspendidas en `adaptador`, cierre en `bloques`) |
+| `BASE_REF=origin/develop npm run verificar` | migraciones (solo el aviso de huecos de siempre), frontera, secretos y aislamiento en verde |
+| `npm run build` | compila (`/quirofano/cierre/[cirugia]`, `/q/[token]`, `/q/entrar`) |
+| `BD_LOCAL=gestor_q3b npm run bd:todo` | **172 de 172** (incluye 940 nueva y 999) |
+| `scripts/bd-reloj.sh` 07:05, 00:10 y 2026-12-31 23:50 | 519 en verde, las tres horas (una corrida previa falló a las 00:10 por una aserción de la vecina que dependía de la hora; corregida) |
+| `scripts/probar-vaciar.sh` · `scripts/probar-demo.sh` | en verde (las dos tablas nuevas `vaciar`) |
+| Supabase propio `argus-q3b` (`db reset`) + `npm run supabase:probar` | **172 de 172** con Realtime real; `pg_cron` `quirofano_sin_cierre` programado |
+| `npm run tipos:bd:verificar` | `bd.ts` al día |
+| e2e `quirofano-cierre.spec.ts` | **3 de 3**: residente por QR en **7 toques** (herida obligatoria, Rx y Hb nacen, QR ya no sirve); teléfono sin registrar con nombre y PIN; jefe: sin cierre → pendiente prioritario y su «Cerrar», «Cerrar a mano» → suspendida en 5 toques (vuelve listo), «Suspendidas» → reprogramar arrastrando, cancelada por negativa → detenido en Piso y no vuelve. Cero colisiones a 1440/1280/820/390/320, claro y oscuro |
+| e2e COMPLETA (`npx playwright test --trace off`) | **570 pasan**, 177 saltadas, 41 fallan: 22 piden WebKit (no está en el contenedor); las 19 restantes se repitieron solas: **18 pasan**; `columnas-tipo-hospital:622` falla igual en `origin/quirofano` (documentado por I3) |
+
+No corrido: la e2e con WebKit. Capturas ajenas que regeneró la e2e: devueltas a como están en la rama.
 
 ## Decisiones mías
 
