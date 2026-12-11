@@ -100,11 +100,17 @@ export function MarcoConfiguracion({
   seccion,
   ctx,
   subtitulo,
+  abierta = false,
   children,
 }: {
   seccion: ClaveSeccion;
   ctx: ContextoConfiguracion;
   subtitulo: string;
+  /**
+   * La sección decide quién edita (la de la colegiada: el moderador, por la base); todo jefe o
+   * suplente la ve una vez estrenado el quirófano.
+   */
+  abierta?: boolean;
   children: (config: ConfiguracionQuirofano) => ReactNode;
 }) {
   const { quien, config } = ctx;
@@ -127,7 +133,7 @@ export function MarcoConfiguracion({
         descripcion="La primera vez lo estrena el jefe titular del servicio. Después ya lo puedes configurar."
       />
     );
-  } else if (!config.puedeConfigurar) {
+  } else if (!config.puedeConfigurar && !abierta) {
     cuerpo = (
       <EstadoVacio
         icono="candado"

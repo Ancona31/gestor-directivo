@@ -331,6 +331,20 @@ const trazos = {
       <path d="M8 20h8M12 16v4" />
     </>
   ),
+  // Material de osteosíntesis (1020): la etiqueta de una clave y «es la misma pieza».
+  etiqueta: (
+    <>
+      <path d="M20.5 12.5 12.5 20.5a1.6 1.6 0 0 1-2.3 0L3.5 13.8V3.5h10.3l6.7 6.7a1.6 1.6 0 0 1 0 2.3Z" />
+      <circle cx="8" cy="8" r="1.4" />
+    </>
+  ),
+  igual: <path d="M5 9h14M5 15h14" />,
+  /** Mover a otro lado (flecha doble horizontal). */
+  mover: <path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" />,
+  /** Subir un archivo. */
+  subir: <path d="M12 15V4M7 9l5-5 5 5M5 20h14" />,
+  /** Cambio de manos (material que pasa de un proveedor a otro): dos flechas encontradas. */
+  intercambio: <path d="M4 8h14.5M15 4.5 18.5 8 15 11.5M20 16H5.5M9 12.5 5.5 16 9 19.5" />,
 } as const;
 
 export type NombreIcono = keyof typeof trazos;

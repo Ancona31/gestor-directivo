@@ -16,8 +16,11 @@ import { describirTurnos, leerConfigTurnos } from "@/lib/dominio/turnos";
 import { DESTINOS_CONFIGURACION } from "@/lib/navegacion/bloques";
 import { leerTipoHospital } from "@/lib/datos/tipo-hospital";
 import { TIPO_HOSPITAL } from "@/lib/dominio/tipo-hospital";
+import { contarClaves } from "@/lib/material/claves";
+import { RUTA_MATERIAL } from "@/lib/material/rutas";
 import { plural } from "../../_piso/formato";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
+import { leerResumenCatalogo } from "../material/datos";
 import { Mosaico } from "../_componentes/piezas-tablero";
 import { Salir } from "../_componentes/Salir";
 import {
@@ -125,7 +128,7 @@ function Grupo({ titulo, opciones }: { titulo: string; opciones: Opcion[] }) {
 
 async function Contenido() {
   const { cliente, jefe } = await jefeDeLaPeticion();
-  const [{ personas }, rol, config, dispositivos, accesos, guardias, tipo, pin, acceso] =
+  const [{ personas }, rol, config, dispositivos, accesos, guardias, tipo, pin, acceso, material] =
     await Promise.all([
       leerPlantilla(),
       leerRol(),
@@ -136,6 +139,7 @@ async function Contenido() {
       leerTipoHospital(cliente, jefe.servicioId).catch(() => null),
       leerPinCuentaConMotivo(),
       contextoAcceso(cliente).catch(() => null),
+      leerResumenCatalogo().catch(() => null),
     ]);
   const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
   const medicos = activos.filter((p) => p.tipo === "medico_base").length;
@@ -205,6 +209,13 @@ async function Contenido() {
     {
       href: "/jefatura/identidad",
       valor: "Logo, institución y unidad del censo impreso y los formatos",
+      comoDetalle: true,
+    },
+    {
+      href: RUTA_MATERIAL,
+      valor: material
+        ? `Catálogo de claves (${contarClaves(material.total)}), proveedores y sistemas`
+        : "Catálogo de claves, proveedores y sistemas",
       comoDetalle: true,
     },
   ];

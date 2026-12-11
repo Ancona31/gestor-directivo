@@ -1017,3 +1017,91 @@ button.cq-celda[aria-expanded="true"] {
     grid-row: 1;
   }
 }
+
+/* ── Colegiada (Q4A): lista de ajustes del ciclo ─────────────────────────── */
+.qc-config {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  min-width: 0;
+}
+.qc-config > .cq-aviso {
+  margin-top: 12px;
+}
+.qc-junta + .qc-junta {
+  margin-top: 14px;
+}
+.qc-junta .cq-fila > .qc-nombre {
+  flex: 1 1 auto;
+}
+.qc-selector {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-left: auto;
+}
+.qc-quitar {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-rojo-texto);
+}
+.qc-quitar:disabled,
+.qc-agregar:disabled,
+.qc-tocable:disabled {
+  opacity: 0.45;
+}
+.qc-agregar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--color-acento);
+  text-align: left;
+}
+.qc-agregar::before {
+  content: "+";
+  margin-right: 8px;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.qc-tocable {
+  width: 100%;
+  text-align: left;
+  color: var(--color-acento);
+}
+.qc-tocable small {
+  color: var(--color-texto-secundario);
+}
+.qc-interruptor {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .qc-selector {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+/* Con la pestaña «Colegiada» son cinco: en lo más angosto la barra se desplaza de lado (sin barra
+   visible en reposo) en lugar de apretar los nombres. */
+@media (max-width: 380px) {
+  .cq-pestanas {
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .cq-pestanas::-webkit-scrollbar {
+    display: none;
+  }
+  .cq-pestana {
+    flex: 0 0 auto;
+    padding: 0 10px;
+  }
+}

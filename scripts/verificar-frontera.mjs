@@ -42,6 +42,10 @@ export const LISTA_BLANCA = [
   // H-29 y plan maestro (IA: Google Gemini). Solo la foto que toma el usuario; nada del IMSS.
   "generativelanguage.googleapis.com",
   "www.w3.org", // espacios de nombres de SVG/XML, no son peticiones
+  // Lector de Excel del contrato (SheetJS CE, versión fija y huella de integridad: material de
+  // osteosíntesis, etapa 4, src/lib/material/sheetjs.ts). Solo se DESCARGA el lector; el Excel se
+  // lee en el navegador y no se manda a ningún lado. Nada del IMSS.
+  "cdn.sheetjs.com",
   // Dominios reservados para ejemplos y pruebas (RFC 2606 / 6761).
   ".example.com",
   ".example.org",

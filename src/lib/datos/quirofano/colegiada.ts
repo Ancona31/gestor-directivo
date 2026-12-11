@@ -1,0 +1,21 @@
+/**
+ * Lectura del ciclo de la colegiada (Q4A, 0971), con el cliente de la sesión. La unidad la pone la
+ * base (`app.unidad_quirofano()`), nunca el cliente.
+ *
+ *  - leerEstadoColegiada()   `app.estado_colegiada()`: fase, junta vigente, semana que cubre,
+ *                            juntas, pausa, próximo ciclo y permisos efectivos de la sesión. Nulo
+ *                            para quien no ve la colegiada (médico de base, residente, proveedor…).
+ */
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { estadoDeLaBase, type EstadoColegiada } from "@/lib/dominio/quirofano/ciclo";
+
+export async function leerEstadoColegiada(
+  cliente: ClienteSupabase,
+): Promise<EstadoColegiada | null> {
+  const { data, error } = await cliente.schema("app").rpc("estado_colegiada");
+  if (error) {
+    if (error.code === "42501") return null;
+    throw new Error("No se pudo leer la colegiada.");
+  }
+  return estadoDeLaBase(data);
+}

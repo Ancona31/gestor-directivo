@@ -133,7 +133,9 @@ begin
     ('depuraciones_censos', 'registro permanente e inmutable de solo inserción de cada depuración del historial de censos (0691); ya es la bitácora de lo que registra'),
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
     ('valoracion_pelotas', 'tramos derivados (quién tiene la pelota y desde cuándo) que escribe solo app.hilo_anotar_pelota; no son captura de nadie y se deducen de pendientes, solicitudes y respuestas, ya auditadas'),
-    ('pendientera_presencias', 'latido del modo pendientes (quién trabaja ahora y desde qué aparato) que refresca solo el sondeo cada 30 s; no es captura de nadie');
+    ('pendientera_presencias', 'latido del modo pendientes (quién trabaja ahora y desde qué aparato) que refresca solo el sondeo cada 30 s; no es captura de nadie'),
+    ('claves_material_nacional', 'catálogo nacional de claves de material (IMSS), global; solo cambia por migración (1021), como cat_diagnosticos'),
+    ('material_cambios_proveedor', 'bitácora de solo inserción de cada cambio de proveedor de unas claves (1051); la escribe solo el disparador diferido desde las tablas de contrato, que ya están auditadas');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -1326,7 +1328,124 @@ begin
     -- 0952–0954 · Quirófano, costuras de la etapa 3 (I4): internas sin grant.
     ('app.cirugia_urgencia_de(public.cirugias)', '{}'),
     ('app.quirofano_soltar_cancelada(uuid, uuid, text)', '{}'),
-    ('app.quirofano_avisar_urgencia()', '{}');  -- disparador
+    ('app.quirofano_avisar_urgencia()', '{}'),  -- disparador
+    -- 0970–0972 · Quirófano, ciclo de la colegiada (Q4A): reglas puras e internas sin grant;
+    -- lo del moderador y la lectura, authenticated.
+    ('app.rango_dias_valido(smallint[])', '{authenticated,service_role}'),  -- restricción CHECK
+    ('app.ve_colegiada()', '{authenticated}'),  -- política
+    ('app.colegiada_fila_fija()', '{}'),  -- disparador
+    ('app.colegiada_al_estrenar()', '{}'),  -- disparador
+    ('app.colegiada_sembrar(uuid, uuid)', '{}'),
+    ('app.lunes_de(date)', '{}'),
+    ('app.minutos_de(time)', '{}'),
+    ('app.colegiada_pausada(uuid)', '{}'),
+    ('app.fase_ciclo(timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)', '{}'),
+    ('app.colegiada_horario(uuid, public.colegiada_juntas, date)', '{}'),
+    ('app.colegiada_servicio_de_persona(uuid, uuid)', '{}'),
+    ('app.colegiada_exigir(uuid)', '{}'),
+    ('app.colegiada_junta_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_ciclo_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_abrir_interna(uuid, public.colegiada_juntas, date, timestamptz, uuid)', '{}'),
+    ('app.colegiada_proximo(uuid, uuid, timestamptz)', '{}'),
+    ('app.colegiada_motivo_fase(public.fase_ciclo)', '{}'),
+    ('app.colegiada_permisos_de(public.fase_ciclo, boolean, text, uuid)', '{}'),
+    ('app.colegiada_regla_carga(uuid, date, boolean)', '{}'),
+    ('app.colegiada_ciclo_json(public.colegiada_ciclos, boolean, timestamptz, boolean, text, uuid)', '{}'),
+    ('app.fn_guardar_junta(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_junta(uuid, integer)', '{authenticated}'),
+    ('app.fn_pausar_colegiada(boolean)', '{authenticated}'),
+    ('app.fn_abrir_ciclo(uuid)', '{authenticated}'),
+    ('app.fn_mover_junta(uuid, timestamptz, integer)', '{authenticated}'),
+    ('app.fn_iniciar_junta(uuid, integer)', '{authenticated}'),
+    ('app.fn_cerrar_colegiada(uuid, integer)', '{authenticated}'),
+    ('app.estado_colegiada()', '{authenticated}'),
+    ('app.colegiada_al_dia(uuid, timestamptz)', '{}'),
+    ('app.colegiada_al_dia_todas()', '{}'),
+    -- 1020–1022 · Material: catálogo de claves (texto de búsqueda en columnas generadas, lecturas
+    -- para jefe, personal y quirófano; edición y equivalencias solo de la jefatura).
+    ('app.texto_material(text, text[])', '{authenticated,service_role}'),
+    ('app.clave_material_canonica(text)', '{}'),
+    ('app.lector_de_material()', '{}'),
+    ('app.exigir_jefatura_de_material()', '{}'),
+    ('app.categorias_claves_material()', '{authenticated}'),
+    ('app.buscar_claves_material(text, text, integer)', '{authenticated}'),
+    ('app.clave_material(text)', '{authenticated}'),
+    ('app.fn_editar_clave_material(text, text, text[], boolean, integer)', '{authenticated}'),
+    ('app.fn_marcar_equivalencia(text, text, text)', '{authenticated}'),
+    -- 1030–1032 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
+    -- prefijos CIE-9 en columnas generadas y CHECK; siembra interna por servicio; lecturas para
+    -- jefe, personal y quirófano; escrituras solo de la jefatura).
+    ('app.nombre_material_comparable(text)', '{authenticated,service_role}'),
+    ('app.prefijos_cie9_validos(text[])', '{authenticated,service_role}'),
+    ('app.sembrar_sistemas_material(uuid)', '{}'),
+    ('app.renglon_de_texto(text)', '{}'),
+    ('app.prefijos_cie9_de(text[])', '{}'),
+    ('app.sistemas_material(text, text)', '{authenticated}'),
+    ('app.sistema_material(uuid)', '{authenticated}'),
+    ('app.regiones_sistemas_material()', '{authenticated}'),
+    ('app.juegos_material()', '{authenticated}'),
+    ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{authenticated}'),
+    ('app.fn_activar_sistema_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_guardar_juego_material(uuid, text, text[], integer)', '{authenticated}'),
+    -- 1025–1026 · Material: proveedores y contratos a mano (piezas internas sin conceder; todo,
+    -- lecturas incluidas, solo de la jefatura: hay precios).
+    ('app.estado_contrato_material(public.contratos_material, date)', '{}'),
+    ('app.contratos_de_claves_en(uuid, date)', '{}'),
+    ('app.recalcular_vigencias_contrato(uuid)', '{}'),
+    ('app.choques_contrato_material(uuid, uuid, uuid, date, date, text[], text[])', '{}'),
+    ('app.validar_contrato_material(uuid, uuid, text, integer, date, date, text, numeric, numeric)', '{}'),
+    ('app.poner_grupos_contrato_material(public.personal, uuid, jsonb)', '{}'),
+    ('app.contrato_para_cambiar(public.personal, uuid, integer)', '{}'),
+    ('app.guardar_empresa_material(public.personal, uuid, text, text, text, text, integer)', '{}'),
+    ('app.empresas_proveedoras()', '{authenticated}'),
+    ('app.empresa_proveedora(uuid)', '{authenticated}'),
+    ('app.grupo_contrato_material(uuid)', '{authenticated}'),
+    ('app.grupos_material_disponibles(date, date, uuid)', '{authenticated}'),
+    ('app.claves_contratadas_material(date)', '{authenticated}'),
+    ('app.reparto_sistemas_material(date)', '{authenticated}'),
+    ('app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer)', '{authenticated}'),
+    ('app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer)', '{authenticated}'),
+    ('app.fn_agregar_grupos_contrato(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_grupo_contrato(uuid, integer)', '{authenticated}'),
+    ('app.fn_mover_clave_contrato(uuid, uuid, integer)', '{authenticated}'),
+    ('app.fn_poner_precio_contrato(uuid, numeric, integer)', '{authenticated}'),
+    ('app.fn_anotar_extension_contrato(uuid, date, numeric, text)', '{authenticated}'),
+    ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
+    -- 1050–1051 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
+    -- llaman las funciones security definer de Quirófano y los disparadores; nadie de la app).
+    ('app.claves_pedidas_material(text[])', '{}'),
+    ('app.proveedores_de_claves(uuid, text[], date)', '{}'),
+    ('app.equivalentes_contratadas(uuid, text[], date)', '{}'),
+    ('app.claves_de_juego(uuid, uuid)', '{}'),
+    ('app.reparto_claves_material(uuid)', '{}'),
+    ('app.reparto_material_json(uuid)', '{}'),
+    ('app.cambios_de_reparto_material(jsonb, jsonb)', '{}'),
+    -- 1040–1042 · Material: subir el Excel del contrato y cotejarlo (comparar textos y el cotejo
+    -- son piezas internas sin conceder; todo lo demás, solo de la jefatura: hay precios).
+    ('app.ficha_material(text)', '{}'),
+    ('app.fichas_material(text)', '{}'),
+    ('app.parecido_material(text[], text[])', '{}'),
+    ('app.medidas_faltantes_material(text[], text[])', '{}'),
+    ('app.un_digito_material(text, text)', '{}'),
+    ('app.cotejar_excel_material(public.personal, public.contratos_material, jsonb, jsonb)', '{}'),
+    ('app.elementos_cotejo_excel(public.contratos_material)', '{}'),
+    ('app.cotejo_excel_material(uuid, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_deshacer_excel_material(uuid, integer)', '{authenticated}'),
+    ('app.carga_excel_material(uuid)', '{authenticated}'),
+    ('app.cargas_excel_material(uuid)', '{authenticated}'),
+    ('app.acomodo_excel_material(uuid)', '{authenticated}'),
+    -- 1027, 1033, 1034 y 1052 · Material: desactivar desde la pantalla, prefijos CIE-9 de fábrica
+    -- (siembra interna) y el aviso de cambio de proveedor (lectura solo de la jefatura).
+    ('app.fn_activar_empresa_proveedora(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_activar_contrato_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_quitar_clave_contrato(uuid, integer)', '{authenticated}'),
+    ('app.fn_reponer_clave_contrato(uuid, integer)', '{authenticated}'),
+    ('app.cie9_de_fabrica(text)', '{}'),
+    ('app.sembrar_cie9_material(uuid)', '{}'),
+    ('app.fn_activar_juego_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.cambios_proveedor_material(uuid)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -1498,7 +1617,8 @@ insert into exentas_pertenencia values
   ('servicios', '{unidad_id}', 'raíz del servicio: su servicio_id sería su propio id; lleva unidad_id obligatorio'),
   ('cat_diagnosticos', '{}', 'catálogo CIE-10 global, sin datos de pacientes; solo cambia por migración'),
   ('cat_cie9', '{}', 'catálogo CIE-9 global, sin datos de pacientes; solo cambia por migración'),
-  ('telegram_entrantes', '{}', 'bitácora de lo que llega al bot: un chat desconocido no tiene servicio (null = nadie lo ve)');
+  ('telegram_entrantes', '{}', 'bitácora de lo que llega al bot: un chat desconocido no tiene servicio (null = nadie lo ve)'),
+  ('claves_material_nacional', '{}', 'catálogo nacional de claves de material (IMSS), global, sin datos de pacientes; solo cambia por migración (1021); la capa de cada servicio es claves_material');
 
 create function pg_temp.guarda_pertenencia() returns text language sql stable as $$
   select string_agg(format('%s (%s)', t.relname, t.faltan), ', ' order by t.relname)
@@ -1557,7 +1677,8 @@ insert into unicos_exentos values
   ('archivos_bucket_ruta_key', 'ruta única en el bucket compartido; la arma la base y empieza con el servicio'),
   ('unidades_clues_key', 'CLUES: clave nacional del establecimiento, única por definición'),
   ('cat_diagnosticos_pkey', 'catálogo global CIE-10: la clave es el código'),
-  ('cat_cie9_pkey', 'catálogo global CIE-9: la clave es el código');
+  ('cat_cie9_pkey', 'catálogo global CIE-9: la clave es el código'),
+  ('claves_material_nacional_pkey', 'catálogo nacional de claves de material (IMSS): la clave de 10 dígitos es única en todo el país');
 
 create function pg_temp.guarda_unicos() returns text language sql stable as $$
   select string_agg(format('%s.%s', c.relname, x.relname), ', ' order by c.relname, x.relname)

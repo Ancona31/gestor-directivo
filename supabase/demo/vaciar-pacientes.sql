@@ -233,8 +233,31 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
   -- 0870 · Quirófano: festivos de la unidad.
   ('public.festivos', 'conservar', 'festivos de la unidad: cambios sobre los de fábrica (Quirófano, 0870)'),
+  -- 0970 · Quirófano: el ciclo de la colegiada (sin pacientes: juntas, pausas y ciclos de la unidad).
+  ('public.colegiada_juntas', 'conservar', 'juntas de la colegiada de cada semana (Quirófano, 0970)'),
+  ('public.colegiada_pausas', 'conservar', 'pausas de la colegiada (Quirófano, 0970)'),
+  ('public.colegiada_ciclos', 'conservar', 'ciclos semanales de la colegiada: horas y cierre, sin pacientes (Quirófano, 0970)'),
   -- 0819 · Acceso: grupo «Proveedores».
   ('public.proveedores_miembros', 'conservar', 'proveedores de material de cada servicio, su empresa y su referencia de Quirófano (0819)'),
+  -- 1020 · Material: catálogo de claves (sin pacientes).
+  ('public.claves_material_nacional', 'conservar', 'catálogo nacional de claves de material de osteosíntesis (1020–1021)'),
+  ('public.claves_material', 'conservar', 'nombre corto y otros nombres de cada clave que puso la jefatura del servicio (1020)'),
+  ('public.claves_equivalentes', 'conservar', 'claves que la jefatura declaró la misma pieza (1020)'),
+  -- 1030 · Material: sistemas de osteosíntesis y juegos completos (sin pacientes).
+  ('public.juegos_material', 'conservar', 'juegos completos de tornillería de cada servicio (1030)'),
+  ('public.juego_claves', 'conservar', 'claves de cada juego completo (1030)'),
+  ('public.sistemas_material', 'conservar', 'sistemas de osteosíntesis que se piden, sugeridos y propios del servicio (1030–1031)'),
+  ('public.sistema_renglones', 'conservar', 'piezas y juegos de cada sistema de osteosíntesis (1030)'),
+  -- 1025 · Material: proveedores y contratos (sin pacientes; datos ficticios en pruebas).
+  ('public.empresas_proveedoras', 'conservar', 'empresas que traen material de osteosíntesis al servicio (1025)'),
+  ('public.contratos_material', 'conservar', 'contratos de cada empresa con su vigencia (1025)'),
+  ('public.contrato_extensiones', 'conservar', 'extensiones anotadas de cada contrato (1025)'),
+  ('public.contrato_grupos', 'conservar', 'grupos con que viene cada contrato (1025)'),
+  ('public.contrato_claves', 'conservar', 'claves contratadas con su precio unitario sin IVA (1025)'),
+  -- 1040 · Material: Excel del contrato y su cotejo (sin pacientes; datos ficticios en pruebas).
+  ('public.importaciones_contrato', 'conservar', 'cada Excel de contrato aplicado: acomodo, conteos y foto para deshacer (1040)'),
+  ('public.importacion_renglones', 'conservar', 'lo que decía cada renglón del Excel aplicado y si entró (1040)'),
+  ('public.contrato_discrepancias', 'conservar', 'discrepancias del Excel contra el catálogo y la decisión de la jefatura (1040)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),
@@ -243,7 +266,9 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.retos_webauthn', 'conservar', 'retos de passkey'),
   ('privado.segundo_factor_sesiones', 'conservar', 'segundo factor verificado'),
   ('privado.servicio_de_tarea', 'conservar', 'contexto de la tarea del historial de censos (siempre vacía fuera de su transacción)'),
-  ('privado.depuracion_en_curso', 'conservar', 'contexto de la depuración del historial de censos (siempre vacía fuera de su transacción, 0691)');
+  ('privado.depuracion_en_curso', 'conservar', 'contexto de la depuración del historial de censos (siempre vacía fuera de su transacción, 0691)'),
+  -- 1051 · Material: aviso de cambio de proveedor (sin pacientes).
+  ('public.material_cambios_proveedor', 'conservar', 'bitácora de cambios de proveedor de las claves contratadas (1051)');
 
 -- Tablas que existen y nadie clasificó (una migración nueva): por su llave, o se detiene.
 do $$

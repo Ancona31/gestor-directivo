@@ -1,0 +1,325 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alerta, Boton, BurbujaIcono, Icono, Modal } from "@/componentes/ui";
+import { useEnVivoQuirofano } from "@/app/(personal)/quirofano/configuracion/_configuracion/en-vivo";
+import {
+  cuando,
+  encabezadoCiclo,
+  instanteEnZona,
+  pared,
+  type EstadoColegiada,
+} from "@/lib/dominio/quirofano/ciclo";
+import { sumarDias } from "@/lib/dominio/quirofano/dia";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import {
+  abrirCicloAccion,
+  cerrarColegiadaAccion,
+  iniciarJuntaAccion,
+  leerEstadoColegiadaAccion,
+  moverJuntaAccion,
+  pausarColegiadaAccion,
+} from "@/lib/servidor/quirofano/colegiada";
+import "./colegiada.css";
+
+/** Lo más que se espera para volver a leer a la hora en que cambia sola la fase. */
+const TOPE_ESPERA_MS = 6 * 3_600_000;
+
+/**
+ * El estado de la colegiada que se ve: el que pintó el servidor, puesto al día después de cada
+ * control propio, de los cambios de otra sesión (canal `quirofano:<unidad>`) y a la hora en que la
+ * fase cambia sola (`siguienteCambioEn`: la carga abre, empieza la junta, pasa la hora límite).
+ */
+export function useEstadoColegiada(inicial: EstadoColegiada) {
+  const [estado, setEstado] = useState(inicial);
+  const [previo, setPrevio] = useState(inicial);
+  if (inicial !== previo) {
+    setPrevio(inicial);
+    setEstado(inicial);
+  }
+  const turno = useRef(0);
+  const recargar = useCallback(async () => {
+    const mio = ++turno.current;
+    const e = await leerEstadoColegiadaAccion().catch(fallaDeAccionCallada);
+    if (e && mio === turno.current) setEstado(e);
+  }, []);
+  useEnVivoQuirofano(() => void recargar());
+  const siguiente = estado.siguienteCambioEn;
+  useEffect(() => {
+    if (!siguiente) return;
+    const espera = Math.min(
+      Math.max(Date.parse(siguiente) - Date.now() + 1_000, 1_000),
+      TOPE_ESPERA_MS,
+    );
+    const t = window.setTimeout(() => void recargar(), espera);
+    return () => window.clearTimeout(t);
+  }, [siguiente, recargar]);
+  return { estado, recargar };
+}
+
+/**
+ * Encabezado del ciclo de la colegiada (maqueta `quirofano-colegiada.html`, banda `.ciclo`): el
+ * momento a simple vista («Carga preliminar · La junta es el jueves 17 a las 12:00») y la semana
+ * que cubre; el detalle y por qué la sesión no carga, al tocar la «i». Al moderador, sus controles
+ * manuales: abrir la carga antes, iniciar o mover la junta, cerrar y reanudar.
+ */
+export function EncabezadoCiclo({
+  estado,
+  recargar,
+  controles = true,
+}: {
+  estado: EstadoColegiada;
+  recargar: () => Promise<void>;
+  /** false: solo se mira (los controles viven en otra parte de la pantalla). */
+  controles?: boolean;
+}) {
+  const e = encabezadoCiclo(estado);
+  const c = estado.vigente;
+  const p = estado.permisos;
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmarCierre, setConfirmarCierre] = useState(false);
+  const [mover, setMover] = useState(false);
+
+  async function hacer(accion: () => Promise<{ ok: boolean; error?: string }>) {
+    setOcupado(true);
+    setError(null);
+    const r = await accion();
+    if (!r.ok) setError(r.error ?? "No se pudo. Vuelve a intentarlo.");
+    // Ocupado hasta tener la versión nueva: otro toque con la vieja chocaría.
+    await recargar();
+    setOcupado(false);
+    return r.ok;
+  }
+
+  const abierto = c && c.fase !== "cerrada";
+  const detalle = [e.detalle, p.motivo && !estado.moderador ? p.motivo : null].filter(Boolean);
+  const botones: React.ReactNode[] = [];
+  if (controles && estado.moderador) {
+    if (estado.pausa)
+      botones.push(
+        <Boton
+          key="reanudar"
+          variante="tintado"
+          tamano="compacto"
+          cargando={ocupado}
+          onClick={() => void hacer(() => pausarColegiadaAccion(false))}
+        >
+          Reanudar
+        </Boton>,
+      );
+    else if (abierto && p.iniciar)
+      botones.push(
+        <Boton
+          key="iniciar"
+          variante="tintado"
+          tamano="compacto"
+          cargando={ocupado}
+          onClick={() => void hacer(() => iniciarJuntaAccion(c.id, c.version))}
+        >
+          Iniciar la junta
+        </Boton>,
+      );
+    else if (abierto && p.cerrar)
+      botones.push(
+        <Boton
+          key="cerrar"
+          tamano="compacto"
+          cargando={ocupado}
+          onClick={() => setConfirmarCierre(true)}
+        >
+          Cerrar colegiada
+        </Boton>,
+      );
+    else if (p.abrir)
+      botones.push(
+        <Boton
+          key="abrir"
+          variante="tintado"
+          tamano="compacto"
+          cargando={ocupado}
+          onClick={() => void hacer(() => abrirCicloAccion(estado.proximo?.juntaId ?? null))}
+        >
+          Abrir la carga ahora
+        </Boton>,
+      );
+    if (!estado.pausa && abierto && p.moverJunta)
+      botones.push(
+        <Boton
+          key="mover"
+          variante="gris"
+          tamano="compacto"
+          disabled={ocupado}
+          onClick={() => setMover(true)}
+        >
+          Mover la junta
+        </Boton>,
+      );
+  }
+
+  return (
+    <section className="qc-ciclo" aria-label="Ciclo de la colegiada" data-fase={e.fase}>
+      <span className="qc-fase" data-fase={e.fase}>
+        {e.fase === "en_sesion" ? <i className="qc-vivo" aria-hidden="true" /> : null}
+        {e.pildora}
+      </span>
+      <div className="qc-tx">
+        <b>{e.titulo}</b>
+        {e.semana ? <small>Cubre {e.semana}</small> : null}
+      </div>
+      <BurbujaIcono
+        titulo={e.pildora}
+        texto={detalle.map((t) => (
+          <span key={t} className="qc-burbuja-renglon">
+            {t}
+          </span>
+        ))}
+        datos={{ "data-burbuja-de": "ciclo" }}
+        className="qc-info"
+      >
+        <Icono nombre="info" />
+      </BurbujaIcono>
+      {botones.length ? <div className="qc-controles">{botones}</div> : null}
+      {error ? (
+        <p className="qc-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {c ? (
+        <Alerta
+          abierto={confirmarCierre}
+          alCerrar={() => setConfirmarCierre(false)}
+          icono="candado"
+          titulo="¿Cerrar la colegiada?"
+          mensaje={
+            c.propuestas === 1
+              ? "La cirugía propuesta queda autorizada. Después, los cambios se piden y quedan marcados «cambio posterior»."
+              : `${c.propuestas === 0 ? "No hay cirugías propuestas" : `Las ${c.propuestas} cirugías propuestas quedan autorizadas`}. Después, los cambios se piden y quedan marcados «cambio posterior».`
+          }
+          acciones={[
+            { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setConfirmarCierre(false) },
+            {
+              etiqueta: "Cerrar",
+              alElegir: () => {
+                setConfirmarCierre(false);
+                void hacer(() => cerrarColegiadaAccion(c.id, c.version));
+              },
+            },
+          ]}
+        />
+      ) : null}
+      {c && mover ? (
+        <MoverJunta
+          estado={estado}
+          alCerrar={() => setMover(false)}
+          alGuardar={async (instante) => {
+            const ok = await hacer(() => moverJuntaAccion(c.id, instante, c.version));
+            if (ok) setMover(false);
+          }}
+          ocupado={ocupado}
+          error={error}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+/** «Mover la junta»: adelantarla o retrasarla a otro día y hora (en la zona de la unidad). */
+function MoverJunta({
+  estado,
+  alCerrar,
+  alGuardar,
+  ocupado,
+  error,
+}: {
+  estado: EstadoColegiada;
+  alCerrar: () => void;
+  alGuardar: (instante: string) => Promise<void>;
+  ocupado: boolean;
+  error: string | null;
+}) {
+  const c = estado.vigente!;
+  const actual = pared(c.juntaEn, estado.zona);
+  const [fecha, setFecha] = useState(actual.fecha);
+  const [hora, setHora] = useState(actual.hora);
+  const limite = pared(c.limiteEn, estado.zona);
+  // El límite se corre lo mismo que la junta.
+  const duracion = Date.parse(c.limiteEn) - Date.parse(c.juntaEn);
+  const nuevoLimite =
+    fecha && hora
+      ? pared(
+          new Date(instanteEnZona(fecha, hora, estado.zona).getTime() + duracion).toISOString(),
+          estado.zona,
+        )
+      : limite;
+  return (
+    <Modal
+      abierto
+      alCerrar={alCerrar}
+      tamano="chico"
+      titulo="Mover la junta"
+      descripcion={`La junta está ${cuando(c.juntaEn, estado.zona, estado.hoy)}.`}
+      acciones={
+        <>
+          <Boton
+            ancho="completo"
+            cargando={ocupado}
+            disabled={!fecha || !hora}
+            onClick={() => void alGuardar(instanteEnZona(fecha, hora, estado.zona).toISOString())}
+          >
+            Mover
+          </Boton>
+          <Boton ancho="completo" variante="gris" onClick={alCerrar}>
+            Cancelar
+          </Boton>
+        </>
+      }
+    >
+      <div className="qc-mover">
+        <label>
+          Día
+          <input
+            type="date"
+            className="qc-campo"
+            value={fecha}
+            min={estado.hoy}
+            max={sumarDias(c.hasta, -1)}
+            onChange={(ev) => setFecha(ev.target.value)}
+          />
+        </label>
+        <label>
+          Hora
+          <input
+            type="time"
+            className="qc-campo"
+            step={300}
+            value={hora}
+            onChange={(ev) => setHora(ev.target.value)}
+          />
+        </label>
+        <p className="qc-nota">La hora límite para cerrar pasa a las {nuevoLimite.hora}.</p>
+        {error ? (
+          <p className="qc-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * El encabezado del ciclo por su cuenta (en `/colegiada`, el lugar reservado de Quirófano): se pone
+ * al día solo. Con `controles`, los del moderador.
+ */
+export function CicloVivo({
+  inicial,
+  controles = true,
+}: {
+  inicial: EstadoColegiada;
+  controles?: boolean;
+}) {
+  const { estado, recargar } = useEstadoColegiada(inicial);
+  return <EncabezadoCiclo estado={estado} recargar={recargar} controles={controles} />;
+}
