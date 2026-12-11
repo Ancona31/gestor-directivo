@@ -8,6 +8,7 @@ import {
   type CirugiaBd,
   type PacientePisoBd,
   type TableroBd,
+  type SuspendidaBd,
 } from "./adaptador";
 import { claveTramo, evaluarSoltar, tramosDelDia, ventanaEnSala } from "./ocupacion";
 
@@ -274,6 +275,69 @@ describe("adaptarTablero", () => {
     expect(a.acomodo.externa).toEqual(["c9"]);
     // Sin acomodo a mano vale el sugerido.
     expect(adaptarTablero(tablero(), [], [filaExterna({ id: "c9" })]).acomodo.externa).toBeNull();
+  });
+
+  it("la suspendida (app.cola_suspendidas) vuelve con su causa y se reprograma por su cirugía", () => {
+    const fila: SuspendidaBd = {
+      cirugia_id: "cx7",
+      origen: "externa",
+      estancia_id: null,
+      paciente: "Paciente Suspendida",
+      nss: "9000000105",
+      agregado: "1M1985OR",
+      edad: 41,
+      cama: null,
+      dias_estancia: null,
+      diagnostico: "Fractura de radio",
+      diagnostico_cie10: "S52.3",
+      procedimiento: "RAFI de radio",
+      procedimiento_cie9: "79.32",
+      cirujano: "Dr. Prueba",
+      material: null,
+      sangre: null,
+      tipo_sangre: "O+",
+      suspension: {
+        fecha: "2026-12-11",
+        lugar: "Sala 1 · 11 de diciembre · 13:00",
+        causa_texto: "Material · falta de insumos",
+        que_falta: "Llegan las brocas el lunes",
+        reprogramable: true,
+        motivo: null,
+      },
+    };
+    const a = adaptarTablero(tablero(), [], [], undefined, [fila]);
+    expect(a.colas.suspendidas).toHaveLength(1);
+    expect(a.colas.suspendidas[0]).toMatchObject({
+      id: "cx7",
+      origen: "externa",
+      tipoSangreExpediente: "O+",
+      suspension: {
+        fecha: "2026-12-11",
+        causa: "Material · falta de insumos",
+        falta: "Llegan las brocas el lunes",
+        reprogramable: true,
+      },
+    });
+    expect(a.referencias.get("cx7")).toEqual({ origen: "suspendida", cirugiaId: "cx7" });
+    // De Piso y ya no lista: no se reprograma; se dice por qué.
+    const b = adaptarTablero(tablero(), [], [], undefined, [
+      {
+        ...fila,
+        origen: "piso",
+        cama: "301",
+        dias_estancia: 4,
+        suspension: {
+          ...fila.suspension,
+          que_falta: null,
+          reprogramable: false,
+          motivo: "Todavía no está listo para programar",
+        },
+      },
+    ]);
+    expect(b.colas.suspendidas[0].suspension).toMatchObject({
+      reprogramable: false,
+      falta: "Todavía no está listo para programar",
+    });
   });
 
   it("las vigencias, la espera y «prolongada» son las del servicio (de fábrica sin ellas)", () => {

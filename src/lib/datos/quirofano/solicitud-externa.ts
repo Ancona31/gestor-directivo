@@ -87,6 +87,23 @@ export interface MiSolicitud {
   archivos: number;
   /** Retiro lógico (QX, 0891): quién, cuándo y por qué; null si sigue viva. */
   retiro: RetiroSolicitud | null;
+  /** Q3B: la causa de la suspensión o cancelación («Material · falta de insumos»). */
+  suspension: { tipo: "suspendida" | "cancelada"; causa: string; queFalta: string | null } | null;
+}
+
+function suspensionDe(v: unknown): MiSolicitud["suspension"] {
+  const x = v as { tipo?: unknown; causa_texto?: unknown; que_falta?: unknown } | null;
+  if (
+    !x ||
+    (x.tipo !== "suspendida" && x.tipo !== "cancelada") ||
+    typeof x.causa_texto !== "string"
+  )
+    return null;
+  return {
+    tipo: x.tipo,
+    causa: x.causa_texto,
+    queFalta: typeof x.que_falta === "string" ? x.que_falta : null,
+  };
 }
 
 export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSolicitud[]> {
@@ -127,6 +144,7 @@ export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSo
           : null,
       archivos: r.archivos ?? 0,
       retiro: retiros.get(r.solicitud_id) ?? null,
+      suspension: suspensionDe(r.suspension),
     };
   });
 }

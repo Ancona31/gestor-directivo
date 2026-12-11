@@ -252,10 +252,70 @@ export function pacientePisoDeLaBase(p: PacientePisoBd, zona: string): PacienteC
   };
 }
 
+/** Un renglón de «Suspendidas» (`app.cola_suspendidas`, Q3B 0941). */
+export interface SuspendidaBd {
+  cirugia_id: string;
+  origen: "piso" | "externa";
+  estancia_id: string | null;
+  paciente: string;
+  nss: string | null;
+  agregado: string | null;
+  edad: number | null;
+  cama: string | null;
+  dias_estancia: number | null;
+  diagnostico: string;
+  diagnostico_cie10: string;
+  procedimiento: string;
+  procedimiento_cie9: string;
+  cirujano: string;
+  material: { nombre: string; estado: EstadoMaterial } | null;
+  sangre: SangreBd | null;
+  tipo_sangre: string | null;
+  suspension: {
+    fecha: string;
+    lugar: string;
+    causa_texto: string;
+    que_falta: string | null;
+    reprogramable: boolean;
+    motivo: string | null;
+  };
+}
+
+/** La suspendida por reprogramar como renglón de la cola (id = la cirugía: se reprograma la misma). */
+export function pacienteSuspendidoDeLaBase(p: SuspendidaBd): PacienteCola {
+  return {
+    id: p.cirugia_id,
+    origen: p.origen,
+    paciente: p.paciente,
+    edad: p.edad ?? 0,
+    nss: p.nss ?? "",
+    agregado: p.agregado ?? "",
+    diagnostico: p.diagnostico,
+    diagnosticoCie10: p.diagnostico_cie10,
+    procedimiento: p.procedimiento,
+    procedimientoCie9: p.procedimiento_cie9,
+    cirujano: p.cirujano,
+    cama: p.cama ?? undefined,
+    diasEstancia: p.dias_estancia ?? undefined,
+    material: p.material ? { nombre: p.material.nombre, estado: p.material.estado } : null,
+    sangre: sangreDe(p.sangre),
+    tipoSangreExpediente: tipoDe(p.tipo_sangre),
+    suspension: {
+      fecha: p.suspension.fecha,
+      lugar: p.suspension.lugar,
+      causa: p.suspension.causa_texto,
+      falta: [p.suspension.que_falta, p.suspension.motivo].filter(Boolean).join(" · "),
+      reprogramable: p.suspension.reprogramable,
+    },
+  };
+}
+
 /** A qué apunta cada renglón de la cola al programarlo. */
 export type ReferenciaCola =
   | { origen: "piso"; estanciaId: string; sinProtocolo: boolean }
-  | { origen: "externa"; cirugiaId: string };
+  | { origen: "externa"; cirugiaId: string }
+  /** Suspendida (Q3B): se reprograma la misma cirugía, sin recapturar. */
+  | { origen: "suspendida"; cirugiaId: string };
 
 export interface TableroAdaptado {
   contexto: ContextoTablero;
@@ -297,6 +357,7 @@ export function adaptarTablero(
   piso: readonly PacientePisoBd[],
   externa: readonly FilaColaExterna[],
   reglas: ReglasExterna = REGLAS_EXTERNA_DE_FABRICA,
+  suspendidas: readonly SuspendidaBd[] = [],
 ): TableroAdaptado {
   const cirujanos = t.cirujanos ?? [];
   const porNombre = new Map(cirujanos.map((c) => [c.nombre, c.id]));
@@ -332,6 +393,8 @@ export function adaptarTablero(
       sinProtocolo: !!p.sin_protocolo,
     });
   for (const p of externa) referencias.set(p.id, { origen: "externa", cirugiaId: p.id });
+  for (const p of suspendidas)
+    referencias.set(p.cirugia_id, { origen: "suspendida", cirugiaId: p.cirugia_id });
   return {
     contexto,
     salas: (t.salas ?? []).map((s) => ({
@@ -344,7 +407,7 @@ export function adaptarTablero(
     colas: {
       piso: piso.map((p) => pacientePisoDeLaBase(p, t.zona)),
       externa: externa.map(pacienteDeColaExterna),
-      suspendidas: [],
+      suspendidas: suspendidas.map(pacienteSuspendidoDeLaBase),
     },
     acomodo: {
       piso: enOrden(piso, (p) => p.estancia_id),

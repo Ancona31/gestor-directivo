@@ -102,7 +102,8 @@ export function DetallePaciente({
           titulo={`Suspendida el ${fechaLarga(p.suspension.fecha)}`}
           icono="pausa"
         >
-          {p.suspension.lugar}: {p.suspension.causa}. Falta: {p.suspension.falta}.
+          {p.suspension.lugar ? `${p.suspension.lugar}: ` : ""}
+          {p.suspension.causa}.{p.suspension.falta ? ` Falta: ${p.suspension.falta}.` : ""}
         </Resultado>
       ) : null}
       <div className="qx-grp" style={{ marginTop: 8 }}>
