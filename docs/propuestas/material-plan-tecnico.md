@@ -192,3 +192,32 @@ conteo real.
 que sembrar en A no toca B; médico y residente leen activos y no editan; proveedor 0 filas y 42501;
 choque de versión; nada se borra); lint, tipos, pruebas, build y verificar en verde; pantalla
 recorrida en escritorio y teléfono, claro y oscuro.
+
+## 6. Etapa 3: hecha (11-dic)
+
+Migraciones 1030 (tablas), 1031 (siembra generada por `scripts/material/generar-sistemas.mjs`) y
+1032 (funciones); prueba `supabase/tests/1030_material_sistemas.sql`; pantalla
+`/jefatura/material/sistemas` y la entrada del inicio con su conteo. Diferencias con el plan:
+
+- `sistemas_material` lleva `de_fabrica` (nombre de siembra, llave de la siembra: renombrar o
+  desactivar no se pisa) y `cie9_prefijos text[]` (acordado con Quirófano, sin llave a ningún
+  catálogo). Nombre único con `app.nombre_material_comparable` (sin acentos, mayúsculas ni signos;
+  no quita palabras: «con estabilizador» ≠ «sin estabilizador»).
+- Lo quitado (renglones, claves de un juego) queda `activo = false`; volver a ponerlo reactiva la
+  misma fila. Guardar un sugerido apaga `por_revisar`.
+- `app.fn_guardar_sistema_material` recibe también `p_cie9_prefijos text[]` (antes de
+  `p_version`) y devuelve el id; un id de otro servicio es 42501.
+- Las claves ocultas por el servicio no aparecen en los renglones para médicos y quirófano.
+- Los juegos no se desactivan desde la pantalla (la columna `activo` queda lista).
+- Cada servicio nuevo siembra unas 800 filas (con su auditoría); la corrida de `bd:todo` tarda más.
+
+Contrato (Quirófano):
+
+- `app.sistemas_material(p_texto text default null, p_region text default null)` → `id uuid,
+  nombre text, region text, para text, origen text, por_revisar boolean, activo boolean, piezas
+  integer, juegos integer, cie9_prefijos text[], version integer`.
+- `app.sistema_material(p_id uuid)` → `id, nombre, region, para, origen, por_revisar, activo,
+  cie9_prefijos text[], version integer, renglones jsonb`; renglones en orden, pieza
+  `{tipo:"pieza", clave, nombre_corto, tipo_clave, principal, complemento, nota, excluida}` o juego
+  `{tipo:"juego", juego_id, nombre, claves:[{clave, nombre_corto}], principal, complemento, nota}`.
+- `app.regiones_sistemas_material()`, `app.juegos_material()`.
