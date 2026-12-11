@@ -35,7 +35,7 @@ cliente):
 |---|---|---|
 | `app.unidad_quirofano() → uuid` | authenticated | Ámbito `jefe`/`personal` (jefe, suplente, médico de base, residente, computadora del piso): `app.unidad_id()`. Colegiada y moderador (sea o no jefe): `app.unidad_de_acceso()` si `app.servicio_colegiada()` no es nulo. Proveedor, kiosko, pantalla, dispositivo `quirofano` y sin sesión: **nulo**. Envolvente de la guarda 19: `unidad_id = (select app.unidad_quirofano())` pasa como filtro por unidad. |
 | `app.anfitrion_quirofano() → uuid` | authenticated | `app.anfitrion_de(app.unidad_quirofano())` |
-| `app.puede_configurar_quirofano() → boolean` | authenticated | Moderador, o `es_jefe()` (titular o suplente) del servicio anfitrión. Sin anfitrión: `false` (el estreno es de Q1). |
+| `app.puede_configurar_quirofano() → boolean` | authenticated | `es_jefe()` (titular o suplente) del servicio anfitrión, según las decisiones del 11-dic («el jefe y su suplente»; el moderador no). Sin anfitrión: `false` (el estreno es de Q1). |
 | `app.cirugia_tomar(p_cirugia uuid, p_version integer default null) → public.cirugias` | interna | `for update`, de la unidad de la sesión y de su servicio (el moderador, cualquiera de su unidad). Sin unidad: 42501; no está: P0002; versión distinta: 40001 (`hint = 'conflicto_version'`). |
 | `app.zona_horaria_unidad(p_unidad uuid) → text` | interna | Zona de la unidad (de fábrica si no existe). |
 | `app.hoy_de_la_unidad(p_unidad uuid) → date` | interna | Fecha local de la unidad. |

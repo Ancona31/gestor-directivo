@@ -86,7 +86,7 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 4, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'), pg_temp.u('b3'));
 insert into auth.users (id, is_anonymous)
-  select pg_temp.u(x), false from unnest(array['f1', 'f2', 'f3', 'f4', 'f7']) x;
+  select pg_temp.u(x), false from unnest(array['f1', 'f2', 'f3', 'f4', 'f7', 'f9']) x;
 insert into auth.users (id, is_anonymous)
   select pg_temp.u(x), true from unnest(array['d5', 'd6', 'd8', 'd9', 'db', 'dc']) x;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
@@ -96,6 +96,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.u('c4'), pg_temp.u('a1'), pg_temp.u('b3'), 'medico_base', 'Suplente Cuatro', pg_temp.u('f4')),
   (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b3'), 'medico_base', 'Base Cinco', null),
   (pg_temp.u('c7'), pg_temp.u('a1'), pg_temp.u('b3'), 'medico_base', 'Moderador Siete', pg_temp.u('f7')),
+  (pg_temp.u('c9'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Suplente Anfitrión', pg_temp.u('f9')),
   (pg_temp.u('c6'), pg_temp.u('a1'), pg_temp.u('b3'), 'residente', 'Residente Seis', null),
   (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), 'residente', 'Residente Ocho', null),
   (pg_temp.u('ca'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Colegiada Diez', null),
@@ -103,12 +104,15 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
   (pg_temp.u('c4'), pg_temp.u('a1'), pg_temp.u('b3'), '85000004'),
   (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b3'), '85000005'),
-  (pg_temp.u('c7'), pg_temp.u('a1'), pg_temp.u('b3'), '85000007');
+  (pg_temp.u('c7'), pg_temp.u('a1'), pg_temp.u('b3'), '85000007'),
+  (pg_temp.u('c9'), pg_temp.u('a1'), pg_temp.u('b1'), '85000009');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values
   (pg_temp.u('c6'), pg_temp.u('a1'), pg_temp.u('b3'), 'R2'),
   (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), 'R2');
 insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
   values (pg_temp.u('a1'), pg_temp.u('b3'), pg_temp.u('c4'),
+          app.hoy_de_la_unidad(pg_temp.u('a1')) - 2, app.hoy_de_la_unidad(pg_temp.u('a1')) + 2),
+         (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('c9'),
           app.hoy_de_la_unidad(pg_temp.u('a1')) - 2, app.hoy_de_la_unidad(pg_temp.u('a1')) + 2);
 insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
   values (pg_temp.u('ca'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Urología');
@@ -229,6 +233,8 @@ select pg_temp.cuenta(pg_temp.u('f3'));
 select pg_temp.anotar('jefe');
 select pg_temp.cuenta(pg_temp.u('f4'));
 select pg_temp.anotar('suplente');
+select pg_temp.cuenta(pg_temp.u('f9'));
+select pg_temp.anotar('suplente anfitrion');
 select pg_temp.como(pg_temp.u('d5'));
 select pg_temp.anotar('base');
 select pg_temp.como(pg_temp.u('d6'));
@@ -266,10 +272,11 @@ begin
       ('jefa anfitrion', a1, b1, true),
       ('jefe', a1, b1, false),
       ('suplente', a1, b1, false),
+      ('suplente anfitrion', a1, b1, true),
       ('base', a1, b1, false),
       ('residente', a1, b1, false),
       ('colegiada', a1, b1, false),
-      ('moderador', a1, b1, true),
+      ('moderador', a1, b1, false),  -- configuran el jefe y su suplente (11-dic)
       ('proveedor', null, null, false),
       ('kiosko', null, null, false),
       ('sin sesion', null, null, false),

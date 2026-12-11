@@ -133,9 +133,10 @@ $$;
 revoke all on function app.anfitrion_quirofano() from public, anon, authenticated, service_role;
 grant execute on function app.anfitrion_quirofano() to authenticated;
 
--- Quién configura salas, turnos, servicios del hospital y festivos: un moderador, o el jefe (titular
--- o suplente) del servicio anfitrión. Sin anfitrión todavía: nadie (Q1 estrena el anfitrión desde la
--- configuración con la lógica de app.fn_estrenar_colegiada).
+-- Quién configura salas, turnos, servicios del hospital y festivos: el jefe y su suplente
+-- (docs/especificacion/quirofano.md, decisiones del 11-dic; el moderador no) del servicio anfitrión.
+-- Sin anfitrión todavía: nadie (Q1 estrena el anfitrión desde la configuración con la lógica de
+-- app.fn_estrenar_colegiada).
 create or replace function app.puede_configurar_quirofano() returns boolean
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -143,9 +144,6 @@ declare
 begin
   if v_unidad is null then
     return false;
-  end if;
-  if app.es_moderador() then
-    return true;
   end if;
   return coalesce(app.es_jefe() and app.servicio_id() = app.anfitrion_de(v_unidad), false);
 end $$;
