@@ -133,7 +133,8 @@ begin
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
     ('valoracion_pelotas', 'tramos derivados (quién tiene la pelota y desde cuándo) que escribe solo app.hilo_anotar_pelota; no son captura de nadie y se deducen de pendientes, solicitudes y respuestas, ya auditadas'),
     ('pendientera_presencias', 'latido del modo pendientes (quién trabaja ahora y desde qué aparato) que refresca solo el sondeo cada 30 s; no es captura de nadie'),
-    ('claves_material_nacional', 'catálogo nacional de claves de material (IMSS), global; solo cambia por migración (1021), como cat_diagnosticos');
+    ('claves_material_nacional', 'catálogo nacional de claves de material (IMSS), global; solo cambia por migración (1021), como cat_diagnosticos'),
+    ('material_cambios_proveedor', 'bitácora de solo inserción de cada cambio de proveedor de unas claves (1051); la escribe solo el disparador diferido desde las tablas de contrato, que ya están auditadas');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -1160,7 +1161,16 @@ begin
     ('app.fn_mover_clave_contrato(uuid, uuid, integer)', '{authenticated}'),
     ('app.fn_poner_precio_contrato(uuid, numeric, integer)', '{authenticated}'),
     ('app.fn_anotar_extension_contrato(uuid, date, numeric, text)', '{authenticated}'),
-    ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}');
+    ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
+    -- 1050–1051 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
+    -- llaman las funciones security definer de Quirófano y los disparadores; nadie de la app).
+    ('app.claves_pedidas_material(text[])', '{}'),
+    ('app.proveedores_de_claves(uuid, text[], date)', '{}'),
+    ('app.equivalentes_contratadas(uuid, text[], date)', '{}'),
+    ('app.claves_de_juego(uuid, uuid)', '{}'),
+    ('app.reparto_claves_material(uuid)', '{}'),
+    ('app.reparto_material_json(uuid)', '{}'),
+    ('app.cambios_de_reparto_material(jsonb, jsonb)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

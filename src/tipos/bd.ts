@@ -189,6 +189,11 @@ export type Database = {
 "camas_libres":
 { Args: { "servicio": string }; Returns: Json
                            },
+"cambios_de_reparto_material":
+{ Args: { "p_antes": Json,"p_despues": Json }; Returns: {
+              "claves": (string)[],"empresa_anterior": string,"empresa_nueva": string,"vigente_desde": string,"vigente_hasta": string
+            }[]
+                           },
 "cambios_del_servicio":
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"registro_id": string,"sesion_id": string,"tabla": string
@@ -325,6 +330,16 @@ export type Database = {
 "claves_contratadas_material":
 { Args: { "p_fecha"?: string }; Returns: {
               "anio": number,"clave": string,"contrato_clave_id": string,"contrato_id": string,"empresa": string,"empresa_id": string,"en_extension": boolean,"numero": string,"precio_unitario": number
+            }[]
+                           },
+"claves_de_juego":
+{ Args: { "p_juego": string,"p_servicio": string }; Returns: {
+              "clave": string
+            }[]
+                           },
+"claves_pedidas_material":
+{ Args: { "p_claves": (string)[] }; Returns: {
+              "clave": string,"orden": number
             }[]
                            },
 "cobertura_censos":
@@ -566,6 +581,11 @@ export type Database = {
 "envios_del_servicio":
 { Args: { "p_limite"?: number }; Returns: {
               "actualizado_en": string,"canal": string,"creado_en": string,"estado": string,"id": string,"nombre": string,"pedido_por": string,"personal_id": string,"proveedor_id": string,"telefono_final": string,"tipo_codigo": string,"vigente": boolean
+            }[]
+                           },
+"equivalentes_contratadas":
+{ Args: { "p_claves": (string)[],"p_fecha": string,"p_servicio": string }; Returns: {
+              "clave": string,"contrato_id": string,"empresa": string,"empresa_id": string,"en_extension": boolean,"equivalente": string
             }[]
                            },
 "es_de_la_guardia":
@@ -2517,6 +2537,11 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"proveedores_de_claves":
+{ Args: { "p_claves": (string)[],"p_fecha": string,"p_servicio": string }; Returns: {
+              "clave": string,"contrato_id": string,"empresa": string,"empresa_id": string,"en_extension": boolean
+            }[]
+                           },
 "proveedores_del_servicio":
 { Args: Record<PropertyKey, never>; Returns: {
               "activo": boolean,"codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"empresa_nombre": string,"envio_canal": string,"envio_en": string,"envio_estado": string,"equipos": number,"estado": string,"nombre": string,"personal_id": string,"referencia": string,"telefono_tapado": string,"tiene_pin": boolean,"tiene_telefono": boolean,"ultimo_ingreso": string
@@ -2641,6 +2666,14 @@ export type Database = {
                            },
 "renglon_identidad_valido":
 { Args: { "maximo": number,"t": Json }; Returns: boolean
+                           },
+"reparto_claves_material":
+{ Args: { "p_servicio": string }; Returns: {
+              "clave": string,"desde": string,"empresa_id": string,"hasta": string
+            }[]
+                           },
+"reparto_material_json":
+{ Args: { "p_servicio": string }; Returns: Json
                            },
 "reparto_sistemas_material":
 { Args: { "p_fecha"?: string }; Returns: {
@@ -5422,6 +5455,56 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "manejos_conjuntos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"material_cambios_proveedor": {
+                  Row: {
+                    "claves": (string)[],"creado_en": string,"creado_por": string,"empresa_anterior": string | null,"empresa_nueva": string | null,"id": string,"motivo": string,"servicio_id": string,"unidad_id": string,"vigente_desde": string,"vigente_hasta": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "claves": (string)[],"creado_en"?: string,"creado_por": string,"empresa_anterior"?: string | null,"empresa_nueva"?: string | null,"id"?: string,"motivo": string,"servicio_id": string,"unidad_id": string,"vigente_desde": string,"vigente_hasta"?: string | null
+                  }
+                  Update: {
+                    "claves"?: (string)[],"creado_en"?: string,"creado_por"?: string,"empresa_anterior"?: string | null,"empresa_nueva"?: string | null,"id"?: string,"motivo"?: string,"servicio_id"?: string,"unidad_id"?: string,"vigente_desde"?: string,"vigente_hasta"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "material_cambios_proveedor_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_cambios_proveedor_empresa_anterior_servicio_id_fkey"
+      columns: ["empresa_anterior","servicio_id"]
+isOneToOne: false
+      referencedRelation: "empresas_proveedoras"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_cambios_proveedor_empresa_nueva_servicio_id_fkey"
+      columns: ["empresa_nueva","servicio_id"]
+isOneToOne: false
+      referencedRelation: "empresas_proveedoras"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "material_cambios_proveedor_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "material_cambios_proveedor_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "material_cambios_proveedor_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

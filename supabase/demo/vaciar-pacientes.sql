@@ -234,7 +234,9 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.retos_webauthn', 'conservar', 'retos de passkey'),
   ('privado.segundo_factor_sesiones', 'conservar', 'segundo factor verificado'),
   ('privado.servicio_de_tarea', 'conservar', 'contexto de la tarea del historial de censos (siempre vacía fuera de su transacción)'),
-  ('privado.depuracion_en_curso', 'conservar', 'contexto de la depuración del historial de censos (siempre vacía fuera de su transacción, 0691)');
+  ('privado.depuracion_en_curso', 'conservar', 'contexto de la depuración del historial de censos (siempre vacía fuera de su transacción, 0691)'),
+  -- 1051 · Material: aviso de cambio de proveedor (sin pacientes).
+  ('public.material_cambios_proveedor', 'conservar', 'bitácora de cambios de proveedor de las claves contratadas (1051)');
 
 -- Tablas que existen y nadie clasificó (una migración nueva): por su llave, o se detiene.
 do $$

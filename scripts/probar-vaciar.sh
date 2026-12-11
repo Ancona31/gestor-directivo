@@ -58,6 +58,8 @@ CONSERVADAS+=" public.claves_material_nacional public.claves_material public.cla
 CONSERVADAS+=" public.juegos_material public.juego_claves public.sistemas_material public.sistema_renglones"
 # 1025 · Material: proveedores y contratos.
 CONSERVADAS+=" public.empresas_proveedoras public.contratos_material public.contrato_extensiones public.contrato_grupos public.contrato_claves"
+# 1051 · Material: aviso de cambio de proveedor.
+CONSERVADAS+=" public.material_cambios_proveedor"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done
