@@ -208,8 +208,9 @@ async function comprobarOrientacion(page: Page, nombre: string) {
 export async function pisoTrasPrimerArranque(jefe: BrowserContext, navegador: Browser) {
   const pagina = jefe.pages()[0] ?? (await jefe.newPage());
   const origen = new URL(pagina.url()).origin;
-  // Nada sembrado: solo lo que creó /instalar.
-  expect(psql("select count(*) from public.personal")).toBe("1");
+  // Nada sembrado: solo lo que creó /instalar (el jefe) y, antes de esta prueba, la persona que
+  // agregó el jefe en «despliegue vacío» (e2e/primer-arranque.spec.ts), nada por psql.
+  expect(psql("select count(*) from public.personal where tipo = 'jefe'")).toBe("1");
 
   const motores: {
     nombre: string;

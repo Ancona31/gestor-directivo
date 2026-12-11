@@ -115,8 +115,10 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
     ).toBeVisible();
-    await expect(page.getByText("Ningún paciente grave.")).toBeVisible();
-    await expect(page.getByText("Aún no se ha entregado ninguna guardia")).toBeVisible();
+    await expect(page.locator("dt", { hasText: "Graves" }).locator("+ dd")).toHaveText("Ninguno");
+    await expect(
+      page.getByText("Sin rol de guardias: la guardia de hoy se ve cuando lo configures."),
+    ).toBeVisible();
 
     const fila = JSON.parse(
       psql(`select json_build_object('zona', u.zona_horaria, 'clave', s.clave, 'segundo', p.requiere_segundo_factor,
@@ -164,7 +166,8 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
     await llenarPersonas(alta, [{ nombre }]);
     await alta.getByRole("button", { name: "Vista previa (1)" }).click();
     const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
-    await previa.getByRole("button", { name: /^Agregar/ }).click();
+    // Sin teléfono no se manda nada: queda en «Faltan por entregar», para compartirlo a mano.
+    await previa.getByRole("button", { name: "Agregar y enviar códigos" }).click();
     const resultado = await esperarResultado(page, /1 persona agregada/);
     await resultado.getByRole("button", { name: `Compartir el código de ${nombre}` }).click();
     const [mensaje] = await textosCompartidos(page);

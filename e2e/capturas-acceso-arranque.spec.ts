@@ -1,7 +1,13 @@
 import { resolve } from "node:path";
 import { expect, test, type Browser } from "@playwright/test";
 import { guardarCaptura } from "./apoyo/captura";
-import { crearEnlacePersona, ipDePrueba, haySupabase, psql, sembrarJefatura } from "./apoyo/supabase";
+import {
+  crearEnlacePersona,
+  ipDePrueba,
+  haySupabase,
+  psql,
+  sembrarJefatura,
+} from "./apoyo/supabase";
 
 /**
  * Capturas de lo visual nuevo de la auditoría de arranque de Acceso: el aviso rojo de Jefatura ›
