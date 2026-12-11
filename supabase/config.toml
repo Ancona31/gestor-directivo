@@ -36,8 +36,10 @@ enable_signup = true
 enable_anonymous_sign_ins = true
 
 [auth.rate_limit]
-# Por IP y por hora. Las pruebas E2E crean varias sesiones seguidas desde 127.0.0.1.
-anonymous_users = 300
+# Por IP y por hora. Las pruebas E2E crean varias sesiones seguidas desde 127.0.0.1 (y la del cambio
+# de turno, e2e/acceso-turno.spec.ts, 80 de golpe). Solo la base local; en Supabase se ajusta en
+# Authentication › Rate Limits (docs/operacion/primer-arranque.md).
+anonymous_users = 1000
 
 [auth.email]
 enabled = true

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import {
+  compartirCodigoDe,
   esperarResultado,
   llenarPersonas,
   simularMenuDeCompartir,
@@ -109,7 +110,7 @@ test("proveedores: alta con resultados mixtos, entrada hasta /proveedor, disposi
   await expect(faltan.locator("li", { hasText: saul })).toContainText("Sin teléfono");
   await expect(resultado.getByRole("button", { name: "Imprimir hoja (2)" })).toBeVisible();
   // Compartir a mano el de Saúl: el mensaje completo trae su código de 4 números.
-  await resultado.getByRole("button", { name: `Compartir el código de ${saul}` }).click();
+  await compartirCodigoDe(page, resultado, saul);
   await expect(resultado.getByRole("heading", { name: /^¿Le enviaste su código/ })).toBeVisible();
   const [mensaje] = await textosCompartidos(page);
   expect(mensaje).toContain("Toca «Tengo un código» y escribe tu nombre");

@@ -1,8 +1,10 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { MAXIMO_PERSONAS } from "@/lib/acceso/accesos-jefatura";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
+import { fechaHoraCorta } from "@/lib/dominio/tablero";
 
 /**
  * Lecturas que Jefatura › Accesos pide al tocar: la vista previa de «Agregar personas»
@@ -123,4 +125,35 @@ export async function fichaDeAcceso(
     })),
     registro: (eventos.data ?? []).map((e) => ({ tipo: e.tipo, en: e.ocurrido_en })),
   };
+}
+
+/**
+ * «Cambiar dirección» (auditoría de arranque, G4): el jefe TITULAR revoca la dirección del hospital
+ * y la base crea otra al azar (app.fn_cambiar_direccion_hospital, 0822). Sin ids: la unidad sale
+ * de la sesión. La anterior deja de servir: hay que volver a compartir la nueva.
+ */
+export async function cambiarDireccionHospital(): Promise<
+  { ok: true; codigo: string } | { ok: false; error: string }
+> {
+  const cliente = await clienteServidor();
+  const jefe = await jefeVigente(cliente).catch(() => null);
+  if (!jefe) return { ok: false, error: SIN_SESION };
+  if (!jefe.titular) return { ok: false, error: "Solo el jefe titular cambia la dirección." };
+  const { data, error } = await cliente.schema("app").rpc("fn_cambiar_direccion_hospital");
+  if (error || !data)
+    return {
+      ok: false,
+      error:
+        error?.code === "42501"
+          ? "Solo el jefe titular cambia la dirección."
+          : error?.code === "55000"
+            ? `La dirección ya se cambió en las últimas 24 horas. Se puede cambiar otra vez${
+                error.hint && !Number.isNaN(Date.parse(error.hint))
+                  ? ` desde el ${fechaHoraCorta(error.hint)}`
+                  : " mañana"
+              }.`
+            : "No se pudo cambiar la dirección. Vuelve a intentarlo.",
+    };
+  refresh();
+  return { ok: true, codigo: data };
 }

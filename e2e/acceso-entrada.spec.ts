@@ -137,11 +137,16 @@ test("respuestas parejas: PIN mal, sin PIN y persona de otro hospital dicen lo m
   await otro.contexto.close();
 });
 
-test("5 fallos pausan ese nombre con su cuenta regresiva", async ({ page }) => {
+test("los fallos de otros desde la misma red no le cierran la puerta al dueño; rotar de lugar no da intentos de más", async ({
+  page,
+  browser,
+}) => {
   const s = await sembrarServicio();
   const hospital = sembrarHospital(s.servicioId);
-  darPin(await idDe(s.servicioId, s.residente), PIN_DE_PRUEBA);
+  const residente = await idDe(s.servicioId, s.residente);
+  darPin(residente, PIN_DE_PRUEBA);
 
+  // Un compañero, desde la red del hospital, se equivoca 4 veces con su nombre.
   await abrirHospital(page, hospital);
   await elegirNombre(page, s.residente, "resid");
   for (let i = 0; i < 4; i++) {
@@ -151,12 +156,49 @@ test("5 fallos pausan ese nombre con su cuenta regresiva", async ({ page }) => {
     ).toBeVisible();
     await escribirPin(page, "");
   }
-  await escribirPin(page, "975318");
-  await expect(page.getByRole("heading", { name: "Demasiados intentos" })).toBeVisible();
-  await expect(page.getByText(/Vuelve a intentar en (9|10) min\./)).toBeVisible();
+  expect(
+    psql(`select pausado_hasta is null from privado.pin_fallos
+           where personal_id = '${residente}' and clase = 'otros'`),
+  ).toBe("t");
+  // El dueño, desde la misma red, escribe su PIN y entra (0825: el primer intento desde una red
+  // frenada se comprueba enseguida).
+  await escribirPin(page, PIN_DE_PRUEBA);
+  await expect(page.getByRole("heading", { name: "Listo" })).toBeVisible();
+
+  // Un atacante desde otro lugar: 4 fallos libres; el quinto desde ahí ya no cuenta contra ella
+  // («frenado») y el sexto ni se comprueba («en espera»).
+  const otro = await equipoNuevo(browser);
+  await abrirHospital(otro.page, hospital);
+  await elegirNombre(otro.page, s.residente, "resid");
+  for (let i = 0; i < 4; i++) {
+    await escribirPin(otro.page, "975318");
+    await expect(
+      otro.page.getByRole("alert").filter({ hasText: "Nombre o PIN incorrectos." }),
+    ).toBeVisible();
+    await escribirPin(otro.page, "");
+  }
+  await escribirPin(otro.page, "975318");
   await expect(
-    page.getByText("Mientras tanto, no se puede entrar con ese nombre desde aquí."),
+    otro.page.getByRole("alert").filter({ hasText: /el siguiente, en 2 h\./ }),
   ).toBeVisible();
+  await escribirPin(otro.page, "");
+  await escribirPin(otro.page, "975319");
+  await expect(
+    otro.page.getByRole("alert").filter({ hasText: /Podrás intentar desde aquí en 2 h/ }),
+  ).toBeVisible();
+  await otro.contexto.close();
+  expect(
+    psql(`select fallos_desde_ok || ' ' || (pausado_hasta is null)::text from privado.pin_fallos
+           where personal_id = '${residente}' and clase = 'otros'`),
+  ).toBe("4 true");
+  // Rotar de lugar no da intentos de más: el quinto fallo libre (desde un tercer lugar) pausa.
+  const tercero = await equipoNuevo(browser);
+  await abrirHospital(tercero.page, hospital);
+  await elegirNombre(tercero.page, s.residente, "resid");
+  await escribirPin(tercero.page, "975318");
+  await expect(tercero.page.getByRole("heading", { name: "Demasiados intentos" })).toBeVisible();
+  await expect(tercero.page.getByText(/Vuelve a intentar en (9|10) min\./)).toBeVisible();
+  await tercero.contexto.close();
 });
 
 test("tercer equipo: cerrar uno de los otros dos o entrar solo esta vez", async ({ browser }) => {
@@ -469,4 +511,35 @@ test("huella: se activa al entrar y abre otro equipo sin escribir nada; «Usar m
 
   await a.contexto.close();
   await b.contexto.close();
+});
+
+// Compatibilidad (segunda auditoría, G5): el resto de la suite siembra como la app de hoy (PIN con
+// la versión real de la pimienta y códigos con la suya). Aquí, lo de antes: un PIN de 6 de antes
+// de 0815 (versión 1) y un código sin versión (como los de las altas en bloque de colegiada y
+// proveedores) siguen entrando.
+test("compatibilidad: un PIN de antes de 0815 y un código sin versión siguen sirviendo", async ({
+  page,
+  browser,
+}) => {
+  const s = await sembrarServicio();
+  const hospital = sembrarHospital(s.servicioId);
+  const residente = await idDe(s.servicioId, s.residente);
+  darPin(residente, PIN_DE_PRUEBA, { version: 1 });
+  await abrirHospital(page, hospital);
+  await elegirNombre(page, s.residente, "resid");
+  await escribirPin(page, PIN_DE_PRUEBA);
+  await expect(page.getByRole("heading", { name: "Listo" })).toBeVisible();
+  // Al acertar, su PIN queda con la versión de la pimienta vigente (0815).
+  expect(
+    psql(`select pimienta_version > 1 from privado.pines where personal_id = '${residente}'`),
+  ).toBe("t");
+
+  const medico = await idDe(s.servicioId, s.medico);
+  const codigo = crearCodigo(medico, "alta", { sinVersion: true });
+  const otro = await equipoNuevo(browser);
+  await abrirHospital(otro.page, hospital);
+  await otro.page.getByRole("button", { name: "Tengo un código" }).click();
+  await escribirCodigo(otro.page, s.medico, codigo, "médi");
+  await expect(otro.page.getByRole("heading", { name: `Hola, ${s.medico}` })).toBeVisible();
+  await otro.contexto.close();
 });

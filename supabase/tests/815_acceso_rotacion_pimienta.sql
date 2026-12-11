@@ -63,6 +63,11 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Cirugía B', 'cirugia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 4, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'));
+-- Desde 0822 cada unidad nace con su dirección al azar: aquí se usa una conocida (la prueba
+-- termina con rollback: la guarda «nunca sin dirección» se prueba en 822).
+set constraints privado.codigo_hospital_siempre deferred;
+update privado.codigos_hospital set revocado_en = now()
+ where revocado_en is null and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'));
 insert into privado.codigos_hospital (unidad_id, codigo) values
   (pg_temp.u('a1'), 'hgz-prueba-815-a'), (pg_temp.u('a2'), 'hgz-prueba-815-b');
 insert into auth.users (id, is_anonymous) values (pg_temp.u('d5'), true);
@@ -139,19 +144,21 @@ begin
   r := app.entrar_con_pin('hgz-prueba-815-a', pg_temp.u('c1'), pg_temp.solo_b(pg_temp.u('c1'), '135792'),
                           pg_temp.eq('n1'), 'x', null);
   assert r.resultado = 'ok', r::text;
+  -- 0824: su PIN es de «b» y la petición solo trae «a»: no es un fallo, es la configuración.
   r := app.entrar_con_pin('hgz-prueba-815-a', pg_temp.u('c1'), pg_temp.solo_a(pg_temp.u('c1'), '135792'),
                           pg_temp.eq('n1'), 'x', null);
-  assert r.resultado = 'incorrecto', r::text;
+  assert r.resultado = 'configuracion', r::text;
 
   -- PIN mal puesto durante la rotación: incorrecto, y su PIN sigue con «a».
   r := app.entrar_con_pin('hgz-prueba-815-a', pg_temp.u('c2'), pg_temp.rotando(pg_temp.u('c2'), '000000'),
                           pg_temp.eq('n2'), 'x', null);
   assert r.resultado = 'incorrecto', r::text;
   assert (pg_temp.pin(pg_temp.u('c2'))).pimienta_version = 101;
-  -- Sin la anterior (se retiró antes de tiempo): su PIN de «a» ya no acierta.
+  -- Sin la anterior (se retiró antes de tiempo): su PIN de «a» no se puede comprobar; 0824: no
+  -- cuenta como fallo (responde 'configuracion').
   r := app.entrar_con_pin('hgz-prueba-815-a', pg_temp.u('c2'), pg_temp.solo_b(pg_temp.u('c2'), '135792'),
                           pg_temp.eq('n2'), 'x', null);
-  assert r.resultado = 'incorrecto', r::text;
+  assert r.resultado = 'configuracion', r::text;
   assert (pg_temp.pin(pg_temp.u('c2'))).pimienta_version = 101;
 
   -- PIN de antes de 0815 (versión 1): es de la vigente; acierta y solo se le pone la versión.
