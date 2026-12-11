@@ -4,7 +4,9 @@
 # versión de pimienta, PIN de 4, códigos de alta vigentes, cuentas de fallos de hoy, el plazo de
 # 0808 corriendo). Dos unidades: A (sin dirección, como staging) y B (con una dirección puesta a
 # mano, derivada del nombre: se revoca y se sustituye por una al azar, con aviso a su jefatura). En A hubo ya un canje con PIN (su plazo empieza en esa fecha); en B no
-# (su plazo se borra: los enlaces siguen).
+# (su plazo se borra: los enlaces siguen). Tercera auditoría: también gente de la colegiada y un
+# proveedor con códigos vivos (se anulan por la clave, con un aviso a la jefatura que dice cuántos,
+# y la lista los muestra «Código anulado»), y un PIN apagado y otro en pausa que siguen igual.
 #
 #   BD_LOCAL=<base> scripts/probar-migracion-arranque.sh
 #
@@ -71,6 +73,31 @@ insert into privado.pines (personal_id, hash) values (pg_temp.u('000c2'), crypt(
 insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, vence_en)
   values (pg_temp.u('000a1'), pg_temp.u('000b1'), pg_temp.u('000c3'), 'alta',
           hmac('codigo:4829', 'pimienta-staging', 'sha256'), pg_temp.u('000e1'), now() + interval '6 days');
+-- Colegiada (Eva) y proveedor (Félix) con su código de alta vivo, sin versión.
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  (pg_temp.u('000c4'), pg_temp.u('000a1'), pg_temp.u('000b1'), 'colegiada_medico', 'Eva Colegiada'),
+  (pg_temp.u('000c5'), pg_temp.u('000a1'), pg_temp.u('000b1'), 'proveedor', 'Félix Proveedor');
+insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
+  values (pg_temp.u('000c4'), pg_temp.u('000a1'), pg_temp.u('000b1'), 'colegiada_medico', 'Anestesiología');
+insert into public.proveedores_miembros (personal_id, unidad_id, servicio_id, empresa_nombre)
+  values (pg_temp.u('000c5'), pg_temp.u('000a1'), pg_temp.u('000b1'), 'Empresa Staging');
+insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, vence_en)
+  values (pg_temp.u('000a1'), pg_temp.u('000b1'), pg_temp.u('000c4'), 'alta',
+          hmac('codigo:5173', 'pimienta-staging', 'sha256'), pg_temp.u('000e1'), now() + interval '6 days'),
+         (pg_temp.u('000a1'), pg_temp.u('000b1'), pg_temp.u('000c5'), 'alta',
+          hmac('codigo:6284', 'pimienta-staging', 'sha256'), pg_temp.u('000e1'), now() + interval '5 days');
+-- Gina con su PIN apagado (10 fallos) y Hugo en pausa (5 fallos hace un momento).
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  (pg_temp.u('000c6'), pg_temp.u('000a1'), pg_temp.u('000b1'), 'residente', 'Gina Staging'),
+  (pg_temp.u('000c7'), pg_temp.u('000a1'), pg_temp.u('000b1'), 'residente', 'Hugo Staging');
+insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
+  select id, unidad_id, servicio_id, 'R2' from public.personal where id in (pg_temp.u('000c6'), pg_temp.u('000c7'));
+insert into privado.pines (personal_id, hash, version, pimienta_version, apagado_en) values
+  (pg_temp.u('000c6'), crypt(pg_temp.hx(pg_temp.u('000c6'), '135792'), gen_salt('bf', 4)), 2, 101, now() - interval '1 day'),
+  (pg_temp.u('000c7'), crypt(pg_temp.hx(pg_temp.u('000c7'), '135792'), gen_salt('bf', 4)), 2, 101, null);
+insert into privado.pin_fallos (personal_id, unidad_id, servicio_id, clase, fallos_tanda, tandas, fallos_desde_ok, pausado_hasta)
+  values (pg_temp.u('000c6'), pg_temp.u('000a1'), pg_temp.u('000b1'), 'otros', 0, 1, 10, null),
+         (pg_temp.u('000c7'), pg_temp.u('000a1'), pg_temp.u('000b1'), 'otros', 0, 1, 5, now() + interval '8 minutes');
 -- Cuentas de fallos de hoy, como las dejaba 0817.
 insert into privado.codigo_fallos (personal_id, unidad_id, servicio_id, fallos)
   values (pg_temp.u('000c3'), pg_temp.u('000a1'), pg_temp.u('000b1'), 2);
@@ -150,6 +177,22 @@ begin
   r := app.revisar_codigo(a, pg_temp.u('000c3'), hmac('codigo:4829', 'pimienta-staging', 'sha256'),
                           sha256('equipo-carla'));
   assert r.resultado = 'vencido', r::text;
+  -- Tercera auditoría (D): los tres códigos vivos de A (Carla, Eva de la colegiada y Félix el
+  -- proveedor) se anularon por la clave, con UN aviso a la jefatura de A que dice cuántos.
+  assert (select count(*) from privado.codigos_acceso where servicio_id = pg_temp.u('000b1')
+           and anulado_motivo = 'clave') = 3;
+  assert (select titulo from public.notificaciones where servicio_id = pg_temp.u('000b1')
+           and clave_dedupe = 'codigos_anulados_clave:' || pg_temp.u('000b1')) = 'Anulamos 3 códigos para entrar';
+  assert not exists (select from public.notificaciones where servicio_id = pg_temp.u('000b2')
+                       and clave_dedupe like 'codigos_anulados_clave:%'), 'B no tenía códigos vivos';
+  -- El PIN apagado y el que estaba en pausa siguen igual tras migrar.
+  r := app.entrar_con_pin(a, pg_temp.u('000c6'), pg_temp.hx(pg_temp.u('000c6'), '135792') || ':101',
+                          sha256('equipo-gina'), 'x', '203.0.113.12');
+  assert r.resultado = 'apagado', r::text;
+  r := app.entrar_con_pin(a, pg_temp.u('000c7'), pg_temp.hx(pg_temp.u('000c7'), '135792') || ':101',
+                          sha256('equipo-hugo'), 'x', '203.0.113.13');
+  assert r.resultado = 'pausado' and r.pausado_hasta > now() + interval '7 minutes', r::text;
+  assert (select fallos_desde_ok from privado.pin_fallos where personal_id = pg_temp.u('000c7') and clase = 'otros') = 5;
   -- La cuenta de hoy de «nadie» (0817) sigue contando (ya no se borra cada día).
   r := app.revisar_codigo(a, pg_temp.u('00099'), hmac('codigo:0000', 'pimienta-staging', 'sha256'),
                           sha256('equipo-nadie'));
@@ -158,5 +201,18 @@ begin
   assert (select unidades_sin_direccion from app.salud_acceso()) = 0;
 end $$;
 SQL
-echo "✓ 0822–0826 sobre datos como staging: direcciones, plazos, PIN, códigos y enlaces bien"
+# La lista de la jefatura de A: «Código anulado: mándale otro» también por la clave (D).
+sql <<'SQL'
+begin;
+set local role authenticated;
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000009000f1', true);
+  assert (select estado from app.accesos_del_servicio() where personal_id = '00000000-0000-0000-0000-0000009000c3')
+         = 'codigo_anulado', 'Carla: código anulado';
+  assert (select estado from app.proveedores_del_servicio() where personal_id = '00000000-0000-0000-0000-0000009000c5')
+         = 'codigo_anulado', 'Félix: código anulado';
+end $$;
+rollback;
+SQL
+echo "✓ 0822–0827 sobre datos como staging: direcciones, plazos, PIN (también apagados y en pausa), códigos (personal, colegiada y proveedores) y enlaces bien"
 psql -X -q -d postgres -c "drop database if exists $BD with (force)"
