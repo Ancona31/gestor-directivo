@@ -1,23 +1,87 @@
 /**
- * Festivos del contrato colectivo IMSS–SNTSS (quirofano-dia.md §6; referencia
- * `docs/referencias/imss-festivos-y-jornada-acumulada.md`). Espejo en TS de
- * `app.festivos_de_fabrica(p_anio)` (plan técnico §1.3): las mismas reglas y las mismas pruebas.
+ * Festivos del contrato colectivo IMSS–SNTSS, cláusula 46 (quirofano-dia.md §6; referencia
+ * `docs/referencias/imss-festivos-y-jornada-acumulada.md`). Espejo exacto en TS de
+ * `app.festivos_de_fabrica(p_anio)` y `app.festivos_de_unidad` (0870): mismas reglas, mismas claves y
+ * mismos nombres. La prueba cruzada de diez años (`festivos-cruzada.test.ts` y
+ * `supabase/tests/festivos_cruzada.sh`) compara los dos contra `supabase/tests/lib/festivos-10-anios.txt`.
  *
  * De fábrica: 1 de enero; primer lunes de febrero; tercer lunes de marzo; jueves, viernes y sábado
  * santos (por la Pascua); 1 y 10 de mayo; 15 y 16 de septiembre; tercer lunes de noviembre;
  * 25 de diciembre; 1 de octubre cada seis años (transmisión del Poder Ejecutivo: 2030, 2036…).
- * La jornada electoral NO se calcula (cambia por estado): la unidad la agrega a mano.
+ * La jornada electoral NO se calcula (cambia por estado): la base la siembra como `agregado` de
+ * fábrica (la federal de 2027) y el jefe la quita o agrega la local.
+ *
+ * Un festivo NO bloquea programar: se marca y se pregunta.
  */
 
 import { diaSemana, fechaDe, sumarDias } from "./dia";
 
+/** Clave estable de cada festivo de fábrica (la misma que devuelve la base). */
+export type ClaveFestivo =
+  | "ano_nuevo"
+  | "constitucion"
+  | "juarez"
+  | "jueves_santo"
+  | "viernes_santo"
+  | "sabado_santo"
+  | "trabajo"
+  | "madres"
+  | "grito"
+  | "independencia"
+  | "transmision"
+  | "revolucion"
+  | "navidad";
+
+/**
+ * Los festivos de fábrica en el orden del año, con su nombre y, en los que cambian de fecha, la regla
+ * en llano (para la pantalla de configuración: «primer lunes de febrero»).
+ */
+export const FESTIVOS_DE_FABRICA: readonly {
+  clave: ClaveFestivo;
+  nombre: string;
+  regla: string | null;
+}[] = [
+  { clave: "ano_nuevo", nombre: "Año nuevo", regla: null },
+  { clave: "constitucion", nombre: "Día de la Constitución", regla: "primer lunes de febrero" },
+  { clave: "juarez", nombre: "Natalicio de Benito Juárez", regla: "tercer lunes de marzo" },
+  { clave: "jueves_santo", nombre: "Jueves santo", regla: "cambia con la Semana Santa" },
+  { clave: "viernes_santo", nombre: "Viernes santo", regla: "cambia con la Semana Santa" },
+  { clave: "sabado_santo", nombre: "Sábado santo", regla: "cambia con la Semana Santa" },
+  { clave: "trabajo", nombre: "Día del Trabajo", regla: null },
+  { clave: "madres", nombre: "Día de las Madres", regla: null },
+  { clave: "grito", nombre: "Víspera de la Independencia", regla: null },
+  { clave: "independencia", nombre: "Día de la Independencia", regla: null },
+  {
+    clave: "transmision",
+    nombre: "Transmisión del Poder Ejecutivo",
+    regla: "1 de octubre, cada seis años",
+  },
+  { clave: "revolucion", nombre: "Día de la Revolución", regla: "tercer lunes de noviembre" },
+  { clave: "navidad", nombre: "Navidad", regla: null },
+];
+
+const NOMBRE = Object.fromEntries(FESTIVOS_DE_FABRICA.map((f) => [f.clave, f.nombre])) as Record<
+  ClaveFestivo,
+  string
+>;
+
+/** La jornada electoral que la base siembra en cada unidad (`festivos.de_fabrica`). */
+export const JORNADA_ELECTORAL_SEMBRADA = {
+  fecha: "2027-06-06",
+  nombre: "Jornada electoral federal",
+} as const;
+
+/** Largo máximo del nombre de un festivo agregado (como la base). */
+export const NOMBRE_FESTIVO_MAX = 80;
+
 export interface Festivo {
   /** «AAAA-MM-DD». */
   fecha: string;
+  clave: ClaveFestivo;
   nombre: string;
 }
 
-/** Cambio de la unidad sobre los de fábrica (tabla `festivos`: solo los cambios). */
+/** Cambio vigente de la unidad sobre los de fábrica (tabla `festivos`: solo los cambios). */
 export interface CambioFestivo {
   fecha: string;
   nombre: string;
@@ -58,23 +122,24 @@ export function hayTransmisionDePoder(anio: number): boolean {
 /** Los festivos de fábrica de un año, en orden de fecha. */
 export function festivosDeFabrica(anio: number): Festivo[] {
   const pascua = domingoDePascua(anio);
-  const l: Festivo[] = [
-    { fecha: fechaDe(anio, 1, 1), nombre: "Año nuevo" },
-    { fecha: nEsimoLunes(anio, 2, 1), nombre: "Día de la Constitución" },
-    { fecha: nEsimoLunes(anio, 3, 3), nombre: "Natalicio de Benito Juárez" },
-    { fecha: sumarDias(pascua, -3), nombre: "Jueves santo" },
-    { fecha: sumarDias(pascua, -2), nombre: "Viernes santo" },
-    { fecha: sumarDias(pascua, -1), nombre: "Sábado santo" },
-    { fecha: fechaDe(anio, 5, 1), nombre: "Día del trabajo" },
-    { fecha: fechaDe(anio, 5, 10), nombre: "Día de las madres" },
-    { fecha: fechaDe(anio, 9, 15), nombre: "Noche del grito" },
-    { fecha: fechaDe(anio, 9, 16), nombre: "Día de la independencia" },
-    { fecha: nEsimoLunes(anio, 11, 3), nombre: "Revolución mexicana" },
-    { fecha: fechaDe(anio, 12, 25), nombre: "Navidad" },
+  const fechas: [ClaveFestivo, string][] = [
+    ["ano_nuevo", fechaDe(anio, 1, 1)],
+    ["constitucion", nEsimoLunes(anio, 2, 1)],
+    ["juarez", nEsimoLunes(anio, 3, 3)],
+    ["jueves_santo", sumarDias(pascua, -3)],
+    ["viernes_santo", sumarDias(pascua, -2)],
+    ["sabado_santo", sumarDias(pascua, -1)],
+    ["trabajo", fechaDe(anio, 5, 1)],
+    ["madres", fechaDe(anio, 5, 10)],
+    ["grito", fechaDe(anio, 9, 15)],
+    ["independencia", fechaDe(anio, 9, 16)],
+    ["revolucion", nEsimoLunes(anio, 11, 3)],
+    ["navidad", fechaDe(anio, 12, 25)],
   ];
-  if (hayTransmisionDePoder(anio))
-    l.push({ fecha: fechaDe(anio, 10, 1), nombre: "Transmisión del Poder Ejecutivo" });
-  return l.sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : 0));
+  if (hayTransmisionDePoder(anio)) fechas.push(["transmision", fechaDe(anio, 10, 1)]);
+  return fechas
+    .map(([clave, fecha]) => ({ fecha, clave, nombre: NOMBRE[clave] }))
+    .sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : 0));
 }
 
 /**
@@ -98,4 +163,9 @@ export function festivosEntre(
     else out.set(c.fecha, c.nombre);
   }
   return new Map([...out].sort(([x], [y]) => (x < y ? -1 : 1)));
+}
+
+/** El festivo de fábrica de esa fecha, o null (solo esos se pueden «quitar»). */
+export function festivoDeFabricaEn(fecha: string): Festivo | null {
+  return festivosDeFabrica(Number(fecha.slice(0, 4))).find((f) => f.fecha === fecha) ?? null;
 }

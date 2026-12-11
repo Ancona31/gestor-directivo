@@ -439,6 +439,12 @@ export type Database = {
 "dias_estancia_esperados":
 { Args: { "cie10": string,"servicio": string }; Returns: number
                            },
+"dias_habiles_entre":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: number
+                           },
+"dias_habiles_entre_unidad":
+{ Args: { "p_desde": string,"p_hasta": string,"p_unidad": string }; Returns: number
+                           },
 "digito_verificador_curp":
 { Args: { "diecisiete": string }; Returns: number
                            },
@@ -449,6 +455,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "codigo": string,"hospital": string,"servicio": string
             }[]
+                           },
+"domingo_de_pascua":
+{ Args: { "p_anio": number }; Returns: string
                            },
 "donadores_con_hoja":
 { Args: { "p_solo"?: string,"s": Omit<Database["public"]['Tables']["pendiente_solicitudes"]['Row'], Database["public"]['Tables']["pendiente_solicitudes"]['ComputedFields']> }; Returns: number
@@ -632,6 +641,24 @@ export type Database = {
 "fecha_merida":
 { Args: { "instante": string }; Returns: string
                            },
+"festivos_de":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: {
+              "fecha": string,"nombre": string
+            }[]
+                           },
+"festivos_de_fabrica":
+{ Args: { "p_anio": number }; Returns: {
+              "clave": string,"fecha": string,"nombre": string
+            }[]
+                           },
+"festivos_de_unidad":
+{ Args: { "p_desde": string,"p_hasta": string,"p_unidad": string }; Returns: {
+              "fecha": string,"nombre": string
+            }[]
+                           },
+"festivos_rango_valido":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: undefined
+                           },
 "fin_de_acceso":
 { Args: { "persona": string }; Returns: string
                            },
@@ -728,6 +755,9 @@ export type Database = {
       } },
 "fn_anular_codigo":
 { Args: { "p_persona": string }; Returns: number
+                           },
+"fn_anular_festivo":
+{ Args: { "p_festivo": string,"p_version": number }; Returns: undefined
                            },
 "fn_anular_ingreso":
 { Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Json
@@ -1122,6 +1152,9 @@ export type Database = {
 { Args: { "p_apariencia": string,"p_intensidad": number,"p_tema_claro": string }; Returns: {
               "apariencia": string,"intensidad": number,"tema_claro": string
             }[]
+                           },
+"fn_guardar_festivo":
+{ Args: { "p_cambio": string,"p_fecha": string,"p_nombre": string,"p_version"?: number }; Returns: string
                            },
 "fn_guardar_filas_impreso":
 { Args: { "p_filas": Json }; Returns: Json
@@ -1989,6 +2022,9 @@ export type Database = {
 "motivos_grave":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
+"n_esimo_lunes":
+{ Args: { "p_anio": number,"p_mes": number,"p_n": number }; Returns: string
+                           },
 "nivel_de_tipo_hospital":
 { Args: { "t": Database["public"]['Enums']["tipo_hospital"] }; Returns: number
                            },
@@ -2616,6 +2652,9 @@ export type Database = {
                            },
 "sembrar_catalogos_servicio":
 { Args: { "servicio": string }; Returns: Json
+                           },
+"sembrar_festivos":
+{ Args: { "p_unidad": string }; Returns: number
                            },
 "serie_cadena_de_pendiente":
 { Args: { "p_pendiente": string,"p_servicio": string }; Returns: (string)[]
@@ -3680,11 +3719,23 @@ isOneToOne: false
       referencedRelation: "pacientes"
       referencedColumns: ["id","unidad_id"]
     },{
+      foreignKeyName: "cirugias_procedimiento_planeado_cie9_fkey"
+      columns: ["procedimiento_planeado_cie9"]
+isOneToOne: false
+      referencedRelation: "cat_cie9"
+      referencedColumns: ["codigo"]
+    },{
       foreignKeyName: "cirugias_procedimiento_planeado_id_servicio_id_fkey"
       columns: ["procedimiento_planeado_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cat_procedimientos"
       referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugias_procedimiento_realizado_cie9_fkey"
+      columns: ["procedimiento_realizado_cie9"]
+isOneToOne: false
+      referencedRelation: "cat_cie9"
+      referencedColumns: ["codigo"]
     },{
       foreignKeyName: "cirugias_procedimiento_realizado_id_servicio_id_fkey"
       columns: ["procedimiento_realizado_id","servicio_id"]
@@ -4371,6 +4422,38 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "exportaciones_censos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"festivos": {
+                  Row: {
+                    "actualizado_en": string,"anulado_en": string | null,"cambio": string,"creado_en": string,"de_fabrica": boolean,"fecha": string,"id": string,"nombre": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"cambio": string,"creado_en"?: string,"de_fabrica"?: boolean,"fecha": string,"id"?: string,"nombre": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"cambio"?: string,"creado_en"?: string,"de_fabrica"?: boolean,"fecha"?: string,"id"?: string,"nombre"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "festivos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "festivos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "festivos_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
