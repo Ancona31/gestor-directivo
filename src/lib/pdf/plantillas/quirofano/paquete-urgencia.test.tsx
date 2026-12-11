@@ -108,7 +108,9 @@ describe("Paquete de urgencia", () => {
     expect(h2).toContain("UR-261210-01-L");
     expect(h2).toContain("Hoja 2 de 3");
     expect(h3).toContain("Solicitud al banco de sangre");
-    expect(h3).toContain("Incluye pruebas cruzadas.");
+    // Según la versión de pdftotext, el texto en negrita dentro de un renglón sale con o sin
+    // espacios entre palabras: se compara sin espacios.
+    expect(h3.replace(/\s+/g, "")).toContain("Incluyepruebascruzadas.");
     expect(h3).toContain("Quién cruzó");
     expect(h3).toContain("UR-261210-01-B");
     expect(h3).toContain("Hoja 3 de 3");
