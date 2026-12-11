@@ -81,6 +81,20 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   registrado quién. [Descartado] solo médico de base.
 - [Ángel] Autorizó hacer la maqueta del área de configuración.
 
+## Visto bueno a la cuarta maqueta y sistemas sugeridos (11 de diciembre)
+
+- [Ángel] «Se siente bien. Creo que ya es lo correcto.»
+- [Ángel] Faltan sistemas: «aparecen muy pocos… los sistemas se pueden exportar directamente del
+  catálogo nacional. Estos únicamente son los del contrato de prueba que te pasé, pero del catálogo
+  nacional puedes sacar muchas cosas: clavículas, placas de húmero distal anatómicas, medial,
+  lateral, placa de húmero proximal, reconstrucción para antebrazo, radio, cúbito, olécranon,
+  placas de radio distal, sistema de minifragmentos 2.0, como para dedos, mano, placas de
+  reconstrucción para pelvis, placas de fémur distal, placas de fémur proximal, todos los huesos de
+  fractura; además las endoprótesis: hemiartroplastia de Thompson, prótesis total de cadera,
+  prótesis total de rodilla, prótesis total de hombro. Hay muchos sistemas que faltan… en los
+  sugeridos ya los podrás poner, nada más para que estén presentes como opciones.»
+- [Ángel] «No sé qué hace falta más para que puedas empezar a construir como tal.»
+
 ## Dónde vive y cómo se llama (10 de diciembre, tras la tercera maqueta)
 
 - [Ángel] «¿Dónde va a vivir la configuración del material en la aplicación? Debe de ser de
