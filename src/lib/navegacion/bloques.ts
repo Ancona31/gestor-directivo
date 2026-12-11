@@ -121,6 +121,18 @@ const QUIROFANO_MI_SERVICIO: DestinoNavegacion = {
   icono: "bisturi",
   color: "rosa",
 };
+/**
+ * Configuración del quirófano del hospital (Q1P): salas y turnos, servicios, festivos (y las
+ * vigencias del servicio, Q2B). Solo la ve el jefe y su suplente (`destinosDe`); la pantalla
+ * comprueba además que su servicio sea el anfitrión del quirófano.
+ */
+export const RUTA_QUIROFANO_CONFIGURACION = "/quirofano/configuracion";
+const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
+  href: RUTA_QUIROFANO_CONFIGURACION,
+  etiqueta: "Configuración",
+  icono: "engrane",
+  color: "gris",
+};
 
 export const BLOQUES: readonly Bloque[] = [
   {
@@ -141,9 +153,12 @@ export const BLOQUES: readonly Bloque[] = [
     clave: "quirofano",
     etiqueta: "Quirófano",
     icono: "bisturi",
-    destinos: [QUIROFANO_MI_SERVICIO],
+    // La configuración solo la ven el jefe y su suplente (`destinosDe`); las pestañas del
+    // teléfono de un bloque solo las tiene el jefe.
+    destinos: [QUIROFANO_MI_SERVICIO, QUIROFANO_CONFIGURACION],
     pestanas: [
       { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" },
+      QUIROFANO_CONFIGURACION,
       { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
     ],
     rutas: [RUTA_QUIROFANO],
@@ -152,12 +167,20 @@ export const BLOQUES: readonly Bloque[] = [
 
 export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
 
-/** Los destinos que ve una persona: el modo pendientes, solo los residentes. */
+/**
+ * Los destinos que ve una persona: el modo pendientes, solo los residentes; la configuración del
+ * quirófano, solo el jefe y su suplente (sesión de jefatura: `esJefe`).
+ */
 export function destinosDe(
   destinos: readonly DestinoNavegacion[],
   tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+  esJefe = false,
 ): DestinoNavegacion[] {
-  return destinos.filter((d) => d.href !== RUTA_MODO_PENDIENTES || tipo === "residente");
+  return destinos.filter(
+    (d) =>
+      (d.href !== RUTA_MODO_PENDIENTES || tipo === "residente") &&
+      (d.href !== RUTA_QUIROFANO_CONFIGURACION || esJefe),
+  );
 }
 
 /**

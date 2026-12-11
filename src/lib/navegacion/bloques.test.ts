@@ -10,6 +10,7 @@ import {
   nombreVista,
   padreDeRuta,
   quirofanoEnMas,
+  RUTA_QUIROFANO_CONFIGURACION,
   RUTA_MAS,
   RUTA_QUIROFANO,
   vistaDeRuta,
@@ -104,8 +105,24 @@ describe("navegación por bloques", () => {
     expect(esRutaPersonal(RUTA_QUIROFANO)).toBe(true);
     // Quirófano: su destino y sus pestañas del teléfono.
     const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
-    expect(qx.destinos.map((d) => d.etiqueta)).toEqual(["Mi servicio"]);
-    expect(qx.pestanas.map((d) => d.etiqueta)).toEqual(["Quirófano", "Más"]);
+    expect(qx.destinos.map((d) => d.etiqueta)).toEqual(["Mi servicio", "Configuración"]);
+    expect(qx.pestanas.map((d) => d.etiqueta)).toEqual(["Quirófano", "Configuración", "Más"]);
+  });
+
+  it("la configuración del quirófano solo la ven el jefe y su suplente (Q1P)", () => {
+    const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
+    expect(destinosDe(qx.destinos, "jefe", true).map((d) => d.href)).toEqual([
+      RUTA_QUIROFANO,
+      RUTA_QUIROFANO_CONFIGURACION,
+    ]);
+    // Un médico de base o residente (aun con tipo «jefe» en un dispositivo propio) no la ve.
+    for (const tipo of ["jefe", "medico_base", "residente", null] as const)
+      expect(destinosDe(qx.destinos, tipo).map((d) => d.href)).toEqual([RUTA_QUIROFANO]);
+    const v = vistaDeRuta(`${RUTA_QUIROFANO_CONFIGURACION}/servicios`);
+    expect(v.tipo === "bloque" && v.bloque.clave).toBe("quirofano");
+    expect(destinoActivo(qx.destinos, `${RUTA_QUIROFANO_CONFIGURACION}/festivos`)).toBe(
+      RUTA_QUIROFANO_CONFIGURACION,
+    );
   });
 });
 
