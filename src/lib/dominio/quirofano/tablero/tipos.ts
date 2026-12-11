@@ -110,6 +110,8 @@ export interface PacienteCola {
   /** Requiere material y aún no se pide (va a «Detenidos»). */
   requiereMaterial?: boolean;
   sangre?: Sangre | null;
+  /** Tipo de sangre del expediente: la hoja de programar lo precarga. */
+  tipoSangreExpediente?: Sangre["tipo"] | null;
   /** Avisos del protocolo que no detienen (analíticas anormales). */
   avisos?: readonly string[];
   /** Pasó por «programar sin protocolo / de urgencia». */
@@ -142,6 +144,11 @@ export interface ContextoTablero {
   festivos: Readonly<Record<string, string>>;
   /** Días sin quirófano (excepción que cierra las salas: mantenimiento…): fecha → motivo. */
   sinQuirofano?: Readonly<Record<string, string>>;
+  /**
+   * Tramos del servicio según la base (`app.tablero_servicio`, claves de `claveTramo`). Sin él (la
+   * muestra) vale lo que dice cada sala (`turnos`, `finDeSemana`).
+   */
+  tramos?: ReadonlySet<string>;
   vigencias: VigenciasMeses;
   esperaDiasHabiles: number;
   prolongadaDias: number;

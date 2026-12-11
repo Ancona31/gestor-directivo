@@ -1,0 +1,222 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useTransition } from "react";
+import { TableroServicio, type AccionesTablero, type VistaTablero } from "@/componentes/quirofano";
+import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
+import {
+  suscribirQuirofano,
+  transporteQuirofano,
+  transporteSoloSondeo,
+  type TransporteQuirofano,
+} from "@/lib/en-vivo/conexion";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import {
+  alSoltarOcupacion,
+  esMomentoSeguro,
+  leerSenales,
+  OPCIONES_EN_VIVO,
+} from "@/lib/navegacion/momento-seguro";
+import {
+  adaptarTablero,
+  type PacientePisoBd,
+  type ReglasExterna,
+  type TableroBd,
+} from "@/lib/dominio/quirofano/tablero/adaptador";
+import type { FilaColaExterna } from "@/lib/dominio/quirofano/solicitud-externa";
+import type { ResultadoAccion } from "@/lib/dominio/quirofano/tablero/tipos";
+import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
+import {
+  deshacerAccion,
+  desprogramarAccion,
+  marcarMaterialAccion,
+  moverAccion,
+  ordenarColaAccion,
+  programarAccion,
+  type AvisoProgramar,
+  type ResultadoProgramar,
+} from "@/lib/servidor/quirofano/programar";
+
+/**
+ * «Mi servicio» con datos y acciones reales (Q2A): adapta lo que leyó el servidor a los tipos de
+ * vista del tablero de Q2T y le da sus acciones (programar, mover al instante con «Deshacer»,
+ * acomodar la cola). Tras cada acción pide datos frescos; lo que cambian otros (la colegiada, el
+ * suplente, otro servicio en una sala compartida) llega por el tema `quirofano:<unidad>` y, sin
+ * canal, por el sondeo de la huella.
+ */
+
+/** Avisos de la base que el tablero no calcula solo (los de turno y preparación sí los calcula). */
+const AVISOS_DE_LA_BASE = new Set([
+  "material_regresa",
+  "cirujano_ausente",
+  "material_sin_confirmar",
+  "vence_antes",
+]);
+
+const resultado = (r: ResultadoProgramar): ResultadoAccion =>
+  r.ok
+    ? {
+        ok: true,
+        avisos: r.avisos
+          .filter((a: AvisoProgramar) => AVISOS_DE_LA_BASE.has(a.clave))
+          .map((a) => a.texto.replace(/\.$/, "")),
+      }
+    : { ok: false, mensaje: r.mensaje };
+
+function transporteDeSiempre(): TransporteQuirofano {
+  return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
+    ? transporteSoloSondeo
+    : transporteQuirofano(canalQuirofanoAccion);
+}
+
+/** Quirófano en vivo: un refresco cuando cambia algo de la unidad en el rango que se ve. */
+function useQuirofanoEnVivo(huella: string | null, desde: string, hasta: string) {
+  const router = useRouter();
+  const [refrescando, iniciar] = useTransition();
+  const huellaRef = useRef(huella);
+  const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
+  useEffect(() => {
+    const alDia = crearPuestaAlDia({
+      visible: () => document.visibilityState === "visible",
+      seguro: () => esMomentoSeguro(leerSenales(document, OPCIONES_EN_VIVO)),
+      pintada: () => huellaRef.current,
+      leerHuella: () => versionQuirofanoAccion(desde, hasta).catch(fallaDeAccionCallada),
+      aplicar: () => iniciar(() => router.refresh()),
+    });
+    alDiaRef.current = alDia;
+    const quitar = suscribirQuirofano(
+      { alAviso: () => alDia.aviso(null), alEstado: (v) => alDia.estado(v) },
+      transporteDeSiempre,
+    );
+    const yaMismo = () => setTimeout(alDia.yaMismo, 0);
+    const alVolver = () => {
+      if (document.visibilityState !== "visible") return;
+      yaMismo();
+      alDia.revisar();
+    };
+    const dejarDeOir = alSoltarOcupacion(yaMismo);
+    document.addEventListener("visibilitychange", alVolver);
+    document.addEventListener("close", yaMismo, true);
+    return () => {
+      quitar();
+      alDia.cancelar();
+      alDiaRef.current = null;
+      dejarDeOir();
+      document.removeEventListener("visibilitychange", alVolver);
+      document.removeEventListener("close", yaMismo, true);
+    };
+  }, [router, desde, hasta]);
+  useEffect(() => {
+    huellaRef.current = huella;
+  }, [huella]);
+  useEffect(() => {
+    if (!refrescando) alDiaRef.current?.refrescoTermino();
+  }, [refrescando]);
+}
+
+export function TableroConectado({
+  tablero,
+  piso,
+  externa,
+  reglas,
+  huella,
+  fechaInicial,
+  vistaInicial,
+}: {
+  tablero: TableroBd;
+  piso: PacientePisoBd[];
+  externa: FilaColaExterna[];
+  /** Vigencias, semáforo de espera y «prolongada» del servicio (Q2B); sin ellas, las de fábrica. */
+  reglas?: ReglasExterna;
+  huella: string | null;
+  fechaInicial: string;
+  vistaInicial?: VistaTablero;
+}) {
+  const router = useRouter();
+  const [, iniciar] = useTransition();
+  const datos = useMemo(
+    () => adaptarTablero(tablero, piso, externa, reglas),
+    [tablero, piso, externa, reglas],
+  );
+  /** El último lote de cada cirugía movida aquí (para «Deshacer»). */
+  const lotes = useRef(new Map<string, string>());
+  useQuirofanoEnVivo(huella, tablero.desde, tablero.hasta);
+  const refrescar = () => iniciar(() => router.refresh());
+
+  const acciones: AccionesTablero = {
+    programar: async (d) => {
+      const ref = datos.referencias.get(d.pacienteId);
+      if (!ref) return { ok: false, mensaje: "Ese paciente ya no está en la cola." };
+      const r = await programarAccion({
+        salaId: d.salaId,
+        fecha: d.fecha,
+        inicioMin: d.inicioMin,
+        duracionMin: d.duracionMin,
+        estanciaId: ref.origen === "piso" ? ref.estanciaId : null,
+        cirugiaId: ref.origen === "externa" ? ref.cirugiaId : null,
+        cirujanoId: datos.cirujanoId(d.cirujano),
+        sangre: d.sangre,
+        notas: d.notas,
+        sinProtocolo: ref.origen === "piso" && ref.sinProtocolo,
+        clave: crypto.randomUUID(),
+      }).catch(fallaDeAccionCallada);
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (r.ok) refrescar();
+      return resultado(r);
+    },
+    mover: async (id, lugar) => {
+      const version = datos.cirugias.find((c) => c.id === id)?.version ?? null;
+      const r = await moverAccion(id, lugar, version).catch(fallaDeAccionCallada);
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (r.ok) {
+        if (r.lote) lotes.current.set(id, r.lote);
+        refrescar();
+      }
+      return resultado(r);
+    },
+    deshacerMover: async (id, anterior) => {
+      const lote = lotes.current.get(id);
+      const r = await (lote ? deshacerAccion(lote) : moverAccion(id, anterior)).catch(
+        fallaDeAccionCallada,
+      );
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (r.ok) {
+        lotes.current.delete(id);
+        refrescar();
+      }
+      return resultado(r);
+    },
+    desprogramar: async (id) => {
+      const r = await desprogramarAccion(id).catch(fallaDeAccionCallada);
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (r.ok) refrescar();
+      return resultado(r);
+    },
+    confirmarMaterial: async (id) => {
+      const c = datos.cirugiasBd.get(id);
+      if (!c) return { ok: false, mensaje: "Esa cirugía ya no está." };
+      const r = await marcarMaterialAccion({ cirugiaId: c }, "confirmado").catch(
+        fallaDeAccionCallada,
+      );
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (r.ok) refrescar();
+      return resultado(r);
+    },
+    reacomodar: (cola, ids) => {
+      void ordenarColaAccion(cola, ids).catch(fallaDeAccionCallada);
+    },
+  };
+
+  return (
+    <TableroServicio
+      contexto={datos.contexto}
+      salas={datos.salas}
+      cirugias={datos.cirugias}
+      colas={datos.colas}
+      acciones={acciones}
+      fechaInicial={fechaInicial}
+      vistaInicial={vistaInicial}
+      acomodoInicial={datos.acomodo}
+    />
+  );
+}

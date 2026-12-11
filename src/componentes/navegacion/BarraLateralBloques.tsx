@@ -187,7 +187,9 @@ export function BarraLateralBloques({
   // Fuera de la ventana de la entrega (05:00 a la hora de corte) su destino no se ve (punto 3).
   const entregaAbierta = useEntregaAbierta();
   const delPiso = (ds: DestinoNavegacion[]) =>
-    destinosDe(ds, persona?.tipo).filter((d) => entregaAbierta || d.href !== RUTA_ENTREGA_GUARDIA);
+    destinosDe(ds, persona?.tipo, esJefe).filter(
+      (d) => entregaAbierta || d.href !== RUTA_ENTREGA_GUARDIA,
+    );
 
   // Recuerda la pantalla de trabajo para "Volver a …" desde Configuración.
   useEffect(() => {

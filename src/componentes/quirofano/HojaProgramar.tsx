@@ -98,7 +98,9 @@ function Contenido({
   const [cirujano, setCirujano] = useState(p.cirujano);
   const [conSangre, setConSangre] = useState(!!p.sangre);
   const [paquetes, setPaquetes] = useState(p.sangre?.paquetes ?? 2);
-  const [tipo, setTipo] = useState<TipoSangre | null>(p.sangre?.tipo ?? null);
+  const [tipo, setTipo] = useState<TipoSangre | null>(
+    p.sangre?.tipo ?? p.tipoSangreExpediente ?? null,
+  );
   const [notas, setNotas] = useState("");
 
   const sala = salas.find((s) => s.id === salaId) ?? salas[0];

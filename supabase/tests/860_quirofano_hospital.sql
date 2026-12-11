@@ -567,17 +567,20 @@ end $$;
 reset role;
 
 -- ── 5b. Quitar con cirugías programadas a futuro (programación sembrada a mano) ────────────────
--- La tabla la crea Q2A (0900); aquí, una con sus columnas del plan (§1.4), que se va con el rollback.
-create table public.programaciones_quirofano (
-  id uuid primary key default gen_random_uuid(), unidad_id uuid not null, servicio_id uuid not null,
-  sala_id uuid not null, servicio_hospital_id uuid not null, fecha date not null,
-  turno public.turno_quirurgico not null, inicio timestamptz not null, fin timestamptz not null,
-  liberada_en timestamptz);
-insert into public.programaciones_quirofano (id, unidad_id, servicio_id, sala_id, servicio_hospital_id, fecha, turno, inicio, fin)
+-- La tabla es de Q2A (0900): dos programaciones de cirugías de consulta externa sembradas como dueño.
+insert into public.pacientes (id, unidad_id, servicio_id, nss, agregado, nombre_completo)
+values (pg_temp.u('ac'), pg_temp.u('a1'), pg_temp.u('b1'), app.normalizar_nss('8600000019'), '1M1990OR', 'Paciente Sala');
+insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, origen, estado)
+values (pg_temp.u('ad'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('ac'), 'externa', 'programada'),
+       (pg_temp.u('ae'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('ac'), 'externa', 'programada');
+insert into public.programaciones_quirofano (id, unidad_id, servicio_id, sala_id, servicio_hospital_id, fecha, turno,
+                                             inicio, fin, cirugia_id, estado)
 values (pg_temp.u('aa'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.id('s2'), pg_temp.sh('a1', 'OFT'),
-        pg_temp.hoy('a1') + 2, 'matutino', now() + interval '2 days', now() + interval '2 days 2 hours'),
+        pg_temp.hoy('a1') + 2, 'matutino', now() + interval '2 days', now() + interval '2 days 2 hours',
+        pg_temp.u('ad'), 'programada'),
        (pg_temp.u('ab'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.id('s1'), pg_temp.sh('a1', 'CB'),
-        pg_temp.hoy('a1') - 2, 'matutino', now() - interval '2 days', now() - interval '47 hours');
+        pg_temp.hoy('a1') - 2, 'matutino', now() - interval '2 days', now() - interval '47 hours',
+        pg_temp.u('ae'), 'programada');
 set local role authenticated;
 do $$
 declare
@@ -604,7 +607,7 @@ begin
           ->> 'cirugias')::int = 1;
 end $$;
 reset role;
-update public.programaciones_quirofano set liberada_en = now() where id = pg_temp.u('aa');
+update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'desprogramada' where id = pg_temp.u('aa');
 set local role authenticated;
 do $$
 begin
@@ -628,7 +631,6 @@ begin
   assert (select nombre from public.salas where id = pg_temp.id('s2') and quitada_en is not null) = 'Sala 2';
   assert (select count(*) from public.salas where unidad_id = pg_temp.u('a1') and lower(nombre) = 'sala 2') = 2;
 end $$;
-drop table public.programaciones_quirofano;
 
 -- ── 7. Lecturas por grupo ───────────────────────────────────────────────────────────────────────
 set local role authenticated;

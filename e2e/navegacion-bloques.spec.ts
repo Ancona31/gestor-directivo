@@ -237,8 +237,10 @@ test.describe("teléfono", () => {
     // Quirófano: sus pestañas.
     await menu.getByRole("menuitem", { name: "Quirófano" }).click();
     await expect(page).toHaveURL(/\/quirofano$/);
+    // Q1P: el jefe tiene además la configuración del quirófano del hospital.
     await expect(page.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText([
       "Quirófano",
+      "Configuración",
       "Más",
     ]);
     await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();

@@ -67,6 +67,10 @@ export interface AccionesTablero {
   deshacerMover: (id: string, anterior: LugarSala) => Promise<ResultadoAccion>;
   /** Acomodo a mano de una cola (ids en orden). */
   reacomodar?: (cola: "piso" | "externa", ids: readonly string[]) => void;
+  /** Quitarle la fecha (vuelve a su cola; en Piso, sale de «Programado»). Solo de mañana en adelante. */
+  desprogramar?: (id: string) => Promise<ResultadoAccion>;
+  /** El jefe o su suplente marca el material como confirmado. */
+  confirmarMaterial?: (id: string) => Promise<ResultadoAccion>;
 }
 
 export interface PropsTableroServicio {
@@ -78,6 +82,8 @@ export interface PropsTableroServicio {
   /** Día que se abre (la semana que se programa). */
   fechaInicial: string;
   vistaInicial?: VistaTablero;
+  /** Acomodo a mano ya guardado (Q2A, `cola_orden`); sin él, el orden sugerido. */
+  acomodoInicial?: AcomodoColas;
 }
 
 type Detalle =
@@ -117,6 +123,7 @@ export function TableroServicio({
   acciones,
   fechaInicial,
   vistaInicial = "semana",
+  acomodoInicial,
 }: PropsTableroServicio) {
   const telefono = useEsTelefono();
   const [vistaElegida, setVista] = useState<VistaTablero>(vistaInicial);
@@ -126,7 +133,9 @@ export function TableroServicio({
   const [pestana, setPestana] = useState<Pestana>("piso");
   const [ordenPiso, setOrdenPiso] = useState<OrdenPiso>({ modo: "sugerido" });
   const [ordenExterna, setOrdenExterna] = useState<OrdenExterna>({ modo: "sugerido" });
-  const [acomodo, setAcomodo] = useState<AcomodoColas>({ piso: null, externa: null });
+  const [acomodo, setAcomodo] = useState<AcomodoColas>(
+    acomodoInicial ?? { piso: null, externa: null },
+  );
   const [filtro, setFiltro] = useState<FiltroIncapacidad>({ RT: false, EG: false });
   const [resaltado, setResaltado] = useState<string | null>(null);
   const [detalle, setDetalle] = useState<Detalle>(null);
@@ -136,6 +145,7 @@ export function TableroServicio({
   const [aviso, setAviso] = useState<Aviso | null>(null);
   /** Festivo: no bloquea; se pregunta antes de programar o mover ahí (quirofano-dia.md §6). */
   const [confirmarFestivo, setConfirmarFestivo] = useState<{ seguir: () => void } | null>(null);
+  const [desprogramando, setDesprogramando] = useState<CirugiaTablero | null>(null);
   const siEsFestivo = (fechaDestino: string, seguir: () => void) => {
     if (ctx.festivos[fechaDestino]) setConfirmarFestivo({ seguir });
     else seguir();
@@ -261,11 +271,15 @@ export function TableroServicio({
     if (vista === "dia") setFecha(d.fecha);
     else if (lunesDe(d.fecha) !== lunesDe(fecha)) setFecha(d.fecha);
     if (telefono) setPanel("tablero");
+    const extra = r.avisos ?? [];
     avisar({
       titulo: `${p?.paciente ?? "Paciente"} · Programada`,
-      mensaje: `${lugarTxt(d)}. ${p?.origen === "piso" ? "En la ficha ya dice «Programado»." : "El médico que la mandó ya la ve."}`,
-      tono: "verde",
-      icono: "exito",
+      mensaje: [
+        `${lugarTxt(d)}. ${p?.origen === "piso" ? "En la ficha ya dice «Programado»." : "El médico que la mandó ya la ve."}`,
+        ...extra.map((a) => `${mayuscula(a)}.`),
+      ].join(" "),
+      tono: extra.length ? "naranja" : "verde",
+      icono: extra.length ? "atencion" : "exito",
     });
   };
 
@@ -371,6 +385,37 @@ export function TableroServicio({
           salas={salas}
           nombre={nombreDeCirugia(ctx, cirugias, detCirugia)}
           movible={movible(detCirugia)}
+          acciones={
+            movible(detCirugia) && (acciones.desprogramar || acciones.confirmarMaterial) ? (
+              <div className="mt-3 flex flex-wrap justify-end gap-2 px-2">
+                {acciones.confirmarMaterial && detCirugia.material?.estado === "solicitado" ? (
+                  <Boton
+                    variante="gris"
+                    tamano="compacto"
+                    onClick={async () => {
+                      const r = await acciones.confirmarMaterial!(detCirugia.id);
+                      avisar(
+                        r.ok
+                          ? { titulo: "Material confirmado", tono: "verde", icono: "exito" }
+                          : { titulo: r.mensaje, tono: "naranja", icono: "atencion" },
+                      );
+                    }}
+                  >
+                    Material confirmado
+                  </Boton>
+                ) : null}
+                {acciones.desprogramar ? (
+                  <Boton
+                    variante="peligro-tintado"
+                    tamano="compacto"
+                    onClick={() => setDesprogramando(detCirugia)}
+                  >
+                    Desprogramar
+                  </Boton>
+                ) : null}
+              </div>
+            ) : null
+          }
         />
       ),
     };
@@ -574,6 +619,37 @@ export function TableroServicio({
               const s2 = confirmarFestivo;
               setConfirmarFestivo(null);
               s2?.seguir();
+            },
+          },
+        ]}
+      />
+      <Alerta
+        abierto={!!desprogramando}
+        alCerrar={() => setDesprogramando(null)}
+        titulo={`¿Quitarle la fecha a ${desprogramando?.paciente ?? ""}?`}
+        mensaje={
+          desprogramando?.origen === "piso"
+            ? "Vuelve a la cola de Piso y deja de estar «Programado»."
+            : "Vuelve a la cola de consulta externa."
+        }
+        icono="calendario"
+        tonoIcono="rojo"
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setDesprogramando(null) },
+          {
+            etiqueta: "Desprogramar",
+            estilo: "destructiva",
+            alElegir: async () => {
+              const c = desprogramando;
+              setDesprogramando(null);
+              if (!c || !acciones.desprogramar) return;
+              const r = await acciones.desprogramar(c.id);
+              setDetalle(null);
+              avisar(
+                r.ok
+                  ? { titulo: `${c.paciente} · sin fecha`, tono: "verde", icono: "exito" }
+                  : { titulo: r.mensaje, tono: "naranja", icono: "atencion" },
+              );
             },
           },
         ]}

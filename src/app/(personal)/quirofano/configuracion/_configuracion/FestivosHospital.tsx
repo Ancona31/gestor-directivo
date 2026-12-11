@@ -1,0 +1,181 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Boton, Interruptor } from "@/componentes/ui";
+import { fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
+import { NOMBRE_FESTIVO_MAX } from "@/lib/dominio/quirofano/festivos";
+import {
+  renglonesDeFestivos,
+  type CambioFestivoPantalla,
+  type RenglonFestivo,
+} from "@/lib/dominio/quirofano/pantalla-configuracion";
+import { RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
+import {
+  agregarFestivo,
+  anularCambioFestivo,
+  quitarFestivo,
+} from "@/lib/servidor/quirofano/festivos";
+import { useEnVivoQuirofano } from "./en-vivo";
+import { useAviso } from "./estado";
+import { Pie, Segmentos, Titulo } from "./Piezas";
+
+/**
+ * Configuración › Festivos (maqueta quirofano-dia-y-hojas.html, pantalla «Festivos»): los del
+ * contrato colectivo del Seguro de fábrica con su fecha del año, cada uno con su interruptor
+ * (apagarlo lo quita; encenderlo vuelve a lo de fábrica), los que agregó el jefe y «Agregar
+ * festivo». Un festivo no bloquea programar: la app solo pregunta.
+ */
+export function FestivosHospital({
+  anio,
+  anios,
+  cambios,
+  hoy,
+}: {
+  anio: number;
+  anios: readonly number[];
+  cambios: readonly CambioFestivoPantalla[];
+  hoy: string;
+}) {
+  const router = useRouter();
+  const { avisar, aviso } = useAviso();
+  const [pendiente, iniciar] = useTransition();
+  const [tocado, setTocado] = useState<string | null>(null);
+  const [fecha, setFecha] = useState(() => (hoy.startsWith(`${anio}-`) ? hoy : `${anio}-01-02`));
+  const [nombre, setNombre] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { fabrica, agregados } = renglonesDeFestivos(anio, cambios);
+  useEnVivoQuirofano(() => router.refresh());
+
+  function alternar(r: RenglonFestivo) {
+    setTocado(r.clave);
+    iniciar(async () => {
+      const a = r.accion;
+      const res =
+        a.tipo === "quitar"
+          ? await quitarFestivo(a.fecha, a.version)
+          : a.tipo === "anular"
+            ? await anularCambioFestivo(a.id, a.version)
+            : await agregarFestivo(a.fecha, a.nombre);
+      setTocado(null);
+      if (!res.ok) avisar({ titulo: res.error, tono: "rojo" });
+      else
+        avisar({
+          titulo: r.vigente ? `${r.nombre}: ya no es festivo` : `${r.nombre}: vuelve a ser festivo`,
+        });
+    });
+  }
+
+  function agregar() {
+    const n = nombre.replace(/\s+/g, " ").trim();
+    if (!fecha) return setError("Elige la fecha.");
+    if (!n) return setError("Escribe el nombre del festivo.");
+    setError(null);
+    iniciar(async () => {
+      const r = await agregarFestivo(fecha, n);
+      if (!r.ok) return setError(r.error);
+      setNombre("");
+      avisar({ titulo: "Festivo agregado", mensaje: `${mayuscula(fechaLarga(fecha))}: ${n}.` });
+      if (!fecha.startsWith(`${anio}-`))
+        router.replace(`${RUTA_QUIROFANO_CONFIGURACION}/festivos?anio=${fecha.slice(0, 4)}`);
+    });
+  }
+
+  const renglon = (r: RenglonFestivo) => (
+    <div
+      key={r.clave}
+      className="cq-fd"
+      data-festivo={r.fecha}
+      data-apagado={r.vigente ? undefined : ""}
+    >
+      <span className="cq-k">
+        <span>{r.nombre}</span>
+        {r.regla ? <small>{r.regla}</small> : null}
+      </span>
+      <span className="dt">{mayuscula(fechaLarga(r.fecha))}</span>
+      <Interruptor
+        etiquetaAccesible={`${r.nombre}, ${fechaLarga(r.fecha)}`}
+        checked={r.vigente}
+        disabled={pendiente && tocado === r.clave}
+        onChange={() => alternar(r)}
+      />
+    </div>
+  );
+
+  return (
+    <div className="cq-festivos">
+      {aviso}
+      <div className="cq-aviso" data-tono="info" style={{ marginBottom: 14 }}>
+        <span>
+          <b>Un festivo no bloquea programar.</b>
+          Se ve marcado en el tablero y, al programar en él, la app pregunta antes.
+        </span>
+      </div>
+      <Segmentos
+        etiqueta="Año"
+        opciones={anios.map((a) => ({ valor: String(a), texto: String(a) }))}
+        valor={String(anio)}
+        alCambiar={(v) =>
+          router.replace(`${RUTA_QUIROFANO_CONFIGURACION}/festivos?anio=${v}`, { scroll: false })
+        }
+      />
+      <Titulo>Del Seguro · de fábrica</Titulo>
+      <div className="cq-grupo">{fabrica.map(renglon)}</div>
+      <Pie>
+        Contrato colectivo IMSS–SNTSS. Las fechas que se mueven se calculan solas cada año; el 1 de
+        octubre solo aplica cuando cambia el Poder Ejecutivo.
+      </Pie>
+      <Titulo>Agregados por el jefe</Titulo>
+      <div className="cq-grupo">
+        {agregados.length ? (
+          agregados.map(renglon)
+        ) : (
+          <div className="cq-fila">
+            <span className="cq-k">
+              <small>Ninguno este año.</small>
+            </span>
+          </div>
+        )}
+        <div className="cq-nuevo-festivo" role="group" aria-label="Agregar festivo">
+          <input
+            type="date"
+            className="cq-campo"
+            aria-label="Fecha del festivo"
+            value={fecha}
+            onChange={(e) => {
+              setFecha(e.target.value);
+              setError(null);
+            }}
+          />
+          <input
+            type="text"
+            className="cq-campo nombre"
+            aria-label="Nombre del festivo"
+            placeholder="Nombre, por ejemplo fumigación de quirófanos"
+            maxLength={NOMBRE_FESTIVO_MAX}
+            value={nombre}
+            onChange={(e) => {
+              setNombre(e.target.value);
+              setError(null);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && agregar()}
+          />
+          <Boton
+            variante="tintado"
+            tamano="compacto"
+            icono="mas"
+            disabled={pendiente}
+            onClick={agregar}
+          >
+            Agregar festivo
+          </Boton>
+        </div>
+        {error ? (
+          <p className="cq-error" role="alert" style={{ padding: "0 14px 10px" }}>
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
