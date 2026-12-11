@@ -1135,7 +1135,32 @@ begin
     ('app.juegos_material()', '{authenticated}'),
     ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{authenticated}'),
     ('app.fn_activar_sistema_material(uuid, boolean, integer)', '{authenticated}'),
-    ('app.fn_guardar_juego_material(uuid, text, text[], integer)', '{authenticated}');
+    ('app.fn_guardar_juego_material(uuid, text, text[], integer)', '{authenticated}'),
+    -- 1025–1026 · Material: proveedores y contratos a mano (piezas internas sin conceder; todo,
+    -- lecturas incluidas, solo de la jefatura: hay precios).
+    ('app.estado_contrato_material(public.contratos_material, date)', '{}'),
+    ('app.contratos_de_claves_en(uuid, date)', '{}'),
+    ('app.recalcular_vigencias_contrato(uuid)', '{}'),
+    ('app.choques_contrato_material(uuid, uuid, uuid, date, date, text[], text[])', '{}'),
+    ('app.validar_contrato_material(uuid, uuid, text, integer, date, date, text, numeric, numeric)', '{}'),
+    ('app.poner_grupos_contrato_material(public.personal, uuid, jsonb)', '{}'),
+    ('app.contrato_para_cambiar(public.personal, uuid, integer)', '{}'),
+    ('app.guardar_empresa_material(public.personal, uuid, text, text, text, text, integer)', '{}'),
+    ('app.empresas_proveedoras()', '{authenticated}'),
+    ('app.empresa_proveedora(uuid)', '{authenticated}'),
+    ('app.grupo_contrato_material(uuid)', '{authenticated}'),
+    ('app.grupos_material_disponibles(date, date, uuid)', '{authenticated}'),
+    ('app.claves_contratadas_material(date)', '{authenticated}'),
+    ('app.reparto_sistemas_material(date)', '{authenticated}'),
+    ('app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer)', '{authenticated}'),
+    ('app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer)', '{authenticated}'),
+    ('app.fn_agregar_grupos_contrato(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_grupo_contrato(uuid, integer)', '{authenticated}'),
+    ('app.fn_mover_clave_contrato(uuid, uuid, integer)', '{authenticated}'),
+    ('app.fn_poner_precio_contrato(uuid, numeric, integer)', '{authenticated}'),
+    ('app.fn_anotar_extension_contrato(uuid, date, numeric, text)', '{authenticated}'),
+    ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

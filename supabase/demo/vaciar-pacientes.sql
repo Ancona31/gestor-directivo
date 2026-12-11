@@ -220,6 +220,12 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.juego_claves', 'conservar', 'claves de cada juego completo (1030)'),
   ('public.sistemas_material', 'conservar', 'sistemas de osteosíntesis que se piden, sugeridos y propios del servicio (1030–1031)'),
   ('public.sistema_renglones', 'conservar', 'piezas y juegos de cada sistema de osteosíntesis (1030)'),
+  -- 1025 · Material: proveedores y contratos (sin pacientes; datos ficticios en pruebas).
+  ('public.empresas_proveedoras', 'conservar', 'empresas que traen material de osteosíntesis al servicio (1025)'),
+  ('public.contratos_material', 'conservar', 'contratos de cada empresa con su vigencia (1025)'),
+  ('public.contrato_extensiones', 'conservar', 'extensiones anotadas de cada contrato (1025)'),
+  ('public.contrato_grupos', 'conservar', 'grupos con que viene cada contrato (1025)'),
+  ('public.contrato_claves', 'conservar', 'claves contratadas con su precio unitario sin IVA (1025)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),
