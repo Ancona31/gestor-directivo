@@ -1,3 +1,4 @@
+import { ZONA_HORARIA } from "../fechas";
 import { describe, expect, it } from "vitest";
 import {
   avisosDe,
@@ -162,9 +163,9 @@ describe("textos", () => {
   });
 
   it("horas en la zona de la unidad (no la del servidor)", () => {
-    expect(momentoCorto("2026-12-10T19:05:00Z", "America/Merida")).toBe("jue 10 dic 13:05");
+    expect(momentoCorto("2026-12-10T19:05:00Z", ZONA_HORARIA)).toBe("jue 10 dic 13:05");
     expect(momentoCorto("2026-12-10T19:05:00Z", "America/Tijuana")).toBe("jue 10 dic 11:05");
-    expect(momentoNumerico("2026-12-10T19:05:00Z", "America/Merida")).toBe("10/12/2026 13:05");
+    expect(momentoNumerico("2026-12-10T19:05:00Z", ZONA_HORARIA)).toBe("10/12/2026 13:05");
     expect(momentoCorto("no es fecha")).toBe("");
   });
 

@@ -305,12 +305,10 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
 
     // El QR: con la sesión del servicio abre su cirugía; con la de la unidad vecina, no.
     const jefe = await clienteJefe(e.j);
-    const { data: emitidas } = await jefe
-      .schema("app")
-      .rpc("fn_emitir_hojas_quirurgicas", {
-        p_fecha: e.manana,
-        p_programaciones: [e.programaciones[0]],
-      });
+    const { data: emitidas } = await jefe.schema("app").rpc("fn_emitir_hojas_quirurgicas", {
+      p_fecha: e.manana,
+      p_programaciones: [e.programaciones[0]],
+    });
     const token = String((emitidas as { hojas: { token: string }[] }).hojas[0].token);
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     await page.goto(`/q/${token}`);

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createElement } from "react";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import { describe, expect, it } from "vitest";
 import { contarHojasPDF } from "@/lib/servidor/censo-impreso";
 import { logoDePrueba } from "../../logoDePrueba";
@@ -36,7 +37,7 @@ const MEMBRETE: MembreteQuirofano = {
   unidad: "Hospital General de Prueba",
   servicio: "Ortopedia",
   logo: logoDePrueba("#1F4E3D"),
-  zona: "America/Merida",
+  zona: ZONA_HORARIA,
 };
 
 function conPdf<T>(pdf: Buffer, f: (archivo: string) => T): T {
@@ -116,7 +117,7 @@ describe("hoja del día", () => {
     expect(Object.fromEntries(camposHojaDelDia(hojaDelDiaDemo(false))).Programación).toBe(
       "Tentativa",
     );
-    expect(pieHojaDelDia(hojaDelDiaDemo(), "America/Merida")).toBe(
+    expect(pieHojaDelDia(hojaDelDiaDemo(), ZONA_HORARIA)).toBe(
       "Hoja del día · viernes 11 de diciembre · Publicada el jue 10 dic 13:05 por Dr. Julio César Chan Medina · Generada el 10/12/2026 13:20 (hora local)",
     );
   });
