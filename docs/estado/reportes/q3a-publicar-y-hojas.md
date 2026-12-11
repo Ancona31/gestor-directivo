@@ -77,7 +77,24 @@ también abren). En TS (solo servidor): `src/lib/datos/quirofano/token-cierre.ts
 
 ## Verificación
 
-(ver la sección final, con cifras)
+| Comando | Resultado |
+|---|---|
+| `npm run lint` · `npm run tipos` · `npm run formato:verificar` | sin errores |
+| `npm run pruebas` (`--maxWorkers=3`) | 194 archivos, 2 047 pruebas en verde (nuevas: `publicacion.test.ts`, `impresos.test.ts`, `hojas.test.tsx`) |
+| `BASE_REF=origin/develop npm run verificar` | migraciones (solo el aviso de huecos de siempre), frontera, secretos y aislamiento en verde |
+| `npm run build` | compila; `/api/quirofano/pdf` dinámica, `/q/[token]` parcial |
+| `BD_LOCAL=gestor_q3a npm run bd:todo` | 172 de 172 (incluye `930_quirofano_publicar.sql` y 999) — repetido tras el reinicio del contenedor |
+| `scripts/bd-reloj.sh` 07:05, 00:10 y 2026-12-31 23:50 | 516 de 516 |
+| `scripts/probar-vaciar.sh` · `scripts/probar-demo.sh` | en verde |
+| Supabase propio `argus-q3a` (`db reset`) + `supabase:probar` | 172 de 172 |
+| `tipos:bd` / `tipos:bd:verificar` | `bd.ts` regenerado (solo adiciones) y al día |
+| e2e propia `quirofano-publicar.spec.ts` | 2 de 2 (colisiones a 1440/1280/820/390/320, claro y oscuro) |
+| e2e completa (`npx playwright test --trace off`) | **574 pasan**, 177 saltadas, 36 fallan: 22 piden WebKit (no está en el contenedor); 10 pasan solas al repetirlas (`cerrar-al-recabar:325`, `embudos-cortos:317`, `en-vivo-en-toda-la-app:335`, `estados-automaticos:169`, `formatos-imprimibles:164`, `historico-de-laboratorios:246/422`, `impresion-fiable:462`, `ingreso:69`, `integracion-formatos:165`, `pase-de-visita:327`, `ingreso-tras-alta-voluntaria:102` chromium); 2 **fallan igual en `origin/quirofano` limpio** compilado aparte: `acceso-telegram:228` y `columnas-tipo-hospital:622`. Todas las de Quirófano (34) pasan. |
+
+Capturas (pantalla y PDF en PNG, comparables con la maqueta): `docs/capturas/q3a-publicar-y-hojas/`.
+Las capturas ajenas que regenera la e2e se devolvieron a como estaban.
+
+No corrido: la e2e con WebKit (no está en el contenedor).
 
 ## Decisiones
 
