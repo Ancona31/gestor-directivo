@@ -137,10 +137,14 @@ test("respuestas parejas: PIN mal, sin PIN y persona de otro hospital dicen lo m
   await otro.contexto.close();
 });
 
-test("5 fallos pausan ese nombre con su cuenta regresiva", async ({ page }) => {
+test("4 fallos desde un lugar frenan a ese lugar; el quinto, desde otro, pausa ese nombre con su cuenta regresiva", async ({
+  page,
+  browser,
+}) => {
   const s = await sembrarServicio();
   const hospital = sembrarHospital(s.servicioId);
-  darPin(await idDe(s.servicioId, s.residente), PIN_DE_PRUEBA);
+  const residente = await idDe(s.servicioId, s.residente);
+  darPin(residente, PIN_DE_PRUEBA);
 
   await abrirHospital(page, hospital);
   await elegirNombre(page, s.residente, "resid");
@@ -151,12 +155,26 @@ test("5 fallos pausan ese nombre con su cuenta regresiva", async ({ page }) => {
     ).toBeVisible();
     await escribirPin(page, "");
   }
-  await escribirPin(page, "975318");
+  // 0825: desde este lugar ya no se prueba ese nombre (ni con el bueno), sin castigar a la persona.
+  await escribirPin(page, PIN_DE_PRUEBA);
   await expect(page.getByRole("heading", { name: "Demasiados intentos" })).toBeVisible();
-  await expect(page.getByText(/Vuelve a intentar en (9|10) min\./)).toBeVisible();
+  await expect(page.getByText("Desde aquí ya no se puede probar ese nombre.")).toBeVisible();
+  expect(
+    psql(`select pausado_hasta is null from privado.pin_fallos
+           where personal_id = '${residente}' and clase = 'otros'`),
+  ).toBe("t");
+
+  // Desde otro lugar, el quinto fallo pausa el nombre (como siempre).
+  const otro = await equipoNuevo(browser);
+  await abrirHospital(otro.page, hospital);
+  await elegirNombre(otro.page, s.residente, "resid");
+  await escribirPin(otro.page, "975318");
+  await expect(otro.page.getByRole("heading", { name: "Demasiados intentos" })).toBeVisible();
+  await expect(otro.page.getByText(/Vuelve a intentar en (9|10) min\./)).toBeVisible();
   await expect(
-    page.getByText("Mientras tanto, no se puede entrar con ese nombre desde aquí."),
+    otro.page.getByText("Mientras tanto, no se puede entrar con ese nombre desde aquí."),
   ).toBeVisible();
+  await otro.contexto.close();
 });
 
 test("tercer equipo: cerrar uno de los otros dos o entrar solo esta vez", async ({ browser }) => {

@@ -1,25 +1,36 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
+import { saludAcceso } from "@/lib/servidor/privilegiado/salud-acceso";
 
 /**
  * Salud del despliegue (prueba de humo: scripts/humo.mjs). Además de "la app responde", dice si
  * la app puede hablar con Supabase: llama a app.salud() con la clave publicable (rol anon). Esa
  * función solo devuelve true (0091), así que un "fallo" señala un esquema app sin exponer en la
  * Data API, una clave o URL equivocada o un permiso roto, sin revelar datos ni el motivo.
- * Siempre responde 200: el proceso está vivo aunque Supabase no.
+ *
+ * Y si alguien puede entrar (auditoría de arranque; privilegiado/salud-acceso.ts): `acceso` dice
+ * "ok" o "fallo" y `acceso_faltan` qué falta, por nombre (pimienta_falta, anonimos_apagados,
+ * sin_direccion, tarea_sin_programar…), nunca un secreto ni un dato de personas.
+ *
+ * Responde 503 si Supabase o el acceso fallan (el despliegue no sirve: nadie entraría); 200 si todo
+ * está bien o si Supabase no está configurado (local sin base).
  */
 export async function GET() {
   await connection();
+  const [supabase, acceso] = await Promise.all([saludSupabase(), saludAcceso()]);
+  const falla = supabase === "fallo" || acceso.estado === "fallo";
   return NextResponse.json(
     {
-      estado: "ok",
+      estado: falla ? "fallo" : "ok",
       entorno: process.env.VERCEL_ENV ?? "local",
       version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev",
       hora: new Date().toISOString(),
-      supabase: await saludSupabase(),
+      supabase,
+      acceso: acceso.estado,
+      acceso_faltan: acceso.faltan,
     },
-    { headers: { "Cache-Control": "no-store" } },
+    { status: falla ? 503 : 200, headers: { "Cache-Control": "no-store" } },
   );
 }
 

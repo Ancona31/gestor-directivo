@@ -1,9 +1,11 @@
 import { headers } from "next/headers";
+import type { FaltaDeAcceso } from "@/lib/acceso/configuracion-acceso";
 import type { EnvioDeCodigo, EstadoAcceso, PersonaAcceso } from "@/lib/acceso/accesos-jefatura";
 import { empresasDe, type EmpresaProveedora } from "@/lib/acceso/proveedor";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
 import { origenPublico } from "@/lib/servidor/origen";
+import { faltasDelAcceso } from "@/lib/servidor/salud-acceso";
 import { jefeDeLaPeticion } from "../datos";
 
 /**
@@ -30,7 +32,20 @@ export interface LecturaAccesos {
   proveedores: PersonaAcceso[];
   /** Empresas que ya existen en el servicio (sugerencias de «Agregar proveedores»). */
   empresas: EmpresaProveedora[];
-  resumen: { total: number; conPin: number; enlacesHasta: string | null };
+  resumen: {
+    total: number;
+    conPin: number;
+    /** Día en que se apagan los enlaces personales; null si el plazo aún no empieza (0823). */
+    enlacesHasta: string | null;
+    /** Hoy en el reloj del servicio (para contar los días que faltan). */
+    hoy: string | null;
+    /** Personas del servicio que aún tienen un enlace personal vivo. */
+    conEnlace: number;
+  };
+  /** Lo que le falta al acceso fuera de la app (aviso rojo); vacío si nada. */
+  faltan: FaltaDeAcceso[];
+  /** Quien mira es el jefe titular (solo él cambia la dirección). */
+  titular: boolean;
   direccion: DireccionHospital;
   /** Origen público de la app (para la dirección y el QR de la hoja). */
   origen: string;
@@ -74,7 +89,7 @@ function falla(que: string, error: { message: string } | null): never {
 }
 
 export async function leerAccesos(): Promise<LecturaAccesos> {
-  const { cliente } = await jefeDeLaPeticion();
+  const { cliente, jefe } = await jefeDeLaPeticion();
   const [filas, resumen, direccion, residentes, personal, colegiada, proveedores, cabeceras] =
     await Promise.all([
       cliente.schema("app").rpc("accesos_del_servicio"),
@@ -151,8 +166,7 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
       envio: envio(p.envio_canal, p.envio_estado, p.envio_en),
     }));
 
-  const r = resumen.data?.[0] as
-    { total: number; con_pin: number; enlaces_hasta?: string | null } | undefined;
+  const r = resumen.data?.[0];
   const d = direccion.data?.[0];
   // Fotos de la gente de Piso del servicio, en un solo lote (la colegiada no tiene foto, 0809).
   const fotos = await fotosDelServicio(
@@ -173,7 +187,11 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
       total: r?.total ?? 0,
       conPin: r?.con_pin ?? 0,
       enlacesHasta: r?.enlaces_hasta ?? null,
+      hoy: r?.hoy ?? null,
+      conEnlace: r?.con_enlace ?? 0,
     },
+    faltan: await faltasDelAcceso(cliente),
+    titular: jefe.titular,
     direccion: {
       codigo: d?.codigo ?? null,
       hospital: d?.hospital ?? "",

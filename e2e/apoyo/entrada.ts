@@ -12,11 +12,16 @@ function uuid(valor: string): string {
   return valor;
 }
 
-/** Código del hospital (dirección /h/<código>) para la unidad del servicio. */
+/**
+ * Código de la dirección del hospital (/h/<código>) de la unidad del servicio. Desde 0822 la unidad
+ * nace con el suyo, al azar: aquí solo se LEE (nada del acceso se siembra a mano).
+ */
 export function sembrarHospital(servicioId: string): string {
-  const codigo = `hgz-e2e-${randomBytes(4).toString("hex")}`;
-  psql(`insert into privado.codigos_hospital (unidad_id, codigo)
-        select unidad_id, '${codigo}' from public.servicios where id = '${uuid(servicioId)}'`);
+  const codigo = psql(`select c.codigo from privado.codigos_hospital c
+                         join public.servicios s on s.unidad_id = c.unidad_id
+                        where s.id = '${uuid(servicioId)}' and c.revocado_en is null`);
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(codigo))
+    throw new Error("La unidad no tiene dirección del hospital (¿faltan las migraciones 0822?).");
   return codigo;
 }
 

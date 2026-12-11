@@ -1,4 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import {
+  esperarResultado,
+  llenarPersonas,
+  simularMenuDeCompartir,
+  textosCompartidos,
+} from "./apoyo/agregar-personas";
+import { escribirCodigo, escribirPin } from "./apoyo/entrada";
 import { pisoTrasPrimerArranque } from "./apoyo/primer-arranque-piso";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -125,6 +132,78 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
       confirmada: true, // confirmada por el servidor, sin depender del correo
     });
     jefe = ctx;
+  });
+
+  // Auditoría de arranque (G5): el flujo NUEVO de punta a punta en un despliegue vacío, sin sembrar
+  // nada del acceso por psql. La dirección del hospital nació sola con /instalar (0822).
+  test("despliegue vacío: el jefe ve su dirección, agrega a una persona, le comparte su código y ella entra por /h/ con nombre, código y PIN", async ({
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    test.skip(!jefe, "la instalación no quedó");
+    expect(psql("select count(*) from privado.codigos_hospital where revocado_en is null")).toBe(
+      "1",
+    );
+    expect(
+      psql("select count(*) from privado.transicion_acceso where enlaces_hasta is not null"),
+    ).toBe("0"); // el plazo de los enlaces no corre todavía (0823)
+    const page = await jefe!.newPage();
+    await simularMenuDeCompartir(page);
+    await page.goto(`${LOCAL}/jefatura/accesos`);
+    await expect(page.getByRole("heading", { level: 1, name: "Accesos" })).toBeVisible();
+    // La dirección, a la vista, y ningún aviso rojo: todo lo de fuera está puesto.
+    const direccion = ((await page.locator("[data-direccion]").textContent()) ?? "").trim();
+    const hospital = /\/h\/([a-z0-9-]+)$/.exec(direccion)?.[1];
+    expect(hospital).toMatch(/^[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}$/);
+    await expect(page.locator("[data-faltas-del-acceso]")).toHaveCount(0);
+
+    const nombre = "Dra. Primera Persona Prueba";
+    await page.locator("[data-agregar-personas]:visible").click();
+    const alta = page.getByRole("dialog", { name: "Agregar personas" });
+    await alta.getByRole("button", { name: "Médico de base" }).click();
+    await llenarPersonas(alta, [{ nombre }]);
+    await alta.getByRole("button", { name: "Vista previa (1)" }).click();
+    const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
+    await previa.getByRole("button", { name: /^Agregar/ }).click();
+    const resultado = await esperarResultado(page, /1 persona agregada/);
+    await resultado.getByRole("button", { name: `Compartir el código de ${nombre}` }).click();
+    const [mensaje] = await textosCompartidos(page);
+    expect(mensaje).toContain(`/h/${hospital}`);
+    const codigo = /Tu código: (\d{4})\n/.exec(mensaje)?.[1];
+    expect(codigo).toBeTruthy();
+
+    // Ella, en su teléfono: la dirección, «Tengo un código», su nombre, el código y su PIN de 6.
+    const telefono = await browser.newContext({
+      baseURL: LOCAL,
+      viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const tel = await telefono.newPage();
+    await tel.goto(`/h/${hospital}`);
+    await expect(tel).toHaveURL(/\/entrada$/);
+    await tel.getByRole("button", { name: "Tengo un código" }).click();
+    await escribirCodigo(tel, nombre, codigo!);
+    await expect(tel.getByRole("heading", { name: `Hola, ${nombre}` })).toBeVisible();
+    await tel.getByRole("button", { name: "Continuar" }).click();
+    await expect(tel).toHaveURL(/\/bienvenida$/);
+    await escribirPin(tel, "482615");
+    await expect(tel.getByText("Escríbelo otra vez", { exact: true })).toBeVisible();
+    await escribirPin(tel, "482615");
+    await expect(tel.getByRole("heading", { name: "Tu foto" })).toBeVisible();
+    await tel.getByRole("button", { name: "Ahora no" }).click();
+    await tel.getByRole("button", { name: "Empezar" }).click();
+    await expect(tel).not.toHaveURL(/\/(entrada|bienvenida)$/, { timeout: 15_000 });
+    expect(
+      psql(`select count(*) from privado.pines k join public.personal p on p.id = k.personal_id
+             where p.nombre_completo = '${nombre}' and k.hash is not null and k.version = 2`),
+    ).toBe("1");
+    // La entrada nueva ya funcionó: ahora sí corre el plazo de 30 días (0823).
+    expect(
+      psql(`select count(*) from privado.transicion_acceso
+             where enlaces_hasta between current_date + 29 and current_date + 31`),
+    ).toBe("1");
+    await telefono.close();
+    await page.close();
   });
 
   test("piso sin semilla: el médico de base entra con su enlace, ingresa y agrega un estudio", async ({
