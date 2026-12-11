@@ -27,7 +27,8 @@ export function useLlevarAlPendiente(inicial: string | null = null) {
       // Su sección plegada (protocolo o pendientes) se abre de momento; se busca otra vez en el
       // siguiente cuadro, ya pintado.
       if (el && abrirSeccionQueContiene(el)) {
-        cuadro = requestAnimationFrame(buscar);
+        if (++vueltas < CUADROS) cuadro = requestAnimationFrame(buscar);
+        else setPendienteId(null);
         return;
       }
       if (el) {
