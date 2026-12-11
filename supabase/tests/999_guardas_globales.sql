@@ -1185,7 +1185,17 @@ begin
     ('app.fn_deshacer_excel_material(uuid, integer)', '{authenticated}'),
     ('app.carga_excel_material(uuid)', '{authenticated}'),
     ('app.cargas_excel_material(uuid)', '{authenticated}'),
-    ('app.acomodo_excel_material(uuid)', '{authenticated}');
+    ('app.acomodo_excel_material(uuid)', '{authenticated}'),
+    -- 1027, 1033, 1034 y 1052 · Material: desactivar desde la pantalla, prefijos CIE-9 de fábrica
+    -- (siembra interna) y el aviso de cambio de proveedor (lectura solo de la jefatura).
+    ('app.fn_activar_empresa_proveedora(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_activar_contrato_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_quitar_clave_contrato(uuid, integer)', '{authenticated}'),
+    ('app.fn_reponer_clave_contrato(uuid, integer)', '{authenticated}'),
+    ('app.cie9_de_fabrica(text)', '{}'),
+    ('app.sembrar_cie9_material(uuid)', '{}'),
+    ('app.fn_activar_juego_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.cambios_proveedor_material(uuid)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

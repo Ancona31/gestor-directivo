@@ -197,6 +197,11 @@ export type Database = {
               "claves": (string)[],"empresa_anterior": string,"empresa_nueva": string,"vigente_desde": string,"vigente_hasta": string
             }[]
                            },
+"cambios_proveedor_material":
+{ Args: { "p_contrato"?: string }; Returns: {
+              "anterior": string,"claves": Json,"creado_en": string,"empresa_anterior": string,"empresa_nueva": string,"motivo": string,"nueva": string,"quien": string,"vigente_desde": string,"vigente_hasta": string
+            }[]
+                           },
 "cambios_del_servicio":
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"registro_id": string,"sesion_id": string,"tabla": string
@@ -325,6 +330,9 @@ export type Database = {
                            },
 "cie10_en_lista":
 { Args: { "cie10": string,"lista": Json }; Returns: boolean
+                           },
+"cie9_de_fabrica":
+{ Args: { "p_sistema": string }; Returns: (string)[]
                            },
 "cirugia_hb_control":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: boolean
@@ -752,6 +760,15 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_activar_contrato_material":
+{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+                           },
+"fn_activar_empresa_proveedora":
+{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+                           },
+"fn_activar_juego_material":
+{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+                           },
 "fn_activar_sistema_material":
 { Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
                            },
@@ -1477,6 +1494,9 @@ export type Database = {
 "fn_puede_instalar_suplente":
 { Args: { "persona": string }; Returns: boolean
                            },
+"fn_quitar_clave_contrato":
+{ Args: { "p_fila": string,"p_version": number }; Returns: number
+                           },
 "fn_quitar_detencion":
 { Args: { "p_detencion": string }; Returns: Json
                            },
@@ -1541,6 +1561,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_reponer_clave_contrato":
+{ Args: { "p_fila": string,"p_version": number }; Returns: number
+                           },
 "fn_requiere_protocolo":
 { Args: { "p_estancia": string,"p_requiere": boolean }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -2813,6 +2836,9 @@ export type Database = {
                            },
 "sembrar_catalogos_servicio":
 { Args: { "servicio": string }; Returns: Json
+                           },
+"sembrar_cie9_material":
+{ Args: { "p_servicio": string }; Returns: number
                            },
 "sembrar_sistemas_material":
 { Args: { "p_servicio": string }; Returns: number
@@ -4376,14 +4402,14 @@ isOneToOne: false
                   ]
                 },"contratos_material": {
                   Row: {
-                    "activo": boolean,"actualizado_en": string,"actualizado_por": string,"anio": number,"creado_en": string,"creado_por": string,"empresa_id": string,"id": string,"monto_maximo": number | null,"monto_minimo": number | null,"numero": string,"numero_comparable": string | null,"partida": string | null,"servicio_id": string,"unidad_id": string,"version": number,"vigente_desde": string,"vigente_hasta": string
+                    "activo": boolean,"actualizado_en": string,"actualizado_por": string,"anio": number,"creado_en": string,"creado_por": string,"desactivado_en": string | null,"empresa_id": string,"id": string,"monto_maximo": number | null,"monto_minimo": number | null,"numero": string,"numero_comparable": string | null,"partida": string | null,"servicio_id": string,"unidad_id": string,"version": number,"vigente_desde": string,"vigente_hasta": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por": string,"anio": number,"creado_en"?: string,"creado_por": string,"empresa_id": string,"id"?: string,"monto_maximo"?: number | null,"monto_minimo"?: number | null,"numero": string,"numero_comparable"?: never,"partida"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number,"vigente_desde": string,"vigente_hasta": string
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por": string,"anio": number,"creado_en"?: string,"creado_por": string,"desactivado_en"?: string | null,"empresa_id": string,"id"?: string,"monto_maximo"?: number | null,"monto_minimo"?: number | null,"numero": string,"numero_comparable"?: never,"partida"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number,"vigente_desde": string,"vigente_hasta": string
                   }
                   Update: {
-                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string,"anio"?: number,"creado_en"?: string,"creado_por"?: string,"empresa_id"?: string,"id"?: string,"monto_maximo"?: number | null,"monto_minimo"?: number | null,"numero"?: string,"numero_comparable"?: never,"partida"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vigente_desde"?: string,"vigente_hasta"?: string
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string,"anio"?: number,"creado_en"?: string,"creado_por"?: string,"desactivado_en"?: string | null,"empresa_id"?: string,"id"?: string,"monto_maximo"?: number | null,"monto_minimo"?: number | null,"numero"?: string,"numero_comparable"?: never,"partida"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vigente_desde"?: string,"vigente_hasta"?: string
                   }
                   Relationships: [
                     {
@@ -5710,14 +5736,14 @@ isOneToOne: false
                   ]
                 },"material_cambios_proveedor": {
                   Row: {
-                    "claves": (string)[],"creado_en": string,"creado_por": string,"empresa_anterior": string | null,"empresa_nueva": string | null,"id": string,"motivo": string,"servicio_id": string,"unidad_id": string,"vigente_desde": string,"vigente_hasta": string | null
+                    "claves": (string)[],"creado_en": string,"creado_por": string,"empresa_anterior": string | null,"empresa_nueva": string | null,"id": string,"motivo": string,"orden": number,"servicio_id": string,"unidad_id": string,"vigente_desde": string,"vigente_hasta": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "claves": (string)[],"creado_en"?: string,"creado_por": string,"empresa_anterior"?: string | null,"empresa_nueva"?: string | null,"id"?: string,"motivo": string,"servicio_id": string,"unidad_id": string,"vigente_desde": string,"vigente_hasta"?: string | null
+                    "claves": (string)[],"creado_en"?: string,"creado_por": string,"empresa_anterior"?: string | null,"empresa_nueva"?: string | null,"id"?: string,"motivo": string,"orden"?: never,"servicio_id": string,"unidad_id": string,"vigente_desde": string,"vigente_hasta"?: string | null
                   }
                   Update: {
-                    "claves"?: (string)[],"creado_en"?: string,"creado_por"?: string,"empresa_anterior"?: string | null,"empresa_nueva"?: string | null,"id"?: string,"motivo"?: string,"servicio_id"?: string,"unidad_id"?: string,"vigente_desde"?: string,"vigente_hasta"?: string | null
+                    "claves"?: (string)[],"creado_en"?: string,"creado_por"?: string,"empresa_anterior"?: string | null,"empresa_nueva"?: string | null,"id"?: string,"motivo"?: string,"orden"?: never,"servicio_id"?: string,"unidad_id"?: string,"vigente_desde"?: string,"vigente_hasta"?: string | null
                   }
                   Relationships: [
                     {
