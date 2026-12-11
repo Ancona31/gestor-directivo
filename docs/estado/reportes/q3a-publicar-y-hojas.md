@@ -96,6 +96,14 @@ también abren). En TS (solo servidor): `src/lib/datos/quirofano/token-cierre.ts
 7. En vista Día, nombre, diagnóstico y cirugía de la tarjeta parten renglón (no «…»): regla de
    colisiones del jefe (CSS de Q2T, solo `.qx-dv`).
 
+## Encargo para la sesión de Piso (decisión del jefe, 11-dic)
+
+Queda UNA sola hoja quirúrgica: la de Quirófano con QR y código de barras del folio
+(`api/quirofano/pdf`, `tipo=hoja_quirurgica`). El formato «Hoja quirúrgica» de Piso
+(`src/lib/dominio/formatos.ts`, plantilla `src/lib/pdf/plantillas/hoja-cirugia.tsx`) se retira por
+encargo a Piso; esta rama no lo tocó. Sugerencia: el botón de Piso, cuando la cirugía ya está
+programada, imprime la de Quirófano.
+
 ## Dudas
 
 1. ¿El médico de base reimprime una hoja quirúrgica? (hoy no).
