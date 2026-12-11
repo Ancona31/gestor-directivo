@@ -389,6 +389,8 @@ begin
   end loop;
   assert not app.freno_por_ip('prueba825:ip', 3, interval '15 minutes', false), 'tres contados: fuera';
   assert not app.freno_por_ip('prueba825:ip', 3, interval '15 minutes', false), 'consultar no suma';
+  assert not app.freno_por_ip('prueba825:ip', 3, interval '15 minutes', true), 'rechazado: no suma';
+  assert pg_temp.limites('prueba825:ip') >= 1;
   assert app.freno_por_ip('prueba825:otra', 3, interval '15 minutes', false), 'otra clave, aparte';
 end $$;
 reset role;

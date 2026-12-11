@@ -54,6 +54,18 @@
 --    hospital). 30: un día de altas de 100 personas con algún error de dedo da muy por debajo; un
 --    ataque que reparta 4 intentos por persona para no anular llega a 30 con 8 personas.
 --
+-- 6. Listas de la jefatura (app.accesos_del_servicio, de 0817, y app.proveedores_del_servicio, de
+--    0820; MISMAS firmas): «Código anulado: mándale otro» también con el motivo 'clave' (antes
+--    solo 'fallos', y quien escribía un código anulado por la clave veía «vencido» sin que la
+--    jefatura lo distinguiera). Solo cambia esa condición.
+-- 7. app.fn_version_de_codigos(p_huellas bytea[], p_version smallint) → integer   [authenticated]
+--    (tercera auditoría, E). Las altas en bloque de colegiada y proveedores no cambian (contrato
+--    con Quirófano: su «huella» es de 64 hex y la regex de 0816/0819 rechaza 68), así que NUESTRO
+--    servidor, justo después de un alta en bloque, le pone la versión a los códigos que acaba de
+--    crear: solo los vivos y sin versión, creados por QUIEN LLAMA (el moderador de la colegiada o
+--    el jefe o suplente del servicio de la sesión) en su unidad en los últimos 10 minutos, con esas
+--    huellas. Sin ids: la persona sale de la sesión. Devuelve cuántos marcó.
+--
 -- El código sigue siendo de 4 números (decisión firme del dueño, 10 dic).
 
 do $$ begin perform app.agregar_tipos_evento_acceso(array['pimienta_desconocida', 'tope_codigos']); end $$;
@@ -64,9 +76,26 @@ alter table privado.codigos_acceso
   add column fallos smallint not null default 0 check (fallos between 0 and 5),
   drop constraint codigos_acceso_anulado_motivo_check,
   add constraint codigos_acceso_anulado_motivo_check check (anulado_motivo in ('fallos', 'formato', 'clave'));
--- Los vivos de antes no traen versión: se anulan (la jefatura manda otro).
-update privado.codigos_acceso set anulado_en = now(), anulado_motivo = 'clave'
- where usado_en is null and anulado_en is null;
+-- Los vivos de antes no traen versión: se anulan (la jefatura manda otro). Tercera auditoría: con
+-- aviso a la jefatura de cada servicio (cuántos) y, en sus listas, «Código anulado: mándale otro»
+-- (abajo, 6).
+do $$
+declare
+  r record;
+begin
+  for r in
+    with anulados as (
+      update privado.codigos_acceso set anulado_en = now(), anulado_motivo = 'clave'
+       where usado_en is null and anulado_en is null
+      returning servicio_id)
+    select a.servicio_id, count(*) as n from anulados a group by a.servicio_id order by a.servicio_id
+  loop
+    perform app.fn_notificar(r.servicio_id, 'codigo_anulado', 'atencion',
+      case when r.n = 1 then 'Anulamos 1 código para entrar' else format('Anulamos %s códigos para entrar', r.n) end,
+      'codigos_anulados_clave:' || r.servicio_id::text,
+      'Se crearon antes de un cambio de seguridad y ya no sirven. En Accesos aparecen como «Código anulado»: mándales otro.');
+  end loop;
+end $$;
 
 -- ── Las partes de una huella de código ─────────────────────────────────────────
 -- 32 | 64 (sin versión, como 0815) o 34 | 68 (con versión). Otra forma: 22023.
@@ -503,3 +532,184 @@ begin
   resultado := 'incorrecto';
   restantes := 5 - v_fallos;
 end $$;
+
+-- ── 6. Listas de la jefatura: «Código anulado» también por la clave ───────────
+-- (Copia de 0817 y 0820; solo cambia «anulado_motivo = 'fallos'» por «in ('fallos', 'clave')».)
+create or replace function app.accesos_del_servicio()
+returns table (personal_id uuid, nombre text, grupo text, estado text, tiene_pin boolean,
+               codigo_tipo text, codigo_vence_en timestamptz, fin_acceso date,
+               ultimo_ingreso timestamptz, equipos integer, falta_foto boolean,
+               codigo_vencio_en timestamptz, tiene_telefono boolean, telefono_tapado text,
+               envio_canal text, envio_estado text, envio_en timestamptz)
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.servicio_id();
+  v_unidad uuid := app.unidad_id();
+begin
+  if v_servicio is null or not app.es_jefe() then
+    raise exception 'Solo el jefe del servicio o su suplente' using errcode = '42501';
+  end if;
+  return query
+    with personas as (
+      select p.id, p.nombre_completo, p.tipo::text as tipo, app.fin_de_acceso(p.id) as fin
+        from public.personal p
+       where p.servicio_id = v_servicio and p.unidad_id = v_unidad and p.activo
+         and p.tipo in ('medico_base', 'residente')
+    ), datos as (
+      select x.*,
+             k.hash is not null and k.version = 2 as con_v2,
+             k.apagado_en is not null as apagado,
+             cv.id as c_id, cv.tipo as c_tipo, cv.vence_en as c_vence,
+             (select case when a.vence_en < now() then a.vence_en end from privado.codigos_acceso a
+               where a.personal_id = x.id and a.servicio_id = v_servicio and a.tipo = 'alta'
+                 and a.anulado_en is null and a.usado_en is null
+               order by a.creado_en desc limit 1) as alta_vencio,
+             (select a.anulado_motivo in ('fallos', 'clave') from privado.codigos_acceso a
+               where a.personal_id = x.id and a.servicio_id = v_servicio and a.unidad_id = v_unidad
+               order by a.creado_en desc limit 1) as anulado_fallos,
+             (select max(greatest(s.ultimo_uso_en, s.creado_en, act.actividad_en, act.desbloqueada_en))
+                from public.sesiones_dispositivo s
+                left join privado.actividad_sesiones act on act.sesion_id = s.id
+               where s.personal_declarado_id = x.id and s.servicio_id = v_servicio and s.nombre_fijo) as uso_equipos,
+             (select max(e.ocurrido_en) from public.eventos_acceso e
+               where e.personal_id = x.id and e.servicio_id = v_servicio and e.tipo = 'desbloqueo_piso') as uso_piso,
+             (select count(*)::integer from public.sesiones_dispositivo s
+               where s.personal_declarado_id = x.id and s.servicio_id = v_servicio and s.nombre_fijo
+                 and s.recordado and s.revocada_en is null and app.estado_de_sesion(s) <> 'cerrada') as n_equipos,
+             exists (select from public.fotos_perfil f
+                      where f.servicio_id = v_servicio and f.unidad_id = v_unidad and f.personal_id = x.id
+                        and f.confirmada_en is not null and f.retirada_en is null) as con_foto,
+             (select t.telefono from privado.telefonos_personal t
+               where t.personal_id = x.id and t.servicio_id = v_servicio and t.unidad_id = v_unidad) as tel
+        from personas x
+        left join privado.pines k on k.personal_id = x.id
+        left join lateral (
+          select a.id, a.tipo, a.vence_en from privado.codigos_acceso a
+           where a.personal_id = x.id and a.servicio_id = v_servicio
+             and a.usado_en is null and a.anulado_en is null and a.vence_en > now()
+           order by a.creado_en desc limit 1) cv on true
+    )
+    select d.id, d.nombre_completo, d.tipo,
+           case when d.c_id is null and coalesce(d.anulado_fallos, false)
+                     and not (coalesce(d.con_v2, false) and not d.apagado) then 'codigo_anulado'
+                when coalesce(d.con_v2, false) and d.apagado then 'pin_apagado'
+                when not coalesce(d.con_v2, false) and d.alta_vencio is not null then 'codigo_vencido'
+                when not coalesce(d.con_v2, false) then 'falta_pin'
+                when d.fin is not null then 'termina_rotacion'
+                else 'activo' end,
+           coalesce(d.con_v2, false) and not coalesce(d.apagado, false),
+           d.c_tipo, d.c_vence, d.fin,
+           nullif(greatest(coalesce(d.uso_equipos, '-infinity'), coalesce(d.uso_piso, '-infinity')), '-infinity'),
+           d.n_equipos, d.tipo = 'residente' and not d.con_foto,
+           case when not coalesce(d.con_v2, false) then d.alta_vencio end,
+           d.tel is not null, app.telefono_tapado(d.tel),
+           ev.canal, ev.estado, ev.creado_en
+      from datos d
+      left join lateral (
+        select e.canal, e.estado, e.creado_en from public.envios_codigo e
+         where e.codigo_id = d.c_id and e.servicio_id = v_servicio
+         order by e.creado_en desc limit 1) ev on true
+     order by d.nombre_completo, d.id;
+end $$;
+
+
+create or replace function app.proveedores_del_servicio()
+returns table (personal_id uuid, nombre text, empresa_nombre text, referencia uuid, activo boolean,
+               estado text, tiene_pin boolean, codigo_tipo text, codigo_vence_en timestamptz,
+               ultimo_ingreso timestamptz, equipos integer, codigo_vencio_en timestamptz,
+               tiene_telefono boolean, telefono_tapado text, envio_canal text, envio_estado text,
+               envio_en timestamptz)
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  j public.personal := app.exigir_jefatura_de_proveedores();
+  v_servicio uuid := j.servicio_id;
+  v_unidad uuid := j.unidad_id;
+begin
+  return query
+    with datos as (
+      select p.id, p.nombre_completo, pm.empresa_nombre as empresa, pm.referencia_externa as ref,
+             p.activo as act,
+             k.hash is not null and k.version = 2 as con_v2,
+             k.apagado_en is not null as apagado,
+             cv.id as c_id, cv.tipo as c_tipo, cv.vence_en as c_vence,
+             (select case when a.vence_en < now() then a.vence_en end from privado.codigos_acceso a
+               where a.personal_id = p.id and a.servicio_id = v_servicio and a.tipo = 'alta'
+                 and a.anulado_en is null and a.usado_en is null
+               order by a.creado_en desc limit 1) as alta_vencio,
+             (select a.anulado_motivo in ('fallos', 'clave') from privado.codigos_acceso a
+               where a.personal_id = p.id and a.servicio_id = v_servicio and a.unidad_id = v_unidad
+               order by a.creado_en desc limit 1) as anulado_fallos,
+             (select max(greatest(s.ultimo_uso_en, s.creado_en, act.actividad_en, act.desbloqueada_en))
+                from public.sesiones_dispositivo s
+                left join privado.actividad_sesiones act on act.sesion_id = s.id
+               where s.personal_declarado_id = p.id and s.servicio_id = v_servicio and s.nombre_fijo) as uso,
+             (select count(*)::integer from public.sesiones_dispositivo s
+               where s.personal_declarado_id = p.id and s.servicio_id = v_servicio and s.nombre_fijo
+                 and s.recordado and s.revocada_en is null and app.estado_de_sesion(s) <> 'cerrada') as n_equipos,
+             (select t.telefono from privado.telefonos_personal t
+               where t.personal_id = p.id and t.servicio_id = v_servicio and t.unidad_id = v_unidad) as tel
+        from public.proveedores_miembros pm
+        join public.personal p on p.id = pm.personal_id and p.servicio_id = pm.servicio_id
+                               and p.unidad_id = pm.unidad_id and p.tipo = 'proveedor'
+        left join privado.pines k on k.personal_id = p.id
+        left join lateral (
+          select a.id, a.tipo, a.vence_en from privado.codigos_acceso a
+           where a.personal_id = p.id and a.servicio_id = v_servicio
+             and a.usado_en is null and a.anulado_en is null and a.vence_en > now()
+           order by a.creado_en desc limit 1) cv on true
+       where pm.servicio_id = v_servicio and pm.unidad_id = v_unidad
+    )
+    select d.id, d.nombre_completo, d.empresa, d.ref, d.act,
+           case when not d.act then 'baja'
+                when d.c_id is null and coalesce(d.anulado_fallos, false)
+                     and not (coalesce(d.con_v2, false) and not d.apagado) then 'codigo_anulado'
+                when coalesce(d.con_v2, false) and d.apagado then 'pin_apagado'
+                when not coalesce(d.con_v2, false) and d.alta_vencio is not null then 'codigo_vencido'
+                when not coalesce(d.con_v2, false) then 'falta_pin'
+                else 'activo' end,
+           coalesce(d.con_v2, false) and not coalesce(d.apagado, false),
+           d.c_tipo, d.c_vence, d.uso, d.n_equipos,
+           case when d.act and not coalesce(d.con_v2, false) then d.alta_vencio end,
+           d.tel is not null, app.telefono_tapado(d.tel),
+           ev.canal, ev.estado, ev.creado_en
+      from datos d
+      left join lateral (
+        select e.canal, e.estado, e.creado_en from public.envios_codigo e
+         where e.codigo_id = d.c_id and e.servicio_id = v_servicio
+         order by e.creado_en desc limit 1) ev on true
+     order by d.act desc, d.empresa, d.nombre_completo, d.id;
+end $$;
+
+-- ── 7. La versión de los códigos de un alta en bloque ──────────────────────────
+create or replace function app.fn_version_de_codigos(p_huellas bytea[], p_version smallint)
+returns integer
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  -- Primero la sesión: el moderador de la colegiada, o la jefatura del servicio (o 42501).
+  m public.personal := app.moderador();
+  v_quien uuid;
+  v_unidad uuid;
+  v_marcados integer;
+begin
+  if m.id is not null and app.anfitrion_de(m.unidad_id) is not null then
+    v_quien := m.id;
+    v_unidad := m.unidad_id;
+  else
+    m := app.exigir_jefatura_de_proveedores();
+    v_quien := m.id;
+    v_unidad := m.unidad_id;
+  end if;
+  if p_version is null or p_version not between 2 and 32767 or p_huellas is null
+     or cardinality(p_huellas) not between 1 and 200
+     or exists (select from unnest(p_huellas) h where h is null or octet_length(h) <> 32) then
+    raise exception 'Huellas o versión inválidas' using errcode = '22023';
+  end if;
+  update privado.codigos_acceso c set pimienta_version = p_version
+   where c.creado_por = v_quien and c.unidad_id = v_unidad and c.huella = any (p_huellas)
+     and c.pimienta_version is null and c.usado_en is null and c.anulado_en is null
+     and c.creado_en > now() - interval '10 minutes';
+  get diagnostics v_marcados = row_count;
+  return v_marcados;
+end $$;
+revoke all on function app.fn_version_de_codigos(bytea[], smallint) from public, anon, authenticated, service_role;
+grant execute on function app.fn_version_de_codigos(bytea[], smallint) to authenticated;

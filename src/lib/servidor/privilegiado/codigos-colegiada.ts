@@ -18,6 +18,8 @@ export interface CodigoGenerado {
   huella: string;
   /** 64 hex, sin versión: el campo «huella» de fn_alta_colegiada_en_bloque (contrato). */
   huellaHex: string;
+  /** Versión de la pimienta (app.fn_version_de_codigos tras el alta en bloque). */
+  version: number;
 }
 
 /**

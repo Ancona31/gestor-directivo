@@ -56,12 +56,23 @@ export async function anonimosEncendidos(): Promise<boolean | null> {
   }
 }
 
+/**
+ * ¿Una respuesta de Supabase COMPRUEBA una falta? Solo un 4xx (clave equivocada, esquema sin
+ * exponer, permiso roto, función que no existe). Sin respuesta (status 0: red, tiempo agotado) o un
+ * 5xx (Supabase caído o lento) no se pudo comprobar nada: advertencia, no falla (tercera auditoría).
+ */
+export function esFaltaComprobada(status: number | undefined): boolean {
+  return typeof status === "number" && status >= 400 && status < 500;
+}
+
+export type AdvertenciaSalud = "anonimos_desconocido" | "base_desconocida";
+
 export interface SaludAcceso {
   estado: EstadoSalud;
-  /** Lo que falta, comprobado (nunca secretos). «base»: el servidor no pudo leer la base. */
+  /** Lo que falta, comprobado (nunca secretos). «base»: la base respondió que no (4xx). */
   faltan: (FaltaDeAcceso | "base")[];
-  /** Lo que no se pudo comprobar (un tropiezo de red con Supabase Auth): advierte, no falla. */
-  advertencias: "anonimos_desconocido"[];
+  /** Lo que no se pudo comprobar (red, tiempo agotado, Supabase caído): advierte, no falla. */
+  advertencias: AdvertenciaSalud[];
 }
 
 /** Todo junto, para /api/salud y la prueba de humo. */
@@ -79,22 +90,23 @@ export async function saludAcceso(): Promise<SaludAcceso> {
     anonimosEncendidos(),
     (async () => {
       try {
-        const { data, error } = await clientePrivilegiado()
+        const { data, error, status } = await clientePrivilegiado()
           .schema("app")
           .rpc("salud_acceso")
           .abortSignal(AbortSignal.timeout(4000));
-        return error ? null : (data?.[0] ?? null);
+        if (!error && data?.[0]) return { fila: data[0] };
+        return { fila: null, comprobada: esFaltaComprobada(status) };
       } catch {
-        return null;
+        return { fila: null, comprobada: false };
       }
     })(),
   ]);
   if (anonimos === false) faltan.push("anonimos_apagados");
   else if (anonimos === null) advertencias.push("anonimos_desconocido");
-  if (!base) faltan.push("base");
-  else {
-    if (base.unidades_sin_direccion > 0) faltan.push("sin_direccion");
-    if (!base.tarea_programada) faltan.push("tarea_sin_programar");
-  }
+  if (base.fila) {
+    if (base.fila.unidades_sin_direccion > 0) faltan.push("sin_direccion");
+    if (!base.fila.tarea_programada) faltan.push("tarea_sin_programar");
+  } else if (base.comprobada) faltan.push("base");
+  else advertencias.push("base_desconocida");
   return { estado: faltan.length ? "fallo" : "ok", faltan, advertencias };
 }

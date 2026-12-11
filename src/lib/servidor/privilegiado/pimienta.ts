@@ -242,27 +242,38 @@ export function comoBytea(bytes: Buffer): string {
 export async function codigosParaJefatura(
   cliente: ClienteSupabase,
   cuantos = 1,
-): Promise<{ codigo: string; huella: string; huellaHex: string }[] | null | typeof SIN_CLAVE> {
+): Promise<CodigoNuevo[] | null | typeof SIN_CLAVE> {
   if (!Number.isInteger(cuantos) || cuantos < 1 || cuantos > 200) return null;
   const jefe = await jefeVigente(cliente).catch(() => null);
   if (!jefe) return null;
   return siHayClave(() => codigosNuevos(cuantos));
 }
 
+export interface CodigoNuevo {
+  codigo: string;
+  /** bytea («\\x…») con la versión detrás (0824: 32 bytes de HMAC y 2 de versión). */
+  huella: string;
+  /** 64 hex SIN versión: el campo «huella» de las altas en bloque (contrato con Quirófano). */
+  huellaHex: string;
+  /** La versión de la pimienta vigente (para app.fn_version_de_codigos tras un alta en bloque). */
+  version: number;
+}
+
 /**
- * Códigos y sus huellas con la vigente: `huella` en bytea con su versión detrás (0824: 32 bytes de
- * HMAC y 2 de versión) y `huellaHex` en 64 hex SIN versión, el campo «huella» de las altas en bloque
- * de colegiada y proveedores (contrato con Quirófano: no cambia). Interna: quien la llama ya
- * comprobó la sesión. Lanza FaltaPimienta si la pimienta no sirve.
+ * Códigos y sus huellas con la vigente. Interna: quien la llama ya comprobó la sesión. Lanza
+ * FaltaPimienta si la pimienta no sirve.
  */
-export function codigosNuevos(
-  cuantos: number,
-): { codigo: string; huella: string; huellaHex: string }[] {
+export function codigosNuevos(cuantos: number): CodigoNuevo[] {
   const { vigente } = pimientas();
   return Array.from({ length: cuantos }, () => {
     const codigo = generarCodigo();
     const sola = huellaCodigo(vigente.bytes, codigo);
     const bytes = conVersion(sola, vigente.version);
-    return { codigo, huella: comoBytea(bytes), huellaHex: sola.toString("hex") };
+    return {
+      codigo,
+      huella: comoBytea(bytes),
+      huellaHex: sola.toString("hex"),
+      version: vigente.version,
+    };
   });
 }

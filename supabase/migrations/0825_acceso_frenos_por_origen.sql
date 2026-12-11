@@ -61,7 +61,8 @@
 --    fallo; las demás cuentas de los frenos, 2 días.
 -- 5. app.freno_por_ip(clave, maximo, ventana, sumar) → boolean                        [service_role]
 --    El freno por IP del SERVIDOR (privilegiado/entrada.ts), con ventana deslizante por minuto: true
---    si lo contado en la ventana está por debajo del máximo; con sumar, además cuenta este. El
+--    si lo contado en la ventana está por debajo del máximo; con sumar, además cuenta este (solo si
+--    entra: lo rechazado no alarga la espera de los demás). El
 --    servidor cuenta solo los FALLOS de la entrada con PIN y con código (los «ok» nunca), y cada
 --    búsqueda de nombre. La clave llega ya resumida (HMAC del servidor).
 --
@@ -348,7 +349,7 @@ begin
   -- Lo de esa clave que ya salió de la ventana no se vuelve a contar.
   delete from privado.limites_intentos l where l.clave = p_clave and l.ventana <= now() - p_ventana;
   v_dentro := app.cuenta_reciente(p_clave, p_ventana) < p_maximo;
-  if coalesce(p_sumar, false) then
+  if coalesce(p_sumar, false) and v_dentro then
     perform app.sumar_al_minuto(p_clave);
   end if;
   return v_dentro;

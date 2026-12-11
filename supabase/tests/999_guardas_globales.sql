@@ -1123,6 +1123,7 @@ begin
     ('app.cuenta_reciente(text, interval)', '{}'),
     ('app.liberar_frenos_de_persona(uuid, uuid)', '{}'),
     ('app.freno_por_ip(text, integer, interval, boolean)', '{service_role}'),
+    ('app.fn_version_de_codigos(bytea[], smallint)', '{authenticated}'),
     ('app.tarea_de_accesos_programada()', '{}'),
     ('app.salud_acceso()', '{service_role}'),
     ('app.registrar_limite_anonimos(text, text)', '{service_role}'),

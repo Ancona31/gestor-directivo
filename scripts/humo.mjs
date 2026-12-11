@@ -46,6 +46,7 @@ const QUE_HACER = {
   pimienta_misma_version: "genera otra ACCESO_PIMIENTA (choca con la anterior) y haz Redeploy",
   anonimos_apagados: "enciende «Allow anonymous sign-ins» en Supabase › Authentication",
   anonimos_desconocido: "no se pudo leer /auth/v1/settings de Supabase; vuelve a correr la prueba",
+  base_desconocida: "la base no respondió a tiempo; vuelve a correr la prueba",
   sin_direccion: "hay hospitales sin dirección: aplica las migraciones (0822)",
   tarea_sin_programar: "programa app.mantener_accesos() con pg_cron (migración 0083)",
   base: "el servidor no pudo leer app.salud_acceso(): revisa SUPABASE_SECRET_KEY y las migraciones",
@@ -56,6 +57,8 @@ await comprobar("/api/salud", async () => {
   const r = await pedir("/api/salud");
   salud = await r.json().catch(() => null);
   if (!salud) throw new Error(`HTTP ${r.status}, sin cuerpo`);
+  if (salud.supabase === "desconocido")
+    return `entorno ${salud.entorno}, versión ${salud.version}, supabase no respondió a tiempo (advertencia; vuelve a correr la prueba)`;
   if (salud.supabase !== "ok") throw new Error(`supabase: ${salud.supabase ?? "sin dato"}`);
   return `entorno ${salud.entorno}, versión ${salud.version}, supabase ok`;
 });

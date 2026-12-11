@@ -1504,6 +1504,9 @@ export type Database = {
 "fn_verificada_con":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"fn_version_de_codigos":
+{ Args: { "p_huellas": (string)[],"p_version": number }; Returns: number
+                           },
 "fn_ya_en_condiciones":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_nota"?: string }; Returns: Json
                            },
@@ -1532,6 +1535,9 @@ export type Database = {
                            },
 "fotos_de_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
+                           },
+"freno_por_ip":
+{ Args: { "p_clave": string,"p_maximo": number,"p_sumar": boolean,"p_ventana": string }; Returns: boolean
                            },
 "fuera_de_unidad_json":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
@@ -1839,6 +1845,9 @@ export type Database = {
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
               "accion": "ver"|"exportar"|"reimprimir"|"compartir","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
             }[]
+                           },
+"liberar_frenos_de_persona":
+{ Args: { "p_persona": string,"p_unidad": string }; Returns: undefined
                            },
 "ligar_cuenta":
 { Args: { "persona": string,"usuario": string }; Returns: undefined

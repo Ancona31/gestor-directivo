@@ -93,9 +93,11 @@ export async function buscarNombres(
     error:
       r.motivo === "demasiadas"
         ? "Demasiadas búsquedas. Espera unos minutos."
-        : r.motivo === "sin_hospital"
-          ? SIN_HOSPITAL
-          : "No se pudo buscar. Vuelve a intentarlo.",
+        : r.motivo === "espera"
+          ? "Muchas búsquedas desde esta red. Espera un minuto y vuelve a escribir tu nombre."
+          : r.motivo === "sin_hospital"
+            ? SIN_HOSPITAL
+            : "No se pudo buscar. Vuelve a intentarlo.",
   };
 }
 

@@ -13,6 +13,7 @@ import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
 import { SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
+import { ponerVersion } from "@/lib/servidor/version-codigos";
 
 /**
  * Acciones de la pantalla /colegiada (0810, 0813; plan técnico de Acceso §8): las del moderador
@@ -121,6 +122,7 @@ export async function agregarALaColegiada(
     });
     if (error?.code === "23505") continue;
     if (error || !data) return { ok: false, error: mensaje(error) };
+    await ponerVersion(cliente, codigos);
     refresh();
     const porReferencia = new Map<string, number>(referencias.map((r, i) => [r, i]));
     return {

@@ -283,4 +283,42 @@ begin
   assert not exists (select from privado.limites_intentos where clave = 'codigo_fallos_unidad:' || pg_temp.u('a2'));
 end $$;
 
+-- ── E (tercera auditoría) · La versión de los códigos de un alta en bloque ─────
+-- Dos códigos sin versión creados por la jefa de A (como los deja un alta en bloque) y uno viejo.
+select app.guardar_codigo(p, 'pin', pg_temp.h('a', '7777'), pg_temp.u('e1'))
+  from public.personal p where p.id = pg_temp.u('c6');
+select app.guardar_codigo(p, 'pin', pg_temp.h('a', '8888'), pg_temp.u('e1'))
+  from public.personal p where p.id = pg_temp.u('c3');
+select app.guardar_codigo(p, 'pin', pg_temp.h('a', '9999'), pg_temp.u('e1'))
+  from public.personal p where p.id = pg_temp.u('c4');
+update privado.codigos_acceso set creado_en = now() - interval '11 minutes'
+ where huella = pg_temp.h('a', '9999');
+set local role authenticated;
+-- El residente desde su teléfono: no.
+select pg_temp.como(pg_temp.u('d2'));
+do $$ begin
+  assert pg_temp.error_de(format('select app.fn_version_de_codigos(array[%L::bytea], 101::smallint)',
+                                 pg_temp.h('a', '7777'))) = '42501';
+end $$;
+-- El jefe de B: no marca los de A.
+select pg_temp.como(pg_temp.u('f2'));
+do $$ begin
+  assert app.fn_version_de_codigos(array[pg_temp.h('a', '7777'), pg_temp.h('a', '8888')], 101::smallint) = 0;
+end $$;
+-- La jefa de A: los suyos recientes, una vez; el viejo no; versión inválida, 22023.
+select pg_temp.como(pg_temp.u('f1'));
+do $$ begin
+  assert app.fn_version_de_codigos(array[pg_temp.h('a', '7777'), pg_temp.h('a', '8888'), pg_temp.h('a', '9999')],
+                                   101::smallint) = 2;
+  assert app.fn_version_de_codigos(array[pg_temp.h('a', '7777')], 101::smallint) = 0, 'ya tenía versión';
+  assert pg_temp.error_de(format('select app.fn_version_de_codigos(array[%L::bytea], 1::smallint)',
+                                 pg_temp.h('a', '7777'))) = '22023';
+end $$;
+reset role;
+do $$ begin
+  assert (pg_temp.codigo(pg_temp.u('c6'))).pimienta_version = 101;
+  assert (pg_temp.codigo(pg_temp.u('c3'))).pimienta_version = 101;
+  assert (pg_temp.codigo(pg_temp.u('c4'))).pimienta_version is null, 'el de hace 11 min no';
+end $$;
+
 rollback;

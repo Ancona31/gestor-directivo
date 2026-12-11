@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
-import { saludAcceso } from "@/lib/servidor/privilegiado/salud-acceso";
+import { esFaltaComprobada, saludAcceso } from "@/lib/servidor/privilegiado/salud-acceso";
 
 /**
  * Salud del despliegue (prueba de humo: scripts/humo.mjs). Además de "la app responde", dice si
@@ -13,9 +13,11 @@ import { saludAcceso } from "@/lib/servidor/privilegiado/salud-acceso";
  * "ok" o "fallo" y `acceso_faltan` qué falta, por nombre (pimienta_falta, anonimos_apagados,
  * sin_direccion, tarea_sin_programar…), nunca un secreto ni un dato de personas.
  *
- * Responde 503 solo ante faltas COMPROBADAS de Supabase o del acceso (nadie entraría); 200 si todo
- * está bien, si Supabase no está configurado (local sin base) o si algo no se pudo comprobar por un
- * tropiezo de red (`acceso_advertencias`, p. ej. «anonimos_desconocido»).
+ * Responde 503 solo ante faltas COMPROBADAS de Supabase o del acceso (nadie entraría: Supabase
+ * respondió que no, con un 4xx, o falta la clave de los PIN); 200 si todo está bien, si Supabase no
+ * está configurado (local sin base) o si algo no se pudo comprobar ahora (red, tiempo agotado de
+ * 4 s, Supabase caído o lento: `supabase: "desconocido"` y `acceso_advertencias`, p. ej.
+ * «anonimos_desconocido», «base_desconocida»). Tercera auditoría: en TODOS los chequeos.
  */
 export async function GET() {
   await connection();
@@ -36,7 +38,7 @@ export async function GET() {
   );
 }
 
-async function saludSupabase(): Promise<"ok" | "fallo" | "sin_configurar"> {
+async function saludSupabase(): Promise<"ok" | "fallo" | "desconocido" | "sin_configurar"> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const clave = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !clave) return "sin_configurar";
@@ -47,9 +49,10 @@ async function saludSupabase(): Promise<"ok" | "fallo" | "sin_configurar"> {
         fetch: (entrada, init) => fetch(entrada, { ...init, signal: AbortSignal.timeout(4000) }),
       },
     });
-    const { data, error } = await cliente.schema("app").rpc("salud");
-    return !error && data === true ? "ok" : "fallo";
+    const { data, error, status } = await cliente.schema("app").rpc("salud");
+    if (!error) return data === true ? "ok" : "fallo";
+    return esFaltaComprobada(status) ? "fallo" : "desconocido";
   } catch {
-    return "fallo";
+    return "desconocido";
   }
 }
