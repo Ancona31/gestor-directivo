@@ -8,6 +8,7 @@ import {
   type PersonaBuscada,
 } from "@/app/(personal)/_acceso/BuscarNombre";
 import { CasillasPin } from "@/app/(personal)/_acceso/CasillasPin";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { buscarNombres, entrarConNombre } from "@/lib/servidor/entrada";
 
 export type MotivoQr = "identificarse" | "usado" | "no_sirve";
@@ -48,7 +49,7 @@ export function Identificarse({ motivo }: { motivo: MotivoQr }) {
     if (!token) return;
     setOcupado(true);
     setError(null);
-    const r = await entrarConNombre(p.ref, v).catch(() => null);
+    const r = await entrarConNombre(p.ref, v).catch(fallaDeAccionCallada);
     if (r?.resultado === "ok") {
       window.location.replace(`/q/${token}`);
       return;

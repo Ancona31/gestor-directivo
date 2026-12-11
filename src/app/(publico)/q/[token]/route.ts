@@ -9,7 +9,7 @@ import { canjearQr } from "@/lib/servidor/quirofano/qr";
  * vuelve aquí. El token viaja en el fragmento (#t=…): no llega a los registros del servidor ni al
  * Referer. Respuesta sin caché.
  */
-export async function GET(request: NextRequest, contexto: RouteContext<"/q/[token]">) {
+export async function GET(_peticion: NextRequest, contexto: RouteContext<"/q/[token]">) {
   const { token } = await contexto.params;
   let destino: string;
   try {
@@ -21,9 +21,15 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/q/[toke
   } catch {
     destino = `/q/entrar?r=identificarse#t=${encodeURIComponent(token)}`;
   }
-  const respuesta = NextResponse.redirect(new URL(destino, request.url), 303);
-  respuesta.headers.set("Cache-Control", "private, no-store");
-  respuesta.headers.set("Referrer-Policy", "no-referrer");
-  respuesta.headers.set("X-Robots-Tag", "noindex");
-  return respuesta;
+  // Location relativa: el mismo origen con el que llegó el teléfono (detrás del proxy, `request.url`
+  // puede traer otro host y las cookies de la sesión no viajarían).
+  return new NextResponse(null, {
+    status: 303,
+    headers: {
+      Location: destino,
+      "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex",
+    },
+  });
 }

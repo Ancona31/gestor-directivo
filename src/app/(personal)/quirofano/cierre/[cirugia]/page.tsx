@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Aviso, Pantalla } from "@/componentes/ui";
+import { Aviso, Esqueleto, Pantalla } from "@/componentes/ui";
 import { leerCierre } from "@/lib/datos/quirofano/cierre";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../../_piso/datos";
-import { CargandoPiso, MarcoPiso } from "../../../_piso/MarcoPiso";
+import { MarcoPiso } from "../../../_piso/MarcoPiso";
 import { FormularioCierre } from "../_cierre/FormularioCierre";
 import { Registrado } from "../_cierre/Registrado";
 
@@ -28,9 +28,10 @@ export default function PaginaCierre({
   return (
     <Suspense
       fallback={
-        <MarcoPiso activo={RUTA_QUIROFANO} quien={null} pantallaCompleta>
-          <CargandoPiso titulo="Cierre de la cirugía" />
-        </MarcoPiso>
+        <main className="mx-auto flex w-full max-w-xl flex-col gap-4 p-gutter py-8">
+          <Esqueleto forma="bloque" className="h-12 w-2/3" />
+          <Esqueleto forma="bloque" className="h-96 w-full" />
+        </main>
       }
     >
       <Contenido params={params} searchParams={searchParams} />

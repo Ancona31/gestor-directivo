@@ -9,15 +9,18 @@ import type { Page } from "@playwright/test";
  *  - encimados: dos palabras visibles cuyas cajas se cruzan;
  *  - la página se sale a lo ancho.
  * Se salta lo oculto a lectores (aria-hidden), lo solo para lectores (sr-only) y la hoja impresa.
+ * Con `selector`, mira solo ese bloque (si existe).
  */
-export async function colisiones(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+export async function colisiones(page: Page, selector?: string): Promise<string[]> {
+  return page.evaluate((selector) => {
     const fallas: string[] = [];
     const dialogos = [...document.querySelectorAll<HTMLElement>("dialog[open]")].filter(
       (d) => !d.inert,
     );
+    // Con `selector`: solo ese bloque (la pantalla de un paquete dentro del marco de la app).
+    const propio = selector ? document.querySelector<HTMLElement>(selector) : null;
     const raiz: HTMLElement =
-      dialogos[dialogos.length - 1] ?? document.querySelector("main") ?? document.body;
+      propio ?? dialogos[dialogos.length - 1] ?? document.querySelector("main") ?? document.body;
     const fuera = (el: Element) =>
       Boolean(el.closest("[aria-hidden='true'], .sr-only, svg, [data-hoja-codigos]"));
     const visible = (el: HTMLElement) => {
@@ -109,5 +112,5 @@ export async function colisiones(page: Page): Promise<string[]> {
     if (document.documentElement.scrollWidth > window.innerWidth + 1)
       fallas.push(`la página se sale a lo ancho (${document.documentElement.scrollWidth}px)`);
     return fallas;
-  });
+  }, selector ?? null);
 }
