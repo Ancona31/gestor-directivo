@@ -137,7 +137,7 @@ test("respuestas parejas: PIN mal, sin PIN y persona de otro hospital dicen lo m
   await otro.contexto.close();
 });
 
-test("los fallos de otros desde la misma red no le cierran la puerta al dueño; rotar de lugar no da intentos de más", async ({
+test("los fallos de otros desde la misma red no le cierran la puerta al dueño; rotar de lugar no la pausa", async ({
   page,
   browser,
 }) => {
@@ -191,14 +191,21 @@ test("los fallos de otros desde la misma red no le cierran la puerta al dueño; 
     psql(`select fallos_desde_ok || ' ' || (pausado_hasta is null)::text from privado.pin_fallos
            where personal_id = '${residente}' and clase = 'otros'`),
   ).toBe("4 true");
-  // Rotar de lugar no da intentos de más: el quinto fallo libre (desde un tercer lugar) pausa.
+  // Rotar de lugar no la pausa ni la apaga (0828): desde equipos ajenos nadie llega a la pausa;
+  // lo que se prueba desde ahí ya no cuenta para ella y lo acotan la escalera de cada lugar y el
+  // techo del día del hospital.
   const tercero = await equipoNuevo(browser);
   await abrirHospital(tercero.page, hospital);
   await elegirNombre(tercero.page, s.residente, "resid");
   await escribirPin(tercero.page, "975318");
-  await expect(tercero.page.getByRole("heading", { name: "Demasiados intentos" })).toBeVisible();
-  await expect(tercero.page.getByText(/Vuelve a intentar en (9|10) min\./)).toBeVisible();
+  await expect(
+    tercero.page.getByRole("alert").filter({ hasText: "Nombre o PIN incorrectos." }),
+  ).toBeVisible();
   await tercero.contexto.close();
+  expect(
+    psql(`select fallos_desde_ok || ' ' || (pausado_hasta is null)::text from privado.pin_fallos
+           where personal_id = '${residente}' and clase = 'otros'`),
+  ).toBe("4 true");
 });
 
 test("tercer equipo: cerrar uno de los otros dos o entrar solo esta vez", async ({ browser }) => {

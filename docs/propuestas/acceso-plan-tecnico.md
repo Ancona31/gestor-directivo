@@ -631,3 +631,22 @@ depende de un paso manual; lo que vive fuera se comprueba al desplegar.
   Accesos.
 - **0827** · `app.primer_arranque` con la zona de fábrica y `app.recuperar_jefe` con la zona de la
   unidad de su jefe, sin «limit 1».
+- **0828** · Orígenes de confianza (quinta auditoría; 0822–0827 quedan como estaban). Un disparador
+  en `privado.boletos_acceso` apunta cada entrada buena con IP (`origen_exito:<unidad>:<red>:<persona>`,
+  por día; IPv6 por /64; al aplicar se toman los boletos de 7 días). `app.es_origen_de_confianza`
+  (5 personas en 7 días) y `app.origen_de_confianza(p_hospital, p_ip)` [service_role]: null si el
+  hospital no existe. `entrar_con_pin` (drop y create, misma entrada, más `comprobado`): en una red
+  de confianza solo la escalera de la pareja; fuera, techo diario de unidad de 30 contados
+  (`pin_contados_fuera:`) y 100 sin contar (y 10 por persona), luego `en_espera`; desde un equipo
+  ajeno nadie pasa de 4 fallos (sin pausa ni apagado); una pareja anterior al PIN
+  (`pines.actualizado_en`) no cuenta; sin «gracia» ni «primer intento por origen». `revisar_codigo`
+  y `canjear_codigo` (drop y create) con `comprobado` (`app.hay_codigo_que_probar`);
+  `intento_de_codigo` sin el tope de 600 por hora de la unidad. `app.con_prefijo` (rango
+  `~>=~`/`~<~`, incorporable, sin `strict`) en `liberar_frenos_de_persona`, la confianza y la tarea
+  diaria; `origen_de_ip` lleva `::ffff:a.b.c.d` a la IPv4; `registrar_freno_ip` un aviso al día por
+  servicio; `version_de_codigos_nuevos(p_unidad, …)` con la unidad del contexto de la sesión. En el
+  servidor (`privilegiado/entrada.ts`): primero `origen_de_confianza`, luego el freno por IP (clave
+  con el hospital; ×10 en red de confianza; comprobados y no comprobados aparte), sin freno de
+  búsqueda por equipo (está en la base), y sin IP en producción (Vercel o `ACCESO_EXIGIR_IP=1`) no
+  hay entrada. Matriz: `supabase/tests/828_acceso_frenos_confianza.sql` (C1–C10; fallaban todos
+  sobre 0827).

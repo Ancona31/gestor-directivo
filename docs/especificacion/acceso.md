@@ -119,32 +119,54 @@ piso» (bienvenida y Mi acceso).
 2. El conteo es por persona y separado para equipos desconocidos: **los fallos de un extraño no
    bloquean el teléfono recordado del dueño** ni su huella.
 3. **Tope por hospital** de intentos fallidos desde equipos desconocidos, y límite a las búsquedas
-   de nombres (30 cada 10 min por IP y equipo; 200 cada 2 min por IP, ventana deslizante: si alguien
-   la agota, el resto espera un minuto, no el resto del día; la búsqueda solo da nombre, grupo y
-   servicio o empresa). El freno por IP del servidor cuenta **solo los fallos** del PIN y del código
-   comprobados (150 y 100 cada 15 min, deslizantes; nunca los «ok», «en espera», «pausado» ni
-   «apagado»): un hospital entero entra por la misma IP, y si se llena, la jefatura recibe un aviso.
-   **Freno de la entrada con PIN** (0825, cuarta auditoría; la matriz de escenarios que lo decide
-   está en `supabase/tests/825_acceso_frenos_escenarios.sql`). Una «red» es una IP (IPv6: su /48);
-   el teléfono de siempre de la persona no es una red.
-   - **Pareja (persona, red):** 4 intentos al momento; el 5.º también, y luego a las 2 h, 8 h y
-     24 h. Entre tanto, «en espera», sin comprobar nada.
-   - **Lo que cuenta** para la pausa (5) y el apagado (10): solo los primeros 4 de cada pareja, y
-     solo mientras la red no haya juntado 10 contados en 7 días («barrida»). Una red apaga a lo más
-     un PIN por semana; el tope del hospital pide 20 redes nuevas. En una red barrida se entra igual.
-   - **Lo que no cuenta tiene presupuesto:** 100 al día por hospital (sin contar los dos primeros
-     de cada pareja, que son los errores de dedo) y 10 al día por persona. Agotado el del hospital
-     (aviso urgente), en redes barridas solo se comprueban los dos primeros de cada pareja: quien
-     se equivoca una vez entra al segundo. Agotado el de la persona (aviso con su nombre), solo el
-     primer intento desde cada red.
-   - **Escenarios medidos:** relevo de 150 con 26 errores, todos entran; insider con 25 refs falsas
-     y 30 legítimos, entran; quien está en pausa no frena a nadie; la víctima elegida entra a la
-     primera desde el hospital; barrido de 30 días: 3 640 PIN comprobados con 1 IP y 5 310 con 3,
-     nadie apagado; apagado en masa en una semana: 3 IP, 0; 10 IP, 8; un /48, 0; el tope del
-     hospital no se dispara.
+   de nombres (200 cada 2 min por IP y hospital, ventana deslizante: si alguien la agota, el resto
+   espera un minuto, no el resto del día; el de cada equipo está en la base; la búsqueda solo da
+   nombre, grupo y servicio o empresa). El freno por IP del servidor cuenta **solo los fallos** del
+   PIN y del código, y aparte los **comprobados** (había un PIN o un código vigente de esa persona:
+   150 y 100 cada 15 min) de los que no (refs inventadas, gente sin PIN: 600 cada 15 min); nunca los
+   «ok», «en espera», «pausado» ni «apagado». Antes de cualquier freno se comprueba que el hospital
+   existe (si no, nada se escribe). En una **red de confianza** todos esos máximos son 10 veces
+   mayores. Si un freno se llena, la jefatura recibe un aviso (uno al día). Sin la IP del cliente en
+   producción no se entra con PIN ni con código («problema del servidor»); en local y en pruebas sí.
+   **Freno de la entrada con PIN** (0825 y 0828, cuarta y quinta auditoría; la matriz de escenarios
+   que lo decide está en `supabase/tests/825_acceso_frenos_escenarios.sql` y
+   `828_acceso_frenos_confianza.sql`). Una «red» es una IP (IPv6: su /48; una IPv4 dentro de IPv6 es
+   esa IPv4); el teléfono de siempre de la persona no es una red.
+   - **Red de confianza** (0828): una red por la que en los últimos 7 días entraron bien al menos 5
+     personas distintas del hospital (IPv6: su /64). La del hospital lo es desde el primer relevo o
+     las primeras altas con código; la de un atacante no, sin las credenciales de 5 personas. Sin IP
+     nunca hay confianza.
+   - **Pareja (persona, red), en todas partes:** 4 intentos al momento; el 5.º también, y luego a
+     las 2 h, 8 h y 24 h. Entre tanto, «en espera», sin comprobar nada. Un PIN nuevo deja sin efecto
+     las parejas anteriores.
+   - **Pausa y apagado** (5 y 10 fallos): desde un equipo que no es suyo un fallo cuenta solo
+     mientras la persona lleve menos de 4 desde su último acierto. **Nadie pausa ni apaga el PIN de
+     otro**; la pausa y el apagado quedan para sus propios equipos. Una red que juntó 10 contados en
+     7 días está «barrida»: lo suyo ya no cuenta para nadie; ahí se entra igual.
+   - **En una red de confianza** no hay más límite que la pareja: un atacante que agota todo desde
+     fuera no deja esperando a nadie del relevo.
+   - **Fuera de ella, techo diario del hospital:** 30 fallos contados y 100 sin contar en 24 h (y 10
+     sin contar por persona). Pasado el techo, desde esas redes «en espera» hasta que haya lugar
+     (aviso urgente a la jefatura; con el de la persona, aviso con su nombre). En la red del
+     hospital, en el teléfono de siempre y con la huella todo sigue igual. Desde fuera se comprueban
+     a lo más 130 PIN por hospital y día, sean cuantas sean las redes (≈ 3 900 al mes).
+   - **Escenarios medidos** (828, quinta auditoría): un atacante con 3 IP y 1 500 peticiones agota el
+     día con 130 PIN comprobados; el relevo de 150 (37 errores: 13 personas una vez, 6 dos y 4 tres)
+     entra completo en la red del hospital; la víctima con un error de dedo entra al segundo; 10 IP
+     y 12 cookies sin IP contra una persona: ni pausa ni apagado; 75 IP en 3 horas: el tope del
+     hospital no se dispara (30 contados); 300 refs inventadas: ninguna «comprobada»; muchos
+     orígenes contra 10 personas en 3 días: 1 IP 90, 3 IP 238, 20 IP 340, 360 IP 340 PIN comprobados
+     (el techo de la persona manda); un insider en la red de confianza, 90 (la escalera); el primer
+     relevo de un hospital nuevo entra y deja su red de confianza. Antes (825): relevo de 150 con 26
+     errores; insider con refs falsas; quien está en pausa no frena a nadie; la víctima elegida entra
+     a la primera desde el hospital; barrido de 30 días acotado; el tope del hospital no se dispara.
    «Quitar pausa» de la jefatura (y «Quitar la espera del PIN» del moderador, con su colegiada) y
    un PIN nuevo limpian los frenos. La dirección del hospital es al azar (12 símbolos, ~59 bits;
    0822) y se cambia a lo más una vez al día (la siembra no cuenta).
+   **Pendiente** (quinta auditoría, preexistente): el código de alta se anula a los 5 fallos de
+   quien sea (alguien que conoce el nombre puede anular el código de otro; la jefatura recibe aviso
+   y manda otro). Se deja así hasta decidir con Ángel si el código de alta debe tener escalera por
+   red como el PIN.
 4. **Misma respuesta** y mismo tiempo si el nombre no existe, no tiene PIN o el PIN está mal.
 5. **Guardado:** el PIN y los códigos pasan por una clave secreta del servidor (pimienta) antes del
    hash; una copia de la base no basta para sacarlos. La clave vive solo en el servidor.
