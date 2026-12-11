@@ -119,14 +119,21 @@ piso» (bienvenida y Mi acceso).
 2. El conteo es por persona y separado para equipos desconocidos: **los fallos de un extraño no
    bloquean el teléfono recordado del dueño** ni su huella.
 3. **Tope por hospital** de intentos fallidos desde equipos desconocidos, y límite a las búsquedas
-   de nombres (30 cada 10 min por IP y equipo; 600 cada 10 min y 3000 al día por IP, holgado para
-   un día de altas de todo el hospital detrás de una IP; la búsqueda solo da nombre, grupo y
-   servicio o empresa). **Frenos por origen** (0825): una IP (IPv6: su /64) queda «frenada» para una
-   persona con 4 PIN equivocados contra ella en 2 h, y para todos con 20 en 15 min (ventanas
-   deslizantes). Desde ahí el PIN **bueno siempre entra**; el equivocado cuenta hacia el apagado (10)
-   pero no pausa ni alimenta el tope del hospital. Un equipo que la persona ya usó no cuenta como
-   origen. «Quitar pausa» de la jefatura y un PIN nuevo limpian sus cuentas. La dirección del hospital
-   es al azar (12 símbolos, ~59 bits; 0822) y se cambia a lo más una vez al día.
+   de nombres (30 cada 10 min por IP y equipo; 200 cada 2 min por IP, ventana deslizante: si alguien
+   la agota, el resto espera un minuto, no el resto del día; la búsqueda solo da nombre, grupo y
+   servicio o empresa). El freno por IP del servidor cuenta **solo los fallos** del PIN y del código
+   (150 y 100 cada 15 min, deslizantes): un hospital entero entra por la misma IP. **Frenos por
+   origen** (0825, tercera auditoría): cada pareja (persona, red) tiene 4 fallos «libres», que
+   cuentan como siempre (pausa a los 5 de la persona, apagado a los 10). Con 4 fallos de la pareja,
+   o 20 PIN equivocados desde esa red en 15 min, la red queda **frenada** para esa persona: el
+   siguiente intento se comprueba enseguida (el **dueño que escribe bien entra**), los demás
+   esperan 2 h, 8 h y luego 24 h (y a lo más 3 frenados por persona al día); el que espera no se
+   comprueba. Un fallo frenado **no pausa, no apaga y no alimenta el tope**: desde una sola red
+   nadie apaga el PIN de otro. La jefatura recibe un aviso cuando una red queda frenada (a lo más uno
+   por hora) y cuando se apaga un PIN. Una IPv6 cuenta por su /56. Un equipo que la persona ya usó
+   (con sesión vigente) no es una red. «Quitar pausa» de la jefatura y un PIN nuevo limpian sus
+   frenos. La dirección del hospital es al azar (12 símbolos, ~59 bits; 0822) y se cambia a lo más
+   una vez al día (la siembra no cuenta).
 4. **Misma respuesta** y mismo tiempo si el nombre no existe, no tiene PIN o el PIN está mal.
 5. **Guardado:** el PIN y los códigos pasan por una clave secreta del servidor (pimienta) antes del
    hash; una copia de la base no basta para sacarlos. La clave vive solo en el servidor.
@@ -206,7 +213,8 @@ ficticios en pruebas y maquetas.
 
 Regla del jefe (10 dic, noche): nada del acceso depende de un paso que alguien pueda olvidar. Lo que
 vive en la base se hace solo; lo que por seguridad vive fuera se **comprueba al desplegar**
-(`/api/salud` responde 503 y `npm run humo` falla diciendo qué falta) y **Jefatura › Accesos lo dice en
+(`/api/salud` responde 503 solo ante faltas comprobadas, y `npm run humo` falla diciendo qué falta;
+si Supabase no responde a tiempo, es una advertencia con 200) y **Jefatura › Accesos lo dice en
 rojo**. Lista completa y en orden: `docs/operacion/primer-arranque.md`.
 
 1. **`ACCESO_PIMIENTA`** en el servidor (Vercel), larga y aleatoria; nunca en el repo ni en la base.
