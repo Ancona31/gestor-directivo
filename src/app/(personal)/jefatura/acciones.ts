@@ -305,18 +305,18 @@ export async function cambiarActivo(
   return bien({ version: data.version, lugarPrevio: base?.orden_rol ?? null });
 }
 
-/** Cierra todos los dispositivos donde esa persona eligió su nombre. */
+/**
+ * Cierra los equipos de esa persona en el servicio (app.fn_cerrar_equipos_de, 0801): sus
+ * teléfonos se cierran; la computadora del piso solo se bloquea y queda sin nombre.
+ */
 export async function cerrarDispositivosDe(personaId: string): Promise<Resultado<number>> {
   const s = await jefe();
   if (!s) return mal(SIN_SESION);
   const { data, error } = await s.cliente
-    .from("sesiones_dispositivo")
-    .update({ revocada_en: new Date().toISOString() })
-    .eq("personal_declarado_id", personaId)
-    .is("revocada_en", null)
-    .select("id");
+    .schema("app")
+    .rpc("fn_cerrar_equipos_de", { persona: personaId });
   if (error) return mal(mensajeDeBase(error));
-  return bien(data?.length ?? 0);
+  return bien(data ?? 0);
 }
 
 /**
@@ -718,15 +718,6 @@ export async function desbloquearPin(personaId: string): Promise<Resultado> {
   const s = await jefe();
   if (!s) return mal(SIN_SESION);
   const { error } = await s.cliente.schema("app").rpc("fn_desbloquear_pin", { persona: personaId });
-  if (error) return mal(mensajeDeBase(error));
-  return bien(undefined);
-}
-
-/** Borra el PIN de alguien: la persona crea otro desde su teléfono. */
-export async function restablecerPin(personaId: string): Promise<Resultado> {
-  const s = await jefe();
-  if (!s) return mal(SIN_SESION);
-  const { error } = await s.cliente.schema("app").rpc("fn_restablecer_pin", { persona: personaId });
   if (error) return mal(mensajeDeBase(error));
   return bien(undefined);
 }

@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { refresh } from "next/cache";
 import { describirEquipo } from "@/lib/acceso/equipo";
+import { esPinJefe, MENSAJE_LARGO_PIN_JEFE } from "@/lib/acceso/pin-jefe";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
 import {
@@ -45,7 +46,7 @@ export async function depurarCensosAccion(
     return { ok: false, error: "Elige un mes o un año." };
   if (palabra.trim().toUpperCase() !== "DEPURAR")
     return { ok: false, motivo: "palabra", error: textoMotivoDepuracion("palabra") };
-  if (!/^\d{4}$/.test(pin)) return { ok: false, error: "El PIN son 4 números." };
+  if (!esPinJefe(pin)) return { ok: false, error: MENSAJE_LARGO_PIN_JEFE };
   const cliente = await clienteServidor();
   const j = await jefeVigente(cliente).catch(() => null);
   if (!j) return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };

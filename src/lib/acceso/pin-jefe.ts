@@ -75,9 +75,29 @@ export function avisoIntento(i: IntentoPin, ahora: Date): string {
   return `Intentaron tu PIN ${veces} en ${i.equipo} ${cuandoIntento(i.ultimo, i.zona, ahora)}`;
 }
 
+/**
+ * Largo del PIN de la cuenta del jefe (0821): 4 o 6 números. El de 4 que ya tenía sigue sirviendo;
+ * al crearlo o cambiarlo elige uno u otro. (El PIN del personal es de 6 y es otro.)
+ */
+export type LargoPinJefe = 4 | 6;
+
+/** ¿Tiene la forma de un PIN del jefe? (4 o 6 números; la base vuelve a revisarlo). */
+export function esPinJefe(pin: string): boolean {
+  return /^(\d{4}|\d{6})$/.test(pin);
+}
+
+export const MENSAJE_LARGO_PIN_JEFE = "El PIN son 4 o 6 números.";
+
+/** El largo que dice la base; lo que no sea 6 es 4 (los PIN de antes de 0821). */
+export function largoPinJefe(largo: number | null | undefined): LargoPinJefe {
+  return largo === 6 ? 6 : 4;
+}
+
 /** Lo que la pantalla de confirmación sabe del PIN de la cuenta al pintar. */
 export interface PinDeLaCuenta {
   tiene: boolean;
+  /** Cuántos números tiene: el campo se envía solo al último (0821). */
+  largo: LargoPinJefe;
   bloqueo: BloqueoPin | null;
   /** En este equipo se confirmó con PIN la última vez: se abre directo en el PIN. */
   preferido: boolean;
@@ -87,12 +107,22 @@ export interface PinDeLaCuenta {
 const COLUMNAS_TECLADO = new Set(["2580", "0852", "1470", "0741", "3690", "0963"]);
 
 /**
- * PIN demasiado fácil de adivinar (0603; la misma regla en app.pin_es_obvio, que es la que
- * decide): cuatro iguales (0000), cuatro seguidos hacia arriba o hacia abajo (1234, 9876),
- * ABAB (1212, 2020), AABB (1122), columnas del teclado (2580) y años 1900–2099. 408 de 10 000.
- * Solo se revisa al crear o cambiar: un PIN ya creado sigue valiendo.
+ * PIN demasiado fácil de adivinar (0603 y 0821; la misma regla en app.pin_es_obvio, que es la que
+ * decide). De 4: cuatro iguales (0000), cuatro seguidos hacia arriba o hacia abajo (1234, 9876),
+ * ABAB (1212, 2020), AABB (1122), columnas del teclado (2580) y años 1900–2099; 408 de 10 000.
+ * De 6: seis iguales (000000), seis seguidos (123456, 654321) y dos o tres que se repiten
+ * (121212, 123123). Solo se revisa al crear o cambiar: un PIN ya creado sigue valiendo.
  */
 export function pinObvio(pin: string): boolean {
+  if (/^\d{6}$/.test(pin)) {
+    return (
+      /^(\d)\1{5}$/.test(pin) ||
+      "0123456789".includes(pin) ||
+      "9876543210".includes(pin) ||
+      /^(\d\d)\1\1$/.test(pin) ||
+      /^(\d{3})\1$/.test(pin)
+    );
+  }
   if (!/^\d{4}$/.test(pin)) return false;
   const [a, b, c, d] = [...pin].map(Number);
   return (

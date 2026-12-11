@@ -1,0 +1,273 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import {
+  Alerta,
+  Avatar,
+  Aviso,
+  Boton,
+  FilaLista,
+  Lista,
+  Menu,
+  Modal,
+  Notificacion,
+  type ElementoMenu,
+} from "@/componentes/ui";
+import { diaCorto } from "@/lib/acceso/colegiada";
+import { iniciales } from "@/lib/dominio/plantilla";
+import {
+  altaModerador,
+  buscarCandidatos,
+  enlaceDeCuentaModerador,
+  nombrarModerador,
+  quitarModerador,
+} from "@/lib/servidor/colegiada";
+import { BuscarNombre, type PersonaBuscada } from "../_acceso/BuscarNombre";
+import { GrupoAjustes, RenglonCampo } from "../_piso/AjustesDelPendiente";
+import { EnlaceNuevo } from "../jefatura/_componentes/EnlaceNuevo";
+import type { Moderador } from "./Moderacion";
+
+type Candidato = PersonaBuscada & { servicioId: string; tieneCuenta: boolean };
+
+/** Lo que BuscarNombre espera, desde los candidatos de la base (app.candidatos_a_moderador). */
+async function buscar(
+  texto: string,
+): Promise<{ ok: true; personas: Candidato[] } | { ok: false; error: string }> {
+  const r = await buscarCandidatos(texto);
+  if (!r.ok) return r;
+  return {
+    ok: true,
+    personas: r.candidatos.map((c) => ({
+      ref: c.personaId,
+      nombre: c.nombre,
+      grupo: c.grupo,
+      detalle: c.tieneCuenta ? c.servicio : `${c.servicio} · sin cuenta todavía`,
+      servicioId: c.servicioId,
+      tieneCuenta: c.tieneCuenta,
+    })),
+  };
+}
+
+/**
+ * Moderadores de la colegiada (plan técnico de Acceso §8): el jefe titular del anfitrión (de
+ * fábrica) y los nombrados. Se nombra a un jefe o médico de base del hospital sobre su propia
+ * cuenta, o se da de alta a alguien que no usa la app (persona nueva en el anfitrión) con el
+ * enlace de un solo uso para instalar su cuenta. Quitar no toca al de fábrica.
+ */
+export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
+  const [ocupado, iniciar] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [nombrar, setNombrar] = useState<"buscar" | "alta" | null>(null);
+  const [elegido, setElegido] = useState<Candidato | null>(null);
+  const [quitar, setQuitar] = useState<Moderador | null>(null);
+  const [nombreAlta, setNombreAlta] = useState("");
+  const [enlace, setEnlace] = useState<{ url: string; nombre: string } | null>(null);
+
+  function pedirEnlace(m: Pick<Moderador, "personaId" | "nombre">) {
+    setError(null);
+    iniciar(async () => {
+      const r = await enlaceDeCuentaModerador(m.personaId);
+      if (r.ok) setEnlace({ url: r.enlace, nombre: m.nombre });
+      else setError(r.error);
+    });
+  }
+
+  function acciones(m: Moderador): ElementoMenu[] {
+    const lista: ElementoMenu[] = [];
+    if (m.conEnlace)
+      lista.push({
+        etiqueta: "Enlace para su cuenta",
+        icono: "compartir",
+        alElegir: () => pedirEnlace(m),
+      });
+    if (!m.deFabrica && m.id)
+      lista.push({
+        etiqueta: "Quitar moderador",
+        icono: "basura",
+        destructiva: true,
+        alElegir: () => setQuitar(m),
+      });
+    return lista;
+  }
+
+  return (
+    <>
+      <Lista
+        titulo="Moderadores"
+        pie="Dan de alta a la gente de la colegiada, le dan códigos y la dan de baja. Entran con su cuenta, contraseña y huella."
+        accion={
+          <Boton
+            variante="plano"
+            tamano="compacto"
+            icono="persona-mas"
+            onClick={() => {
+              setError(null);
+              setNombrar("buscar");
+            }}
+          >
+            Nombrar
+          </Boton>
+        }
+      >
+        {moderadores.map((m) => {
+          const menu = acciones(m);
+          return (
+            <FilaLista
+              key={m.id ?? m.personaId}
+              inicio={<Avatar texto={iniciales(m.nombre)} semilla={m.personaId} />}
+              titulo={m.esYo ? `${m.nombre} (tú)` : m.nombre}
+              detalle={`${m.servicio} · ${m.deFabrica ? "Jefe del servicio · modera por su cargo" : m.desde ? `desde el ${diaCorto(m.desde)}` : "moderador"}`}
+              extremo={
+                menu.length ? (
+                  <Menu etiqueta={`Acciones para ${m.nombre}`} opciones={menu} />
+                ) : undefined
+              }
+            />
+          );
+        })}
+      </Lista>
+      {error ? (
+        <Aviso tono="error" anunciar="urgente">
+          {error}
+        </Aviso>
+      ) : null}
+
+      <Modal
+        abierto={nombrar !== null}
+        alCerrar={() => setNombrar(null)}
+        titulo="Nombrar moderador"
+        descripcion={
+          nombrar === "buscar"
+            ? "Un jefe o un médico de base de este hospital. Escribe su nombre o apellido."
+            : "Alguien que no usa la app: le das un enlace para que cree su cuenta."
+        }
+        tamano="chico"
+        acciones={
+          nombrar === "alta" ? (
+            <>
+              <Boton
+                tamano="grande"
+                cargando={ocupado}
+                disabled={nombreAlta.trim().length < 3}
+                onClick={() =>
+                  iniciar(async () => {
+                    setError(null);
+                    const nombre = nombreAlta.trim();
+                    const r = await altaModerador(nombre);
+                    setNombrar(null);
+                    setNombreAlta("");
+                    if (r.ok) setEnlace({ url: r.enlace, nombre });
+                    else setError(r.error);
+                  })
+                }
+              >
+                Dar de alta y crear enlace
+              </Boton>
+              <Boton variante="plano" tamano="grande" onClick={() => setNombrar("buscar")}>
+                Atrás
+              </Boton>
+            </>
+          ) : (
+            <Boton variante="plano" tamano="grande" onClick={() => setNombrar("alta")}>
+              No usa la app
+            </Boton>
+          )
+        }
+      >
+        {nombrar === "alta" ? (
+          <div className="pb-2">
+            <GrupoAjustes>
+              <RenglonCampo
+                etiqueta="Nombre completo"
+                autoComplete="off"
+                autoFocus
+                value={nombreAlta}
+                onChange={(e) => setNombreAlta(e.currentTarget.value)}
+              />
+            </GrupoAjustes>
+          </div>
+        ) : nombrar === "buscar" ? (
+          <div className="pb-2">
+            <BuscarNombre
+              deOtro
+              buscar={buscar}
+              alElegir={(p) => {
+                setNombrar(null);
+                setElegido(p as Candidato);
+              }}
+            />
+          </div>
+        ) : null}
+      </Modal>
+
+      <Alerta
+        abierto={elegido !== null}
+        alCerrar={() => setElegido(null)}
+        titulo={elegido ? `¿Nombrar moderador a ${elegido.nombre}?` : ""}
+        mensaje={
+          elegido?.tieneCuenta
+            ? "Entra con su misma cuenta y verá la colegiada."
+            : "Aún no tiene cuenta en la app: pídele a su jefe de servicio que se la cree."
+        }
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setElegido(null) },
+          {
+            etiqueta: "Nombrar",
+            alElegir: () => {
+              const c = elegido;
+              setElegido(null);
+              if (!c) return;
+              iniciar(async () => {
+                const r = await nombrarModerador(c.ref, c.servicioId);
+                if (r.ok) setAviso(`${c.nombre} ya es moderador.`);
+                else setError(r.error);
+              });
+            },
+          },
+        ]}
+      />
+
+      <Alerta
+        abierto={quitar !== null}
+        alCerrar={() => setQuitar(null)}
+        titulo={quitar ? `¿Quitar a ${quitar.nombre}?` : ""}
+        mensaje="Deja de moderar la colegiada desde este momento. Si tiene cuenta en su servicio, la conserva."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitar(null) },
+          {
+            etiqueta: "Quitar",
+            estilo: "destructiva",
+            alElegir: () => {
+              const m = quitar;
+              setQuitar(null);
+              if (!m?.id) return;
+              const id = m.id;
+              iniciar(async () => {
+                const r = await quitarModerador(id);
+                if (r.ok) setAviso(`${m.nombre} ya no modera.`);
+                else setError(r.error);
+              });
+            },
+          },
+        ]}
+      />
+
+      <EnlaceNuevo
+        enlace={enlace?.url ?? null}
+        nombre={enlace?.nombre ?? ""}
+        titulo={enlace ? `Cuenta de ${enlace.nombre}` : undefined}
+        descripcion="Sirve una sola vez y vence en 72 horas. Entrégaselo en persona: con él pone su correo, su contraseña y registra su huella o cara."
+        alCerrar={() => setEnlace(null)}
+      />
+      <Notificacion
+        visible={aviso !== null}
+        alCerrar={() => setAviso(null)}
+        titulo={aviso ?? ""}
+        icono="cheque"
+        tono="verde"
+        duracion={2600}
+      />
+    </>
+  );
+}

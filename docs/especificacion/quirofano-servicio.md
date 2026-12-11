@@ -1,6 +1,6 @@
 # Especificación · Tablero de programación del servicio (borrador 1, 10-dic-2026)
 
-**Estado: borrador para aprobación de Ángel. No autoriza a construir.** Origen:
+**Estado: aprobado por Ángel para construir (11-dic-2026); ver `quirofano.md`.** Origen:
 `docs/especificacion/origen/programacion-del-servicio.md`, `origen/quirurgico.md`,
 `docs/decisiones/2026-12-01-quirofano-y-agenda-rondas-1-6.md` y `origen/fallas-de-fondo-6-dic.md`.
 Lo que no salió de Ángel va marcado **(por confirmar)**. El modo colegiado está en

@@ -88,12 +88,9 @@ select pg_temp.debe_fallar(
       'medico_base', 'Dr. Duplicado') returning id, unidad_id, servicio_id)
      insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
      select id, unidad_id, servicio_id, '99000001' from p$q$, 'matrícula duplicada en la unidad');
-select pg_temp.debe_fallar(
-  $q$with p as (insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
-     ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-      'medico_base', 'Dr. Sin Matrícula') returning id, unidad_id, servicio_id)
-     insert into public.medicos_base (personal_id, unidad_id, servicio_id)
-     select id, unidad_id, servicio_id from p$q$, 'médico de base sin matrícula');
+-- Desde 0805 la matrícula del médico de base puede quedar pendiente («Agregar personas» da de alta
+-- con lo mínimo y se completa en Plantilla); el alta de Plantilla la sigue exigiendo
+-- (030_jefatura_plantilla, 805_acceso_codigos).
 select pg_temp.debe_fallar(
   $q$with p as (insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo) values
      ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',

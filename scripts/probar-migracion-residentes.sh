@@ -126,8 +126,10 @@ begin
   insert into auth.users (id, is_anonymous) values (gen_random_uuid(), true) returning id into u;
   sesion := app.canjear_enlace(piso, u, 'Computadora', '10.0.0.10');
   perform set_config('request.jwt.claim.sub', u::text, true);
-  assert exists (select from app.personal_para_piso() x where x.id = r), 'lista de la computadora';
-  assert app.fn_desbloquear_piso(r, '2468') = 'ok', 'PIN en la computadora del piso';
+  -- 0802: la computadora busca por nombre (ya no hay lista completa) y el PIN de 4 llega aparte.
+  assert exists (select from app.buscar_en_piso((select p.nombre_completo from public.personal p where p.id = r)) x
+                  where x.ref = r), 'búsqueda de la computadora';
+  assert (app.fn_desbloquear_piso(r, null, '2468')).resultado = 'ok', 'PIN en la computadora del piso';
   perform set_config('request.jwt.claim.sub', '', true);
   -- Un rotante vencido ya no entra.
   select p.id into rot from public.personal p join public.residentes x on x.personal_id = p.id

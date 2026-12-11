@@ -3,57 +3,27 @@
 import { useState } from "react";
 import { Alerta, EstadoVacio, FilaLista, Lista, Menu, Pantalla } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { aparato } from "@/lib/acceso/accesos-jefatura";
+import { etiquetaProveedor } from "@/lib/acceso/proveedor";
 import { TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
 import { crearEnlacePiso, revocarDispositivo } from "../acciones";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import type { Dispositivo } from "../datos";
 import { useCambios } from "../_componentes/useCambios";
 
-/** "iPhone · Safari", "Mac · Chrome"…: lo justo para reconocer el aparato. */
-function aparato(navegador: string | null): {
-  nombre: string;
-  icono: "telefono" | "barra-lateral";
-} {
-  const ua = navegador ?? "";
-  const movil = /iPhone|Android|Mobile/i.test(ua);
-  const sistema = /iPhone/.test(ua)
-    ? "iPhone"
-    : /iPad/.test(ua)
-      ? "iPad"
-      : /Android/.test(ua)
-        ? "Android"
-        : /Mac OS X|Macintosh/.test(ua)
-          ? "Mac"
-          : /Windows/.test(ua)
-            ? "Windows"
-            : /Linux/.test(ua)
-              ? "Linux"
-              : "Dispositivo";
-  const programa = /Edg\//.test(ua)
-    ? "Edge"
-    : /Chrome\//.test(ua)
-      ? "Chrome"
-      : /Firefox\//.test(ua)
-        ? "Firefox"
-        : /Safari\//.test(ua)
-          ? "Safari"
-          : null;
-  return {
-    nombre: programa ? `${sistema} · ${programa}` : sistema,
-    icono: movil || /iPad/.test(ua) ? "telefono" : "barra-lateral",
-  };
-}
-
 const AMBITOS: Record<string, string> = {
   personal: "Personal",
   quirofano: "Quirófano",
   kiosko: "Kiosko",
   pantalla: "Pantalla",
+  // Proveedor de material (0819): sus equipos son del servicio que lo dio de alta.
+  proveedor: "Proveedor",
 };
 
 /**
- * Dispositivos con acceso al servicio. Los enlaces son por persona (0050) y se administran en
- * la ficha de cada una; aquí se ve quién está dentro y se cierra un dispositivo suelto.
+ * Dispositivos con acceso al servicio: aquí se ve quién está dentro, se cierra un dispositivo
+ * suelto y se crea el enlace de la computadora del piso. Lo de cada persona (códigos, sus equipos,
+ * su foto) vive en Jefatura › Accesos.
  */
 export function Dispositivos({ dispositivos }: { dispositivos: Dispositivo[] }) {
   const [revocar, setRevocar] = useState<Dispositivo | null>(null);
@@ -66,14 +36,14 @@ export function Dispositivos({ dispositivos }: { dispositivos: Dispositivo[] }) 
         {avisos}
 
         <Lista
-          titulo="Enlaces"
-          pie="Cada persona tiene su propio enlace: se crea, se copia y se regenera en su ficha de la plantilla."
+          titulo="Personas"
+          pie="Cada quien entra con su nombre y su PIN. Los códigos, sus equipos y su foto se ven en Accesos."
         >
           <FilaLista
-            href="/jefatura/plantilla"
-            icono="persona"
-            colorIcono="verde"
-            titulo="Ir a la plantilla"
+            href="/jefatura/accesos"
+            icono="candado"
+            colorIcono="gris"
+            titulo="Ir a Accesos"
           />
         </Lista>
 
@@ -118,12 +88,20 @@ export function Dispositivos({ dispositivos }: { dispositivos: Dispositivo[] }) 
                   titulo={
                     d.compartida ? "Computadora del piso" : (d.persona ?? "Sin nombre elegido")
                   }
-                  detalle={[
-                    !d.compartida && d.personaTipo ? TIPOS_PERSONAL[d.personaTipo] : null,
-                    d.etiqueta ?? a.nombre,
-                    AMBITOS[d.ambito] ?? d.ambito,
-                    fechaHoraMerida(new Date(d.ultimoUso)),
-                  ]
+                  detalle={(d.ambito === "proveedor"
+                    ? // «Proveedor · empresa» (0820): el ámbito ya lo dice.
+                      [
+                        etiquetaProveedor(d.empresa),
+                        d.etiqueta ?? a.nombre,
+                        fechaHoraMerida(new Date(d.ultimoUso)),
+                      ]
+                    : [
+                        !d.compartida && d.personaTipo ? TIPOS_PERSONAL[d.personaTipo] : null,
+                        d.etiqueta ?? a.nombre,
+                        AMBITOS[d.ambito] ?? d.ambito,
+                        fechaHoraMerida(new Date(d.ultimoUso)),
+                      ]
+                  )
                     .filter(Boolean)
                     .join(" · ")}
                   accesorio={

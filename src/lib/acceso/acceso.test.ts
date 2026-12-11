@@ -44,6 +44,7 @@ describe("pasoDeCuenta", () => {
     requiereSegundoFactor: true,
     tienePasskey: true,
     verificada: true,
+    grupo: "jefe",
   };
 
   it("jefe con contraseña y huella verificada entra directo", () => {
@@ -67,5 +68,14 @@ describe("pasoDeCuenta", () => {
     expect(
       pasoDeCuenta({ ...base, titular: false, suplenciaVigente: true, verificada: false }),
     ).toBe("/entrar/verificar");
+  });
+
+  it("el moderador de la colegiada sin jefatura da el mismo segundo factor (0810)", () => {
+    const moderador = { ...base, titular: false, grupo: "moderador" };
+    expect(pasoDeCuenta({ ...moderador, verificada: false })).toBe("/entrar/verificar");
+    expect(pasoDeCuenta({ ...moderador, tienePasskey: false, verificada: false })).toBe(
+      "/entrar/segundo-factor",
+    );
+    expect(pasoDeCuenta(moderador)).toBeNull();
   });
 });

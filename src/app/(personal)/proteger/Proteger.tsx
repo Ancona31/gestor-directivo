@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Aviso, Boton, IconoRecuadro } from "@/componentes/ui";
+import { LARGO_PIN, MENSAJE_PIN_NO_COINCIDE, problemaPinNuevo } from "@/lib/acceso/pin";
 import { definirPin } from "@/lib/servidor/acceso-personal";
 import { opcionesRegistroDispositivo, verificarRegistroDispositivo } from "@/lib/servidor/passkeys";
 import { CampoPin } from "../_acceso/CampoPin";
@@ -12,7 +13,7 @@ type Paso = "huella" | "pin" | "pin_opcional";
 
 /**
  * Proteger un dispositivo personal recién dado de alta: un toque para registrar su huella, cara
- * o código (passkey). Si el equipo no lo permite, PIN de 4 números. Después ofrece crear el PIN
+ * o código (passkey). Si el equipo no lo permite, PIN de 6 números. Después ofrece crear el PIN
  * para la computadora del piso (se puede dejar para luego).
  */
 export function Proteger({
@@ -55,8 +56,9 @@ export function Proteger({
 
   function guardarPin() {
     setError(null);
-    if (!/^\d{4}$/.test(pin)) return setError("El PIN son 4 números.");
-    if (pin !== otraVez) return setError("Los dos PIN no coinciden.");
+    const problema = problemaPinNuevo(pin);
+    if (problema) return setError(problema);
+    if (pin !== otraVez) return setError(MENSAJE_PIN_NO_COINCIDE);
     iniciar(async () => {
       const r = await definirPin(pin);
       if (!r.ok) return setError(r.error);
@@ -82,7 +84,7 @@ export function Proteger({
         ) : null}
         {disponible === false ? (
           <Aviso tono="info" titulo="Este equipo no permite huella aquí">
-            Usarás un PIN de 4 números para desbloquearlo.
+            Usarás un PIN de 6 números para desbloquearlo.
           </Aviso>
         ) : null}
         <div className="flex flex-col gap-2.5">
@@ -121,16 +123,17 @@ export function Proteger({
         </h1>
         <p className="text-subencabezado text-texto-secundario">
           {paso === "pin"
-            ? "4 números. Desbloquea este teléfono y te identifica en la computadora del piso."
-            : "Ahí se entra con tu nombre y un PIN de 4 números. Créalo ahora o después en “Mi acceso”."}
+            ? "6 números. Con él entras en un equipo nuevo y en la computadora del piso."
+            : "Ahí se entra con tu nombre y un PIN de 6 números. Créalo ahora o después en “Mi acceso”."}
         </p>
       </div>
       <div className="flex flex-col gap-4">
-        <CampoPin etiqueta="PIN nuevo" valor={pin} alCambiar={setPin} autoFocus />
+        <CampoPin etiqueta="PIN nuevo" valor={pin} alCambiar={setPin} largo={LARGO_PIN} autoFocus />
         <CampoPin
           etiqueta="Escríbelo otra vez"
           valor={otraVez}
           alCambiar={setOtraVez}
+          largo={LARGO_PIN}
           error={error}
         />
       </div>

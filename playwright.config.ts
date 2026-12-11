@@ -8,6 +8,8 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 const PUERTO = Number(process.env.E2E_PUERTO ?? 3100);
 const URL_BASE = `http://127.0.0.1:${PUERTO}`;
+// Segunda copia de la app, sin Telegram (ver webServer).
+const PUERTO_SIN_TELEGRAM = Number(process.env.E2E_PUERTO_SIN_TELEGRAM ?? PUERTO + 1);
 
 // En el contenedor de desarrollo los navegadores ya vienen instalados en /opt/pw-browsers;
 // en CI los instala `playwright install`. Aquí se usa el mismo tipo de binario que el CI: el
@@ -39,12 +41,33 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], launchOptions: { executablePath: ejecutable } },
     },
   ],
-  webServer: {
-    command: `npm run start -- --port ${PUERTO} --hostname 127.0.0.1`,
-    url: `${URL_BASE}/api/salud`,
-    // Nunca reutilizar: otro escritor podría tener su propia app en el mismo puerto.
-    // Si está ocupado, cambia E2E_PUERTO.
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `npm run start -- --port ${PUERTO} --hostname 127.0.0.1`,
+      url: `${URL_BASE}/api/salud`,
+      // Nunca reutilizar: otro escritor podría tener su propia app en el mismo puerto.
+      // Si está ocupado, cambia E2E_PUERTO.
+      reuseExistingServer: false,
+      timeout: 60_000,
+      // Cada prueba manda su propia IP en x-forwarded-for (ipDePrueba) para que los frenos de
+      // intentos no se estorben. Solo aquí se confía en esa cabecera (src/lib/servidor/origen.ts);
+      // en Vercel no tiene efecto.
+      // Telegram Gateway simulado (src/lib/servidor/privilegiado/telegram-codigos.ts): las pruebas
+      // nunca llaman a Telegram; responde según el teléfono. En Vercel no tiene efecto.
+      env: { CONFIAR_X_FORWARDED_FOR: "1", TELEGRAM_GATEWAY_SIMULADO: "1" },
+    },
+    {
+      // La misma app SIN Telegram (ni clave ni simulador), como va a estrenarse: los códigos se
+      // comparten a mano o se imprimen. Solo la usa e2e/acceso-sin-telegram.spec.ts.
+      command: `npm run start -- --port ${PUERTO_SIN_TELEGRAM} --hostname 127.0.0.1`,
+      url: `http://127.0.0.1:${PUERTO_SIN_TELEGRAM}/api/salud`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        CONFIAR_X_FORWARDED_FOR: "1",
+        TELEGRAM_GATEWAY_SIMULADO: "",
+        TELEGRAM_GATEWAY_TOKEN: "",
+      },
+    },
+  ],
 });
