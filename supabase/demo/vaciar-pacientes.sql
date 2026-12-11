@@ -227,6 +227,10 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
   -- 0870 · Quirófano: festivos de la unidad.
   ('public.festivos', 'conservar', 'festivos de la unidad: cambios sobre los de fábrica (Quirófano, 0870)'),
+  -- 0970 · Quirófano: el ciclo de la colegiada (sin pacientes: juntas, pausas y ciclos de la unidad).
+  ('public.colegiada_juntas', 'conservar', 'juntas de la colegiada de cada semana (Quirófano, 0970)'),
+  ('public.colegiada_pausas', 'conservar', 'pausas de la colegiada (Quirófano, 0970)'),
+  ('public.colegiada_ciclos', 'conservar', 'ciclos semanales de la colegiada: horas y cierre, sin pacientes (Quirófano, 0970)'),
   -- 0819 · Acceso: grupo «Proveedores».
   ('public.proveedores_miembros', 'conservar', 'proveedores de material de cada servicio, su empresa y su referencia de Quirófano (0819)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
