@@ -95,6 +95,12 @@ jobs:
       # Después de levantar Supabase: NEXT_PUBLIC_* se incrustan al compilar.
       - run: npm run build
       - run: npm run e2e
+      # Despliegue vacío de punta a punta (auditoría de arranque): /instalar, la dirección que nace
+      # sola, agregar a una persona, compartirle su código y que entre por /h/ con su PIN. Necesita
+      # una base SIN ninguna cuenta (/instalar no existe en cuanto hay una), así que reinicia la base
+      # de Supabase local: va al final, después de la suite normal.
+      - name: Primer arranque y despliegue vacío
+        run: npm run e2e:primer-arranque
       - name: Guardar reporte si falla
         if: failure()
         uses: actions/upload-artifact@v4

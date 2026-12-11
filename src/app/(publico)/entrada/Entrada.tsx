@@ -240,7 +240,11 @@ export function Entrada({
     if (r.resultado === "usado") return ir({ v: "usado" });
     if (delQr) {
       ir({ v: "tengo" });
-      setError("El código del QR no sirve. Escribe tu nombre y el código.");
+      setError(
+        r.resultado === "configuracion"
+          ? r.mensaje
+          : "El código del QR no sirve. Escribe tu nombre y el código.",
+      );
       return;
     }
     setCodigo("");

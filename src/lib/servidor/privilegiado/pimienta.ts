@@ -29,22 +29,67 @@ export const LARGO_PIMIENTA = 32;
 
 type Entorno = Readonly<Record<string, string | undefined>>;
 
-/** Decodifica la pimienta (base64 de 32 bytes). Vacía: null. Mal formada: error. */
+/**
+ * Qué le falta a la configuración de la pimienta (auditoría de arranque, G2): sin ella nadie crea ni
+ * usa su PIN ni un código. Nunca lleva la pimienta ni un pedazo de ella.
+ */
+export type ProblemaPimienta = "falta" | "mal_formada" | "anterior_mal_formada" | "misma_version";
+
+/**
+ * Error de configuración de la pimienta. Las acciones del servidor lo atrapan (esFaltaDePimienta)
+ * y responden con un mensaje claro («Avisa a tu jefatura»), nunca «Vuelve a intentarlo».
+ */
+export class FaltaPimienta extends Error {
+  readonly problema: ProblemaPimienta;
+  constructor(problema: ProblemaPimienta, mensaje: string) {
+    super(mensaje);
+    this.name = "FaltaPimienta";
+    this.problema = problema;
+  }
+}
+
+export function esFaltaDePimienta(e: unknown): e is FaltaPimienta {
+  return e instanceof FaltaPimienta;
+}
+
+/** Lo que devuelven los ayudantes de abajo cuando la pimienta no sirve (en vez de lanzar). */
+export const SIN_CLAVE = "sin_clave" as const;
+
+/** Decodifica la pimienta (base64 de 32 bytes). Vacía: null. Mal formada: FaltaPimienta. */
 export function leerPimienta(valor: string | undefined, nombre = "ACCESO_PIMIENTA"): Buffer | null {
   const texto = valor?.trim();
   if (!texto) return null;
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(texto)) throw new Error(`${nombre} no es base64.`);
+  const problema = nombre === "ACCESO_PIMIENTA" ? "mal_formada" : "anterior_mal_formada";
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(texto))
+    throw new FaltaPimienta(problema, `${nombre} no es base64.`);
   const bytes = Buffer.from(texto, "base64");
   if (bytes.length !== LARGO_PIMIENTA)
-    throw new Error(`${nombre} debe tener ${LARGO_PIMIENTA} bytes (tiene ${bytes.length}).`);
+    throw new FaltaPimienta(
+      problema,
+      `${nombre} debe tener ${LARGO_PIMIENTA} bytes (tiene ${bytes.length}).`,
+    );
   return bytes;
 }
 
-/** La pimienta vigente. Sin ella, error: el PIN no se comprueba ni se guarda (falla cerrada). */
+/** La pimienta vigente. Sin ella, FaltaPimienta: el PIN no se comprueba ni se guarda. */
 export function pimientaActual(entorno: Entorno = process.env): Buffer {
   const p = leerPimienta(entorno.ACCESO_PIMIENTA);
-  if (!p) throw new Error("Falta ACCESO_PIMIENTA (ver .env.example).");
+  if (!p) throw new FaltaPimienta("falta", "Falta ACCESO_PIMIENTA (ver .env.example).");
   return p;
+}
+
+/**
+ * ¿Sirve la configuración de la pimienta? null si sí; si no, qué le falta. Para la salud del
+ * despliegue (/api/salud, la prueba de humo) y el aviso de Jefatura › Accesos. No lanza.
+ */
+export function problemaDePimienta(entorno: Entorno = process.env): ProblemaPimienta | null {
+  try {
+    pimientas(entorno);
+    return null;
+  } catch (e) {
+    if (esFaltaDePimienta(e)) return e.problema;
+    throw e;
+  }
 }
 
 /** La pimienta anterior a una rotación, si la hay. */
@@ -80,7 +125,8 @@ export function pimientas(entorno: Entorno = process.env): {
   if (!a || a.equals(v)) return { vigente, anterior: null };
   const anterior = { bytes: a, version: versionDePimienta(a) };
   if (anterior.version === vigente.version)
-    throw new Error(
+    throw new FaltaPimienta(
+      "misma_version",
       "ACCESO_PIMIENTA y ACCESO_PIMIENTA_ANTERIOR dan la misma versión: genera otra.",
     );
   return { vigente, anterior };
@@ -109,15 +155,29 @@ export function prehashParaBase(
   return partes.join(",");
 }
 
+/** Corre `calcular` y, si la pimienta no sirve, devuelve SIN_CLAVE en vez de lanzar. */
+function siHayClave<T>(calcular: () => T): T | typeof SIN_CLAVE {
+  try {
+    return calcular();
+  } catch (e) {
+    if (esFaltaDePimienta(e)) return SIN_CLAVE;
+    throw e;
+  }
+}
+
 /**
  * Prehash del PIN de la persona del teléfono de ESTA sesión (con nombre fijo). Null si la sesión no
- * es de un teléfono personal o ya se cerró.
+ * es de un teléfono personal o ya se cerró; SIN_CLAVE si la pimienta del servidor no sirve.
  */
-export async function prehashPropio(cliente: ClienteSupabase, pin: string): Promise<string | null> {
+export async function prehashPropio(
+  cliente: ClienteSupabase,
+  pin: string,
+): Promise<string | null | typeof SIN_CLAVE> {
   const estado = await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
   if (!estado || estado.estado === "cerrada" || !estado.nombreFijo || !estado.personaId)
     return null;
-  return prehashParaBase(estado.personaId, pin);
+  const persona = estado.personaId;
+  return siHayClave(() => prehashParaBase(persona, pin));
 }
 
 /**
@@ -128,11 +188,11 @@ export async function prehashEnPiso(
   cliente: ClienteSupabase,
   personaId: string,
   pin: string,
-): Promise<string | null> {
+): Promise<string | null | typeof SIN_CLAVE> {
   const estado = await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
   if (!estado || estado.estado === "cerrada" || !estado.compartida) return null;
   if (!/^[0-9a-f-]{36}$/i.test(personaId)) return null;
-  return prehashParaBase(personaId, pin);
+  return siHayClave(() => prehashParaBase(personaId, pin));
 }
 
 /**
@@ -147,14 +207,25 @@ export function huellaCodigo(pimienta: Buffer, codigo: string): Buffer {
   return createHmac("sha256", pimienta).update(`codigo:${codigo}`).digest();
 }
 
+/** La huella seguida de la versión de su pimienta en 2 bytes (big endian), como la lee 0824. */
+function conVersion(huella: Buffer, version: number): Buffer {
+  const v = Buffer.alloc(2);
+  v.writeUInt16BE(version);
+  return Buffer.concat([huella, v]);
+}
+
 /**
- * Huella del código escrito para buscarlo (0815): la de la vigente y, durante una rotación, la de
- * la anterior detrás (64 bytes). Los códigos nuevos se crean siempre con la vigente (32 bytes).
+ * Huella del código escrito para buscarlo (0815, 0824): la de la vigente con su versión y, durante
+ * una rotación, la de la anterior con la suya detrás (34 o 68 bytes). Con la versión, la base
+ * distingue «código equivocado» de «el servidor ya no tiene la clave con la que se creó» y en ese
+ * caso no cuenta el intento. Los códigos nuevos se crean con la vigente y su versión (34 bytes).
  */
 export function huellaParaBuscar(codigo: string, entorno: Entorno = process.env): Buffer {
   const { vigente, anterior } = pimientas(entorno);
-  const h = huellaCodigo(vigente.bytes, codigo);
-  return anterior ? Buffer.concat([h, huellaCodigo(anterior.bytes, codigo)]) : h;
+  const h = conVersion(huellaCodigo(vigente.bytes, codigo), vigente.version);
+  return anterior
+    ? Buffer.concat([h, conVersion(huellaCodigo(anterior.bytes, codigo), anterior.version)])
+    : h;
 }
 
 /** bytea para PostgREST («\\x…»). */
@@ -171,29 +242,38 @@ export function comoBytea(bytes: Buffer): string {
 export async function codigosParaJefatura(
   cliente: ClienteSupabase,
   cuantos = 1,
-): Promise<{ codigo: string; huella: string; huellaHex: string }[] | null> {
+): Promise<CodigoNuevo[] | null | typeof SIN_CLAVE> {
   if (!Number.isInteger(cuantos) || cuantos < 1 || cuantos > 200) return null;
   const jefe = await jefeVigente(cliente).catch(() => null);
   if (!jefe) return null;
-  return codigosNuevos(cuantos);
+  return siHayClave(() => codigosNuevos(cuantos));
 }
 
-/** Códigos y sus huellas (vigente). Interna: quien la llama ya comprobó la sesión. */
-export function codigosNuevos(
-  cuantos: number,
-): { codigo: string; huella: string; huellaHex: string }[] {
-  const pimienta = pimientaActual();
-  return Array.from({ length: cuantos }, () => {
-    const codigo = generarCodigo();
-    const bytes = huellaCodigo(pimienta, codigo);
-    return { codigo, huella: comoBytea(bytes), huellaHex: bytes.toString("hex") };
-  });
+export interface CodigoNuevo {
+  codigo: string;
+  /** bytea («\\x…») con la versión detrás (0824: 32 bytes de HMAC y 2 de versión). */
+  huella: string;
+  /** 64 hex SIN versión: el campo «huella» de las altas en bloque (contrato con Quirófano). */
+  huellaHex: string;
+  /** La versión de la pimienta vigente (para app.version_de_codigos_nuevos tras un alta en bloque). */
+  version: number;
 }
 
 /**
- * Huella de un código que el servidor ya tiene en claro (el del sello de «No le llegó: ver el
- * código»), para preguntar a la base si sigue vigente. Con la vigente y, rotando, la anterior.
+ * Códigos y sus huellas con la vigente. Interna: quien la llama ya comprobó la sesión. Lanza
+ * FaltaPimienta si la pimienta no sirve.
  */
-export function huellaDeCodigoConocido(codigo: string): string {
-  return comoBytea(huellaParaBuscar(codigo));
+export function codigosNuevos(cuantos: number): CodigoNuevo[] {
+  const { vigente } = pimientas();
+  return Array.from({ length: cuantos }, () => {
+    const codigo = generarCodigo();
+    const sola = huellaCodigo(vigente.bytes, codigo);
+    const bytes = conVersion(sola, vigente.version);
+    return {
+      codigo,
+      huella: comoBytea(bytes),
+      huellaHex: sola.toString("hex"),
+      version: vigente.version,
+    };
+  });
 }

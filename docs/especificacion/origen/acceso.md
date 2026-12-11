@@ -142,3 +142,32 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
 - **Dicho por Ángel:** «Mi pin de jefe se queda en 4, así, o sea, con opción de cambiar a 6 si después yo lo cambio.»
 - **Queda:** el PIN de la cuenta del jefe (Jefatura › Mi PIN) sigue siendo de 4 y nadie lo obliga a cambiarlo. Al cambiarlo, puede elegir uno de 4 o de 6.
 - **Dicho por Ángel sobre Telegram (tercera vez):** los códigos se mandan solos por la API de Telegram; **no hay bot** en esto. No volver a proponer un bot para los códigos.
+
+## Arranque y auditoría externa (10 dic 2026, noche)
+
+- **Dicho por Ángel:** «¿Qué tal si alguien no lo pone? Entonces no va a poder accesar nadie… ¿Cómo se va a dar de alta a alguien si se tiene que configurar dentro de la aplicación si ni siquiera puede entrar?» y «eso se tiene que plantear primero, antes de construir». Ordenó pedir la opinión de un auditor experto en autenticación, corregir **todo** lo que dijera y volver a pedirle opinión al terminar.
+- **Regla que queda:** nada del acceso puede depender de un paso manual dentro o fuera de la app que alguien pueda olvidar. Lo que por seguridad tenga que ponerse fuera (claves del servidor) se comprueba al desplegar y la app dice exactamente qué falta.
+- **Hallazgos del auditor (a corregir todos):**
+  - G1. El plazo de 30 días de los enlaces corre aunque la entrada nueva no funcione (sin dirección del hospital o sin clave de los PIN): ese día todos quedan fuera.
+  - G2. Una clave de los PIN equivocada o perdida cuenta los intentos legítimos como fallos: apaga PIN, avisa a todos y bloquea el hospital.
+  - G3. Los fallos del código de 4 se reinician cada día: se puede adivinar poco a poco sin que se anule. Contarlos por código, sin alargarlo.
+  - G4. La dirección del hospital es la única barrera contra ver los nombres del personal y sabotear la entrada: debe ser al azar, no derivada del nombre, crearse sola al dar de alta la unidad y poder cambiarse si se filtra.
+  - G5. Las pruebas sembraban a mano la dirección del hospital y la clave: ninguna arrancaba de un despliegue vacío con el flujo nuevo.
+  - G6. Solo se puede dar de alta un hospital desde la app; zona horaria fija en el arranque y en la recuperación del jefe.
+  - G7. Mensajes engañosos («Vuelve a intentarlo» ante configuración rota).
+  - Requisitos de Supabase sin documentar ni comprobar: inicios anónimos encendidos, su límite por hora, `pg_cron` con `mantener_accesos` programada.
+- **Descartado (propuesta del orquestador):** derivar la dirección del hospital del nombre del hospital.
+- **Dicho por Ángel (11 dic):** «Déjalos sin fecha tope». **Queda:** el plazo de 30 días de los enlaces empieza con el primer canje con código o PIN nuevo del servicio; mientras eso no ocurra, los enlaces siguen sirviendo sin corte y Jefatura lo avisa. **Descartado:** un corte fijo (p. ej. a 60 días) pase lo que pase.
+
+## Cierre del ciclo de auditorías (11 dic 2026)
+
+- **Dicho por Ángel:** «Sube a staging la versión que aprobó la quinta auditoría, tal cual… Ahí termina tu tarea. No lances más auditorías ni correcciones. El avance a medias de la sexta ronda no se usa. Las cuatro fallas del freno de PIN quedan anotadas como pendientes de producción; no las toques hasta que yo te lo pida.»
+- **Queda:** a staging sube la versión de la quinta auditoría (migraciones 0822–0827). El avance posterior (migración 0828, «orígenes de confianza») quedó solo en la rama de respaldo `acceso-arranque`, sin revisar, y **no se usa**.
+- **Regla para quien siga:** una corrección y una revisión de lo corregido. Lo nuevo que encuentre un auditor se anota aquí y se le pregunta a Ángel; no se corrige en automático ni se lanza otra auditoría sin que él lo pida.
+- **Pendientes de producción del freno de PIN (no tocar hasta que Ángel lo pida).** Ninguno expone datos; son formas de estorbar la entrada:
+  1. Desde la red del hospital, intentos con nombres que no existen llenan el freno por red del servidor y nadie entra con PIN en un equipo nuevo mientras dure (igual con códigos y con la búsqueda de nombres).
+  2. Con un ataque en curso (presupuesto de la unidad o de la persona agotado), un error de dedo deja a la persona unas 24 h en espera desde esa red aunque luego ponga bien su PIN.
+  3. Desde fuera, con 3 redes y unos 11 minutos se apaga el PIN de una persona; con unas 20 redes se detiene 15 minutos la entrada con PIN en equipos nuevos de todo el hospital. Sin dirección de red (no ocurre en Vercel), 10 peticiones apagan un PIN.
+  4. Un anónimo puede hacer crecer sin límite la tabla de cuentas de intentos sin conocer ninguna dirección de hospital.
+- **Menores de la misma auditoría, también pendientes:** el índice por prefijo de las cuentas de intentos no se usa; con cientos de redes un atacante llegaría a unos 264 000 intentos al mes contra un hospital de 400 (ruidoso, con avisos); una cuenta por pareja puede sobrevivir a un cambio de PIN simultáneo; direcciones IPv4 escritas como IPv6 caen todas en un mismo origen en la base; la clave del freno del servidor no lleva la unidad; `version_de_codigos_nuevos` no filtra por unidad.
+- **Propuesta del auditor (no aceptada ni descartada por Ángel):** tratar como «de confianza» la red desde la que varias personas distintas ya entraron bien, y poner tope diario por hospital solo a las demás.
