@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { diaSemana } from "./dia";
 import {
   domingoDePascua,
+  FESTIVOS_DE_FABRICA,
+  festivoDeFabricaEn,
   festivosDeFabrica,
   festivosEntre,
   hayTransmisionDePoder,
+  JORNADA_ELECTORAL_SEMBRADA,
   nEsimoLunes,
 } from "./festivos";
 import { diasHabilesEntre, esDiaHabil, semaforoEspera, sumarDiasHabiles } from "./dias-habiles";
@@ -75,6 +79,19 @@ describe("festivos de fábrica del contrato colectivo", () => {
   });
   it("la jornada electoral no se calcula", () => {
     expect(fechas(2027)).not.toContain("2027-06-06");
+  });
+  it("claves y nombres de la base (0870), en el orden del catálogo", () => {
+    expect(festivosDeFabrica(2030).map((f) => f.clave)).toEqual(
+      FESTIVOS_DE_FABRICA.map((f) => f.clave),
+    );
+    expect(festivosDeFabrica(2027).find((f) => f.fecha === "2027-09-15")?.nombre).toBe(
+      "Víspera de la Independencia",
+    );
+    expect(festivoDeFabricaEn("2026-11-16")?.clave).toBe("revolucion");
+    expect(festivoDeFabricaEn("2026-11-17")).toBeNull();
+    // La jornada electoral sembrada: primer domingo de junio de 2027.
+    expect(diaSemana(JORNADA_ELECTORAL_SEMBRADA.fecha)).toBe(0);
+    expect(JORNADA_ELECTORAL_SEMBRADA.fecha <= "2027-06-07").toBe(true);
   });
 });
 

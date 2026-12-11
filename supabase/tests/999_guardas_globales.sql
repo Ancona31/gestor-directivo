@@ -1164,7 +1164,21 @@ begin
     ('app.dueno_del_tramo(uuid, date, public.turno_quirurgico)', '{authenticated}'),
     ('app.configuracion_quirofano()', '{authenticated}'),
     ('app.uso_servicio_hospital(uuid)', '{authenticated}'),
-    ('app.cirugias_futuras_en_sala(uuid)', '{authenticated}');
+    ('app.cirugias_futuras_en_sala(uuid)', '{authenticated}'),
+    -- 0870 · Quirófano, festivos y días hábiles: de fábrica (puras), de la unidad (internas),
+    -- lecturas y escrituras de la sesión, siembra de la jornada electoral.
+    ('app.domingo_de_pascua(integer)', '{}'),
+    ('app.n_esimo_lunes(integer, integer, integer)', '{}'),
+    ('app.festivos_de_fabrica(integer)', '{}'),
+    ('app.festivo_fijo()', '{}'),  -- disparador
+    ('app.festivos_de_unidad(uuid, date, date)', '{}'),
+    ('app.dias_habiles_entre_unidad(uuid, date, date)', '{}'),
+    ('app.festivos_rango_valido(date, date)', '{}'),
+    ('app.festivos_de(date, date)', '{authenticated}'),
+    ('app.dias_habiles_entre(date, date)', '{authenticated}'),
+    ('app.fn_guardar_festivo(date, text, text, integer)', '{authenticated}'),
+    ('app.fn_anular_festivo(uuid, integer)', '{authenticated}'),
+    ('app.sembrar_festivos(uuid)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -1640,6 +1654,41 @@ begin
      and not exists (select from escritura_permitida e where e.tabla = c.relname);
   assert culpables is null, 'Políticas de escritura en tablas sin escritura directa: ' || culpables;
 end $$;
+
+-- 22. Quirófano en vivo (0851): toda tabla de public con el disparador `quirofano` (avisa por el
+--     tema `quirofano:<unidad>`) entra en la huella app.quirofano_version, que es lo que mira el
+--     sondeo de respaldo cuando el aviso se pierde. Cada paquete que agrega una tabla así vuelve a
+--     crear la huella sumándola (y conservando lo anterior); si no, sus cambios solo llegan en vivo.
+--     La tabla debe leerse en la huella filtrada por la unidad (`x.unidad_id = v_unidad`).
+--     Se prueba abajo que detecta una tabla nueva que la olvida.
+create or replace function pg_temp.guarda_huella_quirofano() returns text
+language sql stable as $$
+  select string_agg(c.relname::text, ', ' order by c.relname)
+    from pg_trigger g join pg_class c on c.oid = g.tgrelid
+   where g.tgname = 'quirofano' and not g.tgisinternal
+     and c.relnamespace = 'public'::regnamespace
+     and pg_get_functiondef('app.quirofano_version(date, date)'::regprocedure)
+         !~ ('from public\.' || c.relname || ' x\s+where (x\.servicio_id = v_servicio and )?x\.unidad_id = v_unidad')
+$$;
+do $$
+begin
+  assert (select count(*) from pg_trigger g where g.tgname = 'quirofano' and not g.tgisinternal) > 0,
+    'No hay tablas con el disparador quirofano: la guarda no está mirando nada';
+  assert pg_temp.guarda_huella_quirofano() is null,
+    'Tablas con el disparador quirofano fuera de la huella app.quirofano_version: '
+    || pg_temp.guarda_huella_quirofano();
+end $$;
+savepoint guarda_huella;
+create table public.zz_sin_huella (id uuid primary key, unidad_id uuid);
+create trigger quirofano after insert or update on public.zz_sin_huella
+  for each row execute function app.quirofano_avisar();
+do $$
+begin
+  assert pg_temp.guarda_huella_quirofano() = 'zz_sin_huella',
+    'La guarda 22 no detectó una tabla con el disparador quirofano fuera de la huella: '
+    || coalesce(pg_temp.guarda_huella_quirofano(), '(nada)');
+end $$;
+rollback to savepoint guarda_huella;
 
 -- 20. Las guardas 17–19 detectan infractores: se siembran tablas, únicos y políticas que las
 --     violan (y otros que las cumplen) y se deshace todo.

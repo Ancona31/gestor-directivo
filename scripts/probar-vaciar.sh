@@ -55,6 +55,8 @@ CONSERVADAS+=" public.proveedores_miembros"
 # 0860 · Quirófano: el hospital (salas, turnos, servicios y reparto).
 CONSERVADAS+=" public.servicios_hospital public.quirofano_unidad public.quirofano_turnos public.salas"
 CONSERVADAS+=" public.sala_servicios_permitidos public.sala_semana_tipo public.sala_excepciones"
+# 0870 · Quirófano: festivos de la unidad.
+CONSERVADAS+=" public.festivos"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done

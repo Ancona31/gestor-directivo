@@ -9,6 +9,7 @@ import {
   destinosDe,
   nombreVista,
   padreDeRuta,
+  quirofanoEnMas,
   RUTA_MAS,
   RUTA_QUIROFANO,
   vistaDeRuta,
@@ -105,6 +106,33 @@ describe("navegación por bloques", () => {
     const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
     expect(qx.destinos.map((d) => d.etiqueta)).toEqual(["Mi servicio"]);
     expect(qx.pestanas.map((d) => d.etiqueta)).toEqual(["Quirófano", "Más"]);
+  });
+});
+
+describe("«Quirófano» en «Más» (decisión del jefe, 11 dic)", () => {
+  it("médicos de base y residentes lo ven; el jefe no, porque ya lo tiene en su selector", () => {
+    const personas = [
+      { tipo: "medico_base", esJefe: false },
+      { tipo: "residente", esJefe: false },
+      { tipo: null, esJefe: false },
+    ] as const;
+    for (const p of personas)
+      expect(quirofanoEnMas(p)).toMatchObject({
+        href: RUTA_QUIROFANO,
+        etiqueta: "Quirófano",
+        icono: "bisturi",
+      });
+    // El mismo icono que el bloque en el selector del jefe.
+    expect(quirofanoEnMas({ esJefe: false })?.icono).toBe(
+      BLOQUES.find((b) => b.clave === "quirofano")!.icono,
+    );
+    const jefe = { tipo: "jefe", esJefe: true } as const;
+    expect(quirofanoEnMas(jefe)).toBeNull();
+    // No cambia los destinos de Piso de nadie ni las pestañas del teléfono.
+    for (const tipo of ["jefe", "medico_base", "residente"] as const)
+      expect(destinosDe(BLOQUES[0].destinos, tipo).map((d) => d.href)).not.toContain(
+        RUTA_QUIROFANO,
+      );
   });
 });
 

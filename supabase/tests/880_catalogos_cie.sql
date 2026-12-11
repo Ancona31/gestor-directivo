@@ -5,7 +5,8 @@
 -- 3. Idempotencia: volver a correr las migraciones de datos no agrega ni cambia ninguna fila.
 -- 4. Buscador de Piso (app.buscar_diagnosticos): el primer resultado de cada búsqueda de
 --    ortopedia de hoy (cada sinónimo y cada descripción de 0008 y las del plan) es el mismo que
---    con el catálogo de 126; las causas externas no se cuelan arriba; tope de 50 ms por búsqueda.
+--    con el catálogo de 126; las causas externas no se cuelan arriba; tope de 100 ms por búsqueda
+--    (el mínimo de siete corridas; el porqué del tope, en pg_temp.tope_ms).
 -- 5. app.buscar_cie9: palabras en cualquier orden y sin acentos, código tecleado, primero los del
 --    servicio de la sesión; la unidad vecina no ve el catálogo del servicio; kiosko y anon nada.
 -- 6. Nadie escribe los catálogos desde la app; la llave de cirugías a cat_cie9 si existe la columna.
@@ -36,27 +37,37 @@ create or replace function pg_temp.huella_cie9() returns text language sql as $$
          descripcion_oficial, valido, tipo, sexo, sinonimos), ',' order by codigo))
     from public.cat_cie9
 $$;
--- Milisegundos de la búsqueda más rápida de tres (lo que tarda sin el ruido de la máquina).
-create or replace function pg_temp.ms_dx(texto text) returns numeric language plpgsql as $$
+-- Tiempo de una búsqueda: el MÍNIMO de siete corridas separadas por 10 ms de pausa. El mínimo es lo
+-- que cuesta la búsqueda misma: la carga de la máquina solo puede sumar, nunca restar; y la pausa
+-- reparte las muestras en varios turnos del planificador, para que alguna caiga en un núcleo libre
+-- aunque haya otros procesos (antes: la mejor de tres seguidas, que bajo carga caían todas en la
+-- misma ráfaga: «colles» midió 74.9 y 57.8 ms con vitest y la e2e al lado, y 25 ms sola).
+create or replace function pg_temp.ms_minimo(consulta text) returns numeric language plpgsql as $$
 declare t0 timestamptz; mejor numeric := 1e9;
 begin
-  for i in 1..3 loop
+  for i in 1..7 loop
+    if i > 1 then perform pg_sleep(0.01); end if;
     t0 := clock_timestamp();
-    perform * from app.buscar_diagnosticos(texto, 8);
+    execute consulta;
     mejor := least(mejor, extract(epoch from clock_timestamp() - t0) * 1000);
   end loop;
   return mejor;
 end $$;
-create or replace function pg_temp.ms_cie9(texto text) returns numeric language plpgsql as $$
-declare t0 timestamptz; mejor numeric := 1e9;
-begin
-  for i in 1..3 loop
-    t0 := clock_timestamp();
-    perform * from app.buscar_cie9(texto, 8);
-    mejor := least(mejor, extract(epoch from clock_timestamp() - t0) * 1000);
-  end loop;
-  return mejor;
-end $$;
+create or replace function pg_temp.ms_dx(texto text) returns numeric language sql as $$
+  select pg_temp.ms_minimo(format('select count(*) from app.buscar_diagnosticos(%L, 8)', texto))
+$$;
+create or replace function pg_temp.ms_cie9(texto text) returns numeric language sql as $$
+  select pg_temp.ms_minimo(format('select count(*) from app.buscar_cie9(%L, 8)', texto))
+$$;
+-- Tope por búsqueda: 100 ms. Qué protege: que el buscador siga usando sus índices y se sienta
+-- instantáneo. Por qué 100: (1) la pantalla espera 220 ms tras la última tecla; 100 ms es menos de
+-- la mitad de esa espera, así que el resultado sigue sin notarse; (2) en reposo lo más lento
+-- («colles») tarda ~25 ms: el margen es ×4, lo que una máquina compartida de 4 núcleos muy cargada
+-- llegó a inflar el mínimo de tres (×3, 74.9 ms); (3) las regresiones que importan quedan muy
+-- arriba aun en reposo: sin el índice de trigramas «colles» tarda ~240 ms y sin el de texto
+-- completo ~185 ms (medido en Postgres 16 local, I2, 11-dic-2026). La carga solo sube los tiempos,
+-- así que una regresión nunca pasa por estar la máquina ocupada.
+create or replace function pg_temp.tope_ms() returns numeric language sql immutable as $$ select 100::numeric $$;
 create or replace function pg_temp.primero_dx(texto text) returns text language sql as $$
   select b.cie10 from app.buscar_diagnosticos(texto, 8) b limit 1
 $$;
@@ -623,7 +634,7 @@ begin
         format('«%s» → %s, se esperaba %s', r.texto, pg_temp.primero_dx(r.texto), r.primero);
     end if;
     ms := pg_temp.ms_dx(r.texto);
-    assert ms < 50, format('«%s» tardó %s ms (tope 50)', r.texto, round(ms, 1));
+    assert ms < pg_temp.tope_ms(), format('«%s» tardó %s ms (tope %s)', r.texto, round(ms, 1), pg_temp.tope_ms());
   end loop;
   -- «diabetes»: ya sale (con 126 no salía nada) y lo primero es una diabetes válida.
   assert (select descripcion from app.buscar_diagnosticos('diabetes', 8) limit 1) ilike 'diabetes%';
@@ -697,7 +708,7 @@ begin
   -- Los del servicio sin código CIE-9 no salen (aquí se elige un código).
   assert not exists (select from app.buscar_cie9('clavo gamma', 8) b where b.del_servicio);
   ms := pg_temp.ms_cie9('reduccion abierta femur');
-  assert ms < 50, format('buscar_cie9 tardó %s ms', round(ms, 1));
+  assert ms < pg_temp.tope_ms(), format('buscar_cie9 tardó %s ms (tope %s)', round(ms, 1), pg_temp.tope_ms());
 end $$;
 
 -- Unidad B: solo el catálogo global; nada del servicio de A, ni con su texto ni con su código.
