@@ -372,3 +372,87 @@ hizo: va en la pantalla de proveedores (carpeta de la etapa 4) o en el «Aplicar
 ya la puede leer la jefatura. El conteo de pedidos es de Quirófano. Rendimiento: cada escritura de
 contrato calcula el reparto del servicio dos veces (una evaluación por fecha de corte); con decenas de
 contratos por año es inmediato, a revisar si se acumulan muchos años.
+
+## 9. Etapa 4: hecha (11-dic) — subir el Excel del contrato y cotejarlo
+
+Migraciones 1040 (tablas), 1041 (cotejo) y 1042 (aplicar, deshacer y lecturas); prueba
+`supabase/tests/1040_material_excel.sql` (dos unidades). Pantalla: «Subir su Excel» activo en cada
+contrato de la ficha y en el alta («¿Qué trae este contrato?» guarda proveedor y contrato y sigue
+con la carga); embudo Archivo → Columnas → Cotejo → Listo; «Discrepancias resueltas» en el
+contrato. Lógica pura: `src/lib/material/excel.ts` (lector), `cotejo.ts` (filas, cajas,
+decisiones, resaltado con la misma regla de la base) y `sheetjs.ts` (libro de SheetJS → tablas).
+
+**El archivo no sale del navegador.** SheetJS CE 0.20.3 se carga solo al elegir archivo, desde
+`cdn.sheetjs.com` con versión fija y huella de integridad (sha384, `crossorigin`); el proyecto no
+tiene política de seguridad de contenido, así que no hubo que tocar ninguna. A la base viajan solo
+los renglones que la jefatura confirma con «Así está bien» (hasta 1000 renglones y ~900 KB: el
+límite de 1 MB de las acciones). Lector tolerante: escoge la hoja (las ocultas al final), detecta
+la fila de encabezados (también de dos filas: «CLAVE» sobre «GRUPO · GENÉRICO · ESPECÍFICO»),
+llena las celdas combinadas, arma la clave de tres columnas o de una reponiendo ceros, distingue
+precio unitario de monto y de monto con IVA, salta títulos dentro de la tabla y se detiene en los
+totales. Si no reconoce clave o descripción, la jefatura señala hoja, fila y columnas.
+
+**Cotejo (en la base, determinista).** Fichas del texto (`app.fichas_material`): sin acentos,
+plural a singular, «3,5» → «3.5», sin palabras vacías. Tipos: `otra` (parecido < 0.75 o una medida
+con punto que el catálogo no trae, o sin descripción), `noesta` (aviso «parece error de un
+dígito» si una clave del catálogo difiere en uno o en dos vecinos cambiados), `precio` (más de 3
+veces o menos de un tercio del contrato anterior más reciente del servicio), `grupo` y `clave`
+(ya los trae otro proveedor en esas fechas: «Pasarlo a este proveedor» / «Dejarlo donde está», con
+la misma exclusividad de la etapa 2) y `repetida`. Sugerencia: la clave cuya descripción se parece
+más (≥ 0.6), primero la de un dígito.
+
+**Aplicar** vuelve a cotejar en la base, exige todo decidido (22023, hint `faltan_decisiones`) y
+es todo o nada: grupos y claves por `app.poner_grupos_contrato_material` (etapa 2), precio y lo
+opcional por clave, rastro de cada renglón y de cada decisión. Clave de idempotencia única por
+servicio: el doble envío devuelve la misma carga (`repetido`). **Deshacer** deja este contrato y
+los de otros proveedores que se cortaron como estaban (lo que nació se apaga, nada se borra);
+si algo de lo tocado cambió después, 40001 y no hace nada.
+
+**Diferencias con la especificación y la maqueta (conservadoras, por confirmar con Ángel).**
+
+- Sin borrador en la base: el cotejo no escribe nada y las decisiones viven en la pantalla hasta
+  «Aplicar» (la especificación no pide borrador). Cerrar la pantalla las pierde.
+- «La clave no está en el catálogo» no ofrece «Excepción» (la maqueta sí): una clave fuera del
+  catálogo no puede entrar al contrato («no existe la pieza sin clave»). Queda «Es otra clave» o
+  «Dejar fuera».
+- Tipo nuevo «Clave repetida con otro precio» (una clave lleva un precio por contrato): solo
+  «Dejar fuera»; se queda el primer renglón. Con el mismo precio se junta sola.
+- Umbral de «la descripción es de otra pieza»: 0.75 más la regla de medidas (la maqueta usaba
+  0.5; con 0.5 la placa tercio de tubo pasaba por DCP 3.5).
+- «Quién y cuándo» de cada decisión es quien aplica y el momento de aplicar.
+- «De otra especialidad» no se distingue de «versión anterior» (el catálogo cargado es solo de
+  ortopedia): el aviso dice las dos.
+- No se leen los montos por hospital de la otra hoja (se anotan a mano en el contrato); de los
+  renglones solo se toma «cantidad máxima» si el encabezado lo dice; región anatómica, en el
+  renglón guardado (los grupos no tienen región).
+- «Pedidos abiertos que cambian de proveedor» del «Listo»: etapa 5. «Listo» muestra los sistemas
+  que usan esas claves y cuántas piezas suyas quedan sin contrato.
+- El acomodo recordado es el de la última carga aplicada de la empresa (letras de columna).
+- `SubirExcel` acepta `acciones` opcionales (un doble para el recorrido); por omisión, las reales.
+
+**Contrato** (todo `security definer`, solo jefe o suplente vigente; 42501 si no o si el id es de
+otro servicio):
+
+- Tablas: `importaciones_contrato` (contrato, empresa, `idempotencia` única con el servicio,
+  archivo, hoja, fila de encabezados, `acomodo` jsonb, conteos, `estado` aplicada|deshecha,
+  `antes`/`despues` para deshacer), `importacion_renglones` (fila, clave como venía y canónica,
+  descripción, grupo, región, precio, opcionales, `cotejo`, `resultado`, `clave_aplicada`,
+  `contrato_clave_id`), `contrato_discrepancias` (tipo, fila, clave, grupo, descripción del
+  contrato y del catálogo, precio y referencia, `decision`, `clave_corregida`, `nota`,
+  `decidido_por`, `decidido_en`). RLS forzado solo para la jefatura, auditadas, sin delete.
+- `app.cotejo_excel_material(p_contrato uuid, p_renglones jsonb, p_decisiones jsonb default '{}')`
+  → `id, tipo, fila, grupo, region, clave_excel, clave, descripcion, precio, catalogo, parecido,
+  sugerencia, referencia, dueno, filas, decision, clave_final, pendiente, fuera` (no escribe).
+- `app.fn_aplicar_excel_material(p_contrato, p_version, p_idempotencia uuid, p_archivo jsonb,
+  p_renglones jsonb, p_decisiones jsonb)` → `importacion_id, contrato_version, repetido`.
+- `app.fn_deshacer_excel_material(p_importacion uuid, p_version integer)` → versión del contrato.
+- `app.carga_excel_material(p_id)` → resumen y `sistemas jsonb` [{id, nombre, origen,
+  sin_contrato}]; `app.cargas_excel_material(p_empresa)` → cargas con `decisiones jsonb`;
+  `app.acomodo_excel_material(p_empresa)` → jsonb.
+- Internas: `app.ficha_material`, `app.fichas_material`, `app.parecido_material`,
+  `app.medidas_faltantes_material`, `app.un_digito_material`, `app.cotejar_excel_material`,
+  `app.elementos_cotejo_excel`.
+
+Sin verificar aquí: sesión real de jefe (no hay Supabase Auth local; se recorrió con una página
+temporal que llamaba las mismas funciones en una base local), `tipos:bd:verificar` (CI), un `.xls`
+viejo y un Excel real de contrato (solo se probó con uno ficticio generado con la forma descrita).
