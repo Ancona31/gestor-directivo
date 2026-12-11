@@ -54,6 +54,7 @@ import {
 } from "./ColaPorProgramar";
 import { DetalleCirugia, DetallePaciente, tituloCirugia, tituloPaciente } from "./Detalles";
 import { HojaProgramar } from "./HojaProgramar";
+import { RetirarSolicitud } from "./RetirarSolicitud";
 import { TableroDia, TableroMes, TableroSemana, type PropsVistaTablero } from "./Tableros";
 import { ContenidoCopia } from "./TarjetaCirugia";
 import "./quirofano.css";
@@ -71,6 +72,8 @@ export interface AccionesTablero {
   desprogramar?: (id: string) => Promise<ResultadoAccion>;
   /** El jefe o su suplente marca el material como confirmado. */
   confirmarMaterial?: (id: string) => Promise<ResultadoAccion>;
+  /** Retirar de la cola una solicitud de consulta externa sin fecha, con motivo (QX, 0891). */
+  retirar?: (id: string, motivo: string) => Promise<ResultadoAccion>;
 }
 
 export interface PropsTableroServicio {
@@ -146,6 +149,8 @@ export function TableroServicio({
   /** Festivo: no bloquea; se pregunta antes de programar o mover ahí (quirofano-dia.md §6). */
   const [confirmarFestivo, setConfirmarFestivo] = useState<{ seguir: () => void } | null>(null);
   const [desprogramando, setDesprogramando] = useState<CirugiaTablero | null>(null);
+  /** Paciente de consulta externa cuyo retiro se está confirmando en su detalle (QX). */
+  const [retirando, setRetirando] = useState<string | null>(null);
   const siEsFestivo = (fechaDestino: string, seguir: () => void) => {
     if (ctx.festivos[fechaDestino]) setConfirmarFestivo({ seguir });
     else seguir();
@@ -429,6 +434,43 @@ export function TableroServicio({
           salas={salas}
           lugares={lugaresDe(detPaciente)}
           alElegirLugar={(l) => abrirHoja(detPaciente.id, l)}
+          acciones={
+            // Retirar de la cola (QX): la jefatura, una de consulta externa sin fecha.
+            acciones.retirar &&
+            ctx.puedeProgramar &&
+            detPaciente.origen === "externa" &&
+            !detPaciente.suspension ? (
+              retirando === detPaciente.id ? (
+                <div className="mt-2">
+                  <RetirarSolicitud
+                    paciente={detPaciente.paciente}
+                    quien="jefatura"
+                    alCancelar={() => setRetirando(null)}
+                    alRetirar={async (motivo) => {
+                      const p = detPaciente;
+                      const r = await acciones.retirar!(p.id, motivo);
+                      if (!r.ok) return r.mensaje;
+                      setRetirando(null);
+                      setDetalle(null);
+                      avisar({ titulo: `${p.paciente} · retirada`, tono: "verde", icono: "exito" });
+                      return null;
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="mt-3 flex justify-end px-2">
+                  <Boton
+                    variante="peligro-tintado"
+                    tamano="compacto"
+                    onClick={() => setRetirando(detPaciente.id)}
+                    data-retirar-solicitud=""
+                  >
+                    Retirar de la cola
+                  </Boton>
+                </div>
+              )
+            ) : null
+          }
         />
       ),
     };
@@ -545,7 +587,10 @@ export function TableroServicio({
         ancla={detalle?.ancla ?? null}
         titulo={det?.titulo ?? ""}
         subtitulo={det?.subtitulo}
-        alCerrar={() => setDetalle(null)}
+        alCerrar={() => {
+          setDetalle(null);
+          setRetirando(null);
+        }}
         telefono={telefono}
       >
         {det?.cuerpo}

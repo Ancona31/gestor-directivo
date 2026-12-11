@@ -17,6 +17,7 @@ import {
   RUTA_VIGENCIAS_EXTERNA,
   RUTA_MAS,
   RUTA_QUIROFANO,
+  seccionesDelPersonal,
   vistaDeRuta,
 } from "./bloques";
 
@@ -268,5 +269,47 @@ describe("consulta externa (Q2B) dentro del bloque Quirófano", () => {
       });
     expect(padreDeRuta(RUTA_QUIROFANO)).toBeNull();
     expect(padreDeRuta(RUTA_QUIROFANO_CONFIGURACION)).toBeNull();
+  });
+});
+
+describe("«Quirófano» en la barra lateral del personal (decisión del jefe, 11 dic)", () => {
+  const hrefs = (tipo: Parameters<typeof seccionesDelPersonal>[0], clave: string) =>
+    seccionesDelPersonal(tipo)
+      .find((s) => s.bloque.clave === clave)
+      ?.destinos.map((d) => d.href) ?? null;
+
+  it("médico de base: Piso y Quirófano con Mi servicio, Solicitar, Mis solicitudes y Vigencias", () => {
+    expect(seccionesDelPersonal("medico_base").map((s) => s.bloque.etiqueta)).toEqual([
+      "Piso",
+      "Quirófano",
+    ]);
+    expect(hrefs("medico_base", "quirofano")).toEqual([
+      RUTA_QUIROFANO,
+      RUTA_SOLICITAR_EXTERNA,
+      RUTA_MIS_SOLICITUDES,
+      RUTA_VIGENCIAS_EXTERNA,
+    ]);
+  });
+
+  it("residente y computadora del piso: en Quirófano solo Mi servicio", () => {
+    for (const tipo of ["residente", null] as const) {
+      expect(seccionesDelPersonal(tipo).map((s) => s.bloque.clave)).toEqual(["piso", "quirofano"]);
+      expect(hrefs(tipo, "quirofano")).toEqual([RUTA_QUIROFANO]);
+    }
+  });
+
+  it("nadie que no sea jefe ve Configuración, ni otros bloques; Piso no cambia", () => {
+    for (const tipo of ["medico_base", "residente", null] as const) {
+      const todas = seccionesDelPersonal(tipo).flatMap((s) => s.destinos.map((d) => d.href));
+      expect(todas).not.toContain(RUTA_QUIROFANO_CONFIGURACION);
+      expect(todas.some((h) => h.startsWith("/jefatura") || h.startsWith("/colegiada"))).toBe(
+        false,
+      );
+      expect(hrefs(tipo, "piso")).toEqual(destinosDe(BLOQUES[0].destinos, tipo).map((d) => d.href));
+    }
+    // Solo los bloques que existen (los de «pronto» no se ofrecen al personal).
+    expect(seccionesDelPersonal("medico_base").map((s) => s.bloque.clave)).toEqual(
+      BLOQUES.map((b) => b.clave),
+    );
   });
 });

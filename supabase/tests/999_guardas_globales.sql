@@ -1234,6 +1234,8 @@ begin
     ('app.vigencias_externa()', '{authenticated}'),
     ('app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer)', '{authenticated}'),
     ('app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
+    -- Retirar la solicitud (QX, 0891): quien la mandó (sin fecha) o la jefatura.
+    ('app.fn_retirar_externa(uuid, text, integer)', '{authenticated}'),
     ('app.fn_reservar_archivo_externa(uuid, text, text, bigint)', '{authenticated}'),
     ('app.archivos_de_solicitud_externa(uuid)', '{authenticated}'),
     ('app.cola_externa()', '{authenticated}'),

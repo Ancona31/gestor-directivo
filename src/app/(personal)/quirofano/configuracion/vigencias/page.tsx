@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Aviso, Pantalla } from "@/componentes/ui";
 import { leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
-import { RUTA_QUIROFANO, RUTA_VIGENCIAS_EXTERNA } from "@/lib/navegacion/bloques";
+import {
+  puedeSolicitarExterna,
+  RUTA_QUIROFANO,
+  RUTA_VIGENCIAS_EXTERNA,
+} from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../../_piso/datos";
 import { MarcoPiso } from "../../../_piso/MarcoPiso";
 import { Vigencias } from "../../_externa/Vigencias";
@@ -16,7 +21,8 @@ export const metadata: Metadata = { title: "Vigencias · Quirófano" };
  * protocolo de consulta externa y el semáforo de espera. Son del SERVICIO, así que no pasa por la
  * puerta del anfitrión: el jefe o su suplente de cualquier servicio las cambia aquí, con las demás
  * pestañas de Configuración; el médico de base las ve en solo lectura en esta misma ruta (sin
- * pestañas: no entra a lo demás). Quien puede cambiarlas lo decide la base (`puede_editar`).
+ * pestañas: no entra a lo demás). Quien puede cambiarlas lo decide la base (`puede_editar`). El
+ * residente y la computadora del piso no las tienen en su barra y, por la URL, vuelven a «Mi servicio».
  */
 export default function Pagina() {
   return (
@@ -28,6 +34,7 @@ export default function Pagina() {
 
 async function Contenido() {
   const [{ cliente }, quien] = await Promise.all([capturaDeLaPeticion(), leerQuien()]);
+  if (!quien.esJefe && !puedeSolicitarExterna(quien.tipo)) redirect(RUTA_QUIROFANO);
   const v = await leerVigenciasExterna(cliente).catch(() => null);
   const cuerpo = v ? (
     <Vigencias

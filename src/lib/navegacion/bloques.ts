@@ -243,6 +243,23 @@ export function quirofanoEnMas(persona: { esJefe: boolean }): DestinoNavegacion 
   return persona.esJefe ? null : { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" };
 }
 
+/**
+ * Barra lateral de quien no es jefe (decisión del jefe, 11 dic: «que tengan su propio botón en la
+ * barra lateral así como el jefe, pero solo verán lo que tienen autorizado»). Mismo patrón que el
+ * Inicio del jefe: una sección por bloque con sus destinos, ya filtrados por rol (`destinosDe` sin
+ * jefatura): el médico de base ve en Quirófano Mi servicio, Solicitar cirugía, Mis solicitudes y
+ * Vigencias; el residente y la computadora del piso, solo Mi servicio. Así entran a Quirófano y
+ * regresan a Piso desde la barra. Nunca Configuración ni la colegiada; ningún otro bloque. En el
+ * teléfono no cambia nada (pestañas de Piso; «Más» → Quirófano).
+ */
+export function seccionesDelPersonal(
+  tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+): { bloque: Bloque; destinos: DestinoNavegacion[] }[] {
+  return BLOQUES.map((bloque) => ({ bloque, destinos: destinosDe(bloque.destinos, tipo) })).filter(
+    (s) => s.destinos.length > 0,
+  );
+}
+
 /** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */
 export interface BloquePronto {
   clave: "administrativo" | "indicadores";

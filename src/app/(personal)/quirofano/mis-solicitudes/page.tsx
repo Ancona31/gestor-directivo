@@ -1,16 +1,26 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Aviso, Icono, Pantalla, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { leerMisSolicitudes, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
-import { RUTA_MIS_SOLICITUDES, RUTA_SOLICITAR_EXTERNA } from "@/lib/navegacion/bloques";
+import {
+  puedeSolicitarExterna,
+  RUTA_MIS_SOLICITUDES,
+  RUTA_QUIROFANO,
+  RUTA_SOLICITAR_EXTERNA,
+} from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
 import { MisSolicitudes } from "../_externa/MisSolicitudes";
 
 export const metadata: Metadata = { title: "Mis solicitudes" };
 
-/** «Mis solicitudes» (Q2B): el médico ve los pacientes que mandó a programar y su estado. */
+/**
+ * «Mis solicitudes» (Q2B): el médico ve los pacientes que mandó a programar y su estado, y retira
+ * la que aún no tiene fecha (QX). Quien no manda (residentes, la computadora del piso) vuelve a «Mi
+ * servicio» aunque llegue por la URL.
+ */
 export default function PaginaMisSolicitudes() {
   return (
     <Suspense
@@ -27,36 +37,28 @@ export default function PaginaMisSolicitudes() {
 
 async function Contenido() {
   const [{ cliente }, quien] = await Promise.all([capturaDeLaPeticion(), leerQuien()]);
-  const residente = quien.tipo === "residente";
-  const [lista, vigencias] = residente
-    ? [null, null]
-    : await Promise.all([
-        leerMisSolicitudes(cliente).catch(() => null),
-        leerVigenciasExterna(cliente).catch(() => null),
-      ]);
+  if (!puedeSolicitarExterna(quien.tipo)) redirect(RUTA_QUIROFANO);
+  const [lista, vigencias] = await Promise.all([
+    leerMisSolicitudes(cliente).catch(() => null),
+    leerVigenciasExterna(cliente).catch(() => null),
+  ]);
   return (
     <MarcoPiso activo={RUTA_MIS_SOLICITUDES} quien={quien}>
       <Pantalla
         titulo="Mis solicitudes"
         subtitulo="Los pacientes que mandaste a programar"
         acciones={
-          residente ? undefined : (
-            <EnlaceTransicion
-              href={RUTA_SOLICITAR_EXTERNA}
-              transicion="avanzar"
-              className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}
-            >
-              <Icono nombre="mas" tamano={17} />
-              Nueva solicitud
-            </EnlaceTransicion>
-          )
+          <EnlaceTransicion
+            href={RUTA_SOLICITAR_EXTERNA}
+            transicion="avanzar"
+            className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}
+          >
+            <Icono nombre="mas" tamano={17} />
+            Nueva solicitud
+          </EnlaceTransicion>
         }
       >
-        {residente ? (
-          <Aviso tono="info" titulo="Los residentes no mandan solicitudes">
-            Ves el tablero y la hoja del día.
-          </Aviso>
-        ) : lista && vigencias ? (
+        {lista && vigencias ? (
           <MisSolicitudes
             solicitudes={lista}
             hoy={vigencias.hoy}
