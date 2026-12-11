@@ -362,12 +362,14 @@ en_base=$(q -c "select count(*) from public.sesiones_dispositivo where personal_
   || { falla "recordados $recordados, solo esta vez $esta_vez, en la base $en_base"; cat "$TMP"/l_*.out | head -5; }
 
 echo "m) dos canjes simultáneos del mismo código"
-q -c "insert into privado.codigos_hospital (unidad_id, codigo) values ('$UNIDAD', 'conc-$CORRIDA')" >/dev/null
+# Desde 0822 la unidad nace con su dirección al azar: se usa esa.
+HOSPITAL="$(q -c "select codigo from privado.codigos_hospital where unidad_id = '$UNIDAD' and revocado_en is null")"
+[[ "$HOSPITAL" =~ ^[2-9a-z]{4}-[2-9a-z]{4}-[2-9a-z]{4}$ ]] || falla "la unidad nueva no tiene dirección: '$HOSPITAL'"
 q -c "insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, vence_en)
       values ('$UNIDAD', '$SERVICIO', '$R3', 'pin', sha256(convert_to('conc-m-$CORRIDA', 'UTF8')), '$P1',
               now() + interval '10 minutes')" >/dev/null
 for n in 1 2; do
-  q -c "select boleto from app.canjear_codigo('conc-$CORRIDA', '$R3', sha256(convert_to('conc-m-$CORRIDA', 'UTF8')),
+  q -c "select boleto from app.canjear_codigo('$HOSPITAL', '$R3', sha256(convert_to('conc-m-$CORRIDA', 'UTF8')),
           sha256(convert_to('conc-m-equipo-$n', 'UTF8')), 'concurrencia', null)" > "$TMP/m_boleto_$n"
 done
 abrir_barrera_en 0.8; sleep 0.3
@@ -398,7 +400,7 @@ echo "n) 8 entradas simultáneas con nombre + PIN equivocado"
 MALO="$(par "$R4" 000000)"
 abrir_barrera_en 0.8; sleep 0.3
 for i in $(seq 8); do
-  { esperar_barrera; echo "select resultado from app.entrar_con_pin('conc-$CORRIDA', '$R4', '$MALO',
+  { esperar_barrera; echo "select resultado from app.entrar_con_pin('$HOSPITAL', '$R4', '$MALO',
       sha256(convert_to('conc-n-$i', 'UTF8')), 'concurrencia', null);"; } | q_tolerante > "$TMP/n_$i.out" &
 done
 wait
@@ -416,7 +418,7 @@ echo "o) 5 entradas simultáneas con el PIN bueno durante una rotación"
 BUENO="$(par "$R5" 135792)"
 abrir_barrera_en 0.8; sleep 0.3
 for i in $(seq 5); do
-  { esperar_barrera; echo "select resultado || ':' || (boleto is not null) from app.entrar_con_pin('conc-$CORRIDA', '$R5',
+  { esperar_barrera; echo "select resultado || ':' || (boleto is not null) from app.entrar_con_pin('$HOSPITAL', '$R5',
       '$BUENO', sha256(convert_to('conc-o-$i', 'UTF8')), 'concurrencia', null);"; } | q_tolerante > "$TMP/o_$i.out" &
 done
 wait
@@ -425,7 +427,7 @@ rehecho=$(q -c "select pimienta_version = 202 and hash = crypt('$(ph nueva "$R5"
                   from privado.pines where personal_id = '$R5'")
 [[ "$entraron" == 5 ]] && bien "las 5 entran" || { falla "entraron $entraron"; cat "$TMP"/o_*.out | head -5; }
 [[ "$rehecho" == t ]] && bien "el PIN quedó guardado con la pimienta vigente" || falla "PIN tras la rotación: $rehecho"
-despues=$(q -c "select resultado from app.entrar_con_pin('conc-$CORRIDA', '$R5', '$(ph nueva "$R5" 135792):202',
+despues=$(q -c "select resultado from app.entrar_con_pin('$HOSPITAL', '$R5', '$(ph nueva "$R5" 135792):202',
                   sha256(convert_to('conc-o-9', 'UTF8')), 'concurrencia', null)")
 [[ "$despues" == ok ]] && bien "luego basta la vigente" || falla "con la vigente: $despues"
 
@@ -437,7 +439,7 @@ abrir_barrera_en 0.8; sleep 0.3
 for i in 30 31 32 33; do
   { esperar_barrera; cat <<SQL
 select (app.canjear_boleto(b.boleto, '${D[$i]}', true, sha256(convert_to('conc-p-equipo-$i', 'UTF8')))).origen
-  from app.canjear_codigo('conc-$CORRIDA', '$R6', sha256(convert_to('conc-p-$CORRIDA', 'UTF8')),
+  from app.canjear_codigo('$HOSPITAL', '$R6', sha256(convert_to('conc-p-$CORRIDA', 'UTF8')),
                           sha256(convert_to('conc-p-equipo-$i', 'UTF8')), 'concurrencia', null) b
  where b.boleto is not null;
 SQL
@@ -479,7 +481,7 @@ q -c "insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, t
               now() + interval '7 days')" >/dev/null
 abrir_barrera_en 0.8; sleep 0.3
 for i in $(seq 5); do
-  { esperar_barrera; echo "select resultado from app.revisar_codigo('conc-$CORRIDA', '$R1',
+  { esperar_barrera; echo "select resultado from app.revisar_codigo('$HOSPITAL', '$R1',
       sha256(convert_to('conc-r-malo-$i', 'UTF8')), sha256(convert_to('conc-r-equipo-$i', 'UTF8')));"; } \
     | q_tolerante > "$TMP/r_$i.out" &
 done
@@ -491,12 +493,12 @@ eventos=$(q -c "select count(*) from public.eventos_acceso where servicio_id = '
 avisos=$(q -c "select count(*) from public.notificaciones where servicio_id = '$SERVICIO' and tipo = 'codigo_anulado'
                  and recurso_id = '$R1' and destinatario_id is null")
 estado=$(q -c "select anulado_motivo from privado.codigos_acceso where personal_id = '$R1'")
-cuenta=$(q -c "select fallos from privado.codigo_fallos where personal_id = '$R1'")
+cuenta=$(q -c "select fallos from privado.codigos_acceso where personal_id = '$R1'")
 [[ "$incorrectos" == 4 && "$anulados" == 1 ]] && bien "4 incorrectos y 1 anulado" \
   || { falla "incorrectos $incorrectos, anulados $anulados"; cat "$TMP"/r_*.out | head -5; }
 [[ "$eventos" == 1 && "$avisos" == 1 && "$estado" == fallos ]] && bien "se anula una sola vez" \
   || falla "eventos $eventos, avisos $avisos, motivo $estado"
-[[ "$cuenta" == 0 ]] && bien "la cuenta de fallos vuelve a cero" || falla "fallos: $cuenta"
+[[ "$cuenta" == 5 ]] && bien "el código guarda sus 5 fallos (0824: sin reinicio)" || falla "fallos: $cuenta"
 
 echo "e) dos jefes se desactivan mutuamente a la vez"
 q_tolerante > "$TMP/e1.out" <<SQL &
