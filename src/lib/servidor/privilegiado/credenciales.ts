@@ -161,38 +161,60 @@ export async function instalacionVigente(token: string) {
   return fila ? { nombre: fila.nombre, restablecer: fila.restablecer } : null;
 }
 
+/** El correo de una cuenta nueva ya está en Supabase Auth (el enlace NO se gastó). */
+export const CORREO_EN_USO = "correo_en_uso" as const;
+
 /**
- * Consume el enlace y crea (o restablece) la cuenta de Auth con la contraseña dada. Devuelve la
- * persona; null si el enlace ya no sirve.
+ * Crea (o restablece) la cuenta de Auth con la contraseña dada y consume el enlace. Devuelve la
+ * persona; null si el enlace ya no sirve; CORREO_EN_USO si el correo ya tiene cuenta.
+ *
+ * Auditoría de arranque (G7): la cuenta NUEVA se crea ANTES de consumir el enlace, así que un
+ * correo repetido (o cualquier falla de Auth) no gasta el enlace. Si el enlace dejó de servir entre
+ * crear y consumir (otra pestaña lo usó), la cuenta recién creada se borra de Auth para no dejar
+ * una cuenta huérfana.
  */
 export async function instalarCuenta(token: string, correo: string | null, contrasena: string) {
   const privilegiado = clientePrivilegiado();
-  const { data, error } = await privilegiado
-    .schema("app")
-    .rpc("consumir_instalacion_cuenta", { token });
-  if (error) falla("consumir_instalacion_cuenta", error);
-  const fila = data?.[0];
-  if (!fila) return null;
-  let usuario = fila.auth_user_id;
-  let correoFinal = correo;
-  if (usuario) {
-    const { data: cambio, error: errorCambio } = await privilegiado.auth.admin.updateUserById(
-      usuario,
-      {
-        password: contrasena,
-      },
-    );
-    if (errorCambio) falla("restablecer contraseña", errorCambio);
-    correoFinal = cambio.user?.email ?? null;
-  } else {
+  const vigente = await instalacionVigente(token);
+  if (!vigente) return null;
+  let creado: string | null = null;
+  if (!vigente.restablecer) {
     if (!correo) throw new Error("Falta el correo");
     const { data: alta, error: errorAlta } = await privilegiado.auth.admin.createUser({
       email: correo,
       password: contrasena,
       email_confirm: true,
     });
+    if (errorAlta?.code === "email_exists" || errorAlta?.code === "user_already_exists")
+      return CORREO_EN_USO;
     if (errorAlta || !alta.user) falla("crear la cuenta", errorAlta);
-    usuario = alta.user.id;
+    creado = alta.user.id;
+  }
+  const descartar = async () => {
+    if (creado) await privilegiado.auth.admin.deleteUser(creado).catch(() => undefined);
+  };
+  const { data, error } = await privilegiado
+    .schema("app")
+    .rpc("consumir_instalacion_cuenta", { token });
+  const fila = data?.[0];
+  if (error || !fila) {
+    await descartar();
+    if (error) falla("consumir_instalacion_cuenta", error);
+    return null;
+  }
+  let usuario = fila.auth_user_id;
+  let correoFinal = correo;
+  if (usuario) {
+    await descartar();
+    const { data: cambio, error: errorCambio } = await privilegiado.auth.admin.updateUserById(
+      usuario,
+      { password: contrasena },
+    );
+    if (errorCambio) falla("restablecer contraseña", errorCambio);
+    correoFinal = cambio.user?.email ?? null;
+  } else {
+    if (!creado) throw new Error("Falta el correo");
+    usuario = creado;
   }
   const { error: errorLiga } = await privilegiado
     .schema("app")

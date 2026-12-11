@@ -10,7 +10,9 @@ import {
 } from "@/lib/acceso/colegiada";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
+import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
+import { SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 
 /**
  * Acciones de la pantalla /colegiada (0810, 0813; plan técnico de Acceso §8): las del moderador
@@ -105,6 +107,7 @@ export async function agregarALaColegiada(
   const referencias = limpios.map(() => randomUUID());
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaModerador(cliente, "alta", limpios.length);
+    if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
     if (!codigos) return { ok: false, error: SIN_MODERADOR };
     const { data, error } = await cliente.schema("app").rpc("fn_alta_colegiada_en_bloque", {
       p_personas: limpios.map((nombre, i) => ({
@@ -150,6 +153,7 @@ async function crearCodigo(personaId: string, tipo: TipoCodigo): Promise<Resulta
   const cliente = await clienteServidor();
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaModerador(cliente, tipo);
+    if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
     if (!codigos) return { ok: false, error: SIN_MODERADOR };
     const args = { p_persona: personaId, p_huella: codigos[0].huella };
     const { data, error } =

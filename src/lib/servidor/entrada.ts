@@ -1,6 +1,7 @@
 "use server";
 
 import { mensajeIncorrecto, type TipoCodigo } from "@/lib/acceso/codigos";
+import { PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
 import { problemaPinNuevo } from "@/lib/acceso/pin";
 import type { MiEquipo } from "@/lib/acceso/mis-equipos";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -15,7 +16,7 @@ import {
   type ResultadoCodigo,
   type ResultadoEntrada,
 } from "@/lib/servidor/privilegiado/entrada";
-import { prehashPropio } from "@/lib/servidor/privilegiado/pimienta";
+import { prehashPropio, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 import { clienteServidor } from "@/lib/datos/servidor";
 
 /**
@@ -39,7 +40,10 @@ export interface Adentro {
 
 export type RespuestaEntrada =
   | ({ resultado: "ok" } & Adentro)
-  | { resultado: "incorrecto" | "apagado" | "terminado" | "error"; mensaje: string | null }
+  | {
+      resultado: "incorrecto" | "apagado" | "terminado" | "frenado" | "configuracion" | "error";
+      mensaje: string | null;
+    }
   | { resultado: "pausado" | "tope_hospital" | "demasiados"; minutos: number };
 
 /** Minutos que faltan, redondeados hacia arriba (nunca «0 min» mientras siga en pausa). */
@@ -115,7 +119,12 @@ async function traducir(
     case "tope_hospital":
       return { resultado: "tope_hospital", minutos: minutosHasta(pausadoHasta, 15) };
     case "demasiados":
-      return { resultado: "demasiados", minutos: 10 };
+      return { resultado: "demasiados", minutos: minutosHasta(pausadoHasta, 10) };
+    case "frenado":
+      // 0825: desde este origen ya no se prueba ese nombre (sin cuenta regresiva: no es una pausa).
+      return { resultado: "frenado", mensaje: null };
+    case "configuracion":
+      return { resultado: "configuracion", mensaje: PIN_NO_DISPONIBLE };
     case "apagado":
       return { resultado: "apagado", mensaje: null };
     case "terminado":
@@ -151,6 +160,7 @@ function mensajeCodigo(r: ResultadoCodigo | "error", restantes: number | null): 
   if (r === "ok" || r === "anulado" || r === "vencido" || r === "usado") return null;
   if (r === "incorrecto") return mensajeIncorrecto(restantes);
   if (r === "demasiados") return "Demasiados intentos. Espera unos minutos.";
+  if (r === "configuracion") return PIN_NO_DISPONIBLE;
   if (r === "sin_hospital") return SIN_HOSPITAL;
   return "No se pudo revisar. Vuelve a intentarlo.";
 }
@@ -204,7 +214,7 @@ export async function entrarConCodigoEscrito(
   let pinGuardado = false;
   if (pinNuevo !== undefined) {
     const prehash = await prehashPropio(r.canje.cliente, pinNuevo).catch(() => null);
-    if (prehash) {
+    if (prehash && prehash !== SIN_CLAVE) {
       const { error } = await r.canje.cliente.schema("app").rpc("fn_definir_pin", { prehash });
       pinGuardado = !error;
     }

@@ -21,7 +21,7 @@ import {
 } from "./acceso";
 import { clientePrivilegiado } from "./cliente";
 import { deBytea } from "./credenciales";
-import { comoBytea, huellaParaBuscar, prehashParaBase } from "./pimienta";
+import { comoBytea, esFaltaDePimienta, huellaParaBuscar, prehashParaBase } from "./pimienta";
 
 /**
  * Entrada en un equipo nuevo con la clave de servicio (plan técnico de Acceso §3.1, §3.3 y §3.5).
@@ -50,7 +50,12 @@ const FORMA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const FRENO_IP = {
   entrar_con_pin: { maximo: 60, ventanaSegundos: 10 * 60 },
   codigo_entrada: { maximo: 60, ventanaSegundos: 10 * 60 },
-  buscar_personas: { maximo: 300, ventanaSegundos: 10 * 60 },
+  // Búsqueda de nombres (auditoría de arranque, G4): el freno por equipo de la base se esquiva
+  // borrando la cookie; este no. 120 cada 10 min y 600 al día por IP: un día de altas de 100
+  // personas desde la red del hospital busca unas 300-400 veces (3-4 por persona); recorrer todos
+  // los prefijos de 3 letras (~17 000) para sacar la lista de nombres llevaría más de 28 días por IP.
+  buscar_personas: { maximo: 120, ventanaSegundos: 10 * 60 },
+  buscar_personas_dia: { maximo: 600, ventanaSegundos: 24 * 60 * 60 },
   huella_entrada: { maximo: 60, ventanaSegundos: 10 * 60 },
   direccion_hospital: { maximo: 120, ventanaSegundos: 10 * 60 },
 } as const;
@@ -143,7 +148,11 @@ export type ResultadoBusqueda =
 export async function buscarPersonas(texto: string): Promise<ResultadoBusqueda> {
   const c = await contexto();
   if (!c) return { ok: false, motivo: "sin_hospital" };
-  if (!(await dentroDelFreno("buscar_personas", c.ip))) return { ok: false, motivo: "demasiadas" };
+  if (
+    !(await dentroDelFreno("buscar_personas", c.ip)) ||
+    !(await dentroDelFreno("buscar_personas_dia", c.ip))
+  )
+    return { ok: false, motivo: "demasiadas" };
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("buscar_personas", {
@@ -200,6 +209,10 @@ async function canjear(boleto: string, equipo: string, recordar: boolean): Promi
 
 // ── Nombre + PIN ─────────────────────────────────────────────────────────────
 
+/**
+ * «frenado»: este origen (IP o equipo) ya probó 4 PIN equivocados con ese nombre (0825);
+ * «configuracion»: la clave de los PIN del servidor falta o no es con la que se guardó el PIN (0824).
+ */
 export type ResultadoEntrada =
   | "ok"
   | "incorrecto"
@@ -208,6 +221,8 @@ export type ResultadoEntrada =
   | "terminado"
   | "tope_hospital"
   | "demasiados"
+  | "frenado"
+  | "configuracion"
   | "sin_hospital";
 
 export interface Entrada {
@@ -223,6 +238,9 @@ const ENTRADAS: readonly string[] = [
   "apagado",
   "terminado",
   "tope_hospital",
+  "demasiados",
+  "frenado",
+  "configuracion",
 ];
 
 /**
@@ -238,12 +256,21 @@ export async function entrarConPin(ref: string, pin: string, recordar = true): P
   // incorrecto: se comprueba en la base como alguien que no existe (bcrypt ficticio, sin atajo).
   const conForma = FORMA_UUID.test(ref) && esPinValido(pin);
   const persona = conForma ? ref : randomUUID();
+  let prehash: string;
+  try {
+    prehash = prehashParaBase(persona, conForma ? pin : "000000");
+  } catch (e) {
+    // Sin la clave de los PIN no hay nada que comprobar: no es un intento fallido de nadie.
+    if (esFaltaDePimienta(e))
+      return { resultado: "configuracion", pausadoHasta: null, canje: null };
+    throw e;
+  }
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("entrar_con_pin", {
       p_hospital: c.hospital,
       p_persona: persona,
-      p_prehash: prehashParaBase(persona, conForma ? pin : "000000"),
+      p_prehash: prehash,
       p_equipo: c.equipo,
       p_navegador: c.navegador,
       p_ip: c.ip as string,
@@ -268,9 +295,23 @@ export async function entrarConPin(ref: string, pin: string, recordar = true): P
 // ── Códigos de un solo uso (0816: atados a la persona) ───────────────────────
 
 export type ResultadoCodigo =
-  "ok" | "incorrecto" | "anulado" | "vencido" | "usado" | "demasiados" | "sin_hospital";
+  | "ok"
+  | "incorrecto"
+  | "anulado"
+  | "vencido"
+  | "usado"
+  | "demasiados"
+  | "configuracion"
+  | "sin_hospital";
 
-const RESULTADOS_CODIGO: readonly string[] = ["ok", "incorrecto", "anulado", "vencido", "usado"];
+const RESULTADOS_CODIGO: readonly string[] = [
+  "ok",
+  "incorrecto",
+  "anulado",
+  "vencido",
+  "usado",
+  "configuracion",
+];
 
 export interface RevisionCodigo {
   resultado: ResultadoCodigo;
@@ -289,7 +330,13 @@ function personaYHuella(ref: string, texto: string) {
   const persona = FORMA_UUID.test(ref) ? ref.toLowerCase() : randomUUID();
   const escrito = normalizarCodigo(texto);
   const codigo = codigoConForma(escrito) ? escrito : generarCodigo();
-  return { persona, huella: comoBytea(huellaParaBuscar(codigo)) };
+  try {
+    return { persona, huella: comoBytea(huellaParaBuscar(codigo)) };
+  } catch (e) {
+    // Sin la clave de los PIN no se puede buscar ningún código (y no cuenta como fallo).
+    if (esFaltaDePimienta(e)) return null;
+    throw e;
+  }
 }
 
 function aResultado(valor: string | undefined): ResultadoCodigo {
@@ -307,7 +354,9 @@ export async function revisarCodigo(ref: string, texto: string): Promise<Revisio
   const c = await contexto();
   if (!c) return nada("sin_hospital");
   if (!(await dentroDelFreno("codigo_entrada", c.ip))) return nada("demasiados");
-  const { persona, huella } = personaYHuella(ref, texto);
+  const buscado = personaYHuella(ref, texto);
+  if (!buscado) return nada("configuracion");
+  const { persona, huella } = buscado;
   const { data, error } = await clientePrivilegiado().schema("app").rpc("revisar_codigo", {
     p_hospital: c.hospital,
     p_persona: persona,
@@ -351,7 +400,9 @@ export async function entrarConCodigo(ref: string, texto: string): Promise<Entra
   const c = await contexto();
   if (!c) return nada("sin_hospital");
   if (!(await dentroDelFreno("codigo_entrada", c.ip))) return nada("demasiados");
-  const { persona, huella } = personaYHuella(ref, texto);
+  const buscado = personaYHuella(ref, texto);
+  if (!buscado) return nada("configuracion");
+  const { persona, huella } = buscado;
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("canjear_codigo", {

@@ -137,7 +137,7 @@ function dePersona(p: PersonaBuscada): Persona {
 type Vista =
   | { v: "nombre" }
   | { v: "pin"; persona: PersonaBuscada }
-  | { v: "pausado"; minutos: number; tope: boolean; persona: Persona | null }
+  | { v: "pausado"; minutos: number; tope: boolean; persona: Persona | null; frenado?: boolean }
   | { v: "apagado"; persona: Persona | null }
   | { v: "terminado" }
   | { v: "listo"; adentro: Adentro }
@@ -240,7 +240,11 @@ export function Entrada({
     if (r.resultado === "usado") return ir({ v: "usado" });
     if (delQr) {
       ir({ v: "tengo" });
-      setError("El código del QR no sirve. Escribe tu nombre y el código.");
+      setError(
+        r.resultado === "configuracion"
+          ? r.mensaje
+          : "El código del QR no sirve. Escribe tu nombre y el código.",
+      );
       return;
     }
     setCodigo("");
@@ -287,6 +291,15 @@ export function Entrada({
               v: "pausado",
               minutos: r.minutos,
               tope: r.resultado !== "pausado",
+              persona: dePersona(persona),
+            });
+          case "frenado":
+            // 0825: este equipo o esta red ya no prueba ese nombre (no es una pausa con hora).
+            return ir({
+              v: "pausado",
+              minutos: 0,
+              tope: false,
+              frenado: true,
               persona: dePersona(persona),
             });
           case "apagado":
@@ -442,13 +455,19 @@ export function Entrada({
             icono="reloj"
             color="naranja"
             titulo="Demasiados intentos"
-            detalle={`Vuelve a intentar en ${vista.minutos} min.`}
+            detalle={
+              vista.frenado
+                ? "Desde aquí ya no se puede probar ese nombre."
+                : `Vuelve a intentar en ${vista.minutos} min.`
+            }
           />
-          <Cuenta minutos={vista.minutos} />
+          {vista.frenado ? null : <Cuenta minutos={vista.minutos} />}
           <p className="-mt-2 text-center text-pie text-texto-secundario">
-            {vista.tope
-              ? "Mientras tanto, no se puede entrar con PIN desde un equipo nuevo."
-              : "Mientras tanto, no se puede entrar con ese nombre desde aquí."}
+            {vista.frenado
+              ? "Si olvidaste tu PIN, entra con tu teléfono de siempre o pide un código a la jefatura."
+              : vista.tope
+                ? "Mientras tanto, no se puede entrar con PIN desde un equipo nuevo."
+                : "Mientras tanto, no se puede entrar con ese nombre desde aquí."}
           </p>
           <Boton
             variante="secundario"

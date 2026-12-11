@@ -10,7 +10,8 @@ import {
   type EstadoProveedor,
 } from "@/lib/acceso/proveedor";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { codigosParaJefatura } from "@/lib/servidor/privilegiado/pimienta";
+import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
+import { codigosParaJefatura, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 
 /**
  * Acciones del grupo «Proveedores» (0818–0819; plan técnico de Acceso §9.2).
@@ -107,6 +108,7 @@ export async function agregarProveedores(
   const cliente = await clienteServidor();
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const codigos = await codigosParaJefatura(cliente, lista.length);
+    if (codigos === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
     if (!codigos) return { ok: false, error: SIN_JEFATURA };
     const { data, error } = await cliente.schema("app").rpc("fn_alta_proveedores_en_bloque", {
       p_personas: lista.map((p, i) => ({

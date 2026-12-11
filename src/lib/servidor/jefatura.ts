@@ -19,6 +19,7 @@ import {
 import {
   crearInstalacionCuenta,
   instalacionVigente,
+  CORREO_EN_USO,
   instalarCuenta,
 } from "@/lib/servidor/privilegiado/credenciales";
 
@@ -124,8 +125,10 @@ export async function instalarCuentaJefatura(
   try {
     cuenta = await instalarCuenta(token, correo, contrasena);
   } catch {
-    return { error: "No se pudo crear la cuenta. Revisa el correo (quizá ya está en uso)." };
+    return { error: "No se pudo crear la cuenta. Vuelve a intentarlo; tu enlace sigue sirviendo." };
   }
+  if (cuenta === CORREO_EN_USO)
+    return { error: "Ese correo ya tiene una cuenta. Usa otro; tu enlace sigue sirviendo." };
   if (!cuenta?.correo) return { error: "Este enlace ya no sirve. Pide uno nuevo." };
 
   const cliente = await clienteServidor();
