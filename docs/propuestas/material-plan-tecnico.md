@@ -122,3 +122,73 @@ nombres como chips, equivalentes). Igual a la maqueta en escritorio y teléfono,
 
 **Hecho cuando:** bd:todo en verde con la prueba 1020 (dos unidades); lint, tipos, pruebas, build
 y verificar en verde; la pantalla recorrida con Playwright en escritorio y teléfono.
+
+## 4. Etapa 1: hecha (11-dic)
+
+Migraciones 1020–1022, prueba `supabase/tests/1020_material_catalogo.sql`, pantalla
+`/jefatura/material` y `/jefatura/material/claves`. Diferencias con el plan: sin columna `nota`;
+`oculta` sin control en pantalla; columna `categoria` (14 categorías); 5 claves 537; búsqueda con
+texto normalizado guardado en vez de índices GIN; quitar una equivalencia cambia el veredicto a
+`distinta`. Sin verificar aquí: recorrido con sesión real de jefe (no hay Supabase Auth local) y
+`tipos:bd:verificar` (CI).
+
+Contrato: `app.buscar_claves_material(p_texto, p_categoria, p_limite)`, `app.clave_material(p_clave)`,
+`app.categorias_claves_material()`, `app.fn_editar_clave_material(...)`,
+`app.fn_marcar_equivalencia(...)`; ayudantes `app.lector_de_material()` y
+`app.exigir_jefatura_de_material()`.
+
+## 5. Etapa 3 (va antes que la 2): sistemas de osteosíntesis — migraciones 1030–1034
+
+Va primero porque Ángel pidió (11-dic) que los sistemas se puedan pedir y programar **aunque no
+haya contrato**, y es lo que Quirófano necesita para su formulario.
+
+**Tablas (por servicio).**
+
+- `juegos_material`: `nombre` (único por servicio, normalizado), `activo`. `juego_claves`:
+  `juego_id`, `clave` → nacional; único `(juego_id, clave)`.
+- `sistemas_material`: `nombre` (único por servicio, normalizado; ≤ 40), `region`, `para` (para
+  qué se usa), `origen` (`sugerido` | `propio`), `por_revisar`, `activo`, texto de búsqueda.
+- `sistema_renglones`: `sistema_id`, `tipo` (`pieza` | `juego`), `clave` o `juego_id` (exactamente
+  uno), `principal boolean`, `complemento boolean` (opcional: apagado de inicio en el pedido),
+  `orden`, `nota`; sin repetidos dentro del sistema. Sin cantidades, medidas ni proveedor.
+- Lectura: jefe, personal y quirófano (los inactivos, solo jefatura). Escritura: solo jefatura, por
+  función. Proveedor y colegiada: nada.
+
+**Datos de fábrica.** Los 140 sistemas y 12 juegos de
+`docs/referencias/catalogo-nacional/sistemas-sugeridos.csv` y `juegos-completos.csv` se siembran
+**activos** en cada servicio: guion `scripts/material/generar-sistemas.mjs` → migración de datos con
+`app.sembrar_sistemas_material(p_servicio)` (idempotente, no pisa lo que jefatura ya cambió), bucle
+para los servicios existentes y enganche para los nuevos (patrón 0096 / 0808).
+
+**Funciones.**
+
+- `app.sistemas_material(p_texto text default null, p_region text default null)` → id, nombre,
+  region, para, origen, por_revisar, activo, piezas (conteo), juegos (conteo). Contrato Quirófano.
+- `app.sistema_material(p_id uuid)` → cabecera + `renglones jsonb` ordenados: pieza
+  `{tipo, clave, nombre_corto, principal, complemento, nota}` o juego
+  `{tipo, juego_id, nombre, claves:[{clave, nombre_corto}], complemento}`. Contrato Quirófano.
+- `app.regiones_sistemas_material()` → región y conteo. `app.juegos_material()` → juegos con sus
+  claves.
+- Jefatura: `app.fn_guardar_sistema_material(p_id uuid, p_nombre, p_region, p_para, p_renglones
+  jsonb, p_version)` (crea si `p_id` es nulo; reemplaza renglones marcando los quitados, sin
+  borrar), `app.fn_activar_sistema_material(p_id, p_activo, p_version)`,
+  `app.fn_guardar_juego_material(p_id, p_nombre, p_claves text[], p_version)`.
+- Reglas: nombre único por servicio (22023 con mensaje llano); al menos un renglón principal; un
+  juego no puede quedar vacío; claves existentes en el catálogo.
+
+**Pantalla** `/jefatura/material/sistemas` (maqueta: sección «Sistemas de osteosíntesis»): lista con
+buscador y filtro por región, cada fila con su región y «por revisar» si aplica; **Nuevo sistema** →
+«¿De dónde tomamos las piezas?»: «Del catálogo» (buscador de claves de la etapa 1) y «De un grupo
+del contrato» visible pero «Próximamente» hasta la etapa 2 → editor con interruptores por renglón,
+marcar principal o complemento, «Agregar pieza», «Agregar juego», nombre, región y «para qué se
+usa» → Guardar. Editar = el mismo editor. «Desactivar» en vez de «Descartar» (los sugeridos ya
+están activos). Juegos completos: ver «qué incluye», crear y editar. Vista previa rellenable «Así
+lo verá el médico» (¿Cuántas vas a ocupar? y complemento vacíos, con sugerencias; complementos
+apagados) y «Así lo verá el proveedor». La línea «Este año lo trae…» queda para la etapa 2: por
+ahora «Sin contrato cargado». En el inicio, la entrada «Sistemas de osteosíntesis» se activa con su
+conteo real.
+
+**Hecho cuando:** bd:todo en verde con `supabase/tests/1030_material_sistemas.sql` (dos unidades;
+que sembrar en A no toca B; médico y residente leen activos y no editan; proveedor 0 filas y 42501;
+choque de versión; nada se borra); lint, tipos, pruebas, build y verificar en verde; pantalla
+recorrida en escritorio y teléfono, claro y oscuro.
