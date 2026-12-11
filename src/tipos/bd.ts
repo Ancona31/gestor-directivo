@@ -136,6 +136,11 @@ export type Database = {
 "bucket_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: string
                            },
+"buscar_claves_material":
+{ Args: { "p_categoria"?: string,"p_limite"?: number,"p_texto": string }; Returns: {
+              "categoria": string,"clave": string,"descripcion": string,"excluida": boolean,"nombre_corto": string,"oculta": boolean,"otros_nombres": (string)[],"por_revisar": boolean,"region": string,"relevancia": number,"seccion": string,"tipo": string
+            }[]
+                           },
 "buscar_diagnosticos":
 { Args: { "limite"?: number,"texto": string }; Returns: {
               "cie10": string,"descripcion": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
@@ -219,6 +224,11 @@ export type Database = {
 "cargadores_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (string)[]
                            },
+"categorias_claves_material":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "categoria": string,"claves": number,"orden": number
+            }[]
+                           },
 "censo_actualizar_hb":
 { Args: { "estancia": string }; Returns: undefined
                            },
@@ -298,6 +308,14 @@ export type Database = {
                            },
 "cirugia_hb_control_de":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_lista": Json }; Returns: boolean[]
+                           },
+"clave_material":
+{ Args: { "p_clave": string }; Returns: {
+              "categoria": string,"clave": string,"descripcion": string,"descripcion_completa": string,"edicion": string,"equivalentes": Json,"excluida_en": string,"nombre_corto": string,"nombre_corto_fabrica": string,"nombre_propio": boolean,"nota_nombre": string,"oculta": boolean,"otros_nombres": (string)[],"otros_nombres_fabrica": (string)[],"otros_propios": boolean,"pagina": number,"por_revisar": boolean,"region": string,"seccion": string,"subgrupo": string,"tipo": string,"tornilleria": string,"unidad_medida": string,"version": number
+            }[]
+                           },
+"clave_material_canonica":
+{ Args: { "t": string }; Returns: string
                            },
 "cobertura_censos":
 { Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: {
@@ -576,6 +594,14 @@ export type Database = {
 "exigir_captura":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"exigir_jefatura_de_material":
+{ Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "exigir_jefatura_de_proveedores":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -1046,6 +1072,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_editar_clave_material":
+{ Args: { "p_clave": string,"p_nombre_corto": string,"p_oculta": boolean,"p_otros_nombres": (string)[],"p_version": number }; Returns: number
+                           },
 "fn_egresar_cambio_servicio":
 { Args: { "p_cama"?: string,"p_decisiones"?: Json,"p_egreso_en"?: string,"p_estancia": string,"p_pendientes"?: string,"p_servicio": string }; Returns: Json
                            },
@@ -1169,6 +1198,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_marcar_equivalencia":
+{ Args: { "p_clave_a": string,"p_clave_b": string,"p_veredicto": string }; Returns: undefined
+                           },
 "fn_marcar_grave":
 { Args: { "p_estancia": string,"p_grave": boolean,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -1807,6 +1839,9 @@ export type Database = {
                            },
 "lado_de_texto":
 { Args: { "t": string }; Returns: Database["public"]['Enums']["lado_diagnostico"]
+                           },
+"lector_de_material":
+{ Args: Record<PropertyKey, never>; Returns: Record<string, unknown>
                            },
 "lectores_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (string)[]
@@ -2722,6 +2757,9 @@ export type Database = {
                            },
 "texto_manejo_conjunto":
 { Args: { "p_motivo": string,"p_servicio": string }; Returns: string
+                           },
+"texto_material":
+{ Args: { "mas"?: (string)[],"t": string }; Returns: string
                            },
 "texto_pendiente_normalizado":
 { Args: { "t": string }; Returns: string
@@ -3653,6 +3691,126 @@ isOneToOne: false
       referencedRelation: "unidades"
       referencedColumns: ["id"]
     }
+                  ]
+                },"claves_equivalentes": {
+                  Row: {
+                    "actualizado_en": string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en": string,"creado_por": string,"id": string,"servicio_id": string,"unidad_id": string,"veredicto": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en"?: string,"creado_por": string,"id"?: string,"servicio_id": string,"unidad_id": string,"veredicto": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"actualizado_por"?: string,"clave_a"?: string,"clave_b"?: string,"creado_en"?: string,"creado_por"?: string,"id"?: string,"servicio_id"?: string,"unidad_id"?: string,"veredicto"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "claves_equivalentes_actualizado_por_servicio_id_fkey"
+      columns: ["actualizado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "claves_equivalentes_clave_a_fkey"
+      columns: ["clave_a"]
+isOneToOne: false
+      referencedRelation: "claves_material_nacional"
+      referencedColumns: ["clave"]
+    },{
+      foreignKeyName: "claves_equivalentes_clave_b_fkey"
+      columns: ["clave_b"]
+isOneToOne: false
+      referencedRelation: "claves_material_nacional"
+      referencedColumns: ["clave"]
+    },{
+      foreignKeyName: "claves_equivalentes_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "claves_equivalentes_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "claves_equivalentes_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "claves_equivalentes_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"claves_material": {
+                  Row: {
+                    "actualizado_en": string,"actualizado_por": string,"clave": string,"creado_en": string,"creado_por": string,"id": string,"nombre_corto": string | null,"oculta": boolean,"otros_nombres": (string)[] | null,"servicio_id": string,"texto_nombre": string | null,"texto_otros": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"actualizado_por": string,"clave": string,"creado_en"?: string,"creado_por": string,"id"?: string,"nombre_corto"?: string | null,"oculta"?: boolean,"otros_nombres"?: (string)[] | null,"servicio_id": string,"texto_nombre"?: never,"texto_otros"?: never,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"actualizado_por"?: string,"clave"?: string,"creado_en"?: string,"creado_por"?: string,"id"?: string,"nombre_corto"?: string | null,"oculta"?: boolean,"otros_nombres"?: (string)[] | null,"servicio_id"?: string,"texto_nombre"?: never,"texto_otros"?: never,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "claves_material_actualizado_por_servicio_id_fkey"
+      columns: ["actualizado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "claves_material_clave_fkey"
+      columns: ["clave"]
+isOneToOne: false
+      referencedRelation: "claves_material_nacional"
+      referencedColumns: ["clave"]
+    },{
+      foreignKeyName: "claves_material_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "claves_material_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "claves_material_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "claves_material_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"claves_material_nacional": {
+                  Row: {
+                    "actualizado_en": string,"categoria": string,"clave": string,"clave_digitos": string | null,"creado_en": string,"descripcion": string,"descripcion_completa": string,"edicion": string,"excluida_en": string | null,"nombre_corto": string,"nota_extraccion": string | null,"nota_nombre": string | null,"otros_nombres": (string)[],"pagina": number,"por_revisar": boolean,"region": string | null,"seccion": string,"subgrupo": string | null,"texto_descripcion": string | null,"texto_nombre": string | null,"texto_otros": string | null,"texto_seccion": string | null,"tipo": string | null,"tornilleria": string | null,"unidad_medida": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"categoria": string,"clave": string,"clave_digitos"?: never,"creado_en"?: string,"descripcion": string,"descripcion_completa": string,"edicion": string,"excluida_en"?: string | null,"nombre_corto": string,"nota_extraccion"?: string | null,"nota_nombre"?: string | null,"otros_nombres"?: (string)[],"pagina": number,"por_revisar"?: boolean,"region"?: string | null,"seccion": string,"subgrupo"?: string | null,"texto_descripcion"?: never,"texto_nombre"?: never,"texto_otros"?: never,"texto_seccion"?: never,"tipo"?: string | null,"tornilleria"?: string | null,"unidad_medida"?: string | null
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"categoria"?: string,"clave"?: string,"clave_digitos"?: never,"creado_en"?: string,"descripcion"?: string,"descripcion_completa"?: string,"edicion"?: string,"excluida_en"?: string | null,"nombre_corto"?: string,"nota_extraccion"?: string | null,"nota_nombre"?: string | null,"otros_nombres"?: (string)[],"pagina"?: number,"por_revisar"?: boolean,"region"?: string | null,"seccion"?: string,"subgrupo"?: string | null,"texto_descripcion"?: never,"texto_nombre"?: never,"texto_otros"?: never,"texto_seccion"?: never,"tipo"?: string | null,"tornilleria"?: string | null,"unidad_medida"?: string | null
+                  }
+                  Relationships: [
+                    
                   ]
                 },"colegiada_miembros": {
                   Row: {
