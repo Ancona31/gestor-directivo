@@ -59,7 +59,10 @@ declare
 begin
   select * into r from app.salud_acceso();
   assert r.unidades >= 2 and r.unidades_sin_direccion = 0, r::text;
-  assert to_regclass('cron.job') is not null or not r.tarea_programada, 'sin pg_cron: no programada';
+  -- (Por el catálogo: service_role no tiene uso del esquema cron.)
+  assert exists (select from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                  where n.nspname = 'cron' and c.relname = 'job') or not r.tarea_programada,
+    'sin pg_cron: no programada';
 end $$;
 reset role;
 -- Una unidad sin dirección (solo se logra saltándose la guarda, como en una base rota).

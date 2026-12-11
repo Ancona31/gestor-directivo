@@ -173,13 +173,15 @@ begin
   assert pg_temp.fallos_pin(pg_temp.u('c1')) = 0 and pg_temp.fallos_pin(pg_temp.u('c2')) = 0, 'sin fallos';
   assert pg_temp.eventos(pg_temp.u('b1'), 'pin_fallido', pg_temp.u('c1')) = 0;
   assert pg_temp.eventos(pg_temp.u('b1'), 'pin_pausado') = 0 and pg_temp.eventos(pg_temp.u('b1'), 'pin_apagado') = 0;
-  assert not exists (select from privado.pines where apagado_en is not null), 'ningún PIN apagado';
+  assert not exists (select from privado.pines k join public.personal p on p.id = k.personal_id
+                      where p.unidad_id in (pg_temp.u('a1'), pg_temp.u('a2')) and k.apagado_en is not null),
+    'ningún PIN apagado';
   assert pg_temp.eventos(pg_temp.u('b1'), 'pimienta_desconocida', pg_temp.u('c1')) = 12;
   assert pg_temp.eventos(pg_temp.u('b1'), 'pimienta_desconocida', pg_temp.u('c2')) = 6;
-  assert not exists (select from public.eventos_acceso where tipo = 'pimienta_desconocida'
+  assert not exists (select from public.eventos_acceso where servicio_id = pg_temp.u('b1') and tipo = 'pimienta_desconocida'
                       and detalle ~ '[0-9a-f]{32}'), 'el evento no lleva secretos';
   assert pg_temp.avisos(pg_temp.u('b1'), 'pimienta_desconocida') = 1, 'un aviso a la jefatura por hora';
-  assert not exists (select from public.notificaciones where tipo = 'pimienta_desconocida'
+  assert not exists (select from public.notificaciones where servicio_id = pg_temp.u('b1') and tipo = 'pimienta_desconocida'
                       and destinatario_id is not null), 'a la persona, nada';
   assert pg_temp.avisos(pg_temp.u('b1'), 'pin_apagado') = 0 and pg_temp.avisos(pg_temp.u('b1'), 'pin_bloqueado') = 0;
   -- c5 sí cuenta (versión 1: no se puede distinguir).
@@ -276,7 +278,7 @@ do $$
 begin
   assert pg_temp.eventos(pg_temp.u('b1'), 'tope_codigos') = 1, 'una vez';
   assert pg_temp.avisos(pg_temp.u('b1'), 'tope_codigos') = 1;
-  assert (select severidad::text from public.notificaciones where tipo = 'tope_codigos') = 'urgente';
+  assert (select severidad::text from public.notificaciones where servicio_id = pg_temp.u('b1') and tipo = 'tope_codigos') = 'urgente';
   assert pg_temp.eventos(pg_temp.u('b2'), 'tope_codigos') = 0 and pg_temp.avisos(pg_temp.u('b2'), 'tope_codigos') = 0;
   assert not exists (select from privado.limites_intentos where clave = 'codigo_fallos_unidad:' || pg_temp.u('a2'));
 end $$;
