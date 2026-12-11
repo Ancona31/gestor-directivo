@@ -122,6 +122,38 @@ const QUIROFANO_MI_SERVICIO: DestinoNavegacion = {
   color: "rosa",
 };
 
+/**
+ * Consulta externa (Q2B): el médico de base o el jefe manda pacientes a la cola («Solicitar
+ * cirugía»), ve los suyos («Mis solicitudes») y las vigencias del protocolo («Vigencias»; solo el
+ * jefe y su suplente las cambian). Los residentes no mandan: no ven estos destinos (`destinosDe`).
+ */
+export const RUTA_SOLICITAR_EXTERNA = "/quirofano/solicitar";
+export const RUTA_MIS_SOLICITUDES = "/quirofano/mis-solicitudes";
+export const RUTA_VIGENCIAS_EXTERNA = "/quirofano/vigencias";
+const QUIROFANO_SOLICITAR: DestinoNavegacion = {
+  href: RUTA_SOLICITAR_EXTERNA,
+  etiqueta: "Solicitar cirugía",
+  icono: "documento",
+  color: "turquesa",
+};
+const QUIROFANO_MIS_SOLICITUDES: DestinoNavegacion = {
+  href: RUTA_MIS_SOLICITUDES,
+  etiqueta: "Mis solicitudes",
+  icono: "bandeja",
+  color: "azul",
+};
+const QUIROFANO_VIGENCIAS: DestinoNavegacion = {
+  href: RUTA_VIGENCIAS_EXTERNA,
+  etiqueta: "Vigencias",
+  icono: "reloj",
+  color: "gris",
+};
+const SOLO_QUIEN_SOLICITA = new Set([
+  RUTA_SOLICITAR_EXTERNA,
+  RUTA_MIS_SOLICITUDES,
+  RUTA_VIGENCIAS_EXTERNA,
+]);
+
 export const BLOQUES: readonly Bloque[] = [
   {
     clave: "piso",
@@ -141,7 +173,12 @@ export const BLOQUES: readonly Bloque[] = [
     clave: "quirofano",
     etiqueta: "Quirófano",
     icono: "bisturi",
-    destinos: [QUIROFANO_MI_SERVICIO],
+    destinos: [
+      QUIROFANO_MI_SERVICIO,
+      QUIROFANO_SOLICITAR,
+      QUIROFANO_MIS_SOLICITUDES,
+      QUIROFANO_VIGENCIAS,
+    ],
     pestanas: [
       { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" },
       { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
@@ -152,12 +189,19 @@ export const BLOQUES: readonly Bloque[] = [
 
 export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
 
-/** Los destinos que ve una persona: el modo pendientes, solo los residentes. */
+/**
+ * Los destinos que ve una persona: el modo pendientes, solo los residentes; la consulta externa
+ * (solicitar, mis solicitudes, vigencias), todos menos los residentes.
+ */
 export function destinosDe(
   destinos: readonly DestinoNavegacion[],
   tipo: "jefe" | "medico_base" | "residente" | null | undefined,
 ): DestinoNavegacion[] {
-  return destinos.filter((d) => d.href !== RUTA_MODO_PENDIENTES || tipo === "residente");
+  return destinos.filter(
+    (d) =>
+      (d.href !== RUTA_MODO_PENDIENTES || tipo === "residente") &&
+      (!SOLO_QUIEN_SOLICITA.has(d.href) || tipo !== "residente"),
+  );
 }
 
 /**
@@ -167,6 +211,20 @@ export function destinosDe(
  */
 export function quirofanoEnMas(persona: { esJefe: boolean }): DestinoNavegacion | null {
   return persona.esJefe ? null : { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" };
+}
+
+/**
+ * La consulta externa en «Más» del teléfono: el médico de base no tiene selector de bloques y es
+ * quien más manda pacientes, así que llega en un toque. El jefe ya la ve en su bloque; los
+ * residentes no mandan.
+ */
+export function solicitudesEnMas(persona: {
+  esJefe: boolean;
+  tipo?: "jefe" | "medico_base" | "residente" | null;
+}): DestinoNavegacion[] {
+  return persona.esJefe || persona.tipo !== "medico_base"
+    ? []
+    : [QUIROFANO_SOLICITAR, QUIROFANO_MIS_SOLICITUDES];
 }
 
 /** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */

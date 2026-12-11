@@ -35,7 +35,7 @@ describe("BuscadorCie", () => {
     expect(html).toContain("79.35");
     expect(html).toContain("Cambiar");
     expect(html).toContain("Operación como quieres que aparezca");
-    expect(html).toContain('value="RAFI de fémur con placa"');
+    expect(html).toMatch(/<textarea[^>]*>RAFI de fémur con placa<\/textarea>/);
     expect(html).not.toContain('role="combobox"');
   });
 });

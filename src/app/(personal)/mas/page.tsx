@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import { RUTA_MI_ACCESO, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
-import { quirofanoEnMas, RUTA_MODO_PENDIENTES } from "@/lib/navegacion/bloques";
+import { quirofanoEnMas, RUTA_MODO_PENDIENTES, solicitudesEnMas } from "@/lib/navegacion/bloques";
 import { leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { CerrarSesion } from "./CerrarSesion";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Más" };
 
 /**
  * "Más" del bloque Piso (cuarta pestaña del teléfono): Modo pendientes (residentes), Entrega de
- * guardia, Quirófano (quien no tiene selector de bloques), Mi acceso (dispositivo propio) y cerrar
+ * guardia, Quirófano y la consulta externa (quien no tiene selector de bloques), Mi acceso (dispositivo propio) y cerrar
  * sesión. En escritorio lo de Piso ya está en la barra lateral.
  */
 export default function PaginaMas() {
@@ -32,6 +32,7 @@ export default function PaginaMas() {
 async function Contenido() {
   const quien = await leerQuien();
   const quirofano = quirofanoEnMas(quien);
+  const solicitudes = solicitudesEnMas(quien);
   return (
     <MarcoPiso activo="/mas" quien={quien}>
       <Pantalla titulo="Más">
@@ -59,6 +60,17 @@ async function Contenido() {
                 titulo={quirofano.etiqueta}
               />
             ) : null}
+            {/* Consulta externa (Q2B): el médico de base manda pacientes en un toque. */}
+            {solicitudes.map((d) => (
+              <FilaLista
+                key={d.href}
+                href={d.href}
+                transicion="pestana"
+                icono={d.icono}
+                colorIcono={d.color}
+                titulo={d.etiqueta}
+              />
+            ))}
             {quien.miAcceso ? (
               <FilaLista
                 href={RUTA_MI_ACCESO}

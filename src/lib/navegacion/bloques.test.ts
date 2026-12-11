@@ -10,6 +10,10 @@ import {
   nombreVista,
   padreDeRuta,
   quirofanoEnMas,
+  RUTA_MIS_SOLICITUDES,
+  RUTA_SOLICITAR_EXTERNA,
+  RUTA_VIGENCIAS_EXTERNA,
+  solicitudesEnMas,
   RUTA_MAS,
   RUTA_QUIROFANO,
   vistaDeRuta,
@@ -104,7 +108,12 @@ describe("navegación por bloques", () => {
     expect(esRutaPersonal(RUTA_QUIROFANO)).toBe(true);
     // Quirófano: su destino y sus pestañas del teléfono.
     const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
-    expect(qx.destinos.map((d) => d.etiqueta)).toEqual(["Mi servicio"]);
+    expect(qx.destinos.map((d) => d.etiqueta)).toEqual([
+      "Mi servicio",
+      "Solicitar cirugía",
+      "Mis solicitudes",
+      "Vigencias",
+    ]);
     expect(qx.pestanas.map((d) => d.etiqueta)).toEqual(["Quirófano", "Más"]);
   });
 });
@@ -189,5 +198,33 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
     expect(padreDeRuta("/hoy")).toBeNull();
     expect(padreDeRuta("/hoy/entrega")).toBeNull();
     expect(padreDeRuta("/jefatura/otra-cosa")?.href).toBe("/jefatura/configuracion");
+  });
+});
+
+describe("consulta externa (Q2B)", () => {
+  it("los residentes no ven solicitar, mis solicitudes ni vigencias; los demás sí", () => {
+    const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
+    expect(destinosDe(qx.destinos, "residente").map((d) => d.href)).toEqual([RUTA_QUIROFANO]);
+    for (const tipo of ["jefe", "medico_base"] as const)
+      expect(destinosDe(qx.destinos, tipo).map((d) => d.href)).toEqual([
+        RUTA_QUIROFANO,
+        RUTA_SOLICITAR_EXTERNA,
+        RUTA_MIS_SOLICITUDES,
+        RUTA_VIGENCIAS_EXTERNA,
+      ]);
+    for (const r of [RUTA_SOLICITAR_EXTERNA, RUTA_MIS_SOLICITUDES, RUTA_VIGENCIAS_EXTERNA]) {
+      const v = vistaDeRuta(r);
+      expect(v.tipo === "bloque" && v.bloque.clave).toBe("quirofano");
+      expect(esRutaPersonal(r)).toBe(true);
+    }
+  });
+
+  it("en «Más», solo el médico de base: solicitar y sus solicitudes", () => {
+    expect(solicitudesEnMas({ esJefe: false, tipo: "medico_base" }).map((d) => d.href)).toEqual([
+      RUTA_SOLICITAR_EXTERNA,
+      RUTA_MIS_SOLICITUDES,
+    ]);
+    expect(solicitudesEnMas({ esJefe: false, tipo: "residente" })).toEqual([]);
+    expect(solicitudesEnMas({ esJefe: true, tipo: "jefe" })).toEqual([]);
   });
 });
