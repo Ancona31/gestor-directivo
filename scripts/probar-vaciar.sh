@@ -59,6 +59,8 @@ CONSERVADAS+=" public.sala_servicios_permitidos public.sala_semana_tipo public.s
 CONSERVADAS+=" public.festivos"
 # 0970 · Quirófano: el ciclo de la colegiada.
 CONSERVADAS+=" public.colegiada_juntas public.colegiada_pausas public.colegiada_ciclos"
+# 0980 · Quirófano: asistentes de cada junta de la colegiada.
+CONSERVADAS+=" public.colegiada_asistencias"
 # 1020 · Material: catálogo de claves.
 CONSERVADAS+=" public.claves_material_nacional public.claves_material public.claves_equivalentes"
 # 1030 · Material: sistemas de osteosíntesis y juegos completos.
