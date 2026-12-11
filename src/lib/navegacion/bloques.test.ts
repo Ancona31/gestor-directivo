@@ -88,6 +88,10 @@ describe("navegación por bloques", () => {
       "/jefatura/residentes",
     );
     expect(destinoActivo(DESTINOS_CONFIGURACION, "/jefatura/guardias")).toBe("/jefatura/guardias");
+    // Material de osteosíntesis: su catálogo de claves cuelga de él.
+    expect(destinoActivo(DESTINOS_CONFIGURACION, "/jefatura/material/claves")).toBe(
+      "/jefatura/material",
+    );
     expect(destinoActivo(piso, "/mas")).toBeNull();
   });
 
@@ -142,6 +146,11 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
       soloTelefono: false,
     });
     expect(padreDeRuta("/jefatura/plantilla/abc/ausencia")?.etiqueta).toBe("Médicos de base");
+    expect(padreDeRuta("/jefatura/material/claves?clave=060.899.1808")).toEqual({
+      href: "/jefatura/material",
+      etiqueta: "Material de osteosíntesis",
+      soloTelefono: false,
+    });
   });
 
   it("pendientes antiguos y entregas anteriores vuelven a Resumen; lo desconocido de la jefatura, a Configuración", () => {

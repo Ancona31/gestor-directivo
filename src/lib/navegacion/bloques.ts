@@ -185,6 +185,13 @@ export const DESTINOS_CONFIGURACION: DestinoNavegacion[] = [
     icono: "sello",
     color: "turquesa",
   },
+  // Material de osteosíntesis (1020): catálogo de claves; proveedores y sistemas, en etapas.
+  {
+    href: "/jefatura/material",
+    etiqueta: "Material de osteosíntesis",
+    icono: "etiqueta",
+    color: "naranja",
+  },
   { href: "/jefatura/accesos", etiqueta: "Accesos", icono: "candado", color: "gris" },
   { href: "/jefatura/dispositivos", etiqueta: "Dispositivos", icono: "telefono", color: "gris" },
 ];
