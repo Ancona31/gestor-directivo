@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Boton, Hoja, Icono, Notificacion } from "@/componentes/ui";
+import { Alerta, Boton, Hoja, Icono, Notificacion } from "@/componentes/ui";
 import { reacomodar, type OrdenExterna, type OrdenPiso } from "@/lib/dominio/quirofano/colas";
 import {
   DIAS_SEMANA,
@@ -134,6 +134,12 @@ export function TableroServicio({
   const [elegir, setElegir] = useState<LugarSala | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
+  /** Festivo: no bloquea; se pregunta antes de programar o mover ahí (quirofano-dia.md §6). */
+  const [confirmarFestivo, setConfirmarFestivo] = useState<{ seguir: () => void } | null>(null);
+  const siEsFestivo = (fechaDestino: string, seguir: () => void) => {
+    if (ctx.festivos[fechaDestino]) setConfirmarFestivo({ seguir });
+    else seguir();
+  };
   const [nuevas, setNuevas] = useState<ReadonlySet<string>>(new Set());
   const [enMano, setEnMano] = useState<Origen | null>(null);
   const copia = useRef<HTMLDivElement>(null);
@@ -241,7 +247,8 @@ export function TableroServicio({
     setElegir(null);
     setHoja({ pacienteId, lugar });
   };
-  const programar = async (d: DatosProgramar) => {
+  const programar = (d: DatosProgramar) => siEsFestivo(d.fecha, () => void programarYa(d));
+  const programarYa = async (d: DatosProgramar) => {
     setGuardando(true);
     const r = await acciones.programar(d);
     setGuardando(false);
@@ -292,7 +299,10 @@ export function TableroServicio({
       if (!c) return;
       const r = evaluarSoltar(ctx, salas, cirugias, obj, { tipo: "cirugia", cirugia: c }, lugarTxt);
       if (r.ok && r.salaId && r.inicioMin !== undefined)
-        void moverAhora(c, { fecha: r.fecha, salaId: r.salaId, inicioMin: r.inicioMin });
+        siEsFestivo(r.fecha, () => {
+          if (r.salaId && r.inicioMin !== undefined)
+            void moverAhora(c, { fecha: r.fecha, salaId: r.salaId, inicioMin: r.inicioMin });
+        });
       return;
     }
     if (obj.tipo === "dia") {
@@ -550,6 +560,24 @@ export function TableroServicio({
         <ContenidoCopia cirugia={enManoCirugia} paciente={enManoPaciente} />
       </div>
 
+      <Alerta
+        abierto={!!confirmarFestivo}
+        alCerrar={() => setConfirmarFestivo(null)}
+        titulo="Es día festivo. ¿Seguro que quieres programar aquí?"
+        icono="calendario"
+        tonoIcono="naranja"
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setConfirmarFestivo(null) },
+          {
+            etiqueta: "Programar",
+            alElegir: () => {
+              const s2 = confirmarFestivo;
+              setConfirmarFestivo(null);
+              s2?.seguir();
+            },
+          },
+        ]}
+      />
       {aviso ? (
         <Notificacion
           key={aviso.clave}

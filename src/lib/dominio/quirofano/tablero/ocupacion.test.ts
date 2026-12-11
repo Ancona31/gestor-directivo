@@ -80,8 +80,10 @@ describe("tramos del día", () => {
       "s1",
     ]);
   });
-  it("festivo: sin quirófano", () => {
-    expect(tramosDelDia(ctx, [S1, S2], "2026-12-25")).toEqual([]);
+  it("un festivo opera (no bloquea); un día sin quirófano, no", () => {
+    expect(tramosDelDia(ctx, [S1, S2], "2026-12-25")).toHaveLength(5);
+    const cerrado = { ...ctx, sinQuirofano: { "2026-12-22": "Fumigación" } };
+    expect(tramosDelDia(cerrado, [S1, S2], "2026-12-22")).toEqual([]);
   });
 });
 
@@ -122,7 +124,11 @@ describe("proponer lugares", () => {
     expect(L[0]).toMatchObject({ fecha: "2026-12-11", turno: "vespertino", inicioMin: 885 });
   });
   it("un día del mes", () => {
-    expect(proponerLugares(ctx, [S1], [], { soloFecha: "2026-12-25" })).toEqual([]);
+    // El festivo no se propone solo, pero si se elige ese día sí tiene lugares.
+    expect(proponerLugares(ctx, [S1], [], { soloFecha: "2026-12-25", cuantos: 6 })).toHaveLength(3);
+    expect(proponerLugares({ ...ctx, hoy: "2026-12-24" }, [S1], [], { cuantos: 1 })[0].fecha).toBe(
+      "2026-12-26",
+    );
     expect(proponerLugares(ctx, [S1], [], { soloFecha: "2026-12-21", cuantos: 6 })).toHaveLength(3);
   });
 });
@@ -157,6 +163,32 @@ describe("revisar en la hoja de programar", () => {
       revisarProgramacion(ctx, S2, [], { fecha: "2026-12-19", inicioMin: 480, duracionMin: 60 })
         .bloqueo,
     ).toContain("sábado");
+  });
+  it("festivo: no bloquea, pide confirmación; día sin quirófano: bloquea", () => {
+    const r = revisarProgramacion(ctx, S1, [], {
+      fecha: "2026-12-25",
+      inicioMin: 480,
+      duracionMin: 60,
+    });
+    expect(r.bloqueo).toBeNull();
+    expect(r.festivo).toBe("Navidad");
+    const n = revisarProgramacion(ctx, S1, [], {
+      fecha: "2026-12-24",
+      inicioMin: 480,
+      duracionMin: 60,
+    });
+    expect(n.festivo).toBeNull();
+    const c = revisarProgramacion(
+      { ...ctx, sinQuirofano: { "2026-12-22": "Fumigación" } },
+      S1,
+      [],
+      {
+        fecha: "2026-12-22",
+        inicioMin: 480,
+        duracionMin: 60,
+      },
+    );
+    expect(c.bloqueo).toBe("Ese día no hay quirófano: Fumigación.");
   });
   it("07:15 fuera de turno: avisa", () => {
     const r = revisarProgramacion(ctx, S1, [], {
@@ -256,7 +288,30 @@ describe("soltar", () => {
         { tipo: "paciente" },
         lugarTxt,
       ),
-    ).toMatchObject({ ok: false, mensaje: "Navidad: sin quirófano" });
+    ).toMatchObject({ ok: true, festivo: "Navidad" });
+  });
+  it("festivo: se suelta con confirmación; día sin quirófano: no se suelta", () => {
+    const r = evaluarSoltar(
+      ctx,
+      [S1],
+      L,
+      { tipo: "turno", fecha: "2026-12-25", salaId: "s1", turno: "matutino" },
+      { tipo: "cirugia", cirugia: cx },
+      lugarTxt,
+    );
+    expect(r).toMatchObject({ ok: true, festivo: "Navidad", inicioMin: 480 });
+    if (r.ok) expect(r.mensaje.startsWith("Festivo · ")).toBe(true);
+    const cerrado = { ...ctx, sinQuirofano: { "2026-12-22": "Fumigación" } };
+    expect(
+      evaluarSoltar(
+        cerrado,
+        [S1],
+        L,
+        { tipo: "turno", fecha: "2026-12-22", salaId: "s1", turno: "matutino" },
+        { tipo: "paciente" },
+        lugarTxt,
+      ),
+    ).toMatchObject({ ok: false, mensaje: "Sin quirófano: Fumigación" });
   });
   it("soltar en un hueco respeta su hora", () => {
     const r = evaluarSoltar(

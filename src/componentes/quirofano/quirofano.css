@@ -856,7 +856,7 @@
   opacity: 0.7;
 }
 .qx-md[data-festivo] {
-  background: repeating-linear-gradient(135deg, var(--qx-rayado) 0 4px, transparent 4px 8px);
+  box-shadow: inset 0 0 0 1px var(--qx-trazo);
 }
 .qx-md-n {
   font-weight: 700;
@@ -1638,4 +1638,16 @@
 }
 .qx-set[data-columna] .qx-k {
   flex: none;
+}
+
+/* Festivo: marcado con su nombre, pero se programa (con confirmación) */
+.qx-festivo {
+  margin: 0 4px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-naranja-texto);
+}
+.qx-md-fz {
+  color: var(--color-naranja-texto);
+  font-weight: 600;
 }

@@ -40,14 +40,18 @@ export interface Tramo {
 const horarioDe = (ctx: Pick<ContextoTablero, "turnos">, turno: TurnoQuirurgico) =>
   ctx.turnos.find((t) => t.turno === turno) ?? null;
 
-/** ¿Opera esa sala ese turno ese día? Festivo o fin de semana sin jornada acumulada: no. */
+/**
+ * ¿Opera esa sala ese turno ese día? Día sin quirófano (excepción que cierra la sala) o fin de
+ * semana sin jornada acumulada: no. Un FESTIVO sí opera: no bloquea, solo pide confirmación
+ * (quirofano-dia.md §6: «Es día festivo. ¿Seguro que quieres programar aquí?»).
+ */
 export function ventanaEnSala(
-  ctx: Pick<ContextoTablero, "turnos" | "festivos">,
+  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano">,
   sala: SalaTablero,
   fecha: string,
   turno: TurnoQuirurgico,
 ): Intervalo | null {
-  if (ctx.festivos[fecha]) return null;
+  if (ctx.sinQuirofano?.[fecha]) return null;
   if (esFinDeSemana(fecha) && !sala.finDeSemana) return null;
   if (!sala.turnos.includes(turno)) return null;
   const h = horarioDe(ctx, turno);
@@ -56,7 +60,7 @@ export function ventanaEnSala(
 
 /** Los tramos (sala y turno) que operan ese día, en orden de sala y turno. */
 export function tramosDelDia(
-  ctx: Pick<ContextoTablero, "turnos" | "festivos">,
+  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano">,
   salas: readonly SalaTablero[],
   fecha: string,
 ): Tramo[] {
@@ -126,7 +130,7 @@ export function cirugiasDelTurno(
 
 /** Huecos libres de un turno (al menos `minimo` minutos). */
 export function huecosDelTurno(
-  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "preparacionMin">,
+  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano" | "preparacionMin">,
   sala: SalaTablero,
   cirugias: readonly CirugiaTablero[],
   fecha: string,
@@ -150,7 +154,7 @@ export type ElementoTurno =
 
 /** Lo que se dibuja en una celda: cirugías y huecos «Libre», por hora. */
 export function elementosDelTurno(
-  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "preparacionMin">,
+  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano" | "preparacionMin">,
   sala: SalaTablero,
   cirugias: readonly CirugiaTablero[],
   fecha: string,
@@ -182,7 +186,7 @@ export interface EstadisticasDia {
 }
 
 export function estadisticasDia(
-  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "preparacionMin">,
+  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano" | "preparacionMin">,
   salas: readonly SalaTablero[],
   cirugias: readonly CirugiaTablero[],
   fecha: string,
@@ -215,7 +219,10 @@ export interface LugarPropuesto extends LugarSala {
  * solo día), con la duración dada; un paciente sin duración se busca con 60 min.
  */
 export function proponerLugares(
-  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "preparacionMin" | "hoy" | "hasta">,
+  ctx: Pick<
+    ContextoTablero,
+    "turnos" | "festivos" | "sinQuirofano" | "preparacionMin" | "hoy" | "hasta"
+  >,
   salas: readonly SalaTablero[],
   cirugias: readonly CirugiaTablero[],
   opciones: { duracionMin?: number; cuantos?: number; soloFecha?: string; excluirId?: string } = {},
@@ -226,6 +233,8 @@ export function proponerLugares(
   const desde = opciones.soloFecha ?? sumarDias(ctx.hoy, 1);
   const hasta = opciones.soloFecha ?? ctx.hasta;
   for (let f = desde; f <= hasta && out.length < n; f = sumarDias(f, 1)) {
+    // Un festivo no se propone solo (se puede programar ahí soltando o eligiéndolo a mano).
+    if (ctx.festivos[f] && !opciones.soloFecha) continue;
     let delDia = 0;
     for (const t of tramosDelDia(ctx, salas, f)) {
       if (out.length >= n || (!opciones.soloFecha && delDia >= 2)) break;
@@ -248,6 +257,8 @@ export function proponerLugares(
 export interface RevisionProgramar {
   /** Texto del bloqueo (se encima o no hay turno ese día) o null. */
   bloqueo: string | null;
+  /** Nombre del festivo: no bloquea, pide confirmación al programar o mover. */
+  festivo: string | null;
   encima: CirugiaTablero | null;
   avisos: AvisoLugar[];
   /** Avisos en llano (no impiden). */
@@ -257,19 +268,28 @@ export interface RevisionProgramar {
 
 /** Revisión de un lugar con una duración (la hoja de programar y el mover). */
 export function revisarProgramacion(
-  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "preparacionMin">,
+  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano" | "preparacionMin">,
   sala: SalaTablero,
   cirugias: readonly CirugiaTablero[],
   lugar: { fecha: string; inicioMin: number; duracionMin: number },
   excluirId?: string,
 ): RevisionProgramar {
   const turno = turnoDelMinuto(lugar.inicioMin, ctx.turnos);
-  const festivo = ctx.festivos[lugar.fecha];
-  if (festivo)
-    return { bloqueo: `${festivo}: sin quirófano.`, encima: null, avisos: [], textos: [], turno };
+  const festivo = ctx.festivos[lugar.fecha] ?? null;
+  const cerrado = ctx.sinQuirofano?.[lugar.fecha];
+  if (cerrado)
+    return {
+      bloqueo: `Ese día no hay quirófano: ${cerrado}.`,
+      festivo,
+      encima: null,
+      avisos: [],
+      textos: [],
+      turno,
+    };
   if (esFinDeSemana(lugar.fecha) && !sala.finDeSemana)
     return {
       bloqueo: `${sala.nombre} no opera sábado ni domingo.`,
+      festivo,
       encima: null,
       avisos: [],
       textos: [],
@@ -278,6 +298,7 @@ export function revisarProgramacion(
   if (turno && !sala.turnos.includes(turno))
     return {
       bloqueo: `${sala.nombre} no tiene turno ${turno} ese día. Elige otra hora o sala.`,
+      festivo,
       encima: null,
       avisos: [],
       textos: [],
@@ -293,6 +314,7 @@ export function revisarProgramacion(
   if (r.encima)
     return {
       bloqueo: NO_ALCANZA,
+      festivo,
       encima: r.encima.cirugia,
       avisos: [],
       textos: [],
@@ -300,6 +322,7 @@ export function revisarProgramacion(
     };
   return {
     bloqueo: null,
+    festivo,
     encima: null,
     avisos: r.avisos,
     textos: r.avisos.map((a) =>
@@ -324,6 +347,8 @@ export type ResultadoSoltar =
       /** Avisos cortos (mover al instante). */
       avisos: string[];
       mensaje: string;
+      /** Nombre del festivo: se suelta, pero pide confirmación. */
+      festivo: string | null;
     }
   | { ok: false; noAlcanza: boolean; mensaje: string };
 
@@ -333,7 +358,7 @@ export type ResultadoSoltar =
  * libres del turno (la duración se elige en la hoja). Solo de mañana en adelante.
  */
 export function evaluarSoltar(
-  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "preparacionMin" | "hoy">,
+  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano" | "preparacionMin" | "hoy">,
   salas: readonly SalaTablero[],
   cirugias: readonly CirugiaTablero[],
   objetivo: ObjetivoSoltar,
@@ -343,8 +368,9 @@ export function evaluarSoltar(
   const f = objetivo.fecha;
   if (f <= ctx.hoy)
     return { ok: false, noAlcanza: false, mensaje: "Solo se programa de mañana en adelante" };
-  if (ctx.festivos[f])
-    return { ok: false, noAlcanza: false, mensaje: `${ctx.festivos[f]}: sin quirófano` };
+  if (ctx.sinQuirofano?.[f])
+    return { ok: false, noAlcanza: false, mensaje: `Sin quirófano: ${ctx.sinQuirofano[f]}` };
+  const festivo = ctx.festivos[f] ?? null;
   const moviendo = arrastrado.tipo === "cirugia" ? arrastrado.cirugia : null;
   const du = moviendo ? moviendo.duracionMin : HUECO_MINIMO_MIN;
 
@@ -397,7 +423,14 @@ export function evaluarSoltar(
       avisos = r.avisos.map(textoAvisoCorto);
     }
     const base = textoLugar(lugar);
-    return { ok: true, ...lugar, avisos, mensaje: avisos.length ? `${base} · ${avisos[0]}` : base };
+    const conFestivo = festivo ? `Festivo · ${base}` : base;
+    return {
+      ok: true,
+      ...lugar,
+      avisos,
+      festivo,
+      mensaje: avisos.length ? `${conFestivo} · ${avisos[0]}` : conFestivo,
+    };
   };
 
   if (objetivo.tipo === "dia") {
@@ -414,6 +447,7 @@ export function evaluarSoltar(
                 ok: true,
                 fecha: f,
                 avisos: [],
+                festivo,
                 mensaje: `${textoLugar({ fecha: f, salaId: s.id, inicioMin: a })}: ver sus lugares libres`,
               };
       }

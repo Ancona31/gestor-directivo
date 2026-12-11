@@ -118,6 +118,54 @@ test.describe("tablero del servicio en computadora (1280)", () => {
     await expect(hoja.getByRole("button", { name: "Programar", exact: true })).toBeDisabled();
   });
 
+  test("festivo: se marca, no bloquea y pide confirmar (cancelar y programar)", async ({
+    page,
+  }) => {
+    await page.goto(URL);
+    await page.getByRole("button", { name: "Semana siguiente" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Semana del 21 al 27 de diciembre" }),
+    ).toBeVisible();
+    await expect(page.locator('button[data-dia="2026-12-25"]')).toContainText("Festivo");
+    const destino = celda(page, "2026-12-25", "matutino");
+    await expect(destino).toBeVisible();
+    await arrastrarRaton(page, page.locator('[data-fila-cola="p3"]'), destino, async () => {
+      await expect(destino).toHaveAttribute("data-encima", "ok");
+    });
+    const hoja = page.getByRole("dialog", { name: "Programar" });
+    await expect(hoja).toBeVisible();
+    await expect(hoja.getByText(/Es día festivo \(Navidad\)/)).toBeVisible();
+    await hoja
+      .getByRole("group", { name: "Duración" })
+      .getByRole("button", { name: "1 h", exact: true })
+      .click();
+    const programar = hoja.getByRole("button", { name: "Programar", exact: true });
+    await programar.click();
+    const alerta = page
+      .getByRole("alertdialog")
+      .or(page.getByRole("dialog", { name: /Es día festivo/ }));
+    await expect(
+      page.getByText("Es día festivo. ¿Seguro que quieres programar aquí?"),
+    ).toBeVisible();
+    await alerta.getByRole("button", { name: "Cancelar" }).click();
+    await expect(
+      page.getByText("Es día festivo. ¿Seguro que quieres programar aquí?"),
+    ).toBeHidden();
+    await expect(destino).not.toContainText("Hilda Chan Tzab");
+    await programar.click();
+    await alerta.getByRole("button", { name: "Programar" }).click();
+    await expect(hoja).toBeHidden();
+    await expect(destino).toContainText("Hilda Chan Tzab");
+    // En Mes el festivo se ve marcado y con su barra de ocupación.
+    await page
+      .getByRole("group", { name: "Vista del calendario" })
+      .getByRole("button", { name: "Mes" })
+      .click();
+    const dia = page.locator('[data-dia="2026-12-25"]');
+    await expect(dia).toContainText("Festivo · Navidad");
+    await expect(dia.locator(".qx-obar")).toBeVisible();
+  });
+
   test("mover una cirugía es instantáneo, con «Deshacer»", async ({ page }) => {
     await page.goto(URL);
     const gaspar = tarjeta(page, "Gaspar Yam Chan");

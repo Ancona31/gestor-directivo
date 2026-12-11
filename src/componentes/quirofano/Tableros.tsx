@@ -239,22 +239,27 @@ export function TableroDia(props: PropsVistaTablero & { fecha: string; telefono:
               aria-pressed={k === fecha}
               data-dia={k}
               disabled={k < ctx.desde || k > ctx.hasta}
-              aria-label={`${fechaLarga(k)}: ${f ?? `${st.cirugias} cirugías`}`}
+              aria-label={`${fechaLarga(k)}: ${f ? `festivo, ${f}, ` : ""}${st.cirugias} cirugías`}
               onClick={() => props.alVerDia(k)}
             >
               {mayuscula(DIAS_SEMANA_CORTOS[diaSemana(k)])}
               <b>{Number(k.slice(8))}</b>
-              <small>{f ? "—" : st.cirugias || "·"}</small>
+              <small>{st.cirugias || (f ? "Festivo" : "·")}</small>
             </button>
           );
         })}
       </div>
-      {festivo || !turnos.length ? (
+      {festivo ? (
+        <p className="qx-festivo" data-festivo-dia="">
+          Festivo · {festivo}. Se puede programar: se pide confirmar.
+        </p>
+      ) : null}
+      {!turnos.length ? (
         <div className="qx-res" data-tono="gris">
           <Icono nombre="calendario" />
           <div>
-            <b>{festivo ? `${festivo}: sin quirófano` : "Sin quirófano"}</b>
-            <small>Ese día no se programa.</small>
+            <b>Sin quirófano</b>
+            <small>{ctx.sinQuirofano?.[fecha] ?? "Ese día no se programa."}</small>
           </div>
         </div>
       ) : telefono ? (
@@ -364,9 +369,11 @@ function DiaTelefono({
 /* ── Semana ────────────────────────────────────────────────────────────── */
 
 function resumenDia(ctx: ContextoTablero, st: ReturnType<typeof estadisticasDia>, fecha: string) {
-  if (ctx.festivos[fecha]) return ctx.festivos[fecha];
-  if (!st.cirugias) return "Sin cirugías";
-  return `${st.cirugias} cir.${st.total && fecha > ctx.hoy ? ` · libre ${duracionCorta(st.libre)}` : ""}`;
+  if (ctx.sinQuirofano?.[fecha]) return "Sin quirófano";
+  const base = !st.cirugias
+    ? "Sin cirugías"
+    : `${st.cirugias} cir.${st.total && fecha > ctx.hoy ? ` · libre ${duracionCorta(st.libre)}` : ""}`;
+  return ctx.festivos[fecha] ? `Festivo · ${base}` : base;
 }
 
 export function TableroSemana(props: PropsVistaTablero & { fecha: string; telefono: boolean }) {
@@ -518,8 +525,9 @@ function SemanaTelefono({ p, dias }: { p: PropsVistaTablero & { fecha: string };
                     {mayuscula(DIAS_SEMANA[diaSemana(k)])} {Number(k.slice(8))}
                   </b>
                   <small>
-                    {ctx.festivos[k]
-                      ? `${ctx.festivos[k]} · sin quirófano`
+                    {ctx.festivos[k] ? `Festivo · ${ctx.festivos[k]} · ` : ""}
+                    {ctx.sinQuirofano?.[k]
+                      ? "Sin quirófano"
                       : st.cirugias
                         ? `${st.cirugias} cirugía${st.cirugias === 1 ? "" : "s"}${st.libre && k > ctx.hoy ? ` · libre ${duracionCorta(st.libre)}` : ""}`
                         : "Sin cirugías"}
@@ -608,9 +616,7 @@ export function TableroMes(props: PropsVistaTablero & { mes: string; diaElegido:
           const st = estadisticasDia(ctx, props.salas, props.cirugias, f);
           const fest = ctx.festivos[f];
           const oc = st.total ? Math.round((1 - st.libre / st.total) * 100) : 0;
-          const etiqueta = fest
-            ? `${mayuscula(fechaLarga(f))}: ${fest}, sin quirófano`
-            : `${mayuscula(fechaLarga(f))}: ${st.piso} de piso · ${st.externa} de consulta externa · ocupado ${oc} %`;
+          const etiqueta = `${mayuscula(fechaLarga(f))}: ${fest ? `festivo, ${fest}; ` : ""}${st.piso} de piso · ${st.externa} de consulta externa · ocupado ${oc} %`;
           return (
             <button
               key={f}
@@ -624,8 +630,9 @@ export function TableroMes(props: PropsVistaTablero & { mes: string; diaElegido:
               onClick={() => props.alVerDia(f)}
             >
               <span className="qx-md-n">{Number(f.slice(8))}</span>
-              {fest ? (
-                <span className="qx-md-fz">{fest}</span>
+              {fest ? <span className="qx-md-fz">Festivo · {fest}</span> : null}
+              {ctx.sinQuirofano?.[f] ? (
+                <span className="qx-md-fz">Sin quirófano</span>
               ) : (
                 <>
                   <span className="qx-cnt3">

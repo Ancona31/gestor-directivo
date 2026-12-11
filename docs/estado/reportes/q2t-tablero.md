@@ -59,7 +59,6 @@ Todo en minutos del día quirúrgico. Ninguna función depende de la zona horari
 
 ## Decisiones mías
 
-- Los festivos ocultan los turnos de ese día y no reciben cirugías, como en la maqueta. `quirofano-dia.md` §6 dice en cambio «no bloquean, se pregunta». Lo dejo como duda.
 - El ancho seguro de columna es de 240 px en Día y 172 px en Semana.
 - Mover una cirugía a otro día con el material confirmado lo devuelve a «Solicitado» (solo en la muestra) y avisa.
 - No reutilicé `src/componentes/calendario/` (tiene la regla vieja), pero tampoco lo borré.
@@ -68,7 +67,6 @@ Todo en minutos del día quirúrgico. Ninguna función depende de la zona horari
 
 1. `festivos.ts` y `dias-habiles.ts` están en las rutas que el plan asigna a Q1F, porque el encargo me los pidió. Si Q1F escribe los suyos, hay que fusionarlos (mismas reglas y mismas pruebas).
 2. Los tipos de turno y de sangre están en `tiempo.ts` y `sangre.ts`, a la espera del contrato de Q0. Conectarlos a `tipos.ts` es un adaptador pequeño.
-3. Festivos: ¿se bloquean o solo se pregunta? (ver arriba).
 
 ## Fuera de alcance
 
@@ -79,3 +77,17 @@ Quedaron fuera, para Q2A, Q3A o el modo colegiado:
 - «Ver en modo colegiado».
 - Las lecturas y acciones reales (Q2A).
 - La barra de desplazamiento de la página, que es del marco de la app.
+
+## Corrección tras la auditoría: festivos
+
+Manda `quirofano-dia.md` §6, por decisión del jefe.
+
+- **El festivo ya no bloquea.** Se ve marcado («Festivo · Navidad» en Día, Semana y Mes; en Mes conserva sus cuentas y su barra de libre), y sus turnos y huecos aceptan soltar y programar.
+- **Al programar o mover hacia un festivo se pide confirmar.** Sale «Es día festivo. ¿Seguro que quieres programar aquí?» con Programar o Cancelar.
+- **Dominio.** `revisarProgramacion` devuelve `festivo` en lugar de un bloqueo, y `evaluarSoltar` devuelve `ok` con `festivo`. El «día sin quirófano» es otra cosa, `ContextoTablero.sinQuirofano`, y ese sí bloquea. `proponerLugares` no propone festivos por su cuenta, salvo que se pida ese día.
+- **Pruebas.** Hay pruebas unitarias nuevas y una e2e que confirma y cancela.
+- **Verificación final** (después de fusionar `origin/quirofano`):
+  - lint ✓, tipos ✓, formato ✓, build ✓;
+  - vitest: 1925 pruebas pasan;
+  - `e2e/quirofano-arrastre.spec.ts`: 12/12;
+  - capturas regeneradas.

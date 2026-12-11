@@ -155,6 +155,8 @@ function Contenido({
   const sinTurnoEseDia = !turnosSala.length;
   const avisos: string[] = [];
   if (revision && !revision.bloqueo) avisos.push(...revision.textos);
+  if (ctx.festivos[fecha])
+    avisos.push(`Es día festivo (${ctx.festivos[fecha]}): al programar te pedimos confirmarlo.`);
   const ausente = ctx.ausenciaDe?.(cirujano, fecha);
   if (ausente) avisos.push(ausente);
   if (conSangre && !tipo)
@@ -207,7 +209,11 @@ function Contenido({
             {fechas.map((k) => (
               <option key={k} value={k}>
                 {mayuscula(fechaCorta(k))}
-                {esFinDeSemana(k) ? " · jornada acumulada" : ""}
+                {ctx.festivos[k]
+                  ? ` · festivo (${ctx.festivos[k]})`
+                  : esFinDeSemana(k)
+                    ? " · jornada acumulada"
+                    : ""}
               </option>
             ))}
           </select>

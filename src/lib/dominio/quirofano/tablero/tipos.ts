@@ -137,8 +137,10 @@ export interface ContextoTablero {
   hoy: string;
   turnos: readonly HorarioTurno[];
   preparacionMin: number;
-  /** Festivos vigentes de la unidad en el rango visible: fecha → nombre. */
+  /** Festivos vigentes de la unidad en el rango visible: fecha → nombre (no bloquean). */
   festivos: Readonly<Record<string, string>>;
+  /** Días sin quirófano (excepción que cierra las salas: mantenimiento…): fecha → motivo. */
+  sinQuirofano?: Readonly<Record<string, string>>;
   vigencias: VigenciasMeses;
   esperaDiasHabiles: number;
   prolongadaDias: number;
