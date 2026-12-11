@@ -35,7 +35,7 @@ end \$f\$;"
 CONSERVADAS="public.unidades public.servicios public.configuracion_servicio public.configuracion_historial
   public.personal public.residentes public.medicos_base public.suplencias_jefatura public.ausentismos
   public.asignaciones_semanales public.camas public.guardias public.guardia_rotaciones public.guardia_asignaciones
-  public.cat_diagnosticos public.cat_procedimientos public.cat_servicios_interconsulta public.estancia_esperada
+  public.cat_diagnosticos public.cat_cie9 public.cat_procedimientos public.cat_servicios_interconsulta public.estancia_esperada
   public.metas_tiempo public.preferencias_apariencia public.vistas_de_censo public.sesiones_dispositivo
   public.eventos_acceso public.telegram_entrantes privado.actividad_sesiones privado.codigos_vinculo_telegram
   privado.credenciales_webauthn privado.enlaces_acceso privado.instalaciones_cuenta privado.limites_intentos

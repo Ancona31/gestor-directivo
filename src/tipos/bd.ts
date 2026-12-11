@@ -139,6 +139,11 @@ export type Database = {
 "bucket_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: string
                            },
+"buscar_cie9":
+{ Args: { "limite"?: number,"texto": string }; Returns: {
+              "codigo": string,"del_servicio": boolean,"descripcion": string,"procedimiento_id": string,"relevancia": number
+            }[]
+                           },
 "buscar_diagnosticos":
 { Args: { "limite"?: number,"texto": string }; Returns: {
               "cie10": string,"descripcion": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
@@ -2013,6 +2018,9 @@ export type Database = {
 "normalizar_cie10":
 { Args: { "t": string }; Returns: string
                            },
+"normalizar_cie9":
+{ Args: { "t": string }; Returns: string
+                           },
 "normalizar_curp":
 { Args: { "t": string }; Returns: string
                            },
@@ -3437,16 +3445,30 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"cat_diagnosticos": {
+                },"cat_cie9": {
                   Row: {
-                    "actualizado_en": string,"admite_lado": boolean,"busqueda": unknown,"busqueda_texto": string | null,"cie10": string,"creado_en": string,"descripcion": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"] | null,"sinonimos": (string)[]
+                    "actualizado_en": string,"busqueda": unknown,"busqueda_texto": string | null,"codigo": string,"creado_en": string,"descripcion": string,"descripcion_oficial": string | null,"sexo": string | null,"sinonimos": (string)[],"tipo": string | null,"valido": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10": string,"creado_en"?: string,"descripcion": string,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[]
+                    "actualizado_en"?: string,"busqueda"?: never,"busqueda_texto"?: never,"codigo": string,"creado_en"?: string,"descripcion": string,"descripcion_oficial"?: string | null,"sexo"?: string | null,"sinonimos"?: (string)[],"tipo"?: string | null,"valido"?: boolean
                   }
                   Update: {
-                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10"?: string,"creado_en"?: string,"descripcion"?: string,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[]
+                    "actualizado_en"?: string,"busqueda"?: never,"busqueda_texto"?: never,"codigo"?: string,"creado_en"?: string,"descripcion"?: string,"descripcion_oficial"?: string | null,"sexo"?: string | null,"sinonimos"?: (string)[],"tipo"?: string | null,"valido"?: boolean
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"cat_diagnosticos": {
+                  Row: {
+                    "actualizado_en": string,"admite_lado": boolean,"busqueda": unknown,"busqueda_texto": string | null,"cie10": string,"creado_en": string,"descripcion": string,"descripcion_oficial": string | null,"region_anatomica": Database["public"]['Enums']["region_anatomica"] | null,"sinonimos": (string)[],"valido": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10": string,"creado_en"?: string,"descripcion": string,"descripcion_oficial"?: string | null,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[],"valido"?: boolean
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10"?: string,"creado_en"?: string,"descripcion"?: string,"descripcion_oficial"?: string | null,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[],"valido"?: boolean
                   }
                   Relationships: [
                     
