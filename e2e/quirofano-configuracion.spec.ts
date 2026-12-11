@@ -289,7 +289,7 @@ test.describe("escritorio 1280", () => {
     await expect(page.getByLabel("Nombre de la sala")).toHaveValue("Sala 2");
     // De varios servicios: «Solo estos». La casilla solo ofrece los elegidos.
     await soloEstos(page, ["gine", "oftal"]);
-    await casilla(page, 1, "matutino").click();
+    await page.locator('button[data-casilla="1-matutino"]').click();
     await expect(page.getByRole("menu").getByRole("menuitemradio")).toHaveText([
       "ColColegiada",
       "—Sin turno",
