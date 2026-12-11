@@ -1125,7 +1125,21 @@ begin
     ('app.quirofano_avisar()', '{}'),  -- disparador
     ('app.quirofano_canal()', '{authenticated}'),
     ('app.quirofano_version(date, date)', '{authenticated}'),
-    ('app.instalar_en_vivo_quirofano()', '{}');
+    ('app.instalar_en_vivo_quirofano()', '{}'),
+    -- 0870 · Quirófano, festivos y días hábiles: de fábrica (puras), de la unidad (internas),
+    -- lecturas y escrituras de la sesión, siembra de la jornada electoral.
+    ('app.domingo_de_pascua(integer)', '{}'),
+    ('app.n_esimo_lunes(integer, integer, integer)', '{}'),
+    ('app.festivos_de_fabrica(integer)', '{}'),
+    ('app.festivo_fijo()', '{}'),  -- disparador
+    ('app.festivos_de_unidad(uuid, date, date)', '{}'),
+    ('app.dias_habiles_entre_unidad(uuid, date, date)', '{}'),
+    ('app.festivos_rango_valido(date, date)', '{}'),
+    ('app.festivos_de(date, date)', '{authenticated}'),
+    ('app.dias_habiles_entre(date, date)', '{authenticated}'),
+    ('app.fn_guardar_festivo(date, text, text, integer)', '{authenticated}'),
+    ('app.fn_anular_festivo(uuid, integer)', '{authenticated}'),
+    ('app.sembrar_festivos(uuid)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

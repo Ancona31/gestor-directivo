@@ -52,6 +52,8 @@ CONSERVADAS+=" privado.colegiada_anfitrion public.colegiada_miembros public.mode
 CONSERVADAS+=" privado.codigo_fallos privado.telefonos_personal public.envios_codigo"
 # 0819 · Acceso: grupo «Proveedores».
 CONSERVADAS+=" public.proveedores_miembros"
+# 0870 · Quirófano: festivos de la unidad.
+CONSERVADAS+=" public.festivos"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done
