@@ -60,8 +60,9 @@ export function CicloColegiada({ inicial }: { inicial: EstadoColegiada }) {
     }
     setGuardando(llave);
     const r = await guardarJuntaAccion(j?.id ?? null, cambios, j?.version ?? null);
-    setGuardando(null);
+    // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
+    setGuardando(null);
     if (!r.ok) return avisar({ titulo: "No se guardó", mensaje: r.error, tono: "naranja" });
     avisar({
       titulo: j ? "Guardado" : "Se agregó otra junta",
@@ -72,8 +73,9 @@ export function CicloColegiada({ inicial }: { inicial: EstadoColegiada }) {
   async function quitar(j: Junta) {
     setGuardando(`quitar-${j.id}`);
     const r = await quitarJuntaAccion(j.id, j.version);
-    setGuardando(null);
+    // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
+    setGuardando(null);
     if (!r.ok) return avisar({ titulo: "No se quitó", mensaje: r.error, tono: "naranja" });
     avisar({ titulo: "Junta quitada" });
   }
@@ -81,8 +83,9 @@ export function CicloColegiada({ inicial }: { inicial: EstadoColegiada }) {
   async function pausar(pausa: boolean) {
     setGuardando("pausa");
     const r = await pausarColegiadaAccion(pausa);
-    setGuardando(null);
+    // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
+    setGuardando(null);
     if (!r.ok) return avisar({ titulo: "No se pudo", mensaje: r.error, tono: "naranja" });
     avisar({
       titulo: pausa ? "Colegiada en pausa" : "Colegiada reanudada",
@@ -94,8 +97,9 @@ export function CicloColegiada({ inicial }: { inicial: EstadoColegiada }) {
   async function abrirAntes() {
     setGuardando("abrir");
     const r = await abrirCicloAccion(estado.proximo?.juntaId ?? null);
-    setGuardando(null);
+    // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
+    setGuardando(null);
     if (!r.ok) return avisar({ titulo: "No se abrió", mensaje: r.error, tono: "naranja" });
     avisar({ titulo: "Se abrió la carga preliminar" });
   }
@@ -128,7 +132,7 @@ export function CicloColegiada({ inicial }: { inicial: EstadoColegiada }) {
             <div className="cq-grupo" role="group" aria-label={nombre}>
               {varias ? (
                 <div className="cq-fila">
-                  <span className="cq-k">
+                  <span className="cq-k qc-nombre">
                     <b>{nombre}</b>
                   </span>
                   {puede ? (

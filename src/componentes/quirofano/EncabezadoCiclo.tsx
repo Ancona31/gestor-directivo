@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alerta, Boton, BurbujaIcono, Icono, Modal } from "@/componentes/ui";
 import { useEnVivoQuirofano } from "@/app/(personal)/quirofano/configuracion/_configuracion/en-vivo";
 import {
+  cuando,
   encabezadoCiclo,
   instanteEnZona,
   pared,
@@ -84,9 +85,10 @@ export function EncabezadoCiclo({
     setOcupado(true);
     setError(null);
     const r = await accion();
-    setOcupado(false);
     if (!r.ok) setError(r.error ?? "No se pudo. Vuelve a intentarlo.");
+    // Ocupado hasta tener la versión nueva: otro toque con la vieja chocaría.
     await recargar();
+    setOcupado(false);
     return r.ok;
   }
 
@@ -257,7 +259,7 @@ function MoverJunta({
       alCerrar={alCerrar}
       tamano="chico"
       titulo="Mover la junta"
-      descripcion={`Hoy está el ${actual.fecha === estado.hoy ? "día de hoy" : actual.fecha.split("-").reverse().join("/")} a las ${actual.hora}.`}
+      descripcion={`La junta está ${cuando(c.juntaEn, estado.zona, estado.hoy)}.`}
       acciones={
         <>
           <Boton

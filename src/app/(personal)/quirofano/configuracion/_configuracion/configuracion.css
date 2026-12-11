@@ -1031,6 +1031,9 @@ button.cq-celda[aria-expanded="true"] {
 .qc-junta + .qc-junta {
   margin-top: 14px;
 }
+.qc-junta .cq-fila > .qc-nombre {
+  flex: 1 1 auto;
+}
 .qc-selector {
   flex: 0 1 auto;
   max-width: 100%;
@@ -1083,5 +1086,22 @@ button.cq-celda[aria-expanded="true"] {
   .qc-selector {
     flex-basis: 100%;
     margin-left: 0;
+  }
+}
+
+/* Con la pestaña «Colegiada» son cinco: en lo más angosto la barra se desplaza de lado (sin barra
+   visible en reposo) en lugar de apretar los nombres. */
+@media (max-width: 380px) {
+  .cq-pestanas {
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .cq-pestanas::-webkit-scrollbar {
+    display: none;
+  }
+  .cq-pestana {
+    flex: 0 0 auto;
+    padding: 0 10px;
   }
 }

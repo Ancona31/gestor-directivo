@@ -30,7 +30,7 @@
 --
 -- Varias unidades: unidad y servicio obligatorios con llave compuesta; los ciclos con llave
 -- compuesta a su junta; todos los únicos llevan la unidad. Horas en la zona de la unidad
--- (app.instante_en_unidad, 0901); ningún 'America/Merida'.
+-- (app.instante_en_unidad, 0901); ninguna zona escrita a mano.
 
 -- ── 1. Juntas ──────────────────────────────────────────────────────────────────
 -- Los días de la semana siguiente que reparte una junta: de 1 a 7, sin repetir, en orden y
