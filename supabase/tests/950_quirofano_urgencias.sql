@@ -295,6 +295,13 @@ begin
   assert not p.provisional and p.nss = '9500000029' and p.agregado = '2F1970OR' and p.sexo = 'F'
          and p.unidad_id = pg_temp.u('a1'), p::text;
 
+  -- Hora de pared de la unidad: ayer a las 05:10 en A cuenta en la guardia de antier.
+  c := pg_temp.urgencia('{"nombre": "Paciente Pared Local"}',
+                        pg_temp.datos(pg_temp.u('e1'), jsonb_build_object(
+                          'entrada_local', to_char(d, 'YYYY-MM-DD') || 'T05:10')));
+  assert (pg_temp.fila(c)).entrada_en = pg_temp.t('a1', d, 5 * 60 + 10) and (pg_temp.fila(c)).guardia = d - 1;
+  assert (pg_temp.fila(c)).folio_texto = 'UR-' || to_char(d, 'YYMMDD') || '-02', (pg_temp.fila(c)).folio_texto;
+
   -- Lo que falta, en llano.
   assert pg_temp.error_de(format('select pg_temp.urgencia(%L, %L)', '{"nombre": "Paciente Prueba"}',
                                  pg_temp.datos(pg_temp.u('c5'), '{"motivo": null}'))) like '22023: Falta el motivo%';
@@ -309,6 +316,11 @@ begin
   assert pg_temp.error_de(format('select pg_temp.urgencia(%L, %L)', '{"nombre": "Paciente Prueba"}',
                                  pg_temp.datos(pg_temp.u('c5'), jsonb_build_object('entrada_en', now() + interval '1 hour'))))
          like '22023: La hora de entrada no puede%';
+  -- La hora de pared de la unidad (como la escribe la pantalla) es la misma que el instante.
+  assert pg_temp.error_de(format('select pg_temp.urgencia(%L, %L)', '{"nombre": "Paciente Prueba"}',
+                                 pg_temp.datos(pg_temp.u('c5'), jsonb_build_object(
+                                   'entrada_local', to_char(pg_temp.hoy('a1') - 4, 'YYYY-MM-DD') || 'T03:40'))))
+         like '22023: La hora de entrada es de hace más de 3 días%';
   assert pg_temp.error_de(format('select pg_temp.urgencia(%L, %L)', '{"nombre": "Ab"}',
                                  pg_temp.datos(pg_temp.u('c5')))) like '22023: Falta el nombre%';
   assert pg_temp.error_de(format('select pg_temp.urgencia(%L, %L)', '{"nombre": "Paciente Prueba", "agregado": "1M1990OR"}',
@@ -354,7 +366,7 @@ begin
   assert not exists (select from jsonb_array_elements(l -> 'cirujanos') x where x ->> 'tipo' = 'residente');
   assert jsonb_array_length(l -> 'cirujanos') = 2;
   -- Lectura directa: lo del servicio.
-  assert (select count(*) from public.cirugia_urgencias) = 3;
+  assert (select count(*) from public.cirugia_urgencias) = 4;
 end $$;
 
 -- ── 4. Paquete ───────────────────────────────────────────────────────────────────────────────────

@@ -165,6 +165,12 @@ const QUIROFANO_VIGENCIAS: DestinoNavegacion = {
 const SOLO_QUIEN_SOLICITA = new Set([RUTA_SOLICITAR_EXTERNA, RUTA_MIS_SOLICITUDES]);
 
 /**
+ * Cirugía de urgencia (Q3C): la registra cualquiera del servicio (residentes incluidos). Se entra
+ * desde «Mi servicio» (botón «Solicitar urgencia»); no es un destino de la barra.
+ */
+export const RUTA_URGENCIA = `${RUTA_QUIROFANO}/urgencia`;
+
+/**
  * ¿Manda pacientes de consulta externa? El médico de base y el jefe (la base lo vuelve a decidir,
  * `app.externa_solicitante`); los residentes y las computadoras sin persona, no.
  */
@@ -400,6 +406,10 @@ export function padreDeRuta(ruta: string): Padre | null {
   // La consulta externa cuelga de «Mi servicio» (en escritorio la barra ya la muestra).
   if (dentro(r, RUTA_SOLICITAR_EXTERNA) || dentro(r, RUTA_MIS_SOLICITUDES)) {
     return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
+  }
+  // La urgencia cuelga de «Mi servicio» en todos los tamaños (no está en la barra).
+  if (dentro(r, RUTA_URGENCIA)) {
+    return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: false };
   }
   return null;
 }

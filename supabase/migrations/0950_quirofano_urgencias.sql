@@ -157,7 +157,8 @@ revoke all on function app.motivo_urgencia_en_llano(text, text) from public, ano
 --                         nss (opcional), agregado (opcional)}. Sin NSS (o sin agregado), provisional.
 -- p_datos     {diagnostico_cie10, diagnostico_texto, procedimiento_cie9, procedimiento_texto,
 --              motivo, motivo_texto (si 'otro'), cirujano_id, sangre_paquetes (0–10),
---              sangre_tipo (si hay paquetes), material {requiere, texto}, entrada_en (opcional)}
+--              sangre_tipo (si hay paquetes), material {requiere, texto},
+--              entrada_en (instante, opcional) o entrada_local (hora de pared de la unidad, opcional)}
 -- Devuelve el id de la CIRUGÍA (el que usan el paquete, el QR y el cierre). La misma clave devuelve
 -- la misma cirugía.
 create or replace function app.fn_solicitar_urgencia(p_paciente jsonb, p_datos jsonb, p_clave uuid)
@@ -207,11 +208,14 @@ begin
   p_datos := coalesce(p_datos, '{}'::jsonb);
 
   -- Hora de entrada: ahora, o la que se diga (registro tardío de hasta 3 días; nunca futura).
-  if nullif(p_datos ->> 'entrada_en', '') is null then
+  if nullif(p_datos ->> 'entrada_en', '') is null and nullif(p_datos ->> 'entrada_local', '') is null then
     v_entrada := v_ahora;
   else
     begin
-      v_entrada := (p_datos ->> 'entrada_en')::timestamptz;
+      -- `entrada_local`: hora de pared en la zona de la unidad («2026-12-10T03:40»), como la escribe
+      -- la pantalla; `entrada_en`: un instante con zona.
+      v_entrada := coalesce((nullif(p_datos ->> 'entrada_en', ''))::timestamptz,
+                            (p_datos ->> 'entrada_local')::timestamp at time zone app.zona_horaria_unidad(v_unidad));
     exception when others then
       raise exception 'La hora de entrada no es válida' using errcode = '22023';
     end;
@@ -485,7 +489,7 @@ begin
                         and p.tipo in ('jefe', 'medico_base', 'residente')),
     'cirujanos', coalesce((
       select jsonb_agg(jsonb_build_object('id', p.id, 'nombre', p.nombre_completo, 'tipo', p.tipo)
-                       order by p.tipo <> 'jefe', p.nombre_completo)
+                       order by case p.tipo when 'jefe' then 0 else 1 end, p.nombre_completo)
         from public.personal p
        where p.servicio_id = v_servicio and p.activo and p.tipo in ('jefe', 'medico_base')), '[]'::jsonb),
     'censo', coalesce((
@@ -493,6 +497,8 @@ begin
                'estancia_id', e.id, 'paciente', p.nombre_completo, 'cama', e.cama, 'edad', e.edad_al_ingreso,
                'sexo', p.sexo, 'nss', p.nss, 'agregado', p.agregado, 'tipo_sangre', p.tipo_sangre,
                'diagnostico_cie10', e.diagnostico_cie10, 'diagnostico_texto', e.diagnostico_texto,
+               'diagnostico_descripcion', (select d.descripcion from public.cat_diagnosticos d
+                                            where d.cie10 = e.diagnostico_cie10),
                'tratante_id', e.medico_tratante_id,
                'urgencia_abierta', exists (
                  select from public.cirugias c join public.cirugia_urgencias u on u.cirugia_id = c.id

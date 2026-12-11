@@ -17,6 +17,7 @@ import {
   RUTA_VIGENCIAS_EXTERNA,
   RUTA_MAS,
   RUTA_QUIROFANO,
+  RUTA_URGENCIA,
   vistaDeRuta,
 } from "./bloques";
 
@@ -83,6 +84,18 @@ describe("navegación por bloques", () => {
     }
     expect(nombreVista(vistaDeRuta(RUTA_QUIROFANO))).toBe("Quirófano");
     expect(padreDeRuta(RUTA_QUIROFANO)).toBeNull();
+  });
+
+  it("la urgencia es del bloque Quirófano y vuelve a «Mi servicio» en todos los tamaños", () => {
+    const v = vistaDeRuta(RUTA_URGENCIA);
+    expect(v.tipo === "bloque" && v.bloque.clave).toBe("quirofano");
+    expect(padreDeRuta(RUTA_URGENCIA)).toEqual({
+      href: RUTA_QUIROFANO,
+      etiqueta: "Mi servicio",
+      soloTelefono: false,
+    });
+    // No es un destino de la barra: se entra con el botón de «Mi servicio».
+    expect(BLOQUES[1].destinos.some((d) => d.href === RUTA_URGENCIA)).toBe(false);
   });
 
   it("el destino elegido es el más específico", () => {
