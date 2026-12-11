@@ -12,7 +12,8 @@ import {
 } from "@/lib/material/sistemas";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../_componentes/useCambios";
-import { guardarJuego } from "./acciones";
+import { ConfirmarAjuste, FilaAjuste, Grupo } from "../proveedores/piezas";
+import { activarJuego, guardarJuego } from "./acciones";
 import { BuscadorDePiezas, CampoBusqueda, FilaPieza } from "./piezas";
 
 const SIN_CONEXION = () => ({
@@ -29,6 +30,7 @@ export function EditorJuego({
   juego,
   juegos,
   alGuardado,
+  alActivado,
   alCancelar,
   aviso,
 }: {
@@ -37,6 +39,8 @@ export function EditorJuego({
   juego: JuegoMaterial | null;
   juegos: readonly JuegoMaterial[];
   alGuardado: (j: JuegoMaterial, mensaje: string) => void;
+  /** Se desactivó o reactivó (la lista se vuelve a leer sola). */
+  alActivado?: (mensaje: string) => void;
   alCancelar: () => void;
 }) {
   const id = useId();
@@ -45,6 +49,8 @@ export function EditorJuego({
   const [claves, setClaves] = useState<ClaveDeJuego[]>(juego?.claves ?? []);
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [ajustar, setAjustar] = useState(false);
+  const activo = juego?.activo ?? true;
   const choca = nombreOcupado(nombre, juegos, juego?.id ?? null);
   const puestas = new Set(claves.map((c) => c.clave));
   const sucio =
@@ -75,6 +81,21 @@ export function EditorJuego({
     );
   }
 
+  function activarlo() {
+    if (!juego) return;
+    setAjustar(false);
+    guardar(
+      () => activarJuego(juego.id, !activo, juego.version).catch(siFallaLaAccion(SIN_CONEXION)),
+      (j) => {
+        const m = j.activo
+          ? `«${j.nombre}» está activo otra vez.`
+          : `«${j.nombre}» quedó desactivado.`;
+        alActivado?.(m);
+        return alActivado ? null : { mensaje: m };
+      },
+    );
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <section
@@ -85,6 +106,7 @@ export function EditorJuego({
           <Insignia tono="gris" icono="capas">
             Juego completo
           </Insignia>
+          {activo ? null : <Insignia tono="gris">Desactivado</Insignia>}
           {juego && juego.sistemas > 0 ? (
             <span className="text-pie text-texto-secundario">
               Lo {juego.sistemas === 1 ? "lleva 1 sistema" : `llevan ${juego.sistemas} sistemas`}:
@@ -179,6 +201,68 @@ export function EditorJuego({
           Solo tornillería y piezas que van completas. El instrumental lo trae el proveedor.
         </p>
       </section>
+
+      {juego ? (
+        <section aria-label="Desactivar o reactivar" className="flex flex-col">
+          <Grupo>
+            <FilaAjuste
+              texto={activo ? "Desactivar juego" : "Reactivar juego"}
+              destructiva={activo}
+              alTocar={() => setAjustar(true)}
+              deshabilitada={ocupado || sucio}
+            />
+          </Grupo>
+          <p className="px-4 pt-1.5 text-pie text-texto-secundario">
+            {activo
+              ? juego.sistemas
+                ? `Lo usan ${juego.sistemas === 1 ? "1 sistema" : `${juego.sistemas} sistemas`}: lo siguen llevando.`
+                : "Ningún sistema lo usa."
+              : "No se ofrece para sistemas nuevos."}
+          </p>
+          <ConfirmarAjuste
+            abierto={ajustar}
+            titulo={activo ? "¿Desactivar el juego?" : "¿Reactivar el juego?"}
+            accion={activo ? "Desactivar" : "Reactivar"}
+            destructiva={activo}
+            ocupado={ocupado}
+            consecuencias={
+              activo
+                ? [
+                    {
+                      icono: "capas",
+                      color: "gris",
+                      titulo: "Ya no se ofrece para sistemas nuevos",
+                    },
+                    {
+                      icono: "cheque",
+                      color: "verde",
+                      titulo: juego.sistemas
+                        ? `Lo usan ${juego.sistemas === 1 ? "1 sistema" : `${juego.sistemas} sistemas`}`
+                        : "Ningún sistema lo usa",
+                      detalle: juego.sistemas
+                        ? "Lo siguen llevando; el médico lo sigue viendo."
+                        : undefined,
+                    },
+                    {
+                      icono: "deshacer",
+                      color: "gris",
+                      titulo: "Se puede reactivar",
+                      detalle: "Nada se borra.",
+                    },
+                  ]
+                : [
+                    {
+                      icono: "capas",
+                      color: "verde",
+                      titulo: "Se vuelve a ofrecer para sistemas",
+                    },
+                  ]
+            }
+            alConfirmar={activarlo}
+            alCerrar={() => setAjustar(false)}
+          />
+        </section>
+      ) : null}
 
       <div className="sticky bottom-[calc(-7rem-env(safe-area-inset-bottom))] z-10 lg:bottom-0 -mx-4 flex flex-col gap-2 bg-[linear-gradient(to_bottom,transparent,var(--color-fondo)_1rem)] px-4 pt-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:mx-0 lg:px-0">
         {error ? (

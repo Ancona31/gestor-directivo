@@ -425,36 +425,40 @@ export function EditorSistema({
                   aria-label="Juegos completos"
                   className="flex list-none flex-col pl-0"
                 >
-                  {juegos.map((j) => {
-                    const puesto = juegosPuestos.has(j.id);
-                    return (
-                      <FilaPieza
-                        key={j.id}
-                        nombre={j.nombre}
-                        detalle={`${j.claves.length} ${j.claves.length === 1 ? "pieza" : "piezas"}`}
-                        accion={
-                          <BotonPoner
-                            puesta={puesto}
-                            nombre={j.nombre}
-                            alTocar={() => {
-                              const i = borrador.renglones.findIndex(
-                                (x) => x.tipo === "juego" && x.juegoId === j.id,
-                              );
-                              if (!puesto) alCambiar(agregarRenglon(borrador, juegoComoRenglon(j)));
-                              else if (i >= 0) {
-                                const sinEl = quitarAgregado(borrador, i);
-                                alCambiar(
-                                  sinEl.renglones.length < borrador.renglones.length
-                                    ? sinEl
-                                    : alternarRenglon(borrador, i),
+                  {juegos
+                    // Un juego desactivado ya no se ofrece; el que el sistema ya lleva, sí.
+                    .filter((j) => j.activo || juegosPuestos.has(j.id))
+                    .map((j) => {
+                      const puesto = juegosPuestos.has(j.id);
+                      return (
+                        <FilaPieza
+                          key={j.id}
+                          nombre={j.nombre}
+                          detalle={`${j.claves.length} ${j.claves.length === 1 ? "pieza" : "piezas"}`}
+                          accion={
+                            <BotonPoner
+                              puesta={puesto}
+                              nombre={j.nombre}
+                              alTocar={() => {
+                                const i = borrador.renglones.findIndex(
+                                  (x) => x.tipo === "juego" && x.juegoId === j.id,
                                 );
-                              }
-                            }}
-                          />
-                        }
-                      />
-                    );
-                  })}
+                                if (!puesto)
+                                  alCambiar(agregarRenglon(borrador, juegoComoRenglon(j)));
+                                else if (i >= 0) {
+                                  const sinEl = quitarAgregado(borrador, i);
+                                  alCambiar(
+                                    sinEl.renglones.length < borrador.renglones.length
+                                      ? sinEl
+                                      : alternarRenglon(borrador, i),
+                                  );
+                                }
+                              }}
+                            />
+                          }
+                        />
+                      );
+                    })}
                 </ul>
                 <button
                   type="button"

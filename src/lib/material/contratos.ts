@@ -4,6 +4,7 @@
  * pantalla, validaciones del lado del cliente y «quién lo trae» de un sistema. Lógica pura: sin
  * red, sin React. Solo la jefatura ve esto (hay precios).
  */
+import type { CambioProveedor } from "./cambios";
 import type { CargaExcel } from "./cotejo";
 import type {
   BorradorSistema,
@@ -23,7 +24,8 @@ export const CLAVES_GRUPO_MAX = 300;
 /** Un peso por debajo del límite de numeric(14, 2). */
 export const MONTO_MAX = 999_999_999_999.99;
 
-export type EstadoContrato = "vigente" | "extension" | "proximo" | "anterior";
+/** desactivado: se desactivó desde la pantalla (1027); desde ese día no trae nada. */
+export type EstadoContrato = "vigente" | "extension" | "proximo" | "anterior" | "desactivado";
 
 export interface FilaEmpresa {
   id: string;
@@ -31,6 +33,8 @@ export interface FilaEmpresa {
   contacto: string | null;
   telefono: string | null;
   correo: string | null;
+  /** false: desactivado (no recibe contratos nuevos; su historia se queda). */
+  activo: boolean;
   version: number;
   contratos: number;
   /** El contrato que resume la lista (vigente o en extensión; si no, el más reciente). */
@@ -68,6 +72,8 @@ export interface ContratoDeEmpresa {
   montoMaximo: number | null;
   estado: EstadoContrato;
   extensionDesde: string | null;
+  /** Desde cuándo está desactivado (null = activo). */
+  desactivadoEn: string | null;
   version: number;
   extensiones: ExtensionContrato[];
   grupos: GrupoResumen[];
@@ -84,11 +90,14 @@ export interface FichaEmpresa {
   contacto: string | null;
   telefono: string | null;
   correo: string | null;
+  activo: boolean;
   version: number;
   contratos: ContratoDeEmpresa[];
   personas: PersonaConAcceso[];
   /** Los Excel aplicados a sus contratos, con sus discrepancias resueltas (etapa 4). */
   cargas?: CargaExcel[];
+  /** Quién trae qué cambió con la escritura que devolvió esta ficha (1052). */
+  cambios?: CambioProveedor[];
 }
 
 export interface ClaveDeGrupo {
@@ -100,6 +109,8 @@ export interface ClaveDeGrupo {
   pasaEn: string | null;
   version: number;
   excluida: boolean;
+  /** Se quitó a mano desde pasaEn (nadie la trae desde ese día); si no, pasó a otro proveedor. */
+  quitada: boolean;
 }
 
 export interface GrupoContrato {
@@ -164,7 +175,13 @@ const objetos = (v: unknown): Record<string, unknown>[] =>
   Array.isArray(v)
     ? v.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null)
     : [];
-const ESTADOS: readonly EstadoContrato[] = ["vigente", "extension", "proximo", "anterior"];
+const ESTADOS: readonly EstadoContrato[] = [
+  "vigente",
+  "extension",
+  "proximo",
+  "anterior",
+  "desactivado",
+];
 const estado = (v: unknown): EstadoContrato =>
   ESTADOS.includes(v as EstadoContrato) ? (v as EstadoContrato) : "anterior";
 
@@ -175,6 +192,7 @@ export function filaEmpresaDe(f: Record<string, unknown>): FilaEmpresa {
     contacto: textoONulo(f.contacto),
     telefono: textoONulo(f.telefono),
     correo: textoONulo(f.correo),
+    activo: f.activo !== false,
     version: numero(f.version),
     contratos: numero(f.contratos),
     contratoId: textoONulo(f.contrato_id),
@@ -197,6 +215,7 @@ export function contratoDe(c: Record<string, unknown>): ContratoDeEmpresa {
     montoMaximo: numeroONulo(c.monto_maximo),
     estado: estado(c.estado),
     extensionDesde: textoONulo(c.extension_desde),
+    desactivadoEn: textoONulo(c.desactivado_en),
     version: numero(c.version),
     extensiones: objetos(c.extensiones).map((x) => ({
       id: texto(x.id),
@@ -222,6 +241,7 @@ export function fichaEmpresaDe(f: Record<string, unknown>): FichaEmpresa {
     contacto: textoONulo(f.contacto),
     telefono: textoONulo(f.telefono),
     correo: textoONulo(f.correo),
+    activo: f.activo !== false,
     version: numero(f.version),
     contratos: objetos(f.contratos).map(contratoDe),
     personas: objetos(f.personas).map((p) => ({
@@ -251,6 +271,7 @@ export function grupoContratoDe(f: Record<string, unknown>): GrupoContrato {
       pasaEn: textoONulo(k.pasa_en),
       version: numero(k.version),
       excluida: k.excluida === true,
+      quitada: k.quitada === true,
     })),
   };
 }
@@ -392,15 +413,22 @@ export const ETIQUETA_ESTADO: Record<
   extension: { texto: "En extensión", tono: "naranja" },
   proximo: { texto: "Próximo", tono: "acento" },
   anterior: { texto: "Anterior", tono: "gris" },
+  desactivado: { texto: "Desactivado", tono: "gris" },
 };
+
+/** ¿Este contrato le impide desactivar a su proveedor? (vigente, en extensión o por empezar). */
+export const contratoVivo = (c: ContratoDeEmpresa): boolean =>
+  c.estado === "vigente" || c.estado === "extension" || c.estado === "proximo";
 
 /** «Contrato 2026 · 7 grupos · 26 claves · en extensión» o «Sin contrato». */
 export function resumenEmpresa(e: FilaEmpresa): string {
+  if (!e.activo) return "Desactivado";
   if (!e.contratoId || e.anio === null) return "Sin contrato";
   const base = `Contrato ${e.anio} · ${plural(e.grupos, "grupo", "grupos")} · ${plural(e.claves, "clave", "claves")}`;
   if (e.estado === "extension") return `${base} · en extensión`;
   if (e.estado === "anterior") return `${base} · terminado`;
   if (e.estado === "proximo") return `${base} · próximo`;
+  if (e.estado === "desactivado") return `Contrato ${e.anio} · desactivado`;
   return base;
 }
 

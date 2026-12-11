@@ -456,3 +456,75 @@ otro servicio):
 Sin verificar aquí: sesión real de jefe (no hay Supabase Auth local; se recorrió con una página
 temporal que llamaba las mismas funciones en una base local), `tipos:bd:verificar` (CI), un `.xls`
 viejo y un Excel real de contrato (solo se probó con uno ficticio generado con la forma descrita).
+
+## 10. Cierre de pendientes (12-dic)
+
+Migraciones nuevas, cada una junto a su tema, sin editar las aplicadas: 1027 (desactivar desde la
+pantalla), 1033 (prefijos CIE-9 de fábrica, generada), 1034 (desactivar un juego), 1043 (un Excel
+no entra a un contrato desactivado) y 1052 (aviso visible de cambio de proveedor). Prueba
+`supabase/tests/1052_material_cierre.sql` (dos unidades; la vecina no ve ni toca nada).
+
+**Aviso de cambio de proveedor (1052).** `app.cambios_proveedor_material(p_contrato uuid default
+null)` → `vigente_desde, vigente_hasta, empresa_anterior, anterior, empresa_nueva, nueva, claves
+jsonb [{clave, nombre_corto}], motivo, creado_en, quien`; solo jefatura (42501). Con contrato: lo
+que causó su última escritura (los avisos y el `actualizado_en` del contrato comparten la hora de la
+transacción). Sin contrato: lo que la pantalla avisa, NETO por clave y fecha (de quién la traía
+antes del primer cambio a quién la trae hoy en esa fecha; ida y vuelta no sale), de los cambios que
+siguen valiendo y empiezan hoy o después o se hicieron en los últimos 30 días.
+`material_cambios_proveedor.orden` (identidad) desempata los de una misma transacción. Pantalla:
+«N claves cambian de proveedor desde <fecha>» plegado por día en la lista de proveedores; al tocar,
+de quién a quién, hasta cuándo, las claves (6 a la vista) y el motivo. El mismo aviso en el «Listo»
+del Excel, tras «Pasarlo a este proveedor» (alta o agregar grupos), al desactivar o reactivar un
+contrato y al quitar o volver a poner una clave. Sin contar pedidos (Quirófano).
+
+**Excel → aviso.** Probado: aplicar un Excel que se lleva un grupo y una clave de otro proveedor
+emite UNA fila (Ortomédica → Traumasur desde el inicio del contrato nuevo, las tres claves, motivo
+«Pasado a otro proveedor, grupo agregado, clave agregada»); deshacer la carga, la contraria («Clave
+quitada, grupo quitado, grupo recuperado, clave recuperada»). El disparador de 1051 ya lo hacía bien;
+no hubo que arreglar nada de raíz. Lo único que faltaba era leerlo neto (ida y vuelta).
+
+**Desactivar desde la pantalla (1027, 1034).** Nada se borra; todo con versión optimista y solo
+jefatura.
+
+- `app.fn_activar_empresa_proveedora(p_id uuid, p_activo boolean, p_version integer) → integer`. No
+  con un contrato vigente, en extensión **o próximo** (22023, hint `contrato_vivo`; conservador: el
+  próximo también trae claves). Desactivado: no recibe contratos nuevos (disparador
+  `contrato_desactivado`), no se reactivan sus contratos; va al final de la lista.
+- `app.fn_activar_contrato_material(p_id uuid, p_activo boolean, p_version integer) → integer`.
+  Columna nueva `contratos_material.desactivado_en`: desde HOY (`app.hoy_del_servicio`) no trae nada,
+  ni en extensión; lo de antes se queda (precios y cirugías anteriores). Antes de empezar = nunca
+  trajo nada y no corta la extensión de otro contrato de la empresa. Estado nuevo `desactivado`.
+  Reactivar: si nadie tomó mientras sus claves o grupos (22023 `exclusividad`) y su proveedor está
+  activo. Un contrato desactivado no se cambia (datos, grupos, claves, Excel: 22023).
+- `app.fn_quitar_clave_contrato(p_fila uuid, p_version integer) → integer` y
+  `app.fn_reponer_clave_contrato(p_fila uuid, p_version integer) → integer` (versión del contrato).
+  Quitar = `pasa_en = hoy` (la columna de «Pasarlo a este proveedor»; si no ha empezado, `activo =
+  false`); la pantalla lo distingue (`quitada` en `app.grupo_contrato_material`: nadie la trae desde
+  ese día). Volver a ponerla: si nadie la trae desde entonces.
+- `app.fn_activar_juego_material(p_id uuid, p_activo boolean, p_version integer) → integer`.
+  Desactivado: no se ofrece para sistemas nuevos (selector del editor, `app.juegos_material` para no
+  jefatura, `fn_guardar_sistema_material` rechaza agregarlo) pero los sistemas que ya lo llevan se
+  siguen guardando y el médico lo sigue viendo (antes `app.sistema_material` lo escondía). En
+  pantalla: «Lo usan N sistemas: lo siguen llevando».
+- Cambian (misma firma): `estado_contrato_material`, `contratos_de_claves_en` (la extensión termina
+  en el corte de la fila: `pasa_en` o `desactivado_en`), `recalcular_vigencias_contrato`,
+  `contrato_para_cambiar`, `empresas_proveedoras`, `empresa_proveedora` (`desactivado_en`),
+  `grupo_contrato_material` (`quitada`), `reparto_claves_material` (corta también en `pasa_en` y
+  `desactivado_en`), `material_reparto_antes` (motivos «contrato desactivado/reactivado» y el que
+  deja la función que escribe en `app.material_accion`: «clave quitada», «clave vuelta a poner»),
+  `sistema_material`, `fn_guardar_sistema_material`; los disparadores de `contratos_material` miran
+  también `desactivado_en`.
+- Confirmación: hoja con la lista de lo que pasa (como Ajustes) y un solo botón; si algo lo impide,
+  lo dice y no hay botón. Quitar una clave: menú «…» de la fila (mover a otro grupo / quitar / volver
+  a ponerla).
+
+**Prefijos CIE-9 (1033).** `docs/referencias/catalogo-nacional/sistemas-cie9.csv` (140 sistemas, 20
+con `revisar=sí`) → `scripts/material/generar-cie9.mjs` (`--verificar`) → 1033:
+`app.cie9_de_fabrica(p_sistema text) → text[]`, `app.sembrar_cie9_material(p_servicio uuid) →
+integer` (internas). Los sistemas sugeridos de cada servicio existente reciben prefijos SOLO si los
+tienen vacíos (por `de_fabrica`); los servicios nuevos nacen con ellos por un disparador BEFORE
+INSERT en `sistemas_material` (versión 1; sin siembra, por el interruptor de pruebas, no hay filas).
+La 1031 no se tocó; la prueba 1030 ahora espera los prefijos en el sugerido que revisa.
+
+Sin verificar aquí: sesión real de jefe (no hay Supabase Auth local; se recorrió con una página
+temporal que montaba los componentes reales con datos ficticios) y `tipos:bd:verificar` (CI).

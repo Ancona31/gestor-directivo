@@ -1,7 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Campo, clases, FilaCampos, Icono } from "@/componentes/ui";
+import {
+  Boton,
+  Campo,
+  clases,
+  FilaCampos,
+  FilaLista,
+  Hoja,
+  Icono,
+  Lista,
+  type ColorSistema,
+  type NombreIcono,
+} from "@/componentes/ui";
 import {
   NOMBRE_EMPRESA_MAX,
   NUMERO_CONTRATO_MAX,
@@ -213,5 +224,112 @@ export function FormContrato({
         </p>
       ) : null}
     </div>
+  );
+}
+
+export interface Consecuencia {
+  icono: NombreIcono;
+  color: ColorSistema;
+  titulo: ReactNode;
+  detalle?: ReactNode;
+}
+
+/**
+ * Confirmar desactivar o reactivar (proveedor, contrato, clave, juego): una hoja con la lista de lo
+ * que pasa, como en Ajustes, y un solo botón. Si algo lo impide, `bloqueo` lo dice y no hay botón.
+ */
+export function ConfirmarAjuste({
+  abierto,
+  titulo,
+  consecuencias,
+  accion,
+  destructiva,
+  bloqueo,
+  ocupado,
+  alConfirmar,
+  alCerrar,
+}: {
+  abierto: boolean;
+  titulo: string;
+  consecuencias: Consecuencia[];
+  /** El texto del botón («Desactivar», «Reactivar»). */
+  accion: string;
+  destructiva: boolean;
+  bloqueo?: ReactNode;
+  ocupado?: boolean;
+  alConfirmar: () => void;
+  alCerrar: () => void;
+}) {
+  return (
+    <Hoja
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo={titulo}
+      tamano="chico"
+      accionIzquierda={
+        <Boton variante="plano" onClick={alCerrar}>
+          Cancelar
+        </Boton>
+      }
+      acciones={
+        bloqueo ? undefined : (
+          <Boton
+            variante={destructiva ? "peligro" : "primario"}
+            tamano="grande"
+            ancho="completo"
+            onClick={alConfirmar}
+            cargando={ocupado}
+          >
+            {accion}
+          </Boton>
+        )
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Lista aria-label="Qué pasa">
+          {consecuencias.map((c, i) => (
+            <FilaLista
+              key={i}
+              icono={c.icono}
+              colorIcono={c.color}
+              titulo={c.titulo}
+              detalle={c.detalle}
+            />
+          ))}
+        </Lista>
+        {bloqueo ? (
+          <p className="px-1 text-pie font-semibold text-rojo-texto" role="alert">
+            {bloqueo}
+          </p>
+        ) : null}
+      </div>
+    </Hoja>
+  );
+}
+
+/** La fila de «Desactivar…» o «Reactivar…» al pie de una tarjeta (texto rojo o azul). */
+export function FilaAjuste({
+  texto,
+  destructiva,
+  alTocar,
+  deshabilitada,
+}: {
+  texto: string;
+  destructiva: boolean;
+  alTocar: () => void;
+  deshabilitada?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={alTocar}
+      disabled={deshabilitada}
+      className={clases(
+        "flex min-h-[3.25rem] w-full items-center border-t border-separador px-4 text-left text-cuerpo focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado disabled:opacity-40 [@media(hover:hover)]:hover:bg-superficie-presionada/60",
+        destructiva ? "text-rojo-texto" : "text-acento",
+      )}
+    >
+      {texto}
+    </button>
   );
 }

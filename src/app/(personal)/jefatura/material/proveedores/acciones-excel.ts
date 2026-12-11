@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
+import { cambioProveedorDe, type CambioProveedor } from "@/lib/material/cambios";
 import {
   decisionesValidas,
   elementoDe,
@@ -87,7 +88,7 @@ export async function aplicarExcel(
   archivo: unknown,
   renglones: unknown,
   decisiones: unknown,
-): Promise<Resultado<{ carga: ResumenCarga; repetido: boolean }>> {
+): Promise<Resultado<{ carga: ResumenCarga; repetido: boolean; cambios?: CambioProveedor[] }>> {
   const lista = renglonesValidos(renglones);
   const dec = decisionesValidas(decisiones);
   if (!esId(contratoId) || !esVersion(version) || !esId(idempotencia) || !lista || !dec)
@@ -128,11 +129,24 @@ export async function aplicarExcel(
   const hecho = data?.[0];
   if (!hecho) return { ok: false, error: "No se pudo. Vuelve a intentarlo." };
   refresh();
-  const carga = await app.rpc("carga_excel_material", { p_id: hecho.importacion_id });
+  const [carga, cambios] = await Promise.all([
+    app.rpc("carga_excel_material", { p_id: hecho.importacion_id }),
+    // Qué claves cambiaron de proveedor con esta carga (1052); en un doble envío, nada nuevo.
+    hecho.repetido
+      ? Promise.resolve({ data: [], error: null })
+      : app.rpc("cambios_proveedor_material", { p_contrato: contratoId }),
+  ]);
   const fila = carga.data?.[0];
   if (carga.error || !fila)
     return { ok: false, error: "Se aplicó, pero no se pudo leer el resumen. Recarga la página." };
-  return { ok: true, valor: { carga: resumenCargaDe(fila), repetido: hecho.repetido } };
+  return {
+    ok: true,
+    valor: {
+      carga: resumenCargaDe(fila),
+      repetido: hecho.repetido,
+      cambios: cambios.error ? [] : (cambios.data ?? []).map((f) => cambioProveedorDe(f)),
+    },
+  };
 }
 
 /** Deja el contrato (y los de otros proveedores que se tocaron) como antes de la carga. */

@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { Alerta, Boton, Campo, clases, Hoja, Icono, Insignia } from "@/componentes/ui";
 import {
+  contratoVivo,
   diaSiguiente,
   errorDeContrato,
   errorDeProveedor,
@@ -25,9 +26,24 @@ import {
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../_componentes/useCambios";
 import type { CargaExcel } from "@/lib/material/cotejo";
-import { anotarExtension, anularExtension, guardarContrato, guardarEmpresa } from "./acciones";
+import {
+  activarContrato,
+  activarEmpresa,
+  anotarExtension,
+  anularExtension,
+  guardarContrato,
+  guardarEmpresa,
+} from "./acciones";
 import { DiscrepanciasResueltas, discrepanciasDe } from "./DiscrepanciasResueltas";
-import { Apartado, BotonIcono, FormContrato, Grupo } from "./piezas";
+import {
+  Apartado,
+  BotonIcono,
+  ConfirmarAjuste,
+  FilaAjuste,
+  FormContrato,
+  Grupo,
+  type Consecuencia,
+} from "./piezas";
 import type { ContratoParaExcel } from "./SubirExcel";
 
 const SIN_CONEXION = () => ({
@@ -82,8 +98,27 @@ export function FichaDeEmpresa({
   const original = datosDe(ficha);
   const sucio = JSON.stringify(datos) !== JSON.stringify(original);
   const error = errorDeProveedor(datos);
-  const anteriores = ficha.contratos.filter((c) => c.estado === "anterior");
-  const vivos = ficha.contratos.filter((c) => c.estado !== "anterior");
+  const anteriores = ficha.contratos.filter(
+    (c) => c.estado === "anterior" || c.estado === "desactivado",
+  );
+  const vivos = ficha.contratos.filter(
+    (c) => c.estado !== "anterior" && c.estado !== "desactivado",
+  );
+  const [ajustar, setAjustar] = useState(false);
+  const cambiosEmpresa = useCambios();
+  const vivo = ficha.contratos.find(contratoVivo);
+
+  function activarla() {
+    setAjustar(false);
+    cambiosEmpresa.guardar(
+      () =>
+        activarEmpresa(ficha.id, !ficha.activo, ficha.version).catch(siFallaLaAccion(SIN_CONEXION)),
+      (f) => {
+        alCambiar(f, f.activo ? "Proveedor reactivado." : "Proveedor desactivado.");
+        return null;
+      },
+    );
+  }
 
   function guardarDatos() {
     if (error) {
@@ -132,8 +167,12 @@ export function FichaDeEmpresa({
           aria-invalid={mostrarError && error ? true : undefined}
           className="-mx-2 min-h-11 w-[calc(100%+1rem)] rounded-[10px] bg-transparent px-2 py-1 text-titulo-2 font-bold text-texto outline-none focus-visible:bg-relleno-suave focus-visible:outline-3 focus-visible:outline-foco [@media(hover:hover)]:hover:bg-relleno-suave"
         />
-        <p className="pt-1 text-subencabezado text-texto-secundario">
-          {resumen ? resumenEmpresa(resumen) : "Sin contrato"}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-subencabezado text-texto-secundario">
+          {ficha.activo ? (
+            <span>{resumen ? resumenEmpresa(resumen) : "Sin contrato"}</span>
+          ) : (
+            <Insignia tono="gris">Desactivado</Insignia>
+          )}
         </p>
       </Grupo>
 
@@ -204,17 +243,19 @@ export function FichaDeEmpresa({
           </div>
         </>
       ) : null}
-      <div className="pt-3">
-        <Boton
-          variante="tintado"
-          tamano="grande"
-          ancho="completo"
-          icono="mas"
-          onClick={alAgregarContrato}
-        >
-          Agregar contrato
-        </Boton>
-      </div>
+      {ficha.activo ? (
+        <div className="pt-3">
+          <Boton
+            variante="tintado"
+            tamano="grande"
+            ancho="completo"
+            icono="mas"
+            onClick={alAgregarContrato}
+          >
+            Agregar contrato
+          </Boton>
+        </div>
+      ) : null}
 
       <Apartado>Contacto</Apartado>
       <Grupo>
@@ -284,6 +325,62 @@ export function FichaDeEmpresa({
       <p className="px-4 pt-1.5 text-pie text-texto-secundario">
         Solo lectura: las cuentas se administran en Acceso.
       </p>
+
+      <div className="pt-4">
+        <Grupo>
+          <FilaAjuste
+            texto={ficha.activo ? "Desactivar proveedor" : "Reactivar proveedor"}
+            destructiva={ficha.activo}
+            alTocar={() => setAjustar(true)}
+            deshabilitada={cambiosEmpresa.ocupado}
+          />
+        </Grupo>
+        <p className="px-4 pt-1.5 text-pie text-texto-secundario">Nada se borra.</p>
+        {cambiosEmpresa.avisos ? <div className="pt-2">{cambiosEmpresa.avisos}</div> : null}
+      </div>
+      <ConfirmarAjuste
+        abierto={ajustar}
+        titulo={ficha.activo ? "¿Desactivar proveedor?" : "¿Reactivar proveedor?"}
+        accion={ficha.activo ? "Desactivar" : "Reactivar"}
+        destructiva={ficha.activo}
+        ocupado={cambiosEmpresa.ocupado}
+        bloqueo={
+          ficha.activo && vivo
+            ? `Primero desactiva su contrato ${vivo.anio} (${ETIQUETA_ESTADO[vivo.estado].texto.toLowerCase()}).`
+            : undefined
+        }
+        consecuencias={
+          ficha.activo
+            ? [
+                {
+                  icono: "edificio",
+                  color: "gris",
+                  titulo: "No se le agregan contratos",
+                  detalle: "Queda al final de la lista.",
+                },
+                {
+                  icono: "reloj",
+                  color: "azul",
+                  titulo: "Sus contratos se quedan",
+                  detalle: "Con sus precios, en la historia.",
+                },
+                {
+                  icono: "personas",
+                  color: "indigo",
+                  titulo: "Sus cuentas siguen en Acceso",
+                },
+              ]
+            : [
+                {
+                  icono: "edificio",
+                  color: "verde",
+                  titulo: "Vuelve a recibir contratos",
+                },
+              ]
+        }
+        alConfirmar={activarla}
+        alCerrar={() => setAjustar(false)}
+      />
     </div>
   );
 }
@@ -316,8 +413,58 @@ function TarjetaContrato({
   const [editando, setEditando] = useState(false);
   const [extension, setExtension] = useState(false);
   const [quitar, setQuitar] = useState<ExtensionContrato | null>(null);
+  const [ajustar, setAjustar] = useState(false);
   const { guardar, ocupado, avisos } = useCambios();
   const etiqueta = ETIQUETA_ESTADO[c.estado];
+  const desactivado = c.desactivadoEn !== null;
+  const claves = c.grupos.reduce((n, g) => n + g.claves, 0);
+
+  function activarlo() {
+    setAjustar(false);
+    guardar(
+      () =>
+        activarContrato(c.id, empresaId, desactivado, c.version).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
+      (f) => {
+        alCambiar(f, desactivado ? "Contrato reactivado." : "Contrato desactivado.");
+        return null;
+      },
+    );
+  }
+
+  const consecuencias: Consecuencia[] = desactivado
+    ? [
+        {
+          icono: "intercambio",
+          color: "verde",
+          titulo: `Vuelve a traer ${plural(claves, "clave", "claves")}`,
+          detalle: "En su vigencia, si nadie las tomó mientras.",
+        },
+      ]
+    : [
+        {
+          icono: "intercambio",
+          color: "naranja",
+          titulo:
+            c.estado === "proximo"
+              ? `Nunca empieza: ${plural(claves, "clave queda", "claves quedan")} sin él`
+              : `${plural(claves, "clave queda", "claves quedan")} sin él desde hoy`,
+          detalle: "Te avisamos cuáles cambian de proveedor.",
+        },
+        {
+          icono: "reloj",
+          color: "azul",
+          titulo: "Lo de antes no cambia",
+          detalle: "Precios y cirugías antes de hoy siguen con él.",
+        },
+        {
+          icono: "deshacer",
+          color: "gris",
+          titulo: "Se puede reactivar",
+          detalle: "Nada se borra.",
+        },
+      ];
 
   function anular(x: ExtensionContrato) {
     setQuitar(null);
@@ -382,15 +529,23 @@ function TarjetaContrato({
               {c.montoMaximo !== null ? <span>Máximo {formatoPesos(c.montoMaximo)}</span> : null}
             </div>
           ) : null}
-          <div className="absolute top-1 right-1">
-            <BotonIcono
-              icono="lapiz"
-              etiqueta={`Editar datos del contrato ${c.numero}`}
-              ayuda="Editar número, vigencia, partida y montos"
-              alTocar={() => setEditando(true)}
-            />
-          </div>
+          {desactivado ? null : (
+            <div className="absolute top-1 right-1">
+              <BotonIcono
+                icono="lapiz"
+                etiqueta={`Editar datos del contrato ${c.numero}`}
+                ayuda="Editar número, vigencia, partida y montos"
+                alTocar={() => setEditando(true)}
+              />
+            </div>
+          )}
         </div>
+
+        {desactivado && c.desactivadoEn ? (
+          <p className="border-t border-separador px-4 py-2.5 text-subencabezado text-texto-secundario">
+            Desactivado desde el {fechaLarga(c.desactivadoEn)}
+          </p>
+        ) : null}
 
         {c.estado === "extension" && c.extensionDesde ? (
           <div className="px-3 pb-1">
@@ -488,20 +643,22 @@ function TarjetaContrato({
             ))}
           </ul>
         )}
-        <div className="grid grid-cols-1 gap-2 border-t border-separador p-3 sm:grid-cols-2">
-          <Boton
-            variante="tintado"
-            icono="subir"
-            ancho="completo"
-            onClick={alSubirExcel}
-            title="La app lee grupos, claves y precios, y los compara con el catálogo nacional"
-          >
-            Subir su Excel
-          </Boton>
-          <Boton variante="gris" icono="mas" ancho="completo" onClick={alAgregarGrupos}>
-            Agregar grupos a mano
-          </Boton>
-        </div>
+        {desactivado ? null : (
+          <div className="grid grid-cols-1 gap-2 border-t border-separador p-3 sm:grid-cols-2">
+            <Boton
+              variante="tintado"
+              icono="subir"
+              ancho="completo"
+              onClick={alSubirExcel}
+              title="La app lee grupos, claves y precios, y los compara con el catálogo nacional"
+            >
+              Subir su Excel
+            </Boton>
+            <Boton variante="gris" icono="mas" ancho="completo" onClick={alAgregarGrupos}>
+              Agregar grupos a mano
+            </Boton>
+          </div>
+        )}
         {cargas.length ? (
           <button
             type="button"
@@ -524,8 +681,26 @@ function TarjetaContrato({
             />
           </button>
         ) : null}
+        <FilaAjuste
+          texto={desactivado ? "Reactivar contrato" : "Desactivar contrato"}
+          destructiva={!desactivado}
+          alTocar={() => setAjustar(true)}
+          deshabilitada={ocupado}
+        />
         {avisos ? <div className="px-3 pb-3">{avisos}</div> : null}
       </div>
+      <ConfirmarAjuste
+        abierto={ajustar}
+        titulo={
+          desactivado ? `¿Reactivar el contrato ${c.anio}?` : `¿Desactivar el contrato ${c.anio}?`
+        }
+        accion={desactivado ? "Reactivar" : "Desactivar"}
+        destructiva={!desactivado}
+        ocupado={ocupado}
+        consecuencias={consecuencias}
+        alConfirmar={activarlo}
+        alCerrar={() => setAjustar(false)}
+      />
 
       <DiscrepanciasResueltas
         abierto={verDiscrepancias}

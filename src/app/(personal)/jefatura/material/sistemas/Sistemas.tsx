@@ -320,12 +320,19 @@ function ListaYEditor({
                 className="flex min-h-[3.25rem] w-full items-center gap-3 py-2 pr-3 pl-8 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado aria-[current=true]:bg-acento-suave [@media(hover:hover)]:hover:bg-superficie-presionada/60"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-subencabezado font-semibold text-texto">
+                  <span
+                    className={
+                      j.activo
+                        ? "truncate text-subencabezado font-semibold text-texto"
+                        : "truncate text-subencabezado font-semibold text-texto-secundario"
+                    }
+                  >
                     {j.nombre}
                   </span>
                   <span className="text-pie text-texto-secundario">
                     {j.claves.length} {j.claves.length === 1 ? "pieza" : "piezas"} · lo llevan{" "}
                     {j.sistemas}
+                    {j.activo ? "" : " · desactivado"}
                   </span>
                 </span>
                 <Icono
@@ -451,6 +458,11 @@ function ListaYEditor({
         juego={j}
         juegos={juegos}
         alGuardado={(nuevo, mensaje) => juegoGuardado(nuevo, mensaje, volverA)}
+        alActivado={(mensaje) => {
+          // Lo que se ofrece en los editores cambia: los sistemas abiertos se vuelven a leer.
+          setDetalles({});
+          setHecho(mensaje);
+        }}
         alCancelar={() => irA(volverA)}
         aviso={avisoHecho}
       />

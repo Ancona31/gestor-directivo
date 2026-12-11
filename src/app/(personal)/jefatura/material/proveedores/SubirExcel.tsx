@@ -11,6 +11,7 @@ import {
   Insignia,
   Selector,
 } from "@/componentes/ui";
+import type { CambioProveedor } from "@/lib/material/cambios";
 import { formatoPesos, plural } from "@/lib/material/contratos";
 import {
   cajaSiguiente,
@@ -44,6 +45,7 @@ import { leerArchivoExcel } from "@/lib/material/sheetjs";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { fichaDeClave } from "../acciones";
 import { aplicarExcel, cotejarExcel, deshacerCarga, leerAcomodo } from "./acciones-excel";
+import { AvisoCambios } from "./AvisoCambios";
 import { CotejoExcel } from "./CotejoExcel";
 import { Grupo } from "./piezas";
 
@@ -101,6 +103,7 @@ export function SubirExcel({
   empresaId,
   empresa,
   alSalir,
+  hoy = "",
   acciones = ACCIONES,
 }: {
   contrato: ContratoParaExcel;
@@ -108,6 +111,8 @@ export function SubirExcel({
   empresa: string;
   /** cambio: algo se aplicó o se deshizo (hay que volver a leer la ficha). */
   alSalir: (cambio: boolean, mensaje?: string) => void;
+  /** Hoy (AAAA-MM-DD), para decir «desde hoy» en el aviso de cambio de proveedor. */
+  hoy?: string;
   acciones?: AccionesExcel;
 }) {
   const [paso, setPaso] = useState<Paso>("archivo");
@@ -125,6 +130,7 @@ export function SubirExcel({
   const [version, setVersion] = useState(contrato.version);
   const [idempotencia, setIdempotencia] = useState(nuevaClave);
   const [resultado, setResultado] = useState<ResumenCarga | null>(null);
+  const [cambios, setCambios] = useState<CambioProveedor[]>([]);
   const [cambio, setCambio] = useState(false);
   const [ocupado, iniciar] = useTransition();
   const [actualizando, iniciarActualizar] = useTransition();
@@ -266,6 +272,7 @@ export function SubirExcel({
         return;
       }
       setResultado(r.valor.carga);
+      setCambios(r.valor.cambios ?? []);
       setCambio(true);
       irA("listo");
     });
@@ -282,6 +289,7 @@ export function SubirExcel({
       setVersion(r.valor);
       setIdempotencia(nuevaClave());
       setResultado(null);
+      setCambios([]);
       setAviso("Se deshizo: el contrato quedó como antes.");
       await cotejar(decisionesParaEnviar(decisiones, elementos ?? []));
       irA("cotejo");
@@ -471,6 +479,8 @@ export function SubirExcel({
       ) : paso === "listo" && resultado ? (
         <PasoListo
           r={resultado}
+          cambios={cambios}
+          hoy={hoy}
           error={error}
           ocupado={ocupado}
           alDeshacer={deshacer}
@@ -878,12 +888,17 @@ const SISTEMAS_A_LA_VISTA = 6;
 
 function PasoListo({
   r,
+  cambios,
+  hoy,
   error,
   ocupado,
   alDeshacer,
   alTerminar,
 }: {
   r: ResumenCarga;
+  /** Qué claves cambiaron de proveedor con esta carga (1052; los pedidos son de Quirófano). */
+  cambios: readonly CambioProveedor[];
+  hoy: string;
   error: string | null;
   ocupado: boolean;
   alDeshacer: () => void;
@@ -924,6 +939,7 @@ function PasoListo({
           {error}
         </Aviso>
       ) : null}
+      <AvisoCambios cambios={cambios} hoy={hoy} />
       <div className="flex items-center gap-2 px-1 pt-1">
         <span className="flex-1 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
           Sistemas que usan estas claves

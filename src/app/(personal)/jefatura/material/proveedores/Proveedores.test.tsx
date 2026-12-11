@@ -87,14 +87,16 @@ const ficha = fichaEmpresaDe({
 
 describe("lista de proveedores", () => {
   it("«Agregar proveedor» y cada proveedor con el resumen de su contrato", () => {
-    const html = renderToStaticMarkup(<Proveedores empresas={[fila]} hoy="2026-06-15" />);
+    const html = renderToStaticMarkup(
+      <Proveedores cambios={[]} empresas={[fila]} hoy="2026-06-15" />,
+    );
     expect(html).toContain("Agregar proveedor");
     expect(html).toContain("Ortomédica Ficticia");
     expect(html).toContain("Contrato 2026 · 1 grupo · 2 claves · en extensión");
   });
 
   it("sin proveedores: lo dice y no deja la pantalla en blanco", () => {
-    const html = renderToStaticMarkup(<Proveedores empresas={[]} hoy="2026-06-15" />);
+    const html = renderToStaticMarkup(<Proveedores cambios={[]} empresas={[]} hoy="2026-06-15" />);
     expect(html).toContain("Sin proveedores todavía");
   });
 });

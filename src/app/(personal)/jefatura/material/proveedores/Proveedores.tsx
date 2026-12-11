@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import {
   Aviso,
   Boton,
+  clases,
   EstadoVacio,
   Esqueleto,
   Icono,
@@ -11,10 +12,12 @@ import {
   PantallaEmpujada,
   prefiereMenosMovimiento,
 } from "@/componentes/ui";
+import type { CambioProveedor } from "@/lib/material/cambios";
 import { resumenEmpresa, type FichaEmpresa, type FilaEmpresa } from "@/lib/material/contratos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerFichaEmpresa } from "./acciones";
 import { AltaContrato, type ModoAlta } from "./AltaContrato";
+import { AvisoCambios } from "./AvisoCambios";
 import { FichaDeEmpresa } from "./FichaEmpresa";
 import { GrupoDelContrato } from "./GrupoDelContrato";
 import { SubirExcel, type ContratoParaExcel } from "./SubirExcel";
@@ -30,7 +33,16 @@ type Vista =
  * derecha. Teléfono: embudo, la ficha (y el grupo) entran empujando. «Agregar proveedor»,
  * «Agregar contrato» y «Agregar grupos a mano» abren el alta por pasos en lugar de la lista.
  */
-export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: string }) {
+export function Proveedores({
+  empresas,
+  cambios,
+  hoy,
+}: {
+  empresas: FilaEmpresa[];
+  /** El aviso «N claves cambian de proveedor» (1052), neto. */
+  cambios: CambioProveedor[];
+  hoy: string;
+}) {
   const escritorio = useEsEscritorio();
   const [vista, setVista] = useState<Vista>({ tipo: "nada" });
   const [alta, setAlta] = useState<ModoAlta | null>(null);
@@ -41,7 +53,8 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
   } | null>(null);
   const [fichas, setFichas] = useState<Record<string, FichaEmpresa>>({});
   const [errorFicha, setErrorFicha] = useState<Record<string, string>>({});
-  const [hecho, setHecho] = useState<string | null>(null);
+  /** Lo que se acaba de hacer y, si cambió quién trae algo, qué cambió («Listo»). */
+  const [hecho, setHecho] = useState<{ mensaje: string; cambios: CambioProveedor[] } | null>(null);
 
   // En escritorio, si no se eligió nada, se ve el primero (como en la maqueta).
   const efectiva: Vista =
@@ -66,9 +79,9 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
     };
   }, [empresaAbierta, fichas]);
 
-  function irA(v: Vista, mensaje: string | null = null) {
+  function irA(v: Vista, mensaje: string | null = null, cambiosHechos: CambioProveedor[] = []) {
     setVista(v);
-    setHecho(mensaje);
+    setHecho(mensaje ? { mensaje, cambios: cambiosHechos } : null);
     const editor = document.getElementById("editor-proveedores");
     if (editor && editor.getBoundingClientRect().top < 0)
       editor.scrollIntoView({
@@ -79,7 +92,7 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
 
   const fichaLista = (f: FichaEmpresa, mensaje?: string) => {
     setFichas((x) => ({ ...x, [f.id]: f }));
-    if (mensaje) setHecho(mensaje);
+    if (mensaje) setHecho({ mensaje, cambios: f.cambios ?? [] });
   };
 
   if (subir)
@@ -89,6 +102,7 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
           contrato={subir.contrato}
           empresaId={subir.empresaId}
           empresa={subir.empresa}
+          hoy={hoy}
           alSalir={(cambio, mensaje) => {
             const e = subir.empresaId;
             // Lo aplicado o deshecho cambia la ficha: se vuelve a leer.
@@ -124,7 +138,7 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
           alGuardado={(f, mensaje) => {
             fichaLista(f);
             setAlta(null);
-            irA({ tipo: "ficha", id: f.id }, mensaje);
+            irA({ tipo: "ficha", id: f.id }, mensaje, f.cambios ?? []);
           }}
           alSubirExcel={(f, c) => {
             fichaLista(f);
@@ -139,6 +153,7 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
 
   const lista = (
     <div className="flex flex-col gap-3 pb-8">
+      <AvisoCambios cambios={cambios} hoy={hoy} />
       <Boton
         variante="primario"
         tamano="grande"
@@ -162,6 +177,7 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
         >
           {empresas.map((e) => {
             const actual = empresaAbierta === e.id;
+            const apagada = !e.activo;
             return (
               <li key={e.id} className="border-t border-separador first:border-t-0">
                 <button
@@ -171,7 +187,12 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
                   className="flex min-h-[3.5rem] w-full items-center gap-2 py-2 pr-3 pl-4 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado aria-[current=true]:bg-acento-suave [@media(hover:hover)]:hover:bg-superficie-presionada/60"
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-subencabezado font-semibold text-texto">
+                    <span
+                      className={clases(
+                        "truncate text-subencabezado font-semibold",
+                        apagada ? "text-texto-secundario" : "text-texto",
+                      )}
+                    >
                       {e.nombre}
                     </span>
                     <span className="truncate text-pie text-texto-secundario">
@@ -194,9 +215,12 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
   );
 
   const avisoHecho = hecho ? (
-    <Aviso tono="exito" anunciar="cortes">
-      {hecho}
-    </Aviso>
+    <div className="flex flex-col gap-2">
+      <Aviso tono="exito" anunciar="cortes">
+        {hecho.mensaje}
+      </Aviso>
+      <AvisoCambios cambios={hecho.cambios} hoy={hoy} />
+    </div>
   ) : null;
 
   let detalle: ReactNode = null;
@@ -253,6 +277,10 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
         empresaId={efectiva.empresaId}
         empresa={f?.nombre ?? ""}
         escritorio={escritorio}
+        hoy={hoy}
+        soloLectura={Boolean(
+          f?.contratos.find((c) => c.grupos.some((g) => g.id === efectiva.id))?.desactivadoEn,
+        )}
       />
     );
   }

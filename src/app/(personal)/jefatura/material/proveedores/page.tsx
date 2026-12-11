@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { RUTA_MATERIAL } from "@/lib/material/rutas";
 import { CargandoPantalla, MarcoJefatura } from "../../_componentes/MarcoJefatura";
-import { leerEmpresas } from "../datos";
+import { leerCambiosProveedor, leerEmpresas } from "../datos";
 import { Proveedores } from "./Proveedores";
 
 export const metadata: Metadata = {
@@ -26,7 +26,8 @@ export default function PaginaProveedores() {
 }
 
 async function Contenido() {
-  const empresas = await leerEmpresas();
-  // Solo para proponer fechas en el alta; la vigencia y el «hoy» que valen los decide la base.
-  return <Proveedores empresas={empresas} hoy={fechaMerida(new Date())} />;
+  const [empresas, cambios] = await Promise.all([leerEmpresas(), leerCambiosProveedor()]);
+  // Solo para proponer fechas en el alta y decir «desde hoy»; la vigencia y el «hoy» que valen
+  // los decide la base.
+  return <Proveedores empresas={empresas} cambios={cambios} hoy={fechaMerida(new Date())} />;
 }

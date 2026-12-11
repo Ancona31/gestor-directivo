@@ -176,3 +176,29 @@ export async function guardarJuego(
   if (juegos.error || !juego) return { ok: false, error: NO_LEYO };
   return { ok: true, valor: juego };
 }
+
+/**
+ * Desactivar un juego completo (ya no se ofrece para sistemas nuevos; los que lo llevan lo siguen
+ * llevando) o reactivarlo. Devuelve el juego como quedó.
+ */
+export async function activarJuego(
+  id: unknown,
+  activo: unknown,
+  version: unknown,
+): Promise<Resultado<JuegoMaterial>> {
+  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version))
+    return { ok: false, error: DATOS };
+  const cliente = await sesion();
+  if (!cliente) return { ok: false, error: SIN_SESION };
+  const { error } = await cliente.schema("app").rpc("fn_activar_juego_material", {
+    p_id: id,
+    p_activo: activo,
+    p_version: version,
+  });
+  if (error) return { ok: false, error: mensajeDeErrorSistemas(error, "juego") };
+  refresh();
+  const juegos = await cliente.schema("app").rpc("juegos_material");
+  const juego = juegos.data?.map((f) => juegoDe(f)).find((j) => j.id === id);
+  if (juegos.error || !juego) return { ok: false, error: NO_LEYO };
+  return { ok: true, valor: juego };
+}

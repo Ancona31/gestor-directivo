@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
+import { cambioProveedorDe, type CambioProveedor } from "@/lib/material/cambios";
 import { formatearClave, limpiarTexto } from "@/lib/material/claves";
 import {
   CLAVES_GRUPO_MAX,
@@ -69,6 +70,29 @@ async function ficha(cliente: Cliente, id: string): Promise<Resultado<FichaEmpre
     ok: true,
     valor: { ...fichaEmpresaDe(fila), cargas: (cargas.data ?? []).map((c) => cargaDe(c)) },
   };
+}
+
+/**
+ * Qué cambió de proveedor con la última escritura de un contrato (app.cambios_proveedor_material,
+ * 1052). Si no se pudo leer, nada: el aviso de la pantalla lo vuelve a leer al recargarse.
+ */
+async function cambiosDe(cliente: Cliente, contratoId: string): Promise<CambioProveedor[]> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("cambios_proveedor_material", { p_contrato: contratoId });
+  return error ? [] : (data ?? []).map((f) => cambioProveedorDe(f));
+}
+
+async function fichaConCambios(
+  cliente: Cliente,
+  empresaId: string,
+  contratoId: string,
+): Promise<Resultado<FichaEmpresa>> {
+  const [f, cambios] = await Promise.all([
+    ficha(cliente, empresaId),
+    cambiosDe(cliente, contratoId),
+  ]);
+  return f.ok ? { ok: true, valor: { ...f.valor, cambios } } : f;
 }
 
 async function grupo(cliente: Cliente, id: string): Promise<Resultado<GrupoContrato | null>> {
@@ -178,9 +202,10 @@ export async function agregarContrato(
   });
   if (error) return { ok: false, error: mensajeDeErrorContratos(error) };
   const empresa = data?.[0]?.empresa_id;
-  if (!empresa) return { ok: false, error: NO_LEYO };
+  const contratoId = data?.[0]?.contrato_id;
+  if (!empresa || !contratoId) return { ok: false, error: NO_LEYO };
   refresh();
-  return ficha(cliente, empresa);
+  return fichaConCambios(cliente, empresa, contratoId);
 }
 
 /** Nombre y contacto del proveedor. */
@@ -258,7 +283,7 @@ export async function agregarGrupos(
   });
   if (error) return { ok: false, error: mensajeDeErrorContratos(error) };
   refresh();
-  return ficha(cliente, empresaId);
+  return fichaConCambios(cliente, empresaId, contratoId);
 }
 
 /** Agrega claves (sin precio) a un grupo; devuelve el grupo como quedó. */
@@ -394,4 +419,86 @@ export async function anularExtension(
   if (error) return { ok: false, error: mensajeDeErrorContratos(error) };
   refresh();
   return ficha(cliente, empresaId);
+}
+
+/**
+ * Desactivar o reactivar un proveedor (nada se borra). La base no lo desactiva si tiene un contrato
+ * vigente, en extensión o por empezar.
+ */
+export async function activarEmpresa(
+  id: unknown,
+  activo: unknown,
+  version: unknown,
+): Promise<Resultado<FichaEmpresa>> {
+  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version))
+    return { ok: false, error: DATOS };
+  const cliente = await sesion();
+  if (!cliente) return { ok: false, error: SIN_SESION };
+  const { error } = await cliente.schema("app").rpc("fn_activar_empresa_proveedora", {
+    p_id: id,
+    p_activo: activo,
+    p_version: version,
+  });
+  if (error) return { ok: false, error: mensajeDeErrorContratos(error) };
+  refresh();
+  return ficha(cliente, id);
+}
+
+/**
+ * Desactivar un contrato (desde hoy ya no trae nada; lo de antes se queda) o reactivarlo. Devuelve
+ * la ficha con lo que cambió de proveedor.
+ */
+export async function activarContrato(
+  contratoId: unknown,
+  empresaId: unknown,
+  activo: unknown,
+  version: unknown,
+): Promise<Resultado<FichaEmpresa>> {
+  if (!esId(contratoId) || !esId(empresaId) || typeof activo !== "boolean" || !esVersion(version))
+    return { ok: false, error: DATOS };
+  const cliente = await sesion();
+  if (!cliente) return { ok: false, error: SIN_SESION };
+  const { error } = await cliente.schema("app").rpc("fn_activar_contrato_material", {
+    p_id: contratoId,
+    p_activo: activo,
+    p_version: version,
+  });
+  if (error) return { ok: false, error: mensajeDeErrorContratos(error) };
+  refresh();
+  return fichaConCambios(cliente, empresaId, contratoId);
+}
+
+export interface GrupoConCambios {
+  grupo: GrupoContrato | null;
+  cambios: CambioProveedor[];
+}
+
+/**
+ * Quitar una sola clave del grupo desde hoy (quitar = true) o volver a ponerla. version: la del
+ * CONTRATO. Devuelve el grupo como quedó y lo que cambió de proveedor.
+ */
+export async function quitarClave(
+  filaId: unknown,
+  grupoId: unknown,
+  quitar: unknown,
+  version: unknown,
+): Promise<Resultado<GrupoConCambios>> {
+  if (!esId(filaId) || !esId(grupoId) || typeof quitar !== "boolean" || !esVersion(version))
+    return { ok: false, error: DATOS };
+  const cliente = await sesion();
+  if (!cliente) return { ok: false, error: SIN_SESION };
+  const { error } = await cliente
+    .schema("app")
+    .rpc(quitar ? "fn_quitar_clave_contrato" : "fn_reponer_clave_contrato", {
+      p_fila: filaId,
+      p_version: version,
+    });
+  if (error) return { ok: false, error: mensajeDeErrorContratos(error) };
+  refresh();
+  const g = await grupo(cliente, grupoId);
+  if (!g.ok) return g;
+  return {
+    ok: true,
+    valor: { grupo: g.valor, cambios: g.valor ? await cambiosDe(cliente, g.valor.contratoId) : [] },
+  };
 }

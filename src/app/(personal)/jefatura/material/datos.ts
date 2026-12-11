@@ -1,3 +1,4 @@
+import { cambioProveedorDe, type CambioProveedor } from "@/lib/material/cambios";
 import {
   claveContratadaDe,
   filaEmpresaDe,
@@ -83,6 +84,20 @@ export async function leerEmpresas(): Promise<FilaEmpresa[]> {
   if (error || !data)
     throw new Error(`No se pudieron leer los proveedores: ${error?.message ?? "sin datos"}`);
   return data.map((f) => filaEmpresaDe(f));
+}
+
+/**
+ * El aviso de la pantalla de proveedores: las claves que cambian de proveedor, netas
+ * (app.cambios_proveedor_material, 1052). Solo la jefatura; sin pedidos ni precios.
+ */
+export async function leerCambiosProveedor(): Promise<CambioProveedor[]> {
+  const { cliente } = await jefeDeLaPeticion();
+  const { data, error } = await cliente.schema("app").rpc("cambios_proveedor_material", {});
+  if (error || !data)
+    throw new Error(
+      `No se pudo leer el aviso de cambio de proveedor: ${error?.message ?? "sin datos"}`,
+    );
+  return data.map((f) => cambioProveedorDe(f));
 }
 
 /**

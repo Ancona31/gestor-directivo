@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Alerta, Aviso, Boton, Esqueleto, Hoja, Icono } from "@/componentes/ui";
+import { Alerta, Aviso, Boton, Esqueleto, Hoja, HojaAcciones, Icono } from "@/componentes/ui";
+import type { CambioProveedor } from "@/lib/material/cambios";
 import {
   fechaCorta,
   formatoPrecio,
@@ -14,8 +15,16 @@ import {
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../_componentes/useCambios";
 import { BuscadorDePiezas, CampoBusqueda } from "../sistemas/piezas";
-import { agregarClavesAGrupo, leerGrupo, moverClave, ponerPrecio, quitarGrupo } from "./acciones";
-import { BotonIcono, Grupo } from "./piezas";
+import {
+  agregarClavesAGrupo,
+  leerGrupo,
+  moverClave,
+  ponerPrecio,
+  quitarClave,
+  quitarGrupo,
+} from "./acciones";
+import { AvisoCambios } from "./AvisoCambios";
+import { BotonIcono, ConfirmarAjuste, Grupo } from "./piezas";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -32,6 +41,9 @@ export function GrupoDelContrato({
   empresaId,
   empresa,
   escritorio,
+  hoy,
+  soloLectura = false,
+  inicial,
   alVolver,
   alCambiarFicha,
 }: {
@@ -39,20 +51,29 @@ export function GrupoDelContrato({
   empresaId: string;
   empresa: string;
   escritorio: boolean;
+  hoy: string;
+  /** Su contrato está desactivado: se ve, pero no se cambia (hay que reactivarlo). */
+  soloLectura?: boolean;
+  /** El grupo ya leído (una demostración o una prueba): no se pide a la base al abrir. */
+  inicial?: GrupoContrato;
   /** cambio: true o un mensaje si algo cambió en la ficha (se vuelve a leer). */
   alVolver: (cambio: boolean | string) => void;
   alCambiarFicha: (f: FichaEmpresa) => void;
 }) {
-  const [g, setG] = useState<GrupoContrato | null | undefined>(undefined);
+  const [g, setG] = useState<GrupoContrato | null | undefined>(inicial);
   const [error, setError] = useState<string | null>(null);
   const [cambio, setCambio] = useState(false);
   const [mover, setMover] = useState<ClaveDeGrupo | null>(null);
+  const [opciones, setOpciones] = useState<ClaveDeGrupo | null>(null);
+  const [quitarK, setQuitarK] = useState<ClaveDeGrupo | null>(null);
+  const [cambiosHechos, setCambiosHechos] = useState<CambioProveedor[]>([]);
   const [quitando, setQuitando] = useState(false);
   const [agregando, setAgregando] = useState(false);
   const [texto, setTexto] = useState("");
   const { guardar, ocupado, avisos } = useCambios();
 
   useEffect(() => {
+    if (inicial) return;
     let vigente = true;
     void leerGrupo(id)
       .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
@@ -64,7 +85,7 @@ export function GrupoDelContrato({
     return () => {
       vigente = false;
     };
-  }, [id]);
+  }, [id, inicial]);
 
   const volver = escritorio ? (
     <button
@@ -137,6 +158,27 @@ export function GrupoDelContrato({
     );
   }
 
+  function quitarOReponer(k: ClaveDeGrupo, quitar: boolean) {
+    setQuitarK(null);
+    setCambiosHechos([]);
+    guardar(
+      () =>
+        quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
+      (v) => {
+        setCambio(true);
+        setG(v.grupo);
+        setCambiosHechos(v.cambios);
+        return {
+          mensaje: quitar
+            ? `${k.nombreCorto} ya no está en el contrato desde hoy.`
+            : `${k.nombreCorto} volvió al contrato.`,
+        };
+      },
+    );
+  }
+
   function agregar(clave: string, nombre: string) {
     guardar(
       () => agregarClavesAGrupo(grupo.id, [clave]).catch(siFallaLaAccion(SIN_CONEXION)),
@@ -160,17 +202,23 @@ export function GrupoDelContrato({
           Contrato {grupo.contratoAnio} · {grupo.contratoNumero}
           {grupo.pasaEn ? ` · pasó a otro proveedor el ${fechaCorta(grupo.pasaEn)}` : ""}
         </p>
-        <div className="pt-3">
-          <Boton
-            variante="gris"
-            icono="cruz"
-            onClick={() => setQuitando(true)}
-            disabled={ocupado}
-            className="text-rojo-texto"
-          >
-            Quitar grupo
-          </Boton>
-        </div>
+        {soloLectura ? (
+          <p className="pt-2 text-pie text-texto-secundario">
+            Su contrato está desactivado: reactívalo para cambiarlo.
+          </p>
+        ) : (
+          <div className="pt-3">
+            <Boton
+              variante="gris"
+              icono="cruz"
+              onClick={() => setQuitando(true)}
+              disabled={ocupado}
+              className="text-rojo-texto"
+            >
+              Quitar grupo
+            </Boton>
+          </div>
+        )}
       </Grupo>
 
       <div className="flex items-center gap-2 px-4 pt-3 pb-1.5 text-pie font-semibold text-texto-secundario">
@@ -184,7 +232,7 @@ export function GrupoDelContrato({
             <FilaPrecio
               key={k.id}
               k={k}
-              alMover={grupo.otrosGrupos.length ? () => setMover(k) : null}
+              alOpciones={soloLectura ? null : () => setOpciones(k)}
               alGuardado={(version, precio) => {
                 setCambio(true);
                 setG((x) =>
@@ -200,7 +248,7 @@ export function GrupoDelContrato({
               }}
             />
           ))}
-          <li className="border-t border-separador first:border-t-0">
+          <li className="border-t border-separador first:border-t-0" hidden={soloLectura}>
             {agregando ? (
               <div className="flex flex-col gap-1 px-3 py-3">
                 <div className="flex items-center gap-2">
@@ -248,6 +296,81 @@ export function GrupoDelContrato({
         sistemas de osteosíntesis.
       </p>
       {avisos ? <div className="pt-2">{avisos}</div> : null}
+      <AvisoCambios cambios={cambiosHechos} hoy={hoy} className="pt-2" />
+
+      <HojaAcciones
+        abierto={opciones !== null}
+        alCerrar={() => setOpciones(null)}
+        titulo={opciones ? `${opciones.nombreCorto} · ${opciones.clave}` : undefined}
+        acciones={
+          opciones
+            ? [
+                ...(grupo.otrosGrupos.length && !opciones.quitada
+                  ? [
+                      {
+                        etiqueta: "Mover a otro grupo",
+                        icono: "mover" as const,
+                        alElegir: () => {
+                          const k = opciones;
+                          setOpciones(null);
+                          setMover(k);
+                        },
+                      },
+                    ]
+                  : []),
+                opciones.quitada
+                  ? {
+                      etiqueta: "Volver a ponerla",
+                      icono: "deshacer" as const,
+                      alElegir: () => {
+                        const k = opciones;
+                        setOpciones(null);
+                        quitarOReponer(k, false);
+                      },
+                    }
+                  : {
+                      etiqueta: "Quitar del contrato",
+                      icono: "cruz" as const,
+                      destructiva: true,
+                      alElegir: () => {
+                        const k = opciones;
+                        setOpciones(null);
+                        setQuitarK(k);
+                      },
+                    },
+              ]
+            : []
+        }
+      />
+      <ConfirmarAjuste
+        abierto={quitarK !== null}
+        titulo={quitarK ? `¿Quitar ${quitarK.nombreCorto}?` : "¿Quitar la clave?"}
+        accion="Quitar"
+        destructiva
+        ocupado={ocupado}
+        consecuencias={[
+          {
+            icono: "intercambio",
+            color: "naranja",
+            titulo: `${empresa || "Este proveedor"} deja de traerla desde hoy`,
+            detalle: "Te avisamos si cambia de proveedor.",
+          },
+          {
+            icono: "reloj",
+            color: "azul",
+            titulo: "Lo de antes no cambia",
+            detalle: "Su precio y las cirugías antes de hoy siguen igual.",
+          },
+          {
+            icono: "deshacer",
+            color: "gris",
+            titulo: "Se puede volver a poner",
+            detalle: "Nada se borra.",
+          },
+        ]}
+        alConfirmar={() => quitarK && quitarOReponer(quitarK, true)}
+        alCerrar={() => setQuitarK(null)}
+      />
 
       <Hoja
         abierto={mover !== null}
@@ -308,11 +431,12 @@ export function GrupoDelContrato({
 
 function FilaPrecio({
   k,
-  alMover,
+  alOpciones,
   alGuardado,
 }: {
   k: ClaveDeGrupo;
-  alMover: (() => void) | null;
+  /** Mover a otro grupo, quitar o volver a poner (null: solo lectura). */
+  alOpciones: (() => void) | null;
   alGuardado: (version: number, precio: number | null) => void;
 }) {
   const [texto, setTexto] = useState(() => formatoPrecio(k.precio));
@@ -350,7 +474,13 @@ function FilaPrecio({
         <span className="text-pie text-texto-secundario tabular-nums">
           {k.clave}
           {k.excluida ? <span className="text-rojo-texto"> · excluida</span> : null}
-          {k.pasaEn ? ` · pasó a otro proveedor el ${fechaCorta(k.pasaEn)}` : ""}
+          {k.pasaEn && k.quitada ? (
+            <span className="text-naranja-texto"> · quitada desde el {fechaCorta(k.pasaEn)}</span>
+          ) : k.pasaEn ? (
+            ` · pasó a otro proveedor el ${fechaCorta(k.pasaEn)}`
+          ) : (
+            ""
+          )}
         </span>
         {error ? (
           <span className="text-pie font-semibold text-rojo-texto" role="alert">
@@ -387,12 +517,13 @@ function FilaPrecio({
       <span className="sr-only" role="status">
         {listo ? `Precio de ${k.nombreCorto} guardado` : ""}
       </span>
-      {alMover ? (
+      {alOpciones ? (
         <BotonIcono
-          icono="mover"
-          etiqueta={`Mover ${k.nombreCorto} a otro grupo`}
-          ayuda="Mover a otro grupo"
-          alTocar={alMover}
+          icono="mas-opciones"
+          tono="neutro"
+          etiqueta={`Opciones de ${k.nombreCorto}`}
+          ayuda={k.quitada ? "Volver a ponerla" : "Mover a otro grupo o quitarla"}
+          alTocar={alOpciones}
         />
       ) : (
         <span className="w-11 shrink-0" aria-hidden="true" />
