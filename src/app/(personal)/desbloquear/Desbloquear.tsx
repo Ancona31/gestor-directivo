@@ -1,50 +1,73 @@
 "use client";
 
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Aviso, Boton, GrupoOpciones, IconoRecuadro } from "@/componentes/ui";
-import { TIPOS_PERSONAL, type TipoPersonal } from "@/lib/dominio/plantilla";
+import { Avatar, Aviso, Boton, IconoRecuadro } from "@/componentes/ui";
+import { esPinAnterior, LARGO_PIN } from "@/lib/acceso/pin";
+import { RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
+import { iniciales } from "@/lib/dominio/plantilla";
 import {
+  buscarEnPiso,
   desbloquearConPin,
   desbloquearPiso,
-  mensajePin,
-  type ResultadoPin,
+  olvideConPasskey,
+  type CoincidenciaPiso,
+  type RespuestaPin,
 } from "@/lib/servidor/acceso-personal";
-import { opcionesDesbloqueo, verificarDesbloqueo } from "@/lib/servidor/passkeys";
+import {
+  opcionesDesbloqueo,
+  opcionesOlvido,
+  verificarDesbloqueo,
+  verificarOlvido,
+} from "@/lib/servidor/passkeys";
+import { BuscarNombre, describirGrupo } from "../_acceso/BuscarNombre";
 import { CampoPin } from "../_acceso/CampoPin";
+import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
 import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 
 type Modo = "passkey" | "pin" | "piso" | "sin_proteccion";
+type Olvido = null | "inicio" | "nuevo" | "listo";
 
-/** Pantalla de desbloqueo: un toque y la huella; o el PIN; o, en el piso, nombre y PIN. */
+/**
+ * Pantalla de desbloqueo: un toque y la huella; o el PIN de 6 (se envía solo al sexto número); o,
+ * en la computadora del piso, escribir el nombre (desde 3 letras salen las coincidencias, nunca
+ * la lista completa) y el PIN. Mientras dure la transición, el PIN de 4 de antes también sirve
+ * en el piso y en el propio teléfono («Entrar con mi PIN de 4 números»).
+ *
+ * En el equipo de una persona del acceso nuevo (0803): «Usar mi PIN» de respaldo junto a la
+ * huella; tras 30 días sin entrar, solo el PIN; y «Olvidé mi PIN» con la huella o cara (0804).
+ */
 export function Desbloquear({
-  modo,
+  modo: modoInicial,
   nombre,
-  personas,
   siguiente,
+  porPersona = false,
+  requierePin = false,
+  tienePasskey = false,
 }: {
   modo: Modo;
   nombre: string | null;
-  personas: { id: string; nombre: string; tipo: string; detalle?: string | null }[];
   siguiente: string;
+  porPersona?: boolean;
+  /** 30 días sin entrar en este equipo (0803): esta vez va el PIN. */
+  requierePin?: boolean;
+  /** La persona tiene huella o cara en este equipo (para «Olvidé mi PIN»). */
+  tienePasskey?: boolean;
 }) {
   const router = useRouter();
+  const [modo, setModo] = useState<Modo>(modoInicial);
+  const [olvido, setOlvido] = useState<Olvido>(null);
   const [error, setError] = useState<string | null>(null);
   const [pin, setPin] = useState("");
-  const [persona, setPersona] = useState<string | null>(null);
+  const [persona, setPersona] = useState<CoincidenciaPiso | null>(null);
   const [ocupado, iniciar] = useTransition();
+  const enviando = useRef(false);
 
   const seguir = () => {
     router.replace(siguiente);
     router.refresh();
   };
-
-  async function tras(r: ResultadoPin) {
-    if (r === "ok") return seguir();
-    setPin("");
-    setError(await mensajePin(r));
-  }
 
   function conHuella() {
     setError(null);
@@ -62,15 +85,31 @@ export function Desbloquear({
     });
   }
 
-  function conPin() {
+  function conPin(valor: string) {
+    if (enviando.current) return;
+    enviando.current = true;
     setError(null);
-    if (!/^\d{4}$/.test(pin)) return setError("El PIN son 4 números.");
     iniciar(async () => {
-      await tras(
-        modo === "piso" && persona
-          ? await desbloquearPiso(persona, pin)
-          : await desbloquearConPin(pin),
-      );
+      try {
+        const r: RespuestaPin =
+          modo === "piso" && persona
+            ? await desbloquearPiso(persona.ref, valor)
+            : await desbloquearConPin(valor);
+        if (r.resultado === "ok") return seguir();
+        setPin("");
+        setError(r.mensaje);
+      } finally {
+        enviando.current = false;
+      }
+    });
+  }
+
+  function confirmarOlvido() {
+    setError(null);
+    iniciar(async () => {
+      const e = await usarPasskey(opcionesOlvido, verificarOlvido);
+      if (e) setError(e);
+      else setOlvido("nuevo");
     });
   }
 
@@ -85,10 +124,87 @@ export function Desbloquear({
       <p className="text-subencabezado text-texto-secundario">{detalle}</p>
     </div>
   );
-  const avisoError = error ? (
+
+  const errorVisible = error ? (
     <Aviso tono="error" anunciar="urgente">
       {error}
     </Aviso>
+  ) : null;
+
+  // «Olvidé mi PIN» con la huella o cara de este teléfono (maqueta E1).
+  if (olvido === "inicio") {
+    return (
+      <div className="flex flex-col gap-6">
+        {encabezado("Olvidé mi PIN", "Confirma con tu huella o cara y crea uno nuevo.")}
+        {errorVisible}
+        <Boton tamano="grande" ancho="completo" cargando={ocupado} onClick={confirmarOlvido}>
+          Continuar con huella o cara
+        </Boton>
+        <Boton variante="plano" ancho="completo" onClick={() => setOlvido(null)}>
+          Atrás
+        </Boton>
+      </div>
+    );
+  }
+  if (olvido === "nuevo") {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-1.5 text-center">
+          <h1 className="text-titulo-1 text-texto">Crea tu PIN nuevo</h1>
+          <p className="text-subencabezado text-texto-secundario">
+            6 números. El anterior deja de servir.
+          </p>
+        </div>
+        <FlujoCrearPin
+          alGuardar={async (v) => {
+            const r = await olvideConPasskey(v);
+            if (!r.ok) return r.error;
+            setOlvido("listo");
+            return null;
+          }}
+        />
+      </div>
+    );
+  }
+  if (olvido === "listo") {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <IconoRecuadro icono="cheque" color="verde" className="size-14! rounded-[14px]!" />
+          <h1 className="text-titulo-1 text-texto">PIN cambiado</h1>
+          <p className="text-subencabezado text-texto-secundario">
+            Tu PIN nuevo ya sirve aquí y en la computadora del piso.
+          </p>
+        </div>
+        <Aviso tono="info">Avisamos a tu otro equipo que cambiaste tu PIN.</Aviso>
+        <Boton tamano="grande" ancho="completo" onClick={seguir}>
+          Listo
+        </Boton>
+      </div>
+    );
+  }
+
+  const olvidePin = porPersona ? (
+    tienePasskey && !requierePin ? (
+      <Boton
+        variante="plano"
+        ancho="completo"
+        onClick={() => {
+          setError(null);
+          setOlvido("inicio");
+        }}
+      >
+        Olvidé mi PIN
+      </Boton>
+    ) : (
+      <Boton
+        variante="plano"
+        ancho="completo"
+        onClick={() => router.push(`${RUTA_ENTRADA}?paso=olvide&otra=1`)}
+      >
+        Olvidé mi PIN
+      </Boton>
+    )
   ) : null;
 
   if (modo === "sin_proteccion") {
@@ -109,16 +225,39 @@ export function Desbloquear({
           nombre ? `Hola, ${nombre}` : "Bloqueado",
           "Pasó un rato sin uso. Confirma que eres tú.",
         )}
-        {avisoError}
-        <Boton
-          tamano="grande"
-          ancho="completo"
-          icono="escudo"
-          cargando={ocupado}
-          onClick={conHuella}
-        >
-          Desbloquear
-        </Boton>
+        {errorVisible}
+        <div className="flex flex-col gap-2.5">
+          <Boton
+            tamano="grande"
+            ancho="completo"
+            icono="escudo"
+            cargando={ocupado}
+            onClick={conHuella}
+          >
+            {porPersona ? "Entrar con huella o cara" : "Desbloquear"}
+          </Boton>
+          {porPersona ? (
+            <Boton
+              variante="plano"
+              ancho="completo"
+              onClick={() => {
+                setError(null);
+                setModo("pin");
+              }}
+            >
+              Usar mi PIN
+            </Boton>
+          ) : null}
+          {porPersona ? (
+            <Boton
+              variante="plano"
+              ancho="completo"
+              onClick={() => router.push(`${RUTA_ENTRADA}?otra=1`)}
+            >
+              No soy yo
+            </Boton>
+          ) : null}
+        </div>
       </div>
     );
   }
@@ -126,67 +265,106 @@ export function Desbloquear({
   if (modo === "piso" && !persona) {
     return (
       <div className="flex flex-col gap-6">
-        {encabezado("Computadora del piso", "Elige tu nombre y pon tu PIN para capturar.")}
-        <GrupoOpciones
-          etiqueta="¿Quién eres?"
-          etiquetaOculta
-          opciones={personas.map((p) => ({
-            valor: p.id,
-            etiqueta: p.nombre,
-            // "Residente · R2 · Guardia A": al elegir se sabe a qué guardia pertenece.
-            descripcion: [TIPOS_PERSONAL[p.tipo as TipoPersonal], p.detalle]
-              .filter(Boolean)
-              .join(" · "),
-          }))}
-          valor={persona}
-          alCambiar={setPersona}
-          alElegirConToque={(v) => {
+        <div className="flex flex-col items-center gap-3 text-center">
+          <IconoRecuadro icono="escudo" color="azul" className="size-14! rounded-[14px]!" />
+          <p className="text-pie font-semibold text-texto-secundario">Computadora del piso</p>
+          <h1 className="text-titulo-1 text-texto">¿Quién eres?</h1>
+          <p className="text-subencabezado text-texto-secundario">
+            Escribe tu nombre o apellido y pon tu PIN de 6 números.
+          </p>
+        </div>
+        <BuscarNombre
+          buscar={buscarEnPiso}
+          alElegir={(p) => {
             setError(null);
-            setPersona(v);
+            setPin("");
+            setPersona(p);
           }}
         />
       </div>
     );
   }
 
-  const elegido = personas.find((p) => p.id === persona);
-  return (
-    <form
-      className="flex flex-col gap-6"
-      onSubmit={(e) => {
-        e.preventDefault();
-        conPin();
-      }}
-    >
-      {encabezado(
-        elegido ? elegido.nombre : nombre ? `Hola, ${nombre}` : "Bloqueado",
-        modo === "piso" ? "Tu PIN de 4 números." : "Pasó un rato sin uso. Pon tu PIN.",
-      )}
-      <CampoPin etiqueta="PIN" valor={pin} alCambiar={setPin} autoFocus error={error} />
-      <div className="flex flex-col gap-2.5">
+  const campoPin = (
+    <div className="flex flex-col gap-2.5">
+      <CampoPin
+        etiqueta="Tu PIN"
+        valor={pin}
+        alCambiar={setPin}
+        alCompletar={conPin}
+        largo={LARGO_PIN}
+        autoFocus
+        ayuda={ocupado ? "Comprobando…" : undefined}
+        error={error}
+      />
+      {/* Transición: el PIN de 4 de antes no llega al sexto número; se envía con este botón. */}
+      {esPinAnterior(pin) ? (
         <Boton
-          type="submit"
-          tamano="grande"
+          variante="tintado"
           ancho="completo"
           cargando={ocupado}
           textoCargando="Comprobando…"
+          onClick={() => conPin(pin)}
         >
-          Entrar
+          Entrar con mi PIN de 4 números
         </Boton>
-        {modo === "piso" ? (
+      ) : null}
+    </div>
+  );
+
+  if (modo === "piso" && persona) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Avatar texto={iniciales(persona.nombre)} semilla={persona.ref} tamano="grande" />
+          <h1 className="text-titulo-1 text-texto">{persona.nombre}</h1>
+          <p className="text-subencabezado text-texto-secundario">{describirGrupo(persona)}</p>
+        </div>
+        {campoPin}
+        <Boton
+          variante="plano"
+          ancho="completo"
+          icono="flecha-izquierda"
+          onClick={() => {
+            setPersona(null);
+            setPin("");
+            setError(null);
+          }}
+        >
+          No soy yo
+        </Boton>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {requierePin
+        ? encabezado(
+            "Pon tu PIN",
+            "Hace más de 30 días que no entras en este teléfono. Por seguridad, esta vez va el PIN; después vuelve la huella.",
+          )
+        : encabezado(
+            nombre ? `Hola, ${nombre}` : "Bloqueado",
+            "Pasó un rato sin uso. Pon tu PIN de 6 números.",
+          )}
+      {campoPin}
+      <div className="flex flex-col gap-2.5">
+        {modoInicial === "passkey" && !requierePin ? (
           <Boton
             variante="plano"
             ancho="completo"
             onClick={() => {
-              setPersona(null);
-              setPin("");
               setError(null);
+              setPin("");
+              setModo("passkey");
             }}
           >
-            No soy yo
+            Atrás
           </Boton>
         ) : null}
+        {olvidePin}
       </div>
-    </form>
+    </div>
   );
 }

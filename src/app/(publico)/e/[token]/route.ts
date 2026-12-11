@@ -5,19 +5,29 @@ import {
   destinoTrasCanje,
   ipDeCabeceras,
   LIMITE_CANJE,
+  RUTA_BIENVENIDA,
   RUTA_DESBLOQUEAR,
   RUTA_SIN_ACCESO,
   tokenConFormaValida,
 } from "@/lib/acceso/canje";
+import { RUTA_ENLACE_APAGADO } from "@/lib/acceso/rutas-acceso";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { sesionVigente } from "@/lib/datos/sesion";
+import { huellaEquipo } from "@/lib/servidor/equipo";
 import {
   canjearEnlace,
   claveDeIntento,
   descartarUsuarioAnonimo,
+  enlaceApagado,
   registrarIntento,
   revocarSesion,
 } from "@/lib/servidor/privilegiado/acceso";
+import {
+  apuntarLimiteDeAnonimos,
+  codigoDeHospital,
+  cookiesDelHospital,
+  esRespuestaDeLimite,
+} from "@/lib/servidor/privilegiado/entrada";
 
 /**
  * Canje del enlace secreto (AUDITORIA §5.2): el enlace no es la llave, es el boleto para
@@ -69,6 +79,12 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
     const refrescoAnterior = [...porEscribir.values()];
 
     const { data: alta, error: errorAlta } = await cliente.auth.signInAnonymously();
+    if (esRespuestaDeLimite(errorAlta)) {
+      // Límite de inicios anónimos de Supabase (429): se apunta para la jefatura y se le dice a la
+      // persona que espere un minuto (el enlace no se gasta).
+      await apuntarLimiteDeAnonimos({ enlace: token });
+      return conCookies(redirigir(`${RUTA_SIN_ACCESO}?motivo=limite`), refrescoAnterior);
+    }
     if (errorAlta || !alta.user) {
       throw new Error(`signInAnonymously falló: ${errorAlta?.message ?? "sin usuario"}`);
     }
@@ -84,6 +100,22 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
       // Token inexistente, revocado o de un servicio inactivo: misma respuesta para todos.
       // No se entregan las cookies de la sesión anónima y se borra ese usuario.
       await descartarUsuarioAnonimo(alta.user.id).catch(() => undefined);
+      // Transición (0808): un enlace personal de un servicio que ya apagó sus enlaces lleva a
+      // «Este enlace ya no sirve», y este equipo queda recordando la dirección de su hospital.
+      const apagado = await enlaceApagado(token).catch(() => null);
+      if (apagado) {
+        const fuera = conCookies(
+          redirigir(`${RUTA_ENLACE_APAGADO}?hasta=${encodeURIComponent(apagado.hasta)}`),
+          refrescoAnterior,
+        );
+        const hospital = codigoDeHospital(apagado.hospital);
+        if (hospital) {
+          await huellaEquipo(true);
+          for (const c of cookiesDelHospital(hospital))
+            fuera.cookies.set(c.nombre, c.valor, c.opciones);
+        }
+        return fuera;
+      }
       return conCookies(redirigir(RUTA_SIN_ACCESO), refrescoAnterior);
     }
 
@@ -103,7 +135,12 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
         if (!error) personalDeclarado = anterior.personal_declarado_id;
       }
     }
-    if (idAnterior) await revocarSesion(idAnterior);
+    if (idAnterior) await revocarSesion(idAnterior, sesion.id);
+
+    // Transición (0808): el teléfono de un enlace personal cuya persona aún no tiene PIN de 6 pasa
+    // por «Los enlaces se van a apagar…» y «Crea tu PIN» (/bienvenida).
+    if (sesion.nombre_fijo && !sesion.compartida && (await pideCrearPin(cliente)))
+      return conCookies(redirigir(RUTA_BIENVENIDA), porEscribir.values());
 
     return conCookies(
       // La computadora del piso entra bloqueada: nombre + PIN para capturar.
@@ -117,6 +154,16 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
     console.error("Canje de enlace fallido:", error instanceof Error ? error.message : error);
     return redirigir(RUTA_SIN_ACCESO);
   }
+}
+
+/** Con la sesión recién canjeada: ¿es un teléfono de enlace sin PIN de 6 en plena transición? */
+async function pideCrearPin(cliente: ReturnType<typeof clienteConCookies>): Promise<boolean> {
+  const [{ data: transicion }, { data: estado }] = await Promise.all([
+    cliente.schema("app").rpc("mi_transicion"),
+    cliente.schema("app").rpc("fn_estado_sesion", { p_marcar: false }),
+  ]);
+  const t = transicion?.[0];
+  return Boolean(t?.migrable && t.vigente && estado?.[0] && !estado[0].tiene_pin_6);
 }
 
 /**

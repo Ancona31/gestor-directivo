@@ -1,0 +1,940 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Acceso por Telegram</title>
+<meta name="claude:search" content="Maqueta del módulo de Acceso con envío de códigos por Telegram: agregar personas con teléfono, lo que recibe la persona, compartir a mano, PIN bloqueado, hoja impresa de respaldo. Pantallas de teléfono estilo iOS con datos ficticios.">
+<style>
+:root{--pagina:#e5e5ea;--fondo:#f2f2f7;--sup:#fff;--hund:#e9e9ee;--pres:#e5e5ea;--relleno:rgba(118,118,128,.12);--relleno-f:rgba(118,118,128,.22);--texto:#000;--t2:#5c5c61;--t3:#6b6b70;--t4:#b8b8bd;--sep:rgba(60,60,67,.18);--acento:#0066cc;--acento-sol:#0071e3;--acento-s:#dcebff;--verde-s:#dff6e4;--verde-t:#1b7a34;--amar-s:#fff4cc;--amar-t:#7a5000;--nar-s:#ffeed6;--nar-t:#a82d00;--rojo-s:#ffe0de;--rojo-t:#c4140c;--gris-s:#ededee;--gris-t:#48484d;--bisel:#1d1d1f;--velo:rgba(0,0,0,.28);--material:rgba(242,242,247,.8);--alerta:rgba(242,242,247,.97);--toast:rgba(28,28,30,.94);--nuevo:#1f7a44;--sombra:0 0 0 .5px rgba(0,0,0,.08);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pagina:#0b0b0d;--fondo:#000;--sup:#1c1c1e;--hund:#2c2c2e;--pres:#3a3a3c;--relleno:rgba(118,118,128,.24);--relleno-f:rgba(118,118,128,.36);--texto:#fff;--t2:#aeaeb2;--t3:#98989f;--t4:#5a5a5f;--sep:rgba(84,84,88,.6);--acento:#3b9bff;--acento-sol:#0071e3;--acento-s:#13314f;--verde-s:#16351f;--verde-t:#30d158;--amar-s:#3a2f0c;--amar-t:#ffd60a;--nar-s:#43260e;--nar-t:#ffa23a;--rojo-s:#44201f;--rojo-t:#ff6961;--gris-s:#2c2c2e;--gris-t:#c7c7cc;--bisel:#3a3a3c;--velo:rgba(0,0,0,.55);--material:rgba(22,22,24,.8);--alerta:rgba(44,44,46,.98);--toast:rgba(72,72,74,.96);--nuevo:#7ee0a1;--sombra:0 0 0 .5px rgba(255,255,255,.1);color-scheme:dark}}
+:root[data-theme="dark"]{--pagina:#0b0b0d;--fondo:#000;--sup:#1c1c1e;--hund:#2c2c2e;--pres:#3a3a3c;--relleno:rgba(118,118,128,.24);--relleno-f:rgba(118,118,128,.36);--texto:#fff;--t2:#aeaeb2;--t3:#98989f;--t4:#5a5a5f;--sep:rgba(84,84,88,.6);--acento:#3b9bff;--acento-sol:#0071e3;--acento-s:#13314f;--verde-s:#16351f;--verde-t:#30d158;--amar-s:#3a2f0c;--amar-t:#ffd60a;--nar-s:#43260e;--nar-t:#ffa23a;--rojo-s:#44201f;--rojo-t:#ff6961;--gris-s:#2c2c2e;--gris-t:#c7c7cc;--bisel:#3a3a3c;--velo:rgba(0,0,0,.55);--material:rgba(22,22,24,.8);--alerta:rgba(44,44,46,.98);--toast:rgba(72,72,74,.96);--nuevo:#7ee0a1;--sombra:0 0 0 .5px rgba(255,255,255,.1);color-scheme:dark}
+:root{--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,sans-serif;--red:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--pagina);color:var(--texto);font:16px/1.4 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:var(--acento)}
+:focus-visible{outline:2px solid var(--acento-sol);outline-offset:2px}
+[hidden]{display:none!important}
+.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ── Página ── */
+.pag{max-width:1180px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px))}
+.op{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--acento);margin:0}
+h1{font-size:34px;line-height:1.08;letter-spacing:-.03em;margin:6px 0 10px}
+h2{font-size:24px;line-height:1.15;letter-spacing:-.025em;margin:0 0 6px}
+.idea{color:var(--t2);margin:0 0 8px;font-size:16px;max-width:74ch;text-wrap:pretty}
+.resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:18px 0 8px}
+.resumen div{background:var(--sup);border-radius:14px;padding:12px 14px;font-size:15px;box-shadow:var(--sombra)}
+.resumen b{display:block;font-size:15px;margin-bottom:2px}
+.resumen span{color:var(--t2)}
+.tema{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px;color:var(--t2)}
+.seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--relleno);border-radius:10px;padding:2px;gap:2px;max-width:100%}
+.seg button{border:0;background:none;border-radius:8px;min-height:36px;padding:0 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--sup);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.barra{position:sticky;top:0;z-index:30;background:var(--material);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-bottom:.5px solid var(--sep)}
+.barra-in{max-width:1180px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:4px 16px;scrollbar-width:none}
+.barra-in::-webkit-scrollbar{display:none}
+.barra a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:22px;font-size:14px;font-weight:600;color:var(--t2);text-decoration:none;white-space:nowrap}
+.barra a b{color:var(--acento);margin-right:5px}
+.barra a.act{background:var(--relleno);color:var(--texto)}
+@media (prefers-reduced-transparency:reduce){.barra{background:var(--fondo);backdrop-filter:none}}
+.sec{padding-top:44px}
+.sec>h2 .letra{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--acento-sol);color:#fff;font:700 17px var(--red);margin-right:10px;vertical-align:3px}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:32px 24px;margin-top:18px;align-items:start}
+.pantalla{min-width:0}
+.pantalla.ancha{grid-column:1/-1}
+.rot{font-size:16px;font-weight:700;letter-spacing:-.015em;margin:0 0 2px}
+.nota{font-size:14px;color:var(--t2);margin:0 0 10px;text-wrap:pretty}
+.sin{display:inline-block;font-size:11px;font-weight:700;color:var(--nuevo);border:1px solid var(--nuevo);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.estados{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.estados button{border:0;border-radius:18px;min-height:36px;padding:0 12px;background:var(--relleno);font-size:13px;font-weight:600;color:var(--texto)}
+.estados button[aria-pressed="true"]{background:var(--texto);color:var(--fondo)}
+.pasos-tira{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin:0 0 10px;padding:0;list-style:none}
+.pasos-tira li{display:flex;align-items:center}
+.pasos-tira li+li::before{content:"→";color:var(--t3);margin:0 4px;font-size:14px}
+.pasos-tira button{border:1px solid var(--sep);background:var(--sup);border-radius:18px;min-height:36px;padding:0 12px;font-size:13px;font-weight:600;color:var(--texto);display:inline-flex;align-items:center;gap:6px}
+.pasos-tira button.act{background:var(--acento-sol);border-color:var(--acento-sol);color:#fff}
+.pasos-tira .nv,.rot .nv{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--nuevo);border:1px solid currentColor;border-radius:5px;padding:0 4px;line-height:14px}
+.pasos-tira button.act .nv{color:#fff}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:12px;background:var(--acento-sol);color:#fff;font:700 14px var(--red);margin-right:6px;vertical-align:1px}
+.camara{background:#000;color:#fff;margin:-10px -18px -26px;padding:10px 18px 26px;display:flex;flex-direction:column;gap:14px;flex:1}
+.visor{position:relative;flex:1;min-height:330px;border-radius:14px;overflow:hidden;background:#222}
+.visor .retr{position:absolute;inset:0}
+.visor .retr svg{width:100%;height:100%;display:block}
+.visor .guia{position:absolute;left:50%;top:46%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(255,255,255,.9),0 0 0 999px rgba(0,0,0,.35)}
+.visor .ayuda{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.cam-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.cam-bar .txtb{background:none;border:0;color:#fff;font-size:16px;min-height:44px;justify-self:start}
+.obturador{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:none;padding:4px}
+.obturador::after{content:"";display:block;width:100%;height:100%;border-radius:50%;background:#fff}
+.miniatura{justify-self:end;width:44px;height:44px;border-radius:8px;overflow:hidden;border:2px solid #fff;background:none;padding:0}
+.miniatura svg{width:100%;height:100%;display:block}
+.estados::before{content:"Ver:";font-size:13px;color:var(--t2);align-self:center;margin-right:2px}
+
+/* ── Marcos ── */
+.disp{position:relative;background:var(--fondo);overflow:hidden}
+.tel{width:100%;max-width:360px;margin:0 auto;min-height:640px;border:9px solid var(--bisel);border-radius:46px;display:flex;flex-direction:column;box-shadow:0 14px 40px rgba(0,0,0,.14)}
+.barra-est{display:flex;justify-content:space-between;align-items:center;height:34px;padding:0 24px;font-size:14px;font-weight:600;flex:none}
+.bat{width:24px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.8}
+.bat::after{content:"";position:absolute;inset:1.5px 5px 1.5px 1.5px;background:currentColor;border-radius:1px}
+.pc{border-radius:12px;box-shadow:0 0 0 1px var(--sep),0 18px 50px rgba(0,0,0,.14);min-height:560px;container-type:inline-size;display:flex;flex-direction:column}
+.pc-barra{display:flex;align-items:center;gap:7px;min-height:38px;padding:0 12px;background:var(--hund);font-size:12px;color:var(--t2);flex:none}
+.pc-barra i{width:11px;height:11px;border-radius:50%;background:#ff5f57;flex:none}
+.pc-barra i:nth-child(2){background:#febc2e}.pc-barra i:nth-child(3){background:#28c840}
+.pc-barra span{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:40px}
+.vista{display:flex;flex-direction:column;gap:16px;padding:10px 18px 26px;flex:1}
+.pc .vista{padding:22px 24px 28px}
+@container (max-width:560px){.pc .vista{padding:16px 14px 22px}}
+.url{align-self:center;display:flex;align-items:center;gap:5px;font-size:13px;color:var(--t2);background:var(--relleno);border-radius:10px;padding:5px 12px}
+.url .i{width:13px;height:13px}
+
+/* ── Piezas de interfaz ── */
+.enc{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding-top:10px}
+.enc h4{font-size:24px;line-height:1.2;letter-spacing:-.025em;margin:4px 0 0;font-weight:700;text-wrap:balance}
+.enc p{margin:0;color:var(--t2);font-size:15px;line-height:1.35;text-wrap:pretty}
+.ico{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;color:#fff;flex:none}
+.ico .i{width:32px;height:32px;stroke-width:1.9}
+.azul{background:#0a7aff}.verde{background:#2fb350}.naranja{background:#f08a00}.rojo{background:#ff3b30}.gris{background:#8e8e93}.indigo{background:#5856d6}
+.avatar{width:60px;height:60px;border-radius:50%;background:var(--acento-s);color:var(--acento);font:600 22px var(--red);display:grid;place-items:center;flex:none}
+.avatar.ch{width:36px;height:36px;font-size:14px}
+.avatar.xl{width:132px;height:132px;font-size:46px}
+.avatar.con-foto{background:none;overflow:hidden}
+.avatar.con-foto svg,.enc-img svg{width:100%;height:100%;display:block}
+.encuadre{display:flex;flex-direction:column;gap:12px;align-items:center}
+.enc-caja{position:relative;width:260px;height:260px;border-radius:18px;overflow:hidden;background:#111;touch-action:none;cursor:grab;user-select:none}
+.enc-caja:active{cursor:grabbing}
+.enc-img{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform}
+.enc-masc{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0 109px,rgba(0,0,0,.62) 110px)}
+.enc-masc::after{content:"";position:absolute;left:20px;top:20px;width:220px;height:220px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
+.zoom{display:flex;align-items:center;gap:10px;width:260px;color:var(--t2)}
+.zoom input{flex:1;accent-color:var(--acento-sol);min-height:44px}
+.perfil{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.perfil b{font-size:20px;letter-spacing:-.02em;margin-top:6px}
+.perfil small{font-size:14px;color:var(--t2)}
+.perfil .avatar{width:96px;height:96px;font-size:34px}
+.gt{font-size:13px;color:var(--t2);text-transform:uppercase;letter-spacing:.02em;margin:0 0 -10px 16px}
+.gp{font-size:13px;color:var(--t2);margin:-10px 16px 0;line-height:1.35;text-wrap:pretty}
+.gp:empty{display:none}
+.grupo{background:var(--sup);border-radius:12px;overflow:hidden}
+.fila{display:flex;align-items:center;gap:12px;min-height:44px;padding:10px 16px;width:100%;border:0;background:none;text-align:left;font-size:17px;color:var(--texto);position:relative;text-decoration:none}
+.fila+.fila::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.con-ic .fila+.fila::before{left:57px}
+.con-av .fila+.fila::before{left:64px}
+button.fila:active,a.fila:active{background:var(--pres)}
+.fila .txt{flex:1;min-width:0;line-height:1.25}
+.fila .txt small{display:block;font-size:13px;color:var(--t2);margin-top:2px}
+.fila .val{color:var(--t2);font-size:16px;text-align:right}
+.fila .chev{color:var(--t4);width:16px;height:16px;stroke-width:2.6}
+.fila .ic{width:29px;height:29px;border-radius:7px;display:grid;place-items:center;color:#fff;flex:none}
+.fila .ic .i{width:18px;height:18px;stroke-width:2}
+.fila.peligro{color:var(--rojo-t)}
+.fila.acento{color:var(--acento)}
+.mini-btn{border:0;background:var(--rojo-s);color:var(--rojo-t);font-size:15px;font-weight:600;border-radius:16px;min-height:44px;padding:0 14px;flex:none}
+.mini-btn.azul-t{background:var(--acento-s);color:var(--acento)}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;margin:0;border-radius:99px;background:var(--relleno-f);position:relative;cursor:pointer;transition:background .24s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .28s cubic-bezier(.3,.7,.2,1)}
+.sw:checked{background:#2fb350}.sw:checked::after{transform:translateX(20px)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border:0;border-radius:12px;font-size:17px;font-weight:600;padding:0 16px;text-decoration:none;text-align:center;transition:transform .1s ease-out,opacity .16s}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--acento-sol);color:#fff}
+.btn.sec{background:var(--acento-s);color:var(--acento)}
+.btn.pla{background:none;color:var(--acento);min-height:44px;font-weight:500}
+.btn.peligro{background:var(--rojo-s);color:var(--rojo-t)}
+.btn.auto{width:auto}
+.pila{display:flex;flex-direction:column;gap:8px}
+.enlaces{display:flex;justify-content:center;flex-wrap:wrap;gap:0 4px}
+.enlaces .btn{width:auto;padding:0 12px}
+.o{display:flex;align-items:center;gap:12px;color:var(--t2);font-size:14px}
+.o::before,.o::after{content:"";flex:1;border-top:.5px solid var(--sep)}
+.discreto{margin-top:auto;align-self:center;display:flex;align-items:center;min-height:44px;padding:0 14px;font-size:14px;color:var(--t2);text-decoration:none}
+.aviso{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;font-size:15px;line-height:1.35}
+.aviso .i{width:20px;height:20px;margin-top:1px}
+.aviso.info{background:var(--acento-s);color:var(--texto)}.aviso.info .i{color:var(--acento)}
+.aviso.error{background:var(--rojo-s);color:var(--rojo-t);font-weight:500}
+.aviso.aten{background:var(--amar-s);color:var(--texto)}.aviso.aten .i{color:var(--amar-t)}
+.aviso.ok{background:var(--verde-s);color:var(--texto)}.aviso.ok .i{color:var(--verde-t)}
+.campo{width:100%;border:0;background:var(--sup);font-size:17px;min-height:48px;padding:12px 16px;border-radius:12px;outline:none}
+.grupo .campo{border-radius:0}
+.campo::placeholder{color:var(--t3)}
+.campo:focus-visible{box-shadow:inset 0 0 0 2px var(--acento-sol)}
+.campo.cod{font:600 24px var(--mono);letter-spacing:.18em;text-align:center;text-transform:uppercase}
+.nav{display:flex;align-items:center;min-height:44px;margin:0 -10px -6px}
+.atras{display:flex;align-items:center;gap:2px;min-height:44px;padding:0 10px;background:none;border:0;color:var(--acento);font-size:17px;text-decoration:none}
+.atras .i{width:20px;height:20px;stroke-width:2.4}
+.tgrande{font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:4px 0 0}
+
+/* PIN de 6 */
+.pin{display:flex;flex-direction:column;align-items:center;gap:10px}
+.pin-et{font-size:15px;color:var(--t2);font-weight:600;margin:0}
+.casillas{position:relative;display:grid;grid-template-columns:repeat(6,44px);gap:8px}
+.casillas input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;font-size:16px;cursor:pointer;caret-color:transparent}
+.casillas span{height:54px;border-radius:12px;background:var(--sup);display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--sep);transition:box-shadow .16s}
+.casillas span.lleno::after{content:"";width:13px;height:13px;border-radius:50%;background:var(--texto)}
+.casillas span.act{box-shadow:inset 0 0 0 2px var(--acento-sol)}
+.pin.mal .casillas{animation:sacude .36s}
+@keyframes sacude{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.pin-msg{min-height:22px;margin:0;font-size:15px;text-align:center;font-weight:500;color:var(--t2)}
+.pin-msg.err{color:var(--rojo-t)}
+.pin-ayuda{font-size:13px;color:var(--t2);margin:0;text-align:center}
+
+/* Capas */
+.sistema,.alerta{position:absolute;inset:0;z-index:6;background:var(--velo);display:grid;place-items:center;padding:24px;animation:aparece .2s ease-out}
+@keyframes aparece{from{opacity:0}}
+.sistema-c{width:220px;background:var(--alerta);border-radius:22px;padding:22px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;animation:materializa .32s cubic-bezier(.2,.9,.3,1)}
+@keyframes materializa{from{transform:scale(.92);opacity:0}}
+.sistema-c .i{width:54px;height:54px;color:var(--acento);stroke-width:1.5}
+.sistema-c b{font-size:16px}.sistema-c small{font-size:13px;color:var(--t2)}
+.alerta-c{width:100%;max-width:290px;background:var(--alerta);border-radius:16px;text-align:center;overflow:hidden;animation:materializa .3s cubic-bezier(.2,.9,.3,1)}
+.alerta-c .cu{padding:18px 16px 16px}
+.alerta-c b{display:block;font-size:17px;margin-bottom:4px}
+.alerta-c p{margin:0;font-size:14px;line-height:1.35}
+.alerta-c .bts{display:grid;grid-template-columns:1fr 1fr;border-top:.5px solid var(--sep)}
+.alerta-c .bts button{border:0;background:none;min-height:46px;font-size:17px;color:var(--acento)}
+.alerta-c .bts button+button{border-left:.5px solid var(--sep);font-weight:600}
+.alerta-c .bts .rojo-t{color:var(--rojo-t)}
+.toast{position:absolute;left:14px;right:14px;bottom:18px;z-index:7;background:var(--toast);color:#fff;border-radius:14px;padding:12px 14px;font-size:15px;text-align:center;animation:sube .3s cubic-bezier(.2,.9,.3,1)}
+@keyframes sube{from{transform:translateY(16px);opacity:0}}
+.noti{background:var(--sup);border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.16),var(--sombra);display:flex;flex-direction:column;gap:10px;position:relative;z-index:2}
+.noti .de{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--t2)}
+.noti .de i{width:20px;height:20px;border-radius:5px;background:#0a7aff;display:grid;place-items:center}
+.noti .de i::after{content:"";width:8px;height:8px;border:2px solid #fff;border-radius:2px}
+.noti b{font-size:16px}
+.noti p{margin:0;font-size:15px;line-height:1.35}
+.noti .bts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.noti .btn{min-height:44px;font-size:15px}
+.falsa{display:flex;flex-direction:column;gap:8px;opacity:.5;pointer-events:none}
+.falsa .grupo .fila{font-size:15px}
+.codigo-g{font:700 46px var(--mono);letter-spacing:.08em;text-align:center;padding:18px 8px;background:var(--sup);border-radius:16px;line-height:1}
+.cuenta-caja{text-align:center;font-size:15px;color:var(--t2)}
+.cuenta-caja b{font:700 17px var(--red);color:var(--texto);font-variant-numeric:tabular-nums}
+.reloj-g{font:700 44px var(--red);font-variant-numeric:tabular-nums;text-align:center;letter-spacing:-.02em}
+
+/* Insignias */
+.est{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.est::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.est.v{background:var(--verde-s);color:var(--verde-t)}.est.a{background:var(--amar-s);color:var(--amar-t)}.est.n{background:var(--nar-s);color:var(--nar-t)}.est.r{background:var(--rojo-s);color:var(--rojo-t)}.est.g{background:var(--gris-s);color:var(--gris-t)}.est.z{background:var(--acento-s);color:var(--acento)}
+
+/* Computadora del piso */
+.piso-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.piso-cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+@container (max-width:640px){.piso-cols{grid-template-columns:1fr}}
+.piso-cols>div{display:flex;flex-direction:column;gap:16px}
+.cap-barra{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--sup);border-radius:12px;padding:8px 8px 8px 14px}
+.cap-barra .quien{flex:1;display:flex;align-items:center;gap:10px;font-weight:600;min-width:160px}
+.cap-pie{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--t2)}
+.cap-pie b{font-variant-numeric:tabular-nums;color:var(--texto)}
+.centro{max-width:380px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+
+/* Jefatura */
+.j-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.j-cab .btn{width:auto}
+.conteo{background:var(--sup);border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.conteo b{font:700 20px var(--red);font-variant-numeric:tabular-nums}
+.conteo small{color:var(--t2);font-size:14px}
+.barra-p{height:8px;border-radius:4px;background:var(--relleno-f);overflow:hidden}
+.barra-p i{display:block;height:100%;background:#2fb350;border-radius:4px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.tabla{background:var(--sup);border-radius:12px}
+.tr{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1.2fr) 44px;grid-template-areas:"nom gru est ult men";align-items:center;gap:4px 12px;padding:6px 6px 6px 16px;min-height:54px;position:relative}
+.tr+.tr{border-top:.5px solid var(--sep)}
+.tr.cab{font-size:12px;color:var(--t2);font-weight:600;min-height:36px;background:var(--hund);border-radius:12px 12px 0 0}
+.tr .nom{grid-area:nom;display:flex;align-items:center;gap:10px;font-weight:500}
+.tr .nom small{display:none;font-size:13px;color:var(--t2);font-weight:400}
+.tr .gru{grid-area:gru;color:var(--t2);font-size:15px}
+.tr .es{grid-area:est}
+.tr .ul{grid-area:ult;color:var(--t2);font-size:14px}
+.tr .me{grid-area:men}
+@container (max-width:680px){.tr{grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"nom men" "est men";padding:10px 6px 10px 14px}.tr .gru,.tr .ul{display:none}.tr .nom small{display:block}.tr.cab{display:none}.tr .es{padding-left:46px}}
+.punto{width:44px;height:44px;border:0;background:none;border-radius:22px;color:var(--t2);font-size:20px;line-height:1}
+.punto:hover{background:var(--relleno)}
+.menu{position:absolute;right:8px;top:48px;z-index:8;width:250px;background:var(--alerta);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.22),var(--sombra);overflow:hidden;animation:materializa .22s cubic-bezier(.2,.9,.3,1);transform-origin:top right}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;min-height:44px;padding:0 16px;font-size:15px}
+.menu button+button{border-top:.5px solid var(--sep)}
+.menu button:hover{background:var(--relleno)}
+.menu .rojo-t{color:var(--rojo-t)}
+.hoja-modal{width:100%;max-width:560px;margin:0 auto;background:var(--fondo);border-radius:16px;padding:20px 18px;display:flex;flex-direction:column;gap:16px;box-shadow:0 18px 60px rgba(0,0,0,.25),var(--sombra)}
+.velo-pc{background:var(--velo);flex:1;padding:28px 16px;display:flex;align-items:flex-start}
+.velo-pc .vista{padding:0}
+.hm-cab{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hm-cab h4{margin:0;font-size:20px;letter-spacing:-.02em}
+textarea.campo{min-height:150px;resize:vertical;line-height:1.45;font-size:16px}
+.hm-bts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.hm-bts .btn{width:auto}
+.fecha{border:0;background:var(--relleno);border-radius:8px;min-height:36px;padding:0 8px;font-size:16px;color:var(--texto)}
+
+/* Hoja de códigos */
+.hoja-cont{container-type:inline-size;container-name:hoja}
+.hoja{background:#fff;color:#000;max-width:816px;margin:0 auto;padding:36px 40px;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.18);font-size:13px}
+@container hoja (max-width:600px){.hoja{padding:20px 16px}}
+.hoja-cab{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #000;padding-bottom:10px;margin-bottom:4px}
+.hoja-cab b{font-size:16px}.hoja-cab span{color:#333}
+.hoja-ind{color:#333;margin:6px 0 14px}
+.tira{display:grid;grid-template-columns:118px minmax(0,1.1fr) minmax(0,1fr);gap:18px;padding:20px 0 18px;border-top:1.5px dashed #777;position:relative;break-inside:avoid}
+.tira::before{content:"✂";position:absolute;top:-12px;left:0;background:#fff;padding-right:4px;font-size:15px;color:#555}
+.tira svg{width:118px;height:118px;display:block}
+.tira .quien{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.tira .gr{color:#333;margin-bottom:8px}
+.tira .cd{font:700 26px var(--mono);letter-spacing:.08em;margin:2px 0}
+.tira .vig{font-weight:700}
+.tira .dir{font:600 13px var(--mono);color:#000;margin-top:6px;word-break:break-all}
+.tira ol{margin:0;padding-left:20px;line-height:1.4}
+.tira ol li{margin-bottom:4px}
+.tira .pt{font-weight:700;margin-bottom:4px}
+@container hoja (max-width:600px){.tira{grid-template-columns:96px minmax(0,1fr);gap:12px}.tira svg{width:96px;height:96px}.tira .pasos{grid-column:1/-1}.tira .cd{font-size:22px}}
+
+.listas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;margin-top:18px}
+.listas .grupo .fila{font-size:16px;align-items:flex-start}
+.listas .n{font:700 15px var(--red);color:#fff;width:26px;height:26px;border-radius:13px;display:grid;place-items:center;flex:none;background:#2fb350}
+.listas .x .n{background:#8e8e93}
+.listas h3{font-size:17px;margin:0 0 8px 4px}
+.pend{margin:14px 0 0;padding-left:20px;max-width:80ch}
+.pend li{margin:6px 0}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;transition-duration:1ms!important}.btn:active{transform:none}}
+@media print{
+  @page{size:letter;margin:.45in}
+  body{background:#fff!important}
+  .barra,.cabeza,.sec{display:none!important}
+  .pag{padding:0;max-width:none}
+  #k{padding:0}#k .rejilla{display:block;margin:0}
+  .hoja{box-shadow:none;padding:0;max-width:none;border-radius:0}
+}
+.per{background:var(--sup);border-radius:12px;padding:6px 6px 8px 12px;display:flex;flex-direction:column;gap:2px}
+.per-cab{display:flex;align-items:center;gap:8px}
+.per .campo{min-height:44px;padding:8px 8px;background:none}
+.per-n{font-weight:600}
+.per-tel{display:flex;align-items:center;gap:6px;margin-left:44px;padding-left:8px;border-top:.5px solid var(--sep);color:var(--t2);font-size:16px}
+.per-t{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.per-msg{margin:0 0 0 52px;font-size:13px;color:var(--t2)}
+.per-msg:empty{display:none}
+.per.mal{box-shadow:inset 0 0 0 1.5px var(--rojo-t)}.per.mal .per-msg{color:var(--rojo-t);font-weight:600}
+.per.bien .per-msg{color:var(--verde-t)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.fila.apila{flex-direction:column;align-items:stretch;gap:8px}
+.fila.apila .seg{width:100%}
+.fila.apila .fecha{width:100%;min-height:44px;padding:0 12px}
+.seg button{white-space:normal;line-height:1.15;padding:6px 8px}
+textarea.per-n{min-height:44px;height:auto;resize:none;overflow:hidden;line-height:1.25;field-sizing:content;font-size:17px}
+.fila .txt{overflow-wrap:break-word}
+.mini-btn.azul-t{width:44px;min-height:44px;padding:0;border-radius:22px;display:grid;place-items:center}
+.fila.apila .seg button{font-size:13px;white-space:nowrap;padding:0 6px}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-huella" viewBox="0 0 24 24"><path d="M5.5 8.5A7.5 7.5 0 0 1 19 9"/><path d="M4 13v-1.5M19.5 12.5c0 2-.3 3.6-.8 5"/><path d="M8 11.5a4 4 0 0 1 8 0v1.5c0 2.6-.6 4.9-1.6 6.9"/><path d="M8 14.5c0 2.2-.6 4.1-1.6 5.6"/><path d="M12 11.5v2c0 3-.8 5.5-2.2 7.5"/></symbol>
+  <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3l7 3v5.2c0 4.4-3 8.3-7 9.8-4-1.5-7-5.4-7-9.8V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-llave" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2.5 2.5M13.5 9.5l2 2"/></symbol>
+  <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M10.3 4.2a2 2 0 0 1 3.4 0l7.6 13.2A2 2 0 0 1 19.6 20H4.4a2 2 0 0 1-1.7-2.6z"/><path d="M12 9.5v4M12 16.8v.2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/></symbol>
+  <symbol id="i-personas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.2A5 5 0 0 1 21.5 19"/></symbol>
+  <symbol id="i-tel" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-imprimir" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-fotos" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M3.5 17l5-5 4 4 3-3 5 5"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 18v3"/></symbol>
+  <symbol id="i-candado-x" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3M10 14l4 4M14 14l-4 4"/></symbol>
+  <symbol id="i-salir" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></symbol>
+  <symbol id="i-avion" viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.5M21 4l-4 16-8-6.5M21 4L9 13.5V19l3-3"/></symbol>
+  <symbol id="i-burbuja" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-compartir" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></symbol>
+</svg>
+<nav class="barra" aria-label="Secciones">
+  <div class="barra-in">
+    <a href="#t1"><b>1</b>Agregar y enviar</a><a href="#t2"><b>2</b>Lo que recibe</a><a href="#t3"><b>3</b>Compartir a mano</a><a href="#t4"><b>4</b>PIN bloqueado</a><a href="#t5"><b>5</b>Teléfono</a><a href="#t6"><b>6</b>Colegiada</a><a href="#t7"><b>7</b>Hoja de respaldo</a><a href="#t9"><b>9</b>Proveedores</a><a href="#t8"><b>✓</b>Qué cambia</a>
+  </div>
+</nav>
+
+<main class="pag">
+<header class="cabeza">
+  <p class="op">Maqueta para aprobar · 10 dic 2026</p>
+  <h1>Acceso: códigos por Telegram</h1>
+  <p class="idea">Así quedaría el alta y el desbloqueo con lo que decidiste hoy: el código le llega a la persona por Telegram en cuanto la agregas; si no se puede, lo compartes tú; la hoja impresa queda de respaldo. Solo están las pantallas que cambian. Lo demás (crear PIN, foto, huella, Mi acceso) sigue como lo aprobaste.</p>
+  <p class="idea">Todo es de prueba: el hospital, los nombres, los teléfonos y los códigos son inventados.</p>
+  <div class="resumen">
+    <div><b>Agregas nombre y teléfono</b><span>Cada persona en su renglón, con el teléfono revisado al escribirlo. Al confirmar, a cada quien le llega su código.</span></div>
+    <div><b>El código son 4 números</b><span>Se usa una sola vez. Telegram solo permite mandar el código, sin texto ni dirección.</span></div>
+    <div><b>Si no llega, lo compartes tú</b><span>Con el menú de compartir de tu teléfono y el mensaje ya escrito.</span></div>
+    <div><b>Bloqueos igual</b><span>Un toque, confirmas con huella y le llega un código de 10 minutos.</span></div>
+  </div>
+  <div class="tema"><span>Apariencia de la maqueta:</span>
+    <div class="seg" role="group" aria-label="Apariencia">
+      <button type="button" data-tema="" aria-pressed="true">Automática</button><button type="button" data-tema="light" aria-pressed="false">Clara</button><button type="button" data-tema="dark" aria-pressed="false">Oscura</button>
+    </div>
+  </div>
+</header>
+
+<!-- ═════════ 1 ═════════ -->
+<section class="sec" id="t1">
+  <h2><span class="letra">1</span>Agregar personas y enviar</h2>
+  <p class="idea">Desde Jefatura › Accesos, botón «Agregar personas». Lo nuevo: cada persona tiene su casilla de teléfono, revisada al momento, y el botón final envía los códigos en vez de imprimir.</p>
+  <div class="rejilla">
+    <div class="pantalla" data-inicio="agregar">
+      <h3 class="rot">1A · Jefe o suplente</h3>
+      <p class="nota">Un renglón por persona, con el nombre y el teléfono en casillas separadas. Prueba: borra o agrega un número a un teléfono, o repite uno. No deja avanzar mientras haya un teléfono mal escrito.</p>
+      <div class="estados"><button type="button" data-ir="agregar">Agregar</button><button type="button" data-ir="previa">Revisar</button><button type="button" data-ir="enviando">Enviando</button><button type="button" data-ir="enviados">Enviados</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>10:42</span><span class="bat"></span></div>
+        <div class="vista" data-v="agregar pegar">
+          <div class="hm-cab"><h4 style="font-size:22px">Agregar personas</h4></div>
+          <div class="grupo">
+            <div class="fila apila"><span class="txt">Grupo</span><div class="seg" role="group" aria-label="Grupo"><button type="button" aria-pressed="false">Médico de base</button><button type="button" aria-pressed="true">Residente</button></div></div>
+            <label class="fila apila"><span class="txt">Termina el <small>Opcional, para rotantes</small></span><input type="date" class="fecha" value="2027-01-31"></label>
+          </div>
+          <p class="gt">Personas</p>
+          <div id="pers" class="pila" style="gap:10px"><div class="per"><div class="per-cab"><span class="avatar ch">WR</span><textarea class="campo per-n" rows="1" aria-label="Nombre" autocapitalize="words">Dra. Wendy Recién Llegada</textarea><button type="button" class="punto per-x" aria-label="Quitar a Dra. Wendy Recién Llegada">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="999 555 0101" placeholder="10 números" aria-label="Teléfono de Dra. Wendy Recién Llegada"></div><p class="per-msg" role="status"></p></div><div class="per"><div class="per-cab"><span class="avatar ch">AN</span><textarea class="campo per-n" rows="1" aria-label="Nombre" autocapitalize="words">Dr. Alan Nuevo Ingreso</textarea><button type="button" class="punto per-x" aria-label="Quitar a Dr. Alan Nuevo Ingreso">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="999 555 0102" placeholder="10 números" aria-label="Teléfono de Dr. Alan Nuevo Ingreso"></div><p class="per-msg" role="status"></p></div><div class="per"><div class="per-cab"><span class="avatar ch">BR</span><textarea class="campo per-n" rows="1" aria-label="Nombre" autocapitalize="words">Dra. Bety Rotante Demo</textarea><button type="button" class="punto per-x" aria-label="Quitar a Dra. Bety Rotante Demo">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="999 555 0102" placeholder="10 números" aria-label="Teléfono de Dra. Bety Rotante Demo"></div><p class="per-msg" role="status"></p></div><div class="per"><div class="per-cab"><span class="avatar ch">CP</span><textarea class="campo per-n" rows="1" aria-label="Nombre" autocapitalize="words">Dr. Ciro Prueba Final</textarea><button type="button" class="punto per-x" aria-label="Quitar a Dr. Ciro Prueba Final">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="999 555 01044" placeholder="10 números" aria-label="Teléfono de Dr. Ciro Prueba Final"></div><p class="per-msg" role="status"></p></div><div class="per"><div class="per-cab"><span class="avatar ch">LB</span><textarea class="campo per-n" rows="1" aria-label="Nombre" autocapitalize="words">Dra. Laura Boceto Paz</textarea><button type="button" class="punto per-x" aria-label="Quitar a Dra. Laura Boceto Paz">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="" placeholder="10 números" aria-label="Teléfono de Dra. Laura Boceto Paz"></div><p class="per-msg" role="status"></p></div></div>
+          <div class="pila"><button type="button" class="btn sec" id="per-mas"><svg class="i"><use href="#i-mas"/></svg>Agregar otra persona</button><button type="button" class="btn pla" data-abrir="al-pegar">Pegar una lista de nombres</button></div>
+          <p class="gp">Cada teléfono se revisa al escribirlo: deben ser 10 números y no repetirse. Sin teléfono, el código se lo compartes tú.</p>
+          <p class="pin-msg err" id="per-resumen" role="alert"></p>
+          <div class="pila"><button type="button" class="btn pri" id="per-sig" data-ir="previa">Vista previa</button><button type="button" class="btn pla">Cancelar</button></div>
+          <div class="alerta" id="al-pegar" hidden><div class="alerta-c" style="max-width:310px"><div class="cu"><b>Pegar una lista</b><p style="margin-bottom:10px">Un nombre por renglón. Los teléfonos se escriben después, uno por uno, para evitar errores.</p><textarea class="campo" id="per-ta" style="min-height:110px;border-radius:10px;font-size:15px;text-align:left" aria-label="Nombres, uno por renglón">Dr. Darío Ejemplo Sol
+Dra. Eva Muestra Ríos</textarea></div><div class="bts"><button type="button" data-cerrar>Cancelar</button><button type="button" data-cerrar id="per-pegar">Agregar a la lista</button></div></div></div>
+        </div>
+        <div class="vista" data-v="previa">
+          <div class="nav"><button type="button" class="atras" data-ir="agregar"><svg class="i"><use href="#i-atras"/></svg>Corregir</button></div>
+          <div class="hm-cab"><h4 style="font-size:22px">Revisa antes de enviar</h4></div>
+          <div class="grupo con-av" id="per-previa"></div>
+          <p class="gp" id="per-previa-res"></p>
+          <div class="aviso info"><svg class="i"><use href="#i-info"/></svg><span>Lee cada número con calma: el código le llegará a ese teléfono. Sirve una vez y vence en 7 días.</span></div>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-ir="enviando">Agregar y enviar códigos</button><button type="button" class="btn pla" data-ir="enviados-hoja">Agregar sin enviar (imprimir hoja)</button></div>
+        </div>
+        <div class="vista" data-v="enviando">
+          <div class="enc" style="padding-top:120px"><span class="ico azul"><svg class="i"><use href="#i-avion"/></svg></span><h4>Enviando códigos…</h4><p>3 por Telegram. No cierres esta pantalla.</p></div>
+          <button type="button" class="btn pla" data-ir="enviados" style="margin-top:auto">(maqueta) Ver el resultado</button>
+        </div>
+        <div class="vista" data-v="enviados enviados-hoja">
+          <div class="enc" style="padding-top:0"><span class="ico verde"><svg class="i"><use href="#i-ok"/></svg></span><h4>5 personas agregadas</h4><p data-solo="enviados">2 códigos entregados por Telegram. 3 faltan por entregar.</p><p data-solo="enviados-hoja">Ningún código se ha entregado todavía.</p></div>
+          <p class="gt" data-solo="enviados">Entregados</p>
+          <div class="grupo con-av" data-solo="enviados">
+            <div class="fila"><span class="avatar ch">WR</span><span class="txt">Dra. Wendy Recién Llegada<small>Por Telegram · 10:42</small><span class="est v" style="margin-top:6px">Entregado</span></span></div>
+            <div class="fila"><span class="avatar ch">AN</span><span class="txt">Dr. Alan Nuevo Ingreso<small>Por Telegram · 10:42</small><span class="est v" style="margin-top:6px">Entregado</span></span></div>
+          </div>
+          <p class="gt">Faltan por entregar</p>
+          <div class="grupo con-av">
+            <div class="fila" data-solo="enviados-hoja"><span class="avatar ch">WR</span><span class="txt">Dra. Wendy Recién Llegada<small>999 555 0101</small></span><a class="mini-btn azul-t" href="#t3" style="display:grid;place-items:center;text-decoration:none" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></a></div>
+            <div class="fila" data-solo="enviados-hoja"><span class="avatar ch">AN</span><span class="txt">Dr. Alan Nuevo Ingreso<small>999 555 0102</small></span><a class="mini-btn azul-t" href="#t3" style="display:grid;place-items:center;text-decoration:none" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></a></div>
+            <div class="fila"><span class="avatar ch">BR</span><span class="txt">Dra. Bety Rotante Demo<small data-solo="enviados">Ese número no tiene Telegram</small><small data-solo="enviados-hoja">999 555 0103</small></span><a class="mini-btn azul-t" href="#t3" style="display:grid;place-items:center;text-decoration:none" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></a></div>
+            <div class="fila"><span class="avatar ch">CP</span><span class="txt">Dr. Ciro Prueba Final<small>Sin teléfono</small></span><a class="mini-btn azul-t" href="#t3" style="display:grid;place-items:center;text-decoration:none" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></a></div>
+            <div class="fila"><span class="avatar ch">LB</span><span class="txt">Dra. Laura Boceto Paz<small>Sin teléfono</small></span><a class="mini-btn azul-t" href="#t3" style="display:grid;place-items:center;text-decoration:none" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></a></div>
+          </div>
+          <p class="gp">El botón de compartir abre el menú de tu teléfono con el mensaje ya escrito. Los códigos solo se ven ahora: si cierras, a quien le falte le mandas uno nuevo desde su renglón.</p>
+          <div class="pila"><a class="btn sec" href="#t7"><svg class="i"><use href="#i-imprimir"/></svg><span data-solo="enviados">Imprimir hoja (3)</span><span data-solo="enviados-hoja">Imprimir hoja (5)</span></a><button type="button" class="btn pri" data-ir="agregar">Listo</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla" data-inicio="fallo">
+      <h3 class="rot">1B · Cuando Telegram no responde</h3>
+      <p class="nota">Las personas quedan agregadas de todos modos. Solo falta entregar el código.</p>
+      <div class="estados"><button type="button" data-ir="fallo">No se pudo enviar</button><button type="button" data-ir="saldo">Sin saldo</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>10:43</span><span class="bat"></span></div>
+        <div class="vista" data-v="fallo saldo">
+          <div class="enc" style="padding-top:0"><span class="ico naranja"><svg class="i"><use href="#i-alerta"/></svg></span><h4>5 personas agregadas</h4><p>No pudimos enviar los códigos por Telegram.</p></div>
+          <div class="aviso aten" data-solo="fallo"><svg class="i"><use href="#i-alerta"/></svg><span>Telegram no respondió. Intenta de nuevo en unos minutos o compártelos tú.</span></div>
+          <div class="aviso aten" data-solo="saldo"><svg class="i"><use href="#i-alerta"/></svg><span>Se acabó el saldo para enviar por Telegram. Mientras se recarga, compártelos tú o imprime la hoja.</span></div>
+          <p class="gt">Faltan por entregar</p>
+          <div class="grupo con-av">
+            <div class="fila"><span class="avatar ch">WR</span><span class="txt">Dra. Wendy Recién Llegada<small>999 555 0101</small></span><button type="button" class="mini-btn azul-t" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></button></div>
+            <div class="fila"><span class="avatar ch">AN</span><span class="txt">Dr. Alan Nuevo Ingreso<small>999 555 0102</small></span><button type="button" class="mini-btn azul-t" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></button></div>
+            <div class="fila"><span class="avatar ch">BR</span><span class="txt">Dra. Bety Rotante Demo<small>999 555 0103</small></span><button type="button" class="mini-btn azul-t" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></button></div>
+            <div class="fila"><span class="avatar ch">CP</span><span class="txt">Dr. Ciro Prueba Final<small>Sin teléfono</small></span><button type="button" class="mini-btn azul-t" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></button></div>
+            <div class="fila"><span class="avatar ch">LB</span><span class="txt">Dra. Laura Boceto Paz<small>Sin teléfono</small></span><button type="button" class="mini-btn azul-t" aria-label="Compartir"><svg class="i" style="width:20px;height:20px"><use href="#i-compartir"/></svg></button></div>
+          </div>
+          <div class="pila"><button type="button" class="btn pri" data-solo="fallo" data-toast="Enviando de nuevo…">Intentar de nuevo por Telegram</button><button type="button" class="btn sec"><svg class="i"><use href="#i-imprimir"/></svg>Imprimir hoja (5)</button><button type="button" class="btn pla">Listo</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 2 ═════════ -->
+<section class="sec" id="t2">
+  <h2><span class="letra">2</span>Lo que recibe la persona y cómo entra</h2>
+  <p class="idea">En Telegram solo llega el código. El texto del mensaje lo pone Telegram y no se puede cambiar; llega en un chat de sistema llamado «Verification Codes». La dirección del hospital no puede ir ahí: está en el QR pegado en el servicio, o se la pasas una vez al grupo.</p>
+  <div class="rejilla">
+    <div class="pantalla" data-inicio="telegram">
+      <h3 class="rot">2A · De Telegram a «Hola, Dra.»</h3>
+      <p class="nota">Lo nuevo: como el código ahora son solo números, primero escribe su nombre. Así nadie puede adivinar códigos a ciegas. En la maqueta, 4829 entra.</p>
+      <ol class="pasos-tira" aria-label="Pasos"><li><button type="button" data-ir="telegram" data-cubre="telegram">Telegram</button></li><li><button type="button" data-ir="entrada" data-cubre="entrada">Entrada</button></li><li><button type="button" data-ir="nombre" data-cubre="nombre">Nombre <span class="nv">nuevo</span></button></li><li><button type="button" data-ir="codigo" data-cubre="codigo mal">Código</button></li><li><button type="button" data-ir="eres" data-cubre="eres">Hola</button></li></ol>
+      <div class="estados"><button type="button" data-ir="telegram">Telegram</button><button type="button" data-ir="entrada">Entrada</button><button type="button" data-ir="nombre">Nombre</button><button type="button" data-ir="codigo">Código</button><button type="button" data-ir="eres">Hola</button><button type="button" data-ir="mal">Código incorrecto</button><button type="button" data-ir="anulado">5 intentos fallidos</button><button type="button" data-ir="vencido">Código vencido</button><button type="button" data-ir="usado">Código ya usado</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>10:44</span><span class="bat"></span></div>
+        <div class="vista" data-v="telegram" style="background:var(--hund);margin:0;padding:0;gap:0">
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--sup);border-bottom:.5px solid var(--sep)"><svg class="i" style="color:var(--acento)"><use href="#i-atras"/></svg><span class="avatar ch" style="background:#2aabee;color:#fff"><svg class="i" style="width:18px;height:18px"><use href="#i-escudo"/></svg></span><span class="txt" style="flex:1;line-height:1.2"><b style="font-size:16px">Verification Codes</b><small style="display:block;font-size:12px;color:var(--t2)">notificaciones de servicio</small></span></div>
+          <div style="flex:1;padding:16px 12px;display:flex;flex-direction:column;gap:8px">
+            <span style="align-self:center;font-size:12px;color:var(--t2);background:var(--relleno);border-radius:10px;padding:2px 10px">Hoy</span>
+            <div style="align-self:flex-start;max-width:82%;background:var(--sup);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:16px;line-height:1.35;box-shadow:var(--sombra)">Tu código es <b style="font-family:var(--mono);font-size:17px">4829</b><small style="display:block;text-align:right;font-size:11px;color:var(--t2);margin-top:2px">10:42</small></div>
+          </div>
+          <p class="gp" style="margin:0 16px 16px;text-align:center">(maqueta) El texto exacto lo decide Telegram.</p>
+          <div style="padding:0 18px 22px"><button type="button" class="btn sec" data-ir="entrada">Abrir la dirección del hospital</button></div>
+        </div>
+        <div class="vista" data-v="entrada">
+          <span class="url"><svg class="i"><use href="#i-candado"/></svg>entrar.ejemplo.mx/hgz-demo</span>
+          <div class="enc"><span class="ico azul"><svg class="i"><use href="#i-escudo"/></svg></span><h4>Hospital General de Zona (demo)</h4><p>Entra con tu huella o con tu nombre y PIN.</p></div>
+          <button type="button" class="btn pri"><svg class="i"><use href="#i-huella"/></svg>Entrar con huella o cara</button>
+          <div class="o">o</div>
+          <p class="gt">Escribe tu nombre</p>
+          <div class="grupo"><input class="campo" type="text" placeholder="Nombre o apellido" aria-label="Escribe tu nombre"></div>
+          <p class="gp">Escribe al menos 3 letras de tu nombre o apellido.</p>
+          <div class="enlaces"><button type="button" class="btn pla" data-ir="nombre">Tengo un código</button><button type="button" class="btn pla">Olvidé mi PIN</button></div>
+          <span class="discreto">Jefatura</span>
+        </div>
+        <div class="vista" data-v="nombre">
+          <div class="nav"><button type="button" class="atras" data-ir="entrada"><svg class="i"><use href="#i-atras"/></svg>Entrada</button></div>
+          <div class="enc"><span class="ico azul"><svg class="i"><use href="#i-llave"/></svg></span><h4>Tengo un código</h4><p>Primero, escribe tu nombre.</p></div>
+          <p class="gt">Tu nombre</p>
+          <div class="grupo"><input class="campo" type="text" value="wen" aria-label="Tu nombre"></div>
+          <div class="grupo con-av">
+            <button type="button" class="fila" data-ir="codigo"><span class="avatar ch">WR</span><span class="txt">Dra. Wendy Recién Llegada<small>Residente · Cirugía General</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+            <button type="button" class="fila" data-ir="codigo"><span class="avatar ch">WM</span><span class="txt">Dr. Wenceslao Muestra Díaz<small>Médico de base · Cirugía General</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+          </div>
+          <p class="gp">Escribe al menos 3 letras. Si no apareces, avisa a la jefatura.</p>
+        </div>
+        <div class="vista" data-v="codigo mal">
+          <div class="nav"><button type="button" class="atras" data-ir="nombre"><svg class="i"><use href="#i-atras"/></svg>No soy yo</button></div>
+          <div class="enc"><span class="avatar">WR</span><h4>Dra. Wendy Recién Llegada</h4><p>Escribe el código de 4 números que te llegó por Telegram o que te dio la jefatura.</p></div>
+          <div class="grupo"><input class="campo cod" id="cod-t2" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="0000" aria-label="Código de 4 números"></div>
+          <p class="pin-msg err" role="alert" data-solo="mal">Ese código no es correcto. Te quedan 3 intentos.</p>
+          <p class="gp" data-solo="codigo">Sirve una sola vez.</p>
+          <button type="button" class="btn pri" id="btn-cod-t2">Continuar</button>
+          <button type="button" class="btn pla">No me llegó el código</button>
+          <p class="gp" style="margin-top:-6px;text-align:center">«No me llegó» explica: revisa el chat «Verification Codes» en Telegram o pide a la jefatura que te lo comparta.</p>
+        </div>
+        <div class="vista" data-v="eres">
+          <div class="enc" style="padding-top:28px"><span class="avatar">WR</span><h4>Hola, Dra. Wendy Recién Llegada</h4><p>Residente · Cirugía General</p></div>
+          <p class="enc" style="padding:0"><span style="color:var(--t2)">Vamos a crear tu PIN. Toma 1 minuto.</span></p>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-toast="Sigue como lo aprobaste: crear PIN, foto y huella.">Continuar</button></div>
+        </div>
+        <div class="vista" data-v="anulado">
+          <div class="enc" style="padding-top:28px"><span class="ico naranja"><svg class="i"><use href="#i-alerta"/></svg></span><h4>Ese código ya no sirve</h4><p>Hubo 5 intentos fallidos y lo anulamos por seguridad. Pide a la jefatura que te mande uno nuevo.</p></div>
+          <button type="button" class="btn sec" data-ir="entrada" style="margin-top:auto">Ir a la entrada</button>
+        </div>
+        <div class="vista" data-v="vencido">
+          <div class="enc" style="padding-top:28px"><span class="ico gris"><svg class="i"><use href="#i-reloj"/></svg></span><h4>Este código venció</h4><p>Pide a la jefatura que te mande uno nuevo.</p></div>
+          <button type="button" class="btn sec" data-ir="entrada" style="margin-top:auto">Ir a la entrada</button>
+        </div>
+        <div class="vista" data-v="usado">
+          <div class="enc" style="padding-top:28px"><span class="ico naranja"><svg class="i"><use href="#i-alerta"/></svg></span><h4>Este código ya se usó</h4><p>Si tú creaste tu PIN, entra con tu nombre y PIN.</p></div>
+          <div class="aviso aten"><svg class="i"><use href="#i-alerta"/></svg><span>Si no fuiste tú, avisa hoy a la jefatura.</span></div>
+          <button type="button" class="btn sec" data-ir="entrada" style="margin-top:auto">Ir a la entrada</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 3 ═════════ -->
+<section class="sec" id="t3">
+  <h2><span class="letra">3</span>Compartir a mano</h2>
+  <p class="idea">Para quien no tiene Telegram en ese número, no dio teléfono, o cuando Telegram falla. Aquí sí va todo: dirección, código e instrucciones.</p>
+  <div class="rejilla">
+    <div class="pantalla" data-inicio="menu">
+      <h3 class="rot">3A · El menú de tu teléfono con el mensaje listo</h3>
+      <p class="nota">Tú eliges por dónde y a quién. La app no sabe si lo enviaste, así que te pregunta al volver.</p>
+      <div class="estados"><button type="button" data-ir="menu">Menú de compartir</button><button type="button" data-ir="chat">Como le llega</button><button type="button" data-ir="volver">Al volver</button><button type="button" data-ir="pc">En computadora</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>10:45</span><span class="bat"></span></div>
+        <div class="vista" data-v="menu" style="background:var(--velo);margin:0;padding:0;justify-content:flex-end">
+          <div style="background:var(--fondo);border-radius:16px 16px 0 0;padding:16px 16px 24px;display:flex;flex-direction:column;gap:14px">
+            <div class="grupo" style="padding:12px 14px;font-size:14px;line-height:1.4">Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:<br>1. Abre entrar.ejemplo.mx/hgz-demo<br>2. Toca «Tengo un código» y escribe tu nombre<br>3. Tu código: 4829<br>Sirve una vez y vence el 17 dic. No lo compartas.</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:12px;color:var(--t2)">
+              <button type="button" data-ir="chat" style="border:0;background:none;display:grid;justify-items:center;gap:4px;color:inherit;font-size:12px"><span class="ico" style="background:#2aabee"><svg class="i"><use href="#i-avion"/></svg></span>Telegram</button>
+              <button type="button" data-ir="chat" style="border:0;background:none;display:grid;justify-items:center;gap:4px;color:inherit;font-size:12px"><span class="ico verde"><svg class="i"><use href="#i-burbuja"/></svg></span>WhatsApp</button>
+              <button type="button" data-ir="chat" style="border:0;background:none;display:grid;justify-items:center;gap:4px;color:inherit;font-size:12px"><span class="ico" style="background:#34c759"><svg class="i"><use href="#i-burbuja"/></svg></span>Mensajes</button>
+              <button type="button" data-ir="volver" data-toast="Mensaje copiado" style="border:0;background:none;display:grid;justify-items:center;gap:4px;color:inherit;font-size:12px"><span class="ico gris"><svg class="i"><use href="#i-copiar"/></svg></span>Copiar</button>
+            </div>
+            <p class="gp" style="margin:0;text-align:center">(maqueta) Este menú es el de tu teléfono; cambia según tus apps.</p>
+          </div>
+        </div>
+        <div class="vista" data-v="chat" style="background:var(--hund);margin:0;padding:0;gap:0">
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--sup);border-bottom:.5px solid var(--sep)"><svg class="i" style="color:var(--acento)"><use href="#i-atras"/></svg><span class="avatar ch">AA</span><span class="txt" style="flex:1"><b style="font-size:16px">Dr. Ángel (jefe)</b></span></div>
+          <div style="flex:1;padding:16px 12px;display:flex;flex-direction:column;gap:8px">
+            <div style="align-self:flex-start;max-width:88%;background:var(--sup);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:15px;line-height:1.4;box-shadow:var(--sombra)">Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:<br>1. Abre <span style="color:var(--acento)">entrar.ejemplo.mx/hgz-demo</span><br>2. Toca «Tengo un código» y escribe tu nombre<br>3. Tu código: 4829<br>Sirve una vez y vence el 17 dic. No lo compartas.<small style="display:block;text-align:right;font-size:11px;color:var(--t2);margin-top:2px">10:45</small></div>
+          </div>
+          <div style="padding:0 18px 22px"><button type="button" class="btn pla" data-ir="volver">(maqueta) Volver a la app</button></div>
+        </div>
+        <div class="vista" data-v="volver">
+          <div class="enc" style="padding-top:60px"><span class="avatar">WR</span><h4>¿Le enviaste su código a Dra. Wendy Recién?</h4><p>Solo para llevar la cuenta de quién falta.</p></div>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-toast="Marcado como entregado por ti.">Sí, ya lo envié</button><button type="button" class="btn sec" data-ir="menu">Compartir otra vez</button><button type="button" class="btn pla" data-toast="Sigue en «Faltan por entregar».">Todavía no</button></div>
+        </div>
+        <div class="vista" data-v="pc">
+          <div class="enc" style="padding-top:0"><h4>Código para Dra. Wendy Recién</h4><p>En computadora no hay menú de compartir: copia el mensaje.</p></div>
+          <div class="grupo" style="padding:12px 14px;font-size:14px;line-height:1.4">Hola, Dra. Wendy. Para entrar a Argus de Cirugía General:<br>1. Abre entrar.ejemplo.mx/hgz-demo<br>2. Toca «Tengo un código» y escribe tu nombre<br>3. Tu código: 4829<br>Sirve una vez y vence el 17 dic. No lo compartas.</div>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-toast="Mensaje copiado"><svg class="i"><use href="#i-copiar"/></svg>Copiar mensaje</button><button type="button" class="btn pla">Listo</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 4 ═════════ -->
+<section class="sec" id="t4">
+  <h2><span class="letra">4</span>PIN bloqueado u olvidado</h2>
+  <p class="idea">Sustituye a «Dar código para crear PIN nuevo». Sigue siendo solo del jefe o del suplente (en la colegiada, del moderador), con huella, 10 minutos y aviso a la persona. Lo nuevo: el código le llega solo.</p>
+  <div class="rejilla">
+    <div class="pantalla" data-inicio="ficha">
+      <h3 class="rot">4A · Mandarle un código</h3>
+      <p class="nota">Si la persona no tiene teléfono guardado o no tiene Telegram, el código se muestra como hoy y lo puedes compartir.</p>
+      <div class="estados"><button type="button" data-ir="ficha">Ficha</button><button type="button" data-ir="confirmar">Confirmar</button><button type="button" data-ir="enviado">Enviado</button><button type="button" data-ir="sintg">Sin Telegram</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>10:46</span><span class="bat"></span></div>
+        <div class="vista" data-v="ficha">
+          <div class="hm-cab" style="justify-content:center"><h4 style="font-size:18px">Dr. Héctor Supuesto Río</h4></div>
+          <div class="enc" style="padding-top:0"><span class="avatar xl" style="width:96px;height:96px;font-size:34px">HR</span><p>Médico de base</p><span class="est r">PIN apagado</span></div>
+          <div class="grupo con-ic">
+            <button type="button" class="fila acento" data-ir="confirmar"><span class="ic azul"><svg class="i"><use href="#i-avion"/></svg></span><span class="txt">Mandar código para crear PIN nuevo<small style="color:var(--t2)">Por Telegram al ···· 0177</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+            <button type="button" class="fila"><span class="ic gris"><svg class="i"><use href="#i-tel"/></svg></span><span class="txt">Teléfono<small>999 555 0177</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+            <button type="button" class="fila"><span class="ic gris"><svg class="i"><use href="#i-personas"/></svg></span><span class="txt">Quitar foto</span><svg class="i chev"><use href="#i-chev"/></svg></button>
+          </div>
+          <p class="gp">Solo sirve para alguien que ya está en la plantilla. No da de alta a nadie.</p>
+          <div class="grupo"><button type="button" class="fila peligro" style="justify-content:center">Dar de baja...</button></div>
+        </div>
+        <div class="vista" data-v="confirmar">
+          <div class="nav"><button type="button" class="atras" data-ir="ficha"><svg class="i"><use href="#i-atras"/></svg>Atrás</button></div>
+          <div class="enc"><span class="avatar">HR</span><h4>¿Mandar un código a Dr. Héctor Supuesto?</h4></div>
+          <div class="grupo">
+            <div class="fila"><span class="txt">Sirve para</span><span class="val">Crear un PIN nuevo</span></div>
+            <div class="fila"><span class="txt">Dura</span><span class="val">10 minutos, una vez</span></div>
+            <div class="fila"><span class="txt">Le llega por</span><span class="val">Telegram · ···· 0177</span></div>
+          </div>
+          <p class="gp">Antes de mandarlo, confirma que es él quien te lo pide. Queda registrado quién lo mandó y cuándo, y se le avisa en sus equipos.</p>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-sistema="enviado"><svg class="i"><use href="#i-huella"/></svg>Confirmar con huella o cara</button><button type="button" class="btn pla" data-ir="ficha">Cancelar</button></div>
+        </div>
+        <div class="vista" data-v="enviado">
+          <div class="enc"><span class="ico verde"><svg class="i"><use href="#i-ok"/></svg></span><h4>Código enviado a Dr. Héctor Supuesto</h4><p>Por Telegram al ···· 0177. Lo escribe en «Olvidé mi PIN».</p></div>
+          <p class="cuenta-caja">Vence en <b class="cuenta" data-seg="600">10:00</b></p>
+          <div class="aviso info"><svg class="i"><use href="#i-campana"/></svg><span>Se le avisó en sus equipos y queda en su registro.</span></div>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-ir="ficha">Listo</button><button type="button" class="btn sec" data-ir="sintg">No le llegó: ver el código</button><button type="button" class="btn pla" data-ir="ficha" data-toast="Código anulado. Ya no sirve.">Anular este código</button></div>
+        </div>
+        <div class="vista" data-v="sintg">
+          <div class="enc"><h4>Código para Dr. Héctor Supuesto</h4><p>No se pudo entregar por Telegram.</p></div>
+          <div class="codigo-g" aria-label="Código 7 3 0 4" style="font-size:46px">7304</div>
+          <p class="cuenta-caja">Vence en <b class="cuenta" data-seg="600">10:00</b></p>
+          <p class="gp" style="margin:-6px 8px 0;text-align:center">Díctaselo, enséñale la pantalla o compártelo. Lo escribe en «Olvidé mi PIN».</p>
+          <div class="pila" style="margin-top:auto"><a class="btn sec" href="#t3"><svg class="i"><use href="#i-compartir"/></svg>Compartir</a><button type="button" class="btn pri" data-ir="ficha">Listo</button><button type="button" class="btn pla" data-ir="ficha" data-toast="Código anulado. Ya no sirve.">Anular este código</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla" data-inicio="olvide">
+      <h3 class="rot">4B · Donde lo escribe la persona</h3>
+      <p class="nota">«Olvidé mi PIN» ya pide el nombre primero. Solo cambia el campo: 4 números.</p>
+      <div class="estados"><button type="button" data-ir="olvide">Olvidé mi PIN</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>10:47</span><span class="bat"></span></div>
+        <div class="vista" data-v="olvide">
+          <div class="nav"><span class="atras"><svg class="i"><use href="#i-atras"/></svg>Atrás</span></div>
+          <div class="enc"><span class="avatar">HR</span><h4>Dr. Héctor Supuesto Río</h4><p>Escribe el código de 4 números que te mandó la jefatura. Dura 10 minutos.</p></div>
+          <div class="grupo"><input class="campo cod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="0000" aria-label="Código de 4 números" value="7304"></div>
+          <button type="button" class="btn pri" data-toast="Sigue como lo aprobaste: crear PIN nuevo.">Continuar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 5 ═════════ -->
+<section class="sec" id="t5">
+  <h2><span class="letra">5</span>El teléfono de cada persona</h2>
+  <p class="idea">Un dato nuevo en su ficha. Lo ven y lo cambian solo el jefe y el suplente (en la colegiada, el moderador). En la lista y en los mensajes de la app aparece tapado: ···· 0177.</p>
+  <div class="rejilla">
+    <div class="pantalla" data-inicio="menu">
+      <h3 class="rot">5A · En el renglón y en la ficha</h3>
+      <p class="nota">A quien le falta crear su PIN se le puede mandar otro código de alta; el anterior deja de servir.</p>
+      <div class="estados"><button type="button" data-ir="menu">Menú «⋯»</button><button type="button" data-ir="cambiar">Cambiar teléfono</button><button type="button" data-ir="reenviar">Mandar otro código de alta</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>10:48</span><span class="bat"></span></div>
+        <div class="vista" data-v="menu">
+          <p class="tgrande" style="font-size:28px">Accesos</p>
+          <div class="grupo con-av" style="overflow:visible;position:relative">
+            <div class="fila"><span class="avatar ch">MV</span><span class="txt">Dr. Mario Esbozo Vega<small>Residente R3</small><span class="est n" style="margin-top:6px">Código vencido</span></span><span class="punto" style="display:grid;place-items:center">⋯</span></div>
+            <div class="fila"><span class="avatar ch">JM</span><span class="txt">Dra. Julia Prototipo Mora<small>Residente R1</small><span class="est a" style="margin-top:6px">Falta crear PIN</span></span><span class="punto" style="display:grid;place-items:center">⋯</span></div>
+            <div class="menu" style="top:52px">
+              <button type="button" data-ir="reenviar">Mandar otro código de alta</button>
+              <button type="button" data-ir="cambiar">Teléfono: 999 555 0134</button>
+              <button type="button">Cambiar fecha de fin</button>
+              <button type="button">Cerrar sus equipos</button>
+              <button type="button">Quitar foto</button>
+              <button type="button" class="rojo-t">Dar de baja</button>
+            </div>
+          </div>
+          <p class="gp">Quien ya tiene PIN ve «Mandar código para crear PIN nuevo» en lugar de «Mandar otro código de alta».</p>
+        </div>
+        <div class="vista" data-v="cambiar">
+          <div class="nav"><button type="button" class="atras" data-ir="menu"><svg class="i"><use href="#i-atras"/></svg>Cancelar</button></div>
+          <div class="enc" style="padding-top:0"><span class="avatar">MV</span><h4>Teléfono de Dr. Mario Esbozo</h4></div>
+          <p class="gt">Número de 10 dígitos</p>
+          <div class="grupo"><input class="campo" type="tel" inputmode="numeric" value="999 555 0134" aria-label="Teléfono de 10 dígitos"></div>
+          <p class="gp">El que usa en Telegram. Solo sirve para mandarle sus códigos; no se muestra a nadie más.</p>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-ir="menu" data-toast="Teléfono guardado.">Guardar</button><button type="button" class="btn pla peligro" style="background:none" data-ir="menu" data-toast="Teléfono quitado.">Quitar teléfono</button></div>
+        </div>
+        <div class="vista" data-v="reenviar">
+          <div class="nav"><button type="button" class="atras" data-ir="menu"><svg class="i"><use href="#i-atras"/></svg>Atrás</button></div>
+          <div class="enc"><span class="avatar">MV</span><h4>¿Mandar otro código a Dr. Mario Esbozo?</h4></div>
+          <div class="grupo">
+            <div class="fila"><span class="txt">Sirve para</span><span class="val">Su primer ingreso</span></div>
+            <div class="fila"><span class="txt">Dura</span><span class="val">7 días, una vez</span></div>
+            <div class="fila"><span class="txt">Le llega por</span><span class="val">Telegram · ···· 0134</span></div>
+          </div>
+          <p class="gp">Su código anterior deja de servir.</p>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-ir="menu" data-toast="Código enviado por Telegram.">Mandar código</button><a class="btn sec" href="#t3"><svg class="i"><use href="#i-compartir"/></svg>Mejor lo comparto yo</a><button type="button" class="btn pla" data-ir="menu">Cancelar</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 6 ═════════ -->
+<section class="sec" id="t6">
+  <h2><span class="letra">6</span>Colegiada</h2>
+  <p class="idea">El moderador agrega y envía igual que tú. Su hoja conserva el grupo y el servicio de origen; la vista previa, el resultado, compartir y mandar código para PIN nuevo son las mismas pantallas de las secciones 1, 3, 4 y 5.</p>
+  <div class="rejilla">
+    <div class="pantalla" data-inicio="agregar">
+      <h3 class="rot">6A · Agregar personas (moderador)</h3>
+      <div class="estados"><button type="button" data-ir="agregar">Agregar</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>10:50</span><span class="bat"></span></div>
+        <div class="vista" data-v="agregar">
+          <div class="hm-cab"><h4 style="font-size:22px">Agregar personas</h4></div>
+          <p class="gt">Personas</p><div class="pila" style="gap:10px"><div class="per"><div class="per-cab"><span class="avatar ch">VB</span><textarea class="campo per-n" rows="1" aria-label="Nombre" autocapitalize="words">Dr. Víctor Boceto Ríos</textarea><button type="button" class="punto per-x" aria-label="Quitar a Dr. Víctor Boceto Ríos">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="999 555 0141" placeholder="10 números" aria-label="Teléfono de Dr. Víctor Boceto Ríos"></div><p class="per-msg" role="status"></p></div><div class="per"><div class="per-cab"><span class="avatar ch">ZE</span><textarea class="campo per-n" rows="1" aria-label="Nombre" autocapitalize="words">Enf. Zoe Ejemplo Mar</textarea><button type="button" class="punto per-x" aria-label="Quitar a Enf. Zoe Ejemplo Mar">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="" placeholder="10 números" aria-label="Teléfono de Enf. Zoe Ejemplo Mar"></div><p class="per-msg" role="status"></p></div></div><div class="pila"><button type="button" class="btn sec"><svg class="i"><use href="#i-mas"/></svg>Agregar otra persona</button><button type="button" class="btn pla">Pegar una lista de nombres</button></div>
+          <div class="grupo">
+            <div class="fila apila"><span class="txt">Grupo</span><div class="seg" role="group" aria-label="Grupo"><button type="button" aria-pressed="true">Médico</button><button type="button" aria-pressed="false">Asistente</button></div></div>
+            <label class="fila apila"><span class="txt">Servicio de origen <small>Opcional</small></span><input class="fecha" type="text" value="Anestesiología" aria-label="Servicio de origen"></label>
+          </div>
+          <p class="gp">Es el mismo para toda la lista. Si alguien viene de otro servicio, cámbialo después en «⋯ › Cambiar datos».</p>
+          <div class="pila"><a class="btn pri" href="#t1">Vista previa</a><button type="button" class="btn pla">Cancelar</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 7 ═════════ -->
+<section class="sec" id="t7">
+  <h2><span class="letra">7</span>Hoja impresa (respaldo)</h2>
+  <p class="idea">Sigue igual, con dos cambios: el código son 4 números y el primer paso ya menciona el nombre. Se imprime solo para quien tú elijas. El QR sigue abriendo directo en «Hola, Dra. …» y deja de guardar el código en el historial del teléfono.</p>
+  <div class="rejilla">
+    <div class="pantalla ancha">
+      <div class="hoja-cont">
+        <div class="hoja">
+          <div class="hoja-cab"><b>Hospital General de Zona (demo) · Cirugía General</b><span>Códigos para entrar · impresa el 10 dic 2026</span></div>
+          <p class="hoja-ind">Recorta por la línea punteada y entrega cada tira en persona. No las dejes en el escritorio.</p>
+          <div class="tira">
+            <svg viewBox="0 0 21 21" shape-rendering="crispEdges" aria-label="QR (dibujo)"><rect width="21" height="21" fill="#fff"/><path fill="#000" d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM14 0h7v7h-7zM15 1v5h5V1zM16 2h3v3h-3zM0 14h7v7H0zM1 15v5h5v-5zM2 16h3v3H2zM8 0h2v1H8zM11 1h2v2h-2zM8 3h1v3H8zM10 5h3v1h-3zM8 8h3v2H8zM12 8h1v3h-1zM0 8h2v1H0zM3 9h3v1H3zM1 11h2v2H1zM5 11h2v1H5zM14 8h2v2h-2zM17 9h4v1h-4zM15 11h2v2h-2zM19 11h2v3h-2zM8 12h3v1H8zM9 14h2v3H9zM12 13h2v2h-2zM8 18h2v3H8zM11 19h3v1h-3zM14 15h3v2h-3zM18 15h1v4h-1zM15 18h2v3h-2zM20 17h1v4h-1z"/></svg>
+            <div><div class="quien">Dra. Laura Boceto Paz</div><div class="gr">Residente · Cirugía General · hasta el 31 ene</div><div>Tu código:</div><div class="cd">6157</div><div class="vig">Válido hasta el 17 dic · sirve una sola vez</div><div class="dir">entrar.ejemplo.mx/hgz-demo</div></div>
+            <div class="pasos"><div class="pt">3 pasos</div><ol><li>Escanea el QR con la cámara de tu teléfono (o entra a la dirección, toca «Tengo un código», escribe tu nombre y el código).</li><li>Crea tu PIN de 6 números.</li><li>Activa tu huella o cara. Listo: mañana entras con un toque.</li></ol></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 9 ═════════ -->
+<section class="sec" id="t9">
+  <h2><span class="letra">9</span>Proveedores</h2>
+  <p class="idea">Los proveedores de material son externos: van en su propia lista, debajo del personal, y no cuentan en «N de M ya crearon su PIN». Los das de alta tú o tu suplente, con el nombre de su empresa. Reciben su código igual que los demás.</p>
+  <div class="rejilla">
+    <div class="pantalla" data-inicio="lista">
+      <h3 class="rot">9A · En Jefatura › Accesos</h3>
+      <p class="nota">Debajo de la lista del personal. El menú «⋯» es el mismo, más «Cambiar datos».</p>
+      <div class="estados"><button type="button" data-ir="lista">Lista</button><button type="button" data-ir="menu">Menú «⋯»</button><button type="button" data-ir="datos">Cambiar datos</button><button type="button" data-ir="baja">Dar de baja</button><button type="button" data-ir="vacia">Sin proveedores</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>11:02</span><span class="bat"></span></div>
+        <div class="vista" data-v="lista menu">
+          <p class="gt" style="margin-left:4px">Personal</p>
+          <div class="grupo con-av" style="opacity:.5"><div class="fila"><span class="avatar ch">NR</span><span class="txt">Dra. Nora Ficción Rey<small>Residente R3</small></span></div><div class="fila"><span class="txt" style="color:var(--t2);font-size:14px;padding-left:48px">… el resto del personal, como hoy</span></div></div>
+          <p class="gt" style="margin-left:4px">Proveedores</p>
+          <div class="grupo con-av" style="overflow:visible;position:relative">
+            <div class="fila"><span class="avatar ch">PR</span><span class="txt">Lic. Pablo Representante Demo<small>Osteosíntesis Demo, S.A.</small><span class="est v" style="margin-top:6px">Activo</span></span><span class="punto" style="display:grid;place-items:center">⋯</span></div>
+            <div class="fila"><span class="avatar ch">RV</span><span class="txt">Ing. Rita Ventas Ficticia<small>Osteosíntesis Demo, S.A.</small><span class="est a" style="margin-top:6px">Falta crear PIN</span><small>Entregado por Telegram · 10:58</small></span><span class="punto" style="display:grid;place-items:center">⋯</span></div>
+            <div class="fila"><span class="avatar ch">SI</span><span class="txt">Lic. Saúl Implantes Prueba<small>Placas y Clavos Ejemplo</small><span class="est a" style="margin-top:6px">Falta crear PIN</span><small>Falta entregar su código</small></span><span class="punto" style="display:grid;place-items:center">⋯</span></div>
+            <div class="menu" style="top:52px" data-solo="menu">
+              <button type="button">Mandar código para crear PIN nuevo</button>
+              <button type="button">Teléfono: ···· 0161</button>
+              <button type="button" data-ir="datos">Cambiar datos</button>
+              <button type="button">Cerrar sus equipos</button>
+              <button type="button" class="rojo-t" data-ir="baja">Dar de baja</button>
+            </div>
+          </div>
+          <p class="gp">Solo ven su página de solicitudes de material. No ven Piso ni la colegiada.</p>
+          <button type="button" class="btn sec"><svg class="i"><use href="#i-mas"/></svg>Agregar proveedores</button>
+        </div>
+        <div class="vista" data-v="vacia">
+          <p class="gt" style="margin-left:4px">Proveedores</p>
+          <div class="grupo"><div class="fila"><span class="txt" style="color:var(--t2);font-size:15px">Aún no hay proveedores con acceso.</span></div></div>
+          <p class="gp">Solo ven su página de solicitudes de material. No ven Piso ni la colegiada.</p>
+          <button type="button" class="btn sec"><svg class="i"><use href="#i-mas"/></svg>Agregar proveedores</button>
+        </div>
+        <div class="vista" data-v="datos">
+          <div class="nav"><button type="button" class="atras" data-ir="lista"><svg class="i"><use href="#i-atras"/></svg>Cancelar</button></div>
+          <div class="enc" style="padding-top:0"><span class="avatar">PR</span><h4>Datos de Lic. Pablo Representante</h4></div>
+          <p class="gt">Nombre</p>
+          <div class="grupo"><input class="campo" type="text" value="Lic. Pablo Representante Demo" aria-label="Nombre"></div>
+          <p class="gt">Empresa</p>
+          <div class="grupo"><input class="campo" type="text" value="Osteosíntesis Demo, S.A." aria-label="Empresa"></div>
+          <p class="gp">Verá las solicitudes de material de esa empresa.</p>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn pri" data-ir="lista" data-toast="Datos guardados.">Guardar</button></div>
+        </div>
+        <div class="vista" data-v="baja">
+          <div class="enc" style="padding-top:60px"><span class="avatar">PR</span><h4>¿Dar de baja a Lic. Pablo Representante?</h4><p>Deja de entrar desde este momento, en todos sus equipos. Lo que confirmó se conserva.</p></div>
+          <div class="pila" style="margin-top:auto"><button type="button" class="btn peligro" data-ir="lista" data-toast="Dado de baja.">Dar de baja</button><button type="button" class="btn pla" data-ir="lista">Cancelar</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla" data-inicio="agregar">
+      <h3 class="rot">9B · Agregar proveedores</h3>
+      <p class="nota">El mismo formulario por persona, con la empresa arriba. Después siguen «Revisa antes de enviar» y el resultado, iguales a la sección 1.</p>
+      <div class="estados"><button type="button" data-ir="agregar">Agregar</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>11:03</span><span class="bat"></span></div>
+        <div class="vista" data-v="agregar">
+          <div class="hm-cab"><h4 style="font-size:22px">Agregar proveedores</h4></div>
+          <div class="grupo">
+            <label class="fila apila"><span class="txt">Empresa <small>La misma para toda la lista</small></span><input class="fecha" type="text" value="Osteosíntesis Demo, S.A." aria-label="Empresa"></label>
+          </div>
+          <p class="gp">Si ya existe, elígela de la lista que aparece al escribir. Cada persona verá las solicitudes de su empresa.</p>
+          <p class="gt">Personas</p>
+          <div class="pila" style="gap:10px"><div class="per"><div class="per-cab"><span class="avatar ch">PR</span><textarea class="campo per-n" rows="1" aria-label="Nombre">Lic. Pablo Representante Demo</textarea><button type="button" class="punto per-x" aria-label="Quitar a Lic. Pablo Representante Demo">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="999 555 0161" placeholder="10 números" aria-label="Teléfono de Lic. Pablo Representante Demo"></div><p class="per-msg" role="status">10 números ✓</p></div><div class="per"><div class="per-cab"><span class="avatar ch">RV</span><textarea class="campo per-n" rows="1" aria-label="Nombre">Ing. Rita Ventas Ficticia</textarea><button type="button" class="punto per-x" aria-label="Quitar a Ing. Rita Ventas Ficticia">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" value="" placeholder="10 números" aria-label="Teléfono de Ing. Rita Ventas Ficticia"></div><p class="per-msg" role="status">Sin teléfono: le compartes el código tú.</p></div></div>
+          <div class="pila"><button type="button" class="btn sec"><svg class="i"><use href="#i-mas"/></svg>Agregar otra persona</button><button type="button" class="btn pla">Pegar una lista de nombres</button></div>
+          <div class="pila"><a class="btn pri" href="#t1">Vista previa (2)</a><button type="button" class="btn pla">Cancelar</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="pantalla" data-inicio="pagina">
+      <h3 class="rot">9C · Lo que ve el proveedor al entrar</h3>
+      <p class="nota">Ya construido. El contenido de las solicitudes lo pondrá Quirófano.</p>
+      <div class="estados"><button type="button" data-ir="pagina">Su página</button></div>
+      <div class="disp tel">
+        <div class="barra-est"><span>11:05</span><span class="bat"></span></div>
+        <div class="vista" data-v="pagina">
+          <p class="tgrande" style="font-size:28px">Hola, Lic. Pablo</p>
+          <p class="idea" style="margin:-8px 0 0;font-size:15px">Proveedor · Osteosíntesis Demo, S.A.</p>
+          <div class="grupo"><div class="fila"><span class="txt" style="color:var(--t2);font-size:15px">Aquí verás las solicitudes de material.</span></div></div>
+          <div class="grupo con-ic"><div class="fila"><span class="ic azul"><svg class="i"><use href="#i-llave"/></svg></span><span class="txt">Mi acceso<small>Tu PIN, tu huella o cara y tus equipos</small></span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 8 ═════════ -->
+<section class="sec" id="t8">
+  <h2><span class="letra">✓</span>Qué cambia respecto a lo construido</h2>
+  <div class="listas">
+    <div>
+      <h3>Lo que cambia</h3>
+      <div class="grupo">
+        <div class="fila"><span class="n">1</span><span class="txt">«Agregar personas» es un renglón por persona, con su teléfono en casilla aparte y revisado al escribirlo; termina en «Agregar y enviar códigos».</span></div>
+        <div class="fila"><span class="n">2</span><span class="txt">Los códigos pasan a ser de 4 números: el de alta (7 días) y el de PIN nuevo (10 minutos).</span></div>
+        <div class="fila"><span class="n">3</span><span class="txt">«Tengo un código» pide primero el nombre. A los 5 intentos fallidos, ese código se anula.</span></div>
+        <div class="fila"><span class="n">4</span><span class="txt">«Dar código para crear PIN nuevo» pasa a «Mandar código…»: le llega por Telegram.</span></div>
+        <div class="fila"><span class="n">5</span><span class="txt">Botón «Compartir» con el mensaje completo, para cuando Telegram no sirve.</span></div>
+        <div class="fila"><span class="n">6</span><span class="txt">La ficha guarda el teléfono; solo lo ven jefe, suplente y moderador.</span></div>
+      </div>
+    </div>
+    <div class="x">
+      <h3>Lo que no cambia</h3>
+      <div class="grupo">
+        <div class="fila"><span class="n">–</span><span class="txt">Crear PIN, foto, huella, Mi acceso, equipos recordados y la computadora del piso.</span></div>
+        <div class="fila"><span class="n">–</span><span class="txt">Solo jefe, suplente y moderador generan códigos, con huella para el de PIN nuevo.</span></div>
+        <div class="fila"><span class="n">–</span><span class="txt">El aviso a la persona («¿No fuiste tú? Cerrar mis accesos») y el registro.</span></div>
+        <div class="fila"><span class="n">–</span><span class="txt">La hoja impresa, ahora como respaldo.</span></div>
+      </div>
+    </div>
+  </div>
+  <h3 style="font-size:17px;margin:28px 0 0">Por confirmar contigo</h3>
+  <ol class="pend">
+    <li><b>Cuenta y saldo.</b> El envío por Telegram necesita una cuenta en su servicio de códigos, con saldo (1 centavo de dólar por código entregado). La abres tú; la clave va en el servidor, nunca en el repositorio.</li>
+    <li><b>Permiso de cada persona.</b> Telegram exige que quien recibe haya dado su número para esto. Basta con que te lo den sabiendo que es para su acceso.</li>
+    <li><b>Texto del mensaje de Telegram.</b> No lo podemos escribir nosotros ni poner el nombre del hospital, salvo que más adelante se verifique un canal propio.</li>
+    <li><b>Códigos de 4 números</b> (decisión tuya del 10 dic): lo más corto que admite Telegram. El PIN sigue de 6 para todos.</li>
+    <li><b>El teléfono solo lo captura la jefatura.</b> La persona no lo cambia desde «Mi acceso».</li>
+  </ol>
+</section>
+</main>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+$$('[data-tema]').forEach(b=>b.addEventListener('click',()=>{
+  const t=b.dataset.tema; if(t) document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme;
+  $$('[data-tema]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+}));
+function pintaCuenta(c){const r=Math.max(0,c._r|0);c.textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');}
+function ir(p,v){
+  if(!p) return;
+  $$('.vista',p).forEach(x=>{ if(x.dataset.v) x.hidden=!x.dataset.v.split(' ').includes(v); });
+  $$('.estados button',p).forEach(b=>b.setAttribute('aria-pressed',b.dataset.ir===v));
+  $$('.pasos-tira button',p).forEach(b=>b.classList.toggle('act',b.dataset.cubre.split(' ').includes(v)));
+  $$('[data-solo]',p).forEach(e=>e.hidden=!e.dataset.solo.split(' ').includes(v));
+  $$('.vista:not([hidden]) .cuenta',p).forEach(c=>{c._r=+c.dataset.seg;pintaCuenta(c)});
+  if(v==='codigo'){const c=$('#cod-t2',p); if(c) c.value='';}
+}
+function toast(p,t){
+  const d=$('.disp',p)||p; $$('.toast',d).forEach(x=>x.remove());
+  const el=document.createElement('div'); el.className='toast'; el.setAttribute('role','status'); el.textContent=t; d.appendChild(el);
+  setTimeout(()=>el.remove(),2600);
+}
+function sistema(p,dest){
+  const d=$('.disp',p); const s=document.createElement('div'); s.className='sistema';
+  s.innerHTML='<div class="sistema-c"><svg class="i"><use href="#i-huella"/></svg><b>Confirma que eres tú</b><small>Huella o cara del teléfono</small></div>';
+  d.appendChild(s); setTimeout(()=>{s.remove(); ir(p,dest);},1100);
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,a'); if(!t||t.dataset.tema!=null) return;
+  const p=t.closest('.pantalla');
+  if(t.id==='btn-cod-t2'){ const v=$('#cod-t2').value.replace(/\D/g,''); ir(p,v==='4829'?'eres':'mal'); return; }
+  if(t.dataset.sistema){ sistema(p,t.dataset.sistema); return; }
+  if(t.dataset.ir) ir(p,t.dataset.ir);
+  if(t.dataset.toast) toast(p,t.dataset.toast);
+});
+document.addEventListener('input',e=>{
+  if(e.target.classList.contains('cod')){ e.target.value=e.target.value.replace(/\D/g,'').slice(0,4); }
+});
+setInterval(()=>$$('.vista:not([hidden]) .cuenta').forEach(c=>{ if(c._r>0){c._r--;pintaCuenta(c);} }),1000);
+$$('.pantalla[data-inicio]').forEach(p=>ir(p,p.dataset.inicio));
+
+/* Formulario por persona */
+const ini2=n=>{const w=n.trim().split(/\s+/).filter(x=>!/^(dr|dra|enf)\.?$/i.test(x));return ((w[0]||'?')[0]+((w[1]||'')[0]||'')).toUpperCase()};
+const fmt=d=>d.length>6?d.slice(0,3)+' '+d.slice(3,6)+' '+d.slice(6):d.length>3?d.slice(0,3)+' '+d.slice(3):d;
+function revisa(){
+  const cont=$('#pers'); if(!cont) return;
+  const fs=$$('.per',cont), tels=fs.map(f=>$('.per-t',f).value.replace(/\D/g,''));
+  let mal=0,con=0;
+  fs.forEach((f,i)=>{
+    const d=tels[i], m=$('.per-msg',f), n=$('.per-n',f).value.trim(); let t='',e=false;
+    $('.avatar',f).textContent=ini2(n||'?');
+    if(!n){t='Falta el nombre.';e=true}
+    else if(!d){t='Sin teléfono: le compartes el código tú.'}
+    else if(d.length<10){t='Faltan '+(10-d.length)+' número'+(10-d.length>1?'s':'')+'.';e=true}
+    else if(d.length>10){t='Sobra'+(d.length-10>1?'n ':' ')+(d.length-10)+' número'+(d.length-10>1?'s':'')+'.';e=true}
+    else if(tels.indexOf(d)!==i||tels.lastIndexOf(d)!==i){const j=tels.findIndex((x,k)=>x===d&&k!==i);t='Mismo teléfono que '+($('.per-n',fs[j]).value.trim()||'otra persona')+'.';e=true}
+    else{t='10 números ✓';con++}
+    m.textContent=t; f.classList.toggle('mal',e); f.classList.toggle('bien',!e&&d.length===10); if(e) mal++;
+  });
+  $('#per-resumen').textContent=mal?'Corrige '+mal+' renglón'+(mal>1?'es':'')+' para continuar.':'';
+  const b=$('#per-sig'); b.disabled=!!mal||!fs.length; b.textContent='Vista previa ('+fs.length+')';
+  $('#per-previa').innerHTML=fs.map((f,i)=>'<div class="fila"><span class="avatar ch">'+ini2($('.per-n',f).value)+'</span><span class="txt">'+$('.per-n',f).value.replace(/[<&]/g,'')+'<small style="font-size:16px;font-variant-numeric:tabular-nums;color:var(--texto)">'+(tels[i]?'+52 '+fmt(tels[i]):'<span style="color:var(--t2);font-size:13px">Sin teléfono · se comparte a mano</span>')+'</small></span></div>').join('');
+  $('#per-previa-res').textContent=fs.length+' residentes · terminan el 31 ene 2027. A '+con+' se les enviará su código por Telegram; a '+(fs.length-con)+' se lo compartes tú o imprimes su hoja.';
+}
+function nuevaPer(n){const d=document.createElement('div');d.className='per';d.innerHTML='<div class="per-cab"><span class="avatar ch">?</span><textarea class="campo per-n" rows="1" placeholder="Nombre completo" aria-label="Nombre" autocapitalize="words"></textarea><button type="button" class="punto per-x" aria-label="Quitar">×</button></div><div class="per-tel"><span>+52</span><input class="campo per-t" type="tel" inputmode="numeric" placeholder="10 números" aria-label="Teléfono"></div><p class="per-msg" role="status"></p>';$('.per-n',d).value=n||'';$('#pers').appendChild(d);return d;}
+document.addEventListener('input',e=>{ if(e.target.classList.contains('per-t')){const d=e.target.value.replace(/\D/g,'').slice(0,12);e.target.value=fmt(d);} if(e.target.closest('#pers')) revisa(); });
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.abrir){document.getElementById(t.dataset.abrir).hidden=false;}
+  if(t.hasAttribute('data-cerrar')){t.closest('.alerta').hidden=true;}
+  if(t.classList.contains('per-x')&&t.closest('#pers')){t.closest('.per').remove();revisa();}
+  if(t.id==='per-mas'){$('.per-n',nuevaPer()).focus();revisa();}
+  if(t.id==='per-pegar'){$('#per-ta').value.split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(nuevaPer);revisa();}
+});
+function alto(t){t.style.height='auto';t.style.height=t.scrollHeight+'px';}
+document.addEventListener('input',e=>{if(e.target.classList.contains('per-n'))alto(e.target)});
+const _np=nuevaPer;
+revisa();$$('.per-n').forEach(alto);
+</script>

@@ -179,10 +179,10 @@ export function Pantalla({
           <div className="pb-4 lg:flex lg:items-center lg:gap-4 lg:pt-5 lg:pb-3">
             {/* El título y el subtítulo van en un renglón y no ceden: si falta ancho, cede lo de la
                 derecha (el buscador se angosta hasta su mínimo) y, al final, el subtítulo se trunca. */}
-            <div className="min-w-0 lg:flex lg:shrink-0 lg:items-baseline lg:gap-x-3 lg:whitespace-nowrap">
+            <div className="min-w-0 lg:flex lg:items-baseline lg:gap-x-3 lg:whitespace-nowrap">
               <h1
                 ref={tituloRef}
-                className="titulo-grande-colapsable text-titulo-grande text-texto lg:text-titulo-1"
+                className="titulo-grande-colapsable text-titulo-grande text-texto lg:shrink-0 lg:text-titulo-1"
               >
                 {titulo}
               </h1>

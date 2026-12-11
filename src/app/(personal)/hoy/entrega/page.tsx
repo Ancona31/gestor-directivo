@@ -5,6 +5,7 @@ import { Reiniciable } from "@/componentes/censo/salidas/EmbudosSalida";
 import { EntregaGuardia } from "@/componentes/censo/salidas/EntregaGuardia";
 import { leerEgresosDeLaGuardia, leerEntregaDeGuardia } from "@/lib/datos/censo";
 import { leerGuardiaEn, leerUltimaEntrega, relevoDeLaEntrega } from "@/lib/datos/guardias";
+import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
 import { capturaDeLaPeticion, cargarPrioritarios, leerQuien } from "../../_piso/datos";
 
 export const metadata: Metadata = { title: "Entrega de guardia" };
@@ -41,6 +42,16 @@ async function Contenido() {
     // Prioritarios del jefe abiertos (0380): encabezan la entrega.
     cargarPrioritarios(),
   ]);
+  // Fotos de perfil de quien entrega y quien recibe, en un solo lote (0809); sin foto, iniciales.
+  const relevo = relevoDeLaEntrega(guardia);
+  const fotos = relevo
+    ? await fotosDelServicio(
+        cliente,
+        [relevo.entrega, relevo.recibe].flatMap((e) =>
+          [...e.presentes, ...e.ausentes].map((x) => x.id),
+        ),
+      )
+    : {};
   if (!entrega)
     return (
       <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
@@ -51,7 +62,8 @@ async function Contenido() {
     <Reiniciable>
       <EntregaGuardia
         entrega={entrega}
-        relevo={relevoDeLaEntrega(guardia)}
+        relevo={relevo}
+        fotos={fotos}
         // Solo la guardia que entrega la cierra (0187); todos los demás la recorren en lectura.
         // Lo dice la base (app.estado_entrega) con la misma regla que exige al cerrar.
         estado={guardia?.entrega ?? null}

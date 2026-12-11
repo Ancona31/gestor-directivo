@@ -1,5 +1,7 @@
-import { isIP } from "node:net";
-import { rutaDeAcceso } from "./rutas-acceso";
+import { ipDelCliente } from "@/lib/servidor/origen";
+import { RUTA_COLEGIADA } from "./colegiada";
+import { RUTA_PROVEEDOR } from "./proveedor";
+import { RUTA_ENTRADA, RUTA_ENTRAR_JEFE, rutaDeAcceso } from "./rutas-acceso";
 
 /**
  * Reglas puras del canje del enlace secreto (AUDITORIA §5.2). Sin red ni secretos: las
@@ -33,11 +35,26 @@ export const RUTAS_PERSONAL = [
   "/proteger",
   "/desbloquear",
   "/mi-acceso",
+  // Primer ingreso con código: crear el PIN de 6 y la huella (tanda 2b de Acceso).
+  "/bienvenida",
   // Apariencia de cada persona (0130): tema del modo claro, intensidad y claro/oscuro.
   "/tema",
+  // La colegiada y su moderador (0810): la única pantalla que abre una sesión de la colegiada.
+  RUTA_COLEGIADA,
+  // El proveedor de material (0819): su pantalla (la llena Quirófano).
+  RUTA_PROVEEDOR,
 ] as const;
 
-export { RUTA_DESBLOQUEAR, RUTA_MI_ACCESO, RUTA_PROTEGER, rutaDeAcceso } from "./rutas-acceso";
+export {
+  RUTA_BIENVENIDA,
+  RUTA_DESBLOQUEAR,
+  RUTA_ENTRADA,
+  RUTA_ENTRAR_JEFE,
+  RUTA_HOSPITAL,
+  RUTA_MI_ACCESO,
+  RUTA_PROTEGER,
+  rutaDeAcceso,
+} from "./rutas-acceso";
 /** Destino seguro tras desbloquear: solo rutas del personal, nunca otro origen. */
 export function destinoTrasDesbloquear(siguiente: string | null | undefined): string {
   if (!siguiente || !siguiente.startsWith("/") || siguiente.startsWith("//")) return "/inicio";
@@ -59,9 +76,6 @@ export function esRutaPersonal(ruta: string): boolean {
  */
 export const RUTA_JEFATURA = "/jefatura";
 
-/** Entrada del jefe con correo y contraseña (pública). */
-export const RUTA_ENTRAR_JEFE = "/entrar";
-
 export function esRutaJefatura(ruta: string): boolean {
   return ruta === RUTA_JEFATURA || ruta.startsWith(`${RUTA_JEFATURA}/`);
 }
@@ -75,8 +89,15 @@ export const LIMITE_ENTRADA_JEFE = { maximo: 8, ventanaSegundos: 15 * 60 } as co
  */
 const PISO_DEL_JEFE = ["/hoy", "/censo", "/pendientes", "/tema"] as const;
 
-/** Destino seguro tras entrar: la jefatura o las pantallas del piso del jefe, nunca otro origen. */
-export function destinoTrasEntrar(siguiente: string | null | undefined): string {
+/**
+ * Destino seguro tras entrar: la jefatura o las pantallas del piso del jefe, nunca otro origen. El
+ * moderador sin jefatura (grupo 'moderador' de app.fn_estado_cuenta, 0810) va a /colegiada.
+ */
+export function destinoTrasEntrar(
+  siguiente: string | null | undefined,
+  grupo?: string | null,
+): string {
+  if (grupo === "moderador") return RUTA_COLEGIADA;
   if (
     !siguiente ||
     !siguiente.startsWith("/") ||
@@ -85,21 +106,18 @@ export function destinoTrasEntrar(siguiente: string | null | undefined): string 
   )
     return RUTA_JEFATURA;
   const ruta = siguiente.split(/[?#]/)[0];
-  const delPiso = PISO_DEL_JEFE.some((base) => ruta === base || ruta.startsWith(`${base}/`));
+  const delPiso = [...PISO_DEL_JEFE, RUTA_COLEGIADA].some(
+    (base) => ruta === base || ruta.startsWith(`${base}/`),
+  );
   return esRutaJefatura(ruta) || delPiso ? siguiente : RUTA_JEFATURA;
 }
 
 /**
- * IP del cliente según el proxy de la plataforma (Vercel pone la real al inicio de
- * x-forwarded-for). Devuelve null si no hay una IP válida.
+ * IP del cliente que fija la plataforma (src/lib/servidor/origen.ts): en Vercel,
+ * x-vercel-forwarded-for; fuera, null. Nunca x-forwarded-for ni x-real-ip tal cual.
  */
 export function ipDeCabeceras(cabeceras: Pick<Headers, "get">): string | null {
-  const candidatas = [cabeceras.get("x-forwarded-for")?.split(",")[0], cabeceras.get("x-real-ip")];
-  for (const candidata of candidatas) {
-    const ip = candidata?.trim();
-    if (ip && isIP(ip)) return ip;
-  }
-  return null;
+  return ipDelCliente(cabeceras);
 }
 
 /** Cabeceras propias que la bitácora lee (0015: contexto_origen 'cabeceras_app'). */
@@ -109,13 +127,13 @@ export const CABECERA_IP = "x-dispositivo-ip";
 /**
  * Lo que el servidor de Next reenvía a Supabase en cada llamada hecha a nombre de un
  * dispositivo o del jefe: el user-agent real y la IP que fija la plataforma. Se arma SOLO con
- * `user-agent` y `x-forwarded-for`/`x-real-ip`; nunca se reenvían x-dispositivo-* que traiga
- * la petición, para que el navegador no las dicte a través del servidor.
+ * `user-agent` y la IP de ipDeCabeceras; nunca se reenvían x-dispositivo-* que traiga la
+ * petición, para que el navegador no las dicte a través del servidor.
  *
  * Límite: son declarativas. El user-agent lo pone el navegador, y quien tenga la clave pública
  * y una sesión puede llamar a la API de Supabase directo con las cabeceras que quiera. Sirven
  * para reconstruir qué pasó, no como prueba; la IP verificada es la que el servidor guardó al
- * canjear (sesiones_dispositivo.ip). Fuera de Vercel, x-forwarded-for también es del cliente.
+ * canjear (sesiones_dispositivo.ip).
  */
 export function cabecerasDeDispositivo(peticion: Pick<Headers, "get">): Record<string, string> {
   const cabeceras: Record<string, string> = {};
@@ -142,6 +160,10 @@ export function ambitoConNombre(ambito: string): boolean {
  * compartido de quirófano pasa por "elige tu nombre".
  */
 export function destinoTrasCanje(ambito: string, personalDeclarado: string | null): string {
+  // La colegiada (0810) no tiene Piso: su pantalla.
+  if (ambito === "colegiada") return RUTA_COLEGIADA;
+  // El proveedor (0819) tampoco: la suya.
+  if (ambito === "proveedor") return RUTA_PROVEEDOR;
   // Kiosko y pantalla no tienen páginas todavía: marcador propio, nunca /inicio.
   if (!ambitoConNombre(ambito)) return RUTA_DISPOSITIVO;
   if (!personalDeclarado) return "/elige-nombre";
@@ -166,14 +188,19 @@ export const RUTA_PORTADA = "/";
 export function destinoDePortada(sesion: {
   jefe: boolean;
   pasoCuenta: string | null;
+  /** Cuenta del moderador de la colegiada sin jefatura (0810), ya confirmada: a /colegiada. */
+  moderador?: boolean;
   dispositivo: { estado: string; ambito: string; personaId: string | null } | null;
+  /** Este equipo ya abrió la dirección de su hospital: sin sesión, a /entrada. */
+  hospitalRecordado?: boolean;
 }): string {
   if (sesion.jefe) return RUTA_JEFATURA;
   if (sesion.pasoCuenta)
-    return `${sesion.pasoCuenta}?siguiente=${encodeURIComponent(RUTA_JEFATURA)}`;
+    return `${sesion.pasoCuenta}?siguiente=${encodeURIComponent(sesion.moderador ? RUTA_COLEGIADA : RUTA_JEFATURA)}`;
+  if (sesion.moderador) return RUTA_COLEGIADA;
   const d = sesion.dispositivo;
   if (d && d.estado !== "cerrada") return destinoTrasCanje(d.ambito, d.personaId);
-  return RUTA_ENTRAR_JEFE;
+  return sesion.hospitalRecordado ? RUTA_ENTRADA : RUTA_ENTRAR_JEFE;
 }
 
 /**

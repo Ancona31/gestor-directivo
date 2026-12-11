@@ -9,6 +9,7 @@ import {
   RUTA_ENTRAR_JEFE,
 } from "@/lib/acceso/canje";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { origenPublico } from "@/lib/servidor/origen";
 import { estadoCuenta, pasoDeCuenta, sesionVigente } from "@/lib/datos/sesion";
 import {
   claveDeIntento,
@@ -59,20 +60,27 @@ export async function entrarComoJefe(
   // Si este navegador traía una sesión de dispositivo, se reemplaza y se revoca al entrar.
   const anterior = await sesionVigente(cliente).catch(() => null);
 
-  const { error } = await cliente.auth.signInWithPassword({ email: correo, password: contrasena });
+  const { data: entrada, error } = await cliente.auth.signInWithPassword({
+    email: correo,
+    password: contrasena,
+  });
   if (error) return { error: ERROR_GENERICO, correo };
 
   const cuenta = await estadoCuenta(cliente).catch(() => null);
-  if (!cuenta || (!cuenta.titular && !cuenta.suplenciaVigente)) {
-    // Cuenta válida pero no es jefe activo (ni suplente en su periodo): misma respuesta.
+  if (!cuenta || (!cuenta.titular && !cuenta.suplenciaVigente && cuenta.grupo !== "moderador")) {
+    // Cuenta válida pero no es jefe activo (ni suplente en su periodo, ni moderador de la
+    // colegiada, 0810): misma respuesta.
     await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
     return { error: ERROR_GENERICO, correo };
   }
-  if (anterior) await revocarSesion(anterior.id).catch(() => undefined);
+  // Solo si era del mismo servicio y unidad que la cuenta (app.revocar_sesion, 0801).
+  if (anterior && entrada.user)
+    await revocarSesion(anterior.id, entrada.user.id).catch(() => undefined);
 
   // Segundo factor (0082): registrar su huella o cara la primera vez; confirmarla las demás.
   const paso = pasoDeCuenta(cuenta);
-  const destino = destinoTrasEntrar(siguiente);
+  // El moderador sin jefatura (0810) va a /colegiada.
+  const destino = destinoTrasEntrar(siguiente, cuenta.grupo);
   redirect(paso ? `${paso}?siguiente=${encodeURIComponent(destino)}` : destino);
 }
 
@@ -86,6 +94,15 @@ export async function salirJefe(): Promise<void> {
 export interface EstadoInstalacion {
   error: string | null;
 }
+
+/** Lo que ve quien instala su cuenta, verdadero sobre su enlace en cada caso. */
+const MENSAJE_INSTALACION = {
+  enlace_no_sirve: "Este enlace ya no sirve. Pide uno nuevo.",
+  correo_en_uso: "Ese correo ya tiene una cuenta. Usa otro; tu enlace sigue sirviendo.",
+  fallo_enlace_intacto:
+    "No se pudo crear la cuenta. Vuelve a intentarlo; tu enlace sigue sirviendo.",
+  fallo_enlace_gastado: "No se pudo terminar y el enlace ya se usó. Pide a tu jefe uno nuevo.",
+} as const;
 
 /**
  * Enlace de instalación (o restablecimiento) de una cuenta (0082): consume el enlace, crea la
@@ -112,13 +129,10 @@ export async function instalarCuentaJefatura(
   if (!vigente) return { error: "Este enlace ya no sirve. Pide uno nuevo." };
   if (!vigente.restablecer && !correo) return { error: "Escribe tu correo." };
 
-  let cuenta: Awaited<ReturnType<typeof instalarCuenta>>;
-  try {
-    cuenta = await instalarCuenta(token, correo, contrasena);
-  } catch {
-    return { error: "No se pudo crear la cuenta. Revisa el correo (quizá ya está en uso)." };
-  }
-  if (!cuenta?.correo) return { error: "Este enlace ya no sirve. Pide uno nuevo." };
+  const cuenta = await instalarCuenta(token, correo, contrasena);
+  if (!cuenta.ok) return { error: MENSAJE_INSTALACION[cuenta.motivo] };
+  // Cuenta lista pero sin correo que leer (no debería pasar): que entre a mano.
+  if (!cuenta.correo) redirect(RUTA_ENTRAR_JEFE);
 
   const cliente = await clienteServidor();
   const { error } = await cliente.auth.signInWithPassword({
@@ -138,7 +152,7 @@ export async function crearInstalacionSuplente(personaId: string): Promise<Resul
   const cliente = await clienteServidor();
   const { data, error } = await cliente
     .schema("app")
-    .rpc("fn_puede_instalar_suplente", { persona: personaId });
+    .rpc("fn_puede_instalar_cuenta", { persona: personaId });
   if (error || data !== true)
     return { ok: false, error: "Solo el jefe titular crea la cuenta de su suplente." };
   // Con el PIN de la cuenta (0597) no se crean cuentas: eso pide la huella o cara.
@@ -157,9 +171,5 @@ export async function crearInstalacionSuplente(personaId: string): Promise<Resul
 }
 
 async function urlDelEnlaceDe(ruta: string): Promise<string> {
-  const cabeceras = await headers();
-  const host = cabeceras.get("x-forwarded-host") ?? cabeceras.get("host") ?? "localhost";
-  const local = /^(localhost|127\.)/.test(host);
-  const protocolo = cabeceras.get("x-forwarded-proto") ?? (local ? "http" : "https");
-  return `${protocolo}://${host}${ruta}`;
+  return `${origenPublico(await headers())}${ruta}`;
 }

@@ -51,7 +51,6 @@ import {
   guardarDias,
   nombrarSuplente,
   registrarAusencia,
-  restablecerPin,
   revocarEnlacePersona,
   type CampoPersona,
 } from "../acciones";
@@ -233,6 +232,7 @@ export function Plantilla({
   personas,
   hoy,
   guardias = [],
+  fotos = {},
 }: {
   clase: ClasePlantilla;
   /** Solo las personas de esta plantilla. */
@@ -240,6 +240,8 @@ export function Plantilla({
   hoy: string;
   /** Catálogo de guardias (residentes): para agrupar y cambiar de guardia. */
   guardias?: GuardiaCatalogo[];
+  /** Fotos de perfil vigentes (id → URL firmada de vida corta), leídas en un lote (0809). */
+  fotos?: Record<string, string>;
 }) {
   const parametros = useSearchParams();
   const [busqueda, setBusqueda] = useState("");
@@ -247,9 +249,7 @@ export function Plantilla({
   const [activa, setActiva] = useState<string | null>(() => parametros.get("persona"));
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const [edicion, setEdicion] = useState<EdicionAbierta | null>(null);
-  const [confirmar, setConfirmar] = useState<
-    "baja" | "dispositivos" | "regenerar" | "revocar" | "restablecer_pin" | null
-  >(null);
+  const [confirmar, setConfirmar] = useState<"baja" | "dispositivos" | "revocar" | null>(null);
   const [enlaceNuevo, setEnlaceNuevo] = useState<{
     url: string;
     nombre: string;
@@ -506,14 +506,6 @@ export function Plantilla({
     );
   }
 
-  function borrarPin(p: PersonaFicha) {
-    guardar(
-      () => restablecerPin(p.id),
-      () => ({ mensaje: `Se borró el PIN de ${p.nombre}: lo crea de nuevo en Mi acceso.` }),
-      () => setConfirmar(null),
-    );
-  }
-
   function pedirSuplencia(p: PersonaFicha) {
     setEdicion({
       titulo: "Suplente desde",
@@ -570,7 +562,12 @@ export function Plantilla({
     return (
       <div className="flex flex-col gap-6 pb-6">
         <div className="flex items-center gap-3 px-1">
-          <Avatar texto={iniciales(p.nombre)} semilla={p.id} tamano="grande" />
+          <Avatar
+            texto={iniciales(p.nombre)}
+            semilla={p.id}
+            tamano="grande"
+            foto={fotos[p.id] ?? null}
+          />
           <div className="flex min-w-0 flex-col gap-1">
             <span className="text-pie text-texto-secundario">{TIPOS_PERSONAL[p.tipo]}</span>
             <Estado p={p} anio={anio} />
@@ -721,10 +718,19 @@ export function Plantilla({
           titulo="Acceso"
           pie={
             p.activo
-              ? "Su enlace es solo suyo: quien lo abre entra con su nombre. Regenerarlo o revocarlo no afecta a nadie más."
+              ? "Entra con su nombre y su PIN. Sus códigos, sus equipos y su foto se ven en Accesos."
               : "Al darla de baja se revocó su enlace y se cerraron sus dispositivos."
           }
         >
+          {p.activo && (p.tipo === "medico_base" || p.tipo === "residente") ? (
+            <FilaLista
+              href={`/jefatura/accesos?persona=${p.id}`}
+              icono="candado"
+              colorIcono="azul"
+              titulo="Ver su acceso"
+              detalle="Códigos, equipos y foto"
+            />
+          ) : null}
           {p.activo ? (
             p.enlace ? (
               <>
@@ -734,15 +740,10 @@ export function Plantilla({
                   titulo="Enlace personal"
                   detalle={
                     p.enlace.agotado
-                      ? "Llegó al máximo de dispositivos: ya no abre. Regenéralo si cambió de teléfono."
+                      ? "Llegó al máximo de dispositivos: ya no abre. Entra con su nombre y su PIN."
                       : `Creado el ${fechaHoraMerida(new Date(p.enlace.desde))}`
                   }
                   valor={`${p.enlace.dispositivos} disp.`}
-                />
-                <FilaLista
-                  accion
-                  titulo="Regenerar enlace…"
-                  onClick={() => setConfirmar("regenerar")}
                 />
                 <FilaLista
                   accion
@@ -785,32 +786,22 @@ export function Plantilla({
           ) : null}
         </Lista>
 
-        {p.activo ? (
+        {p.activo && p.pinBloqueadoHasta ? (
           <Lista
             titulo="PIN"
             pie="Lo crea cada quien en Mi acceso; sirve para la computadora del piso. Nadie más lo ve."
           >
-            {p.pinBloqueadoHasta ? (
-              <>
-                <FilaLista
-                  icono="candado"
-                  colorIcono="rojo"
-                  titulo="PIN bloqueado"
-                  detalle={`Cinco intentos fallidos. Se libera solo a las ${fechaHoraMerida(new Date(p.pinBloqueadoHasta))}.`}
-                />
-                <FilaLista
-                  accion
-                  titulo={ocupado ? "Desbloqueando…" : "Desbloquear PIN"}
-                  deshabilitada={ocupado}
-                  onClick={() => quitarBloqueoPin(p)}
-                />
-              </>
-            ) : null}
+            <FilaLista
+              icono="candado"
+              colorIcono="rojo"
+              titulo="PIN bloqueado"
+              detalle={`Cinco intentos fallidos. Se libera solo a las ${fechaHoraMerida(new Date(p.pinBloqueadoHasta))}.`}
+            />
             <FilaLista
               accion
-              destructiva
-              titulo="Restablecer PIN…"
-              onClick={() => setConfirmar("restablecer_pin")}
+              titulo={ocupado ? "Desbloqueando…" : "Desbloquear PIN"}
+              deshabilitada={ocupado}
+              onClick={() => quitarBloqueoPin(p)}
             />
           </Lista>
         ) : null}
@@ -967,7 +958,13 @@ export function Plantilla({
                       <FilaLista
                         key={p.id}
                         onClick={() => setActiva(p.id)}
-                        inicio={<Avatar texto={iniciales(p.nombre)} semilla={p.id} />}
+                        inicio={
+                          <Avatar
+                            texto={iniciales(p.nombre)}
+                            semilla={p.id}
+                            foto={fotos[p.id] ?? null}
+                          />
+                        }
                         titulo={
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold">{p.nombre}</span>
@@ -1153,19 +1150,6 @@ export function Plantilla({
       />
 
       <Alerta
-        abierto={confirmar === "regenerar" && elegida !== null}
-        alCerrar={() => setConfirmar(null)}
-        icono="escudo"
-        tonoIcono="naranja"
-        titulo={`¿Regenerar el enlace de ${elegida?.nombre ?? ""}?`}
-        mensaje="El enlace anterior deja de servir y sus dispositivos quedan fuera. Nadie más se ve afectado."
-        acciones={[
-          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setConfirmar(null) },
-          { etiqueta: "Regenerar", alElegir: () => elegida && crearEnlace(elegida) },
-        ]}
-      />
-
-      <Alerta
         abierto={confirmar === "revocar" && elegida !== null}
         alCerrar={() => setConfirmar(null)}
         icono="escudo"
@@ -1178,23 +1162,6 @@ export function Plantilla({
             etiqueta: "Revocar",
             estilo: "destructiva",
             alElegir: () => elegida && revocarEnlace(elegida),
-          },
-        ]}
-      />
-
-      <Alerta
-        abierto={confirmar === "restablecer_pin" && elegida !== null}
-        alCerrar={() => setConfirmar(null)}
-        icono="candado"
-        tonoIcono="rojo"
-        titulo={`¿Restablecer el PIN de ${elegida?.nombre ?? ""}?`}
-        mensaje="Se borra su PIN. Hasta que cree otro en Mi acceso no podrá capturar en la computadora del piso."
-        acciones={[
-          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setConfirmar(null) },
-          {
-            etiqueta: "Restablecer",
-            estilo: "destructiva",
-            alElegir: () => elegida && borrarPin(elegida),
           },
         ]}
       />

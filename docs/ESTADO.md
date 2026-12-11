@@ -306,3 +306,25 @@ Pendiente:
 
 - `e2e/residentes-guardias.spec.ts` (5 pruebas de la entrega de guardia) falla si corre entre las 05:00 y las 07:00 de Mérida: depende de la hora real. Hasta arreglarlo, no abrir PR en esa ventana.
 - Decisiones del reporte s1 sin confirmar por Ángel.
+
+## Estado al 10 dic: Acceso cerrado (rama `acceso-cierre`, sin push)
+
+Rama `acceso-cierre` desde `origin/acceso`: migraciones **0800–0815** (siguiente libre de Acceso **0816**; Quirófano empieza en 0850). Reporte: `docs/estado/reportes/acceso-cierre.md`; plan con lo que cambió al construir: `docs/propuestas/acceso-plan-tecnico.md` §9.
+
+- Entrada por hospital (`/h/<código>` → `/entrada`: nombre + PIN de 6, huella o código), primer ingreso con foto, Mi acceso, Jefatura › Accesos con hoja de códigos, colegiada y moderador, transición de los enlaces personales.
+- Cierre: «Venció el …» y tope de equipos del servicio (0814); rotación de la pimienta de punta a punta (0815); respuestas parejas en `/entrada`; freno por IP en todo lo público; pantallas de acceso sin caché compartida ni Referer; capturas en WebP (46 → 9 MB).
+
+Pendiente antes de producción: `ACCESO_PIMIENTA` en Vercel (producción y preview, distintas), código del hospital de cada unidad en `privado.codigos_hospital`, fecha real de fin de los enlaces por servicio (`privado.transicion_acceso`, hoy + 30 al aplicar 0808) y prueba en iPhone/Safari.
+
+## Estado al 10 dic (tarde): Acceso con Telegram, códigos de 4 y Proveedores (rama `acceso-proveedores-pantallas`, sin push)
+
+Desde `origin/acceso`: migraciones **0816–0820** (siguiente libre de Acceso **0821**). Reporte:
+`docs/estado/reportes/acceso-telegram-proveedores.md`; especificación al día:
+`docs/especificacion/acceso.md`; plan técnico §9.1–§9.5.
+
+- Códigos de alta y de PIN nuevo de 4 números, atados a la persona y anulados al quinto fallo; PIN de 6 definitivo para todos.
+- Teléfono por persona, envío por Telegram Gateway, compartir a mano y hoja de respaldo; formulario por persona con «Revisa antes de enviar».
+- Proveedores de material: grupo aislado con `/proveedor` (lo llena Quirófano), en Jefatura › Accesos (lista propia, «Agregar proveedores», «Cambiar datos», baja) y en Dispositivos (0820).
+- «Entregar códigos a los N que faltan» en el contador; acceso estandarizado (todos entran igual).
+
+Pendiente antes de producción: `ACCESO_PIMIENTA`, `TELEGRAM_GATEWAY_TOKEN` (cuenta y saldo), código del hospital por unidad, fecha real de fin de los enlaces por servicio y prueba en iPhone/Safari. Por preguntar a Ángel: el PIN de 4 de la cuenta del jefe (0597) frente a «Dejen todo en 6».

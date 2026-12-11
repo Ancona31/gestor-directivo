@@ -506,10 +506,8 @@ begin
     ('app.fn_cerrar_mi_dispositivo(uuid)', '{authenticated}'),
     ('app.mantener_accesos()', '{service_role}'),
     ('app.fn_definir_pin(text)', '{authenticated}'),
-    ('app.verificar_pin(uuid, uuid, text)', '{}'),
-    ('app.fn_desbloquear_piso(uuid, text)', '{authenticated}'),
-    ('app.fn_desbloquear_con_pin(text)', '{authenticated}'),
-    ('app.personal_para_piso()', '{authenticated}'),
+    ('app.verificar_pin(uuid, uuid, text)', '{}'),  -- 0802: en desuso (pin_intentos)
+    ('app.personal_para_piso()', '{}'),  -- 0802: retirada (la sustituye app.buscar_en_piso)
     -- Residentes aparte y guardias (0171–0175).
     ('app.orden_rol(uuid)', '{}'),
     ('app.fin_de_acceso(uuid)', '{}'),
@@ -544,7 +542,7 @@ begin
     ('app.reto_consumir(uuid, uuid, text)', '{service_role}'),
     ('app.passkey_registrar(text, uuid, uuid, bytea, bigint, text[])', '{service_role}'),
     ('app.passkeys_de(uuid, uuid)', '{service_role}'),
-    ('app.passkey_usada_dispositivo(text, uuid, bigint)', '{service_role}'),
+    ('app.passkey_usada(text, uuid, bigint)', '{service_role}'),  -- 0804: sustituye a passkey_usada_dispositivo
     ('app.sesion_auth_id()', '{authenticated,service_role}'),
     ('app.fn_estado_cuenta()', '{authenticated}'),
     ('app.marcar_segundo_factor(uuid, uuid)', '{service_role}'),
@@ -630,7 +628,8 @@ begin
     ('app.fn_pendientes_diagnostico(uuid)', '{authenticated}'),
     ('app.fn_corregir_diagnostico(uuid, text, text, public.lado_diagnostico, integer)', '{authenticated}'),
     ('app.sincronizar_pendientes_diagnostico(uuid)', '{}'),
-    ('app.revocar_sesion(uuid)', '{service_role}'),
+    -- 0801: solo del mismo servicio y unidad que la sesión nueva.
+    ('app.revocar_sesion(uuid, uuid)', '{service_role}'),
     ('app.registrar_intento(text, integer, interval)', '{service_role}'),
     ('app.fn_notificar(uuid, text, public.severidad_notificacion, text, text, text, uuid, text, uuid)', '{service_role}'),
     ('app.fn_encolar_mensaje(uuid, public.canal_mensaje, public.destinatario_mensaje, uuid, text, jsonb, text, text, uuid, timestamptz)', '{service_role}'),
@@ -979,7 +978,159 @@ begin
     ('auditoria.uuid_seguro(text)', '{}'),
     ('auditoria.ip_segura(text)', '{}'),
     ('auditoria.columnas_reservadas()', '{}'),
-    ('auditoria.activar(regclass, text[], text[])', '{}');
+    ('auditoria.activar(regclass, text[], text[])', '{}'),
+    -- Acceso, base (0800): hoy en la zona de la unidad, código del hospital y contrato con Quirófano.
+    ('app.hoy_del_servicio(uuid)', '{}'),
+    ('app.unidad_de_codigo(text)', '{service_role}'),
+    ('app.contexto_acceso()', '{authenticated}'),
+    ('app.unidad_de_acceso()', '{authenticated}'),
+    ('app.servicio_colegiada()', '{authenticated}'),
+    ('app.es_moderador()', '{authenticated}'),
+    ('app.fn_alta_colegiada_en_bloque(jsonb)', '{authenticated}'),
+    -- Acceso, arreglos (0801): cerrar equipos (jefatura) y la tarea diaria servicio por servicio.
+    ('app.fn_cerrar_equipos_de(uuid)', '{authenticated}'),
+    ('app.mantener_accesos_servicio(uuid)', '{}'),
+    -- Acceso, PIN de 6 con prehash (0802): comprobación interna, tope del hospital y búsquedas.
+    ('app.hash_pin_ficticio()', '{}'),
+    ('app.pin_v1_vigente(uuid)', '{}'),
+    ('app.tope_hospital_vigente(uuid)', '{}'),
+    ('app.tope_hospital_contar(uuid)', '{}'),
+    ('app.comprobar_pin(uuid, text, text, text, boolean)', '{}'),
+    ('app.fn_desbloquear_con_pin(text, text)', '{authenticated}'),
+    ('app.fn_desbloquear_piso(uuid, text, text)', '{authenticated}'),
+    ('app.palabras_de_busqueda(text)', '{}'),
+    ('app.nombre_coincide(text, text[])', '{}'),
+    ('app.buscar_en_piso(text)', '{authenticated}'),
+    ('app.buscar_personas(text, text, bytea)', '{service_role}'),
+    -- Acceso, sesiones por persona y boletos (0803): entrada con nombre + PIN en equipo nuevo.
+    ('app.entrar_con_pin(text, uuid, text, bytea, text, inet)', '{service_role}'),
+    ('app.canjear_boleto(text, uuid, boolean, bytea)', '{service_role}'),
+    ('app.fn_recordar_este_equipo()', '{authenticated}'),
+    -- Acceso, passkeys por persona y olvido con huella (0804).
+    ('app.manejador_webauthn(uuid)', '{service_role}'),
+    ('app.persona_de_credencial(text, text)', '{service_role}'),
+    ('app.entrar_con_passkey(text, text, bigint, bytea, text, inet)', '{service_role}'),
+    ('app.passkey_para_olvido(text, uuid, bigint)', '{service_role}'),
+    ('app.fn_olvide_con_passkey(text)', '{authenticated}'),
+    -- Acceso, códigos de alta y de PIN, alta en bloque (0805).
+    ('app.emitir_boleto(uuid, text, bytea, text, inet, uuid)', '{}'),
+    ('app.nombre_normalizado(text)', '{}'),
+    ('app.persona_para_codigo(uuid, uuid, uuid)', '{}'),
+    ('app.tiene_pin_v2(uuid)', '{}'),
+    ('app.guardar_codigo(public.personal, text, bytea, uuid)', '{}'),
+    ('app.intento_de_codigo(uuid, bytea, bytea)', '{}'),
+    ('app.fn_nuevo_codigo_alta(uuid, bytea)', '{authenticated}'),
+    ('app.fn_dar_codigo_pin(uuid, bytea)', '{authenticated}'),
+    ('app.fn_anular_codigo(uuid)', '{authenticated}'),
+    -- 0816: fn_agregar_personas con teléfonos; revisar/canjear con la persona.
+    ('app.fn_agregar_personas(text[], bytea[], text, date, text[])', '{authenticated}'),
+    ('app.revisar_codigo(text, uuid, bytea, bytea)', '{service_role}'),
+    ('app.canjear_codigo(text, uuid, bytea, bytea, text, inet)', '{service_role}'),
+    -- Acceso, «Mi acceso» (0806): mis equipos, cerrar uno o todos, cambiar PIN, quitar huella.
+    ('app.mis_equipos()', '{authenticated}'),
+    ('app.fn_cerrar_mi_equipo(uuid)', '{authenticated}'),
+    ('app.fn_cerrar_todos_mis_accesos()', '{authenticated}'),
+    ('app.fn_cambiar_pin(text, text)', '{authenticated}'),
+    ('app.fn_quitar_huella_aqui()', '{authenticated}'),
+    -- Acceso, lecturas de Jefatura › Accesos (0807).
+    ('app.accesos_del_servicio()', '{authenticated}'),
+    ('app.resumen_accesos_del_servicio()', '{authenticated}'),
+    ('app.revisar_personas_nuevas(text[])', '{authenticated}'),
+    -- Acceso, transición desde los enlaces personales (0808).
+    ('app.enlaces_hasta(uuid)', '{}'),
+    ('app.transicion_vigente(uuid)', '{}'),
+    ('app.enlace_apagado(text)', '{service_role}'),
+    ('app.mi_transicion()', '{authenticated}'),
+    ('app.fn_migrar_mi_equipo()', '{authenticated}'),
+    -- 0809: foto de perfil (bucket privado «perfiles»; sube solo el servidor a la ruta reservada).
+    ('app.limite_bytes_foto_perfil()', '{}'),
+    ('app.foto_obligatoria(public.tipo_personal)', '{}'),
+    ('app.ruta_foto_perfil(uuid, uuid, uuid, uuid)', '{}'),
+    ('app.persona_de_mi_foto()', '{}'),
+    ('app.fn_reservar_foto()', '{authenticated}'),
+    ('app.fn_confirmar_foto(uuid)', '{authenticated}'),
+    ('app.fn_quitar_mi_foto()', '{authenticated}'),
+    ('app.fn_quitar_foto(uuid)', '{authenticated}'),
+    ('app.mi_foto()', '{authenticated}'),
+    ('app.fotos_de(uuid[])', '{authenticated}'),
+    ('app.puede_leer_foto(text)', '{authenticated}'),
+    ('app.configurar_almacenamiento_perfiles()', '{}'),
+    -- 0810 · Acceso: colegiada, moderador y contrato v2 (las del contrato ya están en 0800).
+    ('app.anfitrion_de(uuid)', '{}'),
+    ('app.moderador()', '{}'),
+    ('app.persona_de_entrada(uuid, uuid)', '{}'),
+    ('app.persona_de_la_colegiada(uuid, uuid)', '{}'),
+    ('app.exigir_moderador()', '{}'),
+    ('app.fn_cambiar_datos_colegiada(uuid, text, text, text)', '{authenticated}'),
+    ('app.fn_baja_colegiada(uuid)', '{authenticated}'),
+    ('app.fn_estrenar_colegiada()', '{authenticated}'),
+    ('app.fn_nombrar_moderador(uuid, uuid)', '{authenticated}'),
+    ('app.fn_quitar_moderador(uuid)', '{authenticated}'),
+    ('app.fn_alta_moderador(text)', '{authenticated}'),
+    ('app.personas_de_la_colegiada()', '{authenticated}'),
+    ('app.moderadores_de_la_colegiada()', '{authenticated}'),
+    ('app.fn_puede_instalar_cuenta(uuid)', '{authenticated}'),
+    ('app.avisos_de_la_colegiada()', '{authenticated}'),
+    ('app.fn_marcar_aviso_colegiada(uuid)', '{authenticated}'),
+    ('app.sesion_de_colegiada()', '{}'),  -- disparador del ámbito de la colegiada
+    -- 0813 · Acceso: pantalla /colegiada del moderador.
+    ('app.candidatos_a_moderador(text)', '{authenticated}'),
+    ('app.hospital_de_la_colegiada()', '{authenticated}'),
+    -- 0815 · Acceso: rotación de la pimienta (partes del prehash; interna).
+    ('app.prehash_partes(text)', '{}'),
+    -- 0816 · Acceso: códigos de un solo uso atados a la persona, teléfono y bitácora de envíos.
+    ('app.comprobar_codigo(uuid, uuid, bytea)', '{}'),
+    ('app.telefono_normalizado(text)', '{}'),
+    ('app.telefono_tapado(text)', '{}'),
+    ('app.persona_administrada(uuid)', '{}'),
+    ('app.guardar_telefono(public.personal, text, uuid)', '{}'),
+    ('app.telefonos_de_la_lista(text[], integer, text)', '{}'),
+    ('app.telefono_de(uuid)', '{authenticated}'),
+    ('app.fn_poner_telefono(uuid, text)', '{authenticated}'),
+    ('app.fn_registrar_envio(uuid, text, text, text, text)', '{authenticated}'),
+    ('app.fn_actualizar_envio(uuid, text)', '{authenticated}'),
+    ('app.envios_de(uuid, uuid, boolean, integer)', '{}'),
+    ('app.envios_del_servicio(integer)', '{authenticated}'),
+    ('app.envios_de_la_colegiada(integer)', '{authenticated}'),
+    -- 0819 · Acceso: grupo «Proveedores» (alta, datos, baja y lista de la jefatura; contrato).
+    ('app.proveedor_del_servicio(uuid, uuid, uuid, boolean)', '{}'),
+    ('app.exigir_jefatura_de_proveedores()', '{}'),
+    ('app.sesion_de_proveedor()', '{}'),  -- disparador del ámbito del proveedor
+    ('app.servicio_proveedor()', '{authenticated}'),
+    ('app.avisos_del_proveedor()', '{authenticated}'),
+    ('app.fn_marcar_aviso_proveedor(uuid)', '{authenticated}'),
+    ('app.fn_alta_proveedores_en_bloque(jsonb)', '{authenticated}'),
+    ('app.fn_cambiar_datos_proveedor(uuid, text, text, text)', '{authenticated}'),
+    ('app.fn_baja_proveedor(uuid)', '{authenticated}'),
+    ('app.proveedores_del_servicio()', '{authenticated}'),
+    -- 0820 · Acceso: nombre y empresa de los proveedores en Jefatura › Dispositivos.
+    ('app.nombres_de_proveedores_con_equipo()', '{authenticated}'),
+    -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
+    ('app.hospital_de_codigo(text)', '{service_role}'),
+    -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).
+    ('app.direccion_del_hospital()', '{authenticated}'),
+    -- Acceso, auditoría de arranque (0822–0826): dirección al azar, plazo de la transición, clave
+    -- equivocada, códigos por vida, frenos por origen y salud. Internas sin grants.
+    ('app.agregar_tipos_evento_acceso(text[])', '{}'),
+    ('app.codigo_hospital_al_azar()', '{}'),
+    ('app.crear_codigo_hospital(uuid)', '{}'),
+    ('app.fn_cambiar_direccion_hospital()', '{authenticated}'),
+    ('app.iniciar_plazo_transicion(uuid, timestamp with time zone)', '{}'),
+    ('app.huella_partes(bytea)', '{}'),
+    ('app.contar_desde_el_primero(text, interval)', '{}'),
+    ('app.origen_de_ip(inet)', '{}'),
+    ('app.sumar_al_minuto(text)', '{}'),
+    ('app.cuenta_reciente(text, interval)', '{}'),
+    ('app.liberar_frenos_de_persona(uuid, uuid)', '{}'),
+    ('app.freno_por_ip(text, integer, interval, boolean)', '{service_role}'),
+    ('app.registrar_freno_ip(text, text)', '{service_role}'),
+    ('app.fn_quitar_espera_colegiada(uuid)', '{authenticated}'),
+    ('app.libre_desde(text, integer)', '{}'),
+    ('app.version_de_codigos_nuevos(bytea[], smallint)', '{service_role}'),
+    ('app.tarea_de_accesos_programada()', '{}'),
+    ('app.salud_acceso()', '{service_role}'),
+    ('app.registrar_limite_anonimos(text, text)', '{service_role}'),
+    ('app.salud_acceso_del_servicio()', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -1421,7 +1572,7 @@ begin
     -- Avisos: marcar leído (el jefe los del servicio; el dispositivo los suyos).
     ('notificaciones', 'UPDATE', '{leida_en}', 'marcarAvisoJefe / marcarAvisoLeido / cerrarMiDispositivo'),
     -- Dispositivos (jefe): revocar.
-    ('sesiones_dispositivo', 'UPDATE', '{revocada_en}', 'revocarDispositivo / cerrarDispositivosDe'),
+    ('sesiones_dispositivo', 'UPDATE', '{revocada_en}', 'revocarDispositivo (cerrarDispositivosDe usa app.fn_cerrar_equipos_de, 0801)'),
     -- Configuración (jefe): parámetros sin función propia, con versión e historial.
     -- Banderas no (0254): cada opción tiene su función con su rango.
     ('configuracion_servicio', 'UPDATE', '{camas_censables,umbrales,quirofano,turnos_atencion}', 'guardarConfiguracion')
@@ -1514,5 +1665,26 @@ begin
 end $$;
 
 rollback to savepoint guardas_infractores;
+
+-- 0809: el bucket de fotos de perfil es privado, solo WebP, y en él la app solo LEE (ninguna
+-- política de inserción, update ni delete lo alcanza: sube solo el servidor con la clave).
+do $$
+declare culpables text;
+begin
+  if to_regclass('storage.objects') is null then
+    return;
+  end if;
+  execute $q$select count(*)::text from storage.buckets
+               where id = 'perfiles' and not public and allowed_mime_types = array['image/webp']$q$
+    into culpables;
+  assert culpables = '1', 'El bucket «perfiles» falta, es público o acepta otros tipos';
+  select string_agg(p.polname, ', ') into culpables
+    from pg_policy p
+   where p.polrelid = 'storage.objects'::regclass and p.polcmd <> 'r'
+     and (pg_get_expr(p.polqual, p.polrelid) ~ 'perfiles'
+          or pg_get_expr(p.polwithcheck, p.polrelid) ~ 'perfiles'
+          or p.polroles @> array[0::oid]);
+  assert culpables is null, 'Políticas de escritura que alcanzan el bucket «perfiles»: ' || culpables;
+end $$;
 
 rollback;

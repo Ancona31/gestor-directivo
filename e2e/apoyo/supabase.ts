@@ -300,8 +300,8 @@ export async function idDe(servicioId: string, nombre: string): Promise<string> 
   return data.id;
 }
 
-/** PIN de prueba que reciben por omisión las personas con enlace (ver crearEnlacePersona). */
-export const PIN_DE_PRUEBA = "2468";
+/** PIN de prueba (6 números, 0802) que reciben por omisión las personas con enlace (ver crearEnlacePersona). */
+export const PIN_DE_PRUEBA = "246810";
 
 /**
  * Crea (o regenera) el enlace personal de alguien del servicio (0050). Por omisión le deja un
@@ -376,12 +376,50 @@ function uuid(valor: string): string {
   return valor;
 }
 
-/** Deja (o cambia) el PIN de una persona, con el mismo hash que usa la base (bcrypt). */
-export function darPin(personaId: string, pin: string) {
-  if (!/^\d{4}$/.test(pin)) throw new Error("PIN de 4 dígitos");
-  psql(`insert into privado.pines (personal_id, hash)
-        values ('${uuid(personaId)}', extensions.crypt('${pin}', extensions.gen_salt('bf', 4)))
-        on conflict (personal_id) do update set hash = excluded.hash, actualizado_en = now()`);
+/**
+ * Prehash del PIN como lo calcula el servidor (src/lib/servidor/privilegiado/pimienta.ts):
+ * HMAC-SHA256 con la pimienta de pruebas (ACCESO_PIMIENTA de .env.local, la misma que lee la app).
+ */
+function prehashDePrueba(personaId: string, pin: string): string {
+  const pimienta = process.env.ACCESO_PIMIENTA;
+  if (!pimienta) throw new Error("Falta ACCESO_PIMIENTA: corre `npm run supabase:local`.");
+  return createHmac("sha256", Buffer.from(pimienta, "base64"))
+    .update(`${personaId.toLowerCase()}:${pin}`)
+    .digest("hex");
+}
+
+/**
+ * Versión de la pimienta de pruebas como la deriva el servidor (pimienta.ts::versionDePimienta):
+ * 2 + HMAC(pimienta, 'argus:version-de-pimienta')[0..2] mód 32766.
+ */
+export function versionDePimientaDePrueba(): number {
+  const pimienta = process.env.ACCESO_PIMIENTA;
+  if (!pimienta) throw new Error("Falta ACCESO_PIMIENTA: corre `npm run supabase:local`.");
+  const h = createHmac("sha256", Buffer.from(pimienta, "base64"))
+    .update("argus:version-de-pimienta")
+    .digest();
+  return 2 + (h.readUInt16BE(0) % 32766);
+}
+
+/**
+ * Deja (o cambia) el PIN de 6 de una persona como lo guarda la app (0815): bcrypt del prehash y la
+ * versión real de la pimienta. `version: 1` solo para la prueba de compatibilidad con lo de antes
+ * de 0815. Limpia sus fallos y el apagado (como un PIN nuevo).
+ */
+export function darPin(personaId: string, pin: string, { version }: { version?: number } = {}) {
+  if (!/^\d{6}$/.test(pin)) throw new Error("PIN de 6 dígitos");
+  const id = uuid(personaId);
+  const prehash = prehashDePrueba(id, pin);
+  const v = version ?? versionDePimientaDePrueba();
+  if (!Number.isInteger(v)) throw new Error("versión inválida");
+  psql(`insert into privado.pines (personal_id, hash, version, pimienta_version, apagado_en)
+        values ('${id}', extensions.crypt('${prehash}', extensions.gen_salt('bf', 4)), 2, ${v}, null)
+        on conflict (personal_id) do update
+          set hash = excluded.hash, version = 2, pimienta_version = ${v}, apagado_en = null,
+              actualizado_en = now();
+        update privado.pin_fallos
+           set fallos_tanda = 0, tandas = 0, fallos_desde_ok = 0, pausado_hasta = null
+         where personal_id = '${id}'`);
 }
 
 /** Lleva la última actividad de una sesión N minutos al pasado (para probar el bloqueo). */
@@ -468,9 +506,14 @@ export async function sesionesDe(servicioId: string) {
   );
 }
 
+/** Revoca una sesión directo con el rol de pruebas (app.revocar_sesion pide la sesión nueva, 0801). */
 export async function revocarSesion(sesionId: string) {
   sinError(
-    await base().schema("app").rpc("revocar_sesion", { sesion: sesionId }),
+    await base()
+      .from("sesiones_dispositivo")
+      .update({ revocada_en: new Date().toISOString() })
+      .eq("id", sesionId)
+      .is("revocada_en", null),
     "revocar_sesion",
   );
 }
@@ -537,8 +580,12 @@ export function tokenFalso(): string {
   return randomBytes(32).toString("base64url");
 }
 
-/** IP de documentación (2001:db8::/32) distinta por prueba, para no compartir el freno de intentos. */
+/**
+ * IPv6 al azar distinta por prueba, para no compartir el freno de intentos. Cambia su red /48 (no
+ * solo el final): los frenos por origen de la base y del servidor (0825, cuarta auditoría) cuentan
+ * una IPv6 por su /48. 32 bits al azar en el /48: dos pruebas casi nunca comparten origen.
+ */
 export function ipDePrueba(): string {
   const [a, b] = [randomBytes(2).toString("hex"), randomBytes(2).toString("hex")];
-  return `2001:db8::${a}:${b}`;
+  return `2001:${a}:${b}::1`;
 }

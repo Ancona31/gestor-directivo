@@ -41,6 +41,8 @@ export interface PersonaMarco {
   miAcceso: boolean;
   /** Tipo de personal (el modo pendientes es solo de residentes). */
   tipo?: "jefe" | "medico_base" | "residente" | null;
+  /** Su foto de perfil (URL firmada de vida corta, 0809); sin ella, iniciales. */
+  foto?: string | null;
 }
 
 export interface PropsBarraLateralBloques {
@@ -361,7 +363,7 @@ export function FilaPersona({
   persona,
   rutaMiAcceso = "/mi-acceso",
 }: {
-  persona: Pick<PersonaMarco, "nombre" | "rol" | "miAcceso">;
+  persona: Pick<PersonaMarco, "nombre" | "rol" | "miAcceso" | "foto">;
   rutaMiAcceso?: string;
 }) {
   const contenido = (
@@ -370,6 +372,7 @@ export function FilaPersona({
         texto={iniciales(persona.nombre)}
         semilla={persona.nombre}
         tamano="chico"
+        foto={persona.foto}
         className="size-[26px]! text-[0.6875rem]!"
       />
       <span className="flex min-w-0 flex-1 flex-col">
