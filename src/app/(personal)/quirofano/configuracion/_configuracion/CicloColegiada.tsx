@@ -1,0 +1,319 @@
+"use client";
+
+import { useState } from "react";
+import { Interruptor } from "@/componentes/ui";
+import { EncabezadoCiclo, useEstadoColegiada } from "@/componentes/quirofano/EncabezadoCiclo";
+import {
+  DIAS_JUNTA,
+  HORAS_JUNTA,
+  HORAS_LIMITE,
+  mismoRango,
+  nombreDiaIso,
+  RANGOS_JUNTA,
+  textoApertura,
+  textoDias,
+  textoRango,
+  validarJunta,
+  type EstadoColegiada,
+  type Junta,
+} from "@/lib/dominio/quirofano/ciclo";
+import {
+  abrirCicloAccion,
+  guardarJuntaAccion,
+  pausarColegiadaAccion,
+  quitarJuntaAccion,
+  type CambiosJunta,
+} from "@/lib/servidor/quirofano/colegiada";
+import { Pie, Titulo } from "./Piezas";
+import { useAviso } from "./estado";
+
+/** Aperturas que ofrece la lista (maqueta: «Lunes 08:00», «Martes 08:00», «Al cerrar la anterior»). */
+const APERTURAS = [
+  { clave: "1-08:00", apertura: "dia", dia: 1, hora: "08:00" },
+  { clave: "2-08:00", apertura: "dia", dia: 2, hora: "08:00" },
+  { clave: "al_cerrar", apertura: "al_cerrar", dia: null, hora: null },
+] as const;
+
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * Configuración › Colegiada (maqueta `vConfig`, lista de ajustes): arriba el encabezado del ciclo
+ * con los controles manuales; luego las juntas de la semana (día, hora y días que reparte), la carga
+ * y el cierre (apertura y hora límite) y el control manual (abrir antes y pausa). Cada cambio se
+ * guarda al elegirlo. Quien no modera lo ve en solo lectura.
+ */
+export function CicloColegiada({ inicial }: { inicial: EstadoColegiada }) {
+  const { estado, recargar } = useEstadoColegiada(inicial);
+  const { avisar, aviso } = useAviso();
+  const [guardando, setGuardando] = useState<string | null>(null);
+  const puede = estado.permisos.configurar;
+  const varias = estado.juntas.length > 1;
+
+  async function guardar(j: Junta | null, cambios: CambiosJunta, llave: string) {
+    if (j) {
+      const nueva = { ...j, ...cambios };
+      const error = validarJunta(
+        nueva,
+        estado.juntas.filter((x) => x.id !== j.id),
+      );
+      if (error) return avisar({ titulo: "No se guardó", mensaje: error, tono: "naranja" });
+    }
+    setGuardando(llave);
+    const r = await guardarJuntaAccion(j?.id ?? null, cambios, j?.version ?? null);
+    setGuardando(null);
+    await recargar();
+    if (!r.ok) return avisar({ titulo: "No se guardó", mensaje: r.error, tono: "naranja" });
+    avisar({
+      titulo: j ? "Guardado" : "Se agregó otra junta",
+      mensaje: j ? undefined : "Ajusta su día, hora y días que reparte.",
+    });
+  }
+
+  async function quitar(j: Junta) {
+    setGuardando(`quitar-${j.id}`);
+    const r = await quitarJuntaAccion(j.id, j.version);
+    setGuardando(null);
+    await recargar();
+    if (!r.ok) return avisar({ titulo: "No se quitó", mensaje: r.error, tono: "naranja" });
+    avisar({ titulo: "Junta quitada" });
+  }
+
+  async function pausar(pausa: boolean) {
+    setGuardando("pausa");
+    const r = await pausarColegiadaAccion(pausa);
+    setGuardando(null);
+    await recargar();
+    if (!r.ok) return avisar({ titulo: "No se pudo", mensaje: r.error, tono: "naranja" });
+    avisar({
+      titulo: pausa ? "Colegiada en pausa" : "Colegiada reanudada",
+      mensaje: pausa ? "Las semanas en pausa no abren ciclo." : undefined,
+      tono: pausa ? "naranja" : "verde",
+    });
+  }
+
+  async function abrirAntes() {
+    setGuardando("abrir");
+    const r = await abrirCicloAccion(estado.proximo?.juntaId ?? null);
+    setGuardando(null);
+    await recargar();
+    if (!r.ok) return avisar({ titulo: "No se abrió", mensaje: r.error, tono: "naranja" });
+    avisar({ titulo: "Se abrió la carga preliminar" });
+  }
+
+  const proximo = estado.proximo;
+
+  return (
+    <div className="qc-config">
+      {aviso}
+      <EncabezadoCiclo estado={estado} recargar={recargar} />
+      {!puede ? (
+        <div className="cq-aviso" data-tono="info" role="note">
+          <span>
+            <b>La configuración de la colegiada es del moderador.</b>
+            La ves como consulta.
+          </span>
+        </div>
+      ) : null}
+
+      <Titulo>Juntas de la semana</Titulo>
+      {estado.juntas.map((j, i) => {
+        const nombre = varias ? `Junta ${i + 1}` : "La junta";
+        const rangoPropio = !RANGOS_JUNTA.some((r) => mismoRango(r.dias, j.rango));
+        const claveApertura =
+          j.apertura === "al_cerrar" ? "al_cerrar" : `${j.aperturaDia}-${j.aperturaHora}`;
+        const aperturaPropia = !APERTURAS.some((a) => a.clave === claveApertura);
+        const ocupado = guardando !== null;
+        return (
+          <div key={j.id} className="qc-junta" data-junta={i + 1}>
+            <div className="cq-grupo" role="group" aria-label={nombre}>
+              {varias ? (
+                <div className="cq-fila">
+                  <span className="cq-k">
+                    <b>{nombre}</b>
+                  </span>
+                  {puede ? (
+                    <button
+                      type="button"
+                      className="qc-quitar"
+                      disabled={ocupado}
+                      onClick={() => void quitar(j)}
+                    >
+                      Quitar
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              <label className="cq-fila">
+                <span className="cq-k">
+                  Día de la junta
+                  <small>De lunes a viernes</small>
+                </span>
+                <select
+                  className="cq-campo qc-selector"
+                  value={j.dia}
+                  disabled={!puede || ocupado}
+                  onChange={(e) => void guardar(j, { dia: Number(e.target.value) }, `dia-${j.id}`)}
+                >
+                  {DIAS_JUNTA.map((d) => (
+                    <option key={d} value={d}>
+                      {mayuscula(nombreDiaIso(d))}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="cq-fila">
+                <span className="cq-k">
+                  Hora de la junta
+                  <small>A esta hora empieza «En sesión» y se corta la carga</small>
+                </span>
+                <select
+                  className="cq-campo qc-selector"
+                  value={j.hora}
+                  disabled={!puede || ocupado}
+                  onChange={(e) => void guardar(j, { hora: e.target.value }, `hora-${j.id}`)}
+                >
+                  {[...new Set([...HORAS_JUNTA, j.hora])].sort().map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="cq-fila">
+                <span className="cq-k">
+                  Días que reparte
+                  <small>{textoRango(j.rango)}</small>
+                </span>
+                <select
+                  className="cq-campo qc-selector"
+                  aria-label="Días que reparte"
+                  value={
+                    rangoPropio
+                      ? "propio"
+                      : RANGOS_JUNTA.find((r) => mismoRango(r.dias, j.rango))!.clave
+                  }
+                  disabled={!puede || ocupado}
+                  onChange={(e) => {
+                    const r = RANGOS_JUNTA.find((x) => x.clave === e.target.value);
+                    if (r) void guardar(j, { rango: r.dias }, `rango-${j.id}`);
+                  }}
+                >
+                  {rangoPropio ? <option value="propio">{textoRango(j.rango)}</option> : null}
+                  {RANGOS_JUNTA.map((r) => (
+                    <option key={r.clave} value={r.clave}>
+                      {r.texto}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <Titulo>{varias ? `Carga y cierre · junta ${i + 1}` : "Carga y cierre"}</Titulo>
+            <div
+              className="cq-grupo"
+              role="group"
+              aria-label={`Carga y cierre de ${nombre.toLowerCase()}`}
+            >
+              <label className="cq-fila">
+                <span className="cq-k">Apertura de la carga preliminar</span>
+                <select
+                  className="cq-campo qc-selector"
+                  value={claveApertura}
+                  disabled={!puede || ocupado}
+                  onChange={(e) => {
+                    const a = APERTURAS.find((x) => x.clave === e.target.value);
+                    if (!a) return;
+                    void guardar(
+                      j,
+                      a.apertura === "al_cerrar"
+                        ? { apertura: "al_cerrar" }
+                        : { apertura: "dia", aperturaDia: a.dia, aperturaHora: a.hora },
+                      `apertura-${j.id}`,
+                    );
+                  }}
+                >
+                  {aperturaPropia ? (
+                    <option value={claveApertura}>{textoApertura(j)}</option>
+                  ) : null}
+                  {APERTURAS.map((a) => (
+                    <option key={a.clave} value={a.clave}>
+                      {a.apertura === "al_cerrar"
+                        ? "Al cerrar la junta anterior"
+                        : `${mayuscula(nombreDiaIso(a.dia))} ${a.hora}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="cq-fila">
+                <span className="cq-k">
+                  Hora límite para cerrar
+                  <small>
+                    Si a esta hora no se ha cerrado, la carga se congela y se avisa a los
+                    moderadores; nada se autoriza solo
+                  </small>
+                </span>
+                <select
+                  className="cq-campo qc-selector"
+                  value={j.limiteHora}
+                  disabled={!puede || ocupado}
+                  onChange={(e) =>
+                    void guardar(j, { limiteHora: e.target.value }, `limite-${j.id}`)
+                  }
+                >
+                  {[...new Set([...HORAS_LIMITE, j.limiteHora])].sort().map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+        );
+      })}
+      {puede && estado.juntas.reduce((n, j) => n + j.rango.length, 0) < 7 ? (
+        <div className="cq-grupo">
+          <button
+            type="button"
+            className="qc-agregar"
+            disabled={guardando !== null}
+            onClick={() => void guardar(null, {}, "nueva")}
+          >
+            Agregar otra junta
+          </button>
+        </div>
+      ) : null}
+      <Pie>
+        Lo normal es una junta por semana. Las juntas son una semana antes de lo que reparten. El
+        ciclo es automático: abre, empieza y congela solo; solo el cierre lo hace el moderador.
+      </Pie>
+
+      <Titulo>Control manual</Titulo>
+      <div className="cq-grupo">
+        {puede && proximo && !estado.pausa ? (
+          <button
+            type="button"
+            className="cq-fila qc-tocable"
+            disabled={guardando !== null}
+            onClick={() => void abrirAntes()}
+          >
+            <span className="cq-k">
+              Abrir la carga antes
+              <small>Abre ya la carga de {textoDias(proximo.desde, proximo.hasta)}</small>
+            </span>
+          </button>
+        ) : null}
+        <div className="cq-fila">
+          <Interruptor
+            etiqueta="Pausar por tiempo indefinido"
+            descripcion="Las semanas en pausa no abren ciclo; las salas colegiadas quedan sin autorizar hasta reanudar"
+            checked={Boolean(estado.pausa)}
+            disabled={!puede || guardando !== null}
+            onChange={(e) => void pausar(e.target.checked)}
+            className="qc-interruptor"
+          />
+        </div>
+      </div>
+      <Pie>Adelantar, retrasar o iniciar la junta se hace desde el encabezado del ciclo.</Pie>
+    </div>
+  );
+}
