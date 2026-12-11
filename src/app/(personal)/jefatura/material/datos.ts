@@ -1,4 +1,12 @@
 import { categoriasDeFilas, type CategoriaConConteo } from "@/lib/material/lectura";
+import {
+  filaSistemaDe,
+  juegoDe,
+  regionesDe,
+  type FilaSistema,
+  type JuegoMaterial,
+  type RegionConConteo,
+} from "@/lib/material/sistemas";
 import { jefeDeLaPeticion } from "../datos";
 
 /**
@@ -17,4 +25,42 @@ export async function leerResumenCatalogo(): Promise<ResumenCatalogo> {
     throw new Error(`No se pudo leer el catálogo de claves: ${error?.message ?? "sin datos"}`);
   const categorias = categoriasDeFilas(data);
   return { total: categorias.reduce((n, c) => n + c.claves, 0), categorias };
+}
+
+export interface DatosSistemas {
+  sistemas: FilaSistema[];
+  regiones: RegionConConteo[];
+  juegos: JuegoMaterial[];
+}
+
+/**
+ * Sistemas de osteosíntesis del servicio (activos e inactivos: es la jefatura), sus regiones y los
+ * juegos completos (app.sistemas_material, app.regiones_sistemas_material, app.juegos_material;
+ * 1032). Sin precios ni proveedor.
+ */
+export async function leerSistemas(): Promise<DatosSistemas> {
+  const { cliente } = await jefeDeLaPeticion();
+  const app = cliente.schema("app");
+  const [sistemas, regiones, juegos] = await Promise.all([
+    app.rpc("sistemas_material", {}),
+    app.rpc("regiones_sistemas_material"),
+    app.rpc("juegos_material"),
+  ]);
+  const error = sistemas.error ?? regiones.error ?? juegos.error;
+  if (error || !sistemas.data || !regiones.data || !juegos.data)
+    throw new Error(`No se pudieron leer los sistemas: ${error?.message ?? "sin datos"}`);
+  return {
+    sistemas: sistemas.data.map((f) => filaSistemaDe(f)),
+    regiones: regionesDe(regiones.data),
+    juegos: juegos.data.map((f) => juegoDe(f)),
+  };
+}
+
+/** Para el inicio: cuántos sistemas están listos para pedir (activos). */
+export async function leerConteoSistemas(): Promise<number> {
+  const { cliente } = await jefeDeLaPeticion();
+  const { data, error } = await cliente.schema("app").rpc("sistemas_material", {});
+  if (error || !data)
+    throw new Error(`No se pudieron contar los sistemas: ${error?.message ?? "sin datos"}`);
+  return data.filter((f) => f.activo).length;
 }
