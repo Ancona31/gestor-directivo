@@ -2124,14 +2124,24 @@
 /* Semana */
 .qy-sem {
   --qy-fija: 92px;
-  --qy-col: 156px;
-  --qy-fila-turno: 104px;
+  /* Ancho en que caben la hora y TODAS las etiquetas en un renglón (o bajan completas al segundo). */
+  --qy-col: 168px;
+  --qy-fila-turno: 96px;
   grid-template-columns: var(--qy-fija) repeat(7, minmax(var(--qy-col), 1fr));
   width: max(100%, calc(var(--qy-fija) + 7 * var(--qy-col)));
 }
 .qy[data-telefono] .qy-sem {
   --qy-fija: 60px;
-  --qy-col: 150px;
+  --qy-col: 168px;
+}
+/* En Semana la tarjeta mide lo que su contenido (sin alto mínimo por duración): con datos normales
+   caben los tres turnos y la colegiada sin desplazar. */
+.qy-sem .qx-cx {
+  min-height: 0;
+}
+/* Las etiquetas van juntas: si no caben junto a la hora, bajan completas al segundo renglón. */
+.qx-cx .qx-mis {
+  flex-wrap: nowrap;
 }
 .qy-sem-h {
   padding: 4px;

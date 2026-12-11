@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { abrirPorProgramar, salirDelCajon } from "./apoyo/mi-servicio";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
@@ -123,6 +124,7 @@ async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
+  await salirDelCajon(page, desde, a.y);
   await hasta.scrollIntoViewIfNeeded().catch(() => {});
   const b = await centro(hasta);
   await page.mouse.move(b.x, b.y, { steps: 12 });
@@ -151,7 +153,9 @@ test.describe("Mi servicio en computadora (1280)", () => {
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
 
-    // 1. Programar: arrastrar el renglón de la cola a su lugar, la duración y «Programar».
+    // 1. Programar: abrir «Por programar», arrastrar el renglón a su lugar, la duración y
+    //    «Programar».
+    await abrirPorProgramar(page);
     const fila = page.locator(`[data-fila-cola="${e.estanciaId}"]`);
     await expect(fila).toContainText(e.paciente);
     let toques = 0;

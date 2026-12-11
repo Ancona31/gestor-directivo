@@ -15,6 +15,13 @@ const centro = async (l: Locator) => {
   return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 30) };
 };
 
+/** «Por programar» es un cajón (QY): se abre con su botón y termina de entrar. */
+async function abrirCola(page: Page) {
+  await page.locator("[data-boton-por-programar]").filter({ visible: true }).first().click();
+  await expect(page.locator("[data-cajon]")).toHaveAttribute("data-abierto", "");
+  await page.waitForTimeout(450);
+}
+
 async function arrastrarRaton(
   page: Page,
   desde: Locator,
@@ -26,6 +33,12 @@ async function arrastrarRaton(
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
+  // Desde el cajón: al salir de él se quita solo y deja libre el tablero.
+  if (await desde.evaluate((el) => !!el.closest("[data-cajon]"))) {
+    const c = (await page.locator("[data-cajon]").boundingBox())!;
+    await page.mouse.move(c.x + c.width + 40, a.y, { steps: 6 });
+    await expect(page.locator("[data-cajon]")).not.toHaveAttribute("data-abierto", "");
+  }
   await hasta.scrollIntoViewIfNeeded().catch(() => {});
   const b = await centro(hasta);
   await page.mouse.move(b.x, b.y, { steps: 12 });
@@ -71,6 +84,7 @@ test.describe("tablero del servicio en computadora (1280)", () => {
     page,
   }) => {
     await page.goto(URL);
+    await abrirCola(page);
     const fila = page.locator('[data-fila-cola="p3"]');
     await expect(fila).toContainText("Hilda Chan Tzab");
     const destino = celda(page, "2026-12-16", "vespertino");
@@ -95,6 +109,8 @@ test.describe("tablero del servicio en computadora (1280)", () => {
     await expect(hoja).toBeHidden();
     await expect(destino.locator(".qx-cx", { hasText: "Hilda Chan Tzab" })).toBeVisible();
     await expect(page.locator('[data-fila-cola="p3"]')).toHaveCount(0);
+    await expect(page.locator("[data-boton-por-programar]")).toContainText("22");
+    await abrirCola(page);
     await expect(
       page.getByRole("group", { name: "Cola" }).getByRole("button", { name: /Piso/ }),
     ).toContainText("7");
@@ -102,6 +118,7 @@ test.describe("tablero del servicio en computadora (1280)", () => {
 
   test("la hoja no deja programar si se encima", async ({ page }) => {
     await page.goto(URL);
+    await abrirCola(page);
     await arrastrarRaton(
       page,
       page.locator('[data-fila-cola="p3"]'),
@@ -129,6 +146,7 @@ test.describe("tablero del servicio en computadora (1280)", () => {
     await expect(page.locator('button[data-dia="2026-12-25"]')).toContainText("Festivo");
     const destino = celda(page, "2026-12-25", "matutino");
     await expect(destino).toBeVisible();
+    await abrirCola(page);
     await arrastrarRaton(page, page.locator('[data-fila-cola="p3"]'), destino, async () => {
       await expect(destino).toHaveAttribute("data-encima", "ok");
     });
@@ -220,11 +238,15 @@ test.describe("tablero del servicio en computadora (1280)", () => {
 
   test("detalle del paciente: primeros lugares libres abren la hoja", async ({ page }) => {
     await page.goto(URL);
+    await abrirCola(page);
     await page
       .getByRole("group", { name: "Cola" })
       .getByRole("button", { name: /Externa/ })
       .click();
+    // El jefe toca al paciente: elige el turno (el cajón se quita); su detalle, desde la guía.
     await page.locator('[data-fila-cola="e3"]').click();
+    await expect(page.getByText(/Toca un turno para/)).toBeVisible();
+    await page.getByRole("button", { name: "Detalle", exact: true }).click();
     const det = page.locator(".qx-pop");
     await expect(det).toContainText("Silvia Canché Mena");
     await expect(det).toContainText("Valoración preoperatoria");
@@ -234,6 +256,7 @@ test.describe("tablero del servicio en computadora (1280)", () => {
 
   test("cola externa: filtros RT y EG y orden por espera", async ({ page }) => {
     await page.goto(URL);
+    await abrirCola(page);
     await page
       .getByRole("group", { name: "Cola" })
       .getByRole("button", { name: /Externa/ })
@@ -254,6 +277,7 @@ async function arrastrarDedo(
   page: Page,
   desde: { x: number; y: number },
   hasta: () => Promise<{ x: number; y: number }>,
+  paso?: { x: number; y: number },
 ) {
   const punto = (p: { x: number; y: number }) => [
     { x: Math.round(p.x), y: Math.round(p.y), id: 1 },
@@ -265,6 +289,18 @@ async function arrastrarDedo(
     touchPoints: punto({ x: desde.x + 2, y: desde.y + 3 }),
   });
   await page.waitForTimeout(150);
+  if (paso) {
+    for (let i = 1; i <= 8; i++)
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: punto({
+          x: desde.x + ((paso.x - desde.x) * i) / 8,
+          y: desde.y + ((paso.y - desde.y) * i) / 8,
+        }),
+      });
+    await page.waitForTimeout(400);
+    desde = paso;
+  }
   const b = await hasta();
   for (let i = 1; i <= 10; i++)
     await cdp.send("Input.dispatchTouchEvent", {
@@ -281,59 +317,59 @@ async function arrastrarDedo(
 test.describe("tablero del servicio en teléfono (390)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("sin Mes, cola y tablero en pestañas, sin desplazamiento lateral", async ({ page }) => {
+  test("sin Mes, «Por programar» flotando abajo, sin desplazamiento lateral", async ({ page }) => {
     await page.goto(URL);
     const vistas = page.getByRole("group", { name: "Vista del calendario" });
     await expect(vistas.getByRole("button", { name: "Semana" })).toBeVisible();
     await expect(vistas.getByRole("button", { name: "Mes" })).toHaveCount(0);
-    await sinDesplazamientoLateral(page);
-    await vistas.getByRole("button", { name: "Día" }).click();
+    // En el teléfono abre en Día (como la maqueta).
     await expect(page.getByRole("heading", { name: "Lunes 14 de diciembre" })).toBeVisible();
     await sinDesplazamientoLateral(page);
-    await page
-      .getByRole("group", { name: "Sección" })
-      .getByRole("button", { name: /Por programar/ })
-      .click();
+    await vistas.getByRole("button", { name: "Semana" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Semana del 14 al 20 de diciembre" }),
+    ).toBeVisible();
+    await sinDesplazamientoLateral(page);
+    await page.locator(".qy-flotantes [data-boton-por-programar]").click();
     await expect(page.locator('[data-fila-cola="p1"]')).toBeVisible();
     await sinDesplazamientoLateral(page);
   });
 
   test("con el dedo: mover una cirugía con pulsación larga", async ({ page }) => {
     await page.goto(URL);
-    // Abrir el miércoles en la semana del teléfono.
-    await page.locator('button.qx-wkd-hd[data-dia="2026-12-16"]').click();
-    const destino = celda(page, "2026-12-16", "vespertino");
+    // El lunes en Día (lo que abre el teléfono): del nocturno al vespertino del mismo día.
+    await expect(page.getByRole("heading", { name: "Lunes 14 de diciembre" })).toBeVisible();
+    const destino = celda(page, "2026-12-14", "vespertino");
     await expect(destino).toBeVisible();
-    await destino.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const cdp = await page.context().newCDPSession(page);
-    // Una del lunes que quede a la vista junto con el miércoles.
-    const rodolfo = tarjeta(page, "Ramiro Chablé Uc");
-    await rodolfo.scrollIntoViewIfNeeded();
-    await arrastrarDedo(cdp, page, await centro(rodolfo), async () => {
+    const ramiro = tarjeta(page, "Ramiro Chablé Uc");
+    await ramiro.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await arrastrarDedo(cdp, page, await centro(ramiro), async () => {
       await expect(page.locator(".qx-copia")).toBeVisible();
-      await destino.evaluate((el) => el.scrollIntoView({ block: "center" }));
-      return centro(destino);
+      const h = destino.locator("[data-hueco]").first();
+      await h.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      return centro(h);
     });
     await expect(destino).toContainText("Ramiro Chablé Uc");
-    await expect(page.getByText(/Movida a Miércoles 16/)).toBeVisible();
+    await expect(page.getByText(/Movida a Lunes 14/)).toBeVisible();
     await sinDesplazamientoLateral(page);
   });
 
   test("con el dedo: de la cola al tablero y la hoja de programar", async ({ page }) => {
     await page.goto(URL);
-    await page
-      .getByRole("group", { name: "Sección" })
-      .getByRole("button", { name: /Por programar/ })
-      .click();
+    await expect(page.getByRole("heading", { name: "Lunes 14 de diciembre" })).toBeVisible();
+    const d = celda(page, "2026-12-14", "vespertino").locator("[data-hueco]").first();
+    await d.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.locator(".qy-flotantes [data-boton-por-programar]").click();
+    await page.waitForTimeout(450);
     const fila = page.locator('[data-fila-cola="p3"]');
     await expect(fila).toBeVisible();
     const cdp = await page.context().newCDPSession(page);
-    await arrastrarDedo(cdp, page, await centro(fila), async () => {
-      // Al levantar el renglón aparece el tablero debajo del dedo.
-      const d = celda(page, "2026-12-14", "vespertino");
-      await expect(d).toBeVisible();
-      await d.evaluate((el) => el.scrollIntoView({ block: "center" }));
-      return centro(d);
+    // Se sube el dedo fuera de la hoja (se quita sola) y se lleva al vespertino.
+    const hojaCola = (await page.locator("[data-cajon]").boundingBox())!;
+    await arrastrarDedo(cdp, page, await centro(fila), async () => centro(d), {
+      x: hojaCola.x + hojaCola.width / 2,
+      y: hojaCola.y - 24,
     });
     const hoja = page.getByRole("dialog", { name: "Programar" });
     await expect(hoja).toBeVisible();

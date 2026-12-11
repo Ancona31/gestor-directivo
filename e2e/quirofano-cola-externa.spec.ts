@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { abrirPorProgramar, salirDelCajon } from "./apoyo/mi-servicio";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   crearEnlacePersona,
@@ -94,6 +95,7 @@ async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
+  await salirDelCajon(page, desde, a.y);
   await hasta.scrollIntoViewIfNeeded().catch(() => {});
   const b = await centro(hasta);
   await page.mouse.move(b.x, b.y, { steps: 12 });
@@ -115,6 +117,7 @@ test.describe("Cola de consulta externa en «Mi servicio» (1280)", () => {
     await entrarJefe(page, e.j);
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
+    await abrirPorProgramar(page);
     const cola = page.getByRole("group", { name: "Cola" });
     await cola.getByRole("button", { name: /^Externa/ }).click();
     await expect(cola.getByRole("button", { name: /^Externa/ })).toHaveAttribute(

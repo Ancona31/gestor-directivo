@@ -215,6 +215,71 @@ async function sembrarPesados(e: Escenario) {
   return { piso };
 }
 
+/** Datos normales: una o dos cirugías por turno, nombres comunes, sin etiquetas de más. */
+async function sembrarNormales(e: Escenario) {
+  const medico = await dispositivoDe(e.servicioId, e.j.medicos[0]);
+  const jefe = await clienteJefe(e.j);
+  const hace = (n: number) => fecha(psql(`select '${e.hoy}'::date - ${n}`));
+  const nombres = ["Ana Pech", "Luis Chan", "Rosa May", "Pedro Uc", "Elena Ku", "Jorge Can"];
+  let k = 0;
+  for (let d = 0; d < 5; d++) {
+    const dia = fecha(psql(`select '${e.hoy}'::date + ${d}`));
+    for (const [minuto, dur] of d % 2
+      ? [
+          [480, 90],
+          [840, 120],
+        ]
+      : [
+          [480, 90],
+          [630, 90],
+          [900, 60],
+        ]) {
+      const { data, error } = await medico.schema("app").rpc("fn_solicitar_externa", {
+        p_paciente: {
+          nss: nssFicticio(),
+          agregado: "1M1980OR",
+          nombre: `${nombres[k++ % 6]} Prueba`,
+          edad: 40,
+        },
+        p_cirugia: {
+          diagnostico_cie10: "S52.5",
+          diagnostico_texto: "Fractura de radio distal",
+          procedimiento_cie9: "79.32",
+          procedimiento_texto: "RAFI de radio",
+          prioritaria: false,
+          ruta: "ambulatoria",
+        },
+        p_protocolo: {
+          laboratorios: { ok: true, fecha: hace(5) },
+          vpo: { ok: true, fecha: hace(5) },
+          vpa: { ok: true, fecha: hace(5) },
+        },
+        p_incapacidad: { tiene: false },
+        p_material: { requiere: false },
+        p_clave: randomUUID(),
+      });
+      expect(error).toBeNull();
+      const cirugia = uuid(
+        psql(
+          `select cirugia_id from public.solicitudes_externa where id = '${uuid(String(data))}'`,
+        ),
+      );
+      const { data: inicio } = await jefe
+        .schema("app")
+        .rpc("instante_quirofano", { p_fecha: dia, p_minuto: minuto });
+      const { error: e2 } = await jefe.schema("app").rpc("fn_programar", {
+        p_cirugia: cirugia,
+        p_estancia: null as unknown as string,
+        p_sala: e.salaId,
+        p_inicio: String(inicio),
+        p_duracion_min: dur,
+        p_clave: randomUUID(),
+      });
+      expect(e2).toBeNull();
+    }
+  }
+}
+
 async function entrarJefe(page: Page, j: Jefatura) {
   await page.context().clearCookies();
   await page.goto("/entrar");
@@ -585,5 +650,28 @@ test.describe("capturas de QY", () => {
     await ir(t, "dia");
     await foto(t, "6-390-oscuro-telefono");
     await t.context().close();
+  });
+
+  test("Semana con datos normales: los tres turnos y la colegiada sin desplazar", async ({
+    browser,
+  }) => {
+    const e = await sembrar();
+    await sembrarNormales(e);
+    const ctx = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 2,
+      colorScheme: "dark",
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const page = await ctx.newPage();
+    await entrarJefe(page, e.j);
+    await page.goto("/quirofano?vista=semana");
+    await expect(tablero(page)).toBeVisible();
+    // Sin desplazar hacia abajo: caben los tres turnos y el renglón de colegiada.
+    const t = await tablero(page).evaluate((el) => [el.scrollHeight, el.clientHeight]);
+    expect(t[0]).toBeLessThanOrEqual(t[1] + 1);
+    await page.waitForTimeout(500);
+    await guardarCaptura(page, `${RAIZ}/7-1440-oscuro-semana-datos-normales`, { completa: false });
+    await ctx.close();
   });
 });

@@ -146,7 +146,7 @@ export function Muestra() {
         </div>
       </div>
       {/* El tablero llena el alto que queda (QY): la muestra le da su caja. */}
-      <div className="flex h-[calc(100dvh-10.5rem)] min-h-[30rem] flex-col">
+      <div className="flex h-[calc(100dvh-10.5rem)] min-h-[30rem] flex-col max-sm:h-[68dvh] max-sm:min-h-0">
         <TableroServicio
           contexto={CONTEXTO_MUESTRA}
           salas={salas}
