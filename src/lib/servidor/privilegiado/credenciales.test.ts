@@ -15,21 +15,28 @@ function cliente(op: {
   ligar?: Respuesta;
   crear?: Respuesta;
   cambiar?: Respuesta;
-  lanzarEn?: "ligar";
+  lanzarEn?: "ligar" | "consumir";
+  /** Lo que responde instalacion_vigente la SEGUNDA vez (tras un consumo sin respuesta). */
+  vigenteDespues?: Respuesta;
 }) {
   const borrados: string[] = [];
   const llamadas: string[] = [];
   const rpc = vi.fn(async (nombre: string) => {
     llamadas.push(nombre);
-    if (nombre === "instalacion_vigente")
+    if (nombre === "instalacion_vigente") {
+      const segunda = llamadas.filter((l) => l === nombre).length > 1;
+      if (segunda && op.vigenteDespues) return op.vigenteDespues;
       return op.vigente ?? { data: [{ nombre: "Ana", restablecer: false }], error: null };
-    if (nombre === "consumir_instalacion_cuenta")
+    }
+    if (nombre === "consumir_instalacion_cuenta") {
+      if (op.lanzarEn === "consumir") throw new Error("red");
       return (
         op.consumir ?? {
           data: [{ personal_id: "p1", nombre: "Ana", auth_user_id: null }],
           error: null,
         }
       );
+    }
     if (nombre === "ligar_cuenta") {
       if (op.lanzarEn === "ligar") throw new Error("red");
       return op.ligar ?? { data: null, error: null };
@@ -156,5 +163,42 @@ describe("instalarCuenta", () => {
       motivo: "fallo_enlace_intacto",
     });
     expect(llamadas).toEqual(["instalacion_vigente"]);
+  });
+
+  // Tercera auditoría (I): la respuesta del consumo se perdió; se vuelve a preguntar por el enlace.
+  it("el consumo no respondió pero sí se aplicó: el enlace ya se usó y la cuenta se borra", async () => {
+    const { c, borrados, llamadas } = cliente({
+      consumir: { data: null, error: { message: "fetch failed" } },
+      vigenteDespues: { data: [], error: null },
+    });
+    expect(await instalarCuenta("t", correo, "x", c)).toEqual({
+      ok: false,
+      motivo: "fallo_enlace_gastado",
+    });
+    expect(borrados).toEqual(["u-nuevo"]);
+    expect(llamadas.filter((l) => l === "instalacion_vigente")).toHaveLength(2);
+  });
+
+  it("el consumo no respondió y no se aplicó: el enlace sigue sirviendo", async () => {
+    const { c, borrados } = cliente({
+      consumir: { data: null, error: { message: "fetch failed" } },
+    });
+    expect(await instalarCuenta("t", correo, "x", c)).toEqual({
+      ok: false,
+      motivo: "fallo_enlace_intacto",
+    });
+    expect(borrados).toEqual(["u-nuevo"]);
+  });
+
+  it("el consumo lanzó y la segunda consulta tampoco responde: se pide otro enlace", async () => {
+    const { c, borrados } = cliente({
+      lanzarEn: "consumir",
+      vigenteDespues: { data: null, error: { message: "fetch failed" } },
+    });
+    expect(await instalarCuenta("t", correo, "x", c)).toEqual({
+      ok: false,
+      motivo: "fallo_enlace_gastado",
+    });
+    expect(borrados).toEqual(["u-nuevo"]);
   });
 });

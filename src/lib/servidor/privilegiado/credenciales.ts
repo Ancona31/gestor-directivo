@@ -185,6 +185,16 @@ type ClientePrivilegiado = ReturnType<typeof clientePrivilegiado>;
  * cuenta, poner la contraseña), la cuenta recién creada se borra y el motivo lo dice. Nunca lanza.
  * `privilegiado` solo para las pruebas.
  */
+/** true solo si la base confirma que el enlace sigue vigente (si no se puede saber: false). */
+async function enlaceSigueVigente(privilegiado: ClientePrivilegiado, token: string) {
+  try {
+    const { data, error } = await privilegiado.schema("app").rpc("instalacion_vigente", { token });
+    return !error && Boolean(data?.[0]);
+  } catch {
+    return false;
+  }
+}
+
 export async function instalarCuenta(
   token: string,
   correo: string | null,
@@ -218,13 +228,25 @@ export async function instalarCuenta(
       if (errorAlta || !alta.user) return no("fallo_enlace_intacto");
       creado = alta.user.id;
     }
-    const { data, error } = await privilegiado
+    const consumo = await privilegiado
       .schema("app")
-      .rpc("consumir_instalacion_cuenta", { token });
-    const fila = data?.[0];
-    if (error || !fila) {
+      .rpc("consumir_instalacion_cuenta", { token })
+      .then(
+        (r) => r,
+        () => ({ data: null, error: { message: "sin respuesta" } }),
+      );
+    const fila = consumo.data?.[0];
+    if (consumo.error || !fila) {
+      // Tercera auditoría (I): si la respuesta se perdió (red), el consumo pudo haberse aplicado.
+      // Antes de decir «sigue sirviendo», se vuelve a preguntar por el enlace. La cuenta recién
+      // creada se borra en cualquier caso: sin la fila no se puede ligar a nadie.
       await descartar();
-      return no(error ? "fallo_enlace_intacto" : "enlace_no_sirve");
+      if (!consumo.error) return no("enlace_no_sirve");
+      return no(
+        (await enlaceSigueVigente(privilegiado, token))
+          ? "fallo_enlace_intacto"
+          : "fallo_enlace_gastado",
+      );
     }
     gastado = true;
     let usuario: string;
