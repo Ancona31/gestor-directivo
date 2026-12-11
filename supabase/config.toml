@@ -1,10 +1,10 @@
 # Supabase local (CLI 3.4.0). Referencia: https://supabase.com/docs/guides/local-development/cli/config
 # Solo lo necesario: base, API (PostgREST), Auth con sesiones anónimas, Storage y Realtime (u4).
-project_id = "gestor-directivo"
+project_id = "argus-q4c"
 
 [api]
 enabled = true
-port = 54321
+port = 56410
 # "app" se expone porque las funciones del canje (app.crear_enlace, app.canjear_enlace,
 # app.declarar_personal…) viven ahí y se llaman por RPC. Cada función decide quién la ejecuta
 # con grant/revoke explícitos (0004, 0005). "privado" y "auditoria" NO se exponen.
@@ -14,8 +14,8 @@ extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
-port = 54322
-shadow_port = 54320
+port = 56411
+shadow_port = 56412
 major_version = 17
 
 [db.seed]

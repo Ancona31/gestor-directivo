@@ -1,7 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
+import { origenPublico } from "@/lib/servidor/origen";
+import { trasCerrarColegiada } from "./envio-enlace";
 import { rangoDiasValido, type EstadoColegiada, type Junta } from "@/lib/dominio/quirofano/ciclo";
 
 /**
@@ -193,6 +196,8 @@ export async function cerrarColegiadaAccion(
     .schema("app")
     .rpc("fn_cerrar_colegiada", { p_ciclo: cicloId, p_version: version(versionActual) });
   if (error) return fallo(error);
+  // Q4C: el acta ya nació en la base; el enlace público del ciclo y su envío (envio-enlace.ts).
+  await trasCerrarColegiada(cliente, cicloId, origenPublico(await headers()));
   return {
     ok: true,
     autorizadas: Number((data as { autorizadas?: number } | null)?.autorizadas ?? 0),

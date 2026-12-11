@@ -13,7 +13,9 @@ import {
   PlantillaHojasQuirurgicas,
   type MembreteQuirofano,
 } from "@/lib/pdf/plantillas/quirofano/hojas";
+import { PlantillaActaColegiada } from "@/lib/pdf/plantillas/quirofano/acta";
 import { renderizarPDF } from "@/lib/pdf/renderizar";
+import { leerActa } from "@/lib/datos/quirofano/colegiada-directorio";
 import { contarHojasPDF, LEYENDA_IMPRESO } from "../censo-impreso";
 import { leerIdentidad, logosParaImprimir } from "../identidad";
 
@@ -139,7 +141,12 @@ export async function generarHojasQuirurgicas(
 // ── El pedido de la ruta `api/quirofano/pdf` (listas cerradas) ──
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-export const TIPOS_IMPRESO_QUIROFANO = ["hoja_dia", "hoja_quirurgica", "paquete_urgencia"] as const;
+export const TIPOS_IMPRESO_QUIROFANO = [
+  "hoja_dia",
+  "hoja_quirurgica",
+  "paquete_urgencia",
+  "acta",
+] as const;
 export type TipoImpresoQuirofano = (typeof TIPOS_IMPRESO_QUIROFANO)[number];
 
 /**
@@ -154,12 +161,18 @@ export type PedidoImpresoQuirofano =
       programaciones: string[] | null;
       clave: string | null;
     }
-  | { tipo: "paquete_urgencia"; cirugia: string };
+  | { tipo: "paquete_urgencia"; cirugia: string }
+  /** Q4C: el acta o un anexo de la colegiada, tal como se guardó (su id). */
+  | { tipo: "acta"; acta: string };
 
 export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofano | null {
   if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) return null;
   const c = cuerpo as Record<string, unknown>;
   if (!(TIPOS_IMPRESO_QUIROFANO as readonly unknown[]).includes(c.tipo)) return null;
+  if (c.tipo === "acta") {
+    if (typeof c.acta !== "string" || !UUID.test(c.acta)) return null;
+    return { tipo: "acta", acta: c.acta };
+  }
   if (c.tipo === "paquete_urgencia") {
     if (typeof c.cirugia !== "string" || !UUID.test(c.cirugia)) return null;
     return { tipo: "paquete_urgencia", cirugia: c.cirugia };
@@ -184,4 +197,40 @@ export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofa
     programaciones,
     clave,
   };
+}
+
+/**
+ * Acta de la colegiada o su anexo (Q4C, 0992): el contenido CONGELADO que guardó la base al cerrar
+ * (o al generar el anexo), impreso con la estética del censo. Quien ve la colegiada lo imprime (lo
+ * decide la base, app.acta_colegiada, que anota la lectura como «exportar»). La identidad de la
+ * unidad sale de Jefatura › Identidad si la sesión la ve; si no (moderador sin jefatura), el
+ * nombre de la unidad del acta.
+ */
+export async function generarActaColegiada(
+  cliente: ClienteSupabase,
+  actaId: string,
+): Promise<ImpresoQuirofano> {
+  const acta = await leerActa(cliente, actaId, "exportar");
+  if ("error" in acta)
+    throw acta.error === "sin_permiso"
+      ? new ErrorImpresoQuirofano(403, "Tu sesión no ve la colegiada de este hospital.")
+      : new ErrorImpresoQuirofano(404, "Esa acta ya no está.");
+  const identidad = await leerIdentidad(cliente).catch(() => null);
+  const logos = identidad
+    ? await logosParaImprimir(cliente, identidad, false).catch(() => ({ logo: null, logoSecundario: null }))
+    : { logo: null, logoSecundario: null };
+  const m: MembreteQuirofano = {
+    ...MEMBRETE_QUIROFANO_FABRICA,
+    instituciones: identidad?.instituciones ?? [],
+    unidad: acta.encabezado.unidad || (identidad ? unidadImpresa(identidad) : MEMBRETE_QUIROFANO_FABRICA.unidad),
+    servicio: "Quirófano · Colegiada",
+    logo: logos.logo,
+    logoSecundario: logos.logoSecundario,
+    color: COLOR_CABECERA_CENSO,
+    leyenda: LEYENDA_IMPRESO,
+    zona: acta.encabezado.zona,
+  };
+  const pdf = await renderizarPDF(createElement(PlantillaActaColegiada, { acta, membrete: m }));
+  const archivo = `${acta.tipo === "anexo" ? "anexo-acta" : "acta-colegiada"}-${acta.numero.replace(/[^0-9A-Za-z-]+/g, "-")}.pdf`;
+  return { pdf, archivo, hojas: contarHojasPDF(pdf) };
 }

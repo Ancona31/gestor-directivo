@@ -12,14 +12,16 @@
 -- 2. app.colegiada_servicio_de_persona (stub de 0970) y app.personas_de_servicio_hospital (0861):
 --    misma firma, ya leyendo el directorio. Con eso el médico de la colegiada carga lo de SU
 --    servicio del hospital (app.estado_colegiada → permisos).
--- 3. Buscadores CIE abiertos a la gente de la colegiada (sesión de ámbito 'colegiada') y al
---    moderador sin jefatura: una política MÁS en cat_diagnosticos y cat_cie9 (las de Piso no se
---    tocan) y app.buscar_cie9 admite al moderador.
+-- 3. Buscadores CIE abiertos a la gente de la colegiada y al moderador sin jefatura: los
+--    buscadores son funciones (security definer) y ya no miran si la sesión tiene servicio de Piso.
+--    app.buscar_diagnosticos (0885) ya respondía a toda sesión; app.buscar_cie9 (0880) admitía la
+--    colegiada y ahora también al moderador sin jefatura. Las tablas de los catálogos siguen sin
+--    lectura directa para la colegiada (blindaje de Acceso, prueba 810).
 --
 -- Varias unidades: unidad_id y servicio_id (el anfitrión) obligatorios con llave compuesta a
 -- servicios; servicio del hospital y persona con llave compuesta a sus padres; RLS activa y
--- forzada SIN política de lectura (todo por funciones: la colegiada no tiene app.servicio_id());
--- nadie escribe directo; nada se borra (baja_en).
+-- forzada; lectura directa solo del moderador de la unidad (como cirugias_otros_servicios, 0900);
+-- los demás, por funciones; nadie escribe directo; nada se borra (baja_en).
 
 -- ── 1. La tabla ────────────────────────────────────────────────────────────────────────────────
 create table public.colegiada_personas (
@@ -78,6 +80,9 @@ create trigger tocar before update on public.colegiada_personas
 alter table public.colegiada_personas enable row level security;
 alter table public.colegiada_personas force row level security;
 revoke all on public.colegiada_personas from public, anon, authenticated, service_role;
+grant select on public.colegiada_personas to authenticated;
+create policy colegiada_personas_leer on public.colegiada_personas for select to authenticated
+  using (unidad_id = (select app.unidad_quirofano()) and coalesce((select app.es_moderador()), false));
 -- Correo y Telegram no van en claro a la bitácora.
 call auditoria.activar('public.colegiada_personas', '{correo,telegram_usuario}');
 
@@ -104,20 +109,6 @@ $$;
 revoke all on function app.personas_de_servicio_hospital(uuid, uuid) from public, anon, authenticated, service_role;
 
 -- ── 3. Buscadores CIE para la colegiada y el moderador ─────────────────────────────────────────
--- ¿La sesión es de la colegiada (ámbito 'colegiada') o de un moderador? Para los catálogos
--- globales (sin pacientes). Interna con grant: la usan las políticas.
-create or replace function app.lee_catalogos_colegiada() returns boolean
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(app.ambito() = 'colegiada', false) or coalesce(app.es_moderador(), false)
-$$;
-revoke all on function app.lee_catalogos_colegiada() from public, anon, authenticated, service_role;
-grant execute on function app.lee_catalogos_colegiada() to authenticated;
-
-create policy diagnosticos_leer_colegiada on public.cat_diagnosticos for select to authenticated
-  using ((select app.lee_catalogos_colegiada()));
-create policy cie9_leer_colegiada on public.cat_cie9 for select to authenticated
-  using ((select app.lee_catalogos_colegiada()));
-
 -- Parte de 0880: igual, y también el moderador sin jefatura (ámbito nulo) busca en el catálogo
 -- global (sin servicio de la sesión no hay «del servicio»).
 create or replace function app.buscar_cie9(texto text, limite integer default 8)

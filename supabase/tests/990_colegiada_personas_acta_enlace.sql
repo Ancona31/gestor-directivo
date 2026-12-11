@@ -120,13 +120,23 @@ declare
 begin
   foreach t in array array['public.colegiada_personas', 'public.colegiada_actas', 'privado.colegiada_enlaces'] loop
     assert (select relrowsecurity and relforcerowsecurity from pg_class where oid = t::regclass), t;
-    assert not exists (select from pg_policy where polrelid = t::regclass), t || ': sin lectura directa';
-    foreach f in array array['SELECT', 'INSERT', 'UPDATE', 'DELETE'] loop
+    foreach f in array array['INSERT', 'UPDATE', 'DELETE'] loop
       assert not has_table_privilege('authenticated', t, f), t || ' ' || f;
       assert not has_table_privilege('anon', t, f), t || ' ' || f;
       assert not has_table_privilege('service_role', t, f), t || ' ' || f;
     end loop;
+    assert not has_table_privilege('anon', t, 'SELECT'), t;
+    assert not has_table_privilege('service_role', t, 'SELECT'), t;
   end loop;
+  -- Lectura directa: solo el moderador de la unidad (los demás, por funciones). El enlace, nadie.
+  foreach t in array array['public.colegiada_personas', 'public.colegiada_actas'] loop
+    assert has_table_privilege('authenticated', t, 'SELECT'), t;
+    assert (select bool_and(polcmd = 'r' and pg_get_expr(polqual, polrelid) like '%unidad_quirofano()%'
+                            and pg_get_expr(polqual, polrelid) like '%es_moderador()%')
+              from pg_policy where polrelid = t::regclass), t;
+  end loop;
+  assert not has_table_privilege('authenticated', 'privado.colegiada_enlaces', 'SELECT');
+  assert not exists (select from pg_policy where polrelid = 'privado.colegiada_enlaces'::regclass);
   assert exists (select from pg_trigger where tgname = 'auditar' and tgrelid = 'public.colegiada_personas'::regclass);
   assert exists (select from pg_trigger where tgname = 'auditar' and tgrelid = 'public.colegiada_actas'::regclass);
   foreach f in array array['app.directorio_colegiada()', 'app.fn_agregar_personas_colegiada(jsonb)',
@@ -309,19 +319,19 @@ begin
     assert pg_temp.error_de(c) = '42501', c;
   end loop;
 
-  -- Buscadores CIE: la colegiada y el moderador sin jefatura leen los catálogos; el proveedor no.
+  -- Buscadores CIE: la colegiada y el moderador sin jefatura buscan (CIE-10 y CIE-9 completos); las
+  -- tablas siguen sin lectura directa para la colegiada (blindaje de Acceso). El proveedor no.
   perform pg_temp.como(pg_temp.u('dd'));
-  assert (select count(*) from public.cat_cie9 where codigo like '81.5%') > 0, 'CIE-9 para la colegiada';
-  assert (select count(*) from public.cat_diagnosticos where cie10 like 'S72%') > 0, 'CIE-10 para la colegiada';
-  assert (select count(*) from app.buscar_cie9('artroplastia rodilla', 5)) > 0;
+  assert (select count(*) from app.buscar_cie9('artroplastia rodilla', 5)) > 0, 'CIE-9 para la colegiada';
+  assert (select count(*) from app.buscar_diagnosticos('fractura femur', 5)) > 0, 'CIE-10 para la colegiada';
+  assert (select count(*) from public.cat_cie9) = 0 and (select count(*) from public.cat_diagnosticos) = 0;
   perform pg_temp.cuenta(pg_temp.u('f7'));
-  assert (select count(*) from public.cat_cie9 where codigo like '81.5%') > 0, 'CIE-9 para el moderador';
-  assert (select count(*) from app.buscar_cie9('artroplastia rodilla', 5)) > 0, 'buscador para el moderador';
+  assert (select count(*) from app.buscar_cie9('artroplastia rodilla', 5)) > 0, 'CIE-9 para el moderador';
+  assert (select count(*) from app.buscar_diagnosticos('fractura femur', 5)) > 0, 'CIE-10 para el moderador';
   perform pg_temp.como(pg_temp.u('db'));
-  assert (select count(*) from public.cat_cie9) = 0 and (select count(*) from public.cat_diagnosticos) = 0, 'proveedor';
-  assert (select count(*) from app.buscar_cie9('artroplastia rodilla', 5)) = 0;
+  assert (select count(*) from app.buscar_cie9('artroplastia rodilla', 5)) = 0, 'proveedor';
   perform pg_temp.como(null);
-  assert (select count(*) from public.cat_cie9) = 0, 'sin sesión';
+  assert (select count(*) from app.buscar_cie9('artroplastia rodilla', 5)) = 0, 'sin sesión';
 
   -- Guardar (moderador nombrado sin jefatura).
   perform pg_temp.cuenta(pg_temp.u('f7'));
@@ -375,11 +385,17 @@ begin
   assert exists (select from auditoria.cambios a where a.tabla like '%colegiada_personas');
   assert not exists (select from auditoria.cambios a where a.tabla like '%colegiada_personas'
                       and a::text like '%ejemplo.mx%');
-  -- Nadie escribe directo.
+  -- Nadie escribe directo; lee directo solo el moderador, lo de su unidad.
   set local role authenticated;
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.error_de(format('update public.colegiada_personas set cargo = %L', 'x')) = '42501';
-  assert pg_temp.error_de('select count(*) from public.colegiada_personas') = '42501';
+  assert (select count(*) from public.colegiada_personas) = 3;
+  perform pg_temp.cuenta(pg_temp.u('f3'));
+  assert (select count(*) from public.colegiada_personas) = 0, 'jefa de otro servicio';
+  perform pg_temp.como(pg_temp.u('dd'));
+  assert (select count(*) from public.colegiada_personas) = 0, 'la colegiada';
+  perform pg_temp.cuenta(pg_temp.u('f2'));
+  assert (select count(*) from public.colegiada_personas) = 0, 'la vecina';
   reset role;
 end $$;
 
@@ -526,6 +542,13 @@ begin
     a := app.acta_colegiada(pg_temp.id('aa'), 'ver');
     assert a ->> 'numero' = e -> 'actas' -> 0 ->> 'numero', r.quien;
   end loop;
+  -- Lectura directa del acta: el moderador de A; nadie más.
+  perform pg_temp.cuenta(pg_temp.u('f1'));
+  assert (select count(*) from public.colegiada_actas) = 1;
+  perform pg_temp.cuenta(pg_temp.u('f3'));
+  assert (select count(*) from public.colegiada_actas) = 0;
+  perform pg_temp.cuenta(pg_temp.u('f2'));
+  assert (select count(*) from public.colegiada_actas) = 0;
   -- Quién no: médico de base, proveedor, sin sesión.
   for r in select * from (values ('como', 'd5'), ('como', 'db'), ('como', null)) x (via, quien) loop
     perform pg_temp.sesion(r.via, r.quien);

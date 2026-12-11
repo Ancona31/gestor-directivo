@@ -2,8 +2,10 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { origenPublico } from "@/lib/servidor/origen";
+import { clienteServidor } from "@/lib/datos/servidor";
 import {
   ErrorImpresoQuirofano,
+  generarActaColegiada,
   generarHojaDelDia,
   generarHojasQuirurgicas,
   normalizarPedidoQuirofano,
@@ -16,7 +18,8 @@ import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/p
  * programaciones?: uuid[] (solo hoja_quirurgica: «reimprimir su hoja»), clave?: uuid }` o
  * `{ tipo: "paquete_urgencia", cirugia: uuid }` (Q3C, plegado aquí en I4). Todo se normaliza contra
  * listas cerradas; el servicio y la unidad salen de la sesión (la base), nunca del cuerpo. Nada se
- * guarda en caché (`no-store`). Acta, anexo, vale y concentrado llegan con sus paquetes.
+ * guarda en caché (`no-store`). `{ tipo: "acta", acta: uuid }` (Q4C): el acta o un anexo de la
+ * colegiada. Vale y concentrado llegan con sus paquetes.
  *
  * FRONTERA: hojas en papel que se entregan en mano. Nada se envía a ningún sistema.
  */
@@ -47,12 +50,23 @@ export async function GET(peticion: Request) {
     programaciones: programaciones ? programaciones.split(",") : null,
     clave: q.get("clave"),
     cirugia: q.get("cirugia"),
+    acta: q.get("acta"),
   });
 }
 
 async function imprimir(cuerpo: unknown): Promise<Response> {
   const pedido = normalizarPedidoQuirofano(cuerpo);
   if (!pedido) return fallo(400, "No se entendió qué imprimir.");
+  // Q4C: el acta de la colegiada la imprimen también el moderador sin jefatura y la gente de la
+  // colegiada (sin captura de Piso): la base decide con la sesión (app.acta_colegiada).
+  if (pedido.tipo === "acta") {
+    try {
+      return pdfDe(await generarActaColegiada(await clienteServidor(), pedido.acta));
+    } catch (e) {
+      if (e instanceof ErrorImpresoQuirofano) return fallo(e.estado, e.message);
+      return fallo(500, "No se pudo generar el acta. Vuelve a intentarlo.");
+    }
+  }
   const quien = await capturaVigente();
   if (!quien) return fallo(401, "Tu sesión terminó. Vuelve a entrar con tu enlace.");
   if (
@@ -78,21 +92,25 @@ async function imprimir(cuerpo: unknown): Promise<Response> {
               pedido.clave,
               origenPublico(await headers()),
             );
-    return new Response(new Uint8Array(r.pdf), {
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${r.archivo}"`,
-        "Cache-Control": "private, no-store, max-age=0",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "no-referrer",
-        "X-Quirofano-Hojas": String(r.hojas),
-      },
-    });
+    return pdfDe(r);
   } catch (e) {
     if (e instanceof ErrorImpresoQuirofano || e instanceof ErrorPaquete)
       return fallo(e.estado, e.message);
     return fallo(500, "No se pudo generar la hoja. Vuelve a intentarlo.");
   }
+}
+
+function pdfDe(r: { pdf: Buffer; archivo: string; hojas: number }): Response {
+  return new Response(new Uint8Array(r.pdf), {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="${r.archivo}"`,
+      "Cache-Control": "private, no-store, max-age=0",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "X-Quirofano-Hojas": String(r.hojas),
+    },
+  });
 }
 
 function fallo(estado: number, mensaje: string): Response {

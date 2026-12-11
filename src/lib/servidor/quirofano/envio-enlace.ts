@@ -1,0 +1,51 @@
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { enlaceDelModerador } from "@/lib/servidor/privilegiado/enlace-colegiada";
+
+/**
+ * Al cerrar la colegiada (Q4C; especificación §6.7: «al cerrar la colegiada el enlace se comparte
+ * solo, por correo o Telegram, a las personas del directorio»): se asegura el enlace público de
+ * ese ciclo y, si «Enviar solo al cerrar» está encendido, se ENCARGA su envío.
+ *
+ * PUNTO DE ENGANCHE para la sesión «Telegram» (encargo, no construido aquí): esta app no habla con
+ * Telegram ni con el correo. El envío real lo hace el worker de mensajes (outbox
+ * `public.mensajes_salientes`, 0010) cuando la sesión de Telegram agregue:
+ *   1. la plantilla `enlace_colegiada` (canales telegram y correo; variables `fecha` = lunes de la
+ *      semana que cubre y `enlace` = la dirección https de la programación);
+ *   2. el canal correo para personal con `correo_destino` = `colegiada_personas.correo`;
+ *   3. que `encargarEnvioEnlace` encole un mensaje por destinatario y canal leyendo
+ *      `app.colegiada_destinatarios_enlace(p_unidad)` (0991: personal_id, nombre, canales, correo,
+ *      telegram) con la clave de idempotencia `enlace_colegiada:<ciclo>:<persona>:<canal>`.
+ *      Telegram llega por el vínculo de la persona (`public.telegram_vinculos`), no por su @usuario.
+ * Frontera: solo se manda el enlace a personas del directorio; nada se envía a PHEDS ni a ningún
+ * sistema del IMSS.
+ */
+export async function encargarEnvioEnlace(_encargo: {
+  cicloId: string;
+  url: string;
+  destinatarios: number;
+}): Promise<"pendiente_sesion_telegram"> {
+  return "pendiente_sesion_telegram";
+}
+
+/**
+ * Tras «Cerrar colegiada» (lo llama la acción del cierre): el enlace del ciclo queda creado (para
+ * copiarlo) y, con el envío automático encendido, se encarga su envío. Nunca tumba el cierre: si
+ * algo falla, el moderador lo hace a mano en Configuración › Colegiada.
+ */
+export async function trasCerrarColegiada(
+  cliente: ClienteSupabase,
+  cicloId: string,
+  origen: string,
+): Promise<void> {
+  try {
+    const r = await enlaceDelModerador(cliente, cicloId, "crear", origen);
+    if (!r.ok || !r.enlace.url || !r.enlace.envioAutomatico) return;
+    await encargarEnvioEnlace({
+      cicloId,
+      url: r.enlace.url,
+      destinatarios: r.enlace.destinatarios,
+    });
+  } catch {
+    // El cierre ya quedó; el enlace se puede crear después.
+  }
+}

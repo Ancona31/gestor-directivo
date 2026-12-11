@@ -82,7 +82,7 @@ export function paletaQuirofano(color: string) {
     tinta: "#111111",
   } as const;
 }
-type Paleta = ReturnType<typeof paletaQuirofano>;
+export type Paleta = ReturnType<typeof paletaQuirofano>;
 
 /** Carta (pt). */
 export const CARTA = { corto: 612, largo: 792 } as const;
@@ -107,7 +107,7 @@ function Logo({ src, lado }: { src: string | null; lado: number }) {
 }
 
 /** Cabecera: logo, identidad (institución, unidad, servicio · documento, sello) y campos. */
-function Cabecera({
+export function Cabecera({
   m,
   p,
   documento,
@@ -240,7 +240,7 @@ function Cabecera({
 }
 
 /** Pie: descripción, leyenda, señas (opcional) y «Argus · Hoja i de n». */
-function Pie({
+export function Pie({
   m,
   p,
   texto,

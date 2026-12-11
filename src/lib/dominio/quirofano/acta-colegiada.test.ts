@@ -1,0 +1,161 @@
+import { describe, expect, it } from "vitest";
+import {
+  actaDeLaBase,
+  apellidos,
+  datosParaCopiar,
+  estadoCaptura,
+  huellaCaptura,
+  programacionPublicaDeLaBase,
+  tableroPorDia,
+  textoCambio,
+  textoCopiarTodo,
+  textoSemana,
+  TOKEN_ENLACE,
+} from "./acta-colegiada";
+
+const CIRUGIA = {
+  id: "p1",
+  sala_id: "s1",
+  fecha: "2026-12-15",
+  turno: "matutino",
+  hora_inicio: "09:00",
+  hora_fin: "10:30",
+  duracion_min: 90,
+  estado: "programada",
+  cancelada: false,
+  servicio: { abreviatura: "URO", nombre: "Urología", color: 3 },
+  paciente: "Paciente Prueba Once",
+  nss: "12345678903",
+  agregado: "1M1990OR",
+  edad: 60,
+  diagnostico: "Hiperplasia de la próstata",
+  diagnostico_cie10: "N40",
+  procedimiento: "Resección transuretral",
+  procedimiento_cie9: "60.29",
+  cirujano: "Dr. Cirujano Once",
+  sangre: { paquetes: 2, tipo: "O-" },
+  hospitalizado: { cama: "12" },
+};
+
+describe("acta", () => {
+  it("lee el contenido congelado y arma el tablero por día, sala y turno", () => {
+    const a = actaDeLaBase({
+      id: "a1",
+      tipo: "acta",
+      numero: "51/2026",
+      generada_en: "2026-12-10T19:42:00Z",
+      contenido: {
+        unidad: "Hospital de prueba",
+        zona: "America/Mexico_City",
+        desde: "2026-12-14",
+        hasta: "2026-12-20",
+        junta_en: "2026-12-10T18:00:00Z",
+        moderador: { nombre: "Jefe", cargo: "Jefe de Ortopedia" },
+        tablero: {
+          desde: "2026-12-14",
+          hasta: "2026-12-20",
+          salas: [{ id: "s1", nombre: "Sala 1" }],
+          turnos: [{ turno: "matutino", inicio: "08:00", fin: "14:00" }],
+          cirugias: [CIRUGIA, { ...CIRUGIA, id: "p2", hora_inicio: "08:00", turno: null }],
+        },
+        junta: { asistentes: [{ nombre: "Ana", cargo: "Jefa" }], compromisos: [] },
+      },
+    });
+    expect(a.tipo).toBe("acta");
+    expect(a.encabezado.moderador.cargo).toBe("Jefe de Ortopedia");
+    expect(a.tablero!.cirugias[0]).toMatchObject({ cama: "12", sangre: { paquetes: 2, tipo: "O-" } });
+    const dias = tableroPorDia(a.tablero!);
+    expect(dias).toHaveLength(7);
+    expect(dias[1].titulo).toBe("Martes 15 de diciembre");
+    expect(dias[1].salas[0].turnos.map((t) => t.turno)).toEqual(["matutino", null]);
+    expect(dias[0].salas).toEqual([]);
+    expect(a.junta!.asistentes[0]).toEqual({ nombre: "Ana", cargo: "Jefa", servicio: null });
+  });
+  it("pone la semana y los cambios en llano", () => {
+    expect(textoSemana("2026-12-14", "2026-12-20")).toBe(
+      "semana del lunes 14 al domingo 20 de diciembre de 2026",
+    );
+    expect(textoSemana("2026-12-28", "2027-01-03")).toBe(
+      "semana del lunes 28 de diciembre al domingo 3 de enero de 2027",
+    );
+    const k = {
+      programacionId: "p",
+      tipo: "movida",
+      en: "2026-12-15T16:30:00Z",
+      motivo: "Acuerdo",
+      por: null,
+      paciente: "P",
+      servicio: "URO",
+      antes: { sala: "Sala 1", fecha: "2026-12-15", horaInicio: "09:00", horaFin: "10:00" },
+      despues: { sala: "Sala 2", fecha: "2026-12-16", horaInicio: "10:00", horaFin: "11:00" },
+    };
+    expect(textoCambio(k, "America/Mexico_City")).toBe(
+      "Cambió el martes 15 a las 10:30: pasó del martes 15 al miércoles 16, de Sala 1 a Sala 2 y de las 09:00 a las 10:00",
+    );
+    expect(textoCambio({ ...k, tipo: "cancelada", despues: null }, "America/Mexico_City")).toBe(
+      "Cambió el martes 15 a las 10:30: se canceló",
+    );
+    expect(apellidos("Paciente Prueba Once")).toBe("Prueba Once");
+  });
+});
+
+describe("programación pública", () => {
+  it("nunca deja pasar la cama y reconoce los estados sin datos", () => {
+    const p = programacionPublicaDeLaBase({
+      estado: "publicada",
+      unidad: "H",
+      desde: "2026-12-14",
+      hasta: "2026-12-20",
+      salas: [{ id: "s1", nombre: "Sala 1" }],
+      turnos: [],
+      cirugias: [CIRUGIA],
+      cambios: [],
+    });
+    expect(p.estado).toBe("publicada");
+    if (p.estado === "publicada") expect(p.cirugias[0].cama).toBeNull();
+    expect(programacionPublicaDeLaBase({ estado: "sin_autorizar", cirugias: [CIRUGIA] })).toEqual({
+      estado: "sin_autorizar",
+    });
+    expect(programacionPublicaDeLaBase({ estado: "otra" })).toEqual({ estado: "no_disponible" });
+    expect(programacionPublicaDeLaBase(null)).toEqual({ estado: "no_disponible" });
+  });
+  it("da cada dato para copiar y la palomita se invalida si cambia", () => {
+    const p = programacionPublicaDeLaBase({
+      estado: "publicada",
+      desde: "2026-12-14",
+      hasta: "2026-12-20",
+      cirugias: [CIRUGIA],
+    });
+    if (p.estado !== "publicada") throw new Error("no");
+    const c = p.cirugias[0];
+    const datos = datosParaCopiar(c, "Sala 1");
+    expect(datos.map((d) => d.etiqueta)).toEqual([
+      "Nombre completo",
+      "NSS",
+      "Agregado",
+      "Edad",
+      "Diagnóstico",
+      "Código CIE-10",
+      "Operación",
+      "Código CIE-9",
+      "Cirujano",
+      "Sala",
+      "Fecha",
+      "Hora",
+      "Duración",
+      "Sangre",
+    ]);
+    expect(datos.find((d) => d.etiqueta === "Fecha")).toMatchObject({ valor: "15/12/2026", detalle: "Martes" });
+    expect(datos.find((d) => d.etiqueta === "Sangre")!.valor).toBe("2 paquetes O−");
+    expect(textoCopiarTodo(datos.slice(0, 2))).toBe("Nombre completo: Paciente Prueba Once\nNSS: 12345678903");
+    const marcas = { p1: huellaCaptura(c) };
+    expect(estadoCaptura(c, marcas)).toBe("ok");
+    expect(estadoCaptura({ ...c, horaInicio: "10:00" }, marcas)).toBe("revisar");
+    expect(estadoCaptura(c, {})).toBe("");
+  });
+  it("el token tiene forma fija", () => {
+    expect(TOKEN_ENLACE.test("a".repeat(43))).toBe(true);
+    expect(TOKEN_ENLACE.test("a".repeat(42))).toBe(false);
+    expect(TOKEN_ENLACE.test(`${"a".repeat(42)}/`)).toBe(false);
+  });
+});

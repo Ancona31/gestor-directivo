@@ -28,7 +28,8 @@
 --      app.foto_acta(p_acta uuid) → jsonb {bucket, ruta, mime}                   quien ve la colegiada
 --
 -- Varias unidades: unidad y anfitrión obligatorios, ciclo con llave compuesta (id, unidad_id);
--- RLS activa y forzada sin lectura directa; nada se borra; números únicos por unidad.
+-- RLS activa y forzada (lectura directa solo del moderador de su unidad); nada se borra; números
+-- únicos por unidad.
 
 -- ── 1. La tabla ────────────────────────────────────────────────────────────────────────────────
 create table public.colegiada_actas (
@@ -91,6 +92,10 @@ create trigger tocar before update on public.colegiada_actas
 alter table public.colegiada_actas enable row level security;
 alter table public.colegiada_actas force row level security;
 revoke all on public.colegiada_actas from public, anon, authenticated, service_role;
+grant select on public.colegiada_actas to authenticated;
+-- Lectura directa solo del moderador de la unidad; los demás, por app.actas_colegiada.
+create policy colegiada_actas_leer on public.colegiada_actas for select to authenticated
+  using (unidad_id = (select app.unidad_quirofano()) and coalesce((select app.es_moderador()), false));
 -- El contenido trae pacientes: a la bitácora va solo que se generó.
 call auditoria.activar('public.colegiada_actas', '{contenido}');
 
