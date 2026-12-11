@@ -221,3 +221,79 @@ Contrato (Quirófano):
   `{tipo:"pieza", clave, nombre_corto, tipo_clave, principal, complemento, nota, excluida}` o juego
   `{tipo:"juego", juego_id, nombre, claves:[{clave, nombre_corto}], principal, complemento, nota}`.
 - `app.regiones_sistemas_material()`, `app.juegos_material()`.
+
+## 7. Etapa 2: hecha (11-dic) — proveedores y contratos a mano
+
+Migraciones 1025 (tablas) y 1026 (funciones); prueba `supabase/tests/1025_material_contratos.sql`
+(dos unidades); pantalla `/jefatura/material/proveedores`, la entrada del inicio con su conteo y lo
+que faltaba en Sistemas («De un grupo del contrato» y «Este año lo trae…»). No siembra nada por
+servicio. Lógica pura en `src/lib/material/contratos.ts`.
+
+**Modelo.** `empresas_proveedoras` · `contratos_material` (número único por servicio, año, vigencia
+desde–hasta incluidas, partida opcional, montos mínimo y máximo opcionales) ·
+`contrato_extensiones` (desde, dinero autorizado sin IVA, nota; anular = `activo` false) ·
+`contrato_grupos` (grupo **de un contrato**, nombre único dentro del contrato) · `contrato_claves`
+(clave del catálogo nacional en un contrato y uno de sus grupos; `precio_unitario` sin IVA, nulo =
+sin precio; `cantidad_maxima`, `marca`, `fabricante`, `registro_sanitario` para la etapa 4). Todas
+con unidad y servicio, RLS forzado **solo para la jefatura** (hay precios), auditadas, sin delete.
+
+**Exclusividad.** Restricción de exclusión (gist) en la base: dos claves activas iguales, o dos
+grupos activos con el mismo nombre comparable, no se traslapan en el periodo dentro del servicio
+(aunque sean de la misma empresa: el precio de una clave en una fecha es uno solo). Cada fila
+guarda su periodo nominal `[vigente_desde, vigente_hasta)` y su `pasa_en` (desde cuándo lo trae
+otro); los escribe `app.recalcular_vigencias_contrato`. Las funciones revisan antes y responden
+22023 con hint `exclusividad` y mensaje llano. «Pasarlo a este proveedor» corta al otro desde el
+inicio del contrato nuevo (si el otro empieza el mismo día o después, queda fuera).
+
+**Extensión.** Se revisa con el periodo nominal; la extensión no ocupa. Un contrato vencido cuya
+empresa no ha empezado otro sigue «en extensión» y conserva cada clave mientras nadie más la tome
+después (`app.contratos_de_claves_en`). Anotar extensiones no cambia la vigencia.
+
+**Diferencias con el plan y la maqueta.**
+
+- Los grupos son del contrato (como dice la especificación §10), no un catálogo del servicio. «Agregar
+  grupos a mano» ofrece los grupos que ya existen en algún contrato (uno por nombre, el del más
+  reciente) y **«Crear un grupo»** (nombre y claves del catálogo): sin Excel (etapa 4) no hay otra
+  forma de que nazca el primero. En el grupo, **«Agregar clave»** (llega sin precio).
+- En «Agregar grupos a mano» de un contrato que ya existe, los grupos que ya tiene se ven
+  prendidos y fijos; quitar uno es «Quitar grupo» en su pantalla.
+- Editar datos del contrato (lápiz) y los montos van en una hoja; «Quitar» una extensión anotada por
+  error. Sin desactivar proveedor ni contrato desde la pantalla (las columnas `activo` quedan).
+- «Subir su Excel» se ve, deshabilitado («Próximamente», etapa 4). El aviso «N pedidos abiertos
+  cambian» de la maqueta no se muestra (pedidos: etapa 5).
+- Personas con acceso: lectura de `proveedores_miembros` cuya `referencia_externa` = id de
+  `empresas_proveedoras`, **sin llave** y sin tocar esa tabla (coordinar con Acceso/Quirófano que
+  esa referencia sea la empresa). Solo nombre y «De baja», sin «último acceso».
+- «Este año lo trae…»: lectura solo de jefatura (`app.claves_contratadas_material`,
+  `app.reparto_sistemas_material`); la que resuelve proveedor para el pedido es de la etapa 5.
+
+**Contrato** (todo `security definer`, solo jefe o suplente vigente; 42501 si no o si el id es de
+otro servicio; 40001 hint `conflicto_version`):
+
+- `app.empresas_proveedoras()` → `id, nombre, contacto, telefono, correo, activo, version,
+  contratos, contrato_id, numero, anio, estado, extension_desde, grupos, claves`.
+- `app.empresa_proveedora(p_id)` → `id, nombre, contacto, telefono, correo, activo, version,
+  contratos jsonb, personas jsonb`.
+- `app.grupo_contrato_material(p_id)` → `id, nombre, pasa_en, version, contrato_id,
+  contrato_numero, contrato_anio, contrato_version, empresa_id, empresa, otros_grupos, claves`.
+- `app.grupos_material_disponibles(p_desde, p_hasta, p_contrato)` → `nombre, claves, de_empresa,
+  en_contrato, duenos`.
+- `app.claves_contratadas_material(p_fecha date default null)` → `clave, contrato_clave_id,
+  contrato_id, numero, anio, empresa_id, empresa, en_extension, precio_unitario` (quién trae cada
+  clave en esa fecha; base para la etapa 5 y para Administrativo).
+- `app.reparto_sistemas_material(p_fecha)` → `sistema_id, empresas jsonb, sin_contrato`.
+- Escrituras: `fn_agregar_contrato_material(p_empresa, p_proveedor jsonb, p_contrato jsonb,
+  p_grupos jsonb) → (empresa_id, contrato_id)`, `fn_guardar_empresa_proveedora(p_id, p_nombre,
+  p_contacto, p_telefono, p_correo, p_version) → integer`, `fn_guardar_contrato_material(p_id,
+  p_numero, p_anio, p_desde, p_hasta, p_partida, p_monto_minimo, p_monto_maximo, p_version) →
+  integer`, `fn_agregar_grupos_contrato(p_contrato, p_grupos, p_version) → integer`,
+  `fn_quitar_grupo_contrato(p_grupo, p_version)`, `fn_mover_clave_contrato(p_fila, p_grupo,
+  p_version)`, `fn_poner_precio_contrato(p_fila, p_precio, p_version)`,
+  `fn_anotar_extension_contrato(p_contrato, p_desde, p_monto, p_nota) → uuid`,
+  `fn_anular_extension_contrato(p_id, p_version)`.
+- Internas (sin conceder): `app.contratos_de_claves_en(p_servicio, p_fecha)`,
+  `app.estado_contrato_material(contrato, fecha)`, `app.recalcular_vigencias_contrato`,
+  `app.choques_contrato_material`, `app.poner_grupos_contrato_material`.
+
+Sin verificar aquí: recorrido con sesión real de jefe (no hay Supabase Auth local; se recorrió con
+una página temporal que llamaba las mismas funciones en la base local) y `tipos:bd:verificar` (CI).
