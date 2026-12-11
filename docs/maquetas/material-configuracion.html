@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Material · Configuración</title>
-<meta name="description" content="Maqueta navegable del área de configuración de material de osteosíntesis (jefatura): plantillas de pedido, catálogo nacional de claves y proveedores con sus contratos y sistemas, con cotejo del Excel contra el catálogo. Precios, empresas y contratos inventados.">
+<title>Material de osteosíntesis</title>
+<meta name="description" content="Maqueta navegable de Jefatura › Configuración › Material de osteosíntesis: proveedores y contratos (con sus grupos y el cotejo del Excel contra el catálogo nacional), catálogo de claves y sistemas de osteosíntesis. Precios, empresas y contratos inventados.">
 <style>
 /* VOICE  trabajo institucional, sobrio, tipo Apple (skill apple-design del repo)
-   IDEA   embudo: una decisión por pantalla y lo demás ya propuesto; plantillas primero
+   IDEA   embudo: una decisión por pantalla y lo demás ya propuesto; inicio global con tres entradas del mismo peso
    LAYOUT escritorio: lista angosta + editor ancho; teléfono: una cosa por pantalla, regreso y barra inferior */
 :root{
   --bg:#F2F2F7; --cell:#FFFFFF; --cell2:#FFFFFF; --press:#E5E5EA;
@@ -171,18 +171,14 @@ button.row:active{background:var(--press)}
 .card .ico .ic{width:24px;height:24px}
 .card b{font-size:19px;font-weight:700;letter-spacing:-.02em;margin-top:12px}
 .card span.s{font-size:14px;color:var(--label2)}
-.card.hero{grid-column:1/-1;flex-direction:row;align-items:center;gap:18px;min-height:128px;padding:22px;background:var(--acc-solid);color:#fff;box-shadow:0 10px 30px -14px rgba(0,113,227,.6)}
-.card.hero .ico{background:rgba(255,255,255,.2);color:#fff;margin:0;width:56px;height:56px;border-radius:16px}
-.card.hero .ico .ic{width:30px;height:30px}
-.card.hero b{font-size:24px;margin:0;display:block}
-.card.hero span.s{color:rgba(255,255,255,.86);font-size:15px;display:block;margin-top:2px}
-.card.hero .tx{flex:1;min-width:0}
-.card.hero:hover{box-shadow:0 10px 30px -14px rgba(0,113,227,.6)}
-.card.hero:active{transform:none}
-.hero-main{display:flex;align-items:center;gap:18px;flex:1;min-width:0;min-height:72px;color:#fff;text-align:left;border-radius:16px;padding:4px}
-.hero-main:active{opacity:.85}
-.hero-main:focus-visible,.hero-new:focus-visible{outline-color:#fff}
-.hero-new{flex:none;background:#fff;color:#0060c9;min-height:50px;border-radius:14px;padding:0 20px;font-size:16.5px}
+.card .st{font-size:14px;color:var(--label2);font-variant-numeric:tabular-nums}
+.card .st b{display:inline;font-size:inherit;margin:0;font-weight:600;color:var(--label)}
+.miga{display:flex;flex-wrap:wrap;align-items:center;gap:0 2px;margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:var(--label2)}
+.miga li{display:inline-flex;align-items:center;gap:2px;min-width:0}
+.miga li+li::before{content:"›";color:var(--label4);padding:0 4px}
+.miga button{min-height:32px;padding:0 4px;border-radius:8px;color:var(--acc);font-weight:500}
+.miga button:hover{background:var(--fill4)}
+.miga [aria-current="page"]{color:var(--label);font-weight:600}
 /* ───── Lista + editor ───── */
 .pe{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start;padding-bottom:40px}
 .pe-ls{position:sticky;top:calc(var(--mbh,0px) + 12px);max-height:calc(100vh - var(--mbh,0px) - 24px);display:flex;flex-direction:column;gap:0;min-width:0}
@@ -199,7 +195,7 @@ button.row:active{background:var(--press)}
 .it .k small{display:block;font-size:13px;color:var(--label2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
 .it .chev{color:var(--label4);flex:none}
 .empty{padding:28px 16px;text-align:center;color:var(--label2);font-size:15px}
-/* Sugeridas */
+/* Sistemas sugeridos */
 .sg{position:relative;padding:12px 10px 10px 16px}
 .sg+.sg::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
 .sg .h{display:flex;align-items:flex-start;gap:8px}
@@ -208,7 +204,7 @@ button.row:active{background:var(--press)}
 .sg .h small{display:block;font-size:13px;color:var(--label2);margin-top:1px}
 .sg .a{display:flex;gap:8px;margin-top:8px}
 .sg .a .btn{flex:1;min-height:40px;font-size:14.5px;padding:0 10px}
-/* Editor de plantilla */
+/* Editor de sistema */
 .ed-h{background:var(--cell);border-radius:18px;box-shadow:0 0 0 .5px var(--line);padding:14px 16px 14px}
 .ed-h .nm{width:100%;border:0;background:transparent;font-size:24px;font-weight:700;letter-spacing:-.028em;color:var(--label);padding:6px 8px;margin:-6px -8px 0;border-radius:10px;min-height:44px}
 .ed-h .nm:hover{background:var(--fill4)}
@@ -273,6 +269,7 @@ button.row:active{background:var(--press)}
 .paper .obx{border:0;width:100%;border-radius:10px;background:var(--cell);padding:10px 12px;min-height:44px;font-size:16px;color:var(--label);resize:vertical;display:block;font-family:inherit;line-height:1.35}
 .paper .obx:focus{outline:2px solid var(--focus)}
 .nota{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:13px;color:var(--label2)}
+.nota:empty{display:none}
 .pq{padding:10px 0}
 .pq+.pq,.paper .nota+.pq{box-shadow:inset 0 .5px 0 var(--sep)}
 .pqh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
@@ -321,7 +318,7 @@ mark{background:var(--orange-soft);color:inherit;border-bottom:2px solid var(--o
 .abar{position:sticky;bottom:0;z-index:20;display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-top:16px;padding:10px 0 14px;background:linear-gradient(to top,var(--bg) 70%,color-mix(in srgb,var(--bg) 0%,transparent))}
 .abar .tx{flex:1 1 160px;min-width:0;font-size:13.5px;color:var(--label2);display:flex;align-items:center;gap:6px}
 .abar .btn.solid{min-width:160px}
-/* Selector de sistema */
+/* Selector de grupo */
 .syl .it{min-height:62px}
 /* Catálogo */
 .cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -438,11 +435,9 @@ mark{background:var(--orange-soft);color:inherit;border-bottom:2px solid var(--o
   .card b{margin:0;font-size:17px;display:block}
   .card .tx{flex:1;min-width:0}
   .card .chev{color:var(--label4)}
-  .card.hero{flex-direction:column;align-items:stretch;gap:12px;padding:16px}
-  .hero-main{gap:14px}
-  .hero-main .chev{color:rgba(255,255,255,.8)}
-  .card.hero b{font-size:21px}
-  .hero-new{width:100%}
+  .miga{margin-top:4px}
+  .miga button{min-height:44px}
+  .seg button{min-height:44px}
   .pe{display:block;padding-bottom:16px}
   .pe.lista .pe-ed,.pe.det .pe-ls{display:none}
   .pe.det .pe-ed{animation:scin .3s cubic-bezier(.22,1,.36,1)}
@@ -573,27 +568,29 @@ const EMP={
   bc:{n:'Biomédica del Caribe',con:'Andrés Canché',tel:'998 555 0163',mail:'licitaciones@biocaribe.example',per:[]}
 };
 const ORDEN_EMP=['os','ip','ts','bc'];
-/* Sistemas conocidos y sus piezas (renglón 1 = prendido al armar una plantilla) */
-const SIS={
- pf:{n:'Pequeños fragmentos 3.5',pl:'Placa DCP 3.5',it:[['p','060.725.1642',1],['j','t35',1],['p','060.725.1741'],['p','060.725.1873'],['p','060.725.2061'],['p','060.899.0305'],['p','060.899.0370'],['p','060.798.0208']]},
- gf:{n:'Grandes fragmentos 4.5',pl:'Placa DCP 4.5',it:[['p','060.725.2988',1],['j','t45',1],['p','060.725.2723'],['p','060.725.1485'],['p','060.899.1808'],['p','060.899.2673'],['p','060.899.0982'],['p','060.798.0026']]},
- dhs:{n:'DHS',pl:'DHS',it:[['p','060.725.5338',1],['p','060.899.1428',1],['p','060.899.0818',1],['j','t45',1],['p','060.725.6609']]},
- pfn:{n:'Clavo PFN',pl:'Clavo PFN',it:[['p','060.211.1718',1],['p','060.899.3846',1],['p','060.211.3474',1]]},
- cmf:{n:'Clavo de fémur',pl:'Clavo de fémur',it:[['p','060.211.2575',1],['p','060.703.0202',1]]},
- lcp:{n:'Placa bloqueada de fémur y tibia',pl:'Fémur distal bloqueada',it:[['p','060.722.0662',1],['j','b50',1],['p','060.722.0670'],['p','060.898.3227'],['p','060.898.3243']]},
- can:{n:'Tornillos canulados',pl:'Tornillos canulados',it:[['p','060.899.0446',1],['p','060.899.0479'],['p','060.898.0124'],['p','060.898.0017']]},
- rd:{n:'Radio distal',pl:'Radio distal volar',it:[['p','060.722.0597',1],['j','trd',1],['p','060.898.3177'],['p','060.898.3185'],['p','060.898.3193'],['p','060.898.3219']]},
- cmt:{n:'Clavo de tibia',pl:'Clavo de tibia',it:[['p','060.211.2864',1],['p','060.703.0699',1]]},
- clav:{n:'Clavícula',pl:'Clavícula con gancho',it:[['p','060.425.2932',1],['j','t35',1]]},
- tdis:{n:'Tibia distal',pl:'Tibia distal',it:[['p','060.425.3146',1],['j','t35',1]]},
- kir:{n:'Agujas de Kirschner',pl:'Agujas de Kirschner',it:[['p','060.046.1263',1]]},
- calc:{n:'Calcáneo',pl:'Calcáneo',it:[['p','060.725.9835',1],['j','t35',1]]},
- hum:{n:'Clavo de húmero',pl:'Clavo de húmero',it:[['p','060.211.3037',1],['p','060.703.1622',1],['p','060.898.0942',1]]},
- sos:{n:'Placas de sostén 4.5',pl:'Placa de sostén 4.5',it:[['p','060.725.1543',1],['j','t45',1],['p','060.725.9934'],['p','060.725.1626']]},
- ang:{n:'Placa angulada 130°',pl:'Placa angulada 130°',it:[['p','060.725.9421',1],['j','t45',1],['p','060.725.9462'],['p','060.725.9504']]},
- fmu:{n:'Fijador de muñeca',pl:'Fijador de muñeca',it:[['p','060.425.3716',1],['p','060.425.3724'],['p','060.425.3732',1]]}
+/* Grupos del contrato: la agrupación con que viene el Excel del proveedor. Es un dato del contrato,
+   el médico no lo ve. Cada clave está en un solo grupo. c = nombre corto que se propone al armar un
+   sistema de osteosíntesis desde el grupo; it = [clave, prendida al armar]; jg = juegos que se proponen. */
+const GR={
+ kir:{n:'Grupo 1 · Agujas y alambres de Kirschner',c:'Agujas de Kirschner',it:[['060.046.1263',1]]},
+ pf:{n:'Grupo 3 · Placas y tornillos para pequeños fragmentos',c:'Placa DCP 3.5',it:[['060.725.1642',1],['060.725.1741'],['060.725.1873'],['060.725.2061'],['060.899.0305'],['060.899.0370'],['060.798.0208']],jg:['t35']},
+ gf:{n:'Grupo 4 · Placas y tornillos para grandes fragmentos',c:'Placa DCP 4.5',it:[['060.725.2988',1],['060.725.2723'],['060.725.1485'],['060.899.1808'],['060.899.2673'],['060.899.0982'],['060.798.0026']],jg:['t45']},
+ dhs:{n:'Grupo 5 · Placa y tornillo dinámico de cadera',c:'DHS',it:[['060.725.5338',1],['060.899.1428',1],['060.899.0818',1],['060.725.6609']],jg:['t45']},
+ pfn:{n:'Grupo 6 · Clavo cefalomedular de fémur proximal',c:'Clavo PFN',it:[['060.211.1718',1],['060.899.3846',1],['060.211.3474',1]]},
+ cmt:{n:'Grupo 7 · Clavos intramedulares de tibia',c:'Clavo de tibia',it:[['060.211.2864',1],['060.703.0699',1]]},
+ cmf:{n:'Grupo 8 · Clavos intramedulares de fémur',c:'Clavo de fémur',it:[['060.211.2575',1],['060.703.0202',1]]},
+ lcp:{n:'Grupo 9 · Placas bloqueadas de fémur distal y tibia proximal',c:'Fémur distal bloqueada',it:[['060.722.0662',1],['060.722.0670'],['060.898.3227'],['060.898.3243']],jg:['b50']},
+ can:{n:'Grupo 10 · Tornillos canulados',c:'Tornillos canulados',it:[['060.899.0446',1],['060.899.0479'],['060.898.0124'],['060.898.0017']]},
+ rd:{n:'Grupo 11 · Placas y tornillos de radio distal',c:'Radio distal volar',it:[['060.722.0597',1],['060.898.3177'],['060.898.3185'],['060.898.3193'],['060.898.3219']],jg:['trd']},
+ clav:{n:'Grupo 12 · Placas anatómicas de clavícula',c:'Clavícula con gancho',it:[['060.425.2932',1]],jg:['t35']},
+ tdis:{n:'Grupo 13 · Placas anatómicas de tibia distal',c:'Tibia distal',it:[['060.425.3146',1]],jg:['t35']},
+ calc:{n:'Grupo 14 · Placas de calcáneo',c:'Calcáneo',it:[['060.725.9835',1]],jg:['t35']},
+ hum:{n:'Grupo 15 · Clavos intramedulares de húmero',c:'Clavo de húmero',it:[['060.211.3037',1],['060.703.1622',1],['060.898.0942',1]]},
+ sos:{n:'Grupo 16 · Placas de sostén para grandes fragmentos',c:'Placa de sostén 4.5',it:[['060.725.1543',1],['060.725.9934'],['060.725.1626']],jg:['t45']},
+ ang:{n:'Grupo 17 · Placas anguladas a 130 grados',c:'Placa angulada 130°',it:[['060.725.9421',1],['060.725.9462'],['060.725.9504']],jg:['t45']},
+ fmu:{n:'Grupo 18 · Fijadores externos de muñeca',c:'Fijador de muñeca',it:[['060.425.3716',1],['060.425.3724'],['060.425.3732',1]]}
 };
-const ORDEN_SIS=Object.keys(SIS);
+const ORDEN_GR=Object.keys(GR);
 /* Juegos completos: solo tornillerías (jefatura los define una vez) */
 const JG={
  t35:{n:'Tornillería 3.5 completa',k:['060.899.0305','060.899.0370']},
@@ -601,26 +598,26 @@ const JG={
  b50:{n:'Tornillería 5.0 bloqueada completa',k:['060.898.3227','060.898.3243']},
  trd:{n:'Tornillería de radio distal completa',k:['060.898.3177','060.898.3185','060.898.3193','060.898.3219']}
 };
-const piezasDe=s=>{const ks=[];SIS[s].it.forEach(([t,id])=>(t==='p'?[id]:JG[id].k).forEach(k=>{if(!ks.includes(k))ks.push(k);}));return ks;};
+const piezasDe=g=>GR[g].it.map(x=>x[0]);
 /* Precios inventados por clave (sin IVA) */
 const PRECIO={};
 (()=>{let s=7;const rnd=()=>{s=(s*9301+49297)%233280;return s/233280;};
  const base=c=>/^Clavo/.test(c)?[9800,16500]:/^Placa/.test(c)?[1100,6900]:/^(Tornillo|Perno)/.test(c)?[160,980]:[90,420];
- ORDEN_SIS.forEach(id=>piezasDe(id).forEach(k=>{if(!PRECIO[k]){const [a,b]=base(nom(k));PRECIO[k]=Math.round((a+(b-a)*rnd())/10)*10;}}));
+ ORDEN_GR.forEach(id=>piezasDe(id).forEach(k=>{if(!PRECIO[k]){const [a,b]=base(nom(k));PRECIO[k]=Math.round((a+(b-a)*rnd())/10)*10;}}));
  Object.assign(PRECIO,{'060.725.1642':1180,'060.725.1741':420,'060.703.0699':480,'060.725.9504':5600});})();
 
-/* Contratos: proveedor → contrato → sistemas → piezas con precio */
+/* Contratos: proveedor → contrato → grupos → claves con precio. El proveedor de una clave sale de aquí. */
 const CTR={};
-function ponerSis(c,s,f){if(!c.sis.includes(s))c.sis.push(s);delete c.sale[s];
-  piezasDe(s).forEach(k=>{if(!c.pz[k])c.pz[k]={s,p:f?Math.round(PRECIO[k]*f/10)*10:null};});}
-function quitarSis(c,s){c.sis=c.sis.filter(x=>x!==s);delete c.sale[s];Object.keys(c.pz).forEach(k=>{if(c.pz[k].s===s)delete c.pz[k];});}
-function nuevoCtr(id,o){CTR[id]={id,emp:o.emp,num:o.num,ini:o.ini,fin:o.fin,partida:o.partida||'',sis:[],pz:{},sale:{},disc:[],ext:[]};
-  (o.sis||[]).forEach(s=>ponerSis(CTR[id],s,o.f));return CTR[id];}
-nuevoCtr('os25',{emp:'os',num:'LP-OST-2025-018',ini:'2025-01-01',fin:'2025-12-31',partida:'Partida 1',sis:['gf','dhs','pfn','cmf','lcp','can'],f:.95});
-nuevoCtr('os26',{emp:'os',num:'LP-OST-2026-031',ini:'2026-01-01',fin:'2026-12-31',partida:'Partida 1 · Cadera, fémur, tibia y grandes fragmentos',sis:['gf','dhs','pfn','cmf','lcp','can','cmt'],f:1});
-nuevoCtr('ip25',{emp:'ip',num:'LP-OST-2025-019',ini:'2025-01-01',fin:'2025-12-31',partida:'Partida 2',sis:['pf','rd','clav','tdis','cmt'],f:.96});
-nuevoCtr('ip26',{emp:'ip',num:'LP-OST-2026-032',ini:'2026-01-01',fin:'2026-12-31',partida:'',sis:['pf','rd','clav','tdis'],f:1});
-nuevoCtr('ts26',{emp:'ts',num:'AD-OST-2026-007',ini:'2026-01-01',fin:'2026-05-31',partida:'',sis:['kir','calc'],f:1});
+function ponerGr(c,g,f){if(!c.grp.includes(g))c.grp.push(g);delete c.sale[g];
+  piezasDe(g).forEach(k=>{if(!c.pz[k])c.pz[k]={g,p:f?Math.round(PRECIO[k]*f/10)*10:null};});}
+function quitarGr(c,g){c.grp=c.grp.filter(x=>x!==g);delete c.sale[g];Object.keys(c.pz).forEach(k=>{if(c.pz[k].g===g)delete c.pz[k];});}
+function nuevoCtr(id,o){CTR[id]={id,emp:o.emp,num:o.num,ini:o.ini,fin:o.fin,partida:o.partida||'',grp:[],pz:{},sale:{},disc:[],ext:[]};
+  (o.grp||[]).forEach(g=>ponerGr(CTR[id],g,o.f));return CTR[id];}
+nuevoCtr('os25',{emp:'os',num:'LP-OST-2025-018',ini:'2025-01-01',fin:'2025-12-31',partida:'Partida 1',grp:['gf','dhs','pfn','cmf','lcp','can'],f:.95});
+nuevoCtr('os26',{emp:'os',num:'LP-OST-2026-031',ini:'2026-01-01',fin:'2026-12-31',partida:'Partida 1 · Cadera, fémur, tibia y grandes fragmentos',grp:['gf','dhs','pfn','cmf','lcp','can','cmt'],f:1});
+nuevoCtr('ip25',{emp:'ip',num:'LP-OST-2025-019',ini:'2025-01-01',fin:'2025-12-31',partida:'Partida 2',grp:['pf','rd','clav','tdis','cmt'],f:.96});
+nuevoCtr('ip26',{emp:'ip',num:'LP-OST-2026-032',ini:'2026-01-01',fin:'2026-12-31',partida:'',grp:['pf','rd','clav','tdis'],f:1});
+nuevoCtr('ts26',{emp:'ts',num:'AD-OST-2026-007',ini:'2026-01-01',fin:'2026-05-31',partida:'',grp:['kir','calc'],f:1});
 CTR.ip25.pz['060.703.0699'].p=465;
 let nCtr=0,nEmp=0;
 
@@ -628,26 +625,39 @@ const ctrsDe=e=>Object.values(CTR).filter(c=>c.emp===e).sort((a,b)=>b.ini.locale
 const enExt=c=>c.fin<HOY&&!Object.values(CTR).some(x=>x.emp===c.emp&&x!==c&&x.ini>c.fin&&x.ini<=HOY)&&ctrsDe(c.emp).filter(x=>x.ini<=HOY)[0]===c;
 const finEf=c=>CTR[c.id]===c&&enExt(c)?'9999-12-31':c.fin;
 const solapan=(a,b)=>a.ini<=finEf(b)&&b.ini<=finEf(a);
-const vivoEn=(c,s,ini)=>c.sis.includes(s)&&(!c.sale[s]||ini<c.sale[s]);
+const vivoEn=(c,g,ini)=>c.grp.includes(g)&&(!c.sale[g]||ini<c.sale[g]);
 const vigente=c=>c.ini<=HOY&&HOY<=finEf(c);
 const estado=c=>enExt(c)?'ext':vigente(c)?'vig':c.ini>HOY?'fut':'ant';
 const ctrActual=e=>ctrsDe(e).find(vigente)||null;
-/* ¿Quién trae el sistema s en el periodo per (fuera del proveedor e)? */
-const duenoSis=(s,per,e)=>Object.values(CTR).find(c=>c.emp!==e&&vivoEn(c,s,per.ini)&&solapan(c,per));
+/* ¿Quién trae el grupo g en el periodo per (fuera del proveedor e)? */
+const duenoGr=(g,per,e)=>Object.values(CTR).find(c=>c.emp!==e&&vivoEn(c,g,per.ini)&&solapan(c,per));
 const hoyPer={ini:HOY,fin:HOY};
-const empDe=s=>{const c=Object.values(CTR).find(c=>vigente(c)&&vivoEn(c,s,HOY));return c?EMP[c.emp]:null;};
-/* ¿Está contratada la clave k en el periodo per? */
-function contrEn(k,per=hoyPer){return Object.values(CTR).find(c=>c.pz[k]&&solapan(c,per)&&vivoEn(c,c.pz[k].s,per.ini>c.ini?per.ini:c.ini))||null;}
-const sisVivos=c=>c.sis.filter(s=>!c.sale[s]||HOY<c.sale[s]||c.ini>HOY);
-const sisDeClave=k=>ORDEN_SIS.filter(s=>piezasDe(s).includes(k));
-/* Pedidos abiertos (ficticios) */
-const PED=[{id:'q1',s:'cmt',f:'2026-06-18',sala:'Quirófano 2',e:'os'},{id:'q2',s:'cmt',f:'2026-06-24',sala:'Quirófano 1',e:'os'},{id:'q3',s:'cmt',f:null,sala:'Quirófano por asignar',e:'os'},
-  {id:'q4',s:'kir',f:'2026-06-19',sala:'Quirófano 3',e:'ts'},{id:'q5',s:'gf',f:'2026-06-20',sala:'Quirófano 2',e:'os'},{id:'q6',s:'fmu',f:'2026-06-26',sala:'Quirófano 1',e:null}];
-const pedQueCambian=(s,desde)=>PED.filter(p=>p.s===s&&(!p.f||p.f>=desde));
+const empGr=g=>{const c=Object.values(CTR).find(c=>vigente(c)&&vivoEn(c,g,HOY));return c?EMP[c.emp]:null;};
+/* ¿Con qué contrato está la clave k en el periodo per? (una clave, un proveedor a la vez) */
+function contrEn(k,per=hoyPer){return Object.values(CTR).find(c=>{const P=c.pz[k];if(!P||!solapan(c,per))return false;const x=per.ini>c.ini?per.ini:c.ini;return vivoEn(c,P.g,x)&&(!P.hasta||x<P.hasta);})||null;}
+const duenoClave=(k,per,e)=>{const c=contrEn(k,per);return c&&c.emp!==e?c:null;};
+const grVivos=c=>c.grp.filter(g=>!c.sale[g]||HOY<c.sale[g]||c.ini>HOY);
+const clavesVivas=c=>Object.entries(c.pz).filter(([k,P])=>grVivos(c).includes(P.g)&&!(P.hasta&&P.hasta<=HOY)).length;
+const grDeClave=k=>ORDEN_GR.find(g=>piezasDe(g).includes(k));
+/* Pedidos abiertos (ficticios): n = sistema que pidió el médico; g = grupo del contrato de sus piezas */
+const PED=[{id:'q1',n:'Clavo de tibia',g:'cmt',f:'2026-06-18',sala:'Quirófano 2',e:'os'},{id:'q2',n:'Clavo de tibia',g:'cmt',f:'2026-06-24',sala:'Quirófano 1',e:'os'},{id:'q3',n:'Clavo de tibia',g:'cmt',f:null,sala:'Quirófano por asignar',e:'os'},
+  {id:'q4',n:'Fractura de tobillo',g:'kir',f:'2026-06-19',sala:'Quirófano 3',e:'ts'},{id:'q5',n:'Placa DCP 4.5',g:'gf',f:'2026-06-20',sala:'Quirófano 2',e:'os'},{id:'q6',n:'Fijador de muñeca',g:'fmu',f:'2026-06-26',sala:'Quirófano 1',e:null}];
+const pedQueCambian=(g,desde)=>PED.filter(p=>p.g===g&&(!p.f||p.f>=desde));
 
 function tagK(k){const c=contrEn(k);return c?`<span class="ct">${I('check')}Contratada ${anioDe(c.ini)} · ${esc(EMP[c.emp].n)}</span>`:`<span class="ct no">${I('warn')}No contratada este año</span>`;}
 function tagJ(j){const f=JG[j].k.filter(k=>!contrEn(k)).length;return f?`<span class="ct no">${I('warn')}${f===JG[j].k.length?'No contratado este año':pl(f,'clave sin contrato','claves sin contrato')}</span>`:'';}
-const noContr=rows=>rows.reduce((n,r)=>n+(r.t==='p'?(contrEn(r.k)?0:1):(JG[r.j].k.some(k=>!contrEn(k))?1:0)),0);
+/* Quién trae un sistema: sale de sus claves */
+function reparto(rows,per=hoyPer){const m={};let no=0;
+  rows.forEach(r=>{const ks=r.t==='p'?[r.k]:JG[r.j].k;const es=[...new Set(ks.map(k=>{const c=contrEn(k,per);return c?c.emp:'';}))];
+    es.forEach(e=>{if(!e)no++;else m[e]=(m[e]||0)+1;});});
+  return {emp:Object.entries(m).sort((a,b)=>b[1]-a[1]),no};}
+const yN=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
+function loTrae(rows){const R=reparto(rows);const E=R.emp;
+  const a=!E.length?'Este año nadie lo trae':E.length===1?`Este año lo trae: <b>${esc(EMP[E[0][0]].n)}</b>`:`Lo traen: ${yN(E.map(([e,n])=>`<b>${esc(EMP[e].n)}</b> (${pl(n,'pieza','piezas')})`))} · cada uno confirma su parte`;
+  return {txt:a,no:R.no,R};}
+function loTraeCorto(rows){const R=reparto(rows);const E=R.emp;
+  const a=!E.length?'Sin proveedor este año':E.length===1?EMP[E[0][0]].n:`Repartido entre ${E.length} proveedores`;
+  return a+(R.no&&E.length?` · ${R.no} sin contrato`:'');}
 
 /* Sugerencias de llenado del complemento, según la pieza (las usa quien pide) */
 const LADO=['izquierda','derecha','izquierdo','derecho'];
@@ -659,42 +669,48 @@ function sugDe(k){const c=nom(k);
   if(/^(Tornillo|Perno)/.test(c))return['todas las medidas','largo 20 a 40 mm','largo 80 a 100 mm'];
   return['todas las medidas'];}
 
-/* Plantillas: solo qué piezas y juegos lleva. Sin cantidades ni medidas. Pieza {t:'p',k}; juego {t:'j',j} */
-let PL=[
- {id:'radio',n:'Diáfisis de radio',s:'pf',rows:[{t:'p',k:'060.725.1642'},{t:'j',j:'t35'}]},
- {id:'femur',n:'Clavo de fémur',s:'cmf',rows:[{t:'p',k:'060.211.2575'},{t:'p',k:'060.703.0202'}]},
- {id:'fdis',n:'Fémur distal bloqueada',s:'lcp',rows:[{t:'p',k:'060.722.0662'},{t:'j',j:'b50'}]},
- {id:'cuello',n:'Cuello femoral con canulados',s:'can',rows:[{t:'p',k:'060.899.0446'}]}
+/* Sistemas de osteosíntesis: lo que el médico escoge al pedir. Solo qué piezas y juegos lleva:
+   sin cantidades, medidas ni proveedor. Pieza {t:'p',k}; juego {t:'j',j}. g = grupo del que se armó (opcional). */
+let SM=[
+ {id:'radio',n:'Diáfisis de radio',g:'pf',rows:[{t:'p',k:'060.725.1642'},{t:'j',j:'t35'}]},
+ {id:'tobillo',n:'Fractura de tobillo',rows:[{t:'p',k:'060.725.1741'},{t:'p',k:'060.899.0305'},{t:'p',k:'060.899.0370'},{t:'p',k:'060.798.0208'},{t:'p',k:'060.046.1263'}]},
+ {id:'femur',n:'Clavo de fémur',g:'cmf',rows:[{t:'p',k:'060.211.2575'},{t:'p',k:'060.703.0202'}]},
+ {id:'tibia',n:'Clavo de tibia',g:'cmt',rows:[{t:'p',k:'060.211.2864'},{t:'p',k:'060.703.0699'}]},
+ {id:'meseta',n:'Meseta tibial',rows:[{t:'p',k:'060.722.0670'},{t:'j',j:'b50'},{t:'p',k:'060.725.1543'}]},
+ {id:'fdis',n:'Fémur distal bloqueada',g:'lcp',rows:[{t:'p',k:'060.722.0662'},{t:'j',j:'b50'}]},
+ {id:'cuello',n:'Cuello femoral con canulados',g:'can',rows:[{t:'p',k:'060.899.0446'}]},
+ {id:'clav',n:'Clavícula con gancho',g:'clav',rows:[{t:'p',k:'060.425.2932'},{t:'j',j:'t35'}]}
 ];
 let SUG=[
- {id:'s-dhs',n:'DHS',s:'dhs',rows:[{t:'p',k:'060.725.5338'},{t:'p',k:'060.899.1428'},{t:'p',k:'060.899.0818'},{t:'j',j:'t45'}]},
- {id:'s-pfn',n:'Clavo PFN',s:'pfn',rows:[{t:'p',k:'060.211.1718'},{t:'p',k:'060.899.3846'},{t:'p',k:'060.211.3474'}]},
- {id:'s-tob',n:'Tobillo con tercio de tubo',s:'pf',rows:[{t:'p',k:'060.725.1741'},{t:'j',j:'t35'}]},
- {id:'s-rd',n:'Radio distal volar',s:'rd',rows:[{t:'p',k:'060.722.0597'},{t:'j',j:'trd'}]},
- {id:'s-hum',n:'Clavo de húmero',s:'hum',rows:[{t:'p',k:'060.211.3037'},{t:'p',k:'060.703.1622'},{t:'p',k:'060.898.0942'}]},
- {id:'s-tib',n:'Clavo de tibia',s:'cmt',rows:[{t:'p',k:'060.211.2864'},{t:'p',k:'060.703.0699'}]}
+ {id:'s-dhs',n:'DHS',g:'dhs',rows:[{t:'p',k:'060.725.5338'},{t:'p',k:'060.899.1428'},{t:'p',k:'060.899.0818'},{t:'j',j:'t45'}]},
+ {id:'s-pfn',n:'Clavo PFN',g:'pfn',rows:[{t:'p',k:'060.211.1718'},{t:'p',k:'060.899.3846'},{t:'p',k:'060.211.3474'}]},
+ {id:'s-dcp',n:'Placa DCP 4.5',g:'gf',rows:[{t:'p',k:'060.725.2988'},{t:'j',j:'t45'}]},
+ {id:'s-rd',n:'Radio distal volar',g:'rd',rows:[{t:'p',k:'060.722.0597'},{t:'j',j:'trd'}]},
+ {id:'s-calc',n:'Calcáneo',g:'calc',rows:[{t:'p',k:'060.725.9835'},{t:'j',j:'t35'}]},
+ {id:'s-hum',n:'Clavo de húmero',g:'hum',rows:[{t:'p',k:'060.211.3037'},{t:'p',k:'060.703.1622'},{t:'p',k:'060.898.0942'}]}
 ];
 
-/* El Excel de ejemplo que manda un proveedor (renglones ya leídos de las columnas) */
+/* El Excel de ejemplo que manda un proveedor (renglones ya leídos de las columnas; g = grupo del contrato) */
 const XL=[
- {r:8,s:'cmt',k:'060.211.2864',p:16200},
- {r:9,s:'cmt',k:'060.703.0699',p:4800},
- {r:10,s:'hum',k:'060.211.0819',d:'Clavo intramedular bloqueado para húmero, en titanio, sólido o canulado, con bloqueo proximal y distal.',p:15400},
- {r:11,s:'hum',k:'060.703.1622',p:520},
- {r:12,s:'hum',k:'060.898.0942',p:380},
- {r:13,s:'sos',k:'060.725.1543',p:2980},
- {r:14,s:'sos',k:'060.725.9939',d:'Placas de sostén, lateral para tibia, para tornillos de 4.5 mm y 6.5 mm de diámetro.',p:3150},
- {r:15,s:'sos',k:'060.725.1626',p:3420},
- {r:16,s:'ang',k:'060.725.9421',p:4980},
- {r:17,s:'ang',k:'060.725.9462',p:5240},
- {r:18,s:'ang',k:'060.725.9504',d:'Placa recta semitubular de 1/3 de tubo. Número de orificios: de 2 a 12.',p:5600},
- {r:19,s:'fmu',k:'060.425.3716',p:2650},
- {r:20,s:'fmu',k:'060.425.3724',p:3890},
- {r:21,s:'fmu',k:'060.425.3732',p:310}
+ {r:8,g:'cmt',k:'060.211.2864',p:16200},
+ {r:9,g:'cmt',k:'060.703.0699',p:4800},
+ {r:10,g:'hum',k:'060.211.0819',d:'Clavo intramedular bloqueado para húmero, en titanio, sólido o canulado, con bloqueo proximal y distal.',p:15400},
+ {r:11,g:'hum',k:'060.703.1622',p:520},
+ {r:12,g:'hum',k:'060.898.0942',p:380},
+ {r:13,g:'sos',k:'060.725.1543',p:2980},
+ {r:14,g:'sos',k:'060.725.9939',d:'Placas de sostén, lateral para tibia, para tornillos de 4.5 mm y 6.5 mm de diámetro.',p:3150},
+ {r:15,g:'sos',k:'060.725.1626',p:3420},
+ {r:16,g:'sos',k:'060.899.1808',p:0},
+ {r:17,g:'ang',k:'060.725.9421',p:4980},
+ {r:18,g:'ang',k:'060.725.9462',p:5240},
+ {r:19,g:'ang',k:'060.725.9504',d:'Placa recta semitubular de 1/3 de tubo. Número de orificios: de 2 a 12.',p:5600},
+ {r:20,g:'fmu',k:'060.425.3716',p:2650},
+ {r:21,g:'fmu',k:'060.425.3724',p:3890},
+ {r:22,g:'fmu',k:'060.425.3732',p:310}
 ];
-XL.forEach(x=>{if(!x.d)x.d=CK[x.k].ofi.split('. ').slice(0,2).join('. ').replace(/\.?$/,'.');});
+XL.forEach(x=>{if(!x.d)x.d=CK[x.k].ofi.split('. ').slice(0,2).join('. ').replace(/\.?$/,'.');if(!x.p)x.p=PRECIO[x.k];});
 
-/* ───── La app compara: palabras y medidas en común (sin inteligencia artificial) ───── */
+/* ───── La app compara: palabras y medidas en común, por código ───── */
 const raiz=w=>w.length>4&&w.endsWith('es')&&!/[0-9]/.test(w)?w.slice(0,-2):w.length>3&&w.endsWith('s')&&!/[0-9]/.test(w)?w.slice(0,-1):w;
 const STOP=new Set('de la el los las y o a en con para por del al que sin un una se su sus mm incluye medidas intermedias entre especificadas ademas comprende dimensiones equivalentes sistemas lo requieran'.split(' ').map(w=>raiz(w)));
 const pal=w=>raiz(nrm(w).replace(/[^a-z0-9./°]/g,'').replace(/^[./]+|[./]+$/g,''));
@@ -714,39 +730,46 @@ function cotejar(ctr){
     else if(parecido(x.d,c.ofi)<.5){out.push({id:'r'+x.r,tipo:'otra',x,sug:mejorClave(x.d,x.k)||''});}
     else{const a=precioAntes(x.k,ctr);if(a&&(x.p/a.p>3||x.p/a.p<1/3))out.push({id:'r'+x.r,tipo:'precio',x,ant:a,sug:''});else out.push({id:'r'+x.r,tipo:'ok',x});}
   });
-  [...new Set(XL.map(x=>x.s))].forEach(s=>{const d=duenoSis(s,ctr,ctr.emp);if(d)out.push({id:'s-'+s,tipo:'sistema',s,dueno:d.id});});
+  const grs=[...new Set(XL.map(x=>x.g))];
+  grs.forEach(g=>{const d=duenoGr(g,ctr,ctr.emp);if(d)out.push({id:'g-'+g,tipo:'grupo',g,dueno:d.id});});
+  /* Una clave que llega en otro grupo pero ya la trae otro proveedor */
+  XL.forEach(x=>{if(!CK[x.k]||out.some(y=>y.tipo==='grupo'&&y.g===x.g))return;const d=duenoClave(x.k,ctr,ctr.emp);if(d)out.push({id:'k-'+x.k,tipo:'clave',k:x.k,g:x.g,r:x.r,dueno:d.id});});
   return out;}
 
 /* ───── Estado ───── */
 const S={tema:qs.get('tema')||'auto',vista:'pc',sec:'inicio',det:false,
-  pl:{sel:'radio',modo:'editar',q:'',qs:'',add:false,addq:'',pv:{},inc:{},ej:{}},
+  sm:{sel:'radio',modo:'editar',q:'',qg:'',cq:'',cc:null,ck:[],mas:0,add:false,addq:'',pv:{},inc:{},ej:{}},
   dr:{},
   cat:{q:'',c:null,sel:'060.725.1642',mas:0,ofi:false},
-  pr:{sel:'os',vista:'ficha',ctr:null,sis:null,ab:{}},
+  pr:{sel:'os',vista:'ficha',ctr:null,gr:null,ab:{}},
   al:null,
   sub:null,
   choque:null
 };
 
-/* ───── Borrador de plantilla: llega armada con todas las piezas del sistema ───── */
+/* ───── Borrador de un sistema de osteosíntesis ───── */
 const idDe=r=>r.t==='p'?r.k:r.j;
-function armar(s,base){
-  const rows=SIS[s].it.map(([t,id,on])=>{
-    const r=t==='p'?{t,k:id}:{t,j:id};
-    r.on=base?base.some(b=>b.t===t&&idDe(b)===id):!!on;
-    return r;});
+/* Desde un grupo del contrato: llega armado con sus piezas (prendidas las de siempre) y los juegos propuestos */
+function armar(g,base){
+  const G=GR[g];const esta=(t,id)=>base.some(b=>b.t===t&&idDe(b)===id);
+  const pz=G.it.map(([k,on])=>({t:'p',k,on:base?esta('p',k):!!on,on0:!!on}));
+  const jg=(G.jg||[]).map(j=>({t:'j',j,on:base?esta('j',j):true}));
+  const rows=[...pz.filter(r=>r.on0),...jg,...pz.filter(r=>!r.on0)].map(({on0,...r})=>r);
   if(base)base.filter(b=>!rows.some(r=>r.t===b.t&&idDe(r)===idDe(b))).forEach(b=>rows.push({...b,on:true,x:true}));
   return rows;}
 function borrador(){
-  const id=S.pl.sel;
+  const id=S.sm.sel;
   if(S.dr[id])return S.dr[id];
-  const p=PL.find(x=>x.id===id)||SUG.find(x=>x.id===id);
+  const p=SM.find(x=>x.id===id)||SUG.find(x=>x.id===id);
   if(!p)return null;
-  S.dr[id]={id,n:p.n,s:p.s,rows:armar(p.s,p.rows),sug:id.startsWith('s-')};
+  S.dr[id]={id,n:p.n,g:p.g,rows:p.g?armar(p.g,p.rows):p.rows.map(r=>({...r,on:true})),sug:id.startsWith('s-')};
   return S.dr[id];}
 const firma=d=>JSON.stringify({n:d.n.trim(),rows:d.rows.filter(r=>r.on).map(idDe)});
-function sucio(d){if(d.nuevo||d.sug)return true;const p=PL.find(x=>x.id===d.id);return !p||firma(d)!==firma({n:p.n,rows:p.rows.map(r=>({...r,on:true}))});}
+function sucio(d){if(d.nuevo||d.sug)return true;const p=SM.find(x=>x.id===d.id);return !p||firma(d)!==firma({n:p.n,rows:p.rows.map(r=>({...r,on:true}))});}
 const prendidos=rows=>rows.filter(r=>r.on);
+/* Un nombre, una cosa: no puede haber dos sistemas con el mismo nombre */
+const nomRepetido=d=>{const n=nrm((d.n||'').trim());return !!n&&[...SM,...SUG].some(x=>x.id!==d.id&&nrm(x.n.trim())===n);};
+const avisoDup=d=>nomRepetido(d)?`${I('warn','s14')}Ya hay un sistema con este nombre. Ponle otro.`:'';
 
 /* ───── Barra de la maqueta ───── */
 function mbar(){
@@ -765,68 +788,98 @@ function mbar(){
 function aplicarTema(){const r=document.documentElement;if(S.tema==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',S.tema);}
 
 /* ───── Piezas comunes ───── */
-const SECS=[['inicio','Inicio','casa'],['plantillas','Plantillas','lista'],['catalogo','Claves','clave'],['proveedores','Proveedores','empresa']];
-const TIT={plantillas:'Plantillas de pedido',catalogo:'Catálogo de claves',proveedores:'Proveedores y contratos'};
+const SECS=[['inicio','Inicio','casa'],['proveedores','Proveedores','empresa'],['catalogo','Claves','clave'],['sistemas','Sistemas','lista']];
+const NAV={proveedores:'Proveedores',catalogo:'Catálogo',sistemas:'Sistemas'};
+const TIT={proveedores:'Proveedores y contratos',catalogo:'Catálogo de claves',sistemas:'Sistemas de osteosíntesis'};
+/* Dónde vive: Jefatura › Configuración › Material de osteosíntesis (los dos primeros tramos solo se ven) */
+function miga(){const en=S.sec==='inicio';
+  return `<nav aria-label="Ubicación"><ol class="miga"><li><span>Jefatura</span></li><li><span>Configuración</span></li><li>${en?`<span aria-current="page">Material de osteosíntesis</span>`:`<button data-act="sec" data-v="inicio" data-tip="Volver al inicio de Material de osteosíntesis">Material de osteosíntesis</button>`}</li></ol></nav>`;}
 function cabecera(){
-  return `<header class="top"><div class="tt">${!tel()?`<button class="back" data-act="sec" data-v="inicio">${I('cl')}Inicio</button>`:''}<h1>${TIT[S.sec]}</h1></div>
-   <nav class="nav" aria-label="Secciones">${SECS.slice(1).map(([id,n])=>`<button data-act="sec" data-v="${id}" ${S.sec===id?'aria-current="page"':''}>${id==='catalogo'?'Catálogo':n}</button>`).join('')}</nav></header>`;}
+  return `${miga()}<header class="top"><div class="tt"><h1>${TIT[S.sec]}</h1></div>
+   <nav class="nav" aria-label="Secciones">${SECS.slice(1).map(([id])=>`<button data-act="sec" data-v="${id}" ${S.sec===id?'aria-current="page"':''}>${NAV[id]}</button>`).join('')}</nav></header>`;}
 const atras=(txt,act='atras')=>tel()?`<button class="back" data-act="${act}">${I('cl')}${esc(txt)}</button>`:'';
 const bq=(inp,ph,val,big='')=>`<label class="bq ${big}"><span class="sr">${esc(ph)}</span>${I('buscar')}<input type="search" data-in="${inp}" value="${esc(val)}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="search"></label>`;
 function tabbar(){return `<nav class="tabbar" aria-label="Secciones">${SECS.map(([id,n,ic])=>`<button data-act="sec" data-v="${id}" ${S.sec===id?'aria-current="page"':''} aria-label="${n}">${I(ic)}<span>${n}</span></button>`).join('')}</nav>`;}
 function marco(ls,ed){return `<div class="pe ${S.det?'det':'lista'}"><aside class="pe-ls" aria-label="Lista">${ls}</aside><section class="pe-ed" aria-label="Detalle">${ed}</section></div>`;}
 function fbar(tx,acts){return `<div class="fbar"><div class="in"><span class="tx">${tx}</span><div class="acts">${acts}</div></div></div>`;}
 
-/* ═════ 0. Inicio ═════ */
+/* ═════ 0. Inicio: tres entradas del mismo peso ═════ */
 function avisos(){const a=[];
   ORDEN_EMP.forEach(e=>{const c=ctrsDe(e).find(enExt);if(c)a.push({t:`${EMP[e].n}: contrato en extensión desde el ${fL(diaSig(c.fin))}`,i:'reloj',go:e});});
-  if(SUG.length)a.push({t:`${pl(SUG.length,'plantilla sugerida','plantillas sugeridas')} por revisar`,i:'estrella',go:'plantillas',c:'blue'});
   return a;}
 function secInicio(){
   const av=avisos();
-  const card=(go,ic,t,s)=>`<button class="card" data-act="sec" data-v="${go}"><span class="ico">${I(ic)}</span><span class="tx"><b>${t}</b><span class="s">${s}</span></span>${tel()?chev:''}</button>`;
-  const conC=ORDEN_EMP.filter(e=>ctrActual(e)).length;
-  return `<div class="home"><h1>¿Qué quieres hacer?</h1>
-   ${av.length?`<div class="avl" role="region" aria-label="Avisos">${av.map(a=>a.go==='plantillas'?`<button class="av ${a.c||''}" data-act="sec" data-v="plantillas">${I(a.i)}<span class="sp">${esc(a.t)}</span>${I('cr','s14')}</button>`:`<button class="av" data-act="selP" data-id="${a.go}">${I(a.i)}<span class="sp">${esc(a.t)}</span>${I('cr','s14')}</button>`).join('')}</div>`:''}
+  const card=(go,ic,t,s)=>`<button class="card" data-act="sec" data-v="${go}"><span class="ico">${I(ic)}</span><span class="tx"><b>${t}</b><span class="st">${s}</span></span>${tel()?chev:''}</button>`;
+  const vig=ORDEN_EMP.filter(e=>{const c=ctrActual(e);return c&&estado(c)==='vig';}).length;
+  const contratadas=CAT.filter(r=>contrEn(r[0])).length;
+  return `<div class="home">${miga()}<h1>Material de osteosíntesis</h1>
+   ${av.length?`<div class="avl" role="region" aria-label="Avisos">${av.map(a=>`<button class="av" data-act="selP" data-id="${a.go}">${I(a.i)}<span class="sp">${esc(a.t)}</span>${I('cr','s14')}</button>`).join('')}</div>`:''}
    <div class="cards">
-    <div class="card hero"><button class="hero-main" data-act="sec" data-v="plantillas"><span class="ico">${I('lista')}</span><span class="tx"><b>Plantillas de pedido</b><span class="s">${pl(PL.length,'plantilla','plantillas')}${SUG.length?` · ${SUG.length} sugeridas`:''}</span></span>${tel()?chev:''}</button>
-     <button class="btn hero-new" data-act="nueva">${I('mas')}Nueva plantilla</button></div>
-    ${card('catalogo','clave','Catálogo de claves',`${CAT.length} claves del catálogo nacional`)}
-    ${card('proveedores','empresa','Proveedores y contratos',`${pl(ORDEN_EMP.length,'proveedor','proveedores')} · ${conC} con contrato este año`)}
+    ${card('proveedores','empresa','Proveedores y contratos',`${pl(ORDEN_EMP.length,'proveedor','proveedores')} · ${vig} con contrato vigente`)}
+    ${card('catalogo','clave','Catálogo de claves',`${CAT.length} claves · ${contratadas} contratadas este año`)}
+    ${card('sistemas','lista','Sistemas de osteosíntesis',`${pl(SM.length,'sistema','sistemas')}${SUG.length?` · ${pl(SUG.length,'sugerido','sugeridos')} por revisar`:''}`)}
    </div></div>`;}
 
-/* ═════ 1. Plantillas ═════ */
-function listaPlantillas(){
-  const q=nrm(S.pl.q);
-  const vis=PL.filter(p=>!q||nrm(p.n+' '+SIS[p.s].n).includes(q));
-  const cur=id=>!tel()&&S.pl.modo==='editar'&&S.pl.sel===id;
-  let h=`<div class="pe-hd"><button class="btn solid big wide" data-act="nueva">${I('mas')}Nueva plantilla</button>${bq('qpl','Buscar plantilla',S.pl.q)}</div><div class="pe-sc">`;
-  h+=`<div class="grp">${vis.length?vis.map(p=>{const d=S.dr[p.id];const n=p.rows.length;const nc=noContr(p.rows);
-    return `<button class="it" data-act="abrir" data-id="${p.id}" aria-current="${cur(p.id)}"><span class="k"><b>${esc(p.n)}</b><small>${esc(SIS[p.s].n)} · ${pl(n,'renglón','renglones')}${nc?` · ${nc} sin contrato`:''}</small></span>${d&&sucio(d)?`<span class="tag orange">Sin guardar</span>`:''}${chev}</button>`;}).join(''):`<div class="empty">Sin plantillas con ese nombre</div>`}</div>`;
+/* ═════ 3. Sistemas de osteosíntesis ═════ */
+function listaSistemas(){
+  const q=nrm(S.sm.q);
+  const vis=SM.filter(p=>!q||nrm(p.n+' '+p.rows.map(r=>r.t==='p'?nom(r.k):JG[r.j].n).join(' ')).includes(q));
+  const cur=id=>!tel()&&S.sm.modo==='editar'&&S.sm.sel===id;
+  let h=`<div class="pe-hd"><button class="btn solid big wide" data-act="nuevo">${I('mas')}Nuevo sistema</button>${bq('qsm','Buscar sistema',S.sm.q)}</div><div class="pe-sc">`;
+  h+=`<div class="grp">${vis.length?vis.map(p=>{const d=S.dr[p.id];
+    return `<button class="it" data-act="abrir" data-id="${p.id}" aria-current="${cur(p.id)}"><span class="k"><b>${esc(p.n)}</b><small>${esc(loTraeCorto(p.rows))}</small></span>${d&&sucio(d)?`<span class="tag orange">Sin guardar</span>`:''}${chev}</button>`;}).join(''):`<div class="empty">Ningún sistema con ese nombre</div>`}</div>`;
   if(SUG.length&&!q){
-    h+=`<div class="gt">${I('estrella','s14')}<span>Sugeridas</span><span class="sp"></span><span>${SUG.length}</span></div><div class="grp">`;
-    h+=SUG.map(p=>`<div class="sg" ${cur(p.id)?'style="background:var(--sel-bg)"':''}><div class="h"><span class="k"><b>${esc(p.n)}</b><small>${esc(SIS[p.s].n)} · ${pl(p.rows.length,'renglón','renglones')}</small></span>
-      <button class="ib" data-act="descartar" data-id="${p.id}" aria-label="Descartar ${esc(p.n)}" data-tip="Descartar sugerida">${I('x')}</button></div>
-      <div class="a"><button class="btn tint" data-act="usar" data-id="${p.id}" aria-label="Usar ${esc(p.n)} tal cual" data-tip="Agregarla tal cual">Usar</button><button class="btn gray" data-act="ajustar" data-id="${p.id}" aria-label="Ajustar ${esc(p.n)}" data-tip="Abrirla para cambiarla">Ajustar</button></div></div>`).join('');
+    h+=`<div class="gt">${I('estrella','s14')}<span>Sistemas sugeridos</span><span class="sp"></span><span>${SUG.length}</span></div><div class="grp">`;
+    h+=SUG.map(p=>`<div class="sg" ${cur(p.id)?'style="background:var(--sel-bg)"':''}><div class="h"><span class="k"><b>${esc(p.n)}</b><small>${esc(loTraeCorto(p.rows))}</small></span>
+      <button class="ib" data-act="descartar" data-id="${p.id}" aria-label="Descartar ${esc(p.n)}" data-tip="Descartar este sistema sugerido">${I('x')}</button></div>
+      <div class="a"><button class="btn tint" data-act="usar" data-id="${p.id}" aria-label="Usar ${esc(p.n)} tal cual" data-tip="Agregarlo tal cual">Usar</button><button class="btn gray" data-act="ajustar" data-id="${p.id}" aria-label="Ajustar ${esc(p.n)}" data-tip="Abrirlo para cambiarlo">Ajustar</button></div></div>`).join('');
     h+=`</div>`;
   }
   return h+`</div>`;}
 
-function pantallaSistema(){
-  const q=nrm(S.pl.qs);
-  const vis=ORDEN_SIS.filter(s=>!q||nrm(SIS[s].n+' '+SIS[s].it.map(([t,id])=>t==='p'?nom(id)+' '+(SIN[id]||[]).join(' '):JG[id].n).join(' ')).includes(q));
-  return `${atras('Plantillas','cancelarNueva')}<div class="step"><i>1</i>de 2</div>
-   <div class="ed-h"><h2 style="margin:0 0 12px;font-size:24px;letter-spacing:-.028em">¿De qué sistema es?</h2>${bq('qsis','Buscar sistema o pieza',S.pl.qs)}</div>
-   <div class="grp syl" style="margin-top:12px">${vis.length?vis.map(s=>{const e=empDe(s);const np=SIS[s].it.length;
-     return `<button class="it" data-act="elegirSis" data-id="${s}"><span class="k"><b>${esc(SIS[s].n)}</b><small>${pl(np,'renglón','renglones')} · ${e?`lo trae ${esc(e.n)}`:'sin proveedor este año'}</small></span>${chev}</button>`;}).join(''):`<div class="empty">Ningún sistema con ese nombre</div>`}</div>
-   ${!tel()?`<div class="abar"><span class="tx"></span><button class="btn gray" data-act="cancelarNueva">Cancelar</button></div>`:''}`;}
+const paso=(n,txt='')=>`<div class="step"><i>${n}</i>de 3${txt?' · '+txt:''}</div>`;
+/* Paso 1: ¿De dónde tomamos las piezas? */
+function pantallaOrigen(){
+  return `${atras('Sistemas','cancelarNuevo')}${paso(1)}
+   <div class="ed-h"><h2 style="margin:0;font-size:24px;letter-spacing:-.028em">¿De dónde tomamos las piezas?</h2></div>
+   <div class="choices" style="margin-top:12px">
+    <button class="choice" data-act="origen" data-v="grupo"><span class="ico">${I('doc')}</span><span class="tx"><b>De un grupo del contrato</b><span>Llega armado con las piezas del grupo; apagas lo que no va.</span></span>${chev}</button>
+    <button class="choice" data-act="origen" data-v="catalogo"><span class="ico">${I('clave')}</span><span class="tx"><b>Del catálogo</b><span>Buscas como la pides y vas tocando las piezas que lleva.</span></span>${chev}</button></div>
+   ${!tel()?`<div class="abar"><span class="tx"></span><button class="btn gray" data-act="cancelarNuevo">Cancelar</button></div>`:''}`;}
+/* Paso 2a: elegir el grupo del contrato */
+function pantallaGrupo(){
+  const q=nrm(S.sm.qg);
+  const vis=ORDEN_GR.filter(g=>!q||nrm(GR[g].n+' '+GR[g].c+' '+piezasDe(g).map(k=>nom(k)+' '+(SIN[k]||[]).join(' ')).join(' ')).includes(q));
+  return `${atras('Origen','origenVolver')}${paso(2)}
+   <div class="ed-h"><h2 style="margin:0 0 12px;font-size:24px;letter-spacing:-.028em">¿De qué grupo del contrato?</h2>${bq('qgr','Buscar grupo o pieza',S.sm.qg)}</div>
+   <div class="grp syl" style="margin-top:12px">${vis.length?vis.map(g=>{const e=empGr(g);
+     return `<button class="it" data-act="elegirGr" data-id="${g}"><span class="k"><b>${esc(GR[g].n)}</b><small>${pl(GR[g].it.length,'pieza','piezas')} · ${e?`lo trae ${esc(e.n)}`:'sin proveedor este año'}</small></span>${chev}</button>`;}).join(''):`<div class="empty">Ningún grupo con ese nombre</div>`}</div>
+   ${!tel()?`<div class="abar"><span class="tx"></span><button class="btn gray" data-act="origenVolver">Atrás</button></div>`:''}`;}
+/* Paso 2b: tocar piezas del catálogo */
+function pantallaCatalogo(){
+  const m=S.sm;const q=m.cq.trim();const lim=25+m.mas;
+  const itK=k=>{const on=m.ck.includes(k);const ct=contrEn(k);
+    return `<div class="row"><span class="k"><b>${esc(nom(k))}</b><small>${k}${ct?` · ${esc(EMP[ct.emp].n)}`:' · no contratada este año'}</small></span><button class="ib" style="${on?'background:var(--acc-solid);color:#fff':'background:var(--acc-soft);color:var(--acc)'}" data-act="ckTog" data-id="${k}" aria-pressed="${on}" aria-label="${on?'Quitar':'Agregar'} ${esc(nom(k))}" data-tip="${on?'Quitar del sistema':'Agregar al sistema'}">${I(on?'check':'mas')}</button></div>`;};
+  let lista;
+  if(q){const r=buscarCat(q);
+    lista=`<div class="gt"><span>${pl(r.length,'clave','claves')}</span></div>`+(r.length?`<div class="grp">${r.slice(0,lim).map(x=>itK(x[0])).join('')}${r.length>lim?`<button class="addx" data-act="ckMas">Ver más (${r.length-lim})</button>`:''}</div>`:`<div class="grp"><div class="empty">Sin resultados. Prueba con otra palabra.</div></div>`);}
+  else if(m.cc!==null){const r=CAT.filter(x=>x[1]===m.cc);
+    lista=`<div class="gt"><button class="back" style="min-height:44px" data-act="ckCatOut">${I('cl')}Categorías</button><span class="sp"></span><span>${r.length}</span></div><h3 style="margin:0 4px 8px;font-size:19px;letter-spacing:-.02em">${esc(CATS[m.cc])}</h3>
+     <div class="grp">${r.slice(0,lim).map(x=>itK(x[0])).join('')}${r.length>lim?`<button class="addx" data-act="ckMas">Ver más (${r.length-lim})</button>`:''}</div>`;}
+  else{const n=cuentaCat();lista=`<div class="gt"><span>O entra por categoría</span></div><div class="cats">${CATS.map((c,i)=>`<button class="cat" data-act="ckCatIn" data-id="${i}"><b>${esc(c)}</b><span>${n[i]}</span></button>`).join('')}</div>`;}
+  const el=m.ck.length?`<div class="grp" style="margin-top:12px"><div class="chips" aria-label="Piezas elegidas">${m.ck.map(k=>`<span class="chp">${esc(nom(k))}<button data-act="ckTog" data-id="${k}" aria-label="Quitar ${esc(nom(k))}" data-tip="Quitar">${I('x')}</button></span>`).join('')}</div></div>`:'';
+  return `<div class="has-abar">${atras('Origen','origenVolver')}${paso(2,'Toca las piezas que lleva')}
+   <div class="ed-h"><h2 style="margin:0 0 12px;font-size:24px;letter-spacing:-.028em">¿Qué piezas lleva?</h2>${bq('qck','Busca: cortical 3.5, DHS…',m.cq,'big')}</div>
+   ${el}${lista}
+   <div class="abar"><span class="tx">${pl(m.ck.length,'pieza elegida','piezas elegidas')}</span><button class="btn gray" data-act="origenVolver">Atrás</button><button class="btn solid big" data-act="ckSeguir" ${m.ck.length?'':'disabled'}>Seguir${m.ck.length?` (${m.ck.length})`:''}</button></div></div>`;}
 
 function renglon(r,j,d){
   const on=r.on;const nm=r.t==='p'?nom(r.k):JG[r.j].n;
-  const sw=`<button class="sw" role="switch" aria-checked="${on}" data-act="rwOn" data-j="${j}" aria-label="Pedir ${esc(nm)}" data-tip="${on?'Apagar: no va en la plantilla':'Prender: sí va en la plantilla'}"></button>`;
-  const otro=r.x?(()=>{const s=r.t==='p'?sisDeClave(r.k)[0]:null;return `<span class="tag blue">${r.t==='p'?`De ${esc(s?SIS[s].n:'otro sistema')}`:'Agregado'}</span>`;})():'';
-  const quitar=r.x?`<button class="inc" data-act="rwX" data-j="${j}" aria-label="Quitar ${esc(nm)} de la plantilla" data-tip="Quitar de la plantilla">${I('x')}Quitar</button>`:'';
+  const sw=`<button class="sw" role="switch" aria-checked="${on}" data-act="rwOn" data-j="${j}" aria-label="Pedir ${esc(nm)}" data-tip="${on?'Apagar: no va en el sistema':'Prender: sí va en el sistema'}"></button>`;
+  const otro=r.x?`<span class="tag blue">Agregada</span>`:'';
+  const quitar=r.x?`<button class="inc" data-act="rwX" data-j="${j}" aria-label="Quitar ${esc(nm)} del sistema" data-tip="Quitar del sistema">${I('x')}Quitar</button>`:'';
   if(r.t==='j'){
-    const ab=S.pl.inc[d.id+'|'+j];const J=JG[r.j];
+    const ab=S.sm.inc[d.id+'|'+j];const J=JG[r.j];
     return `<div class="rw ${on?'on':'off'} ${r.x?'extra':''}">${sw}<div class="t"><b>${esc(J.n)}</b><div class="sub"><span class="tag">${I('caja')}Juego completo</span>${tagJ(r.j)}${otro}
        <button class="inc" data-act="inc" data-j="${j}" aria-expanded="${!!ab}">Qué incluye${I('cr')}</button>${quitar}</div>
        ${ab?`<ul class="incl">${J.k.map(k=>`<li><span>${esc(nom(k))}</span><span class="code">${k}</span></li>`).join('')}<li><button class="inc" data-act="editJuego" data-id="${r.j}">${I('lapiz')}Editar este juego</button></li></ul>`:''}</div></div>`;
@@ -834,8 +887,8 @@ function renglon(r,j,d){
   const enJuego=!on&&d.rows.find(x=>x.t==='j'&&x.on&&JG[x.j].k.includes(r.k));
   return `<div class="rw ${on?'on':'off'} ${r.x?'extra':''}">${sw}<div class="t"><b>${esc(nom(r.k))}</b><div class="sub"><span class="code">${r.k}</span>${tagK(r.k)}${otro}${enJuego?`<span>· ya va en ${esc(JG[enJuego.j].n)}</span>`:''}${quitar}</div></div></div>`;
 }
-/* Vista previa interactiva: lo que llena quien pide (no la plantilla) */
-const ejDe=d=>S.pl.ej[d.id]||(S.pl.ej[d.id]={r:{},obs:''});
+/* Vista previa interactiva: lo que llena quien pide (no el sistema) */
+const ejDe=d=>S.sm.ej[d.id]||(S.sm.ej[d.id]={r:{},obs:''});
 const ejR=(d,j)=>{const E=ejDe(d);return E.r[j]||(E.r[j]={q:0,c:''});};
 function pzMedico(d,r,j){const e=ejR(d,j);const nm=nom(r.k);
   return `<div class="pq"><div class="pqh"><b>${esc(nm)}</b><span class="code">${r.k}</span></div>
@@ -845,13 +898,18 @@ function pzMedico(d,r,j){const e=ejR(d,j);const nm=nom(r.k);
 function txtProv(d,r,j){if(r.t==='j')return esc(JG[r.j].n);const e=ejR(d,j);
   const ps=[esc(nom(r.k))];if(e.c.trim())ps.push(esc(e.c.trim()));if(e.q)ps.push(`se usará${e.q>1?'n':''} ${e.q}`);
   if(!e.c.trim()&&!e.q)ps.push('<span class="muted">— lo que el médico escriba —</span>');return ps.join(' · ');}
-function papelProv(d){const on=d.rows.map((r,j)=>[r,j]).filter(([r])=>r.on);const e=empDe(d.s);const E=ejDe(d);
-  return `<div class="paper"><div class="ph">${esc(e?e.n:'Proveedor')} · cirugía del 22 de junio</div>${on.map(([r,j])=>`<div class="ln"><span>${txtProv(d,r,j)}</span>${r.t==='p'?`<span class="code">${r.k}</span>`:''}<span class="ok">${I('check','s14')}Confirmar</span></div>`).join('')||'<div class="ln muted">Sin renglones</div>'}
-    <div class="ob"><span>Observaciones del médico</span>${E.obs.trim()?esc(E.obs):'<span class="muted">— lo que el médico escriba —</span>'}</div></div>`;}
+/* El proveedor de cada renglón sale de su clave: si el sistema está repartido, cada quien ve y confirma su parte */
+const empRow=r=>{const ks=r.t==='p'?[r.k]:JG[r.j].k;for(const k of ks){const c=contrEn(k);if(c)return c.emp;}return '';};
+function papelProv(d){const on=d.rows.map((r,j)=>[r,j]).filter(([r])=>r.on);const E=ejDe(d);
+  const grupos={};on.forEach(x=>{const e=empRow(x[0]);(grupos[e]=grupos[e]||[]).push(x);});
+  const ks=Object.keys(grupos).sort((a,b)=>(a?0:1)-(b?0:1));const varios=ks.length>1;
+  if(!on.length)return `<div class="paper"><div class="ln muted">Sin renglones</div></div>`;
+  return ks.map(e=>`<div class="paper" style="margin-top:8px"><div class="ph">${e?esc(EMP[e].n):'Sin proveedor este año'} · cirugía del 22 de junio${varios&&e?' · su parte':''}</div>${grupos[e].map(([r,j])=>`<div class="ln"><span>${txtProv(d,r,j)}</span>${r.t==='p'?`<span class="code">${r.k}</span>`:''}${e?`<span class="ok">${I('check','s14')}Confirmar</span>`:`<span class="ok" style="color:var(--orange-text)">${I('warn','s14')}No contratada</span>`}</div>`).join('')}
+    <div class="ob"><span>Observaciones del médico</span>${E.obs.trim()?esc(E.obs):'<span class="muted">— lo que el médico escriba —</span>'}</div></div>`).join('');}
 function vistasPrevias(d){
-  const on=d.rows.map((r,j)=>[r,j]).filter(([r])=>r.on);const pv=S.pl.pv;const E=ejDe(d);
-  const med=`<div class="paper"><div class="ph">Pedido de material · ${esc(d.n||'Plantilla')}</div>
-    <p class="nota">${I('info','s14')}Esto lo llena quien pide, no la plantilla. Pruébalo.</p>
+  const on=d.rows.map((r,j)=>[r,j]).filter(([r])=>r.on);const pv=S.sm.pv;const E=ejDe(d);
+  const med=`<div class="paper"><div class="ph">Pedido de material · ${esc(d.n||'Sistema')}</div>
+    <p class="nota">${I('info','s14')}Esto lo llena quien pide, no el sistema. Pruébalo.</p>
     ${on.map(([r,j])=>r.t==='j'?`<div class="pq"><div class="pqh"><b>${esc(JG[r.j].n)}</b><span class="tag">${I('caja')}Juego completo</span></div></div>`:pzMedico(d,r,j)).join('')||'<div class="ln muted">Sin renglones</div>'}
     <div class="ob"><label for="ejo">Observaciones</label><textarea id="ejo" class="obx" data-in="ejo" rows="2" placeholder="p. ej. Favor de traer completo el set de colocación">${esc(E.obs)}</textarea></div></div>`;
   return `<div id="pvw"><div class="grp pv">
@@ -859,31 +917,32 @@ function vistasPrevias(d){
    <button class="pvh" data-act="pv" data-v="prov" aria-expanded="${!!pv.prov}"><span class="ico">${I('camion')}</span><span style="flex:1">Así lo verá el proveedor</span>${I('cr','cv')}</button>${pv.prov?`<div class="pvb" id="pv-prov">${papelProv(d)}</div>`:''}
   </div><p class="gf">Ninguna de las dos lleva precios.</p></div>`;}
 function agregarOtro(d){
-  if(!S.pl.add)return `<button class="addx" data-act="addOn">${I('mas')}Agregar pieza de otro sistema</button><button class="addx" data-act="nuevoJuego" style="box-shadow:inset 0 .5px 0 var(--sep)">${I('caja')}Crear juego completo</button>`;
-  const q=nrm(S.pl.addq).trim();let res=[];
-  if(q){const tk=q.split(/\s+/);const ya=new Set(d.rows.map(idDe));const vistos=new Set();
-    ORDEN_SIS.forEach(s=>SIS[s].it.forEach(([t,id])=>{if(vistos.has(id)||ya.has(id))return;
-      const txt=nrm(t==='p'?nom(id)+' '+(SIN[id]||[]).join(' ')+' '+id+' '+(CK[id]?.ofi||''):JG[id].n);
-      if(tk.every(w=>txt.includes(w)||(ALIAS[w]&&txt.includes(ALIAS[w])))){vistos.add(id);res.push([t,id,s]);}}));
+  if(!S.sm.add)return `<button class="addx" data-act="addOn">${I('mas')}Agregar pieza</button><button class="addx" data-act="nuevoJuego" style="box-shadow:inset 0 .5px 0 var(--sep)">${I('caja')}Crear juego completo</button>`;
+  const q=nrm(S.sm.addq).trim();let res=[];
+  if(q){const ya=new Set(d.rows.map(idDe));const tk=q.split(/\s+/);
+    Object.keys(JG).forEach(j=>{if(!ya.has(j)&&tk.every(w=>nrm(JG[j].n).includes(w)))res.push(['j',j]);});
+    buscarCat(S.sm.addq).forEach(r=>{if(!ya.has(r[0]))res.push(['p',r[0]]);});
     res=res.slice(0,6);}
-  return `<div class="addp"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-width:0">${bq('qadd','Busca como la pides: cortical 4.5',S.pl.addq)}</div><button class="btn plain" data-act="addOff">Listo</button></div>
-    ${q?(res.length?res.map(([t,id,s])=>`<div class="res"><span class="k"><b>${esc(t==='p'?nom(id):JG[id].n)}</b><small>${t==='p'?id+' · ':'Juego completo · '}${esc(SIS[s].n)}${t==='p'&&!contrEn(id)?' · no contratada este año':''}</small></span><button class="ib" style="background:var(--acc-soft);color:var(--acc)" data-act="addK" data-t="${t}" data-id="${id}" aria-label="Agregar ${esc(t==='p'?nom(id):JG[id].n)}" data-tip="Agregar">${I('mas')}</button></div>`).join(''):`<p class="gf" style="margin:10px 0">Nada con ese nombre en los sistemas.</p>`):`<p class="gf" style="margin:8px 0 6px">Busca en todos los sistemas.</p>`}</div>`;}
+  return `<div class="addp"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-width:0">${bq('qadd','Busca como la pides: cortical 4.5',S.sm.addq)}</div><button class="btn plain" data-act="addOff">Listo</button></div>
+    ${q?(res.length?res.map(([t,id])=>`<div class="res"><span class="k"><b>${esc(t==='p'?nom(id):JG[id].n)}</b><small>${t==='p'?id+(contrEn(id)?' · '+esc(EMP[contrEn(id).emp].n):' · no contratada este año'):'Juego completo'}</small></span><button class="ib" style="background:var(--acc-soft);color:var(--acc)" data-act="addK" data-t="${t}" data-id="${id}" aria-label="Agregar ${esc(t==='p'?nom(id):JG[id].n)}" data-tip="Agregar">${I('mas')}</button></div>`).join(''):`<p class="gf" style="margin:10px 0">Nada con ese nombre en el catálogo.</p>`):`<p class="gf" style="margin:8px 0 6px">Busca en todo el catálogo de claves.</p>`}</div>`;}
 function editor(){
-  const d=borrador();if(!d)return `<div class="empty">Elige una plantilla</div>`;
-  const e=empDe(d.s);const on=prendidos(d.rows).length;const dirty=sucio(d);
-  const back=atras('Plantillas',d.nuevo?'cancelarNueva':'atras');
-  let h=`${back}${d.nuevo?`<div class="step"><i>2</i>de 2 · Apaga lo que no va y guarda</div>`:''}
-   <div class="ed-h"><label class="sr" for="nm">Nombre de la plantilla</label><input id="nm" class="nm" data-in="nm" value="${esc(d.n)}" autocomplete="off" placeholder="${esc(SIS[d.s].pl)}">
-    <div class="meta"><span>Sistema <b>${esc(SIS[d.s].n)}</b></span>${d.nuevo?`<button class="btn plain" style="min-height:32px;padding:0 4px" data-act="cambiarSis">Cambiar</button>`:''}<span class="dot"></span><span>Este año lo trae: ${e?esc(e.n):'<b>nadie todavía</b>'}</span></div></div>
-   <div class="cnt"><span>${on} de ${d.rows.length} prendidos</span><span class="sp"></span></div>
-   <div class="grp">${d.rows.map((r,j)=>renglon(r,j,d)).join('')}<div style="box-shadow:inset 0 .5px 0 var(--sep)">${agregarOtro(d)}</div></div>
+  const d=borrador();if(!d)return `<div class="empty">Elige un sistema</div>`;
+  const on=prendidos(d.rows);const dirty=sucio(d);const T=loTrae(on);
+  const back=atras(d.nuevo?'Origen':'Sistemas',d.nuevo?'origenVolver':'atras');
+  let h=`${back}${d.nuevo?paso(3,'Apaga lo que no va y guarda'):''}
+   <div class="ed-h"><label class="sr" for="nm">Nombre corto del sistema</label><input id="nm" class="nm" data-in="nm" value="${esc(d.n)}" autocomplete="off" placeholder="Nombre corto, p. ej. DHS" data-tip="Nombre corto: así lo escoge el médico">
+    <p class="nota" id="dupn" role="status" style="color:var(--orange-text);margin:2px 0 0">${avisoDup(d)}</p>
+    <div class="meta"><span>${T.txt}</span>${T.no?`<span class="tag orange tw">${I('warn')}${pl(T.no,'pieza no contratada','piezas no contratadas')} este año</span>`:''}</div></div>
+   <div class="cnt"><span>${on.length} de ${d.rows.length} prendidos</span><span class="sp"></span></div>
+   <div class="grp">${d.rows.map((r,j)=>renglon(r,j,d)).join('')||'<div class="empty">Sin piezas todavía</div>'}<div style="box-shadow:inset 0 .5px 0 var(--sep)">${agregarOtro(d)}</div></div>
    ${vistasPrevias(d)}`;
-  const txt=d.nuevo||d.sug?'Aún no está guardada':dirty?'Cambios sin guardar':'Sin cambios';
-  h+=`<div class="abar"><span class="tx">${dirty?I('info','s14'):I('check','s14')}${txt}</span>${dirty&&!d.nuevo&&!d.sug?`<button class="btn gray" data-act="descartarCambios">Deshacer cambios</button>`:''}${d.nuevo?`<button class="btn gray" data-act="cancelarNueva">Cancelar</button>`:''}<button class="btn solid big" data-act="guardar" ${on?'':'disabled'}>${d.sug?'Guardar plantilla':'Guardar'}</button></div>`;
+  const txt=d.nuevo||d.sug?'Aún no está guardado':dirty?'Cambios sin guardar':'Sin cambios';
+  h+=`<div class="abar"><span class="tx">${dirty?I('info','s14'):I('check','s14')}${txt}</span>${dirty&&!d.nuevo&&!d.sug?`<button class="btn gray" data-act="descartarCambios">Deshacer cambios</button>`:''}${d.nuevo?`<button class="btn gray" data-act="cancelarNuevo">Cancelar</button>`:''}<button class="btn solid big" data-act="guardar" ${on.length&&d.n.trim()&&!nomRepetido(d)?'':'disabled'}>${d.sug?'Guardar sistema':'Guardar'}</button></div>`;
   return `<div class="has-abar">${h}</div>`;}
-function secPlantillas(){
-  const ed=S.pl.modo==='sistema'?pantallaSistema():S.pl.modo==='editar'?editor():`<div class="empty">Elige una plantilla</div>`;
-  return marco(listaPlantillas(),ed);}
+function secSistemas(){
+  const m=S.sm.modo;
+  const ed=m==='origen'?pantallaOrigen():m==='grupo'?pantallaGrupo():m==='catalogo'?pantallaCatalogo():m==='editar'?editor():`<div class="empty">Elige un sistema</div>`;
+  return marco(listaSistemas(),ed);}
 
 /* ═════ 2. Catálogo ═════ */
 function buscarCat(q){
@@ -909,20 +968,21 @@ function listaCat(){
   return h+`</div>`;}
 function ficha(){
   const k=S.cat.sel;const c=CK[k];if(!c)return `<div class="empty">Busca una pieza o elige una categoría</div>`;
-  const eq=EQUIV[k];const ct=Object.values(CTR).filter(x=>vigente(x)&&x.pz[k]&&vivoEn(x,x.pz[k].s,HOY));
+  const eq=EQUIV[k];const x=contrEn(k);const usan=[...SM,...SUG.map(s=>({...s,sug:1}))].filter(p=>p.rows.some(r=>r.t==='p'?r.k===k:JG[r.j].k.includes(k)));
   let h=`${atras(S.cat.q?'Resultados':S.cat.c!==null?CATS[S.cat.c]:'Catálogo')}<div class="fi">
    <div class="fi-h"><div class="pc">${k} · ${esc(CATS[c.cat])}</div><label class="sr" for="cc">Nombre corto</label><input id="cc" class="nm" style="width:100%;border:0;background:transparent;font-size:24px;font-weight:700;letter-spacing:-.028em;color:var(--label);padding:6px 8px;margin:2px -8px 0;border-radius:10px;min-height:44px" data-in="corto" data-id="${k}" value="${esc(c.corto)}" autocomplete="off" data-tip="Nombre corto: tócalo para cambiarlo"></div>`;
-  h+=`<div><div class="gt" style="margin-top:6px"><span>Este año</span></div><div class="grp">${ct.length?ct.map(x=>{const P=x.pz[k];
-     return `<div class="row"><span class="k"><b>${esc(SIS[P.s].n)}</b><span class="tag green tw">${I('check')}Contratada ${anioDe(x.ini)} · ${esc(EMP[x.emp].n)}</span></span><span class="v">${P.p?`<span class="price">${$(P.p)}</span><br><small>sin IVA</small>`:'<small>Sin precio</small>'}</span><button class="ib" aria-label="Solo jefatura ve el precio" data-tip="Solo jefatura ve el precio">${I('candado')}</button></div>`;}).join(''):`<div class="row"><span class="tag">No contratada este año</span></div>`}</div></div>`;
+  h+=`<div><div class="gt" style="margin-top:6px"><span>Este año</span></div><div class="grp">${x?(()=>{const P=x.pz[k];
+     return `<div class="row"><span class="k"><b>${esc(EMP[x.emp].n)}</b><small>Contrato ${anioDe(x.ini)} · ${esc(GR[P.g].n)}</small><span class="tag green tw">${I('check')}Contratada</span></span><span class="v">${P.p?`<span class="price">${$(P.p)}</span><br><small>sin IVA</small>`:'<small>Sin precio</small>'}</span><button class="ib" aria-label="Solo jefatura ve el precio" data-tip="Solo jefatura ve el precio">${I('candado')}</button></div>`;})():`<div class="row"><span class="tag orange">${I('warn')}No contratada este año</span></div>`}</div><p class="gf">Una clave solo puede estar contratada con un proveedor a la vez.</p></div>`;
+  if(usan.length)h+=`<div><div class="gt" style="margin-top:6px"><span>Sistemas de osteosíntesis que la llevan</span></div><div class="grp">${usan.map(p=>`<button class="row" data-act="abrirDesde" data-id="${p.id}"><span class="k"><b>${esc(p.n)}</b>${p.sug?'<small>Sistema sugerido</small>':''}</span>${chev}</button>`).join('')}</div></div>`;
   h+=`<div><div class="gt" style="margin-top:6px"><span>Otros nombres con que la buscan</span></div><div class="grp"><div class="chips">${(SIN[k]||[]).map((s,j)=>`<span class="chp">${esc(s)}<button data-act="sinX" data-j="${j}" aria-label="Quitar ${esc(s)}" data-tip="Quitar">${I('x')}</button></span>`).join('')}<input data-in="sin" placeholder="Agregar y Enter" aria-label="Agregar otro nombre" autocomplete="off" enterkeyhint="done"></div></div></div>`;
   if(eq)h+=`<div><div class="gt" style="margin-top:6px"><span>Es la misma pieza que</span></div><div class="grp"><button class="row" data-act="selK" data-id="${eq}"><span class="tag">${I('igual')}</span><span class="k"><b>${esc(nom(eq))}</b><small>${eq}</small></span>${chev}</button></div></div>`;
   h+=`<div class="grp"><button class="pvh" data-act="ofi" aria-expanded="${S.cat.ofi}"><span style="flex:1">Nombre oficial</span>${I('cr','cv')}</button>${S.cat.ofi?`<div class="ofi">${esc(c.ofi)}</div>`:''}</div>`;
   return h+`</div>`;}
 function secCatalogo(){return marco(listaCat(),ficha());}
 
-/* ═════ 3. Proveedores y contratos ═════ */
+/* ═════ 1. Proveedores y contratos ═════ */
 function resumenEmp(id){const c=ctrActual(id)||ctrsDe(id)[0];if(!c)return 'Sin contrato';
-  const st=estado(c);return `Contrato ${anioDe(c.ini)} · ${pl(sisVivos(c).length,'sistema','sistemas')}${st==='ext'?' · en extensión':st==='ant'?' · terminado':st==='fut'?' · empieza el '+fC(c.ini):''}`;}
+  const st=estado(c);return `Contrato ${anioDe(c.ini)} · ${pl(grVivos(c).length,'grupo','grupos')} · ${pl(clavesVivas(c),'clave','claves')}${st==='ext'?' · en extensión':st==='ant'?' · terminado':st==='fut'?' · empieza el '+fC(c.ini):''}`;}
 function listaProv(){
   return `<div class="pe-hd"><button class="btn solid big wide" data-act="altaProv">${I('mas')}Agregar proveedor</button></div><div class="pe-sc"><div class="grp">${ORDEN_EMP.map(id=>{const E=EMP[id];
     return `<button class="it" data-act="selP" data-id="${id}" aria-current="${!tel()&&S.pr.sel===id}"><span class="k"><b>${esc(E.n)}</b><small>${resumenEmp(id)}</small></span>${chev}</button>`;}).join('')}</div></div>`;}
@@ -935,14 +995,14 @@ function tarjetaCtr(c){
   h+=`<div class="kpi"><div><span>Vigencia</span><b>${fC(c.ini)} – ${fC(c.fin)}</b></div><div><span>Partida</span><b>${c.partida?esc(c.partida):'<span class="muted" style="font-weight:400">Sin partida</span>'}</b></div></div>`;
   if(st==='ext')h+=`<div style="padding:12px 14px 0"><div class="banner orange">${I('reloj')}<span class="tx"><b>En extensión desde el ${fL(diaSig(c.fin))}</b><br><span class="muted">Mismo proveedor y mismos precios. Pedir material nunca se bloquea.</span></span><button class="btn gray" data-act="ext" data-id="${c.id}">Anotar extensión</button></div></div>`;
   if(c.ext.length)h+=`<div class="lh"><span>Extensiones anotadas</span></div>${c.ext.map(x=>`<div class="row"><span class="k"><b>Desde ${esc(x.f)}</b>${x.nota?`<small>${esc(x.nota)}</small>`:''}</span><span class="v num">${$(x.m)}</span></div>`).join('')}`;
-  h+=`<div class="lh"><span>Qué trae</span><span class="sp"></span><span>${pl(c.sis.length,'sistema','sistemas')}</span></div>`;
-  h+=c.sis.length?c.sis.map(s=>{const n=Object.values(c.pz).filter(p=>p.s===s).length;const sale=c.sale[s];
-    return `<button class="row" data-act="verSis" data-c="${c.id}" data-id="${s}"><span class="k"><b>${esc(SIS[s].n)}</b><small>${pl(n,'pieza','piezas')}${sale?` · pasó a otro proveedor el ${fC(sale)}`:''}</small></span>${chev}</button>`;}).join(''):`<div class="row"><span class="k muted">Todavía no trae ningún sistema</span></div>`;
-  h+=`<div class="acts2"><button class="btn tint" data-act="subir" data-id="${c.id}">${I('subir','s14')}Subir su Excel</button><button class="btn gray" data-act="sisMano" data-id="${c.id}">${I('mas','s14')}Agregar sistema</button></div>`;
+  h+=`<div class="lh"><span>Qué trae</span><span class="sp"></span><span>${pl(c.grp.length,'grupo','grupos')}</span></div>`;
+  h+=c.grp.length?c.grp.map(g=>{const n=Object.values(c.pz).filter(p=>p.g===g).length;const sale=c.sale[g];
+    return `<button class="row" data-act="verGr" data-c="${c.id}" data-id="${g}"><span class="k"><b>${esc(GR[g].n)}</b><small>${pl(n,'clave','claves')}${sale?` · pasó a otro proveedor el ${fC(sale)}`:''}</small></span>${chev}</button>`;}).join(''):`<div class="row"><span class="k muted">Todavía no trae ningún grupo</span></div>`;
+  h+=`<div class="acts2"><button class="btn tint" data-act="subir" data-id="${c.id}">${I('subir','s14')}Subir su Excel</button><button class="btn gray" data-act="grMano" data-id="${c.id}">${I('mas','s14')}Agregar grupos a mano</button></div>`;
   if(c.disc.length)h+=`<button class="row" style="box-shadow:inset 0 .5px 0 var(--sep)" data-act="verDisc" data-id="${c.id}"><span class="k"><b>Discrepancias resueltas: ${c.disc.length}</b><small>Registro de respaldo: qué se decidió, quién y cuándo</small></span>${chev}</button>`;
   return h+`</div>`;}
 function fichaProv(){
-  if(S.pr.vista==='sis')return sistemaCtr();
+  if(S.pr.vista==='gr')return grupoCtr();
   const id=S.pr.sel,E=EMP[id];if(!E)return `<div class="empty">Elige un proveedor</div>`;
   const cs=ctrsDe(id);const cur=ctrActual(id);const ant=cs.filter(c=>c!==cur&&estado(c)==='ant');const otros=cs.filter(c=>!ant.includes(c));
   const f=(lbl,key,type='text')=>`<label class="row"><span class="k" style="flex:0 0 96px"><b style="font-weight:500;font-size:15px">${lbl}</b></span><input class="f" type="${type}" data-in="emp" data-id="${id}" data-k="${key}" value="${esc(E[key])}" autocomplete="off"></label>`;
@@ -954,22 +1014,22 @@ function fichaProv(){
    <div class="gt"><span>Contacto</span></div><div class="grp">${f('Persona','con')}${f('Teléfono','tel','tel')}${f('Correo','mail','email')}</div>
    <div class="gt"><span>Personas con acceso</span><span class="sp"></span>${I('candado','s14')}</div><div class="grp">${E.per.length?E.per.map(([n,u])=>`<div class="row">${I('persona')}<span class="k"><b>${esc(n)}</b><small>${esc(u)}</small></span></div>`).join(''):`<div class="row"><span class="k muted">Nadie todavía</span></div>`}</div>
    <p class="gf">Solo lectura: las cuentas se administran en Acceso.</p>`;}
-function sistemaCtr(){
-  const c=CTR[S.pr.ctr],s=S.pr.sis;if(!c||!c.sis.includes(s)){S.pr.vista='ficha';return fichaProv();}
-  const pz=Object.entries(c.pz).filter(([k,p])=>p.s===s);
+function grupoCtr(){
+  const c=CTR[S.pr.ctr],g=S.pr.gr;if(!c||!c.grp.includes(g)){S.pr.vista='ficha';return fichaProv();}
+  const pz=Object.entries(c.pz).filter(([k,p])=>p.g===g);
   let h=`<button class="back" data-act="volverFicha">${I('cl')}${esc(EMP[c.emp].n)}</button>
-   <div class="ed-h"><h2 style="margin:0;font-size:24px;letter-spacing:-.028em">${esc(SIS[s].n)}</h2><div class="meta"><span>Contrato ${anioDe(c.ini)} · ${esc(c.num)}</span></div>
-   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn gray" data-act="quitarSis" data-c="${c.id}" data-id="${s}" style="color:var(--red-text)">${I('x','s14')}Quitar sistema</button></div></div>`;
-  h+=`<div class="gt"><span>${pl(pz.length,'pieza','piezas')}</span><span class="sp"></span><span>Precio sin IVA</span></div><div class="grp">${pz.map(([k,p])=>`<div class="row pzr"><span class="k"><b>${esc(nom(k))}</b><small>${k}</small></span><label class="pr"><span class="sr">Precio de ${esc(nom(k))}</span><span aria-hidden="true">$</span><input class="f num" data-in="precio" data-c="${c.id}" data-id="${k}" inputmode="decimal" value="${p.p!=null?p.p.toLocaleString('es-MX',{minimumFractionDigits:2}):''}" placeholder="Precio" autocomplete="off"></label><button class="ib" data-act="mover" data-c="${c.id}" data-id="${k}" aria-label="Mover ${esc(nom(k))} a otro sistema" data-tip="Mover a otro sistema">${I('mover')}</button></div>`).join('')||'<div class="empty">Sin piezas</div>'}</div>
-   <p class="gf">Solo jefatura ve los precios. Se pueden poner después.</p>`;
+   <div class="ed-h"><div class="pc" style="font-size:13px;font-weight:600;color:var(--label2)">Grupo del contrato</div><h2 style="margin:2px 0 0;font-size:24px;letter-spacing:-.028em">${esc(GR[g].n)}</h2><div class="meta"><span>Contrato ${anioDe(c.ini)} · ${esc(c.num)}</span></div>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn gray" data-act="quitarGr" data-c="${c.id}" data-id="${g}" style="color:var(--red-text)">${I('x','s14')}Quitar grupo</button></div></div>`;
+  h+=`<div class="gt"><span>${pl(pz.length,'clave','claves')}</span><span class="sp"></span><span>Precio sin IVA</span></div><div class="grp">${pz.map(([k,p])=>`<div class="row pzr"><span class="k"><b>${esc(nom(k))}</b><small>${k}${p.hasta?` · pasó a otro proveedor el ${fC(p.hasta)}`:''}</small></span><label class="pr"><span class="sr">Precio de ${esc(nom(k))}</span><span aria-hidden="true">$</span><input class="f num" data-in="precio" data-c="${c.id}" data-id="${k}" inputmode="decimal" value="${p.p!=null?p.p.toLocaleString('es-MX',{minimumFractionDigits:2}):''}" placeholder="Precio" autocomplete="off"></label><button class="ib" data-act="mover" data-c="${c.id}" data-id="${k}" aria-label="Mover ${esc(nom(k))} a otro grupo" data-tip="Mover a otro grupo">${I('mover')}</button></div>`).join('')||'<div class="empty">Sin claves</div>'}</div>
+   <p class="gf">Solo jefatura ve los precios. Se pueden poner después. El médico no ve los grupos: escoge sistemas de osteosíntesis.</p>`;
   return h;}
 function secProveedores(){return marco(listaProv(),fichaProv());}
 
-/* ═════ 3a. Agregar proveedor / contrato / sistemas a mano ═════ */
+/* ═════ 1a. Agregar proveedor / contrato / grupos a mano ═════ */
 function altaNueva(modo,emp){
   const ult=emp?ctrsDe(emp)[0]:null;const a=ult?anioDe(ult.ini)+1:2026;
   S.al={modo,emp:emp||null,paso:modo==='nuevo'?1:2,p:{n:'',con:'',tel:'',mail:''},
-    c:{num:'',anio:a,ini:ult?`${a}-01-01`:'2026-06-01',fin:`${a}-12-31`,partida:''},camino:null,sis:[],pasar:{},q:'',ver:{},ctr:null};}
+    c:{num:'',anio:a,ini:ult?`${a}-01-01`:'2026-06-01',fin:`${a}-12-31`,partida:''},camino:null,grp:[],pasar:{},q:'',ver:{},otros:false,ctr:null};}
 const perAl=()=>S.al.ctr?CTR[S.al.ctr]:{ini:S.al.c.ini,fin:S.al.c.fin};
 const empAl=()=>S.al.ctr?CTR[S.al.ctr].emp:S.al.emp||'__nuevo';
 const valido=()=>{const al=S.al;if(al.paso===1)return !!al.p.n.trim();if(al.paso===2)return !!al.c.num.trim()&&!!al.c.ini&&!!al.c.fin&&al.c.ini<=al.c.fin;return true;};
@@ -978,7 +1038,7 @@ function secAlta(){
   const nomE=al.emp?EMP[al.emp].n:(al.p.n.trim()||'Proveedor nuevo');
   const pasos=al.modo==='nuevo'?['Proveedor','Contrato','Qué trae']:al.modo==='contrato'?['Contrato','Qué trae']:[];
   const idx=al.modo==='nuevo'?p:p-1;
-  const tit=al.modo==='nuevo'?'Agregar proveedor':al.modo==='contrato'?'Agregar contrato':`Sistemas del contrato ${anioDe(CTR[al.ctr].ini)}`;
+  const tit=al.modo==='nuevo'?'Agregar proveedor':al.modo==='contrato'?'Agregar contrato':`Grupos del contrato ${anioDe(CTR[al.ctr].ini)}`;
   let h=`<div class="wz"><div class="wz-h"><button class="back" data-act="salirAlta">${I('cl')}${al.emp?esc(EMP[al.emp].n):'Proveedores'}</button></div><div class="wz-h" style="padding-top:0"><h1>${tit}</h1></div>
    ${pasos.length?`<ol class="steps" style="grid-template-columns:repeat(${pasos.length},minmax(0,1fr))">${pasos.map((t,i)=>`<li class="${i+1<idx?'done':''}" ${i+1===idx?'aria-current="step"':''}>${i+1}. ${t}</li>`).join('')}</ol>`:''}`;
   const fld=(lbl,k,obj,o={})=>`<label class="fld"><span class="lbl">${lbl}</span><input class="f ${o.cls||''}" data-in="al" data-o="${obj}" data-k="${k}" type="${o.type||'text'}" value="${esc(S.al[obj][k])}" placeholder="${esc(o.ph||'')}" autocomplete="off" ${o.im?`inputmode="${o.im}"`:''}></label>`;
@@ -990,25 +1050,29 @@ function secAlta(){
     h+=`<h2>El contrato de ${esc(nomE)}</h2><div class="grp frm">${fld('Número de contrato','num','c',{ph:`p. ej. LP-OST-${al.c.anio}-045`})}
       <div class="f2c">${fld('Año','anio','c',{type:'number',im:'numeric'})}${fld('Partida (opcional)','partida','c',{ph:'p. ej. Partida 3'})}</div>
       <div class="f2c">${fld('Vigente desde','ini','c',{type:'date'})}${fld('Hasta','fin','c',{type:'date'})}</div></div>
-      <p class="gf">Con la vigencia la app sabe a quién le toca cada sistema en cada fecha.</p>`;
+      <p class="gf">Con la vigencia la app sabe a quién le toca cada clave en cada fecha.</p>`;
     h+=fbar('',`${al.modo==='nuevo'?`<button class="btn gray big" data-act="alAtras">Atrás</button>`:''}<button class="btn solid big" data-act="alSig" ${valido()?'':'disabled'}>Siguiente</button>`);
   }else if(!al.camino){
     h+=`<h2>¿Qué trae este contrato?</h2>
-     <div class="choices"><button class="choice rec" data-act="camino" data-v="excel"><span class="ico">${I('hoja')}</span><span class="tx"><b>Subir su Excel <span class="tag green">Recomendado</span></b><span>La app lee sistemas, piezas y precios, y los compara con el catálogo nacional.</span></span>${chev}</button>
-      <button class="choice" data-act="camino" data-v="mano"><span class="ico">${I('lista')}</span><span class="tx"><b>Agregar sistemas a mano</b><span>Eliges los sistemas; los precios se ponen después.</span></span>${chev}</button></div>`;
+     <div class="choices"><button class="choice rec" data-act="camino" data-v="excel"><span class="ico">${I('hoja')}</span><span class="tx"><b>Subir su Excel <span class="tag green">Recomendado</span></b><span>La app lee grupos, claves y precios, y los compara con el catálogo nacional.</span></span>${chev}</button>
+      <button class="choice" data-act="camino" data-v="mano"><span class="ico">${I('lista')}</span><span class="tx"><b>Agregar grupos a mano</b><span>Eliges los grupos; los precios se ponen después.</span></span>${chev}</button></div>`;
     h+=fbar('',`<button class="btn gray big" data-act="alAtras">Atrás</button>`);
   }else{
     const q=nrm(al.q);const per=perAl();const e=empAl();
-    const vis=ORDEN_SIS.filter(s=>!q||nrm(SIS[s].n+' '+piezasDe(s).map(nom).join(' ')).includes(q));
-    h+=`${al.modo!=='sistemas'?`<div style="display:flex;align-items:center;gap:8px;margin:0 0 6px"><h2 style="flex:1;margin:0">¿Qué sistemas trae?</h2><button class="btn plain" data-act="camino" data-v="">Cambiar camino</button></div>`:''}
-     ${bq('qal','Buscar sistema o pieza',al.q)}
-     <div class="grp" style="margin-top:12px">${vis.map(s=>{const on=al.sis.includes(s);const d=duenoSis(s,per,e);const ps=piezasDe(s);const ab=al.ver[s];
-       const quien=al.pasar[s]?`pasa de ${esc(EMP[CTR[al.pasar[s]].emp].n)}`:d&&!on?`lo trae ${esc(EMP[d.emp].n)}`:on?'en este contrato':'sin proveedor en esas fechas';
-       return `<div class="rw sy ${on?'on':'off'}"><button class="sw" role="switch" aria-checked="${on}" data-act="alSw" data-id="${s}" aria-label="${esc(SIS[s].n)} en este contrato" data-tip="${on?'Quitar de este contrato':'Agregar a este contrato'}"></button><div class="t"><b>${esc(SIS[s].n)}</b><div class="sub"><span>${pl(ps.length,'pieza','piezas')} · ${quien}</span>
-        ${on?`<button class="inc" data-act="alVer" data-id="${s}" aria-expanded="${!!ab}">Ver piezas${I('cr')}</button>`:''}</div>
-        ${on&&ab?`<ul class="incl">${ps.map(k=>`<li><span>${esc(nom(k))}</span><span class="code">${k}</span></li>`).join('')}</ul>`:''}</div></div>`;}).join('')||'<div class="empty">Ningún sistema con ese nombre</div>'}</div>
-     <p class="gf">Un sistema solo puede estar con un proveedor a la vez.</p>`;
-    h+=fbar(`${pl(al.sis.length,'sistema','sistemas')}`,`${al.modo==='sistemas'?`<button class="btn gray big" data-act="salirAlta">Cancelar</button>`:`<button class="btn gray big" data-act="alAtras">Atrás</button>`}<button class="btn solid big" data-act="alGuardar" ${al.sis.length||al.modo==='sistemas'?'':'disabled'}>Guardar</button>`);
+    const vis=ORDEN_GR.filter(g=>!q||nrm(GR[g].n+' '+piezasDe(g).map(nom).join(' ')).includes(q));
+    const libres=vis.filter(g=>al.grp.includes(g)||!duenoGr(g,per,e)).sort((a,b)=>(al.grp.includes(a)?0:1)-(al.grp.includes(b)?0:1));
+    const ocupados=vis.filter(g=>!libres.includes(g));
+    const rw=g=>{const on=al.grp.includes(g);const d=duenoGr(g,per,e);const ps=piezasDe(g);const ab=al.ver[g];
+       const quien=al.pasar[g]?`pasa de ${esc(EMP[CTR[al.pasar[g]].emp].n)}`:d&&!on?`lo trae ${esc(EMP[d.emp].n)}`:on?'en este contrato':'sin proveedor en esas fechas';
+       return `<div class="rw sy ${on?'on':'off'}"><button class="sw" role="switch" aria-checked="${on}" data-act="alSw" data-id="${g}" aria-label="${esc(GR[g].n)} en este contrato" data-tip="${on?'Quitar de este contrato':'Agregar a este contrato'}"></button><div class="t"><b>${esc(GR[g].n)}</b><div class="sub"><span>${pl(ps.length,'clave','claves')} · ${quien}</span>
+        ${on?`<button class="inc" data-act="alVer" data-id="${g}" aria-expanded="${!!ab}">Ver claves${I('cr')}</button>`:''}</div>
+        ${on&&ab?`<ul class="incl">${ps.map(k=>`<li><span>${esc(nom(k))}</span><span class="code">${k}</span></li>`).join('')}</ul>`:''}</div></div>`;};
+    h+=`${al.modo!=='grupos'?`<div style="display:flex;align-items:center;gap:8px;margin:0 0 6px"><h2 style="flex:1;margin:0">¿Qué grupos trae?</h2><button class="btn plain" data-act="camino" data-v="">Cambiar camino</button></div>`:''}
+     ${bq('qal','Buscar grupo o pieza',al.q)}
+     <div class="grp" style="margin-top:12px">${libres.map(rw).join('')||'<div class="empty">Ningún grupo libre con ese nombre</div>'}</div>
+     ${ocupados.length?`<div class="grp" style="margin-top:12px"><button class="pvh" data-act="alOtros" aria-expanded="${!!al.otros}"><span style="flex:1">Ya los trae otro proveedor <span class="muted" style="font-weight:400">· ${ocupados.length}</span></span>${I('cr','cv')}</button>${al.otros?ocupados.map(rw).join(''):''}</div>`:''}
+     <p class="gf">Un grupo, y cada una de sus claves, solo puede estar con un proveedor a la vez.</p>`;
+    h+=fbar(`${pl(al.grp.length,'grupo','grupos')}`,`${al.modo==='grupos'?`<button class="btn gray big" data-act="salirAlta">Cancelar</button>`:`<button class="btn gray big" data-act="alAtras">Atrás</button>`}<button class="btn solid big" data-act="alGuardar" ${al.grp.length||al.modo==='grupos'?'':'disabled'}>Guardar</button>`);
   }
   return h+`</div>`;}
 /* Crea el proveedor y el contrato (o usa los que ya existen) */
@@ -1017,18 +1081,23 @@ function crearDesdeAlta(){
   let e=al.emp;
   if(!e){e='e'+(++nEmp);EMP[e]={n:al.p.n.trim(),con:al.p.con.trim(),tel:al.p.tel.trim(),mail:al.p.mail.trim(),per:[]};ORDEN_EMP.push(e);al.emp=e;}
   const id='c'+(++nCtr);nuevoCtr(id,{emp:e,num:al.c.num.trim(),ini:al.c.ini,fin:al.c.fin,partida:al.c.partida.trim()});al.ctr=id;return CTR[id];}
-function pasarSistema(s,de,a){const c2=CTR[de];c2.sale[s]=a.ini<=c2.ini?c2.ini:a.ini;if(c2.sale[s]<=c2.ini)quitarSis(c2,s);
-  const ps=pedQueCambian(s,a.ini).filter(p=>p.e===c2.emp);ps.forEach(p=>{p.e=a.emp;});return ps;}
-function choque(s,dueno,ctx){S.choque={s,dueno,ctx};const d=CTR[dueno];const per=ctx==='alta'?perAl():CTR[S.sub.ctr];
-  const desde=per.ini>d.ini?per.ini:d.ini;const np=pedQueCambian(s,desde).filter(p=>p.e===d.emp).length;
-  modal('Ese sistema ya tiene proveedor',`<div class="grp" style="margin-top:6px"><div class="row"><span style="color:var(--orange-text)">${I('warn')}</span><span class="k"><b>${esc(SIS[s].n)} ya lo trae ${esc(EMP[d.emp].n)}</b><small>Contrato ${anioDe(d.ini)} · ${esc(d.num)}</small></span></div></div>
-   <p class="gf">Un sistema solo puede estar con un proveedor a la vez.</p>
-   <div class="grp" style="margin-top:14px"><button class="row" data-act="choqueSi"><span class="k"><b style="color:var(--acc)">Pasarlo a este proveedor</b><small>Desde el ${fC(desde)}${np?` · ${pl(np,'pedido abierto cambia','pedidos abiertos cambian')} de proveedor`:''}</small></span>${chev}</button>
-   <button class="row" data-act="choqueNo"><span class="k"><b>Dejarlo donde está</b><small>Se queda con ${esc(EMP[d.emp].n)}</small></span>${chev}</button></div>`);}
+/* El cambio de proveedor surte efecto desde la fecha de inicio del contrato nuevo */
+const desdeCambio=(nuevo,viejo)=>nuevo.ini<=viejo.ini?viejo.ini:nuevo.ini;
+function pasarGrupo(g,de,a){const c2=CTR[de];c2.sale[g]=desdeCambio(a,c2);if(c2.sale[g]<=c2.ini)quitarGr(c2,g);
+  const ps=pedQueCambian(g,a.ini).filter(p=>p.e===c2.emp);ps.forEach(p=>{p.e=a.emp;});return ps;}
+function pasarClave(k,de,a){const c2=CTR[de];const f=desdeCambio(a,c2);if(f<=c2.ini)delete c2.pz[k];else c2.pz[k].hasta=f;}
+function choque(g,dueno,ctx){S.choque={g,dueno,ctx};const d=CTR[dueno];const per=ctx==='alta'?perAl():CTR[S.sub.ctr];
+  const desde=desdeCambio(per,d);const np=pedQueCambian(g,desde).filter(p=>p.e===d.emp).length;
+  modal('Ese grupo ya tiene proveedor',`<div class="grp" style="margin-top:6px"><div class="row"><span style="color:var(--orange-text)">${I('warn')}</span><span class="k"><b>Este grupo ya lo trae ${esc(EMP[d.emp].n)}</b><small>${esc(GR[g].n)} · contrato ${anioDe(d.ini)} · ${esc(d.num)}</small></span></div></div>
+   <p class="gf">Un grupo, y cada una de sus claves, solo puede estar con un proveedor a la vez.</p>
+   <div class="grp" style="margin-top:14px"><button class="row" data-act="choqueSi"><span class="k"><b style="color:var(--acc)">Pasarlo a este proveedor</b><small>${np?pl(np,'pedido abierto cambia','pedidos abiertos cambian')+' de proveedor':'Ningún pedido abierto cambia'}</small></span>${chev}</button>
+   <button class="row" data-act="choqueNo"><span class="k"><b>Dejarlo donde está</b><small>Se queda con ${esc(EMP[d.emp].n)}</small></span>${chev}</button></div>
+   <p class="gf" style="display:flex;gap:6px;align-items:flex-start">${I('reloj','s14')}<span>Si lo pasas, el cambio surte efecto desde el ${fL(desde)}, fecha de inicio del contrato nuevo.</span></p>`);}
 
-/* ═════ 3b. Subir su Excel: archivo → columnas → cotejo → listo ═════ */
+/* ═════ 1b. Subir su Excel: archivo → columnas → cotejo → listo ═════ */
 const DEC={homo:'Homologada con el catálogo',otra:'Es otra clave',exc:'Excepción',fuera:'Se deja fuera',pasar:'Pasa a este proveedor',dejar:'Se queda donde está'};
-const TIPO={ok:'Cuadran',otra:'La descripción es de otra pieza',noesta:'La clave no está en el catálogo',precio:'Precio fuera de lo esperado',sistema:'Sistema que ya trae otro proveedor'};
+const TIPO={ok:'Cuadran',otra:'La descripción es de otra pieza',noesta:'La clave no está en el catálogo',precio:'Precio fuera de lo esperado',grupo:'Grupo que ya trae otro proveedor',clave:'Clave que ya trae otro proveedor'};
+const TIPOS_DISC=['otra','noesta','precio','grupo','clave'];
 const pendientesDe=L=>L.filter(x=>x.tipo!=='ok'&&!S.sub.dec[x.id]);
 function secSubir(){
   const u=S.sub;const p=u.paso;const C=CTR[u.ctr];const E=EMP[C.emp];
@@ -1037,7 +1106,7 @@ function secSubir(){
    <ol class="steps">${['Archivo','Columnas','Cotejo'].map((t,i)=>`<li class="${i+1<p?'done':''}" ${i+1===p?'aria-current="step"':''}>${i+1}. ${t}</li>`).join('')}</ol>`;
   if(p===1){
     h+=`<h2>El Excel del contrato</h2>`;
-    h+=u.arch?`<div class="grp"><div class="row">${I('hoja')}<span class="k"><b>anexo-economico-${anioDe(C.ini)}.xlsx</b><small>${XL.length} renglones · ${new Set(XL.map(x=>x.s)).size} sistemas</small></span><button class="ib" data-act="quitarArch" aria-label="Quitar archivo" data-tip="Quitar archivo">${I('x')}</button></div></div><p class="gf">Se lee aquí y no se guarda, solo sus renglones.</p>`
+    h+=u.arch?`<div class="grp"><div class="row">${I('hoja')}<span class="k"><b>anexo-economico-${anioDe(C.ini)}.xlsx</b><small>${XL.length} renglones · ${pl(new Set(XL.map(x=>x.g)).size,'grupo','grupos')}</small></span><button class="ib" data-act="quitarArch" aria-label="Quitar archivo" data-tip="Quitar archivo">${I('x')}</button></div></div><p class="gf">Se lee aquí y no se guarda, solo sus renglones.</p>`
      :`<button class="drop" id="drop" data-act="archivo">${I('subir')}<b>Elegir el Excel del contrato</b><span>o arrástralo aquí</span></button><p class="gf">Se lee aquí y no se guarda, solo sus renglones.</p>`;
     h+=fbar('',`<button class="btn solid big" data-act="paso" data-v="2" ${u.arch?'':'disabled'}>Siguiente</button>`);
   }else if(p===2){
@@ -1048,38 +1117,41 @@ function secSubir(){
      <div class="map">
       <div class="mapc"><span>Clave</span><b>Columnas ${esc(m.clave)}</b><div class="ex">60 · 725 · 1543 → <em>060.725.1543</em><br>Junta las tres y repone los ceros.</div>${sel('clave',m.clave)}</div>
       <div class="mapc"><span>Descripción</span><b>Columna ${esc(m.desc)}</b><div class="ex">«${esc(corta(x0.d,60))}»</div>${sel('desc',m.desc)}</div>
-      <div class="mapc"><span>Sistema</span><b>Columna ${esc(m.sis)}</b><div class="ex">«${esc(SIS[x0.s].n.toUpperCase())}»</div>${sel('sis',m.sis)}</div>
+      <div class="mapc"><span>Grupo del contrato</span><b>Columna ${esc(m.grp)}</b><div class="ex">«${esc(GR[x0.g].n.toUpperCase())}»</div>${sel('grp',m.grp)}</div>
       <div class="mapc"><span>Precio sin IVA</span><b>Columna ${esc(m.precio)}</b><div class="ex">${$(x0.p)}</div>${sel('precio',m.precio)}</div></div>
      <div class="gt"><span>Así quedan los primeros renglones</span></div>
-     <div class="grp">${XL.slice(0,3).map(x=>`<div class="row"><span class="k"><b class="code" style="font-size:14px">${x.k}</b><small>${esc(corta(x.d,70))} · ${esc(SIS[x.s].n)}</small></span><span class="v num">${$(x.p)}</span></div>`).join('')}</div>
+     <div class="grp">${XL.slice(0,3).map(x=>`<div class="row"><span class="k"><b class="code" style="font-size:14px">${x.k}</b><small>${esc(corta(x.d,70))} · ${esc(GR[x.g].n)}</small></span><span class="v num">${$(x.p)}</span></div>`).join('')}</div>
      <p class="gf">Hoja «Anexo económico», encabezados en la fila 7. La fila de totales se aparta.</p>`;
     h+=fbar('',`<button class="btn gray big" data-act="cambiarMap" aria-pressed="${u.cambiar}">${u.cambiar?'Listo':'Cambiar'}</button><button class="btn solid big" data-act="paso" data-v="3">Así está bien</button>`);
   }else if(p===3){
     const L=u.lista;const pend=pendientesDe(L).length;const t=u.tile;
-    const tipos=['ok','otra','noesta','precio','sistema'].filter(x=>x==='ok'||L.some(y=>y.tipo===x));
+    const tipos=['ok',...TIPOS_DISC].filter(x=>x==='ok'||L.some(y=>y.tipo===x));
     const tile=id=>{const n=L.filter(x=>x.tipo===id).length;const f=id==='ok'?0:L.filter(x=>x.tipo===id&&!S.sub.dec[x.id]).length;
       return `<button class="tile ${id==='ok'||!f?'ok':'warn'}" data-act="tile" data-v="${id}" aria-pressed="${t===id}"><b>${I(id==='ok'||!f?'check':'warn')}${n}</b><span>${TIPO[id]}${f?` · falta${f>1?'n':''} ${f}`:''}</span></button>`;};
     h+=`<h2>La app compara con el catálogo nacional</h2><p class="gf" style="margin:-6px 2px 12px">Por clave y por descripción. Nada se aplica solo: tú decides cada diferencia.</p>
      <div class="tiles">${tipos.map(tile).join('')}</div>
      <div class="grp" style="margin-top:12px" id="det">${detalleTile(t,L)}</div>`;
-    h+=fbar(pend?`${I('warn','s14')}Faltan ${pend} por decidir`:`${I('check','s14')}Todo decidido`,`<button class="btn gray big" data-act="paso" data-v="2">Atrás</button><button class="btn solid big" data-act="aplicar" ${pend?'disabled':''}>Aplicar</button>`);
+    h+=fbar(pend?`${I('warn','s14')}${pend===1?'Falta 1':'Faltan '+pend} por decidir`:`${I('check','s14')}Todo decidido`,`<button class="btn gray big" data-act="paso" data-v="2">Atrás</button><button class="btn solid big" data-act="aplicar" ${pend?'disabled':''}>Aplicar</button>`);
   }else{
     const R=u.res;
     h+=`<h2>Listo</h2>
-     <div class="banner green">${I('check')}<span class="tx"><b>${pl(R.claves,'clave','claves')} en ${pl(R.sis,'sistema','sistemas')}</b>${R.fuera?` · ${R.fuera} fuera`:''} · ${pl(R.disc,'discrepancia resuelta','discrepancias resueltas')}<br><span class="muted">Se puede deshacer.</span></span><button class="btn gray" data-act="deshacerAplicar">${I('deshacer','s14')}Deshacer</button></div>
+     <div class="banner green">${I('check')}<span class="tx"><b>${pl(R.claves,'clave','claves')} en ${pl(R.grp,'grupo','grupos')}</b>${R.fuera?` · ${R.fuera} fuera`:''} · ${pl(R.disc,'discrepancia resuelta','discrepancias resueltas')}<br><span class="muted">Se puede deshacer.</span></span><button class="btn gray" data-act="deshacerAplicar">${I('deshacer','s14')}Deshacer</button></div>
      <div class="grp" style="margin-top:12px">${R.ped.length?`<button class="pvh" data-act="ped" aria-expanded="${u.ped}"><span class="ico">${I('camion')}</span><span style="flex:1">${pl(R.ped.length,'pedido abierto cambia','pedidos abiertos cambian')} de proveedor</span>${I('cr','cv')}</button>
-      ${u.ped?R.ped.map(x=>`<div class="dc"><div class="l1"><b>${esc(SIS[x.s].n)}</b><span class="muted">Cirugía: ${x.f?fC(x.f):'sin fecha'} · ${esc(x.sala)}</span></div><p>${esc(x.de?EMP[x.de].n:'Sin proveedor')} → ${esc(EMP[C.emp].n)} · vuelve a «Solicitado»</p></div>`).join(''):''}`
+      ${u.ped?R.ped.map(x=>`<div class="dc"><div class="l1"><b>${esc(x.n)}</b><span class="muted">Cirugía: ${x.f?fC(x.f):'sin fecha'} · ${esc(x.sala)}</span></div><p>${esc(x.de?EMP[x.de].n:'Sin proveedor')} → ${esc(EMP[C.emp].n)} · vuelve a «Solicitado»</p></div>`).join(''):''}`
       :`<div class="row"><span class="ico" style="color:var(--label3)">${I('camion')}</span><span class="k">Ningún pedido abierto cambia de proveedor</span></div>`}</div>
-     <div class="gt"><span>Plantillas</span></div><div class="grp">${R.pl.length?R.pl.map(x=>`<button class="row" data-act="abrirDesde" data-id="${x.id}"><span class="k"><b>${esc(x.n)}</b><small>${x.sug?'Sugerida · ':''}${esc(SIS[x.s].n)}</small>${x.nc?`<span class="tag orange tw">${pl(x.nc,'pieza no contratada','piezas no contratadas')} este año</span>`:`<span class="tag green tw">${I('check')}Completa con este contrato</span>`}</span>${chev}</button>`).join(''):`<div class="row"><span class="k muted">Ninguna plantilla usa estos sistemas</span></div>`}</div>`;
+     <div class="gt"><span>Sistemas de osteosíntesis que usan estas claves</span></div><div class="grp">${R.sm.length?R.sm.map(x=>`<button class="row" data-act="abrirDesde" data-id="${x.id}"><span class="k"><b>${esc(x.n)}</b>${x.sug?'<small>Sistema sugerido</small>':''}${x.nc?`<span class="tag orange tw">${pl(x.nc,'pieza no contratada','piezas no contratadas')} este año</span>`:`<span class="tag green tw">${I('check')}Todas sus piezas contratadas</span>`}</span>${chev}</button>`).join(''):`<div class="row"><span class="k muted">Ningún sistema usa estas claves</span></div>`}</div>`;
     h+=fbar('',`<button class="btn solid big" data-act="salirSubir">Ver el contrato</button>`);
   }
   return h+`</div>`;}
 function lado(tit,cuerpo){return `<div class="lado"><h4>${tit}</h4>${cuerpo}</div>`;}
 function tarjetaDisc(x){
   const dec=S.sub.dec[x.id];const ed=S.sub.ed&&S.sub.ed.id===x.id?S.sub.ed:null;const C=CTR[S.sub.ctr];
-  if(x.tipo==='sistema'){const d=CTR[x.dueno];
-    return `<div class="dc" id="dc-${x.id}"><div class="l1"><b>${esc(SIS[x.s].n)} ya lo trae ${esc(EMP[d.emp].n)}</b><span class="muted">Contrato ${anioDe(d.ini)}</span></div><p>Un sistema solo puede estar con un proveedor a la vez.</p>
+  if(x.tipo==='grupo'){const d=CTR[x.dueno];
+    return `<div class="dc" id="dc-${x.id}"><div class="l1"><b>Este grupo ya lo trae ${esc(EMP[d.emp].n)}</b><span class="muted">${esc(GR[x.g].n)} · contrato ${anioDe(d.ini)}</span></div><p>Un grupo, y cada una de sus claves, solo puede estar con un proveedor a la vez. Si lo pasas, surte efecto desde el ${fL(desdeCambio(C,d))}, inicio de este contrato.</p>
      ${dec?hecho(x,dec):`<div class="a"><button class="btn tint" data-act="dec" data-id="${x.id}" data-v="pasar">Pasarlo a este proveedor</button><button class="btn gray" data-act="dec" data-id="${x.id}" data-v="dejar">Dejarlo donde está</button></div>`}</div>`;}
+  if(x.tipo==='clave'){const d=CTR[x.dueno];
+    return `<div class="dc" id="dc-${x.id}"><div class="l1"><b>Esta clave ya la trae ${esc(EMP[d.emp].n)}</b><span class="muted">Renglón ${x.r} · ${esc(GR[x.g].n)}</span></div><p><span class="code">${x.k}</span> · ${esc(nom(x.k))}. En ${esc(EMP[d.emp].n)} está en ${esc(GR[d.pz[x.k].g].n)}. Si la pasas, surte efecto desde el ${fL(desdeCambio(C,d))}, inicio de este contrato.</p>
+     ${dec?hecho(x,dec):`<div class="a"><button class="btn tint" data-act="dec" data-id="${x.id}" data-v="pasar">Pasarla a este proveedor</button><button class="btn gray" data-act="dec" data-id="${x.id}" data-v="dejar">Dejarla donde está</button></div>`}</div>`;}
   const X=x.x;const c=CK[X.k];const sg=x.sug?CK[x.sug]:null;
   let izq=`<p class="code">${X.k}</p><p>${x.tipo==='otra'||x.tipo==='noesta'?resaltar(X.d,c?c.ofi:(sg?sg.ofi:'')):esc(X.d)}</p><p class="num">${x.tipo==='precio'?`<mark>${$(X.p)}</mark>`:$(X.p)}</p>`;
   let der;
@@ -1097,33 +1169,35 @@ function tarjetaDisc(x){
       <p class="gf" style="margin:6px 2px 0">Queda registrado: ${QUIEN} · ${ahora()}</p>
       <div class="a"><button class="btn tint" data-act="decExc" data-id="${x.id}" ${ed.val.trim()?'':'disabled'}>Guardar excepción</button><button class="btn plain" data-act="edX">Cancelar</button></div></div>`;}
   else acc=`<div class="a">${x.tipo==='otra'?`<button class="btn tint" data-act="dec" data-id="${x.id}" data-v="homo" data-tip="Vale la descripción del catálogo para esa clave">Homologar con el catálogo</button>`:''}${x.tipo!=='precio'?`<button class="btn gray" data-act="edOtra" data-id="${x.id}" data-tip="Corregir a la clave que sí corresponde">Es otra clave</button>`:''}<button class="btn gray" data-act="edExc" data-id="${x.id}" data-tip="Aceptar tal cual, con nota">Excepción</button><button class="btn gray" data-act="dec" data-id="${x.id}" data-v="fuera" data-tip="No entra al contrato">Dejar fuera</button></div>`;
-  return `<div class="dc" id="dc-${x.id}"><div class="l1"><b>${esc(c?c.corto:X.d.split(',')[0])}</b><span class="muted">Renglón ${X.r} · ${esc(SIS[X.s].n)}</span></div>
+  return `<div class="dc" id="dc-${x.id}"><div class="l1"><b>${esc(c?c.corto:X.d.split(',')[0])}</b><span class="muted">Renglón ${X.r} · ${esc(GR[X.g].n)}</span></div>
     <div class="vs">${lado('El contrato dice',izq)}${lado(x.tipo==='precio'?'Antes se pagaba':'El catálogo dice',der)}</div>${hint}${acc}</div>`;}
 function precioRef(k,C){const a=precioAntes(k,C);return a?`<p class="num muted">${$(a.p)} en ${anioDe(a.c.ini)}</p>`:'';}
 function hecho(x,d){return `<div class="a hecho"><span class="tag green tw">${I('check')}${esc(DEC[d.a])}${d.a==='otra'?` · ${d.k2}`:''}</span>${d.nota?`<span class="muted" style="font-size:13px">«${esc(d.nota)}» · ${esc(d.quien)} · ${esc(d.cuando)}</span>`:''}<button class="btn plain" data-act="decX" data-id="${x.id}">Cambiar</button></div>`;}
 function detalleTile(t,L){
   if(t==='ok'){const ok=L.filter(x=>x.tipo==='ok');
     return `<div class="dc"><p>${pl(ok.length,'clave existe','claves existen')} en el catálogo con la misma descripción y un precio normal. No hay nada que hacer.</p></div>
-     <button class="pvh" data-act="verOk" aria-expanded="${!!S.sub.verOk}"><span style="flex:1">Ver cuáles</span>${I('cr','cv')}</button>${S.sub.verOk?ok.map(x=>`<div class="row"><span class="k"><b>${esc(nom(x.x.k))}</b><small>${x.x.k} · ${esc(SIS[x.x.s].n)}</small></span><span class="v num">${$(x.x.p)}</span></div>`).join(''):''}`;}
+     <button class="pvh" data-act="verOk" aria-expanded="${!!S.sub.verOk}"><span style="flex:1">Ver cuáles</span>${I('cr','cv')}</button>${S.sub.verOk?ok.map(x=>`<div class="row"><span class="k"><b>${esc(nom(x.x.k))}</b><small>${x.x.k} · ${esc(GR[x.x.g].n)}</small></span><span class="v num">${$(x.x.p)}</span></div>`).join(''):''}`;}
   return L.filter(x=>x.tipo===t).map(tarjetaDisc).join('');}
 function decidir(id,d){S.sub.dec[id]={...d,quien:QUIEN,cuando:ahora()};S.sub.ed=null;
-  const L=S.sub.lista;if(!pendientesDe(L.filter(x=>x.tipo===S.sub.tile)).length){const sig=['otra','noesta','precio','sistema'].find(t=>pendientesDe(L.filter(x=>x.tipo===t)).length);if(sig)S.sub.tile=sig;}
+  const L=S.sub.lista;if(!pendientesDe(L.filter(x=>x.tipo===S.sub.tile)).length){const sig=TIPOS_DISC.find(t=>pendientesDe(L.filter(x=>x.tipo===t)).length);if(sig)S.sub.tile=sig;}
   render();}
 function aplicar(){
   const u=S.sub;const C=CTR[u.ctr];const L=u.lista;
   const antes={ctr:JSON.stringify(CTR),ped:PED.map(p=>p.e)};
-  const ped=[];const dejar=new Set();
-  L.filter(x=>x.tipo==='sistema').forEach(x=>{const d=u.dec[x.id];if(d.a==='dejar')dejar.add(x.s);else{const de=CTR[x.dueno].emp;pasarSistema(x.s,x.dueno,C).forEach(p=>ped.push({...p,de}));}});
-  let claves=0,fuera=0;const sis=new Set();
-  XL.forEach(X=>{if(dejar.has(X.s)){fuera++;return;}const x=L.find(y=>y.x===X);const d=u.dec[x.id];
+  const ped=[];const dejarG=new Set(),dejarK=new Set();
+  L.filter(x=>x.tipo==='grupo').forEach(x=>{const d=u.dec[x.id];if(d.a==='dejar')dejarG.add(x.g);else{const de=CTR[x.dueno].emp;pasarGrupo(x.g,x.dueno,C).forEach(p=>ped.push({...p,de}));}});
+  L.filter(x=>x.tipo==='clave').forEach(x=>{const d=u.dec[x.id];if(d.a==='dejar')dejarK.add(x.k);else pasarClave(x.k,x.dueno,C);});
+  let claves=0,fuera=0;const grs=new Set();
+  XL.forEach(X=>{if(dejarG.has(X.g)||dejarK.has(X.k)){fuera++;return;}const x=L.find(y=>y.x===X);const d=u.dec[x.id];
     if(d&&d.a==='fuera'){fuera++;return;}
-    const k=d&&d.a==='otra'?d.k2:X.k;
-    if(!C.sis.includes(X.s))C.sis.push(X.s);delete C.sale[X.s];
-    C.pz[k]={s:X.s,p:X.p,d:d&&d.a==='exc'?X.d:(CK[k]?CK[k].ofi:X.d)};claves++;sis.add(X.s);});
-  L.filter(x=>x.tipo!=='ok').forEach(x=>{const d=u.dec[x.id];C.disc.push({tipo:x.tipo,k:x.x?x.x.k:null,s:x.s||x.x.s,d:x.x?x.x.d:null,p:x.x?x.x.p:null,...d});});
-  const per=C;const tpl=[...PL.map(p=>({...p,sug:false})),...SUG.map(p=>({...p,sug:true}))].filter(p=>p.rows.some(r=>r.t==='p'?C.pz[r.k]:JG[r.j].k.some(k=>C.pz[k]))||C.sis.includes(p.s));
+    const k=d&&d.a==='otra'?d.k2:X.k;const g=C.pz[k]?C.pz[k].g:X.g;
+    if(!C.grp.includes(g))C.grp.push(g);delete C.sale[g];
+    C.pz[k]={g,p:X.p,d:d&&d.a==='exc'?X.d:(CK[k]?CK[k].ofi:X.d)};claves++;grs.add(g);});
+  L.filter(x=>x.tipo!=='ok').forEach(x=>{const d=u.dec[x.id];C.disc.push({tipo:x.tipo,k:x.x?x.x.k:x.k||null,g:x.g||x.x.g,d:x.x?x.x.d:null,p:x.x?x.x.p:null,...d});});
+  const per=C;const usa=p=>p.rows.some(r=>r.t==='p'?C.pz[r.k]:JG[r.j].k.some(k=>C.pz[k]));
+  const sms=[...SM.map(p=>({...p,sug:false})),...SUG.map(p=>({...p,sug:true}))].filter(usa);
   const nc=p=>p.rows.reduce((n,r)=>n+(r.t==='p'?(contrEn(r.k,per)?0:1):(JG[r.j].k.some(k=>!contrEn(k,per))?1:0)),0);
-  u.res={claves,fuera,sis:sis.size,disc:L.filter(x=>x.tipo!=='ok').length,ped,pl:tpl.map(p=>({id:p.id,n:p.n,s:p.s,sug:p.sug,nc:nc(p)})),antes};
+  u.res={claves,fuera,grp:grs.size,disc:L.filter(x=>x.tipo!=='ok').length,ped,sm:sms.map(p=>({id:p.id,n:p.n,sug:p.sug,nc:nc(p)})),antes};
   u.paso=4;u.ped=false;render();scrollTo(0,0);}
 function deshacerAplicar(){const a=S.sub.res.antes;const o=JSON.parse(a.ctr);Object.keys(CTR).forEach(k=>delete CTR[k]);Object.assign(CTR,o);PED.forEach((p,i)=>p.e=a.ped[i]);
   S.sub.res=null;S.sub.paso=3;render();toast('Se deshizo: el contrato quedó como antes');}
@@ -1139,15 +1213,15 @@ function render(){
     else document.getElementById('ifr').contentWindow.postMessage({tema:S.tema},'*');
     document.body.classList.remove('full');return;}
   const fk=llaveFoco(document.activeElement);const sel=document.activeElement&&document.activeElement.selectionStart;
-  const full=S.sec==='subir'||S.sec==='alta'||(tel()&&S.det&&S.sec==='plantillas');
+  const full=S.sec==='subir'||S.sec==='alta'||(tel()&&S.det&&S.sec==='sistemas');
   document.body.classList.toggle('full',full);
   let h='';
   if(S.sec==='inicio')h=secInicio();
   else if(S.sec==='subir')h=secSubir();
   else if(S.sec==='alta')h=secAlta();
-  else{h=(!(tel()&&S.det)?cabecera():'<div style="height:6px"></div>')+({plantillas:secPlantillas,catalogo:secCatalogo,proveedores:secProveedores})[S.sec]();}
+  else{h=(!(tel()&&S.det)?cabecera():'<div style="height:6px"></div>')+({sistemas:secSistemas,catalogo:secCatalogo,proveedores:secProveedores})[S.sec]();}
   app.innerHTML=h+tabbar();
-  const vista=S.sec+'|'+S.det+'|'+S.pr.vista;
+  const vista=S.sec+'|'+S.det+'|'+S.pr.vista+'|'+S.sm.modo;
   if(vista!==ultimaVista&&tel()&&S.det)app.querySelector('.pe-ed')?.classList.add('sc-in');
   ultimaVista=vista;
   if(fk){const n=app.querySelector(fk);if(n){n.focus({preventScroll:true});if(sel!=null&&n.setSelectionRange&&/^(text|search|tel|email)$/.test(n.type))try{n.setSelectionRange(sel,sel);}catch(_){}}}
@@ -1182,55 +1256,62 @@ function refrescaJuego(){const fk=llaveFoco(document.activeElement);const p=docu
 function marcaSucio(){const x=document.querySelector('.abar .tx');const d=borrador();if(x&&d&&!d.nuevo&&!d.sug)x.innerHTML=I('info','s14')+'Cambios sin guardar';}
 /* ───── Acciones ───── */
 function ir(sec){S.sec=sec;S.det=false;render();scrollTo(0,0);}
-function abrirPl(id){S.sec='plantillas';S.pl.sel=id;S.pl.modo='editar';S.pl.add=false;S.pl.addq='';S.det=true;render();scrollTo(0,0);}
-function nueva(){S.sec='plantillas';S.pl.modo='sistema';S.pl.qs='';S.det=true;render();scrollTo(0,0);}
+function abrirSm(id){S.sec='sistemas';S.sm.sel=id;S.sm.modo='editar';S.sm.add=false;S.sm.addq='';S.det=true;render();scrollTo(0,0);}
+function nuevo(){S.sec='sistemas';S.sm.modo='origen';S.sm.qg='';S.sm.cq='';S.sm.cc=null;S.sm.ck=[];S.sm.mas=0;S.det=true;render();scrollTo(0,0);}
+function empezarBorrador(d){S.dr.nuevo={id:'nuevo',nuevo:true,...d};delete S.sm.ej.nuevo;S.sm.sel='nuevo';S.sm.modo='editar';S.sm.pv={};S.sm.add=false;S.sm.addq='';render();scrollTo(0,0);}
 function guardar(){
   const d=borrador();const rows=prendidos(d.rows).map(r=>r.t==='p'?{t:'p',k:r.k}:{t:'j',j:r.j});
-  const n=d.n.trim()||SIS[d.s].pl;
+  const n=d.n.trim()||(d.g?GR[d.g].c:nom(rows.find(r=>r.t==='p')?.k||'')||'Sistema nuevo');
   let id=d.id;
-  if(d.nuevo||d.sug){id='p'+Date.now();PL.unshift({id,n,s:d.s,rows});if(d.sug)SUG=SUG.filter(x=>x.id!==d.id);S.pl.ej[id]=S.pl.ej[d.id];}
-  else{const p=PL.find(x=>x.id===id);p.n=n;p.rows=rows;}
-  delete S.dr[d.id];S.pl.sel=id;S.pl.add=false;
+  if(d.nuevo||d.sug){id='m'+Date.now();SM.unshift({id,n,g:d.g,rows});if(d.sug)SUG=SUG.filter(x=>x.id!==d.id);S.sm.ej[id]=S.sm.ej[d.id];}
+  else{const p=SM.find(x=>x.id===id);p.n=n;p.rows=rows;}
+  delete S.dr[d.id];S.sm.sel=id;S.sm.add=false;
   if(tel())S.det=false;
-  render();toast(`«${n}» guardada`);
+  render();toast(`«${n}» guardado`);
   if(!tel())document.querySelector(`[data-act="abrir"][data-id="${id}"]`)?.scrollIntoView({block:'nearest'});
 }
 function irFicha(e){S.sec='proveedores';S.pr.sel=e;S.pr.vista='ficha';S.det=true;render();scrollTo(0,0);}
 const ACT={
   tema:e=>{S.tema=e.dataset.v;render();},
   vista:e=>{S.vista=e.dataset.v;document.getElementById('app').innerHTML='';render();},
-  sec:e=>{const v=e.dataset.v;if(v==='plantillas'&&!tel()&&S.pl.modo!=='sistema'){S.pl.modo='editar';}if(v==='proveedores')S.pr.vista='ficha';ir(v);},
+  sec:e=>{const v=e.dataset.v;if(v==='sistemas'&&!tel()&&!['origen','grupo','catalogo'].includes(S.sm.modo)){S.sm.modo='editar';}if(v==='proveedores')S.pr.vista='ficha';ir(v);},
   atras:()=>{S.det=false;render();scrollTo(0,0);},
-  /* plantillas */
-  nueva:()=>nueva(),
-  abrir:e=>abrirPl(e.dataset.id),
-  abrirDesde:e=>abrirPl(e.dataset.id),
-  elegirSis:e=>{const s=e.dataset.id;S.dr.nuevo={id:'nuevo',nuevo:true,n:SIS[s].pl,s,rows:armar(s,null)};delete S.pl.ej.nuevo;S.pl.sel='nuevo';S.pl.modo='editar';S.pl.pv={};S.pl.add=false;S.pl.addq='';render();scrollTo(0,0);},
-  cambiarSis:()=>{S.pl.modo='sistema';render();},
-  cancelarNueva:()=>{delete S.dr.nuevo;S.pl.modo='editar';S.pl.sel=PL[0]?PL[0].id:null;S.det=false;render();scrollTo(0,0);},
+  /* sistemas de osteosíntesis */
+  nuevo:()=>nuevo(),
+  abrir:e=>abrirSm(e.dataset.id),
+  abrirDesde:e=>abrirSm(e.dataset.id),
+  origen:e=>{S.sm.modo=e.dataset.v;render();scrollTo(0,0);document.querySelector(e.dataset.v==='grupo'?'[data-in="qgr"]':'[data-in="qck"]')?.focus({preventScroll:true});},
+  origenVolver:()=>{S.sm.modo='origen';render();scrollTo(0,0);},
+  elegirGr:e=>{const g=e.dataset.id;empezarBorrador({n:GR[g].c,g,rows:armar(g,null)});},
+  ckTog:e=>{const k=e.dataset.id;const m=S.sm;m.ck=m.ck.includes(k)?m.ck.filter(x=>x!==k):[...m.ck,k];render();},
+  ckCatIn:e=>{S.sm.cc=+e.dataset.id;S.sm.mas=0;render();},
+  ckCatOut:()=>{S.sm.cc=null;render();},
+  ckMas:()=>{S.sm.mas+=25;render();},
+  ckSeguir:()=>{const ks=S.sm.ck;if(!ks.length)return;empezarBorrador({n:nom(ks[0]),rows:ks.map(k=>({t:'p',k,on:true}))});},
+  cancelarNuevo:()=>{delete S.dr.nuevo;S.sm.modo='editar';S.sm.sel=SM[0]?SM[0].id:null;S.det=false;render();scrollTo(0,0);},
   rwOn:e=>{const d=borrador();const r=d.rows[+e.dataset.j];r.on=!r.on;render();},
-  rwX:e=>{const d=borrador();d.rows.splice(+e.dataset.j,1);delete S.pl.ej[d.id];render();},
+  rwX:e=>{const d=borrador();d.rows.splice(+e.dataset.j,1);delete S.sm.ej[d.id];render();},
   ejq:e=>{const d=borrador();const r=ejR(d,+e.dataset.j);r.q=Math.max(0,r.q+ +e.dataset.v);render();},
   ejchip:e=>{const d=borrador();const r=ejR(d,+e.dataset.j);const t=e.dataset.v;const lado=/\b(izquierd[oa]|derech[oa])\b/i;
     if(LADO.includes(t)){const base=r.c.replace(lado,'').replace(/,\s*$/,'').replace(/^\s*,\s*/,'').trim();r.c=base?base+', '+t:t;}
     else{const m=r.c.match(lado);r.c=t+(m?', '+m[0]:'');}
     render();},
-  inc:e=>{const d=borrador();const k=d.id+'|'+e.dataset.j;S.pl.inc[k]=!S.pl.inc[k];render();},
-  pv:e=>{S.pl.pv[e.dataset.v]=!S.pl.pv[e.dataset.v];render();},
-  addOn:()=>{S.pl.add=true;S.pl.addq='';render();document.querySelector('[data-in="qadd"]')?.focus();},
-  addOff:()=>{S.pl.add=false;render();},
+  inc:e=>{const d=borrador();const k=d.id+'|'+e.dataset.j;S.sm.inc[k]=!S.sm.inc[k];render();},
+  pv:e=>{S.sm.pv[e.dataset.v]=!S.sm.pv[e.dataset.v];render();},
+  addOn:()=>{S.sm.add=true;S.sm.addq='';render();document.querySelector('[data-in="qadd"]')?.focus();},
+  addOff:()=>{S.sm.add=false;render();},
   addK:e=>{const d=borrador();const t=e.dataset.t,id=e.dataset.id;
-    d.rows.push(t==='p'?{t,k:id,on:true,x:true}:{t,j:id,on:true,x:true});S.pl.addq='';S.pl.add=false;render();
-    toast(`${t==='p'?nom(id):JG[id].n} agregada`);},
+    d.rows.push(t==='p'?{t,k:id,on:true,x:true}:{t,j:id,on:true,x:true});S.sm.addq='';S.sm.add=false;render();
+    toast(`${t==='p'?nom(id):JG[id].n}: agregada`);},
   guardar:()=>guardar(),
-  descartarCambios:()=>{delete S.dr[S.pl.sel];render();},
-  usar:e=>{const p=SUG.find(x=>x.id===e.dataset.id);const i=SUG.indexOf(p);const id='p'+Date.now();
-    PL.unshift({id,n:p.n,s:p.s,rows:p.rows.map(r=>({...r}))});SUG.splice(i,1);
-    if(S.pl.sel===p.id){S.pl.sel=id;delete S.dr[p.id];}
-    render();toast(`«${p.n}» agregada`,()=>{PL=PL.filter(x=>x.id!==id);SUG.splice(i,0,p);if(S.pl.sel===id)S.pl.sel=PL[0].id;render();});},
-  ajustar:e=>abrirPl(e.dataset.id),
+  descartarCambios:()=>{delete S.dr[S.sm.sel];render();},
+  usar:e=>{const p=SUG.find(x=>x.id===e.dataset.id);const i=SUG.indexOf(p);const id='m'+Date.now();
+    SM.unshift({id,n:p.n,g:p.g,rows:p.rows.map(r=>({...r}))});SUG.splice(i,1);
+    if(S.sm.sel===p.id){S.sm.sel=id;delete S.dr[p.id];}
+    render();toast(`«${p.n}» agregado`,()=>{SM=SM.filter(x=>x.id!==id);SUG.splice(i,0,p);if(S.sm.sel===id)S.sm.sel=SM[0].id;render();});},
+  ajustar:e=>abrirSm(e.dataset.id),
   descartar:e=>{const p=SUG.find(x=>x.id===e.dataset.id);const i=SUG.indexOf(p);SUG.splice(i,1);delete S.dr[p.id];
-    if(S.pl.sel===p.id)S.pl.sel=PL[0].id;render();toast(`Sugerida descartada`,()=>{SUG.splice(i,0,p);render();});},
+    if(S.sm.sel===p.id)S.sm.sel=SM[0].id;render();toast(`Sistema sugerido descartado`,()=>{SUG.splice(i,0,p);render();});},
   editJuego:e=>abrirJuego(e.dataset.id),
   nuevoJuego:()=>abrirJuego(null),
   jx:e=>{JE.k.splice(+e.dataset.j,1);refrescaJuego();},
@@ -1248,42 +1329,43 @@ const ACT={
   /* proveedores */
   selP:e=>irFicha(e.dataset.id),
   ctrTog:e=>{const id=e.dataset.id;const b=e.getAttribute('aria-expanded')==='true';S.pr.ab[id]=!b;render();},
-  verSis:e=>{S.pr.ctr=e.dataset.c;S.pr.sis=e.dataset.id;S.pr.vista='sis';S.det=true;render();scrollTo(0,0);},
+  verGr:e=>{S.pr.ctr=e.dataset.c;S.pr.gr=e.dataset.id;S.pr.vista='gr';S.det=true;render();scrollTo(0,0);},
   volverFicha:()=>{S.pr.vista='ficha';render();scrollTo(0,0);},
-  quitarSis:e=>{const c=CTR[e.dataset.c],s=e.dataset.id;const snap=JSON.stringify({sis:c.sis,pz:c.pz,sale:c.sale});quitarSis(c,s);S.pr.vista='ficha';render();
-    toast(`${SIS[s].n} quitado del contrato`,()=>{Object.assign(c,JSON.parse(snap));render();});},
+  quitarGr:e=>{const c=CTR[e.dataset.c],g=e.dataset.id;const snap=JSON.stringify({grp:c.grp,pz:c.pz,sale:c.sale});quitarGr(c,g);S.pr.vista='ficha';render();
+    toast(`${GR[g].n}: quitado del contrato`,()=>{Object.assign(c,JSON.parse(snap));render();});},
   ext:e=>{S.extCtr=e.dataset.id;modal('Anotar extensión',`<div class="grp frm" style="margin-top:6px"><label class="fld"><span class="lbl">Desde</span><input class="f" type="date" id="exF" value="${diaSig(CTR[S.extCtr].fin)}"></label><label class="fld"><span class="lbl">Dinero autorizado (sin IVA)</span><input class="f" id="exM" inputmode="decimal" value="400,000.00"></label><label class="fld"><span class="lbl">Nota</span><input class="f" id="exN" placeholder="Opcional" autocomplete="off"></label></div><p class="gf">Se suma al máximo del contrato.</p>`,'guardarExt','Anotar');},
   guardarExt:()=>{const m=parseFloat((document.getElementById('exM').value||'0').replace(/[^0-9.]/g,''))||0;const f=document.getElementById('exF').value;
     CTR[S.extCtr].ext.push({f:f?fL(f):'sin fecha',m,nota:document.getElementById('exN').value.trim()});cerrar();render();toast('Extensión anotada');},
-  mover:e=>{const c=CTR[e.dataset.c],k=e.dataset.id;const s=c.pz[k].s;const otros=c.sis.filter(x=>x!==s);
-    modal('Mover a otro sistema',`<p class="gf" style="margin:4px 4px 10px"><b>${esc(nom(k))}</b> · ${k}</p>${otros.length?`<div class="grp">${otros.map(x=>`<button class="row" data-act="moverA" data-c="${c.id}" data-id="${x}" data-k="${k}"><span class="k"><b>${esc(SIS[x].n)}</b></span>${chev}</button>`).join('')}</div>`:`<div class="grp"><div class="empty">Este contrato solo tiene un sistema.</div></div>`}`);},
-  moverA:e=>{const c=CTR[e.dataset.c],k=e.dataset.k,b=e.dataset.id;const a=c.pz[k].s;c.pz[k].s=b;
-    cerrar();render();toast(`Movida a ${SIS[b].n}`,()=>{c.pz[k].s=a;render();});},
+  mover:e=>{const c=CTR[e.dataset.c],k=e.dataset.id;const g=c.pz[k].g;const otros=c.grp.filter(x=>x!==g);
+    modal('Mover a otro grupo',`<p class="gf" style="margin:4px 4px 10px"><b>${esc(nom(k))}</b> · ${k}</p>${otros.length?`<div class="grp">${otros.map(x=>`<button class="row" data-act="moverA" data-c="${c.id}" data-id="${x}" data-k="${k}"><span class="k"><b>${esc(GR[x].n)}</b></span>${chev}</button>`).join('')}</div>`:`<div class="grp"><div class="empty">Este contrato solo tiene un grupo.</div></div>`}<p class="gf">Solo cambia dónde aparece en el contrato; sigue con el mismo proveedor.</p>`);},
+  moverA:e=>{const c=CTR[e.dataset.c],k=e.dataset.k,b=e.dataset.id;const a=c.pz[k].g;c.pz[k].g=b;
+    cerrar();render();toast(`Movida a ${GR[b].n}`,()=>{c.pz[k].g=a;render();});},
   verDisc:e=>{const c=CTR[e.dataset.id];
-    modal('Discrepancias resueltas',`<p class="gf" style="margin:4px 4px 10px">Contrato ${anioDe(c.ini)} · ${esc(c.num)}</p><div class="grp">${c.disc.map(x=>`<div class="dc"><div class="l1"><b>${x.k?`<span class="num">${x.k}</span>`:esc(SIS[x.s].n)}</b><span class="muted">${esc(TIPO[x.tipo])}</span></div><p><span class="tag green tw">${I('check')}${esc(DEC[x.a])}${x.a==='otra'?' · '+x.k2:''}</span></p>${x.nota?`<p>«${esc(x.nota)}»</p>`:''}<p class="muted" style="font-size:13px">${esc(x.quien)} · ${esc(x.cuando)}</p></div>`).join('')}</div>`);},
+    modal('Discrepancias resueltas',`<p class="gf" style="margin:4px 4px 10px">Contrato ${anioDe(c.ini)} · ${esc(c.num)}</p><div class="grp">${c.disc.map(x=>`<div class="dc"><div class="l1"><b>${x.k?`<span class="num">${x.k}</span>`:esc(GR[x.g].n)}</b><span class="muted">${esc(TIPO[x.tipo])}</span></div><p><span class="tag green tw">${I('check')}${esc(DEC[x.a])}${x.a==='otra'?' · '+x.k2:''}</span></p>${x.nota?`<p>«${esc(x.nota)}»</p>`:''}<p class="muted" style="font-size:13px">${esc(x.quien)} · ${esc(x.cuando)}</p></div>`).join('')}</div>`);},
   altaProv:()=>{altaNueva('nuevo');S.sec='alta';render();scrollTo(0,0);},
   altaCtr:e=>{altaNueva('contrato',e.dataset.id);S.sec='alta';render();scrollTo(0,0);},
-  sisMano:e=>{const c=CTR[e.dataset.id];altaNueva('sistemas',c.emp);Object.assign(S.al,{ctr:c.id,paso:3,camino:'mano',sis:c.sis.filter(s=>!c.sale[s])});S.sec='alta';render();scrollTo(0,0);},
+  grMano:e=>{const c=CTR[e.dataset.id];altaNueva('grupos',c.emp);Object.assign(S.al,{ctr:c.id,paso:3,camino:'mano',grp:c.grp.filter(g=>!c.sale[g])});S.sec='alta';render();scrollTo(0,0);},
   salirAlta:()=>{const e=S.al&&S.al.emp;S.al=null;if(e)irFicha(e);else ir('proveedores');},
   alSig:()=>{if(!valido())return;S.al.paso++;render();scrollTo(0,0);},
   alAtras:()=>{const al=S.al;if(al.paso===3&&al.camino){al.camino=null;}else if(al.paso>(al.modo==='nuevo'?1:2))al.paso--;else return ACT.salirAlta();render();scrollTo(0,0);},
   camino:e=>{const v=e.dataset.v;if(v==='excel'){const C=crearDesdeAlta();abrirSubir(C.id);return;}S.al.camino=v||null;render();scrollTo(0,0);},
-  alSw:e=>{const al=S.al,s=e.dataset.id;if(al.sis.includes(s)){al.sis=al.sis.filter(x=>x!==s);delete al.pasar[s];render();return;}
-    const d=duenoSis(s,perAl(),empAl());if(d){choque(s,d.id,'alta');return;}al.sis.push(s);render();},
+  alSw:e=>{const al=S.al,g=e.dataset.id;if(al.grp.includes(g)){al.grp=al.grp.filter(x=>x!==g);delete al.pasar[g];render();return;}
+    const d=duenoGr(g,perAl(),empAl());if(d){choque(g,d.id,'alta');return;}al.grp.push(g);render();},
   alVer:e=>{S.al.ver[e.dataset.id]=!S.al.ver[e.dataset.id];render();},
-  choqueSi:()=>{const ch=S.choque;if(ch.ctx==='alta'){S.al.sis.push(ch.s);S.al.pasar[ch.s]=ch.dueno;}cerrar();render();toast(`${SIS[ch.s].n} pasará a este proveedor al guardar`);},
+  alOtros:()=>{S.al.otros=!S.al.otros;render();},
+  choqueSi:()=>{const ch=S.choque;if(ch.ctx==='alta'){S.al.grp.push(ch.g);S.al.pasar[ch.g]=ch.dueno;}cerrar();render();toast(`${GR[ch.g].n}: pasará a este proveedor al guardar`);},
   choqueNo:()=>{cerrar();},
-  alGuardar:()=>{const al=S.al;const nuevo=!al.ctr&&!al.emp;const C=crearDesdeAlta();let np=0;
-    C.sis.filter(s=>!al.sis.includes(s)&&!C.sale[s]).forEach(s=>quitarSis(C,s));
-    al.sis.forEach(s=>{if(al.pasar[s])np+=pasarSistema(s,al.pasar[s],C).length;ponerSis(C,s,0);});
+  alGuardar:()=>{const al=S.al;const nuevoP=!al.ctr&&!al.emp;const C=crearDesdeAlta();let np=0;
+    C.grp.filter(g=>!al.grp.includes(g)&&!C.sale[g]).forEach(g=>quitarGr(C,g));
+    al.grp.forEach(g=>{if(al.pasar[g])np+=pasarGrupo(g,al.pasar[g],C).length;ponerGr(C,g,0);});
     const e=C.emp;S.al=null;S.pr.ab[C.id]=true;irFicha(e);
-    toast(`${nuevo?'Proveedor agregado':'Contrato guardado'} · ${pl(sisVivos(C).length,'sistema','sistemas')}${np?` · ${pl(np,'pedido cambia','pedidos cambian')} de proveedor`:''}`);},
+    toast(`${nuevoP?'Proveedor agregado':'Contrato guardado'} · ${pl(grVivos(C).length,'grupo','grupos')}${np?` · ${pl(np,'pedido cambia','pedidos cambian')} de proveedor`:''}`);},
   /* subir Excel */
   subir:e=>abrirSubir(e.dataset.id),
   salirSubir:()=>{const e=CTR[S.sub.ctr].emp;S.pr.ab[S.sub.ctr]=true;S.sub=null;S.al=null;irFicha(e);},
   archivo:()=>{S.sub.arch=true;render();},
   quitarArch:()=>{S.sub.arch=false;render();},
-  paso:e=>{const v=+e.dataset.v;if(v===3&&S.sub.paso!==3){if(!S.sub.lista){S.sub.lista=cotejar(CTR[S.sub.ctr]);}S.sub.tile=['otra','noesta','precio','sistema'].find(t=>S.sub.lista.some(x=>x.tipo===t))||'ok';}
+  paso:e=>{const v=+e.dataset.v;if(v===3&&S.sub.paso!==3){if(!S.sub.lista){S.sub.lista=cotejar(CTR[S.sub.ctr]);}S.sub.tile=TIPOS_DISC.find(t=>S.sub.lista.some(x=>x.tipo===t))||'ok';}
     S.sub.paso=v;S.sub.cambiar=false;render();scrollTo(0,0);},
   cambiarMap:()=>{S.sub.cambiar=!S.sub.cambiar;render();},
   tile:e=>{S.sub.tile=e.dataset.v;S.sub.ed=null;render();},
@@ -1302,7 +1384,7 @@ const ACT={
   cerrar:()=>cerrar(),
   undo:()=>{const f=deshacerFn;deshacerFn=null;document.getElementById('capa').querySelector('.toast')?.remove();f&&f();}
 };
-function abrirSubir(id){S.sub={ctr:id,paso:1,arch:false,map:{clave:'E, F y G',desc:'H',sis:'D',precio:'K'},cambiar:false,tile:'ok',dec:{},ed:null,ped:false,res:null,lista:null,verOk:false};S.sec='subir';render();scrollTo(0,0);}
+function abrirSubir(id){S.sub={ctr:id,paso:1,arch:false,map:{clave:'E, F y G',desc:'H',grp:'D',precio:'K'},cambiar:false,tile:'ok',dec:{},ed:null,ped:false,res:null,lista:null,verOk:false};S.sec='subir';render();scrollTo(0,0);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b);}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.querySelector('.modal')){cerrar();return;}
@@ -1318,15 +1400,16 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const m=document.querySelector('.modal');if(!m)return;const f=[...m.querySelectorAll('button,input,select')].filter(x=>!x.disabled);if(!f.length)return;
   const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(!d||!d.in)return;
-  if(d.in==='qpl'){S.pl.q=t.value;render();return;}
-  if(d.in==='qsis'){S.pl.qs=t.value;render();return;}
-  if(d.in==='qadd'){S.pl.addq=t.value;render();return;}
+  if(d.in==='qsm'){S.sm.q=t.value;render();return;}
+  if(d.in==='qgr'){S.sm.qg=t.value;render();return;}
+  if(d.in==='qck'){S.sm.cq=t.value;S.sm.mas=0;render();return;}
+  if(d.in==='qadd'){S.sm.addq=t.value;render();return;}
   if(d.in==='qcat'){S.cat.q=t.value;S.cat.mas=0;render();return;}
   if(d.in==='qal'){S.al.q=t.value;render();return;}
   if(d.in==='jn'){JE.n=t.value;return;}
   if(d.in==='jq'){JE.q=t.value;refrescaJuego();return;}
   if(d.in==='nm')marcaSucio();
-  if(d.in==='nm'){borrador().n=t.value;return;}
+  if(d.in==='nm'){const dr=borrador();dr.n=t.value;const w=document.getElementById('dupn');if(w)w.innerHTML=avisoDup(dr);const g=document.querySelector('[data-act="guardar"]');if(g)g.disabled=!prendidos(dr.rows).length||!dr.n.trim()||nomRepetido(dr);return;}
   if(d.in==='ejc'){const dr=borrador();const r=ejR(dr,+d.j);r.c=t.value;
     t.closest('.pq')?.querySelectorAll('.sug button').forEach(b=>b.setAttribute('aria-pressed',!!r.c&&nrm(r.c).includes(nrm(b.dataset.v))));
     const w=document.getElementById('pv-prov');if(w)w.innerHTML=papelProv(dr);return;}
