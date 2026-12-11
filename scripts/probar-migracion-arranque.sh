@@ -3,7 +3,7 @@
 # STAGING: 0800–0821 ya aplicadas y gente viva (enlaces personales con su teléfono, PIN de 6 con su
 # versión de pimienta, PIN de 4, códigos de alta vigentes, cuentas de fallos de hoy, el plazo de
 # 0808 corriendo). Dos unidades: A (sin dirección, como staging) y B (con una dirección puesta a
-# mano, que se conserva). En A hubo ya un canje con PIN (su plazo empieza en esa fecha); en B no
+# mano, derivada del nombre: se revoca y se sustituye por una al azar, con aviso a su jefatura). En A hubo ya un canje con PIN (su plazo empieza en esa fecha); en B no
 # (su plazo se borra: los enlaces siguen).
 #
 #   BD_LOCAL=<base> scripts/probar-migracion-arranque.sh
@@ -48,7 +48,7 @@ insert into privado.transicion_acceso (servicio_id, unidad_id, enlaces_hasta)
   select id, unidad_id, app.hoy_del_servicio(id) + 29 from public.servicios
    where id in (pg_temp.u('000b1'), pg_temp.u('000b2'))
   on conflict (servicio_id) do update set enlaces_hasta = excluded.enlaces_hasta;
--- B ya tenía una dirección puesta a mano.
+-- B ya tenía una dirección puesta a mano, derivada del nombre (adivinable).
 insert into privado.codigos_hospital (unidad_id, codigo) values (pg_temp.u('000a2'), 'hgz-staging-b');
 insert into auth.users (id, is_anonymous) values (pg_temp.u('000f1'), false), (pg_temp.u('000f2'), false);
 insert into auth.users (id, is_anonymous) select pg_temp.u('000d' || n), true from generate_series(1, 4) n;
@@ -111,11 +111,17 @@ begin
   assert not exists (select from public.unidades u where (select count(*) from privado.codigos_hospital c
                        where c.unidad_id = u.id and c.revocado_en is null) <> 1), 'una vigente por unidad';
   assert a ~ '^[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}$', a;
-  assert app.unidad_de_codigo('hgz-staging-b') = pg_temp.u('000a2'), 'la de B se conserva';
+  assert app.unidad_de_codigo('hgz-staging-b') is null, 'la puesta a mano de B ya no sirve';
+  assert (select codigo from privado.codigos_hospital where unidad_id = pg_temp.u('000a2') and revocado_en is null)
+         ~ '^[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}$', 'B: una al azar';
   assert (select count(*) from public.eventos_acceso where tipo = 'direccion_creada'
            and servicio_id = pg_temp.u('000b1')) = 1;
   assert (select count(*) from public.eventos_acceso where tipo = 'direccion_creada'
-           and servicio_id = pg_temp.u('000b2')) = 0;
+           and servicio_id = pg_temp.u('000b2')) = 1;
+  assert (select count(*) from public.notificaciones where tipo = 'direccion_cambiada'
+           and servicio_id = pg_temp.u('000b2')) = 1, 'B: la jefatura sabe que hay que volver a compartirla';
+  assert (select count(*) from public.notificaciones where tipo = 'direccion_cambiada'
+           and servicio_id = pg_temp.u('000b1')) = 0;
   -- G1: A empezó su plazo con el canje de hace 3 días; B no tiene plazo y sus enlaces siguen.
   assert (select plazo_desde from privado.transicion_acceso where servicio_id = pg_temp.u('000b1'))
          = (select usado_en from privado.boletos_acceso where huella = sha256('boleto-viejo'));
@@ -134,7 +140,8 @@ begin
   assert r.resultado = 'ok', r::text;
   assert app.pin_v1_vigente(pg_temp.u('000b1'));
   -- La de B con una clave que ya no está: no cuenta (configuracion).
-  r := app.entrar_con_pin('hgz-staging-b', pg_temp.u('000c8'), pg_temp.hx(pg_temp.u('000c8'), '135792') || ':202',
+  r := app.entrar_con_pin((select codigo from privado.codigos_hospital
+                            where unidad_id = pg_temp.u('000a2') and revocado_en is null), pg_temp.u('000c8'), pg_temp.hx(pg_temp.u('000c8'), '135792') || ':202',
                           sha256('equipo-diana'), 'x', '203.0.113.11');
   assert r.resultado = 'configuracion', r::text;
   -- El código vivo de Carla (sin versión, de antes) sigue sirviendo; empieza con 0 fallos.

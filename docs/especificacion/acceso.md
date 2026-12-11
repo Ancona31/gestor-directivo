@@ -179,7 +179,8 @@ ahora; cerrar todos mis accesos. El proveedor vuelve a `/proveedor` y no tiene �
 
 ## 8. Transición
 
-Los enlaces personales actuales sirven 30 días desde el estreno. Al abrirlos: «Los enlaces se van a
+Los enlaces personales actuales sirven 30 días desde que la primera persona del servicio entra con
+su código o su PIN nuevo (0823); hasta entonces, sin fecha tope (Ángel, 11 dic). Al abrirlos: «Los enlaces se van a
 apagar el [fecha]. Crea tu PIN ahora» → mismo flujo de crear PIN. Mientras tanto, el PIN anterior de
 4 sigue sirviendo (§1.1). Después se apagan y las sesiones sin nombre se cierran. Jefatura ve «N de M
 ya crearon su PIN» y quiénes faltan.
@@ -225,4 +226,6 @@ rojo**. Lista completa y en orden: `docs/operacion/primer-arranque.md`.
 6. **Dirección del hospital:** ya no se pone a mano. Cada unidad nace con la suya, al azar, en la misma
    transacción (0822); el jefe titular la cambia en Jefatura › Accesos si se filtra.
 7. **Plazo de los enlaces anteriores:** ya no se fija a mano. Empieza solo (30 días) cuando la primera
-   persona del servicio entra con su código o su PIN (0823); mientras no, los enlaces siguen sirviendo.
+   persona del servicio entra con su código o su PIN (0823); mientras no, los enlaces siguen sirviendo
+   **sin fecha tope** («Déjalos sin fecha tope», Ángel, 11 dic) y Jefatura › Accesos lo avisa. Descartado:
+   un corte fijo pase lo que pase.

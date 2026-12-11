@@ -28,7 +28,9 @@
 --    dirección vigente de su unidad y crea otra al azar; registra 'direccion_cambiada' (sin el
 --    código) en la bitácora de acceso de cada servicio de la unidad y avisa a la jefatura de los
 --    demás servicios. Devuelve el código nuevo. La unidad sale de la sesión; no recibe parámetros.
--- 6. Siembra: cada unidad que hoy no tiene código vigente recibe uno, una por una.
+--    Enfriamiento: un cambio por unidad cada 24 h (55000; el hint lleva cuándo se puede otra vez).
+-- 6. Siembra: cada unidad que hoy no tiene código vigente, o tiene uno que no es del formato al
+--    azar (puesto a mano), recibe uno al azar, una por una; la anterior se revoca y se avisa.
 -- 7. app.agregar_tipos_evento_acceso(text[]) (interna, para esta y las siguientes migraciones):
 --    agrega tipos al check de public.eventos_acceso sin perder los que ya había.
 --
@@ -176,6 +178,15 @@ begin
     raise exception 'Solo el jefe titular del servicio' using errcode = '42501';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('codigo_hospital:' || v_unidad::text, 0));
+  -- Enfriamiento: un cambio por unidad cada 24 h (un error o un clic de más no deja al hospital
+  -- cambiando de dirección; si se filtra otra vez, al día siguiente).
+  if exists (select from privado.codigos_hospital c
+              where c.unidad_id = v_unidad and c.revocado_en > now() - interval '24 hours') then
+    raise exception 'La dirección ya se cambió en las últimas 24 horas' using errcode = '55000',
+      hint = to_char(((select max(c.revocado_en) from privado.codigos_hospital c
+                        where c.unidad_id = v_unidad) + interval '24 hours') at time zone 'UTC',
+                     'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  end if;
   -- La guarda «nunca sin dirección» se revisa al final (aunque quien llama la haya puesto inmediata):
   -- entre revocar y crear la unidad no tiene ninguna.
   set constraints privado.codigo_hospital_siempre deferred;
@@ -197,22 +208,39 @@ end $$;
 revoke all on function app.fn_cambiar_direccion_hospital() from public, anon, authenticated, service_role;
 grant execute on function app.fn_cambiar_direccion_hospital() to authenticated;
 
--- ── 6. Siembra: las unidades que hoy no tienen dirección ───────────────────────
+-- ── 6. Siembra: toda unidad con una dirección al azar ──────────────────────────
+-- Las que no tienen y las que tienen una que no es del formato al azar (puesta a mano, quizá
+-- derivada del nombre del hospital: adivinable). Esa se revoca y se sustituye, y se avisa a la
+-- jefatura de cada servicio de la unidad (hay que volver a compartirla). Una por una.
 do $$
 declare
   u record;
   s record;
 begin
+  set constraints privado.codigo_hospital_siempre deferred;
   for u in
-    select x.id from public.unidades x
+    select x.id,
+           (select c.codigo from privado.codigos_hospital c
+             where c.unidad_id = x.id and c.revocado_en is null) as vieja
+      from public.unidades x
      where not exists (select from privado.codigos_hospital c
-                        where c.unidad_id = x.id and c.revocado_en is null)
+                        where c.unidad_id = x.id and c.revocado_en is null
+                          and c.codigo ~ '^[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}$')
      order by x.id
   loop
+    update privado.codigos_hospital c set revocado_en = now()
+     where c.unidad_id = u.id and c.revocado_en is null;
     perform app.crear_codigo_hospital(u.id);
     for s in select y.id from public.servicios y where y.unidad_id = u.id order by y.id loop
       perform app.registrar_evento_acceso(s.id, 'direccion_creada', null, null,
-        'dirección del hospital creada al azar');
+        case when u.vieja is null then 'dirección del hospital creada al azar'
+             else 'dirección al azar en lugar de la puesta a mano (la anterior ya no sirve)' end);
+      if u.vieja is not null then
+        perform app.fn_notificar(s.id, 'direccion_cambiada', 'atencion',
+          'Cambió la dirección del hospital',
+          'direccion_cambiada:siembra:' || u.id::text,
+          'La dirección puesta a mano ya no sirve: ahora es una al azar. Compártela de nuevo (Jefatura › Accesos).');
+      end if;
     end loop;
   end loop;
 end $$;

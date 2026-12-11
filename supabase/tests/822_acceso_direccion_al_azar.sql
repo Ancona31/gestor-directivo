@@ -8,6 +8,7 @@
 -- · fn_cambiar_direccion_hospital: solo el jefe titular (ni el suplente, ni el residente, ni una
 --   sesión sin cuenta); revoca la vigente y crea otra; la anterior ya no lleva a la unidad; evento
 --   en cada servicio de la unidad y aviso a la jefatura del OTRO servicio; nada en B.
+-- · Enfriamiento: un cambio por unidad cada 24 h (también desde otro servicio del hospital).
 -- · Privilegios: solo authenticated ejecuta fn_cambiar_direccion_hospital; las internas, nadie.
 begin;
 set constraints all immediate;
@@ -173,6 +174,35 @@ begin
   assert pg_temp.vigente(pg_temp.u('a2')) = (select b from antes) and pg_temp.codigos(pg_temp.u('a2')) = 1;
   assert pg_temp.eventos(pg_temp.u('b2'), 'direccion_cambiada') = 0 and pg_temp.avisos(pg_temp.u('b2')) = 0;
 end $$;
+-- Enfriamiento: otra vez en menos de 24 h, no (55000); la de A no cambia.
+set local role authenticated;
+select pg_temp.como(pg_temp.u('f1'));
+do $$
+declare
+  antes text := (select codigo from app.direccion_del_hospital());
+begin
+  assert pg_temp.error_de('select app.fn_cambiar_direccion_hospital()') = '55000';
+  assert (select codigo from app.direccion_del_hospital()) = antes;
+end $$;
+-- Tampoco el jefe del otro servicio del mismo hospital (es la misma dirección).
+select pg_temp.como(pg_temp.u('f4'));
+do $$ begin
+  assert pg_temp.error_de('select app.fn_cambiar_direccion_hospital()') = '55000', 'misma unidad';
+end $$;
+reset role;
+-- Pasadas 24 h, sí.
+update privado.codigos_hospital set revocado_en = now() - interval '25 hours'
+ where unidad_id = pg_temp.u('a1') and revocado_en is not null;
+set local role authenticated;
+select pg_temp.como(pg_temp.u('f1'));
+do $$ begin
+  perform app.fn_cambiar_direccion_hospital();
+end $$;
+reset role;
+do $$ begin
+  assert pg_temp.codigos(pg_temp.u('a1')) = 3;
+end $$;
+
 -- El jefe de B cambia solo la suya.
 set local role authenticated;
 select pg_temp.como(pg_temp.u('f2'));
@@ -186,8 +216,8 @@ reset role;
 do $$
 begin
   assert pg_temp.vigente(pg_temp.u('a2')) <> (select b from antes);
-  assert pg_temp.codigos(pg_temp.u('a1')) = 2, 'A no cambia';
-  assert pg_temp.eventos(pg_temp.u('b1'), 'direccion_cambiada') = 1;
+  assert pg_temp.codigos(pg_temp.u('a1')) = 3, 'A no cambia';
+  assert pg_temp.eventos(pg_temp.u('b1'), 'direccion_cambiada') = 2;
 end $$;
 
 rollback;
