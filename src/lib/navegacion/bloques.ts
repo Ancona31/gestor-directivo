@@ -9,13 +9,13 @@ import { MESES, RUTA_CENSOS_ANTERIORES, rutaDelMes } from "@/lib/dominio/histori
  * Médicos y residentes solo tienen el bloque Piso, sin selector, sin Inicio y sin Configuración.
  *
  * Agregar un bloque = declararlo en BLOQUES (orden del selector). Los que aún no existen
- * (Quirófano, Administrativo, Indicadores) van en BLOQUES_PRONTO: el jefe los ve atenuados, con
+ * (Administrativo, Indicadores) van en BLOQUES_PRONTO: el jefe los ve atenuados, con
  * «pronto», sin llevar a ningún lado (decisión 29 del 2 dic, que sustituye la del 30-nov de
  * ocultarlos). Al construir uno, pasa de BLOQUES_PRONTO a BLOQUES.
  * Reglas puras: sin React ni red; las usan los marcos, las pruebas y el proxy.
  */
 
-export type ClaveBloque = "piso";
+export type ClaveBloque = "piso" | "quirofano";
 
 export interface Bloque {
   clave: ClaveBloque;
@@ -109,6 +109,19 @@ const MODO: DestinoNavegacion = {
   transicion: "presentar",
 };
 
+/**
+ * Quirófano (plan técnico de Quirófano §4.1): «Mi servicio», el tablero y las colas del servicio.
+ * El contrato (Q0) solo deja la pantalla con su navegación; los paquetes que siguen le agregan
+ * destinos (solicitar, mis solicitudes, configuración, colegiado).
+ */
+export const RUTA_QUIROFANO = "/quirofano";
+const QUIROFANO_MI_SERVICIO: DestinoNavegacion = {
+  href: RUTA_QUIROFANO,
+  etiqueta: "Mi servicio",
+  icono: "bisturi",
+  color: "rosa",
+};
+
 export const BLOQUES: readonly Bloque[] = [
   {
     clave: "piso",
@@ -124,6 +137,17 @@ export const BLOQUES: readonly Bloque[] = [
     ],
     rutas: ["/hoy", "/censo", RUTA_MAS, RUTA_MODO_PENDIENTES],
   },
+  {
+    clave: "quirofano",
+    etiqueta: "Quirófano",
+    icono: "bisturi",
+    destinos: [QUIROFANO_MI_SERVICIO],
+    pestanas: [
+      { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" },
+      { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
+    ],
+    rutas: [RUTA_QUIROFANO],
+  },
 ];
 
 export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
@@ -138,14 +162,13 @@ export function destinosDe(
 
 /** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */
 export interface BloquePronto {
-  clave: "quirofano" | "administrativo" | "indicadores";
+  clave: "administrativo" | "indicadores";
   etiqueta: string;
   icono: NombreIcono;
 }
 
 /** Los que faltan, en el orden de los cuatro bloques del tablero (maqueta tablero-del-servicio v2). */
 export const BLOQUES_PRONTO: readonly BloquePronto[] = [
-  { clave: "quirofano", etiqueta: "Quirófano", icono: "bisturi" },
   { clave: "administrativo", etiqueta: "Administrativo", icono: "personas" },
   { clave: "indicadores", etiqueta: "Indicadores", icono: "grafica" },
 ];
