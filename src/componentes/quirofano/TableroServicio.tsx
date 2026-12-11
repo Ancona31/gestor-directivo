@@ -78,6 +78,8 @@ export interface PropsTableroServicio {
   /** Día que se abre (la semana que se programa). */
   fechaInicial: string;
   vistaInicial?: VistaTablero;
+  /** Acomodo a mano ya guardado (Q2A, `cola_orden`); sin él, el orden sugerido. */
+  acomodoInicial?: AcomodoColas;
 }
 
 type Detalle =
@@ -117,6 +119,7 @@ export function TableroServicio({
   acciones,
   fechaInicial,
   vistaInicial = "semana",
+  acomodoInicial,
 }: PropsTableroServicio) {
   const telefono = useEsTelefono();
   const [vistaElegida, setVista] = useState<VistaTablero>(vistaInicial);
@@ -126,7 +129,9 @@ export function TableroServicio({
   const [pestana, setPestana] = useState<Pestana>("piso");
   const [ordenPiso, setOrdenPiso] = useState<OrdenPiso>({ modo: "sugerido" });
   const [ordenExterna, setOrdenExterna] = useState<OrdenExterna>({ modo: "sugerido" });
-  const [acomodo, setAcomodo] = useState<AcomodoColas>({ piso: null, externa: null });
+  const [acomodo, setAcomodo] = useState<AcomodoColas>(
+    acomodoInicial ?? { piso: null, externa: null },
+  );
   const [filtro, setFiltro] = useState<FiltroIncapacidad>({ RT: false, EG: false });
   const [resaltado, setResaltado] = useState<string | null>(null);
   const [detalle, setDetalle] = useState<Detalle>(null);

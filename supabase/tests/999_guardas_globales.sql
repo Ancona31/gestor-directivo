@@ -1180,7 +1180,7 @@ begin
     ('app.fn_anular_festivo(uuid, integer)', '{authenticated}'),
     ('app.sembrar_festivos(uuid)', '{}'),
     -- 0900–0903 · Quirófano, programación (Q2A): internas sin grant; lo de la sesión, authenticated.
-    ('app.programar_tomar(uuid, integer)', '{}'),
+    ('app.programacion_tomar(uuid, integer)', '{}'),
     ('app.quirofano_turnos_minutos(uuid)', '{}'),
     ('app.quirofano_ubicar(uuid, timestamptz)', '{}'),
     ('app.quirofano_turno_dueno(uuid, public.turno_quirurgico, integer)', '{}'),

@@ -193,7 +193,7 @@ begin
            where conname = 'programaciones_sin_traslape'), 'exclusión diferible, inicialmente inmediata';
   -- Lo interno no lo ejecuta la app.
   foreach f in array array['app.preparar_cirugia_interna(uuid, date)', 'app.soltar_programado(uuid)',
-                           'app.programar_tomar(uuid, integer)', 'app.quirofano_candados(text[])',
+                           'app.programacion_tomar(uuid, integer)', 'app.quirofano_candados(text[])',
                            'app.material_de_estancia(public.estancias)', 'app.instante_en_unidad(uuid, date, integer)',
                            'app.programaciones_vivas(uuid, uuid, uuid, date, public.turno_quirurgico, boolean)'] loop
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;

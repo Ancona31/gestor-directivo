@@ -14,7 +14,9 @@
 -- 4. public.cola_orden: el acomodo a mano de las colas «Por programar» (sin acomodo, el sugerido).
 -- 5. Llaves que faltaban: cirugias.programacion_actual_id → programaciones_quirofano y
 --    solicitudes_material.cirugia_otro_id → cirugias_otros_servicios.
--- 6. app.programar_tomar (firma reservada en el contrato de Q0) y app.programaciones_vivas (Q1 la
+-- 6. app.programacion_tomar (la firma que el contrato de Q0 reservó como `app.programar_tomar`: ese
+--    nombre ya lo usa Piso, 0451, con un uuid, y la sobrecarga con versión por omisión vuelve ambigua
+--    su llamada) y app.programaciones_vivas (Q1 la
 --    dejó leyendo esta tabla con SQL dinámico; misma firma, ya directa).
 -- 7. Huella app.quirofano_version: la de 0871 (material, hospital y festivos, igual) más las tablas
 --    nuevas con el disparador `quirofano` (guarda 22).
@@ -295,9 +297,10 @@ call auditoria.activar('public.cola_orden', '{version}');
 call auditoria.activar('public.cirugias_otros_servicios', '{version}');
 
 -- ── 6. Tomar una programación y contar las vivas ──────────────────────────────────────────────
--- Firma reservada en el contrato (Q0): como app.cirugia_tomar. De la unidad de la sesión y de su
+-- Reservada en el contrato (Q0) como app.programar_tomar; se llama programacion_tomar porque
+-- app.programar_tomar(uuid) es de Piso (0451, toma el pendiente «Programar»). Como app.cirugia_tomar. De la unidad de la sesión y de su
 -- servicio (el moderador, de cualquiera de su unidad), bloqueada y, con versión, sin cambios.
-create or replace function app.programar_tomar(p_programacion uuid, p_version integer default null)
+create or replace function app.programacion_tomar(p_programacion uuid, p_version integer default null)
 returns public.programaciones_quirofano
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -322,7 +325,7 @@ begin
   end if;
   return p;
 end $$;
-revoke all on function app.programar_tomar(uuid, integer) from public, anon, authenticated, service_role;
+revoke all on function app.programacion_tomar(uuid, integer) from public, anon, authenticated, service_role;
 
 -- Q1 (0861) la dejó con SQL dinámico mientras la tabla no existía: misma firma y resultado.
 create or replace function app.programaciones_vivas(p_unidad uuid, p_sala uuid, p_servicio_hospital uuid,

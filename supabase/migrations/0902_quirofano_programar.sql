@@ -496,7 +496,7 @@ create or replace function app.quirofano_tomar_propia(p_programacion uuid, p_ver
 returns public.programaciones_quirofano
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
-  p public.programaciones_quirofano := app.programar_tomar(p_programacion, p_version);
+  p public.programaciones_quirofano := app.programacion_tomar(p_programacion, p_version);
 begin
   if p.servicio_id is distinct from p_servicio then
     raise exception 'Cirugía programada no encontrada' using errcode = 'P0002';
