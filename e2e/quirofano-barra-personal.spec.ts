@@ -78,8 +78,11 @@ test.describe("escritorio 1280", () => {
     await entrarComo(page, j, j.medicos[0]);
     // Sin selector de bloques (eso es del jefe), pero con su sección «Quirófano» en la barra.
     await expect(page.getByRole("navigation", { name: "Bloque" })).toHaveCount(0);
+    // Mientras carga la persona, la barra muestra un instante solo el bloque actual: se espera.
+    await expect
+      .poll(async () => (await contenidoDeBarra(page)).secciones)
+      .toEqual(["piso", "quirófano"]);
     const enPiso = await contenidoDeBarra(page);
-    expect(enPiso.secciones).toEqual(["piso", "quirófano"]);
     expect(enPiso.destinos.slice(-4)).toEqual([
       "Mi servicio",
       "Solicitar cirugía",
@@ -123,8 +126,11 @@ test.describe("escritorio 1280", () => {
   test("residente: en Quirófano solo «Mi servicio»; lo demás lo regresa", async ({ page }) => {
     const j = await sembrarJefatura();
     await entrarComo(page, j, j.residente);
+    // Mientras carga la persona, la barra muestra un instante solo el bloque actual: se espera.
+    await expect
+      .poll(async () => (await contenidoDeBarra(page)).secciones)
+      .toEqual(["piso", "quirófano"]);
     const enPiso = await contenidoDeBarra(page);
-    expect(enPiso.secciones).toEqual(["piso", "quirófano"]);
     expect(enPiso.destinos.at(-1)).toBe("Mi servicio");
     for (const ajeno of ["Solicitar cirugía", "Mis solicitudes", "Vigencias", "Configuración"])
       expect(enPiso.destinos).not.toContain(ajeno);
