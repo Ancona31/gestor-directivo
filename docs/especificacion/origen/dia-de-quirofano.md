@@ -86,3 +86,11 @@ Etiquetas: **[Ángel]** · **[Aceptada]** · **[Claude]** · **[Descartado]** ·
   salir el QR para registrar el término de la cirugía. Los laboratorios de urgencia son biometría
   hemática y tiempos. Pruebas cruzadas, literalmente es la hoja de solicitud de banco de sangre…
   con eso hacen el cruce. No es una solicitud extra.»
+
+## 7. Aprobación y arrastrar en la vista de mañana (11 de diciembre)
+
+- [Ángel] «Ya vi la maqueta, está bien» (día de quirófano: publicar, hojas, cierre, urgencias,
+  festivos).
+- [Ángel] «Los eventos ahí en los tableros no los puedo hacer drag and drop… si yo quiero mover
+  horarios en mi sala de ortopedia, se debe de poder… así como en la colegiada se pueden agregar
+  cirugías con drag and drop, aquí también tiene que poder hacerse, debe de mantenerse esa función.»

@@ -12,6 +12,10 @@ cierre). Lo que no salió de Ángel va marcado **(por confirmar)**.
 - Al publicar se ofrecen dos impresos: **Hoja del día** y **Imprimir hojas quirúrgicas** (todas las
   de las cirugías de ese día, una por cirugía, con su QR). Se imprimen a más tardar un día antes y
   se entregan a la jefatura de anestesia; se anexan al expediente del paciente en quirófano.
+- La vista de mañana (y la de hoy) es el mismo tablero del servicio: las cirugías **se arrastran y
+  sueltan** para cambiar de turno u hora, igual que en el tablero y en la colegiada, con las mismas
+  reglas (nada se encima; mover es instantáneo, con «Deshacer»). Si ya estaba publicada, el cambio
+  queda marcado y se ofrece reimprimir su hoja.
 - Es del servicio, no de la colegiada.
 
 ## 2. Impresos (todos con la estética del censo impreso)
