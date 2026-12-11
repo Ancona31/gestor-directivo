@@ -146,7 +146,7 @@ test("los fallos de otros desde la misma red no le cierran la puerta al dueño; 
   const residente = await idDe(s.servicioId, s.residente);
   darPin(residente, PIN_DE_PRUEBA);
 
-  // Un compañero, desde la red del hospital, se equivoca 5 veces con su nombre.
+  // Un compañero, desde la red del hospital, se equivoca 4 veces con su nombre.
   await abrirHospital(page, hospital);
   await elegirNombre(page, s.residente, "resid");
   for (let i = 0; i < 4; i++) {
@@ -156,22 +156,17 @@ test("los fallos de otros desde la misma red no le cierran la puerta al dueño; 
     ).toBeVisible();
     await escribirPin(page, "");
   }
-  // 0825: el quinto desde ahí ya no pausa a la persona; lo dice.
-  await escribirPin(page, "975318");
-  await expect(
-    page.getByRole("alert").filter({ hasText: "Desde aquí hubo muchos intentos equivocados." }),
-  ).toBeVisible();
   expect(
     psql(`select pausado_hasta is null from privado.pin_fallos
            where personal_id = '${residente}' and clase = 'otros'`),
   ).toBe("t");
-  // El dueño, desde la misma red, escribe su PIN y entra.
-  await escribirPin(page, "");
+  // El dueño, desde la misma red, escribe su PIN y entra (0825: el primer intento desde una red
+  // frenada se comprueba enseguida).
   await escribirPin(page, PIN_DE_PRUEBA);
   await expect(page.getByRole("heading", { name: "Listo" })).toBeVisible();
 
-  // Quien rota de origen no gana nada: cuatro fallos desde otro lugar y el quinto desde un tercero
-  // pausan el nombre (como siempre). Cada origen solo aporta 4 antes de frenarse él mismo.
+  // Un atacante desde otro lugar: 4 fallos libres; el quinto desde ahí ya no cuenta contra ella
+  // («frenado») y el sexto ni se comprueba («en espera»).
   const otro = await equipoNuevo(browser);
   await abrirHospital(otro.page, hospital);
   await elegirNombre(otro.page, s.residente, "resid");
@@ -182,7 +177,21 @@ test("los fallos de otros desde la misma red no le cierran la puerta al dueño; 
     ).toBeVisible();
     await escribirPin(otro.page, "");
   }
+  await escribirPin(otro.page, "975318");
+  await expect(
+    otro.page.getByRole("alert").filter({ hasText: /el siguiente, en 2 h\./ }),
+  ).toBeVisible();
+  await escribirPin(otro.page, "");
+  await escribirPin(otro.page, "975319");
+  await expect(
+    otro.page.getByRole("alert").filter({ hasText: /Podrás intentar desde aquí en 2 h/ }),
+  ).toBeVisible();
   await otro.contexto.close();
+  expect(
+    psql(`select fallos_desde_ok || ' ' || (pausado_hasta is null) from privado.pin_fallos
+           where personal_id = '${residente}' and clase = 'otros'`),
+  ).toBe("4 t");
+  // Rotar de lugar no da intentos de más: el quinto fallo libre (desde un tercer lugar) pausa.
   const tercero = await equipoNuevo(browser);
   await abrirHospital(tercero.page, hospital);
   await elegirNombre(tercero.page, s.residente, "resid");

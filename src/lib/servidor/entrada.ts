@@ -1,6 +1,7 @@
 "use server";
 
 import { mensajeIncorrecto, type TipoCodigo } from "@/lib/acceso/codigos";
+import { esperaLegible } from "@/lib/acceso/espera";
 import { DEMASIADAS_ENTRADAS, PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
 import { problemaPinNuevo } from "@/lib/acceso/pin";
 import type { MiEquipo } from "@/lib/acceso/mis-equipos";
@@ -42,7 +43,14 @@ export interface Adentro {
 export type RespuestaEntrada =
   | ({ resultado: "ok" } & Adentro)
   | {
-      resultado: "incorrecto" | "apagado" | "terminado" | "frenado" | "configuracion" | "error";
+      resultado:
+        | "incorrecto"
+        | "apagado"
+        | "terminado"
+        | "frenado"
+        | "en_espera"
+        | "configuracion"
+        | "error";
       mensaje: string | null;
     }
   | { resultado: "pausado" | "tope_hospital" | "demasiados"; minutos: number };
@@ -123,10 +131,16 @@ async function traducir(
     case "demasiados":
       return { resultado: "demasiados", minutos: minutosHasta(pausadoHasta, 10) };
     case "frenado":
-      // 0825: muchos equivocados desde esta red; el PIN bueno sí entra (no es una pausa).
+      // 0825: PIN equivocado desde una red frenada para esa persona (no cuenta contra ella).
       return {
         resultado: "frenado",
-        mensaje: "Nombre o PIN incorrectos. Desde aquí hubo muchos intentos equivocados.",
+        mensaje: `Nombre o PIN incorrectos. Desde aquí hubo muchos intentos equivocados con este nombre: el siguiente, ${esperaLegible(pausadoHasta)}.`,
+      };
+    case "en_espera":
+      // 0825: desde esta red todavía no le toca otro intento; el PIN no se comprobó.
+      return {
+        resultado: "en_espera",
+        mensaje: `Desde aquí hubo muchos intentos equivocados con este nombre. Podrás intentar desde aquí ${esperaLegible(pausadoHasta)}; con tu huella o desde otra red (tus datos móviles) entras ya.`,
       };
     case "configuracion":
       return { resultado: "configuracion", mensaje: PIN_NO_DISPONIBLE };

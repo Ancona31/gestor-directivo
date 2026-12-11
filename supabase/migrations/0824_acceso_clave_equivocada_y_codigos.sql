@@ -101,9 +101,10 @@ end $$;
 revoke all on function app.huella_partes(bytea) from public, anon, authenticated, service_role;
 
 -- ── 1. Comprobar el PIN (parte de 0815) ────────────────────────────────────────
--- 0825 (frenos por origen) le pasa p_origen_frenado: el fallo cuenta hacia el apagado (10, de por
--- vida) pero NO pausa ni alimenta el tope del hospital (lo que hace un origen frenado no castiga a
--- la persona más que eso). Cambia la firma: se reemplaza.
+-- 0825 (frenos por origen) le pasa p_origen_frenado: ese fallo NO cuenta para la persona (ni pausa,
+-- ni apagado, ni tope del hospital; tercera auditoría: antes sí sumaba al apagado y desde una sola
+-- IP se apagaban PIN ajenos en segundos). Al apagar un PIN (10 fallos libres) se avisa a la persona
+-- y, desde la tercera auditoría, también a la jefatura. Cambia la firma: se reemplaza.
 drop function app.comprobar_pin(uuid, text, text, text);
 create function app.comprobar_pin(p_persona uuid, p_clase text, p_prehash text,
                                   p_pin_v1 text default null, p_origen_frenado boolean default false)
@@ -210,14 +211,17 @@ begin
     return 'ok';
   end if;
 
-  -- Fallo. Desde un origen frenado (0825) no suma a la tanda (no pausa).
-  if not coalesce(p_origen_frenado, false) then
-    f.fallos_tanda := f.fallos_tanda + 1;
+  -- Fallo desde un origen frenado (0825): no cuenta para nada de la persona (ni pausa, ni apagado,
+  -- ni tope del hospital). Lo acota el freno de 0825 (cuándo se comprueba), no la persona.
+  if coalesce(p_origen_frenado, false) then
+    perform app.registrar_evento_acceso(p.servicio_id, 'pin_fallido', p.id, null,
+      'clase ' || p_clase || ' · origen frenado');
+    return 'incorrecto';
   end if;
+  f.fallos_tanda := f.fallos_tanda + 1;
   f.fallos_desde_ok := f.fallos_desde_ok + 1;
-  -- El tope del hospital cuenta solo 'clase otros' exacto: el de un origen frenado no lo alimenta.
-  perform app.registrar_evento_acceso(p.servicio_id, 'pin_fallido', p.id, null,
-    'clase ' || p_clase || case when coalesce(p_origen_frenado, false) then ' · origen frenado' else '' end);
+  -- El tope del hospital cuenta solo 'clase otros' exacto.
+  perform app.registrar_evento_acceso(p.servicio_id, 'pin_fallido', p.id, null, 'clase ' || p_clase);
 
   if p_clase = 'otros' and f.fallos_desde_ok >= 10 then
     update privado.pin_fallos x
@@ -232,10 +236,14 @@ begin
         'Por seguridad apagamos tu PIN',
         'pin_apagado:' || p.id::text || ':' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS'),
         'Hubo muchos intentos fallidos desde otros equipos. Crea uno nuevo.', p.id, 'personal', p.id);
+      -- Tercera auditoría: también la jefatura (antes solo la persona).
+      perform app.fn_notificar(p.servicio_id, 'pin_apagado', 'atencion',
+        format('Apagamos el PIN de %s', p.nombre_completo),
+        'pin_apagado:jefatura:' || p.id::text || ':' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS'),
+        'Hubo 10 intentos fallidos con su nombre desde equipos desconocidos. Tendrá que crear uno nuevo; si no puede con su huella, mándale un código.',
+        null, 'personal', p.id);
     end if;
-    if not coalesce(p_origen_frenado, false) then
-      perform app.tope_hospital_contar(p.unidad_id);
-    end if;
+    perform app.tope_hospital_contar(p.unidad_id);
     return 'apagado';
   end if;
 
@@ -264,7 +272,7 @@ begin
   update privado.pin_fallos x
      set fallos_tanda = f.fallos_tanda, fallos_desde_ok = f.fallos_desde_ok, actualizado_en = now()
    where x.personal_id = p.id and x.clase = p_clase;
-  if p_clase = 'otros' and not coalesce(p_origen_frenado, false) then
+  if p_clase = 'otros' then
     perform app.tope_hospital_contar(p.unidad_id);
   end if;
   return 'incorrecto';

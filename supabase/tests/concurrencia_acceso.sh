@@ -40,6 +40,11 @@
 #   r) 5 intentos simultáneos con un código equivocado para la misma persona: 4 «incorrecto» y un
 #      «anulado»; su código se anula UNA vez (un evento, un aviso a la jefatura) y la cuenta de
 #      fallos vuelve a cero.
+#   Frenos por origen (0825, tercera auditoría):
+#   s) 12 PIN equivocados simultáneos desde una IP contra una persona: 4 «incorrecto», 1 «frenado»
+#      y 7 «en_espera»; la persona NO queda en pausa.
+#   t) 40 PIN equivocados simultáneos desde una IP contra 40 personas: al tope del hospital van 20
+#      (el máximo del origen), ni uno más.
 #   e) dos jefes se desactivan mutuamente a la vez: el servicio nunca queda sin jefe activo.
 set -euo pipefail
 
@@ -67,9 +72,9 @@ limpiar() {
 set session_replication_role = replica;
 delete from public.notificaciones where servicio_id = '$SERVICIO';
 delete from public.eventos_acceso where servicio_id = '$SERVICIO';
-delete from privado.pin_intentos where personal_id in ('$R1', '$R2', '$R3', '$R4', '$R5', '$R6');
-delete from privado.pin_fallos where personal_id in ('$R1', '$R2', '$R3', '$R4', '$R5', '$R6');
-delete from privado.pines where personal_id in ('$R1', '$R2', '$R3', '$R4', '$R5', '$R6');
+delete from privado.pin_intentos where personal_id in (select id from public.personal where servicio_id = '$SERVICIO');
+delete from privado.pin_fallos where personal_id in (select id from public.personal where servicio_id = '$SERVICIO');
+delete from privado.pines where personal_id in (select id from public.personal where servicio_id = '$SERVICIO');
 delete from privado.actividad_sesiones a using public.sesiones_dispositivo s where s.id = a.sesion_id and s.servicio_id = '$SERVICIO';
 delete from public.sesiones_dispositivo where servicio_id = '$SERVICIO';
 delete from privado.enlaces_acceso where servicio_id = '$SERVICIO';
@@ -121,6 +126,12 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('$R3', '$UNIDAD', '$SERVICIO', null, 'R3');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
   select x, '$UNIDAD', '$SERVICIO', null, 'R1' from unnest(array['$R4', '$R5', '$R6']::uuid[]) x;
+-- t): 40 residentes más («Turno 1»…«Turno 40»).
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
+  select gen_random_uuid(), '$UNIDAD', '$SERVICIO', 'residente', 'Turno ' || n from generate_series(1, 40) n;
+insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
+  select id, '$UNIDAD', '$SERVICIO', null, 'R1' from public.personal
+   where servicio_id = '$SERVICIO' and nombre_completo like 'Turno %';
 commit;
 SQL
 
@@ -499,6 +510,46 @@ cuenta=$(q -c "select fallos from privado.codigos_acceso where personal_id = '$R
 [[ "$eventos" == 1 && "$avisos" == 1 && "$estado" == fallos ]] && bien "se anula una sola vez" \
   || falla "eventos $eventos, avisos $avisos, motivo $estado"
 [[ "$cuenta" == 5 ]] && bien "el código guarda sus 5 fallos (0824: sin reinicio)" || falla "fallos: $cuenta"
+
+echo "s) 12 PIN equivocados simultáneos desde una IP contra una persona"
+q -c "insert into privado.pines (personal_id, hash, version, pimienta_version)
+      select p.id, crypt(encode(hmac(p.id::text || ':135792', 'pimienta-conc-vieja', 'sha256'), 'hex'), gen_salt('bf', 4)), 2, 101
+        from public.personal p
+       where p.servicio_id = '$SERVICIO' and (p.id = '$R6' or p.nombre_completo like 'Turno %')" >/dev/null
+MALO6="$(ph vieja "$R6" 000000):101"
+abrir_barrera_en 0.8; sleep 0.3
+for i in $(seq 12); do
+  { esperar_barrera; echo "select resultado from app.entrar_con_pin('$HOSPITAL', '$R6', '$MALO6',
+      sha256(convert_to('conc-s-$i', 'UTF8')), 'concurrencia', '203.0.113.66');"; } | q_tolerante > "$TMP/s_$i.out" &
+done
+wait
+incorrectos=$(cat "$TMP"/s_*.out | grep -c '^incorrecto$' || true)
+frenados=$(cat "$TMP"/s_*.out | grep -c '^frenado$' || true)
+en_espera=$(cat "$TMP"/s_*.out | grep -c '^en_espera$' || true)
+pausa=$(q -c "select coalesce(max(pausado_hasta)::text, 'sin pausa') || ' · ' || coalesce(max(fallos_desde_ok), 0)
+                from privado.pin_fallos where personal_id = '$R6'")
+[[ "$incorrectos" == 4 && "$frenados" == 1 && "$en_espera" == 7 ]] && bien "4 incorrectos, 1 frenado y 7 en espera" \
+  || { falla "incorrectos $incorrectos, frenados $frenados, en espera $en_espera"; cat "$TMP"/s_*.out | head -5; }
+[[ "$pausa" == "sin pausa · 4" ]] && bien "la persona no queda en pausa (4 fallos libres)" || falla "pausa: $pausa"
+
+echo "t) 40 PIN equivocados simultáneos desde una IP contra 40 personas"
+tope_antes=$(q -c "select count(*) from public.eventos_acceso where servicio_id = '$SERVICIO'
+                     and tipo = 'pin_fallido' and detalle = 'clase otros'")
+abrir_barrera_en 1.5; sleep 0.3
+i=0
+for persona in $(q -c "select id from public.personal where servicio_id = '$SERVICIO' and nombre_completo like 'Turno %'"); do
+  i=$((i + 1))
+  { esperar_barrera; echo "select resultado from app.entrar_con_pin('$HOSPITAL', '$persona',
+      encode(hmac('$persona:000000', 'pimienta-conc-vieja', 'sha256'), 'hex') || ':101',
+      sha256(convert_to('conc-t-$i', 'UTF8')), 'concurrencia', '203.0.113.77');"; } | q_tolerante > "$TMP/t_$i.out" &
+done
+wait
+tope=$(( $(q -c "select count(*) from public.eventos_acceso where servicio_id = '$SERVICIO'
+                   and tipo = 'pin_fallido' and detalle = 'clase otros'") - tope_antes ))
+incorrectos=$(cat "$TMP"/t_*.out | grep -c '^incorrecto$' || true)
+frenados=$(cat "$TMP"/t_*.out | grep -c '^frenado$' || true)
+[[ "$tope" == 20 && "$incorrectos" == 20 && "$frenados" == 20 ]] && bien "al tope del hospital 20, ni uno más" \
+  || { falla "tope $tope, incorrectos $incorrectos, frenados $frenados"; cat "$TMP"/t_*.out | sort | uniq -c | head -5; }
 
 echo "e) dos jefes se desactivan mutuamente a la vez"
 q_tolerante > "$TMP/e1.out" <<SQL &

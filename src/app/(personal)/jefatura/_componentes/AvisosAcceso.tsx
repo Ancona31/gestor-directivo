@@ -15,6 +15,8 @@ const ICONOS: Record<string, { icono: NombreIcono; color: ColorSistema }> = {
   pin_bloqueado: { icono: "candado", color: "naranja" },
   rotante_por_vencer: { icono: "calendario", color: "naranja" },
   recuperacion_jefe: { icono: "candado", color: "rojo" },
+  pin_apagado: { icono: "candado", color: "rojo" },
+  origen_frenado: { icono: "atencion", color: "naranja" },
 };
 
 /**
