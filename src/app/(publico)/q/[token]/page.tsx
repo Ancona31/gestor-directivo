@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { clasesBoton, Esqueleto, IconoRecuadro, MarcaAutoria } from "@/componentes/ui";
 import { RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
@@ -33,6 +34,7 @@ export default function PaginaQr({ params }: PageProps<"/q/[token]">) {
 }
 
 async function Contenido({ params }: { params: Promise<{ token: string }> }) {
+  await connection();
   const { token } = await params;
   const quien = tokenCierreValido(token) ? await capturaVigente() : null;
   const cirugia = quien ? await cirugiaDeTokenCierre(quien.cliente, token) : null;

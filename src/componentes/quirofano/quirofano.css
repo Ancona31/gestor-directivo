@@ -1874,3 +1874,13 @@
     transition: none;
   }
 }
+/* Vista Día (Q3A; regla del jefe: nada recortado ni con «…»): en la tarjeta, el nombre, el
+   diagnóstico y la cirugía parten renglón en vez de cortarse (aquí sobra alto; en Semana, no). */
+.qx-dv .qx-cx-n,
+.qx-dv .qx-cx-d,
+.qx-dv .qx-cx-o {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}

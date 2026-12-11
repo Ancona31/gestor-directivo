@@ -58,7 +58,11 @@ describe("lo que manda la base", () => {
     expect(e.dias["2026-12-11"].version).toBe(2);
     expect(e.dias["2026-12-11"].cambios).toHaveLength(1);
     expect(e.dias["2026-12-11"].cambios[0].ahora?.sala).toBe("Sala 2");
-    expect(estadoPublicacionesDeLaBase(null)).toEqual({ hoy: null, puedePublicar: false, dias: {} });
+    expect(estadoPublicacionesDeLaBase(null)).toEqual({
+      hoy: null,
+      puedePublicar: false,
+      dias: {},
+    });
   });
 
   it("renglón: tipos, sangre y material solo si son válidos", () => {
@@ -80,7 +84,9 @@ describe("lo que manda la base", () => {
     expect(r.alergias).toEqual(["penicilina"]);
     expect(r.sexo).toBeNull();
     expect(r.folioTexto).toBe("ORT-000017");
-    expect(renglonDeLaBase({ sangre: { paquetes: 2, tipo: "Z" }, material: { estado: "x" } })).toMatchObject({
+    expect(
+      renglonDeLaBase({ sangre: { paquetes: 2, tipo: "Z" }, material: { estado: "x" } }),
+    ).toMatchObject({
       sangre: null,
       material: null,
       turno: null,
@@ -112,7 +118,9 @@ describe("textos", () => {
     expect(
       textoCambio(cambio({ ahora: { sala: "Sala 2", horaInicio: "14:00", horaFin: "16:00" } })),
     ).toBe("Ahora Sala 2 · 14:00 (antes Sala 1 · 11:15)");
-    expect(textoCambio(cambio({ tipo: "nueva", antes: null }))).toBe("Se agregó después de publicar");
+    expect(textoCambio(cambio({ tipo: "nueva", antes: null }))).toBe(
+      "Se agregó después de publicar",
+    );
     expect(textoCambio(cambio({ tipo: "quitada", ahora: null }))).toMatch(/ya no aplica/);
     expect(textoCambio(cambio({ tipo: "datos" }))).toMatch(/Cambiaron sus datos/);
   });
