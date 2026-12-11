@@ -148,6 +148,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.cola_orden', 'vaciar', 'acomodo a mano de las colas por programar (Quirófano, 0900)'),
   ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
+  ('public.cirugia_urgencias', 'vaciar', 'cirugías de urgencia: registro de la petición y su guardia (Quirófano, 0950)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),
   ('public.acuses_entrega', 'vaciar', 'acuses de entrega'),
