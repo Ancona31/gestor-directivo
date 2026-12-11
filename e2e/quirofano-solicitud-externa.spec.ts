@@ -114,11 +114,21 @@ for (const tamano of [
       const j = await sembrarJefatura();
       await entrarComo(page, j, j.medicos[0]);
       if (tamano.telefono) {
-        // En el teléfono llega desde «Más» en un toque.
+        // En el teléfono: «Más» → Quirófano → «Solicitar cirugía» (en «Mi servicio»; «Más» de
+        // Piso no cambia).
         await page
           .getByRole("navigation", { name: "Secciones" })
           .getByRole("link", { name: "Más" })
           .click();
+        await expect(
+          page.locator("#contenido").getByRole("link", { name: "Solicitar cirugía" }),
+        ).toHaveCount(0);
+        await page.locator("#contenido").getByRole("link", { name: "Quirófano" }).click();
+        await expect(page).toHaveURL(/\/quirofano$/);
+        await expect(
+          page.locator("#contenido").getByRole("link", { name: "Mis solicitudes" }),
+        ).toBeVisible();
+        expect(await colisiones(page)).toEqual([]);
         await page.locator("#contenido").getByRole("link", { name: "Solicitar cirugía" }).click();
       } else {
         await page.goto("/quirofano");
@@ -242,18 +252,28 @@ test("el residente la ve pero no la envía; no ve los destinos", async ({ page }
   await expect(page.getByText("Los residentes no mandan solicitudes")).toBeVisible();
   await expect(page.locator("[data-enviar]")).toBeDisabled();
   await page.goto("/quirofano");
-  await expect(
-    page
-      .getByRole("navigation", { name: "Secciones" })
-      .getByRole("link", { name: "Solicitar cirugía" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Solicitar cirugía" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Mis solicitudes" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Vigencias" })).toHaveCount(0);
 });
 
-test("el jefe cambia las vigencias y el médico las ve al solicitar", async ({ page }) => {
+test("el jefe cambia las vigencias en Configuración y el médico las ve al solicitar", async ({
+  page,
+}) => {
   const j = await sembrarJefatura();
   await entrarJefe(page, j);
-  await page.goto("/quirofano/vigencias");
-  await expect(page.getByRole("heading", { level: 1, name: "Vigencias" })).toBeVisible();
+  // Una sola pantalla: la pestaña «Vigencias» de Configuración (Q1P), aunque el servicio no sea el
+  // anfitrión ni el quirófano esté estrenado (las vigencias son del servicio).
+  await page.goto("/quirofano/configuracion/festivos");
+  const pestanas = page.getByRole("navigation", { name: "Secciones de la configuración" });
+  await pestanas.getByRole("link", { name: "Vigencias" }).click();
+  await expect(page).toHaveURL(/\/quirofano\/configuracion\/vigencias$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Configuración" })).toBeVisible();
+  await expect(pestanas.getByRole("link", { name: "Vigencias" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await page.getByRole("button", { name: "Disminuir Laboratorios" }).click();
   await expect(page.getByText("Guardado.")).toBeVisible();
   expect(
@@ -262,8 +282,15 @@ test("el jefe cambia las vigencias y el médico las ve al solicitar", async ({ p
   ).toBe("2");
   // El médico de base las ve, sin poder cambiarlas.
   await entrarComo(page, j, j.medicos[0]);
-  await page.goto("/quirofano/vigencias");
+  await page.goto("/quirofano");
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Vigencias" })
+    .click();
+  await expect(page).toHaveURL(/\/quirofano\/configuracion\/vigencias$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Vigencias" })).toBeVisible();
   await expect(page.getByText("Solo la jefatura y su suplente las cambian")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Disminuir Laboratorios" })).toHaveCount(0);
   await page.goto("/quirofano/solicitar");
   await expect(page.getByText(/laboratorios 2 meses/)).toBeVisible();
 });

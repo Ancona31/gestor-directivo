@@ -5,13 +5,18 @@
  *
  * Ids de la cola: en Piso, el de la ESTANCIA (aún no hay cirugía o está en cola); en consulta
  * externa, el de la CIRUGÍA. `referenciasDeCola` dice a la acción cuál mandar.
+ *
+ * La cola externa llega con la forma de `app.cola_externa` (Q2B, `FilaColaExterna`) y se vuelve
+ * renglón con `pacienteDeColaExterna` (un solo camino). Las vigencias, el semáforo de espera y el
+ * umbral de «prolongada» son los configurados del servicio (`app.vigencias_externa`); sin ellos,
+ * los de fábrica.
  */
 import { esTipoSangre, type Sangre, type TipoSangre } from "../sangre";
 import type { HorarioTurno, TurnoQuirurgico } from "../tiempo";
 import type { EstadoMaterial } from "../tipos";
-import type { Incapacidad } from "../incapacidad";
 import { PROLONGADA_DIAS_DE_FABRICA } from "../incapacidad";
-import { VIGENCIAS_DE_FABRICA, type ProtocoloExterna } from "../vigencias";
+import { pacienteDeColaExterna, type FilaColaExterna } from "../solicitud-externa";
+import { VIGENCIAS_DE_FABRICA, type VigenciasMeses } from "../vigencias";
 import { claveTramo } from "./ocupacion";
 import type {
   CirugiaTablero,
@@ -126,35 +131,6 @@ export interface PacientePisoBd {
   sin_protocolo: { motivo: string; quien: string | null; cuando: string; falta: string[] } | null;
   detenido: { titulo: string; detalle: string; por_material: boolean } | null;
   posicion: number | null;
-}
-
-/**
- * Renglón de la cola de consulta externa (`app.cola_externa`, Q2B). Hasta que Q2B se integre la
- * lectura devuelve [] (la forma se ajusta al integrar; los campos opcionales no rompen nada).
- */
-export interface PacienteExternaBd {
-  cirugia_id: string;
-  paciente: string;
-  nss?: string | null;
-  agregado?: string | null;
-  edad?: number | null;
-  diagnostico?: string | null;
-  diagnostico_cie10?: string | null;
-  procedimiento?: string | null;
-  procedimiento_cie9?: string | null;
-  cirujano?: string | null;
-  incapacidad?: { tipo: "RT" | "EG"; inicio: string } | null;
-  prioritaria?: boolean;
-  ruta?: "ambulatoria" | "con_ingreso" | "hospitalizacion" | null;
-  enviada_el?: string | null;
-  mandada_por?: string | null;
-  protocolo?: Partial<ProtocoloExterna> | null;
-  archivos?: number | null;
-  material?: { nombre: string; estado: EstadoMaterial } | null;
-  requiere_material?: boolean;
-  sangre?: SangreBd | null;
-  tipo_sangre?: string | null;
-  posicion?: number | null;
 }
 
 // ── Conversión ──────────────────────────────────────────────────────────────────────────────────
@@ -276,36 +252,6 @@ export function pacientePisoDeLaBase(p: PacientePisoBd, zona: string): PacienteC
   };
 }
 
-export function pacienteExternaDeLaBase(p: PacienteExternaBd): PacienteCola {
-  return {
-    id: p.cirugia_id,
-    origen: "externa",
-    paciente: p.paciente,
-    edad: p.edad ?? 0,
-    nss: p.nss ?? "",
-    agregado: p.agregado ?? "",
-    diagnostico: p.diagnostico ?? "",
-    diagnosticoCie10: p.diagnostico_cie10 ?? "",
-    procedimiento: p.procedimiento ?? "",
-    procedimientoCie9: p.procedimiento_cie9 ?? "",
-    cirujano: p.cirujano ?? "",
-    incapacidad: (p.incapacidad as Incapacidad | null | undefined) ?? null,
-    prioritaria: !!p.prioritaria,
-    ruta: p.ruta === "ambulatoria" ? "ambulatoria" : p.ruta ? "con_ingreso" : undefined,
-    enviadaEl: p.enviada_el ?? undefined,
-    mandadaPor: p.mandada_por ?? undefined,
-    protocolo:
-      p.protocolo && p.protocolo.laboratorios && p.protocolo.vpo && p.protocolo.vpa
-        ? (p.protocolo as ProtocoloExterna)
-        : undefined,
-    archivos: p.archivos ?? undefined,
-    material: p.material ?? null,
-    requiereMaterial: !!p.requiere_material && !p.material,
-    sangre: sangreDe(p.sangre),
-    tipoSangreExpediente: tipoDe(p.tipo_sangre),
-  };
-}
-
 /** A qué apunta cada renglón de la cola al programarlo. */
 export type ReferenciaCola =
   | { origen: "piso"; estanciaId: string; sinProtocolo: boolean }
@@ -331,10 +277,26 @@ const enOrden = <T extends { posicion?: number | null }>(l: readonly T[], id: (x
   return [...con].sort((a, b) => (a.posicion ?? 0) - (b.posicion ?? 0)).map(id);
 };
 
+/** Lo configurado del servicio para la consulta externa (`app.vigencias_externa`, Q2B). */
+export interface ReglasExterna {
+  vigencias: VigenciasMeses;
+  /** Semáforo de espera, en días hábiles. */
+  espera: number;
+  /** «Prolongada»: más de estos días de incapacidad. */
+  prolongada: number;
+}
+
+export const REGLAS_EXTERNA_DE_FABRICA: ReglasExterna = {
+  vigencias: VIGENCIAS_DE_FABRICA,
+  espera: 20,
+  prolongada: PROLONGADA_DIAS_DE_FABRICA,
+};
+
 export function adaptarTablero(
   t: TableroBd,
   piso: readonly PacientePisoBd[],
-  externa: readonly PacienteExternaBd[],
+  externa: readonly FilaColaExterna[],
+  reglas: ReglasExterna = REGLAS_EXTERNA_DE_FABRICA,
 ): TableroAdaptado {
   const cirujanos = t.cirujanos ?? [];
   const porNombre = new Map(cirujanos.map((c) => [c.nombre, c.id]));
@@ -346,9 +308,9 @@ export function adaptarTablero(
     festivos: t.festivos ?? {},
     sinQuirofano: t.cerrados ?? {},
     tramos: new Set((t.tramos ?? []).map((x) => claveTramo(x.sala_id, x.fecha, x.turno))),
-    vigencias: VIGENCIAS_DE_FABRICA,
-    esperaDiasHabiles: 20,
-    prolongadaDias: PROLONGADA_DIAS_DE_FABRICA,
+    vigencias: reglas.vigencias,
+    esperaDiasHabiles: reglas.espera,
+    prolongadaDias: reglas.prolongada,
     puedeProgramar: t.puede_programar,
     cirujanos: cirujanos.map((c) => c.nombre),
     ausenciaDe: (nombre, fecha) => {
@@ -369,8 +331,7 @@ export function adaptarTablero(
       estanciaId: p.estancia_id,
       sinProtocolo: !!p.sin_protocolo,
     });
-  for (const p of externa)
-    referencias.set(p.cirugia_id, { origen: "externa", cirugiaId: p.cirugia_id });
+  for (const p of externa) referencias.set(p.id, { origen: "externa", cirugiaId: p.id });
   return {
     contexto,
     salas: (t.salas ?? []).map((s) => ({
@@ -382,12 +343,12 @@ export function adaptarTablero(
     cirugias: (t.cirugias ?? []).map(cirugiaDeLaBase),
     colas: {
       piso: piso.map((p) => pacientePisoDeLaBase(p, t.zona)),
-      externa: externa.map(pacienteExternaDeLaBase),
+      externa: externa.map(pacienteDeColaExterna),
       suspendidas: [],
     },
     acomodo: {
       piso: enOrden(piso, (p) => p.estancia_id),
-      externa: enOrden(externa, (p) => p.cirugia_id),
+      externa: enOrden(externa, (p) => p.id),
     },
     referencias,
     cirugiasBd: new Map((t.cirugias ?? []).map((c) => [c.id, c.cirugia_id])),

@@ -40,7 +40,7 @@ export async function leerContexto(): Promise<ContextoConfiguracion> {
   return { quien, config, cliente };
 }
 
-function Pestanas({ seccion }: { seccion: ClaveSeccion }) {
+export function Pestanas({ seccion }: { seccion: ClaveSeccion }) {
   return (
     <nav aria-label="Secciones de la configuración" className="cq-pestanas">
       {SECCIONES_CONFIGURACION.map((s) => {

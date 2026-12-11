@@ -1,11 +1,63 @@
 import { describe, expect, it } from "vitest";
 import { ZONA_HORARIA } from "../../fechas";
 import { TURNOS_DE_FABRICA } from "../tiempo";
-import { adaptarTablero, type CirugiaBd, type PacientePisoBd, type TableroBd } from "./adaptador";
+import type { FilaColaExterna } from "../solicitud-externa";
+import {
+  adaptarTablero,
+  REGLAS_EXTERNA_DE_FABRICA,
+  type CirugiaBd,
+  type PacientePisoBd,
+  type TableroBd,
+} from "./adaptador";
 import { claveTramo, evaluarSoltar, tramosDelDia, ventanaEnSala } from "./ocupacion";
 
 const S1 = "11111111-1111-1111-1111-111111111111";
 const S2 = "22222222-2222-2222-2222-222222222222";
+
+/** Una fila de `app.cola_externa` (Q2B, 0890/0904). */
+const filaExterna = (o: Partial<FilaColaExterna> = {}): FilaColaExterna => ({
+  id: "c1",
+  solicitud_id: "s1",
+  version: 1,
+  paciente_id: "pa1",
+  paciente: "Externa Prueba",
+  edad: 40,
+  nss: "4316207758",
+  agregado: "1M1985OR",
+  diagnostico: "Fractura de radio",
+  diagnostico_cie10: "S525",
+  procedimiento: "Reducción abierta",
+  procedimiento_cie9: "79.32",
+  procedimiento_id: null,
+  mandada_por_id: "m1",
+  mandada_por: "Dra. Prueba Uno",
+  enviada_el: "2026-12-01",
+  enviada_en: "2026-12-01T16:00:00Z",
+  prioritaria: true,
+  ruta: "ambulatoria",
+  incapacidad_tipo: "RT",
+  incapacidad_inicio: "2026-08-01",
+  dias_incapacidad: 130,
+  prolongada: true,
+  laboratorios_fecha: "2026-11-20",
+  vpo_fecha: "2026-11-01",
+  vpa_fecha: "2026-12-01",
+  vence_punto: "laboratorios",
+  vence_el: "2027-02-20",
+  vence_en_dias: 70,
+  vigencia: "vigente",
+  archivos: 1,
+  requiere_material: true,
+  material_nombre: "Placa de radio",
+  material_estado: "solicitado",
+  sangre_paquetes: null,
+  sangre_tipo: null,
+  espera_dias_habiles: 8,
+  espera_semaforo: "verde",
+  orden_sugerido: 1,
+  posicion: null,
+  ...o,
+});
 
 const cirugia = (o: Partial<CirugiaBd> = {}): CirugiaBd => ({
   id: "p1",
@@ -205,23 +257,38 @@ describe("adaptarTablero", () => {
     expect(a.colas.suspendidas).toEqual([]);
   });
 
-  it("la cola de consulta externa usa el id de la cirugía", () => {
-    const a = adaptarTablero(
-      tablero(),
-      [],
-      [
-        {
-          cirugia_id: "c9",
-          paciente: "Externa Prueba",
-          incapacidad: { tipo: "RT", inicio: "2026-08-01" },
-          posicion: 2,
-        },
-      ],
-    );
-    expect(a.colas.externa[0].id).toBe("c9");
-    expect(a.colas.externa[0].incapacidad).toEqual({ tipo: "RT", inicio: "2026-08-01" });
+  it("la cola de consulta externa (forma de app.cola_externa) usa el id de la cirugía", () => {
+    const a = adaptarTablero(tablero(), [], [filaExterna({ id: "c9", posicion: 2 })]);
+    const p = a.colas.externa[0];
+    expect(p.id).toBe("c9");
+    expect(p.origen).toBe("externa");
+    expect(p.incapacidad).toEqual({ tipo: "RT", inicio: "2026-08-01" });
+    expect(p.protocolo).toEqual({
+      laboratorios: "2026-11-20",
+      vpo: "2026-11-01",
+      vpa: "2026-12-01",
+    });
+    expect(p.mandadaPor).toBe("Dra. Prueba Uno");
+    expect(p.material).toEqual({ nombre: "Placa de radio", estado: "solicitado" });
     expect(a.referencias.get("c9")).toEqual({ origen: "externa", cirugiaId: "c9" });
     expect(a.acomodo.externa).toEqual(["c9"]);
+    // Sin acomodo a mano vale el sugerido.
+    expect(adaptarTablero(tablero(), [], [filaExterna({ id: "c9" })]).acomodo.externa).toBeNull();
+  });
+
+  it("las vigencias, la espera y «prolongada» son las del servicio (de fábrica sin ellas)", () => {
+    expect(adaptarTablero(tablero(), [], []).contexto).toMatchObject({
+      vigencias: REGLAS_EXTERNA_DE_FABRICA.vigencias,
+      esperaDiasHabiles: 20,
+      prolongadaDias: 100,
+    });
+    const a = adaptarTablero(tablero(), [], [], {
+      vigencias: { vpo: 4, vpa: 2, laboratorios: 1 },
+      espera: 30,
+      prolongada: 100,
+    });
+    expect(a.contexto.vigencias).toEqual({ vpo: 4, vpa: 2, laboratorios: 1 });
+    expect(a.contexto.esperaDiasHabiles).toBe(30);
   });
 });
 

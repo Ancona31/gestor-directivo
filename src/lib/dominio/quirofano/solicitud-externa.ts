@@ -276,6 +276,8 @@ export interface FilaColaExterna {
   espera_dias_habiles: number;
   espera_semaforo: string;
   orden_sugerido: number;
+  /** Acomodo a mano de la jefatura (`cola_orden`, 0904); null = vale el orden sugerido. */
+  posicion?: number | null;
 }
 
 function tipoIncapacidad(v: string | null): TipoIncapacidad | null {
@@ -296,6 +298,10 @@ export function pacienteDeColaExterna(f: FilaColaExterna): PacienteCola {
   const tipo = tipoIncapacidad(f.incapacidad_tipo);
   const incapacidad: Incapacidad | null =
     tipo && f.incapacidad_inicio ? { tipo, inicio: f.incapacidad_inicio } : null;
+  const material =
+    f.material_nombre && f.material_estado
+      ? { nombre: f.material_nombre, estado: f.material_estado }
+      : null;
   return {
     id: f.id,
     origen: "externa",
@@ -315,11 +321,9 @@ export function pacienteDeColaExterna(f: FilaColaExterna): PacienteCola {
     mandadaPor: f.mandada_por ?? "",
     protocolo: { laboratorios: f.laboratorios_fecha, vpo: f.vpo_fecha, vpa: f.vpa_fecha },
     archivos: f.archivos,
-    material:
-      f.material_nombre && f.material_estado
-        ? { nombre: f.material_nombre, estado: f.material_estado }
-        : null,
-    requiereMaterial: f.requiere_material,
+    material,
+    // «Requiere y aún no se pide» (tipos.ts): con el material ya solicitado no va a «Detenidos».
+    requiereMaterial: f.requiere_material && !material,
     sangre: sangreDe(f.sangre_paquetes, f.sangre_tipo),
   };
 }

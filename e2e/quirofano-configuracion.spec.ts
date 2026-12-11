@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { guardarCaptura } from "./apoyo/captura";
+import { nssFicticio } from "./apoyo/censo";
 import { colisiones } from "./apoyo/colisiones";
 import {
   crearEnlacePersona,
@@ -369,24 +370,33 @@ test.describe("escritorio 1280", () => {
     await expect(listaSalas(page).getByRole("button", { name: /Sala 2/ })).toHaveCount(0);
     await expect(listaSalas(page).locator(".cq-sala")).toHaveCount(1);
 
-    // Con una cirugía programada a futuro no se puede, y dice cuántas. (Hasta que llegue la
-    // programación, Q2A, la tabla se crea aquí con las columnas del plan.)
+    // Con una cirugía programada a futuro no se puede, y dice cuántas. Se siembra en la tabla real
+    // de la programación (Q2A, 0900): paciente y cirugía de consulta externa con su programación.
     const u = unidadDe(j.servicioId);
     const sala = psql(
       `select id from public.salas where unidad_id = '${u}' and quitada_en is null`,
     );
     expect(sala).toMatch(UUID);
-    const creada = psql(`select to_regclass('public.programaciones_quirofano') is null`) === "t";
-    if (creada)
-      psql(`create table if not exists public.programaciones_quirofano (
-              id uuid primary key default gen_random_uuid(), unidad_id uuid not null, servicio_id uuid,
-              sala_id uuid not null, servicio_hospital_id uuid, fecha date, turno public.turno_quirurgico,
-              inicio timestamptz, fin timestamptz, liberada_en timestamptz)`);
-    const prog = psql(`insert into public.programaciones_quirofano
-                         (unidad_id, servicio_id, sala_id, fecha, turno, inicio, fin)
-                       values ('${u}', '${j.servicioId}', '${sala}', current_date + 3, 'matutino',
-                               now() + interval '3 days', now() + interval '3 days 2 hours')
+    const nss = nssFicticio();
+    const prog = psql(`with pa as (
+                         insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo)
+                         values ('${u}', '${j.servicioId}', '${nss}', '1M1990OR', 'Paciente Sala')
+                         returning id),
+                       cx as (
+                         insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, estado)
+                         select '${u}', '${j.servicioId}', pa.id, 'externa', 'programada' from pa
+                         returning id)
+                       insert into public.programaciones_quirofano
+                         (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno, inicio, fin,
+                          cirugia_id, estado)
+                       select '${u}', '${j.servicioId}',
+                              (select min(h.id::text)::uuid from public.servicios_hospital h
+                                where h.unidad_id = '${u}'),
+                              '${sala}', current_date + 3, 'matutino', now() + interval '3 days',
+                              now() + interval '3 days 2 hours', cx.id, 'programada'
+                         from cx
                        returning id`);
+    expect(prog).toMatch(UUID);
     try {
       await page.getByRole("button", { name: "Quitar Sala 1" }).click();
       const alerta = page.getByRole("alertdialog");
@@ -397,8 +407,9 @@ test.describe("escritorio 1280", () => {
       await alerta.getByRole("button", { name: "Entendido" }).click();
       await expect(listaSalas(page).getByRole("button", { name: /Sala 1/ })).toBeVisible();
     } finally {
-      psql(`delete from public.programaciones_quirofano where id = '${prog}'`);
-      if (creada) psql(`drop table if exists public.programaciones_quirofano`);
+      // Nada se borra: se libera (como desprogramar).
+      psql(`update public.programaciones_quirofano
+               set liberada_en = now(), liberada_motivo = 'desprogramada' where id = '${prog}'`);
     }
   });
 

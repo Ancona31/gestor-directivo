@@ -218,6 +218,7 @@ describe("pacienteDeColaExterna", () => {
       protocolo: { laboratorios: "2026-11-18", vpo: "2026-11-20", vpa: "2026-11-27" },
       archivos: 2,
       material: { nombre: "Placa", estado: "solicitado" },
+      requiereMaterial: false,
       sangre: { paquetes: 2, tipo: "O-" },
     });
   });
@@ -234,5 +235,14 @@ describe("pacienteDeColaExterna", () => {
     expect(p.incapacidad).toBeNull();
     expect(p.sangre).toBeNull();
     expect(p.material).toBeNull();
+  });
+  it("requiere material y aún no se pide: va como pendiente de pedir", () => {
+    const p = pacienteDeColaExterna({
+      ...fila,
+      requiere_material: true,
+      material_nombre: null,
+      material_estado: null,
+    });
+    expect(p.requiereMaterial).toBe(true);
   });
 });

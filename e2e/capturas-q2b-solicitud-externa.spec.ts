@@ -112,7 +112,7 @@ for (const ancho of [390, 1280] as const) {
       await page.waitForTimeout(700);
       await guardarCaptura(page, `${RAIZ}/mis-solicitudes-detalle-${sufijo}`, { completa: false });
       // Vigencias: como las ve el médico (solo lectura) y como las ve el jefe (las cambia).
-      await page.goto("/quirofano/vigencias");
+      await page.goto("/quirofano/configuracion/vigencias");
       await expect(page.locator("[data-vigencias]")).toBeVisible();
       await page.waitForTimeout(500);
       await guardarCaptura(page, `${RAIZ}/vigencias-medico-${sufijo}`, { completa: false });
@@ -122,7 +122,7 @@ for (const ancho of [390, 1280] as const) {
       await page.getByLabel("Contraseña").fill(j.contrasena);
       await page.getByRole("button", { name: "Entrar" }).click();
       await expect(page).toHaveURL(/\/jefatura$/);
-      await page.goto("/quirofano/vigencias");
+      await page.goto("/quirofano/configuracion/vigencias");
       await expect(page.getByRole("button", { name: "Disminuir Laboratorios" })).toBeVisible();
       await page.waitForTimeout(500);
       await guardarCaptura(page, `${RAIZ}/vigencias-jefe-${sufijo}`, { completa: false });

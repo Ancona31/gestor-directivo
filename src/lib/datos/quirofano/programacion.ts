@@ -6,15 +6,11 @@
  *  - leerTableroServicio: salas y tramos del servicio, sus cirugías (las de sala colegiada aparte),
  *    turnos, preparación, festivos, cirujanos y ausencias, en un rango de hasta 62 días.
  *  - leerColaPiso: listos para programar, con «Detenidos» y «Sin protocolo completo».
- *  - leerColaExterna: `app.cola_externa` (Q2B). Mientras no exista en la base, [].
+ *  - La cola de consulta externa la lee `leerColaExterna` de Q2B (datos/quirofano/solicitud-externa).
  *  - leerMesQuirofano: por día, cuántas y cuánto queda libre.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type {
-  PacienteExternaBd,
-  PacientePisoBd,
-  TableroBd,
-} from "@/lib/dominio/quirofano/tablero/adaptador";
+import type { PacientePisoBd, TableroBd } from "@/lib/dominio/quirofano/tablero/adaptador";
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,19 +29,6 @@ export async function leerTableroServicio(
 export async function leerColaPiso(cliente: ClienteSupabase): Promise<PacientePisoBd[]> {
   const { data, error } = await cliente.schema("app").rpc("cola_piso");
   return error || !Array.isArray(data) ? [] : (data as unknown as PacientePisoBd[]);
-}
-
-/** La cola de consulta externa la escribe Q2B (`app.cola_externa`); sin ella, vacía. */
-export async function leerColaExterna(cliente: ClienteSupabase): Promise<PacienteExternaBd[]> {
-  const rpc = cliente.schema("app").rpc as unknown as (
-    f: string,
-  ) => PromiseLike<{ data: unknown; error: unknown }>;
-  try {
-    const { data, error } = await rpc.call(cliente.schema("app"), "cola_externa");
-    return error || !Array.isArray(data) ? [] : (data as PacienteExternaBd[]);
-  } catch {
-    return [];
-  }
 }
 
 export interface DiaMesQuirofano {

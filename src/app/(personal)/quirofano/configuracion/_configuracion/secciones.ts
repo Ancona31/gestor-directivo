@@ -1,9 +1,10 @@
-import { RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
+import { RUTA_QUIROFANO_CONFIGURACION, RUTA_VIGENCIAS_EXTERNA } from "@/lib/navegacion/bloques";
 
 /**
  * Secciones de Configuración del quirófano (plan técnico §4.1, Q1P): una ruta por sección, con
- * sus pestañas arriba. «Vigencias» (del servicio) la construye Q2B: aquí solo queda su lugar
- * (`lista: false` se ve atenuada, «pronto», sin llevar a ningún lado; Q2B la enciende).
+ * sus pestañas arriba. Una sección con `lista: false` se ve atenuada, «pronto», sin llevar a
+ * ningún lado. «Vigencias» es del SERVICIO (Q2B): cualquier jefe o suplente la cambia, sea o no el
+ * anfitrión, y el médico de base la ve en solo lectura en la misma ruta.
  */
 export type ClaveSeccion = "salas" | "servicios" | "festivos" | "vigencias";
 
@@ -43,8 +44,8 @@ export const SECCIONES_CONFIGURACION: readonly SeccionConfiguracion[] = [
     clave: "vigencias",
     etiqueta: "Vigencias",
     corta: "Vigencias",
-    href: `${RUTA_QUIROFANO_CONFIGURACION}/vigencias`,
-    lista: false,
+    href: RUTA_VIGENCIAS_EXTERNA,
+    lista: true,
   },
 ];
 

@@ -19,10 +19,11 @@ import {
 } from "@/lib/navegacion/momento-seguro";
 import {
   adaptarTablero,
-  type PacienteExternaBd,
   type PacientePisoBd,
+  type ReglasExterna,
   type TableroBd,
 } from "@/lib/dominio/quirofano/tablero/adaptador";
+import type { FilaColaExterna } from "@/lib/dominio/quirofano/solicitud-externa";
 import type { ResultadoAccion } from "@/lib/dominio/quirofano/tablero/tipos";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import {
@@ -117,20 +118,26 @@ export function TableroConectado({
   tablero,
   piso,
   externa,
+  reglas,
   huella,
   fechaInicial,
   vistaInicial,
 }: {
   tablero: TableroBd;
   piso: PacientePisoBd[];
-  externa: PacienteExternaBd[];
+  externa: FilaColaExterna[];
+  /** Vigencias, semáforo de espera y «prolongada» del servicio (Q2B); sin ellas, las de fábrica. */
+  reglas?: ReglasExterna;
   huella: string | null;
   fechaInicial: string;
   vistaInicial?: VistaTablero;
 }) {
   const router = useRouter();
   const [, iniciar] = useTransition();
-  const datos = useMemo(() => adaptarTablero(tablero, piso, externa), [tablero, piso, externa]);
+  const datos = useMemo(
+    () => adaptarTablero(tablero, piso, externa, reglas),
+    [tablero, piso, externa, reglas],
+  );
   /** El último lote de cada cirugía movida aquí (para «Deshacer»). */
   const lotes = useRef(new Map<string, string>());
   useQuirofanoEnVivo(huella, tablero.desde, tablero.hasta);
