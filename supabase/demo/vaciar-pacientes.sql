@@ -142,6 +142,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.incapacidades', 'vaciar', 'incapacidades'),
   ('privado.tokens_recurso', 'vaciar', 'tokens de cierre de cirugía y de proveedor'),
   ('public.solicitudes_material', 'vaciar', 'material de osteosíntesis pedido para cada cirugía (Quirófano, 0850)'),
+  ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),
   ('public.acuses_entrega', 'vaciar', 'acuses de entrega'),

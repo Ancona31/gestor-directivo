@@ -1178,7 +1178,25 @@ begin
     ('app.dias_habiles_entre(date, date)', '{authenticated}'),
     ('app.fn_guardar_festivo(date, text, text, integer)', '{authenticated}'),
     ('app.fn_anular_festivo(uuid, integer)', '{authenticated}'),
-    ('app.sembrar_festivos(uuid)', '{}');
+    ('app.sembrar_festivos(uuid)', '{}'),
+    -- 0890 · Quirófano, solicitud de consulta externa: reglas puras e internas sin grant; lecturas
+    -- y escrituras de la sesión.
+    ('app.fecha_en_llano(date)', '{}'),
+    ('app.entero_en_rango(jsonb, integer, integer, integer)', '{}'),
+    ('app.config_externa(uuid)', '{}'),
+    ('app.vence_protocolo(date, integer)', '{}'),
+    ('app.estado_vigencia(date, date)', '{}'),
+    ('app.dias_de_incapacidad(date, date)', '{}'),
+    ('app.semaforo_espera(integer, integer)', '{}'),
+    ('app.solicitud_externa_fija()', '{}'),  -- disparador
+    ('app.externa_solicitante(uuid)', '{}'),
+    ('app.vigencias_externa()', '{authenticated}'),
+    ('app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer)', '{authenticated}'),
+    ('app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_reservar_archivo_externa(uuid, text, text, bigint)', '{authenticated}'),
+    ('app.archivos_de_solicitud_externa(uuid)', '{authenticated}'),
+    ('app.cola_externa()', '{authenticated}'),
+    ('app.mis_solicitudes()', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
