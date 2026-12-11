@@ -109,6 +109,9 @@ async function Contenido({
         subtitulo="Quirófano"
         ancho="amplio"
         acciones={<AccionesExterna quien={quien} />}
+        encabezado={
+          puedeSolicitarExterna(quien.tipo) ? <AccionesExterna quien={quien} telefono /> : undefined
+        }
       >
         <Urgencias datos={urgencias} />
         <SinCierre lista={sinCierre} zona={tablero.zona} />
@@ -141,12 +144,18 @@ type Quien = Awaited<ReturnType<typeof leerQuien>>;
 /**
  * La consulta externa desde «Mi servicio» (Q2B): el médico de base no tiene la barra lateral en el
  * teléfono (ni selector de bloques), así que aquí manda pacientes y ve los suyos en un toque. El
- * residente no los ve.
+ * residente no los ve. En la barra de arriba solo desde tableta: en el teléfono (390 px) no caben
+ * junto al título y se salían por la derecha (I4); ahí van debajo del título, a todo lo ancho.
  */
-function AccionesExterna({ quien }: { quien: Quien }) {
+function AccionesExterna({ quien, telefono = false }: { quien: Quien; telefono?: boolean }) {
   if (!puedeSolicitarExterna(quien.tipo)) return null;
   return (
-    <div className="flex items-center gap-2">
+    <div
+      className={
+        telefono ? "grid grid-cols-2 gap-2 md:hidden" : "flex items-center gap-2 max-md:hidden"
+      }
+      data-acciones-externa={telefono ? "telefono" : "barra"}
+    >
       <EnlaceTransicion
         href={RUTA_MIS_SOLICITUDES}
         transicion="avanzar"
@@ -186,6 +195,9 @@ function SinQuirofano({ quien, urgencias }: { quien: Quien; urgencias: DatosUrge
         titulo="Mi servicio"
         subtitulo="Quirófano"
         acciones={<AccionesExterna quien={quien} />}
+        encabezado={
+          puedeSolicitarExterna(quien.tipo) ? <AccionesExterna quien={quien} telefono /> : undefined
+        }
       >
         <Urgencias datos={urgencias} />
         <EstadoVacio

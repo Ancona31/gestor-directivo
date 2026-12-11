@@ -10,6 +10,7 @@ import {
   GRUPOS_SUSPENSION,
   causaConGrupo,
   esInherente,
+  regresaACola,
   type GrupoCausa,
 } from "@/lib/dominio/quirofano/causas";
 import {
@@ -800,10 +801,17 @@ function Terminado({
           ? [
               {
                 icono: "cheque" as const,
-                texto: fin.inherente
-                  ? "En Piso queda detenido hasta completar lo que falte"
-                  : "En Piso vuelve a listo para programar",
-                detalle: fin.inherente ? "Causa del paciente" : undefined,
+                // La cancelación es definitiva (el jefe, 11-dic): no regresa a ninguna cola.
+                texto: !regresaACola(fin.tipo)
+                  ? "En Piso sigue en evolución, sin cirugía pendiente"
+                  : fin.inherente
+                    ? "En Piso queda detenido hasta completar lo que falte"
+                    : "En Piso vuelve a listo para programar",
+                detalle: !regresaACola(fin.tipo)
+                  ? "Si después se decide operar, Piso reabre su protocolo"
+                  : fin.inherente
+                    ? "Causa del paciente"
+                    : undefined,
               },
             ]
           : []),

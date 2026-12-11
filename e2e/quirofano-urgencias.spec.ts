@@ -62,7 +62,7 @@ async function eleccion(page: Page, grupo: string, opcion: string) {
 
 /** Imprime el paquete abierto en la hoja y devuelve el PDF que sirvió el servidor. */
 async function paqueteServido(page: Page, abrir: () => Promise<void>): Promise<Buffer> {
-  const { servidos, soltar } = await capturarPdfs(page, "**/api/quirofano/urgencias/*/paquete");
+  const { servidos, soltar } = await capturarPdfs(page, "**/api/quirofano/pdf*");
   await abrir();
   await expect(page.locator("[data-vista-previa-paquete]")).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => servidos.length, { timeout: 30_000 }).toBeGreaterThan(0);

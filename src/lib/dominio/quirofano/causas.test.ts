@@ -9,6 +9,7 @@ import {
   causaConGrupo,
   causasDe,
   grupoDeCausa,
+  regresaACola,
 } from "./causas";
 
 /** Los renglones de `app.causas_oficiales()` tal como están en la migración 0940. */
@@ -78,5 +79,21 @@ describe("causas oficiales del IMSS", () => {
     expect(CAUSAS_INHERENTES).not.toContain("falta_tiempo_quirurgico");
     expect(CAUSAS_INHERENTES).not.toContain("mal_programado");
     expect(CAUSAS_INHERENTES).not.toContain("falta_osteosintesis");
+  });
+
+  it("clasificación confirmada por el jefe (11-dic) y la cancelación definitiva (0953)", () => {
+    // Del paciente: también «No se presentó» y «Sin vigencia de derechos».
+    expect(CAUSAS_INHERENTES).toContain("no_se_presento");
+    expect(CAUSAS_INHERENTES).toContain("sin_vigencia_derechos");
+    // Hemocomponentes es del banco de sangre: vuelve listo.
+    expect(CAUSAS_INHERENTES).not.toContain("falta_hemocomponentes");
+    // Solo la suspendida regresa a una cola; la cancelada no, sea cual sea su causa.
+    expect(regresaACola("suspendida")).toBe(true);
+    expect(regresaACola("cancelada")).toBe(false);
+    const sql = readFileSync(
+      join(process.cwd(), "supabase/migrations/0953_quirofano_costura_urgencias_cierre.sql"),
+      "utf8",
+    );
+    expect(sql).toMatch(/0953: cancelada = definitiva/);
   });
 });

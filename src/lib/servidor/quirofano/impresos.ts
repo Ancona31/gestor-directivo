@@ -139,20 +139,31 @@ export async function generarHojasQuirurgicas(
 // ── El pedido de la ruta `api/quirofano/pdf` (listas cerradas) ──
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-export const TIPOS_IMPRESO_QUIROFANO = ["hoja_dia", "hoja_quirurgica"] as const;
+export const TIPOS_IMPRESO_QUIROFANO = ["hoja_dia", "hoja_quirurgica", "paquete_urgencia"] as const;
 export type TipoImpresoQuirofano = (typeof TIPOS_IMPRESO_QUIROFANO)[number];
 
-export interface PedidoImpresoQuirofano {
-  tipo: TipoImpresoQuirofano;
-  fecha: string;
-  programaciones: string[] | null;
-  clave: string | null;
-}
+/**
+ * Lo que pide `api/quirofano/pdf`: la hoja del día o las hojas quirúrgicas de una fecha, o el
+ * paquete de una urgencia (I4: Q3C lo servía por su propia ruta; ahora es un tipo más, un solo
+ * patrón, `no-store`).
+ */
+export type PedidoImpresoQuirofano =
+  | {
+      tipo: "hoja_dia" | "hoja_quirurgica";
+      fecha: string;
+      programaciones: string[] | null;
+      clave: string | null;
+    }
+  | { tipo: "paquete_urgencia"; cirugia: string };
 
 export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofano | null {
   if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) return null;
   const c = cuerpo as Record<string, unknown>;
   if (!(TIPOS_IMPRESO_QUIROFANO as readonly unknown[]).includes(c.tipo)) return null;
+  if (c.tipo === "paquete_urgencia") {
+    if (typeof c.cirugia !== "string" || !UUID.test(c.cirugia)) return null;
+    return { tipo: "paquete_urgencia", cirugia: c.cirugia };
+  }
   if (typeof c.fecha !== "string" || !FECHA.test(c.fecha)) return null;
   let programaciones: string[] | null = null;
   if (c.programaciones != null) {
@@ -167,5 +178,10 @@ export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofa
     programaciones = [...new Set(c.programaciones as string[])];
   }
   const clave = typeof c.clave === "string" && UUID.test(c.clave) ? c.clave : null;
-  return { tipo: c.tipo as TipoImpresoQuirofano, fecha: c.fecha, programaciones, clave };
+  return {
+    tipo: c.tipo as "hoja_dia" | "hoja_quirurgica",
+    fecha: c.fecha,
+    programaciones,
+    clave,
+  };
 }

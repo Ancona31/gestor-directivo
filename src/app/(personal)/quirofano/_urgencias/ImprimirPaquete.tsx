@@ -3,9 +3,12 @@
 import type { ReactNode } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 
-/** El PDF del paquete de una urgencia: la sesión decide si es del servicio (lo exige la base). */
+/**
+ * El PDF del paquete de una urgencia, por la ruta de todos los impresos de Quirófano
+ * (`api/quirofano/pdf`, `no-store`): la sesión decide si es del servicio (lo exige la base).
+ */
 export const rutaPaqueteUrgencia = (cirugiaId: string) =>
-  `/api/quirofano/urgencias/${cirugiaId}/paquete`;
+  `/api/quirofano/pdf?tipo=paquete_urgencia&cirugia=${encodeURIComponent(cirugiaId)}`;
 
 /**
  * «Imprimir paquete de urgencia» (quirofano-dia.md §2): un toque abre la vista previa del PDF real

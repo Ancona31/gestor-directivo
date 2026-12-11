@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hashTokenCierre, tokenCierreValido } from "@/lib/datos/quirofano/token-cierre";
 import { normalizarPedidoQuirofano } from "./impresos";
+import { esTokenConForma, huellaToken } from "./qr";
 
 const ID = "8b0a3c3e-1f2a-4b5c-9d6e-7f8091a2b3c4";
 
@@ -39,13 +39,29 @@ describe("pedido de api/quirofano/pdf (listas cerradas)", () => {
   });
 });
 
+describe("paquete de urgencia por la misma ruta (I4)", () => {
+  it("solo con el id de la cirugía; nada de fecha, servicio ni unidad", () => {
+    expect(normalizarPedidoQuirofano({ tipo: "paquete_urgencia", cirugia: ID })).toEqual({
+      tipo: "paquete_urgencia",
+      cirugia: ID,
+    });
+    expect(
+      normalizarPedidoQuirofano({ tipo: "paquete_urgencia", cirugia: ID, unidad_id: ID }),
+    ).not.toHaveProperty("unidad_id");
+    for (const x of [
+      { tipo: "paquete_urgencia" },
+      { tipo: "paquete_urgencia", cirugia: "x" },
+      { tipo: "paquete_urgencia", fecha: "2026-12-11" },
+    ])
+      expect(normalizarPedidoQuirofano(x)).toBeNull();
+  });
+});
+
 describe("token de cierre", () => {
-  it("43 caracteres base64url; el hash es el sha256 como bytea de PostgREST", () => {
-    const t = "A".repeat(43);
-    expect(tokenCierreValido(t)).toBe(true);
-    expect(tokenCierreValido("A".repeat(42))).toBe(false);
-    expect(tokenCierreValido("A".repeat(42) + "/")).toBe(false);
-    expect(hashTokenCierre("abc")).toBe(
+  it("el de la hoja (43 caracteres base64url) lo canjea el QR de Q3B; el hash es el sha256 como bytea", () => {
+    expect(esTokenConForma("A".repeat(42) + "_")).toBe(true);
+    expect(esTokenConForma("A".repeat(42) + "/")).toBe(false);
+    expect(huellaToken("abc")).toBe(
       "\\xba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     );
   });

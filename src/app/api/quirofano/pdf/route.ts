@@ -8,14 +8,15 @@ import {
   generarHojasQuirurgicas,
   normalizarPedidoQuirofano,
 } from "@/lib/servidor/quirofano/impresos";
+import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/paquete-urgencia";
 
 /**
  * PDF de los impresos de Quirófano (Q3A; plan técnico §4.1): un POST (o GET) por tipo, como
  * `api/formatos`. Cuerpo: `{ tipo: "hoja_dia" | "hoja_quirurgica", fecha: "AAAA-MM-DD",
- * programaciones?: uuid[] (solo hoja_quirurgica: «reimprimir su hoja»), clave?: uuid }`. Todo se
- * normaliza contra listas cerradas; el servicio y la unidad salen de la sesión (la base), nunca del
- * cuerpo. Nada se guarda en caché (`no-store`). Paquete de urgencia, acta, anexo, vale y
- * concentrado llegan con sus paquetes.
+ * programaciones?: uuid[] (solo hoja_quirurgica: «reimprimir su hoja»), clave?: uuid }` o
+ * `{ tipo: "paquete_urgencia", cirugia: uuid }` (Q3C, plegado aquí en I4). Todo se normaliza contra
+ * listas cerradas; el servicio y la unidad salen de la sesión (la base), nunca del cuerpo. Nada se
+ * guarda en caché (`no-store`). Acta, anexo, vale y concentrado llegan con sus paquetes.
  *
  * FRONTERA: hojas en papel que se entregan en mano. Nada se envía a ningún sistema.
  */
@@ -45,6 +46,7 @@ export async function GET(peticion: Request) {
     fecha: q.get("fecha"),
     programaciones: programaciones ? programaciones.split(",") : null,
     clave: q.get("clave"),
+    cirugia: q.get("cirugia"),
   });
 }
 
@@ -53,28 +55,42 @@ async function imprimir(cuerpo: unknown): Promise<Response> {
   if (!pedido) return fallo(400, "No se entendió qué imprimir.");
   const quien = await capturaVigente();
   if (!quien) return fallo(401, "Tu sesión terminó. Vuelve a entrar con tu enlace.");
+  if (
+    pedido.tipo === "paquete_urgencia" &&
+    quien.captura.tipo === "dispositivo" &&
+    !quien.captura.personalId
+  )
+    return fallo(403, "Elige tu nombre antes de imprimir.");
   try {
     const r =
-      pedido.tipo === "hoja_dia"
-        ? await generarHojaDelDia(quien.cliente, pedido.fecha, pedido.clave)
-        : await generarHojasQuirurgicas(
+      pedido.tipo === "paquete_urgencia"
+        ? await generarPaqueteUrgencia(
             quien.cliente,
-            pedido.fecha,
-            pedido.programaciones,
-            pedido.clave,
+            pedido.cirugia,
             origenPublico(await headers()),
-          );
+          )
+        : pedido.tipo === "hoja_dia"
+          ? await generarHojaDelDia(quien.cliente, pedido.fecha, pedido.clave)
+          : await generarHojasQuirurgicas(
+              quien.cliente,
+              pedido.fecha,
+              pedido.programaciones,
+              pedido.clave,
+              origenPublico(await headers()),
+            );
     return new Response(new Uint8Array(r.pdf), {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `inline; filename="${r.archivo}"`,
         "Cache-Control": "private, no-store, max-age=0",
         "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
         "X-Quirofano-Hojas": String(r.hojas),
       },
     });
   } catch (e) {
-    if (e instanceof ErrorImpresoQuirofano) return fallo(e.estado, e.message);
+    if (e instanceof ErrorImpresoQuirofano || e instanceof ErrorPaquete)
+      return fallo(e.estado, e.message);
     return fallo(500, "No se pudo generar la hoja. Vuelve a intentarlo.");
   }
 }

@@ -311,8 +311,9 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     });
     const token = String((emitidas as { hojas: { token: string }[] }).hojas[0].token);
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    // Un solo camino para el QR (I4): `/q/<token>` de Q3B abre el cierre de su cirugía.
     await page.goto(`/q/${token}`);
-    await expect(page.locator("[data-qr-cierre]")).toHaveAttribute("data-qr-cierre", "reconocida");
+    await expect(page).toHaveURL(/\/quirofano\/cierre\/[0-9a-f-]{36}\?via=qr$/);
     const vecina = await sembrarJefatura();
     const otra = await browser.newContext({
       extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
@@ -321,7 +322,8 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     await suya.goto(`/e/${await crearEnlacePersona(vecina.servicioId, vecina.medicos[0])}`);
     await expect(suya).toHaveURL(/\/hoy$/);
     await suya.goto(`/q/${token}`);
-    await expect(suya.locator("[data-qr-cierre]")).toHaveAttribute("data-qr-cierre", "no");
+    await expect(suya).toHaveURL(/\/q\/entrar\?r=no_sirve/);
+    await expect(suya.getByText(/no es de tu servicio/i)).toBeVisible();
     await otra.close();
 
     // Mover después de publicar (el arrastre sigue): 11:00 → turno vespertino.

@@ -400,14 +400,16 @@ test.describe("el jefe en computadora (1280)", () => {
     await pregunta(page, "causa").getByRole("button", { name: "Negativa del paciente" }).click();
     await page.getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByRole("heading", { name: "Cancelada" })).toBeVisible();
-    await expect(
-      page.getByText("En Piso queda detenido hasta completar lo que falte"),
-    ).toBeVisible();
+    // La cancelación es definitiva (el jefe, 11-dic; I4): no queda detenido ni vuelve a la cola.
+    await expect(page.getByText("En Piso sigue en evolución, sin cirugía pendiente")).toBeVisible();
     expect(estadoDe(can.cirugia)).toBe("cancelada|-|-");
     expect(
       psql(`select count(*) from public.programar_detenciones
              where estancia_id = '${pCan}' and terminada_en is null`),
-    ).toBe("1");
+    ).toBe("0");
+    expect(
+      psql(`select estado || '|' || requiere_protocolo from public.estancias where id = '${pCan}'`),
+    ).toBe("en_evolucion|false");
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
     await page.getByRole("button", { name: /^Suspendidas/ }).click();
     await expect(page.locator(`[data-fila-cola="${can.cirugia}"]`)).toHaveCount(0);

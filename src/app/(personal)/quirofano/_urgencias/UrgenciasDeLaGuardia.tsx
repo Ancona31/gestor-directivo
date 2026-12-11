@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BurbujaIcono, Icono, clases, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
-import { RUTA_URGENCIA } from "@/lib/navegacion/bloques";
+import { RUTA_CIERRE, RUTA_URGENCIA } from "@/lib/navegacion/bloques";
 import {
   estadoUrgenciaEnLlano,
   horaEnZona,
@@ -15,7 +15,8 @@ import { ImprimirPaquete } from "./ImprimirPaquete";
 /**
  * «Urgencias de la guardia» en «Mi servicio» (quirofano-dia.md §5; maqueta, «Hoy en quirófano»):
  * la entrada a «Solicitar urgencia» (cualquiera del servicio) y, en dos renglones por urgencia, la
- * hora en que entró, el paciente, la cirugía, el motivo y «Paquete». Las de guardias anteriores
+ * hora en que entró, el paciente, la cirugía, el motivo, «Paquete» y, mientras siga abierta, «Cerrar a
+ * mano» (el mismo cierre que abre el QR, Q3B; cualquiera del servicio). Las de guardias anteriores
  * que siguen sin cerrar, aparte y plegadas. Poco texto: el detalle va en las burbujas.
  * No reserva sala ni hora: es un registro de la petición.
  */
@@ -185,6 +186,17 @@ function Renglon({
             </button>
           }
         />
+        {abierta ? (
+          <EnlaceTransicion
+            href={`${RUTA_CIERRE}/${u.cirugiaId}`}
+            transicion="avanzar"
+            aria-label={`Cerrar a mano la cirugía de ${u.paciente.nombre}`}
+            className={clasesBoton({ variante: "gris", tamano: "compacto" }) + " px-3"}
+            data-cerrar-urgencia={u.cirugiaId}
+          >
+            Cerrar<span className="hidden lg:inline">&nbsp;a mano</span>
+          </EnlaceTransicion>
+        ) : null}
       </span>
     </li>
   );

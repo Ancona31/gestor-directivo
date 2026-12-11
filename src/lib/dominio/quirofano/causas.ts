@@ -121,9 +121,12 @@ export function causaConGrupo(clave: string): string | null {
 /**
  * Causas INHERENTES al paciente (el jefe, 11-dic: «si fue por causa del paciente —requiere
  * valoraciones, labs o intervenciones— NO queda listo»). Espejo de `app.causa_inherente` (0941).
- * Propuesta por grupo oficial, por confirmar con el jefe: todo «Paciente», «Valoración» salvo «Mal
- * programado», y las 5 de cancelación. El internado que no se operó por una de estas vuelve a la
- * cola de Piso DETENIDO; por las demás (material, recursos, urgencia, mal programado), listo.
+ * Confirmada por el jefe (11-dic): todo «Paciente» (incluidas «No se presentó» y «Sin vigencia de
+ * derechos»), «Valoración» salvo «Mal programado», y las 5 de cancelación. SUSPENDIDA por una de
+ * estas: el internado vuelve a la cola de Piso DETENIDO; por las demás (material —también
+ * hemocomponentes—, recursos, urgencia, mal programado), listo. CANCELADA (cualquier causa): es
+ * definitiva y no regresa a ninguna cola (0953): el internado sigue en el censo «En evolución», sin
+ * cirugía pendiente ni detención; Piso reabre su protocolo si después se decide operar.
  */
 export const CAUSAS_INHERENTES: readonly string[] = [
   "no_se_presento",
@@ -140,3 +143,6 @@ export const CAUSAS_INHERENTES: readonly string[] = [
 ];
 
 export const esInherente = (clave: string) => CAUSAS_INHERENTES.includes(clave);
+
+/** ¿Regresa a alguna cola? Solo la suspendida (la cancelación es definitiva, 0953). */
+export const regresaACola = (tipo: "suspendida" | "cancelada") => tipo === "suspendida";

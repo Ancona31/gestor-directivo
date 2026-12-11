@@ -15,7 +15,7 @@ import {
  * guardia en la que cuenta. Es un registro: no ocupa sala.
  *
  *  - solicitarUrgencia(carga, clave)   registra; la misma clave no duplica. Devuelve la urgencia.
- * El paquete impreso lo sirve `GET /api/quirofano/urgencias/<cirugía>/paquete`.
+ * El paquete impreso lo sirve `GET /api/quirofano/pdf?tipo=paquete_urgencia&cirugia=<cirugía>`.
  */
 
 export type HechoUrgencia =
