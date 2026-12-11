@@ -121,22 +121,36 @@ const QUIROFANO_MI_SERVICIO: DestinoNavegacion = {
   icono: "bisturi",
   color: "rosa",
 };
+/**
+ * Configuración del quirófano del hospital (Q1P): salas y turnos, servicios, festivos (y las
+ * vigencias del servicio, Q2B). Solo la ve el jefe y su suplente (`destinosDe`); la pantalla
+ * comprueba además que su servicio sea el anfitrión del quirófano.
+ */
+export const RUTA_QUIROFANO_CONFIGURACION = "/quirofano/configuracion";
+const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
+  href: RUTA_QUIROFANO_CONFIGURACION,
+  etiqueta: "Configuración",
+  icono: "engrane",
+  color: "gris",
+};
 
 /**
  * Consulta externa (Q2B): el médico de base o el jefe manda pacientes a la cola («Solicitar
- * cirugía»), ve los suyos («Mis solicitudes») y las vigencias del protocolo («Vigencias»; solo el
- * jefe y su suplente las cambian). Los residentes no mandan: no ven estos destinos (`destinosDe`).
+ * cirugía») y ve los suyos («Mis solicitudes»); los residentes no mandan y no ven estos destinos
+ * (`destinosDe`). Desde «Mi servicio» se llega también (el teléfono del médico no tiene la barra).
+ * Las vigencias del protocolo son una sección de Configuración: el jefe y su suplente las cambian
+ * ahí; el médico de base las ve en solo lectura en la misma pantalla, con su propio destino.
  */
-export const RUTA_SOLICITAR_EXTERNA = "/quirofano/solicitar";
-export const RUTA_MIS_SOLICITUDES = "/quirofano/mis-solicitudes";
-export const RUTA_VIGENCIAS_EXTERNA = "/quirofano/vigencias";
-const QUIROFANO_SOLICITAR: DestinoNavegacion = {
+export const RUTA_SOLICITAR_EXTERNA = `${RUTA_QUIROFANO}/solicitar`;
+export const RUTA_MIS_SOLICITUDES = `${RUTA_QUIROFANO}/mis-solicitudes`;
+export const RUTA_VIGENCIAS_EXTERNA = `${RUTA_QUIROFANO_CONFIGURACION}/vigencias`;
+export const QUIROFANO_SOLICITAR: DestinoNavegacion = {
   href: RUTA_SOLICITAR_EXTERNA,
   etiqueta: "Solicitar cirugía",
   icono: "documento",
   color: "turquesa",
 };
-const QUIROFANO_MIS_SOLICITUDES: DestinoNavegacion = {
+export const QUIROFANO_MIS_SOLICITUDES: DestinoNavegacion = {
   href: RUTA_MIS_SOLICITUDES,
   etiqueta: "Mis solicitudes",
   icono: "bandeja",
@@ -148,11 +162,17 @@ const QUIROFANO_VIGENCIAS: DestinoNavegacion = {
   icono: "reloj",
   color: "gris",
 };
-const SOLO_QUIEN_SOLICITA = new Set([
-  RUTA_SOLICITAR_EXTERNA,
-  RUTA_MIS_SOLICITUDES,
-  RUTA_VIGENCIAS_EXTERNA,
-]);
+const SOLO_QUIEN_SOLICITA = new Set([RUTA_SOLICITAR_EXTERNA, RUTA_MIS_SOLICITUDES]);
+
+/**
+ * ¿Manda pacientes de consulta externa? El médico de base y el jefe (la base lo vuelve a decidir,
+ * `app.externa_solicitante`); los residentes y las computadoras sin persona, no.
+ */
+export function puedeSolicitarExterna(
+  tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+): boolean {
+  return tipo === "jefe" || tipo === "medico_base";
+}
 
 export const BLOQUES: readonly Bloque[] = [
   {
@@ -173,14 +193,19 @@ export const BLOQUES: readonly Bloque[] = [
     clave: "quirofano",
     etiqueta: "Quirófano",
     icono: "bisturi",
+    // La configuración solo la ven el jefe y su suplente; la consulta externa, todos menos los
+    // residentes; «Vigencias» suelta, solo quien no entra a Configuración (`destinosDe`). Las
+    // pestañas del teléfono de un bloque solo las tiene el jefe.
     destinos: [
       QUIROFANO_MI_SERVICIO,
       QUIROFANO_SOLICITAR,
       QUIROFANO_MIS_SOLICITUDES,
       QUIROFANO_VIGENCIAS,
+      QUIROFANO_CONFIGURACION,
     ],
     pestanas: [
       { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" },
+      QUIROFANO_CONFIGURACION,
       { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
     ],
     rutas: [RUTA_QUIROFANO],
@@ -190,17 +215,22 @@ export const BLOQUES: readonly Bloque[] = [
 export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
 
 /**
- * Los destinos que ve una persona: el modo pendientes, solo los residentes; la consulta externa
- * (solicitar, mis solicitudes, vigencias), todos menos los residentes.
+ * Los destinos que ve una persona: el modo pendientes, solo los residentes; la configuración del
+ * quirófano, solo el jefe y su suplente (sesión de jefatura: `esJefe`); la consulta externa
+ * (solicitar, mis solicitudes), todos menos los residentes; las vigencias sueltas, quien no es
+ * residente ni entra a Configuración (el jefe las tiene en su pestaña).
  */
 export function destinosDe(
   destinos: readonly DestinoNavegacion[],
   tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+  esJefe = false,
 ): DestinoNavegacion[] {
   return destinos.filter(
     (d) =>
       (d.href !== RUTA_MODO_PENDIENTES || tipo === "residente") &&
-      (!SOLO_QUIEN_SOLICITA.has(d.href) || tipo !== "residente"),
+      (d.href !== RUTA_QUIROFANO_CONFIGURACION || esJefe) &&
+      (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
+      (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),
   );
 }
 
@@ -211,20 +241,6 @@ export function destinosDe(
  */
 export function quirofanoEnMas(persona: { esJefe: boolean }): DestinoNavegacion | null {
   return persona.esJefe ? null : { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" };
-}
-
-/**
- * La consulta externa en «Más» del teléfono: el médico de base no tiene selector de bloques y es
- * quien más manda pacientes, así que llega en un toque. El jefe ya la ve en su bloque; los
- * residentes no mandan.
- */
-export function solicitudesEnMas(persona: {
-  esJefe: boolean;
-  tipo?: "jefe" | "medico_base" | "residente" | null;
-}): DestinoNavegacion[] {
-  return persona.esJefe || persona.tipo !== "medico_base"
-    ? []
-    : [QUIROFANO_SOLICITAR, QUIROFANO_MIS_SOLICITUDES];
 }
 
 /** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */
@@ -380,6 +396,10 @@ export function padreDeRuta(ruta: string): Padre | null {
   }
   if (dentro(r, RUTA_INICIO_JEFE)) {
     return { href: RUTA_CONFIGURACION, etiqueta: "Configuración", soloTelefono: true };
+  }
+  // La consulta externa cuelga de «Mi servicio» (en escritorio la barra ya la muestra).
+  if (dentro(r, RUTA_SOLICITAR_EXTERNA) || dentro(r, RUTA_MIS_SOLICITUDES)) {
+    return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
   }
   return null;
 }

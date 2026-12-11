@@ -10,10 +10,11 @@ import {
   nombreVista,
   padreDeRuta,
   quirofanoEnMas,
+  puedeSolicitarExterna,
   RUTA_MIS_SOLICITUDES,
+  RUTA_QUIROFANO_CONFIGURACION,
   RUTA_SOLICITAR_EXTERNA,
   RUTA_VIGENCIAS_EXTERNA,
-  solicitudesEnMas,
   RUTA_MAS,
   RUTA_QUIROFANO,
   vistaDeRuta,
@@ -113,8 +114,30 @@ describe("navegación por bloques", () => {
       "Solicitar cirugía",
       "Mis solicitudes",
       "Vigencias",
+      "Configuración",
     ]);
-    expect(qx.pestanas.map((d) => d.etiqueta)).toEqual(["Quirófano", "Más"]);
+    expect(qx.pestanas.map((d) => d.etiqueta)).toEqual(["Quirófano", "Configuración", "Más"]);
+  });
+
+  it("la configuración del quirófano solo la ven el jefe y su suplente (Q1P)", () => {
+    const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
+    // El jefe tiene las vigencias dentro de Configuración (su pestaña «Vigencias»).
+    expect(destinosDe(qx.destinos, "jefe", true).map((d) => d.href)).toEqual([
+      RUTA_QUIROFANO,
+      RUTA_SOLICITAR_EXTERNA,
+      RUTA_MIS_SOLICITUDES,
+      RUTA_QUIROFANO_CONFIGURACION,
+    ]);
+    // Un médico de base o residente (aun con tipo «jefe» en un dispositivo propio) no la ve.
+    for (const tipo of ["jefe", "medico_base", "residente", null] as const)
+      expect(
+        destinosDe(qx.destinos, tipo).some((d) => d.href === RUTA_QUIROFANO_CONFIGURACION),
+      ).toBe(false);
+    const v = vistaDeRuta(`${RUTA_QUIROFANO_CONFIGURACION}/servicios`);
+    expect(v.tipo === "bloque" && v.bloque.clave).toBe("quirofano");
+    expect(destinoActivo(qx.destinos, `${RUTA_QUIROFANO_CONFIGURACION}/festivos`)).toBe(
+      RUTA_QUIROFANO_CONFIGURACION,
+    );
   });
 });
 
@@ -201,10 +224,11 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
   });
 });
 
-describe("consulta externa (Q2B)", () => {
-  it("los residentes no ven solicitar, mis solicitudes ni vigencias; los demás sí", () => {
+describe("consulta externa (Q2B) dentro del bloque Quirófano", () => {
+  it("el médico de base solicita, ve las suyas y las vigencias; el residente no", () => {
     const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
     expect(destinosDe(qx.destinos, "residente").map((d) => d.href)).toEqual([RUTA_QUIROFANO]);
+    expect(destinosDe(qx.destinos, null).map((d) => d.href)).toEqual([RUTA_QUIROFANO]);
     for (const tipo of ["jefe", "medico_base"] as const)
       expect(destinosDe(qx.destinos, tipo).map((d) => d.href)).toEqual([
         RUTA_QUIROFANO,
@@ -212,19 +236,37 @@ describe("consulta externa (Q2B)", () => {
         RUTA_MIS_SOLICITUDES,
         RUTA_VIGENCIAS_EXTERNA,
       ]);
+    expect(puedeSolicitarExterna("medico_base")).toBe(true);
+    expect(puedeSolicitarExterna("jefe")).toBe(true);
+    expect(puedeSolicitarExterna("residente")).toBe(false);
+    expect(puedeSolicitarExterna(null)).toBe(false);
+  });
+
+  it("las rutas son del bloque y del personal; las vigencias, una sección de Configuración", () => {
+    const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
+    expect(RUTA_VIGENCIAS_EXTERNA).toBe(`${RUTA_QUIROFANO_CONFIGURACION}/vigencias`);
     for (const r of [RUTA_SOLICITAR_EXTERNA, RUTA_MIS_SOLICITUDES, RUTA_VIGENCIAS_EXTERNA]) {
       const v = vistaDeRuta(r);
       expect(v.tipo === "bloque" && v.bloque.clave).toBe("quirofano");
       expect(esRutaPersonal(r)).toBe(true);
     }
+    // El médico marca «Vigencias»; el jefe, «Configuración» (el destino más largo que la contiene).
+    expect(destinoActivo(destinosDe(qx.destinos, "medico_base"), RUTA_VIGENCIAS_EXTERNA)).toBe(
+      RUTA_VIGENCIAS_EXTERNA,
+    );
+    expect(destinoActivo(destinosDe(qx.destinos, "jefe", true), RUTA_VIGENCIAS_EXTERNA)).toBe(
+      RUTA_QUIROFANO_CONFIGURACION,
+    );
   });
 
-  it("en «Más», solo el médico de base: solicitar y sus solicitudes", () => {
-    expect(solicitudesEnMas({ esJefe: false, tipo: "medico_base" }).map((d) => d.href)).toEqual([
-      RUTA_SOLICITAR_EXTERNA,
-      RUTA_MIS_SOLICITUDES,
-    ]);
-    expect(solicitudesEnMas({ esJefe: false, tipo: "residente" })).toEqual([]);
-    expect(solicitudesEnMas({ esJefe: true, tipo: "jefe" })).toEqual([]);
+  it("solicitar y mis solicitudes vuelven a «Mi servicio» en el teléfono", () => {
+    for (const r of [RUTA_SOLICITAR_EXTERNA, RUTA_MIS_SOLICITUDES, `${RUTA_MIS_SOLICITUDES}?x=1`])
+      expect(padreDeRuta(r)).toEqual({
+        href: RUTA_QUIROFANO,
+        etiqueta: "Mi servicio",
+        soloTelefono: true,
+      });
+    expect(padreDeRuta(RUTA_QUIROFANO)).toBeNull();
+    expect(padreDeRuta(RUTA_QUIROFANO_CONFIGURACION)).toBeNull();
   });
 });
