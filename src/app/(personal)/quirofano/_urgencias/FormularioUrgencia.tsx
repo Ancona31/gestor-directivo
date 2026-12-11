@@ -359,6 +359,9 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
         </h3>
         <div className="esquina-continua flex flex-col gap-5 rounded-grupo bg-superficie p-4">
           <BuscadorCie
+            // Al elegir a un paciente del censo su diagnóstico llega ya elegido: el buscador se
+            // vuelve a montar para mostrarlo como elegido (sin un toque de más).
+            key={`dx-${f.estanciaId ?? ""}`}
             catalogo="cie10"
             buscar={buscarDiagnosticoExterna}
             codigo={f.diagnostico.codigo}

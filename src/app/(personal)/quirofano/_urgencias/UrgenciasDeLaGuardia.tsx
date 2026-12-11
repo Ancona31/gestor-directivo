@@ -142,7 +142,7 @@ function Renglon({
         <span className="text-cuerpo font-semibold break-words text-texto">
           {u.paciente.nombre}
         </span>
-        <span className="line-clamp-2 text-pie break-words text-texto-secundario">
+        <span className="text-pie break-words text-texto-secundario">
           {u.procedimiento.texto ?? "—"}
         </span>
       </span>
