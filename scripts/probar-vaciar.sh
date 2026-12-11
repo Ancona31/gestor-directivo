@@ -35,7 +35,7 @@ end \$f\$;"
 CONSERVADAS="public.unidades public.servicios public.configuracion_servicio public.configuracion_historial
   public.personal public.residentes public.medicos_base public.suplencias_jefatura public.ausentismos
   public.asignaciones_semanales public.camas public.guardias public.guardia_rotaciones public.guardia_asignaciones
-  public.cat_diagnosticos public.cat_procedimientos public.cat_servicios_interconsulta public.estancia_esperada
+  public.cat_diagnosticos public.cat_cie9 public.cat_procedimientos public.cat_servicios_interconsulta public.estancia_esperada
   public.metas_tiempo public.preferencias_apariencia public.vistas_de_censo public.sesiones_dispositivo
   public.eventos_acceso public.telegram_entrantes privado.actividad_sesiones privado.codigos_vinculo_telegram
   privado.credenciales_webauthn privado.enlaces_acceso privado.instalaciones_cuenta privado.limites_intentos
@@ -52,6 +52,11 @@ CONSERVADAS+=" privado.colegiada_anfitrion public.colegiada_miembros public.mode
 CONSERVADAS+=" privado.codigo_fallos privado.telefonos_personal public.envios_codigo"
 # 0819 · Acceso: grupo «Proveedores».
 CONSERVADAS+=" public.proveedores_miembros"
+# 0860 · Quirófano: el hospital (salas, turnos, servicios y reparto).
+CONSERVADAS+=" public.servicios_hospital public.quirofano_unidad public.quirofano_turnos public.salas"
+CONSERVADAS+=" public.sala_servicios_permitidos public.sala_semana_tipo public.sala_excepciones"
+# 0870 · Quirófano: festivos de la unidad.
+CONSERVADAS+=" public.festivos"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done

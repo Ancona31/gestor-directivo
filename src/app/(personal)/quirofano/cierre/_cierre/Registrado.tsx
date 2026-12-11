@@ -1,0 +1,112 @@
+import type { ReactNode } from "react";
+import { Icono } from "@/componentes/ui";
+import type { CierreBd } from "@/lib/datos/quirofano/cierre";
+import { HERIDAS } from "@/lib/dominio/quirofano/cierre";
+import "./cierre.css";
+
+const fechaHora = (iso: string | null, zona: string) =>
+  iso
+    ? new Intl.DateTimeFormat("es-MX", {
+        timeZone: zona,
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(iso))
+    : "";
+const hora = (iso: string | null, zona: string) =>
+  iso
+    ? new Intl.DateTimeFormat("es-MX", {
+        timeZone: zona,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(iso))
+    : "—";
+
+function Fila({ k, v }: { k: string; v: ReactNode }) {
+  return (
+    <div className="cz-set">
+      <span className="cz-k text-texto-secundario">{k}</span>
+      <span className="min-w-0 text-right [overflow-wrap:anywhere]">{v}</span>
+    </div>
+  );
+}
+
+/** Cómo terminó una cirugía ya registrada (cerrada, suspendida o cancelada): solo lectura. */
+export function Registrado({ c }: { c: CierreBd }) {
+  const x = c.cierre;
+  const s = c.suspension;
+  const titulo =
+    c.estado === "realizada"
+      ? "Cerrada"
+      : c.estado === "suspendida"
+        ? "Suspendida"
+        : c.estado === "cancelada"
+          ? "Cancelada"
+          : "Sin fecha";
+  return (
+    <div className="cz" data-cierre-registrado={c.estado}>
+      <header className="cz-top">
+        <b>{c.paciente}</b>
+        <small>{[c.sala, c.procedimiento].filter(Boolean).join(" · ")}</small>
+      </header>
+      <div className="cz-fin">
+        <span
+          className="cz-okc"
+          data-tono={
+            c.estado === "suspendida" ? "naranja" : c.estado === "realizada" ? undefined : "gris"
+          }
+          aria-hidden="true"
+        >
+          <Icono
+            nombre={
+              c.estado === "realizada" ? "cheque" : c.estado === "suspendida" ? "pausa" : "cruz"
+            }
+            tamano={30}
+          />
+        </span>
+        <h2>{titulo}</h2>
+        {x?.por || s?.por ? (
+          <p>
+            {c.estado === "realizada" ? "Cerró" : "Registró"} {x?.por ?? s?.por} ·{" "}
+            {fechaHora(x?.en ?? s?.en ?? null, c.zona)}
+            {x?.tardio ? " · captura tardía" : ""}
+          </p>
+        ) : null}
+      </div>
+      {x ? (
+        <div className="cz-grp mt-3">
+          <Fila
+            k="Cirugía"
+            v={x.fue_la_planeada ? "La planeada" : (x.procedimiento_realizado ?? "Otra")}
+          />
+          <Fila
+            k="Complicaciones"
+            v={x.complicaciones ? (x.complicaciones_texto ?? "Sí") : "Sin complicaciones"}
+          />
+          <Fila k="Sangrado" v={`${x.sangrado_ml ?? 0} ml`} />
+          <Fila k="Entró y salió" v={`${hora(x.entrada, c.zona)} a ${hora(x.salida, c.zona)}`} />
+          <Fila k="Tipo de herida" v={HERIDAS.find((h) => h.clave === x.herida)?.texto ?? "—"} />
+          {x.material.length ? (
+            <Fila
+              k="Material usado"
+              v={x.material.map((m) => `${m.descripcion} × ${m.cantidad}`).join(" · ")}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {s ? (
+        <div className="cz-grp mt-3">
+          <Fila k="Causa" v={s.causa_texto} />
+          {s.que_falta ? <Fila k="Lo que falta" v={s.que_falta} /> : null}
+          {s.detalle ? <Fila k="Nota" v={s.detalle} /> : null}
+          {s.tipo === "suspendida" ? (
+            <Fila k="Reprogramada" v={s.resuelta ? "Sí" : "Todavía no"} />
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -284,7 +284,7 @@ begin
     p_edad_al_ingreso => 30, p_nss => '5555555555', p_agregado => '1M1990OR', p_ingreso_en => now() + interval '1 day')$q$) like '22023:%', 'ingreso futuro';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Dx Inexistente', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
-    p_edad_al_ingreso => 30, p_nss => '5555555555', p_agregado => '1M1990OR', p_diagnostico_cie10 => 'Z99.9')$q$) like '23503:%', 'diagnóstico fuera del catálogo';
+    p_edad_al_ingreso => 30, p_nss => '5555555555', p_agregado => '1M1990OR', p_diagnostico_cie10 => 'A00.5')$q$) like '23503:%', 'diagnóstico fuera del catálogo';
 end $$;
 
 -- El personal no escribe directo lo delicado

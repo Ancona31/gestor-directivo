@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { suscribirEnVivo, type OyenteEnVivo, type TransporteEnVivo } from "./conexion";
+import {
+  suscribirEnVivo,
+  suscribirQuirofano,
+  type OyenteEnVivo,
+  type TransporteEnVivo,
+  type TransporteQuirofano,
+} from "./conexion";
 import { crearRafaga } from "./rafaga";
-import { leerAviso } from "./tipos";
+import { leerAviso, leerAvisoQuirofano } from "./tipos";
 
 const ESTANCIA = "0b0e0a0c-0000-4000-8000-000000000001";
 const PERSONA = "0b0e0a0c-0000-4000-8000-000000000002";
@@ -57,6 +63,32 @@ describe("aviso del canal", () => {
   });
 });
 
+describe("aviso de Quirófano", () => {
+  it("ids y la fecha del día; nunca otra cosa", () => {
+    expect(
+      leerAvisoQuirofano({
+        sala: ESTANCIA,
+        fecha: "2026-12-14",
+        servicio_hospital: PERSONA,
+        por: PERSONA,
+        paciente: "Juan",
+      }),
+    ).toEqual({ sala: ESTANCIA, fecha: "2026-12-14", servicioHospital: PERSONA, por: PERSONA });
+    expect(leerAvisoQuirofano({ sala: "x", fecha: "14/12/2026", por: 1 })).toEqual({
+      sala: null,
+      fecha: null,
+      servicioHospital: null,
+      por: null,
+    });
+    expect(leerAvisoQuirofano([])).toEqual({
+      sala: null,
+      fecha: null,
+      servicioHospital: null,
+      por: null,
+    });
+  });
+});
+
 describe("una conexión por pestaña", () => {
   function transporteDePrueba() {
     const abiertos: OyenteEnVivo[] = [];
@@ -100,5 +132,35 @@ describe("una conexión por pestaña", () => {
     quitar();
     vi.advanceTimersByTime(1000);
     expect(cerrar).toHaveBeenCalledTimes(1);
+  });
+
+  it("Piso y Quirófano tienen cada uno su conexión", () => {
+    const piso = transporteDePrueba();
+    const abiertosQx: unknown[] = [];
+    const cerrarQx = vi.fn();
+    const qx: TransporteQuirofano = {
+      abrir: (o) => {
+        abiertosQx.push(o);
+        return cerrarQx;
+      },
+    };
+    const a = { alAviso: vi.fn(), alEstado: vi.fn() };
+    const b = { alAviso: vi.fn(), alEstado: vi.fn() };
+    const quitarA = suscribirEnVivo(a, () => piso.t);
+    const quitarB = suscribirQuirofano(b, () => qx);
+    expect(piso.abiertos).toHaveLength(1);
+    expect(abiertosQx).toHaveLength(1);
+    // Lo de Piso no llega a Quirófano.
+    piso.abiertos[0].alAviso({ estancia: ESTANCIA, por: null });
+    expect(a.alAviso).toHaveBeenCalledTimes(1);
+    expect(b.alAviso).not.toHaveBeenCalled();
+    // Irse de una no cierra la otra.
+    quitarB();
+    vi.advanceTimersByTime(1000);
+    expect(cerrarQx).toHaveBeenCalledTimes(1);
+    expect(piso.cerrar).not.toHaveBeenCalled();
+    quitarA();
+    vi.advanceTimersByTime(1000);
+    expect(piso.cerrar).toHaveBeenCalledTimes(1);
   });
 });

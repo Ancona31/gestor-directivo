@@ -14,6 +14,9 @@ export type Database = {
             "abre_el_relevo_siguiente":
 { Args: { "p_dia": string,"p_servicio": string }; Returns: string
                            },
+"abreviatura_libre":
+{ Args: { "p_nombre": string,"p_unidad": string }; Returns: string
+                           },
 "accesos_del_servicio":
 { Args: Record<PropertyKey, never>; Returns: {
               "codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"envio_canal": string,"envio_en": string,"envio_estado": string,"equipos": number,"estado": string,"falta_foto": boolean,"fin_acceso": string,"grupo": string,"nombre": string,"personal_id": string,"telefono_tapado": string,"tiene_pin": boolean,"tiene_telefono": boolean,"ultimo_ingreso": string
@@ -88,6 +91,14 @@ export type Database = {
 "anfitrion_de":
 { Args: { "p_unidad": string }; Returns: string
                            },
+"anfitrion_quirofano":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"archivos_de_solicitud_externa":
+{ Args: { "p_solicitud": string }; Returns: {
+              "anulado": boolean,"archivo_id": string,"bytes": number,"mime": string,"punto": string,"subido_en": string
+            }[]
+                           },
 "asegurar_pendientes_regla":
 { Args: { "al_ingresar": boolean,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: number
                            },
@@ -138,6 +149,11 @@ export type Database = {
                            },
 "bucket_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: string
+                           },
+"buscar_cie9":
+{ Args: { "limite"?: number,"texto": string }; Returns: {
+              "codigo": string,"del_servicio": boolean,"descripcion": string,"procedimiento_id": string,"relevancia": number
+            }[]
                            },
 "buscar_diagnosticos":
 { Args: { "limite"?: number,"texto": string }; Returns: {
@@ -192,6 +208,12 @@ export type Database = {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"registro_id": string,"sesion_id": string,"tabla": string
             }[]
                            },
+"cambios_tras_publicar":
+{ Args: { "p_actual": Json,"p_desde": string,"p_publicado": Json,"p_servicio": string }; Returns: Json
+                           },
+"candado_publicar":
+{ Args: { "p_fecha": string,"p_servicio": string }; Returns: number
+                           },
 "candidatos_a_moderador":
 { Args: { "p_texto": string }; Returns: {
               "grupo": string,"nombre": string,"personal_id": string,"servicio_id": string,"servicio_nombre": string,"tiene_cuenta": boolean
@@ -221,6 +243,26 @@ export type Database = {
                            },
 "cargadores_de_tipo_archivo":
 { Args: { "t": Database["public"]['Enums']["tipo_archivo"] }; Returns: (string)[]
+                           },
+"causa_con_grupo":
+{ Args: { "p_causa": string }; Returns: string
+                           },
+"causa_grupo":
+{ Args: { "p_causa": string }; Returns: string
+                           },
+"causa_inherente":
+{ Args: { "p_causa": string }; Returns: boolean
+                           },
+"causa_texto":
+{ Args: { "p_causa": string }; Returns: string
+                           },
+"causas_de":
+{ Args: { "p_tipo": string }; Returns: (string)[]
+                           },
+"causas_oficiales":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "clave": string,"grupo": string,"orden": number,"texto": string,"tipo": string
+            }[]
                            },
 "censo_actualizar_hb":
 { Args: { "estancia": string }; Returns: undefined
@@ -296,11 +338,62 @@ export type Database = {
 "cie10_en_lista":
 { Args: { "cie10": string,"lista": Json }; Returns: boolean
                            },
+"cierre_de_cirugia":
+{ Args: { "p_cirugia": string }; Returns: Json
+                           },
+"cirugia_abierta":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: boolean
+                           },
+"cirugia_de_token":
+{ Args: { "p_hash": string }; Returns: string
+                           },
+"cirugia_es_ligable":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: boolean
+                           },
 "cirugia_hb_control":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: boolean
                            },
 "cirugia_hb_control_de":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_lista": Json }; Returns: boolean[]
+                           },
+"cirugia_ligable_json":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Json
+                           },
+"cirugia_para_cerrar":
+{ Args: { "p_cirugia": string,"p_servicio": string }; Returns: Database["public"]['Tables']["cirugias"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "cirugias"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"cirugia_programada_de":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
+"cirugia_tomar":
+{ Args: { "p_cirugia": string,"p_version"?: number }; Returns: Database["public"]['Tables']["cirugias"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "cirugias"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"cirugia_tope_cierre":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: string
+                           },
+"cirugia_urgencia_de":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["cirugia_urgencias"]['Row']
+                          SetofOptions: {
+        from: "cirugias"
+        to: "cirugia_urgencias"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"cirugias_futuras_en_sala":
+{ Args: { "p_sala": string }; Returns: number
+                           },
+"cirugias_ligables":
+{ Args: { "p_agregado"?: string,"p_nss": string }; Returns: Json
                            },
 "cobertura_censos":
 { Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: {
@@ -318,6 +411,20 @@ export type Database = {
 "codigo_hospital_al_azar":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"cola_externa":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "agregado": string,"archivos": number,"diagnostico": string,"diagnostico_cie10": string,"dias_incapacidad": number,"edad": number,"enviada_el": string,"enviada_en": string,"espera_dias_habiles": number,"espera_semaforo": string,"id": string,"incapacidad_inicio": string,"incapacidad_tipo": string,"laboratorios_fecha": string,"mandada_por": string,"mandada_por_id": string,"material_estado": Database["public"]['Enums']["estado_material"],"material_nombre": string,"nss": string,"orden_sugerido": number,"paciente": string,"paciente_id": string,"posicion": number,"prioritaria": boolean,"procedimiento": string,"procedimiento_cie9": string,"procedimiento_id": string,"prolongada": boolean,"requiere_material": boolean,"ruta": string,"sangre_paquetes": number,"sangre_tipo": string,"solicitud_id": string,"vence_el": string,"vence_en_dias": number,"vence_punto": string,"version": number,"vigencia": string,"vpa_fecha": string,"vpo_fecha": string
+            }[]
+                           },
+"cola_piso":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"cola_suspendidas":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"color_libre":
+{ Args: { "p_unidad": string }; Returns: number
+                           },
 "columnas_censo_apagadas_fabrica":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
@@ -333,10 +440,18 @@ export type Database = {
 "config_censo":
 { Args: { "servicio": string }; Returns: Json
                            },
+"config_externa":
+{ Args: { "p_servicio": string }; Returns: {
+              "espera": number,"laboratorios": number,"prolongada": number,"vpa": number,"vpo": number
+            }[]
+                           },
 "config_labs":
 { Args: { "p_servicio": string }; Returns: Json
                            },
 "config_labs_de_sesion":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"configuracion_quirofano":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "congelar_censo":
@@ -346,6 +461,9 @@ export type Database = {
 { Args: { "token": string }; Returns: {
               "auth_user_id": string,"nombre": string,"personal_id": string
             }[]
+                           },
+"consumir_tokens_cierre":
+{ Args: { "p_cirugia": string,"p_servicio": string }; Returns: number
                            },
 "contar_desde_el_primero":
 { Args: { "p_clave": string,"p_dura": string }; Returns: number
@@ -430,6 +548,9 @@ export type Database = {
 "dia_de_guardia_de":
 { Args: { "p_instante": string,"p_servicio": string }; Returns: string
                            },
+"dias_de_incapacidad":
+{ Args: { "p_hoy": string,"p_inicio": string }; Returns: number
+                           },
 "dias_estancia":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: number
                            } |
@@ -437,6 +558,12 @@ export type Database = {
                            },
 "dias_estancia_esperados":
 { Args: { "cie10": string,"servicio": string }; Returns: number
+                           },
+"dias_habiles_entre":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: number
+                           },
+"dias_habiles_entre_unidad":
+{ Args: { "p_desde": string,"p_hasta": string,"p_unidad": string }; Returns: number
                            },
 "digito_verificador_curp":
 { Args: { "diecisiete": string }; Returns: number
@@ -449,8 +576,16 @@ export type Database = {
               "codigo": string,"hospital": string,"servicio": string
             }[]
                            },
+"domingo_de_pascua":
+{ Args: { "p_anio": number }; Returns: string
+                           },
 "donadores_con_hoja":
 { Args: { "p_solo"?: string,"s": Omit<Database["public"]['Tables']["pendiente_solicitudes"]['Row'], Database["public"]['Tables']["pendiente_solicitudes"]['ComputedFields']> }; Returns: number
+                           },
+"dueno_del_tramo":
+{ Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: {
+              "asignacion": Database["public"]['Enums']["asignacion_tramo"],"ofrecido": boolean,"servicio_hospital_id": string
+            }[]
                            },
 "egresos_de_hoy":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -485,6 +620,9 @@ export type Database = {
                            },
 "enlaces_hasta":
 { Args: { "p_servicio": string }; Returns: string
+                           },
+"entero_en_rango":
+{ Args: { "p_defecto": number,"p_max": number,"p_min": number,"p_valor": Json }; Returns: number
                            },
 "entrar_con_passkey":
 { Args: { "p_contador": number,"p_credencial": string,"p_equipo": string,"p_hospital": string,"p_ip": unknown,"p_navegador": string }; Returns: Record<string, unknown>
@@ -576,6 +714,9 @@ export type Database = {
 "estado_entrega":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"estado_vigencia":
+{ Args: { "p_hoy": string,"p_vence": string }; Returns: string
+                           },
 "estado_vigente":
 { Args: { "p_ahora": string,"p_desde": string,"p_estado": Database["public"]['Enums']["estado_estancia"],"p_horas": number,"p_prealta_hasta": string }; Returns: Database["public"]['Enums']["estado_estancia"]
                            },
@@ -622,14 +763,41 @@ export type Database = {
 "extension_de_mime":
 { Args: { "mime": string }; Returns: string
                            },
+"externa_solicitante":
+{ Args: { "p_servicio": string }; Returns: string
+                           },
 "fecha_bitacora":
 { Args: { "instante": string }; Returns: string
+                           },
+"fecha_dia_mes":
+{ Args: { "p_fecha": string }; Returns: string
+                           },
+"fecha_en_llano":
+{ Args: { "p_fecha": string }; Returns: string
                            },
 "fecha_local":
 { Args: { "instante": string,"zona": string }; Returns: string
                            },
 "fecha_merida":
 { Args: { "instante": string }; Returns: string
+                           },
+"festivos_de":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: {
+              "fecha": string,"nombre": string
+            }[]
+                           },
+"festivos_de_fabrica":
+{ Args: { "p_anio": number }; Returns: {
+              "clave": string,"fecha": string,"nombre": string
+            }[]
+                           },
+"festivos_de_unidad":
+{ Args: { "p_desde": string,"p_hasta": string,"p_unidad": string }; Returns: {
+              "fecha": string,"nombre": string
+            }[]
+                           },
+"festivos_rango_valido":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: undefined
                            },
 "fin_de_acceso":
 { Args: { "persona": string }; Returns: string
@@ -727,6 +895,12 @@ export type Database = {
       } },
 "fn_anular_codigo":
 { Args: { "p_persona": string }; Returns: number
+                           },
+"fn_anular_excepcion":
+{ Args: { "p_excepcion": string }; Returns: undefined
+                           },
+"fn_anular_festivo":
+{ Args: { "p_festivo": string,"p_version": number }; Returns: undefined
                            },
 "fn_anular_ingreso":
 { Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Json
@@ -838,6 +1012,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_cerrar_cirugia":
+{ Args: { "p_cirugia": string,"p_clave"?: string,"p_datos": Json,"p_via"?: string }; Returns: Json
+                           },
 "fn_cerrar_equipos_de":
 { Args: { "persona": string }; Returns: number
                            },
@@ -903,6 +1080,9 @@ export type Database = {
                            },
 "fn_configurar_vigencia_labs":
 { Args: { "p_dias": number }; Returns: number
+                           },
+"fn_configurar_vigencias_externa":
+{ Args: { "p_espera": number,"p_laboratorios": number,"p_version"?: number,"p_vpa": number,"p_vpo": number }; Returns: Json
                            },
 "fn_confirmar_archivo":
 { Args: { "p_archivo": string,"p_sha256": string }; Returns: Database["public"]['Tables']["archivos"]['Row']
@@ -990,6 +1170,9 @@ export type Database = {
 "fn_desbloquear_piso":
 { Args: { "persona": string,"pin_v1"?: string,"prehash"?: string }; Returns: Record<string, unknown>
                            },
+"fn_deshacer_cambio":
+{ Args: { "p_lote": string }; Returns: Json
+                           },
 "fn_deshacer_cambio_servicio":
 { Args: { "p_cambio": string }; Returns: Json
                            },
@@ -1042,6 +1225,9 @@ export type Database = {
 "fn_deshacer_vuelta":
 { Args: { "p_vuelta": string }; Returns: Json
                            },
+"fn_desprogramar":
+{ Args: { "p_motivo"?: string,"p_programacion": string,"p_version"?: number }; Returns: Json
+                           },
 "fn_detener_programar":
 { Args: { "p_clave_idempotencia"?: string,"p_motivo": string,"p_pendiente": string,"p_texto"?: string }; Returns: Json
                            },
@@ -1070,6 +1256,9 @@ export type Database = {
 "fn_egresar_censo":
 { Args: { "p_ambulancia"?: string,"p_decisiones"?: Json,"p_destino"?: string,"p_egreso_en"?: string,"p_estancia": string,"p_medio"?: Database["public"]['Enums']["medio_egreso"],"p_pendientes"?: string,"p_tipo": Database["public"]['Enums']["tipo_egreso"] }; Returns: Json
                            },
+"fn_elegir_servicios_hospital":
+{ Args: { "p_marcados": (string)[] }; Returns: undefined
+                           },
 "fn_elegir_tipo_hospital":
 { Args: { "p_tipo": Database["public"]['Enums']["tipo_hospital"] }; Returns: Json
                            },
@@ -1081,6 +1270,12 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_emitir_hoja_del_dia":
+{ Args: { "p_clave"?: string,"p_fecha": string }; Returns: Json
+                           },
+"fn_emitir_hojas_quirurgicas":
+{ Args: { "p_clave"?: string,"p_fecha": string,"p_programaciones"?: (string)[] }; Returns: Json
+                           },
 "fn_encolar_mensaje":
 { Args: { "p_canal": Database["public"]['Enums']["canal_mensaje"],"p_clave_idempotencia": string,"p_correo_destino"?: string,"p_destinatario_id": string,"p_destinatario_tipo": Database["public"]['Enums']["destinatario_mensaje"],"p_enviar_desde"?: string,"p_notificacion_id"?: string,"p_plantilla": string,"p_servicio_id": string,"p_variables": Json }; Returns: string
                            },
@@ -1111,6 +1306,9 @@ export type Database = {
 "fn_estrenar_colegiada":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"fn_estrenar_quirofano":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "fn_fijar_rotacion":
 { Args: { "p_desde": string,"p_orden": (string)[] }; Returns: string
                            },
@@ -1125,6 +1323,12 @@ export type Database = {
               "apariencia": string,"intensidad": number,"tema_claro": string
             }[]
                            },
+"fn_guardar_excepcion":
+{ Args: { "p_asignacion": Database["public"]['Enums']["asignacion_tramo"],"p_fecha": string,"p_motivo": string,"p_sala": string,"p_servicio_hospital": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
+                           },
+"fn_guardar_festivo":
+{ Args: { "p_cambio": string,"p_fecha": string,"p_nombre": string,"p_version"?: number }; Returns: string
+                           },
 "fn_guardar_filas_impreso":
 { Args: { "p_filas": Json }; Returns: Json
                            },
@@ -1133,6 +1337,18 @@ export type Database = {
                            },
 "fn_guardar_pestana_censo":
 { Args: { "p_pestana": string }; Returns: string
+                           },
+"fn_guardar_sala":
+{ Args: { "p_datos": Json,"p_sala": string,"p_version": number }; Returns: string
+                           },
+"fn_guardar_semana_tipo":
+{ Args: { "p_casillas": Json,"p_sala": string,"p_version": number }; Returns: number
+                           },
+"fn_guardar_servicio_hospital":
+{ Args: { "p_datos": Json,"p_servicio": string,"p_version": number }; Returns: string
+                           },
+"fn_guardar_turnos":
+{ Args: { "p_preparacion": number,"p_turnos": Json,"p_version": number }; Returns: number
                            },
 "fn_guardar_vigilar":
 { Args: { "p_estancia": string,"p_etiquetas": (string)[],"p_texto": string }; Returns: Json
@@ -1164,8 +1380,14 @@ export type Database = {
 "fn_iniciar_protocolo":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_material"?: string,"p_tipos": (string)[] }; Returns: Json
                            },
+"fn_intercambiar":
+{ Args: { "p_a": string,"p_b": string,"p_version_a"?: number,"p_version_b"?: number }; Returns: Json
+                           },
 "fn_liberar_cama_fuera":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string }; Returns: Json
+                           },
+"fn_ligar_cirugia":
+{ Args: { "p_cirugia": string,"p_estancia": string,"p_version"?: number }; Returns: Json
                            },
 "fn_manejo_conjunto":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_motivo"?: string,"p_origen"?: string,"p_servicio": string }; Returns: Json
@@ -1203,6 +1425,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_marcar_material":
+{ Args: { "p_cirugia": string,"p_estado": Database["public"]['Enums']["estado_material"],"p_estancia": string }; Returns: Json
+                           },
 "fn_marcar_pendientes_vistos":
 { Args: { "p_estancia": string }; Returns: number
                            },
@@ -1240,6 +1465,9 @@ export type Database = {
 "fn_modo_tomar":
 { Args: { "p_pendientes": (string)[],"p_tanda": string }; Returns: Json
                            },
+"fn_mover_programacion":
+{ Args: { "p_inicio": string,"p_programacion": string,"p_sala": string,"p_version"?: number }; Returns: Json
+                           },
 "fn_nombrar_moderador":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: string
                            },
@@ -1252,6 +1480,9 @@ export type Database = {
 "fn_olvide_con_passkey":
 { Args: { "prehash": string }; Returns: undefined
                            },
+"fn_ordenar_cola":
+{ Args: { "p_cola": string,"p_ids": (string)[] }; Returns: number
+                           },
 "fn_ordenar_columnas_censo":
 { Args: { "p_orden": (string)[] }; Returns: Json
                            },
@@ -1260,6 +1491,9 @@ export type Database = {
                            },
 "fn_ordenar_rotacion":
 { Args: { "p_orden": (string)[] }; Returns: undefined
+                           },
+"fn_paquete_urgencia":
+{ Args: { "p_cirugia": string }; Returns: Json
                            },
 "fn_pasa_a_otro_servicio":
 { Args: { "p_cama"?: string,"p_conserva"?: boolean,"p_estancia": string,"p_motivo": string,"p_servicio": string }; Returns: Json
@@ -1320,11 +1554,17 @@ export type Database = {
 "fn_prioridad_tomar":
 { Args: { "p_prioridad": string }; Returns: Json
                            },
+"fn_programar":
+{ Args: { "p_cirugia": string,"p_cirujano"?: string,"p_clave"?: string,"p_duracion_min": number,"p_estancia": string,"p_inicio": string,"p_notas"?: string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean }; Returns: Json
+                           },
 "fn_programar_sin_protocolo":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
                            },
 "fn_protocolo_propuesto":
 { Args: { "p_estancia": string }; Returns: Json
+                           },
+"fn_publicar_dia":
+{ Args: { "p_fecha": string }; Returns: Json
                            },
 "fn_puede_instalar_cuenta":
 { Args: { "persona": string }; Returns: boolean
@@ -1353,6 +1593,12 @@ export type Database = {
 "fn_quitar_moderador":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"fn_quitar_sala":
+{ Args: { "p_sala": string }; Returns: undefined
+                           },
+"fn_quitar_servicio_hospital":
+{ Args: { "p_servicio": string }; Returns: undefined
+                           },
 "fn_reabrir_manejo_conjunto":
 { Args: { "p_manejo": string }; Returns: Json
                            },
@@ -1369,6 +1615,9 @@ export type Database = {
                            },
 "fn_recordar_este_equipo":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"fn_recorrer":
+{ Args: { "p_inicio": string,"p_programacion": string,"p_sala": string,"p_version"?: number }; Returns: Json
                            },
 "fn_registrar_compartido":
 { Args: { "p_archivo": string }; Returns: Json
@@ -1396,6 +1645,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_reprogramar":
+{ Args: { "p_cirugia": string,"p_clave"?: string,"p_duracion_min": number,"p_inicio": string,"p_sala": string,"p_sin_protocolo"?: boolean }; Returns: Json
+                           },
 "fn_requiere_protocolo":
 { Args: { "p_estancia": string,"p_requiere": boolean }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -1415,6 +1667,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_reservar_archivo_externa":
+{ Args: { "p_bytes": number,"p_mime": string,"p_punto": string,"p_solicitud": string }; Returns: Json
+                           },
 "fn_reservar_archivo_servidor":
 { Args: { "p_bytes": number,"p_mime": string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_servicio": string,"p_tipo": Database["public"]['Enums']["tipo_archivo"] }; Returns: Database["public"]['Tables']["archivos"]['Row']
                           SetofOptions: {
@@ -1451,6 +1706,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_retirar_externa":
+{ Args: { "p_cirugia": string,"p_motivo": string,"p_version"?: number }; Returns: Json
+                           },
 "fn_retirar_por_error":
 { Args: { "p_estancia": string,"p_motivo": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -1484,6 +1742,15 @@ export type Database = {
                            },
 "fn_series_al_dia":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"fn_solicitar_externa":
+{ Args: { "p_cirugia": Json,"p_clave": string,"p_incapacidad": Json,"p_material": Json,"p_paciente": Json,"p_protocolo": Json }; Returns: string
+                           },
+"fn_solicitar_urgencia":
+{ Args: { "p_clave": string,"p_datos": Json,"p_paciente": Json }; Returns: string
+                           },
+"fn_suspender":
+{ Args: { "p_causa": string,"p_cirugia": string,"p_clave"?: string,"p_detalle"?: string,"p_que_falta"?: string,"p_tipo": string,"p_via"?: string }; Returns: Json
                            },
 "fn_todavia_no_en_condiciones":
 { Args: { "p_pedidos": Json,"p_pendiente": string }; Returns: Json
@@ -1584,6 +1851,9 @@ export type Database = {
 "guardia_de":
 { Args: { "dia": string,"persona": string }; Returns: string
                            },
+"guardia_de_la_unidad":
+{ Args: { "p_instante": string,"p_unidad": string }; Returns: string
+                           },
 "guardia_del_dia":
 { Args: { "dia": string,"servicio": string }; Returns: {
               "guardia_id": string,"nombre": string,"origen": string
@@ -1594,6 +1864,9 @@ export type Database = {
                            },
 "guardia_en":
 { Args: { "instante"?: string }; Returns: Json
+                           },
+"guardia_en_llano":
+{ Args: { "p_guardia": string }; Returns: string
                            },
 "guardia_que_cierra":
 { Args: { "p_corte": string,"p_entrega": string,"p_servicio": string }; Returns: string
@@ -1699,6 +1972,12 @@ export type Database = {
 "historico_laboratorios":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"hoja_del_dia_contenido":
+{ Args: { "p_fecha": string,"p_servicio": string,"p_unidad": string }; Returns: Json
+                           },
+"hoja_del_dia_entrada":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_propio": string }; Returns: Json
+                           },
 "hoja_transfusion_vigente":
 { Args: { "p_estancia": string,"p_servicio": string }; Returns: Database["public"]['Tables']["pendiente_solicitudes"]['Row']
                           SetofOptions: {
@@ -1709,6 +1988,9 @@ export type Database = {
       } },
 "hora_corte_entrega":
 { Args: { "p_servicio": string }; Returns: string
+                           },
+"hora_de_texto":
+{ Args: { "p": string }; Returns: string
                            },
 "horas_demora_alta":
 { Args: { "p_cfg": Json }; Returns: number
@@ -1721,11 +2003,17 @@ export type Database = {
               "anfitrion": string,"codigo": string,"hospital": string
             }[]
                            },
+"hoy_de_la_unidad":
+{ Args: { "p_unidad": string }; Returns: string
+                           },
 "hoy_del_servicio":
 { Args: { "p_servicio": string }; Returns: string
                            },
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"huella_hoja_quirurgica":
+{ Args: { "e": Json }; Returns: string
                            },
 "huella_partes":
 { Args: { "p_huella": string }; Returns: Record<string, unknown>
@@ -1757,6 +2045,9 @@ export type Database = {
 "inicio_guardia_del_relevo":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: string
                            },
+"inicio_guardia_unidad":
+{ Args: { "p_guardia": string,"p_unidad": string }; Returns: string
+                           },
 "insertar_archivo":
 { Args: { "p_bytes": number,"p_creado_por": string,"p_mime": string,"p_recurso_id": string,"p_recurso_tipo": string,"p_servicio": string,"p_tipo": Database["public"]['Enums']["tipo_archivo"] }; Returns: Database["public"]['Tables']["archivos"]['Row']
                           SetofOptions: {
@@ -1772,6 +2063,15 @@ export type Database = {
                            },
 "instalar_en_vivo":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"instalar_en_vivo_quirofano":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"instante_en_unidad":
+{ Args: { "p_fecha": string,"p_minuto": number,"p_unidad": string }; Returns: string
+                           },
+"instante_quirofano":
+{ Args: { "p_fecha": string,"p_minuto": number }; Returns: string
                            },
 "intento_de_codigo":
 { Args: { "p_equipo": string,"p_huella": string,"p_unidad": string }; Returns: undefined
@@ -1873,6 +2173,9 @@ export type Database = {
 "limite_entrega":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: string
                            },
+"lista_en_llano":
+{ Args: { "p_partes": (string)[] }; Returns: string
+                           },
 "llaves_contenido_formato":
 { Args: { "p_formato": string }; Returns: (string)[]
                            },
@@ -1910,6 +2213,9 @@ export type Database = {
                            },
 "marcar_segundo_factor":
 { Args: { "sesion_auth": string,"usuario": string }; Returns: undefined
+                           },
+"material_de_estancia":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
 "material_solicitado_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
@@ -1957,6 +2263,11 @@ export type Database = {
               "creado_dia": string,"creado_en": string,"es_este": boolean,"hoy": string,"huella": boolean,"maximo": number,"navegador": string,"recordado": boolean,"sesion_id": string,"ultimo_uso": string,"uso_dia": string
             }[]
                            },
+"mis_solicitudes":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "agregado": string,"archivos": number,"cirugia_id": string,"diagnostico": string,"edad": number,"enviada_el": string,"espera_dias_habiles": number,"estado": Database["public"]['Enums']["estado_cirugia"],"incapacidad_inicio": string,"incapacidad_tipo": string,"nss": string,"paciente": string,"prioritaria": boolean,"procedimiento": string,"programada": Json,"prolongada": boolean,"retiro": Json,"ruta": string,"solicitud_id": string,"suspension": Json
+            }[]
+                           },
 "moderador":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -1997,11 +2308,17 @@ export type Database = {
 "motivo_sin_protocolo_texto":
 { Args: { "p_motivo": string }; Returns: string
                            },
+"motivo_urgencia_en_llano":
+{ Args: { "p_motivo": string,"p_texto": string }; Returns: string
+                           },
 "motivos_en_evolucion":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
 "motivos_grave":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"n_esimo_lunes":
+{ Args: { "p_anio": number,"p_mes": number,"p_n": number }; Returns: string
                            },
 "nivel_de_tipo_hospital":
 { Args: { "t": Database["public"]['Enums']["tipo_hospital"] }; Returns: number
@@ -2014,6 +2331,9 @@ export type Database = {
                            },
 "nombre_coincide":
 { Args: { "p_nombre": string,"p_palabras": (string)[] }; Returns: boolean
+                           },
+"nombre_de_programacion":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
                            },
 "nombre_normalizado":
 { Args: { "p_nombre": string }; Returns: string
@@ -2030,6 +2350,9 @@ export type Database = {
 { Args: { "t": string }; Returns: string
                            },
 "normalizar_cie10":
+{ Args: { "t": string }; Returns: string
+                           },
+"normalizar_cie9":
 { Args: { "t": string }; Returns: string
                            },
 "normalizar_curp":
@@ -2065,6 +2388,9 @@ export type Database = {
                            },
 "orden_vigente":
 { Args: { "servicio": string }; Returns: (string)[]
+                           },
+"ordinal_femenino":
+{ Args: { "p_indice": number }; Returns: string
                            },
 "origen_de_ip":
 { Args: { "p_ip": unknown }; Returns: string
@@ -2232,6 +2558,9 @@ export type Database = {
               "activo": boolean,"codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"envio_canal": string,"envio_en": string,"envio_estado": string,"equipos": number,"estado": string,"grupo": string,"nombre": string,"personal_id": string,"referencia": string,"servicio_origen_nombre": string,"telefono_tapado": string,"tiene_pin": boolean,"tiene_telefono": boolean,"ultimo_ingreso": string
             }[]
                            },
+"personas_de_servicio_hospital":
+{ Args: { "p_servicio_hospital": string,"p_unidad": string }; Returns: number
+                           },
 "pin_cuenta_comprobar":
 { Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_descripcion": string,"p_equipo": string,"p_pin": string }; Returns: {
               "bloqueado_hasta": string,"restantes": number,"resultado": string
@@ -2292,6 +2621,14 @@ export type Database = {
 "prehash_partes":
 { Args: { "p_prehash": string }; Returns: Record<string, unknown>
                            },
+"preparar_cirugia_interna":
+{ Args: { "p_cirugia": string,"p_fecha": string }; Returns: Database["public"]['Tables']["cirugia_preparacion"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "cirugia_preparacion"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "primer_arranque":
 { Args: { "p_clave": string,"p_jefe": string,"p_servicio": string,"p_unidad": string,"p_usuario": string }; Returns: string
                            },
@@ -2334,6 +2671,28 @@ export type Database = {
                            },
 "prioritarios_version":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"programacion_foto":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
+                           },
+"programacion_tomar":
+{ Args: { "p_programacion": string,"p_version"?: number }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "programaciones_quirofano"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"programacion_viva_de":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
+                          SetofOptions: {
+        from: "cirugias"
+        to: "programaciones_quirofano"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"programaciones_vivas":
+{ Args: { "p_fecha": string,"p_futuras": boolean,"p_sala": string,"p_servicio_hospital": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: number
                            },
 "programar_condicion_con":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_protocolo": Json }; Returns: Json
@@ -2422,6 +2781,12 @@ export type Database = {
               "activo": boolean,"codigo_tipo": string,"codigo_vence_en": string,"codigo_vencio_en": string,"empresa_nombre": string,"envio_canal": string,"envio_en": string,"envio_estado": string,"equipos": number,"estado": string,"nombre": string,"personal_id": string,"referencia": string,"telefono_tapado": string,"tiene_pin": boolean,"tiene_telefono": boolean,"ultimo_ingreso": string
             }[]
                            },
+"publicacion_vigente":
+{ Args: { "p_fecha": string,"p_servicio": string }; Returns: Json
+                           },
+"publicaciones_rango":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: Json
+                           },
 "puede_anular_ingreso":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
                            },
@@ -2436,6 +2801,9 @@ export type Database = {
                            },
 "puede_cerrar_relevo":
 { Args: { "p_corte": string,"p_persona": string,"p_servicio": string }; Returns: boolean
+                           },
+"puede_configurar_quirofano":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "puede_leer_foto":
 { Args: { "p_ruta": string }; Returns: boolean
@@ -2455,8 +2823,115 @@ export type Database = {
 "puede_subir_objeto":
 { Args: { "p_bucket": string,"p_ruta": string }; Returns: boolean
                            },
+"quirofano_aviso_cirujano":
+{ Args: { "p_cirujano": string,"p_fecha": string,"p_servicio": string }; Returns: Json
+                           },
+"quirofano_aviso_vigencia":
+{ Args: { "p_cirugia": string,"p_fecha": string }; Returns: Json
+                           },
+"quirofano_avisos":
+{ Args: { "p_excluir": (string)[],"p_fin": string,"p_inicio": string,"p_lugar": Json,"p_sala": string,"p_unidad": string }; Returns: Json
+                           },
+"quirofano_cambio_de_dia":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_fecha_antes": string }; Returns: Json
+                           },
+"quirofano_canal":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"quirofano_candados":
+{ Args: { "p_claves": (string)[] }; Returns: undefined
+                           },
+"quirofano_cirugia_vista":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_propio": string }; Returns: Json
+                           },
+"quirofano_cumplir_pendiente_cierre":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_nota": string,"p_quien": string }; Returns: undefined
+                           },
+"quirofano_detener_por_causa":
+{ Args: { "p_causa": string,"p_estancia": string,"p_quien": string,"p_servicio": string,"p_tipo": string }; Returns: string
+                           },
+"quirofano_edad":
+{ Args: { "p_fecha": string,"p_paciente": string,"p_respaldo": number }; Returns: number
+                           },
+"quirofano_enviar":
+{ Args: { "p_fecha": string,"p_sala": string,"p_servicio_hospital": string,"p_unidad": string }; Returns: undefined
+                           },
+"quirofano_es_piso":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: boolean
+                           },
+"quirofano_exigir_configurar":
+{ Args: { "p_unidad": string }; Returns: string
+                           },
+"quirofano_exigir_programar":
+{ Args: { "p_unidad": string }; Returns: string
+                           },
+"quirofano_exigir_servicio":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"quirofano_libre":
+{ Args: { "p_excluir": (string)[],"p_fin": string,"p_inicio": string,"p_sala": string }; Returns: boolean
+                           },
+"quirofano_ligar_servicios":
+{ Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined
+                           },
+"quirofano_lugar":
+{ Args: { "p_inicio": string,"p_piso": boolean,"p_propio": string,"p_sala": string,"p_unidad": string }; Returns: Json
+                           },
+"quirofano_material_de_cirugia":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_crear": boolean }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "solicitudes_material"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"quirofano_mes":
+{ Args: { "p_mes": string }; Returns: Json
+                           },
+"quirofano_pendiente_sin_cierre":
+{ Args: { "p_cirugia": string }; Returns: string
+                           },
+"quirofano_pendientes_sin_cierre_todos":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"quirofano_puede_mover":
+{ Args: { "p_fecha_antes": string,"p_fecha_nueva": string,"p_unidad": string }; Returns: undefined
+                           },
+"quirofano_sembrar":
+{ Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined
+                           },
+"quirofano_sin_cierre_horas":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
+"quirofano_soltar_cancelada":
+{ Args: { "p_causa": string,"p_estancia": string,"p_servicio": string }; Returns: Database["public"]['Enums']["estado_estancia"]
+                           },
+"quirofano_tomar_propia":
+{ Args: { "p_programacion": string,"p_servicio": string,"p_version": number }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "programaciones_quirofano"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"quirofano_turno_dueno":
+{ Args: { "p_minuto": number,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: Database["public"]['Enums']["turno_quirurgico"]
+                           },
+"quirofano_turnos_minutos":
+{ Args: { "p_unidad": string }; Returns: {
+              "fin": number,"ini": number,"turno": Database["public"]['Enums']["turno_quirurgico"]
+            }[]
+                           },
+"quirofano_ubicar":
+{ Args: { "p_instante": string,"p_unidad": string }; Returns: {
+              "fecha": string,"minuto": number,"turno": Database["public"]['Enums']["turno_quirurgico"]
+            }[]
+                           },
 "quirofano_valido":
 { Args: { "q": Json }; Returns: boolean
+                           },
+"quirofano_version":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: string
                            },
 "rango_bandera_censo":
 { Args: { "clave": string }; Returns: unknown
@@ -2599,6 +3074,20 @@ export type Database = {
 "ruta_logo_valida":
 { Args: { "p_ranura": string,"p_ruta": string,"p_servicio": string }; Returns: boolean
                            },
+"sala_soltar_servicio":
+{ Args: { "p_sala": string,"p_servicio": string,"p_unidad": string }; Returns: undefined
+                           },
+"sala_tomar":
+{ Args: { "p_sala": string,"p_unidad": string,"p_version"?: number }; Returns: Database["public"]['Tables']["salas"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "salas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"salas_del_dia":
+{ Args: { "p_cirugias": Json,"p_fecha": string,"p_propio": string,"p_unidad": string }; Returns: Json
+                           },
 "salida_tomar_cama":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_cama": string,"p_que": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -2629,11 +3118,17 @@ export type Database = {
 "semaforo_de":
 { Args: { "abiertos": (string)[],"cfg": Json,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"labs": Json,"p_vpa": Json,"p_vpo": Json,"vig": Json }; Returns: Json
                            },
+"semaforo_espera":
+{ Args: { "p_dias": number,"p_umbral": number }; Returns: string
+                           },
 "semaforo_prequirurgico":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
 "sembrar_catalogos_servicio":
 { Args: { "servicio": string }; Returns: Json
+                           },
+"sembrar_festivos":
+{ Args: { "p_unidad": string }; Returns: number
                            },
 "serie_cadena_de_pendiente":
 { Args: { "p_pendiente": string,"p_servicio": string }; Returns: (string)[]
@@ -2699,11 +3194,30 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"servicio_hospital_no_se_quita":
+{ Args: { "h": Omit<Database["public"]['Tables']["servicios_hospital"]['Row'], Database["public"]['Tables']["servicios_hospital"]['ComputedFields']>,"p_unidad": string }; Returns: string
+                           },
+"servicio_hospital_propio":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"servicio_hospital_que_opera":
+{ Args: { "p_servicio": string,"p_unidad": string }; Returns: Database["public"]['Tables']["servicios_hospital"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "servicios_hospital"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "servicio_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "servicio_proveedor":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"servicios_hospital_de_fabrica":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "abreviatura": string,"claves": (string)[],"nombre": string,"opera": boolean,"orden": number
+            }[]
                            },
 "sesion":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["sesiones_dispositivo"]['Row']
@@ -2718,6 +3232,9 @@ export type Database = {
                            },
 "sin_acentos":
 { Args: { "t": string }; Returns: string
+                           },
+"sin_cierre_registrado":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "sincronizar_espera_cama":
 { Args: { "p_desde"?: string,"p_estancia": string,"p_evento"?: string,"p_hasta"?: string }; Returns: undefined
@@ -2745,11 +3262,17 @@ export type Database = {
 "solicitudes_de_pendientes":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"soltar_programado":
+{ Args: { "p_estancia": string }; Returns: Database["public"]['Enums']["estado_estancia"]
+                           },
 "sugerencias_laboratorio":
 { Args: { "p_prefijo"?: string }; Returns: Json
                            },
 "sumar_al_minuto":
 { Args: { "p_clave": string }; Returns: undefined
+                           },
+"tablero_servicio":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: Json
                            },
 "tarea_de_accesos_programada":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -2768,6 +3291,9 @@ export type Database = {
                            },
 "texto_breve_pendiente":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
+                           },
+"texto_comparable":
+{ Args: { "p": string }; Returns: string
                            },
 "texto_corto":
 { Args: { "t": string }; Returns: string
@@ -2789,6 +3315,9 @@ export type Database = {
                            },
 "texto_sin_cirugia":
 { Args: { "motivo": string }; Returns: string
+                           },
+"texto_uso_servicio":
+{ Args: { "p_uso": Json }; Returns: string
                            },
 "tiene_pin_v2":
 { Args: { "p_persona": string }; Returns: boolean
@@ -2819,6 +3348,9 @@ export type Database = {
                            },
 "tipos_que_se_repiten":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["tipo_pendiente"])[]
+                           },
+"token_cierre_nuevo":
+{ Args: { "p_cirugia": string,"p_servicio": string,"p_unidad": string }; Returns: string
                            },
 "toma_vigente":
 { Args: { "p_pendiente": string,"p_servicio": string }; Returns: Database["public"]['Tables']["pendiente_tomas"]['Row']
@@ -2859,6 +3391,16 @@ export type Database = {
 "tope_hospital_vigente":
 { Args: { "p_unidad": string }; Returns: boolean
                            },
+"tramos_de_la_unidad":
+{ Args: { "p_desde": string,"p_hasta": string,"p_sala"?: string,"p_unidad": string }; Returns: {
+              "asignacion": Database["public"]['Enums']["asignacion_tramo"],"excepcion_id": string,"fecha": string,"ofrecido": boolean,"sala_id": string,"servicio_hospital_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"]
+            }[]
+                           },
+"tramos_quirofano":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: {
+              "asignacion": Database["public"]['Enums']["asignacion_tramo"],"excepcion_id": string,"fecha": string,"ofrecido": boolean,"sala_id": string,"servicio_hospital_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"]
+            }[]
+                           },
 "transicion_vigente":
 { Args: { "p_servicio": string }; Returns: boolean
                            },
@@ -2870,6 +3412,14 @@ export type Database = {
                            },
 "turnos_atencion_validos":
 { Args: { "t": Json }; Returns: boolean
+                           },
+"turnos_del_dia":
+{ Args: { "p_unidad": string }; Returns: Json
+                           },
+"turnos_quirofano_de_fabrica":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "fin": string,"inicio": string,"turno": Database["public"]['Enums']["turno_quirurgico"]
+            }[]
                            },
 "ultimo_hecho_de_estancia":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: {
@@ -2903,17 +3453,44 @@ export type Database = {
 "unidad_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"unidad_quirofano":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "urgencia_de":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"urgencia_exigir_servicio":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"urgencia_formulario":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"urgencia_json":
+{ Args: { "u": Omit<Database["public"]['Tables']["cirugia_urgencias"]['Row'], Database["public"]['Tables']["cirugia_urgencias"]['ComputedFields']> }; Returns: Json
+                           },
+"urgencia_solicitante":
+{ Args: { "p_servicio": string }; Returns: string
+                           },
+"urgencias_de_la_guardia":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "uso_actualizaciones":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: Json
+                           },
+"uso_de_servicio_hospital":
+{ Args: { "p_servicio": string,"p_unidad": string }; Returns: Json
+                           },
+"uso_servicio_hospital":
+{ Args: { "p_servicio": string }; Returns: Json
                            },
 "valor_variable_valido":
 { Args: { "tipo": string,"valor": Json }; Returns: boolean
                            },
 "valoraciones_del_protocolo":
 { Args: { "p_cfg": Json,"p_comorbilidades": (string)[],"p_edad": number }; Returns: (string)[]
+                           },
+"vence_protocolo":
+{ Args: { "p_fecha": string,"p_meses": number }; Returns: string
                            },
 "vencer_laboratorios":
 { Args: { "p_estancia": string }; Returns: string
@@ -2939,6 +3516,9 @@ export type Database = {
 "vigencia_labs_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_aplica": boolean,"p_cfg": Json,"p_labs": Json }; Returns: Json
                            },
+"vigencias_externa":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "vigilar_del_relevo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -2962,6 +3542,9 @@ export type Database = {
                            },
 "zona_horaria_sesion":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"zona_horaria_unidad":
+{ Args: { "p_unidad": string }; Returns: string
                            }
           }
           Enums: {
@@ -3466,16 +4049,30 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"cat_diagnosticos": {
+                },"cat_cie9": {
                   Row: {
-                    "actualizado_en": string,"admite_lado": boolean,"busqueda": unknown,"busqueda_texto": string | null,"cie10": string,"creado_en": string,"descripcion": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"] | null,"sinonimos": (string)[]
+                    "actualizado_en": string,"busqueda": unknown,"busqueda_texto": string | null,"codigo": string,"creado_en": string,"descripcion": string,"descripcion_oficial": string | null,"sexo": string | null,"sinonimos": (string)[],"tipo": string | null,"valido": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10": string,"creado_en"?: string,"descripcion": string,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[]
+                    "actualizado_en"?: string,"busqueda"?: never,"busqueda_texto"?: never,"codigo": string,"creado_en"?: string,"descripcion": string,"descripcion_oficial"?: string | null,"sexo"?: string | null,"sinonimos"?: (string)[],"tipo"?: string | null,"valido"?: boolean
                   }
                   Update: {
-                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10"?: string,"creado_en"?: string,"descripcion"?: string,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[]
+                    "actualizado_en"?: string,"busqueda"?: never,"busqueda_texto"?: never,"codigo"?: string,"creado_en"?: string,"descripcion"?: string,"descripcion_oficial"?: string | null,"sexo"?: string | null,"sinonimos"?: (string)[],"tipo"?: string | null,"valido"?: boolean
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"cat_diagnosticos": {
+                  Row: {
+                    "actualizado_en": string,"admite_lado": boolean,"busqueda": unknown,"busqueda_texto": string | null,"cie10": string,"creado_en": string,"descripcion": string,"descripcion_oficial": string | null,"region_anatomica": Database["public"]['Enums']["region_anatomica"] | null,"sinonimos": (string)[],"valido": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10": string,"creado_en"?: string,"descripcion": string,"descripcion_oficial"?: string | null,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[],"valido"?: boolean
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10"?: string,"creado_en"?: string,"descripcion"?: string,"descripcion_oficial"?: string | null,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[],"valido"?: boolean
                   }
                   Relationships: [
                     
@@ -3576,6 +4173,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"cirugia_material_usado": {
+                  Row: {
+                    "actualizado_en": string,"anulado_en": string | null,"cantidad": number,"cirugia_id": string,"clave": string | null,"creado_en": string,"de_solicitud": boolean,"descripcion": string,"id": string,"registrado_por": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"cantidad": number,"cirugia_id": string,"clave"?: string | null,"creado_en"?: string,"de_solicitud"?: boolean,"descripcion": string,"id"?: string,"registrado_por": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"cantidad"?: number,"cirugia_id"?: string,"clave"?: string | null,"creado_en"?: string,"de_solicitud"?: boolean,"descripcion"?: string,"id"?: string,"registrado_por"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cirugia_material_usado_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugia_material_usado_registrado_por_servicio_id_fkey"
+      columns: ["registrado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugia_material_usado_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cirugia_material_usado_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cirugia_preparacion": {
                   Row: {
                     "actualizado_en": string,"antibiotico_en": string | null,"antibiotico_por": string | null,"ayuno_en": string | null,"ayuno_por": string | null,"cirugia_id": string,"creado_en": string,"estancia_id": string,"fecha_cirugia": string,"id": string,"indicaciones_en": string | null,"indicaciones_por": string | null,"servicio_id": string,"suspender_anticoagulante_en": string | null,"suspender_anticoagulante_por": string | null,"unidad_id": string,"version": number
@@ -3644,21 +4279,121 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"cirugias": {
+                },"cirugia_suspensiones": {
                   Row: {
-                    "actualizado_en": string,"cerrada_en": string | null,"cerrada_por": string | null,"consumo_por_enfermeria": boolean,"creado_en": string,"diagnostico_cie10": string | null,"diagnostico_texto": string | null,"entrada_quirofano": string | null,"estado": Database["public"]['Enums']["estado_cirugia"],"estancia_id": string | null,"fue_la_planeada": boolean | null,"id": string,"mayor_marcada_en": string | null,"mayor_marcada_por": string | null,"mayor_medico": boolean | null,"modalidad": Database["public"]['Enums']["modalidad_cirugia"] | null,"notas": string | null,"origen": Database["public"]['Enums']["origen_cirugia"],"paciente_estable": boolean | null,"paciente_id": string,"prioridad_calculada": number,"prioridad_manual": number | null,"prioridad_solicitada": boolean,"procedimiento_planeado_id": string | null,"procedimiento_planeado_texto": string | null,"procedimiento_realizado_id": string | null,"procedimiento_realizado_texto": string | null,"programacion_actual_id": string | null,"requiere_material": boolean,"salida_quirofano": string | null,"sangrado": Database["public"]['Enums']["sangrado_cirugia"] | null,"sangrado_ml": number | null,"servicio_id": string,"solicitada_en": string,"solicitante_id": string | null,"unidad_id": string,"valoracion_preop": Database["public"]['Enums']["valoracion_preop"] | null,"veces_suspendida": number,"version": number
+                    "actualizado_en": string,"anulada_en": string | null,"anulada_motivo": string | null,"causa": string,"cirugia_id": string,"clave_idempotencia": string | null,"creado_en": string,"detalle": string | null,"grupo": string | null,"id": string,"programacion_id": string | null,"que_falta": string | null,"registrada_en": string,"registrada_por": string,"reprogramada_en_id": string | null,"resuelta_en": string | null,"servicio_id": string,"tipo": string,"unidad_id": string,"version": number,"via": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"consumo_por_enfermeria"?: boolean,"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"entrada_quirofano"?: string | null,"estado"?: Database["public"]['Enums']["estado_cirugia"],"estancia_id"?: string | null,"fue_la_planeada"?: boolean | null,"id"?: string,"mayor_marcada_en"?: string | null,"mayor_marcada_por"?: string | null,"mayor_medico"?: boolean | null,"modalidad"?: Database["public"]['Enums']["modalidad_cirugia"] | null,"notas"?: string | null,"origen": Database["public"]['Enums']["origen_cirugia"],"paciente_estable"?: boolean | null,"paciente_id": string,"prioridad_calculada"?: number,"prioridad_manual"?: number | null,"prioridad_solicitada"?: boolean,"procedimiento_planeado_id"?: string | null,"procedimiento_planeado_texto"?: string | null,"procedimiento_realizado_id"?: string | null,"procedimiento_realizado_texto"?: string | null,"programacion_actual_id"?: string | null,"requiere_material"?: boolean,"salida_quirofano"?: string | null,"sangrado"?: Database["public"]['Enums']["sangrado_cirugia"] | null,"sangrado_ml"?: number | null,"servicio_id": string,"solicitada_en"?: string,"solicitante_id"?: string | null,"unidad_id": string,"valoracion_preop"?: Database["public"]['Enums']["valoracion_preop"] | null,"veces_suspendida"?: number,"version"?: number
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"anulada_motivo"?: string | null,"causa": string,"cirugia_id": string,"clave_idempotencia"?: string | null,"creado_en"?: string,"detalle"?: string | null,"grupo"?: string | null,"id"?: string,"programacion_id"?: string | null,"que_falta"?: string | null,"registrada_en"?: string,"registrada_por": string,"reprogramada_en_id"?: string | null,"resuelta_en"?: string | null,"servicio_id": string,"tipo": string,"unidad_id": string,"version"?: number,"via": string
                   }
                   Update: {
-                    "actualizado_en"?: string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"consumo_por_enfermeria"?: boolean,"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"entrada_quirofano"?: string | null,"estado"?: Database["public"]['Enums']["estado_cirugia"],"estancia_id"?: string | null,"fue_la_planeada"?: boolean | null,"id"?: string,"mayor_marcada_en"?: string | null,"mayor_marcada_por"?: string | null,"mayor_medico"?: boolean | null,"modalidad"?: Database["public"]['Enums']["modalidad_cirugia"] | null,"notas"?: string | null,"origen"?: Database["public"]['Enums']["origen_cirugia"],"paciente_estable"?: boolean | null,"paciente_id"?: string,"prioridad_calculada"?: number,"prioridad_manual"?: number | null,"prioridad_solicitada"?: boolean,"procedimiento_planeado_id"?: string | null,"procedimiento_planeado_texto"?: string | null,"procedimiento_realizado_id"?: string | null,"procedimiento_realizado_texto"?: string | null,"programacion_actual_id"?: string | null,"requiere_material"?: boolean,"salida_quirofano"?: string | null,"sangrado"?: Database["public"]['Enums']["sangrado_cirugia"] | null,"sangrado_ml"?: number | null,"servicio_id"?: string,"solicitada_en"?: string,"solicitante_id"?: string | null,"unidad_id"?: string,"valoracion_preop"?: Database["public"]['Enums']["valoracion_preop"] | null,"veces_suspendida"?: number,"version"?: number
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"anulada_motivo"?: string | null,"causa"?: string,"cirugia_id"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"detalle"?: string | null,"grupo"?: string | null,"id"?: string,"programacion_id"?: string | null,"que_falta"?: string | null,"registrada_en"?: string,"registrada_por"?: string,"reprogramada_en_id"?: string | null,"resuelta_en"?: string | null,"servicio_id"?: string,"tipo"?: string,"unidad_id"?: string,"version"?: number,"via"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cirugia_suspensiones_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugia_suspensiones_programacion_id_servicio_id_fkey"
+      columns: ["programacion_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "programaciones_quirofano"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugia_suspensiones_registrada_por_servicio_id_fkey"
+      columns: ["registrada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugia_suspensiones_reprogramada_en_id_servicio_id_fkey"
+      columns: ["reprogramada_en_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "programaciones_quirofano"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugia_suspensiones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cirugia_suspensiones_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cirugia_urgencias": {
+                  Row: {
+                    "actualizado_en": string,"cirugia_id": string,"clave_idempotencia": string,"creado_en": string,"edad": number | null,"entrada_en": string,"folio_texto": string,"guardia": string,"id": string,"motivo": string,"motivo_texto": string | null,"servicio_id": string,"solicitada_en": string,"solicitada_por": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cirugia_id": string,"clave_idempotencia": string,"creado_en"?: string,"edad"?: number | null,"entrada_en": string,"folio_texto": string,"guardia": string,"id"?: string,"motivo": string,"motivo_texto"?: string | null,"servicio_id": string,"solicitada_en"?: string,"solicitada_por": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cirugia_id"?: string,"clave_idempotencia"?: string,"creado_en"?: string,"edad"?: number | null,"entrada_en"?: string,"folio_texto"?: string,"guardia"?: string,"id"?: string,"motivo"?: string,"motivo_texto"?: string | null,"servicio_id"?: string,"solicitada_en"?: string,"solicitada_por"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cirugia_urgencias_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugia_urgencias_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cirugia_urgencias_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cirugia_urgencias_solicitada_por_servicio_id_fkey"
+      columns: ["solicitada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugia_urgencias_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cirugias": {
+                  Row: {
+                    "actualizado_en": string,"cerrada_en": string | null,"cerrada_por": string | null,"cerrada_via": string | null,"cierre_clave": string | null,"cierre_tardio": boolean | null,"cirujano_id": string | null,"complicaciones": boolean | null,"complicaciones_texto": string | null,"consumo_por_enfermeria": boolean,"creado_en": string,"diagnostico_cie10": string | null,"diagnostico_texto": string | null,"entrada_quirofano": string | null,"estado": Database["public"]['Enums']["estado_cirugia"],"estancia_id": string | null,"folio": number | null,"fue_la_planeada": boolean | null,"herida": Database["public"]['Enums']["tipo_herida"] | null,"id": string,"mayor_marcada_en": string | null,"mayor_marcada_por": string | null,"mayor_medico": boolean | null,"modalidad": Database["public"]['Enums']["modalidad_cirugia"] | null,"notas": string | null,"origen": Database["public"]['Enums']["origen_cirugia"],"paciente_estable": boolean | null,"paciente_id": string,"prioridad_calculada": number,"prioridad_manual": number | null,"prioridad_solicitada": boolean,"procedimiento_planeado_cie9": string | null,"procedimiento_planeado_id": string | null,"procedimiento_planeado_texto": string | null,"procedimiento_realizado_cie9": string | null,"procedimiento_realizado_id": string | null,"procedimiento_realizado_texto": string | null,"programacion_actual_id": string | null,"requiere_material": boolean,"salida_quirofano": string | null,"sangrado": Database["public"]['Enums']["sangrado_cirugia"] | null,"sangrado_ml": number | null,"sangre_paquetes": number | null,"sangre_tipo": string | null,"servicio_id": string,"solicitada_en": string,"solicitante_id": string | null,"unidad_id": string,"valoracion_preop": Database["public"]['Enums']["valoracion_preop"] | null,"veces_suspendida": number,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"cerrada_via"?: string | null,"cierre_clave"?: string | null,"cierre_tardio"?: boolean | null,"cirujano_id"?: string | null,"complicaciones"?: boolean | null,"complicaciones_texto"?: string | null,"consumo_por_enfermeria"?: boolean,"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"entrada_quirofano"?: string | null,"estado"?: Database["public"]['Enums']["estado_cirugia"],"estancia_id"?: string | null,"folio"?: number | null,"fue_la_planeada"?: boolean | null,"herida"?: Database["public"]['Enums']["tipo_herida"] | null,"id"?: string,"mayor_marcada_en"?: string | null,"mayor_marcada_por"?: string | null,"mayor_medico"?: boolean | null,"modalidad"?: Database["public"]['Enums']["modalidad_cirugia"] | null,"notas"?: string | null,"origen": Database["public"]['Enums']["origen_cirugia"],"paciente_estable"?: boolean | null,"paciente_id": string,"prioridad_calculada"?: number,"prioridad_manual"?: number | null,"prioridad_solicitada"?: boolean,"procedimiento_planeado_cie9"?: string | null,"procedimiento_planeado_id"?: string | null,"procedimiento_planeado_texto"?: string | null,"procedimiento_realizado_cie9"?: string | null,"procedimiento_realizado_id"?: string | null,"procedimiento_realizado_texto"?: string | null,"programacion_actual_id"?: string | null,"requiere_material"?: boolean,"salida_quirofano"?: string | null,"sangrado"?: Database["public"]['Enums']["sangrado_cirugia"] | null,"sangrado_ml"?: number | null,"sangre_paquetes"?: number | null,"sangre_tipo"?: string | null,"servicio_id": string,"solicitada_en"?: string,"solicitante_id"?: string | null,"unidad_id": string,"valoracion_preop"?: Database["public"]['Enums']["valoracion_preop"] | null,"veces_suspendida"?: number,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"cerrada_via"?: string | null,"cierre_clave"?: string | null,"cierre_tardio"?: boolean | null,"cirujano_id"?: string | null,"complicaciones"?: boolean | null,"complicaciones_texto"?: string | null,"consumo_por_enfermeria"?: boolean,"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"entrada_quirofano"?: string | null,"estado"?: Database["public"]['Enums']["estado_cirugia"],"estancia_id"?: string | null,"folio"?: number | null,"fue_la_planeada"?: boolean | null,"herida"?: Database["public"]['Enums']["tipo_herida"] | null,"id"?: string,"mayor_marcada_en"?: string | null,"mayor_marcada_por"?: string | null,"mayor_medico"?: boolean | null,"modalidad"?: Database["public"]['Enums']["modalidad_cirugia"] | null,"notas"?: string | null,"origen"?: Database["public"]['Enums']["origen_cirugia"],"paciente_estable"?: boolean | null,"paciente_id"?: string,"prioridad_calculada"?: number,"prioridad_manual"?: number | null,"prioridad_solicitada"?: boolean,"procedimiento_planeado_cie9"?: string | null,"procedimiento_planeado_id"?: string | null,"procedimiento_planeado_texto"?: string | null,"procedimiento_realizado_cie9"?: string | null,"procedimiento_realizado_id"?: string | null,"procedimiento_realizado_texto"?: string | null,"programacion_actual_id"?: string | null,"requiere_material"?: boolean,"salida_quirofano"?: string | null,"sangrado"?: Database["public"]['Enums']["sangrado_cirugia"] | null,"sangrado_ml"?: number | null,"sangre_paquetes"?: number | null,"sangre_tipo"?: string | null,"servicio_id"?: string,"solicitada_en"?: string,"solicitante_id"?: string | null,"unidad_id"?: string,"valoracion_preop"?: Database["public"]['Enums']["valoracion_preop"] | null,"veces_suspendida"?: number,"version"?: number
                   }
                   Relationships: [
                     {
       foreignKeyName: "cirugias_cerrada_por_servicio_id_fkey"
       columns: ["cerrada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugias_cirujano_del_servicio"
+      columns: ["cirujano_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "personal"
       referencedColumns: ["id","servicio_id"]
@@ -3681,16 +4416,34 @@ isOneToOne: false
       referencedRelation: "pacientes"
       referencedColumns: ["id","unidad_id"]
     },{
+      foreignKeyName: "cirugias_procedimiento_planeado_cie9_fkey"
+      columns: ["procedimiento_planeado_cie9"]
+isOneToOne: false
+      referencedRelation: "cat_cie9"
+      referencedColumns: ["codigo"]
+    },{
       foreignKeyName: "cirugias_procedimiento_planeado_id_servicio_id_fkey"
       columns: ["procedimiento_planeado_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cat_procedimientos"
       referencedColumns: ["id","servicio_id"]
     },{
+      foreignKeyName: "cirugias_procedimiento_realizado_cie9_fkey"
+      columns: ["procedimiento_realizado_cie9"]
+isOneToOne: false
+      referencedRelation: "cat_cie9"
+      referencedColumns: ["codigo"]
+    },{
       foreignKeyName: "cirugias_procedimiento_realizado_id_servicio_id_fkey"
       columns: ["procedimiento_realizado_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cat_procedimientos"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cirugias_programacion_actual"
+      columns: ["programacion_actual_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "programaciones_quirofano"
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "cirugias_servicio_id_fkey"
@@ -3712,6 +4465,106 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "cirugias_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cirugias_otros_servicios": {
+                  Row: {
+                    "actualizado_en": string,"agregado": string | null,"cancelada_en": string | null,"cancelada_motivo": string | null,"capturada_en": string,"capturada_por": string | null,"cirujano_nombre": string | null,"clave_idempotencia": string | null,"creado_en": string,"diagnostico_cie10": string | null,"diagnostico_texto": string | null,"edad": number | null,"id": string,"material_texto": string | null,"nss": string | null,"paciente_nombre": string,"procedimiento_cie9": string | null,"procedimiento_texto": string | null,"requiere_material": boolean,"sangre_paquetes": number | null,"sangre_tipo": string | null,"servicio_hospital_id": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"agregado"?: string | null,"cancelada_en"?: string | null,"cancelada_motivo"?: string | null,"capturada_en"?: string,"capturada_por"?: string | null,"cirujano_nombre"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"edad"?: number | null,"id"?: string,"material_texto"?: string | null,"nss"?: string | null,"paciente_nombre": string,"procedimiento_cie9"?: string | null,"procedimiento_texto"?: string | null,"requiere_material"?: boolean,"sangre_paquetes"?: number | null,"sangre_tipo"?: string | null,"servicio_hospital_id": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"agregado"?: string | null,"cancelada_en"?: string | null,"cancelada_motivo"?: string | null,"capturada_en"?: string,"capturada_por"?: string | null,"cirujano_nombre"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"diagnostico_cie10"?: string | null,"diagnostico_texto"?: string | null,"edad"?: number | null,"id"?: string,"material_texto"?: string | null,"nss"?: string | null,"paciente_nombre"?: string,"procedimiento_cie9"?: string | null,"procedimiento_texto"?: string | null,"requiere_material"?: boolean,"sangre_paquetes"?: number | null,"sangre_tipo"?: string | null,"servicio_hospital_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cirugias_otros_servicios_capturada_por_fkey"
+      columns: ["capturada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cirugias_otros_servicios_capturada_por_fkey"
+      columns: ["capturada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cirugias_otros_servicios_diagnostico_cie10_fkey"
+      columns: ["diagnostico_cie10"]
+isOneToOne: false
+      referencedRelation: "cat_diagnosticos"
+      referencedColumns: ["cie10"]
+    },{
+      foreignKeyName: "cirugias_otros_servicios_procedimiento_cie9_fkey"
+      columns: ["procedimiento_cie9"]
+isOneToOne: false
+      referencedRelation: "cat_cie9"
+      referencedColumns: ["codigo"]
+    },{
+      foreignKeyName: "cirugias_otros_servicios_servicio_hospital_id_unidad_id_fkey"
+      columns: ["servicio_hospital_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios_hospital"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cirugias_otros_servicios_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cirugias_otros_servicios_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cola_orden": {
+                  Row: {
+                    "actualizado_en": string,"anulado_en": string | null,"cirugia_id": string | null,"cola": string,"creado_en": string,"en": string,"estancia_id": string | null,"id": string,"por": string | null,"posicion": number,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"cirugia_id"?: string | null,"cola": string,"creado_en"?: string,"en"?: string,"estancia_id"?: string | null,"id"?: string,"por"?: string | null,"posicion": number,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"cirugia_id"?: string | null,"cola"?: string,"creado_en"?: string,"en"?: string,"estancia_id"?: string | null,"id"?: string,"por"?: string | null,"posicion"?: number,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cola_orden_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cola_orden_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cola_orden_por_servicio_id_fkey"
+      columns: ["por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "cola_orden_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "cola_orden_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
@@ -4378,6 +5231,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"festivos": {
+                  Row: {
+                    "actualizado_en": string,"anulado_en": string | null,"cambio": string,"creado_en": string,"de_fabrica": boolean,"fecha": string,"id": string,"nombre": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"cambio": string,"creado_en"?: string,"de_fabrica"?: boolean,"fecha": string,"id"?: string,"nombre": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"cambio"?: string,"creado_en"?: string,"de_fabrica"?: boolean,"fecha"?: string,"id"?: string,"nombre"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "festivos_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "festivos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "festivos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"formatos_emitidos": {
                   Row: {
                     "clave_idempotencia": string,"contenido": NonNullable<Json>,"emitido_en": string,"emitido_por": string,"estancia_id": string,"folio": number,"formato": string,"id": string,"pendiente_id": string | null,"reimpresion_de": string | null,"servicio_id": string,"unidad_id": string
@@ -4612,6 +5497,50 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "guardias_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"impresos_quirofano": {
+                  Row: {
+                    "cirugia_id": string | null,"clave_idempotencia": string | null,"contenido": NonNullable<Json>,"emitido_en": string,"emitido_por": string | null,"fecha": string,"id": string,"publicacion_id": string | null,"servicio_id": string,"tipo": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contenido": NonNullable<Json>,"emitido_en"?: string,"emitido_por"?: string | null,"fecha": string,"id"?: string,"publicacion_id"?: string | null,"servicio_id": string,"tipo": string,"unidad_id": string
+                  }
+                  Update: {
+                    "cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"contenido"?: NonNullable<Json>,"emitido_en"?: string,"emitido_por"?: string | null,"fecha"?: string,"id"?: string,"publicacion_id"?: string | null,"servicio_id"?: string,"tipo"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "impresos_quirofano_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "impresos_quirofano_emitido_por_servicio_id_fkey"
+      columns: ["emitido_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "impresos_quirofano_publicacion_id_servicio_id_fkey"
+      columns: ["publicacion_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "publicaciones_dia"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "impresos_quirofano_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "impresos_quirofano_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
@@ -6180,6 +7109,112 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"programacion_cambios": {
+                  Row: {
+                    "antes": Json | null,"deshace_lote": string | null,"despues": Json | null,"en": string,"id": string,"lote": string,"motivo": string | null,"orden": number,"por": string | null,"programacion_id": string,"servicio_id": string,"tipo": string,"tras_cierre_colegiada": boolean,"tras_publicar": boolean,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "antes"?: Json | null,"deshace_lote"?: string | null,"despues"?: Json | null,"en"?: string,"id"?: string,"lote": string,"motivo"?: string | null,"orden"?: never,"por"?: string | null,"programacion_id": string,"servicio_id": string,"tipo": string,"tras_cierre_colegiada"?: boolean,"tras_publicar"?: boolean,"unidad_id": string
+                  }
+                  Update: {
+                    "antes"?: Json | null,"deshace_lote"?: string | null,"despues"?: Json | null,"en"?: string,"id"?: string,"lote"?: string,"motivo"?: string | null,"orden"?: never,"por"?: string | null,"programacion_id"?: string,"servicio_id"?: string,"tipo"?: string,"tras_cierre_colegiada"?: boolean,"tras_publicar"?: boolean,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "programacion_cambios_por_fkey"
+      columns: ["por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "programacion_cambios_por_fkey"
+      columns: ["por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "programacion_cambios_programacion_id_servicio_id_fkey"
+      columns: ["programacion_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "programaciones_quirofano"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "programacion_cambios_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "programacion_cambios_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"programaciones_quirofano": {
+                  Row: {
+                    "actualizado_en": string,"cambio_tras_publicar_en": string | null,"ciclo_id": string | null,"cirugia_id": string | null,"cirugia_otro_id": string | null,"clave_idempotencia": string | null,"creado_en": string,"duracion_min": number | null,"estado": Database["public"]['Enums']["estado_programacion"],"fecha": string,"fin": string,"id": string,"inicio": string,"liberada_en": string | null,"liberada_motivo": Database["public"]['Enums']["fin_programacion"] | null,"programada_en": string,"programada_por": string | null,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cambio_tras_publicar_en"?: string | null,"ciclo_id"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"duracion_min"?: never,"estado": Database["public"]['Enums']["estado_programacion"],"fecha": string,"fin": string,"id"?: string,"inicio": string,"liberada_en"?: string | null,"liberada_motivo"?: Database["public"]['Enums']["fin_programacion"] | null,"programada_en"?: string,"programada_por"?: string | null,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cambio_tras_publicar_en"?: string | null,"ciclo_id"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"duracion_min"?: never,"estado"?: Database["public"]['Enums']["estado_programacion"],"fecha"?: string,"fin"?: string,"id"?: string,"inicio"?: string,"liberada_en"?: string | null,"liberada_motivo"?: Database["public"]['Enums']["fin_programacion"] | null,"programada_en"?: string,"programada_por"?: string | null,"sala_id"?: string,"servicio_hospital_id"?: string,"servicio_id"?: string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "programaciones_quirofano_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "programaciones_quirofano_cirugia_otro_id_servicio_id_fkey"
+      columns: ["cirugia_otro_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias_otros_servicios"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "programaciones_quirofano_programada_por_fkey"
+      columns: ["programada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "programaciones_quirofano_programada_por_fkey"
+      columns: ["programada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "programaciones_quirofano_sala_id_unidad_id_fkey"
+      columns: ["sala_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "salas"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "programaciones_quirofano_servicio_hospital_id_unidad_id_fkey"
+      columns: ["servicio_hospital_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios_hospital"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "programaciones_quirofano_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "programaciones_quirofano_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"programar_detenciones": {
                   Row: {
                     "clave_idempotencia": string | null,"creado_en": string,"creado_por": string | null,"estancia_id": string,"id": string,"motivo": string,"pendiente_creado": boolean,"pendiente_id": string | null,"programar_id": string,"servicio_id": string,"terminada_en": string | null,"terminada_nota": string | null,"terminada_por": string | null,"texto": string | null,"unidad_id": string
@@ -6442,6 +7477,90 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"publicaciones_dia": {
+                  Row: {
+                    "contenido": NonNullable<Json>,"fecha": string,"huella": string,"id": string,"publicada_en": string,"publicada_por": string | null,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contenido": NonNullable<Json>,"fecha": string,"huella": string,"id"?: string,"publicada_en"?: string,"publicada_por"?: string | null,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  Update: {
+                    "contenido"?: NonNullable<Json>,"fecha"?: string,"huella"?: string,"id"?: string,"publicada_en"?: string,"publicada_por"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "publicaciones_dia_publicada_por_servicio_id_fkey"
+      columns: ["publicada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "publicaciones_dia_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "publicaciones_dia_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"quirofano_turnos": {
+                  Row: {
+                    "actualizado_en": string,"creado_en": string,"fin": string,"id": string,"inicio": string,"servicio_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"],"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"creado_en"?: string,"fin": string,"id"?: string,"inicio": string,"servicio_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"],"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"creado_en"?: string,"fin"?: string,"id"?: string,"inicio"?: string,"servicio_id"?: string,"turno"?: Database["public"]['Enums']["turno_quirurgico"],"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quirofano_turnos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "quirofano_turnos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"quirofano_unidad": {
+                  Row: {
+                    "actualizado_en": string,"creado_en": string,"id": string,"preparacion_min": number,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"preparacion_min"?: number,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"creado_en"?: string,"id"?: string,"preparacion_min"?: number,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quirofano_unidad_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "quirofano_unidad_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: true
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"residentes": {
                   Row: {
                     "actualizado_en": string,"creado_en": string,"fin_rotacion": string | null,"grado": string | null,"matricula": string | null,"personal_id": string,"rotante": boolean,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_personal"],"unidad_id": string,"version": number
@@ -6518,6 +7637,164 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "rol_tratante_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sala_excepciones": {
+                  Row: {
+                    "actualizado_en": string,"anulada_en": string | null,"asignacion": Database["public"]['Enums']["asignacion_tramo"],"creada_por": string | null,"creado_en": string,"fecha": string,"id": string,"motivo": string | null,"sala_id": string,"servicio_hospital_id": string | null,"servicio_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"asignacion": Database["public"]['Enums']["asignacion_tramo"],"creada_por"?: string | null,"creado_en"?: string,"fecha": string,"id"?: string,"motivo"?: string | null,"sala_id": string,"servicio_hospital_id"?: string | null,"servicio_id": string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"asignacion"?: Database["public"]['Enums']["asignacion_tramo"],"creada_por"?: string | null,"creado_en"?: string,"fecha"?: string,"id"?: string,"motivo"?: string | null,"sala_id"?: string,"servicio_hospital_id"?: string | null,"servicio_id"?: string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sala_excepciones_creada_por_fkey"
+      columns: ["creada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sala_excepciones_creada_por_fkey"
+      columns: ["creada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sala_excepciones_sala_id_unidad_id_fkey"
+      columns: ["sala_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "salas"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sala_excepciones_servicio_hospital_id_unidad_id_fkey"
+      columns: ["servicio_hospital_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios_hospital"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sala_excepciones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sala_excepciones_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sala_semana_tipo": {
+                  Row: {
+                    "actualizado_en": string,"asignacion": Database["public"]['Enums']["asignacion_tramo"],"creado_en": string,"dia_semana": number,"id": string,"sala_id": string,"servicio_hospital_id": string | null,"servicio_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"],"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"asignacion": Database["public"]['Enums']["asignacion_tramo"],"creado_en"?: string,"dia_semana": number,"id"?: string,"sala_id": string,"servicio_hospital_id"?: string | null,"servicio_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"],"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"asignacion"?: Database["public"]['Enums']["asignacion_tramo"],"creado_en"?: string,"dia_semana"?: number,"id"?: string,"sala_id"?: string,"servicio_hospital_id"?: string | null,"servicio_id"?: string,"turno"?: Database["public"]['Enums']["turno_quirurgico"],"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sala_semana_tipo_sala_id_unidad_id_fkey"
+      columns: ["sala_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "salas"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sala_semana_tipo_servicio_hospital_id_unidad_id_fkey"
+      columns: ["servicio_hospital_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios_hospital"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sala_semana_tipo_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sala_semana_tipo_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sala_servicios_permitidos": {
+                  Row: {
+                    "actualizado_en": string,"anulado_en": string | null,"creado_en": string,"id": string,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"id"?: string,"sala_id": string,"servicio_hospital_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"id"?: string,"sala_id"?: string,"servicio_hospital_id"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sala_servicios_permitidos_sala_id_unidad_id_fkey"
+      columns: ["sala_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "salas"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sala_servicios_permitidos_servicio_hospital_id_unidad_id_fkey"
+      columns: ["servicio_hospital_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios_hospital"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sala_servicios_permitidos_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "sala_servicios_permitidos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"salas": {
+                  Row: {
+                    "actualizado_en": string,"admite": Database["public"]['Enums']["admite_sala"],"creado_en": string,"fija_servicio_hospital_id": string | null,"id": string,"nombre": string,"ofrece_huecos": boolean,"opera_fin_de_semana": boolean,"orden": number,"quitada_en": string | null,"servicio_id": string,"turnos": (Database["public"]['Enums']["turno_quirurgico"])[],"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"admite"?: Database["public"]['Enums']["admite_sala"],"creado_en"?: string,"fija_servicio_hospital_id"?: string | null,"id"?: string,"nombre": string,"ofrece_huecos"?: boolean,"opera_fin_de_semana"?: boolean,"orden"?: number,"quitada_en"?: string | null,"servicio_id": string,"turnos"?: (Database["public"]['Enums']["turno_quirurgico"])[],"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"admite"?: Database["public"]['Enums']["admite_sala"],"creado_en"?: string,"fija_servicio_hospital_id"?: string | null,"id"?: string,"nombre"?: string,"ofrece_huecos"?: boolean,"opera_fin_de_semana"?: boolean,"orden"?: number,"quitada_en"?: string | null,"servicio_id"?: string,"turnos"?: (Database["public"]['Enums']["turno_quirurgico"])[],"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "salas_fija_servicio_hospital_id_unidad_id_fkey"
+      columns: ["fija_servicio_hospital_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios_hospital"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "salas_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "salas_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
@@ -6650,6 +7927,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"servicios_hospital": {
+                  Row: {
+                    "abreviatura": string,"actualizado_en": string,"color": number,"creado_en": string,"de_fabrica": boolean,"id": string,"nombre": string,"opera": boolean,"orden": number,"quitado_en": string | null,"servicio_argus_id": string | null,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "abreviatura": string,"actualizado_en"?: string,"color": number,"creado_en"?: string,"de_fabrica"?: boolean,"id"?: string,"nombre": string,"opera": boolean,"orden"?: number,"quitado_en"?: string | null,"servicio_argus_id"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "abreviatura"?: string,"actualizado_en"?: string,"color"?: number,"creado_en"?: string,"de_fabrica"?: boolean,"id"?: string,"nombre"?: string,"opera"?: boolean,"orden"?: number,"quitado_en"?: string | null,"servicio_argus_id"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "servicios_hospital_servicio_argus_id_unidad_id_fkey"
+      columns: ["servicio_argus_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "servicios_hospital_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "servicios_hospital_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sesiones_dispositivo": {
                   Row: {
                     "ambito": Database["public"]['Enums']["ambito_acceso"],"compartida": boolean,"creado_en": string,"enlace_id": string | null,"equipo": string | null,"etiqueta": string | null,"id": string,"ip": unknown,"migrada_en": string | null,"navegador": string | null,"nombre_fijo": boolean,"origen": string,"personal_declarado_id": string | null,"recordado": boolean,"revocada_en": string | null,"servicio_id": string,"ultimo_uso_en": string,"unidad_id": string
@@ -6694,6 +8003,136 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "sesiones_dispositivo_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"solicitudes_externa": {
+                  Row: {
+                    "actualizado_en": string,"cirugia_id": string,"clave_idempotencia": string,"creado_en": string,"declarado_en": string,"declarado_por": string,"edad": number,"enviada_el": string,"id": string,"labs_fecha": string,"retirada_en": string | null,"retirada_por": string | null,"retiro_motivo": string | null,"servicio_id": string,"unidad_id": string,"version": number,"vpa_fecha": string,"vpo_fecha": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cirugia_id": string,"clave_idempotencia": string,"creado_en"?: string,"declarado_en"?: string,"declarado_por": string,"edad": number,"enviada_el": string,"id"?: string,"labs_fecha": string,"retirada_en"?: string | null,"retirada_por"?: string | null,"retiro_motivo"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number,"vpa_fecha": string,"vpo_fecha": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cirugia_id"?: string,"clave_idempotencia"?: string,"creado_en"?: string,"declarado_en"?: string,"declarado_por"?: string,"edad"?: number,"enviada_el"?: string,"id"?: string,"labs_fecha"?: string,"retirada_en"?: string | null,"retirada_por"?: string | null,"retiro_motivo"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vpa_fecha"?: string,"vpo_fecha"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "solicitudes_externa_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_externa_declarado_por_servicio_id_fkey"
+      columns: ["declarado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_externa_retirada_por"
+      columns: ["retirada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_externa_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_externa_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "solicitudes_externa_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"solicitudes_material": {
+                  Row: {
+                    "actualizado_en": string,"anulada_en": string | null,"cirugia_id": string | null,"cirugia_otro_id": string | null,"confirmada_en": string | null,"confirmada_por": string | null,"confirmada_via": string | null,"creado_en": string,"estado": Database["public"]['Enums']["estado_material"],"estancia_id": string | null,"id": string,"nombre": string,"opcion_confirmada": number | null,"origen": Database["public"]['Enums']["origen_material"],"pendiente_id": string | null,"servicio_id": string,"solicitada_en": string,"solicitada_por": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"confirmada_en"?: string | null,"confirmada_por"?: string | null,"confirmada_via"?: string | null,"creado_en"?: string,"estado"?: Database["public"]['Enums']["estado_material"],"estancia_id"?: string | null,"id"?: string,"nombre": string,"opcion_confirmada"?: number | null,"origen": Database["public"]['Enums']["origen_material"],"pendiente_id"?: string | null,"servicio_id": string,"solicitada_en"?: string,"solicitada_por"?: string | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"confirmada_en"?: string | null,"confirmada_por"?: string | null,"confirmada_via"?: string | null,"creado_en"?: string,"estado"?: Database["public"]['Enums']["estado_material"],"estancia_id"?: string | null,"id"?: string,"nombre"?: string,"opcion_confirmada"?: number | null,"origen"?: Database["public"]['Enums']["origen_material"],"pendiente_id"?: string | null,"servicio_id"?: string,"solicitada_en"?: string,"solicitada_por"?: string | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "solicitudes_material_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_material_cirugia_otro"
+      columns: ["cirugia_otro_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias_otros_servicios"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_material_confirmada_por_fkey"
+      columns: ["confirmada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_material_confirmada_por_fkey"
+      columns: ["confirmada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_material_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_material_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_material_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_material_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "solicitudes_material_solicitada_por_fkey"
+      columns: ["solicitada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_material_solicitada_por_fkey"
+      columns: ["solicitada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_material_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
@@ -7303,7 +8742,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "actividad_semanal": "quirofano"|"consulta","ambito_acceso": "personal"|"quirofano"|"kiosko"|"pantalla"|"colegiada"|"proveedor","canal_mensaje": "telegram"|"correo","canal_turno": "qr"|"tablet"|"jefe","cierre_salida_unidad": "regreso"|"egreso"|"otro_servicio"|"deshecho","complejidad_procedimiento": "menor"|"mayor"|"alta","contexto_laboratorio": "prequirurgico"|"posquirurgico"|"control","decision_pendiente": "hecho"|"no_aplica"|"consulta_externa"|"anulado","destinatario_mensaje": "personal"|"paciente"|"proveedor","estado_cirugia": "en_cola"|"programada"|"realizada"|"suspendida"|"cancelada","estado_estancia": "recien_ingresado"|"listo_para_programar"|"programado"|"en_evolucion"|"prealta"|"listo_para_alta"|"alta_demorada","estado_mensaje": "pendiente"|"enviando"|"enviado"|"fallido"|"cancelado","estado_pendiente": "abierto"|"resuelto"|"cancelado","frecuencia_serie": "cada_turno"|"cada_12h"|"diario"|"cada_2_dias"|"cada_3_dias"|"semanal","invalidacion_estancia": "anulado"|"error","lado_diagnostico": "derecho"|"izquierdo"|"bilateral"|"no_aplica","medio_egreso": "propios_medios"|"ambulancia","modalidad_cirugia": "ambulatoria"|"hospitalizacion","modalidad_estudio": "rx"|"tac"|"rm"|"otro","motivo_salida_unidad": "estudio"|"interconsulta"|"procedimiento"|"otro","motivo_turno": "fecha_cirugia"|"duda"|"conflicto"|"otro","origen_cirugia": "piso"|"externa"|"urgencia","origen_pendiente": "regla"|"manual"|"cadena","region_anatomica": "hombro"|"humero"|"codo"|"antebrazo"|"muneca"|"mano"|"columna"|"pelvis"|"cadera"|"femur"|"rodilla"|"tibia"|"tobillo"|"pie"|"otro","resultado_valoracion": "apto"|"no_apto"|"apto_con_recomendaciones","salida_operado": "alta"|"prealta"|"en_evolucion","sangrado_cirugia": "minimo"|"moderado"|"importante","severidad_notificacion": "info"|"atencion"|"urgente","sexo_paciente": "M"|"F","tarea_preparacion": "ayuno"|"indicaciones"|"suspender_anticoagulante"|"antibiotico","tipo_archivo": "cartilla"|"hoja_consumo"|"documento_conflicto"|"pdf_snapshot"|"pdf_reporte"|"respaldo"|"importacion"|"otro"|"estudio"|"documento","tipo_ausentismo": "vacaciones"|"incapacidad"|"permiso"|"comision"|"otro","tipo_egreso": "alta"|"defuncion"|"traslado"|"alta_voluntaria"|"registro_invalido"|"cambio_servicio","tipo_hospital": "hgs"|"hgz"|"hgr"|"umae_traumatologia"|"umae_especialidades"|"umae_pediatria"|"umae_cardiologia"|"umae_otra","tipo_incapacidad": "riesgo_trabajo"|"enfermedad_general","tipo_pendiente": "labs_prequirurgicos"|"ecg"|"rx_torax"|"vpo"|"vpa"|"tomar_tsh"|"labs_tomados"|"hb_posquirurgica"|"rx_control"|"actualizar_labs"|"donadores"|"transfundir"|"curacion"|"envio_tercer_nivel"|"a_cargo_otro_servicio"|"otro"|"preguntar_cronicas"|"preguntar_alergias"|"preguntar_anticoagulante"|"lab_especial"|"solicitar_ambulancia"|"codigo_cie10"|"complemento_diagnostico"|"rx_lesion"|"preguntar_cirugia"|"anotar_cama"|"programar_cirugia"|"interconsulta"|"otra_unidad"|"hoja_quirurgica"|"consentimiento"|"material_osteosintesis"|"estudio_gabinete"|"en_condiciones","tipo_personal": "jefe"|"medico_base"|"residente"|"colegiada_medico"|"colegiada_asistente"|"moderador"|"proveedor","tipo_valoracion": "vpo"|"vpa","tipo_vinculo_telegram": "personal"|"paciente","turno_laboral": "matutino"|"vespertino"|"nocturno"|"jornada_acumulada","valor_actualizacion": "sigue_igual"|"mejoro"|"empeoro"|"puede_irse"|"regresa_ortopedia","valoracion_preop": "si"|"no"|"no_requiere","via_ingreso": "posquirurgico"|"urgencias"|"otro_servicio"|"consulta_externa"
+            "actividad_semanal": "quirofano"|"consulta","admite_sala": "todos"|"lista","ambito_acceso": "personal"|"quirofano"|"kiosko"|"pantalla"|"colegiada"|"proveedor","asignacion_tramo": "servicio"|"colegiada"|"sin_turno"|"cerrada","canal_mensaje": "telegram"|"correo","canal_turno": "qr"|"tablet"|"jefe","cierre_salida_unidad": "regreso"|"egreso"|"otro_servicio"|"deshecho","complejidad_procedimiento": "menor"|"mayor"|"alta","contexto_laboratorio": "prequirurgico"|"posquirurgico"|"control","decision_pendiente": "hecho"|"no_aplica"|"consulta_externa"|"anulado","destinatario_mensaje": "personal"|"paciente"|"proveedor","estado_cirugia": "en_cola"|"programada"|"realizada"|"suspendida"|"cancelada","estado_estancia": "recien_ingresado"|"listo_para_programar"|"programado"|"en_evolucion"|"prealta"|"listo_para_alta"|"alta_demorada","estado_material": "solicitado"|"confirmado"|"sin_existencia","estado_mensaje": "pendiente"|"enviando"|"enviado"|"fallido"|"cancelado","estado_pendiente": "abierto"|"resuelto"|"cancelado","estado_programacion": "propuesta"|"programada","fase_ciclo": "por_abrir"|"carga"|"en_sesion"|"congelada"|"cerrada"|"pausada","fin_programacion": "desprogramada"|"suspendida"|"cancelada"|"anulada","frecuencia_serie": "cada_turno"|"cada_12h"|"diario"|"cada_2_dias"|"cada_3_dias"|"semanal","invalidacion_estancia": "anulado"|"error","lado_diagnostico": "derecho"|"izquierdo"|"bilateral"|"no_aplica","medio_egreso": "propios_medios"|"ambulancia","modalidad_cirugia": "ambulatoria"|"hospitalizacion","modalidad_estudio": "rx"|"tac"|"rm"|"otro","motivo_salida_unidad": "estudio"|"interconsulta"|"procedimiento"|"otro","motivo_turno": "fecha_cirugia"|"duda"|"conflicto"|"otro","origen_cirugia": "piso"|"externa"|"urgencia","origen_material": "piso"|"externa"|"colegiada"|"urgencia","origen_pendiente": "regla"|"manual"|"cadena","region_anatomica": "hombro"|"humero"|"codo"|"antebrazo"|"muneca"|"mano"|"columna"|"pelvis"|"cadera"|"femur"|"rodilla"|"tibia"|"tobillo"|"pie"|"otro","resultado_valoracion": "apto"|"no_apto"|"apto_con_recomendaciones","salida_operado": "alta"|"prealta"|"en_evolucion","sangrado_cirugia": "minimo"|"moderado"|"importante","severidad_notificacion": "info"|"atencion"|"urgente","sexo_paciente": "M"|"F","tarea_preparacion": "ayuno"|"indicaciones"|"suspender_anticoagulante"|"antibiotico","tipo_archivo": "cartilla"|"hoja_consumo"|"documento_conflicto"|"pdf_snapshot"|"pdf_reporte"|"respaldo"|"importacion"|"otro"|"estudio"|"documento","tipo_ausentismo": "vacaciones"|"incapacidad"|"permiso"|"comision"|"otro","tipo_egreso": "alta"|"defuncion"|"traslado"|"alta_voluntaria"|"registro_invalido"|"cambio_servicio","tipo_herida": "limpia"|"limpia_contaminada"|"contaminada"|"sucia_infectada","tipo_hospital": "hgs"|"hgz"|"hgr"|"umae_traumatologia"|"umae_especialidades"|"umae_pediatria"|"umae_cardiologia"|"umae_otra","tipo_incapacidad": "riesgo_trabajo"|"enfermedad_general","tipo_pendiente": "labs_prequirurgicos"|"ecg"|"rx_torax"|"vpo"|"vpa"|"tomar_tsh"|"labs_tomados"|"hb_posquirurgica"|"rx_control"|"actualizar_labs"|"donadores"|"transfundir"|"curacion"|"envio_tercer_nivel"|"a_cargo_otro_servicio"|"otro"|"preguntar_cronicas"|"preguntar_alergias"|"preguntar_anticoagulante"|"lab_especial"|"solicitar_ambulancia"|"codigo_cie10"|"complemento_diagnostico"|"rx_lesion"|"preguntar_cirugia"|"anotar_cama"|"programar_cirugia"|"interconsulta"|"otra_unidad"|"hoja_quirurgica"|"consentimiento"|"material_osteosintesis"|"estudio_gabinete"|"en_condiciones","tipo_personal": "jefe"|"medico_base"|"residente"|"colegiada_medico"|"colegiada_asistente"|"moderador"|"proveedor","tipo_valoracion": "vpo"|"vpa","tipo_vinculo_telegram": "personal"|"paciente","turno_laboral": "matutino"|"vespertino"|"nocturno"|"jornada_acumulada","turno_quirurgico": "matutino"|"vespertino"|"nocturno","valor_actualizacion": "sigue_igual"|"mejoro"|"empeoro"|"puede_irse"|"regresa_ortopedia","valoracion_preop": "si"|"no"|"no_requiere","via_ingreso": "posquirurgico"|"urgencias"|"otro_servicio"|"consulta_externa"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -7423,7 +8862,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "actividad_semanal": ["quirofano", "consulta"],"ambito_acceso": ["personal", "quirofano", "kiosko", "pantalla", "colegiada", "proveedor"],"canal_mensaje": ["telegram", "correo"],"canal_turno": ["qr", "tablet", "jefe"],"cierre_salida_unidad": ["regreso", "egreso", "otro_servicio", "deshecho"],"complejidad_procedimiento": ["menor", "mayor", "alta"],"contexto_laboratorio": ["prequirurgico", "posquirurgico", "control"],"decision_pendiente": ["hecho", "no_aplica", "consulta_externa", "anulado"],"destinatario_mensaje": ["personal", "paciente", "proveedor"],"estado_cirugia": ["en_cola", "programada", "realizada", "suspendida", "cancelada"],"estado_estancia": ["recien_ingresado", "listo_para_programar", "programado", "en_evolucion", "prealta", "listo_para_alta", "alta_demorada"],"estado_mensaje": ["pendiente", "enviando", "enviado", "fallido", "cancelado"],"estado_pendiente": ["abierto", "resuelto", "cancelado"],"frecuencia_serie": ["cada_turno", "cada_12h", "diario", "cada_2_dias", "cada_3_dias", "semanal"],"invalidacion_estancia": ["anulado", "error"],"lado_diagnostico": ["derecho", "izquierdo", "bilateral", "no_aplica"],"medio_egreso": ["propios_medios", "ambulancia"],"modalidad_cirugia": ["ambulatoria", "hospitalizacion"],"modalidad_estudio": ["rx", "tac", "rm", "otro"],"motivo_salida_unidad": ["estudio", "interconsulta", "procedimiento", "otro"],"motivo_turno": ["fecha_cirugia", "duda", "conflicto", "otro"],"origen_cirugia": ["piso", "externa", "urgencia"],"origen_pendiente": ["regla", "manual", "cadena"],"region_anatomica": ["hombro", "humero", "codo", "antebrazo", "muneca", "mano", "columna", "pelvis", "cadera", "femur", "rodilla", "tibia", "tobillo", "pie", "otro"],"resultado_valoracion": ["apto", "no_apto", "apto_con_recomendaciones"],"salida_operado": ["alta", "prealta", "en_evolucion"],"sangrado_cirugia": ["minimo", "moderado", "importante"],"severidad_notificacion": ["info", "atencion", "urgente"],"sexo_paciente": ["M", "F"],"tarea_preparacion": ["ayuno", "indicaciones", "suspender_anticoagulante", "antibiotico"],"tipo_archivo": ["cartilla", "hoja_consumo", "documento_conflicto", "pdf_snapshot", "pdf_reporte", "respaldo", "importacion", "otro", "estudio", "documento"],"tipo_ausentismo": ["vacaciones", "incapacidad", "permiso", "comision", "otro"],"tipo_egreso": ["alta", "defuncion", "traslado", "alta_voluntaria", "registro_invalido", "cambio_servicio"],"tipo_hospital": ["hgs", "hgz", "hgr", "umae_traumatologia", "umae_especialidades", "umae_pediatria", "umae_cardiologia", "umae_otra"],"tipo_incapacidad": ["riesgo_trabajo", "enfermedad_general"],"tipo_pendiente": ["labs_prequirurgicos", "ecg", "rx_torax", "vpo", "vpa", "tomar_tsh", "labs_tomados", "hb_posquirurgica", "rx_control", "actualizar_labs", "donadores", "transfundir", "curacion", "envio_tercer_nivel", "a_cargo_otro_servicio", "otro", "preguntar_cronicas", "preguntar_alergias", "preguntar_anticoagulante", "lab_especial", "solicitar_ambulancia", "codigo_cie10", "complemento_diagnostico", "rx_lesion", "preguntar_cirugia", "anotar_cama", "programar_cirugia", "interconsulta", "otra_unidad", "hoja_quirurgica", "consentimiento", "material_osteosintesis", "estudio_gabinete", "en_condiciones"],"tipo_personal": ["jefe", "medico_base", "residente", "colegiada_medico", "colegiada_asistente", "moderador", "proveedor"],"tipo_valoracion": ["vpo", "vpa"],"tipo_vinculo_telegram": ["personal", "paciente"],"turno_laboral": ["matutino", "vespertino", "nocturno", "jornada_acumulada"],"valor_actualizacion": ["sigue_igual", "mejoro", "empeoro", "puede_irse", "regresa_ortopedia"],"valoracion_preop": ["si", "no", "no_requiere"],"via_ingreso": ["posquirurgico", "urgencias", "otro_servicio", "consulta_externa"]
+            "actividad_semanal": ["quirofano", "consulta"],"admite_sala": ["todos", "lista"],"ambito_acceso": ["personal", "quirofano", "kiosko", "pantalla", "colegiada", "proveedor"],"asignacion_tramo": ["servicio", "colegiada", "sin_turno", "cerrada"],"canal_mensaje": ["telegram", "correo"],"canal_turno": ["qr", "tablet", "jefe"],"cierre_salida_unidad": ["regreso", "egreso", "otro_servicio", "deshecho"],"complejidad_procedimiento": ["menor", "mayor", "alta"],"contexto_laboratorio": ["prequirurgico", "posquirurgico", "control"],"decision_pendiente": ["hecho", "no_aplica", "consulta_externa", "anulado"],"destinatario_mensaje": ["personal", "paciente", "proveedor"],"estado_cirugia": ["en_cola", "programada", "realizada", "suspendida", "cancelada"],"estado_estancia": ["recien_ingresado", "listo_para_programar", "programado", "en_evolucion", "prealta", "listo_para_alta", "alta_demorada"],"estado_material": ["solicitado", "confirmado", "sin_existencia"],"estado_mensaje": ["pendiente", "enviando", "enviado", "fallido", "cancelado"],"estado_pendiente": ["abierto", "resuelto", "cancelado"],"estado_programacion": ["propuesta", "programada"],"fase_ciclo": ["por_abrir", "carga", "en_sesion", "congelada", "cerrada", "pausada"],"fin_programacion": ["desprogramada", "suspendida", "cancelada", "anulada"],"frecuencia_serie": ["cada_turno", "cada_12h", "diario", "cada_2_dias", "cada_3_dias", "semanal"],"invalidacion_estancia": ["anulado", "error"],"lado_diagnostico": ["derecho", "izquierdo", "bilateral", "no_aplica"],"medio_egreso": ["propios_medios", "ambulancia"],"modalidad_cirugia": ["ambulatoria", "hospitalizacion"],"modalidad_estudio": ["rx", "tac", "rm", "otro"],"motivo_salida_unidad": ["estudio", "interconsulta", "procedimiento", "otro"],"motivo_turno": ["fecha_cirugia", "duda", "conflicto", "otro"],"origen_cirugia": ["piso", "externa", "urgencia"],"origen_material": ["piso", "externa", "colegiada", "urgencia"],"origen_pendiente": ["regla", "manual", "cadena"],"region_anatomica": ["hombro", "humero", "codo", "antebrazo", "muneca", "mano", "columna", "pelvis", "cadera", "femur", "rodilla", "tibia", "tobillo", "pie", "otro"],"resultado_valoracion": ["apto", "no_apto", "apto_con_recomendaciones"],"salida_operado": ["alta", "prealta", "en_evolucion"],"sangrado_cirugia": ["minimo", "moderado", "importante"],"severidad_notificacion": ["info", "atencion", "urgente"],"sexo_paciente": ["M", "F"],"tarea_preparacion": ["ayuno", "indicaciones", "suspender_anticoagulante", "antibiotico"],"tipo_archivo": ["cartilla", "hoja_consumo", "documento_conflicto", "pdf_snapshot", "pdf_reporte", "respaldo", "importacion", "otro", "estudio", "documento"],"tipo_ausentismo": ["vacaciones", "incapacidad", "permiso", "comision", "otro"],"tipo_egreso": ["alta", "defuncion", "traslado", "alta_voluntaria", "registro_invalido", "cambio_servicio"],"tipo_herida": ["limpia", "limpia_contaminada", "contaminada", "sucia_infectada"],"tipo_hospital": ["hgs", "hgz", "hgr", "umae_traumatologia", "umae_especialidades", "umae_pediatria", "umae_cardiologia", "umae_otra"],"tipo_incapacidad": ["riesgo_trabajo", "enfermedad_general"],"tipo_pendiente": ["labs_prequirurgicos", "ecg", "rx_torax", "vpo", "vpa", "tomar_tsh", "labs_tomados", "hb_posquirurgica", "rx_control", "actualizar_labs", "donadores", "transfundir", "curacion", "envio_tercer_nivel", "a_cargo_otro_servicio", "otro", "preguntar_cronicas", "preguntar_alergias", "preguntar_anticoagulante", "lab_especial", "solicitar_ambulancia", "codigo_cie10", "complemento_diagnostico", "rx_lesion", "preguntar_cirugia", "anotar_cama", "programar_cirugia", "interconsulta", "otra_unidad", "hoja_quirurgica", "consentimiento", "material_osteosintesis", "estudio_gabinete", "en_condiciones"],"tipo_personal": ["jefe", "medico_base", "residente", "colegiada_medico", "colegiada_asistente", "moderador", "proveedor"],"tipo_valoracion": ["vpo", "vpa"],"tipo_vinculo_telegram": ["personal", "paciente"],"turno_laboral": ["matutino", "vespertino", "nocturno", "jornada_acumulada"],"turno_quirurgico": ["matutino", "vespertino", "nocturno"],"valor_actualizacion": ["sigue_igual", "mejoro", "empeoro", "puede_irse", "regresa_ortopedia"],"valoracion_preop": ["si", "no", "no_requiere"],"via_ingreso": ["posquirurgico", "urgencias", "otro_servicio", "consulta_externa"]
           }
         }
 } as const

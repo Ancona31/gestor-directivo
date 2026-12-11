@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import { RUTA_MI_ACCESO, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
-import { RUTA_MODO_PENDIENTES } from "@/lib/navegacion/bloques";
+import { quirofanoEnMas, RUTA_MODO_PENDIENTES } from "@/lib/navegacion/bloques";
 import { leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { CerrarSesion } from "./CerrarSesion";
@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: "Más" };
 
 /**
  * "Más" del bloque Piso (cuarta pestaña del teléfono): Modo pendientes (residentes), Entrega de
- * guardia, Mi acceso (dispositivo propio) y cerrar sesión. En escritorio todo esto ya está en la barra lateral.
+ * guardia, Quirófano (quien no tiene selector de bloques), Mi acceso (dispositivo propio) y cerrar
+ * sesión. En escritorio lo de Piso ya está en la barra lateral.
  */
 export default function PaginaMas() {
   return (
@@ -30,6 +31,7 @@ export default function PaginaMas() {
 
 async function Contenido() {
   const quien = await leerQuien();
+  const quirofano = quirofanoEnMas(quien);
   return (
     <MarcoPiso activo="/mas" quien={quien}>
       <Pantalla titulo="Más">
@@ -47,6 +49,16 @@ async function Contenido() {
             ) : null}
             {/* Solo de las 05:00 a la hora de corte (ronda del 2 dic, punto 3). */}
             <FilaEntrega />
+            {/* Quirófano: médicos y residentes no tienen selector de bloques (decisión 11 dic). */}
+            {quirofano ? (
+              <FilaLista
+                href={quirofano.href}
+                transicion="pestana"
+                icono={quirofano.icono}
+                colorIcono={quirofano.color}
+                titulo={quirofano.etiqueta}
+              />
+            ) : null}
             {quien.miAcceso ? (
               <FilaLista
                 href={RUTA_MI_ACCESO}

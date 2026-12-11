@@ -26,6 +26,7 @@ import {
   destinoActivo,
   destinosDe,
   nombreVista,
+  seccionesDelPersonal,
   vistaDeRuta,
 } from "@/lib/navegacion/bloques";
 import { NOMBRE_PRODUCTO } from "@/lib/marca";
@@ -159,7 +160,8 @@ function BloquesPronto() {
 
 /**
  * Barra lateral de vidrio de la navegación por bloques (escritorio y tableta). Arriba el servicio;
- * en medio solo los destinos de la vista activa (el bloque, Inicio o Configuración); al fondo el
+ * en medio los destinos de la vista activa (el bloque, Inicio o Configuración; quien no es jefe ve
+ * una sección por bloque con lo que su rol tiene autorizado); al fondo el
  * engrane de Configuración (solo el jefe, en cualquier bloque) y la persona.
  * Atajos: ⌘/Ctrl 1…4 van a Hoy, Censo, Ingresar y Entrega desde cualquier pantalla; ⌘, abre
  * Configuración (jefe). La Entrega (destino y ⌘4) solo existe de las 05:00 a la hora de corte.
@@ -187,7 +189,9 @@ export function BarraLateralBloques({
   // Fuera de la ventana de la entrega (05:00 a la hora de corte) su destino no se ve (punto 3).
   const entregaAbierta = useEntregaAbierta();
   const delPiso = (ds: DestinoNavegacion[]) =>
-    destinosDe(ds, persona?.tipo).filter((d) => entregaAbierta || d.href !== RUTA_ENTREGA_GUARDIA);
+    destinosDe(ds, persona?.tipo, esJefe).filter(
+      (d) => entregaAbierta || d.href !== RUTA_ENTREGA_GUARDIA,
+    );
 
   // Recuerda la pantalla de trabajo para "Volver a …" desde Configuración.
   useEffect(() => {
@@ -271,21 +275,35 @@ export function BarraLateralBloques({
           actual={marcado.split(/[?#]/)[0] === RUTA_INICIO_JEFE ? RUTA_INICIO_JEFE : null}
           mando={mando}
         />
-        {/* Con un solo bloque, Inicio lleva directo a sus destinos (un clic a Hoy, Censo e
-            Ingresar). Con varios, se elige el bloque arriba. */}
-        {BLOQUES.length === 1 ? (
+        {/* Inicio lleva directo a los destinos de cada bloque (un clic a Hoy, Censo e Ingresar;
+            y a Quirófano desde 0850). */}
+        {BLOQUES.map((b) => (
           <Seccion
-            titulo={BLOQUES[0].etiqueta}
-            destinos={delPiso(BLOQUES[0].destinos)}
-            actual={pendiente ? destinoActivo(BLOQUES[0].destinos, pendiente) : null}
+            key={b.clave}
+            titulo={b.etiqueta}
+            destinos={delPiso(b.destinos)}
+            actual={pendiente ? destinoActivo(b.destinos, pendiente) : null}
             mando={mando}
           />
-        ) : (
-          <p className="texto-sobre-vidrio px-2 py-1.5 text-[0.78125rem]/[1.0625rem] text-texto-secundario">
-            Elige un bloque arriba para ver sus destinos aquí.
-          </p>
-        )}
+        ))}
         <BloquesPronto />
+      </>
+    );
+  } else if (!esJefe && persona) {
+    // Médicos de base, residentes y la computadora del piso: una sección por bloque, cada una con
+    // lo que su rol tiene autorizado (decisión del jefe, 11 dic). Así entran a Quirófano y vuelven
+    // a Piso desde la barra; el jefe cambia de bloque con su selector de arriba.
+    medio = (
+      <>
+        {seccionesDelPersonal(persona.tipo).map(({ bloque, destinos }) => (
+          <Seccion
+            key={bloque.clave}
+            titulo={bloque.etiqueta}
+            destinos={delPiso(destinos)}
+            actual={destinoActivo(destinos, marcado)}
+            mando={mando}
+          />
+        ))}
       </>
     );
   } else {

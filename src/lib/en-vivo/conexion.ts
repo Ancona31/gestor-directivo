@@ -1,6 +1,8 @@
 /**
- * Una sola conexión en vivo por pestaña (u4). Quien la usa se suscribe; al irse el último, se
- * cierra (con un respiro, para que un remontaje no la tire y la vuelva a abrir).
+ * Una sola conexión en vivo por pestaña y por tema (u4; Quirófano, 0851). Quien la usa se suscribe;
+ * al irse el último, se cierra (con un respiro, para que un remontaje no la tire y la vuelva a
+ * abrir). Hay dos temas: `en-vivo:<servicio>` (Piso, `suscribirEnVivo`) y `quirofano:<unidad>`
+ * (Quirófano, `suscribirQuirofano`); cada uno con su propia conexión, que no se estorban.
  *
  * El transporte se puede sustituir (pruebas, o `NEXT_PUBLIC_EN_VIVO=sondeo` para quedarse solo con
  * el sondeo de respaldo). El de siempre es Supabase Realtime con un canal PRIVADO de broadcast:
@@ -10,21 +12,33 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import { entornoPublicoSupabase } from "@/lib/datos/entorno";
 import { fetchSinCabecerasDeServidor } from "@/lib/datos/navegador";
-import { leerAviso, type AvisoEnVivo, type CanalEnVivo } from "./tipos";
+import {
+  leerAviso,
+  leerAvisoQuirofano,
+  type AvisoEnVivo,
+  type AvisoQuirofano,
+  type CanalEnVivo,
+} from "./tipos";
 
-export interface OyenteEnVivo {
-  alAviso: (a: AvisoEnVivo) => void;
+/** Quien oye un tema: sus avisos (ya leídos sin fiarse de su forma) y si hay canal. */
+export interface Oyente<A> {
+  alAviso: (a: A) => void;
   /** true: conectado y suscrito; false: sin canal (vale el sondeo). */
   alEstado: (vivo: boolean) => void;
 }
 
-export interface TransporteEnVivo {
+export interface Transporte<A> {
   /** Abre el canal y devuelve cómo cerrarlo. Reintenta solo. */
-  abrir: (o: OyenteEnVivo) => () => void;
+  abrir: (o: Oyente<A>) => () => void;
 }
 
-/** Sin canal: la pantalla vive del sondeo. */
-export const transporteSoloSondeo: TransporteEnVivo = {
+export type OyenteEnVivo = Oyente<AvisoEnVivo>;
+export type TransporteEnVivo = Transporte<AvisoEnVivo>;
+export type OyenteQuirofano = Oyente<AvisoQuirofano>;
+export type TransporteQuirofano = Transporte<AvisoQuirofano>;
+
+/** Sin canal: la pantalla vive del sondeo (sirve para cualquier tema). */
+export const transporteSoloSondeo: Transporte<never> = {
   abrir: (o) => {
     o.alEstado(false);
     return () => undefined;
@@ -37,13 +51,21 @@ const ESPERA_MIN = 1_000;
 const ESPERA_MAX = 30_000;
 
 /**
- * Supabase Realtime, canal privado `en-vivo:<servicio>`. Con `accessToken` el cliente no arranca
- * su propio manejo de sesión (no compite con el proxy que renueva las cookies): solo pregunta el
- * token, y realtime-js lo vuelve a pedir en cada latido, así que el canal sigue autorizado.
+ * Supabase Realtime, canal privado (`en-vivo:<servicio>` o `quirofano:<unidad>`, el que diga
+ * `pedirCanal`). Con `accessToken` el cliente no arranca su propio manejo de sesión (no compite con
+ * el proxy que renueva las cookies): solo pregunta el token, y realtime-js lo vuelve a pedir en
+ * cada latido, así que el canal sigue autorizado. `leer` convierte la carga del aviso (por omisión,
+ * la de Piso).
  */
+export function transporteSupabase(pedirCanal: () => Promise<CanalEnVivo | null>): TransporteEnVivo;
+export function transporteSupabase<A>(
+  pedirCanal: () => Promise<CanalEnVivo | null>,
+  leer: (carga: unknown) => A,
+): Transporte<A>;
 export function transporteSupabase(
   pedirCanal: () => Promise<CanalEnVivo | null>,
-): TransporteEnVivo {
+  leer: (carga: unknown) => unknown = leerAviso,
+): Transporte<unknown> {
   return {
     abrir(o) {
       let cerrado = false;
@@ -102,7 +124,7 @@ export function transporteSupabase(
         canal = este;
         este
           .on("broadcast", { event: "cambio" }, (m: { payload?: unknown }) => {
-            if (canal === este) o.alAviso(leerAviso(m.payload));
+            if (canal === este) o.alAviso(leer(m.payload));
           })
           .subscribe((s) => {
             if (cerrado || canal !== este) return;
@@ -140,45 +162,84 @@ export function transporteSupabase(
   };
 }
 
-// ── Una por pestaña ─────────────────────────────────────────────────────────────
-let fabrica: (() => TransporteEnVivo) | null = null;
-
-/** Para pruebas: otro transporte (null regresa al de siempre). */
-export function fijarTransporteEnVivo(f: (() => TransporteEnVivo) | null): void {
-  fabrica = f;
+// ── Una por pestaña y por tema ──────────────────────────────────────────────────
+interface Compartida<A> {
+  suscribir: (o: Oyente<A>, transporte: () => Transporte<A>) => () => void;
+  fijar: (f: (() => Transporte<A>) | null) => void;
 }
 
-const oyentes = new Set<OyenteEnVivo>();
-let cerrar: (() => void) | null = null;
-let cierrePendiente: ReturnType<typeof setTimeout> | null = null;
-let vivoAhora = false;
+function compartida<A>(): Compartida<A> {
+  let fabrica: (() => Transporte<A>) | null = null;
+  const oyentes = new Set<Oyente<A>>();
+  let cerrar: (() => void) | null = null;
+  let cierrePendiente: ReturnType<typeof setTimeout> | null = null;
+  let vivoAhora = false;
 
-export function suscribirEnVivo(o: OyenteEnVivo, transporte: () => TransporteEnVivo): () => void {
-  oyentes.add(o);
-  if (cierrePendiente) {
-    clearTimeout(cierrePendiente);
-    cierrePendiente = null;
-  }
-  if (cerrar) o.alEstado(vivoAhora);
-  else {
-    vivoAhora = false;
-    cerrar = (fabrica ?? transporte)().abrir({
-      alAviso: (a) => oyentes.forEach((x) => x.alAviso(a)),
-      alEstado: (v) => {
-        vivoAhora = v;
-        oyentes.forEach((x) => x.alEstado(v));
-      },
-    });
-  }
-  return () => {
-    oyentes.delete(o);
-    if (oyentes.size || cierrePendiente) return;
-    cierrePendiente = setTimeout(() => {
-      cierrePendiente = null;
-      if (oyentes.size) return;
-      cerrar?.();
-      cerrar = null;
-      vivoAhora = false;
-    }, 1_000);
+  return {
+    fijar: (f) => {
+      fabrica = f;
+    },
+    suscribir: (o, transporte) => {
+      oyentes.add(o);
+      if (cierrePendiente) {
+        clearTimeout(cierrePendiente);
+        cierrePendiente = null;
+      }
+      if (cerrar) o.alEstado(vivoAhora);
+      else {
+        vivoAhora = false;
+        cerrar = (fabrica ?? transporte)().abrir({
+          alAviso: (a) => oyentes.forEach((x) => x.alAviso(a)),
+          alEstado: (v) => {
+            vivoAhora = v;
+            oyentes.forEach((x) => x.alEstado(v));
+          },
+        });
+      }
+      return () => {
+        oyentes.delete(o);
+        if (oyentes.size || cierrePendiente) return;
+        cierrePendiente = setTimeout(() => {
+          cierrePendiente = null;
+          if (oyentes.size) return;
+          cerrar?.();
+          cerrar = null;
+          vivoAhora = false;
+        }, 1_000);
+      };
+    },
   };
+}
+
+const enVivo = compartida<AvisoEnVivo>();
+const quirofano = compartida<AvisoQuirofano>();
+
+/** Para pruebas: otro transporte de Piso (null regresa al de siempre). */
+export function fijarTransporteEnVivo(f: (() => TransporteEnVivo) | null): void {
+  enVivo.fijar(f);
+}
+
+/** Piso: el tema del servicio (`en-vivo:<servicio>`). */
+export function suscribirEnVivo(o: OyenteEnVivo, transporte: () => TransporteEnVivo): () => void {
+  return enVivo.suscribir(o, transporte);
+}
+
+/** Para pruebas: otro transporte de Quirófano (null regresa al de siempre). */
+export function fijarTransporteQuirofano(f: (() => TransporteQuirofano) | null): void {
+  quirofano.fijar(f);
+}
+
+/** Quirófano: el tema de la unidad (`quirofano:<unidad>`). Su propia conexión, aparte de la de Piso. */
+export function suscribirQuirofano(
+  o: OyenteQuirofano,
+  transporte: () => TransporteQuirofano,
+): () => void {
+  return quirofano.suscribir(o, transporte);
+}
+
+/** Quirófano con Supabase Realtime: lee sus avisos con su propia forma. */
+export function transporteQuirofano(
+  pedirCanal: () => Promise<CanalEnVivo | null>,
+): TransporteQuirofano {
+  return transporteSupabase(pedirCanal, leerAvisoQuirofano);
 }

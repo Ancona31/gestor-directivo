@@ -79,17 +79,16 @@ test.describe("escritorio", () => {
     await entrarJefe(page, j);
     const lateral = page.getByRole("navigation", { name: "Secciones" });
     const bloques = page.getByRole("navigation", { name: "Bloque" });
-    // Solo existe Piso: los demás se ven atenuados, con «pronto», y no son enlaces (decisión 29).
-    await expect(bloques.getByRole("link")).toHaveText(["Piso"]);
+    // Piso y Quirófano (0850); los que aún no existen se ven atenuados, con «pronto», y no son
+    // enlaces (decisión 29).
+    await expect(bloques.getByRole("link")).toHaveText(["Piso", "Quirófano"]);
     await expect(bloques.locator("[data-bloque-pronto]")).toHaveText([
-      "Quirófanopronto",
       "Administrativopronto",
       "Indicadorespronto",
     ]);
-    await expect(lateral.locator("[data-bloque-pronto]")).toHaveCount(3);
-    await expect(lateral.getByRole("link", { name: /Quirófano/ })).toHaveCount(0);
-    // Inicio lleva directo a los destinos del piso.
-    for (const n of ["Resumen de piso", "Censo", "Ingresar", "Entrega de guardia"]) {
+    await expect(lateral.locator("[data-bloque-pronto]")).toHaveCount(2);
+    // Inicio lleva directo a los destinos de cada bloque.
+    for (const n of ["Resumen de piso", "Censo", "Ingresar", "Entrega de guardia", "Mi servicio"]) {
       await expect(lateral.getByRole("link", { name: n, exact: true })).toBeVisible();
     }
     await lateral.getByRole("link", { name: "Censo", exact: true }).click();
@@ -107,6 +106,18 @@ test.describe("escritorio", () => {
 
     await page.getByRole("link", { name: "Inicio" }).click();
     await expect(page).toHaveURL(/\/jefatura$/);
+    // Quirófano: su bloque, con su destino elegido y la pantalla en llano (aún sin tablero).
+    await bloques.getByRole("link", { name: "Quirófano" }).click();
+    await expect(page).toHaveURL(/\/quirofano$/);
+    await expect(bloques.getByRole("link", { name: "Quirófano" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(lateral.getByRole("link", { name: "Mi servicio" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
     await bloques.getByRole("link", { name: "Piso" }).click();
     await expect(page).toHaveURL(/\/hoy$/);
 
@@ -194,7 +205,7 @@ test.describe("teléfono", () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test("jefe: píldora de bloque con Inicio, Piso y Configuración; pestañas por bloque", async ({
+  test("jefe: píldora de bloque con Inicio, Piso, Quirófano y Configuración; pestañas por bloque", async ({
     page,
   }) => {
     const j = await sembrarJefatura();
@@ -211,18 +222,28 @@ test.describe("teléfono", () => {
     await expect(menu.getByRole("menuitem")).toHaveText([
       "Inicio",
       "Piso",
-      "Quirófanopronto",
+      "Quirófano",
       "Administrativopronto",
       "Indicadorespronto",
       "Configuración",
     ]);
-    await expect(menu.getByRole("menuitem", { name: /Quirófano/ })).toHaveAttribute(
+    await expect(menu.getByRole("menuitem", { name: /Indicadores/ })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    await menu.getByRole("menuitem", { name: /Quirófano/ }).dispatchEvent("click");
+    await menu.getByRole("menuitem", { name: /Indicadores/ }).dispatchEvent("click");
     await expect(page).toHaveURL(/\/jefatura$/);
     await expect(menu).toBeVisible();
+    // Quirófano: sus pestañas.
+    await menu.getByRole("menuitem", { name: "Quirófano" }).click();
+    await expect(page).toHaveURL(/\/quirofano$/);
+    // Q1P: el jefe tiene además la configuración del quirófano del hospital.
+    await expect(page.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText([
+      "Quirófano",
+      "Configuración",
+      "Más",
+    ]);
+    await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();
     await menu.getByRole("menuitem", { name: "Piso" }).click();
     await expect(page).toHaveURL(/\/hoy$/);
     const pestanas = page.getByRole("navigation", { name: "Secciones" });
