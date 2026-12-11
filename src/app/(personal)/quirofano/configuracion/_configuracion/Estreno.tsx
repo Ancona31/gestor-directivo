@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Boton, EstadoVacio, IndicadorActividad } from "@/componentes/ui";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { estrenarQuirofanoAccion } from "@/lib/servidor/quirofano/configuracion";
 import { RUTA_SERVICIOS_PRIMERA_VEZ } from "./secciones";
 
@@ -21,13 +22,21 @@ export function Estreno() {
     if (hecho.current === intento) return;
     hecho.current = intento;
     let vivo = true;
-    void estrenarQuirofanoAccion().then((r) => {
-      if (!vivo) return;
-      if (r.ok) {
-        router.replace(RUTA_SERVICIOS_PRIMERA_VEZ);
-        router.refresh();
-      } else setError(r.error);
-    });
+    void estrenarQuirofanoAccion()
+      .catch(
+        siFallaLaAccion(() => ({
+          ok: false as const,
+          error: "No hubo conexión. Vuelve a intentarlo.",
+          codigo: null,
+        })),
+      )
+      .then((r) => {
+        if (!vivo) return;
+        if (r.ok) {
+          router.replace(RUTA_SERVICIOS_PRIMERA_VEZ);
+          router.refresh();
+        } else setError(r.error);
+      });
     return () => {
       vivo = false;
     };

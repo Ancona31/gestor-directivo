@@ -25,6 +25,7 @@ import {
   type DatosServicioHospital,
 } from "@/lib/servidor/quirofano/configuracion";
 import { RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { useAviso, useConfiguracion, type DatosAviso } from "./estado";
 import { Abreviatura, estiloColor, Pie, Segmentos, Titulo } from "./Piezas";
 
@@ -444,7 +445,9 @@ function EditorServicio({
 
   useEffect(() => {
     let vivo = true;
-    void usoServicioHospitalAccion(s.id).then((u) => vivo && setUso(u));
+    void usoServicioHospitalAccion(s.id)
+      .catch(fallaDeAccionCallada)
+      .then((u) => vivo && setUso(u));
     return () => {
       vivo = false;
     };

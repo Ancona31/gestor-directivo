@@ -4,6 +4,7 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import type { ConfiguracionQuirofano } from "@/lib/datos/quirofano/configuracion";
 import { leerConfiguracionQuirofanoAccion } from "@/lib/servidor/quirofano/configuracion";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { useEnVivoQuirofano } from "./en-vivo";
 
 /**
@@ -21,7 +22,7 @@ export function useConfiguracion(inicial: ConfiguracionQuirofano) {
   const turno = useRef(0);
   const recargar = useCallback(async () => {
     const mio = ++turno.current;
-    const c = await leerConfiguracionQuirofanoAccion().catch(() => null);
+    const c = await leerConfiguracionQuirofanoAccion().catch(fallaDeAccionCallada);
     if (c && mio === turno.current) setConfig(c);
   }, []);
   useEnVivoQuirofano(() => void recargar());
