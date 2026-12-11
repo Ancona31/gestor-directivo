@@ -5,7 +5,7 @@ import {
   simularMenuDeCompartir,
   textosCompartidos,
 } from "./apoyo/agregar-personas";
-import { escribirCodigo, escribirPin } from "./apoyo/entrada";
+import { elegirNombre, escribirCodigo, escribirPin } from "./apoyo/entrada";
 import { pisoTrasPrimerArranque } from "./apoyo/primer-arranque-piso";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -138,7 +138,7 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
 
   // Auditoría de arranque (G5): el flujo NUEVO de punta a punta en un despliegue vacío, sin sembrar
   // nada del acceso por psql. La dirección del hospital nació sola con /instalar (0822).
-  test("despliegue vacío: el jefe ve su dirección, agrega a una persona, le comparte su código y ella entra por /h/ con nombre, código y PIN", async ({
+  test("despliegue vacío: el jefe ve su dirección, agrega a una persona, le comparte su código, ella crea su PIN por /h/ y luego entra en un equipo nuevo con nombre y PIN", async ({
     browser,
   }) => {
     test.setTimeout(180_000);
@@ -206,6 +206,27 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
              where enlaces_hasta between current_date + 29 and current_date + 31`),
     ).toBe("1");
     await telefono.close();
+
+    // Y en un equipo NUEVO (otro teléfono, otra red): la dirección, su nombre y su PIN, y adentro.
+    const otro = await browser.newContext({
+      baseURL: LOCAL,
+      viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const tel2 = await otro.newPage();
+    await tel2.goto(`/h/${hospital}`);
+    await expect(tel2).toHaveURL(/\/entrada$/);
+    await elegirNombre(tel2, nombre, "primera persona");
+    await escribirPin(tel2, "482615");
+    await expect(tel2.getByRole("heading", { name: "Listo" })).toBeVisible();
+    await tel2.getByRole("button", { name: /^(Ahora no|Empezar)$/ }).click();
+    await expect(tel2).not.toHaveURL(/\/(entrada|bienvenida)$/, { timeout: 15_000 });
+    expect(
+      psql(`select count(*) from public.sesiones_dispositivo s join public.personal p
+              on p.id = s.personal_declarado_id
+             where p.nombre_completo = '${nombre}' and s.revocada_en is null and s.origen = 'pin'`),
+    ).toBe("1");
+    await otro.close();
     await page.close();
   });
 

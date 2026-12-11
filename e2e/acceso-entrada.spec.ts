@@ -188,9 +188,9 @@ test("los fallos de otros desde la misma red no le cierran la puerta al dueño; 
   ).toBeVisible();
   await otro.contexto.close();
   expect(
-    psql(`select fallos_desde_ok || ' ' || (pausado_hasta is null) from privado.pin_fallos
+    psql(`select fallos_desde_ok || ' ' || (pausado_hasta is null)::text from privado.pin_fallos
            where personal_id = '${residente}' and clase = 'otros'`),
-  ).toBe("4 t");
+  ).toBe("4 true");
   // Rotar de lugar no da intentos de más: el quinto fallo libre (desde un tercer lugar) pausa.
   const tercero = await equipoNuevo(browser);
   await abrirHospital(tercero.page, hospital);
