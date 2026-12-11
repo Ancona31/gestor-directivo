@@ -1611,3 +1611,31 @@
     opacity: 0;
   }
 }
+
+/* Fila «clave: valor» (detalle): la clave a la izquierda, el valor a la derecha y en renglones */
+.qx-set[data-fila] {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.qx-set[data-fila] .qx-k {
+  flex: 0 0 auto;
+  max-width: 45%;
+  color: var(--color-texto);
+}
+.qx-set[data-fila] .qx-v {
+  display: block;
+  flex: 1 1 auto;
+  text-align: right;
+}
+.qx-set[data-fila] .qx-v > .qx-pl {
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+/* Fila en columna (duración, sangre) */
+.qx-set[data-columna] {
+  flex-direction: column;
+  align-items: stretch;
+}
+.qx-set[data-columna] .qx-k {
+  flex: none;
+}

@@ -254,7 +254,7 @@ function Contenido({
             ))}
           </select>
         </label>
-        <div className="qx-set" style={{ flexDirection: "column", alignItems: "stretch" }}>
+        <div className="qx-set" data-columna="">
           <span className="qx-k">
             Duración<span className="qx-obl">obligatoria</span>
             <small>
@@ -392,13 +392,14 @@ function Contenido({
         </div>
         <div className="qx-set">
           <Interruptor
+            className="w-full"
             etiqueta="Requiere sangre"
             checked={conSangre}
             onChange={(e) => setConSangre(e.target.checked)}
           />
         </div>
         {conSangre ? (
-          <div className="qx-set" style={{ flexDirection: "column", alignItems: "stretch" }}>
+          <div className="qx-set" data-columna="">
             <span className="qx-k">Paquetes y tipo</span>
             <div className="qx-quick" role="group" aria-label="Paquetes">
               {[1, 2, 3, 4].map((n) => (

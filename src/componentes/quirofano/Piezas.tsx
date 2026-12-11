@@ -156,7 +156,7 @@ export function PildoraIncapacidad({
 /** Fila «clave: valor» de la lista de ajustes. */
 export function Fila({ k, children }: { k: ReactNode; children: ReactNode }) {
   return (
-    <div className="qx-set">
+    <div className="qx-set" data-fila="">
       <span className="qx-k">{k}</span>
       <span className="qx-v">{children}</span>
     </div>
