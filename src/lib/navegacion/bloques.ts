@@ -160,6 +160,15 @@ export function destinosDe(
   return destinos.filter((d) => d.href !== RUTA_MODO_PENDIENTES || tipo === "residente");
 }
 
+/**
+ * «Quirófano» en «Más» (decisión del jefe, 11 dic): médicos de base y residentes no tienen selector
+ * de bloques, así que un renglón de su «Más» los lleva a Quirófano. El jefe no lo tiene ahí: ya lo
+ * ve en su selector de bloques (sin duplicar la entrada).
+ */
+export function quirofanoEnMas(persona: { esJefe: boolean }): DestinoNavegacion | null {
+  return persona.esJefe ? null : { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" };
+}
+
 /** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */
 export interface BloquePronto {
   clave: "administrativo" | "indicadores";
