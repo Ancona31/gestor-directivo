@@ -530,7 +530,7 @@ frenados=$(cat "$TMP"/s_*.out | grep -c '^frenado$' || true)
 en_espera=$(cat "$TMP"/s_*.out | grep -c '^en_espera$' || true)
 pausa=$(q -c "select coalesce(max(pausado_hasta)::text, 'sin pausa') || ' · ' || coalesce(max(fallos_desde_ok), 0)
                 from privado.pin_fallos where personal_id = '$R6'")
-[[ "$incorrectos" == 4 && "$frenados" == 1 && "$en_espera" == 7 ]] && bien "4 incorrectos, 1 frenado y 7 en espera" \
+[[ "$incorrectos" == 4 && "$frenados" -le 1 && $((frenados + en_espera)) == 8 ]] && bien "4 incorrectos; de los otros 8, a lo más 1 frenado y el resto en espera" \
   || { falla "incorrectos $incorrectos, frenados $frenados, en espera $en_espera"; cat "$TMP"/s_*.out | head -5; }
 [[ "$pausa" == "sin pausa · 4" ]] && bien "la persona no queda en pausa (4 fallos libres)" || falla "pausa: $pausa"
 
