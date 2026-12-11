@@ -9,13 +9,13 @@ import { MESES, RUTA_CENSOS_ANTERIORES, rutaDelMes } from "@/lib/dominio/histori
  * Médicos y residentes solo tienen el bloque Piso, sin selector, sin Inicio y sin Configuración.
  *
  * Agregar un bloque = declararlo en BLOQUES (orden del selector). Los que aún no existen
- * (Quirófano, Administrativo, Indicadores) van en BLOQUES_PRONTO: el jefe los ve atenuados, con
+ * (Administrativo, Indicadores) van en BLOQUES_PRONTO: el jefe los ve atenuados, con
  * «pronto», sin llevar a ningún lado (decisión 29 del 2 dic, que sustituye la del 30-nov de
  * ocultarlos). Al construir uno, pasa de BLOQUES_PRONTO a BLOQUES.
  * Reglas puras: sin React ni red; las usan los marcos, las pruebas y el proxy.
  */
 
-export type ClaveBloque = "piso";
+export type ClaveBloque = "piso" | "quirofano";
 
 export interface Bloque {
   clave: ClaveBloque;
@@ -109,6 +109,79 @@ const MODO: DestinoNavegacion = {
   transicion: "presentar",
 };
 
+/**
+ * Quirófano (plan técnico de Quirófano §4.1): «Mi servicio», el tablero y las colas del servicio.
+ * El contrato (Q0) solo deja la pantalla con su navegación; los paquetes que siguen le agregan
+ * destinos (solicitar, mis solicitudes, configuración, colegiado).
+ */
+export const RUTA_QUIROFANO = "/quirofano";
+const QUIROFANO_MI_SERVICIO: DestinoNavegacion = {
+  href: RUTA_QUIROFANO,
+  etiqueta: "Mi servicio",
+  icono: "bisturi",
+  color: "rosa",
+};
+/**
+ * Configuración del quirófano del hospital (Q1P): salas y turnos, servicios, festivos (y las
+ * vigencias del servicio, Q2B). Solo la ve el jefe y su suplente (`destinosDe`); la pantalla
+ * comprueba además que su servicio sea el anfitrión del quirófano.
+ */
+export const RUTA_QUIROFANO_CONFIGURACION = "/quirofano/configuracion";
+const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
+  href: RUTA_QUIROFANO_CONFIGURACION,
+  etiqueta: "Configuración",
+  icono: "engrane",
+  color: "gris",
+};
+
+/**
+ * Consulta externa (Q2B): el médico de base o el jefe manda pacientes a la cola («Solicitar
+ * cirugía») y ve los suyos («Mis solicitudes»); los residentes no mandan y no ven estos destinos
+ * (`destinosDe`). Desde «Mi servicio» se llega también (el teléfono del médico no tiene la barra).
+ * Las vigencias del protocolo son una sección de Configuración: el jefe y su suplente las cambian
+ * ahí; el médico de base las ve en solo lectura en la misma pantalla, con su propio destino.
+ */
+export const RUTA_SOLICITAR_EXTERNA = `${RUTA_QUIROFANO}/solicitar`;
+export const RUTA_MIS_SOLICITUDES = `${RUTA_QUIROFANO}/mis-solicitudes`;
+/** Cierre de una cirugía (Q3B): `/quirofano/cierre/<cirugía>` (QR de la hoja o «Cerrar a mano»). */
+export const RUTA_CIERRE = `${RUTA_QUIROFANO}/cierre`;
+export const RUTA_VIGENCIAS_EXTERNA = `${RUTA_QUIROFANO_CONFIGURACION}/vigencias`;
+export const QUIROFANO_SOLICITAR: DestinoNavegacion = {
+  href: RUTA_SOLICITAR_EXTERNA,
+  etiqueta: "Solicitar cirugía",
+  icono: "documento",
+  color: "turquesa",
+};
+export const QUIROFANO_MIS_SOLICITUDES: DestinoNavegacion = {
+  href: RUTA_MIS_SOLICITUDES,
+  etiqueta: "Mis solicitudes",
+  icono: "bandeja",
+  color: "azul",
+};
+const QUIROFANO_VIGENCIAS: DestinoNavegacion = {
+  href: RUTA_VIGENCIAS_EXTERNA,
+  etiqueta: "Vigencias",
+  icono: "reloj",
+  color: "gris",
+};
+const SOLO_QUIEN_SOLICITA = new Set([RUTA_SOLICITAR_EXTERNA, RUTA_MIS_SOLICITUDES]);
+
+/**
+ * Cirugía de urgencia (Q3C): la registra cualquiera del servicio (residentes incluidos). Se entra
+ * desde «Mi servicio» (botón «Solicitar urgencia»); no es un destino de la barra.
+ */
+export const RUTA_URGENCIA = `${RUTA_QUIROFANO}/urgencia`;
+
+/**
+ * ¿Manda pacientes de consulta externa? El médico de base y el jefe (la base lo vuelve a decidir,
+ * `app.externa_solicitante`); los residentes y las computadoras sin persona, no.
+ */
+export function puedeSolicitarExterna(
+  tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+): boolean {
+  return tipo === "jefe" || tipo === "medico_base";
+}
+
 export const BLOQUES: readonly Bloque[] = [
   {
     clave: "piso",
@@ -124,28 +197,86 @@ export const BLOQUES: readonly Bloque[] = [
     ],
     rutas: ["/hoy", "/censo", RUTA_MAS, RUTA_MODO_PENDIENTES],
   },
+  {
+    clave: "quirofano",
+    etiqueta: "Quirófano",
+    icono: "bisturi",
+    // La configuración solo la ven el jefe y su suplente; la consulta externa, todos menos los
+    // residentes; «Vigencias» suelta, solo quien no entra a Configuración (`destinosDe`). Las
+    // pestañas del teléfono de un bloque solo las tiene el jefe.
+    destinos: [
+      QUIROFANO_MI_SERVICIO,
+      QUIROFANO_SOLICITAR,
+      QUIROFANO_MIS_SOLICITUDES,
+      QUIROFANO_VIGENCIAS,
+      QUIROFANO_CONFIGURACION,
+    ],
+    pestanas: [
+      { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" },
+      QUIROFANO_CONFIGURACION,
+      { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
+    ],
+    rutas: [RUTA_QUIROFANO],
+  },
 ];
 
 export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
 
-/** Los destinos que ve una persona: el modo pendientes, solo los residentes. */
+/**
+ * Los destinos que ve una persona: el modo pendientes, solo los residentes; la configuración del
+ * quirófano, solo el jefe y su suplente (sesión de jefatura: `esJefe`); la consulta externa
+ * (solicitar, mis solicitudes), todos menos los residentes; las vigencias sueltas, quien no es
+ * residente ni entra a Configuración (el jefe las tiene en su pestaña).
+ */
 export function destinosDe(
   destinos: readonly DestinoNavegacion[],
   tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+  esJefe = false,
 ): DestinoNavegacion[] {
-  return destinos.filter((d) => d.href !== RUTA_MODO_PENDIENTES || tipo === "residente");
+  return destinos.filter(
+    (d) =>
+      (d.href !== RUTA_MODO_PENDIENTES || tipo === "residente") &&
+      (d.href !== RUTA_QUIROFANO_CONFIGURACION || esJefe) &&
+      (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
+      (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),
+  );
+}
+
+/**
+ * «Quirófano» en «Más» (decisión del jefe, 11 dic): médicos de base y residentes no tienen selector
+ * de bloques, así que un renglón de su «Más» los lleva a Quirófano. El jefe no lo tiene ahí: ya lo
+ * ve en su selector de bloques (sin duplicar la entrada).
+ */
+export function quirofanoEnMas(persona: { esJefe: boolean }): DestinoNavegacion | null {
+  return persona.esJefe ? null : { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" };
+}
+
+/**
+ * Barra lateral de quien no es jefe (decisión del jefe, 11 dic: «que tengan su propio botón en la
+ * barra lateral así como el jefe, pero solo verán lo que tienen autorizado»). Mismo patrón que el
+ * Inicio del jefe: una sección por bloque con sus destinos, ya filtrados por rol (`destinosDe` sin
+ * jefatura): el médico de base ve en Quirófano Mi servicio, Solicitar cirugía, Mis solicitudes y
+ * Vigencias; el residente y la computadora del piso, solo Mi servicio. Así entran a Quirófano y
+ * regresan a Piso desde la barra. Nunca Configuración ni la colegiada; ningún otro bloque. En el
+ * teléfono no cambia nada (pestañas de Piso; «Más» → Quirófano).
+ */
+export function seccionesDelPersonal(
+  tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+): { bloque: Bloque; destinos: DestinoNavegacion[] }[] {
+  return BLOQUES.map((bloque) => ({ bloque, destinos: destinosDe(bloque.destinos, tipo) })).filter(
+    (s) => s.destinos.length > 0,
+  );
 }
 
 /** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */
 export interface BloquePronto {
-  clave: "quirofano" | "administrativo" | "indicadores";
+  clave: "administrativo" | "indicadores";
   etiqueta: string;
   icono: NombreIcono;
 }
 
 /** Los que faltan, en el orden de los cuatro bloques del tablero (maqueta tablero-del-servicio v2). */
 export const BLOQUES_PRONTO: readonly BloquePronto[] = [
-  { clave: "quirofano", etiqueta: "Quirófano", icono: "bisturi" },
   { clave: "administrativo", etiqueta: "Administrativo", icono: "personas" },
   { clave: "indicadores", etiqueta: "Indicadores", icono: "grafica" },
 ];
@@ -290,6 +421,15 @@ export function padreDeRuta(ruta: string): Padre | null {
   }
   if (dentro(r, RUTA_INICIO_JEFE)) {
     return { href: RUTA_CONFIGURACION, etiqueta: "Configuración", soloTelefono: true };
+  }
+  // La consulta externa cuelga de «Mi servicio» (en escritorio la barra ya la muestra).
+  if (dentro(r, RUTA_SOLICITAR_EXTERNA) || dentro(r, RUTA_MIS_SOLICITUDES)) {
+    return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
+  }
+  // El cierre de una cirugía y la urgencia (no están en la barra) vuelven a «Mi servicio» en todos
+  // los tamaños.
+  if (dentro(r, RUTA_CIERRE) || dentro(r, RUTA_URGENCIA)) {
+    return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: false };
   }
   return null;
 }

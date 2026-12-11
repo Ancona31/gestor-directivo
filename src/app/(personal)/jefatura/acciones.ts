@@ -1,15 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import {
-  errorCamas,
-  errorQuirofano,
-  errorUmbral,
-  leerQuirofano,
-  quirofanoParaGuardar,
-  UMBRALES_EDITABLES,
-  type ConfigQuirofano,
-} from "@/lib/dominio/configuracion";
+import { errorCamas, errorUmbral, UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
 import {
   diferenciaDias,
   GRADOS,
@@ -479,7 +471,6 @@ export async function ordenarRol(
 type CambioConfig =
   | { tipo: "camas"; valor: number | null }
   | { tipo: "umbral"; clave: string; valor: number }
-  | { tipo: "quirofano"; valor: ConfigQuirofano }
   | { tipo: "turnos"; valor: ConfigTurnos | null };
 
 /**
@@ -494,7 +485,7 @@ export async function guardarConfiguracion(
   if (!s) return mal(SIN_SESION);
   const { data: actual } = await s.cliente
     .from("configuracion_servicio")
-    .select("umbrales, quirofano, turnos_atencion, camas_censables")
+    .select("umbrales, turnos_atencion, camas_censables")
     .eq("servicio_id", s.jefe.servicioId)
     .maybeSingle();
   if (!actual) return mal("El servicio no tiene configuración.");
@@ -502,7 +493,6 @@ export async function guardarConfiguracion(
   let parche: {
     camas_censables?: number | null;
     umbrales?: NonNullable<Json>;
-    quirofano?: NonNullable<Json>;
     turnos_atencion?: NonNullable<Json>;
   };
   let inverso: CambioConfig;
@@ -525,15 +515,6 @@ export async function guardarConfiguracion(
       umbrales[cambio.clave] = cambio.valor;
       parche = { umbrales };
       inverso = { tipo: "umbral", clave: cambio.clave, valor: previo };
-      break;
-    }
-    case "quirofano": {
-      const error = errorQuirofano(cambio.valor);
-      if (error) return mal(error);
-      parche = {
-        quirofano: quirofanoParaGuardar(actual.quirofano, cambio.valor) as NonNullable<Json>,
-      };
-      inverso = { tipo: "quirofano", valor: leerQuirofano(actual.quirofano) };
       break;
     }
     case "turnos": {

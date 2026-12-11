@@ -145,7 +145,7 @@ begin
   -- Complemento obligatorio y código del catálogo.
   assert pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, 'S52.0', '  ')$q$,
     pg_temp.k('sin_codigo'))) like '22023:%complemento%';
-  assert pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, 'Z99.9', 'Fractura de olécranon')$q$,
+  assert pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, 'A00.5', 'Fractura de olécranon')$q$,
     pg_temp.k('sin_codigo'))) like '22023:%catálogo%';
   assert pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, 'S52.0', %L)$q$,
     pg_temp.k('sin_codigo'), repeat('x', 301))) like '22023:%largo%';

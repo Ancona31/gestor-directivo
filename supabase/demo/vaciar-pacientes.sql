@@ -141,6 +141,19 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.cirugia_preparacion', 'vaciar', 'preparación de cirugía'),
   ('public.incapacidades', 'vaciar', 'incapacidades'),
   ('privado.tokens_recurso', 'vaciar', 'tokens de cierre de cirugía y de proveedor'),
+  ('public.solicitudes_material', 'vaciar', 'material de osteosíntesis pedido para cada cirugía (Quirófano, 0850)'),
+  -- 0900 · Quirófano: la programación.
+  ('public.programaciones_quirofano', 'vaciar', 'ocupación de las salas: cirugías programadas (Quirófano, 0900)'),
+  ('public.programacion_cambios', 'vaciar', 'historial de la programación: quién movió qué (Quirófano, 0900)'),
+  ('public.cola_orden', 'vaciar', 'acomodo a mano de las colas por programar (Quirófano, 0900)'),
+  ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
+  ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
+  -- 0930 · Quirófano: publicar el día y sus impresos.
+  ('public.publicaciones_dia', 'vaciar', 'programación publicada de cada día con la hoja del día: pacientes (Quirófano, 0930)'),
+  ('public.impresos_quirofano', 'vaciar', 'hojas del día y quirúrgicas impresas: pacientes (Quirófano, 0930)'),
+  ('public.cirugia_suspensiones', 'vaciar', 'cirugías suspendidas o canceladas con su causa (Quirófano, 0940)'),
+  ('public.cirugia_material_usado', 'vaciar', 'material que se usó en cada cirugía cerrada (Quirófano, 0940)'),
+  ('public.cirugia_urgencias', 'vaciar', 'cirugías de urgencia: registro de la petición y su guardia (Quirófano, 0950)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),
   ('public.acuses_entrega', 'vaciar', 'acuses de entrega'),
@@ -175,6 +188,15 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.guardia_rotaciones', 'conservar', 'rotaciones de guardia'),
   ('public.guardia_asignaciones', 'conservar', 'asignaciones de guardia'),
   ('public.cat_diagnosticos', 'conservar', 'catálogo CIE-10'),
+  ('public.cat_cie9', 'conservar', 'catálogo CIE-9 de procedimientos'),
+  -- Quirófano, el hospital (0860): configuración de la unidad, sin pacientes.
+  ('public.servicios_hospital', 'conservar', 'catálogo de servicios del hospital (Quirófano)'),
+  ('public.quirofano_unidad', 'conservar', 'quirófano de la unidad: preparación de sala'),
+  ('public.quirofano_turnos', 'conservar', 'horario de los turnos quirúrgicos'),
+  ('public.salas', 'conservar', 'salas de quirófano del hospital'),
+  ('public.sala_servicios_permitidos', 'conservar', 'servicios que pueden usar cada sala'),
+  ('public.sala_semana_tipo', 'conservar', 'semana tipo de cada sala'),
+  ('public.sala_excepciones', 'conservar', 'excepciones por fecha al reparto de las salas'),
   ('public.cat_procedimientos', 'conservar', 'catálogo de procedimientos'),
   ('public.cat_servicios_interconsulta', 'conservar', 'catálogo de interconsultas'),
   ('public.estancia_esperada', 'conservar', 'días esperados por diagnóstico (catálogo)'),
@@ -209,6 +231,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
   ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),
   ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
+  -- 0870 · Quirófano: festivos de la unidad.
+  ('public.festivos', 'conservar', 'festivos de la unidad: cambios sobre los de fábrica (Quirófano, 0870)'),
   -- 0819 · Acceso: grupo «Proveedores».
   ('public.proveedores_miembros', 'conservar', 'proveedores de material de cada servicio, su empresa y su referencia de Quirófano (0819)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),

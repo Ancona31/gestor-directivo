@@ -1,0 +1,303 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Boton, Campo, Icono, clases, clasesControl } from "@/componentes/ui";
+import {
+  ESPERA_BUSQUEDA_MS,
+  claveOpcion,
+  consultaCie,
+  esTeclaResaltado,
+  opcionConEnter,
+  siguienteResaltado,
+  textoTrasElegir,
+  type CatalogoCie,
+  type OpcionCie,
+} from "@/lib/dominio/quirofano/cie";
+
+const TEXTOS: Record<
+  CatalogoCie,
+  { buscar: string; ejemplo: string; texto: string; ayudaTexto: string; sinResultados: string }
+> = {
+  cie10: {
+    buscar: "Diagnóstico",
+    ejemplo: "Buscar: fractura húmero, S72…",
+    texto: "Diagnóstico como quieres que aparezca",
+    ayudaTexto: "Por ejemplo «Fractura de olécranon derecho».",
+    sinResultados: "Sin resultados en CIE-10.",
+  },
+  cie9: {
+    buscar: "Operación",
+    ejemplo: "Buscar: RAFI fémur, 79.35…",
+    texto: "Operación como quieres que aparezca",
+    ayudaTexto: "Por ejemplo «RAFI de fémur con placa bloqueada».",
+    sinResultados: "Sin resultados en CIE-9.",
+  },
+};
+
+export interface PropsBuscadorCie {
+  catalogo: CatalogoCie;
+  /** Búsqueda en la base (una acción del servidor). null = no se pudo buscar ahora. */
+  buscar: (texto: string) => Promise<OpcionCie[] | null>;
+  /** Código elegido (null = todavía ninguno). */
+  codigo: OpcionCie | null;
+  /** Texto libre que acompaña al código. */
+  texto: string;
+  alCambiar: (valor: { codigo: OpcionCie | null; texto: string }) => void;
+  /** Tope del texto libre. */
+  maxTexto?: number;
+  error?: string;
+  /** Enfoca la búsqueda al aparecer. */
+  autoFocus?: boolean;
+}
+
+/**
+ * Buscador de código CIE-10 o CIE-9 con el comportamiento del de Piso: se escribe («fractura
+ * húmero»), salen al instante las opciones con todas esas palabras (sin importar acentos ni
+ * orden), se elige el código (toque, o flechas y Enter) y en seguida se escribe el texto como se
+ * quiera que aparezca. El código elegido queda a la vista con «Cambiar».
+ */
+export function BuscadorCie({
+  catalogo,
+  buscar,
+  codigo,
+  texto,
+  alCambiar,
+  maxTexto = 300,
+  error,
+  autoFocus,
+}: PropsBuscadorCie) {
+  const t = TEXTOS[catalogo];
+  const idLista = useId();
+  const idBuscar = useId();
+  const idTexto = useId();
+  const refBuscar = useRef<HTMLInputElement>(null);
+  const [buscando, setBuscando] = useState(codigo === null);
+  const [q, setQ] = useState("");
+  const [resultados, setResultados] = useState<{ q: string; opciones: OpcionCie[] } | null>(null);
+  const [fallo, setFallo] = useState(false);
+  const [resaltado, setResaltado] = useState(-1);
+  const [enfocarTexto, setEnfocarTexto] = useState(false);
+
+  const consulta = consultaCie(q);
+  useEffect(() => {
+    if (!consulta) return;
+    let vigente = true;
+    const id = window.setTimeout(() => {
+      buscar(consulta)
+        .then((r) => {
+          if (!vigente) return;
+          setFallo(r === null);
+          setResultados({ q: consulta, opciones: r ?? [] });
+          setResaltado(-1);
+        })
+        .catch(() => {
+          if (vigente) setFallo(true);
+        });
+    }, ESPERA_BUSQUEDA_MS);
+    return () => {
+      vigente = false;
+      window.clearTimeout(id);
+    };
+  }, [consulta, buscar]);
+
+  // Tras elegir, el cursor pasa al texto (seleccionado: lo que se escriba lo reemplaza).
+  useEffect(() => {
+    if (!enfocarTexto || buscando) return;
+    const campo = document.getElementById(idTexto);
+    if (campo instanceof HTMLInputElement) {
+      campo.focus();
+      campo.select();
+    }
+    setEnfocarTexto(false); // eslint-disable-line react-hooks/set-state-in-effect -- una sola vez
+  }, [enfocarTexto, buscando, idTexto]);
+
+  const opciones = consulta ? (resultados?.opciones ?? []) : [];
+  const abierta = buscando && opciones.length > 0;
+  const idOpcion = (i: number) => `${idLista}-${i}`;
+
+  function elegir(o: OpcionCie) {
+    alCambiar({ codigo: o, texto: textoTrasElegir(o, texto) });
+    setBuscando(false);
+    setQ("");
+    setResultados(null);
+    setResaltado(-1);
+    setEnfocarTexto(true);
+  }
+
+  function alTeclear(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
+    const tecla = e.key;
+    if (esTeclaResaltado(tecla) && opciones.length > 0) {
+      // Inicio y Fin mueven el cursor del campo si no hay una opción resaltada.
+      if ((tecla === "Home" || tecla === "End") && resaltado < 0) return;
+      e.preventDefault();
+      setResaltado((r) => siguienteResaltado(r, opciones.length, tecla));
+      return;
+    }
+    if (e.key === "Enter") {
+      const o = opcionConEnter(opciones, resaltado);
+      if (o) {
+        e.preventDefault();
+        elegir(o);
+      }
+      return;
+    }
+    if (e.key === "Escape") {
+      if (q) {
+        e.preventDefault();
+        e.stopPropagation();
+        setQ("");
+        setResultados(null);
+        setResaltado(-1);
+      } else if (codigo) {
+        e.preventDefault();
+        e.stopPropagation();
+        setBuscando(false);
+      }
+    }
+  }
+
+  // Desplaza la lista para que se vea la opción resaltada con el teclado.
+  useEffect(() => {
+    if (resaltado < 0) return;
+    document.getElementById(idOpcion(resaltado))?.scrollIntoView({ block: "nearest" });
+  });
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3" data-buscador-cie={catalogo}>
+      {buscando ? (
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={idBuscar} className="px-1 text-pie font-semibold text-texto-secundario">
+            {t.buscar} · código {catalogo === "cie10" ? "CIE-10" : "CIE-9"}
+          </label>
+          <div className="relative">
+            <Icono
+              nombre="lupa"
+              tamano={17}
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-texto-terciario"
+            />
+            <input
+              ref={refBuscar}
+              id={idBuscar}
+              type="search"
+              role="combobox"
+              aria-expanded={abierta}
+              aria-controls={idLista}
+              aria-autocomplete="list"
+              aria-activedescendant={abierta && resaltado >= 0 ? idOpcion(resaltado) : undefined}
+              aria-invalid={error && !codigo ? true : undefined}
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="search"
+              autoFocus={autoFocus}
+              placeholder={t.ejemplo}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={alTeclear}
+              className={clases(clasesControl, "pl-9")}
+            />
+          </div>
+          <ul
+            id={idLista}
+            role="listbox"
+            aria-label={`Opciones ${catalogo === "cie10" ? "CIE-10" : "CIE-9"}`}
+            hidden={!abierta}
+            className="max-h-[min(22rem,50vh)] overflow-y-auto overscroll-contain rounded-lg bg-superficie [scrollbar-width:thin]"
+          >
+            {opciones.map((o, i) => (
+              <li
+                key={claveOpcion(o)}
+                id={idOpcion(i)}
+                role="option"
+                aria-selected={i === resaltado}
+                data-codigo={o.codigo}
+                // El campo no pierde el foco al tocar; se elige al soltar (deslizar la lista
+                // con el dedo no elige nada).
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => elegir(o)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") setResaltado(i);
+                }}
+                className={clases(
+                  "relative flex min-h-fila cursor-pointer items-center gap-3 px-4 py-2 select-none",
+                  "after:absolute after:right-0 after:bottom-0 after:left-4 after:h-(--grosor-linea) after:bg-separador after:content-[''] last:after:hidden",
+                  i === resaltado ? "bg-resaltado" : "active:bg-resaltado",
+                )}
+              >
+                <span className="min-w-0 flex-1 text-cuerpo text-texto escritorio:text-subencabezado">
+                  {o.descripcion}
+                  {o.delServicio ? (
+                    <span className="ml-2 text-pie text-texto-secundario">del servicio</span>
+                  ) : null}
+                </span>
+                <span className="shrink-0 font-mono text-subencabezado text-texto-secundario tabular-nums">
+                  {o.codigo}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {consulta && resultados?.q === consulta && opciones.length === 0 && !fallo ? (
+            <p className="px-1 text-pie text-texto-secundario" role="status">
+              {t.sinResultados}
+            </p>
+          ) : null}
+          {error && !codigo ? (
+            <p className="px-1 text-pie font-medium text-rojo-texto" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {fallo ? (
+            <p className="px-1 text-pie text-texto-secundario" role="status">
+              No se pudo buscar ahora. Intenta de nuevo.
+            </p>
+          ) : null}
+          {codigo ? (
+            <div>
+              <Boton variante="gris" tamano="compacto" onClick={() => setBuscando(false)}>
+                Dejar {codigo.codigo}
+              </Boton>
+            </div>
+          ) : null}
+        </div>
+      ) : codigo ? (
+        <div className="flex min-h-fila items-center gap-3 rounded-lg bg-superficie px-4 py-2">
+          <span className="shrink-0 font-mono text-cuerpo font-semibold text-texto tabular-nums">
+            {codigo.codigo}
+          </span>
+          <span className="min-w-0 flex-1 text-subencabezado break-words text-texto-secundario">
+            {codigo.descripcion}
+          </span>
+          <Boton
+            variante="tintado"
+            tamano="compacto"
+            onClick={() => {
+              setBuscando(true);
+              window.requestAnimationFrame(() => refBuscar.current?.focus());
+            }}
+          >
+            Cambiar
+          </Boton>
+        </div>
+      ) : null}
+
+      {codigo ? (
+        <Campo
+          // Varias líneas que crecen con lo escrito: un diagnóstico largo nunca se corta (regla
+          // de colisiones del teléfono).
+          variante="area"
+          rows={2}
+          className="[&_textarea]:[field-sizing:content] [&_textarea]:resize-none"
+          id={idTexto}
+          etiqueta={t.texto}
+          ayuda={t.ayudaTexto}
+          value={texto}
+          maxLength={maxTexto}
+          autoComplete="off"
+          error={error}
+          onChange={(e) => alCambiar({ codigo, texto: e.target.value.replace(/\n/g, " ") })}
+        />
+      ) : null}
+    </div>
+  );
+}

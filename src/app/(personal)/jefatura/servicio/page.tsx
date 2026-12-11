@@ -61,7 +61,6 @@ async function Contenido() {
         version: config.version,
         camas: config.camas_censables,
         umbrales: config.umbrales,
-        quirofano: config.quirofano,
       }}
       ocupacion={ocupacion}
       // Carga real y camas propias: la misma definición que el tablero (app.ocupacion_servicio, 0243).
