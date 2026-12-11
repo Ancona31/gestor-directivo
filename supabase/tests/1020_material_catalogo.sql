@@ -359,6 +359,9 @@ begin
   select * into f from app.clave_material('060.899.1808');
   assert not f.nombre_propio and not f.otros_propios and f.version = 2, f::text;
   assert (select nombre_corto is null and otros_nombres is null from public.claves_material where clave = '060.899.1808');
+  -- Con su fila en nulos, busca otra vez por lo de fábrica (y en el mismo orden).
+  assert (pg_temp.nombres('cortical 4.5'))[1] = 'Tornillo cortical 4.5', 'fila del servicio con nulos';
+  assert '060.899.1808' = any (pg_temp.claves('fragmentos grandes'));
   -- Ninguno: '{}'.
   v := app.fn_editar_clave_material('060.899.1808', 'Cortical grande', '{}', false, 2);
   assert (select otros_nombres from app.clave_material('060.899.1808')) = '{}';

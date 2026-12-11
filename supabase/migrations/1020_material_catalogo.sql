@@ -106,8 +106,11 @@ create table public.claves_material (
   -- Nulo = los de fábrica; '{}' = ninguno.
   otros_nombres text[] check (otros_nombres is null or cardinality(otros_nombres) <= 20),
   oculta boolean not null default false,
-  texto_nombre text generated always as (app.texto_material(nombre_corto)) stored,
-  texto_otros text generated always as (app.texto_material(null, otros_nombres)) stored,
+  -- Nulos cuando el servicio no puso los suyos (la búsqueda toma entonces los de fábrica).
+  texto_nombre text generated always as (
+    case when nombre_corto is not null then app.texto_material(nombre_corto) end) stored,
+  texto_otros text generated always as (
+    case when otros_nombres is not null then app.texto_material(null, otros_nombres) end) stored,
   version integer not null default 1,
   creado_en timestamptz not null default now(),
   actualizado_en timestamptz not null default now(),

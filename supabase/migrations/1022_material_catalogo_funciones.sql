@@ -158,7 +158,7 @@ begin
              coalesce(m.otros_nombres, n.otros_nombres) as otros, n.descripcion, n.categoria,
              n.seccion, n.region, n.tipo, n.por_revisar, n.excluida_en is not null as excluida,
              coalesce(m.oculta, false) as oculta,
-             coalesce(m.texto_nombre, n.texto_nombre) as t_nombre,
+             case when m.nombre_corto is null then n.texto_nombre else m.texto_nombre end as t_nombre,
              case when m.otros_nombres is null then n.texto_otros else m.texto_otros end as t_otros,
              n.texto_descripcion || ' ' || n.texto_seccion as t_desc, n.texto_seccion as t_seccion,
              v_es_clave and n.clave_digitos like '%' || v_digitos || '%' as por_clave,
