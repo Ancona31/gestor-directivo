@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { esperaDiasHabiles } from "@/lib/dominio/quirofano/colas";
 import { fechaCorta, fechaDiaMes, fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
@@ -217,6 +218,8 @@ export interface PropsDetalleCirugia {
   /** «Lunes 14 de diciembre, turno matutino, primera hora». */
   nombre: string;
   movible: boolean;
+  /** Botones de quien programa (desprogramar, confirmar el material), al pie. */
+  acciones?: ReactNode;
 }
 
 const ESTADO: Record<CirugiaTablero["estado"], string> = {
@@ -241,6 +244,7 @@ export function DetalleCirugia({
   salas,
   nombre,
   movible,
+  acciones,
 }: PropsDetalleCirugia) {
   const turno = turnoDelMinuto(c.inicioMin, ctx.turnos);
   const sala = c.salaId ? salas.find((s) => s.id === c.salaId)?.nombre : null;
@@ -320,6 +324,7 @@ export function DetalleCirugia({
             : "Fecha pasada o de hoy: ya no se mueve ni se desprograma."}
         </p>
       ) : null}
+      {acciones}
     </div>
   );
 }

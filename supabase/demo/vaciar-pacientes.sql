@@ -142,6 +142,11 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.incapacidades', 'vaciar', 'incapacidades'),
   ('privado.tokens_recurso', 'vaciar', 'tokens de cierre de cirugía y de proveedor'),
   ('public.solicitudes_material', 'vaciar', 'material de osteosíntesis pedido para cada cirugía (Quirófano, 0850)'),
+  -- 0900 · Quirófano: la programación.
+  ('public.programaciones_quirofano', 'vaciar', 'ocupación de las salas: cirugías programadas (Quirófano, 0900)'),
+  ('public.programacion_cambios', 'vaciar', 'historial de la programación: quién movió qué (Quirófano, 0900)'),
+  ('public.cola_orden', 'vaciar', 'acomodo a mano de las colas por programar (Quirófano, 0900)'),
+  ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),
   ('public.acuses_entrega', 'vaciar', 'acuses de entrega'),

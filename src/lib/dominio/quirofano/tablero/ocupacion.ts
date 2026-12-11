@@ -40,18 +40,25 @@ export interface Tramo {
 const horarioDe = (ctx: Pick<ContextoTablero, "turnos">, turno: TurnoQuirurgico) =>
   ctx.turnos.find((t) => t.turno === turno) ?? null;
 
+/** Clave de un tramo del servicio en `ContextoTablero.tramos`. */
+export const claveTramo = (salaId: string, fecha: string, turno: TurnoQuirurgico) =>
+  `${salaId}|${fecha}|${turno}`;
+
 /**
  * ¿Opera esa sala ese turno ese día? Día sin quirófano (excepción que cierra la sala) o fin de
  * semana sin jornada acumulada: no. Un FESTIVO sí opera: no bloquea, solo pide confirmación
  * (quirofano-dia.md §6: «Es día festivo. ¿Seguro que quieres programar aquí?»).
  */
 export function ventanaEnSala(
-  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano">,
+  ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano"> &
+    Partial<Pick<ContextoTablero, "tramos">>,
   sala: SalaTablero,
   fecha: string,
   turno: TurnoQuirurgico,
 ): Intervalo | null {
   if (ctx.sinQuirofano?.[fecha]) return null;
+  // Con los tramos de la base (Q2A): solo los del servicio (lo demás es de la colegiada u otro).
+  if (ctx.tramos && !ctx.tramos.has(claveTramo(sala.id, fecha, turno))) return null;
   if (esFinDeSemana(fecha) && !sala.finDeSemana) return null;
   if (!sala.turnos.includes(turno)) return null;
   const h = horarioDe(ctx, turno);
