@@ -137,7 +137,9 @@ export async function leerArchivoExcel(archivo: File): Promise<LibroLeido> {
   try {
     xlsx = await cargarSheetJS();
   } catch {
-    throw new Error("No se pudo cargar el lector de Excel. Revisa la conexión y vuelve a intentar.");
+    throw new Error(
+      "No se pudo cargar el lector de Excel. Revisa la conexión y vuelve a intentar.",
+    );
   }
   try {
     const datos = await archivo.arrayBuffer();

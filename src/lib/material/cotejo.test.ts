@@ -33,7 +33,17 @@ const lista: ElementoCotejo[] = [
   fila({ id: "r9", tipo: "precio", pendiente: true }),
   fila({ id: "r10", tipo: "otra", pendiente: true }),
   fila({ id: "r11", tipo: "noesta", decision: { decision: "fuera" }, fuera: true }),
-  fila({ id: "g:grupo 6", tipo: "grupo", pendiente: true, dueno: { empresa: "Implantes Ficticios", numero: "LP-1", anio: 2026, desde_cambio: "2026-01-01" } }),
+  fila({
+    id: "g:grupo 6",
+    tipo: "grupo",
+    pendiente: true,
+    dueno: {
+      empresa: "Implantes Ficticios",
+      numero: "LP-1",
+      anio: 2026,
+      desde_cambio: "2026-01-01",
+    },
+  }),
 ];
 
 describe("lectura de las filas del cotejo", () => {
@@ -49,7 +59,13 @@ describe("lectura de las filas del cotejo", () => {
       precio: "15000.00",
       catalogo: { clave: "060.211.3037", nombre_corto: "Clavo de húmero", descripcion: "Clavo" },
       parecido: 0.2,
-      sugerencia: { clave: "060.725.1741", nombre_corto: "Placa tercio de tubo", digito: false, precio: 300, empresa: "Ortomédica Ficticia" },
+      sugerencia: {
+        clave: "060.725.1741",
+        nombre_corto: "Placa tercio de tubo",
+        digito: false,
+        precio: 300,
+        empresa: "Ortomédica Ficticia",
+      },
       referencia: null,
       decision: { decision: "inventada" },
       pendiente: true,
@@ -75,13 +91,27 @@ describe("lectura de las filas del cotejo", () => {
       fuera: 3,
       discrepancias: 1,
       decisiones: [
-        { tipo: "otra", fila: 10, clave: "060.211.3037", decision: "otra_clave", clave_corregida: "060.725.1741", quien: "Jefa de prueba", cuando: "2026-12-11T10:00:00Z" },
+        {
+          tipo: "otra",
+          fila: 10,
+          clave: "060.211.3037",
+          decision: "otra_clave",
+          clave_corregida: "060.725.1741",
+          quien: "Jefa de prueba",
+          cuando: "2026-12-11T10:00:00Z",
+        },
         { tipo: "cuadra", decision: "fuera" },
       ],
     });
     expect(c.decisiones).toHaveLength(1);
-    expect(c.decisiones[0]).toMatchObject({ decision: "otra_clave", claveCorregida: "060.725.1741" });
-    const r = resumenCargaDe({ id: "i1", sistemas: [{ id: "s", nombre: "DHS", origen: "sugerido", sin_contrato: 2 }] });
+    expect(c.decisiones[0]).toMatchObject({
+      decision: "otra_clave",
+      claveCorregida: "060.725.1741",
+    });
+    const r = resumenCargaDe({
+      id: "i1",
+      sistemas: [{ id: "s", nombre: "DHS", origen: "sugerido", sin_contrato: 2 }],
+    });
     expect(r.sistemas[0]).toEqual({ id: "s", nombre: "DHS", origen: "sugerido", sinContrato: 2 });
   });
 });
@@ -114,7 +144,9 @@ describe("cajas y decisiones", () => {
     expect(decisionValida("precio", { decision: "homologar" })).toBe(false);
     expect(decisionValida("noesta", { decision: "excepcion", nota: "x" })).toBe(false);
     expect(decisionValida("otra", { decision: "excepcion", nota: "   " })).toBe(false);
-    expect(decisionValida("otra", { decision: "excepcion", nota: "Así viene en el fallo" })).toBe(true);
+    expect(decisionValida("otra", { decision: "excepcion", nota: "Así viene en el fallo" })).toBe(
+      true,
+    );
     expect(decisionValida("noesta", { decision: "otra_clave", clave: "060.725.1873" })).toBe(true);
     expect(decisionValida("noesta", { decision: "otra_clave", clave: "0607251873" })).toBe(false);
     expect(decisionValida("grupo", { decision: "pasar" })).toBe(true);
@@ -139,9 +171,11 @@ describe("cajas y decisiones", () => {
 
 describe("comparar textos como la base", () => {
   it("misma regla que app.fichas_material", () => {
-    expect([...fichas("Placas rectas, 3,50 mm; Tornillos de 100.0 mm. Incluye medidas intermedias")].sort()).toEqual(
-      ["100", "3.5", "placa", "recta", "tornillo"],
-    );
+    expect(
+      [
+        ...fichas("Placas rectas, 3,50 mm; Tornillos de 100.0 mm. Incluye medidas intermedias"),
+      ].sort(),
+    ).toEqual(["100", "3.5", "placa", "recta", "tornillo"]);
     expect(fichas("Placa DHS 135°").has("grado")).toBe(true);
     expect(fichas("Placa recta semitubular de 1/3 de tubo").has("1/3")).toBe(true);
   });
@@ -156,6 +190,9 @@ describe("comparar textos como la base", () => {
       "1/3",
       "tubo,",
     ]);
+    expect(
+      resaltar("Clavo intramedular para húmero", "Placa recta").filter((x) => x.marca)[0].texto,
+    ).toBe("Clavo intramedular");
     expect(t.map((x) => x.texto).join("")).toBe(
       "Placas rectas semitubular de 1/3 de tubo, para tornillos de 3.5 mm.",
     );

@@ -32,8 +32,7 @@ export interface LibroLeido {
 }
 
 export type ClaveColumnas =
-  | { tipo: "una"; col: number }
-  | { tipo: "tres"; cols: [number, number, number] };
+  { tipo: "una"; col: number } | { tipo: "tres"; cols: [number, number, number] };
 
 /** Qué columna es qué (índices desde 0; null = no viene). */
 export interface Acomodo {
@@ -195,10 +194,7 @@ const esSubencabezado = (f: Celda[] | undefined) =>
   });
 
 /** Texto de encabezado por columna: la fila y, si la de abajo es «grupo · genérico · específico», también esa. */
-export function encabezadosDe(
-  filas: Celda[][],
-  fila: number,
-): { textos: string[]; datos: number } {
+export function encabezadosDe(filas: Celda[][], fila: number): { textos: string[]; datos: number } {
   const ancho = anchoDe(filas);
   const conSub = !esSubencabezado(filas[fila]) && esSubencabezado(filas[fila + 1]);
   const textos: string[] = [];

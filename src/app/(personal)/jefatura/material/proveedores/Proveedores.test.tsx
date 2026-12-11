@@ -143,7 +143,13 @@ describe("ficha del proveedor", () => {
 describe("alta por pasos", () => {
   it("1. ¿Quién es?", () => {
     const html = renderToStaticMarkup(
-      <AltaContrato modo={{ tipo: "nuevo" }} hoy="2026-06-15" alSalir={nada} alGuardado={nada} alSubirExcel={nada} />,
+      <AltaContrato
+        modo={{ tipo: "nuevo" }}
+        hoy="2026-06-15"
+        alSalir={nada}
+        alGuardado={nada}
+        alSubirExcel={nada}
+      />,
     );
     expect(html).toContain("1. Proveedor");
     expect(html).toContain("2. Contrato");

@@ -36,7 +36,12 @@ export interface ElementoCotejo {
     empresa: string | null;
   } | null;
   /** Precio de antes ({precio, anio, empresa}) o, en una repetida, el del renglón que se queda. */
-  referencia: { precio: number | null; anio: number | null; empresa: string | null; fila: number | null } | null;
+  referencia: {
+    precio: number | null;
+    anio: number | null;
+    empresa: string | null;
+    fila: number | null;
+  } | null;
   dueno: {
     empresa: string;
     numero: string;
@@ -411,12 +416,18 @@ export function resaltar(t: string, otro: string): Trozo[] {
               .replace(/[^a-z0-9./]+/g, ""),
           ),
         );
-    const marca = !!f && !VACIAS.has(f) && !del.has(f);
-    const ultimo = trozos[trozos.length - 1];
-    if (ultimo && ultimo.marca === marca) ultimo.texto += parte;
-    else trozos.push({ texto: parte, marca });
+    trozos.push({ texto: parte, marca: !!f && !VACIAS.has(f) && !del.has(f) });
   }
-  return trozos;
+  // Un espacio entre dos palabras marcadas va dentro de la marca; luego se juntan los iguales.
+  trozos.forEach((x, i) => {
+    if (/^\s+$/.test(x.texto) && trozos[i - 1]?.marca && trozos[i + 1]?.marca) x.marca = true;
+  });
+  return trozos.reduce<Trozo[]>((juntos, x) => {
+    const ultimo = juntos[juntos.length - 1];
+    if (ultimo && ultimo.marca === x.marca) ultimo.texto += x.texto;
+    else juntos.push({ ...x });
+    return juntos;
+  }, []);
 }
 
 /** Corta un texto largo en una palabra completa. */

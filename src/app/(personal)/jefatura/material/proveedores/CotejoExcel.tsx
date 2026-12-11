@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Boton, clases, Icono, Insignia } from "@/componentes/ui";
+import { Boton, clases, Icono, Insignia, prefiereMenosMovimiento } from "@/componentes/ui";
 import { fechaLarga, formatoPesos, plural } from "@/lib/material/contratos";
 import {
   conteos,
@@ -62,7 +62,9 @@ export function CotejoExcel({
   return (
     <>
       <div className="flex flex-col gap-0.5 px-1">
-        <h3 className="text-titulo-3 font-bold text-texto">La app compara con el catálogo nacional</h3>
+        <h3 className="text-titulo-3 font-bold text-texto">
+          La app compara con el catálogo nacional
+        </h3>
         <p className="text-subencabezado text-texto-secundario">
           Por clave y por descripción. Nada se aplica solo: tú decides cada diferencia.
         </p>
@@ -84,7 +86,17 @@ export function CotejoExcel({
                 role="tab"
                 aria-selected={actual === c.tipo}
                 aria-controls={idDetalle}
-                onClick={() => alElegirCaja(c.tipo)}
+                onClick={() => {
+                  alElegirCaja(c.tipo);
+                  // En el teléfono las tarjetas quedan abajo de las cajas: se llevan a la vista.
+                  if (!window.matchMedia("(min-width: 1024px)").matches)
+                    requestAnimationFrame(() =>
+                      document.getElementById(idDetalle)?.scrollIntoView({
+                        block: "start",
+                        behavior: prefiereMenosMovimiento() ? "auto" : "smooth",
+                      }),
+                    );
+                }}
                 className={clases(
                   "esquina-continua flex min-h-[4.25rem] flex-col items-start justify-center gap-0.5 rounded-[14px] px-3.5 py-2.5 text-left shadow-tarjeta focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco active:bg-superficie-presionada",
                   actual === c.tipo
@@ -119,7 +131,7 @@ export function CotejoExcel({
           role="tabpanel"
           aria-label={ETIQUETA_TIPO[actual]}
           aria-busy={actualizando}
-          className="flex min-w-0 flex-col gap-2.5"
+          className="flex min-w-0 scroll-mt-20 flex-col gap-2.5"
         >
           {actual === "cuadra" ? (
             <Cuadran lista={de} />
@@ -173,7 +185,11 @@ function Cuadran({ lista }: { lista: ElementoCotejo[] }) {
             onClick={() => setVer((v) => (v >= lista.length ? 0 : v + 50))}
             className="flex min-h-11 w-full items-center justify-center gap-1 border-t border-separador text-subencabezado font-semibold text-acento focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado"
           >
-            {ver === 0 ? "Ver cuáles" : ver >= lista.length ? "Ocultar" : `Ver ${Math.min(50, lista.length - ver)} más`}
+            {ver === 0
+              ? "Ver cuáles"
+              : ver >= lista.length
+                ? "Ocultar"
+                : `Ver ${Math.min(50, lista.length - ver)} más`}
           </button>
         </>
       ) : null}
@@ -192,7 +208,9 @@ function Tarjetas({
 }) {
   const [cuantas, setCuantas] = useState(DE_A);
   // Primero lo que falta decidir.
-  const orden = [...lista].sort((a, b) => Number(b.pendiente) - Number(a.pendiente) || a.fila - b.fila);
+  const orden = [...lista].sort(
+    (a, b) => Number(b.pendiente) - Number(a.pendiente) || a.fila - b.fila,
+  );
   return (
     <>
       {orden.slice(0, cuantas).map((e) => (
@@ -281,8 +299,8 @@ function TarjetaDiferencia({
         </b>{" "}
         y aquí a{" "}
         <b className="text-texto">{e.precio !== null ? formatoPesos(e.precio) : "sin precio"}</b>.
-        Una clave lleva un solo precio por contrato: se queda la del renglón {e.filas} (el precio
-        se corrige después en el grupo).
+        Una clave lleva un solo precio por contrato: se queda la del renglón {e.filas} (el precio se
+        corrige después en el grupo).
       </p>
     );
   } else {
@@ -321,7 +339,12 @@ function TarjetaDiferencia({
               «{decision.nota}»
             </span>
           ) : null}
-          <Boton variante="plano" tamano="compacto" onClick={() => alDecidir(null)} className="ml-auto">
+          <Boton
+            variante="plano"
+            tamano="compacto"
+            onClick={() => alDecidir(null)}
+            className="ml-auto"
+          >
             Cambiar
           </Boton>
         </div>
@@ -352,7 +375,9 @@ function TarjetaDiferencia({
               variante={i === 0 ? "tintado" : "gris"}
               title={AYUDA[d]}
               onClick={() =>
-                d === "otra_clave" || d === "excepcion" ? setEditando(d) : alDecidir({ decision: d })
+                d === "otra_clave" || d === "excepcion"
+                  ? setEditando(d)
+                  : alDecidir({ decision: d })
               }
             >
               {e.tipo === "clave" && d === "pasar"
@@ -389,8 +414,14 @@ function LadoALado({ e }: { e: ElementoCotejo }) {
   const [largo, setLargo] = useState(false);
   const cat = e.catalogo?.descripcion ?? e.sugerencia?.descripcion ?? "";
   const comparar = e.tipo === "otra" || e.tipo === "noesta";
-  const izq = comparar ? resaltar(e.descripcion || "Sin descripción", cat) : [{ texto: e.descripcion, marca: false }];
-  const der = e.catalogo ? (comparar ? resaltar(e.catalogo.descripcion, e.descripcion) : [{ texto: e.catalogo.descripcion, marca: false }]) : [];
+  const izq = comparar
+    ? resaltar(e.descripcion || "Sin descripción", cat)
+    : [{ texto: e.descripcion, marca: false }];
+  const der = e.catalogo
+    ? comparar
+      ? resaltar(e.catalogo.descripcion, e.descripcion)
+      : [{ texto: e.catalogo.descripcion, marca: false }]
+    : [];
   const hayMas = e.descripcion.length > 220 || (e.catalogo?.descripcion.length ?? 0) > 220;
   const antes = e.referencia?.precio ?? null;
   const veces = vecesPrecio(e.precio, antes);

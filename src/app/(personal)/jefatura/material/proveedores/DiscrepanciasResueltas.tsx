@@ -17,7 +17,10 @@ import { leerFichaEmpresa } from "./acciones";
 import { deshacerCarga } from "./acciones-excel";
 import { Grupo } from "./piezas";
 
-const SIN_CONEXION = () => ({ ok: false as const, error: "No hubo conexión. Vuelve a intentarlo." });
+const SIN_CONEXION = () => ({
+  ok: false as const,
+  error: "No hubo conexión. Vuelve a intentarlo.",
+});
 const cuando = (iso: string) => (iso ? fechaHoraMerida(new Date(iso)) : "");
 
 /** Cuántas discrepancias resueltas tiene un contrato (de sus cargas aplicadas). */
@@ -85,13 +88,25 @@ export function DiscrepanciasResueltas({
         {avisos}
         {cargas.map((c) => (
           <div key={c.id} className="flex flex-col gap-1.5">
-            <div className="flex flex-wrap items-center gap-2 px-1">
-              <Icono nombre="cuadricula" tamano={15} grosor={2.3} className="text-texto-secundario" />
-              <span className="min-w-0 flex-1 text-pie text-texto-secundario [overflow-wrap:anywhere]">
-                <b className="text-texto">{c.archivo}</b> · {cuando(c.creadoEn)} · {c.quien} ·{" "}
-                {plural(c.claves, "clave", "claves")}
-              </span>
-              {c.estado === "deshecha" ? <Insignia tono="gris">Deshecha</Insignia> : null}
+            <div className="flex flex-col items-start gap-1.5 px-1">
+              <div className="flex w-full items-start gap-2">
+                <Icono
+                  nombre="cuadricula"
+                  tamano={15}
+                  grosor={2.3}
+                  className="mt-0.5 shrink-0 text-texto-secundario"
+                />
+                <span className="min-w-0 flex-1 text-pie text-texto-secundario [overflow-wrap:anywhere]">
+                  <b className="text-texto">{c.archivo}</b>
+                  <br />
+                  {cuando(c.creadoEn)} · {c.quien} · {plural(c.claves, "clave", "claves")}
+                </span>
+                {c.estado === "deshecha" ? (
+                  <Insignia tono="gris" className="shrink-0">
+                    Deshecha
+                  </Insignia>
+                ) : null}
+              </div>
               {c === ultima ? (
                 <Boton
                   variante="gris"

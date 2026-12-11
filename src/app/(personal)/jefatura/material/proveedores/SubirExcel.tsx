@@ -74,7 +74,10 @@ const ACCIONES: AccionesExcel = {
 
 /** Lo que cabe en una acción del servidor (1 MB), con holgura. */
 const ENVIO_MAX_BYTES = 900_000;
-const SIN_CONEXION = () => ({ ok: false as const, error: "No hubo conexión. Vuelve a intentarlo." });
+const SIN_CONEXION = () => ({
+  ok: false as const,
+  error: "No hubo conexión. Vuelve a intentarlo.",
+});
 
 /** Clave de envío (uuid v4) para que un doble toque no aplique dos veces. */
 function nuevaClave(): string {
@@ -154,7 +157,14 @@ export function SubirExcel({
       const l =
         (guardado ? lecturaGuardada(libro, guardado) : null) ??
         proponerLectura(libro) ??
-        lecturaEn(libro, Math.max(0, libro.hojas.findIndex((h) => !h.oculta)), 0);
+        lecturaEn(
+          libro,
+          Math.max(
+            0,
+            libro.hojas.findIndex((h) => !h.oculta),
+          ),
+          0,
+        );
       setArchivo({ nombre: f.name, libro });
       setLectura(l);
       setCambiar(faltaParaLeer(l.acomodo) !== null);
@@ -193,7 +203,9 @@ export function SubirExcel({
     const falta = faltaParaLeer(lectura.acomodo);
     if (falta) return setError(`Señala la columna de ${falta}.`);
     if (leido.renglones.length === 0)
-      return setError("Con esas columnas no sale ningún renglón con clave. Revisa la hoja y la fila.");
+      return setError(
+        "Con esas columnas no sale ningún renglón con clave. Revisa la hoja y la fila.",
+      );
     if (leido.renglones.length > RENGLONES_MAX)
       return setError(`El Excel trae más de ${RENGLONES_MAX} renglones; súbelo por partes.`);
     if (new Blob([JSON.stringify(envio)]).size > ENVIO_MAX_BYTES)
@@ -217,7 +229,9 @@ export function SubirExcel({
     // Se ve al instante; la base vuelve a cotejar (puede aparecer una clave repetida o con dueño).
     setElementos((l) =>
       (l ?? []).map((e) =>
-        e.id === id ? { ...e, decision: d, pendiente: d === null, fuera: d?.decision === "fuera" } : e,
+        e.id === id
+          ? { ...e, decision: d, pendiente: d === null, fuera: d?.decision === "fuera" }
+          : e,
       ),
     );
     iniciarActualizar(async () => {
@@ -231,19 +245,21 @@ export function SubirExcel({
     if (!archivo || !lectura || !elementos) return;
     setError(null);
     iniciar(async () => {
-      const r = await acciones.aplicarExcel(
-        contrato.id,
-        version,
-        idempotencia,
-        {
-          nombre: archivo.nombre.slice(0, 200),
-          hoja: archivo.libro.hojas[lectura.hoja]?.nombre ?? "Hoja",
-          filaEncabezado: lectura.encabezado + 1,
-          acomodo: acomodoParaGuardar(archivo.libro, lectura),
-        },
-        envio,
-        decisionesParaEnviar(decisiones, elementos),
-      ).catch(siFallaLaAccion(SIN_CONEXION));
+      const r = await acciones
+        .aplicarExcel(
+          contrato.id,
+          version,
+          idempotencia,
+          {
+            nombre: archivo.nombre.slice(0, 200),
+            hoja: archivo.libro.hojas[lectura.hoja]?.nombre ?? "Hoja",
+            filaEncabezado: lectura.encabezado + 1,
+            acomodo: acomodoParaGuardar(archivo.libro, lectura),
+          },
+          envio,
+          decisionesParaEnviar(decisiones, elementos),
+        )
+        .catch(siFallaLaAccion(SIN_CONEXION));
       if (!r.ok) {
         setError(r.error);
         await cotejar(decisionesParaEnviar(decisiones, elementos));
@@ -259,9 +275,9 @@ export function SubirExcel({
     if (!resultado) return;
     setError(null);
     iniciar(async () => {
-      const r = await acciones.deshacerCarga(resultado.id, resultado.version).catch(
-        siFallaLaAccion(SIN_CONEXION),
-      );
+      const r = await acciones
+        .deshacerCarga(resultado.id, resultado.version)
+        .catch(siFallaLaAccion(SIN_CONEXION));
       if (!r.ok) return setError(r.error);
       setVersion(r.valor);
       setIdempotencia(nuevaClave());
@@ -281,7 +297,12 @@ export function SubirExcel({
   const faltan = elementos ? pendientes(elementos) : 0;
 
   return (
-    <div className={clases("mx-auto flex w-full flex-col gap-4 pb-4", paso === "cotejo" ? "max-w-6xl" : "max-w-3xl")}>
+    <div
+      className={clases(
+        "mx-auto flex w-full flex-col gap-4 pb-4",
+        paso === "cotejo" ? "max-w-6xl" : "max-w-3xl",
+      )}
+    >
       <button
         type="button"
         onClick={() => alSalir(cambio)}
@@ -290,12 +311,10 @@ export function SubirExcel({
         <Icono nombre="chevron-derecha" tamano={17} grosor={2.6} className="rotate-180" />
         {empresa}
       </button>
-      <div className="flex flex-col gap-0.5 px-1">
-        <h2 className="text-titulo-2 font-bold text-texto">Subir su Excel</h2>
-        <p className="text-subencabezado text-texto-secundario [overflow-wrap:anywhere]">
-          Contrato {contrato.anio} · {contrato.numero}
-        </p>
-      </div>
+      <h2 className="sr-only">Subir su Excel</h2>
+      <p className="-mt-2 px-1 text-subencabezado text-texto-secundario [overflow-wrap:anywhere]">
+        Contrato {contrato.anio} · {contrato.numero}
+      </p>
       <ol aria-label="Pasos" className="grid list-none grid-cols-3 gap-2 pl-0">
         {pasos.map((p, i) => (
           <li
@@ -428,7 +447,12 @@ export function SubirExcel({
                 </span>
               }
             >
-              <Boton variante="gris" tamano="grande" onClick={() => irA("columnas")} disabled={ocupado}>
+              <Boton
+                variante="gris"
+                tamano="grande"
+                onClick={() => irA("columnas")}
+                disabled={ocupado}
+              >
                 Atrás
               </Boton>
               <Boton
@@ -619,7 +643,11 @@ function PasoColumnas({
   ];
   const poner = (campo: CampoSimple, v: string) =>
     alCambiarLectura({ ...lectura, acomodo: { ...a, [campo]: v === "" ? null : Number(v) } });
-  const letras = (cols: number[]) => cols.map(letraDeColumna).join(", ").replace(/, ([^,]*)$/, " y $1");
+  const letras = (cols: number[]) =>
+    cols
+      .map(letraDeColumna)
+      .join(", ")
+      .replace(/, ([^,]*)$/, " y $1");
   const ejemploClave = primero
     ? `${primero.claveExcel || "—"} → ${primero.clave ?? "no se pudo armar"}`
     : "—";
@@ -627,12 +655,7 @@ function PasoColumnas({
   const tarjeta = (titulo: string, columna: string | null, ejemplo: ReactNode, nota?: string) => (
     <div className="flex min-w-0 flex-col gap-1 rounded-[14px] bg-superficie px-3.5 py-3 shadow-tarjeta">
       <span className="text-pie font-semibold text-texto-secundario">{titulo}</span>
-      <b
-        className={clases(
-          "text-cuerpo",
-          columna ? "text-texto" : "text-naranja-texto",
-        )}
-      >
+      <b className={clases("text-cuerpo", columna ? "text-texto" : "text-naranja-texto")}>
         {columna ?? "Sin reconocer"}
       </b>
       <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">{ejemplo}</span>
@@ -668,7 +691,9 @@ function PasoColumnas({
           "Grupo del contrato",
           a.grupo !== null ? `Columna ${letraDeColumna(a.grupo)}` : null,
           primero ? `«${corta(primero.grupo, 50)}»` : "—",
-          a.grupo === null ? "Sin columna: se usa el título de arriba o un grupo único." : undefined,
+          a.grupo === null
+            ? "Sin columna: se usa el título de arriba o un grupo único."
+            : undefined,
         )}
         {tarjeta(
           "Precio sin IVA",
@@ -745,35 +770,41 @@ function PasoColumnas({
                 a.clave?.tipo === "tres" ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1",
               )}
             >
-              {(a.clave?.tipo === "tres" ? a.clave.cols : [a.clave?.col ?? null]).map((c, i, todas) => (
-                <Selector
-                  key={i}
-                  etiqueta={todas.length === 3 ? ["Grupo", "Genérico", "Específico"][i] : "Columna de la clave"}
-                  value={c === null ? "" : String(c)}
-                  opciones={opciones.slice(1)}
-                  marcador="Elige la columna"
-                  onChange={(e) => {
-                    const v = Number(e.currentTarget.value);
-                    alCambiarLectura({
-                      ...lectura,
-                      acomodo: {
-                        ...a,
-                        clave:
-                          a.clave?.tipo === "tres"
-                            ? {
-                                tipo: "tres",
-                                cols: a.clave.cols.map((x, j) => (j === i ? v : x)) as [
-                                  number,
-                                  number,
-                                  number,
-                                ],
-                              }
-                            : { tipo: "una", col: v },
-                      },
-                    });
-                  }}
-                />
-              ))}
+              {(a.clave?.tipo === "tres" ? a.clave.cols : [a.clave?.col ?? null]).map(
+                (c, i, todas) => (
+                  <Selector
+                    key={i}
+                    etiqueta={
+                      todas.length === 3
+                        ? ["Grupo", "Genérico", "Específico"][i]
+                        : "Columna de la clave"
+                    }
+                    value={c === null ? "" : String(c)}
+                    opciones={opciones.slice(1)}
+                    marcador="Elige la columna"
+                    onChange={(e) => {
+                      const v = Number(e.currentTarget.value);
+                      alCambiarLectura({
+                        ...lectura,
+                        acomodo: {
+                          ...a,
+                          clave:
+                            a.clave?.tipo === "tres"
+                              ? {
+                                  tipo: "tres",
+                                  cols: a.clave.cols.map((x, j) => (j === i ? v : x)) as [
+                                    number,
+                                    number,
+                                    number,
+                                  ],
+                                }
+                              : { tipo: "una", col: v },
+                        },
+                      });
+                    }}
+                  />
+                ),
+              )}
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -878,7 +909,13 @@ function PasoListo({
           <br />
           <span className="text-texto-secundario">Se puede deshacer.</span>
         </span>
-        <Boton variante="gris" icono="deshacer" onClick={alDeshacer} cargando={ocupado} textoCargando="Deshaciendo…">
+        <Boton
+          variante="gris"
+          icono="deshacer"
+          onClick={alDeshacer}
+          cargando={ocupado}
+          textoCargando="Deshaciendo…"
+        >
           Deshacer
         </Boton>
       </div>
@@ -910,7 +947,9 @@ function PasoListo({
                 className="flex min-h-[3.25rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 [&+&]:border-t [&+&]:border-separador"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <b className="text-subencabezado text-texto [overflow-wrap:anywhere]">{s.nombre}</b>
+                  <b className="text-subencabezado text-texto [overflow-wrap:anywhere]">
+                    {s.nombre}
+                  </b>
                   {s.origen === "sugerido" ? (
                     <span className="text-pie text-texto-secundario">Sistema sugerido</span>
                   ) : null}

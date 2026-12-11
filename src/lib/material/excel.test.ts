@@ -26,8 +26,10 @@ import {
  * columnas, partida en una sola celda combinada, sistema combinado hacia abajo, fila de totales,
  * hoja de instrumental y una hoja oculta de resumen. Empresas y precios inventados.
  */
-const DESC_DCP = "Placas rectas, con orificios de compresión dinámica para tornillos de 3.5 y 4.0 mm.";
-const DESC_TORN = "Tornillos para hueso cortical, de 3.5 mm de diámetro. Longitud: de 10.0 mm a 110.0 mm.";
+const DESC_DCP =
+  "Placas rectas, con orificios de compresión dinámica para tornillos de 3.5 y 4.0 mm.";
+const DESC_TORN =
+  "Tornillos para hueso cortical, de 3.5 mm de diámetro. Longitud: de 10.0 mm a 110.0 mm.";
 
 function anexo(): HojaLeida {
   const filas: Celda[][] = [
@@ -53,13 +55,69 @@ function anexo(): HojaLeida {
       "MONTO CON IVA",
     ],
     [null, null, null, null, "GRUPO", "GENÉRICO", "ESPECÍFICO"],
-    ["ÚNICA", 1, "Antebrazo", "SISTEMA DE PLACAS 3.5", 60, 725, 1642, DESC_DCP, "PIEZA", 1, 1100, 1100, 1276],
+    [
+      "ÚNICA",
+      1,
+      "Antebrazo",
+      "SISTEMA DE PLACAS 3.5",
+      60,
+      725,
+      1642,
+      DESC_DCP,
+      "PIEZA",
+      1,
+      1100,
+      1100,
+      1276,
+    ],
     [null, 2, null, null, "060", "899", "0305", DESC_TORN, "PIEZA", 1, "$ 45.50", 45.5, 52.78],
     ["MIEMBRO PÉLVICO", "MIEMBRO PÉLVICO", "MIEMBRO PÉLVICO", "MIEMBRO PÉLVICO"],
-    [null, 3, "Cadera", "SISTEMA DHS", 60, 725, 5338, "Placa para tornillo dinámico de cadera.", "PIEZA", 1, 4100.4, 4100.4, 4756.46],
-    [null, 4, null, null, 60, 725, "53a8", "Clave con letra (error de dedo)", "PIEZA", 1, 10, 10, 11.6],
+    [
+      null,
+      3,
+      "Cadera",
+      "SISTEMA DHS",
+      60,
+      725,
+      5338,
+      "Placa para tornillo dinámico de cadera.",
+      "PIEZA",
+      1,
+      4100.4,
+      4100.4,
+      4756.46,
+    ],
+    [
+      null,
+      4,
+      null,
+      null,
+      60,
+      725,
+      "53a8",
+      "Clave con letra (error de dedo)",
+      "PIEZA",
+      1,
+      10,
+      10,
+      11.6,
+    ],
     [null, 5, null, null, null, null, null, "Renglón sin clave ni precio", "PIEZA"],
-    ["TOTAL", "TOTAL", "TOTAL", "TOTAL", "TOTAL", "TOTAL", "TOTAL", "TOTAL", null, null, null, 5255.9, 6096.84],
+    [
+      "TOTAL",
+      "TOTAL",
+      "TOTAL",
+      "TOTAL",
+      "TOTAL",
+      "TOTAL",
+      "TOTAL",
+      "TOTAL",
+      null,
+      null,
+      null,
+      5255.9,
+      6096.84,
+    ],
     ["Firma del proveedor"],
   ];
   return {
@@ -100,7 +158,10 @@ const libro = (): LibroLeido => ({
     {
       nombre: "Sets e instrumental",
       oculta: false,
-      filas: [["SISTEMA", "INSTRUMENTAL QUE SE PRESTA"], ["DHS", "Caja de instrumental completa"]],
+      filas: [
+        ["SISTEMA", "INSTRUMENTAL QUE SE PRESTA"],
+        ["DHS", "Caja de instrumental completa"],
+      ],
       combinadas: [],
     },
     {
