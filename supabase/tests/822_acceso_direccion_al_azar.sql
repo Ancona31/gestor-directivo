@@ -8,7 +8,8 @@
 -- · fn_cambiar_direccion_hospital: solo el jefe titular (ni el suplente, ni el residente, ni una
 --   sesión sin cuenta); revoca la vigente y crea otra; la anterior ya no lleva a la unidad; evento
 --   en cada servicio de la unidad y aviso a la jefatura del OTRO servicio; nada en B.
--- · Enfriamiento: un cambio por unidad cada 24 h (también desde otro servicio del hospital).
+-- · Enfriamiento: un cambio por unidad cada 24 h (también desde otro servicio del hospital); la
+--   siembra de 0822 no cuenta como cambio.
 -- · Privilegios: solo authenticated ejecuta fn_cambiar_direccion_hospital; las internas, nadie.
 begin;
 set constraints all immediate;
@@ -129,6 +130,16 @@ begin
   end loop;
 end $$;
 
+-- Tercera auditoría (H): la siembra de 0822 en B (sustituye una puesta a mano) no cuenta como
+-- cambio: su jefe podrá cambiarla hoy mismo (abajo).
+do $$ begin
+  set constraints privado.codigo_hospital_siempre deferred;
+  update privado.codigos_hospital set revocado_en = now() where unidad_id = pg_temp.u('a2') and revocado_en is null;
+  perform app.crear_codigo_hospital(pg_temp.u('a2'));
+  perform app.registrar_evento_acceso(pg_temp.u('b2'), 'direccion_creada', null, null, 'siembra');
+  set constraints privado.codigo_hospital_siempre immediate;
+end $$;
+
 -- ── 4. Cambiar la dirección ────────────────────────────────────────────────────
 create temp table antes on commit drop as
   select pg_temp.vigente(pg_temp.u('a1')) as a, pg_temp.vigente(pg_temp.u('a2')) as b;
@@ -171,7 +182,7 @@ begin
   assert not exists (select from public.eventos_acceso e where e.tipo = 'direccion_cambiada'
                        and e.detalle like '%' || pg_temp.vigente(pg_temp.u('a1')) || '%');
   -- La vecina: igual que antes, sin eventos ni avisos.
-  assert pg_temp.vigente(pg_temp.u('a2')) = (select b from antes) and pg_temp.codigos(pg_temp.u('a2')) = 1;
+  assert pg_temp.vigente(pg_temp.u('a2')) = (select b from antes) and pg_temp.codigos(pg_temp.u('a2')) = 2;
   assert pg_temp.eventos(pg_temp.u('b2'), 'direccion_cambiada') = 0 and pg_temp.avisos(pg_temp.u('b2')) = 0;
 end $$;
 -- Enfriamiento: otra vez en menos de 24 h, no (55000); la de A no cambia.
@@ -191,8 +202,11 @@ do $$ begin
 end $$;
 reset role;
 -- Pasadas 24 h, sí.
-update privado.codigos_hospital set revocado_en = now() - interval '25 hours'
- where unidad_id = pg_temp.u('a1') and revocado_en is not null;
+-- (La bitácora es inmutable: se envejece sin disparadores, solo en esta prueba.)
+set local session_replication_role = replica;
+update public.eventos_acceso set ocurrido_en = now() - interval '25 hours'
+ where unidad_id = pg_temp.u('a1') and tipo = 'direccion_cambiada';
+set local session_replication_role = origin;
 set local role authenticated;
 select pg_temp.como(pg_temp.u('f1'));
 do $$ begin
@@ -203,7 +217,7 @@ do $$ begin
   assert pg_temp.codigos(pg_temp.u('a1')) = 3;
 end $$;
 
--- El jefe de B cambia solo la suya.
+-- El jefe de B cambia solo la suya (la siembra de hoy no le cuenta).
 set local role authenticated;
 select pg_temp.como(pg_temp.u('f2'));
 do $$

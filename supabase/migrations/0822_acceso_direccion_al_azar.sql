@@ -29,6 +29,7 @@
 --    código) en la bitácora de acceso de cada servicio de la unidad y avisa a la jefatura de los
 --    demás servicios. Devuelve el código nuevo. La unidad sale de la sesión; no recibe parámetros.
 --    Enfriamiento: un cambio por unidad cada 24 h (55000; el hint lleva cuándo se puede otra vez).
+--    Cuenta el evento 'direccion_cambiada' de una jefatura; la siembra (6) no cuenta.
 -- 6. Siembra: cada unidad que hoy no tiene código vigente, o tiene uno que no es del formato al
 --    azar (puesto a mano), recibe uno al azar, una por una; la anterior se revoca y se avisa.
 -- 7. app.agregar_tipos_evento_acceso(text[]) (interna, para esta y las siguientes migraciones):
@@ -180,11 +181,14 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('codigo_hospital:' || v_unidad::text, 0));
   -- Enfriamiento: un cambio por unidad cada 24 h (un error o un clic de más no deja al hospital
   -- cambiando de dirección; si se filtra otra vez, al día siguiente).
-  if exists (select from privado.codigos_hospital c
-              where c.unidad_id = v_unidad and c.revocado_en > now() - interval '24 hours') then
+  -- Cuenta solo el cambio de una jefatura ('direccion_cambiada'), no la siembra (6, 'direccion_creada').
+  if exists (select from public.eventos_acceso e
+              where e.unidad_id = v_unidad and e.tipo = 'direccion_cambiada'
+                and e.ocurrido_en > now() - interval '24 hours') then
     raise exception 'La dirección ya se cambió en las últimas 24 horas' using errcode = '55000',
-      hint = to_char(((select max(c.revocado_en) from privado.codigos_hospital c
-                        where c.unidad_id = v_unidad) + interval '24 hours') at time zone 'UTC',
+      hint = to_char(((select max(e.ocurrido_en) from public.eventos_acceso e
+                        where e.unidad_id = v_unidad and e.tipo = 'direccion_cambiada')
+                      + interval '24 hours') at time zone 'UTC',
                      'YYYY-MM-DD"T"HH24:MI:SS"Z"');
   end if;
   -- La guarda «nunca sin dirección» se revisa al final (aunque quien llama la haya puesto inmediata):
