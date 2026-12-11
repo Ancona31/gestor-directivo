@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  errorCamas,
-  errorQuirofano,
-  errorUmbral,
-  leerQuirofano,
-  quirofanoParaGuardar,
-  UMBRALES_EDITABLES,
-  valorUmbral,
-} from "./configuracion";
+import * as configuracion from "./configuracion";
+import { errorCamas, errorUmbral, UMBRALES_EDITABLES, valorUmbral } from "./configuracion";
 import {
   agregarAlRol,
   diferenciaDias,
@@ -161,25 +154,12 @@ describe("configuración del servicio", () => {
     expect(errorCamas(2.5)).not.toBeNull();
   });
 
-  it("quirófano: lee la forma de fábrica y conserva claves ajenas al guardar", () => {
-    const fabrica = {
-      turnos: { matutino: "08:00", vespertino: "14:00" },
-      tiempo_muerto_min: 45,
-      cirugias_por_turno_sin_aviso: 2,
-      otra: true,
-    };
-    const leida = leerQuirofano(fabrica);
-    expect(leida).toEqual({
-      matutino: "08:00",
-      vespertino: "14:00",
-      tiempoMuertoMin: 45,
-      cirugiasPorTurno: 2,
-    });
-    expect(quirofanoParaGuardar(fabrica, { ...leida, tiempoMuertoMin: 30 })).toEqual({
-      ...fabrica,
-      tiempo_muerto_min: 30,
-    });
-    expect(errorQuirofano(leida)).toBeNull();
-    expect(errorQuirofano({ ...leida, vespertino: "07:00" })).not.toBeNull();
+  it("los turnos del quirófano ya no se editan en Jefatura › Servicio (son del hospital)", () => {
+    // Antes: leerQuirofano, quirofanoParaGuardar y errorQuirofano editaban turnos, tiempo muerto y
+    // «cirugías por turno sin aviso». Hoy viven en Quirófano › Configuración (0860–0861).
+    const nombres = Object.keys(configuracion);
+    expect(nombres).not.toContain("leerQuirofano");
+    expect(nombres).not.toContain("quirofanoParaGuardar");
+    expect(nombres).not.toContain("errorQuirofano");
   });
 });
