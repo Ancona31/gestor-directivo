@@ -146,6 +146,51 @@ test("PIN del jefe: lo crea con passkey, entra con él, 5 fallos lo bloquean sin
   await context.close();
 });
 
+// 10 dic (0821): «Mi pin de jefe se queda en 4… con opción de cambiar a 6 si después yo lo cambio».
+test("PIN del jefe de 6: 5 números no se aceptan, lo crea de 6 y entra solo a la sexta tecla", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const j = await sembrarJefatura();
+  exigirSegundoFactor(await idDe(j.servicioId, j.jefe));
+  const context = await browser.newContext({
+    baseURL: LOCAL,
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await context.newPage();
+  await autenticadorVirtual(context, page);
+  await contrasena(page, j);
+  await expect(page).toHaveURL(/\/entrar\/segundo-factor/);
+  await page.getByRole("button", { name: "Registrar huella o cara" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+  await page.goto(`${LOCAL}/jefatura/mi-pin`);
+  await page.getByRole("button", { name: "Crear mi PIN" }).click();
+  const modal = page.getByRole("dialog", { name: "Crear mi PIN" });
+  await modal.getByLabel("PIN nuevo").fill("72946");
+  await modal.getByLabel("Escríbelo otra vez").fill("72946");
+  await modal.getByRole("button", { name: "Guardar PIN" }).click();
+  await expect(modal.getByText("El PIN son 4 o 6 números.")).toBeVisible();
+  await modal.getByLabel("PIN nuevo").fill("729461");
+  await modal.getByLabel("Escríbelo otra vez").fill("729461");
+  await modal.getByRole("button", { name: "Guardar PIN" }).click();
+  await expect(page.getByText("PIN creado.").first()).toBeVisible();
+
+  // Otro día: con cuatro teclas no se envía; a la sexta entra solo.
+  await cerrarSesion(context);
+  await contrasena(page, j);
+  await expect(page).toHaveURL(/\/entrar\/verificar/);
+  await page.getByRole("button", { name: "Usar mi PIN" }).click();
+  const campo = page.getByLabel("PIN", { exact: true });
+  await campo.pressSequentially("7294");
+  await expect(page.getByText(/PIN incorrecto/)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/entrar\/verificar/);
+  await campo.pressSequentially("61");
+  await expect(page).toHaveURL(/\/jefatura$/);
+  expect(ultimoMetodo(j.servicioId)).toBe("pin");
+  await context.close();
+});
+
 // Ajustes del 6 dic (0603): «ventana de 12 h desde el último uso; al vencer, mandar a confirmar
 // con el PIN en vez de “sin acceso”», PIN obvios rechazados y el renglón siempre a la vista.
 test("PIN del jefe: rechaza los obvios, a las 12 h sin uso pide el PIN y regresa, y a media pantalla no pierde lo escrito", async ({

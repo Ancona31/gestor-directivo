@@ -13,9 +13,27 @@ export const RUTA_TEMA = "/tema";
 /** Registro de la huella, cara o PIN de un dispositivo personal recién dado de alta. */
 export const RUTA_PROTEGER = "/proteger";
 
+/** Primer ingreso con código (o sin PIN de 6 todavía): crear el PIN y la huella (0805, 0811). */
+export const RUTA_BIENVENIDA = "/bienvenida";
+
+/** Entrada del jefe con correo y contraseña (pública). */
+export const RUTA_ENTRAR_JEFE = "/entrar";
+
+/** Entrada del hospital en un equipo nuevo: nombre + PIN, huella o código (pública). */
+export const RUTA_ENTRADA = "/entrada";
+
+/** Dirección fija de cada hospital: /h/<código> (pública; deja el hospital en el equipo). */
+export const RUTA_HOSPITAL = "/h";
+
+/** «Este enlace ya no sirve» (pública): el enlace personal de antes, tras la transición (0808). */
+export const RUTA_ENLACE_APAGADO = "/enlace-apagado";
+
+/** Cookie httpOnly con el código del hospital que este equipo recuerda (nunca un id de unidad). */
+export const COOKIE_HOSPITAL = "gd_hospital";
+
 /** Pantallas que un dispositivo bloqueado o sin proteger todavía puede abrir. */
 export function rutaDeAcceso(ruta: string): boolean {
-  return [RUTA_DESBLOQUEAR, RUTA_PROTEGER].some(
+  return [RUTA_DESBLOQUEAR, RUTA_PROTEGER, RUTA_BIENVENIDA].some(
     (base) => ruta === base || ruta.startsWith(`${base}/`),
   );
 }
@@ -25,3 +43,33 @@ export const RUTA_MI_PIN = "/jefatura/mi-pin";
 
 /** Cookie (no secreta) con lo que se usó la última vez en este equipo para confirmar la cuenta. */
 export const COOKIE_CONFIRMAR_CON = "gd_confirmar_con";
+
+/** Jefatura › Accesos: lista, códigos de la hoja y de 10 minutos. */
+export const RUTA_JEFATURA_ACCESOS = "/jefatura/accesos";
+
+/**
+ * Pantallas de acceso que no deben quedar en ninguna caché compartida ni dejar su dirección en el
+ * Referer de lo que carguen (cierre de Acceso, parte N): la entrada del hospital, la del jefe, el
+ * primer ingreso, desbloquear, Mi acceso, la colegiada, el proveedor, Jefatura › Accesos y sus
+ * vecinas. El proxy
+ * les pone CABECERAS_SIN_RASTRO (src/lib/acceso/canje.ts).
+ */
+const RUTAS_SIN_RASTRO = [
+  RUTA_HOSPITAL,
+  RUTA_ENTRADA,
+  RUTA_ENTRAR_JEFE,
+  RUTA_BIENVENIDA,
+  RUTA_DESBLOQUEAR,
+  RUTA_PROTEGER,
+  RUTA_MI_ACCESO,
+  RUTA_ENLACE_APAGADO,
+  RUTA_JEFATURA_ACCESOS,
+  RUTA_MI_PIN,
+  "/colegiada",
+  "/proveedor",
+  "/sin-acceso",
+] as const;
+
+export function esRutaSinRastro(ruta: string): boolean {
+  return RUTAS_SIN_RASTRO.some((base) => ruta === base || ruta.startsWith(`${base}/`));
+}

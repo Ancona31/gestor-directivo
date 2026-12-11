@@ -36,12 +36,19 @@ escribir_env() {
   local destino="$RAIZ/.env.local" previo=""
   [[ -f "$destino" ]] &&
     previo="$(grep -vE '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|SUPABASE_SECRET_KEY|SUPABASE_JWT_SECRET)=' "$destino" || true)"
+  # Pimienta del PIN (src/lib/servidor/privilegiado/pimienta.ts): aleatoria por máquina (y en CI,
+  # por corrida), solo si aún no hay una; nunca en el repo. Cambiarla deja inservibles los PIN
+  # de 6 ya guardados en esta base local.
+  local pimienta=""
+  grep -qE '^ACCESO_PIMIENTA=.+' <<<"$previo" ||
+    pimienta="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
   {
     [[ -n "$previo" ]] && printf '%s\n' "$previo"
     echo "NEXT_PUBLIC_SUPABASE_URL=$url"
     echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$publica"
     echo "SUPABASE_SECRET_KEY=$secreta"
     echo "SUPABASE_JWT_SECRET=$jwt"
+    if [[ -n "$pimienta" ]]; then echo "ACCESO_PIMIENTA=$pimienta"; fi
   } >"$destino"
   echo "→ .env.local actualizado (API en $url)"
 }

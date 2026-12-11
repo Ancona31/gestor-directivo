@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
-import { leerPlantilla } from "../datos";
+import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
+import { jefeDeLaPeticion, leerPlantilla } from "../datos";
 import { Plantilla } from "./Plantilla";
 
 export const metadata: Metadata = { title: "Médicos de base · Jefatura" };
@@ -18,8 +19,12 @@ export default function PaginaPlantilla() {
 }
 
 async function Contenido() {
-  const { personas, hoy } = await leerPlantilla();
-  return (
-    <Plantilla clase="base" personas={personas.filter((p) => p.tipo === "medico_base")} hoy={hoy} />
+  const [{ personas, hoy }, { cliente }] = await Promise.all([leerPlantilla(), jefeDeLaPeticion()]);
+  const suyas = personas.filter((p) => p.tipo === "medico_base");
+  // Fotos de perfil en un solo lote (0809); sin foto, iniciales.
+  const fotos = await fotosDelServicio(
+    cliente,
+    suyas.map((p) => p.id),
   );
+  return <Plantilla clase="base" personas={suyas} hoy={hoy} fotos={fotos} />;
 }

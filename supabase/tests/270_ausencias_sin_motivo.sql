@@ -295,9 +295,9 @@ select pg_temp.debe_fallar($q$select app.ausentes(current_date, current_date)$q$
 reset role;
 -- Res Uno crea su PIN desde su teléfono y desbloquea la computadora del piso.
 select pg_temp.como('00000000-0000-0000-0000-0000000270d2');
-select app.fn_definir_pin('2468');
+select app.fn_definir_pin(encode(sha256(convert_to('prehash-de-prueba-270', 'UTF8')), 'hex'));
 select pg_temp.como('00000000-0000-0000-0000-0000000270d4');
-do $$ begin assert app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000270e1', '2468') = 'ok'; end $$;
+do $$ begin assert (app.fn_desbloquear_piso('00000000-0000-0000-0000-0000000270e1', encode(sha256(convert_to('prehash-de-prueba-270', 'UTF8')), 'hex'))).resultado = 'ok'; end $$;
 set local role authenticated;
 do $$
 begin

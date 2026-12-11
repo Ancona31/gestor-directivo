@@ -156,8 +156,8 @@ for (const tema of ["dark", "light"] as const)
         await page.waitForLoadState("load");
         if (/\/proteger$/.test(page.url())) {
           await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
-          await page.getByLabel("PIN nuevo").fill("3141");
-          await page.getByLabel("Escríbelo otra vez").fill("3141");
+          await page.getByLabel("PIN nuevo").fill("583920");
+          await page.getByLabel("Escríbelo otra vez").fill("583920");
           await page.getByRole("button", { name: "Guardar PIN" }).click();
           await expect(page).toHaveURL(/\/hoy$/);
           await page.waitForLoadState("load");

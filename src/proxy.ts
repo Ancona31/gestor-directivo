@@ -1,15 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  CABECERAS_SIN_RASTRO,
   destinoDePortada,
+  destinoTrasCanje,
   esRutaJefatura,
   esRutaPersonal,
+  RUTA_BIENVENIDA,
   RUTA_DESBLOQUEAR,
+  RUTA_ENTRADA,
   RUTA_ENTRAR_JEFE,
+  RUTA_JEFATURA,
   RUTA_PORTADA,
   RUTA_PROTEGER,
   RUTA_SIN_ACCESO,
   rutaDeAcceso,
 } from "@/lib/acceso/canje";
+import { COOKIE_HOSPITAL, esRutaSinRastro } from "@/lib/acceso/rutas-acceso";
+import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
+import { destinoDelProveedor, esRutaProveedor } from "@/lib/acceso/proveedor";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { demostracionesDisponibles, esRutaDeDemostracion } from "@/lib/demostraciones";
 import { RUTA_PRIMER_ARRANQUE, RUTA_RECUPERAR_JEFE } from "@/lib/acceso/reglas-primer-arranque";
@@ -47,8 +55,19 @@ import {
  * misma petición, que esa sesión sigue siendo usable (dispositivo vigente o bloqueado, o cuenta
  * del jefe). Una petición tardía con la sesión anterior (ya cerrada por el canje) se responde sin
  * tocar cookies, así no puede pisar la sesión nueva. Ver docs/estado/reportes/f1-arreglo-acceso.md.
+ *
+ * Las pantallas de acceso (esRutaSinRastro) salen siempre sin caché compartida y sin Referer
+ * (CABECERAS_SIN_RASTRO): ni la dirección del hospital ni un código viajan a otro sitio.
  */
 export async function proxy(request: NextRequest) {
+  const respuesta = await decidir(request);
+  if (esRutaSinRastro(request.nextUrl.pathname))
+    for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
+      respuesta.headers.set(nombre, valor);
+  return respuesta;
+}
+
+async function decidir(request: NextRequest): Promise<NextResponse> {
   let respuesta = NextResponse.next({ request });
 
   const ruta = request.nextUrl.pathname;
@@ -138,7 +157,14 @@ export async function proxy(request: NextRequest) {
       jefe || pasoCuenta
         ? null
         : await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
-    const destino = destinoDePortada({ jefe: Boolean(jefe), pasoCuenta, dispositivo });
+    const destino = destinoDePortada({
+      jefe: Boolean(jefe),
+      pasoCuenta,
+      moderador: cuenta?.grupo === "moderador",
+      dispositivo,
+      // Este equipo ya abrió la dirección de su hospital (/h/<código>): a su entrada.
+      hospitalRecordado: request.cookies.has(COOKIE_HOSPITAL),
+    });
     const fuera = redirigir(request, destino);
     const usable = jefe || cuenta || (dispositivo && dispositivo.estado !== "cerrada");
     return usable ? conSesion(fuera) : sinTocarSesion(fuera);
@@ -159,9 +185,25 @@ export async function proxy(request: NextRequest) {
     }
     const cuenta = await estadoCuenta(cliente).catch(() => null);
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
+    // Colegiada (0810): el moderador sin jefatura no tiene jefatura; a su pantalla.
+    if (cuenta?.grupo === "moderador" && !paso)
+      return conSesion(redirigir(request, RUTA_COLEGIADA));
     const fuera = redirigir(request, `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${aqui}`);
     // Una cuenta con contraseña (aún sin segundo factor) sí conserva su sesión renovada.
     return cuenta ? conSesion(fuera) : sinTocarSesion(fuera);
+  }
+
+  // La entrada del hospital en el teléfono de alguien que ya entró: a su pantalla (el bloqueo lo
+  // resuelve después /desbloquear), salvo «No soy yo» (?otra=1). Solo en la carga de la página:
+  // al entrar, la acción deja la sesión nueva y la pantalla sigue con «Listo».
+  if (
+    ruta === RUTA_ENTRADA &&
+    esDocumento(request) &&
+    request.nextUrl.searchParams.get("otra") !== "1"
+  ) {
+    const d = await estadoDispositivo(cliente, { marcar: false }).catch(() => null);
+    if (d?.nombreFijo && !d.compartida && d.estado !== "cerrada")
+      return conSesion(redirigir(request, destinoTrasCanje(d.ambito, d.personaId)));
   }
 
   if (!esRutaPersonal(ruta)) {
@@ -177,6 +219,55 @@ export async function proxy(request: NextRequest) {
   // Estado del dispositivo (0080–0081); marca actividad si está vigente, salvo en las precargas
   // que Next hace por su cuenta: no son uso y una en vuelo rejuvenecía una sesión ya vencida (0216).
   const dispositivo = await estadoDispositivo(cliente, { marcar: !precarga }).catch(() => null);
+
+  // ── Colegiada (0810; plan técnico de Acceso §8): bloque aislado ──────────────────────────────
+  // Una sesión de la colegiada (ámbito 'colegiada') solo abre /colegiada, /bienvenida (su PIN) y
+  // /desbloquear: toda otra pantalla del personal (todo Piso) la manda a /colegiada. La cuenta del
+  // moderador sin jefatura entra a /colegiada como el jefe a la jefatura (su mismo segundo factor)
+  // y, en cualquier otra pantalla del personal, va a /colegiada. La base es la barrera real: para
+  // ellos app.servicio_id() es nulo y no leen nada de Piso.
+  if (dispositivo?.ambito === "colegiada" && dispositivo.estado !== "cerrada") {
+    if (esAccion) return conSesion(respuesta);
+    const destino = destinoDeLaColegiada(ruta, dispositivo);
+    return destino ? conSesion(redirigir(request, destino)) : listo(respuesta);
+  }
+  // ── Proveedor de material (0819; plan técnico de Acceso §9.2): bloque aislado ──────────────────
+  // Una sesión de proveedor (ámbito 'proveedor') solo abre /proveedor, /mi-acceso, /bienvenida (su
+  // PIN) y /desbloquear: toda otra pantalla del personal (Piso, la colegiada) la manda a
+  // /proveedor. Y nadie más abre /proveedor: cada quien va a su pantalla. La base es la barrera
+  // real: para él app.servicio_id() es nulo y no lee nada de Piso ni de la colegiada.
+  if (dispositivo?.ambito === "proveedor" && dispositivo.estado !== "cerrada") {
+    if (esAccion) return conSesion(respuesta);
+    const destino = destinoDelProveedor(ruta, dispositivo);
+    return destino ? conSesion(redirigir(request, destino)) : listo(respuesta);
+  }
+  if (esRutaProveedor(ruta) && !esAccion) {
+    if (dispositivo && dispositivo.estado !== "cerrada")
+      return conSesion(
+        redirigir(request, destinoTrasCanje(dispositivo.ambito, dispositivo.personaId)),
+      );
+    if (await jefeVigente(cliente).catch(() => null))
+      return conSesion(redirigir(request, RUTA_JEFATURA));
+    const cuenta = await estadoCuenta(cliente).catch(() => null);
+    if (cuenta) {
+      const suya = cuenta.grupo === "moderador" ? RUTA_COLEGIADA : RUTA_JEFATURA;
+      const paso = pasoDeCuenta(cuenta);
+      return conSesion(
+        redirigir(request, paso ? `${paso}?siguiente=${encodeURIComponent(suya)}` : suya),
+      );
+    }
+    return sinTocarSesion(redirigir(request, RUTA_SIN_ACCESO));
+  }
+  if (!dispositivo && !esAccion && esRutaColegiada(ruta)) {
+    const jefe = await jefeVigente(cliente).catch(() => null);
+    const cuenta = jefe ? null : await estadoCuenta(cliente).catch(() => null);
+    if (cuenta?.grupo === "moderador") {
+      const paso = pasoDeCuenta(cuenta);
+      if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
+      await marcarUsoJefe();
+      return listo(respuesta);
+    }
+  }
   if (!dispositivo && !rutaDeAcceso(ruta)) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
     if (await jefeVigente(cliente).catch(() => null)) {
@@ -191,6 +282,8 @@ export async function proxy(request: NextRequest) {
     if (cuenta && esAccion) return conSesion(respuesta);
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
     if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
+    // Colegiada (0810): el moderador sin jefatura no usa Piso; a su pantalla.
+    if (cuenta?.grupo === "moderador") return conSesion(redirigir(request, RUTA_COLEGIADA));
   }
   if (esAccion) {
     // Sin redirigir (ver arriba); las cookies solo si la sesión sigue siendo usable.
@@ -206,15 +299,39 @@ export async function proxy(request: NextRequest) {
     return sinTocarSesion(redirigir(request, RUTA_SIN_ACCESO));
   }
   const conNombre = dispositivo.ambito === "personal" || dispositivo.ambito === "quirofano";
-  if (conNombre && dispositivo.estado === "bloqueada") {
-    // Bloqueado de verdad en la base: solo la pantalla de desbloqueo.
+  if (conNombre && (dispositivo.estado === "bloqueada" || dispositivo.estado === "requiere_pin")) {
+    // Bloqueado de verdad en la base (o, tras 30 días sin entrar, solo con su PIN: 0803): solo la
+    // pantalla de desbloqueo.
     if (ruta === RUTA_DESBLOQUEAR) return listo(respuesta);
     return conSesion(
       redirigir(request, `${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`),
     );
   }
+  if (dispositivo.porPersona && !dispositivo.tienePin6) {
+    // Acceso nuevo (0803–0811) sin PIN de 6 todavía (primer ingreso con el código de su hoja, o
+    // su PIN se apagó): primero lo crea.
+    if (ruta === RUTA_BIENVENIDA) return listo(respuesta);
+    return conSesion(redirigir(request, RUTA_BIENVENIDA));
+  }
+  // ── Acceso, foto y transición (0808, 0809) ──
+  // El residente del acceso nuevo sin foto vigente (no la puso o se la quitaron) vuelve a «Tu
+  // foto». Solo en la carga de una página: no en las navegaciones de React ni en las precargas.
+  if (
+    dispositivo.porPersona &&
+    ruta !== RUTA_BIENVENIDA &&
+    !precarga &&
+    esDocumento(request) &&
+    (await faltaFotoObligatoria(cliente))
+  )
+    return conSesion(redirigir(request, RUTA_BIENVENIDA));
+  // El teléfono que abrió su enlace de antes crea ahí su PIN (antes que /proteger); la página
+  // decide si le toca y, si no, lo manda a su pantalla.
+  if (ruta === RUTA_BIENVENIDA && dispositivo.nombreFijo && !dispositivo.compartida)
+    return listo(respuesta);
+  // ── Fin del bloque de foto y transición ──
   if (
     dispositivo.nombreFijo &&
+    !dispositivo.porPersona &&
     !dispositivo.tienePasskey &&
     !dispositivo.tienePin &&
     ruta !== RUTA_PROTEGER
@@ -254,6 +371,19 @@ async function conApariencia(
     fuera.cookies.set(COOKIE_APARIENCIA, valor, OPCIONES_COOKIE_APARIENCIA);
   }
   return fuera;
+}
+
+/** Acceso, foto (0809): la persona de la sesión debe tener foto (residente) y no la tiene. */
+async function faltaFotoObligatoria(cliente: ReturnType<typeof clienteConCookies>) {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("mi_foto")
+    .then(
+      (r) => r,
+      () => ({ data: null, error: true }),
+    );
+  const fila = data?.[0];
+  return !error && Boolean(fila?.obligatoria) && !fila?.ruta;
 }
 
 /**

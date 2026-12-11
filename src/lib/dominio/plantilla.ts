@@ -4,7 +4,16 @@
  * 0016, 0030), para avisar antes de enviar.
  */
 
-export type TipoPersonal = "jefe" | "medico_base" | "residente";
+export type TipoPersonal =
+  | "jefe"
+  | "medico_base"
+  | "residente"
+  // Acceso (0800): la colegiada y su moderador viven en el servicio anfitrión; Piso no los usa.
+  | "colegiada_medico"
+  | "colegiada_asistente"
+  | "moderador"
+  // Acceso (0818): el proveedor de material vive en el servicio que lo da de alta; Piso no lo usa.
+  | "proveedor";
 export type TurnoLaboral = "matutino" | "vespertino" | "nocturno" | "jornada_acumulada";
 /** Grado de residencia: R1 a R8 (ortopedia llega a R4; otras especialidades, a R5–R8). */
 export type Grado = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8";
@@ -15,6 +24,10 @@ export const TIPOS_PERSONAL: Record<TipoPersonal, string> = {
   jefe: "Jefe de servicio",
   medico_base: "Médico de base",
   residente: "Residente",
+  colegiada_medico: "Médico de la colegiada",
+  colegiada_asistente: "Asistente de la colegiada",
+  moderador: "Moderador de la colegiada",
+  proveedor: "Proveedor",
 };
 
 export const TURNOS_LABORALES: Record<TurnoLaboral, string> = {
@@ -80,7 +93,8 @@ export function matriculaValida(texto: string): boolean {
 /** Iniciales para el avatar: sin "Dr."/"Dra." y a lo más dos letras. */
 export function iniciales(nombre: string): string {
   const palabras = limpiarNombre(nombre)
-    .replace(/^(dr|dra)\.?\s+/i, "")
+    // El tratamiento no cuenta («Lic. Pablo Representante Demo» → «PD»; también Enf., Ing.…).
+    .replace(/^(dr|dra|enf|lic|ing|mtro|mtra|psic|qfb|nut|sr|sra|srita)\.?\s+/i, "")
     .split(" ")
     .filter(Boolean);
   const letras = [palabras[0], palabras.length > 1 ? palabras[palabras.length - 1] : ""]

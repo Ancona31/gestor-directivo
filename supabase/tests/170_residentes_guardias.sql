@@ -425,10 +425,10 @@ select (app.canjear_enlace((select residente from baja), '00000000-0000-0000-000
 select (app.canjear_enlace((select piso from baja), '00000000-0000-0000-0000-0000000170d4', null, null)).id;
 -- El residente crea su PIN desde su teléfono (como en Mi acceso).
 select pg_temp.como('00000000-0000-0000-0000-0000000170d3');
-select app.fn_definir_pin('2468');
+select app.fn_definir_pin(encode(sha256(convert_to('prehash-de-prueba-170', 'UTF8')), 'hex'));
 -- El residente desbloquea la computadora del piso con su PIN.
 select pg_temp.como('00000000-0000-0000-0000-0000000170d4');
-do $$ begin assert app.fn_desbloquear_piso(pg_temp.id('Res Cuatro'), '2468') = 'ok'; end $$;
+do $$ begin assert (app.fn_desbloquear_piso(pg_temp.id('Res Cuatro'), encode(sha256(convert_to('prehash-de-prueba-170', 'UTF8')), 'hex'))).resultado = 'ok'; end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000170f1');
 -- El jefe da de baja a los dos (como la app: update de personal.activo con su sesión).
 set local role authenticated;
@@ -460,16 +460,15 @@ begin
   exception when sqlstate 'P0002' then null;
   end;
 end $$;
--- Su PIN ya no abre la computadora del piso (ni aparece en su lista).
+-- Su PIN ya no abre la computadora del piso (ni aparece en la búsqueda). 0802: con el PIN correcto
+-- responde «terminado» (nunca antes del PIN correcto) y no desbloquea.
 select pg_temp.como('00000000-0000-0000-0000-0000000170d4');
 do $$
 begin
-  assert not exists (select from app.personal_para_piso() x where x.id = pg_temp.id('Res Cuatro'));
-  begin
-    perform app.fn_desbloquear_piso(pg_temp.id('Res Cuatro'), '2468');
-    raise exception 'el PIN de un inactivo abrió la computadora';
-  exception when sqlstate '42501' then null;
-  end;
+  assert not exists (select from app.buscar_en_piso('cuatro') x where x.ref = pg_temp.id('Res Cuatro'));
+  assert (app.fn_desbloquear_piso(pg_temp.id('Res Cuatro'), encode(sha256(convert_to('prehash-de-prueba-170', 'UTF8')), 'hex'))).resultado = 'terminado',
+    'el PIN de un inactivo no abre la computadora';
+  assert (app.sesion()).id is null;
 end $$;
 select pg_temp.como(null);
 

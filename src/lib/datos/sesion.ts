@@ -44,7 +44,8 @@ export async function jefeVigente(cliente: ClienteSupabase): Promise<JefeVigente
 
 /** Estado del dispositivo de quien llama, aunque esté bloqueado (app.fn_estado_sesion, 0081). */
 export interface EstadoDispositivo {
-  estado: "vigente" | "bloqueada" | "cerrada";
+  /** requiere_pin (0803): equipo recordado 30 días sin entrar; solo su PIN lo abre. */
+  estado: "vigente" | "bloqueada" | "requiere_pin" | "cerrada";
   ambito: string;
   compartida: boolean;
   nombreFijo: boolean;
@@ -53,6 +54,12 @@ export interface EstadoDispositivo {
   tienePasskey: boolean;
   tienePin: boolean;
   bloqueoMin: number | null;
+  /** Sesión del acceso nuevo (entró con PIN, huella o código; o enlace ya migrado). 0811. */
+  porPersona: boolean;
+  /** Equipo recordado (false: «Entrar solo esta vez»). */
+  recordado: boolean;
+  /** PIN de 6 encendido (tienePin también cuenta el de 4 de antes). */
+  tienePin6: boolean;
 }
 
 /**
@@ -83,10 +90,16 @@ export async function estadoDispositivo(
     tienePasskey: fila.tiene_passkey,
     tienePin: fila.tiene_pin,
     bloqueoMin: fila.bloqueo_min,
+    porPersona: fila.por_persona,
+    recordado: fila.recordado,
+    tienePin6: fila.tiene_pin_6,
   };
 }
 
-/** Cuenta con contraseña de quien llama (jefe o suplente), aunque aún falte su segundo factor. */
+/**
+ * Cuenta con contraseña de quien llama (jefe, suplente o moderador de la colegiada), aunque aún
+ * falte su segundo factor.
+ */
 export interface EstadoCuenta {
   personaId: string;
   nombre: string;
@@ -95,6 +108,8 @@ export interface EstadoCuenta {
   requiereSegundoFactor: boolean;
   tienePasskey: boolean;
   verificada: boolean;
+  /** 'jefe' | 'suplente' | 'moderador' (sin jefatura, 0810) | el tipo de la persona. */
+  grupo: string;
 }
 
 export async function estadoCuenta(cliente: ClienteSupabase): Promise<EstadoCuenta | null> {
@@ -112,6 +127,7 @@ export async function estadoCuenta(cliente: ClienteSupabase): Promise<EstadoCuen
     requiereSegundoFactor: fila.requiere_segundo_factor,
     tienePasskey: fila.tiene_passkey,
     verificada: fila.verificada,
+    grupo: fila.grupo,
   };
 }
 
@@ -153,7 +169,8 @@ export async function usoSegundoFactor(
 export function pasoDeCuenta(
   cuenta: EstadoCuenta,
 ): "/entrar/segundo-factor" | "/entrar/verificar" | null {
-  if (!cuenta.titular && !cuenta.suplenciaVigente) return null;
+  // El moderador de la colegiada sin jefatura (0810) pasa por el mismo segundo factor que el jefe.
+  if (!cuenta.titular && !cuenta.suplenciaVigente && cuenta.grupo !== "moderador") return null;
   if (cuenta.requiereSegundoFactor && !cuenta.tienePasskey) return "/entrar/segundo-factor";
   if (cuenta.requiereSegundoFactor && !cuenta.verificada) return "/entrar/verificar";
   return null;

@@ -185,13 +185,32 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.eventos_acceso', 'conservar', 'bitácora de accesos'),
   ('public.telegram_entrantes', 'conservar', 'entradas de Telegram (sin pacientes)'),
   ('privado.actividad_sesiones', 'conservar', 'actividad de sesiones'),
+  ('privado.codigos_hospital', 'conservar', 'códigos del hospital (dirección /h/, 0800)'),
   ('privado.codigos_vinculo_telegram', 'conservar', 'códigos de vínculo de Telegram del personal'),
   ('privado.credenciales_webauthn', 'conservar', 'passkeys'),
   ('privado.enlaces_acceso', 'conservar', 'enlaces de acceso'),
   ('privado.instalaciones_cuenta', 'conservar', 'instalaciones de cuenta'),
   ('privado.limites_intentos', 'conservar', 'límites de intentos'),
   ('privado.personal_columnas_retiradas', 'conservar', 'columnas retiradas del personal'),
-  ('privado.pin_intentos', 'conservar', 'intentos de PIN'),
+  ('privado.pin_intentos', 'conservar', 'intentos de PIN (en desuso desde 0802)'),
+  ('privado.pin_fallos', 'conservar', 'fallos de PIN por persona y clase (0802)'),
+  ('privado.boletos_acceso', 'conservar', 'boletos de un solo uso de la entrada (0803)'),
+  ('privado.manejadores_webauthn', 'conservar', 'userHandle de passkeys por persona (0804)'),
+  ('privado.codigos_acceso', 'conservar', 'códigos de alta y de PIN (huellas, 0805)'),
+  -- 0808 · Acceso: transición desde los enlaces personales.
+  ('privado.transicion_acceso', 'conservar', 'fecha en que se apagan los enlaces personales de cada servicio (0808)'),
+  -- 0809: foto de perfil.
+  ('public.fotos_perfil', 'conservar', 'fotos de perfil del personal (0809)'),
+  -- 0810 · Acceso: colegiada y moderador.
+  ('privado.colegiada_anfitrion', 'conservar', 'servicio anfitrión de la colegiada de cada unidad (0810)'),
+  ('public.colegiada_miembros', 'conservar', 'personas de la colegiada y su referencia de Quirófano (0810)'),
+  ('public.moderadores_colegiada', 'conservar', 'moderadores de la colegiada (0810)'),
+  -- 0816 · Acceso: códigos por Telegram.
+  ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
+  ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),
+  ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
+  -- 0819 · Acceso: grupo «Proveedores».
+  ('public.proveedores_miembros', 'conservar', 'proveedores de material de cada servicio, su empresa y su referencia de Quirófano (0819)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),

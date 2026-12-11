@@ -5,6 +5,8 @@ import {
   avisoIntento,
   cuandoIntento,
   entroConContrasena,
+  esPinJefe,
+  largoPinJefe,
   mensajeBloqueoPin,
   mensajePinIncorrecto,
   minutosRestantes,
@@ -49,6 +51,34 @@ describe("PIN obvios (0603)", () => {
     let n = 0;
     for (let i = 0; i < 10_000; i++) if (pinObvio(String(i).padStart(4, "0"))) n++;
     expect(n).toBe(408);
+  });
+
+  it("de 6 (0821): seis iguales, seguidos o repetidos; 1100 de 1 000 000 como en la base", () => {
+    for (const p of [
+      "000000",
+      "777777",
+      "123456",
+      "456789",
+      "654321",
+      "121212",
+      "123123",
+      "090909",
+    ])
+      expect(pinObvio(p), p).toBe(true);
+    for (const p of ["583190", "274915", "908172", "482648"]) expect(pinObvio(p), p).toBe(false);
+    expect(pinObvio("1234567")).toBe(false);
+    let n = 0;
+    for (let i = 0; i < 1_000_000; i++) if (pinObvio(String(i).padStart(6, "0"))) n++;
+    expect(n).toBe(1100);
+  });
+
+  it("el PIN del jefe es de 4 o de 6 (0821)", () => {
+    for (const p of ["4831", "583190"]) expect(esPinJefe(p), p).toBe(true);
+    for (const p of ["", "483", "48319", "5831904", "48a1", "4831 "])
+      expect(esPinJefe(p), p).toBe(false);
+    expect(largoPinJefe(6)).toBe(6);
+    expect(largoPinJefe(4)).toBe(4);
+    expect(largoPinJefe(null)).toBe(4);
   });
 
   it("el renglón explica por qué no se puede usar el PIN y la confirmación vencida", () => {

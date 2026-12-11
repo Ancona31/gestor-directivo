@@ -62,6 +62,32 @@ describe("franja de guardias (punto 30)", () => {
   });
 });
 
+describe("franja de guardias con fotos de perfil (Acceso, 0809)", () => {
+  // URL firmada de mentira: en pruebas nunca fotos de personas reales.
+  const html = renderToStaticMarkup(
+    <FranjaGuardias
+      entrega={B}
+      recibe={C}
+      fotos={{
+        r1: "https://ejemplo.invalid/r1.webp?token=t",
+        r3: "https://ejemplo.invalid/r3.webp",
+      }}
+    />,
+  );
+
+  it("la foto va sobre las iniciales de quien la tiene; los demás, iniciales", () => {
+    expect(html.match(/data-avatar="foto"/g)).toHaveLength(2);
+    expect(html.match(/data-avatar="iniciales"/g)).toHaveLength(3);
+    expect(html).toMatch(/AL<img[^>]+src="https:\/\/ejemplo\.invalid\/r1\.webp\?token=t"/);
+    expect(html).toMatch(/<img[^>]+alt=""/);
+    expect(html).toContain('="no-referrer"');
+  });
+
+  it("el ausente con foto sigue en gris", () => {
+    expect(html).toMatch(/ES<img[^>]+class="[^"]*grayscale/);
+  });
+});
+
 describe("concentrado de pendientes (punto 28)", () => {
   it("por tipo con su conteo y, dentro, cama y nombre", () => {
     const c = concentradoDePendientes([
