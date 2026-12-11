@@ -1108,7 +1108,22 @@ begin
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).
-    ('app.direccion_del_hospital()', '{authenticated}');
+    ('app.direccion_del_hospital()', '{authenticated}'),
+    -- Acceso, auditoría de arranque (0822–0826): dirección al azar, plazo de la transición, clave
+    -- equivocada, códigos por vida, frenos por origen y salud. Internas sin grants.
+    ('app.agregar_tipos_evento_acceso(text[])', '{}'),
+    ('app.codigo_hospital_al_azar()', '{}'),
+    ('app.crear_codigo_hospital(uuid)', '{}'),
+    ('app.fn_cambiar_direccion_hospital()', '{authenticated}'),
+    ('app.iniciar_plazo_transicion(uuid, timestamp with time zone)', '{}'),
+    ('app.huella_partes(bytea)', '{}'),
+    ('app.contar_desde_el_primero(text, interval)', '{}'),
+    ('app.cuenta_desde_el_primero(text, interval)', '{}'),
+    ('app.origen_de_ip(inet)', '{}'),
+    ('app.intentos_en_ventana(text, interval)', '{}'),
+    ('app.tarea_de_accesos_programada()', '{}'),
+    ('app.salud_acceso()', '{service_role}'),
+    ('app.salud_acceso_del_servicio()', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
