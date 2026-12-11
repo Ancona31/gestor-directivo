@@ -1170,7 +1170,22 @@ begin
     ('app.claves_de_juego(uuid, uuid)', '{}'),
     ('app.reparto_claves_material(uuid)', '{}'),
     ('app.reparto_material_json(uuid)', '{}'),
-    ('app.cambios_de_reparto_material(jsonb, jsonb)', '{}');
+    ('app.cambios_de_reparto_material(jsonb, jsonb)', '{}'),
+    -- 1040–1042 · Material: subir el Excel del contrato y cotejarlo (comparar textos y el cotejo
+    -- son piezas internas sin conceder; todo lo demás, solo de la jefatura: hay precios).
+    ('app.ficha_material(text)', '{}'),
+    ('app.fichas_material(text)', '{}'),
+    ('app.parecido_material(text[], text[])', '{}'),
+    ('app.medidas_faltantes_material(text[], text[])', '{}'),
+    ('app.un_digito_material(text, text)', '{}'),
+    ('app.cotejar_excel_material(public.personal, public.contratos_material, jsonb, jsonb)', '{}'),
+    ('app.elementos_cotejo_excel(public.contratos_material)', '{}'),
+    ('app.cotejo_excel_material(uuid, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_deshacer_excel_material(uuid, integer)', '{authenticated}'),
+    ('app.carga_excel_material(uuid)', '{authenticated}'),
+    ('app.cargas_excel_material(uuid)', '{authenticated}'),
+    ('app.acomodo_excel_material(uuid)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

@@ -60,6 +60,8 @@ CONSERVADAS+=" public.juegos_material public.juego_claves public.sistemas_materi
 CONSERVADAS+=" public.empresas_proveedoras public.contratos_material public.contrato_extensiones public.contrato_grupos public.contrato_claves"
 # 1051 · Material: aviso de cambio de proveedor.
 CONSERVADAS+=" public.material_cambios_proveedor"
+# 1040 · Material: Excel del contrato y su cotejo.
+CONSERVADAS+=" public.importaciones_contrato public.importacion_renglones public.contrato_discrepancias"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done

@@ -226,6 +226,10 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.contrato_extensiones', 'conservar', 'extensiones anotadas de cada contrato (1025)'),
   ('public.contrato_grupos', 'conservar', 'grupos con que viene cada contrato (1025)'),
   ('public.contrato_claves', 'conservar', 'claves contratadas con su precio unitario sin IVA (1025)'),
+  -- 1040 · Material: Excel del contrato y su cotejo (sin pacientes; datos ficticios en pruebas).
+  ('public.importaciones_contrato', 'conservar', 'cada Excel de contrato aplicado: acomodo, conteos y foto para deshacer (1040)'),
+  ('public.importacion_renglones', 'conservar', 'lo que decía cada renglón del Excel aplicado y si entró (1040)'),
+  ('public.contrato_discrepancias', 'conservar', 'discrepancias del Excel contra el catálogo y la decisión de la jefatura (1040)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),
   ('privado.pin_cuenta_equipos', 'conservar', 'equipos del PIN de la cuenta'),
   ('privado.pin_cuenta_fallos', 'conservar', 'fallos del PIN de la cuenta'),
