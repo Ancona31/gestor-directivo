@@ -66,7 +66,9 @@ lo reproducen `externa-cruzada.test.ts` (vigencias.ts, incapacidad.ts, dias-habi
 | `npm run tipos:bd` | `bd.ts` regenerado (solo adiciones de 0890) |
 | `scripts/probar-vaciar.sh` | en verde |
 | e2e nueva `e2e/quirofano-solicitud-externa.spec.ts` | 5/5 (1280 y 390) |
-| e2e completa | VER_E2E |
+| e2e completa (`npm run e2e -- --trace off`, stack propio) | **567 pasan**, 176 saltadas, 30 fallan: 22 piden WebKit (no instalado en el contenedor) más `columnas-tipo-hospital:622` (igual que en Q2T, Q1F e I2); las otras 7 (`acceso-proveedores-jefatura:57`, `acceso-seguridad:90`, `acceso-sin-telegram:39`, `acceso-telegram:228`, `censo-adjuntos:127`, `censo-burbuja:29`, `historial-pendientes:205`) corrieron con `bd-reloj` al lado y **pasan 7/7 solas** (intermitentes por carga; ninguna toca Quirófano) |
+| `scripts/bd-reloj.sh` 07:05, 00:10, 2026-12-31 23:50 y 2027-05-31 12:00 | 676 de 676 |
+| `scripts/probar-demo.sh` | en verde |
 
 ## Decisiones
 
