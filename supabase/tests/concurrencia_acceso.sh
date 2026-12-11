@@ -43,8 +43,10 @@
 #   Frenos por origen (0825, tercera auditoría):
 #   s) 12 PIN equivocados simultáneos desde una IP contra una persona: 4 «incorrecto», 1 «frenado»
 #      y 7 «en_espera»; la persona NO queda en pausa.
-#   t) 40 PIN equivocados simultáneos desde una IP contra 40 personas: al tope del hospital van 20
-#      (el máximo del origen), ni uno más.
+#   t) 40 PIN equivocados simultáneos desde una IP contra 40 personas: los 40 se comprueban (un error
+#      de dedo cada uno) y al tope del hospital van 10 (lo que cuenta un origen en 7 días), ni uno más.
+#   u) interbloqueo (cuarta auditoría, G): PIN equivocados desde una IP contra una persona mientras
+#      ella define su PIN nuevo en su teléfono, a la vez, 10 rondas: ningún «deadlock detected».
 #   e) dos jefes se desactivan mutuamente a la vez: el servicio nunca queda sin jefe activo.
 set -euo pipefail
 
@@ -548,8 +550,40 @@ tope=$(( $(q -c "select count(*) from public.eventos_acceso where servicio_id = 
                    and tipo = 'pin_fallido' and detalle = 'clase otros'") - tope_antes ))
 incorrectos=$(cat "$TMP"/t_*.out | grep -c '^incorrecto$' || true)
 frenados=$(cat "$TMP"/t_*.out | grep -c '^frenado$' || true)
-[[ "$tope" == 20 && "$incorrectos" == 20 && "$frenados" == 20 ]] && bien "al tope del hospital 20, ni uno más" \
+[[ "$tope" == 10 && "$incorrectos" == 40 && "$frenados" == 0 ]] && bien "los 40 comprobados; al tope del hospital 10, ni uno más" \
   || { falla "tope $tope, incorrectos $incorrectos, frenados $frenados"; cat "$TMP"/t_*.out | sort | uniq -c | head -5; }
+
+echo "u) PIN equivocados contra una persona mientras ella define su PIN nuevo (interbloqueo)"
+SESION_U="${D[39]}"
+q -c "insert into public.sesiones_dispositivo
+        (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado, equipo)
+      values ('$SESION_U', '$SERVICIO', '$UNIDAD', 'personal', '$R6', true, false, 'pin', true, sha256('conc-u-tel'));
+      insert into privado.actividad_sesiones (sesion_id, actividad_en, desbloqueada_en) values ('$SESION_U', now(), now())" >/dev/null
+interbloqueos=0
+for ronda in $(seq 10); do
+  abrir_barrera_en 0.6; sleep 0.2
+  for i in $(seq 6); do
+    { esperar_barrera; echo "select resultado from app.entrar_con_pin('$HOSPITAL', '$R6',
+        encode(hmac('$R6:00000$i', 'pimienta-conc-vieja', 'sha256'), 'hex') || ':101',
+        sha256(convert_to('conc-u-$ronda-$i', 'UTF8')), 'concurrencia', '203.0.113.88');"; } | q_tolerante > "$TMP/u_${ronda}_$i.out" &
+  done
+  for i in $(seq 2); do
+    { esperar_barrera; cat <<SQL
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '$SESION_U', true);
+select app.fn_definir_pin(encode(hmac('$R6:13579$i', 'pimienta-conc-vieja', 'sha256'), 'hex') || ':101');
+commit;
+SQL
+    } | q_tolerante > "$TMP/u_${ronda}_d$i.out" &
+  done
+  wait
+done
+interbloqueos=$(cat "$TMP"/u_*.out | grep -c 'deadlock' || true)
+otros_errores=$(cat "$TMP"/u_*.out | grep -E 'ERROR' | grep -vc 'deadlock' || true)
+[[ "$interbloqueos" == 0 ]] && bien "ningún interbloqueo en 10 rondas" \
+  || { falla "interbloqueos: $interbloqueos"; grep -h -A2 deadlock "$TMP"/u_*.out | head -6; }
+[[ "$otros_errores" == 0 ]] && bien "sin otros errores" || { falla "errores: $otros_errores"; grep -h ERROR "$TMP"/u_*.out | sort | uniq -c | head -5; }
 
 echo "e) dos jefes se desactivan mutuamente a la vez"
 q_tolerante > "$TMP/e1.out" <<SQL &

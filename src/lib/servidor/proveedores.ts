@@ -12,7 +12,7 @@ import {
 import { clienteServidor } from "@/lib/datos/servidor";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaJefatura, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
-import { ponerVersion } from "@/lib/servidor/version-codigos";
+import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
 
 /**
  * Acciones del grupo «Proveedores» (0818–0819; plan técnico de Acceso §9.2).

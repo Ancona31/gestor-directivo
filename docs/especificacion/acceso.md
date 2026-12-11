@@ -122,18 +122,29 @@ piso» (bienvenida y Mi acceso).
    de nombres (30 cada 10 min por IP y equipo; 200 cada 2 min por IP, ventana deslizante: si alguien
    la agota, el resto espera un minuto, no el resto del día; la búsqueda solo da nombre, grupo y
    servicio o empresa). El freno por IP del servidor cuenta **solo los fallos** del PIN y del código
-   (150 y 100 cada 15 min, deslizantes): un hospital entero entra por la misma IP. **Frenos por
-   origen** (0825, tercera auditoría): cada pareja (persona, red) tiene 4 fallos «libres», que
-   cuentan como siempre (pausa a los 5 de la persona, apagado a los 10). Con 4 fallos de la pareja,
-   o 20 PIN equivocados desde esa red en 15 min, la red queda **frenada** para esa persona: el
-   siguiente intento se comprueba enseguida (el **dueño que escribe bien entra**), los demás
-   esperan 2 h, 8 h y luego 24 h (y a lo más 3 frenados por persona al día); el que espera no se
-   comprueba. Un fallo frenado **no pausa, no apaga y no alimenta el tope**: desde una sola red
-   nadie apaga el PIN de otro. La jefatura recibe un aviso cuando una red queda frenada (a lo más uno
-   por hora) y cuando se apaga un PIN. Una IPv6 cuenta por su /56. Un equipo que la persona ya usó
-   (con sesión vigente) no es una red. «Quitar pausa» de la jefatura y un PIN nuevo limpian sus
-   frenos. La dirección del hospital es al azar (12 símbolos, ~59 bits; 0822) y se cambia a lo más
-   una vez al día (la siembra no cuenta).
+   comprobados (150 y 100 cada 15 min, deslizantes; nunca los «ok», «en espera», «pausado» ni
+   «apagado»): un hospital entero entra por la misma IP, y si se llena, la jefatura recibe un aviso.
+   **Freno de la entrada con PIN** (0825, cuarta auditoría; la matriz de escenarios que lo decide
+   está en `supabase/tests/825_acceso_frenos_escenarios.sql`). Una «red» es una IP (IPv6: su /48);
+   el teléfono de siempre de la persona no es una red.
+   - **Pareja (persona, red):** 4 intentos al momento; el 5.º también, y luego a las 2 h, 8 h y
+     24 h. Entre tanto, «en espera», sin comprobar nada.
+   - **Lo que cuenta** para la pausa (5) y el apagado (10): solo los primeros 4 de cada pareja, y
+     solo mientras la red no haya juntado 10 contados en 7 días («barrida»). Una red apaga a lo más
+     un PIN por semana; el tope del hospital pide 20 redes nuevas. En una red barrida se entra igual.
+   - **Lo que no cuenta tiene presupuesto:** 100 al día por hospital (sin contar los dos primeros
+     de cada pareja, que son los errores de dedo) y 10 al día por persona. Agotado el del hospital
+     (aviso urgente), en redes barridas solo se comprueban los dos primeros de cada pareja: quien
+     se equivoca una vez entra al segundo. Agotado el de la persona (aviso con su nombre), solo el
+     primer intento desde cada red.
+   - **Escenarios medidos:** relevo de 150 con 26 errores, todos entran; insider con 25 refs falsas
+     y 30 legítimos, entran; quien está en pausa no frena a nadie; la víctima elegida entra a la
+     primera desde el hospital; barrido de 30 días: 3 640 PIN comprobados con 1 IP y 5 310 con 3,
+     nadie apagado; apagado en masa en una semana: 3 IP, 0; 10 IP, 8; un /48, 0; el tope del
+     hospital no se dispara.
+   «Quitar pausa» de la jefatura (y «Quitar la espera del PIN» del moderador, con su colegiada) y
+   un PIN nuevo limpian los frenos. La dirección del hospital es al azar (12 símbolos, ~59 bits;
+   0822) y se cambia a lo más una vez al día (la siembra no cuenta).
 4. **Misma respuesta** y mismo tiempo si el nombre no existe, no tiene PIN o el PIN está mal.
 5. **Guardado:** el PIN y los códigos pasan por una clave secreta del servidor (pimienta) antes del
    hash; una copia de la base no basta para sacarlos. La clave vive solo en el servidor.

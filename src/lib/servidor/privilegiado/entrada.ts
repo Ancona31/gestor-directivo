@@ -11,7 +11,7 @@ import {
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { huellaEquipo } from "@/lib/servidor/equipo";
-import { ipDelCliente } from "@/lib/servidor/origen";
+import { ipDelCliente, origenDeIp } from "@/lib/servidor/origen";
 import {
   claveDeIntento,
   descartarUsuarioAnonimo,
@@ -75,11 +75,18 @@ const FRENO_IP = {
 
 type OperacionFrenada = keyof typeof FRENO_IP;
 
-/** La clave del freno (HMAC del servidor), o null si sin IP ese freno no se aplica. */
+/**
+ * La clave del freno (HMAC del servidor), o null si sin IP ese freno no se aplica. La IP se agrupa
+ * como en la base (cuarta auditoría, E): IPv4 tal cual, IPv6 por su /48 (origenDeIp).
+ */
 function claveDelFreno(operacion: OperacionFrenada, ip: string | null, equipo?: string) {
-  if (equipo !== undefined) return claveDeIntento(operacion, `${ip ?? "sin-ip"}|${equipo}`);
-  return ip ? claveDeIntento(operacion, ip) : null;
+  const origen = origenDeIp(ip);
+  if (equipo !== undefined) return claveDeIntento(operacion, `${origen ?? "sin-ip"}|${equipo}`);
+  return origen ? claveDeIntento(operacion, origen) : null;
 }
+
+/** Operaciones cuyo freno lleno se avisa a la jefatura del hospital (app.registrar_freno_ip). */
+const SE_AVISA = new Set<OperacionFrenada>(["entrar_con_pin", "codigo_entrada", "buscar_personas"]);
 
 async function frenoPorIp(clave: string, operacion: OperacionFrenada, sumar: boolean) {
   const { maximo, ventanaSegundos } = FRENO_IP[operacion];
@@ -100,10 +107,25 @@ async function frenoPorIp(clave: string, operacion: OperacionFrenada, sumar: boo
  * cuentan todo suman este intento; las de `soloFallos` solo consultan (el fallo lo suma
  * `contarFallo`).
  */
-async function dentroDelFreno(operacion: OperacionFrenada, ip: string | null, equipo?: string) {
+async function dentroDelFreno(
+  operacion: OperacionFrenada,
+  ip: string | null,
+  equipo?: string,
+  hospital?: string,
+) {
   const clave = claveDelFreno(operacion, ip, equipo);
   if (!clave) return true;
-  return frenoPorIp(clave, operacion, !FRENO_IP[operacion].soloFallos);
+  const dentro = await frenoPorIp(clave, operacion, !FRENO_IP[operacion].soloFallos);
+  // Lleno: la jefatura se entera (a lo más un aviso por hora y operación; nunca falla hacia arriba).
+  if (!dentro && hospital && SE_AVISA.has(operacion))
+    await clientePrivilegiado()
+      .schema("app")
+      .rpc("registrar_freno_ip", { p_hospital: hospital, p_operacion: operacion })
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+  return dentro;
 }
 
 /** Cuenta un fallo en el freno por IP de esa operación (nunca falla hacia arriba). */
@@ -231,7 +253,8 @@ export async function buscarPersonas(texto: string): Promise<ResultadoBusqueda> 
   if (!(await dentroDelFreno("buscar_personas_equipo", c.ip, c.equipo)))
     return { ok: false, motivo: "demasiadas" };
   // Lleno el de la IP (todo el hospital): esperar un minuto, no el resto del día.
-  if (!(await dentroDelFreno("buscar_personas", c.ip))) return { ok: false, motivo: "espera" };
+  if (!(await dentroDelFreno("buscar_personas", c.ip, undefined, c.hospital)))
+    return { ok: false, motivo: "espera" };
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("buscar_personas", {
@@ -317,14 +340,12 @@ export interface Entrada {
   canje: Canje | null;
 }
 
-/** Lo que cuenta como fallo en el freno por IP del servidor (nunca «ok» ni «terminado»). */
-const FALLOS_DE_PIN = new Set<ResultadoEntrada>([
-  "incorrecto",
-  "pausado",
-  "apagado",
-  "frenado",
-  "en_espera",
-]);
+/**
+ * Lo que cuenta como fallo en el freno por IP del servidor: solo un PIN COMPROBADO y equivocado
+ * (cuarta auditoría, F). «en_espera», «pausado» y «apagado» no comprueban nada: si contaran, cien
+ * peticiones baratas dejarían al hospital entero en «Demasiados intentos».
+ */
+const FALLOS_DE_PIN = new Set<ResultadoEntrada>(["incorrecto", "frenado"]);
 
 const ENTRADAS: readonly string[] = [
   "ok",
@@ -346,7 +367,7 @@ const ENTRADAS: readonly string[] = [
 export async function entrarConPin(ref: string, pin: string, recordar = true): Promise<Entrada> {
   const c = await contexto();
   if (!c) return { resultado: "sin_hospital", pausadoHasta: null, canje: null };
-  if (!(await dentroDelFreno("entrar_con_pin", c.ip)))
+  if (!(await dentroDelFreno("entrar_con_pin", c.ip, undefined, c.hospital)))
     return { resultado: "demasiados", pausadoHasta: null, canje: null };
   // Una ref o un PIN con forma inválida responden igual y en el mismo tiempo que un PIN
   // incorrecto: se comprueba en la base como alguien que no existe (bcrypt ficticio, sin atajo).
@@ -453,7 +474,8 @@ export async function revisarCodigo(ref: string, texto: string): Promise<Revisio
   });
   const c = await contexto();
   if (!c) return nada("sin_hospital");
-  if (!(await dentroDelFreno("codigo_entrada", c.ip))) return nada("demasiados");
+  if (!(await dentroDelFreno("codigo_entrada", c.ip, undefined, c.hospital)))
+    return nada("demasiados");
   const buscado = personaYHuella(ref, texto);
   if (!buscado) return nada("configuracion");
   const { persona, huella } = buscado;
@@ -500,7 +522,8 @@ export async function entrarConCodigo(ref: string, texto: string): Promise<Entra
   });
   const c = await contexto();
   if (!c) return nada("sin_hospital");
-  if (!(await dentroDelFreno("codigo_entrada", c.ip))) return nada("demasiados");
+  if (!(await dentroDelFreno("codigo_entrada", c.ip, undefined, c.hospital)))
+    return nada("demasiados");
   const buscado = personaYHuella(ref, texto);
   if (!buscado) return nada("configuracion");
   const { persona, huella } = buscado;

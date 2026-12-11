@@ -616,13 +616,15 @@ depende de un paso manual; lo que vive fuera se comprueba al desplegar.
   sin versión se anulan (`clave`) con aviso por servicio y «Código anulado» en las listas;
   `app.fn_version_de_codigos` pone la versión a los de un alta en bloque. Al apagar un PIN se avisa
   también a la jefatura.
-- **0825** · `buscar_personas` sin grado ni guardia; frenos por origen en `entrar_con_pin` (tercera
-  auditoría): pareja (persona, origen) con 4 fallos libres y luego intentos comprobados a las 0 h,
-  2 h, 8 h y 24 h (`en_espera` sin comprobar entre tanto), 20 equivocados por origen en 15 min, 3
-  frenados por persona al día; los frenados no cuentan para la persona (`comprobar_pin` con
-  `p_origen_frenado`); candados por origen y persona; aviso `origen_frenado` a la jefatura; IPv6 por
-  /56; «Quitar pausa» y un PIN nuevo limpian; `app.freno_por_ip` (ventana deslizante del servidor,
-  solo fallos de PIN y código); la tarea diaria limpia lo caducado.
+- **0825** · `buscar_personas` sin grado ni guardia. Freno de `entrar_con_pin` (cuarta auditoría):
+  pareja (persona, origen) con 4 intentos al momento y luego 0 h, 2 h, 8 h, 24 h; contados solo los
+  4 primeros de la pareja en un origen no barrido (10 contados por origen en 7 días); presupuesto de
+  lo no contado (100 por unidad y 10 por persona en 24 h; dos intentos de gracia por pareja);
+  avisos `origen_frenado`, `tope_pin_frenados` (urgente), `pin_persona_frenada`, `freno_ip_lleno`;
+  origen IPv6 por /48 (también en el servidor); candados origen → persona → pareja → `pines` →
+  `pin_fallos` y borrado de parejas con SKIP LOCKED (sin interbloqueos); `fn_quitar_espera_colegiada`
+  para el moderador; `app.freno_por_ip` y `app.registrar_freno_ip`; la tarea diaria limpia también
+  lo que no lleva unidad. Matriz de escenarios: `supabase/tests/825_acceso_frenos_escenarios.sql`.
 - **0826** · `app.salud_acceso()` (service_role, agregado) y `app.salud_acceso_del_servicio()`
   (jefatura; trae `limite_anonimos`) y `app.registrar_limite_anonimos` (429 de Supabase). En la app:
   `privilegiado/salud-acceso.ts`, `/api/salud`, `scripts/humo.mjs` y el aviso rojo de Jefatura ›

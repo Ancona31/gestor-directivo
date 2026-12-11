@@ -48,7 +48,7 @@
 --    trabajo, con su cuenta en privado.limites_intentos ('codigo_persona:<unidad>:<persona>') que
 --    tampoco se reinicia cada día: dura 8 días desde su primer fallo (más que el código más largo,
 --    7 días). La limpia la tarea diaria (0825).
--- 5. Tope diario por unidad: al llegar a 30 códigos equivocados en el día (UTC) en una unidad, se
+-- 5. Tope diario por unidad: al llegar a 30 códigos equivocados en el día (de la zona de la unidad) se
 --    registra 'tope_codigos' y se avisa (urgente) a la jefatura de cada servicio de la unidad, una
 --    vez por día. Solo avisa: no detiene la entrada (un atacante no puede dejar sin alta a todo el
 --    hospital). 30: un día de altas de 100 personas con algún error de dedo da muy por debajo; un
@@ -58,13 +58,14 @@
 --    0820; MISMAS firmas): «Código anulado: mándale otro» también con el motivo 'clave' (antes
 --    solo 'fallos', y quien escribía un código anulado por la clave veía «vencido» sin que la
 --    jefatura lo distinguiera). Solo cambia esa condición.
--- 7. app.fn_version_de_codigos(p_huellas bytea[], p_version smallint) → integer   [authenticated]
---    (tercera auditoría, E). Las altas en bloque de colegiada y proveedores no cambian (contrato
---    con Quirófano: su «huella» es de 64 hex y la regex de 0816/0819 rechaza 68), así que NUESTRO
---    servidor, justo después de un alta en bloque, le pone la versión a los códigos que acaba de
---    crear: solo los vivos y sin versión, creados por QUIEN LLAMA (el moderador de la colegiada o
---    el jefe o suplente del servicio de la sesión) en su unidad en los últimos 10 minutos, con esas
---    huellas. Sin ids: la persona sale de la sesión. Devuelve cuántos marcó.
+-- 7. app.version_de_codigos_nuevos(p_huellas bytea[], p_version smallint) → integer   [service_role]
+--    (tercera y cuarta auditoría, E y H). Las altas en bloque de colegiada y proveedores no cambian
+--    (contrato con Quirófano: su «huella» es de 64 hex y la regex de 0816/0819 rechaza 68), así que
+--    NUESTRO servidor, justo después de un alta en bloque (con la sesión del moderador o de la
+--    jefatura ya comprobada), le pone a esos códigos la versión de SU pimienta. Solo con la clave de
+--    servicio: nadie más puede marcar una versión falsa (que haría que los fallos contra ese código no
+--    contaran). Sin ids: las huellas (HMAC que solo el servidor calcula) bastan; solo los vivos, sin
+--    versión y creados en los últimos 10 minutos. Devuelve cuántos marcó.
 --
 -- El código sigue siendo de 4 números (decisión firme del dueño, 10 dic).
 
@@ -174,13 +175,15 @@ begin
     select * into p from public.personal x where x.id = p_persona;
   end if;
   if p.id is not null then
+    -- Candados en el orden de quien define o restablece un PIN: primero privado.pines, luego
+    -- privado.pin_fallos (cuarta auditoría, G: al revés se cruzaban).
+    select * into k from privado.pines x where x.personal_id = p.id for update;
     insert into privado.pin_fallos (personal_id, unidad_id, servicio_id, clase)
     values (p.id, p.unidad_id, p.servicio_id, p_clase)
     on conflict (personal_id, clase) do nothing;
     select * into f from privado.pin_fallos x
      where x.personal_id = p.id and x.clase = p_clase
        for update;
-    select * into k from privado.pines x where x.personal_id = p.id;
     if k.hash is not null and k.apagado_en is null
        and ((p_pin_v1 is null and k.version = 2)
             or (p_pin_v1 is not null and k.version = 1 and app.pin_v1_vigente(p.servicio_id))) then
@@ -391,6 +394,7 @@ declare
   v_anulados integer;
   v_del_dia integer;
   v_marca text := to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISSMS');
+  v_zona text;
   s record;
 begin
   h := app.huella_partes(p_huella);
@@ -456,9 +460,12 @@ begin
     end if;
   end if;
 
-  -- Tope diario de la unidad: solo avisa (una vez por día y servicio).
+  -- Tope diario de la unidad: solo avisa (una vez por día y servicio). El día es el de la zona de la
+  -- unidad (cuarta auditoría, L: antes, medianoche UTC).
+  v_zona := coalesce((select u.zona_horaria from public.unidades u where u.id = p_unidad),
+                     app.zona_horaria_de_fabrica());
   insert into privado.limites_intentos as l (clave, ventana, conteo)
-  values ('codigo_fallos_unidad:' || p_unidad::text, date_trunc('day', now(), 'UTC'), 1)
+  values ('codigo_fallos_unidad:' || p_unidad::text, date_trunc('day', now(), v_zona), 1)
   on conflict on constraint limites_intentos_pkey do update set conteo = l.conteo + 1
   returning l.conteo into v_del_dia;
   if v_del_dia = c_tope_unidad then
@@ -467,7 +474,7 @@ begin
         format('%s códigos equivocados hoy en el hospital', c_tope_unidad));
       perform app.fn_notificar(s.id, 'tope_codigos', 'urgente',
         'Muchos códigos equivocados hoy en el hospital',
-        'tope_codigos:' || p_unidad::text || ':' || to_char(now() at time zone 'UTC', 'YYYYMMDD'),
+        'tope_codigos:' || p_unidad::text || ':' || to_char(now() at time zone v_zona, 'YYYYMMDD'),
         'Alguien podría estar probando códigos. Si nadie puede entrar con su código, revisa la clave de los PIN del servidor; si no, manda códigos nuevos a quien no ha entrado.');
     end loop;
   end if;
@@ -681,35 +688,22 @@ begin
 end $$;
 
 -- ── 7. La versión de los códigos de un alta en bloque ──────────────────────────
-create or replace function app.fn_version_de_codigos(p_huellas bytea[], p_version smallint)
+create or replace function app.version_de_codigos_nuevos(p_huellas bytea[], p_version smallint)
 returns integer
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
-  -- Primero la sesión: el moderador de la colegiada, o la jefatura del servicio (o 42501).
-  m public.personal := app.moderador();
-  v_quien uuid;
-  v_unidad uuid;
   v_marcados integer;
 begin
-  if m.id is not null and app.anfitrion_de(m.unidad_id) is not null then
-    v_quien := m.id;
-    v_unidad := m.unidad_id;
-  else
-    m := app.exigir_jefatura_de_proveedores();
-    v_quien := m.id;
-    v_unidad := m.unidad_id;
-  end if;
   if p_version is null or p_version not between 2 and 32767 or p_huellas is null
      or cardinality(p_huellas) not between 1 and 200
      or exists (select from unnest(p_huellas) h where h is null or octet_length(h) <> 32) then
     raise exception 'Huellas o versión inválidas' using errcode = '22023';
   end if;
   update privado.codigos_acceso c set pimienta_version = p_version
-   where c.creado_por = v_quien and c.unidad_id = v_unidad and c.huella = any (p_huellas)
-     and c.pimienta_version is null and c.usado_en is null and c.anulado_en is null
-     and c.creado_en > now() - interval '10 minutes';
+   where c.huella = any (p_huellas) and c.pimienta_version is null
+     and c.usado_en is null and c.anulado_en is null and c.creado_en > now() - interval '10 minutes';
   get diagnostics v_marcados = row_count;
   return v_marcados;
 end $$;
-revoke all on function app.fn_version_de_codigos(bytea[], smallint) from public, anon, authenticated, service_role;
-grant execute on function app.fn_version_de_codigos(bytea[], smallint) to authenticated;
+revoke all on function app.version_de_codigos_nuevos(bytea[], smallint) from public, anon, authenticated, service_role;
+grant execute on function app.version_de_codigos_nuevos(bytea[], smallint) to service_role;

@@ -255,7 +255,7 @@ export interface CodigoNuevo {
   huella: string;
   /** 64 hex SIN versión: el campo «huella» de las altas en bloque (contrato con Quirófano). */
   huellaHex: string;
-  /** La versión de la pimienta vigente (para app.fn_version_de_codigos tras un alta en bloque). */
+  /** La versión de la pimienta vigente (para app.version_de_codigos_nuevos tras un alta en bloque). */
   version: number;
 }
 

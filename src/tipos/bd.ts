@@ -1335,6 +1335,9 @@ export type Database = {
 "fn_quitar_detencion":
 { Args: { "p_detencion": string }; Returns: Json
                            },
+"fn_quitar_espera_colegiada":
+{ Args: { "persona": string }; Returns: undefined
+                           },
 "fn_quitar_foto":
 { Args: { "p_persona": string }; Returns: boolean
                            },
@@ -1503,9 +1506,6 @@ export type Database = {
                            },
 "fn_verificada_con":
 { Args: Record<PropertyKey, never>; Returns: string
-                           },
-"fn_version_de_codigos":
-{ Args: { "p_huellas": (string)[],"p_version": number }; Returns: number
                            },
 "fn_ya_en_condiciones":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_nota"?: string }; Returns: Json
@@ -1848,6 +1848,9 @@ export type Database = {
                            },
 "liberar_frenos_de_persona":
 { Args: { "p_persona": string,"p_unidad": string }; Returns: undefined
+                           },
+"libre_desde":
+{ Args: { "p_clave": string,"p_maximo": number }; Returns: string
                            },
 "ligar_cuenta":
 { Args: { "persona": string,"usuario": string }; Returns: undefined
@@ -2482,6 +2485,9 @@ export type Database = {
 "registrar_evento_acceso":
 { Args: { "p_auth_user"?: string,"p_detalle"?: string,"p_personal"?: string,"p_servicio": string,"p_sesion"?: string,"p_tipo": string }; Returns: undefined
                            },
+"registrar_freno_ip":
+{ Args: { "p_hospital": string,"p_operacion": string }; Returns: undefined
+                           },
 "registrar_intento":
 { Args: { "clave": string,"maximo": number,"ventana": string }; Returns: boolean
                            },
@@ -2917,6 +2923,9 @@ export type Database = {
                            },
 "verificar_pin":
 { Args: { "persona": string,"pin": string,"sesion": string }; Returns: string
+                           },
+"version_de_codigos_nuevos":
+{ Args: { "p_huellas": (string)[],"p_version": number }; Returns: number
                            },
 "vigencia_aplica":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean

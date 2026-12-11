@@ -13,7 +13,7 @@ import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
 import { SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
-import { ponerVersion } from "@/lib/servidor/version-codigos";
+import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
 
 /**
  * Acciones de la pantalla /colegiada (0810, 0813; plan técnico de Acceso §8): las del moderador
@@ -198,6 +198,20 @@ export async function anularCodigoColegiada(personaId: string): Promise<Hecho> {
 export async function cerrarEquiposColegiada(personaId: string): Promise<Hecho> {
   const cliente = await clienteServidor();
   const { error } = await cliente.schema("app").rpc("fn_cerrar_equipos_de", { persona: personaId });
+  if (error) return { ok: false, error: mensaje(error) };
+  refresh();
+  return { ok: true };
+}
+
+/**
+ * «Quitar la espera del PIN» (cuarta auditoría, L): la pausa por intentos fallidos y las esperas
+ * por red de esa persona (app.fn_quitar_espera_colegiada, 0825). El conteo hacia el apagado sigue.
+ */
+export async function quitarEsperaColegiada(personaId: string): Promise<Hecho> {
+  const cliente = await clienteServidor();
+  const { error } = await cliente
+    .schema("app")
+    .rpc("fn_quitar_espera_colegiada", { persona: personaId });
   if (error) return { ok: false, error: mensaje(error) };
   refresh();
   return { ok: true };

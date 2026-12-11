@@ -17,6 +17,9 @@ const ICONOS: Record<string, { icono: NombreIcono; color: ColorSistema }> = {
   recuperacion_jefe: { icono: "candado", color: "rojo" },
   pin_apagado: { icono: "candado", color: "rojo" },
   origen_frenado: { icono: "atencion", color: "naranja" },
+  tope_pin_frenados: { icono: "atencion", color: "rojo" },
+  pin_persona_frenada: { icono: "candado", color: "naranja" },
+  freno_ip_lleno: { icono: "atencion", color: "rojo" },
 };
 
 /**

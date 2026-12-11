@@ -293,25 +293,22 @@ select app.guardar_codigo(p, 'pin', pg_temp.h('a', '9999'), pg_temp.u('e1'))
   from public.personal p where p.id = pg_temp.u('c4');
 update privado.codigos_acceso set creado_en = now() - interval '11 minutes'
  where huella = pg_temp.h('a', '9999');
+-- Solo la clave de servicio marca versiones (cuarta auditoría, H): ni la jefatura ni nadie con sesión.
 set local role authenticated;
--- El residente desde su teléfono: no.
-select pg_temp.como(pg_temp.u('d2'));
-do $$ begin
-  assert pg_temp.error_de(format('select app.fn_version_de_codigos(array[%L::bytea], 101::smallint)',
-                                 pg_temp.h('a', '7777'))) = '42501';
-end $$;
--- El jefe de B: no marca los de A.
-select pg_temp.como(pg_temp.u('f2'));
-do $$ begin
-  assert app.fn_version_de_codigos(array[pg_temp.h('a', '7777'), pg_temp.h('a', '8888')], 101::smallint) = 0;
-end $$;
--- La jefa de A: los suyos recientes, una vez; el viejo no; versión inválida, 22023.
 select pg_temp.como(pg_temp.u('f1'));
 do $$ begin
-  assert app.fn_version_de_codigos(array[pg_temp.h('a', '7777'), pg_temp.h('a', '8888'), pg_temp.h('a', '9999')],
-                                   101::smallint) = 2;
-  assert app.fn_version_de_codigos(array[pg_temp.h('a', '7777')], 101::smallint) = 0, 'ya tenía versión';
-  assert pg_temp.error_de(format('select app.fn_version_de_codigos(array[%L::bytea], 1::smallint)',
+  assert pg_temp.error_de(format('select app.version_de_codigos_nuevos(array[%L::bytea], 101::smallint)',
+                                 pg_temp.h('a', '7777'))) = '42501';
+end $$;
+reset role;
+set local role service_role;
+do $$ begin
+  -- Los recientes, una vez; el viejo no; versión inválida, 22023; una huella que no es de nadie, 0.
+  assert app.version_de_codigos_nuevos(array[pg_temp.h('a', '7777'), pg_temp.h('a', '8888'), pg_temp.h('a', '9999')],
+                                       101::smallint) = 2;
+  assert app.version_de_codigos_nuevos(array[pg_temp.h('a', '7777')], 101::smallint) = 0, 'ya tenía versión';
+  assert app.version_de_codigos_nuevos(array[pg_temp.h('z', '1234')], 101::smallint) = 0;
+  assert pg_temp.error_de(format('select app.version_de_codigos_nuevos(array[%L::bytea], 1::smallint)',
                                  pg_temp.h('a', '7777'))) = '22023';
 end $$;
 reset role;

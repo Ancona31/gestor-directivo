@@ -1,22 +1,24 @@
--- Pruebas de 0825 (Acceso: lo mínimo en la búsqueda de nombres y frenos por origen). Dos unidades:
--- A (la que se prueba) y B (la vecina: lo que se frena en A no la toca).
+-- Pruebas de 0825 (Acceso: lo mínimo en la búsqueda de nombres y el freno de la entrada con PIN).
+-- Dos unidades: A (la que se prueba) y B (la vecina: lo que se frena en A no la toca). Las piezas
+-- del freno, una por una; los escenarios completos (relevo, insider, víctima, barrido, apagado en
+-- masa) están en 825_acceso_frenos_escenarios.sql.
 -- · buscar_personas: nombre, grupo y el servicio; nunca el grado ni la guardia del residente; nunca
 --   a la gente de B.
--- · entrar_con_pin (frenos por origen, segunda y tercera auditoría):
---   · Cambio de turno: 40 personas por la misma IP del hospital, algunas con un error: todas entran.
---   · Un compañero se equivoca 4 veces con c1 desde la red del hospital: sin pausa, aviso a la
---     jefatura; c1 escribe su PIN bueno desde ahí y entra (y sus frenos se limpian).
---   · Un atacante con 100 intentos contra c3 desde una IP: 4 'incorrecto', 1 'frenado' y 95
---     'en_espera' (sin comprobar); c3 ni se pausa ni se apaga; al tope del hospital solo van 4.
---     Luego un intento a las 2 h, a las 8 h y a las 24 h; a lo más 3 frenados por persona en 24 h.
---   · 100 intentos contra 10 personas desde una IP: ningún PIN apagado ni pausado; al tope del
---     hospital, 16 (nunca más de 20, el máximo del origen); un solo aviso por hora y unidad.
---   · Ventana deslizante del origen (15 min). IPv6 por su /56. Un equipo que la persona ya usó (en
---     una sesión no revocada) no es un origen; uno de una sesión revocada, sí.
---   · Al apagarse un PIN (10 fallos libres desde varios orígenes) se avisa también a la jefatura.
---   · «Quitar pausa» de la jefatura y un PIN nuevo borran sus frenos. Lo de A no frena en B. La
---     tarea diaria limpia lo caducado de su unidad.
---   · freno_por_ip (el del servidor): ventana deslizante; consultar no suma.
+-- · entrar_con_pin:
+--   a) Pareja: 4 fallos al momento (contados), el 5.º al momento y sin contar ('frenado', 2 h), luego
+--      'en_espera' sin comprobar; a las 2 h, 8 h y 24 h un intento más. Nadie se pausa.
+--   b) Origen barrido: tras 10 contados en 7 días, lo suyo ya no cuenta; aviso a la jefatura (uno).
+--   c) Presupuesto de la unidad (100 en 24 h, sin los 2 primeros de cada pareja): aviso urgente; luego
+--      solo los 2 primeros de cada pareja.
+--   d) Presupuesto de la persona (10 en 24 h): aviso con su nombre; luego solo el primer intento de
+--      cada origen.
+--   e) Equipo reconocido (sesión vigente) no es origen; el de una sesión revocada, sí.
+--   f) IPv6 por su /48. Refs que no existen y respuestas 'pausado'/'apagado' no cuentan para nada.
+--   g) «Quitar pausa» (la jefatura), «Quitar la espera del PIN» (el moderador, con su colegiada) y un
+--      PIN nuevo borran los frenos.
+--   El acierto desde un origen borra solo su pareja. Lo de A no frena en B.
+-- · freno_por_ip (el del servidor): ventana deslizante; consultar no suma; registrar_freno_ip avisa.
+-- · La tarea diaria limpia lo caducado (también lo que no lleva unidad).
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -92,6 +94,14 @@ insert into privado.pines (personal_id, hash, version, pimienta_version)
   select x, crypt(pg_temp.hx(x, '135792'), gen_salt('bf', 4)), 2, 101
     from unnest(array[pg_temp.u('c1'), pg_temp.u('c2'), pg_temp.u('c3'), pg_temp.u('c4'), pg_temp.u('c8')]
                 || array(select pg_temp.u(to_hex(n + 16)) from generate_series(1, 40) n)) x;
+-- La colegiada de A tiene su anfitrión en Cirugía A; Carmen (c9) es de la colegiada.
+insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values (pg_temp.u('a1'), pg_temp.u('b1'));
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  (pg_temp.u('c9'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Carmen Colegiada');
+insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
+  values (pg_temp.u('c9'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Anestesiología');
+insert into privado.pines (personal_id, hash, version, pimienta_version)
+  values (pg_temp.u('c9'), crypt(pg_temp.hx(pg_temp.u('c9'), '135792'), gen_salt('bf', 4)), 2, 101);
 -- La jefa de Cirugía A (para «Quitar pausa») y un teléfono que c2 ya usó.
 insert into auth.users (id, is_anonymous) values (pg_temp.u('f1'), false), (pg_temp.u('d2'), true);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
@@ -124,235 +134,194 @@ begin
   assert not exists (select from app.buscar_personas((select codigo from dir where unidad = 'a'), 'vecina', pg_temp.eq('b')));
 end $$;
 
--- ── 2. Acotar adivinanzas sin castigar al dueño ────────────────────────────────
+-- ── 2. El freno, pieza por pieza ───────────────────────────────────────────────
 reset role;
 create or replace function pg_temp.pareja(persona uuid) returns bigint
 language sql security definer set search_path = pg_catalog, public as $$
   select count(*) from privado.limites_intentos
-   where clave like 'pin_par:%:' || persona::text or clave like 'pin_frenado_persona:%:' || persona::text
+   where clave like 'pin_par:%:' || persona::text or clave like 'pin_sin_contar_persona:%:' || persona::text
 $$;
-create or replace function pg_temp.tope(servicio uuid) returns bigint
+create or replace function pg_temp.contados(persona uuid) returns bigint
 language sql security definer set search_path = pg_catalog, public as $$
   select count(*) from public.eventos_acceso
-   where servicio_id = servicio and tipo = 'pin_fallido' and detalle = 'clase otros'
+   where personal_id = persona and tipo = 'pin_fallido' and detalle = 'clase otros'
 $$;
 create or replace function pg_temp.avisos(tipo text) returns bigint
 language sql security definer set search_path = pg_catalog, public as $$
-  select count(*) from public.notificaciones n where n.tipo = avisos.tipo and n.destinatario_id is null
+  -- En Cirugía A (b1); a Ortopedia A (b3) le llega el mismo.
+  select count(*) from public.notificaciones n where n.tipo = avisos.tipo and n.servicio_id = pg_temp.u('b1')
 $$;
-create or replace function pg_temp.avisos_en(servicio uuid, tipo text) returns bigint
+create or replace function pg_temp.aviso(tipo text) returns public.notificaciones
 language sql security definer set search_path = pg_catalog, public as $$
-  select count(*) from public.notificaciones n where n.servicio_id = servicio and n.tipo = avisos_en.tipo
-$$;
-create or replace function pg_temp.apagados(personas uuid[]) returns bigint
-language sql security definer set search_path = pg_catalog, public as $$
-  select count(*) from privado.pines where personal_id = any (personas) and apagado_en is not null
-$$;
-create or replace function pg_temp.pausados(personas uuid[]) returns bigint
-language sql security definer set search_path = pg_catalog, public as $$
-  select count(*) from privado.pin_fallos where personal_id = any (personas) and pausado_hasta is not null
-$$;
-create or replace function pg_temp.sin_pausa(persona uuid) returns void
-language sql security definer set search_path = pg_catalog, public as $$
-  update privado.pin_fallos set pausado_hasta = null where personal_id = persona
+  select * from public.notificaciones n where n.tipo = aviso.tipo and n.servicio_id = pg_temp.u('b1') limit 1
 $$;
 create or replace function pg_temp.envejecer(prefijo text, cuanto interval) returns void
 language sql security definer set search_path = pg_catalog, public as $$
-  update privado.limites_intentos set ventana = ventana - cuanto where clave like prefijo || '%'
+  update privado.limites_intentos set ventana = ventana - cuanto - interval '1000 years' where clave like prefijo || '%';
+  update privado.limites_intentos set ventana = ventana + interval '1000 years' where ventana < now() - interval '900 years';
 $$;
+create or replace function pg_temp.sin_pausa(persona uuid) returns void
+language sql security definer set search_path = pg_catalog, public as $$
+  update privado.pin_fallos set pausado_hasta = null, fallos_tanda = 0 where personal_id = persona
+$$;
+create or replace function pg_temp.borrar_frenos() returns void
+language sql security definer set search_path = pg_catalog, public as $$
+  delete from privado.limites_intentos where clave like 'pin_%';
+  update privado.pin_fallos set pausado_hasta = null, fallos_tanda = 0, tandas = 0, fallos_desde_ok = 0;
+$$;
+create or replace function pg_temp.persona(n integer) returns uuid
+language sql as $$ select pg_temp.u(to_hex(n + 16)) $$;
 grant execute on all functions in schema pg_temp to public;
 set local role service_role;
 do $$
 declare
   r record;
-  ip_hospital constant text := '203.0.113.5';
 begin
-  -- a) Cambio de turno: 40 personas por la IP del hospital; 1 de cada 5 se equivoca una vez.
-  for i in 1 .. 40 loop
-    if i % 5 = 0 then
-      assert pg_temp.res('a', pg_temp.u(to_hex(i + 16)), '000111', ip_hospital) = 'incorrecto';
-    end if;
-    assert pg_temp.res('a', pg_temp.u(to_hex(i + 16)), '135792', ip_hospital) = 'ok', format('turno %s', i);
-  end loop;
-  assert pg_temp.avisos('origen_frenado') = 0, 'un cambio de turno no frena nada';
-  -- b) Un compañero se equivoca 4 veces con c1 desde la misma red: sin pausa; aviso a la jefatura.
+  -- a) La pareja (c1, 198.51.100.7): 4 al momento, contados; el 5.º al momento, sin contar.
   for i in 1 .. 4 loop
-    assert pg_temp.res('a', pg_temp.u('c1'), '000111', ip_hospital) = 'incorrecto';
+    assert pg_temp.res('a', pg_temp.u('c1'), '00011' || i, '198.51.100.7') = 'incorrecto';
   end loop;
-  assert (pg_temp.fallos(pg_temp.u('c1'))).pausado_hasta is null, 'c1 no se pausó';
-  assert (pg_temp.fallos(pg_temp.u('c1'))).fallos_desde_ok = 4;
-  assert pg_temp.avisos_en(pg_temp.u('b1'), 'origen_frenado') = 1
-     and pg_temp.avisos_en(pg_temp.u('b3'), 'origen_frenado') = 1, 'aviso en cada servicio de la unidad';
-  assert pg_temp.avisos_en(pg_temp.u('b2'), 'origen_frenado') = 0, 'nada en B';
-  -- c1, con su PIN bueno desde la misma red, entra (el primer intento frenado se comprueba ya).
-  r := pg_temp.entrar('a', pg_temp.u('c1'), '135792', ip_hospital);
-  assert r.resultado = 'ok' and r.boleto is not null, r::text;
-  assert pg_temp.pareja(pg_temp.u('c1')) = 0 and (pg_temp.fallos(pg_temp.u('c1'))).fallos_desde_ok = 0;
-  -- (su pareja con esa red se borró al entrar)
-end $$;
-do $$
-declare
-  r record;
-  tope_antes bigint := pg_temp.tope(pg_temp.u('b1'));
-  n_incorrecto integer := 0;
-  n_frenado integer := 0;
-  n_espera integer := 0;
-begin
-  -- c) Un atacante, 100 intentos contra c3 desde una IP.
-  for i in 1 .. 100 loop
-    r := pg_temp.entrar('a', pg_temp.u('c3'), lpad(i::text, 6, '0'), '198.51.100.7');
-    case r.resultado
-      when 'incorrecto' then n_incorrecto := n_incorrecto + 1;
-      when 'frenado' then n_frenado := n_frenado + 1;
-      when 'en_espera' then n_espera := n_espera + 1;
-         assert r.pausado_hasta between now() + interval '119 minutes' and now() + interval '121 minutes', r::text;
-      else assert false, r::text;
-    end case;
+  r := pg_temp.entrar('a', pg_temp.u('c1'), '000115', '198.51.100.7');
+  assert r.resultado = 'frenado' and r.pausado_hasta between now() + interval '119 minutes' and now() + interval '121 minutes', r::text;
+  r := pg_temp.entrar('a', pg_temp.u('c1'), '135792', '198.51.100.7');
+  assert r.resultado = 'en_espera', 'en espera ni el bueno se comprueba';
+  assert pg_temp.contados(pg_temp.u('c1')) = 4 and (pg_temp.fallos(pg_temp.u('c1'))).pausado_hasta is null;
+  -- Desde otra red, c1 entra; la pareja de la red del atacante sigue igual.
+  assert pg_temp.res('a', pg_temp.u('c1'), '135792', '198.51.100.8') = 'ok';
+  assert pg_temp.res('a', pg_temp.u('c1'), '135792', '198.51.100.7') = 'en_espera';
+  -- f) Refs que no existen: no cuentan para nada.
+  for i in 1 .. 30 loop
+    assert pg_temp.res('a', gen_random_uuid(), '000000', '198.51.100.9') = 'incorrecto';
   end loop;
-  assert (n_incorrecto, n_frenado, n_espera) = (4, 1, 95), format('%s %s %s', n_incorrecto, n_frenado, n_espera);
-  assert (pg_temp.fallos(pg_temp.u('c3'))).pausado_hasta is null, 'ni pausa';
-  assert (pg_temp.fallos(pg_temp.u('c3'))).fallos_desde_ok = 4, 'ni cuenta hacia el apagado';
-  assert pg_temp.apagados(array[pg_temp.u('c3')]) = 0, 'ni apagado';
-  assert pg_temp.tope(pg_temp.u('b1')) = tope_antes + 4, 'al tope del hospital solo los 4 libres';
-  assert pg_temp.avisos_en(pg_temp.u('b1'), 'origen_frenado') = 1, 'a lo más un aviso por hora';
-  -- En espera ni el PIN bueno se comprueba (no revela nada).
-  assert pg_temp.res('a', pg_temp.u('c3'), '135792', '198.51.100.7') = 'en_espera';
-  -- Desde otra red, c3 entra; lo que el atacante gastó en la suya no se le devuelve.
-  assert pg_temp.res('a', pg_temp.u('c3'), '135792', '198.51.100.8') = 'ok';
-  assert pg_temp.res('a', pg_temp.u('c3'), '135792', '198.51.100.7') = 'en_espera';
-end $$;
-do $$
-declare
-  r record;
-  tope_antes bigint := pg_temp.tope(pg_temp.u('b1'));
-begin
-  -- d) 100 intentos contra 10 personas (Turno 1…10) desde una IP nueva: nadie apagado ni pausado.
-  for k in 1 .. 10 loop
-    for i in 1 .. 10 loop
-      r := pg_temp.entrar('a', pg_temp.u(to_hex(k + 16)), '0' || lpad((k * 100 + i)::text, 5, '0'), '192.0.2.1');
-      assert r.resultado in ('incorrecto', 'frenado', 'en_espera'), r::text;
-    end loop;
-  end loop;
-  assert pg_temp.apagados(array(select pg_temp.u(to_hex(k + 16)) from generate_series(1, 10) k)) = 0;
-  assert pg_temp.pausados(array(select pg_temp.u(to_hex(k + 16)) from generate_series(1, 10) k)) = 0;
-  -- Al tope del hospital solo los libres: 4 de cada una hasta que el origen suma 20 equivocados
-  -- (los frenados también cuentan para el origen): 16, nunca más de 20.
-  assert pg_temp.tope(pg_temp.u('b1')) = tope_antes + 16, format('al tope: %s',
-                                                                   pg_temp.tope(pg_temp.u('b1')) - tope_antes);
-  -- El bueno entra aunque la IP esté frenada (su primer intento frenado se comprueba).
-  assert pg_temp.res('a', pg_temp.u('c4'), '135792', '192.0.2.1') = 'ok';
-  -- La vecina: la IP frenada en A no lo está en B.
-  assert pg_temp.res('b', pg_temp.u('c8'), '135792', '192.0.2.1') = 'ok';
 end $$;
 reset role;
--- e) El horario de c3 desde la IP del atacante: a las 2 h, a las 8 h, a las 24 h…
+do $$ begin
+  assert not exists (select from privado.limites_intentos where clave like 'pin_contados_origen:%'
+                       and conteo > 0 and clave not like '%' || md5('198.51.100.7') || '%'), 'refs inexistentes: nada';
+end $$;
+-- a) La escalera: a las 2 h, otro; luego 8 h; luego 24 h.
 select pg_temp.envejecer('pin_par:', interval '121 minutes');
 set local role service_role;
 do $$
-declare
-  r record;
+declare r record;
 begin
-  r := pg_temp.entrar('a', pg_temp.u('c3'), '999001', '198.51.100.7');
-  assert r.resultado = 'frenado' and r.pausado_hasta > now() + interval '7 hours 59 minutes', r::text;
-  assert pg_temp.res('a', pg_temp.u('c3'), '999002', '198.51.100.7') = 'en_espera';
+  r := pg_temp.entrar('a', pg_temp.u('c1'), '000116', '198.51.100.7');
+  assert r.resultado = 'frenado' and r.pausado_hasta > now() + interval '479 minutes', r::text;
 end $$;
 reset role;
 select pg_temp.envejecer('pin_par:', interval '481 minutes');
 set local role service_role;
 do $$
-declare
-  r record;
+declare r record;
 begin
-  r := pg_temp.entrar('a', pg_temp.u('c3'), '999003', '198.51.100.7');
-  assert r.resultado = 'frenado' and r.pausado_hasta > now() + interval '23 hours 59 minutes', r::text;
+  r := pg_temp.entrar('a', pg_temp.u('c1'), '000117', '198.51.100.7');
+  assert r.resultado = 'frenado' and r.pausado_hasta > now() + interval '1439 minutes', r::text;
+  assert pg_temp.contados(pg_temp.u('c1')) = 4, 'lo frenado no cuenta';
 end $$;
 reset role;
--- Tres frenados de c3 en 24 h (sumando orígenes): aunque a la pareja ya le toque, espera.
-select pg_temp.envejecer('pin_par:', interval '25 hours');
+select pg_temp.borrar_frenos();
+
+-- b) Origen barrido: 10 contados contra 10 personas; el 11.º ya no cuenta; un aviso.
 set local role service_role;
 do $$
-declare
-  r record;
 begin
-  r := pg_temp.entrar('a', pg_temp.u('c3'), '999004', '198.51.100.7');
+  for i in 1 .. 10 loop
+    assert pg_temp.res('a', pg_temp.persona(i), '000111', '192.0.2.1') = 'incorrecto';
+  end loop;
+  assert pg_temp.avisos('origen_frenado') = 1;
+  assert pg_temp.res('a', pg_temp.persona(11), '000111', '192.0.2.1') = 'incorrecto';
+  assert pg_temp.contados(pg_temp.persona(11)) = 0, 'origen barrido: no cuenta';
+  assert pg_temp.res('a', pg_temp.persona(12), '000111', '192.0.2.1') = 'incorrecto';
+  assert pg_temp.avisos('origen_frenado') = 1, 'un aviso';
+  -- En un origen barrido todos siguen entrando: el que se equivoca una vez entra al segundo.
+  assert pg_temp.res('a', pg_temp.persona(11), '135792', '192.0.2.1') = 'ok';
+  -- f) 'pausado' no cuenta para el origen ni para la pareja.
+end $$;
+reset role;
+select pg_temp.borrar_frenos();
+
+-- c) Presupuesto de la unidad: 100 sin contar (parejas con 2 o más fallos) en 24 h.
+set local role service_role;
+do $$
+declare v text; r record;
+begin
+  -- Barrer 192.0.2.2 y gastar: 40 personas × 5 intentos (los 2 primeros de cada pareja no gastan).
+  for i in 1 .. 10 loop perform pg_temp.res('a', pg_temp.persona(i), '000111', '192.0.2.2'); end loop;
+  for i in 1 .. 40 loop
+    for t in 1 .. 5 loop perform pg_temp.res('a', pg_temp.persona(i), '00022' || t, '192.0.2.2'); end loop;
+  end loop;
+  assert pg_temp.avisos('tope_pin_frenados') = 1, 'aviso urgente';
+  assert (pg_temp.aviso('tope_pin_frenados')).severidad::text = 'urgente';
+  -- Agotado: pareja con 2 o más fallos, en espera; pareja nueva o con 1, se comprueba (2 por pareja).
+  r := pg_temp.entrar('a', pg_temp.persona(30), '000333', '192.0.2.2');
   assert r.resultado = 'en_espera' and r.pausado_hasta > now() + interval '23 hours', r::text;
+  assert pg_temp.res('a', pg_temp.persona(39), '000111', '192.0.2.3') = 'incorrecto';
+  assert pg_temp.res('a', pg_temp.persona(39), '135792', '192.0.2.3') = 'ok';
 end $$;
 reset role;
-select pg_temp.envejecer('pin_frenado_persona:', interval '25 hours');
+select pg_temp.borrar_frenos();
+
+-- d) Presupuesto de la persona (c3): 10 sin contar en 24 h desde 3 redes barridas.
 set local role service_role;
-do $$ begin
-  assert pg_temp.res('a', pg_temp.u('c3'), '999005', '198.51.100.7') = 'frenado';
-  assert (pg_temp.fallos(pg_temp.u('c3'))).fallos_desde_ok = 0, 'nada de esto cuenta para c3';
-end $$;
-reset role;
--- f) Ventana deslizante del origen: 16 min después, la IP de d) ya no está frenada para todos.
-select pg_temp.envejecer('pin_origen:', interval '16 minutes');
-set local role service_role;
-do $$ begin
-  assert pg_temp.res('a', pg_temp.u('c4'), '000111', '192.0.2.1') = 'incorrecto', 'ya no frenada';
-end $$;
--- g) IPv6 por su /56: ::1 de …:aa:1 y de …:aa:ff son el mismo origen; …:aa:100 es otro.
 do $$
-declare
-  r record;
+declare r record; k integer;
 begin
-  for i in 1 .. 2 loop
-    assert pg_temp.res('a', pg_temp.u('c2'), '000111', '2001:db8:aa:1::' || i) = 'incorrecto';
+  for k in 1 .. 3 loop
+    for i in 1 .. 10 loop perform pg_temp.res('a', pg_temp.persona(k * 10 + i), '000111', '192.0.2.1' || k); end loop;
   end loop;
-  for i in 1 .. 2 loop
-    assert pg_temp.res('a', pg_temp.u('c2'), '000111', '2001:db8:aa:ff::' || i) = 'incorrecto';
+  for k in 1 .. 3 loop
+    for t in 1 .. 5 loop
+      r := pg_temp.entrar('a', pg_temp.u('c3'), '00044' || t, '192.0.2.1' || k);
+      exit when r.resultado = 'en_espera';
+    end loop;
   end loop;
-  assert pg_temp.res('a', pg_temp.u('c2'), '000112', '2001:db8:aa:80::9') = 'frenado', 'mismo /56';
-  -- Otro /56: cuenta como otro origen: es el quinto fallo libre de c2 y la pausa (como siempre).
-  assert pg_temp.res('a', pg_temp.u('c2'), '000111', '2001:db8:aa:100::1') = 'pausado';
-  -- El teléfono de una sesión REVOCADA de c2 sí es un origen (frenado en el mismo /56).
-  r := pg_temp.entrar('a', pg_temp.u('c2'), '000113', '2001:db8:aa:1::5', 'tel-c2');
-  assert r.resultado = 'en_espera', r::text;
+  assert pg_temp.avisos('pin_persona_frenada') = 1;
+  assert (pg_temp.aviso('pin_persona_frenada')).titulo = 'Muchos intentos con el nombre de Ana Tres';
+  assert pg_temp.contados(pg_temp.u('c3')) = 0;
+  -- Sin presupuesto: desde un origen con fallos, en espera; desde uno nuevo (aunque barrido), se comprueba.
+  assert pg_temp.res('a', pg_temp.u('c3'), '135792', '192.0.2.13') = 'en_espera';
+  for i in 1 .. 10 loop perform pg_temp.res('a', pg_temp.persona(i), '000111', '192.0.2.14'); end loop;
+  assert pg_temp.res('a', pg_temp.u('c3'), '135792', '192.0.2.14') = 'ok', 'la dueña desde una red nueva';
 end $$;
 reset role;
--- Su teléfono de siempre, con sesión vigente.
+select pg_temp.borrar_frenos();
+
+-- e) Equipo reconocido. El teléfono de una sesión REVOCADA de c2 es un origen más.
+set local role service_role;
+do $$
+declare r record;
+begin
+  for i in 1 .. 4 loop perform pg_temp.entrar('a', pg_temp.u('c2'), '00055' || i, '2001:db8:aa:1::5', 'tel-c2'); end loop;
+  r := pg_temp.entrar('a', pg_temp.u('c2'), '000556', '2001:db8:aa:1::5', 'tel-c2');
+  assert r.resultado = 'frenado', 'revocada: es un origen';
+  -- f) IPv6 por su /48: otra dirección del mismo /48 (otro /56) es el mismo origen; otro /48, otro.
+  assert pg_temp.res('a', pg_temp.u('c2'), '135792', '2001:db8:aa:ff00::9') = 'en_espera', 'mismo /48';
+  assert pg_temp.res('a', pg_temp.u('c2'), '135792', '2001:db8:ab::9') = 'ok', 'otro /48';
+end $$;
+reset role;
+-- Su teléfono de siempre, con sesión vigente: no es un origen (cuenta normal, sin frenos).
 insert into auth.users (id, is_anonymous) values (pg_temp.u('d3'), true);
 insert into public.sesiones_dispositivo
   (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado, equipo)
 values (pg_temp.u('d3'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c2'), true, false, 'pin',
         true, pg_temp.eq('tel-c2b'));
-update privado.pin_fallos set pausado_hasta = null, fallos_tanda = 0 where personal_id = pg_temp.u('c2');
 set local role service_role;
 do $$
-declare
-  r record;
+declare r record;
 begin
-  -- Desde su teléfono de siempre (sesión vigente) no es un origen: se comprueba y cuenta normal.
-  r := pg_temp.entrar('a', pg_temp.u('c2'), '000114', '2001:db8:aa:1::5', 'tel-c2b');
-  assert r.resultado = 'incorrecto', r::text;
+  for i in 1 .. 6 loop perform pg_temp.entrar('a', pg_temp.u('c4'), '00066' || i, '2001:db8:aa:1::5', 'tel-c2b'); end loop;
   r := pg_temp.entrar('a', pg_temp.u('c2'), '135792', '2001:db8:aa:1::5', 'tel-c2b');
   assert r.resultado = 'ok', r::text;
 end $$;
 reset role;
--- h) Al apagarse un PIN (10 fallos libres desde orígenes distintos, quitando la pausa de por
--- medio): aviso a la persona Y a la jefatura.
+
+-- g) «Quitar pausa» de la jefatura y del moderador; PIN nuevo.
 set local role service_role;
-do $$
-declare
-  v text;
-begin
-  for i in 1 .. 10 loop
-    v := pg_temp.res('a', pg_temp.u('c1'), '000111', '198.18.0.' || i);
-    assert v = case when i = 10 then 'apagado' when i = 5 then 'pausado' else 'incorrecto' end,
-           format('%s: %s', i, v);
-    if v = 'pausado' then
-      perform pg_temp.sin_pausa(pg_temp.u('c1'));
-    end if;
-  end loop;
+do $$ begin
+  for i in 1 .. 5 loop perform pg_temp.res('a', pg_temp.u('c3'), '00077' || i, '203.0.113.9'); end loop;
+  for i in 1 .. 5 loop perform pg_temp.res('a', pg_temp.u('c9'), '00077' || i, '203.0.113.9'); end loop;
 end $$;
 reset role;
-do $$ begin
-  assert exists (select from privado.pines where personal_id = pg_temp.u('c1') and apagado_en is not null);
-  assert exists (select from public.notificaciones where tipo = 'pin_apagado' and destinatario_id = pg_temp.u('c1'));
-  assert exists (select from public.notificaciones where tipo = 'pin_apagado' and destinatario_id is null
-                   and servicio_id = pg_temp.u('b1') and titulo = 'Apagamos el PIN de Ana Uno'), 'a la jefatura';
-end $$;
--- i) «Quitar pausa» de la jefatura borra sus frenos.
 select set_config('request.jwt.claim.sub', pg_temp.u('f1')::text, true);
 set local role authenticated;
 do $$
@@ -360,15 +329,27 @@ begin
   assert pg_temp.pareja(pg_temp.u('c3')) > 0;
   perform app.fn_desbloquear_pin(pg_temp.u('c3'));
   assert pg_temp.pareja(pg_temp.u('c3')) = 0;
+  -- La jefa del anfitrión modera la colegiada: «Quitar pausa» no le sirve con Carmen (colegiada),
+  -- pero sí «Quitar la espera del PIN» de la colegiada.
+  assert pg_temp.pareja(pg_temp.u('c9')) > 0;
+  begin
+    perform app.fn_desbloquear_pin(pg_temp.u('c9'));
+    assert false, 'Quitar pausa no es para la colegiada';
+  exception when insufficient_privilege then null;
+  end;
+  perform app.fn_quitar_espera_colegiada(pg_temp.u('c9'));
+  assert pg_temp.pareja(pg_temp.u('c9')) = 0;
+  begin
+    perform app.fn_quitar_espera_colegiada(pg_temp.u('c3'));
+    assert false, 'una residente no es de la colegiada';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;
--- j) Un PIN nuevo también.
 set local role service_role;
 do $$
 begin
-  for i in 1 .. 2 loop
-    perform pg_temp.res('a', pg_temp.u('c4'), '000111', '203.0.113.9');
-  end loop;
+  for i in 1 .. 2 loop perform pg_temp.res('a', pg_temp.u('c4'), '000111', '203.0.113.9'); end loop;
 end $$;
 reset role;
 do $$ begin
@@ -392,6 +373,20 @@ begin
   assert not app.freno_por_ip('prueba825:ip', 3, interval '15 minutes', true), 'rechazado: no suma';
   assert pg_temp.limites('prueba825:ip') >= 1;
   assert app.freno_por_ip('prueba825:otra', 3, interval '15 minutes', false), 'otra clave, aparte';
+  -- Freno lleno: aviso a la jefatura de cada servicio de esa unidad (uno por hora y operación).
+  perform app.registrar_freno_ip((select codigo from dir where unidad = 'a'), 'entrar_con_pin');
+  perform app.registrar_freno_ip((select codigo from dir where unidad = 'a'), 'entrar_con_pin');
+  perform app.registrar_freno_ip('no-existe', 'entrar_con_pin');
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.notificaciones where tipo = 'freno_ip_lleno' and servicio_id = pg_temp.u('b1')) = 1;
+  assert (select count(*) from public.notificaciones where tipo = 'freno_ip_lleno' and servicio_id = pg_temp.u('b3')) = 1;
+  assert (select count(*) from public.notificaciones where tipo = 'freno_ip_lleno' and unidad_id = pg_temp.u('a2')) = 0;
+end $$;
+set local role service_role;
+do $$ begin
+  null;
 end $$;
 reset role;
 select pg_temp.envejecer('prueba825:ip', interval '16 minutes');
@@ -401,21 +396,32 @@ do $$ begin
 end $$;
 reset role;
 
--- ── 4. La tarea diaria limpia lo caducado de SU unidad ─────────────────────────
-update privado.limites_intentos set ventana = ventana - interval '31 days'
- where clave like 'pin_par:' || pg_temp.u('a1') || ':%';
-update privado.limites_intentos set ventana = ventana - interval '3 days'
- where clave like 'pin_frenado_persona:' || pg_temp.u('a1') || ':%' or clave like 'pin_origen:' || pg_temp.u('a1') || ':%';
+-- ── 4. La tarea diaria limpia lo caducado (de su unidad y lo que no lleva unidad) ─
 insert into privado.limites_intentos (clave, ventana, conteo) values
-  ('pin_par:' || pg_temp.u('a2') || ':x:' || pg_temp.u('c8'), now() - interval '31 days', 4);
+  ('pin_par:' || pg_temp.u('a1') || ':x:' || pg_temp.u('c1'), now() - interval '31 days', 4),
+  ('pin_par:' || pg_temp.u('a1') || ':y:' || pg_temp.u('c1'), now() - interval '20 days', 4),
+  ('pin_contados_origen:' || pg_temp.u('a1') || ':x', now() - interval '9 days', 1),
+  ('pin_contados_origen:' || pg_temp.u('a1') || ':y', now() - interval '6 days', 1),
+  ('pin_sin_contar:' || pg_temp.u('a1'), now() - interval '3 days', 1),
+  ('pin_par:' || pg_temp.u('a2') || ':x:' || pg_temp.u('c8'), now() - interval '31 days', 4),
+  ('entrar_con_pin:abcdef', now() - interval '9 days', 3),
+  ('entrar_con_pin:fedcba', now() - interval '1 day', 3),
+  ('codigo:' || pg_temp.u('a1') || ':ab', now() - interval '9 days', 3),
+  ('codigo:' || pg_temp.u('a2') || ':ab', now() - interval '9 days', 3);
 do $$
 begin
-  assert pg_temp.limites('pin_par:' || pg_temp.u('a1')) > 0;
   perform app.mantener_accesos_servicio(pg_temp.u('b1'));
-  assert pg_temp.limites('pin_par:' || pg_temp.u('a1')) = 0;
-  assert pg_temp.limites('pin_frenado_persona:' || pg_temp.u('a1')) = 0;
-  assert pg_temp.limites('pin_origen:' || pg_temp.u('a1')) = 0;
-  assert pg_temp.limites('pin_par:' || pg_temp.u('a2')) = 1, 'la de B no se toca';
+  assert pg_temp.limites('pin_par:' || pg_temp.u('a1') || ':x:') = 0;
+  assert pg_temp.limites('pin_par:' || pg_temp.u('a1') || ':y:') = 1, 'pareja de 20 días: sigue';
+  assert pg_temp.limites('pin_contados_origen:' || pg_temp.u('a1') || ':x') = 0;
+  assert pg_temp.limites('pin_contados_origen:' || pg_temp.u('a1') || ':y') = 1;
+  assert not exists (select from privado.limites_intentos where clave = 'pin_sin_contar:' || pg_temp.u('a1')
+                       and ventana < now() - interval '2 days');
+  assert pg_temp.limites('pin_par:' || pg_temp.u('a2')) = 1, 'la de B no se toca (es de 31 días, pero de otra unidad)';
+  assert pg_temp.limites('entrar_con_pin:abcdef') = 0, 'sin unidad y vieja: fuera';
+  assert pg_temp.limites('entrar_con_pin:fedcba') = 1;
+  assert pg_temp.limites('codigo:' || pg_temp.u('a1')) = 0, 'registrar_intento de A, viejo: fuera';
+  assert pg_temp.limites('codigo:' || pg_temp.u('a2')) = 1, 'el de B, no (su tarea lo hará)';
 end $$;
 
 rollback;
