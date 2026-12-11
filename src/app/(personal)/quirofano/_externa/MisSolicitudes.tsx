@@ -1,0 +1,280 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Aviso, EstadoVacio, Hoja, Icono, Insignia, clases, type Tono } from "@/componentes/ui";
+import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
+import "@/componentes/quirofano/quirofano.css";
+import type { ArchivoDeSolicitud, MiSolicitud } from "@/lib/datos/quirofano/solicitud-externa";
+import { fechaDiaMes, fechaLarga } from "@/lib/dominio/quirofano/dia";
+import { nssCompleto } from "@/lib/dominio/nss";
+import {
+  ARCHIVOS_POR_PUNTO,
+  ETIQUETA_ESTADO_SOLICITUD,
+  MENSAJE_ARCHIVOS,
+  NOMBRE_RUTA,
+  textoEnCola,
+  type EstadoSolicitud,
+} from "@/lib/dominio/quirofano/solicitud-externa";
+import { ETIQUETA_TURNO } from "@/lib/dominio/quirofano/tipos";
+import {
+  NOMBRE_PUNTO,
+  PUNTOS_PROTOCOLO,
+  type PuntoProtocolo,
+} from "@/lib/dominio/quirofano/vigencias";
+import {
+  abrirArchivoExterna,
+  archivosDeSolicitudAccion,
+} from "@/lib/servidor/quirofano/solicitud-externa";
+import { esArchivoAdmitido, subirArchivoDePunto } from "./archivos";
+
+const TONO: Record<EstadoSolicitud, Tono> = {
+  en_cola: "acento",
+  programada: "verde",
+  suspendida: "naranja",
+  realizada: "gris",
+  cancelada: "gris",
+};
+
+function horaEnZona(instante: string, zona: string): string {
+  try {
+    return new Intl.DateTimeFormat("es-MX", {
+      timeZone: zona,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(instante));
+  } catch {
+    return "";
+  }
+}
+
+/** «En cola desde…», «Programada para el jueves 17 de diciembre, turno matutino, 08:30». */
+function textoEstado(s: MiSolicitud, espera: number, zona: string): string {
+  if (s.estado === "en_cola") return textoEnCola(s.enviadaEl, s.esperaDiasHabiles ?? 0, espera);
+  if (s.estado === "programada") {
+    if (!s.programada) return "Programada. La fecha la verás aquí en cuanto quede en el tablero.";
+    const turno =
+      s.programada.turno && s.programada.turno in ETIQUETA_TURNO
+        ? `, turno ${ETIQUETA_TURNO[s.programada.turno as keyof typeof ETIQUETA_TURNO].toLowerCase()}`
+        : "";
+    const hora = s.programada.inicio ? `, ${horaEnZona(s.programada.inicio, zona)}` : "";
+    return `Programada para el ${fechaLarga(s.programada.fecha)}${turno}${hora}`;
+  }
+  if (s.estado === "suspendida")
+    return "Suspendida. La jefatura la reprograma sin volver a capturar.";
+  if (s.estado === "realizada") return "Ya se operó.";
+  return "Cancelada.";
+}
+
+/**
+ * «Mis solicitudes» (maqueta `quirofano-servicio.html`): los pacientes que mandó quien mira, con
+ * su estado (en cola con su espera, programada con día y turno, suspendida…). Al tocar uno se ven
+ * sus archivos del protocolo y se pueden subir los que faltaron.
+ */
+export function MisSolicitudes({
+  solicitudes,
+  hoy,
+  espera,
+  prolongada,
+  zona,
+}: {
+  solicitudes: MiSolicitud[];
+  hoy: string;
+  espera: number;
+  prolongada: number;
+  zona: string;
+}) {
+  const [abierta, setAbierta] = useState<MiSolicitud | null>(null);
+  if (!solicitudes.length)
+    return (
+      <EstadoVacio
+        icono="bandeja"
+        titulo="Aún no mandas pacientes"
+        descripcion="Usa «Solicitar cirugía» para mandar a un paciente de la consulta a la cola."
+      />
+    );
+  return (
+    <div className="qx flex flex-col gap-4 pb-10">
+      <ul
+        role="list"
+        className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0"
+        data-mis-solicitudes=""
+      >
+        {solicitudes.map((s) => (
+          <li
+            key={s.solicitudId}
+            className="relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-(--grosor-linea) after:bg-separador after:content-[''] last:after:hidden"
+          >
+            <button
+              type="button"
+              onClick={() => setAbierta(s)}
+              className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
+              data-solicitud={s.solicitudId}
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex flex-wrap items-center gap-2">
+                  <b className="text-cuerpo text-texto">{s.paciente}</b>
+                  <span className="text-pie text-texto-secundario">{s.edad} años</span>
+                  {s.incapacidad ? (
+                    <PildoraIncapacidad incapacidad={s.incapacidad} hoy={hoy} umbral={prolongada} />
+                  ) : null}
+                  {s.archivos ? (
+                    <span className="inline-flex items-center gap-0.5 text-pie text-texto-secundario">
+                      <Icono nombre="clip" tamano={13} />
+                      <span className="sr-only">Archivos:</span>
+                      {s.archivos}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="truncate text-pie text-texto-secundario">{s.procedimiento}</span>
+                <span className="text-pie text-texto" data-estado-texto="">
+                  {textoEstado(s, espera, zona)}
+                </span>
+              </span>
+              <Insignia tono={TONO[s.estado]} className="mt-0.5 shrink-0">
+                {ETIQUETA_ESTADO_SOLICITUD[s.estado]}
+              </Insignia>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="px-4 text-pie text-texto-secundario">
+        Las fechas las da la jefatura. Aquí ves cada paciente en cola, programado con su fecha o
+        suspendido.
+      </p>
+      <Hoja
+        abierto={abierta !== null}
+        alCerrar={() => setAbierta(null)}
+        titulo={abierta?.paciente ?? ""}
+        descripcion={abierta ? `NSS ${nssCompleto(abierta.nss)} · ${abierta.agregado}` : undefined}
+        tamano="mediano"
+      >
+        {abierta ? <DetalleSolicitud s={abierta} espera={espera} zona={zona} /> : null}
+      </Hoja>
+    </div>
+  );
+}
+
+function DetalleSolicitud({ s, espera, zona }: { s: MiSolicitud; espera: number; zona: string }) {
+  const [archivos, setArchivos] = useState<ArchivoDeSolicitud[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [subiendo, setSubiendo] = useState<PuntoProtocolo | null>(null);
+  const [recarga, setRecarga] = useState(0);
+
+  useEffect(() => {
+    let vigente = true;
+    archivosDeSolicitudAccion(s.solicitudId).then((r) => {
+      if (!vigente) return;
+      if (r.ok) setArchivos(r.valor);
+      else setError(r.error);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [s.solicitudId, recarga]);
+
+  async function ver(id: string) {
+    const r = await abrirArchivoExterna(id);
+    if (r.ok) window.open(r.valor.url, "_blank", "noopener,noreferrer");
+    else setError(r.error);
+  }
+
+  async function subir(punto: PuntoProtocolo, f: File) {
+    if (!esArchivoAdmitido(f)) {
+      setError("Sube un PDF o una imagen.");
+      return;
+    }
+    setError(null);
+    setSubiendo(punto);
+    const e = await subirArchivoDePunto(s.solicitudId, punto, f);
+    setSubiendo(null);
+    if (e) setError(e);
+    setRecarga((n) => n + 1);
+  }
+
+  return (
+    <div className="flex flex-col gap-5 pb-4" data-detalle-solicitud="">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-subencabezado">
+        <dt className="text-texto-secundario">Estado</dt>
+        <dd className="text-texto">{textoEstado(s, espera, zona)}</dd>
+        <dt className="text-texto-secundario">Diagnóstico</dt>
+        <dd className="text-texto">{s.diagnostico}</dd>
+        <dt className="text-texto-secundario">Operación</dt>
+        <dd className="text-texto">{s.procedimiento}</dd>
+        <dt className="text-texto-secundario">Prioridad</dt>
+        <dd className="text-texto">{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
+        <dt className="text-texto-secundario">Ruta</dt>
+        <dd className="text-texto">{NOMBRE_RUTA[s.ruta]}</dd>
+        <dt className="text-texto-secundario">La mandaste</dt>
+        <dd className="text-texto">el {fechaDiaMes(s.enviadaEl)}</dd>
+      </dl>
+
+      <section className="flex flex-col gap-2" aria-label="Archivos del protocolo">
+        <h3 className="text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+          Archivos del protocolo
+        </h3>
+        {archivos === null && !error ? (
+          <p className="text-pie text-texto-secundario">Cargando…</p>
+        ) : null}
+        {archivos !== null
+          ? PUNTOS_PROTOCOLO.map((k) => {
+              const delPunto = archivos.filter((a) => a.punto === k && !a.anulado);
+              return (
+                <div
+                  key={k}
+                  className="flex flex-wrap items-center gap-2 rounded-xl bg-relleno/60 px-3 py-2"
+                  data-archivos-punto={k}
+                >
+                  <span className="min-w-0 flex-1 text-subencabezado text-texto">
+                    {NOMBRE_PUNTO[k]}
+                  </span>
+                  {delPunto.map((a, i) => (
+                    <button
+                      key={a.archivoId}
+                      type="button"
+                      onClick={() => ver(a.archivoId)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-superficie px-2.5 text-pie font-semibold text-acento"
+                    >
+                      <Icono nombre="documento" tamano={14} />
+                      Ver {delPunto.length > 1 ? i + 1 : ""}
+                    </button>
+                  ))}
+                  {delPunto.length < ARCHIVOS_POR_PUNTO &&
+                  (s.estado === "en_cola" ||
+                    s.estado === "programada" ||
+                    s.estado === "suspendida") ? (
+                    <label
+                      className={clases(
+                        "inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full px-2.5 text-pie font-semibold text-acento has-focus-visible:outline-2 has-focus-visible:outline-foco",
+                        subiendo && "pointer-events-none opacity-50",
+                      )}
+                    >
+                      <Icono nombre="clip" tamano={14} />
+                      {subiendo === k ? "Subiendo…" : "Subir"}
+                      <input
+                        type="file"
+                        accept="application/pdf,image/*"
+                        className="sr-only"
+                        data-subir-despues={k}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          if (f) void subir(k, f);
+                        }}
+                      />
+                    </label>
+                  ) : null}
+                </div>
+              );
+            })
+          : null}
+        <p className="text-pie text-texto-secundario">{MENSAJE_ARCHIVOS}</p>
+        {error ? (
+          <Aviso tono="error" anunciar="urgente">
+            {error}
+          </Aviso>
+        ) : null}
+      </section>
+    </div>
+  );
+}

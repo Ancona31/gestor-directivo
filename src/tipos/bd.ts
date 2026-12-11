@@ -91,6 +91,11 @@ export type Database = {
 "anfitrion_quirofano":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"archivos_de_solicitud_externa":
+{ Args: { "p_solicitud": string }; Returns: {
+              "anulado": boolean,"archivo_id": string,"bytes": number,"mime": string,"punto": string,"subido_en": string
+            }[]
+                           },
 "asegurar_pendientes_regla":
 { Args: { "al_ingresar": boolean,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: number
                            },
@@ -334,6 +339,11 @@ export type Database = {
               "ausente": boolean,"ausente_hasta": string,"grado": string,"id": string,"motivo": string,"nombre": string
             }[]
                            },
+"cola_externa":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "agregado": string,"archivos": number,"diagnostico": string,"diagnostico_cie10": string,"dias_incapacidad": number,"edad": number,"enviada_el": string,"enviada_en": string,"espera_dias_habiles": number,"espera_semaforo": string,"id": string,"incapacidad_inicio": string,"incapacidad_tipo": string,"laboratorios_fecha": string,"mandada_por": string,"mandada_por_id": string,"material_estado": Database["public"]['Enums']["estado_material"],"material_nombre": string,"nss": string,"orden_sugerido": number,"paciente": string,"paciente_id": string,"prioritaria": boolean,"procedimiento": string,"procedimiento_cie9": string,"procedimiento_id": string,"prolongada": boolean,"requiere_material": boolean,"ruta": string,"sangre_paquetes": number,"sangre_tipo": string,"solicitud_id": string,"vence_el": string,"vence_en_dias": number,"vence_punto": string,"version": number,"vigencia": string,"vpa_fecha": string,"vpo_fecha": string
+            }[]
+                           },
 "color_libre":
 { Args: { "p_unidad": string }; Returns: number
                            },
@@ -351,6 +361,11 @@ export type Database = {
                            },
 "config_censo":
 { Args: { "servicio": string }; Returns: Json
+                           },
+"config_externa":
+{ Args: { "p_servicio": string }; Returns: {
+              "espera": number,"laboratorios": number,"prolongada": number,"vpa": number,"vpo": number
+            }[]
                            },
 "config_labs":
 { Args: { "p_servicio": string }; Returns: Json
@@ -443,6 +458,9 @@ export type Database = {
 "dia_de_guardia_de":
 { Args: { "p_instante": string,"p_servicio": string }; Returns: string
                            },
+"dias_de_incapacidad":
+{ Args: { "p_hoy": string,"p_inicio": string }; Returns: number
+                           },
 "dias_estancia":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: number
                            } |
@@ -512,6 +530,9 @@ export type Database = {
                            },
 "enlaces_hasta":
 { Args: { "p_servicio": string }; Returns: string
+                           },
+"entero_en_rango":
+{ Args: { "p_defecto": number,"p_max": number,"p_min": number,"p_valor": Json }; Returns: number
                            },
 "entrar_con_passkey":
 { Args: { "p_contador": number,"p_credencial": string,"p_equipo": string,"p_hospital": string,"p_ip": unknown,"p_navegador": string }; Returns: Record<string, unknown>
@@ -603,6 +624,9 @@ export type Database = {
 "estado_entrega":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"estado_vigencia":
+{ Args: { "p_hoy": string,"p_vence": string }; Returns: string
+                           },
 "estado_vigente":
 { Args: { "p_ahora": string,"p_desde": string,"p_estado": Database["public"]['Enums']["estado_estancia"],"p_horas": number,"p_prealta_hasta": string }; Returns: Database["public"]['Enums']["estado_estancia"]
                            },
@@ -649,8 +673,14 @@ export type Database = {
 "extension_de_mime":
 { Args: { "mime": string }; Returns: string
                            },
+"externa_solicitante":
+{ Args: { "p_servicio": string }; Returns: string
+                           },
 "fecha_bitacora":
 { Args: { "instante": string }; Returns: string
+                           },
+"fecha_en_llano":
+{ Args: { "p_fecha": string }; Returns: string
                            },
 "fecha_local":
 { Args: { "instante": string,"zona": string }; Returns: string
@@ -951,6 +981,9 @@ export type Database = {
                            },
 "fn_configurar_vigencia_labs":
 { Args: { "p_dias": number }; Returns: number
+                           },
+"fn_configurar_vigencias_externa":
+{ Args: { "p_espera": number,"p_laboratorios": number,"p_version"?: number,"p_vpa": number,"p_vpo": number }; Returns: Json
                            },
 "fn_confirmar_archivo":
 { Args: { "p_archivo": string,"p_sha256": string }; Returns: Database["public"]['Tables']["archivos"]['Row']
@@ -1490,6 +1523,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_reservar_archivo_externa":
+{ Args: { "p_bytes": number,"p_mime": string,"p_punto": string,"p_solicitud": string }; Returns: Json
+                           },
 "fn_reservar_archivo_servidor":
 { Args: { "p_bytes": number,"p_mime": string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_servicio": string,"p_tipo": Database["public"]['Enums']["tipo_archivo"] }; Returns: Database["public"]['Tables']["archivos"]['Row']
                           SetofOptions: {
@@ -1559,6 +1595,9 @@ export type Database = {
                            },
 "fn_series_al_dia":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"fn_solicitar_externa":
+{ Args: { "p_cirugia": Json,"p_clave": string,"p_incapacidad": Json,"p_material": Json,"p_paciente": Json,"p_protocolo": Json }; Returns: string
                            },
 "fn_todavia_no_en_condiciones":
 { Args: { "p_pedidos": Json,"p_pendiente": string }; Returns: Json
@@ -2027,6 +2066,11 @@ export type Database = {
 "mis_equipos":
 { Args: Record<PropertyKey, never>; Returns: {
               "creado_dia": string,"creado_en": string,"es_este": boolean,"hoy": string,"huella": boolean,"maximo": number,"navegador": string,"recordado": boolean,"sesion_id": string,"ultimo_uso": string,"uso_dia": string
+            }[]
+                           },
+"mis_solicitudes":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "agregado": string,"archivos": number,"cirugia_id": string,"diagnostico": string,"edad": number,"enviada_el": string,"espera_dias_habiles": number,"estado": Database["public"]['Enums']["estado_cirugia"],"incapacidad_inicio": string,"incapacidad_tipo": string,"nss": string,"paciente": string,"prioritaria": boolean,"procedimiento": string,"programada": Json,"prolongada": boolean,"ruta": string,"solicitud_id": string
             }[]
                            },
 "moderador":
@@ -2726,6 +2770,9 @@ export type Database = {
 "semaforo_de":
 { Args: { "abiertos": (string)[],"cfg": Json,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"labs": Json,"p_vpa": Json,"p_vpo": Json,"vig": Json }; Returns: Json
                            },
+"semaforo_espera":
+{ Args: { "p_dias": number,"p_umbral": number }; Returns: string
+                           },
 "semaforo_prequirurgico":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
@@ -3058,6 +3105,9 @@ export type Database = {
 "valoraciones_del_protocolo":
 { Args: { "p_cfg": Json,"p_comorbilidades": (string)[],"p_edad": number }; Returns: (string)[]
                            },
+"vence_protocolo":
+{ Args: { "p_fecha": string,"p_meses": number }; Returns: string
+                           },
 "vencer_laboratorios":
 { Args: { "p_estancia": string }; Returns: string
                            },
@@ -3078,6 +3128,9 @@ export type Database = {
                            },
 "vigencia_labs_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_aplica": boolean,"p_cfg": Json,"p_labs": Json }; Returns: Json
+                           },
+"vigencias_externa":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "vigilar_del_relevo":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -7143,6 +7196,50 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "sesiones_dispositivo_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"solicitudes_externa": {
+                  Row: {
+                    "actualizado_en": string,"cirugia_id": string,"clave_idempotencia": string,"creado_en": string,"declarado_en": string,"declarado_por": string,"edad": number,"enviada_el": string,"id": string,"labs_fecha": string,"servicio_id": string,"unidad_id": string,"version": number,"vpa_fecha": string,"vpo_fecha": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cirugia_id": string,"clave_idempotencia": string,"creado_en"?: string,"declarado_en"?: string,"declarado_por": string,"edad": number,"enviada_el": string,"id"?: string,"labs_fecha": string,"servicio_id": string,"unidad_id": string,"version"?: number,"vpa_fecha": string,"vpo_fecha": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cirugia_id"?: string,"clave_idempotencia"?: string,"creado_en"?: string,"declarado_en"?: string,"declarado_por"?: string,"edad"?: number,"enviada_el"?: string,"id"?: string,"labs_fecha"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vpa_fecha"?: string,"vpo_fecha"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "solicitudes_externa_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_externa_declarado_por_servicio_id_fkey"
+      columns: ["declarado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_externa_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_externa_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "solicitudes_externa_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

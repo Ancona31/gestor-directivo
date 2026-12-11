@@ -122,7 +122,7 @@ begin
   return jsonb_build_object(
     'vpo', c.vpo, 'vpa', c.vpa, 'laboratorios', c.laboratorios, 'espera', c.espera,
     'prolongada', c.prolongada, 'puede_editar', app.es_jefe(),
-    'hoy', app.hoy_de_la_unidad(app.unidad_id()),
+    'hoy', app.hoy_de_la_unidad(app.unidad_id()), 'zona', app.zona_horaria_unidad(app.unidad_id()),
     'version', (select cs.version from public.configuracion_servicio cs where cs.servicio_id = v_servicio));
 end $$;
 revoke all on function app.vigencias_externa() from public, anon, authenticated, service_role;
@@ -762,6 +762,7 @@ returns table (
   enviada_el date,
   espera_dias_habiles integer,     -- solo en cola
   incapacidad_tipo text,
+  incapacidad_inicio date,
   prolongada boolean,
   prioritaria boolean,
   ruta text,
@@ -832,6 +833,7 @@ begin
     espera_dias_habiles := case when r.estado = 'en_cola'
                                 then app.dias_habiles_entre_unidad(v_unidad, r.enviada_el, v_hoy) end;
     incapacidad_tipo := r.incapacidad_tipo;
+    incapacidad_inicio := r.incapacidad_inicio;
     prolongada := r.incapacidad_inicio is not null
                   and app.dias_de_incapacidad(r.incapacidad_inicio, v_hoy) > c.prolongada;
     prioritaria := r.prioritaria;
