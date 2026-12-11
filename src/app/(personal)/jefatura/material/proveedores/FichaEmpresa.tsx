@@ -1,0 +1,711 @@
+"use client";
+
+import { useId, useState, type ReactNode } from "react";
+import { Alerta, Boton, Campo, clases, Hoja, Icono, Insignia } from "@/componentes/ui";
+import {
+  diaSiguiente,
+  errorDeContrato,
+  errorDeProveedor,
+  ETIQUETA_ESTADO,
+  fechaCorta,
+  fechaLarga,
+  formatoPesos,
+  formatoPrecio,
+  leerPesos,
+  NOTA_EXTENSION_MAX,
+  plural,
+  resumenEmpresa,
+  type ContratoDeEmpresa,
+  type DatosContrato,
+  type DatosProveedor,
+  type ExtensionContrato,
+  type FichaEmpresa,
+  type FilaEmpresa,
+} from "@/lib/material/contratos";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { useCambios } from "../../_componentes/useCambios";
+import { anotarExtension, anularExtension, guardarContrato, guardarEmpresa } from "./acciones";
+import { Apartado, BotonIcono, FormContrato, Grupo } from "./piezas";
+
+const SIN_CONEXION = () => ({
+  ok: false as const,
+  error: "No hubo conexión. Vuelve a intentarlo.",
+});
+
+export interface ContratoParaGrupos {
+  id: string;
+  version: number;
+  anio: number;
+  desde: string;
+  hasta: string;
+}
+
+const datosDe = (f: FichaEmpresa): DatosProveedor => ({
+  nombre: f.nombre,
+  contacto: f.contacto ?? "",
+  telefono: f.telefono ?? "",
+  correo: f.correo ?? "",
+});
+
+/**
+ * La ficha de un proveedor (maqueta material-configuracion.html): nombre, su contrato vigente
+ * abierto y los anteriores plegados, cada uno con su vigencia, partida, extensión y los grupos
+ * que trae; «Agregar contrato»; contacto; personas con acceso en solo lectura.
+ */
+export function FichaDeEmpresa({
+  ficha,
+  resumen,
+  hoy,
+  aviso,
+  alCambiar,
+  alAbrirGrupo,
+  alAgregarContrato,
+  alAgregarGrupos,
+}: {
+  ficha: FichaEmpresa;
+  resumen: FilaEmpresa | null;
+  hoy: string;
+  aviso?: ReactNode;
+  alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
+  alAbrirGrupo: (id: string) => void;
+  alAgregarContrato: () => void;
+  alAgregarGrupos: (c: ContratoParaGrupos) => void;
+}) {
+  const { guardar, ocupado, avisos } = useCambios();
+  const [datos, setDatos] = useState<DatosProveedor>(() => datosDe(ficha));
+  const [mostrarError, setMostrarError] = useState(false);
+  const original = datosDe(ficha);
+  const sucio = JSON.stringify(datos) !== JSON.stringify(original);
+  const error = errorDeProveedor(datos);
+  const anteriores = ficha.contratos.filter((c) => c.estado === "anterior");
+  const vivos = ficha.contratos.filter((c) => c.estado !== "anterior");
+
+  function guardarDatos() {
+    if (error) {
+      setMostrarError(true);
+      return;
+    }
+    guardar(
+      () => guardarEmpresa(ficha.id, datos, ficha.version).catch(siFallaLaAccion(SIN_CONEXION)),
+      (f) => {
+        setMostrarError(false);
+        setDatos(datosDe(f));
+        alCambiar(f);
+        return { mensaje: "Datos del proveedor guardados." };
+      },
+    );
+  }
+
+  const campo = (etiqueta: string, clave: keyof DatosProveedor, tipo: "text" | "tel" | "email") => (
+    <label className="flex min-h-[3.25rem] items-center gap-3 px-4 py-1.5 [&+&]:border-t [&+&]:border-separador">
+      <span className="w-24 shrink-0 text-cuerpo text-texto">{etiqueta}</span>
+      <input
+        type={tipo}
+        value={datos[clave]}
+        onChange={(e) => setDatos({ ...datos, [clave]: e.currentTarget.value })}
+        maxLength={clave === "telefono" ? 40 : 120}
+        autoComplete="off"
+        placeholder="Opcional"
+        className="min-h-11 min-w-0 flex-1 rounded-[10px] bg-relleno-suave px-3 text-cuerpo text-texto outline-none placeholder:text-texto-terciario focus-visible:outline-3 focus-visible:outline-foco"
+      />
+    </label>
+  );
+
+  return (
+    <div className="flex flex-col gap-1 pb-6">
+      <Grupo className="px-4 pt-3 pb-3.5">
+        <label className="sr-only" htmlFor={`nombre-${ficha.id}`}>
+          Nombre del proveedor
+        </label>
+        <input
+          id={`nombre-${ficha.id}`}
+          value={datos.nombre}
+          onChange={(e) => setDatos({ ...datos, nombre: e.currentTarget.value })}
+          maxLength={120}
+          autoComplete="off"
+          title="Nombre del proveedor"
+          aria-invalid={mostrarError && error ? true : undefined}
+          className="-mx-2 min-h-11 w-[calc(100%+1rem)] rounded-[10px] bg-transparent px-2 py-1 text-titulo-2 font-bold text-texto outline-none focus-visible:bg-relleno-suave focus-visible:outline-3 focus-visible:outline-foco [@media(hover:hover)]:hover:bg-relleno-suave"
+        />
+        <p className="pt-1 text-subencabezado text-texto-secundario">
+          {resumen ? resumenEmpresa(resumen) : "Sin contrato"}
+        </p>
+      </Grupo>
+
+      {(avisos ?? aviso) ? <div className="pt-2.5">{avisos ?? aviso}</div> : null}
+      <Apartado>Contratos</Apartado>
+      {vivos.length === 0 ? (
+        <Grupo>
+          <p className="px-4 py-5 text-center text-subencabezado text-texto-secundario">
+            Sin contrato todavía
+          </p>
+        </Grupo>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          {vivos.map((c, i) => (
+            <TarjetaContrato
+              key={c.id}
+              c={c}
+              empresaId={ficha.id}
+              abiertoDeInicio={c.estado !== "proximo" || i === 0}
+              hoy={hoy}
+              alCambiar={alCambiar}
+              alAbrirGrupo={alAbrirGrupo}
+              alAgregarGrupos={() =>
+                alAgregarGrupos({
+                  id: c.id,
+                  version: c.version,
+                  anio: c.anio,
+                  desde: c.desde,
+                  hasta: c.hasta,
+                })
+              }
+            />
+          ))}
+        </div>
+      )}
+      {anteriores.length ? (
+        <>
+          <Apartado>Anteriores</Apartado>
+          <div className="flex flex-col gap-2.5">
+            {anteriores.map((c) => (
+              <TarjetaContrato
+                key={c.id}
+                c={c}
+                empresaId={ficha.id}
+                abiertoDeInicio={vivos.length === 0 && c === anteriores[0]}
+                hoy={hoy}
+                alCambiar={alCambiar}
+                alAbrirGrupo={alAbrirGrupo}
+                alAgregarGrupos={() =>
+                  alAgregarGrupos({
+                    id: c.id,
+                    version: c.version,
+                    anio: c.anio,
+                    desde: c.desde,
+                    hasta: c.hasta,
+                  })
+                }
+              />
+            ))}
+          </div>
+        </>
+      ) : null}
+      <div className="pt-3">
+        <Boton
+          variante="tintado"
+          tamano="grande"
+          ancho="completo"
+          icono="mas"
+          onClick={alAgregarContrato}
+        >
+          Agregar contrato
+        </Boton>
+      </div>
+
+      <Apartado>Contacto</Apartado>
+      <Grupo>
+        {campo("Persona", "contacto", "text")}
+        {campo("Teléfono", "telefono", "tel")}
+        {campo("Correo", "correo", "email")}
+      </Grupo>
+      {mostrarError && error ? (
+        <p className="px-4 pt-1.5 text-pie font-semibold text-rojo-texto" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {sucio ? (
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <span className="mr-auto inline-flex items-center gap-1.5 text-pie text-texto-secundario">
+            <Icono nombre="info" tamano={14} grosor={2.4} />
+            Cambios sin guardar
+          </span>
+          <Boton variante="gris" onClick={() => setDatos(original)} disabled={ocupado}>
+            Deshacer
+          </Boton>
+          <Boton
+            variante="primario"
+            onClick={guardarDatos}
+            cargando={ocupado}
+            textoCargando="Guardando…"
+          >
+            Guardar
+          </Boton>
+        </div>
+      ) : null}
+
+      <Apartado
+        extra={
+          <span title="Solo lectura" className="text-texto-secundario">
+            <Icono nombre="candado" tamano={14} grosor={2.4} titulo="Solo lectura" />
+          </span>
+        }
+      >
+        Personas con acceso
+      </Apartado>
+      <Grupo>
+        {ficha.personas.length === 0 ? (
+          <p className="px-4 py-3.5 text-subencabezado text-texto-secundario">Nadie todavía</p>
+        ) : (
+          <ul role="list" className="flex list-none flex-col pl-0">
+            {ficha.personas.map((p, i) => (
+              <li
+                key={`${p.nombre}-${i}`}
+                className="flex min-h-[3.25rem] items-center gap-3 px-4 [&+&]:border-t [&+&]:border-separador"
+              >
+                <Icono
+                  nombre="persona"
+                  tamano={18}
+                  grosor={2.2}
+                  className="shrink-0 text-texto-secundario"
+                />
+                <span className="min-w-0 flex-1 text-cuerpo text-texto [overflow-wrap:anywhere]">
+                  {p.nombre}
+                </span>
+                {p.activo ? null : <Insignia tono="gris">De baja</Insignia>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Grupo>
+      <p className="px-4 pt-1.5 text-pie text-texto-secundario">
+        Solo lectura: las cuentas se administran en Acceso.
+      </p>
+    </div>
+  );
+}
+
+function TarjetaContrato({
+  c,
+  empresaId,
+  abiertoDeInicio,
+  hoy,
+  alCambiar,
+  alAbrirGrupo,
+  alAgregarGrupos,
+}: {
+  c: ContratoDeEmpresa;
+  empresaId: string;
+  abiertoDeInicio: boolean;
+  hoy: string;
+  alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
+  alAbrirGrupo: (id: string) => void;
+  alAgregarGrupos: () => void;
+}) {
+  const id = useId();
+  const [abierto, setAbierto] = useState(abiertoDeInicio);
+  const [editando, setEditando] = useState(false);
+  const [extension, setExtension] = useState(false);
+  const [quitar, setQuitar] = useState<ExtensionContrato | null>(null);
+  const { guardar, ocupado, avisos } = useCambios();
+  const etiqueta = ETIQUETA_ESTADO[c.estado];
+
+  function anular(x: ExtensionContrato) {
+    setQuitar(null);
+    guardar(
+      () => anularExtension(x.id, empresaId, x.version).catch(siFallaLaAccion(SIN_CONEXION)),
+      (f) => {
+        alCambiar(f);
+        return { mensaje: "Extensión quitada." };
+      },
+    );
+  }
+
+  return (
+    <Grupo>
+      <button
+        type="button"
+        aria-expanded={abierto}
+        aria-controls={`${id}-cuerpo`}
+        onClick={() => setAbierto((v) => !v)}
+        className="flex min-h-[3.75rem] w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
+      >
+        <Icono nombre="documento" tamano={20} grosor={2.1} className="shrink-0 text-acento" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-cuerpo font-semibold text-texto">Contrato {c.anio}</span>
+          <span className="truncate text-pie text-texto-secundario">{c.numero}</span>
+        </span>
+        <Insignia tono={etiqueta.tono} className="shrink-0">
+          {etiqueta.texto}
+        </Insignia>
+        <Icono
+          nombre="chevron-derecha"
+          tamano={16}
+          grosor={2.6}
+          className={clases(
+            "shrink-0 text-texto-cuaternario transition-transform duration-(--duracion-media) ease-resorte motion-reduce:transition-none",
+            abierto && "rotate-90",
+          )}
+        />
+      </button>
+      <div id={`${id}-cuerpo`} hidden={!abierto}>
+        <div className="relative grid grid-cols-2 border-t border-separador">
+          <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
+            <span className="text-pie text-texto-secundario">Vigencia</span>
+            <span className="text-subencabezado font-semibold text-texto">
+              {fechaCorta(c.desde)} – {fechaCorta(c.hasta)}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col gap-0.5 border-l border-separador py-3 pr-12 pl-4">
+            <span className="text-pie text-texto-secundario">Partida</span>
+            <span
+              className={clases(
+                "text-subencabezado [overflow-wrap:anywhere]",
+                c.partida ? "font-semibold text-texto" : "text-texto-secundario",
+              )}
+            >
+              {c.partida ?? "Sin partida"}
+            </span>
+          </div>
+          {c.montoMinimo !== null || c.montoMaximo !== null ? (
+            <div className="col-span-2 flex flex-wrap gap-x-4 border-t border-separador px-4 py-2 text-pie text-texto-secundario">
+              {c.montoMinimo !== null ? <span>Mínimo {formatoPesos(c.montoMinimo)}</span> : null}
+              {c.montoMaximo !== null ? <span>Máximo {formatoPesos(c.montoMaximo)}</span> : null}
+            </div>
+          ) : null}
+          <div className="absolute top-1 right-1">
+            <BotonIcono
+              icono="lapiz"
+              etiqueta={`Editar datos del contrato ${c.numero}`}
+              ayuda="Editar número, vigencia, partida y montos"
+              alTocar={() => setEditando(true)}
+            />
+          </div>
+        </div>
+
+        {c.estado === "extension" && c.extensionDesde ? (
+          <div className="px-3 pb-1">
+            <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-naranja-suave px-3.5 py-3">
+              <Icono
+                nombre="reloj"
+                tamano={18}
+                grosor={2.3}
+                className="shrink-0 text-naranja-texto"
+              />
+              <span className="min-w-[12rem] flex-1 text-subencabezado">
+                <b className="text-texto">En extensión desde el {fechaLarga(c.extensionDesde)}</b>
+                <br />
+                <span className="text-texto-secundario">
+                  Mismo proveedor y mismos precios. Pedir material nunca se bloquea.
+                </span>
+              </span>
+              <Boton variante="gris" onClick={() => setExtension(true)}>
+                Anotar extensión
+              </Boton>
+            </div>
+          </div>
+        ) : null}
+
+        {c.extensiones.length ? (
+          <>
+            <Encabezado izquierda="Extensiones anotadas" />
+            <ul role="list" className="flex list-none flex-col pl-0">
+              {c.extensiones.map((x) => (
+                <li
+                  key={x.id}
+                  className="flex min-h-[3.25rem] items-center gap-2 border-t border-separador pr-1 pl-4"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-subencabezado font-semibold text-texto">
+                      Desde {fechaCorta(x.desde)}
+                    </span>
+                    {x.nota ? (
+                      <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
+                        {x.nota}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="text-subencabezado text-texto tabular-nums">
+                    {x.monto !== null ? formatoPesos(x.monto) : "—"}
+                  </span>
+                  <BotonIcono
+                    icono="cruz"
+                    tono="neutro"
+                    etiqueta={`Quitar la extensión desde ${fechaCorta(x.desde)}`}
+                    ayuda="Quitar esta extensión (se anotó por error)"
+                    alTocar={() => setQuitar(x)}
+                    deshabilitado={ocupado}
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+
+        <Encabezado izquierda="Qué trae" derecha={plural(c.grupos.length, "grupo", "grupos")} />
+        {c.grupos.length === 0 ? (
+          <p className="border-t border-separador px-4 py-3 text-subencabezado text-texto-secundario">
+            Todavía no trae ningún grupo
+          </p>
+        ) : (
+          <ul role="list" className="flex list-none flex-col pl-0">
+            {c.grupos.map((g) => (
+              <li key={g.id} className="border-t border-separador">
+                <button
+                  type="button"
+                  onClick={() => alAbrirGrupo(g.id)}
+                  className="flex min-h-[3.25rem] w-full items-center gap-2 py-2 pr-3 pl-4 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-subencabezado font-semibold text-texto [overflow-wrap:anywhere]">
+                      {g.nombre}
+                    </span>
+                    <span className="text-pie text-texto-secundario">
+                      {plural(g.claves, "clave", "claves")}
+                      {g.sinPrecio ? (
+                        <span className="text-naranja-texto"> · {g.sinPrecio} sin precio</span>
+                      ) : null}
+                      {g.pasaEn ? ` · pasó a otro proveedor el ${fechaCorta(g.pasaEn)}` : ""}
+                    </span>
+                  </span>
+                  <Icono
+                    nombre="chevron-derecha"
+                    tamano={15}
+                    grosor={2.6}
+                    className="shrink-0 text-texto-cuaternario"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="grid grid-cols-1 gap-2 border-t border-separador p-3 sm:grid-cols-2">
+          <span title="Llega en la siguiente etapa: por ahora, a mano">
+            <Boton
+              variante="tintado"
+              icono="subir"
+              ancho="completo"
+              disabled
+              aria-describedby={`${id}-excel`}
+            >
+              Subir su Excel
+            </Boton>
+            <span id={`${id}-excel`} className="sr-only">
+              Próximamente
+            </span>
+          </span>
+          <Boton variante="gris" icono="mas" ancho="completo" onClick={alAgregarGrupos}>
+            Agregar grupos a mano
+          </Boton>
+        </div>
+        {avisos ? <div className="px-3 pb-3">{avisos}</div> : null}
+      </div>
+
+      <EditarContrato
+        abierto={editando}
+        c={c}
+        empresaId={empresaId}
+        alCerrar={() => setEditando(false)}
+        alGuardado={(f) => {
+          setEditando(false);
+          alCambiar(f, "Contrato guardado.");
+        }}
+      />
+      <AnotarExtension
+        abierto={extension}
+        c={c}
+        empresaId={empresaId}
+        hoy={hoy}
+        alCerrar={() => setExtension(false)}
+        alGuardado={(f) => {
+          setExtension(false);
+          alCambiar(f, "Extensión anotada.");
+        }}
+      />
+      <Alerta
+        abierto={quitar !== null}
+        alCerrar={() => setQuitar(null)}
+        titulo="¿Quitar esta extensión?"
+        mensaje="Queda en el registro como anulada. La vigencia del contrato no cambia."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitar(null) },
+          { etiqueta: "Quitar", estilo: "destructiva", alElegir: () => quitar && anular(quitar) },
+        ]}
+      />
+    </Grupo>
+  );
+}
+
+function Encabezado({ izquierda, derecha }: { izquierda: string; derecha?: string }) {
+  return (
+    <div className="flex items-center gap-2 px-4 pt-3 pb-1.5 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+      <span className="flex-1">{izquierda}</span>
+      {derecha ? <span>{derecha}</span> : null}
+    </div>
+  );
+}
+
+const datosDeContrato = (c: ContratoDeEmpresa): DatosContrato => ({
+  numero: c.numero,
+  anio: String(c.anio),
+  desde: c.desde,
+  hasta: c.hasta,
+  partida: c.partida ?? "",
+  montoMinimo: c.montoMinimo === null ? "" : formatoPrecio(c.montoMinimo),
+  montoMaximo: c.montoMaximo === null ? "" : formatoPrecio(c.montoMaximo),
+});
+
+function EditarContrato({
+  abierto,
+  c,
+  empresaId,
+  alCerrar,
+  alGuardado,
+}: {
+  abierto: boolean;
+  c: ContratoDeEmpresa;
+  empresaId: string;
+  alCerrar: () => void;
+  alGuardado: (f: FichaEmpresa) => void;
+}) {
+  const [datos, setDatos] = useState<DatosContrato>(() => datosDeContrato(c));
+  const [error, setError] = useState<string | null>(null);
+  const { guardar, ocupado, avisos } = useCambios();
+  const [abiertoAntes, setAbiertoAntes] = useState(abierto);
+  if (abierto !== abiertoAntes) {
+    setAbiertoAntes(abierto);
+    if (abierto) {
+      setDatos(datosDeContrato(c));
+      setError(null);
+    }
+  }
+  function guardarlo() {
+    const e = errorDeContrato(datos);
+    if (e) {
+      setError(e);
+      return;
+    }
+    setError(null);
+    guardar(
+      () => guardarContrato(c.id, empresaId, datos, c.version).catch(siFallaLaAccion(SIN_CONEXION)),
+      (f) => {
+        alGuardado(f);
+        return null;
+      },
+    );
+  }
+  return (
+    <Hoja
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo="Datos del contrato"
+      accionIzquierda={
+        <Boton variante="plano" onClick={alCerrar}>
+          Cancelar
+        </Boton>
+      }
+      accionDerecha={
+        <Boton variante="plano" onClick={guardarlo} cargando={ocupado} className="font-semibold">
+          Guardar
+        </Boton>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <FormContrato datos={datos} alCambiar={setDatos} error={error} conMontos />
+        <p className="text-pie text-texto-secundario">
+          Con la vigencia la app sabe a quién le toca cada clave en cada fecha. Los montos se usan
+          para comparar lo gastado (Administrativo).
+        </p>
+        {avisos}
+      </div>
+    </Hoja>
+  );
+}
+
+function AnotarExtension({
+  abierto,
+  c,
+  empresaId,
+  hoy,
+  alCerrar,
+  alGuardado,
+}: {
+  abierto: boolean;
+  c: ContratoDeEmpresa;
+  empresaId: string;
+  hoy: string;
+  alCerrar: () => void;
+  alGuardado: (f: FichaEmpresa) => void;
+}) {
+  const propuesta = () => (c.hasta < hoy ? diaSiguiente(c.hasta) : hoy);
+  const [desde, setDesde] = useState(propuesta);
+  const [monto, setMonto] = useState("");
+  const [nota, setNota] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { guardar, ocupado, avisos } = useCambios();
+  const [abiertoAntes, setAbiertoAntes] = useState(abierto);
+  if (abierto !== abiertoAntes) {
+    setAbiertoAntes(abierto);
+    if (abierto) {
+      setDesde(propuesta());
+      setMonto("");
+      setNota("");
+      setError(null);
+    }
+  }
+  function anotar() {
+    const m = leerPesos(monto);
+    if (!desde) return setError("Pon desde cuándo.");
+    if (!m.ok || (m.valor !== null && m.valor <= 0))
+      return setError("El dinero autorizado no es válido.");
+    setError(null);
+    guardar(
+      () =>
+        anotarExtension(c.id, empresaId, desde, m.valor, nota).catch(siFallaLaAccion(SIN_CONEXION)),
+      (f) => {
+        alGuardado(f);
+        return null;
+      },
+    );
+  }
+  return (
+    <Hoja
+      abierto={abierto}
+      alCerrar={alCerrar}
+      titulo="Anotar extensión"
+      tamano="chico"
+      accionIzquierda={
+        <Boton variante="plano" onClick={alCerrar}>
+          Cancelar
+        </Boton>
+      }
+      accionDerecha={
+        <Boton variante="plano" onClick={anotar} cargando={ocupado} className="font-semibold">
+          Anotar
+        </Boton>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Campo
+          etiqueta="Desde"
+          type="date"
+          value={desde}
+          onChange={(e) => setDesde(e.currentTarget.value)}
+        />
+        <Campo
+          etiqueta="Dinero autorizado (sin IVA)"
+          inputMode="decimal"
+          value={monto}
+          onChange={(e) => setMonto(e.currentTarget.value)}
+          placeholder="p. ej. 400,000.00"
+          autoComplete="off"
+        />
+        <Campo
+          etiqueta="Nota"
+          value={nota}
+          onChange={(e) => setNota(e.currentTarget.value)}
+          maxLength={NOTA_EXTENSION_MAX}
+          placeholder="Opcional"
+          autoComplete="off"
+        />
+        <p className="text-pie text-texto-secundario">Se suma al máximo del contrato.</p>
+        {error ? (
+          <p className="text-pie font-semibold text-rojo-texto" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {avisos}
+      </div>
+    </Hoja>
+  );
+}

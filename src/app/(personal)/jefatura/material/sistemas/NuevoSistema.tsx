@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { Boton, Icono, Insignia } from "@/componentes/ui";
+import { useEffect, useState } from "react";
+import { Aviso, Boton, Esqueleto, Icono } from "@/componentes/ui";
 import type { CategoriaMaterial } from "@/lib/material/claves";
 import type { CategoriaConConteo, ResultadoClave } from "@/lib/material/lectura";
+import { plural, quienTraeGrupo, type GrupoDisponible } from "@/lib/material/contratos";
 import type { PiezaDelCatalogo } from "@/lib/material/sistemas";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { leerGruposDisponibles } from "../proveedores/acciones";
 import { useBusquedaClaves } from "../claves/useBusquedaClaves";
-import { BotonPoner, CampoBusqueda, FilaPieza } from "./piezas";
+import { useQuienLoTrae } from "./contratadas";
+import { BotonPoner, CampoBusqueda, FilaPieza, textoContratada } from "./piezas";
 
 /** Cuántas claves de una categoría se ven antes de «Ver más». */
 const POR_PAGINA = 25;
@@ -29,8 +33,8 @@ export function Paso({ n, texto }: { n: number; texto?: string }) {
 
 /**
  * «Nuevo sistema», en embudo (maqueta material-configuracion.html): 1. ¿De dónde tomamos las
- * piezas? («De un grupo del contrato» llega con Proveedores y contratos: se ve, «Próximamente»);
- * 2. ¿Qué piezas lleva? (buscador del catálogo y categorías; se tocan). El paso 3 es el editor.
+ * piezas? 2a. ¿De qué grupo del contrato? (llega armado con sus piezas) o 2b. ¿Qué piezas lleva?
+ * (buscador del catálogo y categorías; se tocan). El paso 3 es el editor.
  */
 export function NuevoSistema({
   categorias,
@@ -40,12 +44,15 @@ export function NuevoSistema({
   alCambiarPaso,
   alSeguir,
   alCancelar,
+  alElegirGrupo,
 }: {
   categorias: CategoriaConConteo[];
   elegidas: PiezaDelCatalogo[];
   alCambiarElegidas: (p: PiezaDelCatalogo[]) => void;
-  paso: "origen" | "catalogo";
-  alCambiarPaso: (p: "origen" | "catalogo") => void;
+  paso: "origen" | "catalogo" | "grupo";
+  alCambiarPaso: (p: "origen" | "catalogo" | "grupo") => void;
+  /** Del grupo del contrato elegido sale el borrador (paso 3). */
+  alElegirGrupo: (g: GrupoDisponible) => void;
   alSeguir: () => void;
   alCancelar: () => void;
 }) {
@@ -55,29 +62,30 @@ export function NuevoSistema({
         <Paso n={1} />
         <h2 className="px-1 text-titulo-2 font-bold text-texto">¿De dónde tomamos las piezas?</h2>
         <div className="flex flex-col gap-2.5">
-          <div
-            aria-disabled="true"
-            className="esquina-continua flex min-h-[4.5rem] items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left shadow-tarjeta"
+          <button
+            type="button"
+            onClick={() => alCambiarPaso("grupo")}
+            className="esquina-continua boton-resorte flex min-h-[4.5rem] items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left shadow-tarjeta focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco active:bg-superficie-presionada [@media(hover:hover)]:hover:bg-superficie-presionada/60"
           >
             <span
               aria-hidden="true"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-relleno text-texto-secundario"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-acento-suave text-acento"
             >
               <Icono nombre="documento" tamano={22} grosor={2} />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-cuerpo font-semibold text-texto-secundario">
-                De un grupo del contrato
-              </span>
+              <span className="text-cuerpo font-semibold text-texto">De un grupo del contrato</span>
               <span className="text-subencabezado text-texto-secundario">
-                Llega armado con las piezas del grupo. Sin contrato cargado: llega con Proveedores y
-                contratos.
+                Llega armado con las piezas del grupo; apagas lo que no va.
               </span>
             </span>
-            <Insignia tono="gris" className="shrink-0">
-              Próximamente
-            </Insignia>
-          </div>
+            <Icono
+              nombre="chevron-derecha"
+              tamano={17}
+              grosor={2.6}
+              className="shrink-0 text-texto-cuaternario"
+            />
+          </button>
           <button
             type="button"
             onClick={() => alCambiarPaso("catalogo")}
@@ -110,6 +118,8 @@ export function NuevoSistema({
         </div>
       </div>
     );
+  if (paso === "grupo")
+    return <ElegirGrupo alVolver={() => alCambiarPaso("origen")} alElegir={alElegirGrupo} />;
   return (
     <ElegirDelCatalogo
       categorias={categorias}
@@ -138,6 +148,7 @@ function ElegirDelCatalogo({
   const [categoria, setCategoria] = useState<CategoriaMaterial | null>(null);
   const [paginas, setPaginas] = useState(1);
   const busqueda = useBusquedaClaves(texto, texto.trim() ? null : categoria);
+  const quien = useQuienLoTrae();
   const puestas = new Set(elegidas.map((p) => p.clave));
   const alternar = (r: ResultadoClave, puesta: boolean) =>
     alCambiar(
@@ -232,7 +243,12 @@ function ElegirDelCatalogo({
                     <FilaPieza
                       key={r.clave}
                       nombre={r.nombreCorto}
-                      detalle={r.clave}
+                      detalle={
+                        <>
+                          {r.clave}
+                          {textoContratada(quien, r.clave)}
+                        </>
+                      }
                       accion={
                         <BotonPoner
                           puesta={puesta}
@@ -301,6 +317,109 @@ function ElegirDelCatalogo({
           className="min-w-32 flex-1 sm:flex-none"
         >
           Seguir{elegidas.length ? ` (${elegidas.length})` : ""}
+        </Boton>
+      </div>
+    </div>
+  );
+}
+
+/** Paso 2a: ¿De qué grupo del contrato? (los grupos de los contratos de Proveedores y contratos). */
+function ElegirGrupo({
+  alVolver,
+  alElegir,
+}: {
+  alVolver: () => void;
+  alElegir: (g: GrupoDisponible) => void;
+}) {
+  const quien = useQuienLoTrae();
+  const [grupos, setGrupos] = useState<GrupoDisponible[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [texto, setTexto] = useState("");
+  useEffect(() => {
+    let vigente = true;
+    void leerGruposDisponibles(null, null, null)
+      .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
+      .then((r) => {
+        if (!vigente) return;
+        if (r.ok) setGrupos(r.valor);
+        else setError(r.error);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
+  const sinAcentos = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const q = sinAcentos(texto.trim());
+  const visibles = (grupos ?? []).filter(
+    (g) =>
+      !q ||
+      sinAcentos(
+        `${g.nombre} ${g.claves.map((c) => `${c.nombreCorto} ${c.clave}`).join(" ")}`,
+      ).includes(q),
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      <Paso n={2} texto="Elige el grupo" />
+      <div className="esquina-continua flex flex-col gap-3 rounded-grupo bg-superficie px-4 pt-3.5 pb-4 shadow-tarjeta">
+        <h2 className="text-titulo-2 font-bold text-texto">¿De qué grupo del contrato?</h2>
+        <CampoBusqueda
+          valor={texto}
+          alCambiar={setTexto}
+          etiqueta="Buscar grupo o pieza"
+          marcador="Buscar grupo o pieza"
+        />
+      </div>
+      {error ? (
+        <Aviso tono="error" titulo="No se pudieron leer los grupos">
+          {error}
+        </Aviso>
+      ) : grupos === null ? (
+        <div role="status">
+          <Esqueleto forma="linea" lineas={4} etiqueta="Buscando grupos" />
+        </div>
+      ) : (
+        <ul
+          role="list"
+          aria-label="Grupos del contrato"
+          className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0 shadow-tarjeta"
+        >
+          {visibles.length === 0 ? (
+            <li className="px-4 py-6 text-center text-subencabezado text-texto-secundario">
+              {grupos.length === 0
+                ? "Todavía no hay grupos: se agregan en Proveedores y contratos."
+                : "Ningún grupo con ese nombre."}
+            </li>
+          ) : (
+            visibles.map((g) => (
+              <li key={g.nombre} className="border-t border-separador first:border-t-0">
+                <button
+                  type="button"
+                  onClick={() => alElegir(g)}
+                  className="flex min-h-[3.5rem] w-full items-center gap-2 py-2 pr-3 pl-4 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-subencabezado font-semibold text-texto [overflow-wrap:anywhere]">
+                      {g.nombre}
+                    </span>
+                    <span className="text-pie text-texto-secundario">
+                      {plural(g.claves.length, "pieza", "piezas")} · {quienTraeGrupo(g, quien.mapa)}
+                    </span>
+                  </span>
+                  <Icono
+                    nombre="chevron-derecha"
+                    tamano={15}
+                    grosor={2.6}
+                    className="shrink-0 text-texto-cuaternario"
+                  />
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+      )}
+      <div className="flex justify-end">
+        <Boton variante="gris" onClick={alVolver}>
+          Atrás
         </Boton>
       </div>
     </div>

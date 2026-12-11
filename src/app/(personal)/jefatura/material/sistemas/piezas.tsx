@@ -2,7 +2,9 @@
 
 import { useId, type ReactNode } from "react";
 import { clases, Icono } from "@/componentes/ui";
+import type { MapaContratadas } from "@/lib/material/contratos";
 import type { ResultadoClave } from "@/lib/material/lectura";
+import { useQuienLoTrae } from "./contratadas";
 import { useBusquedaClaves } from "../claves/useBusquedaClaves";
 
 /** Cuántos resultados del catálogo se ven a la vez al agregar piezas. */
@@ -159,6 +161,7 @@ export function BuscadorDePiezas({
   ocupado?: boolean;
 }) {
   const busqueda = useBusquedaClaves(texto);
+  const quien = useQuienLoTrae();
   if (!busqueda.activa)
     return (
       <p className="px-1 py-2 text-pie text-texto-secundario">
@@ -196,6 +199,7 @@ export function BuscadorDePiezas({
               <>
                 {r.clave}
                 {r.excluida ? <span className="text-rojo-texto"> · excluida</span> : null}
+                {textoContratada(quien, r.clave)}
               </>
             }
             accion={
@@ -254,5 +258,16 @@ export function Plegable({
         )}
       />
     </button>
+  );
+}
+
+/** «· Ortomédica» o «· no contratada este año» (solo si hay algún contrato cargado). */
+export function textoContratada(quien: { mapa: MapaContratadas; hay: boolean }, clave: string) {
+  if (!quien.hay) return null;
+  const c = quien.mapa.get(clave);
+  return c ? (
+    <span> · {c.empresa}</span>
+  ) : (
+    <span className="text-naranja-texto"> · no contratada este año</span>
   );
 }

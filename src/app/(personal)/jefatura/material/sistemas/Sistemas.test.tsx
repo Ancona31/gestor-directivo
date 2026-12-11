@@ -15,6 +15,9 @@ vi.mock("./acciones", () => ({
   activarSistema: vi.fn(),
   guardarJuego: vi.fn(),
 }));
+vi.mock("../proveedores/acciones", () => ({
+  leerGruposDisponibles: vi.fn(async () => ({ ok: true, valor: [] })),
+}));
 vi.mock("../acciones", () => ({
   buscarClaves: vi.fn(async () => ({ ok: true, valor: [] })),
 }));
@@ -29,6 +32,20 @@ const { EditorSistema } = await import("./EditorSistema");
 const { EditorJuego } = await import("./EditorJuego");
 const { NuevoSistema } = await import("./NuevoSistema");
 const { VistasPrevias } = await import("./VistasPrevias");
+const { ProveedorDeQuienLoTrae } = await import("./contratadas");
+
+/** Contratos ficticios: una empresa inventada trae la placa; la punta no está contratada. */
+const contratadas = [
+  {
+    clave: "060.725.1642",
+    contratoId: "c1",
+    numero: "LP-PRUEBA-001",
+    anio: 2026,
+    empresaId: "e1",
+    empresa: "Ortomédica Ficticia",
+    enExtension: false,
+  },
+];
 
 /** Datos del catálogo nacional público y de los sistemas de fábrica (sin pacientes). */
 const detalle = detalleSistemaDe({
@@ -222,7 +239,7 @@ describe("vistas previas", () => {
 });
 
 describe("nuevo sistema", () => {
-  it("¿De dónde tomamos las piezas?: del grupo del contrato, «Próximamente»", () => {
+  it("¿De dónde tomamos las piezas?: de un grupo del contrato o del catálogo", () => {
     const html = renderToStaticMarkup(
       <NuevoSistema
         categorias={[]}
@@ -230,15 +247,34 @@ describe("nuevo sistema", () => {
         alCambiarElegidas={nada}
         paso="origen"
         alCambiarPaso={nada}
+        alElegirGrupo={nada}
         alSeguir={nada}
         alCancelar={nada}
       />,
     );
     expect(html).toContain("¿De dónde tomamos las piezas?");
     expect(html).toContain("De un grupo del contrato");
-    expect(html).toContain("Próximamente");
-    expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain("Llega armado con las piezas del grupo; apagas lo que no va.");
+    expect(html).not.toContain("Próximamente");
     expect(html).toContain("Del catálogo");
+  });
+
+  it("paso 2a: ¿De qué grupo del contrato?", () => {
+    const html = renderToStaticMarkup(
+      <NuevoSistema
+        categorias={[]}
+        elegidas={[]}
+        alCambiarElegidas={nada}
+        paso="grupo"
+        alCambiarPaso={nada}
+        alElegirGrupo={nada}
+        alSeguir={nada}
+        alCancelar={nada}
+      />,
+    );
+    expect(html).toContain("¿De qué grupo del contrato?");
+    expect(html).toContain('placeholder="Buscar grupo o pieza"');
+    expect(html).toContain("Buscando grupos");
   });
 
   it("paso 2: buscador, piezas elegidas y Seguir", () => {
@@ -249,6 +285,7 @@ describe("nuevo sistema", () => {
         alCambiarElegidas={nada}
         paso="catalogo"
         alCambiarPaso={nada}
+        alElegirGrupo={nada}
         alSeguir={nada}
         alCancelar={nada}
       />,
@@ -271,5 +308,61 @@ describe("juego completo", () => {
     expect(html).toContain('aria-label="Quitar Tornillo cortical 3.5 del juego"');
     expect(html).toContain("Lo llevan 9 sistemas");
     expect(html).toContain("Guardar");
+  });
+});
+
+describe("con contratos cargados: «Este año lo trae…»", () => {
+  it("el editor dice quién lo trae y qué pieza no está contratada", () => {
+    const html = renderToStaticMarkup(
+      <ProveedorDeQuienLoTrae contratadas={contratadas} repartos={{}}>
+        <EditorSistema
+          borrador={borradorDe(detalle)}
+          original={detalle}
+          existentes={[{ id: detalle.id, nombre: detalle.nombre }]}
+          regiones={["artroscopia"]}
+          juegos={[juego]}
+          alCambiar={nada}
+          alGuardado={nada}
+          alDeshacer={nada}
+          alAbrirJuego={nada}
+        />
+      </ProveedorDeQuienLoTrae>,
+    );
+    expect(html).toContain("Este año lo trae: Ortomédica Ficticia");
+    expect(html).toContain("Contratada 2026 · Ortomédica Ficticia");
+    expect(html).toContain("No contratada este año");
+    expect(html).toContain("2 piezas no contratadas este año");
+    expect(html).not.toContain("Sin contrato cargado");
+    expect(html).not.toMatch(/\$|\bprecio\b/i);
+  });
+
+  it("la lista dice quién lo trae y la vista del proveedor se reparte", () => {
+    const lista = renderToStaticMarkup(
+      <Sistemas
+        sistemas={[filaSistemaDe({ id: "a", nombre: "DHS", region: "cadera y fémur proximal" })]}
+        regiones={[{ region: "cadera y fémur proximal", sistemas: 1 }]}
+        juegos={[]}
+        categorias={[]}
+        contratadas={contratadas}
+        repartos={{
+          a: {
+            empresas: [{ empresaId: "e1", empresa: "Ortomédica Ficticia", renglones: 2 }],
+            sinContrato: 1,
+          },
+        }}
+      />,
+    );
+    expect(lista).toContain("Ortomédica Ficticia · 1 sin contrato");
+    expect(lista).toContain("1 activos para pedir");
+    expect(lista).not.toContain("sin contrato cargado");
+    const previa = renderToStaticMarkup(
+      <ProveedorDeQuienLoTrae contratadas={contratadas} repartos={{}}>
+        <VistasPrevias nombre="Artroscopia de rodilla" renglones={detalle.renglones} />
+      </ProveedorDeQuienLoTrae>,
+    );
+    expect(previa).toContain("Ortomédica Ficticia · su parte");
+    expect(previa).toContain("Sin proveedor este año");
+    expect(previa).toContain("Confirmar");
+    expect(previa).toContain("No contratada");
   });
 });

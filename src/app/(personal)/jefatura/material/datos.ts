@@ -1,3 +1,11 @@
+import {
+  claveContratadaDe,
+  filaEmpresaDe,
+  repartosDe,
+  type ClaveContratada,
+  type FilaEmpresa,
+  type RepartoSistema,
+} from "@/lib/material/contratos";
 import { categoriasDeFilas, type CategoriaConConteo } from "@/lib/material/lectura";
 import {
   filaSistemaDe,
@@ -63,4 +71,39 @@ export async function leerConteoSistemas(): Promise<number> {
   if (error || !data)
     throw new Error(`No se pudieron contar los sistemas: ${error?.message ?? "sin datos"}`);
   return data.filter((f) => f.activo).length;
+}
+
+/**
+ * Proveedores con el resumen de su contrato (app.empresas_proveedoras, 1026). Solo la jefatura:
+ * hay precios detrás.
+ */
+export async function leerEmpresas(): Promise<FilaEmpresa[]> {
+  const { cliente } = await jefeDeLaPeticion();
+  const { data, error } = await cliente.schema("app").rpc("empresas_proveedoras");
+  if (error || !data)
+    throw new Error(`No se pudieron leer los proveedores: ${error?.message ?? "sin datos"}`);
+  return data.map((f) => filaEmpresaDe(f));
+}
+
+/**
+ * Quién trae cada clave hoy y cómo se reparte cada sistema (app.claves_contratadas_material y
+ * app.reparto_sistemas_material, 1026): el «Este año lo trae…» de Sistemas de osteosíntesis.
+ */
+export async function leerQuienLoTrae(): Promise<{
+  contratadas: ClaveContratada[];
+  repartos: Record<string, RepartoSistema>;
+}> {
+  const { cliente } = await jefeDeLaPeticion();
+  const app = cliente.schema("app");
+  const [contratadas, repartos] = await Promise.all([
+    app.rpc("claves_contratadas_material", {}),
+    app.rpc("reparto_sistemas_material", {}),
+  ]);
+  const error = contratadas.error ?? repartos.error;
+  if (error || !contratadas.data || !repartos.data)
+    throw new Error(`No se pudo leer quién trae cada clave: ${error?.message ?? "sin datos"}`);
+  return {
+    contratadas: contratadas.data.map((f) => claveContratadaDe(f)),
+    repartos: repartosDe(repartos.data),
+  };
 }

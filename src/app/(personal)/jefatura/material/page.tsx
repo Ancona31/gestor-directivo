@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
 import { contarClaves } from "@/lib/material/claves";
-import { RUTA_CLAVES, RUTA_MATERIAL, RUTA_SISTEMAS } from "@/lib/material/rutas";
+import { plural } from "@/lib/material/contratos";
+import { RUTA_CLAVES, RUTA_MATERIAL, RUTA_PROVEEDORES, RUTA_SISTEMAS } from "@/lib/material/rutas";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
-import { leerConteoSistemas, leerResumenCatalogo } from "./datos";
+import { leerConteoSistemas, leerEmpresas, leerResumenCatalogo } from "./datos";
 import { Entrada } from "./Entrada";
 
 export const metadata: Metadata = { title: "Material de osteosíntesis · Jefatura" };
@@ -12,8 +13,7 @@ export const metadata: Metadata = { title: "Material de osteosíntesis · Jefatu
 /**
  * Jefatura › Configuración › Material de osteosíntesis (docs/especificacion/
  * material-de-osteosintesis.md §1; maqueta material-configuracion.html, inicio): tres entradas del
- * mismo peso, en este orden. «Proveedores y contratos» llega en la etapa 2: se ve, pero sin
- * enlace, con «Próximamente».
+ * mismo peso, en este orden, cada una con su conteo.
  */
 export default function PaginaMaterial() {
   return (
@@ -26,14 +26,26 @@ export default function PaginaMaterial() {
 }
 
 async function Contenido() {
-  const [resumen, sistemas] = await Promise.all([leerResumenCatalogo(), leerConteoSistemas()]);
+  const [resumen, sistemas, empresas] = await Promise.all([
+    leerResumenCatalogo(),
+    leerConteoSistemas(),
+    leerEmpresas(),
+  ]);
+  const conContrato = empresas.filter(
+    (e) => e.estado === "vigente" || e.estado === "extension",
+  ).length;
   return (
     <Pantalla titulo="Material de osteosíntesis" ancho="amplio">
       <ul role="list" className="grid list-none grid-cols-1 gap-3 pl-0 md:grid-cols-3">
         <Entrada
           icono="edificio"
           titulo="Proveedores y contratos"
-          estado="Empresas, contratos y precios"
+          estado={
+            empresas.length
+              ? `${plural(empresas.length, "proveedor", "proveedores")} · ${conContrato} con contrato vigente`
+              : "Empresas, contratos y precios"
+          }
+          href={RUTA_PROVEEDORES}
         />
         <Entrada
           icono="etiqueta"

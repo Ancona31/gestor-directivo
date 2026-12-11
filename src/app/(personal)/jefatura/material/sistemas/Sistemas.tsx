@@ -15,6 +15,12 @@ import {
   prefiereMenosMovimiento,
 } from "@/componentes/ui";
 import { normalizarConsulta } from "@/lib/material/claves";
+import {
+  borradorDeGrupo,
+  loTraeCorto,
+  type ClaveContratada,
+  type RepartoSistema,
+} from "@/lib/material/contratos";
 import type { CategoriaConConteo } from "@/lib/material/lectura";
 import {
   agregarRenglon,
@@ -34,6 +40,7 @@ import {
 } from "@/lib/material/sistemas";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { buscarSistemas, leerSistema } from "./acciones";
+import { ProveedorDeQuienLoTrae, useQuienLoTrae } from "./contratadas";
 import { EditorJuego } from "./EditorJuego";
 import { EditorSistema } from "./EditorSistema";
 import { NuevoSistema, Paso } from "./NuevoSistema";
@@ -46,7 +53,7 @@ const NUEVO = "nuevo";
 type Vista =
   | { tipo: "nada" }
   | { tipo: "sistema"; id: string }
-  | { tipo: "nuevo"; paso: "origen" | "catalogo" | "editor" }
+  | { tipo: "nuevo"; paso: "origen" | "catalogo" | "grupo" | "editor" }
   | { tipo: "juego"; id: string | null; volverA: Vista };
 
 /**
@@ -57,6 +64,26 @@ type Vista =
  * sobreviven a cambiar de sistema («Sin guardar» en la lista).
  */
 export function Sistemas({
+  contratadas = [],
+  repartos = {},
+  ...props
+}: {
+  sistemas: FilaSistema[];
+  regiones: RegionConConteo[];
+  juegos: JuegoMaterial[];
+  categorias: CategoriaConConteo[];
+  /** Quién trae cada clave hoy y el reparto de cada sistema (Proveedores y contratos). */
+  contratadas?: readonly ClaveContratada[];
+  repartos?: Record<string, RepartoSistema>;
+}) {
+  return (
+    <ProveedorDeQuienLoTrae contratadas={contratadas} repartos={repartos}>
+      <ListaYEditor {...props} />
+    </ProveedorDeQuienLoTrae>
+  );
+}
+
+function ListaYEditor({
   sistemas,
   regiones,
   juegos,
@@ -67,6 +94,7 @@ export function Sistemas({
   juegos: JuegoMaterial[];
   categorias: CategoriaConConteo[];
 }) {
+  const quien = useQuienLoTrae();
   const parametros = useSearchParams();
   const [vista, setVista] = useState<Vista>(() => {
     const id = parametros.get("sistema");
@@ -199,7 +227,7 @@ export function Sistemas({
         </span>
       </label>
       <p className="px-1 text-pie text-texto-secundario" role="status">
-        {activos} activos para pedir · sin contrato cargado
+        {activos} activos para pedir{quien.hay ? "" : " · sin contrato cargado"}
       </p>
 
       {enBusqueda ? (
@@ -402,6 +430,10 @@ export function Sistemas({
           alCambiarElegidas={setElegidas}
           paso={vista.paso === "editor" ? "catalogo" : vista.paso}
           alCambiarPaso={(paso) => irA({ tipo: "nuevo", paso })}
+          alElegirGrupo={(g) => {
+            setBorradores((x) => ({ ...x, [NUEVO]: borradorDeGrupo(g, juegos) }));
+            irA({ tipo: "nuevo", paso: "editor" });
+          }}
           alSeguir={() => {
             setBorradores((x) => ({ ...x, [NUEVO]: borradorNuevo(elegidas) }));
             irA({ tipo: "nuevo", paso: "editor" });
@@ -538,9 +570,11 @@ function FilaSistemaLista({
   sinGuardar: boolean;
   alAbrir: () => void;
 }) {
+  const quien = useQuienLoTrae();
   const detalle = [
     conRegion ? nombreDeRegion(s.region) : null,
     resumenRenglones(s.piezas, s.juegos),
+    quien.hay ? loTraeCorto(quien.repartos[s.id]) : null,
   ]
     .filter(Boolean)
     .join(" · ");

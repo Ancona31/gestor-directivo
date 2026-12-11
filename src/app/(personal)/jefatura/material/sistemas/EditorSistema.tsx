@@ -12,6 +12,7 @@ import {
   FilaLista,
 } from "@/componentes/ui";
 import { limpiarTexto } from "@/lib/material/claves";
+import { empresasDeRenglon, loTrae, plural, repartoDeRenglones } from "@/lib/material/contratos";
 import {
   agregarPrefijoCie9,
   agregarRenglon,
@@ -41,6 +42,7 @@ import {
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../_componentes/useCambios";
 import { activarSistema, guardarSistema } from "./acciones";
+import { useQuienLoTrae } from "./contratadas";
 import { BotonPoner, BuscadorDePiezas, CampoBusqueda, FilaPieza, Plegable } from "./piezas";
 import { VistasPrevias } from "./VistasPrevias";
 
@@ -106,6 +108,8 @@ export function EditorSistema({
   const errores = erroresDeBorrador(borrador, existentes);
   const choca = nombreOcupado(borrador.nombre, existentes, borrador.id);
   const on = encendidos(borrador);
+  const quien = useQuienLoTrae();
+  const reparto = repartoDeRenglones(on, quien.mapa);
   const puestas = new Set(
     borrador.renglones
       .filter((r) => r.encendido && r.tipo === "pieza")
@@ -198,6 +202,15 @@ export function EditorSistema({
               </BurbujaIcono>
             ) : null}
             {original && !original.activo ? <Insignia tono="gris">Desactivado</Insignia> : null}
+            {quien.hay && reparto.sinContrato ? (
+              <Insignia tono="naranja" icono="atencion">
+                {plural(
+                  reparto.sinContrato,
+                  "pieza no contratada este año",
+                  "piezas no contratadas este año",
+                )}
+              </Insignia>
+            ) : null}
           </div>
           <label htmlFor={idNombre} className="sr-only">
             Nombre corto del sistema
@@ -222,6 +235,8 @@ export function EditorSistema({
               </span>
             ) : mostrarErrores && errores.nombre ? (
               <span className="font-semibold text-rojo-texto">{errores.nombre}</span>
+            ) : quien.hay ? (
+              loTrae(reparto).texto
             ) : (
               "Así lo escoge el médico al pedir. Sin contrato cargado: por ahora sale sin proveedor."
             )}
@@ -753,6 +768,7 @@ function Renglon({
             </Insignia>
           )}
           {r.tipo === "pieza" && r.excluida ? <Insignia tono="rojo">Excluida</Insignia> : null}
+          <EtiquetaContrato r={r} />
           {r.agregado ? <Insignia tono="acento">Agregada</Insignia> : null}
           {yaEnJuego ? <span>· ya va en {nombreDeRenglon(yaEnJuego)}</span> : null}
           {r.tipo === "juego" ? (
@@ -837,5 +853,40 @@ function Renglon({
         ) : null}
       </div>
     </li>
+  );
+}
+
+/** «Contratada 2026 · Ortomédica» o «No contratada este año» (solo si hay contratos cargados). */
+function EtiquetaContrato({ r }: { r: RenglonBorrador }) {
+  const quien = useQuienLoTrae();
+  if (!quien.hay) return null;
+  if (r.tipo === "pieza") {
+    const c = quien.mapa.get(r.clave);
+    return c ? (
+      <Insignia
+        tono="verde"
+        icono="cheque"
+        className="h-auto! min-h-6 max-w-full py-0.5 whitespace-normal!"
+      >
+        Contratada {c.anio} · {c.empresa}
+        {c.enExtension ? " (extensión)" : ""}
+      </Insignia>
+    ) : (
+      <Insignia tono="naranja" icono="atencion">
+        No contratada este año
+      </Insignia>
+    );
+  }
+  const faltan = r.claves.filter((c) => !quien.mapa.has(c.clave)).length;
+  if (!faltan) {
+    const { empresas } = empresasDeRenglon(r, quien.mapa);
+    return empresas.length ? <span>· {empresas.join(" y ")}</span> : null;
+  }
+  return (
+    <Insignia tono="naranja" icono="atencion">
+      {faltan === r.claves.length
+        ? "No contratado este año"
+        : plural(faltan, "clave sin contrato", "claves sin contrato")}
+    </Insignia>
   );
 }
