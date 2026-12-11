@@ -335,3 +335,16 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
 
 - Si el proveedor ve la medida opcional (se propuso que sí al elegir «clave + medida opcional»).
 - Si la app avisa cuando el dinero del contrato se está agotando (bloque Administrativo).
+
+## Cierre de la construcción (11-dic, modo entrevista)
+
+- [Ángel] Si se cierra la pantalla a medio cotejo se pierden las decisiones: «Déjalo así» (sin
+  borrador guardado).
+- [Ángel] Operaciones (CIE-9) sugeridas por sistema: «Activas y luego corriges». Quedan puestas de
+  fábrica y la jefatura las corrige desde la pantalla del sistema.
+- [Ángel] Devengo: «Dejarlo listo y esperar». Material no construye pantalla de devengo ni captura
+  consumo; se conecta cuando Administrativo tenga la hoja de consumo.
+- [Ángel] Placa angulada infantil: «Dejarla activa».
+- [Ángel] Desactivar un contrato o quitar una clave cuenta «Desde hoy»; lo anterior no se toca.
+- [Ángel] Subida a pruebas: Quirófano avisa cuándo, integra `material` con lo suyo y sube todo el
+  módulo junto; Material avisa a Quirófano cuando termine.
