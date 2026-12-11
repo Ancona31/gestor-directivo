@@ -87,6 +87,9 @@ begin
    where ventana < now() - interval '900 years';
   update privado.pin_fallos set pausado_hasta = pausado_hasta - cuanto
    where pausado_hasta is not null and unidad_id = pg_temp.unidad(pg_temp.aqui());
+  -- Con las estadísticas al día el planificador usa los índices (dentro de una sola transacción
+  -- larga la tabla crece y un recorrido completo por intento haría la prueba lentísima).
+  analyze privado.limites_intentos;
 end $$;
 create or replace function pg_temp.n(consulta text) returns bigint
 language plpgsql security definer set search_path = pg_catalog, public as $$
