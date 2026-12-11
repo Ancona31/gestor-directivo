@@ -1237,7 +1237,30 @@ begin
     ('app.fn_reservar_archivo_externa(uuid, text, text, bigint)', '{authenticated}'),
     ('app.archivos_de_solicitud_externa(uuid)', '{authenticated}'),
     ('app.cola_externa()', '{authenticated}'),
-    ('app.mis_solicitudes()', '{authenticated}');
+    ('app.mis_solicitudes()', '{authenticated}'),
+    -- 0940–0942 · Quirófano, cierre, suspensión y cancelación (Q3B): causas oficiales (puras),
+    -- internas sin grant, lecturas y escrituras de la sesión.
+    ('app.causas_oficiales()', '{authenticated,service_role}'),
+    ('app.causas_de(text)', '{authenticated,service_role}'),
+    ('app.causa_grupo(text)', '{authenticated,service_role}'),
+    ('app.causa_texto(text)', '{authenticated,service_role}'),
+    ('app.causa_con_grupo(text)', '{authenticated,service_role}'),
+    ('app.suspension_fija()', '{}'),  -- disparador
+    ('app.material_usado_fijo()', '{}'),  -- disparador
+    ('app.quirofano_sin_cierre_horas(uuid)', '{}'),
+    ('app.programacion_viva_de(public.cirugias)', '{}'),
+    ('app.cirugia_tope_cierre(public.cirugias)', '{}'),
+    ('app.cirugia_abierta(public.cirugias)', '{}'),
+    ('app.cirugia_para_cerrar(uuid, uuid)', '{}'),
+    ('app.consumir_tokens_cierre(uuid, uuid)', '{}'),
+    ('app.token_cierre_para_pruebas(uuid)', '{}'),
+    ('app.cirugia_de_token(bytea)', '{authenticated}'),
+    ('app.cierre_de_cirugia(uuid)', '{authenticated}'),
+    ('app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)', '{authenticated}'),
+    ('app.fn_suspender(uuid, text, text, text, text, text, uuid)', '{authenticated}'),
+    ('app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)', '{authenticated}'),
+    ('app.cola_suspendidas()', '{authenticated}'),
+    ('app.sin_cierre_registrado()', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
