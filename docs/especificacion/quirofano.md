@@ -67,3 +67,13 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
     expediente.
 - Pendientes de preguntar (plan técnico §8.1): una sola hoja quirúrgica (3), «sin cierre registrado»
   sin botón de entrada (3), cancelar a un hospitalizado (7).
+
+## Decisiones del 11-dic (segunda tanda de entrevista)
+
+- **Entrada a Quirófano para médicos de base y residentes** [Ángel]: «mejor que tengan su propio botón en la barra lateral así como el jefe, pero solo verán lo que tienen autorizado: sus peticiones… la colegiada no la ven ellos; de quirófano solo verán lo que cada uno programó y el tablero de cirugías del servicio». «Solicitar cirugía» y «Mis solicitudes» van dentro de la pestaña de Quirófano, no en «Más».
+- **Turnos viejos en Jefatura › Servicio** [Ángel, autorizado]: Quirófano los quita y deja un enlace a la configuración nueva.
+- **Retirar una solicitud de externa** [Aceptada]: el médico de base puede, mientras no tenga fecha; ya programada, solo jefe o suplente.
+- **Jornadas electorales** [Aceptada]: solo 2027 de fábrica; las siguientes las agrega el jefe.
+- **Una sola hoja quirúrgica** [Aceptada]: la de Quirófano con QR; la de Piso se retira (encargo a Piso).
+- **Cirugía sin cierre** [Ángel]: «El cierre debe agregarse como pendiente prioritario a la guardia donde se realizaron estas cirugías, incluidas las de urgencias; debe haber aviso al jefe de que no están cerradas».
+- **Cirugía que no se hace a un internado** [Ángel]: «Debe regresar a la cola, pero no siempre listo para programar; solo debe regresar a listo para programar si los motivos de suspensión no fueron inherentes al paciente… Si la suspensión fue por falta de material, falta de tiempo, falla en la infraestructura del quirófano, etc., entonces sí regresa como listo para programar; tienes que coordinarte con Piso para esto». Pendiente de confirmar: la clasificación causa por causa.
