@@ -1108,7 +1108,21 @@ begin
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).
-    ('app.direccion_del_hospital()', '{authenticated}');
+    ('app.direccion_del_hospital()', '{authenticated}'),
+    -- 0850 · Quirófano, contrato: zona y «hoy» de la unidad (internas), contexto y tomar cirugía.
+    ('app.zona_horaria_unidad(uuid)', '{}'),
+    ('app.hoy_de_la_unidad(uuid)', '{}'),
+    ('app.unidad_quirofano()', '{authenticated}'),
+    ('app.anfitrion_quirofano()', '{authenticated}'),
+    ('app.puede_configurar_quirofano()', '{authenticated}'),
+    ('app.cirugia_tomar(uuid, integer)', '{}'),
+    ('app.solicitud_material_fija()', '{}'),  -- disparador
+    -- 0851 · Quirófano en vivo: tema `quirofano:<unidad>`.
+    ('app.quirofano_enviar(uuid, uuid, date, uuid)', '{}'),
+    ('app.quirofano_avisar()', '{}'),  -- disparador
+    ('app.quirofano_canal()', '{authenticated}'),
+    ('app.quirofano_version(date, date)', '{authenticated}'),
+    ('app.instalar_en_vivo_quirofano()', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -1395,10 +1409,12 @@ insert into politicas_exentas values
   ('cat_diagnosticos', 'diagnosticos_leer', 'catálogo CIE-10 común, sin datos de pacientes, solo lectura'),
   ('sesiones_dispositivo', 'sesiones_leer_propia', 'compara con el id de la propia sesión (app.sesion()), que ya es de un servicio');
 
--- Funciones envolventes admitidas en lugar de app.servicio_id()/app.unidad_id(). Hoy ninguna
--- política las necesita. Para agregar una: su cuerpo debe llamar a app.servicio_id() o
+-- Funciones envolventes admitidas en lugar de app.servicio_id()/app.unidad_id() (desde 0850, las de
+-- Quirófano, que es de la unidad, filtran con app.unidad_quirofano()). Para agregar una: su cuerpo debe llamar a app.servicio_id() o
 -- app.unidad_id() (se comprueba abajo) y filtrar con ella.
 create temp table politicas_envolventes (funcion text primary key, motivo text not null) on commit drop;
+insert into politicas_envolventes values
+  ('app.unidad_quirofano', 'Quirófano es de la unidad (0850): app.unidad_id() del jefe y del personal; la de Acceso solo para la colegiada y el moderador con anfitrión; nula para proveedor y kiosko');
 
 -- Parte una expresión deparseada por un operador lógico de nivel superior (fuera de paréntesis y
 -- de literales entre comillas).
@@ -1613,6 +1629,9 @@ create policy zz_check_abierto on public.zz_correcta for update
   using (servicio_id = (select app.servicio_id())) with check (true);
 create policy zz_alta_buena on public.zz_correcta for insert
   with check (unidad_id = (select app.unidad_id()) and servicio_id = (select app.servicio_id()));
+-- La envolvente de Quirófano (0850) filtra igual que app.unidad_id().
+create policy zz_por_unidad_quirofano on public.zz_correcta for select
+  using (unidad_id = (select app.unidad_quirofano()));
 
 do $$
 declare obtenido text;
