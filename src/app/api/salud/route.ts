@@ -13,8 +13,9 @@ import { saludAcceso } from "@/lib/servidor/privilegiado/salud-acceso";
  * "ok" o "fallo" y `acceso_faltan` qué falta, por nombre (pimienta_falta, anonimos_apagados,
  * sin_direccion, tarea_sin_programar…), nunca un secreto ni un dato de personas.
  *
- * Responde 503 si Supabase o el acceso fallan (el despliegue no sirve: nadie entraría); 200 si todo
- * está bien o si Supabase no está configurado (local sin base).
+ * Responde 503 solo ante faltas COMPROBADAS de Supabase o del acceso (nadie entraría); 200 si todo
+ * está bien, si Supabase no está configurado (local sin base) o si algo no se pudo comprobar por un
+ * tropiezo de red (`acceso_advertencias`, p. ej. «anonimos_desconocido»).
  */
 export async function GET() {
   await connection();
@@ -29,6 +30,7 @@ export async function GET() {
       supabase,
       acceso: acceso.estado,
       acceso_faltan: acceso.faltan,
+      acceso_advertencias: acceso.advertencias,
     },
     { status: falla ? 503 : 200, headers: { "Cache-Control": "no-store" } },
   );

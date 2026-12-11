@@ -45,7 +45,7 @@ const QUE_HACER = {
   pimienta_anterior_mal_formada: "corrige o quita ACCESO_PIMIENTA_ANTERIOR y haz Redeploy",
   pimienta_misma_version: "genera otra ACCESO_PIMIENTA (choca con la anterior) y haz Redeploy",
   anonimos_apagados: "enciende «Allow anonymous sign-ins» en Supabase › Authentication",
-  anonimos_desconocido: "no se pudo leer /auth/v1/settings de Supabase",
+  anonimos_desconocido: "no se pudo leer /auth/v1/settings de Supabase; vuelve a correr la prueba",
   sin_direccion: "hay hospitales sin dirección: aplica las migraciones (0822)",
   tarea_sin_programar: "programa app.mantener_accesos() con pg_cron (migración 0083)",
   base: "el servidor no pudo leer app.salud_acceso(): revisa SUPABASE_SECRET_KEY y las migraciones",
@@ -62,7 +62,11 @@ await comprobar("/api/salud", async () => {
 
 await comprobar("acceso", async () => {
   if (!salud) throw new Error("sin respuesta de /api/salud");
-  if (salud.acceso === "ok") return "pimienta, inicios anónimos, direcciones y tarea diaria ok";
+  const advertencias = Array.isArray(salud.acceso_advertencias) ? salud.acceso_advertencias : [];
+  if (salud.acceso === "ok")
+    return advertencias.length
+      ? `ok, con advertencias: ${advertencias.map((a) => `${a} (${QUE_HACER[a] ?? "revísalo"})`).join("; ")}`
+      : "pimienta, inicios anónimos, direcciones y tarea diaria ok";
   const faltan = Array.isArray(salud.acceso_faltan) ? salud.acceso_faltan : [];
   throw new Error(
     `${salud.acceso ?? "sin dato"}: ` +

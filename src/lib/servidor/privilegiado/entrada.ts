@@ -50,20 +50,30 @@ const FORMA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const FRENO_IP = {
   entrar_con_pin: { maximo: 60, ventanaSegundos: 10 * 60 },
   codigo_entrada: { maximo: 60, ventanaSegundos: 10 * 60 },
-  // Búsqueda de nombres (auditoría de arranque, G4): el freno por equipo de la base se esquiva
-  // borrando la cookie; este no. 120 cada 10 min y 600 al día por IP: un día de altas de 100
-  // personas desde la red del hospital busca unas 300-400 veces (3-4 por persona); recorrer todos
-  // los prefijos de 3 letras (~17 000) para sacar la lista de nombres llevaría más de 28 días por IP.
-  buscar_personas: { maximo: 120, ventanaSegundos: 10 * 60 },
-  buscar_personas_dia: { maximo: 600, ventanaSegundos: 24 * 60 * 60 },
+  // Búsqueda de nombres (auditoría de arranque, G4; segunda auditoría): por IP Y equipo (la cookie
+  // gd_equipo), 30 cada 10 min, como el freno de la base por equipo; y por IP sola, un tope para un
+  // hospital entero detrás de una IP (NAT): 600 cada 10 min y 3000 al día. Cálculo: un día de altas
+  // de 200 personas, cada una busca su nombre 3 a 5 veces (con 3 letras y luego filtra en pantalla)
+  // y el doble si se equivoca: ≤ 2000 al día; si la mitad llega en una hora, ~150 cada 10 min (600
+  // deja 4 veces de margen). Borrar la cookie no esquiva el tope por IP. Sacar la lista de nombres
+  // por prefijos de 3 letras (~17 600 búsquedas) tomaría ~6 días por IP, y antes hay que adivinar la
+  // dirección (12 símbolos al azar, 0822), que es la barrera de verdad.
+  buscar_personas_equipo: { maximo: 30, ventanaSegundos: 10 * 60 },
+  buscar_personas: { maximo: 600, ventanaSegundos: 10 * 60 },
+  buscar_personas_dia: { maximo: 3000, ventanaSegundos: 24 * 60 * 60 },
   huella_entrada: { maximo: 60, ventanaSegundos: 10 * 60 },
   direccion_hospital: { maximo: 120, ventanaSegundos: 10 * 60 },
 } as const;
 
-/** true si esta IP sigue dentro del freno de esa operación (y cuenta el intento). */
-async function dentroDelFreno(operacion: keyof typeof FRENO_IP, ip: string | null) {
+/** true si esta IP (y, si se da, este equipo) sigue dentro del freno de esa operación (y cuenta). */
+async function dentroDelFreno(
+  operacion: keyof typeof FRENO_IP,
+  ip: string | null,
+  equipo?: string,
+) {
   const { maximo, ventanaSegundos } = FRENO_IP[operacion];
-  return registrarIntento(claveDeIntento(operacion, ip), maximo, ventanaSegundos);
+  const origen = equipo === undefined ? ip : `${ip ?? "sin-ip"}|${equipo}`;
+  return registrarIntento(claveDeIntento(operacion, origen), maximo, ventanaSegundos);
 }
 
 /** Freno por IP de la dirección fija del hospital (/h/<código>). */
@@ -183,6 +193,7 @@ export async function buscarPersonas(texto: string): Promise<ResultadoBusqueda> 
   const c = await contexto();
   if (!c) return { ok: false, motivo: "sin_hospital" };
   if (
+    !(await dentroDelFreno("buscar_personas_equipo", c.ip, c.equipo)) ||
     !(await dentroDelFreno("buscar_personas", c.ip)) ||
     !(await dentroDelFreno("buscar_personas_dia", c.ip))
   )

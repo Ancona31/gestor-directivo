@@ -58,8 +58,10 @@ export async function anonimosEncendidos(): Promise<boolean | null> {
 
 export interface SaludAcceso {
   estado: EstadoSalud;
-  /** Lo que falta (nunca secretos). «anonimos_desconocido» o «base» si no se pudo preguntar. */
-  faltan: (FaltaDeAcceso | "anonimos_desconocido" | "base")[];
+  /** Lo que falta, comprobado (nunca secretos). «base»: el servidor no pudo leer la base. */
+  faltan: (FaltaDeAcceso | "base")[];
+  /** Lo que no se pudo comprobar (un tropiezo de red con Supabase Auth): advierte, no falla. */
+  advertencias: "anonimos_desconocido"[];
 }
 
 /** Todo junto, para /api/salud y la prueba de humo. */
@@ -67,9 +69,10 @@ export async function saludAcceso(): Promise<SaludAcceso> {
   try {
     entornoPublicoSupabase();
   } catch {
-    return { estado: "sin_configurar", faltan: [] };
+    return { estado: "sin_configurar", faltan: [], advertencias: [] };
   }
   const faltan: SaludAcceso["faltan"] = [];
+  const advertencias: SaludAcceso["advertencias"] = [];
   const pimienta = faltaDePimienta();
   if (pimienta) faltan.push(pimienta);
   const [anonimos, base] = await Promise.all([
@@ -87,11 +90,11 @@ export async function saludAcceso(): Promise<SaludAcceso> {
     })(),
   ]);
   if (anonimos === false) faltan.push("anonimos_apagados");
-  else if (anonimos === null) faltan.push("anonimos_desconocido");
+  else if (anonimos === null) advertencias.push("anonimos_desconocido");
   if (!base) faltan.push("base");
   else {
     if (base.unidades_sin_direccion > 0) faltan.push("sin_direccion");
     if (!base.tarea_programada) faltan.push("tarea_sin_programar");
   }
-  return { estado: faltan.length ? "fallo" : "ok", faltan };
+  return { estado: faltan.length ? "fallo" : "ok", faltan, advertencias };
 }
