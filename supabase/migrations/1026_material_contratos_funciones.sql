@@ -42,7 +42,7 @@
 --                                   p_contrato uuid default null)                     [authenticated]
 --     → table (nombre text, claves jsonb, de_empresa text, en_contrato boolean, duenos jsonb)
 --     Los grupos que ya existen en algún contrato del servicio (uno por nombre: el del contrato más
---     reciente), con sus claves [{clave, nombre_corto}]. en_contrato: ya está activo en p_contrato.
+--     reciente; sin los que se quedaron sin claves), con sus claves [{clave, nombre_corto, tipo_clave}]. en_contrato: ya está activo en p_contrato.
 --     duenos: quién los trae en [p_desde, p_hasta] (fuera de p_contrato), por nombre del grupo o
 --     por alguna de sus claves: [{tipo: 'grupo'|'clave', clave, empresa, contrato_id, numero, anio,
 --     desde_cambio}] (desde_cambio = desde cuándo pasaría si se pasa). Fechas nulas: las de
@@ -463,6 +463,7 @@ declare
   v_hoy date := app.hoy_del_servicio(j.servicio_id);
 begin
   return query
+    with hoy as (select x.contrato_id from app.contratos_de_claves_en(j.servicio_id, v_hoy) x)
     select e.id, e.nombre, e.contacto, e.telefono, e.correo, e.activo, e.version,
            (select count(*)::integer from public.contratos_material c
              where c.servicio_id = j.servicio_id and c.empresa_id = e.id and c.activo),
@@ -471,10 +472,11 @@ begin
            (select count(*)::integer from public.contrato_grupos g
              where g.servicio_id = j.servicio_id and g.contrato_id = a.id and g.activo
                and (g.pasa_en is null or g.pasa_en > greatest(v_hoy, a.vigente_desde))),
-           (select count(*)::integer from public.contrato_claves k
-             join public.contrato_grupos g on g.id = k.grupo_id and g.servicio_id = j.servicio_id
-             where k.servicio_id = j.servicio_id and k.contrato_id = a.id and k.activo and g.activo
-               and k.vigente_hasta > greatest(v_hoy, a.vigente_desde))
+           case when a.estado in ('vigente', 'extension')
+                then (select count(*)::integer from hoy h where h.contrato_id = a.id)
+                else (select count(*)::integer from public.contrato_claves k
+                       where k.servicio_id = j.servicio_id and k.contrato_id = a.id and k.activo
+                         and k.vigente_hasta > greatest(v_hoy, a.vigente_desde)) end
       from public.empresas_proveedoras e
       left join lateral (
         select c.id, c.numero, c.anio, c.vigente_desde, c.vigente_hasta,
@@ -617,7 +619,8 @@ begin
     )
     select u.nombre,
            coalesce((select jsonb_agg(jsonb_build_object('clave', l.clave,
-                                                         'nombre_corto', coalesce(m.nombre_corto, n.nombre_corto))
+                                                         'nombre_corto', coalesce(m.nombre_corto, n.nombre_corto),
+                                                         'tipo_clave', n.tipo)
                                       order by l.o)
                        from unnest(u.lista) with ordinality l (clave, o)
                        join public.claves_material_nacional n on n.clave = l.clave
@@ -638,6 +641,7 @@ begin
                                                           v_desde, v_hasta,
                                                           array[u.nombre_comparable], u.lista) ch), '[]')
       from con_claves u
+     where cardinality(u.lista) > 0
      order by u.nombre;
 end $$;
 

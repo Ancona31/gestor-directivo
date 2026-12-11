@@ -458,7 +458,7 @@ begin
                        'vigente_desde', pg_temp.h(-400), 'vigente_hasta', pg_temp.h(-31)),
     '[{"nombre":"Grupo 1 · Agujas de Kirschner","claves":["060.046.1263","060.725.5338"]}]');
   select * into r from app.empresas_proveedoras() where nombre = 'Traumasur Ficticia';
-  assert r.estado = 'extension' and r.extension_desde = pg_temp.h(-30) and r.claves = 0, r::text;
+  assert r.estado = 'extension' and r.extension_desde = pg_temp.h(-30) and r.claves = 2, r::text;
   assert pg_temp.quien('060.046.1263', pg_temp.h()) = 'Traumasur Ficticia (extensión)';
   assert pg_temp.quien('060.046.1263', pg_temp.h(-31)) = 'Traumasur Ficticia';
   -- Otro proveedor toma una de sus claves desde h-5 (sin choque: el periodo nominal ya acabó).
