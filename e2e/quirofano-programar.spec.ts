@@ -16,7 +16,8 @@ import {
  * «Mi servicio» de Quirófano con datos reales (Q2A): el jefe programa a un paciente de Piso
  * arrastrándolo de la cola (un arrastre, la duración y «Programar»: menos de 3 toques más la
  * duración) y el paciente queda «Programado» en Piso; mover al instante con «Deshacer»; soltar donde
- * no cabe (lo dice y no mueve); un festivo no bloquea (pide confirmar). El residente ve el tablero y
+ * no cabe (lo dice y no mueve); un festivo no bloquea (pide confirmar); desprogramar lo regresa a
+ * la cola y a su estado en Piso. El residente ve el tablero y
  * no arrastra. Datos ficticios; las fechas son de la semana siguiente (no dependen del día ni de la
  * hora en que corre).
  */
@@ -225,6 +226,20 @@ test.describe("Mi servicio en computadora (1280)", () => {
     await expect.poll(() => programacion(e)).toBe(`${jueves} 08:00 120`);
     await expect(celda(page, e, jueves, "matutino")).toContainText(e.paciente);
     await foto(page, "q2a-festivo-1280");
+
+    // 5. Desprogramar: vuelve a la cola y en Piso deja de estar «Programado».
+    await tarjeta(page, e).click();
+    await page.getByRole("button", { name: "Desprogramar" }).click();
+    await page
+      .getByRole("alertdialog")
+      .or(page.getByRole("dialog", { name: /Quitarle la fecha/ }))
+      .getByRole("button", { name: "Desprogramar" })
+      .click();
+    await expect.poll(() => programacion(e)).toBe("");
+    await expect(page.locator(`[data-fila-cola="${e.estanciaId}"]`)).toContainText(e.paciente);
+    expect(psql(`select estado from public.estancias where id = '${uuid(e.estanciaId)}'`)).toBe(
+      "listo_para_programar",
+    );
   });
 
   test("el residente ve el tablero y no arrastra", async ({ page }) => {

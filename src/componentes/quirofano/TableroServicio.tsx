@@ -67,6 +67,10 @@ export interface AccionesTablero {
   deshacerMover: (id: string, anterior: LugarSala) => Promise<ResultadoAccion>;
   /** Acomodo a mano de una cola (ids en orden). */
   reacomodar?: (cola: "piso" | "externa", ids: readonly string[]) => void;
+  /** Quitarle la fecha (vuelve a su cola; en Piso, sale de «Programado»). Solo de mañana en adelante. */
+  desprogramar?: (id: string) => Promise<ResultadoAccion>;
+  /** El jefe o su suplente marca el material como confirmado. */
+  confirmarMaterial?: (id: string) => Promise<ResultadoAccion>;
 }
 
 export interface PropsTableroServicio {
@@ -141,6 +145,7 @@ export function TableroServicio({
   const [aviso, setAviso] = useState<Aviso | null>(null);
   /** Festivo: no bloquea; se pregunta antes de programar o mover ahí (quirofano-dia.md §6). */
   const [confirmarFestivo, setConfirmarFestivo] = useState<{ seguir: () => void } | null>(null);
+  const [desprogramando, setDesprogramando] = useState<CirugiaTablero | null>(null);
   const siEsFestivo = (fechaDestino: string, seguir: () => void) => {
     if (ctx.festivos[fechaDestino]) setConfirmarFestivo({ seguir });
     else seguir();
@@ -376,6 +381,37 @@ export function TableroServicio({
           salas={salas}
           nombre={nombreDeCirugia(ctx, cirugias, detCirugia)}
           movible={movible(detCirugia)}
+          acciones={
+            movible(detCirugia) && (acciones.desprogramar || acciones.confirmarMaterial) ? (
+              <div className="mt-3 flex flex-wrap justify-end gap-2 px-2">
+                {acciones.confirmarMaterial && detCirugia.material?.estado === "solicitado" ? (
+                  <Boton
+                    variante="gris"
+                    tamano="compacto"
+                    onClick={async () => {
+                      const r = await acciones.confirmarMaterial!(detCirugia.id);
+                      avisar(
+                        r.ok
+                          ? { titulo: "Material confirmado", tono: "verde", icono: "exito" }
+                          : { titulo: r.mensaje, tono: "naranja", icono: "atencion" },
+                      );
+                    }}
+                  >
+                    Material confirmado
+                  </Boton>
+                ) : null}
+                {acciones.desprogramar ? (
+                  <Boton
+                    variante="peligro-tintado"
+                    tamano="compacto"
+                    onClick={() => setDesprogramando(detCirugia)}
+                  >
+                    Desprogramar
+                  </Boton>
+                ) : null}
+              </div>
+            ) : null
+          }
         />
       ),
     };
@@ -579,6 +615,37 @@ export function TableroServicio({
               const s2 = confirmarFestivo;
               setConfirmarFestivo(null);
               s2?.seguir();
+            },
+          },
+        ]}
+      />
+      <Alerta
+        abierto={!!desprogramando}
+        alCerrar={() => setDesprogramando(null)}
+        titulo={`¿Quitarle la fecha a ${desprogramando?.paciente ?? ""}?`}
+        mensaje={
+          desprogramando?.origen === "piso"
+            ? "Vuelve a la cola de Piso y deja de estar «Programado»."
+            : "Vuelve a la cola de consulta externa."
+        }
+        icono="calendario"
+        tonoIcono="rojo"
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setDesprogramando(null) },
+          {
+            etiqueta: "Desprogramar",
+            estilo: "destructiva",
+            alElegir: async () => {
+              const c = desprogramando;
+              setDesprogramando(null);
+              if (!c || !acciones.desprogramar) return;
+              const r = await acciones.desprogramar(c.id);
+              setDetalle(null);
+              avisar(
+                r.ok
+                  ? { titulo: `${c.paciente} · sin fecha`, tono: "verde", icono: "exito" }
+                  : { titulo: r.mensaje, tono: "naranja", icono: "atencion" },
+              );
             },
           },
         ]}

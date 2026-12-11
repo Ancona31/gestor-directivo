@@ -319,6 +319,8 @@ export interface TableroAdaptado {
   /** Acomodo a mano guardado (ids en orden) o null (vale el sugerido). */
   acomodo: { piso: string[] | null; externa: string[] | null };
   referencias: ReadonlyMap<string, ReferenciaCola>;
+  /** Programación → su cirugía (para marcar el material). */
+  cirugiasBd: ReadonlyMap<string, string>;
   /** Nombre del cirujano → su id (la hoja trabaja con nombres). */
   cirujanoId: (nombre: string) => string | null;
 }
@@ -388,6 +390,7 @@ export function adaptarTablero(
       externa: enOrden(externa, (p) => p.cirugia_id),
     },
     referencias,
+    cirugiasBd: new Map((t.cirugias ?? []).map((c) => [c.id, c.cirugia_id])),
     cirujanoId: (nombre) => porNombre.get(nombre) ?? null,
   };
 }

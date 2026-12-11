@@ -27,6 +27,8 @@ import type { ResultadoAccion } from "@/lib/dominio/quirofano/tablero/tipos";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import {
   deshacerAccion,
+  desprogramarAccion,
+  marcarMaterialAccion,
   moverAccion,
   ordenarColaAccion,
   programarAccion,
@@ -174,6 +176,22 @@ export function TableroConectado({
         lotes.current.delete(id);
         refrescar();
       }
+      return resultado(r);
+    },
+    desprogramar: async (id) => {
+      const r = await desprogramarAccion(id).catch(fallaDeAccionCallada);
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (r.ok) refrescar();
+      return resultado(r);
+    },
+    confirmarMaterial: async (id) => {
+      const c = datos.cirugiasBd.get(id);
+      if (!c) return { ok: false, mensaje: "Esa cirugía ya no está." };
+      const r = await marcarMaterialAccion({ cirugiaId: c }, "confirmado").catch(
+        fallaDeAccionCallada,
+      );
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (r.ok) refrescar();
       return resultado(r);
     },
     reacomodar: (cola, ids) => {
