@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { resolve } from "node:path";
+import { guardarCaptura } from "./apoyo/captura";
 import { colisiones } from "./apoyo/colisiones";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
@@ -514,5 +516,74 @@ test.describe("cero colisiones con datos pesados", () => {
     await sembrarPesados(e);
     await entrarComo(page, e.j, e.j.residente);
     await bateria(page, e, "residente");
+  });
+});
+
+/* ── Capturas para el jefe (solo con CAPTURAS_QY=1) ────────────────────────────────────────────── */
+
+test.describe("capturas de QY", () => {
+  test.skip(!process.env.CAPTURAS_QY, "Solo con CAPTURAS_QY=1");
+  test.setTimeout(300_000);
+  const RAIZ = resolve("docs/capturas/qy-mi-servicio");
+
+  test("Semana, cajón, arrastre, Día y teléfono con datos pesados", async ({ browser }) => {
+    const e = await sembrar();
+    await sembrarPesados(e);
+    const abrir = async (ancho: number, alto: number, tema: "light" | "dark") => {
+      const ctx = await browser.newContext({
+        viewport: { width: ancho, height: alto },
+        deviceScaleFactor: 2,
+        colorScheme: tema,
+        hasTouch: ancho < 600,
+        isMobile: ancho < 600,
+        extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      });
+      const page = await ctx.newPage();
+      await entrarJefe(page, e.j);
+      return page;
+    };
+    const foto = async (page: Page, nombre: string) => {
+      await page.waitForTimeout(500);
+      await guardarCaptura(page, `${RAIZ}/${nombre}`, { completa: false });
+    };
+    const ir = async (page: Page, vista: string) => {
+      await page.goto(`/quirofano?vista=${vista}&fecha=${e.manana}`);
+      await expect(tablero(page)).toBeVisible();
+    };
+
+    const p = await abrir(1440, 900, "dark");
+    await ir(p, "semana");
+    await foto(p, "1-1440-oscuro-semana");
+    await botonCola(p).click();
+    await foto(p, "2-1440-oscuro-cajon-abierto");
+    await p.waitForTimeout(450);
+    // A medio camino: el cajón ya se quitó y el fantasma va en la mano.
+    const fila = cajon(p).locator("[data-fila-cola]").first();
+    const a = (await fila.boundingBox())!;
+    await p.mouse.move(a.x + a.width / 2, a.y + 24);
+    await p.mouse.down();
+    await p.mouse.move(a.x + a.width / 2 + 14, a.y + 30, { steps: 4 });
+    await p.mouse.move(a.x + a.width + 120, a.y + 60, { steps: 8 });
+    const t0 = (await tablero(p).boundingBox())!;
+    await p.mouse.move(t0.x + t0.width * 0.62, t0.y + t0.height * 0.45, { steps: 12 });
+    await expect(p.locator(".qx-copia")).toBeVisible();
+    await expect(cajon(p)).not.toHaveAttribute("data-abierto", "");
+    await guardarCaptura(p, `${RAIZ}/3-1440-oscuro-arrastre-a-medio-camino`, { completa: false });
+    await p.keyboard.press("Escape");
+    await p.mouse.move(5, 5);
+    await p.mouse.up();
+    await ir(p, "dia");
+    await foto(p, "4-1440-oscuro-dia-con-horas");
+    await p.context().close();
+
+    const c = await abrir(1280, 860, "light");
+    await ir(c, "semana");
+    await foto(c, "5-1280-claro-semana");
+    await c.context().close();
+
+    const t = await abrir(390, 844, "dark");
+    await ir(t, "dia");
+    await foto(t, "6-390-oscuro-telefono");
+    await t.context().close();
   });
 });
