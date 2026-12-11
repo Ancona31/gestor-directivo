@@ -113,3 +113,5 @@ Etiquetas: **[Ángel]** · **[Aceptada]** · **[Claude]** · **[Descartado]** ·
   estudio.»
 - [Claude] En los dos primeros casos, ligar la cirugía ya programada o cerrada en Quirófano al
   capturar el NSS, para no capturar dos veces.
+- [Ángel] (11-dic) «Está bien que en el caso 1 y 2 se pueda ligar la cirugía, si ya está programada,
+  para no capturar doble.»

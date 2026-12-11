@@ -105,6 +105,7 @@ La suspendida vuelve a la pestaña «Suspendidas» de la cola con su causa y lo 
   3. **Otra razón que no es cirugía** (impregnación antibiótica, toma de un estudio, etcétera).
 - En los casos 1 y 2, al capturar el NSS la app ofrece ligar la cirugía que ese paciente ya tiene
   programada (o cerrada) en Quirófano, para no capturar dos veces: en el 2 entra «Programado» con su
-  día, turno y hora; en el 1 entra como operado con los datos del cierre (por confirmar).
+  día, turno y hora; en el 1 entra como operado con los datos del cierre (confirmado por Ángel el
+  11-dic).
 - La pantalla de ingreso es de Piso: Quirófano entrega la función que busca y liga la cirugía; el
   cambio de la pantalla se encarga a la sesión de Piso.
