@@ -119,12 +119,14 @@ piso» (bienvenida y Mi acceso).
 2. El conteo es por persona y separado para equipos desconocidos: **los fallos de un extraño no
    bloquean el teléfono recordado del dueño** ni su huella.
 3. **Tope por hospital** de intentos fallidos desde equipos desconocidos, y límite a las búsquedas
-   de nombres y por IP (120 cada 10 min y 600 al día por IP; la búsqueda solo da nombre, grupo y
-   servicio o empresa). **Primero se frena al origen** (0825): 4 PIN equivocados desde una IP (IPv6:
-   su /64) contra una persona frenan esa IP para esa persona hasta que ella entre bien o cree otro
-   PIN; 30 equivocados de una IP en una hora o 100 en un día la detienen hasta la hora o el día
-   siguiente. Pausar a alguien exige dos orígenes, apagarle el PIN tres, y el tope del hospital siete.
-   La dirección del hospital es al azar (12 símbolos, ~59 bits; 0822).
+   de nombres (30 cada 10 min por IP y equipo; 600 cada 10 min y 3000 al día por IP, holgado para
+   un día de altas de todo el hospital detrás de una IP; la búsqueda solo da nombre, grupo y
+   servicio o empresa). **Frenos por origen** (0825): una IP (IPv6: su /64) queda «frenada» para una
+   persona con 4 PIN equivocados contra ella en 2 h, y para todos con 20 en 15 min (ventanas
+   deslizantes). Desde ahí el PIN **bueno siempre entra**; el equivocado cuenta hacia el apagado (10)
+   pero no pausa ni alimenta el tope del hospital. Un equipo que la persona ya usó no cuenta como
+   origen. «Quitar pausa» de la jefatura y un PIN nuevo limpian sus cuentas. La dirección del hospital
+   es al azar (12 símbolos, ~59 bits; 0822) y se cambia a lo más una vez al día.
 4. **Misma respuesta** y mismo tiempo si el nombre no existe, no tiene PIN o el PIN está mal.
 5. **Guardado:** el PIN y los códigos pasan por una clave secreta del servidor (pimienta) antes del
    hash; una copia de la base no basta para sacarlos. La clave vive solo en el servidor.
@@ -216,8 +218,10 @@ rojo**. Lista completa y en orden: `docs/operacion/primer-arranque.md`.
    comprueba con `/auth/v1/settings`, sin crear usuarios.
 3. **Límite de inicios anónimos por hora** (Supabase › Authentication › Rate Limits): la app los abre
    desde el servidor, así que Supabase los cuenta contra la IP de Vercel, como un tope de todo el
-   hospital. Recomendado 1000 por hora (local: 300 en `supabase/config.toml`). **No se puede comprobar
-   desde la app** (riesgo abierto, documentado).
+   hospital. Recomendado 1000 por hora (local: 300 en `supabase/config.toml`). No se puede leer desde
+   la app; cuando Supabase responde 429, la persona ve «Hay demasiadas entradas en este momento.
+   Espera un minuto e inténtalo de nuevo.», queda en la bitácora y Jefatura › Accesos lo muestra en
+   rojo con qué ajustar.
 4. **`pg_cron` con `app.mantener_accesos()` programada** (0083). Se comprueba (`app.salud_acceso()`,
    0826).
 5. **`TELEGRAM_GATEWAY_TOKEN`** (opcional): cuenta en Telegram Gateway a nombre del servicio, con saldo

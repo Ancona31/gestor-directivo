@@ -613,8 +613,13 @@ depende de un paso manual; lo que vive fuera se comprueba al desplegar.
   pimienta guardada no viene en la petición (sin contar nada). Las huellas de código llevan 2 bytes de
   versión (34/68). `privado.codigos_acceso.fallos` por código, sin reinicio; `codigo_persona:` dura 8
   días; tope diario de 30 por unidad que avisa. `privado.codigo_fallos` deja de usarse.
-- **0825** · `buscar_personas` sin grado ni guardia; frenos por origen en `entrar_con_pin` (4 por
-  persona, 30 por hora, 100 por día); la tarea diaria limpia lo caducado.
+- **0825** · `buscar_personas` sin grado ni guardia; frenos por origen en `entrar_con_pin` (ventanas
+  deslizantes: 4 por persona en 2 h, 20 por origen en 15 min; desde un origen frenado el PIN bueno
+  entra y el equivocado no pausa ni alimenta el tope; `comprobar_pin` recibe `p_origen_frenado`);
+  «Quitar pausa» limpia las cuentas por origen; la tarea diaria limpia lo caducado.
 - **0826** · `app.salud_acceso()` (service_role, agregado) y `app.salud_acceso_del_servicio()`
-  (jefatura). En la app: `privilegiado/salud-acceso.ts`, `/api/salud`, `scripts/humo.mjs` y el aviso rojo
-  de Jefatura › Accesos.
+  (jefatura; trae `limite_anonimos`) y `app.registrar_limite_anonimos` (429 de Supabase). En la app:
+  `privilegiado/salud-acceso.ts`, `/api/salud`, `scripts/humo.mjs` y el aviso rojo de Jefatura ›
+  Accesos.
+- **0827** · `app.primer_arranque` con la zona de fábrica y `app.recuperar_jefe` con la zona de la
+  unidad de su jefe, sin «limit 1».
