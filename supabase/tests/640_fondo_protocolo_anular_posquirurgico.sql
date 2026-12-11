@@ -245,6 +245,8 @@ begin
   -- Cada FALTA sola: no listo, con su clave.
   for c in select * from (values ('grave', 'grave'), ('vpa_no', 'vpa_no_apto'), ('vpa_na', 'falta_vpa'),
                                  ('act', 'actualizar_labs'),
+                                 -- 0960 (Ángel, 11 dic): la glucosa no operable ya no avisa: detiene.
+                                 ('glu', 'glucosa_alta'),
                                  ('piel', 'detencion')) x (n, clave) loop
     assert pg_temp.claves(pg_temp.k(c.n)) = array[c.clave], c.n || ': ' || pg_temp.claves(pg_temp.k(c.n))::text;
     select * into e from public.estancias where id = pg_temp.k(c.n);
@@ -253,7 +255,7 @@ begin
   -- Cada AVISO solo (Ángel, 6 dic: «solo aviso, de que tienen el protocolo completo pero con
   -- analíticas anormales»; «están alterados, no quiere decir que no existan»): listo, con su aviso.
   for c in select * from (values ('hb', 'hb_baja'), ('tp', 'tp_prolongado'), ('plt', 'plaquetas_bajas'),
-                                 ('glu', 'glucosa_alta'), ('tsh_c', 'tsh_critica'),
+                                 ('tsh_c', 'tsh_critica'),
                                  ('tsh_e', 'tsh_elevada'), ('tsh_b', 'tsh_baja')) x (n, clave) loop
     assert pg_temp.claves(pg_temp.k(c.n)) = '{}', c.n || ': ' || pg_temp.claves(pg_temp.k(c.n))::text;
     assert pg_temp.avisos(pg_temp.k(c.n)) = array[c.clave], c.n || ': ' || pg_temp.avisos(pg_temp.k(c.n))::text;
@@ -277,15 +279,16 @@ begin
   assert (select app.censo_fila(x) #> '{protocolo,avisos,0,clave}' = '"hb_baja"'
                  and (app.censo_fila(x) #>> '{protocolo,listo}')::boolean from public.estancias x
            where x.id = pg_temp.k('hb'));
-  -- La glucosa no operable avisa en rojo (su nivel), sin bloquear.
-  assert (select app.censo_fila(x) #> '{protocolo,avisos,0}' @> '{"clave": "glucosa_alta", "nivel": "rojo"}'
-                 and (app.censo_fila(x) #>> '{protocolo,listo}')::boolean
+  -- 0960 (Ángel, 11 dic): la glucosa no operable detiene, con su número, y ya no es aviso.
+  assert (select app.censo_fila(x) #> '{protocolo,motivos,0}' @> '{"clave": "glucosa_alta", "texto": "Glucosa 250 mg/dL, mayor de 190"}'
+                 and not (app.censo_fila(x) #>> '{protocolo,listo}')::boolean
+                 and app.censo_fila(x) #> '{protocolo,avisos}' = '[]'
             from public.estancias x where x.id = pg_temp.k('glu'));
   -- La lista de avisos es UNA (app.protocolo_es_aviso): solo las analíticas fuera de rango.
   assert (select array_agg(cl order by cl) from unnest(array['hb_baja', 'tp_prolongado', 'plaquetas_bajas',
             'glucosa_alta', 'tsh_elevada', 'tsh_baja', 'tsh_critica', 'grave', 'vpo_no_apto', 'vpa_no_apto',
             'falta_vpa', 'falta_hb', 'labs_vencidos', 'detencion']) cl where app.protocolo_es_aviso(cl))
-         = '{glucosa_alta,hb_baja,plaquetas_bajas,tp_prolongado,tsh_baja,tsh_critica,tsh_elevada}';
+         = '{hb_baja,plaquetas_bajas,tp_prolongado,tsh_baja,tsh_critica,tsh_elevada}';
   assert (select not (app.censo_fila(x) ->> 'operado')::boolean from public.estancias x where x.id = pg_temp.k('hb'));
 end $$;
 

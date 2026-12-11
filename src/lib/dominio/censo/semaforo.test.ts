@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG_CENSO_FABRICA, normalizarConfig } from "./config";
-import { semaforoPrequirurgico, type EntradaSemaforo } from "./semaforo";
+import { labsGraves, semaforoPrequirurgico, type EntradaSemaforo } from "./semaforo";
 
 const completo: EntradaSemaforo = {
   grave: false,
@@ -152,8 +152,44 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
     expect(s.motivos[0]).toEqual({
       clave: "glucosa_alta",
       nivel: "rojo",
-      texto: "Glucosa mayor de 180 mg/dL",
+      texto: "Glucosa 190 mg/dL, mayor de 180",
     });
+  });
+});
+
+describe("valores graves (0960; Ángel, 11 dic): bordes", () => {
+  const conHb = (valor: number) => ({ ...completo, labs: { ...completo.labs, hb: { valor } } });
+  const conGlucosa = (valor: number) => ({
+    ...completo,
+    labs: { ...completo.labs, glucosa: { valor } },
+  });
+  const claves = (s: { motivos: { clave: string }[] }) => s.motivos.map((m) => m.clave);
+  it("Hb 7.9 / 8 / 9.9 / 10", () => {
+    const s79 = semaforoPrequirurgico(conHb(7.9));
+    expect(s79.color).toBe("rojo");
+    expect(s79.motivos).toEqual([
+      { clave: "hb_transfusion", nivel: "rojo", texto: "Corregir Hb 7.9, menor de 8" },
+    ]);
+    expect(claves(semaforoPrequirurgico(conHb(8)))).toEqual(["hb_baja"]);
+    expect(claves(semaforoPrequirurgico(conHb(9.9)))).toEqual(["hb_baja"]);
+    expect(claves(semaforoPrequirurgico(conHb(10)))).toEqual([]);
+  });
+  it("glucosa 59 / 60 / 190 / 191 (la hipoglucemia no toca el semáforo)", () => {
+    expect(claves(semaforoPrequirurgico(conGlucosa(59)))).toEqual([]);
+    expect(claves(semaforoPrequirurgico(conGlucosa(60)))).toEqual([]);
+    expect(claves(semaforoPrequirurgico(conGlucosa(190)))).toEqual([]);
+    expect(semaforoPrequirurgico(conGlucosa(191)).motivos).toEqual([
+      { clave: "glucosa_alta", nivel: "rojo", texto: "Glucosa 191 mg/dL, mayor de 190" },
+    ]);
+  });
+  it("los cortes son los del servicio", () => {
+    const cfg = normalizarConfig({ hb_transfusion: 7, glucosa_no_operable: 250 });
+    expect(labsGraves({ hb: { valor: 7.5 }, glucosa: { valor: 210 } }, cfg)).toEqual([]);
+    expect(labsGraves({ hb: { valor: 7.5 }, glucosa: { valor: 210 } })).toEqual([
+      { clave: "hb_transfusion", texto: "Corregir Hb 7.5, menor de 8", valor: 7.5 },
+      { clave: "glucosa_alta", texto: "Glucosa 210 mg/dL, mayor de 190", valor: 210 },
+    ]);
+    expect(labsGraves({ hb: { valor: 6.9 } }, cfg)[0].texto).toBe("Corregir Hb 6.9, menor de 7");
   });
 });
 

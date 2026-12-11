@@ -268,7 +268,8 @@ begin
   -- Glucosa > 200: no operable
   perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_glucosa => 201);
   assert pg_temp.semaforo('joven') ->> 'color' = 'rojo' and pg_temp.claves('joven') = array['glucosa_alta'];
-  assert (pg_temp.est('joven')).estado = 'listo_para_programar', 'glucosa no operable: avisa (0640)';
+  -- 0960 (Ángel, 11 dic): la glucosa no operable saca del «listo»; la corregida lo regresa solo.
+  assert (pg_temp.est('joven')).estado = 'recien_ingresado', 'glucosa no operable: detiene (0960)';
   perform app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_glucosa => 110);
   assert (pg_temp.est('joven')).estado = 'listo_para_programar';
   -- Sin valores, fecha futura
@@ -453,9 +454,15 @@ do $$
 begin
   assert (select count(*) from public.notificaciones where tipo = 'hb_posquirurgica_baja' and servicio_id = '00000000-0000-0000-0000-0000000000b1') = 1;
   assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion' and severidad = 'urgente'
-            and servicio_id = '00000000-0000-0000-0000-0000000000b1') = 2;
+            and servicio_id = '00000000-0000-0000-0000-0000000000b1') = 4;
+  -- 0961 (Ángel, 11 dic): «Valorar transfusión» al tratante y al jefe (destinatario nulo), uno por laboratorio.
+  assert (select count(*) filter (where destinatario_id = (pg_temp.est('tiroides')).medico_tratante_id) = 2
+                 and count(*) filter (where destinatario_id is null) = 2
+            from public.notificaciones
+           where tipo = 'valorar_transfusion' and servicio_id = '00000000-0000-0000-0000-0000000000b1'),
+    'al médico tratante y al jefe';
   assert (select bool_and(destinatario_id = (pg_temp.est('tiroides')).medico_tratante_id) from public.notificaciones
-           where servicio_id = '00000000-0000-0000-0000-0000000000b1'),
+           where servicio_id = '00000000-0000-0000-0000-0000000000b1' and tipo <> 'valorar_transfusion'),
     'al médico tratante';
   assert (select count(*) from public.salidas_operado where estancia_id = pg_temp.k('tiroides')) = 3;
 end $$;
@@ -652,7 +659,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
 begin
   assert (select count(*) from public.pendientes) > 0 and (select count(*) from public.salidas_operado) = 3;
-  assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion') = 2, 'el jefe ve los avisos';
+  assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion') = 4, 'el jefe ve los avisos';
   assert (app.fn_crear_pendiente(pg_temp.k('joven'), 'curacion')).creado_por = '00000000-0000-0000-0000-0000000000c1',
     'el jefe captura a su nombre';
 end $$;

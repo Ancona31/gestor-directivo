@@ -15,6 +15,7 @@ import {
   leyendaAvisos,
   motivosDelProtocolo,
   motivosFueraDelEmbudo,
+  accionSinProtocolo,
   ofrecerSinProtocolo,
   protocoloCompleto,
   type ResultadoValoracion,
@@ -203,7 +204,7 @@ async function Contenido({
             data-programar-sin-protocolo=""
             className="self-center px-3 py-2.5 text-subencabezado font-semibold text-acento"
           >
-            Programar sin protocolo…
+            {accionSinProtocolo(f.protocolo)}…
           </Link>
         ) : null}
       </div>

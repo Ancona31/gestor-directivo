@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   AVISOS_DEL_PROTOCOLO,
+  GRAVES_DEL_PROTOCOLO,
+  esGraveDelProtocolo,
   accesoMotivoProtocolo,
   avisosDelProtocolo,
   esAvisoDelProtocolo,
@@ -88,9 +90,9 @@ describe("un solo juez del protocolo (0640)", () => {
   });
 
   it("falta y aviso: una sola lista, espejo de app.protocolo_es_aviso", () => {
-    // Las analíticas fuera de rango avisan (Ángel, 6 dic); «grave» y «no apto» detienen.
+    // Las analíticas fuera de rango avisan (Ángel, 6 dic); «grave» y «no apto» detienen. La
+    // glucosa no operable y la Hb para transfundir detienen desde el 11 dic (0960).
     expect([...AVISOS_DEL_PROTOCOLO].sort()).toEqual([
-      "glucosa_alta",
       "hb_baja",
       "plaquetas_bajas",
       "tp_prolongado",
@@ -109,8 +111,13 @@ describe("un solo juez del protocolo (0640)", () => {
       "actualizar_labs",
       "detencion",
       "estado",
+      "glucosa_alta",
+      "hb_transfusion",
     ])
       expect(esAvisoDelProtocolo(c)).toBe(false);
+    // Los graves: espejo de app.protocolo_es_grave.
+    expect([...GRAVES_DEL_PROTOCOLO].sort()).toEqual(["glucosa_alta", "hb_transfusion"]);
+    expect(esGraveDelProtocolo("hb_baja")).toBe(false);
   });
 
   it("los avisos con su número, su umbral y su acceso; la leyenda", () => {
