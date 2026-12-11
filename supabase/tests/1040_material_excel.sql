@@ -443,8 +443,11 @@ begin
   select * into r from app.carga_excel_material((select id from public.importaciones_contrato where contrato_id = c));
   assert r.claves = 8 and r.grupos = 3 and r.fuera = 3 and r.discrepancias = 8 and r.estado = 'aplicada'
      and r.quien = 'Jefa Ortopedia A' and r.empresa_id = emp, r::text;
-  assert r.sistemas = jsonb_build_array(jsonb_build_object('id', s, 'nombre', 'Diáfisis de radio de prueba',
-                                                           'origen', 'propio', 'sin_contrato', 1)), r.sistemas::text;
+  -- Solo los propios: con Supabase real (sin superusuario) el servicio nace con los sugeridos de
+  -- fábrica, que también salen aquí; la prueba mira el sistema que ella creó.
+  assert (select jsonb_agg(x) from jsonb_array_elements(r.sistemas) x where x ->> 'origen' = 'propio')
+       = jsonb_build_array(jsonb_build_object('id', s, 'nombre', 'Diáfisis de radio de prueba',
+                                              'origen', 'propio', 'sin_contrato', 1)), r.sistemas::text;
   -- Las cargas de la empresa con sus discrepancias resueltas.
   select * into r from app.cargas_excel_material(emp);
   assert r.contrato_id = c and jsonb_array_length(r.decisiones) = 8 and r.quien = 'Jefa Ortopedia A', r::text;
