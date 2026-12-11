@@ -248,6 +248,16 @@ export function Accesos({
                   {TEXTO_FALTA[f]}
                 </li>
               ))}
+              {/* El plazo de los enlaces no se pausa en silencio: si ya corre y la clave falta, se
+                  dice que la fecha sigue y que hoy nadie puede crear su PIN. */}
+              {resumen.enlacesHasta &&
+              resumen.conEnlace > 0 &&
+              faltasDelAcceso.some((f) => f.startsWith("pimienta_")) ? (
+                <li data-falta="plazo_corre">
+                  Los enlaces anteriores se apagan el {fechaCorta(resumen.enlacesHasta, anio)} y hoy
+                  nadie puede crear su PIN.
+                </li>
+              ) : null}
             </ul>
           </Aviso>
         ) : null}
@@ -836,7 +846,7 @@ function textoDelPlazo(
 ): string | null {
   if (!resumen.enlacesHasta) {
     return resumen.conEnlace > 0
-      ? "Los enlaces anteriores siguen sirviendo. Se apagarán 30 días después de que alguien entre con su código o su PIN."
+      ? "Los enlaces anteriores siguen activos hasta que alguien entre con su PIN nuevo; desde entonces sirven 30 días más."
       : null;
   }
   const fecha = fechaCorta(resumen.enlacesHasta, anio);

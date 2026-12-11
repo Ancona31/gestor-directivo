@@ -144,11 +144,12 @@ begin
                             where unidad_id = pg_temp.u('000a2') and revocado_en is null), pg_temp.u('000c8'), pg_temp.hx(pg_temp.u('000c8'), '135792') || ':202',
                           sha256('equipo-diana'), 'x', '203.0.113.11');
   assert r.resultado = 'configuracion', r::text;
-  -- El código vivo de Carla (sin versión, de antes) sigue sirviendo; empieza con 0 fallos.
-  assert (select fallos from privado.codigos_acceso where personal_id = pg_temp.u('000c3')) = 0;
+  -- El código vivo de Carla (sin versión, de antes) se anula con motivo propio: la jefatura manda
+  -- otro (ya con versión). Si lo escribe, «vencido» (no cuenta como fallo).
+  assert (select anulado_motivo from privado.codigos_acceso where personal_id = pg_temp.u('000c3')) = 'clave';
   r := app.revisar_codigo(a, pg_temp.u('000c3'), hmac('codigo:4829', 'pimienta-staging', 'sha256'),
                           sha256('equipo-carla'));
-  assert r.resultado = 'ok', r::text;
+  assert r.resultado = 'vencido', r::text;
   -- La cuenta de hoy de «nadie» (0817) sigue contando (ya no se borra cada día).
   r := app.revisar_codigo(a, pg_temp.u('00099'), hmac('codigo:0000', 'pimienta-staging', 'sha256'),
                           sha256('equipo-nadie'));
