@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { MAXIMO_PERSONAS } from "@/lib/acceso/accesos-jefatura";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
+import { fechaHoraCorta } from "@/lib/dominio/tablero";
 
 /**
  * Lecturas que Jefatura › Accesos pide al tocar: la vista previa de «Agregar personas»
@@ -145,7 +146,13 @@ export async function cambiarDireccionHospital(): Promise<
       error:
         error?.code === "42501"
           ? "Solo el jefe titular cambia la dirección."
-          : "No se pudo cambiar la dirección. Vuelve a intentarlo.",
+          : error?.code === "55000"
+            ? `La dirección ya se cambió en las últimas 24 horas. Se puede cambiar otra vez${
+                error.hint && !Number.isNaN(Date.parse(error.hint))
+                  ? ` desde el ${fechaHoraCorta(error.hint)}`
+                  : " mañana"
+              }.`
+            : "No se pudo cambiar la dirección. Vuelve a intentarlo.",
     };
   refresh();
   return { ok: true, codigo: data };
