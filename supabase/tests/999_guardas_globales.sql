@@ -120,6 +120,7 @@ begin
   insert into exentas_auditoria values
     ('configuracion_historial', 'ya es el historial inmutable de la configuración'),
     ('cat_diagnosticos', 'catálogo global CIE-10; solo cambia por migración'),
+    ('cat_cie9', 'catálogo global CIE-9 de procedimientos; solo cambia por migración'),
     ('mensajes_salientes', 'outbox técnico que mueve el worker; su contenido es reservado'),
     ('telegram_entrantes', 'ya es un registro de solo inserción de lo que llega al bot'),
     ('estancia_estados', 'historial que escribe solo el disparador desde estancias; la auditoría de estancias ya registra cada cambio de estado con su autoría'),
@@ -236,6 +237,8 @@ begin
     ('app.lecturas_del_servicio(timestamptz, timestamptz, integer)', '{authenticated}'),
     ('app.buscar_diagnosticos(text, integer)', '{authenticated}'),
     ('app.buscar_procedimientos(uuid, text, integer)', '{authenticated}'),
+    ('app.normalizar_cie9(text)', '{authenticated,service_role}'),
+    ('app.buscar_cie9(text, integer)', '{authenticated}'),
     ('app.dias_estancia_esperados(uuid, text)', '{authenticated}'),
     ('app.meta_tiempo_para(uuid, text)', '{authenticated}'),
     ('app.dias_estancia(public.estancias)', '{authenticated}'),
@@ -1279,6 +1282,7 @@ insert into exentas_pertenencia values
   ('unidades', '{}', 'raíz: la unidad es ella misma; su política compara su id con app.unidad_id()'),
   ('servicios', '{unidad_id}', 'raíz del servicio: su servicio_id sería su propio id; lleva unidad_id obligatorio'),
   ('cat_diagnosticos', '{}', 'catálogo CIE-10 global, sin datos de pacientes; solo cambia por migración'),
+  ('cat_cie9', '{}', 'catálogo CIE-9 global, sin datos de pacientes; solo cambia por migración'),
   ('telegram_entrantes', '{}', 'bitácora de lo que llega al bot: un chat desconocido no tiene servicio (null = nadie lo ve)');
 
 create function pg_temp.guarda_pertenencia() returns text language sql stable as $$
@@ -1337,7 +1341,8 @@ insert into unicos_exentos values
   -- Unicidad global por diseño.
   ('archivos_bucket_ruta_key', 'ruta única en el bucket compartido; la arma la base y empieza con el servicio'),
   ('unidades_clues_key', 'CLUES: clave nacional del establecimiento, única por definición'),
-  ('cat_diagnosticos_pkey', 'catálogo global CIE-10: la clave es el código');
+  ('cat_diagnosticos_pkey', 'catálogo global CIE-10: la clave es el código'),
+  ('cat_cie9_pkey', 'catálogo global CIE-9: la clave es el código');
 
 create function pg_temp.guarda_unicos() returns text language sql stable as $$
   select string_agg(format('%s.%s', c.relname, x.relname), ', ' order by c.relname, x.relname)
@@ -1393,6 +1398,7 @@ create temp table politicas_exentas (tabla text, politica text, motivo text not 
                                      primary key (tabla, politica)) on commit drop;
 insert into politicas_exentas values
   ('cat_diagnosticos', 'diagnosticos_leer', 'catálogo CIE-10 común, sin datos de pacientes, solo lectura'),
+  ('cat_cie9', 'cie9_leer', 'catálogo CIE-9 común, sin datos de pacientes, solo lectura'),
   ('sesiones_dispositivo', 'sesiones_leer_propia', 'compara con el id de la propia sesión (app.sesion()), que ya es de un servicio');
 
 -- Funciones envolventes admitidas en lugar de app.servicio_id()/app.unidad_id(). Hoy ninguna

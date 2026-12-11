@@ -175,6 +175,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.guardia_rotaciones', 'conservar', 'rotaciones de guardia'),
   ('public.guardia_asignaciones', 'conservar', 'asignaciones de guardia'),
   ('public.cat_diagnosticos', 'conservar', 'catálogo CIE-10'),
+  ('public.cat_cie9', 'conservar', 'catálogo CIE-9 de procedimientos'),
   ('public.cat_procedimientos', 'conservar', 'catálogo de procedimientos'),
   ('public.cat_servicios_interconsulta', 'conservar', 'catálogo de interconsultas'),
   ('public.estancia_esperada', 'conservar', 'días esperados por diagnóstico (catálogo)'),
