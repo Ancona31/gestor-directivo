@@ -153,6 +153,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.impresos_quirofano', 'vaciar', 'hojas del día y quirúrgicas impresas: pacientes (Quirófano, 0930)'),
   ('public.cirugia_suspensiones', 'vaciar', 'cirugías suspendidas o canceladas con su causa (Quirófano, 0940)'),
   ('public.cirugia_material_usado', 'vaciar', 'material que se usó en cada cirugía cerrada (Quirófano, 0940)'),
+  ('public.cirugia_urgencias', 'vaciar', 'cirugías de urgencia: registro de la petición y su guardia (Quirófano, 0950)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),
   ('public.acuses_entrega', 'vaciar', 'acuses de entrega'),

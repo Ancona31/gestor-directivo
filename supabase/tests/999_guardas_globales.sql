@@ -1281,7 +1281,27 @@ begin
     ('app.fn_suspender(uuid, text, text, text, text, text, uuid)', '{authenticated}'),
     ('app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)', '{authenticated}'),
     ('app.cola_suspendidas()', '{authenticated}'),
-    ('app.sin_cierre_registrado()', '{authenticated}');
+    ('app.sin_cierre_registrado()', '{authenticated}'),
+    -- 0950–0951 · Quirófano, urgencias y paso de la consulta externa al censo (Q3C): internas sin
+    -- grant; lo de la sesión, authenticated.
+    ('app.guardia_de_la_unidad(uuid, timestamptz)', '{}'),
+    ('app.inicio_guardia_unidad(uuid, date)', '{}'),
+    ('app.guardia_en_llano(date)', '{}'),
+    ('app.motivo_urgencia_en_llano(text, text)', '{}'),
+    ('app.cirugia_urgencia_fija()', '{}'),  -- disparador
+    ('app.urgencia_solicitante(uuid)', '{}'),
+    ('app.urgencia_exigir_servicio()', '{}'),
+    ('app.urgencia_json(public.cirugia_urgencias)', '{}'),
+    ('app.token_cierre_nuevo(uuid, uuid, uuid)', '{}'),
+    ('app.fn_solicitar_urgencia(jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.urgencia_formulario()', '{authenticated}'),
+    ('app.urgencias_de_la_guardia()', '{authenticated}'),
+    ('app.fn_paquete_urgencia(uuid)', '{authenticated}'),
+    ('app.cirugia_ligable_json(public.cirugias)', '{}'),
+    ('app.cirugia_es_ligable(public.cirugias)', '{}'),
+    ('app.cirugia_ligada_a_estancia()', '{}'),  -- disparador
+    ('app.cirugias_ligables(text, text)', '{authenticated}'),
+    ('app.fn_ligar_cirugia(uuid, uuid, integer)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

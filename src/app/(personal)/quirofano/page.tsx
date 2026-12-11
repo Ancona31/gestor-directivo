@@ -14,10 +14,15 @@ import { leerColaPiso, leerTableroServicio } from "@/lib/datos/quirofano/program
 import { leerPublicaciones } from "@/lib/datos/quirofano/publicacion";
 import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
 import { leerColaSuspendidas, leerSinCierre } from "@/lib/datos/quirofano/cierre";
+import {
+  leerUrgenciasDeLaGuardia,
+  type UrgenciasDeLaGuardia as DatosUrgencias,
+} from "@/lib/datos/quirofano/urgencias";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { TableroConectado } from "./TableroConectado";
 import { SinCierre } from "./cierre/_cierre/SinCierre";
+import { UrgenciasDeLaGuardia } from "./_urgencias/UrgenciasDeLaGuardia";
 
 export const metadata: Metadata = { title: "Quirófano" };
 
@@ -73,7 +78,9 @@ async function Contenido({
     p_hasta: "2000-01-01",
   });
   const hoy = (hoyBd as { hoy?: string } | null)?.hoy ?? null;
-  if (!hoy) return <SinQuirofano quien={quien} />;
+  // Las urgencias no dependen de las salas: se ven aunque el quirófano aún no esté listo.
+  const urgencias = await leerUrgenciasDeLaGuardia(cliente).catch(() => null);
+  if (!hoy) return <SinQuirofano quien={quien} urgencias={urgencias} />;
   const centro = fechaPedida ?? sumarDias(hoy, 1);
   const desde = [lunesDe(centro), inicioDeMes(centro)].sort()[0];
   const hasta = sumarDias(desde, RANGO_DIAS);
@@ -93,7 +100,8 @@ async function Contenido({
       // «Sin cierre registrado» (Q3B): la lista es del jefe y su suplente.
       quien.esJefe ? leerSinCierre(cliente).catch(() => []) : Promise.resolve([]),
     ]);
-  if (!tablero || !tablero.servicio_hospital) return <SinQuirofano quien={quien} />;
+  if (!tablero || !tablero.servicio_hospital)
+    return <SinQuirofano quien={quien} urgencias={urgencias} />;
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{ yo: null }}>
       <Pantalla
@@ -102,6 +110,7 @@ async function Contenido({
         ancho="amplio"
         acciones={<AccionesExterna quien={quien} />}
       >
+        <Urgencias datos={urgencias} />
         <SinCierre lista={sinCierre} zona={tablero.zona} />
         <TableroConectado
           tablero={tablero}
@@ -157,7 +166,20 @@ function AccionesExterna({ quien }: { quien: Quien }) {
   );
 }
 
-function SinQuirofano({ quien }: { quien: Quien }) {
+/** «Urgencias de la guardia» (Q3C): la entrada a «Solicitar urgencia» y la lista de la guardia. */
+function Urgencias({ datos }: { datos: DatosUrgencias | null }) {
+  if (!datos) return null;
+  return (
+    <UrgenciasDeLaGuardia
+      zona={datos.zona}
+      guardiaTexto={datos.guardiaTexto}
+      urgencias={datos.urgencias}
+      sinCerrar={datos.sinCerrar}
+    />
+  );
+}
+
+function SinQuirofano({ quien, urgencias }: { quien: Quien; urgencias: DatosUrgencias | null }) {
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien}>
       <Pantalla
@@ -165,6 +187,7 @@ function SinQuirofano({ quien }: { quien: Quien }) {
         subtitulo="Quirófano"
         acciones={<AccionesExterna quien={quien} />}
       >
+        <Urgencias datos={urgencias} />
         <EstadoVacio
           icono="bisturi"
           titulo="Todavía no hay cirugías que mostrar"
