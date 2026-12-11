@@ -24,8 +24,11 @@ import {
 } from "@/lib/material/contratos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../_componentes/useCambios";
+import type { CargaExcel } from "@/lib/material/cotejo";
 import { anotarExtension, anularExtension, guardarContrato, guardarEmpresa } from "./acciones";
+import { DiscrepanciasResueltas, discrepanciasDe } from "./DiscrepanciasResueltas";
 import { Apartado, BotonIcono, FormContrato, Grupo } from "./piezas";
+import type { ContratoParaExcel } from "./SubirExcel";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -61,6 +64,7 @@ export function FichaDeEmpresa({
   alAbrirGrupo,
   alAgregarContrato,
   alAgregarGrupos,
+  alSubirExcel,
 }: {
   ficha: FichaEmpresa;
   resumen: FilaEmpresa | null;
@@ -70,6 +74,7 @@ export function FichaDeEmpresa({
   alAbrirGrupo: (id: string) => void;
   alAgregarContrato: () => void;
   alAgregarGrupos: (c: ContratoParaGrupos) => void;
+  alSubirExcel: (c: ContratoParaExcel) => void;
 }) {
   const { guardar, ocupado, avisos } = useCambios();
   const [datos, setDatos] = useState<DatosProveedor>(() => datosDe(ficha));
@@ -149,8 +154,12 @@ export function FichaDeEmpresa({
               empresaId={ficha.id}
               abiertoDeInicio={c.estado !== "proximo" || i === 0}
               hoy={hoy}
+              cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
               alCambiar={alCambiar}
               alAbrirGrupo={alAbrirGrupo}
+              alSubirExcel={() =>
+                alSubirExcel({ id: c.id, version: c.version, numero: c.numero, anio: c.anio })
+              }
               alAgregarGrupos={() =>
                 alAgregarGrupos({
                   id: c.id,
@@ -175,8 +184,12 @@ export function FichaDeEmpresa({
                 empresaId={ficha.id}
                 abiertoDeInicio={vivos.length === 0 && c === anteriores[0]}
                 hoy={hoy}
+                cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
                 alCambiar={alCambiar}
                 alAbrirGrupo={alAbrirGrupo}
+                alSubirExcel={() =>
+                  alSubirExcel({ id: c.id, version: c.version, numero: c.numero, anio: c.anio })
+                }
                 alAgregarGrupos={() =>
                   alAgregarGrupos({
                     id: c.id,
@@ -280,20 +293,26 @@ function TarjetaContrato({
   empresaId,
   abiertoDeInicio,
   hoy,
+  cargas,
   alCambiar,
   alAbrirGrupo,
   alAgregarGrupos,
+  alSubirExcel,
 }: {
   c: ContratoDeEmpresa;
   empresaId: string;
   abiertoDeInicio: boolean;
   hoy: string;
+  cargas: CargaExcel[];
   alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
   alAbrirGrupo: (id: string) => void;
   alAgregarGrupos: () => void;
+  alSubirExcel: () => void;
 }) {
   const id = useId();
   const [abierto, setAbierto] = useState(abiertoDeInicio);
+  const [verDiscrepancias, setVerDiscrepancias] = useState(false);
+  const resueltas = discrepanciasDe(cargas);
   const [editando, setEditando] = useState(false);
   const [extension, setExtension] = useState(false);
   const [quitar, setQuitar] = useState<ExtensionContrato | null>(null);
@@ -470,27 +489,56 @@ function TarjetaContrato({
           </ul>
         )}
         <div className="grid grid-cols-1 gap-2 border-t border-separador p-3 sm:grid-cols-2">
-          <span title="Llega en la siguiente etapa: por ahora, a mano">
-            <Boton
-              variante="tintado"
-              icono="subir"
-              ancho="completo"
-              disabled
-              aria-describedby={`${id}-excel`}
-            >
-              Subir su Excel
-            </Boton>
-            <span id={`${id}-excel`} className="sr-only">
-              Próximamente
-            </span>
-          </span>
+          <Boton
+            variante="tintado"
+            icono="subir"
+            ancho="completo"
+            onClick={alSubirExcel}
+            title="La app lee grupos, claves y precios, y los compara con el catálogo nacional"
+          >
+            Subir su Excel
+          </Boton>
           <Boton variante="gris" icono="mas" ancho="completo" onClick={alAgregarGrupos}>
             Agregar grupos a mano
           </Boton>
         </div>
+        {cargas.length ? (
+          <button
+            type="button"
+            onClick={() => setVerDiscrepancias(true)}
+            className="flex min-h-[3.25rem] w-full items-center gap-2 border-t border-separador py-2 pr-3 pl-4 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
+          >
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-subencabezado font-semibold text-texto">
+                Discrepancias resueltas: {resueltas}
+              </span>
+              <span className="text-pie text-texto-secundario">
+                Registro de respaldo: qué se decidió, quién y cuándo
+              </span>
+            </span>
+            <Icono
+              nombre="chevron-derecha"
+              tamano={15}
+              grosor={2.6}
+              className="shrink-0 text-texto-cuaternario"
+            />
+          </button>
+        ) : null}
         {avisos ? <div className="px-3 pb-3">{avisos}</div> : null}
       </div>
 
+      <DiscrepanciasResueltas
+        abierto={verDiscrepancias}
+        numero={c.numero}
+        anio={c.anio}
+        cargas={cargas}
+        empresaId={empresaId}
+        alCerrar={() => setVerDiscrepancias(false)}
+        alCambiar={(f, m) => {
+          setVerDiscrepancias(false);
+          alCambiar(f, m);
+        }}
+      />
       <EditarContrato
         abierto={editando}
         c={c}

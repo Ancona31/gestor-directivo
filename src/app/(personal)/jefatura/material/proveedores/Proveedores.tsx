@@ -17,6 +17,7 @@ import { leerFichaEmpresa } from "./acciones";
 import { AltaContrato, type ModoAlta } from "./AltaContrato";
 import { FichaDeEmpresa } from "./FichaEmpresa";
 import { GrupoDelContrato } from "./GrupoDelContrato";
+import { SubirExcel, type ContratoParaExcel } from "./SubirExcel";
 
 type Vista =
   | { tipo: "nada" }
@@ -33,6 +34,11 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
   const escritorio = useEsEscritorio();
   const [vista, setVista] = useState<Vista>({ tipo: "nada" });
   const [alta, setAlta] = useState<ModoAlta | null>(null);
+  const [subir, setSubir] = useState<{
+    contrato: ContratoParaExcel;
+    empresaId: string;
+    empresa: string;
+  } | null>(null);
   const [fichas, setFichas] = useState<Record<string, FichaEmpresa>>({});
   const [errorFicha, setErrorFicha] = useState<Record<string, string>>({});
   const [hecho, setHecho] = useState<string | null>(null);
@@ -76,6 +82,29 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
     if (mensaje) setHecho(mensaje);
   };
 
+  if (subir)
+    return (
+      <Pantalla titulo="Subir su Excel" ancho="amplio">
+        <SubirExcel
+          contrato={subir.contrato}
+          empresaId={subir.empresaId}
+          empresa={subir.empresa}
+          alSalir={(cambio, mensaje) => {
+            const e = subir.empresaId;
+            // Lo aplicado o deshecho cambia la ficha: se vuelve a leer.
+            if (cambio)
+              setFichas((x) => {
+                const resto = { ...x };
+                delete resto[e];
+                return resto;
+              });
+            setSubir(null);
+            irA({ tipo: "ficha", id: e }, mensaje ?? null);
+          }}
+        />
+      </Pantalla>
+    );
+
   if (alta)
     return (
       <Pantalla
@@ -96,6 +125,13 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
             fichaLista(f);
             setAlta(null);
             irA({ tipo: "ficha", id: f.id }, mensaje);
+          }}
+          alSubirExcel={(f, c) => {
+            fichaLista(f);
+            setAlta(null);
+            setVista({ tipo: "ficha", id: f.id });
+            setSubir({ contrato: c, empresaId: f.id, empresa: f.nombre });
+            window.scrollTo({ top: 0 });
           }}
         />
       </Pantalla>
@@ -184,6 +220,10 @@ export function Proveedores({ empresas, hoy }: { empresas: FilaEmpresa[]; hoy: s
         alAgregarGrupos={(c) =>
           setAlta({ tipo: "grupos", empresaId: f.id, empresa: f.nombre, contrato: c })
         }
+        alSubirExcel={(c) => {
+          setSubir({ contrato: c, empresaId: f.id, empresa: f.nombre });
+          window.scrollTo({ top: 0 });
+        }}
       />
     ) : (
       <Cargando error={errorFicha[efectiva.id]} />

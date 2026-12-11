@@ -23,6 +23,7 @@ import {
   type GrupoContrato,
   type GrupoDisponible,
 } from "@/lib/material/contratos";
+import { cargaDe } from "@/lib/material/cotejo";
 import type { Resultado } from "../../acciones";
 
 /**
@@ -55,11 +56,19 @@ function error42501(e: { code?: string }) {
 }
 
 async function ficha(cliente: Cliente, id: string): Promise<Resultado<FichaEmpresa>> {
-  const { data, error } = await cliente.schema("app").rpc("empresa_proveedora", { p_id: id });
+  const app = cliente.schema("app");
+  const [empresa, cargas] = await Promise.all([
+    app.rpc("empresa_proveedora", { p_id: id }),
+    app.rpc("cargas_excel_material", { p_empresa: id }),
+  ]);
+  const error = empresa.error ?? cargas.error;
   if (error) return { ok: false, error: error42501(error) };
-  const fila = data?.[0];
+  const fila = empresa.data?.[0];
   if (!fila) return { ok: false, error: "Ese proveedor no existe en tu servicio." };
-  return { ok: true, valor: fichaEmpresaDe(fila) };
+  return {
+    ok: true,
+    valor: { ...fichaEmpresaDe(fila), cargas: (cargas.data ?? []).map((c) => cargaDe(c)) },
+  };
 }
 
 async function grupo(cliente: Cliente, id: string): Promise<Resultado<GrupoContrato | null>> {

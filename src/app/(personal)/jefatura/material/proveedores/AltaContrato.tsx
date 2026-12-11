@@ -36,6 +36,7 @@ import {
 } from "./acciones";
 import type { ContratoParaGrupos } from "./FichaEmpresa";
 import { FormContrato, FormProveedor, Grupo } from "./piezas";
+import type { ContratoParaExcel } from "./SubirExcel";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -73,20 +74,24 @@ function contratoPropuesto(modo: ModoAlta, hoy: string): DatosContrato {
 /**
  * El embudo del alta (maqueta material-configuracion.html): Agregar proveedor (¿Quién es?) →
  * el contrato (número, año, partida opcional, vigencia) → ¿Qué trae este contrato? («Subir su
- * Excel» llega en la siguiente etapa; «Agregar grupos a mano»: salen primero los grupos sin
- * proveedor y los que ya trae otro, plegados; si se toca uno de esos, la app pregunta «Pasarlo a
- * este proveedor» o «Dejarlo donde está»). Todo se guarda junto al final, todo o nada.
+ * Excel»: se guardan proveedor y contrato y sigue la carga del Excel; «Agregar grupos a mano»:
+ * salen primero los grupos sin proveedor y los que ya trae otro, plegados; si se toca uno de
+ * esos, la app pregunta «Pasarlo a este proveedor» o «Dejarlo donde está»). A mano, todo se
+ * guarda junto al final, todo o nada.
  */
 export function AltaContrato({
   modo,
   hoy,
   alSalir,
   alGuardado,
+  alSubirExcel,
 }: {
   modo: ModoAlta;
   hoy: string;
   alSalir: () => void;
   alGuardado: (f: FichaEmpresa, mensaje: string) => void;
+  /** «Subir su Excel»: proveedor y contrato ya guardados (sin grupos); sigue la carga. */
+  alSubirExcel: (f: FichaEmpresa, c: ContratoParaExcel) => void;
 }) {
   const pasos: Paso[] =
     modo.tipo === "nuevo"
@@ -140,6 +145,26 @@ export function AltaContrato({
     const i = pasos.indexOf(paso);
     if (i === 0) alSalir();
     else setPaso(pasos[i - 1]);
+  }
+
+  function subirExcel() {
+    if (modo.tipo === "grupos") return;
+    const numero = contrato.numero.replace(/\s+/g, " ").trim();
+    guardar(
+      () =>
+        agregarContrato(
+          modo.tipo === "contrato" ? modo.empresaId : null,
+          modo.tipo === "nuevo" ? proveedor : null,
+          contrato,
+          [],
+        ).catch(siFallaLaAccion(SIN_CONEXION)),
+      (f) => {
+        const c = f.contratos.find((x) => x.numero === numero);
+        if (c) alSubirExcel(f, { id: c.id, version: c.version, numero: c.numero, anio: c.anio });
+        else alGuardado(f, "Contrato guardado");
+        return null;
+      },
+    );
   }
 
   function guardarTodo(disponibles: GrupoDisponible[]) {
@@ -265,29 +290,35 @@ export function AltaContrato({
         <>
           <h3 className="text-titulo-3 font-bold text-texto">¿Qué trae este contrato?</h3>
           <div className="flex flex-col gap-2.5">
-            <div
-              aria-disabled="true"
-              title="Llega en la siguiente etapa: por ahora, a mano"
-              className="esquina-continua flex min-h-[4.5rem] items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 shadow-tarjeta"
+            <button
+              type="button"
+              onClick={subirExcel}
+              disabled={ocupado}
+              aria-busy={ocupado}
+              className="esquina-continua boton-resorte flex min-h-[4.5rem] items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left shadow-tarjeta ring-2 ring-acento/35 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco active:bg-superficie-presionada disabled:opacity-60 [@media(hover:hover)]:hover:bg-superficie-presionada/60"
             >
               <span
                 aria-hidden="true"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-relleno text-texto-secundario"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-acento-suave text-acento"
               >
                 <Icono nombre="subir" tamano={22} grosor={2} />
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-cuerpo font-semibold text-texto-secundario">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-cuerpo font-semibold text-texto">
                   Subir su Excel
+                  <Insignia tono="verde">Recomendado</Insignia>
                 </span>
                 <span className="text-subencabezado text-texto-secundario">
                   La app lee grupos, claves y precios, y los compara con el catálogo nacional.
                 </span>
               </span>
-              <Insignia tono="gris" className="shrink-0">
-                Próximamente
-              </Insignia>
-            </div>
+              <Icono
+                nombre="chevron-derecha"
+                tamano={17}
+                grosor={2.6}
+                className="shrink-0 text-texto-cuaternario"
+              />
+            </button>
             <button
               type="button"
               onClick={() => setPaso("grupos")}
@@ -313,8 +344,9 @@ export function AltaContrato({
               />
             </button>
           </div>
+          {avisos}
           <Barra>
-            <Boton variante="gris" tamano="grande" onClick={atras}>
+            <Boton variante="gris" tamano="grande" onClick={atras} disabled={ocupado}>
               Atrás
             </Boton>
           </Barra>

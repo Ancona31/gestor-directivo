@@ -1,0 +1,202 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { fichaEmpresaDe, filaEmpresaDe } from "@/lib/material/contratos";
+import { cargaDe, elementoDe } from "@/lib/material/cotejo";
+
+// Las acciones de servidor no corren aquí: solo se pinta.
+vi.mock("./acciones", () => ({
+  leerFichaEmpresa: vi.fn(async () => ({ ok: false, error: "no" })),
+  anotarExtension: vi.fn(),
+  anularExtension: vi.fn(),
+  guardarContrato: vi.fn(),
+  guardarEmpresa: vi.fn(),
+}));
+vi.mock("./acciones-excel", () => ({
+  cotejarExcel: vi.fn(),
+  aplicarExcel: vi.fn(),
+  deshacerCarga: vi.fn(),
+  leerAcomodo: vi.fn(async () => ({ ok: true, valor: null })),
+}));
+vi.mock("../acciones", () => ({
+  fichaDeClave: vi.fn(async () => ({ ok: false, error: "no" })),
+}));
+
+const { SubirExcel } = await import("./SubirExcel");
+const { CotejoExcel } = await import("./CotejoExcel");
+const { FichaDeEmpresa } = await import("./FichaEmpresa");
+const nada = () => {};
+
+/** Empresas, contratos, descripciones y precios inventados. */
+const DCP = "Placas rectas, con orificios de compresión dinámica para tornillos de 3.5 y 4.0 mm de diámetro.";
+const TERCIO = "Placas rectas semitubular de 1/3 de tubo. Número de orificios: de 2 a 12.";
+const elementos = [
+  { id: "r8", tipo: "cuadra", fila: 8, grupo: "Grupo 1 · Placas", clave_excel: "60 · 725 · 1642", clave: "060.725.1642", descripcion: DCP, precio: 1100, catalogo: { clave: "060.725.1642", nombre_corto: "Placa DCP 3.5", descripcion: DCP }, clave_final: "060.725.1642" },
+  { id: "r10", tipo: "otra", fila: 10, grupo: "Grupo 1 · Placas", clave_excel: "060.211.3037", clave: "060.211.3037", descripcion: TERCIO, precio: 15000, catalogo: { clave: "060.211.3037", nombre_corto: "Clavo intramedular de húmero", descripcion: "Clavo intramedular para húmero. En titanio." }, sugerencia: { clave: "060.725.1741", nombre_corto: "Placa tercio de tubo", digito: false, precio: 300, empresa: "Ortomédica Ficticia" }, pendiente: true },
+  { id: "r11", tipo: "noesta", fila: 11, grupo: "Grupo 1 · Placas", clave_excel: "060.725.1837", clave: "060.725.1837", descripcion: "Placas en T", precio: 900, sugerencia: { clave: "060.725.1873", nombre_corto: "Placa en T recta 3.5", digito: true }, pendiente: true },
+  { id: "r9", tipo: "precio", fila: 9, grupo: "Grupo 1 · Placas", clave_excel: "060.899.0305", clave: "060.899.0305", descripcion: "Tornillos corticales 3.5", precio: 400, catalogo: { clave: "060.899.0305", nombre_corto: "Tornillo cortical 3.5", descripcion: "Tornillos para hueso cortical" }, referencia: { precio: 50, anio: 2025, empresa: "Ortomédica Ficticia" }, decision: { decision: "excepcion", nota: "Así viene en el fallo" } },
+  { id: "g:grupo 6", tipo: "grupo", fila: 13, grupo: "GRUPO 6 · CLAVO CEFALOMEDULAR", filas: 1, dueno: { empresa: "Implantes Ficticios", numero: "LP-IMP-002", anio: 2026, desde_cambio: "2026-12-01" }, pendiente: true },
+  { id: "d16", tipo: "repetida", fila: 16, grupo: "Grupo 2", clave: "060.046.1263", descripcion: "Agujas", precio: 35, filas: 15, referencia: { precio: 30, fila: 15 }, catalogo: { clave: "060.046.1263", nombre_corto: "Clavillo de Kirschner", descripcion: "Agujas" }, pendiente: true },
+].map((x) => elementoDe(x));
+
+describe("subir su Excel", () => {
+  it("1. Archivo: se lee aquí y no se guarda", () => {
+    const html = renderToStaticMarkup(
+      <SubirExcel
+        contrato={{ id: "c1", version: 1, numero: "LP-TRA-003", anio: 2026 }}
+        empresaId="e1"
+        empresa="Traumasur Ficticia"
+        alSalir={nada}
+      />,
+    );
+    expect(html).toContain("Subir su Excel");
+    expect(html).toContain("Contrato 2026 · LP-TRA-003");
+    expect(html).toContain("1. Archivo");
+    expect(html).toContain("2. Columnas");
+    expect(html).toContain("3. Cotejo");
+    expect(html).toContain("Elegir el Excel del contrato");
+    expect(html).toContain("o arrástralo aquí");
+    expect(html).toContain("Se lee aquí y no se guarda, solo sus renglones.");
+    expect(html).toMatch(/accept="\.xlsx,\.xlsm,\.xls/);
+  });
+});
+
+describe("cotejo", () => {
+  const pintar = (caja: Parameters<typeof CotejoExcel>[0]["caja"]) =>
+    renderToStaticMarkup(
+      <CotejoExcel
+        elementos={elementos}
+        caja={caja}
+        actualizando={false}
+        alElegirCaja={nada}
+        alDecidir={nada}
+        buscarClave={async () => ({ ok: false as const, error: "no" })}
+        aviso={null}
+        pie={null}
+      />,
+    );
+
+  it("cajas con conteo y lo que falta", () => {
+    const html = pintar("otra");
+    expect(html).toContain("La app compara con el catálogo nacional");
+    expect(html).toContain("Cuadran");
+    expect(html).toContain("La descripción es de otra pieza");
+    expect(html).toContain("La clave no está en el catálogo");
+    expect(html).toContain("Precio fuera de lo esperado");
+    expect(html).toContain("Grupo que ya trae otro proveedor");
+    expect(html).toContain("Clave repetida con otro precio");
+    expect(html).toContain("falta 1");
+    expect(html).not.toContain("Clave que ya trae otro proveedor");
+  });
+
+  it("«cobran una clave con otra descripción»: lado a lado, marcado y con sugerencia", () => {
+    const html = pintar("otra");
+    expect(html).toContain("El contrato dice");
+    expect(html).toContain("El catálogo dice");
+    expect(html).toMatch(/<mark[^>]*>semitubular/);
+    expect(html).toContain("Esa descripción corresponde a la clave");
+    expect(html).toContain("060.725.1741");
+    expect(html).toContain("$300.00 con Ortomédica Ficticia");
+    for (const t of ["Homologar con el catálogo", "Es otra clave", "Excepción", "Dejar fuera"])
+      expect(html).toContain(t);
+  });
+
+  it("clave que no está: error de dígito; sin excepción", () => {
+    const html = pintar("noesta");
+    expect(html).toContain("Esa clave no existe en el catálogo nacional.");
+    expect(html).toContain("Parece error de un dígito.");
+    expect(html).toContain("Es otra clave");
+    expect(html).toContain("Dejar fuera");
+    expect(html).not.toContain(">Excepción<");
+    expect(html).not.toContain("Homologar con el catálogo");
+  });
+
+  it("precio: ya decidido, con su nota y «Cambiar»", () => {
+    const html = pintar("precio");
+    expect(html).toContain("Antes se pagaba");
+    expect(html).toContain("8 veces más caro");
+    expect(html).toContain("Excepción");
+    expect(html).toContain("«Así viene en el fallo»");
+    expect(html).toContain("Cambiar");
+  });
+
+  it("grupo de otro proveedor: pasarlo o dejarlo", () => {
+    const html = pintar("grupo");
+    expect(html).toContain("Este grupo ya lo trae Implantes Ficticios");
+    expect(html).toContain("Pasarlo a este proveedor");
+    expect(html).toContain("Dejarlo donde está");
+    expect(html).toContain("1 de diciembre de 2026");
+  });
+
+  it("repetida: solo dejar fuera", () => {
+    const html = pintar("repetida");
+    expect(html).toContain("Esta clave viene dos veces");
+    expect(html).toContain("se queda la del renglón 15");
+    expect(html).toContain("Dejar fuera");
+  });
+
+  it("lo que cuadra solo se resume", () => {
+    const html = pintar("cuadra");
+    expect(html).toContain("1 clave existe en el catálogo con la misma descripción y un precio normal.");
+    expect(html).toContain("Ver cuáles");
+    expect(html).not.toContain("Placa DCP 3.5");
+  });
+});
+
+describe("la ficha con su Excel", () => {
+  const ficha = {
+    ...fichaEmpresaDe({
+      id: "e1",
+      nombre: "Traumasur Ficticia",
+      version: 1,
+      contratos: [
+        {
+          id: "c1",
+          numero: "LP-TRA-003",
+          anio: 2026,
+          vigente_desde: "2026-01-01",
+          vigente_hasta: "2026-12-31",
+          estado: "vigente",
+          version: 3,
+          extensiones: [],
+          grupos: [{ id: "g1", nombre: "Grupo 1 · Placas", claves: 5, sin_precio: 0 }],
+        },
+      ],
+      personas: [],
+    }),
+    cargas: [
+      cargaDe({
+        id: "i1",
+        contrato_id: "c1",
+        estado: "aplicada",
+        version: 1,
+        archivo: "anexo-prueba.xlsx",
+        creado_en: "2026-12-11T16:00:00Z",
+        quien: "Jefa de prueba",
+        claves: 8,
+        grupos: 3,
+        fuera: 3,
+        discrepancias: 8,
+        decisiones: [],
+      }),
+    ],
+  };
+  const html = renderToStaticMarkup(
+    <FichaDeEmpresa
+      ficha={ficha}
+      resumen={filaEmpresaDe({ id: "e1", nombre: "Traumasur Ficticia", contrato_id: "c1", anio: 2026, estado: "vigente", grupos: 1, claves: 5 })}
+      hoy="2026-06-15"
+      alCambiar={nada}
+      alAbrirGrupo={nada}
+      alAgregarContrato={nada}
+      alAgregarGrupos={nada}
+      alSubirExcel={nada}
+    />,
+  );
+  it("«Subir su Excel» ya se puede tocar y se ven las discrepancias resueltas", () => {
+    const boton = /<button[^>]*title="La app lee grupos[^"]*"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(boton).not.toBe("");
+    expect(boton).not.toContain(' disabled=""');
+    expect(html).not.toContain("Próximamente");
+    expect(html).toContain("Discrepancias resueltas: 8");
+  });
+});

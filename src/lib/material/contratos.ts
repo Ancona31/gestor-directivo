@@ -4,6 +4,7 @@
  * pantalla, validaciones del lado del cliente y «quién lo trae» de un sistema. Lógica pura: sin
  * red, sin React. Solo la jefatura ve esto (hay precios).
  */
+import type { CargaExcel } from "./cotejo";
 import type {
   BorradorSistema,
   ClaveDeJuego,
@@ -86,6 +87,8 @@ export interface FichaEmpresa {
   version: number;
   contratos: ContratoDeEmpresa[];
   personas: PersonaConAcceso[];
+  /** Los Excel aplicados a sus contratos, con sus discrepancias resueltas (etapa 4). */
+  cargas?: CargaExcel[];
 }
 
 export interface ClaveDeGrupo {

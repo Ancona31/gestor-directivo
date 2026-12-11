@@ -18,8 +18,15 @@ vi.mock("./acciones", () => ({
   anotarExtension: vi.fn(),
   anularExtension: vi.fn(),
 }));
+vi.mock("./acciones-excel", () => ({
+  cotejarExcel: vi.fn(),
+  aplicarExcel: vi.fn(),
+  deshacerCarga: vi.fn(),
+  leerAcomodo: vi.fn(async () => ({ ok: true, valor: null })),
+}));
 vi.mock("../acciones", () => ({
   buscarClaves: vi.fn(async () => ({ ok: true, valor: [] })),
+  fichaDeClave: vi.fn(async () => ({ ok: false, error: "no" })),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -102,6 +109,7 @@ describe("ficha del proveedor", () => {
       alAbrirGrupo={nada}
       alAgregarContrato={nada}
       alAgregarGrupos={nada}
+      alSubirExcel={nada}
     />,
   );
 
@@ -135,7 +143,7 @@ describe("ficha del proveedor", () => {
 describe("alta por pasos", () => {
   it("1. ¿Quién es?", () => {
     const html = renderToStaticMarkup(
-      <AltaContrato modo={{ tipo: "nuevo" }} hoy="2026-06-15" alSalir={nada} alGuardado={nada} />,
+      <AltaContrato modo={{ tipo: "nuevo" }} hoy="2026-06-15" alSalir={nada} alGuardado={nada} alSubirExcel={nada} />,
     );
     expect(html).toContain("1. Proveedor");
     expect(html).toContain("2. Contrato");
@@ -157,6 +165,7 @@ describe("alta por pasos", () => {
         hoy="2026-06-15"
         alSalir={nada}
         alGuardado={nada}
+        alSubirExcel={nada}
       />,
     );
     expect(html).toContain("El contrato de Ortomédica Ficticia");
