@@ -346,3 +346,59 @@ export function textoEnCola(enviadaEl: string, espera: number, umbral: number): 
     umbral === 1 ? "" : "s"
   } hábiles`;
 }
+
+// ── Retirar una solicitud (QX, 0891; decisión del jefe, 11 dic) ────────────────────────────────
+
+/** Lo que se ve de una solicitud: su estado, o «Retirada» si se sacó de la cola. */
+export type EstadoVisibleSolicitud = EstadoSolicitud | "retirada";
+
+export const ETIQUETA_RETIRADA = "Retirada";
+
+/** El retiro lógico: cuándo, por qué y si lo hizo quien mira (si no, la jefatura). */
+export interface RetiroSolicitud {
+  en: string;
+  motivo: string;
+  porMi: boolean;
+}
+
+export function estadoVisible(s: {
+  estado: EstadoSolicitud;
+  retiro: RetiroSolicitud | null;
+}): EstadoVisibleSolicitud {
+  return s.retiro ? "retirada" : s.estado;
+}
+
+/**
+ * ¿Se puede retirar? Solo mientras está en la cola SIN fecha (ni programada ni propuesta). El médico
+ * retira la suya así; la jefatura, cualquiera así (con fecha, primero la desprograma). La base lo
+ * vuelve a decidir (app.fn_retirar_externa).
+ */
+export function sePuedeRetirar(s: {
+  estado: EstadoSolicitud;
+  programada: unknown;
+  retiro?: RetiroSolicitud | null;
+}): boolean {
+  return s.estado === "en_cola" && !s.programada && !s.retiro;
+}
+
+/** Motivos de un toque (como el motivo de la maqueta: «Otro» abre el campo). */
+export const MOTIVOS_RETIRO = [
+  "El paciente ya no quiere operarse",
+  "Se resolvió sin cirugía",
+  "Se operará en otra unidad",
+  "Se capturó por error",
+] as const;
+
+export const MOTIVO_RETIRO_MAX = 300;
+
+/** El motivo que se manda: el elegido, o lo escrito en «Otro». null si falta. */
+export function motivoDeRetiro(elegido: string | null, otro: string): string | null {
+  const texto = (elegido === "Otro" ? otro : (elegido ?? "")).trim().replace(/\s+/g, " ");
+  if (!texto) return null;
+  return texto.slice(0, MOTIVO_RETIRO_MAX);
+}
+
+/** «Retirada el 3 de diciembre · Se resolvió sin cirugía» (y quién, si no fue quien mira). */
+export function textoRetiro(r: RetiroSolicitud, fecha: string): string {
+  return `Retirada el ${fechaDiaMes(fecha)}${r.porMi ? "" : " por la jefatura"} · ${r.motivo}`;
+}

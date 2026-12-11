@@ -7,11 +7,16 @@
  *                                    en la unidad y la versión de la configuración.
  *  - leerColaExterna()               `app.cola_externa()`: la pestaña «Consulta externa» (Q2A la
  *                                    pasa a `PacienteCola` con `pacienteDeColaExterna`).
- *  - leerMisSolicitudes()            `app.mis_solicitudes()`: las que mandó quien mira.
+ *  - leerMisSolicitudes()            `app.mis_solicitudes()`: las que mandó quien mira, con su
+ *                                    retiro (0891) si se sacó de la cola.
  *  - leerArchivosDeSolicitud(id)     archivos confirmados de una solicitud (por punto).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { FilaColaExterna, EstadoSolicitud } from "@/lib/dominio/quirofano/solicitud-externa";
+import type {
+  EstadoSolicitud,
+  FilaColaExterna,
+  RetiroSolicitud,
+} from "@/lib/dominio/quirofano/solicitud-externa";
 import { VIGENCIAS_DE_FABRICA, type PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
 import type { VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
 
@@ -80,11 +85,17 @@ export interface MiSolicitud {
   /** Si ya tiene fecha (Q2A): día quirúrgico, turno e inicio. */
   programada: { fecha: string; turno: string | null; inicio: string | null } | null;
   archivos: number;
+  /** Retiro lógico (QX, 0891): quién, cuándo y por qué; null si sigue viva. */
+  retiro: RetiroSolicitud | null;
 }
 
 export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSolicitud[]> {
   const { data, error } = await cliente.schema("app").rpc("mis_solicitudes");
   if (error) throw new Error("No se pudieron leer tus solicitudes.");
+  const retiros = await leerRetiros(
+    cliente,
+    (data ?? []).filter((r) => r.estado === "cancelada").map((r) => r.solicitud_id),
+  );
   return (data ?? []).map((r) => {
     const p = r.programada as Record<string, unknown> | null;
     return {
@@ -115,8 +126,36 @@ export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSo
             }
           : null,
       archivos: r.archivos ?? 0,
+      retiro: retiros.get(r.solicitud_id) ?? null,
     };
   });
+}
+
+/**
+ * El retiro de las solicitudes canceladas (0891), leído directo de la tabla: su RLS (L-S) ya deja
+ * ver lo del servicio de la sesión. «Por mí» = lo retiró quien la mandó (si no, la jefatura).
+ */
+async function leerRetiros(
+  cliente: ClienteSupabase,
+  ids: string[],
+): Promise<Map<string, RetiroSolicitud>> {
+  const mapa = new Map<string, RetiroSolicitud>();
+  if (!ids.length) return mapa;
+  const { data, error } = await cliente
+    .from("solicitudes_externa")
+    .select("id, declarado_por, retirada_en, retirada_por, retiro_motivo")
+    .in("id", ids)
+    .not("retirada_en", "is", null);
+  if (error) throw new Error("No se pudieron leer tus solicitudes.");
+  for (const f of data ?? []) {
+    if (!f.retirada_en || !f.retiro_motivo) continue;
+    mapa.set(f.id, {
+      en: f.retirada_en,
+      motivo: f.retiro_motivo,
+      porMi: f.retirada_por === f.declarado_por,
+    });
+  }
+  return mapa;
 }
 
 export interface ArchivoDeSolicitud {

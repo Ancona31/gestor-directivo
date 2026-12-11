@@ -26,6 +26,7 @@ import {
 import type { FilaColaExterna } from "@/lib/dominio/quirofano/solicitud-externa";
 import type { ResultadoAccion } from "@/lib/dominio/quirofano/tablero/tipos";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
+import { retirarSolicitudExterna } from "@/lib/servidor/quirofano/solicitud-externa";
 import {
   deshacerAccion,
   desprogramarAccion,
@@ -201,6 +202,16 @@ export function TableroConectado({
       if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
       if (r.ok) refrescar();
       return resultado(r);
+    },
+    retirar: async (id, motivo) => {
+      const ref = datos.referencias.get(id);
+      if (!ref || ref.origen !== "externa")
+        return { ok: false, mensaje: "Ese paciente ya no está en la cola." };
+      const r = await retirarSolicitudExterna(ref.cirugiaId, motivo).catch(fallaDeAccionCallada);
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (!r.ok) return { ok: false, mensaje: r.error };
+      refrescar();
+      return { ok: true, avisos: [] };
     },
     reacomodar: (cola, ids) => {
       void ordenarColaAccion(cola, ids).catch(fallaDeAccionCallada);

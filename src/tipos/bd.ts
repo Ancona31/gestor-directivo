@@ -1595,6 +1595,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_retirar_externa":
+{ Args: { "p_cirugia": string,"p_motivo": string,"p_version"?: number }; Returns: Json
+                           },
 "fn_retirar_por_error":
 { Args: { "p_estancia": string,"p_motivo": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -7560,14 +7563,14 @@ isOneToOne: false
                   ]
                 },"solicitudes_externa": {
                   Row: {
-                    "actualizado_en": string,"cirugia_id": string,"clave_idempotencia": string,"creado_en": string,"declarado_en": string,"declarado_por": string,"edad": number,"enviada_el": string,"id": string,"labs_fecha": string,"servicio_id": string,"unidad_id": string,"version": number,"vpa_fecha": string,"vpo_fecha": string
+                    "actualizado_en": string,"cirugia_id": string,"clave_idempotencia": string,"creado_en": string,"declarado_en": string,"declarado_por": string,"edad": number,"enviada_el": string,"id": string,"labs_fecha": string,"retirada_en": string | null,"retirada_por": string | null,"retiro_motivo": string | null,"servicio_id": string,"unidad_id": string,"version": number,"vpa_fecha": string,"vpo_fecha": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"cirugia_id": string,"clave_idempotencia": string,"creado_en"?: string,"declarado_en"?: string,"declarado_por": string,"edad": number,"enviada_el": string,"id"?: string,"labs_fecha": string,"servicio_id": string,"unidad_id": string,"version"?: number,"vpa_fecha": string,"vpo_fecha": string
+                    "actualizado_en"?: string,"cirugia_id": string,"clave_idempotencia": string,"creado_en"?: string,"declarado_en"?: string,"declarado_por": string,"edad": number,"enviada_el": string,"id"?: string,"labs_fecha": string,"retirada_en"?: string | null,"retirada_por"?: string | null,"retiro_motivo"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number,"vpa_fecha": string,"vpo_fecha": string
                   }
                   Update: {
-                    "actualizado_en"?: string,"cirugia_id"?: string,"clave_idempotencia"?: string,"creado_en"?: string,"declarado_en"?: string,"declarado_por"?: string,"edad"?: number,"enviada_el"?: string,"id"?: string,"labs_fecha"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vpa_fecha"?: string,"vpo_fecha"?: string
+                    "actualizado_en"?: string,"cirugia_id"?: string,"clave_idempotencia"?: string,"creado_en"?: string,"declarado_en"?: string,"declarado_por"?: string,"edad"?: number,"enviada_el"?: string,"id"?: string,"labs_fecha"?: string,"retirada_en"?: string | null,"retirada_por"?: string | null,"retiro_motivo"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vpa_fecha"?: string,"vpo_fecha"?: string
                   }
                   Relationships: [
                     {
@@ -7579,6 +7582,12 @@ isOneToOne: false
     },{
       foreignKeyName: "solicitudes_externa_declarado_por_servicio_id_fkey"
       columns: ["declarado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "solicitudes_externa_retirada_por"
+      columns: ["retirada_por","servicio_id"]
 isOneToOne: false
       referencedRelation: "personal"
       referencedColumns: ["id","servicio_id"]

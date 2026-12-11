@@ -13,11 +13,7 @@ const { Servicio } = await import("./Servicio");
 describe("Jefatura › Servicio", () => {
   it("ya no edita los turnos del quirófano: lleva a Quirófano › Configuración", () => {
     const html = renderToStaticMarkup(
-      <Servicio
-        config={{ version: 3, camas: 24, umbrales: {} }}
-        ocupacion={null}
-        versiones={[]}
-      />,
+      <Servicio config={{ version: 3, camas: 24, umbrales: {} }} ocupacion={null} versiones={[]} />,
     );
     // Lo de antes (turnos, tiempo muerto, cirugías por turno) ya no se ve ni se edita aquí.
     expect(html).not.toContain("Turno matutino");
