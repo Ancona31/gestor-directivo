@@ -8,7 +8,11 @@ import {
   type ArchivoDeSolicitud,
 } from "@/lib/datos/quirofano/solicitud-externa";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
-import { BYTES_POR_ARCHIVO, type CargaSolicitud } from "@/lib/dominio/quirofano/solicitud-externa";
+import {
+  BYTES_POR_ARCHIVO,
+  MOTIVO_RETIRO_MAX,
+  type CargaSolicitud,
+} from "@/lib/dominio/quirofano/solicitud-externa";
 import type { PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
 import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
 
@@ -24,6 +28,7 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  *  - archivosDeSolicitudAccion(solicitud)           los archivos confirmados de una solicitud.
  *  - buscarDiagnosticoExterna / buscarOperacionExterna  buscadores CIE-10 y CIE-9.
  *  - guardarVigenciasExterna(valores, version)      jefe y suplente.
+ *  - retirarSolicitudExterna(cirugia, motivo, version)  quien la mandó (sin fecha) o la jefatura.
  * El archivo nunca pasa por aquí: el navegador lo sube directo a Storage.
  */
 
@@ -191,6 +196,37 @@ export async function guardarVigenciasExterna(
   if (error) {
     if (error.code === "42501")
       return { ok: false, error: "Solo la jefatura y su suplente cambian las vigencias." };
+    return { ok: false, ...mensaje(error) };
+  }
+  refresh();
+  return { ok: true };
+}
+
+/**
+ * Retirar una solicitud de la cola (QX, 0891): el médico, la suya mientras no tenga fecha; el jefe o
+ * su suplente, cualquiera sin fecha. Motivo obligatorio. La base decide quién y cuándo; la cirugía
+ * sale de la cola y el tablero abierto se entera en vivo.
+ */
+export async function retirarSolicitudExterna(
+  cirugiaId: string,
+  motivo: string,
+  version: number | null = null,
+): Promise<Hecho> {
+  if (!UUID.test(cirugiaId)) return { ok: false, error: NO_SE_PUDO };
+  const m = typeof motivo === "string" ? motivo.trim() : "";
+  if (!m) return { ok: false, error: "Escribe el motivo." };
+  if (m.length > MOTIVO_RETIRO_MAX)
+    return { ok: false, error: `El motivo cabe en ${MOTIVO_RETIRO_MAX} letras.` };
+  const s = await capturaConNombre();
+  if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+  const { error } = await s.cliente.schema("app").rpc("fn_retirar_externa", {
+    p_cirugia: cirugiaId,
+    p_motivo: m,
+    p_version: Number.isInteger(version) ? (version as number) : undefined,
+  });
+  if (error) {
+    if (error.code === "42501")
+      return { ok: false, error: "Solo quien la mandó o la jefatura la retiran." };
     return { ok: false, ...mensaje(error) };
   }
   refresh();

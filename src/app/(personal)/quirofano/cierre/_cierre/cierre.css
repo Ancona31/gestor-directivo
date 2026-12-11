@@ -1,0 +1,498 @@
+/*
+ * Formulario de cierre de una cirugía (Q3B; maqueta aprobada docs/maquetas/quirofano-dia-y-hojas.html,
+ * «Formulario de cierre»). Tokens del sistema de diseño (globals.css): claro y oscuro salen solos.
+ * Botones grandes (≥ 50 px) para el dedo; nada se encima: todo en rejillas con minmax(0, 1fr) y
+ * textos que envuelven.
+ */
+
+.cz {
+  color: var(--color-texto);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Encabezado: paciente y cirugía (fijo arriba al desplazar). */
+.cz-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 -4px 4px;
+  padding: 8px 4px 10px;
+  background: color-mix(in srgb, var(--color-fondo) 88%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: 0 0.5px 0 var(--color-separador);
+}
+.cz-top b {
+  display: block;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.cz-top small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+
+/* Un bloque (pregunta). */
+.cz-qb {
+  margin-top: 18px;
+  min-width: 0;
+}
+.cz-qt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 4px 8px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.cz-qt small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+.cz-qb[data-pendiente] > .cz-qt::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 9px;
+  background: var(--color-acento-solido);
+}
+.cz-qb[data-falta] > .cz-qt::after {
+  background: var(--color-rojo-texto);
+}
+.cz-qf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 4px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-rojo-texto);
+}
+.cz-pre {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-texto-terciario);
+}
+
+/* Sí / No y opciones grandes. */
+.cz-yn {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cz-yn.cz-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cz-yn button,
+.cz-op {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 50px;
+  min-width: 0;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition:
+    transform 0.12s,
+    background-color 0.15s;
+}
+.cz-yn button small,
+.cz-op small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.cz-yn button:active,
+.cz-op:active {
+  transform: scale(0.97);
+}
+.cz-yn button[aria-pressed="true"],
+.cz-op[aria-pressed="true"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+  box-shadow: none;
+}
+.cz-yn button:disabled {
+  opacity: 0.4;
+}
+.cz-qb[data-falta] .cz-yn button[aria-pressed="false"],
+.cz-qb[data-falta] .cz-quick button[aria-pressed="false"],
+.cz-qb[data-falta] .cz-op[aria-pressed="false"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-rojo-texto) 55%, transparent);
+}
+.cz-gr {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cz-gr .cz-op {
+  min-height: 56px;
+  font-size: 15px;
+  gap: 2px;
+}
+.cz-ml {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cz-ml .cz-op {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 46px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+}
+.cz-ck {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--color-texto-cuaternario);
+}
+.cz-op[aria-pressed="true"] .cz-ck {
+  box-shadow: inset 0 0 0 6px var(--color-sobre-acento);
+}
+
+/* Rápidos (sangrado, quién operó). */
+.cz-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cz-quick button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cz-quick button[aria-pressed="true"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+  box-shadow: none;
+}
+
+/* Grupo de ajustes (lista). */
+.cz-grp {
+  background: var(--color-superficie);
+  border-radius: 14px;
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  overflow: hidden;
+}
+.cz-set {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: 46px;
+  padding: 8px 14px;
+  font-size: 15px;
+}
+.cz-set + .cz-set::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 0;
+  height: 0.5px;
+  background: var(--color-separador);
+}
+.cz-set .cz-k {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cz-set .cz-k small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--color-texto-secundario);
+}
+.cz-in {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--color-relleno);
+  font-size: 16px;
+  color: var(--color-texto);
+}
+.cz-in.cz-num {
+  width: 120px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cz-ta {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  font-size: 16px;
+  color: var(--color-texto);
+  resize: vertical;
+}
+
+/* Horas de entrada y salida. */
+.cz-hrs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cz-hr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  min-width: 0;
+}
+.cz-hr > span {
+  font-size: 12.5px;
+  color: var(--color-texto-secundario);
+}
+.cz-stp {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.cz-stp b {
+  min-width: 3.2em;
+  text-align: center;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.cz-stp button {
+  width: 44px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--color-relleno);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--color-acento);
+}
+.cz-stp button:disabled {
+  opacity: 0.35;
+}
+.cz-stp.cz-chico button {
+  width: 34px;
+  height: 34px;
+}
+
+/* Material: palomear y ajustar cantidades. */
+.cz-mr {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 9px 12px;
+}
+.cz-mr + .cz-mr {
+  box-shadow: inset 0 0.5px 0 var(--color-separador);
+}
+.cz-mk {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1.5px var(--color-texto-cuaternario);
+  color: var(--color-sobre-verde);
+}
+.cz-mk[aria-checked="true"] {
+  background: var(--color-verde);
+  box-shadow: none;
+}
+.cz-mr .cz-d {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.cz-mr .cz-d small {
+  display: block;
+  font-size: 12px;
+  color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pie: «Guardar», fijo abajo. */
+.cz-g {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 18px -4px 0;
+  padding: 10px 4px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--color-fondo) 88%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: 0 -0.5px 0 var(--color-separador);
+}
+.cz-g small {
+  display: block;
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+
+/* Al terminar. */
+.cz-fin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 0 8px;
+  text-align: center;
+}
+.cz-fin h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.cz-fin p {
+  font-size: 14px;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+.cz-okc {
+  width: 64px;
+  height: 64px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  background: var(--color-verde);
+  color: var(--color-sobre-verde);
+}
+.cz-okc[data-tono="naranja"] {
+  background: var(--color-naranja);
+  color: var(--color-sobre-naranja);
+}
+.cz-okc[data-tono="gris"] {
+  background: var(--color-gris);
+  color: var(--color-sobre-gris);
+}
+.cz-mi {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--color-verde-suave);
+  color: var(--color-verde-texto);
+}
+.cz-mi[data-tono="gris"] {
+  background: var(--color-gris-suave);
+  color: var(--color-gris-texto);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cz-yn button,
+  .cz-op {
+    transition: none;
+  }
+  .cz-yn button:active,
+  .cz-op:active {
+    transform: none;
+  }
+}
+
+/* «Sin cierre registrado» (la lista del jefe, arriba del tablero). */
+.cz-sin {
+  margin-bottom: 12px;
+}
+.cz-sin > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--color-rojo-suave);
+  cursor: pointer;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-texto);
+}
+.cz-sin > summary::-webkit-details-marker {
+  display: none;
+}
+.cz-sin > summary .cz-k {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cz-sin > summary small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-texto-secundario);
+}
+.cz-sin-ch {
+  flex: none;
+  color: var(--color-texto-secundario);
+  transition: transform 0.2s;
+}
+.cz-sin[open] .cz-sin-ch {
+  transform: rotate(180deg);
+}
+.cz-sin > .cz-grp {
+  margin-top: 8px;
+}
+.cz-mi[data-tono="rojo"] {
+  background: var(--color-rojo);
+  color: var(--color-sobre-rojo);
+}
+.cz-cerrar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+  font-size: 15px;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cz-sin-ch {
+    transition: none;
+  }
+}

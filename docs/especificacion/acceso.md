@@ -4,7 +4,7 @@ Fuente: `docs/especificacion/origen/acceso.md` (palabras y decisiones de Ángel)
 aprobadas `docs/especificacion/origen/maquetas/acceso.html` y `acceso-telegram.html` (esta manda en
 códigos, teléfono, envío y proveedores), que mandan en textos y pantallas. Sustituye lo del 30-nov en
 lo que choque (`docs/decisiones/2026-11-30-acceso.md`). Rama `acceso`; migraciones 0800–0849 (hoy
-hasta 0820). Detalle técnico: `docs/propuestas/acceso-plan-tecnico.md` §9.
+hasta 0826). Detalle técnico: `docs/propuestas/acceso-plan-tecnico.md` §9.
 
 ## 1. Quién entra y cómo
 
@@ -112,12 +112,39 @@ piso» (bienvenida y Mi acceso).
 ## 5. Seguridad
 
 1. **Intentos:** 5 fallos pausan ese nombre 10 min; cada tanda siguiente espera más (hasta 1 h). A
-   los 10 fallos el PIN se apaga y el dueño crea otro (§4.4 o §4.5). Al quinto código fallido, sus
-   códigos vigentes se anulan (aviso a la jefatura y, si tiene un equipo abierto, a la persona).
+   los 10 fallos el PIN se apaga y el dueño crea otro (§4.4 o §4.5). Los fallos de un código se cuentan
+   **durante toda su vida** (sin reinicio diario, 0824): al quinto, ese código se anula (aviso a la
+   jefatura y, si tiene un equipo abierto, a la persona). Tope diario por hospital: al llegar a 30
+   códigos equivocados en el día, aviso urgente a la jefatura (solo avisa).
 2. El conteo es por persona y separado para equipos desconocidos: **los fallos de un extraño no
    bloquean el teléfono recordado del dueño** ni su huella.
 3. **Tope por hospital** de intentos fallidos desde equipos desconocidos, y límite a las búsquedas
-   de nombres y por IP.
+   de nombres (30 cada 10 min por IP y equipo; 200 cada 2 min por IP, ventana deslizante: si alguien
+   la agota, el resto espera un minuto, no el resto del día; la búsqueda solo da nombre, grupo y
+   servicio o empresa). El freno por IP del servidor cuenta **solo los fallos** del PIN y del código
+   comprobados (150 y 100 cada 15 min, deslizantes; nunca los «ok», «en espera», «pausado» ni
+   «apagado»): un hospital entero entra por la misma IP, y si se llena, la jefatura recibe un aviso.
+   **Freno de la entrada con PIN** (0825, cuarta auditoría; la matriz de escenarios que lo decide
+   está en `supabase/tests/825_acceso_frenos_escenarios.sql`). Una «red» es una IP (IPv6: su /48);
+   el teléfono de siempre de la persona no es una red.
+   - **Pareja (persona, red):** 4 intentos al momento; el 5.º también, y luego a las 2 h, 8 h y
+     24 h. Entre tanto, «en espera», sin comprobar nada.
+   - **Lo que cuenta** para la pausa (5) y el apagado (10): solo los primeros 4 de cada pareja, y
+     solo mientras la red no haya juntado 10 contados en 7 días («barrida»). Una red apaga a lo más
+     un PIN por semana; el tope del hospital pide 20 redes nuevas. En una red barrida se entra igual.
+   - **Lo que no cuenta tiene presupuesto:** 100 al día por hospital (sin contar los dos primeros
+     de cada pareja, que son los errores de dedo) y 10 al día por persona. Agotado el del hospital
+     (aviso urgente), en redes barridas solo se comprueban los dos primeros de cada pareja: quien
+     se equivoca una vez entra al segundo. Agotado el de la persona (aviso con su nombre), solo el
+     primer intento desde cada red.
+   - **Escenarios medidos:** relevo de 150 con 26 errores, todos entran; insider con 25 refs falsas
+     y 30 legítimos, entran; quien está en pausa no frena a nadie; la víctima elegida entra a la
+     primera desde el hospital; barrido de 30 días: 3 640 PIN comprobados con 1 IP y 5 310 con 3,
+     nadie apagado; apagado en masa en una semana: 3 IP, 0; 10 IP, 8; un /48, 0; el tope del
+     hospital no se dispara.
+   «Quitar pausa» de la jefatura (y «Quitar la espera del PIN» del moderador, con su colegiada) y
+   un PIN nuevo limpian los frenos. La dirección del hospital es al azar (12 símbolos, ~59 bits;
+   0822) y se cambia a lo más una vez al día (la siembra no cuenta).
 4. **Misma respuesta** y mismo tiempo si el nombre no existe, no tiene PIN o el PIN está mal.
 5. **Guardado:** el PIN y los códigos pasan por una clave secreta del servidor (pimienta) antes del
    hash; una copia de la base no basta para sacarlos. La clave vive solo en el servidor.
@@ -172,7 +199,8 @@ ahora; cerrar todos mis accesos. El proveedor vuelve a `/proveedor` y no tiene �
 
 ## 8. Transición
 
-Los enlaces personales actuales sirven 30 días desde el estreno. Al abrirlos: «Los enlaces se van a
+Los enlaces personales actuales sirven 30 días desde que la primera persona del servicio entra con
+su código o su PIN nuevo (0823); hasta entonces, sin fecha tope (Ángel, 11 dic). Al abrirlos: «Los enlaces se van a
 apagar el [fecha]. Crea tu PIN ahora» → mismo flujo de crear PIN. Mientras tanto, el PIN anterior de
 4 sigue sirviendo (§1.1). Después se apagan y las sesiones sin nombre se cierran. Jefatura ve «N de M
 ya crearon su PIN» y quiénes faltan.
@@ -194,12 +222,33 @@ ficticios en pruebas y maquetas.
 
 ## 11. Para ponerlo en producción
 
+Regla del jefe (10 dic, noche): nada del acceso depende de un paso que alguien pueda olvidar. Lo que
+vive en la base se hace solo; lo que por seguridad vive fuera se **comprueba al desplegar**
+(`/api/salud` responde 503 solo ante faltas comprobadas, y `npm run humo` falla diciendo qué falta;
+si Supabase no responde a tiempo, es una advertencia con 200) y **Jefatura › Accesos lo dice en
+rojo**. Lista completa y en orden: `docs/operacion/primer-arranque.md`.
+
 1. **`ACCESO_PIMIENTA`** en el servidor (Vercel), larga y aleatoria; nunca en el repo ni en la base.
-   Rotarla: ver `.env.example`.
-2. **`TELEGRAM_GATEWAY_TOKEN`**: cuenta en Telegram Gateway a nombre del servicio, con saldo (0.01 USD
-   por código entregado); cada persona debe haber dado su número sabiendo que es para su acceso. Sin
-   él, todo funciona con «Compartir» y la hoja.
-3. **Códigos de hospital** en `privado.codigos_hospital` (uno por unidad): de ellos sale la dirección
-   fija `/h/<código>` y su QR.
-4. **Fecha real de fin de los enlaces** de cada servicio en `privado.transicion_acceso.enlaces_hasta`
-   (0808 la siembra a 30 días del estreno; hay que fijar la del día real en que cada servicio empiece).
+   Rotarla: ver `.env.example`. Se comprueba (falta o mal escrita). Si la que está no es con la que se
+   guardaron los PIN o los códigos, **no es un intento fallido**: la base responde «configuracion», no
+   cuenta, no pausa ni apaga, avisa a la jefatura y la persona ve «La entrada con PIN no está disponible
+   por un problema del servidor. Avisa a tu jefatura.» (0824).
+2. **Inicios anónimos encendidos** en Supabase Auth (cada entrada abre una sesión anónima). Se
+   comprueba con `/auth/v1/settings`, sin crear usuarios.
+3. **Límite de inicios anónimos por hora** (Supabase › Authentication › Rate Limits): la app los abre
+   desde el servidor, así que Supabase los cuenta contra la IP de Vercel, como un tope de todo el
+   hospital. Recomendado 1000 por hora (local: 300 en `supabase/config.toml`). No se puede leer desde
+   la app; cuando Supabase responde 429, la persona ve «Hay demasiadas entradas en este momento.
+   Espera un minuto e inténtalo de nuevo.», queda en la bitácora y Jefatura › Accesos lo muestra en
+   rojo con qué ajustar.
+4. **`pg_cron` con `app.mantener_accesos()` programada** (0083). Se comprueba (`app.salud_acceso()`,
+   0826).
+5. **`TELEGRAM_GATEWAY_TOKEN`** (opcional): cuenta en Telegram Gateway a nombre del servicio, con saldo
+   (0.01 USD por código entregado); cada persona debe haber dado su número sabiendo que es para su
+   acceso. Sin él, todo funciona con «Compartir» y la hoja.
+6. **Dirección del hospital:** ya no se pone a mano. Cada unidad nace con la suya, al azar, en la misma
+   transacción (0822); el jefe titular la cambia en Jefatura › Accesos si se filtra.
+7. **Plazo de los enlaces anteriores:** ya no se fija a mano. Empieza solo (30 días) cuando la primera
+   persona del servicio entra con su código o su PIN (0823); mientras no, los enlaces siguen sirviendo
+   **sin fecha tope** («Déjalos sin fecha tope», Ángel, 11 dic) y Jefatura › Accesos lo avisa. Descartado:
+   un corte fijo pase lo que pase.

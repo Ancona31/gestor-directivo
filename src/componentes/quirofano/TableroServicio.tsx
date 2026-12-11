@@ -54,6 +54,7 @@ import {
 } from "./ColaPorProgramar";
 import { DetalleCirugia, DetallePaciente, tituloCirugia, tituloPaciente } from "./Detalles";
 import { HojaProgramar } from "./HojaProgramar";
+import { RetirarSolicitud } from "./RetirarSolicitud";
 import { TableroDia, TableroMes, TableroSemana, type PropsVistaTablero } from "./Tableros";
 import { ContenidoCopia } from "./TarjetaCirugia";
 import "./quirofano.css";
@@ -71,6 +72,13 @@ export interface AccionesTablero {
   desprogramar?: (id: string) => Promise<ResultadoAccion>;
   /** El jefe o su suplente marca el material como confirmado. */
   confirmarMaterial?: (id: string) => Promise<ResultadoAccion>;
+  /** Retirar de la cola una solicitud de consulta externa sin fecha, con motivo (QX, 0891). */
+  retirar?: (id: string, motivo: string) => Promise<ResultadoAccion>;
+  /**
+   * «Cerrar a mano» (Q3B): abre el cierre de una cirugía de hoy o de un día anterior que aún no se
+   * cierra. Todo el servicio (también el residente).
+   */
+  cerrar?: (id: string) => void;
 }
 
 export interface PropsTableroServicio {
@@ -84,6 +92,13 @@ export interface PropsTableroServicio {
   vistaInicial?: VistaTablero;
   /** Acomodo a mano ya guardado (Q2A, `cola_orden`); sin él, el orden sugerido. */
   acomodoInicial?: AcomodoColas;
+  /**
+   * Lo que va sobre el tablero en vista Día (Q3A: la banda del día con «Publicar» y los impresos).
+   * Recibe el día que se ve.
+   */
+  bandaDelDia?: (fecha: string) => ReactNode;
+  /** Atajos «Hoy» y «Mañana» (abren la vista Día de ese día). */
+  atajosDia?: boolean;
 }
 
 type Detalle =
@@ -124,6 +139,8 @@ export function TableroServicio({
   fechaInicial,
   vistaInicial = "semana",
   acomodoInicial,
+  bandaDelDia,
+  atajosDia,
 }: PropsTableroServicio) {
   const telefono = useEsTelefono();
   const [vistaElegida, setVista] = useState<VistaTablero>(vistaInicial);
@@ -146,6 +163,8 @@ export function TableroServicio({
   /** Festivo: no bloquea; se pregunta antes de programar o mover ahí (quirofano-dia.md §6). */
   const [confirmarFestivo, setConfirmarFestivo] = useState<{ seguir: () => void } | null>(null);
   const [desprogramando, setDesprogramando] = useState<CirugiaTablero | null>(null);
+  /** Paciente de consulta externa cuyo retiro se está confirmando en su detalle (QX). */
+  const [retirando, setRetirando] = useState<string | null>(null);
   const siEsFestivo = (fechaDestino: string, seguir: () => void) => {
     if (ctx.festivos[fechaDestino]) setConfirmarFestivo({ seguir });
     else seguir();
@@ -165,6 +184,9 @@ export function TableroServicio({
     [ctx],
   );
   const lugarTxt = useMemo(() => textoLugar(salas, ctx), [salas, ctx]);
+  /** Se cierra el día de la cirugía o después, mientras no esté cerrada (Q3B). */
+  const cerrable = (c: CirugiaTablero) =>
+    !!acciones.cerrar && c.fecha <= ctx.hoy && c.estado !== "realizada";
 
   const avisar = (a: Omit<Aviso, "clave">) => setAviso({ ...a, clave: Date.now() });
   const marcarNueva = (id: string) => {
@@ -386,9 +408,21 @@ export function TableroServicio({
           nombre={nombreDeCirugia(ctx, cirugias, detCirugia)}
           movible={movible(detCirugia)}
           acciones={
-            movible(detCirugia) && (acciones.desprogramar || acciones.confirmarMaterial) ? (
+            (movible(detCirugia) && (acciones.desprogramar || acciones.confirmarMaterial)) ||
+            cerrable(detCirugia) ? (
               <div className="mt-3 flex flex-wrap justify-end gap-2 px-2">
-                {acciones.confirmarMaterial && detCirugia.material?.estado === "solicitado" ? (
+                {cerrable(detCirugia) ? (
+                  <Boton
+                    variante="relleno"
+                    tamano="compacto"
+                    onClick={() => acciones.cerrar!(detCirugia.id)}
+                  >
+                    Cerrar a mano
+                  </Boton>
+                ) : null}
+                {movible(detCirugia) &&
+                acciones.confirmarMaterial &&
+                detCirugia.material?.estado === "solicitado" ? (
                   <Boton
                     variante="gris"
                     tamano="compacto"
@@ -404,7 +438,7 @@ export function TableroServicio({
                     Material confirmado
                   </Boton>
                 ) : null}
-                {acciones.desprogramar ? (
+                {movible(detCirugia) && acciones.desprogramar && detCirugia.fecha > ctx.hoy ? (
                   <Boton
                     variante="peligro-tintado"
                     tamano="compacto"
@@ -429,6 +463,43 @@ export function TableroServicio({
           salas={salas}
           lugares={lugaresDe(detPaciente)}
           alElegirLugar={(l) => abrirHoja(detPaciente.id, l)}
+          acciones={
+            // Retirar de la cola (QX): la jefatura, una de consulta externa sin fecha.
+            acciones.retirar &&
+            ctx.puedeProgramar &&
+            detPaciente.origen === "externa" &&
+            !detPaciente.suspension ? (
+              retirando === detPaciente.id ? (
+                <div className="mt-2">
+                  <RetirarSolicitud
+                    paciente={detPaciente.paciente}
+                    quien="jefatura"
+                    alCancelar={() => setRetirando(null)}
+                    alRetirar={async (motivo) => {
+                      const p = detPaciente;
+                      const r = await acciones.retirar!(p.id, motivo);
+                      if (!r.ok) return r.mensaje;
+                      setRetirando(null);
+                      setDetalle(null);
+                      avisar({ titulo: `${p.paciente} · retirada`, tono: "verde", icono: "exito" });
+                      return null;
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="mt-3 flex justify-end px-2">
+                  <Boton
+                    variante="peligro-tintado"
+                    tamano="compacto"
+                    onClick={() => setRetirando(detPaciente.id)}
+                    data-retirar-solicitud=""
+                  >
+                    Retirar de la cola
+                  </Boton>
+                </div>
+              )
+            ) : null
+          }
         />
       ),
     };
@@ -493,9 +564,33 @@ export function TableroServicio({
         sinMes={telefono}
         alIrASemanaProgramable={() => setFecha(fechaInicial)}
         nota={`Solo las salas y las cirugías de ${ctx.servicio}.`}
+        extra={
+          atajosDia ? (
+            <span className="qx-atajos" role="group" aria-label="Día de quirófano">
+              {(
+                [
+                  ["Hoy", ctx.hoy],
+                  ["Mañana", sumarDias(ctx.hoy, 1)],
+                ] as const
+              ).map(([texto, f]) => (
+                <button
+                  key={texto}
+                  type="button"
+                  aria-pressed={vista === "dia" && fecha === f}
+                  onClick={() => verDia(f)}
+                >
+                  {texto}
+                </button>
+              ))}
+            </span>
+          ) : null
+        }
       />
       {vista === "dia" ? (
-        <TableroDia {...propsVista} fecha={fecha} telefono={telefono} />
+        <>
+          {bandaDelDia ? bandaDelDia(fecha) : null}
+          <TableroDia {...propsVista} fecha={fecha} telefono={telefono} />
+        </>
       ) : vista === "semana" ? (
         <TableroSemana key={lunesDe(fecha)} {...propsVista} fecha={fecha} telefono={telefono} />
       ) : (
@@ -545,7 +640,10 @@ export function TableroServicio({
         ancla={detalle?.ancla ?? null}
         titulo={det?.titulo ?? ""}
         subtitulo={det?.subtitulo}
-        alCerrar={() => setDetalle(null)}
+        alCerrar={() => {
+          setDetalle(null);
+          setRetirando(null);
+        }}
         telefono={telefono}
       >
         {det?.cuerpo}

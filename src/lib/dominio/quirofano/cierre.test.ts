@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import {
+  datosCierre,
+  datosNoRealizada,
+  estadoInicial,
+  faltan,
+  pideHb,
+  sangradoMl,
+  todoLoPedido,
+  type EstadoCierre,
+} from "./cierre";
+
+const base = () =>
+  estadoInicial({
+    inicio: "2026-12-11T14:00:00Z",
+    fin: "2026-12-11T16:00:00Z",
+    cirujanoId: "c1",
+    mayor: true,
+    material: [{ clave: null, descripcion: "DHS", cantidad: 1 }],
+    ahora: Date.parse("2026-12-11T20:00:00Z"),
+  });
+
+/** El caso normal de la maqueta: Sí · Sí · No · 200 ml · herida · Usé todo · Guardar. */
+const normal = (): EstadoCierre => {
+  const e = base();
+  e.realizada = true;
+  e.planeada = true;
+  e.complicaciones = false;
+  e.sangrado = 200;
+  e.herida = "contaminada";
+  e.material = e.material.map((m) => ({ ...m, usado: true }));
+  return e;
+};
+
+describe("formulario de cierre", () => {
+  it("arranca sin tipo de herida (nunca precargado), con horas, cirujano y mayor puestos", () => {
+    const e = base();
+    expect(e.herida).toBeNull();
+    expect(new Date(e.entrada).toISOString()).toBe("2026-12-11T14:00:00.000Z");
+    expect(new Date(e.salida).toISOString()).toBe("2026-12-11T16:00:00.000Z");
+    expect(e.cirujanoId).toBe("c1");
+    expect(e.mayor).toBe(true);
+    expect(e.material[0]).toMatchObject({
+      descripcion: "DHS",
+      pedido: 1,
+      cantidad: 1,
+      usado: false,
+    });
+  });
+
+  it("sin programación (urgencia) las horas arrancan de ahora", () => {
+    const e = estadoInicial({
+      inicio: null,
+      fin: null,
+      cirujanoId: null,
+      mayor: false,
+      material: [],
+      ahora: Date.parse("2026-12-11T20:02:00Z"),
+    });
+    expect(new Date(e.salida).toISOString()).toBe("2026-12-11T20:00:00.000Z");
+    expect(e.salida - e.entrada).toBe(2 * 3600_000);
+  });
+
+  it("dice lo que falta, en orden; la herida es obligatoria", () => {
+    expect(faltan(base())).toEqual(["si se realizó"]);
+    const e = normal();
+    expect(faltan(e)).toEqual([]);
+    expect(faltan({ ...e, herida: null })).toEqual(["tipo de herida"]);
+    expect(faltan({ ...e, planeada: false })).toEqual(["cirugía realizada"]);
+    expect(
+      faltan({ ...e, planeada: false, realizadaCie9: { codigo: "79.35", texto: "RAFI fémur" } }),
+    ).toEqual([]);
+    expect(faltan({ ...e, complicaciones: true })).toEqual(["complicaciones"]);
+    expect(faltan({ ...e, sangrado: "otro", sangradoOtro: "" })).toEqual(["sangrado"]);
+    expect(faltan({ ...e, material: e.material.map((m) => ({ ...m, usado: false })) })).toEqual([
+      "material usado",
+    ]);
+    expect(faltan({ ...e, salida: e.entrada })).toEqual(["horas"]);
+  });
+
+  it("no realizada: suspendida o cancelada y su causa de la lista de su tipo", () => {
+    const e = { ...base(), realizada: false };
+    expect(faltan(e)).toEqual(["suspendida o cancelada"]);
+    expect(faltan({ ...e, tipo: "suspendida" })).toEqual(["la causa"]);
+    expect(faltan({ ...e, tipo: "suspendida", causa: "negativa_paciente" })).toEqual(["la causa"]);
+    expect(faltan({ ...e, tipo: "suspendida", causa: "falta_insumos" })).toEqual([]);
+    expect(faltan({ ...e, tipo: "cancelada", causa: "negativa_paciente" })).toEqual([]);
+    expect(
+      datosNoRealizada({ ...e, tipo: "suspendida", causa: "falta_insumos", nota: " brocas " }),
+    ).toEqual({ tipo: "suspendida", causa: "falta_insumos", detalle: null, queFalta: "brocas" });
+  });
+
+  it("Hb de control solo si pasa de 100 ml", () => {
+    expect(pideHb(100)).toBe(false);
+    expect(pideHb(101)).toBe(true);
+    expect(pideHb(null)).toBe(false);
+    expect(sangradoMl({ ...normal(), sangrado: "otro", sangradoOtro: "150" })).toBe(150);
+    expect(sangradoMl({ ...normal(), sangrado: "otro", sangradoOtro: "1.5" })).toBeNull();
+  });
+
+  it("arma lo que recibe la base", () => {
+    const e = normal();
+    expect(todoLoPedido(e)).toBe(true);
+    expect(datosCierre(e)).toEqual({
+      fue_la_planeada: true,
+      procedimiento_cie9: null,
+      procedimiento_texto: null,
+      complicaciones: false,
+      complicaciones_texto: null,
+      sangrado_ml: 200,
+      entrada: "2026-12-11T14:00:00.000Z",
+      salida: "2026-12-11T16:00:00.000Z",
+      cirujano_id: "c1",
+      mayor: true,
+      herida: "contaminada",
+      material: [{ clave: null, descripcion: "DHS", cantidad: 1, de_solicitud: true }],
+    });
+  });
+});

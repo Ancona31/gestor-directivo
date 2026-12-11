@@ -50,6 +50,8 @@ export interface PropsDetallePaciente {
   /** Primeros lugares libres (solo si se puede programar). */
   lugares: readonly LugarPropuesto[];
   alElegirLugar: (l: LugarPropuesto) => void;
+  /** Botones al pie (p. ej. «Retirar de la cola» de la jefatura, QX). */
+  acciones?: ReactNode;
 }
 
 export function tituloPaciente(p: PacienteCola) {
@@ -66,6 +68,7 @@ export function DetallePaciente({
   salas,
   lugares,
   alElegirLugar,
+  acciones,
 }: PropsDetallePaciente) {
   const inc = pildoraIncapacidad(p.incapacidad, ctx.hoy, ctx.prolongadaDias);
   const espera =
@@ -99,7 +102,8 @@ export function DetallePaciente({
           titulo={`Suspendida el ${fechaLarga(p.suspension.fecha)}`}
           icono="pausa"
         >
-          {p.suspension.lugar}: {p.suspension.causa}. Falta: {p.suspension.falta}.
+          {p.suspension.lugar ? `${p.suspension.lugar}: ` : ""}
+          {p.suspension.causa}.{p.suspension.falta ? ` Falta: ${p.suspension.falta}.` : ""}
         </Resultado>
       ) : null}
       <div className="qx-grp" style={{ marginTop: 8 }}>
@@ -207,6 +211,7 @@ export function DetallePaciente({
           </div>
         </>
       ) : null}
+      {acciones}
     </div>
   );
 }

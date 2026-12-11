@@ -26,6 +26,7 @@ import {
   destinoActivo,
   destinosDe,
   nombreVista,
+  seccionesDelPersonal,
   vistaDeRuta,
 } from "@/lib/navegacion/bloques";
 import { NOMBRE_PRODUCTO } from "@/lib/marca";
@@ -159,7 +160,8 @@ function BloquesPronto() {
 
 /**
  * Barra lateral de vidrio de la navegación por bloques (escritorio y tableta). Arriba el servicio;
- * en medio solo los destinos de la vista activa (el bloque, Inicio o Configuración); al fondo el
+ * en medio los destinos de la vista activa (el bloque, Inicio o Configuración; quien no es jefe ve
+ * una sección por bloque con lo que su rol tiene autorizado); al fondo el
  * engrane de Configuración (solo el jefe, en cualquier bloque) y la persona.
  * Atajos: ⌘/Ctrl 1…4 van a Hoy, Censo, Ingresar y Entrega desde cualquier pantalla; ⌘, abre
  * Configuración (jefe). La Entrega (destino y ⌘4) solo existe de las 05:00 a la hora de corte.
@@ -285,6 +287,23 @@ export function BarraLateralBloques({
           />
         ))}
         <BloquesPronto />
+      </>
+    );
+  } else if (!esJefe && persona) {
+    // Médicos de base, residentes y la computadora del piso: una sección por bloque, cada una con
+    // lo que su rol tiene autorizado (decisión del jefe, 11 dic). Así entran a Quirófano y vuelven
+    // a Piso desde la barra; el jefe cambia de bloque con su selector de arriba.
+    medio = (
+      <>
+        {seccionesDelPersonal(persona.tipo).map(({ bloque, destinos }) => (
+          <Seccion
+            key={bloque.clave}
+            titulo={bloque.etiqueta}
+            destinos={delPiso(destinos)}
+            actual={destinoActivo(destinos, marcado)}
+            mando={mando}
+          />
+        ))}
       </>
     );
   } else {

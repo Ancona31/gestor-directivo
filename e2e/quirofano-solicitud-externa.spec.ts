@@ -245,12 +245,14 @@ test("el mismo paciente no entra dos veces; la misma clave no duplica", async ({
   );
 });
 
-test("el residente la ve pero no la envía; no ve los destinos", async ({ page }) => {
+test("el residente no la manda: por la URL vuelve a «Mi servicio»; no ve los destinos", async ({
+  page,
+}) => {
   const j = await sembrarJefatura();
   await entrarComo(page, j, j.residente);
+  // Decisión del jefe (11 dic, QX): lo que no le toca lo regresa a «Mi servicio».
   await page.goto("/quirofano/solicitar");
-  await expect(page.getByText("Los residentes no mandan solicitudes")).toBeVisible();
-  await expect(page.locator("[data-enviar]")).toBeDisabled();
+  await expect(page).toHaveURL(/\/quirofano$/);
   await page.goto("/quirofano");
   await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Solicitar cirugía" })).toHaveCount(0);

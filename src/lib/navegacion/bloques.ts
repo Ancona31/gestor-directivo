@@ -143,6 +143,8 @@ const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
  */
 export const RUTA_SOLICITAR_EXTERNA = `${RUTA_QUIROFANO}/solicitar`;
 export const RUTA_MIS_SOLICITUDES = `${RUTA_QUIROFANO}/mis-solicitudes`;
+/** Cierre de una cirugía (Q3B): `/quirofano/cierre/<cirugía>` (QR de la hoja o «Cerrar a mano»). */
+export const RUTA_CIERRE = `${RUTA_QUIROFANO}/cierre`;
 export const RUTA_VIGENCIAS_EXTERNA = `${RUTA_QUIROFANO_CONFIGURACION}/vigencias`;
 export const QUIROFANO_SOLICITAR: DestinoNavegacion = {
   href: RUTA_SOLICITAR_EXTERNA,
@@ -163,6 +165,12 @@ const QUIROFANO_VIGENCIAS: DestinoNavegacion = {
   color: "gris",
 };
 const SOLO_QUIEN_SOLICITA = new Set([RUTA_SOLICITAR_EXTERNA, RUTA_MIS_SOLICITUDES]);
+
+/**
+ * Cirugía de urgencia (Q3C): la registra cualquiera del servicio (residentes incluidos). Se entra
+ * desde «Mi servicio» (botón «Solicitar urgencia»); no es un destino de la barra.
+ */
+export const RUTA_URGENCIA = `${RUTA_QUIROFANO}/urgencia`;
 
 /**
  * ¿Manda pacientes de consulta externa? El médico de base y el jefe (la base lo vuelve a decidir,
@@ -241,6 +249,23 @@ export function destinosDe(
  */
 export function quirofanoEnMas(persona: { esJefe: boolean }): DestinoNavegacion | null {
   return persona.esJefe ? null : { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" };
+}
+
+/**
+ * Barra lateral de quien no es jefe (decisión del jefe, 11 dic: «que tengan su propio botón en la
+ * barra lateral así como el jefe, pero solo verán lo que tienen autorizado»). Mismo patrón que el
+ * Inicio del jefe: una sección por bloque con sus destinos, ya filtrados por rol (`destinosDe` sin
+ * jefatura): el médico de base ve en Quirófano Mi servicio, Solicitar cirugía, Mis solicitudes y
+ * Vigencias; el residente y la computadora del piso, solo Mi servicio. Así entran a Quirófano y
+ * regresan a Piso desde la barra. Nunca Configuración ni la colegiada; ningún otro bloque. En el
+ * teléfono no cambia nada (pestañas de Piso; «Más» → Quirófano).
+ */
+export function seccionesDelPersonal(
+  tipo: "jefe" | "medico_base" | "residente" | null | undefined,
+): { bloque: Bloque; destinos: DestinoNavegacion[] }[] {
+  return BLOQUES.map((bloque) => ({ bloque, destinos: destinosDe(bloque.destinos, tipo) })).filter(
+    (s) => s.destinos.length > 0,
+  );
 }
 
 /** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */
@@ -400,6 +425,11 @@ export function padreDeRuta(ruta: string): Padre | null {
   // La consulta externa cuelga de «Mi servicio» (en escritorio la barra ya la muestra).
   if (dentro(r, RUTA_SOLICITAR_EXTERNA) || dentro(r, RUTA_MIS_SOLICITUDES)) {
     return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
+  }
+  // El cierre de una cirugía y la urgencia (no están en la barra) vuelven a «Mi servicio» en todos
+  // los tamaños.
+  if (dentro(r, RUTA_CIERRE) || dentro(r, RUTA_URGENCIA)) {
+    return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: false };
   }
   return null;
 }

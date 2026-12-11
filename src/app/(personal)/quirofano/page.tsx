@@ -11,10 +11,18 @@ import {
 } from "@/lib/navegacion/bloques";
 import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { leerColaPiso, leerTableroServicio } from "@/lib/datos/quirofano/programacion";
+import { leerPublicaciones } from "@/lib/datos/quirofano/publicacion";
 import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
+import { leerColaSuspendidas, leerSinCierre } from "@/lib/datos/quirofano/cierre";
+import {
+  leerUrgenciasDeLaGuardia,
+  type UrgenciasDeLaGuardia as DatosUrgencias,
+} from "@/lib/datos/quirofano/urgencias";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { TableroConectado } from "./TableroConectado";
+import { SinCierre } from "./cierre/_cierre/SinCierre";
+import { UrgenciasDeLaGuardia } from "./_urgencias/UrgenciasDeLaGuardia";
 
 export const metadata: Metadata = { title: "Quirófano" };
 
@@ -28,6 +36,10 @@ const VISTAS: readonly VistaTablero[] = ["dia", "semana", "mes"];
  * (Piso, Consulta externa, Suspendidas) y el tablero Día | Semana | Mes con las salas y SOLO las
  * cirugías del servicio (las suyas en sala colegiada, aparte). Jefe y suplente programan y mueven;
  * médicos de base y residentes ven. `?vista=dia|semana|mes&fecha=AAAA-MM-DD` abre ahí.
+ *
+ * Día de quirófano (Q3A; quirofano-dia.md §1): «Hoy» y «Mañana» abren la vista Día con su banda
+ * (tentativa o publicada, «Publicar», hoja del día y hojas quirúrgicas). El tablero con arrastre
+ * sigue ahí: lo que se mueve después de publicar queda marcado.
  */
 export default function PaginaQuirofano({ searchParams }: PageProps<"/quirofano">) {
   return (
@@ -66,7 +78,9 @@ async function Contenido({
     p_hasta: "2000-01-01",
   });
   const hoy = (hoyBd as { hoy?: string } | null)?.hoy ?? null;
-  if (!hoy) return <SinQuirofano quien={quien} />;
+  // Las urgencias no dependen de las salas: se ven aunque el quirófano aún no esté listo.
+  const urgencias = await leerUrgenciasDeLaGuardia(cliente).catch(() => null);
+  if (!hoy) return <SinQuirofano quien={quien} urgencias={urgencias} />;
   const centro = fechaPedida ?? sumarDias(hoy, 1);
   const desde = [lunesDe(centro), inicioDeMes(centro)].sort()[0];
   const hasta = sumarDias(desde, RANGO_DIAS);
@@ -74,13 +88,20 @@ async function Contenido({
   const { data: huella } = await cliente
     .schema("app")
     .rpc("quirofano_version", { p_desde: desde, p_hasta: hasta });
-  const [tablero, piso, externa, vigencias] = await Promise.all([
-    leerTableroServicio(cliente, desde, hasta),
-    leerColaPiso(cliente),
-    leerColaExterna(cliente).catch(() => []),
-    leerVigenciasExterna(cliente).catch(() => null),
-  ]);
-  if (!tablero || !tablero.servicio_hospital) return <SinQuirofano quien={quien} />;
+  const [tablero, piso, externa, vigencias, publicaciones, suspendidas, sinCierre] =
+    await Promise.all([
+      leerTableroServicio(cliente, desde, hasta),
+      leerColaPiso(cliente),
+      leerColaExterna(cliente).catch(() => []),
+      leerVigenciasExterna(cliente).catch(() => null),
+      // Publicar el día (Q3A): qué días del rango ya se publicaron y qué cambió después.
+      leerPublicaciones(cliente, desde, hasta).catch(() => null),
+      leerColaSuspendidas(cliente).catch(() => []),
+      // «Sin cierre registrado» (Q3B): la lista es del jefe y su suplente.
+      quien.esJefe ? leerSinCierre(cliente).catch(() => []) : Promise.resolve([]),
+    ]);
+  if (!tablero || !tablero.servicio_hospital)
+    return <SinQuirofano quien={quien} urgencias={urgencias} />;
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{ yo: null }}>
       <Pantalla
@@ -88,11 +109,17 @@ async function Contenido({
         subtitulo="Quirófano"
         ancho="amplio"
         acciones={<AccionesExterna quien={quien} />}
+        encabezado={
+          puedeSolicitarExterna(quien.tipo) ? <AccionesExterna quien={quien} telefono /> : undefined
+        }
       >
+        <Urgencias datos={urgencias} />
+        <SinCierre lista={sinCierre} zona={tablero.zona} />
         <TableroConectado
           tablero={tablero}
           piso={piso}
           externa={externa}
+          suspendidas={suspendidas}
           reglas={
             vigencias
               ? {
@@ -102,6 +129,7 @@ async function Contenido({
                 }
               : undefined
           }
+          publicaciones={publicaciones}
           huella={typeof huella === "string" ? huella : null}
           fechaInicial={centro}
           vistaInicial={vista}
@@ -116,12 +144,18 @@ type Quien = Awaited<ReturnType<typeof leerQuien>>;
 /**
  * La consulta externa desde «Mi servicio» (Q2B): el médico de base no tiene la barra lateral en el
  * teléfono (ni selector de bloques), así que aquí manda pacientes y ve los suyos en un toque. El
- * residente no los ve.
+ * residente no los ve. En la barra de arriba solo desde tableta: en el teléfono (390 px) no caben
+ * junto al título y se salían por la derecha (I4); ahí van debajo del título, a todo lo ancho.
  */
-function AccionesExterna({ quien }: { quien: Quien }) {
+function AccionesExterna({ quien, telefono = false }: { quien: Quien; telefono?: boolean }) {
   if (!puedeSolicitarExterna(quien.tipo)) return null;
   return (
-    <div className="flex items-center gap-2">
+    <div
+      className={
+        telefono ? "grid grid-cols-2 gap-2 md:hidden" : "flex items-center gap-2 max-md:hidden"
+      }
+      data-acciones-externa={telefono ? "telefono" : "barra"}
+    >
       <EnlaceTransicion
         href={RUTA_MIS_SOLICITUDES}
         transicion="avanzar"
@@ -141,14 +175,31 @@ function AccionesExterna({ quien }: { quien: Quien }) {
   );
 }
 
-function SinQuirofano({ quien }: { quien: Quien }) {
+/** «Urgencias de la guardia» (Q3C): la entrada a «Solicitar urgencia» y la lista de la guardia. */
+function Urgencias({ datos }: { datos: DatosUrgencias | null }) {
+  if (!datos) return null;
+  return (
+    <UrgenciasDeLaGuardia
+      zona={datos.zona}
+      guardiaTexto={datos.guardiaTexto}
+      urgencias={datos.urgencias}
+      sinCerrar={datos.sinCerrar}
+    />
+  );
+}
+
+function SinQuirofano({ quien, urgencias }: { quien: Quien; urgencias: DatosUrgencias | null }) {
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien}>
       <Pantalla
         titulo="Mi servicio"
         subtitulo="Quirófano"
         acciones={<AccionesExterna quien={quien} />}
+        encabezado={
+          puedeSolicitarExterna(quien.tipo) ? <AccionesExterna quien={quien} telefono /> : undefined
+        }
       >
+        <Urgencias datos={urgencias} />
         <EstadoVacio
           icono="bisturi"
           titulo="Todavía no hay cirugías que mostrar"

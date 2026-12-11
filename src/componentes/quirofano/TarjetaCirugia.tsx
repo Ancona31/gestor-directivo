@@ -8,11 +8,14 @@ import { IconoConBurbuja, IconoMaterial, SangreCorta } from "./Piezas";
 /** Altura según la duración: corta (≤ 1 h 30), media (≤ 2 h 30) o larga. */
 export const tamanoDe = (min: number) => (min <= 90 ? "s" : min <= 150 ? "m" : "l");
 
-/** Iconos de una cirugía: cama (piso), cambió en la colegiada, material y sangre. */
+/** Iconos de una cirugía: cama (piso), cambió en la colegiada o tras publicar, material y sangre. */
 export function IconosCirugia({
   c,
 }: {
-  c: Pick<CirugiaTablero, "origen" | "cama" | "cambioEnColegiada" | "material" | "sangre">;
+  c: Pick<
+    CirugiaTablero,
+    "origen" | "cama" | "cambioEnColegiada" | "cambioTrasPublicar" | "material" | "sangre"
+  >;
 }) {
   return (
     <>
@@ -25,6 +28,15 @@ export function IconosCirugia({
         <IconoConBurbuja
           titulo="Cambió en la colegiada"
           texto={`De ${c.cambioEnColegiada.de} a ${c.cambioEnColegiada.a}`}
+          tono="naranja"
+        >
+          <Icono nombre="lapiz" />
+        </IconoConBurbuja>
+      ) : null}
+      {c.cambioTrasPublicar ? (
+        <IconoConBurbuja
+          titulo="Cambió después de publicar"
+          texto={c.cambioTrasPublicar.texto}
           tono="naranja"
         >
           <Icono nombre="lapiz" />
@@ -60,6 +72,7 @@ export function TarjetaCirugia({ cirugia: c, movible, nueva, alTocar }: PropsTar
       data-tam={tamanoDe(c.duracionMin)}
       data-estado={c.estado}
       data-nuevo={nueva ? "" : undefined}
+      data-cambio-publicado={c.cambioTrasPublicar ? "" : undefined}
       data-cirugia={c.id}
       data-arrastre={movible ? `cirugia:${c.id}` : undefined}
       data-burbuja-fila=""

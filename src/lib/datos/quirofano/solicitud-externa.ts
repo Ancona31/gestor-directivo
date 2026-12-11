@@ -7,11 +7,17 @@
  *                                    en la unidad y la versión de la configuración.
  *  - leerColaExterna()               `app.cola_externa()`: la pestaña «Consulta externa» (Q2A la
  *                                    pasa a `PacienteCola` con `pacienteDeColaExterna`).
- *  - leerMisSolicitudes()            `app.mis_solicitudes()`: las que mandó quien mira.
+ *  - leerMisSolicitudes()            `app.mis_solicitudes()`: las que mandó quien mira, con su
+ *                                    retiro (0891) si se sacó de la cola y la causa si se
+ *                                    suspendió o canceló (las dos en la misma lectura, 0954).
  *  - leerArchivosDeSolicitud(id)     archivos confirmados de una solicitud (por punto).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { FilaColaExterna, EstadoSolicitud } from "@/lib/dominio/quirofano/solicitud-externa";
+import type {
+  EstadoSolicitud,
+  FilaColaExterna,
+  RetiroSolicitud,
+} from "@/lib/dominio/quirofano/solicitud-externa";
 import { VIGENCIAS_DE_FABRICA, type PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
 import type { VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
 
@@ -80,6 +86,25 @@ export interface MiSolicitud {
   /** Si ya tiene fecha (Q2A): día quirúrgico, turno e inicio. */
   programada: { fecha: string; turno: string | null; inicio: string | null } | null;
   archivos: number;
+  /** Retiro lógico (QX, 0891): quién, cuándo y por qué; null si sigue viva. */
+  retiro: RetiroSolicitud | null;
+  /** Q3B: la causa de la suspensión o cancelación («Material · falta de insumos»). */
+  suspension: { tipo: "suspendida" | "cancelada"; causa: string; queFalta: string | null } | null;
+}
+
+function suspensionDe(v: unknown): MiSolicitud["suspension"] {
+  const x = v as { tipo?: unknown; causa_texto?: unknown; que_falta?: unknown } | null;
+  if (
+    !x ||
+    (x.tipo !== "suspendida" && x.tipo !== "cancelada") ||
+    typeof x.causa_texto !== "string"
+  )
+    return null;
+  return {
+    tipo: x.tipo,
+    causa: x.causa_texto,
+    queFalta: typeof x.que_falta === "string" ? x.que_falta : null,
+  };
 }
 
 export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSolicitud[]> {
@@ -115,8 +140,17 @@ export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSo
             }
           : null,
       archivos: r.archivos ?? 0,
+      retiro: retiroDe(r.retiro),
+      suspension: suspensionDe(r.suspension),
     };
   });
+}
+
+/** El retiro (0891) como lo da `app.mis_solicitudes` (0954): `{en, motivo, por_mi}` o null. */
+function retiroDe(v: unknown): RetiroSolicitud | null {
+  const x = v as { en?: unknown; motivo?: unknown; por_mi?: unknown } | null;
+  if (!x || typeof x.en !== "string" || typeof x.motivo !== "string") return null;
+  return { en: x.en, motivo: x.motivo, porMi: x.por_mi === true };
 }
 
 export interface ArchivoDeSolicitud {
