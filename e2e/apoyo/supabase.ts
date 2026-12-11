@@ -564,8 +564,12 @@ export function tokenFalso(): string {
   return randomBytes(32).toString("base64url");
 }
 
-/** IP de documentación (2001:db8::/32) distinta por prueba, para no compartir el freno de intentos. */
+/**
+ * IP de documentación (2001:db8::/32) distinta por prueba, para no compartir el freno de intentos.
+ * Cambia su red /64 (no solo el final): los frenos por origen de la base (0825) cuentan una IPv6 por
+ * su /64, que es lo que tiene un solo cliente.
+ */
 export function ipDePrueba(): string {
   const [a, b] = [randomBytes(2).toString("hex"), randomBytes(2).toString("hex")];
-  return `2001:db8::${a}:${b}`;
+  return `2001:db8:${a}:${b}::1`;
 }
