@@ -86,7 +86,10 @@ begin
                                        gen_random_uuid());
   perform app.fn_resolver_pendiente(p.id, 'Ya está') from public.pendientes p
    where p.estancia_id = est and p.estado = 'abierto' and p.tipo in ('ecg', 'rx_torax', 'rx_lesion');
-  perform app.fn_capturar_valoracion(est, 'vpa', 'apto', app.fecha_merida(now()), null, null, gen_random_uuid(), null);
+  -- La fecha de hoy de SU unidad (B está en otra zona: a medianoche de A, B sigue en el día anterior).
+  perform app.fn_capturar_valoracion(est, 'vpa', 'apto',
+    (select d.hoy from dias d where d.unidad in ('a1', 'a2') and pg_temp.u(d.unidad) = (select e.unidad_id from public.estancias e where e.id = est)),
+    null, null, gen_random_uuid(), null);
 end $$;
 create or replace function pg_temp.estado(est uuid) returns text
 language sql security definer as $$ select estado::text from public.estancias where id = est $$;
