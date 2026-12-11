@@ -1,6 +1,6 @@
 # Especificación · Modo colegiado de Quirófano (borrador 5, 9-dic-2026)
 
-**Estado: borrador para aprobación de Ángel. No autoriza a construir.** El origen de cada punto está
+**Estado: aprobado por Ángel para construir (11-dic-2026); ver `quirofano.md`.** El origen de cada punto está
 en `docs/especificacion/origen/colegiada.md` (etiquetas [Ángel], [Aceptada], [Claude], [No se habló]).
 Aquí, lo que no salió de Ángel va marcado **(por confirmar)**.
 

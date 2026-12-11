@@ -1,6 +1,6 @@
 # Especificación · Día de quirófano: publicar, hojas, cierre, suspensión y urgencias (borrador 1, 10-dic-2026)
 
-**Estado: borrador para aprobación de Ángel. No autoriza a construir.** Origen:
+**Estado: aprobado por Ángel para construir (11-dic-2026); ver `quirofano.md`.** Origen:
 `docs/especificacion/origen/dia-de-quirofano.md`, `origen/quirurgico.md` §8, §10, §11 y §15,
 `docs/decisiones/2026-11-30-cirugias-sin-salida.md` y `docs/especificacion/censo.md` §15 (formulario de
 cierre). Lo que no salió de Ángel va marcado **(por confirmar)**.
