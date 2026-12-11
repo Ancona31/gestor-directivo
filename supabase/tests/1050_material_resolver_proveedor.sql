@@ -377,7 +377,7 @@ create temp table antes_a on commit drop as
     from public.material_cambios_proveedor m where m.servicio_id = pg_temp.u('b1');
 grant select on antes_a to public;
 create temp table juego_a on commit drop as
-  select id from public.juegos_material where servicio_id = pg_temp.u('b1');
+  select id from public.juegos_material where servicio_id = pg_temp.u('b1') and nombre = 'Tornillería de prueba 1050';
 grant select on juego_a to public;
 set local role authenticated;
 select pg_temp.cuenta(pg_temp.u('f2'), pg_temp.u('92'));
