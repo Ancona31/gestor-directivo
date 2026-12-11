@@ -16,7 +16,7 @@ export interface CodigoGenerado {
   codigo: string;
   /** bytea para PostgREST («\\x…»): fn_nuevo_codigo_alta y fn_dar_codigo_pin. */
   huella: string;
-  /** 68 hex (huella y versión, 0824): el campo «huella» de fn_alta_colegiada_en_bloque. */
+  /** 64 hex, sin versión: el campo «huella» de fn_alta_colegiada_en_bloque (contrato). */
   huellaHex: string;
 }
 

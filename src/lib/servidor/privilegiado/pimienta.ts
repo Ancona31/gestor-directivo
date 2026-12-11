@@ -250,9 +250,10 @@ export async function codigosParaJefatura(
 }
 
 /**
- * Códigos y sus huellas con la vigente y su versión (0824): `huella` en bytea y `huellaHex` en 68
- * hex (32 bytes de HMAC y 2 de versión). Interna: quien la llama ya comprobó la sesión. Lanza
- * FaltaPimienta si la pimienta no sirve.
+ * Códigos y sus huellas con la vigente: `huella` en bytea con su versión detrás (0824: 32 bytes de
+ * HMAC y 2 de versión) y `huellaHex` en 64 hex SIN versión, el campo «huella» de las altas en bloque
+ * de colegiada y proveedores (contrato con Quirófano: no cambia). Interna: quien la llama ya
+ * comprobó la sesión. Lanza FaltaPimienta si la pimienta no sirve.
  */
 export function codigosNuevos(
   cuantos: number,
@@ -260,7 +261,8 @@ export function codigosNuevos(
   const { vigente } = pimientas();
   return Array.from({ length: cuantos }, () => {
     const codigo = generarCodigo();
-    const bytes = conVersion(huellaCodigo(vigente.bytes, codigo), vigente.version);
-    return { codigo, huella: comoBytea(bytes), huellaHex: bytes.toString("hex") };
+    const sola = huellaCodigo(vigente.bytes, codigo);
+    const bytes = conVersion(sola, vigente.version);
+    return { codigo, huella: comoBytea(bytes), huellaHex: sola.toString("hex") };
   });
 }

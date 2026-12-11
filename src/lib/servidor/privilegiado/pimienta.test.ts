@@ -169,17 +169,18 @@ describe("rotación de la pimienta (0815)", () => {
 });
 
 describe("códigos nuevos con su versión (0824)", () => {
-  it("huella de 34 bytes: HMAC de la vigente y su versión; 68 hex para el alta en bloque", () => {
+  it("huella de 34 bytes: HMAC de la vigente y su versión; 64 hex sin versión para el alta en bloque", () => {
     const pimienta = randomBytes(32);
     const antes = process.env.ACCESO_PIMIENTA;
     process.env.ACCESO_PIMIENTA = pimienta.toString("base64");
     try {
       const [c] = codigosNuevos(1);
-      expect(c.huellaHex).toMatch(/^[0-9a-f]{68}$/);
-      const bytes = Buffer.from(c.huellaHex, "hex");
+      // Para las altas en bloque (contrato con Quirófano): 64 hex, sin versión.
+      expect(c.huellaHex).toBe(huellaCodigo(pimienta, c.codigo).toString("hex"));
+      const bytes = Buffer.from(c.huella.slice(2), "hex");
+      expect(bytes).toHaveLength(34);
       expect(bytes.subarray(0, 32).equals(huellaCodigo(pimienta, c.codigo))).toBe(true);
       expect(bytes.readUInt16BE(32)).toBe(versionDePimienta(pimienta));
-      expect(c.huella).toBe(`\\x${c.huellaHex}`);
       delete process.env.ACCESO_PIMIENTA;
       expect(() => codigosNuevos(1)).toThrow(/ACCESO_PIMIENTA/);
     } finally {
