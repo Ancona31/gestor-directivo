@@ -1123,6 +1123,7 @@ begin
     ('app.cuenta_reciente(text, interval)', '{}'),
     ('app.tarea_de_accesos_programada()', '{}'),
     ('app.salud_acceso()', '{service_role}'),
+    ('app.registrar_limite_anonimos(text, text)', '{service_role}'),
     ('app.salud_acceso_del_servicio()', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables

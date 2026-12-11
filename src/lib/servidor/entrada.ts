@@ -1,7 +1,7 @@
 "use server";
 
 import { mensajeIncorrecto, type TipoCodigo } from "@/lib/acceso/codigos";
-import { PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
+import { DEMASIADAS_ENTRADAS, PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
 import { problemaPinNuevo } from "@/lib/acceso/pin";
 import type { MiEquipo } from "@/lib/acceso/mis-equipos";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -10,6 +10,7 @@ import {
   buscarPersonas,
   entrarConCodigo,
   entrarConPin,
+  esLimiteDeAnonimos,
   revisarCodigo,
   type Canje,
   type Coincidencia,
@@ -96,7 +97,8 @@ export async function entrarConNombre(ref: string, pin: string): Promise<Respues
   let r: Awaited<ReturnType<typeof entrarConPin>>;
   try {
     r = await entrarConPin(ref, pin);
-  } catch {
+  } catch (e) {
+    if (esLimiteDeAnonimos(e)) return { resultado: "error", mensaje: DEMASIADAS_ENTRADAS };
     return { resultado: "error", mensaje: "No se pudo comprobar. Vuelve a intentarlo." };
   }
   return traducir(r.resultado, r.pausadoHasta, r.canje);
@@ -206,7 +208,14 @@ export async function entrarConCodigoEscrito(
 ): Promise<RespuestaEntradaCodigo> {
   if (pinNuevo !== undefined && problemaPinNuevo(pinNuevo))
     return { resultado: "error", restantes: null, mensaje: problemaPinNuevo(pinNuevo) };
-  const r = await entrarConCodigo(String(ref), String(texto)).catch(() => null);
+  let r: Awaited<ReturnType<typeof entrarConCodigo>> | null;
+  try {
+    r = await entrarConCodigo(String(ref), String(texto));
+  } catch (e) {
+    if (esLimiteDeAnonimos(e))
+      return { resultado: "error", restantes: null, mensaje: DEMASIADAS_ENTRADAS };
+    r = null;
+  }
   if (!r) return { resultado: "error", restantes: null, mensaje: mensajeCodigo("error", null) };
   if (r.resultado !== "ok" || !r.canje || !r.tipo)
     return {

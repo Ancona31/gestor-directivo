@@ -8,6 +8,10 @@
 export const PIN_NO_DISPONIBLE =
   "La entrada con PIN no está disponible por un problema del servidor. Avisa a tu jefatura.";
 
+/** Supabase rechazó la sesión nueva por su límite de inicios anónimos por hora (429). */
+export const DEMASIADAS_ENTRADAS =
+  "Hay demasiadas entradas en este momento. Espera un minuto e inténtalo de nuevo.";
+
 /** Lo que falta, para la jefatura (aviso rojo de Jefatura › Accesos y sus acciones). */
 export type FaltaDeAcceso =
   | "pimienta_falta"
@@ -16,6 +20,7 @@ export type FaltaDeAcceso =
   | "pimienta_misma_version"
   | "pimienta_desconocida"
   | "anonimos_apagados"
+  | "limite_anonimos"
   | "sin_direccion"
   | "tarea_sin_programar";
 
@@ -32,6 +37,8 @@ export const TEXTO_FALTA: Record<FaltaDeAcceso, string> = {
     "Hubo intentos de PIN o código que el servidor no pudo comprobar: se guardaron con otra clave (ACCESO_PIMIENTA). Revisa la clave en Vercel; si se perdió, manda a cada quien un código para crear su PIN nuevo.",
   anonimos_apagados:
     "Supabase no deja crear sesiones nuevas: enciende los inicios anónimos (Authentication › Sign In / Providers › Allow anonymous sign-ins). Nadie puede entrar en un equipo nuevo hasta entonces.",
+  limite_anonimos:
+    "Supabase rechazó entradas en las últimas 24 horas por su límite de inicios anónimos por hora. Súbelo en Supabase › Authentication › Rate Limits (recomendado 1000 por hora).",
   sin_direccion: "Tu hospital no tiene dirección para entrar. Avisa a quien administra la app.",
   tarea_sin_programar:
     "La tarea diaria del acceso no está programada en Supabase (pg_cron: mantener_accesos). Los equipos inactivos no se cierran solos.",

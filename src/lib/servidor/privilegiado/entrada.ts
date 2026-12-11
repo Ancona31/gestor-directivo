@@ -81,6 +81,40 @@ function opcionesCookie(maxAge: number) {
   };
 }
 
+/**
+ * Supabase respondió 429 a signInAnonymously: su límite de inicios anónimos por hora (que cuenta la
+ * IP de este servidor, no la del teléfono). La persona ve DEMASIADAS_ENTRADAS; la jefatura, el aviso.
+ */
+export class LimiteDeAnonimos extends Error {
+  constructor() {
+    super("Límite de inicios anónimos de Supabase");
+    this.name = "LimiteDeAnonimos";
+  }
+}
+
+export function esLimiteDeAnonimos(e: unknown): e is LimiteDeAnonimos {
+  return e instanceof LimiteDeAnonimos;
+}
+
+/** ¿Es el 429 del límite de inicios anónimos? */
+export function esRespuestaDeLimite(error: { status?: number; code?: string } | null): boolean {
+  return error?.status === 429 || error?.code === "over_request_rate_limit";
+}
+
+/** Apunta el 429 en la bitácora del servicio del boleto o del enlace (nunca falla hacia arriba). */
+export async function apuntarLimiteDeAnonimos(de: { boleto?: string; enlace?: string }) {
+  await clientePrivilegiado()
+    .schema("app")
+    .rpc("registrar_limite_anonimos", {
+      p_boleto: de.boleto ?? (null as unknown as string),
+      p_enlace: de.enlace ?? (null as unknown as string),
+    })
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
 function falla(que: string, error: { message: string } | null): never {
   throw new Error(`${que} falló: ${error?.message ?? "sin datos"}`);
 }
@@ -189,6 +223,10 @@ async function canjear(boleto: string, equipo: string, recordar: boolean): Promi
   const { data: previas } = await cliente.auth.getClaims().catch(() => ({ data: null }));
   const anterior = previas?.claims?.is_anonymous ? (previas.claims.sub as string) : null;
   const { data: alta, error: errorAlta } = await cliente.auth.signInAnonymously();
+  if (esRespuestaDeLimite(errorAlta)) {
+    await apuntarLimiteDeAnonimos({ boleto });
+    throw new LimiteDeAnonimos();
+  }
   if (errorAlta || !alta.user) falla("signInAnonymously", errorAlta);
   const { data, error } = await clientePrivilegiado().schema("app").rpc("canjear_boleto", {
     p_boleto: boleto,

@@ -38,6 +38,10 @@ insert into public.eventos_acceso (unidad_id, servicio_id, personal_id, tipo, de
   (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('c1'), 'pimienta_desconocida', 'prueba', now() - interval '20 hours'),
   (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('c1'), 'pimienta_desconocida', 'prueba', now()),
   (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('c1'), 'pimienta_desconocida', 'prueba', now() - interval '3 days');
+-- Un boleto de A que Supabase no dejó canjear (429): lo apunta el servidor.
+create temp table bol on commit drop as
+  select app.emitir_boleto(pg_temp.u('c1'), 'pin', sha256('equipo-826'), 'Tel', null) as b;
+grant select on bol to public;
 grant execute on all functions in schema pg_temp to public;
 
 do $$
@@ -49,6 +53,27 @@ begin
   assert not has_function_privilege('anon', 'app.salud_acceso_del_servicio()', 'EXECUTE');
   assert not has_function_privilege('service_role', 'app.salud_acceso_del_servicio()', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.tarea_de_accesos_programada()', 'EXECUTE');
+end $$;
+
+-- ── Límite de inicios anónimos (429) ───────────────────────────────────────────
+set local role service_role;
+do $$
+begin
+  perform app.registrar_limite_anonimos((select b from bol), null);
+  perform app.registrar_limite_anonimos((select b from bol), null);
+  perform app.registrar_limite_anonimos('no-existe', null);
+  perform app.registrar_limite_anonimos(null, 'enlace-que-no-existe');
+end $$;
+reset role;
+do $$
+begin
+  assert (select count(*) from public.eventos_acceso where tipo = 'limite_anonimos'
+           and servicio_id = pg_temp.u('b1')) = 2;
+  assert (select count(*) from public.notificaciones where tipo = 'limite_anonimos'
+           and servicio_id = pg_temp.u('b1')) = 1, 'un aviso por hora';
+  assert not exists (select from public.eventos_acceso where tipo = 'limite_anonimos'
+                      and servicio_id = pg_temp.u('b2'));
+  assert not has_function_privilege('authenticated', 'app.registrar_limite_anonimos(text, text)', 'EXECUTE');
 end $$;
 
 -- ── En agregado ────────────────────────────────────────────────────────────────
@@ -83,7 +108,7 @@ declare
   r record;
 begin
   select * into r from app.salud_acceso_del_servicio();
-  assert r.con_direccion and r.fallas_de_clave = 2, r::text;
+  assert r.con_direccion and r.fallas_de_clave = 2 and r.limite_anonimos = 2, r::text;
 end $$;
 select pg_temp.como(pg_temp.u('f2'));
 do $$
@@ -91,7 +116,7 @@ declare
   r record;
 begin
   select * into r from app.salud_acceso_del_servicio();
-  assert not r.con_direccion and r.fallas_de_clave = 0, r::text;
+  assert not r.con_direccion and r.fallas_de_clave = 0 and r.limite_anonimos = 0, r::text;
 end $$;
 select pg_temp.como(null);
 do $$

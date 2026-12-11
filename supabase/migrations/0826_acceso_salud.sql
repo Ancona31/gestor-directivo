@@ -14,11 +14,46 @@
 --    En agregado, para /api/salud y la prueba de humo: cuántas unidades hay y cuántas no tienen
 --    dirección vigente (0822 lo impide; si aparece una, algo se saltó la regla).
 -- 3. app.salud_acceso_del_servicio() → table (con_direccion boolean, tarea_programada boolean,
---                                             fallas_de_clave integer)       [authenticated]
+--                                             fallas_de_clave integer, limite_anonimos integer)
+--                                                                           [authenticated]
 --    Jefe o suplente del servicio de la sesión (42501 a los demás): si SU unidad tiene dirección,
 --    si la tarea está programada y cuántos intentos de las últimas 24 h en su servicio no se
---    pudieron comprobar por la clave del servidor ('pimienta_desconocida', 0824). Para el aviso
---    rojo de Jefatura › Accesos.
+--    pudieron comprobar por la clave del servidor ('pimienta_desconocida', 0824) y cuántas
+--    entradas rechazó Supabase por su límite de inicios anónimos ('limite_anonimos', 4). Para el
+--    aviso rojo de Jefatura › Accesos.
+-- 4. app.registrar_limite_anonimos(p_boleto text, p_enlace text) → void         [service_role]
+--    Supabase respondió 429 a signInAnonymously (su límite de inicios anónimos por hora, que cuenta
+--    la IP del servidor, no la del teléfono): el servidor lo apunta con el boleto que no pudo
+--    canjear o con el enlace que no pudo abrir (de ahí sale el servicio; nunca viaja un id).
+--    Registra 'limite_anonimos' y avisa (urgente) a la jefatura, una vez por hora y servicio.
+
+do $$ begin perform app.agregar_tipos_evento_acceso(array['limite_anonimos']); end $$;
+
+create or replace function app.registrar_limite_anonimos(p_boleto text, p_enlace text)
+returns void
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid;
+begin
+  if p_boleto is not null then
+    select b.servicio_id into v_servicio from privado.boletos_acceso b
+     where b.huella = pg_catalog.sha256(convert_to(p_boleto, 'UTF8'));
+  elsif p_enlace is not null then
+    select e.servicio_id into v_servicio from privado.enlaces_acceso e
+     where e.token_hash = pg_catalog.sha256(convert_to(p_enlace, 'UTF8'));
+  end if;
+  if v_servicio is null then
+    return;
+  end if;
+  perform app.registrar_evento_acceso(v_servicio, 'limite_anonimos', null, null,
+    'Supabase rechazó una entrada por su límite de inicios anónimos por hora');
+  perform app.fn_notificar(v_servicio, 'limite_anonimos', 'urgente',
+    'Supabase está rechazando entradas',
+    'limite_anonimos:' || v_servicio::text || ':' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24'),
+    'Se llegó al límite de inicios anónimos por hora de Supabase. Súbelo en Supabase › Authentication › Rate Limits (recomendado 1000 por hora).');
+end $$;
+revoke all on function app.registrar_limite_anonimos(text, text) from public, anon, authenticated, service_role;
+grant execute on function app.registrar_limite_anonimos(text, text) to service_role;
 
 create or replace function app.tarea_de_accesos_programada()
 returns boolean
@@ -49,7 +84,8 @@ revoke all on function app.salud_acceso() from public, anon, authenticated, serv
 grant execute on function app.salud_acceso() to service_role;
 
 create or replace function app.salud_acceso_del_servicio()
-returns table (con_direccion boolean, tarea_programada boolean, fallas_de_clave integer)
+returns table (con_direccion boolean, tarea_programada boolean, fallas_de_clave integer,
+               limite_anonimos integer)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.servicio_id();
@@ -64,7 +100,10 @@ begin
            app.tarea_de_accesos_programada(),
            (select count(*)::integer from public.eventos_acceso e
              where e.servicio_id = v_servicio and e.unidad_id = v_unidad
-               and e.tipo = 'pimienta_desconocida' and e.ocurrido_en > now() - interval '24 hours');
+               and e.tipo = 'pimienta_desconocida' and e.ocurrido_en > now() - interval '24 hours'),
+           (select count(*)::integer from public.eventos_acceso e
+             where e.servicio_id = v_servicio and e.unidad_id = v_unidad
+               and e.tipo = 'limite_anonimos' and e.ocurrido_en > now() - interval '24 hours');
 end $$;
 revoke all on function app.salud_acceso_del_servicio() from public, anon, authenticated, service_role;
 grant execute on function app.salud_acceso_del_servicio() to authenticated;

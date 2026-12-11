@@ -328,7 +328,7 @@ export type Database = {
 { Args: { "p_huella": string,"p_persona": string,"p_unidad": string }; Returns: Record<string, unknown>
                            },
 "comprobar_pin":
-{ Args: { "p_clase": string,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
+{ Args: { "p_clase": string,"p_origen_frenado"?: boolean,"p_persona": string,"p_pin_v1"?: string,"p_prehash": string }; Returns: string
                            },
 "config_censo":
 { Args: { "servicio": string }; Returns: Json
@@ -400,8 +400,8 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
-"cuenta_desde_el_primero":
-{ Args: { "p_clave": string,"p_dura": string }; Returns: number
+"cuenta_reciente":
+{ Args: { "p_clave": string,"p_intervalo": string }; Returns: number
                            },
 "cuota_de_fabrica_al_dia":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -1770,9 +1770,6 @@ export type Database = {
 "intento_de_codigo":
 { Args: { "p_equipo": string,"p_huella": string,"p_unidad": string }; Returns: undefined
                            },
-"intentos_en_ventana":
-{ Args: { "p_clave": string,"p_ventana": string }; Returns: number
-                           },
 "jefe":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -2482,6 +2479,9 @@ export type Database = {
 "registrar_lectura":
 { Args: { "accion": string,"objeto_id": string,"objeto_tipo": string }; Returns: undefined
                            },
+"registrar_limite_anonimos":
+{ Args: { "p_boleto": string,"p_enlace": string }; Returns: undefined
+                           },
 "registrar_llegada_urgencias":
 { Args: { "p_aproximada"?: boolean,"p_estancia": string,"p_llegada": string }; Returns: Database["public"]['Tables']["esperas_de_cama"]['Row']
                           SetofOptions: {
@@ -2608,7 +2608,7 @@ export type Database = {
                            },
 "salud_acceso_del_servicio":
 { Args: Record<PropertyKey, never>; Returns: {
-              "con_direccion": boolean,"fallas_de_clave": number,"tarea_programada": boolean
+              "con_direccion": boolean,"fallas_de_clave": number,"limite_anonimos": number,"tarea_programada": boolean
             }[]
                            },
 "semaforo_de":
@@ -2732,6 +2732,9 @@ export type Database = {
                            },
 "sugerencias_laboratorio":
 { Args: { "p_prefijo"?: string }; Returns: Json
+                           },
+"sumar_al_minuto":
+{ Args: { "p_clave": string }; Returns: undefined
                            },
 "tarea_de_accesos_programada":
 { Args: Record<PropertyKey, never>; Returns: boolean

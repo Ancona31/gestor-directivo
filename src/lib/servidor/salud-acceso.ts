@@ -29,6 +29,7 @@ export async function faltasDelAcceso(cliente: ClienteSupabase): Promise<FaltaDe
     if (!base.con_direccion) faltan.push("sin_direccion");
     if (base.fallas_de_clave > 0 && !pimienta) faltan.push("pimienta_desconocida");
     if (!base.tarea_programada) faltan.push("tarea_sin_programar");
+    if (base.limite_anonimos > 0) faltan.push("limite_anonimos");
   }
   return faltan;
 }
