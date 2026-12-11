@@ -296,6 +296,17 @@ Pendiente:
 - Intermitente sin causa confirmada: `pase-de-visita:185` / `:327` (Esc durante un refresco en vivo a veces vuelve al pase); `tarjeta-del-pase:504` falló una vez con carga.
 - Decisiones del reporte r3 sin confirmar por Ángel (creatinina con un solo rango; extremos del rango cuentan como normales; los 5 del pase solo cambian la tarjeta; PCR vieja sin unidad va solo a la tabla).
 
+## Estado al 9 dic (mañana): glucosa en tres bandas en staging
+
+En staging: **PR 70** (versión `c4827c0`, migraciones hasta la **0711**; siguiente libre de Piso **0712**).
+
+- **s1 (`0711`)** — glucosa decidida por Ángel el 9 dic: menor de 60 rojo «hipoglucemia»; 60–125 normal; 126–190 amarillo de alerta (no bloquea ni genera pendiente); mayor de 190 rojo «descontrol metabólico» y no operable (el corte baja de 200 a 190, un solo número). El amarillo se ve en gráfica, tabla, impresos, ficha, censo y pase. El pase usa ahora los cortes del servicio.
+
+Pendiente:
+
+- `e2e/residentes-guardias.spec.ts` (5 pruebas de la entrega de guardia) falla si corre entre las 05:00 y las 07:00 de Mérida: depende de la hora real. Hasta arreglarlo, no abrir PR en esa ventana.
+- Decisiones del reporte s1 sin confirmar por Ángel.
+
 ## Estado al 10 dic: Acceso cerrado (rama `acceso-cierre`, sin push)
 
 Rama `acceso-cierre` desde `origin/acceso`: migraciones **0800–0815** (siguiente libre de Acceso **0816**; Quirófano empieza en 0850). Reporte: `docs/estado/reportes/acceso-cierre.md`; plan con lo que cambió al construir: `docs/propuestas/acceso-plan-tecnico.md` §9.

@@ -1,0 +1,396 @@
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { esperarHidratacion } from "./apoyo/reposo";
+import {
+  clienteAnonimo,
+  clienteDePruebas,
+  crearEnlacePersona,
+  dispositivoDe,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * u1 · Secciones plegables de la ficha (Ángel, 11 dic): «Protocolo prequirúrgico» y «Pendientes»
+ * se pliegan como «Más»; plegadas dicen en el encabezado qué falta y cuántos pendientes quedan
+ * (con los prioritarios aparte); quedan como se dejaron en el aparato y para todos los pacientes;
+ * el «en vivo» cambia la cuenta sin abrirlas, y un enlace a un pendiente abre su sección. En el
+ * teléfono y en la computadora. Datos ficticios; nada depende de la hora del día.
+ * Con CAPTURAS_U1=1 deja capturas en docs/capturas/u1-ficha-secciones-colapsables/.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.describe.configure({ timeout: 240_000 });
+
+const CAPTURAS = process.env.CAPTURAS_U1 === "1";
+const RAIZ = resolve("docs/capturas/u1-ficha-secciones-colapsables");
+const bd = () => clienteDePruebas();
+const nss = () => `98${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+const EN_VIVO = { timeout: 10_000 };
+
+const PROTOCOLO = [
+  "labs_prequirurgicos",
+  "labs_tomados",
+  "tomar_tsh",
+  "ecg",
+  "rx_lesion",
+  "rx_torax",
+  "vpo",
+  "vpa",
+];
+
+type Dispositivo = Awaited<ReturnType<typeof dispositivoDe>>;
+
+function sinError<T>(r: { data: T | null; error: { message: string } | null }, que: string): T {
+  if (r.error) throw new Error(`${que}: ${r.error.message}`);
+  return r.data as T;
+}
+
+async function ingresar(d: Dispositivo, nombre: string, cama: string, protocolo: boolean) {
+  const r = sinError(
+    await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: crypto.randomUUID(),
+      p_nombre_completo: nombre,
+      p_via_ingreso: "urgencias",
+      p_nss: nss(),
+      // 76 años: el protocolo lleva VPO y VPA.
+      p_agregado: "1M1950OR",
+      p_diagnostico_cie10: "S52.5",
+      p_diagnostico_texto: "Fractura de radio distal izquierdo",
+      p_lado: "izquierdo",
+      p_cama: cama,
+      p_comorbilidades: [],
+      p_sin_alergias_conocidas: true,
+      p_anticoagulante: false,
+      p_requiere_protocolo: protocolo,
+    } as never),
+    "ingreso",
+  ) as unknown as { estancia_id: string };
+  return r.estancia_id;
+}
+
+async function otro(d: Dispositivo, estanciaId: string, texto: string) {
+  const r = sinError(
+    await d.schema("app").rpc("fn_crear_pendiente", {
+      p_estancia: estanciaId,
+      p_tipo: "otro",
+      p_descripcion: texto,
+    } as never),
+    "otro",
+  ) as unknown as { id: string };
+  return r.id;
+}
+
+async function abiertos(estanciaId: string) {
+  const { data } = await bd()
+    .from("pendientes")
+    .select("id, tipo")
+    .eq("estancia_id", estanciaId)
+    .eq("estado", "abierto");
+  return (data ?? []) as { id: string; tipo: string }[];
+}
+
+/** Todo el protocolo hecho, salvo los tipos de `deja` (la VPA se deja sin capturar). */
+async function avanzarProtocolo(d: Dispositivo, estanciaId: string, deja: string[] = []) {
+  sinError(
+    await d.schema("app").rpc("fn_capturar_laboratorios", {
+      p_estancia: estanciaId,
+      p_hb: 13.1,
+      p_tp_seg: 12,
+      p_plaquetas: 240000,
+      p_tomado_en: new Date().toISOString(),
+    } as never),
+    "laboratorios",
+  );
+  for (const tipo of ["vpo", "vpa"].filter((t) => !deja.includes(t)))
+    sinError(
+      await d.schema("app").rpc("fn_capturar_valoracion", {
+        p_estancia: estanciaId,
+        p_tipo: tipo,
+        p_resultado: "apto",
+      } as never),
+      tipo,
+    );
+  for (let vuelta = 0; vuelta < 2; vuelta++)
+    for (const p of await abiertos(estanciaId))
+      if (
+        ["labs_prequirurgicos", "labs_tomados", "ecg", "rx_lesion", "rx_torax"].includes(p.tipo) &&
+        !deja.includes(p.tipo)
+      )
+        sinError(
+          await d
+            .schema("app")
+            .rpc("fn_decidir_pendiente", { p_pendiente: p.id, p_decision: "hecho" } as never),
+          "pendiente",
+        );
+}
+
+async function marcarPrioritario(j: Jefatura, pendienteId: string) {
+  const c = clienteAnonimo();
+  const { error } = await c.auth.signInWithPassword({ email: j.correo, password: j.contrasena });
+  if (error) throw new Error(`jefe: ${error.message}`);
+  sinError(
+    await c.schema("app").rpc("fn_prioridad_marcar", { p_pendiente: pendienteId } as never),
+    "marcar",
+  );
+}
+
+interface Escenario {
+  j: Jefatura;
+  residente: Dispositivo;
+  /** Protocolo sin empezar, dos pendientes (uno prioritario). */
+  a: { id: string; nombre: string; prioritario: string; ecg: string };
+  /** Protocolo completo. */
+  b: { id: string; nombre: string };
+  /** Sin protocolo y sin pendientes. */
+  c: { id: string; nombre: string };
+  /** Le faltan ECG y VPA; sin pendientes (el «en vivo» le agrega uno). */
+  d: { id: string; nombre: string };
+}
+
+async function escenario(): Promise<Escenario> {
+  const sufijo = Math.random().toString(16).slice(2, 6);
+  const j = await sembrarJefatura();
+  const residente = await dispositivoDe(j.servicioId, j.residente);
+  const nombre = (n: string) => `Paciente Prueba ${n} ${sufijo}`;
+  const a = await ingresar(residente, nombre("Plegar"), "301", true);
+  await otro(residente, a, "Llamar a familiar");
+  const prioritario = await otro(residente, a, "Interconsulta a Hematología");
+  await marcarPrioritario(j, prioritario);
+  const ecg = (await abiertos(a)).find((x) => x.tipo === "ecg")!.id;
+  const b = await ingresar(residente, nombre("Completo"), "302", true);
+  await avanzarProtocolo(residente, b);
+  const c = await ingresar(residente, nombre("Sin nada"), "303", false);
+  const d = await ingresar(residente, nombre("Faltan dos"), "304", true);
+  await avanzarProtocolo(residente, d, ["ecg", "vpa"]);
+  return {
+    j,
+    residente,
+    a: { id: a, nombre: nombre("Plegar"), prioritario, ecg },
+    b: { id: b, nombre: nombre("Completo") },
+    c: { id: c, nombre: nombre("Sin nada") },
+    d: { id: d, nombre: nombre("Faltan dos") },
+  };
+}
+
+/** Lo que la lista cuenta en «Pendientes»: abiertos que no son del protocolo ni la Rx de control. */
+async function cuentaPendientes(estanciaId: string) {
+  return (await abiertos(estanciaId)).filter(
+    (x) => !PROTOCOLO.includes(x.tipo) && x.tipo !== "rx_control",
+  ).length;
+}
+
+/** El médico de base (no recibe el aviso del prioritario, que es de los residentes). */
+async function entrar(
+  browser: Browser,
+  j: Jefatura,
+  viewport: { width: number; height: number },
+  colorScheme: "light" | "dark" = "light",
+) {
+  const ctx = await browser.newContext({
+    viewport,
+    colorScheme,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+  });
+  const page = await ctx.newPage();
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
+  await expect(page).toHaveURL(/\/(hoy|inicio|proteger)$/, { timeout: 20_000 });
+  if (/\/proteger$/.test(page.url())) {
+    await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
+    await page.getByLabel("PIN nuevo").fill("583920");
+    await page.getByLabel("Escríbelo otra vez").fill("583920");
+    await page.getByRole("button", { name: "Guardar PIN" }).click();
+    await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  }
+  return { ctx, page };
+}
+
+async function ficha(page: Page, estanciaId: string, nombre: string, extra = "") {
+  await page.goto(`/censo?paciente=${estanciaId}${extra}`);
+  const f = page
+    .getByRole("complementary", { name: nombre })
+    .or(page.getByRole("region", { name: nombre, exact: true }));
+  await page.waitForLoadState("load");
+  await expect(f).toBeVisible({ timeout: 20_000 });
+  return f;
+}
+
+const encabezado = (f: Locator, s: "protocolo" | "pendientes") =>
+  f.locator(`[data-seccion-ficha="${s}"] > h3 > button`);
+const resumen = (f: Locator, s: "protocolo" | "pendientes") =>
+  f.locator(`[data-resumen-seccion="${s}"]`);
+const mas = (f: Locator) => f.getByRole("button", { name: /^Más/ });
+
+async function foto(page: Page, nombre: string) {
+  if (!CAPTURAS) return;
+  mkdirSync(RAIZ, { recursive: true });
+  // Sin el ratón encima (el gris de «hover» no es lo que se ve en el teléfono).
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${RAIZ}/${nombre}.png` });
+}
+
+for (const [pantalla, viewport] of [
+  ["teléfono", { width: 390, height: 844 }],
+  ["computadora", { width: 1440, height: 900 }],
+] as const)
+  test(`${pantalla}: plegar protocolo y pendientes, su resumen, lo recordado, el en vivo y el enlace a un pendiente`, async ({
+    browser,
+  }) => {
+    const e = await escenario();
+    const { ctx, page } = await entrar(browser, e.j, viewport);
+
+    // De fábrica, las dos abiertas (y «Más» plegada).
+    let f = await ficha(page, e.a.id, e.a.nombre);
+    const protocolo = encabezado(f, "protocolo");
+    const pendientes = encabezado(f, "pendientes");
+    await esperarHidratacion(protocolo);
+    await expect(protocolo).toHaveAttribute("aria-expanded", "true");
+    await expect(pendientes).toHaveAttribute("aria-expanded", "true");
+    await expect(mas(f)).toHaveAttribute("aria-expanded", "false");
+    const filaEcg = f.locator(`[id="pendiente-${e.a.ecg}"] > button`);
+    await expect(filaEcg).toBeVisible();
+    // Abierta, el protocolo dice la cuenta (los nombres están a la vista).
+    await expect(resumen(f, "protocolo")).toHaveText(/^0 de \d+ hechos$/);
+
+    // Plegar: el protocolo dice qué le falta (muchos: dos nombres y «y N más»).
+    await protocolo.click();
+    await expect(protocolo).toHaveAttribute("aria-expanded", "false");
+    await expect(filaEcg).toBeHidden();
+    await expect(resumen(f, "protocolo")).toHaveText(/^Faltan \d+: [^,]+, [^,]+ y \d+ más$/);
+    // Los pendientes: cuántos y cuántos prioritarios (en rojo).
+    const n = await cuentaPendientes(e.a.id);
+    expect(n).toBeGreaterThanOrEqual(2);
+    await pendientes.click();
+    await expect(pendientes).toHaveAttribute("aria-expanded", "false");
+    await expect(resumen(f, "pendientes")).toHaveText(`${n} sin resolver · 1 prioritario`);
+    await expect(resumen(f, "pendientes").locator("[data-resumen-prioritarios]")).toHaveText(
+      " · 1 prioritario",
+    );
+    await expect(f.getByRole("region", { name: /^Pendientes · / })).toBeVisible();
+    await foto(page, `${pantalla}-plegadas`);
+
+    // Recargar: siguen plegadas.
+    f = await ficha(page, e.a.id, e.a.nombre);
+    await esperarHidratacion(encabezado(f, "protocolo"));
+    await expect(encabezado(f, "protocolo")).toHaveAttribute("aria-expanded", "false");
+    await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "false");
+
+    // Otra ficha (para todos los pacientes): protocolo completo; su pendiente es «Programar».
+    f = await ficha(page, e.b.id, e.b.nombre);
+    await expect(encabezado(f, "protocolo")).toHaveAttribute("aria-expanded", "false");
+    await expect(resumen(f, "protocolo")).toHaveText("Completo");
+    const nb = await cuentaPendientes(e.b.id);
+    await expect(resumen(f, "pendientes")).toHaveText(
+      nb === 0 ? "Sin pendientes" : `${nb} sin resolver`,
+    );
+
+    // Sin protocolo y sin pendientes.
+    f = await ficha(page, e.c.id, e.c.nombre);
+    await expect(f.locator('[data-seccion-ficha="protocolo"]')).toHaveCount(0);
+    await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "false");
+    await expect(resumen(f, "pendientes")).toHaveText("Sin pendientes");
+
+    // Le faltan dos; el «en vivo» cambia la cuenta sin abrir la sección.
+    f = await ficha(page, e.d.id, e.d.nombre);
+    await expect(resumen(f, "protocolo")).toHaveText(/^Faltan 2: (ECG, VPA|VPA, ECG)$/);
+    await expect(resumen(f, "pendientes")).toHaveText("Sin pendientes");
+    await esperarHidratacion(encabezado(f, "pendientes"));
+    await otro(e.residente, e.d.id, "Pedir cita de rehabilitación");
+    await expect(resumen(f, "pendientes")).toHaveText("1 sin resolver", EN_VIVO);
+    await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "false");
+
+    // Enlace «en ese pendiente» (Resumen de piso, avisos de asignados, antigüedad): abre su
+    // sección y lleva al renglón; lo recordado no cambia.
+    f = await ficha(page, e.a.id, e.a.nombre, `&pendiente=${e.a.prioritario}`);
+    await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "true", {
+      timeout: 10_000,
+    });
+    const filaPrioritario = f.locator(`[id="pendiente-${e.a.prioritario}"] > button`);
+    await expect(filaPrioritario).toBeVisible();
+    await expect(filaPrioritario).toBeFocused({ timeout: 10_000 });
+    await expect(filaPrioritario).toBeInViewport();
+    await expect(encabezado(f, "protocolo")).toHaveAttribute("aria-expanded", "false");
+    // Un pendiente del protocolo abre el protocolo.
+    f = await ficha(page, e.a.id, e.a.nombre, `&pendiente=${e.a.ecg}`);
+    await expect(encabezado(f, "protocolo")).toHaveAttribute("aria-expanded", "true", {
+      timeout: 10_000,
+    });
+    await expect(f.locator(`[id="pendiente-${e.a.ecg}"] > button`)).toBeFocused({
+      timeout: 10_000,
+    });
+    f = await ficha(page, e.b.id, e.b.nombre);
+    await esperarHidratacion(encabezado(f, "pendientes"));
+    await expect(encabezado(f, "protocolo")).toHaveAttribute("aria-expanded", "false");
+    await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "false");
+
+    // «Más» también se recuerda, para todos los pacientes.
+    await esperarHidratacion(mas(f));
+    await mas(f).click();
+    await expect(mas(f)).toHaveAttribute("aria-expanded", "true");
+    f = await ficha(page, e.d.id, e.d.nombre);
+    await esperarHidratacion(mas(f));
+    await expect(mas(f)).toHaveAttribute("aria-expanded", "true");
+    await expect(f.getByRole("button", { name: /^Formatos/ })).toBeVisible();
+
+    // Con el teclado: Enter abre; de vuelta a como viene de fábrica.
+    await encabezado(f, "protocolo").focus();
+    await page.keyboard.press("Enter");
+    await expect(encabezado(f, "protocolo")).toHaveAttribute("aria-expanded", "true");
+    await encabezado(f, "pendientes").focus();
+    await page.keyboard.press("Space");
+    await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "true");
+    await mas(f).click();
+    await expect(mas(f)).toHaveAttribute("aria-expanded", "false");
+    expect(await page.evaluate(() => localStorage.getItem("gd:ficha-secciones"))).toBeNull();
+    await ctx.close();
+  });
+
+test("sin almacenamiento se pliega igual (solo no se recuerda)", async ({ browser }) => {
+  const e = await escenario();
+  const { ctx, page } = await entrar(browser, e.j, { width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new Error("almacenamiento bloqueado");
+      },
+    });
+  });
+  let f = await ficha(page, e.a.id, e.a.nombre);
+  await esperarHidratacion(encabezado(f, "protocolo"));
+  await encabezado(f, "protocolo").click();
+  await expect(encabezado(f, "protocolo")).toHaveAttribute("aria-expanded", "false");
+  await expect(resumen(f, "protocolo")).toHaveText(/^Faltan /);
+  f = await ficha(page, e.a.id, e.a.nombre);
+  await esperarHidratacion(encabezado(f, "protocolo"));
+  await expect(encabezado(f, "protocolo")).toHaveAttribute("aria-expanded", "true");
+  await ctx.close();
+});
+
+test("capturas: abierta y plegada, teléfono y computadora, claro y oscuro", async ({ browser }) => {
+  test.skip(!CAPTURAS, "solo con CAPTURAS_U1=1");
+  const e = await escenario();
+  for (const [pantalla, viewport] of [
+    ["telefono", { width: 390, height: 844 }],
+    ["ipad", { width: 820, height: 1180 }],
+    ["computadora", { width: 1440, height: 900 }],
+  ] as const)
+    for (const tema of ["light", "dark"] as const) {
+      const t = tema === "light" ? "claro" : "oscuro";
+      const { ctx, page } = await entrar(browser, e.j, viewport, tema);
+      const f = await ficha(page, e.a.id, e.a.nombre);
+      await esperarHidratacion(encabezado(f, "protocolo"));
+      await encabezado(f, "protocolo").scrollIntoViewIfNeeded();
+      await foto(page, `${pantalla}-${t}-abierta`);
+      await encabezado(f, "protocolo").click();
+      await encabezado(f, "pendientes").click();
+      await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "false");
+      await encabezado(f, "protocolo").scrollIntoViewIfNeeded();
+      await foto(page, `${pantalla}-${t}-plegada`);
+      await ctx.close();
+    }
+});
