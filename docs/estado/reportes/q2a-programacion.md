@@ -126,7 +126,28 @@ tocó): la burbuja «Se sugiere reprogramar: <motivo>» sobre un «Programado» 
 
 ## Verificación
 
-(ver el resumen al final; cifras de la última corrida)
+| Comando | Resultado |
+|---|---|
+| `npm run lint` · `npm run tipos` · `npm run formato:verificar` | sin errores |
+| `npm run pruebas` (`--maxWorkers=3`) | 188 archivos, 1 995 pruebas en verde (nuevas: `adaptador.test.ts`, `programar.test.ts`) |
+| `BASE_REF=origin/develop npm run verificar` | migraciones, frontera, secretos y aislamiento en verde |
+| `npm run build` | compila; `/quirofano` prerender parcial |
+| `BD_LOCAL=gestor_q2a npm run bd:todo` | 168 de 168 (incluye 900, 860 ajustada, 999 y `concurrencia_quirofano.sh`) |
+| `scripts/bd-reloj.sh` 07:05, 00:10 y 2026-12-31 23:50 | en verde (a las 00:10 falló una vez 900: la VPA de la unidad de Tijuana con la fecha de Mérida; corregida la prueba y repetida a las 00:10: 168 de 168) |
+| `scripts/probar-demo.sh` · `scripts/probar-vaciar.sh` | en verde (las cuatro tablas «vaciar») |
+| Supabase propio `argus-q2a` (`db reset`) + `supabase:probar` | 168 de 168, con Realtime real |
+| `tipos:bd` (contra el stack propio) | `bd.ts` regenerado; solo adiciones |
+| e2e `quirofano-programar.spec.ts` | 2 de 2 (programar desde la cola en 2 toques más la duración, mover con «Deshacer», no cabe, festivo, desprogramar; residente ve y no arrastra) |
+| e2e completa (`npx playwright test --trace off`, build previo a la UI de desprogramar) | 558 pasan, 172 saltadas, 36 fallan: 23 piden WebKit (no está en el contenedor); las 13 restantes (Piso: `cerrar-al-recabar`, `decisiones-vpa`, `defectos-piso:186`, `embudos-cortos`, `en-vivo-en-toda-la-app:275/301`, `estados-automaticos:169`, `ficha-lecturas:53`, `historico-de-laboratorios:422`, `acceso-sin-telegram:39`) corrían con `bd-reloj` y `bd:todo` al lado; repetidas con el build final pasan todas (65 de 67 y luego 3 de 4) salvo `acceso-sin-telegram:39`, la intermitente que ya documentó I2 (carrera de la prueba con `navigator.share`). `quirofano-arrastre` (Q2T) 12 de 12. |
+
+`concurrencia_quirofano.sh`: (a) dos conexiones programan el mismo horario: entra una, la otra
+recibe un mensaje llano, sin DETAIL ni rango; (b) intercambios cruzados a la vez sin interbloqueo;
+(c) dos movimientos al mismo hueco: queda uno. La prueba 900 siembra dos unidades (y dos servicios en
+la de A) y cubre lo que pide el plan: exclusión entre servicios que no se ven, unidades distintas no
+chocan, 23P01 directo, intercambio y recorrido atómicos (el choque no deja nada a medias), hoy solo
+sala u hora, lo pasado no, «Programado» de ida y vuelta (renace «Programar»), material confirmado →
+solicitado, deshacer pasados 10 minutos falla (el titular sí), cambio posterior, vecina y otro
+servicio con ids reales (P0002 en cada función), sin escritura directa, huella y señal sin pacientes.
 
 ## Decisiones mías
 
@@ -165,9 +186,8 @@ tocó): la burbuja «Se sugiere reprogramar: <motivo>» sobre un «Programado» 
 
 ## Fuera (y por qué)
 
-- Botones de pantalla para desprogramar, intercambiar, recorrer y marcar material confirmado: las
-  funciones y las acciones están probadas; los componentes de Q2T no tienen esos controles (su
-  reporte los deja fuera) y no quise reescribirlos. Mover, programar y «Deshacer» sí están en pantalla.
-- Aviso «los laboratorios vencen antes de la cirugía» para Piso (la hoja ya lo da para externa).
+- Intercambiar y recorrer en pantalla: las funciones y las acciones están probadas; los componentes
+  de Q2T no tienen el control («Mover a…» quedó fuera en su reporte). En pantalla: programar, mover,
+  «Deshacer», desprogramar y «Material confirmado» (estos dos, botones nuevos al pie del detalle).
 - Burbuja «Se sugiere reprogramar» y nombre de la cirugía en Piso: encargo E1 (Piso).
 - Suspendidas: vacía hasta la etapa 3.
