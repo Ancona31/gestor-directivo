@@ -151,7 +151,7 @@ datos por clave) · `contrato_discrepancias` · `importaciones_contrato` e `impo
 - **Para la página del proveedor:** sus renglones y las observaciones. La `referencia` de su sesión
   (Acceso) es el id de `empresas_proveedoras`.
 - **Para Administrativo:** la clave contratada y su precio en una fecha.
-- Migraciones: del 0850 en adelante; el rango exacto se acuerda con Quirófano antes de construir.
+- Migraciones: 1020–1069 (acordado con Quirófano). Plan técnico: `docs/propuestas/material-plan-tecnico.md`.
 
 ## 11. Plan de construcción por etapas
 
