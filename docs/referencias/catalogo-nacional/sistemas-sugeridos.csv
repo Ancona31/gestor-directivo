@@ -111,18 +111,8 @@ PCCP fémur proximal,cadera y fémur proximal,"fractura intertrocantérica estab
 PCCP fémur proximal,cadera y fémur proximal,"fractura intertrocantérica estable, mínima invasión",pieza,060.722.0324,,Tornillo cortical 4.5 autorroscante diáfisis,no,sí,
 Cuello femoral canulados 7.0,cadera y fémur proximal,fractura de cuello femoral,juego,,Canulados 7.0 completos,Canulados 7.0 completos,sí,sí,
 Cuello femoral canulados 7.0,cadera y fémur proximal,fractura de cuello femoral,pieza,060.798.0026,,Rondana 13 mm para tornillo 6.5,no,revisar,Rondana para tornillo 6.5; confirmar que ajusta al canulado 7.0.
-Placa angulada 130°,cadera y fémur proximal,"fractura intertrocantérica o subtrocantérica, osteotomía",pieza,060.725.0230,,Placa angulada 130° 4 orificios DCP,sí,sí,
-Placa angulada 130°,cadera y fémur proximal,"fractura intertrocantérica o subtrocantérica, osteotomía",pieza,060.725.0420,,Placa angulada 130° 6 orificios DCP,sí,sí,
-Placa angulada 130°,cadera y fémur proximal,"fractura intertrocantérica o subtrocantérica, osteotomía",pieza,060.725.0560,,Placa angulada 130° 9 orificios DCP,sí,sí,
-Placa angulada 130°,cadera y fémur proximal,"fractura intertrocantérica o subtrocantérica, osteotomía",pieza,060.725.0594,,Placa angulada 130° 12 orificios DCP,sí,sí,
-Placa angulada 130°,cadera y fémur proximal,"fractura intertrocantérica o subtrocantérica, osteotomía",pieza,060.725.9421,,Placa angulada 130° 4 orificios,sí,revisar,Serie paralela a la DCP sin decir tornillos; ¿duplicado o la antigua sin compresión?
-Placa angulada 130°,cadera y fémur proximal,"fractura intertrocantérica o subtrocantérica, osteotomía",pieza,060.725.9462,,Placa angulada 130° 6 orificios,sí,revisar,Ídem.
-Placa angulada 130°,cadera y fémur proximal,"fractura intertrocantérica o subtrocantérica, osteotomía",pieza,060.725.9504,,Placa angulada 130° 9 orificios,sí,revisar,Ídem.
-Placa angulada 130°,cadera y fémur proximal,"fractura intertrocantérica o subtrocantérica, osteotomía",juego,,Tornillería 4.5 completa,Tornillería 4.5 completa,no,sí,
-Placa angulada 120° osteotomía,cadera y fémur proximal,osteotomía intertrocantérica del adulto,pieza,060.725.0974,,Placa angulada 120° osteotomía,sí,sí,
-Placa angulada 120° osteotomía,cadera y fémur proximal,osteotomía intertrocantérica del adulto,juego,,Tornillería 4.5 completa,Tornillería 4.5 completa,no,revisar,La descripción no dice tornillos; se supone 4.5.
-Placa angulada infantil,cadera y fémur proximal,"osteotomía femoral proximal en niños (displasia, Perthes)",pieza,060.725.1337,,Placa angulada infantil 3.5/4.0,sí,sí,
-Placa angulada infantil,cadera y fémur proximal,"osteotomía femoral proximal en niños (displasia, Perthes)",juego,,Tornillería 3.5 completa,Tornillería 3.5 completa,no,sí,
+Placa angulada infantil,cadera y fémur proximal,"osteotomía femoral proximal en niños (displasia, Perthes)",pieza,060.725.1337,,Placa angulada infantil 3.5/4.0,sí,sí,Se conserva solo la infantil para osteotomías; las anguladas del adulto se quitaron (ya nadie las usa).
+Placa angulada infantil,cadera y fémur proximal,"osteotomía femoral proximal en niños (displasia, Perthes)",juego,,Tornillería 3.5 completa,Tornillería 3.5 completa,no,sí,Se conserva solo la infantil para osteotomías; las anguladas del adulto se quitaron (ya nadie las usa).
 Clavo de fémur anterógrado,fémur diáfisis,fractura de diáfisis femoral,pieza,060.211.2575,,Clavo femoral canulado bloqueado,sí,sí,
 Clavo de fémur anterógrado,fémur diáfisis,fractura de diáfisis femoral,pieza,060.703.0202,,Perno de bloqueo clavo femoral canulado,no,sí,
 Clavo de fémur anterógrado,fémur diáfisis,fractura de diáfisis femoral,pieza,060.859.0576,,Tapón proximal de seguridad,no,sí,
@@ -138,9 +128,6 @@ Fémur distal bloqueada,fémur distal,fractura supracondílea o intercondílea d
 Fémur distal bloqueada,fémur distal,fractura supracondílea o intercondílea de fémur,pieza,060.898.3235,,Tornillo de bloqueo periprotésico 5.0,no,sí,
 Placa condílea de sostén,fémur distal,fractura de fémur distal conminuta,pieza,060.725.1428,,Placa condílea de sostén,sí,sí,
 Placa condílea de sostén,fémur distal,fractura de fémur distal conminuta,juego,,Tornillería 4.5 completa,Tornillería 4.5 completa,no,sí,
-Placa angulada 95°,fémur distal,fractura de fémur distal (o subtrocantérica),pieza,060.725.5130,,Placa angulada 95° 5 orificios,sí,sí,
-Placa angulada 95°,fémur distal,fractura de fémur distal (o subtrocantérica),pieza,060.725.5148,,Placa angulada 95° 7-12 orificios,sí,sí,
-Placa angulada 95°,fémur distal,fractura de fémur distal (o subtrocantérica),juego,,Tornillería 4.5 completa,Tornillería 4.5 completa,no,sí,
 DCS,fémur distal,fractura de fémur distal (o subtrocantérica),pieza,060.725.6633,,Placa DCS 95°,sí,sí,
 DCS,fémur distal,fractura de fémur distal (o subtrocantérica),pieza,060.899.1428,,Tornillo deslizante DHS/DCS,no,sí,
 DCS,fémur distal,fractura de fémur distal (o subtrocantérica),pieza,060.899.0818,,Tornillo de compresión DHS/DCS,no,sí,
@@ -492,8 +479,20 @@ LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiot
 LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiotibiales,pieza,060.446.2259,,Grapa para LCA,no,sí,
 LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiotibiales,pieza,060.798.0042,,Rondana dentada para tornillo 3.5/4.0,no,sí,
 LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiotibiales,pieza,060.899.0370,,Tornillo esponjosa 4.0 rosca parcial,no,revisar,Tornillo poste para la rondana dentada.
+LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiotibiales,pieza,060.753.0060,,Punta de rasurador menisco,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiotibiales,pieza,060.753.0045,,Punta de rasurador sinovial,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiotibiales,pieza,060.753.0086,,Punta de rasurador cartílago 2.0-5.5,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiotibiales,pieza,060.753.0094,,Punta de rasurador cartílago 4.1-5.5,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiotibiales,pieza,060.754.0010,,Punta de rasurador hueso,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA semitendinoso,artroscopia,plastía de ligamento cruzado anterior con isquiotibiales,pieza,060.753.0110,,Punta de radiofrecuencia,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
 LCA hueso-tendón-hueso,artroscopia,plastía de LCA con tendón rotuliano,pieza,060.898.0397,,Tornillo de interferencia,sí,sí,
 LCA hueso-tendón-hueso,artroscopia,plastía de LCA con tendón rotuliano,pieza,060.859.0170,,Tapón para túnel óseo,no,sí,
+LCA hueso-tendón-hueso,artroscopia,plastía de LCA con tendón rotuliano,pieza,060.753.0060,,Punta de rasurador menisco,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA hueso-tendón-hueso,artroscopia,plastía de LCA con tendón rotuliano,pieza,060.753.0045,,Punta de rasurador sinovial,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA hueso-tendón-hueso,artroscopia,plastía de LCA con tendón rotuliano,pieza,060.753.0086,,Punta de rasurador cartílago 2.0-5.5,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA hueso-tendón-hueso,artroscopia,plastía de LCA con tendón rotuliano,pieza,060.753.0094,,Punta de rasurador cartílago 4.1-5.5,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA hueso-tendón-hueso,artroscopia,plastía de LCA con tendón rotuliano,pieza,060.754.0010,,Punta de rasurador hueso,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+LCA hueso-tendón-hueso,artroscopia,plastía de LCA con tendón rotuliano,pieza,060.753.0110,,Punta de radiofrecuencia,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
 Manguito rotador anclas,artroscopia,ruptura del manguito rotador,pieza,060.820.0234,,Ancla metálica con sutura,sí,sí,
 Manguito rotador anclas,artroscopia,ruptura del manguito rotador,pieza,060.820.0242,,Ancla biodegradable con sutura,sí,sí,
 Inestabilidad de hombro,artroscopia,luxación recidivante de hombro (Bankart),pieza,060.820.0424,,Fijación de reborde glenoideo biodegradable,sí,sí,
@@ -502,12 +501,12 @@ Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,537.336.0204,,Equ
 Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,060.820.0259,,Flecha biodegradable de menisco,sí,sí,
 Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,060.820.0267,,Flecha de menisco 13-15,sí,sí,
 Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,060.820.0275,,Flecha de menisco 16-18,sí,sí,
-Artroscopia puntas desechables,artroscopia,"artroscopia diagnóstica, meniscectomía, sinovectomía",pieza,060.753.0060,,Punta de rasurador menisco,sí,revisar,"Son desechables del equipo, no implantes; confirmar si se piden como sistema."
-Artroscopia puntas desechables,artroscopia,"artroscopia diagnóstica, meniscectomía, sinovectomía",pieza,060.753.0045,,Punta de rasurador sinovial,sí,revisar,
-Artroscopia puntas desechables,artroscopia,"artroscopia diagnóstica, meniscectomía, sinovectomía",pieza,060.753.0086,,Punta de rasurador cartílago 2.0-5.5,sí,revisar,
-Artroscopia puntas desechables,artroscopia,"artroscopia diagnóstica, meniscectomía, sinovectomía",pieza,060.753.0094,,Punta de rasurador cartílago 4.1-5.5,sí,revisar,
-Artroscopia puntas desechables,artroscopia,"artroscopia diagnóstica, meniscectomía, sinovectomía",pieza,060.754.0010,,Punta de rasurador hueso,sí,revisar,
-Artroscopia puntas desechables,artroscopia,"artroscopia diagnóstica, meniscectomía, sinovectomía",pieza,060.753.0110,,Punta de radiofrecuencia,sí,revisar,
+Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,060.753.0060,,Punta de rasurador menisco,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,060.753.0045,,Punta de rasurador sinovial,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,060.753.0086,,Punta de rasurador cartílago 2.0-5.5,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,060.753.0094,,Punta de rasurador cartílago 4.1-5.5,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,060.754.0010,,Punta de rasurador hueso,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
+Sutura de menisco,artroscopia,lesión meniscal reparable,pieza,060.753.0110,,Punta de radiofrecuencia,no,revisar,"Desechable: complemento opcional, no es sistema aparte."
 Reinserción ligamentaria 6.5,artroscopia,reinserción de ligamento o tendón con poste,pieza,060.798.0067,,Rondana dentada para tornillo 6.5,sí,revisar,
 Reinserción ligamentaria 6.5,artroscopia,reinserción de ligamento o tendón con poste,pieza,060.899.0982,,Tornillo esponjosa 6.5 rosca 32 mm,no,revisar,
 Reinserción ligamentaria 6.5,artroscopia,reinserción de ligamento o tendón con poste,pieza,060.899.2673,,Tornillo esponjosa 6.5 rosca 16 mm,no,revisar,

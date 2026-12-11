@@ -81,6 +81,27 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
   registrado quién. [Descartado] solo médico de base.
 - [Ángel] Autorizó hacer la maqueta del área de configuración.
 
+## Respuestas clínicas y uso sin contrato (11 de diciembre)
+
+- [Ángel] «Adelante con la construcción», de acuerdo con que esta sesión construya la configuración;
+  pidió avisar a Quirófano (hecho; Material usa las migraciones 1020–1069).
+- [Ángel] Placas anguladas: «olvídalo, ya nadie la usa.» (Se quitaron de los sugeridos las de 130°,
+  120° y 95°; [Claude] se conservó la infantil para osteotomías, por confirmar.)
+- [Ángel] Clavo de cadera con tornillos deslizantes: «habría que ver el contrato en específico. Con
+  la plantilla que metiste está bien.»
+- [Ángel] Rondana de 13 mm: «no tengo idea… puedes dejarlo así para fines prácticos; se puede
+  editar después.»
+- [Ángel] Tumoral de rodilla: «está bien como lo dejaste; son cirugías muy caras, regularmente son
+  las menos. Tendríamos que revisar el contrato para ver cómo viene.»
+- [Ángel] Desechables de artroscopia: «no los pongas como sistemas. Regularmente eso ya lo trae el
+  proveedor, no sé cómo los cobren, pero lo puedes poner como extras o agregados para que
+  complementen los sistemas… sí lo puedes meter en la artroscopia de rodilla para poder pedir eso.»
+- [Ángel] Los sugeridos se quedan y se usan desde ya: «En general están bien los catálogos, los
+  sistemas sugeridos; esos van a quedar y cuando tengamos los contratos se van a homologar.
+  Ahorita, para probar la aplicación, van a quedar estos para poderlos usar para la programación.
+  Todo esto debe quedar para la programación, para que se puedan usar como si fueran los sistemas
+  directamente, aunque no tengamos contrato.»
+
 ## Visto bueno a la cuarta maqueta y sistemas sugeridos (11 de diciembre)
 
 - [Ángel] «Se siente bien. Creo que ya es lo correcto.»
