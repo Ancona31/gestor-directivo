@@ -1125,7 +1125,46 @@ begin
     ('app.quirofano_avisar()', '{}'),  -- disparador
     ('app.quirofano_canal()', '{authenticated}'),
     ('app.quirofano_version(date, date)', '{authenticated}'),
-    ('app.instalar_en_vivo_quirofano()', '{}');
+    ('app.instalar_en_vivo_quirofano()', '{}'),
+    -- 0860 · Quirófano, el hospital: de fábrica, siembra y contexto (internas salvo el contexto).
+    ('app.quirofano_fila_fija()', '{}'),  -- disparador
+    ('app.servicios_hospital_de_fabrica()', '{}'),
+    ('app.turnos_quirofano_de_fabrica()', '{}'),
+    ('app.texto_comparable(text)', '{}'),
+    ('app.abreviatura_libre(uuid, text)', '{}'),
+    ('app.color_libre(uuid)', '{}'),
+    ('app.quirofano_ligar_servicios(uuid, uuid)', '{}'),
+    ('app.quirofano_sembrar(uuid, uuid)', '{}'),
+    ('app.servicio_hospital_propio()', '{authenticated}'),
+    -- 0861 · Quirófano, configurar el hospital (solo el jefe y su suplente del anfitrión).
+    ('app.quirofano_exigir_configurar(uuid)', '{}'),
+    ('app.programaciones_vivas(uuid, uuid, uuid, date, public.turno_quirurgico, boolean)', '{}'),
+    ('app.personas_de_servicio_hospital(uuid, uuid)', '{}'),
+    ('app.uso_de_servicio_hospital(uuid, uuid)', '{}'),
+    ('app.lista_en_llano(text[])', '{}'),
+    ('app.texto_uso_servicio(jsonb)', '{}'),
+    ('app.servicio_hospital_que_opera(uuid, uuid)', '{}'),
+    ('app.sala_tomar(uuid, uuid, integer)', '{}'),
+    ('app.hora_de_texto(text)', '{}'),
+    ('app.servicio_hospital_no_se_quita(uuid, public.servicios_hospital)', '{}'),
+    ('app.sala_soltar_servicio(uuid, uuid, uuid)', '{}'),
+    ('app.fn_estrenar_quirofano()', '{authenticated}'),
+    ('app.fn_guardar_turnos(jsonb, integer, integer)', '{authenticated}'),
+    ('app.fn_guardar_servicio_hospital(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_servicio_hospital(uuid)', '{authenticated}'),
+    ('app.fn_elegir_servicios_hospital(uuid[])', '{authenticated}'),
+    ('app.fn_guardar_sala(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_sala(uuid)', '{authenticated}'),
+    ('app.fn_guardar_semana_tipo(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_guardar_excepcion(uuid, date, public.turno_quirurgico, public.asignacion_tramo, uuid, text)', '{authenticated}'),
+    ('app.fn_anular_excepcion(uuid)', '{authenticated}'),
+    -- 0862 · Quirófano, lecturas del hospital.
+    ('app.tramos_de_la_unidad(uuid, date, date, uuid)', '{}'),
+    ('app.tramos_quirofano(date, date)', '{authenticated}'),
+    ('app.dueno_del_tramo(uuid, date, public.turno_quirurgico)', '{authenticated}'),
+    ('app.configuracion_quirofano()', '{authenticated}'),
+    ('app.uso_servicio_hospital(uuid)', '{authenticated}'),
+    ('app.cirugias_futuras_en_sala(uuid)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
