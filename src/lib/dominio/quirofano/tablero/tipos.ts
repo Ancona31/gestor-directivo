@@ -72,6 +72,8 @@ export interface CirugiaTablero {
   sangre?: Sangre | null;
   /** Lo movió el moderador en la colegiada. */
   cambioEnColegiada?: { de: string; a: string; quien: string; cuando: string } | null;
+  /** Cambió después de publicar su día (Q3A): «Ahora 14:00 (antes 11:15)». */
+  cambioTrasPublicar?: { texto: string } | null;
   notas?: string;
   version: number;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 
 export type VistaTablero = "dia" | "semana" | "mes";
@@ -38,6 +38,8 @@ export interface PropsBarraCalendario {
   alIrASemanaProgramable?: () => void;
   /** «Solo las salas y las cirugías de Ortopedia.» */
   nota?: string;
+  /** Atajos junto a «Ir a la semana…» (Q3A: «Hoy» y «Mañana»). */
+  extra?: ReactNode;
 }
 
 const ETIQUETAS: Record<VistaTablero, [string, string]> = {
@@ -58,6 +60,7 @@ export function BarraCalendario({
   sinMes,
   alIrASemanaProgramable,
   nota,
+  extra,
 }: PropsBarraCalendario) {
   const [ant, sig] = ETIQUETAS[vista];
   const vistas: { v: VistaTablero; t: string }[] = [
@@ -105,8 +108,9 @@ export function BarraCalendario({
           ))}
         </div>
       </div>
-      {alIrASemanaProgramable || nota ? (
+      {alIrASemanaProgramable || nota || extra ? (
         <div className="qx-calx">
+          {extra}
           {alIrASemanaProgramable ? (
             <button type="button" onClick={alIrASemanaProgramable}>
               Ir a la semana que se programa

@@ -1,0 +1,171 @@
+import { createElement } from "react";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { unidadImpresa } from "@/lib/dominio/identidad";
+import {
+  archivoImpreso,
+  hojaDelDiaDeLaBase,
+  hojasQuirurgicasDeLaBase,
+} from "@/lib/dominio/quirofano/publicacion";
+import { COLOR_CABECERA_CENSO } from "@/lib/pdf/plantillas/censo-estilos";
+import {
+  MEMBRETE_QUIROFANO_FABRICA,
+  PlantillaHojaDelDia,
+  PlantillaHojasQuirurgicas,
+  type MembreteQuirofano,
+} from "@/lib/pdf/plantillas/quirofano/hojas";
+import { renderizarPDF } from "@/lib/pdf/renderizar";
+import { contarHojasPDF, LEYENDA_IMPRESO } from "../censo-impreso";
+import { leerIdentidad, logosParaImprimir } from "../identidad";
+
+/**
+ * Impresos de Quirófano (Q3A; plan técnico §4.2), con el cliente de quien los pide. La puerta y el
+ * contenido los pone la base (0931): el servicio y la unidad salen de la sesión; los ids que llegan
+ * se buscan dentro de ellos. Cada impreso queda en `impresos_quirofano` y en la bitácora de
+ * lecturas (lo hace la misma función de la base). Sin caché.
+ *
+ *  - Hoja del día: todo el servicio.
+ *  - Hojas quirúrgicas (todas las del día o las pedidas): jefe o suplente; cada hoja lleva un token
+ *    de cierre nuevo en su QR (`<origen>/q/<token>`) y el código de barras de su folio.
+ *
+ * FRONTERA: hojas en papel que se entregan en mano a la jefatura de anestesia. Nada se envía a
+ * ningún sistema.
+ */
+export class ErrorImpresoQuirofano extends Error {
+  constructor(
+    readonly estado: 400 | 401 | 403 | 404 | 409 | 500,
+    mensaje: string,
+  ) {
+    super(mensaje);
+    this.name = "ErrorImpresoQuirofano";
+  }
+}
+
+export interface ImpresoQuirofano {
+  pdf: Buffer;
+  archivo: string;
+  hojas: number;
+}
+
+function errorDeBase(e: { code?: string; message?: string }): ErrorImpresoQuirofano {
+  if (e.code === "42501")
+    return new ErrorImpresoQuirofano(
+      403,
+      e.message?.startsWith("Solo el jefe")
+        ? e.message
+        : "Tu sesión no tiene acceso al quirófano de este servicio.",
+    );
+  if (e.code === "P0002")
+    return new ErrorImpresoQuirofano(
+      404,
+      "Esa cirugía ya no está programada ese día. Vuelve a cargar.",
+    );
+  if (e.code === "22023") return new ErrorImpresoQuirofano(400, "Revisa el día.");
+  return new ErrorImpresoQuirofano(500, "No se pudo generar la hoja. Vuelve a intentarlo.");
+}
+
+/** Identidad de la unidad y logos a color (Jefatura › Identidad); si falla, neutro. */
+async function membrete(cliente: ClienteSupabase, servicio: string): Promise<MembreteQuirofano> {
+  const [identidad, zona] = await Promise.all([
+    leerIdentidad(cliente).catch(() => null),
+    cliente
+      .schema("app")
+      .rpc("tablero_servicio", { p_desde: "2000-01-01", p_hasta: "2000-01-01" })
+      .then(
+        ({ data }) => (data as { zona?: string } | null)?.zona ?? null,
+        () => null,
+      ),
+  ]);
+  const logos = identidad
+    ? await logosParaImprimir(cliente, identidad, false).catch(() => ({
+        logo: null,
+        logoSecundario: null,
+      }))
+    : { logo: null, logoSecundario: null };
+  return {
+    ...MEMBRETE_QUIROFANO_FABRICA,
+    instituciones: identidad?.instituciones ?? [],
+    unidad: identidad ? unidadImpresa(identidad) : MEMBRETE_QUIROFANO_FABRICA.unidad,
+    servicio: servicio || identidad?.servicio || MEMBRETE_QUIROFANO_FABRICA.servicio,
+    logo: logos.logo,
+    logoSecundario: logos.logoSecundario,
+    color: COLOR_CABECERA_CENSO,
+    leyenda: LEYENDA_IMPRESO,
+    zona,
+  };
+}
+
+export async function generarHojaDelDia(
+  cliente: ClienteSupabase,
+  fecha: string,
+  clave: string | null,
+): Promise<ImpresoQuirofano> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_emitir_hoja_del_dia", { p_fecha: fecha, p_clave: clave ?? undefined });
+  if (error || !data) throw errorDeBase(error ?? {});
+  const hoja = hojaDelDiaDeLaBase(data);
+  const m = await membrete(cliente, hoja.servicio);
+  const pdf = await renderizarPDF(createElement(PlantillaHojaDelDia, { hoja, membrete: m }));
+  return { pdf, archivo: archivoImpreso("hoja_dia", hoja.fecha), hojas: contarHojasPDF(pdf) };
+}
+
+export async function generarHojasQuirurgicas(
+  cliente: ClienteSupabase,
+  fecha: string,
+  programaciones: string[] | null,
+  clave: string | null,
+  origen: string,
+): Promise<ImpresoQuirofano> {
+  const { data, error } = await cliente.schema("app").rpc("fn_emitir_hojas_quirurgicas", {
+    p_fecha: fecha,
+    p_programaciones: programaciones ?? undefined,
+    p_clave: clave ?? undefined,
+  });
+  if (error || !data) throw errorDeBase(error ?? {});
+  const hojas = hojasQuirurgicasDeLaBase(data);
+  if (!hojas.hojas.length)
+    throw new ErrorImpresoQuirofano(409, "No hay cirugías programadas ese día.");
+  const m = await membrete(cliente, hojas.servicio);
+  const pdf = await renderizarPDF(
+    createElement(PlantillaHojasQuirurgicas, { hojas, membrete: m, origen }),
+  );
+  return {
+    pdf,
+    archivo: archivoImpreso("hoja_quirurgica", hojas.fecha),
+    hojas: contarHojasPDF(pdf),
+  };
+}
+
+// ── El pedido de la ruta `api/quirofano/pdf` (listas cerradas) ──
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+export const TIPOS_IMPRESO_QUIROFANO = ["hoja_dia", "hoja_quirurgica"] as const;
+export type TipoImpresoQuirofano = (typeof TIPOS_IMPRESO_QUIROFANO)[number];
+
+export interface PedidoImpresoQuirofano {
+  tipo: TipoImpresoQuirofano;
+  fecha: string;
+  programaciones: string[] | null;
+  clave: string | null;
+}
+
+export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofano | null {
+  if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) return null;
+  const c = cuerpo as Record<string, unknown>;
+  if (!(TIPOS_IMPRESO_QUIROFANO as readonly unknown[]).includes(c.tipo)) return null;
+  if (typeof c.fecha !== "string" || !FECHA.test(c.fecha)) return null;
+  let programaciones: string[] | null = null;
+  if (c.programaciones != null) {
+    if (
+      c.tipo !== "hoja_quirurgica" ||
+      !Array.isArray(c.programaciones) ||
+      !c.programaciones.length ||
+      c.programaciones.length > 60 ||
+      !c.programaciones.every((x) => typeof x === "string" && UUID.test(x))
+    )
+      return null;
+    programaciones = [...new Set(c.programaciones as string[])];
+  }
+  const clave = typeof c.clave === "string" && UUID.test(c.clave) ? c.clave : null;
+  return { tipo: c.tipo as TipoImpresoQuirofano, fecha: c.fecha, programaciones, clave };
+}

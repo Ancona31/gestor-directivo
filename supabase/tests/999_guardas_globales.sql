@@ -1239,7 +1239,22 @@ begin
     ('app.fn_reservar_archivo_externa(uuid, text, text, bigint)', '{authenticated}'),
     ('app.archivos_de_solicitud_externa(uuid)', '{authenticated}'),
     ('app.cola_externa()', '{authenticated}'),
-    ('app.mis_solicitudes()', '{authenticated}');
+    ('app.mis_solicitudes()', '{authenticated}'),
+    -- 0930–0931 · Quirófano, publicar el día y sus impresos (Q3A): internas sin grant; publicar,
+    -- emitir y leer con la sesión.
+    ('app.candado_publicar(uuid, date)', '{}'),
+    ('app.hoja_del_dia_entrada(public.programaciones_quirofano, uuid)', '{}'),
+    ('app.hoja_del_dia_contenido(uuid, uuid, date)', '{}'),
+    ('app.huella_hoja_quirurgica(jsonb)', '{}'),
+    ('app.cambios_tras_publicar(jsonb, jsonb, uuid, timestamp with time zone)', '{}'),
+    ('app.salas_del_dia(uuid, date, uuid, jsonb)', '{}'),
+    ('app.turnos_del_dia(uuid)', '{}'),
+    ('app.publicacion_vigente(uuid, date)', '{}'),
+    ('app.fn_publicar_dia(date)', '{authenticated}'),
+    ('app.publicaciones_rango(date, date)', '{authenticated}'),
+    ('app.fn_emitir_hoja_del_dia(date, uuid)', '{authenticated}'),
+    ('app.fn_emitir_hojas_quirurgicas(date, uuid[], uuid)', '{authenticated}'),
+    ('app.cirugia_de_token(bytea)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
