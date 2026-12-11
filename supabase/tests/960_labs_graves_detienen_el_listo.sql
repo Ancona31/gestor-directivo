@@ -72,7 +72,7 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas) values
   ('00000000-0000-0000-0000-0000000960b1', '00000000-0000-0000-0000-0000000960a1', 40, '{}'),
   ('00000000-0000-0000-0000-0000000960b2', '00000000-0000-0000-0000-0000000960a2', 40,
-   '{"censo": {"hb_transfusion": 7, "glucosa_no_operable": 250}}');
+   '{"censo": {"hb_baja": 9, "hb_transfusion": 7, "glucosa_no_operable": 250}}');
 insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000960f1', false);
 insert into auth.users (id, is_anonymous)
 select ('00000000-0000-0000-0000-0000000960d' || n)::uuid, true from unnest(array[1, 3, 8, 9]) n;
@@ -108,10 +108,11 @@ begin
   assert not has_function_privilege('anon', 'app.labs_alterados_de(uuid)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_programar_con_labs_alterados(uuid, text, text, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.labs_excepcion_terminar(uuid)', 'EXECUTE');
-  -- Aviso y grave no se mezclan: la glucosa no operable dejó de ser aviso (Ángel, 11 dic).
+  -- Aviso y grave no se mezclan: la glucosa no operable y la Hb menor de 10 dejaron de ser aviso
+  -- (Ángel, 11 dic: «programar con menos de 10 de hemoglobina, esa es la regla»).
   assert not app.protocolo_es_aviso('glucosa_alta') and app.protocolo_es_grave('glucosa_alta')
-     and app.protocolo_es_grave('hb_transfusion') and not app.protocolo_es_aviso('hb_transfusion')
-     and app.protocolo_es_aviso('hb_baja') and not app.protocolo_es_grave('hb_baja');
+     and app.protocolo_es_grave('hb_baja') and not app.protocolo_es_aviso('hb_baja')
+     and not app.protocolo_es_grave('hb_transfusion') and app.protocolo_es_aviso('tp_prolongado');
   assert app.num_corto(7.50) = '7.5' and app.num_corto(8.0) = '8' and app.num_corto(190) = '190';
 end $$;
 
@@ -125,28 +126,34 @@ select app.declarar_personal('00000000-0000-0000-0000-0000000960c1');
 select pg_temp.guardar('a', pg_temp.ingresar('Listo', '9600000001', '00000000-0000-0000-0000-0000000960c3'));
 select pg_temp.completar(pg_temp.k('a'));
 
--- ── 1. Bordes de la Hb (corte 8 de fábrica) ────────────────────────────────────
+-- ── 1. Bordes de la Hb (corte hb_baja 10 de fábrica; el 8 solo cambia el texto) ─
 do $$
 declare j jsonb;
 begin
   assert (pg_temp.est('a')).estado = 'listo_para_programar', 'listo con Hb 13';
-  perform pg_temp.lab(pg_temp.k('a'), hb => 7.9);
+  perform pg_temp.lab(pg_temp.k('a'), hb => 9.9);
   j := pg_temp.juicio('a');
-  assert (pg_temp.est('a')).estado = 'recien_ingresado', '7.9 lo saca del listo';
-  assert not (j ->> 'listo')::boolean and j #> '{motivos,0}' @> '{"clave": "hb_transfusion", "texto": "Corregir Hb 7.9, menor de 8"}', j::text;
-  assert pg_temp.claves(j, 'avisos') = '{}', 'la Hb para transfundir no es además «Hb baja»: ' || j::text;
-  assert pg_temp.programar('a') = 'le_falta' and (select p.datos -> 'motivos' ? 'Corregir Hb 7.9, menor de 8'
+  assert (pg_temp.est('a')).estado = 'recien_ingresado', '9.9 lo saca del listo';
+  assert not (j ->> 'listo')::boolean and j #> '{motivos,0}' @> '{"clave": "hb_baja", "texto": "Corregir Hb 9.9, menor de 10"}', j::text;
+  assert pg_temp.claves(j, 'avisos') = '{}', 'la Hb baja ya no es aviso: ' || j::text;
+  assert pg_temp.programar('a') = 'le_falta' and (select p.datos -> 'motivos' ? 'Corregir Hb 9.9, menor de 10'
             from public.pendientes p where p.estancia_id = pg_temp.k('a') and p.tipo = 'programar_cirugia' and p.estado = 'abierto'),
     '«Programar» lo dice';
   -- El semáforo: rojo con su número.
   assert (select app.semaforo_prequirurgico(e) ->> 'color' = 'rojo' from public.estancias e where e.id = pg_temp.k('a'));
+  perform pg_temp.lab(pg_temp.k('a'), hb => 10);
+  j := pg_temp.juicio('a');
+  assert (pg_temp.est('a')).estado = 'listo_para_programar' and (j ->> 'listo')::boolean, '10 regresa solo: ' || j::text;
+  assert pg_temp.claves(j, 'avisos') = '{}' and pg_temp.claves(j) = '{}', '10 ni avisa: ' || j::text;
+  -- Debajo del corte de transfusión: la misma clave, una sola, con la gravedad en el texto.
+  perform pg_temp.lab(pg_temp.k('a'), hb => 7.9);
+  j := pg_temp.juicio('a');
+  assert (pg_temp.est('a')).estado = 'recien_ingresado' and pg_temp.claves(j) = '{hb_baja}'
+     and j #>> '{motivos,0,texto}' = 'Corregir Hb 7.9, menor de 10 · anemia severa', j::text;
   perform pg_temp.lab(pg_temp.k('a'), hb => 8);
   j := pg_temp.juicio('a');
-  assert (pg_temp.est('a')).estado = 'listo_para_programar' and (j ->> 'listo')::boolean, '8 regresa solo: ' || j::text;
-  assert pg_temp.claves(j, 'avisos') = '{hb_baja}', '8 avisa: ' || j::text;
-  perform pg_temp.lab(pg_temp.k('a'), hb => 9.9);
-  assert (pg_temp.est('a')).estado = 'listo_para_programar' and pg_temp.claves(pg_temp.juicio('a'), 'avisos') = '{hb_baja}';
-  perform pg_temp.lab(pg_temp.k('a'), hb => 10);
+  assert pg_temp.claves(j) = '{hb_baja}' and j #>> '{motivos,0,texto}' = 'Corregir Hb 8, menor de 10', j::text;
+  perform pg_temp.lab(pg_temp.k('a'), hb => 10.0);
   assert (pg_temp.est('a')).estado = 'listo_para_programar' and pg_temp.claves(pg_temp.juicio('a'), 'avisos') = '{}';
 end $$;
 
@@ -172,9 +179,9 @@ end $$;
 -- ── 3. «Programar de todos modos»: el residente no; el médico de base sí, con motivo ──
 do $$
 begin
-  perform pg_temp.lab(pg_temp.k('a'), hb => 7.5, glu => 210);
+  perform pg_temp.lab(pg_temp.k('a'), hb => 9.5, glu => 210);
   assert (pg_temp.est('a')).estado = 'recien_ingresado';
-  assert pg_temp.claves(pg_temp.juicio('a')) = '{hb_transfusion,glucosa_alta}', pg_temp.juicio('a')::text;
+  assert pg_temp.claves(pg_temp.juicio('a')) = '{hb_baja,glucosa_alta}', pg_temp.juicio('a')::text;
   assert pg_temp.error_de(format($q$select app.fn_programar_con_labs_alterados(%L, 'urgencia')$q$, pg_temp.k('a')))
          like '42501:%', 'el residente no';
 end $$;
@@ -192,17 +199,17 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_programar_con_labs_alterados(%L, 'urgencia')$q$, pg_temp.k('a'))) like '22023:%marcado%';
   select * into x from public.labs_alterados_excepciones where id = (r ->> 'excepcion_id')::uuid;
   assert x.puesta_por = '00000000-0000-0000-0000-0000000960c3' and x.motivo = 'urgencia'
-     and x.valores @> '[{"clave": "hb_transfusion", "valor": 7.5}, {"clave": "glucosa_alta", "valor": 210}]', 'queda con el valor';
+     and x.valores @> '[{"clave": "hb_baja", "valor": 9.5}, {"clave": "glucosa_alta", "valor": 210}]', 'queda con el valor';
   j := pg_temp.juicio('a');
   assert (j ->> 'listo')::boolean and pg_temp.claves(j) = '{}', j::text;
   assert j -> 'sin_protocolo_completo' is null, 'con el protocolo completo no pone la marca de 0641';
   assert j #>> '{labs_alterados,motivo_texto}' = 'Urgencia' and j #>> '{labs_alterados,por}' = 'Dra. Base Prueba'
      and (j #>> '{labs_alterados,puede_deshacer}')::boolean
-     and j #> '{labs_alterados,registrado}' @> '[{"clave": "hb_transfusion", "valor": 7.5, "texto": "Corregir Hb 7.5, menor de 8"}]'
-     and pg_temp.claves(j -> 'labs_alterados', 'valores') = '{hb_transfusion,glucosa_alta}', j::text;
+     and j #> '{labs_alterados,registrado}' @> '[{"clave": "hb_baja", "valor": 9.5, "texto": "Corregir Hb 9.5, menor de 10"}]'
+     and pg_temp.claves(j -> 'labs_alterados', 'valores') = '{hb_baja,glucosa_alta}', j::text;
   assert pg_temp.programar('a') = 'listo';
   -- Lo que ve Quirófano (la base no lo desmarca: el valor sigue alterado).
-  assert app.labs_alterados_de(pg_temp.k('a')) #> '{motivos}' = '[{"clave": "hb_transfusion", "texto": "Corregir Hb 7.5, menor de 8"}, {"clave": "glucosa_alta", "texto": "Glucosa 210 mg/dL, mayor de 190"}]'::jsonb
+  assert app.labs_alterados_de(pg_temp.k('a')) #> '{motivos}' = '[{"clave": "hb_baja", "texto": "Corregir Hb 9.5, menor de 10"}, {"clave": "glucosa_alta", "texto": "Glucosa 210 mg/dL, mayor de 190"}]'::jsonb
      and (app.labs_alterados_de(pg_temp.k('a')) ->> 'alterado')::boolean
      and app.labs_alterados_de(pg_temp.k('a')) ->> 'desde' is not null;
   -- La censo_fila no trae el letrero si no está programado.
@@ -213,7 +220,7 @@ end $$;
 do $$
 declare j jsonb;
 begin
-  perform pg_temp.lab(pg_temp.k('a'), hb => 9);
+  perform pg_temp.lab(pg_temp.k('a'), hb => 10);
   assert exists (select from public.labs_alterados_excepciones where estancia_id = pg_temp.k('a') and terminada_en is null),
     'la glucosa sigue alta: sigue vigente';
   perform pg_temp.lab(pg_temp.k('a'), glu => 150);
@@ -252,7 +259,7 @@ begin
   r := app.fn_deshacer_labs_alterados(x);
   assert not (r ->> 'repetido')::boolean;
   assert (app.fn_deshacer_labs_alterados(x) ->> 'repetido')::boolean;
-  assert pg_temp.claves(pg_temp.juicio('a')) = '{hb_transfusion,glucosa_alta}', pg_temp.juicio('a')::text;
+  assert pg_temp.claves(pg_temp.juicio('a')) = '{hb_baja,glucosa_alta}', pg_temp.juicio('a')::text;
   r := app.fn_programar_con_labs_alterados(pg_temp.k('a'), 'indicacion', null, gen_random_uuid());
   assert not (r ->> 'sin_protocolo')::boolean, 'la marca de 0641 ya estaba';
   assert pg_temp.claves(pg_temp.juicio('a')) = '{}' and pg_temp.programar('a') = 'listo';
@@ -266,15 +273,15 @@ do $$
 declare j jsonb;
 begin
   assert (pg_temp.est('b')).estado = 'listo_para_programar';
-  -- En A, 7.5 y 210 detienen; en B (cortes 7 y 250) solo avisan o nada.
-  perform pg_temp.lab(pg_temp.k('b'), hb => 7.5, glu => 210);
+  -- En A, 9.5 y 210 detienen; en B (cortes 9, 7 y 250) no.
+  perform pg_temp.lab(pg_temp.k('b'), hb => 9.5, glu => 210);
   j := pg_temp.juicio('b');
-  assert (pg_temp.est('b')).estado = 'listo_para_programar' and pg_temp.claves(j, 'avisos') = '{hb_baja}', j::text;
+  assert (pg_temp.est('b')).estado = 'listo_para_programar' and pg_temp.claves(j) = '{}', j::text;
   assert not (app.labs_alterados_de(pg_temp.k('b')) ->> 'alterado')::boolean;
-  perform pg_temp.lab(pg_temp.k('b'), hb => 6.9, glu => 251);
+  perform pg_temp.lab(pg_temp.k('b'), hb => 8.9, glu => 251);
   j := pg_temp.juicio('b');
   assert (pg_temp.est('b')).estado = 'recien_ingresado'
-     and j -> 'motivos' @> '[{"clave": "hb_transfusion", "texto": "Corregir Hb 6.9, menor de 7"}, {"clave": "glucosa_alta", "texto": "Glucosa 251 mg/dL, mayor de 250"}]', j::text;
+     and j -> 'motivos' @> '[{"clave": "hb_baja", "texto": "Corregir Hb 8.9, menor de 9"}, {"clave": "glucosa_alta", "texto": "Glucosa 251 mg/dL, mayor de 250"}]', j::text;
 end $$;
 
 -- ── 8. La vecina no ve ni toca nada ────────────────────────────────────────────
@@ -318,7 +325,7 @@ do $$
 begin
   perform pg_temp.lab(pg_temp.k('b'), hb => 5);
   assert (pg_temp.est('b')).estado = 'programado', 'Programado es un hecho';
-  assert (select app.censo_fila(e) #> '{labs_alterados,motivos}' @> '[{"clave": "hb_transfusion", "texto": "Corregir Hb 5, menor de 7"}]'
+  assert (select app.censo_fila(e) #> '{labs_alterados,motivos}' @> '[{"clave": "hb_baja", "texto": "Corregir Hb 5, menor de 9 · anemia severa"}]'
                  and (app.censo_fila(e) #>> '{labs_alterados,alterado}')::boolean
             from public.estancias e where e.id = pg_temp.k('b'));
 end $$;

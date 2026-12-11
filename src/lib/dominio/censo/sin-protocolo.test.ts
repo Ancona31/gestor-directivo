@@ -61,7 +61,7 @@ describe("camino 2: programar sin protocolo (0641)", () => {
 });
 
 describe("«Programar de todos modos» (0960; Ángel, 11 dic)", () => {
-  const hb = { clave: "hb_transfusion", nivel: "rojo", texto: "Corregir Hb 7.5, menor de 8" };
+  const hb = { clave: "hb_baja", nivel: "rojo", texto: "Corregir Hb 9.5, menor de 10" };
   const conGrave: JuicioProtocolo = { listo: false, requiere: true, motivos: [hb] };
   it("se ofrece a jefe y base, no al residente, con su nombre", () => {
     expect(gravesSinCubrir(conGrave)).toEqual([hb]);
@@ -102,12 +102,12 @@ describe("«Programar de todos modos» (0960; Ángel, 11 dic)", () => {
         en: "2026-12-11T10:00:00Z",
         por: "Jefe Prueba",
         puede_deshacer: true,
-        registrado: [{ clave: "hb_transfusion", valor: 7.5, texto: hb.texto }],
+        registrado: [{ clave: "hb_baja", valor: 9.5, texto: hb.texto }],
         valores: [hb],
       },
     };
     expect(leyendaLabsAlterados(puesta)).toBe(
-      "Programar con labs alterados · Corregir Hb 7.5, menor de 8 · Indicación de la dirección o del servicio · Jefe Prueba",
+      "Programar con labs alterados · Corregir Hb 9.5, menor de 10 · Indicación de la dirección o del servicio · Jefe Prueba",
     );
     expect(gravesSinCubrir(puesta)).toEqual([]);
     expect(ofrecerSinProtocolo(puesta, "jefe")).toBe(false);

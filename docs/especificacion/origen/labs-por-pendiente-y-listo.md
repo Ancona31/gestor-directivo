@@ -23,8 +23,12 @@ Un paciente «Listo para programar» con Hb 13. Se le pidió una Hb nueva con el
   `laboratorios` con todos sus efectos. El estudio raro escrito a mano sigue como 0650/0671 (texto o
   foto del reporte).
 - **0640 (6 dic):** «toda analítica fuera de rango avisa y no bloquea». **Ángel lo cambió el 11 dic**
-  para dos valores graves (Hb menor del corte de transfusión y glucosa mayor del corte de
-  descontrol), que ahora sacan del «listo». Lo demás sigue como aviso, como lo dejó el 6 dic.
+  para dos valores graves (Hb menor de 10 y glucosa mayor del corte de descontrol), que ahora sacan
+  del «listo». Lo demás sigue como aviso, como lo dejó el 6 dic.
+- **Ángel aclaró el 11 dic que la regla es menor de 10** (no menor de 8; el 8 era solo el ejemplo de
+  su prueba): «Si sale 9.9, ahí es cuando se tiene que salir; programar con menos de 10 de
+  hemoglobina. Esa es la regla, no menos de 8». La primera versión de t1 usaba el corte de
+  transfusión (8); se corrigió en sitio antes de subir.
 
 ## A. Pendiente «Laboratorio» con lista de estudios
 
@@ -51,23 +55,26 @@ Un paciente «Listo para programar» con Hb 13. Se le pidió una Hb nueva con el
 
 ## B. «Listo para programar» con valores graves
 
-1. [Ángel] **Detienen** (sacan a «En protocolo» con su motivo): Hb **menor** del corte de
-   transfusión del servicio (`hb_transfusion`, 8 de fábrica) → «Corregir Hb 7.9, menor de 8»; y
+1. [Ángel] **Detienen** (sacan a «En protocolo» con su motivo): Hb **menor** del corte de Hb baja
+   del servicio (`hb_baja`, 10 de fábrica) → «Corregir Hb 9.9, menor de 10»; y
    glucosa **mayor** del corte de descontrol (`glucosa_no_operable`, 190 de fábrica) → «Glucosa 210
    mg/dL, mayor de 190». Con los cortes del servicio, nunca números fijos.
-2. [Ángel] **Siguen como aviso**: Hb entre el corte y 10, TP prolongado, plaquetas bajas, TSH, y la
-   glucosa menor de 60 (que nunca entró al semáforo, 0711).
+2. [Ángel] **Siguen como aviso**: TP prolongado, plaquetas bajas, TSH, y la glucosa menor de 60
+   (que nunca entró al semáforo, 0711). Ya no hay «Hb entre 8 y 10 que solo avisa»: toda Hb menor
+   de 10 detiene.
 3. [Ángel] Regresa a «listo» solo, cuando llega un valor corregido.
 4. [Ángel] «Programar de todos modos»: el jefe y los médicos de base, **no el residente**; motivo de
    un toque (Urgencia, Indicación de la dirección o del servicio, No hay especialista en la unidad,
    Otro con nota); queda registrado quién, cuándo, el motivo y el valor alterado.
-5. [Ángel] Al paciente ya programado **no se le desprograma**: aviso urgente al tratante y al jefe
+5. [Ángel] Al paciente ya programado **no se le desprograma**: con Hb menor de 10 o glucosa mayor
+   de 190, aviso urgente al tratante y al jefe
    («· programado», «no se desprogramó») y letrero rojo «Labs alterados · Sigue programado. Se avisó
    al tratante y al jefe.».
-6. [Ángel] «Valorar transfusión» para cualquier Hb menor del corte (no solo la posquirúrgica), al
-   tratante y al jefe, sin duplicar (una por laboratorio).
-7. [t1] La Hb exactamente en el corte (8) no detiene: la regla es «menor de 8». Pregunta para Ángel:
-   ¿8 también debe detener?
+6. [Ángel] «Valorar transfusión» para cualquier Hb menor del corte de transfusión (8; no solo la
+   posquirúrgica), al tratante y al jefe, sin duplicar (una por laboratorio). No se movió a 10.
+7. [Ángel, aclarado] La Hb exactamente en 10 no detiene («menos de 10»). Una sola clave por la Hb
+   (`hb_baja`); debajo de 8 el motivo añade la gravedad: «Corregir Hb 7.9, menor de 10 · anemia
+   severa».
 8. [t1] La excepción cubre los valores que tenía al ponerse y termina sola cuando ya ninguno es
    grave; un valor grave nuevo (otra clave) vuelve a detener. Mientras haya una vigente, para cubrir
    otra clave hay que deshacerla y volver a decidir.

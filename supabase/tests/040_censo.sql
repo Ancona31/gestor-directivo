@@ -252,9 +252,10 @@ begin
   r := app.fn_capturar_laboratorios(pg_temp.k('joven'), p_tomado_en => now(), p_hb => 9.4);
   l := (r ->> 'laboratorio_id')::uuid;
   assert r ->> 'contexto' = 'prequirurgico' and r -> 'alertas' = '[]'::jsonb, 'Hb baja prequirúrgica: solo rojo';
-  -- 0640 (Ángel, 6 dic): lo anormal avisa, no bloquea.
-  assert (pg_temp.est('joven')).estado = 'listo_para_programar', 'Hb < 10: avisa, sigue listo';
+  -- 0960 (Ángel, 11 dic): «programar con menos de 10 de hemoglobina, esa es la regla»: detiene.
+  assert (pg_temp.est('joven')).estado = 'recien_ingresado', 'Hb < 10: detiene (0960)';
   assert pg_temp.claves('joven') = array['hb_baja'];
+  assert pg_temp.semaforo('joven') ->> 'color' = 'rojo';
   perform app.fn_anular_laboratorio(l, 'Era de otro paciente');
   assert (pg_temp.est('joven')).estado = 'listo_para_programar' and (pg_temp.est('joven')).hb_ultima = 13.5,
     'al anular vuelve el valor anterior';

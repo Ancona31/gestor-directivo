@@ -1,4 +1,4 @@
--- 0960 · Hb menor del corte de transfusión o glucosa mayor del corte de descontrol sacan al paciente
+-- 0960 · Hb menor de 10 (corte hb_baja) o glucosa mayor del corte de descontrol sacan al paciente
 -- de «Listo para programar» (t1; Ángel, 11 dic: docs/especificacion/origen/labs-por-pendiente-y-listo.md).
 --
 -- Lo que encontró Ángel: un paciente «Listo para programar» con Hb 13; la Hb nueva salió en 8 y el
@@ -6,26 +6,29 @@
 -- lo cambió (11 dic) para dos valores graves; lo demás sigue como lo dejó el 6 dic:
 --
 --   · DETIENEN el camino normal (regresa a «En protocolo» y dice por qué): Hb MENOR del corte de
---     transfusión del servicio (hb_transfusion, 8 de fábrica) y glucosa MAYOR del corte de
+--     Hb baja del servicio (hb_baja, 10 de fábrica; Ángel aclaró el 11 dic: «programar con menos de
+--     10 de hemoglobina, esa es la regla, no menos de 8») y glucosa MAYOR del corte de
 --     descontrol (glucosa_no_operable, 190 de fábrica). Con el laboratorio vigente (el más reciente
 --     por analito, app.censo_labs_vigentes) y los cortes del servicio (app.config_censo), nunca
 --     números fijos. Venga el valor de donde venga (pendiente, batería, captura suelta, ingreso): es
 --     el semáforo, que lee lo vigente.
---   · SIGUEN COMO AVISO: Hb entre el corte de transfusión y 10 (hb_baja), TP prolongado, plaquetas
+--     Una sola clave por la Hb (hb_baja); debajo del corte de transfusión (8) el texto añade
+--     «anemia severa», y «Valorar transfusión» (0961) sigue en ese corte.
+--   · SIGUEN COMO AVISO: TP prolongado, plaquetas
 --     bajas, TSH (elevada, baja o crítica). La hipoglucemia (< 60) nunca entró al semáforo (0711) y
 --     sigue igual: se pinta en la gráfica y en las alertas del censo, no detiene.
 --   · Regresa a «listo» solo: llega una Hb ≥ corte o una glucosa ≤ corte y el juicio ya no la ve.
 --   · «Programar de todos modos» (extiende el camino 2 de 0641): jefe y médicos de base, NO el
 --     residente (los mismos de 0641; a nadie se le quitan permisos), motivo obligatorio de un toque
---     (los mismos cuatro motivos de 0641) y queda registrado con el valor alterado («Hb 7.5»,
+--     (los mismos cuatro motivos de 0641) y queda registrado con el valor alterado («Hb 9.9»,
 --     «Glucosa 210»). Si además le falta protocolo, la misma decisión pone las dos marcas.
 --
 -- Cambios:
 --  1. app.labs_graves(cfg, labs): LA lista de valores graves con su número ({clave, nivel, texto,
---     valor, laboratorio_id, tomado_en}): hb_transfusion y glucosa_alta. El semáforo (app.semaforo_de,
---     parche en sitio como 0464/0467/0598) la usa en lugar de su glucosa_alta de antes, y la Hb menor
---     del corte de transfusión ya no dice además hb_baja. Espejo: src/lib/dominio/censo/semaforo.ts.
---  2. app.protocolo_es_aviso: sin glucosa_alta; app.protocolo_es_grave: hb_transfusion y glucosa_alta.
+--     valor, laboratorio_id, tomado_en}): hb_baja y glucosa_alta. El semáforo (app.semaforo_de,
+--     parche en sitio como 0464/0467/0598) la usa en lugar de su glucosa_alta de antes, y su Hb baja
+--     amarilla desaparece (ahora es roja, con su número). Espejo: src/lib/dominio/censo/semaforo.ts.
+--  2. app.protocolo_es_aviso: sin hb_baja ni glucosa_alta; app.protocolo_es_grave: hb_baja y glucosa_alta.
 --     app.protocolo_detalle salta los graves (no son «falta del protocolo»: la excepción de 0641 no
 --     los cubre); el juicio y «Programar» (app.protocolo_de) los agregan aparte, primero.
 --  3. public.labs_alterados_excepciones: «Programar de todos modos» con laboratorios alterados (quién,
@@ -33,7 +36,7 @@
 --     vuelve a detener. Termina sola cuando ya ninguna de sus claves es grave.
 --  4. app.protocolo_juicio (contrato con Quirófano: estado, `listo`, `motivos` [{texto…}] y la llave
 --     `sin_protocolo_completo` no cambian): los graves sin cubrir van en `motivos` con su texto
---     («Corregir Hb 7.5, menor de 8», «Glucosa 210 mg/dL, mayor de 190»); con la excepción vigente,
+--     («Corregir Hb 9.9, menor de 10», «Glucosa 210 mg/dL, mayor de 190»); con la excepción vigente,
 --     los cubiertos van en la llave NUEVA `labs_alterados`
 --     ({origen, id, motivo, motivo_texto, nota, en, por, puede_deshacer, registrado:[{clave, valor,
 --     texto}], valores:[{clave, nivel, texto}]}) y no detienen.
@@ -66,10 +69,12 @@ declare
   corte numeric;
 begin
   v := (labs #>> '{hb,valor}')::numeric;
-  corte := (cfg ->> 'hb_transfusion')::numeric;
+  corte := (cfg ->> 'hb_baja')::numeric;
   if v < corte then
-    g := g || jsonb_build_object('clave', 'hb_transfusion', 'nivel', 'rojo',
-      'texto', format('Corregir Hb %s, menor de %s', app.num_corto(v), app.num_corto(corte)),
+    -- Una sola clave por la Hb (hb_baja); debajo del corte de transfusión el texto lo dice.
+    g := g || jsonb_build_object('clave', 'hb_baja', 'nivel', 'rojo',
+      'texto', format('Corregir Hb %s, menor de %s', app.num_corto(v), app.num_corto(corte))
+               || case when v < (cfg ->> 'hb_transfusion')::numeric then ' · anemia severa' else '' end,
       'valor', v, 'laboratorio_id', labs #>> '{hb,laboratorio_id}', 'tomado_en', labs #> '{hb,tomado_en}');
   end if;
   v := (labs #>> '{glucosa,valor}')::numeric;
@@ -91,8 +96,8 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
     from jsonb_array_elements(app.labs_graves(cfg, labs)) with ordinality x (m, o)
 $$;
 
--- El semáforo: la glucosa no operable sale de app.labs_graves (con su número) junto con la Hb menor
--- del corte de transfusión (rojo); la Hb baja (amarillo) queda entre los dos cortes.
+-- El semáforo: la glucosa no operable y la Hb menor de hb_baja salen de app.labs_graves (rojo, con su
+-- número); la Hb baja amarilla de antes desaparece.
 do $$
 declare
   d text := pg_get_functiondef('app.semaforo_de(public.estancias, jsonb, jsonb, jsonb, jsonb, jsonb, text[])'::regprocedure);
@@ -101,10 +106,14 @@ declare
     motivos := motivos || jsonb_build_object('clave', 'glucosa_alta', 'nivel', 'rojo',
       'texto', format('Glucosa mayor de %s mg/dL', cfg ->> 'glucosa_no_operable'));
   end if;$v$;
-  nuevo1 text := $v$  -- 0960 (Ángel, 11 dic): Hb menor del corte de transfusión y glucosa no operable, con su número.
+  nuevo1 text := $v$  -- 0960 (Ángel, 11 dic): Hb menor de hb_baja y glucosa no operable, con su número.
   motivos := motivos || app.labs_graves_motivos(cfg, labs);$v$;
-  viejo2 text := $v$  elsif v < (cfg ->> 'hb_baja')::numeric then$v$;
-  nuevo2 text := $v$  elsif v < (cfg ->> 'hb_baja')::numeric and v >= (cfg ->> 'hb_transfusion')::numeric then$v$;
+  viejo2 text := $v$  elsif v < (cfg ->> 'hb_baja')::numeric then
+    motivos := motivos || jsonb_build_object('clave', 'hb_baja', 'nivel', 'amarillo',
+      'texto', format('Hb menor de %s g/dL', cfg ->> 'hb_baja'));
+$v$;
+  nuevo2 text := $v$  -- 0960: la Hb menor de hb_baja ya no es amarillo: sale de app.labs_graves (rojo, con su número).
+$v$;
 begin
   if (length(d) - length(replace(d, viejo1, ''))) / length(viejo1) <> 1
      or (length(d) - length(replace(d, viejo2, ''))) / length(viejo2) <> 1 then
@@ -118,7 +127,7 @@ end $$;
 -- AVISOS_DEL_PROTOCOLO en src/lib/dominio/censo/motivos-protocolo.ts.
 create or replace function app.protocolo_es_aviso(p_clave text) returns boolean
 language sql immutable set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(p_clave in ('hb_baja', 'tp_prolongado', 'plaquetas_bajas',
+  select coalesce(p_clave in ('tp_prolongado', 'plaquetas_bajas',
                               'tsh_elevada', 'tsh_baja', 'tsh_critica'), false)
 $$;
 
@@ -126,7 +135,7 @@ $$;
 -- «Programar de todos modos». Espejo: GRAVES_DEL_PROTOCOLO (motivos-protocolo.ts).
 create or replace function app.protocolo_es_grave(p_clave text) returns boolean
 language sql immutable set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(p_clave in ('hb_transfusion', 'glucosa_alta'), false)
+  select coalesce(p_clave in ('hb_baja', 'glucosa_alta'), false)
 $$;
 
 -- Los graves del semáforo, en su orden ({clave, nivel, texto}).
@@ -182,7 +191,7 @@ create table public.labs_alterados_excepciones (
   check (deshecha_en is null or terminada_en is null)
 );
 comment on table public.labs_alterados_excepciones is
-  'Programar de todos modos con laboratorios alterados (0960; Ángel, 11 dic): quién, cuándo, motivo y los valores (Hb menor del corte de transfusión, glucosa no operable). Vigente = sin deshacer ni terminar; termina sola cuando se corrigen.';
+  'Programar de todos modos con laboratorios alterados (0960; Ángel, 11 dic): quién, cuándo, motivo y los valores (Hb menor del corte hb_baja, glucosa no operable). Vigente = sin deshacer ni terminar; termina sola cuando se corrigen.';
 create unique index labs_alterados_excepciones_vigente on public.labs_alterados_excepciones (servicio_id, estancia_id)
   where deshecha_en is null and terminada_en is null;
 create unique index labs_alterados_excepciones_clave on public.labs_alterados_excepciones (servicio_id, clave_idempotencia)
@@ -310,7 +319,7 @@ begin
                  else '{}'::jsonb end;
 end $$;
 comment on function app.protocolo_juicio(public.estancias, jsonb) is
-  'El juez del protocolo (0640, 0641, 0960): listo ⇔ sin motivos (Hb menor del corte de transfusión y glucosa no operable sin «Programar de todos modos», lo que falta, «no apto», grave, laboratorios por recabar, lo que detiene a «Programar»). Las demás analíticas fuera de rango van en avisos. Con el camino 2, lo que falta va en sin_protocolo_completo; con «Programar de todos modos», los graves cubiertos van en labs_alterados.';
+  'El juez del protocolo (0640, 0641, 0960): listo ⇔ sin motivos (Hb menor del corte hb_baja y glucosa no operable sin «Programar de todos modos», lo que falta, «no apto», grave, laboratorios por recabar, lo que detiene a «Programar»). Las demás analíticas fuera de rango van en avisos. Con el camino 2, lo que falta va en sin_protocolo_completo; con «Programar de todos modos», los graves cubiertos van en labs_alterados.';
 
 -- «Programar» (su condición) con la misma regla: estado y «Programar» no se separan.
 create or replace function app.protocolo_de(e public.estancias, p_semaforo jsonb, p_labs_abiertos text[])
@@ -501,7 +510,7 @@ begin
   return app.labs_alterados_con(e);
 end $$;
 comment on function app.labs_alterados_de(uuid) is
-  '0960 (Ángel, 11 dic): ¿la estancia tiene Hb menor del corte de transfusión o glucosa no operable vigentes? {alterado, motivos:[{clave, texto}], desde}. Servicio de la sesión; de otra unidad no devuelve nada.';
+  '0960 (Ángel, 11 dic): ¿la estancia tiene Hb menor del corte hb_baja o glucosa no operable vigentes? {alterado, motivos:[{clave, texto}], desde}. Servicio de la sesión; de otra unidad no devuelve nada.';
 
 -- El renglón del censo: el programado lleva su letrero (los demás ya lo dicen en su estado).
 do $$

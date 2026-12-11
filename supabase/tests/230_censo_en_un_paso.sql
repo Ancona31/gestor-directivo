@@ -528,11 +528,12 @@ begin
     motivos := motivos || jsonb_build_object('clave', 'grave', 'nivel', 'rojo', 'texto',
       'Grave' || coalesce(': ' || nullif(trim(e.grave_motivo), ''), ''));
   end if;
-  -- 0960: Hb menor del corte de transfusión y glucosa no operable, con su número.
+  -- 0960: Hb menor de hb_baja y glucosa no operable, con su número.
   v := (labs #>> '{hb,valor}')::numeric;
-  if v < (cfg ->> 'hb_transfusion')::numeric then
-    motivos := motivos || jsonb_build_object('clave', 'hb_transfusion', 'nivel', 'rojo',
-      'texto', format('Corregir Hb %s, menor de %s', trim_scale(v), trim_scale((cfg ->> 'hb_transfusion')::numeric)));
+  if v < (cfg ->> 'hb_baja')::numeric then
+    motivos := motivos || jsonb_build_object('clave', 'hb_baja', 'nivel', 'rojo',
+      'texto', format('Corregir Hb %s, menor de %s', trim_scale(v), trim_scale((cfg ->> 'hb_baja')::numeric))
+               || case when v < (cfg ->> 'hb_transfusion')::numeric then ' · anemia severa' else '' end);
   end if;
   v := (labs #>> '{glucosa,valor}')::numeric;
   if v > (cfg ->> 'glucosa_no_operable')::numeric then
@@ -559,10 +560,7 @@ begin
   v := (labs #>> '{hb,valor}')::numeric;
   if v is null then
     motivos := motivos || jsonb_build_object('clave', 'falta_hb', 'nivel', 'amarillo', 'texto', 'Falta hemoglobina');
-  elsif v < (cfg ->> 'hb_baja')::numeric and v >= (cfg ->> 'hb_transfusion')::numeric then -- 0960
-    motivos := motivos || jsonb_build_object('clave', 'hb_baja', 'nivel', 'amarillo',
-      'texto', format('Hb menor de %s g/dL', cfg ->> 'hb_baja'));
-  end if;
+  end if; -- 0960: la Hb menor de hb_baja ya salió arriba, roja.
   v := (labs #>> '{tp,valor}')::numeric;
   if v is null then
     motivos := motivos || jsonb_build_object('clave', 'falta_tp', 'nivel', 'amarillo', 'texto', 'Falta tiempo de protrombina');
@@ -703,12 +701,12 @@ begin
   end if;
   -- 0960: los graves (sin «Programar de todos modos») primero.
   graves := array(select g ->> 'texto' from jsonb_array_elements(pg_temp.semaforo_prequirurgico(e) -> 'motivos') g
-                   where g ->> 'clave' in ('hb_transfusion', 'glucosa_alta')
+                   where g ->> 'clave' in ('hb_baja', 'glucosa_alta')
                      and not coalesce((app.labs_excepcion_vigente(e) -> 'claves') ? (g ->> 'clave'), false));
   for m in select * from jsonb_array_elements(pg_temp.semaforo_prequirurgico(e) -> 'motivos') loop
     -- 0640: lo anormal avisa, no falta.
     continue when app.protocolo_es_aviso(m ->> 'clave');
-    continue when m ->> 'clave' in ('hb_transfusion', 'glucosa_alta');
+    continue when m ->> 'clave' in ('hb_baja', 'glucosa_alta');
     motivos := motivos || (m ->> 'texto');
     vencidos := vencidos or m ->> 'clave' = 'labs_vencidos';
   end loop;

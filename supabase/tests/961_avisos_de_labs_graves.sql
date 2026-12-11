@@ -175,6 +175,11 @@ begin
                                        'prequirurgico', null, gen_random_uuid());
   perform app.fn_capturar_laboratorios(pg_temp.k('a'), 7, null, null, null, null, now() - interval '4 minutes',
                                        'prequirurgico', null, gen_random_uuid());
+  -- Hb 9.9 sola: menor de 10 (Ángel, 11 dic) avisa; 10 no.
+  perform app.fn_capturar_laboratorios(pg_temp.k('a'), 9.9, null, null, null, null, now() - interval '3 minutes',
+                                       'prequirurgico', null, gen_random_uuid());
+  perform app.fn_capturar_laboratorios(pg_temp.k('a'), 10, null, null, null, null, now() - interval '2 minutes',
+                                       'prequirurgico', null, gen_random_uuid());
   assert (select estado from public.estancias where id = pg_temp.k('a')) = 'programado', 'no se desprograma';
 end $$;
 reset role;
@@ -182,10 +187,16 @@ do $$
 declare a uuid := pg_temp.k('a');
 begin
   assert (select count(*) from public.notificaciones where tipo = 'labs_alterados_programado' and recurso_id = a
-            and severidad = 'urgente' and titulo like 'Programado con glucosa 300 mg/dL%'
-            and cuerpo like '%no se desprogramó%') = 2;
+            and severidad = 'urgente' and titulo like 'Programado con Hb 9 g/dL · glucosa 300 mg/dL · %'
+            and cuerpo like '%hemoglobina de 9 g/dL, menor de 10; glucosa de 300 mg/dL%no se desprogramó%') = 2;
+  assert (select count(*) from public.notificaciones where tipo = 'labs_alterados_programado' and recurso_id = a
+            and titulo like 'Programado con Hb 9.9 g/dL · %') = 2, '9.9 avisa al tratante y al jefe';
+  assert (select count(*) from public.notificaciones where tipo = 'labs_alterados_programado' and recurso_id = a) = 4,
+    '10 no avisa: ' || (select string_agg(titulo, ' | ') from public.notificaciones where recurso_id = a);
   assert (select count(*) from public.notificaciones where tipo = 'valorar_transfusion' and recurso_id = a
             and titulo like '%· programado ·%' and cuerpo like '%no se desprogramó%') = 2, 'un solo aviso para la Hb';
+  assert not exists (select from public.notificaciones where tipo = 'labs_alterados_programado' and recurso_id = a
+                      and titulo like 'Programado con Hb 7 %'), 'la Hb menor de 8 ya avisó con «Valorar transfusión»';
 end $$;
 
 -- ── 3. Cortes del servicio y la vecina ─────────────────────────────────────────
@@ -212,7 +223,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000961d3');
 select app.declarar_personal('00000000-0000-0000-0000-0000000961c3');
 do $$
 begin
-  assert (select count(*) from public.notificaciones) = 4, 'la tratante de A ve las suyas';
+  assert (select count(*) from public.notificaciones) = 5, 'la tratante de A ve las suyas: 2 de transfusión, 2 de programado con labs alterados y 1 de transfusión programada';
 end $$;
 reset role;
 do $$

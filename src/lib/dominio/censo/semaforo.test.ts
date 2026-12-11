@@ -117,8 +117,12 @@ describe("semáforo prequirúrgico (mismos casos que 040_censo.sql)", () => {
       semaforoPrequirurgico({ ...completo, labs: { ...completo.labs, tsh: { valor: 12 } } }).color,
     ).toBe("rojo");
     expect(
-      semaforoPrequirurgico({ ...completo, labs: { ...completo.labs, hb: { valor: 9.5 } } }).color,
+      semaforoPrequirurgico({ ...completo, labs: { ...completo.labs, tp: { valor: 16 } } }).color,
     ).toBe("amarillo");
+    // La Hb menor de 10 ya no es amarilla: detiene (0960; Ángel, 11 dic).
+    expect(
+      semaforoPrequirurgico({ ...completo, labs: { ...completo.labs, hb: { valor: 9.5 } } }).color,
+    ).toBe("rojo");
   });
 
   it("diabético sin glucosa y tiroideo sin TSH: amarillo", () => {
@@ -164,15 +168,21 @@ describe("valores graves (0960; Ángel, 11 dic): bordes", () => {
     labs: { ...completo.labs, glucosa: { valor } },
   });
   const claves = (s: { motivos: { clave: string }[] }) => s.motivos.map((m) => m.clave);
-  it("Hb 7.9 / 8 / 9.9 / 10", () => {
-    const s79 = semaforoPrequirurgico(conHb(7.9));
-    expect(s79.color).toBe("rojo");
-    expect(s79.motivos).toEqual([
-      { clave: "hb_transfusion", nivel: "rojo", texto: "Corregir Hb 7.9, menor de 8" },
+  it("Hb 9.9 / 10 detiene o no; 7.9 / 8 solo cambia el texto (anemia severa)", () => {
+    const s99 = semaforoPrequirurgico(conHb(9.9));
+    expect(s99.color).toBe("rojo");
+    expect(s99.motivos).toEqual([
+      { clave: "hb_baja", nivel: "rojo", texto: "Corregir Hb 9.9, menor de 10" },
     ]);
-    expect(claves(semaforoPrequirurgico(conHb(8)))).toEqual(["hb_baja"]);
-    expect(claves(semaforoPrequirurgico(conHb(9.9)))).toEqual(["hb_baja"]);
     expect(claves(semaforoPrequirurgico(conHb(10)))).toEqual([]);
+    expect(semaforoPrequirurgico(conHb(10)).color).toBe("verde");
+    expect(semaforoPrequirurgico(conHb(8)).motivos).toEqual([
+      { clave: "hb_baja", nivel: "rojo", texto: "Corregir Hb 8, menor de 10" },
+    ]);
+    // Una sola clave por la Hb, también debajo del corte de transfusión.
+    expect(semaforoPrequirurgico(conHb(7.9)).motivos).toEqual([
+      { clave: "hb_baja", nivel: "rojo", texto: "Corregir Hb 7.9, menor de 10 · anemia severa" },
+    ]);
   });
   it("glucosa 59 / 60 / 190 / 191 (la hipoglucemia no toca el semáforo)", () => {
     expect(claves(semaforoPrequirurgico(conGlucosa(59)))).toEqual([]);
@@ -183,13 +193,16 @@ describe("valores graves (0960; Ángel, 11 dic): bordes", () => {
     ]);
   });
   it("los cortes son los del servicio", () => {
-    const cfg = normalizarConfig({ hb_transfusion: 7, glucosa_no_operable: 250 });
-    expect(labsGraves({ hb: { valor: 7.5 }, glucosa: { valor: 210 } }, cfg)).toEqual([]);
-    expect(labsGraves({ hb: { valor: 7.5 }, glucosa: { valor: 210 } })).toEqual([
-      { clave: "hb_transfusion", texto: "Corregir Hb 7.5, menor de 8", valor: 7.5 },
+    const cfg = normalizarConfig({ hb_baja: 9, hb_transfusion: 7, glucosa_no_operable: 250 });
+    expect(labsGraves({ hb: { valor: 9.5 }, glucosa: { valor: 210 } }, cfg)).toEqual([]);
+    expect(labsGraves({ hb: { valor: 9.5 }, glucosa: { valor: 210 } })).toEqual([
+      { clave: "hb_baja", texto: "Corregir Hb 9.5, menor de 10", valor: 9.5 },
       { clave: "glucosa_alta", texto: "Glucosa 210 mg/dL, mayor de 190", valor: 210 },
     ]);
-    expect(labsGraves({ hb: { valor: 6.9 } }, cfg)[0].texto).toBe("Corregir Hb 6.9, menor de 7");
+    expect(labsGraves({ hb: { valor: 7.5 } }, cfg)[0].texto).toBe("Corregir Hb 7.5, menor de 9");
+    expect(labsGraves({ hb: { valor: 6.9 } }, cfg)[0].texto).toBe(
+      "Corregir Hb 6.9, menor de 9 · anemia severa",
+    );
   });
 });
 

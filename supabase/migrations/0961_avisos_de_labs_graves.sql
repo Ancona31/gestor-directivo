@@ -6,10 +6,10 @@
 --    médico tratante y al jefe. Una por laboratorio y destinatario (clave_dedupe con el id del
 --    laboratorio): capturar dos veces la misma toma no duplica; una toma nueva sí avisa otra vez,
 --    como antes.
---  · Paciente ya PROGRAMADO al que le sale una glucosa no operable: aviso urgente al tratante y al
---    jefe («Programado con laboratorios alterados»). No se desprograma solo («Programado» es un
---    hecho). Si lo que salió es la Hb, el aviso de transfusión ya lo dice («programado») y no se
---    manda otro por el mismo laboratorio.
+--  · Paciente ya PROGRAMADO al que le sale una Hb menor de 10 (hb_baja del servicio) o una glucosa
+--    no operable: aviso urgente al tratante y al jefe («Programado con Hb 9.9 g/dL · cama …»). No se
+--    desprograma solo («Programado» es un hecho). Si la Hb es además menor del corte de transfusión,
+--    el aviso de transfusión ya lo dice («· programado») y la Hb no se repite en otro aviso.
 --
 -- Dónde: un disparador después de insertar en public.laboratorios, el único lugar por donde pasa
 -- todo valor (batería, captura suelta, ingreso, corrección = anular y capturar de nuevo). La
@@ -31,6 +31,8 @@ declare
   v_programado boolean;
   v_titulo text;
   v_cuerpo text;
+  v_valores text[];
+  v_detalle text[];
   d uuid;
 begin
   if new.anulado_en is not null or (new.hb is null and new.glucosa is null) then
@@ -62,12 +64,29 @@ begin
               'censo:transfusion:' || new.id::text || case when d is null then ':jefe' else '' end)
       on conflict (servicio_id, clave_dedupe) do nothing;
     end loop;
-  elsif v_programado and new.glucosa is not null
-        and new.glucosa > (cfg ->> 'glucosa_no_operable')::numeric then
-    v_titulo := left(format('Programado con glucosa %s mg/dL · %s', app.num_corto(new.glucosa), v_donde), 200);
-    v_cuerpo := left(format('%s: glucosa de %s mg/dL, mayor de %s (descontrol metabólico). Tiene cirugía programada: no se desprogramó; decidan si se reprograma.',
-                            v_nombre, app.num_corto(new.glucosa),
-                            app.num_corto((cfg ->> 'glucosa_no_operable')::numeric)), 2000);
+  end if;
+  -- Programado con Hb menor de hb_baja (y no menor del de transfusión: ese ya avisó arriba, con
+  -- «· programado») o glucosa no operable: un aviso con los valores de esta toma.
+  if v_programado then
+    v_valores := array[]::text[];
+    v_detalle := array[]::text[];
+    if new.hb is not null and new.hb < (cfg ->> 'hb_baja')::numeric
+       and new.hb >= (cfg ->> 'hb_transfusion')::numeric then
+      v_valores := v_valores || format('Hb %s g/dL', app.num_corto(new.hb));
+      v_detalle := v_detalle || format('hemoglobina de %s g/dL, menor de %s', app.num_corto(new.hb),
+                                       app.num_corto((cfg ->> 'hb_baja')::numeric));
+    end if;
+    if new.glucosa is not null and new.glucosa > (cfg ->> 'glucosa_no_operable')::numeric then
+      v_valores := v_valores || format('glucosa %s mg/dL', app.num_corto(new.glucosa));
+      v_detalle := v_detalle || format('glucosa de %s mg/dL, mayor de %s (descontrol metabólico)',
+                                       app.num_corto(new.glucosa),
+                                       app.num_corto((cfg ->> 'glucosa_no_operable')::numeric));
+    end if;
+  end if;
+  if v_programado and cardinality(v_valores) > 0 then
+    v_titulo := left(format('Programado con %s · %s', array_to_string(v_valores, ' · '), v_donde), 200);
+    v_cuerpo := left(format('%s: %s. Tiene cirugía programada: no se desprogramó; decidan si se reprograma.',
+                            v_nombre, array_to_string(v_detalle, '; ')), 2000);
     foreach d in array array[e.medico_tratante_id, null::uuid] loop
       insert into public.notificaciones
         (unidad_id, servicio_id, destinatario_id, tipo, severidad, titulo, cuerpo, recurso_tipo, recurso_id, clave_dedupe)
@@ -82,7 +101,7 @@ revoke all on function app.labs_avisos_graves() from public, anon, authenticated
 create trigger avisos_graves after insert on public.laboratorios
   for each row execute function app.labs_avisos_graves();
 comment on function app.labs_avisos_graves() is
-  '0961 (Ángel, 11 dic): Hb menor del corte de transfusión (cualquier contexto) → «Valorar transfusión» urgente al tratante y al jefe; programado con glucosa no operable → aviso urgente. Una por laboratorio y destinatario.';
+  '0961 (Ángel, 11 dic): Hb menor del corte de transfusión (cualquier contexto) → «Valorar transfusión» urgente al tratante y al jefe; programado con Hb menor de hb_baja o glucosa no operable → aviso urgente. Una por laboratorio y destinatario.';
 
 -- La captura ya no inserta su «valorar transfusión» (el disparador lo manda en todo contexto); la
 -- respuesta sigue diciendo la alerta, también fuera del posquirúrgico.

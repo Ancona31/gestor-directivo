@@ -41,7 +41,10 @@ describe("un solo juez del protocolo (0640)", () => {
       tsh: { valor: 12 },
     };
     const t = (clave: string) => textoMotivoProtocolo({ clave, texto: "base" }, labs);
-    expect(t("hb_baja")).toBe("Hb 9.1, menor de 10");
+    expect(t("hb_baja")).toBe("Corregir Hb 9.1, menor de 10");
+    expect(textoMotivoProtocolo({ clave: "hb_baja", texto: "base" }, { hb: { valor: 7.9 } })).toBe(
+      "Corregir Hb 7.9, menor de 10 · anemia severa",
+    );
     expect(t("tp_prolongado")).toBe("TP 16 s, mayor de 15 s");
     expect(t("plaquetas_bajas")).toBe("Plaquetas 100 mil, menor de 150 mil");
     expect(t("glucosa_alta")).toBe("Glucosa 250 mg/dL, mayor de 190");
@@ -76,7 +79,7 @@ describe("un solo juez del protocolo (0640)", () => {
       { hb: { valor: 9.1 } },
     );
     expect(m.map((x) => x.texto)).toEqual([
-      "Hb 9.1, menor de 10",
+      "Corregir Hb 9.1, menor de 10",
       "Piel: escoriación",
       "Faltan laboratorios actualizados",
     ]);
@@ -91,9 +94,8 @@ describe("un solo juez del protocolo (0640)", () => {
 
   it("falta y aviso: una sola lista, espejo de app.protocolo_es_aviso", () => {
     // Las analíticas fuera de rango avisan (Ángel, 6 dic); «grave» y «no apto» detienen. La
-    // glucosa no operable y la Hb para transfundir detienen desde el 11 dic (0960).
+    // glucosa no operable y la Hb menor de 10 detienen desde el 11 dic (0960).
     expect([...AVISOS_DEL_PROTOCOLO].sort()).toEqual([
-      "hb_baja",
       "plaquetas_bajas",
       "tp_prolongado",
       "tsh_baja",
@@ -112,12 +114,13 @@ describe("un solo juez del protocolo (0640)", () => {
       "detencion",
       "estado",
       "glucosa_alta",
-      "hb_transfusion",
+      "hb_baja",
     ])
       expect(esAvisoDelProtocolo(c)).toBe(false);
     // Los graves: espejo de app.protocolo_es_grave.
-    expect([...GRAVES_DEL_PROTOCOLO].sort()).toEqual(["glucosa_alta", "hb_transfusion"]);
-    expect(esGraveDelProtocolo("hb_baja")).toBe(false);
+    expect([...GRAVES_DEL_PROTOCOLO].sort()).toEqual(["glucosa_alta", "hb_baja"]);
+    expect(esGraveDelProtocolo("hb_transfusion")).toBe(false);
+    expect(esGraveDelProtocolo("tp_prolongado")).toBe(false);
   });
 
   it("los avisos con su número, su umbral y su acceso; la leyenda", () => {

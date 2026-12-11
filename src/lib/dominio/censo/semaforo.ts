@@ -74,15 +74,17 @@ const miles = (n: number) => n.toLocaleString("en-US");
 
 /** Un valor grave de laboratorio (0960): detiene el «listo» y su texto lleva el número. */
 export interface LabGrave {
-  clave: "hb_transfusion" | "glucosa_alta";
+  clave: "hb_baja" | "glucosa_alta";
   texto: string;
   valor: number;
 }
 
 /**
  * Los valores vigentes que detienen el camino normal (Ángel, 11 dic), en su orden: Hb menor del
- * corte de transfusión y glucosa mayor del corte de descontrol. Equivale a `app.labs_graves`
- * (0960): los cortes son los del servicio y el número va tal cual («Corregir Hb 7.5, menor de 8»).
+ * corte de Hb baja (10; «programar con menos de 10 de hemoglobina, esa es la regla») y glucosa mayor
+ * del corte de descontrol. Equivale a `app.labs_graves` (0960): los cortes son los del servicio y el
+ * número va tal cual («Corregir Hb 9.9, menor de 10»). Una sola clave por la Hb; debajo del corte
+ * de transfusión el texto añade «anemia severa».
  */
 export function labsGraves(
   labs: Partial<Record<keyof LabsVigentes, { valor: number } | null>>,
@@ -90,10 +92,10 @@ export function labsGraves(
 ): LabGrave[] {
   const g: LabGrave[] = [];
   const hb = labs.hb?.valor ?? null;
-  if (hb !== null && hb < cfg.hb_transfusion) {
+  if (hb !== null && hb < cfg.hb_baja) {
     g.push({
-      clave: "hb_transfusion",
-      texto: `Corregir Hb ${hb}, menor de ${cfg.hb_transfusion}`,
+      clave: "hb_baja",
+      texto: `Corregir Hb ${hb}, menor de ${cfg.hb_baja}${hb < cfg.hb_transfusion ? " · anemia severa" : ""}`,
       valor: hb,
     });
   }
@@ -137,10 +139,8 @@ export function semaforoPrequirurgico(
   const hayRojo = motivos.length > 0;
 
   const hb = valor("hb");
+  // La Hb menor de hb_baja ya salió arriba, roja y con su número (labsGraves).
   if (hb === null) amarillo("falta_hb", "Falta hemoglobina");
-  else if (hb < cfg.hb_baja && hb >= cfg.hb_transfusion) {
-    amarillo("hb_baja", `Hb menor de ${cfg.hb_baja} g/dL`);
-  }
   const tp = valor("tp");
   if (tp === null) amarillo("falta_tp", "Falta tiempo de protrombina");
   else if (tp > cfg.tp_prolongado_seg) {

@@ -18,13 +18,13 @@ import {
 /**
  * El caso de Ángel (11 dic; docs/especificacion/origen/labs-por-pendiente-y-listo.md), de punta a
  * punta: un paciente «Listo para programar» con Hb 13; el residente agrega «Laboratorio» con Hb y
- * glucosa marcadas; captura la Hb (7.9) y el número entra a laboratorios; el paciente sale del
- * «listo» con su motivo y llega «Valorar transfusión»; el residente no puede programarlo, el jefe
- * sí, con motivo; llega una Hb corregida (9) y la marca se quita sola. Datos ficticios; nada
+ * glucosa marcadas; captura la Hb (9.9) y el número entra a laboratorios; el paciente sale del
+ * «listo» con su motivo («Corregir Hb 9.9, menor de 10»); el residente no puede programarlo, un
+ * médico de base sí, con motivo; llega una Hb de 10 y la marca se quita sola. Datos ficticios; nada
  * depende de la hora (las tomas son «Hoy» y en el pasado).
  *
- * Nota: el corte de fábrica es «menor de 8» (bordes en 960_…sql y semaforo.test.ts): una Hb de 8
- * exacta avisa y no detiene. Por eso la Hb baja de aquí es 7.9.
+ * La regla (Ángel aclaró el 11 dic): «programar con menos de 10 de hemoglobina, esa es la regla,
+ * no menos de 8». 9.9 detiene; 10 no. «Valorar transfusión» sigue en menos de 8 (no llega aquí).
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 240_000 });
@@ -207,24 +207,24 @@ test("el caso de Ángel: Laboratorio con Hb y glucosa, Hb baja saca del listo, u
     .getByRole("button", { name: /Labs: Hb, glucosa/ })
     .first()
     .click();
-  await capturar(page, ["hb", "glucosa"], { hb: "7.9" }, "390-2-captura-solo-los-marcados");
+  await capturar(page, ["hb", "glucosa"], { hb: "9.9" }, "390-2-captura-solo-los-marcados");
   await expect(page.getByText("Guardados, pero sigue pendiente")).toBeVisible();
   await expect(page.getByText(/falta glucosa/)).toBeVisible();
   expect(
     psql(
-      `select count(*) from public.laboratorios where estancia_id = '${p.estanciaId}' and hb = 7.9`,
+      `select count(*) from public.laboratorios where estancia_id = '${p.estanciaId}' and hb = 9.9`,
     ),
   ).toBe("1");
   expect(psql(`select estado from public.pendientes where id = '${pendienteId}'`)).toBe("abierto");
 
-  // ── 4. Sale del «listo» con su motivo; «Valorar transfusión» al jefe ────────────
+  // ── 4. Sale del «listo» con su motivo; «Valorar transfusión» no (eso es menor de 8) ──
   await expect.poll(() => estado(p.estanciaId), { timeout: 15_000 }).toBe("recien_ingresado");
   expect(
     psql(`select count(*) from public.notificaciones where recurso_id = '${p.estanciaId}'
-           and tipo = 'valorar_transfusion' and severidad = 'urgente' and destinatario_id is null`),
-  ).toBe("1");
+           and tipo = 'valorar_transfusion'`),
+  ).toBe("0");
   f = await ficha(page, p);
-  await expect(f.getByText(/Corregir Hb 7\.9, menor de 8/).first()).toBeVisible({
+  await expect(f.getByText(/Corregir Hb 9\.9, menor de 10/).first()).toBeVisible({
     timeout: 20_000,
   });
   await expect(f.getByText(/falta glucosa/).first()).toBeVisible();
@@ -236,7 +236,7 @@ test("el caso de Ángel: Laboratorio con Hb y glucosa, Hb baja saca del listo, u
   await expect(page.getByText("Solo el jefe y los médicos de base")).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByText(/Corregir Hb 7\.9, menor de 8/)).toBeVisible();
+  await expect(page.getByText(/Corregir Hb 9\.9, menor de 10/)).toBeVisible();
   await ctxR.close();
 
   // ── 5b. Un médico de base (computadora) sí, con motivo de un toque (el jefe entra con su cuenta) ──────────────────────────
@@ -251,7 +251,7 @@ test("el caso de Ángel: Laboratorio con Hb y glucosa, Hb baja saca del listo, u
   });
   await expect(pj.getByText("Tiene laboratorios alterados")).toBeVisible();
   await expect(pj.getByRole("region", { name: "Le falta" })).toContainText(
-    "Corregir Hb 7.9, menor de 8",
+    "Corregir Hb 9.9, menor de 10",
   );
   const boton = pj.getByRole("button", { name: "Programar de todos modos" });
   await expect(boton).toBeDisabled();
@@ -261,16 +261,16 @@ test("el caso de Ángel: Laboratorio con Hb y glucosa, Hb baja saca del listo, u
   await expect(pj).toHaveURL(/\/censo\?paciente=/, { timeout: 20_000 });
   await expect.poll(() => estado(p.estanciaId), { timeout: 15_000 }).toBe("listo_para_programar");
   expect(
-    psql(`select motivo || ' · ' || (valores @> '[{"clave": "hb_transfusion", "valor": 7.9}]')::text
+    psql(`select motivo || ' · ' || (valores @> '[{"clave": "hb_baja", "valor": 9.9}]')::text
             from public.labs_alterados_excepciones where estancia_id = '${p.estanciaId}'`),
   ).toBe("urgencia · true");
   const fj2 = await ficha(pj, p);
   await expect(fj2.locator("[data-marca-labs-alterados]")).toContainText(
-    "Programar con labs alterados · Corregir Hb 7.9, menor de 8 · Urgencia",
+    "Programar con labs alterados · Corregir Hb 9.9, menor de 10 · Urgencia",
   );
   await foto(pj, "1280-5-marca-programar-con-labs-alterados");
 
-  // ── 6. Llega la glucosa y una Hb corregida (9): la marca se quita sola, sigue «listo» ──
+  // ── 6. Llega la glucosa y una Hb de 10 (el borde no detiene): la marca se quita sola ──
   // Desde «Estudios y laboratorios» de la ficha (al médico de base el renglón le abre «Asignar»):
   // lo tomado después de pedirlo también cuenta para el pendiente.
   const estudiosYLabs = pj.getByRole("radio", { name: /^Estudios y laboratorios/ });
@@ -279,7 +279,7 @@ test("el caso de Ángel: Laboratorio con Hb y glucosa, Hb baja saca del listo, u
   const modalLabs = pj.getByRole("dialog", { name: "Capturar laboratorios" });
   await expect(modalLabs).toBeVisible();
   await modalLabs.getByRole("radio", { name: "Hoy", exact: true }).click();
-  await modalLabs.locator('input[data-bateria-campo="hb"]').fill("9");
+  await modalLabs.locator('input[data-bateria-campo="hb"]').fill("10");
   await modalLabs.locator('input[data-bateria-campo="glucosa"]').fill("150");
   await modalLabs.getByRole("button", { name: "Guardar" }).click();
   await expect(modalLabs).toBeHidden({ timeout: 30_000 });
@@ -290,7 +290,7 @@ test("el caso de Ángel: Laboratorio con Hb y glucosa, Hb baja saca del listo, u
                        where id = '${pendienteId}'`),
       { timeout: 15_000 },
     )
-    .toMatch(/^resuelto · Hb (7\.9|9) g\/dL · glucosa 150 mg\/dL$/);
+    .toMatch(/^resuelto · Hb (9\.9|10) g\/dL · glucosa 150 mg\/dL$/);
   await expect
     .poll(
       () =>
@@ -310,8 +310,23 @@ test("teléfono y computadora: «En protocolo» con su motivo y «Programar de t
 }) => {
   const j = await sembrarJefatura();
   const p = await listo(j, "Paciente Prueba Glucosa");
-  // La glucosa no operable (210), venga de donde venga: aquí, una captura suelta del residente.
   const d = await dispositivoDe(j.servicioId, j.residente);
+  // Los bordes de la Hb sin excepción de por medio: 9.9 lo saca del «listo»; 10 lo regresa solo.
+  for (const [hb, esperado] of [
+    [9.9, "recien_ingresado"],
+    [10, "listo_para_programar"],
+  ] as const) {
+    const h = await d.schema("app").rpc("fn_capturar_laboratorios", {
+      p_estancia: p.estanciaId,
+      p_hb: hb,
+      p_tomado_en: new Date(Date.now() - (hb === 10 ? 900_000 : 1_200_000)).toISOString(),
+      p_contexto: "prequirurgico",
+      p_clave_idempotencia: randomUUID(),
+    } as never);
+    if (h.error) throw new Error(`hb ${hb}: ${h.error.message}`);
+    expect(estado(p.estanciaId)).toBe(esperado);
+  }
+  // La glucosa no operable (210), venga de donde venga: aquí, una captura suelta del residente.
   const r = await d.schema("app").rpc("fn_capturar_laboratorios", {
     p_estancia: p.estanciaId,
     p_glucosa: 210,

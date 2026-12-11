@@ -245,8 +245,9 @@ begin
   -- Cada FALTA sola: no listo, con su clave.
   for c in select * from (values ('grave', 'grave'), ('vpa_no', 'vpa_no_apto'), ('vpa_na', 'falta_vpa'),
                                  ('act', 'actualizar_labs'),
-                                 -- 0960 (Ángel, 11 dic): la glucosa no operable ya no avisa: detiene.
-                                 ('glu', 'glucosa_alta'),
+                                 -- 0960 (Ángel, 11 dic): la glucosa no operable y la Hb menor de 10
+                                 -- ya no avisan: detienen.
+                                 ('glu', 'glucosa_alta'), ('hb', 'hb_baja'),
                                  ('piel', 'detencion')) x (n, clave) loop
     assert pg_temp.claves(pg_temp.k(c.n)) = array[c.clave], c.n || ': ' || pg_temp.claves(pg_temp.k(c.n))::text;
     select * into e from public.estancias where id = pg_temp.k(c.n);
@@ -254,7 +255,7 @@ begin
   end loop;
   -- Cada AVISO solo (Ángel, 6 dic: «solo aviso, de que tienen el protocolo completo pero con
   -- analíticas anormales»; «están alterados, no quiere decir que no existan»): listo, con su aviso.
-  for c in select * from (values ('hb', 'hb_baja'), ('tp', 'tp_prolongado'), ('plt', 'plaquetas_bajas'),
+  for c in select * from (values ('tp', 'tp_prolongado'), ('plt', 'plaquetas_bajas'),
                                  ('tsh_c', 'tsh_critica'),
                                  ('tsh_e', 'tsh_elevada'), ('tsh_b', 'tsh_baja')) x (n, clave) loop
     assert pg_temp.claves(pg_temp.k(c.n)) = '{}', c.n || ': ' || pg_temp.claves(pg_temp.k(c.n))::text;
@@ -276,9 +277,13 @@ begin
   assert (select estado = 'en_evolucion' and estado_manual from public.estancias where id = pg_temp.k('manual'));
   -- La lectura del censo trae el juicio (con claves) y «operado».
   assert (select (app.censo_fila(x) #>> '{protocolo,listo}')::boolean from public.estancias x where x.id = pg_temp.k('listo'));
-  assert (select app.censo_fila(x) #> '{protocolo,avisos,0,clave}' = '"hb_baja"'
+  assert (select app.censo_fila(x) #> '{protocolo,avisos,0,clave}' = '"tp_prolongado"'
                  and (app.censo_fila(x) #>> '{protocolo,listo}')::boolean from public.estancias x
-           where x.id = pg_temp.k('hb'));
+           where x.id = pg_temp.k('tp'));
+  assert (select app.censo_fila(x) #> '{protocolo,motivos,0}' @> '{"clave": "hb_baja", "texto": "Corregir Hb 9.1, menor de 10"}'
+                 and not (app.censo_fila(x) #>> '{protocolo,listo}')::boolean
+                 and app.censo_fila(x) #> '{protocolo,avisos}' = '[]'
+            from public.estancias x where x.id = pg_temp.k('hb'));
   -- 0960 (Ángel, 11 dic): la glucosa no operable detiene, con su número, y ya no es aviso.
   assert (select app.censo_fila(x) #> '{protocolo,motivos,0}' @> '{"clave": "glucosa_alta", "texto": "Glucosa 250 mg/dL, mayor de 190"}'
                  and not (app.censo_fila(x) #>> '{protocolo,listo}')::boolean
@@ -288,7 +293,7 @@ begin
   assert (select array_agg(cl order by cl) from unnest(array['hb_baja', 'tp_prolongado', 'plaquetas_bajas',
             'glucosa_alta', 'tsh_elevada', 'tsh_baja', 'tsh_critica', 'grave', 'vpo_no_apto', 'vpa_no_apto',
             'falta_vpa', 'falta_hb', 'labs_vencidos', 'detencion']) cl where app.protocolo_es_aviso(cl))
-         = '{hb_baja,plaquetas_bajas,tp_prolongado,tsh_baja,tsh_critica,tsh_elevada}';
+         = '{plaquetas_bajas,tp_prolongado,tsh_baja,tsh_critica,tsh_elevada}';
   assert (select not (app.censo_fila(x) ->> 'operado')::boolean from public.estancias x where x.id = pg_temp.k('hb'));
 end $$;
 
