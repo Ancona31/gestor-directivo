@@ -156,22 +156,20 @@ test.describe("escritorio 1280", () => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
     await page.goto("/hoy");
-    const enPiso = await contenidoDeBarra(page);
-    expect(enPiso.secciones).toEqual(["piso"]);
-    expect(enPiso.destinos).not.toContain("Mi servicio");
+    await expect.poll(async () => (await contenidoDeBarra(page)).secciones).toEqual(["piso"]);
+    expect((await contenidoDeBarra(page)).destinos).not.toContain("Mi servicio");
     await page
       .getByRole("navigation", { name: "Bloque" })
       .getByRole("link", { name: "Quirófano" })
       .click();
     await expect(page).toHaveURL(/\/quirofano$/);
-    const enQx = await contenidoDeBarra(page);
-    expect(enQx.secciones).toEqual(["quirófano"]);
-    expect(enQx.destinos).toEqual([
-      "Mi servicio",
-      "Solicitar cirugía",
-      "Mis solicitudes",
-      "Configuración",
-    ]);
+    // Mientras carga, la barra aún no sabe quién mira: se espera a la definitiva.
+    await expect
+      .poll(() => contenidoDeBarra(page))
+      .toEqual({
+        secciones: ["quirófano"],
+        destinos: ["Mi servicio", "Solicitar cirugía", "Mis solicitudes", "Configuración"],
+      });
   });
 });
 
