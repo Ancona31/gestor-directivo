@@ -63,13 +63,11 @@ async function llenar(page: Page) {
     await fila.getByRole("checkbox").click();
     await fila.locator(`[data-fecha="${k}"]`).fill(haceDias(d));
   }
-  await page
-    .locator('[data-subir="laboratorios"]')
-    .setInputFiles({
-      name: "laboratorios-noviembre.pdf",
-      mimeType: "application/pdf",
-      buffer: PDF,
-    });
+  await page.locator('[data-subir="laboratorios"]').setInputFiles({
+    name: "laboratorios-noviembre.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF,
+  });
 }
 
 async function entrar(page: Page, j: Jefatura, nombre: string) {
