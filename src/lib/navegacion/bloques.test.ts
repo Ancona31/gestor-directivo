@@ -12,6 +12,7 @@ import {
   quirofanoEnMas,
   puedeSolicitarExterna,
   RUTA_MIS_SOLICITUDES,
+  RUTA_QUIROFANO_COLEGIADO,
   RUTA_QUIROFANO_CONFIGURACION,
   RUTA_SOLICITAR_EXTERNA,
   RUTA_VIGENCIAS_EXTERNA,
@@ -141,6 +142,7 @@ describe("navegación por bloques", () => {
       "Solicitar cirugía",
       "Mis solicitudes",
       "Vigencias",
+      "Colegiado",
       "Configuración",
     ]);
     expect(qx.pestanas.map((d) => d.etiqueta)).toEqual(["Quirófano", "Configuración", "Más"]);
@@ -153,6 +155,7 @@ describe("navegación por bloques", () => {
       RUTA_QUIROFANO,
       RUTA_SOLICITAR_EXTERNA,
       RUTA_MIS_SOLICITUDES,
+      RUTA_QUIROFANO_COLEGIADO,
       RUTA_QUIROFANO_CONFIGURACION,
     ]);
     // Un médico de base o residente (aun con tipo «jefe» en un dispositivo propio) no la ve.
@@ -300,6 +303,11 @@ describe("consulta externa (Q2B) dentro del bloque Quirófano", () => {
       });
     expect(padreDeRuta(RUTA_QUIROFANO)).toBeNull();
     expect(padreDeRuta(RUTA_QUIROFANO_CONFIGURACION)).toBeNull();
+    expect(padreDeRuta(RUTA_QUIROFANO_COLEGIADO)).toEqual({
+      href: RUTA_QUIROFANO,
+      etiqueta: "Mi servicio",
+      soloTelefono: true,
+    });
   });
 });
 
@@ -333,6 +341,8 @@ describe("«Quirófano» en la barra lateral del personal (decisión del jefe, 1
     for (const tipo of ["medico_base", "residente", null] as const) {
       const todas = seccionesDelPersonal(tipo).flatMap((s) => s.destinos.map((d) => d.href));
       expect(todas).not.toContain(RUTA_QUIROFANO_CONFIGURACION);
+      // La colegiada no la ven médicos de base ni residentes (decisión del 11-dic).
+      expect(todas).not.toContain(RUTA_QUIROFANO_COLEGIADO);
       expect(todas.some((h) => h.startsWith("/jefatura") || h.startsWith("/colegiada"))).toBe(
         false,
       );
