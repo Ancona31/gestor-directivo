@@ -5,6 +5,7 @@ import {
   Aviso,
   Boton,
   FilaCampo,
+  Hoja,
   FilaLista,
   Icono,
   Interruptor,
@@ -16,6 +17,9 @@ import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_MIS_SOLICITUDES } from "@/lib/navegacion/bloques";
 import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
+import { PanelMaterial } from "@/componentes/quirofano/PanelMaterial";
+import { faltasPedido, piezasPrendidas, resumenPedido } from "@/lib/dominio/quirofano/material";
+import { FUENTES_MATERIAL } from "../fuentes-material";
 import "@/componentes/quirofano/quirofano.css";
 import { validarAgregado } from "@/lib/dominio/agregado";
 import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";
@@ -23,7 +27,6 @@ import { NOMBRE_INCAPACIDAD, type TipoIncapacidad } from "@/lib/dominio/quirofan
 import { TIPOS_SANGRE, tipoVisible, type TipoSangre } from "@/lib/dominio/quirofano/sangre";
 import {
   ARCHIVOS_POR_PUNTO,
-  MATERIAL_MAX,
   MENSAJE_ARCHIVOS,
   NOMBRE_MAX,
   cargaSolicitud,
@@ -89,6 +92,9 @@ export function FormularioSolicitud({
   );
   const [enviada, setEnviada] = useState<Enviada | null>(null);
   const [avisoArchivo, setAvisoArchivo] = useState<string | null>(null);
+  /** El panel del pedido de material (Q5A), en una hoja. */
+  const [materialAbierto, setMaterialAbierto] = useState(false);
+  const [materialIntentado, setMaterialIntentado] = useState(false);
   const clave = useRef<string>("");
   const refFaltas = useRef<HTMLDivElement>(null);
 
@@ -322,7 +328,7 @@ export function FormularioSolicitud({
 
       <Lista
         titulo="Material de osteosíntesis"
-        pie="Se pide aquí, para que al programar ya esté listo. Escribe el sistema o la plantilla (por ejemplo, «DHS»); queda «Solicitado»."
+        pie="Se pide aquí, para que al programar ya esté listo. Elige el sistema; el proveedor sale solo. Queda «Solicitado»."
       >
         <FilaLista
           titulo="¿Requiere material?"
@@ -335,34 +341,67 @@ export function FormularioSolicitud({
               ]}
               valor={f.material.requiere === null ? null : f.material.requiere ? "si" : "no"}
               invalida={marca(f.material.requiere === null)}
-              alCambiar={(v) =>
-                cambiar((x) => ({ ...x, material: { ...x.material, requiere: v === "si" } }))
-              }
+              alCambiar={(v) => {
+                cambiar((x) => ({ ...x, material: { ...x.material, requiere: v === "si" } }));
+                // Un toque menos: al decir «Sí» sin pedido, el panel se abre solo.
+                if (v === "si" && !f.material.pedido.opciones.length) setMaterialAbierto(true);
+              }}
             />
           }
         />
         {f.material.requiere ? (
-          <li className="flex flex-col gap-1.5 px-4 py-3">
-            <label htmlFor="material-externa" className="text-pie text-texto-secundario">
-              Qué material
-            </label>
-            <textarea
-              id="material-externa"
-              rows={1}
-              placeholder="DHS, placa de radio…"
-              maxLength={MATERIAL_MAX}
-              value={f.material.texto}
-              aria-invalid={marca(!f.material.texto.trim()) || undefined}
-              onChange={(e) => {
-                const texto = e.target.value.replace(/\n/g, " ");
-                cambiar((x) => ({ ...x, material: { ...x.material, texto } }));
-              }}
-              data-campo="material"
-              className="min-h-[36px] w-full resize-none rounded-md bg-relleno px-3 py-1.5 text-cuerpo text-texto [field-sizing:content] placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo"
-            />
-          </li>
+          <FilaLista
+            titulo={resumenPedido(f.material.pedido) || "Elegir el sistema"}
+            detalle={
+              marca(faltasPedido(f.material.pedido).length > 0) ? (
+                <span className="text-rojo-texto">{faltasPedido(f.material.pedido)[0]}</span>
+              ) : f.material.pedido.opciones.length ? (
+                f.material.pedido.opciones
+                  .map(
+                    (o, i) =>
+                      `${i + 1}ª: ${piezasPrendidas(o)} ${piezasPrendidas(o) === 1 ? "pieza" : "piezas"}`,
+                  )
+                  .join(" · ")
+              ) : (
+                "Sistemas sugeridos por la operación"
+              )
+            }
+            icono="lista"
+            chevron
+            onClick={() => setMaterialAbierto(true)}
+            etiqueta="Material de osteosíntesis: elegir o cambiar"
+          />
         ) : null}
       </Lista>
+      <Hoja
+        abierto={materialAbierto}
+        alCerrar={() => setMaterialAbierto(false)}
+        titulo="Material de osteosíntesis"
+        descripcion={f.nombre.trim() || undefined}
+        tamano="grande"
+        cerrarConGesto={false}
+        accionDerecha={
+          <button
+            type="button"
+            className="min-h-toque px-1 text-cuerpo font-semibold text-acento"
+            data-listo-material=""
+            onClick={() => {
+              setMaterialIntentado(true);
+              if (!faltasPedido(f.material.pedido).length) setMaterialAbierto(false);
+            }}
+          >
+            Listo
+          </button>
+        }
+      >
+        <PanelMaterial
+          valor={f.material.pedido}
+          alCambiar={(pedido) => cambiar((x) => ({ ...x, material: { ...x.material, pedido } }))}
+          fuentes={FUENTES_MATERIAL}
+          cie9={f.operacion.codigo?.codigo ?? null}
+          intentado={materialIntentado}
+        />
+      </Hoja>
 
       <Lista
         titulo="Incapacidad"

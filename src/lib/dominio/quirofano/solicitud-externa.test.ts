@@ -30,7 +30,7 @@ function completo(): FormularioExterna {
       codigo: { codigo: "79.32", descripcion: "RAFI", delServicio: true, procedimientoId: "p1" },
       texto: "RAFI de radio",
     },
-    material: { requiere: false, texto: "" },
+    material: { requiere: false, pedido: { opciones: [], observaciones: "" } },
     incapacidad: { tiene: true, tipo: "RT", inicio: "2026-07-31" },
     prioritaria: true,
     ruta: "ambulatoria",
@@ -99,13 +99,24 @@ describe("faltasSolicitud", () => {
   it("sangre, material e incapacidad a medias", () => {
     const f = completo();
     f.sangre = { requiere: true, paquetes: 2, tipo: null };
-    f.material = { requiere: true, texto: "  " };
+    f.material = { requiere: true, pedido: { opciones: [], observaciones: "" } };
     f.incapacidad = { tiene: true, tipo: null, inicio: "2026-12-20" };
     expect(faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA)).toEqual([
       "El tipo de sangre (si no se sabe, «Sin tipificar»)",
-      "Qué material de osteosíntesis",
+      "Qué material de osteosíntesis: elige el sistema",
       "El tipo de incapacidad",
       "La fecha de inicio de la incapacidad no puede ser después de hoy",
+    ]);
+  });
+
+  it("material con el panel: una opción sin piezas no se manda", () => {
+    const f = completo();
+    f.material = {
+      requiere: true,
+      pedido: { opciones: [{ sistemaId: "s1", nombre: "DHS", renglones: [] }], observaciones: "" },
+    };
+    expect(faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA)).toEqual([
+      "Material de osteosíntesis: primera opción: elige al menos una pieza",
     ]);
   });
 
@@ -138,8 +149,65 @@ describe("cargaSolicitud", () => {
       sangre_tipo: null,
     });
     expect(c.p_incapacidad).toEqual({ tiene: true, tipo: "riesgo_trabajo", inicio: "2026-07-31" });
-    expect(c.p_material).toEqual({ requiere: false, texto: null });
+    expect(c.p_material).toEqual({ requiere: false });
     expect(c.p_protocolo.vpa).toEqual({ ok: true, fecha: "2026-11-27" });
+  });
+
+  it("el material va con el panel: sistema, piezas y observaciones (sin proveedor)", () => {
+    const f = completo();
+    f.material = {
+      requiere: true,
+      pedido: {
+        observaciones: "  Llevar   arco en C ",
+        opciones: [
+          {
+            sistemaId: "s1",
+            nombre: "DHS",
+            renglones: [
+              {
+                tipo: "pieza",
+                clave: "060.725.1642",
+                nombre: "Placa DHS",
+                prendida: true,
+                opcional: false,
+                cantidad: 1,
+                complemento: " 4 orificios ",
+              },
+              {
+                tipo: "pieza",
+                clave: "060.725.1741",
+                nombre: "Tornillo",
+                prendida: false,
+                opcional: true,
+                cantidad: null,
+                complemento: "",
+              },
+              {
+                tipo: "juego",
+                juegoId: "j1",
+                nombre: "Tornillería",
+                claves: [],
+                prendida: true,
+                opcional: false,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    expect(cargaSolicitud(f).p_material).toEqual({
+      requiere: true,
+      observaciones: "Llevar arco en C",
+      opciones: [
+        {
+          sistema_id: "s1",
+          renglones: [
+            { tipo: "pieza", clave: "060.725.1642", cantidad: 1, complemento: "4 orificios" },
+            { tipo: "juego", juego_id: "j1" },
+          ],
+        },
+      ],
+    });
   });
 
   it("el NSS de 11 va en su forma de 10", () => {

@@ -1884,3 +1884,85 @@
   text-overflow: clip;
   overflow-wrap: break-word;
 }
+
+/* Panel del pedido de material (Q5A) */
+.qx-mto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.qx-mto button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  color: var(--color-texto);
+  font-size: 14px;
+}
+.qx-mto button span {
+  min-width: 0;
+  text-align: left;
+  line-height: 18px;
+  padding: 6px 0;
+}
+.qx-mto button b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.qx-mto button[aria-selected="true"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+  font-weight: 600;
+}
+.qx-mto button[data-agregar-opcion]:not([aria-selected="true"]) {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+  font-weight: 600;
+}
+.qx-mrg {
+  flex-wrap: nowrap;
+  padding-bottom: 2px;
+}
+.qx-mrg button {
+  white-space: nowrap;
+  font-weight: 500;
+}
+.qx-mls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.qx-mls > li + li .qx-set::before,
+.qx-mls > li + li > .qx-set::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 0.5px;
+  background: var(--color-separador);
+}
+.qx-mfila {
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+.qx-mfila:active:not(:disabled) {
+  background: var(--color-relleno-suave);
+}
+.qx-mfila .qx-k {
+  color: var(--color-texto);
+}
+.qx-mren .qx-k {
+  flex-basis: 160px;
+}
+.qx-mren .qx-k:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.qx-mren:not([data-prendida]) .qx-k > span > span {
+  color: var(--color-texto-secundario);
+}

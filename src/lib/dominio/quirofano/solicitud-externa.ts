@@ -15,6 +15,13 @@ import type { OpcionCie } from "./cie";
 import { diasEntre, fechaDiaMes } from "./dia";
 import type { Incapacidad, TipoIncapacidad } from "./incapacidad";
 import type { Sangre, TipoSangre } from "./sangre";
+import {
+  cargaPedido,
+  faltasPedido,
+  pedidoVacio,
+  type CargaPedido,
+  type PedidoBorrador,
+} from "./material";
 import type { EstadoMaterial } from "./tipos";
 import type { PacienteCola } from "./tablero/tipos";
 import {
@@ -41,7 +48,6 @@ export const ARCHIVOS_POR_PUNTO = 3;
 export const BYTES_POR_SOLICITUD = 30 * 1024 * 1024;
 export const BYTES_POR_ARCHIVO = 10 * 1024 * 1024;
 
-export const MATERIAL_MAX = 200;
 export const NOMBRE_MAX = 120;
 
 export interface PuntoFormulario {
@@ -59,7 +65,8 @@ export interface FormularioExterna {
   diagnostico: { codigo: OpcionCie | null; texto: string };
   operacion: { codigo: OpcionCie | null; texto: string };
   sangre: { requiere: boolean; paquetes: number | null; tipo: TipoSangre | null };
-  material: { requiere: boolean | null; texto: string };
+  /** El pedido con el panel único de material (Q5A): sistemas del catálogo, hasta tres opciones. */
+  material: { requiere: boolean | null; pedido: PedidoBorrador };
   incapacidad: { tiene: boolean | null; tipo: TipoIncapacidad | null; inicio: string };
   prioritaria: boolean | null;
   ruta: Ruta | null;
@@ -75,7 +82,7 @@ export function formularioVacio(): FormularioExterna {
     diagnostico: { codigo: null, texto: "" },
     operacion: { codigo: null, texto: "" },
     sangre: { requiere: false, paquetes: null, tipo: null },
-    material: { requiere: null, texto: "" },
+    material: { requiere: null, pedido: pedidoVacio() },
     incapacidad: { tiene: null, tipo: null, inicio: "" },
     prioritaria: null,
     ruta: null,
@@ -137,7 +144,13 @@ export function faltasSolicitud(
   if (f.sangre.requiere && !f.sangre.tipo)
     l.push("El tipo de sangre (si no se sabe, «Sin tipificar»)");
   if (f.material.requiere === null) l.push("Si requiere material de osteosíntesis: sí o no");
-  else if (f.material.requiere && !f.material.texto.trim()) l.push("Qué material de osteosíntesis");
+  else if (f.material.requiere && !f.material.pedido.opciones.length)
+    l.push("Qué material de osteosíntesis: elige el sistema");
+  else if (f.material.requiere) {
+    const falta = faltasPedido(f.material.pedido)[0];
+    if (falta)
+      l.push(`Material de osteosíntesis: ${falta.charAt(0).toLowerCase()}${falta.slice(1)}`);
+  }
   if (f.incapacidad.tiene === null) l.push("Si tiene incapacidad: sí o no");
   if (f.incapacidad.tiene && !f.incapacidad.tipo) l.push("El tipo de incapacidad");
   if (f.incapacidad.tiene && !FECHA.test(f.incapacidad.inicio))
@@ -184,7 +197,7 @@ export interface CargaSolicitud {
     | { tiene: false }
     | { tiene: true; tipo: "riesgo_trabajo" | "enfermedad_general" | null; inicio: string | null }
     | { tiene: null };
-  p_material: { requiere: boolean | null; texto: string | null };
+  p_material: { requiere: boolean | null } & Partial<CargaPedido>;
 }
 
 export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
@@ -226,10 +239,9 @@ export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
               inicio: FECHA.test(f.incapacidad.inicio) ? f.incapacidad.inicio : null,
             }
           : { tiene: false },
-    p_material: {
-      requiere: f.material.requiere,
-      texto: f.material.requiere ? f.material.texto.replace(/\s+/g, " ").trim() : null,
-    },
+    p_material: f.material.requiere
+      ? { requiere: true, ...cargaPedido(f.material.pedido) }
+      : { requiere: f.material.requiere },
   };
 }
 

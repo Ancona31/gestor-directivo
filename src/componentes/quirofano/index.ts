@@ -37,3 +37,10 @@ export { DetalleCirugia, DetallePaciente } from "./Detalles";
 export { HojaProgramar, type PropsHojaProgramar } from "./HojaProgramar";
 export { Desplazable, type PropsDesplazable } from "./Desplazable";
 export { useArrastre, type OpcionesArrastre } from "./arrastre";
+export { PanelMaterial, type FuentesMaterial, type PropsPanelMaterial } from "./PanelMaterial";
+export {
+  HojaPedidoMaterial,
+  VistaPedido,
+  type AccionesPedidoMaterial,
+  type PropsHojaPedidoMaterial,
+} from "./HojaPedidoMaterial";

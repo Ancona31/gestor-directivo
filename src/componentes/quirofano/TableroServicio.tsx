@@ -79,6 +79,11 @@ export interface AccionesTablero {
    * cierra. Todo el servicio (también el residente).
    */
   cerrar?: (id: string) => void;
+  /**
+   * Abre el pedido de material (Q5A) de una cirugía programada o de un paciente de la cola: verlo,
+   * pedirlo («Detenidos · Falta pedir el material») o cambiarlo. Todo el servicio.
+   */
+  material?: (ref: { tipo: "cirugia" | "paciente"; id: string }) => void;
 }
 
 export interface PropsTableroServicio {
@@ -407,6 +412,14 @@ export function TableroServicio({
           salas={salas}
           nombre={nombreDeCirugia(ctx, cirugias, detCirugia)}
           movible={movible(detCirugia)}
+          alMaterial={
+            acciones.material && detCirugia.estado !== "realizada"
+              ? () => {
+                  setDetalle(null);
+                  acciones.material!({ tipo: "cirugia", id: detCirugia.id });
+                }
+              : undefined
+          }
           acciones={
             (movible(detCirugia) && (acciones.desprogramar || acciones.confirmarMaterial)) ||
             cerrable(detCirugia) ? (
@@ -463,6 +476,14 @@ export function TableroServicio({
           salas={salas}
           lugares={lugaresDe(detPaciente)}
           alElegirLugar={(l) => abrirHoja(detPaciente.id, l)}
+          alMaterial={
+            acciones.material
+              ? () => {
+                  setDetalle(null);
+                  acciones.material!({ tipo: "paciente", id: detPaciente.id });
+                }
+              : undefined
+          }
           acciones={
             // Retirar de la cola (QX): la jefatura, una de consulta externa sin fecha.
             acciones.retirar &&

@@ -1,8 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useTransition } from "react";
-import { TableroServicio, type AccionesTablero, type VistaTablero } from "@/componentes/quirofano";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  HojaPedidoMaterial,
+  TableroServicio,
+  type AccionesTablero,
+  type VistaTablero,
+} from "@/componentes/quirofano";
+import { Notificacion } from "@/componentes/ui";
 import { BandaDelDia } from "@/componentes/quirofano/BandaDelDia";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
 import {
@@ -37,6 +43,13 @@ import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { reprogramarAccion } from "@/lib/servidor/quirofano/cierre";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import { retirarSolicitudExterna } from "@/lib/servidor/quirofano/solicitud-externa";
+import {
+  leerPedidoMaterialAccion,
+  marcarOpcionMaterialAccion,
+  pedirMaterialAccion,
+  type DestinoMaterial,
+} from "@/lib/servidor/quirofano/material";
+import { FUENTES_MATERIAL } from "./fuentes-material";
 import {
   deshacerAccion,
   desprogramarAccion,
@@ -170,6 +183,13 @@ export function TableroConectado({
   const lotes = useRef(new Map<string, string>());
   useQuirofanoEnVivo(huella, tablero.desde, tablero.hasta);
   const refrescar = () => iniciar(() => router.refresh());
+  /** El pedido de material abierto (Q5A): de una cirugía o de un paciente de Piso sin cirugía. */
+  const [material, setMaterial] = useState<{
+    destino: DestinoMaterial;
+    paciente: string;
+    cie9: string | null;
+  } | null>(null);
+  const [avisoMaterial, setAvisoMaterial] = useState<{ texto: string; clave: number } | null>(null);
 
   const acciones: AccionesTablero = {
     programar: async (d) => {
@@ -261,37 +281,96 @@ export function TableroConectado({
       const c = datos.cirugiasBd.get(id);
       if (c) router.push(`${RUTA_CIERRE}/${c}`);
     },
+    material: ({ tipo, id }) => {
+      if (tipo === "cirugia") {
+        const c = datos.cirugiasBd.get(id);
+        const vista = datos.cirugias.find((x) => x.id === id);
+        if (c && vista)
+          setMaterial({
+            destino: { cirugiaId: c },
+            paciente: vista.paciente,
+            cie9: vista.procedimientoCie9 || null,
+          });
+        return;
+      }
+      const ref = datos.referencias.get(id);
+      const p = [...datos.colas.piso, ...datos.colas.externa, ...datos.colas.suspendidas].find(
+        (x) => x.id === id,
+      );
+      if (!ref || !p) return;
+      setMaterial({
+        destino:
+          ref.origen === "piso" ? { estanciaId: ref.estanciaId } : { cirugiaId: ref.cirugiaId },
+        paciente: p.paciente,
+        cie9: p.procedimientoCie9 || null,
+      });
+    },
   };
 
   return (
-    <TableroServicio
-      contexto={datos.contexto}
-      salas={datos.salas}
-      cirugias={datos.cirugias}
-      colas={datos.colas}
-      acciones={acciones}
-      fechaInicial={fechaInicial}
-      vistaInicial={vistaInicial}
-      acomodoInicial={datos.acomodo}
-      atajosDia
-      bandaDelDia={(fecha) => (
-        <BandaDelDia
-          key={fecha}
-          fecha={fecha}
-          hoy={datos.contexto.hoy}
-          publicacion={publicaciones?.dias[fecha] ?? null}
-          puedePublicar={publicaciones?.puedePublicar ?? false}
-          cirugias={datos.cirugias.filter((c) => c.fecha === fecha)}
-          festivo={datos.contexto.festivos[fecha] ?? null}
-          zona={tablero.zona ?? null}
-          alPublicar={async (f) => {
-            const r = await publicarDiaAccion(f).catch(fallaDeAccionCallada);
-            if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
-            if (r.ok) refrescar();
-            return r;
-          }}
+    <>
+      <TableroServicio
+        contexto={datos.contexto}
+        salas={datos.salas}
+        cirugias={datos.cirugias}
+        colas={datos.colas}
+        acciones={acciones}
+        fechaInicial={fechaInicial}
+        vistaInicial={vistaInicial}
+        acomodoInicial={datos.acomodo}
+        atajosDia
+        bandaDelDia={(fecha) => (
+          <BandaDelDia
+            key={fecha}
+            fecha={fecha}
+            hoy={datos.contexto.hoy}
+            publicacion={publicaciones?.dias[fecha] ?? null}
+            puedePublicar={publicaciones?.puedePublicar ?? false}
+            cirugias={datos.cirugias.filter((c) => c.fecha === fecha)}
+            festivo={datos.contexto.festivos[fecha] ?? null}
+            zona={tablero.zona ?? null}
+            alPublicar={async (f) => {
+              const r = await publicarDiaAccion(f).catch(fallaDeAccionCallada);
+              if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+              if (r.ok) refrescar();
+              return r;
+            }}
+          />
+        )}
+      />
+      <HojaPedidoMaterial
+        abierto={!!material}
+        alCerrar={() => setMaterial(null)}
+        paciente={material?.paciente ?? ""}
+        cie9={material?.cie9}
+        fuentes={FUENTES_MATERIAL}
+        acciones={{
+          cargar: () =>
+            material
+              ? leerPedidoMaterialAccion(material.destino)
+              : Promise.resolve({ ok: true as const, pedido: null }),
+          guardar: async (carga, version, clave) =>
+            material
+              ? pedirMaterialAccion(material.destino, carga, version, clave)
+              : { ok: false, mensaje: "Ya no está." },
+          marcarOpcion: datos.contexto.puedeProgramar ? marcarOpcionMaterialAccion : undefined,
+        }}
+        alListo={(texto) => {
+          setAvisoMaterial({ texto, clave: Date.now() });
+          refrescar();
+        }}
+      />
+      {avisoMaterial ? (
+        <Notificacion
+          key={avisoMaterial.clave}
+          visible
+          duracion={4200}
+          titulo={avisoMaterial.texto}
+          tono="verde"
+          icono="exito"
+          alCerrar={() => setAvisoMaterial(null)}
         />
-      )}
-    />
+      ) : null}
+    </>
   );
 }

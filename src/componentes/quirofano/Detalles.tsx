@@ -23,21 +23,66 @@ import {
 import { NOMBRE_PUNTO, vigenciasProtocolo } from "@/lib/dominio/quirofano/vigencias";
 import { Fila, PildoraIncapacidad, PildoraMaterial, Resultado } from "./Piezas";
 
-function LineaMaterial({ m, requiere }: { m?: MaterialVista | null; requiere?: boolean }) {
+function LineaMaterial({
+  m,
+  requiere,
+  alTocar,
+}: {
+  m?: MaterialVista | null;
+  requiere?: boolean;
+  /** Abre el pedido (Q5A): verlo, pedirlo o cambiarlo. */
+  alTocar?: () => void;
+}) {
   if (!m)
     return requiere ? (
-      <span className="font-semibold text-rojo-texto">Falta pedirlo</span>
+      alTocar ? (
+        <button
+          type="button"
+          onClick={alTocar}
+          data-pedir-material=""
+          className="inline-flex min-h-9 items-center gap-1 rounded-full bg-rojo-suave px-3 text-subencabezado font-semibold text-rojo-texto"
+        >
+          Falta pedirlo · Pedir
+        </button>
+      ) : (
+        <span className="font-semibold text-rojo-texto">Falta pedirlo</span>
+      )
+    ) : alTocar ? (
+      <button
+        type="button"
+        onClick={alTocar}
+        data-pedir-material=""
+        className="inline-flex min-h-9 items-center gap-1 text-subencabezado text-acento"
+      >
+        No requiere · Pedir
+      </button>
     ) : (
       <>No requiere</>
     );
-  return (
-    <span className="flex flex-col items-end gap-0.5">
+  const contenido = (
+    <>
       <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
         <b className="text-texto">{m.nombre}</b>
         <PildoraMaterial material={m} />
+        {alTocar ? (
+          <Icono nombre="chevron-derecha" tamano={14} className="text-texto-terciario" />
+        ) : null}
       </span>
       {m.detalle ? <small className="text-leyenda text-texto-secundario">{m.detalle}</small> : null}
-    </span>
+    </>
+  );
+  return alTocar ? (
+    <button
+      type="button"
+      onClick={alTocar}
+      data-ver-material=""
+      aria-label={`Material: ${m.nombre}. Ver el pedido`}
+      className="flex flex-col items-end gap-0.5 text-right"
+    >
+      {contenido}
+    </button>
+  ) : (
+    <span className="flex flex-col items-end gap-0.5">{contenido}</span>
   );
 }
 
@@ -52,6 +97,8 @@ export interface PropsDetallePaciente {
   alElegirLugar: (l: LugarPropuesto) => void;
   /** Botones al pie (p. ej. «Retirar de la cola» de la jefatura, QX). */
   acciones?: ReactNode;
+  /** Abre el pedido de material (Q5A). */
+  alMaterial?: () => void;
 }
 
 export function tituloPaciente(p: PacienteCola) {
@@ -69,6 +116,7 @@ export function DetallePaciente({
   lugares,
   alElegirLugar,
   acciones,
+  alMaterial,
 }: PropsDetallePaciente) {
   const inc = pildoraIncapacidad(p.incapacidad, ctx.hoy, ctx.prolongadaDias);
   const espera =
@@ -158,7 +206,7 @@ export function DetallePaciente({
         </Fila>
         <Fila k={p.origen === "piso" ? "Tratante" : "Cirujano"}>{p.cirujano}</Fila>
         <Fila k="Material">
-          <LineaMaterial m={p.material} requiere={p.requiereMaterial} />
+          <LineaMaterial m={p.material} requiere={p.requiereMaterial} alTocar={alMaterial} />
         </Fila>
         <Fila k="Sangre">{p.sangre ? textoSangre(p.sangre).replace(/^Sangre: /, "") : "No"}</Fila>
       </div>
@@ -225,6 +273,8 @@ export interface PropsDetalleCirugia {
   movible: boolean;
   /** Botones de quien programa (desprogramar, confirmar el material), al pie. */
   acciones?: ReactNode;
+  /** Abre el pedido de material (Q5A). */
+  alMaterial?: () => void;
 }
 
 const ESTADO: Record<CirugiaTablero["estado"], string> = {
@@ -250,6 +300,7 @@ export function DetalleCirugia({
   nombre,
   movible,
   acciones,
+  alMaterial,
 }: PropsDetalleCirugia) {
   const turno = turnoDelMinuto(c.inicioMin, ctx.turnos);
   const sala = c.salaId ? salas.find((s) => s.id === c.salaId)?.nombre : null;
@@ -318,7 +369,7 @@ export function DetalleCirugia({
           {duracionLarga(c.duracionMin)}
         </Fila>
         <Fila k="Material">
-          <LineaMaterial m={c.material} />
+          <LineaMaterial m={c.material} alTocar={alMaterial} />
         </Fila>
         <Fila k="Sangre">{c.sangre ? textoSangre(c.sangre).replace(/^Sangre: /, "") : "No"}</Fila>
       </div>

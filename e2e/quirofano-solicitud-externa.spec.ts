@@ -84,7 +84,12 @@ async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
-  await page.locator('[data-campo="material"]').fill("Placa de compresión de radio");
+  // Q5A: al decir «Sí», el panel del pedido se abre solo; se toca un sistema y «Listo».
+  await page.locator("[data-elegir-sistema] input[type=search]").fill("radio");
+  await page.locator("[data-lista-sistemas] [data-sistema]").first().click();
+  await expect(page.locator("[data-editor-opcion]")).toBeVisible();
+  await page.locator("[data-listo-material]").click();
+  await expect(page.locator("[data-panel-material]")).toHaveCount(0);
   await eleccion(page, "¿Está incapacitado?", "Sí");
   await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");
   await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));
@@ -191,6 +196,13 @@ for (const tamano of [
                            left join public.solicitudes_material m on m.cirugia_id = c.id
                           where s.servicio_id = '${j.servicioId}'`);
       expect(fila).toBe("en_cola|externa|1|solicitado|2");
+      // Q5A: el pedido va con el panel (una opción con su sistema y sus piezas), sin proveedor elegido.
+      expect(
+        psql(`select count(*) || '|' || bool_and(o.sistema_id is not null)
+                from public.solicitud_material_opciones o
+                join public.solicitudes_material m on m.id = o.solicitud_id
+               where m.servicio_id = '${j.servicioId}' and o.anulada_en is null`),
+      ).toBe("1|t");
 
       await enviada.locator("[data-ver-mis]").click();
       await expect(page).toHaveURL(/\/quirofano\/mis-solicitudes$/);

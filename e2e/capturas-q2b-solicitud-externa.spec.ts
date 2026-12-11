@@ -48,7 +48,12 @@ async function llenar(page: Page) {
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
-  await page.locator('[data-campo="material"]').fill("Placa de compresión de radio");
+  // Q5A: al decir «Sí», el panel del pedido se abre solo; se toca un sistema y «Listo».
+  await page.locator("[data-elegir-sistema] input[type=search]").fill("radio");
+  await page.locator("[data-lista-sistemas] [data-sistema]").first().click();
+  await expect(page.locator("[data-editor-opcion]")).toBeVisible();
+  await page.locator("[data-listo-material]").click();
+  await expect(page.locator("[data-panel-material]")).toHaveCount(0);
   await eleccion(page, "¿Está incapacitado?", "Sí");
   await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");
   await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));
