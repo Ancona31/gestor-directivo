@@ -139,7 +139,7 @@ reset role;
 create or replace function pg_temp.pareja(persona uuid) returns bigint
 language sql security definer set search_path = pg_catalog, public as $$
   select count(*) from privado.limites_intentos
-   where clave like 'pin_par:%:' || persona::text or clave like 'pin_sin_contar_persona:%:' || persona::text
+   where clave like 'pin_par:%:' || persona::text || ':%' or clave like 'pin_sin_contar_persona:%:' || persona::text
 $$;
 create or replace function pg_temp.contados(persona uuid) returns bigint
 language sql security definer set search_path = pg_catalog, public as $$
@@ -398,12 +398,12 @@ reset role;
 
 -- ── 4. La tarea diaria limpia lo caducado (de su unidad y lo que no lleva unidad) ─
 insert into privado.limites_intentos (clave, ventana, conteo) values
-  ('pin_par:' || pg_temp.u('a1') || ':x:' || pg_temp.u('c1'), now() - interval '31 days', 4),
-  ('pin_par:' || pg_temp.u('a1') || ':y:' || pg_temp.u('c1'), now() - interval '20 days', 4),
+  ('pin_par:' || pg_temp.u('a1') || ':' || pg_temp.u('c1') || ':x', now() - interval '31 days', 4),
+  ('pin_par:' || pg_temp.u('a1') || ':' || pg_temp.u('c2') || ':y', now() - interval '20 days', 4),
   ('pin_contados_origen:' || pg_temp.u('a1') || ':x', now() - interval '9 days', 1),
   ('pin_contados_origen:' || pg_temp.u('a1') || ':y', now() - interval '6 days', 1),
   ('pin_sin_contar:' || pg_temp.u('a1'), now() - interval '3 days', 1),
-  ('pin_par:' || pg_temp.u('a2') || ':x:' || pg_temp.u('c8'), now() - interval '31 days', 4),
+  ('pin_par:' || pg_temp.u('a2') || ':' || pg_temp.u('c8') || ':x', now() - interval '31 days', 4),
   ('entrar_con_pin:abcdef', now() - interval '9 days', 3),
   ('entrar_con_pin:fedcba', now() - interval '1 day', 3),
   ('codigo:' || pg_temp.u('a1') || ':ab', now() - interval '9 days', 3),
@@ -411,8 +411,8 @@ insert into privado.limites_intentos (clave, ventana, conteo) values
 do $$
 begin
   perform app.mantener_accesos_servicio(pg_temp.u('b1'));
-  assert pg_temp.limites('pin_par:' || pg_temp.u('a1') || ':x:') = 0;
-  assert pg_temp.limites('pin_par:' || pg_temp.u('a1') || ':y:') = 1, 'pareja de 20 días: sigue';
+  assert pg_temp.limites('pin_par:' || pg_temp.u('a1') || ':' || pg_temp.u('c1') || ':x') = 0;
+  assert pg_temp.limites('pin_par:' || pg_temp.u('a1') || ':' || pg_temp.u('c2') || ':y') = 1, 'pareja de 20 días: sigue';
   assert pg_temp.limites('pin_contados_origen:' || pg_temp.u('a1') || ':x') = 0;
   assert pg_temp.limites('pin_contados_origen:' || pg_temp.u('a1') || ':y') = 1;
   assert not exists (select from privado.limites_intentos where clave = 'pin_sin_contar:' || pg_temp.u('a1')

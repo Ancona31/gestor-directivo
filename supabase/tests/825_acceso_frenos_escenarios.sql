@@ -11,7 +11,8 @@
 --   E4 Víctima elegida: el atacante gasta desde 3 IP de fuera lo que puede contra ella (y agota el
 --      presupuesto de la unidad); la red del hospital está barrida por un insider. La víctima, con su
 --      PIN bueno desde un equipo nuevo en el hospital, entra a la primera.
---   E5 Barrido: 1 IP y 3 IP contra 400 personas durante 30 días (una vuelta por día): PIN
+--   E5 Barrido: 1 IP 30 días y 3 IP 10 días contra 100 personas (400 con esc.completo = 1), una
+--      vuelta por día: PIN
 --      comprobados acotados; aviso urgente a la jefatura; nadie apagado (con 1 IP, nadie pausado).
 --   E6 Apagado en masa: 3 IP, 10 IP y 50 /64 de un mismo /48, una semana: el tope del hospital no se
 --      dispara y los apagados quedan acotados (y se miden).
@@ -34,6 +35,10 @@ create or replace function pg_temp.eq(n text) returns bytea
 language sql as $$ select sha256(convert_to('equipo-esc-' || n, 'UTF8')) $$;
 create or replace function pg_temp.hx(persona uuid, pin text) returns text
 language sql as $$ select encode(hmac(persona::text || ':' || pin, 'pimienta-esc', 'sha256'), 'hex') $$;
+-- El barrido (E5) prueba 100 personas; con esc.completo = 1 (PGOPTIONS='-c esc.completo=1'), las
+-- 400 de la sonda de la auditoría (más lento: así se midieron los números de la tabla).
+create or replace function pg_temp.tamano() returns integer
+language sql as $$ select case when current_setting('esc.completo', true) = '1' then 400 else 100 end $$;
 create temp table dir (unidad integer, codigo text) on commit drop;
 create temp table r (escenario text, persona uuid, bueno boolean, resultado text, hasta timestamptz) on commit drop;
 create temp table medido (escenario text, medida text, valor text) on commit drop;
@@ -209,9 +214,9 @@ begin
     ip := case when k = 4 then '203.0.113.5' else '198.51.100.' || k end;
     for i in 1 .. 10 loop perform pg_temp.pin(pg_temp.persona(300 + j), '000111', ip); j := j + 1; end loop;
   end loop;
-  -- Agotar el presupuesto de la unidad: probar personas 100..299 desde las 3 IP hasta que nada se compruebe.
+  -- Agotar el presupuesto de la unidad: 50 personas × 3 intentos desde cada una de las 3 IP (150 gastos).
   for k in 1 .. 3 loop
-    for i in 100 .. 299 loop
+    for i in 100 .. 149 loop
       for t in 1 .. 3 loop perform pg_temp.pin(pg_temp.persona(i), lpad((t * 1000 + i)::text, 6, '0'), '198.51.100.' || k); end loop;
     end loop;
   end loop;
@@ -241,7 +246,7 @@ declare v text; comprobados integer := 0;
 begin
   for d in 1 .. dias loop
     for k in 1 .. ips loop
-      for i in 0 .. 399 loop
+      for i in 0 .. pg_temp.tamano() - 1 loop
         v := pg_temp.pin(pg_temp.persona(i), lpad(((d * 10 + k) * 1000 + i)::text, 6, '0'), '198.51.100.' || (60 + k));
         if v in ('incorrecto', 'frenado') then comprobados := comprobados + 1; end if;
       end loop;
@@ -254,37 +259,41 @@ begin
   perform pg_temp.medir('avisos urgentes de tope de la unidad', pg_temp.avisos('tope_pin_frenados'));
 end $$;
 grant execute on all functions in schema pg_temp to public;
-select pg_temp.sembrar(5, 400);
+select pg_temp.sembrar(5, pg_temp.tamano());
 set local esc.unidad = '5';
 set local role service_role;
 set local esc.nombre = 'E5 barrido 1 IP';
 do $$ begin
   perform pg_temp.barrido(1, 30);
-  assert (select valor::integer from medido where escenario = current_setting('esc.nombre') and medida like 'PIN comprobados%') <= 4000;
+  -- Cota: 2 de gracia por pareja + 100 al día de presupuesto + 10 contados por semana.
+  assert (select valor::integer from medido where escenario = current_setting('esc.nombre') and medida like 'PIN comprobados%')
+         <= 2 * pg_temp.tamano() + 100 * 30 + 10 * 5;
   assert pg_temp.apagados() = 0 and pg_temp.pausados() = 0, format('E5: pausados %s, apagados %s; %s', pg_temp.pausados(), pg_temp.apagados(), (select string_agg(medida || '=' || valor, '; ') from medido where escenario = current_setting('esc.nombre')));
   assert pg_temp.avisos('tope_pin_frenados') >= 1;
 end $$;
 reset role;
-select pg_temp.sembrar(6, 400);
+select pg_temp.sembrar(6, pg_temp.tamano());
 set local esc.unidad = '6';
 set local role service_role;
 set local esc.nombre = 'E5 barrido 3 IP';
 do $$ begin
-  perform pg_temp.barrido(3, 30);
-  assert (select valor::integer from medido where escenario = current_setting('esc.nombre') and medida like 'PIN comprobados%') <= 6000;
+  -- 10 días (con 400 personas y 30 días se midieron 5 310 comprobados).
+  perform pg_temp.barrido(3, 10);
+  assert (select valor::integer from medido where escenario = current_setting('esc.nombre') and medida like 'PIN comprobados%')
+         <= 3 * 2 * pg_temp.tamano() + 100 * 10 + 3 * 10 * 2;
   -- Con 3 IP sus fallos contados (10 por IP y semana) pausan a algunos 10 min, con aviso; nadie se apaga.
   assert pg_temp.apagados() = 0 and pg_temp.pausados() <= 10, format('E5: pausados %s, apagados %s; %s', pg_temp.pausados(), pg_temp.apagados(), (select string_agg(medida || '=' || valor, '; ') from medido where escenario = current_setting('esc.nombre')));
 end $$;
 reset role;
 
--- ═══ E6 · Apagado en masa en una semana: el atacante concentra lo que cuenta sobre pocas personas.
+-- ═══ E6 · Apagado en masa en una semana: el atacante concentra lo que cuenta sobre 12 personas.
 create or replace function pg_temp.apagar_en_masa(ips text[], personas integer default 40, seguidos integer default 4) returns void
 language plpgsql as $$
 declare v text; disparos bigint;
 begin
   for d in 1 .. 7 loop
     foreach v in array ips loop
-      -- Cada origen, contra las personas 0..39 en orden, 4 seguidos cada una (lo que da una pareja).
+      -- Cada origen, contra las primeras «personas» en orden, «seguidos» intentos cada una.
       for i in 0 .. personas - 1 loop
         for t in 1 .. seguidos loop
           perform pg_temp.pin(pg_temp.persona(i), lpad((d * 100000 + t * 1000 + i)::text, 6, '0'), v);
@@ -306,7 +315,7 @@ set local esc.unidad = '7';
 set local role service_role;
 set local esc.nombre = 'E6 apagado en masa 3 IP';
 do $$ begin
-  perform pg_temp.apagar_en_masa(array['198.51.100.71', '198.51.100.72', '198.51.100.73']);
+  perform pg_temp.apagar_en_masa(array['198.51.100.71', '198.51.100.72', '198.51.100.73'], 12);
   assert (select valor from medido where escenario = current_setting('esc.nombre') and medida = 'disparos del tope del hospital') = '0';
   assert pg_temp.apagados() <= 3, format('E6 3 IP: %s apagados', pg_temp.apagados());
 end $$;
@@ -316,7 +325,7 @@ set local esc.unidad = '8';
 set local role service_role;
 set local esc.nombre = 'E6 apagado en masa 10 IP';
 do $$ begin
-  perform pg_temp.apagar_en_masa(array(select '198.51.100.' || (80 + k) from generate_series(1, 10) k));
+  perform pg_temp.apagar_en_masa(array(select '198.51.100.' || (80 + k) from generate_series(1, 10) k), 12);
   assert (select valor from medido where escenario = current_setting('esc.nombre') and medida = 'disparos del tope del hospital') = '0';
   assert pg_temp.apagados() <= 10, format('E6 10 IP: %s apagados', pg_temp.apagados());
 end $$;

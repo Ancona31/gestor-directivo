@@ -143,6 +143,10 @@ begin
 end $$;
 
 -- ── 2. Entrar con PIN: acotar adivinanzas sin castigar al dueño ────────────────
+-- Las parejas de una persona se buscan por prefijo ('pin_par:<unidad>:<persona>:…'): con este índice
+-- definir un PIN no recorre toda la tabla (un recorrido por cada PIN nuevo pesaba con la tabla grande).
+create index if not exists limites_intentos_clave_prefijo on privado.limites_intentos (clave text_pattern_ops);
+
 -- Borra los frenos de una persona: sus parejas (persona, origen) y su presupuesto de 24 h. Interna.
 -- Con SKIP LOCKED: la fila que una entrada en curso tiene tomada no se espera (la actualiza ella al
 -- terminar); así definir un PIN nunca espera a una entrada que espera a ese PIN (cuarta auditoría, G).
@@ -152,7 +156,7 @@ language sql security definer set search_path = pg_catalog, public, pg_temp as $
   delete from privado.limites_intentos l
    where (l.clave, l.ventana) in (
      select x.clave, x.ventana from privado.limites_intentos x
-      where x.clave like 'pin_par:' || p_unidad::text || ':%:' || p_persona::text
+      where x.clave like 'pin_par:' || p_unidad::text || ':' || p_persona::text || ':%'
          or x.clave = 'pin_sin_contar_persona:' || p_unidad::text || ':' || p_persona::text
         for update skip locked)
 $$;
@@ -208,9 +212,12 @@ begin
        where e.unidad_id = v_unidad and e.tipo = 'tope_hospital';
       return;
     end if;
-    select x.* into p
-      from public.personal x
-     where x.id = p_persona and x.unidad_id = v_unidad and app.persona_de_entrada(x.id, v_unidad);
+    -- Primero por su id (llave primaria) y luego la regla de entrada: así el planificador nunca
+    -- evalúa app.persona_de_entrada fila por fila sobre toda la plantilla.
+    select x.* into p from public.personal x where x.id = p_persona and x.unidad_id = v_unidad;
+    if p.id is not null and not app.persona_de_entrada(p.id, v_unidad) then
+      p := null;
+    end if;
     -- Un equipo que esa persona ya usó (en una sesión no revocada) no es un origen sospechoso.
     v_reconocido := p.id is not null and exists (
       select from public.sesiones_dispositivo s
@@ -220,7 +227,7 @@ begin
     if p.id is not null and not v_reconocido then
       v_origen := md5(coalesce(app.origen_de_ip(p_ip), 'equipo:' || encode(p_equipo, 'hex')));
       v_clave_origen := 'pin_contados_origen:' || v_unidad::text || ':' || v_origen;
-      v_clave_pareja := 'pin_par:' || v_unidad::text || ':' || v_origen || ':' || p.id::text;
+      v_clave_pareja := 'pin_par:' || v_unidad::text || ':' || p.id::text || ':' || v_origen;
       v_clave_unidad := 'pin_sin_contar:' || v_unidad::text;
       v_clave_persona := 'pin_sin_contar_persona:' || v_unidad::text || ':' || p.id::text;
       -- Candados, siempre en este orden: origen, persona, fila de la pareja; luego comprobar_pin
