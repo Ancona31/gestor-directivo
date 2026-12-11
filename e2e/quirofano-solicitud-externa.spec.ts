@@ -89,7 +89,7 @@ async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
   await page.locator("[data-lista-sistemas] [data-sistema]").first().click();
   await expect(page.locator("[data-editor-opcion]")).toBeVisible();
   await page.locator("[data-listo-material]").click();
-  await expect(page.locator("[data-panel-material]")).toHaveCount(0);
+  await expect(page.locator("[data-panel-material]")).toBeHidden();
   await eleccion(page, "¿Está incapacitado?", "Sí");
   await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");
   await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));
@@ -202,7 +202,7 @@ for (const tamano of [
                 from public.solicitud_material_opciones o
                 join public.solicitudes_material m on m.id = o.solicitud_id
                where m.servicio_id = '${j.servicioId}' and o.anulada_en is null`),
-      ).toBe("1|t");
+      ).toBe("1|true");
 
       await enviada.locator("[data-ver-mis]").click();
       await expect(page).toHaveURL(/\/quirofano\/mis-solicitudes$/);

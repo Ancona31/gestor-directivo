@@ -172,3 +172,55 @@ test("el jefe pide el material de un detenido en pocos toques y confirma a mano 
   await expect(suya.locator("[data-proveedores]")).toHaveCount(0);
   await expect(suya).not.toContainText(e.empresa);
 });
+
+/** Abre el pedido del paciente desde «Mi servicio» (en teléfono, primero «Por programar»). */
+async function abrirPedido(page: Page, estanciaId: string) {
+  const porProgramar = page.getByRole("button", { name: /^Por programar/ });
+  if (await porProgramar.isVisible()) await porProgramar.click();
+  await page.locator(`[data-fila-cola="${estanciaId}"]`).click();
+  await page
+    .locator("[data-detalle] [data-pedir-material], [data-detalle] [data-ver-material]")
+    .click();
+  await expect(page.locator("[data-hoja-material]")).toBeVisible();
+}
+
+test("cero colisiones del panel a 1440, 1280, 820, 390 y 320, claro y oscuro", async ({ page }) => {
+  const e = await sembrar();
+  await entrarJefe(page, e.j);
+  const fallas: string[] = [];
+  const revisar = async (donde: string) => {
+    for (const f of await colisiones(page)) fallas.push(`${donde}: ${f}`);
+  };
+  let pedido = false;
+  for (const ancho of [1440, 1280, 820, 390, 320]) {
+    for (const tema of ["light", "dark"] as const) {
+      await page.setViewportSize({ width: ancho, height: ancho < 700 ? 844 : 900 });
+      await page.emulateMedia({ colorScheme: tema });
+      await page.goto("/quirofano");
+      await abrirPedido(page, e.estanciaId);
+      const hoja = page.locator("[data-hoja-material]");
+      if (!pedido) {
+        // Elegir (regiones y lista), el sistema con una pieza abierta, y pedir.
+        await hoja.locator("[data-regiones] button").nth(1).click();
+        await revisar(`${ancho} ${tema} elegir`);
+        await hoja.locator("[data-elegir-sistema] input[type=search]").fill("diáfisis de radio");
+        await hoja.locator('[data-sistema="Diáfisis de radio"]').click();
+        await hoja.locator('[data-renglon="060.725.1642"] .qx-k').click();
+        await hoja.locator("[data-detalle-pieza] [aria-pressed]").first().click();
+        await revisar(`${ancho} ${tema} pieza`);
+        await page.locator("[data-guardar-material]").click();
+        await expect(page.getByText("Material solicitado")).toBeVisible();
+        pedido = true;
+        await abrirPedido(page, e.estanciaId);
+      }
+      await expect(hoja.locator("[data-vista-pedido]")).toBeVisible();
+      await revisar(`${ancho} ${tema} ver`);
+      // Cambiar el pedido: el panel con la opción guardada y «Agregar pieza».
+      await page.locator("[data-cambiar-pedido]").click();
+      await hoja.locator("[data-agregar-opcion]").click();
+      await revisar(`${ancho} ${tema} segunda opción`);
+      await page.keyboard.press("Escape");
+    }
+  }
+  expect(fallas).toEqual([]);
+});

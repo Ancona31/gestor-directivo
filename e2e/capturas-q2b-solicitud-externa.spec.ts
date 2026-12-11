@@ -53,7 +53,7 @@ async function llenar(page: Page) {
   await page.locator("[data-lista-sistemas] [data-sistema]").first().click();
   await expect(page.locator("[data-editor-opcion]")).toBeVisible();
   await page.locator("[data-listo-material]").click();
-  await expect(page.locator("[data-panel-material]")).toHaveCount(0);
+  await expect(page.locator("[data-panel-material]")).toBeHidden();
   await eleccion(page, "¿Está incapacitado?", "Sí");
   await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");
   await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));
