@@ -1,0 +1,530 @@
+"use client";
+
+import { useId, useState, type KeyboardEvent } from "react";
+import {
+  Boton,
+  BurbujaIcono,
+  clases,
+  FilaLista,
+  Icono,
+  IndicadorActividad,
+  Insignia,
+  Lista,
+} from "@/componentes/ui";
+import { agregarOtroNombre, quitarOtroNombre, validarNombreCorto } from "@/lib/material/claves";
+import type { FichaClave as Ficha } from "@/lib/material/lectura";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import type { Resultado } from "../../acciones";
+import { useCambios } from "../../_componentes/useCambios";
+import { guardarClave, marcarEquivalencia, type CambioClave } from "../acciones";
+import { useBusquedaClaves } from "./useBusquedaClaves";
+
+const SIN_CONEXION = () => ({
+  ok: false as const,
+  error: "No hubo conexión. Vuelve a intentarlo.",
+});
+
+const FECHA = new Intl.DateTimeFormat("es-MX", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const fechaLarga = (iso: string) => (iso ? FECHA.format(new Date(`${iso}T12:00:00Z`)) : "");
+
+/** Lo que el servicio tiene hoy guardado (null = lo de fábrica). */
+function estadoGuardado(f: Ficha): CambioClave {
+  return {
+    nombreCorto: f.nombrePropio ? f.nombreCorto : null,
+    otrosNombres: f.otrosPropios ? f.otrosNombres : null,
+    oculta: f.oculta,
+  };
+}
+
+/**
+ * Ficha de una clave del catálogo (maqueta material-configuracion.html, «Catálogo de claves»):
+ * nombre corto editable (se guarda al salir del campo o con Enter), otros nombres como fichas que
+ * se agregan y quitan, «Es la misma pieza que…» con su buscador, y el nombre oficial plegado. Cada
+ * cambio se guarda al momento y se puede deshacer.
+ */
+export function FichaClave({
+  ficha,
+  alCambiar,
+  alAbrir,
+}: {
+  ficha: Ficha;
+  /** La ficha nueva que devolvió la base tras guardar. */
+  alCambiar: (f: Ficha) => void;
+  /** Abrir otra clave (una equivalente). */
+  alAbrir: (clave: string) => void;
+}) {
+  const id = useId();
+  const { guardar, ocupado, avisos } = useCambios();
+  const [borrador, setBorrador] = useState(ficha.nombreCorto);
+  const [errorNombre, setErrorNombre] = useState<string | null>(null);
+  const [nuevoNombre, setNuevoNombre] = useState("");
+  const [errorOtro, setErrorOtro] = useState<string | null>(null);
+  const [oficialAbierto, setOficialAbierto] = useState(false);
+  const [buscandoEquivalente, setBuscandoEquivalente] = useState(false);
+  const [textoEquivalente, setTextoEquivalente] = useState("");
+  // Al llegar otra clave u otra versión, el campo parte de lo guardado.
+  const [deFicha, setDeFicha] = useState(`${ficha.clave}:${ficha.version}:${ficha.nombreCorto}`);
+  const llave = `${ficha.clave}:${ficha.version}:${ficha.nombreCorto}`;
+  if (llave !== deFicha) {
+    setDeFicha(llave);
+    setBorrador(ficha.nombreCorto);
+    setErrorNombre(null);
+  }
+  const [deClave, setDeClave] = useState(ficha.clave);
+  if (ficha.clave !== deClave) {
+    setDeClave(ficha.clave);
+    setNuevoNombre("");
+    setErrorOtro(null);
+    setOficialAbierto(false);
+    setBuscandoEquivalente(false);
+    setTextoEquivalente("");
+  }
+
+  const candidatos = useBusquedaClaves(buscandoEquivalente ? textoEquivalente : "");
+  const yaEquivalentes = new Set([ficha.clave, ...ficha.equivalentes.map((e) => e.clave)]);
+
+  function cambiar(cambio: CambioClave, mensaje: string, alTerminar?: (ok: boolean) => void) {
+    const antes = estadoGuardado(ficha);
+    guardar(
+      () => guardarClave(ficha.clave, cambio, ficha.version).catch(siFallaLaAccion(SIN_CONEXION)),
+      (nueva) => {
+        alCambiar(nueva);
+        return {
+          mensaje,
+          deshacer: async (): Promise<Resultado<unknown>> => {
+            const r = await guardarClave(nueva.clave, antes, nueva.version).catch(
+              siFallaLaAccion(SIN_CONEXION),
+            );
+            if (r.ok) alCambiar(r.valor);
+            return r;
+          },
+        };
+      },
+      alTerminar,
+    );
+  }
+
+  function guardarNombre() {
+    const v = validarNombreCorto(borrador);
+    if (!v.ok) {
+      setErrorNombre(v.error);
+      return;
+    }
+    setErrorNombre(null);
+    const nuevo = v.valor ?? ficha.nombreCortoFabrica;
+    if (nuevo === ficha.nombreCorto) {
+      setBorrador(ficha.nombreCorto);
+      return;
+    }
+    cambiar(
+      { ...estadoGuardado(ficha), nombreCorto: v.valor },
+      v.valor === null || v.valor === ficha.nombreCortoFabrica
+        ? `Vuelve al nombre de fábrica: «${ficha.nombreCortoFabrica}».`
+        : `Nombre corto guardado: «${v.valor}».`,
+    );
+  }
+
+  function teclaNombre(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      e.currentTarget.blur();
+    } else if (e.key === "Escape") {
+      setBorrador(ficha.nombreCorto);
+      setErrorNombre(null);
+    }
+  }
+
+  function agregarOtro() {
+    if (!nuevoNombre.trim()) return;
+    const r = agregarOtroNombre(ficha.otrosNombres, nuevoNombre);
+    if (!r.ok) {
+      setErrorOtro(r.error);
+      return;
+    }
+    setErrorOtro(null);
+    const texto = r.lista[r.lista.length - 1];
+    cambiar(
+      { ...estadoGuardado(ficha), otrosNombres: r.lista },
+      `Ya la encuentran también por «${texto}».`,
+      (ok) => ok && setNuevoNombre(""),
+    );
+  }
+
+  function quitarOtro(nombre: string) {
+    cambiar(
+      { ...estadoGuardado(ficha), otrosNombres: quitarOtroNombre(ficha.otrosNombres, nombre) },
+      `Se quitó «${nombre}».`,
+    );
+  }
+
+  function equivalencia(
+    otra: { clave: string; nombreCorto: string },
+    veredicto: "misma" | "distinta",
+  ) {
+    guardar(
+      () =>
+        marcarEquivalencia(ficha.clave, otra.clave, veredicto).catch(siFallaLaAccion(SIN_CONEXION)),
+      (nueva) => {
+        alCambiar(nueva);
+        if (veredicto === "misma") {
+          setBuscandoEquivalente(false);
+          setTextoEquivalente("");
+        }
+        return {
+          mensaje:
+            veredicto === "misma"
+              ? `Es la misma pieza que «${otra.nombreCorto}».`
+              : `Ya no se toma como la misma pieza que «${otra.nombreCorto}».`,
+          deshacer: async (): Promise<Resultado<unknown>> => {
+            const r = await marcarEquivalencia(
+              ficha.clave,
+              otra.clave,
+              veredicto === "misma" ? "distinta" : "misma",
+            ).catch(siFallaLaAccion(SIN_CONEXION));
+            if (r.ok) alCambiar(r.valor);
+            return r;
+          },
+        };
+      },
+    );
+  }
+
+  const idNombre = `${id}-nombre`;
+  const idAyudaNombre = `${id}-ayuda-nombre`;
+  const idOtros = `${id}-otros`;
+  const idOficial = `${id}-oficial`;
+  const resultadosEquivalente = (candidatos.resultados ?? [])
+    .filter((r) => !yaEquivalentes.has(r.clave))
+    .slice(0, 6);
+
+  return (
+    <div className="flex flex-col gap-5 pb-6">
+      {/* Encabezado: clave, categoría y el nombre corto, que se cambia ahí mismo. */}
+      <section
+        aria-label="Nombre corto"
+        className="esquina-continua flex flex-col gap-1 rounded-grupo bg-superficie px-4 pt-3.5 pb-3 shadow-tarjeta"
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-pie font-semibold text-texto-secundario tabular-nums">
+            {ficha.clave} · {ficha.categoria}
+          </span>
+          {ficha.porRevisar ? (
+            <BurbujaIcono
+              titulo="Por revisar"
+              texto={
+                ficha.notaNombre
+                  ? `El nombre corto es una propuesta: ${ficha.notaNombre}`
+                  : "El nombre corto es una propuesta que conviene confirmar contra el nombre oficial."
+              }
+            >
+              <Insignia tono="naranja" icono="atencion">
+                Por revisar
+              </Insignia>
+            </BurbujaIcono>
+          ) : null}
+          {ficha.excluidaEn ? (
+            <Insignia tono="rojo">Excluida por el IMSS el {fechaLarga(ficha.excluidaEn)}</Insignia>
+          ) : null}
+          {ficha.oculta ? <Insignia tono="gris">Oculta para médicos</Insignia> : null}
+        </div>
+        <label htmlFor={idNombre} className="sr-only">
+          Nombre corto
+        </label>
+        <div className="relative flex items-center">
+          <input
+            id={idNombre}
+            value={borrador}
+            onChange={(e) => {
+              setBorrador(e.currentTarget.value);
+              if (errorNombre) setErrorNombre(null);
+            }}
+            onBlur={guardarNombre}
+            onKeyDown={teclaNombre}
+            maxLength={80}
+            autoComplete="off"
+            enterKeyHint="done"
+            aria-describedby={idAyudaNombre}
+            aria-invalid={errorNombre ? true : undefined}
+            className="-mx-2 min-h-11 w-[calc(100%+1rem)] rounded-[10px] bg-transparent px-2 py-1 text-titulo-2 font-bold text-texto outline-none placeholder:text-texto-terciario focus-visible:bg-relleno-suave focus-visible:outline-3 focus-visible:outline-foco [@media(hover:hover)]:hover:bg-relleno-suave"
+            placeholder={ficha.nombreCortoFabrica}
+          />
+          {ocupado ? (
+            <span className="absolute right-0">
+              <IndicadorActividad />
+            </span>
+          ) : null}
+        </div>
+        <p id={idAyudaNombre} className="text-pie text-texto-secundario">
+          {errorNombre ? (
+            <span className="font-semibold text-rojo-texto" role="alert">
+              {errorNombre}
+            </span>
+          ) : ficha.nombrePropio ? (
+            <>
+              Nombre de este servicio. De fábrica: «{ficha.nombreCortoFabrica}».{" "}
+              <button
+                type="button"
+                onClick={() =>
+                  cambiar(
+                    { ...estadoGuardado(ficha), nombreCorto: null },
+                    `Vuelve al nombre de fábrica: «${ficha.nombreCortoFabrica}».`,
+                  )
+                }
+                className="inline-flex min-h-11 items-center font-semibold text-acento focus-visible:outline-3 focus-visible:outline-foco"
+              >
+                Usar el de fábrica
+              </button>
+            </>
+          ) : (
+            "Así la ven y la buscan médicos y residentes. Tócalo para cambiarlo."
+          )}
+        </p>
+      </section>
+
+      {avisos}
+
+      {/* Otros nombres con que la buscan: fichas que se agregan y se quitan. */}
+      <section aria-labelledby={idOtros} className="flex flex-col">
+        <h3
+          id={idOtros}
+          className="px-4 pb-1.5 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase"
+        >
+          Otros nombres con que la buscan
+        </h3>
+        <div className="esquina-continua flex flex-wrap items-center gap-2 rounded-grupo bg-superficie p-3 shadow-tarjeta">
+          <ul role="list" className="contents list-none pl-0" aria-label="Otros nombres">
+            {ficha.otrosNombres.map((o) => (
+              <li
+                key={o}
+                className="inline-flex min-h-9 items-center gap-0.5 rounded-full bg-relleno py-0.5 pr-0.5 pl-3 text-subencabezado text-texto"
+              >
+                {o}
+                <button
+                  type="button"
+                  onClick={() => quitarOtro(o)}
+                  disabled={ocupado}
+                  aria-label={`Quitar «${o}»`}
+                  title={`Quitar «${o}»`}
+                  className="relative inline-flex size-8 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-3 focus-visible:outline-foco active:bg-relleno-fuerte disabled:opacity-40 [@media(hover:hover)]:hover:bg-relleno-fuerte"
+                >
+                  <Icono nombre="cruz" tamano={13} grosor={2.6} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <label className="flex min-w-[12rem] flex-1">
+            <span className="sr-only">Agregar otro nombre</span>
+            <input
+              value={nuevoNombre}
+              onChange={(e) => {
+                setNuevoNombre(e.currentTarget.value);
+                if (errorOtro) setErrorOtro(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  agregarOtro();
+                }
+              }}
+              maxLength={60}
+              autoComplete="off"
+              enterKeyHint="done"
+              placeholder="Agregar y Enter"
+              className="min-h-11 w-full rounded-[10px] bg-relleno-suave px-3 text-cuerpo text-texto outline-none placeholder:text-texto-terciario focus-visible:outline-3 focus-visible:outline-foco"
+            />
+          </label>
+        </div>
+        <p className="px-4 pt-1.5 text-pie text-texto-secundario">
+          {errorOtro ? (
+            <span className="font-semibold text-rojo-texto" role="alert">
+              {errorOtro}
+            </span>
+          ) : ficha.otrosPropios ? (
+            "Los de este servicio. Médicos y residentes la encuentran también por ellos."
+          ) : (
+            "Médicos y residentes la encuentran también por ellos."
+          )}
+        </p>
+      </section>
+
+      {/* Es la misma pieza que… */}
+      <Lista
+        titulo="Es la misma pieza que"
+        pie={
+          ficha.equivalentes.length
+            ? "Cada clave conserva su clave y su precio."
+            : "Si otra clave es la misma pieza, márcala aquí."
+        }
+      >
+        {ficha.equivalentes.map((e) => (
+          <FilaLista
+            key={e.clave}
+            onClick={() => alAbrir(e.clave)}
+            inicio={
+              <span
+                aria-hidden="true"
+                className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-[8px] bg-relleno text-texto-secundario"
+              >
+                <Icono nombre="igual" tamano={16} grosor={2.4} />
+              </span>
+            }
+            titulo={e.nombreCorto}
+            detalle={e.clave}
+            etiqueta={`Abrir ${e.nombreCorto}, ${e.clave}`}
+            extremo={
+              <button
+                type="button"
+                onClick={() => equivalencia(e, "distinta")}
+                disabled={ocupado}
+                className="min-h-11 rounded-[10px] px-3 text-subencabezado font-semibold text-rojo-texto focus-visible:outline-3 focus-visible:outline-foco active:bg-relleno disabled:opacity-40"
+                aria-label={`Quitar: ${e.nombreCorto} no es la misma pieza`}
+                title="Quitar"
+              >
+                Quitar
+              </button>
+            }
+          />
+        ))}
+        {buscandoEquivalente ? (
+          <li className="flex flex-col gap-2 px-3 py-3">
+            <div className="flex items-center gap-2">
+              <label className="relative flex min-w-0 flex-1 items-center">
+                <span className="sr-only">Buscar la otra clave</span>
+                <Icono
+                  nombre="lupa"
+                  tamano={16}
+                  grosor={2.3}
+                  className="pointer-events-none absolute left-3 text-texto-secundario"
+                />
+                <input
+                  type="search"
+                  // El buscador se abre para escribir: el foco va directo a él.
+                  autoFocus
+                  value={textoEquivalente}
+                  onChange={(e) => setTextoEquivalente(e.currentTarget.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setBuscandoEquivalente(false);
+                      setTextoEquivalente("");
+                    }
+                  }}
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  placeholder="Nombre o clave de la otra pieza"
+                  className="min-h-11 w-full rounded-[10px] bg-relleno-suave pr-3 pl-9 text-cuerpo text-texto outline-none placeholder:text-texto-terciario focus-visible:outline-3 focus-visible:outline-foco [&::-webkit-search-cancel-button]:appearance-none"
+                />
+              </label>
+              <Boton
+                variante="plano"
+                onClick={() => {
+                  setBuscandoEquivalente(false);
+                  setTextoEquivalente("");
+                }}
+              >
+                Cancelar
+              </Boton>
+            </div>
+            {candidatos.activa ? (
+              candidatos.resultados === null ? (
+                <p className="px-1 text-pie text-texto-secundario" role="status">
+                  Buscando…
+                </p>
+              ) : candidatos.error ? (
+                <p className="px-1 text-pie font-semibold text-rojo-texto" role="alert">
+                  {candidatos.error}
+                </p>
+              ) : resultadosEquivalente.length === 0 ? (
+                <p className="px-1 text-pie text-texto-secundario" role="status">
+                  Nada con ese nombre en el catálogo.
+                </p>
+              ) : (
+                <ul
+                  role="list"
+                  aria-label="Claves para elegir"
+                  className="flex list-none flex-col pl-0"
+                >
+                  {resultadosEquivalente.map((r) => (
+                    <li key={r.clave}>
+                      <button
+                        type="button"
+                        onClick={() => equivalencia(r, "misma")}
+                        disabled={ocupado}
+                        aria-label={`${r.nombreCorto}, ${r.clave}: es la misma pieza`}
+                        className="flex min-h-11 w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left focus-visible:outline-3 focus-visible:outline-foco active:bg-relleno disabled:opacity-40 [@media(hover:hover)]:hover:bg-relleno-suave"
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-subencabezado text-texto">
+                            {r.nombreCorto}
+                          </span>
+                          <span className="text-pie text-texto-secundario tabular-nums">
+                            {r.clave}
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-acento-suave text-acento"
+                        >
+                          <Icono nombre="mas" tamano={16} grosor={2.6} />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : (
+              <p className="px-1 text-pie text-texto-secundario">
+                Busca en todo el catálogo de claves.
+              </p>
+            )}
+          </li>
+        ) : (
+          <FilaLista
+            accion
+            onClick={() => setBuscandoEquivalente(true)}
+            titulo={
+              <span className="inline-flex items-center gap-1.5">
+                <Icono nombre="mas" tamano={16} grosor={2.6} />
+                Agregar una clave que es la misma pieza
+              </span>
+            }
+          />
+        )}
+      </Lista>
+
+      {/* Nombre oficial, plegado. */}
+      <section className="esquina-continua overflow-hidden rounded-grupo bg-superficie shadow-tarjeta">
+        <button
+          type="button"
+          aria-expanded={oficialAbierto}
+          aria-controls={idOficial}
+          onClick={() => setOficialAbierto((v) => !v)}
+          className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-subencabezado font-semibold text-texto focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado"
+        >
+          <span className="flex-1">Nombre oficial</span>
+          <Icono
+            nombre="chevron-derecha"
+            tamano={17}
+            grosor={2.6}
+            className={clases(
+              "text-texto-cuaternario transition-transform duration-(--duracion-media) ease-resorte motion-reduce:transition-none",
+              oficialAbierto && "rotate-90",
+            )}
+          />
+        </button>
+        <div id={idOficial} hidden={!oficialAbierto} className="flex flex-col gap-2 px-4 pb-4">
+          <p className="text-subencabezado text-texto">{ficha.descripcionCompleta}</p>
+          <p className="text-pie text-texto-secundario">
+            {ficha.seccion}
+            {ficha.unidadMedida ? ` · ${ficha.unidadMedida}` : ""} · Cuadro básico del IMSS, edición
+            del {fechaLarga(ficha.edicion)}, página {ficha.pagina}
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

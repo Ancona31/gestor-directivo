@@ -1,0 +1,549 @@
+clave,nombre_corto,otros_nombres,region,tipo,tornilleria,seguro,nota
+060.046.1263,Clavillo de Kirschner liso 1.0–2.5 mm,alambre de k|aguja de kirschner|clavillo liso|k-wire,general,clavillo o alambre,,sí,Hasta 350 mm de longitud; se distingue de 060.046.1321 por el rango.
+060.046.1321,Clavillo de Kirschner liso 1.0–3.0 mm,alambre de k|aguja de kirschner|clavillo liso|k-wire largo,general,clavillo o alambre,,sí,Hasta 450 mm de longitud; rango más amplio que 060.046.1263.
+060.046.0315,Alambre de cerclaje en rollo 1.0–1.25 mm,alambre blando|alambre quirúrgico|alambre para cerclaje|rollo de alambre,general,clavillo o alambre,,sí,
+060.046.1362,Clavillo de Kirschner roscado 2.5 × 150 mm,alambre de k roscado|kirschner con rosca|clavillo roscado,general,clavillo o alambre,,sí,Rosca de 15 mm.
+060.046.1438,Clavillo de Kirschner roscado 1.6 × 150 mm,alambre de k roscado|kirschner con rosca|clavillo roscado,general,clavillo o alambre,,sí,Rosca de 5 mm.
+060.046.1446,Clavillo de Kirschner roscado 2.5 × 200 mm,alambre de k roscado|kirschner con rosca|clavillo roscado,general,clavillo o alambre,,sí,Rosca de 15 mm.
+060.139.0016,Broca canulada radiolúcida 4.0 mm,broca radiolúcida|broca radiotransparente|broca para perforador,general,instrumental,,sí,Especial para perforador; la descripción no dice para qué sistema.
+060.139.1972,Broca canulada 2.7 mm,broca canulada|broca para tornillo canulado,general,instrumental,,sí,Para guía de 1.35 mm.
+060.139.1980,Broca canulada 3.2 mm,broca canulada|broca para tornillo canulado,general,instrumental,,sí,Para guía de 1.75 mm.
+060.139.1998,Broca canulada 4.5 mm,broca canulada|broca para tornillo canulado,general,instrumental,,revisar,El PDF dice «4 5 mm»; se lee 4.5 mm (guía de 2.1 mm).
+060.139.0032,Broca cilíndrica 1.1–3.5 mm,broca|broca de 2.5|broca de 3.2|broca de 2.0,general,instrumental,,sí,
+060.139.1873,Broca cilíndrica 4.5 mm,broca de 4.5|broca para tornillo 4.5,general,instrumental,,sí,
+060.139.0172,Broca de acoplamiento rápido 0.7–3.2 mm,broca de anclaje rápido|broca ao|broca de acople rápido,general,instrumental,,sí,
+060.139.1774,Broca de acoplamiento rápido 4.5 mm,broca de anclaje rápido|broca de acople rápido 4.5,general,instrumental,,sí,
+060.139.2145,Broca de acoplamiento rápido 0.76 mm,broca fina|broca de acople rápido,general,instrumental,,revisar,Sigue al sistema maxilofacial en el PDF; probablemente no es de ortopedia.
+060.139.2152,Broca de acoplamiento rápido 1.5 mm,broca fina|broca de acople rápido,general,instrumental,,revisar,Sigue al sistema maxilofacial en el PDF; probablemente no es de ortopedia.
+060.139.2160,Broca de acoplamiento rápido 1.8 mm,broca fina|broca de acople rápido,general,instrumental,,revisar,Sigue al sistema maxilofacial en el PDF; probablemente no es de ortopedia.
+060.149.0089,Cable de cerclaje trenzado con candado,cable de cerclaje|cerclaje con cable|cable trenzado,general,clavillo o alambre,,sí,Cromo-cobalto-molibdeno o titanio.
+060.210.7757,Clavo de Steinmann liso 3.5–5.0 mm,steinmann|clavo de steinmann|clavo transfictivo,general,clavillo o alambre,,sí,"Punta triangular, 250 mm."
+060.210.7567,Clavo condilocefálico flexible,clavo de ender|clavos de ender|clavo flexible,cadera y fémur proximal,clavo intramedular,,sí,"Condilocefálico flexible corresponde a Ender; 2–6 mm, 340–440 mm."
+060.211.3524,Clavo para artrodesis de rodilla,clavo de artrodesis de rodilla|clavo femorotibial,rodilla,clavo intramedular,,sí,Titanio; componente femoral 16–19 mm y tibial 12–15 mm.
+060.703.1952,Perno para clavo de artrodesis de rodilla,perno de artrodesis de rodilla,rodilla,tornillo,,sí,
+060.859.0576,Tapón proximal para clavo intramedular,tapón de clavo|tornillo de cierre|tapa del clavo,general,clavo intramedular,,sí,
+060.899.3770,"Tornillo deslizante para clavo femoral, acero",tornillo cefálico|tornillo de tracción del clavo|lag screw,cadera y fémur proximal,tornillo,,sí,Para clavo femoral intramedular de compresión; 85–105 mm.
+060.211.3037,Clavo intramedular de húmero,clavo centromedular de húmero|clavo bloqueado de húmero,húmero diáfisis,clavo intramedular,,sí,"Titanio, 6.7–10 mm. Región: diáfisis humeral."
+060.211.3979,Clavo expansivo de húmero,clavo centromedular expansivo de húmero,húmero diáfisis,clavo intramedular,,sí,
+060.722.0449,Perno para clavo expansivo de húmero,perno de 3.5 para clavo expansivo,húmero diáfisis,tornillo,,sí,
+060.703.1622,Perno de bloqueo para clavo de húmero,perno de clavo humeral|tornillo de bloqueo de húmero,húmero diáfisis,tornillo,,sí,
+060.898.0942,Tornillo de cierre para clavo de húmero,tapón de clavo de húmero|tapa del clavo humeral,húmero diáfisis,clavo intramedular,,sí,Prolongación 0–15 mm.
+060.211.2708,Clavo de tibia no fresado 8–9 mm,clavo centromedular de tibia no fresado|clavo bloqueado de tibia,tibia diáfisis,clavo intramedular,,sí,Con guía externa de localización.
+060.703.1341,Perno para clavo de tibia no fresado,perno de tibia no fresado,tibia diáfisis,tornillo,,sí,
+060.211.2336,Clavo femoral no fresado con bloqueo cefálico,clavo femoral no fresado|clavo con fijación a la cabeza femoral,fémur diáfisis,clavo intramedular,,revisar,Bloqueo proximal hacia la cabeza femoral con dispositivo de fijación; confirmar a qué sistema corresponde.
+060.859.0162,Casquillo de bloqueo para pernos,casquillo de bloqueo,general,clavo intramedular,,sí,
+060.859.0139,"Casquillo angulado, clavo femoral no fresado","casquillo de 100, 110 o 120 grados",fémur diáfisis,clavo intramedular,,sí,"Ángulo 100, 110 o 120°."
+060.483.0554,"Dispositivo cefálico, clavo fémur no fresado",dispositivo de fijación a la cabeza femoral,fémur diáfisis,clavo intramedular,,sí,70–110 mm.
+060.703.1135,Perno distal para clavo femoral no fresado,perno de bloqueo distal de fémur,fémur diáfisis,tornillo,,sí,
+060.898.0769,Tornillo de cierre para casquillo de bloqueo,tapón de casquillo,general,clavo intramedular,,sí,Prolongación 0–20 mm.
+060.211.3474,"Tornillo de cierre de PFN, distal 10 mm",tapón de clavo femoral proximal|tapa de pfn,cadera y fémur proximal,clavo intramedular,,revisar,La clave es de la familia de clavos (060.211): podría ser el propio clavo femoral proximal de 10 mm; confirmar.
+060.211.3482,"Tornillo de cierre de PFN, distal 11 mm",tapón de clavo femoral proximal|tapa de pfn,cadera y fémur proximal,clavo intramedular,,revisar,La clave es de la familia de clavos (060.211): podría ser el propio clavo femoral proximal de 11 mm; confirmar.
+060.211.3490,"Tornillo de cierre de PFN, distal 12 mm",tapón de clavo femoral proximal|tapa de pfn,cadera y fémur proximal,clavo intramedular,,revisar,La clave es de la familia de clavos (060.211): podría ser el propio clavo femoral proximal de 12 mm; confirmar.
+060.211.1718,Clavo cefalomedular de cadera (PFN),clavo femoral proximal|pfn|clavo de cadera|clavo cefalomedular,cadera y fémur proximal,clavo intramedular,,sí,"125–135°, uno o dos tornillos deslizantes, derecho e izquierdo."
+060.899.3846,"Tornillo de bloqueo distal, clavo de cadera",perno distal de pfn|perno de clavo de cadera,cadera y fémur proximal,tornillo,,sí,
+060.211.1692,"Clavo femoral hueco, 2 orificios proximales",clavo de reconstrucción femoral|clavo femoral anatómico,fémur diáfisis,clavo intramedular,,revisar,"130–140° de inclinación y anteversión de 5–10°, derecho o izquierdo: parece clavo de reconstrucción; confirmar."
+060.703.1028,Perno distal para clavo femoral hueco,perno de bloqueo de fémur,fémur diáfisis,tornillo,,sí,
+060.211.2575,Clavo centromedular de fémur canulado,clavo bloqueado de fémur|clavo anterógrado de fémur|clavo intramedular de fémur,fémur diáfisis,clavo intramedular,,sí,"10–12 mm, con guía externa."
+060.703.0202,Perno de bloqueo para clavo femoral canulado,perno de fémur|tornillo de bloqueo de fémur,fémur diáfisis,tornillo,,sí,
+060.211.2864,Clavo centromedular de tibia,clavo bloqueado de tibia|clavo intramedular de tibia,tibia diáfisis,clavo intramedular,,sí,"Sólido o canulado, 8–12 mm."
+060.703.0699,Perno de bloqueo para clavo de tibia,perno de tibia|tornillo de bloqueo de tibia,tibia diáfisis,tornillo,,sí,
+060.211.3722,Clavo retrógrado de fémur 9–10 mm,clavo supracondíleo|clavo retrógrado,fémur distal,clavo intramedular,,sí,Diámetro distal 9–10 mm.
+060.211.3797,Clavo retrógrado de fémur 11–12 mm,clavo supracondíleo|clavo retrógrado,fémur distal,clavo intramedular,,sí,Diámetro distal 11–12 mm.
+060.703.2141,Perno de bloqueo para clavo retrógrado,perno de clavo supracondíleo,fémur distal,tornillo,,sí,
+060.898.2641,Tornillo de cierre para clavo retrógrado,tapón de clavo retrógrado,fémur distal,clavo intramedular,,sí,
+060.211.3946,Clavo retrógrado expansivo de fémur,clavo supracondíleo expansivo,fémur distal,clavo intramedular,,sí,
+060.722.0431,Perno para clavo retrógrado expansivo,perno de 6.0 para clavo expansivo,fémur distal,tornillo,,sí,
+060.211.3953,Clavo expansivo de fémur,clavo centromedular expansivo de fémur,fémur diáfisis,clavo intramedular,,sí,
+060.211.3961,Clavo expansivo femoral proximal,clavo expansivo de cadera,cadera y fémur proximal,clavo intramedular,,sí,Para fracturas proximales del fémur.
+060.898.3102,Tornillo de compresión expansivo de cadera,tornillo cefálico expansivo,cadera y fémur proximal,tornillo,,sí,"Para el clavo expansivo femoral proximal, al parecer."
+060.211.3862,Clavo para artrodesis de tobillo,clavo tibiotalocalcáneo|clavo de artrodesis retrógrado|clavo ttc,tibia distal y tobillo,clavo intramedular,,sí,"Acero al alto nitrógeno, 10–13 mm."
+060.703.2133,"Perno de fijación, clavo artrodesis tobillo",perno de clavo ttc,tibia distal y tobillo,tornillo,,sí,
+060.898.2658,"Tornillo de bloqueo, clavo artrodesis tobillo",tornillo de clavo ttc,tibia distal y tobillo,tornillo,,sí,"Acero al alto nitrógeno, 20–60 mm."
+060.211.3920,Clavo expansivo de tibia,clavo centromedular expansivo de tibia,tibia diáfisis,clavo intramedular,,sí,
+060.211.3938,Perno para clavo expansivo de tibia,perno de 4.5 o 5.0 para clavo expansivo,tibia diáfisis,tornillo,,sí,
+060.725.9009,Placa anterior toracolumbar con tornillos,placa anterior de columna|placa toracolumbar,columna,columna,,sí,40–130 mm.
+060.725.9025,Placa anterior torácica 71–80 mm,placa torácica anterior,columna,columna,,sí,
+060.725.9033,Placa anterior torácica 81–100 mm,placa torácica anterior,columna,columna,,sí,
+060.912.0274,Sujetador para conector barra-barra anterior,dispositivo de sujeción barra-barra,columna,columna,,sí,
+060.602.0170,Malla o caja intervertebral lumbar,malla de titanio lumbar|caja lumbar|malla de corpectomía,columna,columna,,sí,"19–35 mm de diámetro, altura 7–100 mm."
+060.602.0220,Malla o caja intervertebral torácica,malla de titanio torácica|caja torácica|malla de corpectomía,columna,columna,,sí,"16–22 mm de diámetro, altura 10–100 mm."
+060.725.8761,"Placa anterior de columna, perfil 1.5–2.5 mm",placa cervical anterior|placa anterior,columna,columna,,revisar,No dice el segmento; por los tornillos que la siguen parece cervical.
+060.898.0983,Tornillo de bloqueo para placa cervical,tornillo de placa cervical,columna,columna,,sí,
+060.898.0579,Tornillo de esponjosa para placa cervical,tornillo de placa cervical anterior,columna,columna,,sí,3.5–4.8 mm.
+060.900.0450,Tornillo canulado cervical alto anterior,tornillo de odontoides|tornillo para apófisis odontoides,columna,columna,,sí,"3.5 mm autoperforante, rosca corta, 36–50 mm."
+060.725.8647,Travesaño conector barra-barra 15–28 mm,conector transversal|travesaño|placa conectora,columna,columna,,sí,
+060.725.8720,Placa o barra conectora barra-barra 25–80 mm,conector barra-barra|conector transversal,columna,columna,,sí,
+060.113.3770,Barra recta o angulada 40–90 mm,barra corta de columna,columna,columna,,sí,Abordaje anterior o posterior.
+060.160.0075,Candado o tuerca tornillo-barra,tuerca de bloqueo|tornillo de cierre|tapón de tornillo pedicular,columna,columna,,sí,
+060.602.0030,Caja telescópica cervical,caja expandible cervical|caja intervertebral cervical,columna,columna,,sí,10–18 mm de diámetro.
+060.602.0121,Caja telescópica toracolumbar,caja expandible torácica o lumbar|caja de corpectomía,columna,columna,,sí,20–30 mm de diámetro.
+060.898.0538,Tornillo abierto conector barra-barra 5.5–6.5,tornillo de conector transversal,columna,columna,,sí,
+060.898.2930,Tornillo o tuerca para gancho pedicular,mecanismo de gancho pedicular,columna,columna,,sí,
+060.898.0686,Tornillo transpedicular 3.5–5.5 mm,tornillo pedicular|tornillo transpedicular,columna,columna,,sí,Apertura lateral o dorsal; no dice si es mono o poliaxial.
+060.898.3086,Tornillo pedicular monoaxial 3.5–6.5 mm,tornillo transpedicular monoaxial|tornillo monoaxial,columna,columna,,sí,
+060.898.3094,Tornillo pedicular monoaxial 6.0–7.5 mm,tornillo transpedicular monoaxial|tornillo monoaxial,columna,columna,,sí,
+060.898.2815,Tornillo pedicular poliaxial 3.5–6.5 mm,tornillo transpedicular poliaxial|tornillo poliaxial,columna,columna,,sí,
+060.898.2740,Tornillo pedicular poliaxial 6.0–7.5 mm,tornillo transpedicular poliaxial|tornillo poliaxial,columna,columna,,sí,
+060.898.0454,Tornillo pedicular de ángulo variable 3.5–7.5,tornillo pedicular de cabeza abierta,columna,columna,,sí,Ángulo variable céfalo-caudal.
+060.898.0488,Tornillo poliaxial de ángulo variable 6.5–7.5,tornillo pedicular poliaxial de cabeza abierta,columna,columna,,sí,Ángulo variable céfalo-caudal.
+060.113.3895,Barra de conexión 2.5–4.0 mm,barra delgada de columna,columna,columna,,sí,50–80 mm.
+060.935.0210,Barra flexible de columna,barra flexible,columna,columna,,sí,"4.5–6.5 mm, 30–600 mm."
+060.113.3689,Barra de columna 4.5–6.5 mm,barra recta|barra predoblada|barra de titanio,columna,columna,,sí,"Lisa o roscada, 30–510 mm."
+060.113.3929,Barra transversal posterior,conector transversal|barra transversa,columna,columna,,sí,40–100 mm.
+060.160.0018,Candado para conector barra-barra,candado de barra,columna,columna,,sí,Para barra de 4.0–6.5 mm.
+060.160.0083,Candado o rótula para barra transversal,candado de barra transversal,columna,columna,,sí,
+060.898.2880,Tornillo abierto conector barra-barra 4.2–6.0,tornillo de placa de conexión,columna,columna,,sí,
+060.898.0553,Tornillo abierto conector barra-barra 4.5–5.5,tornillo de conector transversal,columna,columna,,sí,
+060.437.1096,Gancho laminar pequeño derecho,gancho laminar,columna,columna,,sí,
+060.437.1104,Gancho laminar pequeño izquierdo,gancho laminar,columna,columna,,sí,
+060.437.1112,Gancho laminar mediano derecho,gancho laminar,columna,columna,,sí,
+060.437.1120,Gancho laminar mediano izquierdo,gancho laminar,columna,columna,,sí,
+060.437.1138,Gancho laminar grande derecho,gancho laminar,columna,columna,,sí,
+060.437.1146,Gancho laminar grande izquierdo,gancho laminar,columna,columna,,sí,
+060.437.1153,Gancho laminar frontal,gancho laminar,columna,columna,,sí,
+060.437.1161,Gancho laminar con extensión pedicular,gancho laminar extendido,columna,columna,,sí,
+060.437.1179,Gancho transverso derecho,gancho de apófisis transversa,columna,columna,,sí,
+060.437.1187,Gancho transverso izquierdo,gancho de apófisis transversa,columna,columna,,sí,
+060.437.1195,Gancho transverso frontal,gancho de apófisis transversa,columna,columna,,sí,
+060.437.1203,Gancho pedicular derecho,gancho pedicular,columna,columna,,sí,
+060.437.1211,Gancho pedicular izquierdo,gancho pedicular,columna,columna,,sí,
+060.437.1229,Gancho pedicular frontal,gancho pedicular,columna,columna,,sí,
+060.898.2989,Tornillo de fijación sacra 7.0–9.0 mm,tornillo sacro|tornillo para s1,columna,columna,,sí,40–50 mm.
+060.437.1237,Gancho pedicular pediátrico lateral pequeño,gancho pediátrico|gancho pedicular pediátrico,columna,columna,,sí,Con o sin doble abertura lateral; para barra de 4.5–5 mm.
+060.437.1245,Gancho pedicular pediátrico lateral mediano,gancho pediátrico|gancho pedicular pediátrico,columna,columna,,sí,Con o sin doble abertura lateral; para barra de 4.5–5 mm.
+060.437.1252,Gancho pedicular pediátrico lateral grande,gancho pediátrico|gancho pedicular pediátrico,columna,columna,,sí,Con o sin doble abertura lateral; para barra de 4.5–5 mm.
+060.437.1260,Gancho pedicular pediátrico frontal pequeño,gancho pediátrico|gancho pedicular pediátrico,columna,columna,,sí,Con o sin doble abertura frontal; para barra de 4.5–5 mm.
+060.437.1278,Gancho pedicular pediátrico frontal mediano,gancho pediátrico|gancho pedicular pediátrico,columna,columna,,sí,Con o sin doble abertura frontal; para barra de 4.5–5 mm.
+060.437.1286,Gancho pedicular pediátrico frontal grande,gancho pediátrico|gancho pedicular pediátrico,columna,columna,,sí,Con o sin doble abertura frontal; para barra de 4.5–5 mm.
+060.437.1393,Tornillo de bloqueo tornillo-barra 4.5–5.5,casquillo dentado|tuerca de bloqueo|tapón de tornillo pedicular,columna,columna,,sí,Sistema universal; tornillo de bloqueo o casquillo dentado.
+060.437.1401,Tuerca para gancho pediátrico,tuerca de 12 aristas,columna,columna,,sí,
+060.437.1419,Barra universal de titanio 4.5–5.5 mm,barra de columna|barra de titanio,columna,columna,,sí,"Sistema universal, 35–510 mm."
+060.353.0098,Espaciador interespinoso percutáneo,espaciador interespinoso|dispositivo interespinoso,columna,columna,,sí,Cuerpo de PEEK con alas de titanio.
+060.113.4158,Tornillo cortical 3.5 de titanio puro,tornillo cortical de columna cervical,columna,columna,,revisar,En fijación posterior cervical (junto a placa-barra occipital); 10–18 mm. No es tornillería general.
+060.113.4166,Tornillo poliaxial de esponjosa 3.5–4.0 mm,tornillo poliaxial cervical|tornillo de masa lateral,columna,columna,,sí,Fijación posterior; 8–52 mm.
+060.113.4174,Barra de titanio puro 3.2–3.5 mm,barra cervical|barra occipitocervical,columna,columna,,sí,240 mm.
+060.113.4182,Placa-barra occipital 3.2–3.5 mm,barra occipitocervical|placa occipital,columna,columna,,sí,"Titanio puro, 240 mm."
+060.113.4190,Tornillo de bloqueo para poliaxial 3.5–4.0,tuerca de bloqueo|tapón de tornillo poliaxial,columna,columna,,sí,
+060.113.4208,Rótula laminar de conexión transversal,conector transversal cervical,columna,columna,,sí,Para barra de 3.2–3.5 mm; derecha e izquierda.
+060.437.1427,Gancho laminar cervical frontal,gancho cervical de bajo perfil,columna,columna,,sí,Bajo perfil.
+060.437.1435,Gancho laminar cervical derecho,gancho cervical de bajo perfil,columna,columna,,sí,Bajo perfil.
+060.437.1443,Gancho laminar cervical izquierdo,gancho cervical de bajo perfil,columna,columna,,sí,Bajo perfil.
+060.898.3250,Tornillo de bloqueo para gancho sublaminar,tuerca de gancho sublaminar,columna,columna,,sí,
+060.015.0239,"Abrazadera abierta ajustable, fijador tubular",rótula abierta|abrazadera de ángulo variable,general,fijador externo,,sí,"Sencilla, ángulo variable, abierta ajustable; fijador de barras de carbono."
+060.015.0247,"Articulación universal, fijador tubular",rótula universal|abrazadera universal,general,fijador externo,,sí,Fijador de barras de carbono.
+060.015.0296,"Abrazadera tubo-tubo, fijador tubular",rótula tubo-tubo|abrazadera barra-barra,general,fijador externo,,sí,Fijador de barras de carbono.
+060.015.0346,Abrazadera sencilla para barra roscada,rótula para barra roscada,general,fijador externo,,sí,Fijador de barras de carbono.
+060.015.0353,Abrazadera con rosca para barra roscada,rótula roscada,general,fijador externo,,sí,Fijador de barras de carbono.
+060.015.0387,Abrazadera tipo pinza asimétrica pequeña,pinza de fijador tubular|rótula pequeña,general,fijador externo,,sí,Para fijador tubular.
+060.030.0222,Aditamento circular con abrazadera,aro con abrazadera|aditamento circular,general,fijador externo,,sí,Fijador de barras de carbono.
+060.859.0030,Tapón de plástico para fijador tubular,tapón de barra|tapón de tubo,general,fijador externo,,revisar,"Comparte celda con «Barra de fibra de carbono…», que no tiene clave propia."
+060.113.0446,"Barra de carbono 7–9 mm, lisa o roscada",barra de fibra de carbono|barra radiolúcida|tubo de carbono,general,fijador externo,,sí,100–450 mm.
+060.850.1029,Tensor de compresión abierta,compresor de fijador|tensor,general,fijador externo,,sí,
+060.908.5089,Tubo de transporte 7–9 mm,tubo de transporte óseo,general,fijador externo,,sí,60–100 mm.
+060.899.1261,Clavo de Schanz 5.0–5.5 mm,schanz|clavo de fijador|pin de fijador,general,fijador externo,,sí,Punta triangular o roma; titanio o acero; 100–200 mm.
+060.015.0023,Abrazadera transversal múltiple 90 mm,rótula múltiple|abrazadera multipin,general,fijador externo,,sí,
+060.912.0183,Tuerca de transporte,tuerca de transporte óseo,general,fijador externo,,sí,
+060.912.0191,Tuerca para barra roscada 7–9 mm,tuerca de barra,general,fijador externo,,sí,
+060.030.0214,"Aditamento de conexión, fijador axial",conector de fijador monolateral,general,fijador externo,,sí,Fijador axial dinámico para alargamiento y transporte óseo.
+060.030.0206,Alargador deslizante pediátrico,alargador pediátrico|fijador de alargamiento pediátrico,general,fijador externo,,sí,"Con cabezas, rótulas y compresor-distractor."
+060.032.0022,Miniaparato de elongación extrapequeño,minifijador de alargamiento|miniaparato de alargamiento,general,fijador externo,,sí,
+060.032.0030,Miniaparato de elongación pequeño,minifijador de alargamiento|miniaparato de alargamiento,general,fijador externo,,sí,
+060.275.0135,"Cuerpo articulado para tobillo, fijador axial",módulo articulado de tobillo,tibia distal y tobillo,fijador externo,,sí,"Se acopla con rótula al fijador; largo, estándar, corto."
+060.425.1140,Alargador deslizante adulto (3 tamaños),alargador de adulto|fijador de alargamiento,general,fijador externo,,sí,"Corto, estándar y largo; con tuercas, bloqueo y barras de compresión-distracción."
+060.425.1124,"Cabezal de acoplamiento, fijador pequeño",cabezal con asiento para tornillos,general,fijador externo,,sí,
+060.425.1132,"Dispositivo de dinamización, fijador axial",dinamizador,general,fijador externo,,sí,"Largo, estándar y corto."
+060.425.1157,Alargador deslizante adulto largo,alargador de adulto largo,general,fijador externo,,sí,
+060.425.1165,Alargador deslizante adulto corto,alargador de adulto corto,general,fijador externo,,sí,5 a 7 lechos para tornillos.
+060.425.1173,Acoplador de rótula para alargador,acoplador de rótula,general,fijador externo,,sí,"Largo, estándar y corto."
+060.425.1181,Casquillo para fijador axial pequeño,casquillo de fijador pequeño,general,fijador externo,,sí,
+060.425.1199,Casquillo para fijador axial estándar,casquillo de fijador,general,fijador externo,,sí,"Estándar, largo o corto."
+060.425.1207,Fijador axial dinámico largo,fijador monolateral largo|fijador de alargamiento largo,general,fijador externo,,sí,"Cabezas rectas articuladas, cuerpo telescópico, casquillos y compresor-distractor."
+060.425.1215,"Cabezal central con lechos, fijador axial",cabezal central,general,fijador externo,,sí,"Largo, estándar y corto."
+060.425.1223,Cabezal en T para alargador segmentario,cabezal en t de transporte,general,fijador externo,,sí,"Largo, estándar y corto."
+060.425.1231,Cabezal para correcciones angulares,cabezal angular,general,fijador externo,,sí,"Para alargador largo, estándar y corto."
+060.425.1256,Cabezal corto con lechos oblicuos,cabezal oblicuo,general,fijador externo,,sí,5 a 7 lechos.
+060.425.1264,Cabezal en T para fijador axial pequeño,cabezal en t pequeño,general,fijador externo,,sí,
+060.425.1272,Cabezal recto con orificios en extremos,cabezal recto,general,fijador externo,,sí,"Largo, estándar y corto."
+060.425.1280,Cabezal recto articulado con 5–7 lechos,cabezal articulado,general,fijador externo,,sí,
+060.425.1298,Leva para fijador axial,leva,general,fijador externo,,sí,
+060.425.1306,Fijador axial dinámico estándar,fijador monolateral estándar|fijador de alargamiento,general,fijador externo,,sí,"Cabezas rectas articuladas, cuerpo completo o deslizante, compresor-distractor."
+060.425.1314,Tornillo cortical de fijador 110 mm,tornillo de fijador|clavo de schanz cortical,general,fijador externo,,sí,"Rosca 30, 40 o 50 mm."
+060.425.1348,Tornillo para cabezal pequeño de fijador,tornillo de cabezal,general,fijador externo,,sí,
+060.425.1355,Tornillo cortical de fijador 130 mm,tornillo de fijador|clavo de schanz cortical,general,fijador externo,,sí,Rosca 40 mm.
+060.425.1363,Soporte para tornillo suplementario,soporte de tornillo adicional,general,fijador externo,,sí,
+060.425.1371,Tornillo cortical de fijador 150 mm,tornillo de fijador|clavo de schanz cortical,general,fijador externo,,sí,Rosca 50 o 60 mm.
+060.425.1397,Tornillo para cabezal estándar y largo,tornillo de cabezal,general,fijador externo,,sí,
+060.425.1421,Cuerpo deslizante de cabezales corto/estándar,cuerpo deslizante,general,fijador externo,,sí,"Corto, estándar, adulto."
+060.425.1405,Cuerpo telescópico de distracción,cuerpo telescópico,general,fijador externo,,sí,"Estándar, largo y corto."
+060.425.1413,Arandela para tornillo de fijador axial,arandela de fijador,general,fijador externo,,sí,
+060.425.1447,Fijador axial dinámico corto,fijador monolateral corto|fijador de alargamiento corto,general,fijador externo,,sí,"Cabezas rectas articuladas, cuerpo telescópico, compresor-distractor."
+060.425.1454,Cuerpo deslizante de cabezales largo,cuerpo deslizante largo,general,fijador externo,,sí,
+060.425.1462,Tornillo cortical de fijador 180–200 mm,tornillo de fijador largo|clavo de schanz cortical,general,fijador externo,,sí,Rosca 50–60 mm.
+060.425.1470,Tapón para clavo de fijador axial,tapón de clavo,general,fijador externo,,sí,
+060.425.1496,Tornillo de esponjosa de fijador 170–200 mm,tornillo de fijador de esponjosa,general,fijador externo,,sí,Rosca 50–90 mm.
+060.425.1488,Unidad compresora-distractora de 10 cm,compresor-distractor,general,fijador externo,,sí,
+060.425.1520,"Tuerca o dispositivo de bloqueo, fijador",tuerca de bloqueo de fijador,general,fijador externo,,sí,
+060.425.1538,Aditamento de extensión hasta 10 cm,extensión de 10 cm,general,fijador externo,,sí,
+060.425.1595,Llave para fijador axial,llave de fijador,general,instrumental,,sí,
+060.425.1603,Aditamento de extensión hasta 5 cm,extensión de 5 cm,general,fijador externo,,sí,
+060.425.1629,Tornillo autotaladrante de fijador 150 mm,tornillo autoperforante de fijador,general,fijador externo,,revisar,El PDF dice «150 m»; casi seguro 150 mm. Rosca 50 mm.
+060.425.1637,Tornillo autotaladrante de fijador 220 mm,tornillo autoperforante de fijador,general,fijador externo,,revisar,El PDF dice «220 m»; casi seguro 220 mm. Rosca 60 mm.
+060.425.1611,Tornillo de esponjosa de fijador 90–160 mm,tornillo de fijador de esponjosa,general,fijador externo,,sí,Rosca 30–90 mm.
+060.425.1728,Tornillo cortical de fijador 200 × 60 mm,tornillo de fijador largo,general,fijador externo,,sí,"Longitud 200 mm, rosca 60 mm."
+060.898.1593,Tornillo cortical de fijador 90–100 mm,tornillo de fijador corto,general,fijador externo,,sí,Estándar.
+060.898.1676,Tornillo autotaladrante delgado 60–70 mm,tornillo autoperforante delgado,general,fijador externo,,sí,Rosca 20 mm.
+060.898.1601,Tornillo cortical delgado de fijador 60–120,tornillo de fijador delgado,general,fijador externo,,sí,
+060.015.0221,"Abrazadera abierta (clavo), fijador de mano",minifijador|rótula abierta para clavo,mano,fijador externo,,sí,Mano y antebrazo; clavo de 2.5–5.0 mm.
+060.015.0312,"Abrazadera abierta (varilla), fijador de mano",minifijador|rótula abierta para varilla,mano,fijador externo,,sí,Mano y antebrazo; varilla de 2.5–5.0 mm.
+060.015.0213,"Abrazadera cerrada (clavo), fijador de mano",minifijador|rótula cerrada para clavo,mano,fijador externo,,sí,Mano y antebrazo; clavo de 2.5–5.0 mm.
+060.015.0320,"Abrazadera cerrada (varilla), fijador de mano",minifijador|rótula cerrada para varilla,mano,fijador externo,,sí,Mano y antebrazo; varilla de 2.5–5.0 mm.
+060.113.0495,"Barra radiotransparente, fijador de mano",barra radiolúcida|barra de minifijador,mano,fijador externo,,sí,Mano y antebrazo; 100–700 mm.
+060.933.0014,"Tapón protector para clavo, fijador de mano",tapón de clavo|protector de clavo,mano,fijador externo,,sí,Mano y antebrazo.
+060.935.0137,"Varilla de conexión 4–5 mm, fijador de mano",varilla de minifijador,mano,fijador externo,,sí,Mano y antebrazo; 60–200 mm.
+060.912.0167,Tuerca de montaje con muelle,tuerca con resorte,mano,fijador externo,,sí,Mano y antebrazo.
+060.425.3716,Fijador de muñeca extraarticular,fijador de radio distal|fijador externo de muñeca,radio distal,fijador externo,,sí,Dos módulos con doble rótula y compresor-distractor; cabezal distal en T.
+060.425.3724,Fijador de muñeca intraarticular,fijador de radio distal|fijador puenteante de muñeca,radio distal,fijador externo,,sí,Dos módulos con doble rótula.
+060.425.3732,"Tornillo troncocónico 3.0–3.3, muñeca",tornillo de fijador de muñeca,radio distal,fijador externo,,sí,Vástago de 4.0 mm; rosca 20 o 35 mm.
+060.425.3625,Fijador radiolúcido de muñeca,fijador de peek con carbono|fijador radiotransparente de muñeca,radio distal,fijador externo,,sí,PEEK reforzado con fibra de carbono; muñeca o antebrazo.
+060.425.3633,"Guía de broca 2.7 mm, fijador de muñeca",guía de broca,radio distal,instrumental,,sí,
+060.425.3641,"Broca 2.7 mm, fijador de muñeca",broca no canulada 2.7,radio distal,instrumental,,sí,
+060.425.3658,"Guía de tornillo, fijador de muñeca",guía de tornillo,radio distal,instrumental,,sí,
+060.425.3666,"Llave en T, fijador de muñeca",llave en t,radio distal,instrumental,,sí,
+060.425.3674,"Tornillo troncocónico autorroscante, muñeca",tornillo de fijador de muñeca,radio distal,fijador externo,,sí,"3.0–3.3 mm, vástago de 4 mm; rosca 20 y 25 mm."
+060.425.3682,Funda protectora para tornillo óseo,funda de tornillo,radio distal,fijador externo,,sí,Polímero; fijador de muñeca o antebrazo.
+060.425.3708,Fijador pélvico anterior,fijador de pelvis|fijador de anillo pélvico,pelvis y acetábulo,fijador externo,,sí,Dos eslabones y una unidad conectora; cabezales en T de 5 lechos.
+060.425.3740,Fijador pélvico superior,fijador de pelvis|fijador de anillo pélvico,pelvis y acetábulo,fijador externo,,sí,Abordaje superior; tres eslabones y dos unidades conectoras.
+060.431.0789,Fresa de triple borde 2.0 mm corta,fresa de tres filos|fresa de motor,general,instrumental,,sí,
+060.431.0797,Fresa de triple borde 2.0 mm larga,fresa de tres filos|fresa de motor,general,instrumental,,sí,
+060.431.0805,Fresa de triple borde 3.1 mm cónica,fresa de tres filos|fresa cónica,general,instrumental,,sí,
+060.431.0813,Fresa de triple borde 4.1 mm cónica,fresa de tres filos|fresa cónica,general,instrumental,,sí,
+537.077.0116,Árbol flexible con fresa 9.5–12.5 mm,rima flexible|fresado endomedular|fresa de canal medular,general,instrumental,,sí,Hasta 440 mm; fresa fija o intercambiable. Clave con prefijo 537.
+537.077.0132,Árbol flexible con fresa 13–19 mm,rima flexible|fresado endomedular|fresa de canal medular,general,instrumental,,sí,Hasta 440 mm; fresa fija o intercambiable. Clave con prefijo 537.
+060.431.0094,Fresa para árbol flexible 9.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0136,Fresa para árbol flexible 10.0 mm,cabeza de fresa|rima,general,instrumental,,sí,El PDF dice «10.0 m.m».
+060.431.0151,Fresa para árbol flexible 10.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0177,Fresa para árbol flexible 11.0 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0193,Fresa para árbol flexible 11.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0219,Fresa para árbol flexible 12.0 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0235,Fresa para árbol flexible 12.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0243,Fresa para árbol flexible 13.0 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0284,Fresa para árbol flexible 13.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0292,Fresa para árbol flexible 14.0 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0300,Fresa para árbol flexible 14.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0698,Fresa para árbol flexible 15.0 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0706,Fresa para árbol flexible 15.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0714,Fresa para árbol flexible 16.0 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0722,Fresa para árbol flexible 16.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0730,Fresa para árbol flexible 17.0 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0748,Fresa para árbol flexible 17.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0755,Fresa para árbol flexible 18.0 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0763,Fresa para árbol flexible 18.5 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.431.0771,Fresa para árbol flexible 19.0 mm,cabeza de fresa|rima,general,instrumental,,sí,
+060.463.1721,"Aguja guía roscada 1.25 mm, canulado chico",clavillo guía|guía de tornillo canulado,general,instrumental,,revisar,"Claves desalineadas en el PDF; se asignó 1.25 mm × 150 mm, tamaño chico."
+060.463.1713,"Aguja guía roscada 2.0 mm, canulado grande",clavillo guía|guía de tornillo canulado,general,instrumental,,revisar,"Claves desalineadas en el PDF; se asignó 2.0 mm × 230 mm, tamaño grande (bajo el encabezado de canulado chico)."
+060.463.1846,"Aguja guía roscada 1.6 mm, canulado mediano",clavillo guía|guía de tornillo canulado,general,instrumental,,sí,
+060.463.1705,Aguja guía 2.5 mm para DHS y DCS,guía de dhs|clavillo guía de dhs|guía de tornillo dinámico,cadera y fémur proximal,instrumental,,sí,"Roscada en la punta, 230 mm; tornillo dinámico de cadera y cóndilos."
+060.615.0035,Manguera doble para impulsor neumático 2 m,manguera de motor neumático,general,otro,,revisar,Claves desfasadas un renglón en el PDF; se asignó 2 m.
+060.615.0043,Manguera doble para impulsor neumático 3 m,manguera de motor neumático,general,otro,,revisar,Claves desfasadas un renglón en el PDF; se asignó 3 m.
+060.615.0076,Manguera doble para impulsor neumático 4 m,manguera de motor neumático,general,otro,,revisar,Claves desfasadas un renglón en el PDF; se asignó 4 m.
+060.615.0092,Manguera doble para impulsor neumático 5 m,manguera de motor neumático,general,otro,,revisar,Claves desfasadas un renglón en el PDF; se asignó 5 m.
+060.463.1614,Guía femoral 3 mm con oliva desplazada,guía de oliva|guía balín|guía de fresado,fémur diáfisis,instrumental,,sí,"Con curvatura terminal, larga."
+060.463.1622,Guía femoral 3 mm con oliva,guía de oliva|guía balín|guía de fresado,fémur diáfisis,instrumental,,sí,Larga.
+060.463.1648,Guía femoral 4 mm sin oliva,guía lisa|guía de intercambio,fémur diáfisis,instrumental,,sí,Para clavo canulado de fémur; larga.
+060.463.1671,"Guía de fresado tibial, extremo compactado",guía de tibia|guía de fresado,tibia diáfisis,instrumental,,sí,Para clavo canulado de tibia; larga.
+060.483.0737,Hoja para sierra de yeso,hoja de cortadora de yeso|disco de sierra de yeso,general,instrumental,,sí,
+060.483.0786,Hoja para sierra oscilatoria,hoja de sierra|segueta oscilante,general,instrumental,,sí,
+060.568.0024,"Hoja de sierra oscilante de 8 mm, acero",hoja de sierra angosta,general,instrumental,,sí,"Esfera de 0.25 mm, ancho 8 mm."
+060.599.0027,Machuelo de anclaje rápido 2.0–6.5 mm,macho de rosca|terraja,general,instrumental,,sí,
+060.599.0019,Machuelo con cierre dental 1.5–2.0 mm,machuelo fino,general,instrumental,,revisar,«Con cierre dental»: podría ser del sistema maxilofacial o dental.
+060.599.0092,Machuelo canulado 3.5 mm,machuelo para tornillo canulado,general,instrumental,,sí,
+060.599.0100,Machuelo canulado 7.0 mm,machuelo para tornillo canulado,general,instrumental,,sí,
+060.046.1511,Alambre guía 1.1–1.5 mm para plastía de LCA,guía de tornillo canulado lca,rodilla,artroscopia,,sí,
+060.046.1529,Pasador de sutura 2.4 mm para plastía de LCA,aguja pasadora|clavillo con ojal,rodilla,artroscopia,,sí,
+060.131.0014,"Anclaje de superficie no roscado, cruzados",botón cortical|anclaje cortical,rodilla,artroscopia,,revisar,"«Anclaje a superficie corporal» de titanio para cruzados; parece botón cortical, confirmar."
+060.165.0955,Cánula de drenaje de hombro con válvula,cánula de hombro|cánula de artroscopia,húmero proximal,artroscopia,,sí,"6–8 mm, con obturador. Región: hombro."
+060.446.2259,Grapa para plastía de LCA,grapa de ligamento|grapa de lca,rodilla,artroscopia,,sí,
+060.820.0234,Ancla metálica para manguito y labrum,ancla de sutura|arpón metálico|ancla de titanio,húmero proximal,artroscopia,,sí,"Autorroscante 2–5 mm, sutura de dos o cuatro hilos. Región: hombro."
+060.820.0242,Ancla biodegradable para manguito rotador,ancla de sutura|ancla tipo sacacorchos,húmero proximal,artroscopia,,sí,Región: hombro.
+060.820.0424,Fijación biodegradable del reborde glenoideo,fijación de labrum|tachuela glenoidea,clavícula y escápula,artroscopia,,sí,"Canulada, cabeza de 3–5 mm."
+060.898.2070,Tornillo transverso para plastía con ST,pin transverso|fijación transversa,rodilla,artroscopia,,sí,"Titanio, acero 316L o biodegradable."
+537.336.0204,Equipo de sutura de menisco,sutura meniscal|kit de sutura de menisco,rodilla,artroscopia,,sí,"Pieza de mano, cánula a 70° y pasador con ojal. Clave con prefijo 537."
+537.463.0225,Empujanudos (sexto dedo),sexto dedo|empujador de nudos,general,artroscopia,,sí,Clave con prefijo 537.
+537.661.0043,Obturador para cánula roscada,obturador,general,artroscopia,,sí,Clave con prefijo 537.
+060.753.0110,Punta de radiofrecuencia 2.3–4.0 mm,punta de ablación|vaporizador|terminal de radiofrecuencia,general,artroscopia,,sí,"Angulada, recta u oval."
+060.753.0060,Punta de rasurador para menisco,shaver de menisco|cuchilla de rasurador,general,artroscopia,,sí,2.5–5.5 mm.
+060.753.0086,Punta de rasurador abrasiva 2.0–5.5 mm,shaver abrasivo|punta para cartílago,general,artroscopia,,sí,Para cartílago.
+060.753.0045,Punta de rasurador para sinovial,shaver de sinovial|sinoviótomo,general,artroscopia,,sí,2.5–4.5 mm.
+060.753.0094,Punta de rasurador abrasiva 4.1–5.5 mm,shaver abrasivo|punta para cartílago,general,artroscopia,,sí,Para cartílago.
+060.754.0010,Punta de rasurador para hueso,fresa de artroscopia|acromionizador|shaver de hueso,general,artroscopia,,sí,"Oval o esférica, 3.5–5.5 mm."
+060.820.0259,Arpón biodegradable para menisco,flecha meniscal|reparación de menisco todo dentro,rodilla,artroscopia,,sí,"10–16 mm, con aplicador."
+060.820.0267,Flecha de sutura de menisco 13–15 mm,arpón de menisco|flecha meniscal,rodilla,artroscopia,,sí,"Plástico, espesor 1.0–1.5 mm."
+060.820.0275,Flecha de sutura de menisco 16–18 mm,arpón de menisco|flecha meniscal,rodilla,artroscopia,,sí,"Plástico, espesor 1.0–1.5 mm."
+060.820.0283,Cánula roscada 8–9 mm,cánula de artroscopia,general,artroscopia,,sí,7 cm.
+060.859.0170,Tapón de túnel óseo para plastía de LCA,tapón de túnel,rodilla,artroscopia,,sí,7–13 mm.
+060.898.0397,Tornillo de interferencia canulado 7–13 mm,tornillo de interferencia|tornillo para injerto|tornillo de lca,rodilla,artroscopia,,sí,Titanio o biodegradable.
+060.620.0012,Grapa de compresión para metatarso,grapa de pie|grapa metatarsiana,pie,otro,,sí,
+060.620.0095,"Tornillo canulado de compresión 3.0 mm, pie",tornillo canulado de pie,pie,tornillo,,sí,10–34 mm. Propio de cirugía de pie; no se asignó tornillera general.
+060.620.0277,Clavillo cónico roscado 1.6 mm de titanio,kirschner roscado de titanio|clavillo de pie,pie,clavillo o alambre,,sí,"Tipo Kirschner, 83 mm."
+060.620.0301,Protector de clavos,tapón de clavillo|protector de kirschner,pie,otro,,sí,Sección de cirugía de pie.
+060.630.0319,Tornillo de doble compresión 4.0 mm,tornillo sin cabeza|tornillo de compresión,pie,tornillo,,sí,26–60 mm.
+060.630.0434,Tornillo de doble compresión 6.5 mm,tornillo sin cabeza|tornillo de compresión,pie,tornillo,,sí,40–90 mm.
+060.620.0541,Placa de artrodesis metatarsofalángica,placa de primer dedo|placa mtf,pie,placa,,sí,"Titanio, derecha o izquierda, 4–9 orificios."
+060.620.0608,Tornillo 2.7 mm para placa metatarsofalángica,tornillo de placa mtf,pie,tornillo,,sí,
+060.620.0731,Tornillo 3.0 mm para placa metatarsofalángica,tornillo de placa mtf,pie,tornillo,,sí,
+060.620.0806,Tornillo 2.0 mm para placa calcánea,tornillo de calcáneo,pie,tornillo,,sí,"Autoperforante, 20–45 mm."
+060.620.0236,Tornillo autorroscante 2.0 mm de 11–14 mm,tornillo corto de pie,pie,tornillo,,sí,Sección de cirugía de pie.
+060.620.0798,Placa de calcáneo para tornillos 2.0,placa calcánea,pie,placa,,sí,Espesor 1.0–2.3 mm.
+060.152.0281,Caja cervical anterior de 4–9 mm,caja cervical|caja de acdf|cajetín cervical,columna,columna,,sí,Titanio o PEEK; varias formas.
+060.152.0398,Caja cervical anterior cilíndrica 16–18 mm,caja cervical|caja oval cervical,columna,columna,,sí,Altura 10–20 mm.
+060.152.0406,Caja lumbar anterior 20–30 mm,caja lumbar|caja alif,columna,columna,,sí,"Cónica, cilíndrica u oval; altura 10–20 mm."
+060.067.0293,Caja TLIF radiotransparente,cajetín transforaminal|caja tlif|caja de peek,columna,columna,,sí,Altura 7–17 mm.
+060.425.2932,Placa clavicular con gancho,placa gancho de clavícula,clavícula y escápula,placa,,sí,"6–9 orificios, derecha o izquierda."
+060.725.1428,Placa condílea de sostén,placa de sostén condílea,fémur distal,placa,,sí,"7–21 orificios con compresión dinámica; no dice el hueso, por el nombre es de fémur distal."
+060.725.8316,Placa DCP de 4 a 6 orificios,placa de compresión dinámica,general,placa,,revisar,No indica tornillo ni sistema; solo espesor 2–3 mm.
+060.725.8506,Placa DCP excéntrica con orificios oblicuos,placa de compresión excéntrica,general,placa,,revisar,Orificios externos oblicuos de 75–90°; no se reconoce el uso.
+060.725.9835,Placa de calcáneo para tornillos 3.5 y 4.0,placa calcánea,pie,placa,,sí,"Acero o titanio, 60–70 mm."
+060.425.3146,Placa de tibia distal,placa anatómica de tibia distal|placa de pilón,tibia distal y tobillo,placa,,sí,"7–14 orificios, derecha o izquierda."
+060.725.9421,"Placa de hoja 130°, 4 orificios",placa angulada 130|placa en escuadra,cadera y fémur proximal,placa,,revisar,No especifica tornillos; se parece a 060.725.0230.
+060.725.9462,"Placa de hoja 130°, 6 orificios",placa angulada 130|placa en escuadra,cadera y fémur proximal,placa,,revisar,No especifica tornillos; se parece a 060.725.0420.
+060.725.9504,"Placa de hoja 130°, 9 orificios",placa angulada 130|placa en escuadra,cadera y fémur proximal,placa,,revisar,No especifica tornillos; se parece a 060.725.0560.
+060.725.0974,Placa angulada 120° para osteotomía,placa de osteotomía|placa de hoja 120,cadera y fémur proximal,placa,,sí,4–6 orificios.
+060.725.0230,"Placa angulada 130° DCP 4.5, 4 orificios",placa de hoja 130|placa en escuadra,cadera y fémur proximal,placa,,sí,Tornillos 4.5 y 6.5.
+060.725.0420,"Placa angulada 130° DCP 4.5, 6 orificios",placa de hoja 130|placa en escuadra,cadera y fémur proximal,placa,,sí,Tornillos 4.5 y 6.5.
+060.725.0560,"Placa angulada 130° DCP 4.5, 9 orificios",placa de hoja 130|placa en escuadra,cadera y fémur proximal,placa,,sí,Tornillos 4.5 y 6.5.
+060.725.0594,"Placa angulada 130° DCP 4.5, 12 orificios",placa de hoja 130|placa en escuadra,cadera y fémur proximal,placa,,sí,Tornillos 4.5 y 6.5.
+060.725.1337,Placa angulada infantil para osteotomía,placa de osteotomía pediátrica|placa angulada pediátrica,cadera y fémur proximal,placa,,sí,"80, 90, 100 o 120°; 3 orificios; tornillos 3.5 y 4.0."
+060.725.5130,"Placa angulada 95° condílea, 5 orificios",placa condílea de 95|placa de hoja 95,fémur distal,placa,,sí,Tornillos 4.5 y 6.5.
+060.725.5148,"Placa angulada 95° condílea, 7–12 orificios",placa condílea de 95|placa de hoja 95,fémur distal,placa,,sí,Tornillos 4.5 y 6.5.
+060.725.1543,"Placa en T de sostén, doble angulación 4.5",placa en t de sostén|placa de meseta,tibia proximal,placa,,sí,Tornillos 4.5 y 6.5.
+060.725.9934,Placa de sostén lateral de tibia 4.5,placa de meseta tibial|placa en l de tibia,tibia proximal,placa,,sí,"4–12 orificios, derecha o izquierda."
+060.725.1212,Placa en L para tornillos 2.0,miniplaca en l,mano,placa,,sí,"Recta u oblicua, derecha o izquierda. Mano o pie."
+060.725.2293,Placa en L para tornillos 2.7,miniplaca en l,mano,placa,,sí,"Recta u oblicua, derecha o izquierda. Mano o pie."
+060.725.1923,Placa en T oblicua 3.5,placa en t pequeña oblicua,radio distal,placa,,sí,Dice tornillos de 3.5 y 4.5 mm; 3 orificios en la cabeza.
+060.725.1873,Placa en T recta 3.5,placa en t pequeña,radio distal,placa,,sí,Tornillos 3.5 y 4.0; 3 orificios en la cabeza.
+060.725.1485,Placa en T 4.5,placa en t grande|placa en t de meseta,tibia proximal,placa,,sí,Tornillos 4.5 y 6.5; 3–8 orificios en el vástago.
+060.725.1626,Placa en trébol,placa de trébol,general,placa,,sí,Cabeza con tornillos 4.0 y vástago con 3.5; tibia distal o húmero proximal.
+060.725.7151,Placa de reconstrucción curva,placa de reconstrucción arqueada|placa recon,pelvis y acetábulo,placa,,sí,Tornillos 3.5 y 4.5; 6–18 orificios.
+060.725.2061,Placa de reconstrucción recta moldeable,placa recon recta|placa de reconstrucción 3.5,general,placa,,sí,Moldeable en 3 planos; tornillos 3.5 y 4.5; 5–22 orificios.
+060.725.2723,Placa DCP ancha 4.5,placa de compresión dinámica ancha|dcp ancha,fémur diáfisis,placa,,sí,Tornillos 4.5 y 6.5; 6–16 orificios.
+060.725.2988,Placa DCP angosta 4.5,placa de compresión dinámica angosta|dcp angosta,general,placa,,sí,Tornillos 4.5 y 6.5; 2–18 orificios.
+060.725.7284,Placa DCP 2.0,miniplaca recta 2.0|placa de compresión dinámica 2.0,mano,placa,,sí,4–8 orificios.
+060.725.2111,Placa DCP 2.4–2.7,miniplaca recta 2.7|placa de compresión dinámica 2.7,mano,placa,,sí,2–21 orificios.
+060.725.1741,Placa tercio de tubo,placa semitubular|un tercio de tubo|1/3 de tubo,tibia distal y tobillo,placa,,sí,2–12 orificios; uso más común en peroné.
+060.725.1642,Placa DCP 3.5,placa de compresión dinámica 3.5|dcp pequeña,antebrazo,placa,,sí,Tornillos 3.5 y 4.0; 2–12 orificios.
+060.725.6609,"Placa DHS 135°, cilindro corto",placa de tornillo dinámico de cadera|placa dhs corta,cadera y fémur proximal,placa,,sí,4–6 orificios.
+060.725.5338,"Placa DHS 135°, cilindro estándar",placa de tornillo dinámico de cadera|placa dhs,cadera y fémur proximal,placa,,sí,4–12 orificios.
+060.725.5486,"Placa DHS 150°, cilindro estándar",placa de tornillo dinámico de cadera|placa dhs de 150,cadera y fémur proximal,placa,,sí,4–10 orificios.
+060.725.6633,"Placa DCS 95°, cilindro corto",placa de tornillo dinámico condíleo|placa dcs,fémur distal,placa,,sí,6–12 orificios.
+060.899.0818,Tornillo de compresión para DHS y DCS,tornillo de compresión dhs|tornillito de compresión,cadera y fémur proximal,tornillo,,sí,30–45 mm; va dentro del tornillo deslizante.
+060.899.1428,Tornillo deslizante DHS y DCS,tornillo de tracción|tornillo cefálico|tornillo dhs|tornillo lag,cadera y fémur proximal,tornillo,,sí,50–135 mm; para placas de cadera y cóndilos.
+060.722.0316,Placa femoral proximal de mínima invasión,placa de compresión percutánea de cadera,cadera y fémur proximal,placa,,sí,Acero; 2 orificios proximales de ángulo fijo y 3 diafisarios.
+060.722.0324,Tornillo 4.5 de placa femoral proximal,tornillo cortical de placa percutánea,cadera y fémur proximal,tornillo,,sí,"Cortical autorroscante de acero, 31–43 mm; del sistema de mínima invasión."
+060.722.0373,Tornillo telescópico de cuello femoral,tornillo telescópico de placa percutánea,cadera y fémur proximal,tornillo,,sí,90–140 mm; se fija a la placa y al cuello.
+060.722.0597,Placa volar de radio distal,placa palmar|placa volar bloqueada|placa de radio distal,radio distal,placa,,sí,Titanio o acero 316L; recta u oblicua; con o sin bloqueo.
+060.898.3177,Tornillo cortical 2.0–3.5 para radio distal,tornillo de placa volar,radio distal,tornillo,,sí,Con o sin atornillamiento a la placa; no dice tipo de rosca.
+060.898.3185,"Tornillo totalmente roscado 2.0–3.5, radio",tornillo de placa volar de rosca completa,radio distal,tornillo,,sí,
+060.898.3193,"Tornillo parcialmente roscado 2.0–3.5, radio",tornillo de placa volar de rosca parcial,radio distal,tornillo,,sí,
+060.898.3219,Perno bloqueado 2.0–2.7 para radio distal,tornillo de bloqueo de placa volar|perno de radio,radio distal,tornillo,,sí,Con o sin microrrosca.
+060.722.0662,Placa bloqueada de fémur distal de titanio,placa lateral bloqueada de fémur distal|placa de mínima invasión de fémur,fémur distal,placa,,sí,"5–13 agujeros, izquierda o derecha."
+060.722.0670,Placa bloqueada de tibia proximal lateral,placa lateral bloqueada de tibia|placa de mínima invasión de tibia,tibia proximal,placa,,sí,"5–13 agujeros, izquierda o derecha."
+060.898.3227,Tornillo de bloqueo 5.0 autoperforante,tornillo bloqueado 5.0|tornillo de bloqueo de titanio,general,tornillo,bloqueo,sí,"Titanio, 18–85 mm; sistema de fémur distal y tibia proximal."
+060.898.3235,Tornillo de bloqueo periprotésico 5.0,tornillo bloqueado periprotésico,general,tornillo,,sí,"Titanio, 14 y 18 mm."
+060.898.3243,Tornillo de bloqueo 5.0 autorroscante,tornillo bloqueado 5.0|tornillo de bloqueo de titanio,general,tornillo,bloqueo,sí,"Titanio, 14–90 mm; sistema de fémur distal y tibia proximal."
+060.722.0514,Placa LCP dorsal de radio distal,placa dorsal bloqueada|placa de bajo contacto dorsal,radio distal,placa,,sí,"Renglón genérico, sin medidas ni unidad en el PDF."
+060.722.0522,"Placa LCP 2.4 dorsal en T, radio distal",placa dorsal en t 2.4,radio distal,placa,,sí,"Titanio puro; cuerpo de 3 o 4 agujeros, cabeza de 3."
+060.722.0530,"Placa LCP 2.4 dorsal recta, radio distal",placa dorsal recta 2.4,radio distal,placa,,sí,Titanio puro; 5 y 6 agujeros.
+060.722.0548,"Placa LCP 2.4 dorsal en L, radio distal",placa dorsal en l 2.4,radio distal,placa,,sí,Acodada a derecha o izquierda.
+060.722.0555,"Placa LCP 2.4 dorsal en L oblicua, radio",placa dorsal en l oblicua 2.4,radio distal,placa,,sí,"Oblicua, acodada a derecha o izquierda."
+060.722.0563,Placa LCP palmar de radio distal,placa palmar bloqueada|placa de bajo contacto palmar,radio distal,placa,,sí,"Renglón genérico, sin medidas ni unidad en el PDF."
+060.722.0571,"Placa LCP 2.4 extralarga, radio distal",placa larga de radio distal,radio distal,placa,,sí,"Cuerpo de 8 a 12 agujeros, cabeza de 3."
+060.722.0589,"Placa LCP 2.4 palmar, radio distal",placa palmar 2.4|placa volar 2.4,radio distal,placa,,sí,"Izquierda o derecha; cuerpo de 3 o 5, cabeza de 5."
+060.898.3128,Tornillo cortical 2.4 de cabeza en estrella,tornillo 2.4 de radio distal,radio distal,tornillo,,sí,"Titanio, autorroscante, 6–40 mm."
+060.898.3136,Tornillo cortical 2.7 de cabeza en estrella,tornillo 2.7 de radio distal,radio distal,tornillo,,sí,"Titanio, autorroscante, 6–30 mm."
+060.898.3144,Tornillo de bloqueo de radio distal,tornillo bloqueado de radio distal,radio distal,tornillo,,sí,"Renglón genérico, sin medidas ni unidad en el PDF."
+060.898.3151,"Tornillo de bloqueo 2.4, radio distal",tornillo bloqueado 2.4,radio distal,tornillo,,sí,"Titanio, autorroscante, 6–30 mm."
+060.898.3169,"Tornillo de bloqueo 2.7, radio distal",tornillo bloqueado 2.7,radio distal,tornillo,,sí,"Titanio, autorroscante, 6–30 mm."
+060.798.0026,Rondana de 13 mm para tornillo 6.5,arandela|rondana grande,general,otro,,sí,Metálica o no metálica.
+060.798.0208,Rondana de 7 mm para tornillo 4.0,arandela|rondana chica,general,otro,,sí,Metálica o no metálica.
+060.798.0042,"Rondana dentada para ligamento, tornillo 3.5",arandela dentada|rondana de reinserción,general,otro,,sí,"No metálica, 13.5 mm, orificio de 4 mm; tornillos 3.5 y 4.0."
+060.798.0067,"Rondana dentada para ligamento, tornillo 6.5",arandela dentada|rondana de reinserción,general,otro,,sí,"No metálica, 13.5 mm, orificio de 6 mm."
+060.730.0522,Sustituto óseo circular 10 mm × Ø30 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Curvo o circular.
+060.730.0530,Sustituto óseo circular 10 mm × Ø40 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Curvo o circular.
+060.730.0548,Sustituto óseo curvo 42 × 10 × 8 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,"Espesor × ancho × largo, como en el PDF."
+060.730.0431,Sustituto óseo en bloque 5 × 5 × 10 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0449,Sustituto óseo en bloque 10 × 10 × 20 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0456,Sustituto óseo en bloque 10 × 20 × 20 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0464,Sustituto óseo en bloque 10 × 20 × 30 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0472,Sustituto óseo en bloque 10 × 20 × 50 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0480,Sustituto óseo en bloque 30 × 8 × 8 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0498,Sustituto óseo en bloque 40 × 10 × 10 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,revisar,Mismas medidas que 060.730.0746 (10 × 10 × 40) en otro orden; confirmar si difiere la forma.
+060.730.0506,Sustituto óseo en bloque 50 × 15 × 6 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0514,Sustituto óseo en bloque 50 × 15 × 10 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0563,Sustituto óseo en gránulos 2.0 cm³,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco con 2.23 g.
+060.730.0571,Sustituto óseo en gránulos 5.0 cm³,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco con 5.41 g.
+060.730.0688,Sustituto óseo en gránulos 0.5 g,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco; gránulo a elección de la unidad.
+060.730.0696,Sustituto óseo en gránulos 1.0 g,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco; gránulo a elección de la unidad.
+060.730.0704,Sustituto óseo en gránulos 3.0 g,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco; gránulo a elección de la unidad.
+060.730.0712,Sustituto óseo en gránulos 5.0 g,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco; gránulo a elección de la unidad.
+060.730.0597,Sustituto óseo en jeringa 0.86 g,hidroxiapatita en jeringa|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Gránulo a elección de la unidad.
+060.730.0555,Sustituto óseo en gránulos 0.3 cm³,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco con 0.33 g.
+060.730.0720,Sustituto óseo en bloque 5 × 12 × 40 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0738,Sustituto óseo en bloque 10 × 10 × 10 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0746,Sustituto óseo en bloque 10 × 10 × 40 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,revisar,Mismas medidas que 060.730.0498 (40 × 10 × 10) en otro orden; confirmar si difiere la forma.
+060.730.0761,Sustituto óseo en bloque 12 × 25 × 25 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0779,Sustituto óseo en bloque 12 × 30 × 30 mm,hidroxiapatita|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Espesor × ancho × largo.
+060.730.0787,Sustituto óseo en gránulos 10 cm³,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco con 6.3 g.
+060.730.0795,Sustituto óseo en gránulos 15 cm³,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco con 9.5 g.
+060.730.0803,Sustituto óseo en gránulos 20 cm³,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco con 12.7 g.
+060.730.0811,Sustituto óseo en gránulos 30 cm³,hidroxiapatita en gránulos|fosfato tricálcico|injerto sintético,general,cemento o sustituto óseo,,sí,Frasco con 20.5 g.
+060.619.0015,Matriz ósea desmineralizada 10 ml,dbm|matriz ósea en pasta|injerto óseo desmineralizado,general,cemento o sustituto óseo,,sí,"Pasta, con o sin jeringa."
+060.619.0023,Matriz ósea desmineralizada 15 ml,dbm|matriz ósea en pasta|injerto óseo desmineralizado,general,cemento o sustituto óseo,,sí,"Pasta, con o sin jeringa."
+060.619.0031,Matriz ósea desmineralizada 25 ml,dbm|matriz ósea en pasta|injerto óseo desmineralizado,general,cemento o sustituto óseo,,sí,"Pasta, con o sin jeringa."
+060.898.0017,Tornillo canulado 3.5,canulado chico|tornillo canulado de 3.5,general,tornillo,canulados,sí,10–50 mm.
+060.898.0124,Tornillo canulado 4.5,canulado mediano|tornillo canulado de 4.5,general,tornillo,canulados,sí,20–73 mm.
+060.899.0446,"Tornillo canulado 7.0, rosca 16 mm",canulado grande|canulado de rosca corta|tornillo canulado de 7.0,general,tornillo,canulados,sí,"Para hueso esponjoso, 30–130 mm."
+060.899.0479,"Tornillo canulado 7.0, rosca 32 mm",canulado grande|canulado de rosca larga|tornillo canulado de 7.0,general,tornillo,canulados,sí,"Para hueso esponjoso, 45–130 mm."
+060.899.0495,Tornillo cortical 2.0,tornillo de minifragmentos|tornillo 2.0,general,tornillo,2.0,sí,"Entrada hexagonal, 6–38 mm."
+060.899.0321,Tornillo cortical 2.7,tornillo 2.7|tornillo de minifragmentos,general,tornillo,2.7,sí,6–40 mm.
+060.899.0305,Tornillo cortical 3.5,tornillo de fragmentos pequeños|tornillo 3.5,general,tornillo,3.5,sí,10–110 mm.
+060.899.1808,Tornillo cortical 4.5,tornillo de fragmentos grandes|tornillo 4.5,general,tornillo,4.5,sí,14–94 mm.
+060.899.3291,Tornillo de esponjosa 4.0 rosca completa,tornillo de esponjosa de 4.0|esponjosa chico,general,tornillo,3.5,sí,"Cabeza esferoidal, 10–60 mm."
+060.899.0370,Tornillo de esponjosa 4.0,tornillo de esponjosa de 4.0|esponjosa chico,general,tornillo,3.5,sí,"Cabeza esferoidal, 10–60 mm; no dice el largo de la rosca (frente a 060.899.3291, que es de rosca completa)."
+060.899.2673,Tornillo de esponjosa 6.5 rosca 16 mm,esponjosa de rosca corta|tornillo de 6.5,general,tornillo,4.5,sí,"Cabeza esferoidal, 30–110 mm."
+060.899.0982,Tornillo de esponjosa 6.5 rosca 32 mm,esponjosa de rosca larga|tornillo de 6.5,general,tornillo,4.5,sí,"Cabeza esferoidal, 45–110 mm."
+060.899.1030,Tornillo de esponjosa 6.5 rosca completa,esponjosa totalmente roscado|tornillo de 6.5,general,tornillo,4.5,sí,25–110 mm.
+060.912.0019,Tuerca para tornillo cortical 4.5,tuerca de 4.5,general,otro,,sí,"Diámetro externo 11 mm, hexágono 8 mm."
+060.067.0111,Anillo de refuerzo acetabular 44–52 mm,anillo de reforzamiento acetabular|anillo acetabular,cadera y fémur proximal,prótesis de cadera,,sí,Acero o titanio; orificios para tornillos de 6.0 y 6.5.
+060.898.2211,Tornillo para anillo acetabular 6.0–6.5,tornillo de anillo de refuerzo,cadera y fémur proximal,prótesis de cadera,,sí,"Acero o titanio, 20–40 mm."
+060.748.8624,Componente femoral unicompartimental,unicompartimental|prótesis unicondilar,rodilla,prótesis de rodilla,,sí,"Con postes de fijación, 40–60 mm; cementada."
+060.748.8749,Componente tibial unicompartimental 23 × 41,unicompartimental|charola tibial unicondilar,rodilla,prótesis de rodilla,,sí,"Medial o lateral, con postes."
+060.748.8756,Componente tibial unicompartimental 25 × 44,unicompartimental|charola tibial unicondilar,rodilla,prótesis de rodilla,,sí,"Medial o lateral, con postes."
+060.748.8764,Componente tibial unicompartimental 27 × 77,unicompartimental|charola tibial unicondilar,rodilla,prótesis de rodilla,,revisar,El PDF dice 27 × 77 mm; por la serie probablemente es 27 × 47 mm.
+060.748.8772,Componente tibial unicompartimental 29 × 50,unicompartimental|charola tibial unicondilar,rodilla,prótesis de rodilla,,sí,"Medial o lateral, con postes."
+060.748.8780,Componente tibial unicompartimental 31 × 53,unicompartimental|charola tibial unicondilar,rodilla,prótesis de rodilla,,sí,"Medial o lateral, con postes."
+060.748.8798,Componente tibial unicompartimental 33 × 56,unicompartimental|charola tibial unicondilar,rodilla,prótesis de rodilla,,sí,"Medial o lateral, con postes."
+060.748.8632,Inserto de polietileno unicompartimental,polietileno unicondilar|inserto unicompartimental,rodilla,prótesis de rodilla,,sí,8–14 mm.
+060.182.0087,Cemento óseo 40 g,cemento|pmma|metilmetacrilato|cemento para hueso,general,cemento o sustituto óseo,,sí,Viscosidad normal o doble.
+060.182.0095,Cemento óseo 20 g,cemento|pmma|metilmetacrilato|cemento para hueso,general,cemento o sustituto óseo,,sí,Viscosidad normal o doble.
+060.182.1432,Cemento óseo con antibiótico 40 g,cemento con antibiótico|pmma con antibiótico,general,cemento o sustituto óseo,,sí,No dice qué antibiótico.
+060.338.0015,Equipo de cementación al vacío con cemento,cementación al vacío|cemento de baja viscosidad,cadera y fémur proximal,cemento o sustituto óseo,,sí,"Cemento de baja viscosidad 60–80 g, mezclador y aplicador retrógrado; para vástago femoral."
+060.338.0023,Equipo de mezclado al vacío para cemento,mezclador al vacío|pistola de cemento,cadera y fémur proximal,cemento o sustituto óseo,,sí,Aplicación retrógrada para vástagos femorales; sin cemento.
+060.338.0031,Equipo de preparación medular para cementar,tapón femoral|restrictor de cemento|escobillón,cadera y fémur proximal,cemento o sustituto óseo,,sí,"Tapones femorales, escobilla y secadores."
+060.353.0015,Espaciador de cadera de cemento 46–61 mm,espaciador de cemento|espaciador articulado de cadera,cadera y fémur proximal,cemento o sustituto óseo,,sí,Prefabricado de metilmetacrilato.
+060.748.4706,Anillo acetabular de reconstrucción,anillo antiprotrusión|caja de reconstrucción acetabular,cadera y fémur proximal,prótesis de cadera,,sí,"Atornillado, con gancho distal y aleta ilíaca, 46–65 mm."
+060.748.8574,"Cabeza de cerámica 22 mm, cono 12/14",cabeza de cerámica|cabeza modular,cadera y fémur proximal,prótesis de cadera,,sí,"Cerámica o zirconia; cuello corto, estándar o largo."
+060.747.7064,"Cabeza de cerámica 28 mm, cono 12/14",cabeza de cerámica|cabeza modular,cadera y fémur proximal,prótesis de cadera,,sí,"Cerámica o zirconia; cuello corto, estándar o largo."
+060.747.7098,"Cabeza de cerámica 32 mm, cono 12/14",cabeza de cerámica|cabeza modular,cadera y fémur proximal,prótesis de cadera,,sí,"Cerámica o zirconia; cuello corto, estándar o largo."
+060.748.8582,"Cabeza de cromo-cobalto 22 mm, cono 12/14",cabeza metálica|cabeza modular,cadera y fémur proximal,prótesis de cadera,,sí,"Cuello corto, estándar o largo."
+060.747.7007,"Cabeza de cromo-cobalto 28 mm, cono 12/14",cabeza metálica|cabeza modular,cadera y fémur proximal,prótesis de cadera,,sí,"Cuello corto, estándar o largo."
+060.747.7031,"Cabeza de cromo-cobalto 32 mm, cono 12/14",cabeza metálica|cabeza modular,cadera y fémur proximal,prótesis de cadera,,sí,"Cuello corto, estándar o largo."
+060.748.4268,"Copa cementada de polietileno, interno 32 mm",acetábulo cementado|copa de polietileno|cotilo cementado,cadera y fémur proximal,prótesis de cadera,,sí,"Polietileno entrecruzado, con o sin ceja; externo 44–60 mm."
+060.748.4169,"Copa cementada de polietileno, interno 22/28",acetábulo cementado|copa de polietileno|cotilo cementado,cadera y fémur proximal,prótesis de cadera,,sí,"Polietileno entrecruzado, con o sin ceja; externo 36–60 mm."
+060.748.3476,Centralizador distal de 10–17.5 mm,centralizador|centrador distal,cadera y fémur proximal,prótesis de cadera,,sí,Para componentes femorales cementados.
+060.748.3427,Vástago femoral cementado recto 125–135°,vástago cementado|vástago recto cementado,cadera y fémur proximal,prótesis de cadera,,sí,"Con ranuras para centralizador, cono 12/14, ancho 8.5–14.5 mm."
+060.748.0597,Vástago para luxación congénita de cadera,vástago displásico|vástago para displasia,cadera y fémur proximal,prótesis de cadera,,sí,"Recto, cabeza de 22 mm, ancho 5–16 mm."
+060.746.7099,"Vástago cementado recto, perfil normal",vástago cementado|vástago estándar,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, ancho 7–18 mm."
+060.748.0548,"Vástago cementado recto, perfil lateralizado",vástago lateralizado|vástago de offset alto,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, ancho 7–18 mm."
+060.748.2676,Componente femoral con cabeza de 38–53 mm,hemiartroplastia|prótesis parcial de cadera,cadera y fémur proximal,prótesis de cadera,,revisar,"Cuello y vástago de longitud variable con cabeza; podría ser tipo Thompson, la descripción no lo dice."
+060.748.8715,"Vástago cementado con collar, modular",vástago con collar,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, medidas 1 a 5, con centralizador."
+060.748.8566,Cabeza modular Cr-Co-Mo 22 o 28 mm,cabeza modular|cabeza metálica,cadera y fémur proximal,prótesis de cadera,,sí,Cono 12/14; cuello −5 a 15.5.
+060.748.8590,Centralizador para vástago cementado 1 a 5,centralizador|centrador,cadera y fémur proximal,prótesis de cadera,,sí,
+060.748.4961,Copa no cementada con superficie cerámica,copa de titanio con inserto cerámico|copa porosa,cadera y fémur proximal,prótesis de cadera,,sí,Interno 22 o 28 mm; externo 40–71 mm.
+060.748.1082,"Copa no cementada con malla, interno 28 mm",copa press-fit|copa de polietileno con malla,cadera y fémur proximal,prótesis de cadera,,sí,Polietileno entrecruzado con malla y orificios; externo 52–58 mm.
+060.748.1090,"Copa no cementada con malla, interno 32 mm",copa press-fit|copa de polietileno con malla,cadera y fémur proximal,prótesis de cadera,,sí,Polietileno entrecruzado con malla o microestructura; externo 52–58 mm.
+060.748.1132,Copa metálica no cementada 44–64 mm,concha acetabular|copa press-fit|copa porosa,cadera y fémur proximal,prótesis de cadera,,sí,"Con orificios, con o sin anillos ecuatoriales."
+060.747.2271,"Copa no cementada con inserto, interno 22 mm",copa de titanio con polietileno,cadera y fémur proximal,prótesis de cadera,,sí,Externo 52–58 mm.
+060.748.4805,Copa no cementada con superficie metálica,copa metal-metal|copa de titanio,cadera y fémur proximal,prótesis de cadera,,sí,Interno 22 o 28 mm; externo 40–71 mm.
+060.748.5141,Copa no cementada con tetones o tornillos,copa press-fit con tornillos|concha acetabular,cadera y fémur proximal,prótesis de cadera,,sí,"Incluye tornillos, accesorio e insertos; interno 22 o 28 mm."
+060.746.9715,Vástago no cementado antirrotacional,vástago no cementado,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, ancho 5–20 mm. Sin unidad en el PDF."
+060.748.3351,Vástago recto no cementado de titanio forjado,vástago no cementado recto|vástago de recubrimiento proximal,cadera y fémur proximal,prótesis de cadera,,sí,"130–135°, recubrimiento microporoso proximal."
+060.748.1249,Vástago cónico no cementado primario,vástago cónico,cadera y fémur proximal,prótesis de cadera,,sí,"Antirrotacional, cono 12/14, 13–24 mm."
+060.746.9947,"Inserto de polietileno 28 mm, copa metálica",inserto acetabular|polietileno acetabular|liner,cadera y fémur proximal,prótesis de cadera,,sí,Externo 46–62 mm.
+060.746.9962,"Inserto de polietileno 32 mm, copa metálica",inserto acetabular|polietileno acetabular|liner,cadera y fémur proximal,prótesis de cadera,,sí,Externo 50–62 mm.
+060.747.5985,Tornillo para copa acetabular no cementada,tornillo de concha|tornillo acetabular,cadera y fémur proximal,prótesis de cadera,,sí,"Titanio, 15–55 mm."
+060.746.7131,Vástago de hemiartroplastia 105–120 mm,hemiartroplastia|prótesis parcial de cadera,cadera y fémur proximal,prótesis de cadera,,sí,Curvo o recto; cabeza 38–54 mm.
+060.746.0243,Prótesis bipolar,bicéntrica|cabeza bipolar|copa bipolar,cadera y fémur proximal,prótesis de cadera,,sí,"Interno 22–32 mm, externo 40–58 mm."
+060.748.5414,Vástago fenestrado (Austin Moore),austin moore|prótesis de moore|hemiartroplastia,cadera y fémur proximal,prótesis de cadera,,sí,105–230 mm; cabeza 38–55 mm.
+060.748.5612,Vástago de revisión 180–260 mm,vástago largo de revisión,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, 7–20 mm."
+060.748.5752,"Vástago de revisión modular, fijación distal",vástago modular de revisión,cadera y fémur proximal,prótesis de cadera,,sí,"Semicónico, antirrotacional, módulo metafisario."
+060.748.5687,Vástago de revisión semicónico 190–305 mm,vástago de revisión cónico,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, 14–25 mm."
+060.747.2115,Cabeza de revisión cromo-cobalto 28 mm,cabeza larga|cabeza extralarga,cadera y fémur proximal,prótesis de cadera,,sí,Corta a ultralarga.
+060.747.2149,Cabeza de revisión cromo-cobalto 32 mm,cabeza larga|cabeza extralarga,cadera y fémur proximal,prótesis de cadera,,sí,Corta a ultralarga.
+060.746.9848,Cabeza de revisión cerámica 32 mm,cabeza de cerámica,cadera y fémur proximal,prótesis de cadera,,sí,"Corta, mediana o larga."
+060.747.5712,Cabeza de revisión cerámica 28 mm,cabeza de cerámica,cadera y fémur proximal,prótesis de cadera,,sí,"Corta, mediana o larga."
+060.747.0192,Vástago de revisión 305 mm,vástago largo de revisión,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, 14–25 mm."
+060.747.6991,Vástago de revisión con o sin calcar 225–250,vástago de sustitución de calcar,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, 13–22 mm."
+060.747.0101,Vástago de revisión 251–270 mm,vástago largo de revisión,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, 14–25 mm."
+060.747.1893,Vástago de revisión 190–205 mm,vástago de revisión,cadera y fémur proximal,prótesis de cadera,,sí,"Cono 12/14, 12–20 mm."
+060.747.0952,Componente femoral secundario de revisión,femoral de revisión|femoral con cajón,rodilla,prótesis de rodilla,,sí,Con o sin vástago central; borde interno 60–75 mm.
+060.747.1174,Cuña tibial de revisión,aumento tibial|cuña medial|cuña lateral,rodilla,prótesis de rodilla,,sí,Reversible.
+060.748.0936,Extensión tibial de revisión y rescate,vástago tibial medial-lateral,rodilla,prótesis de rodilla,,revisar,«Vástago medial lateral»: no queda claro el diseño.
+060.748.0852,Componente femoral anatómico de revisión,femoral de revisión con cajón,rodilla,prótesis de rodilla,,sí,Derecho o izquierdo; vástago 80–160 mm.
+060.748.0951,"Extensión de base tibial, vástago 80–160 mm",vástago tibial de revisión,rodilla,prótesis de rodilla,,sí,Cromo-cobalto o titanio; con o sin cemento.
+060.747.6884,Inserto de revisión de rodilla,polietileno de revisión,rodilla,prótesis de rodilla,,sí,Extrapequeño a grande; 8–25 mm.
+060.508.0852,Inserto de revisión de rodilla extragrande,polietileno de revisión,rodilla,prótesis de rodilla,,sí,8–25 mm.
+060.748.8640,Componente femoral modular de revisión,femoral modular,rodilla,prótesis de rodilla,,sí,"Cobalto-cromo, derecho o izquierdo."
+060.748.8657,Aumentos femorales distales y posteriores,bloque de aumento femoral|cuña femoral,rodilla,prótesis de rodilla,,sí,"Distales 5, 10 y 15 mm; posteriores 5 y 10 mm."
+060.748.8665,Platillo tibial modular de revisión,base tibial modular|charola tibial,rodilla,prótesis de rodilla,,revisar,«Con anillo. Con normalizaciones.»: descripción poco clara.
+060.748.8673,Medio bloque de aumento tibial,aumento tibial|cuña tibial,rodilla,prótesis de rodilla,,sí,5 y 10 mm.
+060.748.8681,Inserto constreñido con poste metálico,inserto de alta constricción|inserto varo-valgo,rodilla,prótesis de rodilla,,sí,"Estabilización posterior, varo-valgo y rotatoria; 10–24 mm."
+060.748.8699,Adaptador de offset para vástago tibial,offset|compensador de vástago,rodilla,prótesis de rodilla,,sí,"4, 6 y 8 mm."
+060.748.8707,Vástago de extensión de rodilla 10–23 mm,vástago press-fit|extensión de vástago,rodilla,prótesis de rodilla,,sí,Titanio press-fit o cromo-cobalto cementado; 80 y 155 mm.
+060.747.0796,Charola tibial con vástago intercambiable,base tibial|bandeja tibial,rodilla,prótesis de rodilla,,sí,Cromo-cobalto o titanio.
+060.747.1356,Camisa tibial de polietileno 8–21 mm,inserto tibial|polietileno tibial,rodilla,prótesis de rodilla,,sí,
+060.747.1158,Componente rotuliano de polietileno,botón patelar|rótula protésica,rodilla,prótesis de rodilla,,sí,"Anatómico, en domo o circular."
+060.747.0754,Componente femoral primario de cromo-cobalto,femoral de rodilla,rodilla,prótesis de rodilla,,sí,Con o sin vástago central.
+060.747.0838,Inserto primario con retención de LCP,inserto que preserva cruzado|inserto cr,rodilla,prótesis de rodilla,,sí,8–17.5 mm.
+060.508.0795,Inserto primario sustituto de LCP extragrande,inserto ps extragrande|inserto estabilizado,rodilla,prótesis de rodilla,,sí,8–22.5 mm.
+060.747.1331,Prótesis de rodilla en bisagra rotatoria,bisagra|prótesis de rescate|bisagra rotatoria,rodilla,prótesis de rodilla,,sí,Modular; izquierda o derecha.
+060.746.1712,Prótesis total de codo biaxial,prótesis de codo,húmero distal,prótesis de hombro o codo,,sí,Con o sin aleta humeral.
+060.703.1937,Componente glenoideo de polietileno,glena|glenoide|componente glenoideo,húmero proximal,prótesis de hombro o codo,,sí,Con tetones o quilla; región: hombro.
+060.748.4086,Cabeza humeral de cromo-cobalto 40–56 mm,cabeza humeral|hemiartroplastia de hombro,húmero proximal,prótesis de hombro o codo,,sí,Altura 12–21 mm.
+060.748.4128,Vástago humeral cementado o no cementado,vástago de hombro|componente humeral,húmero proximal,prótesis de hombro o codo,,sí,"6–14 mm, 110–220 mm."
+060.746.3510,Prótesis metacarpofalángica,prótesis de mcf|prótesis de dedo,mano,otro,,sí,Tamaños 00 a 8.
+060.746.3517,Glenosfera de prótesis reversa 33–42 mm,esfera glenoidea|glenosfera,húmero proximal,prótesis de hombro o codo,,sí,Cromo-cobalto.
+060.746.3524,Placa base glenoidea de prótesis reversa,metaglena|base glenoidea,húmero proximal,prótesis de hombro o codo,,sí,"25–29 mm, con poste o tornillo central."
+060.746.3531,Tornillo glenoideo de prótesis reversa,tornillo de metaglena,húmero proximal,prótesis de hombro o codo,,sí,"Cortical o esponjosa, 4.5–6.0 mm."
+060.746.3538,Vástago humeral de prótesis reversa,vástago reverso,húmero proximal,prótesis de hombro o codo,,sí,"6–16 mm, 110–150 mm."
+060.746.3545,"Inserto humeral de polietileno, reversa",inserto de lateralización,húmero proximal,prótesis de hombro o codo,,sí,"33–42 mm, 0–15 mm de altura."
+060.746.3552,Cabeza radial protésica 18–28 mm,prótesis de cabeza radial,antebrazo,prótesis de hombro o codo,,sí,Cromo-cobalto.
+060.746.3559,Vástago de prótesis de cabeza radial,vástago radial,antebrazo,prótesis de hombro o codo,,sí,5–12 mm.
+060.748.2890,Componente femoral con cajón estabilizador,femoral ps|femoral estabilizado posterior,rodilla,prótesis de rodilla,,sí,"Monobloque, sin vástago central."
+060.748.2924,"Base tibial modular, prótesis estabilizada",charola tibial ps|bandeja tibial,rodilla,prótesis de rodilla,,sí,"Vástago central en cruz, delta o H; sin tornillos."
+060.508.0563,Inserto con estabilizador posterior,inserto ps|polietileno estabilizado,rodilla,prótesis de rodilla,,sí,8–17.5 mm.
+060.748.2833,"Componente femoral sin cajón, primaria",femoral de rodilla primaria|femoral cr,rodilla,prótesis de rodilla,,sí,"Monobloque, sin vástago central."
+060.748.2866,Base tibial de prótesis primaria,charola tibial|bandeja tibial,rodilla,prótesis de rodilla,,sí,"Vástago central en cruz, delta o H; sin tornillos."
+060.508.0746,"Inserto sin estabilizador, primaria",inserto cr|polietileno tibial,rodilla,prótesis de rodilla,,sí,8–17.5 mm.
+060.508.0530,Botón rotuliano en domo,patela protésica|botón patelar,rodilla,prótesis de rodilla,,sí,Espesor mínimo 7.8 mm; de inclusión o con pivotes.
+060.748.5851,"Cuerpo femoral proximal, tumoral",prótesis tumoral de cadera|reemplazo femoral proximal,cadera y fémur proximal,prótesis tumoral,,sí,"Cromo-cobalto, orificios para reinserción."
+060.137.0216,"Cabeza femoral 28 o 32 mm, tumoral",cabeza de prótesis tumoral,cadera y fémur proximal,prótesis tumoral,,sí,"Cuello estándar, largo o extralargo."
+060.748.5869,"Vástago femoral cementado 11–16 mm, tumoral",vástago tumoral,cadera y fémur proximal,prótesis tumoral,,sí,
+060.748.5893,"Prótesis femoral modular, tumoral",prótesis tumoral de cadera,cadera y fémur proximal,prótesis tumoral,,sí,Pequeña a extra extragrande.
+060.748.0018,"Vástago femoral cementado 11–17 mm, tumoral",vástago tumoral,cadera y fémur proximal,prótesis tumoral,,sí,
+060.216.0061,"Cojinetes, tumoral de rodilla",cojinete,rodilla,prótesis tumoral,,revisar,Descripción de una sola palabra.
+060.230.0147,"Componente de unión femorotibial, tumoral",unión femorotibial,rodilla,prótesis tumoral,,sí,
+060.230.0154,"Componente de unión, tumoral de rodilla",unión,rodilla,prótesis tumoral,,revisar,Descripción mínima; no se sabe qué une.
+060.230.0196,"Componente tibial proximal, tumoral",reemplazo tibial proximal,rodilla,prótesis tumoral,,sí,
+060.230.0204,"Componentes tope, tumoral de rodilla",tope,rodilla,prótesis tumoral,,revisar,Descripción mínima.
+060.329.0016,"Eje, tumoral de rodilla",eje de bisagra,rodilla,prótesis tumoral,,sí,
+060.230.0121,"Componente condíleo, tumoral de rodilla",reemplazo femoral distal,rodilla,prótesis tumoral,,sí,Derecho o izquierdo.
+060.230.0162,"Componente patelar, tumoral de rodilla",rótula tumoral,rodilla,prótesis tumoral,,sí,"Pequeño, estándar o grande."
+060.409.0100,"Extensión tibial, tumoral de rodilla",extensión tibial,rodilla,prótesis tumoral,,sí,Grande-extragrande o pequeña-estándar.
+060.508.1132,"Inserto tibial estándar, tumoral de rodilla",polietileno tumoral,rodilla,prótesis tumoral,,sí,8–21 mm.
+060.508.1207,"Inserto tibial extragrande, tumoral",polietileno tumoral,rodilla,prótesis tumoral,,sí,8–21 mm.
+060.508.1041,"Inserto tibial extrapequeño, tumoral",polietileno tumoral,rodilla,prótesis tumoral,,sí,8–21 mm.
+060.508.1165,"Inserto tibial grande, tumoral de rodilla",polietileno tumoral,rodilla,prótesis tumoral,,sí,8–21 mm.
+060.508.1074,"Inserto tibial pequeño, tumoral de rodilla",polietileno tumoral,rodilla,prótesis tumoral,,sí,8–21 mm.
+060.731.0018,"Platillo tibial, tumoral de rodilla",charola tibial tumoral,rodilla,prótesis tumoral,,sí,
+060.779.0011,"Recubrimiento femoral distal, tumoral",cubierta femoral distal,rodilla,prótesis tumoral,,sí,Izquierdo o derecho.
+060.947.0059,"Vástago tibial con cuerpo, tumoral",vástago tibial tumoral,rodilla,prótesis tumoral,,sí,
+060.947.0075,"Vástago tibial, tumoral de rodilla",vástago tibial tumoral,rodilla,prótesis tumoral,,sí,
+060.748.1652,"Dispositivo para pie plano, pequeño 9–10 mm",implante de pie plano|endortesis subtalar,pie,otro,,sí,"Titanio, con o sin inserto."
+060.748.1660,"Dispositivo para pie plano, mediano 11 mm",implante de pie plano|endortesis subtalar,pie,otro,,sí,"Titanio, con o sin inserto."
+060.748.1678,"Dispositivo para pie plano, grande 12–14 mm",implante de pie plano|endortesis subtalar,pie,otro,,sí,"Titanio, con o sin inserto."
+060.230.0212,Componente femoral patelofemoral pequeño,prótesis patelofemoral,rodilla,prótesis de rodilla,,sí,"Cromo-cobalto, 3 o 4 postes."
+060.230.0220,Componente femoral patelofemoral mediano,prótesis patelofemoral,rodilla,prótesis de rodilla,,sí,"Cromo-cobalto, 3 o 4 postes."
+060.230.0238,Componente femoral patelofemoral grande,prótesis patelofemoral,rodilla,prótesis de rodilla,,sí,"Cromo-cobalto, 3 o 4 postes."
+060.230.0246,Componente patelar patelofemoral mediano,botón patelar patelofemoral,rodilla,prótesis de rodilla,,sí,"Domo o circular, polietileno."
+060.230.0253,Componente patelar patelofemoral pequeño,botón patelar patelofemoral,rodilla,prótesis de rodilla,,sí,"Domo o circular, polietileno."
+060.230.0261,Componente patelar patelofemoral grande,botón patelar patelofemoral,rodilla,prótesis de rodilla,,sí,"Domo o circular, polietileno."
