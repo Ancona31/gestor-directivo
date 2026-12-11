@@ -13,16 +13,15 @@
  */
 
 import { diasEntre, sumarDias } from "./dia";
+import { ETIQUETA_TURNO, TURNOS_QUIRURGICOS, type TurnoQuirurgico } from "./tipos";
 
-export type TurnoQuirurgico = "matutino" | "vespertino" | "nocturno";
+// El turno, su orden y su rótulo son del contrato (Q0, `./tipos.ts`, atado al enum de la base);
+// aquí solo se re-exportan con los nombres que ya usan el tablero y el hospital.
+export type { TurnoQuirurgico };
 
-export const ORDEN_TURNOS: readonly TurnoQuirurgico[] = ["matutino", "vespertino", "nocturno"];
+export const ORDEN_TURNOS: readonly TurnoQuirurgico[] = TURNOS_QUIRURGICOS;
 
-export const NOMBRE_TURNO: Record<TurnoQuirurgico, string> = {
-  matutino: "Matutino",
-  vespertino: "Vespertino",
-  nocturno: "Nocturno",
-};
+export const NOMBRE_TURNO: Readonly<Record<TurnoQuirurgico, string>> = ETIQUETA_TURNO;
 
 /** Horario de un turno: «HH:MM». Si `fin` ≤ `inicio`, termina al día siguiente (el nocturno). */
 export interface HorarioTurno {

@@ -15,6 +15,10 @@ import {
   TIPOS_HERIDA,
   TURNOS_QUIRURGICOS,
 } from "./tipos";
+import { NOMBRE_TURNO, ORDEN_TURNOS } from "./tiempo";
+import type { EstadoMaterial as EstadoMaterialTablero } from "./tablero/tipos";
+import type { EstadoMaterial, TurnoQuirurgico } from "./tipos";
+import type { TurnoQuirurgico as TurnoTiempo } from "./tiempo";
 
 describe("contrato de Quirófano", () => {
   it("los enums repiten los de la base, en su orden", () => {
@@ -43,5 +47,15 @@ describe("contrato de Quirófano", () => {
       expect(PATRON_CIE9.test(c)).toBe(true);
     for (const c of ["7935", "79.", "7.35", "79.355", "79.a1", ""])
       expect(PATRON_CIE9.test(c)).toBe(false);
+  });
+
+  it("el tablero y el hospital usan los mismos turnos y estados del contrato (un solo origen)", () => {
+    // Integración de la segunda tanda: `tiempo.ts` (Q2T) y `tablero/tipos.ts` repetían el turno, su
+    // orden, su rótulo y el estado del material; ahora los toman de aquí.
+    expect(ORDEN_TURNOS).toBe(TURNOS_QUIRURGICOS);
+    expect(NOMBRE_TURNO).toBe(ETIQUETA_TURNO);
+    const turno: TurnoTiempo = "nocturno" satisfies TurnoQuirurgico;
+    const material: EstadoMaterialTablero = "sin_existencia" satisfies EstadoMaterial;
+    expect([turno, material]).toEqual(["nocturno", "sin_existencia"]);
   });
 });

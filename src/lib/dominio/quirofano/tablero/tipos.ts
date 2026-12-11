@@ -10,10 +10,11 @@
 import type { Incapacidad } from "../incapacidad";
 import type { Sangre } from "../sangre";
 import type { HorarioTurno, TurnoQuirurgico } from "../tiempo";
+import type { EstadoMaterial } from "../tipos";
 import type { ProtocoloExterna, VigenciasMeses } from "../vigencias";
 
-/** `estado_material` del plan (§1.1). «Sin pedir» no existe en la programación. */
-export type EstadoMaterial = "solicitado" | "confirmado" | "sin_existencia";
+/** `estado_material` del contrato (Q0, `../tipos.ts`). «Sin pedir» no existe en la programación. */
+export type { EstadoMaterial } from "../tipos";
 
 export interface MaterialVista {
   /** Nombre de la plantilla («DHS», «Prótesis total de rodilla») o «Material a medida». */
