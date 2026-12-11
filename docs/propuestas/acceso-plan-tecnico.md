@@ -596,3 +596,25 @@ anulado»; las iniciales no quitaban «Lic.», «Ing.», «Enf.». Diferencias q
 con contraseña de jefe, suplente y moderador; foto (residentes sí, colegiada y proveedores no); PIN
 anterior de 4 de la transición. Sin cambiar (no es entrada de esos grupos, se reporta): el PIN de 4 de
 la cuenta del jefe (0597).
+
+## 10. Auditoría de arranque (10–11 dic 2026; 0822–0826)
+
+Origen: `docs/especificacion/origen/acceso.md`, «Arranque y auditoría externa». Regla: nada del acceso
+depende de un paso manual; lo que vive fuera se comprueba al desplegar.
+
+- **0822** · `privado.codigos_hospital` se llena solo: disparador en `public.unidades` (misma
+  transacción), código al azar de 12 símbolos sin ambiguos (`app.codigo_hospital_al_azar`), guarda
+  diferida «nunca sin dirección», siembra para las unidades existentes y
+  `app.fn_cambiar_direccion_hospital()` (jefe titular).
+- **0823** · `privado.transicion_acceso.enlaces_hasta` nulo hasta el primer canje de un boleto con
+  código o PIN del servicio (disparador en `privado.boletos_acceso`); `transicion_vigente` es cierto sin
+  plazo. El resumen de la jefatura trae `hoy`, `plazo_iniciado` y `con_enlace`.
+- **0824** · `comprobar_pin` y `comprobar_codigo` responden `configuracion` cuando la versión de
+  pimienta guardada no viene en la petición (sin contar nada). Las huellas de código llevan 2 bytes de
+  versión (34/68). `privado.codigos_acceso.fallos` por código, sin reinicio; `codigo_persona:` dura 8
+  días; tope diario de 30 por unidad que avisa. `privado.codigo_fallos` deja de usarse.
+- **0825** · `buscar_personas` sin grado ni guardia; frenos por origen en `entrar_con_pin` (4 por
+  persona, 30 por hora, 100 por día); la tarea diaria limpia lo caducado.
+- **0826** · `app.salud_acceso()` (service_role, agregado) y `app.salud_acceso_del_servicio()`
+  (jefatura). En la app: `privilegiado/salud-acceso.ts`, `/api/salud`, `scripts/humo.mjs` y el aviso rojo
+  de Jefatura › Accesos.

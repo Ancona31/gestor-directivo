@@ -4,7 +4,7 @@ Fuente: `docs/especificacion/origen/acceso.md` (palabras y decisiones de Ángel)
 aprobadas `docs/especificacion/origen/maquetas/acceso.html` y `acceso-telegram.html` (esta manda en
 códigos, teléfono, envío y proveedores), que mandan en textos y pantallas. Sustituye lo del 30-nov en
 lo que choque (`docs/decisiones/2026-11-30-acceso.md`). Rama `acceso`; migraciones 0800–0849 (hoy
-hasta 0820). Detalle técnico: `docs/propuestas/acceso-plan-tecnico.md` §9.
+hasta 0826). Detalle técnico: `docs/propuestas/acceso-plan-tecnico.md` §9.
 
 ## 1. Quién entra y cómo
 
@@ -112,12 +112,19 @@ piso» (bienvenida y Mi acceso).
 ## 5. Seguridad
 
 1. **Intentos:** 5 fallos pausan ese nombre 10 min; cada tanda siguiente espera más (hasta 1 h). A
-   los 10 fallos el PIN se apaga y el dueño crea otro (§4.4 o §4.5). Al quinto código fallido, sus
-   códigos vigentes se anulan (aviso a la jefatura y, si tiene un equipo abierto, a la persona).
+   los 10 fallos el PIN se apaga y el dueño crea otro (§4.4 o §4.5). Los fallos de un código se cuentan
+   **durante toda su vida** (sin reinicio diario, 0824): al quinto, ese código se anula (aviso a la
+   jefatura y, si tiene un equipo abierto, a la persona). Tope diario por hospital: al llegar a 30
+   códigos equivocados en el día, aviso urgente a la jefatura (solo avisa).
 2. El conteo es por persona y separado para equipos desconocidos: **los fallos de un extraño no
    bloquean el teléfono recordado del dueño** ni su huella.
 3. **Tope por hospital** de intentos fallidos desde equipos desconocidos, y límite a las búsquedas
-   de nombres y por IP.
+   de nombres y por IP (120 cada 10 min y 600 al día por IP; la búsqueda solo da nombre, grupo y
+   servicio o empresa). **Primero se frena al origen** (0825): 4 PIN equivocados desde una IP (IPv6:
+   su /64) contra una persona frenan esa IP para esa persona hasta que ella entre bien o cree otro
+   PIN; 30 equivocados de una IP en una hora o 100 en un día la detienen hasta la hora o el día
+   siguiente. Pausar a alguien exige dos orígenes, apagarle el PIN tres, y el tope del hospital siete.
+   La dirección del hospital es al azar (12 símbolos, ~59 bits; 0822).
 4. **Misma respuesta** y mismo tiempo si el nombre no existe, no tiene PIN o el PIN está mal.
 5. **Guardado:** el PIN y los códigos pasan por una clave secreta del servidor (pimienta) antes del
    hash; una copia de la base no basta para sacarlos. La clave vive solo en el servidor.
@@ -194,12 +201,28 @@ ficticios en pruebas y maquetas.
 
 ## 11. Para ponerlo en producción
 
+Regla del jefe (10 dic, noche): nada del acceso depende de un paso que alguien pueda olvidar. Lo que
+vive en la base se hace solo; lo que por seguridad vive fuera se **comprueba al desplegar**
+(`/api/salud` responde 503 y `npm run humo` falla diciendo qué falta) y **Jefatura › Accesos lo dice en
+rojo**. Lista completa y en orden: `docs/operacion/primer-arranque.md`.
+
 1. **`ACCESO_PIMIENTA`** en el servidor (Vercel), larga y aleatoria; nunca en el repo ni en la base.
-   Rotarla: ver `.env.example`.
-2. **`TELEGRAM_GATEWAY_TOKEN`**: cuenta en Telegram Gateway a nombre del servicio, con saldo (0.01 USD
-   por código entregado); cada persona debe haber dado su número sabiendo que es para su acceso. Sin
-   él, todo funciona con «Compartir» y la hoja.
-3. **Códigos de hospital** en `privado.codigos_hospital` (uno por unidad): de ellos sale la dirección
-   fija `/h/<código>` y su QR.
-4. **Fecha real de fin de los enlaces** de cada servicio en `privado.transicion_acceso.enlaces_hasta`
-   (0808 la siembra a 30 días del estreno; hay que fijar la del día real en que cada servicio empiece).
+   Rotarla: ver `.env.example`. Se comprueba (falta o mal escrita). Si la que está no es con la que se
+   guardaron los PIN o los códigos, **no es un intento fallido**: la base responde «configuracion», no
+   cuenta, no pausa ni apaga, avisa a la jefatura y la persona ve «La entrada con PIN no está disponible
+   por un problema del servidor. Avisa a tu jefatura.» (0824).
+2. **Inicios anónimos encendidos** en Supabase Auth (cada entrada abre una sesión anónima). Se
+   comprueba con `/auth/v1/settings`, sin crear usuarios.
+3. **Límite de inicios anónimos por hora** (Supabase › Authentication › Rate Limits): la app los abre
+   desde el servidor, así que Supabase los cuenta contra la IP de Vercel, como un tope de todo el
+   hospital. Recomendado 1000 por hora (local: 300 en `supabase/config.toml`). **No se puede comprobar
+   desde la app** (riesgo abierto, documentado).
+4. **`pg_cron` con `app.mantener_accesos()` programada** (0083). Se comprueba (`app.salud_acceso()`,
+   0826).
+5. **`TELEGRAM_GATEWAY_TOKEN`** (opcional): cuenta en Telegram Gateway a nombre del servicio, con saldo
+   (0.01 USD por código entregado); cada persona debe haber dado su número sabiendo que es para su
+   acceso. Sin él, todo funciona con «Compartir» y la hoja.
+6. **Dirección del hospital:** ya no se pone a mano. Cada unidad nace con la suya, al azar, en la misma
+   transacción (0822); el jefe titular la cambia en Jefatura › Accesos si se filtra.
+7. **Plazo de los enlaces anteriores:** ya no se fija a mano. Empieza solo (30 días) cuando la primera
+   persona del servicio entra con su código o su PIN (0823); mientras no, los enlaces siguen sirviendo.

@@ -19,7 +19,8 @@ Si falta cualquiera, `/instalar` responde **404**. En cuanto se crea la primera 
 
 - el hospital, con zona `America/Merida`;
 - el servicio, con los parámetros de fábrica;
-- tú como jefe titular, con segundo factor obligatorio.
+- tú como jefe titular, con segundo factor obligatorio;
+- **la dirección del hospital** (`/h/<código>`), en la misma transacción: el código se crea solo y al azar (12 símbolos, `k7mq-3xht-9cwa`; migración 0822). No sale del nombre del hospital y nadie lo tiene que poner a mano.
 
 Todo queda en la bitácora (`auditoria.cambios`) y en `eventos_acceso` como `primer_arranque`.
 
@@ -56,27 +57,65 @@ WEBAUTHN_RP_ID=<dominio>
 WEBAUTHN_ORIGENES=https://<dominio>
 ```
 
-## Pasos para el dueño
+## Lista de arranque (en este orden)
 
-1. **Variables en Vercel** (entorno Preview para staging, como se explica arriba):
-   - `INSTALACION_CODIGO`: un código largo que elijas tú, de 24 caracteres o más. Por ejemplo, una frase sin espacios o lo que genere tu gestor de contraseñas. No lo compartas ni lo pegues en issues ni en el chat.
-   - `WEBAUTHN_RP_ID` y `WEBAUTHN_ORIGENES` con el alias. Van **antes** de registrar tu huella.
+Nada del acceso depende de un paso que se pueda olvidar sin que se note: lo que vive fuera de la app (claves de Vercel y ajustes de Supabase) lo **comprueba la prueba de humo** (paso 3) y, una vez instalado, **Jefatura › Accesos lo dice en rojo** con lo que falta y qué hacer. Lo que vive en la base (la dirección del hospital, el plazo de los enlaces) se hace solo.
 
-   Luego haz **Redeploy** para que el servidor las lea.
-2. **Comprueba el despliegue:** `npm run humo -- https://<alias>` (abajo). Debe salir todo con ✓, en particular `supabase ok`.
-3. **Abre `https://<alias>/instalar`** y llena el formulario:
-   - el código;
-   - el nombre del hospital;
-   - el nombre del servicio, por ejemplo "Traumatología y Ortopedia";
-   - tu nombre completo;
-   - tu correo;
-   - una contraseña de 12 caracteres o más, dos veces.
+### 1. Supabase (una vez por proyecto)
 
-   Toca **Instalar**.
-4. **Registra tu huella o cara.** La app te lleva a "Protege tu cuenta"; toca **Registrar huella o cara**. Desde ahora cada entrada pide la contraseña y la huella o cara.
-5. **Quita `INSTALACION_CODIGO` de Vercel** y haz Redeploy. `/instalar` ya responde 404 de todas formas, pero así el código deja de existir.
+- **Migraciones aplicadas** (las aplica GitHub Actions al integrar a `develop`; ver `migraciones-staging.yml`).
+- **Data API** expone el esquema `app` (Settings → Data API → schemas).
+- **Inicios anónimos encendidos:** Authentication → Sign In / Providers → **Allow anonymous sign-ins**. Cada entrada con nombre y PIN, código o huella abre una sesión anónima del navegador; apagados, nadie entra en un equipo nuevo. La prueba de humo y Jefatura › Accesos lo comprueban (leen `/auth/v1/settings` con la clave publicable; no crean ningún usuario).
+- **Límite de inicios anónimos por hora:** Authentication → Rate Limits → *Anonymous users*. Supabase lo cuenta **por IP**, y la app abre esas sesiones **desde el servidor** (Vercel), no desde el teléfono: Supabase ve la IP de Vercel, así que el límite funciona, en la práctica, como **un tope para todo el hospital**. El de fábrica (30 por hora) no aguanta un cambio de turno con gente estrenando equipos. Recomendado: **1000 por hora** (en local, `supabase/config.toml`, 300). No se puede leer desde la app sin la llave de administración de Supabase, así que **no se comprueba solo**: revísalo a mano al crear el proyecto. Riesgo abierto: si se llega al tope, la persona ve «No se pudo comprobar. Vuelve a intentarlo.» y su PIN no cuenta como fallo.
+- **`pg_cron` con `mantener_accesos` programada** (la crea la migración 0083 si la extensión existe; en Supabase existe). Cierra equipos inactivos, apaga los enlaces cuando vence su plazo y limpia los frenos viejos. La prueba de humo y Jefatura › Accesos fallan si no está programada (`app.salud_acceso()`, 0826).
 
-Si algo falla en el paso 3, la pantalla dice "No se pudo instalar" sin más detalle, a propósito. Revisa el código y los datos. Tras 5 intentos fallidos espera 15 minutos o intenta desde otra red. Si el correo ya existía en Supabase Auth (por ejemplo, de una prueba anterior), bórralo en el panel de Supabase (Authentication → Users) y vuelve a intentar.
+### 2. Variables en Vercel
+
+En el entorno **Preview** para staging (la rama `develop`) o **Production** para producción, como se explica arriba. Después de cambiarlas, **Redeploy**.
+
+- **`ACCESO_PIMIENTA`** (obligatoria): `openssl rand -base64 32`. Sin ella nadie crea ni usa su PIN ni un código; con una mal escrita, tampoco. Nunca en el repo ni en la base. Rotarla: ver `.env.example` (la vigente pasa a `ACCESO_PIMIENTA_ANTERIOR`). Si alguien la cambia sin pasar la anterior, la app **no castiga a nadie**: responde «La entrada con PIN no está disponible por un problema del servidor. Avisa a tu jefatura.», no cuenta fallos y la jefatura ve qué falta.
+- **`SUPABASE_SECRET_KEY`**, **`NEXT_PUBLIC_SUPABASE_URL`**, **`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`**.
+- **`WEBAUTHN_RP_ID`** y **`WEBAUTHN_ORIGENES`** con el alias (arriba). Van **antes** de registrar tu huella.
+- **`INSTALACION_CODIGO`**: un código largo que elijas tú, de 24 caracteres o más. No lo compartas.
+- **`TELEGRAM_GATEWAY_TOKEN`** (opcional): sin él todo funciona compartiendo el código a mano o con la hoja.
+
+### 3. Comprueba el despliegue
+
+`npm run humo -- https://<alias>`. Debe salir todo con ✓, en particular `supabase ok` y `acceso`. Si `acceso` falla, dice qué falta y qué hacer (por ejemplo `pimienta_falta (pon ACCESO_PIMIENTA en Vercel…)`).
+
+### 4. Instala
+
+Abre **`https://<alias>/instalar`** y llena el formulario:
+
+- el código;
+- el nombre del hospital;
+- el nombre del servicio, por ejemplo "Traumatología y Ortopedia";
+- tu nombre completo;
+- tu correo;
+- una contraseña de 12 caracteres o más, dos veces.
+
+Toca **Instalar**. La app te lleva a "Protege tu cuenta"; toca **Registrar huella o cara**. Desde ahora cada entrada pide la contraseña y la huella o cara.
+
+Si algo falla, la pantalla dice "No se pudo instalar" sin más detalle, a propósito. Revisa el código y los datos. Tras 5 intentos fallidos espera 15 minutos o intenta desde otra red. Si el correo ya existía en Supabase Auth (por ejemplo, de una prueba anterior), bórralo en el panel de Supabase (Authentication → Users) y vuelve a intentar.
+
+### 5. Quita `INSTALACION_CODIGO` de Vercel
+
+Y haz Redeploy. `/instalar` ya responde 404 de todas formas, pero así el código deja de existir.
+
+### 6. Jefatura › Accesos
+
+- Si arriba sale un **aviso rojo**, dice exactamente qué falta (la clave de los PIN, los inicios anónimos, la tarea diaria…) y qué hacer. Sin aviso, todo está puesto.
+- **Dirección para entrar:** la de tu hospital (`<alias>/h/<código>`), lista desde la instalación. Es la que va en cada mensaje, en la hoja y en el QR. Si se filtra, **Cambiar dirección…** (solo el jefe titular): la anterior deja de servir y hay que volver a compartir la nueva.
+- **Agregar personas** (nombre, grupo y, si quieres, su teléfono): a cada quien le toca un código de 4 números de un solo uso (7 días). Se lo mandas por Telegram, lo **compartes** a mano (el mensaje ya trae la dirección, los pasos y el código) o imprimes su **hoja**. La persona abre la dirección, toca «Tengo un código», escribe su nombre y el código, y crea su PIN de 6.
+- **Enlaces anteriores** (solo si el servicio venía del acceso viejo): siguen sirviendo hasta 30 días **después de que la primera persona entre con su código o su PIN** (eso demuestra que la dirección, la clave y Supabase ya funcionan; 0823). El contador dice cuántos días faltan y, en la última semana, cuántas personas no han creado su PIN.
+
+### 7. Lo demás de Jefatura
+
+- **Camas:** Jefatura › Servicio › **Agregar camas…**. Pega la lista ("401, 402, 403" o una por renglón). Cada cama se puede desactivar después.
+- **Modo del médico tratante:** Jefatura › Servicio. Por omisión, el médico de base que ingresa se queda al paciente; la otra opción es por rol, al ingresar.
+- **Plantilla:** Jefatura › Plantilla. Matrícula y turno del médico de base, grado y fin de rotación del residente. En **Rol** se ordena el rol de médico tratante.
+- **Computadora del piso:** Jefatura › Dispositivos › **Crear enlace de la computadora del piso…**. Ábrelo una vez en esa computadora; ahí cada quien entra con su nombre y su PIN.
+- **Jefe suplente:** en la ficha de un médico de base, **Nombrar suplente…** (fechas) y **Crear su cuenta**. Ese enlace de un solo uso se le entrega en persona.
 
 ## Recuperación de emergencia (perdiste tu contraseña o tu huella o cara)
 
@@ -95,38 +134,26 @@ Cómo está protegida:
 - Queda en la bitácora (`eventos_acceso`: `recuperacion_jefe`).
 - La siguiente vez que entres verás en Jefatura el aviso **"Se restableció tu acceso con el código de recuperación"**. Si no fuiste tú, alguien tuvo acceso a las variables de Vercel: cambia la contraseña de Vercel y vuelve a recuperar.
 
-## Después: camas, plantilla y accesos
-
-Todo desde **Jefatura**, con tu cuenta:
-
-- **Camas:** Jefatura › Servicio › **Agregar camas…**. Pega la lista ("401, 402, 403" o una por renglón). Cada cama se puede desactivar después.
-- **Modo del médico tratante:** Jefatura › Servicio. Por omisión, el médico de base que ingresa se queda al paciente; la otra opción es por rol, al ingresar.
-- **Plantilla:** Jefatura › Plantilla › **+** (Dar de alta). Por cada persona:
-  - médico de base: nombre, matrícula, turno y si entra al rol;
-  - residente: nombre, grado y, si rota, hasta cuándo.
-
-  En **Rol** se ordena el rol de médico tratante.
-- **Accesos del personal:** en la ficha de cada persona, **Crear enlace**. Cópialo y envíaselo en persona o por un canal seguro. Al abrirlo, la persona protege su teléfono con su huella, cara o PIN, y crea su PIN para la computadora del piso en "Mi acceso".
-- **Computadora del piso:** Jefatura › Dispositivos › **Crear enlace de la computadora del piso…**. Ábrelo una vez en esa computadora.
-- **Jefe suplente:** en la ficha de un médico de base, **Nombrar suplente…** (fechas) y **Crear su cuenta**. Ese enlace de un solo uso se le entrega en persona.
-
 ## Prueba de humo tras cada despliegue
 
 ```
 npm run humo -- https://<alias o dominio>
 ```
 
-No usa credenciales. Comprueba tres cosas:
+No usa credenciales ni imprime secretos. Comprueba cuatro cosas:
 
 - **La portada responde.**
 - **`/api/salud` dice `estado: ok` y `supabase: ok`.** Para el segundo, la app llama a `app.salud()` con la clave publicable. Es una función que solo devuelve `true` y es lo único que el rol anónimo puede ejecutar. Si sale `fallo`, revisa esto:
   - que la Data API exponga el esquema `app` (Supabase → Settings → Data API → schemas);
   - que `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` correspondan al proyecto;
   - que las migraciones estén aplicadas.
+- **`acceso` ok** (en `/api/salud`: `acceso` y `acceso_faltan`): `ACCESO_PIMIENTA` puesta y bien formada, inicios anónimos encendidos, ninguna unidad sin dirección y `mantener_accesos` programada. Si falta algo, `/api/salud` responde **503** y la prueba dice qué y qué hacer.
 - **Sin sesión, `/hoy` manda a `/sin-acceso`.**
 
 Si algo falla, sale con código 1. Si la protección de despliegues de Vercel (Deployment Protection) está activa en Preview, todo responde 401 sin pasar por la app. En ese caso, pruébalo desde un navegador con tu sesión de Vercel o usa un enlace de omisión de Vercel.
 
 ## En local
 
-`npm run e2e:primer-arranque` prueba todo el recorrido contra el Supabase local. **Reinicia esa base**, porque la necesita vacía. El código se genera al azar en cada corrida.
+`npm run e2e:primer-arranque` prueba todo el recorrido contra el Supabase local: instalar, entrar con huella, ver la dirección del hospital (nacida sola), agregar a una persona, compartirle su código y que ella entre por `/h/<código>` con su nombre, el código y su PIN, sin sembrar nada del acceso a mano. **Reinicia esa base**, porque la necesita vacía. El código se genera al azar en cada corrida.
+
+La suite normal (`npm run e2e`) levanta además una copia de la app **sin `ACCESO_PIMIENTA`** (`e2e/acceso-sin-pimienta.spec.ts`): `/api/salud` falla, la jefatura ve el aviso rojo y la persona el mensaje claro.
