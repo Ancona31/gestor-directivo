@@ -50,6 +50,7 @@ language sql as $$
          set_config('request.jwt.claims', format('{"session_id": "%s"}', gen_random_uuid()), true)
 $$;
 -- Hoy de la unidad A y B (las pruebas no dependen de la hora: todo es relativo a «hoy»).
+-- llano: cuándo vence una VPA de hace 3 meses (hoy, o antes si el mes no tiene ese día).
 create temp table hoyes (unidad text primary key, hoy date, llano text);
 create or replace function pg_temp.hoy(unidad text) returns date
 language sql as $$ select h.hoy from hoyes h where h.unidad = $1 $$;
@@ -91,7 +92,7 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Cirugía A', 'cirugia'),
   (pg_temp.u('b3'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia');
-insert into hoyes select x, app.hoy_de_la_unidad(pg_temp.u(x)), app.fecha_en_llano(app.hoy_de_la_unidad(pg_temp.u(x)))
+insert into hoyes select x, app.hoy_de_la_unidad(pg_temp.u(x)), app.fecha_en_llano(app.vence_protocolo((app.hoy_de_la_unidad(pg_temp.u(x)) - interval '3 months')::date, 3))
   from unnest(array['a1', 'a2']) x;
 grant select on hoyes to authenticated;
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
