@@ -224,9 +224,7 @@ export function Accesos({
   const sinPin = Math.max(0, resumen.total - resumen.conPin);
   const plazo = textoDelPlazo(resumen, sinPin, anio);
   // La dirección sin «https://», como la escribe la gente («entrar.ejemplo.mx/h/…»).
-  const direccionVisible = direccion.codigo
-    ? `${origen.replace(/^https?:\/\//, "")}/h/${direccion.codigo}`
-    : null;
+  const hostVisible = origen.replace(/^https?:\/\//, "");
   const subtitulo = [direccion.servicio, direccion.hospital].filter(Boolean).join(" · ");
 
   return (
@@ -313,9 +311,19 @@ export function Accesos({
             icono="edificio"
             colorIcono="azul"
             titulo={
-              <span className="break-all select-all" data-direccion="">
-                {direccionVisible ?? "Sin dirección"}
-              </span>
+              direccion.codigo ? (
+                // Se parte solo después de una «/» (o dentro de un dominio muy largo); el código
+                // nunca se parte.
+                <span className="select-all" data-direccion="">
+                  <span className="[overflow-wrap:anywhere]">{hostVisible}/</span>
+                  <wbr />
+                  h/
+                  <wbr />
+                  <span className="whitespace-nowrap">{direccion.codigo}</span>
+                </span>
+              ) : (
+                "Sin dirección"
+              )
             }
             detalle={direccion.hospital || undefined}
           />
