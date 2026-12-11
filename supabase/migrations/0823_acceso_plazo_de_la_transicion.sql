@@ -37,10 +37,11 @@
 do $$ begin perform app.agregar_tipos_evento_acceso(array['transicion_iniciada']); end $$;
 
 -- ── 1. Plazo opcional ──────────────────────────────────────────────────────────
+-- (La restricción «nulos los dos o ninguno» se agrega en el punto 5, ya recalculadas las filas de
+-- 0808, que traen fecha sin plazo_desde.)
 alter table privado.transicion_acceso
   alter column enlaces_hasta drop not null,
-  add column plazo_desde timestamptz,
-  add constraint transicion_acceso_plazo check ((enlaces_hasta is null) = (plazo_desde is null));
+  add column plazo_desde timestamptz;
 
 -- ── 2. Vigente mientras el plazo no empiece ────────────────────────────────────
 create or replace function app.transicion_vigente(p_servicio uuid)
@@ -122,6 +123,8 @@ begin
     end if;
   end loop;
 end $$;
+alter table privado.transicion_acceso
+  add constraint transicion_acceso_plazo check ((enlaces_hasta is null) = (plazo_desde is null));
 
 -- ── 6. Contador de Jefatura ────────────────────────────────────────────────────
 drop function app.resumen_accesos_del_servicio();
