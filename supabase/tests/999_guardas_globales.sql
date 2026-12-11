@@ -132,7 +132,8 @@ begin
     ('depuraciones_censos', 'registro permanente e inmutable de solo inserción de cada depuración del historial de censos (0691); ya es la bitácora de lo que registra'),
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
     ('valoracion_pelotas', 'tramos derivados (quién tiene la pelota y desde cuándo) que escribe solo app.hilo_anotar_pelota; no son captura de nadie y se deducen de pendientes, solicitudes y respuestas, ya auditadas'),
-    ('pendientera_presencias', 'latido del modo pendientes (quién trabaja ahora y desde qué aparato) que refresca solo el sondeo cada 30 s; no es captura de nadie');
+    ('pendientera_presencias', 'latido del modo pendientes (quién trabaja ahora y desde qué aparato) que refresca solo el sondeo cada 30 s; no es captura de nadie'),
+    ('claves_material_nacional', 'catálogo nacional de claves de material (IMSS), global; solo cambia por migración (1021), como cat_diagnosticos');
 
   select string_agg(c.relname, ', ' order by c.relname) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -1108,7 +1109,18 @@ begin
     -- Acceso, entrada en equipo nuevo (0811): nombre del hospital de la dirección fija.
     ('app.hospital_de_codigo(text)', '{service_role}'),
     -- Acceso, dirección del hospital para la hoja de códigos de Jefatura › Accesos (0812).
-    ('app.direccion_del_hospital()', '{authenticated}');
+    ('app.direccion_del_hospital()', '{authenticated}'),
+    -- 1020–1022 · Material: catálogo de claves (texto de búsqueda en columnas generadas, lecturas
+    -- para jefe, personal y quirófano; edición y equivalencias solo de la jefatura).
+    ('app.texto_material(text, text[])', '{authenticated,service_role}'),
+    ('app.clave_material_canonica(text)', '{}'),
+    ('app.lector_de_material()', '{}'),
+    ('app.exigir_jefatura_de_material()', '{}'),
+    ('app.categorias_claves_material()', '{authenticated}'),
+    ('app.buscar_claves_material(text, text, integer)', '{authenticated}'),
+    ('app.clave_material(text)', '{authenticated}'),
+    ('app.fn_editar_clave_material(text, text, text[], boolean, integer)', '{authenticated}'),
+    ('app.fn_marcar_equivalencia(text, text, text)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -1279,7 +1291,8 @@ insert into exentas_pertenencia values
   ('unidades', '{}', 'raíz: la unidad es ella misma; su política compara su id con app.unidad_id()'),
   ('servicios', '{unidad_id}', 'raíz del servicio: su servicio_id sería su propio id; lleva unidad_id obligatorio'),
   ('cat_diagnosticos', '{}', 'catálogo CIE-10 global, sin datos de pacientes; solo cambia por migración'),
-  ('telegram_entrantes', '{}', 'bitácora de lo que llega al bot: un chat desconocido no tiene servicio (null = nadie lo ve)');
+  ('telegram_entrantes', '{}', 'bitácora de lo que llega al bot: un chat desconocido no tiene servicio (null = nadie lo ve)'),
+  ('claves_material_nacional', '{}', 'catálogo nacional de claves de material (IMSS), global, sin datos de pacientes; solo cambia por migración (1021); la capa de cada servicio es claves_material');
 
 create function pg_temp.guarda_pertenencia() returns text language sql stable as $$
   select string_agg(format('%s (%s)', t.relname, t.faltan), ', ' order by t.relname)
@@ -1337,7 +1350,8 @@ insert into unicos_exentos values
   -- Unicidad global por diseño.
   ('archivos_bucket_ruta_key', 'ruta única en el bucket compartido; la arma la base y empieza con el servicio'),
   ('unidades_clues_key', 'CLUES: clave nacional del establecimiento, única por definición'),
-  ('cat_diagnosticos_pkey', 'catálogo global CIE-10: la clave es el código');
+  ('cat_diagnosticos_pkey', 'catálogo global CIE-10: la clave es el código'),
+  ('claves_material_nacional_pkey', 'catálogo nacional de claves de material (IMSS): la clave de 10 dígitos es única en todo el país');
 
 create function pg_temp.guarda_unicos() returns text language sql stable as $$
   select string_agg(format('%s.%s', c.relname, x.relname), ', ' order by c.relname, x.relname)

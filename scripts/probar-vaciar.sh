@@ -52,6 +52,8 @@ CONSERVADAS+=" privado.colegiada_anfitrion public.colegiada_miembros public.mode
 CONSERVADAS+=" privado.codigo_fallos privado.telefonos_personal public.envios_codigo"
 # 0819 · Acceso: grupo «Proveedores».
 CONSERVADAS+=" public.proveedores_miembros"
+# 1020 · Material: catálogo de claves.
+CONSERVADAS+=" public.claves_material_nacional public.claves_material public.claves_equivalentes"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done
