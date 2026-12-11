@@ -142,8 +142,8 @@ begin
   assert has_function_privilege('service_role', 'app.buscar_personas(text, text, bytea)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.buscar_personas(text, text, bytea)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.personal_para_piso()', 'EXECUTE'), 'retirada';
-  assert not has_function_privilege('authenticated', 'app.comprobar_pin(uuid, text, text, text)', 'EXECUTE');
-  assert not has_function_privilege('service_role', 'app.comprobar_pin(uuid, text, text, text)', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.comprobar_pin(uuid, text, text, text, boolean)', 'EXECUTE');
+  assert not has_function_privilege('service_role', 'app.comprobar_pin(uuid, text, text, text, boolean)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.tope_hospital_vigente(uuid)', 'EXECUTE');
   assert to_regprocedure('app.fn_desbloquear_piso(uuid, text)') is null, 'la versión del PIN en claro ya no existe';
   assert (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'privado.pin_fallos'::regclass);

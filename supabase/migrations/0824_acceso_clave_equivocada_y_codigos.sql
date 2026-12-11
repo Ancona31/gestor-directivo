@@ -27,8 +27,15 @@
 --    versión (creado por una llamada vieja) no se puede distinguir: cuenta como antes, pero el daño
 --    se limita a ese código (5 intentos, la jefatura manda otro) y el tope de la unidad (abajo) le
 --    avisa a la jefatura el mismo día.
---    app.fn_alta_colegiada_en_bloque y app.fn_alta_proveedores_en_bloque (MISMA firma y resultado)
---    aceptan en «huella» 64 hex (sin versión) o 68 (con versión).
+--    app.fn_alta_colegiada_en_bloque y app.fn_alta_proveedores_en_bloque NO cambian (contrato con
+--    Quirófano): su «huella» sigue siendo de 64 hex, sin versión; esos códigos cuentan como antes.
+--    Los códigos VIVOS sin versión que haya al aplicar esta migración se anulan (anulado_motivo
+--    'clave'): la jefatura manda otro, ya con versión. Así, tras 0824, solo pueden quedar sin versión
+--    los de las altas en bloque de colegiada y proveedores.
+--    Versión 1 de un PIN: la pone 0802 a un prehash sin versión, que solo mandan las pruebas SQL; la
+--    app manda la versión desde 0815, y 0802–0815 se desplegaron juntas (develop, PR #71), así que en
+--    un despliegue real no hay PIN de versión 1. Si alguno existiera, se compara como siempre (no se
+--    puede saber de qué pimienta es).
 --
 -- ═══ G3 · Código de 4 adivinable poco a poco ═══════════════════════════════════════════════════
 -- 0817 reiniciaba cada día la cuenta de fallos de la persona: 4 intentos hoy, 4 mañana… sin anular
@@ -54,7 +61,12 @@ do $$ begin perform app.agregar_tipos_evento_acceso(array['pimienta_desconocida'
 -- ── Columnas ───────────────────────────────────────────────────────────────────
 alter table privado.codigos_acceso
   add column pimienta_version smallint check (pimienta_version between 2 and 32767),
-  add column fallos smallint not null default 0 check (fallos between 0 and 5);
+  add column fallos smallint not null default 0 check (fallos between 0 and 5),
+  drop constraint codigos_acceso_anulado_motivo_check,
+  add constraint codigos_acceso_anulado_motivo_check check (anulado_motivo in ('fallos', 'formato', 'clave'));
+-- Los vivos de antes no traen versión: se anulan (la jefatura manda otro).
+update privado.codigos_acceso set anulado_en = now(), anulado_motivo = 'clave'
+ where usado_en is null and anulado_en is null;
 
 -- ── Las partes de una huella de código ─────────────────────────────────────────
 -- 32 | 64 (sin versión, como 0815) o 34 | 68 (con versión). Otra forma: 22023.
@@ -89,8 +101,12 @@ end $$;
 revoke all on function app.huella_partes(bytea) from public, anon, authenticated, service_role;
 
 -- ── 1. Comprobar el PIN (parte de 0815) ────────────────────────────────────────
-create or replace function app.comprobar_pin(p_persona uuid, p_clase text, p_prehash text,
-                                             p_pin_v1 text default null)
+-- 0825 (frenos por origen) le pasa p_origen_frenado: el fallo cuenta hacia el apagado (10, de por
+-- vida) pero NO pausa ni alimenta el tope del hospital (lo que hace un origen frenado no castiga a
+-- la persona más que eso). Cambia la firma: se reemplaza.
+drop function app.comprobar_pin(uuid, text, text, text);
+create function app.comprobar_pin(p_persona uuid, p_clase text, p_prehash text,
+                                  p_pin_v1 text default null, p_origen_frenado boolean default false)
 returns text
 language plpgsql security definer set search_path = pg_catalog, extensions, public, pg_temp as $$
 declare
@@ -194,10 +210,14 @@ begin
     return 'ok';
   end if;
 
-  -- Fallo.
-  f.fallos_tanda := f.fallos_tanda + 1;
+  -- Fallo. Desde un origen frenado (0825) no suma a la tanda (no pausa).
+  if not coalesce(p_origen_frenado, false) then
+    f.fallos_tanda := f.fallos_tanda + 1;
+  end if;
   f.fallos_desde_ok := f.fallos_desde_ok + 1;
-  perform app.registrar_evento_acceso(p.servicio_id, 'pin_fallido', p.id, null, 'clase ' || p_clase);
+  -- El tope del hospital cuenta solo 'clase otros' exacto: el de un origen frenado no lo alimenta.
+  perform app.registrar_evento_acceso(p.servicio_id, 'pin_fallido', p.id, null,
+    'clase ' || p_clase || case when coalesce(p_origen_frenado, false) then ' · origen frenado' else '' end);
 
   if p_clase = 'otros' and f.fallos_desde_ok >= 10 then
     update privado.pin_fallos x
@@ -213,7 +233,9 @@ begin
         'pin_apagado:' || p.id::text || ':' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS'),
         'Hubo muchos intentos fallidos desde otros equipos. Crea uno nuevo.', p.id, 'personal', p.id);
     end if;
-    perform app.tope_hospital_contar(p.unidad_id);
+    if not coalesce(p_origen_frenado, false) then
+      perform app.tope_hospital_contar(p.unidad_id);
+    end if;
     return 'apagado';
   end if;
 
@@ -242,11 +264,12 @@ begin
   update privado.pin_fallos x
      set fallos_tanda = f.fallos_tanda, fallos_desde_ok = f.fallos_desde_ok, actualizado_en = now()
    where x.personal_id = p.id and x.clase = p_clase;
-  if p_clase = 'otros' then
+  if p_clase = 'otros' and not coalesce(p_origen_frenado, false) then
     perform app.tope_hospital_contar(p.unidad_id);
   end if;
   return 'incorrecto';
 end $$;
+revoke all on function app.comprobar_pin(uuid, text, text, text, boolean) from public, anon, authenticated, service_role;
 
 -- ── 2. Guardar un código, con su versión ───────────────────────────────────────
 create or replace function app.guardar_codigo(p public.personal, p_tipo text, p_huella bytea, p_creado_por uuid)
@@ -313,14 +336,6 @@ begin
 end $$;
 revoke all on function app.contar_desde_el_primero(text, interval) from public, anon, authenticated, service_role;
 
--- La misma cuenta, sin sumar (0 si no hay o ya caducó). Interna.
-create or replace function app.cuenta_desde_el_primero(p_clave text, p_dura interval)
-returns integer
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(sum(x.conteo), 0)::integer from privado.limites_intentos x
-   where x.clave = p_clave and x.ventana >= now() - p_dura
-$$;
-revoke all on function app.cuenta_desde_el_primero(text, interval) from public, anon, authenticated, service_role;
 
 -- ── 3–5. Comprobar el código (parte de 0817) ───────────────────────────────────
 create or replace function app.comprobar_codigo(p_unidad uuid, p_persona uuid, p_huella bytea,
@@ -479,179 +494,4 @@ begin
   end if;
   resultado := 'incorrecto';
   restantes := 5 - v_fallos;
-end $$;
-
--- ── Alta en bloque de la colegiada (parte de 0816): huella con o sin versión ───
-create or replace function app.fn_alta_colegiada_en_bloque(p_personas jsonb)
-returns table (referencia uuid, personal_id uuid, vence_en timestamptz, ya_existia boolean)
-language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare
-  m public.personal := app.exigir_moderador();
-  v_unidad uuid := m.unidad_id;
-  v_anfitrion uuid := app.anfitrion_de(m.unidad_id);
-  v_n integer;
-  e jsonb;
-  v_refs uuid[] := '{}';
-  v_nombres text[] := '{}';
-  v_grupos text[] := '{}';
-  v_origenes text[] := '{}';
-  v_huellas bytea[] := '{}';
-  v_tels_crudos text[] := '{}';
-  v_tels text[];
-  p public.personal;
-  v_existente uuid;
-begin
-  if p_personas is null or jsonb_typeof(p_personas) <> 'array' then
-    raise exception 'Se espera un arreglo de personas' using errcode = '22023';
-  end if;
-  v_n := jsonb_array_length(p_personas);
-  if v_n not between 1 and 200 then
-    raise exception 'Entre 1 y 200 personas' using errcode = '22023';
-  end if;
-  for i in 0 .. v_n - 1 loop
-    e := p_personas -> i;
-    if jsonb_typeof(e) <> 'object'
-       or coalesce(e ->> 'referencia', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-       or coalesce(e ->> 'grupo', '') not in ('colegiada_medico', 'colegiada_asistente')
-       or coalesce(e ->> 'huella', '') !~ '^[0-9a-f]{64}([0-9a-f]{4})?$'
-       or length(btrim(regexp_replace(coalesce(e ->> 'nombre', ''), '\s+', ' ', 'g'))) not between 3 and 200
-       or length(btrim(coalesce(e ->> 'servicio_origen_nombre', ''))) > 120
-       or coalesce(jsonb_typeof(e -> 'telefono'), 'null') not in ('string', 'null') then
-      raise exception 'Persona % con datos inválidos', i + 1 using errcode = '22023';
-    end if;
-    v_refs := v_refs || (e ->> 'referencia')::uuid;
-    v_nombres := v_nombres || btrim(regexp_replace(e ->> 'nombre', '\s+', ' ', 'g'));
-    v_grupos := v_grupos || (e ->> 'grupo');
-    v_origenes := v_origenes
-      || nullif(btrim(regexp_replace(coalesce(e ->> 'servicio_origen_nombre', ''), '\s+', ' ', 'g')), '');
-    v_huellas := v_huellas || decode(e ->> 'huella', 'hex');
-    v_tels_crudos := v_tels_crudos || (e ->> 'telefono');
-  end loop;
-  if (select count(distinct x) from unnest(v_refs) x) <> v_n then
-    raise exception 'Hay referencias repetidas en la lista' using errcode = '22023';
-  end if;
-  v_tels := app.telefonos_de_la_lista(v_tels_crudos, v_n, 'Persona');
-  perform pg_advisory_xact_lock(hashtextextended('alta_colegiada:' || v_anfitrion::text, 0));
-
-  for i in 1 .. v_n loop
-    referencia := v_refs[i];
-    v_existente := null;
-    select c.personal_id into v_existente from public.colegiada_miembros c
-     where c.servicio_id = v_anfitrion and c.unidad_id = v_unidad and c.referencia_externa = v_refs[i]::text;
-    if v_existente is not null then
-      personal_id := v_existente;
-      vence_en := null;
-      ya_existia := true;
-      return next;
-      continue;
-    end if;
-    insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
-    values (v_unidad, v_anfitrion, v_grupos[i]::public.tipo_personal, v_nombres[i])
-    returning * into p;
-    insert into public.colegiada_miembros
-      (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre, referencia_externa, creado_por)
-    values (p.id, v_unidad, v_anfitrion, p.tipo, v_origenes[i], v_refs[i]::text, m.id);
-    if v_tels[i] is not null then
-      begin
-        perform app.guardar_telefono(p, v_tels[i], m.id);
-      exception when unique_violation then
-        raise exception 'Persona %: ese teléfono ya es de otra persona del servicio', i using errcode = '22023';
-      end;
-    end if;
-    personal_id := p.id;
-    vence_en := app.guardar_codigo(p, 'alta', v_huellas[i], m.id);
-    ya_existia := false;
-    perform app.registrar_evento_acceso(v_anfitrion, 'colegiada_alta', p.id, null, v_grupos[i], auth.uid());
-    perform app.registrar_evento_acceso(v_anfitrion, 'codigo_alta_creado', p.id, null, 'Alta de la colegiada',
-                                        auth.uid());
-    return next;
-  end loop;
-end $$;
-
--- ── Alta en bloque de proveedores (parte de 0819): huella con o sin versión ────
-create or replace function app.fn_alta_proveedores_en_bloque(p_personas jsonb)
-returns table (orden integer, personal_id uuid, nombre text, ya_estaba boolean, vence_en timestamptz)
-language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare
-  j public.personal := app.exigir_jefatura_de_proveedores();
-  v_servicio uuid := j.servicio_id;
-  v_unidad uuid := j.unidad_id;
-  v_n integer;
-  e jsonb;
-  v_nombres text[] := '{}';
-  v_empresas text[] := '{}';
-  v_refs uuid[] := '{}';
-  v_huellas bytea[] := '{}';
-  v_tels_crudos text[] := '{}';
-  v_tels text[];
-  p public.personal;
-  v_existente public.personal;
-begin
-  if p_personas is null or jsonb_typeof(p_personas) <> 'array' then
-    raise exception 'Se espera un arreglo de personas' using errcode = '22023';
-  end if;
-  v_n := jsonb_array_length(p_personas);
-  if v_n not between 1 and 200 then
-    raise exception 'Entre 1 y 200 personas' using errcode = '22023';
-  end if;
-  for i in 0 .. v_n - 1 loop
-    e := p_personas -> i;
-    if jsonb_typeof(e) <> 'object'
-       or coalesce(e ->> 'huella', '') !~ '^[0-9a-f]{64}([0-9a-f]{4})?$'
-       or length(btrim(regexp_replace(coalesce(e ->> 'nombre', ''), '\s+', ' ', 'g'))) not between 3 and 200
-       or length(btrim(regexp_replace(coalesce(e ->> 'empresa_nombre', ''), '\s+', ' ', 'g'))) not between 1 and 120
-       or coalesce(jsonb_typeof(e -> 'referencia'), 'null') not in ('string', 'null')
-       or (e ->> 'referencia') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-       or coalesce(jsonb_typeof(e -> 'telefono'), 'null') not in ('string', 'null') then
-      raise exception 'Persona % con datos inválidos', i + 1 using errcode = '22023';
-    end if;
-    v_nombres := v_nombres || btrim(regexp_replace(e ->> 'nombre', '\s+', ' ', 'g'));
-    v_empresas := v_empresas || btrim(regexp_replace(e ->> 'empresa_nombre', '\s+', ' ', 'g'));
-    v_refs := v_refs || (e ->> 'referencia')::uuid;
-    v_huellas := v_huellas || decode(e ->> 'huella', 'hex');
-    v_tels_crudos := v_tels_crudos || (e ->> 'telefono');
-  end loop;
-  if (select count(distinct app.nombre_normalizado(x)) from unnest(v_nombres) x) <> v_n then
-    raise exception 'Hay nombres repetidos en la lista' using errcode = '22023';
-  end if;
-  v_tels := app.telefonos_de_la_lista(v_tels_crudos, v_n, 'Persona');
-  perform pg_advisory_xact_lock(hashtextextended('alta_proveedores:' || v_servicio::text, 0));
-
-  for i in 1 .. v_n loop
-    orden := i;
-    -- El más antiguo con ese nombre (plpgsql toma la primera fila del orden).
-    select x.* into v_existente from public.personal x
-     where x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.activo and x.tipo = 'proveedor'
-       and app.nombre_normalizado(x.nombre_completo) = app.nombre_normalizado(v_nombres[i])
-     order by x.creado_en, x.id;
-    if v_existente.id is not null then
-      personal_id := v_existente.id;
-      nombre := v_existente.nombre_completo;
-      ya_estaba := true;
-      vence_en := null;
-      return next;
-      continue;
-    end if;
-    insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
-    values (v_unidad, v_servicio, 'proveedor', v_nombres[i])
-    returning * into p;
-    insert into public.proveedores_miembros
-      (personal_id, unidad_id, servicio_id, tipo, empresa_nombre, referencia_externa, creado_por)
-    values (p.id, v_unidad, v_servicio, 'proveedor', v_empresas[i], v_refs[i], j.id);
-    if v_tels[i] is not null then
-      begin
-        perform app.guardar_telefono(p, v_tels[i], j.id);
-      exception when unique_violation then
-        raise exception 'Persona %: ese teléfono ya es de otra persona del servicio', i using errcode = '22023';
-      end;
-    end if;
-    personal_id := p.id;
-    nombre := p.nombre_completo;
-    ya_estaba := false;
-    vence_en := app.guardar_codigo(p, 'alta', v_huellas[i], j.id);
-    perform app.registrar_evento_acceso(v_servicio, 'proveedor_alta', p.id, null, v_empresas[i], auth.uid());
-    perform app.registrar_evento_acceso(v_servicio, 'codigo_alta_creado', p.id, null, 'Alta de proveedores',
-                                        auth.uid());
-    return next;
-  end loop;
 end $$;

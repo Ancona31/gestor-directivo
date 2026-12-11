@@ -210,7 +210,8 @@ async function canjear(boleto: string, equipo: string, recordar: boolean): Promi
 // ── Nombre + PIN ─────────────────────────────────────────────────────────────
 
 /**
- * «frenado»: este origen (IP o equipo) ya probó 4 PIN equivocados con ese nombre (0825);
+ * «frenado»: PIN equivocado desde un origen (IP o equipo) con muchos equivocados recientes (0825;
+ * el bueno sí entra);
  * «configuracion»: la clave de los PIN del servidor falta o no es con la que se guardó el PIN (0824).
  */
 export type ResultadoEntrada =

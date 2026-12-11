@@ -121,8 +121,11 @@ async function traducir(
     case "demasiados":
       return { resultado: "demasiados", minutos: minutosHasta(pausadoHasta, 10) };
     case "frenado":
-      // 0825: desde este origen ya no se prueba ese nombre (sin cuenta regresiva: no es una pausa).
-      return { resultado: "frenado", mensaje: null };
+      // 0825: muchos equivocados desde esta red; el PIN bueno sí entra (no es una pausa).
+      return {
+        resultado: "frenado",
+        mensaje: "Nombre o PIN incorrectos. Desde aquí hubo muchos intentos equivocados.",
+      };
     case "configuracion":
       return { resultado: "configuracion", mensaje: PIN_NO_DISPONIBLE };
     case "apagado":

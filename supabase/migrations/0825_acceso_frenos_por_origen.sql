@@ -11,24 +11,28 @@
 --              de origen>» o la empresa del proveedor (especificación §2.4).
 --    Se quita app.detalle_persona (grado y GUARDIA del residente): decía a cualquiera con la
 --    dirección en qué guardia está cada residente, y no hace falta para elegir el nombre.
--- 2. app.entrar_con_pin (parte de 0815, MISMA firma): los fallos desde un equipo desconocido
---    frenan primero al ORIGEN (la IP; las IPv6 por su /64, que es lo que tiene un solo cliente; sin
---    IP, el equipo):
---      · 4 PIN equivocados de un mismo origen contra una misma persona: ese origen ya no prueba a
---        esa persona (resultado 'frenado') hasta que ella entre bien en cualquier lado o cree un PIN
---        nuevo; la cuenta caduca a los 30 días de su primer fallo. Pausar a alguien (5 fallos) exige
---        ya dos orígenes y apagarle el PIN (10), tres: desde un solo lugar no se castiga a nadie.
---      · 30 PIN equivocados de un origen en una hora, o 100 en un día (contra quien sea): el origen
---        espera al fin de esa hora o de ese día (resultado 'demasiados' con su hora). El tope del
---        hospital (200 en una hora, 0802) necesita así al menos 7 orígenes.
---    Cuentan los 'incorrecto', 'pausado' y 'apagado' (no 'configuracion', 0824). Cambio de turno:
---    mucha gente entra desde la misma IP del hospital, pero los frenos solo cuentan PIN
---    EQUIVOCADOS, y casi todos entran con su teléfono recordado (no pasa por aquí); 30 equivocados
---    en una hora o 100 en un día desde la red del hospital no es uso normal. Los frenos por equipo
---    (20 intentos cada 10 min) y por IP del servidor (src/lib/servidor/privilegiado/entrada.ts)
---    siguen.
+-- 2. app.entrar_con_pin (parte de 0815, MISMA firma; segunda auditoría): un freno por ORIGEN (la
+--    IP; las IPv6 por su /64, lo que tiene un solo cliente; sin IP, el equipo) que frena las
+--    ADIVINANZAS, nunca al dueño:
+--      · El origen queda «frenado» para una persona con 4 PIN equivocados contra ella en las
+--        últimas 2 horas, y para todos con 20 equivocados (contra quien sea) en los últimos 15
+--        minutos. Ventanas deslizantes (por minuto); el frenado se va solo cuando pasan.
+--      · Desde un origen frenado el PIN SÍ se comprueba: el CORRECTO entra (y borra las cuentas de
+--        origen de esa persona). El equivocado responde 'frenado' y cuenta hacia el apagado de su
+--        PIN (10 de por vida, como siempre: el total de intentos por persona sigue acotado), pero no
+--        la pausa ni alimenta el tope del hospital (app.comprobar_pin con p_origen_frenado, 0824).
+--      · Un equipo que esa persona ya usó (su cookie de equipo en una de sus sesiones) no cuenta
+--        como origen: ni se frena ni suma.
+--    Números: en el cambio de turno casi todos entran con su teléfono recordado (no pasan por aquí);
+--    quien estrena equipo se equivoca una o dos veces. 20 equivocados en 15 min desde una red es un
+--    barrido, no un turno; y aun así el frenado no le cierra la puerta a nadie que escriba bien su
+--    PIN. 4 en 2 h por persona: uno menos que la pausa, que así exige dos orígenes. Quien rota de IP
+--    no gana nada respecto a antes de 0825: cada origen nuevo cuenta como cualquier otro (pausa a
+--    las 5, apagado a las 10, tope del hospital), igual que sin frenos.
+--    Cuentan los 'incorrecto', 'pausado' y 'apagado' (no 'configuracion', 0824, ni 'ok').
 -- 3. Disparador pin_nuevo_libera_origenes (privado.pines): un PIN nuevo o cambiado borra las cuentas
---    de origen de esa persona.
+--    de origen de esa persona. app.fn_desbloquear_pin («Quitar pausa» de la jefatura; parte de
+--    0819, MISMA firma) también las borra.
 -- 4. app.mantener_accesos_servicio (parte de 0817; la tarea diaria, servicio por servicio): las
 --    cuentas 'codigo_persona:' duran 8 días desde su primer fallo (0824; antes se borraban cada
 --    día, lo que reiniciaba la cuenta), y se limpian las de los frenos nuevos ya caducadas.
@@ -47,16 +51,24 @@ language sql immutable set search_path = pg_catalog, pg_temp as $$
 $$;
 revoke all on function app.origen_de_ip(inet) from public, anon, authenticated, service_role;
 
--- Cuenta de la ventana fija en curso (la misma que usa app.registrar_intento), sin sumar. Interna.
-create or replace function app.intentos_en_ventana(p_clave text, p_ventana interval)
+-- Ventana deslizante por minuto. app.sumar_al_minuto suma 1 a la clave en el minuto en curso;
+-- app.cuenta_reciente suma lo de la clave en el último intervalo. Internas.
+create or replace function app.sumar_al_minuto(p_clave text)
+returns void
+language sql security definer set search_path = pg_catalog, public, pg_temp as $$
+  insert into privado.limites_intentos as l (clave, ventana, conteo)
+  values (p_clave, date_trunc('minute', now()), 1)
+  on conflict on constraint limites_intentos_pkey do update set conteo = l.conteo + 1
+$$;
+revoke all on function app.sumar_al_minuto(text) from public, anon, authenticated, service_role;
+
+create or replace function app.cuenta_reciente(p_clave text, p_intervalo interval)
 returns integer
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select coalesce(sum(l.conteo), 0)::integer from privado.limites_intentos l
-   where l.clave = p_clave
-     and l.ventana = to_timestamp(floor(extract(epoch from now()) / extract(epoch from p_ventana))
-                                  * extract(epoch from p_ventana))
+   where l.clave = p_clave and l.ventana > now() - p_intervalo
 $$;
-revoke all on function app.intentos_en_ventana(text, interval) from public, anon, authenticated, service_role;
+revoke all on function app.cuenta_reciente(text, interval) from public, anon, authenticated, service_role;
 
 -- ── 1. Búsqueda de nombres: lo mínimo ──────────────────────────────────────────
 create or replace function app.buscar_personas(p_hospital text, p_texto text, p_equipo bytea)
@@ -97,7 +109,7 @@ begin
      limit 6;
 end $$;
 
--- ── 2. Entrar con PIN: primero se frena al origen ──────────────────────────────
+-- ── 2. Entrar con PIN: frenar adivinanzas, nunca al dueño ──────────────────────
 create or replace function app.entrar_con_pin(p_hospital text, p_persona uuid, p_prehash text,
                                               p_equipo bytea, p_navegador text, p_ip inet,
                                               out resultado text, out boleto text,
@@ -105,14 +117,16 @@ create or replace function app.entrar_con_pin(p_hospital text, p_persona uuid, p
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   c_por_persona constant integer := 4;
-  c_por_hora constant integer := 30;
-  c_por_dia constant integer := 100;
+  c_ventana_persona constant interval := interval '2 hours';
+  c_por_origen constant integer := 20;
+  c_ventana_origen constant interval := interval '15 minutes';
   v_unidad uuid := app.unidad_de_codigo(p_hospital);
   p public.personal;
   v_origen text;
-  v_clave_hora text;
-  v_clave_dia text;
+  v_clave_origen text;
   v_clave_persona text;
+  v_reconocido boolean := false;
+  v_frenado boolean := false;
 begin
   if p_equipo is null or octet_length(p_equipo) <> 32 then
     raise exception 'Equipo inválido' using errcode = '22023';
@@ -130,38 +144,34 @@ begin
        where e.unidad_id = v_unidad and e.tipo = 'tope_hospital';
       return;
     end if;
-    -- El origen: la IP (IPv6, su /64) o, sin IP, el equipo. En la clave va su md5 (largo fijo).
-    v_origen := md5(coalesce(app.origen_de_ip(p_ip), 'equipo:' || encode(p_equipo, 'hex')));
-    v_clave_hora := 'pin_origen_hora:' || v_unidad::text || ':' || v_origen;
-    v_clave_dia := 'pin_origen_dia:' || v_unidad::text || ':' || v_origen;
-    v_clave_persona := 'pin_origen_persona:' || v_unidad::text || ':' || v_origen || ':'
-                       || coalesce(p_persona::text, '-');
-    if app.intentos_en_ventana(v_clave_hora, interval '1 hour') >= c_por_hora then
-      resultado := 'demasiados';
-      pausado_hasta := date_trunc('hour', now()) + interval '1 hour';
-      return;
-    end if;
-    if app.intentos_en_ventana(v_clave_dia, interval '1 day') >= c_por_dia then
-      resultado := 'demasiados';
-      pausado_hasta := to_timestamp(floor(extract(epoch from now()) / 86400) * 86400 + 86400);
-      return;
-    end if;
-    if app.cuenta_desde_el_primero(v_clave_persona, interval '30 days') >= c_por_persona then
-      resultado := 'frenado';
-      return;
-    end if;
     select x.* into p
       from public.personal x
      where x.id = p_persona and x.unidad_id = v_unidad and app.persona_de_entrada(x.id, v_unidad);
+    -- Un equipo que esa persona ya usó no es un origen sospechoso.
+    v_reconocido := p.id is not null and exists (
+      select from public.sesiones_dispositivo s
+       where s.personal_declarado_id = p.id and s.unidad_id = v_unidad and s.equipo = p_equipo);
+    if not v_reconocido then
+      -- El origen: la IP (IPv6, su /64) o, sin IP, el equipo. En la clave va su md5 (largo fijo).
+      v_origen := md5(coalesce(app.origen_de_ip(p_ip), 'equipo:' || encode(p_equipo, 'hex')));
+      v_clave_origen := 'pin_origen:' || v_unidad::text || ':' || v_origen;
+      v_clave_persona := 'pin_origen_persona:' || v_unidad::text || ':' || v_origen || ':'
+                         || coalesce(p_persona::text, '-');
+      v_frenado := app.cuenta_reciente(v_clave_persona, c_ventana_persona) >= c_por_persona
+                or app.cuenta_reciente(v_clave_origen, c_ventana_origen) >= c_por_origen;
+    end if;
   end if;
 
-  resultado := app.comprobar_pin(p.id, 'otros', p_prehash);
-  -- Cuenta contra el origen todo lo que no entró por un PIN equivocado o contra un nombre en pausa o
-  -- apagado (no 'configuracion' ni 'terminado').
-  if resultado in ('incorrecto', 'pausado', 'apagado') and v_unidad is not null then
-    perform app.registrar_intento(v_clave_hora, c_por_hora, interval '1 hour');
-    perform app.registrar_intento(v_clave_dia, c_por_dia, interval '1 day');
-    perform app.contar_desde_el_primero(v_clave_persona, interval '30 days');
+  resultado := app.comprobar_pin(p.id, 'otros', p_prehash, null, v_frenado);
+  -- Cuenta contra el origen lo que no entró con un PIN equivocado o contra un nombre en pausa o
+  -- apagado (no 'configuracion' ni 'terminado' ni 'ok').
+  if resultado in ('incorrecto', 'pausado', 'apagado') and v_clave_origen is not null then
+    perform app.sumar_al_minuto(v_clave_origen);
+    perform app.sumar_al_minuto(v_clave_persona);
+  end if;
+  if resultado = 'incorrecto' and v_frenado then
+    resultado := 'frenado';
+    return;
   end if;
   if resultado = 'pausado' then
     select f.pausado_hasta into pausado_hasta from privado.pin_fallos f
@@ -200,6 +210,29 @@ create trigger pin_nuevo_libera_origenes
   after insert or update of hash on privado.pines
   for each row when (new.hash is not null)
   execute function app.liberar_origenes_de_persona();
+
+-- «Quitar pausa» de la jefatura (parte de 0819, misma firma): también las cuentas por origen.
+create or replace function app.fn_desbloquear_pin(persona uuid)
+returns void
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.servicio_id();
+  v_unidad uuid := app.unidad_id();
+begin
+  if v_servicio is null or not app.es_jefe()
+     or not exists (select from public.personal p
+                     where p.id = persona and p.servicio_id = v_servicio and p.unidad_id = v_unidad
+                       and p.tipo in ('jefe', 'medico_base', 'residente', 'proveedor')) then
+    raise exception 'Solo el jefe del servicio' using errcode = '42501';
+  end if;
+  -- Quita la pausa de las dos clases; el conteo hacia el apagado sigue (no lo borra el jefe).
+  update privado.pin_fallos f set fallos_tanda = 0, pausado_hasta = null, actualizado_en = now()
+   where f.personal_id = persona and f.servicio_id = v_servicio and f.unidad_id = v_unidad;
+  delete from privado.limites_intentos l
+   where l.clave like 'pin_origen_persona:' || v_unidad::text || ':%:' || persona::text;
+  perform app.registrar_evento_acceso(v_servicio, 'pin_desbloqueado_por_jefe', persona, null,
+                                      null, auth.uid());
+end $$;
 
 -- ── 4. Tarea diaria (parte de 0817) ────────────────────────────────────────────
 create or replace function app.mantener_accesos_servicio(p_servicio uuid)
@@ -260,9 +293,8 @@ begin
   if v_unidad is not null then
     delete from privado.limites_intentos l
      where (l.clave like 'codigo_persona:' || v_unidad::text || ':%' and l.ventana < now() - interval '8 days')
-        or (l.clave like 'pin_origen_persona:' || v_unidad::text || ':%' and l.ventana < now() - interval '30 days')
-        or ((l.clave like 'pin_origen_hora:' || v_unidad::text || ':%'
-             or l.clave like 'pin_origen_dia:' || v_unidad::text || ':%'
+        or ((l.clave like 'pin_origen_persona:' || v_unidad::text || ':%'
+             or l.clave like 'pin_origen:' || v_unidad::text || ':%'
              or l.clave = 'codigo_fallos_unidad:' || v_unidad::text)
             and l.ventana < now() - interval '2 days');
   end if;
@@ -273,5 +305,7 @@ end $$;
 revoke all on function app.buscar_personas(text, text, bytea) from public, anon, authenticated, service_role;
 revoke all on function app.entrar_con_pin(text, uuid, text, bytea, text, inet) from public, anon, authenticated, service_role;
 revoke all on function app.mantener_accesos_servicio(uuid) from public, anon, authenticated, service_role;
+revoke all on function app.fn_desbloquear_pin(uuid) from public, anon, authenticated, service_role;
+grant execute on function app.fn_desbloquear_pin(uuid) to authenticated;
 grant execute on function app.buscar_personas(text, text, bytea) to service_role;
 grant execute on function app.entrar_con_pin(text, uuid, text, bytea, text, inet) to service_role;

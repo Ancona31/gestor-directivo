@@ -137,7 +137,7 @@ function dePersona(p: PersonaBuscada): Persona {
 type Vista =
   | { v: "nombre" }
   | { v: "pin"; persona: PersonaBuscada }
-  | { v: "pausado"; minutos: number; tope: boolean; persona: Persona | null; frenado?: boolean }
+  | { v: "pausado"; minutos: number; tope: boolean; persona: Persona | null }
   | { v: "apagado"; persona: Persona | null }
   | { v: "terminado" }
   | { v: "listo"; adentro: Adentro }
@@ -293,15 +293,6 @@ export function Entrada({
               tope: r.resultado !== "pausado",
               persona: dePersona(persona),
             });
-          case "frenado":
-            // 0825: este equipo o esta red ya no prueba ese nombre (no es una pausa con hora).
-            return ir({
-              v: "pausado",
-              minutos: 0,
-              tope: false,
-              frenado: true,
-              persona: dePersona(persona),
-            });
           case "apagado":
             return ir({ v: "apagado", persona: dePersona(persona) });
           case "terminado":
@@ -455,19 +446,13 @@ export function Entrada({
             icono="reloj"
             color="naranja"
             titulo="Demasiados intentos"
-            detalle={
-              vista.frenado
-                ? "Desde aquí ya no se puede probar ese nombre."
-                : `Vuelve a intentar en ${vista.minutos} min.`
-            }
+            detalle={`Vuelve a intentar en ${vista.minutos} min.`}
           />
-          {vista.frenado ? null : <Cuenta minutos={vista.minutos} />}
+          <Cuenta minutos={vista.minutos} />
           <p className="-mt-2 text-center text-pie text-texto-secundario">
-            {vista.frenado
-              ? "Si olvidaste tu PIN, entra con tu teléfono de siempre o pide un código a la jefatura."
-              : vista.tope
-                ? "Mientras tanto, no se puede entrar con PIN desde un equipo nuevo."
-                : "Mientras tanto, no se puede entrar con ese nombre desde aquí."}
+            {vista.tope
+              ? "Mientras tanto, no se puede entrar con PIN desde un equipo nuevo."
+              : "Mientras tanto, no se puede entrar con ese nombre desde aquí."}
           </p>
           <Boton
             variante="secundario"

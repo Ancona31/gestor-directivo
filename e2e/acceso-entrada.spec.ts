@@ -137,7 +137,7 @@ test("respuestas parejas: PIN mal, sin PIN y persona de otro hospital dicen lo m
   await otro.contexto.close();
 });
 
-test("4 fallos desde un lugar frenan a ese lugar; el quinto, desde otro, pausa ese nombre con su cuenta regresiva", async ({
+test("los fallos de otros desde la misma red no le cierran la puerta al dueño; el quinto desde otro lugar pausa ese nombre", async ({
   page,
   browser,
 }) => {
@@ -146,6 +146,7 @@ test("4 fallos desde un lugar frenan a ese lugar; el quinto, desde otro, pausa e
   const residente = await idDe(s.servicioId, s.residente);
   darPin(residente, PIN_DE_PRUEBA);
 
+  // Un compañero, desde la red del hospital, se equivoca 5 veces con su nombre.
   await abrirHospital(page, hospital);
   await elegirNombre(page, s.residente, "resid");
   for (let i = 0; i < 4; i++) {
@@ -155,25 +156,34 @@ test("4 fallos desde un lugar frenan a ese lugar; el quinto, desde otro, pausa e
     ).toBeVisible();
     await escribirPin(page, "");
   }
-  // 0825: desde este lugar ya no se prueba ese nombre (ni con el bueno), sin castigar a la persona.
-  await escribirPin(page, PIN_DE_PRUEBA);
-  await expect(page.getByRole("heading", { name: "Demasiados intentos" })).toBeVisible();
-  await expect(page.getByText("Desde aquí ya no se puede probar ese nombre.")).toBeVisible();
+  // 0825: el quinto desde ahí ya no pausa a la persona; lo dice.
+  await escribirPin(page, "975318");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Desde aquí hubo muchos intentos equivocados." }),
+  ).toBeVisible();
   expect(
     psql(`select pausado_hasta is null from privado.pin_fallos
            where personal_id = '${residente}' and clase = 'otros'`),
   ).toBe("t");
+  // El dueño, desde la misma red, escribe su PIN y entra.
+  await escribirPin(page, "");
+  await escribirPin(page, PIN_DE_PRUEBA);
+  await expect(page.getByRole("heading", { name: "Listo" })).toBeVisible();
 
-  // Desde otro lugar, el quinto fallo pausa el nombre (como siempre).
+  // Desde otro lugar, cinco fallos pausan el nombre (como siempre).
   const otro = await equipoNuevo(browser);
   await abrirHospital(otro.page, hospital);
   await elegirNombre(otro.page, s.residente, "resid");
+  for (let i = 0; i < 4; i++) {
+    await escribirPin(otro.page, "975318");
+    await expect(
+      otro.page.getByRole("alert").filter({ hasText: "Nombre o PIN incorrectos." }),
+    ).toBeVisible();
+    await escribirPin(otro.page, "");
+  }
   await escribirPin(otro.page, "975318");
   await expect(otro.page.getByRole("heading", { name: "Demasiados intentos" })).toBeVisible();
   await expect(otro.page.getByText(/Vuelve a intentar en (9|10) min\./)).toBeVisible();
-  await expect(
-    otro.page.getByText("Mientras tanto, no se puede entrar con ese nombre desde aquí."),
-  ).toBeVisible();
   await otro.contexto.close();
 });
 
