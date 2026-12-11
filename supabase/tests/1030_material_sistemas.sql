@@ -312,7 +312,7 @@ begin
   select * into f from app.sistema_material((select gancho from ids));
   assert f.nombre = 'Clavícula placa gancho' and f.region = 'clavícula y escápula'
      and f.para = 'fractura de clavícula distal, luxación acromioclavicular' and f.origen = 'sugerido'
-     and f.activo and not f.por_revisar and f.cie9_prefijos = '{}' and f.version = 1, f::text;
+     and f.activo and not f.por_revisar and f.cie9_prefijos = '{79.39,79.89,79.19}' and f.version = 1, f::text;
   assert jsonb_array_length(f.renglones) = 2, f.renglones::text;
   r := f.renglones -> 0;
   assert r = jsonb_build_object('tipo', 'pieza', 'clave', '060.425.2932', 'nombre_corto', r ->> 'nombre_corto',
