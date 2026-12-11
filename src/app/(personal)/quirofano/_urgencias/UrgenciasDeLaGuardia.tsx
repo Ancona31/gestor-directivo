@@ -45,7 +45,7 @@ export function UrgenciasDeLaGuardia({
         >
           <Icono nombre="ambulancia" tamano={18} grosor={2.2} />
         </span>
-        <h2 className="min-w-0 flex-1 text-cuerpo font-semibold text-texto">
+        <h2 className="min-w-[11rem] flex-1 text-cuerpo font-semibold text-texto">
           Urgencias de la guardia{" "}
           <BurbujaIcono
             titulo={guardiaTexto}
@@ -130,7 +130,7 @@ function Renglon({
   ].filter((x): x is string => Boolean(x));
   return (
     <li
-      className="relative flex items-center gap-3 border-t border-separador px-4 py-2"
+      className="relative flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-separador px-4 py-2"
       data-urgencia={u.cirugiaId}
     >
       <span className="flex w-12 shrink-0 flex-col text-subencabezado font-semibold text-texto tabular-nums">
@@ -139,7 +139,7 @@ function Renglon({
           {conGuardia ? u.guardia.slice(5).split("-").reverse().join("/") : "Entró"}
         </small>
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-[9rem] flex-1 basis-[9rem] flex-col">
         <span className="text-cuerpo font-semibold break-words text-texto">
           {u.paciente.nombre}
         </span>
@@ -147,7 +147,7 @@ function Renglon({
           {u.procedimiento.texto ?? "—"}
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-2">
+      <span className="ml-auto flex shrink-0 items-center gap-2">
         <BurbujaIcono
           titulo={`Urgencia · ${u.motivoTexto}`}
           lista={detalle}
