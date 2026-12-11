@@ -137,7 +137,7 @@ test("respuestas parejas: PIN mal, sin PIN y persona de otro hospital dicen lo m
   await otro.contexto.close();
 });
 
-test("los fallos de otros desde la misma red no le cierran la puerta al dueño; el quinto desde otro lugar pausa ese nombre", async ({
+test("los fallos de otros desde la misma red no le cierran la puerta al dueño; rotar de lugar no da intentos de más", async ({
   page,
   browser,
 }) => {
@@ -170,7 +170,8 @@ test("los fallos de otros desde la misma red no le cierran la puerta al dueño; 
   await escribirPin(page, PIN_DE_PRUEBA);
   await expect(page.getByRole("heading", { name: "Listo" })).toBeVisible();
 
-  // Desde otro lugar, cinco fallos pausan el nombre (como siempre).
+  // Quien rota de origen no gana nada: cuatro fallos desde otro lugar y el quinto desde un tercero
+  // pausan el nombre (como siempre). Cada origen solo aporta 4 antes de frenarse él mismo.
   const otro = await equipoNuevo(browser);
   await abrirHospital(otro.page, hospital);
   await elegirNombre(otro.page, s.residente, "resid");
@@ -181,10 +182,14 @@ test("los fallos de otros desde la misma red no le cierran la puerta al dueño; 
     ).toBeVisible();
     await escribirPin(otro.page, "");
   }
-  await escribirPin(otro.page, "975318");
-  await expect(otro.page.getByRole("heading", { name: "Demasiados intentos" })).toBeVisible();
-  await expect(otro.page.getByText(/Vuelve a intentar en (9|10) min\./)).toBeVisible();
   await otro.contexto.close();
+  const tercero = await equipoNuevo(browser);
+  await abrirHospital(tercero.page, hospital);
+  await elegirNombre(tercero.page, s.residente, "resid");
+  await escribirPin(tercero.page, "975318");
+  await expect(tercero.page.getByRole("heading", { name: "Demasiados intentos" })).toBeVisible();
+  await expect(tercero.page.getByText(/Vuelve a intentar en (9|10) min\./)).toBeVisible();
+  await tercero.contexto.close();
 });
 
 test("tercer equipo: cerrar uno de los otros dos o entrar solo esta vez", async ({ browser }) => {
@@ -516,9 +521,9 @@ test("compatibilidad: un PIN de antes de 0815 y un código sin versión siguen s
   await escribirPin(page, PIN_DE_PRUEBA);
   await expect(page.getByRole("heading", { name: "Listo" })).toBeVisible();
   // Al acertar, su PIN queda con la versión de la pimienta vigente (0815).
-  expect(psql(`select pimienta_version > 1 from privado.pines where personal_id = '${residente}'`)).toBe(
-    "t",
-  );
+  expect(
+    psql(`select pimienta_version > 1 from privado.pines where personal_id = '${residente}'`),
+  ).toBe("t");
 
   const medico = await idDe(s.servicioId, s.medico);
   const codigo = crearCodigo(medico, "alta", { sinVersion: true });

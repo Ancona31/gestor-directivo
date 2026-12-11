@@ -18,7 +18,7 @@ export default function SinAcceso({ searchParams }: PageProps<"/sin-acceso">) {
   return (
     <>
       <main className="flex flex-1 items-center justify-center p-6">
-        <Suspense fallback={<Aviso limite={false} />}>
+        <Suspense fallback={null}>
           <AvisoSegunMotivo searchParams={searchParams} />
         </Suspense>
       </main>
