@@ -1,7 +1,7 @@
 -- 0901 · Quirófano (Q2A): la hora en la unidad y la integración con Piso por funciones internas
 -- (docs/propuestas/quirofano-plan-tecnico.md §1.0, §1.4 «fecha/turno» y §5).
 --
--- 1. Tiempo de la UNIDAD (ni un 'America/Merida' nuevo: la zona sale de unidades.zona_horaria):
+-- 1. Tiempo de la UNIDAD (ninguna zona escrita a mano: la zona sale de unidades.zona_horaria):
 --    - app.quirofano_turnos_minutos(unidad): los tres turnos en minutos del día quirúrgico (el
 --      nocturno termina después de 1440). Sin quirófano estrenado, los de fábrica.
 --    - app.quirofano_ubicar(unidad, instante): día quirúrgico, turno y minuto de una hora (la de 01:00

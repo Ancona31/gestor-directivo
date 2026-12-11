@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ZONA_HORARIA } from "../../fechas";
 import { TURNOS_DE_FABRICA } from "../tiempo";
 import { adaptarTablero, type CirugiaBd, type PacientePisoBd, type TableroBd } from "./adaptador";
 import { claveTramo, evaluarSoltar, tramosDelDia, ventanaEnSala } from "./ocupacion";
@@ -45,7 +46,7 @@ const cirugia = (o: Partial<CirugiaBd> = {}): CirugiaBd => ({
 
 const tablero = (o: Partial<TableroBd> = {}): TableroBd => ({
   hoy: "2026-12-11",
-  zona: "America/Merida",
+  zona: ZONA_HORARIA,
   desde: "2026-12-07",
   hasta: "2027-02-07",
   servicio: "Ortopedia",
