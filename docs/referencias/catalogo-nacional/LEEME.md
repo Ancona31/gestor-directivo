@@ -72,6 +72,10 @@ Cuando varias claves comparten un encabezado y solo traen la medida, la descripc
 - **Claves con prefijo 537** (árbol flexible y tres instrumentos de artroscopia): están en el cuadro y se incluyeron, con nota.
 - **Filas sin clave** (p. ej. «Placa de bajo contacto… material: acero», p. 31, y «Barra de fibra de carbono…», p. 14) no son claves y no aparecen como filas propias.
 
+## Nombres cortos (propuesta)
+
+`nombres-cortos.csv` da a cada una de las 548 claves un nombre como lo diría un traumatólogo al pedir material (p. ej. «Placa DCP 3.5», «Tornillo de esponjosa 6.5 rosca 32 mm», «Clavo cefalomedular de cadera (PFN)»), para buscar y armar requisiciones sin leer la descripción completa. Columnas: `clave` · `nombre_corto` (máximo 45 caracteres, sin repetirse entre claves) · `otros_nombres` (sinónimos de búsqueda separados por `|`) · `region` · `tipo` · `tornilleria` (2.0, 2.7, 3.5, 4.5, canulados o bloqueo, solo en tornillos de uso general) · `seguro` (sí/revisar) · `nota`. Los epónimos y siglas (DCP, LCP, DHS, DCS, PFN, Kirschner, Steinmann, Schanz, Austin Moore) solo se usaron donde la descripción oficial corresponde sin ambigüedad; en lo demás el nombre es descriptivo y respeta la descripción oficial. **Es una propuesta para revisión del jefe de servicio**: no sustituye a la descripción oficial, y las claves marcadas «revisar» (incluidas las 14 dudosas de la tabla de abajo) deben confirmarse antes de usar el nombre en la aplicación.
+
 ## Claves marcadas para revisar (14)
 
 | Clave | Motivo |
