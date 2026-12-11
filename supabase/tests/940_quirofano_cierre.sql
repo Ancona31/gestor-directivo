@@ -29,6 +29,12 @@ begin
   end;
   raise exception 'Debió fallar: %', consulta;
 end $$;
+-- Un token de cierre como lo emiten la hoja quirúrgica y el paquete de urgencia (0952: la pieza
+-- común app.token_cierre_nuevo, interna; aquí como superusuario).
+create or replace function pg_temp.token_de(p_cirugia uuid) returns text
+language sql as $$
+  select app.token_cierre_nuevo(c.id, c.servicio_id, c.unidad_id) from public.cirugias c where c.id = p_cirugia
+$$;
 create or replace function pg_temp.u(n text) returns uuid
 language sql immutable as $$ select ('00000000-0000-0000-0000-0000000940' || n)::uuid $$;
 create or replace function pg_temp.como(usuario uuid) returns void
@@ -181,7 +187,7 @@ begin
                         and pg_get_constraintdef(c.oid) ~ 'programacion_actual_id IS NULL\) OR \(estado = ''programada''::estado_cirugia\)\)$');
   assert exists (select from pg_constraint where conname = 'cirugias_programacion_viva');
   -- Lo interno no lo ejecuta la app.
-  foreach f in array array['app.token_cierre_para_pruebas(uuid)', 'app.consumir_tokens_cierre(uuid, uuid)',
+  foreach f in array array['app.token_cierre_nuevo(uuid, uuid, uuid)', 'app.consumir_tokens_cierre(uuid, uuid)',
                            'app.cirugia_para_cerrar(uuid, uuid)', 'app.quirofano_sin_cierre_horas(uuid)',
                            'app.cirugia_tope_cierre(public.cirugias)', 'app.programacion_viva_de(public.cirugias)'] loop
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;
@@ -304,9 +310,9 @@ insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia
   values (pg_temp.u('a1'), pg_temp.u('b1'), 'piso', pg_temp.k('c1'), pg_temp.k('p1'), 'DHS', 'confirmado', now(), 'jefe');
 do $$
 begin
-  perform pg_temp.guardar('tok1', null, app.token_cierre_para_pruebas(pg_temp.k('c1')));
-  perform pg_temp.guardar('tok1b', null, app.token_cierre_para_pruebas(pg_temp.k('c1')));
-  perform pg_temp.guardar('tokb', null, app.token_cierre_para_pruebas(pg_temp.k('cb')));
+  perform pg_temp.guardar('tok1', null, pg_temp.token_de(pg_temp.k('c1')));
+  perform pg_temp.guardar('tok1b', null, pg_temp.token_de(pg_temp.k('c1')));
+  perform pg_temp.guardar('tokb', null, pg_temp.token_de(pg_temp.k('cb')));
   -- Sin cierre (P4): su programación se pasa a hace dos días (como si nadie la hubiera cerrado).
   update public.programaciones_quirofano
      set inicio = now() - interval '2 days', fin = now() - interval '2 days' + interval '2 hours',
@@ -512,12 +518,13 @@ begin
   assert not exists (select from app.cola_externa() x where x.id = pg_temp.k('x2')), 'ni a la cola externa';
   assert (select s.estado = 'cancelada' and s.suspension ->> 'causa_texto' = 'Negativa del paciente'
             from app.mis_solicitudes() s where s.cirugia_id = pg_temp.k('x2'));
-  -- Internado cancelado por negativa (inherente): regresa a la cola de Piso, pero DETENIDO.
+  -- Internado cancelado por negativa (0953, el jefe 11-dic: la cancelación es DEFINITIVA): no vuelve a
+  -- la cola de Piso ni queda detenido; queda «En evolución», sin protocolo ni «Programar» abiertos
+  -- (Piso lo reabre con «Requiere protocolo» si después se decide operar).
   r := app.fn_suspender(pg_temp.k('c6'), 'cancelada', 'negativa_paciente', null, null, 'mano');
-  assert (r ->> 'inherente')::boolean, r::text;
-  assert exists (select from jsonb_array_elements(app.cola_piso()) x
-                  where (x ->> 'estancia_id')::uuid = pg_temp.k('p6') and x -> 'detenido' ->> 'detalle' like '%negativa del paciente%'),
-    app.cola_piso()::text;
+  assert (r ->> 'inherente')::boolean and r ->> 'estado_paciente' = 'en_evolucion', r::text;
+  assert not exists (select from jsonb_array_elements(app.cola_piso()) x
+                      where (x ->> 'estancia_id')::uuid = pg_temp.k('p6')), app.cola_piso()::text;
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.error_de(format('select app.fn_reprogramar(%L, %L, %L, 90)', pg_temp.k('x2'), pg_temp.k('s1'),
            pg_temp.t('a1', pg_temp.hoy('a1') + 3, 480))) like 'P0001: Esa cirugía no está suspendida%';
@@ -527,6 +534,19 @@ do $$
 begin
   assert (pg_temp.prog(pg_temp.k('prx2'))).liberada_motivo = 'cancelada';
   assert (pg_temp.cx(pg_temp.k('x2'))).estado = 'cancelada' and (pg_temp.cx(pg_temp.k('x2'))).programacion_actual_id is null;
+  -- 0953: la cancelada de Piso, sin detención ni «Programar» abierto; el motivo lo dice.
+  assert not exists (select from public.programar_detenciones d
+                      where d.estancia_id = pg_temp.k('p6') and d.terminada_en is null), 'sin detención';
+  assert not exists (select from public.pendientes x
+                      where x.estancia_id = pg_temp.k('p6') and x.tipo = 'programar_cirugia' and x.estado = 'abierto'),
+    'sin «Programar» abierto';
+  assert (select e.estado = 'en_evolucion' and not e.requiere_protocolo
+                 and e.estado_motivo = 'Cirugía cancelada: Negativa del paciente'
+            from public.estancias e where e.id = pg_temp.k('p6'));
+  -- Correr la regla de Piso no lo regresa a la cola.
+  perform app.sincronizar_programar_todos();
+  assert not exists (select from public.pendientes x
+                      where x.estancia_id = pg_temp.k('p6') and x.tipo = 'programar_cirugia' and x.estado = 'abierto');
 end $$;
 
 -- ── 5. Sin cierre registrado ───────────────────────────────────────────────────────────────────

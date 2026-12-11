@@ -1270,7 +1270,6 @@ begin
     ('app.cirugia_abierta(public.cirugias)', '{}'),
     ('app.cirugia_para_cerrar(uuid, uuid)', '{}'),
     ('app.consumir_tokens_cierre(uuid, uuid)', '{}'),
-    ('app.token_cierre_para_pruebas(uuid)', '{}'),
     ('app.causa_inherente(text)', '{authenticated,service_role}'),
     ('app.quirofano_detener_por_causa(uuid, uuid, text, text, uuid)', '{}'),
     ('app.quirofano_pendiente_sin_cierre(uuid)', '{}'),
@@ -1301,7 +1300,11 @@ begin
     ('app.cirugia_es_ligable(public.cirugias)', '{}'),
     ('app.cirugia_ligada_a_estancia()', '{}'),  -- disparador
     ('app.cirugias_ligables(text, text)', '{authenticated}'),
-    ('app.fn_ligar_cirugia(uuid, uuid, integer)', '{authenticated}');
+    ('app.fn_ligar_cirugia(uuid, uuid, integer)', '{authenticated}'),
+    -- 0952–0954 · Quirófano, costuras de la etapa 3 (I4): internas sin grant.
+    ('app.cirugia_urgencia_de(public.cirugias)', '{}'),
+    ('app.quirofano_soltar_cancelada(uuid, uuid, text)', '{}'),
+    ('app.quirofano_avisar_urgencia()', '{}');  -- disparador
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

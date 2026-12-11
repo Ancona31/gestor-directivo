@@ -352,9 +352,9 @@ begin
   assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok1'))) = pg_temp.k('c1');
   perform pg_temp.como(pg_temp.u('d5'));
   assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok1'))) = pg_temp.k('c1');
-  -- Un hash que no es de nadie, o mal formado: nada.
-  assert app.cirugia_de_token(pg_temp.hash('no-existe')) is null;
-  assert app.cirugia_de_token('\x00'::bytea) is null;
+  -- Un hash que no es de nadie, o mal formado: «no sirve» (0952: una sola validación, la de 0941).
+  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash('no-existe'))) = 'P0002';
+  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', '\x00'::bytea)) = 'P0002';
 
   -- Se mueve después de publicar y se reimprime solo su hoja: queda reimpresa.
   perform pg_temp.cuenta(pg_temp.u('f1'));
@@ -391,8 +391,8 @@ set local role authenticated;
 do $$
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok1'))) is null, 'consumido';
-  assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok1b'))) is null, 'caducado';
+  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1')))) = 'P0001', 'consumido: «ya se usó»';
+  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1b')))) = 'P0001', 'caducado: «venció»';
 end $$;
 
 -- ── 7. La vecina ───────────────────────────────────────────────────────────────────────────────
@@ -408,9 +408,9 @@ begin
   assert app.cirugia_de_token(pg_temp.hash(tok)) = pg_temp.k('c2');
   -- B: el token de A no abre; ni con su jefe ni con su médico.
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  assert app.cirugia_de_token(pg_temp.hash(tok)) is null, 'el token de la vecina no abre';
+  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(tok))) = 'P0002', 'el token de la vecina no abre';
   perform pg_temp.como(pg_temp.u('d8'));
-  assert app.cirugia_de_token(pg_temp.hash(tok)) is null;
+  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(tok))) = 'P0002';
   -- B no ve lo publicado ni lo impreso de A, ni directo ni por funciones.
   assert not exists (select from public.publicaciones_dia);
   assert not exists (select from public.impresos_quirofano);

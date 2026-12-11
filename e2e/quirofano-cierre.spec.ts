@@ -198,7 +198,9 @@ test.describe("cierre en el teléfono (390)", () => {
     const { cirugia } = programar(e, estancia, "now() - interval '3 hours'");
     psql(`insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado)
           values ('${e.unidadId}', '${e.servicioId}', 'piso', '${cirugia}', '${estancia}', 'DHS', 'solicitado')`);
-    const token = psql(`select app.token_cierre_para_pruebas('${cirugia}')`);
+    const token = psql(
+      `select app.token_cierre_nuevo(c.id, c.servicio_id, c.unidad_id) from public.cirugias c where c.id = '${cirugia}'`,
+    );
 
     // Su teléfono ya registrado (su enlace personal).
     await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.residente)}`);
@@ -259,7 +261,9 @@ test.describe("cierre en el teléfono (390)", () => {
     const e = await sembrar();
     const estancia = await pacienteListo(e, `Paciente Prueba Sin Registro ${e.s.sufijo}`, "302");
     const { cirugia } = programar(e, estancia, "now() - interval '3 hours'");
-    const token = psql(`select app.token_cierre_para_pruebas('${cirugia}')`);
+    const token = psql(
+      `select app.token_cierre_nuevo(c.id, c.servicio_id, c.unidad_id) from public.cirugias c where c.id = '${cirugia}'`,
+    );
     // Un médico de base (el residente del acceso nuevo pasa antes por «Tu foto», de Acceso).
     const medico = e.j.medicos[0];
     darPin(await idDe(e.servicioId, medico), PIN_DE_PRUEBA);
