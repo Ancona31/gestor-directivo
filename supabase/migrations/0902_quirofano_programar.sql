@@ -17,8 +17,8 @@
 --    vuelve a su estado (app.soltar_programado). «Programado» no retrocede por nada más.
 --  · Tramo: el del servicio → programada; colegiada u ofrecido por otro → propuesta (los
 --    hospitalizados, programada directo). Sin turno, cerrada o de otro servicio: no.
---  · Festivo, fuera de turno, pasarse del turno, poca preparación, cirujano ausente y material sin
---    confirmar: solo AVISAN (vienen en `avisos`, cada uno {clave, texto}).
+--  · Festivo, fuera de turno, pasarse del turno, poca preparación, cirujano ausente, material sin
+--    confirmar y laboratorios que vencen antes de la cirugía: solo AVISAN (vienen en `avisos`, cada uno {clave, texto}).
 --  · Mover: misma duración; hoy solo cambia sala u hora (no de día); lo pasado no se toca; material
 --    confirmado vuelve a «Solicitado» si cambia la fecha. Desprogramar: solo de mañana en adelante.
 --  · Deshacer (por lote): quien lo hizo, dentro de 10 minutos; después, solo el jefe titular. Si la
@@ -186,6 +186,38 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
      limit 1), '[]'::jsonb)
 $$;
 revoke all on function app.quirofano_aviso_cirujano(uuid, uuid, date) from public, anon, authenticated, service_role;
+
+-- «Los laboratorios vencen el …, antes de la cirugía» (Piso; avisa, no impide). Vigencia del
+-- servicio (banderas.censo.vigencia_labs_dias, 30 de fábrica) sobre el más viejo de Hb, TP y plaquetas.
+create or replace function app.quirofano_aviso_vigencia(p_cirugia uuid, p_fecha date) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  e public.estancias;
+  v_dias integer;
+  v_viejo timestamptz;
+  v_vence date;
+  l jsonb;
+begin
+  select x.* into e from public.cirugias c join public.estancias x on x.id = c.estancia_id and x.servicio_id = c.servicio_id
+   where c.id = p_cirugia;
+  if e.id is null or not e.requiere_protocolo or p_fecha is null then
+    return '[]'::jsonb;
+  end if;
+  v_dias := greatest(coalesce((app.config_censo(e.servicio_id) ->> 'vigencia_labs_dias')::integer, 30), 1);
+  l := app.censo_labs_vigentes(e.id);
+  select min((l -> k ->> 'tomado_en')::timestamptz) into v_viejo
+    from unnest(array['hb', 'tp', 'plaquetas']) k where l -> k is not null;
+  if v_viejo is null then
+    return '[]'::jsonb;
+  end if;
+  v_vence := app.fecha_local(v_viejo, app.zona_horaria_unidad(e.unidad_id)) + v_dias;
+  if v_vence >= p_fecha then
+    return '[]'::jsonb;
+  end if;
+  return jsonb_build_array(jsonb_build_object('clave', 'vence_antes', 'texto',
+    'Los laboratorios vencen el ' || app.fecha_dia_mes(v_vence) || ', antes de la cirugía.'));
+end $$;
+revoke all on function app.quirofano_aviso_vigencia(uuid, date) from public, anon, authenticated, service_role;
 
 -- El material de una estancia de Piso: ¿lo requiere? ¿está al menos solicitado? Nombre y estado.
 create or replace function app.material_de_estancia(e public.estancias) returns jsonb
@@ -476,6 +508,7 @@ begin
 
   v_avisos := app.quirofano_avisos(v_unidad, p_sala, v_lugar, p_inicio, v_fin, array[p.id])
               || app.quirofano_aviso_cirujano(v_servicio, v_cirujano, p.fecha)
+              || app.quirofano_aviso_vigencia(c.id, p.fecha)
               || case when m.id is not null and m.estado <> 'confirmado'
                       then jsonb_build_array(jsonb_build_object('clave', 'material_sin_confirmar', 'texto',
                              'El material (' || m.nombre || ') aún no está confirmado.'))
@@ -559,7 +592,8 @@ begin
   insert into public.programacion_cambios (unidad_id, servicio_id, programacion_id, tipo, antes, despues, lote, por)
   values (v_unidad, v_servicio, p.id, 'movida', app.programacion_foto(antes), app.programacion_foto(p), v_lote, v_quien);
   v_avisos := app.quirofano_avisos(v_unidad, p_sala, v_lugar, p_inicio, v_fin, array[p.id]) || v_avisos
-              || app.quirofano_aviso_cirujano(v_servicio, (select c.cirujano_id from public.cirugias c where c.id = p.cirugia_id), p.fecha);
+              || app.quirofano_aviso_cirujano(v_servicio, (select c.cirujano_id from public.cirugias c where c.id = p.cirugia_id), p.fecha)
+              || app.quirofano_aviso_vigencia(p.cirugia_id, p.fecha);
   return jsonb_build_object('programacion_id', p.id, 'lote', v_lote, 'version', p.version, 'fecha', p.fecha,
                             'turno', p.turno, 'estado', p.estado, 'avisos', v_avisos,
                             'nombre', app.nombre_de_programacion(p));

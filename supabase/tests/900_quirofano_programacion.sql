@@ -576,7 +576,14 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 20, 480), 90);
   assert (r ->> 'cirugia_id')::uuid = pg_temp.k('cx1') and r ->> 'estado_paciente' = 'programado', r::text;
+  assert not (r -> 'avisos' @> '[{"clave": "vence_antes"}]'), r::text;
   perform pg_temp.guardar('pr1b', (r ->> 'programacion_id')::uuid);
+  -- Los laboratorios de Piso valen 30 días: a 45 días, avisa (no impide); y se regresa.
+  r := app.fn_mover_programacion(pg_temp.k('pr1b'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 45, 480));
+  assert r -> 'avisos' @> '[{"clave": "vence_antes"}]', r::text;
+  assert (select x ->> 'texto' from jsonb_array_elements(r -> 'avisos') x where x ->> 'clave' = 'vence_antes')
+         like 'Los laboratorios vencen el %, antes de la cirugía.', r::text;
+  perform app.fn_mover_programacion(pg_temp.k('pr1b'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 20, 480));
 end $$;
 
 -- ── 6. Deshacer ─────────────────────────────────────────────────────────────────────────────────

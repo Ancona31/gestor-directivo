@@ -271,11 +271,15 @@ export function TableroServicio({
     if (vista === "dia") setFecha(d.fecha);
     else if (lunesDe(d.fecha) !== lunesDe(fecha)) setFecha(d.fecha);
     if (telefono) setPanel("tablero");
+    const extra = r.avisos ?? [];
     avisar({
       titulo: `${p?.paciente ?? "Paciente"} · Programada`,
-      mensaje: `${lugarTxt(d)}. ${p?.origen === "piso" ? "En la ficha ya dice «Programado»." : "El médico que la mandó ya la ve."}`,
-      tono: "verde",
-      icono: "exito",
+      mensaje: [
+        `${lugarTxt(d)}. ${p?.origen === "piso" ? "En la ficha ya dice «Programado»." : "El médico que la mandó ya la ve."}`,
+        ...extra.map((a) => `${mayuscula(a)}.`),
+      ].join(" "),
+      tono: extra.length ? "naranja" : "verde",
+      icono: extra.length ? "atencion" : "exito",
     });
   };
 

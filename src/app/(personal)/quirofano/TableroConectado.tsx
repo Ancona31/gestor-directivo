@@ -49,6 +49,7 @@ const AVISOS_DE_LA_BASE = new Set([
   "material_regresa",
   "cirujano_ausente",
   "material_sin_confirmar",
+  "vence_antes",
 ]);
 
 const resultado = (r: ResultadoProgramar): ResultadoAccion =>
