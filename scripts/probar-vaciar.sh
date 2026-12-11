@@ -54,6 +54,8 @@ CONSERVADAS+=" privado.codigo_fallos privado.telefonos_personal public.envios_co
 CONSERVADAS+=" public.proveedores_miembros"
 # 1020 · Material: catálogo de claves.
 CONSERVADAS+=" public.claves_material_nacional public.claves_material public.claves_equivalentes"
+# 1030 · Material: sistemas de osteosíntesis y juegos completos.
+CONSERVADAS+=" public.juegos_material public.juego_claves public.sistemas_material public.sistema_renglones"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done

@@ -1120,7 +1120,22 @@ begin
     ('app.buscar_claves_material(text, text, integer)', '{authenticated}'),
     ('app.clave_material(text)', '{authenticated}'),
     ('app.fn_editar_clave_material(text, text, text[], boolean, integer)', '{authenticated}'),
-    ('app.fn_marcar_equivalencia(text, text, text)', '{authenticated}');
+    ('app.fn_marcar_equivalencia(text, text, text)', '{authenticated}'),
+    -- 1030–1032 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
+    -- prefijos CIE-9 en columnas generadas y CHECK; siembra interna por servicio; lecturas para
+    -- jefe, personal y quirófano; escrituras solo de la jefatura).
+    ('app.nombre_material_comparable(text)', '{authenticated,service_role}'),
+    ('app.prefijos_cie9_validos(text[])', '{authenticated,service_role}'),
+    ('app.sembrar_sistemas_material(uuid)', '{}'),
+    ('app.renglon_de_texto(text)', '{}'),
+    ('app.prefijos_cie9_de(text[])', '{}'),
+    ('app.sistemas_material(text, text)', '{authenticated}'),
+    ('app.sistema_material(uuid)', '{authenticated}'),
+    ('app.regiones_sistemas_material()', '{authenticated}'),
+    ('app.juegos_material()', '{authenticated}'),
+    ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{authenticated}'),
+    ('app.fn_activar_sistema_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_guardar_juego_material(uuid, text, text[], integer)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
