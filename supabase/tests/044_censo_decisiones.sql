@@ -301,7 +301,8 @@ begin
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 0.3);
   assert pg_temp.claves('urg') = array['tsh_baja'];
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_tsh => 1.5, p_hb => 9.5);
-  assert (app.semaforo_prequirurgico(pg_temp.est('urg')) ->> 'color') = 'amarillo' and pg_temp.claves('urg') = array['hb_baja'];
+  -- 0960 (Ángel, 11 dic): la Hb menor de 10 ya no es amarilla: detiene, roja, con su número.
+  assert (app.semaforo_prequirurgico(pg_temp.est('urg')) ->> 'color') = 'rojo' and pg_temp.claves('urg') = array['hb_baja'];
   perform app.fn_capturar_laboratorios(pg_temp.k('urg'), p_tomado_en => now(), p_hb => 12);
   -- Con recomendaciones cuenta como hecha
   perform app.fn_capturar_valoracion(pg_temp.k('urg'), 'vpa', 'apto_con_recomendaciones', p_nota => 'Con monitoreo invasivo');

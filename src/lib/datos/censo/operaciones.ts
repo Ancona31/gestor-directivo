@@ -1882,6 +1882,35 @@ export async function deshacerSinProtocolo(
   return { estado: r.estado };
 }
 
+/**
+ * «Programar de todos modos» con laboratorios alterados (0960): jefe y médicos de base, motivo
+ * obligatorio; si además falta protocolo, la base pone también la marca de 0641. Idempotente.
+ */
+export async function programarConLabsAlterados(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { motivo: MotivoSinProtocolo; nota?: string; clave?: string },
+): Promise<{ excepcionId: string; estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_programar_con_labs_alterados", {
+    p_estancia: estanciaId,
+    p_motivo: d.motivo,
+    p_nota: d.nota,
+    p_clave_idempotencia: d.clave,
+  })) as { excepcion_id: string; estado: EstadoEstancia };
+  return { excepcionId: r.excepcion_id, estado: r.estado };
+}
+
+/** Deshace «Programar de todos modos» (quien la puso o el jefe): los valores vuelven a detener. */
+export async function deshacerLabsAlterados(
+  cliente: ClienteSupabase,
+  excepcionId: string,
+): Promise<{ estado: EstadoEstancia }> {
+  const r = (await llamar(cliente, "fn_deshacer_labs_alterados", {
+    p_excepcion: excepcionId,
+  })) as { estado: EstadoEstancia };
+  return { estado: r.estado };
+}
+
 // ── «Iniciar protocolo quirúrgico» (0510) ────────────────────────────────────────
 /** La propuesta: cada renglón del protocolo con lo que ya tiene el paciente. */
 export async function leerProtocoloPropuesto(

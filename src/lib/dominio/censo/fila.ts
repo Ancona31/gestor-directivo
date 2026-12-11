@@ -182,6 +182,33 @@ export interface SinProtocoloCompleto {
   faltan: MotivoProtocolo[];
 }
 
+/**
+ * «Programar de todos modos» con laboratorios alterados (0960; Ángel, 11 dic): quién, cuándo, por
+ * qué y los valores que tenía al ponerse (`registrado`); `valores` son los graves vigentes que cubre.
+ */
+export interface LabsAlteradosCubiertos {
+  origen: "excepcion";
+  id: string;
+  motivo: string;
+  motivo_texto: string;
+  nota: string | null;
+  en: string;
+  por: string | null;
+  puede_deshacer: boolean;
+  registrado: { clave: string; valor: number; texto: string }[];
+  valores: MotivoProtocolo[];
+}
+
+/**
+ * El letrero rojo del programado (app.labs_alterados_con, 0960): Hb para transfundir o glucosa no
+ * operable vigentes. No lo desprograma («Programado» es un hecho); se dice y se avisa.
+ */
+export interface LabsAlterados {
+  alterado: boolean;
+  motivos: { clave: string; texto: string }[];
+  desde: string | null;
+}
+
 export interface JuicioProtocolo {
   listo: boolean;
   requiere: boolean;
@@ -194,6 +221,8 @@ export interface JuicioProtocolo {
   avisos?: MotivoProtocolo[];
   /** Camino 2 vigente: lo que falta ya no detiene el paso; se dice aquí. */
   sin_protocolo_completo?: SinProtocoloCompleto;
+  /** «Programar de todos modos» vigente: los graves que cubre ya no detienen; se dicen aquí. */
+  labs_alterados?: LabsAlteradosCubiertos;
 }
 
 export interface SalidaMarcada {
@@ -311,6 +340,8 @@ export interface FilaCenso {
    * reconocidos por su nombre: la tarjeta del pase y los mosaicos de la ficha (flecha ▴▾).
    */
   labs_ultimos?: LabsUltimos;
+  /** Solo el programado (0960): su letrero rojo de laboratorios alterados. */
+  labs_alterados?: LabsAlterados | null;
   /** Vigencia de los laboratorios requeridos (app.vigencia_labs, 0155), calculada al leer. */
   vigencia_labs?: VigenciaLabs | null;
   hb_posquirurgica: { valor: number; tomado_en: string; cirugia_id: string | null } | null;
