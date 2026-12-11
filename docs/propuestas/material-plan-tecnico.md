@@ -297,3 +297,78 @@ otro servicio; 40001 hint `conflicto_version`):
 
 Sin verificar aquí: recorrido con sesión real de jefe (no hay Supabase Auth local; se recorrió con
 una página temporal que llamaba las mismas funciones en la base local) y `tipos:bd:verificar` (CI).
+
+## 8. Etapa 5: hecha (11-dic) — resolver proveedor y aviso de cambio de proveedor
+
+Migraciones 1050 (resolver) y 1051 (aviso); prueba `supabase/tests/1050_material_resolver_proveedor.sql`
+(dos unidades). Solo base de datos: no toca la app ni `proveedores/` (etapa 4), ni nada de Quirófano.
+
+**Resolver (1050).** Todo interno: sin EXECUTE para `authenticated`, `anon` ni `service_role` (igual
+que `app.contratos_de_claves_en`); Quirófano lo llama desde sus funciones `security definer`, que
+sacan el servicio de la sesión y lo pasan en `p_servicio`. Todo filtra por `p_servicio`; nulo → 22023.
+Sin precios.
+
+- `app.proveedores_de_claves(p_servicio uuid, p_claves text[], p_fecha date)` → `clave text,
+  empresa_id uuid, empresa text, contrato_id uuid, en_extension boolean`. Una fila por clave pedida,
+  en el orden de su primera aparición, canónica (`0607251642` = `060.725.1642`) y sin repetir; lo
+  que no tiene forma de clave sale tal cual (sin espacios) y sin proveedor; nulos y vacíos no salen.
+  `p_fecha` = fecha de la cirugía; nula = `app.hoy_del_servicio(p_servicio)`. Nadie la trae →
+  `empresa_id`, `empresa`, `contrato_id` nulos y `en_extension` false (se pide igual: «Sin
+  proveedor»). La regla es `app.contratos_de_claves_en` (etapa 2), sin copiarla: periodo nominal,
+  «Pasarlo a este proveedor» y extensión.
+- Equivalentes: **no cuentan solas** (§2 y §8: cada clave conserva su clave y su precio; si ya no
+  está contratada, se *ofrece* su equivalente). Para ofrecerla:
+  `app.equivalentes_contratadas(p_servicio, p_claves text[], p_fecha)` → `clave, equivalente,
+  empresa_id, empresa, contrato_id, en_extension`: de las pedidas que nadie trae esa fecha, sus
+  equivalentes («misma») que sí trae alguien.
+- `app.claves_de_juego(p_servicio uuid, p_juego uuid)` → `clave text`: claves activas del juego en
+  su orden, sin las que el servicio ocultó (como las ve el médico); 0 filas si el juego no es del
+  servicio. Un renglón «juego» se resuelve con
+  `app.proveedores_de_claves(s, array(select clave from app.claves_de_juego(s, j)), fecha)`.
+- `proveedores_miembros.referencia_externa` ya es `uuid` (0819) y `app.empresa_proveedora` la compara
+  contra `empresas_proveedoras.id` filtrando por el servicio en los dos lados: no hay conversión de
+  texto que pueda fallar; no se cambió nada.
+
+**Aviso (1051).** `public.material_cambios_proveedor`: `id, unidad_id, servicio_id, claves text[]`
+(canónicas, ordenadas), `vigente_desde date`, `vigente_hasta date` (exclusivo; nulo = sin fin; columna
+agregada al acuerdo para acotar el periodo), `empresa_anterior uuid` y `empresa_nueva uuid` (nula =
+nadie), `motivo text` (las escrituras que lo causaron, en llano: «Contrato nuevo, grupo agregado,
+clave agregada», «Pasado a otro proveedor…», «Cambio de vigencia», «Clave quitada, grupo
+quitado»…), `creado_en`, `creado_por` (quien escribió). Llaves compuestas a servicios, empresas y
+personal. RLS activo y forzado: lectura solo jefatura del servicio; nadie escribe directo (ni
+`service_role`). Exenta de auditoría como bitácora de solo inserción (guarda 8): la escribe solo el
+disparador y las tablas de contrato que lo causan ya están auditadas.
+
+- **De raíz.** Disparador `reparto_antes` (BEFORE por fila) en `contratos_material`,
+  `contrato_grupos`, `contrato_claves` y `contrato_extensiones`: en la primera escritura de la
+  transacción para un servicio toma un candado por servicio (`pg_advisory_xact_lock`) y una foto de
+  «quién trae qué» (`app.reparto_claves_material`: por clave, tramos con la empresa, evaluando
+  `app.contratos_de_claves_en` en cada fecha donde puede cambiar). Disparador de restricción
+  `avisar_cambio_proveedor` (diferido al confirmar): vuelve a tomar el reparto, compara
+  (`app.cambios_de_reparto_material`) e inserta **una fila por (vigente_desde, vigente_hasta,
+  empresa_anterior, empresa_nueva)** con sus claves. Así lo emite cualquier escritura de esas tablas,
+  incluida la carga por Excel de la etapa 4, sin tocar nada.
+- Emite: alta de contrato (también un contrato nuevo **sin claves** que corta la extensión de su
+  empresa), «Pasarlo a este proveedor», agregar o quitar grupo, agregar clave, cambio de vigencia
+  que cambia quién trae algo. **No emite** si al confirmar nada cambió: precio, anotar o anular
+  extensión (no cambian quién trae nada: la extensión sale de las fechas), mover clave entre grupos
+  del mismo contrato, editar número o partida, una vigencia que no cambia quién trae, quitar y volver
+  a poner en la misma transacción, una escritura que falla. Un contrato nuevo de la misma empresa no
+  es cambio.
+- En pruebas de una sola transacción: `set constraints avisar_cambio_proveedor immediate` dispara lo
+  pendiente (y `… deferred` lo regresa). Con `set constraints all immediate` (casi todas las pruebas)
+  sale al final de cada sentencia, pasos intermedios incluidos.
+
+**Para Quirófano.** Colgar el AFTER INSERT en `material_cambios_proveedor`: pedidos abiertos del
+`servicio_id` con alguna de `claves` (piezas o claves de sus juegos) y fecha de cirugía nula o dentro
+de `[vigente_desde, vigente_hasta)`; volver a resolver con `app.proveedores_de_claves` y regresar a
+«Solicitado» solo si el proveedor guardado es otro. Sin fecha: §8 dice que pasan al nuevo; sugerencia,
+resolver con `greatest(hoy, vigente_desde)`. `empresa_nueva` nula = queda sin proveedor (la confirma
+jefatura a mano, §6) y se ofrece la equivalente (`app.equivalentes_contratadas`). El disparador corre
+al confirmar la transacción de la jefatura, con su sesión.
+
+**Pendiente.** El aviso visible para la jefatura («N claves cambian de proveedor» al aplicar) no se
+hizo: va en la pantalla de proveedores (carpeta de la etapa 4) o en el «Aplicar» del Excel; la tabla
+ya la puede leer la jefatura. El conteo de pedidos es de Quirófano. Rendimiento: cada escritura de
+contrato calcula el reparto del servicio dos veces (una evaluación por fecha de corte); con decenas de
+contratos por año es inmediato, a revisar si se acumulan muchos años.
