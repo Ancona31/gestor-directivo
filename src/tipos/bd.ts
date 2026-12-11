@@ -2609,6 +2609,9 @@ export type Database = {
 "quirofano_aviso_cirujano":
 { Args: { "p_cirujano": string,"p_fecha": string,"p_servicio": string }; Returns: Json
                            },
+"quirofano_aviso_vigencia":
+{ Args: { "p_cirugia": string,"p_fecha": string }; Returns: Json
+                           },
 "quirofano_avisos":
 { Args: { "p_excluir": (string)[],"p_fin": string,"p_inicio": string,"p_lugar": Json,"p_sala": string,"p_unidad": string }; Returns: Json
                            },
