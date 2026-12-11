@@ -278,6 +278,8 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
     await expect(page).toHaveURL(/\/entrar\/segundo-factor/);
     await page.getByRole("button", { name: "Registrar huella o cara" }).click();
     await expect(page).toHaveURL(/\/jefatura$/);
+    // El tablero agrupa los avisos de acceso en un renglón; el aviso de la recuperación está ahí.
+    await page.getByRole("button", { name: /avisos? de acceso/ }).click();
     await expect(
       page.getByText("Se restableció tu acceso con el código de recuperación"),
     ).toBeVisible();
