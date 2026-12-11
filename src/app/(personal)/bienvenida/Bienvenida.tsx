@@ -117,7 +117,7 @@ export function Bienvenida({
           <div className="flex flex-col items-center gap-3 pt-4 text-center">
             <IconoRecuadro icono="reloj" color="naranja" className="size-14! rounded-[14px]!" />
             <h1 className="text-titulo-1 text-balance text-texto">
-              Los enlaces se van a apagar el {fecha}
+              {fecha ? `Los enlaces se van a apagar el ${fecha}` : "Los enlaces se van a apagar"}
             </h1>
             <p className="text-subencabezado text-pretty text-texto-secundario">
               Crea tu PIN ahora (1 minuto). Después entrarás con tu nombre y PIN, o con tu huella.
@@ -140,7 +140,10 @@ export function Bienvenida({
             <IconoRecuadro icono="reloj" color="gris" className="size-14! rounded-[14px]!" />
             <h1 className="text-titulo-1 text-balance text-texto">Entraste con tu enlace</h1>
             <p className="text-subencabezado text-pretty text-texto-secundario">
-              Te lo volveremos a pedir la próxima vez. El {fecha} el enlace deja de servir.
+              Te lo volveremos a pedir la próxima vez.{" "}
+              {fecha
+                ? `El ${fecha} el enlace deja de servir.`
+                : "Pronto el enlace dejará de servir."}
             </p>
           </div>
           <Boton tamano="grande" ancho="completo" className="mt-auto" onClick={empezar}>

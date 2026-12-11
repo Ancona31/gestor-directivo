@@ -1,7 +1,7 @@
 import type { TipoCodigo } from "@/lib/acceso/codigos";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { esModerador } from "@/lib/datos/acceso";
-import { codigosNuevos } from "./pimienta";
+import { codigosNuevos, esFaltaDePimienta, SIN_CLAVE } from "./pimienta";
 
 /**
  * Códigos de un solo uso que da el moderador de la colegiada (0810; plan técnico de Acceso §8): el
@@ -16,18 +16,28 @@ export interface CodigoGenerado {
   codigo: string;
   /** bytea para PostgREST («\\x…»): fn_nuevo_codigo_alta y fn_dar_codigo_pin. */
   huella: string;
-  /** 64 hex: el campo «huella» de cada elemento de fn_alta_colegiada_en_bloque. */
+  /** 64 hex, sin versión: el campo «huella» de fn_alta_colegiada_en_bloque (contrato). */
   huellaHex: string;
+  /** Versión de la pimienta (app.version_de_codigos_nuevos tras el alta en bloque). */
+  version: number;
 }
 
-/** Null si quien llama no modera ahora (o se pidió un número fuera de 1–200). */
+/**
+ * Null si quien llama no modera ahora (o se pidió un número fuera de 1–200); SIN_CLAVE si la
+ * pimienta del servidor no sirve.
+ */
 export async function codigosParaModerador(
   cliente: ClienteSupabase,
   tipo: TipoCodigo,
   cuantos = 1,
-): Promise<CodigoGenerado[] | null> {
+): Promise<CodigoGenerado[] | null | typeof SIN_CLAVE> {
   if (tipo !== "alta" && tipo !== "pin") return null;
   if (!Number.isInteger(cuantos) || cuantos < 1 || cuantos > 200) return null;
   if (!(await esModerador(cliente).catch(() => false))) return null;
-  return codigosNuevos(cuantos);
+  try {
+    return codigosNuevos(cuantos);
+  } catch (e) {
+    if (esFaltaDePimienta(e)) return SIN_CLAVE;
+    throw e;
+  }
 }

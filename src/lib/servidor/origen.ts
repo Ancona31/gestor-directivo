@@ -40,6 +40,38 @@ export function ipDelCliente(cabeceras: Cabeceras, entorno: Entorno = process.en
   return null;
 }
 
+/**
+ * El origen de una IP para los frenos (cuarta auditoría, E; igual que app.origen_de_ip en la base):
+ * IPv4 tal cual; IPv6 por su red /48 («2001:db8:1::/48»), así un cliente con muchas direcciones
+ * (su /64 o su /56) es un solo origen. Una IPv4 dentro de IPv6 (::ffff:a.b.c.d) es esa IPv4. Null
+ * sin IP o si no es una IP.
+ */
+export function origenDeIp(ip: string | null | undefined): string | null {
+  const texto = ip?.trim().toLowerCase() ?? "";
+  const tipo = isIP(texto);
+  if (tipo === 4) return texto;
+  if (tipo !== 6) return null;
+  const mapeada = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(texto);
+  if (mapeada) return mapeada[1];
+  const sinZona = texto.split("%")[0];
+  const [cabeza, cola] = sinZona.split("::");
+  const partes = (t: string | undefined) => (t ? t.split(":") : []);
+  const izquierda = partes(cabeza);
+  // Una IPv4 al final ocupa dos grupos; para el /48 solo importan los tres primeros.
+  const derecha = partes(cola).flatMap((g) => (g.includes(".") ? ["0", "0"] : [g]));
+  const grupos = sinZona.includes("::")
+    ? [
+        ...izquierda,
+        ...Array(Math.max(0, 8 - izquierda.length - derecha.length)).fill("0"),
+        ...derecha,
+      ]
+    : izquierda.flatMap((g) => (g.includes(".") ? ["0", "0"] : [g]));
+  return `${grupos
+    .slice(0, 3)
+    .map((g) => parseInt(g || "0", 16).toString(16))
+    .join(":")}::/48`;
+}
+
 const HOST_VALIDO = /^[a-z0-9.-]+(:\d{1,5})?$|^\[[0-9a-f:.]+\](:\d{1,5})?$/i;
 
 /** Origen (protocolo://host[:puerto]) de un texto, o null si no es una URL http(s). */

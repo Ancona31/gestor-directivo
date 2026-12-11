@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
+  compartirCodigoDe,
   esperarResultado,
   llenarPersonas,
   simularMenuDeCompartir,
@@ -190,7 +191,7 @@ test("agregar con teléfonos: revisión al escribir, envío con resultados mixto
   await expect(resultado.getByRole("button", { name: "Imprimir hoja (2)" })).toBeVisible();
 
   // Compartir a mano: el menú del teléfono con el mensaje completo; al volver, «¿Le enviaste…?».
-  await resultado.getByRole("button", { name: `Compartir el código de ${p.eva}` }).click();
+  await compartirCodigoDe(page, resultado, p.eva);
   await expect(
     resultado.getByRole("heading", { name: /^¿Le enviaste su código a Dra\. Eva Sin/ }),
   ).toBeVisible();
@@ -242,11 +243,13 @@ test("en computadora: copiar el mensaje; «Mandar otro código de alta» y «Mej
   await alta.getByRole("button", { name: "Vista previa (1)" }).click();
   await page.getByRole("button", { name: "Agregar y enviar códigos" }).click();
   const resultado = await esperarResultado(page, "1 persona agregada");
-  await resultado.getByRole("button", { name: `Compartir el código de ${gil}` }).click();
-  // Sin menú de compartir: «copia el mensaje».
-  await expect(
-    resultado.getByRole("heading", { name: /^Código para Dr\. Gil Copia/ }),
-  ).toBeVisible();
+  // Sin menú de compartir: «copia el mensaje» (si el mensaje aún se prepara, se vuelve a tocar).
+  await expect(async () => {
+    await resultado.getByRole("button", { name: `Compartir el código de ${gil}` }).click();
+    await expect(
+      resultado.getByRole("heading", { name: /^Código para Dr\. Gil Copia/ }),
+    ).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await expect(
     resultado.getByText("En computadora no hay menú de compartir: copia el mensaje."),
   ).toBeVisible();

@@ -17,7 +17,8 @@ import { agregarALaColegiada, type PersonaDeLaHoja } from "@/lib/servidor/colegi
 import { origenPublico } from "@/lib/servidor/origen";
 import { agregarProveedores, type ProveedorAgregado } from "@/lib/servidor/proveedores";
 import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
-import { codigosParaJefatura } from "@/lib/servidor/privilegiado/pimienta";
+import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
+import { codigosParaJefatura, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 import {
   abrirSelloParaQuienEnvia,
   abrirSellosParaQuienEnvia,
@@ -510,6 +511,7 @@ async function crearCodigo(
   for (let intento = 0; intento < INTENTOS_23505; intento++) {
     const generados =
       (await codigosParaJefatura(cliente)) ?? (await codigosParaModerador(cliente, tipo));
+    if (generados === SIN_CLAVE) return { ok: false, error: CODIGO_SIN_CLAVE };
     if (!generados) return { ok: false, error: SIN_PERMISO };
     const [{ codigo, huella }] = generados;
     const args = { p_persona: personaId, p_huella: huella };
@@ -688,9 +690,14 @@ export async function leerTelefono(
 
 // ── (vi) Mensaje para compartir ──────────────────────────────────────────────
 
+/**
+ * Los datos del mensaje de esa persona; «sin_direccion» si su hospital no tiene dirección vigente
+ * (0822 lo impide; sería una base rota), «no_leido» si la lectura de la dirección falló (otra vez
+ * puede salir) o null si la persona ya no la administra quien llama.
+ */
 type DatosMensajeDe = (
   personaId: string,
-) => { nombre: string; servicio: string; direccion: string } | null;
+) => { nombre: string; servicio: string; direccion: string } | "sin_direccion" | "no_leido" | null;
 
 /**
  * Nombre de cada persona, su servicio y la dirección del hospital, con la sesión de quien llama
@@ -714,24 +721,33 @@ async function datosParaLosMensajes(cliente: ClienteSupabase): Promise<DatosMens
     const dePiso =
       piso.data?.find((p) => p.personal_id === personaId) ??
       proveedores.data?.find((p) => p.personal_id === personaId && p.activo);
-    if (dePiso)
+    if (dePiso) {
+      if (dirPiso.error) return "no_leido";
       return dp?.codigo
         ? { nombre: dePiso.nombre, servicio: dp.servicio, direccion: `${origen}/h/${dp.codigo}` }
-        : null;
+        : "sin_direccion";
+    }
     const deColegiada = colegiada.data?.find((p) => p.personal_id === personaId);
-    if (deColegiada)
+    if (deColegiada) {
+      if (dirColegiada.error) return "no_leido";
       return dc?.codigo
         ? {
             nombre: deColegiada.nombre,
             servicio: dc.anfitrion ?? dc.hospital,
             direccion: `${origen}/h/${dc.codigo}`,
           }
-        : null;
-    return null;
+        : "sin_direccion";
+    }
+    // Una lista que no se pudo leer (no el 42501 de quien no la administra): otra vez puede salir.
+    const fallida = [piso, colegiada, proveedores].some((r) => r.error && r.error.code !== "42501");
+    return fallida ? "no_leido" : null;
   };
 }
 
-const SIN_DIRECCION = "Tu hospital aún no tiene dirección fija: comparte el código de la hoja.";
+const SIN_DIRECCION =
+  "Tu hospital no tiene dirección para entrar. Avisa a quien administra la app.";
+const NO_LEIDO = "No se pudo armar el mensaje. Vuelve a intentarlo.";
+const YA_NO_ADMINISTRAS = "Esa persona ya no está en tu lista.";
 const SELLO_VENCIDO = "Ese código ya venció o tu sesión terminó.";
 
 /**
@@ -761,11 +777,19 @@ export async function mensajesParaCompartir(
     administraA(cliente),
   ).catch(() => sellos.slice(0, 200).map(() => null));
   if (!abiertos.some(Boolean)) return abiertos.map(() => ({ ok: false, error: SELLO_VENCIDO }));
-  const datosDe = await datosParaLosMensajes(cliente).catch(() => null);
+  // G7: un error al leer no es «sin dirección»: se dice tal cual (y se puede reintentar).
+  let datosDe: DatosMensajeDe;
+  try {
+    datosDe = await datosParaLosMensajes(cliente);
+  } catch {
+    return abiertos.map(() => ({ ok: false, error: NO_LEIDO }));
+  }
   return abiertos.map((d) => {
     if (!d) return { ok: false, error: SELLO_VENCIDO };
-    const datos = datosDe?.(d.personaId) ?? null;
-    if (!datos) return { ok: false, error: SIN_DIRECCION };
+    const datos = datosDe(d.personaId);
+    if (datos === "sin_direccion") return { ok: false, error: SIN_DIRECCION };
+    if (datos === "no_leido") return { ok: false, error: NO_LEIDO };
+    if (!datos) return { ok: false, error: YA_NO_ADMINISTRAS };
     return {
       ok: true,
       mensaje: mensajeParaCompartir({

@@ -34,6 +34,7 @@ import {
   bajaColegiada,
   cambiarDatosColegiada,
   cerrarEquiposColegiada,
+  quitarEsperaColegiada,
 } from "@/lib/servidor/colegiada";
 import { salirJefe } from "@/lib/servidor/jefatura";
 import { CambiarTelefono } from "../_acceso/CambiarTelefono";
@@ -198,11 +199,21 @@ export function Moderacion({
           else setError(r.error);
         }),
     };
+    const esperar = {
+      etiqueta: "Quitar la espera del PIN",
+      icono: "candado" as const,
+      alElegir: () =>
+        iniciar(async () => {
+          const r = await quitarEsperaColegiada(p.id);
+          if (r.ok) setAviso("Ya puede volver a intentar con su PIN.");
+          else setError(r.error);
+        }),
+    };
     if (p.estado === "baja") return [];
     return [
       mandar,
       tel,
-      ...(p.estado === "activo" ? [cerrar] : []),
+      ...(p.estado === "activo" ? [cerrar, esperar] : []),
       { etiqueta: "Cambiar datos", icono: "lapiz", alElegir: () => setDatos(p) },
       "separador",
       { etiqueta: "Dar de baja", icono: "basura", destructiva: true, alElegir: () => setBaja(p) },
