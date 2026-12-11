@@ -12,6 +12,11 @@
  * vencido, la VPO/VPA «no apto» y «grave» (como hoy). La lista de lo que es aviso es UNA: `AVISOS_DEL_PROTOCOLO`,
  * espejo de app.protocolo_es_aviso (0640). Mover un motivo de lado es cambiar esa lista (y la de la
  * base) con su prueba.
+ *
+ * Ángel cambió eso el 11 dic para dos valores (0960): la Hb menor de 10 (corte `hb_baja`) y la
+ * glucosa mayor del corte de descontrol DETIENEN (`GRAVES_DEL_PROTOCOLO`, espejo de
+ * app.protocolo_es_grave), con su número, hasta que llega un valor corregido o el jefe o un médico de
+ * base eligen «Programar de todos modos».
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
 import type { JuicioProtocolo, MotivoProtocolo } from "./fila";
@@ -19,12 +24,12 @@ import type { JuicioProtocolo, MotivoProtocolo } from "./fila";
 /** Las claves que el semáforo calcula: el resumen del embudo ya predice cómo quedan. */
 const DEL_SEMAFORO = new Set([
   "grave",
+  "hb_baja",
   "glucosa_alta",
   "tsh_critica",
   "vpo_no_apto",
   "vpa_no_apto",
   "falta_hb",
-  "hb_baja",
   "falta_tp",
   "tp_prolongado",
   "falta_plaquetas",
@@ -43,13 +48,12 @@ const DEL_SEMAFORO = new Set([
 
 /**
  * Analíticas fuera de rango: AVISAN, no bloquean (Ángel, 6 dic). Espejo exacto de
- * app.protocolo_es_aviso. «Grave» y VPO/VPA «no apto» no están: detienen el camino normal.
+ * app.protocolo_es_aviso. «Grave» y VPO/VPA «no apto» no están: detienen el camino normal. La
+ * Hb menor de 10 y la glucosa no operable salieron de aquí el 11 dic (0960): ahora detienen.
  */
 export const AVISOS_DEL_PROTOCOLO: ReadonlySet<string> = new Set([
-  "hb_baja",
   "tp_prolongado",
   "plaquetas_bajas",
-  "glucosa_alta",
   "tsh_elevada",
   "tsh_baja",
   "tsh_critica",
@@ -58,6 +62,17 @@ export const AVISOS_DEL_PROTOCOLO: ReadonlySet<string> = new Set([
 /** ¿El motivo avisa sin bloquear? */
 export function esAvisoDelProtocolo(clave: string): boolean {
   return AVISOS_DEL_PROTOCOLO.has(clave);
+}
+
+/**
+ * Valores graves (Ángel, 11 dic; 0960): detienen el «listo» aunque el protocolo esté completo; su
+ * salida es un valor corregido o «Programar de todos modos». Espejo exacto de app.protocolo_es_grave.
+ */
+export const GRAVES_DEL_PROTOCOLO: ReadonlySet<string> = new Set(["hb_baja", "glucosa_alta"]);
+
+/** ¿El motivo es un valor grave de laboratorio? */
+export function esGraveDelProtocolo(clave: string): boolean {
+  return GRAVES_DEL_PROTOCOLO.has(clave);
 }
 
 /** Laboratorios abiertos (su clave es el tipo del pendiente): se resuelven capturando una toma. */
@@ -124,7 +139,11 @@ export function textoMotivoProtocolo(
     valor === null ? m.texto : texto(valor);
   switch (m.clave) {
     case "hb_baja":
-      return con(v("hb"), (x) => `Hb ${num(x)}, menor de ${num(cfg.hb_baja)}`);
+      return con(
+        v("hb"),
+        (x) =>
+          `Corregir Hb ${num(x)}, menor de ${num(cfg.hb_baja)}${x < cfg.hb_transfusion ? " · anemia severa" : ""}`,
+      );
     case "tp_prolongado":
       return con(v("tp"), (x) => `TP ${num(x)} s, mayor de ${num(cfg.tp_prolongado_seg)} s`);
     case "plaquetas_bajas":
@@ -255,15 +274,11 @@ export function leyendaAvisos(avisos: readonly { texto: string; clave?: string }
 
 /**
  * Lo serio que ya no cambia el paso de un PROGRAMADO (Ángel, 6 dic: «Programado» es un hecho; ningún
- * laboratorio, valoración o «grave» lo regresa): «no apto», «grave» y lo rojo del semáforo.
+ * laboratorio, valoración o «grave» lo regresa): «no apto», «grave» y lo rojo del semáforo. La Hb
+ * para transfundir y la glucosa no operable no van aquí: el programado las trae en su letrero rojo
+ * («Labs alterados», `labs_alterados` de la base, 0960), con su aviso urgente al tratante y al jefe.
  */
-const SERIO_TRAS_PROGRAMAR = new Set([
-  "grave",
-  "vpo_no_apto",
-  "vpa_no_apto",
-  "glucosa_alta",
-  "tsh_critica",
-]);
+const SERIO_TRAS_PROGRAMAR = new Set(["grave", "vpo_no_apto", "vpa_no_apto", "tsh_critica"]);
 
 /**
  * «Se sugiere reprogramar: <motivo>» para un programado al que después le salió algo serio (un

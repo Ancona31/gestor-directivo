@@ -91,10 +91,13 @@ export function MarcaSinProtocolo({
   leyenda,
   faltan,
   dentroDeControl = false,
+  etiqueta = "Sin protocolo completo",
 }: {
   leyenda: string | null | undefined;
   faltan: readonly string[];
   dentroDeControl?: boolean;
+  /** «Sin protocolo completo» (0641) o «Labs alterados» (programar de todos modos, 0960). */
+  etiqueta?: string;
 }) {
   if (!leyenda) return null;
   return (
@@ -102,12 +105,64 @@ export function MarcaSinProtocolo({
       titulo={leyenda}
       lista={faltan}
       dentroDeControl={dentroDeControl}
-      datos={{ "data-marca-sin-protocolo": "" }}
+      datos={{ "data-marca-sin-protocolo": etiqueta }}
     >
       <span className="inline-flex shrink-0 items-center rounded-[7px] bg-naranja-suave px-2 text-pie leading-[22px] font-semibold text-naranja-texto">
-        Sin protocolo completo
+        {etiqueta}
       </span>
     </BurbujaIcono>
+  );
+}
+
+/**
+ * El letrero rojo del PROGRAMADO con Hb para transfundir o glucosa no operable (0960; Ángel, 11 dic):
+ * no se desprograma («Programado» es un hecho); se dice en rojo y el tratante y el jefe ya tienen su
+ * aviso urgente. En el renglón y la tarjeta, la insignia; al tocarla, los valores.
+ */
+export function MarcaLabsAlterados({
+  motivos,
+  dentroDeControl = false,
+}: {
+  motivos: readonly string[] | null | undefined;
+  dentroDeControl?: boolean;
+}) {
+  if (!motivos?.length) return null;
+  return (
+    <BurbujaIcono
+      titulo="Programado con laboratorios alterados"
+      lista={[...motivos, "Sigue programado: valóralo con el tratante."]}
+      dentroDeControl={dentroDeControl}
+      datos={{ "data-labs-alterados": "" }}
+    >
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-[7px] bg-rojo px-2 text-pie leading-[22px] font-semibold text-sobre-rojo">
+        <Icono nombre="atencion" tamano={12} grosor={2.4} />
+        Labs alterados
+      </span>
+    </BurbujaIcono>
+  );
+}
+
+/** El mismo letrero en la ficha, en un renglón que se lee sin tocar nada. */
+export function LetreroLabsAlterados({
+  motivos,
+}: {
+  motivos: readonly string[] | null | undefined;
+}) {
+  if (!motivos?.length) return null;
+  return (
+    <p
+      role="status"
+      data-letrero-labs-alterados=""
+      className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
+    >
+      <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
+      <span className="min-w-0">
+        Labs alterados: {motivos.join(" · ")}
+        <span className="block font-normal text-texto-secundario">
+          Sigue programado. Se avisó al tratante y al jefe.
+        </span>
+      </span>
+    </p>
   );
 }
 

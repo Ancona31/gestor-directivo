@@ -16,6 +16,11 @@
  */
 import type { TipoPendiente } from "./tipos";
 import { donacionDe, esEscrito, RECABAR_ESCRITO } from "./pedido";
+import {
+  capturadoDelLaboratorio,
+  estudiosDePendiente,
+  faltaDelLaboratorio,
+} from "./estudios-pendiente";
 
 export type TiempoPendiente = "pedir" | "recabar";
 
@@ -206,6 +211,13 @@ export function textoRecabar(p: {
   }
   // Escrito a mano con su categoría (u2): su texto es su nombre.
   const verbo = RECABAR_ESCRITO[p.tipo];
+  // «Laboratorio» con estudios marcados (0962): por partes, dice lo que falta y lo ya capturado.
+  const est = estudiosDePendiente(p);
+  if (desc && est && Object.keys(est.capturados).length) {
+    return [desc, faltaDelLaboratorio(est), capturadoDelLaboratorio(est)]
+      .filter(Boolean)
+      .join(" · ");
+  }
   if (desc && verbo && esEscrito(p.datos)) return `${verbo}: ${desc}`;
   if (desc && p.tipo === "interconsulta") return `${c.recabar} a ${desc}`;
   if (p.tipo === "donadores") {

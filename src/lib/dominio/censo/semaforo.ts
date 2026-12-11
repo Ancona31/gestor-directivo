@@ -4,9 +4,11 @@
  * mismos textos y mismo orden (primero lo rojo, luego lo amarillo). Nunca bloquea nada; solo
  * deduce el estado.
  *
- * - Rojo (no operable), SOLO: grave, glucosa > 190 (corte del servicio), TSH > 10, VPO o VPA "no apto".
+ * - Rojo (no operable), SOLO: grave, Hb menor del corte de transfusión (8) y glucosa mayor del
+ *   corte de descontrol (190), los dos con su número (0960, Ángel 11 dic: `labsGraves`), TSH > 10,
+ *   VPO o VPA "no apto".
  * - Amarillo (le falta algo o algo está fuera de rango): Hb,
- *   TP o plaquetas sin capturar o fuera de rango (Hb < 10, TP > 15 s, plaquetas < 150,000);
+ *   TP o plaquetas sin capturar o fuera de rango (Hb entre 8 y 10, TP > 15 s, plaquetas < 150,000);
  *   glucosa del diabético; TSH del tiroideo, TSH > 4.5 o < 0.4; ECG, tele de tórax, VPO o VPA
  *   con pendiente abierto; y, en protocolo (`enProtocolo`), la VPA sin vigente apta aunque su
  *   pendiente se haya cerrado sin capturarla (0598: la VPA es para todos, «sí o sí»).
@@ -70,6 +72,44 @@ const VALORACION_HECHA: readonly (ResultadoValoracion | null | undefined)[] = [
 
 const miles = (n: number) => n.toLocaleString("en-US");
 
+/** Un valor grave de laboratorio (0960): detiene el «listo» y su texto lleva el número. */
+export interface LabGrave {
+  clave: "hb_baja" | "glucosa_alta";
+  texto: string;
+  valor: number;
+}
+
+/**
+ * Los valores vigentes que detienen el camino normal (Ángel, 11 dic), en su orden: Hb menor del
+ * corte de Hb baja (10; «programar con menos de 10 de hemoglobina, esa es la regla») y glucosa mayor
+ * del corte de descontrol. Equivale a `app.labs_graves` (0960): los cortes son los del servicio y el
+ * número va tal cual («Corregir Hb 9.9, menor de 10»). Una sola clave por la Hb; debajo del corte
+ * de transfusión el texto añade «anemia severa».
+ */
+export function labsGraves(
+  labs: Partial<Record<keyof LabsVigentes, { valor: number } | null>>,
+  cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
+): LabGrave[] {
+  const g: LabGrave[] = [];
+  const hb = labs.hb?.valor ?? null;
+  if (hb !== null && hb < cfg.hb_baja) {
+    g.push({
+      clave: "hb_baja",
+      texto: `Corregir Hb ${hb}, menor de ${cfg.hb_baja}${hb < cfg.hb_transfusion ? " · anemia severa" : ""}`,
+      valor: hb,
+    });
+  }
+  const glucosa = labs.glucosa?.valor ?? null;
+  if (glucosa !== null && glucosa > cfg.glucosa_no_operable) {
+    g.push({
+      clave: "glucosa_alta",
+      texto: `Glucosa ${glucosa} mg/dL, mayor de ${cfg.glucosa_no_operable}`,
+      valor: glucosa,
+    });
+  }
+  return g;
+}
+
 export function semaforoPrequirurgico(
   e: EntradaSemaforo,
   cfg: ConfigCenso = CONFIG_CENSO_FABRICA,
@@ -85,9 +125,7 @@ export function semaforoPrequirurgico(
     rojo("grave", m ? `Grave: ${m}` : "Grave");
   }
   const glucosa = valor("glucosa");
-  if (glucosa !== null && glucosa > cfg.glucosa_no_operable) {
-    rojo("glucosa_alta", `Glucosa mayor de ${cfg.glucosa_no_operable} mg/dL`);
-  }
+  for (const g of labsGraves(e.labs, cfg)) rojo(g.clave, g.texto);
   const tsh = valor("tsh");
   if (tsh !== null && tsh > cfg.tsh_critica) {
     rojo("tsh_critica", `TSH mayor de ${cfg.tsh_critica}: probable hipotiroidismo sin control`);
@@ -101,8 +139,8 @@ export function semaforoPrequirurgico(
   const hayRojo = motivos.length > 0;
 
   const hb = valor("hb");
+  // La Hb menor de hb_baja ya salió arriba, roja y con su número (labsGraves).
   if (hb === null) amarillo("falta_hb", "Falta hemoglobina");
-  else if (hb < cfg.hb_baja) amarillo("hb_baja", `Hb menor de ${cfg.hb_baja} g/dL`);
   const tp = valor("tp");
   if (tp === null) amarillo("falta_tp", "Falta tiempo de protrombina");
   else if (tp > cfg.tp_prolongado_seg) {

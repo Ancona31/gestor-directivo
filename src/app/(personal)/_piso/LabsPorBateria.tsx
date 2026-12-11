@@ -425,6 +425,7 @@ export function CapturarLabs({
   sugerencias,
   alCerrar,
   alGuardar,
+  estudios,
 }: {
   abierto: boolean;
   /** Solo el internamiento y su ingreso (la toma no puede ser anterior a dos años). */
@@ -439,9 +440,15 @@ export function CapturarLabs({
   alCerrar: () => void;
   /** `cerrado`: el pendiente que se recababa quedó cerrado (la tarjeta se puede quitar). */
   alGuardar: (cerrado: boolean) => void;
+  /**
+   * «Laboratorio» con estudios marcados (0962; Ángel, 11 dic): solo los que le faltan, en su orden;
+   * sus números entran a laboratorios como cualquier toma.
+   */
+  estudios?: readonly FijoBateria[];
 }) {
   const piso = usePiso();
-  const renglones = renglonesHabituales(true);
+  const renglones = estudios?.length ? [...estudios] : renglonesHabituales(true);
+  const ampliados = estudios?.length ? [] : RENGLONES_AMPLIADOS;
   const cfg = piso.configLabs;
   const [b, setB] = useState<BorradorBateria>(bateriaEnBlanco);
   const [clave, setClave] = useState(() => crypto.randomUUID());
@@ -612,7 +619,7 @@ export function CapturarLabs({
               setB(c);
             }}
             renglones={renglones}
-            ampliados={RENGLONES_AMPLIADOS}
+            ampliados={ampliados}
             unidades={{ pcr: unidadDe("pcr", cfg) }}
             juzgar={(k, v) => {
               // La glucosa en tres bandas (0711): rojo o amarillo, con sus límites.

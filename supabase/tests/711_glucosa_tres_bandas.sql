@@ -163,7 +163,7 @@ begin
   assert pg_temp.motivos('a') ? 'glucosa_alta', '191: no operable: ' || pg_temp.motivos('a');
   assert exists (select from jsonb_array_elements(app.censo_del_dia() -> 'pacientes') f,
                              jsonb_array_elements(f #> '{semaforo,motivos}') m
-                  where f ->> 'estancia_id' = pg_temp.k('a')::text and m ->> 'texto' = 'Glucosa mayor de 190 mg/dL');
+                  where f ->> 'estancia_id' = pg_temp.k('a')::text and m ->> 'texto' = 'Glucosa 191 mg/dL, mayor de 190'); -- 0960: con su número
   -- La alerta no genera pendientes.
   assert not exists (select from public.pendientes where estancia_id = pg_temp.k('a') and descripcion ilike '%glucosa%');
 end $$;

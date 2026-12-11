@@ -9,6 +9,8 @@ import {
   quitarDetencion,
   programarSinProtocolo,
   deshacerSinProtocolo,
+  programarConLabsAlterados,
+  deshacerLabsAlterados,
   pasarAOtroServicio,
   regresarAOrtopedia,
   responderRequiereCirugia,
@@ -605,6 +607,33 @@ export async function deshacerSinProtocoloAccion(
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
   if (!UUID.test(excepcionId)) return { ok: false, codigo: "dato", error: "No válido." };
   return conCaptura(estanciaId, (c) => deshacerSinProtocolo(c, excepcionId));
+}
+
+/**
+ * «Programar de todos modos» (0960): Hb para transfundir o glucosa no operable. Los mismos de 0641
+ * (jefe y médicos de base; la base lo comprueba desde la sesión), el mismo motivo obligatorio.
+ */
+export async function programarConLabsAlteradosAccion(
+  estanciaId: string,
+  d: { motivo: string; nota?: string; clave?: string },
+): Promise<RespuestaSalida<{ excepcionId: string; estado: EstadoEstancia }>> {
+  const motivo = MOTIVOS_SIN_PROTOCOLO.find((m) => m === d.motivo);
+  if (!motivo) return { ok: false, codigo: "dato", error: "Elige el motivo." };
+  const nota = texto(d.nota, 300);
+  if (motivo === "otro" && !nota) return { ok: false, codigo: "dato", error: "Escribe el motivo." };
+  const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
+  return conCaptura(estanciaId, (c) =>
+    programarConLabsAlterados(c, estanciaId, { motivo, nota: nota || undefined, clave }),
+  );
+}
+
+/** Deshace «Programar de todos modos» (quien la puso o el jefe). */
+export async function deshacerLabsAlteradosAccion(
+  estanciaId: string,
+  excepcionId: string,
+): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
+  if (!UUID.test(excepcionId)) return { ok: false, codigo: "dato", error: "No válido." };
+  return conCaptura(estanciaId, (c) => deshacerLabsAlterados(c, excepcionId));
 }
 
 /** Deshace la detención en su plazo (10 min, quien la puso o el jefe). */

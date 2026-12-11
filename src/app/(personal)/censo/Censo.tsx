@@ -79,8 +79,12 @@ import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
-import { MarcaReprogramar, MarcaSinProtocolo } from "@/componentes/censo/MarcaReprogramar";
-import { leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
+import {
+  MarcaLabsAlterados,
+  MarcaReprogramar,
+  MarcaSinProtocolo,
+} from "@/componentes/censo/MarcaReprogramar";
+import { leyendaLabsAlterados, leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { NombrePaciente } from "@/componentes/censo/NombrePaciente";
 import { TextoCama, type TamanosCama } from "@/componentes/censo/TextoCama";
@@ -1462,6 +1466,18 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
             <MarcaSinProtocolo
               leyenda={leyendaSinProtocolo(p.protocolo)}
               faltan={(p.protocolo?.sin_protocolo_completo?.faltan ?? []).map((x) => x.texto)}
+              dentroDeControl
+            />
+            <MarcaSinProtocolo
+              leyenda={leyendaLabsAlterados(p.protocolo)}
+              faltan={(p.protocolo?.labs_alterados?.registrado ?? []).map((x) => x.texto)}
+              etiqueta="Labs alterados"
+              dentroDeControl
+            />
+            <MarcaLabsAlterados
+              motivos={
+                p.labs_alterados?.alterado ? p.labs_alterados.motivos.map((x) => x.texto) : null
+              }
               dentroDeControl
             />
             <AlertasClinicasConBurbuja p={p} dentroDeControl />

@@ -6,6 +6,10 @@
  * el motivo sí obligatorio». Primero, TODO lo que falta (de la base); luego el motivo de un toque
  * (Urgencia · Indicación de la dirección o del servicio · No hay especialista en la unidad · Otro
  * con texto) y un solo botón. Con la marca puesta: quién, cuándo, lo que falta y «Deshacer».
+ *
+ * «Programar de todos modos» (0960; Ángel, 11 dic): con Hb para transfundir o glucosa no operable,
+ * la misma pantalla con su título; lo registrado lleva el valor. Si además falta protocolo, la
+ * misma decisión pone las dos marcas.
  */
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -16,7 +20,9 @@ import {
   type MotivoSinProtocolo,
 } from "@/lib/dominio/censo";
 import {
+  deshacerLabsAlteradosAccion,
   deshacerSinProtocoloAccion,
+  programarConLabsAlteradosAccion,
   programarSinProtocoloAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 
@@ -25,23 +31,30 @@ export interface FaltaSinProtocolo {
   rojo: boolean;
 }
 
+/** Una marca vigente: «Sin protocolo completo» (0641) o «Programar con labs alterados» (0960). */
+export interface MarcaSinProtocolo {
+  tipo: "protocolo" | "labs";
+  id: string;
+  leyenda: string;
+  puedeDeshacer: boolean;
+  esUrgenciaAceptada: boolean;
+}
+
 export function ProgramarSinProtocolo({
   estanciaId,
   nombre,
   faltan,
-  marca,
+  marcas,
+  graves = false,
 }: {
   estanciaId: string;
   nombre: string;
   /** Lo que falta o detiene (de la base), con su número. */
   faltan: readonly FaltaSinProtocolo[];
-  /** La marca vigente, si ya está puesta. */
-  marca: {
-    id: string;
-    leyenda: string;
-    puedeDeshacer: boolean;
-    esUrgenciaAceptada: boolean;
-  } | null;
+  /** Las marcas vigentes; vacío para pedirla. */
+  marcas: readonly MarcaSinProtocolo[];
+  /** Lo detiene un valor grave (Hb para transfundir, glucosa no operable): «de todos modos». */
+  graves?: boolean;
 }) {
   const router = useRouter();
   const [motivo, setMotivo] = useState<MotivoSinProtocolo | null>(null);
@@ -54,14 +67,19 @@ export function ProgramarSinProtocolo({
   function programar() {
     if (!motivo) return;
     iniciar(async () => {
-      const r = await programarSinProtocoloAccion(estanciaId, { motivo, nota, clave });
+      const r = await (graves ? programarConLabsAlteradosAccion : programarSinProtocoloAccion)(
+        estanciaId,
+        { motivo, nota, clave },
+      );
       if (!r.ok) setError(r.error);
       else router.push(ficha);
     });
   }
-  function deshacer(id: string) {
+  function deshacer(m: MarcaSinProtocolo) {
     iniciar(async () => {
-      const r = await deshacerSinProtocoloAccion(estanciaId, id);
+      const r = await (
+        m.tipo === "labs" ? deshacerLabsAlteradosAccion : deshacerSinProtocoloAccion
+      )(estanciaId, m.id);
       if (!r.ok) setError(r.error);
       else router.push(ficha);
     });
@@ -80,9 +98,17 @@ export function ProgramarSinProtocolo({
     </Lista>
   );
 
+  const accion = graves ? "Programar de todos modos" : "Programar sin protocolo";
+  const puesta = marcas.length > 0;
   return (
     <Pantalla
-      titulo={marca ? "Sin protocolo completo" : "Programar sin protocolo"}
+      titulo={
+        !puesta
+          ? accion
+          : marcas.some((m) => m.tipo === "labs")
+            ? "Programar de todos modos"
+            : "Sin protocolo completo"
+      }
       subtitulo={nombre}
       izquierda={
         <Boton variante="vidrio" tamano="compacto" onClick={() => router.push(ficha)}>
@@ -90,34 +116,62 @@ export function ProgramarSinProtocolo({
         </Boton>
       }
     >
-      <div className="flex flex-col gap-5 pb-8" data-sin-protocolo={marca ? "puesta" : "pedir"}>
-        {marca ? (
+      <div
+        className="flex flex-col gap-5 pb-8"
+        data-sin-protocolo={puesta ? "puesta" : "pedir"}
+        data-labs-alterados={
+          graves ? "pedir" : marcas.some((m) => m.tipo === "labs") ? "puesta" : undefined
+        }
+      >
+        {puesta ? (
           <>
-            <EstadoResumen color="amarillo" titulo="Listo para programar" detalle={marca.leyenda} />
+            {marcas.map((m) => (
+              <EstadoResumen
+                key={m.id}
+                color={m.tipo === "labs" ? "rojo" : "amarillo"}
+                titulo="Listo para programar"
+                detalle={m.leyenda}
+              />
+            ))}
             {faltan.length ? listaFaltan : null}
             <p className="px-1 text-pie text-texto-secundario">
-              Los pendientes del protocolo siguen abiertos. Al completarse, la marca se quita sola.
+              {marcas.some((m) => m.tipo === "labs")
+                ? "Al llegar un valor corregido, la marca se quita sola."
+                : "Los pendientes del protocolo siguen abiertos. Al completarse, la marca se quita sola."}
             </p>
-            {marca.puedeDeshacer ? (
-              <Boton
-                variante="tintado"
-                ancho="completo"
-                cargando={ocupado}
-                onClick={() => deshacer(marca.id)}
-              >
-                Deshacer «Sin protocolo completo»
-              </Boton>
-            ) : marca.esUrgenciaAceptada ? (
-              <p className="px-1 text-pie text-texto-secundario">
-                Viene de «Se opera aceptando el riesgo»: se deshace donde se decidió.
-              </p>
-            ) : null}
+            {marcas.map((m) =>
+              m.puedeDeshacer ? (
+                <Boton
+                  key={m.id}
+                  variante="tintado"
+                  ancho="completo"
+                  cargando={ocupado}
+                  onClick={() => deshacer(m)}
+                >
+                  {m.tipo === "labs"
+                    ? "Deshacer «Programar de todos modos»"
+                    : "Deshacer «Sin protocolo completo»"}
+                </Boton>
+              ) : m.esUrgenciaAceptada ? (
+                <p key={m.id} className="px-1 text-pie text-texto-secundario">
+                  Viene de «Se opera aceptando el riesgo»: se deshace donde se decidió.
+                </p>
+              ) : null,
+            )}
           </>
         ) : (
           <>
-            <Aviso tono="atencion" titulo="Al paciente le hacen falta cosas">
-              Se programa por excepción. Queda registrado quién, cuándo, el motivo y lo que faltaba.
-            </Aviso>
+            {graves ? (
+              <Aviso tono="error" titulo="Tiene laboratorios alterados">
+                Se programa por excepción. Queda registrado quién, cuándo, el motivo y el valor
+                alterado.
+              </Aviso>
+            ) : (
+              <Aviso tono="atencion" titulo="Al paciente le hacen falta cosas">
+                Se programa por excepción. Queda registrado quién, cuándo, el motivo y lo que
+                faltaba.
+              </Aviso>
+            )}
             {listaFaltan}
             <Lista titulo="Motivo (obligatorio)">
               {MOTIVOS_SIN_PROTOCOLO.map((m) => (
@@ -152,7 +206,7 @@ export function ProgramarSinProtocolo({
               disabled={!motivo || (motivo === "otro" && !nota.trim())}
               onClick={programar}
             >
-              Programar sin protocolo
+              {accion}
             </Boton>
           </>
         )}

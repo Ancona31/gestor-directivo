@@ -18,11 +18,14 @@ import {
   CICLO_DE_SOLICITUD,
   cierreDe,
   deAlta,
+  estudiosDePendiente,
   EMBUDO_DE_PENDIENTE,
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
   tiempoDe,
   type AsignacionPendiente,
+  type EstudiosDelPendiente,
+  type FijoBateria,
   type NodoHilo,
   type PendienteAbierto,
   type SolicitudPendiente,
@@ -119,6 +122,11 @@ export interface ContextoPendiente {
   formato?: "servicios" | "referencia";
   /** Vuelta de una serie que pide foto (0599): no se marca hecha sin ella. */
   exigeFoto?: boolean;
+  /**
+   * «Laboratorio» con estudios marcados (0962): los que faltan se capturan como números (entran a
+   * laboratorios); el estudio escrito aparte, con su resultado o foto.
+   */
+  estudios?: EstudiosDelPendiente;
 }
 
 /** Rol de quien mira: el jefe dirige, el médico de base asigna, el residente completa (0401). */
@@ -457,6 +465,8 @@ export function ProveedorPiso({
     paciente: { nombre: string };
     /** El pendiente que se recaba (0593): la base cierra ESE con lo suyo. */
     pendiente: { id: string; tipo: TipoPendiente; texto: string };
+    /** Solo estos renglones («Laboratorio» con estudios marcados, 0962). */
+    estudios?: readonly FijoBateria[];
   } | null>(null);
   const [diferir, setDiferir] = useState<PreguntaDiferir | null>(null);
   const preguntarSiDifiere = useCallback((p: PacienteParaDiferir, pendienteId?: string) => {
@@ -599,6 +609,18 @@ export function ProveedorPiso({
             ingreso_en: de.ingresoEn ?? new Date(0).toISOString(),
             paciente: { nombre: de.paciente ?? "" },
             pendiente: { id: pendienteId, tipo: de.tipo, texto },
+          });
+          return;
+        }
+        // «Laboratorio» con estudios marcados (0962; Ángel, 11 dic): primero sus números, que
+        // entran a laboratorios por la captura de siempre; después, si lo hay, el escrito aparte.
+        if (de.tipo === "lab_especial" && de.estudios?.faltan.length) {
+          setLabs({
+            estancia_id: de.estanciaId,
+            ingreso_en: de.ingresoEn ?? new Date(0).toISOString(),
+            paciente: { nombre: de.paciente ?? "" },
+            pendiente: { id: pendienteId, tipo: de.tipo, texto },
+            estudios: de.estudios.faltan,
           });
           return;
         }
@@ -1102,6 +1124,7 @@ export function ProveedorPiso({
           abierto
           p={labs}
           pendiente={labs.pendiente}
+          estudios={labs.estudios}
           sugerencias={[]}
           alCerrar={() => setLabs(null)}
           alGuardar={(cerrado) => {
@@ -1159,5 +1182,6 @@ export function contextoPendiente(
       : {}),
     ...(enFicha ? { enFicha: true } : {}),
     ...(marcaDeSerie(x.datos)?.exige_foto ? { exigeFoto: true } : {}),
+    ...((e) => (e ? { estudios: e } : {}))(estudiosDePendiente(x)),
   };
 }

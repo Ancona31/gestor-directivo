@@ -32,6 +32,9 @@
 -- 0710 (histórico de laboratorios) también: el renglón trae `labs_ultimos` (app.labs_ultimos, los
 -- dos últimos valores de cada parámetro para el pase y la ficha). La copia lo lleva.
 --
+-- 0960 (Ángel, 11 dic) también: Hb menor del corte de transfusión y glucosa no operable son rojo con
+-- su número y detienen «Programar» (primero); el programado trae `labs_alterados`. Marcado «0960».
+--
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
 -- esperada…) en su versión VIGENTE: si alguien cambia una sin la otra, esta prueba falla.
@@ -135,6 +138,8 @@ AS $function$
                        e.estado, e.estado_desde, e.prealta_hasta,
                        app.horas_demora_alta(app.config_censo(e.servicio_id)), now())) as d) x),
     'labs', app.censo_labs_vigentes(e.id)) || jsonb_build_object('labs_ultimos', app.labs_ultimos(e.id),
+    -- 0960: el programado lleva su letrero de laboratorios alterados.
+    'labs_alterados', case when e.estado = 'programado' then app.labs_alterados_con(e) end,
     'vigencia_labs', pg_temp.vigencia_labs(e),
     'hb_posquirurgica', (
       select jsonb_build_object('valor', l.hb, 'tomado_en', l.tomado_en, 'cirugia_id', l.cirugia_id)
@@ -523,10 +528,17 @@ begin
     motivos := motivos || jsonb_build_object('clave', 'grave', 'nivel', 'rojo', 'texto',
       'Grave' || coalesce(': ' || nullif(trim(e.grave_motivo), ''), ''));
   end if;
+  -- 0960: Hb menor de hb_baja y glucosa no operable, con su número.
+  v := (labs #>> '{hb,valor}')::numeric;
+  if v < (cfg ->> 'hb_baja')::numeric then
+    motivos := motivos || jsonb_build_object('clave', 'hb_baja', 'nivel', 'rojo',
+      'texto', format('Corregir Hb %s, menor de %s', trim_scale(v), trim_scale((cfg ->> 'hb_baja')::numeric))
+               || case when v < (cfg ->> 'hb_transfusion')::numeric then ' · anemia severa' else '' end);
+  end if;
   v := (labs #>> '{glucosa,valor}')::numeric;
   if v > (cfg ->> 'glucosa_no_operable')::numeric then
     motivos := motivos || jsonb_build_object('clave', 'glucosa_alta', 'nivel', 'rojo',
-      'texto', format('Glucosa mayor de %s mg/dL', cfg ->> 'glucosa_no_operable'));
+      'texto', format('Glucosa %s mg/dL, mayor de %s', trim_scale(v), trim_scale((cfg ->> 'glucosa_no_operable')::numeric)));
   end if;
   tsh := (labs #>> '{tsh,valor}')::numeric;
   if tsh > (cfg ->> 'tsh_critica')::numeric then
@@ -548,10 +560,7 @@ begin
   v := (labs #>> '{hb,valor}')::numeric;
   if v is null then
     motivos := motivos || jsonb_build_object('clave', 'falta_hb', 'nivel', 'amarillo', 'texto', 'Falta hemoglobina');
-  elsif v < (cfg ->> 'hb_baja')::numeric then
-    motivos := motivos || jsonb_build_object('clave', 'hb_baja', 'nivel', 'amarillo',
-      'texto', format('Hb menor de %s g/dL', cfg ->> 'hb_baja'));
-  end if;
+  end if; -- 0960: la Hb menor de hb_baja ya salió arriba, roja.
   v := (labs #>> '{tp,valor}')::numeric;
   if v is null then
     motivos := motivos || jsonb_build_object('clave', 'falta_tp', 'nivel', 'amarillo', 'texto', 'Falta tiempo de protrombina');
@@ -679,6 +688,7 @@ declare
   m jsonb;
   t text;
   vencidos boolean := false;
+  graves text[] := '{}';
 begin
   if not e.requiere_protocolo then
     return jsonb_build_object('cumple', false, 'motivos', jsonb_build_array('No requiere protocolo prequirúrgico'));
@@ -689,9 +699,14 @@ begin
       when 'programado' then 'Ya está programado'
       else 'Ya no está en protocolo (' || replace(e.estado::text, '_', ' ') || ')' end;
   end if;
+  -- 0960: los graves (sin «Programar de todos modos») primero.
+  graves := array(select g ->> 'texto' from jsonb_array_elements(pg_temp.semaforo_prequirurgico(e) -> 'motivos') g
+                   where g ->> 'clave' in ('hb_baja', 'glucosa_alta')
+                     and not coalesce((app.labs_excepcion_vigente(e) -> 'claves') ? (g ->> 'clave'), false));
   for m in select * from jsonb_array_elements(pg_temp.semaforo_prequirurgico(e) -> 'motivos') loop
     -- 0640: lo anormal avisa, no falta.
     continue when app.protocolo_es_aviso(m ->> 'clave');
+    continue when m ->> 'clave' in ('hb_baja', 'glucosa_alta');
     motivos := motivos || (m ->> 'texto');
     vencidos := vencidos or m ->> 'clave' = 'labs_vencidos';
   end loop;
@@ -707,6 +722,7 @@ begin
       when 'actualizar_labs' then 'Faltan laboratorios actualizados'
       else 'Falta TSH' end;
   end loop;
+  motivos := graves || motivos;
   return jsonb_build_object('cumple', cardinality(motivos) = 0, 'motivos', to_jsonb(motivos));
 end $function$
 ;

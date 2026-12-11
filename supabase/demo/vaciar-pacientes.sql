@@ -122,6 +122,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.prioridad_no_se_pudo', 'vaciar', 'prioritarios que no se pudieron'),
   ('public.programar_detenciones', 'vaciar', '«Programar»: lo detiene'),
   ('public.protocolo_excepciones', 'vaciar', 'programar sin protocolo completo (camino 2)'),
+  ('public.labs_alterados_excepciones', 'vaciar', 'programar de todos modos con laboratorios alterados (0960)'),
   ('public.programar_eventos', 'vaciar', '«Programar»: eventos'),
   ('public.pendientera_presencias', 'vaciar', 'presencia y relevos del modo pendientes'),
   -- Laboratorios, valoraciones, formatos, archivos

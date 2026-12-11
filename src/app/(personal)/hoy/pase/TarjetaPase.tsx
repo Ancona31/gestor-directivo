@@ -22,8 +22,12 @@
  * encima de «Lo último» (4 dic). Si en una pantalla baja no cabe todo, la tarjeta se desplaza por
  * dentro; «＋ Pendiente» y «Visto» siguen fijos abajo y la barra, los filtros y la tira, arriba.
  */
-import { BurbujaReprogramar, MarcaSinProtocolo } from "@/componentes/censo/MarcaReprogramar";
-import { leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
+import {
+  BurbujaReprogramar,
+  MarcaLabsAlterados,
+  MarcaSinProtocolo,
+} from "@/componentes/censo/MarcaReprogramar";
+import { leyendaLabsAlterados, leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import { useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
@@ -263,6 +267,14 @@ export function TarjetaPase({
       <MarcaSinProtocolo
         leyenda={leyendaSinProtocolo(p.protocolo)}
         faltan={(p.protocolo?.sin_protocolo_completo?.faltan ?? []).map((m) => m.texto)}
+      />
+      <MarcaSinProtocolo
+        leyenda={leyendaLabsAlterados(p.protocolo)}
+        faltan={(p.protocolo?.labs_alterados?.registrado ?? []).map((m) => m.texto)}
+        etiqueta="Labs alterados"
+      />
+      <MarcaLabsAlterados
+        motivos={p.labs_alterados?.alterado ? p.labs_alterados.motivos.map((m) => m.texto) : null}
       />
       {/* Lo asignado a quien mira (0595): «Para ti · del jefe», sin abrir la tarjeta. */}
       <MarcaParaTi estanciaId={p.estancia_id} className="leading-[22px]" />

@@ -726,6 +726,21 @@ export type Database = {
 "estancia_operada":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
                            },
+"estudio_etiqueta":
+{ Args: { "p_clave": string }; Returns: string
+                           },
+"estudio_valor":
+{ Args: { "l": Omit<Database["public"]['Tables']["laboratorios"]['Row'], Database["public"]['Tables']["laboratorios"]['ComputedFields']>,"p_clave": string }; Returns: number
+                           },
+"estudios_de_pendiente":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"estudios_faltantes":
+{ Args: { "p_datos": Json }; Returns: (string)[]
+                           },
+"estudios_resumen":
+{ Args: { "p_datos": Json }; Returns: string
+                           },
 "evolucion_de_fotos":
 { Args: { "p_estancia": string }; Returns: Json
                            },
@@ -1196,6 +1211,9 @@ export type Database = {
 "fn_deshacer_inicio_protocolo":
 { Args: { "p_inicio": string }; Returns: Json
                            },
+"fn_deshacer_labs_alterados":
+{ Args: { "p_excepcion": string }; Returns: Json
+                           },
 "fn_deshacer_liberar_cama":
 { Args: { "p_salida": string }; Returns: Json
                            },
@@ -1556,6 +1574,8 @@ export type Database = {
                            },
 "fn_programar":
 { Args: { "p_cirugia": string,"p_cirujano"?: string,"p_clave"?: string,"p_duracion_min": number,"p_estancia": string,"p_inicio": string,"p_notas"?: string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean }; Returns: Json
+"fn_programar_con_labs_alterados":
+{ Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
                            },
 "fn_programar_sin_protocolo":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
@@ -2123,14 +2143,32 @@ export type Database = {
 "labs_abiertos":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_sin": string }; Returns: Json
                            },
+"labs_alterados_con":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
+"labs_alterados_de":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "labs_claves":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
 "labs_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"labs_excepcion_terminar":
+{ Args: { "p_estancia": string }; Returns: undefined
+                           },
+"labs_excepcion_vigente":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
 "labs_exigir_jefe":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"labs_graves":
+{ Args: { "cfg": Json,"labs": Json }; Returns: Json
+                           },
+"labs_graves_motivos":
+{ Args: { "cfg": Json,"labs": Json }; Returns: Json
                            },
 "labs_ultimos":
 { Args: { "p_estancia": string }; Returns: Json
@@ -2369,6 +2407,9 @@ export type Database = {
                            },
 "nss_valido":
 { Args: { "t": string }; Returns: boolean
+                           },
+"num_corto":
+{ Args: { "v": number }; Returns: string
                            },
 "ocupacion_cuenta_a_cargo_de_otro":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -2732,6 +2773,9 @@ export type Database = {
 "protocolo_es_aviso":
 { Args: { "p_clave": string }; Returns: boolean
                            },
+"protocolo_es_grave":
+{ Args: { "p_clave": string }; Returns: boolean
+                           },
 "protocolo_excepcion_terminar":
 { Args: { "p_estancia": string }; Returns: undefined
                            },
@@ -2740,6 +2784,12 @@ export type Database = {
                            },
 "protocolo_faltas_de":
 { Args: { "d": Json }; Returns: Json
+                           },
+"protocolo_graves":
+{ Args: { "p_semaforo": Json }; Returns: Json
+                           },
+"protocolo_graves_de":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_semaforo": Json }; Returns: Json
                            },
 "protocolo_juicio":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_semaforo": Json }; Returns: Json
@@ -5709,6 +5759,56 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "laboratorios_personalizados_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"labs_alterados_excepciones": {
+                  Row: {
+                    "actualizado_en": string,"clave_idempotencia": string | null,"deshecha_en": string | null,"deshecha_por": string | null,"estancia_id": string,"id": string,"motivo": string,"nota": string | null,"puesta_en": string,"puesta_por": string,"servicio_id": string,"terminada_en": string | null,"terminada_nota": string | null,"unidad_id": string,"valores": NonNullable<Json>,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"clave_idempotencia"?: string | null,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"estancia_id": string,"id"?: string,"motivo": string,"nota"?: string | null,"puesta_en"?: string,"puesta_por": string,"servicio_id": string,"terminada_en"?: string | null,"terminada_nota"?: string | null,"unidad_id": string,"valores": NonNullable<Json>,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"clave_idempotencia"?: string | null,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"estancia_id"?: string,"id"?: string,"motivo"?: string,"nota"?: string | null,"puesta_en"?: string,"puesta_por"?: string,"servicio_id"?: string,"terminada_en"?: string | null,"terminada_nota"?: string | null,"unidad_id"?: string,"valores"?: NonNullable<Json>,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "labs_alterados_excepciones_deshecha_por_servicio_id_fkey"
+      columns: ["deshecha_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "labs_alterados_excepciones_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "labs_alterados_excepciones_puesta_por_servicio_id_fkey"
+      columns: ["puesta_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "labs_alterados_excepciones_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "labs_alterados_excepciones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "labs_alterados_excepciones_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
