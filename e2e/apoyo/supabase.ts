@@ -389,17 +389,33 @@ function prehashDePrueba(personaId: string, pin: string): string {
 }
 
 /**
- * Deja (o cambia) el PIN de 6 de una persona (versión 2, 0802): bcrypt del prehash, como la base.
- * Limpia sus fallos y el apagado (como un PIN nuevo).
+ * Versión de la pimienta de pruebas como la deriva el servidor (pimienta.ts::versionDePimienta):
+ * 2 + HMAC(pimienta, 'argus:version-de-pimienta')[0..2] mód 32766.
  */
-export function darPin(personaId: string, pin: string) {
+export function versionDePimientaDePrueba(): number {
+  const pimienta = process.env.ACCESO_PIMIENTA;
+  if (!pimienta) throw new Error("Falta ACCESO_PIMIENTA: corre `npm run supabase:local`.");
+  const h = createHmac("sha256", Buffer.from(pimienta, "base64"))
+    .update("argus:version-de-pimienta")
+    .digest();
+  return 2 + (h.readUInt16BE(0) % 32766);
+}
+
+/**
+ * Deja (o cambia) el PIN de 6 de una persona como lo guarda la app (0815): bcrypt del prehash y la
+ * versión real de la pimienta. `version: 1` solo para la prueba de compatibilidad con lo de antes
+ * de 0815. Limpia sus fallos y el apagado (como un PIN nuevo).
+ */
+export function darPin(personaId: string, pin: string, { version }: { version?: number } = {}) {
   if (!/^\d{6}$/.test(pin)) throw new Error("PIN de 6 dígitos");
   const id = uuid(personaId);
   const prehash = prehashDePrueba(id, pin);
+  const v = version ?? versionDePimientaDePrueba();
+  if (!Number.isInteger(v)) throw new Error("versión inválida");
   psql(`insert into privado.pines (personal_id, hash, version, pimienta_version, apagado_en)
-        values ('${id}', extensions.crypt('${prehash}', extensions.gen_salt('bf', 4)), 2, 1, null)
+        values ('${id}', extensions.crypt('${prehash}', extensions.gen_salt('bf', 4)), 2, ${v}, null)
         on conflict (personal_id) do update
-          set hash = excluded.hash, version = 2, pimienta_version = 1, apagado_en = null,
+          set hash = excluded.hash, version = 2, pimienta_version = ${v}, apagado_en = null,
               actualizado_en = now();
         update privado.pin_fallos
            set fallos_tanda = 0, tandas = 0, fallos_desde_ok = 0, pausado_hasta = null

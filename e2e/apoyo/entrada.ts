@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { ipDePrueba, psql } from "./supabase";
+import { ipDePrueba, psql, versionDePimientaDePrueba } from "./supabase";
 
 /**
  * Apoyo de la entrada en equipo nuevo (tanda 2b de Acceso): dirección fija del hospital, códigos
@@ -48,13 +48,21 @@ function codigoAlAzar(): string {
  * Código de un solo uso para alguien del servicio, como lo deja la jefatura (0805, 0816): de alta
  * (7 días) o de PIN (10 min), los dos de 4 números. Devuelve el código.
  */
-export function crearCodigo(personaId: string, tipo: "alta" | "pin"): string {
+export function crearCodigo(
+  personaId: string,
+  tipo: "alta" | "pin",
+  { sinVersion = false }: { sinVersion?: boolean } = {},
+): string {
   const codigo = codigoAlAzar();
   const id = uuid(personaId);
+  // Como la app desde 0824: con la versión de la pimienta. `sinVersion` solo para la prueba de
+  // compatibilidad (las altas en bloque de colegiada y proveedores siguen sin versión).
+  const version = sinVersion ? "null" : String(versionDePimientaDePrueba());
   psql(`update privado.codigos_acceso set anulado_en = now()
          where personal_id = '${id}' and tipo = '${tipo}' and usado_en is null and anulado_en is null;
-        insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, vence_en)
-        select p.unidad_id, p.servicio_id, p.id, '${tipo}', '\\x${huella(codigo)}'::bytea, p.id,
+        insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella,
+                                            pimienta_version, creado_por, vence_en)
+        select p.unidad_id, p.servicio_id, p.id, '${tipo}', '\\x${huella(codigo)}'::bytea, ${version}, p.id,
                now() + ${tipo === "alta" ? "interval '7 days'" : "interval '10 minutes'"}
           from public.personal p where p.id = '${id}'`);
   return codigo;

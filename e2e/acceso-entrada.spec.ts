@@ -498,3 +498,34 @@ test("huella: se activa al entrar y abre otro equipo sin escribir nada; «Usar m
   await a.contexto.close();
   await b.contexto.close();
 });
+
+// Compatibilidad (segunda auditoría, G5): el resto de la suite siembra como la app de hoy (PIN con
+// la versión real de la pimienta y códigos con la suya). Aquí, lo de antes: un PIN de 6 de antes
+// de 0815 (versión 1) y un código sin versión (como los de las altas en bloque de colegiada y
+// proveedores) siguen entrando.
+test("compatibilidad: un PIN de antes de 0815 y un código sin versión siguen sirviendo", async ({
+  page,
+  browser,
+}) => {
+  const s = await sembrarServicio();
+  const hospital = sembrarHospital(s.servicioId);
+  const residente = await idDe(s.servicioId, s.residente);
+  darPin(residente, PIN_DE_PRUEBA, { version: 1 });
+  await abrirHospital(page, hospital);
+  await elegirNombre(page, s.residente, "resid");
+  await escribirPin(page, PIN_DE_PRUEBA);
+  await expect(page.getByRole("heading", { name: "Listo" })).toBeVisible();
+  // Al acertar, su PIN queda con la versión de la pimienta vigente (0815).
+  expect(psql(`select pimienta_version > 1 from privado.pines where personal_id = '${residente}'`)).toBe(
+    "t",
+  );
+
+  const medico = await idDe(s.servicioId, s.medico);
+  const codigo = crearCodigo(medico, "alta", { sinVersion: true });
+  const otro = await equipoNuevo(browser);
+  await abrirHospital(otro.page, hospital);
+  await otro.page.getByRole("button", { name: "Tengo un código" }).click();
+  await escribirCodigo(otro.page, s.medico, codigo, "médi");
+  await expect(otro.page.getByRole("heading", { name: `Hola, ${s.medico}` })).toBeVisible();
+  await otro.contexto.close();
+});

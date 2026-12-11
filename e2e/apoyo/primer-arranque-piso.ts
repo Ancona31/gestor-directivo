@@ -7,6 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { irAlCensoTrasIngresar } from "./censo";
+import { crearPin } from "./mi-acceso";
 import { ipDePrueba, psql, clienteDePruebas } from "./supabase";
 import { usarRecorte } from "./recorte";
 
@@ -74,16 +75,18 @@ async function telefono(
     });
   }
   await page.goto(ruta);
-  await expect(page).toHaveURL(/\/proteger$/);
+  // Desde 0808 el enlace de alguien sin PIN de 6 lleva a crearlo (transición): aviso, PIN de 6,
+  // foto (opcional para el médico de base) y, con autenticador, la huella o cara.
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  await page.getByRole("button", { name: "Crear mi PIN ahora" }).click();
+  await crearPin(page, "583920");
+  await expect(page.getByRole("heading", { name: "Tu foto" })).toBeVisible();
+  await page.getByRole("button", { name: "Ahora no" }).click();
   if (passkey) {
-    await page.getByRole("button", { name: "Usar huella o cara" }).click();
-    await page.getByRole("button", { name: "Ahora no" }).click();
-  } else {
-    await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
-    await page.getByLabel("PIN nuevo").fill("583920");
-    await page.getByLabel("Escríbelo otra vez").fill("583920");
-    await page.getByRole("button", { name: "Guardar PIN" }).click();
+    await page.getByRole("button", { name: "Activar" }).click();
   }
+  await expect(page.getByRole("heading", { name: "Listo", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page).toHaveURL(/\/hoy$/);
 
   await page.goto("/censo/ingresar?via=urgencias");
