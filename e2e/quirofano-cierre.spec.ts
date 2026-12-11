@@ -29,8 +29,9 @@ import {
  *     nace la Rx de control y, con más de 100 ml, la Hb. El QR ya no sirve después.
  *  2. Un teléfono sin registrar: el QR pide nombre y PIN (la entrada de Acceso) y abre el cierre.
  *  3. El jefe: «Sin cierre registrado» (fin + 6 h) con su «Cerrar»; «Cerrar a mano» desde el detalle
- *     del tablero → suspendida con su causa oficial en dos toques; vuelve a «Suspendidas» con su
- *     causa y se reprograma arrastrándola (la misma cirugía). Cancelada: no vuelve a ninguna cola.
+ *     del tablero → suspendida con su causa oficial en dos toques (no del paciente: vuelve listo);
+ *     vuelve a «Suspendidas» con su causa y se reprograma arrastrándola (la misma cirugía).
+ *     Cancelada por negativa del paciente: no vuelve a Suspendidas y en Piso queda detenido.
  *  4. Cero colisiones en el formulario a 1440, 1280, 820, 390 y 320, claro y oscuro.
  * Datos ficticios; las horas se siembran relativas a «ahora» (no dependen del día ni de la hora).
  */
@@ -295,6 +296,14 @@ test.describe("el jefe en computadora (1280)", () => {
     const pCan = await pacienteListo(e, `Paciente Prueba Cancelada ${suf}`, "305");
     // Olvidada: terminó hace dos días y nadie la cerró.
     const olvidada = programar(e, pSin, "now() - interval '2 days'");
+    // La tarea programada (cada 15 min) la vuelve un pendiente prioritario de su guardia en Piso.
+    psql(`select app.quirofano_pendientes_sin_cierre_todos()`);
+    expect(
+      psql(`select count(*) from public.pendientes p
+              join public.pendiente_prioridades x on x.pendiente_id = p.id and x.retirada_en is null
+             where p.estancia_id = '${pSin}' and p.estado = 'abierto'
+               and p.regla_clave = 'cierre_${olvidada.cirugia.replace(/-/g, "")}'`),
+    ).toBe("1");
     // Las de hoy, esta noche (21:00 y 23:00 de la unidad): se registran sin capturar horas.
     const hoy = fecha(psql(`select app.hoy_de_la_unidad('${e.unidadId}')`));
     const noche = (h: number) => `app.instante_en_unidad('${e.unidadId}', '${hoy}', ${h * 60})`;
@@ -330,18 +339,25 @@ test.describe("el jefe en computadora (1280)", () => {
     const t = contador();
     await t.toca(pregunta(page, "realizada").getByRole("button", { name: "No", exact: true }));
     await t.toca(page.getByRole("button", { name: /^Suspendida/ }));
-    await t.toca(pregunta(page, "grupo").getByRole("button", { name: "Paciente" }));
+    await t.toca(pregunta(page, "grupo").getByRole("button", { name: "Recursos del hospital" }));
     await sinColisiones(page, "suspender");
     await page.setViewportSize({ width: 1280, height: 900 });
-    await t.toca(pregunta(page, "causa").getByRole("button", { name: "Patología agregada" }));
-    await page.getByLabel("Nota").fill("Fiebre de 38.5");
+    await t.toca(
+      pregunta(page, "causa").getByRole("button", { name: "Falta de tiempo quirúrgico" }),
+    );
+    await page.getByLabel("Nota").fill("Se alargó la cirugía anterior");
     await t.toca(page.getByRole("button", { name: "Guardar" }));
     await expect(page.getByRole("heading", { name: "Suspendida" })).toBeVisible();
     expect(t.n).toBe(5);
-    await expect(page.getByText("Paciente · patología agregada")).toBeVisible();
+    await expect(
+      page.getByText("Recursos del hospital · falta de tiempo quirúrgico"),
+    ).toBeVisible();
     expect(estadoDe(sus.cirugia)).toBe("suspendida|-|-");
-    // Piso: deja de estar «Programado».
-    expect(psql(`select estado from public.estancias where id = '${pSus}'`)).not.toBe("programado");
+    // Piso: causa que no es del paciente → vuelve a listo (y se reprograma sin recapturar).
+    await expect(page.getByText("En Piso vuelve a listo para programar")).toBeVisible();
+    expect(psql(`select estado from public.estancias where id = '${pSus}'`)).toBe(
+      "listo_para_programar",
+    );
 
     // 3. Vuelve a «Suspendidas» con su causa y se reprograma arrastrándola (la misma cirugía).
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
@@ -351,7 +367,7 @@ test.describe("el jefe en computadora (1280)", () => {
     await expect(fila).toContainText("Suspendida");
     await fila.click();
     await expect(
-      page.getByText(/Paciente · patología agregada\. Falta: Fiebre de 38\.5\./),
+      page.getByText(/falta de tiempo quirúrgico\. Falta: Se alargó la cirugía anterior\./),
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await foto(page, "q3b-suspendidas-1280");
@@ -380,7 +396,14 @@ test.describe("el jefe en computadora (1280)", () => {
     await pregunta(page, "causa").getByRole("button", { name: "Negativa del paciente" }).click();
     await page.getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByRole("heading", { name: "Cancelada" })).toBeVisible();
+    await expect(
+      page.getByText("En Piso queda detenido hasta completar lo que falte"),
+    ).toBeVisible();
     expect(estadoDe(can.cirugia)).toBe("cancelada|-|-");
+    expect(
+      psql(`select count(*) from public.programar_detenciones
+             where estancia_id = '${pCan}' and terminada_en is null`),
+    ).toBe("1");
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
     await page.getByRole("button", { name: /^Suspendidas/ }).click();
     await expect(page.locator(`[data-fila-cola="${can.cirugia}"]`)).toHaveCount(0);

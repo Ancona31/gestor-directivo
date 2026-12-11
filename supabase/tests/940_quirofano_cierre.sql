@@ -242,6 +242,10 @@ begin
   perform pg_temp.completar(pg_temp.k('p3'));
   perform pg_temp.guardar('p4', pg_temp.ingresar('Cuatro', '9000000104'));
   perform pg_temp.completar(pg_temp.k('p4'));
+  perform pg_temp.guardar('p5', pg_temp.ingresar('Cinco', '9000000108'));
+  perform pg_temp.completar(pg_temp.k('p5'));
+  perform pg_temp.guardar('p6', pg_temp.ingresar('Seis', '9000000109'));
+  perform pg_temp.completar(pg_temp.k('p6'));
   perform pg_temp.como(pg_temp.u('d5'));
   perform pg_temp.guardar('sx1', pg_temp.solicitar('a1', '9000000105', 'Externa Uno'));
   perform pg_temp.guardar('sx2', pg_temp.solicitar('a1', '9000000106', 'Externa Dos'));
@@ -283,6 +287,11 @@ begin
   r := app.fn_programar(null, pg_temp.k('p4'), pg_temp.k('s2'), pg_temp.t('a1', h, 480), 120);
   perform pg_temp.guardar('c4', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr4', (r ->> 'programacion_id')::uuid);
+  -- P5 y P6, mañana en la Sala 2 (no se operan por causas del paciente).
+  r := app.fn_programar(null, pg_temp.k('p5'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 480), 120);
+  perform pg_temp.guardar('c5', (r ->> 'cirugia_id')::uuid);
+  r := app.fn_programar(null, pg_temp.k('p6'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 630), 120);
+  perform pg_temp.guardar('c6', (r ->> 'cirugia_id')::uuid);
   assert pg_temp.estado(pg_temp.k('p1')) = 'programado';
   perform pg_temp.cuenta(pg_temp.u('f2'));
   r := app.fn_programar(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 120);
@@ -412,18 +421,30 @@ begin
   assert r ->> 'causa_texto' = 'Material · falta de insumos', r::text;
   assert (app.fn_suspender(pg_temp.k('x1'), 'suspendida', 'falta_insumos', null, null, 'qr', pg_temp.u('92'))
           ->> 'repetido')::boolean, 'doble toque';
-  r := app.fn_suspender(pg_temp.k('c3'), 'suspendida', 'patologia_agregada', 'Fiebre de 38.5', null, 'mano');
-  assert r ->> 'estado_paciente' = 'listo_para_programar', r::text;
+  -- Causa NO inherente al paciente: vuelve listo (y reprogramable en «Suspendidas»).
+  r := app.fn_suspender(pg_temp.k('c3'), 'suspendida', 'falta_tiempo_quirurgico', null, null, 'mano');
+  assert r ->> 'estado_paciente' = 'listo_para_programar' and not (r ->> 'inherente')::boolean, r::text;
+  -- Causa INHERENTE al paciente: queda detenido (no listo) hasta rehacer lo que falte.
+  r := app.fn_suspender(pg_temp.k('c5'), 'suspendida', 'patologia_agregada', 'Fiebre de 38.5', null, 'mano');
+  assert (r ->> 'inherente')::boolean and r ->> 'estado_paciente' <> 'listo_para_programar', r::text;
   -- La pestaña «Suspendidas»: las dos, con su causa; P3 ya no está en la cola de Piso.
   q := app.cola_suspendidas();
-  assert jsonb_array_length(q) = 2, q::text;
+  assert jsonb_array_length(q) = 3, q::text;
+  assert exists (select from jsonb_array_elements(q) x where (x ->> 'cirugia_id')::uuid = pg_temp.k('c5')
+                   and not (x -> 'suspension' ->> 'reprogramable')::boolean and (x -> 'suspension' ->> 'inherente')::boolean
+                   and x -> 'suspension' ->> 'motivo' like 'Todavía no está listo%'), q::text;
+  perform pg_temp.cuenta(pg_temp.u('f1'));
+  assert pg_temp.error_de(format('select app.fn_reprogramar(%L, %L, %L, 90)', pg_temp.k('c5'), pg_temp.k('s1'),
+           pg_temp.t('a1', pg_temp.hoy('a1') + 2, 480))) like 'P0001: Todavía no está listo%';
+  perform pg_temp.como(pg_temp.u('d6'));
   select * into m from jsonb_to_record((select x from jsonb_array_elements(q) x
                                          where (x ->> 'cirugia_id')::uuid = pg_temp.k('x1'))) as (origen text, suspension jsonb);
   assert m.origen = 'externa' and m.suspension ->> 'causa_texto' = 'Material · falta de insumos'
          and m.suspension ->> 'que_falta' = 'Llegan las brocas el lunes' and (m.suspension ->> 'reprogramable')::boolean,
     m::text;
   assert exists (select from jsonb_array_elements(q) x where (x ->> 'cirugia_id')::uuid = pg_temp.k('c3')
-                   and x ->> 'origen' = 'piso' and x -> 'suspension' ->> 'causa_texto' = 'Paciente · patología agregada'
+                   and x ->> 'origen' = 'piso'
+                   and x -> 'suspension' ->> 'causa_texto' = 'Recursos del hospital · falta de tiempo quirúrgico'
                    and (x -> 'suspension' ->> 'reprogramable')::boolean), q::text;
   assert not exists (select from jsonb_array_elements(app.cola_piso()) x
                       where (x ->> 'estancia_id')::uuid = pg_temp.k('p3')), 'la suspendida no está en la cola de Piso';
@@ -449,7 +470,7 @@ begin
                              pg_temp.u('93')) ->> 'repetido')::boolean, 'doble toque al reprogramar';
   r := app.fn_reprogramar(pg_temp.k('c3'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 1, 600), 90);
   assert (r ->> 'cirugia_id')::uuid = pg_temp.k('c3') and r ->> 'estado_paciente' = 'programado', r::text;
-  assert jsonb_array_length(app.cola_suspendidas()) = 0, 'reprogramadas, salen de «Suspendidas»';
+  assert jsonb_array_length(app.cola_suspendidas()) = 1, 'reprogramadas, salen de «Suspendidas» (queda la detenida)';
   -- Ya no está suspendida: no se reprograma otra vez.
   assert pg_temp.error_de(format('select app.fn_reprogramar(%L, %L, %L, 90)', pg_temp.k('x1'), pg_temp.k('s1'),
            pg_temp.t('a1', pg_temp.hoy('a1') + 2, 480))) like 'P0001: Esa cirugía no está suspendida%';
@@ -491,6 +512,12 @@ begin
   assert not exists (select from app.cola_externa() x where x.id = pg_temp.k('x2')), 'ni a la cola externa';
   assert (select s.estado = 'cancelada' and s.suspension ->> 'causa_texto' = 'Negativa del paciente'
             from app.mis_solicitudes() s where s.cirugia_id = pg_temp.k('x2'));
+  -- Internado cancelado por negativa (inherente): regresa a la cola de Piso, pero DETENIDO.
+  r := app.fn_suspender(pg_temp.k('c6'), 'cancelada', 'negativa_paciente', null, null, 'mano');
+  assert (r ->> 'inherente')::boolean, r::text;
+  assert exists (select from jsonb_array_elements(app.cola_piso()) x
+                  where (x ->> 'estancia_id')::uuid = pg_temp.k('p6') and x -> 'detenido' ->> 'detalle' like '%negativa del paciente%'),
+    app.cola_piso()::text;
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.error_de(format('select app.fn_reprogramar(%L, %L, %L, 90)', pg_temp.k('x2'), pg_temp.k('s1'),
            pg_temp.t('a1', pg_temp.hoy('a1') + 3, 480))) like 'P0001: Esa cirugía no está suspendida%';
@@ -503,6 +530,27 @@ begin
 end $$;
 
 -- ── 5. Sin cierre registrado ───────────────────────────────────────────────────────────────────
+-- La tarea programada (servicio por servicio) vuelve la de P4 un pendiente prioritario de la guardia
+-- en que se hizo; las de dentro del tope no; correrla otra vez no duplica.
+do $$
+declare
+  p public.pendientes;
+begin
+  perform app.quirofano_pendientes_sin_cierre_todos();
+  perform app.quirofano_pendientes_sin_cierre_todos();
+  select * into p from public.pendientes x
+   where x.estancia_id = pg_temp.k('p4') and x.regla_clave = 'cierre_' || replace(pg_temp.k('c4')::text, '-', '');
+  assert p.id is not null and p.estado = 'abierto' and p.tipo = 'otro' and p.origen = 'regla', p::text;
+  assert p.descripcion like 'Cerrar la cirugía del %', p.descripcion;
+  assert (p.datos ->> 'guardia_dia')::date
+         = app.dia_de_guardia_de(pg_temp.u('b1'), (pg_temp.prog(pg_temp.k('pr4'))).inicio), p.datos::text;
+  assert (select count(*) from public.pendientes x where x.regla_clave like 'cierre_%' and x.estancia_id = pg_temp.k('p4')) = 1;
+  assert exists (select from public.pendiente_prioridades x
+                  where x.pendiente_id = p.id and x.retirada_en is null and x.marcada_por = pg_temp.u('e1'));
+  assert not exists (select from public.pendientes x where x.estancia_id = pg_temp.k('p2') and x.regla_clave like 'cierre_%'),
+    'dentro del tope no hay pendiente';
+  insert into k values ('pend4', p.id, null);
+end $$;
 set local role authenticated;
 do $$
 declare
@@ -527,6 +575,9 @@ reset role;
 do $$
 begin
   assert (pg_temp.cx(pg_temp.k('c4'))).cierre_tardio and not (pg_temp.cx(pg_temp.k('c2'))).cierre_tardio;
+  -- El cierre cumplió el pendiente (y con él se apaga el prioritario).
+  assert (select x.estado = 'resuelto' and x.cerrado_por = pg_temp.u('c6')
+            from public.pendientes x where x.id = pg_temp.k('pend4'));
 end $$;
 
 -- ── 6. La vecina no ve ni toca nada de A ───────────────────────────────────────────────────────
@@ -545,7 +596,10 @@ begin
            'falta_camas')) like 'P0002:%';
   assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1'))))
     like 'P0002:%', 'el token de A no abre en B (ni dice que ya se usó)';
-  assert jsonb_array_length(app.cola_suspendidas()) = 0 and jsonb_array_length(app.sin_cierre_registrado()) = 0;
+  -- Las listas de B no traen nada de A (lo suyo puede estar, según la hora: su cirugía es de hoy).
+  assert jsonb_array_length(app.cola_suspendidas()) = 0;
+  assert not exists (select from jsonb_array_elements(app.sin_cierre_registrado()) x
+                      where (x ->> 'cirugia_id')::uuid <> pg_temp.k('cb')), 'B no ve las de A sin cierre';
   -- Lo suyo sí: su token abre su cirugía; suspende la suya.
   assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tokb'))) = pg_temp.k('cb');
   perform app.fn_suspender(pg_temp.k('cb'), 'suspendida', 'falta_camas', null, null, 'qr');

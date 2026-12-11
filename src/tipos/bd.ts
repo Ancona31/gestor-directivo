@@ -241,6 +241,9 @@ export type Database = {
 "causa_grupo":
 { Args: { "p_causa": string }; Returns: string
                            },
+"causa_inherente":
+{ Args: { "p_causa": string }; Returns: boolean
+                           },
 "causa_texto":
 { Args: { "p_causa": string }; Returns: string
                            },
@@ -2731,6 +2734,12 @@ export type Database = {
 "quirofano_cirugia_vista":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_propio": string }; Returns: Json
                            },
+"quirofano_cumplir_pendiente_cierre":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_nota": string,"p_quien": string }; Returns: undefined
+                           },
+"quirofano_detener_por_causa":
+{ Args: { "p_causa": string,"p_estancia": string,"p_quien": string,"p_servicio": string,"p_tipo": string }; Returns: string
+                           },
 "quirofano_edad":
 { Args: { "p_fecha": string,"p_paciente": string,"p_respaldo": number }; Returns: number
                            },
@@ -2768,6 +2777,12 @@ export type Database = {
       } },
 "quirofano_mes":
 { Args: { "p_mes": string }; Returns: Json
+                           },
+"quirofano_pendiente_sin_cierre":
+{ Args: { "p_cirugia": string }; Returns: string
+                           },
+"quirofano_pendientes_sin_cierre_todos":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "quirofano_puede_mover":
 { Args: { "p_fecha_antes": string,"p_fecha_nueva": string,"p_unidad": string }; Returns: undefined

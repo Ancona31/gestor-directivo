@@ -9,6 +9,7 @@ import {
   CAUSAS_CANCELACION,
   GRUPOS_SUSPENSION,
   causaConGrupo,
+  esInherente,
   type GrupoCausa,
 } from "@/lib/dominio/quirofano/causas";
 import {
@@ -44,7 +45,7 @@ import "./cierre.css";
 
 type Fin =
   | { tipo: "cerrada"; r: ResultadoCerrar; sangrado: number }
-  | { tipo: "suspendida" | "cancelada"; causa: string };
+  | { tipo: "suspendida" | "cancelada"; causa: string; inherente: boolean };
 
 const hora = (ms: number, zona: string) =>
   new Intl.DateTimeFormat("es-MX", {
@@ -202,7 +203,11 @@ export function FormularioCierre({
       setGuardando(false);
       if (!r) return setError("No se pudo guardar. Vuelve a intentarlo.");
       if (!r.ok) return setError(r.mensaje);
-      setFin({ tipo: d.tipo!, causa: r.causaTexto || causaConGrupo(d.causa!) || "" });
+      setFin({
+        tipo: d.tipo!,
+        causa: r.causaTexto || causaConGrupo(d.causa!) || "",
+        inherente: esInherente(d.causa!),
+      });
     }
   }
 
@@ -791,6 +796,17 @@ function Terminado({
               : "Sale de la programación",
           detalle: fin.causa,
         },
+        ...(c.origen === "piso"
+          ? [
+              {
+                icono: "cheque" as const,
+                texto: fin.inherente
+                  ? "En Piso queda detenido hasta completar lo que falte"
+                  : "En Piso vuelve a listo para programar",
+                detalle: fin.inherente ? "Causa del paciente" : undefined,
+              },
+            ]
+          : []),
       ];
   renglones.push({ icono: "candado", texto: "El QR de su hoja ya no sirve" });
   return (

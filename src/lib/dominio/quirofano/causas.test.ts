@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CAUSAS_CANCELACION,
+  CAUSAS_INHERENTES,
   CAUSAS_OFICIALES,
   GRUPOS_SUSPENSION,
   causaConGrupo,
@@ -62,5 +63,20 @@ describe("causas oficiales del IMSS", () => {
     expect(causaConGrupo("inventada")).toBeNull();
     expect(grupoDeCausa("falta_camas")?.clave).toBe("recursos");
     expect(grupoDeCausa("defuncion")).toBeNull();
+  });
+
+  it("las inherentes al paciente son las de app.causa_inherente (0941)", () => {
+    const sql = readFileSync(
+      join(process.cwd(), "supabase/migrations/0941_quirofano_cerrar_y_suspender.sql"),
+      "utf8",
+    );
+    const lista = /p_causa = any \(array\[([^\]]+)\]\)/.exec(sql)?.[1] ?? "";
+    expect([...lista.matchAll(/'([a-z_]+)'/g)].map((m) => m[1])).toEqual(CAUSAS_INHERENTES);
+    for (const c of CAUSAS_INHERENTES)
+      expect(CAUSAS_OFICIALES.some((x) => x.clave === c)).toBe(true);
+    // Material, recursos del hospital, urgencia y «mal programado» no son del paciente.
+    expect(CAUSAS_INHERENTES).not.toContain("falta_tiempo_quirurgico");
+    expect(CAUSAS_INHERENTES).not.toContain("mal_programado");
+    expect(CAUSAS_INHERENTES).not.toContain("falta_osteosintesis");
   });
 });

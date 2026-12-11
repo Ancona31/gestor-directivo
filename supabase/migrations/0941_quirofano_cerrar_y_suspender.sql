@@ -24,8 +24,13 @@
 --  · La suspendida vuelve a la pestaña «Suspendidas» (app.cola_suspendidas) con su causa y lo que
 --    falta, y sale de la cola de Piso hasta reprogramarse (app.cola_piso); se reprograma sin
 --    recapturar (app.fn_reprogramar). La cancelada no vuelve a ninguna cola.
---  · «Sin cierre registrado» se calcula al leer (fin programado + horas; en urgencia, solicitud +
---    horas): app.sin_cierre_registrado, la lista del jefe. Sin botón de «entró» (plan §8, duda 3).
+--  · «Sin cierre registrado» (fin programado + horas; en urgencia, solicitud + horas): el jefe lo ve
+--    en la lista app.sin_cierre_registrado y, por decisión del jefe del 11-dic, cada una se vuelve
+--    un PENDIENTE PRIORITARIO de la guardia en que se hizo (app.quirofano_pendiente_sin_cierre, tarea
+--    programada servicio por servicio), que se cumple solo al registrar el cierre.
+--  · Internado que no se operó (suspendida o cancelada): por causa NO inherente al paciente vuelve a
+--    listo (la suspendida, a «Suspendidas», reprogramable); por causa INHERENTE queda detenido (no
+--    listo) hasta rehacer lo que falte (app.quirofano_detener_por_causa, mecanismo de Piso de 0451).
 --
 -- Varias unidades: cada función toma el servicio de la sesión en su primera línea y busca todo id
 -- dentro de él y de su unidad (uno de la vecina u otro servicio = «no existe», P0002). Ningún
@@ -124,6 +129,192 @@ begin
   return v_token;
 end $$;
 revoke all on function app.token_cierre_para_pruebas(uuid) from public, anon, authenticated, service_role;
+
+-- ── Causas inherentes al paciente (el jefe, 11-dic) ────────────────────────────────────────────
+-- «Si fue por causa del paciente (requiere valoraciones, labs o intervenciones) NO queda listo; solo
+-- regresa a listo si los motivos no fueron inherentes al paciente (falta de material, de tiempo,
+-- falla del quirófano…)». Propuesta por grupo oficial (la confirma el jefe; espejo en causas.ts):
+-- inherentes = todo el grupo Paciente, Valoración salvo «Mal programado», y las 5 de cancelación.
+create or replace function app.causa_inherente(p_causa text) returns boolean
+language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
+  select p_causa = any (array['no_se_presento', 'patologia_agregada', 'preparacion_inadecuada',
+                              'sin_vigencia_derechos', 'indicacion_medica', 'protocolo_incompleto',
+                              'ya_operado', 'defuncion', 'sin_vigencia_o_adscripcion', 'negativa_paciente',
+                              'cambio_indicacion'])
+$$;
+revoke all on function app.causa_inherente(text) from public, anon, authenticated, service_role;
+grant execute on function app.causa_inherente(text) to authenticated, service_role;
+
+-- Internado que no se operó por una causa INHERENTE al paciente: vuelve a la cola de Piso como NO
+-- listo, con el mecanismo de Piso tal como existe (una detención «otro» de «Programar» con su
+-- pendiente, como app.fn_detener_programar, 0451): queda en «Detenidos» hasta que se cierre ese
+-- pendiente (se rehace lo que falte). Sin «Programar» abierto (no estaba listo) no hace falta.
+-- Interna: la llama fn_suspender con el servicio de la sesión y la persona que registra.
+create or replace function app.quirofano_detener_por_causa(p_estancia uuid, p_servicio uuid, p_tipo text,
+                                                           p_causa text, p_quien uuid) returns uuid
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  p public.pendientes;
+  v_id uuid := gen_random_uuid();
+  v_texto text;
+  v_pendiente uuid;
+  v_creado boolean := false;
+begin
+  if p_estancia is null or not app.causa_inherente(p_causa) then
+    return null;
+  end if;
+  select * into p from public.pendientes x
+   where x.estancia_id = p_estancia and x.servicio_id = p_servicio and x.tipo = 'programar_cirugia'
+     and x.estado = 'abierto'
+   order by x.creado_en desc limit 1;
+  if p.id is null then
+    return null;
+  end if;
+  v_texto := left('Cirugía ' || p_tipo || ': ' || lower(left(app.causa_texto(p_causa), 1))
+                  || substr(app.causa_texto(p_causa), 2) || '. Revisar y completar antes de reprogramar', 200);
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, datos, creado_por)
+  values (p.unidad_id, p.servicio_id, p.estancia_id, 'otro', v_texto, 'manual',
+          jsonb_build_object('detencion_id', v_id, 'causa', p_causa), p_quien)
+  on conflict do nothing
+  returning id into v_pendiente;
+  v_creado := v_pendiente is not null;
+  if not v_creado then
+    update public.pendientes set datos = datos || jsonb_build_object('detencion_id', v_id)
+     where estancia_id = p.estancia_id and tipo = 'otro' and estado = 'abierto'
+       and lower(trim(descripcion)) = lower(trim(v_texto)) and not (datos ? 'escrito')
+    returning id into v_pendiente;
+  end if;
+  if v_pendiente is null then
+    return null;
+  end if;
+  insert into public.programar_detenciones (id, unidad_id, servicio_id, estancia_id, programar_id, motivo, texto,
+                                            pendiente_id, pendiente_creado, creado_por)
+  values (v_id, p.unidad_id, p.servicio_id, p.estancia_id, coalesce(p.nacio_de, p.id), 'otro', v_texto,
+          v_pendiente, v_creado, p_quien);
+  perform app.sincronizar_programar(p.estancia_id);
+  perform app.recalcular_estado(p.estancia_id);
+  return v_id;
+end $$;
+revoke all on function app.quirofano_detener_por_causa(uuid, uuid, text, text, uuid)
+  from public, anon, authenticated, service_role;
+
+-- ── «Sin cierre»: pendiente prioritario de la guardia (el jefe, 11-dic) ────────────────────────
+-- «El cierre debe agregarse como pendiente prioritario a la guardia donde se realizaron estas
+-- cirugías, incluidas las de urgencias; debe haber aviso al jefe de que no están cerradas».
+-- Con el mecanismo de Piso tal como existe: un pendiente «otro» de REGLA (clave cierre_<cirugía>, uno
+-- por cirugía, como la Rx de control de 0139) en la estancia, marcado prioritario
+-- (public.pendiente_prioridades, 0380, a nombre del jefe titular) y con la guardia en que se hizo en
+-- `datos` (guardia_dia, guardia_id: la de madrugada cuenta en la que empezó el día anterior a las
+-- 07:00, hora de la unidad). Se cumple solo al registrar el cierre (o la suspensión/cancelación).
+-- Sin estancia (consulta externa no internada) no hay pendiente de Piso: queda la lista del jefe.
+-- ESTA es la función que Q3C (urgencias) o el integrador llaman para una cirugía: devuelve el
+-- pendiente, o null si no aplica (cerrada, sin estancia viva o aún dentro del tope). Interna.
+create or replace function app.quirofano_pendiente_sin_cierre(p_cirugia uuid) returns uuid
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  c public.cirugias;
+  e public.estancias;
+  v_tope timestamptz;
+  v_inicio timestamptz;
+  v_dia date;
+  v_pendiente uuid;
+  v_jefe uuid;
+  v_clave text;
+begin
+  select * into c from public.cirugias where id = p_cirugia;
+  if c.id is null or not app.cirugia_abierta(c) then
+    return null;
+  end if;
+  v_tope := app.cirugia_tope_cierre(c);
+  if v_tope is null or v_tope > now() then
+    return null;
+  end if;
+  select * into e from public.estancias x
+   where x.id = c.estancia_id and x.servicio_id = c.servicio_id and x.egreso_en is null and x.invalidada_en is null;
+  if e.id is null then
+    return null;
+  end if;
+  v_clave := 'cierre_' || replace(c.id::text, '-', '');
+  v_inicio := coalesce((app.programacion_viva_de(c)).inicio, c.solicitada_en);
+  v_dia := app.dia_de_guardia_de(c.servicio_id, v_inicio);
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, regla_clave, datos)
+  values (e.unidad_id, e.servicio_id, e.id, 'otro',
+          'Cerrar la cirugía del ' || app.fecha_dia_mes(app.fecha_local(v_inicio, app.zona_horaria_unidad(c.unidad_id)))
+            || ' (sin cierre registrado)',
+          'regla', v_clave,
+          jsonb_build_object('cirugia_id', c.id, 'guardia_dia', v_dia,
+                             'guardia_id', (select g.guardia_id from app.guardia_del_dia(c.servicio_id, v_dia) g)))
+  on conflict do nothing
+  returning id into v_pendiente;
+  if v_pendiente is null then
+    select x.id into v_pendiente from public.pendientes x where x.estancia_id = e.id and x.regla_clave = v_clave;
+    return v_pendiente;
+  end if;
+  -- Prioritario a nombre del jefe titular del servicio (si lo hay).
+  select x.id into v_jefe from public.personal x
+   where x.servicio_id = c.servicio_id and x.tipo = 'jefe' and x.activo
+   order by x.creado_en, x.id limit 1;
+  if v_jefe is not null then
+    insert into public.pendiente_prioridades (unidad_id, servicio_id, pendiente_id, estancia_id, marcada_por, nota)
+    values (e.unidad_id, e.servicio_id, v_pendiente, e.id, v_jefe, 'Sin cierre registrado: ciérrala con el QR o a mano')
+    on conflict do nothing;
+  end if;
+  return v_pendiente;
+end $$;
+revoke all on function app.quirofano_pendiente_sin_cierre(uuid) from public, anon, authenticated, service_role;
+
+-- Tarea programada: servicio por servicio (un error de uno no detiene a los demás).
+create or replace function app.quirofano_pendientes_sin_cierre_todos() returns integer
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  s record;
+  c record;
+  n integer := 0;
+begin
+  for s in select x.id from public.servicios x order by x.id loop
+    begin
+      for c in select x.id from public.cirugias x
+                where x.servicio_id = s.id and x.estancia_id is not null
+                  and (x.estado = 'programada' or (x.origen = 'urgencia' and x.estado = 'en_cola'))
+      loop
+        if app.quirofano_pendiente_sin_cierre(c.id) is not null then
+          n := n + 1;
+        end if;
+      end loop;
+    exception when others then
+      raise warning 'quirofano_pendientes_sin_cierre: servicio % (%)', s.id, sqlerrm;
+    end;
+  end loop;
+  return n;
+end $$;
+revoke all on function app.quirofano_pendientes_sin_cierre_todos() from public, anon, authenticated, service_role;
+
+do $$
+begin
+  if not exists (select from pg_available_extensions where name = 'pg_cron') then
+    raise notice 'pg_cron no está disponible: no se programa quirofano_sin_cierre (normal en el Postgres local de pruebas)';
+    return;
+  end if;
+  create extension if not exists pg_cron;
+  if not has_function_privilege('cron.schedule(text, text, text)', 'EXECUTE') then
+    raise exception 'El rol % no puede ejecutar cron.schedule; concédelo antes de esta migración',
+      current_user using errcode = '42501';
+  end if;
+  perform cron.schedule('quirofano_sin_cierre', '*/15 * * * *', 'select app.quirofano_pendientes_sin_cierre_todos()');
+end $$;
+
+-- El pendiente de cierre se cumple al registrar cómo terminó (cerrada, suspendida o cancelada).
+create or replace function app.quirofano_cumplir_pendiente_cierre(c public.cirugias, p_quien uuid,
+                                                                  p_nota text) returns void
+language sql security definer set search_path = pg_catalog, public, pg_temp as $$
+  update public.pendientes
+     set estado = 'resuelto', cerrado_en = now(), cerrado_por = p_quien, cierre_decision = 'hecho',
+         cierre_nota = left(p_nota, 300)
+   where servicio_id = c.servicio_id and estancia_id = c.estancia_id
+     and regla_clave = 'cierre_' || replace(c.id::text, '-', '') and estado = 'abierto'
+$$;
+revoke all on function app.quirofano_cumplir_pendiente_cierre(public.cirugias, uuid, text)
+  from public, anon, authenticated, service_role;
 
 -- ── El QR: token → cirugía ─────────────────────────────────────────────────────────────────────
 -- p_hash = sha256 del texto del token (el servidor lo calcula; el token nunca se guarda en claro).
@@ -410,6 +601,7 @@ begin
     n := n + 1;
   end loop;
   perform app.consumir_tokens_cierre(c.id, v_servicio);
+  perform app.quirofano_cumplir_pendiente_cierre(c, v_quien, 'Cirugía cerrada en Quirófano');
 
   -- Piso: la Rx de control ya nació (disparador de 0139). La Hb de control, solo si pasa de 100 ml.
   select * into e from public.estancias x
@@ -508,13 +700,19 @@ begin
           v_quien, p_via, p_clave)
   returning * into s;
   perform app.consumir_tokens_cierre(c.id, v_servicio);
-  -- Piso: sale de «Programado» a lo que diga su protocolo (y renace «Programar»).
+  perform app.quirofano_cumplir_pendiente_cierre(c, v_quien,
+    'Registrada como ' || p_tipo || ' en Quirófano: ' || app.causa_con_grupo(p_causa));
+  -- Piso: sale de «Programado» a lo que diga su protocolo (y renace «Programar»). Si la causa es
+  -- inherente al paciente, además queda DETENIDO (no listo) hasta rehacer lo que falte.
   if c.estancia_id is not null then
     v_estado_paciente := app.soltar_programado(c.estancia_id);
+    if app.quirofano_detener_por_causa(c.estancia_id, v_servicio, p_tipo, p_causa, v_quien) is not null then
+      select x.estado into v_estado_paciente from public.estancias x where x.id = c.estancia_id;
+    end if;
   end if;
   return jsonb_build_object('suspension_id', s.id, 'cirugia_id', c.id, 'tipo', s.tipo, 'causa', s.causa,
                             'causa_texto', app.causa_con_grupo(s.causa), 'repetido', false,
-                            'estado_paciente', v_estado_paciente);
+                            'inherente', app.causa_inherente(s.causa), 'estado_paciente', v_estado_paciente);
 end $$;
 revoke all on function app.fn_suspender(uuid, text, text, text, text, text, uuid)
   from public, anon, authenticated, service_role;
@@ -640,6 +838,7 @@ begin
                    || app.fecha_dia_mes(app.fecha_local(r.antes_inicio, v_zona)) || ' · '
                    || to_char(r.antes_inicio at time zone v_zona, 'HH24:MI') else '' end,
         'grupo', r.grupo, 'causa', r.causa, 'causa_texto', app.causa_con_grupo(r.causa),
+        'inherente', app.causa_inherente(r.causa),
         'detalle', r.detalle, 'que_falta', r.que_falta, 'por', r.por,
         'reprogramable', v_motivo is null, 'motivo', v_motivo));
   end loop;
