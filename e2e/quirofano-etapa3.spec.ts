@@ -470,10 +470,21 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
               fullPage: true,
             });
           for (const b of bloques) expect(await colisiones(page, b), `${donde} · ${b}`).toEqual([]);
-          // La ficha «Mi acceso» recorta el detalle del residente en escritorio: es de Acceso (encargo
-          // anotado en el reporte de I4), no de Quirófano.
+          // La barra lateral (el marco) recorta a propósito el nombre de la persona y su ficha «Mi
+          // acceso» recorta el detalle del residente: es de Acceso (encargo anotado en el reporte de
+          // I4), no de Quirófano. Lo demás de la página, sin choques.
+          const marco =
+            (await page
+              .locator('nav[aria-label="Secciones"]')
+              .textContent()
+              .catch(() => null)) ?? "";
           expect(
-            (await colisiones(page)).filter((f) => !f.includes("Residente · R2 · Guardia")),
+            (await colisiones(page)).filter((f) => {
+              const t = /«(.+)»/.exec(f)?.[1];
+              const sin = (x: string) => x.replace(/[\s·]+/g, "");
+              if (f.includes("Residente · R2 · Guardia")) return false;
+              return !(t && !f.startsWith("encimados") && sin(marco).includes(sin(t)));
+            }),
             donde,
           ).toEqual([]);
           // Nada se sale por la derecha: la página no desplaza a lo ancho y ningún botón o enlace
