@@ -426,7 +426,8 @@ begin
            where s.id = (select id from ids where k = 's2'))
          = (select descripcion from public.cat_diagnosticos where cie10 = 'S52.3');
   -- El NSS + agregado de la vecina no se encontró: cada unidad tiene a su paciente.
-  assert (select count(*) from public.pacientes where nss = '4316207758' and agregado = '1M1985OR') = 2;
+  assert (select count(*) from public.pacientes where nss = '4316207758' and agregado = '1M1985OR'
+            and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'))) = 2;
   assert (select p.unidad_id from public.pacientes p join public.cirugias c on c.paciente_id = p.id
             join public.solicitudes_externa s on s.cirugia_id = c.id where s.id = (select id from ids where k = 'sb'))
          = pg_temp.u('a2');
