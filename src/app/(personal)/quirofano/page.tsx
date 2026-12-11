@@ -12,9 +12,11 @@ import {
 import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { leerColaPiso, leerTableroServicio } from "@/lib/datos/quirofano/programacion";
 import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
+import { leerColaSuspendidas, leerSinCierre } from "@/lib/datos/quirofano/cierre";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { TableroConectado } from "./TableroConectado";
+import { SinCierre } from "./cierre/_cierre/SinCierre";
 
 export const metadata: Metadata = { title: "Quirófano" };
 
@@ -74,11 +76,14 @@ async function Contenido({
   const { data: huella } = await cliente
     .schema("app")
     .rpc("quirofano_version", { p_desde: desde, p_hasta: hasta });
-  const [tablero, piso, externa, vigencias] = await Promise.all([
+  const [tablero, piso, externa, vigencias, suspendidas, sinCierre] = await Promise.all([
     leerTableroServicio(cliente, desde, hasta),
     leerColaPiso(cliente),
     leerColaExterna(cliente).catch(() => []),
     leerVigenciasExterna(cliente).catch(() => null),
+    leerColaSuspendidas(cliente).catch(() => []),
+    // «Sin cierre registrado» (Q3B): la lista es del jefe y su suplente.
+    quien.esJefe ? leerSinCierre(cliente).catch(() => []) : Promise.resolve([]),
   ]);
   if (!tablero || !tablero.servicio_hospital) return <SinQuirofano quien={quien} />;
   return (
@@ -89,10 +94,12 @@ async function Contenido({
         ancho="amplio"
         acciones={<AccionesExterna quien={quien} />}
       >
+        <SinCierre lista={sinCierre} zona={tablero.zona} />
         <TableroConectado
           tablero={tablero}
           piso={piso}
           externa={externa}
+          suspendidas={suspendidas}
           reglas={
             vigencias
               ? {

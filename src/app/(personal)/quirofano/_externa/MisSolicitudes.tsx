@@ -61,9 +61,11 @@ function textoEstado(s: MiSolicitud, espera: number, zona: string): string {
     return `Programada para el ${fechaLarga(s.programada.fecha)}${turno}${hora}`;
   }
   if (s.estado === "suspendida")
-    return "Suspendida. La jefatura la reprograma sin volver a capturar.";
+    return s.suspension
+      ? `Suspendida: ${s.suspension.causa}${s.suspension.queFalta ? `. Falta: ${s.suspension.queFalta}` : ""}. La jefatura la reprograma sin volver a capturar.`
+      : "Suspendida. La jefatura la reprograma sin volver a capturar.";
   if (s.estado === "realizada") return "Ya se operó.";
-  return "Cancelada.";
+  return s.suspension ? `Cancelada: ${s.suspension.causa}.` : "Cancelada.";
 }
 
 /**

@@ -83,6 +83,15 @@ describe("navegación por bloques", () => {
     }
     expect(nombreVista(vistaDeRuta(RUTA_QUIROFANO))).toBe("Quirófano");
     expect(padreDeRuta(RUTA_QUIROFANO)).toBeNull();
+    // El cierre de una cirugía (Q3B) es de Quirófano y vuelve a «Mi servicio».
+    const cierre = "/quirofano/cierre/00000000-0000-0000-0000-000000000001?via=qr";
+    const vc = vistaDeRuta(cierre);
+    expect(vc.tipo === "bloque" && vc.bloque.clave).toBe("quirofano");
+    expect(padreDeRuta(cierre)).toEqual({
+      href: RUTA_QUIROFANO,
+      etiqueta: "Mi servicio",
+      soloTelefono: false,
+    });
   });
 
   it("el destino elegido es el más específico", () => {

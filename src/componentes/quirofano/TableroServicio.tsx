@@ -71,6 +71,11 @@ export interface AccionesTablero {
   desprogramar?: (id: string) => Promise<ResultadoAccion>;
   /** El jefe o su suplente marca el material como confirmado. */
   confirmarMaterial?: (id: string) => Promise<ResultadoAccion>;
+  /**
+   * «Cerrar a mano» (Q3B): abre el cierre de una cirugía de hoy o de un día anterior que aún no se
+   * cierra. Todo el servicio (también el residente).
+   */
+  cerrar?: (id: string) => void;
 }
 
 export interface PropsTableroServicio {
@@ -165,6 +170,9 @@ export function TableroServicio({
     [ctx],
   );
   const lugarTxt = useMemo(() => textoLugar(salas, ctx), [salas, ctx]);
+  /** Se cierra el día de la cirugía o después, mientras no esté cerrada (Q3B). */
+  const cerrable = (c: CirugiaTablero) =>
+    !!acciones.cerrar && c.fecha <= ctx.hoy && c.estado !== "realizada";
 
   const avisar = (a: Omit<Aviso, "clave">) => setAviso({ ...a, clave: Date.now() });
   const marcarNueva = (id: string) => {
@@ -386,9 +394,21 @@ export function TableroServicio({
           nombre={nombreDeCirugia(ctx, cirugias, detCirugia)}
           movible={movible(detCirugia)}
           acciones={
-            movible(detCirugia) && (acciones.desprogramar || acciones.confirmarMaterial) ? (
+            (movible(detCirugia) && (acciones.desprogramar || acciones.confirmarMaterial)) ||
+            cerrable(detCirugia) ? (
               <div className="mt-3 flex flex-wrap justify-end gap-2 px-2">
-                {acciones.confirmarMaterial && detCirugia.material?.estado === "solicitado" ? (
+                {cerrable(detCirugia) ? (
+                  <Boton
+                    variante="relleno"
+                    tamano="compacto"
+                    onClick={() => acciones.cerrar!(detCirugia.id)}
+                  >
+                    Cerrar a mano
+                  </Boton>
+                ) : null}
+                {movible(detCirugia) &&
+                acciones.confirmarMaterial &&
+                detCirugia.material?.estado === "solicitado" ? (
                   <Boton
                     variante="gris"
                     tamano="compacto"
@@ -404,7 +424,7 @@ export function TableroServicio({
                     Material confirmado
                   </Boton>
                 ) : null}
-                {acciones.desprogramar ? (
+                {movible(detCirugia) && acciones.desprogramar && detCirugia.fecha > ctx.hoy ? (
                   <Boton
                     variante="peligro-tintado"
                     tamano="compacto"

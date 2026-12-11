@@ -21,10 +21,13 @@ import {
   adaptarTablero,
   type PacientePisoBd,
   type ReglasExterna,
+  type SuspendidaBd,
   type TableroBd,
 } from "@/lib/dominio/quirofano/tablero/adaptador";
 import type { FilaColaExterna } from "@/lib/dominio/quirofano/solicitud-externa";
 import type { ResultadoAccion } from "@/lib/dominio/quirofano/tablero/tipos";
+import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { reprogramarAccion } from "@/lib/servidor/quirofano/cierre";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import {
   deshacerAccion,
@@ -118,6 +121,7 @@ export function TableroConectado({
   tablero,
   piso,
   externa,
+  suspendidas = [],
   reglas,
   huella,
   fechaInicial,
@@ -126,6 +130,8 @@ export function TableroConectado({
   tablero: TableroBd;
   piso: PacientePisoBd[];
   externa: FilaColaExterna[];
+  /** «Suspendidas» por reprogramar (Q3B, `app.cola_suspendidas`). */
+  suspendidas?: SuspendidaBd[];
   /** Vigencias, semáforo de espera y «prolongada» del servicio (Q2B); sin ellas, las de fábrica. */
   reglas?: ReglasExterna;
   huella: string | null;
@@ -135,8 +141,8 @@ export function TableroConectado({
   const router = useRouter();
   const [, iniciar] = useTransition();
   const datos = useMemo(
-    () => adaptarTablero(tablero, piso, externa, reglas),
-    [tablero, piso, externa, reglas],
+    () => adaptarTablero(tablero, piso, externa, reglas, suspendidas),
+    [tablero, piso, externa, reglas, suspendidas],
   );
   /** El último lote de cada cirugía movida aquí (para «Deshacer»). */
   const lotes = useRef(new Map<string, string>());
@@ -147,6 +153,20 @@ export function TableroConectado({
     programar: async (d) => {
       const ref = datos.referencias.get(d.pacienteId);
       if (!ref) return { ok: false, mensaje: "Ese paciente ya no está en la cola." };
+      if (ref.origen === "suspendida") {
+        // Q3B: la misma cirugía, sin recapturar (diagnóstico, cirugía, sangre y material).
+        const r = await reprogramarAccion(ref.cirugiaId, {
+          salaId: d.salaId,
+          fecha: d.fecha,
+          inicioMin: d.inicioMin,
+          duracionMin: d.duracionMin,
+          clave: crypto.randomUUID(),
+        }).catch(fallaDeAccionCallada);
+        if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+        if (!r.ok) return { ok: false, mensaje: r.mensaje };
+        refrescar();
+        return resultado({ ok: true, avisos: r.avisos });
+      }
       const r = await programarAccion({
         salaId: d.salaId,
         fecha: d.fecha,
@@ -204,6 +224,10 @@ export function TableroConectado({
     },
     reacomodar: (cola, ids) => {
       void ordenarColaAccion(cola, ids).catch(fallaDeAccionCallada);
+    },
+    cerrar: (id) => {
+      const c = datos.cirugiasBd.get(id);
+      if (c) router.push(`${RUTA_CIERRE}/${c}`);
     },
   };
 

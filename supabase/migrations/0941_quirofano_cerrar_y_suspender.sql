@@ -196,7 +196,7 @@ begin
   return jsonb_build_object(
     'cirugia_id', c.id, 'version', c.version, 'estado', c.estado,
     'origen', case when c.estancia_id is not null and c.origen <> 'urgencia' then 'piso' else c.origen::text end,
-    'zona', app.zona_horaria_unidad(v_unidad), 'hoy', v_hoy,
+    'zona', app.zona_horaria_unidad(v_unidad), 'hoy', v_hoy, 'ahora', now(),
     'paciente', pa.nombre_completo,
     'edad', app.quirofano_edad(pa.id, coalesce(p.fecha, v_hoy), e.edad_al_ingreso),
     'cama', e.cama,

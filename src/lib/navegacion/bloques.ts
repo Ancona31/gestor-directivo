@@ -143,6 +143,8 @@ const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
  */
 export const RUTA_SOLICITAR_EXTERNA = `${RUTA_QUIROFANO}/solicitar`;
 export const RUTA_MIS_SOLICITUDES = `${RUTA_QUIROFANO}/mis-solicitudes`;
+/** Cierre de una cirugía (Q3B): `/quirofano/cierre/<cirugía>` (QR de la hoja o «Cerrar a mano»). */
+export const RUTA_CIERRE = `${RUTA_QUIROFANO}/cierre`;
 export const RUTA_VIGENCIAS_EXTERNA = `${RUTA_QUIROFANO_CONFIGURACION}/vigencias`;
 export const QUIROFANO_SOLICITAR: DestinoNavegacion = {
   href: RUTA_SOLICITAR_EXTERNA,
@@ -400,6 +402,10 @@ export function padreDeRuta(ruta: string): Padre | null {
   // La consulta externa cuelga de «Mi servicio» (en escritorio la barra ya la muestra).
   if (dentro(r, RUTA_SOLICITAR_EXTERNA) || dentro(r, RUTA_MIS_SOLICITUDES)) {
     return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
+  }
+  // El cierre de una cirugía vuelve a «Mi servicio» en todos los tamaños.
+  if (dentro(r, RUTA_CIERRE)) {
+    return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: false };
   }
   return null;
 }
