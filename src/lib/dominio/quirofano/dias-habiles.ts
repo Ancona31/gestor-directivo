@@ -9,7 +9,10 @@ import { esFinDeSemana, sumarDias } from "./dia";
 /** Umbral de fábrica (configurable por servicio: `espera_semaforo_dias_habiles`). */
 export const ESPERA_DIAS_HABILES_DE_FABRICA = 20;
 
-export function esDiaHabil(fecha: string, festivos: ReadonlySet<string> | ReadonlyMap<string, unknown>): boolean {
+export function esDiaHabil(
+  fecha: string,
+  festivos: ReadonlySet<string> | ReadonlyMap<string, unknown>,
+): boolean {
   return !esFinDeSemana(fecha) && !festivos.has(fecha);
 }
 
@@ -24,7 +27,8 @@ export function diasHabilesEntre(
   festivos: ReadonlySet<string> | ReadonlyMap<string, unknown> = new Set(),
 ): number {
   let n = 0;
-  for (let k = sumarDias(desde, 1); k <= hasta; k = sumarDias(k, 1)) if (esDiaHabil(k, festivos)) n++;
+  for (let k = sumarDias(desde, 1); k <= hasta; k = sumarDias(k, 1))
+    if (esDiaHabil(k, festivos)) n++;
   return n;
 }
 

@@ -6,12 +6,7 @@ import {
   hayTransmisionDePoder,
   nEsimoLunes,
 } from "./festivos";
-import {
-  diasHabilesEntre,
-  esDiaHabil,
-  semaforoEspera,
-  sumarDiasHabiles,
-} from "./dias-habiles";
+import { diasHabilesEntre, esDiaHabil, semaforoEspera, sumarDiasHabiles } from "./dias-habiles";
 
 describe("Pascua", () => {
   it.each([

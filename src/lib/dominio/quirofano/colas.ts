@@ -109,8 +109,7 @@ export function ordenarExterna<T extends EnColaExterna>(
         sug(a, b),
     );
   return l.sort(
-    (a, b) =>
-      orden.sentido * (esperaDiasHabiles(b, ctx) - esperaDiasHabiles(a, ctx)) || sug(a, b),
+    (a, b) => orden.sentido * (esperaDiasHabiles(b, ctx) - esperaDiasHabiles(a, ctx)) || sug(a, b),
   );
 }
 

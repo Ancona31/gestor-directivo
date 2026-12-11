@@ -143,7 +143,9 @@ describe("vigencias del protocolo de consulta externa", () => {
     ).toBe("vencida");
   });
   it("faltas para enviar, en llano", () => {
-    expect(faltasProtocolo({ laboratorios: "2026-12-01", vpo: "2026-12-01", vpa: "2026-12-01" }, hoy)).toEqual([]);
+    expect(
+      faltasProtocolo({ laboratorios: "2026-12-01", vpo: "2026-12-01", vpa: "2026-12-01" }, hoy),
+    ).toEqual([]);
     expect(faltasProtocolo({ vpo: "2026-06-10", vpa: "2026-12-11" }, hoy)).toEqual([
       "Falta la fecha de laboratorios.",
       "Valoración preoperatoria venció el 10 de diciembre.",

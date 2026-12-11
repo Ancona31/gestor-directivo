@@ -1,0 +1,176 @@
+/**
+ * Tipos de VISTA del tablero del servicio (Q2T). No son el contrato de la base: el contrato lo
+ * escribe Q0 en `../tipos.ts`. Los nombres siguen el plan técnico §1 (sala, fecha, turno, inicio,
+ * duración, estado, material, sangre) para que la conexión con las lecturas de Q2A
+ * (`app.tablero_servicio`, `app.cola_piso`, `app.cola_externa`) sea un adaptador pequeño.
+ *
+ * Horas: minutos dentro del día quirúrgico (ver `../tiempo.ts`); fechas: «AAAA-MM-DD».
+ */
+
+import type { Incapacidad } from "../incapacidad";
+import type { Sangre } from "../sangre";
+import type { HorarioTurno, TurnoQuirurgico } from "../tiempo";
+import type { ProtocoloExterna, VigenciasMeses } from "../vigencias";
+
+/** `estado_material` del plan (§1.1). «Sin pedir» no existe en la programación. */
+export type EstadoMaterial = "solicitado" | "confirmado" | "sin_existencia";
+
+export interface MaterialVista {
+  /** Nombre de la plantilla («DHS», «Prótesis total de rodilla») o «Material a medida». */
+  nombre: string;
+  estado: EstadoMaterial;
+  /** «Lo pidió Dra. Karla Yam Góngora · 9 dic 13:20», «Confirmó opción 2: DCS»… */
+  detalle?: string;
+}
+
+/** Una sala del servicio y qué turnos opera. */
+export interface SalaTablero {
+  id: string;
+  nombre: string;
+  turnos: readonly TurnoQuirurgico[];
+  /** Opera sábado y domingo (jornada acumulada) con sus mismos turnos. */
+  finDeSemana: boolean;
+}
+
+/**
+ * Estado que se ve de una cirugía. «programada» y «propuesta» vienen de `estado_programacion`;
+ * «autorizada» (propuesta tras el cierre de la colegiada) y «realizada» los deriva la lectura.
+ */
+export type EstadoCirugiaTablero = "programada" | "propuesta" | "autorizada" | "realizada";
+
+export type OrigenCirugia = "piso" | "externa";
+
+/** Una programación viva del servicio con los datos de su cirugía. */
+export interface CirugiaTablero {
+  /** id de `programaciones_quirofano`. */
+  id: string;
+  /** Sala del servicio; null si está en una sala colegiada (ver `salaColegiada`). */
+  salaId: string | null;
+  salaColegiada?: string;
+  /** Día quirúrgico. */
+  fecha: string;
+  inicioMin: number;
+  duracionMin: number;
+  estado: EstadoCirugiaTablero;
+  origen: OrigenCirugia;
+  paciente: string;
+  edad: number;
+  nss: string;
+  agregado: string;
+  diagnostico: string;
+  diagnosticoCie10: string;
+  procedimiento: string;
+  procedimientoCie9: string;
+  cirujano: string;
+  /** Piso: cama y días de estancia. */
+  cama?: string;
+  diasEstancia?: number;
+  /** Externa: quién la mandó. */
+  mandadaPor?: string;
+  material?: MaterialVista | null;
+  sangre?: Sangre | null;
+  /** Lo movió el moderador en la colegiada. */
+  cambioEnColegiada?: { de: string; a: string; quien: string; cuando: string } | null;
+  notas?: string;
+  version: number;
+}
+
+export type ColaPorProgramar = "piso" | "externa" | "suspendidas";
+
+/** Un paciente sin fecha en una de las colas. */
+export interface PacienteCola {
+  id: string;
+  origen: OrigenCirugia;
+  paciente: string;
+  edad: number;
+  nss: string;
+  agregado: string;
+  diagnostico: string;
+  diagnosticoCie10: string;
+  procedimiento: string;
+  procedimientoCie9: string;
+  /** Tratante (piso) o cirujano propuesto (externa). */
+  cirujano: string;
+  // Piso
+  cama?: string;
+  diasEstancia?: number;
+  relojCaderaHoras?: number | null;
+  urgencia?: boolean;
+  // Consulta externa
+  incapacidad?: Incapacidad | null;
+  prioritaria?: boolean;
+  ruta?: "ambulatoria" | "con_ingreso";
+  enviadaEl?: string;
+  mandadaPor?: string;
+  protocolo?: ProtocoloExterna;
+  archivos?: number;
+  // Comunes
+  material?: MaterialVista | null;
+  /** Requiere material y aún no se pide (va a «Detenidos»). */
+  requiereMaterial?: boolean;
+  sangre?: Sangre | null;
+  /** Avisos del protocolo que no detienen (analíticas anormales). */
+  avisos?: readonly string[];
+  /** Pasó por «programar sin protocolo / de urgencia». */
+  sinProtocolo?: { falta: readonly string[]; motivo: string; quien: string; cuando: string } | null;
+  /** Detenido: no se programa por el camino normal. */
+  detenido?: { titulo: string; detalle: string; porMaterial?: boolean } | null;
+  /** Suspendida por reprogramar. */
+  suspension?: {
+    fecha: string;
+    lugar: string;
+    causa: string;
+    falta: string;
+    reprogramable: boolean;
+  } | null;
+}
+
+export interface ColasTablero {
+  piso: readonly PacienteCola[];
+  externa: readonly PacienteCola[];
+  suspendidas: readonly PacienteCola[];
+}
+
+/** Lo que el tablero necesita saber del servicio y de la unidad. */
+export interface ContextoTablero {
+  /** Hoy en la zona de la unidad (lo manda el servidor). */
+  hoy: string;
+  turnos: readonly HorarioTurno[];
+  preparacionMin: number;
+  /** Festivos vigentes de la unidad en el rango visible: fecha → nombre. */
+  festivos: Readonly<Record<string, string>>;
+  vigencias: VigenciasMeses;
+  esperaDiasHabiles: number;
+  prolongadaDias: number;
+  /** Solo jefe y suplente dan fecha. */
+  puedeProgramar: boolean;
+  /** Para la hoja de programar. */
+  cirujanos: readonly string[];
+  /** Ausencias para el aviso del cirujano: devuelve el texto o null. */
+  ausenciaDe?: (cirujano: string, fecha: string) => string | null;
+  /** Rango navegable (inclusive). */
+  desde: string;
+  hasta: string;
+  /** «Ortopedia». */
+  servicio: string;
+}
+
+/** Un lugar en una sala del servicio. */
+export interface LugarSala {
+  fecha: string;
+  salaId: string;
+  inicioMin: number;
+}
+
+/** Lo que se manda al programar (hoja de programar). */
+export interface DatosProgramar extends LugarSala {
+  pacienteId: string;
+  duracionMin: number;
+  cirujano: string;
+  sangre: Sangre | null;
+  notas: string;
+}
+
+/** Respuesta de una acción del tablero (la conexión real la da Q2A). */
+export type ResultadoAccion =
+  { ok: true; avisos?: readonly string[] } | { ok: false; mensaje: string };

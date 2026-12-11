@@ -261,7 +261,12 @@ describe("revisar un lugar (avisos que no bloquean)", () => {
 describe("cabe en el turno (soltar)", () => {
   it("primero el hueco que respeta preparación", () => {
     expect(
-      cabeEnTurno({ ocupadas: [c("08:00", 60)], ventana: MAT, duracionMin: 60, preparacionMin: 45 }),
+      cabeEnTurno({
+        ocupadas: [c("08:00", 60)],
+        ventana: MAT,
+        duracionMin: 60,
+        preparacionMin: 45,
+      }),
     ).toBe(585);
   });
   it("si no, el primer inicio que solo no se encima (aunque se pase del turno)", () => {
@@ -288,11 +293,11 @@ describe("cabe en el turno (soltar)", () => {
   it("dos salas no se estorban: cada una se revisa con sus propias cirugías", () => {
     const sala1 = [c("08:00", 360)];
     const sala2: Intervalo[] = [];
-    expect(cabeEnTurno({ ocupadas: sala1, ventana: MAT, duracionMin: 60, preparacionMin: 45 })).toBe(
-      null,
-    );
-    expect(cabeEnTurno({ ocupadas: sala2, ventana: MAT, duracionMin: 60, preparacionMin: 45 })).toBe(
-      480,
-    );
+    expect(
+      cabeEnTurno({ ocupadas: sala1, ventana: MAT, duracionMin: 60, preparacionMin: 45 }),
+    ).toBe(null);
+    expect(
+      cabeEnTurno({ ocupadas: sala2, ventana: MAT, duracionMin: 60, preparacionMin: 45 }),
+    ).toBe(480);
   });
 });

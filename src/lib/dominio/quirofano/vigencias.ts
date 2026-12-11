@@ -109,8 +109,7 @@ export function faltasProtocolo(
     else if (f > hoy) out.push(`La fecha de ${NOMBRE_PUNTO[k].toLowerCase()} es futura.`);
     else {
       const v = vigenciaPunto(k, f, hoy, vigencias);
-      if (v.estado === "vencida")
-        out.push(`${NOMBRE_PUNTO[k]} venció el ${fechaDiaMes(v.vence)}.`);
+      if (v.estado === "vencida") out.push(`${NOMBRE_PUNTO[k]} venció el ${fechaDiaMes(v.vence)}.`);
     }
   }
   return out;
@@ -132,8 +131,6 @@ export function vencenAntesDeLaCirugia(
   };
   return PUNTOS_PROTOCOLO.flatMap((k) => {
     const v = venceEl(p[k], vigencias[k]);
-    return v <= fechaCirugia
-      ? [`${sujeto[k]} el ${fechaDiaMes(v)}, antes de la cirugía.`]
-      : [];
+    return v <= fechaCirugia ? [`${sujeto[k]} el ${fechaDiaMes(v)}, antes de la cirugía.`] : [];
   });
 }

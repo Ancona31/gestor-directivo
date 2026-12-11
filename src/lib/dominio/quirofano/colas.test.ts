@@ -58,11 +58,36 @@ describe("cola de consulta externa", () => {
   const ctx = { hoy, festivos: festivosEntre("2026-01-01", "2027-12-31") };
   const L: EnColaExterna[] = [
     { id: "sin", incapacidad: null, prioritaria: true, enviadaEl: "2026-11-01" },
-    { id: "eg-reciente", incapacidad: { tipo: "EG", inicio: "2026-11-28" }, prioritaria: false, enviadaEl: "2026-12-07" },
-    { id: "rt-prior", incapacidad: { tipo: "RT", inicio: "2026-10-30" }, prioritaria: true, enviadaEl: "2026-11-12" },
-    { id: "eg-prol", incapacidad: { tipo: "EG", inicio: "2026-08-20" }, prioritaria: false, enviadaEl: "2026-11-23" },
-    { id: "rt-no-prior", incapacidad: { tipo: "RT", inicio: "2026-10-08" }, prioritaria: false, enviadaEl: "2026-12-01" },
-    { id: "eg-prior", incapacidad: { tipo: "EG", inicio: "2026-11-05" }, prioritaria: true, enviadaEl: "2026-12-03" },
+    {
+      id: "eg-reciente",
+      incapacidad: { tipo: "EG", inicio: "2026-11-28" },
+      prioritaria: false,
+      enviadaEl: "2026-12-07",
+    },
+    {
+      id: "rt-prior",
+      incapacidad: { tipo: "RT", inicio: "2026-10-30" },
+      prioritaria: true,
+      enviadaEl: "2026-11-12",
+    },
+    {
+      id: "eg-prol",
+      incapacidad: { tipo: "EG", inicio: "2026-08-20" },
+      prioritaria: false,
+      enviadaEl: "2026-11-23",
+    },
+    {
+      id: "rt-no-prior",
+      incapacidad: { tipo: "RT", inicio: "2026-10-08" },
+      prioritaria: false,
+      enviadaEl: "2026-12-01",
+    },
+    {
+      id: "eg-prior",
+      incapacidad: { tipo: "EG", inicio: "2026-11-05" },
+      prioritaria: true,
+      enviadaEl: "2026-12-03",
+    },
   ];
   it("sugerido: RT y prolongadas → EG → sin incapacidad; prioritarios y espera dentro", () => {
     expect(ids(ordenarExterna(L, { modo: "sugerido" }, ctx))).toEqual([
@@ -90,7 +115,10 @@ describe("cola de consulta externa", () => {
   });
   it("filtros RT y EG: ninguno marcado = todos", () => {
     expect(filtrarIncapacidad(L, { RT: false, EG: false })).toHaveLength(6);
-    expect(ids(filtrarIncapacidad(L, { RT: true, EG: false }))).toEqual(["rt-prior", "rt-no-prior"]);
+    expect(ids(filtrarIncapacidad(L, { RT: true, EG: false }))).toEqual([
+      "rt-prior",
+      "rt-no-prior",
+    ]);
     expect(filtrarIncapacidad(L, { RT: false, EG: true })).toHaveLength(3);
     expect(filtrarIncapacidad(L, { RT: true, EG: true })).toHaveLength(5);
   });
