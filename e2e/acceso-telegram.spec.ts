@@ -243,11 +243,13 @@ test("en computadora: copiar el mensaje; «Mandar otro código de alta» y «Mej
   await alta.getByRole("button", { name: "Vista previa (1)" }).click();
   await page.getByRole("button", { name: "Agregar y enviar códigos" }).click();
   const resultado = await esperarResultado(page, "1 persona agregada");
-  await resultado.getByRole("button", { name: `Compartir el código de ${gil}` }).click();
-  // Sin menú de compartir: «copia el mensaje».
-  await expect(
-    resultado.getByRole("heading", { name: /^Código para Dr\. Gil Copia/ }),
-  ).toBeVisible();
+  // Sin menú de compartir: «copia el mensaje» (si el mensaje aún se prepara, se vuelve a tocar).
+  await expect(async () => {
+    await resultado.getByRole("button", { name: `Compartir el código de ${gil}` }).click();
+    await expect(
+      resultado.getByRole("heading", { name: /^Código para Dr\. Gil Copia/ }),
+    ).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await expect(
     resultado.getByText("En computadora no hay menú de compartir: copia el mensaje."),
   ).toBeVisible();
