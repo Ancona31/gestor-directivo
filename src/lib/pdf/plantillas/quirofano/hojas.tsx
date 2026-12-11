@@ -91,7 +91,8 @@ export const MARGEN_V = { arriba: 16, lados: 18, abajo: 34 } as const;
 const REJ = 0.35;
 const t = (x: Estilo): Estilo => ({ fontFamily: FUENTE, lineHeight: 1.25, ...x });
 
-const fechaNumerica = (f: string) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : "");
+const fechaNumerica = (f: string) =>
+  f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : "";
 
 // ── Piezas comunes ──────────────────────────────────────────────────────────────────────────────
 
@@ -144,7 +145,13 @@ function Cabecera({
           </Text>
         ) : null}
         <Text
-          style={t({ fontSize: 11, fontWeight: PESO.semi, color: p.inst, lineHeight: 1.1, marginBottom: 1.2 })}
+          style={t({
+            fontSize: 11,
+            fontWeight: PESO.semi,
+            color: p.inst,
+            lineHeight: 1.1,
+            marginBottom: 1.2,
+          })}
         >
           {m.unidad}
         </Text>
@@ -280,7 +287,13 @@ function Pie({
       ) : (
         // Sin `lineHeight`: con él, react-pdf no dibuja un texto con `render` (ni su bloque fijo).
         <Text
-          style={{ fontFamily: FUENTE, fontSize: 5.6, color: p.inst, fontWeight: PESO.semi, marginLeft: 10 }}
+          style={{
+            fontFamily: FUENTE,
+            fontSize: 5.6,
+            color: p.inst,
+            fontWeight: PESO.semi,
+            marginLeft: 10,
+          }}
           render={({ pageNumber, totalPages }) => `Argus · Hoja ${pageNumber} de ${totalPages}`}
         />
       )}
@@ -293,8 +306,11 @@ function MarcaMaterial({ tipo, p }: { tipo: Marca; p: Paleta }) {
   const lado = 4.6;
   const base: Estilo = { width: lado, height: lado, marginRight: 2 };
   if (tipo === "ok") return <View style={{ ...base, backgroundColor: p.okMarca }} />;
-  if (tipo === "sol") return <View style={{ ...base, backgroundColor: p.solMarca, borderRadius: lado / 2 }} />;
-  return <View style={{ ...base, backgroundColor: p.rojo, transform: "rotate(45deg) scale(0.85)" }} />;
+  if (tipo === "sol")
+    return <View style={{ ...base, backgroundColor: p.solMarca, borderRadius: lado / 2 }} />;
+  return (
+    <View style={{ ...base, backgroundColor: p.rojo, transform: "rotate(45deg) scale(0.85)" }} />
+  );
 }
 const MARCA: Record<NonNullable<RenglonHoja["material"]>["estado"], Marca> = {
   confirmado: "ok",
@@ -305,11 +321,15 @@ const MARCA: Record<NonNullable<RenglonHoja["material"]>["estado"], Marca> = {
 function TipoSangreTexto({ s, p, tam }: { s: Sangre; p: Paleta; tam: number }) {
   if (s.tipo === "sin_tipificar") return <Text style={t({ fontSize: tam })}>sin tipificar</Text>;
   return esRhNegativo(s.tipo) ? (
-    <Text style={t({ fontSize: tam, fontWeight: PESO.semi, color: "#FFFFFF", backgroundColor: p.rojo })}>
+    <Text
+      style={t({ fontSize: tam, fontWeight: PESO.semi, color: "#FFFFFF", backgroundColor: p.rojo })}
+    >
       {` ${tipoVisible(s.tipo)} `}
     </Text>
   ) : (
-    <Text style={t({ fontSize: tam, fontWeight: PESO.semi, color: p.rojo })}>{tipoVisible(s.tipo)}</Text>
+    <Text style={t({ fontSize: tam, fontWeight: PESO.semi, color: p.rojo })}>
+      {tipoVisible(s.tipo)}
+    </Text>
   );
 }
 
@@ -326,7 +346,14 @@ function SenasMaterial({ p }: { p: Paleta }) {
       {una("sol", "Solicitado")}
       {una("no", "Sin existencia")}
       <View style={{ flexDirection: "row", alignItems: "center", marginLeft: 6 }}>
-        <Text style={t({ fontSize: 5.6, fontWeight: PESO.semi, color: "#FFFFFF", backgroundColor: p.rojo })}>
+        <Text
+          style={t({
+            fontSize: 5.6,
+            fontWeight: PESO.semi,
+            color: "#FFFFFF",
+            backgroundColor: p.rojo,
+          })}
+        >
           {" O− "}
         </Text>
         <Text style={t({ fontSize: 5.6, marginLeft: 2 })}>Rh negativo</Text>
@@ -458,7 +485,15 @@ function Celda({
 const TD = 7.8;
 const SEC = 6.5;
 
-function RenglonDia({ r, cambio, p }: { r: RenglonHoja; cambio: CambioTrasPublicar | null; p: Paleta }) {
+function RenglonDia({
+  r,
+  cambio,
+  p,
+}: {
+  r: RenglonHoja;
+  cambio: CambioTrasPublicar | null;
+  p: Paleta;
+}) {
   const fondo = cambio ? p.cambio : undefined;
   const [hora, paciente, nss, origen, diagnostico, cirugia, cirujano, material, sangre, avisos] =
     COLUMNAS_HOJA_DIA;
@@ -467,7 +502,10 @@ function RenglonDia({ r, cambio, p }: { r: RenglonHoja; cambio: CambioTrasPublic
   );
   const av = avisosDe(r, cambio);
   return (
-    <View style={{ flexDirection: "row", borderLeftWidth: REJ, borderColor: p.rejilla }} wrap={false}>
+    <View
+      style={{ flexDirection: "row", borderLeftWidth: REJ, borderColor: p.rejilla }}
+      wrap={false}
+    >
       <Celda ancho={hora.ancho} centro p={p} fondo={fondo}>
         <Text style={t({ fontSize: TD, fontWeight: PESO.semi })}>{r.horaInicio}</Text>
         {sec(`a ${r.horaFin}`)}
@@ -507,7 +545,11 @@ function RenglonDia({ r, cambio, p }: { r: RenglonHoja; cambio: CambioTrasPublic
                   fontSize: SEC,
                   fontWeight: PESO.semi,
                   color:
-                    r.material.estado === "confirmado" ? p.ok : r.material.estado === "solicitado" ? p.sol : p.rojo,
+                    r.material.estado === "confirmado"
+                      ? p.ok
+                      : r.material.estado === "solicitado"
+                        ? p.sol
+                        : p.rojo,
                 })}
               >
                 {textoMaterial(r.material.estado)}
@@ -533,7 +575,10 @@ function RenglonDia({ r, cambio, p }: { r: RenglonHoja; cambio: CambioTrasPublic
           av.map((a) => (
             <Text
               key={a.texto}
-              style={t({ fontSize: TD, ...(a.alerta ? { color: p.rojo, fontWeight: PESO.semi } : {}) })}
+              style={t({
+                fontSize: TD,
+                ...(a.alerta ? { color: p.rojo, fontWeight: PESO.semi } : {}),
+              })}
             >
               {a.texto}
             </Text>
@@ -562,7 +607,9 @@ function EncabezadoTabla({ p }: { p: Paleta }) {
             alignItems: "centro" in c && c.centro ? "center" : "flex-start",
           }}
         >
-          <Text style={t({ fontSize: 6.9, fontWeight: PESO.semi, color: "#FFFFFF", lineHeight: 1.15 })}>
+          <Text
+            style={t({ fontSize: 6.9, fontWeight: PESO.semi, color: "#FFFFFF", lineHeight: 1.15 })}
+          >
             {c.titulo}
           </Text>
         </View>
@@ -571,7 +618,13 @@ function EncabezadoTabla({ p }: { p: Paleta }) {
   );
 }
 
-export function PlantillaHojaDelDia({ hoja, membrete }: { hoja: HojaDelDia; membrete: MembreteQuirofano }) {
+export function PlantillaHojaDelDia({
+  hoja,
+  membrete,
+}: {
+  hoja: HojaDelDia;
+  membrete: MembreteQuirofano;
+}) {
   const p = paletaQuirofano(membrete.color);
   const cambios = new Map(hoja.cambios.map((c) => [c.cirugiaId, c]));
   const grupos = gruposHojaDelDia(hoja);
@@ -628,9 +681,13 @@ export function PlantillaHojaDelDia({ hoja, membrete }: { hoja: HojaDelDia; memb
                   paddingHorizontal: 4,
                 }}
               >
-                <Text style={t({ fontSize: 7.2, fontWeight: PESO.semi, color: p.inst })}>{g.titulo}</Text>
+                <Text style={t({ fontSize: 7.2, fontWeight: PESO.semi, color: p.inst })}>
+                  {g.titulo}
+                </Text>
                 {g.detalle ? (
-                  <Text style={t({ fontSize: 6, fontWeight: PESO.medio, color: p.sec, marginLeft: 4 })}>
+                  <Text
+                    style={t({ fontSize: 6, fontWeight: PESO.medio, color: p.sec, marginLeft: 4 })}
+                  >
                     {g.detalle}
                   </Text>
                 ) : null}
@@ -672,9 +729,13 @@ function Barra({ p, children, detalle }: { p: Paleta; children: string; detalle?
         marginTop: 8,
       }}
     >
-      <Text style={t({ fontSize: 7.4, fontWeight: PESO.semi, color: "#FFFFFF", flexGrow: 1 })}>{children}</Text>
+      <Text style={t({ fontSize: 7.4, fontWeight: PESO.semi, color: "#FFFFFF", flexGrow: 1 })}>
+        {children}
+      </Text>
       {detalle ? (
-        <Text style={t({ fontSize: 6.4, fontWeight: PESO.medio, color: "#FFFFFF" })}>{detalle}</Text>
+        <Text style={t({ fontSize: 6.4, fontWeight: PESO.medio, color: "#FFFFFF" })}>
+          {detalle}
+        </Text>
       ) : null}
     </View>
   );
@@ -693,7 +754,14 @@ function Campo({
   children: ReactNode;
 }) {
   return (
-    <View style={{ width: `${ancho}%`, borderRightWidth: REJ, borderBottomWidth: REJ, borderColor: p.rejilla }}>
+    <View
+      style={{
+        width: `${ancho}%`,
+        borderRightWidth: REJ,
+        borderBottomWidth: REJ,
+        borderColor: p.rejilla,
+      }}
+    >
       <Text
         style={t({
           fontSize: 5.8,
@@ -706,7 +774,9 @@ function Campo({
       >
         {rotulo}
       </Text>
-      <View style={{ paddingTop: 2.6, paddingBottom: 3, paddingHorizontal: 4, minHeight: 14 }}>{children}</View>
+      <View style={{ paddingTop: 2.6, paddingBottom: 3, paddingHorizontal: 4, minHeight: 14 }}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -867,7 +937,11 @@ function UnaHojaQuirurgica({
               {V(duracionLarga(h.duracionMin))}
             </Campo>
             <Campo p={p} rotulo={h.origen === "piso" ? "Hospitalizado" : "Envió"} ancho={50}>
-              {V(h.origen === "piso" ? `Piso · cama ${h.cama ?? "—"}` : (h.mandadaPor ?? "Consulta externa"))}
+              {V(
+                h.origen === "piso"
+                  ? `Piso · cama ${h.cama ?? "—"}`
+                  : (h.mandadaPor ?? "Consulta externa"),
+              )}
             </Campo>
           </Rejilla>
         </View>
@@ -885,17 +959,40 @@ function UnaHojaQuirurgica({
           }}
         >
           <CodigoQR valor={urlDeCierre(origen, h.token)} tamano={112} nivel="M" />
-          <Text style={t({ fontSize: 7.6, fontWeight: PESO.semi, color: p.inst, textAlign: "center", marginTop: 4, lineHeight: 1.2 })}>
+          <Text
+            style={t({
+              fontSize: 7.6,
+              fontWeight: PESO.semi,
+              color: p.inst,
+              textAlign: "center",
+              marginTop: 4,
+              lineHeight: 1.2,
+            })}
+          >
             Escanea para registrar cómo terminó la cirugía
           </Text>
           <Text style={t({ fontSize: 5.8, color: p.sec, textAlign: "center", marginTop: 2 })}>
             Abre el cierre de esta cirugía en el teléfono. Deja de servir al cerrarse.
           </Text>
-          <View style={{ alignSelf: "stretch", borderTopWidth: REJ, borderColor: p.rejilla, marginVertical: 5 }} />
+          <View
+            style={{
+              alignSelf: "stretch",
+              borderTopWidth: REJ,
+              borderColor: p.rejilla,
+              marginVertical: 5,
+            }}
+          />
           {h.folioTexto ? (
             <>
               <CodigoBarras valor={h.folioTexto} alto={26} anchoMaximo={132} mostrarTexto={false} />
-              <Text style={t({ fontSize: 6.4, fontWeight: PESO.semi, letterSpacing: 0.4, marginTop: 2 })}>
+              <Text
+                style={t({
+                  fontSize: 6.4,
+                  fontWeight: PESO.semi,
+                  letterSpacing: 0.4,
+                  marginTop: 2,
+                })}
+              >
                 {h.folioTexto}
               </Text>
             </>
@@ -910,7 +1007,9 @@ function UnaHojaQuirurgica({
         <Campo p={p} rotulo="Cirujano" ancho={100 / 3}>
           {V(h.cirujano || "—", { fontWeight: PESO.semi })}
           {h.cirujanoMatricula ? (
-            <Text style={t({ fontSize: 6.8, color: p.sec, marginTop: 0.6 })}>{`Matrícula ${h.cirujanoMatricula}`}</Text>
+            <Text
+              style={t({ fontSize: 6.8, color: p.sec, marginTop: 0.6 })}
+            >{`Matrícula ${h.cirujanoMatricula}`}</Text>
           ) : null}
         </Campo>
         <Campo p={p} rotulo="Ayudante" ancho={100 / 3}>
@@ -938,10 +1037,20 @@ function UnaHojaQuirurgica({
       <Barra p={p} detalle={h.material?.nombre}>
         Material de osteosíntesis
       </Barra>
-      <View style={{ borderWidth: REJ, borderTopWidth: 0, borderColor: p.rejilla, paddingVertical: 3, paddingHorizontal: 4 }}>
+      <View
+        style={{
+          borderWidth: REJ,
+          borderTopWidth: 0,
+          borderColor: p.rejilla,
+          paddingVertical: 3,
+          paddingHorizontal: 4,
+        }}
+      >
         {h.material ? (
           <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap" }}>
-            <Text style={t({ fontSize: 7.4, fontWeight: PESO.semi, marginRight: 4 })}>{h.material.nombre}</Text>
+            <Text style={t({ fontSize: 7.4, fontWeight: PESO.semi, marginRight: 4 })}>
+              {h.material.nombre}
+            </Text>
             <MarcaMaterial tipo={MARCA[h.material.estado]} p={p} />
             <Text style={t({ fontSize: 7.4 })}>
               {`${textoMaterial(h.material.estado).toLowerCase()} · el consumo se registra con el código de barras de esta hoja.`}
@@ -952,7 +1061,15 @@ function UnaHojaQuirurgica({
         )}
       </View>
       <Barra p={p}>Avisos y notas para quirófano</Barra>
-      <View style={{ borderWidth: REJ, borderTopWidth: 0, borderColor: p.rejilla, paddingVertical: 3, paddingHorizontal: 4 }}>
+      <View
+        style={{
+          borderWidth: REJ,
+          borderTopWidth: 0,
+          borderColor: p.rejilla,
+          paddingVertical: 3,
+          paddingHorizontal: 4,
+        }}
+      >
         {notas.length ? (
           notas.map((x, k) => (
             <Text
@@ -997,7 +1114,9 @@ function UnaHojaQuirurgica({
               alignItems: "center",
             }}
           >
-            <Text style={t({ fontSize: 6.8, fontWeight: PESO.semi, textAlign: "center" })}>{nombre}</Text>
+            <Text style={t({ fontSize: 6.8, fontWeight: PESO.semi, textAlign: "center" })}>
+              {nombre}
+            </Text>
             <Text style={t({ fontSize: 6.4, textAlign: "center" })}>{rol}</Text>
           </View>
         ))}

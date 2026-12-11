@@ -131,7 +131,11 @@ const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const txt = (x: unknown): string => (typeof x === "string" ? x : "");
 const txtONulo = (x: unknown): string | null => (typeof x === "string" && x ? x : null);
 const num = (x: unknown): number | null =>
-  typeof x === "number" && Number.isFinite(x) ? x : typeof x === "string" && x !== "" && Number.isFinite(Number(x)) ? Number(x) : null;
+  typeof x === "number" && Number.isFinite(x)
+    ? x
+    : typeof x === "string" && x !== "" && Number.isFinite(Number(x))
+      ? Number(x)
+      : null;
 const TURNOS: readonly string[] = ["matutino", "vespertino", "nocturno"];
 const turnoDe = (x: unknown): TurnoQuirurgico | null =>
   typeof x === "string" && TURNOS.includes(x) ? (x as TurnoQuirurgico) : null;
@@ -179,7 +183,8 @@ export function estadoPublicacionesDeLaBase(x: unknown): EstadoPublicaciones {
   const dias: Record<string, PublicacionDia> = {};
   for (const [fecha, d] of Object.entries(obj(o.dias))) {
     const p = publicacion(d);
-    if (p && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) dias[fecha] = { ...p, cambios: cambios(obj(d).cambios) };
+    if (p && /^\d{4}-\d{2}-\d{2}$/.test(fecha))
+      dias[fecha] = { ...p, cambios: cambios(obj(d).cambios) };
   }
   return { hoy: txtONulo(o.hoy), puedePublicar: o.puede_publicar === true, dias };
 }
@@ -352,7 +357,8 @@ export function avisosDe(r: RenglonHoja, cambio?: CambioTrasPublicar | null): Av
       texto: `Rh negativo: cruzar ${r.sangre.paquetes} paquete${r.sangre.paquetes === 1 ? "" : "s"} ${tipoVisible(r.sangre.tipo)}`,
       alerta: true,
     });
-  if (r.material?.estado === "solicitado") a.push({ texto: "Material sin confirmar", alerta: false });
+  if (r.material?.estado === "solicitado")
+    a.push({ texto: "Material sin confirmar", alerta: false });
   if (r.material?.estado === "sin_existencia")
     a.push({ texto: "Material sin existencia", alerta: true });
   if (r.estado === "propuesta")

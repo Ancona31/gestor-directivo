@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useTransition } from "react";
 import { TableroServicio, type AccionesTablero, type VistaTablero } from "@/componentes/quirofano";
+import { BandaDelDia } from "@/componentes/quirofano/BandaDelDia";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
 import {
   suscribirQuirofano,
@@ -24,6 +25,12 @@ import {
   type TableroBd,
 } from "@/lib/dominio/quirofano/tablero/adaptador";
 import type { FilaColaExterna } from "@/lib/dominio/quirofano/solicitud-externa";
+import {
+  programacionesCambiadas,
+  textoCambio,
+  type EstadoPublicaciones,
+} from "@/lib/dominio/quirofano/publicacion";
+import { publicarDiaAccion } from "@/lib/servidor/quirofano/publicar";
 import type { ResultadoAccion } from "@/lib/dominio/quirofano/tablero/tipos";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import {
@@ -119,11 +126,14 @@ export function TableroConectado({
   piso,
   externa,
   reglas,
+  publicaciones,
   huella,
   fechaInicial,
   vistaInicial,
 }: {
   tablero: TableroBd;
+  /** Días publicados del rango y lo que cambió después (Q3A); sin ellos, todo tentativo. */
+  publicaciones?: EstadoPublicaciones | null;
   piso: PacientePisoBd[];
   externa: FilaColaExterna[];
   /** Vigencias, semáforo de espera y «prolongada» del servicio (Q2B); sin ellas, las de fábrica. */
@@ -134,10 +144,21 @@ export function TableroConectado({
 }) {
   const router = useRouter();
   const [, iniciar] = useTransition();
-  const datos = useMemo(
-    () => adaptarTablero(tablero, piso, externa, reglas),
-    [tablero, piso, externa, reglas],
-  );
+  const datos = useMemo(() => {
+    const d = adaptarTablero(tablero, piso, externa, reglas);
+    // Lo que cambió después de publicar su día: marcado en la tarjeta (icono con burbuja).
+    const cambiadas = new Map(
+      Object.values(publicaciones?.dias ?? {}).flatMap((p) => [...programacionesCambiadas(p)]),
+    );
+    if (!cambiadas.size) return d;
+    return {
+      ...d,
+      cirugias: d.cirugias.map((c) => {
+        const x = cambiadas.get(c.id);
+        return x ? { ...c, cambioTrasPublicar: { texto: textoCambio(x) } } : c;
+      }),
+    };
+  }, [tablero, piso, externa, reglas, publicaciones]);
   /** El último lote de cada cirugía movida aquí (para «Deshacer»). */
   const lotes = useRef(new Map<string, string>());
   useQuirofanoEnVivo(huella, tablero.desde, tablero.hasta);
@@ -217,6 +238,25 @@ export function TableroConectado({
       fechaInicial={fechaInicial}
       vistaInicial={vistaInicial}
       acomodoInicial={datos.acomodo}
+      atajosDia
+      bandaDelDia={(fecha) => (
+        <BandaDelDia
+          key={fecha}
+          fecha={fecha}
+          hoy={datos.contexto.hoy}
+          publicacion={publicaciones?.dias[fecha] ?? null}
+          puedePublicar={publicaciones?.puedePublicar ?? false}
+          cirugias={datos.cirugias.filter((c) => c.fecha === fecha)}
+          festivo={datos.contexto.festivos[fecha] ?? null}
+          zona={tablero.zona ?? null}
+          alPublicar={async (f) => {
+            const r = await publicarDiaAccion(f).catch(fallaDeAccionCallada);
+            if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+            if (r.ok) refrescar();
+            return r;
+          }}
+        />
+      )}
     />
   );
 }

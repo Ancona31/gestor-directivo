@@ -11,6 +11,7 @@ import {
 } from "@/lib/navegacion/bloques";
 import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { leerColaPiso, leerTableroServicio } from "@/lib/datos/quirofano/programacion";
+import { leerPublicaciones } from "@/lib/datos/quirofano/publicacion";
 import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
@@ -28,6 +29,10 @@ const VISTAS: readonly VistaTablero[] = ["dia", "semana", "mes"];
  * (Piso, Consulta externa, Suspendidas) y el tablero Día | Semana | Mes con las salas y SOLO las
  * cirugías del servicio (las suyas en sala colegiada, aparte). Jefe y suplente programan y mueven;
  * médicos de base y residentes ven. `?vista=dia|semana|mes&fecha=AAAA-MM-DD` abre ahí.
+ *
+ * Día de quirófano (Q3A; quirofano-dia.md §1): «Hoy» y «Mañana» abren la vista Día con su banda
+ * (tentativa o publicada, «Publicar», hoja del día y hojas quirúrgicas). El tablero con arrastre
+ * sigue ahí: lo que se mueve después de publicar queda marcado.
  */
 export default function PaginaQuirofano({ searchParams }: PageProps<"/quirofano">) {
   return (
@@ -74,11 +79,13 @@ async function Contenido({
   const { data: huella } = await cliente
     .schema("app")
     .rpc("quirofano_version", { p_desde: desde, p_hasta: hasta });
-  const [tablero, piso, externa, vigencias] = await Promise.all([
+  const [tablero, piso, externa, vigencias, publicaciones] = await Promise.all([
     leerTableroServicio(cliente, desde, hasta),
     leerColaPiso(cliente),
     leerColaExterna(cliente).catch(() => []),
     leerVigenciasExterna(cliente).catch(() => null),
+    // Publicar el día (Q3A): qué días del rango ya se publicaron y qué cambió después.
+    leerPublicaciones(cliente, desde, hasta).catch(() => null),
   ]);
   if (!tablero || !tablero.servicio_hospital) return <SinQuirofano quien={quien} />;
   return (
@@ -102,6 +109,7 @@ async function Contenido({
                 }
               : undefined
           }
+          publicaciones={publicaciones}
           huella={typeof huella === "string" ? huella : null}
           fechaInicial={centro}
           vistaInicial={vista}

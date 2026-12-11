@@ -10,7 +10,7 @@ import {
 } from "@/lib/servidor/quirofano/impresos";
 
 /**
- * PDF de los impresos de Quirófano (Q3A; plan técnico §4.1): un POST por tipo, como
+ * PDF de los impresos de Quirófano (Q3A; plan técnico §4.1): un POST (o GET) por tipo, como
  * `api/formatos`. Cuerpo: `{ tipo: "hoja_dia" | "hoja_quirurgica", fecha: "AAAA-MM-DD",
  * programaciones?: uuid[] (solo hoja_quirurgica: «reimprimir su hoja»), clave?: uuid }`. Todo se
  * normaliza contra listas cerradas; el servicio y la unidad salen de la sesión (la base), nunca del
@@ -29,6 +29,26 @@ export async function POST(peticion: Request) {
   } catch {
     return fallo(400, "No se entendió qué imprimir.");
   }
+  return imprimir(cuerpo);
+}
+
+/**
+ * Lo mismo por GET (`?tipo=&fecha=&programaciones=a,b&clave=`): la vista previa de impresión de
+ * siempre (`HojaImprimirPDF`) pide su PDF así. Igual de cerrado que el POST.
+ */
+export async function GET(peticion: Request) {
+  await connection();
+  const q = new URL(peticion.url).searchParams;
+  const programaciones = q.get("programaciones");
+  return imprimir({
+    tipo: q.get("tipo"),
+    fecha: q.get("fecha"),
+    programaciones: programaciones ? programaciones.split(",") : null,
+    clave: q.get("clave"),
+  });
+}
+
+async function imprimir(cuerpo: unknown): Promise<Response> {
   const pedido = normalizarPedidoQuirofano(cuerpo);
   if (!pedido) return fallo(400, "No se entendió qué imprimir.");
   const quien = await capturaVigente();

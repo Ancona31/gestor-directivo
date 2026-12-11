@@ -1651,3 +1651,226 @@
   color: var(--color-naranja-texto);
   font-weight: 600;
 }
+
+/* ── Día de quirófano (Q3A): banda del día sobre el tablero en vista Día ──────────────────────
+   Maqueta «quirofano-dia-y-hojas.html», pantalla «Mañana»: avisos en una línea (detalle debajo,
+   pequeño), la banda de estado (Tentativa | Publicada) con «Publicar» y los dos impresos. */
+.qx-banda {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.qx-bn {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 19px;
+  min-width: 0;
+}
+.qx-bn > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.qx-bn .qx-bn-ic {
+  width: 18px;
+  height: 18px;
+}
+.qx-bn-t {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.qx-bn-t b {
+  font-weight: 600;
+}
+.qx-bn-t small {
+  display: block;
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+  line-height: 17px;
+}
+.qx-bn[data-tono="naranja"] {
+  background: var(--color-naranja-suave);
+}
+.qx-bn[data-tono="naranja"] > svg {
+  color: var(--color-naranja-texto);
+}
+.qx-bn[data-tono="rojo"] {
+  background: var(--color-rojo-suave);
+}
+.qx-bn[data-tono="rojo"] > svg {
+  color: var(--color-rojo-texto);
+}
+.qx-bn[data-tono="gris"] {
+  background: var(--color-relleno-suave);
+}
+.qx-bn[data-tono="gris"] > svg {
+  color: var(--color-texto-terciario);
+}
+.qx-bn-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+  transition: transform var(--duracion-instante, 100ms) ease-out;
+}
+.qx-bn-b:active {
+  transform: scale(0.96);
+}
+.qx-ciclo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--qx-celda);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  min-width: 0;
+}
+.qx-ciclo-t {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: 14px;
+}
+.qx-ciclo-t b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.qx-ciclo-t small {
+  display: block;
+  margin-top: 1px;
+  color: var(--color-texto-secundario);
+  font-size: 13px;
+}
+.qx-ciclo-n {
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+}
+.qx-btn-publicar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 600;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+  transition: transform var(--duracion-instante, 100ms) ease-out;
+}
+.qx-btn-publicar:active {
+  transform: scale(0.96);
+}
+.qx-btn-publicar[disabled] {
+  opacity: 0.5;
+}
+.qx-acts2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.qx-acts2 > * {
+  min-width: 0;
+}
+.qx-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  transition: transform var(--duracion-instante, 100ms) ease-out;
+}
+.qx-act:active {
+  transform: scale(0.97);
+}
+.qx-act[data-tono="tinta"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.qx-act[data-tono="solida"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.qx-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.qx-act-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--color-relleno);
+  color: var(--color-acento);
+}
+@media (max-width: 600px) {
+  .qx-acts2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .qx-btn-publicar {
+    width: 100%;
+  }
+}
+/* Atajos «Hoy» y «Mañana» de la barra del calendario. */
+.qx-atajos {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--color-relleno-suave);
+}
+.qx-calx .qx-atajos button {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+.qx-calx .qx-atajos button[aria-pressed="true"] {
+  background: var(--qx-celda);
+  color: var(--color-texto);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+/* Cambió después de publicar: borde naranja en la tarjeta (además del icono con burbuja). */
+.qx-cx[data-cambio-publicado] {
+  box-shadow:
+    inset 3px 0 0 var(--oc),
+    inset 0 0 0 1.5px var(--color-naranja);
+}
+@media (prefers-reduced-motion: reduce) {
+  .qx-bn-b,
+  .qx-btn-publicar,
+  .qx-act {
+    transition: none;
+  }
+}

@@ -55,7 +55,10 @@ function errorDeBase(e: { code?: string; message?: string }): ErrorImpresoQuirof
         : "Tu sesión no tiene acceso al quirófano de este servicio.",
     );
   if (e.code === "P0002")
-    return new ErrorImpresoQuirofano(404, "Esa cirugía ya no está programada ese día. Vuelve a cargar.");
+    return new ErrorImpresoQuirofano(
+      404,
+      "Esa cirugía ya no está programada ese día. Vuelve a cargar.",
+    );
   if (e.code === "22023") return new ErrorImpresoQuirofano(400, "Revisa el día.");
   return new ErrorImpresoQuirofano(500, "No se pudo generar la hoja. Vuelve a intentarlo.");
 }
@@ -73,7 +76,10 @@ async function membrete(cliente: ClienteSupabase, servicio: string): Promise<Mem
       ),
   ]);
   const logos = identidad
-    ? await logosParaImprimir(cliente, identidad, false).catch(() => ({ logo: null, logoSecundario: null }))
+    ? await logosParaImprimir(cliente, identidad, false).catch(() => ({
+        logo: null,
+        logoSecundario: null,
+      }))
     : { logo: null, logoSecundario: null };
   return {
     ...MEMBRETE_QUIROFANO_FABRICA,
@@ -123,7 +129,11 @@ export async function generarHojasQuirurgicas(
   const pdf = await renderizarPDF(
     createElement(PlantillaHojasQuirurgicas, { hojas, membrete: m, origen }),
   );
-  return { pdf, archivo: archivoImpreso("hoja_quirurgica", hojas.fecha), hojas: contarHojasPDF(pdf) };
+  return {
+    pdf,
+    archivo: archivoImpreso("hoja_quirurgica", hojas.fecha),
+    hojas: contarHojasPDF(pdf),
+  };
 }
 
 // ── El pedido de la ruta `api/quirofano/pdf` (listas cerradas) ──
@@ -159,4 +169,3 @@ export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofa
   const clave = typeof c.clave === "string" && UUID.test(c.clave) ? c.clave : null;
   return { tipo: c.tipo as TipoImpresoQuirofano, fecha: c.fecha, programaciones, clave };
 }
-

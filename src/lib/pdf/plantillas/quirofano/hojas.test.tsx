@@ -113,102 +113,119 @@ describe("hoja del día", () => {
       "Con sangre": "3",
       Programación: "Publicada · v2",
     });
-    expect(Object.fromEntries(camposHojaDelDia(hojaDelDiaDemo(false))).Programación).toBe("Tentativa");
+    expect(Object.fromEntries(camposHojaDelDia(hojaDelDiaDemo(false))).Programación).toBe(
+      "Tentativa",
+    );
     expect(pieHojaDelDia(hojaDelDiaDemo(), "America/Merida")).toBe(
       "Hoja del día · viernes 11 de diciembre · Publicada el jue 10 dic 13:05 por Dr. Julio César Chan Medina · Generada el 10/12/2026 13:20 (hora local)",
     );
   });
 
-  it("carta horizontal, una hoja, con todas sus columnas y avisos", { timeout: 60_000 }, async () => {
-    const pdf = await renderizarPDF(
-      createElement(PlantillaHojaDelDia, { hoja: hojaDelDiaDemo(), membrete: MEMBRETE }),
-    );
-    guardarMuestra("hoja-del-dia.pdf", pdf);
-    expect(caja(pdf)).toEqual([0, 0, 792, 612]);
-    expect(contarHojasPDF(pdf)).toBe(1);
-    const t = plano(texto(pdf));
-    for (const x of [
-      "Hospital General de Prueba",
-      "Ortopedia · Hoja del día",
-      "DATOS DE PRUEBA",
-      "Sala 1 · Turno matutino",
-      "Sala 2 · Turno vespertino",
-      "Rodolfo Canché Pech",
-      "4108236517",
-      "Consulta externa",
-      "Cama 305",
-      "CIE-10 M17.1",
-      "CIE-9 81.54",
-      "Prótesis total de rodilla",
-      "Confirmado",
-      "Sin existencia",
-      "Alergia: penicilina",
-      "Rh negativo: cruzar 2 paquetes O−",
-      "Cambió después de publicar: antes 10:30",
-      "Publicada · v2",
-      "Argus · Hoja 1 de 1",
-    ])
-      expect(t).toContain(x);
-  });
+  it(
+    "carta horizontal, una hoja, con todas sus columnas y avisos",
+    { timeout: 60_000 },
+    async () => {
+      const pdf = await renderizarPDF(
+        createElement(PlantillaHojaDelDia, { hoja: hojaDelDiaDemo(), membrete: MEMBRETE }),
+      );
+      guardarMuestra("hoja-del-dia.pdf", pdf);
+      expect(caja(pdf)).toEqual([0, 0, 792, 612]);
+      expect(contarHojasPDF(pdf)).toBe(1);
+      const t = plano(texto(pdf));
+      for (const x of [
+        "Hospital General de Prueba",
+        "Ortopedia · Hoja del día",
+        "DATOS DE PRUEBA",
+        "Sala 1 · Turno matutino",
+        "Sala 2 · Turno vespertino",
+        "Rodolfo Canché Pech",
+        "4108236517",
+        "Consulta externa",
+        "Cama 305",
+        "CIE-10 M17.1",
+        "CIE-9 81.54",
+        "Prótesis total de rodilla",
+        "Confirmado",
+        "Sin existencia",
+        "Alergia: penicilina",
+        "Rh negativo: cruzar 2 paquetes O−",
+        "Cambió después de publicar: antes 10:30",
+        "Publicada · v2",
+        "Argus · Hoja 1 de 1",
+      ])
+        expect(t).toContain(x);
+    },
+  );
 
-  it("un día largo se reparte en varias hojas con su cabecera y su encabezado", { timeout: 60_000 }, async () => {
-    const h = hojaDelDiaDemo();
-    const muchas = Array.from({ length: 40 }, (_, i) => ({
-      ...RENGLONES_DEMO[i % RENGLONES_DEMO.length],
-      id: `x${i}`,
-      cirugiaId: `cx${i}`,
-    }));
-    const pdf = await renderizarPDF(
-      createElement(PlantillaHojaDelDia, { hoja: { ...h, cirugias: muchas }, membrete: MEMBRETE }),
-    );
-    const n = contarHojasPDF(pdf);
-    expect(n).toBeGreaterThan(1);
-    const t = texto(pdf);
-    expect(t.match(/Ortopedia · Hoja del día/g)?.length).toBe(n);
-    expect(t.match(/NSS y agregado/g)?.length).toBe(n);
-    expect(t).toContain(`Argus · Hoja ${n} de ${n}`);
-  });
+  it(
+    "un día largo se reparte en varias hojas con su cabecera y su encabezado",
+    { timeout: 60_000 },
+    async () => {
+      const h = hojaDelDiaDemo();
+      const muchas = Array.from({ length: 40 }, (_, i) => ({
+        ...RENGLONES_DEMO[i % RENGLONES_DEMO.length],
+        id: `x${i}`,
+        cirugiaId: `cx${i}`,
+      }));
+      const pdf = await renderizarPDF(
+        createElement(PlantillaHojaDelDia, {
+          hoja: { ...h, cirugias: muchas },
+          membrete: MEMBRETE,
+        }),
+      );
+      const n = contarHojasPDF(pdf);
+      expect(n).toBeGreaterThan(1);
+      const t = texto(pdf);
+      expect(t.match(/Ortopedia · Hoja del día/g)?.length).toBe(n);
+      expect(t.match(/NSS y agregado/g)?.length).toBe(n);
+      expect(t).toContain(`Argus · Hoja ${n} de ${n}`);
+    },
+  );
 });
 
 describe("hojas quirúrgicas", () => {
-  it("una carta vertical por cirugía, con QR, folio y firmas; SIN «Anotaciones en quirófano»", { timeout: 60_000 }, async () => {
-    const hojas = hojasQuirurgicasDemo();
-    const pdf = await renderizarPDF(
-      createElement(PlantillaHojasQuirurgicas, {
-        hojas,
-        membrete: MEMBRETE,
-        origen: "https://argus.ejemplo",
-      }),
-    );
-    guardarMuestra("hojas-quirurgicas.pdf", pdf);
-    expect(caja(pdf)).toEqual([0, 0, 612, 792]);
-    expect(contarHojasPDF(pdf)).toBe(6);
-    const t = plano(texto(pdf));
-    for (const x of [
-      "Ortopedia · Hoja quirúrgica",
-      "Rodolfo Canché Pech",
-      "Diagnóstico preoperatorio",
-      "Cirugía planeada",
-      "Turno matutino, primera hora · 08:00",
-      "Escanea para registrar cómo terminó la cirugía",
-      "ORT-000001",
-      "Hoja de consumo de enfermería",
-      "Matrícula 99112233",
-      "Paquetes globulares",
-      "Material de osteosíntesis",
-      "Avisos y notas para quirófano",
-      "Decúbito supino, torniquete neumático",
-      "Cirujano · matrícula y firma",
-      "Anestesiología · nombre y firma",
-      "Reimpresa · cambió después de publicar (antes 10:30) · sustituye a la anterior",
-      "Argus · Hoja 1 de 6",
-      "Argus · Hoja 6 de 6",
-    ])
-      expect(t).toContain(x);
-    expect(t).not.toMatch(/Anotaciones/i);
-    // El token nunca se imprime como texto: solo va dentro del QR.
-    expect(t).not.toContain("TokenDePrueba");
-  });
+  it(
+    "una carta vertical por cirugía, con QR, folio y firmas; SIN «Anotaciones en quirófano»",
+    { timeout: 60_000 },
+    async () => {
+      const hojas = hojasQuirurgicasDemo();
+      const pdf = await renderizarPDF(
+        createElement(PlantillaHojasQuirurgicas, {
+          hojas,
+          membrete: MEMBRETE,
+          origen: "https://argus.ejemplo",
+        }),
+      );
+      guardarMuestra("hojas-quirurgicas.pdf", pdf);
+      expect(caja(pdf)).toEqual([0, 0, 612, 792]);
+      expect(contarHojasPDF(pdf)).toBe(6);
+      const t = plano(texto(pdf));
+      for (const x of [
+        "Ortopedia · Hoja quirúrgica",
+        "Rodolfo Canché Pech",
+        "Diagnóstico preoperatorio",
+        "Cirugía planeada",
+        "Turno matutino, primera hora · 08:00",
+        "Escanea para registrar cómo terminó la cirugía",
+        "ORT-000001",
+        "Hoja de consumo de enfermería",
+        "Matrícula 99112233",
+        "Paquetes globulares",
+        "Material de osteosíntesis",
+        "Avisos y notas para quirófano",
+        "Decúbito supino, torniquete neumático",
+        "Cirujano · matrícula y firma",
+        "Anestesiología · nombre y firma",
+        "Reimpresa · cambió después de publicar (antes 10:30) · sustituye a la anterior",
+        "Argus · Hoja 1 de 6",
+        "Argus · Hoja 6 de 6",
+      ])
+        expect(t).toContain(x);
+      expect(t).not.toMatch(/Anotaciones/i);
+      // El token nunca se imprime como texto: solo va dentro del QR.
+      expect(t).not.toContain("TokenDePrueba");
+    },
+  );
 
   it("marca de reimpresa y turno y hora", () => {
     const c = hojasQuirurgicasDemo().hojas[1].cambio;

@@ -84,6 +84,13 @@ export interface PropsTableroServicio {
   vistaInicial?: VistaTablero;
   /** Acomodo a mano ya guardado (Q2A, `cola_orden`); sin él, el orden sugerido. */
   acomodoInicial?: AcomodoColas;
+  /**
+   * Lo que va sobre el tablero en vista Día (Q3A: la banda del día con «Publicar» y los impresos).
+   * Recibe el día que se ve.
+   */
+  bandaDelDia?: (fecha: string) => ReactNode;
+  /** Atajos «Hoy» y «Mañana» (abren la vista Día de ese día). */
+  atajosDia?: boolean;
 }
 
 type Detalle =
@@ -124,6 +131,8 @@ export function TableroServicio({
   fechaInicial,
   vistaInicial = "semana",
   acomodoInicial,
+  bandaDelDia,
+  atajosDia,
 }: PropsTableroServicio) {
   const telefono = useEsTelefono();
   const [vistaElegida, setVista] = useState<VistaTablero>(vistaInicial);
@@ -493,9 +502,33 @@ export function TableroServicio({
         sinMes={telefono}
         alIrASemanaProgramable={() => setFecha(fechaInicial)}
         nota={`Solo las salas y las cirugías de ${ctx.servicio}.`}
+        extra={
+          atajosDia ? (
+            <span className="qx-atajos" role="group" aria-label="Día de quirófano">
+              {(
+                [
+                  ["Hoy", ctx.hoy],
+                  ["Mañana", sumarDias(ctx.hoy, 1)],
+                ] as const
+              ).map(([texto, f]) => (
+                <button
+                  key={texto}
+                  type="button"
+                  aria-pressed={vista === "dia" && fecha === f}
+                  onClick={() => verDia(f)}
+                >
+                  {texto}
+                </button>
+              ))}
+            </span>
+          ) : null
+        }
       />
       {vista === "dia" ? (
-        <TableroDia {...propsVista} fecha={fecha} telefono={telefono} />
+        <>
+          {bandaDelDia ? bandaDelDia(fecha) : null}
+          <TableroDia {...propsVista} fecha={fecha} telefono={telefono} />
+        </>
       ) : vista === "semana" ? (
         <TableroSemana key={lunesDe(fecha)} {...propsVista} fecha={fecha} telefono={telefono} />
       ) : (
