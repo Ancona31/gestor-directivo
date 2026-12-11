@@ -126,7 +126,9 @@ test("las 8 hojas de imprimir, ordenadas", async ({ browser }) => {
       const { ctx, page } = await entrar(browser, j, p.w, p.h, tema);
       for (const [clave, nombreFormato] of FORMATOS) {
         const f = await ficha(page, estanciaId, nombre);
-        await f.getByRole("button", { name: /^Más/ }).click();
+        // «Más» se recuerda abierta en el aparato (u1): solo se toca si está plegada.
+        const mas = f.getByRole("button", { name: /^Más/ });
+        if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
         await f.getByRole("button", { name: /^Formatos/ }).click();
         const lista = page.getByRole("dialog", { name: "Formatos" });
         await lista.getByRole("button", { name: new RegExp(`^${nombreFormato}`) }).click();

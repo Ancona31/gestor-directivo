@@ -128,6 +128,19 @@ import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acci
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
+import {
+  abrirSeccionQueContiene,
+  clasesCuerpoPlegable,
+  FlechaPlegable,
+  SeccionPlegableFicha,
+  useSeccionesFicha,
+} from "./SeccionesFicha";
+import {
+  lineaPendientes,
+  resumenPendientes,
+  resumenProtocolo,
+  type FaltanteProtocolo,
+} from "@/lib/dominio/secciones-ficha";
 import { HistoricoLaboratorios } from "./HistoricoLaboratorios";
 import {
   PARAMETROS,
@@ -228,7 +241,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const piso = usePiso();
   const router = useRouter();
   const detalles = useDetallesPersonal();
-  const [mas, setMas] = useState(false);
+  // Protocolo, Pendientes y «Más» se pliegan y quedan como se dejaron, en este aparato y para
+  // todos los pacientes (Ángel, 11 dic).
+  const secciones = useSeccionesFicha(p.estancia_id);
+  const mas = secciones.abierta("mas");
   // Pestañas de la ficha: lo aprobado ("Resumen") y "Estudios y labs" (decisión del dueño).
   const [pestana, setPestana] = useState<"resumen" | "estudios">("resumen");
   const [ocupado, iniciar] = useTransition();
@@ -252,14 +268,19 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   // Hora en que se abrió la ficha: «desde hace…» y el siguiente paso con lo palomeado aquí.
   const [abiertaEn] = useState(() => new Date());
 
-  // Al cambiar de paciente (flechas en el inspector), "Más" vuelve a plegarse.
+  // «Más» monta su contenido la primera vez que se abre (registro de cambios, etc.) y lo conserva
+  // mientras se pliega con el resorte.
+  const [masMontado, setMasMontado] = useState(false);
+  // Al cambiar de paciente (flechas en el inspector), la ficha vuelve al «Resumen». «Más» queda
+  // como se dejó (antes se volvía a plegar; ahora se recuerda como protocolo y pendientes).
   const [visto, setVisto] = useState(p.estancia_id);
   if (visto !== p.estancia_id) {
     setVisto(p.estancia_id);
-    setMas(false);
+    setMasMontado(false);
     setPestana("resumen");
     setNuevosAlAbrir(new Set(p.pendientes.filter((x) => x.nuevo).map((x) => x.id)));
   }
+  if (mas && !masMontado && visto === p.estancia_id) setMasMontado(true);
 
   // Al abrir la ficha, los pendientes nuevos (puestos por otra persona) quedan vistos.
   const vistosDe = useRef<string | null>(null);
@@ -318,6 +339,14 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     window.addEventListener("pointerdown", soltar, true);
     window.addEventListener("keydown", soltar, true);
     const t = window.setInterval(() => {
+      // Si su sección está plegada, se abre (de momento) y el siguiente intento lo enfoca.
+      const filas = [...document.querySelectorAll(`[id="pendiente-${id}"]`)].filter(
+        (x) => x.getClientRects().length > 0,
+      );
+      if (filas.some(abrirSeccionQueContiene)) {
+        if (++intentos > 60) soltar();
+        return;
+      }
       // El visible (la ficha se monta una sola vez, pero una hoja de Hoy en el piso puede seguir
       // oculta por la navegación).
       const boton = [
@@ -390,6 +419,19 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const hechosProtocolo = protocolo.filter(
     (x) => x.tipo !== "abierto" && !(x.tipo === "hecho" && x.r.vencido),
   ).length;
+  // Lo que el encabezado plegado dice que falta: lo mismo con que decide «Completo» (renglones
+  // abiertos y laboratorios hechos pero vencidos), en el orden de la lista.
+  const faltanProtocolo: FaltanteProtocolo[] = protocolo.flatMap((x) =>
+    x.tipo === "abierto"
+      ? [{ tipo: x.p.tipo }]
+      : x.tipo === "hecho" && x.r.vencido
+        ? [{ tipo: x.r.tipo, vencido: true }]
+        : [],
+  );
+  const resumenDePendientes = resumenPendientes(
+    abiertosOtros.length,
+    abiertosOtros.filter((x) => x.prioritario).length,
+  );
   const renglonDetalle =
     detalle === null
       ? null
@@ -558,8 +600,18 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
       return;
     }
     const lista = document.getElementById(idPendientes);
-    lista?.scrollIntoView({ behavior: "smooth", block: "center" });
-    lista?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    // El primer renglón por resolver (no el encabezado de su sección); si su sección está
+    // plegada, se abre de momento y se enfoca en cuanto se pinta.
+    const fila = lista?.querySelector<HTMLElement>('[id^="pendiente-"]');
+    const abrio = fila ? abrirSeccionQueContiene(fila) : false;
+    const ir = () => {
+      lista?.scrollIntoView({ behavior: "smooth", block: "center" });
+      fila
+        ?.querySelector<HTMLElement>(":scope > button, :scope > a")
+        ?.focus({ preventScroll: true });
+    };
+    if (abrio) requestAnimationFrame(() => requestAnimationFrame(ir));
+    else ir();
   }
 
   useEffect(() => {
@@ -976,17 +1028,20 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               />
             ) : null}
             {protocolo.length > 0 ? (
-              <Lista
+              <SeccionPlegableFicha
+                seccion="protocolo"
+                secciones={secciones}
                 titulo="Protocolo prequirúrgico"
-                accion={
-                  abiertosProtocolo.length > 0 || vencidoProtocolo ? (
-                    <span className="text-pie text-texto-secundario">
-                      {hechosProtocolo} de {protocolo.length} hechos
-                    </span>
-                  ) : (
-                    <span className="text-pie text-texto-secundario">Completo</span>
-                  )
+                etiqueta="Protocolo prequirúrgico"
+                // Abierta, la cuenta (los nombres están a la vista); plegada, qué le falta.
+                resumen={
+                  !secciones.abierta("protocolo")
+                    ? resumenProtocolo(faltanProtocolo)
+                    : abiertosProtocolo.length > 0 || vencidoProtocolo
+                      ? `${hechosProtocolo} de ${protocolo.length} hechos`
+                      : "Completo"
                 }
+                textoResumen={resumenProtocolo(faltanProtocolo)}
               >
                 {protocolo.map((x) =>
                   x.tipo === "abierto" ? (
@@ -1000,7 +1055,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     />
                   ),
                 )}
-              </Lista>
+              </SeccionPlegableFicha>
             ) : null}
             {rxControl.length > 0 ? (
               <ResultadoCirugia
@@ -1012,18 +1067,37 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                 paciente={p.paciente.nombre}
               />
             ) : null}
-            <Lista
-              titulo={`Pendientes · ${abiertosOtros.length}`}
-              accion={
-                abiertosOtros.length > 0 ? (
-                  <span className="text-pie text-texto-secundario">
-                    {/* El jefe y el médico de base asignan (a1-ver-y-asignar). */}
-                    {piso.rol === "jefe" || piso.rol === "medico_base"
-                      ? "Toca para asignar"
-                      : "Toca para resolver"}
-                  </span>
-                ) : undefined
+            <SeccionPlegableFicha
+              seccion="pendientes"
+              secciones={secciones}
+              // Abierta, la cuenta en el título y cómo se usa; plegada, cuántos y cuántos
+              // prioritarios (en rojo, como su marca), sin repetir la cuenta.
+              titulo={
+                secciones.abierta("pendientes")
+                  ? `Pendientes · ${abiertosOtros.length}`
+                  : "Pendientes"
               }
+              etiqueta={`Pendientes · ${abiertosOtros.length}`}
+              resumen={
+                !secciones.abierta("pendientes") ? (
+                  <>
+                    {resumenDePendientes.texto}
+                    {resumenDePendientes.prioritarios ? (
+                      <span data-resumen-prioritarios="" className="font-semibold text-rojo-texto">
+                        {` · ${resumenDePendientes.prioritarios}`}
+                      </span>
+                    ) : null}
+                  </>
+                ) : abiertosOtros.length > 0 ? (
+                  // El jefe y el médico de base asignan (a1-ver-y-asignar).
+                  piso.rol === "jefe" || piso.rol === "medico_base" ? (
+                    "Toca para asignar"
+                  ) : (
+                    "Toca para resolver"
+                  )
+                ) : null
+              }
+              textoResumen={lineaPendientes(resumenDePendientes)}
             >
               {abiertosOtros.length === 0 ? (
                 <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
@@ -1065,7 +1139,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                   onClick={() => setVerAnulados(true)}
                 />
               ) : null}
-            </Lista>
+            </SeccionPlegableFicha>
             {/* Lo que se repite (0599): su tira, las omisiones y sus controles. */}
             <SeccionSeries
               estanciaId={p.estancia_id}
@@ -1151,27 +1225,32 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
             type="button"
             aria-expanded={mas}
             aria-controls={idMas}
-            onClick={() => setMas((m) => !m)}
+            onClick={() => secciones.alternar("mas")}
             className="esquina-continua boton-resorte flex min-h-fila w-full items-center gap-3 rounded-grupo bg-superficie px-4 text-left"
           >
             <span className="flex-1 text-encabezado font-semibold text-texto">Más</span>
             <span className="truncate text-pie text-texto-secundario">
               protocolo, alta voluntaria, grave, cama, valoraciones, datos
             </span>
-            <Icono
-              nombre="chevron-derecha"
-              tamano={17}
-              grosor={2.6}
-              className={clases(
-                "shrink-0 text-texto-cuaternario transition-transform duration-(--duracion-rapida)",
-                mas && "rotate-90",
-              )}
-            />
+            <FlechaPlegable abierta={mas} animar={secciones.animar("mas")} />
           </button>
 
-          <div id={idMas} hidden={!mas} className="flex flex-col gap-6">
-            {mas ? (
-              <>
+          {/* Crece en su lugar con el mismo resorte que protocolo y pendientes. Plegado no ocupa el
+              hueco de la columna (margen negativo; el primer grupo lo devuelve al abrir). */}
+          <div
+            id={idMas}
+            className={clases(
+              clasesCuerpoPlegable(mas, secciones.animar("mas")),
+              enInspector ? "-mt-3.5" : "-mt-4",
+            )}
+          >
+            {masMontado ? (
+              <div
+                className={clases(
+                  "flex min-h-0 flex-col gap-6 overflow-hidden",
+                  enInspector ? "[&>:first-child]:mt-3.5" : "[&>:first-child]:mt-4",
+                )}
+              >
                 <Lista titulo="Acciones">
                   {/* «Iniciar protocolo quirúrgico» o «Volver a pedir el protocolo» (0510): lo que
                       falta o venció; lo ya pedido no se duplica. */}
@@ -1432,7 +1511,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                 >
                   Copiar datos
                 </Boton>
-              </>
+              </div>
             ) : null}
           </div>
         </>

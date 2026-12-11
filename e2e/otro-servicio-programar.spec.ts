@@ -182,7 +182,8 @@ test("manejo conjunto en una cama de otro servicio: libera la suya (9 toques, 1 
   // Regresa a Ortopedia: elige una cama libre en un toque (la 101 ya no se ofrece).
   const r = new Medidor(page);
   await r.fila(estanciaId, nombre);
-  await r.toca(masDeLaFicha(page));
+  // «Más» quedó abierta en este aparato desde la primera vez (u1): ya no hay que tocarla.
+  await expect(masDeLaFicha(page)).toHaveAttribute("aria-expanded", "true");
   await r.toca(page.getByRole("link", { name: /^Regresa a Ortopedia/ }).first());
   await expect(pregunta(page)).toHaveText("¿A qué cama regresa?");
   await expect(actual(page).getByRole("button", { name: "101", exact: true })).toHaveCount(0);
