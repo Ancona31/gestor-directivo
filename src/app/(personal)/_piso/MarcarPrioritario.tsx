@@ -13,6 +13,7 @@ import { usePiso } from "./contexto";
 import { RenglonPara } from "./PedirPendiente";
 import {
   ESCRITO_INICIAL,
+  hayPedidoEscrito,
   pedidoEscrito,
   TipoDelPendiente,
   useServicios,
@@ -212,8 +213,9 @@ export function HojaPrioritario({
             data-campo-pendiente=""
           />
         ) : null}
-        {crear && texto.trim() ? (
+        {crear && hayPedidoEscrito(texto, escrito) ? (
           <TipoDelPendiente
+            alUsarSugerencia={() => setTexto("")}
             texto={texto}
             valor={escrito}
             alCambiar={setEscrito}

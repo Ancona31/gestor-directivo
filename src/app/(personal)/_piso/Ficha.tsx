@@ -1,6 +1,6 @@
 "use client";
 
-import { BurbujaReprogramar } from "@/componentes/censo/MarcaReprogramar";
+import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
@@ -23,6 +23,8 @@ import type { CambioRegistro, PacienteDelCenso } from "@/lib/datos/censo";
 import { TarjetaEspera } from "./EsperaCama";
 import { TarjetaFuera } from "./FueraDeUnidad";
 import {
+  accionSinProtocolo,
+  leyendaLabsAlterados,
   leyendaSinProtocolo,
   ofrecerSinProtocolo,
   ETIQUETA_ESTADO,
@@ -80,6 +82,7 @@ import { SeccionFotosDePendientes, useFotosDePendientes } from "./FotosDePendien
 import { SeccionAdjuntos } from "./Adjuntos";
 import {
   ESCRITO_INICIAL,
+  hayPedidoEscrito,
   pedidoEscrito,
   TipoDelPendiente,
   useServicios,
@@ -711,6 +714,22 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         </p>
         {/* Programado al que le salió algo serio: sigue programado; la burbuja se cierra (0640). */}
         <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
+        {/* Programado con Hb para transfundir o glucosa no operable (0960): letrero rojo, sin desprogramar. */}
+        <LetreroLabsAlterados
+          motivos={p.labs_alterados?.alterado ? p.labs_alterados.motivos.map((m) => m.texto) : null}
+        />
+        {/* «Programar de todos modos» vigente (0960): quién, por qué y con qué valor. */}
+        {leyendaLabsAlterados(p.protocolo) ? (
+          <EnlaceTransicion
+            href={`/censo/${p.estancia_id}/sin-protocolo`}
+            transicion="presentar"
+            data-marca-labs-alterados=""
+            className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
+          >
+            <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
+            <span className="min-w-0">{leyendaLabsAlterados(p.protocolo)}</span>
+          </EnlaceTransicion>
+        ) : null}
         {/* Camino 2 (0641): la marca visible, o la salida discreta para jefe y médicos de base. */}
         {leyendaSinProtocolo(p.protocolo) ? (
           <EnlaceTransicion
@@ -728,14 +747,15 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               </span>
             </span>
           </EnlaceTransicion>
-        ) : ofrecerSinProtocolo(p.protocolo, piso.rol) ? (
+        ) : null}
+        {ofrecerSinProtocolo(p.protocolo, piso.rol) ? (
           <EnlaceTransicion
             href={`/censo/${p.estancia_id}/sin-protocolo`}
             transicion="presentar"
             data-programar-sin-protocolo=""
             className="self-start text-pie font-semibold text-acento"
           >
-            Programar sin protocolo…
+            {accionSinProtocolo(p.protocolo)}…
           </EnlaceTransicion>
         ) : null}
         {p.grave ? (
@@ -1755,7 +1775,7 @@ export function AgregarPendiente({
           enterKeyHint="done"
           data-campo-pendiente=""
         />
-        {texto.trim() ? (
+        {hayPedidoEscrito(texto, escrito) ? (
           <TipoDelPendiente
             texto={texto}
             valor={escrito}
@@ -1766,6 +1786,7 @@ export function AgregarPendiente({
             paciente={p}
             tipoSangreExpediente={tipoSangreExpediente}
             deshabilitado={ocupado}
+            alUsarSugerencia={() => setTexto("")}
           />
         ) : null}
         {/* UN grupo: «Para» (jefe y médico de base), «Prioritario» (jefe) y «Se repite». */}

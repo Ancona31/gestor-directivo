@@ -103,6 +103,21 @@ describe("lo que llega marcado", () => {
     expect(c.rayos).toBeUndefined();
   });
 
+  it("«Laboratorio» con estudios marcados (0962): cada uno en su renglón; lo demás en «Otros»", () => {
+    const c = contenidoInicial("estudios", d, CATALOGOS_FABRICA, {
+      id: "x",
+      tipo: "lab_especial",
+      descripcion: "Labs: Hb, glucosa, procalcitonina · Ferritina",
+      datos: {
+        escrito: true,
+        estudios: ["hb", "glucosa", "plaquetas", "procalcitonina"],
+        raro: "Ferritina",
+      },
+    });
+    expect(c.laboratorio?.estudios).toEqual(["Biometría hemática", "Química sanguínea"]);
+    expect(c.laboratorio?.otros).toBe("procalcitonina, Ferritina");
+  });
+
   it("vale de material: lo escrito al pedirlo va en el primer renglón (t3)", () => {
     expect(
       contenidoInicial("material", d, CATALOGOS_FABRICA, {

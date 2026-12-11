@@ -13,6 +13,8 @@
 import type { TipoPendiente } from "@/lib/dominio/censo/tipos";
 import { LUGARES_ESPERA, type LugarEspera } from "@/lib/dominio/censo/espera";
 import { donacionDe, esEscrito, interconsultaDe, TIPOS_SANGRE } from "@/lib/dominio/censo/pedido";
+import { estudiosDePendiente, ETIQUETA_ESTUDIO } from "@/lib/dominio/censo/estudios-pendiente";
+import type { FijoBateria } from "@/lib/dominio/censo/bateria";
 
 export const FORMATOS = [
   "estudios",
@@ -838,6 +840,20 @@ export function normalizarCatalogos(
 }
 
 /** Busca en el catálogo el estudio cuyo nombre empieza con alguna de las palabras dadas. */
+/** En qué renglón del catálogo de la 4-30-200 cae cada estudio con botón (0962). */
+const ESTUDIO_EN_CATALOGO: Record<FijoBateria, string | null> = {
+  hb: "biometria",
+  plaquetas: "biometria",
+  glucosa: "quimica",
+  creatinina: "quimica",
+  tp: "coagulacion",
+  inr: "coagulacion",
+  ttpa: "coagulacion",
+  tsh: "tsh",
+  pcr: "proteina c",
+  procalcitonina: null,
+};
+
 function delCatalogo(catalogo: readonly string[], ...buscar: string[]): string[] {
   const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   return catalogo.filter((x) => buscar.some((b) => norm(x).includes(norm(b))));
@@ -907,6 +923,27 @@ export function contenidoInicial<F extends Formato>(
       }
       let estudios: string[] = [];
       const desc = pendiente?.descripcion ?? "";
+      // «Laboratorio» con estudios marcados (0962): cada uno en su renglón del catálogo; lo que no
+      // tiene renglón y el estudio escrito, en «Otros».
+      const marcados =
+        tipo === "lab_especial" ? estudiosDePendiente({ tipo, datos: pendiente?.datos }) : null;
+      if (marcados) {
+        const sueltos: string[] = [];
+        for (const k of marcados.estudios) {
+          const b = ESTUDIO_EN_CATALOGO[k];
+          const hallados = b ? delCatalogo(catalogos.laboratorio, b) : [];
+          if (hallados.length) estudios.push(...hallados.filter((x) => !estudios.includes(x)));
+          else sueltos.push(ETIQUETA_ESTUDIO[k]);
+        }
+        const otros = [...sueltos, ...(marcados.raro ? [marcados.raro] : [])].join(", ");
+        return sinIndefinidos({
+          laboratorio: sinIndefinidos({
+            estudios,
+            otros: otros ? textoLimpio(otros, LIMITE.otrosLab) : undefined,
+            prioridad: "ordinaria" as Prioridad2,
+          }),
+        }) as ContenidoPorFormato[F];
+      }
       if (tipo === "hb_posquirurgica") {
         // Lo que se pidió al ingresar (descripción del pendiente) o, sin nada, la biometría.
         const pedidos = catalogos.laboratorio.filter((x) =>
