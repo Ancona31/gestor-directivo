@@ -43,6 +43,9 @@ export const RUTAS_PERSONAL = [
   RUTA_COLEGIADA,
   // El proveedor de material (0819): su pantalla (la llena Quirófano).
   RUTA_PROVEEDOR,
+  // Quirófano del servicio (0850): jefe, suplente, médicos de base y residentes. La colegiada y el
+  // proveedor siguen confinados en su pantalla (proxy).
+  "/quirofano",
 ] as const;
 
 export {
@@ -87,7 +90,7 @@ export const LIMITE_ENTRADA_JEFE = { maximo: 8, ventanaSegundos: 15 * 60 } as co
  * Pantallas del piso que el jefe usa con su cuenta: si su confirmación vence ahí, vuelve ahí tras
  * confirmar (0603).
  */
-const PISO_DEL_JEFE = ["/hoy", "/censo", "/pendientes", "/tema"] as const;
+const PISO_DEL_JEFE = ["/hoy", "/censo", "/pendientes", "/tema", "/quirofano"] as const;
 
 /**
  * Destino seguro tras entrar: la jefatura o las pantallas del piso del jefe, nunca otro origen. El

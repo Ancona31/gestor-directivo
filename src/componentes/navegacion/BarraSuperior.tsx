@@ -10,9 +10,9 @@ import { BLOQUES, BLOQUES_PRONTO, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/na
  * del escritorio del jefe: al desplazar aparece el borde de desplazamiento detrás (la Pantalla deja
  * de fijar la suya). Ningún desenfoque se anima: solo la opacidad de esa capa.
  *
- * Con un solo bloque (hoy, Piso) el selector conserva la composición aprobada, dice en qué bloque
- * está el jefe y es el clic directo a Resumen de piso. Los bloques que aún no existen se ven a su
- * lado, atenuados y con «pronto», sin llevar a ningún lado (decisión 29 del 2 dic).
+ * El selector dice en qué bloque está el jefe y lleva al primer destino de cada uno (Piso → Resumen
+ * de piso; Quirófano → Mi servicio, desde 0850). Los bloques que aún no existen se ven a su lado,
+ * atenuados y con «pronto», sin llevar a ningún lado (decisión 29 del 2 dic).
  */
 export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactNode }) {
   const vista = vistaDeRuta(activo);

@@ -271,20 +271,17 @@ export function BarraLateralBloques({
           actual={marcado.split(/[?#]/)[0] === RUTA_INICIO_JEFE ? RUTA_INICIO_JEFE : null}
           mando={mando}
         />
-        {/* Con un solo bloque, Inicio lleva directo a sus destinos (un clic a Hoy, Censo e
-            Ingresar). Con varios, se elige el bloque arriba. */}
-        {BLOQUES.length === 1 ? (
+        {/* Inicio lleva directo a los destinos de cada bloque (un clic a Hoy, Censo e Ingresar;
+            y a Quirófano desde 0850). */}
+        {BLOQUES.map((b) => (
           <Seccion
-            titulo={BLOQUES[0].etiqueta}
-            destinos={delPiso(BLOQUES[0].destinos)}
-            actual={pendiente ? destinoActivo(BLOQUES[0].destinos, pendiente) : null}
+            key={b.clave}
+            titulo={b.etiqueta}
+            destinos={delPiso(b.destinos)}
+            actual={pendiente ? destinoActivo(b.destinos, pendiente) : null}
             mando={mando}
           />
-        ) : (
-          <p className="texto-sobre-vidrio px-2 py-1.5 text-[0.78125rem]/[1.0625rem] text-texto-secundario">
-            Elige un bloque arriba para ver sus destinos aquí.
-          </p>
-        )}
+        ))}
         <BloquesPronto />
       </>
     );

@@ -10,17 +10,16 @@ import {
   nombreVista,
   padreDeRuta,
   RUTA_MAS,
+  RUTA_QUIROFANO,
   vistaDeRuta,
 } from "./bloques";
 
 describe("navegación por bloques", () => {
-  it("hoy solo existe Piso; los demás bloques se anuncian «pronto», sin destinos", () => {
-    expect(BLOQUES.map((b) => b.etiqueta)).toEqual(["Piso"]);
-    expect(BLOQUES_PRONTO.map((b) => b.etiqueta)).toEqual([
-      "Quirófano",
-      "Administrativo",
-      "Indicadores",
-    ]);
+  it("existen Piso y Quirófano; los demás bloques se anuncian «pronto», sin destinos", () => {
+    expect(BLOQUES.map((b) => b.etiqueta)).toEqual(["Piso", "Quirófano"]);
+    expect(BLOQUES_PRONTO.map((b) => b.etiqueta)).toEqual(["Administrativo", "Indicadores"]);
+    // Ningún bloque está a la vez construido y «pronto».
+    expect(BLOQUES_PRONTO.some((p) => BLOQUES.some((b) => b.etiqueta === p.etiqueta))).toBe(false);
     expect(BLOQUES_PRONTO.some((b) => "destinos" in b || "href" in b)).toBe(false);
     expect(BLOQUES[0].destinos.map((d) => d.etiqueta)).toEqual([
       "Resumen de piso",
@@ -71,6 +70,13 @@ describe("navegación por bloques", () => {
       expect(v.tipo === "bloque" && v.bloque.clave).toBe("piso");
     }
     expect(nombreVista(vistaDeRuta("/censo"))).toBe("Piso");
+    // Quirófano (0850): su ruta y lo que cuelgue de ella.
+    for (const r of [RUTA_QUIROFANO, "/quirofano?vista=semana", "/quirofano/solicitar"]) {
+      const v = vistaDeRuta(r);
+      expect(v.tipo === "bloque" && v.bloque.clave).toBe("quirofano");
+    }
+    expect(nombreVista(vistaDeRuta(RUTA_QUIROFANO))).toBe("Quirófano");
+    expect(padreDeRuta(RUTA_QUIROFANO)).toBeNull();
   });
 
   it("el destino elegido es el más específico", () => {
@@ -94,6 +100,11 @@ describe("navegación por bloques", () => {
   it("atajos 1…4 a los destinos del piso y rutas del personal protegidas", () => {
     expect(DESTINOS_CON_ATAJO.map((d) => d.atajo)).toEqual([1, 2, 3, 4]);
     expect(esRutaPersonal(RUTA_MAS)).toBe(true);
+    expect(esRutaPersonal(RUTA_QUIROFANO)).toBe(true);
+    // Quirófano: su destino y sus pestañas del teléfono.
+    const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
+    expect(qx.destinos.map((d) => d.etiqueta)).toEqual(["Mi servicio"]);
+    expect(qx.pestanas.map((d) => d.etiqueta)).toEqual(["Quirófano", "Más"]);
   });
 });
 
