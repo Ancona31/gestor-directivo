@@ -26,6 +26,9 @@ const SIN_LLAMADA_EN_SRC = {
   fn_restablecer_pin:
     "«Restablecer PIN» ya no existe (especificación de Acceso §7): Jefatura › Accesos lo retiró de " +
     "la interfaz; la función sigue concedida hasta que la transición retire las de 0802",
+  fn_responder_material:
+    "confirmar clave por clave desde la página del proveedor (Q5A, 1055): la pantalla es de Q5B, " +
+    "que la construye después; la prueba 1053 la cubre (solo su sesión, su empresa y su plazo)",
 };
 
 function listaBlanca() {

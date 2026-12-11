@@ -1445,7 +1445,27 @@ begin
     ('app.cie9_de_fabrica(text)', '{}'),
     ('app.sembrar_cie9_material(uuid)', '{}'),
     ('app.fn_activar_juego_material(uuid, boolean, integer)', '{authenticated}'),
-    ('app.cambios_proveedor_material(uuid)', '{authenticated}');
+    ('app.cambios_proveedor_material(uuid)', '{authenticated}'),
+    -- 1053–1055 · Quirófano Q5A: el pedido de material (internas sin conceder; pedir y leer el
+    -- pedido, el servicio; confirmar a mano, la jefatura; lo del proveedor, su sesión).
+    ('app.material_observaciones_validas(text)', '{}'),
+    ('app.material_opciones_validas(uuid, uuid, jsonb)', '{}'),
+    ('app.material_fecha_de(public.solicitudes_material)', '{}'),
+    ('app.material_recalcular(uuid)', '{}'),
+    ('app.material_resolver(uuid, date)', '{}'),
+    ('app.material_poner_opciones(public.solicitudes_material, jsonb, uuid)', '{}'),
+    ('app.material_marcar_claves(uuid, uuid, text, uuid)', '{}'),
+    ('app.material_para_cierre(public.solicitudes_material)', '{}'),
+    ('app.proveedor_de_la_sesion()', '{}'),
+    ('app.material_del_proveedor(uuid, uuid, uuid)', '{}'),
+    ('app.cirugia_para_proveedor(public.cirugias)', '{}'),
+    ('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid)', '{authenticated}'),
+    ('app.pedido_material(uuid, uuid)', '{authenticated}'),
+    ('app.fn_marcar_opcion_material(uuid, text, integer)', '{authenticated}'),
+    ('app.solicitudes_del_proveedor(date, date)', '{authenticated}'),
+    ('app.proximos_por_programar()', '{authenticated}'),
+    ('app.fn_responder_material(uuid, text[], text)', '{authenticated}'),
+    ('app.concentrado_material_proveedor(date, date)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
