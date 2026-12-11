@@ -62,12 +62,36 @@ export async function colisiones(page: Page, selector?: string): Promise<string[
       }
       return false;
     };
-    const tapada = (padre: HTMLElement, r: DOMRect) => {
-      if (escondida(padre, r)) return true;
-      const arriba = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    // Lo pegado de una caja que se desplaza por dentro (encabezados de día y columna de turnos del
+    // tablero): al desplazarla, lo de abajo pasa por debajo y puede quedar tapado solo en parte.
+    const desplazada = (barra: Element) => {
+      for (let x = barra.parentElement; x; x = x.parentElement) {
+        const e = getComputedStyle(x);
+        if (e.overflowX === "visible" && e.overflowY === "visible") continue;
+        return x.scrollLeft > 0 || x.scrollTop > 0;
+      }
+      return false;
+    };
+    const tapadaEn = (padre: HTMLElement, x: number, y: number, soloDesplazada: boolean) => {
+      const arriba = document.elementFromPoint(x, y);
       if (!arriba || padre.contains(arriba) || arriba.contains(padre)) return false;
       const barra = fija(arriba);
-      return Boolean(barra && !barra.contains(padre));
+      if (!barra || barra.contains(padre)) return false;
+      return (
+        !soloDesplazada || (getComputedStyle(barra).position === "sticky" && desplazada(barra))
+      );
+    };
+    const tapada = (padre: HTMLElement, r: DOMRect) => {
+      if (escondida(padre, r)) return true;
+      if (tapadaEn(padre, r.left + r.width / 2, r.top + r.height / 2, false)) return true;
+      // Tapada en parte por algo pegado de una caja ya desplazada (no es un choque: pasa por debajo).
+      const m = 1;
+      return [
+        [r.left + m, r.top + m],
+        [r.right - m, r.top + m],
+        [r.left + m, r.bottom - m],
+        [r.right - m, r.bottom - m],
+      ].some(([x, y]) => tapadaEn(padre, x, y, true));
     };
     // Una casilla de una línea con más texto del que cabe: lo escrito se corta.
     for (const c of raiz.querySelectorAll<HTMLInputElement>(

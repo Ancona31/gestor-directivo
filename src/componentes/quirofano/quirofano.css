@@ -275,20 +275,18 @@
 .qx-cx .qx-mi[data-tono] {
   background: var(--qx-celda);
 }
+/* Nada se recorta ni lleva «…» (QY, «cero colisiones»): el texto parte renglón entre palabras; la
+   columna tiene un ancho mínimo en el que caben las palabras. */
 .qx-cx-n {
   font-weight: 650;
-  font-size: 13.5px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 17px;
   letter-spacing: -0.012em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 .qx-cx-d,
 .qx-cx-o {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
   font-size: 12px;
   line-height: 15.5px;
   color: var(--color-texto-secundario);
@@ -325,8 +323,6 @@
 }
 .qx-lx > span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .qx-lx svg {
   width: 12px;
@@ -370,9 +366,7 @@
   max-width: 100%;
   color: var(--color-texto);
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .qx-cl .qx-pl {
   height: 17px;
@@ -1114,12 +1108,14 @@
   gap: 6px;
   min-width: 0;
 }
+.qx-fila-n {
+  flex-wrap: wrap;
+}
 .qx-fila-n b {
   font-size: 15px;
   font-weight: 650;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+  min-width: 0;
 }
 .qx-fila-n span {
   font-size: 12.5px;
@@ -1129,14 +1125,13 @@
 .qx-fila-x {
   font-size: 13px;
   color: var(--color-texto-secundario);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 .qx-fila-m {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   min-width: 0;
   font-size: 13px;
 }
@@ -1192,9 +1187,7 @@
   line-height: 14px;
   font-weight: 700;
   color: var(--color-acento);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 .qx-copia[data-no] .qx-copia-s {
   color: var(--color-rojo-texto);
@@ -1883,4 +1876,768 @@
   overflow: visible;
   text-overflow: clip;
   overflow-wrap: break-word;
+}
+
+/* ══ QY · «Mi servicio» con el tablero al frente ═════════════════════════════════════════════════
+   Maqueta aprobada docs/maquetas/quirofano-mi-servicio-tablero.html, con los tokens de la app. El
+   tablero llena todo el panel a la derecha de la barra lateral: una sola barra delgada arriba y el
+   calendario abajo, que se desplaza por dentro (encabezados de día y columna de turnos fijos). Cada
+   columna tiene un ancho mínimo en el que cabe todo lo de sus tarjetas: si no cabe en la ventana,
+   el tablero se desplaza de lado; la página, nunca. Cero colisiones (regla del jefe). */
+
+/* La pantalla: exactamente el alto que queda (sin la barra del jefe ni las pestañas). */
+.qy-pantalla {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--alto-barra-superior, 0px) - 2rem);
+  min-height: 420px;
+  padding: 12px 16px 0 14px;
+}
+@media (max-width: 767px) {
+  .qy-pantalla {
+    height: calc(100dvh - 4.75rem - env(safe-area-inset-bottom));
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0
+      max(10px, env(safe-area-inset-left));
+  }
+}
+.qy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* ── La barra ── */
+.qy-barra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 40px;
+  min-width: 0;
+}
+.qy-barra-t {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.qy-barra-t h1 {
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.qy-barra-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.qy-rango {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.qy-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--color-acento);
+  background: var(--color-relleno);
+  transition: transform var(--duracion-instante, 100ms) ease-out;
+}
+.qy-ico:active {
+  transform: scale(0.94);
+}
+.qy-ico:disabled {
+  color: var(--color-texto-cuaternario);
+}
+.qy-hoy {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-acento);
+}
+.qy-hoy[aria-pressed="true"] {
+  background: var(--color-relleno-suave);
+  color: var(--color-texto-secundario);
+}
+.qy-barra-der {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-left: auto;
+  min-width: 0;
+}
+.qy-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--color-relleno);
+  flex: none;
+}
+.qy-seg button {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+  transition: background-color var(--duracion-rapida, 160ms);
+}
+.qy-seg button[aria-pressed="true"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.qy-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-texto);
+  background: var(--color-relleno);
+  transition:
+    transform var(--duracion-instante, 100ms) ease-out,
+    background-color var(--duracion-rapida, 160ms);
+}
+.qy-pill:active {
+  transform: scale(0.96);
+}
+.qy-pill[aria-expanded="true"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.qy-pill[data-tono="rojo"] {
+  background: var(--color-rojo-suave);
+  color: var(--color-rojo-texto);
+}
+.qy-cuenta {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.qy-pill[data-tono="urgencia"] .qy-cuenta {
+  background: var(--color-rojo);
+  color: var(--color-sobre-rojo);
+}
+.qy-punto-av {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--color-naranja);
+}
+
+/* ── El lienzo y el tablero ── */
+.qy-lienzo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.qy-tablero {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  overflow: hidden;
+}
+.qx-dslw-llena > .qx-dsl {
+  flex: 1 1 auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+/* Lo común de las vistas: esquina y encabezados fijos arriba, turnos u horas fijos a la izquierda. */
+.qy-sem,
+.qy-dia {
+  position: relative;
+  display: grid;
+  min-height: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.qy-esq,
+.qy-sem-h,
+.qy-sala-h {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--color-superficie);
+  box-shadow: 0 0.5px 0 var(--color-separador);
+}
+.qy-esq {
+  left: 0;
+  z-index: 4;
+  padding: 10px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+  border-right: 0.5px solid var(--color-separador);
+}
+.qy-turno,
+.qy-hora {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--color-superficie);
+  border-right: 0.5px solid var(--color-separador);
+}
+
+/* Semana */
+.qy-sem {
+  --qy-fija: 92px;
+  --qy-col: 156px;
+  --qy-fila-turno: 104px;
+  grid-template-columns: var(--qy-fija) repeat(7, minmax(var(--qy-col), 1fr));
+  width: max(100%, calc(var(--qy-fija) + 7 * var(--qy-col)));
+}
+.qy[data-telefono] .qy-sem {
+  --qy-fija: 60px;
+  --qy-col: 150px;
+}
+.qy-sem-h {
+  padding: 4px;
+  border-left: 0.5px solid var(--color-separador);
+  min-width: 0;
+}
+.qy-dia-b {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  text-align: left;
+  transition: background-color var(--duracion-rapida, 160ms);
+}
+.qy-dia-b:hover {
+  background: var(--color-relleno-suave);
+}
+.qy-dia-b b {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 650;
+}
+.qy-dia-b small {
+  display: block;
+  font-size: 11.5px;
+  line-height: 15px;
+  color: var(--color-texto-secundario);
+}
+.qy-fest {
+  color: var(--color-naranja-texto) !important;
+  font-weight: 600;
+}
+.qy-hoy-m {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  line-height: 16px;
+  font-weight: 700;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.qy-sem-h[data-hoy],
+.qy-sala-h[data-hoy] {
+  background: color-mix(in srgb, var(--color-acento-solido) 9%, var(--color-superficie));
+}
+.qy-sem-h[data-hoy] .qy-dia-b b {
+  color: var(--color-acento);
+}
+.qy-sem-h[data-pasado] .qy-dia-b b,
+.qy-sem-h[data-pasado] .qy-dia-b small {
+  color: var(--color-texto-terciario);
+}
+.qy-turno {
+  padding: 8px;
+  font-size: 12px;
+  border-top: 0.5px solid var(--color-separador);
+}
+.qy-turno b {
+  display: block;
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 650;
+}
+.qy-turno small {
+  display: block;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--color-texto-terciario);
+}
+.qy[data-telefono] .qy-turno {
+  padding: 8px 5px;
+}
+.qy[data-telefono] .qy-turno b {
+  font-size: 11.5px;
+}
+.qy-turno-col b {
+  color: var(--color-sistema-morado);
+}
+.qy-banda {
+  padding: 5px 10px;
+  border-top: 0.5px solid var(--color-separador);
+  background: var(--color-relleno-suave);
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--color-texto-secundario);
+}
+.qy-banda > span {
+  position: sticky;
+  left: 10px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.qy-banda small {
+  font-weight: 400;
+  font-size: 12px;
+}
+.qy-celda {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px;
+  border-top: 0.5px solid var(--color-separador);
+  border-left: 0.5px solid var(--color-separador);
+  transition: background-color var(--duracion-rapida, 160ms);
+}
+.qy-celda[data-hoy],
+.qy-pista[data-hoy] {
+  background-color: color-mix(in srgb, var(--color-acento-solido) 4%, transparent);
+}
+/* Días que ya pasaron: atenuados y no reciben (se ven, se tocan para ver el detalle o cerrar). */
+.qy-celda[data-pasado],
+.qy-pista[data-pasado] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 7px, var(--qx-rayado) 7px 8px);
+}
+.qy-celda[data-pasado] > *,
+.qy-pista[data-pasado] > * {
+  opacity: 0.55;
+}
+.qy-celda-col {
+  padding: 4px 5px;
+}
+.qy-celda-col .qx-cl {
+  min-height: 0;
+}
+
+/* Día: las salas en columnas y las horas en renglones (la duración da el alto; si el contenido pide
+   más, el renglón crece: nada se encima). */
+.qy-dia {
+  --qy-horas: 64px;
+  --qy-col-dia: 236px;
+  grid-template-columns: var(--qy-horas) repeat(var(--ns, 1), minmax(var(--qy-col-dia), 1fr));
+  width: max(100%, calc(var(--qy-horas) + var(--ns, 1) * var(--qy-col-dia)));
+}
+.qy[data-telefono] .qy-dia {
+  --qy-horas: 52px;
+  --qy-col-dia: 220px;
+}
+.qy-sala-h {
+  padding: 8px 10px;
+  border-left: 0.5px solid var(--color-separador);
+  min-width: 0;
+}
+.qy-sala-h b {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+}
+.qy-sala-h small {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-texto-secundario);
+}
+.qy-dia-t {
+  padding: 4px 10px;
+  border-top: 0.5px solid var(--color-separador);
+  background: var(--color-relleno-suave);
+}
+.qy-dia-t > span {
+  position: sticky;
+  left: 10px;
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-texto-secundario);
+}
+.qy-dia-t small {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.qy-hora {
+  padding: 0 8px 0 4px;
+  text-align: right;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: var(--color-texto-terciario);
+  transform: translateY(-1px);
+}
+.qy-raya {
+  align-self: start;
+  height: 0;
+  border-top: 0.5px solid var(--color-separador);
+  pointer-events: none;
+}
+.qy-pista {
+  position: relative;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding: 0 6px;
+  border-left: 0.5px solid var(--color-separador);
+  transition: background-color var(--duracion-rapida, 160ms);
+}
+.qy-grupo {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 0;
+}
+.qy-grupo > .qx-cx {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+.qy-grupo > .qx-lx {
+  flex: 1 0 auto;
+}
+.qy-colb {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+.qy-colb .qx-cl {
+  width: auto;
+  min-width: 180px;
+  max-width: 300px;
+}
+.qy-nada {
+  font-size: 12px;
+  color: var(--color-texto-terciario);
+  padding: 4px 2px;
+}
+.qy-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 100%;
+  padding: 24px;
+  text-align: center;
+  color: var(--color-texto-secundario);
+}
+.qy-vacio svg {
+  width: 26px;
+  height: 26px;
+  color: var(--color-texto-terciario);
+}
+.qy-vacio b {
+  color: var(--color-texto);
+  font-size: 16px;
+}
+
+/* Mes */
+.qy-mes {
+  padding: 10px;
+}
+.qx-md[data-pasado] {
+  opacity: 0.45;
+}
+.qx-md .qy-hoy-m {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+/* Soltar y «tocar paciente → tocar turno»: destinos iluminados. */
+[data-eligiendo] [data-celda],
+[data-eligiendo] [data-dia] {
+  cursor: pointer;
+}
+[data-eligiendo] [data-celda][data-destino="no"],
+[data-eligiendo] [data-dia][data-destino="no"] {
+  opacity: 0.55;
+}
+[data-eligiendo] [data-celda][data-destino="ok"],
+[data-eligiendo] [data-dia][data-destino="ok"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-acento-solido) 55%, transparent);
+}
+.qy-guia {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 7px 8px 7px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 18px;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+  animation: qy-guia-entra 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qy-guia > span {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.qy-guia button {
+  flex: none;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--color-sobre-acento) 18%, transparent);
+}
+@keyframes qy-guia-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ── La franja del día (Q3A, en vista Día) ── */
+.qy-franja-w {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.qy-franja {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-height: 42px;
+  padding: 4px 5px 4px 10px;
+  border-radius: 12px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  min-width: 0;
+}
+.qy-franja-t {
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+.qy-franja-av {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--color-relleno);
+  color: var(--color-texto-secundario);
+}
+.qy-franja-av[data-tono="naranja"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
+.qy-franja-av svg[data-arriba] {
+  transform: rotate(180deg);
+}
+.qy-franja-esp {
+  flex: 1;
+}
+.qy-franja-pub,
+.qy-franja-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform var(--duracion-instante, 100ms) ease-out;
+}
+.qy-franja-pub:active,
+.qy-franja-b:active {
+  transform: scale(0.96);
+}
+.qy-franja-pub,
+.qy-franja-b[data-tono="solida"] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.qy-franja-pub[disabled] {
+  opacity: 0.5;
+}
+.qy-franja-b {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.qy-num {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  line-height: 16px;
+  text-align: center;
+  background: color-mix(in srgb, var(--color-sobre-acento) 22%, transparent);
+}
+.qy-franja-avl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .qy-solo-ancho {
+    display: none;
+  }
+}
+
+/* ── La capa fija: el cajón «Por programar» y los botones flotantes del teléfono ── */
+.qy-capa {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.qy-cajon {
+  position: fixed;
+  left: calc(var(--cj-x, 0px) + 8px);
+  top: calc(var(--cj-y, 0px) + 8px);
+  width: min(360px, calc(var(--cj-w, 360px) - 16px));
+  height: calc(var(--cj-h, 600px) - 16px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: var(--color-superficie-elevada);
+  box-shadow:
+    var(--shadow-modal),
+    0 0 0 0.5px var(--color-separador);
+  pointer-events: auto;
+  transform: translateX(calc(-100% - 40px));
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease-out,
+    visibility 0s linear 0.32s;
+}
+.qy-cajon[data-abierto] {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.12s ease-out,
+    visibility 0s;
+}
+.qy-cajon > .qx-cola {
+  flex: 1;
+  min-height: 0;
+  background: none;
+}
+.qy-ocultar {
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  color: var(--color-texto-secundario);
+}
+.qy-pie {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--color-texto-secundario);
+}
+.qy-capa[data-telefono] .qy-cajon {
+  left: var(--cj-x, 0px);
+  width: var(--cj-w, 100%);
+  top: auto;
+  bottom: var(--cj-b, 0px);
+  height: min(82%, calc(var(--cj-h, 600px) - 4px));
+  border-radius: 18px 18px 0 0;
+  transform: translateY(calc(100% + 40px));
+}
+.qy-capa[data-telefono] .qy-cajon[data-abierto] {
+  transform: none;
+}
+.qy-flotantes {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 0 6px;
+}
+.qy-flotantes .qy-pill {
+  height: 42px;
+  padding: 0 16px;
+  font-size: 14px;
+  background: var(--color-superficie-elevada);
+  box-shadow:
+    var(--shadow-flotante),
+    0 0 0 0.5px var(--color-separador);
+}
+.qy-flotantes .qy-pill[aria-expanded="true"] {
+  background: var(--color-acento-suave);
+}
+@media (prefers-reduced-motion: reduce) {
+  .qy-cajon,
+  .qy-cajon[data-abierto] {
+    transition: opacity 0.15s;
+  }
+  .qy-guia {
+    animation: none;
+  }
 }

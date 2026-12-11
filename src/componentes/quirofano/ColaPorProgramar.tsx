@@ -59,6 +59,10 @@ export interface PropsColaPorProgramar {
   alTocarPaciente: (p: PacienteCola, ancla: HTMLElement) => void;
   /** Alto máximo de la lista (escritorio). */
   altoLista?: string;
+  /** Cajón (QY): botón para ocultarlo. */
+  alOcultar?: () => void;
+  /** Cajón (QY): la línea corta de cómo se programa desde aquí. */
+  pie?: string;
 }
 
 /** ¿Se puede arrastrar al tablero? (jefe; no detenido; suspendida solo si se puede reprogramar) */
@@ -452,6 +456,18 @@ export function ColaPorProgramar(props: PropsColaPorProgramar) {
               Volver al sugerido
             </button>
           ) : null}
+          {props.alOcultar ? (
+            <button
+              type="button"
+              className="qx-cnb qy-ocultar"
+              onClick={props.alOcultar}
+              aria-label="Ocultar «Por programar»"
+              data-pista="Ocultar"
+              data-ocultar-cajon=""
+            >
+              <Icono nombre="cruz" tamano={15} />
+            </button>
+          ) : null}
         </div>
         <div className="qx-tabs" role="group" aria-label="Cola">
           {(
@@ -566,6 +582,7 @@ export function ColaPorProgramar(props: PropsColaPorProgramar) {
             />
           </div>
         ) : null}
+        {props.pie ? <p className="qy-pie">{props.pie}</p> : null}
       </div>
       <Desplazable
         altoMaximo={props.altoLista}

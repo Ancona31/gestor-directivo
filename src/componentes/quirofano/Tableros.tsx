@@ -1,9 +1,8 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import {
-  DIAS_SEMANA,
   DIAS_SEMANA_CORTOS,
   diaSemana,
   esFinDeSemana,
@@ -13,6 +12,7 @@ import {
   mayuscula,
   sumarDias,
 } from "@/lib/dominio/quirofano/dia";
+import { disposicionDia, PX_POR_MINUTO } from "@/lib/dominio/quirofano/tablero/disposicion-dia";
 import {
   elementosDelTurno,
   estadisticasDia,
@@ -31,7 +31,6 @@ import {
   textoHorario,
   type TurnoQuirurgico,
 } from "@/lib/dominio/quirofano/tiempo";
-import { Desplazable } from "./Desplazable";
 import { TarjetaCirugia } from "./TarjetaCirugia";
 import { IconoConBurbuja } from "./Piezas";
 
@@ -61,6 +60,25 @@ const textoTurno = (ctx: ContextoTablero, t: TurnoQuirurgico) => {
   const h = horarioDe(ctx, t);
   return h ? textoHorario(h) : "";
 };
+/**
+ * El horario del turno en dos piezas («08:00–» y «14:00»): en la columna angosta del teléfono parte
+ * renglón después del guion y nunca a media hora.
+ */
+function HorarioTurno({ ctx, t }: { ctx: ContextoTablero; t: TurnoQuirurgico }) {
+  const h = horarioDe(ctx, t);
+  if (!h) return null;
+  return (
+    <small aria-label={textoHorario(h)}>
+      <span>{h.inicio}–</span>
+      <span>{h.fin}</span>
+    </small>
+  );
+}
+/** Marcas de un día: ya pasó (atenuado y no recibe), hoy (resaltado). */
+const marcasDia = (ctx: ContextoTablero, fecha: string) => ({
+  "data-pasado": fecha < ctx.hoy ? "" : undefined,
+  "data-hoy": fecha === ctx.hoy ? "" : undefined,
+});
 
 function Hueco({
   p,
@@ -83,7 +101,8 @@ function Hueco({
   const texto = corto
     ? `Libre ${duracionCorta(fin - inicio)}`
     : `Libre ${horaDeMinuto(inicio)}–${horaDeMinuto(fin)}`;
-  const activo = p.contexto.puedeProgramar && fecha > p.contexto.hoy && p.alTocarHueco;
+  // Hoy también se programa (decisión del jefe, 11 dic); un día que ya pasó, no.
+  const activo = p.contexto.puedeProgramar && fecha >= p.contexto.hoy && p.alTocarHueco;
   const datos = { "data-hueco": `${fecha}|${salaId}|${turno}|${inicio}` };
   if (!activo)
     return (
@@ -105,45 +124,41 @@ function Hueco({
   );
 }
 
-function Elementos({
+function Elemento({
   p,
+  e,
   sala,
   fecha,
   turno,
   corto,
 }: {
   p: PropsVistaTablero;
+  e: ElementoTurno;
   sala: SalaTablero;
   fecha: string;
   turno: TurnoQuirurgico;
   corto?: boolean;
 }) {
-  const L: ElementoTurno[] = elementosDelTurno(p.contexto, sala, p.cirugias, fecha, turno);
-  return (
-    <>
-      {L.map((e) =>
-        e.tipo === "cirugia" ? (
-          <TarjetaCirugia
-            key={e.cirugia.id}
-            cirugia={e.cirugia}
-            movible={p.movible(e.cirugia)}
-            nueva={p.nuevas?.has(e.cirugia.id)}
-            alTocar={p.alTocarCirugia}
-          />
-        ) : (
-          <Hueco
-            key={`h${e.inicio}`}
-            p={p}
-            fecha={fecha}
-            salaId={sala.id}
-            turno={turno}
-            inicio={e.inicio}
-            fin={e.fin}
-            corto={corto}
-          />
-        ),
-      )}
-    </>
+  return e.tipo === "cirugia" ? (
+    <TarjetaCirugia
+      cirugia={e.cirugia}
+      movible={p.movible(e.cirugia)}
+      nueva={p.nuevas?.has(e.cirugia.id)}
+      alTocar={p.alTocarCirugia}
+      hoy={p.contexto.hoy}
+      prolongadaDias={p.contexto.prolongadaDias}
+      conFin={!corto}
+    />
+  ) : (
+    <Hueco
+      p={p}
+      fecha={fecha}
+      salaId={sala.id}
+      turno={turno}
+      inicio={e.inicio}
+      fin={e.fin}
+      corto={corto}
+    />
   );
 }
 
@@ -189,7 +204,12 @@ function ChipColegiada({
   );
 }
 
-/** Renglón aparte «En sala colegiada»: solo las propias, con su estado. */
+const colegiadasDe = (p: PropsVistaTablero, fecha: string) =>
+  p.cirugias
+    .filter((c) => c.salaId === null && c.fecha === fecha)
+    .sort((a, b) => a.inicioMin - b.inicioMin);
+
+/** Renglón aparte «En sala colegiada»: solo las propias, con su estado (fuera del tablero). */
 export function RenglonColegiada({
   p,
   fechas,
@@ -216,269 +236,158 @@ export function RenglonColegiada({
   );
 }
 
-/* ── Día ───────────────────────────────────────────────────────────────── */
-
-export function TableroDia(props: PropsVistaTablero & { fecha: string; telefono: boolean }) {
-  const { contexto: ctx, salas, fecha, telefono } = props;
-  const lunes = lunesDe(fecha);
-  const festivo = ctx.festivos[fecha];
-  const turnos = ctx.turnos
-    .map((h) => h.turno)
-    .filter((t) => salas.some((s) => ventanaEnSala(ctx, s, fecha, t)));
-  return (
-    <div>
-      <div className="qx-days" role="group" aria-label="Día">
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => {
-          const k = sumarDias(lunes, i);
-          const st = estadisticasDia(ctx, salas, props.cirugias, k);
-          const f = ctx.festivos[k];
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={k === fecha}
-              data-dia={k}
-              disabled={k < ctx.desde || k > ctx.hasta}
-              aria-label={`${fechaLarga(k)}: ${f ? `festivo, ${f}, ` : ""}${st.cirugias} cirugías`}
-              onClick={() => props.alVerDia(k)}
-            >
-              {mayuscula(DIAS_SEMANA_CORTOS[diaSemana(k)])}
-              <b>{Number(k.slice(8))}</b>
-              <small>{st.cirugias || (f ? "Festivo" : "·")}</small>
-            </button>
-          );
-        })}
-      </div>
-      {festivo ? (
-        <p className="qx-festivo" data-festivo-dia="">
-          Festivo · {festivo}. Se puede programar: se pide confirmar.
-        </p>
-      ) : null}
-      {!turnos.length ? (
-        <div className="qx-res" data-tono="gris">
-          <Icono nombre="calendario" />
-          <div>
-            <b>Sin quirófano</b>
-            <small>{ctx.sinQuirofano?.[fecha] ?? "Ese día no se programa."}</small>
-          </div>
-        </div>
-      ) : telefono ? (
-        <DiaTelefono p={props} fecha={fecha} turnos={turnos} />
-      ) : (
-        <Desplazable fija={124} aria-label="Salas del servicio">
-          <div className="qx-dv" style={{ ["--ns" as string]: salas.length }}>
-            <div className="qx-dv-c0" style={{ gridRow: 1, gridColumn: 1 }} />
-            {turnos.map((t, r) => (
-              <div key={t} className="qx-dv-th" style={{ gridRow: r + 2, gridColumn: 1 }}>
-                <b>{NOMBRE_TURNO[t]}</b>
-                <small>{textoTurno(ctx, t)}</small>
-              </div>
-            ))}
-            {salas.map((s, i) => {
-              const n = props.cirugias.filter((c) => c.salaId === s.id && c.fecha === fecha).length;
-              return (
-                <Fragment key={s.id}>
-                  <div className="qx-dv-sh" style={{ gridRow: 1, gridColumn: i + 2 }}>
-                    <b>{s.nombre}</b>
-                    <small>
-                      {n ? `${n} cirugía${n === 1 ? "" : "s"}` : "Sin cirugías"}
-                      {esFinDeSemana(fecha) ? (
-                        <span className="qx-ja"> · jornada acumulada</span>
-                      ) : null}
-                    </small>
-                  </div>
-                  {turnos.map((t, r) => {
-                    const pos = { gridRow: r + 2, gridColumn: i + 2 };
-                    if (!ventanaEnSala(ctx, s, fecha, t))
-                      return (
-                        <div key={t} className="qx-dv-x qx-celda-no" style={pos}>
-                          Sin turno {t}
-                        </div>
-                      );
-                    return (
-                      <div
-                        key={t}
-                        className="qx-dv-x"
-                        style={pos}
-                        data-celda={`${fecha}|${s.id}|${t}`}
-                      >
-                        <div className="qx-dv-f">
-                          <Elementos p={props} sala={s} fecha={fecha} turno={t} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </Fragment>
-              );
-            })}
-          </div>
-        </Desplazable>
-      )}
-      <RenglonColegiada p={props} fechas={[fecha]} />
-    </div>
-  );
-}
-
-function DiaTelefono({
-  p,
-  fecha,
-  turnos,
-}: {
-  p: PropsVistaTablero;
-  fecha: string;
-  turnos: TurnoQuirurgico[];
-}) {
-  return (
-    <div className="qx-wkl">
-      {p.salas.map((s) => {
-        const n = p.cirugias.filter((c) => c.salaId === s.id && c.fecha === fecha).length;
-        return (
-          <section key={s.id} className="qx-wkd" aria-label={s.nombre}>
-            <div className="qx-wkd-hd" style={{ cursor: "default" }}>
-              <span>
-                <b>{s.nombre}</b>
-                <small>{n ? `${n} cirugía${n === 1 ? "" : "s"}` : "Sin cirugías"}</small>
-              </span>
-            </div>
-            <div className="qx-wks">
-              {turnos
-                .filter((t) => ventanaEnSala(p.contexto, s, fecha, t))
-                .map((t) => (
-                  <div
-                    key={t}
-                    className="qx-wkr"
-                    data-celda={`${fecha}|${s.id}|${t}`}
-                    style={{ gridTemplateColumns: "1fr" }}
-                  >
-                    <div className="qx-wks-h">
-                      {NOMBRE_TURNO[t]} · {textoTurno(p.contexto, t)}
-                    </div>
-                    <div className="qx-wkr-b">
-                      <Elementos p={p} sala={s} fecha={fecha} turno={t} />
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ── Semana ────────────────────────────────────────────────────────────── */
+/* ── Semana: los siete días en columnas y los turnos en renglones ──────────── */
 
 function resumenDia(ctx: ContextoTablero, st: ReturnType<typeof estadisticasDia>, fecha: string) {
   if (ctx.sinQuirofano?.[fecha]) return "Sin quirófano";
-  const base = !st.cirugias
-    ? "Sin cirugías"
-    : `${st.cirugias} cir.${st.total && fecha > ctx.hoy ? ` · libre ${duracionCorta(st.libre)}` : ""}`;
-  return ctx.festivos[fecha] ? `Festivo · ${base}` : base;
+  if (!st.cirugias) return "Sin cirugías";
+  const n = `${st.cirugias} ${st.cirugias === 1 ? "cirugía" : "cirugías"}`;
+  return st.total && fecha >= ctx.hoy && st.libre ? `${n} · libre ${duracionCorta(st.libre)}` : n;
 }
 
-export function TableroSemana(props: PropsVistaTablero & { fecha: string; telefono: boolean }) {
-  const { contexto: ctx, salas, telefono } = props;
+function EncabezadoDia({
+  p,
+  fecha,
+  columna,
+}: {
+  p: PropsVistaTablero;
+  fecha: string;
+  columna: number;
+}) {
+  const ctx = p.contexto;
+  const st = estadisticasDia(ctx, p.salas, p.cirugias, fecha);
+  const fest = ctx.festivos[fecha];
+  return (
+    <div
+      className="qy-sem-h"
+      style={{ gridRow: 1, gridColumn: columna }}
+      data-col-dia={fecha}
+      {...marcasDia(ctx, fecha)}
+    >
+      <button
+        type="button"
+        className="qy-dia-b"
+        data-dia={fecha}
+        aria-label={`${mayuscula(fechaLarga(fecha))}${fecha === ctx.hoy ? " (hoy)" : ""}${fecha < ctx.hoy ? " (ya pasó)" : ""}: ${fest ? `festivo, ${fest}; ` : ""}${st.cirugias} cirugías. Ver el día`}
+        onClick={() => p.alVerDia(fecha)}
+      >
+        <b>
+          {mayuscula(DIAS_SEMANA_CORTOS[diaSemana(fecha)])} {Number(fecha.slice(8))}
+          {fecha === ctx.hoy ? <span className="qy-hoy-m">Hoy</span> : null}
+        </b>
+        <small>{resumenDia(ctx, st, fecha)}</small>
+        {fest ? <small className="qy-fest">Festivo · {fest}</small> : null}
+        {esFinDeSemana(fecha) && !fest && !ctx.sinQuirofano?.[fecha] ? (
+          <small className="qx-ja">Jornada acumulada</small>
+        ) : null}
+      </button>
+    </div>
+  );
+}
+
+export function TableroSemana(props: PropsVistaTablero & { fecha: string }) {
+  const { contexto: ctx, salas } = props;
   const lunes = lunesDe(props.fecha);
   const dias = [0, 1, 2, 3, 4, 5, 6].map((i) => sumarDias(lunes, i));
-  if (telefono) return <SemanaTelefono p={props} dias={dias} />;
-  let fila = 2;
-  return (
-    <Desplazable fija={104} aria-label="Semana">
-      <div className="qx-wk">
-        <div className="qx-wk-cn" style={{ gridRow: 1, gridColumn: 1 }}>
-          Turno
-        </div>
-        {dias.map((k, d) => {
-          const st = estadisticasDia(ctx, salas, props.cirugias, k);
-          return (
+  const varias = salas.length > 1;
+  const filas: string[] = ["max-content"];
+  const piezas: ReactNode[] = [
+    <div key="esq" className="qy-esq" style={{ gridRow: 1, gridColumn: 1 }}>
+      {varias ? "Turno" : (salas[0]?.nombre ?? "")}
+    </div>,
+    ...dias.map((k, d) => <EncabezadoDia key={k} p={props} fecha={k} columna={d + 2} />),
+  ];
+  for (const s of salas) {
+    if (varias) {
+      filas.push("max-content");
+      piezas.push(
+        <div
+          key={`b${s.id}`}
+          className="qy-banda"
+          style={{ gridRow: filas.length, gridColumn: "1 / -1" }}
+        >
+          <span>
+            {s.nombre}
+            <small>{descripcionSala(s)}</small>
+          </span>
+        </div>,
+      );
+    }
+    for (const t of ctx.turnos.map((h) => h.turno).filter((x) => s.turnos.includes(x))) {
+      filas.push("minmax(var(--qy-fila-turno), auto)");
+      const r = filas.length;
+      piezas.push(
+        <div key={`t${s.id}${t}`} className="qy-turno" style={{ gridRow: r, gridColumn: 1 }}>
+          <b>{NOMBRE_TURNO[t]}</b>
+          <HorarioTurno ctx={ctx} t={t} />
+        </div>,
+      );
+      dias.forEach((k, d) => {
+        const pos: CSSProperties = { gridRow: r, gridColumn: d + 2 };
+        if (!ventanaEnSala(ctx, s, k, t)) {
+          piezas.push(
             <div
-              key={k}
-              className="qx-wk-hd"
-              style={{ gridRow: 1, gridColumn: d + 2 }}
-              data-pasado={k < ctx.hoy ? "" : undefined}
-            >
-              <button
-                type="button"
-                className="qx-wk-hb"
-                data-dia={k}
-                aria-label={`${fechaLarga(k)}: ${st.cirugias} cirugías. Ver el día`}
-                onClick={() => props.alVerDia(k)}
-              >
-                <b>
-                  {mayuscula(DIAS_SEMANA_CORTOS[diaSemana(k)])} {Number(k.slice(8))}
-                </b>
-                <small>{resumenDia(ctx, st, k)}</small>
-                {esFinDeSemana(k) && !ctx.festivos[k] ? (
-                  <small className="qx-ja">Jornada acumulada</small>
-                ) : null}
-              </button>
-            </div>
+              key={`${s.id}${t}${k}`}
+              className="qy-celda qx-celda-no"
+              style={pos}
+              {...marcasDia(ctx, k)}
+              role="img"
+              aria-label={`${NOMBRE_TURNO[t]} del ${fechaLarga(k)}: ${ctx.sinQuirofano?.[k] ?? "sin quirófano"}`}
+            />,
           );
-        })}
-        {salas.map((s) => {
-          const filaSala = fila++;
-          const turnos = ctx.turnos.map((h) => h.turno).filter((t) => s.turnos.includes(t));
-          return (
-            <Fragment key={s.id}>
-              <div className="qx-wk-sb" style={{ gridRow: filaSala, gridColumn: "1 / -1" }}>
-                <span className="qx-wk-sb-in">
-                  {s.nombre}
-                  <span>{descripcionSala(s)}</span>
-                </span>
-              </div>
-              {turnos.map((t) => {
-                const r = fila++;
-                return (
-                  <Fragment key={t}>
-                    <div className="qx-wk-tl" style={{ gridRow: r, gridColumn: 1 }}>
-                      <b>{NOMBRE_TURNO[t]}</b>
-                      <small>{textoTurno(ctx, t)}</small>
-                    </div>
-                    {dias.map((k, d) => {
-                      const pos = { gridRow: r, gridColumn: d + 2 };
-                      if (!ventanaEnSala(ctx, s, k, t))
-                        return (
-                          <div
-                            key={k}
-                            className="qx-wk-x qx-celda-no"
-                            style={pos}
-                            aria-label={ctx.festivos[k] ?? "Sin quirófano"}
-                          />
-                        );
-                      return (
-                        <div
-                          key={k}
-                          className="qx-wk-x"
-                          style={pos}
-                          data-celda={`${k}|${s.id}|${t}`}
-                          data-pasado={k < ctx.hoy ? "" : undefined}
-                        >
-                          <Elementos p={props} sala={s} fecha={k} turno={t} corto />
-                        </div>
-                      );
-                    })}
-                  </Fragment>
-                );
-              })}
-            </Fragment>
-          );
-        })}
-        <div className="qx-wk-tl" style={{ gridRow: fila, gridColumn: 1 }}>
-          <b>En sala colegiada</b>
-          <small>Solo las propias</small>
-        </div>
-        {dias.map((k, d) => (
-          <div key={k} className="qx-wk-x" style={{ gridRow: fila, gridColumn: d + 2 }}>
-            {props.cirugias
-              .filter((c) => c.salaId === null && c.fecha === k)
-              .sort((a, b) => a.inicioMin - b.inicioMin)
-              .map((c) => (
-                <ChipColegiada key={c.id} c={c} alTocar={props.alTocarCirugia} />
-              ))}
-          </div>
+          return;
+        }
+        const L = elementosDelTurno(ctx, s, props.cirugias, k, t).filter(
+          (e) => e.tipo === "cirugia" || k >= ctx.hoy,
+        );
+        piezas.push(
+          <div
+            key={`${s.id}${t}${k}`}
+            className="qy-celda"
+            style={pos}
+            data-celda={`${k}|${s.id}|${t}`}
+            {...marcasDia(ctx, k)}
+          >
+            {L.map((e) => (
+              <Elemento
+                key={e.tipo === "cirugia" ? e.cirugia.id : `h${e.inicio}`}
+                p={props}
+                e={e}
+                sala={s}
+                fecha={k}
+                turno={t}
+                corto
+              />
+            ))}
+          </div>,
+        );
+      });
+    }
+  }
+  filas.push("max-content");
+  const rc = filas.length;
+  piezas.push(
+    <div key="colh" className="qy-turno qy-turno-col" style={{ gridRow: rc, gridColumn: 1 }}>
+      <b>En sala colegiada</b>
+      <small>Solo las propias</small>
+    </div>,
+    ...dias.map((k, d) => (
+      <div
+        key={`col${k}`}
+        className="qy-celda qy-celda-col"
+        style={{ gridRow: rc, gridColumn: d + 2 }}
+        {...marcasDia(ctx, k)}
+      >
+        {colegiadasDe(props, k).map((c) => (
+          <ChipColegiada key={c.id} c={c} alTocar={props.alTocarCirugia} />
         ))}
       </div>
-    </Desplazable>
+    )),
+  );
+  return (
+    <div className="qy-sem" style={{ gridTemplateRows: filas.join(" ") }} data-vista="semana">
+      {piezas}
+    </div>
   );
 }
 
@@ -492,96 +401,162 @@ function descripcionSala(s: SalaTablero) {
   return s.finDeSemana ? `${t}, también sábado y domingo` : t;
 }
 
-function SemanaTelefono({ p, dias }: { p: PropsVistaTablero & { fecha: string }; dias: string[] }) {
-  const ctx = p.contexto;
-  const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(
-    () => new Set([dias.includes(p.fecha) ? p.fecha : dias[0]]),
-  );
-  const alternar = (k: string) =>
-    setAbiertos((a) => {
-      const n = new Set(a);
-      if (n.has(k)) n.delete(k);
-      else n.add(k);
-      return n;
-    });
-  return (
-    <div className="qx-wkl">
-      {dias.map((k) => {
-        const st = estadisticasDia(ctx, p.salas, p.cirugias, k);
-        const abierto = abiertos.has(k);
-        const colegiadas = p.cirugias.filter((c) => c.salaId === null && c.fecha === k);
-        return (
-          <section key={k} className="qx-wkd">
-            <div className="qx-wkd-hdw">
-              <button
-                type="button"
-                className="qx-wkd-hd"
-                data-dia={k}
-                aria-expanded={abierto}
-                onClick={() => alternar(k)}
-              >
-                <span>
-                  <b>
-                    {mayuscula(DIAS_SEMANA[diaSemana(k)])} {Number(k.slice(8))}
-                  </b>
-                  <small>
-                    {ctx.festivos[k] ? `Festivo · ${ctx.festivos[k]} · ` : ""}
-                    {ctx.sinQuirofano?.[k]
-                      ? "Sin quirófano"
-                      : st.cirugias
-                        ? `${st.cirugias} cirugía${st.cirugias === 1 ? "" : "s"}${st.libre && k > ctx.hoy ? ` · libre ${duracionCorta(st.libre)}` : ""}`
-                        : "Sin cirugías"}
-                    {esFinDeSemana(k) && !ctx.festivos[k] ? " · jornada acumulada" : ""}
-                  </small>
-                </span>
-                <Icono nombre="chevron-abajo" tamano={18} />
-              </button>
-              <button
-                type="button"
-                className="qx-wkd-dia"
-                aria-label={`Ver el ${fechaLarga(k)}`}
-                onClick={() => p.alVerDia(k)}
-              >
-                Día
-                <Icono nombre="chevron-derecha" tamano={14} />
-              </button>
-            </div>
-            {abierto ? (
-              <>
-                {p.salas.map((s) => {
-                  const turnos = ctx.turnos
-                    .map((h) => h.turno)
-                    .filter((t) => ventanaEnSala(ctx, s, k, t));
-                  if (!turnos.length) return null;
-                  return (
-                    <div key={s.id} className="qx-wks">
-                      {p.salas.length > 1 ? <div className="qx-wks-h">{s.nombre}</div> : null}
-                      {turnos.map((t) => (
-                        <div key={t} className="qx-wkr" data-celda={`${k}|${s.id}|${t}`}>
-                          <span className="qx-wkr-tn">{NOMBRE_TURNO[t].slice(0, 3)}.</span>
-                          <div className="qx-wkr-b">
-                            <Elementos p={p} sala={s} fecha={k} turno={t} corto />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })}
-                {colegiadas.length ? (
-                  <div className="qx-wks">
-                    <div className="qx-wks-h">En sala colegiada</div>
-                    <div className="qx-wkr-b">
-                      {colegiadas.map((c) => (
-                        <ChipColegiada key={c.id} c={c} alTocar={p.alTocarCirugia} />
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-              </>
+/* ── Día: las salas en columnas y las horas en renglones ───────────────────── */
+
+export function TableroDia(props: PropsVistaTablero & { fecha: string }) {
+  const { contexto: ctx, salas, fecha } = props;
+  const secciones = disposicionDia(ctx, salas, props.cirugias, fecha);
+  const festivo = ctx.festivos[fecha];
+  const marcas = marcasDia(ctx, fecha);
+  if (!secciones.length)
+    return (
+      <div className="qy-vacio" {...marcas}>
+        <Icono nombre="calendario" />
+        <b>Sin quirófano</b>
+        <small>{ctx.sinQuirofano?.[fecha] ?? "Ese día no se programa."}</small>
+      </div>
+    );
+  const filas: string[] = ["max-content"];
+  const piezas: ReactNode[] = [
+    <div key="esq" className="qy-esq" style={{ gridRow: 1, gridColumn: 1 }} {...marcas}>
+      {festivo ? <span className="qy-fest">Festivo</span> : null}
+    </div>,
+    ...salas.map((s, i) => {
+      const n = props.cirugias.filter((c) => c.salaId === s.id && c.fecha === fecha).length;
+      return (
+        <div
+          key={`h${s.id}`}
+          className="qy-sala-h"
+          style={{ gridRow: 1, gridColumn: i + 2 }}
+          {...marcas}
+        >
+          <b>{s.nombre}</b>
+          <small>
+            {n ? `${n} cirugía${n === 1 ? "" : "s"}` : "Sin cirugías"}
+            {festivo ? ` · festivo, ${festivo}` : ""}
+            {esFinDeSemana(fecha) && !festivo ? (
+              <span className="qx-ja"> · jornada acumulada</span>
             ) : null}
-          </section>
+          </small>
+        </div>
+      );
+    }),
+  ];
+  for (const sec of secciones) {
+    filas.push("max-content");
+    piezas.push(
+      <div
+        key={`t${sec.turno}`}
+        className="qy-dia-t"
+        style={{ gridRow: filas.length, gridColumn: "1 / -1" }}
+      >
+        <span>
+          {NOMBRE_TURNO[sec.turno]}
+          <small>{textoTurno(ctx, sec.turno)}</small>
+        </span>
+      </div>,
+    );
+    const primera = filas.length + 1;
+    for (let i = 0; i < sec.cortes.length - 1; i++)
+      filas.push(
+        `minmax(${Math.max(12, Math.round((sec.cortes[i + 1] - sec.cortes[i]) * PX_POR_MINUTO))}px, auto)`,
+      );
+    const ultima = filas.length + 1;
+    // Las horas a la izquierda (cada una hasta la siguiente) y su raya a lo ancho.
+    sec.horas.forEach((h, j) => {
+      const hasta = sec.horas[j + 1] ?? sec.cortes.length - 1;
+      piezas.push(
+        <div
+          key={`hr${sec.turno}${h}`}
+          className="qy-hora"
+          style={{ gridRow: `${primera + h} / ${primera + hasta}`, gridColumn: 1 }}
+        >
+          {horaDeMinuto(sec.cortes[h])}
+        </div>,
+        <div
+          key={`ln${sec.turno}${h}`}
+          className="qy-raya"
+          style={{ gridRow: primera + h, gridColumn: "2 / -1" }}
+          aria-hidden="true"
+        />,
+      );
+    });
+    salas.forEach((s, i) => {
+      const enSala = sec.salas.find((x) => x.salaId === s.id);
+      const pos: CSSProperties = { gridRow: `${primera} / ${ultima}`, gridColumn: i + 2 };
+      if (!enSala?.ventana) {
+        piezas.push(
+          <div
+            key={`x${sec.turno}${s.id}`}
+            className="qy-pista qx-celda-no"
+            style={pos}
+            role="img"
+            aria-label={`${s.nombre}: sin turno ${NOMBRE_TURNO[sec.turno].toLowerCase()}`}
+            {...marcas}
+          />,
         );
-      })}
+        return;
+      }
+      piezas.push(
+        <div
+          key={`c${sec.turno}${s.id}`}
+          className="qy-pista"
+          style={pos}
+          data-celda={`${fecha}|${s.id}|${sec.turno}`}
+          {...marcas}
+        >
+          {enSala.grupos.map((g) => (
+            <div
+              key={`${g.desde}`}
+              className="qy-grupo"
+              style={{ gridRow: `${g.desde + 1} / ${g.hasta + 1}` }}
+            >
+              {g.elementos.map((e) => (
+                <Elemento
+                  key={e.tipo === "cirugia" ? e.cirugia.id : `h${e.inicio}`}
+                  p={props}
+                  e={e}
+                  sala={s}
+                  fecha={fecha}
+                  turno={sec.turno}
+                />
+              ))}
+            </div>
+          ))}
+        </div>,
+      );
+    });
+  }
+  const colegiadas = colegiadasDe(props, fecha);
+  filas.push("max-content");
+  piezas.push(
+    <div
+      key="colh"
+      className="qy-turno qy-turno-col"
+      style={{ gridRow: filas.length, gridColumn: 1 }}
+    >
+      <b>En sala colegiada</b>
+    </div>,
+    <div
+      key="colb"
+      className="qy-celda qy-celda-col qy-colb"
+      style={{ gridRow: filas.length, gridColumn: "2 / -1" }}
+    >
+      {colegiadas.length ? (
+        colegiadas.map((c) => <ChipColegiada key={c.id} c={c} alTocar={props.alTocarCirugia} />)
+      ) : (
+        <span className="qy-nada">Ninguna</span>
+      )}
+    </div>,
+  );
+  return (
+    <div
+      className="qy-dia"
+      style={{ gridTemplateRows: filas.join(" "), ["--ns" as string]: salas.length }}
+      data-vista="dia"
+      {...marcas}
+    >
+      {piezas}
     </div>
   );
 }
@@ -599,65 +574,65 @@ export function TableroMes(props: PropsVistaTablero & { mes: string; diaElegido:
     for (let i = 0; i < 7; i++, k = sumarDias(k, 1)) celdas.push(k);
   }
   return (
-    <Desplazable aria-label="Mes">
-      <div className="qx-mes" role="grid" aria-label="Mes">
-        {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
-          <div key={d} className="qx-mes-dh">
-            {d}
-          </div>
-        ))}
-        {celdas.map((f) => {
-          if (f.slice(5, 7) !== mesNum)
-            return (
-              <div key={f} className="qx-md" data-otro="">
-                <span className="qx-md-n">{Number(f.slice(8))}</span>
-              </div>
-            );
-          const st = estadisticasDia(ctx, props.salas, props.cirugias, f);
-          const fest = ctx.festivos[f];
-          const oc = st.total ? Math.round((1 - st.libre / st.total) * 100) : 0;
-          const etiqueta = `${mayuscula(fechaLarga(f))}: ${fest ? `festivo, ${fest}; ` : ""}${st.piso} de piso · ${st.externa} de consulta externa · ocupado ${oc} %`;
+    <div className="qx-mes qy-mes" role="grid" aria-label="Mes">
+      {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
+        <div key={d} className="qx-mes-dh">
+          {d}
+        </div>
+      ))}
+      {celdas.map((f) => {
+        if (f.slice(5, 7) !== mesNum)
           return (
-            <button
-              key={f}
-              type="button"
-              className="qx-md"
-              data-dia={f}
-              data-hoy={f === ctx.hoy ? "" : undefined}
-              data-pasado={f < ctx.hoy ? "" : undefined}
-              data-festivo={fest ? "" : undefined}
-              aria-label={etiqueta}
-              onClick={() => props.alVerDia(f)}
-            >
+            <div key={f} className="qx-md" data-otro="">
               <span className="qx-md-n">{Number(f.slice(8))}</span>
-              {fest ? <span className="qx-md-fz">Festivo · {fest}</span> : null}
-              {ctx.sinQuirofano?.[f] ? (
-                <span className="qx-md-fz">Sin quirófano</span>
-              ) : (
-                <>
-                  <span className="qx-cnt3">
-                    {st.piso ? (
-                      <span>
-                        <i className="qx-dp" />
-                        {st.piso}
-                      </span>
-                    ) : null}
-                    {st.externa ? (
-                      <span>
-                        <i className="qx-de" />
-                        {st.externa}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="qx-obar">
-                    <i style={{ width: `${oc}%` }} />
-                  </span>
-                </>
-              )}
-            </button>
+            </div>
           );
-        })}
-      </div>
-    </Desplazable>
+        const st = estadisticasDia(ctx, props.salas, props.cirugias, f);
+        const fest = ctx.festivos[f];
+        const oc = st.total ? Math.round((1 - st.libre / st.total) * 100) : 0;
+        const etiqueta = `${mayuscula(fechaLarga(f))}${f === ctx.hoy ? " (hoy)" : ""}${f < ctx.hoy ? " (ya pasó)" : ""}: ${fest ? `festivo, ${fest}; ` : ""}${st.piso} de piso · ${st.externa} de consulta externa · ocupado ${oc} %`;
+        return (
+          <button
+            key={f}
+            type="button"
+            className="qx-md"
+            data-dia={f}
+            data-festivo={fest ? "" : undefined}
+            {...marcasDia(ctx, f)}
+            aria-label={etiqueta}
+            onClick={() => props.alVerDia(f)}
+          >
+            <span className="qx-md-n">
+              {Number(f.slice(8))}
+              {f === ctx.hoy ? <span className="qy-hoy-m">Hoy</span> : null}
+            </span>
+            {fest ? <span className="qx-md-fz">Festivo · {fest}</span> : null}
+            {ctx.sinQuirofano?.[f] ? (
+              <span className="qx-md-fz">Sin quirófano</span>
+            ) : (
+              <>
+                <span className="qx-cnt3">
+                  {st.piso ? (
+                    <span>
+                      <i className="qx-dp" />
+                      {st.piso}
+                    </span>
+                  ) : null}
+                  {st.externa ? (
+                    <span>
+                      <i className="qx-de" />
+                      {st.externa}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="qx-obar">
+                  <i style={{ width: `${oc}%` }} />
+                </span>
+              </>
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 }

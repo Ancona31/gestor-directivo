@@ -1,11 +1,31 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
-import { Alerta, Boton, Hoja, Icono, Notificacion } from "@/componentes/ui";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent as EventoRaton,
+  type ReactNode,
+} from "react";
+import { createPortal, flushSync } from "react-dom";
+import {
+  Alerta,
+  Boton,
+  BurbujaIcono,
+  Hoja,
+  Icono,
+  Menu,
+  Notificacion,
+  type ElementoMenu,
+} from "@/componentes/ui";
 import { reacomodar, type OrdenExterna, type OrdenPiso } from "@/lib/dominio/quirofano/colas";
 import {
   DIAS_SEMANA,
+  MESES,
   diaSemana,
   fechaCorta,
   fechaLarga,
@@ -21,6 +41,7 @@ import {
   evaluarSoltar,
   nombreDeCirugia,
   proponerLugares,
+  sePuedeDesprogramar,
   sePuedeMover,
   type LugarPropuesto,
   type ObjetivoSoltar,
@@ -42,8 +63,9 @@ import {
   turnoDelMinuto,
   type TurnoQuirurgico,
 } from "@/lib/dominio/quirofano/tiempo";
-import { useArrastre, type Evaluacion, type Origen } from "./arrastre";
-import { BarraCalendario, useEsTelefono, type VistaTablero } from "./BarraCalendario";
+import { objetivoDe, useArrastre, type Evaluacion, type Origen } from "./arrastre";
+import { useEsTelefono, type VistaTablero } from "./BarraCalendario";
+import { Desplazable } from "./Desplazable";
 import { BurbujaDetalle } from "./BurbujaDetalle";
 import {
   ColaPorProgramar,
@@ -68,7 +90,7 @@ export interface AccionesTablero {
   deshacerMover: (id: string, anterior: LugarSala) => Promise<ResultadoAccion>;
   /** Acomodo a mano de una cola (ids en orden). */
   reacomodar?: (cola: "piso" | "externa", ids: readonly string[]) => void;
-  /** Quitarle la fecha (vuelve a su cola; en Piso, sale de «Programado»). Solo de mañana en adelante. */
+  /** Quitarle la fecha (vuelve a su cola; en Piso, sale de «Programado»). Las de hoy no (se suspenden). */
   desprogramar?: (id: string) => Promise<ResultadoAccion>;
   /** El jefe o su suplente marca el material como confirmado. */
   confirmarMaterial?: (id: string) => Promise<ResultadoAccion>;
@@ -93,12 +115,22 @@ export interface PropsTableroServicio {
   /** Acomodo a mano ya guardado (Q2A, `cola_orden`); sin él, el orden sugerido. */
   acomodoInicial?: AcomodoColas;
   /**
-   * Lo que va sobre el tablero en vista Día (Q3A: la banda del día con «Publicar» y los impresos).
-   * Recibe el día que se ve.
+   * Lo que va sobre el tablero en vista Día (Q3A: la banda del día con «Publicar» y los impresos),
+   * como una franja delgada. Recibe el día que se ve.
    */
   bandaDelDia?: (fecha: string) => ReactNode;
-  /** Atajos «Hoy» y «Mañana» (abren la vista Día de ese día). */
+  /** Atajos «Ver hoy» y «Ver mañana» en el menú (abren la vista Día de ese día). */
   atajosDia?: boolean;
+  /** Título de la barra (h1). */
+  titulo?: string;
+  /** Antes del título (la píldora del bloque del jefe en el teléfono). */
+  inicioBarra?: ReactNode;
+  /** «Urgencias N» (Q3C): en la barra; en el teléfono, flotante abajo. */
+  urgencias?: ReactNode;
+  /** Más botones compactos de la barra («Sin cierre»). */
+  extrasBarra?: ReactNode;
+  /** Opciones del menú «Más» de la barra (p. ej. «Mis solicitudes» en el teléfono). */
+  opcionesMenu?: ElementoMenu[];
 }
 
 type Detalle =
@@ -115,6 +147,18 @@ type Aviso = {
   clave: number;
 };
 
+/** El rango corto para la barra del teléfono: «14–20 dic», «Lun 14 dic», «Dic 2026». */
+function tituloCorto(vista: VistaTablero, fecha: string): string {
+  if (vista === "dia") return mayuscula(fechaCorta(fecha));
+  if (vista === "mes") return mayuscula(tituloMes(fecha).replace(/^(\S{3})\S*/, "$1"));
+  const a = lunesDe(fecha);
+  const b = sumarDias(a, 6);
+  const mes = (f: string) => MESES[Number(f.slice(5, 7)) - 1].slice(0, 3);
+  return a.slice(5, 7) === b.slice(5, 7)
+    ? `${Number(a.slice(8))}–${Number(b.slice(8))} ${mes(b)}`
+    : `${Number(a.slice(8))} ${mes(a)} – ${Number(b.slice(8))} ${mes(b)}`;
+}
+
 const textoLugar = (salas: readonly SalaTablero[], ctx: ContextoTablero) => (l: LugarSala) => {
   const t = turnoDelMinuto(l.inicioMin, ctx.turnos);
   const sala = salas.length > 1 ? ` · ${salas.find((s) => s.id === l.salaId)?.nombre ?? ""}` : "";
@@ -124,11 +168,14 @@ const textoLugar = (salas: readonly SalaTablero[], ctx: ContextoTablero) => (l: 
 };
 
 /**
- * Tablero del servicio (quirofano-servicio.md §3–§6; maqueta aprobada «quirofano-servicio.html»):
- * la cola «Por programar» a un lado y el tablero Día | Semana | Mes al otro (en teléfono, en dos
- * pestañas y sin Mes). Arrastrar de la cola abre la hoja de programar; arrastrar una cirugía la mueve
- * al instante con «Deshacer». Recibe todo por propiedades: los datos y las acciones los pone quien lo
- * usa (la muestra, o las lecturas y acciones de servidor de Q2A).
+ * Tablero del servicio (quirofano-servicio.md §3–§6; maqueta aprobada
+ * «quirofano-mi-servicio-tablero.html», QY): el tablero manda. Una sola barra delgada arriba (título,
+ * ‹ ›, rango, «Hoy», Día | Semana | Mes, «Por programar N» y «Urgencias N») y todo lo demás es el
+ * calendario, a todo el ancho y alto, que se desplaza por dentro. «Por programar» es un cajón que se
+ * abre y se oculta; al sacar a un paciente de él se quita solo. Se programa arrastrando o tocando al
+ * paciente y luego el turno. Mover una cirugía es al instante con «Deshacer». En el teléfono, «Por
+ * programar» y «Urgencias» flotan abajo y el cajón es una hoja que sube. Recibe todo por
+ * propiedades: los datos y las acciones los pone quien lo usa (la muestra, o las de servidor de Q2A).
  */
 export function TableroServicio({
   contexto: ctx,
@@ -137,16 +184,23 @@ export function TableroServicio({
   colas,
   acciones,
   fechaInicial,
-  vistaInicial = "semana",
+  vistaInicial,
   acomodoInicial,
   bandaDelDia,
   atajosDia,
+  titulo: tituloPantalla = "Mi servicio",
+  inicioBarra,
+  urgencias,
+  extrasBarra,
+  opcionesMenu = [],
 }: PropsTableroServicio) {
   const telefono = useEsTelefono();
-  const [vistaElegida, setVista] = useState<VistaTablero>(vistaInicial);
-  const vista: VistaTablero = telefono && vistaElegida === "mes" ? "semana" : vistaElegida;
+  const [vistaElegida, setVista] = useState<VistaTablero | null>(vistaInicial ?? null);
+  // Sin vista pedida: Semana en la computadora; Día en el teléfono (como la maqueta).
+  const vistaBase: VistaTablero = vistaElegida ?? (telefono ? "dia" : "semana");
+  const vista: VistaTablero = telefono && vistaBase === "mes" ? "semana" : vistaBase;
   const [fecha, setFecha] = useState(fechaInicial);
-  const [panel, setPanel] = useState<"cola" | "tablero">("tablero");
+  const [cajon, setCajon] = useState(false);
   const [pestana, setPestana] = useState<Pestana>("piso");
   const [ordenPiso, setOrdenPiso] = useState<OrdenPiso>({ modo: "sugerido" });
   const [ordenExterna, setOrdenExterna] = useState<OrdenExterna>({ modo: "sugerido" });
@@ -158,6 +212,8 @@ export function TableroServicio({
   const [detalle, setDetalle] = useState<Detalle>(null);
   const [hoja, setHoja] = useState<{ pacienteId: string; lugar: LugarSala } | null>(null);
   const [elegir, setElegir] = useState<LugarSala | null>(null);
+  /** «Toca al paciente y luego el turno»: el paciente elegido en el cajón. */
+  const [eligiendo, setEligiendo] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   /** Festivo: no bloquea; se pregunta antes de programar o mover ahí (quirofano-dia.md §6). */
@@ -172,6 +228,20 @@ export function TableroServicio({
   const [nuevas, setNuevas] = useState<ReadonlySet<string>>(new Set());
   const [enMano, setEnMano] = useState<Origen | null>(null);
   const copia = useRef<HTMLDivElement>(null);
+  const lienzo = useRef<HTMLDivElement>(null);
+  const caja = useRef<HTMLDivElement>(null);
+  const guia = useRef<HTMLDivElement>(null);
+  const capa = useRef<HTMLDivElement>(null);
+  const botonColaRef = useRef<HTMLElement | null>(null);
+  // El cajón y los botones flotantes van en una capa fija sobre el tablero (en el cuerpo de la
+  // página): lo que tapan no cuenta como encimado y no los recorta ningún contenedor.
+  const enCliente = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  /** El arrastre en curso salió del cajón (si no se suelta, el cajón vuelve). */
+  const sacadoDelCajon = useRef(false);
 
   const todos = useMemo(() => [...colas.piso, ...colas.externa, ...colas.suspendidas], [colas]);
   const pacienteDe = useCallback((id: string) => todos.find((p) => p.id === id) ?? null, [todos]);
@@ -223,6 +293,12 @@ export function TableroServicio({
     setVista("dia");
     setDetalle(null);
   };
+  const enHoy =
+    vista === "dia"
+      ? fecha === ctx.hoy
+      : vista === "semana"
+        ? lunesDe(fecha) === lunesDe(ctx.hoy)
+        : inicioDeMes(fecha) === inicioDeMes(ctx.hoy);
 
   /* ── Mover al instante ── */
   const moverAhora = async (c: CirugiaTablero, l: LugarSala) => {
@@ -277,6 +353,8 @@ export function TableroServicio({
   const abrirHoja = (pacienteId: string, lugar: LugarSala) => {
     setDetalle(null);
     setElegir(null);
+    setEligiendo(null);
+    setCajon(false);
     setHoja({ pacienteId, lugar });
   };
   const programar = (d: DatosProgramar) => siEsFestivo(d.fecha, () => void programarYa(d));
@@ -292,7 +370,6 @@ export function TableroServicio({
     setHoja(null);
     if (vista === "dia") setFecha(d.fecha);
     else if (lunesDe(d.fecha) !== lunesDe(fecha)) setFecha(d.fecha);
-    if (telefono) setPanel("tablero");
     const extra = r.avisos ?? [];
     avisar({
       titulo: `${p?.paciente ?? "Paciente"} · Programada`,
@@ -305,7 +382,7 @@ export function TableroServicio({
     });
   };
 
-  /* ── Arrastrar y soltar ── */
+  /* ── Arrastrar y soltar (y tocar paciente → tocar turno) ── */
   const objetivoATurno = (o: ObjetivoSoltar): TurnoQuirurgico | null =>
     o.tipo === "dia" ? null : o.turno;
   const evaluar = (o: Origen, obj: ObjetivoSoltar): Evaluacion => {
@@ -354,6 +431,16 @@ export function TableroServicio({
     if (r.ok && r.inicioMin !== undefined)
       abrirHoja(o.id, { fecha: obj.fecha, salaId: obj.salaId, inicioMin: r.inicioMin });
   };
+  const rechazar = (o: Origen, e: Evaluacion) =>
+    avisar({
+      titulo: e.mensaje
+        ? e.mensaje.startsWith("No alcanza")
+          ? e.mensaje
+          : `${e.mensaje}. No se ${o.tipo === "cirugia" ? "movió" : "programó"}.`
+        : "No se puede soltar ahí.",
+      tono: "naranja",
+      icono: "atencion",
+    });
   const visiblesDe = (cola: "piso" | "externa") =>
     vistaDeCola(cola, { colas, ordenPiso, ordenExterna, acomodo, filtro, contexto: ctx }).map(
       (p) => p.id,
@@ -364,20 +451,13 @@ export function TableroServicio({
     copia,
     alIniciar: (o) => {
       setDetalle(null);
+      setEligiendo(null);
+      sacadoDelCajon.current = false;
       flushSync(() => setEnMano(o));
     },
     evaluar,
     alSoltar,
-    alRechazar: (o, e) =>
-      avisar({
-        titulo: e.mensaje
-          ? e.mensaje.startsWith("No alcanza")
-            ? e.mensaje
-            : `${e.mensaje}. No se ${o.tipo === "cirugia" ? "movió" : "programó"}.`
-          : "No se puede soltar ahí.",
-        tono: "naranja",
-        icono: "atencion",
-      }),
+    alRechazar: rechazar,
     alReacomodar: (cola, id, refId, despues) => {
       if (cola !== "piso" && cola !== "externa") return;
       const ids = reacomodar(visiblesDe(cola), id, refId, despues);
@@ -388,8 +468,116 @@ export function TableroServicio({
       acciones.reacomodar?.(cola, ids);
     },
     alTerminar: () => setEnMano(null),
-    alLevantarDeCola: telefono ? () => setPanel("tablero") : undefined,
+    // Al sacar al paciente del cajón, el cajón se quita solo: el tablero queda libre.
+    alLevantarDeCola: () => {
+      sacadoDelCajon.current = true;
+      flushSync(() => setCajon(false));
+    },
+    // No se soltó en ningún lado: el cajón vuelve para intentarlo otra vez.
+    alFinalizar: (_o, soltado) => {
+      if (!soltado && sacadoDelCajon.current) setCajon(true);
+      sacadoDelCajon.current = false;
+    },
   });
+
+  /* ── Tocar al paciente y luego el turno (teléfono, teclado, sin arrastre) ── */
+  const pacienteEligiendo = eligiendo ? pacienteDe(eligiendo) : null;
+  const alClicLienzo = (ev: EventoRaton<HTMLDivElement>) => {
+    if (!eligiendo) return;
+    const t = ev.target as Element;
+    if (guia.current?.contains(t)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const d = objetivoDe(t);
+    if (!d) return;
+    const o: Origen = { tipo: "paciente", id: eligiendo };
+    const r = evaluar(o, d.objetivo);
+    if (!r.ok) {
+      rechazar(o, r);
+      return;
+    }
+    setEligiendo(null);
+    alSoltar(o, d.objetivo);
+  };
+  // Mientras se elige el turno, los destinos se iluminan como al arrastrar.
+  useEffect(() => {
+    const raiz = lienzo.current;
+    if (!raiz) return;
+    const marcas = [...raiz.querySelectorAll<HTMLElement>("[data-celda],[data-dia]")];
+    if (!eligiendo) {
+      marcas.forEach((el) => el.removeAttribute("data-destino"));
+      return;
+    }
+    const o: Origen = { tipo: "paciente", id: eligiendo };
+    for (const el of marcas) {
+      const d = objetivoDe(el);
+      if (d) el.setAttribute("data-destino", evaluar(o, d.objetivo).ok ? "ok" : "no");
+    }
+    return () => marcas.forEach((el) => el.removeAttribute("data-destino"));
+  });
+  // Esc: deja de elegir o cierra el cajón (si no hay un diálogo encima).
+  useEffect(() => {
+    if (!eligiendo && !cajon) return;
+    const alTecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (eligiendo) setEligiendo(null);
+      else setCajon(false);
+    };
+    document.addEventListener("keydown", alTecla);
+    return () => document.removeEventListener("keydown", alTecla);
+  }, [eligiendo, cajon]);
+
+  // La capa fija sigue al lienzo del tablero (su lugar y su tamaño).
+  useLayoutEffect(() => {
+    const el = lienzo.current;
+    if (!el || !enCliente) return;
+    const medir = () => {
+      const c = capa.current;
+      if (!c) return;
+      const r = el.getBoundingClientRect();
+      c.style.setProperty("--cj-x", `${Math.round(r.left)}px`);
+      c.style.setProperty("--cj-y", `${Math.round(r.top)}px`);
+      c.style.setProperty("--cj-w", `${Math.round(r.width)}px`);
+      c.style.setProperty("--cj-h", `${Math.round(r.height)}px`);
+      c.style.setProperty("--cj-b", `${Math.round(window.innerHeight - r.bottom)}px`);
+    };
+    medir();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", medir);
+    window.addEventListener("scroll", medir, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", medir);
+      window.removeEventListener("scroll", medir);
+    };
+  }, [enCliente]);
+  // Al abrir el cajón, el foco entra; al cerrarlo, vuelve a su botón.
+  const cajonAbierto = useRef(false);
+  useEffect(() => {
+    const c = capa.current?.querySelector<HTMLElement>("[data-cajon]");
+    if (cajon && !cajonAbierto.current)
+      c?.querySelector<HTMLElement>(".qx-tabs button[aria-pressed='true']")?.focus({
+        preventScroll: true,
+      });
+    else if (!cajon && cajonAbierto.current && c?.contains(document.activeElement))
+      botonColaRef.current?.focus({ preventScroll: true });
+    cajonAbierto.current = cajon;
+  }, [cajon]);
+
+  /* ── Hoy a la vista: la columna de hoy se ve al abrir la semana ── */
+  const lunes = lunesDe(fecha);
+  useLayoutEffect(() => {
+    const c = caja.current;
+    if (!c || vista !== "semana") return;
+    const h = c.querySelector<HTMLElement>(`[data-col-dia="${ctx.hoy}"]`);
+    if (!h) return;
+    const fija = c.querySelector<HTMLElement>(".qy-esq")?.offsetWidth ?? 0;
+    const visible =
+      h.offsetLeft >= c.scrollLeft + fija &&
+      h.offsetLeft + h.offsetWidth <= c.scrollLeft + c.clientWidth;
+    if (!visible) c.scrollLeft = Math.max(0, h.offsetLeft - fija);
+  }, [vista, lunes, ctx.hoy, telefono]);
 
   /* ── Detalle ── */
   const detCirugia = detalle?.tipo === "cirugia" ? cirugiaDe(detalle.id) : null;
@@ -438,7 +626,9 @@ export function TableroServicio({
                     Material confirmado
                   </Boton>
                 ) : null}
-                {movible(detCirugia) && acciones.desprogramar && detCirugia.fecha > ctx.hoy ? (
+                {movible(detCirugia) &&
+                acciones.desprogramar &&
+                sePuedeDesprogramar(detCirugia, ctx.hoy) ? (
                   <Boton
                     variante="peligro-tintado"
                     tamano="compacto"
@@ -481,6 +671,7 @@ export function TableroServicio({
                       if (!r.ok) return r.mensaje;
                       setRetirando(null);
                       setDetalle(null);
+                      setEligiendo(null);
                       avisar({ titulo: `${p.paciente} · retirada`, tono: "verde", icono: "exito" });
                       return null;
                     }}
@@ -515,90 +706,6 @@ export function TableroServicio({
     alVerDia: verDia,
   };
 
-  const cola = (
-    <ColaPorProgramar
-      contexto={ctx}
-      colas={colas}
-      pestana={pestana}
-      alCambiarPestana={setPestana}
-      ordenPiso={ordenPiso}
-      ordenExterna={ordenExterna}
-      alCambiarOrdenPiso={(o) => {
-        setOrdenPiso(o);
-        if (o.modo === "sugerido" && ordenPiso.modo === "sugerido")
-          setAcomodo((a) => ({ ...a, piso: null }));
-      }}
-      alCambiarOrdenExterna={(o) => {
-        setOrdenExterna(o);
-        if (o.modo === "sugerido" && ordenExterna.modo === "sugerido")
-          setAcomodo((a) => ({ ...a, externa: null }));
-      }}
-      acomodo={acomodo}
-      alVolverSugerido={(c) => {
-        setAcomodo((a) => ({ ...a, [c]: null }));
-        if (c === "piso") setOrdenPiso({ modo: "sugerido" });
-        else setOrdenExterna({ modo: "sugerido" });
-        acciones.reacomodar?.(c, []);
-      }}
-      filtro={filtro}
-      alCambiarFiltro={setFiltro}
-      resaltado={resaltado}
-      alTocarPaciente={(p, ancla) => setDetalle({ tipo: "paciente", id: p.id, ancla })}
-      altoLista={telefono ? undefined : "calc(100dvh - 240px)"}
-    />
-  );
-
-  const tablero = (
-    <section className="min-w-0" aria-label="Tablero">
-      <BarraCalendario
-        vista={vista}
-        alCambiarVista={(v) => {
-          setVista(v);
-          if (v === "mes" || v === "semana") setDetalle(null);
-        }}
-        titulo={titulo}
-        alAnterior={() => navegar(-1)}
-        alSiguiente={() => navegar(1)}
-        puedeAnterior={puedeAnterior}
-        puedeSiguiente={puedeSiguiente}
-        sinMes={telefono}
-        alIrASemanaProgramable={() => setFecha(fechaInicial)}
-        nota={`Solo las salas y las cirugías de ${ctx.servicio}.`}
-        extra={
-          atajosDia ? (
-            <span className="qx-atajos" role="group" aria-label="Día de quirófano">
-              {(
-                [
-                  ["Hoy", ctx.hoy],
-                  ["Mañana", sumarDias(ctx.hoy, 1)],
-                ] as const
-              ).map(([texto, f]) => (
-                <button
-                  key={texto}
-                  type="button"
-                  aria-pressed={vista === "dia" && fecha === f}
-                  onClick={() => verDia(f)}
-                >
-                  {texto}
-                </button>
-              ))}
-            </span>
-          ) : null
-        }
-      />
-      {vista === "dia" ? (
-        <>
-          {bandaDelDia ? bandaDelDia(fecha) : null}
-          <TableroDia {...propsVista} fecha={fecha} telefono={telefono} />
-        </>
-      ) : vista === "semana" ? (
-        <TableroSemana key={lunesDe(fecha)} {...propsVista} fecha={fecha} telefono={telefono} />
-      ) : (
-        <TableroMes {...propsVista} mes={fecha} diaElegido={fecha} />
-      )}
-    </section>
-  );
-
   const totalCola = colas.piso.length + colas.externa.length + colas.suspendidas.length;
   const elegibles = [
     ...colas.piso.filter((p) => !p.detenido),
@@ -608,32 +715,251 @@ export function TableroServicio({
   const enManoCirugia = enMano?.tipo === "cirugia" ? cirugiaDe(enMano.id) : null;
   const enManoPaciente = enMano?.tipo === "paciente" ? pacienteDe(enMano.id) : null;
 
+  const botonCola = (flotante: boolean) => (
+    <button
+      ref={(b) => {
+        if (b && b.offsetParent) botonColaRef.current = b;
+      }}
+      type="button"
+      className={flotante ? "qy-pill qy-flota" : "qy-pill"}
+      aria-expanded={cajon}
+      aria-controls="qy-cajon"
+      onClick={() => {
+        setEligiendo(null);
+        setCajon((v) => !v);
+      }}
+      data-boton-por-programar=""
+    >
+      Por programar <b className="qy-cuenta">{totalCola}</b>
+    </button>
+  );
+
+  const menu: ElementoMenu[] = [
+    ...(atajosDia
+      ? [
+          { etiqueta: "Ver hoy", icono: "calendario" as const, alElegir: () => verDia(ctx.hoy) },
+          {
+            etiqueta: "Ver mañana",
+            icono: "calendario" as const,
+            alElegir: () => verDia(sumarDias(ctx.hoy, 1)),
+          },
+        ]
+      : []),
+    ...(atajosDia && opcionesMenu.length ? (["separador"] as const) : []),
+    ...opcionesMenu,
+  ];
+
+  const vistas: { v: VistaTablero; t: string }[] = [
+    { v: "dia", t: "Día" },
+    { v: "semana", t: "Semana" },
+    ...(telefono ? [] : [{ v: "mes" as const, t: "Mes" }]),
+  ];
+  const [ant, sig] =
+    vista === "dia"
+      ? ["Día anterior", "Día siguiente"]
+      : vista === "semana"
+        ? ["Semana anterior", "Semana siguiente"]
+        : ["Mes anterior", "Mes siguiente"];
+
   return (
-    <div className="qx" data-tablero-servicio="">
-      {telefono ? (
-        <>
-          <div className="qx-tabs qx-ptabs" role="group" aria-label="Sección">
-            <button type="button" aria-pressed={panel === "cola"} onClick={() => setPanel("cola")}>
-              Por programar <i>{totalCola}</i>
-            </button>
+    <div className="qx qy" data-tablero-servicio="" data-telefono={telefono ? "" : undefined}>
+      <div className="qy-barra">
+        <div className="qy-barra-t">
+          {inicioBarra}
+          <h1>{tituloPantalla}</h1>
+          <BurbujaIcono
+            titulo={ctx.servicio}
+            texto={`Solo las salas y las cirugías de ${ctx.servicio}.`}
+            datos={{ "data-burbuja-de": "servicio" }}
+          >
+            <Icono nombre="info" tamano={16} className="text-texto-terciario" />
+          </BurbujaIcono>
+        </div>
+        <div className="qy-barra-nav">
+          <button
+            type="button"
+            className="qy-ico"
+            onClick={() => navegar(-1)}
+            disabled={!puedeAnterior}
+            aria-label={ant}
+            data-pista={ant}
+          >
+            <Icono nombre="chevron-derecha" tamano={17} className="rotate-180" />
+          </button>
+          <button
+            type="button"
+            className="qy-ico"
+            onClick={() => navegar(1)}
+            disabled={!puedeSiguiente}
+            aria-label={sig}
+            data-pista={sig}
+          >
+            <Icono nombre="chevron-derecha" tamano={17} />
+          </button>
+          <h2 className="qy-rango" aria-live="polite" aria-label={titulo}>
+            {telefono ? tituloCorto(vista, fecha) : titulo}
+          </h2>
+          <button
+            type="button"
+            className="qy-hoy"
+            aria-pressed={enHoy}
+            onClick={() => setFecha(ctx.hoy)}
+            aria-label={vista === "dia" ? "Ir a hoy" : "Ir a la semana de hoy"}
+            data-ir-a-hoy=""
+          >
+            Hoy
+          </button>
+        </div>
+        <div className="qy-barra-der">
+          <div className="qy-seg" role="group" aria-label="Vista del calendario">
+            {vistas.map(({ v, t }) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={vista === v}
+                onClick={() => {
+                  setVista(v);
+                  if (v === "mes" || v === "semana") setDetalle(null);
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          {telefono ? null : botonCola(false)}
+          {telefono ? null : urgencias}
+          {extrasBarra}
+          {menu.length ? (
+            <Menu
+              etiqueta="Más opciones de Mi servicio"
+              opciones={menu}
+              compacto={!telefono}
+              claseDisparador="qy-ico"
+              disparador={<Icono nombre="mas-opciones" tamano={18} />}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      {vista === "dia" && bandaDelDia ? bandaDelDia(fecha) : null}
+
+      <div
+        ref={lienzo}
+        className="qy-lienzo"
+        data-eligiendo={eligiendo ? "" : undefined}
+        onClickCapture={alClicLienzo}
+      >
+        {pacienteEligiendo ? (
+          <div ref={guia} className="qy-guia" role="status">
+            <span>
+              Toca un turno para <b>{pacienteEligiendo.paciente}</b>
+            </span>
             <button
               type="button"
-              aria-pressed={panel === "tablero"}
-              onClick={() => setPanel("tablero")}
+              onClick={(e) =>
+                setDetalle({ tipo: "paciente", id: pacienteEligiendo.id, ancla: e.currentTarget })
+              }
             >
-              Tablero
+              Detalle
+            </button>
+            <button type="button" onClick={() => setEligiendo(null)}>
+              Cancelar
             </button>
           </div>
-          {/* Los dos quedan montados: el renglón que se arrastra sigue vivo al pasar al tablero. */}
-          <div hidden={panel !== "cola"}>{cola}</div>
-          <div hidden={panel !== "tablero"}>{tablero}</div>
-        </>
-      ) : (
-        <div className="qx-ms">
-          {cola}
-          {tablero}
-        </div>
-      )}
+        ) : null}
+
+        <Desplazable
+          key={`${vista}|${vista === "semana" ? lunes : vista === "mes" ? inicioDeMes(fecha) : fecha}`}
+          ref={caja}
+          llenar
+          fija={vista === "mes" ? 0 : telefono ? 60 : 92}
+          fijaArriba={vista === "mes" ? 0 : 52}
+          className="qy-tablero"
+          claseInterior="qy-tablero-in"
+          aria-label="Tablero de programación"
+          datos={{ "data-tablero": "" }}
+        >
+          {vista === "dia" ? (
+            <TableroDia {...propsVista} fecha={fecha} />
+          ) : vista === "semana" ? (
+            <TableroSemana {...propsVista} fecha={fecha} />
+          ) : (
+            <TableroMes {...propsVista} mes={fecha} diaElegido={fecha} />
+          )}
+        </Desplazable>
+
+        {/* Teléfono: «Por programar» y «Urgencias» abajo, flotando en su propia franja (no tapan
+            nada del tablero). */}
+        {telefono ? (
+          <div className="qy-flotantes">
+            {botonCola(true)}
+            {urgencias}
+          </div>
+        ) : null}
+      </div>
+
+      {enCliente
+        ? createPortal(
+            <div ref={capa} className="qx qy-capa" data-telefono={telefono ? "" : undefined}>
+              <section
+                id="qy-cajon"
+                className="qy-cajon"
+                data-abierto={cajon ? "" : undefined}
+                data-cajon=""
+                aria-label="Por programar"
+                inert={!cajon}
+              >
+                <ColaPorProgramar
+                  contexto={ctx}
+                  colas={colas}
+                  pestana={pestana}
+                  alCambiarPestana={setPestana}
+                  ordenPiso={ordenPiso}
+                  ordenExterna={ordenExterna}
+                  alCambiarOrdenPiso={(o) => {
+                    setOrdenPiso(o);
+                    if (o.modo === "sugerido" && ordenPiso.modo === "sugerido")
+                      setAcomodo((a) => ({ ...a, piso: null }));
+                  }}
+                  alCambiarOrdenExterna={(o) => {
+                    setOrdenExterna(o);
+                    if (o.modo === "sugerido" && ordenExterna.modo === "sugerido")
+                      setAcomodo((a) => ({ ...a, externa: null }));
+                  }}
+                  acomodo={acomodo}
+                  alVolverSugerido={(c) => {
+                    setAcomodo((a) => ({ ...a, [c]: null }));
+                    if (c === "piso") setOrdenPiso({ modo: "sugerido" });
+                    else setOrdenExterna({ modo: "sugerido" });
+                    acciones.reacomodar?.(c, []);
+                  }}
+                  filtro={filtro}
+                  alCambiarFiltro={setFiltro}
+                  resaltado={resaltado}
+                  alTocarPaciente={(p, ancla) => {
+                    // Quien programa: tocar al paciente y luego el turno. Si no, su detalle.
+                    if (pacienteMovible(p, ctx)) {
+                      setDetalle(null);
+                      setEligiendo(p.id);
+                      setCajon(false);
+                      return;
+                    }
+                    setDetalle({ tipo: "paciente", id: p.id, ancla });
+                  }}
+                  alOcultar={() => setCajon(false)}
+                  pie={
+                    ctx.puedeProgramar
+                      ? telefono
+                        ? "Toca un paciente y luego el turno, o mantenlo apretado y arrástralo."
+                        : "Arrastra al tablero, o toca un paciente y luego el turno."
+                      : undefined
+                  }
+                />
+              </section>
+            </div>,
+            document.body,
+          )
+        : null}
 
       <BurbujaDetalle
         abierto={!!det}

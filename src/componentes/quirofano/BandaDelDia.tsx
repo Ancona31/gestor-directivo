@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Icono, Notificacion } from "@/componentes/ui";
+import { BurbujaIcono, Icono, Notificacion } from "@/componentes/ui";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { fechaLarga, mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
@@ -45,7 +45,7 @@ const ruta = (q: Record<string, string>) =>
 
 /**
  * Banda del día (quirofano-dia.md §1; maqueta «quirofano-dia-y-hojas.html», pantalla «Mañana»): sobre
- * el tablero en vista Día. Dice si la programación de ese día es tentativa o ya se publicó (cuándo y
+ * el tablero en vista Día, como una franja delgada de un renglón (QY, «el tablero manda»). Dice si la programación de ese día es tentativa o ya se publicó (cuándo y
  * quién), publica (jefe o suplente) y ofrece la hoja del día y las hojas quirúrgicas. Si algo cambió
  * después de publicar, lo dice y ofrece reimprimir solo su hoja. Lo demás (avisos de material y
  * festivo) en una línea; el detalle, al tocar.
@@ -61,6 +61,7 @@ export function BandaDelDia({
   alPublicar,
 }: PropsBandaDelDia) {
   const [publicando, iniciar] = useTransition();
+  const [verAvisos, setVerAvisos] = useState(false);
   const [aviso, setAviso] = useState<{
     titulo: string;
     tono: "verde" | "rojo" | "acento";
@@ -137,86 +138,112 @@ export function BandaDelDia({
     />
   );
 
-  return (
-    <div className="qx-banda" data-banda-del-dia={fecha}>
-      {festivo ? (
-        <div className="qx-bn" data-tono="naranja">
-          <Icono nombre="calendario" tamano={18} />
-          <div className="qx-bn-t">
-            <b>Es día festivo: {festivo}</b>
-            <small>No bloquea: se puede publicar igual.</small>
-          </div>
+  // Avisos del día (festivo, material, lo que cambió después de publicar): un botón con su número
+  // en la franja; el detalle se despliega debajo al tocarlo (QY: la franja no le quita alto al
+  // tablero). Lo desplegado queda en la página aunque esté plegado (se lee con lector de pantalla).
+  const avisos: React.ReactNode[] = [];
+  if (festivo)
+    avisos.push(
+      <div className="qx-bn" data-tono="naranja" key="festivo">
+        <Icono nombre="calendario" tamano={18} />
+        <div className="qx-bn-t">
+          <b>Es día festivo: {festivo}</b>
+          <small>No bloquea: se puede publicar igual.</small>
         </div>
-      ) : null}
-      {faltaMaterial.length && !pasado ? (
-        <div className="qx-bn" data-tono="naranja">
-          <IconoCaja className="qx-bn-ic" />
+      </div>,
+    );
+  if (faltaMaterial.length && !pasado)
+    avisos.push(
+      <div className="qx-bn" data-tono="naranja" key="material">
+        <IconoCaja className="qx-bn-ic" />
+        <div className="qx-bn-t">
+          <b>
+            Falta material confirmado en {faltaMaterial.length}{" "}
+            {faltaMaterial.length === 1 ? "cirugía" : "cirugías"}
+          </b>
+          <small>
+            {faltaMaterial
+              .map(
+                (c) =>
+                  `${c.paciente.split(" ").slice(0, 2).join(" ")} (${c.material?.estado === "sin_existencia" ? "sin existencia" : "solicitado"})`,
+              )
+              .join(" · ")}
+            . No bloquea la publicación.
+          </small>
+        </div>
+      </div>,
+    );
+  if (publicacion)
+    for (const c of reimprimir as CambioTrasPublicar[])
+      avisos.push(
+        <div
+          className="qx-bn"
+          data-tono="rojo"
+          key={c.cirugiaId}
+          data-cambio-publicado={c.programacionId}
+        >
+          <Icono nombre="lapiz" tamano={18} />
           <div className="qx-bn-t">
             <b>
-              Falta material confirmado en {faltaMaterial.length}{" "}
-              {faltaMaterial.length === 1 ? "cirugía" : "cirugías"}
+              {c.tipo === "nueva" ? "Se agregó después de publicar" : "Cambió después de publicar"}:{" "}
+              {c.paciente}
             </b>
             <small>
-              {faltaMaterial
-                .map(
-                  (c) =>
-                    `${c.paciente.split(" ").slice(0, 2).join(" ")} (${c.material?.estado === "sin_existencia" ? "sin existencia" : "solicitado"})`,
-                )
-                .join(" · ")}
-              . No bloquea la publicación.
+              {c.tipo === "nueva"
+                ? "Su hoja aún no se imprime."
+                : `${textoCambio(c)}. Su hoja impresa ya no coincide.`}
             </small>
           </div>
+          {puedePublicar
+            ? hojasQuirurgicas(
+                <button type="button" className="qx-bn-b" data-reimprimir={c.programacionId}>
+                  <Icono nombre="imprimir" tamano={15} />
+                  {c.tipo === "nueva" ? "Imprimir su hoja" : "Reimprimir su hoja"}
+                </button>,
+                c.programacionId,
+              )
+            : null}
+        </div>,
+      );
+  if (publicacion && quitadas.length)
+    avisos.push(
+      <div className="qx-bn" data-tono="gris" key="quitadas">
+        <Icono nombre="info" tamano={18} />
+        <div className="qx-bn-t">
+          <b>
+            {quitadas.length === 1
+              ? `${quitadas[0].paciente} ya no está programada`
+              : `${quitadas.length} cirugías ya no están programadas`}
+          </b>
+          <small>Su hoja impresa ya no aplica.</small>
         </div>
-      ) : null}
-      {publicacion
-        ? reimprimir.map((c: CambioTrasPublicar) => (
-            <div
-              className="qx-bn"
-              data-tono="rojo"
-              key={c.cirugiaId}
-              data-cambio-publicado={c.programacionId}
-            >
-              <Icono nombre="lapiz" tamano={18} />
-              <div className="qx-bn-t">
-                <b>
-                  {c.tipo === "nueva"
-                    ? "Se agregó después de publicar"
-                    : "Cambió después de publicar"}
-                  : {c.paciente}
-                </b>
-                <small>
-                  {c.tipo === "nueva"
-                    ? "Su hoja aún no se imprime."
-                    : `${textoCambio(c)}. Su hoja impresa ya no coincide.`}
-                </small>
-              </div>
-              {puedePublicar
-                ? hojasQuirurgicas(
-                    <button type="button" className="qx-bn-b" data-reimprimir={c.programacionId}>
-                      <Icono nombre="imprimir" tamano={15} />
-                      {c.tipo === "nueva" ? "Imprimir su hoja" : "Reimprimir su hoja"}
-                    </button>,
-                    c.programacionId,
-                  )
-                : null}
-            </div>
-          ))
-        : null}
-      {publicacion && quitadas.length ? (
-        <div className="qx-bn" data-tono="gris">
-          <Icono nombre="info" tamano={18} />
-          <div className="qx-bn-t">
-            <b>
-              {quitadas.length === 1
-                ? `${quitadas[0].paciente} ya no está programada`
-                : `${quitadas.length} cirugías ya no están programadas`}
-            </b>
-            <small>Su hoja impresa ya no aplica.</small>
-          </div>
-        </div>
-      ) : null}
+      </div>,
+    );
+  const urgentes = hayCambios || faltaMaterial.length > 0;
 
-      <div className="qx-ciclo">
+  const estado = publicacion
+    ? {
+        corto: `Publicada · ${momentoCorto(publicacion.publicadaEn, zona)}${
+          publicacion.version > 1 ? ` · versión ${publicacion.version}` : ""
+        }`,
+        largo: `${publicacion.publicadaPor ? `Por ${publicacion.publicadaPor}. ` : ""}${
+          hayCambios
+            ? "Hay cambios después de publicar: quedan marcados en el tablero."
+            : "Desde ahora todo cambio queda marcado «cambió después de publicar»."
+        }`,
+      }
+    : {
+        corto: `Programación ${delDia}`,
+        largo: n
+          ? `${n} ${n === 1 ? "cirugía" : "cirugías"} del servicio. Es tentativa hasta que el jefe la publique.${
+              !puedePublicar && !pasado ? " Solo el jefe o su suplente la publica." : ""
+            }`
+          : "Sin cirugías del servicio este día.",
+      };
+
+  return (
+    <div className="qy-franja-w" data-banda-del-dia={fecha}>
+      <div className="qy-franja" role="group" aria-label={`Día de quirófano ${delDia}`}>
         {publicacion ? (
           <span className="qx-pl" data-tono="verde">
             <Icono nombre="cheque" tamano={12} />
@@ -227,81 +254,80 @@ export function BandaDelDia({
             {pasado ? "Sin publicar" : "Tentativa"}
           </span>
         )}
-        <div className="qx-ciclo-t">
-          {publicacion ? (
-            <>
-              <b>
-                {`Publicada · ${momentoCorto(publicacion.publicadaEn, zona)}`}
-                {publicacion.publicadaPor ? ` · por ${publicacion.publicadaPor}` : ""}
-                {publicacion.version > 1 ? ` · versión ${publicacion.version}` : ""}
-              </b>
-              <small>
-                {hayCambios
-                  ? "Hay cambios después de publicar: quedan marcados en el tablero."
-                  : "Desde ahora todo cambio queda marcado «cambió después de publicar»."}
-              </small>
-            </>
-          ) : (
-            <>
-              <b>Programación {delDia}</b>
-              <small>
-                {n
-                  ? `${n} ${n === 1 ? "cirugía" : "cirugías"} del servicio. Es tentativa hasta que el jefe la publique.`
-                  : "Sin cirugías del servicio este día."}
-              </small>
-            </>
-          )}
-        </div>
+        <BurbujaIcono
+          titulo={estado.corto}
+          texto={estado.largo}
+          datos={{ "data-burbuja-de": "dia" }}
+        >
+          <span className="qy-franja-t">
+            {publicacion ? estado.corto.replace(/^Publicada · /, "") : estado.corto}
+          </span>
+        </BurbujaIcono>
+        {avisos.length ? (
+          <button
+            type="button"
+            className="qy-franja-av"
+            data-tono={urgentes ? "naranja" : undefined}
+            aria-expanded={verAvisos}
+            aria-controls={`avisos-${fecha}`}
+            onClick={() => setVerAvisos((v) => !v)}
+            data-avisos-del-dia=""
+          >
+            <Icono nombre="atencion" tamano={14} />
+            {avisos.length} {avisos.length === 1 ? "aviso" : "avisos"}
+            <Icono nombre="chevron-abajo" tamano={13} data-arriba={verAvisos ? "" : undefined} />
+          </button>
+        ) : null}
+        <span className="qy-franja-esp" />
         {puedePublicarAqui && (!publicacion || hayCambios) ? (
           <button
             type="button"
-            className="qx-btn-publicar"
+            className="qy-franja-pub"
             onClick={publicar}
             disabled={publicando}
             aria-busy={publicando || undefined}
+            aria-label={publicacion ? "Publicar los cambios" : `Publicar programación ${delDia}`}
             data-publicar={fecha}
           >
-            <Icono nombre="enviar" tamano={17} />
-            {publicacion ? "Publicar los cambios" : `Publicar programación ${delDia}`}
+            <Icono nombre="enviar" tamano={15} />
+            {publicacion ? "Publicar cambios" : "Publicar"}
           </button>
-        ) : !puedePublicar && !publicacion && !pasado && n ? (
-          <span className="qx-ciclo-n">Solo el jefe o su suplente la publica.</span>
         ) : null}
+        {n || publicacion
+          ? hojaDelDia(
+              <button
+                type="button"
+                className="qy-franja-b"
+                data-hoja-dia=""
+                aria-label={publicacion ? "Hoja del día" : "Vista previa de la hoja del día"}
+                data-pista={publicacion ? "Hoja del día" : "Vista previa de la hoja del día"}
+              >
+                <Icono nombre="documento" tamano={16} />
+                <span className="qy-solo-ancho">Hoja del día</span>
+              </button>,
+            )
+          : null}
+        {publicacion && puedePublicar && n
+          ? hojasQuirurgicas(
+              <button
+                type="button"
+                className="qy-franja-b"
+                data-tono="solida"
+                data-hojas-quirurgicas=""
+                aria-label={`Imprimir hojas quirúrgicas (${n})`}
+                data-pista={`Hojas quirúrgicas (${n})`}
+              >
+                <Icono nombre="imprimir" tamano={16} />
+                <span className="qy-solo-ancho">Hojas quirúrgicas</span>
+                <span className="qy-num">{n}</span>
+              </button>,
+            )
+          : null}
       </div>
-
-      {n || publicacion ? (
-        publicacion ? (
-          <div className="qx-acts2">
-            {hojaDelDia(
-              <button type="button" className="qx-act" data-tono="tinta" data-hoja-dia="">
-                <Icono nombre="documento" tamano={19} />
-                Hoja del día
-              </button>,
-            )}
-            {puedePublicar && n
-              ? hojasQuirurgicas(
-                  <button
-                    type="button"
-                    className="qx-act"
-                    data-tono="solida"
-                    data-hojas-quirurgicas=""
-                  >
-                    <Icono nombre="imprimir" tamano={19} />
-                    Imprimir hojas quirúrgicas ({n})
-                  </button>,
-                )
-              : null}
-          </div>
-        ) : (
-          <div className="qx-acts">
-            {hojaDelDia(
-              <button type="button" className="qx-act-sm" data-hoja-dia="">
-                <Icono nombre="documento" tamano={15} />
-                Vista previa de la hoja del día
-              </button>,
-            )}
-          </div>
-        )
+      {avisos.length ? (
+        <div className="qy-franja-avl" id={`avisos-${fecha}`} hidden={!verAvisos}>
+          {avisos}
+        </div>
       ) : null}
       {aviso ? (
         <Notificacion
