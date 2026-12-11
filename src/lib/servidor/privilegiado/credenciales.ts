@@ -161,64 +161,105 @@ export async function instalacionVigente(token: string) {
   return fila ? { nombre: fila.nombre, restablecer: fila.restablecer } : null;
 }
 
-/** El correo de una cuenta nueva ya está en Supabase Auth (el enlace NO se gastó). */
-export const CORREO_EN_USO = "correo_en_uso" as const;
+/**
+ * Cómo terminó la instalación de una cuenta. Cada motivo dice la verdad sobre el enlace:
+ *  - enlace_no_sirve:       el enlace ya no servía (o otra pestaña lo usó primero).
+ *  - correo_en_uso:         el correo ya tiene cuenta; el enlace NO se gastó.
+ *  - fallo_enlace_intacto:  algo falló ANTES de gastar el enlace; sigue sirviendo.
+ *  - fallo_enlace_gastado:  algo falló DESPUÉS de gastarlo; hay que pedir otro. La cuenta nueva que
+ *                           se alcanzó a crear se borra de Auth: no quedan cuentas huérfanas.
+ */
+export type ResultadoInstalarCuenta =
+  | { ok: true; personaId: string; nombre: string; usuario: string; correo: string | null }
+  | {
+      ok: false;
+      motivo: "enlace_no_sirve" | "correo_en_uso" | "fallo_enlace_intacto" | "fallo_enlace_gastado";
+    };
+
+type ClientePrivilegiado = ReturnType<typeof clientePrivilegiado>;
 
 /**
- * Crea (o restablece) la cuenta de Auth con la contraseña dada y consume el enlace. Devuelve la
- * persona; null si el enlace ya no sirve; CORREO_EN_USO si el correo ya tiene cuenta.
- *
- * Auditoría de arranque (G7): la cuenta NUEVA se crea ANTES de consumir el enlace, así que un
- * correo repetido (o cualquier falla de Auth) no gasta el enlace. Si el enlace dejó de servir entre
- * crear y consumir (otra pestaña lo usó), la cuenta recién creada se borra de Auth para no dejar
- * una cuenta huérfana.
+ * Crea (o restablece) la cuenta de Auth con la contraseña dada y consume el enlace (auditoría de
+ * arranque, G7 y segunda auditoría): la cuenta NUEVA se crea ANTES de consumir el enlace, así que un
+ * correo repetido o una falla de Auth no lo gastan. Si algo falla después de consumirlo (ligar la
+ * cuenta, poner la contraseña), la cuenta recién creada se borra y el motivo lo dice. Nunca lanza.
+ * `privilegiado` solo para las pruebas.
  */
-export async function instalarCuenta(token: string, correo: string | null, contrasena: string) {
-  const privilegiado = clientePrivilegiado();
-  const vigente = await instalacionVigente(token);
-  if (!vigente) return null;
+export async function instalarCuenta(
+  token: string,
+  correo: string | null,
+  contrasena: string,
+  privilegiado: ClientePrivilegiado = clientePrivilegiado(),
+): Promise<ResultadoInstalarCuenta> {
+  const no = (motivo: Extract<ResultadoInstalarCuenta, { ok: false }>["motivo"]) =>
+    ({ ok: false, motivo }) as const;
   let creado: string | null = null;
-  if (!vigente.restablecer) {
-    if (!correo) throw new Error("Falta el correo");
-    const { data: alta, error: errorAlta } = await privilegiado.auth.admin.createUser({
-      email: correo,
-      password: contrasena,
-      email_confirm: true,
-    });
-    if (errorAlta?.code === "email_exists" || errorAlta?.code === "user_already_exists")
-      return CORREO_EN_USO;
-    if (errorAlta || !alta.user) falla("crear la cuenta", errorAlta);
-    creado = alta.user.id;
-  }
+  let gastado = false;
   const descartar = async () => {
     if (creado) await privilegiado.auth.admin.deleteUser(creado).catch(() => undefined);
+    creado = null;
   };
-  const { data, error } = await privilegiado
-    .schema("app")
-    .rpc("consumir_instalacion_cuenta", { token });
-  const fila = data?.[0];
-  if (error || !fila) {
-    await descartar();
-    if (error) falla("consumir_instalacion_cuenta", error);
-    return null;
-  }
-  let usuario = fila.auth_user_id;
-  let correoFinal = correo;
-  if (usuario) {
-    await descartar();
-    const { data: cambio, error: errorCambio } = await privilegiado.auth.admin.updateUserById(
+  try {
+    const { data: vig, error: errorVig } = await privilegiado
+      .schema("app")
+      .rpc("instalacion_vigente", { token });
+    if (errorVig) return no("fallo_enlace_intacto");
+    const vigente = vig?.[0];
+    if (!vigente) return no("enlace_no_sirve");
+    if (!vigente.restablecer) {
+      if (!correo) return no("fallo_enlace_intacto");
+      const { data: alta, error: errorAlta } = await privilegiado.auth.admin.createUser({
+        email: correo,
+        password: contrasena,
+        email_confirm: true,
+      });
+      if (errorAlta?.code === "email_exists" || errorAlta?.code === "user_already_exists")
+        return no("correo_en_uso");
+      if (errorAlta || !alta.user) return no("fallo_enlace_intacto");
+      creado = alta.user.id;
+    }
+    const { data, error } = await privilegiado
+      .schema("app")
+      .rpc("consumir_instalacion_cuenta", { token });
+    const fila = data?.[0];
+    if (error || !fila) {
+      await descartar();
+      return no(error ? "fallo_enlace_intacto" : "enlace_no_sirve");
+    }
+    gastado = true;
+    let usuario: string;
+    let correoFinal = correo;
+    if (fila.auth_user_id) {
+      // Restablecer: la cuenta ya existía.
+      await descartar();
+      usuario = fila.auth_user_id;
+      const { data: cambio, error: errorCambio } = await privilegiado.auth.admin.updateUserById(
+        usuario,
+        { password: contrasena },
+      );
+      if (errorCambio) return no("fallo_enlace_gastado");
+      correoFinal = cambio.user?.email ?? null;
+    } else {
+      if (!creado) return no("fallo_enlace_gastado");
+      usuario = creado;
+    }
+    const { error: errorLiga } = await privilegiado
+      .schema("app")
+      .rpc("ligar_cuenta", { persona: fila.personal_id, usuario });
+    if (errorLiga) {
+      await descartar();
+      return no("fallo_enlace_gastado");
+    }
+    creado = null;
+    return {
+      ok: true,
+      personaId: fila.personal_id,
+      nombre: fila.nombre,
       usuario,
-      { password: contrasena },
-    );
-    if (errorCambio) falla("restablecer contraseña", errorCambio);
-    correoFinal = cambio.user?.email ?? null;
-  } else {
-    if (!creado) throw new Error("Falta el correo");
-    usuario = creado;
+      correo: correoFinal,
+    };
+  } catch {
+    await descartar();
+    return no(gastado ? "fallo_enlace_gastado" : "fallo_enlace_intacto");
   }
-  const { error: errorLiga } = await privilegiado
-    .schema("app")
-    .rpc("ligar_cuenta", { persona: fila.personal_id, usuario });
-  if (errorLiga) falla("ligar_cuenta", errorLiga);
-  return { personaId: fila.personal_id, nombre: fila.nombre, usuario, correo: correoFinal };
 }
