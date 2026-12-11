@@ -879,6 +879,13 @@ end $$;
 create or replace function app.sistemas_de_servicio_nuevo() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
+  -- Solo para las pruebas locales: scripts/bd-local.sh pide saltar la siembra (unas 800 filas
+  -- auditadas por servicio) para no alargar cada prueba que crea servicios. Exige superusuario
+  -- de sesión, que en producción ninguna conexión de la app tiene: ahí siempre se siembra.
+  if current_setting('app.sin_siembra_material', true) = 'on'
+     and (select r.rolsuper from pg_catalog.pg_roles r where r.rolname = session_user) then
+    return null;
+  end if;
   perform app.sembrar_sistemas_material(new.id);
   return null;
 end $$;

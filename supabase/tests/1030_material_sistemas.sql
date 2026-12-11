@@ -11,6 +11,8 @@
 --    un servicio nuevo recibe sus sistemas.
 -- 5. Nada se borra ni se escribe directo; auditadas.
 begin;
+-- bd-local.sh salta la siembra de fábrica para aligerar las demás pruebas; esta sí la necesita.
+set local app.sin_siembra_material = 'off';
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
