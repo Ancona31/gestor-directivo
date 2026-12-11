@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { CicloVivo } from "@/componentes/quirofano/EncabezadoCiclo";
 import { Esqueleto } from "@/componentes/ui";
 import { comoEstadoColegiada, esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
 import { exigirGrupo, pantallaDelGrupo, type ContextoAcceso } from "@/lib/datos/acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerMisEquipos } from "@/lib/datos/mis-equipos";
+import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { origenPublico } from "@/lib/servidor/origen";
 import { Estrenar } from "./Estrenar";
@@ -56,12 +58,14 @@ async function DeLaPersona({
   contexto: ContextoAcceso;
 }) {
   const app = cliente.schema("app");
-  const [avisos, equipos, estado, tope] = await Promise.all([
+  const [avisos, equipos, estado, tope, ciclo] = await Promise.all([
     app.rpc("avisos_de_la_colegiada"),
     app.rpc("mis_dispositivos"),
     app.rpc("fn_estado_sesion", { p_marcar: false }),
     // Solo por su tope (dispositivos_por_persona del anfitrión, 0814).
     leerMisEquipos(cliente),
+    // Quirófano (Q4A): el momento del ciclo de la colegiada; nulo si el quirófano no lo deja ver.
+    leerEstadoColegiada(cliente).catch(() => null),
   ]);
   const mios: Equipo[] = (equipos.data ?? []).map((d) => ({
     id: d.sesion_id,
@@ -93,6 +97,7 @@ async function DeLaPersona({
       maximoEquipos={tope.maximo}
       tienePasskey={Boolean(fila?.tiene_passkey)}
       recordado={fila?.recordado !== false}
+      quirofano={ciclo?.estrenado ? <CicloVivo inicial={ciclo} controles={false} /> : undefined}
     />
   );
 }
@@ -105,10 +110,12 @@ async function DelModerador({
   contexto: ContextoAcceso;
 }) {
   const app = cliente.schema("app");
-  const [personas, moderadores, hospital] = await Promise.all([
+  const [personas, moderadores, hospital, ciclo] = await Promise.all([
     app.rpc("personas_de_la_colegiada"),
     app.rpc("moderadores_de_la_colegiada"),
     app.rpc("hospital_de_la_colegiada"),
+    // Quirófano (Q4A): el ciclo de la colegiada con los controles del moderador.
+    leerEstadoColegiada(cliente).catch(() => null),
   ]);
   if (personas.error || moderadores.error)
     throw new Error("No se pudo leer la colegiada. Vuelve a intentarlo.");
@@ -152,7 +159,7 @@ async function DelModerador({
   const h = hospital.data?.[0];
   // Dirección fija del hospital (la del QR del servicio): la hoja de códigos la imprime.
   const origen = origenPublico(await headers());
-  return (
+  const moderacion = (
     <Moderacion
       hospital={h?.hospital ?? null}
       anfitrion={h?.anfitrion ?? null}
@@ -163,5 +170,12 @@ async function DelModerador({
       conCuentaPropia={contexto.grupo === "moderador"}
       telegram={await telegramDisponible()}
     />
+  );
+  if (!ciclo?.estrenado) return moderacion;
+  return (
+    <>
+      <CicloVivo inicial={ciclo} />
+      {moderacion}
+    </>
   );
 }

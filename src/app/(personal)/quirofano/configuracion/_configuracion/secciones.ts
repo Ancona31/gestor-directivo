@@ -2,11 +2,12 @@ import { RUTA_QUIROFANO_CONFIGURACION, RUTA_VIGENCIAS_EXTERNA } from "@/lib/nave
 
 /**
  * Secciones de Configuración del quirófano (plan técnico §4.1, Q1P): una ruta por sección, con
- * sus pestañas arriba. Una sección con `lista: false` se ve atenuada, «pronto», sin llevar a
+ * sus pestañas arriba. «Colegiada» (Q4A) va primero, como en la especificación (§6.6): el ciclo
+ * semanal lo configura el moderador; los demás jefes lo ven en solo lectura. Una sección con `lista: false` se ve atenuada, «pronto», sin llevar a
  * ningún lado. «Vigencias» es del SERVICIO (Q2B): cualquier jefe o suplente la cambia, sea o no el
  * anfitrión, y el médico de base la ve en solo lectura en la misma ruta.
  */
-export type ClaveSeccion = "salas" | "servicios" | "festivos" | "vigencias";
+export type ClaveSeccion = "colegiada" | "salas" | "servicios" | "festivos" | "vigencias";
 
 export interface SeccionConfiguracion {
   clave: ClaveSeccion;
@@ -19,6 +20,13 @@ export interface SeccionConfiguracion {
 }
 
 export const SECCIONES_CONFIGURACION: readonly SeccionConfiguracion[] = [
+  {
+    clave: "colegiada",
+    etiqueta: "Colegiada",
+    corta: "Colegiada",
+    href: `${RUTA_QUIROFANO_CONFIGURACION}/colegiada`,
+    lista: true,
+  },
   {
     clave: "salas",
     etiqueta: "Salas y turnos",
