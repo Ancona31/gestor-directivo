@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
+  compartirCodigoDe,
   esperarResultado,
   llenarPersonas,
   simularMenuDeCompartir,
@@ -190,7 +191,7 @@ test("agregar con teléfonos: revisión al escribir, envío con resultados mixto
   await expect(resultado.getByRole("button", { name: "Imprimir hoja (2)" })).toBeVisible();
 
   // Compartir a mano: el menú del teléfono con el mensaje completo; al volver, «¿Le enviaste…?».
-  await resultado.getByRole("button", { name: `Compartir el código de ${p.eva}` }).click();
+  await compartirCodigoDe(page, resultado, p.eva);
   await expect(
     resultado.getByRole("heading", { name: /^¿Le enviaste su código a Dra\. Eva Sin/ }),
   ).toBeVisible();

@@ -38,6 +38,21 @@ export async function textosCompartidos(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { __compartido: string[] }).__compartido);
 }
 
+/**
+ * Toca «Compartir el código de …» cuando su mensaje ya está listo: la pantalla lo prepara justo
+ * después de mostrar el resultado (el menú de compartir solo se abre dentro del toque) y, si se toca
+ * antes, pide volver a tocar. Reintenta hasta que el menú simulado recibe el texto, sin compartir
+ * dos veces.
+ */
+export async function compartirCodigoDe(page: Page, hoja: Locator, nombre: string) {
+  const antes = (await textosCompartidos(page)).length;
+  await expect(async () => {
+    if ((await textosCompartidos(page)).length > antes) return;
+    await hoja.getByRole("button", { name: `Compartir el código de ${nombre}` }).click();
+    expect((await textosCompartidos(page)).length).toBeGreaterThan(antes);
+  }).toPass({ timeout: 15_000 });
+}
+
 /** Espera la pantalla de resultado de «Agregar personas». */
 export async function esperarResultado(page: Page, titulo: RegExp | string) {
   const hoja = page.getByRole("dialog", { name: "Códigos", exact: true });

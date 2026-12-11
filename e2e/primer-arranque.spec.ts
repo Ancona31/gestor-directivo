@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import {
+  compartirCodigoDe,
   esperarResultado,
   llenarPersonas,
   simularMenuDeCompartir,
@@ -169,7 +170,7 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
     // Sin teléfono no se manda nada: queda en «Faltan por entregar», para compartirlo a mano.
     await previa.getByRole("button", { name: "Agregar y enviar códigos" }).click();
     const resultado = await esperarResultado(page, /1 persona agregada/);
-    await resultado.getByRole("button", { name: `Compartir el código de ${nombre}` }).click();
+    await compartirCodigoDe(page, resultado, nombre);
     const [mensaje] = await textosCompartidos(page);
     expect(mensaje).toContain(`/h/${hospital}`);
     const codigo = /Tu código: (\d{4})\n/.exec(mensaje)?.[1];
