@@ -265,7 +265,7 @@ export function BuscadorCie({
           <span className="shrink-0 font-mono text-cuerpo font-semibold text-texto tabular-nums">
             {codigo.codigo}
           </span>
-          <span className="min-w-0 flex-1 truncate text-subencabezado text-texto-secundario">
+          <span className="min-w-0 flex-1 text-subencabezado break-words text-texto-secundario">
             {codigo.descripcion}
           </span>
           <Boton
@@ -283,6 +283,11 @@ export function BuscadorCie({
 
       {codigo ? (
         <Campo
+          // Varias líneas que crecen con lo escrito: un diagnóstico largo nunca se corta (regla
+          // de colisiones del teléfono).
+          variante="area"
+          rows={2}
+          className="[&_textarea]:[field-sizing:content] [&_textarea]:resize-none"
           id={idTexto}
           etiqueta={t.texto}
           ayuda={t.ayudaTexto}
@@ -290,7 +295,7 @@ export function BuscadorCie({
           maxLength={maxTexto}
           autoComplete="off"
           error={error}
-          onChange={(e) => alCambiar({ codigo, texto: e.target.value })}
+          onChange={(e) => alCambiar({ codigo, texto: e.target.value.replace(/\n/g, " ") })}
         />
       ) : null}
     </div>

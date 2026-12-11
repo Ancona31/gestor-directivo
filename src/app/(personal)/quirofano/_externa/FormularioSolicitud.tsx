@@ -342,17 +342,25 @@ export function FormularioSolicitud({
           }
         />
         {f.material.requiere ? (
-          <FilaCampo
-            etiqueta="Qué material"
-            placeholder="DHS, placa de radio…"
-            maxLength={MATERIAL_MAX}
-            value={f.material.texto}
-            aria-invalid={marca(!f.material.texto.trim()) || undefined}
-            onChange={(e) =>
-              cambiar((x) => ({ ...x, material: { ...x.material, texto: e.target.value } }))
-            }
-            data-campo="material"
-          />
+          <li className="flex flex-col gap-1.5 px-4 py-3">
+            <label htmlFor="material-externa" className="text-pie text-texto-secundario">
+              Qué material
+            </label>
+            <textarea
+              id="material-externa"
+              rows={1}
+              placeholder="DHS, placa de radio…"
+              maxLength={MATERIAL_MAX}
+              value={f.material.texto}
+              aria-invalid={marca(!f.material.texto.trim()) || undefined}
+              onChange={(e) => {
+                const texto = e.target.value.replace(/\n/g, " ");
+                cambiar((x) => ({ ...x, material: { ...x.material, texto } }));
+              }}
+              data-campo="material"
+              className="min-h-[36px] w-full resize-none rounded-md bg-relleno px-3 py-1.5 text-cuerpo text-texto [field-sizing:content] placeholder:text-texto-terciario aria-invalid:ring-2 aria-invalid:ring-rojo"
+            />
+          </li>
         ) : null}
       </Lista>
 

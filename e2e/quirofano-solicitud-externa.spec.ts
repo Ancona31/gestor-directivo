@@ -1,0 +1,269 @@
+import { devices, expect, test, type Page } from "@playwright/test";
+import { colisiones } from "./apoyo/colisiones";
+import {
+  crearEnlacePersona,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+// Q2B · Solicitud de consulta externa (plan técnico §7.3): el médico de base manda a un paciente a
+// la cola con el protocolo completo y vigente; lo que falta o venció se dice en llano; los archivos
+// del protocolo se suben (PDF, o una captura que el teléfono vuelve PDF); «Mis solicitudes» lo
+// muestra en cola; el residente no envía; el jefe cambia las vigencias. Contra el Supabase local,
+// con datos ficticios.
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(120_000);
+
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+/** Un PDF mínimo (su contenido no importa: Storage lo guarda tal cual). */
+const PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+);
+/** Una captura (PNG de 2×2) que el navegador vuelve PDF antes de subirla. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJgYGBAQAm4AMBFbS0XwAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/** «AAAA-MM-DD» de hace `dias` días (la base revisa con el día de la unidad: margen amplio). */
+function haceDias(dias: number): string {
+  const d = new Date(Date.now() - dias * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+
+async function entrarComo(page: Page, j: Jefatura, nombre: string) {
+  await page.context().clearCookies();
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+}
+
+async function entrarJefe(page: Page, j: Jefatura) {
+  await page.context().clearCookies();
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+}
+
+async function elegirCie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string, codigo: string) {
+  const campo = page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) });
+  await campo.fill(texto);
+  const opcion = page.getByRole("option").filter({ hasText: codigo }).first();
+  await expect(opcion).toBeVisible();
+  await opcion.click();
+  await expect(page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) })).toHaveCount(
+    0,
+  );
+}
+
+async function eleccion(page: Page, grupo: string, opcion: string) {
+  // Se toca el segmento (la etiqueta con su área táctil), como con el dedo.
+  const grupoLoc = page.getByRole("radiogroup", { name: grupo });
+  await grupoLoc
+    .locator("label")
+    .filter({ hasText: new RegExp(`^${opcion}$`) })
+    .click();
+  await expect(grupoLoc.getByRole("radio", { name: opcion, exact: true })).toBeChecked();
+}
+
+/** Llena todo menos el protocolo. */
+async function llenarSinProtocolo(page: Page, nss: string, nombre: string) {
+  await page.locator('[data-campo="nss"]').fill(nss);
+  await page.locator('[data-campo="agregado"]').fill("1m1985or");
+  // La edad se propone con el año del agregado.
+  await expect(page.locator('[data-campo="edad"]')).not.toHaveValue("");
+  await page.locator('[data-campo="nombre"]').fill(nombre);
+  await elegirCie(page, "CIE-10", "fractura radio", "S52");
+  await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
+  await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
+  await page.locator('[data-campo="material"]').fill("Placa de compresión de radio");
+  await eleccion(page, "¿Está incapacitado?", "Sí");
+  await eleccion(page, "Tipo de incapacidad", "Riesgo de trabajo");
+  await page.locator('[data-campo="inicio-incapacidad"]').fill(haceDias(132));
+  await eleccion(page, "Prioridad", "Prioritario");
+  await eleccion(page, "Ruta", "Ambulatoria");
+}
+
+async function palomear(page: Page, punto: "laboratorios" | "vpo" | "vpa", fecha: string) {
+  const fila = page.locator(`[data-punto="${punto}"]`);
+  await fila.getByRole("checkbox").click();
+  await fila.locator(`[data-fecha="${punto}"]`).fill(fecha);
+}
+
+for (const tamano of [
+  { nombre: "escritorio 1280", viewport: { width: 1280, height: 800 }, telefono: false },
+  { nombre: "teléfono 390", viewport: { width: 390, height: 844 }, telefono: true },
+] as const) {
+  test.describe(tamano.nombre, () => {
+    const { userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["iPhone 15"];
+    test.use(
+      tamano.telefono
+        ? { userAgent, deviceScaleFactor, isMobile, hasTouch, viewport: tamano.viewport }
+        : { viewport: tamano.viewport },
+    );
+
+    test("el médico de base la envía completa y la ve en «Mis solicitudes»", async ({ page }) => {
+      const j = await sembrarJefatura();
+      await entrarComo(page, j, j.medicos[0]);
+      if (tamano.telefono) {
+        // En el teléfono llega desde «Más» en un toque.
+        await page
+          .getByRole("navigation", { name: "Secciones" })
+          .getByRole("link", { name: "Más" })
+          .click();
+        await page.locator("#contenido").getByRole("link", { name: "Solicitar cirugía" }).click();
+      } else {
+        await page.goto("/quirofano");
+        await page
+          .getByRole("navigation", { name: "Secciones" })
+          .getByRole("link", { name: "Solicitar cirugía" })
+          .click();
+      }
+      await expect(page).toHaveURL(/\/quirofano\/solicitar$/);
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Solicitud de consulta externa" }),
+      ).toBeVisible();
+      await expect(page.locator("[data-mensaje-archivos]")).toHaveText(
+        "Se recomienda ampliamente subir el documento o una captura para corroborar el protocolo si hiciera falta.",
+      );
+
+      // Vacío: dice todo lo que falta, en llano, y no manda nada.
+      await page.locator("[data-enviar]").click();
+      const faltas = page.locator("[data-faltas]");
+      await expect(faltas).toContainText("El NSS, de 10 dígitos");
+      await expect(faltas).toContainText("Laboratorios: palomita y fecha");
+
+      await llenarSinProtocolo(page, "4316207758", "Paciente Prueba Externa Uno");
+      await palomear(page, "laboratorios", haceDias(20));
+      await palomear(page, "vpo", haceDias(30));
+      // La VPA de hace cuatro meses ya venció (3 meses de fábrica).
+      await palomear(page, "vpa", haceDias(125));
+      await page.locator("[data-enviar]").click();
+      await expect(faltas).toHaveText(
+        /Valoración preanestésica: venció el .+; hace falta una nueva/,
+      );
+      await expect(faltas.getByRole("listitem")).toHaveCount(1);
+      await page.locator('[data-fecha="vpa"]').fill(haceDias(10));
+      // Archivos: un PDF en laboratorios y una captura en la VPA.
+      await page
+        .locator('[data-subir="laboratorios"]')
+        .setInputFiles({ name: "laboratorios.pdf", mimeType: "application/pdf", buffer: PDF });
+      await page
+        .locator('[data-subir="vpa"]')
+        .setInputFiles({ name: "captura-vpa.png", mimeType: "image/png", buffer: PNG });
+      await expect(page.locator("[data-archivo]")).toHaveCount(2);
+      await expect(page.getByText("Todo completo y vigente.")).toBeVisible();
+      if (tamano.telefono) expect(await colisiones(page)).toEqual([]);
+
+      await page.locator("[data-enviar]").click();
+      const enviada = page.locator("[data-solicitud-enviada]");
+      await expect(enviada).toContainText(
+        "Paciente Prueba Externa Uno ya está en la cola de consulta externa",
+        { timeout: 30_000 },
+      );
+      await expect(enviada).not.toContainText("no se subieron");
+
+      // La base: la cirugía en cola, su incapacidad, el material solicitado y dos archivos.
+      const fila =
+        psql(`select c.estado || '|' || c.origen || '|' || (select count(*) from public.incapacidades i
+                                where i.cirugia_id = c.id) || '|' || coalesce(m.estado::text, '-') || '|'
+                               || (select count(*) from public.archivos a where a.recurso_id = s.id
+                                     and a.subido_en is not null and a.tipo = 'documento')
+                           from public.solicitudes_externa s join public.cirugias c on c.id = s.cirugia_id
+                           left join public.solicitudes_material m on m.cirugia_id = c.id
+                          where s.servicio_id = '${j.servicioId}'`);
+      expect(fila).toBe("en_cola|externa|1|solicitado|2");
+
+      await enviada.locator("[data-ver-mis]").click();
+      await expect(page).toHaveURL(/\/quirofano\/mis-solicitudes$/);
+      const lista = page.locator("[data-mis-solicitudes]");
+      await expect(lista).toContainText("Paciente Prueba Externa Uno");
+      await expect(lista).toContainText("En cola");
+      await expect(lista).toContainText(/En la cola desde el .+ · espera 0 de 20 días hábiles/);
+      // La píldora RT sale en rojo (más de 100 días).
+      await expect(lista.locator('[data-incapacidad="RT"]')).toHaveAttribute(
+        "data-tono",
+        "prolongada",
+      );
+      await lista.locator("[data-solicitud]").first().click();
+      const detalle = page.locator("[data-detalle-solicitud]");
+      await expect(detalle.locator('[data-archivos-punto="laboratorios"]')).toContainText("Ver");
+      await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver");
+      await expect(detalle.locator('[data-archivos-punto="vpo"]')).not.toContainText("Ver");
+      // Se sube después lo que faltó.
+      await detalle
+        .locator('[data-subir-despues="vpo"]')
+        .setInputFiles({ name: "vpo.pdf", mimeType: "application/pdf", buffer: PDF });
+      await expect(detalle.locator('[data-archivos-punto="vpo"]')).toContainText("Ver", {
+        timeout: 20_000,
+      });
+      if (tamano.telefono) expect(await colisiones(page)).toEqual([]);
+    });
+  });
+}
+
+test("el mismo paciente no entra dos veces; la misma clave no duplica", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrarComo(page, j, j.medicos[1]);
+  await page.goto("/quirofano/solicitar");
+  await llenarSinProtocolo(page, "1234567890", "Paciente Prueba Externa Dos");
+  await palomear(page, "laboratorios", haceDias(5));
+  await palomear(page, "vpo", haceDias(5));
+  await palomear(page, "vpa", haceDias(5));
+  // Doble toque: una sola solicitud.
+  await page.locator("[data-enviar]").dblclick();
+  await expect(page.locator("[data-solicitud-enviada]")).toBeVisible({ timeout: 30_000 });
+  expect(
+    psql(`select count(*) from public.solicitudes_externa where servicio_id = '${j.servicioId}'`),
+  ).toBe("1");
+  await page.getByRole("button", { name: "Mandar otra" }).click();
+  await llenarSinProtocolo(page, "1234567890", "Paciente Prueba Externa Dos");
+  await palomear(page, "laboratorios", haceDias(5));
+  await palomear(page, "vpo", haceDias(5));
+  await palomear(page, "vpa", haceDias(5));
+  await page.locator("[data-enviar]").click();
+  await expect(page.locator("[data-formulario-externa]").getByRole("alert")).toContainText(
+    "Este paciente ya está en la cola",
+  );
+});
+
+test("el residente la ve pero no la envía; no ve los destinos", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrarComo(page, j, j.residente);
+  await page.goto("/quirofano/solicitar");
+  await expect(page.getByText("Los residentes no mandan solicitudes")).toBeVisible();
+  await expect(page.locator("[data-enviar]")).toBeDisabled();
+  await page.goto("/quirofano");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Secciones" })
+      .getByRole("link", { name: "Solicitar cirugía" }),
+  ).toHaveCount(0);
+});
+
+test("el jefe cambia las vigencias y el médico las ve al solicitar", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrarJefe(page, j);
+  await page.goto("/quirofano/vigencias");
+  await expect(page.getByRole("heading", { level: 1, name: "Vigencias" })).toBeVisible();
+  await page.getByRole("button", { name: "Disminuir Laboratorios" }).click();
+  await expect(page.getByText("Guardado.")).toBeVisible();
+  expect(
+    psql(`select quirofano ->> 'vigencia_labs_meses' from public.configuracion_servicio
+           where servicio_id = '${j.servicioId}'`),
+  ).toBe("2");
+  // El médico de base las ve, sin poder cambiarlas.
+  await entrarComo(page, j, j.medicos[0]);
+  await page.goto("/quirofano/vigencias");
+  await expect(page.getByText("Solo la jefatura y su suplente las cambian")).toBeVisible();
+  await page.goto("/quirofano/solicitar");
+  await expect(page.getByText(/laboratorios 2 meses/)).toBeVisible();
+});
