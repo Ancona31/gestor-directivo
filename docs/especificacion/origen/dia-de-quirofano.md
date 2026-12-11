@@ -94,3 +94,24 @@ Etiquetas: **[Ángel]** · **[Aceptada]** · **[Claude]** · **[Descartado]** ·
 - [Ángel] «Los eventos ahí en los tableros no los puedo hacer drag and drop… si yo quiero mover
   horarios en mi sala de ortopedia, se debe de poder… así como en la colegiada se pueden agregar
   cirugías con drag and drop, aquí también tiene que poder hacerse, debe de mantenerse esa función.»
+
+## 8. Respuestas del 11 de diciembre
+
+- [Ángel] Hb de control: «se pide sola únicamente si el sangrado pasa de 100». Urgencia de
+  madrugada: «cuenta en la guardia que empezó el día anterior». Laboratorios de urgencia con
+  renglones en blanco: sí. Banco de sangre con su tabla de cruce: sí. Sin sangre, paquete de 2
+  hojas: sí.
+- [Ángel] Recuadro «Anotaciones en quirófano» de la hoja quirúrgica: «quítalo de la hoja para que
+  quede más limpia». [Descartado]
+- [Ángel] Paciente de consulta externa que se interna: «ya está el flujo de ingreso. En ingreso dice
+  de la consulta externa, que es como viene el paciente que mandan a ingresar directamente de la
+  consulta y se supone que llega con su médico tratante. Solamente que en ese flujo de piso habrá
+  que decidir… que diga viene de la consulta externa y que diga para qué se ingresa: si es
+  posoperado, o sea, que entró programado de la consulta a quirófano y ya subió a piso posoperado; o
+  si viene de la consulta y se va a internar para operarse al otro día; o si lo mandan de la
+  consulta por otra razón que no sea cirugía, por ejemplo impregnación antibiótica o toma de algún
+  estudio.»
+- [Claude] En los dos primeros casos, ligar la cirugía ya programada o cerrada en Quirófano al
+  capturar el NSS, para no capturar dos veces.
+- [Ángel] (11-dic) «Está bien que en el caso 1 y 2 se pueda ligar la cirugía, si ya está programada,
+  para no capturar doble.»

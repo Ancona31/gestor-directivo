@@ -29,6 +29,8 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
   matrícula, material, sangre, **QR** para cerrar la cirugía y código de barras para la hoja de
   consumo de enfermería (bloque Administrativo). El QR deja de servir al cerrarse la cirugía (por
   confirmar).
+  La hoja quirúrgica no lleva recuadro de «Anotaciones en quirófano» (Ángel, 11-dic: quitarlo,
+  «para que quede más limpia»).
 - **Paquete de urgencia**, tres hojas, una por página: solicitud quirúrgica de urgencia (es la que
   lleva el QR para registrar cómo terminó), laboratorios de urgencia (biometría hemática y tiempos)
   y solicitud al banco de sangre (con esa misma hoja se hace el cruce; no hay hoja aparte de
@@ -93,3 +95,17 @@ La suspendida vuelve a la pestaña «Suspendidas» de la cola con su causa y lo 
   cada seis años.
 - No bloquean: al programar en uno, la app pregunta «Es día festivo. ¿Seguro que quieres programar
   aquí?». En el tablero el día se ve marcado.
+
+## 7. Paciente de consulta externa que se interna
+
+- El ingreso ya existe en Piso con la vía «De la consulta externa»; llega con su médico tratante.
+- En ese flujo de Piso se pregunta **para qué se ingresa**:
+  1. **Posoperado**: entró programado de la consulta a quirófano y sube a piso ya operado.
+  2. **Se interna para operarse** (al día siguiente o en fecha próxima).
+  3. **Otra razón que no es cirugía** (impregnación antibiótica, toma de un estudio, etcétera).
+- En los casos 1 y 2, al capturar el NSS la app ofrece ligar la cirugía que ese paciente ya tiene
+  programada (o cerrada) en Quirófano, para no capturar dos veces: en el 2 entra «Programado» con su
+  día, turno y hora; en el 1 entra como operado con los datos del cierre (confirmado por Ángel el
+  11-dic).
+- La pantalla de ingreso es de Piso: Quirófano entrega la función que busca y liga la cirugía; el
+  cambio de la pantalla se encarga a la sesión de Piso.
