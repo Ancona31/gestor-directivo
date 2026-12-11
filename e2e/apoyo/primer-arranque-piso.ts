@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import {
   devices,
   expect,
@@ -233,7 +234,14 @@ export async function pisoTrasPrimerArranque(jefe: BrowserContext, navegador: Br
       }),
     },
   ];
-  if (process.env.E2E_WEBKIT !== "0") {
+  // WebKit: en CI siempre (si falta, la prueba falla); en local, solo si está instalado (si no, se
+  // omite ese motor y se dice). E2E_WEBKIT=0 lo omite en cualquier lado.
+  const hayWebkit = existsSync(webkit.executablePath());
+  if (process.env.E2E_WEBKIT !== "0" && !process.env.CI && !hayWebkit)
+    console.warn(
+      "primer arranque, piso sin semilla: WebKit no está instalado; se prueba solo con Chromium.",
+    );
+  if (process.env.E2E_WEBKIT !== "0" && (process.env.CI || hayWebkit)) {
     motores.push({
       nombre: "webkit",
       // WebKit no tiene autenticador virtual: PIN.

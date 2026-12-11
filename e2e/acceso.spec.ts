@@ -53,7 +53,7 @@ test("el enlace de una persona entra directo con su nombre, sin elegirlo", async
   const sesiones = await sesionesDe(servicioId);
   expect(sesiones).toHaveLength(1);
   expect(sesiones[0].personal_declarado_id).not.toBeNull();
-  expect(sesiones[0].ip).toMatch(/^2001:db8:/);
+  expect(sesiones[0].ip).toMatch(/^2001:/);
   const bitacora = ultimaBitacoraDeSesion(sesiones[0].id);
   expect(bitacora).toMatchObject({ operacion: "I" });
 

@@ -53,12 +53,22 @@ const QUE_HACER = {
 };
 
 let salud = null;
+// Si Supabase no respondió a tiempo («desconocido», o la base de acceso sin respuesta), se vuelve a
+// preguntar dos veces más; si sigue sin saberse, la prueba FALLA (cuarta auditoría, K): un despliegue
+// que no se puede comprobar no pasa.
+const sinSaber = (s) =>
+  s?.supabase === "desconocido" ||
+  (Array.isArray(s?.acceso_advertencias) && s.acceso_advertencias.includes("base_desconocida"));
 await comprobar("/api/salud", async () => {
-  const r = await pedir("/api/salud");
-  salud = await r.json().catch(() => null);
-  if (!salud) throw new Error(`HTTP ${r.status}, sin cuerpo`);
-  if (salud.supabase === "desconocido")
-    return `entorno ${salud.entorno}, versión ${salud.version}, supabase no respondió a tiempo (advertencia; vuelve a correr la prueba)`;
+  for (let intento = 1; intento <= 3; intento++) {
+    const r = await pedir("/api/salud");
+    salud = await r.json().catch(() => null);
+    if (!salud) throw new Error(`HTTP ${r.status}, sin cuerpo`);
+    if (!sinSaber(salud)) break;
+    if (intento < 3) await new Promise((listo) => setTimeout(listo, 3000));
+  }
+  if (sinSaber(salud))
+    throw new Error("Supabase no respondió a tiempo tres veces seguidas: no se pudo comprobar");
   if (salud.supabase !== "ok") throw new Error(`supabase: ${salud.supabase ?? "sin dato"}`);
   return `entorno ${salud.entorno}, versión ${salud.version}, supabase ok`;
 });

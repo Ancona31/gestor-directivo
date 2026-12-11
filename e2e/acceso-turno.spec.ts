@@ -11,15 +11,15 @@ import {
   sembrarServicio,
 } from "./apoyo/supabase";
 
-// Cambio de turno detrás de la IP del hospital (tercera auditoría, B), con el servidor de verdad:
-// 80 personas estrenan teléfono por la MISMA IP en unos minutos y 12 (15 %) se equivocan una vez
-// antes de escribir bien su PIN. Todas entran: el freno por IP del servidor cuenta solo los fallos
-// (nunca los «ok») con ventana deslizante, y los frenos de la base no castigan a nadie. Antes de la
-// tercera auditoría el servidor respondía «Demasiados intentos» desde la entrada 61. Datos ficticios.
+// Cambio de turno detrás de la IP del hospital (tercera y cuarta auditoría), con el servidor de
+// verdad: 150 personas estrenan teléfono por la MISMA IP en unos minutos y 25 se equivocan una vez
+// antes de escribir bien su PIN. Todas entran a la segunda, sin esperas: el freno por IP del
+// servidor cuenta solo los fallos comprobados, con ventana deslizante, y el de la base deja dos
+// intentos inmediatos a cada persona aun en una red barrida. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.use({ viewport: { width: 390, height: 844 } });
 
-const PERSONAS = Number(process.env.TURNO_PERSONAS ?? 80);
+const PERSONAS = Number(process.env.TURNO_PERSONAS ?? 150);
 const EN_PARALELO = 8;
 
 async function entrar(
@@ -52,7 +52,7 @@ async function entrar(
   }
 }
 
-test("cambio de turno: 80 personas por la misma IP, 12 con un error, todas entran", async ({
+test("cambio de turno: 150 personas por la misma IP, 25 con un error de dedo, todas entran a la segunda", async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -75,13 +75,13 @@ test("cambio de turno: 80 personas por la misma IP, 12 con un error, todas entra
   const hospital = sembrarHospital(s.servicioId);
   const ip = ipDePrueba();
 
-  // De 8 en 8, como llegan al relevo; 3 de cada 20 (12 de 80, el 15 %) se equivocan una vez.
+  // De 8 en 8, como llegan al relevo; una de cada 6 (25 de 150, el 17 %) se equivoca una vez.
   const pendientes = nombres.map((nombre, i) => ({
     nombre,
     busqueda: apellidos[i],
-    seEquivoca: i % 20 < 3,
+    seEquivoca: i % 6 === 3,
   }));
-  expect(pendientes.filter((p) => p.seEquivoca)).toHaveLength((PERSONAS / 20) * 3);
+  expect(pendientes.filter((p) => p.seEquivoca)).toHaveLength(Math.floor((PERSONAS + 2) / 6));
   const trabajadores = Array.from({ length: EN_PARALELO }, async () => {
     for (let p = pendientes.shift(); p; p = pendientes.shift())
       await entrar(browser, ip, hospital, p.nombre, p.busqueda, p.seEquivoca);

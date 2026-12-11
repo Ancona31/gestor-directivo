@@ -581,11 +581,11 @@ export function tokenFalso(): string {
 }
 
 /**
- * IP de documentación (2001:db8::/32) distinta por prueba, para no compartir el freno de intentos.
- * Cambia su red /64 (no solo el final): los frenos por origen de la base (0825) cuentan una IPv6 por
- * su /64, que es lo que tiene un solo cliente.
+ * IPv6 al azar distinta por prueba, para no compartir el freno de intentos. Cambia su red /48 (no
+ * solo el final): los frenos por origen de la base y del servidor (0825, cuarta auditoría) cuentan
+ * una IPv6 por su /48. 32 bits al azar en el /48: dos pruebas casi nunca comparten origen.
  */
 export function ipDePrueba(): string {
   const [a, b] = [randomBytes(2).toString("hex"), randomBytes(2).toString("hex")];
-  return `2001:db8:${a}:${b}::1`;
+  return `2001:${a}:${b}::1`;
 }
