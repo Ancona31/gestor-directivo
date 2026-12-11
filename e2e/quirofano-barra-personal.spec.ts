@@ -44,8 +44,11 @@ async function contenidoDeBarra(page: Page) {
   const b = barra(page);
   await expect(b).toBeVisible();
   return {
-    secciones: (await b.locator("p").allInnerTexts()).map((t) => t.trim().toLowerCase()),
-    destinos: (await b.getByRole("list").getByRole("link").allInnerTexts()).map((t) => t.trim()),
+    secciones: (await b.locator("p:has(+ ul)").allInnerTexts()).map((t) => t.trim().toLowerCase()),
+    // La entrega de guardia depende de la hora (05:00 a la hora de corte): no cuenta aquí.
+    destinos: (await b.getByRole("list").getByRole("link").allInnerTexts())
+      .map((t) => t.trim())
+      .filter((t) => t !== "Entrega de guardia"),
   };
 }
 
@@ -96,7 +99,7 @@ test.describe("escritorio 1280", () => {
       "page",
     );
     // …la barra es la misma (Piso sigue a la vista) y Solicitar y Mis solicitudes van dentro.
-    expect(await contenidoDeBarra(page)).toEqual(enPiso);
+    await expect.poll(() => contenidoDeBarra(page)).toEqual(enPiso);
     await barra(page).getByRole("link", { name: "Solicitar cirugía" }).click();
     await expect(page).toHaveURL(/\/quirofano\/solicitar$/);
     await barra(page).getByRole("link", { name: "Mis solicitudes" }).click();
@@ -132,7 +135,7 @@ test.describe("escritorio 1280", () => {
     await barra(page).getByRole("link", { name: "Mi servicio" }).click();
     await expect(page).toHaveURL(/\/quirofano$/);
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
-    expect(await contenidoDeBarra(page)).toEqual(enPiso);
+    await expect.poll(() => contenidoDeBarra(page)).toEqual(enPiso);
     // Ve, no programa: sin «Solicitar» ni «Mis solicitudes» en la pantalla.
     await expect(page.getByRole("link", { name: "Solicitar cirugía" })).toHaveCount(0);
     await barra(page).getByRole("link", { name: "Censo" }).click();

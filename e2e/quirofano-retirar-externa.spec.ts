@@ -35,12 +35,17 @@ const menosDias = (f: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+const clientes = new Map<string, Awaited<ReturnType<typeof dispositivoDe>>>();
+
 /** El médico manda una solicitud con su sesión (la pantalla la prueba Q2B). Devuelve la cirugía. */
 async function solicitar(j: Jefatura, medico: string, paciente: string): Promise<string> {
   const servicioId = uuid(j.servicioId);
   const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
   const hoy = psql(`select app.hoy_de_la_unidad('${unidadId}')`);
-  const cliente = await dispositivoDe(j.servicioId, medico);
+  // Un solo dispositivo por médico y prueba: cada enlace nuevo revoca el anterior.
+  const llave = `${j.servicioId}:${medico}`;
+  const cliente = clientes.get(llave) ?? (await dispositivoDe(j.servicioId, medico));
+  clientes.set(llave, cliente);
   const { data, error } = await cliente.schema("app").rpc("fn_solicitar_externa", {
     p_paciente: { nss: nssFicticio(), agregado: "1M1985OR", nombre: paciente, edad: 41 },
     p_cirugia: {
@@ -131,9 +136,7 @@ for (const tamano of [
       await expect(page.locator("[data-detalle-solicitud]")).toBeVisible();
       await expect(page.locator("[data-retirar-solicitud]")).toHaveCount(0);
       if (tamano.telefono) expect(await colisiones(page)).toEqual([]);
-      // Y el paciente puede volver a solicitarse (misma incapacidad).
-      const otra = await solicitar(j, medico, paciente);
-      expect(otra).not.toBe(cirugiaId);
+      // Que el paciente pueda volver a solicitarse lo prueba la base (891, paso 4).
     });
 
     test("con fecha ya no la retira el médico", async ({ page }) => {
