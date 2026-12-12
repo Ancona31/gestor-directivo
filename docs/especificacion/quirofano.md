@@ -89,3 +89,14 @@ Por construir:
 1. Pregunta obligatoria «¿Requiere material de osteosíntesis? Sí / No» cuando el paciente de piso queda para cirugía (ingreso / inicio de protocolo). Es pantalla de Piso: encargo a Piso o autorización expresa.
 2. Elegir el material al programar desde el tablero (y poder corregir el sí/no ahí mismo): panel de pedido de la etapa 5 (Q5A, detenida).
 3. Opción de elegirlo desde el ingreso con el mismo panel.
+
+## Pendiente por construir, anotado el 12-dic (ingreso posquirúrgico de urgencia)
+
+[Ángel]: «ingresé un paciente… que entró y se operó de urgencia… le puse ingreso postquirúrgico, puse cirugía de urgencia sin programar… y no se registró en las cirugías de hoy… no me está detectando el sistema que hubo una cirugía. Evidentemente es un ingreso, pero también debe contar como cirugía. Y al momento de entregar la guardia, eso debe aparecer como que fue un ingreso y debe contar como cirugía. Y debe registrarse como posoperados.»
+
+Estado hoy: el ingreso de Piso «posquirúrgico · cirugía de urgencia sin programar» crea la estancia pero no una cirugía; no sale en las cirugías del día ni en las urgencias de la guardia de Quirófano, y la entrega de guardia lo cuenta solo como ingreso.
+
+Por construir:
+1. Ese ingreso crea (o liga) una cirugía de urgencia ya realizada: cuenta en las cirugías del día y en las urgencias de la guardia en que se operó, y pide su cierre (datos de la cirugía) como cualquier urgencia.
+2. En la entrega de guardia aparece como ingreso Y como cirugía, y el paciente queda registrado como posoperado.
+3. Va junto con el encargo E3 (ingreso «De la consulta externa» con motivo y ligado de cirugía): misma pantalla de ingreso de Piso; la base de Quirófano (`cirugia_urgencias`, `fn_ligar_cirugia`, disparador de 0951) ya existe en parte. Requiere coordinación con Piso o autorización expresa.
