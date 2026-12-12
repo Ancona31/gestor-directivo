@@ -1,0 +1,677 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { resolve } from "node:path";
+import { guardarCaptura } from "./apoyo/captura";
+import { colisiones } from "./apoyo/colisiones";
+import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
+import {
+  clienteAnonimo,
+  crearEnlacePersona,
+  dispositivoDe,
+  haySupabase,
+  idDe,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * QY · «Mi servicio» con el tablero al frente (maqueta aprobada
+ * docs/maquetas/quirofano-mi-servicio-tablero.html). El jefe, 11 dic: «el tablero de programación es
+ * lo que debe mandar… "Por programar" debe ser un botón discreto… cero colisiones».
+ *  1. El tablero llena el panel: una sola barra arriba; «Por programar» es un cajón que se abre, se
+ *     oculta y se quita solo al sacar a un paciente; urgencias y «sin cierre», botones con su hoja.
+ *  2. Programar PARA HOY desde la cola, de punta a punta (arrastre → hoja → base); un día que ya
+ *     pasó se ve apagado y no recibe («Ese día ya pasó»); tocar al paciente y luego el turno.
+ *  3. Cero colisiones con datos pesados (nombres y diagnósticos largos, tres cirugías en un turno,
+ *     sangre, material, cambió tras publicar y festivo a la vez) a 1440, 1280, 1024, 820, 390 y 320,
+ *     claro y oscuro, jefe, médico de base y residente, cajón cerrado y abierto, Semana y Día,
+ *     recorriendo TODO el tablero (de lado y hacia abajo).
+ * Datos ficticios. Nada depende de la hora del día: se programa en el nocturno de hoy (abierto toda
+ * la tarde-noche) y lo demás mañana o en adelante.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(300_000);
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+const uuid = (v: string) => {
+  if (!/^[0-9a-f-]{36}$/.test(v)) throw new Error(`id inválido: ${v}`);
+  return v;
+};
+const fecha = (v: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error(`fecha inválida: ${v}`);
+  return v;
+};
+const nssFicticio = () => `99${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+
+interface Escenario {
+  j: Jefatura;
+  servicioId: string;
+  unidadId: string;
+  salaId: string;
+  hoy: string;
+  ayer: string;
+  manana: string;
+  s: Parameters<typeof pacienteEn>[0];
+}
+
+async function clienteJefe(j: Jefatura) {
+  const cliente = clienteAnonimo();
+  const { error } = await cliente.auth.signInWithPassword({
+    email: j.correo,
+    password: j.contrasena,
+  });
+  if (error) throw new Error(`entrar como jefe: ${error.message}`);
+  return cliente;
+}
+
+/** Jefe con su servicio, el quirófano estrenado y su sala fija (tres turnos y fin de semana). */
+async function sembrar(): Promise<Escenario> {
+  const j = await sembrarJefatura();
+  const servicioId = uuid(j.servicioId);
+  const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
+  psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${unidadId}', '${servicioId}');
+        select app.quirofano_sembrar('${unidadId}', '${servicioId}');`);
+  const salaId = uuid(
+    psql(`insert into public.salas (unidad_id, servicio_id, nombre, turnos, opera_fin_de_semana,
+                                    fija_servicio_hospital_id, ofrece_huecos)
+          select '${unidadId}', '${servicioId}', 'Sala 1', '{matutino,vespertino,nocturno}', true, h.id, false
+            from public.servicios_hospital h
+           where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
+          returning id`),
+  );
+  const hoy = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}')`));
+  const medicos = await Promise.all(
+    j.medicos.map(async (nombre) => ({ id: await idDe(servicioId, nombre), nombre })),
+  );
+  return {
+    j,
+    servicioId,
+    unidadId,
+    salaId,
+    hoy,
+    ayer: fecha(psql(`select '${hoy}'::date - 1`)),
+    manana: fecha(psql(`select '${hoy}'::date + 1`)),
+    s: { servicioId, unidadId, residente: j.residente, medicos, sufijo: randomUUID().slice(0, 6) },
+  };
+}
+
+async function pacienteListo(e: Escenario, nombre: string, cama: string): Promise<string> {
+  const { estanciaId } = await pacienteEn(e.s, {
+    nombre,
+    cama,
+    protocolo: true,
+    ingresoHaceHoras: 30,
+  });
+  await completarProtocolo(e.s, estanciaId);
+  return uuid(estanciaId);
+}
+
+const LARGOS = [
+  {
+    nombre: "María de los Ángeles Concepción Hernández Villanueva",
+    dx: "Fractura conminuta intraarticular de radio distal derecho con desplazamiento dorsal",
+    cx: "Reducción abierta y fijación interna con placa volar bloqueada de ángulo variable",
+  },
+  {
+    nombre: "José Guadalupe Bartolomé Chuc Canché Escalante",
+    dx: "Fractura intertrocantérica inestable de cadera izquierda en paciente anticoagulado",
+    cx: "Osteosíntesis con clavo cefalomedular largo y tornillo de compresión",
+  },
+  {
+    nombre: "Ana Sofía Guadalupe Pech Tzuc de la Cruz Montalvo",
+    dx: "Lesión completa del ligamento cruzado anterior con ruptura del menisco medial",
+    cx: "Reconstrucción artroscópica con injerto autólogo de isquiotibiales",
+  },
+];
+
+/**
+ * Datos pesados: tres cirugías de consulta externa en el MISMO turno (matutino de mañana) con
+ * nombres y diagnósticos largos, cada una con material pedido, incapacidad por riesgo de trabajo de
+ * más de 100 días y sangre; mañana es festivo; se publica y luego se mueve una (cambió tras
+ * publicar). Una más en el vespertino de hoy. En la cola, un paciente de Piso listo y otro de
+ * consulta externa con nombre largo.
+ */
+async function sembrarPesados(e: Escenario) {
+  const medico = await dispositivoDe(e.servicioId, e.j.medicos[0]);
+  const jefe = await clienteJefe(e.j);
+  const hace = (n: number) => fecha(psql(`select '${e.hoy}'::date - ${n}`));
+  const solicitar = async (nombre: string, dx: string, cx: string) => {
+    const { data, error } = await medico.schema("app").rpc("fn_solicitar_externa", {
+      p_paciente: { nss: nssFicticio(), agregado: "1M1980OR", nombre, edad: 47 },
+      p_cirugia: {
+        diagnostico_cie10: "S52.5",
+        diagnostico_texto: dx,
+        procedimiento_cie9: "79.32",
+        procedimiento_texto: cx,
+        prioritaria: false,
+        ruta: "ambulatoria",
+      },
+      p_protocolo: {
+        laboratorios: { ok: true, fecha: hace(5) },
+        vpo: { ok: true, fecha: hace(5) },
+        vpa: { ok: true, fecha: hace(5) },
+      },
+      p_incapacidad: { tiene: true, tipo: "riesgo_trabajo", inicio: hace(140) },
+      p_material: { requiere: true, texto: "Placa bloqueada de ángulo variable y tornillos" },
+      p_clave: randomUUID(),
+    });
+    expect(error).toBeNull();
+    return uuid(
+      psql(`select cirugia_id from public.solicitudes_externa where id = '${uuid(String(data))}'`),
+    );
+  };
+  const programar = async (cirugia: string, dia: string, minuto: number, duracion: number) => {
+    const { data: inicio } = await jefe
+      .schema("app")
+      .rpc("instante_quirofano", { p_fecha: dia, p_minuto: minuto });
+    const { data, error } = await jefe.schema("app").rpc("fn_programar", {
+      p_cirugia: cirugia,
+      p_estancia: null as unknown as string,
+      p_sala: e.salaId,
+      p_inicio: String(inicio),
+      p_duracion_min: duracion,
+      p_sangre: { paquetes: 2, tipo: "O-" } as unknown as string,
+      p_clave: randomUUID(),
+    });
+    expect(error).toBeNull();
+    return uuid(String((data as { programacion_id: string }).programacion_id));
+  };
+  const suf = e.s.sufijo;
+  const progs: string[] = [];
+  for (const [i, x] of LARGOS.entries()) {
+    const c = await solicitar(`${x.nombre} ${suf}`, x.dx, x.cx);
+    progs.push(await programar(c, e.manana, [480, 615, 750][i], i === 2 ? 60 : 90));
+  }
+  // Una de hoy, en el vespertino.
+  const hoyC = await solicitar(`Paciente Prueba Tarde ${suf}`, LARGOS[0].dx, LARGOS[0].cx);
+  await programar(hoyC, e.hoy, 840, 60);
+  // Mañana es festivo; se publica y luego se mueve la tercera 15 min: «cambió tras publicar».
+  psql(`insert into public.festivos (unidad_id, servicio_id, fecha, nombre, cambio)
+        values ('${e.unidadId}', '${e.servicioId}', '${e.manana}', 'Día de prueba con nombre largo', 'agregado')`);
+  const { error: ePub } = await jefe.schema("app").rpc("fn_publicar_dia", { p_fecha: e.manana });
+  expect(ePub).toBeNull();
+  const { data: nuevo } = await jefe
+    .schema("app")
+    .rpc("instante_quirofano", { p_fecha: e.manana, p_minuto: 765 });
+  const { error: eMov } = await jefe.schema("app").rpc("fn_mover_programacion", {
+    p_programacion: progs[2],
+    p_sala: e.salaId,
+    p_inicio: String(nuevo),
+    p_version: null as unknown as number,
+  });
+  expect(eMov).toBeNull();
+  // En la cola: uno de Piso listo y uno de consulta externa con nombre largo.
+  const piso = await pacienteListo(e, `Paciente Prueba Hoy Mismo ${suf}`, "421");
+  await solicitar(
+    `Bartolomé Eustaquio Hernández de la Concepción ${suf}`,
+    LARGOS[2].dx,
+    LARGOS[2].cx,
+  );
+  return { piso };
+}
+
+/** Datos normales: una o dos cirugías por turno, nombres comunes, sin etiquetas de más. */
+async function sembrarNormales(e: Escenario) {
+  const medico = await dispositivoDe(e.servicioId, e.j.medicos[0]);
+  const jefe = await clienteJefe(e.j);
+  const hace = (n: number) => fecha(psql(`select '${e.hoy}'::date - ${n}`));
+  const nombres = ["Ana Pech", "Luis Chan", "Rosa May", "Pedro Uc", "Elena Ku", "Jorge Can"];
+  let k = 0;
+  for (let d = 0; d < 5; d++) {
+    const dia = fecha(psql(`select '${e.hoy}'::date + ${d}`));
+    for (const [minuto, dur] of d % 2
+      ? [
+          [480, 90],
+          [840, 120],
+        ]
+      : [
+          [480, 90],
+          [630, 90],
+          [900, 60],
+        ]) {
+      const { data, error } = await medico.schema("app").rpc("fn_solicitar_externa", {
+        p_paciente: {
+          nss: nssFicticio(),
+          agregado: "1M1980OR",
+          nombre: `${nombres[k++ % 6]} Prueba`,
+          edad: 40,
+        },
+        p_cirugia: {
+          diagnostico_cie10: "S52.5",
+          diagnostico_texto: "Fractura de radio distal",
+          procedimiento_cie9: "79.32",
+          procedimiento_texto: "RAFI de radio",
+          prioritaria: false,
+          ruta: "ambulatoria",
+        },
+        p_protocolo: {
+          laboratorios: { ok: true, fecha: hace(5) },
+          vpo: { ok: true, fecha: hace(5) },
+          vpa: { ok: true, fecha: hace(5) },
+        },
+        p_incapacidad: { tiene: false },
+        p_material: { requiere: false },
+        p_clave: randomUUID(),
+      });
+      expect(error).toBeNull();
+      const cirugia = uuid(
+        psql(
+          `select cirugia_id from public.solicitudes_externa where id = '${uuid(String(data))}'`,
+        ),
+      );
+      const { data: inicio } = await jefe
+        .schema("app")
+        .rpc("instante_quirofano", { p_fecha: dia, p_minuto: minuto });
+      const { error: e2 } = await jefe.schema("app").rpc("fn_programar", {
+        p_cirugia: cirugia,
+        p_estancia: null as unknown as string,
+        p_sala: e.salaId,
+        p_inicio: String(inicio),
+        p_duracion_min: dur,
+        p_clave: randomUUID(),
+      });
+      expect(e2).toBeNull();
+    }
+  }
+}
+
+async function entrarJefe(page: Page, j: Jefatura) {
+  await page.context().clearCookies();
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
+}
+
+async function entrarComo(page: Page, j: Jefatura, nombre: string) {
+  await page.context().clearCookies();
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, nombre)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+}
+
+const tablero = (page: Page) => page.locator("[data-tablero]");
+const cajon = (page: Page) => page.locator("[data-cajon]");
+const botonCola = (page: Page) => page.locator("[data-boton-por-programar]");
+
+/** Arrastre con ratón de `desde` a `hasta` (el destino se busca cuando el cajón ya se quitó). */
+async function arrastrar(page: Page, desde: string, hasta: string) {
+  // El cajón termina de entrar (se desliza 0.32 s) antes de medir el renglón.
+  await page.waitForTimeout(450);
+  const a = (await page.locator(desde).boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + Math.min(a.height / 2, 24));
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 14, a.y + 20, { steps: 4 });
+  // Fuera del cajón: se quita solo y deja libre el tablero.
+  await page.mouse.move(a.x + a.width + 80, a.y + 40, { steps: 8 });
+  await expect(page.locator(".qx-copia")).toBeVisible();
+  await expect(cajon(page)).not.toHaveAttribute("data-abierto", "");
+  const destino = page.locator(hasta);
+  // Se apunta a su primer hueco «Libre» (la celda del día puede ser más alta que la ventana).
+  const blanco = (await destino.locator("[data-hueco]").count())
+    ? destino.locator("[data-hueco]").first()
+    : destino;
+  await blanco.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  // El centro de lo que se ve de él (lejos de los bordes, donde el tablero se desplaza solo).
+  const b = (await blanco.boundingBox())!;
+  const t = (await tablero(page).boundingBox())!;
+  const y = Math.min(Math.max(b.y + b.height / 2, t.y + 90), t.y + t.height - 70);
+  await page.mouse.move(b.x + b.width / 2, y, { steps: 14 });
+  await expect(destino).toHaveAttribute("data-encima", "ok");
+  await page.mouse.up();
+}
+
+test.describe("el tablero manda (computadora, el jefe)", () => {
+  test.use({ viewport: { width: 1280, height: 860 } });
+
+  test("una barra, el tablero a todo lo ancho y alto, el cajón y programar para hoy", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const { piso } = await sembrarPesados(e);
+    await entrarJefe(page, e.j);
+    await page.goto("/quirofano");
+    await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
+    await expect(tablero(page)).toBeVisible();
+
+    // El tablero llena el panel: ocupa casi todo el alto de la ventana y la página no se desplaza.
+    const caja = (await tablero(page).boundingBox())!;
+    expect(caja.height).toBeGreaterThan(860 * 0.72);
+    expect(caja.width).toBeGreaterThan(1280 - 252 - 60);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
+      861,
+    );
+    // Sin la tarjeta grande de urgencias ni los botones duplicados de la consulta externa.
+    await expect(page.locator("[data-urgencias-guardia]")).toBeHidden();
+    await expect(page.locator("[data-acciones-externa]")).toHaveCount(0);
+    // Abre en la semana de hoy, con hoy a la vista y resaltado; ayer, apagado (si está en ella).
+    const colHoy = page.locator(`[data-col-dia="${e.hoy}"]`);
+    if (
+      (await page.locator(`[data-col-dia]`).count()) &&
+      new Date(`${e.hoy}T12:00:00Z`).getUTCDay()
+    )
+      await expect(colHoy).toBeInViewport();
+    if (await page.locator(`[data-col-dia="${e.hoy}"]`).count())
+      await expect(colHoy).toHaveAttribute("data-hoy", "");
+    if (await page.locator(`[data-col-dia="${e.ayer}"]`).count())
+      await expect(page.locator(`[data-col-dia="${e.ayer}"]`)).toHaveAttribute("data-pasado", "");
+
+    // «Por programar»: cerrado de entrada; se abre, se oculta y vuelve a abrirse.
+    await expect(cajon(page)).not.toHaveAttribute("data-abierto", "");
+    await botonCola(page).click();
+    await expect(cajon(page)).toHaveAttribute("data-abierto", "");
+    await expect(cajon(page).getByRole("group", { name: "Cola", exact: true })).toBeVisible();
+    await cajon(page).locator("[data-ocultar-cajon]").click();
+    await expect(cajon(page)).not.toHaveAttribute("data-abierto", "");
+    await botonCola(page).click();
+    await expect(cajon(page).locator(`[data-fila-cola="${piso}"]`)).toBeVisible();
+
+    // Programar PARA HOY (decisión del jefe): del cajón al nocturno de hoy, de punta a punta.
+    await page.goto(`/quirofano?vista=dia&fecha=${e.hoy}`);
+    await botonCola(page).click();
+    await arrastrar(
+      page,
+      `[data-cajon] [data-fila-cola="${piso}"]`,
+      `[data-celda="${e.hoy}|${e.salaId}|nocturno"]`,
+    );
+    const hoja = page.getByRole("dialog", { name: "Programar" });
+    await expect(hoja).toBeVisible();
+    await hoja
+      .getByRole("group", { name: "Duración" })
+      .getByRole("button", { name: "1 h", exact: true })
+      .click();
+    await hoja.getByRole("button", { name: "Programar", exact: true }).click();
+    await expect(hoja).toBeHidden();
+    await expect
+      .poll(() =>
+        psql(`select p.fecha from public.cirugias c
+                join public.programaciones_quirofano p on p.id = c.programacion_actual_id
+               where c.estancia_id = '${piso}'`),
+      )
+      .toBe(e.hoy);
+    await expect(
+      page.locator(`[data-celda="${e.hoy}|${e.salaId}|nocturno"] .qx-cx`, {
+        hasText: "Paciente Prueba Hoy Mismo",
+      }),
+    ).toBeVisible();
+
+    // Un día que ya pasó: apagado y no recibe. Tocar al paciente y luego el turno de ayer.
+    await page.goto(`/quirofano?vista=dia&fecha=${e.ayer}`);
+    await expect(page.locator(`[data-celda^="${e.ayer}|"]`).first()).toHaveAttribute(
+      "data-pasado",
+      "",
+    );
+    await botonCola(page).click();
+    await cajon(page)
+      .getByRole("button", { name: /^Externa/ })
+      .click();
+    await cajon(page).locator("[data-fila-cola]").first().click();
+    await expect(page.getByText(/Toca un turno para/)).toBeVisible();
+    await page.locator(`[data-celda="${e.ayer}|${e.salaId}|vespertino"]`).click();
+    await expect(
+      page.getByRole("status").getByText("Ese día ya pasó. No se programó."),
+    ).toBeVisible();
+    // Ningún texto de la app dice «de mañana en adelante».
+    await expect(page.getByText(/de mañana en adelante/)).toHaveCount(0);
+  });
+});
+
+test.describe("tocar al paciente y luego el turno (teléfono, el jefe)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("«Por programar» y «Urgencias» flotan abajo; el cajón sube; tocar y elegir el turno", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    await sembrarPesados(e);
+    await entrarJefe(page, e.j);
+    await page.goto(`/quirofano?vista=dia&fecha=${e.manana}`);
+    const flotantes = page.locator(".qy-flotantes");
+    await expect(flotantes.locator("[data-boton-por-programar]")).toBeVisible();
+    await expect(flotantes.locator("[data-boton-urgencias]")).toBeVisible();
+    // El tablero ocupa la pantalla (menos la barra de arriba y las pestañas).
+    expect((await tablero(page).boundingBox())!.height).toBeGreaterThan(844 * 0.55);
+    await flotantes.locator("[data-boton-por-programar]").tap();
+    await expect(cajon(page)).toHaveAttribute("data-abierto", "");
+    await cajon(page)
+      .getByRole("button", { name: /^Externa/ })
+      .tap();
+    await cajon(page).locator("[data-fila-cola]").first().tap();
+    await expect(cajon(page)).not.toHaveAttribute("data-abierto", "");
+    await expect(page.getByText(/Toca un turno para/)).toBeVisible();
+    const hueco = page.locator(`[data-celda="${e.manana}|${e.salaId}|vespertino"] [data-hueco]`);
+    await hueco.first().scrollIntoViewIfNeeded();
+    await hueco.first().tap();
+    await expect(page.getByRole("dialog", { name: "Programar" })).toBeVisible();
+  });
+});
+
+/* ── Cero colisiones, recorriendo TODO el tablero ─────────────────────────────────────────────── */
+
+/** Lo que el marco recorta a propósito (es de Acceso, no de Quirófano; anotado en I4). */
+async function filtroMarco(page: Page) {
+  const marco =
+    (await page
+      .locator('nav[aria-label="Secciones"]')
+      .textContent()
+      .catch(() => null)) ?? "";
+  const sin = (x: string) => x.replace(/[\s·]+/g, "");
+  return (f: string) => {
+    const t = /«(.+)»/.exec(f)?.[1];
+    if (f.includes("Residente · R2 · Guardia")) return false;
+    return !(t && !f.startsWith("encimados") && sin(marco).includes(sin(t)));
+  };
+}
+
+/**
+ * Recorre el tablero por dentro (de lado y hacia abajo, una pantalla a la vez) y en cada lugar
+ * busca choques en lo que se ve. Además: la página no se desplaza de lado y ningún botón de la
+ * barra se sale de la ventana.
+ */
+async function sinChoques(page: Page, donde: string) {
+  const deja = await filtroMarco(page);
+  const pasos = await tablero(page).evaluate((el) => {
+    const out: [number, number][] = [];
+    const dx = Math.max(80, el.clientWidth - 60);
+    const dy = Math.max(80, el.clientHeight - 60);
+    for (let y = 0; ; y += dy) {
+      for (let x = 0; ; x += dx) {
+        out.push([
+          Math.min(x, el.scrollWidth - el.clientWidth),
+          Math.min(y, el.scrollHeight - el.clientHeight),
+        ]);
+        if (x >= el.scrollWidth - el.clientWidth) break;
+      }
+      if (y >= el.scrollHeight - el.clientHeight) break;
+    }
+    return out;
+  });
+  for (const [x, y] of pasos) {
+    await tablero(page).evaluate((el, [a, b]) => el.scrollTo(a, b), [x, y] as const);
+    await page.waitForTimeout(60);
+    const f = (await colisiones(page)).filter(deja);
+    expect(f, `${donde} · desplazado ${x},${y}`).toEqual([]);
+  }
+  await tablero(page).evaluate((el) => el.scrollTo(0, 0));
+  const fuera = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    const malos = [...document.querySelectorAll<HTMLElement>(".qy-barra button, .qy-barra a")]
+      .filter((x) => {
+        const r = x.getBoundingClientRect();
+        return r.width > 2 && (r.right > w + 1 || r.left < -1);
+      })
+      .map((x) => x.textContent?.trim().slice(0, 30));
+    return { ancho: document.documentElement.scrollWidth > w + 1, malos };
+  });
+  expect(fuera, donde).toEqual({ ancho: false, malos: [] });
+}
+
+const ANCHOS = [1440, 1280, 1024, 820, 390, 320];
+
+async function bateria(page: Page, e: Escenario, rol: string) {
+  for (const vista of ["semana", "dia"] as const) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/quirofano?vista=${vista}&fecha=${e.manana}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
+    await expect(tablero(page)).toBeVisible();
+    // La franja del día con sus avisos desplegados (festivo, material y lo que cambió).
+    if (vista === "dia") {
+      const av = page.locator("[data-avisos-del-dia]");
+      await expect(av).toBeVisible();
+      await av.click();
+    }
+    for (const ancho of ANCHOS)
+      for (const tema of ["light", "dark"] as const) {
+        await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+        await page.emulateMedia({ colorScheme: tema });
+        await page.waitForTimeout(250);
+        const donde = `${rol} · ${vista} · ${ancho} · ${tema}`;
+        // Cajón cerrado: el tablero completo.
+        await expect(cajon(page)).not.toHaveAttribute("data-abierto", "");
+        await sinChoques(page, `${donde} · cajón cerrado`);
+        // Cajón abierto: lo de adentro y lo que queda a la vista del tablero.
+        await botonCola(page).filter({ visible: true }).first().click();
+        await expect(cajon(page)).toHaveAttribute("data-abierto", "");
+        await page.waitForTimeout(380);
+        for (const pestana of [/^Piso/, /^Externa/, /^Suspendidas/]) {
+          await cajon(page).getByRole("button", { name: pestana }).click();
+          expect(await colisiones(page, "[data-cajon]"), `${donde} · cajón ${pestana}`).toEqual([]);
+        }
+        await sinChoques(page, `${donde} · cajón abierto`);
+        await cajon(page).locator("[data-ocultar-cajon]").click();
+        await expect(cajon(page)).not.toHaveAttribute("data-abierto", "");
+        await page.waitForTimeout(380);
+      }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
+test.describe("cero colisiones con datos pesados", () => {
+  test.setTimeout(900_000);
+
+  test("jefe: 1440 a 320, claro y oscuro, cajón cerrado y abierto, Semana y Día", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    await sembrarPesados(e);
+    await entrarJefe(page, e.j);
+    await bateria(page, e, "jefe");
+    // Urgencias y «sin cierre» en su hoja, sin choques.
+    await page.goto(`/quirofano?vista=semana&fecha=${e.manana}`);
+    await page.locator("[data-boton-urgencias]").first().click();
+    await expect(page.getByRole("dialog", { name: "Urgencias de la guardia" })).toBeVisible();
+    expect(await colisiones(page)).toEqual([]);
+  });
+
+  test("médico de base: lo mismo, sin publicar ni programar", async ({ page }) => {
+    const e = await sembrar();
+    await sembrarPesados(e);
+    await entrarComo(page, e.j, e.j.medicos[0]);
+    await bateria(page, e, "médico de base");
+  });
+
+  test("residente: lo mismo", async ({ page }) => {
+    const e = await sembrar();
+    await sembrarPesados(e);
+    await entrarComo(page, e.j, e.j.residente);
+    await bateria(page, e, "residente");
+  });
+});
+
+/* ── Capturas para el jefe (solo con CAPTURAS_QY=1) ────────────────────────────────────────────── */
+
+test.describe("capturas de QY", () => {
+  test.skip(!process.env.CAPTURAS_QY, "Solo con CAPTURAS_QY=1");
+  test.setTimeout(300_000);
+  const RAIZ = resolve("docs/capturas/qy-mi-servicio");
+
+  test("Semana, cajón, arrastre, Día y teléfono con datos pesados", async ({ browser }) => {
+    const e = await sembrar();
+    await sembrarPesados(e);
+    const abrir = async (ancho: number, alto: number, tema: "light" | "dark") => {
+      const ctx = await browser.newContext({
+        viewport: { width: ancho, height: alto },
+        deviceScaleFactor: 2,
+        colorScheme: tema,
+        hasTouch: ancho < 600,
+        isMobile: ancho < 600,
+        extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      });
+      const page = await ctx.newPage();
+      await entrarJefe(page, e.j);
+      return page;
+    };
+    const foto = async (page: Page, nombre: string) => {
+      await page.waitForTimeout(500);
+      await guardarCaptura(page, `${RAIZ}/${nombre}`, { completa: false });
+    };
+    const ir = async (page: Page, vista: string) => {
+      await page.goto(`/quirofano?vista=${vista}&fecha=${e.manana}`);
+      await expect(tablero(page)).toBeVisible();
+    };
+
+    const p = await abrir(1440, 900, "dark");
+    await ir(p, "semana");
+    await foto(p, "1-1440-oscuro-semana");
+    await botonCola(p).click();
+    await foto(p, "2-1440-oscuro-cajon-abierto");
+    await p.waitForTimeout(450);
+    // A medio camino: el cajón ya se quitó y el fantasma va en la mano.
+    const fila = cajon(p).locator("[data-fila-cola]").first();
+    const a = (await fila.boundingBox())!;
+    await p.mouse.move(a.x + a.width / 2, a.y + 24);
+    await p.mouse.down();
+    await p.mouse.move(a.x + a.width / 2 + 14, a.y + 30, { steps: 4 });
+    await p.mouse.move(a.x + a.width + 120, a.y + 60, { steps: 8 });
+    const t0 = (await tablero(p).boundingBox())!;
+    await p.mouse.move(t0.x + t0.width * 0.62, t0.y + t0.height * 0.45, { steps: 12 });
+    await expect(p.locator(".qx-copia")).toBeVisible();
+    await expect(cajon(p)).not.toHaveAttribute("data-abierto", "");
+    await guardarCaptura(p, `${RAIZ}/3-1440-oscuro-arrastre-a-medio-camino`, { completa: false });
+    await p.keyboard.press("Escape");
+    await p.mouse.move(5, 5);
+    await p.mouse.up();
+    await ir(p, "dia");
+    await foto(p, "4-1440-oscuro-dia-con-horas");
+    await p.context().close();
+
+    const c = await abrir(1280, 860, "light");
+    await ir(c, "semana");
+    await foto(c, "5-1280-claro-semana");
+    await c.context().close();
+
+    const t = await abrir(390, 844, "dark");
+    await ir(t, "dia");
+    await foto(t, "6-390-oscuro-telefono");
+    await t.context().close();
+  });
+
+  test("Semana con datos normales: los tres turnos y la colegiada sin desplazar", async ({
+    browser,
+  }) => {
+    const e = await sembrar();
+    await sembrarNormales(e);
+    const ctx = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 2,
+      colorScheme: "dark",
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const page = await ctx.newPage();
+    await entrarJefe(page, e.j);
+    await page.goto("/quirofano?vista=semana");
+    await expect(tablero(page)).toBeVisible();
+    // Sin desplazar hacia abajo: caben los tres turnos y el renglón de colegiada.
+    const t = await tablero(page).evaluate((el) => [el.scrollHeight, el.clientHeight]);
+    expect(t[0]).toBeLessThanOrEqual(t[1] + 1);
+    await page.waitForTimeout(500);
+    await guardarCaptura(page, `${RAIZ}/7-1440-oscuro-semana-datos-normales`, { completa: false });
+    await ctx.close();
+  });
+});

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { abrirPorProgramar, detalleDelPaciente } from "./apoyo/mi-servicio";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -179,6 +180,7 @@ test.describe("Tablero del jefe (1280)", () => {
     await entrarJefe(page, j);
     await page.goto("/quirofano");
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
+    await abrirPorProgramar(page);
     const cola = page.getByRole("group", { name: "Cola" });
     await cola.getByRole("button", { name: /^Externa/ }).click();
     await expect(page.locator(`[data-fila-cola="${ca}"]`)).toContainText(a);
@@ -206,8 +208,8 @@ test.describe("Tablero del jefe (1280)", () => {
     await contexto.close();
     await expect(page.locator(`[data-fila-cola="${ca}"]`)).toHaveCount(0, { timeout: 30_000 });
 
-    // El jefe retira la otra desde su detalle, con un motivo propio.
-    await page.locator(`[data-fila-cola="${cb}"]`).click();
+    // El jefe retira la otra desde su detalle (toca al paciente → «Detalle»), con un motivo propio.
+    await detalleDelPaciente(page, page.locator(`[data-fila-cola="${cb}"]`));
     const boton = page.locator("[data-retirar-solicitud]");
     await expect(boton).toBeVisible();
     await boton.click();

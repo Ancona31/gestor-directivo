@@ -3,7 +3,7 @@
 import { Icono } from "@/componentes/ui";
 import { duracionCorta, horaDeMinuto } from "@/lib/dominio/quirofano/tiempo";
 import type { CirugiaTablero, PacienteCola } from "@/lib/dominio/quirofano/tablero/tipos";
-import { IconoConBurbuja, IconoMaterial, SangreCorta } from "./Piezas";
+import { IconoConBurbuja, IconoMaterial, PildoraIncapacidad, SangreCorta } from "./Piezas";
 
 /** Altura según la duración: corta (≤ 1 h 30), media (≤ 2 h 30) o larga. */
 export const tamanoDe = (min: number) => (min <= 90 ? "s" : min <= 150 ? "m" : "l");
@@ -50,6 +50,11 @@ export function IconosCirugia({
 
 export interface PropsTarjetaCirugia {
   cirugia: CirugiaTablero;
+  /** Con la hora de fin a la vista (vista Día: «08:00–10:30»). */
+  conFin?: boolean;
+  /** Hoy de la unidad y el umbral de «prolongada»: la píldora RT/EG (consulta externa). */
+  hoy?: string;
+  prolongadaDias?: number;
   /** Se puede arrastrar (jefe, fecha futura, sala propia). */
   movible: boolean;
   /** Recién movida o programada: aparece con un pulso. */
@@ -59,9 +64,19 @@ export interface PropsTarjetaCirugia {
 
 /**
  * Tarjeta compacta (Ángel, 10-dic): hora, nombre, diagnóstico y cirugía; barra de color (piso azul,
- * externa turquesa), iconos con burbuja y altura según la duración. Todo lo demás, al tocar.
+ * externa turquesa), iconos con burbuja y altura según la duración. Todo lo demás, al tocar. Nada se
+ * recorta ni lleva «…» (QY, «cero colisiones»): el texto parte renglón y la columna tiene un ancho
+ * mínimo en el que caben sus palabras.
  */
-export function TarjetaCirugia({ cirugia: c, movible, nueva, alTocar }: PropsTarjetaCirugia) {
+export function TarjetaCirugia({
+  cirugia: c,
+  movible,
+  nueva,
+  alTocar,
+  hoy,
+  prolongadaDias,
+  conFin = false,
+}: PropsTarjetaCirugia) {
   const hora = horaDeMinuto(c.inicioMin);
   const fin = horaDeMinuto(c.inicioMin + c.duracionMin);
   return (
@@ -80,8 +95,11 @@ export function TarjetaCirugia({ cirugia: c, movible, nueva, alTocar }: PropsTar
       onClick={(e) => alTocar(c, e.currentTarget)}
     >
       <span className="qx-cx-h">
-        <span className="qx-cx-t">{hora}</span>
+        <span className="qx-cx-t">{conFin ? `${hora}–${fin}` : hora}</span>
         <span className="qx-mis">
+          {c.origen === "externa" && c.incapacidad && hoy ? (
+            <PildoraIncapacidad incapacidad={c.incapacidad} hoy={hoy} umbral={prolongadaDias} />
+          ) : null}
           <IconosCirugia c={c} />
         </span>
       </span>

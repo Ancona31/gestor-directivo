@@ -25,27 +25,39 @@ export function UrgenciasDeLaGuardia({
   guardiaTexto,
   urgencias,
   sinCerrar,
+  enHoja = false,
 }: {
   zona: string;
   guardiaTexto: string;
   urgencias: Urgencia[];
   sinCerrar: Urgencia[];
+  /** Dentro de la hoja del botón «Urgencias» de «Mi servicio» (QY): sin título propio. */
+  enHoja?: boolean;
 }) {
-  const [verAnteriores, setVerAnteriores] = useState(false);
+  const [verAnteriores, setVerAnteriores] = useState(enHoja);
   return (
     <section
       aria-label="Urgencias de la guardia"
-      className="esquina-continua mb-5 overflow-hidden rounded-grupo bg-superficie"
+      className={clases(
+        "esquina-continua overflow-hidden rounded-grupo bg-superficie",
+        enHoja ? "" : "mb-5",
+      )}
       data-urgencias-guardia=""
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+        {enHoja ? (
+          <span className="min-w-[9rem] flex-1 text-pie text-texto-secundario">
+            {urgencias.length ? `${urgencias.length} en esta guardia` : "Ninguna en esta guardia"}
+          </span>
+        ) : null}
         <span
+          hidden={enHoja}
           aria-hidden="true"
           className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-rojo-suave text-rojo-texto"
         >
           <Icono nombre="ambulancia" tamano={18} grosor={2.2} />
         </span>
-        <h2 className="min-w-[11rem] flex-1 text-cuerpo font-semibold text-texto">
+        <h2 hidden={enHoja} className="min-w-[11rem] flex-1 text-cuerpo font-semibold text-texto">
           Urgencias de la guardia{" "}
           <BurbujaIcono
             titulo={guardiaTexto}
