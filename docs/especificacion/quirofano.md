@@ -78,3 +78,14 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
 - **Cirugía sin cierre** [Ángel]: «El cierre debe agregarse como pendiente prioritario a la guardia donde se realizaron estas cirugías, incluidas las de urgencias; debe haber aviso al jefe de que no están cerradas».
 - **Cirugía que no se hace a un internado** [Ángel]: «Debe regresar a la cola, pero no siempre listo para programar; solo debe regresar a listo para programar si los motivos de suspensión no fueron inherentes al paciente… Si la suspensión fue por falta de material, falta de tiempo, falla en la infraestructura del quirófano, etc., entonces sí regresa como listo para programar; tienes que coordinarte con Piso para esto». Pendiente de confirmar: la clasificación causa por causa.
 - **Causas y regreso a la cola** [Aceptada, 11-dic]: suspensión por Material, Recursos del hospital, Fuerza mayor y «Mal programado» → regresa listo; «Por indicación médica», «Protocolo administrativo incompleto» y todo el grupo Paciente (incluidas «No se presentó» y «Sin vigencia de derechos») → regresa detenido. **La cancelación es definitiva y no regresa a ninguna cola**; el internado sigue en el censo sin cirugía pendiente.
+
+## Pendiente por construir, anotado el 12-dic (material en pacientes de piso)
+
+[Ángel]: «llega una fractura y al ingreso debe decir: ¿este paciente requiere cirugía? Sí. ¿Requiere material de osteosíntesis? Sí o no. Y así es como se autoriza el material… el material de los pacientes de piso se debe escoger desde que se va a programar. Debe haber esa opción, o escogerlo desde el ingreso para irlo seleccionando de una vez.»
+
+Estado hoy: Quirófano solo sabe que un paciente de piso requiere material si alguien pidió «Material de osteosíntesis» al iniciar su protocolo quirúrgico en Piso (pendiente `material_osteosintesis`, opcional) o si ya tiene vale; si nadie lo marcó, al programar sale «no requiere material». No existe la pregunta obligatoria sí/no, ni se puede elegir el material (sistemas y piezas) al programar.
+
+Por construir:
+1. Pregunta obligatoria «¿Requiere material de osteosíntesis? Sí / No» cuando el paciente de piso queda para cirugía (ingreso / inicio de protocolo). Es pantalla de Piso: encargo a Piso o autorización expresa.
+2. Elegir el material al programar desde el tablero (y poder corregir el sí/no ahí mismo): panel de pedido de la etapa 5 (Q5A, detenida).
+3. Opción de elegirlo desde el ingreso con el mismo panel.
