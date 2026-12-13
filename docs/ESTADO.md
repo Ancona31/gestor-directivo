@@ -342,3 +342,7 @@ Pendiente:
 - Quirófano debe aceptar `labs_alterados` en su `fn_programar` y pintar el letrero (su siguiente tanda).
 - Encargos de Quirófano para Piso: `docs/estado/reportes/i4-integracion-etapa3.md`, sección «Encargos a Piso»; presentarlos a Ángel antes de construir.
 - Ajenas: `acceso-entrada:247` («PIN obvio») falló en local del escritor; `pase-de-visita:327` intermitente; `residentes-guardias` entre 05:00 y 07:00 de Mérida.
+
+## Anotado por Ángel el 13 dic (sin construir; revisar el flujo con él)
+
+- Paciente **programado para cirugía al día siguiente**: sus pendientes de preparación (indicar ayuno, suspender anticoagulantes, preparar para quirófano, cruzar paquetes si se pidieron) deben generarse **solos** y aparecer en el **modo pendientes**. Hoy parte existe, pero en el modo pendientes no salen, y se pueden olvidar. Falta revisar qué está construido, dónde se muestra y qué corresponde a Piso y qué a Quirófano.
