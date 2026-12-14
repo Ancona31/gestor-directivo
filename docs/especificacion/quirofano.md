@@ -100,3 +100,12 @@ Por construir:
 1. Ese ingreso crea (o liga) una cirugía de urgencia ya realizada: cuenta en las cirugías del día y en las urgencias de la guardia en que se operó, y pide su cierre (datos de la cirugía) como cualquier urgencia.
 2. En la entrega de guardia aparece como ingreso Y como cirugía, y el paciente queda registrado como posoperado.
 3. Va junto con el encargo E3 (ingreso «De la consulta externa» con motivo y ligado de cirugía): misma pantalla de ingreso de Piso; la base de Quirófano (`cirugia_urgencias`, `fn_ligar_cirugia`, disparador de 0951) ya existe en parte. Requiere coordinación con Piso o autorización expresa.
+
+## Pendiente por revisar y corregir, anotado el 14-dic (cerrar la cirugía)
+
+[Ángel]: «tenía programada una cirugía, la cual no se cerró, entonces la quise cerrar de manera manual… desde el tablero de programación… Y apareció una leyenda que dice que los datos cambiaron y que se tenía que reimprimir una hoja, que es un cambio después de publicar, pero no sé por qué… si lo que yo hice fue completar la cirugía de manera manual.» «El pendiente… "completar cirugía"… directamente de la tarjeta de piso del paciente se generó como un pendiente simple… únicamente da la opción de completarlo como hecho, pero no te abre directamente el formulario para completar la cirugía.» «Todavía me falta verificar… completar con el QR.»
+
+Por revisar y corregir (sin construir aún):
+1. Cerrar una cirugía (a mano o por QR) NO debe marcar «cambió después de publicar» ni pedir «reimprimir su hoja»: esa marca es solo para cambios de programación (sala, hora, día, paciente). Revisar qué escritura del cierre dispara la marca de Q3A y excluirla; lo mismo para suspender y cancelar.
+2. El pendiente prioritario «Cerrar la cirugía» en la tarjeta de Piso hoy es un pendiente simple que solo se palomea: debe abrir el formulario de cierre de Quirófano y cumplirse solo al registrar el cierre, nunca con una palomita. Es pantalla de Piso (ya estaba en los encargos a Piso): coordinar o pedir autorización.
+3. Probar de punta a punta el cierre por QR en el sitio de pruebas (Ángel aún no lo verifica).
