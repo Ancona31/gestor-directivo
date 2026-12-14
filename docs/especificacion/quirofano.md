@@ -119,3 +119,4 @@ Por construir:
 2. Al registrar el cierre, el pendiente de Piso «salida del operado» se cumple solo con esa respuesta; ya no se pregunta en Piso (sin doble captura).
 3. Toca el flujo de salida del operado de Piso (función/estado que hoy usa ese pendiente): coordinar con Piso o pedir autorización expresa; el formulario de cierre es de Quirófano.
 4. Cuenta de toques del cierre: hoy 7; con esta pregunta sube a 8 para internados.
+5. [Ángel, 14-dic] Si el operado se queda «En evolución», falta una razón: hoy hay cuatro (complicación, se agravó, a cargo de otro servicio, traslado a otra unidad). Agregar una quinta, **«Por petición del médico de base»**, que obliga a escribir la razón por la que el médico de base lo dejó. Esa lista de razones es de Piso (coordinar o pedir autorización); debe salir igual en el formulario de cierre y donde Piso la use.
