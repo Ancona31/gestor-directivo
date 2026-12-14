@@ -109,3 +109,13 @@ Por revisar y corregir (sin construir aún):
 1. Cerrar una cirugía (a mano o por QR) NO debe marcar «cambió después de publicar» ni pedir «reimprimir su hoja»: esa marca es solo para cambios de programación (sala, hora, día, paciente). Revisar qué escritura del cierre dispara la marca de Q3A y excluirla; lo mismo para suspender y cancelar.
 2. El pendiente prioritario «Cerrar la cirugía» en la tarjeta de Piso hoy es un pendiente simple que solo se palomea: debe abrir el formulario de cierre de Quirófano y cumplirse solo al registrar el cierre, nunca con una palomita. Es pantalla de Piso (ya estaba en los encargos a Piso): coordinar o pedir autorización.
 3. Probar de punta a punta el cierre por QR en el sitio de pruebas (Ángel aún no lo verifica).
+
+## Pendiente por construir, anotado el 14-dic (cómo sale el operado va en el cierre)
+
+[Ángel]: «después de haber marcado la cirugía completa de manera manual, en el pendiente del paciente sigue saliendo la opción de marcar salida del operado. Al darle clic, dice cómo sale: alta, prealta o en evolución. Este flujo debe estar dentro del formulario de completar cirugía, no debe salir directamente en el piso. Eso se decide por parte del médico que lo operó… Si se va de alta, si es de prealta o todavía no se sabe cuándo se va… sería doble trabajo: completar la cirugía por medio del QR o de manera manual y luego ir al censo y seleccionar que terminó la cirugía… piso no decide cómo se va a ir el paciente, lo decide el médico de base después de que lo opera.»
+
+Por construir:
+1. El formulario de cierre de la cirugía (QR y «Cerrar a mano») pregunta «¿Cómo sale?»: Alta / Prealta / En evolución (todavía no se sabe), para pacientes internados. La respuesta deja al paciente en ese estado en el censo.
+2. Al registrar el cierre, el pendiente de Piso «salida del operado» se cumple solo con esa respuesta; ya no se pregunta en Piso (sin doble captura).
+3. Toca el flujo de salida del operado de Piso (función/estado que hoy usa ese pendiente): coordinar con Piso o pedir autorización expresa; el formulario de cierre es de Quirófano.
+4. Cuenta de toques del cierre: hoy 7; con esta pregunta sube a 8 para internados.
