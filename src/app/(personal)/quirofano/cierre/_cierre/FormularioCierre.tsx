@@ -17,6 +17,8 @@ import {
   AYUDA_HERIDA,
   HERIDAS,
   PASO_MINUTOS,
+  RAZONES_EVOLUCION,
+  SALIDAS_OPERADO,
   SANGRADO_RAPIDO,
   datosCierre,
   datosNoRealizada,
@@ -40,8 +42,9 @@ import "./cierre.css";
 /**
  * Cierre de una cirugía (quirofano-dia.md §3 y §4; maqueta «Cierre por QR»): el mismo formulario
  * para el QR de la hoja y para «Cerrar a mano». En orden y con el menor número de toques (caso
- * normal: 7). El tipo de herida nunca viene marcado. Si no se realizó: suspendida (se reprograma) o
- * cancelada (ya no se opera) con su causa oficial, en dos toques (grupo y motivo).
+ * normal: 7; internado, 8: «¿Cómo sale?», 0964). El tipo de herida nunca viene marcado. Si no se
+ * realizó: suspendida (se reprograma) o cancelada (ya no se opera) con su causa oficial, en dos toques
+ * (grupo y motivo).
  */
 
 type Fin =
@@ -154,6 +157,7 @@ export function FormularioCierre({
         cantidad: m.cantidad,
       })),
       ahora,
+      internado: c.internado === true,
     }),
   );
   const [intento, setIntento] = useState(false);
@@ -595,6 +599,77 @@ export function FormularioCierre({
               </div>
             )}
           </Pregunta>
+
+          {e.internado ? (
+            <>
+              <Pregunta
+                titulo="¿Cómo sale?"
+                pendiente={e.sale === null}
+                falta={marca("cómo sale") ? "Falta decir cómo sale." : null}
+                id="sale"
+              >
+                <div className="cz-yn cz-3" role="group" aria-label="¿Cómo sale?">
+                  {SALIDAS_OPERADO.map((o) => (
+                    <button
+                      key={o.clave}
+                      type="button"
+                      aria-pressed={e.sale === o.clave}
+                      onClick={() => cambiar((x) => ({ ...x, sale: o.clave }))}
+                    >
+                      {o.texto}
+                      <small>{o.nota}</small>
+                    </button>
+                  ))}
+                </div>
+              </Pregunta>
+              {e.sale === "en_evolucion" ? (
+                <Pregunta
+                  titulo="¿Por qué sigue en evolución?"
+                  pendiente={
+                    e.razon === null || (e.razon === "peticion_base" && !e.razonTexto.trim())
+                  }
+                  falta={
+                    marca("por qué sigue en evolución")
+                      ? e.razon === "peticion_base"
+                        ? "Escribe la razón del médico de base."
+                        : "Falta decir por qué."
+                      : null
+                  }
+                  id="razon"
+                >
+                  <div className="cz-ml" role="group" aria-label="¿Por qué sigue en evolución?">
+                    {RAZONES_EVOLUCION.map((r) => (
+                      <button
+                        key={r.clave}
+                        type="button"
+                        className="cz-op"
+                        aria-pressed={e.razon === r.clave}
+                        onClick={() => cambiar((x) => ({ ...x, razon: r.clave }))}
+                      >
+                        <span className="cz-ck" aria-hidden="true" />
+                        {r.texto}
+                      </button>
+                    ))}
+                  </div>
+                  {e.razon === "peticion_base" ? (
+                    <div className="cz-grp mt-2">
+                      <div className="cz-set">
+                        <input
+                          className="cz-in"
+                          value={e.razonTexto}
+                          maxLength={250}
+                          autoFocus
+                          placeholder="La razón, en pocas palabras"
+                          aria-label="Razón del médico de base"
+                          onChange={(ev) => cambiar((x) => ({ ...x, razonTexto: ev.target.value }))}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                </Pregunta>
+              ) : null}
+            </>
+          ) : null}
         </>
       ) : null}
 
@@ -781,6 +856,15 @@ function Terminado({
               ? `Hb de control: no, sangrado de ${fin.sangrado} ml`
               : undefined,
         },
+        ...(fin.r.sale
+          ? [
+              {
+                icono: "cheque" as const,
+                texto: `Sale: ${SALIDAS_OPERADO.find((o) => o.clave === fin.r.sale)?.texto ?? fin.r.sale}`,
+                detalle: fin.r.saleMotivo ?? "Queda registrado en Piso",
+              },
+            ]
+          : []),
         ...(fin.r.material
           ? [{ icono: "cheque" as const, texto: `Material registrado: ${fin.r.material}` }]
           : []),

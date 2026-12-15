@@ -98,6 +98,36 @@ describe("formulario de cierre", () => {
     expect(sangradoMl({ ...normal(), sangrado: "otro", sangradoOtro: "1.5" })).toBeNull();
   });
 
+  it("internado: «¿Cómo sale?» obligatorio; en evolución, por qué; el médico de base, con razón", () => {
+    const e: EstadoCierre = { ...normal(), internado: true };
+    expect(base().internado).toBe(false);
+    expect(faltan(normal())).toEqual([]);
+    expect(faltan(e)).toEqual(["cómo sale"]);
+    expect(faltan({ ...e, sale: "prealta" })).toEqual([]);
+    expect(faltan({ ...e, sale: "en_evolucion" })).toEqual(["por qué sigue en evolución"]);
+    expect(faltan({ ...e, sale: "en_evolucion", razon: "se_agravo" })).toEqual([]);
+    expect(
+      faltan({ ...e, sale: "en_evolucion", razon: "peticion_base", razonTexto: "  " }),
+    ).toEqual(["por qué sigue en evolución"]);
+    const d = datosCierre({
+      ...e,
+      sale: "en_evolucion",
+      razon: "peticion_base",
+      razonTexto: " Vigilar el colgajo ",
+    });
+    expect(d).toMatchObject({
+      sale: "en_evolucion",
+      razon: "peticion_base",
+      razon_texto: "Vigilar el colgajo",
+    });
+    expect(datosCierre({ ...e, sale: "alta", razon: "se_agravo" })).toMatchObject({
+      sale: "alta",
+      razon: null,
+      razon_texto: null,
+    });
+    expect(datosCierre(normal())).not.toHaveProperty("sale");
+  });
+
   it("arma lo que recibe la base", () => {
     const e = normal();
     expect(todoLoPedido(e)).toBe(true);

@@ -294,6 +294,16 @@ export function DetalleCirugia({
             ? `Piso · cama ${c.cama ?? ""}${c.diasEstancia ? ` · ${c.diasEstancia} días` : ""}`
             : `Consulta externa${c.mandadaPor ? ` · ${c.mandadaPor}` : ""}`}
         </Fila>
+        {c.incapacidad ? (
+          <Fila k="Incapacidad">
+            <PildoraIncapacidad
+              incapacidad={c.incapacidad}
+              hoy={ctx.hoy}
+              umbral={ctx.prolongadaDias}
+            />
+            {pildoraIncapacidad(c.incapacidad, ctx.hoy, ctx.prolongadaDias)?.descripcion}
+          </Fila>
+        ) : null}
         <Fila k="NSS y agregado">
           <span className="tabular-nums">
             {c.nss} · {c.agregado}

@@ -171,6 +171,32 @@ const piso = (o: Partial<PacientePisoBd> = {}): PacientePisoBd => ({
 });
 
 describe("adaptarTablero", () => {
+  it("la incapacidad de las ya programadas (0965): RT/EG con su inicio; sin dato, ninguna", () => {
+    const a = adaptarTablero(
+      tablero({
+        cirugias: [
+          cirugia({ incapacidad_tipo: "RT", incapacidad_inicio: "2026-08-01", prolongada: true }),
+          cirugia({
+            id: "p2",
+            origen: "piso",
+            incapacidad_tipo: "EG",
+            incapacidad_inicio: "2026-12-01",
+          }),
+          cirugia({ id: "p3", incapacidad_tipo: null, incapacidad_inicio: null }),
+          cirugia({ id: "p4" }),
+        ],
+      }),
+      [],
+      [],
+    );
+    expect(a.cirugias.map((c) => c.incapacidad)).toEqual([
+      { tipo: "RT", inicio: "2026-08-01" },
+      { tipo: "EG", inicio: "2026-12-01" },
+      null,
+      null,
+    ]);
+  });
+
   it("convierte el contexto: tramos del servicio, cerrados, festivos y ausencias", () => {
     const a = adaptarTablero(tablero(), [], []);
     expect(a.contexto.hoy).toBe("2026-12-11");

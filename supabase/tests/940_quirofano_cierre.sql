@@ -5,6 +5,8 @@
 -- 1. Cerrar (el residente SÍ cierra): sin tipo de herida no se cierra; la Rx de control nace sola
 --    (0139); la Hb de control solo con más de 100 ml (con 100, no); la programación viva se queda
 --    (el check de 0013 ya no estorba); con material pedido, hay que palomearlo; lo usado se guarda.
+--    0964: el internado dice «¿Cómo sale?» (obligatorio; en evolución, por qué; «por petición del
+--    médico de base», con su razón) y queda su salida del operado de Piso (app.fn_salida_operado).
 -- 2. El QR: el token se canjea con la sesión del mismo servicio, se consume al cerrar y no se
 --    reutiliza; el de la vecina no abre.
 -- 3. Suspender: causa oficial obligatoria (la de cancelación no vale en suspensión); libera la
@@ -112,13 +114,14 @@ language sql security definer as $$
    where p.estancia_id = est and p.regla_clave = clave
 $$;
 -- Un cierre completo con lo mínimo (el caso normal: «fue la planeada», sin complicaciones).
+-- 0964: el internado dice cómo sale (de fábrica aquí, alta; la consulta externa no lo usa).
 create or replace function pg_temp.cierre(sangrado integer, herida text default 'limpia',
-                                          material jsonb default '[]') returns jsonb
+                                          material jsonb default '[]', sale text default 'alta') returns jsonb
 language sql stable as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', sangrado,
     'entrada', now() - interval '3 hours', 'salida', now() - interval '1 hour', 'mayor', true,
-    'herida', herida, 'material', material))
+    'herida', herida, 'material', material, 'sale', sale))
 $$;
 create or replace function pg_temp.hash(token text) returns bytea
 language sql immutable as $$ select pg_catalog.sha256(convert_to(token, 'UTF8')) $$;
@@ -354,11 +357,32 @@ begin
   assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('c1'),
            pg_temp.cierre(200) || jsonb_build_object('salida', now() - interval '4 hours'), 'qr'))
     like '22023: La salida debe ser después de la entrada%';
-  -- Cierra: 200 ml (más de 100: Hb de control), herida contaminada, el DHS usado.
+  -- 0964: internado: «¿Cómo sale?» es obligatorio; en evolución, por qué; por petición del médico de
+  -- base, con su razón escrita. El formulario sabe que está internado.
+  assert (f ->> 'internado')::boolean, f::text;
+  assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('c1'),
+           pg_temp.cierre(200, 'contaminada', '[{"descripcion": "DHS", "cantidad": 1}]') - 'sale', 'qr'))
+    like '22023: Falta decir cómo sale%';
+  assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('c1'),
+           pg_temp.cierre(200, 'contaminada', '[{"descripcion": "DHS", "cantidad": 1}]', 'se_va'), 'qr'))
+    like '22023: Falta decir cómo sale%';
+  assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('c1'),
+           pg_temp.cierre(200, 'contaminada', '[{"descripcion": "DHS", "cantidad": 1}]', 'en_evolucion'), 'qr'))
+    like '22023: Falta decir por qué sigue en evolución%';
+  assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('c1'),
+           pg_temp.cierre(200, 'contaminada', '[{"descripcion": "DHS", "cantidad": 1}]', 'en_evolucion')
+             || '{"razon": "peticion_base", "razon_texto": "   "}', 'qr'))
+    like '22023: Escribe la razón del médico de base%';
+  -- Cierra: 200 ml (más de 100: Hb de control), herida contaminada, el DHS usado; sigue en evolución
+  -- por petición del médico de base.
   r := app.fn_cerrar_cirugia(pg_temp.k('c1'),
          pg_temp.cierre(200, 'contaminada', '[{"descripcion": "DHS", "cantidad": 1, "de_solicitud": true},
-                                             {"clave": "060.200", "descripcion": "Tornillo de compresión", "cantidad": 2}]'),
+                                             {"clave": "060.200", "descripcion": "Tornillo de compresión", "cantidad": 2}]',
+                        'en_evolucion')
+           || '{"razon": "peticion_base", "razon_texto": "Vigilar el colgajo dos días"}',
          'qr', pg_temp.u('91'));
+  assert r ->> 'sale' = 'en_evolucion'
+         and r ->> 'sale_motivo' = 'Por petición del médico de base: Vigilar el colgajo dos días', r::text;
   assert r ->> 'estado' = 'realizada' and (r ->> 'rx_control')::boolean and (r ->> 'hb_control')::boolean, r::text;
   assert (r ->> 'material')::integer = 2, r::text;
   -- Doble toque: no cierra dos veces.
@@ -378,12 +402,25 @@ begin
   assert f -> 'cierre' ->> 'herida' = 'contaminada' and f -> 'cierre' ->> 'por' = 'Residente Seis'
          and f -> 'cierre' ->> 'via' = 'qr', f::text;
   assert jsonb_array_length(f -> 'cierre' -> 'material') = 2, f::text;
+  assert f -> 'cierre' -> 'sale' ->> 'salida' = 'en_evolucion', f::text;
   -- El médico de base cierra el de P2 a mano: 100 ml (no pasa de 100: sin Hb), dentro del tope.
   perform pg_temp.como(pg_temp.u('d5'));
-  r := app.fn_cerrar_cirugia(pg_temp.k('c2'), pg_temp.cierre(100), 'mano');
+  r := app.fn_cerrar_cirugia(pg_temp.k('c2'), pg_temp.cierre(100, 'limpia', '[]', 'prealta'), 'mano');
   assert (r ->> 'rx_control')::boolean and not (r ->> 'hb_control')::boolean and not (r ->> 'tardio')::boolean, r::text;
 end $$;
 reset role;
+-- 0964: la salida del operado quedó con la función de Piso (fn_salida_operado): Piso ya no pide
+-- «Marcar salida del operado» y el paciente queda como si lo hubiera marcado ahí.
+do $$
+begin
+  assert (select string_agg(so.salida || ':' || coalesce(so.motivo, ''), ',') from public.salidas_operado so
+           where so.cirugia_id = pg_temp.k('c1'))
+         = 'en_evolucion:Por petición del médico de base: Vigilar el colgajo dos días';
+  assert (select e.estado::text || '|' || e.estado_motivo from public.estancias e where e.id = pg_temp.k('p1'))
+         = 'en_evolucion|Por petición del médico de base: Vigilar el colgajo dos días';
+  assert (select count(*) from public.salidas_operado so where so.cirugia_id = pg_temp.k('c2') and so.salida = 'prealta') = 1;
+  assert pg_temp.estado(pg_temp.k('p2')) = 'prealta', pg_temp.estado(pg_temp.k('p2'));
+end $$;
 do $$
 declare
   c public.cirugias := pg_temp.cx(pg_temp.k('c1'));

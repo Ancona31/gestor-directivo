@@ -5,6 +5,7 @@ import { BurbujaIcono, Icono, Notificacion } from "@/componentes/ui";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { fechaLarga, mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
+  cambiosDeProgramacion,
   momentoCorto,
   porReimprimir,
   textoCambio,
@@ -78,7 +79,8 @@ export function BandaDelDia({
   const cambios = publicacion?.cambios ?? [];
   const reimprimir = porReimprimir(cambios);
   const quitadas = cambios.filter((c) => c.tipo === "quitada");
-  const hayCambios = cambios.length > 0;
+  // Suspender o cancelar no es un cambio de la programación (0963): se dice, pero no marca el día.
+  const hayCambios = cambiosDeProgramacion(cambios).length > 0;
   const puedePublicarAqui = puedePublicar && !pasado && (n > 0 || !!publicacion);
 
   const publicar = () =>
@@ -212,8 +214,10 @@ export function BandaDelDia({
         <div className="qx-bn-t">
           <b>
             {quitadas.length === 1
-              ? `${quitadas[0].paciente} ya no está programada`
-              : `${quitadas.length} cirugías ya no están programadas`}
+              ? quitadas[0].motivo
+                ? `${quitadas[0].paciente}: se ${quitadas[0].motivo === "suspendida" ? "suspendió" : "canceló"}`
+                : `${quitadas[0].paciente} ya no está programada`
+              : `${quitadas.length} cirugías ya no van`}
           </b>
           <small>Su hoja impresa ya no aplica.</small>
         </div>
@@ -279,7 +283,8 @@ export function BandaDelDia({
           </button>
         ) : null}
         <span className="qy-franja-esp" />
-        {puedePublicarAqui && (!publicacion || hayCambios) ? (
+        {/* Una suspendida o cancelada también deja publicar la versión nueva (sin ella). */}
+        {puedePublicarAqui && (!publicacion || cambios.length > 0) ? (
           <button
             type="button"
             className="qy-franja-pub"

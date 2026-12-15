@@ -67,6 +67,10 @@ export interface CirugiaBd {
   material: { nombre: string; estado: EstadoMaterial; detalle?: string | null } | null;
   sangre: SangreBd | null;
   notas: string | null;
+  /** 0965: la incapacidad (RT/EG) de la cirugía o, en Piso, la abierta del paciente. */
+  incapacidad_tipo?: "RT" | "EG" | null;
+  incapacidad_inicio?: string | null;
+  prolongada?: boolean;
   nombre: string | null;
   ultimo_lote: string | null;
 }
@@ -198,6 +202,10 @@ export function cirugiaDeLaBase(c: CirugiaBd): CirugiaTablero {
     cama: c.cama ?? undefined,
     diasEstancia: c.dias_estancia ?? undefined,
     mandadaPor: c.mandada_por ?? undefined,
+    incapacidad:
+      (c.incapacidad_tipo === "RT" || c.incapacidad_tipo === "EG") && c.incapacidad_inicio
+        ? { tipo: c.incapacidad_tipo, inicio: c.incapacidad_inicio }
+        : null,
     material,
     sangre: sangreDe(c.sangre),
     cambioEnColegiada: null,

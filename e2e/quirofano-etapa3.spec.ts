@@ -182,13 +182,15 @@ async function abrirUrgencias(page: Page) {
   await expect(page.getByRole("dialog", { name: "Urgencias de la guardia" })).toBeVisible();
 }
 
-/** Registra «se realizó» con lo mínimo (sin material pedido): 6 toques. */
+/** Registra «se realizó» con lo mínimo (sin material pedido): 6 toques; internado, 7 («¿Cómo sale?»). */
 async function cerrarRealizada(page: Page) {
   await pregunta(page, "realizada").getByRole("button", { name: "Sí", exact: true }).click();
   await pregunta(page, "planeada").getByRole("button", { name: "Sí", exact: true }).click();
   await pregunta(page, "complicaciones").getByRole("button", { name: "No", exact: true }).click();
   await pregunta(page, "sangrado").getByRole("button", { name: "200 ml" }).click();
   await pregunta(page, "herida").getByRole("button", { name: "Limpia", exact: true }).click();
+  const sale = pregunta(page, "sale");
+  if (await sale.count()) await sale.getByRole("button", { name: /^Alta/ }).click();
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("heading", { name: "Cirugía cerrada" })).toBeVisible();
 }
