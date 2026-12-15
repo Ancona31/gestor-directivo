@@ -9,6 +9,7 @@ import {
   motivoSinSupabase,
 } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   estanciaDe,
   irAlCensoTrasIngresar,
@@ -117,6 +118,8 @@ async function hastaElProtocolo(page: Page, nss: string, nombre: string) {
   await opcion(page, /No toma/).click();
   await expect(pregunta(page)).toHaveText("¿Requiere protocolo prequirúrgico?");
   await opcion(page, /^Sí, se va a operar/).click();
+  await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+  await opcion(page, /^No requiere material/).click();
   await expect(pregunta(page)).toHaveText("¿Ya tiene laboratorios?");
 }
 
@@ -170,6 +173,7 @@ test("ingreso: la batería en una pantalla con la fecha elegida, sin subir los t
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(embudo(page).locator("#s-labs")).toContainText("Ayer");
   await opcion(page, "Ingresar al censo").click();
@@ -221,6 +225,7 @@ test("ingreso: sin fecha no avanza; «Otra fecha» con hora opcional", async ({ 
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await opcion(page, "Ingresar al censo").click();
   await irAlCensoTrasIngresar(page);
   const e = (await estanciaDe(nss, s.unidadId))!.estancias![0];

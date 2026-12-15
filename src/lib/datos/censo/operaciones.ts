@@ -1607,6 +1607,57 @@ export async function marcarCirugiaMayor(
   await llamar(cliente, "fn_marcar_cirugia_mayor", { p_cirugia: cirugiaId, p_mayor: mayor });
 }
 
+/**
+ * Ingreso «Posquirúrgico · cirugía de urgencia sin programar» (0967): registra su urgencia en
+ * Quirófano (o liga la que Quirófano ya tenía de ese paciente). Idempotente por clave y por estancia.
+ */
+export async function urgenciaDelIngreso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  datos: {
+    diagnosticoCie10: string;
+    diagnosticoTexto?: string;
+    procedimientoCie9: string;
+    procedimientoTexto?: string;
+    motivo: string;
+    motivoTexto?: string;
+    cirujanoId: string;
+  },
+  clave: string,
+): Promise<{ cirugiaId: string; ligada: boolean; folio: string | null }> {
+  const r = (await llamar(cliente, "fn_urgencia_del_ingreso", {
+    p_estancia: estanciaId,
+    p_datos: sinVacios({
+      diagnostico_cie10: datos.diagnosticoCie10,
+      diagnostico_texto: datos.diagnosticoTexto,
+      procedimiento_cie9: datos.procedimientoCie9,
+      procedimiento_texto: datos.procedimientoTexto,
+      motivo: datos.motivo,
+      motivo_texto: datos.motivoTexto,
+      cirujano_id: datos.cirujanoId,
+    }),
+    p_clave: clave,
+  })) as unknown as { cirugia_id: string; ligada?: boolean; folio?: string | null };
+  return { cirugiaId: r.cirugia_id, ligada: r.ligada === true, folio: r.folio ?? null };
+}
+
+/**
+ * «¿Requiere material de osteosíntesis? Sí / No» (0968). Con Sí nace el pendiente
+ * `material_osteosintesis` si no hay uno abierto; con No, nada. Se puede volver a contestar.
+ */
+export async function contestarMaterial(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  requiere: boolean,
+  material?: string,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_contestar_material",
+    sinVacios({ p_estancia: estanciaId, p_requiere: requiere, p_material: material }),
+  );
+}
+
 /** Entrega de guardia cerrada: de qué guardia a cuál (lo decide la base con la rotación). */
 export interface EntregaCerrada {
   id: string;

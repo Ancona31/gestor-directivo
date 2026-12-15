@@ -1345,7 +1345,11 @@ begin
     -- 0952–0954 · Quirófano, costuras de la etapa 3 (I4): internas sin grant.
     ('app.cirugia_urgencia_de(public.cirugias)', '{}'),
     ('app.quirofano_soltar_cancelada(uuid, uuid, text)', '{}'),
-    ('app.quirofano_avisar_urgencia()', '{}');  -- disparador
+    ('app.quirofano_avisar_urgencia()', '{}'),  -- disparador
+    -- 0967–0968 · Piso: ingreso posquirúrgico con su urgencia y material Sí/No.
+    ('app.fn_urgencia_del_ingreso(uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_contestar_material(uuid, boolean, text)', '{authenticated}'),
+    ('app.material_contestado_de(public.estancias)', '{authenticated,service_role}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

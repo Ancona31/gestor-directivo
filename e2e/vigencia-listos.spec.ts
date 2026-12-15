@@ -13,6 +13,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   estanciaDe,
   irAlCensoTrasIngresar,
@@ -420,6 +421,8 @@ test.describe("ingreso con foto de la hoja", () => {
     await opcion(page, /Sin alergias conocidas/).click();
     await opcion(page, /No toma/).click();
     await opcion(page, /^Sí, se va a operar/).click();
+    await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+    await opcion(page, /^No requiere material/).click();
     await expect(pregunta(page)).toHaveText("¿Ya tiene laboratorios?");
 
     // Camino medido (igual que sin foto): Hoy (1) · Hb ⏎ TP ⏎ (2) · Plaquetas y Siguiente (1).
@@ -457,6 +460,7 @@ test.describe("ingreso con foto de la hoja", () => {
     await embudo(page)
       .getByRole("button", { name: /Ir al resumen/ })
       .click();
+    await materialSiLoPide(page);
     await expect(embudo(page).locator("[data-resumen-hoja]")).toBeVisible();
     await opcion(page, "Ingresar al censo").click();
     await irAlCensoTrasIngresar(page);

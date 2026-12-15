@@ -14,6 +14,7 @@ import {
   pasarAOtroServicio,
   regresarAOrtopedia,
   responderRequiereCirugia,
+  contestarMaterial,
   iniciarProtocolo,
   deshacerInicioProtocolo,
   crearPendiente,
@@ -525,7 +526,7 @@ export async function responderCirugiaAccion(
  */
 export async function iniciarProtocoloAccion(
   estanciaId: string,
-  d: { tipos: string[]; material?: string; clave?: string },
+  d: { tipos: string[]; requiereMaterial: boolean; material?: string; clave?: string },
 ): Promise<
   RespuestaSalida<{
     inicioId: string;
@@ -539,9 +540,22 @@ export async function iniciarProtocoloAccion(
   );
   if (tipos.length !== new Set(d.tipos).size)
     return { ok: false, codigo: "dato", error: "Hay un renglón que no es del protocolo." };
-  const material = tipos.includes("material_osteosintesis") ? texto(d.material, 300) : undefined;
+  if (typeof d.requiereMaterial !== "boolean")
+    return { ok: false, codigo: "dato", error: "Contesta si requiere material de osteosíntesis." };
+  const material =
+    d.requiereMaterial || tipos.includes("material_osteosintesis")
+      ? texto(d.material, 300)
+      : undefined;
+  if (!d.requiereMaterial && tipos.includes("material_osteosintesis"))
+    return { ok: false, codigo: "dato", error: "Dijiste que no requiere material." };
   const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
-  return conCaptura(estanciaId, (c) => iniciarProtocolo(c, estanciaId, { tipos, material, clave }));
+  return conCaptura(estanciaId, async (c) => {
+    const r = await iniciarProtocolo(c, estanciaId, { tipos, material, clave });
+    // Sí/No de material (0968): «No» queda distinto de «sin contestar»; con «Sí» el pendiente ya
+    // nació con el protocolo (o ya estaba) y no se duplica.
+    await contestarMaterial(c, estanciaId, d.requiereMaterial, material);
+    return r;
+  });
 }
 
 /** «Deshacer» de lo anterior (10 min, quien lo inició o el jefe). */
