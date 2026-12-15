@@ -4,6 +4,7 @@ import { clienteServidor } from "@/lib/datos/servidor";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import type { EstadoMaterial } from "@/lib/dominio/quirofano/tipos";
+import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
 
 /**
  * Acciones de «Mi servicio» de Quirófano (Q2A, 0902). Solo el jefe y su suplente programan y
@@ -37,12 +38,14 @@ const esMinuto = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 2880;
 const DATOS = { ok: false as const, mensaje: "Revisa los datos.", codigo: "datos" as const };
 
-function fallo(error: { code?: string; message?: string } | null): {
+function fallo(error: { code?: string; message?: string; hint?: string } | null): {
   ok: false;
   mensaje: string;
   codigo: CodigoProgramar | null;
 } {
-  const m = error?.message?.trim() || NO_SE_PUDO;
+  // Reglas de fecha (hint «hoy» o «pasado»): en llano, nunca «de mañana en adelante».
+  const m =
+    textoReglaDeFecha(error?.hint, error?.message) ?? (error?.message?.trim() || NO_SE_PUDO);
   switch (error?.code) {
     case "42501":
       return {

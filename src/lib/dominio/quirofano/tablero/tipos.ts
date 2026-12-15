@@ -68,6 +68,11 @@ export interface CirugiaTablero {
   diasEstancia?: number;
   /** Externa: quién la mandó. */
   mandadaPor?: string;
+  /**
+   * Externa: la incapacidad (RT/EG) con que llegó. La lectura de la base aún no la manda para las
+   * ya programadas (QY sin migraciones): la tarjeta la muestra cuando viene.
+   */
+  incapacidad?: Incapacidad | null;
   material?: MaterialVista | null;
   sangre?: Sangre | null;
   /** Lo movió el moderador en la colegiada. */

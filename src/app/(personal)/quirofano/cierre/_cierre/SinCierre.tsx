@@ -34,31 +34,38 @@ export function SinCierre({ lista, zona }: { lista: readonly SinCierreBd[]; zona
         </span>
         <Icono nombre="chevron-abajo" tamano={16} className="cz-sin-ch" />
       </summary>
-      <div className="cz-grp">
-        {lista.map((x) => (
-          <div className="cz-set" key={x.cirugia_id}>
-            <span className="cz-k">
-              {x.paciente}
-              <small>
-                {[
-                  x.sala ?? (x.origen === "urgencia" ? "Urgencia" : null),
-                  cuando(x.inicio, zona),
-                  x.procedimiento,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </small>
-            </span>
-            <EnlaceTransicion
-              href={`${RUTA_CIERRE}/${x.cirugia_id}`}
-              transicion="avanzar"
-              className="cz-cerrar"
-            >
-              Cerrar
-            </EnlaceTransicion>
-          </div>
-        ))}
-      </div>
+      <ListaSinCierre lista={lista} zona={zona} />
     </details>
+  );
+}
+
+/** La lista de «Sin cierre registrado» (en el desplegable o en la hoja del botón de «Mi servicio»). */
+export function ListaSinCierre({ lista, zona }: { lista: readonly SinCierreBd[]; zona: string }) {
+  return (
+    <div className="cz-grp" data-lista-sin-cierre="">
+      {lista.map((x) => (
+        <div className="cz-set" key={x.cirugia_id}>
+          <span className="cz-k">
+            {x.paciente}
+            <small>
+              {[
+                x.sala ?? (x.origen === "urgencia" ? "Urgencia" : null),
+                cuando(x.inicio, zona),
+                x.procedimiento,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+          </span>
+          <EnlaceTransicion
+            href={`${RUTA_CIERRE}/${x.cirugia_id}`}
+            transicion="avanzar"
+            className="cz-cerrar"
+          >
+            Cerrar
+          </EnlaceTransicion>
+        </div>
+      ))}
+    </div>
   );
 }

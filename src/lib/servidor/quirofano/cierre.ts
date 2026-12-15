@@ -5,6 +5,7 @@ import { buscarCie9 } from "@/lib/datos/quirofano/cie";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { causasDe, type TipoNoRealizada } from "@/lib/dominio/quirofano/causas";
+import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
 import type { datosCierre } from "@/lib/dominio/quirofano/cierre";
 
 /**
@@ -28,7 +29,8 @@ function fallo(
   error: { code?: string; message?: string; hint?: string } | null,
   sinPermiso = "Solo el personal del servicio registra cómo terminó una cirugía.",
 ): { ok: false; mensaje: string; campo: string | null } {
-  const m = error?.message?.trim() || NO_SE_PUDO;
+  const m =
+    textoReglaDeFecha(error?.hint, error?.message) ?? (error?.message?.trim() || NO_SE_PUDO);
   const campo = error?.hint ?? null;
   switch (error?.code) {
     case "42501":

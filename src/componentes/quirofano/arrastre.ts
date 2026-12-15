@@ -16,10 +16,13 @@ import type { TurnoQuirurgico } from "@/lib/dominio/quirofano/tiempo";
  * - Cerca de un borde, la página, el tablero (de lado) o la cola se desplazan solos.
  * - Al soltar, la copia se asienta sobre el destino (o vuelve) con una transición corta.
  *
+ * - Desde el cajón «Por programar» (QY): en cuanto la copia sale del cajón, este se quita solo
+ *   (`alLevantarDeCola`) para dejar libre el tablero; si no se soltó en ningún lado, vuelve.
+ *
  * Marcas en el DOM que lee: `data-arrastre="cirugia:<id>|paciente:<id>"` (lo que se puede tomar),
  * `data-celda="fecha|sala|turno"`, `data-hueco="fecha|sala|turno|inicio"`, `data-dia="fecha"`,
  * `data-cola-lista="<cola>"` con renglones `data-fila-cola="<id>"`, `data-desplazable` y
- * `data-cola-scroll` (cajas que se desplazan solas).
+ * `data-cola-scroll` (cajas que se desplazan solas) y `data-cajon` (el cajón de la cola).
  */
 
 export type Origen = { tipo: "cirugia" | "paciente"; id: string };
@@ -44,15 +47,20 @@ export interface OpcionesArrastre {
   alRechazar: (o: Origen, e: Evaluacion) => void;
   alReacomodar: (cola: string, id: string, ref: string, despues: boolean) => void;
   alTerminar: () => void;
-  /** En teléfono, al levantar un renglón de la cola se pasa al tablero. */
+  /**
+   * Un renglón de la cola salió del cajón que lo tiene (`data-cajon`): el cajón se quita para dejar
+   * libre el tablero. Sin cajón, al levantarlo.
+   */
   alLevantarDeCola?: () => void;
+  /** Terminó el arrastre: `soltado` si quedó en un destino válido. */
+  alFinalizar?: (o: Origen, soltado: boolean) => void;
 }
 
 const UMBRAL_RATON = 5;
 const UMBRAL_DEDO = 8;
 const PULSACION_MS = 400;
 
-function objetivoDe(
+export function objetivoDe(
   el: Element | null,
 ): { objetivo: ObjetivoSoltar; el: HTMLElement; sub?: HTMLElement } | null {
   if (!el) return null;
@@ -117,6 +125,9 @@ export function useArrastre(op: OpcionesArrastre) {
       marcado: HTMLElement | null;
       insertar: HTMLElement | null;
       ultimo: Destino | null;
+      /** El cajón de la cola de donde salió (si sigue adentro, se puede reacomodar). */
+      cajon: HTMLElement | null;
+      salio: boolean;
     };
     let e: Estado | null = null;
     let finEn = 0;
@@ -185,11 +196,25 @@ export function useArrastre(op: OpcionesArrastre) {
       return t ? { tipo: "soltar", ...t } : null;
     };
 
+    const salirDeCola = () => {
+      if (!e || e.salio) return;
+      e.salio = true;
+      ref.current.alLevantarDeCola?.();
+      // El tablero queda libre en el siguiente cuadro: entonces se pintan los destinos.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => (pintarDestinos(), e && mover(e.lx, e.ly))),
+      );
+    };
+
     const mover = (x: number, y: number) => {
       if (!e) return;
       e.lx = x;
       e.ly = y;
       posicionar(x, y);
+      if (e.cajon && !e.salio) {
+        const b = e.cajon.getBoundingClientRect();
+        if (x < b.left || x > b.right || y < b.top || y > b.bottom) salirDeCola();
+      }
       const d = destinoEn(x, y);
       e.ultimo = d;
       if (d?.tipo === "cola") {
@@ -287,13 +312,7 @@ export function useArrastre(op: OpcionesArrastre) {
       } catch {
         /* sin vibración */
       }
-      if (e.origen.tipo === "paciente" && e.lista && ref.current.alLevantarDeCola) {
-        ref.current.alLevantarDeCola();
-        // El tablero aparece debajo del dedo en el siguiente cuadro: entonces se pintan los destinos.
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => (pintarDestinos(), e && mover(e.lx, e.ly))),
-        );
-      }
+      if (e.origen.tipo === "paciente" && e.lista && !e.cajon) salirDeCola();
       pintarDestinos();
       mover(e.x, e.y);
       e.cuadro = requestAnimationFrame(bucle);
@@ -364,6 +383,8 @@ export function useArrastre(op: OpcionesArrastre) {
         marcado: null,
         insertar: null,
         ultimo: null,
+        cajon: el.closest<HTMLElement>("[data-cajon]"),
+        salio: false,
       };
       if (ev.pointerType !== "mouse" && !asa)
         e.temporizador = window.setTimeout(() => {
@@ -395,9 +416,12 @@ export function useArrastre(op: OpcionesArrastre) {
       const origen = e.origen;
       const d = destinoEn(ev.clientX, ev.clientY);
       const fuente = e.el;
+      // Lo que se queda en un cajón oculto no tiene a dónde volver: la copia solo se desvanece.
+      const regreso = fuente.isConnected && fuente.offsetParent && !e.salio ? fuente : null;
       if (d?.tipo === "cola") {
         asentar(d.fila);
         terminar();
+        ref.current.alFinalizar?.(origen, true);
         if (d.ref && d.ref !== origen.id)
           ref.current.alReacomodar(d.cola, origen.id, d.ref, d.despues);
         return;
@@ -407,23 +431,30 @@ export function useArrastre(op: OpcionesArrastre) {
         if (ev2.ok) {
           asentar(d.sub ?? d.el);
           terminar();
+          ref.current.alFinalizar?.(origen, true);
           window.setTimeout(() => ref.current.alSoltar(origen, d.objetivo), 180);
           return;
         }
-        asentar(fuente.isConnected && fuente.offsetParent ? fuente : null);
+        asentar(regreso);
         terminar();
+        ref.current.alFinalizar?.(origen, false);
         ref.current.alRechazar(origen, ev2);
         return;
       }
-      asentar(fuente.isConnected && fuente.offsetParent ? fuente : null);
+      asentar(regreso);
       terminar();
+      ref.current.alFinalizar?.(origen, false);
     };
 
     const alCancelar = () => {
       if (!e) return;
       const activo = e.activo;
+      const origen = e.origen;
       terminar();
-      if (activo) asentar(null);
+      if (activo) {
+        asentar(null);
+        ref.current.alFinalizar?.(origen, false);
+      }
     };
 
     const alClic = (ev: MouseEvent) => {

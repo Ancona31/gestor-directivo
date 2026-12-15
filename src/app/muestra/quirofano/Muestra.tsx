@@ -145,14 +145,18 @@ export function Muestra() {
           ))}
         </div>
       </div>
-      <TableroServicio
-        contexto={CONTEXTO_MUESTRA}
-        salas={salas}
-        cirugias={visibles}
-        colas={colas}
-        acciones={acciones}
-        fechaInicial={SEMANA_INICIAL}
-      />
+      {/* El tablero llena el alto que queda (QY): la muestra le da su caja. */}
+      <div className="flex h-[calc(100dvh-10.5rem)] min-h-[30rem] flex-col max-sm:h-[68dvh] max-sm:min-h-0">
+        <TableroServicio
+          contexto={CONTEXTO_MUESTRA}
+          salas={salas}
+          cirugias={visibles}
+          colas={colas}
+          acciones={acciones}
+          fechaInicial={SEMANA_INICIAL}
+          titulo="Tablero"
+        />
+      </div>
     </>
   );
 }

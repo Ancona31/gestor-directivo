@@ -362,7 +362,9 @@ export type ResultadoSoltar =
 /**
  * ¿Se puede soltar aquí? Una cirugía que se mueve necesita su duración sin encimarse (si no:
  * «No alcanza el tiempo quirúrgico para esta cirugía»); un paciente de la cola, al menos 30 min
- * libres del turno (la duración se elige en la hoja). Solo de mañana en adelante.
+ * libres del turno (la duración se elige en la hoja). Hoy también se programa (decisión del jefe,
+ * 11 dic: «modificaciones de última hora»); solo los días que ya pasaron se rechazan. Una cirugía de
+ * hoy cambia de sala o de hora, pero no de día (lo impone la base, `quirofano_puede_mover`).
  */
 export function evaluarSoltar(
   ctx: Pick<ContextoTablero, "turnos" | "festivos" | "sinQuirofano" | "preparacionMin" | "hoy">,
@@ -373,8 +375,9 @@ export function evaluarSoltar(
   textoLugar: (l: LugarSala) => string,
 ): ResultadoSoltar {
   const f = objetivo.fecha;
-  if (f <= ctx.hoy)
-    return { ok: false, noAlcanza: false, mensaje: "Solo se programa de mañana en adelante" };
+  if (f < ctx.hoy) return { ok: false, noAlcanza: false, mensaje: DIA_PASADO };
+  if (arrastrado.tipo === "cirugia" && arrastrado.cirugia.fecha === ctx.hoy && f !== ctx.hoy)
+    return { ok: false, noAlcanza: false, mensaje: HOY_NO_CAMBIA_DE_DIA };
   if (ctx.sinQuirofano?.[f])
     return { ok: false, noAlcanza: false, mensaje: `Sin quirófano: ${ctx.sinQuirofano[f]}` };
   const festivo = ctx.festivos[f] ?? null;
@@ -478,9 +481,22 @@ export function evaluarSoltar(
   return resultado(sala, a);
 }
 
-/** ¿Se puede mover o desprogramar? Solo fechas futuras y solo en salas del servicio. */
+/** Texto del día que ya pasó (no «de mañana en adelante»: el jefe lo leyó como «por la mañana»). */
+export const DIA_PASADO = "Ese día ya pasó";
+/** Una cirugía de hoy se mueve de sala o de hora, nunca a otro día (regla de la base). */
+export const HOY_NO_CAMBIA_DE_DIA = "Las cirugías de hoy no cambian de día: solo de sala o de hora";
+
+/**
+ * ¿Se puede mover? De hoy en adelante (hoy, solo de sala o de hora) y solo en salas del servicio.
+ * Desprogramar es aparte: solo de mañana en adelante (las de hoy se suspenden al cerrarlas).
+ */
 export function sePuedeMover(c: CirugiaTablero, hoy: string): boolean {
-  return c.salaId !== null && c.fecha > hoy && c.estado !== "realizada";
+  return c.salaId !== null && c.fecha >= hoy && c.estado !== "realizada";
+}
+
+/** ¿Se puede quitarle la fecha? Las de hoy no: se suspenden al cerrarlas. */
+export function sePuedeDesprogramar(c: CirugiaTablero, hoy: string): boolean {
+  return sePuedeMover(c, hoy) && c.fecha > hoy;
 }
 
 /** El nombre de la cirugía en toda la app («3 de diciembre, turno matutino, primera hora»). */

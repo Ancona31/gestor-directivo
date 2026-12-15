@@ -4,7 +4,10 @@ import { VIGENCIAS_DE_FABRICA } from "../vigencias";
 import {
   elementosDelTurno,
   estadisticasDia,
+  DIA_PASADO,
   evaluarSoltar,
+  HOY_NO_CAMBIA_DE_DIA,
+  sePuedeDesprogramar,
   nombreDeCirugia,
   proponerLugares,
   revisarProgramacion,
@@ -248,7 +251,7 @@ describe("soltar", () => {
     );
     expect(r).toMatchObject({ ok: true, inicioMin: 480 });
   });
-  it("paciente de la cola: cualquier turno con 30 min libres; nunca hoy ni festivo", () => {
+  it("paciente de la cola: cualquier turno con 30 min libres; hoy sí, un día pasado no", () => {
     expect(
       evaluarSoltar(
         ctx,
@@ -269,6 +272,7 @@ describe("soltar", () => {
         lugarTxt,
       ).ok,
     ).toBe(true);
+    // Hoy se programa (decisión del jefe, 11 dic): «modificaciones de última hora».
     expect(
       evaluarSoltar(
         ctx,
@@ -277,8 +281,20 @@ describe("soltar", () => {
         { tipo: "turno", fecha: "2026-12-10", salaId: "s1", turno: "matutino" },
         { tipo: "paciente" },
         lugarTxt,
-      ).ok,
-    ).toBe(false);
+      ),
+    ).toMatchObject({ ok: true, inicioMin: 480 });
+    // Un día que ya pasó, no; y el texto no dice «de mañana en adelante».
+    expect(
+      evaluarSoltar(
+        ctx,
+        [S1],
+        L,
+        { tipo: "turno", fecha: "2026-12-09", salaId: "s1", turno: "matutino" },
+        { tipo: "paciente" },
+        lugarTxt,
+      ),
+    ).toEqual({ ok: false, noAlcanza: false, mensaje: DIA_PASADO });
+    expect(DIA_PASADO).toBe("Ese día ya pasó");
     expect(
       evaluarSoltar(
         ctx,
@@ -352,9 +368,35 @@ describe("nombre y permisos", () => {
       "lunes 14 de diciembre, Sala 5 (colegiada), 09:00",
     );
   });
-  it("solo se mueve lo de mañana en adelante y en sala propia", () => {
+  it("se mueve de hoy en adelante y en sala propia; se desprograma solo de mañana en adelante", () => {
     expect(sePuedeMover(cir("2026-12-11", "s1", "08:00", 60), "2026-12-10")).toBe(true);
-    expect(sePuedeMover(cir("2026-12-10", "s1", "08:00", 60), "2026-12-10")).toBe(false);
+    expect(sePuedeMover(cir("2026-12-10", "s1", "08:00", 60), "2026-12-10")).toBe(true);
+    expect(sePuedeMover(cir("2026-12-09", "s1", "08:00", 60), "2026-12-10")).toBe(false);
     expect(sePuedeMover(cir("2026-12-11", null, "08:00", 60), "2026-12-10")).toBe(false);
+    expect(sePuedeDesprogramar(cir("2026-12-11", "s1", "08:00", 60), "2026-12-10")).toBe(true);
+    expect(sePuedeDesprogramar(cir("2026-12-10", "s1", "08:00", 60), "2026-12-10")).toBe(false);
+  });
+  it("una cirugía de hoy cambia de hora, pero no de día", () => {
+    const deHoy = cir("2026-12-10", "s1", "08:00", 60);
+    expect(
+      evaluarSoltar(
+        ctx,
+        [S1],
+        [deHoy],
+        { tipo: "turno", fecha: "2026-12-10", salaId: "s1", turno: "vespertino" },
+        { tipo: "cirugia", cirugia: deHoy },
+        lugarTxt,
+      ),
+    ).toMatchObject({ ok: true, inicioMin: 840 });
+    expect(
+      evaluarSoltar(
+        ctx,
+        [S1],
+        [deHoy],
+        { tipo: "turno", fecha: "2026-12-11", salaId: "s1", turno: "matutino" },
+        { tipo: "cirugia", cirugia: deHoy },
+        lugarTxt,
+      ),
+    ).toEqual({ ok: false, noAlcanza: false, mensaje: HOY_NO_CAMBIA_DE_DIA });
   });
 });

@@ -1,8 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useTransition } from "react";
-import { TableroServicio, type AccionesTablero, type VistaTablero } from "@/componentes/quirofano";
+import { useEffect, useMemo, useRef, useTransition, type ReactNode } from "react";
+import {
+  TableroServicio,
+  useEsTelefono,
+  type AccionesTablero,
+  type VistaTablero,
+} from "@/componentes/quirofano";
+import { PildoraDelMarco, type ElementoMenu } from "@/componentes/ui";
 import { BandaDelDia } from "@/componentes/quirofano/BandaDelDia";
 import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
 import {
@@ -33,7 +39,11 @@ import {
 } from "@/lib/dominio/quirofano/publicacion";
 import { publicarDiaAccion } from "@/lib/servidor/quirofano/publicar";
 import type { ResultadoAccion } from "@/lib/dominio/quirofano/tablero/tipos";
-import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import {
+  RUTA_CIERRE,
+  RUTA_MIS_SOLICITUDES,
+  RUTA_SOLICITAR_EXTERNA,
+} from "@/lib/navegacion/bloques";
 import { reprogramarAccion } from "@/lib/servidor/quirofano/cierre";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import { retirarSolicitudExterna } from "@/lib/servidor/quirofano/solicitud-externa";
@@ -135,8 +145,20 @@ export function TableroConectado({
   huella,
   fechaInicial,
   vistaInicial,
+  urgencias,
+  extrasBarra,
+  solicitaExterna = false,
 }: {
   tablero: TableroBd;
+  /** «Urgencias N» (botón con su hoja). */
+  urgencias?: ReactNode;
+  /** «Sin cierre» (jefe). */
+  extrasBarra?: ReactNode;
+  /**
+   * Manda pacientes de consulta externa (jefe y médico de base): en el teléfono, «Mis solicitudes»
+   * y «Solicitar cirugía» van en el menú de la barra (en la computadora están en la barra lateral).
+   */
+  solicitaExterna?: boolean;
   /** Días publicados del rango y lo que cambió después (Q3A); sin ellos, todo tentativo. */
   publicaciones?: EstadoPublicaciones | null;
   piso: PacientePisoBd[];
@@ -150,7 +172,23 @@ export function TableroConectado({
   vistaInicial?: VistaTablero;
 }) {
   const router = useRouter();
+  const telefono = useEsTelefono();
   const [, iniciar] = useTransition();
+  const opcionesMenu: ElementoMenu[] =
+    solicitaExterna && telefono
+      ? [
+          {
+            etiqueta: "Solicitar cirugía",
+            icono: "documento",
+            alElegir: () => router.push(RUTA_SOLICITAR_EXTERNA),
+          },
+          {
+            etiqueta: "Mis solicitudes",
+            icono: "bandeja",
+            alElegir: () => router.push(RUTA_MIS_SOLICITUDES),
+          },
+        ]
+      : [];
   const datos = useMemo(() => {
     const d = adaptarTablero(tablero, piso, externa, reglas, suspendidas);
     // Lo que cambió después de publicar su día: marcado en la tarjeta (icono con burbuja).
@@ -274,6 +312,14 @@ export function TableroConectado({
       vistaInicial={vistaInicial}
       acomodoInicial={datos.acomodo}
       atajosDia
+      inicioBarra={
+        <span className="contents md:hidden">
+          <PildoraDelMarco />
+        </span>
+      }
+      urgencias={urgencias}
+      extrasBarra={extrasBarra}
+      opcionesMenu={opcionesMenu}
       bandaDelDia={(fecha) => (
         <BandaDelDia
           key={fecha}

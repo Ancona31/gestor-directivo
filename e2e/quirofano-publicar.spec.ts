@@ -248,11 +248,9 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     await page.goto("/quirofano");
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
 
-    // «Mañana» en un toque: la vista Día con su banda, tentativa.
-    await page
-      .getByRole("group", { name: "Día de quirófano" })
-      .getByRole("button", { name: "Mañana" })
-      .click();
+    // «Ver mañana» desde el menú de la barra: la vista Día con su franja, tentativa.
+    await page.getByRole("button", { name: "Más opciones de Mi servicio" }).click();
+    await page.getByRole("menuitem", { name: "Ver mañana" }).click();
     await expect(banda(page)).toHaveAttribute("data-banda-del-dia", e.manana);
     await expect(banda(page)).toContainText("Tentativa");
     await expect(banda(page)).toContainText("Programación de mañana");
@@ -334,6 +332,8 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     await expect(page.locator(`[data-celda="${e.manana}|${e.salaId}|vespertino"]`)).toContainText(
       e.pacientes[1],
     );
+    // Los avisos del día se despliegan desde la franja (QY).
+    await banda(page).locator("[data-avisos-del-dia]").click();
     await expect(page.locator(`[data-cambio-publicado="${e.programaciones[1]}"]`)).toBeVisible({
       timeout: 15_000,
     });
@@ -381,11 +381,8 @@ test.describe("El médico de base ve, no publica (390)", () => {
     await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.medicos[0])}`);
     await expect(page).toHaveURL(/\/hoy$/);
     await page.goto("/quirofano");
-    await page.getByRole("button", { name: "Tablero" }).click();
-    await page
-      .getByRole("group", { name: "Día de quirófano" })
-      .getByRole("button", { name: "Mañana" })
-      .click();
+    await page.getByRole("button", { name: "Más opciones de Mi servicio" }).click();
+    await page.getByRole("menuitem", { name: "Ver mañana" }).click();
     await expect(banda(page)).toContainText("Publicada");
     await expect(banda(page).getByRole("button", { name: /Publicar/ })).toHaveCount(0);
     await expect(banda(page).locator("[data-hoja-dia]")).toBeVisible();

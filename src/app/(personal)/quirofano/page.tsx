@@ -9,7 +9,7 @@ import {
   RUTA_QUIROFANO,
   RUTA_SOLICITAR_EXTERNA,
 } from "@/lib/navegacion/bloques";
-import { inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { diaSemana, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { leerColaPiso, leerTableroServicio } from "@/lib/datos/quirofano/programacion";
 import { leerPublicaciones } from "@/lib/datos/quirofano/publicacion";
 import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
@@ -21,7 +21,7 @@ import {
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { TableroConectado } from "./TableroConectado";
-import { SinCierre } from "./cierre/_cierre/SinCierre";
+import { BotonSinCierre, BotonUrgencias } from "./_mi-servicio/BotonesBarra";
 import { UrgenciasDeLaGuardia } from "./_urgencias/UrgenciasDeLaGuardia";
 
 export const metadata: Metadata = { title: "Quirófano" };
@@ -37,9 +37,13 @@ const VISTAS: readonly VistaTablero[] = ["dia", "semana", "mes"];
  * cirugías del servicio (las suyas en sala colegiada, aparte). Jefe y suplente programan y mueven;
  * médicos de base y residentes ven. `?vista=dia|semana|mes&fecha=AAAA-MM-DD` abre ahí.
  *
- * Día de quirófano (Q3A; quirofano-dia.md §1): «Hoy» y «Mañana» abren la vista Día con su banda
- * (tentativa o publicada, «Publicar», hoja del día y hojas quirúrgicas). El tablero con arrastre
- * sigue ahí: lo que se mueve después de publicar queda marcado.
+ * Día de quirófano (Q3A; quirofano-dia.md §1): la vista Día lleva su franja (tentativa o
+ * publicada, «Publicar», hoja del día y hojas quirúrgicas). El tablero con arrastre sigue ahí: lo
+ * que se mueve después de publicar queda marcado.
+ *
+ * QY (el jefe, 11 dic: «el tablero de programación es lo que debe mandar»): el tablero llena todo el
+ * panel a la derecha de la barra lateral; arriba, una sola barra delgada. Abre en la semana de hoy
+ * (hoy también se programa); si hoy es domingo, en la semana siguiente (la de hoy ya solo tiene hoy).
  */
 export default function PaginaQuirofano({ searchParams }: PageProps<"/quirofano">) {
   return (
@@ -81,7 +85,7 @@ async function Contenido({
   // Las urgencias no dependen de las salas: se ven aunque el quirófano aún no esté listo.
   const urgencias = await leerUrgenciasDeLaGuardia(cliente).catch(() => null);
   if (!hoy) return <SinQuirofano quien={quien} urgencias={urgencias} />;
-  const centro = fechaPedida ?? sumarDias(hoy, 1);
+  const centro = fechaPedida ?? (diaSemana(hoy) === 0 ? sumarDias(hoy, 1) : hoy);
   const desde = [lunesDe(centro), inicioDeMes(centro)].sort()[0];
   const hasta = sumarDias(desde, RANGO_DIAS);
   // La huella ANTES que los datos (un cambio en medio, a lo más, pide una lectura de más).
@@ -104,17 +108,7 @@ async function Contenido({
     return <SinQuirofano quien={quien} urgencias={urgencias} />;
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{ yo: null }}>
-      <Pantalla
-        titulo="Mi servicio"
-        subtitulo="Quirófano"
-        ancho="amplio"
-        acciones={<AccionesExterna quien={quien} />}
-        encabezado={
-          puedeSolicitarExterna(quien.tipo) ? <AccionesExterna quien={quien} telefono /> : undefined
-        }
-      >
-        <Urgencias datos={urgencias} />
-        <SinCierre lista={sinCierre} zona={tablero.zona} />
+      <div className="qy-pantalla">
         <TableroConectado
           tablero={tablero}
           piso={piso}
@@ -133,8 +127,20 @@ async function Contenido({
           huella={typeof huella === "string" ? huella : null}
           fechaInicial={centro}
           vistaInicial={vista}
+          solicitaExterna={puedeSolicitarExterna(quien.tipo)}
+          urgencias={
+            urgencias ? (
+              <BotonUrgencias
+                zona={urgencias.zona}
+                guardiaTexto={urgencias.guardiaTexto}
+                urgencias={urgencias.urgencias}
+                sinCerrar={urgencias.sinCerrar}
+              />
+            ) : null
+          }
+          extrasBarra={<BotonSinCierre lista={sinCierre} zona={tablero.zona} />}
         />
-      </Pantalla>
+      </div>
     </MarcoPiso>
   );
 }

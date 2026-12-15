@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { test, type Browser, type Page } from "@playwright/test";
 import { guardarCaptura } from "./apoyo/captura";
+import { abrirPorProgramar, detalleDelPaciente, salirDelCajon } from "./apoyo/mi-servicio";
 
 /**
  * Capturas de Q2T (tablero del servicio de Quirófano con datos ficticios) a 1280 y 390, claro y
@@ -41,12 +42,14 @@ for (const oscuro of [false, true]) {
     await page.locator(".qx-cx[data-cirugia]", { hasText: "María Candelaria Chi Pool" }).click();
     await foto(page, `1280-${tema}-detalle`);
     await page.keyboard.press("Escape");
-    // Arrastre en curso: la copia en la mano y los destinos iluminados.
+    // Arrastre en curso (QY: desde el cajón, que se quita solo): la copia y los destinos iluminados.
+    await abrirPorProgramar(page);
     const fila = page.locator('[data-fila-cola="p3"]');
     const b = (await fila.boundingBox())!;
     await page.mouse.move(b.x + 60, b.y + 20);
     await page.mouse.down();
     await page.mouse.move(b.x + 80, b.y + 30, { steps: 3 });
+    await salirDelCajon(page, fila, b.y + 30);
     const d = (await page.locator('[data-celda="2026-12-16|sala-1|vespertino"]').boundingBox())!;
     await page.mouse.move(d.x + d.width / 2, d.y + 20, { steps: 10 });
     await foto(page, `1280-${tema}-arrastre`);
@@ -61,6 +64,7 @@ for (const oscuro of [false, true]) {
       .getByRole("button", { name: "Cancelar" })
       .last()
       .click();
+    await abrirPorProgramar(page);
     await page
       .getByRole("group", { name: "Cola" })
       .getByRole("button", { name: /Externa/ })
@@ -87,12 +91,9 @@ for (const oscuro of [false, true]) {
       .getByRole("button", { name: "Día" })
       .click();
     await foto(page, `390-${tema}-dia`, true);
-    await page
-      .getByRole("group", { name: "Sección" })
-      .getByRole("button", { name: /Por programar/ })
-      .click();
+    await abrirPorProgramar(page);
     await foto(page, `390-${tema}-cola`);
-    await page.locator('[data-fila-cola="p1"]').click();
+    await detalleDelPaciente(page, page.locator('[data-fila-cola="p1"]'));
     await foto(page, `390-${tema}-detalle`);
     await page.context().close();
   });

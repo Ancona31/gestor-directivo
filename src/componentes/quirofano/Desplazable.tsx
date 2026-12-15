@@ -16,6 +16,13 @@ export interface PropsDesplazable {
   fija?: number;
   /** Alto máximo (CSS) si también se desplaza hacia abajo. */
   altoMaximo?: string;
+  /**
+   * Llena el alto de su contenedor (que debe ser flex en columna con alto definido) y se desplaza
+   * por dentro en los dos ejes (QY: el tablero ocupa todo el panel).
+   */
+  llenar?: boolean;
+  /** Alto (px) del renglón fijo de arriba: la barra vertical empieza después. */
+  fijaArriba?: number;
   className?: string;
   /** Clases de la caja que se desplaza (la de adentro). */
   claseInterior?: string;
@@ -35,7 +42,18 @@ const VISIBLE_MS = 800;
  * arrastrar con el ratón. Marca con sombra el borde por donde hay más.
  */
 export const Desplazable = forwardRef<HTMLDivElement, PropsDesplazable>(function Desplazable(
-  { children, fija = 0, altoMaximo, className, claseInterior, style, datos, ...resto },
+  {
+    children,
+    fija = 0,
+    fijaArriba = 0,
+    altoMaximo,
+    llenar = false,
+    className,
+    claseInterior,
+    style,
+    datos,
+    ...resto
+  },
   ref,
 ) {
   const envoltura = useRef<HTMLDivElement>(null);
@@ -78,10 +96,10 @@ export const Desplazable = forwardRef<HTMLDivElement, PropsDesplazable>(function
     if (by) {
       by.hidden = !oy;
       if (oy) {
-        const largo = ch - 8 - (ox ? 10 : 0);
+        const largo = ch - fijaArriba - 8 - (ox ? 10 : 0);
         const pulgar = Math.max(36, Math.round((largo * ch) / sh));
         by.style.left = `${cw - 10}px`;
-        by.style.top = "4px";
+        by.style.top = `${fijaArriba + 4}px`;
         by.style.height = `${largo}px`;
         const i = by.firstElementChild as HTMLElement;
         i.style.height = `${pulgar}px`;
@@ -89,7 +107,7 @@ export const Desplazable = forwardRef<HTMLDivElement, PropsDesplazable>(function
       }
     }
     return { x: ox, y: oy };
-  }, [fija]);
+  }, [fija, fijaArriba]);
 
   const mostrar = useCallback(() => {
     const o = colocar();
@@ -165,7 +183,7 @@ export const Desplazable = forwardRef<HTMLDivElement, PropsDesplazable>(function
   return (
     <div
       ref={envoltura}
-      className={["qx-dslw", className].filter(Boolean).join(" ")}
+      className={["qx-dslw", llenar ? "qx-dslw-llena" : null, className].filter(Boolean).join(" ")}
       style={{ ["--qx-fija" as string]: `${fija}px`, ...style }}
     >
       <div

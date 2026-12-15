@@ -1,6 +1,7 @@
 "use server";
 
 import { clienteServidor } from "@/lib/datos/servidor";
+import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
 
 /**
  * Publicar la programación de un día (Q3A, `app.fn_publicar_dia`). Solo el jefe y su suplente: lo
@@ -24,7 +25,11 @@ export async function publicarDiaAccion(fecha: string): Promise<ResultadoPublica
         mensaje: "Solo el jefe del servicio y su suplente publican la programación.",
       };
     if (error?.code === "P0001" || error?.code === "22023")
-      return { ok: false, mensaje: error.message || "No se pudo publicar." };
+      return {
+        ok: false,
+        mensaje:
+          textoReglaDeFecha(error.hint, error.message) ?? (error.message || "No se pudo publicar."),
+      };
     return { ok: false, mensaje: "No se pudo publicar. Vuelve a intentarlo." };
   }
   const d = data as { version?: number; nueva?: boolean; cirugias?: number };

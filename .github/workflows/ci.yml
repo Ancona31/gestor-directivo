@@ -66,8 +66,15 @@ jobs:
         env:
           BASE_REF: origin/${{ github.base_ref }}
 
+  # La suite de navegador repartida en 4 máquinas a la vez (`--shard`): son las mismas pruebas,
+  # cada máquina corre una cuarta parte. Cada una levanta su Supabase local y compila la app.
   e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    name: e2e (${{ matrix.parte }} de 4)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -88,24 +95,52 @@ jobs:
       # migraciones y escribe .env.local con las claves de desarrollo del stack local.
       - name: Supabase local
         run: npm run supabase:local
+      # Después de levantar Supabase: NEXT_PUBLIC_* se incrustan al compilar.
+      - run: npm run build
+      - name: Pruebas de navegador (parte ${{ matrix.parte }} de 4)
+        run: npm run e2e -- --shard=${{ matrix.parte }}/4
+      - name: Guardar reporte si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-playwright-${{ matrix.parte }}
+          path: playwright-report/
+          retention-days: 7
+
+  # Lo que necesita el Supabase real pero no el navegador completo, en su propia máquina para no
+  # alargar la suite de navegador: las pruebas SQL contra el stack real (Realtime, Auth, roles de
+  # Supabase; distintas de `base-de-datos`, que corre sobre un Postgres llano), los tipos al día y
+  # el primer arranque.
+  supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Instalar Chromium y WebKit de Playwright
+        run: npx playwright install --with-deps chromium webkit
+      - name: Supabase local
+        run: npm run supabase:local
       - name: Pruebas SQL contra Supabase real
         run: npm run supabase:probar
       - name: src/tipos/bd.ts al día
         run: npm run tipos:bd:verificar
       # Después de levantar Supabase: NEXT_PUBLIC_* se incrustan al compilar.
       - run: npm run build
-      - run: npm run e2e
       # Despliegue vacío de punta a punta (auditoría de arranque): /instalar, la dirección que nace
       # sola, agregar a una persona, compartirle su código y que entre por /h/ con su PIN. Necesita
       # una base SIN ninguna cuenta (/instalar no existe en cuanto hay una), así que reinicia la base
-      # de Supabase local: va al final, después de la suite normal.
+      # de Supabase local: va al final.
       - name: Primer arranque y despliegue vacío
         run: npm run e2e:primer-arranque
       - name: Guardar reporte si falla
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: reporte-playwright
+          name: reporte-playwright-primer-arranque
           path: playwright-report/
           retention-days: 7
 
