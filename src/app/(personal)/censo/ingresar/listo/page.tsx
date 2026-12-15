@@ -33,6 +33,8 @@ async function Contenido({
   const id = typeof sp.e === "string" && /^[0-9a-f-]{36}$/i.test(sp.e) ? sp.e : null;
   const resultado = typeof sp.r === "string" ? sp.r : "creada";
   const borradorId = typeof sp.b === "string" && /^[0-9a-f-]{36}$/i.test(sp.b) ? sp.b : null;
+  // Aviso de la cirugía de Quirófano (no se registró o no se ligó): texto llano, acotado.
+  const aviso = typeof sp.aviso === "string" ? sp.aviso.slice(0, 400) : null;
   let paciente: PacienteDelCenso | null = null;
   try {
     const censo = id ? await leerCensoDelDia(cliente) : null;
@@ -49,6 +51,7 @@ async function Contenido({
       resultado={resultado}
       borradorId={borradorId}
       espacio={espacioIngreso(captura.personalId)}
+      aviso={aviso}
       paciente={
         paciente
           ? {

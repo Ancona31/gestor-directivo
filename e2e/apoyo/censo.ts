@@ -214,3 +214,18 @@ export async function irAlCensoTrasIngresar(page: Page) {
     .click();
   await expect(page).toHaveURL(/\/censo\?paciente=[0-9a-f-]{36}$/, { timeout: 15_000 });
 }
+
+/**
+ * «¿Requiere material de osteosíntesis?» (0968): obligatoria, sin valor por omisión, cuando el
+ * paciente queda para cirugía. «Ir al resumen» pasa antes por ella si falta; donde el camino no
+ * la pide (posquirúrgico, sin protocolo), no hace nada. Contesta con un toque.
+ */
+export async function materialSiLoPide(page: Page, respuesta: "si" | "no" = "no") {
+  const actual = page.getByRole("dialog").locator("[data-paso]:not([data-saliente])");
+  const pregunta = actual.locator("[data-pregunta]");
+  await expect(pregunta).toHaveText(/^(¿Requiere material de osteosíntesis\?|Revisa y confirma)$/, {
+    timeout: 15_000,
+  });
+  if ((await pregunta.textContent()) === "¿Requiere material de osteosíntesis?")
+    await actual.locator(`#o-material-${respuesta}`).click();
+}

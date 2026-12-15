@@ -386,6 +386,8 @@ test("ingreso: «Ir al resumen» claro, TAC cierra la radiografía y un solo bot
   await opcion(page, /Sin alergias conocidas/).click();
   await opcion(page, /No toma/).click();
   await opcion(page, /^Sí, se va a operar/).click();
+  await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+  await opcion(page, /^No requiere material/).click();
   await opcion(page, /^No, pedirlos/).click();
   await expect(pregunta(page)).toHaveText("¿Qué estudios ya tiene?");
   // Tomografía de la lesión (sin radiografía).

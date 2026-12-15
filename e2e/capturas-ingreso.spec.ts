@@ -93,6 +93,9 @@ for (const [ancho, alto, etiqueta] of [
       await expect(pregunta(page)).toHaveText("¿Requiere protocolo prequirúrgico?");
       if (completo) await foto(page, n("05-urg-protocolo"));
       await boton(page, /^Sí, se va a operar/).click();
+      // Queda para cirugía: «¿Requiere material de osteosíntesis?» Sí / No (0968).
+      await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+      await boton(page, /^No requiere material/).click();
       // Batería (30-nov): fecha de un toque y los renglones en una pantalla.
       await actual(page).getByRole("radio", { name: "Hoy", exact: true }).click();
       await expect(pregunta(page)).toHaveText("Resultados de laboratorio");

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   AlertaEnLinea,
+  Aviso,
   CuadroIcono,
   EstadoResumen,
   PendientesResumen,
@@ -56,6 +57,7 @@ export function Aterrizaje({
   paciente,
   borradorId,
   espacio,
+  aviso = null,
 }: {
   estanciaId: string | null;
   resultado: string;
@@ -63,6 +65,8 @@ export function Aterrizaje({
   /** Borrador del ingreso (para devolverlo al embudo si se anula). */
   borradorId: string | null;
   espacio: string;
+  /** Lo que no se pudo con su cirugía de Quirófano (el ingreso sí quedó). */
+  aviso?: string | null;
 }) {
   const router = useRouter();
   const [anulado, setAnulado] = useState(false);
@@ -162,6 +166,11 @@ export function Aterrizaje({
             yaCreados
           />
         </div>
+      ) : null}
+      {aviso ? (
+        <Aviso tono="atencion" titulo="Ingresado, con un aviso" anunciar="urgente">
+          {aviso}
+        </Aviso>
       ) : null}
       {conDeshacer && paciente && estanciaId ? (
         <div

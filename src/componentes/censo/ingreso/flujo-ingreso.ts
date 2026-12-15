@@ -9,6 +9,8 @@
  */
 import type { DefinicionFlujo } from "@/componentes/ui";
 import type { DatosIngreso } from "@/lib/datos/censo/operaciones";
+import type { CirugiaLigable } from "@/lib/datos/quirofano/paso-externa";
+import type { MotivoUrgencia } from "@/lib/dominio/quirofano/urgencias";
 import {
   CONFIG_CENSO_FABRICA,
   limitesGlucosa,
@@ -451,7 +453,35 @@ export interface DatosEmbudoIngreso {
   /** Pasa a cargo de Ortopedia: «Se queda en su cama» o «Cama nueva» (de Ortopedia, en `cama`). */
   camaQueda?: "misma" | "nueva" | null;
   motivoOtro: string | null;
-  proposito: "cirugia" | "estudios" | null;
+  /**
+   * Consulta externa: ¿para qué ingresa? (Ángel, 11-dic; quirofano-dia.md §7): «posoperado» (entró
+   * programado a quirófano y sube ya operado), «cirugia» (se interna para operarse) o «estudios»
+   * (otra razón que no es cirugía: impregnación antibiótica, toma de un estudio…).
+   */
+  proposito: "posoperado" | "cirugia" | "estudios" | null;
+  /**
+   * Las cirugías del paciente en Quirófano que se pueden ligar (app.cirugias_ligables, 0951), por
+   * NSS y agregado. null o ausente = sin consultar. No se guarda en el borrador (la base las vuelve a dar).
+   */
+  ligables?: CirugiaLigable[] | null;
+  /**
+   * Consulta externa: la cirugía de Quirófano que se liga al ingreso. Ausente = sin elegir (si hay
+   * una sola, va preseleccionada); "" = ninguna de las ofrecidas.
+   */
+  ligar?: string;
+  /**
+   * Posquirúrgico · cirugía de urgencia sin programar (0967): la operación (CIE-9) y el motivo de la
+   * urgencia, para registrarla en Quirófano (salvo que Quirófano ya la tenga registrada).
+   */
+  operacion?: { cie9: string; descripcion: string } | null;
+  operacionTexto?: string;
+  motivoUrg?: MotivoUrgencia | null;
+  motivoUrgTexto?: string;
+  /**
+   * «¿Requiere material de osteosíntesis?» (0968): obligatoria cuando queda para cirugía, sin valor
+   * por omisión. null o ausente = sin contestar.
+   */
+  material?: "si" | "no" | null;
   /**
    * Posquirúrgico: ¿fue cirugía mayor? La marca el médico (entrevista 3); null sin contestar (vale
    * la regla: procedimiento o diagnóstico). Dispara la Hb de control.
@@ -628,7 +658,71 @@ export const complementoOk = (d: Pick<DatosEmbudoIngreso, "complemento">) =>
  * puede quedar para después), el lado si el CIE lo admite y, si se marcó grave, su motivo.
  */
 export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
-  identidadOk(d) && complementoOk(d) && ladoOk(d) && (!d.grave || d.graveMotivo.trim() !== "");
+  obligatoriosSalvoMaterial(d) && materialOk(d);
+/**
+ * Todo lo obligatorio menos el Sí/No del material: con esto ya se ofrece «Ir al resumen», que pasa
+ * antes por «¿Requiere material?» si falta (un toque, sin recorrer los pasos de en medio).
+ */
+export const obligatoriosSalvoMaterial = (d: DatosEmbudoIngreso) =>
+  identidadOk(d) &&
+  complementoOk(d) &&
+  ladoOk(d) &&
+  (!d.grave || d.graveMotivo.trim() !== "") &&
+  urgenciaOk(d);
+
+// ── Cirugía de Quirófano en el ingreso (0951, 0967) y material (0968) ─────────────
+/** Posquirúrgico de una cirugía de urgencia sin programar. */
+export const urgenciaSinRegistro = (d: Pick<DatosEmbudoIngreso, "via" | "cirugia">) =>
+  d.via === "posquirurgico" && d.cirugia === "urgencia";
+
+/** La urgencia que Quirófano ya registró para este paciente (abierta, sin internamiento): se liga. */
+export function urgenciaRegistrada(d: DatosEmbudoIngreso): CirugiaLigable | null {
+  if (!urgenciaSinRegistro(d)) return null;
+  return d.ligables?.find((c) => c.origen === "urgencia" && c.para === "operarse") ?? null;
+}
+
+/** Consulta externa que sube ya operado. */
+export const posoperadoDeExterna = (d: Pick<DatosEmbudoIngreso, "via" | "proposito">) =>
+  d.via === "consulta_externa" && d.proposito === "posoperado";
+
+/** Las ligables que corresponden a lo que contestó: posoperado → realizadas; operarse → programadas. */
+export function ligablesDelProposito(d: DatosEmbudoIngreso): CirugiaLigable[] {
+  if (d.via !== "consulta_externa" || (d.proposito !== "posoperado" && d.proposito !== "cirugia"))
+    return [];
+  const para = d.proposito === "posoperado" ? "posoperado" : "operarse";
+  return (d.ligables ?? []).filter((c) => c.para === para);
+}
+
+/** La cirugía que se ligará: la elegida o, si hay una sola, esa (preseleccionada). */
+export function cirugiaALigar(d: DatosEmbudoIngreso): CirugiaLigable | null {
+  const l = ligablesDelProposito(d);
+  if (d.ligar === "") return null;
+  if (d.ligar) return l.find((c) => c.cirugiaId === d.ligar) ?? null;
+  return l.length === 1 ? l[0] : null;
+}
+
+/**
+ * ¿Se pregunta el material? Cuando queda para cirugía (con protocolo), salvo el posquirúrgico y el
+ * que se interna con su cirugía de Quirófano ligada (el material ya lo dice esa solicitud).
+ */
+export function pideMaterial(d: DatosEmbudoIngreso): boolean {
+  if (d.via === "posquirurgico" || !conProtocolo(d)) return false;
+  return !(d.via === "consulta_externa" && cirugiaALigar(d)?.para === "operarse");
+}
+export const materialOk = (d: DatosEmbudoIngreso) =>
+  !pideMaterial(d) || d.material === "si" || d.material === "no";
+
+/** La urgencia sin registrar necesita cirujano, diagnóstico (CIE-10), operación (CIE-9) y motivo. */
+export function urgenciaOk(d: DatosEmbudoIngreso): boolean {
+  if (!urgenciaSinRegistro(d) || urgenciaRegistrada(d)) return true;
+  return (
+    !!d.cirujano &&
+    !!d.dx &&
+    !!d.operacion &&
+    !!d.motivoUrg &&
+    (d.motivoUrg !== "otro" || (d.motivoUrgTexto ?? "").trim().length >= 3)
+  );
+}
 
 export const tiroides = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("tiroides");
 export const diabetes = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("diabetes");
@@ -820,7 +914,9 @@ export function conciliarConocido(
 export const conProtocolo = (d: DatosEmbudoIngreso) =>
   d.via === "otro_servicio"
     ? d.preq === "si"
-    : requiereProtocolo(d.via, d.preq === null ? null : d.preq === "si");
+    : posoperadoDeExterna(d)
+      ? false
+      : requiereProtocolo(d.via, d.preq === null ? null : d.preq === "si");
 /**
  * Las valoraciones que pide este ingreso (regla del dominio, 0598): con protocolo, la VPA siempre
  * y la VPO si pasa de la edad de valoración o tiene alguna crónica; sin protocolo, ninguna.
@@ -950,6 +1046,10 @@ export const SIN_IR_AL_RESUMEN = new Set<string>([
   "qx",
   "cirujano",
   "titular",
+  "operacion",
+  "motivoUrg",
+  "ligar",
+  "material",
 ]);
 
 export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): string[] {
@@ -964,6 +1064,8 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   else s.push("agregado", "nombre");
   s.push("dx", "complemento");
   if (d.dx?.admiteLado) s.push("lado");
+  // Urgencia sin programar (0967): la operación y el motivo, salvo que Quirófano ya la registró.
+  if (urgenciaSinRegistro(d) && !urgenciaRegistrada(d)) s.push("operacion", "motivoUrg");
   // Otro servicio: de qué servicio y su cama; «¿Quién lo lleva?» (pasa a cargo de Ortopedia, en su
   // cama o en una nueva, o interconsulta en manejo conjunto, 0556); "¿Va a requerir cirugía?" en
   // lugar de la pregunta de protocolo; el motivo del manejo conjunto si no se va a operar.
@@ -976,7 +1078,11 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
     s.push("preq");
     if (d.cargo === "conjunto" && d.preq !== "si") s.push("motivoOtro");
   }
-  if (d.via === "consulta_externa") s.push("proposito");
+  if (d.via === "consulta_externa") {
+    s.push("proposito");
+    // Su cirugía en Quirófano (programada u operada), para ligarla sin capturar doble (0951).
+    if (ligablesDelProposito(d).length) s.push("ligar");
+  }
   if (d.via !== "otro_servicio") {
     s.push("cama");
     // Espera cama: «¿Desde qué hora está en urgencias / en recuperación?» (ronda del 2-dic; 0410).
@@ -989,7 +1095,9 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   }
   s.push("cronicas", "alergias", "anticoag");
   if (d.via !== "posquirurgico") {
-    if (d.via !== "otro_servicio") s.push("preq");
+    if (d.via !== "otro_servicio" && !posoperadoDeExterna(d)) s.push("preq");
+    // Queda para cirugía: «¿Requiere material de osteosíntesis?», Sí o No (0968).
+    if (pideMaterial(d)) s.push("material");
     if (conProtocolo(d)) {
       s.push("labs");
       if (d.labsModo === "capt") s.push("bateria");
@@ -1041,14 +1149,18 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
     "cronicas",
     "alergias",
     "anticoag",
+    "operacion",
+    "motivoUrg",
   ],
+  proposito: ["ligar", "preq", "material", "labs", "bateria", "estudios", "vpo", "vpa"],
+  ligar: ["material"],
   cronicas: ["vpo", "vpa"],
   agregado: ["nombre", "vpo", "vpa"],
   revisar: ["vpo", "vpa"],
   // «Actualizar el agregado» (solo desde el resumen) no vuelve a preguntar nada: la persona y su
   // edad (fecha de nacimiento o agregado guardados) son las mismas.
   salida: ["motivoEvol"],
-  preq: ["labs", "bateria", "estudios", "vpo", "vpa", "motivoOtro"],
+  preq: ["material", "labs", "bateria", "estudios", "vpo", "vpa", "motivoOtro"],
 };
 
 export function definicionIngreso(cfg = CONFIG_CENSO_FABRICA): DefinicionFlujo<DatosEmbudoIngreso> {
@@ -1123,6 +1235,8 @@ export function pendientesPrevistos(
     for (const k of valoracionesDelIngreso(d, cfg))
       if (!resultadoValoracion(d, k, cfg)) P(ETIQUETA_PENDIENTE[k], "estetoscopio");
   }
+  if (pideMaterial(d) && d.material === "si")
+    P(ETIQUETA_PENDIENTE.material_osteosintesis, "documento");
   if (d.via === "otro_servicio") {
     if (cirugiaPorDefinir(d)) P(ETIQUETA_PENDIENTE.preguntar_cirugia, "persona");
     if (d.cargo === "conjunto") P("Actualización diaria (manejo conjunto)", "reloj");
@@ -1176,6 +1290,21 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
       detalle: cirugiaPorDefinir(d)
         ? "Pedirá una actualización diaria. «¿Va a requerir cirugía?» queda por responder."
         : "Seguimiento con actualización diaria; sin protocolo prequirúrgico.",
+    };
+  if (posoperadoDeExterna(d))
+    return {
+      color: "gris",
+      titulo: "Entrará como: En evolución · vigilancia posquirúrgica",
+      detalle: cirugiaALigar(d)
+        ? "Con su cirugía de Quirófano ligada."
+        : "Sin cirugía de Quirófano ligada.",
+    };
+  const ligada = d.via === "consulta_externa" ? cirugiaALigar(d) : null;
+  if (ligada?.para === "operarse" && ligada.programada)
+    return {
+      color: "verde",
+      titulo: "Entrará como: Programado",
+      detalle: `Su cirugía: ${ligada.programada.texto}.`,
     };
   if (!conProtocolo(d))
     return {
@@ -1290,7 +1419,24 @@ export type AccionDespues =
       /** No se supo la hora de llegada: desde el ingreso, aproximada. */
       aproximada?: true;
     }
-  | { tipo: "labs_tomados" };
+  | { tipo: "labs_tomados" }
+  /** Posquirúrgico de urgencia sin programar (0967): registra (o liga) su urgencia en Quirófano. */
+  | {
+      tipo: "urgencia";
+      datos: {
+        diagnosticoCie10: string;
+        diagnosticoTexto?: string;
+        procedimientoCie9: string;
+        procedimientoTexto?: string;
+        motivo: MotivoUrgencia;
+        motivoTexto?: string;
+        cirujanoId: string;
+      } | null;
+    }
+  /** Consulta externa: liga su cirugía de Quirófano (app.fn_ligar_cirugia, 0951). */
+  | { tipo: "ligar"; cirugiaId: string; version: number }
+  /** ¿Requiere material de osteosíntesis? (0968). */
+  | { tipo: "material"; requiere: boolean };
 
 export interface PlanIngreso {
   ingreso: Omit<DatosIngreso, "clave">;
@@ -1342,11 +1488,7 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   // que requiere (entrega de guardia).
   const detalle = otroServicio ? (d.servicio ?? "Otro servicio") : undefined;
   const tratamientoRequerido =
-    d.via === "consulta_externa" && d.proposito
-      ? d.proposito === "cirugia"
-        ? "Cirugía programada"
-        : "Toma de estudios"
-      : undefined;
+    d.via === "consulta_externa" && d.proposito ? TRATAMIENTO_DE_PROPOSITO[d.proposito] : undefined;
 
   let medicoTratanteId: string | undefined;
   if (posqx) {
@@ -1387,7 +1529,7 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
       .filter((x): x is "radiografia" | "tac" | "rm" => !!x),
     requiereProtocolo: posqx
       ? undefined
-      : otroServicio
+      : otroServicio || posoperadoDeExterna(d)
         ? proto
         : d.preq === null
           ? undefined
@@ -1517,8 +1659,53 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
         descripcion: "¿Pasa a cargo de Ortopedia o es interconsulta (manejo conjunto)?",
       });
   }
+  // Material (0968): la respuesta explícita; con Sí nace su pendiente.
+  if (pideMaterial(d) && (d.material === "si" || d.material === "no"))
+    despues.push({ tipo: "material", requiere: d.material === "si" });
+  // Al final, la cirugía de Quirófano: así el estado que deja (Programado, posoperado) es el último.
+  if (urgenciaSinRegistro(d)) {
+    const op = d.operacion;
+    despues.push({
+      tipo: "urgencia",
+      datos:
+        !urgenciaRegistrada(d) && d.dx && op && d.motivoUrg && d.cirujano
+          ? {
+              diagnosticoCie10: d.dx.cie10,
+              diagnosticoTexto: d.complemento.trim().replace(/\s+/g, " ") || undefined,
+              procedimientoCie9: op.cie9,
+              procedimientoTexto:
+                (d.operacionTexto ?? "").trim().replace(/\s+/g, " ") || op.descripcion,
+              motivo: d.motivoUrg,
+              motivoTexto:
+                d.motivoUrg === "otro" ? (d.motivoUrgTexto ?? "").trim() || undefined : undefined,
+              cirujanoId: d.cirujano.id,
+            }
+          : null,
+    });
+  }
+  if (d.via === "consulta_externa") {
+    const c = cirugiaALigar(d);
+    if (c) despues.push({ tipo: "ligar", cirugiaId: c.cirugiaId, version: c.version });
+    // Sube ya operado: en vigilancia posquirúrgica (sin protocolo), con o sin cirugía ligada.
+    if (posoperadoDeExterna(d))
+      despues.push({
+        tipo: "estado",
+        estado: "en_evolucion",
+        motivo: "Vigilancia posquirúrgica",
+      });
+  }
   return { ingreso, despues };
 }
+
+/** «¿Para qué ingresa?» de la consulta externa → tratamiento que requiere (entrega de guardia). */
+export const TRATAMIENTO_DE_PROPOSITO: Record<
+  NonNullable<DatosEmbudoIngreso["proposito"]>,
+  string
+> = {
+  posoperado: "Posoperado",
+  cirugia: "Cirugía programada",
+  estudios: "Otra razón (no es cirugía)",
+};
 
 /** Dónde espera cama: lo elegido o, de fábrica, recuperación en posquirúrgico y urgencias en las demás. */
 export function lugarEsperaDe(d: Pick<DatosEmbudoIngreso, "via" | "esperaLugar">): LugarEspera {
