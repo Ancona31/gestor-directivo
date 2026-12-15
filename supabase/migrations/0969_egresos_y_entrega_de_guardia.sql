@@ -1,4 +1,4 @@
--- 0966 · Egresos y entrega de guardia (v1; lo encontró Ángel en staging, 12 dic).
+-- 0969 · Egresos y entrega de guardia (v1; lo encontró Ángel en staging, 12 dic).
 --
 -- 1. «Cómo va la guardia» no contaba egresos: app.hoy_en_el_piso() y app.guardia_anterior_del_piso()
 --    traían ingresos y cirugías, nunca egresos. El egreso directo («Egresar» desde el censo) sí se
@@ -44,7 +44,7 @@ with s as (
    where e.servicio_id = (select id from s) and e.invalidada_en is null
      and e.ingreso_en >= (select desde from g) and e.ingreso_en < (select hasta from g)
 ), egr as (
-  -- Egresos de la guardia en curso: los cuenta la guardia en turno cuando ocurrió el egreso (0966).
+  -- Egresos de la guardia en curso: los cuenta la guardia en turno cuando ocurrió el egreso (0969).
   select e.id, pa.nombre_completo as nombre, e.cama, e.egreso_tipo, e.egreso_en
     from public.estancias e join public.pacientes pa on pa.id = e.paciente_id
    where e.servicio_id = (select id from s) and e.invalidada_en is null
@@ -284,7 +284,7 @@ with s as (
 ), act as (
   select e.* from public.estancias e where e.servicio_id = (select id from s) and e.egreso_en is null
 ), rel as materialized (
-  -- Los de la guardia aunque ya hayan egresado (0966): egresó durante o después de la guardia.
+  -- Los de la guardia aunque ya hayan egresado (0969): egresó durante o después de la guardia.
   select e.* from public.estancias e
    where e.servicio_id = (select id from s) and e.invalidada_en is null
      and e.egreso_tipo is distinct from 'registro_invalido'
@@ -297,7 +297,7 @@ with s as (
    where e.ingreso_en >= (select desde from g) and e.ingreso_en < (select hasta from g)
 ), posoperados as materialized (
   -- Uno por paciente: la cirugía realizada en la guardia, la urgencia de Quirófano (0950) que entró
-  -- en ella aunque no se haya cerrado, o el ingreso posquirúrgico de la guardia (0966).
+  -- en ella aunque no se haya cerrado, o el ingreso posquirúrgico de la guardia (0969).
   select distinct on (x.id) x.id, x.entrada_quirofano, x.extra
     from (
       select e.id, coalesce(c.entrada_quirofano, c.salida_quirofano, u.entrada_en) as entrada_quirofano,
@@ -332,7 +332,7 @@ with s as (
 ), prealtas as materialized (
   select e.* from act e where e.estado = 'prealta' and e.prealta_hasta > now()
   union all
-  -- Estuvo en prealta durante la guardia y ya egresó (0966): sale aunque se haya ido de día.
+  -- Estuvo en prealta durante la guardia y ya egresó (0969): sale aunque se haya ido de día.
   select e.* from rel e
    where e.egreso_en is not null
      and exists (select from public.estancia_estados h

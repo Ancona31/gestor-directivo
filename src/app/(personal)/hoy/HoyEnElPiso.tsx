@@ -508,7 +508,7 @@ function Contenido({
       ? (entregaAhora.entrega?.nombre ?? null)
       : null;
   const cxG = pasada && anterior ? anterior.cirugias : hoy.cirugias_hoy;
-  // Egresos (0966): cuentan en la guardia en turno cuando ocurrieron.
+  // Egresos (0969): cuentan en la guardia en turno cuando ocurrieron.
   const egG = (pasada && anterior ? anterior.egresos : hoy.egresos) ?? { total: 0, lista: [] };
   // Escalón 1: el prioritario del jefe que le toca a quien mira (el jefe la ve en lectura).
   const prioritarioMio = elQueSeMuestra({

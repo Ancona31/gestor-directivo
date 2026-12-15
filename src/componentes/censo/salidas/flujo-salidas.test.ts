@@ -493,7 +493,7 @@ describe("clave CIE-10 dentro de una frase (D2)", () => {
     expect(pasos[1].ayuda).toBe("Sugerido por su diagnóstico: S32.0 - Fractura lumbar.");
   });
 
-  it("ya egresó (0966): la prealta de la guardia lo dice y no promete cuándo se va", () => {
+  it("ya egresó (0969): la prealta de la guardia lo dice y no promete cuándo se va", () => {
     const fila = {
       paciente: { sexo: "F", edad: 70 },
       diagnostico: { cie10: "S72.0", descripcion: null, texto: "Fractura de cadera", lado: null },

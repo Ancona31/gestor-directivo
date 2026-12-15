@@ -1925,7 +1925,7 @@ type FilaEntrega = FilaCenso & {
   };
   /** Sección «graves» (0330): las otras secciones donde estaría. */
   tambien?: SeccionEntrega[];
-  /** Ya egresó (0966): sigue en la entrega de su guardia. */
+  /** Ya egresó (0969): sigue en la entrega de su guardia. */
   egreso?: { egreso_en: string; egreso_tipo: TipoEgreso } | null;
 };
 
@@ -2079,7 +2079,7 @@ function tieneTexto(f: FilaCenso): string {
 export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
   if (seccion === "graves") return parrafosGrave(f);
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
-  // Ya egresó (0966): es de esta guardia aunque ya no esté en el censo; se dice primero.
+  // Ya egresó (0969): es de esta guardia aunque ya no esté en el censo; se dice primero.
   const egreso = f.egreso ?? null;
   if (egreso)
     p.push(

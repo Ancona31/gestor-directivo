@@ -1,4 +1,4 @@
--- Pruebas de 0966 (v1; Ángel en staging, 12 dic): el egreso directo cuenta en «Cómo va la guardia»
+-- Pruebas de 0969 (v1; Ángel en staging, 12 dic): el egreso directo cuenta en «Cómo va la guardia»
 -- (la guardia en turno cuando ocurrió) y la entrega de guardia conserva al posoperado, la prealta y
 -- el egreso de su guardia aunque el paciente ya se haya ido; la urgencia de Quirófano cuenta como
 -- cirugía. Dos unidades: la vecina no ve ni cuenta nada. Vale a cualquier hora: las horas se

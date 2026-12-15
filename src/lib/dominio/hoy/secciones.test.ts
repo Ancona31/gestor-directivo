@@ -705,7 +705,7 @@ describe("Cómo va la guardia", () => {
       }).partes,
     ).toEqual(["sin ingresos", "sin cirugías hoy"]);
   });
-  it("los egresos de la guardia (0966) entran después de las cirugías; sin egresos, nada", () => {
+  it("los egresos de la guardia (0969) entran después de las cirugías; sin egresos, nada", () => {
     const sinCirugias = { programadas: 0, realizadas: 0, porOperar: 0 };
     expect(resumenGuardia({ ...g, cirugias: sinCirugias, egresos: 1 }).partes).toEqual([
       "3 ingresos",

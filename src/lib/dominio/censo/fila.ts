@@ -529,7 +529,7 @@ export interface CirugiasDeGuardia {
 }
 
 /**
- * Los egresos de un día de guardia (0966): cada uno cuenta en la guardia en turno cuando ocurrió.
+ * Los egresos de un día de guardia (0969): cada uno cuenta en la guardia en turno cuando ocurrió.
  */
 export interface EgresosDeGuardia {
   total: number;
@@ -546,7 +546,7 @@ export interface GuardiaAnteriorCruda {
   hasta: string;
   ingresos: IngresosDeGuardia;
   cirugias: CirugiasDeGuardia;
-  /** Sin la migración 0966: ausente. */
+  /** Sin la migración 0969: ausente. */
   egresos?: EgresosDeGuardia;
 }
 
@@ -557,7 +557,7 @@ export interface HoyEnElPisoCrudo {
   guardia_anterior?: GuardiaAnteriorCruda | null;
   graves: (PacienteBreve & { motivo: string | null; desde: string | null })[];
   ingresos: IngresosDeGuardia;
-  /** Egresos de la guardia en curso (0966); sin la migración, ausente. */
+  /** Egresos de la guardia en curso (0969); sin la migración, ausente. */
   egresos?: EgresosDeGuardia;
   cirugias_hoy: CirugiasDeGuardia;
   pendientes_por_tipo: {
@@ -680,7 +680,7 @@ export interface EntregaDeGuardiaCrudo {
       tambien?: SeccionEntrega[];
       /** «Qué vigilar» que anotó la guardia que entrega en este relevo (0330); null si nada. */
       vigilar?: VigilarEntrega | null;
-      /** Ya egresó (0966): sigue en la entrega de su guardia (ingreso, posoperado, prealta). */
+      /** Ya egresó (0969): sigue en la entrega de su guardia (ingreso, posoperado, prealta). */
       egreso?: { egreso_en: string; egreso_tipo: TipoEgreso } | null;
     })[];
   }[];

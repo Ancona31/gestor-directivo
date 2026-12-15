@@ -524,7 +524,7 @@ export function resumenPendientes(
 export function resumenGuardia(g: {
   letra: string | null;
   ingresos: number;
-  /** Egresos de la guardia (0966): después del pase; sin egresos no se dice nada. */
+  /** Egresos de la guardia (0969): después del pase; sin egresos no se dice nada. */
   egresos?: number;
   cirugias: { programadas: number; realizadas: number; porOperar: number };
   noSeEntrego: { guardia: string } | null;
