@@ -12,7 +12,9 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import {
   ErrorContenido,
+  AVISO_HOJA_QUIRURGICA,
   esFormato,
+  esFormatoRetirado,
   FICHA_FORMATO,
   folioImpreso,
   normalizarCatalogos,
@@ -191,6 +193,18 @@ export async function generarFormato(
   pedido: PedidoFormato,
   ahora = new Date(),
 ): Promise<FormatoImpreso> {
+  // La hoja quirúrgica de Piso se retiró (Q3A): ni nueva, ni en blanco, ni reimpresa.
+  if (pedido.formato && esFormatoRetirado(pedido.formato))
+    throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
+  if (pedido.modo === "reimprimir" && pedido.hojaId) {
+    const { data } = await cliente
+      .from("formatos_emitidos")
+      .select("formato")
+      .eq("id", pedido.hojaId)
+      .maybeSingle();
+    if (data && esFormato(data.formato) && esFormatoRetirado(data.formato))
+      throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
+  }
   const [identidad, catalogos] = await Promise.all([
     identidadImpresa(cliente),
     leerCatalogos(cliente).catch(() => normalizarCatalogos(null)),
@@ -247,6 +261,7 @@ export async function generarFormato(
       if (!fila) throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
     }
     if (!esFormato(fila.formato)) throw new ErrorFormato(500, "Hoja con un formato desconocido.");
+    if (esFormatoRetirado(fila.formato)) throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
     formato = fila.formato;
     contenido = normalizarContenido(formato, fila.contenido);
     estanciaId = fila.estancia_id;

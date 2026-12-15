@@ -3,6 +3,7 @@
  * (timestamptz) o AAAA-MM-DD (date). Es el contrato entre la base y las vistas lista, tabla y
  * tablero; las reglas de este directorio derivan lo demás sobre estas filas.
  */
+import type { QuirofanoEnPiso } from "./quirofano-en-piso";
 import type { Prioritario } from "../prioritarios";
 import type { LabsUltimos } from "../historico-labs";
 import type {
@@ -392,6 +393,11 @@ export interface FilaCenso {
     fecha_programada?: string | null;
     salida: SalidaMarcada | null;
   } | null;
+  /**
+   * Lo de Quirófano (encargos E1 y Q3B): «Operado», la programación con día, turno y hora y la
+   * suspensión vigente. La lectura lo junta aparte (`leerQuirofanoEnPiso`).
+   */
+  quirofano?: QuirofanoEnPiso | null;
   meta_tiempo: { nombre: string; horas_amarillo: number; horas_rojo: number } | null;
   /** Ronda 3: laboratorios personalizados (no entran al semáforo). */
   labs_personalizados?: ResumenLabsPersonalizados;

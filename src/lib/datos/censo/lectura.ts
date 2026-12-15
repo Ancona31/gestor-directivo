@@ -6,6 +6,8 @@
  * necesitan las vistas lista, tabla y tablero, la entrega de guardia y el impreso.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { QuirofanoEnPiso } from "@/lib/dominio/censo/quirofano-en-piso";
+import { leerQuirofanoEnPiso } from "./quirofano-en-piso";
 import {
   motivoVigente,
   alertaTiempoEnEstado,
@@ -230,14 +232,22 @@ export async function leerCensoDelDia(
     prioritarios?: Promise<LecturaPrioritarios>;
   } = {},
 ): Promise<CensoDelDia> {
-  const [crudo, asignaciones, prioritarios, solicitudes, hilos, altas] = await Promise.all([
-    leerCensoCrudo(cliente),
-    leerAsignaciones(cliente),
-    opciones.prioritarios ?? leerPrioritarios(cliente),
-    leerSolicitudes(cliente),
-    leerHilos(cliente),
-    leerAltasIniciadas(cliente),
-  ]);
+  const crudoP = leerCensoCrudo(cliente);
+  // Lo de Quirófano (E1, Q3B) necesita las estancias: sale en cuanto llega el censo.
+  const quirofanoP = crudoP.then(
+    (c) => leerQuirofanoEnPiso(cliente, c.pacientes),
+    () => new Map<string, QuirofanoEnPiso>(),
+  );
+  const [crudo, asignaciones, prioritarios, solicitudes, hilos, altas, quirofano] =
+    await Promise.all([
+      crudoP,
+      leerAsignaciones(cliente),
+      opciones.prioritarios ?? leerPrioritarios(cliente),
+      leerSolicitudes(cliente),
+      leerHilos(cliente),
+      leerAltasIniciadas(cliente),
+      quirofanoP,
+    ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
     for (const a of asignaciones.values()) {
@@ -252,6 +262,7 @@ export async function leerCensoDelDia(
     solicitudes,
     hilos,
     altas,
+    quirofano,
   );
 }
 
@@ -270,6 +281,13 @@ export async function leerAltasIniciadas(
   }
 }
 
+function quirofanoDe(
+  q: QuirofanoEnPiso | undefined,
+  zona: string | null | undefined,
+): QuirofanoEnPiso | null {
+  return q ? { ...q, zona: zona ?? null } : null;
+}
+
 export function armarCenso(
   c: CensoCrudo,
   ahora: Date,
@@ -278,6 +296,7 @@ export function armarCenso(
   solicitudes: ReadonlyMap<string, SolicitudPendiente> = new Map(),
   hilos: HilosDeValoracion = SIN_HILOS,
   altas: ReadonlyMap<string, AltaIniciada> = new Map(),
+  quirofano: ReadonlyMap<string, QuirofanoEnPiso> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const pacientes = c.pacientes.map((crudo, i): PacienteDelCenso => {
@@ -332,6 +351,7 @@ export function armarCenso(
     const estado = estadoDelPaciente(f, ahora, config.alerta_listo_alta_dias * 24);
     return {
       ...f,
+      quirofano: quirofanoDe(quirofano.get(f.estancia_id), c.zona_horaria),
       // «En evolución · no apto (VPO)»: el motivo sale de la valoración vigente, no se guarda.
       estado_motivo:
         estado === "en_evolucion" && f.estado !== "en_evolucion"

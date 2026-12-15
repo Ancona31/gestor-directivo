@@ -718,12 +718,8 @@ function Captura({
         <CapturaReferencia c={contenido as ContenidoPorFormato["referencia"]} cambiar={alCambiar} />
       );
     case "hoja_quirurgica":
-      return (
-        <CapturaQuirurgica
-          c={contenido as ContenidoPorFormato["hoja_quirurgica"]}
-          cambiar={alCambiar}
-        />
-      );
+      // Retirada de Piso (Q3A): la única es la de Quirófano; la acción ya no la prepara.
+      return null;
     case "consentimiento":
       return (
         <CapturaConsentimiento
@@ -1015,103 +1011,6 @@ function CapturaReferencia({
           maxLength={LIMITE.resumen}
           ayuda="Argus lo redactó con lo que hay en la ficha; corrígelo antes de imprimir."
           alCambiar={(v) => cambiar({ ...c, resumen: v })}
-        />
-      </SeccionHoja>
-    </>
-  );
-}
-
-function CapturaQuirurgica({
-  c,
-  cambiar,
-}: {
-  c: ContenidoPorFormato["hoja_quirurgica"];
-  cambiar: Cambiar;
-}) {
-  return (
-    <>
-      <SeccionHoja titulo="Cirugía">
-        <RenglonCampo
-          etiqueta="Diagnóstico preoperatorio"
-          valor={c.diagnostico ?? ""}
-          maxLength={LIMITE.diagnostico}
-          alCambiar={(v) => cambiar({ ...c, diagnostico: v })}
-        />
-        <RenglonCampo
-          etiqueta="Operación planeada"
-          valor={c.operacion ?? ""}
-          maxLength={LIMITE.diagnostico}
-          alCambiar={(v) => cambiar({ ...c, operacion: v })}
-        />
-        <RenglonCampo
-          etiqueta="Tiempo estimado"
-          valor={c.tiempo_estimado ?? ""}
-          maxLength={40}
-          alCambiar={(v) => cambiar({ ...c, tiempo_estimado: v })}
-        />
-        <RenglonFecha
-          etiqueta="Fecha solicitada"
-          tipo="date"
-          valor={c.fecha_solicitada ?? ""}
-          alCambiar={(v) => cambiar({ ...c, fecha_solicitada: v })}
-        />
-        <RenglonFecha
-          etiqueta="Hora"
-          tipo="time"
-          valor={c.hora ?? ""}
-          alCambiar={(v) => cambiar({ ...c, hora: v })}
-        />
-      </SeccionHoja>
-      <SeccionHoja titulo="Anestesia y sangre">
-        <RenglonSegmentado
-          apilado
-          etiqueta="Anestesia proyectada"
-          opciones={[
-            { valor: "local", etiqueta: "Local" },
-            { valor: "regional", etiqueta: "Regional" },
-            { valor: "general", etiqueta: "General" },
-          ]}
-          valor={c.anestesia}
-          alCambiar={(v) =>
-            cambiar({ ...c, anestesia: v as ContenidoPorFormato["hoja_quirurgica"]["anestesia"] })
-          }
-        />
-        <RenglonSegmentado
-          apilado
-          etiqueta="Sangre en quirófano"
-          opciones={OPCIONES_ML}
-          valor={c.sangre_quirofano_ml === undefined ? undefined : String(c.sangre_quirofano_ml)}
-          alCambiar={(v) => cambiar({ ...c, sangre_quirofano_ml: Number(v) })}
-        />
-        <RenglonSegmentado
-          apilado
-          etiqueta="Sangre en reserva"
-          opciones={OPCIONES_ML}
-          valor={c.sangre_reserva_ml === undefined ? undefined : String(c.sangre_reserva_ml)}
-          alCambiar={(v) => cambiar({ ...c, sangre_reserva_ml: Number(v) })}
-        />
-      </SeccionHoja>
-      <SeccionHoja
-        titulo="Prioridad"
-        pie="Solo se precarga la banda de solicitud; la programación y el registro en sala se llenan a mano."
-      >
-        <RenglonSegmentado
-          etiqueta="Prioridad"
-          opciones={[
-            { valor: "baja", etiqueta: "Baja" },
-            { valor: "media", etiqueta: "Media" },
-            { valor: "alta", etiqueta: "Alta" },
-          ]}
-          valor={c.prioridad}
-          alCambiar={(v) =>
-            cambiar({ ...c, prioridad: v as ContenidoPorFormato["hoja_quirurgica"]["prioridad"] })
-          }
-        />
-        <RenglonSegmentado
-          etiqueta="Tipo"
-          opciones={TIPO_CIRUGIA}
-          valor={c.tipo}
-          alCambiar={(v) => cambiar({ ...c, tipo: v as "electiva" | "urgencia" })}
         />
       </SeccionHoja>
     </>

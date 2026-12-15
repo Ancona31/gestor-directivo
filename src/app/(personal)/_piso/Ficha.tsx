@@ -89,6 +89,8 @@ import {
   type EstadoEscrito,
 } from "./PedidoConPreguntas";
 import { ResultadoCirugia } from "./ResultadoCirugia";
+import { QuirofanoEnFicha } from "./QuirofanoEnFicha";
+import { textoEstadoProgramado } from "@/lib/dominio/censo/quirofano-en-piso";
 import {
   DetallePendiente,
   ErrorDeLectura,
@@ -751,9 +753,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           {p.recienIngresado ? <MarcaRecienIngresado /> : null}
           <span className="min-w-0 truncate">
             <span className="font-semibold text-texto" suppressHydrationWarning>
-              {textoEstadoConFecha(
+              {textoEstadoProgramado(
                 ETIQUETA_ESTADO[p.estadoEfectivo],
                 p.estadoEfectivo,
+                p.quirofano,
                 p.cirugia?.fecha_programada,
                 abiertaEn,
                 false,
@@ -764,6 +767,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               : ""}
           </span>
         </p>
+        {/* Operado tal día, tal procedimiento; y la suspensión vigente (E1, Q3B). */}
+        <QuirofanoEnFicha q={p.quirofano} pendientes={p.pendientes} />
         {/* Programado al que le salió algo serio: sigue programado; la burbuja se cierra (0640). */}
         <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
         {/* Programado con Hb para transfundir o glucosa no operable (0960): letrero rojo, sin desprogramar. */}
