@@ -3,12 +3,21 @@
 /**
  * «Iniciar protocolo quirúrgico» / «Volver a pedir el protocolo» (0510). Una sola pantalla: lo que
  * lleva el protocolo, marcado lo que falta; lo que ya tiene, desmarcado con su leyenda («ya tiene ·
- * ayer 21:52») y se puede volver a marcar; lo ya pedido, sin casilla (no se duplica). El material
- * de osteosíntesis, renglón opcional desmarcado, con su texto libre. Un toque confirma; la barra
- * «Sigue» trae «Deshacer» (10 minutos, quien lo inició o el jefe).
+ * ayer 21:52») y se puede volver a marcar; lo ya pedido, sin casilla (no se duplica). Debajo,
+ * «¿Requiere material de osteosíntesis?» Sí / No, obligatoria y sin valor por omisión (0968): con
+ * «Sí» se pide el material con su texto libre; si ya estaba pedido, queda «Sí» sin preguntar. Un
+ * toque confirma; la barra «Sigue» trae «Deshacer» (10 minutos, quien lo inició o el jefe).
  */
 import { useMemo, useState } from "react";
-import { Aviso, BotonPie, CampoEmbudo, CasillaEmbudo, EmbudoGuiado } from "@/componentes/ui";
+import {
+  Aviso,
+  BotonPie,
+  CampoEmbudo,
+  CasillaEmbudo,
+  EmbudoGuiado,
+  GrupoOpcionesEmbudo,
+  OpcionEmbudo,
+} from "@/componentes/ui";
 import {
   ETIQUETA_RENGLON,
   hechoProtocolo,
@@ -25,6 +34,8 @@ import {
   iniciarProtocoloAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { ConHecho, Resuelto, errorDe, type PacienteSalida } from "./EmbudosSalida";
+
+const MATERIAL: RenglonTipo = "material_osteosintesis";
 
 export function EmbudoIniciarProtocolo({
   p,
@@ -79,13 +90,27 @@ function Pantalla({
   alTerminar: (pedidos: string[], inicioId: string) => void;
 }) {
   const [abierto, setAbierto] = useState(true);
-  const [marcados, setMarcados] = useState<Set<RenglonTipo>>(() => marcadosDe(propuesta));
+  const renglonMaterial = propuesta.renglones.find((r) => r.tipo === MATERIAL);
+  const materialYaPedido = renglonMaterial?.estado === "abierto";
+  const [marcados, setMarcados] = useState<Set<RenglonTipo>>(() => {
+    const m = marcadosDe(propuesta);
+    m.delete(MATERIAL);
+    return m;
+  });
+  // null = sin contestar (el botón no se habilita); el renglón ya pedido cuenta como «Sí».
+  const [requiere, setRequiere] = useState<boolean | null>(materialYaPedido ? true : null);
   const [material, setMaterial] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<{ texto: string; tono: "atencion" | "error" } | null>(null);
   const [clave] = useState(() => crypto.randomUUID());
   const [ahora] = useState(() => new Date());
-  const pedir = useMemo(() => porPedir(propuesta, marcados), [propuesta, marcados]);
+  const pedir = useMemo(() => {
+    const m = new Set(marcados);
+    if (requiere === true && renglonMaterial) m.add(MATERIAL);
+    else m.delete(MATERIAL);
+    return porPedir(propuesta, m);
+  }, [propuesta, marcados, requiere, renglonMaterial]);
+  const contestado = requiere !== null;
   const titulo = TITULO_ACCION_PROTOCOLO[accion];
 
   function alternar(t: RenglonTipo) {
@@ -100,11 +125,12 @@ function Pantalla({
   }
 
   async function confirmar() {
-    if (enviando || pedir.length === 0) return;
+    if (enviando || pedir.length === 0 || requiere === null) return;
     setEnviando(true);
     setError(null);
     const r = await iniciarProtocoloAccion(p.estanciaId, {
       tipos: pedir,
+      requiereMaterial: requiere,
       material: material.trim() || undefined,
       clave,
     });
@@ -119,7 +145,7 @@ function Pantalla({
     alTerminar(r.valor.pedidos, r.valor.inicioId);
   }
 
-  const conMaterial = marcados.has("material_osteosintesis");
+  const conMaterial = requiere === true && !materialYaPedido;
   return (
     <EmbudoGuiado
       abierto={abierto}
@@ -141,7 +167,7 @@ function Pantalla({
           id="f-iniciar-protocolo"
           icono="tijeras"
           cargando={enviando}
-          disabled={pedir.length === 0}
+          disabled={pedir.length === 0 || !contestado}
           onClick={() => void confirmar()}
         >
           {enviando ? "Guardando…" : textoBotonProtocolo(accion, pedir.length)}
@@ -149,22 +175,62 @@ function Pantalla({
       }
     >
       <div className="flex flex-col gap-2" role="group" aria-label="Lo que lleva el protocolo">
-        {propuesta.renglones.map((r) => {
-          const ya = r.estado === "abierto";
-          return (
-            <CasillaEmbudo
-              key={r.tipo}
-              data-renglon-protocolo={r.tipo}
-              data-estado={r.estado}
-              titulo={ETIQUETA_RENGLON[r.tipo]}
-              descripcion={leyendaRenglon(r, ahora)}
-              marcada={!ya && marcados.has(r.tipo)}
-              disabled={ya || enviando}
-              className={ya ? "opacity-60" : undefined}
-              onClick={() => alternar(r.tipo)}
-            />
-          );
-        })}
+        {propuesta.renglones
+          .filter((r) => r.tipo !== MATERIAL)
+          .map((r) => {
+            const ya = r.estado === "abierto";
+            return (
+              <CasillaEmbudo
+                key={r.tipo}
+                data-renglon-protocolo={r.tipo}
+                data-estado={r.estado}
+                titulo={ETIQUETA_RENGLON[r.tipo]}
+                descripcion={leyendaRenglon(r, ahora)}
+                marcada={!ya && marcados.has(r.tipo)}
+                disabled={ya || enviando}
+                className={ya ? "opacity-60" : undefined}
+                onClick={() => alternar(r.tipo)}
+              />
+            );
+          })}
+        <div className="mt-3" data-pregunta-material="">
+          <p className="px-1 pb-2 text-pie font-semibold text-texto-secundario">
+            ¿Requiere material de osteosíntesis?
+          </p>
+          {renglonMaterial && materialYaPedido ? (
+            <p className="px-1 text-pie text-texto-secundario" data-material-ya-pedido="">
+              Sí · {leyendaRenglon(renglonMaterial, ahora)}
+            </p>
+          ) : (
+            <GrupoOpcionesEmbudo etiqueta="Material de osteosíntesis">
+              <OpcionEmbudo
+                id="o-material-si"
+                titulo="Sí requiere material"
+                descripcion="Nace el pendiente «Pedir material de osteosíntesis»"
+                icono="clip"
+                color="azul"
+                seleccionada={requiere === true}
+                disabled={enviando}
+                onClick={() => {
+                  setError(null);
+                  setRequiere(true);
+                }}
+              />
+              <OpcionEmbudo
+                id="o-material-no"
+                titulo="No requiere material"
+                icono="cruz"
+                color="gris"
+                seleccionada={requiere === false}
+                disabled={enviando}
+                onClick={() => {
+                  setError(null);
+                  setRequiere(false);
+                }}
+              />
+            </GrupoOpcionesEmbudo>
+          )}
+        </div>
         {conMaterial ? (
           <div className="mt-1">
             <CampoEmbudo
@@ -183,6 +249,11 @@ function Pantalla({
             {propuesta.renglones.every((r) => r.estado === "abierto")
               ? "Todo el protocolo ya está pedido."
               : "Marca al menos un renglón."}
+          </p>
+        ) : null}
+        {pedir.length > 0 && !contestado && !error ? (
+          <p className="px-1 pt-1 text-pie text-texto-secundario" data-falta-material="">
+            Contesta si requiere material para continuar.
           </p>
         ) : null}
         {error ? (

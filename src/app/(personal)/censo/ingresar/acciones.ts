@@ -6,6 +6,7 @@ import {
   anularIngreso,
   reasignarTratante,
   cambiarEstado,
+  contestarMaterial,
   crearPendiente,
   ErrorCenso,
   fijarEsperaCama,
@@ -18,10 +19,18 @@ import {
   sesionDeCaptura,
   buscarDiagnosticosIngreso,
   pacientePorNss,
+  urgenciaDelIngreso,
   type DiagnosticoIngreso,
   type PacientePorNss,
 } from "@/lib/datos/censo";
 import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
+import { buscarCie9 } from "@/lib/datos/quirofano/cie";
+import {
+  leerCirugiasLigables,
+  ligarCirugia,
+  type CirugiaLigable,
+} from "@/lib/datos/quirofano/paso-externa";
+import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { entradaDeBateria, problemaBateria } from "@/lib/dominio/censo";
 import {
@@ -118,6 +127,37 @@ export async function buscarPorNss(
   }
 }
 
+/**
+ * Las cirugías de este paciente en Quirófano que se pueden ligar al ingreso (0951): por NSS y
+ * agregado, dentro del servicio y la unidad de la sesión. Lista vacía si no hay o no se pudo leer.
+ */
+export async function buscarCirugiasLigables(
+  nss: string,
+  agregado: string,
+): Promise<Respuesta<CirugiaLigable[]>> {
+  const c = await captura();
+  if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
+  try {
+    return {
+      ok: true,
+      valor: await leerCirugiasLigables(
+        c.cliente,
+        String(nss ?? "").slice(0, 14),
+        String(agregado ?? "").slice(0, 10) || null,
+      ),
+    };
+  } catch (e) {
+    return { ok: false, ...falla(e) };
+  }
+}
+
+/** Operación (CIE-9) de la urgencia que se ingresa. null = no se pudo buscar ahora. */
+export async function buscarOperacion(texto: string): Promise<OpcionCie[] | null> {
+  const c = await captura();
+  if (!c) return null;
+  return buscarCie9(c.cliente, String(texto ?? "")).catch(() => null);
+}
+
 // ── Ingreso ────────────────────────────────────────────────────────────────────
 export interface ClavesIngreso {
   ingreso: string;
@@ -136,6 +176,11 @@ export interface IngresoHecho {
   hechos: string[];
   /** La batería de laboratorio guardada (para ligarle la foto de la hoja); null si no hubo. */
   bateriaId?: string | null;
+  /**
+   * Lo que no se pudo con la cirugía de Quirófano (registrar la urgencia, ligar): el ingreso ya
+   * quedó hecho y se avisa (encargo E3: «si ligar falla, el ingreso queda hecho y se avisa»).
+   */
+  avisos?: string[];
 }
 
 /** Clave estable de una acción posterior al ingreso (para no repetirla al reintentar). */
@@ -193,6 +238,7 @@ export async function confirmarIngreso(entrada: {
   const { cliente } = c;
   let estanciaId: string | null = null;
   const hechos = new Set((entrada.hechos ?? []).filter((h) => typeof h === "string"));
+  const avisos: string[] = [];
   try {
     const { data: cfgCruda } = await cliente
       .schema("app")
@@ -287,6 +333,41 @@ export async function confirmarIngreso(entrada: {
           if (id) await resolverPendiente(cliente, id, "Se tomaron; falta el resultado");
           break;
         }
+        case "material":
+          await contestarMaterial(cliente, estanciaId, a.requiere);
+          break;
+        case "urgencia":
+          // Registra la urgencia (o liga la que Quirófano ya tenía). La clave del ingreso no se
+          // repite: el reintento devuelve la misma. Si falla, el ingreso queda y se avisa.
+          try {
+            const u = await urgenciaDelIngreso(
+              cliente,
+              estanciaId,
+              a.datos ?? {
+                diagnosticoCie10: "",
+                procedimientoCie9: "",
+                motivo: "",
+                cirujanoId: "",
+              },
+              claves.ingreso,
+            );
+            if (u.ligada) hechos.add("urgencia:ligada");
+          } catch (e) {
+            if (!(e instanceof ErrorCenso)) throw e;
+            avisos.push(
+              `No se registró la cirugía de urgencia en Quirófano: ${e.message} Regístrala desde Quirófano › Solicitar cirugía de urgencia.`,
+            );
+          }
+          break;
+        case "ligar":
+          try {
+            await ligarCirugia(cliente, estanciaId, a.cirugiaId, a.version);
+          } catch (e) {
+            avisos.push(
+              `No se ligó su cirugía de Quirófano: ${e instanceof Error ? e.message : "intenta de nuevo"}.`,
+            );
+          }
+          break;
       }
       hechos.add(k);
     }
@@ -313,6 +394,7 @@ export async function confirmarIngreso(entrada: {
         estado: (e?.estado ?? r.estado) as EstadoEstancia,
         hechos: [...hechos],
         bateriaId,
+        avisos,
       },
     };
   } catch (e) {

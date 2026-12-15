@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   estanciaDe,
   irAlCensoTrasIngresar,
@@ -43,6 +44,7 @@ async function alResumen(page: Page, anterior: string) {
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
 }
 

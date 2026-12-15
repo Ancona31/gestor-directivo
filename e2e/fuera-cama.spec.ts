@@ -1,6 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
-import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
+import {
+  materialSiLoPide,
+  entrarComoResidente,
+  estanciaDe,
+  nssFicticio,
+  sembrarCensoIngreso,
+} from "./apoyo/censo";
 import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./apoyo/salidas";
 
 /**
@@ -304,6 +310,7 @@ test("ingreso: la apartada se libera y se usa; regresó sin camas libres queda e
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(embudo(page).getByText("401", { exact: true }).first()).toBeVisible();
   await opcion(page, "Ingresar al censo").click();

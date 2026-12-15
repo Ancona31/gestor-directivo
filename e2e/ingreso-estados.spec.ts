@@ -7,6 +7,7 @@ import {
   sesionesDe,
 } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   estanciaDe,
   nssFicticio,
@@ -43,6 +44,7 @@ async function hastaElResumenAMano(page: Page, nss: string) {
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
 }
 
@@ -126,6 +128,8 @@ test("teclado y movimiento reducido: Alt+← es Atrás, dígitos al renglón de 
   await opcion(page, /Sin alergias conocidas/).click();
   await opcion(page, /No toma/).click();
   await opcion(page, /^Sí, se va a operar/).click();
+  await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+  await opcion(page, /^No requiere material/).click();
   // Batería (30-nov): la fecha de un toque y el foco ya en el primer renglón numérico.
   await actual(page).getByRole("radio", { name: "Hoy", exact: true }).click();
   await expect(pregunta(page)).toHaveText("Resultados de laboratorio");

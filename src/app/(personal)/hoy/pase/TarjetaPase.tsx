@@ -31,6 +31,7 @@ import { leyendaLabsAlterados, leyendaSinProtocolo } from "@/lib/dominio/censo/s
 import { useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
+import { lineaOperado } from "@/lib/dominio/censo/quirofano-en-piso";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { MarcaParaTi } from "../../_piso/Asignados";
 import { MarcaOmisiones } from "../../_piso/Series";
@@ -178,11 +179,21 @@ export function TarjetaPase({
   ]
     .filter(Boolean)
     .join(" · ");
-  const plan = p.cirugia?.procedimiento
-    ? `${p.cirugia.estado === "realizada" ? "Operado" : "Cirugía"}: ${p.cirugia.procedimiento}`
-    : p.tratamiento_requerido
-      ? `Plan: ${p.tratamiento_requerido}`
-      : null;
+  // Operado tal día, tal procedimiento; programado con día, turno y hora (E1).
+  const operado = p.quirofano?.operaciones[0];
+  const programacion = p.estadoEfectivo === "programado" ? p.quirofano?.programacion : null;
+  const plan = operado
+    ? lineaOperado(operado, p.quirofano?.zona ?? zona)
+    : programacion
+      ? [
+          p.cirugia?.procedimiento ? `Cirugía: ${p.cirugia.procedimiento}` : "Cirugía",
+          programacion.texto,
+        ].join(" · ")
+      : p.cirugia?.procedimiento
+        ? `${p.cirugia.estado === "realizada" ? "Operado" : "Cirugía"}: ${p.cirugia.procedimiento}`
+        : p.tratamiento_requerido
+          ? `Plan: ${p.tratamiento_requerido}`
+          : null;
 
   const cabeza = (
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">

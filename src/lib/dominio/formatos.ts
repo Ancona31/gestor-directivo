@@ -31,6 +31,23 @@ export function esFormato(x: unknown): x is Formato {
   return typeof x === "string" && (FORMATOS as readonly string[]).includes(x);
 }
 
+/**
+ * Retirada de Piso (Q3A; Ángel, 11-dic: «una sola hoja quirúrgica: la de Quirófano con QR; la de Piso
+ * se retira»). Sigue en `FORMATOS` solo porque la base guarda las ya emitidas; Piso no la ofrece, no
+ * la imprime ni la reimprime: la hoja quirúrgica la imprime el jefe desde Quirófano al programar.
+ */
+export const FORMATOS_RETIRADOS: readonly Formato[] = ["hoja_quirurgica"];
+
+export function esFormatoRetirado(f: Formato): boolean {
+  return FORMATOS_RETIRADOS.includes(f);
+}
+
+/** Los que Piso emite (ficha, pendientes y plantillas en blanco). */
+export const FORMATOS_DE_PISO: readonly Formato[] = FORMATOS.filter((f) => !esFormatoRetirado(f));
+
+export const AVISO_HOJA_QUIRURGICA =
+  "La hoja quirúrgica ya no se imprime en Piso: es la de Quirófano, con su QR, y la imprime el jefe al programar.";
+
 /** Título de la hoja, su clave en el recuadro y cómo se nombra en la app. */
 export const FICHA_FORMATO: Record<
   Formato,
@@ -125,7 +142,8 @@ export const FORMATOS_DE_PENDIENTE: Partial<Record<TipoPendiente, readonly Forma
  */
 export function formatoAlCompletar(tipo: TipoPendiente): Formato | null {
   if (tipo === "otro" || tipo === "programar_cirugia") return null;
-  return FORMATOS_DE_PENDIENTE[tipo]?.[0] ?? null;
+  const f = FORMATOS_DE_PENDIENTE[tipo]?.[0] ?? null;
+  return f && !esFormatoRetirado(f) ? f : null;
 }
 
 export function pendienteAdmiteFormato(tipo: TipoPendiente, formato: Formato): boolean {

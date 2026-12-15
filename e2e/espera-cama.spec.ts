@@ -1,7 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { abrirSeccion } from "./apoyo/secciones";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
-import { entrarComoResidente, estanciaDe, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
+import {
+  materialSiLoPide,
+  entrarComoResidente,
+  estanciaDe,
+  nssFicticio,
+  sembrarCensoIngreso,
+} from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 import { enLaEntrega } from "./apoyo/entrega";
 
@@ -105,6 +111,7 @@ test("ingreso sin cama: un botón y «Acaba de llegar» (2 toques), con dónde e
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(embudo(page).getByText("Espera cama · Urgencias · Pasillo 1")).toBeVisible();
   await opcion(page, "Ingresar al censo").click();
   await expect(page.locator("[data-prueba=resultado-ingreso]")).toBeVisible({ timeout: 15_000 });
@@ -144,6 +151,7 @@ test("ingreso sin cama, llegó antes: la hora anotada (nunca futura) es el inici
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(embudo(page).getByText(/^Espera cama · Urgencias · llegó/)).toBeVisible();
   await opcion(page, "Ingresar al censo").click();
   await expect(page.locator("[data-prueba=resultado-ingreso]")).toBeVisible({ timeout: 15_000 });
@@ -183,6 +191,7 @@ test("ingreso sin cama, no se sabe cuándo llegó: cuenta desde el ingreso, marc
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(
     embudo(page).getByText("Espera cama · Urgencias · llegada aprox. (ingreso)"),
   ).toBeVisible();

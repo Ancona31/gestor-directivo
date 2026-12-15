@@ -26,7 +26,7 @@ import {
 } from "@/lib/dominio/formatos";
 import { abreviaturaEspera } from "@/lib/dominio/censo/espera";
 import { leyendaDonacion } from "@/lib/dominio/censo/pedido";
-import { PESO, TABULAR, prepararTipografia } from "../../tipografia";
+import { PESO, prepararTipografia } from "../../tipografia";
 import {
   MARGEN,
   NEGRO,
@@ -270,202 +270,6 @@ function HojaReferencia({ h }: PropsHoja<"referencia">) {
       />
       <P.Pie pie={h.pie} marca={h.marca} />
     </Hoja>
-  );
-}
-
-// ── 2 · Hoja quirúrgica ───────────────────────────────────────────────────────
-function HojaQuirurgica({ h }: PropsHoja<"hoja_quirurgica">) {
-  const P = piezasDe(h.blanco, false);
-  const c = h.contenido;
-  const d = h.datos;
-  const f = FICHA_FORMATO.hoja_quirurgica;
-  const grupo = d?.paciente.tipoSangre?.replace(/[+-]$/, "") ?? null;
-  const rh = d?.paciente.tipoSangre
-    ? d.paciente.tipoSangre.endsWith("-")
-      ? "Negativo"
-      : d.paciente.tipoSangre.endsWith("+")
-        ? "Positivo"
-        : null
-    : null;
-  return (
-    <Hoja>
-      <P.Cabecera titulo={f.titulo} clave={f.clave} identidad={h.identidad} />
-      <P.Caja arriba>
-        <P.FilaPaciente p={pacienteImpreso(d)} />
-        <P.Fila ultima>
-          <P.Campo rotulo="Teléfono" valor={d?.paciente.telefono} span={3} />
-          <P.Campo rotulo="Dirección" span={9} ultimaCol />
-        </P.Fila>
-      </P.Caja>
-      <P.Seccion titulo="1 · Solicitud de intervención quirúrgica" nota="La llena el servicio" />
-      <P.Caja>
-        <P.Fila>
-          <P.Campo rotulo="Fecha" valor={d ? fechaCorta(d.hoy) : null} span={2} />
-          <P.Campo
-            rotulo="Fecha solicitada"
-            valor={c?.fecha_solicitada ? fechaCorta(c.fecha_solicitada) : null}
-            span={2}
-          />
-          <P.Campo rotulo="Hora" valor={v(c?.hora)} span={2} />
-          <P.CampoOpciones rotulo="Prioridad" span={3}>
-            <P.Casilla texto="Baja" marcada={c?.prioridad === "baja"} />
-            <P.Casilla texto="Media" marcada={c?.prioridad === "media"} />
-            <P.Casilla texto="Alta" marcada={c?.prioridad === "alta"} />
-          </P.CampoOpciones>
-          <P.CampoOpciones rotulo="Tipo" span={3} ultimaCol>
-            <P.Casilla texto="Electiva" marcada={c?.tipo === "electiva"} />
-            <P.Casilla texto="Urgencia" marcada={c?.tipo === "urgencia"} />
-          </P.CampoOpciones>
-        </P.Fila>
-        <P.Fila>
-          <P.Campo
-            rotulo="Diagnóstico preoperatorio"
-            valor={v(c?.diagnostico)}
-            span={8}
-            lineas={2}
-          />
-          <P.Campo
-            rotulo="Tiempo estimado de cirugía"
-            valor={v(c?.tiempo_estimado)}
-            span={4}
-            ultimaCol
-          />
-        </P.Fila>
-        <P.Fila>
-          <P.Campo rotulo="Operación planeada" valor={v(c?.operacion)} span={8} lineas={2} />
-          <P.CampoOpciones rotulo="Anestesia proyectada" span={4} ultimaCol>
-            <P.Casilla texto="Local" marcada={c?.anestesia === "local"} />
-            <P.Casilla texto="Regional" marcada={c?.anestesia === "regional"} />
-            <P.Casilla texto="General" marcada={c?.anestesia === "general"} />
-          </P.CampoOpciones>
-        </P.Fila>
-        <P.Fila ultima>
-          <P.Celda span={12} ultimaCol>
-            <P.Rotulo texto="Solicitud de sangre" />
-            <View style={{ flexDirection: "row", alignItems: "flex-end", paddingTop: 2 }}>
-              <EnLinea blanco={h.blanco} rotulo="Grupo" valor={grupo} />
-              <EnLinea blanco={h.blanco} rotulo="Rh" valor={rh} />
-              <EnLinea
-                blanco={h.blanco}
-                rotulo="En quirófano"
-                valor={ml(c?.sangre_quirofano_ml)}
-                unidad="ml"
-              />
-              <EnLinea
-                blanco={h.blanco}
-                rotulo="En reserva"
-                valor={ml(c?.sangre_reserva_ml)}
-                unidad="ml"
-              />
-            </View>
-          </P.Celda>
-        </P.Fila>
-      </P.Caja>
-      <P.Firmas
-        firmas={[
-          {
-            rotulo: "Nombre, matrícula y firma del MNF cirujano",
-            nombre: personaEnFirma(d?.tratante, true),
-          },
-          {
-            rotulo: "Nombre y firma del jefe de servicio",
-            nota: "(Mat.)",
-            nombre: personaEnFirma(d?.jefe, true),
-          },
-        ]}
-      />
-      <P.Seccion titulo="2 · Programación del quirófano" nota="La llena la unidad quirúrgica" />
-      <P.Caja>
-        <P.Fila ultima>
-          <P.Campo rotulo="Día" span={2} />
-          <P.Campo rotulo="Hora" span={2} />
-          <P.Campo rotulo="Sala" span={2} />
-          <P.Campo
-            rotulo="Nombre, matrícula y firma del jefe o encargado de la unidad quirúrgica"
-            span={6}
-            ultimaCol
-            alto={33}
-          />
-        </P.Fila>
-      </P.Caja>
-      <P.Seccion titulo="3 · Registro de intervención quirúrgica" nota="Se llena en sala, a mano" />
-      <P.Caja grow>
-        <P.Fila>
-          <P.Campo rotulo="Hora de entrada del paciente a la sala quirúrgica" span={4} />
-          <P.Campo rotulo="Hora de inicio de anestesia" span={4} />
-          <P.Campo rotulo="Anestesia administrada" span={4} ultimaCol />
-        </P.Fila>
-        <P.Fila grow>
-          <P.Campo rotulo="Diagnóstico postoperatorio" span={12} ultimaCol grow />
-        </P.Fila>
-        <P.Fila grow>
-          <P.Campo rotulo="Operación realizada" span={12} ultimaCol grow />
-        </P.Fila>
-        <P.Fila>
-          <P.Campo rotulo="Ayudantes · 1" span={4} />
-          <P.Campo rotulo="2" span={4} />
-          <P.Campo rotulo="3" span={4} ultimaCol />
-        </P.Fila>
-        <P.Fila>
-          <P.Campo rotulo="Examen histopatológico transoperatorio solicitado" span={6} />
-          <P.Campo rotulo="Otros estudios transoperatorios" span={6} ultimaCol />
-        </P.Fila>
-        <P.Fila>
-          <P.Campo rotulo="Conteo del sangrado" span={4} />
-          <P.CampoOpciones
-            rotulo="Reporte de gasas, compresas, instrumental y canalizaciones"
-            span={8}
-            ultimaCol
-          >
-            <P.Casilla texto="Completa" deArgus={false} />
-            <P.Casilla texto="Incompleta" deArgus={false} />
-          </P.CampoOpciones>
-        </P.Fila>
-        <P.Fila ultima grow>
-          <P.Campo rotulo="Nombre, matrícula y firma del médico anestesiólogo" span={4} grow />
-          <P.Campo
-            rotulo="Nombre, matrícula y firma de la enfermera especialista quirúrgica"
-            span={4}
-            grow
-          />
-          <P.Campo
-            rotulo="Nombre, matrícula y firma de la enfermera general (circulante)"
-            span={4}
-            ultimaCol
-            grow
-          />
-        </P.Fila>
-      </P.Caja>
-      <P.Pie pie={h.pie} marca={h.marca} />
-    </Hoja>
-  );
-}
-
-/** «Grupo O», «En quirófano 300 ml»: rótulo en línea con el valor grande. */
-function EnLinea({
-  rotulo,
-  valor,
-  unidad,
-  blanco,
-}: {
-  rotulo: string;
-  valor: string | null;
-  unidad?: string;
-  blanco: boolean;
-}) {
-  const P = piezasDe(blanco, false);
-  return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", marginRight: 16.5 }}>
-      <Text style={{ fontSize: 8.6, marginRight: 3 }}>{rotulo}</Text>
-      {valor && !blanco ? (
-        <Text style={[TABULAR, { fontSize: 11, fontWeight: PESO.semi, lineHeight: 1 }]}>
-          {valor}
-        </Text>
-      ) : (
-        <P.Raya ancho={40} />
-      )}
-      {unidad ? <Text style={{ fontSize: 8.6, marginLeft: 2 }}>{unidad}</Text> : null}
-    </View>
   );
 }
 
@@ -1227,7 +1031,8 @@ function UnaHoja({ h, catalogo }: { h: HojaFormato; catalogo: string[] }) {
     case "referencia":
       return <HojaReferencia h={h as HojaFormato<"referencia">} />;
     case "hoja_quirurgica":
-      return <HojaQuirurgica h={h as HojaFormato<"hoja_quirurgica">} />;
+      // Retirada de Piso (Q3A): la única es la de Quirófano (api/quirofano/pdf).
+      return null;
     case "servicios":
       return <HojaServicios h={h as HojaFormato<"servicios">} />;
     case "consentimiento":

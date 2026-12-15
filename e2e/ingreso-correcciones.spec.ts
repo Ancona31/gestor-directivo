@@ -117,6 +117,8 @@ test("urgencias: cama primero, sin cama con la hora, labs de tres meses y radiog
   await opcion(page, /Sin alergias conocidas/).click();
   await opcion(page, /No toma/).click();
   await opcion(page, /^Sí, se va a operar/).click();
+  await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+  await opcion(page, /^No requiere material/).click();
   await expect(pregunta(page)).toHaveText("¿Ya tiene laboratorios?");
 
   // 20 · Laboratorios de hace tres meses: se aceptan (antes, «no corresponde a este internamiento»).

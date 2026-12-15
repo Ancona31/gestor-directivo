@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba, clienteDePruebas } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   nssFicticio,
   prepararRecienIngresado,
@@ -75,6 +76,7 @@ for (const [ancho, alto, tema] of [
       .getByRole("dialog")
       .getByRole("button", { name: /Ir al resumen/ })
       .click();
+    await materialSiLoPide(page);
     await expect(pregunta(page)).toHaveText("Revisa y confirma");
     await actual(page)
       .getByRole("button", { name: /^Grave No/ })

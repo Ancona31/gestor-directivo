@@ -19,7 +19,6 @@ import type {
   ValoracionCenso,
   ViaIngreso,
 } from "./censo-datos";
-import type { DatosHojaCirugia } from "./hoja-cirugia-datos";
 
 export const LEYENDA_DEMO = "DATOS DE PRUEBA";
 const COLOR_DEMO = "#1F5D50";
@@ -675,57 +674,5 @@ export function datosCensoDemo(fechaBitacora: string, generadoEn = new Date()): 
       cirugiasRealizadas: CIRUGIAS.length,
       camas: 30,
     },
-  };
-}
-
-/** Hoja de programación quirúrgica de demostración. */
-export function datosHojaCirugiaDemo(
-  fechaCirugia: string,
-  generadoEn = new Date(),
-): DatosHojaCirugia {
-  return {
-    membrete: membreteDemo(),
-    folio: "CX-2026-000123",
-    urlCierre: "https://gestor.invalid/cierre/DEMO-0123-TOKEN",
-    paciente: {
-      nombre: "Paciente Prueba 10",
-      nss: generarNssDePrueba("censo-demo-10"),
-      agregado: "2F1974OR",
-      edad: 52,
-      sexo: "F",
-      cama: "205-B",
-    },
-    diagnostico: {
-      texto: "Fractura de meseta tibial derecha, Schatzker V, cerrada",
-      cie10: "S82.1",
-    },
-    cirugiaPlaneada:
-      "Reducción abierta y fijación interna de meseta tibial derecha con placa en L de soporte 4.5 y tornillos canulados",
-    fecha: fechaCirugia,
-    turno: "matutino",
-    horario: { inicio: "08:00", fin: "10:30" },
-    duracionMin: 150,
-    quirofano: "Quirófano 2",
-    cirujano: { nombre: "Dr. Prueba Uno Ejemplo Ficticio", matricula: "99000001" },
-    ayudantes: [
-      { nombre: "Dra. Prueba Dos Ejemplo", matricula: "99000002" },
-      { nombre: "Dr. Residente Prueba R3", matricula: null },
-    ],
-    material: [
-      {
-        nombre: "Placa en L de soporte para meseta tibial 4.5 mm, 6 orificios, derecha",
-        clave: "DEMO-OS-0451",
-        cantidad: 1,
-      },
-      { nombre: "Tornillo cortical 4.5 mm (surtido 30–60 mm)", clave: "DEMO-OS-0102", cantidad: 8 },
-      { nombre: "Tornillo canulado 6.5 mm rosca parcial", clave: "DEMO-OS-0218", cantidad: 2 },
-      { nombre: "Injerto óseo liofilizado 10 cc", clave: "DEMO-OS-0907", cantidad: 1 },
-    ],
-    alergias: ["Metamizol"],
-    sinAlergiasConocidas: false,
-    anticoagulante: null,
-    notas: "Lado derecho. Decúbito supino, torniquete neumático. Fluoroscopio en sala.",
-    leyenda: LEYENDA_DEMO,
-    generadoEn,
   };
 }

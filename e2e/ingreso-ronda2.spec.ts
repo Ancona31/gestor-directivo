@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba, motivoSinSupabase, clienteDePruebas } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   estanciaDe,
   nssFicticio,
@@ -52,6 +53,7 @@ test("Deshacer tras ingresar: anula sin diálogos y vuelve al embudo con lo capt
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await opcion(page, "Ingresar al censo").click();
   await expect(page.getByRole("status").filter({ hasText: "ingresado" })).toBeVisible();
   await page.getByRole("button", { name: "Deshacer" }).click();
@@ -75,6 +77,7 @@ test("grave desde el resumen: pide el motivo con sugerencias y lo guarda", async
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await actual(page)
     .getByRole("button", { name: /^Grave No/ })
     .click();
@@ -114,6 +117,7 @@ test("camas del catálogo: la rejilla ofrece las libres del catálogo", async ({
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await opcion(page, "Ingresar al censo").click();
   await irAlCensoTrasIngresar(page);
   expect((await estanciaDe(nss, s.unidadId))?.estancias?.[0]?.cama).toBe("253");
@@ -196,6 +200,7 @@ test("la pantalla final del ingreso espera el toque y cada botón lleva a donde 
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await opcion(page, "Ingresar al censo").click();
   await expect(page.locator("[data-prueba=resultado-ingreso]")).toHaveText("Ingresado al censo");
   await expect(page).toHaveURL(/\/censo\/ingresar\/listo\?/);
