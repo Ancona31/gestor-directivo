@@ -11,7 +11,22 @@ import { CasillasPin } from "@/app/(personal)/_acceso/CasillasPin";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { buscarNombres, entrarConNombre } from "@/lib/servidor/entrada";
 
-export type MotivoQr = "identificarse" | "usado" | "no_sirve";
+export type MotivoQr =
+  "identificarse" | "no_sirve" | "realizada" | "suspendida" | "cancelada" | "sin_fecha";
+
+/** Cómo terminó la cirugía del QR (0966: un solo QR por cirugía; deja de servir al terminar). */
+const TERMINADA: Record<Exclude<MotivoQr, "identificarse" | "no_sirve">, [string, string]> = {
+  realizada: [
+    "Esta cirugía ya se cerró",
+    "Ya quedó registrada. Si hay que corregir algo, pídelo a tu jefatura.",
+  ],
+  suspendida: ["Esta cirugía se suspendió", "Cuando se reprograme, este mismo QR vuelve a servir."],
+  cancelada: ["Esta cirugía se canceló", "Ya no se opera: este QR ya no sirve."],
+  sin_fecha: [
+    "Esta cirugía ya no tiene fecha",
+    "Cuando se programe, este mismo QR vuelve a servir.",
+  ],
+};
 
 const TOKEN = /^[A-Za-z0-9_-]{16,128}$/;
 
@@ -80,11 +95,11 @@ export function Identificarse({ motivo }: { motivo: MotivoQr }) {
     return (
       <>
         <Encabezado
-          titulo={motivo === "usado" ? "Este QR ya se usó" : "Este QR no es de tu servicio"}
+          titulo={motivo === "no_sirve" ? "Este QR no es de tu servicio" : TERMINADA[motivo][0]}
           detalle={
-            motivo === "usado"
-              ? "La cirugía ya quedó registrada. Si hay que corregir algo, pídelo a tu jefatura."
-              : "O ya no sirve. Si es de tu servicio, entra con tu nombre."
+            motivo === "no_sirve"
+              ? "O ya no sirve. Si es de tu servicio, entra con tu nombre."
+              : TERMINADA[motivo][1]
           }
         />
         {motivo === "no_sirve" ? (

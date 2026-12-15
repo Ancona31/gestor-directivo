@@ -115,7 +115,7 @@ export interface HojaDelDia {
 }
 
 export interface HojaQuirurgica extends RenglonHoja {
-  /** Token de cierre (va en el QR: `/q/<token>`). */
+  /** El QR de la cirugía (0966: el mismo en cada impresión; va en `/q/<código>`). */
   token: string;
   cambio: CambioTrasPublicar | null;
 }

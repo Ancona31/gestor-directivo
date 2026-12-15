@@ -1295,7 +1295,6 @@ begin
     ('app.publicaciones_rango(date, date)', '{authenticated}'),
     ('app.fn_emitir_hoja_del_dia(date, uuid)', '{authenticated}'),
     ('app.fn_emitir_hojas_quirurgicas(date, uuid[], uuid)', '{authenticated}'),
-    ('app.cirugia_de_token(bytea)', '{authenticated}'),
     -- 0940–0942 · Quirófano, cierre, suspensión y cancelación (Q3B): causas oficiales (puras),
     -- internas sin grant, lecturas y escrituras de la sesión.
     ('app.causas_oficiales()', '{authenticated,service_role}'),
@@ -1345,7 +1344,10 @@ begin
     -- 0952–0954 · Quirófano, costuras de la etapa 3 (I4): internas sin grant.
     ('app.cirugia_urgencia_de(public.cirugias)', '{}'),
     ('app.quirofano_soltar_cancelada(uuid, uuid, text)', '{}'),
-    ('app.quirofano_avisar_urgencia()', '{}');  -- disparador
+    ('app.quirofano_avisar_urgencia()', '{}'),  -- disparador
+    -- 0966 · Quirófano, un solo QR por cirugía: la validación y reimprimir una hoja, de la sesión.
+    ('app.cirugia_de_qr(text)', '{authenticated}'),
+    ('app.fn_reimprimir_hoja_quirurgica(uuid)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

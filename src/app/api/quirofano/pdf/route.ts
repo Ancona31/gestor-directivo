@@ -4,6 +4,7 @@ import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import { origenPublico } from "@/lib/servidor/origen";
 import {
   ErrorImpresoQuirofano,
+  generarHojaDeCirugia,
   generarHojaDelDia,
   generarHojasQuirurgicas,
   normalizarPedidoQuirofano,
@@ -13,8 +14,10 @@ import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/p
 /**
  * PDF de los impresos de Quirófano (Q3A; plan técnico §4.1): un POST (o GET) por tipo, como
  * `api/formatos`. Cuerpo: `{ tipo: "hoja_dia" | "hoja_quirurgica", fecha: "AAAA-MM-DD",
- * programaciones?: uuid[] (solo hoja_quirurgica: «reimprimir su hoja»), clave?: uuid }` o
- * `{ tipo: "paquete_urgencia", cirugia: uuid }` (Q3C, plegado aquí en I4). Todo se normaliza contra
+ * programaciones?: uuid[] (solo hoja_quirurgica: «reimprimir su hoja»), clave?: uuid }`,
+ * `{ tipo: "hoja_quirurgica", cirugia: uuid }` (0966: reimprimir la hoja de una cirugía; todo el
+ * servicio, la ficha de Piso y el detalle de «Mi servicio») o `{ tipo: "paquete_urgencia",
+ * cirugia: uuid }` (Q3C, plegado aquí en I4). Todo se normaliza contra
  * listas cerradas; el servicio y la unidad salen de la sesión (la base), nunca del cuerpo. Nada se
  * guarda en caché (`no-store`). Acta, anexo, vale y concentrado llegan con sus paquetes.
  *
@@ -34,8 +37,9 @@ export async function POST(peticion: Request) {
 }
 
 /**
- * Lo mismo por GET (`?tipo=&fecha=&programaciones=a,b&clave=`): la vista previa de impresión de
- * siempre (`HojaImprimirPDF`) pide su PDF así. Igual de cerrado que el POST.
+ * Lo mismo por GET (`?tipo=&fecha=&programaciones=a,b&clave=` o `?tipo=hoja_quirurgica&cirugia=`):
+ * la vista previa de impresión de siempre (`HojaImprimirPDF`) pide su PDF así. Igual de cerrado que
+ * el POST.
  */
 export async function GET(peticion: Request) {
   await connection();
@@ -69,15 +73,21 @@ async function imprimir(cuerpo: unknown): Promise<Response> {
             pedido.cirugia,
             origenPublico(await headers()),
           )
-        : pedido.tipo === "hoja_dia"
-          ? await generarHojaDelDia(quien.cliente, pedido.fecha, pedido.clave)
-          : await generarHojasQuirurgicas(
+        : pedido.tipo === "hoja_de_cirugia"
+          ? await generarHojaDeCirugia(
               quien.cliente,
-              pedido.fecha,
-              pedido.programaciones,
-              pedido.clave,
+              pedido.cirugia,
               origenPublico(await headers()),
-            );
+            )
+          : pedido.tipo === "hoja_dia"
+            ? await generarHojaDelDia(quien.cliente, pedido.fecha, pedido.clave)
+            : await generarHojasQuirurgicas(
+                quien.cliente,
+                pedido.fecha,
+                pedido.programaciones,
+                pedido.clave,
+                origenPublico(await headers()),
+              );
     return new Response(new Uint8Array(r.pdf), {
       headers: {
         "Content-Type": "application/pdf",

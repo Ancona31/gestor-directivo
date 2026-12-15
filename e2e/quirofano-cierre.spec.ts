@@ -277,8 +277,8 @@ test.describe("cierre en el teléfono (390)", () => {
 
     // El QR ya no sirve.
     await page.goto(`/q/${token}`);
-    await expect(page).toHaveURL(/\/q\/entrar\?r=usado$/);
-    await expect(page.getByRole("heading", { name: "Este QR ya se usó" })).toBeVisible();
+    await expect(page).toHaveURL(/\/q\/entrar\?r=realizada$/);
+    await expect(page.getByRole("heading", { name: "Esta cirugía ya se cerró" })).toBeVisible();
     expect(await colisiones(page)).toEqual([]);
   });
 
