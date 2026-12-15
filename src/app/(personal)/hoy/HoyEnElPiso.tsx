@@ -22,6 +22,7 @@ import {
   EMBUDO_DE_PENDIENTE,
   PENDIENTES_PROTOCOLO,
   PREGUNTA_DE_PENDIENTE,
+  ETIQUETA_EGRESO,
   ETIQUETA_ESTADO,
   ETIQUETA_GRUPO,
   camaAjena,
@@ -507,6 +508,8 @@ function Contenido({
       ? (entregaAhora.entrega?.nombre ?? null)
       : null;
   const cxG = pasada && anterior ? anterior.cirugias : hoy.cirugias_hoy;
+  // Egresos (0966): cuentan en la guardia en turno cuando ocurrieron.
+  const egG = (pasada && anterior ? anterior.egresos : hoy.egresos) ?? { total: 0, lista: [] };
   // Escalón 1: el prioritario del jefe que le toca a quien mira (el jefe la ve en lectura).
   const prioritarioMio = elQueSeMuestra({
     activos: prioritariosConCiclo.activos.filter((x) => !piso.oculto(x.pendienteId)),
@@ -712,6 +715,20 @@ function Contenido({
           color: "naranja",
           vacio: "Todos los ingresos tienen cama.",
           filas: ing.filter((i) => i.cama === null && !camaAjena(i) && !i.egresado).map(ingreso),
+        };
+      case "egd":
+        return {
+          titulo: pasada ? "Egresos de la guardia pasada" : "Egresos de la guardia",
+          icono: "salir",
+          color: "verde",
+          vacio: pasada ? "La guardia pasada no tuvo egresos." : "Sin egresos desde las 07:00.",
+          filas: egG.lista.map((x) => ({
+            clave: x.estancia_id,
+            estanciaId: null,
+            nombre: x.nombre,
+            cama: x.cama,
+            detalle: `${hora(x.egreso_en)} · ${ETIQUETA_EGRESO[x.egreso_tipo] ?? "Egreso"}`,
+          })),
         };
       case "qx":
         return {
@@ -1971,6 +1988,7 @@ function Contenido({
       resumen={resumenGuardia({
         letra: pasada ? letraPasada : (g?.guardia?.nombre ?? null),
         ingresos: ingG.total,
+        egresos: egG.total,
         cirugias: {
           programadas: cxG.programadas,
           realizadas: cxG.realizadas,
@@ -2033,6 +2051,24 @@ function Contenido({
               alTocar={() => setLista("ingp")}
             />
             <CifraToque n={ingG.sin_cama} texto="esperan cama" alTocar={() => setLista("ingsc")} />
+          </div>
+        </div>
+        <div className="mx-4 h-px bg-separador lg:mx-3" />
+        <div
+          className="flex flex-col gap-1.5 px-4 py-3.5 lg:px-3 lg:py-2.5"
+          data-egresos-guardia=""
+        >
+          <Rotulo icono="salir">
+            {pasada && anterior
+              ? `Egresos · guardia del ${textoDiaDeGuardia(anterior.fecha)}`
+              : `Egresos · desde las ${hora(hoy.guardia.desde)}`}
+          </Rotulo>
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            <CifraToque
+              n={egG.total}
+              texto={egG.total === 1 ? "egreso" : "egresos"}
+              alTocar={() => setLista("egd")}
+            />
           </div>
         </div>
         <div className="mx-4 h-px bg-separador lg:mx-3" />

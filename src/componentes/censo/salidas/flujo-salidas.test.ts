@@ -492,6 +492,25 @@ describe("clave CIE-10 dentro de una frase (D2)", () => {
     );
     expect(pasos[1].ayuda).toBe("Sugerido por su diagnóstico: S32.0 - Fractura lumbar.");
   });
+
+  it("ya egresó (0966): la prealta de la guardia lo dice y no promete cuándo se va", () => {
+    const fila = {
+      paciente: { sexo: "F", edad: 70 },
+      diagnostico: { cie10: "S72.0", descripcion: null, texto: "Fractura de cadera", lado: null },
+      prealta_hasta: "2026-12-03T13:00:00Z",
+      egreso: { egreso_en: "2026-12-02T16:30:00Z", egreso_tipo: "alta" },
+      pendientes: [],
+      labs: {},
+      estudios_imagen: [],
+      valoraciones: {},
+    } as unknown as Parameters<typeof parrafosEntrega>[0];
+    const p = parrafosEntrega(fila, "prealtas");
+    expect(p[1]).toMatch(/^Ya egresó \(alta\) .*10:30\.$/);
+    expect(p.join(" ")).toContain("Estuvo en prealta en la guardia.");
+    expect(p.join(" ")).not.toContain("probablemente se va");
+    const pos = parrafosEntrega(fila, "posoperados");
+    expect(pos.join(" ")).not.toContain("Falta marcar su salida");
+  });
 });
 
 describe("«Tiene: Rx» y «Le falta: radiografía de la lesión» (D13)", () => {

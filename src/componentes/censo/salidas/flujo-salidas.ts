@@ -1925,6 +1925,8 @@ type FilaEntrega = FilaCenso & {
   };
   /** Sección «graves» (0330): las otras secciones donde estaría. */
   tambien?: SeccionEntrega[];
+  /** Ya egresó (0966): sigue en la entrega de su guardia. */
+  egreso?: { egreso_en: string; egreso_tipo: TipoEgreso } | null;
 };
 
 export const PORTADA_ENTREGA: Record<
@@ -2077,6 +2079,12 @@ function tieneTexto(f: FilaCenso): string {
 export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
   if (seccion === "graves") return parrafosGrave(f);
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
+  // Ya egresó (0966): es de esta guardia aunque ya no esté en el censo; se dice primero.
+  const egreso = f.egreso ?? null;
+  if (egreso)
+    p.push(
+      `Ya egresó (${(ETIQUETA_EGRESO[egreso.egreso_tipo] ?? "egreso").toLowerCase()}) ${cuando(egreso.egreso_en)}.`,
+    );
   // Espera cama (0193, 0410): dónde y desde cuándo, primero (es lo que el que recibe debe resolver).
   if (f.espera_cama)
     p.push(
@@ -2136,11 +2144,12 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
       `${c?.paciente_estable === false ? "Salió inestable" : "Sin complicaciones"}${sangro !== null && sangro !== undefined ? `; sangró ${sangro} ml` : ""}.`,
     );
     const s = f.cirugia?.salida;
-    p.push(
-      s
-        ? `Salida: ${s.salida === "en_evolucion" ? "en evolución" : s.salida}${s.motivo ? ` (${minusculaInicial(s.motivo)})` : ""}.`
-        : "Falta marcar su salida.",
-    );
+    if (s || !egreso)
+      p.push(
+        s
+          ? `Salida: ${s.salida === "en_evolucion" ? "en evolución" : s.salida}${s.motivo ? ` (${minusculaInicial(s.motivo)})` : ""}.`
+          : "Falta marcar su salida.",
+      );
     if (pend.length)
       p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
   } else if (seccion === "programados") {
@@ -2161,9 +2170,11 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
   } else if (seccion === "prealtas") {
     p.push(`${diagnosticoDe(f)}.`);
     p.push(
-      f.prealta_hasta
-        ? `Evoluciona bien; probablemente se va ${cuando(f.prealta_hasta)}.`
-        : "Evoluciona bien; probablemente se va en menos de 24 h.",
+      egreso
+        ? "Estuvo en prealta en la guardia."
+        : f.prealta_hasta
+          ? `Evoluciona bien; probablemente se va ${cuando(f.prealta_hasta)}.`
+          : "Evoluciona bien; probablemente se va en menos de 24 h.",
     );
     if (pend.length)
       p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
