@@ -139,3 +139,5 @@ Alcance a maquetar (por confirmar en la maqueta): para jefe y suplente, «Solici
 - **PDF del Cuadro Básico del IMSS** [Ángel]: es público; se queda en el repositorio.
 - **Forma de trabajo** [Ángel]: el orquestador coordina, los agentes Opus hacen; sin baterías completas locales; la completa la corre GitHub una vez.
 - Etapas 4 y 5: siguen detenidas hasta nueva indicación.
+- **Fusionar a pruebas** [Ángel, 16-dic]: sin migración, se fusiona en cuanto compila; con migración, se espera solo la comprobación de base de datos; la batería completa corre después. «Ya que estén todas las correcciones, vamos a pasar la verificación de GitHub antes de empezar la etapa 4 y 5»; antes de producción, todo en verde. No acumular muchos cambios.
+- **Material al programar** [Ángel, 16-dic; sustituye la regla del 10-dic «se pide antes de programar»]: «al programar al paciente me dé la opción de agregar material de osteosíntesis, ya sea desde piso o desde el tablero… no me debe bloquear».
