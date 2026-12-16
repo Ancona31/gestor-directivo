@@ -1,49 +1,62 @@
 "use client";
 
-import { textoSeRepite } from "@/lib/dominio/pendientes-recurrentes";
-import { useMemo, useState } from "react";
-import { clases, ControlSegmentado, EnlaceTransicion, Icono, Pantalla } from "@/componentes/ui";
-import { TextoCama } from "@/componentes/censo/TextoCama";
-import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
-import { rutaFichaPendiente, umbralEsperaCama, type PendienteAbierto } from "@/lib/dominio/censo";
-import { accionDeRenglon, type RolPase } from "@/lib/dominio/pase/pase";
+import { useMemo, useState, type ReactNode } from "react";
 import {
-  armarPendientesDeHoy,
+  BarraBusqueda,
+  clases,
+  ControlSegmentado,
+  EnlaceTransicion,
+  Hoja,
+  Icono,
+  Pantalla,
+} from "@/componentes/ui";
+import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
+import { umbralEsperaCama, type PendienteAbierto } from "@/lib/dominio/censo";
+import type { RolPase } from "@/lib/dominio/pase/pase";
+import {
   diaLargo,
   FILTROS_DE_LISTA,
   filtroInicialDeHoy,
-  lugarDelPaciente,
-  quienCorto,
-  resumenDeHoy,
-  situacionDe,
-  textoCierre,
   textoGuardia,
-  textoPedido,
-  textoQuienPidio,
-  tiempoDelPedido,
   type FiltroDeHoy,
-  type GrupoDeHoy,
   type LecturaPendientesDeHoy,
   type PedidoDeHoy,
-  type Situacion,
 } from "@/lib/dominio/pendientes-de-hoy";
+import {
+  armarVistaPendientes,
+  rotuloAvance,
+  type Avance,
+  type VistaPendientes,
+} from "@/lib/dominio/pendientes-vista";
 import {
   RUTA_MODO_UNO_POR_UNO,
   RUTA_PASE_VISITA,
   RUTA_RESUMEN_PISO,
 } from "@/lib/navegacion/bloques";
-import { contextoPendiente, ProveedorPiso, usePiso } from "../_piso/contexto";
-import { LineaResultado } from "../_piso/ResultadoDePendiente";
-import { ImprimirPendientesDeHoy } from "./ImprimirPendientesDeHoy";
+import { ProveedorPiso, usePiso } from "../_piso/contexto";
+import { Carrusel, ListaPorTipo } from "./vista/Celular";
+import { DosPaneles } from "./vista/Ipad";
+import { Tablero } from "./vista/Escritorio";
+import { CabeceraGrupo, CuerpoGrupo } from "./vista/GrupoPendientes";
+import { DocumentosPendientes } from "./vista/DocumentosPendientes";
+import {
+  ProveedorVista,
+  useDisposicion,
+  type DelCenso,
+  type Disposicion,
+  type ValorVista,
+} from "./vista/contexto-vista";
 
 /**
- * Pendientes (p3; nació como «Pendientes de hoy», docs/especificacion/origen/pendientes-de-hoy.md):
- * UNA lista para el jefe, el médico de base y los residentes. Todo lo abierto por paciente y cama,
- * con quién lo pidió (o «Automático») y qué guardia lo dejó; lo hecho en esta guardia se queda
- * palomeado con quién y a qué hora. Filtros de un toque: Todos, Míos, Prioritarios.
- * Desde un renglón se abre la ficha y, donde ya existe, se completa con el mismo mecanismo del
- * piso (`piso.resolver` y los embudos), sin cierres nuevos. Sirve a todo el personal: el médico de
- * base abre en «Mis pacientes» si tiene alguno (como el pase de visita).
+ * Pendientes (p3; maqueta aprobada por Ángel, dic 2026): UNA lista para el jefe, el médico de base
+ * y los residentes (`app.pendientes_del_servicio`, 0976), hecha para andar en piso. Barra de avance
+ * de la guardia siempre a la vista; «Por cama» o «Por tipo de pendiente»; filtros Todos, Míos y
+ * Prioritarios; lo hecho y lo que ya no aplica plegado al pie de cada grupo; los egresados aparte.
+ *  - Celular: tarjetas por cama que se deslizan de izquierda a derecha (por tipo, lista plegable).
+ *  - iPad: dos paneles (camas o tipos a la izquierda; lo elegido a la derecha) y buscador.
+ *  - Escritorio: tablero de tarjetas de la misma altura, plegar todo y atajos de teclado.
+ * Completar, deshacer, asignar y la foto son los del piso (`piso.resolver`, `piso.asignar`,
+ * `piso.tomarFoto`); la pantalla se pone al día sola (en vivo del MarcoPiso).
  */
 export interface PropsPendientesDeHoy {
   lectura: LecturaPendientesDeHoy | null;
@@ -82,46 +95,101 @@ export function PendientesDeHoy(props: PropsPendientesDeHoy) {
   );
 }
 
+/** «62 a · Fractura de radio distal izquierdo»: corto, para el encabezado de la cama. */
+function detalleDelCenso(p: PacienteDelCenso): string {
+  const dx = (p.diagnostico.texto ?? p.diagnostico.descripcion ?? "").trim();
+  return [`${p.paciente.edad} a`, dx].filter(Boolean).join(" · ");
+}
+
 function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDeHoy) {
-  const base = useMemo(() => (lectura ? armarPendientesDeHoy(lectura) : null), [lectura]);
+  const piso = usePiso();
+  const disp = useDisposicion();
+  const [vista, setVista] = useState<VistaPendientes>("cama");
+  const [busqueda, setBusqueda] = useState("");
+  const [plegadas, setPlegadas] = useState<ReadonlySet<string>>(() => new Set());
+  const [egresadosAbiertos, setEgresadosAbiertos] = useState(false);
   const [filtro, setFiltro] = useState<FiltroDeHoy>(() =>
-    filtroInicialDeHoy(rol, filtroPedido, base?.porFiltro.mios ?? 0),
+    filtroInicialDeHoy(
+      rol,
+      filtroPedido,
+      lectura ? armarVistaPendientes(lectura).porFiltro.mios : 0,
+    ),
   );
-  const lista = useMemo(
-    () => (lectura ? armarPendientesDeHoy(lectura, { filtro }) : null),
-    [lectura, filtro],
+
+  // Lo completado con un toque se ve hecho en el acto (y cuenta en el avance) hasta la lectura nueva.
+  const pedidos = useMemo<PedidoDeHoy[]>(
+    () =>
+      (lectura?.pedidos ?? []).map((p) =>
+        p.estado === "abierto" && piso.oculto(p.id)
+          ? { ...p, estado: "resuelto", decision: "hecho", cerradoEn: lectura!.generadoEn }
+          : p,
+      ),
+    [lectura, piso],
   );
-  // El renglón vigente de cada pedido abierto, tal como lo trae el censo (con su solicitud, su
-  // hilo y su paciente): con eso se decide la acción, igual que en la tarjeta del pase.
-  const delCenso = useMemo(() => {
+  const disposicion: Disposicion = disp?.disposicion ?? "celular";
+  const conBusqueda = disposicion !== "celular";
+  const armada = useMemo(
+    () =>
+      lectura
+        ? armarVistaPendientes(
+            { pacientes: lectura.pacientes, pedidos, yo: lectura.yo },
+            { vista, filtro, busqueda: conBusqueda ? busqueda : "" },
+          )
+        : null,
+    [lectura, pedidos, vista, filtro, busqueda, conBusqueda],
+  );
+
+  const delCenso = useMemo<DelCenso>(() => {
     const m = new Map<string, { p: PacienteDelCenso; x: PendienteAbierto }>();
     for (const p of censo?.pacientes ?? []) for (const x of p.pendientes) m.set(x.id, { p, x });
     return m;
   }, [censo]);
+  const valor = useMemo<ValorVista>(() => {
+    const pacientes = new Map((lectura?.pacientes ?? []).map((p) => [p.estanciaId, p]));
+    const delCensoPorEstancia = new Map((censo?.pacientes ?? []).map((p) => [p.estancia_id, p]));
+    return {
+      fecha: lectura?.fecha ?? "",
+      zona: lectura?.zona ?? null,
+      yo: lectura?.yo ?? null,
+      delCenso,
+      pacienteDe: (id) => pacientes.get(id),
+      detalleDe: (id) => {
+        const p = delCensoPorEstancia.get(id);
+        return p ? detalleDelCenso(p) : null;
+      },
+      disposicion,
+    };
+  }, [lectura, censo, delCenso, disposicion]);
 
-  const acciones = (
-    <>
-      {conModo ? (
-        <EnlaceTransicion
-          href={RUTA_MODO_UNO_POR_UNO}
-          transicion="volver"
-          data-volver-modo=""
-          className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
-        >
-          Uno por uno
-        </EnlaceTransicion>
-      ) : null}
-      {lista ? <ImprimirPendientesDeHoy filtro={filtro} /> : null}
-    </>
+  const aLaVista = disposicion !== "celular" && !!disp?.horizontal;
+  const internados = useMemo(
+    () => pedidos.filter((p) => !valor.pacienteDe(p.estanciaId)?.egresado),
+    [pedidos, valor],
   );
+  const unoPorUno = conModo ? (
+    <EnlaceTransicion
+      href={RUTA_MODO_UNO_POR_UNO}
+      transicion="volver"
+      data-volver-modo=""
+      className={clases(
+        "boton-resorte relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold whitespace-nowrap text-acento after:absolute after:-inset-1 after:content-['']",
+        aLaVista ? "hover:bg-relleno" : "vidrio vidrio-barra texto-sobre-vidrio",
+      )}
+    >
+      Uno por uno
+    </EnlaceTransicion>
+  ) : null;
+  const documentos = armada ? (
+    <DocumentosPendientes filtro={filtro} pedidos={internados} aLaVista={aLaVista} />
+  ) : null;
 
-  if (!lectura || !lista || !base) {
+  if (!lectura || !armada) {
     return (
       <Pantalla
         titulo="Pendientes"
         ancho="amplio"
         volver={{ href: RUTA_RESUMEN_PISO, etiqueta: "Resumen" }}
-        acciones={acciones}
+        acciones={unoPorUno}
       >
         <p role="alert" className="px-4 py-10 text-center text-cuerpo text-texto-secundario">
           No se pudieron leer los pendientes. Revisa la conexión y vuelve a intentarlo.
@@ -130,370 +198,368 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
     );
   }
 
-  const guardia = textoGuardia(lectura.guardia, lista.fecha);
-  const vacio = base.grupos.length === 0;
-  return (
-    <Pantalla
-      titulo="Pendientes"
-      ancho="amplio"
-      volver={{ href: RUTA_RESUMEN_PISO, etiqueta: "Resumen" }}
-      acciones={acciones}
-      subtitulo={
-        <span data-resumen-hoy="">
-          {diaLargo(lista.fecha)}
-          {guardia && guardia !== "Esta guardia" ? ` · ${guardia}` : ""}
-          {` · ${resumenDeHoy(lista.cuentas)}`}
-        </span>
-      }
-    >
-      <div className="flex flex-col gap-5 pb-8" data-pendientes-de-hoy="">
-        {vacio ? null : (
-          <ControlSegmentado
-            etiqueta="Qué pendientes"
-            valor={filtro}
-            alCambiar={(v) =>
-              setFiltro(FILTROS_DE_LISTA.find((f) => f.valor === v)?.valor ?? "todos")
-            }
-            opciones={FILTROS_DE_LISTA.map((f) => ({
-              valor: f.valor,
-              etiqueta: `${f.etiqueta} ${base.porFiltro[f.valor]}`,
-              etiquetaAccesible: `${f.etiqueta}: ${base.porFiltro[f.valor]} por hacer`,
-            }))}
-            className="max-w-md"
-            anchoCompleto
-          />
-        )}
-
-        {vacio ? (
-          <div
-            className="flex flex-col items-center gap-2 px-6 py-12 text-center"
-            data-hoy-vacio=""
-          >
-            <Icono
-              nombre="portapapeles"
-              tamano={52}
-              grosor={1.5}
-              className="mb-2 text-texto-secundario"
-            />
-            <p className="text-titulo-3 font-bold text-texto">No hay pendientes</p>
-            <p className="max-w-sm text-subencabezado text-texto-secundario">
-              Lo que se pida en el pase de visita (o en cualquier ficha) y lo que Argus deja solo
-              (preparar una cirugía, un laboratorio grave) aparece aquí, y se queda palomeado cuando
-              se hace.
-            </p>
-            <EnlaceTransicion
-              href={RUTA_PASE_VISITA}
-              transicion="presentar"
-              data-ir-al-pase=""
-              className="boton-resorte mt-3 inline-flex min-h-toque items-center gap-2 rounded-full bg-acento-solido px-5 text-cuerpo font-semibold text-sobre-acento"
-            >
-              <Icono nombre="estetoscopio" tamano={18} grosor={2.2} />
-              Ir al pase de visita
-            </EnlaceTransicion>
-          </div>
-        ) : (
-          <Seccion
-            titulo="Por paciente"
-            datos="lista"
-            grupos={lista.grupos}
-            vacia={
-              filtro === "mios"
-                ? "Nada asignado a ti ni de tus pacientes."
-                : filtro === "prioritarios"
-                  ? "Nada prioritario."
-                  : "No hay pendientes."
-            }
-            lista={lista}
-            delCenso={delCenso}
-          />
-        )}
-      </div>
-    </Pantalla>
-  );
-}
-
-type DelCenso = Map<string, { p: PacienteDelCenso; x: PendienteAbierto }>;
-
-function Seccion({
-  titulo,
-  cuenta,
-  datos,
-  grupos,
-  vacia,
-  lista,
-  delCenso,
-}: {
-  titulo: string;
-  cuenta?: string;
-  datos: string;
-  grupos: GrupoDeHoy[];
-  vacia: string;
-  lista: { fecha: string; zona: string | null };
-  delCenso: DelCenso;
-}) {
-  return (
-    <section aria-label={titulo} data-seccion-hoy={datos} className="flex flex-col gap-2">
-      <h2 className="flex items-baseline gap-2 px-1 text-titulo-3 font-bold text-texto">
-        {titulo}
-        {cuenta ? (
-          <span className="text-subencabezado font-normal text-texto-secundario">{cuenta}</span>
-        ) : null}
-      </h2>
-      {grupos.length ? (
-        <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-          {grupos.map((g) => (
-            <Grupo key={g.paciente.estanciaId} g={g} lista={lista} delCenso={delCenso} />
-          ))}
-        </div>
-      ) : (
-        <p className="px-1 text-subencabezado text-texto-secundario">{vacia}</p>
-      )}
-    </section>
-  );
-}
-
-function Grupo({
-  g,
-  lista,
-  delCenso,
-}: {
-  g: GrupoDeHoy;
-  lista: { fecha: string; zona: string | null };
-  delCenso: DelCenso;
-}) {
-  const { paciente } = g;
-  const lugar = lugarDelPaciente(paciente);
-  const ficha = paciente.egresado
-    ? null
-    : `/censo?paciente=${encodeURIComponent(paciente.estanciaId)}`;
-  return (
-    <article
-      data-grupo-hoy={paciente.estanciaId}
-      className="esquina-continua overflow-hidden rounded-grupo bg-superficie"
-    >
-      <header className="flex items-center gap-2.5 border-b-[0.5px] border-separador px-3.5 py-2.5">
-        <span
-          className={clases(
-            "inline-flex min-w-11 justify-center rounded-[7px] px-1.5 py-0.5 font-[family-name:var(--font-redondeada)] font-bold tabular-nums",
-            paciente.grave ? "bg-rojo-suave text-rojo-texto" : "bg-relleno text-texto",
-          )}
-        >
-          <TextoCama
-            cama={lugar}
-            tamanos={{ normal: "text-[0.8125rem]", media: "text-[11px]", chica: "text-[9.5px]" }}
-          />
-        </span>
-        <span className="min-w-0 flex-1">
-          <b className="block truncate text-subencabezado text-texto">{paciente.nombre}</b>
-          <small className="block text-pie text-texto-secundario tabular-nums">
-            {g.pendientes
-              ? `${g.pendientes} de ${g.pedidos.length} sin hacer`
-              : g.pedidos.every((p) => situacionDe(p) !== "hecho")
-                ? "Nada por hacer"
-                : "Todo hecho"}
-          </small>
-        </span>
-        {ficha ? (
-          <EnlaceTransicion
-            href={ficha}
-            transicion="avanzar"
-            data-abrir-ficha={paciente.estanciaId}
-            aria-label={`Abrir la ficha de ${paciente.nombre}`}
-            className="boton-resorte inline-flex h-9 items-center gap-0.5 rounded-full px-2.5 text-subencabezado font-semibold text-acento"
-          >
-            Ficha
-            <Icono nombre="chevron-derecha" tamano={14} grosor={2.4} />
-          </EnlaceTransicion>
-        ) : null}
-      </header>
-      <ul role="list" className="list-none pl-0">
-        {g.pedidos.map((p, i) => (
-          <Renglon
-            key={p.pedidoId}
-            p={p}
-            primero={i === 0}
-            lista={lista}
-            vigente={delCenso.get(p.id) ?? null}
-            ficha={
-              ficha ? rutaFichaPendiente({ estancia_id: p.estanciaId, pendiente_id: p.id }) : null
-            }
-          />
-        ))}
-      </ul>
-    </article>
-  );
-}
-
-const CLASE_BOTON =
-  "boton-resorte inline-flex h-8 shrink-0 items-center rounded-full bg-acento-suave px-3 text-pie font-semibold text-acento";
-
-function Marca({ s }: { s: Situacion }) {
-  if (s === "hecho")
-    return (
-      <span
-        aria-hidden="true"
-        className="mt-0.5 inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-verde text-white"
-      >
-        <Icono nombre="cheque" tamano={13} grosor={3} />
-      </span>
-    );
-  if (s === "pendiente")
-    return (
-      <span
-        aria-hidden="true"
-        className="mt-0.5 inline-block size-[22px] shrink-0 rounded-full border-2 border-separador-opaco"
-      />
-    );
-  return (
-    <span
-      aria-hidden="true"
-      className="mt-0.5 inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-relleno text-texto-secundario"
-    >
-      <Icono nombre="menos" tamano={13} grosor={3} />
+  const guardia = textoGuardia(lectura.guardia, lectura.fecha);
+  const vacio = internados.length === 0;
+  const subtitulo = (
+    <span data-resumen-hoy="">
+      {diaLargo(lectura.fecha)}
+      {guardia && guardia !== "Esta guardia" ? ` · ${guardia}` : ""}
+      {` · ${armada.porFiltro.todos} por hacer`}
+      {disposicion === "escritorio"
+        ? ` · ${armada.camas} ${armada.camas === 1 ? "cama" : "camas"}`
+        : ""}
     </span>
   );
-}
-
-function Renglon({
-  p,
-  primero,
-  lista,
-  vigente,
-  ficha,
-}: {
-  p: PedidoDeHoy;
-  primero: boolean;
-  lista: { fecha: string; zona: string | null };
-  vigente: { p: PacienteDelCenso; x: PendienteAbierto } | null;
-  ficha: string | null;
-}) {
-  const piso = usePiso();
-  // Resuelto aquí con un toque y aún sin la lectura nueva: se ve palomeado en el acto.
-  const optimista = p.estado === "abierto" && piso.oculto(p.id);
-  const s: Situacion = optimista ? "hecho" : situacionDe(p);
-  const texto = textoPedido(p);
-  const tiempo = optimista ? null : tiempoDelPedido(p, lista.zona);
-  const cierre = optimista ? "Hecho · ahora" : textoCierre(p, lista.zona, lista.fecha);
-  const cancelado = s === "no_aplica" || s === "anulado";
-  const guardiaDelRenglon = textoGuardia(p.guardia, lista.fecha);
-  const accion =
-    s === "pendiente" && vigente
-      ? accionDeRenglon(vigente.x, piso.rol, vigente.p.estancia_id)
-      : null;
-  const etiquetaSituacion =
-    s === "pendiente"
-      ? "Sin hacer"
-      : s === "hecho"
-        ? "Hecho"
-        : s === "anulado"
-          ? "Anulado"
-          : "Ya no aplica";
-  const boton = !accion ? null : accion.como === "embudo" && accion.ruta ? (
-    <EnlaceTransicion
-      href={accion.ruta}
-      transicion="presentar"
-      className={CLASE_BOTON}
-      data-accion-hoy="embudo"
-    >
-      {accion.etiqueta}
-    </EnlaceTransicion>
-  ) : accion.como === "diagnostico" ? (
-    ficha ? (
-      <EnlaceTransicion
-        href={ficha}
-        transicion="avanzar"
-        className={CLASE_BOTON}
-        data-accion-hoy="ficha"
-      >
-        {accion.etiqueta}
-      </EnlaceTransicion>
-    ) : null
-  ) : (
+  const buscando = conBusqueda && busqueda.trim() !== "";
+  const algunaAbierta = armada.grupos.some((g) => !plegadas.has(g.clave));
+  const egresados = armada.egresados.length ? (
     <button
       type="button"
-      className={CLASE_BOTON}
-      data-accion-hoy={accion.como}
-      aria-label={`${accion.etiqueta}: ${texto}`}
-      onClick={() =>
-        (accion.como === "asignar" ? piso.asignar : piso.resolver)(
-          vigente!.x.id,
-          texto,
-          contextoPendiente(vigente!.p, vigente!.x),
-        )
-      }
+      onClick={() => setEgresadosAbiertos(true)}
+      data-egresados-hoy=""
+      className="boton-resorte mx-auto mt-3 inline-flex min-h-11 items-center gap-1 rounded-full px-4 text-subencabezado text-texto-secundario hover:bg-relleno"
     >
-      {accion.etiqueta}
+      Egresados hoy · {armada.egresados.length}
+      <Icono nombre="chevron-derecha" tamano={14} grosor={2.4} />
     </button>
+  ) : null;
+
+  return (
+    <ProveedorVista value={valor}>
+      <Pantalla
+        titulo="Pendientes"
+        ancho="amplio"
+        volver={{ href: RUTA_RESUMEN_PISO, etiqueta: "Resumen" }}
+        compactoEscritorio
+        subtitulo={subtitulo}
+        aLaDerecha={
+          conBusqueda && !vacio ? (
+            <div data-buscador="" className="flex items-center gap-2">
+              <BarraBusqueda
+                valor={busqueda}
+                alCambiar={setBusqueda}
+                marcador="Buscar cama, paciente o pendiente"
+                etiqueta="Buscar cama, paciente o pendiente"
+                className="min-w-48 flex-1"
+              />
+            </div>
+          ) : undefined
+        }
+        acciones={
+          <>
+            {aLaVista ? null : unoPorUno}
+            {documentos}
+          </>
+        }
+      >
+        <div className="@container flex flex-col gap-3 pb-8" data-pendientes-de-hoy="">
+          {vacio ? (
+            <Vacio />
+          ) : (
+            <>
+              <div
+                className={clases(
+                  "flex flex-col gap-3",
+                  disposicion !== "celular" && "flex-row flex-wrap items-center gap-x-3 gap-y-2.5",
+                )}
+              >
+                <BarraAvance
+                  avance={armada.avance}
+                  rotulo={rotuloAvance(filtro)}
+                  enLinea={disposicion === "escritorio"}
+                  enFila={disposicion !== "celular"}
+                />
+                <ControlSegmentado
+                  etiqueta="Modo de vista"
+                  valor={vista}
+                  alCambiar={(v) => setVista(v === "tipo" ? "tipo" : "cama")}
+                  opciones={[
+                    { valor: "cama", etiqueta: "Por cama" },
+                    { valor: "tipo", etiqueta: "Por tipo" },
+                  ]}
+                  className={disposicion === "celular" ? "w-full" : "w-60 shrink-0"}
+                  anchoCompleto={disposicion === "celular"}
+                />
+                <Pastillas
+                  filtro={filtro}
+                  porFiltro={armada.porFiltro}
+                  alElegir={(f) => setFiltro(f)}
+                />
+                {disposicion === "escritorio" ? (
+                  <button
+                    type="button"
+                    data-plegar-todo={algunaAbierta ? "plegar" : "desplegar"}
+                    onClick={() =>
+                      setPlegadas(
+                        algunaAbierta ? new Set(armada.grupos.map((g) => g.clave)) : new Set(),
+                      )
+                    }
+                    disabled={buscando}
+                    className={clases(
+                      "boton-resorte ml-auto inline-flex h-9 items-center rounded-full px-3.5 text-subencabezado font-semibold text-acento disabled:opacity-40",
+                      algunaAbierta ? "hover:bg-relleno" : "bg-relleno",
+                    )}
+                  >
+                    {algunaAbierta ? "Plegar todo" : "Desplegar todo"}
+                  </button>
+                ) : null}
+                {aLaVista && disposicion !== "escritorio" ? unoPorUno : null}
+              </div>
+              {disposicion === "escritorio" ? (
+                <Atajos
+                  coincidencias={
+                    buscando
+                      ? armada.grupos.reduce((n, g) => n + g.abiertos.length + g.cerrados.length, 0)
+                      : null
+                  }
+                  busqueda={busqueda.trim()}
+                  extra={unoPorUno}
+                />
+              ) : null}
+
+              {armada.grupos.length === 0 ? (
+                <div className="flex flex-col items-center gap-1 px-6 py-10 text-center">
+                  <b className="text-titulo-3 text-texto">Nada aquí</b>
+                  <p className="text-subencabezado text-texto-secundario">
+                    {buscando
+                      ? "Nada coincide con la búsqueda."
+                      : filtro === "mios"
+                        ? "Nada asignado a ti ni de tus pacientes."
+                        : filtro === "prioritarios"
+                          ? "Nada prioritario."
+                          : "No hay pendientes con este filtro."}
+                  </p>
+                </div>
+              ) : disposicion === "celular" ? (
+                vista === "cama" ? (
+                  <Carrusel key={filtro} grupos={armada.grupos} />
+                ) : (
+                  <ListaPorTipo grupos={armada.grupos} />
+                )
+              ) : disposicion === "ipad" ? (
+                <DosPaneles grupos={armada.grupos} vista={vista} pie={egresados} />
+              ) : (
+                <Tablero
+                  grupos={armada.grupos}
+                  vista={vista}
+                  plegadas={plegadas}
+                  buscando={buscando}
+                  alPlegar={(clave) =>
+                    setPlegadas((s) => {
+                      const n = new Set(s);
+                      if (n.has(clave)) n.delete(clave);
+                      else n.add(clave);
+                      return n;
+                    })
+                  }
+                />
+              )}
+              {disposicion !== "ipad" || armada.grupos.length === 0 ? egresados : null}
+            </>
+          )}
+        </div>
+        <Hoja
+          abierto={egresadosAbiertos}
+          alCerrar={() => setEgresadosAbiertos(false)}
+          titulo="Egresados hoy"
+          descripcion="Fuera de la lista principal. Lo que se hizo en esta guardia queda en su ficha."
+          tamano="mediano"
+        >
+          <div className="flex flex-col gap-3" data-lista-egresados="">
+            {armada.egresados.map((g) => (
+              <section
+                key={g.clave}
+                aria-label={g.titulo}
+                className="esquina-continua overflow-hidden rounded-grupo bg-superficie-hundida"
+              >
+                <CabeceraGrupo g={g} chica />
+                <CuerpoGrupo g={g} />
+              </section>
+            ))}
+          </div>
+        </Hoja>
+      </Pantalla>
+    </ProveedorVista>
+  );
+}
+
+function BarraAvance({
+  avance,
+  rotulo,
+  enLinea,
+  enFila,
+}: {
+  avance: Avance;
+  rotulo: string;
+  enLinea: boolean;
+  /** Comparte renglón con los controles (iPad y escritorio). */
+  enFila: boolean;
+}) {
+  const completa = avance.porcentaje === 100 && avance.total > 0;
+  const numero = (
+    <span className="text-subencabezado whitespace-nowrap text-texto-secundario tabular-nums">
+      <strong className="text-cuerpo font-bold text-texto">{avance.hechos}</strong> de{" "}
+      {avance.total} · {avance.porcentaje} %
+    </span>
+  );
+  const barra = (
+    <div
+      role="progressbar"
+      aria-label={rotulo}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={avance.porcentaje}
+      aria-valuetext={`${avance.hechos} de ${avance.total} hechos`}
+      className={clases("h-2 overflow-hidden rounded-full bg-relleno", enLinea && "flex-1")}
+    >
+      <div
+        className={clases(
+          "h-full rounded-full transition-[width] duration-(--duracion-media) ease-out",
+          completa ? "bg-verde" : "bg-acento-solido",
+        )}
+        style={{ width: `${avance.porcentaje}%` }}
+      />
+    </div>
   );
   return (
-    <li
-      data-pedido-hoy={p.pedidoId}
-      data-situacion={s}
+    <div
+      data-avance=""
       className={clases(
-        "flex items-start gap-3 px-3.5 py-2.5",
-        !primero && "border-t-[0.5px] border-separador",
+        "esquina-continua min-w-0 rounded-[14px] bg-superficie px-3.5",
+        enLinea ? "flex items-center gap-3.5 py-2" : "flex flex-col gap-2 py-3",
+        enFila && "flex-[1_1_22rem]",
       )}
     >
-      <Marca s={s} />
-      <span className="sr-only">{etiquetaSituacion}: </span>
-      <div className="min-w-0 flex-1">
-        <p
-          className={clases(
-            "text-cuerpo text-pretty",
-            cancelado ? "text-texto-secundario line-through" : "text-texto",
-          )}
-        >
-          {p.prioritario && s === "pendiente" ? (
-            <span className="mr-1.5 font-semibold text-rojo-texto" data-prioritario="">
-              Prioritario ·
+      {enLinea ? (
+        <>
+          <b className="text-subencabezado font-semibold whitespace-nowrap text-texto">{rotulo}</b>
+          {barra}
+          {numero}
+        </>
+      ) : (
+        <>
+          <div className="flex items-baseline justify-between gap-2">
+            <b className="text-subencabezado font-semibold text-texto">{rotulo}</b>
+            {numero}
+          </div>
+          {barra}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Pastillas({
+  filtro,
+  porFiltro,
+  alElegir,
+}: {
+  filtro: FiltroDeHoy;
+  porFiltro: Record<FiltroDeHoy, number>;
+  alElegir: (f: FiltroDeHoy) => void;
+}) {
+  return (
+    <div role="group" aria-label="Qué pendientes" className="flex flex-wrap gap-2">
+      {FILTROS_DE_LISTA.map((f) => {
+        const activo = f.valor === filtro;
+        return (
+          <button
+            key={f.valor}
+            type="button"
+            aria-pressed={activo}
+            data-filtro={f.valor}
+            aria-label={`${f.etiqueta}: ${porFiltro[f.valor]} por hacer`}
+            onClick={() => alElegir(f.valor)}
+            className={clases(
+              "boton-resorte inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold",
+              activo
+                ? "bg-texto text-fondo"
+                : "bg-superficie text-texto shadow-[0_0_0_0.5px_var(--color-separador)]",
+            )}
+          >
+            {f.etiqueta}
+            <span
+              className={clases(
+                "font-normal tabular-nums",
+                activo ? "opacity-70" : "text-texto-secundario",
+              )}
+            >
+              {porFiltro[f.valor]}
             </span>
-          ) : null}
-          {texto}
-        </p>
-        <p className="text-pie text-texto-secundario tabular-nums">
-          {textoQuienPidio(p, lista.zona)}
-          {p.delJefe ? " · del jefe" : ""}
-          {guardiaDelRenglon ? ` · ${guardiaDelRenglon}` : ""}
-          {p.asignadoA && s === "pendiente" ? ` · Asignado a ${quienCorto(p.asignadoA)}` : ""}
-          {p.serie ? ` · ${textoSeRepite(p.serie.frecuencia)}` : ""}
-        </p>
-        {tiempo ? (
-          <p
-            className={clases(
-              "text-pie tabular-nums",
-              tiempo.paso === "recabar" ? "text-naranja-texto" : "text-texto-secundario",
-            )}
-            data-tiempo-hoy={tiempo.paso}
-          >
-            {tiempo.texto}
-          </p>
-        ) : null}
-        {cierre ? (
-          <p
-            className={clases(
-              "text-pie tabular-nums",
-              s === "hecho" ? "font-semibold text-verde-texto" : "text-texto-secundario",
-            )}
-            data-cierre-hoy=""
-          >
-            {cierre}
-            {p.nota && !optimista ? (
-              <span className="font-normal text-texto-secundario"> · {p.nota}</span>
-            ) : null}
-          </p>
-        ) : null}
-        {/* Su resultado, para corroborar sin salir (t1). */}
-        {s === "hecho" && !optimista ? (
-          <LineaResultado
-            tipo={p.tipo}
-            decision={p.decision}
-            nota={p.nota}
-            resultado={p.resultado}
-            notaYaVisible
-          />
-        ) : null}
-      </div>
-      {boton}
-    </li>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const ATAJOS: [string[], string][] = [
+  [["↑", "↓"], "moverse"],
+  [["Espacio"], "completar"],
+  [["Intro"], "abrir"],
+  [["F"], "foto"],
+  [["/"], "buscar"],
+  [["Esc"], "salir"],
+];
+
+function Atajos({
+  coincidencias,
+  busqueda,
+  extra,
+}: {
+  coincidencias: number | null;
+  busqueda: string;
+  extra?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-pie text-texto-terciario">
+      {coincidencias !== null ? (
+        <span className="font-semibold text-texto-secundario" role="status">
+          {coincidencias} {coincidencias === 1 ? "coincidencia" : "coincidencias"} con «{busqueda}»
+        </span>
+      ) : null}
+      {ATAJOS.map(([teclas, que]) => (
+        <span key={que} className="inline-flex items-center gap-1">
+          {teclas.map((t) => (
+            <kbd
+              key={t}
+              className="rounded-md border-[0.5px] border-separador bg-superficie px-1.5 text-leyenda font-semibold text-texto-secundario"
+            >
+              {t}
+            </kbd>
+          ))}
+          {que}
+        </span>
+      ))}
+      {extra ? <span className="ml-auto">{extra}</span> : null}
+    </div>
+  );
+}
+
+function Vacio() {
+  return (
+    <div className="flex flex-col items-center gap-2 px-6 py-12 text-center" data-hoy-vacio="">
+      <Icono
+        nombre="portapapeles"
+        tamano={52}
+        grosor={1.5}
+        className="mb-2 text-texto-secundario"
+      />
+      <p className="text-titulo-3 font-bold text-texto">No hay pendientes</p>
+      <p className="max-w-sm text-subencabezado text-texto-secundario">
+        Lo que se pida en el pase de visita (o en cualquier ficha) y lo que Argus deja solo
+        (preparar una cirugía, un laboratorio grave) aparece aquí, y se queda palomeado cuando se
+        hace.
+      </p>
+      <EnlaceTransicion
+        href={RUTA_PASE_VISITA}
+        transicion="presentar"
+        data-ir-al-pase=""
+        className="boton-resorte mt-3 inline-flex min-h-toque items-center gap-2 rounded-full bg-acento-solido px-5 text-cuerpo font-semibold text-sobre-acento"
+      >
+        <Icono nombre="estetoscopio" tamano={18} grosor={2.2} />
+        Ir al pase de visita
+      </EnlaceTransicion>
+    </div>
   );
 }
