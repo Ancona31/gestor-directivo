@@ -205,12 +205,11 @@ const LISTOS_A_LA_VISTA = 4;
 /**
  * Orden de las tareas de cada cirugía de mañana. Son pendientes reales (p3, 0974): la lectura solo
  * trae las que aplican (suspender el anticoagulante, si toma) y marcar aquí palomea el pendiente.
+ * Indicaciones y antibiótico van dentro de «Preparar para quirófano» (0978).
  */
 const TAREAS: TareaPreparacion[] = [
   "ayuno",
-  "indicaciones",
   "suspender_anticoagulante",
-  "antibiotico",
   "preparar_quirofano",
   "cruzar_paquetes",
 ];
@@ -2277,7 +2276,7 @@ function Contenido({
                         : ETIQUETA_TAREA_PREPARACION[t]
                     }
                     nota={
-                      t === "antibiotico" && p && p.paciente.alergias.length > 0
+                      t === "preparar_quirofano" && p && p.paciente.alergias.length > 0
                         ? `Alergia: ${p.paciente.alergias.join(", ")}`
                         : undefined
                     }
