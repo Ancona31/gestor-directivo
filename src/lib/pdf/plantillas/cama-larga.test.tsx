@@ -13,7 +13,7 @@ import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { COLUMNAS_PREAJUSTE } from "@/lib/dominio/censo/opciones-impreso";
 import { LARGO_MAXIMO_CAMA } from "@/lib/dominio/censo/cama";
-import { CATALOGOS_FABRICA, FORMATOS } from "@/lib/dominio/formatos";
+import { CATALOGOS_FABRICA, FORMATOS_DE_PISO } from "@/lib/dominio/formatos";
 import { ajustarCama, anchoTexto, partirCama } from "../ajustar-texto";
 import { MEDIDAS_HOJA } from "../DocumentoPDF";
 import { renderizarPDF } from "../renderizar";
@@ -175,7 +175,7 @@ describe("cama de 8 caracteres en el impreso real", { timeout: 240_000 }, () => 
   });
 
   it("los siete formatos, con datos y en su celda «Cama»", async () => {
-    for (const formato of FORMATOS)
+    for (const formato of FORMATOS_DE_PISO)
       for (const cama of ["WWWWWWWW", "AISLADO3"]) {
         const h = hojaDemo(formato, { datos: datosDemo({}, { cama }) }) as HojaFormato;
         const ps = palabras(

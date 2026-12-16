@@ -1,6 +1,7 @@
 import { devices, expect, test, webkit, type Browser, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   irAlCensoTrasIngresar,
   nssFicticio,
@@ -148,6 +149,7 @@ test("ingresó por la app; alta voluntaria; «Ingresar» otra vez empieza de cer
     await embudo(page)
       .getByRole("button", { name: /Ir al resumen/ })
       .click();
+    await materialSiLoPide(page);
     await opcion(page, "Ingresar al censo").click();
     await irAlCensoTrasIngresar(page);
     await altaVoluntaria(page, nombre);

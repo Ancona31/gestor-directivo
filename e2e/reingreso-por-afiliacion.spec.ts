@@ -10,6 +10,7 @@ import {
   motivoSinSupabase,
 } from "./apoyo/supabase";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   irAlCensoTrasIngresar,
   nssFicticio,
@@ -108,6 +109,7 @@ async function diagnosticoYResumen(page: Page) {
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
 }
 

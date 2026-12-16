@@ -24,6 +24,7 @@
 --
 -- 0580 (recién ingresado e ingresos nuevos) también: el censo trae la zona de la unidad y su
 -- contador «Ingresos» es del día de guardia anterior; Hoy trae «guardia_anterior». Marcado «0580».
+-- Hoy trae también «egresos» (0969, probados en su prueba): aquí se toman de la lectura.
 --
 -- 0640 (r1: un solo juez del protocolo; anular y «No aplica» según el origen real) también: el
 -- renglón trae `protocolo` (app.protocolo_juicio), `operado` y, por pendiente, `puede_no_aplica`; lo
@@ -417,6 +418,7 @@ select jsonb_build_object(
   'guardia', (select jsonb_build_object('fecha', hoy, 'desde', desde, 'hasta', hasta) from g),
   'generado_en', now(),
   'guardia_anterior', app.guardia_anterior_del_piso(),  -- 0580
+  'egresos', app.hoy_en_el_piso() -> 'egresos',  -- 0969 (se prueba en 969_egresos_y_entrega_de_guardia.sql)
   'graves', coalesce((select jsonb_agg(jsonb_build_object('estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama,
                                                           'motivo', a.grave_motivo, 'desde', a.grave_desde)
                                        order by a.grave_desde)

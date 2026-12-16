@@ -14,8 +14,8 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Capturas de las 8 hojas de «Imprimir» ordenadas (m2, modales ordenados): los siete formatos de
-// la ficha y «Imprimir censo», en iPad horizontal (1180 × 820) y teléfono (375), claro y oscuro.
+// Capturas de las hojas de «Imprimir» ordenadas (m2, modales ordenados): los formatos de
+// la ficha (sin la hoja quirúrgica, retirada de Piso en Q3A) y «Imprimir censo», en iPad horizontal (1180 × 820) y teléfono (375), claro y oscuro.
 // Mide además si la columna de captura cabe sin deslizar en el iPad y que nada desborde a lo
 // ancho. Datos ficticios. Solo corre con CAPTURAS_M2=<carpeta>.
 test.skip(!haySupabase, motivoSinSupabase);
@@ -26,7 +26,6 @@ const RAIZ = resolve(process.env.CAPTURAS_M2 ?? "docs/capturas/m2-hojas-de-impre
 const FORMATOS = [
   ["estudios", "Laboratorio y rayos X"],
   ["transfusion", "Hemoderivados"],
-  ["hoja_quirurgica", "Hoja quirúrgica"],
   ["referencia", "4-30-8"],
   ["servicios", "4-30-200"],
   ["consentimiento", "Consentimiento"],

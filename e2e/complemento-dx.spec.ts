@@ -74,6 +74,9 @@ test("código para después: con el complemento ingresa, queda el pendiente y se
   // Sin código no hay lado que preguntar.
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
+  // Queda para cirugía: antes del resumen, el Sí/No del material (0968), un toque.
+  await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+  await toca(opcion(page, /^No requiere material/));
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(embudo(page).locator("#s-dx")).toContainText("Fractura de olécranon derecho");
   await expect(embudo(page).locator("#s-cie")).toContainText("Después");
@@ -87,8 +90,8 @@ test("código para después: con el complemento ingresa, queda el pendiente y se
   ).toContainText("Fractura de olécranon derecho", { timeout: 15_000 });
   await captura(page, "390-ingreso-hecho");
   await irAlCensoTrasIngresar(page);
-  // Igual que urgencias con código (8): el "Después" ocupa el toque del código.
-  expect(toques, "toques").toBeLessThanOrEqual(8);
+  // Igual que urgencias con código (9): el "Después" ocupa el toque del código.
+  expect(toques, "toques").toBeLessThanOrEqual(9);
 
   const e = (await estanciaDe("9900000012", s.unidadId))?.estancias?.[0];
   expect(e?.diagnostico_cie10).toBeNull();

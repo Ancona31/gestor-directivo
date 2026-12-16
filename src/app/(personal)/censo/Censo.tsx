@@ -330,7 +330,15 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
         const s = semaforoDe(p);
         // El semáforo abre su burbuja; el estado ya no se cambia a mano (Ángel, 3 dic, 0422).
         return (
-          <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+          <span
+            className="inline-flex max-w-full min-w-0 items-center gap-1"
+            // Programado: día, turno y hora completos de Quirófano (E1); el chip dice el día.
+            title={
+              p.estadoEfectivo === "programado"
+                ? (p.quirofano?.programacion?.texto ?? undefined)
+                : undefined
+            }
+          >
             {s ? <BurbujaSemaforo p={p} estado={s} /> : null}
             <ChipEstado
               estado={p.estadoEfectivo}

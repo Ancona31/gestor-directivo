@@ -1807,9 +1807,45 @@ export function camaDeRegreso(
   return { misma: false, cama: cama || null };
 }
 
+// ── ¿Requiere material de osteosíntesis? (0968) ───────────────────────────────
+/**
+ * ¿Se pregunta el material al quedar para cirugía? Solo si la estancia no lo tiene contestado
+ * (`estancias.requiere_material`: true = Sí, false = No, null = sin contestar).
+ */
+export const preguntaMaterial = (contestado: boolean | null | undefined) => contestado == null;
+
+/** El paso «¿Requiere material?», Sí / No, un toque (las mismas opciones que el ingreso). */
+export function pasoMaterial(depende?: string): PasoSalida {
+  return {
+    // Mismo id que el paso del ingreso: sus opciones son #o-material-si / #o-material-no.
+    id: "material",
+    pregunta: "¿Requiere material de osteosíntesis?",
+    resumen: "Material",
+    depende,
+    opciones: [
+      {
+        valor: "si",
+        titulo: "Sí requiere material",
+        descripcion: "Nace el pendiente «Pedir material de osteosíntesis»",
+        icono: "clip",
+        color: "azul",
+      },
+      { valor: "no", titulo: "No requiere material", icono: "cruz", color: "gris" },
+    ],
+  };
+}
+
 // ── ¿Va a requerir cirugía? (pregunta pendiente del ingreso por otro servicio) ──
-export function pasosRequiereCirugia(): PasoSalida[] {
-  return [
+/**
+ * Con «Sí» queda para cirugía y, si su material no está contestado, sigue «¿Requiere material?»
+ * (un toque más; contestarlo guarda). Con «No», guarda en ese toque.
+ */
+export function pasosRequiereCirugia(
+  a: Respuestas = {},
+  materialContestado: boolean | null = null,
+): PasoSalida[] {
+  const material = preguntaMaterial(materialContestado);
+  const pasos: PasoSalida[] = [
     {
       id: "r",
       pregunta: "¿Va a requerir cirugía?",
@@ -1822,7 +1858,7 @@ export function pasosRequiereCirugia(): PasoSalida[] {
           descripcion: "Entra al protocolo prequirúrgico",
           icono: "tijeras",
           color: "azul",
-          inmediata: true,
+          inmediata: !material,
         },
         {
           valor: "no",
@@ -1835,6 +1871,8 @@ export function pasosRequiereCirugia(): PasoSalida[] {
       ],
     },
   ];
+  if (material && a.r === "si") pasos.push(pasoMaterial("r"));
+  return pasos;
 }
 
 // ── Programar cirugía: «Algo lo detiene» (0451) ───────────────────────────────
@@ -1925,6 +1963,8 @@ type FilaEntrega = FilaCenso & {
   };
   /** Sección «graves» (0330): las otras secciones donde estaría. */
   tambien?: SeccionEntrega[];
+  /** Ya egresó (0969): sigue en la entrega de su guardia. */
+  egreso?: { egreso_en: string; egreso_tipo: TipoEgreso } | null;
 };
 
 export const PORTADA_ENTREGA: Record<
@@ -2077,6 +2117,12 @@ function tieneTexto(f: FilaCenso): string {
 export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
   if (seccion === "graves") return parrafosGrave(f);
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
+  // Ya egresó (0969): es de esta guardia aunque ya no esté en el censo; se dice primero.
+  const egreso = f.egreso ?? null;
+  if (egreso)
+    p.push(
+      `Ya egresó (${(ETIQUETA_EGRESO[egreso.egreso_tipo] ?? "egreso").toLowerCase()}) ${cuando(egreso.egreso_en)}.`,
+    );
   // Espera cama (0193, 0410): dónde y desde cuándo, primero (es lo que el que recibe debe resolver).
   if (f.espera_cama)
     p.push(
@@ -2136,11 +2182,12 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
       `${c?.paciente_estable === false ? "Salió inestable" : "Sin complicaciones"}${sangro !== null && sangro !== undefined ? `; sangró ${sangro} ml` : ""}.`,
     );
     const s = f.cirugia?.salida;
-    p.push(
-      s
-        ? `Salida: ${s.salida === "en_evolucion" ? "en evolución" : s.salida}${s.motivo ? ` (${minusculaInicial(s.motivo)})` : ""}.`
-        : "Falta marcar su salida.",
-    );
+    if (s || !egreso)
+      p.push(
+        s
+          ? `Salida: ${s.salida === "en_evolucion" ? "en evolución" : s.salida}${s.motivo ? ` (${minusculaInicial(s.motivo)})` : ""}.`
+          : "Falta marcar su salida.",
+      );
     if (pend.length)
       p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
   } else if (seccion === "programados") {
@@ -2161,9 +2208,11 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
   } else if (seccion === "prealtas") {
     p.push(`${diagnosticoDe(f)}.`);
     p.push(
-      f.prealta_hasta
-        ? `Evoluciona bien; probablemente se va ${cuando(f.prealta_hasta)}.`
-        : "Evoluciona bien; probablemente se va en menos de 24 h.",
+      egreso
+        ? "Estuvo en prealta en la guardia."
+        : f.prealta_hasta
+          ? `Evoluciona bien; probablemente se va ${cuando(f.prealta_hasta)}.`
+          : "Evoluciona bien; probablemente se va en menos de 24 h.",
     );
     if (pend.length)
       p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);

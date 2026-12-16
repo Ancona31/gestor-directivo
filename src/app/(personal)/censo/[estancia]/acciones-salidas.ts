@@ -14,6 +14,8 @@ import {
   pasarAOtroServicio,
   regresarAOrtopedia,
   responderRequiereCirugia,
+  contestarMaterial,
+  leerMaterialContestado,
   iniciarProtocolo,
   deshacerInicioProtocolo,
   crearPendiente,
@@ -508,15 +510,32 @@ export async function deshacerCambioServicioAccion(
   });
 }
 
-/** "¿Va a requerir cirugía?" (pregunta pendiente del ingreso por otro servicio). */
+/**
+ * "¿Va a requerir cirugía?" (pregunta pendiente del ingreso por otro servicio). Con «Sí» queda para
+ * cirugía: «¿Requiere material de osteosíntesis?» (0968), salvo que la estancia ya lo tenga
+ * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar).
+ */
 export async function responderCirugiaAccion(
   estanciaId: string,
   requiere: boolean,
+  requiereMaterial?: boolean,
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
   return conCaptura(estanciaId, async (c) => {
+    const material = requiere === true && typeof requiereMaterial === "boolean";
+    if (requiere === true && !material) await exigirMaterialContestado(c, estanciaId);
     const r = await responderRequiereCirugia(c, estanciaId, requiere === true);
+    if (material) await contestarMaterial(c, estanciaId, requiereMaterial);
     return { estado: r.estado };
   });
+}
+
+/** Sin respuesta de material en la petición, la estancia ya debe tenerla (0968). */
+async function exigirMaterialContestado(
+  c: Awaited<ReturnType<typeof clienteServidor>>,
+  estanciaId: string,
+) {
+  if ((await leerMaterialContestado(c, estanciaId)) === null)
+    throw new ErrorCenso("dato_invalido", "Contesta si requiere material de osteosíntesis.");
 }
 
 /**
@@ -525,7 +544,8 @@ export async function responderCirugiaAccion(
  */
 export async function iniciarProtocoloAccion(
   estanciaId: string,
-  d: { tipos: string[]; material?: string; clave?: string },
+  /** `requiereMaterial` null: ya estaba contestado en la estancia y no se volvió a preguntar. */
+  d: { tipos: string[]; requiereMaterial: boolean | null; material?: string; clave?: string },
 ): Promise<
   RespuestaSalida<{
     inicioId: string;
@@ -539,9 +559,25 @@ export async function iniciarProtocoloAccion(
   );
   if (tipos.length !== new Set(d.tipos).size)
     return { ok: false, codigo: "dato", error: "Hay un renglón que no es del protocolo." };
-  const material = tipos.includes("material_osteosintesis") ? texto(d.material, 300) : undefined;
+  if (typeof d.requiereMaterial !== "boolean" && d.requiereMaterial !== null)
+    return { ok: false, codigo: "dato", error: "Contesta si requiere material de osteosíntesis." };
+  const material =
+    d.requiereMaterial || tipos.includes("material_osteosintesis")
+      ? texto(d.material, 300)
+      : undefined;
+  if (d.requiereMaterial === false && tipos.includes("material_osteosintesis"))
+    return { ok: false, codigo: "dato", error: "Dijiste que no requiere material." };
   const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
-  return conCaptura(estanciaId, (c) => iniciarProtocolo(c, estanciaId, { tipos, material, clave }));
+  const requiereMaterial = d.requiereMaterial;
+  return conCaptura(estanciaId, async (c) => {
+    if (requiereMaterial === null) await exigirMaterialContestado(c, estanciaId);
+    const r = await iniciarProtocolo(c, estanciaId, { tipos, material, clave });
+    // Sí/No de material (0968): «No» queda distinto de «sin contestar»; con «Sí» el pendiente ya
+    // nació con el protocolo (o ya estaba) y no se duplica. Ya contestado: no se toca.
+    if (requiereMaterial !== null)
+      await contestarMaterial(c, estanciaId, requiereMaterial, material);
+    return r;
+  });
 }
 
 /** «Deshacer» de lo anterior (10 min, quien lo inició o el jefe). */

@@ -328,3 +328,17 @@ Desde `origin/acceso`: migraciones **0816–0820** (siguiente libre de Acceso **
 - «Entregar códigos a los N que faltan» en el contador; acceso estandarizado (todos entran igual).
 
 Pendiente antes de producción: `ACCESO_PIMIENTA`, `TELEGRAM_GATEWAY_TOKEN` (cuenta y saldo), código del hospital por unidad, fecha real de fin de los enlaces por servicio y prueba en iPhone/Safari. Por preguntar a Ángel: el PIN de 4 de la cuenta del jefe (0597) frente a «Dejen todo en 6».
+
+## Estado al 11 dic: ficha plegable y laboratorios por pendiente en staging
+
+En staging: **PR 74** (u1) y **PR 76** (t1), versión `c64fc6d`. Migraciones aplicadas hasta la **0962**. Antes entraron Acceso (0800–0827) y Quirófano (0850–0954) desde sus propias sesiones; los números de Piso se piden a Quirófano en el momento (regla real: quien sube después lleva número mayor que lo último aplicado; Quirófano reserva 0970–1069).
+
+- **u1 (sin migraciones)** — en la ficha, «Protocolo prequirúrgico» y «Pendientes» se pliegan como «Más», con resumen; se recuerda por dispositivo y para todos los pacientes.
+- **t1 (`0960`–`0962`)** — pendiente «Laboratorio» con estudios marcados que capturan números en `laboratorios`; **Hb menor de 10** (corte `hb_baja`) o glucosa mayor de 190 sacan del «listo» con motivo y regresan solos; «Programar de todos modos» para jefe y médicos de base; aviso al ya programado; «Valorar transfusión» con cualquier Hb menor de 8. Contrato con Quirófano: llave `labs_alterados` y `app.labs_alterados_de`.
+- Regla de trabajo dicha por Ángel el 11 dic: una sola pasada por escritor, con criterios de éxito y de terminado escritos en el encargo; solo se corrige si falla una comprobación o un criterio, máximo una vuelta; sin ciclos de auditoría.
+
+Pendiente:
+
+- Quirófano debe aceptar `labs_alterados` en su `fn_programar` y pintar el letrero (su siguiente tanda).
+- Encargos de Quirófano para Piso: `docs/estado/reportes/i4-integracion-etapa3.md`, sección «Encargos a Piso»; presentarlos a Ángel antes de construir.
+- Ajenas: `acceso-entrada:247` («PIN obvio») falló en local del escritor; `pase-de-visita:327` intermitente; `residentes-guardias` entre 05:00 y 07:00 de Mérida.

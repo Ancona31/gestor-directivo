@@ -91,11 +91,15 @@ import {
 import { validarAgregado } from "@/lib/dominio/agregado";
 import { digitoVerificadorNss, validarNss } from "@/lib/dominio/nss";
 import {
+  buscarCirugiasLigables,
   buscarDiagnosticos,
+  buscarOperacion,
   buscarPorNss,
   confirmarIngreso,
   type ClavesIngreso,
 } from "@/app/(personal)/censo/ingresar/acciones";
+import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
+import { MOTIVOS_URGENCIA, nombreMotivo } from "@/lib/dominio/quirofano/urgencias";
 import {
   CRONICAS,
   ESTUDIOS_LESION,
@@ -144,6 +148,8 @@ import {
   nombreOk,
   nssOk,
   obligatoriosOk,
+  obligatoriosSalvoMaterial,
+  materialOk,
   pedidoHbPosqx,
   pendientesPrevistos,
   preqSugerido,
@@ -155,6 +161,13 @@ import {
   esperaDetalleDe,
   lugarEsperaDe,
   textoEsperaCamaIngreso,
+  TRATAMIENTO_DE_PROPOSITO,
+  cirugiaALigar,
+  ligablesDelProposito,
+  pideMaterial,
+  posoperadoDeExterna,
+  urgenciaRegistrada,
+  urgenciaSinRegistro,
 } from "./flujo-ingreso";
 import { DetalleEspera } from "@/componentes/censo/LugarEspera";
 import {
@@ -459,7 +472,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       titulo: `Borrador · ${via}`,
       detalle: `${nombreDe(d) || "Sin nombre aún"} · ${faltan ? `faltan ${faltan}` : "en el resumen"}`,
       // Sin fotos ni lo que el servidor puede volver a dar (cirugías, búsquedas por NSS).
-      datos: { d: { ...d, dudosos: {} }, flujo, claves, hechos },
+      datos: { d: { ...d, dudosos: {}, ligables: undefined }, flujo, claves, hechos },
     });
   };
   const guardarRef = useRef(guardarAhora);
@@ -557,6 +570,26 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     };
   }, [faltaFamilia, nssClave]);
   const familiares = familia?.nss === nssClave ? familia.pacientes : [];
+
+  // ── Su cirugía en Quirófano (0951, 0967): consulta externa y urgencia sin programar ──
+  // Con NSS y agregado válidos, las cirugías ligables de ese paciente (en el servicio de la sesión).
+  const quiereLigables = d.via === "consulta_externa" || urgenciaSinRegistro(d);
+  useEffect(() => {
+    if (!abierto || !quiereLigables || !nssClave || !agrClave) return;
+    let vigente = true;
+    void buscarCirugiasLigables(nssClave, agrClave)
+      .then((r) => {
+        if (vigente)
+          enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: r.ok ? r.valor : [] }) });
+      })
+      .catch((e: unknown) => {
+        fallaDeAccionCallada(e);
+        if (vigente) enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: [] }) });
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [abierto, quiereLigables, nssClave, agrClave]);
   /** Escribió un agregado casi igual al de alguien ya guardado: ¿es la misma persona? */
   const parecido =
     paso === "agregado" && !d.conocido && agregadoOk(d.agregado) && !esperandoNss
@@ -764,9 +797,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         if (b && r.valor.resultado !== "ya_internado")
           marcarConfirmado(espacio, b, r.valor.estanciaId);
         else quitarBorrador(espacio, idBorrador);
+        const aviso = r.valor.avisos?.[0];
         const ir = () =>
           router.replace(
-            `/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}&b=${idBorrador}`,
+            `/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}&b=${idBorrador}${aviso ? `&aviso=${encodeURIComponent(aviso)}` : ""}`,
           );
         // La hoja va junto a la batería ya guardada (con valores). Si falla, el paciente y los
         // laboratorios ya quedaron: se ofrece reintentar la foto o seguir sin ella.
@@ -1487,20 +1521,179 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               ) : null}
             </>
           ),
-          pie: (
-            <Despues
-              onClick={() =>
-                despues((x) => ({
-                  ...x,
-                  dx: null,
-                  lado: null,
-                  complemento: x.complemento.trim() ? x.complemento : deBusqueda,
-                }))
-              }
-            />
-          ),
+          // La urgencia sin programar se registra en Quirófano con su código (0967): no se deja
+          // para después.
+          pie:
+            urgenciaSinRegistro(d) && !urgenciaRegistrada(d) ? undefined : (
+              <Despues
+                onClick={() =>
+                  despues((x) => ({
+                    ...x,
+                    dx: null,
+                    lado: null,
+                    complemento: x.complemento.trim() ? x.complemento : deBusqueda,
+                  }))
+                }
+              />
+            ),
         };
       }
+      case "operacion":
+        return {
+          seccion: "Cirugía",
+          pregunta: "¿Qué cirugía se le hizo?",
+          ayuda: "Queda registrada como cirugía de urgencia de la guardia en Quirófano.",
+          contenido: (
+            <BuscadorCie
+              catalogo="cie9"
+              buscar={buscarOperacion}
+              codigo={
+                d.operacion
+                  ? { codigo: d.operacion.cie9, descripcion: d.operacion.descripcion }
+                  : null
+              }
+              texto={d.operacionTexto ?? ""}
+              alCambiar={({ codigo, texto }) =>
+                cambiar((x) => ({
+                  ...x,
+                  operacion: codigo
+                    ? { cie9: codigo.codigo, descripcion: codigo.descripcion }
+                    : null,
+                  operacionTexto: texto,
+                }))
+              }
+              autoFocus
+            />
+          ),
+          pie: (
+            <BotonPie id="f-operacion" disabled={!d.operacion} onClick={() => listo()}>
+              Continuar
+            </BotonPie>
+          ),
+        };
+      case "motivoUrg":
+        return {
+          seccion: "Cirugía",
+          pregunta: "¿Por qué fue de urgencia?",
+          contenido: (
+            <>
+              <GrupoOpcionesEmbudo etiqueta="Motivo de la urgencia">
+                {MOTIVOS_URGENCIA.map((m) => (
+                  <OpcionEmbudo
+                    key={m.valor}
+                    tamano="chica"
+                    titulo={m.etiqueta}
+                    seleccionada={d.motivoUrg === m.valor}
+                    onClick={() =>
+                      m.valor === "otro"
+                        ? cambiar((x) => ({ ...x, motivoUrg: "otro" }))
+                        : elegir((x) => ({ ...x, motivoUrg: m.valor, motivoUrgTexto: "" }))
+                    }
+                  />
+                ))}
+              </GrupoOpcionesEmbudo>
+              {d.motivoUrg === "otro" ? (
+                <CampoEmbudo
+                  etiqueta="¿Cuál?"
+                  nombreCampo="motivoUrgTexto"
+                  enfocar
+                  valor={d.motivoUrgTexto ?? ""}
+                  maxLength={120}
+                  placeholder="p. ej. Herida por proyectil"
+                  autoCapitalize="sentences"
+                  enterKeyHint="next"
+                  alEnter={() => (d.motivoUrgTexto ?? "").trim().length >= 3 && listo()}
+                  alCambiar={(v) => cambiar((x) => ({ ...x, motivoUrgTexto: v }))}
+                />
+              ) : null}
+            </>
+          ),
+          pie:
+            d.motivoUrg === "otro" ? (
+              <BotonPie
+                id="f-motivo-urgencia"
+                disabled={(d.motivoUrgTexto ?? "").trim().length < 3}
+                onClick={() => listo()}
+              >
+                Continuar
+              </BotonPie>
+            ) : undefined,
+        };
+      case "ligar": {
+        const lista = ligablesDelProposito(d);
+        const elegida = cirugiaALigar(d);
+        return {
+          seccion: "Consulta externa",
+          pregunta:
+            d.proposito === "posoperado" ? "¿De qué cirugía viene?" : "¿Cuál es su cirugía?",
+          ayuda:
+            d.proposito === "posoperado"
+              ? "Ya está cerrada en Quirófano: se liga y no se captura dos veces."
+              : "Ya está programada en Quirófano: entra «Programado» con su día.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Cirugías en Quirófano">
+              {lista.map((c) => (
+                <OpcionEmbudo
+                  key={c.cirugiaId}
+                  data-ligable={c.cirugiaId}
+                  titulo={c.procedimiento.texto ?? c.diagnostico.texto ?? "Cirugía"}
+                  descripcion={[c.programada?.texto, c.cirujano?.nombre]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  icono={d.proposito === "posoperado" ? "tijeras" : "calendario"}
+                  color={d.proposito === "posoperado" ? "morado" : "turquesa"}
+                  seleccionada={elegida?.cirugiaId === c.cirugiaId}
+                  onClick={() => elegir((x) => ({ ...x, ligar: c.cirugiaId }))}
+                />
+              ))}
+              <OpcionEmbudo
+                id="o-ligar-ninguna"
+                titulo="Ninguna de estas"
+                descripcion="Ingresa sin ligar una cirugía"
+                icono="cruz"
+                color="gris"
+                seleccionada={d.ligar === ""}
+                onClick={() => elegir((x) => ({ ...x, ligar: "" }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+          pie: elegida ? (
+            <BotonPie
+              id="f-ligar"
+              onClick={() => listo((x) => ({ ...x, ligar: elegida.cirugiaId }))}
+            >
+              Continuar
+            </BotonPie>
+          ) : undefined,
+        };
+      }
+      case "material":
+        return {
+          seccion: "Protocolo",
+          pregunta: "¿Requiere material de osteosíntesis?",
+          ayuda: "Quirófano lo pide antes de programar. Contesta Sí o No.",
+          contenido: (
+            <GrupoOpcionesEmbudo etiqueta="Material de osteosíntesis">
+              <OpcionEmbudo
+                id="o-material-si"
+                titulo="Sí requiere material"
+                descripcion="Nace el pendiente «Pedir material de osteosíntesis»"
+                icono="clip"
+                color="azul"
+                seleccionada={d.material === "si"}
+                onClick={() => elegir((x) => ({ ...x, material: "si" }))}
+              />
+              <OpcionEmbudo
+                id="o-material-no"
+                titulo="No requiere material"
+                icono="cruz"
+                color="gris"
+                seleccionada={d.material === "no"}
+                onClick={() => elegir((x) => ({ ...x, material: "no" }))}
+              />
+            </GrupoOpcionesEmbudo>
+          ),
+        };
       case "complemento": {
         const vista = formatoDiagnostico({
           cie10: d.dx?.cie10,
@@ -1747,20 +1940,31 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Propósito">
               <OpcionEmbudo
-                titulo="Cirugía programada"
-                descripcion="Protocolo y fecha"
+                id="o-proposito-posoperado"
+                titulo="Posoperado"
+                descripcion="Entró programado a quirófano y sube ya operado"
+                icono="tijeras"
+                color="morado"
+                seleccionada={d.proposito === "posoperado"}
+                onClick={() => elegir((x) => ({ ...x, proposito: "posoperado", ligar: undefined }))}
+              />
+              <OpcionEmbudo
+                id="o-proposito-cirugia"
+                titulo="Se interna para operarse"
+                descripcion="Al día siguiente o en fecha próxima"
                 icono="calendario"
                 color="turquesa"
                 seleccionada={d.proposito === "cirugia"}
-                onClick={() => elegir((x) => ({ ...x, proposito: "cirugia" }))}
+                onClick={() => elegir((x) => ({ ...x, proposito: "cirugia", ligar: undefined }))}
               />
               <OpcionEmbudo
-                titulo="Toma de estudios"
-                descripcion="Laboratorios, imagen o valoraciones"
+                id="o-proposito-otra"
+                titulo="Otra razón (no es cirugía)"
+                descripcion="Impregnación antibiótica, toma de un estudio…"
                 icono="radiografia"
                 color="gris"
                 seleccionada={d.proposito === "estudios"}
-                onClick={() => elegir((x) => ({ ...x, proposito: "estudios" }))}
+                onClick={() => elegir((x) => ({ ...x, proposito: "estudios", ligar: undefined }))}
               />
             </GrupoOpcionesEmbudo>
           ),
@@ -3053,6 +3257,43 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 etiqueta={pendiente(!d.cirugia)}
                 onClick={editar("qx")}
               />
+              {urgenciaSinRegistro(d) ? (
+                urgenciaRegistrada(d) ? (
+                  <FilaResumen
+                    id="s-urgencia"
+                    clave="En Quirófano"
+                    valor="Ya registrada: se liga"
+                    detalle={urgenciaRegistrada(d)?.procedimiento.texto ?? undefined}
+                    disabled
+                    aria-disabled="true"
+                  />
+                ) : (
+                  <>
+                    <FilaResumen
+                      id="s-operacion"
+                      clave="Operación"
+                      valor={
+                        d.operacion
+                          ? (d.operacionTexto ?? "").trim() || d.operacion.descripcion
+                          : "—"
+                      }
+                      detalle={d.operacion ? `CIE-9 ${d.operacion.cie9}` : undefined}
+                      etiqueta={etiquetaObligatorio(!!d.operacion)}
+                      onClick={editar("operacion")}
+                    />
+                    <FilaResumen
+                      id="s-motivo-urgencia"
+                      clave="Urgencia por"
+                      valor={d.motivoUrg ? nombreMotivo(d.motivoUrg, d.motivoUrgTexto) : "—"}
+                      etiqueta={etiquetaObligatorio(
+                        !!d.motivoUrg &&
+                          (d.motivoUrg !== "otro" || (d.motivoUrgTexto ?? "").trim().length >= 3),
+                      )}
+                      onClick={editar("motivoUrg")}
+                    />
+                  </>
+                )
+              ) : null}
               <FilaResumen
                 id="s-salida"
                 clave="Salida"
@@ -3165,7 +3406,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             clave="Código CIE-10"
             valor={d.dx?.cie10 ?? "Después"}
             tono={d.dx ? undefined : "apagado"}
-            etiqueta={pendiente(!d.dx)}
+            etiqueta={
+              urgenciaSinRegistro(d) && !urgenciaRegistrada(d)
+                ? etiquetaObligatorio(!!d.dx)
+                : pendiente(!d.dx)
+            }
             onClick={editar("dx")}
           />
           {d.dx?.admiteLado ? (
@@ -3234,14 +3479,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             <FilaResumen
               id="s-proposito"
               clave="Para qué"
-              valor={
-                d.proposito === "cirugia"
-                  ? "Cirugía programada"
-                  : d.proposito === "estudios"
-                    ? "Toma de estudios"
-                    : "—"
+              valor={d.proposito ? TRATAMIENTO_DE_PROPOSITO[d.proposito] : "—"}
+              detalle={
+                cirugiaALigar(d)
+                  ? `Se liga: ${cirugiaALigar(d)?.programada?.texto ?? cirugiaALigar(d)?.procedimiento.texto ?? "su cirugía de Quirófano"}`
+                  : undefined
               }
-              onClick={editar("proposito")}
+              onClick={editar(ligablesDelProposito(d).length ? "ligar" : "proposito")}
             />
           ) : null}
           {d.via !== "otro_servicio" ? (
@@ -3333,15 +3577,33 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 clave="Protocolo"
                 valor={proto ? "Sí, se va a operar" : "Sin protocolo prequirúrgico"}
                 detalle={
-                  !proto
-                    ? "No se crean pendientes de protocolo"
-                    : d.preq === null
-                      ? "Sugerido; no se confirmó"
-                      : undefined
+                  posoperadoDeExterna(d)
+                    ? "Sube ya operado"
+                    : !proto
+                      ? "No se crean pendientes de protocolo"
+                      : d.preq === null
+                        ? "Sugerido; no se confirmó"
+                        : undefined
                 }
-                onClick={editar("preq")}
+                disabled={posoperadoDeExterna(d)}
+                onClick={posoperadoDeExterna(d) ? undefined : editar("preq")}
               />
             )}
+            {pideMaterial(d) ? (
+              <FilaResumen
+                id="s-material"
+                clave="Material"
+                valor={
+                  d.material === "si"
+                    ? "Sí requiere material"
+                    : d.material === "no"
+                      ? "No requiere material"
+                      : "—"
+                }
+                etiqueta={etiquetaObligatorio(d.material === "si" || d.material === "no")}
+                onClick={editar("material")}
+              />
+            ) : null}
             {proto ? (
               <FilaResumen
                 id="s-labs"
@@ -3447,7 +3709,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       )}
     </>
   );
-  const puedeSaltar = obligatoriosOk(d) && paso !== "resumen" && !SIN_IR_AL_RESUMEN.has(paso);
+  const puedeSaltar =
+    obligatoriosSalvoMaterial(d) && paso !== "resumen" && !SIN_IR_AL_RESUMEN.has(paso);
   const titulo = `Ingreso · ${VIAS.find((v) => v.via === d.via)?.titulo ?? ""}`;
 
   return (
@@ -3519,7 +3782,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         ayuda={p.ayuda}
         pie={p.pie}
         posicion={posicion}
-        alIrAlResumen={puedeSaltar ? () => !ocupado && enviar({ tipo: "resumen" }) : undefined}
+        alIrAlResumen={
+          puedeSaltar
+            ? () =>
+                !ocupado &&
+                // Falta el Sí/No del material: primero esa pregunta y, al contestarla, el resumen.
+                enviar(materialOk(d) ? { tipo: "resumen" } : { tipo: "editar", paso: "material" })
+            : undefined
+        }
         resuelto={resuelto}
         alAtras={() => {
           if (ocupado) return;

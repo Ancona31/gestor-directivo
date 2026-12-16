@@ -14,6 +14,10 @@ import {
   nombreDe,
   type PacienteConocido,
   obligatoriosOk,
+  obligatoriosSalvoMaterial,
+  pideMaterial,
+  urgenciaOk,
+  cirugiaALigar,
   pasosProtocolo as pasosProt,
   textoFuente,
   tratanteMostrado,
@@ -155,7 +159,7 @@ describe("diagnóstico: código CIE-10 más complemento", () => {
   it("el complemento es obligatorio; el código puede quedar para después", () => {
     expect(obligatoriosOk(base("urgencias", { complemento: "  " }))).toBe(false);
     expect(obligatoriosOk(base("urgencias", { complemento: "Fx" }))).toBe(false);
-    const sinCodigo = base("urgencias", { dx: null, lado: null });
+    const sinCodigo = base("urgencias", { dx: null, lado: null, material: "no" });
     expect(obligatoriosOk(sinCodigo)).toBe(true);
     expect(pendientesPrevistos(sinCodigo).map((x) => x.texto)).toContain("Anotar código CIE-10");
     expect(pendientesPrevistos(base("urgencias")).map((x) => x.texto)).not.toContain(
@@ -498,7 +502,7 @@ describe("ronda nocturna: tratante, valoraciones con comentario y grave", () => 
     expect(pasosProt(f, { ...protocoloEnBlanco(), vpo: "pedir" })).toEqual(["vpo", "presumen"]);
   });
   it("grave pide motivo: sin él no se puede ingresar; con él va al servidor", () => {
-    const d = base("urgencias", { grave: true, graveMotivo: "" });
+    const d = base("urgencias", { grave: true, graveMotivo: "", material: "no" });
     expect(pasosIngreso(d)).toContain("graveMotivo");
     expect(obligatoriosOk(d)).toBe(false);
     const ok = { ...d, graveMotivo: "Traumatismo craneoencefálico" };
@@ -975,5 +979,139 @@ describe("familia: agregado casi igual y cambio de agregado", () => {
     expect(pasosIngreso(conocerPaciente(base("urgencias"), titular))).not.toContain(
       "actualizarAgregado",
     );
+  });
+});
+
+// ── Cirugía de Quirófano en el ingreso (0967, E3) y material Sí/No (0968) ─────────────────────
+const ligable = (
+  id: string,
+  para: "operarse" | "posoperado",
+  origen: "externa" | "urgencia" = "externa",
+) => ({
+  cirugiaId: id,
+  version: 3,
+  origen,
+  para,
+  diagnostico: { cie10: "S82.2", texto: "Fractura de tibia" },
+  procedimiento: { cie9: "79.36", texto: "Reducción abierta con fijación interna de tibia" },
+  cirujano: { id: "m1", nombre: "Dr. Prueba Uno" },
+  programada: null,
+  cerradaEn: null,
+});
+
+describe("material de osteosíntesis Sí / No", () => {
+  it("se pregunta cuando queda para cirugía, sin valor por omisión; no en el posquirúrgico", () => {
+    const d = base("urgencias", { preq: "si" });
+    expect(d.material ?? null).toBeNull();
+    expect(pideMaterial(d)).toBe(true);
+    expect(pasosIngreso(d)).toContain("material");
+    expect(obligatoriosOk(d)).toBe(false);
+    expect(obligatoriosSalvoMaterial(d)).toBe(true);
+    expect(obligatoriosOk({ ...d, material: "no" })).toBe(true);
+    expect(pideMaterial(base("urgencias", { preq: "no" }))).toBe(false);
+    expect(pideMaterial(base("posquirurgico"))).toBe(false);
+  });
+  it("el reingreso que queda para cirugía también la pregunta (estancia nueva, sin contestar)", () => {
+    const d = conocerPaciente(base("urgencias", { preq: "si" }), {
+      nombre: "Paciente Prueba Reingreso",
+      nss: "9900000012",
+      agregado: "1M1960OR",
+      sexo: "M",
+      fechaNacimiento: "1960-03-15",
+      egresoEn: "2026-11-20T18:00:00Z",
+      dias: 9,
+    });
+    expect(esReingreso(d)).toBe(true);
+    expect(pasosIngreso(d)).toContain("material");
+    expect(obligatoriosOk(d)).toBe(false);
+  });
+  it("«No» y «Sí» van explícitos al servidor; con Sí nace el pendiente", () => {
+    const no = planDeIngreso(base("urgencias", { preq: "si", material: "no" }));
+    expect(no.despues).toContainEqual({ tipo: "material", requiere: false });
+    const si = planDeIngreso(base("urgencias", { preq: "si", material: "si" }));
+    expect(si.despues).toContainEqual({ tipo: "material", requiere: true });
+    expect(
+      pendientesPrevistos(base("urgencias", { preq: "si", material: "si" })).map((x) => x.texto),
+    ).toContain("Pedir material de osteosíntesis");
+  });
+});
+
+describe("posquirúrgico de urgencia sin programar (0967)", () => {
+  const urg = (extra: Partial<DatosEmbudoIngreso> = {}) =>
+    base("posquirurgico", {
+      cirugia: "urgencia",
+      cirujano: { id: "m1", nombre: "Dr. Prueba Uno" },
+      ...extra,
+    } as Partial<DatosEmbudoIngreso>);
+  it("pide la operación y el motivo; sin ellos no se ingresa", () => {
+    const d = urg();
+    expect(pasosIngreso(d)).toEqual(expect.arrayContaining(["operacion", "motivoUrg"]));
+    expect(urgenciaOk(d)).toBe(false);
+    const listo = urg({
+      operacion: { cie9: "78.17", descripcion: "Fijación externa de tibia" },
+      motivoUrg: "fractura_expuesta",
+    } as Partial<DatosEmbudoIngreso>);
+    expect(urgenciaOk(listo)).toBe(true);
+    expect(urgenciaOk({ ...listo, motivoUrg: "otro", motivoUrgTexto: "x" })).toBe(false);
+    expect(planDeIngreso(listo).despues).toContainEqual({
+      tipo: "urgencia",
+      datos: expect.objectContaining({
+        diagnosticoCie10: "S72.0",
+        procedimientoCie9: "78.17",
+        motivo: "fractura_expuesta",
+        cirujanoId: "m1",
+      }),
+    });
+  });
+  it("si Quirófano ya la registró, no pregunta y solo la liga", () => {
+    const d = urg({ ligables: [ligable("u1", "operarse", "urgencia")] });
+    expect(pasosIngreso(d)).not.toContain("operacion");
+    expect(urgenciaOk(d)).toBe(true);
+    expect(planDeIngreso(d).despues).toContainEqual({ tipo: "urgencia", datos: null });
+  });
+});
+
+describe("de la consulta externa: para qué ingresa y su cirugía (E3)", () => {
+  it("se interna para operarse: ofrece su cirugía programada, la liga y guarda el motivo", () => {
+    const d = base("consulta_externa", {
+      proposito: "cirugia",
+      ligables: [ligable("c1", "operarse"), ligable("c2", "posoperado")],
+    } as Partial<DatosEmbudoIngreso>);
+    expect(pasosIngreso(d)).toContain("ligar");
+    expect(cirugiaALigar(d)?.cirugiaId).toBe("c1");
+    // Con su cirugía de Quirófano, el material lo dice esa solicitud.
+    expect(pideMaterial(d)).toBe(false);
+    const plan = planDeIngreso(d);
+    expect(plan.ingreso.tratamientoRequerido).toBe("Cirugía programada");
+    expect(plan.despues).toContainEqual({ tipo: "ligar", cirugiaId: "c1", version: 3 });
+    // «Ninguna de estas»: no liga y sí pregunta el material.
+    const ninguna = { ...d, ligar: "" };
+    expect(cirugiaALigar(ninguna)).toBeNull();
+    expect(planDeIngreso(ninguna).despues.some((a) => a.tipo === "ligar")).toBe(false);
+  });
+  it("posoperado: sin protocolo, liga la realizada y queda en vigilancia posquirúrgica", () => {
+    const d = base("consulta_externa", {
+      proposito: "posoperado",
+      ligables: [ligable("c2", "posoperado")],
+    } as Partial<DatosEmbudoIngreso>);
+    expect(pasosIngreso(d)).not.toContain("preq");
+    expect(pideMaterial(d)).toBe(false);
+    const plan = planDeIngreso(d);
+    expect(plan.ingreso.tratamientoRequerido).toBe("Posoperado");
+    expect(plan.ingreso.requiereProtocolo).toBe(false);
+    expect(plan.despues).toContainEqual({ tipo: "ligar", cirugiaId: "c2", version: 3 });
+    expect(plan.despues).toContainEqual({
+      tipo: "estado",
+      estado: "en_evolucion",
+      motivo: "Vigilancia posquirúrgica",
+    });
+  });
+  it("otra razón: no ofrece cirugías", () => {
+    const d = base("consulta_externa", {
+      proposito: "estudios",
+      ligables: [ligable("c1", "operarse")],
+    } as Partial<DatosEmbudoIngreso>);
+    expect(pasosIngreso(d)).not.toContain("ligar");
+    expect(planDeIngreso(d).ingreso.tratamientoRequerido).toBe("Otra razón (no es cirugía)");
   });
 });

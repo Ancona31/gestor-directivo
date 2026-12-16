@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { abrirSeccion } from "./apoyo/secciones";
 import {
+  materialSiLoPide,
   entrarComoResidente,
   estanciaDe,
   nssFicticio,
@@ -295,6 +296,8 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
     await opcion(page, /No toma/).click();
     await medir();
     await opcion(page, /^Sí, se va a operar/).click();
+    await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+    await opcion(page, /^No requiere material/).click();
     await expect(pregunta(page)).toHaveText("¿Ya tiene laboratorios?");
     await medir();
     await actual(page).getByRole("radio", { name: "Ayer", exact: true }).click();
@@ -316,6 +319,7 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
     await embudo(page)
       .getByRole("button", { name: /Ir al resumen/ })
       .click();
+    await materialSiLoPide(page);
     await expect(pregunta(page)).toHaveText("Revisa y confirma");
     await opcion(page, "Ingresar al censo").click();
     // D10: ya existen («Quedaron»), y las tres salidas a la vista a 390 px.

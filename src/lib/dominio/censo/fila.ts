@@ -3,6 +3,7 @@
  * (timestamptz) o AAAA-MM-DD (date). Es el contrato entre la base y las vistas lista, tabla y
  * tablero; las reglas de este directorio derivan lo demás sobre estas filas.
  */
+import type { QuirofanoEnPiso } from "./quirofano-en-piso";
 import type { Prioritario } from "../prioritarios";
 import type { LabsUltimos } from "../historico-labs";
 import type {
@@ -392,6 +393,11 @@ export interface FilaCenso {
     fecha_programada?: string | null;
     salida: SalidaMarcada | null;
   } | null;
+  /**
+   * Lo de Quirófano (encargos E1 y Q3B): «Operado», la programación con día, turno y hora y la
+   * suspensión vigente. La lectura lo junta aparte (`leerQuirofanoEnPiso`).
+   */
+  quirofano?: QuirofanoEnPiso | null;
   meta_tiempo: { nombre: string; horas_amarillo: number; horas_rojo: number } | null;
   /** Ronda 3: laboratorios personalizados (no entran al semáforo). */
   labs_personalizados?: ResumenLabsPersonalizados;
@@ -529,6 +535,14 @@ export interface CirugiasDeGuardia {
 }
 
 /**
+ * Los egresos de un día de guardia (0969): cada uno cuenta en la guardia en turno cuando ocurrió.
+ */
+export interface EgresosDeGuardia {
+  total: number;
+  lista: (PacienteBreve & { egreso_tipo: TipoEgreso; egreso_en: string })[];
+}
+
+/**
  * El día de guardia anterior al de ahora (0580): «Ingresos nuevos» (los que entrega la guardia
  * anterior) y lo que muestra «Cómo va la guardia» mientras esa guardia no se entrega.
  */
@@ -538,6 +552,8 @@ export interface GuardiaAnteriorCruda {
   hasta: string;
   ingresos: IngresosDeGuardia;
   cirugias: CirugiasDeGuardia;
+  /** Sin la migración 0969: ausente. */
+  egresos?: EgresosDeGuardia;
 }
 
 export interface HoyEnElPisoCrudo {
@@ -547,6 +563,8 @@ export interface HoyEnElPisoCrudo {
   guardia_anterior?: GuardiaAnteriorCruda | null;
   graves: (PacienteBreve & { motivo: string | null; desde: string | null })[];
   ingresos: IngresosDeGuardia;
+  /** Egresos de la guardia en curso (0969); sin la migración, ausente. */
+  egresos?: EgresosDeGuardia;
   cirugias_hoy: CirugiasDeGuardia;
   pendientes_por_tipo: {
     grupo: string;
@@ -668,6 +686,8 @@ export interface EntregaDeGuardiaCrudo {
       tambien?: SeccionEntrega[];
       /** «Qué vigilar» que anotó la guardia que entrega en este relevo (0330); null si nada. */
       vigilar?: VigilarEntrega | null;
+      /** Ya egresó (0969): sigue en la entrega de su guardia (ingreso, posoperado, prealta). */
+      egreso?: { egreso_en: string; egreso_tipo: TipoEgreso } | null;
     })[];
   }[];
 }

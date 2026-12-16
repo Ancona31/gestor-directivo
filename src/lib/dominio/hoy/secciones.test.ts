@@ -705,6 +705,15 @@ describe("Cómo va la guardia", () => {
       }).partes,
     ).toEqual(["sin ingresos", "sin cirugías hoy"]);
   });
+  it("los egresos de la guardia (0969) entran después de las cirugías; sin egresos, nada", () => {
+    const sinCirugias = { programadas: 0, realizadas: 0, porOperar: 0 };
+    expect(resumenGuardia({ ...g, cirugias: sinCirugias, egresos: 1 }).partes).toEqual([
+      "3 ingresos",
+      "sin cirugías hoy",
+      "1 egreso",
+    ]);
+    expect(resumenGuardia({ ...g, egresos: 0 }).partes).toEqual(resumenGuardia(g).partes);
+  });
   it("con la línea del pase (jefe, p2): sus cifras, las mismas que la línea de adentro", () => {
     const lectura = { vistos_servicio: 3, agregados_servicio: 2 };
     const pacientes = [{}, {}, {}, {}];

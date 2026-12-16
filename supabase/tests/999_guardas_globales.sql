@@ -1347,7 +1347,11 @@ begin
     ('app.quirofano_avisar_urgencia()', '{}'),  -- disparador
     -- 0966 · Quirófano, un solo QR por cirugía: la validación y reimprimir una hoja, de la sesión.
     ('app.cirugia_de_qr(text)', '{authenticated}'),
-    ('app.fn_reimprimir_hoja_quirurgica(uuid)', '{authenticated}');
+    ('app.fn_reimprimir_hoja_quirurgica(uuid)', '{authenticated}'),
+    -- 0967–0968 · Piso: ingreso posquirúrgico con su urgencia y material Sí/No.
+    ('app.fn_urgencia_del_ingreso(uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_contestar_material(uuid, boolean, text)', '{authenticated}'),
+    ('app.material_contestado_de(public.estancias)', '{authenticated,service_role}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

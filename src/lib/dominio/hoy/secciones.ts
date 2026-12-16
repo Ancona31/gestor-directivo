@@ -524,6 +524,8 @@ export function resumenPendientes(
 export function resumenGuardia(g: {
   letra: string | null;
   ingresos: number;
+  /** Egresos de la guardia (0969): después del pase; sin egresos no se dice nada. */
+  egresos?: number;
   cirugias: { programadas: number; realizadas: number; porOperar: number };
   noSeEntrego: { guardia: string } | null;
   sinEntregar?: { guardia: string | null } | null;
@@ -548,6 +550,7 @@ export function resumenGuardia(g: {
         ? null
         : "sin cirugías hoy",
     g.pase ? `pase ${g.pase.vistos} de ${g.pase.total} vistos` : null,
+    g.egresos ? plural(g.egresos, "egreso", "egresos") : null,
     g.cirugias.porOperar ? `${g.cirugias.porOperar} por operar` : null,
   ].filter((x): x is string => Boolean(x));
   return {

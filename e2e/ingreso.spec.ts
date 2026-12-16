@@ -16,7 +16,7 @@ import {
  * Embudos de INGRESO y COMPLETAR PROTOCOLO contra el Supabase local (datos ficticios), con la
  * fricción medida: cada prueba cuenta los toques y los campos escritos del camino más corto y
  * falla si pasan del tope acordado (docs/maquetas/embudos-ingreso.REPORTE.md):
- *   urgencias 8 toques / 1 escrito con foto · posquirúrgico 9 · con suplencia 11 (la cirugía
+ *   urgencias 9 toques / 1 escrito con foto (el Sí/No del material, 0968) · posquirúrgico 9 · con suplencia 11 (la cirugía
  *   mayor Sí/No la marca el médico: entrevista 3) ·
  *   de otro servicio 8 / 1 escrito con "Ir al resumen" · completar protocolo 7.
  * El escrito es el complemento diagnóstico (obligatorio desde el 30-nov); si dice el lado
@@ -66,7 +66,7 @@ const opcion = (page: Page, nombre: string | RegExp) =>
     .getByRole("button", { name: nombre })
     .first();
 
-test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al resumen)", async ({
+test("urgencias con foto: 9 toques y 1 escrito (complemento con el lado, Ir al resumen)", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -103,7 +103,12 @@ test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al r
   await m.toca(opcion(page, "Continuar"));
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await m.toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));
+  // Queda para cirugía: «Ir al resumen» pasa antes por el Sí/No del material (0968), un toque.
+  await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
+  await expect(embudo(page).getByRole("button", { name: /Ir al resumen/ })).toHaveCount(0);
+  await m.toca(opcion(page, /^No requiere material/));
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await expect(embudo(page).locator("#s-material")).toContainText("No");
   await expect(embudo(page).getByText("Entrará como: Recién ingresado")).toBeVisible();
   await expect(embudo(page).getByText("Sugerido; no se confirmó")).toBeVisible();
   await expect(embudo(page).locator("#s-dx")).toContainText(
@@ -116,7 +121,7 @@ test("urgencias con foto: 8 toques y 1 escrito (complemento con el lado, Ir al r
   ).toContainText("S72.0 - Fractura subcapital de cadera derecha", { timeout: 15_000 });
   await irAlCensoTrasIngresar(page);
 
-  expect(m.toques, "toques del camino más corto").toBeLessThanOrEqual(8);
+  expect(m.toques, "toques del camino más corto").toBeLessThanOrEqual(9);
   expect(m.escritos.size, "campos escritos").toBe(1);
 
   const p = await estanciaDe("9900000012", s.unidadId);
@@ -289,7 +294,7 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   for (const lado of ["Derecho", "Izquierdo", "Bilateral", "No aplica"])
     await expect(opcion(page, lado)).toBeVisible();
   await m.toca(opcion(page, /Bilateral/));
-  await m.toca(opcion(page, /Toma de estudios/));
+  await m.toca(opcion(page, /^Otra razón/));
   await m.toca(opcion(page, /^Espera cama en urgencias/));
   await m.toca(opcion(page, /^Acaba de llegar/));
   await m.toca(opcion(page, /No, ninguna/));
@@ -308,7 +313,7 @@ test("consulta externa sin protocolo: entra En evolución · manejo médico, sin
   expect(e?.requiere_protocolo).toBe(false);
   expect(e?.estado).toBe("en_evolucion");
   expect(e?.via_ingreso_detalle).toBeNull();
-  expect(e?.tratamiento_requerido).toBe("Toma de estudios");
+  expect(e?.tratamiento_requerido).toBe("Otra razón (no es cirugía)");
   const tipos = (await pendientesDe(e!.id)).map((x) => x.tipo);
   expect(tipos).not.toContain("labs_prequirurgicos");
   expect(tipos).not.toContain("ecg");

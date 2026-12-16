@@ -5,7 +5,7 @@ import { Boton, Campo, clases, FilaLista, Icono, Lista } from "@/componentes/ui"
 import {
   CATALOGOS_FABRICA,
   FICHA_FORMATO,
-  FORMATOS,
+  FORMATOS_DE_PISO,
   LIMITE,
   type CatalogosFormato,
   type Formato,
@@ -211,7 +211,7 @@ export function CatalogosFormatos({ catalogos }: { catalogos: CatalogosFormato }
         titulo="Plantillas en blanco"
         pie="Para fotocopiar y tener de respaldo si no hay sistema. Llevan la identidad de la unidad; lo demás se llena a mano."
       >
-        {FORMATOS.map((f) => (
+        {FORMATOS_DE_PISO.map((f) => (
           <FilaLista
             key={f}
             icono="imprimir"
