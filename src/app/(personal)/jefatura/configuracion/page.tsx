@@ -256,7 +256,7 @@ async function Contenido() {
   ];
 
   return (
-    <div className="px-4 pt-[calc(var(--zona-superior)+0.5rem)] pb-6 md:px-3 md:pt-1.5 md:pr-[18px]">
+    <div className="px-4 pt-[calc(var(--zona-superior)+0.75rem)] pb-6 md:px-3 md:pt-1.5 md:pr-[18px]">
       <div className="mb-1 flex min-h-9 items-center md:hidden">
         <PildoraDelMarco />
       </div>

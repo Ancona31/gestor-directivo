@@ -19,7 +19,7 @@ export function PastillaPase() {
     <div
       data-pastilla-pase=""
       data-fijo-abajo=""
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)_+_5.25rem_-_var(--desfase-viewport,0px))] z-[29] flex justify-center px-4 md:bottom-5 md:pl-(--reserva-barra-lateral)"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)_+_5.25rem)] z-[29] flex justify-center pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:bottom-5 md:pl-(--reserva-barra-lateral)"
     >
       <div className="vidrio vidrio-menu pointer-events-auto flex items-center gap-1 rounded-full py-1 pr-1 pl-3.5 shadow-[0_10px_30px_-12px_var(--sombra-2)]">
         <span className="text-pie text-texto-secundario">

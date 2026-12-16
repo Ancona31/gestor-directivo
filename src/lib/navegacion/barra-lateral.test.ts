@@ -128,8 +128,8 @@ describe("barra lateral plegable", () => {
     expect(css).toMatch(
       /:root\[data-instalada\]\[data-ipad\]\s*\{\s*--zona-superior:\s*max\(env\(safe-area-inset-top, 0px\), 3rem\)/,
     );
-    // A todo el alto aunque WebKit se quede con un viewport viejo (la misma compensación).
-    expect(posicion).toMatch(/bottom:[^;]*var\(--desfase-viewport/);
+    // A todo el alto, sin compensaciones medidas por JavaScript.
+    expect(posicion).not.toMatch(/--desfase-viewport/);
     expect(posicion).toMatch(/left:\s*calc\(env\(safe-area-inset-left/);
     expect(posicion).toMatch(/bottom:\s*calc\(env\(safe-area-inset-bottom/);
     // Cada regla que cambia el ancho cambia también la reserva, en valores directos.
