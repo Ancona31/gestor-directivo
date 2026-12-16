@@ -582,8 +582,8 @@ export function TableroServicio({
   }, [vista, lunes, ctx.hoy, telefono]);
 
   /* ── Detalle ── */
-  // Reimprimir la hoja quirúrgica de una cirugía: todo el servicio (0966; la base exige que su hoja
-  // ya se haya impreso una vez). Solo en salas del servicio y mientras no se haya realizado.
+  // Imprimir o reimprimir la hoja quirúrgica de una cirugía: todo el servicio (0966 la reimpresión;
+  // 0972 también la primera). Solo en salas del servicio y mientras no se haya realizado.
   const reimprimible = (c: CirugiaTablero) => c.salaId !== null && c.estado !== "realizada";
   const detCirugia = detalle?.tipo === "cirugia" ? cirugiaDe(detalle.id) : null;
   const detPaciente = detalle?.tipo === "paciente" ? pacienteDe(detalle.id) : null;
@@ -610,7 +610,7 @@ export function TableroServicio({
             cerrable(detCirugia) ||
             reimprimible(detCirugia) ? (
               <div className="mt-3 flex flex-wrap justify-end gap-2 px-2">
-                {reimprimible(detCirugia) ? <ReimprimirHoja cirugia={detCirugia} /> : null}
+                {reimprimible(detCirugia) ? <HojaDeLaCirugia cirugia={detCirugia} /> : null}
                 {cerrable(detCirugia) ? (
                   <Boton
                     variante="relleno"
@@ -1108,24 +1108,36 @@ export function TableroServicio({
 }
 
 /**
- * «Reimprimir hoja» de una cirugía (0966): la misma hoja quirúrgica con el mismo QR de siempre (uno
- * por cirugía), con la marca «Reimpresa»; queda en la bitácora de impresos.
+ * «Imprimir hoja» / «Reimprimir hoja» de una cirugía (0966; 0972: también la primera, todo el
+ * servicio): la hoja quirúrgica con el QR de su cirugía (uno solo: el mismo en cada impresión); la
+ * reimpresión sustituye a la que ya se entregó. Cada una queda en la bitácora de impresos.
  */
-function ReimprimirHoja({ cirugia: c }: { cirugia: CirugiaTablero }) {
+function HojaDeLaCirugia({ cirugia: c }: { cirugia: CirugiaTablero }) {
   const q = new URLSearchParams({ tipo: "hoja_quirurgica", fecha: c.fecha, programaciones: c.id });
+  const re = !!c.hojaImpresa;
   return (
     <HojaImprimirPDF
       ruta={`/api/quirofano/pdf?${q.toString()}`}
-      titulo="Reimprimir su hoja"
-      descripcion="Lleva la marca «Reimpresa»: sustituye a la que ya se entregó. Su QR es el mismo de siempre."
+      titulo={re ? "Reimprimir su hoja" : "Imprimir su hoja"}
+      descripcion={
+        re
+          ? "Lleva la marca «Reimpresa»: sustituye a la que ya se entregó. Su QR es el mismo de siempre."
+          : "Carta vertical, con su QR para registrar cómo terminó y el código de barras de su folio. Se entrega a la jefatura de anestesia."
+      }
       orientacion="vertical"
       sujeto="La hoja"
       tituloVista="Vista previa de la hoja quirúrgica"
       archivo={`hoja-quirurgica-${c.fecha}.pdf`}
       errorGenerico="No se pudo generar la hoja quirúrgica. Vuelve a intentarlo."
       disparador={
-        <Boton variante="gris" tamano="compacto" icono="imprimir" data-reimprimir-hoja={c.id}>
-          Reimprimir hoja
+        <Boton
+          variante="gris"
+          tamano="compacto"
+          icono="imprimir"
+          data-reimprimir-hoja={c.id}
+          data-hoja-impresa={re ? "" : undefined}
+        >
+          {re ? "Reimprimir hoja" : "Imprimir hoja"}
         </Boton>
       }
       datosBoton={{ "data-imprimir-hojas-quirurgicas": "" }}

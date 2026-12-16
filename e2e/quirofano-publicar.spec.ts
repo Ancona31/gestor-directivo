@@ -176,6 +176,9 @@ const banda = (page: Page) => page.locator("[data-banda-del-dia]");
 const versiones = (e: Escenario) =>
   psql(`select coalesce(string_agg(version::text, ',' order by version), '')
           from public.publicaciones_dia where servicio_id = '${e.j.servicioId}' and fecha = '${e.manana}'`);
+const hojasImpresas = (e: Escenario) =>
+  psql(`select count(*) from public.impresos_quirofano
+         where servicio_id = '${e.j.servicioId}' and tipo = 'hoja_quirurgica'`);
 
 /** PDF de la ruta con la sesión de la página; comprueba que no se guarda en caché. */
 async function pdfDe(page: Page, consulta: Record<string, string>) {
@@ -269,6 +272,12 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     expect(versiones(e)).toBe("1");
     await sinColisiones(page, "publicada");
 
+    // 0972: su hoja aún no se imprime: el detalle de la cirugía dice «Imprimir hoja».
+    await page.locator(".qx-cx[data-cirugia]", { hasText: e.pacientes[0] }).first().click();
+    await expect(page.locator("[data-reimprimir-hoja]")).toHaveText("Imprimir hoja");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-reimprimir-hoja]")).toHaveCount(0);
+
     // Hoja del día: PDF sin caché, carta horizontal, publicada, con sus pacientes.
     const hojaDia = await pdfDe(page, { tipo: "hoja_dia", fecha: e.manana, clave: randomUUID() });
     const tDia = await textoDePdf(hojaDia);
@@ -357,6 +366,11 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     guardarPdf("pdf-hoja-reimpresa", reimpresa);
     await page.reload();
     await expect(banda(page)).not.toContainText("Reimprimir su hoja");
+    // Ya impresa: el detalle dice «Reimprimir hoja».
+    await page.locator(".qx-cx[data-cirugia]", { hasText: e.pacientes[0] }).first().click();
+    await expect(page.locator("[data-reimprimir-hoja]")).toHaveText("Reimprimir hoja");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-reimprimir-hoja]")).toHaveCount(0);
 
     // Publicar los cambios: versión 2; otra vez sin cambios no crea la 3.
     await banda(page).getByRole("button", { name: "Publicar los cambios" }).click();
@@ -374,7 +388,9 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
 test.describe("El médico de base ve, no publica (390)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("banda publicada, hoja del día sí, hojas quirúrgicas y publicar no", async ({ page }) => {
+  test("banda publicada, hoja del día sí, la hoja de una cirugía sí; todas y publicar no", async ({
+    page,
+  }) => {
     const e = await sembrar();
     const jefe = await clienteJefe(e.j);
     const { error } = await jefe.schema("app").rpc("fn_publicar_dia", { p_fecha: e.manana });
@@ -393,6 +409,24 @@ test.describe("El médico de base ve, no publica (390)", () => {
     const r = await page.request.get(`/api/quirofano/pdf?tipo=hoja_quirurgica&fecha=${e.manana}`);
     expect(r.status()).toBe(403);
     expect(r.headers()["cache-control"]).toContain("no-store");
+    // Varias a la vez, tampoco.
+    const varias = await page.request.get(
+      `/api/quirofano/pdf?${new URLSearchParams({
+        tipo: "hoja_quirurgica",
+        fecha: e.manana,
+        programaciones: e.programaciones.slice(0, 2).join(","),
+      })}`,
+    );
+    expect(varias.status()).toBe(403);
     await pdfDe(page, { tipo: "hoja_dia", fecha: e.manana });
+    // 0972: la hoja de UNA cirugía sí, aunque nunca se haya impreso.
+    expect(hojasImpresas(e)).toBe("0");
+    const una = await pdfDe(page, {
+      tipo: "hoja_quirurgica",
+      fecha: e.manana,
+      programaciones: e.programaciones[0],
+    });
+    expect(await textoDePdf(una)).toContain("Hoja quirúrgica");
+    expect(hojasImpresas(e)).toBe("1");
   });
 });

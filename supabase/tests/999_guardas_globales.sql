@@ -1366,7 +1366,9 @@ begin
     -- 0976 · Piso: la lista única de pendientes (de la sesión) y lo que se deja en la entrega (interna).
     ('app.pendientes_del_servicio()', '{authenticated}'),
     ('app.pendientes_del_servicio_en(timestamptz)', '{}'),
-    ('app.pendientes_que_se_dejan(uuid)', '{}');
+    ('app.pendientes_que_se_dejan(uuid)', '{}'),
+    -- 0972 · Quirófano: quitar la urgencia de un ingreso anulado (interna, la llamará Piso).
+    ('app.quirofano_anular_urgencia_de_estancia(uuid)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
