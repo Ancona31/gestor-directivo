@@ -55,9 +55,16 @@ async function comoIpadInstalado(page: Page, barra: "abierta" | "plegada") {
   }, barra);
 }
 
+/** El título visible de la pantalla: su h1 o, en un embudo a pantalla completa (la entrega de
+ * guardia es un <dialog> modal), la pregunta del paso. */
+const TITULO = "h1:visible, dialog[open] [data-pregunta]:visible";
+
 /**
- * Lo que falle en el encabezado: el h1 cruzado con un buscador, botón o enlace (fuera de la barra
- * lateral), o algo interactivo fijo o pegado de arriba dentro de la franja del sistema.
+ * Lo que falle en el encabezado: el título cruzado con un buscador, botón o enlace (fuera de la
+ * barra lateral), o algo interactivo fijo o pegado de arriba dentro de la franja del sistema. Con
+ * un <dialog> modal abierto solo cuenta lo de adentro (lo de atrás queda tapado e inerte). Si el
+ * título va en una barra fija o pegada, lo que se desplaza POR DEBAJO de ella no es choque: se
+ * comprueba con el punto de encima (elementFromPoint) que la barra lo tape y no al revés.
  */
 async function fallasDelEncabezado(page: Page): Promise<string[]> {
   return page.evaluate((franja) => {
@@ -75,30 +82,52 @@ async function fallasDelEncabezado(page: Page): Promise<string[]> {
     };
     const nombre = (el: Element) =>
       (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40);
+    const fijoOPegado = (el: Element) => {
+      const p = getComputedStyle(el).position;
+      return p === "fixed" || p === "sticky";
+    };
+    const modal = document.querySelector("dialog[open]");
+    const dentro = (el: Element) => !modal || modal.contains(el);
     const interactivos = [
       ...document.querySelectorAll(
         "a, button, input, select, [role='button'], [role='radio'], [role='searchbox']",
       ),
-    ].filter((el) => visible(el) && !el.closest("nav[data-barra-lateral]"));
-    for (const h1 of [...document.querySelectorAll("h1")].filter(visible)) {
+    ].filter((el) => visible(el) && dentro(el) && !el.closest("nav[data-barra-lateral]"));
+    const titulos = modal
+      ? [...modal.querySelectorAll("h1, [data-pregunta]")]
+      : [...document.querySelectorAll("h1")];
+    for (const h1 of titulos.filter(visible)) {
       const a = h1.getBoundingClientRect();
+      // La barra fija o pegada que lleva el título (BarraHerramientas del escritorio), si la hay.
+      let barra: Element | null = null;
+      for (let x = h1.parentElement; x && x !== document.body; x = x.parentElement)
+        if (fijoOPegado(x)) {
+          barra = x;
+          break;
+        }
       for (const el of interactivos) {
         if (el.contains(h1) || h1.contains(el)) continue;
         const b = el.getBoundingClientRect();
-        if (
+        if (!(
           a.left < b.right - 1 &&
           b.left < a.right - 1 &&
           a.top < b.bottom - 1 &&
           b.top < a.bottom - 1
-        )
-          fallas.push(`«${h1.textContent?.trim()}» encimado con «${nombre(el)}»`);
+        ))
+          continue;
+        if (barra && !barra.contains(el)) {
+          const x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2;
+          const y = (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2;
+          const encima = document.elementFromPoint(x, y);
+          if (encima && barra.contains(encima)) continue;
+        }
+        fallas.push(`«${h1.textContent?.trim()}» encimado con «${nombre(el)}»`);
       }
     }
     for (const el of interactivos) {
       let fijo = false;
       for (let x: Element | null = el; x; x = x.parentElement) {
-        const p = getComputedStyle(x).position;
-        if (p === "fixed" || p === "sticky") {
+        if (fijoOPegado(x)) {
           fijo = true;
           break;
         }
@@ -136,8 +165,7 @@ for (const [ancho, alto] of [
 
         for (const ruta of PANTALLAS) {
           await page.goto(ruta);
-          const h1 = page.locator("h1:visible").first();
-          await expect(h1, ruta).toBeVisible();
+          await expect(page.locator(TITULO).first(), ruta).toBeVisible();
           await page.waitForTimeout(400);
           expect(await fallasDelEncabezado(page), `${ruta} arriba`).toEqual([]);
           // Desplazado: lo pegado sigue fuera de la franja.
