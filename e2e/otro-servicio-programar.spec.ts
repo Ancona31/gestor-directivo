@@ -1,6 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
-import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
+import {
+  entrarComoResidente,
+  materialSiLoPide,
+  sembrarCensoIngreso,
+  type ServicioCenso,
+} from "./apoyo/censo";
 import {
   camasDelCatalogo,
   completarProtocolo,
@@ -242,8 +247,13 @@ test("«¿Va a requerir cirugía?» pendiente: Sí en 3 toques y entra al protoc
   await m.toca(page.getByRole("link", { name: /^Responder: ¿Va a requerir cirugía\?/ }));
   await expect(pregunta(page)).toHaveText("¿Va a requerir cirugía?");
   await m.toca(opcion(page, /^Sí, se va a operar/));
+  // Queda para cirugía: «¿Requiere material de osteosíntesis?» (0968), un toque más.
+  await materialSiLoPide(page);
   await expect(resultado(page)).toHaveText("Entra al protocolo prequirúrgico");
   expect(m.toques).toBeLessThanOrEqual(3);
+  expect(psql(`select requiere_material from public.estancias where id = '${estanciaId}'`)).toBe(
+    "f",
+  );
   expect(await estancia(estanciaId)).toMatchObject({
     requiere_protocolo: true,
     estado: "recien_ingresado",

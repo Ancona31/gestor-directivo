@@ -12,6 +12,7 @@ import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import {
   leerCamasLibres,
   leerCensoDelDia,
+  leerMaterialContestado,
   leerProtocoloPropuesto,
   leerServiciosInterconsulta,
   type CensoDelDia,
@@ -514,13 +515,27 @@ async function Cuerpo({
         />
       );
     }
-    case "requiere-cirugia":
-      return <EmbudoRequiereCirugia p={p} />;
+    case "requiere-cirugia": {
+      // «¿Requiere material?» ya contestado en esta estancia (0968): no se vuelve a preguntar.
+      let materialContestado;
+      try {
+        materialContestado = await leerMaterialContestado(cliente, f.estancia_id);
+      } catch {
+        return (
+          <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
+        );
+      }
+      return <EmbudoRequiereCirugia p={p} materialContestado={materialContestado} />;
+    }
     case "iniciar-protocolo": {
       // Lo que ya tiene sale de la base (laboratorios vigentes, valoración apta, ya pedido).
       let propuesta;
+      let materialContestado;
       try {
-        propuesta = await leerProtocoloPropuesto(cliente, f.estancia_id);
+        [propuesta, materialContestado] = await Promise.all([
+          leerProtocoloPropuesto(cliente, f.estancia_id),
+          leerMaterialContestado(cliente, f.estancia_id),
+        ]);
       } catch {
         return (
           <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
@@ -530,6 +545,7 @@ async function Cuerpo({
         <EmbudoIniciarProtocolo
           p={p}
           propuesta={propuesta}
+          materialContestado={materialContestado}
           accion={accionProtocolo({ requiere_protocolo: f.requiere_protocolo, estado: f.estado })}
         />
       );

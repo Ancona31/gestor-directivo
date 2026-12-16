@@ -1011,6 +1011,20 @@ describe("material de osteosíntesis Sí / No", () => {
     expect(pideMaterial(base("urgencias", { preq: "no" }))).toBe(false);
     expect(pideMaterial(base("posquirurgico"))).toBe(false);
   });
+  it("el reingreso que queda para cirugía también la pregunta (estancia nueva, sin contestar)", () => {
+    const d = conocerPaciente(base("urgencias", { preq: "si" }), {
+      nombre: "Paciente Prueba Reingreso",
+      nss: "9900000012",
+      agregado: "1M1960OR",
+      sexo: "M",
+      fechaNacimiento: "1960-03-15",
+      egresoEn: "2026-11-20T18:00:00Z",
+      dias: 9,
+    });
+    expect(esReingreso(d)).toBe(true);
+    expect(pasosIngreso(d)).toContain("material");
+    expect(obligatoriosOk(d)).toBe(false);
+  });
   it("«No» y «Sí» van explícitos al servidor; con Sí nace el pendiente", () => {
     const no = planDeIngreso(base("urgencias", { preq: "si", material: "no" }));
     expect(no.despues).toContainEqual({ tipo: "material", requiere: false });
