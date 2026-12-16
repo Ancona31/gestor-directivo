@@ -277,6 +277,9 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
   // «Pendientes de hoy»: lo hecho con su resultado.
   const hoy = await entrar(browser, e.j, { ancho: 1280, alto: 900 });
   await hoy.goto("/pendientes?vista=hoy");
+  // Lo hecho va plegado al pie de su tarjeta («N hechos»).
+  await expect(hoy.locator("[data-plegados]").first()).toBeVisible({ timeout: 20_000 });
+  for (const b of await hoy.locator("[data-plegados]").all()) await b.click();
   const pedido = hoy.locator("[data-pedido-hoy]").filter({ hasText: "Ferritina sérica" });
   await expect(pedido).toContainText("Ferritina 480 ng/mL", { timeout: 20_000 });
   await hoy.context().close();
