@@ -140,6 +140,7 @@ export function TableroConectado({
   piso,
   externa,
   suspendidas = [],
+  sinComoSale = [],
   reglas,
   publicaciones,
   huella,
@@ -165,6 +166,8 @@ export function TableroConectado({
   externa: FilaColaExterna[];
   /** «Suspendidas» por reprogramar (Q3B, `app.cola_suspendidas`). */
   suspendidas?: SuspendidaBd[];
+  /** Cerradas de un internado sin «¿Cómo sale?» (`cirugia_id`): «Falta decir cómo sale». */
+  sinComoSale?: readonly string[];
   /** Vigencias, semáforo de espera y «prolongada» del servicio (Q2B); sin ellas, las de fábrica. */
   reglas?: ReglasExterna;
   huella: string | null;
@@ -195,15 +198,24 @@ export function TableroConectado({
     const cambiadas = new Map(
       Object.values(publicaciones?.dias ?? {}).flatMap((p) => [...programacionesCambiadas(p)]),
     );
-    if (!cambiadas.size) return d;
+    const sinSale = new Set(sinComoSale);
+    if (!cambiadas.size && !sinSale.size) return d;
     return {
       ...d,
       cirugias: d.cirugias.map((c) => {
         const x = cambiadas.get(c.id);
-        return x ? { ...c, cambioTrasPublicar: { texto: textoCambio(x) } } : c;
+        const bd = d.cirugiasBd.get(c.id);
+        const faltaComoSale = c.estado === "realizada" && !!bd && sinSale.has(bd);
+        return x || faltaComoSale
+          ? {
+              ...c,
+              ...(x ? { cambioTrasPublicar: { texto: textoCambio(x) } } : {}),
+              ...(faltaComoSale ? { faltaComoSale } : {}),
+            }
+          : c;
       }),
     };
-  }, [tablero, piso, externa, reglas, suspendidas, publicaciones]);
+  }, [tablero, piso, externa, reglas, suspendidas, publicaciones, sinComoSale]);
   /** El último lote de cada cirugía movida aquí (para «Deshacer»). */
   const lotes = useRef(new Map<string, string>());
   useQuirofanoEnVivo(huella, tablero.desde, tablero.hasta);

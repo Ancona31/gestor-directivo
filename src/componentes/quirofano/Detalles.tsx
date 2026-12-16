@@ -225,6 +225,11 @@ export interface PropsDetalleCirugia {
   movible: boolean;
   /** Botones de quien programa (desprogramar, confirmar el material), al pie. */
   acciones?: ReactNode;
+  /**
+   * Cerrada de un internado sin «¿Cómo sale?» (`faltaComoSale`): el aviso lleva a decirlo (el cierre
+   * de esa cirugía). Sin él, no se ve.
+   */
+  alFaltaComoSale?: () => void;
 }
 
 const ESTADO: Record<CirugiaTablero["estado"], string> = {
@@ -250,6 +255,7 @@ export function DetalleCirugia({
   nombre,
   movible,
   acciones,
+  alFaltaComoSale,
 }: PropsDetalleCirugia) {
   const turno = turnoDelMinuto(c.inicioMin, ctx.turnos);
   const sala = c.salaId ? salas.find((s) => s.id === c.salaId)?.nombre : null;
@@ -266,6 +272,19 @@ export function DetalleCirugia({
         </span>{" "}
         <span data-nombre-cirugia="">{mayuscula(nombre)}</span>
       </div>
+      {c.faltaComoSale && alFaltaComoSale ? (
+        <button
+          type="button"
+          className="qx-res qx-res-ir"
+          data-tono="aviso"
+          data-falta-como-sale=""
+          onClick={alFaltaComoSale}
+        >
+          <Icono nombre="atencion" />
+          <b>Falta decir cómo sale</b>
+          <Icono nombre="chevron-derecha" />
+        </button>
+      ) : null}
       {c.salaId === null ? (
         <Resultado
           tono="gris"

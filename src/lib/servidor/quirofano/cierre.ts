@@ -6,7 +6,14 @@ import { clienteServidor } from "@/lib/datos/servidor";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { causasDe, type TipoNoRealizada } from "@/lib/dominio/quirofano/causas";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
-import type { datosCierre } from "@/lib/dominio/quirofano/cierre";
+import {
+  faltaSale,
+  motivoDeSalida,
+  RAZONES_EVOLUCION,
+  SALIDAS_OPERADO,
+  type ComoSale,
+  type datosCierre,
+} from "@/lib/dominio/quirofano/cierre";
 
 /**
  * Acciones del cierre de Quirófano (Q3B, 0941): cerrar, registrar como suspendida o cancelada y
@@ -93,6 +100,64 @@ export async function cerrarCirugiaAccion(
       sale: r.sale ?? null,
       saleMotivo: r.sale_motivo ?? null,
     };
+  } catch {
+    return fallo(null);
+  }
+}
+
+/**
+ * «¿Cómo sale?» de una cirugía ya cerrada de un internado que no tiene salida del operado (las que
+ * se cerraron antes de que el cierre lo preguntara, 0964). Se guarda con la misma función de Piso
+ * que usa el cierre (`app.fn_salida_operado`), con la sesión de quien captura: Piso deja de pedir
+ * «Marcar salida del operado» y el paciente sale de «Programado».
+ */
+export async function comoSaleAccion(
+  cirugiaId: string,
+  d: ComoSale,
+): Promise<ResultadoCierre<{ sale: string; motivo: string | null }>> {
+  if (!esId(cirugiaId) || !d || typeof d !== "object") return DATOS;
+  if (!SALIDAS_OPERADO.some((o) => o.clave === d.sale)) return DATOS;
+  if (d.sale === "en_evolucion" && !RAZONES_EVOLUCION.some((r) => r.clave === d.razon))
+    return { ok: false, mensaje: "Falta decir por qué sigue en evolución.", campo: "razon" };
+  const x: ComoSale = {
+    sale: d.sale,
+    razon: d.sale === "en_evolucion" ? d.razon : null,
+    razonTexto: typeof d.razonTexto === "string" ? d.razonTexto : "",
+  };
+  if (x.razonTexto.trim().length > 250)
+    return { ok: false, mensaje: "La razón cabe en 250 letras.", campo: "razon" };
+  if (faltaSale(x))
+    return { ok: false, mensaje: "Escribe la razón del médico de base.", campo: "razon" };
+  try {
+    const cliente = await clienteServidor();
+    // La cirugía, dentro del servicio de la sesión (RLS): cerrada y de un internado.
+    const { data: c, error: e1 } = await cliente
+      .from("cirugias")
+      .select("id, estado, estancia_id, complicaciones, complicaciones_texto")
+      .eq("id", cirugiaId)
+      .maybeSingle();
+    if (e1) return fallo(e1);
+    if (!c) return { ok: false, mensaje: "Esa cirugía ya no está. Vuelve a cargar.", campo: null };
+    if (c.estado !== "realizada" || !c.estancia_id)
+      return { ok: false, mensaje: "Esta cirugía no espera cómo sale.", campo: null };
+    // Ya dicho (otra persona, o en Piso): no se registra dos veces.
+    const { data: ya, error: e2 } = await cliente
+      .from("salidas_operado")
+      .select("salida, motivo")
+      .eq("cirugia_id", cirugiaId)
+      .order("secuencia", { ascending: false })
+      .limit(1);
+    if (e2) return fallo(e2);
+    if (ya?.length) return { ok: true, sale: ya[0].salida, motivo: ya[0].motivo };
+    const motivo = motivoDeSalida(x, c.complicaciones ? c.complicaciones_texto : null);
+    const { error } = await cliente.schema("app").rpc("fn_salida_operado", {
+      p_estancia: c.estancia_id,
+      p_salida: x.sale!,
+      p_cirugia: cirugiaId,
+      ...(motivo ? { p_motivo: motivo } : {}),
+    });
+    if (error) return fallo(error);
+    return { ok: true, sale: x.sale!, motivo };
   } catch {
     return fallo(null);
   }

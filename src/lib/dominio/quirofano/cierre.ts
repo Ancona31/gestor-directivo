@@ -3,11 +3,15 @@
  * «Cierre por QR»). Puro: estado, lo que falta y lo que se manda a la base (`app.fn_cerrar_cirugia`
  * y `app.fn_suspender`, 0941). El mismo formulario sirve al QR y a «Cerrar a mano».
  *
- * Caso normal en 7 toques: Sí (se realizó) · Sí (la planeada) · No (complicaciones) · 200 ml · tipo
- * de herida · Usé todo lo pedido · Guardar. Horas, quién operó y cirugía mayor ya vienen puestos; el
- * tipo de herida NUNCA viene marcado (Ángel, 10-dic: «que el médico elija»). El paciente internado
- * dice además «¿Cómo sale?» (el jefe, 15-dic: lo decide quien operó, no Piso; 0964): un toque más,
- * y en evolución, por qué (las razones de Piso más «Por petición del médico de base», con su razón).
+ * Empieza con «¿Se operó?» (el jefe, 16-dic: el cierre resuelve los tres desenlaces en la misma
+ * pantalla): Sí, o «No se operó» → se suspendió o se canceló, con su causa oficial. Cuando ya es su
+ * día viene en «Sí» (el caso común; la herida, en cambio, nunca viene marcada).
+ *
+ * Caso normal en 6 toques: Sí (la planeada) · No (complicaciones) · 200 ml · tipo de herida · Usé
+ * todo lo pedido · Guardar. Horas, quién operó y cirugía mayor ya vienen puestos; el tipo de herida
+ * NUNCA viene marcado (Ángel, 10-dic: «que el médico elija»). El paciente internado dice además
+ * «¿Cómo sale?» (el jefe, 15-dic: lo decide quien operó, no Piso; 0964): un toque más, y en
+ * evolución, por qué (las razones de Piso más «Por petición del médico de base», con su razón).
  */
 import type { GrupoCausa, TipoNoRealizada } from "./causas";
 import { causasDe } from "./causas";
@@ -100,6 +104,8 @@ export interface InicioCierre {
   material: readonly { clave: string | null; descripcion: string; cantidad: number }[];
   ahora: number;
   internado?: boolean;
+  /** Ya es su día (se puede cerrar): «¿Se operó?» viene en «Sí». */
+  cerrable?: boolean;
 }
 
 const redondear = (ms: number) => Math.round(ms / 60_000 / PASO_MINUTOS) * PASO_MINUTOS * 60_000;
@@ -110,7 +116,7 @@ export function estadoInicial(d: InicioCierre): EstadoCierre {
   const salida = Number.isFinite(fin) ? fin : redondear(d.ahora);
   const entrada = Number.isFinite(ini) ? ini : salida - 2 * 60 * 60_000;
   return {
-    realizada: null,
+    realizada: d.cerrable === true ? true : null,
     planeada: null,
     realizadaCie9: null,
     complicaciones: null,
@@ -154,7 +160,7 @@ export const todoLoPedido = (e: EstadoCierre) =>
 
 /** Lo que falta para guardar, en el orden del formulario (texto llano). */
 export function faltan(e: EstadoCierre): string[] {
-  if (e.realizada === null) return ["si se realizó"];
+  if (e.realizada === null) return ["si se operó"];
   const f: string[] = [];
   if (e.realizada) {
     if (e.planeada === null || (e.planeada === false && !e.realizadaCie9))
@@ -167,18 +173,55 @@ export function faltan(e: EstadoCierre): string[] {
     if (e.material.length && !e.material.some((m) => m.usado && m.cantidad > 0))
       f.push("material usado");
     if (e.internado) {
-      if (e.sale === null) f.push("cómo sale");
-      else if (
-        e.sale === "en_evolucion" &&
-        (e.razon === null || (e.razon === "peticion_base" && !e.razonTexto.trim()))
-      )
-        f.push("por qué sigue en evolución");
+      const s = faltaSale(e);
+      if (s) f.push(s);
     }
   } else {
     if (!e.tipo) f.push("suspendida o cancelada");
     else if (!e.causa || !causasDe(e.tipo).includes(e.causa)) f.push("la causa");
   }
   return f;
+}
+
+/** «¿Cómo sale?» del internado: lo mismo en el cierre y en una cirugía ya cerrada sin salida. */
+export interface ComoSale {
+  sale: SaleOperado | null;
+  razon: RazonEvolucion | null;
+  razonTexto: string;
+}
+
+/** Lo que falta de «¿Cómo sale?», o null. */
+export function faltaSale(x: ComoSale): "cómo sale" | "por qué sigue en evolución" | null {
+  if (x.sale === null) return "cómo sale";
+  if (
+    x.sale === "en_evolucion" &&
+    (x.razon === null || (x.razon === "peticion_base" && !x.razonTexto.trim()))
+  )
+    return "por qué sigue en evolución";
+  return null;
+}
+
+/**
+ * El motivo que se guarda en la salida del operado (`app.fn_salida_operado`), con los mismos textos
+ * que guarda el cierre (0964) y que Piso ya usa. Alta y prealta no llevan motivo.
+ */
+export function motivoDeSalida(x: ComoSale, complicacion: string | null = null): string | null {
+  if (x.sale !== "en_evolucion") return null;
+  const c = complicacion?.trim();
+  switch (x.razon) {
+    case "complicacion":
+      return `Complicación posquirúrgica${c ? `: ${c}` : ""}`.slice(0, 300);
+    case "se_agravo":
+      return "Se agravó";
+    case "otro_servicio":
+      return "A cargo de otro servicio";
+    case "traslado":
+      return "Espera de traslado a otra unidad";
+    case "peticion_base":
+      return `Por petición del médico de base: ${x.razonTexto.trim().slice(0, 250)}`;
+    default:
+      return null;
+  }
 }
 
 /** Lo que recibe `app.fn_cerrar_cirugia` en `p_datos`. */

@@ -3,7 +3,9 @@ import {
   datosCierre,
   datosNoRealizada,
   estadoInicial,
+  faltaSale,
   faltan,
+  motivoDeSalida,
   pideHb,
   sangradoMl,
   todoLoPedido,
@@ -20,7 +22,7 @@ const base = () =>
     ahora: Date.parse("2026-12-11T20:00:00Z"),
   });
 
-/** El caso normal de la maqueta: Sí · Sí · No · 200 ml · herida · Usé todo · Guardar. */
+/** El caso normal: (Sí ya puesto) · Sí · No · 200 ml · herida · Usé todo · Guardar. */
 const normal = (): EstadoCierre => {
   const e = base();
   e.realizada = true;
@@ -48,6 +50,27 @@ describe("formulario de cierre", () => {
     });
   });
 
+  it("«¿Se operó?» viene en Sí cuando ya es su día; antes de su día, sin contestar", () => {
+    expect(base().realizada).toBeNull();
+    const hoy = estadoInicial({
+      inicio: null,
+      fin: null,
+      cirujanoId: null,
+      mayor: false,
+      material: [],
+      ahora: Date.parse("2026-12-11T20:00:00Z"),
+      cerrable: true,
+    });
+    expect(hoy.realizada).toBe(true);
+    // Lo demás sigue sin contestar: la herida nunca viene marcada.
+    expect(faltan(hoy)).toEqual([
+      "cirugía realizada",
+      "complicaciones",
+      "sangrado",
+      "tipo de herida",
+    ]);
+  });
+
   it("sin programación (urgencia) las horas arrancan de ahora", () => {
     const e = estadoInicial({
       inicio: null,
@@ -62,7 +85,7 @@ describe("formulario de cierre", () => {
   });
 
   it("dice lo que falta, en orden; la herida es obligatoria", () => {
-    expect(faltan(base())).toEqual(["si se realizó"]);
+    expect(faltan(base())).toEqual(["si se operó"]);
     const e = normal();
     expect(faltan(e)).toEqual([]);
     expect(faltan({ ...e, herida: null })).toEqual(["tipo de herida"]);
@@ -126,6 +149,28 @@ describe("formulario de cierre", () => {
       razon_texto: null,
     });
     expect(datosCierre(normal())).not.toHaveProperty("sale");
+  });
+
+  it("cirugía ya cerrada sin salida: lo que falta y el motivo, con los textos del cierre (0964)", () => {
+    const x = { sale: null, razon: null, razonTexto: "" };
+    expect(faltaSale(x)).toBe("cómo sale");
+    expect(faltaSale({ ...x, sale: "alta" })).toBeNull();
+    expect(faltaSale({ ...x, sale: "en_evolucion" })).toBe("por qué sigue en evolución");
+    expect(faltaSale({ ...x, sale: "en_evolucion", razon: "peticion_base" })).toBe(
+      "por qué sigue en evolución",
+    );
+    expect(motivoDeSalida({ ...x, sale: "prealta", razon: "se_agravo" })).toBeNull();
+    const ev = { ...x, sale: "en_evolucion" as const };
+    expect(motivoDeSalida({ ...ev, razon: "complicacion" })).toBe("Complicación posquirúrgica");
+    expect(motivoDeSalida({ ...ev, razon: "complicacion" }, " Sangrado ")).toBe(
+      "Complicación posquirúrgica: Sangrado",
+    );
+    expect(motivoDeSalida({ ...ev, razon: "se_agravo" })).toBe("Se agravó");
+    expect(motivoDeSalida({ ...ev, razon: "otro_servicio" })).toBe("A cargo de otro servicio");
+    expect(motivoDeSalida({ ...ev, razon: "traslado" })).toBe("Espera de traslado a otra unidad");
+    expect(motivoDeSalida({ ...ev, razon: "peticion_base", razonTexto: " Vigilar " })).toBe(
+      "Por petición del médico de base: Vigilar",
+    );
   });
 
   it("arma lo que recibe la base", () => {

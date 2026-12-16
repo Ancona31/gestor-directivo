@@ -1390,6 +1390,26 @@
   margin-top: 2px;
   color: var(--color-texto-secundario);
 }
+/* El aviso que lleva a algo («Falta decir cómo sale»): todo el renglón es el botón. */
+.qx-res-ir {
+  width: 100%;
+  align-items: center;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.qx-res-ir b {
+  flex: 1;
+  min-width: 0;
+}
+.qx-res-ir svg {
+  margin-top: 0;
+}
+.qx-res-ir:active {
+  filter: brightness(0.95);
+}
 .qx-res[data-tono="ok"] {
   background: var(--color-verde-suave);
   color: var(--color-verde-texto);

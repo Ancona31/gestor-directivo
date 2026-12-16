@@ -79,6 +79,8 @@ export interface CirugiaTablero {
   cambioEnColegiada?: { de: string; a: string; quien: string; cuando: string } | null;
   /** Cambió después de publicar su día (Q3A): «Ahora 14:00 (antes 11:15)». */
   cambioTrasPublicar?: { texto: string } | null;
+  /** Cerrada de un internado sin «¿Cómo sale?» (las de antes de 0964): se dice en su detalle. */
+  faltaComoSale?: boolean;
   notas?: string;
   version: number;
 }

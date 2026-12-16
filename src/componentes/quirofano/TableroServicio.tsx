@@ -99,7 +99,8 @@ export interface AccionesTablero {
   retirar?: (id: string, motivo: string) => Promise<ResultadoAccion>;
   /**
    * «Cerrar a mano» (Q3B): abre el cierre de una cirugía de hoy o de un día anterior que aún no se
-   * cierra. Todo el servicio (también el residente).
+   * cierra. Todo el servicio (también el residente). Ya cerrada de un internado sin «¿Cómo sale?»,
+   * abre lo mismo para decirlo («Falta decir cómo sale»).
    */
   cerrar?: (id: string) => void;
 }
@@ -599,6 +600,11 @@ export function TableroServicio({
           salas={salas}
           nombre={nombreDeCirugia(ctx, cirugias, detCirugia)}
           movible={movible(detCirugia)}
+          alFaltaComoSale={
+            acciones.cerrar && detCirugia.faltaComoSale
+              ? () => acciones.cerrar!(detCirugia.id)
+              : undefined
+          }
           acciones={
             (movible(detCirugia) && (acciones.desprogramar || acciones.confirmarMaterial)) ||
             cerrable(detCirugia) ||

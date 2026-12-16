@@ -181,9 +181,14 @@ async function abrirUrgencias(page: Page) {
   await expect(page.getByRole("dialog", { name: "Urgencias de la guardia" })).toBeVisible();
 }
 
-/** Registra «se realizó» con lo mínimo (sin material pedido): 6 toques; internado, 7 («¿Cómo sale?»). */
+/**
+ * Registra «se operó» con lo mínimo (sin material pedido; «¿Se operó?» ya viene en Sí): 5 toques;
+ * internado, 6 («¿Cómo sale?»).
+ */
 async function cerrarRealizada(page: Page) {
-  await pregunta(page, "realizada").getByRole("button", { name: "Sí", exact: true }).click();
+  await expect(
+    pregunta(page, "realizada").getByRole("button", { name: "Sí", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await pregunta(page, "planeada").getByRole("button", { name: "Sí", exact: true }).click();
   await pregunta(page, "complicaciones").getByRole("button", { name: "No", exact: true }).click();
   await pregunta(page, "sangrado").getByRole("button", { name: "200 ml" }).click();
@@ -286,7 +291,9 @@ test.describe("suspender y cancelar (el jefe, 1280)", () => {
 
     async function noRealizada(cirugia: string, tipo: RegExp, grupo: string | null, causa: string) {
       await page.goto(`/quirofano/cierre/${cirugia}`);
-      await pregunta(page, "realizada").getByRole("button", { name: "No", exact: true }).click();
+      await pregunta(page, "realizada")
+        .getByRole("button", { name: "No se operó", exact: true })
+        .click();
       await page.getByRole("button", { name: tipo }).click();
       if (grupo) await pregunta(page, "grupo").getByRole("button", { name: grupo }).click();
       await pregunta(page, "causa").getByRole("button", { name: causa }).click();
@@ -294,7 +301,7 @@ test.describe("suspender y cancelar (el jefe, 1280)", () => {
     }
 
     // Causa del paciente: patología agregada → detenido en Piso (no listo).
-    await noRealizada(pac.cirugia, /^Suspendida/, "Paciente", "Patología agregada");
+    await noRealizada(pac.cirugia, /^Se suspendió/, "Paciente", "Patología agregada");
     await expect(page.getByRole("heading", { name: "Suspendida" })).toBeVisible();
     await expect(
       page.getByText("En Piso queda detenido hasta completar lo que falte"),
@@ -309,7 +316,7 @@ test.describe("suspender y cancelar (el jefe, 1280)", () => {
     );
 
     // Causa ajena: falta de insumos → listo para programar (y en «Suspendidas», reprogramable).
-    await noRealizada(aje.cirugia, /^Suspendida/, "Material", "Falta de insumos");
+    await noRealizada(aje.cirugia, /^Se suspendió/, "Material", "Falta de insumos");
     await expect(page.getByText("En Piso vuelve a listo para programar")).toBeVisible();
     expect(psql(`select estado from public.estancias where id = '${pAje}'`)).toBe(
       "listo_para_programar",
@@ -320,7 +327,7 @@ test.describe("suspender y cancelar (el jefe, 1280)", () => {
     ).toBe("0");
 
     // Cancelada (defunción): definitiva; ni detenida ni en ninguna cola.
-    await noRealizada(can.cirugia, /^Cancelada/, null, "Defunción");
+    await noRealizada(can.cirugia, /^Se canceló/, null, "Defunción");
     await expect(page.getByRole("heading", { name: "Cancelada" })).toBeVisible();
     await expect(page.getByText("En Piso sigue en evolución, sin cirugía pendiente")).toBeVisible();
     expect(psql(`select estado from public.estancias where id = '${pCan}'`)).toBe("en_evolucion");

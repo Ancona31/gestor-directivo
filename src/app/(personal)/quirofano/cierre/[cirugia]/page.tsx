@@ -6,6 +6,7 @@ import { leerCierre } from "@/lib/datos/quirofano/cierre";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../../_piso/datos";
 import { MarcoPiso } from "../../../_piso/MarcoPiso";
+import { ComoSale } from "../_cierre/ComoSale";
 import { FormularioCierre } from "../_cierre/FormularioCierre";
 import { Registrado } from "../_cierre/Registrado";
 
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
  * Cierre de una cirugía (Q3B; quirofano-dia.md §3): al escanear el QR de la hoja (`/q/<token>` trae
  * aquí con `?via=qr`) o con «Cerrar a mano» desde Quirófano. Jefe, suplente, médicos de base y
  * residentes del servicio; la base comprueba que la cirugía sea de su servicio. Ya registrada, se ve
- * cómo terminó.
+ * cómo terminó; si es de un internado y se cerró sin decir cómo sale (antes de 0964), pide solo eso.
  */
 export default function PaginaCierre({
   params,
@@ -57,6 +58,7 @@ async function Contenido({
   const c = await leerCierre(cliente, cirugia).catch(() => null);
   const abierta =
     c && (c.estado === "programada" || (c.origen === "urgencia" && c.estado === "en_cola"));
+  const sinComoSale = !!c && c.estado === "realizada" && c.internado === true && !c.cierre?.sale;
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} pantallaCompleta>
       <Pantalla
@@ -70,7 +72,10 @@ async function Contenido({
         ) : abierta ? (
           <FormularioCierre c={c} via={via} ahora={Date.parse(c.ahora)} nombre={quien.nombre} />
         ) : (
-          <Registrado c={c} />
+          <Registrado
+            c={c}
+            antes={sinComoSale ? <ComoSale c={c} nombre={quien.nombre} /> : undefined}
+          />
         )}
       </Pantalla>
     </MarcoPiso>
