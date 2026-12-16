@@ -94,7 +94,7 @@ export function Tablero({
   const cuadro = cuadroDeLaGuardia(entregaAhora, generadoEn);
   const nuevos = t.ingresosNuevos ?? null;
   return (
-    <div className="flex flex-col gap-4 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-8 md:gap-3 md:px-3 md:pt-1.5 md:pr-[18px] md:pb-6">
+    <div className="flex flex-col gap-4 px-4 pt-[calc(var(--zona-superior)+0.5rem)] pb-8 md:gap-3 md:px-3 md:pt-1.5 md:pr-[18px] md:pb-6">
       <Encabezado servicio={servicio} generadoEn={generadoEn} />
       <ZonaJefe
         accesos={accesos}

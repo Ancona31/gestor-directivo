@@ -398,7 +398,7 @@ export function EmbudoGuiado({
             {titulo}.
           </span>
           {/* Barra: Atrás y ✕ */}
-          <div className="relative mt-[env(safe-area-inset-top)] flex h-14 shrink-0 items-center justify-between gap-2.5 px-3 lg:mt-0 lg:h-16 lg:px-3.5 lg:pt-2.5">
+          <div className="relative mt-[var(--zona-superior)] flex h-14 shrink-0 items-center justify-between gap-2.5 px-3 lg:mt-0 lg:h-16 lg:px-3.5 lg:pt-2.5">
             <button
               type="button"
               onClick={alAtras}

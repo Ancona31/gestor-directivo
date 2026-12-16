@@ -66,7 +66,10 @@ export function alternarEnRaiz(
   return nuevo;
 }
 
-/** Guion del <head>: copia lo guardado a los atributos de <html> antes del primer pintado. */
+/**
+ * Guion del <head>: copia lo guardado a los atributos de <html> antes del primer pintado, y marca
+ * `data-instalada` en la app instalada (franja superior del sistema, globals.css).
+ */
 export function guionBarraLateral(): string {
   const d = JSON.stringify({
     c: [CLAVES_BARRA.angosta, CLAVES_BARRA.amplia],
@@ -74,5 +77,6 @@ export function guionBarraLateral(): string {
   });
   return `(function(){try{var D=${d},h=document.documentElement,i,v;
 for(i=0;i<2;i++){v=null;try{v=window.localStorage.getItem(D.c[i])}catch(e){}
-if(v==="plegada"||v==="abierta")h.setAttribute(D.a[i],v)}}catch(e){}})()`;
+if(v==="plegada"||v==="abierta")h.setAttribute(D.a[i],v)}
+if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches)h.setAttribute("data-instalada","")}catch(e){}})()`;
 }

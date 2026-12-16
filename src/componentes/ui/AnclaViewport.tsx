@@ -5,6 +5,7 @@ import {
   anclajeAplica,
   contenidoAlterno,
   desfaseDelViewport,
+  desfaseEstable,
   EVENTO_VIEWPORT,
 } from "@/lib/navegacion/viewport";
 
@@ -27,12 +28,16 @@ function escribiendo(): boolean {
  * el aparato el viewport de diseño se queda con el alto de la orientación anterior y todo lo fijo
  * abajo se pinta a media pantalla (ver src/lib/navegacion/viewport.ts).
  *
- * Solo corre en la app instalada de iPhone/iPad (anclajeAplica). Mide un centinela fijo (`bottom: 0`, alto 0) contra el fondo visible al girar, al cambiar de
- * tamaño, al volver a la app y al desplazar (un cuadro como máximo). Si no coinciden:
+ * Solo corre en la app instalada de iPhone/iPad (anclajeAplica). Mide un centinela fijo (`bottom: 0`,
+ * alto 0) contra el fondo visible al girar, al cambiar de tamaño, al volver a la app y al desplazar.
+ * Solo actúa con dos medidas fiables e iguales separadas por dos cuadros (desfaseEstable): durante
+ * el rebote de iOS (estirar más allá del principio o del final) la medida cambia cuadro a cuadro o
+ * no es fiable, y no se toca nada; se vuelve a mirar al poco, cuando el rebote termina. Si el
+ * desfase es estable:
  *  1. reasigna el meta viewport (WebKit recalcula el viewport de diseño);
  *  2. si en el cuadro siguiente sigue desfasado, compensa: `--desfase-viewport` en <html>, que
- *     los fijos de abajo restan de su `bottom`. El centinela no lo usa, así que la medida es
- *     siempre la cruda y la compensación se quita sola cuando WebKit se corrige.
+ *     los fijos de abajo y la barra lateral restan de su `bottom`. El centinela no lo usa, así que
+ *     la medida es siempre la cruda y la compensación se quita sola cuando WebKit se corrige.
  */
 export function AnclaViewport() {
   const centinela = useRef<HTMLDivElement>(null);
@@ -53,6 +58,9 @@ export function AnclaViewport() {
     let cuadro = 0;
     let reintento = 0;
 
+    let reintentos = 0;
+    let espera = 0;
+
     const medir = () => {
       const c = centinela.current;
       if (!c) return 0;
@@ -63,6 +71,8 @@ export function AnclaViewport() {
         desplazamientoVisible: vv?.offsetTop ?? 0,
         escala: vv?.scale ?? 1,
         escribiendo: escribiendo(),
+        desplazamiento: window.scrollY,
+        desplazamientoMaximo: html.scrollHeight - window.innerHeight,
       });
     };
 
@@ -80,33 +90,54 @@ export function AnclaViewport() {
       window.dispatchEvent(new Event(EVENTO_VIEWPORT));
     };
 
-    const revisar = () => {
-      cuadro = 0;
-      const desfase = medir();
-      if (!desfase) {
-        compensar(0);
-        return;
-      }
-      // 1. Que WebKit recalcule el viewport de diseño.
-      const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-      if (meta) meta.content = contenidoAlterno(meta.content);
-      // 2. Dos cuadros después (ya con el recálculo), lo que quede se compensa.
+    /** Dos cuadros después (lo que el giro o el recálculo terminan de acomodar). */
+    const tras2Cuadros = (hacer: () => void) => {
       cancelAnimationFrame(reintento);
       reintento = requestAnimationFrame(() => {
         reintento = requestAnimationFrame(() => {
           reintento = 0;
-          compensar(medir());
+          hacer();
+        });
+      });
+    };
+
+    /** Medida no fiable (rebote, transición): se deja todo como está y se mira de nuevo al poco. */
+    const mirarLuego = () => {
+      if (espera || reintentos >= 12) return;
+      reintentos++;
+      espera = window.setTimeout(() => {
+        espera = 0;
+        programar();
+      }, 200);
+    };
+
+    const revisar = () => {
+      cuadro = 0;
+      const primera = medir();
+      if (primera === null) return mirarLuego();
+      tras2Cuadros(() => {
+        const desfase = desfaseEstable(primera, medir());
+        if (desfase === null) return mirarLuego();
+        reintentos = 0;
+        if (!desfase) return compensar(0);
+        // 1. Que WebKit recalcule el viewport de diseño.
+        const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+        if (meta) meta.content = contenidoAlterno(meta.content);
+        // 2. Ya con el recálculo, lo que quede (si es fiable) se compensa.
+        tras2Cuadros(() => {
+          const resto = medir();
+          if (resto !== null) compensar(resto);
         });
       });
     };
 
     // Dos cuadros: el giro y el cambio de tamaño terminan de acomodar después del evento.
-    const programar = () => {
+    function programar() {
       if (cuadro) return;
       cuadro = requestAnimationFrame(() => {
         cuadro = requestAnimationFrame(revisar);
       });
-    };
+    }
     const alVolver = () => {
       if (document.visibilityState === "visible") programar();
     };
@@ -123,6 +154,7 @@ export function AnclaViewport() {
     return () => {
       cancelAnimationFrame(cuadro);
       cancelAnimationFrame(reintento);
+      clearTimeout(espera);
       window.removeEventListener("orientationchange", programar);
       window.removeEventListener("resize", programar);
       window.removeEventListener("pageshow", programar);

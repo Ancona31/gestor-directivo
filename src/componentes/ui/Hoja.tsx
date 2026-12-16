@@ -498,7 +498,7 @@ export function Hoja({
         className={clases(
           "material-hoja absolute flex flex-col shadow-modal will-change-transform",
           // Teléfono: hoja desde abajo, esquinas superiores grandes.
-          "inset-x-0 bottom-0 top-[max(env(safe-area-inset-top),0.625rem)] rounded-t-hoja",
+          "inset-x-0 bottom-0 top-[max(var(--zona-superior),0.625rem)] rounded-t-hoja",
           // Tableta y escritorio: ventana centrada.
           "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[min(86dvh,52rem)] sm:w-[min(calc(100vw-3rem),var(--ancho-hoja))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-hoja",
           "esquina-continua",

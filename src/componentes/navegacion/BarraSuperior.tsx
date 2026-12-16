@@ -29,7 +29,7 @@ export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactN
   return (
     <div
       data-barra-superior
-      className="sticky top-0 z-20 hidden pt-[env(safe-area-inset-top)] md:block"
+      className="sticky top-0 z-20 hidden pt-[var(--zona-superior)] md:block"
     >
       <div
         aria-hidden="true"

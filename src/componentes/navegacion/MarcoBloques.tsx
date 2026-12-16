@@ -83,6 +83,8 @@ export function MarcoBloques({
       >
         Saltar al contenido
       </a>
+      {/* Franja de la hora del sistema (app instalada): lo que se desplaza pasa por debajo. */}
+      <div aria-hidden="true" data-franja-sistema="" className="franja-sistema" />
 
       <BarraLateralBloques
         activo={activo}

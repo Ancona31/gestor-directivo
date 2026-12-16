@@ -470,7 +470,7 @@ export function VisorFotos({
         }}
       >
         {actual ? (
-          <div className="flex h-full flex-col pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
+          <div className="flex h-full flex-col pt-[max(0.75rem,var(--zona-superior))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
             <div className="flex items-center justify-between gap-3 pb-2.5">
               <BotonRedondo etiqueta="Cerrar" onClick={alCerrar}>
                 <Icono nombre="cruz" tamano={18} grosor={2.3} />
@@ -671,7 +671,7 @@ export function CompararFotos({
       datos={{ "data-comparar-fotos": "" }}
     >
       {a && b ? (
-        <div className="mx-auto flex h-full max-w-5xl flex-col pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
+        <div className="mx-auto flex h-full max-w-5xl flex-col pt-[max(0.75rem,var(--zona-superior))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
           <div className="flex items-center justify-between gap-3 pb-2.5">
             <BotonRedondo etiqueta="Cerrar" onClick={alCerrar}>
               <Icono nombre="cruz" tamano={18} grosor={2.3} />

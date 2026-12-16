@@ -582,7 +582,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
       <div
         ref={ancho === false ? raiz : undefined}
         data-pase-telefono=""
-        className="fixed inset-0 z-[31] flex flex-col bg-fondo pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] [@media(min-width:768px)_and_(min-height:500px)]:hidden"
+        className="fixed inset-0 z-[31] flex flex-col bg-fondo pt-[var(--zona-superior)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] [@media(min-width:768px)_and_(min-height:500px)]:hidden"
       >
         <div className="flex h-11 shrink-0 items-center justify-between px-2">
           <button
@@ -997,7 +997,7 @@ function FichaEncima({
       role="dialog"
       aria-label={`Ficha de ${p.paciente.nombre}`}
       data-ficha-pase=""
-      className="absolute inset-0 z-10 flex flex-col bg-fondo pt-[env(safe-area-inset-top)]"
+      className="absolute inset-0 z-10 flex flex-col bg-fondo pt-[var(--zona-superior)]"
     >
       <div className="vidrio vidrio-barra flex h-11 shrink-0 items-center gap-2 px-2">
         <button

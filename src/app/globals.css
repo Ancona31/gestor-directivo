@@ -1261,9 +1261,44 @@
 /* Dónde flota la barra lateral: por debajo de la barra de estado (app instalada en iPad o iPhone,
    que pinta la hora encima del contenido) y fuera de la cámara y del indicador de inicio. */
 [data-barra-lateral] {
-  top: calc(env(safe-area-inset-top, 0px) + 0.625rem);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.625rem);
+  top: calc(var(--zona-superior) + 0.625rem);
+  /* A todo el alto, abierta y plegada. Si WebKit se queda con un viewport de diseño viejo (app
+     instalada tras girar o cambiar el tamaño de la ventana), `bottom: …` se mediría contra ese alto
+     y la barra terminaría a media pantalla: resta la misma compensación que los fijos de abajo
+     (AnclaViewport, --desfase-viewport; 0 en cualquier navegador sano). */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.625rem - var(--desfase-viewport, 0px));
   left: calc(env(safe-area-inset-left, 0px) + 0.625rem);
+}
+
+/* Franja superior que pinta el sistema encima del contenido en la app instalada (hora, batería y,
+   en iPadOS con ventanas, fecha, nombre de la app y sus controles). `env(safe-area-inset-top)` no
+   siempre la cubre: en la ventana de iPadOS vale 0 o menos de lo que ocupa. En la app instalada en
+   un aparato táctil se reserva al menos 2rem; en el navegador queda la zona segura tal cual (0 en
+   escritorio). `data-instalada` lo pone el guion del <head> (navigator.standalone de iOS). */
+:root {
+  --zona-superior: env(safe-area-inset-top, 0px);
+}
+@media (display-mode: standalone) and (any-pointer: coarse) {
+  :root {
+    --zona-superior: max(env(safe-area-inset-top, 0px), 2rem);
+  }
+}
+@media (any-pointer: coarse) {
+  :root[data-instalada] {
+    --zona-superior: max(env(safe-area-inset-top, 0px), 2rem);
+  }
+}
+/* El marco tapa esa franja con su fondo: lo que se desplaza pasa por debajo y la hora del sistema
+   nunca queda encima del contenido. Por debajo de las barras (z-30), encima del contenido. */
+.franja-sistema {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--zona-superior);
+  z-index: 25;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-fondo) 82%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
 }
 html:has(dialog[data-retrae][open]:not([data-cerrando])) [data-escena],
 html[data-menu-abierto] [data-escena] {
@@ -1286,6 +1321,15 @@ html[data-menu-abierto] [data-escena] {
 }
 
 @layer base {
+  /* Sin rebote del documento (iOS y Android): al estirar más allá del principio o del final, WebKit
+     arrastraba también lo fijo (barra lateral, pestañas, el resplandor de fondo) y dejaba ver
+     dónde termina el color de la app. Las cajas con desplazamiento propio llevan su
+     overscroll-behavior: contain; no hay «tirar para recargar» propio. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
   html {
     overflow-x: clip;
     -webkit-text-size-adjust: 100%;
@@ -2250,7 +2294,8 @@ kbd.tecla {
 @media (min-width: 48rem) {
   .lienzo-ambiente::before {
     position: fixed;
-    inset: 0;
+    /* Sobra 6rem arriba y abajo: si el sistema rebota aun así, no se ve dónde termina. */
+    inset: -6rem 0;
     height: auto;
     opacity: 1;
     /* Geometría de docs/maquetas/modo-claro-color.html (.mac-amb): resplandores más grandes y
