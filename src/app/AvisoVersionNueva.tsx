@@ -224,7 +224,7 @@ export function AvisoVersionNueva() {
 
   if (!estado && !fallo) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--zona-superior)+0.75rem)] z-[60] flex flex-col items-center gap-2 px-4">
       {estado ? (
         <div
           data-version-nueva={estado}

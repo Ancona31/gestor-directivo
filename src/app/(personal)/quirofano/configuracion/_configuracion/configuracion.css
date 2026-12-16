@@ -336,7 +336,8 @@
 }
 .cq-lista {
   position: sticky;
-  top: 12px;
+  /* Por debajo de la franja del sistema y de la barra superior del jefe. */
+  top: calc(var(--alto-barra-superior, var(--zona-superior)) + 12px);
   display: flex;
   flex-direction: column;
   border-radius: 14px;
@@ -876,7 +877,7 @@ button.cq-celda[aria-expanded="true"] {
 }
 .cq-sv-editor {
   position: sticky;
-  top: 12px;
+  top: calc(var(--alto-barra-superior, var(--zona-superior)) + 12px);
 }
 .cq-sv-editor-h {
   display: flex;

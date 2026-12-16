@@ -15,7 +15,8 @@
 /* Encabezado: paciente y cirugía (fijo arriba al desplazar). */
 .cz-top {
   position: sticky;
-  top: 0;
+  /* Por debajo de la franja del sistema y de la barra superior del jefe. */
+  top: var(--alto-barra-superior, var(--zona-superior));
   z-index: 3;
   margin: 0 -4px 4px;
   padding: 8px 4px 10px;

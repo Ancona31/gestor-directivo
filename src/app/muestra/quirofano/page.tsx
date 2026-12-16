@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function MuestraQuirofano() {
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-fondo">
-      <header className="material-traslucido sticky top-0 z-30 border-b border-borde bg-fondo/80 backdrop-blur-xl">
+      <header className="material-traslucido sticky top-0 z-30 border-b pt-[var(--zona-superior)] border-borde bg-fondo/80 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2 px-gutter py-3 sm:px-6">
           <h1 className="text-subtitulo text-texto">Quirófano · Mi servicio</h1>
           <Insignia tono="amarillo" intensidad="fuerte" icono="atencion">
