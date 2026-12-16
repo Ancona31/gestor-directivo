@@ -2,6 +2,8 @@ import { ZONA_HORARIA } from "../fechas";
 import { describe, expect, it } from "vitest";
 import {
   avisosDe,
+  cambioDeLaBase,
+  cambiosDeProgramacion,
   estadoPublicacionesDeLaBase,
   hojaDelDiaDeLaBase,
   hojasQuirurgicasDeLaBase,
@@ -124,6 +126,26 @@ describe("textos", () => {
     );
     expect(textoCambio(cambio({ tipo: "quitada", ahora: null }))).toMatch(/ya no aplica/);
     expect(textoCambio(cambio({ tipo: "datos" }))).toMatch(/Cambiaron sus datos/);
+  });
+
+  it("suspendida o cancelada (0963): ya no va, sin ser un cambio de la programación", () => {
+    const base = {
+      cirugia_id: "c5",
+      programacion_id: "p5",
+      paciente: "Paciente Prueba",
+      tipo: "quitada",
+      antes: { sala: "Sala 1", hora_inicio: "08:00", hora_fin: "10:00" },
+      ahora: null,
+      reimpresa: false,
+    };
+    const s = cambioDeLaBase({ ...base, motivo: "suspendida" });
+    expect(s?.motivo).toBe("suspendida");
+    expect(cambioDeLaBase({ ...base, motivo: "otro" })?.motivo).toBeNull();
+    expect(textoCambio(s!)).toBe("Se suspendió: su hoja impresa ya no aplica");
+    expect(textoCambio(cambio({ tipo: "quitada", motivo: "cancelada" }))).toMatch(/^Se canceló/);
+    const cs = [cambio(), s!, cambio({ cirugiaId: "c6", tipo: "quitada", ahora: null })];
+    expect(cambiosDeProgramacion(cs).map((c) => c.cirugiaId)).toEqual(["c1", "c6"]);
+    expect(porReimprimir(cs).map((c) => c.cirugiaId)).toEqual(["c1"]);
   });
 
   it("por reimprimir: ni las quitadas ni las ya reimpresas", () => {

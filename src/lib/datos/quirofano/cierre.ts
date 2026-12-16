@@ -36,6 +36,8 @@ export interface CierreBd {
   paciente: string;
   edad: number | null;
   cama: string | null;
+  /** 0964: internado (estancia viva): el cierre pregunta «¿Cómo sale?». */
+  internado?: boolean;
   sala: string | null;
   fecha: string | null;
   inicio: string | null;
@@ -72,6 +74,8 @@ export interface CierreBd {
     tardio: boolean;
     en: string | null;
     por: string | null;
+    /** 0964: cómo salió (la salida del operado de la cirugía). */
+    sale?: { salida: "alta" | "prealta" | "en_evolucion"; motivo: string | null } | null;
     material: { clave: string | null; descripcion: string; cantidad: number }[];
   } | null;
   suspension: SuspensionBd | null;

@@ -97,6 +97,13 @@
 .cz-yn.cz-1 {
   grid-template-columns: minmax(0, 1fr);
 }
+/* «¿Cómo sale?»: alta, prealta, en evolución en un renglón (cabe a 390 con el texto en dos líneas). */
+.cz-yn.cz-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cz-yn.cz-3 button {
+  padding: 6px 8px;
+}
 .cz-yn button,
 .cz-op {
   display: flex;

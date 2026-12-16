@@ -5,7 +5,9 @@
  *
  * Caso normal en 7 toques: Sí (se realizó) · Sí (la planeada) · No (complicaciones) · 200 ml · tipo
  * de herida · Usé todo lo pedido · Guardar. Horas, quién operó y cirugía mayor ya vienen puestos; el
- * tipo de herida NUNCA viene marcado (Ángel, 10-dic: «que el médico elija»).
+ * tipo de herida NUNCA viene marcado (Ángel, 10-dic: «que el médico elija»). El paciente internado
+ * dice además «¿Cómo sale?» (el jefe, 15-dic: lo decide quien operó, no Piso; 0964): un toque más,
+ * y en evolución, por qué (las razones de Piso más «Por petición del médico de base», con su razón).
  */
 import type { GrupoCausa, TipoNoRealizada } from "./causas";
 import { causasDe } from "./causas";
@@ -27,6 +29,27 @@ export const SANGRADO_RAPIDO: readonly number[] = [50, 100, 200, 300, 500];
 
 /** La Hb de control se pide sola solo si el sangrado pasa de 100 ml (Ángel, 11-dic). */
 export const pideHb = (ml: number | null) => ml !== null && ml > 100;
+
+/** «¿Cómo sale?» del internado: la salida del operado de Piso (`public.salida_operado`). */
+export type SaleOperado = "alta" | "prealta" | "en_evolucion";
+
+export const SALIDAS_OPERADO: readonly { clave: SaleOperado; texto: string; nota: string }[] = [
+  { clave: "alta", texto: "Alta", nota: "se va hoy" },
+  { clave: "prealta", texto: "Prealta", nota: "se queda 24 h" },
+  { clave: "en_evolucion", texto: "En evolución", nota: "aún no se sabe" },
+];
+
+/** Por qué sigue en evolución: las de Piso y «Por petición del médico de base» (con su razón). */
+export type RazonEvolucion =
+  "complicacion" | "se_agravo" | "otro_servicio" | "traslado" | "peticion_base";
+
+export const RAZONES_EVOLUCION: readonly { clave: RazonEvolucion; texto: string }[] = [
+  { clave: "complicacion", texto: "Complicación" },
+  { clave: "se_agravo", texto: "Se agravó" },
+  { clave: "otro_servicio", texto: "A cargo de otro servicio" },
+  { clave: "traslado", texto: "Traslado a otra unidad" },
+  { clave: "peticion_base", texto: "Por petición del médico de base" },
+];
 
 /** Paso de las horas de entrada y salida (minutos). */
 export const PASO_MINUTOS = 5;
@@ -56,6 +79,11 @@ export interface EstadoCierre {
   mayor: boolean;
   herida: Herida | null;
   material: RenglonMaterial[];
+  /** Internado (estancia viva): pregunta «¿Cómo sale?». */
+  internado: boolean;
+  sale: SaleOperado | null;
+  razon: RazonEvolucion | null;
+  razonTexto: string;
   // No se realizó
   tipo: TipoNoRealizada | null;
   grupo: GrupoCausa | null;
@@ -71,6 +99,7 @@ export interface InicioCierre {
   mayor: boolean;
   material: readonly { clave: string | null; descripcion: string; cantidad: number }[];
   ahora: number;
+  internado?: boolean;
 }
 
 const redondear = (ms: number) => Math.round(ms / 60_000 / PASO_MINUTOS) * PASO_MINUTOS * 60_000;
@@ -100,6 +129,10 @@ export function estadoInicial(d: InicioCierre): EstadoCierre {
       cantidad: m.cantidad,
       usado: false,
     })),
+    internado: d.internado === true,
+    sale: null,
+    razon: null,
+    razonTexto: "",
     tipo: null,
     grupo: null,
     causa: null,
@@ -133,6 +166,14 @@ export function faltan(e: EstadoCierre): string[] {
     if (e.herida === null) f.push("tipo de herida");
     if (e.material.length && !e.material.some((m) => m.usado && m.cantidad > 0))
       f.push("material usado");
+    if (e.internado) {
+      if (e.sale === null) f.push("cómo sale");
+      else if (
+        e.sale === "en_evolucion" &&
+        (e.razon === null || (e.razon === "peticion_base" && !e.razonTexto.trim()))
+      )
+        f.push("por qué sigue en evolución");
+    }
   } else {
     if (!e.tipo) f.push("suspendida o cancelada");
     else if (!e.causa || !causasDe(e.tipo).includes(e.causa)) f.push("la causa");
@@ -162,6 +203,14 @@ export function datosCierre(e: EstadoCierre) {
         cantidad: m.cantidad,
         de_solicitud: true,
       })),
+    ...(e.internado
+      ? {
+          sale: e.sale,
+          razon: e.sale === "en_evolucion" ? e.razon : null,
+          razon_texto:
+            e.sale === "en_evolucion" && e.razon === "peticion_base" ? e.razonTexto.trim() : null,
+        }
+      : {}),
   };
 }
 

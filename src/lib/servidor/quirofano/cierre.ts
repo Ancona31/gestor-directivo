@@ -52,6 +52,9 @@ export interface ResultadoCerrar {
   rxControl: boolean;
   hbControl: boolean;
   material: number;
+  /** 0964: cómo salió el internado (alta, prealta o en evolución) y su motivo; null sin estancia. */
+  sale: string | null;
+  saleMotivo: string | null;
 }
 
 /** Cierra una cirugía realizada (`app.fn_cerrar_cirugia`). */
@@ -78,6 +81,8 @@ export async function cerrarCirugiaAccion(
       rx_control?: boolean;
       hb_control?: boolean;
       material?: number;
+      sale?: string | null;
+      sale_motivo?: string | null;
     };
     return {
       ok: true,
@@ -85,6 +90,8 @@ export async function cerrarCirugiaAccion(
       rxControl: !!r.rx_control,
       hbControl: !!r.hb_control,
       material: r.material ?? 0,
+      sale: r.sale ?? null,
+      saleMotivo: r.sale_motivo ?? null,
     };
   } catch {
     return fallo(null);

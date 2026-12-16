@@ -69,8 +69,8 @@ export interface CirugiaTablero {
   /** Externa: quién la mandó. */
   mandadaPor?: string;
   /**
-   * Externa: la incapacidad (RT/EG) con que llegó. La lectura de la base aún no la manda para las
-   * ya programadas (QY sin migraciones): la tarjeta la muestra cuando viene.
+   * La incapacidad (RT/EG): la de la consulta externa con que llegó o, en Piso, la abierta del
+   * paciente (0965). «Prolongada» la calcula la app con el umbral del servicio, como en la cola.
    */
   incapacidad?: Incapacidad | null;
   material?: MaterialVista | null;
