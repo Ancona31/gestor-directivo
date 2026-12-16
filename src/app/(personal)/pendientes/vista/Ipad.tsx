@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clases, Icono } from "@/componentes/ui";
 import { lugarDelPaciente } from "@/lib/dominio/pendientes-de-hoy";
-import type { GrupoDeVista, VistaPendientes } from "@/lib/dominio/pendientes-vista";
+import {
+  etiquetaDeGrupo,
+  type GrupoDeVista,
+  type VistaPendientes,
+} from "@/lib/dominio/pendientes-vista";
 import {
   AvanceGrupo,
   CabeceraGrupo,
@@ -16,6 +20,12 @@ import {
 /**
  * iPad: dos paneles. A la izquierda las camas (o los tipos), con su avance; a la derecha los
  * pendientes de lo elegido, con áreas táctiles grandes y «Cama anterior / siguiente» al pie.
+ *
+ * Riel angosto: cuando el ancho real del contenido (el `@container` de la pantalla, que ya descuenta
+ * la barra lateral abierta o plegada) baja de 46rem, la columna de la izquierda no alcanzaría para
+ * leer el nombre (quedaba en 4–5 letras). Ahí pasa a ser un riel de solo números de cama con su
+ * color y una barrita de avance; se desplaza por dentro y el detalle gana el ancho. El nombre
+ * completo va en el `aria-label` de cada cama. Desde 46rem, la lista completa con nombre y detalle.
  */
 export function DosPaneles({
   grupos,
@@ -53,7 +63,7 @@ export function DosPaneles({
   if (!g) return null;
   return (
     <div
-      className="grid grid-cols-[minmax(13rem,19rem)_minmax(0,1fr)] items-start gap-4 @max-[44rem]:grid-cols-[12.5rem_minmax(0,1fr)] @max-[44rem]:gap-3"
+      className="grid grid-cols-[minmax(13rem,19rem)_minmax(0,1fr)] items-start gap-4 @max-[46rem]:grid-cols-[4.5rem_minmax(0,1fr)] @max-[46rem]:gap-3"
       data-dos-paneles=""
     >
       <nav
@@ -61,11 +71,11 @@ export function DosPaneles({
         aria-label={vista === "cama" ? "Camas" : "Tipos de pendiente"}
         className="sticky top-[calc(var(--zona-superior)+4rem)] flex max-h-[calc(100dvh-var(--zona-superior)-5rem)] flex-col overflow-y-auto overscroll-contain"
       >
-        <p className="px-1.5 pb-1.5 text-pie text-texto-secundario">
-          {grupos.length} {vista === "cama" ? (grupos.length === 1 ? "cama" : "camas") : "tipos"} ·
-          toca para ver
+        <p className="px-1.5 pb-1.5 text-pie text-texto-secundario @max-[46rem]:px-0 @max-[46rem]:text-center">
+          {grupos.length} {vista === "cama" ? (grupos.length === 1 ? "cama" : "camas") : "tipos"}
+          <span className="@max-[46rem]:hidden"> · toca para ver</span>
         </p>
-        <div className="esquina-continua flex flex-col gap-0.5 rounded-grupo bg-superficie p-1.5">
+        <div className="esquina-continua flex flex-col gap-0.5 rounded-grupo bg-superficie p-1.5 @max-[46rem]:gap-1 @max-[46rem]:p-1">
           {grupos.map((x) => {
             const actual = x.clave === g.clave;
             return (
@@ -74,14 +84,19 @@ export function DosPaneles({
                 type="button"
                 onClick={() => elegir(x.clave)}
                 aria-current={actual}
+                aria-label={etiquetaDeGrupo(x)}
                 data-elegir-grupo={x.clave}
                 className={clases(
                   "boton-resorte grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[14px] px-2 py-2 text-left",
-                  actual ? "bg-acento-suave" : "hover:bg-superficie-hundida",
+                  "@max-[46rem]:flex @max-[46rem]:flex-col @max-[46rem]:justify-center @max-[46rem]:gap-1.5 @max-[46rem]:px-1",
+                  actual
+                    ? "bg-acento-suave @max-[46rem]:shadow-[inset_0_0_0_2px_var(--color-acento)]"
+                    : "hover:bg-superficie-hundida",
                 )}
               >
                 <InsigniaGrupo g={x} />
-                <span className="min-w-0">
+                <BarritaAvance g={x} />
+                <span className="min-w-0 @max-[46rem]:hidden">
                   <b
                     className={clases(
                       "block truncate text-subencabezado font-semibold",
@@ -90,16 +105,18 @@ export function DosPaneles({
                   >
                     {x.titulo}
                   </b>
-                  <span className="block truncate text-pie text-texto-secundario @max-[44rem]:hidden">
+                  <span className="block truncate text-pie text-texto-secundario @max-[46rem]:hidden">
                     <DetalleGrupo g={x} />
                   </span>
                 </span>
-                <AvanceGrupo g={x} />
+                <span className="contents @max-[46rem]:hidden">
+                  <AvanceGrupo g={x} />
+                </span>
               </button>
             );
           })}
         </div>
-        {pie}
+        <div className="flex justify-center @max-[46rem]:hidden">{pie}</div>
       </nav>
 
       <section aria-label={nombre(g)} className="flex min-w-0 flex-col gap-3" data-panel-detalle="">
@@ -133,7 +150,27 @@ export function DosPaneles({
             ),
           )}
         </div>
+        {/* En el riel no cabe «Egresados hoy»: va bajo el detalle. */}
+        <div className="hidden justify-center @max-[46rem]:flex">{pie}</div>
       </section>
     </div>
+  );
+}
+
+/** Solo en el riel: la barra de avance de la cama, sin texto (el texto va en el aria-label). */
+function BarritaAvance({ g }: { g: GrupoDeVista }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="hidden h-1 w-9 overflow-hidden rounded-full bg-relleno @max-[46rem]:block"
+    >
+      <span
+        className={clases(
+          "block h-full rounded-full transition-[width] duration-(--duracion-media) ease-out",
+          g.completo ? "bg-verde" : "bg-acento-solido",
+        )}
+        style={{ width: `${g.avance.porcentaje}%` }}
+      />
+    </span>
   );
 }
