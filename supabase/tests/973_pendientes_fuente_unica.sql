@@ -113,8 +113,8 @@ begin
   -- Como lo hace Quirófano al programar (app.preparar_cirugia_interna, sin cambios).
   perform app.preparar_cirugia_interna(cx, pg_temp.manana(u));
   perform app.preparar_cirugia_interna(cy, pg_temp.manana(u));
-  assert pg_temp.prep(cx, 'abierto') = 6, 'con anticoagulante: seis';
-  assert pg_temp.prep(cy, 'abierto') = 5, 'sin anticoagulante: cinco';
+  assert pg_temp.prep(cx, 'abierto') = 4, 'con anticoagulante: cuatro';
+  assert pg_temp.prep(cy, 'abierto') = 3, 'sin anticoagulante: tres';
   select * into p from public.pendientes
    where datos #>> '{preparacion,cirugia_id}' = cx::text and datos #>> '{preparacion,tarea}' = 'suspender_anticoagulante';
   assert p.descripcion like 'Suspender warfarina · cirugía del %' and p.tipo = 'otro' and p.origen = 'regla', p.descripcion;
@@ -123,15 +123,20 @@ begin
   -- Idempotente: la tarea programada y otra vuelta del disparador no duplican.
   perform app.preparar_cirugias_de_manana();
   perform app.preparar_cirugia_interna(cx, pg_temp.manana(u));
-  assert pg_temp.prep(cx, 'abierto') = 6 and pg_temp.prep(cx, 'cancelado') = 0;
+  assert pg_temp.prep(cx, 'abierto') = 4 and pg_temp.prep(cx, 'cancelado') = 0;
+  -- 0978: indicaciones y antibiótico van dentro de «Preparar para quirófano».
+  assert not exists (select from public.pendientes where datos #>> '{preparacion,cirugia_id}' = cx::text
+                       and datos #>> '{preparacion,tarea}' in ('indicaciones', 'antibiotico'));
+  assert exists (select from public.pendientes where datos #>> '{preparacion,cirugia_id}' = cx::text
+                   and descripcion like 'Preparar para quirófano · indicaciones y antibiótico · cirugía del %');
   -- Se mueve a pasado mañana + 1: se retiran (por sistema) y no nace nada aún.
   perform app.preparar_cirugia_interna(cx, pg_temp.manana(u) + 2);
-  assert pg_temp.prep(cx, 'abierto') = 0 and pg_temp.prep(cx, 'cancelado') = 6;
+  assert pg_temp.prep(cx, 'abierto') = 0 and pg_temp.prep(cx, 'cancelado') = 4;
   assert (select bool_and(cierre_nota = 'Retirado: la cirugía cambió de fecha' and cerrado_por is null)
             from public.pendientes where datos #>> '{preparacion,cirugia_id}' = cx::text);
   -- Regresa a mañana: nacen otra vez (encadenados a los retirados).
   perform app.preparar_cirugia_interna(cx, pg_temp.manana(u));
-  assert pg_temp.prep(cx, 'abierto') = 6, 'regresan';
+  assert pg_temp.prep(cx, 'abierto') = 4, 'regresan';
   -- Suspendida: se retiran.
   update public.cirugias set estado = 'suspendida' where id = cy;
   assert pg_temp.prep(cy, 'abierto') = 0
@@ -152,7 +157,7 @@ begin
   perform app.fn_marcar_preparacion(cx, 'ayuno');
   h := app.hoy_en_el_piso();
   assert jsonb_array_length(h -> 'preparar_manana') = 1, h -> 'preparar_manana';
-  assert h #> '{preparar_manana,0,tareas}' = '{"ayuno": true, "indicaciones": false, "suspender_anticoagulante": false, "antibiotico": false, "preparar_quirofano": false, "cruzar_paquetes": false}'::jsonb,
+  assert h #> '{preparar_manana,0,tareas}' = '{"ayuno": true, "suspender_anticoagulante": false, "preparar_quirofano": false, "cruzar_paquetes": false}'::jsonb,
     h #> '{preparar_manana,0,tareas}';
   l := app.pendientes_del_servicio();
   -- La lista trae lo de preparación (abiertos y el hecho en esta guardia), con su guardia.
@@ -160,7 +165,7 @@ begin
          where x #>> '{datos,preparacion,tarea}' = 'ayuno' and x #>> '{datos,preparacion,cirugia_id}' = cx::text);
   assert r ->> 'estado' = 'resuelto' and r #>> '{cerrado_por,id}' = '00000000-0000-0000-0000-0000000973c1', r::text;
   assert (select count(*) from jsonb_array_elements(l -> 'pedidos') x
-           where x #>> '{datos,preparacion,cirugia_id}' = cx::text and x ->> 'estado' = 'abierto') = 5;
+           where x #>> '{datos,preparacion,cirugia_id}' = cx::text and x ->> 'estado' = 'abierto') = 3;
   assert r #>> '{guardia,nombre}' = 'A' and l #>> '{guardia,nombre}' = 'A', r -> 'guardia';
   -- Los automáticos también (antes el jefe solo veía lo escrito a mano): p. ej. el protocolo del ingreso.
   assert exists (select from jsonb_array_elements(l -> 'pedidos') x
@@ -174,7 +179,7 @@ declare l jsonb := app.pendientes_del_servicio();
 begin
   assert (select array_agg(x ->> 'id' order by x ->> 'id') from jsonb_array_elements(l -> 'pedidos') x)
        = (select array_agg(id order by id) from ids_residente), 'la misma lista';
-  assert pg_temp.error_de(format('select app.fn_marcar_preparacion(%L, %L)', pg_temp.k('cx_anti'), 'indicaciones'))
+  assert pg_temp.error_de(format('select app.fn_marcar_preparacion(%L, %L)', pg_temp.k('cx_anti'), 'cruzar_paquetes'))
          like '42501:%asígnalo%';
 end $$;
 select app.declarar_personal('00000000-0000-0000-0000-0000000973c1');
@@ -252,7 +257,7 @@ begin
                         or x ->> 'nombre' like 'Paciente Sin%'), l::text;
   assert (select bool_and(x ->> 'estancia_id' = pg_temp.k('vecino')::text) from jsonb_array_elements(l -> 'pedidos') x);
   assert l #>> '{guardia,nombre}' is null, 'B no tiene guardias';
-  assert pg_temp.error_de(format('select app.fn_marcar_preparacion(%L, %L)', pg_temp.k('cx_anti'), 'antibiotico'))
+  assert pg_temp.error_de(format('select app.fn_marcar_preparacion(%L, %L)', pg_temp.k('cx_anti'), 'cruzar_paquetes'))
          like 'P0002:%';
   assert not exists (select from public.pendientes where estancia_id = pg_temp.k('anti'));
   assert jsonb_array_length(app.hoy_en_el_piso() -> 'preparar_manana') = 0;

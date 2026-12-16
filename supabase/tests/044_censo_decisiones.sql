@@ -433,23 +433,23 @@ declare r public.cirugia_preparacion; h jsonb;
 begin
   r := app.fn_preparar_cirugia('00000000-0000-0000-0000-00000000cc10', app.fecha_merida(app.guardia_desde()) + 1);
   assert (pg_temp.est('urg')).estado = 'programado', 'con fecha: programado';
-  -- p3 (0974): la fecha crea los pendientes reales (sin anticoagulante: cinco) y la casilla los palomea.
+  -- p3 (0974): la fecha crea los pendientes reales (sin anticoagulante: tres; 0978) y la casilla los palomea.
   assert (select count(*) from public.pendientes where estado = 'abierto'
-            and datos #>> '{preparacion,cirugia_id}' = '00000000-0000-0000-0000-00000000cc10') = 5;
+            and datos #>> '{preparacion,cirugia_id}' = '00000000-0000-0000-0000-00000000cc10') = 3;
   r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'ayuno');
   assert exists (select from public.pendientes where datos #>> '{preparacion,tarea}' = 'ayuno'
                    and datos #>> '{preparacion,cirugia_id}' = '00000000-0000-0000-0000-00000000cc10'
                    and cierre_decision = 'hecho' and cerrado_por = '00000000-0000-0000-0000-0000000000c1');
   assert pg_temp.error_de($q$select app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10',
     'suspender_anticoagulante')$q$) like '22023:%no aplica%', 'solo si lo toma';
-  r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'antibiotico');
-  r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'antibiotico', false);
-  assert exists (select from public.pendientes where datos #>> '{preparacion,tarea}' = 'antibiotico'
+  r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'cruzar_paquetes');
+  r := app.fn_marcar_preparacion('00000000-0000-0000-0000-00000000cc10', 'cruzar_paquetes', false);
+  assert exists (select from public.pendientes where datos #>> '{preparacion,tarea}' = 'cruzar_paquetes'
                    and datos #>> '{preparacion,cirugia_id}' = '00000000-0000-0000-0000-00000000cc10'
                    and estado = 'abierto'), 'se desmarca (Deshacer)';
   h := app.hoy_en_el_piso();
   assert jsonb_array_length(h -> 'preparar_manana') = 1
-     and h #> '{preparar_manana,0,tareas}' = '{"ayuno": true, "indicaciones": false, "antibiotico": false, "preparar_quirofano": false, "cruzar_paquetes": false}'::jsonb,
+     and h #> '{preparar_manana,0,tareas}' = '{"ayuno": true, "preparar_quirofano": false, "cruzar_paquetes": false}'::jsonb,
     h -> 'preparar_manana';
 end $$;
 reset role;
