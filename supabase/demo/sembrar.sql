@@ -841,7 +841,7 @@ begin
     perform pg_temp.demo_fechar(p_e, now() - interval '18 hours');
     if p.escenario = 'programado_hoy' then
       perform app.fn_marcar_preparacion(v_cx, 'ayuno');
-      perform app.fn_marcar_preparacion(v_cx, 'indicaciones');
+      perform app.fn_marcar_preparacion(v_cx, 'cruzar_paquetes');
       perform pg_temp.demo_fechar(p_e, now() - interval '8 hours', a);
     end if;
   when 'operado_hoy_grave', 'prealta', 'listo_alta', 'evolucion_sin_actualizar', 'alta_demorada', 'egreso_hoy' then
