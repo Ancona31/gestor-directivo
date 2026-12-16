@@ -26,6 +26,7 @@ import {
   Pantalla,
   clasesBoton,
 } from "@/componentes/ui";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { puedoProgramarAccion } from "@/lib/servidor/quirofano/programar";
 import {
@@ -177,11 +178,12 @@ function EstadoProgramar({
   useEffect(() => {
     if (condicion !== "listo") return;
     let vivo = true;
-    puedoProgramarAccion()
+    // Lectura de fondo: si falla, queda el texto de siempre (el cliente viejo sí se atiende).
+    void puedoProgramarAccion()
+      .catch(fallaDeAccionCallada)
       .then((v) => {
-        if (vivo) setPrograma(v);
-      })
-      .catch(() => {});
+        if (vivo) setPrograma(v === true);
+      });
     return () => {
       vivo = false;
     };
