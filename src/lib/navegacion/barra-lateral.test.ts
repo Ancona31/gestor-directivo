@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ATRIBUTOS_BARRA, CLAVES_BARRA, estadoBarra, guionBarraLateral } from "./barra-lateral";
+import {
+  alternarEnRaiz,
+  ATRIBUTOS_BARRA,
+  CLAVES_BARRA,
+  estadoBarra,
+  guionBarraLateral,
+} from "./barra-lateral";
 
 describe("barra lateral plegable", () => {
   it("de fábrica: plegada en angosto (iPad vertical), abierta en amplio", () => {
@@ -40,5 +47,68 @@ describe("barra lateral plegable", () => {
 
   it("sin almacenamiento (ventana privada) no rompe: queda lo de fábrica", () => {
     expect(correrGuion({}, true)).toEqual({});
+  });
+
+  function raizFalsa(inicial: Record<string, string> = {}) {
+    const atributos: Record<string, string> = { ...inicial };
+    return {
+      atributos,
+      getAttribute: (k: string) => atributos[k] ?? null,
+      setAttribute: (k: string, v: string) => void (atributos[k] = v),
+    };
+  }
+
+  it("el toque pliega y despliega cada vez, desde lo de fábrica", () => {
+    const raiz = raizFalsa();
+    const guardado: Record<string, string> = {};
+    const almacen = () => ({ setItem: (k: string, v: string) => void (guardado[k] = v) });
+    expect(alternarEnRaiz(raiz, "angosta", almacen)).toBe("abierta");
+    expect(alternarEnRaiz(raiz, "angosta", almacen)).toBe("plegada");
+    expect(alternarEnRaiz(raiz, "amplia", almacen)).toBe("plegada");
+    expect(alternarEnRaiz(raiz, "amplia", almacen)).toBe("abierta");
+    expect(raiz.atributos).toEqual({
+      [ATRIBUTOS_BARRA.angosta]: "plegada",
+      [ATRIBUTOS_BARRA.amplia]: "abierta",
+    });
+    expect(guardado).toEqual({
+      [CLAVES_BARRA.angosta]: "plegada",
+      [CLAVES_BARRA.amplia]: "abierta",
+    });
+  });
+
+  it("si el almacenamiento falla (Safari privado, app instalada), la barra cambia igual", () => {
+    const raiz = raizFalsa();
+    const sinAcceso = () => {
+      throw new Error("SecurityError");
+    };
+    const lleno = () => ({
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    });
+    expect(alternarEnRaiz(raiz, "angosta", sinAcceso)).toBe("abierta");
+    expect(alternarEnRaiz(raiz, "angosta", lleno)).toBe("plegada");
+    expect(alternarEnRaiz(raiz, "amplia", sinAcceso)).toBe("plegada");
+    expect(raiz.atributos[ATRIBUTOS_BARRA.angosta]).toBe("plegada");
+    expect(raiz.atributos[ATRIBUTOS_BARRA.amplia]).toBe("plegada");
+  });
+
+  it("globals.css: la barra queda fuera de la barra de estado y el contenido nunca debajo", () => {
+    const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    const posicion = css.match(/\[data-barra-lateral\]\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(posicion).toMatch(/top:\s*calc\(env\(safe-area-inset-top/);
+    expect(posicion).toMatch(/left:\s*calc\(env\(safe-area-inset-left/);
+    expect(posicion).toMatch(/bottom:\s*calc\(env\(safe-area-inset-bottom/);
+    // Cada regla que cambia el ancho cambia también la reserva, en valores directos.
+    const anchos = [...css.matchAll(/--ancho-barra-lateral:\s*([^;]+);/g)].map((m) => m[1]);
+    const reservas = [...css.matchAll(/--reserva-barra-lateral:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(anchos.length).toBeGreaterThan(0);
+    for (const v of [...anchos, ...reservas]) expect(v).not.toContain("var(");
+    const plegadas = [
+      ...css.matchAll(
+        /\{\s*--ancho-barra-lateral:\s*3\.75rem;\s*--reserva-barra-lateral:[^;]*safe-area-inset-left[^;]*;/g,
+      ),
+    ];
+    expect(plegadas).toHaveLength(2);
   });
 });

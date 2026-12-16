@@ -336,7 +336,7 @@ export function BarraLateralBloques({
       style={{ viewTransitionName: "barra-lateral" }}
       data-barra-lateral=""
       className={clases(
-        "vidrio vidrio-pestanas esquina-continua fixed top-2.5 bottom-2.5 left-2.5 z-30 hidden w-(--ancho-barra-lateral) flex-col rounded-[1.375rem] px-2.5 pt-3 pb-2.5 md:flex",
+        "vidrio vidrio-pestanas esquina-continua fixed z-30 hidden w-(--ancho-barra-lateral) flex-col rounded-[1.375rem] px-2.5 pt-3 pb-2.5 md:flex",
         // Plegada: tira de íconos con filas de 48 px de ancho (≥ 44 px táctiles).
         "plegada:px-1.5",
         "transition-[width,padding] duration-(--duracion-media) ease-(--ease-salida)",

@@ -42,6 +42,30 @@ export function estadoBarra(ancho: AnchoBarra, guardado: string | null | undefin
   return esEstadoBarra(guardado) ? guardado : DE_FABRICA[ancho];
 }
 
+/**
+ * Pliega o despliega la barra en `ancho` sobre la raíz (<html>) y lo intenta recordar. El cambio
+ * visible es el atributo, que se pone siempre ANTES de guardar: si el almacenamiento falla o está
+ * bloqueado (ventana privada, app instalada sin permiso), la barra cambia igual y solo no se
+ * recuerda.
+ */
+export function alternarEnRaiz(
+  raiz: Pick<Element, "getAttribute" | "setAttribute">,
+  ancho: AnchoBarra,
+  almacen: () => Pick<Storage, "setItem">,
+): EstadoBarra {
+  const nuevo: EstadoBarra =
+    estadoBarra(ancho, raiz.getAttribute(ATRIBUTOS_BARRA[ancho])) === "plegada"
+      ? "abierta"
+      : "plegada";
+  raiz.setAttribute(ATRIBUTOS_BARRA[ancho], nuevo);
+  try {
+    almacen().setItem(CLAVES_BARRA[ancho], nuevo);
+  } catch {
+    // Sin almacenamiento: vale mientras dure la página.
+  }
+  return nuevo;
+}
+
 /** Guion del <head>: copia lo guardado a los atributos de <html> antes del primer pintado. */
 export function guionBarraLateral(): string {
   const d = JSON.stringify({

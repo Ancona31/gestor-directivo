@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import {
+  alternarEnRaiz,
   ATRIBUTOS_BARRA,
   CLAVES_BARRA,
   CONSULTA_AMPLIA,
@@ -55,14 +56,7 @@ export function useEstadoBarraLateral(): EstadoBarra | null {
 
 /** Pliega o despliega la barra en el ancho actual y lo recuerda en este aparato. */
 export function alternarBarraLateral() {
-  const ancho = anchoActual();
-  const nuevo: EstadoBarra = estadoActual() === "plegada" ? "abierta" : "plegada";
-  document.documentElement.setAttribute(ATRIBUTOS_BARRA[ancho], nuevo);
-  try {
-    window.localStorage.setItem(CLAVES_BARRA[ancho], nuevo);
-  } catch {
-    // Sin almacenamiento (ventana privada): vale mientras dure la página.
-  }
+  alternarEnRaiz(document.documentElement, anchoActual(), () => window.localStorage);
 }
 
 const esApple = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);

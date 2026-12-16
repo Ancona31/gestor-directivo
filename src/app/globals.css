@@ -1231,28 +1231,39 @@
 
 /* Ancho de la barra lateral (tableta y escritorio) y el espacio que el contenido y lo fijo le
    dejan a la izquierda: una sola variable para todos (--reserva-barra-lateral; 0 en el teléfono).
-   Plegada, tira de 60 px solo con íconos; la variante `plegada:` sigue las mismas reglas. */
+   Plegada, tira de 60 px solo con íconos; la variante `plegada:` sigue las mismas reglas.
+   Cada regla da el ancho y la reserva juntos, en valores directos (sin una variable calculada con
+   otra): así la barra y el contenido cambian siempre a la par. La barra flota a 0.625rem de la
+   orilla más la zona segura izquierda (iPhone acostado: la cámara), y la reserva la incluye. */
 :root {
-  --barra-lateral-abierta: 14.5rem;
-  --barra-lateral-plegada: 3.75rem;
-  --ancho-barra-lateral: var(--barra-lateral-abierta);
+  /* Abierta 14.5rem; plegada 3.75rem (60 px). */
+  --ancho-barra-lateral: 14.5rem;
   --reserva-barra-lateral: 0px;
 }
 @media (width >= 48rem) {
   :root {
     /* 0.625rem de margen a cada lado de la barra flotante. */
-    --reserva-barra-lateral: calc(var(--ancho-barra-lateral) + 1.25rem);
+    --reserva-barra-lateral: calc(15.75rem + env(safe-area-inset-left, 0px));
   }
 }
 @media (width >= 48rem) and (width < 64rem) {
   :root:not([data-barra-angosta="abierta"]) {
-    --ancho-barra-lateral: var(--barra-lateral-plegada);
+    --ancho-barra-lateral: 3.75rem;
+    --reserva-barra-lateral: calc(5rem + env(safe-area-inset-left, 0px));
   }
 }
 @media (width >= 64rem) {
   :root[data-barra-amplia="plegada"] {
-    --ancho-barra-lateral: var(--barra-lateral-plegada);
+    --ancho-barra-lateral: 3.75rem;
+    --reserva-barra-lateral: calc(5rem + env(safe-area-inset-left, 0px));
   }
+}
+/* Dónde flota la barra lateral: por debajo de la barra de estado (app instalada en iPad o iPhone,
+   que pinta la hora encima del contenido) y fuera de la cámara y del indicador de inicio. */
+[data-barra-lateral] {
+  top: calc(env(safe-area-inset-top, 0px) + 0.625rem);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.625rem);
+  left: calc(env(safe-area-inset-left, 0px) + 0.625rem);
 }
 html:has(dialog[data-retrae][open]:not([data-cerrando])) [data-escena],
 html[data-menu-abierto] [data-escena] {
