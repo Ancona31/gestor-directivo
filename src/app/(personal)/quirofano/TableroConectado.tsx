@@ -154,8 +154,8 @@ export function TableroConectado({
   programarInicial = null,
 }: {
   /**
-   * Paciente de Piso que llega «tomado» desde el censo (`?programar=<estancia>`). Se toma una vez y
-   * se quita de la dirección: recargar no lo repite.
+   * Paciente que llega «tomado» desde el censo (`?programar=<estancia>`) o desde «Solicitudes»
+   * (`?programar=<cirugía>`, E4D). Se toma una vez y se quita de la dirección: recargar no lo repite.
    */
   programarInicial?: string | null;
   tablero: TableroBd;

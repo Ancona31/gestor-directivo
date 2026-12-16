@@ -31,6 +31,7 @@ const PANTALLAS = [
   "/hoy/entrega",
   "/jefatura",
   "/quirofano",
+  "/quirofano/solicitudes",
 ] as const;
 
 async function entrarJefe(page: Page, j: Jefatura) {

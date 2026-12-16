@@ -1281,6 +1281,8 @@ begin
     ('app.archivos_de_solicitud_externa(uuid)', '{authenticated}'),
     ('app.cola_externa()', '{authenticated}'),
     ('app.mis_solicitudes()', '{authenticated}'),
+    -- Concentrado de solicitudes de la jefatura (E4D, 0995).
+    ('app.solicitudes_del_servicio(date, date)', '{authenticated}'),
     -- 0930–0931 · Quirófano, publicar el día y sus impresos (Q3A): internas sin grant; publicar,
     -- emitir y leer con la sesión.
     ('app.candado_publicar(uuid, date)', '{}'),

@@ -169,6 +169,18 @@ const QUIROFANO_VIGENCIAS: DestinoNavegacion = {
 const SOLO_QUIEN_SOLICITA = new Set([RUTA_SOLICITAR_EXTERNA, RUTA_MIS_SOLICITUDES]);
 
 /**
+ * Concentrado de solicitudes de cirugía (E4D): todas las del servicio en una tabla, con filtros. Solo
+ * el jefe y su suplente (`destinosDe` con `esJefe`; la base lo vuelve a decidir).
+ */
+export const RUTA_SOLICITUDES_SERVICIO = `${RUTA_QUIROFANO}/solicitudes`;
+const QUIROFANO_SOLICITUDES: DestinoNavegacion = {
+  href: RUTA_SOLICITUDES_SERVICIO,
+  etiqueta: "Solicitudes",
+  icono: "columnas",
+  color: "indigo",
+};
+
+/**
  * Cirugía de urgencia (Q3C): la registra cualquiera del servicio (residentes incluidos). Se entra
  * desde «Mi servicio» (botón «Solicitar urgencia»); no es un destino de la barra.
  */
@@ -208,6 +220,7 @@ export const BLOQUES: readonly Bloque[] = [
     // pestañas del teléfono de un bloque solo las tiene el jefe.
     destinos: [
       QUIROFANO_MI_SERVICIO,
+      QUIROFANO_SOLICITUDES,
       QUIROFANO_SOLICITAR,
       QUIROFANO_MIS_SOLICITUDES,
       QUIROFANO_VIGENCIAS,
@@ -215,6 +228,7 @@ export const BLOQUES: readonly Bloque[] = [
     ],
     pestanas: [
       { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" },
+      QUIROFANO_SOLICITUDES,
       QUIROFANO_CONFIGURACION,
       { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
     ],
@@ -238,6 +252,7 @@ export function destinosDe(
   return destinos.filter(
     (d) =>
       (d.href !== RUTA_QUIROFANO_CONFIGURACION || esJefe) &&
+      (d.href !== RUTA_SOLICITUDES_SERVICIO || esJefe) &&
       (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
       (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),
   );

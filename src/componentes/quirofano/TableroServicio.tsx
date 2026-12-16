@@ -139,15 +139,18 @@ export interface PropsTableroServicio {
   /** Opciones del menú «Más» de la barra (p. ej. «Mis solicitudes» en el teléfono). */
   opcionesMenu?: ElementoMenu[];
   /**
-   * Paciente de Piso que llega «tomado» (desde el censo, `?programar=<estancia>`): si se puede
-   * programar, arranca en «toca el turno» en la semana con lugar; si no, abre «Por programar» y dice
-   * por qué.
+   * Paciente que llega «tomado» (`?programar=<id>`): de Piso por su estancia (desde el censo) o una
+   * cirugía de consulta externa en cola o suspendida (desde «Solicitudes», E4D). Si se puede
+   * programar, arranca en «toca el turno» en la semana con lugar; si no, abre «Por programar» en su
+   * pestaña y dice por qué.
    */
   programarInicial?: string | null;
 }
 
 /** Lo que pasa al llegar con un paciente «tomado» (`programarInicial`). */
 interface Llegada {
+  /** La pestaña de «Por programar» donde está (Piso, Consulta externa o Suspendidas). */
+  pestana: Pestana;
   eligiendo: string | null;
   cajon: boolean;
   resaltado: string | null;
@@ -163,6 +166,7 @@ function llegadaDe(
   colas: ColasTablero,
 ): Llegada {
   const nada: Llegada = {
+    pestana: "piso",
     eligiendo: null,
     cajon: false,
     resaltado: null,
@@ -170,18 +174,26 @@ function llegadaDe(
     aviso: null,
   };
   if (!id) return nada;
-  const p = colas.piso.find((x) => x.id === id);
+  // El id es la estancia (Piso) o la cirugía (consulta externa y suspendidas): no se repiten.
+  const [pestana, p] = ((): [Pestana, PacienteCola | undefined] => {
+    const piso = colas.piso.find((x) => x.id === id);
+    if (piso) return ["piso", piso];
+    const externa = colas.externa.find((x) => x.id === id);
+    if (externa) return ["externa", externa];
+    return ["suspendidas", colas.suspendidas.find((x) => x.id === id)];
+  })();
   if (!p)
     return {
       ...nada,
       cajon: true,
       aviso: {
         titulo: "No está en «Por programar»",
-        mensaje: "Ya se programó, salió de Listos o egresó. Revisa su ficha en el censo.",
+        mensaje: "Ya se programó, salió de la cola o egresó. Revisa su estado.",
         tono: "naranja",
         icono: "atencion",
       },
     };
+  nada.pestana = pestana;
   if (!ctx.puedeProgramar)
     return {
       ...nada,
@@ -284,7 +296,7 @@ export function TableroServicio({
   const vista: VistaTablero = telefono && vistaBase === "mes" ? "semana" : vistaBase;
   const [fecha, setFecha] = useState(llegada.fecha ?? fechaInicial);
   const [cajon, setCajon] = useState(llegada.cajon);
-  const [pestana, setPestana] = useState<Pestana>("piso");
+  const [pestana, setPestana] = useState<Pestana>(llegada.pestana);
   const [ordenPiso, setOrdenPiso] = useState<OrdenPiso>({ modo: "sugerido" });
   const [ordenExterna, setOrdenExterna] = useState<OrdenExterna>({ modo: "sugerido" });
   const [acomodo, setAcomodo] = useState<AcomodoColas>(
