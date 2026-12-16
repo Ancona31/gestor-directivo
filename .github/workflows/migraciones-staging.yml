@@ -156,7 +156,7 @@ jobs:
 
       - name: Cliente psql
         if: steps.demo.outputs.correr == 'si'
-        run: command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+        run: command -v psql >/dev/null || { { sudo apt-get update -q || true; } && sudo apt-get install -y -q postgresql-client; }
 
       - name: Demo (${{ steps.demo.outputs.accion }})
         if: steps.demo.outputs.correr == 'si'
