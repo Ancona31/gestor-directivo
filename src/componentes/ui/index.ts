@@ -155,6 +155,7 @@ export {
   type Ambiente,
 } from "./MarcoApp";
 export { BarraLateral, useTeclaMando, type PropsBarraLateral } from "./BarraLateral";
+export { BotonPlegarBarra, alternarBarraLateral, useEstadoBarraLateral } from "./BotonPlegarBarra";
 export { BarraPestanas, type PropsBarraPestanas } from "./BarraPestanas";
 export { ActivadorToque } from "./ActivadorToque";
 export {

@@ -539,7 +539,7 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
         ) : null}
       </div>
 
-      <div className="vidrio fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-20 flex items-center gap-3 rounded-[1.25rem] px-4 py-2.5 md:bottom-4 md:left-[16.25rem] lg:right-6">
+      <div className="vidrio fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-20 flex items-center gap-3 rounded-[1.25rem] px-4 py-2.5 md:bottom-4 md:left-[calc(var(--reserva-barra-lateral)+0.5rem)] lg:right-6">
         <span
           className="min-w-0 flex-1 text-pie text-texto-secundario"
           aria-live="polite"
