@@ -14,10 +14,12 @@ import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/p
 /**
  * PDF de los impresos de Quirófano (Q3A; plan técnico §4.1): un POST (o GET) por tipo, como
  * `api/formatos`. Cuerpo: `{ tipo: "hoja_dia" | "hoja_quirurgica", fecha: "AAAA-MM-DD",
- * programaciones?: uuid[] (solo hoja_quirurgica: «reimprimir su hoja»), clave?: uuid }`,
- * `{ tipo: "hoja_quirurgica", cirugia: uuid }` (0966: reimprimir la hoja de una cirugía; todo el
- * servicio, la ficha de Piso y el detalle de «Mi servicio») o `{ tipo: "paquete_urgencia",
- * cirugia: uuid }` (Q3C, plegado aquí en I4). Todo se normaliza contra
+ * programaciones?: uuid[] (solo hoja_quirurgica: «imprimir/reimprimir su hoja»), clave?: uuid }`,
+ * `{ tipo: "hoja_quirurgica", cirugia: uuid }` (la hoja de una cirugía desde la ficha de Piso) o
+ * `{ tipo: "paquete_urgencia",
+ * cirugia: uuid }` (Q3C, plegado aquí en I4). La hoja de UNA cirugía la imprime todo el servicio
+ * con su nombre, también la primera vez (0966, 0972); todas las del día o varias a la vez, el jefe o
+ * su suplente (la base responde 403 con su mensaje en llano). Todo se normaliza contra
  * listas cerradas; el servicio y la unidad salen de la sesión (la base), nunca del cuerpo. Nada se
  * guarda en caché (`no-store`). Acta, anexo, vale y concentrado llegan con sus paquetes.
  *

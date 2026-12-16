@@ -81,6 +81,8 @@ export interface CirugiaTablero {
   cambioTrasPublicar?: { texto: string } | null;
   /** Cerrada de un internado sin «¿Cómo sale?» (las de antes de 0964): se dice en su detalle. */
   faltaComoSale?: boolean;
+  /** Su hoja quirúrgica ya se imprimió alguna vez: «Reimprimir hoja» (si no, «Imprimir hoja», 0972). */
+  hojaImpresa?: boolean;
   notas?: string;
   version: number;
 }

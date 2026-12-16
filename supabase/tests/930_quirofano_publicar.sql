@@ -6,8 +6,9 @@
 --    cirugía, sí (y solo una vez). Lo que cambia después marca la programación y su historial, y la
 --    banda lo dice (movida, antes y ahora). Día pasado y día vacío no se publican.
 -- 4. Hoja del día: todo el servicio la emite; queda como impreso y en la bitácora de lecturas.
--- 5. Hojas quirúrgicas: todas las del día y la primera de cada cirugía, jefe o suplente; reimprimir
---    la de una cirugía, todo el servicio (médico de base y residente, 0966). Cada hoja lleva el QR
+-- 5. Hojas quirúrgicas: todas las del día (o varias a la vez), jefe o suplente; imprimir o
+--    reimprimir la de una cirugía, todo el servicio (médico de base y residente; 0966 la
+--    reimpresión, 0972 también la primera). Cada hoja lleva el QR
 --    de su cirugía: el mismo al reimprimir y al reprogramar (0966); «reimprimir su hoja» la deja
 --    como reimpresa.
 -- 6. El QR: abre su cirugía con la sesión del servicio; el de la vecina no abre; un token impreso
@@ -339,14 +340,20 @@ declare
   h jsonb;
   hoja jsonb;
 begin
-  -- El médico de base y el residente no imprimen todas las del día, ni la primera de una cirugía.
+  -- El médico de base y el residente no imprimen todas las del día ni varias a la vez (0972).
   perform pg_temp.como(pg_temp.u('d5'));
   assert pg_temp.error_de(format('select app.fn_emitir_hojas_quirurgicas(%L)', d)) = '42501';
   assert pg_temp.error_de(format('select app.fn_emitir_hojas_quirurgicas(%L, %L)', d,
-                                 array[pg_temp.k('p1')])) = '42501', 'la primera la imprime el jefe';
+                                 array[pg_temp.k('p1'), pg_temp.k('p2')])) = '42501', 'varias, el jefe';
   perform pg_temp.como(pg_temp.u('d6'));
   assert pg_temp.error_de(format('select app.fn_emitir_hojas_quirurgicas(%L)', d)) = '42501';
-  assert pg_temp.error_de(format('select app.fn_reimprimir_hoja_quirurgica(%L)', pg_temp.k('c1'))) = '42501';
+  -- 0972: la PRIMERA hoja de una cirugía la imprime cualquiera del servicio (aquí, el residente),
+  -- con el QR de su cirugía.
+  assert not exists (select from public.impresos_quirofano i
+                      where i.tipo = 'hoja_quirurgica' and i.cirugia_id = pg_temp.k('c1'));
+  h := app.fn_reimprimir_hoja_quirurgica(pg_temp.k('c1'));
+  assert jsonb_array_length(h -> 'hojas') = 1 and h -> 'hojas' -> 0 ->> 'token' = pg_temp.qr(pg_temp.k('c1')),
+    h::text;
   -- El jefe: todas (tres), cada una con el QR de su cirugía (0966: sin token nuevo).
   perform pg_temp.cuenta(pg_temp.u('f1'));
   h := app.fn_emitir_hojas_quirurgicas(d, null, gen_random_uuid());
@@ -406,8 +413,9 @@ do $$
 declare
   f record;
 begin
-  -- Cada impresión y reimpresión queda en la bitácora: 3 + jefe + médico + residente.
-  assert pg_temp.impresos(pg_temp.u('b1'), 'hoja_quirurgica') = 6;
+  -- Cada impresión y reimpresión queda en la bitácora: residente (la primera, 0972) + 3 + jefe +
+  -- médico + residente.
+  assert pg_temp.impresos(pg_temp.u('b1'), 'hoja_quirurgica') = 7;
   assert (select count(distinct i.emitido_por) from public.impresos_quirofano i
            where i.cirugia_id = pg_temp.k('c1')) = 3;
   -- Un QR impreso antes de 0966 (token con huella), consumido y vencido: sigue abriendo su cirugía
