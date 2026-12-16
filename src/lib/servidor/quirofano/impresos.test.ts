@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizarPedidoQuirofano } from "./impresos";
-import { esTokenConForma, huellaToken } from "./qr";
+import { esTokenConForma } from "./qr";
 
 const ID = "8b0a3c3e-1f2a-4b5c-9d6e-7f8091a2b3c4";
 
@@ -57,12 +57,26 @@ describe("paquete de urgencia por la misma ruta (I4)", () => {
   });
 });
 
-describe("token de cierre", () => {
-  it("el de la hoja (43 caracteres base64url) lo canjea el QR de Q3B; el hash es el sha256 como bytea", () => {
+describe("reimprimir la hoja de una cirugía (0966)", () => {
+  it("solo con el id de la cirugía; sin fecha ni programaciones", () => {
+    expect(normalizarPedidoQuirofano({ tipo: "hoja_quirurgica", cirugia: ID })).toEqual({
+      tipo: "hoja_de_cirugia",
+      cirugia: ID,
+    });
+    for (const x of [
+      { tipo: "hoja_quirurgica", cirugia: "x" },
+      { tipo: "hoja_quirurgica", cirugia: ID, fecha: "2026-12-11" },
+      { tipo: "hoja_quirurgica", cirugia: ID, programaciones: [ID] },
+      { tipo: "hoja_dia", cirugia: ID },
+    ])
+      expect(normalizarPedidoQuirofano(x)).toBeNull();
+  });
+});
+
+describe("QR de la hoja", () => {
+  it("el de la cirugía (64 hex) y los impresos antes (43 base64url) tienen forma de QR", () => {
+    expect(esTokenConForma("0123456789abcdef".repeat(4))).toBe(true);
     expect(esTokenConForma("A".repeat(42) + "_")).toBe(true);
     expect(esTokenConForma("A".repeat(42) + "/")).toBe(false);
-    expect(huellaToken("abc")).toBe(
-      "\\xba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-    );
   });
 });

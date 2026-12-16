@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import {
   armarQuirofanoEnPiso,
   detencionDeSuspension,
@@ -44,7 +45,7 @@ describe("Quirófano en Piso (E1, Q3B)", () => {
       new Map(),
     ).get(E)!;
     expect(q.operaciones.map((o) => o.cirugia_id)).toEqual(["b", "a"]);
-    expect(lineaOperado(q.operaciones[0], "America/Merida")).toBe(
+    expect(lineaOperado(q.operaciones[0], ZONA_HORARIA)).toBe(
       "Operado el 14 de diciembre · Lavado quirúrgico · urgencia",
     );
     expect(lineaOperado(q.operaciones[1], null)).toBe(

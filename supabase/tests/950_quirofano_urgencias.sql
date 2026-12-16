@@ -9,8 +9,8 @@
 --    nuevo con NSS y agregado; folio UR-AAMMDD-NN consecutivo; la misma clave no duplica; lo que
 --    falta se dice en llano; una urgencia abierta por paciente.
 -- 3. Lista de la guardia: las de la guardia en curso y, aparte, las anteriores sin cerrar.
--- 4. Paquete: 3 hojas con sangre, 2 sin sangre; token nuevo por impresión (solo su hash, con servicio
---    y unidad); cerrada, sin token; queda en la bitácora (exportar y luego reimprimir).
+-- 4. Paquete: 3 hojas con sangre, 2 sin sangre; el mismo QR (el de la cirugía, 0966) en cada
+--    impresión, sin token nuevo; cerrada, sin QR; queda en la bitácora (exportar y luego reimprimir).
 -- 5. E3: la cirugía programada de la consulta externa se liga al ingreso «De la consulta externa» y
 --    el paciente queda «Programado» con su fecha; la ya realizada lo deja «En evolución · Vigilancia
 --    posquirúrgica» con su Rx de control; el ingreso posquirúrgico de Piso no cambia.
@@ -381,7 +381,7 @@ begin
   b := app.fn_paquete_urgencia(pg_temp.k('u1'));
   s := app.fn_paquete_urgencia(pg_temp.k('u2'));
   assert (a ->> 'hojas')::integer = 3 and (s ->> 'hojas')::integer = 2, 'con sangre 3 hojas; sin sangre, 2';
-  assert a ->> 'token' ~ '^[A-Za-z0-9_-]{43}$' and a ->> 'token' <> b ->> 'token', 'un token nuevo por impresión';
+  assert a ->> 'token' ~ '^[0-9a-f]{64}$' and a ->> 'token' = b ->> 'token', '0966: el mismo QR en cada impresión';
   assert a ->> 'folio' = (pg_temp.fila(pg_temp.k('u1'))).folio_texto and a -> 'sangre' ->> 'tipo' = 'O+'
          and a -> 'material' ->> 'nombre' = 'Fijador externo' and (a -> 'paciente' ->> 'provisional')::boolean
          and a ->> 'guardia_texto' like 'Guardia del %', a::text;
@@ -395,10 +395,9 @@ do $$
 declare
   t privado.tokens_recurso;
 begin
-  select * into t from privado.tokens_recurso where token_hash = sha256(convert_to(pg_temp.kt('tok'), 'UTF8'));
-  assert t.tipo = 'cierre_cirugia' and t.recurso_id = pg_temp.k('u1') and t.servicio_id = pg_temp.u('b1')
-         and t.unidad_id = pg_temp.u('a1') and t.consumido_en is null, 'el token guarda solo el hash, con servicio y unidad';
-  assert (select count(*) from privado.tokens_recurso where recurso_id = pg_temp.k('u1')) = 2;
+  -- 0966: el QR es el de la cirugía; ya no se crea un token por impresión.
+  assert (select c.codigo_qr from public.cirugias c where c.id = pg_temp.k('u1')) = pg_temp.kt('tok');
+  assert (select count(*) from privado.tokens_recurso where recurso_id = pg_temp.k('u1')) = 0;
   assert (select array_agg(accion::text order by id) from auditoria.lecturas
            where objeto_tipo = 'paquete_urgencia' and objeto_id = pg_temp.k('u1')) = array['exportar', 'reimprimir'];
   -- Cerrada (lo hará Q3B): el paquete sale sin token.

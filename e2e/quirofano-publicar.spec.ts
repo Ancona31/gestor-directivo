@@ -308,7 +308,8 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
       p_programaciones: [e.programaciones[0]],
     });
     const token = String((emitidas as { hojas: { token: string }[] }).hojas[0].token);
-    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    // 0966: el QR de la cirugía, el mismo en cada impresión.
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
     // Un solo camino para el QR (I4): `/q/<token>` de Q3B abre el cierre de su cirugía.
     await page.goto(`/q/${token}`);
     await expect(page).toHaveURL(/\/quirofano\/cierre\/[0-9a-f-]{36}\?via=qr$/);

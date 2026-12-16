@@ -32,7 +32,7 @@ with s as (
   select app.servicio_id() as id, app.config_censo(app.servicio_id()) as cfg
 ), g as (
   select app.guardia_desde() as desde, app.guardia_desde() + interval '24 hours' as hasta,
-         app.fecha_merida(app.guardia_desde()) as hoy
+         app.fecha_local(app.guardia_desde(), app.zona_horaria_sesion()) as hoy
 ), act as (
   select e.*, pa.nombre_completo as nombre
     from public.estancias e join public.pacientes pa on pa.id = e.paciente_id
