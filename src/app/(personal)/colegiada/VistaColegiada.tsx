@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
   Avatar,
@@ -62,6 +62,7 @@ export function VistaColegiada({
   maximoEquipos,
   tienePasskey,
   recordado,
+  quirofano,
 }: {
   nombre: string;
   grupo: GrupoColegiada;
@@ -72,6 +73,8 @@ export function VistaColegiada({
   maximoEquipos: number;
   tienePasskey: boolean;
   recordado: boolean;
+  /** Lo de Quirófano en el lugar reservado (Q4A: el encabezado del ciclo); sin él, el aviso de espera. */
+  quirofano?: ReactNode;
 }) {
   const router = useRouter();
   const [ahora] = useState(() => new Date());
@@ -180,19 +183,25 @@ export function VistaColegiada({
       ) : null}
 
       {/* Lugar reservado: aquí pone Quirófano lo de la colegiada (calendario y compromisos). */}
-      <section
-        data-reservado-quirofano=""
-        aria-label="Quirófano"
-        className="esquina-continua flex flex-col items-center gap-3 rounded-grupo bg-superficie px-6 py-8 text-center shadow-tarjeta"
-      >
-        <IconoRecuadro icono="calendario" color="indigo" className="size-12! rounded-[12px]!" />
-        <div className="flex flex-col gap-1">
-          <h2 className="text-titulo-3 text-texto">Quirófano</h2>
-          <p className="text-subencabezado text-balance text-texto-secundario">
-            Aquí verás lo de la colegiada en Quirófano.
-          </p>
-        </div>
-      </section>
+      {quirofano ? (
+        <section data-reservado-quirofano="" aria-label="Quirófano" className="flex flex-col gap-3">
+          {quirofano}
+        </section>
+      ) : (
+        <section
+          data-reservado-quirofano=""
+          aria-label="Quirófano"
+          className="esquina-continua flex flex-col items-center gap-3 rounded-grupo bg-superficie px-6 py-8 text-center shadow-tarjeta"
+        >
+          <IconoRecuadro icono="calendario" color="indigo" className="size-12! rounded-[12px]!" />
+          <div className="flex flex-col gap-1">
+            <h2 className="text-titulo-3 text-texto">Quirófano</h2>
+            <p className="text-subencabezado text-balance text-texto-secundario">
+              Aquí verás lo de la colegiada en Quirófano.
+            </p>
+          </div>
+        </section>
+      )}
 
       <Lista
         titulo="Entrar"

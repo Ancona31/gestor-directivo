@@ -1370,7 +1370,39 @@ begin
     -- 0972 · Quirófano: quitar la urgencia de un ingreso anulado (interna, la llamará Piso).
     ('app.quirofano_anular_urgencia_de_estancia(uuid)', '{}'),
     -- 0980 · Quirófano: el jefe o su suplente pide el material al programar (de la sesión).
-    ('app.fn_pedir_material_simple(uuid, text, uuid)', '{authenticated}');
+    ('app.fn_pedir_material_simple(uuid, text, uuid)', '{authenticated}'),
+    -- 0981–0983 · Quirófano, ciclo de la colegiada (Q4A): reglas puras e internas sin grant;
+    -- lo del moderador y la lectura, authenticated.
+    ('app.rango_dias_valido(smallint[])', '{authenticated,service_role}'),  -- restricción CHECK
+    ('app.ve_colegiada()', '{authenticated}'),  -- política
+    ('app.colegiada_fila_fija()', '{}'),  -- disparador
+    ('app.colegiada_al_estrenar()', '{}'),  -- disparador
+    ('app.colegiada_sembrar(uuid, uuid)', '{}'),
+    ('app.lunes_de(date)', '{}'),
+    ('app.minutos_de(time)', '{}'),
+    ('app.colegiada_pausada(uuid)', '{}'),
+    ('app.fase_ciclo(timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)', '{}'),
+    ('app.colegiada_horario(uuid, public.colegiada_juntas, date)', '{}'),
+    ('app.colegiada_servicio_de_persona(uuid, uuid)', '{}'),
+    ('app.colegiada_exigir(uuid)', '{}'),
+    ('app.colegiada_junta_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_ciclo_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_abrir_interna(uuid, public.colegiada_juntas, date, timestamptz, uuid)', '{}'),
+    ('app.colegiada_proximo(uuid, uuid, timestamptz)', '{}'),
+    ('app.colegiada_motivo_fase(public.fase_ciclo)', '{}'),
+    ('app.colegiada_permisos_de(public.fase_ciclo, boolean, text, uuid)', '{}'),
+    ('app.colegiada_regla_carga(uuid, date, boolean)', '{}'),
+    ('app.colegiada_ciclo_json(public.colegiada_ciclos, boolean, timestamptz, boolean, text, uuid)', '{}'),
+    ('app.fn_guardar_junta(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_junta(uuid, integer)', '{authenticated}'),
+    ('app.fn_pausar_colegiada(boolean)', '{authenticated}'),
+    ('app.fn_abrir_ciclo(uuid)', '{authenticated}'),
+    ('app.fn_mover_junta(uuid, timestamptz, integer)', '{authenticated}'),
+    ('app.fn_iniciar_junta(uuid, integer)', '{authenticated}'),
+    ('app.fn_cerrar_colegiada(uuid, integer)', '{authenticated}'),
+    ('app.estado_colegiada()', '{authenticated}'),
+    ('app.colegiada_al_dia(uuid, timestamptz)', '{}'),
+    ('app.colegiada_al_dia_todas()', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
