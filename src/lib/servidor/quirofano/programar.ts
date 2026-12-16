@@ -356,19 +356,17 @@ export async function pedirMaterialAccion(
 }
 
 /**
- * ¿La sesión programa (jefe o suplente, con su servicio en el quirófano del hospital)? Lo dice la
- * base, como en el tablero (`app.tablero_servicio`, `puede_programar`), con un rango vacío.
+ * ¿La sesión es de quien programa (el jefe o su suplente)? Solo el rol (`app.es_jefe()`), no el
+ * estado del quirófano: si la unidad aún no lo tiene listo, el tablero lo dice al llegar. `null` si
+ * no se pudo saber (quien llama muestra el botón igual: el tablero valida y explica).
  */
-export async function puedoProgramarAccion(): Promise<boolean> {
+export async function puedoProgramarAccion(): Promise<boolean | null> {
   try {
     const cliente = await clienteServidor();
-    const { data, error } = await cliente.schema("app").rpc("tablero_servicio", {
-      p_desde: "2000-01-01",
-      p_hasta: "2000-01-01",
-    });
-    if (error) return false;
-    return (data as { puede_programar?: boolean } | null)?.puede_programar === true;
+    const { data, error } = await cliente.schema("app").rpc("es_jefe");
+    if (error) return null;
+    return data === true;
   } catch {
-    return false;
+    return null;
   }
 }

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
+  dispositivoDe,
   haySupabase,
   idDe,
   ipDePrueba,
@@ -61,6 +62,15 @@ async function sembrar() {
   ).estanciaId;
   await completarProtocolo(s, pa);
   await completarProtocolo(s, pb);
+  // A: «Listo · con recomendaciones» (VPO apta con recomendaciones), como la captura del jefe.
+  const residente = await dispositivoDe(servicioId, j.residente);
+  const { error } = await residente.schema("app").rpc("fn_capturar_valoracion", {
+    p_estancia: pa,
+    p_tipo: "vpo",
+    p_resultado: "apto_con_recomendaciones",
+    p_nota: "Suspender IECAs 24 h antes.",
+  } as never);
+  if (error) throw new Error(`valoración con recomendaciones: ${error.message}`);
   // B: Piso contestó «¿Requiere material? Sí» y nadie entregó el vale (detenido por material).
   const residenteId = uuid(await idDe(servicioId, j.residente));
   psql(`update public.estancias set requiere_material = true, requiere_material_en = now(),
@@ -113,7 +123,27 @@ const material = (id: string) =>
   psql(`select coalesce(string_agg(nombre || '|' || estado || '|' || (cirugia_id is not null), ','), '')
           from public.solicitudes_material where estancia_id = '${uuid(id)}' and anulada_en is null`);
 
-test("desde el censo «Programar» abre el tablero con el paciente tomado; material al programar y detenido por material", async ({
+const lugar = (id: string) =>
+  psql(`select p.fecha || ' ' || p.sala_id || ' ' || p.inicio
+          from public.programaciones_quirofano p join public.cirugias c on c.id = p.cirugia_id
+         where c.estancia_id = '${uuid(id)}' and p.liberada_en is null`);
+
+/** Arrastra con el ratón (como quirofano-programar). */
+async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
+  await desde.scrollIntoViewIfNeeded();
+  const a = (await desde.boundingBox())!;
+  const x0 = a.x + a.width / 2;
+  const y0 = a.y + Math.min(a.height / 2, 30);
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  await page.mouse.move(x0 + 12, y0 + 8, { steps: 3 });
+  await hasta.scrollIntoViewIfNeeded().catch(() => {});
+  const b = (await hasta.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 30), { steps: 12 });
+  await page.mouse.up();
+}
+
+test("jefe con su cuenta, listo con recomendaciones: desde el censo «Programar» abre el tablero con el paciente tomado; material al programar, detenido por material y mover con «Deshacer»", async ({
   page,
 }) => {
   const e = await sembrar();
@@ -126,6 +156,10 @@ test("desde el censo «Programar» abre el tablero con el paciente tomado; mater
     "listo",
     { timeout: 20_000 },
   );
+  await expect(page.locator("[data-estado-programar]")).toContainText("con recomendaciones");
+  // El jefe con su cuenta ve «Programar» (antes dependía del estado del quirófano y se escondía).
+  await expect(page.getByRole("link", { name: "Programar", exact: true })).toBeVisible();
+  await expect(page.getByText("La fecha la pone quien programa")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Algo lo detiene" })).toBeVisible();
   await page.getByRole("link", { name: "Programar", exact: true }).click();
 
@@ -157,4 +191,24 @@ test("desde el censo «Programar» abre el tablero con el paciente tomado; mater
   await programarEnLaHoja(page);
   await expect.poll(() => estado(e.pb)).toBe("programado");
   expect(material(e.pb)).toBe("Placa bloqueada 3.5|solicitado|true");
+
+  // 4. Mover la recién programada y «Deshacer» enseguida: regresa a donde estaba.
+  const antes = lugar(e.pb);
+  const tarjeta = page.locator(".qx-cx[data-cirugia]", { hasText: e.b });
+  const celdaAntes = await tarjeta.evaluate(
+    (el) => el.closest("[data-celda]")?.getAttribute("data-celda") ?? "",
+  );
+  // El mismo día, otro turno (hoy solo se cambia la sala o la hora; otro día, cualquiera).
+  const [dia, sala] = celdaAntes.split("|");
+  const destino = page
+    .locator(`[data-celda^="${dia}|${sala}|"]:not([data-celda="${celdaAntes}"])`)
+    .filter({ hasNotText: e.a })
+    .filter({ hasNotText: e.b })
+    .first();
+  expect(await destino.getAttribute("data-celda")).not.toBe(celdaAntes);
+  await arrastrar(page, tarjeta, destino);
+  await expect(page.getByRole("dialog", { name: "Programar" })).toHaveCount(0);
+  await expect.poll(() => lugar(e.pb)).not.toBe(antes);
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect.poll(() => lugar(e.pb)).toBe(antes);
 });

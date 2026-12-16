@@ -225,10 +225,13 @@ describe("pedir el material al programar (0980)", () => {
     expect(r).toMatchObject({ ok: false, codigo: "sin_permiso" });
   });
 
-  it("puedoProgramarAccion lee `puede_programar` del tablero; sin respuesta, no", async () => {
-    rpc.mockResolvedValueOnce({ data: { puede_programar: true }, error: null });
+  it("puedoProgramarAccion: solo el rol (es_jefe); si no se sabe, null", async () => {
+    rpc.mockResolvedValueOnce({ data: true, error: null });
     expect(await puedoProgramarAccion()).toBe(true);
-    rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "x" } });
+    expect(rpc).toHaveBeenLastCalledWith("es_jefe");
+    rpc.mockResolvedValueOnce({ data: false, error: null });
     expect(await puedoProgramarAccion()).toBe(false);
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "x" } });
+    expect(await puedoProgramarAccion()).toBeNull();
   });
 });
