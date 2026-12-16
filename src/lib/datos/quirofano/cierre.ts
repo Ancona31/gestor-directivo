@@ -117,3 +117,43 @@ export async function leerSinCierre(cliente: ClienteSupabase): Promise<SinCierre
   const { data, error } = await cliente.schema("app").rpc("sin_cierre_registrado");
   return error || !Array.isArray(data) ? [] : (data as unknown as SinCierreBd[]);
 }
+
+/**
+ * Cirugías ya cerradas de un internado (estancia viva) sin salida del operado: las que se cerraron
+ * antes de que el cierre preguntara «¿Cómo sale?» (0964). En el tablero llevan «Falta decir cómo
+ * sale». Recibe las realizadas que se ven (`cirugia_id` y `estancia_id`); devuelve sus `cirugia_id`.
+ * RLS deja ver solo las del servicio de la sesión; si algo falla, ninguna.
+ */
+export async function leerSinComoSale(
+  cliente: ClienteSupabase,
+  realizadas: readonly { cirugia_id: string; estancia_id: string | null }[],
+): Promise<Set<string>> {
+  const conEstancia = realizadas.filter(
+    (c): c is { cirugia_id: string; estancia_id: string } =>
+      UUID.test(c.cirugia_id) && !!c.estancia_id && UUID.test(c.estancia_id),
+  );
+  if (!conEstancia.length) return new Set();
+  const [vivas, salidas] = await Promise.all([
+    cliente
+      .from("estancias")
+      .select("id")
+      .in("id", [...new Set(conEstancia.map((c) => c.estancia_id))])
+      .is("egreso_en", null)
+      .is("invalidada_en", null),
+    cliente
+      .from("salidas_operado")
+      .select("cirugia_id")
+      .in(
+        "cirugia_id",
+        conEstancia.map((c) => c.cirugia_id),
+      ),
+  ]);
+  if (vivas.error || salidas.error) return new Set();
+  const viva = new Set((vivas.data ?? []).map((x) => x.id));
+  const conSalida = new Set((salidas.data ?? []).map((x) => x.cirugia_id));
+  return new Set(
+    conEstancia
+      .filter((c) => viva.has(c.estancia_id) && !conSalida.has(c.cirugia_id))
+      .map((c) => c.cirugia_id),
+  );
+}

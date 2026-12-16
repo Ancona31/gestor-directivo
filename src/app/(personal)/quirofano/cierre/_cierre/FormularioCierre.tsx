@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { Aviso, Boton, BurbujaIcono, Icono, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
@@ -17,12 +17,12 @@ import {
   AYUDA_HERIDA,
   HERIDAS,
   PASO_MINUTOS,
-  RAZONES_EVOLUCION,
   SALIDAS_OPERADO,
   SANGRADO_RAPIDO,
   datosCierre,
   datosNoRealizada,
   estadoInicial,
+  faltaSale,
   faltan,
   pideHb,
   sangradoMl,
@@ -37,14 +37,17 @@ import {
   noRealizadaAccion,
   type ResultadoCerrar,
 } from "@/lib/servidor/quirofano/cierre";
+import { PreguntasSale } from "./ComoSale";
+import { Pregunta } from "./Pregunta";
 import "./cierre.css";
 
 /**
  * Cierre de una cirugía (quirofano-dia.md §3 y §4; maqueta «Cierre por QR»): el mismo formulario
- * para el QR de la hoja y para «Cerrar a mano». En orden y con el menor número de toques (caso
- * normal: 7; internado, 8: «¿Cómo sale?», 0964). El tipo de herida nunca viene marcado. Si no se
- * realizó: suspendida (se reprograma) o cancelada (ya no se opera) con su causa oficial, en dos toques
- * (grupo y motivo).
+ * para el QR de la hoja, «Cerrar a mano» y el pendiente «sin cierre». Empieza con «¿Se operó?»
+ * (el jefe, 16-dic): los tres desenlaces en la misma pantalla. Ya en su día viene en «Sí»; en orden
+ * y con el menor número de toques (caso normal: 6; internado, 7: «¿Cómo sale?», 0964). El tipo de
+ * herida nunca viene marcado. «No se operó»: se suspendió (se reprograma) o se canceló (ya no se
+ * opera) con su causa oficial, en dos toques (grupo y motivo).
  */
 
 type Fin =
@@ -58,44 +61,6 @@ const hora = (ms: number, zona: string) =>
     minute: "2-digit",
     hourCycle: "h23",
   }).format(new Date(ms));
-
-function Pregunta({
-  titulo,
-  nota,
-  pendiente,
-  falta,
-  children,
-  id,
-}: {
-  titulo: ReactNode;
-  nota?: ReactNode;
-  pendiente?: boolean;
-  /** Mensaje en rojo (solo tras intentar guardar). */
-  falta?: string | null;
-  children: ReactNode;
-  id?: string;
-}) {
-  return (
-    <section
-      className="cz-qb"
-      data-pendiente={pendiente ? "" : undefined}
-      data-falta={falta ? "" : undefined}
-      data-pregunta={id}
-    >
-      <h3 className="cz-qt">
-        {titulo}
-        {nota ? <small>{nota}</small> : null}
-      </h3>
-      {children}
-      {falta ? (
-        <p className="cz-qf" role="alert">
-          <Icono nombre="atencion" tamano={15} />
-          {falta}
-        </p>
-      ) : null}
-    </section>
-  );
-}
 
 function SiNo({
   valor,
@@ -158,6 +123,7 @@ export function FormularioCierre({
       })),
       ahora,
       internado: c.internado === true,
+      cerrable: c.cerrable,
     }),
   );
   const [intento, setIntento] = useState(false);
@@ -240,13 +206,14 @@ export function FormularioCierre({
       ) : null}
 
       <Pregunta
-        titulo="¿Se realizó la cirugía?"
+        titulo="¿Se operó?"
         pendiente={e.realizada === null}
-        falta={marca("si se realizó") ? "Falta decir si se realizó." : null}
+        falta={marca("si se operó") ? "Falta decir si se operó." : null}
         id="realizada"
       >
         <SiNo
-          etiqueta="¿Se realizó la cirugía?"
+          etiqueta="¿Se operó?"
+          no="No se operó"
           valor={e.realizada}
           siDeshabilitado={!c.cerrable}
           alElegir={(v) => cambiar((x) => ({ ...x, realizada: v }))}
@@ -601,74 +568,11 @@ export function FormularioCierre({
           </Pregunta>
 
           {e.internado ? (
-            <>
-              <Pregunta
-                titulo="¿Cómo sale?"
-                pendiente={e.sale === null}
-                falta={marca("cómo sale") ? "Falta decir cómo sale." : null}
-                id="sale"
-              >
-                <div className="cz-yn cz-3" role="group" aria-label="¿Cómo sale?">
-                  {SALIDAS_OPERADO.map((o) => (
-                    <button
-                      key={o.clave}
-                      type="button"
-                      aria-pressed={e.sale === o.clave}
-                      onClick={() => cambiar((x) => ({ ...x, sale: o.clave }))}
-                    >
-                      {o.texto}
-                      <small>{o.nota}</small>
-                    </button>
-                  ))}
-                </div>
-              </Pregunta>
-              {e.sale === "en_evolucion" ? (
-                <Pregunta
-                  titulo="¿Por qué sigue en evolución?"
-                  pendiente={
-                    e.razon === null || (e.razon === "peticion_base" && !e.razonTexto.trim())
-                  }
-                  falta={
-                    marca("por qué sigue en evolución")
-                      ? e.razon === "peticion_base"
-                        ? "Escribe la razón del médico de base."
-                        : "Falta decir por qué."
-                      : null
-                  }
-                  id="razon"
-                >
-                  <div className="cz-ml" role="group" aria-label="¿Por qué sigue en evolución?">
-                    {RAZONES_EVOLUCION.map((r) => (
-                      <button
-                        key={r.clave}
-                        type="button"
-                        className="cz-op"
-                        aria-pressed={e.razon === r.clave}
-                        onClick={() => cambiar((x) => ({ ...x, razon: r.clave }))}
-                      >
-                        <span className="cz-ck" aria-hidden="true" />
-                        {r.texto}
-                      </button>
-                    ))}
-                  </div>
-                  {e.razon === "peticion_base" ? (
-                    <div className="cz-grp mt-2">
-                      <div className="cz-set">
-                        <input
-                          className="cz-in"
-                          value={e.razonTexto}
-                          maxLength={250}
-                          autoFocus
-                          placeholder="La razón, en pocas palabras"
-                          aria-label="Razón del médico de base"
-                          onChange={(ev) => cambiar((x) => ({ ...x, razonTexto: ev.target.value }))}
-                        />
-                      </div>
-                    </div>
-                  ) : null}
-                </Pregunta>
-              ) : null}
-            </>
+            <PreguntasSale
+              valor={e}
+              marca={intento ? faltaSale(e) : null}
+              alCambiar={(v) => cambiar((x) => ({ ...x, ...v }))}
+            />
           ) : null}
         </>
       ) : null}
@@ -686,8 +590,8 @@ export function FormularioCierre({
             <div className="cz-yn" role="group" aria-label="¿Qué pasó?">
               {(
                 [
-                  ["suspendida", "Suspendida", "se reprograma"],
-                  ["cancelada", "Cancelada", "ya no se opera"],
+                  ["suspendida", "Se suspendió", "se reprograma"],
+                  ["cancelada", "Se canceló", "ya no se opera"],
                 ] as const
               ).map(([v, t, s]) => (
                 <button

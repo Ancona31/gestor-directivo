@@ -13,7 +13,7 @@ import { diaSemana, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirof
 import { leerColaPiso, leerTableroServicio } from "@/lib/datos/quirofano/programacion";
 import { leerPublicaciones } from "@/lib/datos/quirofano/publicacion";
 import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
-import { leerColaSuspendidas, leerSinCierre } from "@/lib/datos/quirofano/cierre";
+import { leerColaSuspendidas, leerSinCierre, leerSinComoSale } from "@/lib/datos/quirofano/cierre";
 import {
   leerUrgenciasDeLaGuardia,
   type UrgenciasDeLaGuardia as DatosUrgencias,
@@ -106,6 +106,11 @@ async function Contenido({
     ]);
   if (!tablero || !tablero.servicio_hospital)
     return <SinQuirofano quien={quien} urgencias={urgencias} />;
+  // Cerradas de un internado sin «¿Cómo sale?» (las de antes de 0964): «Falta decir cómo sale».
+  const sinComoSale = await leerSinComoSale(
+    cliente,
+    (tablero.cirugias ?? []).filter((c) => c.estado === "realizada"),
+  ).catch(() => new Set<string>());
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{ yo: null }}>
       <div className="qy-pantalla">
@@ -114,6 +119,7 @@ async function Contenido({
           piso={piso}
           externa={externa}
           suspendidas={suspendidas}
+          sinComoSale={[...sinComoSale]}
           reglas={
             vigencias
               ? {
