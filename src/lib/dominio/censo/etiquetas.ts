@@ -331,7 +331,7 @@ export const ETIQUETA_TAREA_PREPARACION: Record<TareaPreparacion, string> = {
   indicaciones: "Indicaciones prequirúrgicas",
   suspender_anticoagulante: "Suspender anticoagulante",
   antibiotico: "Antibiótico profiláctico",
-  preparar_quirofano: "Preparar para quirófano",
+  preparar_quirofano: "Preparar para quirófano · indicaciones y antibiótico",
   cruzar_paquetes: "Cruzar paquetes",
 };
 
