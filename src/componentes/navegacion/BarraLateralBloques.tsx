@@ -354,9 +354,16 @@ export function BarraLateralBloques({
           <b className="texto-sobre-vidrio line-clamp-2 text-[0.875rem]/[1.0625rem] font-bold tracking-[-0.02em] text-texto">
             {servicio ?? NOMBRE_PRODUCTO}
           </b>
-          <small className="texto-sobre-vidrio flex items-center gap-1 truncate text-[0.75rem]/[1rem] text-texto-secundario">
-            <Icono nombre="atencion" tamano={11} grosor={2.4} className="text-amarillo-texto" />
-            Datos de prueba{esJefe ? " · Jefatura" : ""}
+          {/* Con el botón de plegar al lado ya no cabe «Datos de prueba · Jefatura» en un renglón:
+              pasa al segundo en lugar de quedar en «…». */}
+          <small className="texto-sobre-vidrio flex items-start gap-1 text-[0.75rem]/[1rem] text-texto-secundario">
+            <Icono
+              nombre="atencion"
+              tamano={11}
+              grosor={2.4}
+              className="mt-[0.15625rem] shrink-0 text-amarillo-texto"
+            />
+            <span className="min-w-0">Datos de prueba{esJefe ? " · Jefatura" : ""}</span>
           </small>
         </span>
         <BotonPlegarBarra className="-my-1 -mr-1 plegada:m-0" />

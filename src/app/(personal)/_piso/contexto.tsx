@@ -1071,8 +1071,9 @@ export function ProveedorPiso({
                 etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
                 texto: "Foto",
                 icono: "camara" as NombreIcono,
+                // Como los demás botones de foto (p9): primero «Tomar foto» o «Elegir de la galería».
                 alElegir: () =>
-                  foto.current?.tomar({
+                  tomarFoto({
                     pendienteId: p.pendienteId,
                     estanciaId: p.estanciaId,
                     tipo: tipoFoto,
