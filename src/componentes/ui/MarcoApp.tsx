@@ -79,7 +79,10 @@ export function MarcoApp({
         id="contenido"
         className={clases(
           "flex flex-1 flex-col pb-[calc(env(safe-area-inset-bottom)+6.5rem)] md:pb-8",
-          denso ? "md:pb-2 md:pl-[15.5rem] lg:pl-[16.25rem]" : "md:pl-[16rem] lg:pl-[18.5rem]",
+          // El espacio de la barra lateral (abierta o plegada) sale de --reserva-barra-lateral.
+          denso
+            ? "md:pb-2 md:pl-(--reserva-barra-lateral)"
+            : "md:pl-[calc(var(--reserva-barra-lateral)+0.25rem)] lg:pl-[calc(var(--reserva-barra-lateral)+2.75rem)]",
         )}
       >
         {children}

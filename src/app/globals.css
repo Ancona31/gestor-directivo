@@ -134,6 +134,22 @@
    (15 px, filas de 48). Las tabletas táctiles conservan el tamaño de teléfono. */
 @custom-variant escritorio (@media (min-width: 64rem) and (pointer: fine));
 
+/* Barra lateral plegada (src/lib/navegacion/barra-lateral.ts): de 768 a 1023 px de fábrica
+   (iPad vertical) salvo que en ese ancho la abrieran; desde 1024 px solo si ahí la plegaron. Los
+   atributos de <html> los pone el guion del <head> y el botón de la barra. */
+@custom-variant plegada {
+  @media (width >= 48rem) and (width < 64rem) {
+    :root:not([data-barra-angosta="abierta"]) & {
+      @slot;
+    }
+  }
+  @media (width >= 64rem) {
+    :root[data-barra-amplia="plegada"] & {
+      @slot;
+    }
+  }
+}
+
 /* Oscuro según la apariencia de cada persona (src/lib/apariencia/): forzado con
    data-apariencia="oscura" en <html>, o el del sistema con "automatica" (o sin atributo). Con
    "clara" nunca. La usan el bloque de tokens oscuros y las utilidades dark:. */
@@ -1208,7 +1224,35 @@
 /* La pantalla de atrás se retrae un poco mientras hay una alerta, hoja de
    acciones o menú abiertos (las Hojas la mueven ellas mismas, con el dedo). */
 [data-escena] {
-  transition: scale var(--duracion-lenta) var(--ease-resorte);
+  transition:
+    scale var(--duracion-lenta) var(--ease-resorte),
+    padding-left var(--duracion-media) var(--ease-salida);
+}
+
+/* Ancho de la barra lateral (tableta y escritorio) y el espacio que el contenido y lo fijo le
+   dejan a la izquierda: una sola variable para todos (--reserva-barra-lateral; 0 en el teléfono).
+   Plegada, tira de 60 px solo con íconos; la variante `plegada:` sigue las mismas reglas. */
+:root {
+  --barra-lateral-abierta: 14.5rem;
+  --barra-lateral-plegada: 3.75rem;
+  --ancho-barra-lateral: var(--barra-lateral-abierta);
+  --reserva-barra-lateral: 0px;
+}
+@media (width >= 48rem) {
+  :root {
+    /* 0.625rem de margen a cada lado de la barra flotante. */
+    --reserva-barra-lateral: calc(var(--ancho-barra-lateral) + 1.25rem);
+  }
+}
+@media (width >= 48rem) and (width < 64rem) {
+  :root:not([data-barra-angosta="abierta"]) {
+    --ancho-barra-lateral: var(--barra-lateral-plegada);
+  }
+}
+@media (width >= 64rem) {
+  :root[data-barra-amplia="plegada"] {
+    --ancho-barra-lateral: var(--barra-lateral-plegada);
+  }
 }
 html:has(dialog[data-retrae][open]:not([data-cerrando])) [data-escena],
 html[data-menu-abierto] [data-escena] {

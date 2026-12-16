@@ -291,7 +291,7 @@ export function PantallaEmpujada({
         style={{ visibility: "hidden", transform: "translate3d(100%,0,0)" }}
         className={clases(
           "fixed inset-0 z-[22] touch-pan-y bg-fondo shadow-[-10px_0_30px_-6px_var(--sombra-2)] will-change-transform",
-          "md:left-[15.5rem]",
+          "md:left-(--reserva-barra-lateral)",
           ocultaDesde === "lg" ? "lg:hidden" : "md:hidden",
         )}
       >
