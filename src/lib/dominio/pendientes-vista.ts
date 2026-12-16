@@ -277,3 +277,25 @@ export function textoPlegados(g: Pick<GrupoDeVista, "hechos" | "noAplica">): str
   if (g.noAplica) partes.push(`${g.noAplica} ya no aplica`);
   return partes.length ? partes.join(" · ") : null;
 }
+
+/**
+ * Lo que dice el lector de pantalla de una cama (o un tipo) en la lista de la izquierda del iPad,
+ * sobre todo en el riel angosto, donde solo se ve el número: «Cama 304, Maria Enendina Vazquez,
+ * 2 de 5 hechos, prioritario».
+ */
+export function etiquetaDeGrupo(
+  g: Pick<GrupoDeVista, "paciente" | "titulo" | "avance" | "completo" | "prioritario">,
+): string {
+  const partes: string[] = [];
+  if (g.paciente) {
+    partes.push(
+      g.paciente.cama && !g.paciente.egresado
+        ? `Cama ${g.paciente.cama}`
+        : lugarDelPaciente(g.paciente),
+    );
+  }
+  partes.push(g.titulo);
+  partes.push(g.completo ? "completo" : `${g.avance.hechos} de ${g.avance.total} hechos`);
+  if (g.prioritario) partes.push("prioritario");
+  return partes.join(", ");
+}

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { PacienteDeHoy, PedidoDeHoy } from "./pendientes-de-hoy";
-import { armarVistaPendientes, avanceDe, grupoDeTipo, textoPlegados } from "./pendientes-vista";
+import {
+  armarVistaPendientes,
+  avanceDe,
+  etiquetaDeGrupo,
+  grupoDeTipo,
+  textoPlegados,
+} from "./pendientes-vista";
 
 let n = 0;
 function pedido(o: Partial<PedidoDeHoy> = {}): PedidoDeHoy {
@@ -139,5 +145,51 @@ describe("orden y plegado", () => {
     const labs = v.grupos[1];
     expect(labs.abiertos.map((p) => p.estanciaId)).toEqual(["e301", "e304"]);
     expect(labs.camas).toEqual(["301", "304"]);
+  });
+});
+
+describe("etiquetaDeGrupo", () => {
+  const avance = { hechos: 2, total: 5, porcentaje: 40 };
+  it("cama: número, nombre completo y avance", () => {
+    const p = paciente("304", { nombre: "Maria Enendina Vazquez Ficticia" });
+    expect(
+      etiquetaDeGrupo({
+        paciente: p,
+        titulo: p.nombre,
+        avance,
+        completo: false,
+        prioritario: true,
+      }),
+    ).toBe("Cama 304, Maria Enendina Vazquez Ficticia, 2 de 5 hechos, prioritario");
+    expect(
+      etiquetaDeGrupo({
+        paciente: p,
+        titulo: p.nombre,
+        avance,
+        completo: true,
+        prioritario: false,
+      }),
+    ).toBe("Cama 304, Maria Enendina Vazquez Ficticia, completo");
+  });
+  it("sin cama: el lugar tal cual; por tipo: solo el título", () => {
+    const p = paciente("", { cama: null, nombre: "Sin Cama Ficticio" });
+    expect(
+      etiquetaDeGrupo({
+        paciente: p,
+        titulo: p.nombre,
+        avance,
+        completo: false,
+        prioritario: false,
+      }),
+    ).toBe("Sin cama, Sin Cama Ficticio, 2 de 5 hechos");
+    expect(
+      etiquetaDeGrupo({
+        paciente: null,
+        titulo: "Laboratorios",
+        avance,
+        completo: false,
+        prioritario: false,
+      }),
+    ).toBe("Laboratorios, 2 de 5 hechos");
   });
 });
