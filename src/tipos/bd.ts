@@ -2892,6 +2892,9 @@ export type Database = {
 "puede_subir_objeto":
 { Args: { "p_bucket": string,"p_ruta": string }; Returns: boolean
                            },
+"quirofano_anular_urgencia_de_estancia":
+{ Args: { "p_estancia": string }; Returns: number
+                           },
 "quirofano_aviso_cirujano":
 { Args: { "p_cirujano": string,"p_fecha": string,"p_servicio": string }; Returns: Json
                            },
@@ -4400,14 +4403,14 @@ isOneToOne: false
                   ]
                 },"cirugia_urgencias": {
                   Row: {
-                    "actualizado_en": string,"cirugia_id": string,"clave_idempotencia": string,"creado_en": string,"edad": number | null,"entrada_en": string,"folio_texto": string,"guardia": string,"id": string,"motivo": string,"motivo_texto": string | null,"servicio_id": string,"solicitada_en": string,"solicitada_por": string,"unidad_id": string,"version": number
+                    "actualizado_en": string,"anulada_en": string | null,"anulada_motivo": string | null,"cirugia_id": string,"clave_idempotencia": string,"creado_en": string,"edad": number | null,"entrada_en": string,"folio_texto": string,"guardia": string,"id": string,"motivo": string,"motivo_texto": string | null,"servicio_id": string,"solicitada_en": string,"solicitada_por": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"cirugia_id": string,"clave_idempotencia": string,"creado_en"?: string,"edad"?: number | null,"entrada_en": string,"folio_texto": string,"guardia": string,"id"?: string,"motivo": string,"motivo_texto"?: string | null,"servicio_id": string,"solicitada_en"?: string,"solicitada_por": string,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"anulada_motivo"?: string | null,"cirugia_id": string,"clave_idempotencia": string,"creado_en"?: string,"edad"?: number | null,"entrada_en": string,"folio_texto": string,"guardia": string,"id"?: string,"motivo": string,"motivo_texto"?: string | null,"servicio_id": string,"solicitada_en"?: string,"solicitada_por": string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"cirugia_id"?: string,"clave_idempotencia"?: string,"creado_en"?: string,"edad"?: number | null,"entrada_en"?: string,"folio_texto"?: string,"guardia"?: string,"id"?: string,"motivo"?: string,"motivo_texto"?: string | null,"servicio_id"?: string,"solicitada_en"?: string,"solicitada_por"?: string,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"anulada_motivo"?: string | null,"cirugia_id"?: string,"clave_idempotencia"?: string,"creado_en"?: string,"edad"?: number | null,"entrada_en"?: string,"folio_texto"?: string,"guardia"?: string,"id"?: string,"motivo"?: string,"motivo_texto"?: string | null,"servicio_id"?: string,"solicitada_en"?: string,"solicitada_por"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

@@ -141,6 +141,7 @@ export function TableroConectado({
   externa,
   suspendidas = [],
   sinComoSale = [],
+  hojasImpresas = [],
   reglas,
   publicaciones,
   huella,
@@ -168,6 +169,8 @@ export function TableroConectado({
   suspendidas?: SuspendidaBd[];
   /** Cerradas de un internado sin «¿Cómo sale?» (`cirugia_id`): «Falta decir cómo sale». */
   sinComoSale?: readonly string[];
+  /** Con su hoja quirúrgica ya impresa (`cirugia_id`): «Reimprimir hoja»; las demás, «Imprimir hoja». */
+  hojasImpresas?: readonly string[];
   /** Vigencias, semáforo de espera y «prolongada» del servicio (Q2B); sin ellas, las de fábrica. */
   reglas?: ReglasExterna;
   huella: string | null;
@@ -199,23 +202,26 @@ export function TableroConectado({
       Object.values(publicaciones?.dias ?? {}).flatMap((p) => [...programacionesCambiadas(p)]),
     );
     const sinSale = new Set(sinComoSale);
-    if (!cambiadas.size && !sinSale.size) return d;
+    const impresas = new Set(hojasImpresas);
+    if (!cambiadas.size && !sinSale.size && !impresas.size) return d;
     return {
       ...d,
       cirugias: d.cirugias.map((c) => {
         const x = cambiadas.get(c.id);
         const bd = d.cirugiasBd.get(c.id);
         const faltaComoSale = c.estado === "realizada" && !!bd && sinSale.has(bd);
-        return x || faltaComoSale
+        const hojaImpresa = !!bd && impresas.has(bd);
+        return x || faltaComoSale || hojaImpresa
           ? {
               ...c,
               ...(x ? { cambioTrasPublicar: { texto: textoCambio(x) } } : {}),
               ...(faltaComoSale ? { faltaComoSale } : {}),
+              ...(hojaImpresa ? { hojaImpresa } : {}),
             }
           : c;
       }),
     };
-  }, [tablero, piso, externa, reglas, suspendidas, publicaciones, sinComoSale]);
+  }, [tablero, piso, externa, reglas, suspendidas, publicaciones, sinComoSale, hojasImpresas]);
   /** El último lote de cada cirugía movida aquí (para «Deshacer»). */
   const lotes = useRef(new Map<string, string>());
   useQuirofanoEnVivo(huella, tablero.desde, tablero.hasta);

@@ -1355,7 +1355,9 @@ begin
     -- 0970 · Piso: lo que tiene su pantalla no se da por hecho con un toque (interna, sin grant).
     ('app.pendiente_se_cierra_haciendo(public.pendientes)', '{}'),
     -- 0971 · Piso: «Cerrar la cirugía» solo sale de Quirófano (la leen las funciones de pantalla).
-    ('app.pendiente_es_cierre_de_cirugia(public.pendientes)', '{authenticated}');
+    ('app.pendiente_es_cierre_de_cirugia(public.pendientes)', '{authenticated}'),
+    -- 0972 · Quirófano: quitar la urgencia de un ingreso anulado (interna, la llamará Piso).
+    ('app.quirofano_anular_urgencia_de_estancia(uuid)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

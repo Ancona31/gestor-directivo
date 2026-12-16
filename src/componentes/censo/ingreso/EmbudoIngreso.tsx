@@ -93,12 +93,12 @@ import { digitoVerificadorNss, validarNss } from "@/lib/dominio/nss";
 import {
   buscarCirugiasLigables,
   buscarDiagnosticos,
-  buscarOperacion,
   buscarPorNss,
   confirmarIngreso,
   type ClavesIngreso,
 } from "@/app/(personal)/censo/ingresar/acciones";
-import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
+import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
+import { buscarOperacionExterna } from "@/lib/servidor/quirofano/solicitud-externa";
 import { MOTIVOS_URGENCIA, nombreMotivo } from "@/lib/dominio/quirofano/urgencias";
 import {
   CRONICAS,
@@ -1544,9 +1544,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           pregunta: "¿Qué cirugía se le hizo?",
           ayuda: "Queda registrada como cirugía de urgencia de la guardia en Quirófano.",
           contenido: (
-            <BuscadorCie
-              catalogo="cie9"
-              buscar={buscarOperacion}
+            // El buscador de procedimientos de Quirófano (solo cirugías, jerga del cirujano y
+            // sugerencias), el mismo de «Solicitar cirugía de urgencia».
+            <BuscadorProcedimiento
+              buscar={buscarOperacionExterna}
               codigo={
                 d.operacion
                   ? { codigo: d.operacion.cie9, descripcion: d.operacion.descripcion }

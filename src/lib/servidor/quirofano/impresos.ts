@@ -24,8 +24,9 @@ import { leerIdentidad, logosParaImprimir } from "../identidad";
  * lecturas (lo hace la misma función de la base). Sin caché.
  *
  *  - Hoja del día: todo el servicio.
- *  - Hojas quirúrgicas: todas las del día (y la primera de cada cirugía), jefe o suplente; reimprimir
- *    la de una cirugía, todo el servicio con su nombre (0966). Cada hoja lleva el QR de su cirugía
+ *  - Hojas quirúrgicas: todas las del día (o varias a la vez), jefe o suplente; imprimir o
+ *    reimprimir la de UNA cirugía, todo el servicio con su nombre (0966; 0972: también la primera
+ *    vez). Cada hoja lleva el QR de su cirugía
  *    (`<origen>/q/<código>`, el mismo en cada reimpresión y al reprogramar) y el código de barras de
  *    su folio.
  *
@@ -128,9 +129,9 @@ export async function generarHojasQuirurgicas(
 }
 
 /**
- * Reimprimir la hoja quirúrgica de UNA cirugía por su id (detalle de «Mi servicio», ficha de Piso):
- * la base busca su programación viva en el servicio de la sesión. Todo el servicio con su nombre, si
- * su hoja ya se imprimió alguna vez (la primera es del jefe o su suplente).
+ * Imprimir (o reimprimir) la hoja quirúrgica de UNA cirugía por su id (ficha de Piso): la base busca
+ * su programación viva en el servicio de la sesión. Todo el servicio con su nombre, también la
+ * primera vez (0972).
  */
 export async function generarHojaDeCirugia(
   cliente: ClienteSupabase,

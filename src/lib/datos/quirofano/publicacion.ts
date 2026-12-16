@@ -22,3 +22,29 @@ export async function leerPublicaciones(
     .rpc("publicaciones_rango", { p_desde: desde, p_hasta: hasta });
   return error || !data ? null : estadoPublicacionesDeLaBase(data);
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * De las cirugías que se ven (`cirugia_id`), las que ya tienen su hoja quirúrgica impresa alguna vez
+ * (`impresos_quirofano`, 0930): en su detalle el botón dice «Reimprimir hoja»; si no, «Imprimir hoja»
+ * (0972: la primera también la imprime cualquiera del servicio). RLS deja ver solo lo del servicio
+ * de la sesión; si algo falla, ninguna (el botón dice «Imprimir hoja»: la base decide igual).
+ */
+export async function leerHojasImpresas(
+  cliente: ClienteSupabase,
+  cirugias: readonly string[],
+): Promise<Set<string>> {
+  const ids = [...new Set(cirugias.filter((c) => UUID.test(c)))];
+  const impresas = new Set<string>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await cliente
+      .from("impresos_quirofano")
+      .select("cirugia_id")
+      .eq("tipo", "hoja_quirurgica")
+      .in("cirugia_id", ids.slice(i, i + 100));
+    if (error) return new Set();
+    for (const x of data ?? []) if (x.cirugia_id) impresas.add(x.cirugia_id);
+  }
+  return impresas;
+}
