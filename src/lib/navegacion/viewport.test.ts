@@ -3,6 +3,7 @@ import {
   anclajeAplica,
   contenidoAlterno,
   desfaseDelViewport,
+  desfaseEstable,
   type MedidaViewport,
 } from "./viewport";
 
@@ -32,12 +33,43 @@ describe("desfaseDelViewport", () => {
     expect(desfaseDelViewport({ ...base, altoVisible: 500, escribiendo: true })).toBe(0);
   });
 
-  it("toma en cuenta el desplazamiento de lo visible", () => {
-    expect(desfaseDelViewport({ ...base, altoVisible: 800, desplazamientoVisible: 44 })).toBe(0);
+  it("no se fía de lo visible movido sin zoom ni teclado (rebote)", () => {
+    expect(desfaseDelViewport({ ...base, altoVisible: 800, desplazamientoVisible: 44 })).toBe(null);
+    expect(desfaseDelViewport({ ...base, centinela: 700, desplazamientoVisible: -120 })).toBe(null);
+  });
+
+  it("no mide mientras la página rebota arriba o abajo", () => {
+    const pagina = { desplazamientoMaximo: 1200 };
+    expect(desfaseDelViewport({ ...base, ...pagina, centinela: 600, desplazamiento: -80 })).toBe(
+      null,
+    );
+    expect(desfaseDelViewport({ ...base, ...pagina, centinela: 600, desplazamiento: 1290 })).toBe(
+      null,
+    );
+    // Dentro de sus límites, sí.
+    expect(desfaseDelViewport({ ...base, ...pagina, centinela: 390, desplazamiento: 1200 })).toBe(
+      454,
+    );
+  });
+
+  it("descarta desfases absurdos", () => {
+    expect(desfaseDelViewport({ ...base, centinela: -10 })).toBe(null);
+    expect(desfaseDelViewport({ ...base, centinela: 2600 })).toBe(null);
   });
 
   it("ignora medidas no numéricas", () => {
     expect(desfaseDelViewport({ ...base, centinela: Number.NaN })).toBe(0);
+  });
+});
+
+describe("desfaseEstable", () => {
+  it("solo vale si dos medidas seguidas son fiables y casi iguales", () => {
+    expect(desfaseEstable(454, 454)).toBe(454);
+    expect(desfaseEstable(453, 454)).toBe(454);
+    expect(desfaseEstable(0, 0)).toBe(0);
+    expect(desfaseEstable(120, 60)).toBe(null);
+    expect(desfaseEstable(null, 0)).toBe(null);
+    expect(desfaseEstable(454, null)).toBe(null);
   });
 });
 

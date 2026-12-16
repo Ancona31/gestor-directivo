@@ -27,18 +27,47 @@ export interface MedidaViewport {
   escala: number;
   /** Hay un campo de texto enfocado (el teclado en pantalla encoge lo visible). */
   escribiendo: boolean;
+  /** window.scrollY: fuera de [0, desplazamientoMaximo] la página está rebotando. */
+  desplazamiento?: number;
+  /** scrollHeight − innerHeight del documento. */
+  desplazamientoMaximo?: number;
 }
 
 /**
  * Cuántos px separan el fondo del viewport de diseño (donde se anclan los fijos) del fondo de lo
- * que se ve; 0 si coinciden o si la medida no es comparable (zoom o teclado).
+ * que se ve:
+ *  - 0 si coinciden, o con zoom o teclado (no son comparables y no hay nada que compensar);
+ *  - null si la medida no es fiable ahora: la página rebota (desplazamiento fuera de sus límites,
+ *    lo visible movido sin zoom ni teclado) o el resultado es absurdo (centinela arriba del todo o a más de dos pantallas).
+ *    Con null no se toca nada. El rebote de iOS (estirar más allá del principio o del final)
+ *    daba aquí valores de cientos de px y mandaba la barra de pestañas a media pantalla.
  */
-export function desfaseDelViewport(m: MedidaViewport): number {
+export function desfaseDelViewport(m: MedidaViewport): number | null {
   if (m.escribiendo || Math.abs(m.escala - 1) > 0.01) return 0;
   if (!Number.isFinite(m.centinela) || !Number.isFinite(m.altoVisible)) return 0;
-  const fondoVisible = m.altoVisible + m.desplazamientoVisible;
-  const d = Math.round(fondoVisible - m.centinela);
-  return Math.abs(d) > TOLERANCIA_DESFASE_PX ? d : 0;
+  if (Math.abs(m.desplazamientoVisible) > TOLERANCIA_DESFASE_PX) return null;
+  if (
+    m.desplazamiento !== undefined &&
+    (m.desplazamiento < -TOLERANCIA_DESFASE_PX ||
+      (m.desplazamientoMaximo !== undefined &&
+        m.desplazamiento > Math.max(0, m.desplazamientoMaximo) + TOLERANCIA_DESFASE_PX))
+  )
+    return null;
+  const d = Math.round(m.altoVisible + m.desplazamientoVisible - m.centinela);
+  if (Math.abs(d) <= TOLERANCIA_DESFASE_PX) return 0;
+  // El centinela vive en el fondo de un viewport de diseño: nunca arriba del todo ni a más de dos
+  // pantallas del fondo visible.
+  if (m.centinela <= 0 || Math.abs(d) > 2 * m.altoVisible) return null;
+  return d;
+}
+
+/**
+ * Dos medidas separadas por un par de cuadros: solo cuentan si las dos son fiables y casi iguales.
+ * Un rebote o una animación del sistema cambian de un cuadro a otro; un viewport viejo, no.
+ */
+export function desfaseEstable(a: number | null, b: number | null): number | null {
+  if (a === null || b === null) return null;
+  return Math.abs(a - b) <= TOLERANCIA_DESFASE_PX ? b : null;
 }
 
 /**

@@ -363,7 +363,7 @@ export function RecorteDocumento({
         data-entrada="recorte-otra"
         onChange={elegirOtra}
       />
-      <header className="flex shrink-0 items-center gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
+      <header className="flex shrink-0 items-center gap-2 px-2 pt-[max(0.5rem,var(--zona-superior))] pb-1">
         <Boton variante="plano" tamano="compacto" onClick={alCancelar} disabled={aplicando}>
           Cancelar
         </Boton>

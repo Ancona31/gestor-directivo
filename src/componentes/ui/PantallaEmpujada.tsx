@@ -298,12 +298,12 @@ export function PantallaEmpujada({
         <div
           ref={desplazable}
           onScroll={alDesplazar}
-          className="absolute inset-0 overflow-y-auto overscroll-contain pt-[calc(env(safe-area-inset-top)+3.75rem)] pb-[calc(env(safe-area-inset-bottom)+7rem)]"
+          className="absolute inset-0 overflow-y-auto overscroll-contain pt-[calc(var(--zona-superior)+3.75rem)] pb-[calc(env(safe-area-inset-bottom)+7rem)]"
         >
           {children}
         </div>
         {/* Barra de vidrio: aparece al desplazar; botón de regreso siempre visible. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)+3.75rem)]">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--zona-superior)+3.75rem)]">
           {/* El material cubre toda la barra y se desvanece DEBAJO de ella: lo que pasa por
               detrás (las pestañas de la ficha) no se lee encimado con el título ni con «‹ Censo»
               (f1-cierre-piso; antes se desvanecía desde el 70 % de la barra). */}
@@ -314,7 +314,7 @@ export function PantallaEmpujada({
           />
           {/* Regreso · título · acciones en tres columnas: el título se acorta entre los dos
               botones y nunca queda debajo de «‹ Censo» (D5); sigue centrado si caben. */}
-          <div className="absolute inset-x-0 top-[calc(env(safe-area-inset-top)+0.625rem)] grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-2 pr-3 pl-2.5">
+          <div className="absolute inset-x-0 top-[calc(var(--zona-superior)+0.625rem)] grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-2 pr-3 pl-2.5">
             <button
               ref={volver}
               type="button"

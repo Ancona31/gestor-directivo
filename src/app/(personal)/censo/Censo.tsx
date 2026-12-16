@@ -1008,7 +1008,7 @@ function Contenido({
         >
           <div className="flex flex-col gap-6 pb-8">
             {aviso ? (
-              <div className="sticky top-[calc(env(safe-area-inset-top)+3.5rem)] z-10 -mb-3">
+              <div className="sticky top-[calc(var(--zona-superior)+3.5rem)] z-10 -mb-3">
                 {aviso}
               </div>
             ) : null}

@@ -110,7 +110,7 @@ export function Pantalla({
     <div className="flex flex-1 flex-col">
       <header
         className={clases(
-          "sticky top-0 z-20 pt-[env(safe-area-inset-top)]",
+          "sticky top-0 z-20 pt-[var(--zona-superior)]",
           conBarraSuperior && "md:static",
           // Sin nada que mostrar en escritorio (ni volver ni acciones), la barra no ocupa lugar.
           conBarraSuperior &&
