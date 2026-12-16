@@ -65,7 +65,7 @@ export function BarraLateral({ nombre, destinos, activo, pie }: PropsBarraLatera
       style={{ viewTransitionName: "barra-lateral" }}
       data-barra-lateral=""
       className={clases(
-        "vidrio esquina-continua fixed top-2.5 bottom-2.5 left-2.5 z-30 hidden w-(--ancho-barra-lateral) flex-col rounded-[1.5rem] px-2.5 pt-3.5 pb-2.5 md:flex",
+        "vidrio esquina-continua fixed z-30 hidden w-(--ancho-barra-lateral) flex-col rounded-[1.5rem] px-2.5 pt-3.5 pb-2.5 md:flex",
         "plegada:px-1.5 plegada:pt-3",
         "transition-[width,padding] duration-(--duracion-media) ease-(--ease-salida)",
       )}
