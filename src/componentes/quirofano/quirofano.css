@@ -1919,7 +1919,8 @@
 @media (max-width: 767px) {
   .qy-pantalla {
     height: calc(100dvh - 4.75rem - env(safe-area-inset-bottom));
-    padding: max(8px, var(--zona-superior)) max(10px, env(safe-area-inset-right)) 0
+    /* 12 px de aire bajo la franja del sistema: la píldora de bloque no queda pegada al borde. */
+    padding: calc(var(--zona-superior) + 12px) max(10px, env(safe-area-inset-right)) 0
       max(10px, env(safe-area-inset-left));
   }
 }

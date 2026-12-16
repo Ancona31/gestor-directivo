@@ -1262,11 +1262,9 @@
    que pinta la hora encima del contenido) y fuera de la cámara y del indicador de inicio. */
 [data-barra-lateral] {
   top: calc(var(--zona-superior) + 0.625rem);
-  /* A todo el alto, abierta y plegada. Si WebKit se queda con un viewport de diseño viejo (app
-     instalada tras girar o cambiar el tamaño de la ventana), `bottom: …` se mediría contra ese alto
-     y la barra terminaría a media pantalla: resta la misma compensación que los fijos de abajo
-     (AnclaViewport, --desfase-viewport; 0 en cualquier navegador sano). */
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.625rem - var(--desfase-viewport, 0px));
+  /* A todo el alto, abierta y plegada: `top` y `bottom` fijos contra la ventana, sin ninguna
+     compensación medida por JavaScript (la medida de WebKit era la que la despegaba). */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.625rem);
   left: calc(env(safe-area-inset-left, 0px) + 0.625rem);
 }
 

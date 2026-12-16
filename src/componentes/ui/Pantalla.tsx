@@ -111,6 +111,9 @@ export function Pantalla({
       <header
         className={clases(
           "sticky top-0 z-20 pt-[var(--zona-superior)]",
+          // Teléfono: 12 px de aire entre la franja del sistema y la píldora o «volver» (h-9 en una
+          // fila de 3.25rem ya deja 8 px; esto suma 4).
+          "max-md:pt-[calc(var(--zona-superior)+0.25rem)]",
           // Con la barra superior del jefe, esa barra ya libra la franja del sistema.
           conBarraSuperior && "md:static md:pt-0",
           // Sin nada que mostrar en escritorio (ni volver ni acciones), la barra no ocupa lugar.

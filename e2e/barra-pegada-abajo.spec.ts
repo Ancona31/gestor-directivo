@@ -15,9 +15,9 @@ import { esperarHidratacion } from "./apoyo/reposo";
  *  2. Guarda: ningún elemento `position: fixed` de la app vive bajo un ancestro que lo vuelva
  *     relativo a él (transform, scale, filter, backdrop-filter, contain, will-change…), en reposo
  *     y tras abrir y cerrar una ficha (sin transform residual en la escena).
- *  3. El ancla de la app instalada (AnclaViewport): con el viewport de diseño desfasado del visible
- *     (como lo deja WebKit al girar), los fijos de abajo vuelven al fondo visible; al corregirse,
- *     la compensación se quita sola.
+ *  3. Ya no hay ancla por JavaScript (AnclaViewport y --desfase-viewport se quitaron el 16 dic: su
+ *     medida, con un visualViewport incoherente, era la que subía la barra a media pantalla). Los
+ *     cambios de tamaño y los valores absurdos de visualViewport se prueban en marco-en-ios.spec.ts.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(300_000);
@@ -364,88 +364,3 @@ for (const motor of ["chromium", "webkit"] as const) {
     }
   });
 }
-
-test("app instalada: con el viewport de diseño desfasado, el ancla devuelve la barra al fondo visible (webkit)", async ({
-  browser,
-}) => {
-  const s = await sembrarCensoIngreso();
-  for (const [i, cama] of ["201", "202", "203", "204"].entries())
-    await pacienteEn(s, { nombre: `Paciente Prueba Ancla ${i} ${s.sufijo}`, cama });
-  const navegador = await navegadorDe("webkit", browser);
-  try {
-    const ctx = await navegador.newContext({
-      ...devices["iPhone 15"],
-      viewport: { width: 390, height: 844 },
-      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
-    });
-    // La app instalada (navigator.standalone) y un alto visible que la prueba puede desfasar del
-    // viewport de diseño, como lo deja WebKit tras girar.
-    await ctx.addInitScript(() => {
-      Object.defineProperty(Navigator.prototype, "standalone", { get: () => true });
-      const original = Object.getOwnPropertyDescriptor(VisualViewport.prototype, "height")!;
-      Object.defineProperty(VisualViewport.prototype, "height", {
-        get() {
-          const falso = (window as unknown as { __altoVisible?: number }).__altoVisible;
-          return falso ?? original.get!.call(this);
-        },
-      });
-    });
-    const page = await ctx.newPage();
-    await page.goto(`/e/${await crearEnlacePersona(s.servicioId, s.residente)}`);
-    await expect(page).toHaveURL(/\/(hoy|inicio)$/);
-    await page.goto("/hoy");
-    await page.waitForLoadState("networkidle");
-    await pegada(page, "sin desfase");
-    const meta = () =>
-      page.evaluate(() => document.querySelector('meta[name="viewport"]')!.getAttribute("content"));
-    const metaAntes = await meta();
-
-    // Lo visible acaba 300 px antes que el viewport de diseño: la barra quedaría fuera de la vista.
-    await page.evaluate(() => {
-      (window as unknown as { __altoVisible?: number }).__altoVisible = innerHeight - 300;
-      dispatchEvent(new Event("resize"));
-    });
-    await expect(page.locator("html")).toHaveAttribute("data-viewport-desfasado", "-300");
-    expect(await meta(), "primero pide a WebKit que recalcule el viewport").not.toBe(metaAntes);
-    await expect
-      .poll(async () => (await barra(page))!.hueco, { message: "la barra sube al fondo visible" })
-      .toBe(300);
-    // Desplazar no la despega del fondo visible.
-    await page.evaluate(() => scrollBy(0, 300));
-    await page.waitForTimeout(200);
-    expect((await barra(page))!.hueco).toBe(300);
-
-    // WebKit se corrige: la compensación se quita sola.
-    await page.evaluate(() => {
-      delete (window as unknown as { __altoVisible?: number }).__altoVisible;
-      dispatchEvent(new Event("resize"));
-    });
-    await expect(page.locator("html")).not.toHaveAttribute("data-viewport-desfasado");
-    await pegada(page, "corregido");
-    await ctx.close();
-  } finally {
-    if (navegador !== browser) await navegador.close();
-  }
-});
-
-test("fuera de la app instalada el ancla no toca nada (chromium)", async ({ page }) => {
-  const s = await sembrarCensoIngreso();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/e/${await crearEnlacePersona(s.servicioId, s.residente)}`);
-  await expect(page).toHaveURL(/\/(hoy|inicio)$/);
-  await page.goto("/hoy");
-  await page.waitForLoadState("networkidle");
-  const metaAntes = await page.evaluate(() =>
-    document.querySelector('meta[name="viewport"]')!.getAttribute("content"),
-  );
-  await page.setViewportSize({ width: 844, height: 390 });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(300);
-  expect(
-    await page.evaluate(() =>
-      document.querySelector('meta[name="viewport"]')!.getAttribute("content"),
-    ),
-  ).toBe(metaAntes);
-  await expect(page.locator("html")).not.toHaveAttribute("data-viewport-desfasado");
-  await pegada(page, "chromium sin ancla");
-});
