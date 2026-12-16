@@ -11,6 +11,7 @@ import {
   lineaDeEntrega,
   textoAcuse,
   entregasDelTablero,
+  pendientesDejadosDe,
   pendientesDelTablero,
 } from "./tablero";
 
@@ -386,6 +387,7 @@ describe("tablero del servicio", () => {
       cerroQuienRecibe: false,
       acuse: "Sin acuse",
       recibida: false,
+      pendientesDejados: [],
     });
     expect(JSON.stringify(e[0])).not.toContain("Prueba Cinco");
     expect(e[1]).toMatchObject({
@@ -393,6 +395,45 @@ describe("tablero del servicio", () => {
       a: "Dra. Prueba Cuatro",
       porGuardia: false,
     });
+  });
+});
+
+describe("pendientes que deja la guardia (p3)", () => {
+  it("la entrega lee su lista; lo mal formado se descarta", () => {
+    const [e] = entregasDelTablero(
+      [
+        {
+          recibe_id: null,
+          pacientes: 2,
+          secciones: {},
+          entregada_en: "2026-12-02T13:40:00Z",
+          guardia_entrega: "A",
+          guardia_recibe: "B",
+          pendientes_dejados: [
+            {
+              pendiente_id: "x1",
+              cama: "12",
+              nombre: "Paciente Prueba",
+              texto: "Indicar ayuno · cirugía del jue 3",
+              guardia: { dia: "2026-12-02", nombre: "A" },
+            },
+            { pendiente_id: "x2" },
+            "basura",
+          ],
+        },
+      ],
+      new Map(),
+    );
+    expect(e.pendientesDejados).toEqual([
+      {
+        id: "x1",
+        cama: "12",
+        nombre: "Paciente Prueba",
+        texto: "Indicar ayuno · cirugía del jue 3",
+        guardia: "A",
+      },
+    ]);
+    expect(pendientesDejadosDe(null)).toEqual([]);
   });
 });
 

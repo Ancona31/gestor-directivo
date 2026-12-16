@@ -17,11 +17,12 @@ const programado: QuirofanoEnPiso = {
   },
 };
 
-describe("Reimprimir hoja quirúrgica en la ficha", () => {
+describe("Imprimir hoja quirúrgica en la ficha", () => {
   it("con cirugía programada se ve, a la vista, para cualquiera del servicio", () => {
     const html = renderToStaticMarkup(<QuirofanoEnFicha q={programado} pendientes={[]} />);
     expect(html).toContain("data-reimprimir-hoja-quirurgica");
-    expect(html).toContain("Reimprimir hoja quirúrgica");
+    expect(html).toContain("Imprimir hoja quirúrgica");
+    expect(html).not.toContain("Reimprimir");
   });
 
   it("sin programación vigente no hay botón", () => {

@@ -219,14 +219,18 @@ export function ImprimirPendientesDeHoy({ filtro }: { filtro: FiltroDeHoy }) {
               <VisorPDF
                 documento={vista?.blob ?? null}
                 cargando={cargando}
-                titulo="Vista previa de pendientes de hoy"
+                titulo="Vista previa de pendientes"
                 orientacion="vertical"
               />
             </div>
             <div className="flex min-w-0 flex-col gap-3">
               <p className="text-subencabezado text-texto-secundario">
                 Carta vertical, en blanco y negro: la misma lista, con una casilla por pendiente.
-                {filtro === "mios" ? " Solo tus pacientes." : ""}
+                {filtro === "mios"
+                  ? " Solo lo tuyo."
+                  : filtro === "prioritarios"
+                    ? " Solo lo prioritario."
+                    : ""}
               </p>
               {error ? (
                 <p role="alert" className="text-subencabezado font-semibold text-rojo-texto">

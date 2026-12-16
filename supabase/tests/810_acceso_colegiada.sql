@@ -601,7 +601,9 @@ begin
        -- Disparador que conserva al jefe titular; compara el tipo de la fila, no lista.
        'app.conservar_jefe()',
        -- Nombres de quien pidió o cerró pendientes del día (m.id in (…autores…)); no lista.
-       'app.pendientes_de_hoy_en(timestamp with time zone)');
+       'app.pendientes_de_hoy_en(timestamp with time zone)',
+       -- La lista única de pendientes (p3, 0976): igual, solo nombres de autores y asignados.
+       'app.pendientes_del_servicio_en(timestamp with time zone)');
   assert v_culpables is null, 'Funciones que listan personal sin filtrar tipo: ' || v_culpables;
   select string_agg(policyname, ', ') into v_culpables
     from pg_policies where schemaname = 'public' and tablename = 'personal'

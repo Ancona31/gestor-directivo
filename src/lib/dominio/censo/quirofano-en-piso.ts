@@ -150,9 +150,9 @@ export function armarQuirofanoEnPiso(
 }
 
 /**
- * «Reimprimir hoja quirúrgica» en la ficha: la ruta del PDF de Quirófano por el id de la cirugía
+ * «Imprimir hoja quirúrgica» en la ficha: la ruta del PDF de Quirófano por el id de la cirugía
  * programada. Solo con programación viva (la base ya excluye cerradas, suspendidas y canceladas);
- * sin ella, nulo y no hay botón. Quién puede reimprimir lo decide el servidor.
+ * sin ella, nulo y no hay botón. Quién puede imprimirla lo decide el servidor.
  */
 export function rutaReimprimirHoja(
   q: Pick<QuirofanoEnPiso, "programacion"> | null | undefined,

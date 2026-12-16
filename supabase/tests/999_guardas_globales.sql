@@ -1356,6 +1356,17 @@ begin
     ('app.pendiente_se_cierra_haciendo(public.pendientes)', '{}'),
     -- 0971 · Piso: «Cerrar la cirugía» solo sale de Quirófano (la leen las funciones de pantalla).
     ('app.pendiente_es_cierre_de_cirugia(public.pendientes)', '{authenticated}'),
+    -- 0974 · Piso: la preparación del día previo son pendientes (internas y la tarea programada).
+    ('app.preparacion_tareas(public.estancias)', '{}'),
+    ('app.preparacion_texto(public.tarea_preparacion, public.estancias, date)', '{}'),
+    ('app.preparacion_clave(public.tarea_preparacion)', '{}'),
+    ('app.preparacion_asegurar(uuid)', '{}'),
+    ('app.preparacion_del_servicio(uuid)', '{}'),
+    ('app.preparar_cirugias_de_manana()', '{}'),
+    -- 0976 · Piso: la lista única de pendientes (de la sesión) y lo que se deja en la entrega (interna).
+    ('app.pendientes_del_servicio()', '{authenticated}'),
+    ('app.pendientes_del_servicio_en(timestamptz)', '{}'),
+    ('app.pendientes_que_se_dejan(uuid)', '{}'),
     -- 0972 · Quirófano: quitar la urgencia de un ingreso anulado (interna, la llamará Piso).
     ('app.quirofano_anular_urgencia_de_estancia(uuid)', '{}');
 

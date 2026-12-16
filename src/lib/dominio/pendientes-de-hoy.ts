@@ -1,13 +1,14 @@
 /**
- * Pendientes de hoy (docs/especificacion/origen/pendientes-de-hoy.md): la hoja del jefe en Argus.
- * Lo pedido hoy, agrupado por paciente y cama, con quién lo pidió; lo hecho se queda palomeado
- * con quién y a qué hora; lo cancelado o anulado se distingue; y «Quedó de ayer» con lo de ayer
- * que sigue abierto. Puro: los instantes entran como ISO y la zona la manda la base (la de la
- * unidad). «Hoy» es el día de guardia de la unidad (corte de las 07:00), el mismo del pase de
- * visita y de «vistos hoy».
+ * La lista de pendientes del servicio (p3, 0976): UNA lista para el jefe, el médico de base y los
+ * residentes, salida de una sola lectura (`app.pendientes_del_servicio()`). Entra todo lo abierto de
+ * los internados (a mano, por regla, por cadena, de Quirófano) y lo cerrado en la guardia en curso
+ * (se queda palomeado con quién y a qué hora). Lo que cambia por rol son las acciones, no lo que se
+ * ve. Filtros de un toque: Todos, Míos (asignados a mí o de mis pacientes) y Prioritarios. Cada
+ * renglón dice qué guardia lo dejó. Puro: los instantes entran como ISO y la zona la manda la base
+ * (la de la unidad). «Hoy» es el día de guardia de la unidad (corte de las 07:00).
  *
- * La lectura sale de `app.pendientes_de_hoy()` (0575): reutilizable por quien ponga tiempo real
- * (basta volver a leer y volver a armar).
+ * Nació como «Pendientes de hoy» (0575, docs/especificacion/origen/pendientes-de-hoy.md): la hoja del
+ * jefe sigue siendo esta lista, en pantalla y en papel.
  */
 import { FRECUENCIAS, type FrecuenciaSerie } from "./pendientes-recurrentes";
 import {
@@ -19,6 +20,7 @@ import {
   type DecisionPendiente,
   type EstadoPendiente,
   type LugarEspera,
+  type OrigenPendiente,
   type SolicitudPendiente,
   type TipoPendiente,
   abreviaturaEspera,
@@ -59,6 +61,23 @@ export interface PedidoDeHoy {
   serie?: { frecuencia: FrecuenciaSerie; numero: number | null } | null;
   /** Lo que se registró al cerrarlo (0630, t1; crudo): valores, valoración, fotos. */
   resultado?: unknown;
+  /** Cómo nació (0976): a mano, por regla (automático) o por cadena. */
+  origen?: OrigenPendiente;
+  /** Prioridad del jefe vigente (0380). */
+  prioritario?: boolean;
+  /** A quién está asignado ahora (jefe o médico de base lo asignan). */
+  asignadoA?: PersonaDeHoy | null;
+  /** La guardia que lo dejó (0973): su día y, si hay guardias configuradas, su nombre. */
+  guardia?: GuardiaDeHoy | null;
+  /** Lo que la pantalla necesita para saber si se palomea (cierre de Quirófano, preparación…). */
+  datos?: Record<string, unknown> | null;
+}
+
+export interface GuardiaDeHoy {
+  /** Día de guardia (AAAA-MM-DD). */
+  dia: string | null;
+  /** «A», «B»… (null sin guardias configuradas). */
+  nombre: string | null;
 }
 
 export interface PacienteDeHoy {
@@ -78,6 +97,8 @@ export interface LecturaPendientesDeHoy {
   zona: string | null;
   yo: string | null;
   servicio: { id: string; nombre: string } | null;
+  /** La guardia en turno (0976). */
+  guardia?: GuardiaDeHoy | null;
   pacientes: PacienteDeHoy[];
   pedidos: PedidoDeHoy[];
 }
@@ -88,6 +109,7 @@ export const LECTURA_PENDIENTES_DE_HOY_VACIA: LecturaPendientesDeHoy = {
   zona: null,
   yo: null,
   servicio: null,
+  guardia: null,
   pacientes: [],
   pedidos: [],
 };
@@ -107,6 +129,15 @@ const DECISIONES: readonly DecisionPendiente[] = [
   "anulado",
 ];
 const LUGARES: readonly LugarEspera[] = ["urgencias", "recuperacion", "otro"];
+const ORIGENES: readonly OrigenPendiente[] = ["manual", "regla", "cadena"];
+
+function guardiaDe(x: unknown): GuardiaDeHoy | null {
+  const o = objeto(x);
+  if (!o) return null;
+  const dia = texto(o.dia);
+  const nombre = texto(o.nombre);
+  return dia || nombre ? { dia, nombre } : null;
+}
 
 function persona(x: unknown): PersonaDeHoy | null {
   const o = objeto(x);
@@ -133,7 +164,7 @@ function solicitud(x: unknown): SolicitudPendiente | null {
   };
 }
 
-/** El jsonb de `app.pendientes_de_hoy()` tal como llega; lo mal formado se descarta. Nunca falla. */
+/** El jsonb de `app.pendientes_del_servicio()` tal como llega; lo mal formado se descarta. Nunca falla. */
 export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
   const c = objeto(crudo);
   if (!c) return LECTURA_PENDIENTES_DE_HOY_VACIA;
@@ -147,6 +178,7 @@ export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
       s && texto(s.id) && texto(s.nombre)
         ? { id: s.id as string, nombre: s.nombre as string }
         : null,
+    guardia: guardiaDe(c.guardia),
     pacientes: lista(c.pacientes).flatMap((p) => {
       const id = texto(p.estancia_id);
       if (!id) return [];
@@ -192,6 +224,11 @@ export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
           dia: texto(p.dia),
           serie: serieDe(p.serie),
           ...(p.resultado !== undefined && p.resultado !== null ? { resultado: p.resultado } : {}),
+          origen: ORIGENES.find((x) => x === p.origen) ?? "manual",
+          prioritario: p.prioritario === true,
+          asignadoA: persona(p.asignado_a),
+          guardia: guardiaDe(p.guardia),
+          datos: objeto(p.datos),
         },
       ];
     }),
@@ -299,11 +336,36 @@ export function textoCierre(
 
 /** «Pidió Dra. Cámara · 08:12» (o «Pidió el jefe»). */
 export function textoQuienPidio(
-  p: Pick<PedidoDeHoy, "pedidoPor" | "pedidoEn">,
+  p: Pick<PedidoDeHoy, "pedidoPor" | "pedidoEn" | "origen">,
   zona: string | null | undefined,
 ): string {
   const quien = quienCorto(p.pedidoPor);
-  return [quien ? `Pidió ${quien}` : "Pedido", horaEnZona(p.pedidoEn, zona)].join(" · ");
+  const como = quien
+    ? `Pidió ${quien}`
+    : p.origen && p.origen !== "manual"
+      ? "Automático"
+      : "Pedido";
+  return [como, horaEnZona(p.pedidoEn, zona)].join(" · ");
+}
+
+const DIAS_CORTOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+
+/**
+ * Qué guardia lo dejó, corto para el renglón: «Guardia A» (la de hoy), «Guardia B · lun 14» (otro
+ * día) y, sin guardias configuradas, «Esta guardia» o «Guardia del lun 14».
+ */
+export function textoGuardia(
+  g: GuardiaDeHoy | null | undefined,
+  hoy: string | null | undefined,
+): string | null {
+  if (!g || (!g.dia && !g.nombre)) return null;
+  const d = g.dia ? new Date(`${g.dia}T12:00:00Z`) : null;
+  const dia =
+    d && !Number.isNaN(d.getTime()) ? `${DIAS_CORTOS[d.getUTCDay()]} ${d.getUTCDate()}` : null;
+  const deHoy = !!g.dia && g.dia === hoy;
+  if (g.nombre) return deHoy || !dia ? `Guardia ${g.nombre}` : `Guardia ${g.nombre} · ${dia}`;
+  if (deHoy) return "Esta guardia";
+  return dia ? `Guardia del ${dia}` : null;
 }
 
 /** Cama, lugar de espera («Urg.») o «Sin cama»; «Egresó» si ya se fue. */
@@ -315,11 +377,17 @@ export function lugarDelPaciente(p: Pick<PacienteDeHoy, "cama" | "espera" | "egr
 }
 
 // ── La lista armada ────────────────────────────────────────────────────────────
-export type FiltroDeHoy = "todos" | "mios";
+/** Filtros de un toque (p3): todo el servicio, lo mío y lo prioritario. */
+export type FiltroDeHoy = "todos" | "mios" | "prioritarios";
+export const FILTROS_DE_LISTA: readonly { valor: FiltroDeHoy; etiqueta: string }[] = [
+  { valor: "todos", etiqueta: "Todos" },
+  { valor: "mios", etiqueta: "Míos" },
+  { valor: "prioritarios", etiqueta: "Prioritarios" },
+];
 
 export interface GrupoDeHoy {
   paciente: PacienteDeHoy;
-  /** Lo no hecho arriba (en el orden en que se pidió); luego lo hecho; al final lo cancelado. */
+  /** Lo no hecho arriba (en el orden en que nació); luego lo hecho; al final lo cancelado. */
   pedidos: PedidoDeHoy[];
   pendientes: number;
 }
@@ -327,12 +395,12 @@ export interface GrupoDeHoy {
 export interface PendientesDeHoy {
   fecha: string;
   zona: string | null;
-  /** Lo pedido hoy, por paciente: primero los que tienen algo sin hacer; cada parte, por cama. */
-  hoy: GrupoDeHoy[];
-  /** Lo de ayer que sigue sin cumplirse, por paciente y cama. */
-  quedoDeAyer: GrupoDeHoy[];
-  cuentas: { pedidos: number; hechos: number; faltan: number; cancelados: number; deAyer: number };
-  /** Pacientes de quien mira (como tratante) con algo en la lista: «Mis pacientes» solo si hay. */
+  /** Por paciente: primero los que tienen algo sin hacer; cada parte, por cama. */
+  grupos: GrupoDeHoy[];
+  cuentas: { faltan: number; hechos: number; cancelados: number };
+  /** Cuántos renglones abiertos tiene cada filtro (para decirlo en el control). */
+  porFiltro: Record<FiltroDeHoy, number>;
+  /** Pacientes de quien mira (como tratante) con algo en la lista. */
   misPacientes: number;
 }
 
@@ -363,6 +431,7 @@ export function compararPedidos(a: PedidoDeHoy, b: PedidoDeHoy): number {
     Date.parse(s === "pendiente" ? p.pedidoEn : (p.cerradoEn ?? p.pedidoEn));
   return (
     ORDEN_SITUACION[sa] - ORDEN_SITUACION[sb] ||
+    Number(!!b.prioritario) - Number(!!a.prioritario) ||
     cuando(a, sa) - cuando(b, sb) ||
     Date.parse(a.pedidoEn) - Date.parse(b.pedidoEn) ||
     a.pedidoId.localeCompare(b.pedidoId)
@@ -394,62 +463,73 @@ function agrupar(pedidos: PedidoDeHoy[], pacientes: Map<string, PacienteDeHoy>):
     );
 }
 
+/** ¿Pasa el filtro? «Míos»: asignado a quien mira o de un paciente suyo (tratante). */
+export function pasaFiltro(
+  p: PedidoDeHoy,
+  filtro: FiltroDeHoy,
+  yo: string | null | undefined,
+  tratanteDe: (estanciaId: string) => string | null,
+): boolean {
+  if (filtro === "prioritarios") return !!p.prioritario || p.delJefe;
+  if (filtro === "mios") return !!yo && (p.asignadoA?.id === yo || tratanteDe(p.estanciaId) === yo);
+  return true;
+}
+
 /**
- * La lista de la pantalla y del papel. Separa lo de hoy y lo de ayer por el día de guardia en la
- * zona de la unidad (no por el reloj del aparato); de ayer solo lo abierto. «Mis pacientes» deja
- * los de quien mira como tratante (como en el censo y el pase).
+ * La lista de la pantalla y del papel: la misma para todos los roles. Agrupa por paciente y aplica
+ * el filtro de un toque; cuenta lo que deja ver cada filtro (solo lo abierto).
  */
 export function armarPendientesDeHoy(
   lectura: LecturaPendientesDeHoy,
   o: { filtro?: FiltroDeHoy; yo?: string | null } = {},
 ): PendientesDeHoy {
   const { fecha, zona } = lectura;
-  const ayer = fecha ? diaAnterior(fecha) : "";
   const yo = o.yo ?? lectura.yo;
   const pacientes = new Map(lectura.pacientes.map((p) => [p.estanciaId, p]));
-  const esMio = (p: PedidoDeHoy) => !!yo && pacientes.get(p.estanciaId)?.tratanteId === yo;
-  const dia = (p: PedidoDeHoy) => diaDeGuardia(p.pedidoEn, zona);
-  const delDia = lectura.pedidos.filter((p) => dia(p) === fecha);
-  const deAyer = lectura.pedidos.filter((p) => dia(p) === ayer && p.estado === "abierto");
-  const misPacientes = new Set([...delDia, ...deAyer].filter(esMio).map((p) => p.estanciaId)).size;
-  const filtro = o.filtro === "mios" && misPacientes > 0 ? "mios" : "todos";
-  const ver = (ps: PedidoDeHoy[]) => (filtro === "mios" ? ps.filter(esMio) : ps);
-  const hoy = ver(delDia);
-  const quedo = ver(deAyer);
+  const tratanteDe = (id: string) => pacientes.get(id)?.tratanteId ?? null;
+  const filtro = o.filtro ?? "todos";
+  const abiertos = lectura.pedidos.filter((p) => p.estado === "abierto");
+  const porFiltro = Object.fromEntries(
+    FILTROS_DE_LISTA.map((f) => [
+      f.valor,
+      abiertos.filter((p) => pasaFiltro(p, f.valor, yo, tratanteDe)).length,
+    ]),
+  ) as Record<FiltroDeHoy, number>;
+  const misPacientes = new Set(
+    lectura.pedidos.filter((p) => !!yo && tratanteDe(p.estanciaId) === yo).map((p) => p.estanciaId),
+  ).size;
+  const vistos = lectura.pedidos.filter((p) => pasaFiltro(p, filtro, yo, tratanteDe));
   return {
     fecha,
     zona,
-    hoy: agrupar(hoy, pacientes),
-    quedoDeAyer: agrupar(quedo, pacientes),
+    grupos: agrupar(vistos, pacientes),
     cuentas: {
-      pedidos: hoy.length,
-      hechos: hoy.filter((p) => situacionDe(p) === "hecho").length,
-      faltan: hoy.filter((p) => p.estado === "abierto").length,
-      cancelados: hoy.filter((p) => situacionDe(p) === "no_aplica" || situacionDe(p) === "anulado")
-        .length,
-      deAyer: quedo.length,
+      faltan: vistos.filter((p) => p.estado === "abierto").length,
+      hechos: vistos.filter((p) => situacionDe(p) === "hecho").length,
+      cancelados: vistos.filter(
+        (p) => situacionDe(p) === "no_aplica" || situacionDe(p) === "anulado",
+      ).length,
     },
+    porFiltro,
     misPacientes,
   };
 }
 
-/** Filtro con el que abre: el médico de base, en «Mis pacientes» si tiene alguno (como el pase). */
+/** Filtro con el que abre: el médico de base, en «Míos» si tiene algo suyo; los demás, todo. */
 export function filtroInicialDeHoy(
   rol: "jefe" | "medico_base" | "residente" | null,
   pedido: string | null | undefined,
-  misPacientes: number,
+  mios: number,
 ): FiltroDeHoy {
-  if (pedido === "todos") return "todos";
-  if (pedido === "mios") return misPacientes > 0 ? "mios" : "todos";
-  return rol === "medico_base" && misPacientes > 0 ? "mios" : "todos";
+  if (pedido === "todos" || pedido === "mios" || pedido === "prioritarios") return pedido;
+  return rol === "medico_base" && mios > 0 ? "mios" : "todos";
 }
 
-/** «4 pedidos · 3 hechos · faltan 1»: la línea de arriba (y del papel). */
+/** «12 por hacer · 3 hechos en esta guardia»: la línea de arriba (y del papel). */
 export function resumenDeHoy(c: PendientesDeHoy["cuentas"]): string {
   const partes = [
-    `${c.pedidos} ${c.pedidos === 1 ? "pedido" : "pedidos"}`,
-    `${c.hechos} ${c.hechos === 1 ? "hecho" : "hechos"}`,
-    c.faltan ? `${c.faltan === 1 ? "falta" : "faltan"} ${c.faltan}` : "nada por hacer",
+    c.faltan ? `${c.faltan} por hacer` : "nada por hacer",
+    `${c.hechos} ${c.hechos === 1 ? "hecho" : "hechos"} en esta guardia`,
   ];
   if (c.cancelados)
     partes.push(`${c.cancelados} ${c.cancelados === 1 ? "cancelado" : "cancelados"}`);

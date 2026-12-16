@@ -220,7 +220,7 @@ test("el jefe y el médico de base asignan → aviso sin recargar y franja en Re
   await foto(page, "1280-3-censo");
 
   // ── Modo pendientes ───────────────────────────────────────────────────────────
-  await page.goto("/pendientes");
+  await page.goto("/pendientes?vista=modo");
   await expect(franja(page)).toHaveAttribute("data-franja-asignados", "2", { timeout: 20_000 });
   await foto(page, "1280-4-modo-pendientes");
 
@@ -287,7 +287,7 @@ test("teléfono (390): franja en Resumen de piso, «Para ti · del jefe» en el 
   await expect(franja(page)).toHaveAttribute("data-franja-asignados", "2");
   await foto(page, "390-3-censo");
 
-  await page.goto("/pendientes");
+  await page.goto("/pendientes?vista=modo");
   const plegada = franja(page);
   await expect(plegada).toHaveAttribute("data-franja-asignados", "2", { timeout: 20_000 });
   await expect(plegada.locator("[data-asignado]")).toHaveCount(0);

@@ -142,7 +142,7 @@ export async function leerQuirofanoEnPiso(
 }
 
 /**
- * El id de la cirugía de cada programación viva (para «Reimprimir hoja quirúrgica»): la cirugía
+ * El id de la cirugía de cada programación viva (para «Imprimir hoja quirúrgica»): la cirugía
  * programada de la estancia cuya programación sin liberar empieza a la hora que dio
  * `app.cirugia_programada_de` (la misma que elige la base). Lee con la RLS del servicio de la sesión.
  */

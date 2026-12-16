@@ -34,14 +34,13 @@ describe("navegación por bloques", () => {
       "Censo",
       "Pase de visita",
       "Ingresar",
-      "Modo pendientes",
+      "Pendientes",
       "Entrega de guardia",
     ]);
-    // El modo pendientes es solo de residentes.
+    // Pendientes: la misma lista para todos (p3).
     const piso = BLOQUES[0].destinos;
-    expect(destinosDe(piso, "residente").map((d) => d.etiqueta)).toContain("Modo pendientes");
-    for (const tipo of ["jefe", "medico_base", null] as const)
-      expect(destinosDe(piso, tipo).map((d) => d.etiqueta)).not.toContain("Modo pendientes");
+    for (const tipo of ["residente", "jefe", "medico_base", null] as const)
+      expect(destinosDe(piso, tipo).map((d) => d.etiqueta)).toContain("Pendientes");
     expect(BLOQUES[0].pestanas.map((d) => d.etiqueta)).toEqual([
       "Resumen",
       "Censo",

@@ -39,10 +39,11 @@ async function deMasAQuirofano(page: Page, telefono: boolean) {
     .getByRole("link", { name: "Quirófano", exact: true });
   await expect(quirofano).toHaveCount(1);
   await expect(quirofano).toHaveAttribute("href", "/quirofano");
-  // Va después de lo del piso (Modo pendientes, Entrega de guardia) y antes de lo personal.
+  // Va después de lo del piso (Pendientes, Modo pendientes, Entrega de guardia) y antes de lo personal.
   const titulos = (await renglonesDeMas(page).allInnerTexts()).map((t) => t.split("\n")[0]);
   expect(titulos.indexOf("Quirófano")).toBeLessThan(titulos.indexOf("Tema"));
   expect(titulos.indexOf("Quirófano")).toBeLessThan(titulos.indexOf("Mi acceso"));
+  expect(titulos.indexOf("Quirófano")).toBeGreaterThan(titulos.indexOf("Pendientes"));
   if (titulos.includes("Modo pendientes"))
     expect(titulos.indexOf("Quirófano")).toBeGreaterThan(titulos.indexOf("Modo pendientes"));
   // Cero renglones encimados: cada uno empieza donde acaba el anterior.

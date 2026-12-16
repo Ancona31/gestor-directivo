@@ -8,8 +8,8 @@ import { ErrorImpreso, LEYENDA_IMPRESO } from "./censo-impreso";
 
 /**
  * «Pendientes de hoy» en papel, con el cliente de quien lo pide: la misma lectura que la pantalla
- * (`app.pendientes_de_hoy()`, el servicio de la sesión). Del pedido solo llega «Mis pacientes» o
- * todo (presentación); quién es «yo» sale de la sesión. Queda en la bitácora de lecturas como una
+ * (`app.pendientes_del_servicio()`, el servicio de la sesión). Del pedido solo llega el filtro
+ * (todos, míos o prioritarios: presentación); quién es «yo» sale de la sesión. Queda en la bitácora de lecturas como una
  * exportación; si no se puede registrar, no se entrega. Sin caché.
  */
 export async function generarPendientesDeHoyImpreso(
@@ -40,7 +40,6 @@ export async function generarPendientesDeHoyImpreso(
   });
   if (error) throw new ErrorImpreso(500, "No se pudo registrar la impresión. Vuelve a intentarlo.");
   const lista = armarPendientesDeHoy(lectura, { filtro, yo });
-  const mios = filtro === "mios" && lista.misPacientes > 0;
   const pdf = await renderizarPDF(
     createElement(PlantillaPendientesDeHoy, {
       datos: {
@@ -48,7 +47,12 @@ export async function generarPendientesDeHoyImpreso(
         unidad: unidades.length === 1 ? unidades[0].nombre : "Unidad médica",
         servicio: lectura.servicio.nombre,
         dia: diaLargo(lista.fecha),
-        alcance: mios ? "Mis pacientes" : "Todo el servicio",
+        alcance:
+          filtro === "mios"
+            ? "Míos"
+            : filtro === "prioritarios"
+              ? "Prioritarios"
+              : "Todo el servicio",
         generadoEn: ahora,
         leyenda: LEYENDA_IMPRESO,
       },
