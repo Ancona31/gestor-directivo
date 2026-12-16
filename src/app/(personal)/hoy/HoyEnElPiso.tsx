@@ -202,11 +202,17 @@ const SIN_TOQUE: Grupo[] = ["otro_servicio", "tercer_nivel", "sin_actualizar_hoy
 /** Cuántos «Listos para programar» (y «Les falta algo») se ven antes de «y N más». */
 const LISTOS_A_LA_VISTA = 4;
 
+/**
+ * Orden de las tareas de cada cirugía de mañana. Son pendientes reales (p3, 0974): la lectura solo
+ * trae las que aplican (suspender el anticoagulante, si toma) y marcar aquí palomea el pendiente.
+ */
 const TAREAS: TareaPreparacion[] = [
   "ayuno",
   "indicaciones",
   "suspender_anticoagulante",
   "antibiotico",
+  "preparar_quirofano",
+  "cruzar_paquetes",
 ];
 
 /** Lo que llega de la lectura del servidor para Hoy en el piso (opción B). */
@@ -422,7 +428,7 @@ function Contenido({
   const fuera = censo.pacientes.filter((p) => p.fuera);
   const fueraMucho = fuera.filter((p) => fueraPasaDelUmbral(p.fuera, piso.umbralFuera));
   const sinAyuno = hoy.preparar_manana.filter(
-    (m) => !piso.tarea(m.cirugia_id, "ayuno", m.tareas.ayuno),
+    (m) => m.tareas.ayuno !== undefined && !piso.tarea(m.cirugia_id, "ayuno", m.tareas.ayuno),
   );
   const caderas = useMemo(() => caderasEsperando(censo.pacientes), [censo.pacientes]);
 
@@ -2164,9 +2170,7 @@ function Contenido({
   // Tareas de cada cirugía de mañana (con lo marcado en la pantalla): las mismas para el
   // contador de cada tarjeta y para la línea del título plegado.
   const tareasDe = (m: (typeof hoy.preparar_manana)[number]) => {
-    const aplican = TAREAS.filter(
-      (t) => t !== "suspender_anticoagulante" || m.tareas.suspender_anticoagulante !== null,
-    );
+    const aplican = TAREAS.filter((t) => typeof m.tareas[t] === "boolean");
     const hechas = aplican.filter((t) => piso.tarea(m.cirugia_id, t, Boolean(m.tareas[t]))).length;
     return { aplican, hechas };
   };
@@ -2175,7 +2179,7 @@ function Contenido({
     return {
       aplican: aplican.length,
       hechas,
-      ayunoIndicado: piso.tarea(m.cirugia_id, "ayuno", m.tareas.ayuno),
+      ayunoIndicado: piso.tarea(m.cirugia_id, "ayuno", m.tareas.ayuno ?? true),
     };
   });
   // Hora de corte (18:00 de fábrica) de la lectura, no del reloj del aparato.

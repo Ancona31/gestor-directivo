@@ -90,7 +90,8 @@ test.describe("escritorio 1280", () => {
       "Vigencias",
     ]);
     expect(enPiso.destinos).not.toContain("Configuración");
-    expect(enPiso.destinos).not.toContain("Modo pendientes");
+    // p3: la lista de pendientes es de todos.
+    expect(enPiso.destinos).toContain("Pendientes");
     await sinEncimados(page);
 
     // Entra con un clic…
@@ -134,8 +135,8 @@ test.describe("escritorio 1280", () => {
     expect(enPiso.destinos.at(-1)).toBe("Mi servicio");
     for (const ajeno of ["Solicitar cirugía", "Mis solicitudes", "Vigencias", "Configuración"])
       expect(enPiso.destinos).not.toContain(ajeno);
-    // Su modo pendientes sigue en Piso.
-    expect(enPiso.destinos).toContain("Modo pendientes");
+    // Sus pendientes siguen en Piso.
+    expect(enPiso.destinos).toContain("Pendientes");
     await sinEncimados(page);
 
     await barra(page).getByRole("link", { name: "Mi servicio" }).click();

@@ -137,7 +137,7 @@ const contextoUltimaBateria = (e: string) =>
 
 /** Escritorio: Empezar (Enter) → la acción del segundo tiempo (Enter). Devuelve «Lo mío». */
 async function abrirDesdeElModo(page: Page, accion: string | RegExp): Promise<Locator> {
-  await page.goto("/pendientes");
+  await page.goto("/pendientes?vista=modo");
   const enterado = page.getByRole("button", { name: "Enterado" });
   if (await enterado.isVisible().catch(() => false)) await enterado.click();
   const mesa = page.locator("[data-modo-escritorio]");

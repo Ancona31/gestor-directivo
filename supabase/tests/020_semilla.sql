@@ -157,7 +157,9 @@ begin
             and suplente_de_id = medico_tratante_id and medico_tratante_id = '5e3d0000-0000-4000-8000-000000000214') = 1,
     'posquirúrgico operado en suplencia del titular';
   assert (select count(*) from public.cirugia_preparacion where servicio_id = s) = 2;
-  assert (select count(*) from public.cirugia_preparacion where servicio_id = s and ayuno_en is not null) = 1;
+  -- p3 (0974): la preparación son pendientes reales; la semilla palomea el ayuno de una.
+  assert (select count(*) from public.pendientes where servicio_id = s and cierre_decision = 'hecho'
+            and datos #>> '{preparacion,tarea}' = 'ayuno') = 1;
   assert (select count(*) from public.pendientes where servicio_id = s and estado = 'abierto'
             and tipo in ('preguntar_alergias', 'preguntar_anticoagulante')) = 2;
   assert exists (select from public.pendientes where servicio_id = s and tipo = 'lab_especial' and estado = 'abierto');

@@ -10,11 +10,14 @@ import { accionDeRenglon, type RolPase } from "@/lib/dominio/pase/pase";
 import {
   armarPendientesDeHoy,
   diaLargo,
+  FILTROS_DE_LISTA,
   filtroInicialDeHoy,
   lugarDelPaciente,
+  quienCorto,
   resumenDeHoy,
   situacionDe,
   textoCierre,
+  textoGuardia,
   textoPedido,
   textoQuienPidio,
   tiempoDelPedido,
@@ -25,7 +28,7 @@ import {
   type Situacion,
 } from "@/lib/dominio/pendientes-de-hoy";
 import {
-  RUTA_MODO_PENDIENTES,
+  RUTA_MODO_UNO_POR_UNO,
   RUTA_PASE_VISITA,
   RUTA_RESUMEN_PISO,
 } from "@/lib/navegacion/bloques";
@@ -34,9 +37,10 @@ import { LineaResultado } from "../_piso/ResultadoDePendiente";
 import { ImprimirPendientesDeHoy } from "./ImprimirPendientesDeHoy";
 
 /**
- * Pendientes de hoy (docs/especificacion/origen/pendientes-de-hoy.md): la hoja del jefe, dentro de
- * la pantalla de pendientes. Lo pedido hoy por paciente y cama, con quién lo pidió; lo hecho se
- * queda palomeado con quién y a qué hora; lo cancelado se distingue; «Quedó de ayer» debajo.
+ * Pendientes (p3; nació como «Pendientes de hoy», docs/especificacion/origen/pendientes-de-hoy.md):
+ * UNA lista para el jefe, el médico de base y los residentes. Todo lo abierto por paciente y cama,
+ * con quién lo pidió (o «Automático») y qué guardia lo dejó; lo hecho en esta guardia se queda
+ * palomeado con quién y a qué hora. Filtros de un toque: Todos, Míos, Prioritarios.
  * Desde un renglón se abre la ficha y, donde ya existe, se completa con el mismo mecanismo del
  * piso (`piso.resolver` y los embudos), sin cierres nuevos. Sirve a todo el personal: el médico de
  * base abre en «Mis pacientes» si tiene alguno (como el pase de visita).
@@ -81,7 +85,7 @@ export function PendientesDeHoy(props: PropsPendientesDeHoy) {
 function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDeHoy) {
   const base = useMemo(() => (lectura ? armarPendientesDeHoy(lectura) : null), [lectura]);
   const [filtro, setFiltro] = useState<FiltroDeHoy>(() =>
-    filtroInicialDeHoy(rol, filtroPedido, base?.misPacientes ?? 0),
+    filtroInicialDeHoy(rol, filtroPedido, base?.porFiltro.mios ?? 0),
   );
   const lista = useMemo(
     () => (lectura ? armarPendientesDeHoy(lectura, { filtro }) : null),
@@ -99,61 +103,66 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
     <>
       {conModo ? (
         <EnlaceTransicion
-          href={RUTA_MODO_PENDIENTES}
+          href={RUTA_MODO_UNO_POR_UNO}
           transicion="volver"
           data-volver-modo=""
           className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
         >
-          Modo<span className="max-sm:hidden"> pendientes</span>
+          Uno por uno
         </EnlaceTransicion>
       ) : null}
-      {lista ? <ImprimirPendientesDeHoy filtro={lista.misPacientes ? filtro : "todos"} /> : null}
+      {lista ? <ImprimirPendientesDeHoy filtro={filtro} /> : null}
     </>
   );
 
-  if (!lectura || !lista) {
+  if (!lectura || !lista || !base) {
     return (
       <Pantalla
-        titulo="Pendientes de hoy"
+        titulo="Pendientes"
         ancho="amplio"
         volver={{ href: RUTA_RESUMEN_PISO, etiqueta: "Resumen" }}
         acciones={acciones}
       >
         <p role="alert" className="px-4 py-10 text-center text-cuerpo text-texto-secundario">
-          No se pudieron leer los pendientes de hoy. Revisa la conexión y vuelve a intentarlo.
+          No se pudieron leer los pendientes. Revisa la conexión y vuelve a intentarlo.
         </p>
       </Pantalla>
     );
   }
 
-  const vacio = lista.hoy.length === 0 && lista.quedoDeAyer.length === 0;
+  const guardia = textoGuardia(lectura.guardia, lista.fecha);
+  const vacio = base.grupos.length === 0;
   return (
     <Pantalla
-      titulo="Pendientes de hoy"
+      titulo="Pendientes"
       ancho="amplio"
       volver={{ href: RUTA_RESUMEN_PISO, etiqueta: "Resumen" }}
       acciones={acciones}
       subtitulo={
         <span data-resumen-hoy="">
-          {diaLargo(lista.fecha)} · desde las 07:00
-          {lista.cuentas.pedidos ? ` · ${resumenDeHoy(lista.cuentas)}` : ""}
+          {diaLargo(lista.fecha)}
+          {guardia && guardia !== "Esta guardia" ? ` · ${guardia}` : ""}
+          {` · ${resumenDeHoy(lista.cuentas)}`}
         </span>
       }
     >
       <div className="flex flex-col gap-5 pb-8" data-pendientes-de-hoy="">
-        {lista.misPacientes > 0 ? (
+        {vacio ? null : (
           <ControlSegmentado
-            etiqueta="Qué pacientes"
+            etiqueta="Qué pendientes"
             valor={filtro}
-            alCambiar={(v) => setFiltro(v === "mios" ? "mios" : "todos")}
-            opciones={[
-              { valor: "todos", etiqueta: "Todo el servicio" },
-              { valor: "mios", etiqueta: "Mis pacientes" },
-            ]}
-            className="max-w-sm"
+            alCambiar={(v) =>
+              setFiltro(FILTROS_DE_LISTA.find((f) => f.valor === v)?.valor ?? "todos")
+            }
+            opciones={FILTROS_DE_LISTA.map((f) => ({
+              valor: f.valor,
+              etiqueta: `${f.etiqueta} ${base.porFiltro[f.valor]}`,
+              etiquetaAccesible: `${f.etiqueta}: ${base.porFiltro[f.valor]} por hacer`,
+            }))}
+            className="max-w-md"
             anchoCompleto
           />
-        ) : null}
+        )}
 
         {vacio ? (
           <div
@@ -166,10 +175,11 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
               grosor={1.5}
               className="mb-2 text-texto-secundario"
             />
-            <p className="text-titulo-3 font-bold text-texto">Hoy no se ha pedido nada</p>
+            <p className="text-titulo-3 font-bold text-texto">No hay pendientes</p>
             <p className="max-w-sm text-subencabezado text-texto-secundario">
-              Lo que se pida en el pase de visita (o en cualquier ficha) aparece aquí, con quién lo
-              pidió, y se queda palomeado cuando se hace.
+              Lo que se pida en el pase de visita (o en cualquier ficha) y lo que Argus deja solo
+              (preparar una cirugía, un laboratorio grave) aparece aquí, y se queda palomeado cuando
+              se hace.
             </p>
             <EnlaceTransicion
               href={RUTA_PASE_VISITA}
@@ -182,27 +192,20 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
             </EnlaceTransicion>
           </div>
         ) : (
-          <>
-            <Seccion
-              titulo="Pedido hoy"
-              datos="hoy"
-              grupos={lista.hoy}
-              vacia="Hoy no se ha pedido nada todavía."
-              lista={lista}
-              delCenso={delCenso}
-            />
-            {lista.quedoDeAyer.length ? (
-              <Seccion
-                titulo="Quedó de ayer"
-                cuenta={`${lista.cuentas.deAyer} sin cumplir`}
-                datos="ayer"
-                grupos={lista.quedoDeAyer}
-                vacia=""
-                lista={lista}
-                delCenso={delCenso}
-              />
-            ) : null}
-          </>
+          <Seccion
+            titulo="Por paciente"
+            datos="lista"
+            grupos={lista.grupos}
+            vacia={
+              filtro === "mios"
+                ? "Nada asignado a ti ni de tus pacientes."
+                : filtro === "prioritarios"
+                  ? "Nada prioritario."
+                  : "No hay pendientes."
+            }
+            lista={lista}
+            delCenso={delCenso}
+          />
         )}
       </div>
     </Pantalla>
@@ -222,7 +225,7 @@ function Seccion({
 }: {
   titulo: string;
   cuenta?: string;
-  datos: "hoy" | "ayer";
+  datos: string;
   grupos: GrupoDeHoy[];
   vacia: string;
   lista: { fecha: string; zona: string | null };
@@ -372,6 +375,7 @@ function Renglon({
   const tiempo = optimista ? null : tiempoDelPedido(p, lista.zona);
   const cierre = optimista ? "Hecho · ahora" : textoCierre(p, lista.zona, lista.fecha);
   const cancelado = s === "no_aplica" || s === "anulado";
+  const guardiaDelRenglon = textoGuardia(p.guardia, lista.fecha);
   const accion =
     s === "pendiente" && vigente
       ? accionDeRenglon(vigente.x, piso.rol, vigente.p.estancia_id)
@@ -439,11 +443,18 @@ function Renglon({
             cancelado ? "text-texto-secundario line-through" : "text-texto",
           )}
         >
+          {p.prioritario && s === "pendiente" ? (
+            <span className="mr-1.5 font-semibold text-rojo-texto" data-prioritario="">
+              Prioritario ·
+            </span>
+          ) : null}
           {texto}
         </p>
         <p className="text-pie text-texto-secundario tabular-nums">
           {textoQuienPidio(p, lista.zona)}
           {p.delJefe ? " · del jefe" : ""}
+          {guardiaDelRenglon ? ` · ${guardiaDelRenglon}` : ""}
+          {p.asignadoA && s === "pendiente" ? ` · Asignado a ${quienCorto(p.asignadoA)}` : ""}
           {p.serie ? ` · ${textoSeRepite(p.serie.frecuencia)}` : ""}
         </p>
         {tiempo ? (

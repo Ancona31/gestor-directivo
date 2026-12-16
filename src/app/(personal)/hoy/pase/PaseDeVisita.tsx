@@ -946,7 +946,7 @@ function FinDelPase({
           className="boton-resorte mx-auto mt-1 inline-flex min-h-toque items-center gap-1.5 px-3 text-cuerpo font-semibold text-acento"
         >
           <Icono nombre="lista" tamano={18} grosor={2.2} />
-          Pendientes de hoy
+          Pendientes
         </EnlaceTransicion>
       ) : null}
     </div>

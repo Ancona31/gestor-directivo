@@ -16,6 +16,7 @@ import type {
   OrigenPendiente,
   SalidaOperado,
   TipoEgreso,
+  TareaPreparacion,
   TipoPendiente,
   ValoracionVigente,
   ViaIngreso,
@@ -616,13 +617,11 @@ export interface HoyEnElPisoCrudo {
     procedimiento: string | null;
     anticoagulante: boolean;
     anticoagulante_detalle: string | null;
-    /** null en suspender_anticoagulante = no aplica (no toma). */
-    tareas: {
-      ayuno: boolean;
-      indicaciones: boolean;
-      suspender_anticoagulante: boolean | null;
-      antibiotico: boolean;
-    };
+    /**
+     * Las tareas de la cirugía, leídas de sus pendientes (p3, 0974: una sola fuente). Solo vienen
+     * las que aplican (suspender el anticoagulante, si toma): true = hecha, false = por hacer.
+     */
+    tareas: Partial<Record<TareaPreparacion, boolean>>;
   }[];
   ocupacion: CensoCrudo["ocupacion"];
 }

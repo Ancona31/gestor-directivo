@@ -562,7 +562,7 @@ describe("escalera de la tarjeta «Ahora»", () => {
     });
     expect(t.boton).toEqual({
       texto: "Entrar a modo pendientes",
-      destino: { tipo: "ruta", href: "/pendientes" },
+      destino: { tipo: "ruta", href: "/pendientes?vista=modo" },
     });
   });
   it("4 · con una tanda a medias: «Volver al modo», en el paso donde iba", () => {
@@ -572,7 +572,7 @@ describe("escalera de la tarjeta «Ahora»", () => {
     expect(t).toMatchObject({
       rotulo: "Modo pendientes",
       titulo: "Curaciones · 2 de 2",
-      boton: { texto: "Volver al modo", destino: { tipo: "ruta", href: "/pendientes" } },
+      boton: { texto: "Volver al modo", destino: { tipo: "ruta", href: "/pendientes?vista=modo" } },
     });
   });
   it("4 · quien no es residente no entra al modo: abre la ficha", () => {

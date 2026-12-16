@@ -15,7 +15,8 @@ export async function GET(peticion: Request) {
   if (quien.captura.tipo === "dispositivo" && !quien.captura.personalId) {
     return fallo(403, "Elige tu nombre antes de imprimir.");
   }
-  const filtro = new URL(peticion.url).searchParams.get("filtro") === "mios" ? "mios" : "todos";
+  const pedido = new URL(peticion.url).searchParams.get("filtro");
+  const filtro = pedido === "mios" || pedido === "prioritarios" ? pedido : "todos";
   try {
     const r = await generarPendientesDeHoyImpreso(
       quien.cliente,

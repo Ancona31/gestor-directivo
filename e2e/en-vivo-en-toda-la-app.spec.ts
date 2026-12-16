@@ -354,8 +354,8 @@ test("modo pendientes: lo que toma la compañera en su navegador sale de mi prop
   const uno = await entrarPersona(browser, e.j, e.j.residente);
   const dos = await entrarPersona(browser, e.j, e.otra);
   const errores = sinErrores(dos);
-  await uno.goto("/pendientes");
-  await dos.goto("/pendientes");
+  await uno.goto("/pendientes?vista=modo");
+  await dos.goto("/pendientes?vista=modo");
   const e1 = uno.locator("[data-modo-escritorio]");
   const e2 = dos.locator("[data-modo-escritorio]");
   await expect(e1.locator("[data-caja=mio] [data-propuesta]")).toContainText(
@@ -380,7 +380,7 @@ test("modo pendientes: lo que toma la compañera en su navegador sale de mi prop
   expect(errores).toEqual([]);
 });
 
-test("Pendientes de hoy: lo que pide otra residente aparece solo en la lista del jefe", async ({
+test("Pendientes: lo que pide otra residente aparece solo en la lista del jefe", async ({
   browser,
 }) => {
   const e = await escenario();
@@ -389,8 +389,8 @@ test("Pendientes de hoy: lo que pide otra residente aparece solo en la lista del
   const errores = sinErrores(jefe);
   await jefe.goto("/pendientes");
   await sinAviso(jefe);
-  await expect(jefe.getByRole("heading", { name: "Pendientes de hoy" })).toBeVisible();
-  const todo = jefe.locator("label").filter({ hasText: "Todo el servicio" });
+  await expect(jefe.getByRole("heading", { name: "Pendientes", exact: true })).toBeVisible();
+  const todo = jefe.locator("label").filter({ hasText: /^Todos/ });
   if (await todo.isVisible().catch(() => false)) await todo.click();
   const pedidos = jefe.locator("[data-pedido-hoy]");
   await expect(pedidos.filter({ hasText: "Hablar con el familiar" })).toHaveCount(1);

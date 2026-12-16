@@ -206,7 +206,10 @@ test.describe("punto 4: Preparar para mañana", () => {
     await expect
       .poll(() =>
         psql(
-          `select ayuno_en is not null from public.cirugia_preparacion where cirugia_id = '${cirugia}'`,
+          // p3 (0974): la casilla palomea el pendiente «Indicar ayuno» de la cirugía.
+          `select exists (select from public.pendientes where estado = 'resuelto'
+                             and datos #>> '{preparacion,cirugia_id}' = '${cirugia}'
+                             and datos #>> '{preparacion,tarea}' = 'ayuno')`,
         ),
       )
       .toBe("t");

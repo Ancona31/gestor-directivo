@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import { RUTA_MI_ACCESO, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
-import { quirofanoEnMas, RUTA_MODO_PENDIENTES } from "@/lib/navegacion/bloques";
+import {
+  quirofanoEnMas,
+  RUTA_MODO_PENDIENTES,
+  RUTA_MODO_UNO_POR_UNO,
+} from "@/lib/navegacion/bloques";
 import { leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { CerrarSesion } from "./CerrarSesion";
@@ -37,10 +41,18 @@ async function Contenido() {
       <Pantalla titulo="Más">
         <div className="flex flex-col gap-8 pb-8">
           <Lista>
-            {/* Modo pendientes: solo residentes (Pieza 2). */}
+            {/* Pendientes: la misma lista para todos (p3). */}
+            <FilaLista
+              href={RUTA_MODO_PENDIENTES}
+              icono="cheque"
+              colorIcono="naranja"
+              titulo="Pendientes"
+              detalle="La lista del servicio, con lo de cada guardia"
+            />
+            {/* Modo pendientes «uno por uno»: solo residentes (Pieza 2). */}
             {quien.tipo === "residente" ? (
               <FilaLista
-                href={RUTA_MODO_PENDIENTES}
+                href={RUTA_MODO_UNO_POR_UNO}
                 icono="cheque"
                 colorIcono="naranja"
                 titulo="Modo pendientes"

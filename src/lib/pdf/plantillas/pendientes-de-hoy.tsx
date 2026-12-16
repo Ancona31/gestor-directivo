@@ -12,16 +12,18 @@ import {
   tiempoDelPedido,
   horaEnZona,
   resumenDeHoy,
+  textoGuardia,
   type GrupoDeHoy,
   type PedidoDeHoy,
   type PendientesDeHoy,
 } from "@/lib/dominio/pendientes-de-hoy";
 
 /**
- * «Pendientes de hoy» en papel (carta vertical, blanco y negro): la hoja del jefe. Por paciente
- * (cama y nombre como título del grupo), cada pendiente con quién lo pidió y a qué hora, y una
- * casilla: vacía si falta, rellena si ya se hizo (con quién y a qué hora), y «Anulado» o «Ya no
- * aplica» en lugar de casilla. Debajo, «Quedó de ayer». Sin logos: unidad y servicio en texto.
+ * La lista de pendientes en papel (carta vertical, blanco y negro): la hoja del jefe, la misma lista
+ * que ven todos (p3). Por paciente (cama y nombre como título del grupo), cada pendiente con quién lo
+ * pidió, a qué hora y qué guardia lo dejó, y una casilla: vacía si falta, rellena si ya se hizo (con
+ * quién y a qué hora), y «Anulado» o «Ya no aplica» en lugar de casilla. Sin logos: unidad y servicio
+ * en texto.
  */
 export interface DatosPendientesDeHoyImpreso {
   lista: PendientesDeHoy;
@@ -29,7 +31,7 @@ export interface DatosPendientesDeHoyImpreso {
   servicio: string;
   /** «Jueves 4 dic» (día de guardia de la unidad). */
   dia: string;
-  /** «Todo el servicio» o «Mis pacientes». */
+  /** «Todo el servicio», «Míos» o «Prioritarios». */
   alcance: string;
   generadoEn: Date;
   leyenda: string | null;
@@ -88,7 +90,13 @@ function columnas(fecha: string, zona: string | null): ColumnaPDF<PedidoDeHoy>[]
       ancho: 2,
       valor: (p) => (
         <Text style={s.detalle}>
-          {[quienCorto(p.pedidoPor) ?? "—", horaEnZona(p.pedidoEn, zona)].join(" · ")}
+          {[
+            quienCorto(p.pedidoPor) ?? (p.origen && p.origen !== "manual" ? "Automático" : "—"),
+            horaEnZona(p.pedidoEn, zona),
+            textoGuardia(p.guardia, fecha),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </Text>
       ),
     },
@@ -164,7 +172,7 @@ export function PlantillaPendientesDeHoy({ datos }: { datos: DatosPendientesDeHo
   const { lista } = datos;
   return (
     <DocumentoPDF
-      titulo="Pendientes de hoy"
+      titulo="Pendientes"
       subtitulo={`${datos.dia} · ${datos.alcance}`}
       membrete={{ color: NEGRO, logo: null, unidad: datos.unidad, servicio: datos.servicio }}
       leyenda={datos.leyenda}
@@ -175,23 +183,13 @@ export function PlantillaPendientesDeHoy({ datos }: { datos: DatosPendientesDeHo
       rotuloPagina="Hoja"
     >
       <Seccion
-        titulo="Pedido hoy"
+        titulo="Pendientes"
         cuenta={resumenDeHoy(lista.cuentas)}
-        gs={lista.hoy}
+        gs={lista.grupos}
         fecha={lista.fecha}
         zona={lista.zona}
-        vacia="Hoy no se ha pedido nada."
+        vacia="No hay pendientes."
       />
-      {lista.quedoDeAyer.length ? (
-        <Seccion
-          titulo="Quedó de ayer"
-          cuenta={`${lista.cuentas.deAyer} sin cumplir`}
-          gs={lista.quedoDeAyer}
-          fecha={lista.fecha}
-          zona={lista.zona}
-          vacia=""
-        />
-      ) : null}
     </DocumentoPDF>
   );
 }

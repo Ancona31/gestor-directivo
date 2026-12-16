@@ -133,7 +133,7 @@ export interface Atorados {
 export type Rol = "jefe" | "medico_base" | "residente" | null;
 
 /** La pantalla del modo pendientes. */
-export const RUTA_MODO = "/pendientes";
+export const RUTA_MODO = "/pendientes?vista=modo";
 
 export interface EntradaAhora {
   rol: Rol;

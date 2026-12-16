@@ -91,19 +91,21 @@ const ENTREGA: DestinoNavegacion = {
 };
 
 /**
- * Modo pendientes (Pieza 2 de docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md): solo
- * residentes. Pantalla completa en el teléfono (sin pestañas); en escritorio, la mesa de trabajo
- * con la barra lateral. La barra solo lo muestra a residentes (`destinosDe`).
+ * Pendientes (p3): UNA lista para el jefe, el médico de base y los residentes (antes «Pendientes de
+ * hoy», docs/especificacion/origen/pendientes-de-hoy.md). Se llega desde la barra, el final del
+ * pase y el Resumen de piso.
  */
 export const RUTA_MODO_PENDIENTES = "/pendientes";
+/** La lista (se conserva el nombre de 0575; `?vista=hoy` sigue abriendo la misma lista). */
+export const RUTA_PENDIENTES_DE_HOY = RUTA_MODO_PENDIENTES;
 /**
- * «Pendientes de hoy» (docs/especificacion/origen/pendientes-de-hoy.md): la hoja de lo que salió
- * hoy, dentro de la misma pantalla. Se llega desde el final del pase y desde el Resumen de piso.
+ * Modo pendientes «uno por uno» (Pieza 2 de docs/propuestas/pase-de-visita-modo-pendientes-y-secciones.md):
+ * solo residentes, desde la lista. Pantalla completa en el teléfono (sin pestañas).
  */
-export const RUTA_PENDIENTES_DE_HOY = `${RUTA_MODO_PENDIENTES}?vista=hoy`;
+export const RUTA_MODO_UNO_POR_UNO = `${RUTA_MODO_PENDIENTES}?vista=modo`;
 const MODO: DestinoNavegacion = {
   href: RUTA_MODO_PENDIENTES,
-  etiqueta: "Modo pendientes",
+  etiqueta: "Pendientes",
   icono: "cheque",
   color: "naranja",
   transicion: "presentar",
@@ -187,7 +189,7 @@ export const BLOQUES: readonly Bloque[] = [
     clave: "piso",
     etiqueta: "Piso",
     icono: "cama",
-    // El modo pendientes solo lo ven los residentes (`destinosDe`).
+    // Pendientes: la misma lista para todos (p3).
     destinos: [HOY, CENSO, PASE, INGRESAR, MODO, ENTREGA],
     pestanas: [
       { ...HOY, etiqueta: "Resumen" },
@@ -223,7 +225,7 @@ export const BLOQUES: readonly Bloque[] = [
 export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
 
 /**
- * Los destinos que ve una persona: el modo pendientes, solo los residentes; la configuración del
+ * Los destinos que ve una persona: la configuración del
  * quirófano, solo el jefe y su suplente (sesión de jefatura: `esJefe`); la consulta externa
  * (solicitar, mis solicitudes), todos menos los residentes; las vigencias sueltas, quien no es
  * residente ni entra a Configuración (el jefe las tiene en su pestaña).
@@ -235,7 +237,6 @@ export function destinosDe(
 ): DestinoNavegacion[] {
   return destinos.filter(
     (d) =>
-      (d.href !== RUTA_MODO_PENDIENTES || tipo === "residente") &&
       (d.href !== RUTA_QUIROFANO_CONFIGURACION || esJefe) &&
       (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
       (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),

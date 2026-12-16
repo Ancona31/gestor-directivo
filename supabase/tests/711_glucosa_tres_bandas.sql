@@ -164,8 +164,14 @@ begin
   assert exists (select from jsonb_array_elements(app.censo_del_dia() -> 'pacientes') f,
                              jsonb_array_elements(f #> '{semaforo,motivos}') m
                   where f ->> 'estancia_id' = pg_temp.k('a')::text and m ->> 'texto' = 'Glucosa 191 mg/dL, mayor de 190'); -- 0960: con su número
-  -- La alerta no genera pendientes.
-  assert not exists (select from public.pendientes where estancia_id = pg_temp.k('a') and descripcion ilike '%glucosa%');
+  -- La alerta no genera pendientes; solo la grave (191) deja uno para corregirla (p3, 0975).
+  -- La de 191 de hace 3 días se retiró al llegar la de 190; queda abierta solo la vigente.
+  assert (select count(*) from public.pendientes where estancia_id = pg_temp.k('a') and descripcion ilike '%glucosa%'
+            and estado = 'abierto') = 1;
+  assert (select descripcion from public.pendientes where estancia_id = pg_temp.k('a') and descripcion ilike '%glucosa%'
+            and estado = 'abierto') = 'Corregir glucosa 191 mg/dL, mayor de 190';
+  assert not exists (select from public.pendientes where estancia_id = pg_temp.k('a') and descripcion ilike '%glucosa%'
+                        and descripcion not like 'Corregir glucosa 19%');
 end $$;
 
 -- ── 4. La vecina no ve ni cambia nada ──────────────────────────────────────────
