@@ -411,8 +411,9 @@ function Marco({
 }) {
   return (
     <div className="flex flex-col">
-      <header className="hidden items-center gap-3 px-6 pt-6 pb-3 lg:flex">
-        <div className="flex min-w-0 flex-col">
+      <header className="hidden flex-wrap items-center gap-x-3 gap-y-2 px-6 pt-6 pb-3 lg:flex">
+        {/* El título en su renglón; el estado del piso y los controles, en el de abajo. */}
+        <div data-encabezado-pantalla="" className="flex min-w-0 basis-full flex-col">
           <h1 className="text-titulo-2 font-bold tracking-[-0.02em] text-texto">Modo pendientes</h1>
           <span className="text-subencabezado text-texto-secundario">
             {nombre} · {dispositivo === "computadora" ? "en computadora" : "de recorrido"}

@@ -106,9 +106,11 @@ export function MarcoBloques({
           // parte del relleno inferior: el alto total no cambia (sin desplazamiento nuevo).
           pestanas ? "pb-[calc(env(safe-area-inset-bottom)+4.75rem)]" : "pb-1",
           denso && "md:pb-2",
-          // Lo pegajoso del contenido (barra de herramientas del censo) queda debajo de la barra
-          // superior del jefe.
-          esJefe && "md:[--alto-barra-superior:3.375rem]",
+          // Lo pegajoso del contenido (barra de herramientas del censo) queda debajo de la franja
+          // del sistema y, en escritorio del jefe, de su barra superior (que ya la incluye).
+          "[--alto-barra-superior:var(--zona-superior)] [--relleno-superior:var(--zona-superior)]",
+          esJefe &&
+            "md:[--alto-barra-superior:calc(var(--zona-superior)+3.375rem)] md:[--relleno-superior:0px]",
         )}
       >
         {esJefe ? <BarraSuperior activo={activo} fecha={fecha} /> : null}
