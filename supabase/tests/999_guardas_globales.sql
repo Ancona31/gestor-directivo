@@ -1368,7 +1368,9 @@ begin
     ('app.pendientes_del_servicio_en(timestamptz)', '{}'),
     ('app.pendientes_que_se_dejan(uuid)', '{}'),
     -- 0972 · Quirófano: quitar la urgencia de un ingreso anulado (interna, la llamará Piso).
-    ('app.quirofano_anular_urgencia_de_estancia(uuid)', '{}');
+    ('app.quirofano_anular_urgencia_de_estancia(uuid)', '{}'),
+    -- 0980 · Quirófano: el jefe o su suplente pide el material al programar (de la sesión).
+    ('app.fn_pedir_material_simple(uuid, text, uuid)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

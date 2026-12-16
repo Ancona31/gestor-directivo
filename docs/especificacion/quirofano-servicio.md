@@ -125,9 +125,26 @@ Formulario corto, lista de ajustes:
 
 ## 6 bis. Material de osteosíntesis
 
-- El material **se elige y se pide antes de programar**, no al programar: en Piso, al quedar listo
+- **Regla vigente desde el 16-dic (sustituye a la del 10-dic de abajo para los pacientes de Piso).**
+  Ángel: «necesito que al programar al paciente me dé la opción de agregar material de
+  osteosíntesis, ya sea desde piso o desde el tablero de programación… sale en el tablero que este
+  paciente no ocupa material de osteosíntesis. Pero si… en ese momento quiero agregarle un material,
+  no me debe bloquear.»
+  - En la hoja de programar de un paciente de Piso siempre está el renglón «Material de
+    osteosíntesis» con su estado (No requiere · Sin contestar · Solicitado: nombre · Confirmado ·
+    Sin existencia). El jefe y su suplente lo piden ahí con un toque («Sí requiere» y «¿Qué
+    material?»; sin texto, «Material a medida») y se pide junto con programar. Si ya estaba pedido,
+    «Cambiar» edita el texto. «No requiere» nunca bloquea. No hay «No» que borre un pedido.
+  - Un «Detenido · Falta pedir el material» (Piso contestó «Sí» y no se entregó el vale) se destraba
+    desde su detalle en el tablero: «Pedir material». El pendiente de Piso queda «Hecho · Material
+    solicitado» y el paciente se puede programar.
+  - La cola de consulta externa no cambia: su material se captura en la solicitud.
+  - Base: `app.fn_pedir_material_simple` (0980); `app.material_de_estancia` dice además si la
+    pregunta de Piso está contestada.
+- ~~El material **se elige y se pide antes de programar**, no al programar: en Piso, al quedar listo
   para programar (pendiente de material y su vale), y en consulta externa, en la solicitud del
-  médico. Programar es solo dar fecha.
+  médico. Programar es solo dar fecha.~~ *(Regla del 10-dic, sustituida el 16-dic por la de arriba
+  para Piso; para consulta externa sigue igual.)*
 - Catálogo precargado con claves y **plantillas por cirugía** con sus claves y cantidades (depende de
   los Exceles de contratos que entregará Ángel).
 - En la hoja de programar, en las tarjetas y en el detalle, el material aparece en una línea: nombre

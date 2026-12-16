@@ -49,8 +49,11 @@ export interface PropsHojaProgramar {
 /**
  * Hoja de programar (solo la primera vez: paciente sin fecha). Lista de ajustes: fecha, sala y hora
  * (vienen de donde se soltó, «para que no haya errores»), DURACIÓN obligatoria de un toque, cirujano,
- * material (solo se ve: se pidió antes), sangre y notas. Regla de oro: si se encima, no se deja
- * programar; los demás avisos no impiden.
+ * material, sangre y notas. Regla de oro: si se encima, no se deja programar; los demás avisos no
+ * impiden. Material (regla del 16-dic, 0980): en un paciente de Piso el renglón siempre está, con su
+ * estado (No requiere, Sin contestar, Solicitado, Confirmado, Sin existencia); el jefe y su suplente
+ * lo piden aquí con un toque («Sí requiere» y qué material) y se pide al programar. Consulta externa
+ * y suspendidas: solo se ve (su material viene de la solicitud).
  */
 export function HojaProgramar(props: PropsHojaProgramar) {
   const { abierto, paciente, lugar } = props;
@@ -102,6 +105,18 @@ function Contenido({
     p.sangre?.tipo ?? p.tipoSangreExpediente ?? null,
   );
   const [notas, setNotas] = useState("");
+  // Piso (0980): el material se puede pedir aquí mismo; nunca bloquea por «no requiere».
+  const conPregunta = p.origen === "piso" && !p.suspension;
+  const [pedirMaterial, setPedirMaterial] = useState(false);
+  const [textoMaterial, setTextoMaterial] = useState(p.material?.nombre ?? "");
+  const materialNuevo = textoMaterial.replace(/\s+/g, " ").trim();
+  const materialAlProgramar =
+    conPregunta &&
+    ctx.puedeProgramar &&
+    pedirMaterial &&
+    materialNuevo !== (p.material?.nombre ?? null)
+      ? materialNuevo
+      : undefined;
 
   const sala = salas.find((s) => s.id === salaId) ?? salas[0];
   const fechas = useMemo(() => {
@@ -382,22 +397,33 @@ function Contenido({
             ))}
           </select>
         </label>
-        <div className="qx-set">
-          <span className="qx-k">
-            Material
-            <small>
-              {p.material
-                ? "Se eligió y se pidió antes de programar"
-                : "Esta cirugía no requiere material de osteosíntesis"}
-            </small>
-          </span>
-          {p.material ? (
-            <span className="qx-v">
-              <b className="text-texto">{p.material.nombre}</b>
-              <PildoraMaterial material={p.material} />
+        {conPregunta ? (
+          <MaterialDePiso
+            paciente={p}
+            puedePedir={ctx.puedeProgramar}
+            pedir={pedirMaterial}
+            texto={textoMaterial}
+            alPedir={setPedirMaterial}
+            alEscribir={setTextoMaterial}
+          />
+        ) : (
+          <div className="qx-set">
+            <span className="qx-k">
+              Material
+              <small>
+                {p.material
+                  ? "Se eligió y se pidió antes de programar"
+                  : "Esta cirugía no requiere material de osteosíntesis"}
+              </small>
             </span>
-          ) : null}
-        </div>
+            {p.material ? (
+              <span className="qx-v">
+                <b className="text-texto">{p.material.nombre}</b>
+                <PildoraMaterial material={p.material} />
+              </span>
+            ) : null}
+          </div>
+        )}
         <div className="qx-set">
           <Interruptor
             className="w-full"
@@ -469,6 +495,7 @@ function Contenido({
               cirujano,
               sangre: conSangre ? { paquetes, tipo: tipo ?? "sin_tipificar" } : null,
               notas,
+              ...(materialAlProgramar !== undefined ? { material: materialAlProgramar } : {}),
             })
           }
         >
@@ -571,6 +598,88 @@ function LineaDeTiempo({
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** El estado del material de un paciente de Piso, en una línea. */
+function estadoMaterial(p: PacienteCola): string {
+  if (p.material)
+    return p.material.estado === "confirmado"
+      ? "Confirmado"
+      : p.material.estado === "sin_existencia"
+        ? "Sin existencia"
+        : "Solicitado";
+  if (p.requiereMaterial) return "Falta pedirlo";
+  return p.materialRespuesta === false ? "No requiere" : "Sin contestar";
+}
+
+/**
+ * «Material de osteosíntesis» de un paciente de Piso (0980): su estado y, para quien programa, un
+ * toque «Sí requiere» (o «Cambiar» si ya se pidió) que abre «¿Qué material?». Se pide al programar.
+ * No hay «No» que borre un pedido.
+ */
+function MaterialDePiso({
+  paciente: p,
+  puedePedir,
+  pedir,
+  texto,
+  alPedir,
+  alEscribir,
+}: {
+  paciente: PacienteCola;
+  puedePedir: boolean;
+  pedir: boolean;
+  texto: string;
+  alPedir: (v: boolean) => void;
+  alEscribir: (v: string) => void;
+}) {
+  const estado = estadoMaterial(p);
+  return (
+    <div className="qx-set" data-columna={pedir ? "" : undefined} data-material-programar="">
+      <span className="qx-k">
+        Material de osteosíntesis
+        <small data-estado-material="">
+          {pedir
+            ? p.material
+              ? "Se cambia al programar"
+              : "Se pide al programar"
+            : p.material
+              ? `${estado}: ${p.material.nombre}`
+              : estado}
+        </small>
+      </span>
+      {p.material && !pedir ? (
+        <span className="qx-v">
+          <PildoraMaterial material={p.material} />
+        </span>
+      ) : null}
+      {puedePedir ? (
+        <div className="qx-quick" role="group" aria-label="Material de osteosíntesis">
+          <button
+            type="button"
+            aria-pressed={pedir}
+            onClick={() => {
+              if (pedir) alEscribir(p.material?.nombre ?? "");
+              alPedir(!pedir);
+            }}
+          >
+            {p.material ? "Cambiar" : "Sí requiere"}
+          </button>
+        </div>
+      ) : null}
+      {pedir ? (
+        <input
+          type="text"
+          className="qx-campo"
+          aria-label="¿Qué material?"
+          placeholder="¿Qué material? Por ejemplo: DHS 135°"
+          maxLength={200}
+          autoFocus
+          value={texto}
+          onChange={(e) => alEscribir(e.target.value)}
+        />
+      ) : null}
     </div>
   );
 }

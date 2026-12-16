@@ -95,6 +95,11 @@ export interface AccionesTablero {
   desprogramar?: (id: string) => Promise<ResultadoAccion>;
   /** El jefe o su suplente marca el material como confirmado. */
   confirmarMaterial?: (id: string) => Promise<ResultadoAccion>;
+  /**
+   * El jefe o su suplente pide el material de un paciente de Piso (0980): el «Detenido · Falta pedir
+   * el material» deja de estarlo. «» es «Material a medida».
+   */
+  pedirMaterial?: (pacienteId: string, material: string) => Promise<ResultadoAccion>;
   /** Retirar de la cola una solicitud de consulta externa sin fecha, con motivo (QX, 0891). */
   retirar?: (id: string, motivo: string) => Promise<ResultadoAccion>;
   /**
@@ -133,6 +138,79 @@ export interface PropsTableroServicio {
   extrasBarra?: ReactNode;
   /** Opciones del menú «Más» de la barra (p. ej. «Mis solicitudes» en el teléfono). */
   opcionesMenu?: ElementoMenu[];
+  /**
+   * Paciente de Piso que llega «tomado» (desde el censo, `?programar=<estancia>`): si se puede
+   * programar, arranca en «toca el turno» en la semana con lugar; si no, abre «Por programar» y dice
+   * por qué.
+   */
+  programarInicial?: string | null;
+}
+
+/** Lo que pasa al llegar con un paciente «tomado» (`programarInicial`). */
+interface Llegada {
+  eligiendo: string | null;
+  cajon: boolean;
+  resaltado: string | null;
+  fecha: string | null;
+  aviso: Omit<Aviso, "clave"> | null;
+}
+
+function llegadaDe(
+  id: string | null | undefined,
+  ctx: ContextoTablero,
+  salas: readonly SalaTablero[],
+  cirugias: readonly CirugiaTablero[],
+  colas: ColasTablero,
+): Llegada {
+  const nada: Llegada = {
+    eligiendo: null,
+    cajon: false,
+    resaltado: null,
+    fecha: null,
+    aviso: null,
+  };
+  if (!id) return nada;
+  const p = colas.piso.find((x) => x.id === id);
+  if (!p)
+    return {
+      ...nada,
+      cajon: true,
+      aviso: {
+        titulo: "No está en «Por programar»",
+        mensaje: "Ya se programó, salió de Listos o egresó. Revisa su ficha en el censo.",
+        tono: "naranja",
+        icono: "atencion",
+      },
+    };
+  if (!ctx.puedeProgramar)
+    return {
+      ...nada,
+      cajon: true,
+      resaltado: p.id,
+      aviso: {
+        titulo: "Solo el jefe y su suplente programan",
+        mensaje: `${p.paciente} está en «Por programar».`,
+        tono: "naranja",
+        icono: "atencion",
+      },
+    };
+  if (!pacienteMovible(p, ctx))
+    return {
+      ...nada,
+      cajon: true,
+      resaltado: p.id,
+      aviso: {
+        titulo: `${p.paciente} · ${p.detenido?.titulo ?? "Detenido"}`,
+        mensaje: p.detenido?.porMaterial
+          ? "Tócalo para pedir el material y luego programarlo."
+          : (p.detenido?.detalle ?? "Todavía no se puede programar."),
+        tono: "naranja",
+        icono: "atencion",
+      },
+    };
+  // La semana (o el día) del primer lugar libre: ahí se puede programar.
+  const l = proponerLugares(ctx, salas, cirugias, { cuantos: 1 })[0];
+  return { ...nada, eligiendo: p.id, fecha: l?.fecha ?? null };
 }
 
 type Detalle =
@@ -195,14 +273,17 @@ export function TableroServicio({
   urgencias,
   extrasBarra,
   opcionesMenu = [],
+  programarInicial,
 }: PropsTableroServicio) {
   const telefono = useEsTelefono();
+  // Llegó con un paciente «tomado» desde el censo: se calcula una vez, al montar.
+  const [llegada] = useState(() => llegadaDe(programarInicial, ctx, salas, cirugias, colas));
   const [vistaElegida, setVista] = useState<VistaTablero | null>(vistaInicial ?? null);
   // Sin vista pedida: Semana en la computadora; Día en el teléfono (como la maqueta).
   const vistaBase: VistaTablero = vistaElegida ?? (telefono ? "dia" : "semana");
   const vista: VistaTablero = telefono && vistaBase === "mes" ? "semana" : vistaBase;
-  const [fecha, setFecha] = useState(fechaInicial);
-  const [cajon, setCajon] = useState(false);
+  const [fecha, setFecha] = useState(llegada.fecha ?? fechaInicial);
+  const [cajon, setCajon] = useState(llegada.cajon);
   const [pestana, setPestana] = useState<Pestana>("piso");
   const [ordenPiso, setOrdenPiso] = useState<OrdenPiso>({ modo: "sugerido" });
   const [ordenExterna, setOrdenExterna] = useState<OrdenExterna>({ modo: "sugerido" });
@@ -210,14 +291,18 @@ export function TableroServicio({
     acomodoInicial ?? { piso: null, externa: null },
   );
   const [filtro, setFiltro] = useState<FiltroIncapacidad>({ RT: false, EG: false });
-  const [resaltado, setResaltado] = useState<string | null>(null);
+  const [resaltado, setResaltado] = useState<string | null>(llegada.resaltado);
   const [detalle, setDetalle] = useState<Detalle>(null);
   const [hoja, setHoja] = useState<{ pacienteId: string; lugar: LugarSala } | null>(null);
   const [elegir, setElegir] = useState<LugarSala | null>(null);
   /** «Toca al paciente y luego el turno»: el paciente elegido en el cajón. */
-  const [eligiendo, setEligiendo] = useState<string | null>(null);
+  const [eligiendo, setEligiendo] = useState<string | null>(llegada.eligiendo);
   const [guardando, setGuardando] = useState(false);
-  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(
+    llegada.aviso ? { ...llegada.aviso, clave: 0 } : null,
+  );
+  /** «Pedir material» abierto en el detalle de un «Detenido · Falta pedir el material» (0980). */
+  const [pidiendo, setPidiendo] = useState<string | null>(null);
   /** Festivo: no bloquea; se pregunta antes de programar o mover ahí (quirofano-dia.md §6). */
   const [confirmarFestivo, setConfirmarFestivo] = useState<{ seguir: () => void } | null>(null);
   const [desprogramando, setDesprogramando] = useState<CirugiaTablero | null>(null);
@@ -666,11 +751,38 @@ export function TableroServicio({
           lugares={lugaresDe(detPaciente)}
           alElegirLugar={(l) => abrirHoja(detPaciente.id, l)}
           acciones={
-            // Retirar de la cola (QX): la jefatura, una de consulta externa sin fecha.
-            acciones.retirar &&
+            // Pedir el material (0980): la jefatura, un detenido por material de Piso.
+            acciones.pedirMaterial &&
             ctx.puedeProgramar &&
-            detPaciente.origen === "externa" &&
-            !detPaciente.suspension ? (
+            detPaciente.origen === "piso" &&
+            detPaciente.detenido?.porMaterial ? (
+              <PedirMaterial
+                key={detPaciente.id}
+                abierto={pidiendo === detPaciente.id}
+                alAbrir={() => setPidiendo(detPaciente.id)}
+                alCancelar={() => setPidiendo(null)}
+                alPedir={async (material) => {
+                  const p = detPaciente;
+                  const r = await acciones.pedirMaterial!(p.id, material);
+                  if (!r.ok) return r.mensaje;
+                  setPidiendo(null);
+                  setDetalle(null);
+                  // Ya no lo detiene el material: queda tomado para tocar el turno.
+                  setEligiendo(p.id);
+                  setCajon(false);
+                  avisar({
+                    titulo: `${p.paciente} · material pedido`,
+                    mensaje: "Toca el turno para programarlo.",
+                    tono: "verde",
+                    icono: "exito",
+                  });
+                  return null;
+                }}
+              />
+            ) : acciones.retirar &&
+              ctx.puedeProgramar &&
+              detPaciente.origen === "externa" &&
+              !detPaciente.suspension ? (
               retirando === detPaciente.id ? (
                 <div className="mt-2">
                   <RetirarSolicitud
@@ -981,6 +1093,7 @@ export function TableroServicio({
         alCerrar={() => {
           setDetalle(null);
           setRetirando(null);
+          setPidiendo(null);
         }}
         telefono={telefono}
       >
@@ -1142,5 +1255,74 @@ function HojaDeLaCirugia({ cirugia: c }: { cirugia: CirugiaTablero }) {
       }
       datosBoton={{ "data-imprimir-hojas-quirurgicas": "" }}
     />
+  );
+}
+
+/**
+ * «Pedir material» de un «Detenido · Falta pedir el material» (0980): un toque abre «¿Qué material?»
+ * y «Pedir» lo pide; sin texto, «Material a medida». Devuelve el error en llano o null.
+ */
+function PedirMaterial({
+  abierto,
+  alAbrir,
+  alCancelar,
+  alPedir,
+}: {
+  abierto: boolean;
+  alAbrir: () => void;
+  alCancelar: () => void;
+  alPedir: (material: string) => Promise<string | null>;
+}) {
+  const [texto, setTexto] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  if (!abierto)
+    return (
+      <div className="mt-3 flex justify-end px-2">
+        <Boton variante="relleno" tamano="compacto" onClick={alAbrir} data-pedir-material="">
+          Pedir material
+        </Boton>
+      </div>
+    );
+  return (
+    <form
+      className="mt-3"
+      data-pedir-material-form=""
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setOcupado(true);
+        const r = await alPedir(texto);
+        setOcupado(false);
+        setError(r);
+      }}
+    >
+      <div className="qx-grp">
+        <div className="qx-set" data-columna="">
+          <input
+            type="text"
+            className="qx-campo"
+            aria-label="¿Qué material?"
+            placeholder="¿Qué material? Por ejemplo: DHS 135°"
+            maxLength={200}
+            autoFocus
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+          />
+        </div>
+      </div>
+      {error ? (
+        <p className="mx-2 mt-2 text-pie text-rojo-texto" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-3 flex justify-end gap-2 px-2">
+        <Boton variante="gris" tamano="compacto" type="button" onClick={alCancelar}>
+          Cancelar
+        </Boton>
+        <Boton variante="relleno" tamano="compacto" type="submit" cargando={ocupado}>
+          Pedir
+        </Boton>
+      </div>
+    </form>
   );
 }

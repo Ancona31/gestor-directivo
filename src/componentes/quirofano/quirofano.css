@@ -2677,3 +2677,22 @@
     animation: none;
   }
 }
+
+/* Campo de texto en una fila de ajustes («¿Qué material?», 0980) */
+.qx-set .qx-campo {
+  border: 0;
+  border-radius: 9px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 16px;
+  color: var(--color-texto);
+  background: var(--color-relleno);
+  width: 100%;
+  outline: none;
+}
+.qx-set .qx-campo:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-acento);
+}
+.qx-set .qx-campo::placeholder {
+  color: var(--color-texto-terciario);
+}
