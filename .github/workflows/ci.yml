@@ -93,6 +93,11 @@ jobs:
         run: command -v pdftoppm >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q poppler-utils; }
       # Supabase completo (Auth + PostgREST) con la misma CLI que staging; aplica las
       # migraciones y escribe .env.local con las claves de desarrollo del stack local.
+      # Los puertos de Supabase local (5432x) caen en el rango de puertos efímeros de Linux: si una
+      # conexión saliente toma 54322 justo antes, Docker no puede publicarlo («address already in
+      # use»). Se reservan para que el sistema no los reparta.
+      - name: Reservar los puertos de Supabase
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Supabase local
         run: npm run supabase:local
       # Después de levantar Supabase: NEXT_PUBLIC_* se incrustan al compilar.
@@ -122,6 +127,11 @@ jobs:
       - run: npm ci
       - name: Instalar Chromium y WebKit de Playwright
         run: npx playwright install --with-deps chromium webkit
+      # Los puertos de Supabase local (5432x) caen en el rango de puertos efímeros de Linux: si una
+      # conexión saliente toma 54322 justo antes, Docker no puede publicarlo («address already in
+      # use»). Se reservan para que el sistema no los reparta.
+      - name: Reservar los puertos de Supabase
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Supabase local
         run: npm run supabase:local
       - name: Pruebas SQL contra Supabase real
