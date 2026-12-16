@@ -2493,6 +2493,9 @@ export type Database = {
 "pendiente_de_solicitud":
 { Args: { "t": Database["public"]['Enums']["tipo_pendiente"] }; Returns: boolean
                            },
+"pendiente_es_cierre_de_cirugia":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
 "pendiente_historial_json":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
                            },
@@ -2507,6 +2510,9 @@ export type Database = {
                            },
 "pendiente_nuevo_de":
 { Args: { "p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean[]
+                           },
+"pendiente_se_cierra_haciendo":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
 "pendiente_ya_cerrado_por_mi":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean

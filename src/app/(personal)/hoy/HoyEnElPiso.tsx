@@ -19,7 +19,8 @@ import {
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
-  EMBUDO_DE_PENDIENTE,
+  cirugiaPorCerrar,
+  destinoDePendiente,
   PENDIENTES_PROTOCOLO,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_EGRESO,
@@ -989,6 +990,17 @@ function Contenido({
         vacio: "Nada pendiente de este tipo.",
         filas: (g?.pacientes ?? []).map((x) => {
           const texto = textoConLeyenda(x);
+          // Su embudo o, «Cerrar la cirugía», el cierre de Quirófano (p1): abre, no se palomea.
+          const abierto = porId.get(x.estancia_id)?.pendientes.find((y) => y.id === x.pendiente_id);
+          const destino =
+            grupo === "sin_actualizar_hoy"
+              ? null
+              : destinoDePendiente(abierto ?? { tipo: x.tipo }, x.estancia_id);
+          // El jefe y el médico de base asignan «Cerrar la cirugía» como los demás (p2): conserva
+          // su botón de asignar; quien completa lo abre en Quirófano.
+          const asignaCierre =
+            (piso.rol === "jefe" || piso.rol === "medico_base") &&
+            Boolean(destino && abierto && cirugiaPorCerrar(abierto));
           return {
             clave: x.pendiente_id,
             estanciaId: x.estancia_id,
@@ -1000,19 +1012,11 @@ function Contenido({
             pendiente:
               SIN_TOQUE.includes(grupo) ||
               esPendienteDeDiagnostico(x.tipo) ||
-              EMBUDO_DE_PENDIENTE[x.tipo]
+              (destino && !asignaCierre)
                 ? undefined
                 : { id: x.pendiente_id, texto, tipo: x.tipo },
             sigueIgual: grupo === "sin_actualizar_hoy",
-            enlace:
-              grupo === "sin_actualizar_hoy"
-                ? undefined
-                : EMBUDO_DE_PENDIENTE[x.tipo]
-                  ? {
-                      etiqueta: EMBUDO_DE_PENDIENTE[x.tipo]!.etiqueta,
-                      href: `/censo/${x.estancia_id}/${EMBUDO_DE_PENDIENTE[x.tipo]!.embudo}`,
-                    }
-                  : undefined,
+            enlace: asignaCierre ? undefined : (destino ?? undefined),
             nuevo: Boolean(x.nuevo),
             delJefe: Boolean(x.del_jefe),
             prioritario: marcaPrioritaria.get(x.pendiente_id),
@@ -2878,7 +2882,12 @@ function ListaModal({
                   solicitudDe(p, f.pendiente.id),
                 )}
                 onClick={() =>
-                  piso.resolver(
+                  // «Cerrar la cirugía» se asigna aparte: tocar el renglón abre su cierre (p2).
+                  (cirugiaPorCerrar(
+                    p?.pendientes.find((y) => y.id === f.pendiente!.id) ?? f.pendiente!,
+                  )
+                    ? piso.asignar
+                    : piso.resolver)(
                     f.pendiente!.id,
                     `${f.pendiente!.texto} · ${f.nombre}`,
                     f.estanciaId

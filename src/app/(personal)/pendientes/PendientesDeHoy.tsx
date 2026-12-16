@@ -410,7 +410,13 @@ function Renglon({
       className={CLASE_BOTON}
       data-accion-hoy={accion.como}
       aria-label={`${accion.etiqueta}: ${texto}`}
-      onClick={() => piso.resolver(vigente!.x.id, texto, contextoPendiente(vigente!.p, vigente!.x))}
+      onClick={() =>
+        (accion.como === "asignar" ? piso.asignar : piso.resolver)(
+          vigente!.x.id,
+          texto,
+          contextoPendiente(vigente!.p, vigente!.x),
+        )
+      }
     >
       {accion.etiqueta}
     </button>

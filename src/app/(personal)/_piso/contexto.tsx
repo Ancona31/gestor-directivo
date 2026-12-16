@@ -19,7 +19,9 @@ import {
   cierreDe,
   deAlta,
   estudiosDePendiente,
-  EMBUDO_DE_PENDIENTE,
+  cirugiaPorCerrar,
+  destinoDePendiente,
+  ofreceNoAplica,
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
   tiempoDe,
@@ -127,6 +129,12 @@ export interface ContextoPendiente {
    * laboratorios); el estudio escrito aparte, con su resultado o foto.
    */
   estudios?: EstudiosDelPendiente;
+  /**
+   * «Cerrar la cirugía» de Quirófano (p1, 0970): la pantalla donde se cumple (el cierre). No se
+   * palomea: tocarlo lleva ahí, a quien sea del servicio. El jefe o el médico de base lo asignan
+   * aparte (`asignar`, p2).
+   */
+  destino?: string;
 }
 
 /** Rol de quien mira: el jefe dirige, el médico de base asigna, el residente completa (0401). */
@@ -145,6 +153,12 @@ interface ValorPiso {
     de?: ContextoPendiente,
     opciones?: { comoResidente?: boolean },
   ) => void;
+  /**
+   * Abrir la hoja de asignar (jefe o médico de base) aunque tocar el renglón lleve a otra pantalla:
+   * «Cerrar la cirugía» se abre en Quirófano y se asigna aparte (p2). Para quien no asigna, lo
+   * mismo que `resolver`.
+   */
+  asignar: (pendienteId: string, texto: string, de?: ContextoPendiente) => void;
   /** Rol de quien mira (0401): el médico de base no completa; el jefe asigna primero. */
   rol: RolPiso;
   /** Quien mira completa pendientes (no es médico de base). */
@@ -439,7 +453,8 @@ export function ProveedorPiso({
     ): QuitarDesdeHoja | undefined => {
       const r = h ? abiertosPorId.get(h.pendienteId) : undefined;
       if (!r) return undefined;
-      const noAplica = !!r.x.puede_no_aplica;
+      // «Cerrar la cirugía» nunca dice «No aplica»: sale de Quirófano (p2, 0971).
+      const noAplica = ofreceNoAplica(r.x);
       const anular = !r.x.nace_solo && !!r.x.puede_anular;
       if (!noAplica && !anular) return undefined;
       return {
@@ -511,12 +526,19 @@ export function ProveedorPiso({
       pendienteId: string,
       texto: string,
       deLlamada?: ContextoPendiente,
-      opciones?: { comoResidente?: boolean },
+      opciones?: { comoResidente?: boolean; asignar?: boolean },
     ) => {
       // Lo que no diga quien llama (tiempo, asignación, ingreso) sale del censo a la vista.
       const delCenso = registro.get(pendienteId);
       if (deLlamada && delCenso) deLlamada = { ...delCenso, ...deLlamada };
       const de = deLlamada;
+      // «Cerrar la cirugía» (p1): se cumple en el cierre de Quirófano, no con una palomita. Asignarlo
+      // (p2) es la acción aparte del jefe o el médico de base.
+      const asigna = rolEfectivo === "jefe" || rolEfectivo === "medico_base";
+      if (de?.destino && !(opciones?.asignar && asigna)) {
+        router.push(de.destino);
+        return;
+      }
       // La VPO/VPA viva (entregas 3 y 4): en espera o en la jefatura no se palomea; se ve qué
       // falta y quién tiene la pelota (y «Agregar algo que pidieron»).
       const h = de?.hilo ?? null;
@@ -554,9 +576,9 @@ export function ProveedorPiso({
         return;
       }
       // Los que no se palomean (Programar, "¿Va a requerir cirugía?", anotar cama): a su embudo.
-      const embudo = de ? EMBUDO_DE_PENDIENTE[de.tipo] : undefined;
-      if (de && embudo) {
-        router.push(`/censo/${de.estanciaId}/${embudo.embudo}`);
+      const embudo = de ? destinoDePendiente(de, de.estanciaId) : null;
+      if (embudo) {
+        router.push(embudo.href);
         return;
       }
       // Las preguntas del ingreso se contestan: la hoja de opciones, no una palomita (D1).
@@ -782,6 +804,7 @@ export function ProveedorPiso({
     () => ({
       oculto: (id) => ocultos.has(id),
       resolver,
+      asignar: (id, texto, de) => resolver(id, texto, de, { asignar: true }),
       rol: rolEfectivo,
       completa: rolEfectivo !== "medico_base",
       contestar,
@@ -1183,5 +1206,8 @@ export function contextoPendiente(
     ...(enFicha ? { enFicha: true } : {}),
     ...(marcaDeSerie(x.datos)?.exige_foto ? { exigeFoto: true } : {}),
     ...((e) => (e ? { estudios: e } : {}))(estudiosDePendiente(x)),
+    ...((c) => (c ? { destino: destinoDePendiente(x, p.estancia_id)!.href } : {}))(
+      cirugiaPorCerrar(x),
+    ),
   };
 }

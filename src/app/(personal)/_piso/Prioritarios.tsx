@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import { Aviso, Boton, clases, EnlaceTransicion, Icono, Modal } from "@/componentes/ui";
 import { RUTA_ENTREGA_GUARDIA } from "@/lib/navegacion/bloques";
 import {
-  EMBUDO_DE_PENDIENTE,
+  destinoDePendiente,
   esPendienteDeDiagnostico,
   textoBasePendiente,
 } from "@/lib/dominio/censo";
@@ -101,9 +101,10 @@ export function useAccionesPrioritario(
 
   /** «Hecho» por el camino de siempre: su embudo, su hoja de respuesta o el toque normal. */
   function hecho(p: Prioritario) {
-    const embudo = EMBUDO_DE_PENDIENTE[p.tipo];
+    // Su embudo o, «Cerrar la cirugía», el cierre de Quirófano (p1: no se palomea).
+    const embudo = destinoDePendiente(p, p.estanciaId);
     if (embudo) {
-      router.push(`/censo/${p.estanciaId}/${embudo.embudo}`);
+      router.push(embudo.href);
       return;
     }
     if (esPendienteDeDiagnostico(p.tipo)) {
@@ -180,6 +181,8 @@ export function BotonesPrioritario({
   );
   // «No se pudo» solo para quien lo tiene o a quien se lo asignaron (la base lo exige igual).
   const puedeNoSePudo = p.loTengo || (p.paraMi && !p.loTiene);
+  // Lo que se cumple en su pantalla (embudo, cierre de la cirugía) no dice «Hecho»: la abre (p1).
+  const destino = destinoDePendiente(p, p.estanciaId);
   return (
     <div className="flex flex-wrap items-center gap-2" data-botones-prioritario="">
       {boton === "voy_yo" ? (
@@ -200,8 +203,8 @@ export function BotonesPrioritario({
           data-hecho-prioritario=""
           onClick={() => acciones.hecho(p)}
         >
-          <Icono nombre="cheque" tamano={16} grosor={2.4} />
-          Hecho
+          <Icono nombre={destino ? "chevron-derecha" : "cheque"} tamano={16} grosor={2.4} />
+          {destino ? destino.etiqueta : "Hecho"}
         </button>
       )}
       {puedeNoSePudo ? (

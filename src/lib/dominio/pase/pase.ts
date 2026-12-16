@@ -8,7 +8,8 @@
 import {
   CATEGORIAS_ESCRITAS,
   CONFIG_CENSO_FABRICA,
-  EMBUDO_DE_PENDIENTE,
+  cirugiaPorCerrar,
+  destinoDePendiente,
   ETIQUETA_DECISION,
   ETIQUETA_PENDIENTE,
   PREGUNTA_DE_PENDIENTE,
@@ -318,17 +319,18 @@ export type RolPase = "jefe" | "medico_base" | "residente" | null;
  * - "resolver": el ciclo del pendiente (imprimir, recabar, capturar, contestar, hecho).
  */
 export function accionDeRenglon(
-  x: Pick<PendienteAbierto, "tipo" | "solicitud">,
+  x: Pick<PendienteAbierto, "tipo" | "solicitud"> &
+    Partial<Pick<PendienteAbierto, "origen" | "datos">>,
   rol: RolPase,
   estanciaId: string,
 ): { etiqueta: string; como: "embudo" | "asignar" | "diagnostico" | "resolver"; ruta?: string } {
-  const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
-  if (embudo)
-    return {
-      etiqueta: embudo.etiqueta,
-      como: "embudo",
-      ruta: `/censo/${estanciaId}/${embudo.embudo}`,
-    };
+  // «Cerrar la cirugía»: el jefe y el médico de base lo asignan como los demás (p2); quien completa
+  // abre el cierre de Quirófano (p1: se cierra haciendo).
+  if ((rol === "jefe" || rol === "medico_base") && cirugiaPorCerrar(x))
+    return { etiqueta: "Asignar", como: "asignar" };
+  // Su embudo o el cierre de Quirófano.
+  const embudo = destinoDePendiente(x, estanciaId);
+  if (embudo) return { etiqueta: embudo.etiqueta, como: "embudo", ruta: embudo.href };
   if (rol === "jefe" || rol === "medico_base") return { etiqueta: "Asignar", como: "asignar" };
   if (esPendienteDeDiagnostico(x.tipo)) return { etiqueta: "Corregir", como: "diagnostico" };
   if (PREGUNTA_DE_PENDIENTE[x.tipo]) return { etiqueta: "Contestar", como: "resolver" };

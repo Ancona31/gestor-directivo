@@ -32,7 +32,9 @@ import {
   ETIQUETA_PENDIENTE,
   ETIQUETA_RESULTADO_VALORACION,
   porQueNoSePide,
-  EMBUDO_DE_PENDIENTE,
+  cirugiaPorCerrar,
+  destinoDePendiente,
+  ofreceNoAplica,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_VIA,
   camaAjena,
@@ -449,8 +451,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
     const g = iconoDePendiente(x.tipo);
     const nacio = nacimiento(x);
-    // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo.
-    const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
+    // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo; «Cerrar
+    // la cirugía», en el cierre de Quirófano (p1: se cierra haciendo, no palomeando).
+    const embudo = destinoDePendiente(x, p.estancia_id);
     // Las preguntas del ingreso se contestan en su hoja de opciones (D1).
     const pregunta = PREGUNTA_DE_PENDIENTE[x.tipo];
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
@@ -458,6 +461,10 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const tiempo = enEsperaDelHilo(x.hilo) ? null : tiempoDe(x);
     // El médico de base no completa y el jefe asigna primero (decisiones 3 y 5 del 3 dic).
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
+    // «Cerrar la cirugía»: tocarlo abre el cierre (cualquiera); el jefe o el médico de base además
+    // lo asignan con su botón aparte (p2). Nunca «No aplica»: sale de Quirófano (0971).
+    const asignaAparte = asigna && Boolean(cirugiaPorCerrar(x));
+    const noAplica = ofreceNoAplica(x);
     const lineaCiclo =
       x.tipo === "programar_cirugia" && p.programar
         ? lineaProgramar(p.programar, abiertaEn, p.avisosProtocolo)
@@ -468,7 +475,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         id={`pendiente-${x.id}`}
         className={className}
         chevron={Boolean(embudo || pregunta)}
-        href={embudo ? `/censo/${p.estancia_id}/${embudo.embudo}` : undefined}
+        href={embudo?.href}
         transicion="presentar"
         etiqueta={
           asigna && !embudo
@@ -490,9 +497,22 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           // por regla (cualquiera que completa) o lo escrito (quien lo escribió o el jefe).
           // El jefe además lo marca como prioritario (0380) con la bandera.
           (x.puede_anular && !x.nace_solo) ||
-          x.puede_no_aplica ||
+          noAplica ||
+          asignaAparte ||
           (piso.esJefe && !x.prioritario) ? (
             <span className="flex items-center gap-0.5">
+              {asignaAparte ? (
+                <button
+                  type="button"
+                  aria-label={`Asignar: ${texto}`}
+                  title="Asignar"
+                  data-asignar-pendiente={x.id}
+                  onClick={() => piso.asignar(x.id, texto, contextoPendiente(p, x, true))}
+                  className="boton-resorte relative inline-flex size-9 items-center justify-center rounded-full text-acento after:absolute after:-inset-1 after:content-[''] active:bg-relleno"
+                >
+                  <Icono nombre="persona" tamano={17} grosor={2.2} />
+                </button>
+              ) : null}
               {piso.esJefe && !x.prioritario ? (
                 <button
                   type="button"
@@ -505,7 +525,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                   <Icono nombre="bandera" tamano={17} grosor={2.2} />
                 </button>
               ) : null}
-              {(x.puede_anular && !x.nace_solo) || x.puede_no_aplica ? (
+              {(x.puede_anular && !x.nace_solo) || noAplica ? (
                 <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
               ) : null}
             </span>
@@ -592,9 +612,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         setModalDx(true);
         return;
       }
-      const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
+      const embudo = destinoDePendiente(x, p.estancia_id);
       if (embudo) {
-        router.push(`/censo/${p.estancia_id}/${embudo.embudo}`);
+        router.push(embudo.href);
         return;
       }
       piso.resolver(
