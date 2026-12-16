@@ -147,6 +147,10 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.programaciones_quirofano', 'vaciar', 'ocupación de las salas: cirugías programadas (Quirófano, 0900)'),
   ('public.programacion_cambios', 'vaciar', 'historial de la programación: quién movió qué (Quirófano, 0900)'),
   ('public.cola_orden', 'vaciar', 'acomodo a mano de las colas por programar (Quirófano, 0900)'),
+  -- 0985 · Quirófano: la junta de la colegiada (E4B): lo que nombra pacientes o apunta a cirugías.
+  ('public.colegiada_compromisos', 'vaciar', 'compromisos de la junta: a veces de una cirugía programada (Quirófano, 0985)'),
+  ('public.colegiada_suspendidas_mano', 'vaciar', 'suspendidas de otros servicios anotadas a mano: pacientes (Quirófano, 0985)'),
+  ('public.colegiada_solicitudes_cambio', 'vaciar', 'solicitudes de cambio tras el cierre: cirugías y pacientes (Quirófano, 0985)'),
   ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
   -- 0930 · Quirófano: publicar el día y sus impresos.
@@ -238,6 +242,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.colegiada_juntas', 'conservar', 'juntas de la colegiada de cada semana (Quirófano, 0981)'),
   ('public.colegiada_pausas', 'conservar', 'pausas de la colegiada (Quirófano, 0981)'),
   ('public.colegiada_ciclos', 'conservar', 'ciclos semanales de la colegiada: horas y cierre, sin pacientes (Quirófano, 0981)'),
+  -- 0985 · Quirófano: asistentes de cada junta (personas del directorio, sin pacientes).
+  ('public.colegiada_asistencias', 'conservar', 'asistentes de cada junta de la colegiada, sin pacientes (Quirófano, 0985)'),
   -- 0819 · Acceso: grupo «Proveedores».
   ('public.proveedores_miembros', 'conservar', 'proveedores de material de cada servicio, su empresa y su referencia de Quirófano (0819)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),

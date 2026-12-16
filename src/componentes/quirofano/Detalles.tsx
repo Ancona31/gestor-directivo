@@ -301,11 +301,38 @@ export function DetalleCirugia({
           programada; decide qué hacer.
         </Resultado>
       ) : null}
+      {c.labsAlterados?.length ? (
+        <div data-labs-alterados="">
+          <Resultado tono="mal" titulo="Laboratorios alterados">
+            {c.labsAlterados.join(" · ")}. Se programó de todos modos.
+          </Resultado>
+        </div>
+      ) : null}
       {c.cambioEnColegiada ? (
-        <Resultado tono="aviso" titulo="Cambió en la colegiada" icono="lapiz">
+        <Resultado
+          tono="aviso"
+          titulo={
+            c.cambioEnColegiada.posterior
+              ? "Cambió en la colegiada · cambio posterior"
+              : "Cambió en la colegiada"
+          }
+          icono="lapiz"
+        >
           De {c.cambioEnColegiada.de} a {c.cambioEnColegiada.a} · lo movió{" "}
           {c.cambioEnColegiada.quien}, {c.cambioEnColegiada.cuando}.
         </Resultado>
+      ) : null}
+      {c.compromisos?.length ? (
+        <>
+          <div className="qx-gt">Compromisos de la colegiada</div>
+          <div className="qx-grp" data-compromisos-cirugia="">
+            {c.compromisos.map((k) => (
+              <Fila key={`${k.responsable}${k.texto}${k.paraFecha}`} k={k.responsable || "—"}>
+                {k.texto} · {fechaDiaMes(k.paraFecha)}
+              </Fila>
+            ))}
+          </div>
+        </>
       ) : null}
       <div className="qx-grp" style={{ marginTop: 8 }}>
         <Fila k="Origen">

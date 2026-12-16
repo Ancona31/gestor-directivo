@@ -1402,7 +1402,44 @@ begin
     ('app.fn_cerrar_colegiada(uuid, integer)', '{authenticated}'),
     ('app.estado_colegiada()', '{authenticated}'),
     ('app.colegiada_al_dia(uuid, timestamptz)', '{}'),
-    ('app.colegiada_al_dia_todas()', '{}');
+    ('app.colegiada_al_dia_todas()', '{}'),
+    -- 0985–0989 · Quirófano, etapa 4 (E4B): tablero colegiado, junta y cambios después del cierre.
+    -- Internas sin ejecución (la unidad la toman de la sesión las de la app); la app, las de la
+    -- sesión (moderador, jefe y suplente, gente de la colegiada: lo comprueba cada función).
+    ('app.colegiada_directorio(uuid)', '{}'),
+    ('app.colegiada_sesion()', '{}'),
+    ('app.colegiada_lugar(uuid, uuid, timestamptz, uuid, boolean, boolean, text)', '{}'),
+    ('app.colegiada_tramo_de(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_tras_cierre(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_tomar(uuid, uuid, integer, boolean, uuid, uuid)', '{}'),
+    ('app.colegiada_puede_tocar(public.programaciones_quirofano, boolean)', '{}'),
+    ('app.colegiada_avisar_cambio(public.programaciones_quirofano, uuid, text, text, uuid)', '{}'),
+    ('app.colegiada_cirugia_corta(jsonb)', '{}'),
+    ('app.colegiada_crear_corta(uuid, uuid, uuid, jsonb, uuid, timestamptz, jsonb, uuid, text, uuid)', '{}'),
+    ('app.fn_cargar_colegiada(jsonb, uuid, timestamptz, text, uuid)', '{authenticated}'),
+    ('app.fn_mover_colegiada(uuid, uuid, timestamptz, integer, text)', '{authenticated}'),
+    ('app.fn_intercambiar_colegiada(uuid, uuid, integer, integer, text)', '{authenticated}'),
+    ('app.fn_recorrer_colegiada(uuid, uuid, timestamptz, integer, text)', '{authenticated}'),
+    ('app.fn_cancelar_colegiada(uuid, text, integer)', '{authenticated}'),
+    ('app.colegiada_en_directorio(uuid, uuid)', '{}'),
+    ('app.colegiada_compromiso_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_resumen_cierre(public.colegiada_ciclos)', '{}'),
+    ('app.fn_guardar_compromiso(uuid, jsonb, integer, uuid)', '{authenticated}'),
+    ('app.fn_anular_compromiso(uuid, integer)', '{authenticated}'),
+    ('app.fn_revisar_compromiso(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_marcar_asistencia(uuid, uuid, boolean)', '{authenticated}'),
+    ('app.fn_anotar_suspendida(uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anular_suspendida(uuid)', '{authenticated}'),
+    ('app.colegiada_programar_cirugia(uuid, uuid, uuid, timestamptz, integer, uuid, text)', '{}'),
+    ('app.colegiada_avisar_solicitante(public.colegiada_solicitudes_cambio, text, text)', '{}'),
+    ('app.fn_solicitar_cambio(text, uuid, jsonb, text, uuid)', '{authenticated}'),
+    ('app.fn_resolver_cambio(uuid, boolean, text, text, integer)', '{authenticated}'),
+    ('app.colegiada_cirugia_vista(public.programaciones_quirofano, boolean, uuid, uuid, uuid)', '{}'),
+    ('app.colegiada_labs_de(public.cirugias, public.estancias)', '{}'),
+    ('app.tablero_colegiado(date, date)', '{authenticated}'),
+    ('app.colegiada_compromiso_json(public.colegiada_compromisos)', '{}'),
+    ('app.colegiada_lugar_json(uuid, uuid, timestamptz)', '{}'),
+    ('app.panel_colegiada(uuid)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

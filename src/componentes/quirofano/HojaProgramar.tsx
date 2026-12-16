@@ -203,6 +203,15 @@ function Contenido({
         {p.origen === "piso" ? `piso, cama ${p.cama}` : "consulta externa"} · {p.diagnostico} ·{" "}
         {p.procedimiento}
       </p>
+      {p.labsAlterados?.length ? (
+        // Piso 0960: lo dejaron «Programar de todos modos» con laboratorios alterados. Al programar
+        // se manda la confirmación (quien programa ya lo vio aquí).
+        <div data-labs-alterados="">
+          <Resultado tono="mal" titulo="Laboratorios alterados">
+            {p.labsAlterados.join(" · ")}. Lo dejaron programar de todos modos.
+          </Resultado>
+        </div>
+      ) : null}
 
       <div className="qx-gt">Lugar</div>
       <div className="qx-grp">

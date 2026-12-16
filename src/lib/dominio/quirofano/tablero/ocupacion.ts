@@ -341,7 +341,14 @@ export function revisarProgramacion(
 
 /** A dónde se suelta: una celda (sala y turno), un hueco «Libre» o un día (semana o mes). */
 export type ObjetivoSoltar =
-  | { tipo: "turno"; fecha: string; salaId: string; turno: TurnoQuirurgico }
+  | {
+      tipo: "turno";
+      fecha: string;
+      salaId: string;
+      turno: TurnoQuirurgico;
+      /** Se soltó encima de esta cirugía (id de la programación): «Intercambiar» o «Recorrer». */
+      sobre?: string;
+    }
   | { tipo: "hueco"; fecha: string; salaId: string; turno: TurnoQuirurgico; inicioMin: number }
   | { tipo: "dia"; fecha: string };
 

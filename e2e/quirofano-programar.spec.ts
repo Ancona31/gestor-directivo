@@ -207,10 +207,15 @@ test.describe("Mi servicio en computadora (1280)", () => {
             from public.salas s, cx where s.id = '${e.salaId}'`);
     await page.reload();
     await expect(celda(page, e, miercoles, "matutino")).toContainText("Paciente Prueba Ocupa");
+    // Soltar encima de la otra (E4B): no se encima; la app pregunta «Intercambiar las dos» o
+    // «Recorrer las siguientes». Cancelar no cambia nada.
     await arrastrar(page, tarjeta(page, e), celda(page, e, miercoles, "matutino"));
-    await expect(
-      page.getByRole("status").getByText("No alcanza el tiempo quirúrgico para esta cirugía"),
-    ).toBeVisible();
+    const ocupado = page.getByRole("alertdialog", { name: "Ese horario está ocupado" });
+    await expect(ocupado).toBeVisible();
+    await expect(ocupado.getByRole("button", { name: "Intercambiar las dos" })).toBeVisible();
+    await expect(ocupado.getByRole("button", { name: "Recorrer las siguientes" })).toBeVisible();
+    await ocupado.getByRole("button", { name: "Cancelar" }).click();
+    await expect(ocupado).toHaveCount(0);
     expect(programacion(e)).toBe(`${e.lunes} 08:00 120`);
 
     // 4. Festivo: no bloquea; pide confirmar y mueve.

@@ -75,6 +75,7 @@ import {
   type FiltroIncapacidad,
 } from "./ColaPorProgramar";
 import { DetalleCirugia, DetallePaciente, tituloCirugia, tituloPaciente } from "./Detalles";
+import { ElegirAlSoltar, type SoltarEncima } from "./ElegirAlSoltar";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { HojaProgramar } from "./HojaProgramar";
 import { RetirarSolicitud } from "./RetirarSolicitud";
@@ -91,6 +92,13 @@ export interface AccionesTablero {
   deshacerMover: (id: string, anterior: LugarSala) => Promise<ResultadoAccion>;
   /** Acomodo a mano de una cola (ids en orden). */
   reacomodar?: (cola: "piso" | "externa", ids: readonly string[]) => void;
+  /**
+   * Soltar una cirugía encima de otra (E4B): «Intercambiar las dos» o «Recorrer las siguientes» (la
+   * que se mueve queda en el lugar de la otra y las siguientes se recorren). Sin ellas, soltar
+   * encima busca el primer lugar libre del turno, como antes.
+   */
+  intercambiar?: (a: string, b: string) => Promise<ResultadoAccion>;
+  recorrer?: (id: string, lugar: LugarSala) => Promise<ResultadoAccion>;
   /** Quitarle la fecha (vuelve a su cola; en Piso, sale de «Programado»). Las de hoy no (se suspenden). */
   desprogramar?: (id: string) => Promise<ResultadoAccion>;
   /** El jefe o su suplente marca el material como confirmado. */
@@ -306,6 +314,8 @@ export function TableroServicio({
   /** Festivo: no bloquea; se pregunta antes de programar o mover ahí (quirofano-dia.md §6). */
   const [confirmarFestivo, setConfirmarFestivo] = useState<{ seguir: () => void } | null>(null);
   const [desprogramando, setDesprogramando] = useState<CirugiaTablero | null>(null);
+  /** Se soltó una cirugía encima de otra: «Intercambiar» o «Recorrer» (E4B). */
+  const [encima, setEncima] = useState<SoltarEncima | null>(null);
   /** Paciente de consulta externa cuyo retiro se está confirmando en su detalle (QX). */
   const [retirando, setRetirando] = useState<string | null>(null);
   const siEsFestivo = (fechaDestino: string, seguir: () => void) => {
@@ -470,6 +480,48 @@ export function TableroServicio({
   };
 
   /* ── Arrastrar y soltar (y tocar paciente → tocar turno) ── */
+  /**
+   * ¿Se soltó encima de otra cirugía que también se puede mover (sala del servicio, mismo día si es
+   * de hoy)? Entonces se pregunta «Intercambiar» o «Recorrer» (E4B).
+   */
+  const sobreOtra = (c: CirugiaTablero, obj: ObjetivoSoltar): CirugiaTablero | null => {
+    if (obj.tipo !== "turno" || !obj.sobre || obj.sobre === c.id) return null;
+    if (!acciones.intercambiar || !acciones.recorrer) return null;
+    const s = cirugiaDe(obj.sobre);
+    if (!s || !movible(s) || s.salaId === null) return null;
+    if ((c.fecha === ctx.hoy || s.fecha === ctx.hoy) && c.fecha !== s.fecha) return null;
+    return s;
+  };
+  const tras = (titulo: string, r: ResultadoAccion, ids: readonly string[]) => {
+    if (!r.ok) {
+      avisar({ titulo: r.mensaje, tono: "naranja", icono: "atencion" });
+      return;
+    }
+    if (ids[0]) marcarNueva(ids[0]);
+    const extra = r.avisos ?? [];
+    avisar({
+      titulo,
+      mensaje: extra.length ? mayuscula(extra.join(" · ")) : undefined,
+      tono: extra.length ? "naranja" : "verde",
+      icono: extra.length ? "atencion" : "exito",
+    });
+  };
+  const intercambiarYa = async (e: SoltarEncima) => {
+    setEncima(null);
+    if (!acciones.intercambiar) return;
+    tras("Intercambiadas", await acciones.intercambiar(e.mueve.id, e.sobre.id), [e.mueve.id]);
+  };
+  const recorrerYa = async (e: SoltarEncima) => {
+    setEncima(null);
+    const s = cirugiaDe(e.sobre.id);
+    if (!acciones.recorrer || !s?.salaId) return;
+    const l: LugarSala = { fecha: s.fecha, salaId: s.salaId, inicioMin: s.inicioMin };
+    tras(
+      `Movida a ${lugarTxt(l)}; las siguientes se recorrieron`,
+      await acciones.recorrer(e.mueve.id, l),
+      [e.mueve.id],
+    );
+  };
   const objetivoATurno = (o: ObjetivoSoltar): TurnoQuirurgico | null =>
     o.tipo === "dia" ? null : o.turno;
   const evaluar = (o: Origen, obj: ObjetivoSoltar): Evaluacion => {
@@ -481,6 +533,8 @@ export function TableroServicio({
           })()
         : ({ tipo: "paciente" } as const);
     if (!arr) return { ok: false, mensaje: "" };
+    const sobre = arr.tipo === "cirugia" ? sobreOtra(arr.cirugia, obj) : null;
+    if (sobre) return { ok: true, mensaje: `Encima de ${sobre.paciente}: intercambiar o recorrer` };
     const r = evaluarSoltar(ctx, salas, cirugias, obj, arr, lugarTxt);
     if (!r.ok) return { ok: false, mensaje: r.mensaje };
     if (o.tipo === "paciente" && obj.tipo !== "dia") {
@@ -497,6 +551,11 @@ export function TableroServicio({
     if (o.tipo === "cirugia") {
       const c = cirugiaDe(o.id);
       if (!c) return;
+      const s = sobreOtra(c, obj);
+      if (s) {
+        setEncima({ mueve: c, sobre: s });
+        return;
+      }
       const r = evaluarSoltar(ctx, salas, cirugias, obj, { tipo: "cirugia", cirugia: c }, lugarTxt);
       if (r.ok && r.salaId && r.inicioMin !== undefined)
         siEsFestivo(r.fecha, () => {
@@ -1154,6 +1213,12 @@ export function TableroServicio({
         <ContenidoCopia cirugia={enManoCirugia} paciente={enManoPaciente} />
       </div>
 
+      <ElegirAlSoltar
+        encima={encima}
+        alIntercambiar={(e) => void intercambiarYa(e)}
+        alRecorrer={(e) => void recorrerYa(e)}
+        alCancelar={() => setEncima(null)}
+      />
       <Alerta
         abierto={!!confirmarFestivo}
         alCerrar={() => setConfirmarFestivo(null)}
