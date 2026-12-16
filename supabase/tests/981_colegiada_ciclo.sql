@@ -254,10 +254,12 @@ declare
   e jsonb;
 begin
   -- Ven: moderador de fábrica, suplente, jefa de otro servicio, moderador nombrado, colegiada.
+  -- E4C (0990): el médico de la colegiada ya trae su servicio del hospital (su origen en Acceso,
+  -- «Urología», coincide con URO); antes el stub de Q4A le daba nulo.
   for r in select * from (values
       ('cuenta', 'f1', 'jefe', true, true), ('cuenta', 'f4', 'suplente', false, true),
       ('cuenta', 'f3', 'jefe', false, true), ('cuenta', 'f7', 'moderador', true, false),
-      ('como', 'dc', 'colegiada_medico', false, false), ('como', 'de', 'colegiada_asistente', false, false))
+      ('como', 'dc', 'colegiada_medico', false, true), ('como', 'de', 'colegiada_asistente', false, false))
       x (via, quien, grupo, moderador, con_servicio) loop
     perform pg_temp.sesion(r.via, r.quien);
     assert app.ve_colegiada(), r.quien;
@@ -535,9 +537,11 @@ begin
      and (e -> 'vigente' ->> 'hasta')::date = pg_temp.lunes('a1') + 20, e::text;
   perform pg_temp.cuenta(pg_temp.u('f3'));
   assert (app.estado_colegiada() -> 'permisos' ->> 'cargar')::boolean;
+  -- E4C: el médico de la colegiada carga lo de su servicio (ya no solo ve).
   perform pg_temp.como(pg_temp.u('dc'));
   e := app.estado_colegiada();
-  assert (e -> 'permisos' ->> 'solo_ve')::boolean and e -> 'vigente' ->> 'fase' = 'carga', e::text;
+  assert (e -> 'permisos' ->> 'cargar')::boolean and not (e -> 'permisos' ->> 'solo_ve')::boolean
+     and e -> 'vigente' ->> 'fase' = 'carga', e::text;
   -- Sin empezar la junta no se cierra.
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.mensaje_de(format('select app.fn_cerrar_colegiada(%L, null)', pg_temp.id('c2')))

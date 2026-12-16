@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { ActasYEnlace } from "@/app/(personal)/quirofano/configuracion/_configuracion/ActasYEnlace";
+import { EstadoVacio, Esqueleto } from "@/componentes/ui";
+import { exigirGrupo } from "@/lib/datos/acceso";
+import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
+import { MarcoQuirofanoColegiada } from "../_quirofano/MarcoQuirofanoColegiada";
+import "@/componentes/quirofano/quirofano.css";
+import "@/app/(personal)/quirofano/configuracion/_configuracion/configuracion.css";
+
+export const metadata: Metadata = { title: "Actas y enlace de la colegiada" };
+
+/**
+ * Actas y enlace público de la colegiada (E4C) para quien no llega a la configuración del
+ * quirófano (el moderador sin jefatura y la gente de la colegiada): imprimir el acta y sus anexos;
+ * el moderador además genera el anexo, sube la foto del acta firmada y maneja el enlace público.
+ */
+export default function Pagina() {
+  return (
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-gutter py-6">
+      <Suspense fallback={<Esqueleto forma="bloque" className="h-64 w-full" />}>
+        <Contenido />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Contenido() {
+  const { cliente } = await exigirGrupo([
+    "colegiada_medico",
+    "colegiada_asistente",
+    "moderador",
+    "jefe",
+  ]);
+  const estado = await leerEstadoColegiada(cliente).catch(() => null);
+  return (
+    <MarcoQuirofanoColegiada titulo="Actas y enlace" actual="actas">
+      {estado?.estrenado ? (
+        <ActasYEnlace cliente={cliente} estado={estado} />
+      ) : (
+        <EstadoVacio
+          icono="candado"
+          titulo="No se pudo abrir la colegiada"
+          descripcion="Tu sesión no ve la colegiada del hospital."
+        />
+      )}
+    </MarcoQuirofanoColegiada>
+  );
+}

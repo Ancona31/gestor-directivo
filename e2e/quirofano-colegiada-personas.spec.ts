@@ -1,0 +1,315 @@
+import { devices, expect, test, type Browser, type Page } from "@playwright/test";
+import { colisiones } from "./apoyo/colisiones";
+import {
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * E4C · Personas, acta y enlace público de la colegiada, contra el Supabase local con datos
+ * ficticios. Maqueta: quirofano-colegiada.html (`cfgPersonas`, `cfgPub`, `vActa`, `vPub`).
+ * Cada prueba siembra su propio hospital (unidad nueva) y lo estrena; el jefe titular del servicio
+ * anfitrión es moderador de fábrica. Sin depender de la hora: la junta se pone en un día distinto
+ * de hoy y el ciclo se abre, inicia y cierra a mano.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(240_000);
+
+const CAPTURAS = process.env.E4C_CAPTURAS;
+
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+async function entrarJefe(page: Page, j: Jefatura) {
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+}
+
+async function estrenar(page: Page, j: Jefatura): Promise<string> {
+  await page.goto("/quirofano/configuracion");
+  await expect(page).toHaveURL(/\/servicios\?primera=1$/, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Listo" }).click();
+  await expect(page).toHaveURL(/\/servicios$/);
+  const u = psql(`select unidad_id from public.servicios where id = '${j.servicioId}'`);
+  psql(
+    `update public.colegiada_juntas
+        set dia_semana = (extract(isodow from app.hoy_de_la_unidad('${u}'))::int % 5) + 1,
+            apertura = 'dia', apertura_hora = '08:00',
+            apertura_dia = (extract(isodow from app.hoy_de_la_unidad('${u}'))::int % 5) + 1
+      where unidad_id = '${u}' and quitada_en is null`,
+  );
+  return u;
+}
+
+const aviso = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ }).last();
+const ciclo = (page: Page) => page.getByRole("region", { name: "Ciclo de la colegiada" });
+
+/** Abre la carga, siembra una cirugía propuesta de Urología en su semana, inicia y cierra. */
+async function cerrarConUnaCirugia(page: Page, u: string) {
+  await page.goto("/quirofano/configuracion/colegiada");
+  await ciclo(page).getByRole("button", { name: "Abrir la carga ahora" }).click();
+  await expect(ciclo(page).locator(".qc-fase")).toHaveText("Carga preliminar");
+  // Una sala del hospital (de fábrica no hay ninguna).
+  psql(`insert into public.salas (unidad_id, servicio_id, nombre, orden)
+        select '${u}', servicio_id, 'Sala 1', 1 from public.colegiada_ciclos where unidad_id = '${u}' limit 1`);
+  psql(`
+    with c as (select id, lower(rango) + 1 as dia, servicio_id from public.colegiada_ciclos
+                where unidad_id = '${u}' and cerrada_en is null),
+         h as (select id from public.servicios_hospital where unidad_id = '${u}' and abreviatura = 'URO'),
+         s as (select id from public.salas where unidad_id = '${u}' and quitada_en is null order by orden limit 1),
+         o as (insert into public.cirugias_otros_servicios
+                 (unidad_id, servicio_id, servicio_hospital_id, paciente_nombre, nss, agregado, edad,
+                  diagnostico_cie10, diagnostico_texto, procedimiento_texto, cirujano_nombre,
+                  sangre_paquetes, sangre_tipo)
+               select '${u}', c.servicio_id, h.id, 'Rosa Prueba Canché', '12345678903', '1F1980OR', 58,
+                      'N40.X', 'Hiperplasia de la próstata', 'Resección transuretral', 'Dr. Urólogo Ficticio', 2, 'O-'
+                 from c, h returning id, servicio_id, servicio_hospital_id)
+    insert into public.programaciones_quirofano
+      (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno, inicio, fin, cirugia_otro_id, estado)
+    select '${u}', o.servicio_id, o.servicio_hospital_id, s.id, c.dia, 'matutino',
+           app.instante_en_unidad('${u}', c.dia, 540), app.instante_en_unidad('${u}', c.dia, 630), o.id, 'propuesta'
+      from c, o, s`);
+  await page.reload();
+  await ciclo(page).getByRole("button", { name: "Iniciar la junta" }).click();
+  await expect(ciclo(page).locator(".qc-fase")).toHaveText("En sesión");
+  await ciclo(page).getByRole("button", { name: "Cerrar colegiada" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(ciclo(page).locator(".qc-fase")).toHaveText("Cerrada");
+}
+
+test.describe("escritorio 1280", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("personas: un solo panel, agregar, guardar al soltar y quitar", async ({ page }) => {
+    const j = await sembrarJefatura();
+    await entrarJefe(page, j);
+    const u = await estrenar(page, j);
+    await page.goto("/quirofano/configuracion/personas");
+    const pestanas = page.getByRole("navigation", { name: "Secciones de la configuración" });
+    await expect(pestanas.getByRole("link", { name: "Personas" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    const lista = page.getByRole("navigation", { name: "Personas de la colegiada" });
+    // De fábrica: el jefe (moderador) ya está.
+    await expect(page.locator(".pe-renglon")).toHaveCount(1);
+    await expect(page.getByLabel("Resumen de personas")).toContainText("1 moderador");
+
+    // Agregar una persona de Urología: programa; sale su código de alta en la hoja.
+    await lista.getByRole("button", { name: "Agregar persona" }).click();
+    const hoja = page.getByRole("dialog", { name: "Agregar persona" });
+    await hoja.getByPlaceholder("Dra. Ana Chablé Pech").fill("Dra. Ana Prueba Pech");
+    await hoja.getByPlaceholder("Jefa de Urología").fill("Jefa de Urología");
+    await hoja.getByRole("combobox").selectOption({ label: "URO · Urología" });
+    await expect(hoja).toContainText("programa por URO");
+    await hoja.getByPlaceholder("nombre@ejemplo.mx").fill("ana@ejemplo.test");
+    await hoja.getByRole("button", { name: "Agregar", exact: true }).click();
+    await expect(hoja).toBeHidden();
+    // La hoja de códigos (la de Acceso) sale sola con su código; «Listo» la cierra.
+    const codigos = page.getByRole("dialog", { name: /Hoja de códigos/ });
+    await expect(codigos).toContainText("1 código");
+    await codigos.getByRole("button", { name: "Listo" }).click();
+    await expect(codigos).toBeHidden();
+    expect(
+      psql(
+        `select p.tipo || ' ' || f.cargo || ' ' || f.envio_enlace || ' ' || h.abreviatura
+           from public.colegiada_personas f join public.personal p on p.id = f.personal_id
+           join public.servicios_hospital h on h.id = f.servicio_hospital_id
+          where f.unidad_id = '${u}' and p.nombre_completo = 'Dra. Ana Prueba Pech'`,
+      ),
+    ).toBe("colegiada_medico Jefa de Urología correo URO");
+
+    // El editor de la persona: el cargo se guarda al soltarlo; Telegram sin usuario lo dice.
+    const editor = page.getByRole("region", { name: "Persona: Dra. Ana Prueba Pech" });
+    await expect(editor).toBeVisible();
+    await editor.getByLabel("Cargo").fill("Jefa de programación de Urología");
+    await editor.getByLabel("Cargo").press("Enter");
+    await expect
+      .poll(() =>
+        psql(
+          `select cargo from public.colegiada_personas f join public.personal p on p.id = f.personal_id
+            where f.unidad_id = '${u}' and p.nombre_completo = 'Dra. Ana Prueba Pech'`,
+        ),
+      )
+      .toBe("Jefa de programación de Urología");
+    await editor.getByRole("switch", { name: "Enviar por Telegram" }).click();
+    await expect(editor).toContainText("falta usuario de Telegram");
+    await expect(page.getByRole("button", { name: "1 con dato faltante" })).toBeVisible();
+
+    // Filtro por papel y buscador.
+    await lista.getByLabel("Filtrar por papel").selectOption("moderador");
+    await expect(lista.getByText("Dra. Ana Prueba Pech")).toHaveCount(0);
+    await lista.getByLabel("Filtrar por papel").selectOption("");
+    await lista.getByLabel("Buscar persona").fill("programación");
+    await expect(lista.getByText("Dra. Ana Prueba Pech")).toBeVisible();
+    await lista.getByLabel("Buscar persona").fill("");
+
+    expect(await colisiones(page)).toEqual([]);
+
+    // Quitar: deja de entrar y de recibir el enlace.
+    await editor.getByRole("button", { name: "Quitar de la colegiada" }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Quitar", exact: true })
+      .click();
+    await expect(lista.getByText("Dra. Ana Prueba Pech")).toHaveCount(0);
+    expect(
+      psql(
+        `select (f.baja_en is not null) || ' ' || p.activo from public.colegiada_personas f
+           join public.personal p on p.id = f.personal_id
+          where f.unidad_id = '${u}' and p.nombre_completo = 'Dra. Ana Prueba Pech'`,
+      ),
+    ).toBe("true false");
+  });
+
+  test("al cerrar: acta guardada, enlace público con datos para copiar y nada antes", async ({
+    page,
+    browser,
+  }) => {
+    const j = await sembrarJefatura();
+    await entrarJefe(page, j);
+    const u = await estrenar(page, j);
+    await cerrarConUnaCirugia(page, u);
+
+    // El acta nació sola al cerrar; el enlace quedó creado.
+    await page.reload();
+    await expect(page.locator("[data-acta]")).toContainText("Acta núm.");
+    const enlace = page.locator("[data-enlace-publico]");
+    await expect(enlace).toContainText("/programacion/");
+    const url = (await enlace.locator(".ea-url").textContent())!.trim();
+    expect(psql(`select count(*) from public.colegiada_actas where unidad_id = '${u}'`)).toBe("1");
+    if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/1280-colegiada.png`, fullPage: true });
+
+    // El PDF del acta (estética del censo) sale con la sesión.
+    const actaId = psql(`select id from public.colegiada_actas where unidad_id = '${u}'`);
+    const pdf = await page.request.get(`/api/quirofano/pdf?tipo=acta&acta=${actaId}`);
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+    expect(pdf.headers()["cache-control"]).toContain("no-store");
+
+    // El enlace, sin sesión: solo lectura, con botón de copiar en cada dato; sin rastro.
+    const anonimo = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    const pub = await anonimo.newPage();
+    const r = await pub.goto(new URL(url).pathname);
+    expect(r!.headers()["cache-control"]).toContain("no-store");
+    expect(r!.headers()["x-robots-tag"]).toContain("noindex");
+    expect(r!.headers()["referrer-policy"]).toBe("no-referrer");
+    await expect(pub.getByRole("heading", { name: "Programación quirúrgica" })).toBeVisible();
+    const ficha = pub.getByRole("region", { name: "Datos de la cirugía de Rosa Prueba Canché" });
+    await expect(ficha).toContainText("12345678903");
+    await expect(ficha).toContainText("N40");
+    await ficha.getByRole("button", { name: "Copiar NSS" }).click();
+    await expect(ficha.getByRole("button", { name: "Copiar NSS" })).toContainText("Copiado");
+    expect(await pub.evaluate(() => navigator.clipboard.readText())).toBe("12345678903");
+    await ficha.getByRole("button", { name: "Ya lo capturé" }).click();
+    await expect(pub.getByRole("status")).toContainText("1 de 1");
+    expect(await colisiones(pub)).toEqual([]);
+    if (CAPTURAS) await pub.screenshot({ path: `${CAPTURAS}/1280-publico.png`, fullPage: true });
+
+    // Apagar: ya no abre para nadie (igual que uno inventado).
+    await enlace.getByRole("switch", { name: "Enlace activo" }).click();
+    await expect(aviso(page)).toContainText("Enlace apagado");
+    await pub.reload();
+    await expect(pub.getByRole("heading", { name: "Este enlace ya no está activo" })).toBeVisible();
+    await pub.goto(`/programacion/${"x".repeat(43)}`);
+    await expect(pub.getByRole("heading", { name: "Este enlace ya no está activo" })).toBeVisible();
+    await anonimo.close();
+  });
+});
+
+async function contexto(browser: Browser, ancho: number, oscuro: boolean) {
+  const telefono = ancho < 600;
+  const { userAgent } = devices["iPhone 15"];
+  const ctx = await browser.newContext({
+    viewport: { width: ancho, height: telefono ? 844 : 900 },
+    colorScheme: oscuro ? "dark" : "light",
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    ...(telefono ? { userAgent, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
+  });
+  return ctx.newPage();
+}
+
+test("sin elementos encimados en personas, colegiada y enlace: 1280, 820 y 390, claro y oscuro", async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const j = await sembrarJefatura();
+  const preparar = await contexto(browser, 1280, false);
+  await entrarJefe(preparar, j);
+  const u = await estrenar(preparar, j);
+  await cerrarConUnaCirugia(preparar, u);
+  await preparar.reload();
+  const url = (await preparar.locator("[data-enlace-publico] .ea-url").textContent())!.trim();
+  await preparar.context().close();
+  const fallas: string[] = [];
+  for (const ancho of [1280, 820, 390])
+    for (const oscuro of [false, true]) {
+      const marca = `${ancho}${oscuro ? " oscuro" : ""}`;
+      const page = await contexto(browser, ancho, oscuro);
+      await entrarJefe(page, j);
+      await page.goto("/quirofano/configuracion/personas");
+      await expect(page.getByLabel("Resumen de personas")).toBeVisible();
+      await page.waitForTimeout(300);
+      for (const f of await colisiones(page)) fallas.push(`${marca} personas: ${f}`);
+      if (ancho < 600) {
+        // Teléfono: tocar una persona abre su pantalla con «Atrás».
+        await page.locator(".pe-renglon").first().click();
+        await expect(page.getByRole("button", { name: "Personas" })).toBeVisible();
+        await page.waitForTimeout(250);
+        for (const f of await colisiones(page)) fallas.push(`${marca} persona: ${f}`);
+      }
+      if (CAPTURAS)
+        await page.screenshot({
+          path: `${CAPTURAS}/${ancho}-${oscuro ? "o" : "c"}-personas.png`,
+          fullPage: true,
+        });
+      await page.goto("/quirofano/configuracion/colegiada");
+      await expect(page.locator("[data-acta]")).toBeVisible();
+      await page.waitForTimeout(300);
+      for (const f of await colisiones(page)) fallas.push(`${marca} colegiada: ${f}`);
+      const lado = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      if (lado > 1) fallas.push(`${marca}: se sale ${lado} px a lo ancho`);
+      if (CAPTURAS)
+        await page.screenshot({
+          path: `${CAPTURAS}/${ancho}-${oscuro ? "o" : "c"}-colegiada.png`,
+          fullPage: true,
+        });
+      await page.context().close();
+
+      const pub = await contexto(browser, ancho, oscuro);
+      await pub.goto(new URL(url).pathname);
+      await expect(pub.getByRole("heading", { name: "Programación quirúrgica" })).toBeVisible();
+      if (ancho < 600) await pub.getByText("Rosa Prueba Canché").first().click();
+      await expect(pub.getByRole("region", { name: /Datos de la cirugía/ })).toBeVisible();
+      await pub.waitForTimeout(250);
+      for (const f of await colisiones(pub)) fallas.push(`${marca} público: ${f}`);
+      const ladoPub = await pub.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      if (ladoPub > 1) fallas.push(`${marca} público: se sale ${ladoPub} px a lo ancho`);
+      if (CAPTURAS)
+        await pub.screenshot({
+          path: `${CAPTURAS}/${ancho}-${oscuro ? "o" : "c"}-publico.png`,
+          fullPage: true,
+        });
+      await pub.getByRole("radio", { name: "Semana" }).click();
+      await pub.waitForTimeout(150);
+      for (const f of await colisiones(pub)) fallas.push(`${marca} público semana: ${f}`);
+      await pub.context().close();
+    }
+  expect(fallas).toEqual([]);
+});

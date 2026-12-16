@@ -13,6 +13,7 @@ import { leerMisEquipos } from "@/lib/datos/mis-equipos";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { origenPublico } from "@/lib/servidor/origen";
+import { AccesosQuirofanoModerador } from "./_quirofano/MarcoQuirofanoColegiada";
 import { Estrenar } from "./Estrenar";
 import { Moderacion, type Moderador, type PersonaColegiada } from "./Moderacion";
 import { VistaColegiada, type AvisoColegiada, type Equipo } from "./VistaColegiada";
@@ -184,8 +185,10 @@ async function DelModerador({
   if (!ciclo?.estrenado) return moderacion;
   return (
     <>
-      <div className="cq">
+      <div className="cq flex flex-col gap-3">
         <CicloColegiada inicial={ciclo} plegable />
+        {/* E4C: personas, actas y enlace público de la colegiada. */}
+        <AccesosQuirofanoModerador />
       </div>
       <EntradaTableroColegiado detalle="Todas las salas, la junta, los compromisos y el cierre" />
       {moderacion}

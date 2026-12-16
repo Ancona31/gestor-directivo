@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { EstadoVacio } from "@/componentes/ui";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { leerContexto, MarcoConfiguracion, PaginaConfiguracion } from "../_configuracion/Marco";
+import { ActasYEnlace } from "../_configuracion/ActasYEnlace";
 import { CicloColegiada } from "../_configuracion/CicloColegiada";
 
 export const metadata: Metadata = { title: "Colegiada · Quirófano" };
@@ -9,7 +10,8 @@ export const metadata: Metadata = { title: "Colegiada · Quirófano" };
 /**
  * Quirófano › Configuración › Colegiada (Q4A; maqueta quirofano-colegiada.html, `vConfig`, pestaña
  * «Colegiada»): el estado del ciclo con sus controles manuales, las juntas de la semana, la carga
- * y el cierre, y la pausa. Edita el moderador (lo decide la base); los demás jefes lo ven.
+ * y el cierre, y la pausa. Edita el moderador (lo decide la base); los demás jefes lo ven. Debajo
+ * (E4C): el enlace público de la colegiada vigente y las actas.
  */
 export default function Pagina() {
   return (
@@ -31,7 +33,10 @@ async function Contenido() {
     >
       {() =>
         estado ? (
-          <CicloColegiada inicial={estado} />
+          <>
+            <CicloColegiada inicial={estado} />
+            <ActasYEnlace cliente={ctx.cliente} estado={estado} />
+          </>
         ) : (
           <EstadoVacio
             icono="candado"

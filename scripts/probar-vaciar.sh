@@ -61,6 +61,8 @@ CONSERVADAS+=" public.festivos"
 CONSERVADAS+=" public.colegiada_juntas public.colegiada_pausas public.colegiada_ciclos"
 # 0985 · Quirófano: asistentes de cada junta de la colegiada.
 CONSERVADAS+=" public.colegiada_asistencias"
+# 0990 · Quirófano: el directorio de la colegiada (sin pacientes).
+CONSERVADAS+=" public.colegiada_personas"
 foto_conservadas() {
   local t salida=""
   for t in $CONSERVADAS; do salida+="$t=$(sql -c "$FOTO" -c "select pg_temp.foto('$t')")"$'\n'; done
