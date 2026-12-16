@@ -24,8 +24,10 @@ jobs:
           cache: npm
       - run: npm ci
       # Las pruebas del censo impreso leen el texto del PDF con pdftotext (poppler-utils).
+      # `apt-get update || true`: un repositorio ajeno de la imagen del runner (packages.microsoft.com)
+      # puede responder 403 y tumbar el paso; si faltan los índices de Ubuntu, el install falla igual.
       - name: Poppler (pdftotext)
-        run: command -v pdftotext >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q poppler-utils; }
+        run: command -v pdftotext >/dev/null || { { sudo apt-get update -q || true; } && sudo apt-get install -y -q poppler-utils; }
       - run: npm run lint
       - run: npm run tipos
       - run: npm run pruebas
@@ -90,7 +92,7 @@ jobs:
       # Las pruebas de fotos convierten a imagen el PDF descargado de Storage (pdftoppm) para
       # comprobar que la página no lleva márgenes ni relleno.
       - name: Poppler (pdftoppm)
-        run: command -v pdftoppm >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q poppler-utils; }
+        run: command -v pdftoppm >/dev/null || { { sudo apt-get update -q || true; } && sudo apt-get install -y -q poppler-utils; }
       # Supabase completo (Auth + PostgREST) con la misma CLI que staging; aplica las
       # migraciones y escribe .env.local con las claves de desarrollo del stack local.
       # Los puertos de Supabase local (5432x) caen en el rango de puertos efímeros de Linux: si una
@@ -178,7 +180,7 @@ jobs:
       # ubuntu-latest trae bash y el cliente de PostgreSQL; si una imagen futura no lo trae, se instala.
       - name: Cliente psql
         run: |
-          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          command -v psql >/dev/null || { { sudo apt-get update -q || true; } && sudo apt-get install -y -q postgresql-client; }
           psql --version
           bash --version | head -1
           pg_isready
@@ -219,7 +221,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: PostgreSQL 16 (servidor) y libfaketime
         run: |
-          sudo apt-get update -q
+          sudo apt-get update -q || true
           sudo apt-get install -y -q faketime
           # La imagen del runner no siempre trae PostgreSQL 16 en sus repositorios: se toma del
           # repositorio oficial de PostgreSQL (PGDG), que conserva todas las versiones vigentes.
