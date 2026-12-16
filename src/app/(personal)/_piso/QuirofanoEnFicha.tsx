@@ -1,8 +1,10 @@
-import { Icono } from "@/componentes/ui";
+import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
+import { Boton, Icono } from "@/componentes/ui";
 import {
   detencionDeSuspension,
   lineaOperado,
   lineaSuspension,
+  rutaReimprimirHoja,
   type QuirofanoEnPiso,
 } from "@/lib/dominio/censo/quirofano-en-piso";
 
@@ -11,6 +13,8 @@ import {
  * que fue operado… operado tal día, tal procedimiento»): cada cirugía realizada del internamiento,
  * la más reciente primero. Debajo, la suspensión o cancelación vigente con su causa oficial (Q3B) y,
  * si fue por causa del paciente, que sigue detenido para programar hasta cerrar su pendiente.
+ * Con cirugía programada, justo bajo «Programado · día, turno, hora», «Reimprimir hoja quirúrgica»
+ * para cualquiera del servicio (el servidor decide si puede: su 403 se muestra tal cual).
  */
 export function QuirofanoEnFicha({
   q,
@@ -19,10 +23,36 @@ export function QuirofanoEnFicha({
   q: QuirofanoEnPiso | null | undefined;
   pendientes: readonly { id: string; tipo: string; datos: Record<string, unknown> | null }[];
 }) {
-  if (!q || (!q.operaciones.length && !q.suspension)) return null;
+  const ruta = rutaReimprimirHoja(q);
+  if (!q || (!q.operaciones.length && !q.suspension && !ruta)) return null;
   const detenido = detencionDeSuspension(q.suspension, pendientes);
   return (
     <div data-quirofano-ficha="" className="flex flex-col gap-1">
+      {ruta ? (
+        <div>
+          <HojaImprimirPDF
+            ruta={ruta}
+            titulo="Reimprimir hoja quirúrgica"
+            descripcion="Carta vertical. Lleva la marca «Reimpresa»: sustituye a la que ya se entregó. Su QR nuevo y el anterior abren la misma cirugía."
+            orientacion="vertical"
+            sujeto="La hoja"
+            tituloVista="Vista previa de la hoja quirúrgica"
+            archivo="hoja-quirurgica.pdf"
+            errorGenerico="No se pudo generar la hoja quirúrgica. Vuelve a intentarlo."
+            datosBoton={{ "data-imprimir-hoja-ficha": "" }}
+            disparador={
+              <Boton
+                variante="gris"
+                tamano="compacto"
+                icono="imprimir"
+                data-reimprimir-hoja-quirurgica=""
+              >
+                Reimprimir hoja quirúrgica
+              </Boton>
+            }
+          />
+        </div>
+      ) : null}
       {q.operaciones.map((o) => (
         <p
           key={o.cirugia_id}

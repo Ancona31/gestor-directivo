@@ -28,6 +28,8 @@ export interface ProgramacionEnPiso {
   inicio: string;
   /** «3 de diciembre, turno matutino, primera hora» (lo arma la base). */
   texto: string;
+  /** La cirugía programada (`cirugias.id`, no la programación): para reimprimir su hoja. */
+  cirugia_id?: string | null;
 }
 
 export interface SuspensionEnPiso {
@@ -145,6 +147,18 @@ export function armarQuirofanoEnPiso(
     if (q.programacion && q.suspension?.tipo === "suspendida") q.suspension = null;
   }
   return porEstancia;
+}
+
+/**
+ * «Reimprimir hoja quirúrgica» en la ficha: la ruta del PDF de Quirófano por el id de la cirugía
+ * programada. Solo con programación viva (la base ya excluye cerradas, suspendidas y canceladas);
+ * sin ella, nulo y no hay botón. Quién puede reimprimir lo decide el servidor.
+ */
+export function rutaReimprimirHoja(
+  q: Pick<QuirofanoEnPiso, "programacion"> | null | undefined,
+): string | null {
+  const id = q?.programacion?.cirugia_id;
+  return id ? `/api/quirofano/pdf?tipo=hoja_quirurgica&cirugia=${encodeURIComponent(id)}` : null;
 }
 
 /**
