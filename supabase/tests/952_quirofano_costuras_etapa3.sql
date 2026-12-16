@@ -174,7 +174,9 @@ create or replace function pg_temp.cierre() returns jsonb
 language sql stable as $$
   select jsonb_build_object('fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50,
     'entrada', now() - interval '8 hours', 'salida', now() - interval '7 hours', 'mayor', true,
-    'herida', 'limpia', 'material', '[]'::jsonb)
+    'herida', 'limpia', 'material', '[]'::jsonb,
+    -- 0964: el internado sale de quirófano con su salida del operado.
+    'sale', 'alta')
 $$;
 create or replace function pg_temp.tokens(cirugia uuid) returns table (vivos bigint, total bigint, expira timestamptz)
 language sql security definer as $$

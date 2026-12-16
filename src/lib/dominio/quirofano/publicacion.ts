@@ -30,7 +30,14 @@ export interface CambioTrasPublicar {
   ahora: LugarImpreso | null;
   /** Su hoja ya se reimprimió como está ahora. */
   reimpresa: boolean;
+  /**
+   * Quitada porque se suspendió o se canceló (0963): ya no va, pero no es un cambio de la
+   * programación (sin «reimprimir» ni «cambió después de publicar»).
+   */
+  motivo?: MotivoQuitada | null;
 }
+
+export type MotivoQuitada = "suspendida" | "cancelada";
 
 export interface PublicacionDia {
   id: string;
@@ -159,6 +166,7 @@ export function cambioDeLaBase(x: unknown): CambioTrasPublicar | null {
     antes: lugar(o.antes),
     ahora: lugar(o.ahora),
     reimpresa: o.reimpresa === true,
+    motivo: o.motivo === "suspendida" || o.motivo === "cancelada" ? o.motivo : null,
   };
 }
 
@@ -310,7 +318,10 @@ export function textoLugar(l: LugarImpreso, referencia?: LugarImpreso | null): s
 /** Lo que dice la banda de un cambio: «Ahora 14:00 (antes 11:15)». */
 export function textoCambio(c: CambioTrasPublicar): string {
   if (c.tipo === "nueva") return "Se agregó después de publicar";
-  if (c.tipo === "quitada") return "Ya no está programada: su hoja impresa ya no aplica";
+  if (c.tipo === "quitada")
+    return c.motivo
+      ? `Se ${c.motivo === "suspendida" ? "suspendió" : "canceló"}: su hoja impresa ya no aplica`
+      : "Ya no está programada: su hoja impresa ya no aplica";
   if (c.tipo === "datos") return "Cambiaron sus datos: su hoja impresa ya no coincide";
   if (!c.antes || !c.ahora) return "Cambió de lugar";
   return `Ahora ${textoLugar(c.ahora, c.antes)} (antes ${textoLugar(c.antes, c.ahora)})`;
@@ -324,6 +335,14 @@ export function antesDe(c: CambioTrasPublicar): string | null {
 /** Los cambios cuya hoja hay que (re)imprimir: siguen programadas y aún no se reimprimieron. */
 export function porReimprimir(cs: readonly CambioTrasPublicar[]): CambioTrasPublicar[] {
   return cs.filter((c) => c.tipo !== "quitada" && !c.reimpresa);
+}
+
+/**
+ * Cambios de la programación después de publicar: todo menos la suspendida o cancelada, que ya no va
+ * pero no es un cambio de la programación (0963; la banda la dice aparte, sin «reimprimir»).
+ */
+export function cambiosDeProgramacion(cs: readonly CambioTrasPublicar[]): CambioTrasPublicar[] {
+  return cs.filter((c) => !(c.tipo === "quitada" && c.motivo));
 }
 
 /** Ids de programación con un cambio tras publicar (para marcar las tarjetas). */

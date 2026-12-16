@@ -97,7 +97,7 @@ export function TarjetaCirugia({
       <span className="qx-cx-h">
         <span className="qx-cx-t">{conFin ? `${hora}–${fin}` : hora}</span>
         <span className="qx-mis">
-          {c.origen === "externa" && c.incapacidad && hoy ? (
+          {c.incapacidad && hoy ? (
             <PildoraIncapacidad incapacidad={c.incapacidad} hoy={hoy} umbral={prolongadaDias} />
           ) : null}
           <IconosCirugia c={c} />

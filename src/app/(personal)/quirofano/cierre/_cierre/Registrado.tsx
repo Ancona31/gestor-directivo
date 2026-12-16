@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import type { CierreBd } from "@/lib/datos/quirofano/cierre";
-import { HERIDAS } from "@/lib/dominio/quirofano/cierre";
+import { HERIDAS, SALIDAS_OPERADO } from "@/lib/dominio/quirofano/cierre";
 import "./cierre.css";
 
 const fechaHora = (iso: string | null, zona: string) =>
@@ -89,6 +89,14 @@ export function Registrado({ c }: { c: CierreBd }) {
           <Fila k="Sangrado" v={`${x.sangrado_ml ?? 0} ml`} />
           <Fila k="Entró y salió" v={`${hora(x.entrada, c.zona)} a ${hora(x.salida, c.zona)}`} />
           <Fila k="Tipo de herida" v={HERIDAS.find((h) => h.clave === x.herida)?.texto ?? "—"} />
+          {x.sale ? (
+            <Fila
+              k="Cómo sale"
+              v={[SALIDAS_OPERADO.find((o) => o.clave === x.sale?.salida)?.texto, x.sale.motivo]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          ) : null}
           {x.material.length ? (
             <Fila
               k="Material usado"
