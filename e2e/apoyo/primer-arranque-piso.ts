@@ -7,7 +7,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { irAlCensoTrasIngresar } from "./censo";
+import { irAlCensoTrasIngresar, materialSiLoPide } from "./censo";
 import { crearPin } from "./mi-acceso";
 import { ipDePrueba, psql, clienteDePruebas } from "./supabase";
 import { usarRecorte } from "./recorte";
@@ -106,6 +106,8 @@ async function telefono(
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  // Queda para cirugía: «Ir al resumen» pasa antes por «¿Requiere material?» (0968).
+  await materialSiLoPide(page);
   await opcion(page, "Ingresar al censo").click();
   await irAlCensoTrasIngresar(page);
 

@@ -120,6 +120,9 @@ test("teclado y movimiento reducido: Alt+← es Atrás, dígitos al renglón de 
   const s = await sembrarCensoIngreso();
   await entrarComoResidente(page, s);
   await hastaElResumenAMano(page, nssFicticio());
+  // Atrás sigue el historial: del resumen al material (0968) que se contestó antes, y de ahí a la cama.
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
   await page.keyboard.press("Alt+ArrowLeft");
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await opcion(page, /^Espera cama en urgencias/).click();
