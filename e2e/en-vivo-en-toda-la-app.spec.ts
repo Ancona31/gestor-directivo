@@ -390,7 +390,7 @@ test("Pendientes: lo que pide otra residente aparece solo en la lista del jefe",
   await jefe.goto("/pendientes");
   await sinAviso(jefe);
   await expect(jefe.getByRole("heading", { name: "Pendientes", exact: true })).toBeVisible();
-  const todo = jefe.locator("label").filter({ hasText: /^Todos/ });
+  const todo = jefe.locator('[data-filtro="todos"]');
   if (await todo.isVisible().catch(() => false)) await todo.click();
   const pedidos = jefe.locator("[data-pedido-hoy]");
   await expect(pedidos.filter({ hasText: "Hablar con el familiar" })).toHaveCount(1);
