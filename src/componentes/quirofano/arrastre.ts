@@ -130,6 +130,7 @@ export function useArrastre(op: OpcionesArrastre) {
       salio: boolean;
     };
     let e: Estado | null = null;
+    /** Fin del último arrastre: el clic que el navegador genera al soltar no abre el detalle. */
     let finEn = 0;
 
     const copia = () => ref.current.copia.current;
@@ -357,6 +358,9 @@ export function useArrastre(op: OpcionesArrastre) {
     };
 
     const alBajar = (ev: PointerEvent) => {
+      // Un toque nuevo es un gesto nuevo: su clic (p. ej. «Deshacer» del aviso que dejó el arrastre)
+      // ya no es el que siguió al arrastre y no se traga.
+      finEn = 0;
       if (ev.button > 0 || e) return;
       const t = ev.target as Element | null;
       if (!t || document.querySelector("dialog[open]") || t.closest(".qx-pop,[data-burbuja]"))
@@ -458,7 +462,7 @@ export function useArrastre(op: OpcionesArrastre) {
     };
 
     const alClic = (ev: MouseEvent) => {
-      // El clic que sigue a un arrastre no abre el detalle.
+      // El clic que sigue a un arrastre (sin otro toque en medio) no abre el detalle.
       if (Date.now() - finEn < 350) {
         ev.preventDefault();
         ev.stopPropagation();

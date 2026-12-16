@@ -11,7 +11,9 @@ const {
   marcarMaterialAccion,
   moverAccion,
   ordenarColaAccion,
+  pedirMaterialAccion,
   programarAccion,
+  puedoProgramarAccion,
 } = await import("./programar");
 
 const ID = "00000000-0000-0000-0000-000000000001";
@@ -190,5 +192,43 @@ describe("mover, deshacer, desprogramar, cola y material", () => {
     expect((await marcarMaterialAccion({ estanciaId: ID }, "no_hay" as "confirmado")).ok).toBe(
       false,
     );
+  });
+});
+
+describe("pedir el material al programar (0980)", () => {
+  it("valida antes de ir a la base y manda solo estancia, texto y clave", async () => {
+    expect((await pedirMaterialAccion("de-otra-unidad", "DHS", CLAVE)).ok).toBe(false);
+    expect((await pedirMaterialAccion(ID, "DHS", "x")).ok).toBe(false);
+    expect((await pedirMaterialAccion(ID, "x".repeat(201), CLAVE)).ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValueOnce({
+      data: { solicitud_id: ID, nombre: "DHS 135°", estado: "solicitado" },
+      error: null,
+    });
+    expect(await pedirMaterialAccion(ID, "  DHS   135° ", CLAVE)).toEqual({
+      ok: true,
+      solicitudId: ID,
+      nombre: "DHS 135°",
+      estado: "solicitado",
+      avisos: [],
+    });
+    expect(rpc).toHaveBeenLastCalledWith("fn_pedir_material_simple", {
+      p_estancia: ID,
+      p_material: "DHS 135°",
+      p_clave: CLAVE,
+    });
+  });
+
+  it("dice en llano que solo el jefe y su suplente lo piden", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "x" } });
+    const r = await pedirMaterialAccion(ID, "", CLAVE);
+    expect(r).toMatchObject({ ok: false, codigo: "sin_permiso" });
+  });
+
+  it("puedoProgramarAccion lee `puede_programar` del tablero; sin respuesta, no", async () => {
+    rpc.mockResolvedValueOnce({ data: { puede_programar: true }, error: null });
+    expect(await puedoProgramarAccion()).toBe(true);
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "x" } });
+    expect(await puedoProgramarAccion()).toBe(false);
   });
 });

@@ -53,6 +53,7 @@ import {
   marcarMaterialAccion,
   moverAccion,
   ordenarColaAccion,
+  pedirMaterialAccion,
   programarAccion,
   type AvisoProgramar,
   type ResultadoProgramar,
@@ -150,7 +151,13 @@ export function TableroConectado({
   urgencias,
   extrasBarra,
   solicitaExterna = false,
+  programarInicial = null,
 }: {
+  /**
+   * Paciente de Piso que llega «tomado» desde el censo (`?programar=<estancia>`). Se toma una vez y
+   * se quita de la dirección: recargar no lo repite.
+   */
+  programarInicial?: string | null;
   tablero: TableroBd;
   /** «Urgencias N» (botón con su hoja). */
   urgencias?: ReactNode;
@@ -226,6 +233,26 @@ export function TableroConectado({
   const lotes = useRef(new Map<string, string>());
   useQuirofanoEnVivo(huella, tablero.desde, tablero.hasta);
   const refrescar = () => iniciar(() => router.refresh());
+  // Ya tomado: fuera de la dirección (recargar no lo vuelve a tomar).
+  useEffect(() => {
+    if (!programarInicial) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("programar")) return;
+    url.searchParams.delete("programar");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, [programarInicial]);
+  const pedirMaterial = async (pacienteId: string, material: string) => {
+    const ref = datos.referencias.get(pacienteId);
+    if (!ref || ref.origen !== "piso")
+      return { ok: false as const, mensaje: "Ese paciente ya no está en la cola." };
+    const r = await pedirMaterialAccion(ref.estanciaId, material, crypto.randomUUID()).catch(
+      fallaDeAccionCallada,
+    );
+    if (!r) return { ok: false as const, mensaje: "No se pudo. Vuelve a intentarlo." };
+    if (!r.ok) return { ok: false as const, mensaje: r.mensaje };
+    refrescar();
+    return { ok: true as const, avisos: [] };
+  };
 
   const acciones: AccionesTablero = {
     programar: async (d) => {
@@ -244,6 +271,11 @@ export function TableroConectado({
         if (!r.ok) return { ok: false, mensaje: r.mensaje };
         refrescar();
         return resultado({ ok: true, avisos: r.avisos });
+      }
+      // Material pedido en la hoja (0980): se pide primero; si falla, no se programa.
+      if (ref.origen === "piso" && d.material !== undefined) {
+        const m = await pedirMaterial(d.pacienteId, d.material);
+        if (!m.ok) return m;
       }
       const r = await programarAccion({
         salaId: d.salaId,
@@ -290,6 +322,7 @@ export function TableroConectado({
       if (r.ok) refrescar();
       return resultado(r);
     },
+    pedirMaterial,
     confirmarMaterial: async (id) => {
       const c = datos.cirugiasBd.get(id);
       if (!c) return { ok: false, mensaje: "Esa cirugía ya no está." };
@@ -338,6 +371,7 @@ export function TableroConectado({
       urgencias={urgencias}
       extrasBarra={extrasBarra}
       opcionesMenu={opcionesMenu}
+      programarInicial={programarInicial}
       bandaDelDia={(fecha) => (
         <BandaDelDia
           key={fecha}

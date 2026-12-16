@@ -316,3 +316,59 @@ export async function marcarMaterialAccion(
     return fallo(null);
   }
 }
+
+/** El nombre del material como lo guarda la base (0980): sin espacios de más, hasta 200 letras. */
+const MAX_MATERIAL = 200;
+
+/**
+ * El jefe o su suplente pide el material de osteosíntesis de un paciente de Piso desde Quirófano
+ * (0980, regla del 16-dic: «al programar… la opción de agregar material… no me debe bloquear»).
+ * Sin texto, «Material a medida». Si ya había uno pedido, cambia su nombre (no se duplica).
+ */
+export async function pedirMaterialAccion(
+  estanciaId: string,
+  material: string,
+  clave: string,
+): Promise<ResultadoProgramar<{ solicitudId: string; nombre: string; estado: EstadoMaterial }>> {
+  if (!esId(estanciaId) || !esId(clave) || typeof material !== "string") return DATOS;
+  const texto = material.replace(/\s+/g, " ").trim();
+  if (texto.length > MAX_MATERIAL)
+    return { ok: false, mensaje: "El material cabe en 200 letras.", codigo: "datos" };
+  try {
+    const cliente = await clienteServidor();
+    const { data, error } = await cliente.schema("app").rpc("fn_pedir_material_simple", {
+      p_estancia: estanciaId,
+      p_material: texto,
+      p_clave: clave,
+    });
+    if (error) return fallo(error);
+    const d = data as unknown as { solicitud_id: string; nombre: string; estado: EstadoMaterial };
+    return {
+      ok: true,
+      solicitudId: d.solicitud_id,
+      nombre: d.nombre,
+      estado: d.estado,
+      avisos: [],
+    };
+  } catch {
+    return fallo(null);
+  }
+}
+
+/**
+ * ¿La sesión programa (jefe o suplente, con su servicio en el quirófano del hospital)? Lo dice la
+ * base, como en el tablero (`app.tablero_servicio`, `puede_programar`), con un rango vacío.
+ */
+export async function puedoProgramarAccion(): Promise<boolean> {
+  try {
+    const cliente = await clienteServidor();
+    const { data, error } = await cliente.schema("app").rpc("tablero_servicio", {
+      p_desde: "2000-01-01",
+      p_hasta: "2000-01-01",
+    });
+    if (error) return false;
+    return (data as { puede_programar?: boolean } | null)?.puede_programar === true;
+  } catch {
+    return false;
+  }
+}

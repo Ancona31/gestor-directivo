@@ -129,6 +129,8 @@ export interface PacientePisoBd {
   tratante_id: string | null;
   tratante: string | null;
   material: MaterialPisoBd | null;
+  /** «¿Requiere material?» de Piso (0968/0980): true Sí, false No, null sin contestar. */
+  material_respuesta?: boolean | null;
   sangre: SangreBd | null;
   tipo_sangre: string | null;
   avisos: string[];
@@ -239,6 +241,7 @@ export function pacientePisoDeLaBase(p: PacientePisoBd, zona: string): PacienteC
     material:
       m && m.solicitado ? { nombre: m.nombre, estado: m.estado, detalle: detalleMaterial } : null,
     requiereMaterial: !!m && m.requiere && !m.solicitado,
+    materialRespuesta: p.material_respuesta ?? null,
     sangre: sangreDe(p.sangre),
     tipoSangreExpediente: tipoDe(p.tipo_sangre),
     avisos: p.avisos ?? [],
