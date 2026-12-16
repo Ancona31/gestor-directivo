@@ -238,6 +238,10 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.colegiada_juntas', 'conservar', 'juntas de la colegiada de cada semana (Quirófano, 0981)'),
   ('public.colegiada_pausas', 'conservar', 'pausas de la colegiada (Quirófano, 0981)'),
   ('public.colegiada_ciclos', 'conservar', 'ciclos semanales de la colegiada: horas y cierre, sin pacientes (Quirófano, 0981)'),
+  -- 0990–0993 · Quirófano: personas, acta y enlace público de la colegiada.
+  ('public.colegiada_personas', 'conservar', 'directorio de la colegiada: cargo, servicio del hospital, correo y Telegram, sin pacientes (Quirófano, 0990)'),
+  ('public.colegiada_actas', 'vaciar', 'actas y anexos de la colegiada congelados: tablero con pacientes (Quirófano, 0992)'),
+  ('privado.colegiada_enlaces', 'vaciar', 'enlaces públicos de la programación colegiada: abren pacientes (Quirófano, 0993)'),
   -- 0819 · Acceso: grupo «Proveedores».
   ('public.proveedores_miembros', 'conservar', 'proveedores de material de cada servicio, su empresa y su referencia de Quirófano (0819)'),
   ('privado.pines_cuenta', 'conservar', 'PIN de la cuenta del jefe'),

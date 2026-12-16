@@ -1402,7 +1402,52 @@ begin
     ('app.fn_cerrar_colegiada(uuid, integer)', '{authenticated}'),
     ('app.estado_colegiada()', '{authenticated}'),
     ('app.colegiada_al_dia(uuid, timestamptz)', '{}'),
-    ('app.colegiada_al_dia_todas()', '{}');
+    ('app.colegiada_al_dia_todas()', '{}'),
+    -- 0990–0993 · Quirófano, personas, acta y enlace de la colegiada (E4C): internas sin grant; las
+    -- de la sesión, authenticated (moderador o quien ve la colegiada, lo decide la base); la página
+    -- pública, SOLO service_role (privilegiado/enlace-colegiada.ts, tras validar el token).
+    ('app.colegiada_persona_fija()', '{}'),  -- disparador
+    ('app.colegiada_servicio_por_texto(uuid, text)', '{}'),
+    ('app.colegiada_moderador_unidad()', '{}'),
+    ('app.envio_de(boolean, boolean)', '{}'),
+    ('app.correo_colegiada(text, text)', '{}'),
+    ('app.telegram_colegiada(text, text)', '{}'),
+    ('app.cargo_colegiada(text, text)', '{}'),
+    ('app.colegiada_servicio_hospital(uuid, uuid, text)', '{}'),
+    ('app.colegiada_moderadores_de(uuid)', '{}'),
+    ('app.colegiada_persona_del_panel(uuid, uuid)', '{}'),
+    ('app.colegiada_persona_json(uuid, public.personal, text, boolean, jsonb)', '{}'),
+    ('app.directorio_colegiada()', '{authenticated}'),
+    ('app.fn_agregar_personas_colegiada(jsonb)', '{authenticated}'),
+    ('app.fn_guardar_persona_colegiada(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_persona_colegiada(uuid)', '{authenticated}'),
+    ('app.colegiada_destinatarios_enlace(uuid)', '{}'),
+    ('app.colegiada_acta_fija()', '{}'),  -- disparador
+    ('app.colegiada_cirugia_json(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_tablero_semana(uuid, date, date, timestamptz)', '{}'),
+    ('app.colegiada_acta_datos(uuid)', '{}'),
+    ('app.colegiada_cambios_posteriores(uuid, uuid, timestamptz, timestamptz)', '{}'),
+    ('app.colegiada_numero_acta(uuid, timestamptz)', '{}'),
+    ('app.colegiada_encabezado_acta(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_acta_al_cerrar()', '{}'),  -- disparador
+    ('app.colegiada_generar_acta(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_anotar_lectura(uuid, text, uuid, text)', '{}'),
+    ('app.colegiada_unidad_que_ve()', '{}'),
+    ('app.actas_colegiada()', '{authenticated}'),
+    ('app.acta_colegiada(uuid, text)', '{authenticated}'),
+    ('app.fn_generar_anexo(uuid, uuid)', '{authenticated}'),
+    ('app.colegiada_acta_del_moderador(uuid)', '{}'),
+    ('app.fn_reservar_foto_acta(uuid, text, bigint)', '{authenticated}'),
+    ('app.fn_poner_foto_acta(uuid, uuid)', '{authenticated}'),
+    ('app.fn_quitar_foto_acta(uuid)', '{authenticated}'),
+    ('app.foto_acta(uuid)', '{authenticated}'),
+    ('app.colegiada_enlace_caduca(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_enlace_json(uuid, public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_clave_publica(bytea, uuid)', '{}'),
+    ('app.enlace_publico_de(uuid)', '{authenticated}'),
+    ('app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', '{authenticated}'),
+    ('app.fn_enlace_envio_automatico(boolean)', '{authenticated}'),
+    ('app.programacion_publica(bytea, text)', '{service_role}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
