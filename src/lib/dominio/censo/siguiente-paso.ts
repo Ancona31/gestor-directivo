@@ -24,8 +24,10 @@ import { textoPendiente } from "./etiquetas";
 import { textoCirugiaProgramada } from "./cirugia-programada";
 import { estadoProgramar, recomendacionesDeFila } from "./recomendaciones";
 import { estadoEfectivo } from "./reglas";
+import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { esPendienteDeDiagnostico } from "./diagnostico";
 import type { FilaCenso } from "./fila";
-import type { TipoPendiente } from "./tipos";
+import type { OrigenPendiente, TipoPendiente } from "./tipos";
 
 export type AccionPrincipal =
   | "actualizar_hoy"
@@ -92,6 +94,51 @@ export const EMBUDO_DE_PENDIENTE: Partial<
   preguntar_cirugia: { embudo: "requiere-cirugia", etiqueta: "Responder" },
   anotar_cama: { embudo: "cama", etiqueta: "Anotar" },
 };
+
+/**
+ * «Cerrar la cirugía del …» (Quirófano, 0941/0953: tipo «otro» nacido por regla con
+ * `datos.cirugia_id`): la cirugía de la que falta el cierre, o null si el pendiente es otro. Piso no
+ * lo palomea: lleva al cierre y Quirófano lo cumple al registrarlo (p1, decisión de Ángel; 0970).
+ */
+export function cirugiaPorCerrar(p: {
+  tipo: TipoPendiente;
+  origen?: OrigenPendiente;
+  datos?: unknown;
+}): string | null {
+  if (p.tipo !== "otro" || p.origen === "manual" || p.origen === "cadena") return null;
+  const id = (p.datos as { cirugia_id?: unknown } | null | undefined)?.cirugia_id;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * Adónde lleva tocar un pendiente que se cumple en su pantalla (su embudo o el cierre de la
+ * cirugía), con el verbo del botón. null: se resuelve en el piso (hoja, pregunta o palomita).
+ */
+export function destinoDePendiente(
+  p: { tipo: TipoPendiente; origen?: OrigenPendiente; datos?: unknown },
+  estanciaId: string,
+): { href: string; etiqueta: string } | null {
+  const cirugia = cirugiaPorCerrar(p);
+  if (cirugia) return { href: `${RUTA_CIERRE}/${cirugia}`, etiqueta: "Abrir" };
+  const embudo = EMBUDO_DE_PENDIENTE[p.tipo];
+  return embudo
+    ? { href: `/censo/${estanciaId}/${embudo.embudo}`, etiqueta: embudo.etiqueta }
+    : null;
+}
+
+/**
+ * ¿Se puede dar por hecho con un toque? Lo que tiene su pantalla se cumple haciéndolo ahí: el
+ * cierre de la cirugía, los embudos, las preguntas del ingreso y el diagnóstico (espejo de
+ * app.pendiente_se_cierra_haciendo, 0970). Lo escrito a mano y lo demás, sí.
+ */
+export function sePalomea(p: { tipo: TipoPendiente; origen?: OrigenPendiente; datos?: unknown }) {
+  return (
+    !cirugiaPorCerrar(p) &&
+    !EMBUDO_DE_PENDIENTE[p.tipo] &&
+    !PREGUNTA_DE_PENDIENTE[p.tipo] &&
+    !esPendienteDeDiagnostico(p.tipo)
+  );
+}
 
 /** Preguntas del ingreso que se pueden dejar para después y contestar luego (0310). */
 export const PREGUNTAS_ANTECEDENTE = ["alergias", "cronicas", "anticoagulante"] as const;

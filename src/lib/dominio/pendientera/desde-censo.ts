@@ -7,7 +7,11 @@ import { textoBasePendiente } from "../censo/etiquetas";
 import { enLugarEspera, esperaPasaDelUmbral } from "../censo/espera";
 import type { FilaCenso } from "../censo/fila";
 import { camaAjena } from "../censo/reglas";
-import { PENDIENTES_PROTOCOLO, type SiguientePaso } from "../censo/siguiente-paso";
+import {
+  cirugiaPorCerrar,
+  PENDIENTES_PROTOCOLO,
+  type SiguientePaso,
+} from "../censo/siguiente-paso";
 import type { TipoPendiente } from "../censo/tipos";
 import type { PacienteDelPiso, PendienteDelPiso } from "./tipos";
 
@@ -47,6 +51,7 @@ export function pendienteParaModo(x: FilaCenso["pendientes"][number]): Pendiente
     hilo: x.hilo ?? null,
     delJefe: Boolean(x.del_jefe),
     prioritario: Boolean(x.prioritario),
+    ...((c) => (c ? { cirugiaPorCerrar: c } : {}))(cirugiaPorCerrar(x)),
   };
 }
 

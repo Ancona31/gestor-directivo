@@ -19,7 +19,7 @@ import {
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
-  EMBUDO_DE_PENDIENTE,
+  destinoDePendiente,
   PENDIENTES_PROTOCOLO,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_EGRESO,
@@ -989,6 +989,12 @@ function Contenido({
         vacio: "Nada pendiente de este tipo.",
         filas: (g?.pacientes ?? []).map((x) => {
           const texto = textoConLeyenda(x);
+          // Su embudo o, «Cerrar la cirugía», el cierre de Quirófano (p1): abre, no se palomea.
+          const abierto = porId.get(x.estancia_id)?.pendientes.find((y) => y.id === x.pendiente_id);
+          const destino =
+            grupo === "sin_actualizar_hoy"
+              ? null
+              : destinoDePendiente(abierto ?? { tipo: x.tipo }, x.estancia_id);
           return {
             clave: x.pendiente_id,
             estanciaId: x.estancia_id,
@@ -998,21 +1004,11 @@ function Contenido({
               grupo === "sin_actualizar_hoy" ? `${texto} · falta la actualización de hoy` : texto,
             // Código CIE-10 y complemento no se palomean: se corrigen en la ficha (toca la fila).
             pendiente:
-              SIN_TOQUE.includes(grupo) ||
-              esPendienteDeDiagnostico(x.tipo) ||
-              EMBUDO_DE_PENDIENTE[x.tipo]
+              SIN_TOQUE.includes(grupo) || esPendienteDeDiagnostico(x.tipo) || destino
                 ? undefined
                 : { id: x.pendiente_id, texto, tipo: x.tipo },
             sigueIgual: grupo === "sin_actualizar_hoy",
-            enlace:
-              grupo === "sin_actualizar_hoy"
-                ? undefined
-                : EMBUDO_DE_PENDIENTE[x.tipo]
-                  ? {
-                      etiqueta: EMBUDO_DE_PENDIENTE[x.tipo]!.etiqueta,
-                      href: `/censo/${x.estancia_id}/${EMBUDO_DE_PENDIENTE[x.tipo]!.embudo}`,
-                    }
-                  : undefined,
+            enlace: destino ?? undefined,
             nuevo: Boolean(x.nuevo),
             delJefe: Boolean(x.del_jefe),
             prioritario: marcaPrioritaria.get(x.pendiente_id),

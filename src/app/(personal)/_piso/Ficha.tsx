@@ -32,7 +32,7 @@ import {
   ETIQUETA_PENDIENTE,
   ETIQUETA_RESULTADO_VALORACION,
   porQueNoSePide,
-  EMBUDO_DE_PENDIENTE,
+  destinoDePendiente,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_VIA,
   camaAjena,
@@ -449,8 +449,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
     const g = iconoDePendiente(x.tipo);
     const nacio = nacimiento(x);
-    // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo.
-    const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
+    // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo; «Cerrar
+    // la cirugía», en el cierre de Quirófano (p1: se cierra haciendo, no palomeando).
+    const embudo = destinoDePendiente(x, p.estancia_id);
     // Las preguntas del ingreso se contestan en su hoja de opciones (D1).
     const pregunta = PREGUNTA_DE_PENDIENTE[x.tipo];
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
@@ -468,7 +469,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         id={`pendiente-${x.id}`}
         className={className}
         chevron={Boolean(embudo || pregunta)}
-        href={embudo ? `/censo/${p.estancia_id}/${embudo.embudo}` : undefined}
+        href={embudo?.href}
         transicion="presentar"
         etiqueta={
           asigna && !embudo
@@ -592,9 +593,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         setModalDx(true);
         return;
       }
-      const embudo = EMBUDO_DE_PENDIENTE[x.tipo];
+      const embudo = destinoDePendiente(x, p.estancia_id);
       if (embudo) {
-        router.push(`/censo/${p.estancia_id}/${embudo.embudo}`);
+        router.push(embudo.href);
         return;
       }
       piso.resolver(
