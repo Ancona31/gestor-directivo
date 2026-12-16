@@ -96,7 +96,14 @@ describe("barra lateral plegable", () => {
   it("globals.css: la barra queda fuera de la barra de estado y el contenido nunca debajo", () => {
     const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
     const posicion = css.match(/\[data-barra-lateral\]\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(posicion).toMatch(/top:\s*calc\(env\(safe-area-inset-top/);
+    // Debajo de la franja del sistema: en la app instalada táctil, al menos 2rem aunque
+    // env(safe-area-inset-top) valga 0 (ventana de iPadOS).
+    expect(posicion).toMatch(/top:\s*calc\(var\(--zona-superior\)/);
+    expect(css).toMatch(
+      /@media \(display-mode: standalone\) and \(any-pointer: coarse\)\s*\{\s*:root\s*\{\s*--zona-superior:\s*max\(env\(safe-area-inset-top, 0px\), 2rem\)/,
+    );
+    // A todo el alto aunque WebKit se quede con un viewport viejo (la misma compensación).
+    expect(posicion).toMatch(/bottom:[^;]*var\(--desfase-viewport/);
     expect(posicion).toMatch(/left:\s*calc\(env\(safe-area-inset-left/);
     expect(posicion).toMatch(/bottom:\s*calc\(env\(safe-area-inset-bottom/);
     // Cada regla que cambia el ancho cambia también la reserva, en valores directos.

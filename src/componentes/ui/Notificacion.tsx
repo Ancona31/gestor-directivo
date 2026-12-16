@@ -178,7 +178,7 @@ export function Notificacion({
       className={clases(
         "vidrio vidrio-barra esquina-continua left-1/2 z-50 flex w-[min(24rem,calc(100%-1.5rem))] cursor-pointer touch-none items-center gap-3 rounded-[1.6rem] px-3.5 py-3 will-change-[transform,opacity]",
         posicion === "pantalla"
-          ? "fixed top-[max(0.5rem,env(safe-area-inset-top))]"
+          ? "fixed top-[max(0.5rem,var(--zona-superior))]"
           : posicion === "abajo"
             ? "absolute bottom-2"
             : "absolute top-2",

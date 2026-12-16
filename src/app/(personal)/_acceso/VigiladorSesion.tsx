@@ -115,7 +115,7 @@ export function VigiladorSesion() {
   if (!estado?.compartida || estado.estado !== "vigente" || rutaDeAcceso(ruta))
     return alertaDispositivo;
   return (
-    <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-40">
+    <div className="pointer-events-none fixed top-[max(0.75rem,var(--zona-superior))] right-4 z-40">
       <Boton
         variante="vidrio"
         tamano="compacto"

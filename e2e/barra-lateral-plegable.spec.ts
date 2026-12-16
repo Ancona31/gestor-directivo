@@ -23,6 +23,8 @@ async function medir(page: Page) {
     return {
       ancho: Math.round(nav.width),
       top: nav.top,
+      fondo: nav.bottom,
+      altoVentana: window.innerHeight,
       left: nav.left,
       derecha: nav.right,
       inicioContenido,
@@ -85,11 +87,14 @@ for (const [nombre, viewport, insets] of [
         expect(m.top).toBeGreaterThanOrEqual(insets.top + 10);
         expect(m.left).toBeGreaterThanOrEqual(insets.left + 10);
         expect(m.inicioContenido).toBeGreaterThanOrEqual(m.derecha);
+        // A todo el alto (abierta o plegada), no encogida a sus íconos.
+        expect(Math.abs(m.fondo - (m.altoVentana - insets.bottom - 10))).toBeLessThanOrEqual(1);
         await boton.tap();
         await expect.poll(async () => (await medir(page)).ancho).toBe(antes.ancho);
         await page.waitForTimeout(600);
         const n = await medir(page);
         expect(n.inicioContenido).toBeGreaterThanOrEqual(n.derecha);
+        expect(Math.abs(n.fondo - (n.altoVentana - insets.bottom - 10))).toBeLessThanOrEqual(1);
       }
     });
   });

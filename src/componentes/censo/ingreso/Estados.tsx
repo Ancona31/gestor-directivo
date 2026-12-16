@@ -10,7 +10,7 @@ export function CargandoEmbudo() {
     <div
       role="status"
       aria-label="Cargando el ingreso…"
-      className="mx-auto flex w-full max-w-[520px] flex-1 flex-col gap-3 px-5 pt-[calc(env(safe-area-inset-top)+5rem)]"
+      className="mx-auto flex w-full max-w-[520px] flex-1 flex-col gap-3 px-5 pt-[calc(var(--zona-superior)+5rem)]"
     >
       <Esqueleto forma="linea" lineas={1} className="w-28" />
       <Esqueleto forma="bloque" className="h-9 w-3/4" />
