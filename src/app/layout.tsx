@@ -6,7 +6,6 @@ import { guionEfectos } from "@/lib/apariencia/efectos";
 import { guionBarraLateral } from "@/lib/navegacion/barra-lateral";
 import { AplicadorApariencia } from "./AplicadorApariencia";
 import { AplicadorEfectos } from "./AplicadorEfectos";
-import { AnclaViewport } from "@/componentes/ui/AnclaViewport";
 import { AvisoVersionNueva, VigiaRuta } from "./AvisoVersionNueva";
 import { RegistroServicio } from "./RegistroServicio";
 import { NOMBRE_PRODUCTO } from "@/lib/marca";
@@ -66,8 +65,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AvisoVersionNueva />
         <ResortePresion />
         <AplicadorEfectos />
-        {/* Fijos de abajo en su lugar tras girar en la app instalada del iPhone (b1). */}
-        <AnclaViewport />
         <Suspense fallback={null}>
           <RastreadorRuta />
           <AplicadorApariencia />

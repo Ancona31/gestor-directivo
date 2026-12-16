@@ -471,7 +471,7 @@ function NavTelefono({
   enCurso: PantallaModo["enCurso"];
 }) {
   return (
-    <nav className="flex items-center justify-between gap-3 px-4 pt-[max(var(--zona-superior),0.75rem)] pb-2">
+    <nav className="flex items-center justify-between gap-3 px-4 pt-[calc(var(--zona-superior)+0.75rem)] pb-2">
       <EnlaceTransicion
         href={RUTA_RESUMEN_PISO}
         transicion="volver"

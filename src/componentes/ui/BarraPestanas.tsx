@@ -152,7 +152,7 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
     <nav
       aria-label="Secciones"
       data-fijo-abajo=""
-      className="borde-pestanas fixed inset-x-0 bottom-[calc(0px_-_var(--desfase-viewport,0px))] z-30 px-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:hidden"
+      className="borde-pestanas fixed inset-x-0 bottom-0 z-30 pr-[max(0.875rem,env(safe-area-inset-right))] pb-[max(0.875rem,env(safe-area-inset-bottom))] pl-[max(0.875rem,env(safe-area-inset-left))] md:hidden"
     >
       <ul
         ref={barra}
