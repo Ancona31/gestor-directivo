@@ -38,4 +38,20 @@ describe("BuscadorCie", () => {
     expect(html).toMatch(/<textarea[^>]*>RAFI de fémur con placa<\/textarea>/);
     expect(html).not.toContain('role="combobox"');
   });
+
+  it("procedimientos de Quirófano: el texto libre es el «Complemento»", () => {
+    const html = renderToStaticMarkup(
+      <BuscadorCie
+        catalogo="cie9"
+        buscar={buscar}
+        sugerir={async () => ({ estado: "no_disponible" })}
+        codigo={{ codigo: "81.05", descripcion: "Fusión dorsal y dorsolumbar, técnica posterior" }}
+        texto="Instrumentación transpedicular de T9 a T11"
+        alCambiar={nada}
+      />,
+    );
+    expect(html).toContain("Complemento");
+    expect(html).not.toContain("como quieres que aparezca");
+    expect(html).toMatch(/<textarea[^>]*>Instrumentación transpedicular de T9 a T11<\/textarea>/);
+  });
 });

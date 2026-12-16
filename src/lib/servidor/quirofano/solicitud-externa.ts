@@ -2,7 +2,8 @@
 
 import { refresh } from "next/cache";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import { buscarCie10, buscarCie9 } from "@/lib/datos/quirofano/cie";
+import { buscarCie10 } from "@/lib/datos/quirofano/cie";
+import { buscarProcedimientosQuirofano } from "@/lib/datos/quirofano/procedimientos";
 import {
   leerArchivosDeSolicitud,
   type ArchivoDeSolicitud,
@@ -162,10 +163,11 @@ export async function buscarDiagnosticoExterna(texto: string): Promise<OpcionCie
   return buscarCie10(s.cliente, String(texto ?? "")).catch(() => null);
 }
 
+/** Solo cirugías, con el diccionario del cirujano (QB): el mismo buscador de todo Quirófano. */
 export async function buscarOperacionExterna(texto: string): Promise<OpcionCie[] | null> {
   const s = await capturaVigente();
   if (!s) return null;
-  return buscarCie9(s.cliente, String(texto ?? "")).catch(() => null);
+  return buscarProcedimientosQuirofano(s.cliente, String(texto ?? "")).catch(() => null);
 }
 
 export interface ValoresVigencias {
