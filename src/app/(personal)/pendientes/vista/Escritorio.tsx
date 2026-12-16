@@ -12,7 +12,7 @@ import { CabeceraGrupo, CuerpoGrupo } from "./GrupoPendientes";
  * verde. Con una búsqueda, todo se ve desplegado.
  *
  * Teclado (con la leyenda arriba): ↑/↓ se mueve entre renglones, Espacio completa, Intro abre, F
- * toma la foto, / busca y Esc suelta.
+ * agrega evidencia, / busca y Esc suelta.
  */
 export function Tablero({
   grupos,

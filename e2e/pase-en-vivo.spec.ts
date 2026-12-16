@@ -208,47 +208,36 @@ test("jefe y residente a la vez: lo que uno agrega o cierra le llega al otro sol
   await ctxR.close();
 });
 
-test("cerrar lo que otra persona ya cerró: la hoja no se cierra sola y el aviso dice quién", async ({
+test("cerrar lo que otra persona ya cerró: el toque tardío no cierra dos veces y el aviso dice quién", async ({
   browser,
 }) => {
   const e = await escenario();
   const [, b] = e.pacientes;
   const ctxR = await contexto(browser, true);
+  // Sin canal en vivo (el sondeo de respaldo tarda unos segundos): el renglón sigue a la vista
+  // cuando otra persona ya lo cerró, como en una red lenta.
+  await ctxR.routeWebSocket(/\/realtime\/v1\//, (ws) => ws.close());
   const res = await entrarPersona(ctxR, e.j, e.j.residente);
   const errores: string[] = [];
   res.on("pageerror", (x) => errores.push(x.message));
   await abrirPase(res, b.estanciaId);
+  await esperarHidratacion(renglon(res, "Hablar con el familiar"));
 
-  // El residente abre «¿Quedó hecho?» de «Hablar con el familiar»…
-  await tocar(renglon(res, "Hablar con el familiar"), true);
-  const hoja = res.getByRole("dialog", { name: "¿Quedó hecho?" });
-  await expect(hoja).toBeVisible();
-  await hoja.getByRole("textbox", { name: "Nota del resultado (opcional)" }).fill("Ya se habló");
-
-  // …y mientras, otra residente lo cierra desde su teléfono.
+  // Otra residente lo cierra desde su teléfono…
   const otra = await dispositivoDe(e.j.servicioId, e.otro);
   const r = await otra
     .schema("app")
     .rpc("fn_resolver_pendiente", { p_pendiente: e.familiar } as never);
   expect(r.error).toBeNull();
 
-  // Llega el cambio: el renglón se va de la tarjeta, pero la hoja sigue abierta con lo escrito.
-  await expect(
-    res.locator(`[data-tarjeta-pase="${b.estanciaId}"] [aria-label$=": Hablar con el familiar"]`),
-  ).toHaveCount(0, EN_VIVO);
-  await expect(hoja).toBeVisible();
-  await expect(hoja.getByRole("textbox", { name: "Nota del resultado (opcional)" })).toHaveValue(
-    "Ya se habló",
-  );
-  await expect(tarjetaActual(res)).toHaveAttribute("data-tarjeta-pase", b.estanciaId);
-
-  // «Hecho»: la base lo rechaza con quién y cuándo; la hoja se va y queda el aviso amable.
-  await tocar(hoja.getByRole("button", { name: "Hecho", exact: true }), true);
-  await expect(hoja).toBeHidden({ timeout: 10_000 });
+  // …y el residente lo toca: es un pendiente simple, un toque (p9), sin «¿Quedó hecho?». La base lo
+  // rechaza con quién y cuándo, y queda el aviso amable.
+  await tocar(renglon(res, "Hablar con el familiar"), true);
+  await expect(res.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
   const aviso = res.getByText(/^Ya lo cerró R4 .+ · hace /);
   await expect(aviso).toBeVisible({ timeout: 5_000 });
   await foto(res, "390-2-ya-lo-cerro-otra-persona");
-  // Un solo cierre, el de ella; nada de la nota de quien llegó tarde.
+  // Un solo cierre, el de ella.
   expect(
     psql(
       `select p.estado || ' ' || (p.cerrado_por = per.id)::text || ' ' || coalesce(p.cierre_nota, '-')

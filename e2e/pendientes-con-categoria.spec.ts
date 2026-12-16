@@ -287,7 +287,7 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
     { timeout: 20_000 },
   );
 
-  // Pendiente simple: sin categoría, un solo paso; se cierra sin nota.
+  // Pendiente simple: sin categoría; se cierra con un toque (p9), sin hoja.
   const otra = await abrirAgregar(page, f);
   await agregarPendiente(otra, { texto: "Llamar a trabajo social" });
   await expect(otra).toBeHidden({ timeout: 20_000 });
@@ -296,9 +296,7 @@ test("1280 escrito: «Solicitar PCR de tuberculosis» como Laboratorio → solic
     .toBe("Llamar a trabajo social");
   const simple = ultimo(p, "otro");
   await f.locator(`[id="pendiente-${simple.id}"] > button`).click();
-  const hecho = page.getByRole("dialog", { name: "¿Quedó hecho?" });
-  await expect(hecho).toBeVisible();
-  await hecho.getByRole("button", { name: "Hecho", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
   await expect
     .poll(() => psql(`select estado from public.pendientes where id = '${simple.id}'`), {
       timeout: 15_000,

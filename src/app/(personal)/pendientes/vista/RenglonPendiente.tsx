@@ -18,7 +18,6 @@ import {
   type Situacion,
 } from "@/lib/dominio/pendientes-de-hoy";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
-import { fotoAlCompletar } from "../../_piso/FotoDePendiente";
 import { LineaResultado } from "../../_piso/ResultadoDePendiente";
 import { useVista } from "./contexto-vista";
 
@@ -28,8 +27,13 @@ import { useVista } from "./contexto-vista";
  * (el jefe y el médico de base asignan, como hoy). Lo que se cumple en su pantalla (embudos, el
  * cierre de Quirófano) dice «Abrir» y lleva ahí. Todo pasa por `piso.resolver` / `piso.asignar`,
  * así que las hojas del ciclo, el aviso con «Deshacer» y las reglas del servidor son las de
- * siempre. La cámara usa la foto de pendiente que ya existe (VPO, VPA, ECG, Rx, curación) o, en un
- * pendiente simple, la hoja «¿Quedó hecho?» con su foto como evidencia.
+ * siempre.
+ *
+ * p9 (Ángel, 16 dic): el pendiente simple (lo que antes abría «¿Quedó hecho?»: ayuno, cruzar
+ * paquetes, preparar para quirófano, lo escrito a mano) se completa con UN toque, con «Deshacer» en
+ * el aviso. La evidencia no se pierde: el clip del renglón, en CUALQUIER pendiente abierto o hecho.
+ * En el simple abierto abre «¿Quedó hecho?» (nota, cámara o galería, y «Hecho»); en lo demás,
+ * «Agregar evidencia» (cámara o galería y, en lo hecho, la nota que se añade al cierre).
  */
 export function RenglonPendiente({
   p,
@@ -70,13 +74,10 @@ export function RenglonPendiente({
   const destino = abierto && !paciente?.egresado ? destinoDePendiente(p, p.estanciaId) : null;
   const palomeable =
     abierto && !asigna && !!vigente && accion?.como === "resolver" && sePalomea(vigente.x);
-  // Un toque y ya (sin hoja de por medio): se ve palomeado antes de irse a «hechos».
+  // Un toque y ya (sin hoja de por medio): se ve palomeado antes de irse a «hechos». También el
+  // pendiente simple («otro», p9); la vuelta de una serie que pide foto sigue con su hoja.
   const directo =
-    palomeable &&
-    accion?.etiqueta === "Hecho" &&
-    vigente.x.tipo !== "otro" &&
-    !contexto?.exigeFoto &&
-    !contexto?.hilo;
+    palomeable && accion?.etiqueta === "Hecho" && !contexto?.exigeFoto && !contexto?.hilo;
 
   const completar = () => {
     if (!palomeable || !vigente || !contexto) return;
@@ -95,25 +96,25 @@ export function RenglonPendiente({
     );
   };
 
-  // La cámara: la foto del pendiente donde ya existe; en el pendiente simple, su hoja con foto.
-  const tipoFoto = fotoAlCompletar(p.tipo) ? p.tipo : null;
-  const foto: "pendiente" | "hoja" | null =
-    s === "hecho" || abierto
-      ? tipoFoto && !optimista
-        ? "pendiente"
-        : palomeable && vigente!.x.tipo === "otro"
-          ? "hoja"
-          : null
-      : null;
-  const tomarFoto = () => {
-    if (foto === "hoja") completar();
-    else if (tipoFoto)
-      piso.tomarFoto({
-        pendienteId: p.id,
-        estanciaId: p.estanciaId,
-        tipo: tipoFoto,
-        paciente: paciente?.nombre,
-      });
+  // El clip (p9): evidencia en cualquier pendiente abierto (que no se cumpla en otra pantalla) o
+  // hecho. En el simple abierto, «¿Quedó hecho?» con nota y fotos; en lo demás, foto (cámara o
+  // galería) y, en lo hecho, la nota que se añade.
+  const conHoja = abierto && palomeable && !!vigente && !!contexto && vigente.x.tipo === "otro";
+  const evidencia =
+    !paciente?.egresado && ((abierto && !!vigente && !destino) || s === "hecho");
+  const agregarEvidencia = () => {
+    if (conHoja) {
+      piso.resolver(vigente!.x.id, texto, contexto!, { conEvidencia: true });
+      return;
+    }
+    piso.evidencia({
+      pendienteId: p.id,
+      estanciaId: p.estanciaId,
+      tipo: p.tipo,
+      texto,
+      paciente: paciente?.nombre,
+      conNota: s === "hecho" && piso.completa,
+    });
   };
 
   const ficha = rutaFichaPendiente({ estancia_id: p.estanciaId, pendiente_id: p.id });
@@ -296,15 +297,17 @@ export function RenglonPendiente({
             </button>
           )
         ) : null}
-        {foto ? (
+        {evidencia ? (
           <button
             type="button"
             data-foto=""
-            aria-label={`Foto de evidencia: ${texto}`}
-            onClick={tomarFoto}
+            data-evidencia={conHoja ? "hoja" : s === "hecho" ? "hecho" : "abierto"}
+            aria-label={`Agregar evidencia: ${texto}`}
+            title="Agregar evidencia"
+            onClick={agregarEvidencia}
             className={claseIcono}
           >
-            <Icono nombre="camara" tamano={compacto ? 18 : 22} grosor={1.8} />
+            <Icono nombre="clip" tamano={compacto ? 18 : 22} grosor={1.8} />
           </button>
         ) : null}
         {abierto && asigna && vigente && contexto ? (

@@ -73,8 +73,10 @@ begin
   assert not has_table_privilege('authenticated', 'public.adjuntos', 'INSERT, UPDATE, DELETE');
   assert app.pendientes_con_foto('estudio') = array['rx_lesion', 'rx_torax', 'rx_control']::public.tipo_pendiente[];
   -- 0650 (u1): también la curación suelta y el laboratorio especial (foto del reporte).
+  -- 0979 (p9): cualquier pendiente menos las radiografías (esas siguen como estudio).
   assert app.pendientes_con_foto('documento')
-         = array['vpo', 'vpa', 'ecg', 'otro', 'curacion', 'lab_especial']::public.tipo_pendiente[];
+         @> array['vpo', 'vpa', 'ecg', 'otro', 'curacion', 'lab_especial', 'labs_prequirurgicos']::public.tipo_pendiente[];
+  assert not app.pendientes_con_foto('documento') && array['rx_lesion', 'rx_torax', 'rx_control']::public.tipo_pendiente[];
   assert app.pendientes_con_foto('cartilla') = '{}';
 end $$;
 

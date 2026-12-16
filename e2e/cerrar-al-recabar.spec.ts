@@ -332,13 +332,11 @@ test.describe("se cierran con «Ya está»", () => {
     await seCerro(page, mio, c, "Transfundir");
   });
 
-  test("pendiente simple: «¿Quedó hecho?»", async ({ browser }) => {
+  test("pendiente simple: un toque, sin «¿Quedó hecho?» (p9)", async ({ browser }) => {
     const c = await caso("otro", { descripcion: "Hablar con la familia", sinCiclo: true });
     const page = await entrar(browser, c);
     const mio = await abrirDesdeElModo(page, "Hecho");
-    const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
-    await hoja.locator("[data-cerrar-otro]").click();
-    await expect(hoja).toBeHidden({ timeout: 20_000 });
+    await expect(page.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
     await seCerro(page, mio, c, "Hablar con la familia");
   });
 });

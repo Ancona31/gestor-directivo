@@ -191,9 +191,9 @@ begin
   select o into x from jsonb_array_elements(h -> 'otros') o where o ->> 'id' = sin::text;
   assert jsonb_array_length(x -> 'fotos') = 0, x::text;
   perform pg_temp.guardar('curacion_con', con);
-  -- Las demás siguen sin poder ligarse (p. ej. transfundir, si no es de serie).
+  -- 0979 (p9): cualquier pendiente lleva su foto de evidencia (p. ej. transfundir).
   sin := (app.fn_crear_pendiente(e, 'transfundir', 'Transfundir 1 PG', '{"escrito": true}', gen_random_uuid())).id;
-  assert pg_temp.error_de(format('select pg_temp.reservar_foto(%L, %L)', e, sin)) like '22023:%';
+  perform pg_temp.reservar_foto(e, sin);
 end $$;
 
 -- ── 3. La unidad vecina no ve ni toca nada ─────────────────────────────────────
