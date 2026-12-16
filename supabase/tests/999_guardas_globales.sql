@@ -1353,7 +1353,9 @@ begin
     ('app.fn_contestar_material(uuid, boolean, text)', '{authenticated}'),
     ('app.material_contestado_de(public.estancias)', '{authenticated,service_role}'),
     -- 0970 · Piso: lo que tiene su pantalla no se da por hecho con un toque (interna, sin grant).
-    ('app.pendiente_se_cierra_haciendo(public.pendientes)', '{}');
+    ('app.pendiente_se_cierra_haciendo(public.pendientes)', '{}'),
+    -- 0971 · Piso: «Cerrar la cirugía» solo sale de Quirófano (la leen las funciones de pantalla).
+    ('app.pendiente_es_cierre_de_cirugia(public.pendientes)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

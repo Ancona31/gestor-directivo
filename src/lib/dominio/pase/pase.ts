@@ -8,6 +8,7 @@
 import {
   CATEGORIAS_ESCRITAS,
   CONFIG_CENSO_FABRICA,
+  cirugiaPorCerrar,
   destinoDePendiente,
   ETIQUETA_DECISION,
   ETIQUETA_PENDIENTE,
@@ -323,7 +324,11 @@ export function accionDeRenglon(
   rol: RolPase,
   estanciaId: string,
 ): { etiqueta: string; como: "embudo" | "asignar" | "diagnostico" | "resolver"; ruta?: string } {
-  // Su embudo o, «Cerrar la cirugía», el cierre de Quirófano (p1: se cierra haciendo).
+  // «Cerrar la cirugía»: el jefe y el médico de base lo asignan como los demás (p2); quien completa
+  // abre el cierre de Quirófano (p1: se cierra haciendo).
+  if ((rol === "jefe" || rol === "medico_base") && cirugiaPorCerrar(x))
+    return { etiqueta: "Asignar", como: "asignar" };
+  // Su embudo o el cierre de Quirófano.
   const embudo = destinoDePendiente(x, estanciaId);
   if (embudo) return { etiqueta: embudo.etiqueta, como: "embudo", ruta: embudo.href };
   if (rol === "jefe" || rol === "medico_base") return { etiqueta: "Asignar", como: "asignar" };

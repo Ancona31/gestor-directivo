@@ -20,6 +20,7 @@ import {
   fechaHoraMerida,
   MOTIVOS_ANULACION,
   nacimiento,
+  ofreceNoAplica,
   type MotivoAnulacion,
   type PendienteAbierto,
 } from "@/lib/dominio/censo";
@@ -54,12 +55,24 @@ export function anularOfrecido(
   return !p.nace_solo && anulableAhora(p, ahora);
 }
 
-/** ¿Hay algo que ofrecer en «⋯»? Anular (escrito a mano) o «No aplica». */
+/**
+ * ¿Hay algo que ofrecer en «⋯»? Anular (escrito a mano) o «No aplica» («Cerrar la cirugía» nunca:
+ * sale de Quirófano, p2).
+ */
 export function tieneOpciones(
-  p: Pick<PendienteAbierto, "puede_anular" | "anulable_hasta" | "nace_solo" | "puede_no_aplica">,
+  p: Pick<
+    PendienteAbierto,
+    | "puede_anular"
+    | "anulable_hasta"
+    | "nace_solo"
+    | "puede_no_aplica"
+    | "tipo"
+    | "origen"
+    | "datos"
+  >,
   ahora: number | null,
 ): boolean {
-  return anularOfrecido(p, ahora) || !!p.puede_no_aplica;
+  return anularOfrecido(p, ahora) || ofreceNoAplica(p);
 }
 
 /** Botón discreto (⋯) a la derecha del renglón abierto; solo si hay algo que ofrecer. */
@@ -143,7 +156,7 @@ function ModalAnular({
     "detalle",
   );
   const puedeAnular = anularOfrecido(p, ahora);
-  const puedeNoAplica = !!p.puede_no_aplica;
+  const puedeNoAplica = ofreceNoAplica(p);
   const [detalle, setDetalle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();

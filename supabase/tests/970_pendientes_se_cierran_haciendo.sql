@@ -49,6 +49,13 @@ language sql security definer as $$
   returning id
 $$;
 
+create or replace function pg_temp.pendiente_tipo(est uuid, t public.tipo_pendiente) returns uuid
+language sql security definer as $$
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen)
+  select e.unidad_id, e.servicio_id, e.id, t, 'Medicina Interna', 'manual' from public.estancias e where e.id = est
+  returning id
+$$;
+
 -- ── Datos: dos unidades ────────────────────────────────────────────────────────
 -- A (…a1/b1): Res Uno (c1/d1). B (…a2/b2): Res Vecino (c9/d9).
 insert into public.unidades (id, nombre) values
@@ -108,6 +115,48 @@ begin
   m := (app.fn_crear_pendiente(e, 'otro', 'Llamar a familiar', '{"escrito": true}', gen_random_uuid())).id;
   perform app.fn_resolver_pendiente(m);
   assert (pg_temp.p(m)).estado = 'resuelto';
+end $$;
+
+-- ── 6 (0971). «Cerrar la cirugía» tampoco sale por «No aplica»; el otro servicio y el traslado se
+-- cumplen con su trámite ─────────────────────────────────────────────────────────
+do $$
+declare
+  e uuid := pg_temp.k('a');
+  p uuid := pg_temp.k('cierre');
+  t uuid;
+  o uuid;
+  m uuid;
+  est public.estancias;
+begin
+  -- Recién nacido (cualquiera podría «No aplica» en otro pendiente): aquí se rechaza, con su motivo.
+  assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)', p, 'no_aplica', 'Ya no se operó'))
+         = 'P0001: Esta cirugía no se marca «No aplica»: ciérrala, suspéndela o cancélala en Quirófano';
+  assert pg_temp.error_de(format('select app.fn_cancelar_pendiente(%L, %L)', p, 'Ya no se operó')) like 'P0001:%';
+  select * into est from public.estancias where id = e;
+  assert not app.puede_no_aplica_de(pg_temp.p(p), est, true, '00000000-0000-0000-0000-0000000970c1', true);
+  assert (pg_temp.p(p)).estado = 'abierto';
+  -- Los demás siguen con su «No aplica» de siempre.
+  m := (app.fn_crear_pendiente(e, 'otro', 'Llamar a familiar', '{"escrito": true}', gen_random_uuid())).id;
+  perform app.fn_decidir_pendiente(m, 'no_aplica', 'Ya vino');
+  assert (pg_temp.p(m)).estado = 'cancelado';
+  -- Traslado: «Hecho» rechazado; cancelar el envío lo cumple.
+  perform app.fn_envio_tercer_nivel(e, true, now(), 'F-1', null);
+  t := pg_temp.abierto(e, 'envio_tercer_nivel');
+  assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L)', t))
+         = 'P0001: Se cumple al egresar por traslado o al cancelar el envío';
+  perform app.fn_envio_tercer_nivel(e, false);
+  assert (pg_temp.p(t)).estado = 'cancelado';
+  -- Otro servicio (pendiente de antes de 0556): «Hecho» rechazado; la actualización de hoy lo cumple.
+  -- (en otro paciente, sin protocolo: «Ya puede irse» no pide por qué se va sin operarse)
+  e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Dos',
+    p_via_ingreso => 'urgencias', p_nss => '9700000002', p_agregado => '1M2000OR', p_diagnostico_texto => 'Esguince de prueba',
+    p_ingreso_en => now() - interval '1 day', p_comorbilidades => '{}', p_sin_contestar => '{}',
+    p_anticoagulante => false, p_alergias => '{}', p_requiere_protocolo => false) ->> 'estancia_id')::uuid;
+  o := pg_temp.pendiente_tipo(e, 'a_cargo_otro_servicio');
+  assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L)', o))
+         = 'P0001: Se cumple con la actualización de hoy o con «Regresa a Ortopedia»';
+  perform app.fn_actualizacion_diaria(e, 'puede_irse');
+  assert (pg_temp.p(o)).estado = 'resuelto';
 end $$;
 
 -- ── 5. La vecina: no ve ni toca lo de A; en su piso rige lo mismo ───────────────
