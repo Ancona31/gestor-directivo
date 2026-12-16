@@ -711,7 +711,9 @@ function RenglonPendiente({
         onClick={() =>
           accion.como === "diagnostico"
             ? alCorregir()
-            : piso.resolver(x.id, texto, contextoPendiente(p, x))
+            : accion.como === "asignar"
+              ? piso.asignar(x.id, texto, contextoPendiente(p, x))
+              : piso.resolver(x.id, texto, contextoPendiente(p, x))
         }
       >
         {accion.etiqueta}

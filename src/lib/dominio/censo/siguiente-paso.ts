@@ -85,7 +85,9 @@ const CON_OPERACION_PROPIA: readonly TipoPendiente[] = [
 
 /**
  * Pendientes que no se palomean con un toque: se resuelven en su embudo (0150–0152). Tocar el
- * renglón (ficha, Hoy en el piso) lleva ahí.
+ * renglón (ficha, Hoy en el piso) lleva ahí. El otro servicio y el traslado se cumplen con su
+ * trámite (p2, 0971): la actualización de hoy («Regresa a Ortopedia» incluido) y el traslado
+ * (egresar por traslado o cancelar el envío).
  */
 export const EMBUDO_DE_PENDIENTE: Partial<
   Record<TipoPendiente, { embudo: string; etiqueta: string }>
@@ -93,7 +95,22 @@ export const EMBUDO_DE_PENDIENTE: Partial<
   programar_cirugia: { embudo: "programar", etiqueta: "Abrir" },
   preguntar_cirugia: { embudo: "requiere-cirugia", etiqueta: "Responder" },
   anotar_cama: { embudo: "cama", etiqueta: "Anotar" },
+  a_cargo_otro_servicio: { embudo: "actualizar", etiqueta: "Actualizar" },
+  envio_tercer_nivel: { embudo: "tercer-nivel", etiqueta: "Abrir" },
 };
+
+/**
+ * ¿Ofrecer «No aplica» en este pendiente? Lo que la base dice (`puede_no_aplica`, 0640), salvo
+ * «Cerrar la cirugía»: solo sale de Quirófano, cerrándola, suspendiéndola o cancelándola (p2, 0971).
+ */
+export function ofreceNoAplica(p: {
+  tipo: TipoPendiente;
+  origen?: OrigenPendiente;
+  datos?: unknown;
+  puede_no_aplica?: boolean;
+}): boolean {
+  return Boolean(p.puede_no_aplica) && !cirugiaPorCerrar(p);
+}
 
 /**
  * «Cerrar la cirugía del …» (Quirófano, 0941/0953: tipo «otro» nacido por regla con

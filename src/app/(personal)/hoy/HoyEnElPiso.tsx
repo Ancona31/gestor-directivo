@@ -19,6 +19,7 @@ import {
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
+  cirugiaPorCerrar,
   destinoDePendiente,
   PENDIENTES_PROTOCOLO,
   PREGUNTA_DE_PENDIENTE,
@@ -995,6 +996,11 @@ function Contenido({
             grupo === "sin_actualizar_hoy"
               ? null
               : destinoDePendiente(abierto ?? { tipo: x.tipo }, x.estancia_id);
+          // El jefe y el médico de base asignan «Cerrar la cirugía» como los demás (p2): conserva
+          // su botón de asignar; quien completa lo abre en Quirófano.
+          const asignaCierre =
+            (piso.rol === "jefe" || piso.rol === "medico_base") &&
+            Boolean(destino && abierto && cirugiaPorCerrar(abierto));
           return {
             clave: x.pendiente_id,
             estanciaId: x.estancia_id,
@@ -1004,11 +1010,13 @@ function Contenido({
               grupo === "sin_actualizar_hoy" ? `${texto} · falta la actualización de hoy` : texto,
             // Código CIE-10 y complemento no se palomean: se corrigen en la ficha (toca la fila).
             pendiente:
-              SIN_TOQUE.includes(grupo) || esPendienteDeDiagnostico(x.tipo) || destino
+              SIN_TOQUE.includes(grupo) ||
+              esPendienteDeDiagnostico(x.tipo) ||
+              (destino && !asignaCierre)
                 ? undefined
                 : { id: x.pendiente_id, texto, tipo: x.tipo },
             sigueIgual: grupo === "sin_actualizar_hoy",
-            enlace: destino ?? undefined,
+            enlace: asignaCierre ? undefined : (destino ?? undefined),
             nuevo: Boolean(x.nuevo),
             delJefe: Boolean(x.del_jefe),
             prioritario: marcaPrioritaria.get(x.pendiente_id),
@@ -2874,7 +2882,12 @@ function ListaModal({
                   solicitudDe(p, f.pendiente.id),
                 )}
                 onClick={() =>
-                  piso.resolver(
+                  // «Cerrar la cirugía» se asigna aparte: tocar el renglón abre su cierre (p2).
+                  (cirugiaPorCerrar(
+                    p?.pendientes.find((y) => y.id === f.pendiente!.id) ?? f.pendiente!,
+                  )
+                    ? piso.asignar
+                    : piso.resolver)(
                     f.pendiente!.id,
                     `${f.pendiente!.texto} · ${f.nombre}`,
                     f.estanciaId
