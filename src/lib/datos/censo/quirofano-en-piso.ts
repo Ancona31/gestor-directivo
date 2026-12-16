@@ -80,7 +80,7 @@ export async function leerQuirofanoEnPiso(
         .from("cirugias")
         .select(CAMPOS)
         .in("estancia_id", estancias)
-        .in("estado", ["realizada", "suspendida", "cancelada"]),
+        .in("estado", ["realizada", "suspendida", "cancelada", "programada"]),
       Promise.all(
         programados.map(async (id) => {
           const { data } = await cliente
@@ -91,7 +91,14 @@ export async function leerQuirofanoEnPiso(
         }),
       ),
     ]);
-    const filas = (cx.data ?? []) as unknown as FilaCirugia[];
+    const todas = (cx.data ?? []) as unknown as FilaCirugia[];
+    const filas = todas.filter((f) => f.estado !== "programada");
+    const vivas = new Map(programaciones.filter((x) => x !== null));
+    await ponerCirugiaProgramada(
+      cliente,
+      todas.filter((f) => f.estado === "programada"),
+      vivas,
+    );
     const noRealizadas = filas.filter((f) => f.estado !== "realizada").map((f) => f.id);
     const [n, sus] = await Promise.all([
       nombres(cliente, filas),
@@ -127,9 +134,34 @@ export async function leerQuirofanoEnPiso(
       ((sus?.data ?? []) as unknown as SuspensionEnPiso[]).filter(
         (s) => s.tipo === "suspendida" || s.tipo === "cancelada",
       ),
-      new Map(programaciones.filter((x) => x !== null)),
+      vivas,
     );
   } catch {
     return new Map();
+  }
+}
+
+/**
+ * El id de la cirugía de cada programación viva (para «Reimprimir hoja quirúrgica»): la cirugía
+ * programada de la estancia cuya programación sin liberar empieza a la hora que dio
+ * `app.cirugia_programada_de` (la misma que elige la base). Lee con la RLS del servicio de la sesión.
+ */
+async function ponerCirugiaProgramada(
+  cliente: ClienteSupabase,
+  programadas: readonly FilaCirugia[],
+  vivas: Map<string, ProgramacionEnPiso>,
+): Promise<void> {
+  const ids = programadas.filter((f) => f.estancia_id && vivas.has(f.estancia_id)).map((f) => f.id);
+  if (!ids.length) return;
+  const { data } = await cliente
+    .from("programaciones_quirofano")
+    .select("cirugia_id, inicio")
+    .in("cirugia_id", ids)
+    .is("liberada_en", null);
+  const estanciaDe = new Map(programadas.map((f) => [f.id, f.estancia_id]));
+  for (const x of (data ?? []) as { cirugia_id: string; inicio: string }[]) {
+    const estancia = estanciaDe.get(x.cirugia_id);
+    const p = estancia ? vivas.get(estancia) : undefined;
+    if (p && Date.parse(x.inicio) === Date.parse(p.inicio)) p.cirugia_id = x.cirugia_id;
   }
 }

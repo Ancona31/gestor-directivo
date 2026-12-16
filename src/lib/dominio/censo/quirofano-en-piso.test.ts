@@ -4,6 +4,7 @@ import {
   detencionDeSuspension,
   lineaOperado,
   lineaSuspension,
+  rutaReimprimirHoja,
   textoEstadoProgramado,
   type CirugiaLeida,
 } from "./quirofano-en-piso";
@@ -66,6 +67,36 @@ describe("Quirófano en Piso (E1, Q3B)", () => {
     expect(textoEstadoProgramado("En evolución", "en_evolucion", q, null, new Date())).toBe(
       "En evolución",
     );
+  });
+
+  it("reimprimir hoja quirúrgica: solo con cirugía programada, por el id de la cirugía", () => {
+    const programacion = {
+      fecha: "2026-12-16",
+      turno: "matutino",
+      inicio: "2026-12-16T14:00:00+00:00",
+      texto: "16 de diciembre, turno matutino, primera hora",
+      cirugia_id: "0f6a3c1e-1111-4222-8333-944455556666",
+    };
+    const q = armarQuirofanoEnPiso([], [], new Map([[E, programacion]])).get(E)!;
+    expect(rutaReimprimirHoja(q)).toBe(
+      "/api/quirofano/pdf?tipo=hoja_quirurgica&cirugia=0f6a3c1e-1111-4222-8333-944455556666",
+    );
+    // Sin programación viva (cerrada, suspendida, cancelada o nunca programada): no hay botón.
+    const suspendida = armarQuirofanoEnPiso(
+      [cx({ id: "s", estado: "suspendida" })],
+      [
+        {
+          cirugia_id: "s",
+          tipo: "suspendida",
+          causa: "falta_insumos",
+          registrada_en: "2026-12-14",
+        },
+      ],
+      new Map(),
+    ).get(E)!;
+    expect(rutaReimprimirHoja(suspendida)).toBeNull();
+    expect(rutaReimprimirHoja({ programacion: { ...programacion, cirugia_id: null } })).toBeNull();
+    expect(rutaReimprimirHoja(null)).toBeNull();
   });
 
   it("suspendida por causa del paciente: causa oficial y detenida mientras su pendiente siga abierto", () => {
