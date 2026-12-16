@@ -1658,6 +1658,23 @@ export async function contestarMaterial(
   );
 }
 
+/**
+ * Lo ya contestado de «¿Requiere material?» en la estancia (0968): true = Sí, false = No, null =
+ * sin contestar. Con la estancia leída por RLS (solo la del servicio de la sesión).
+ */
+export async function leerMaterialContestado(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<boolean | null> {
+  const { data, error } = await cliente
+    .from("estancias")
+    .select("requiere_material")
+    .eq("id", estanciaId)
+    .maybeSingle();
+  if (error) throw errorCenso(error);
+  return data?.requiere_material ?? null;
+}
+
 /** Entrega de guardia cerrada: de qué guardia a cuál (lo decide la base con la rotación). */
 export interface EntregaCerrada {
   id: string;
