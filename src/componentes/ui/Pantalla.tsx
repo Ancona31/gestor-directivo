@@ -111,7 +111,8 @@ export function Pantalla({
       <header
         className={clases(
           "sticky top-0 z-20 pt-[var(--zona-superior)]",
-          conBarraSuperior && "md:static",
+          // Con la barra superior del jefe, esa barra ya libra la franja del sistema.
+          conBarraSuperior && "md:static md:pt-0",
           // Sin nada que mostrar en escritorio (ni volver ni acciones), la barra no ocupa lugar.
           conBarraSuperior &&
             (!volver || volver.soloTelefono) &&
@@ -176,33 +177,42 @@ export function Pantalla({
       </header>
       <div className={clases("mx-auto flex w-full flex-1 flex-col px-4 sm:px-6", anchos[ancho])}>
         {compactoEscritorio ? (
-          <div className="pb-4 lg:flex lg:items-center lg:gap-4 lg:pt-5 lg:pb-3">
-            {/* El título y el subtítulo van en un renglón y no ceden: si falta ancho, cede lo de la
-                derecha (el buscador se angosta hasta su mínimo) y, al final, el subtítulo se trunca. */}
-            <div className="min-w-0 lg:flex lg:items-baseline lg:gap-x-3 lg:whitespace-nowrap">
+          <div data-encabezado-pantalla="" className="pb-4 lg:pt-5 lg:pb-3">
+            {/* El título (y su subtítulo) va en su propio renglón; el buscador y las acciones, en el
+                de abajo. Nada comparte renglón con el título: a ningún ancho, con la barra lateral
+                abierta o plegada, se le enciman (regla del jefe, 16 dic). */}
+            <div className="min-w-0 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
               <h1
                 ref={tituloRef}
-                className="titulo-grande-colapsable text-titulo-grande text-texto lg:shrink-0 lg:text-titulo-1"
+                className="titulo-grande-colapsable text-titulo-grande text-texto lg:text-titulo-1"
               >
                 {titulo}
               </h1>
               {subtitulo ? (
-                <p className="mt-0.5 text-subencabezado text-texto-secundario lg:mt-0 lg:min-w-0 lg:truncate">
+                <p className="mt-0.5 text-subencabezado text-texto-secundario lg:mt-0 lg:min-w-0">
                   {subtitulo}
                 </p>
               ) : null}
             </div>
-            {aLaDerecha ? (
-              <div className="max-lg:mt-4 lg:ml-auto lg:max-w-[23rem] lg:min-w-48 lg:flex-1 lg:basis-[23rem] lg:shrink-[100]">
-                {aLaDerecha}
+            {aLaDerecha || (accionesEnLinea && acciones) ? (
+              // El buscador se angosta hasta su mínimo y, si aun así no cabe, las acciones bajan a
+              // otro renglón (envuelven): nunca se enciman entre sí.
+              <div className="max-lg:mt-4 lg:mt-3 lg:flex lg:flex-wrap lg:items-center lg:gap-2">
+                {aLaDerecha ? (
+                  <div className="lg:max-w-[23rem] lg:min-w-48 lg:flex-1 lg:basis-[23rem]">
+                    {aLaDerecha}
+                  </div>
+                ) : null}
+                {accionesEnLinea && acciones ? (
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 max-lg:hidden lg:ml-auto">
+                    {acciones}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-            {accionesEnLinea && acciones ? (
-              <div className="flex shrink-0 items-center gap-2 max-lg:hidden">{acciones}</div>
             ) : null}
           </div>
         ) : (
-          <div className="pb-4">
+          <div data-encabezado-pantalla="" className="pb-4">
             <h1 ref={tituloRef} className="titulo-grande-colapsable text-titulo-grande text-texto">
               {titulo}
             </h1>

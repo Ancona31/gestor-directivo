@@ -68,7 +68,8 @@ export function alternarEnRaiz(
 
 /**
  * Guion del <head>: copia lo guardado a los atributos de <html> antes del primer pintado, y marca
- * `data-instalada` en la app instalada (franja superior del sistema, globals.css).
+ * `data-instalada` en la app instalada y `data-ipad` en un iPad (franja superior del sistema,
+ * globals.css).
  */
 export function guionBarraLateral(): string {
   const d = JSON.stringify({
@@ -78,5 +79,6 @@ export function guionBarraLateral(): string {
   return `(function(){try{var D=${d},h=document.documentElement,i,v;
 for(i=0;i<2;i++){v=null;try{v=window.localStorage.getItem(D.c[i])}catch(e){}
 if(v==="plegada"||v==="abierta")h.setAttribute(D.a[i],v)}
-if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches)h.setAttribute("data-instalada","")}catch(e){}})()`;
+if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches)h.setAttribute("data-instalada","");
+if(/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))h.setAttribute("data-ipad","")}catch(e){}})()`;
 }

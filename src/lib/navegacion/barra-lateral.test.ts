@@ -45,6 +45,24 @@ describe("barra lateral plegable", () => {
     });
   });
 
+  it("el guion marca la app instalada y el iPad (franja superior del sistema)", () => {
+    const correr = (agente: string, puntos: number, instalada: boolean) => {
+      const atributos: Record<string, string> = {};
+      new Function("document", "window", "navigator", "matchMedia", guionBarraLateral())(
+        { documentElement: { setAttribute: (k: string, v: string) => (atributos[k] = v) } },
+        { localStorage: { getItem: () => null } },
+        { userAgent: agente, maxTouchPoints: puntos, standalone: instalada },
+        () => ({ matches: false }),
+      );
+      return atributos;
+    };
+    const ipad = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15";
+    const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15";
+    expect(correr(ipad, 5, true)).toEqual({ "data-instalada": "", "data-ipad": "" });
+    expect(correr(ipad, 0, false)).toEqual({});
+    expect(correr(iphone, 5, true)).toEqual({ "data-instalada": "" });
+  });
+
   it("sin almacenamiento (ventana privada) no rompe: queda lo de fábrica", () => {
     expect(correrGuion({}, true)).toEqual({});
   });
@@ -101,6 +119,14 @@ describe("barra lateral plegable", () => {
     expect(posicion).toMatch(/top:\s*calc\(var\(--zona-superior\)/);
     expect(css).toMatch(
       /@media \(display-mode: standalone\) and \(any-pointer: coarse\)\s*\{\s*:root\s*\{\s*--zona-superior:\s*max\(env\(safe-area-inset-top, 0px\), 2rem\)/,
+    );
+    // En tableta (y en cualquier ventana de iPad), al menos 3rem: la franja de iPadOS en modo
+    // ventana (hora, fecha, nombre de la app) ocupa más de 2rem y difumina lo que pasa debajo.
+    expect(css).toMatch(
+      /@media \(display-mode: standalone\) and \(any-pointer: coarse\) and \(min-width: 48rem\) and \(min-height: 31\.25rem\)\s*\{\s*:root\s*\{\s*--zona-superior:\s*max\(env\(safe-area-inset-top, 0px\), 3rem\)/,
+    );
+    expect(css).toMatch(
+      /:root\[data-instalada\]\[data-ipad\]\s*\{\s*--zona-superior:\s*max\(env\(safe-area-inset-top, 0px\), 3rem\)/,
     );
     // A todo el alto aunque WebKit se quede con un viewport viejo (la misma compensación).
     expect(posicion).toMatch(/bottom:[^;]*var\(--desfase-viewport/);

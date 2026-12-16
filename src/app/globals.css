@@ -1272,9 +1272,14 @@
 
 /* Franja superior que pinta el sistema encima del contenido en la app instalada (hora, batería y,
    en iPadOS con ventanas, fecha, nombre de la app y sus controles). `env(safe-area-inset-top)` no
-   siempre la cubre: en la ventana de iPadOS vale 0 o menos de lo que ocupa. En la app instalada en
-   un aparato táctil se reserva al menos 2rem; en el navegador queda la zona segura tal cual (0 en
-   escritorio). `data-instalada` lo pone el guion del <head> (navigator.standalone de iOS). */
+   siempre la cubre: en la ventana de iPadOS vale 0 o menos de lo que ocupa (y el sistema difumina
+   lo que pasa debajo de su franja). En la app instalada en un aparato táctil se reserva al menos
+   2rem; en una pantalla de tableta (≥ 48rem de ancho y ≥ 31.25rem de alto, o un iPad en cualquier
+   ventana: `data-ipad`), al menos 3rem, lo que ocupa la franja de iPadOS en modo ventana. En el
+   iPhone la zona segura ya es la real (vertical) y acostado no hay franja: queda en 2rem como
+   mínimo, sin hueco de tableta. En el navegador queda la zona segura tal cual (0 en escritorio).
+   `data-instalada` y `data-ipad` los pone el guion del <head>. Todo lo fijo o pegajoso de arriba
+   empieza por debajo de esta variable. */
 :root {
   --zona-superior: env(safe-area-inset-top, 0px);
 }
@@ -1287,6 +1292,19 @@
   :root[data-instalada] {
     --zona-superior: max(env(safe-area-inset-top, 0px), 2rem);
   }
+}
+@media (display-mode: standalone) and (any-pointer: coarse) and (min-width: 48rem) and (min-height: 31.25rem) {
+  :root {
+    --zona-superior: max(env(safe-area-inset-top, 0px), 3rem);
+  }
+}
+@media (any-pointer: coarse) and (min-width: 48rem) and (min-height: 31.25rem) {
+  :root[data-instalada] {
+    --zona-superior: max(env(safe-area-inset-top, 0px), 3rem);
+  }
+}
+:root[data-instalada][data-ipad] {
+  --zona-superior: max(env(safe-area-inset-top, 0px), 3rem);
 }
 /* El marco tapa esa franja con su fondo: lo que se desplaza pasa por debajo y la hora del sistema
    nunca queda encima del contenido. Por debajo de las barras (z-30), encima del contenido. */

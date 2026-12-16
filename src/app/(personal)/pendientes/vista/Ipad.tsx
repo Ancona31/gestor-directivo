@@ -59,7 +59,7 @@ export function DosPaneles({
       <nav
         ref={lista}
         aria-label={vista === "cama" ? "Camas" : "Tipos de pendiente"}
-        className="sticky top-16 flex max-h-[calc(100dvh-5rem)] flex-col overflow-y-auto overscroll-contain"
+        className="sticky top-[calc(var(--zona-superior)+4rem)] flex max-h-[calc(100dvh-var(--zona-superior)-5rem)] flex-col overflow-y-auto overscroll-contain"
       >
         <p className="px-1.5 pb-1.5 text-pie text-texto-secundario">
           {grupos.length} {vista === "cama" ? (grupos.length === 1 ? "cama" : "camas") : "tipos"} ·

@@ -1562,8 +1562,9 @@
 }
 .qx-ms > .qx-cola {
   position: sticky;
-  top: 12px;
-  max-height: calc(100dvh - 24px);
+  /* Por debajo de la franja del sistema y de la barra superior del jefe. */
+  top: calc(var(--alto-barra-superior, var(--zona-superior)) + 12px);
+  max-height: calc(100dvh - var(--alto-barra-superior, var(--zona-superior)) - 24px);
 }
 .qx-ptabs {
   margin-bottom: 12px;
@@ -1909,9 +1910,11 @@
 .qy-pantalla {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - var(--alto-barra-superior, 0px) - 2rem);
+  height: calc(100dvh - var(--alto-barra-superior, var(--zona-superior)) - 2rem);
   min-height: 420px;
-  padding: 12px 16px 0 14px;
+  /* Sin la barra superior del jefe (que ya baja de la franja del sistema), la franja la libra
+     este relleno. */
+  padding: calc(12px + var(--relleno-superior, var(--zona-superior))) 16px 0 14px;
 }
 @media (max-width: 767px) {
   .qy-pantalla {
@@ -1943,6 +1946,9 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  /* El título va en su propio renglón; la navegación y la vista, en el de abajo (regla del jefe,
+     16 dic: nada comparte renglón con el título). */
+  flex-basis: 100%;
 }
 .qy-barra-t h1 {
   font-size: 19px;

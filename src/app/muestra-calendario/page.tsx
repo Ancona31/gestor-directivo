@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function MuestraCalendario() {
   return (
     <div className="flex flex-1 flex-col">
-      <header className="material-traslucido sticky top-0 z-10 border-b border-borde bg-fondo/80 backdrop-blur-xl">
+      <header className="material-traslucido sticky top-0 z-10 border-b pt-[var(--zona-superior)] border-borde bg-fondo/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-gutter py-3 sm:px-6">
           <h1 className="text-subtitulo text-texto">Calendario y quirófano</h1>
           <Insignia tono="amarillo" intensidad="fuerte" icono="atencion">
