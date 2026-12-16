@@ -63,6 +63,6 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   await expect(ahora).toHaveAttribute("data-ahora", "sugerencia");
   const titulo = (await ahora.locator("span.text-encabezado").textContent())?.trim() ?? "";
   await entrar.click();
-  await expect(page).toHaveURL(/\/pendientes$/);
+  await expect(page).toHaveURL(/\/pendientes\?vista=modo$/);
   await expect(page.locator("[data-propuesta]:visible").first()).toContainText(titulo);
 });
