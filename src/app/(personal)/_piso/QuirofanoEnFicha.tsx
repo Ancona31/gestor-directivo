@@ -13,8 +13,9 @@ import {
  * que fue operado… operado tal día, tal procedimiento»): cada cirugía realizada del internamiento,
  * la más reciente primero. Debajo, la suspensión o cancelación vigente con su causa oficial (Q3B) y,
  * si fue por causa del paciente, que sigue detenido para programar hasta cerrar su pendiente.
- * Con cirugía programada, justo bajo «Programado · día, turno, hora», «Reimprimir hoja quirúrgica»
- * para cualquiera del servicio (el servidor decide si puede: su 403 se muestra tal cual).
+ * Con cirugía programada, justo bajo «Programado · día, turno, hora», «Imprimir hoja quirúrgica»
+ * para cualquiera del servicio, la primera vez o de nuevo (0972; el servidor decide si puede: su
+ * 403 se muestra tal cual).
  */
 export function QuirofanoEnFicha({
   q,
@@ -32,8 +33,8 @@ export function QuirofanoEnFicha({
         <div>
           <HojaImprimirPDF
             ruta={ruta}
-            titulo="Reimprimir hoja quirúrgica"
-            descripcion="Carta vertical. Lleva la marca «Reimpresa»: sustituye a la que ya se entregó. Su QR nuevo y el anterior abren la misma cirugía."
+            titulo="Imprimir hoja quirúrgica"
+            descripcion="Carta vertical. Si ya se había impreso, lleva la marca «Reimpresa»: sustituye a la que se entregó y su QR nuevo y el anterior abren la misma cirugía."
             orientacion="vertical"
             sujeto="La hoja"
             tituloVista="Vista previa de la hoja quirúrgica"
@@ -47,7 +48,7 @@ export function QuirofanoEnFicha({
                 icono="imprimir"
                 data-reimprimir-hoja-quirurgica=""
               >
-                Reimprimir hoja quirúrgica
+                Imprimir hoja quirúrgica
               </Boton>
             }
           />

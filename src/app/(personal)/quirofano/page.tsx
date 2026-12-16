@@ -11,7 +11,7 @@ import {
 } from "@/lib/navegacion/bloques";
 import { diaSemana, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { leerColaPiso, leerTableroServicio } from "@/lib/datos/quirofano/programacion";
-import { leerPublicaciones } from "@/lib/datos/quirofano/publicacion";
+import { leerHojasImpresas, leerPublicaciones } from "@/lib/datos/quirofano/publicacion";
 import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
 import { leerColaSuspendidas, leerSinCierre, leerSinComoSale } from "@/lib/datos/quirofano/cierre";
 import {
@@ -107,10 +107,17 @@ async function Contenido({
   if (!tablero || !tablero.servicio_hospital)
     return <SinQuirofano quien={quien} urgencias={urgencias} />;
   // Cerradas de un internado sin «¿Cómo sale?» (las de antes de 0964): «Falta decir cómo sale».
-  const sinComoSale = await leerSinComoSale(
-    cliente,
-    (tablero.cirugias ?? []).filter((c) => c.estado === "realizada"),
-  ).catch(() => new Set<string>());
+  // y las que ya tienen su hoja quirúrgica impresa: «Reimprimir hoja» (si no, «Imprimir hoja», 0972).
+  const [sinComoSale, hojasImpresas] = await Promise.all([
+    leerSinComoSale(
+      cliente,
+      (tablero.cirugias ?? []).filter((c) => c.estado === "realizada"),
+    ).catch(() => new Set<string>()),
+    leerHojasImpresas(
+      cliente,
+      (tablero.cirugias ?? []).filter((c) => c.estado !== "realizada").map((c) => c.cirugia_id),
+    ).catch(() => new Set<string>()),
+  ]);
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{ yo: null }}>
       <div className="qy-pantalla">
@@ -120,6 +127,7 @@ async function Contenido({
           externa={externa}
           suspendidas={suspendidas}
           sinComoSale={[...sinComoSale]}
+          hojasImpresas={[...hojasImpresas]}
           reglas={
             vigencias
               ? {
