@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Boton, Campo, Icono, clases, clasesControl } from "@/componentes/ui";
 import {
   ESPERA_BUSQUEDA_MS,
@@ -13,6 +13,14 @@ import {
   type CatalogoCie,
   type OpcionCie,
 } from "@/lib/dominio/quirofano/cie";
+import {
+  admiteSugerencias,
+  complementoTrasElegir,
+  ESPERA_SUGERENCIAS_MS,
+  pideSugerencias,
+  sinRepetidos,
+  type ResultadoSugerencias,
+} from "@/lib/dominio/quirofano/procedimientos-quirurgicos";
 
 const TEXTOS: Record<
   CatalogoCie,
@@ -48,7 +56,15 @@ export interface PropsBuscadorCie {
   error?: string;
   /** Enfoca la búsqueda al aparecer. */
   autoFocus?: boolean;
+  /**
+   * Quirófano (procedimientos, ver BuscadorProcedimiento): sugerencias cuando lo encontrado no
+   * basta, y el texto libre pasa a ser el «Complemento», precargado con lo que se escribió.
+   */
+  sugerir?: (texto: string) => Promise<ResultadoSugerencias>;
 }
+
+/** Lo que pasa con las sugerencias de la consulta en curso. */
+type EstadoSugerencias = { q: string; r: ResultadoSugerencias | "cargando" };
 
 /**
  * Buscador de código CIE-10 o CIE-9 con el comportamiento del de Piso: se escribe («fractura
@@ -65,8 +81,10 @@ export function BuscadorCie({
   maxTexto = 300,
   error,
   autoFocus,
+  sugerir,
 }: PropsBuscadorCie) {
   const t = TEXTOS[catalogo];
+  const conComplemento = !!sugerir;
   const idLista = useId();
   const idBuscar = useId();
   const idTexto = useId();
@@ -77,6 +95,10 @@ export function BuscadorCie({
   const [fallo, setFallo] = useState(false);
   const [resaltado, setResaltado] = useState(-1);
   const [enfocarTexto, setEnfocarTexto] = useState(false);
+  const [sugeridas, setSugeridas] = useState<EstadoSugerencias | null>(null);
+  // Lo ya respondido no se vuelve a pedir (ni cuesta otra consulta) mientras el buscador viva.
+  const respondidas = useRef(new Map<string, ResultadoSugerencias>());
+  const pedidaPara = useRef<string | null>(null);
 
   const consulta = consultaCie(q);
   useEffect(() => {
@@ -111,17 +133,68 @@ export function BuscadorCie({
     setEnfocarTexto(false); // eslint-disable-line react-hooks/set-state-in-effect -- una sola vez
   }, [enfocarTexto, buscando, idTexto]);
 
-  const opciones = consulta ? (resultados?.opciones ?? []) : [];
+  const pedirSugerencias = useCallback(
+    (qq: string) => {
+      if (!sugerir) return;
+      pedidaPara.current = qq;
+      const ya = respondidas.current.get(qq);
+      if (ya) {
+        setSugeridas({ q: qq, r: ya });
+        return;
+      }
+      setSugeridas({ q: qq, r: "cargando" });
+      const listo = (r: ResultadoSugerencias) => {
+        if (r.estado === "ok") respondidas.current.set(qq, r);
+        setSugeridas((s) => (s?.q === qq ? { q: qq, r } : s));
+      };
+      sugerir(qq).then(listo, () => listo({ estado: "no_disponible" }));
+    },
+    [sugerir],
+  );
+
+  // Lo local ya llegó para esta consulta y no trae buenas opciones: se piden sugerencias solas
+  // (con una pausa más, para no consultar mientras se sigue escribiendo).
+  const locales = consulta && resultados?.q === consulta ? resultados.opciones : null;
+  const autoSugerir = !!sugerir && !!locales && !fallo && pideSugerencias(consulta!, locales);
+  useEffect(() => {
+    if (!autoSugerir || !consulta || pedidaPara.current === consulta) return;
+    const id = window.setTimeout(() => pedirSugerencias(consulta), ESPERA_SUGERENCIAS_MS);
+    return () => window.clearTimeout(id);
+  }, [autoSugerir, consulta, pedirSugerencias]);
+
+  const deEstaConsulta = sugeridas && sugeridas.q === consulta ? sugeridas.r : null;
+  const sugerencias =
+    deEstaConsulta && deEstaConsulta !== "cargando" && deEstaConsulta.estado === "ok"
+      ? deEstaConsulta.opciones
+      : [];
+  const propias = consulta ? (resultados?.opciones ?? []) : [];
+  const opciones = sugerir ? sinRepetidos([...propias, ...sugerencias]) : propias;
   const abierta = buscando && opciones.length > 0;
+  // «Sin resultados» espera a las sugerencias solo si se están pidiendo o están por pedirse.
+  const sugerenciasTerminadas =
+    deEstaConsulta === null ? !autoSugerir : deEstaConsulta !== "cargando";
+  const ofrecerBoton =
+    !!sugerir &&
+    !!locales &&
+    !fallo &&
+    !autoSugerir &&
+    !deEstaConsulta &&
+    admiteSugerencias(consulta!);
   const idOpcion = (i: number) => `${idLista}-${i}`;
 
   function elegir(o: OpcionCie) {
-    alCambiar({ codigo: o, texto: textoTrasElegir(o, texto) });
+    alCambiar({
+      codigo: o,
+      texto: conComplemento ? complementoTrasElegir(o, texto, q) : textoTrasElegir(o, texto),
+    });
     setBuscando(false);
     setQ("");
     setResultados(null);
+    setSugeridas(null);
+    pedidaPara.current = null;
     setResaltado(-1);
-    setEnfocarTexto(true);
+    // Con el complemento ya precargado no se abre el teclado: un toque menos (se edita si se quiere).
+    setEnfocarTexto(!conComplemento);
   }
 
   function alTeclear(e: KeyboardEvent<HTMLInputElement>) {
@@ -148,6 +221,8 @@ export function BuscadorCie({
         e.stopPropagation();
         setQ("");
         setResultados(null);
+        setSugeridas(null);
+        pedidaPara.current = null;
         setResaltado(-1);
       } else if (codigo) {
         e.preventDefault();
@@ -229,6 +304,8 @@ export function BuscadorCie({
                   {o.descripcion}
                   {o.delServicio ? (
                     <span className="ml-2 text-pie text-texto-secundario">del servicio</span>
+                  ) : o.origen === "sugerida" ? (
+                    <span className="ml-2 text-pie text-texto-secundario">sugerida</span>
                   ) : null}
                 </span>
                 <span className="shrink-0 font-mono text-subencabezado text-texto-secundario tabular-nums">
@@ -237,10 +314,36 @@ export function BuscadorCie({
               </li>
             ))}
           </ul>
-          {consulta && resultados?.q === consulta && opciones.length === 0 && !fallo ? (
+          {consulta &&
+          resultados?.q === consulta &&
+          opciones.length === 0 &&
+          !fallo &&
+          sugerenciasTerminadas ? (
             <p className="px-1 text-pie text-texto-secundario" role="status">
               {t.sinResultados}
             </p>
+          ) : null}
+          {deEstaConsulta === "cargando" ? (
+            <p
+              className="px-1 text-pie text-texto-secundario motion-safe:animate-pulse"
+              role="status"
+              data-sugerencias="cargando"
+            >
+              Buscando sugerencias…
+            </p>
+          ) : deEstaConsulta && deEstaConsulta.estado !== "ok" ? (
+            <p className="px-1 text-pie text-texto-secundario" role="status" data-sugerencias="no">
+              {deEstaConsulta.estado === "frenado"
+                ? "Espera un momento para pedir más sugerencias."
+                : "Sugerencias inteligentes no disponibles."}
+            </p>
+          ) : null}
+          {ofrecerBoton ? (
+            <div>
+              <Boton variante="gris" tamano="compacto" onClick={() => pedirSugerencias(consulta!)}>
+                Buscar con sugerencias
+              </Boton>
+            </div>
           ) : null}
           {error && !codigo ? (
             <p className="px-1 text-pie font-medium text-rojo-texto" role="alert">
@@ -289,8 +392,8 @@ export function BuscadorCie({
           rows={2}
           className="[&_textarea]:[field-sizing:content] [&_textarea]:resize-none"
           id={idTexto}
-          etiqueta={t.texto}
-          ayuda={t.ayudaTexto}
+          etiqueta={conComplemento ? "Complemento" : t.texto}
+          ayuda={conComplemento ? "Como la dices tú: técnica, niveles, lado." : t.ayudaTexto}
           value={texto}
           maxLength={maxTexto}
           autoComplete="off"

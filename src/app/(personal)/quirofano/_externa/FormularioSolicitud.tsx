@@ -15,6 +15,7 @@ import {
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_MIS_SOLICITUDES } from "@/lib/navegacion/bloques";
 import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
+import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
 import { validarAgregado } from "@/lib/dominio/agregado";
@@ -266,8 +267,7 @@ export function FormularioSolicitud({
             error={marca(!f.diagnostico.codigo) ? "Búscalo y elígelo del catálogo." : undefined}
             alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
           />
-          <BuscadorCie
-            catalogo="cie9"
+          <BuscadorProcedimiento
             buscar={buscarOperacionExterna}
             codigo={f.operacion.codigo}
             texto={f.operacion.texto}

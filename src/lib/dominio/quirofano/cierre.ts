@@ -71,7 +71,8 @@ export interface EstadoCierre {
   realizada: boolean | null;
   planeada: boolean | null;
   /** La que se hizo, si no fue la planeada (buscador CIE-9). */
-  realizadaCie9: { codigo: string; texto: string } | null;
+  /** Lo que se hizo: código, complemento (texto) y descripción del catálogo (solo para mostrar). */
+  realizadaCie9: { codigo: string; texto: string; descripcion?: string } | null;
   complicaciones: boolean | null;
   complicacionesTexto: string;
   sangrado: number | "otro" | null;

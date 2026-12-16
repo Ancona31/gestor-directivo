@@ -15,6 +15,7 @@ import {
 } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
+import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
 import "@/componentes/quirofano/quirofano.css";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
@@ -370,8 +371,7 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
             error={marca(!f.diagnostico.codigo) ? "Búscalo y elígelo del catálogo." : undefined}
             alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
           />
-          <BuscadorCie
-            catalogo="cie9"
+          <BuscadorProcedimiento
             buscar={buscarOperacionExterna}
             codigo={f.operacion.codigo}
             texto={f.operacion.texto}

@@ -1,7 +1,7 @@
 "use server";
 
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import { buscarCie9 } from "@/lib/datos/quirofano/cie";
+import { buscarProcedimientosQuirofano } from "@/lib/datos/quirofano/procedimientos";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { causasDe, type TipoNoRealizada } from "@/lib/dominio/quirofano/causas";
@@ -255,9 +255,12 @@ export async function reprogramarAccion(
   }
 }
 
-/** Buscador CIE-9 del cierre («¿Cuál se hizo?»): el catálogo del servicio y el global. */
+/**
+ * Buscador CIE-9 del cierre («¿Cuál se hizo?»): solo cirugías, con el diccionario del cirujano
+ * (QB), el catálogo del servicio y el global.
+ */
 export async function buscarCie9Cierre(texto: string): Promise<OpcionCie[] | null> {
   const s = await capturaVigente();
   if (!s) return null;
-  return buscarCie9(s.cliente, String(texto ?? "")).catch(() => null);
+  return buscarProcedimientosQuirofano(s.cliente, String(texto ?? "")).catch(() => null);
 }

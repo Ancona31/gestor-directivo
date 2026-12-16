@@ -78,6 +78,7 @@ En el entorno **Preview** para staging (la rama `develop`) o **Production** para
 - **`WEBAUTHN_RP_ID`** y **`WEBAUTHN_ORIGENES`** con el alias (arriba). Van **antes** de registrar tu huella.
 - **`INSTALACION_CODIGO`**: un código largo que elijas tú, de 24 caracteres o más. No lo compartas.
 - **`TELEGRAM_GATEWAY_TOKEN`** (opcional): sin él todo funciona compartiendo el código a mano o con la hoja.
+- **`ANTHROPIC_API_KEY`** (opcional): llave de la API de Anthropic (console.anthropic.com › API Keys) para las sugerencias del buscador de procedimientos de Quirófano. Solo del servidor: nunca en el repo, nunca con `NEXT_PUBLIC_`. A la API viaja solo lo que el médico escribe en el buscador (recortado, sin cifras largas ni fechas) y una lista de códigos del catálogo; nada del paciente. Sin ella el buscador funciona igual con su diccionario y avisa «Sugerencias inteligentes no disponibles».
 
 ### 3. Comprueba el despliegue
 

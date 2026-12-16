@@ -37,6 +37,7 @@
     "verificar": "npm run verificar:migraciones && npm run verificar:frontera && npm run verificar:secretos && npm run verificar:aislamiento"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@fullcalendar/core": "6.1.22",
     "@fullcalendar/daygrid": "6.1.22",
     "@fullcalendar/interaction": "6.1.22",

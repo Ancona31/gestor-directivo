@@ -18,6 +18,13 @@ export interface OpcionCie {
   delServicio?: boolean;
   /** CIE-9 del servicio: su renglón en el catálogo de procedimientos. */
   procedimientoId?: string | null;
+  /**
+   * CIE-9 de Quirófano: de dónde salió la opción. «jerga» = el diccionario del cirujano
+   * (procedimientos-jerga.ts); «sugerida» = la capa de sugerencias (validada contra el catálogo).
+   */
+  origen?: "jerga" | "catalogo" | "sugerida";
+  /** La descripción trae todas las palabras de lo que se escribió. */
+  completa?: boolean;
 }
 
 /** Desde cuántas letras se busca (como en Piso). */
