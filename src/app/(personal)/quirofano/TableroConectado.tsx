@@ -50,11 +50,13 @@ import { retirarSolicitudExterna } from "@/lib/servidor/quirofano/solicitud-exte
 import {
   deshacerAccion,
   desprogramarAccion,
+  intercambiarAccion,
   marcarMaterialAccion,
   moverAccion,
   ordenarColaAccion,
   pedirMaterialAccion,
   programarAccion,
+  recorrerAccion,
   type AvisoProgramar,
   type ResultadoProgramar,
 } from "@/lib/servidor/quirofano/programar";
@@ -92,7 +94,7 @@ function transporteDeSiempre(): TransporteQuirofano {
 }
 
 /** Quirófano en vivo: un refresco cuando cambia algo de la unidad en el rango que se ve. */
-function useQuirofanoEnVivo(huella: string | null, desde: string, hasta: string) {
+export function useQuirofanoEnVivo(huella: string | null, desde: string, hasta: string) {
   const router = useRouter();
   const [refrescando, iniciar] = useTransition();
   const huellaRef = useRef(huella);
@@ -312,6 +314,26 @@ export function TableroConectado({
       if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
       if (r.ok) {
         lotes.current.delete(id);
+        refrescar();
+      }
+      return resultado(r);
+    },
+    // Soltar encima de otra (E4B): las dos cambian de lugar, o la que se mueve toma el lugar de la
+    // otra y las siguientes se recorren. Todo o nada; nada queda encimado (lo impone la base).
+    intercambiar: async (a, b) => {
+      const r = await intercambiarAccion(a, b).catch(fallaDeAccionCallada);
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (r.ok) {
+        if (r.lote) lotes.current.set(a, r.lote);
+        refrescar();
+      }
+      return resultado(r);
+    },
+    recorrer: async (id, lugar) => {
+      const r = await recorrerAccion(id, lugar).catch(fallaDeAccionCallada);
+      if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };
+      if (r.ok) {
+        if (r.lote) lotes.current.set(id, r.lote);
         refrescar();
       }
       return resultado(r);

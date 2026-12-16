@@ -73,6 +73,20 @@ export interface CirugiaBd {
   prolongada?: boolean;
   nombre: string | null;
   ultimo_lote: string | null;
+  /** E4B (0989): propuesta que la junta ya autorizó. */
+  autorizada?: boolean;
+  /** E4B (0989): el último movimiento que hizo alguien que no es del servicio (la colegiada). */
+  cambio_colegiada?: {
+    de: string;
+    a: string;
+    quien: string | null;
+    cuando: string;
+    posterior: boolean;
+  } | null;
+  /** E4B (0989): sus compromisos pendientes de la colegiada. */
+  compromisos?: { texto: string; para_fecha: string; responsable: string | null }[];
+  /** Piso 0960 (E4B, 0989): programado con laboratorios alterados: los textos. */
+  labs_alterados?: string[] | null;
 }
 
 export interface TableroBd {
@@ -135,6 +149,8 @@ export interface PacientePisoBd {
   tipo_sangre: string | null;
   avisos: string[];
   sin_protocolo: { motivo: string; quien: string | null; cuando: string; falta: string[] } | null;
+  /** Piso 0960 (E4B, 0986): «Programar de todos modos» con laboratorios alterados: los textos. */
+  labs_alterados?: string[] | null;
   detenido: { titulo: string; detalle: string; por_material: boolean } | null;
   posicion: number | null;
 }
@@ -174,8 +190,10 @@ function fechaHoraCorta(iso: string | null | undefined, zona: string): string {
   }
 }
 
-export function cirugiaDeLaBase(c: CirugiaBd): CirugiaTablero {
-  const estado: EstadoCirugiaTablero = ESTADOS.includes(c.estado) ? c.estado : "programada";
+export function cirugiaDeLaBase(c: CirugiaBd, zona = "UTC"): CirugiaTablero {
+  const base: EstadoCirugiaTablero = ESTADOS.includes(c.estado) ? c.estado : "programada";
+  const estado: EstadoCirugiaTablero = base === "programada" && c.autorizada ? "autorizada" : base;
+  const cc = c.cambio_colegiada;
   const material: MaterialVista | null = c.material
     ? {
         nombre: c.material.nombre,
@@ -210,7 +228,21 @@ export function cirugiaDeLaBase(c: CirugiaBd): CirugiaTablero {
         : null,
     material,
     sangre: sangreDe(c.sangre),
-    cambioEnColegiada: null,
+    cambioEnColegiada: cc
+      ? {
+          de: cc.de,
+          a: cc.a,
+          quien: cc.quien ?? "la colegiada",
+          cuando: fechaHoraCorta(cc.cuando, zona),
+          posterior: !!cc.posterior,
+        }
+      : null,
+    compromisos: (c.compromisos ?? []).map((k) => ({
+      texto: k.texto,
+      paraFecha: k.para_fecha,
+      responsable: k.responsable ?? "",
+    })),
+    labsAlterados: c.labs_alterados?.length ? c.labs_alterados : null,
     notas: c.notas ?? undefined,
     version: c.version,
   };
@@ -245,6 +277,7 @@ export function pacientePisoDeLaBase(p: PacientePisoBd, zona: string): PacienteC
     sangre: sangreDe(p.sangre),
     tipoSangreExpediente: tipoDe(p.tipo_sangre),
     avisos: p.avisos ?? [],
+    labsAlterados: p.labs_alterados?.length ? p.labs_alterados : null,
     sinProtocolo: p.sin_protocolo
       ? {
           falta: p.sin_protocolo.falta ?? [],
@@ -401,7 +434,9 @@ export function adaptarTablero(
     referencias.set(p.estancia_id, {
       origen: "piso",
       estanciaId: p.estancia_id,
-      sinProtocolo: !!p.sin_protocolo,
+      // Sin protocolo completo (camino 2) o laboratorios alterados (0960): quien programa ya lo vio
+      // en la hoja; se manda la confirmación.
+      sinProtocolo: !!p.sin_protocolo || !!p.labs_alterados,
     });
   for (const p of externa) referencias.set(p.id, { origen: "externa", cirugiaId: p.id });
   for (const p of suspendidas)
@@ -414,7 +449,7 @@ export function adaptarTablero(
       turnos: s.turnos,
       finDeSemana: s.fin_de_semana,
     })),
-    cirugias: (t.cirugias ?? []).map(cirugiaDeLaBase),
+    cirugias: (t.cirugias ?? []).map((c) => cirugiaDeLaBase(c, t.zona)),
     colas: {
       piso: piso.map((p) => pacientePisoDeLaBase(p, t.zona)),
       externa: externa.map(pacienteDeColaExterna),

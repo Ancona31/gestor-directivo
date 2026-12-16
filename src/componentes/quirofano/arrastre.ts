@@ -82,7 +82,21 @@ export function objetivoDe(
   const c = el.closest<HTMLElement>("[data-celda]");
   if (c) {
     const [fecha, salaId, turno] = c.dataset.celda!.split("|");
-    return { objetivo: { tipo: "turno", fecha, salaId, turno: turno as TurnoQuirurgico }, el: c };
+    // Encima de otra cirugía de esa celda: quien mueve elige «Intercambiar» o «Recorrer» (E4B).
+    const sobre = el.closest<HTMLElement>("[data-cirugia]");
+    return {
+      objetivo: {
+        tipo: "turno",
+        fecha,
+        salaId,
+        turno: turno as TurnoQuirurgico,
+        ...(sobre && c.contains(sobre) && sobre.dataset.cirugia
+          ? { sobre: sobre.dataset.cirugia }
+          : {}),
+      },
+      el: c,
+      sub: sobre && c.contains(sobre) ? sobre : undefined,
+    };
   }
   const d = el.closest<HTMLElement>("[data-dia]");
   if (d && !(d as HTMLButtonElement).disabled)

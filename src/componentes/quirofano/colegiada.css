@@ -161,3 +161,162 @@
   outline: 3px solid var(--color-foco);
   outline-offset: 1px;
 }
+
+/*
+ * Tablero colegiado (E4B): el mismo lenguaje de «Mi servicio» (quirofano.css, `.qy-*`) con lo
+ * propio de la colegiada: color y abreviatura de cada servicio (la abreviatura identifica; el color
+ * solo ayuda), dueño de cada tramo en la semana, filtros y el cajón de la junta. Los colores de los
+ * servicios llegan como `light-dark(claro, oscuro)` en `--oc` (tarjeta) y `--qc-dueno` (celda).
+ */
+.qc-ab {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex: none;
+  color: light-dark(#fff, #111);
+  background: var(--oc, var(--color-relleno));
+}
+.qx-cx[data-atenuada] {
+  opacity: 0.35;
+}
+.qx-cx[data-atenuada]:focus-visible,
+.qx-cx[data-atenuada]:hover {
+  opacity: 0.8;
+}
+/* Semana: el dueño del tramo a la izquierda de su celda (sala del servicio, colegiada punteada). */
+.qy-sem[data-colegiado] .qy-celda[data-dueno] {
+  box-shadow: inset 3px 0 0 var(--qc-dueno, var(--color-separador));
+}
+.qy-sem[data-colegiado] .qy-celda[data-dueno="colegiada"] {
+  box-shadow: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--color-texto-terciario) 0 3px,
+    transparent 3px 7px
+  );
+  background-size: 2px 100%;
+  background-repeat: no-repeat;
+}
+.qy-sem[data-colegiado] .qy-celda[data-dueno="ajeno"] {
+  background-color: color-mix(in srgb, var(--color-relleno) 45%, transparent);
+}
+.qc .qy-barra-t .qc-fase {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 0.75rem;
+}
+.qc .qy-barra-t .qc-fase:empty {
+  padding: 0 8px;
+}
+.qc-fila {
+  align-items: center;
+}
+.qc-check {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--color-acento);
+}
+.qc-pie {
+  flex: none;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 0.5px solid var(--color-separador);
+}
+/* «Mi servicio», renglón «En sala colegiada»: sus iconos con burbuja. */
+.qx-cl .qx-mi {
+  width: 16px;
+  height: 16px;
+  background: none;
+  border-radius: 5px;
+}
+.qx-cl .qx-mi[data-tono] {
+  background: var(--qx-celda);
+}
+.qx-cl-r1 .qx-mis {
+  margin-left: 0;
+}
+/* /colegiada/tablero (la gente de la colegiada y el moderador sin jefatura): sin barra lateral ni
+   pestañas; el tablero ocupa toda la pantalla. */
+.qc-pantalla {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 420px;
+  padding: calc(12px + var(--zona-superior, 0px)) max(16px, env(safe-area-inset-right)) 12px
+    max(14px, env(safe-area-inset-left));
+}
+@media (max-width: 767px) {
+  .qc-pantalla {
+    padding: calc(var(--zona-superior, 0px) + 12px) max(10px, env(safe-area-inset-right))
+      env(safe-area-inset-bottom) max(10px, env(safe-area-inset-left));
+  }
+}
+.qc-volver {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  color: var(--color-acento);
+  background: var(--color-relleno);
+}
+.qc-entrada {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  color: var(--color-texto);
+  min-width: 0;
+}
+.qc-entrada:active {
+  transform: scale(0.99);
+}
+.qc-entrada:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 1px;
+}
+.qc-entrada-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  color: var(--color-acento);
+  background: var(--color-acento-suave);
+}
+.qc-entrada-tx {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.qc-entrada-tx b {
+  font-weight: 650;
+  overflow-wrap: break-word;
+}
+.qc-entrada-tx small {
+  font-size: 0.8125rem;
+  color: var(--color-texto-secundario);
+  overflow-wrap: break-word;
+}
+/* Las cuatro listas de la junta en dos renglones: ninguna se recorta en el cajón angosto. */
+.qc-tabs {
+  flex-wrap: wrap;
+}
+.qc-tabs button {
+  flex: 1 1 calc(50% - 2px);
+}

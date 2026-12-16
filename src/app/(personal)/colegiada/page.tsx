@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CicloColegiada } from "@/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada";
 import { CicloVivo } from "@/componentes/quirofano/EncabezadoCiclo";
+import { EntradaTableroColegiado } from "@/componentes/quirofano/EntradaTableroColegiado";
 import { Esqueleto } from "@/componentes/ui";
 import { comoEstadoColegiada, esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
 import { exigirGrupo, pantallaDelGrupo, type ContextoAcceso } from "@/lib/datos/acceso";
@@ -98,7 +99,14 @@ async function DeLaPersona({
       maximoEquipos={tope.maximo}
       tienePasskey={Boolean(fila?.tiene_passkey)}
       recordado={fila?.recordado !== false}
-      quirofano={ciclo?.estrenado ? <CicloVivo inicial={ciclo} controles={false} /> : undefined}
+      quirofano={
+        ciclo?.estrenado ? (
+          <>
+            <CicloVivo inicial={ciclo} controles={false} />
+            <EntradaTableroColegiado />
+          </>
+        ) : undefined
+      }
     />
   );
 }
@@ -179,6 +187,7 @@ async function DelModerador({
       <div className="cq">
         <CicloColegiada inicial={ciclo} plegable />
       </div>
+      <EntradaTableroColegiado detalle="Todas las salas, la junta, los compromisos y el cierre" />
       {moderacion}
     </>
   );
