@@ -1,6 +1,6 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Solicitudes de cirugía</title>
-<meta name="claude:search" content="Maqueta navegable del concentrado de solicitudes de cirugía de consulta externa para la jefatura de un servicio quirúrgico. Tabla con paciente, médico que solicita, días de espera con semáforo, incapacidad, diagnóstico, cirugía propuesta, protocolo, material y estado; filtros por médico, estado e incapacidad, buscador y detalle al tocar. En teléfono se ve como tarjetas. Datos ficticios.">
+<meta name="claude:search" content="Maqueta navegable del concentrado de solicitudes de cirugía de consulta externa para la jefatura de un servicio quirúrgico. Tabla con paciente, médico que solicita, días de espera con semáforo, incapacidad, diagnóstico, cirugía propuesta, protocolo, material y estado; filtros por médico, patología, estado e incapacidad, buscador y detalle al tocar. En teléfono se ve como tarjetas. Datos ficticios.">
 <style>
 /* Concentrado de solicitudes (jefe y suplente). Tokens iguales a la maqueta del tablero «Mi servicio». */
 :root{
@@ -68,7 +68,7 @@ button{border:0;background:none;cursor:pointer;padding:0}
 .resumen b{color:var(--label);font-weight:600;font-variant-numeric:tabular-nums}
 .resumen .rojo b{color:var(--red-text)}
 .gap{flex:1}
-.busca{position:relative;width:260px;max-width:100%}
+.busca{position:relative;width:320px;max-width:100%}
 .busca input{width:100%;height:34px;border-radius:10px;border:0;background:var(--fill);padding:0 30px 0 32px;font-size:14px}
 .busca input::placeholder{color:var(--label3)}
 .busca svg{position:absolute;left:10px;top:9px;width:16px;height:16px;color:var(--label3)}
@@ -211,12 +211,36 @@ tbody tr.apag td>*{opacity:.62}
 .nota{font-size:12.5px;color:var(--label3)}
 
 /* filtros en hoja (teléfono) */
+.activos{display:none}
+.act{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:5px 6px 5px 12px;border-radius:16px;background:var(--acc-soft);color:var(--acc-text);font-size:13px;font-weight:600;text-align:left}
+.act span{overflow-wrap:break-word}.act i{font-style:normal;width:22px;height:22px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--fill)}
 .btnfil{display:none;height:34px;padding:0 12px;border-radius:10px;background:var(--fill);font-weight:600;font-size:13px;white-space:nowrap}
 .btnfil b{background:var(--acc);color:var(--on-acc);border-radius:9px;padding:1px 6px;font-size:12px;margin-left:4px}
 .hojaf header{align-items:center}
 .hojaf .cuerpo{display:flex;flex-direction:column;gap:14px;padding-top:12px}
 .hojaf h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--label3)}
 
+/* selector de patología con búsqueda */
+.patwrap{position:relative;display:inline-flex;align-items:center;gap:2px}
+.patbtn{display:inline-flex;align-items:center;gap:6px}
+.patbtn .car{font-size:10px;opacity:.7}
+.patx{width:28px;height:32px;border-radius:9px;color:var(--acc-text);font-size:13px}
+.patx:hover{background:var(--fill)}
+.patpanel{position:absolute;top:38px;left:0;width:380px;z-index:15;background:var(--panel);border:1px solid var(--sep);border-radius:12px;box-shadow:0 14px 40px var(--shadow);padding:8px;display:flex;flex-direction:column;gap:6px}
+.patpanel input{width:100%;height:34px;border:0;border-radius:9px;background:var(--fill);padding:0 10px;font-size:14px}
+.patpanel input::placeholder{color:var(--label3)}
+.patlista{max-height:340px;overflow:auto;display:flex;flex-direction:column}
+.po{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px;width:100%;text-align:left;padding:7px 8px;border-radius:8px;font-size:13px}
+.po:hover{background:var(--hover)}
+.po[aria-selected="true"]{background:var(--acc-soft);color:var(--acc-text)}
+.po .cod{margin-right:6px;white-space:nowrap}
+.po.grp{font-weight:600}.po.hijo{padding-left:22px}
+.po b{font-weight:600;color:var(--label3);font-variant-numeric:tabular-nums}
+.po.cero{opacity:.5}
+.pnota{font-size:12px;color:var(--label3);padding:2px 8px}
+.hojaf .patwrap{display:flex;flex-wrap:wrap}
+.hojaf .patpanel{position:static;width:100%;box-shadow:none;margin-top:6px;flex-basis:100%}
+.hojaf .patlista{max-height:300px}
 #tip{position:fixed;z-index:100;max-width:280px;background:var(--tipbg);color:var(--tipfg);font-size:12px;line-height:1.35;padding:6px 9px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .12s;box-shadow:0 6px 18px var(--shadow)}
 #tip.on{opacity:1}
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tipbg);color:var(--tipfg);padding:10px 14px;border-radius:12px;font-size:13.5px;font-weight:500;z-index:90;display:flex;gap:14px;align-items:center;max-width:calc(100% - 32px);width:max-content;box-shadow:0 8px 24px var(--shadow)}
@@ -235,6 +259,7 @@ tbody tr.apag td>*{opacity:.62}
   .busca input{height:40px;font-size:16px}.busca svg{top:12px}.busca .x{top:7px}
   .btnfil{display:inline-block;height:36px}
   .filtros.escritorio{display:none}
+  .activos{display:flex;flex-wrap:wrap;gap:6px}.activos:empty{display:none}
   .marco{border-radius:12px}
   table{display:none}
   .tarjetas{display:block}
@@ -264,11 +289,12 @@ tbody tr.apag td>*{opacity:.62}
       <button class="btnfil" id="btnfil" aria-haspopup="dialog">Filtros<b id="nfil" hidden>0</b></button>
       <label class="busca"><span hidden>Buscar</span>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5" stroke-linecap="round"/></svg>
-        <input id="q" type="search" placeholder="Nombre o NSS" autocomplete="off">
+        <input id="q" type="search" placeholder="Nombre, NSS, diagnóstico o cirugía" autocomplete="off">
         <button class="x" id="qx" aria-label="Borrar búsqueda" hidden>✕</button>
       </label>
     </div>
 
+    <div class="activos" id="activosM"></div>
     <div class="filtros escritorio" id="filtrosE">
       <div class="chips" id="medicos" role="group" aria-label="Médico de base"></div>
       <div class="fila2" id="fila2"></div>
@@ -371,17 +397,22 @@ function prot(r){
 function sem(n){return n>=20?'ro':n>=15?'am':'ok'}
 
 // estado de la vista
-const F={med:-1,est:'todas',rt:false,eg:false,venc:false,q:'',ord:'espera',dir:-1};
+const F={med:-1,est:'todas',rt:false,eg:false,venc:false,pat:'',q:'',ord:'espera',dir:-1};
+let patAb='',patQ=''; // patAb: 'E' escritorio, 'M' hoja del teléfono
+// grupos CIE-10 de tres caracteres que tienen más de un código presente
+const GRUPOS={M84:'Trastornos de la continuidad del hueso',S83:'Luxación, esguince y desgarro de rodilla'};
 let sel=null,undo=null;
 
-function pasa(r,sinMed){
+function pasa(r,sinMed,sinPat){
+  if(!sinPat&&F.pat){if(F.pat.startsWith('g:')){if(r.dx[0].slice(0,3)!==F.pat.slice(2))return false}else if(r.dx[0]!==F.pat.slice(2))return false}
   if(!sinMed&&F.med>=0&&r.m!==F.med)return false;
   if(F.est!=='todas'){if(F.est==='sinfecha'){if(!['cola','susp'].includes(r.st))return false}else if(r.st!==F.est)return false}
   if(F.rt||F.eg){if(!r.inc)return false;if(!((F.rt&&r.inc[0]==='RT')||(F.eg&&r.inc[0]==='EG')))return false}
   if(F.venc&&!prot(r).alerta)return false;
   if(F.q){const q=F.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();const dig=q.replace(/\D/g,'');
     const nom=r.n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-    if(!(nom.includes(q)||(dig.length>=3&&r.nss.includes(dig))||r.ag.toLowerCase().includes(q)))return false}
+    const clin=[r.dx[0],r.dx[1],r.cx[0],r.cx[1],r.comp].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    if(!(nom.includes(q)||(dig.length>=3&&r.nss.includes(dig))||r.ag.toLowerCase().includes(q)||clin.includes(q)))return false}
   return true;
 }
 const grupoInc=r=>{const i=incap(r);if(!i)return 2;if(i.t==='RT'||i.pro)return 0;return 1};
@@ -451,13 +482,36 @@ function controlesHTML(movil){
   const est='<select class="sel" id="est'+sufijo+'" aria-label="Estado">'+estOpts.map(o=>'<option value="'+o[0]+'"'+(F.est===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
   const tg='<button class="tog" data-f="rt" aria-pressed="'+F.rt+'" data-tip="Solo riesgo de trabajo; sin RT ni EG marcados se ven todas">RT</button><button class="tog" data-f="eg" aria-pressed="'+F.eg+'" data-tip="Solo enfermedad general">EG</button><button class="tog" data-f="venc" aria-pressed="'+F.venc+'" data-tip="Protocolo vencido o que vence en 30 días o menos">Vigencia por vencer</button>';
   const ord='<select class="sel" id="ord'+sufijo+'" aria-label="Orden">'+ordOpts.map(o=>'<option value="'+o[0]+'|'+o[1]+'"'+(F.ord===o[0]&&(F.dir===o[1]||o[0]==='sug')?' selected':'')+'>'+o[2]+'</option>').join('')+'</select>';
-  return {est,tg,ord};
+  const pc=F.pat?F.pat.slice(2):'';
+  const ptip=F.pat?(F.pat.startsWith('g:')?pc+' · '+nomGrupo(pc):pc+' · '+S.find(r=>r.dx[0]===pc).dx[1]):'Filtrar por diagnóstico (CIE-10)';
+  const pat='<span class="patwrap" data-patwrap="'+sufijo+'"><button class="tog patbtn" id="patbtn'+sufijo+'" data-patbtn="'+(movil?'M':'E')+'" aria-expanded="'+(patAb===(movil?'M':'E'))+'" aria-pressed="'+!!F.pat+'" data-tip="'+esc(ptip)+'">Patología'+(F.pat?' · '+pc:'')+'<span class="car">▾</span></button>'+(F.pat?'<button class="patx" data-patx aria-label="Quitar patología" data-tip="Quitar patología">✕</button>':'')+(patAb===(movil?'M':'E')?patPanelHTML(sufijo):'')+'</span>';
+  return {est,tg,ord,pat};
 }
 function chipsHTML(){
   const base=S.filter(r=>pasa(r,true));
   return '<button class="chip" data-m="-1" aria-pressed="'+(F.med<0)+'">Todos <b>'+base.length+'</b></button>'+
     MED.map((m,i)=>'<button class="chip" data-m="'+i+'" aria-pressed="'+(F.med===i)+'" data-tip="'+(i===0?'Las que usted solicitó':m)+'">'+(i===0?'Mis solicitudes':m.split(' ').pop())+' <b>'+base.filter(r=>r.m===i).length+'</b></button>').join('')}
-const activos=()=>(F.med>=0)+(F.est!=='todas')+F.rt+F.eg+F.venc;
+const activos=()=>(F.med>=0)+(F.est!=='todas')+F.rt+F.eg+F.venc+!!F.pat;
+const nrm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function nomGrupo(g){return GRUPOS[g]||S.find(r=>r.dx[0].startsWith(g)).dx[1]}
+function catalogo(){const m=new Map();S.forEach(r=>{if(!m.has(r.dx[0]))m.set(r.dx[0],r.dx[1])});
+  const g=new Map();[...m.keys()].sort().forEach(c=>{const k=c.slice(0,3);if(!g.has(k))g.set(k,[]);g.get(k).push({c,t:m.get(c)})});
+  return [...g].map(([k,cs])=>({g:k,nombre:nomGrupo(k),cs}))}
+function patListaHTML(){
+  const base=S.filter(r=>pasa(r,false,true));const q=nrm(patQ.trim());
+  const n=f=>base.filter(f).length;
+  const op=(v,cls,html,c)=>'<button class="po '+cls+(c?'':' cero')+'" role="option" data-pat="'+v+'" aria-selected="'+(F.pat===v)+'"><span>'+html+'</span><b>'+c+'</b></button>';
+  let h=q?'':op('','','Todas las patologías',base.length);let hay=0;
+  catalogo().forEach(G=>{
+    const gm=q&&(nrm(G.g).includes(q)||nrm(G.nombre).includes(q));
+    const hs=G.cs.filter(x=>!q||gm||nrm(x.c).includes(q)||nrm(x.t).includes(q));if(!hs.length)return;hay++;
+    if(G.cs.length>1){h+=op('g:'+G.g,'grp','<span class="cod">'+G.g+'</span>'+esc(G.nombre),n(r=>r.dx[0].startsWith(G.g)));
+      h+=hs.map(x=>op('c:'+x.c,'hijo','<span class="cod">'+x.c+'</span>'+esc(x.t),n(r=>r.dx[0]===x.c))).join('')}
+    else h+=op('c:'+G.cs[0].c,'','<span class="cod">'+G.cs[0].c+'</span>'+esc(G.cs[0].t),n(r=>r.dx[0]===G.cs[0].c));
+  });
+  if(!hay)h+='<div class="pnota">Ningún diagnóstico coincide.</div>';
+  return h}
+function patPanelHTML(suf){return '<div class="patpanel" role="dialog" aria-label="Patología"><input id="patq'+suf+'" type="search" placeholder="Buscar: cadera, M16, manguito" autocomplete="off" value="'+esc(patQ)+'"><div class="patlista scr" id="patlista'+suf+'" role="listbox">'+patListaHTML()+'</div></div>'}
 
 function pintar(){
   const lista=ordenar(S.filter(r=>pasa(r)));
@@ -468,11 +522,15 @@ function pintar(){
   $('#resumen').innerHTML='<span><b>'+c('cola')+'</b> en cola</span><span><b>'+c('prog')+'</b> programadas</span><span><b>'+c('susp')+'</b> suspendidas</span><span class="'+(mas20?'rojo':'')+'" data-tip="En cola o suspendidas con 20 días hábiles o más sin fecha"><b>'+mas20+'</b> con 20 días hábiles o más</span>';
   $('#medicos').innerHTML=chipsHTML();
   const k=controlesHTML(false);
-  $('#fila2').innerHTML=k.est+k.tg+'<span class="sep"></span><span class="lbl">Orden</span>'+k.ord+(activos()?'<button class="limpiar" id="limpiar">Quitar filtros</button>':'')+'<span class="gap"></span><span class="lbl">'+lista.length+' de '+S.length+'</span>';
+  $('#fila2').innerHTML=k.est+k.pat+k.tg+'<span class="sep"></span><span class="lbl">Orden</span>'+k.ord+(activos()?'<button class="limpiar" id="limpiar">Quitar filtros</button>':'')+'<span class="gap"></span><span class="lbl">'+lista.length+' de '+S.length+'</span>';
   const vac='<div class="vacio">Ninguna solicitud con estos filtros.<br><button data-limpiar>Quitar filtros</button></div>';
   $('#tb').innerHTML=lista.length?lista.map(filaHTML).join(''):'<tr><td colspan="9" style="position:static">'+vac+'</td></tr>';
   $('#tarjetas').innerHTML=lista.length?lista.map(tarjetaHTML).join(''):vac;
   ['espera','inc'].forEach(o=>{$('#fl-'+o).textContent=F.ord===o?(F.dir<0?'↓':'↑'):''});
+  const ac=[];
+  if(F.med>=0)ac.push('<button class="act" data-quita="med"><span>'+(F.med===0?'Mis solicitudes':MED[F.med])+'</span><i aria-hidden="true">✕</i></button>');
+  if(F.pat){const pc=F.pat.slice(2);ac.push('<button class="act" data-quita="pat"><span>'+pc+' · '+esc(F.pat.startsWith('g:')?nomGrupo(pc):S.find(r=>r.dx[0]===pc).dx[1])+'</span><i aria-hidden="true">✕</i></button>')}
+  $('#activosM').innerHTML=ac.join('');
   const n=activos();$('#nfil').hidden=!n;$('#nfil').textContent=n;
   if($('#hojaf').classList.contains('on'))pintarHojaF();
 }
@@ -545,14 +603,19 @@ function toast(t,conUndo){document.querySelectorAll('.toast').forEach(e=>e.remov
 // hoja de filtros (teléfono)
 function pintarHojaF(){
   const k=controlesHTML(true);
-  $('#cuerpoF').innerHTML='<div><h3>Médico de base</h3><div class="chips" id="medicosM">'+chipsHTML()+'</div></div><div><h3>Estado</h3>'+k.est+'</div><div><h3>Incapacidad y protocolo</h3><div class="fila2">'+k.tg+'</div></div><div><h3>Orden</h3>'+k.ord+'</div>';
+  $('#cuerpoF').innerHTML='<div><h3>Médico de base</h3><div class="chips" id="medicosM">'+chipsHTML()+'</div></div><div><h3>Patología</h3>'+k.pat+'</div><div><h3>Estado</h3>'+k.est+'</div><div><h3>Incapacidad y protocolo</h3><div class="fila2">'+k.tg+'</div></div><div><h3>Orden</h3>'+k.ord+'</div>';
 }
 function abrirF(){pintarHojaF();$('#hojaf').classList.add('on');$('#velo').classList.add('on')}
 function cerrarF(quieto){$('#hojaf').classList.remove('on');if(!quieto&&!$('#det').classList.contains('on'))$('#velo').classList.remove('on')}
 
 // eventos
-function limpiar(){Object.assign(F,{med:-1,est:'todas',rt:false,eg:false,venc:false});pintar()}
+function limpiar(){Object.assign(F,{med:-1,est:'todas',rt:false,eg:false,venc:false,pat:''});patAb='';patQ='';pintar()}
 document.addEventListener('click',e=>{
+  const pb=e.target.closest('[data-patbtn]');if(pb){const v=pb.dataset.patbtn;patAb=patAb===v?'':v;patQ='';pintar();if(patAb){const i=$('#patq'+(v==='M'?'M':''));if(i)i.focus()}return}
+  const po=e.target.closest('[data-pat]');if(po){F.pat=po.dataset.pat;patAb='';patQ='';pintar();return}
+  if(e.target.closest('[data-patx]')){F.pat='';patAb='';pintar();return}
+  const qa=e.target.closest('[data-quita]');if(qa){if(qa.dataset.quita==='med')F.med=-1;else F.pat='';pintar();return}
+  if(patAb&&!e.target.closest('.patpanel')){patAb='';pintar()}
   const ch=e.target.closest('.chip[data-m]');if(ch){F.med=+ch.dataset.m;pintar();return}
   const tg=e.target.closest('.tog[data-f]');if(tg){F[tg.dataset.f]=!F[tg.dataset.f];pintar();return}
   if(e.target.closest('#limpiar,[data-limpiar]')){limpiar();return}
@@ -568,7 +631,8 @@ $('#q').addEventListener('input',e=>{F.q=e.target.value;$('#qx').hidden=!F.q;pin
 $('#qx').onclick=e=>{e.preventDefault();$('#q').value='';F.q='';$('#qx').hidden=true;pintar();$('#q').focus()};
 $('#velo').onclick=()=>{if($('#hojaf').classList.contains('on'))cerrarF();else cerrarDet()};
 $('#btnfil').onclick=abrirF;$('#cfil').onclick=()=>cerrarF();$('#verF').onclick=()=>cerrarF();$('#limF').onclick=()=>{limpiar()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#hojaf').classList.contains('on'))cerrarF();else if(sel)cerrarDet()}});
+document.addEventListener('input',e=>{if(e.target.matches('#patq,#patqM')){patQ=e.target.value;const l=$(e.target.id==='patq'?'#patlista':'#patlistaM');if(l)l.innerHTML=patListaHTML()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(patAb){patAb='';pintar();return}if($('#hojaf').classList.contains('on'))cerrarF();else if(sel)cerrarDet()}});
 
 // barras visibles solo al desplazar
 document.addEventListener('scroll',e=>{const el=e.target;if(!el.classList||!el.classList.contains('scr'))return;el.classList.add('mov');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('mov'),900)},true);
@@ -581,7 +645,7 @@ function verTip(el){const t=el.getAttribute('data-tip');if(!t)return;tipEl=el;ti
   tip.style.left=x+'px';tip.style.top=y+'px'}
 function ocultarTip(){tip.classList.remove('on');tipEl=null}
 document.addEventListener('pointerover',e=>{if(e.pointerType==='touch')return;const el=e.target.closest('[data-tip]');if(el&&el!==tipEl)verTip(el);else if(!el)ocultarTip()});
-document.addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');if(el)verTip(el);else ocultarTip()});
+document.addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');if(el&&el.matches(':focus-visible'))verTip(el);else ocultarTip()});
 document.addEventListener('scroll',ocultarTip,true);
 
 pintar();
