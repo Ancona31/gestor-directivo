@@ -26,7 +26,7 @@ import {
   Pantalla,
   clasesBoton,
 } from "@/componentes/ui";
-import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { puedoProgramarAccion } from "@/lib/servidor/quirofano/programar";
 import {
@@ -173,16 +173,17 @@ function EstadoProgramar({
   const [ahora] = useState(() => new Date().toISOString());
   const recomendaciones = recomendacionesDeFila(fila);
   const labs = avisoLabs(fila.vigencia_labs);
-  // ¿Programa la sesión? Lo dice la base (jefe o suplente con su servicio en el quirófano).
-  const [programa, setPrograma] = useState(false);
+  // ¿Programa la sesión? Solo el rol (jefe o suplente, `app.es_jefe()`): el estado del quirófano lo
+  // valida y lo explica el tablero. Si no se pudo saber, el botón se muestra igual (nunca silencio).
+  // Mientras se sabe (`undefined`), no se pinta ni el texto ni el botón: sin parpadeo de uno a otro.
+  const [programa, setPrograma] = useState<boolean | null | undefined>(undefined);
   useEffect(() => {
     if (condicion !== "listo") return;
     let vivo = true;
-    // Lectura de fondo: si falla, queda el texto de siempre (el cliente viejo sí se atiende).
     void puedoProgramarAccion()
-      .catch(fallaDeAccionCallada)
+      .catch(siFallaLaAccion(() => null))
       .then((v) => {
-        if (vivo) setPrograma(v === true);
+        if (vivo) setPrograma(v);
       });
     return () => {
       vivo = false;
@@ -282,7 +283,9 @@ function EstadoProgramar({
             {error}
           </Aviso>
         ) : null}
-        {condicion === "listo" && programa ? (
+        {condicion === "listo" && programa === undefined ? (
+          <div className="min-h-toque" aria-busy="true" data-programar-pendiente="" />
+        ) : condicion === "listo" && programa !== false ? (
           <div className="flex flex-col gap-3">
             <Link
               href={`${RUTA_QUIROFANO}?programar=${encodeURIComponent(p.estanciaId)}`}
