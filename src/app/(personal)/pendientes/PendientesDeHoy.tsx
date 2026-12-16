@@ -247,7 +247,8 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
         }
         acciones={
           <>
-            {aLaVista ? null : unoPorUno}
+            {/* A la vista va junto a los controles de la lista; sin lista, aquí. */}
+            {aLaVista && !vacio ? null : unoPorUno}
             {documentos}
           </>
         }
