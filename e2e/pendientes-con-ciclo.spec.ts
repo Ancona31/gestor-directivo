@@ -307,9 +307,12 @@ test("tipo «Envío a otra unidad»: escrito con su tipo y su hoja es la 4-30-8"
   await ctx.close();
 });
 
-test("pendiente simple: se cierra con o sin nota (u2); nota de un toque", async ({ browser }) => {
+test("pendiente simple: un toque (p9); con evidencia, «¿Quedó hecho?» con nota de un toque", async ({
+  browser,
+}) => {
   const e = await escenario("Paciente Prueba Ciclo Otro");
   const id = await e.crear("otro", "Hablar con el familiar: no hay material");
+  const simple = await e.crear("otro", "Avisar a camillería");
   // La base: sin nota también se cierra (0565; antes exigía nota o foto).
   const sinNota = await e.crear("otro", "Pedir silla de ruedas");
   const d = await dispositivoDe(e.j.servicioId, e.j.residente);
@@ -318,9 +321,17 @@ test("pendiente simple: se cierra con o sin nota (u2); nota de un toque", async 
   const ctx = await contexto(browser);
   const page = await entrarPersona(ctx, e.j, e.j.residente);
   const f = await ficha(page, e);
-  const r = renglon(f, id);
+  // En la ficha, un toque y queda hecho (Ángel, 16 dic): sin hoja de por medio.
+  const r = renglon(f, simple);
   await esperarHidratacion(r);
   await r.click();
+  await expect(page.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
+  await expect.poll(() => estadoDe(simple), { timeout: 15_000 }).toMatch(/^resuelto/);
+  // Con evidencia (el clip del renglón en Pendientes): «¿Quedó hecho?» con nota y fotos.
+  await page.goto("/pendientes");
+  const clip = page.locator(`[data-vigente="${id}"] [data-evidencia="hoja"]`);
+  await esperarHidratacion(clip);
+  await clip.click();
   const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   await expect(hoja).toBeVisible();
   const hecho = hoja.getByRole("button", { name: "Hecho", exact: true });

@@ -35,12 +35,14 @@ export function useFotoComoPdf(estanciaId: string) {
   const [progreso, setProgreso] = useState(0);
   const [error, setError] = useState<{ texto: string; reintentable: boolean } | null>(null);
   const pdf = useRef<Blob | null>(null);
+  const paginas = useRef(1);
   const datos = useRef<DatosFotoPdf | null>(null);
   const preparada = useRef<{ archivoId: string; urlFirmada: string } | null>(null);
   const subido = useRef(false);
 
   const reiniciar = useCallback(() => {
     pdf.current = null;
+    paginas.current = 1;
     datos.current = null;
     preparada.current = null;
     subido.current = false;
@@ -55,23 +57,32 @@ export function useFotoComoPdf(estanciaId: string) {
     return false;
   }, []);
 
-  /** Sube lo que ya está armado (reintento) o arma primero con `recortada`. */
+  /**
+   * Sube lo que ya está armado (reintento) o arma primero con `recortada`: una foto o varias (de la
+   * galería, p9), una por página del mismo PDF.
+   */
   const guardar = useCallback(
-    async (recortada?: Blob, d?: DatosFotoPdf): Promise<boolean> => {
+    async (recortada?: Blob | readonly Blob[], d?: DatosFotoPdf): Promise<boolean> => {
       setError(null);
-      if (recortada) {
+      const fotos = recortada === undefined ? [] : Array.isArray(recortada) ? recortada : [recortada];
+      if (fotos.length) {
         pdf.current = null;
         preparada.current = null;
         subido.current = false;
         datos.current = d ?? datos.current;
         setFase("preparando");
         try {
-          const jpeg = await comprimirFoto(recortada, { ladoMaximo: 1600, calidad: 0.72 });
-          const { pdfDeJpegs } = await import("@/lib/archivos/pdf-fotos");
-          pdf.current = new Blob(
-            [pdfDeJpegs([{ bytes: new Uint8Array(await jpeg.arrayBuffer()) }]) as BlobPart],
-            { type: "application/pdf" },
+          const jpegs = await Promise.all(
+            fotos.map((f) => comprimirFoto(f as Blob, { ladoMaximo: 1600, calidad: 0.72 })),
           );
+          const { pdfDeJpegs } = await import("@/lib/archivos/pdf-fotos");
+          const paginasPdf = await Promise.all(
+            jpegs.map(async (j) => ({ bytes: new Uint8Array(await j.arrayBuffer()) })),
+          );
+          paginas.current = paginasPdf.length;
+          pdf.current = new Blob([pdfDeJpegs(paginasPdf) as BlobPart], {
+            type: "application/pdf",
+          });
         } catch {
           return fallar("No se pudo preparar la foto. Tómala de nuevo. (ref.: foto · pdf)", false);
         }
@@ -92,7 +103,7 @@ export function useFotoComoPdf(estanciaId: string) {
             mime: "application/pdf",
             bytes: archivo.size,
             titulo: meta.titulo,
-            paginas: 1,
+            paginas: paginas.current,
             pendienteId: meta.pendienteId,
             bateriaId: meta.bateriaId,
           });

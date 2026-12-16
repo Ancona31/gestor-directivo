@@ -45,6 +45,7 @@ import {
   type ControlFotoPendiente,
   type ObjetivoFoto,
 } from "./FotoDePendiente";
+import { HojaEvidencia, type ObjetivoEvidencia } from "./HojaEvidencia";
 import { HojaPregunta, type PreguntaAbierta } from "./HojaPregunta";
 import {
   contestarPreguntaAccion,
@@ -76,7 +77,11 @@ import {
 import { ModalQuitar } from "./AnularPendiente";
 import { HojaLabEspecial } from "./HojaLabEspecial";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
-import { deshacerValoracionAccion, solicitarSinImprimirAccion } from "./acciones-ciclo";
+import {
+  agregarResultadoAccion,
+  deshacerValoracionAccion,
+  solicitarSinImprimirAccion,
+} from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-labs";
 import { CapturarLabs } from "./LabsPorBateria";
@@ -151,7 +156,14 @@ interface ValorPiso {
     pendienteId: string,
     texto: string,
     de?: ContextoPendiente,
-    opciones?: { comoResidente?: boolean },
+    opciones?: {
+      comoResidente?: boolean;
+      /**
+       * Completar dejando evidencia (p9): el pendiente simple abre «¿Quedó hecho?» con su nota y
+       * sus fotos en vez de cerrarse con el toque.
+       */
+      conEvidencia?: boolean;
+    },
   ) => void;
   /**
    * Abrir la hoja de asignar (jefe o médico de base) aunque tocar el renglón lleve a otra pantalla:
@@ -181,10 +193,16 @@ interface ValorPiso {
   /** Cuota de adjuntos por internamiento (banderas.censo): para avisar antes de subir. */
   cuotaAdjuntos: { archivos: number; mb: number };
   /**
-   * Foto de un pendiente (VPO, VPA, ECG, tele, Rx de control) desde su lugar fijo: abre la
-   * cámara en el mismo toque. Siempre disponible, también después de resuelto.
+   * Foto de un pendiente desde su lugar fijo (VPO, VPA, ECG, tele, Rx de control) o de cualquier
+   * otro (0979): «Tomar foto» o «Elegir de la galería» (p9). Siempre disponible, también después de
+   * resuelto.
    */
   tomarFoto: (o: ObjetivoFoto) => void;
+  /**
+   * «Agregar evidencia» de cualquier pendiente (p9): foto (cámara o galería) y, si ya está hecho y
+   * quien mira completa (`conNota`), una nota que se añade al cierre.
+   */
+  evidencia: (o: ObjetivoEvidencia) => void;
   /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
   versionFotos: number;
   /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
@@ -327,7 +345,17 @@ export function ProveedorPiso({
   }, []);
   const foto = useRef<ControlFotoPendiente>(null);
   const [versionFotos, setVersionFotos] = useState(0);
-  const tomarFoto = useCallback((o: ObjetivoFoto) => foto.current?.tomar(o), []);
+  // «Agregar evidencia» (p9): cámara, galería y, en lo hecho, la nota. Se conserva el último
+  // pedido al cerrarse para que la hoja se vaya con su contenido.
+  const [evidenciaDe, setEvidenciaDe] = useState<{
+    o: ObjetivoEvidencia;
+    abierto: boolean;
+  } | null>(null);
+  const evidencia = useCallback(
+    (o: ObjetivoEvidencia) => setEvidenciaDe({ o, abierto: true }),
+    [],
+  );
+  const tomarFoto = useCallback((o: ObjetivoFoto) => evidencia(o), [evidencia]);
   const mostrar = useCallback((a: AvisoPiso | null) => {
     // Al cerrarse se queda donde está, para irse con su animación.
     if (a) {
@@ -526,7 +554,7 @@ export function ProveedorPiso({
       pendienteId: string,
       texto: string,
       deLlamada?: ContextoPendiente,
-      opciones?: { comoResidente?: boolean; asignar?: boolean },
+      opciones?: { comoResidente?: boolean; asignar?: boolean; conEvidencia?: boolean },
     ) => {
       // Lo que no diga quien llama (tiempo, asignación, ingreso) sale del censo a la vista.
       const delCenso = registro.get(pendienteId);
@@ -651,9 +679,11 @@ export function ProveedorPiso({
         else setCierre(hojaDe(pendienteId, texto, de));
         return;
       }
-      // «Pendiente simple» (otro): «¿Quedó hecho?», con nota o foto opcionales (u2, 0565). La
-      // vuelta de una serie que pide foto (0599) va por la misma hoja, con la foto obligatoria.
-      if (de && (de.tipo === "otro" || de.exigeFoto)) {
+      // «Pendiente simple»: un toque y ya (p9; Ángel, 16 dic: «los pendientes simples deben de ser
+      // con un toque»). «¿Quedó hecho?», con nota o fotos opcionales (u2, 0565), cuando se pide
+      // dejar evidencia al completarlo (`conEvidencia`). La vuelta de una serie que pide foto (0599)
+      // siempre va por esa hoja: la foto es obligatoria.
+      if (de && (de.exigeFoto || (opciones?.conEvidencia && de.tipo === "otro"))) {
         setOtro(hojaDe(pendienteId, texto, de));
         return;
       }
@@ -681,13 +711,25 @@ export function ProveedorPiso({
         const tomarFotoDe =
           de && tipoFoto
             ? () =>
-                foto.current?.tomar({
+                tomarFoto({
                   pendienteId,
                   estanciaId: de.estanciaId,
                   tipo: tipoFoto,
                   paciente: de.paciente,
                 })
             : null;
+        // Cualquier otro (p9): «Evidencia» abre foto (cámara o galería) y la nota que se añade.
+        const evidenciaDeEste = de
+          ? () =>
+              evidencia({
+                pendienteId,
+                estanciaId: de.estanciaId,
+                tipo: de.tipo,
+                texto,
+                paciente: de.paciente,
+                conNota: rolEfectivo !== "medico_base",
+              })
+          : null;
         if (de?.enFicha) {
           // Barra «Sigue» (mesa de Piso, paquete 1): lo hecho, «Deshacer» y lo siguiente.
           mostrar(null);
@@ -703,7 +745,14 @@ export function ProveedorPiso({
                     icono: "camara",
                     alElegir: tomarFotoDe,
                   }
-                : null,
+                : !formato && evidenciaDeEste
+                  ? {
+                      etiqueta: `Agregar evidencia: ${texto}`,
+                      texto: "Evidencia",
+                      icono: "clip",
+                      alElegir: evidenciaDeEste,
+                    }
+                  : null,
             imprimir:
               formato && imprimirDe
                 ? {
@@ -739,20 +788,21 @@ export function ProveedorPiso({
                   icono: "imprimir",
                   alElegir: imprimirDe,
                 }
-              : de && tipoFoto
+              : de && tipoFoto && tomarFotoDe
                 ? {
                     etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
                     texto: "Foto",
                     icono: "camara",
-                    alElegir: () =>
-                      foto.current?.tomar({
-                        pendienteId,
-                        estanciaId: de.estanciaId,
-                        tipo: tipoFoto,
-                        paciente: de.paciente,
-                      }),
+                    alElegir: tomarFotoDe,
                   }
-                : undefined,
+                : !formato && evidenciaDeEste
+                  ? {
+                      etiqueta: `Agregar evidencia: ${texto}`,
+                      texto: "Evidencia",
+                      icono: "clip",
+                      alElegir: evidenciaDeEste,
+                    }
+                  : undefined,
           accion: {
             etiqueta: "Deshacer",
             alElegir: () =>
@@ -772,7 +822,17 @@ export function ProveedorPiso({
         });
       });
     },
-    [revisar, quitar, mostrar, router, imprimirSolicitud, rolEfectivo, registro],
+    [
+      revisar,
+      quitar,
+      mostrar,
+      router,
+      imprimirSolicitud,
+      rolEfectivo,
+      registro,
+      tomarFoto,
+      evidencia,
+    ],
   );
 
   // Lo optimista se queda hasta la siguiente lectura del servidor (ver tareas-optimistas.ts:
@@ -816,6 +876,7 @@ export function ProveedorPiso({
       esJefe,
       cuotaAdjuntos,
       tomarFoto,
+      evidencia,
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
@@ -840,6 +901,7 @@ export function ProveedorPiso({
       esJefe,
       cuotaAdjuntos,
       tomarFoto,
+      evidencia,
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
@@ -1009,8 +1071,9 @@ export function ProveedorPiso({
                 etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
                 texto: "Foto",
                 icono: "camara" as NombreIcono,
+                // Como los demás botones de foto (p9): primero «Tomar foto» o «Elegir de la galería».
                 alElegir: () =>
-                  foto.current?.tomar({
+                  tomarFoto({
                     pendienteId: p.pendienteId,
                     estanciaId: p.estanciaId,
                     tipo: tipoFoto,
@@ -1158,6 +1221,27 @@ export function ProveedorPiso({
         />
       ) : null}
       <HojaDiferirAlta pregunta={diferir} alCerrar={() => setDiferir(null)} />
+      <HojaEvidencia
+        objetivo={evidenciaDe?.o ?? null}
+        abierto={evidenciaDe?.abierto ?? false}
+        alCerrar={() => setEvidenciaDe((e) => (e ? { ...e, abierto: false } : e))}
+        alTomar={(o, origen) => foto.current?.tomar(o, origen)}
+        alGuardarNota={async (o, texto, clave) => {
+          const r = await agregarResultadoAccion(o.pendienteId, texto, clave);
+          if (!r.ok) {
+            if (r.sesionVencida) setSesionVencida(true);
+            return r.error;
+          }
+          mostrar({
+            titulo: "Nota agregada",
+            mensaje: [texto, o.paciente].filter(Boolean).join(" · "),
+            icono: "cheque",
+            tono: "verde",
+          });
+          iniciar(() => router.refresh());
+          return null;
+        }}
+      />
       <FotoDePendiente
         ref={foto}
         alGuardando={() =>
@@ -1167,7 +1251,7 @@ export function ProveedorPiso({
           if (aviso)
             mostrar({
               titulo: "Foto guardada",
-              mensaje: `${tituloFotoPendiente(o.tipo)}${o.paciente ? ` · ${o.paciente}` : ""} · en Estudios y labs`,
+              mensaje: `${tituloFotoPendiente(o.tipo, o.texto)}${o.paciente ? ` · ${o.paciente}` : ""} · en Estudios y labs`,
               icono: "documento",
               tono: "verde",
             });

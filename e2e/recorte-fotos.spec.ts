@@ -25,6 +25,7 @@ import {
 } from "./apoyo/supabase";
 import {
   HOJA_EN_PERSPECTIVA,
+  elegirCamara,
   fotoDeHoja,
   jpegDePdf,
   pasoRecorte,
@@ -387,7 +388,10 @@ test("VPA desde la ficha: ✓ → Foto → recorte → PDF ligado al pendiente, 
   const foto = await fotoDeHoja(page);
   const [selector] = await Promise.all([
     page.waitForEvent("filechooser"),
-    aviso.getByRole("button", { name: "Tomar foto: Valoración preanestésica (VPA)" }).click(),
+    aviso
+      .getByRole("button", { name: "Tomar foto: Valoración preanestésica (VPA)" })
+      .click()
+      .then(() => elegirCamara(page)),
   ]);
   await selector.setFiles({ name: "vpa.jpg", mimeType: "image/jpeg", buffer: foto });
   await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar · VPA");
@@ -459,7 +463,10 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
   const foto = await fotoDeHoja(page);
   const [selector] = await Promise.all([
     page.waitForEvent("filechooser"),
-    aviso.getByRole("button", { name: "Tomar foto: Electrocardiograma" }).click(),
+    aviso
+      .getByRole("button", { name: "Tomar foto: Electrocardiograma" })
+      .click()
+      .then(() => elegirCamara(page)),
   ]);
   // La primera subida se corta.
   let cortes = 0;
@@ -545,6 +552,7 @@ test("lugar fijo: la VPA ya resuelta (sin aviso) se fotografía desde Estudios y
   const tomar = async (nombreBoton: string) => {
     const espera = page.waitForEvent("filechooser");
     await seccion.getByRole("button", { name: nombreBoton }).click();
+    await elegirCamara(page);
     await (await espera).setFiles({ name: "vpa.jpg", mimeType: "image/jpeg", buffer: foto });
     await usarRecorte(page, { detectada: true });
     await expect(page.getByRole("status").filter({ hasText: "Foto guardada" })).toBeVisible({
@@ -609,6 +617,7 @@ test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto
       name: new RegExp(`^Tomar foto: Estudio de imagen.* de ${nombre}$`),
     })
     .click();
+  await elegirCamara(page);
   await (await espera).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: foto });
   const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
   await expect(tarjeta).toContainText("Estudio de imagen");
@@ -804,6 +813,7 @@ test("iPhone (WebKit, 390 px): estudio, documento y VPA con foto → recorte →
       await aviso
         .getByRole("button", { name: "Tomar foto: Valoración preanestésica (VPA)" })
         .click();
+      await elegirCamara(page);
       const selector = await espera;
       await selector.setFiles({ name: "IMG_0003.jpg", mimeType: "image/jpeg", buffer: foto });
       await usarRecorte(page, { detectada: true });

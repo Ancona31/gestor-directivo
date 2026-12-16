@@ -13,7 +13,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
-import { fotoDeHoja, jpegDePdf, pdfSinMargen, usarRecorte } from "./apoyo/recorte";
+import { elegirCamara, fotoDeHoja, jpegDePdf, pdfSinMargen, usarRecorte } from "./apoyo/recorte";
 
 // Historial de pendientes en la ficha (docs/decisiones/2026-11-30-historial-de-pendientes.md):
 // el protocolo prequirúrgico siempre a la vista (pendiente o hecho con fecha y quién), los demás
@@ -164,6 +164,7 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
   // Agregar la foto después: cámara → recorte → PDF ligado al pendiente.
   const espera = page.waitForEvent("filechooser");
   await detalle.getByRole("button", { name: "Agregar foto" }).click();
+  await elegirCamara(page);
   await (
     await espera
   ).setFiles({ name: "ecg.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) });
@@ -221,11 +222,8 @@ test("otros pendientes: salen de la lista al resolverse, viven en su historial p
     lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }),
   ).toBeVisible();
   await expect(lista.getByRole("button", { name: "Resolver: Llamar a familiar" })).toHaveCount(0);
-  // Se resuelve aquí diciendo cómo (0401): sale de la lista activa.
+  // Se resuelve aquí con un toque (p9): sale de la lista activa.
   await lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }).click();
-  const como = page.getByRole("dialog", { name: "¿Quedó hecho?" });
-  await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
-  await como.getByRole("button", { name: "Hecho", exact: true }).click();
   await expect(
     lista.getByRole("button", { name: "Resolver: Pedir cita de rehabilitación" }),
   ).toHaveCount(0);
@@ -339,6 +337,7 @@ test("radiografías: la de la lesión es renglón del protocolo (pendiente aunqu
   const foto = await fotoDeHoja(page);
   const espera = page.waitForEvent("filechooser");
   await resultado.getByRole("button", { name: "Tomar foto: Estudio de imagen" }).click();
+  await elegirCamara(page);
   await (await espera).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: foto });
   const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
   await expect(tarjeta.getByText("Foto completa.", { exact: false })).toBeVisible({

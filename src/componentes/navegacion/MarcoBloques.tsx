@@ -98,7 +98,8 @@ export function MarcoBloques({
         data-escena
         id="contenido"
         className={clases(
-          "flex flex-1 flex-col md:pb-8 md:pl-[15.75rem]",
+          // El espacio de la barra lateral (abierta o plegada): globals.css, --reserva-barra-lateral.
+          "flex flex-1 flex-col md:pb-8 md:pl-(--reserva-barra-lateral)",
           // En el teléfono la marca de autoría (h-7, 1.75rem) va al final del contenido y ocupa
           // parte del relleno inferior: el alto total no cambia (sin desplazamiento nuevo).
           pestanas ? "pb-[calc(env(safe-area-inset-bottom)+4.75rem)]" : "pb-1",

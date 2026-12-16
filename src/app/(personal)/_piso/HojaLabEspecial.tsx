@@ -27,7 +27,7 @@ import { agregarResultadoAccion, cerrarPendienteAccion } from "./acciones-ciclo"
 import type { Resultado } from "./acciones";
 import { GrupoAjustes, RenglonAccion, RenglonCampo } from "./AjustesDelPendiente";
 import { lineaDelTiempo, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
-import { abrirCamara } from "./FotoDePendiente";
+import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 
 /** Lo que se dice si la acción ni siquiera llegó (sin red). */
 const SIN_RED = "No se pudo guardar. Revisa la conexión y vuelve a intentarlo.";
@@ -75,7 +75,7 @@ export function HojaLabEspecial({
   const resultado = texto.trim();
   const listo = resultado.length > 0 || conFoto;
 
-  async function guardarFoto(recortada: Blob) {
+  async function guardarFoto(recortada: Blob | readonly Blob[]) {
     if (!abierta) return;
     setTomada(null);
     setError(null);
@@ -213,6 +213,24 @@ export function HojaLabEspecial({
               deshabilitado={subiendo || guardando}
               data-foto-reporte=""
               data-foto-guardada={conFoto ? "" : undefined}
+            />
+            {/* De la galería (p9): una pasa por el recorte; varias hojas del reporte, en un PDF. */}
+            <RenglonAccion
+              etiqueta="Elegir de la galería"
+              valor={
+                <span className="flex items-center gap-1.5 text-acento">
+                  Fotos
+                  <Icono nombre="cuadricula" tamano={17} grosor={2.2} />
+                </span>
+              }
+              onClick={() =>
+                abrirGaleria(
+                  (fotos) => (fotos.length > 1 ? void guardarFoto(fotos) : setTomada(fotos[0])),
+                  true,
+                )
+              }
+              deshabilitado={subiendo || guardando}
+              data-galeria-reporte=""
             />
           </GrupoAjustes>
           <p

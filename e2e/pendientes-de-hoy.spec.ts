@@ -187,12 +187,10 @@ test("residente: desde Resumen, la lista por cama, hecho palomeado, cancelado ap
   );
   await foto(page, "390-1-lista");
 
-  // Hecho con el círculo del renglón (la misma acción del piso).
+  // Hecho con el círculo del renglón: el pendiente simple es un toque (p9), sin hoja.
   await tocar(renglon(page, "Hablar con la familia").locator("[data-completar]"));
-  // «Otro» se cierra diciendo cómo (la hoja de siempre del piso).
-  const hoja = page.locator("[data-hoja-otro]");
-  await hoja.locator("input").fill("Se habló con la hija");
-  await tocar(page.locator("[data-cerrar-otro]"));
+  await expect(page.locator("[data-hoja-otro]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Deshacer" })).toBeVisible();
   await expect
     .poll(
       () =>
@@ -211,6 +209,27 @@ test("residente: desde Resumen, la lista por cama, hecho palomeado, cancelado ap
   await expect(renglon(page, "Hablar con la familia").locator("[data-cierre-hoy]")).toContainText(
     "Hecho",
   );
+  // La evidencia no se pierde (p9): el clip del renglón hecho agrega la nota después del cierre.
+  await tocar(renglon(page, "Hablar con la familia").locator('[data-evidencia="hecho"]'));
+  await tocar(
+    page
+      .getByRole("dialog", { name: "Agregar evidencia" })
+      .getByRole("button", { name: "Agregar nota" }),
+  );
+  const nota = page.locator("[data-hoja-nota-evidencia]");
+  await nota.locator("input").fill("Se habló con la hija");
+  await tocar(page.locator("[data-guardar-nota]"));
+  await expect
+    .poll(
+      () =>
+        psql(
+          `select g.texto from public.pendiente_resultados_agregados g
+             join public.pendientes p on p.id = g.pendiente_id
+            where p.servicio_id = '${uuid(p.j.servicioId)}' and p.descripcion = 'Hablar con la familia'`,
+        ),
+      { timeout: 20_000 },
+    )
+    .toBe("Se habló con la hija");
   // Por cama, en orden de cama.
   await expect(page.locator("[data-tarjeta-cama]").first()).toHaveAttribute(
     "data-grupo-hoy",

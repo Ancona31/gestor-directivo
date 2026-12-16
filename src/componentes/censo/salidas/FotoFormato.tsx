@@ -17,6 +17,7 @@ export const TITULO_FORMATO_ALTA_VOLUNTARIA = "Formato de alta voluntaria firmad
 
 export function FotoFormato({ estanciaId }: { estanciaId: string }) {
   const camara = useRef<HTMLInputElement>(null);
+  const galeria = useRef<HTMLInputElement>(null);
   const subida = useFotoComoPdf(estanciaId);
   const [problema, setProblema] = useState<string | null>(null);
   // Foto recién tomada, en el paso de recorte: lo que se guarda es solo el formato.
@@ -47,6 +48,16 @@ export function FotoFormato({ estanciaId }: { estanciaId: string }) {
         tabIndex={-1}
         aria-hidden="true"
         data-entrada="formato-alta-voluntaria"
+        onChange={elegir}
+      />
+      <input
+        ref={galeria}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-entrada="formato-alta-voluntaria-galeria"
         onChange={elegir}
       />
       <TarjetaNota
@@ -84,6 +95,16 @@ export function FotoFormato({ estanciaId }: { estanciaId: string }) {
           onClick={() => camara.current?.click()}
         >
           {fase === "error" ? "Tomar otra foto" : "Tomar foto del formato"}
+        </Boton>
+      ) : null}
+      {fase !== "listo" && !ocupado ? (
+        <Boton
+          variante="plano"
+          icono="cuadricula"
+          ancho="completo"
+          onClick={() => galeria.current?.click()}
+        >
+          Elegir de la galería
         </Boton>
       ) : null}
       <RecorteDocumento

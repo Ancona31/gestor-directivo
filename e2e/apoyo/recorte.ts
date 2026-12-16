@@ -308,3 +308,12 @@ export async function pdfSinMargen(page: Page, pdf: Buffer, n = 0) {
   expect(r.blancosEnBorde, JSON.stringify(r)).toBe(0);
   return r;
 }
+
+/**
+ * «Agregar evidencia» (p9): los botones de foto de un pendiente abren primero «Tomar foto» o
+ * «Elegir de la galería». Elige la cámara (el selector de archivo se abre en ese toque).
+ */
+export async function elegirCamara(page: Page) {
+  const hoja = page.getByRole("dialog", { name: "Agregar evidencia" });
+  await hoja.getByRole("button", { name: "Tomar foto", exact: true }).click();
+}

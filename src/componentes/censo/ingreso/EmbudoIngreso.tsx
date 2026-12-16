@@ -195,7 +195,7 @@ import {
 import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
-import { abrirCamara } from "@/app/(personal)/_piso/FotoDePendiente";
+import { abrirCamara, abrirGaleria } from "@/app/(personal)/_piso/FotoDePendiente";
 import { liberarCamaFueraAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { CamasApartadas } from "@/componentes/censo/salidas/CamasApartadas";
 import { camaApartadaDe } from "@/componentes/censo/salidas/camas-apartadas";
@@ -2516,6 +2516,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     hoja={hoja}
                     hayValores={bateriaTieneValores(d.bateria)}
                     alTomar={() => abrirCamara(setHojaTomada)}
+                    alGaleria={() => abrirGaleria((f) => setHojaTomada(f[0]))}
                     alQuitar={() => setHoja(null)}
                   />
                 </>

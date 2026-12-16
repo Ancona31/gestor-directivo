@@ -184,10 +184,12 @@ test("«¿Quedó hecho?»: «No fue posible: …» sigue marcada al escribir el 
   const id = await e.crear("otro", "Hablar con el familiar");
   const ctx = await contexto(browser);
   const page = await entrarPersona(ctx, e.j, e.j.residente);
-  const f = await ficha(page, e);
-  const r = renglon(f, id);
-  await esperarHidratacion(r);
-  await r.click();
+  // El pendiente simple se completa con un toque (p9); la hoja se abre al dejar evidencia (el clip
+  // del renglón en Pendientes).
+  await page.goto("/pendientes");
+  const clip = page.locator(`[data-vigente="${id}"] [data-evidencia="hoja"]`);
+  await esperarHidratacion(clip);
+  await clip.click();
   const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   const frase = hoja.getByRole("button", { name: "No fue posible: …" });
   await frase.click();
@@ -344,15 +346,19 @@ test.describe("capturas m3", () => {
         // Residente: ¿Quedó hecho?, cierres, serie, laboratorio.
         const cr = await contexto(browser, vista.viewport, tema);
         const pr = await entrarPersona(cr, e.j, e.j.residente);
-        f = await ficha(pr, e);
-        await esperarHidratacion(renglon(f, otro));
-        await renglon(f, otro).click();
+        // «¿Quedó hecho?» se abre al dejar evidencia (p9): el clip del renglón en Pendientes.
+        await pr.goto("/pendientes");
+        const clip = pr.locator(`[data-vigente="${otro}"] [data-evidencia="hoja"]`);
+        await esperarHidratacion(clip);
+        await clip.click();
         const hecho = pr.getByRole("dialog", { name: "¿Quedó hecho?" });
         await hecho.getByRole("button", { name: "No fue posible: …" }).click();
         await hecho.getByLabel("Nota del resultado (opcional)").pressSequentially("en tomografía");
         await sinDesborde(pr);
         await foto(pr, "08-quedo-hecho");
         await salir(pr);
+        f = await ficha(pr, e);
+        await esperarHidratacion(renglon(f, transfundir));
         await renglon(f, transfundir).click();
         const cierreT = pr.getByRole("dialog").filter({ has: pr.locator("[data-hoja-cierre]") });
         await cierreT.getByRole("button", { name: "2", exact: true }).click();
