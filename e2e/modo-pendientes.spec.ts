@@ -278,7 +278,7 @@ async function alModo(page: Page, dice: string, boton: string) {
     await expect(tarjeta).toContainText(dice, { timeout: 20_000 });
     await tocar(tarjeta.getByRole("link", { name: boton }));
   }
-  await expect(page).toHaveURL(/\/pendientes$/);
+  await expect(page).toHaveURL(/\/pendientes\?vista=modo$/);
 }
 
 test("volver a entrar navegando, sin recargar: retoma donde iba", async ({ browser }) => {

@@ -198,7 +198,7 @@ test("escritorio, desde el modo pendientes: «Imprimir» llama a window.print y,
   const id = await e.crear("301", "actualizar_labs");
   const ctx = await contexto(browser, ESCRITORIO, [simularImpresora]);
   const page = await entrar(ctx, e.j.servicioId, e.j.residente);
-  await page.goto("/pendientes");
+  await page.goto("/pendientes?vista=modo");
   const modo = page.locator("[data-modo-escritorio]");
   const empezar = modo.locator("[data-caja=mio] [data-empezar]");
   await expect(empezar).toBeVisible();
@@ -852,7 +852,7 @@ for (const motor of motoresIPad) {
       const nav = await navegadorTelefono(browser, motor);
       const ctx = await contextoAparato(nav, IPAD_ACOSTADO, aparato);
       const page = await entrar(ctx, e.j.servicioId, e.j.residente);
-      await page.goto("/pendientes");
+      await page.goto("/pendientes?vista=modo");
       const modo = page.locator("[data-modo-escritorio]");
       const empezar = modo.locator("[data-caja=mio] [data-empezar]");
       await expect(empezar).toBeVisible();
