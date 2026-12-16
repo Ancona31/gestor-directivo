@@ -19,7 +19,8 @@ import {
   cierreDe,
   deAlta,
   estudiosDePendiente,
-  EMBUDO_DE_PENDIENTE,
+  cirugiaPorCerrar,
+  destinoDePendiente,
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
   tiempoDe,
@@ -127,6 +128,11 @@ export interface ContextoPendiente {
    * laboratorios); el estudio escrito aparte, con su resultado o foto.
    */
   estudios?: EstudiosDelPendiente;
+  /**
+   * «Cerrar la cirugía» de Quirófano (p1, 0970): la pantalla donde se cumple (el cierre). No se
+   * palomea ni se asigna desde el piso: tocarlo lleva ahí.
+   */
+  destino?: string;
 }
 
 /** Rol de quien mira: el jefe dirige, el médico de base asigna, el residente completa (0401). */
@@ -517,6 +523,11 @@ export function ProveedorPiso({
       const delCenso = registro.get(pendienteId);
       if (deLlamada && delCenso) deLlamada = { ...delCenso, ...deLlamada };
       const de = deLlamada;
+      // «Cerrar la cirugía» (p1): se cumple en el cierre de Quirófano, no con una palomita.
+      if (de?.destino) {
+        router.push(de.destino);
+        return;
+      }
       // La VPO/VPA viva (entregas 3 y 4): en espera o en la jefatura no se palomea; se ve qué
       // falta y quién tiene la pelota (y «Agregar algo que pidieron»).
       const h = de?.hilo ?? null;
@@ -554,9 +565,9 @@ export function ProveedorPiso({
         return;
       }
       // Los que no se palomean (Programar, "¿Va a requerir cirugía?", anotar cama): a su embudo.
-      const embudo = de ? EMBUDO_DE_PENDIENTE[de.tipo] : undefined;
-      if (de && embudo) {
-        router.push(`/censo/${de.estanciaId}/${embudo.embudo}`);
+      const embudo = de ? destinoDePendiente(de, de.estanciaId) : null;
+      if (embudo) {
+        router.push(embudo.href);
         return;
       }
       // Las preguntas del ingreso se contestan: la hoja de opciones, no una palomita (D1).
@@ -1183,5 +1194,8 @@ export function contextoPendiente(
     ...(enFicha ? { enFicha: true } : {}),
     ...(marcaDeSerie(x.datos)?.exige_foto ? { exigeFoto: true } : {}),
     ...((e) => (e ? { estudios: e } : {}))(estudiosDePendiente(x)),
+    ...((c) => (c ? { destino: destinoDePendiente(x, p.estancia_id)!.href } : {}))(
+      cirugiaPorCerrar(x),
+    ),
   };
 }

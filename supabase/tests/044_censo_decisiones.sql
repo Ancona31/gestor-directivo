@@ -401,9 +401,17 @@ begin
   -- Defunción: sin medio
   r := app.fn_egresar_censo(pg_temp.k('suplido'), 'defuncion', p_pendientes => 'no_aplican');
   assert (r ->> 'egresado')::boolean and (pg_temp.est('suplido')).egreso_medio is null;
-  -- Decidir uno por uno fuera del egreso
-  r := app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('resumen')
-                                   and tipo = 'preguntar_alergias'), 'hecho');
+  -- Decidir uno por uno fuera del egreso (0970: la pregunta del ingreso ya no se da por hecha, se
+  -- contesta; lo escrito a mano sí).
+  begin
+    perform app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.k('resumen')
+                                        and tipo = 'preguntar_alergias'), 'hecho');
+    raise exception 'debió rechazarse';
+  exception when sqlstate 'P0001' then
+    assert sqlerrm = 'Se cumple al contestar la pregunta', sqlerrm;
+  end;
+  r := app.fn_decidir_pendiente((app.fn_crear_pendiente(pg_temp.k('resumen'), 'otro', 'Llamar a familiar')).id,
+                                'hecho');
   assert r #>> '{pendiente,cierre_decision}' = 'hecho';
 end $$;
 

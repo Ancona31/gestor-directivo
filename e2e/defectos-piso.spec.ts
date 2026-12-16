@@ -190,15 +190,13 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
     const s = await sembrarCensoIngreso();
     const nombre = `Paciente Prueba Sin Respuesta ${s.sufijo}`;
     const e = await ingresoConPreguntas(s, nombre);
-    // Como quedaron los cerrados con un toque antes de D1 (no se tocan por migración).
-    const d = await dispositivoDe(s.servicioId, s.residente);
+    // Como quedaron los cerrados con un toque antes de D1 (no se tocan por migración). Desde 0970
+    // la base ya no deja palomearla: se siembra cerrada directo.
     const id = psql(
       `select id from public.pendientes where estancia_id = '${e}' and tipo = 'preguntar_alergias'`,
     );
-    const { error } = await d
-      .schema("app")
-      .rpc("fn_resolver_pendiente", { p_pendiente: uuid(id) } as never);
-    if (error) throw new Error(error.message);
+    psql(`update public.pendientes set estado = 'resuelto', cerrado_en = now(), cierre_decision = 'hecho'
+           where id = '${uuid(id)}'`);
     const { ctx, page } = await telefono(browser);
     await entrarComoResidente(page, s);
     const f = await ficha(page, e, nombre);
