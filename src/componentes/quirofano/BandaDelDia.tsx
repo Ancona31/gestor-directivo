@@ -127,7 +127,7 @@ export function BandaDelDia({
       titulo={programacion ? "Reimprimir su hoja" : "Hojas quirúrgicas"}
       descripcion={
         programacion
-          ? "Lleva la marca «Reimpresa»: sustituye a la que ya se entregó. Su QR nuevo y el anterior abren la misma cirugía."
+          ? "Lleva la marca «Reimpresa»: sustituye a la que ya se entregó. Su QR es el mismo de siempre."
           : `Una por cirugía · carta vertical · ${fechaLarga(fecha)}. Cada una con su QR para registrar cómo terminó y el código de barras de su folio. Se entregan a la jefatura de anestesia a más tardar un día antes.`
       }
       orientacion="vertical"

@@ -22,7 +22,7 @@ import {
  * separado, junto y con datos reales.
  *  1. Programar → publicar (la banda del día, un toque) → imprimir la hoja quirúrgica (la ruta de
  *     impresos, sin caché) → llega el día → el residente abre `/q/<token>` en su teléfono → cierra.
- *     El QR deja de servir: cerrar consumió TODOS los tokens de la cirugía.
+ *     Un solo QR por cirugía (0966): la reimpresión lleva el mismo; cerrada, el QR ya no sirve.
  *  2. Suspender: por causa del paciente (patología agregada) el internado vuelve DETENIDO; por causa
  *     ajena (falta de insumos), vuelve listo. Cancelar es definitivo: no vuelve a ninguna cola.
  *  3. Urgencia (el residente, en el teléfono y en la computadora) → paquete por la ruta de impresos
@@ -169,9 +169,8 @@ const pregunta = (page: Page, id: string) => page.locator(`[data-pregunta="${id}
 const estadoDe = (cirugia: string) =>
   psql(`select estado || '|' || coalesce(herida::text, '-') || '|' || coalesce(cerrada_via, '-')
           from public.cirugias where id = '${uuid(cirugia)}'`);
-const tokensVivos = (cirugia: string) =>
-  psql(`select count(*) filter (where consumido_en is null) || '/' || count(*)
-          from privado.tokens_recurso where tipo = 'cierre_cirugia' and recurso_id = '${uuid(cirugia)}'`);
+const qrDe = (cirugia: string) =>
+  psql(`select codigo_qr from public.cirugias where id = '${uuid(cirugia)}'`);
 
 /** «Urgencias N» (QY): un botón compacto en la barra (o flotante en el teléfono) con su hoja. */
 async function abrirUrgencias(page: Page) {
@@ -221,20 +220,20 @@ test.describe("de la programación al cierre por QR", () => {
              where servicio_id = '${e.servicioId}' and fecha = '${manana}'`),
     ).toBe("1");
 
-    // Imprimir su hoja quirúrgica por la ruta de impresos (sin caché): queda impresa con su token.
+    // Imprimir su hoja quirúrgica por la ruta de impresos (sin caché): queda impresa con su QR.
     const r = await page.request.get(
       `/api/quirofano/pdf?${new URLSearchParams({ tipo: "hoja_quirurgica", fecha: manana })}`,
     );
     expect(r.status()).toBe(200);
     expect(r.headers()["cache-control"]).toContain("no-store");
-    // El texto del token solo viaja en el QR: se emite otra hoja con la cuenta del jefe para leerlo.
+    // El código solo viaja en el QR: se reimprime con la cuenta del jefe para leerlo (el mismo).
     const { data: emitidas } = await (
       await clienteJefe(e.j)
     )
       .schema("app")
       .rpc("fn_emitir_hojas_quirurgicas", { p_fecha: manana, p_programaciones: [programacion] });
     const token = String((emitidas as { hojas: { token: string }[] }).hojas[0].token);
-    expect(tokensVivos(cirugia)).toBe("2/2");
+    expect(token).toBe(qrDe(cirugia));
     expect(
       psql(`select count(*) from public.impresos_quirofano
              where cirugia_id = '${cirugia}' and tipo = 'hoja_quirurgica'`),
@@ -260,10 +259,9 @@ test.describe("de la programación al cierre por QR", () => {
     await expect(movil.locator(".cz-top")).toContainText(nombre);
     await cerrarRealizada(movil);
     expect(estadoDe(cirugia)).toBe("realizada|limpia|qr");
-    // Cerrar consumió los dos tokens (el de la impresión y el de la reimpresión).
-    expect(tokensVivos(cirugia)).toBe("0/2");
+    // Cerrada: el mismo QR ya no acepta otro cierre y lo dice.
     await movil.goto(`/q/${token}`);
-    await expect(movil).toHaveURL(/\/q\/entrar\?r=usado$/);
+    await expect(movil).toHaveURL(/\/q\/entrar\?r=realizada$/);
     await tel.close();
   });
 });
@@ -398,7 +396,10 @@ test.describe("urgencia → paquete → cierre (el residente)", () => {
       psql(`select count(*) from public.impresos_quirofano
              where cirugia_id = '${cirugia}' and tipo = 'paquete_urgencia'`),
     ).not.toBe("0");
-    expect(tokensVivos(cirugia)).not.toMatch(/^0\//);
+    expect(
+      psql(`select bool_and((contenido ->> 'con_qr')::boolean) from public.impresos_quirofano
+             where cirugia_id = '${cirugia}' and tipo = 'paquete_urgencia'`),
+    ).toBe("t");
 
     // En la lista de la guardia: «Cerrar» a mano (mismo cierre que el QR), sin choques.
     await page.locator("[data-listo]").click();
@@ -415,7 +416,6 @@ test.describe("urgencia → paquete → cierre (el residente)", () => {
     await expect(page).toHaveURL(new RegExp(`/quirofano/cierre/${cirugia}$`));
     await cerrarRealizada(page);
     expect(estadoDe(cirugia)).toBe("realizada|limpia|mano");
-    expect(tokensVivos(cirugia)).toMatch(/^0\//);
     await page.goto("/quirofano");
     await expect(page.locator(`[data-cerrar-urgencia="${cirugia}"]`)).toHaveCount(0);
   });

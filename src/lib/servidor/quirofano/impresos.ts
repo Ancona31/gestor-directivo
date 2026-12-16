@@ -24,8 +24,10 @@ import { leerIdentidad, logosParaImprimir } from "../identidad";
  * lecturas (lo hace la misma función de la base). Sin caché.
  *
  *  - Hoja del día: todo el servicio.
- *  - Hojas quirúrgicas (todas las del día o las pedidas): jefe o suplente; cada hoja lleva un token
- *    de cierre nuevo en su QR (`<origen>/q/<token>`) y el código de barras de su folio.
+ *  - Hojas quirúrgicas: todas las del día (y la primera de cada cirugía), jefe o suplente; reimprimir
+ *    la de una cirugía, todo el servicio con su nombre (0966). Cada hoja lleva el QR de su cirugía
+ *    (`<origen>/q/<código>`, el mismo en cada reimpresión y al reprogramar) y el código de barras de
+ *    su folio.
  *
  * FRONTERA: hojas en papel que se entregan en mano a la jefatura de anestesia. Nada se envía a
  * ningún sistema.
@@ -46,11 +48,11 @@ export interface ImpresoQuirofano {
   hojas: number;
 }
 
-function errorDeBase(e: { code?: string; message?: string }): ErrorImpresoQuirofano {
+function errorDeBase(e: { code?: string; message?: string; hint?: string }): ErrorImpresoQuirofano {
   if (e.code === "42501")
     return new ErrorImpresoQuirofano(
       403,
-      e.message?.startsWith("Solo el jefe")
+      e.message && (e.hint === "jefatura" || e.hint === "sin_nombre")
         ? e.message
         : "Tu sesión no tiene acceso al quirófano de este servicio.",
     );
@@ -122,6 +124,31 @@ export async function generarHojasQuirurgicas(
     p_clave: clave ?? undefined,
   });
   if (error || !data) throw errorDeBase(error ?? {});
+  return pdfHojasQuirurgicas(cliente, data, origen);
+}
+
+/**
+ * Reimprimir la hoja quirúrgica de UNA cirugía por su id (detalle de «Mi servicio», ficha de Piso):
+ * la base busca su programación viva en el servicio de la sesión. Todo el servicio con su nombre, si
+ * su hoja ya se imprimió alguna vez (la primera es del jefe o su suplente).
+ */
+export async function generarHojaDeCirugia(
+  cliente: ClienteSupabase,
+  cirugia: string,
+  origen: string,
+): Promise<ImpresoQuirofano> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_reimprimir_hoja_quirurgica", { p_cirugia: cirugia });
+  if (error || !data) throw errorDeBase(error ?? {});
+  return pdfHojasQuirurgicas(cliente, data, origen);
+}
+
+async function pdfHojasQuirurgicas(
+  cliente: ClienteSupabase,
+  data: unknown,
+  origen: string,
+): Promise<ImpresoQuirofano> {
   const hojas = hojasQuirurgicasDeLaBase(data);
   if (!hojas.hojas.length)
     throw new ErrorImpresoQuirofano(409, "No hay cirugías programadas ese día.");
@@ -154,7 +181,9 @@ export type PedidoImpresoQuirofano =
       programaciones: string[] | null;
       clave: string | null;
     }
-  | { tipo: "paquete_urgencia"; cirugia: string };
+  | { tipo: "paquete_urgencia"; cirugia: string }
+  /** `{ tipo: "hoja_quirurgica", cirugia }`: reimprimir la hoja de una cirugía (0966). */
+  | { tipo: "hoja_de_cirugia"; cirugia: string };
 
 export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofano | null {
   if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) return null;
@@ -163,6 +192,11 @@ export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofa
   if (c.tipo === "paquete_urgencia") {
     if (typeof c.cirugia !== "string" || !UUID.test(c.cirugia)) return null;
     return { tipo: "paquete_urgencia", cirugia: c.cirugia };
+  }
+  if (c.tipo === "hoja_quirurgica" && c.cirugia != null) {
+    if (typeof c.cirugia !== "string" || !UUID.test(c.cirugia)) return null;
+    if (c.fecha != null || c.programaciones != null) return null;
+    return { tipo: "hoja_de_cirugia", cirugia: c.cirugia };
   }
   if (typeof c.fecha !== "string" || !FECHA.test(c.fecha)) return null;
   let programaciones: string[] | null = null;

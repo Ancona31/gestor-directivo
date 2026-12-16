@@ -7,8 +7,8 @@
 --    (el check de 0013 ya no estorba); con material pedido, hay que palomearlo; lo usado se guarda.
 --    0964: el internado dice «¿Cómo sale?» (obligatorio; en evolución, por qué; «por petición del
 --    médico de base», con su razón) y queda su salida del operado de Piso (app.fn_salida_operado).
--- 2. El QR: el token se canjea con la sesión del mismo servicio, se consume al cerrar y no se
---    reutiliza; el de la vecina no abre.
+-- 2. El QR (tokens impresos antes de 0966, que siguen sirviendo): se canjea con la sesión del mismo
+--    servicio, se consume al cerrar y ya no acepta cierre; el de la vecina no abre.
 -- 3. Suspender: causa oficial obligatoria (la de cancelación no vale en suspensión); libera la
 --    programación; la suspendida vuelve a «Suspendidas» con su causa y sale de la cola de Piso;
 --    «Mis solicitudes» muestra la causa; se reprograma sin recapturar (solo el jefe).
@@ -37,6 +37,9 @@ create or replace function pg_temp.token_de(p_cirugia uuid) returns text
 language sql as $$
   select app.token_cierre_nuevo(c.id, c.servicio_id, c.unidad_id) from public.cirugias c where c.id = p_cirugia
 $$;
+-- El QR estable de la cirugía (0966), como lo imprime la hoja.
+create or replace function pg_temp.qr(p_cirugia uuid) returns text
+language sql security definer as $$ select codigo_qr from public.cirugias where id = p_cirugia $$;
 create or replace function pg_temp.u(n text) returns uuid
 language sql immutable as $$ select ('00000000-0000-0000-0000-0000000940' || n)::uuid $$;
 create or replace function pg_temp.como(usuario uuid) returns void
@@ -198,14 +201,14 @@ begin
   foreach f in array array['app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)',
                            'app.fn_suspender(uuid, text, text, text, text, text, uuid)',
                            'app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)',
-                           'app.cirugia_de_token(bytea)', 'app.cierre_de_cirugia(uuid)', 'app.cola_suspendidas()',
+                           'app.cirugia_de_qr(text)', 'app.cierre_de_cirugia(uuid)', 'app.cola_suspendidas()',
                            'app.sin_cierre_registrado()'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
   end loop;
   assert not exists (select from pg_proc p
                       where p.pronamespace = 'app'::regnamespace
-                        and p.proname in ('fn_cerrar_cirugia', 'fn_suspender', 'fn_reprogramar', 'cirugia_de_token',
+                        and p.proname in ('fn_cerrar_cirugia', 'fn_suspender', 'fn_reprogramar', 'cirugia_de_qr',
                                           'cierre_de_cirugia', 'cola_suspendidas', 'sin_cierre_registrado')
                         and exists (select from unnest(p.proargnames) a where a in ('p_unidad', 'p_servicio', 'p_servicio_id')));
 end $$;
@@ -337,8 +340,8 @@ declare
 begin
   -- El residente escanea: el token lo lleva a la cirugía de su servicio.
   perform pg_temp.como(pg_temp.u('d6'));
-  assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok1'))) = pg_temp.k('c1');
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash('no-existe')))
+  assert app.cirugia_de_qr(pg_temp.kt('tok1')) = pg_temp.k('c1');
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', 'no-existe'))
     like 'P0002:%', 'un token que no existe no abre';
   -- El formulario: viene sin tipo de herida; el material pedido; mayor precargada.
   f := app.cierre_de_cirugia(pg_temp.k('c1'));
@@ -388,10 +391,10 @@ begin
   -- Doble toque: no cierra dos veces.
   assert (app.fn_cerrar_cirugia(pg_temp.k('c1'), pg_temp.cierre(200), 'qr', pg_temp.u('91')) ->> 'repetido')::boolean;
   -- El QR ya no sirve (los dos tokens de la cirugía se consumieron).
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1'))))
-    like 'P0001: Este QR ya se usó%';
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1b'))))
-    like 'P0001: Este QR ya se usó%';
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', pg_temp.kt('tok1')))
+    like 'P0001: Esta cirugía ya se cerró%';
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', pg_temp.kt('tok1b')))
+    like 'P0001: Esta cirugía ya se cerró%';
   -- Ya cerrada, no se cierra ni se suspende otra vez.
   assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('c1'),
            pg_temp.cierre(50), 'mano')) like 'P0001: Esta cirugía ya se cerró%';
@@ -492,9 +495,11 @@ begin
   assert not exists (select from jsonb_array_elements(app.cola_piso()) x
                       where (x ->> 'estancia_id')::uuid = pg_temp.k('p3')), 'la suspendida no está en la cola de Piso';
   assert not exists (select from app.cola_externa() x where x.id = pg_temp.k('x1')), 'ni en la de consulta externa';
-  -- Ya suspendida: no se cierra.
+  -- Ya suspendida: no se cierra; su QR lo dice en llano (0966).
   assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('x1'), pg_temp.cierre(50), 'mano'))
     like 'P0001: Esta cirugía ya se registró como suspendida%';
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', pg_temp.qr(pg_temp.k('x1'))))
+    like 'P0001: Esta cirugía se suspendió%';
   -- «Mis solicitudes» del médico que la mandó dice la causa.
   perform pg_temp.como(pg_temp.u('d5'));
   assert (select s.estado = 'suspendida' and s.suspension ->> 'causa_texto' = 'Material · falta de insumos'
@@ -511,6 +516,8 @@ begin
          and (r ->> 'reprogramada')::boolean, r::text;
   assert (app.fn_reprogramar(pg_temp.k('x1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 1, 480), 90, false,
                              pg_temp.u('93')) ->> 'repetido')::boolean, 'doble toque al reprogramar';
+  -- 0966: reprogramada, el mismo QR vuelve a abrirla.
+  assert app.cirugia_de_qr(pg_temp.qr(pg_temp.k('x1'))) = pg_temp.k('x1');
   r := app.fn_reprogramar(pg_temp.k('c3'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 1, 600), 90);
   assert (r ->> 'cirugia_id')::uuid = pg_temp.k('c3') and r ->> 'estado_paciente' = 'programado', r::text;
   assert jsonb_array_length(app.cola_suspendidas()) = 1, 'reprogramadas, salen de «Suspendidas» (queda la detenida)';
@@ -550,6 +557,8 @@ begin
            'falta_insumos')) like '22023: Falta la causa%', 'la de suspensión no vale al cancelar';
   r := app.fn_suspender(pg_temp.k('x2'), 'cancelada', 'negativa_paciente', null, null, 'mano');
   assert r ->> 'causa_texto' = 'Negativa del paciente', r::text;
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', pg_temp.qr(pg_temp.k('x2'))))
+    like 'P0001: Esta cirugía se canceló%', 'el QR de la cancelada ya no sirve';
   assert not exists (select from jsonb_array_elements(app.cola_suspendidas()) x
                       where (x ->> 'cirugia_id')::uuid = pg_temp.k('x2')), 'la cancelada no vuelve a Suspendidas';
   assert not exists (select from app.cola_externa() x where x.id = pg_temp.k('x2')), 'ni a la cola externa';
@@ -651,14 +660,14 @@ begin
            'mano')) like 'P0002:%';
   assert pg_temp.error_de(format('select app.fn_suspender(%L, %L, %L)', pg_temp.k('c3'), 'suspendida',
            'falta_camas')) like 'P0002:%';
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1'))))
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', pg_temp.kt('tok1')))
     like 'P0002:%', 'el token de A no abre en B (ni dice que ya se usó)';
   -- Las listas de B no traen nada de A (lo suyo puede estar, según la hora: su cirugía es de hoy).
   assert jsonb_array_length(app.cola_suspendidas()) = 0;
   assert not exists (select from jsonb_array_elements(app.sin_cierre_registrado()) x
                       where (x ->> 'cirugia_id')::uuid <> pg_temp.k('cb')), 'B no ve las de A sin cierre';
   -- Lo suyo sí: su token abre su cirugía; suspende la suya.
-  assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tokb'))) = pg_temp.k('cb');
+  assert app.cirugia_de_qr(pg_temp.kt('tokb')) = pg_temp.k('cb');
   perform app.fn_suspender(pg_temp.k('cb'), 'suspendida', 'falta_camas', null, null, 'qr');
   assert jsonb_array_length(app.cola_suspendidas()) = 1;
   assert (select count(*) from public.cirugia_suspensiones) = 1;
@@ -670,7 +679,7 @@ begin
   assert not exists (select from public.cirugia_suspensiones x where x.cirugia_id = pg_temp.k('cb'));
   assert not exists (select from jsonb_array_elements(app.cola_suspendidas()) x
                       where (x ->> 'cirugia_id')::uuid = pg_temp.k('cb'));
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tokb'))))
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', pg_temp.kt('tokb')))
     like 'P0002:%';
   -- Sin escritura directa.
   assert pg_temp.error_de(format($q$insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, tipo,

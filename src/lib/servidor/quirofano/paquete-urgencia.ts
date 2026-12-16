@@ -15,8 +15,8 @@ import { leerIdentidad, logosParaImprimir } from "../identidad";
  * El paquete impreso de una urgencia (quirofano-dia.md §2): solicitud con QR, laboratorios y, si se
  * piden paquetes, banco de sangre. Con el cliente de quien lo pide: la base decide si la urgencia
  * es de su servicio (`app.fn_paquete_urgencia`, 0950: de la vecina u otro servicio es «no existe»),
- * entrega un token NUEVO para el QR (solo guarda su hash) y anota la impresión en la bitácora de
- * lecturas. El QR abre `/q/<token>` (la ruta del canje y el formulario de cierre son de Q3B). Sin
+ * entrega el QR de la cirugía (0966: el mismo en cada impresión; solo mientras siga abierta) y anota
+ * la impresión en la bitácora. El QR abre `/q/<código>` (la ruta del canje y el cierre son de Q3B). Sin
  * caché de ningún tipo.
  */
 export interface PaqueteImpreso {

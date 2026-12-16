@@ -1,12 +1,12 @@
 -- Pruebas de 0952–0954 (Quirófano, integración de la etapa 3, I4): las costuras entre publicar y
 -- hojas (Q3A), cierre (Q3B), urgencias (Q3C) y retirar (QX).
 -- Dos unidades: A (a1, Ciudad de México): Ortopedia A (b1); B (a2, Tijuana): Ortopedia B (b2), la vecina.
--- 1. Un solo camino para el token: la función «para pruebas» ya no existe; el paquete de urgencia
---    emite con la pieza común y caduca a las 00:00 del día de su guardia + 30 (como la hoja); queda
---    en impresos_quirofano (tipo paquete_urgencia); cada impresión, un token nuevo.
+-- 1. Un solo camino para el QR: la función «para pruebas» ya no existe; el paquete de urgencia lleva
+--    el QR de la cirugía (0966: el mismo en cada impresión, sin token nuevo); queda en
+--    impresos_quirofano (tipo paquete_urgencia).
 -- 2. Urgencia + cierre: el tope sale de cirugia_urgencias.entrada_en (no de solicitada_en); la urgencia
 --    sin cierre entra a la lista del jefe con su folio y guardia y a un pendiente prioritario de SU
---    guardia; cerrarla consume TODOS sus tokens (el QR dice «ya se usó»), cumple el pendiente y sale
+--    guardia; cerrarla deja el QR sin servir (dice «ya se cerró»), cumple el pendiente y sale
 --    de la lista; la señal en vivo sale sin datos del paciente y la huella cambia.
 -- 3. «Mis solicitudes» trae el retiro (QX) en la misma lectura.
 -- 4. La vecina no ve ni toca nada: lista, impresos, token, paquete, huella.
@@ -207,9 +207,10 @@ begin
                            'app.quirofano_soltar_cancelada(uuid, uuid, text)', 'app.quirofano_avisar_urgencia()'] loop
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;
   end loop;
-  -- Una sola validación del token (la de la sesión de captura, con servicio y unidad).
-  assert (select count(*) from pg_proc where proname = 'cirugia_de_token' and pronamespace = 'app'::regnamespace) = 1;
-  assert pg_get_functiondef('app.cirugia_de_token(bytea)'::regprocedure) ~ 'x\.unidad_id = app\.unidad_id\(\)';
+  -- Una sola validación del QR (0966: la de la sesión de captura, con servicio y unidad).
+  assert to_regprocedure('app.cirugia_de_token(bytea)') is null;
+  assert (select count(*) from pg_proc where proname = 'cirugia_de_qr' and pronamespace = 'app'::regnamespace) = 1;
+  assert pg_get_functiondef('app.cirugia_de_qr(text)'::regprocedure) ~ 'x\.unidad_id = v_unidad';
   assert exists (select from pg_trigger where tgname = 'quirofano' and tgrelid = 'public.cirugia_urgencias'::regclass);
   assert exists (select from pg_trigger where tgname = 'quirofano_urgencia' and tgrelid = 'public.cirugias'::regclass);
   -- Una sola huella con todo lo de la etapa 3.
@@ -249,7 +250,7 @@ begin
   assert not exists (select from realtime.messages m where m.payload::text like '%Costura%'), 'la señal no lleva al paciente';
 end $$;
 
--- ── 2. Paquete: dos impresiones, dos tokens con caducidad de su guardia + 30, en impresos ────────
+-- ── 2. Paquete: dos impresiones con el MISMO QR (0966: el de la cirugía), en impresos ──────────
 set local role authenticated;
 do $$
 declare
@@ -258,14 +259,14 @@ begin
   perform pg_temp.como(pg_temp.u('d6'));
   r := app.fn_paquete_urgencia(pg_temp.k('u1'));
   perform pg_temp.guardar('tok1', null, r ->> 'token');
-  assert length(r ->> 'token') = 43 and r ->> 'impreso_id' is not null, r::text;
+  assert r ->> 'token' ~ '^[0-9a-f]{64}$' and r ->> 'impreso_id' is not null, r::text;
   r := app.fn_paquete_urgencia(pg_temp.k('u1'));
   perform pg_temp.guardar('tok2', null, r ->> 'token');
-  assert pg_temp.kt('tok1') <> pg_temp.kt('tok2');
-  -- Los dos abren la misma cirugía con la sesión del servicio (residente y médico).
-  assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok1'))) = pg_temp.k('u1');
+  assert pg_temp.kt('tok1') = pg_temp.kt('tok2'), 'reimprimir da el mismo QR';
+  -- Abre la cirugía con la sesión del servicio (residente y médico).
+  assert app.cirugia_de_qr(pg_temp.kt('tok1')) = pg_temp.k('u1');
   perform pg_temp.como(pg_temp.u('d5'));
-  assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok2'))) = pg_temp.k('u1');
+  assert app.cirugia_de_qr(pg_temp.kt('tok2')) = pg_temp.k('u1');
   -- Lo impreso se lee con la sesión del servicio (RLS).
   assert (select count(*) from public.impresos_quirofano where cirugia_id = pg_temp.k('u1')) = 2;
 end $$;
@@ -276,8 +277,8 @@ declare
   u public.cirugia_urgencias := pg_temp.fila(pg_temp.k('u1'));
 begin
   select * into t from pg_temp.tokens(pg_temp.k('u1'));
-  assert t.vivos = 2 and t.total = 2, t::text;
-  assert t.expira = app.instante_en_unidad(pg_temp.u('a1'), u.guardia + 30, 0), 'caduca como la hoja: su día + 30';
+  assert t.total = 0, 'ya no se crea un token por impresión';
+  assert (pg_temp.cx(pg_temp.k('u1'))).codigo_qr = pg_temp.kt('tok1'), 'el QR es el de la cirugía';
   assert pg_temp.impresos(pg_temp.k('u1')) = 2;
   assert (select bool_and(i.fecha = u.guardia and i.unidad_id = pg_temp.u('a1') and i.servicio_id = pg_temp.u('b1'))
             from public.impresos_quirofano i where i.cirugia_id = pg_temp.k('u1'));
@@ -316,7 +317,7 @@ set local role authenticated;
 do $$
 begin
   perform pg_temp.como(pg_temp.u('d8'));
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1')))) like 'P0002:%';
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', pg_temp.kt('tok1'))) like 'P0002:%';
   assert pg_temp.error_de(format('select app.fn_paquete_urgencia(%L)', pg_temp.k('u1'))) like 'P0002:%';
   assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L)', pg_temp.k('u1'), pg_temp.cierre())) like 'P0002:%';
   assert pg_temp.error_de(format('select app.fn_suspender(%L, %L, %L)', pg_temp.k('u1'), 'cancelada',
@@ -330,10 +331,10 @@ reset role;
 do $$
 begin
   assert (pg_temp.cx(pg_temp.k('u1'))).estado = 'programada';
-  assert (select vivos from pg_temp.tokens(pg_temp.k('u1'))) = 2;
+  assert (select total from pg_temp.tokens(pg_temp.k('u1'))) = 0;
 end $$;
 
--- ── 5. Cerrar la urgencia (médico, «Cerrar a mano»): consume TODOS sus tokens ─────────────────
+-- ── 5. Cerrar la urgencia (médico, «Cerrar a mano»): el QR ya no sirve ────────────────────────
 set local role authenticated;
 do $$
 declare
@@ -344,8 +345,7 @@ begin
   perform pg_temp.como(pg_temp.u('d5'));
   r := app.fn_cerrar_cirugia(pg_temp.k('u1'), pg_temp.cierre(), 'mano');
   assert r ->> 'estado' = 'realizada' and (r ->> 'tardio')::boolean, r::text;
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1')))) like 'P0001: Este QR ya se usó%';
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok2')))) like 'P0001: Este QR ya se usó%';
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', pg_temp.kt('tok1'))) like 'P0001: Esta cirugía ya se cerró%';
   -- Ya cerrada: el paquete sale sin QR (y se anota igual).
   assert app.fn_paquete_urgencia(pg_temp.k('u1')) ->> 'token' is null;
   perform pg_temp.cuenta(pg_temp.u('f1'));
@@ -356,7 +356,7 @@ end $$;
 reset role;
 do $$
 begin
-  assert (select vivos from pg_temp.tokens(pg_temp.k('u1'))) = 0 and (select total from pg_temp.tokens(pg_temp.k('u1'))) = 2;
+  assert (select total from pg_temp.tokens(pg_temp.k('u1'))) = 0;
   assert pg_temp.impresos(pg_temp.k('u1')) = 3;
   assert (pg_temp.pend(pg_temp.k('u1'))).estado = 'resuelto', 'el pendiente se cumple solo';
 end $$;

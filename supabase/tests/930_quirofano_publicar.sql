@@ -6,10 +6,12 @@
 --    cirugía, sí (y solo una vez). Lo que cambia después marca la programación y su historial, y la
 --    banda lo dice (movida, antes y ahora). Día pasado y día vacío no se publican.
 -- 4. Hoja del día: todo el servicio la emite; queda como impreso y en la bitácora de lecturas.
--- 5. Hojas quirúrgicas: jefe o suplente; un token de cierre por hoja (solo su hash, con servicio y
---    unidad); «reimprimir su hoja» la deja como reimpresa.
--- 6. El token: abre su cirugía con la sesión del servicio; el de la vecina no abre; consumido o
---    caducado tampoco.
+-- 5. Hojas quirúrgicas: todas las del día y la primera de cada cirugía, jefe o suplente; reimprimir
+--    la de una cirugía, todo el servicio (médico de base y residente, 0966). Cada hoja lleva el QR
+--    de su cirugía: el mismo al reimprimir y al reprogramar (0966); «reimprimir su hoja» la deja
+--    como reimpresa.
+-- 6. El QR: abre su cirugía con la sesión del servicio; el de la vecina no abre; un token impreso
+--    antes de 0966 sigue abriendo su cirugía mientras siga abierta (aunque esté consumido o venció).
 -- 7. La vecina no ve, no publica, no imprime ni toca nada de A (ids reales de A).
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad y son futuras.
 begin;
@@ -85,11 +87,10 @@ language sql security definer as $$
 $$;
 create or replace function pg_temp.hash(token text) returns bytea
 language sql immutable as $$ select sha256(convert_to(token, 'UTF8')) $$;
-create or replace function pg_temp.token_fila(token text) returns record
-language sql security definer as $$
-  select (t.tipo, t.recurso_id, t.servicio_id, t.unidad_id, t.expira_en is not null)
-    from privado.tokens_recurso t where t.token_hash = sha256(convert_to(token, 'UTF8'))
-$$;
+create or replace function pg_temp.qr(cirugia uuid) returns text
+language sql security definer as $$ select codigo_qr from public.cirugias where id = cirugia $$;
+create or replace function pg_temp.tokens() returns integer
+language sql security definer as $$ select count(*)::integer from privado.tokens_recurso where tipo = 'cierre_cirugia' $$;
 create or replace function pg_temp.consumir(token text) returns void
 language sql security definer as $$
   update privado.tokens_recurso set consumido_en = now() where token_hash = sha256(convert_to(token, 'UTF8'))
@@ -130,7 +131,8 @@ begin
 end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
--- A (a1): Ortopedia A (b1): jefe e1 (cuenta f1), médico de base c5 (equipo d5).
+-- A (a1): Ortopedia A (b1): jefe e1 (cuenta f1), médico de base c5 (equipo d5), residente c6
+--         (equipo d6).
 -- B (a2): Ortopedia B (b2): jefe e2 (cuenta f2), médico de base c8 (equipo d8).
 insert into public.unidades (id, nombre, zona_horaria) values
   (pg_temp.u('a1'), 'Hospital de prueba A', 'America/Mexico_City'),
@@ -145,19 +147,23 @@ insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censabl
 insert into auth.users (id, is_anonymous)
   select pg_temp.u(x), false from unnest(array['f1', 'f2']) x;
 insert into auth.users (id, is_anonymous)
-  select pg_temp.u(x), true from unnest(array['d5', 'd8']) x;
+  select pg_temp.u(x), true from unnest(array['d5', 'd6', 'd8']) x;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   (pg_temp.u('e1'), pg_temp.u('a1'), pg_temp.u('b1'), 'jefe', 'Jefe Ortopedia A', pg_temp.u('f1')),
   (pg_temp.u('e2'), pg_temp.u('a2'), pg_temp.u('b2'), 'jefe', 'Jefe Ortopedia B', pg_temp.u('f2')),
   (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Base Cinco', null),
-  (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), 'medico_base', 'Base Ocho Vecino', null);
+  (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), 'medico_base', 'Base Ocho Vecino', null),
+  (pg_temp.u('c6'), pg_temp.u('a1'), pg_temp.u('b1'), 'residente', 'Residente Seis', null);
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
   (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), '93000005'),
   (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), '93000008');
+insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values
+  (pg_temp.u('c6'), pg_temp.u('a1'), pg_temp.u('b1'), 'R2');
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, personal_declarado_id,
                                          nombre_fijo, compartida, origen, recordado) values
   (pg_temp.u('d5'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c5'), true, false, 'pin', true),
-  (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true);
+  (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true),
+  (pg_temp.u('d6'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c6'), true, false, 'pin', true);
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on dias to authenticated;
@@ -180,8 +186,11 @@ begin
   assert exists (select from pg_trigger where tgname = 'publicada' and tgrelid = 'public.programacion_cambios'::regclass);
   assert exists (select from pg_trigger where tgname = 'folio' and tgrelid = 'public.cirugias'::regclass);
   assert has_function_privilege('authenticated', 'app.fn_publicar_dia(date)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.cirugia_de_token(bytea)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.cirugia_de_token(bytea)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.cirugia_de_qr(text)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.cirugia_de_qr(text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_reimprimir_hoja_quirurgica(uuid)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_reimprimir_hoja_quirurgica(uuid)', 'EXECUTE');
+  assert to_regprocedure('app.cirugia_de_token(bytea)') is null, '0966: una sola validación';
   assert not has_function_privilege('authenticated', 'app.hoja_del_dia_contenido(uuid, uuid, date)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.cambios_tras_publicar(jsonb, jsonb, uuid, timestamptz)', 'EXECUTE');
 end $$;
@@ -322,39 +331,45 @@ begin
   assert pg_temp.lecturas(pg_temp.k('ih')) = 2, 'cada emisión queda en la bitácora de lecturas';
 end $$;
 
--- ── 5. Hojas quirúrgicas y 6. el token ─────────────────────────────────────────────────────────
+-- ── 5. Hojas quirúrgicas y 6. el QR ────────────────────────────────────────────────────────────
 set local role authenticated;
 do $$
 declare
   d date := pg_temp.hoy('a1') + 7;
   h jsonb;
   hoja jsonb;
-  f record;
 begin
-  -- El médico de base no las imprime (ni una).
+  -- El médico de base y el residente no imprimen todas las del día, ni la primera de una cirugía.
   perform pg_temp.como(pg_temp.u('d5'));
   assert pg_temp.error_de(format('select app.fn_emitir_hojas_quirurgicas(%L)', d)) = '42501';
-  -- El jefe: todas (tres), cada una con su token.
+  assert pg_temp.error_de(format('select app.fn_emitir_hojas_quirurgicas(%L, %L)', d,
+                                 array[pg_temp.k('p1')])) = '42501', 'la primera la imprime el jefe';
+  perform pg_temp.como(pg_temp.u('d6'));
+  assert pg_temp.error_de(format('select app.fn_emitir_hojas_quirurgicas(%L)', d)) = '42501';
+  assert pg_temp.error_de(format('select app.fn_reimprimir_hoja_quirurgica(%L)', pg_temp.k('c1'))) = '42501';
+  -- El jefe: todas (tres), cada una con el QR de su cirugía (0966: sin token nuevo).
   perform pg_temp.cuenta(pg_temp.u('f1'));
   h := app.fn_emitir_hojas_quirurgicas(d, null, gen_random_uuid());
   assert jsonb_array_length(h -> 'hojas') = 3, h::text;
   for hoja in select x from jsonb_array_elements(h -> 'hojas') x loop
-    assert length(hoja ->> 'token') = 43 and hoja ->> 'token' ~ '^[A-Za-z0-9_-]+$', hoja::text;
-    f := pg_temp.token_fila(hoja ->> 'token');
-    assert f is not null, 'se guarda el hash del token';
+    assert hoja ->> 'token' ~ '^[0-9a-f]{64}$' and hoja ->> 'token' = pg_temp.qr((hoja ->> 'cirugia_id')::uuid),
+      hoja::text;
   end loop;
+  assert pg_temp.tokens() = 0, 'ya no se crea un token por impresión';
   hoja := (select x from jsonb_array_elements(h -> 'hojas') x where (x ->> 'id')::uuid = pg_temp.k('p1'));
   perform pg_temp.guardar('tok1', null, hoja ->> 'token');
   assert hoja ->> 'folio_texto' = 'ORT-000001' and hoja -> 'cambio' = 'null'::jsonb, hoja::text;
   hoja := (select x from jsonb_array_elements(h -> 'hojas') x where (x ->> 'id')::uuid = pg_temp.k('p3'));
   assert hoja -> 'cambio' ->> 'tipo' = 'nueva', hoja::text;
-  -- Abre su cirugía con la sesión del servicio (jefe o médico).
-  assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok1'))) = pg_temp.k('c1');
+  -- Abre su cirugía con la sesión del servicio (jefe, médico o residente).
+  assert app.cirugia_de_qr(pg_temp.kt('tok1')) = pg_temp.k('c1');
   perform pg_temp.como(pg_temp.u('d5'));
-  assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok1'))) = pg_temp.k('c1');
-  -- Un hash que no es de nadie, o mal formado: «no sirve» (0952: una sola validación, la de 0941).
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash('no-existe'))) = 'P0002';
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', '\x00'::bytea)) = 'P0002';
+  assert app.cirugia_de_qr(pg_temp.kt('tok1')) = pg_temp.k('c1');
+  perform pg_temp.como(pg_temp.u('d6'));
+  assert app.cirugia_de_qr(pg_temp.kt('tok1')) = pg_temp.k('c1');
+  -- Un código que no es de nadie, o mal formado: «no sirve».
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', repeat('0', 64))) = 'P0002';
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', 'corto')) = 'P0002';
 
   -- Se mueve después de publicar y se reimprime solo su hoja: queda reimpresa.
   perform pg_temp.cuenta(pg_temp.u('f1'));
@@ -368,9 +383,20 @@ begin
   assert (select (x ->> 'reimpresa')::boolean from jsonb_array_elements(
             app.publicaciones_rango(d, d) -> 'dias' -> d::text -> 'cambios') x
            where (x ->> 'programacion_id')::uuid = pg_temp.k('p1'));
-  perform pg_temp.guardar('tok1b', null, h -> 'hojas' -> 0 ->> 'token');
-  -- El token de la hoja anterior sigue sirviendo (es la misma cirugía).
-  assert app.cirugia_de_token(pg_temp.hash(pg_temp.kt('tok1'))) = pg_temp.k('c1');
+  -- 0966: reprogramada (otra hora), la reimpresión lleva el MISMO QR y los datos nuevos.
+  assert h -> 'hojas' -> 0 ->> 'token' = pg_temp.kt('tok1'), 'reimprimir da el mismo QR';
+  assert h -> 'hojas' -> 0 -> 'cambio' -> 'ahora' ->> 'hora_inicio' = '10:00', h::text;
+  assert app.cirugia_de_qr(pg_temp.kt('tok1')) = pg_temp.k('c1');
+  -- Ya impresa, la reimprimen el médico de base y el residente (por programación o por cirugía).
+  perform pg_temp.como(pg_temp.u('d5'));
+  h := app.fn_emitir_hojas_quirurgicas(d, array[pg_temp.k('p1')]);
+  assert h -> 'hojas' -> 0 ->> 'token' = pg_temp.kt('tok1'), h::text;
+  perform pg_temp.como(pg_temp.u('d6'));
+  h := app.fn_reimprimir_hoja_quirurgica(pg_temp.k('c1'));
+  assert jsonb_array_length(h -> 'hojas') = 1 and h -> 'hojas' -> 0 ->> 'token' = pg_temp.kt('tok1')
+         and (h ->> 'fecha')::date = d, h::text;
+  assert pg_temp.error_de(format('select app.fn_reimprimir_hoja_quirurgica(%L)', gen_random_uuid())) = 'P0002';
+  perform pg_temp.cuenta(pg_temp.u('f1'));
   -- Pedir una que no es de ese día: no existe.
   assert pg_temp.error_de(format('select app.fn_emitir_hojas_quirurgicas(%L, %L)', d + 1,
                                  array[pg_temp.k('p1')])) = 'P0002';
@@ -380,19 +406,21 @@ do $$
 declare
   f record;
 begin
-  f := pg_temp.token_fila(pg_temp.kt('tok1'));
-  assert f::text = format('(cierre_cirugia,%s,%s,%s,t)', pg_temp.k('c1'), pg_temp.u('b1'), pg_temp.u('a1')), f::text;
-  assert pg_temp.impresos(pg_temp.u('b1'), 'hoja_quirurgica') = 4;
-  -- Consumido (el cierre) o caducado: ya no abre.
-  perform pg_temp.consumir(pg_temp.kt('tok1'));
-  perform pg_temp.caducar(pg_temp.kt('tok1b'));
+  -- Cada impresión y reimpresión queda en la bitácora: 3 + jefe + médico + residente.
+  assert pg_temp.impresos(pg_temp.u('b1'), 'hoja_quirurgica') = 6;
+  assert (select count(distinct i.emitido_por) from public.impresos_quirofano i
+           where i.cirugia_id = pg_temp.k('c1')) = 3;
+  -- Un QR impreso antes de 0966 (token con huella), consumido y vencido: sigue abriendo su cirugía
+  -- mientras siga abierta.
+  perform pg_temp.guardar('tokv', null, app.token_cierre_nuevo(pg_temp.k('c1'), pg_temp.u('b1'), pg_temp.u('a1')));
+  perform pg_temp.consumir(pg_temp.kt('tokv'));
+  perform pg_temp.caducar(pg_temp.kt('tokv'));
 end $$;
 set local role authenticated;
 do $$
 begin
-  perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1')))) = 'P0001', 'consumido: «ya se usó»';
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(pg_temp.kt('tok1b')))) = 'P0001', 'caducado: «venció»';
+  perform pg_temp.como(pg_temp.u('d6'));
+  assert app.cirugia_de_qr(pg_temp.kt('tokv')) = pg_temp.k('c1'), 'el token viejo sigue sirviendo';
 end $$;
 
 -- ── 7. La vecina ───────────────────────────────────────────────────────────────────────────────
@@ -402,15 +430,18 @@ declare
   h jsonb;
   tok text;
 begin
-  -- Un token vigente de A (hoja nueva de la cirugía 2).
+  -- El QR de A (hoja de la cirugía 2) y un token viejo de A.
   perform pg_temp.cuenta(pg_temp.u('f1'));
   tok := app.fn_emitir_hojas_quirurgicas(d, array[pg_temp.k('p2')]) -> 'hojas' -> 0 ->> 'token';
-  assert app.cirugia_de_token(pg_temp.hash(tok)) = pg_temp.k('c2');
-  -- B: el token de A no abre; ni con su jefe ni con su médico.
+  assert app.cirugia_de_qr(tok) = pg_temp.k('c2');
+  -- B: el QR de A no abre; ni con su jefe ni con su médico; tampoco el token viejo; no reimprime.
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(tok))) = 'P0002', 'el token de la vecina no abre';
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', tok)) = 'P0002', 'el QR de la vecina no abre';
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', pg_temp.kt('tokv'))) = 'P0002';
+  assert pg_temp.error_de(format('select app.fn_reimprimir_hoja_quirurgica(%L)', pg_temp.k('c2'))) = 'P0002';
   perform pg_temp.como(pg_temp.u('d8'));
-  assert pg_temp.error_de(format('select app.cirugia_de_token(%L::bytea)', pg_temp.hash(tok))) = 'P0002';
+  assert pg_temp.error_de(format('select app.cirugia_de_qr(%L)', tok)) = 'P0002';
+  assert pg_temp.error_de(format('select app.fn_reimprimir_hoja_quirurgica(%L)', pg_temp.k('c2'))) = 'P0002';
   -- B no ve lo publicado ni lo impreso de A, ni directo ni por funciones.
   assert not exists (select from public.publicaciones_dia);
   assert not exists (select from public.impresos_quirofano);

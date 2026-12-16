@@ -9,12 +9,19 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-const MOTIVOS: readonly MotivoQr[] = ["identificarse", "usado", "no_sirve"];
+const MOTIVOS: readonly MotivoQr[] = [
+  "identificarse",
+  "no_sirve",
+  "realizada",
+  "suspendida",
+  "cancelada",
+  "sin_fecha",
+];
 
 /**
  * Tras escanear el QR de la hoja quirúrgica sin una sesión del servicio en este teléfono: pide
- * nombre y PIN (Acceso) y vuelve al QR, que abre el cierre. Si el QR ya se usó o no es del servicio,
- * lo dice. El token llega en el fragmento (#t=…).
+ * nombre y PIN (Acceso) y vuelve al QR, que abre el cierre. Si la cirugía ya terminó (cerrada,
+ * suspendida, cancelada) o el QR no es del servicio, lo dice. El token llega en el fragmento (#t=…).
  */
 export default function PaginaEntrarQr({ searchParams }: PageProps<"/q/entrar">) {
   return (
