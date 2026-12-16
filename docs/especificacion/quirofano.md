@@ -128,3 +128,14 @@ Por construir:
 Cuándo: NO ahora. Orden que fijó Ángel: primero la tanda de correcciones de lo ya construido de Quirófano; esta función entra al empezar a construir la colegiada. Antes de construir: maqueta con contenido real ficticio para que Ángel la pruebe (regla de cambios visuales).
 
 Alcance a maquetar (por confirmar en la maqueta): para jefe y suplente, «Solicitudes de cirugía» del servicio en forma de tabla: NSS y agregado, nombre, fecha de la solicitud (día en que se atendió y se pidió la cirugía), tiempo transcurrido / espera, EG o RT (y prolongada), diagnóstico, cirugía propuesta, médico que solicita, estado (en cola, programada con su fecha, suspendida, retirada…), protocolo y vigencias, material, sangre; filtro por médico de base (y los filtros y órdenes ya decididos para la cola externa). El médico de base sigue viendo solo las suyas.
+
+## Decisiones del 16-dic
+
+- **Hoja quirúrgica** [Ángel]: «¿por qué tiene que ser un QR diferente siempre? Quisiera que fuera uno por evento» → un QR por cirugía (0966). «Que cualquiera pueda imprimir la primera impresión también»: jefe, suplente, médicos de base y residentes imprimen y reimprimen.
+- **Cierre** [Ángel]: «Piso no tiene nada que ver con el cierre quirúrgico»; alta / prealta / en evolución «se decide directamente en quirófano»; solo si el evento pasó sin cierre aparece el pendiente «Cerrar cirugía» en Piso, que abre el flujo completo de cierre.
+- **Buscador de procedimientos** [Ángel]: solo procedimientos quirúrgicos; diccionario de jerga + Claude de respaldo; campo complemento. Biopsias abiertas e infiltraciones **se quedan** en la lista. También en el ingreso de Piso («¿Qué cirugía se le hizo?»), autorizado a Quirófano.
+- **Ingreso posquirúrgico de urgencia anulado** [Ángel]: «la cirugía se quita también: no hubo procedimiento quirúrgico, no hubo cirugía».
+- **Colegiada** [Ángel]: el moderador que no es jefe sí puede editar los días y horas de la junta.
+- **PDF del Cuadro Básico del IMSS** [Ángel]: es público; se queda en el repositorio.
+- **Forma de trabajo** [Ángel]: el orquestador coordina, los agentes Opus hacen; sin baterías completas locales; la completa la corre GitHub una vez.
+- Etapas 4 y 5: siguen detenidas hasta nueva indicación.
