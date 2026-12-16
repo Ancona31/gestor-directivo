@@ -16,6 +16,7 @@ import { FICHA_FORMATO } from "@/lib/dominio/formatos";
 import { RUTA_CENSO_IMPRESO } from "../../censo/imprimir";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
 import { useVista } from "./contexto-vista";
+import { ImprimirTodas } from "./ImprimirTodas";
 
 const RUTA_PENDIENTES_IMPRESO = "/api/pendientes-de-hoy/impreso";
 
@@ -29,7 +30,7 @@ const OPCIONES: readonly { etiqueta: string; icono: NombreIcono; datos: string }
  * Imprimir y compartir desde Pendientes (maqueta aprobada), con lo que ya existe:
  *  - «Imprimir solicitudes»: las que faltan por imprimir (primer tiempo de 0401), cada una con la
  *    hoja de su formato (HojaSolicitud del piso: vista previa, folio y, al imprimir, el pendiente
- *    pasa a «recabar»). No hay un PDF con todas juntas: se imprimen una por una.
+ *    pasa a «recabar»), y «Imprimir todas» (p9): un solo PDF con todas (`ImprimirTodas`).
  *  - «Imprimir censo»: el PDF del censo del servicio (`/api/censo/impreso`, como está en la
  *    jefatura) en la hoja de imprimir de siempre (`HojaImprimirPDF`).
  *  - «Compartir PDF»: la hoja de compartir del dispositivo con el PDF de los pendientes o del censo
@@ -172,9 +173,17 @@ function HojaSolicitudes({
       abierto={abierto}
       alCerrar={alCerrar}
       titulo="Imprimir solicitudes"
-      descripcion="Las que faltan por imprimir. Cada una abre su formato con vista previa; al imprimirla, el pendiente pasa a «falta recabar»."
+      descripcion="Las que faltan por imprimir: todas juntas en un PDF, o una por una con su vista previa. Al imprimirla, el pendiente pasa a «falta recabar»."
       tamano="mediano"
     >
+      {faltan.length > 1 ? (
+        <ImprimirTodas
+          key={faltan.map((f) => f.vigente.x.id).join(",")}
+          pendientes={faltan.map((f) => f.vigente.x.id)}
+          marcar={!asigna}
+          alTerminar={alCerrar}
+        />
+      ) : null}
       {faltan.length ? (
         <ul role="list" className="flex list-none flex-col pl-0" data-solicitudes-por-imprimir="">
           {faltan.map(({ p, vigente }) => {

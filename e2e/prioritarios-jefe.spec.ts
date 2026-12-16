@@ -204,10 +204,8 @@ test("el jefe marca desde la ficha → aviso a todos con «Enterado» → «Voy 
   await expect(rellenos(tres)).toHaveCount(1);
 
   await hecho.click();
-  // «Otro» se cierra diciendo cómo (0401): una frase de un toque.
-  const como = dos.getByRole("dialog", { name: "¿Quedó hecho?" });
-  await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
-  await como.getByRole("button", { name: "Hecho", exact: true }).click();
+  // «Otro» se cierra con un toque (p9): sin «¿Quedó hecho?».
+  await expect(dos.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
   await expect(dos.locator("[data-franja-prioritarios]")).toHaveCount(0, { timeout: 20_000 });
 
   // El jefe: «Mis prioritarios» dice el hecho del día y cuánto tardó.

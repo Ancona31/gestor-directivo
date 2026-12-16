@@ -45,7 +45,7 @@ import {
 import { capturarBateriaAccion, leerBateriasAccion } from "./acciones-adjuntos";
 import { usePiso } from "./contexto";
 import { useVersionEnVivo } from "./EnVivo";
-import { abrirCamara } from "./FotoDePendiente";
+import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { EditarLab } from "./LabsPersonalizados";
 import {
@@ -265,13 +265,22 @@ export function LabsPorBateria({
                 />
               ))}
               {b.id && fotos.length === 0 ? (
-                <FilaLista
-                  accion
-                  titulo="Agregar foto de la hoja"
-                  onClick={() =>
-                    abrirCamara((foto) => setHojaPara({ bateriaId: b.id as string, foto }))
-                  }
-                />
+                <>
+                  <FilaLista
+                    accion
+                    titulo="Agregar foto de la hoja"
+                    onClick={() =>
+                      abrirCamara((foto) => setHojaPara({ bateriaId: b.id as string, foto }))
+                    }
+                  />
+                  <FilaLista
+                    accion
+                    titulo="Elegir la hoja de la galería"
+                    onClick={() =>
+                      abrirGaleria((f) => setHojaPara({ bateriaId: b.id as string, foto: f[0] }))
+                    }
+                  />
+                </>
               ) : null}
             </Lista>
           );
@@ -651,6 +660,7 @@ export function CapturarLabs({
                 hoja={hoja}
                 hayValores={bateriaTieneValores(b)}
                 alTomar={() => abrirCamara(setTomada)}
+                alGaleria={() => abrirGaleria((f) => setTomada(f[0]))}
                 alQuitar={() => setHoja(null)}
               />
             }

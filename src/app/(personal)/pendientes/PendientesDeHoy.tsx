@@ -497,7 +497,7 @@ const ATAJOS: [string[], string][] = [
   [["↑", "↓"], "moverse"],
   [["Espacio"], "completar"],
   [["Intro"], "abrir"],
-  [["F"], "foto"],
+  [["F"], "evidencia"],
   [["/"], "buscar"],
   [["Esc"], "salir"],
 ];

@@ -167,12 +167,10 @@ test.describe("residente", () => {
     await expect(opciones).toBeHidden();
 
     // Lo marca hecho y lo deshace: vuelve con sus 4 días (antes volvía a "hace un momento").
-    // «Otro» se cierra diciendo cómo (0401): una frase de un toque y «Hecho».
+    // «Otro» se cierra con un toque (p9): sin hoja; la barra «Sigue» ofrece «Deshacer».
     await renglon.click();
-    const como = page.getByRole("dialog", { name: "¿Quedó hecho?" });
-    await como.getByRole("button", { name: "Hecho, sin novedad" }).click();
-    await como.getByRole("button", { name: "Hecho", exact: true }).click();
-    const aviso = page.getByRole("status").filter({ hasText: "Hecho, sin novedad" });
+    await expect(page.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
+    const aviso = page.locator("[data-barra-sigue]").filter({ hasText: e.viejo });
     await aviso.getByRole("button", { name: "Deshacer" }).click();
     await expect(f.getByRole("button", { name: `Resolver: ${e.viejo}` })).toContainText(
       "hace 4 días",

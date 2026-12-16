@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
-import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
+import { elegirCamara, fotoDeHoja, usarRecorte } from "./apoyo/recorte";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -166,10 +166,12 @@ const fotos = (id: string) =>
   );
 
 /** Toma la foto: el selector de archivo que abre la cámara, y «Usar así» en el recorte. */
-async function tomarFoto(page: Page, boton: Locator, nombre: string) {
+async function tomarFoto(page: Page, boton: Locator, nombre: string, menu = true) {
   const imagen = await fotoDeHoja(page);
   const elegir = page.waitForEvent("filechooser");
   await boton.click();
+  // «Agregar evidencia» (p9): cámara o galería; la hoja del reporte abre la cámara directo.
+  if (menu) await elegirCamara(page);
   await (await elegir).setFiles({ name: nombre, mimeType: "image/jpeg", buffer: imagen });
   await usarRecorte(page, { completa: true });
 }
@@ -249,7 +251,7 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
   await renglon(f, /Procalcitonina/).click();
   hoja = page.locator("dialog[open]").filter({ has: page.locator("[data-hoja-especial]") });
   await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
-  await tomarFoto(page, hoja.locator("[data-foto-reporte]"), "reporte.jpg");
+  await tomarFoto(page, hoja.locator("[data-foto-reporte]"), "reporte.jpg", false);
   await expect(hoja.locator("[data-foto-reporte]")).toHaveAttribute("data-foto-guardada", "", {
     timeout: 30_000,
   });

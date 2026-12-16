@@ -41,7 +41,7 @@ import {
   residentesParaAsignarAccion,
 } from "./acciones-ciclo";
 import { marcarPrioritarioAccion } from "./acciones-prioritarios";
-import { abrirCamara } from "./FotoDePendiente";
+import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { esFraseACompletar, fraseDeLaNota, FRASES_OTRO, textoDeFrase } from "./frases-del-cierre";
 import { RenglonPara } from "./PedirPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
@@ -387,7 +387,7 @@ export function HojaOtro({
   const faltaFoto = Boolean(abierta?.exigeFoto) && !conFoto;
   const listo = !nota.trim().endsWith(":") && !faltaFoto;
 
-  async function guardarFoto(recortada: Blob) {
+  async function guardarFoto(recortada: Blob | readonly Blob[]) {
     if (!abierta) return;
     setTomada(null);
     setError(null);
@@ -491,6 +491,24 @@ export function HojaOtro({
               deshabilitado={subiendo || guardando}
               data-foto-evidencia=""
               data-foto-guardada={conFoto ? "" : undefined}
+            />
+            {/* De la galería (p9): una pasa por el recorte; varias van juntas en un PDF. */}
+            <RenglonAccion
+              etiqueta="Elegir de la galería"
+              valor={
+                <span className="flex items-center gap-1.5 text-acento">
+                  {conFoto ? "Agregar más" : "Fotos"}
+                  <Icono nombre="cuadricula" tamano={17} grosor={2.2} />
+                </span>
+              }
+              onClick={() =>
+                abrirGaleria(
+                  (fotos) => (fotos.length > 1 ? void guardarFoto(fotos) : setTomada(fotos[0])),
+                  true,
+                )
+              }
+              deshabilitado={subiendo || guardando}
+              data-galeria-evidencia=""
             />
           </GrupoAjustes>
           <p

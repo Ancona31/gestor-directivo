@@ -15,12 +15,19 @@
  * el piso), también después de resuelto. Se ve en "Estudios y labs" y en la entrega de guardia
  * como los demás adjuntos.
  *
- * La entrada de la cámara se crea en el momento del toque, dentro del <dialog> abierto si lo hay
- * (lo de fuera de un diálogo modal queda inerte), para que la cámara abra en el mismo gesto.
+ * Evidencia en CUALQUIER pendiente (p9, 0979; Ángel, 16 dic: «que se pueda anexar evidencia
+ * fotográfica… cualquier pendiente»): los demás tipos guardan la foto como documento recortado,
+ * titulado «Evidencia: <pendiente>». Siempre con cámara Y galería («también debe haber una opción
+ * donde se puedan anexar fotos de la galería»): de la galería se pueden elegir varias a la vez y van
+ * juntas, una por página, en un solo PDF (sin recorte: ya son fotos hechas); una sola pasa por el
+ * recorte como la de la cámara. Las radiografías, una a la vez (son estudio, no documento).
+ *
+ * La entrada de la cámara o la galería se crea en el momento del toque, dentro del <dialog> abierto
+ * si lo hay (lo de fuera de un diálogo modal queda inerte), para que se abra en el mismo gesto.
  * Si el guardado falla, una tarjeta dice por qué (con referencia), conserva la foto y ofrece
  * Reintentar; nada se pierde en silencio.
  */
-import { forwardRef, useImperativeHandle, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
@@ -44,62 +51,109 @@ export type TipoObjetivoFoto = TipoPendienteConFoto | "curacion";
 export const fotoAlCompletar = (t: TipoPendiente): t is TipoObjetivoFoto =>
   pendienteConFoto(t) || t === "curacion";
 
-/** La foto completa va como estudio de imagen (Rx); las demás, recortadas como documento. */
-const esEstudio = (t: TipoObjetivoFoto): t is TipoPendienteConFoto =>
-  t !== "curacion" && fotoEsEstudio(t);
-
 export interface ObjetivoFoto {
   pendienteId: string;
   estanciaId: string;
-  tipo: TipoObjetivoFoto;
+  /** Cualquier pendiente (0979); VPO, VPA, ECG, Rx y curación conservan su título y su camino. */
+  tipo: TipoPendiente;
+  /** El texto del pendiente: titula la evidencia de los demás tipos («Evidencia: …»). */
+  texto?: string;
   /** Nombre del paciente, para los avisos. */
   paciente?: string;
 }
 
+/** De dónde sale la foto: la cámara o la galería del dispositivo. */
+export type OrigenFoto = "camara" | "galeria";
+
 export interface ControlFotoPendiente {
-  /** Abre la cámara (debe llamarse dentro del toque: el navegador lo exige). */
-  tomar: (o: ObjetivoFoto) => void;
+  /** Abre la cámara o la galería (debe llamarse dentro del toque: el navegador lo exige). */
+  tomar: (o: ObjetivoFoto, origen?: OrigenFoto) => void;
 }
 
-/** Título del documento: el nombre del pendiente ("Valoración preanestésica (VPA)"). */
-export const tituloFotoPendiente = (tipo: TipoPendiente) => ETIQUETA_PENDIENTE[tipo];
+/**
+ * Título del documento: el nombre del pendiente ("Valoración preanestésica (VPA)"); en los demás
+ * (0979), «Evidencia: <texto del pendiente>».
+ */
+export const tituloFotoPendiente = (tipo: TipoPendiente, texto?: string) =>
+  fotoAlCompletar(tipo) || !texto?.trim()
+    ? ETIQUETA_PENDIENTE[tipo]
+    : `Evidencia: ${texto.trim()}`.slice(0, 80);
 
 /** Abreviatura para títulos cortos. */
-export const cortoPendiente = (t: TipoObjetivoFoto) =>
-  t === "curacion"
-    ? "Curación"
-    : t === "ecg"
-      ? "ECG"
-      : t === "rx_lesion"
-        ? "Rx de la lesión"
-        : t === "rx_torax"
-          ? "Tele de tórax"
-          : t === "rx_control"
-            ? "Rx de control"
-            : t.toUpperCase();
+export const cortoPendiente = (t: TipoPendiente) =>
+  !fotoAlCompletar(t)
+    ? "Evidencia"
+    : t === "curacion"
+      ? "Curación"
+      : t === "ecg"
+        ? "ECG"
+        : t === "rx_lesion"
+          ? "Rx de la lesión"
+          : t === "rx_torax"
+            ? "Tele de tórax"
+            : t === "rx_control"
+              ? "Rx de control"
+              : t.toUpperCase();
+
+/** Las radiografías van como estudio (una foto completa); lo demás, como documento. */
+const esEstudioDe = (t: TipoPendiente): t is TipoPendienteConFoto =>
+  pendienteConFoto(t) && fotoEsEstudio(t);
+
+/** Fotos de la galería que van juntas en un PDF (cuota de 60 MB por internamiento: sobra). */
+export const MAX_FOTOS_GALERIA = 10;
 
 let entradaVigente: HTMLInputElement | null = null;
 
-/** Abre la cámara con una entrada creada en el momento, dentro del diálogo abierto si lo hay. */
-export function abrirCamara(alElegir: (f: File) => void) {
+/**
+ * El diálogo donde se tocó (el que tiene el foco) o, si no, el último abierto: con varios abiertos
+ * (la hoja «Agregar evidencia» sobre el detalle de un pendiente) solo el de arriba no está inerte.
+ */
+function dialogoArriba(): Element | null {
+  const conFoco = document.activeElement?.closest("dialog[open]");
+  if (conFoco) return conFoco;
+  const abiertos = document.querySelectorAll("dialog[open]:not([data-cerrando])");
+  return abiertos[abiertos.length - 1] ?? document.querySelector("dialog[open]");
+}
+
+function abrirEntrada(
+  { camara, multiple }: { camara: boolean; multiple: boolean },
+  alElegir: (f: File[]) => void,
+) {
   entradaVigente?.remove();
   const i = document.createElement("input");
   i.type = "file";
   i.accept = "image/*";
-  i.setAttribute("capture", "environment");
+  if (camara) i.setAttribute("capture", "environment");
+  if (multiple) i.multiple = true;
   i.className = "sr-only";
   i.tabIndex = -1;
   i.setAttribute("aria-hidden", "true");
-  i.dataset.entrada = "foto-pendiente";
+  i.dataset.entrada = camara ? "foto-pendiente" : "galeria-pendiente";
   i.addEventListener("change", () => {
-    const f = i.files?.[0];
+    const fotos = [...(i.files ?? [])].filter((f) => f.type.startsWith("image/"));
     i.remove();
     if (entradaVigente === i) entradaVigente = null;
-    if (f && f.type.startsWith("image/")) alElegir(f);
+    if (fotos.length) alElegir(fotos.slice(0, MAX_FOTOS_GALERIA));
   });
-  (document.querySelector("dialog[open]") ?? document.body).appendChild(i);
+  (dialogoArriba() ?? document.body).appendChild(i);
   entradaVigente = i;
   i.click();
+}
+
+/** Abre la cámara con una entrada creada en el momento, dentro del diálogo abierto si lo hay. */
+export function abrirCamara(alElegir: (f: File) => void) {
+  abrirEntrada({ camara: true, multiple: false }, (f) => alElegir(f[0]));
+}
+
+/** Abre la galería (o los archivos, en escritorio); con `multiple`, varias fotos a la vez. */
+export function abrirGaleria(alElegir: (f: File[]) => void, multiple = false) {
+  abrirEntrada({ camara: false, multiple }, alElegir);
+}
+
+/** Cámara o galería, según lo que se eligió; la galería da una sola foto. */
+export function abrirFoto(origen: OrigenFoto, alElegir: (f: File) => void) {
+  if (origen === "galeria") abrirGaleria((f) => alElegir(f[0]));
+  else abrirCamara(alElegir);
 }
 
 export const FotoDePendiente = forwardRef<
@@ -110,25 +164,32 @@ export const FotoDePendiente = forwardRef<
     alGuardando: (o: ObjetivoFoto) => void;
   }
 >(function FotoDePendiente({ alGuardar, alGuardando }, ref) {
-  const [captura, setCaptura] = useState<{ objetivo: ObjetivoFoto; foto: File } | null>(null);
+  const [captura, setCaptura] = useState<{ objetivo: ObjetivoFoto; fotos: File[] } | null>(null);
   const [problema, setProblema] = useState(false);
 
   useImperativeHandle(ref, () => ({
-    tomar: (o) => abrirCamara((foto) => setCaptura({ objetivo: o, foto })),
+    tomar: (o, origen = "camara") => {
+      const elegir = (fotos: File[]) => setCaptura({ objetivo: o, fotos });
+      if (origen === "camara") abrirCamara((f) => elegir([f]));
+      // La radiografía es un estudio: una foto a la vez. Lo demás, varias juntas en un PDF.
+      else abrirGaleria(elegir, !esEstudioDe(o.tipo));
+    },
   }));
 
   if (!captura) return null;
-  const { objetivo, foto } = captura;
+  const { objetivo, fotos } = captura;
+  const foto = fotos[0];
   const terminar = (ok: boolean) => {
-    if (ok) alGuardar(objetivo, !esEstudio(objetivo.tipo));
+    if (ok) alGuardar(objetivo, !esEstudioDe(objetivo.tipo));
     setCaptura(null);
     setProblema(false);
   };
   const tipo = objetivo.tipo;
-  if (esEstudio(tipo)) {
+  const clave = `${objetivo.pendienteId}:${fotos.map((f) => `${f.name}:${f.lastModified}:${f.size}`).join("|")}`;
+  if (esEstudioDe(tipo)) {
     return (
       <SubirEstudio
-        key={`${objetivo.pendienteId}:${foto.name}:${foto.lastModified}:${foto.size}`}
+        key={clave}
         abierto
         alCerrar={() => terminar(false)}
         estanciaId={objetivo.estanciaId}
@@ -141,9 +202,9 @@ export const FotoDePendiente = forwardRef<
   }
   return (
     <GuardarFoto
-      key={`${objetivo.pendienteId}:${foto.name}:${foto.lastModified}:${foto.size}`}
+      key={clave}
       objetivo={objetivo}
-      foto={foto}
+      fotos={fotos}
       problema={problema}
       alProblema={setProblema}
       alGuardando={alGuardando}
@@ -154,33 +215,43 @@ export const FotoDePendiente = forwardRef<
 
 function GuardarFoto({
   objetivo,
-  foto: tomada,
+  fotos,
   problema,
   alProblema,
   alGuardando,
   alTerminar,
 }: {
   objetivo: ObjetivoFoto;
-  foto: File;
+  fotos: File[];
   problema: boolean;
   alProblema: (v: boolean) => void;
   alGuardando: (o: ObjetivoFoto) => void;
   alTerminar: (ok: boolean) => void;
 }) {
   const subida = useFotoComoPdf(objetivo.estanciaId);
-  // La foto sigue en el paso de recorte hasta "Usar así".
-  const [foto, setFoto] = useState<File | null>(tomada);
-  const titulo = tituloFotoPendiente(objetivo.tipo);
+  const varias = fotos.length > 1;
+  // Una foto sigue en el paso de recorte hasta "Usar así"; varias de la galería van directo.
+  const [foto, setFoto] = useState<File | null>(varias ? null : fotos[0]);
+  const titulo = tituloFotoPendiente(objetivo.tipo, objetivo.texto);
+  const empezada = useRef(false);
 
-  async function guardar(recortada?: Blob) {
+  async function guardar(recortadas?: Blob | readonly Blob[]) {
     alGuardando(objetivo);
     const ok = await subida.guardar(
-      recortada,
-      recortada ? { titulo, pendienteId: objetivo.pendienteId } : undefined,
+      recortadas,
+      recortadas ? { titulo, pendienteId: objetivo.pendienteId } : undefined,
     );
     if (ok) alTerminar(true);
     else alProblema(true);
   }
+
+  // Varias de la galería: se arman y se suben al elegirlas (sin otro toque).
+  useEffect(() => {
+    if (!varias || empezada.current) return;
+    empezada.current = true;
+    void guardar(fotos);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una sola vez, al elegirlas
+  }, []);
 
   const ocupado = subida.fase === "preparando" || subida.fase === "subiendo";
   return (
@@ -200,7 +271,7 @@ function GuardarFoto({
         alCerrar={() => {
           if (!ocupado) alTerminar(false);
         }}
-        titulo="No se guardó la foto"
+        titulo={varias ? "No se guardaron las fotos" : "No se guardó la foto"}
         descripcion={`${titulo}${objetivo.paciente ? ` · ${objetivo.paciente}` : ""}`}
         tamano="chico"
         cerrarConVelo={false}
@@ -212,7 +283,7 @@ function GuardarFoto({
               </Boton>
             ) : null}
             <Boton variante="gris" onClick={() => alTerminar(false)} disabled={ocupado}>
-              Descartar la foto
+              {varias ? "Descartar las fotos" : "Descartar la foto"}
             </Boton>
           </>
         }
@@ -225,7 +296,8 @@ function GuardarFoto({
             {subida.error?.texto ?? "No se pudo guardar la foto."}
           </Aviso>
           <p className="px-1 text-pie text-texto-secundario">
-            La foto se conserva aquí hasta que la guardes o la descartes; el pendiente no cambia.
+            {varias ? "Las fotos se conservan" : "La foto se conserva"} aquí hasta que la guardes o
+            la descartes; el pendiente no cambia.
           </p>
         </div>
       </Modal>

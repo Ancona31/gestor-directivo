@@ -305,7 +305,8 @@ begin
   assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', cancelado, 'x')) like 'P0001:%';
   curacion := (app.fn_crear_pendiente(e, 'curacion')).id;
   perform app.fn_resolver_pendiente(curacion);
-  assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', curacion, 'x')) like '22023:%';
+  -- 0979 (p9): la nota agregada vale para cualquier pendiente hecho, no solo el laboratorio especial.
+  perform app.fn_agregar_resultado_pendiente(curacion, 'Herida limpia', null);
   assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', pg_temp.k('lab_p'), '   '))
          like '22023:%';
   assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', pg_temp.k('lab_p'), repeat('x', 301)))
@@ -365,7 +366,7 @@ do $$
 begin
   -- En A nada cambió por la vecina.
   assert (select count(*) from public.pendiente_resultados_agregados
-           where servicio_id = '00000000-0000-0000-0000-0000000670b1') = 3;
+           where servicio_id = '00000000-0000-0000-0000-0000000670b1') = 4;  -- 3 + la curación (0979)
   assert not exists (select from public.pendiente_resultados_agregados
                       where servicio_id = '00000000-0000-0000-0000-0000000670b1'
                         and creado_por = '00000000-0000-0000-0000-0000000670c9');
