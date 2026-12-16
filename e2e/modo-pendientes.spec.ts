@@ -126,7 +126,7 @@ test("tanda de punta a punta en el teléfono: Empezar, Hecho, Hecho, Hecho, al c
   const p = await piso(["305", "301", "302"]);
   for (const c of ["305", "301", "302"]) await pendiente(p, c, "solicitar_ambulancia");
   const page = await entrar(browser, p, p.j.residente);
-  await page.goto("/pendientes");
+  await page.goto("/pendientes?vista=modo");
   const t = telefono(page);
   // Pantalla completa: sin pestañas.
   await expect(page.getByRole("link", { name: "Censo", exact: true }).first()).toBeHidden();
@@ -154,7 +154,7 @@ test("«No se pudo» con motivo: se anota con mi nombre y lo dice al corriente",
   const p = await piso(["307"]);
   const id = await pendiente(p, "307", "curacion");
   const page = await entrar(browser, p, p.j.residente);
-  await page.goto("/pendientes");
+  await page.goto("/pendientes?vista=modo");
   const t = telefono(page);
   await tocar(t.locator("[data-empezar]"));
   await expect(t.locator("[data-tarea]")).toContainText("la 307");
@@ -187,7 +187,7 @@ test("un prioritario del jefe interrumpe el modo en el acto; la tanda queda en p
   await pendiente(p, "302", "solicitar_ambulancia");
   const otro = await pendiente(p, "308", "otro", "Interconsulta a Hematología");
   const page = await entrar(browser, p, p.j.residente);
-  await page.goto("/pendientes");
+  await page.goto("/pendientes?vista=modo");
   const t = telefono(page);
   await expect(t.locator("[data-propuesta]")).toContainText("Solicitar ambulancias (2)");
   await tocar(t.locator("[data-empezar]"));
@@ -220,8 +220,8 @@ test("dos residentes a la vez: lo que toma uno sale de la propuesta del otro", a
   await pendiente(p, "310", "curacion");
   const uno = await entrar(browser, p, p.j.residente, ESCRITORIO);
   const dos = await entrar(browser, p, p.dos, ESCRITORIO);
-  await uno.goto("/pendientes");
-  await dos.goto("/pendientes");
+  await uno.goto("/pendientes?vista=modo");
+  await dos.goto("/pendientes?vista=modo");
   const e1 = escritorio(uno);
   const e2 = escritorio(dos);
   await expect(e1.locator("[data-caja=mio] [data-propuesta]")).toContainText(
@@ -324,11 +324,14 @@ test("solo residentes: el médico de base no entra ni lo ve en el menú", async 
   const p = await piso([]);
   const base = await entrar(browser, p, p.j.medicos[0], ESCRITORIO);
   await expect(base.getByRole("link", { name: "Modo pendientes" })).toHaveCount(0);
-  await base.goto("/pendientes");
-  // El modo es de residentes; el médico de base ve «Pendientes de hoy» (sin el modo).
-  await expect(base.getByRole("heading", { name: "Pendientes de hoy" })).toBeVisible();
+  // p3: la lista de pendientes es de todos; el modo «uno por uno», solo de residentes.
+  await base.goto("/pendientes?vista=modo");
+  // El modo es de residentes; el médico de base ve la lista «Pendientes» (sin el modo).
+  await expect(base.getByRole("heading", { name: "Pendientes", exact: true })).toBeVisible();
   await expect(base.locator("[data-tarea]")).toHaveCount(0);
   await expect(base.locator("[data-volver-modo]")).toHaveCount(0);
   const r = await entrar(browser, p, p.j.residente, ESCRITORIO);
-  await expect(r.getByRole("link", { name: "Modo pendientes" })).toBeVisible();
+  await expect(r.getByRole("link", { name: "Pendientes", exact: true }).first()).toBeVisible();
+  await r.goto("/pendientes");
+  await expect(r.locator("[data-volver-modo]")).toBeVisible({ timeout: 20_000 });
 });

@@ -472,7 +472,7 @@ test("nombre largo: tarjeta del pase (390), modo pendientes (390 y 1280) y censo
       expect(await sinDesborde()).toBe(true);
       await foto(page, "390-3-pase-nombre-largo");
     }
-    await page.goto("/pendientes");
+    await page.goto("/pendientes?vista=modo");
     // El modo lo recorta con «…» donde no cabe: lo visible empieza igual.
     await expect(
       page

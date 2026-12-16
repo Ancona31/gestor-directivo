@@ -484,23 +484,7 @@ select jsonb_build_object(
     'prealtas', coalesce((select jsonb_agg(jsonb_build_object('estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama,
                                                               'prealta_hasta', a.prealta_hasta) order by a.prealta_hasta)
                             from act a where a.estado = 'prealta' and a.prealta_hasta > now()), '[]'::jsonb)),
-  'preparar_manana', coalesce((
-    select jsonb_agg(jsonb_build_object(
-             'cirugia_id', cp.cirugia_id, 'estancia_id', a.id, 'nombre', a.nombre, 'cama', a.cama,
-             'fecha_cirugia', cp.fecha_cirugia,
-             'procedimiento', coalesce(c.procedimiento_planeado_texto,
-                                       (select p.nombre from public.cat_procedimientos p where p.id = c.procedimiento_planeado_id)),
-             'anticoagulante', a.anticoagulante, 'anticoagulante_detalle', a.anticoagulante_detalle,
-             'tareas', jsonb_build_object(
-               'ayuno', cp.ayuno_en is not null,
-               'indicaciones', cp.indicaciones_en is not null,
-               'suspender_anticoagulante', case when a.anticoagulante then cp.suspender_anticoagulante_en is not null end,
-               'antibiotico', cp.antibiotico_en is not null))
-           order by a.cama nulls last, a.nombre)
-      from public.cirugia_preparacion cp
-      join public.cirugias c on c.id = cp.cirugia_id and c.estado = 'programada'
-      join act a on a.id = cp.estancia_id
-     where cp.fecha_cirugia = (select hoy from g) + 1), '[]'::jsonb),
+  'preparar_manana', app.hoy_en_el_piso() -> 'preparar_manana',  -- p3 (0974): de los pendientes (se prueba en 973_pendientes_fuente_unica.sql)
   'ocupacion', (select to_jsonb(o) from app.ocupacion_servicio((select id from s)) o)
 )
 $function$

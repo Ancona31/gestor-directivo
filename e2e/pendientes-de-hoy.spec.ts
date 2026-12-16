@@ -14,11 +14,12 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * Pendientes de hoy (u3; 0575; docs/especificacion/origen/pendientes-de-hoy.md): la hoja de lo que
- * salió hoy. Un toque desde Resumen de piso y desde el final del pase; agrupado por cama, lo hecho
- * palomeado y lo cancelado distinto; «Quedó de ayer»; marcar hecho con la acción de siempre; el
- * médico de base y el jefe la ven en `/pendientes`; vacía, «Hoy no se ha pedido nada»; y la hoja
- * en PDF. Nada depende de la hora: lo de «ayer» se corre 24 h atrás (siempre es el día de guardia
+ * Pendientes (u3 + p3; 0575, 0976; docs/especificacion/origen/pendientes-de-hoy.md): UNA lista para
+ * todos los roles (p3: sin «Quedó de ayer» aparte; cada renglón dice qué guardia lo dejó). Nació
+ * como la hoja de lo que salió hoy. Un toque desde Resumen de piso y desde el final del pase;
+ * agrupado por cama, lo hecho palomeado y lo cancelado distinto; marcar hecho con la acción de
+ * siempre; el médico de base y el jefe la ven en `/pendientes`; vacía, «No hay pendientes»; y la
+ * hoja en PDF. Nada depende de la hora: lo de «ayer» se corre 24 h atrás (siempre es el día de guardia
  * anterior). Datos ficticios. Con CAPTURAS_U3=1 deja las capturas en docs/capturas/.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -149,7 +150,7 @@ async function foto(page: Page, nombre: string) {
 const renglon = (page: Page, texto: string) =>
   page.locator("[data-pedido-hoy]").filter({ hasText: texto });
 
-test("residente: desde Resumen, lo de hoy por cama, hecho palomeado, cancelado aparte y lo de ayer", async ({
+test("residente: desde Resumen, la lista por cama, hecho palomeado, cancelado aparte y lo de ayer con su guardia", async ({
   browser,
 }) => {
   const p = await piso(["301", "302", "303"]);
@@ -166,14 +167,13 @@ test("residente: desde Resumen, lo de hoy por cama, hecho palomeado, cancelado a
   await foto(page, "390-0-resumen");
   // Un toque desde Resumen de piso.
   await tocar(page.locator("[data-acceso-pendientes-de-hoy]:visible"));
-  await expect(page).toHaveURL(/\/pendientes\?vista=hoy$/, { timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: "Pendientes de hoy" })).toBeVisible();
+  await expect(page).toHaveURL(/\/pendientes$/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Pendientes", exact: true })).toBeVisible();
 
-  const hoy = page.locator('[data-seccion-hoy="hoy"]');
-  const deAyer = page.locator('[data-seccion-hoy="ayer"]');
-  await expect(hoy.locator("[data-pedido-hoy]")).toHaveCount(3);
-  await expect(deAyer.locator("[data-pedido-hoy]")).toHaveCount(1);
-  await expect(deAyer).toContainText("Solicitar placa de control");
+  // p3: una sola lista; lo de ayer va con lo demás y dice qué guardia lo dejó.
+  const hoy = page.locator('[data-seccion-hoy="lista"]');
+  await expect(hoy.locator("[data-pedido-hoy]")).toHaveCount(4);
+  await expect(renglon(page, "Solicitar placa de control")).toContainText(/Guardia/);
   await expect(renglon(page, "Curación de herida")).toHaveAttribute("data-situacion", "no_aplica");
   await expect(renglon(page, "Hablar con la familia")).toContainText("Pidió");
   // El renglón lleva a la ficha del paciente.
@@ -238,18 +238,18 @@ test("un toque desde el final del pase de visita", async ({ browser }) => {
   await expect(fin).toBeVisible();
   await foto(page, "390-4-fin-del-pase");
   await tocar(fin.locator("[data-pendientes-de-hoy]"));
-  await expect(page).toHaveURL(/\/pendientes\?vista=hoy$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/pendientes$/, { timeout: 20_000 });
   await expect(renglon(page, "Revisar herida")).toBeVisible();
   await page.context().close();
 });
 
-test("médico de base y jefe la ven en /pendientes; vacía dice «Hoy no se ha pedido nada»", async ({
+test("médico de base y jefe ven la misma lista en /pendientes; vacía dice «No hay pendientes»", async ({
   browser,
 }) => {
   const vacio = await piso([]);
   const base0 = await entrar(browser, vacio, vacio.j.medicos[0], ESCRITORIO);
   await base0.goto("/pendientes");
-  await expect(base0.locator("[data-hoy-vacio]")).toContainText("Hoy no se ha pedido nada");
+  await expect(base0.locator("[data-hoy-vacio]")).toContainText("No hay pendientes");
   await expect(base0.locator("[data-ir-al-pase]")).toHaveAttribute("href", "/hoy/pase");
   await base0.context().close();
 
@@ -269,11 +269,13 @@ test("médico de base y jefe la ven en /pendientes; vacía dice «Hoy no se ha p
   }
   const base = await entrar(browser, p, p.j.medicos[0], ESCRITORIO);
   await base.goto("/pendientes");
-  await expect(base.getByRole("heading", { name: "Pendientes de hoy" })).toBeVisible();
-  // El médico de base con pacientes propios abre en «Mis pacientes» (como el pase); el resto, a
-  // un toque.
+  await expect(base.getByRole("heading", { name: "Pendientes", exact: true })).toBeVisible();
+  // El médico de base con pacientes propios abre en «Míos»; el resto, a un toque («Todos»).
   await expect(base.locator("[data-pedido-hoy]")).toHaveCount(1);
-  await base.locator("label").filter({ hasText: "Todo el servicio" }).click();
+  await base
+    .locator("label")
+    .filter({ hasText: /^Todos/ })
+    .click();
   await expect(base.locator("[data-pedido-hoy]")).toHaveCount(2);
   await expect(base.locator("[data-volver-modo]")).toHaveCount(0);
   await foto(base, "1280-1-medico-base");
