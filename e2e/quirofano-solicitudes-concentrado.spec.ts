@@ -1,0 +1,521 @@
+import { randomUUID } from "node:crypto";
+import { devices, expect, test, type Page } from "@playwright/test";
+import { colisiones } from "./apoyo/colisiones";
+import {
+  dispositivoDe,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * E4D · «Solicitudes de cirugía» (maqueta aprobada quirofano-solicitudes-concentrado.html): el
+ * concentrado de todas las solicitudes de consulta externa del servicio, para el jefe. Con datos
+ * pesados (nombres y diagnósticos largos, todos los estados): nada encimado ni recortado a 1440,
+ * 1280 y 390 px, claro y oscuro; filtros por médico, patología y estado; buscador; detalle; quitar
+ * de la cola con motivo; «Programar» abre el tablero con la cirugía tomada. Datos ficticios; no
+ * depende del día ni de la hora.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(240_000);
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+const uuid = (v: string) => {
+  if (!/^[0-9a-f-]{36}$/.test(v)) throw new Error(`id inválido: ${v}`);
+  return v;
+};
+const nssFicticio = () => `98${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+const menosDias = (f: string, n: number) => {
+  const d = new Date(`${f}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+};
+
+interface Pedido {
+  paciente: string;
+  dx: [string, string];
+  cx: [string, string];
+  inc?: ["riesgo_trabajo" | "enfermedad_general", number];
+  material?: string;
+  prioritaria?: boolean;
+}
+
+const LARGO = "María de los Ángeles Guadalupe Hernández-Villanueva Sánchez";
+
+/** Pedidos ficticios: nombres, diagnósticos y operaciones de distinto largo. */
+function pedidos(sufijo: string): Pedido[] {
+  const p = (n: string) => `${n} ${sufijo}`;
+  return [
+    {
+      paciente: p(LARGO),
+      dx: [
+        "M16.1",
+        "Coxartrosis primaria unilateral derecha con deformidad en flexión y acortamiento",
+      ],
+      cx: ["81.51", "Reemplazo total de cadera derecha no cementado por abordaje posterolateral"],
+      inc: ["riesgo_trabajo", 150],
+      material: "Cadera total no cementada con copa de doble movilidad",
+    },
+    {
+      paciente: p("Jorge Luis Pech Canul"),
+      dx: ["M75.1", "Síndrome del manguito rotatorio"],
+      cx: ["83.63", "Reparación del manguito rotador"],
+      inc: ["riesgo_trabajo", 40],
+    },
+    {
+      paciente: p("Ramón Abelardo Cauich Tun"),
+      dx: ["G56.0", "Síndrome del túnel carpiano"],
+      cx: ["04.43", "Liberación del túnel del carpo"],
+    },
+    {
+      paciente: p("Silvia Guadalupe May Kú"),
+      dx: ["M17.1", "Gonartrosis primaria unilateral"],
+      cx: ["81.54", "Reemplazo total de rodilla"],
+      material: "Rodilla total cementada",
+    },
+    {
+      paciente: p("Héctor Iván Dzul Chan"),
+      dx: ["M16.0", "Coxartrosis primaria bilateral"],
+      cx: ["81.51", "Reemplazo total de cadera"],
+      inc: ["enfermedad_general", 20],
+      prioritaria: true,
+    },
+    {
+      paciente: p("Ana Karen Uicab Moo"),
+      dx: ["S83.2", "Desgarro de menisco, actual"],
+      cx: ["80.6", "Escisión de menisco de rodilla"],
+      inc: ["enfermedad_general", 45],
+    },
+    {
+      paciente: p("Luis Alberto Couoh Ku"),
+      dx: ["S52.3", "Fractura de la diáfisis del radio"],
+      cx: ["79.32", "RAFI de radio"],
+      inc: ["riesgo_trabajo", 12],
+    },
+    {
+      paciente: p("Gabriela Itzel Noh Pat"),
+      dx: ["M67.4", "Ganglión de muñeca"],
+      cx: ["82.21", "Escisión de lesión de vaina tendinosa de mano"],
+    },
+    {
+      paciente: p("Pedro Antonio Kantún Yam"),
+      dx: ["M17.1", "Gonartrosis primaria unilateral"],
+      cx: ["81.54", "Reemplazo total de rodilla"],
+      inc: ["enfermedad_general", 120],
+    },
+    {
+      paciente: p("Claudia Beatriz Tzuc Can"),
+      dx: ["M75.1", "Síndrome del manguito rotatorio"],
+      cx: ["83.63", "Reparación del manguito rotador"],
+    },
+    {
+      paciente: p("Juan Carlos Balam Cetz"),
+      dx: ["M20.1", "Hallux valgus adquirido"],
+      cx: ["77.51", "Bunionectomía con osteotomía"],
+    },
+    {
+      paciente: p("Verónica Isabel Chi Euán"),
+      dx: ["M16.1", "Coxartrosis primaria unilateral"],
+      cx: ["81.51", "Reemplazo total de cadera"],
+    },
+    {
+      paciente: p("Ricardo Manuel Puc Xool"),
+      dx: ["S52.3", "Fractura de la diáfisis del radio"],
+      cx: ["79.32", "RAFI de radio"],
+      inc: ["riesgo_trabajo", 30],
+    },
+    {
+      paciente: p("Teresa de Jesús Can Ucán"),
+      dx: ["M65.3", "Dedo en gatillo"],
+      cx: ["82.01", "Exploración de vaina tendinosa de mano"],
+    },
+    {
+      paciente: p("Sergio Eduardo Mex Dzib"),
+      dx: ["S83.2", "Desgarro de menisco, actual"],
+      cx: ["80.6", "Escisión de menisco de rodilla"],
+    },
+    {
+      paciente: p("Leticia Margarita Kumul Ay"),
+      dx: ["M17.1", "Gonartrosis primaria unilateral"],
+      cx: ["81.54", "Reemplazo total de rodilla"],
+    },
+    {
+      paciente: p("Manuel Jesús Yah Chuc"),
+      dx: ["G56.0", "Síndrome del túnel carpiano"],
+      cx: ["04.43", "Liberación del túnel del carpo"],
+    },
+    {
+      paciente: p("Patricia Elizabeth Ku Tec"),
+      dx: ["M77.1", "Epicondilitis lateral"],
+      cx: ["83.14", "Fasciotomía"],
+    },
+  ];
+}
+
+interface Sembrado {
+  j: Jefatura;
+  sufijo: string;
+  cirugias: Map<string, string>;
+  nombre: (i: number) => string;
+}
+
+async function sembrar(): Promise<Sembrado> {
+  const j = await sembrarJefatura();
+  const servicioId = uuid(j.servicioId);
+  const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
+  // El quirófano del hospital con una sala (para programar, suspender y operar).
+  psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${unidadId}', '${servicioId}');
+        select app.quirofano_sembrar('${unidadId}', '${servicioId}');`);
+  psql(`insert into public.salas (unidad_id, servicio_id, nombre, turnos, opera_fin_de_semana,
+                                  fija_servicio_hospital_id, ofrece_huecos)
+        select '${unidadId}', '${servicioId}', 'Sala 1', '{matutino,vespertino,nocturno}', true, h.id, false
+          from public.servicios_hospital h
+         where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null`);
+  const sala = uuid(
+    psql(`select id from public.salas where servicio_id = '${servicioId}' limit 1`),
+  );
+  const hoy = psql(`select app.hoy_de_la_unidad('${unidadId}')`);
+  const jefeAuth = uuid(
+    psql(
+      `select auth_user_id from public.personal where servicio_id = '${servicioId}' and tipo = 'jefe'`,
+    ),
+  );
+  /** Como el jefe con su cuenta (claims de su usuario), en una transacción. */
+  const comoJefe = (sql: string) =>
+    psql(`begin;
+          select set_config('request.jwt.claim.sub', '${jefeAuth}', true),
+                 set_config('request.jwt.claims', '{"sub": "${jefeAuth}"}', true);
+          set local role authenticated;
+          ${sql};
+          commit;`);
+  const sufijo = randomUUID().slice(0, 4);
+  const lista = pedidos(sufijo);
+  const cirugias = new Map<string, string>();
+  const clientes = await Promise.all(j.medicos.map((m) => dispositivoDe(servicioId, m)));
+  for (const [i, p] of lista.entries()) {
+    const cuerpo = {
+      p_paciente: { nss: nssFicticio(), agregado: "2F1963OR", nombre: p.paciente, edad: 30 + i },
+      p_cirugia: {
+        diagnostico_cie10: p.dx[0],
+        diagnostico_texto: p.dx[1],
+        procedimiento_cie9: p.cx[0],
+        procedimiento_texto: p.cx[1],
+        prioritaria: !!p.prioritaria,
+        ruta: i % 3 ? "ambulatoria" : "con_ingreso",
+      },
+      p_protocolo: {
+        laboratorios: { ok: true, fecha: menosDias(hoy, i === 3 ? 80 : 20) },
+        vpo: { ok: true, fecha: menosDias(hoy, 30) },
+        vpa: { ok: true, fecha: menosDias(hoy, 10) },
+      },
+      p_incapacidad: p.inc
+        ? { tiene: true, tipo: p.inc[0], inicio: menosDias(hoy, p.inc[1]) }
+        : { tiene: false },
+      p_material: p.material ? { requiere: true, texto: p.material } : { requiere: false },
+      p_clave: randomUUID(),
+    };
+    if (i % 6 === 4) {
+      // Algunas las manda el jefe (son «Mis solicitudes» para él).
+      const js = (v: unknown) => `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
+      comoJefe(
+        `select app.fn_solicitar_externa(${js(cuerpo.p_paciente)}, ${js(cuerpo.p_cirugia)},
+           ${js(cuerpo.p_protocolo)}, ${js(cuerpo.p_incapacidad)}, ${js(cuerpo.p_material)}, '${cuerpo.p_clave}')`,
+      );
+    } else {
+      const { error } = await clientes[i % 3].schema("app").rpc("fn_solicitar_externa", cuerpo);
+      expect(error).toBeNull();
+    }
+    cirugias.set(
+      p.paciente,
+      uuid(
+        psql(`select c.id from public.cirugias c join public.pacientes pa on pa.id = c.paciente_id
+               where c.servicio_id = '${servicioId}' and pa.nombre_completo = '${p.paciente.replace(/'/g, "''")}'`),
+      ),
+    );
+  }
+  const c = (i: number) => cirugias.get(lista[i].paciente)!;
+  // Las primeras llevan tiempo esperando (semáforo naranja y rojo).
+  psql(`alter table public.solicitudes_externa disable trigger fija;
+        update public.solicitudes_externa set enviada_el = enviada_el - 40 where cirugia_id in ('${c(0)}', '${c(1)}');
+        update public.solicitudes_externa set enviada_el = enviada_el - 20 where cirugia_id in ('${c(2)}', '${c(8)}');
+        alter table public.solicitudes_externa enable trigger fija;`);
+  // El instante (como postgres: las funciones de zona no son de authenticated).
+  const inicio = (d: number) =>
+    `'${psql(`select ((app.hoy_de_la_unidad('${unidadId}') + ${d})::timestamp + interval '8 hours')
+                     at time zone app.zona_horaria_unidad('${unidadId}')`)}'::timestamptz`;
+  comoJefe(`select app.fn_programar('${c(9)}', null, '${sala}', ${inicio(21)}, 120);
+            select app.fn_programar('${c(10)}', null, '${sala}', ${inicio(22)}, 120);
+            select app.fn_programar('${c(11)}', null, '${sala}', ${inicio(23)}, 120);
+            select app.fn_programar('${c(12)}', null, '${sala}', ${inicio(24)}, 120);
+            select app.fn_programar('${c(13)}', null, '${sala}', ${inicio(25)}, 120);
+            select app.fn_suspender('${c(11)}', 'suspendida', 'falta_insumos', null, 'Gasas y suturas');
+            select app.fn_suspender('${c(12)}', 'cancelada', 'negativa_paciente');
+            select app.fn_retirar_externa('${c(14)}', 'Solicitud duplicada')`);
+  psql(`update public.cirugias set estado = 'realizada', entrada_quirofano = ${inicio(25)},
+               salida_quirofano = ${inicio(25)} + interval '2 hours', cerrada_en = now()
+         where id = '${c(13)}'`);
+  // Una retirada por el médico que la mandó.
+  const { error } = await clientes[15 % 3].schema("app").rpc("fn_retirar_externa", {
+    p_cirugia: c(15),
+    p_motivo: "Mejoró con tratamiento conservador",
+  });
+  expect(error).toBeNull();
+  return { j, sufijo, cirugias, nombre: (i: number) => lista[i].paciente };
+}
+
+async function entrarJefe(page: Page, j: Jefatura) {
+  await page.context().clearCookies();
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
+}
+
+/** Sin desplazamiento de la página: lo ancho y lo largo se desplazan dentro de la tabla. */
+async function paginaQuieta(page: Page) {
+  return page.evaluate(() => ({
+    ancho: document.documentElement.scrollWidth <= window.innerWidth + 1,
+    alto: document.documentElement.scrollHeight <= window.innerHeight + 1,
+  }));
+}
+
+const filas = (page: Page) => page.locator("[data-tabla] tbody tr[data-solicitud]");
+const tarjetas = (page: Page) => page.locator("[data-tarjetas] [data-solicitud]");
+
+let datos: Sembrado | null = null;
+async function sembrado() {
+  datos ??= await sembrar();
+  return datos;
+}
+
+for (const tamano of [
+  { nombre: "1440", viewport: { width: 1440, height: 900 }, telefono: false },
+  { nombre: "1280", viewport: { width: 1280, height: 800 }, telefono: false },
+  { nombre: "390", viewport: { width: 390, height: 844 }, telefono: true },
+] as const) {
+  test.describe(`a ${tamano.nombre} px`, () => {
+    const { userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["iPhone 15"];
+    test.use(
+      tamano.telefono
+        ? { userAgent, deviceScaleFactor, isMobile, hasTouch, viewport: tamano.viewport }
+        : { viewport: tamano.viewport },
+    );
+
+    for (const tema of ["light", "dark"] as const) {
+      test(`tema ${tema === "light" ? "claro" : "oscuro"}: sin colisiones, con filtros y detalle`, async ({
+        page,
+      }) => {
+        const d = await sembrado();
+        await page.emulateMedia({ colorScheme: tema });
+        await entrarJefe(page, d.j);
+        await page.goto("/quirofano/solicitudes");
+        await expect(
+          page.getByRole("heading", { level: 1, name: "Solicitudes de cirugía" }),
+        ).toBeVisible();
+        const lista = tamano.telefono ? tarjetas(page) : filas(page);
+        await expect(lista).toHaveCount(18);
+        await page.waitForTimeout(300);
+        expect(await colisiones(page)).toEqual([]);
+        expect(await paginaQuieta(page)).toEqual({ ancho: true, alto: true });
+
+        // Desplazada hasta el final (de lado y hacia abajo): la columna Paciente y el encabezado
+        // siguen fijos y nada se encima.
+        await page.locator("[data-concentrado] [data-desplazable]").evaluate((el) => {
+          el.scrollLeft = el.scrollWidth;
+          el.scrollTop = el.scrollHeight;
+        });
+        await page.waitForTimeout(200);
+        expect(await colisiones(page)).toEqual([]);
+        if (!tamano.telefono) {
+          const pac = page.locator("[data-tabla] thead th").first();
+          const caja = page.locator("[data-concentrado] [data-desplazable]");
+          const a = (await pac.boundingBox())!;
+          const b = (await caja.boundingBox())!;
+          expect(Math.abs(a.x - b.x)).toBeLessThan(2);
+          expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+        }
+
+        // El detalle de la más larga: todo cabe.
+        await page.locator("[data-concentrado] [data-desplazable]").evaluate((el) => {
+          el.scrollLeft = 0;
+          el.scrollTop = 0;
+        });
+        await lista
+          .filter({ hasText: d.nombre(0) })
+          .first()
+          .locator(".cs-nom")
+          .click();
+        const detalle = page.locator("[data-detalle]");
+        await expect(detalle).toHaveAttribute("data-abierto", "");
+        await expect(detalle.getByRole("heading", { name: d.nombre(0) })).toBeVisible();
+        await page.waitForTimeout(450);
+        expect(await colisiones(page)).toEqual([]);
+        expect(await colisiones(page, "[data-detalle]")).toEqual([]);
+        await detalle.getByRole("button", { name: "Cerrar" }).click();
+        await expect(detalle).not.toHaveAttribute("data-abierto", "");
+
+        if (tamano.telefono) {
+          // La hoja de filtros con el selector de patología abierto.
+          await page.locator("[data-abrir-filtros]").click();
+          const hoja = page.locator("[data-hoja-filtros]");
+          await expect(hoja).toHaveAttribute("data-abierto", "");
+          await hoja.locator("[data-abrir-patologia]").click();
+          await expect(hoja.locator("[data-panel-patologia]")).toBeVisible();
+          await page.waitForTimeout(450);
+          expect(await colisiones(page, "[data-hoja-filtros]")).toEqual([]);
+        } else {
+          await page.locator("[data-filtros] [data-abrir-patologia]").click();
+          await expect(page.locator("[data-panel-patologia]")).toBeVisible();
+          expect(await colisiones(page)).toEqual([]);
+        }
+      });
+    }
+  });
+}
+
+test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
+  test.use({ viewport: { width: 1280, height: 860 } });
+
+  test("escritorio", async ({ page }) => {
+    const d = await sembrado();
+    await entrarJefe(page, d.j);
+    await page.goto("/quirofano/solicitudes");
+    await expect(filas(page)).toHaveCount(18);
+    // Estados derivados de la base.
+    const estadoDe = (i: number) =>
+      filas(page)
+        .filter({ hasText: d.nombre(i) })
+        .first()
+        .getAttribute("data-estado");
+    expect(await estadoDe(9)).toBe("programada");
+    expect(await estadoDe(11)).toBe("suspendida");
+    expect(await estadoDe(12)).toBe("cancelada");
+    expect(await estadoDe(13)).toBe("operada");
+    expect(await estadoDe(14)).toBe("cancelada");
+    expect(await estadoDe(15)).toBe("retirada");
+    // El semáforo de las que llevan tiempo.
+    await expect(
+      filas(page)
+        .filter({ hasText: d.nombre(0) })
+        .locator(".cs-esp"),
+    ).toHaveAttribute("data-tono", "rojo");
+
+    // Médico: «Mis solicitudes» (las que mandó el jefe) y un médico de base.
+    await page.locator('[data-filtros] [data-chip-medico="mias"]').click();
+    await expect(filas(page)).toHaveCount(3);
+    await page.locator(`[data-filtros] [data-chip-medico="${d.j.medicos[1]}"]`).click();
+    await expect(filas(page)).toHaveCount(3);
+    await page.locator('[data-filtros] [data-chip-medico="todos"]').click();
+    await expect(filas(page)).toHaveCount(18);
+
+    // Patología: la categoría M16 (cadera) y luego un solo código.
+    await page.locator("[data-filtros] [data-abrir-patologia]").click();
+    const panel = page.locator("[data-panel-patologia]");
+    await panel.getByLabel("Buscar patología").fill("M16");
+    await panel.locator('[data-patologia="g:M16"]').click();
+    await expect(filas(page)).toHaveCount(3);
+    await expect(page.locator("[data-filtros] [data-abrir-patologia]")).toContainText("M16");
+    await page.locator("[data-filtros] [data-abrir-patologia]").click();
+    await panel.getByLabel("Buscar patología").fill("menisco");
+    await panel.locator('[data-patologia="c:S83.2"]').click();
+    await expect(filas(page)).toHaveCount(2);
+    await page.getByRole("button", { name: "Quitar patología" }).click();
+    await expect(filas(page)).toHaveCount(18);
+
+    // Estado: sin fecha (en cola y suspendidas); luego programadas.
+    await page.locator("[data-filtros] [data-filtro-estado]").selectOption("sin_fecha");
+    await expect(filas(page)).toHaveCount(12);
+    await page.locator("[data-filtros] [data-filtro-estado]").selectOption("programada");
+    await expect(filas(page)).toHaveCount(2);
+    await page.getByRole("button", { name: "Quitar filtros" }).click();
+    await expect(filas(page)).toHaveCount(18);
+
+    // Buscador: por nombre sin acentos y por diagnóstico.
+    await page.locator("[data-buscador]").fill("kantun");
+    await expect(filas(page)).toHaveCount(1);
+    await page.locator("[data-buscador]").fill("tunel carpiano");
+    await expect(filas(page)).toHaveCount(2);
+    await page.getByRole("button", { name: "Borrar búsqueda" }).click();
+    await expect(filas(page)).toHaveCount(18);
+
+    // Detalle: historial de la suspendida, sus acciones y quitarla de la cola con motivo.
+    await filas(page)
+      .filter({ hasText: d.nombre(11) })
+      .first()
+      .click();
+    const detalle = page.locator("[data-detalle]");
+    await expect(detalle.locator("[data-historial] li")).toHaveCount(3);
+    await expect(detalle.locator("[data-programar]")).toHaveText("Reprogramar");
+    await detalle.locator("[data-quitar]").click();
+    const confirmar = detalle.locator("[data-confirmar-quitar]");
+    await expect(confirmar).toBeDisabled();
+    await detalle.getByRole("radio", { name: "Paciente no localizable" }).check();
+    await expect(confirmar).toBeEnabled();
+    await confirmar.click();
+    await expect(page.getByText(`${d.nombre(11)} salió de la cola`)).toBeVisible();
+    await expect(filas(page).filter({ hasText: d.nombre(11) })).toHaveAttribute(
+      "data-estado",
+      "cancelada",
+    );
+    await expect(detalle.locator("[data-historial]")).toContainText(
+      "Quitada de la cola por la jefatura",
+    );
+    expect(
+      psql(
+        `select retiro_motivo from public.solicitudes_externa where cirugia_id = '${d.cirugias.get(d.nombre(11))}'`,
+      ),
+    ).toBe("Paciente no localizable");
+    await detalle.getByRole("button", { name: "Cerrar" }).click();
+
+    // Una programada: «Ver en el tablero».
+    await filas(page)
+      .filter({ hasText: d.nombre(9) })
+      .first()
+      .click();
+    await expect(detalle.locator("[data-ver-tablero]")).toHaveAttribute("href", /vista=dia&fecha=/);
+    await detalle.getByRole("button", { name: "Cerrar" }).click();
+
+    // «Programar» una en cola: el tablero abre con ella tomada en «Consulta externa».
+    const nombre = d.nombre(6);
+    await filas(page).filter({ hasText: nombre }).first().click();
+    await detalle.locator("[data-programar]").click();
+    await expect(page.getByText(`Toca un turno para ${nombre}`)).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.url()).not.toContain("programar=");
+    const destino = page.locator('[data-celda][data-destino="ok"]').first();
+    await expect(destino).toBeVisible();
+    await destino.click();
+    const hoja = page.getByRole("dialog", { name: "Programar" });
+    await expect(hoja).toBeVisible();
+    await hoja
+      .getByRole("group", { name: "Duración" })
+      .getByRole("button", { name: "2 h", exact: true })
+      .click();
+    await hoja.getByRole("button", { name: "Programar", exact: true }).click();
+    await expect(hoja).toBeHidden();
+    await expect
+      .poll(() => psql(`select estado from public.cirugias where id = '${d.cirugias.get(nombre)}'`))
+      .toBe("programada");
+    await page.goto("/quirofano/solicitudes");
+    await expect(filas(page).filter({ hasText: nombre })).toHaveAttribute(
+      "data-estado",
+      "programada",
+    );
+  });
+
+  test("médico de base: no ve el destino y la dirección lo regresa", async ({ page }) => {
+    const d = await sembrado();
+    await page.context().clearCookies();
+    const { crearEnlacePersona } = await import("./apoyo/supabase");
+    await page.goto(`/e/${await crearEnlacePersona(d.j.servicioId, d.j.medicos[0])}`);
+    await expect(page).toHaveURL(/\/hoy$/);
+    await page.goto("/quirofano/solicitudes");
+    await expect(page).toHaveURL(/\/quirofano$/);
+    await expect(page.getByRole("link", { name: "Solicitudes", exact: true })).toHaveCount(0);
+  });
+});
