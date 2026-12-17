@@ -88,8 +88,10 @@ test("la misma guardia: el residente lee «ausente»; el jefe, el motivo", async
     const r = await cr.newPage();
     await r.goto(`/e/${await crearEnlacePersona(j.servicioId, residenteB)}`);
     await expect(r).toHaveURL(/\/hoy$/);
-    const linea = r.locator("[data-guardia-hoy='A']:visible").first();
-    await expect(linea).toContainText(`Falta: ${j.residente} (ausente)`);
+    // Resumen de piso (tablero, 16 dic): quien falta va en «Requiere atención», sin el motivo.
+    const linea = r.locator("[data-atencion='falta']").first();
+    await expect(linea).toContainText(new RegExp(`${j.residente}( \\(R\\d\\))? · ausente`));
+    await expect(linea).not.toContainText("vacaciones");
     await foto(r, `${ancho}-residente-hoy`);
     await r.goto("/hoy/entrega");
     const ur = await hastaElFinal(r);

@@ -32,7 +32,7 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   // El marcador «Prioritarios del jefe · Próximamente» de la maqueta no lo ve el personal.
   await expect(page.getByText("Próximamente")).toHaveCount(0);
 
-  // Pendientes por tipo: ningún tipo en cero (se abren las secciones plegadas, como la persona).
+  // Pendientes por tipo: ningún tipo en cero («Listos» es una pestaña de Quirófano: se elige).
   await abrirSeccion(page, "pendientes", "listos");
   const tipos = page.getByRole("region", { name: "Pendientes del piso" }).getByRole("button");
   expect(await tipos.count()).toBeGreaterThan(0);
@@ -43,7 +43,7 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
 
   // Nadie listo: la sección se queda en un renglón.
   await expect(
-    page.getByRole("region", { name: "Listos para programar" }).getByText("Nadie espera fecha"),
+    page.locator('[data-seccion="listos"]').getByText("Nadie espera fecha"),
   ).toBeVisible();
 
   // Buscador: por nombre, sin acentos; un toque abre la ficha.
