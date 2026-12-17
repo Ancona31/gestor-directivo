@@ -227,7 +227,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-000001127dd1');
 do $$
 begin
-  assert (select count(*) from public.estancias) = 5 and not exists (select from public.estancias where id = pg_temp.k('vecina'));
+  assert (select count(*) from public.estancias) = 6 and not exists (select from public.estancias where id = pg_temp.k('vecina'));
   assert pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, 'S72.0', 'Fractura de cadera derecha')$q$,
     pg_temp.k('vecina'))) like 'P0002:%';
   assert pg_temp.error_de($q$select pg_temp.ingresar('00000000-0000-0000-0000-000001127e21', '1127000099', null, 'Fractura de prueba')$q$)
