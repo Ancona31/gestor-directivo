@@ -361,12 +361,16 @@ begin
   assert pg_temp.error_de(format('select app.tablero_colegiado(%L, %L)', l, l + 40)) like '22023:%';
   -- La operación del formulario corto: el buscador de siempre (app.buscar_cie9) abre la CIE-9
   -- completa también al moderador sin servicio y a la gente de la colegiada; sin sesión, nada.
+  -- La app además lee cat_cie9 directo (el tipo de cada código, para dejar solo cirugías): 1120.
   perform pg_temp.cuenta(pg_temp.u('f7'));
   assert exists (select from app.buscar_cie9('55.04', 5) x where x.codigo = '55.04');
+  assert exists (select from public.cat_cie9 where codigo = '55.04' and tipo = 'Q');
   perform pg_temp.como(pg_temp.u('dc'));
   assert exists (select from app.buscar_cie9('55.04', 5) x where x.codigo = '55.04');
+  assert exists (select from public.cat_cie9 where codigo = '55.04' and tipo = 'Q');
   perform pg_temp.como(null);
   assert not exists (select from app.buscar_cie9('55.04', 5));
+  assert not exists (select from public.cat_cie9);
 end $$;
 
 -- ── 2. Carga preliminar ─────────────────────────────────────────────────────────────────────────
