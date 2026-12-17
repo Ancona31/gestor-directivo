@@ -24,7 +24,10 @@ function aNumero(v: number | boolean | Date): number {
  * ("Ñ" después de "N", acentos no importan, "Cama 2" antes que "Cama 10").
  * Los vacíos NO se comparan aquí: ordenarFilas los manda siempre al final.
  */
-export function compararValores(a: Exclude<ValorOrdenable, null | undefined>, b: Exclude<ValorOrdenable, null | undefined>): number {
+export function compararValores(
+  a: Exclude<ValorOrdenable, null | undefined>,
+  b: Exclude<ValorOrdenable, null | undefined>,
+): number {
   if (typeof a === "string" || typeof b === "string") return colador.compare(String(a), String(b));
   return aNumero(a) - aNumero(b);
 }
@@ -33,7 +36,11 @@ export function compararValores(a: Exclude<ValorOrdenable, null | undefined>, b:
  * Devuelve una copia ordenada. Estable (empates conservan el orden original)
  * y con los valores vacíos al final en ambas direcciones.
  */
-export function ordenarFilas<T>(filas: readonly T[], valor: (fila: T) => ValorOrdenable, direccion: Direccion): T[] {
+export function ordenarFilas<T>(
+  filas: readonly T[],
+  valor: (fila: T) => ValorOrdenable,
+  direccion: Direccion,
+): T[] {
   const signo = direccion === "asc" ? 1 : -1;
   return filas
     .map((fila, indice) => ({ fila, indice, v: valor(fila) }))
@@ -43,7 +50,10 @@ export function ordenarFilas<T>(filas: readonly T[], valor: (fila: T) => ValorOr
       if (xv && yv) return x.indice - y.indice;
       if (xv) return 1;
       if (yv) return -1;
-      const c = compararValores(x.v as Exclude<ValorOrdenable, null | undefined>, y.v as Exclude<ValorOrdenable, null | undefined>);
+      const c = compararValores(
+        x.v as Exclude<ValorOrdenable, null | undefined>,
+        y.v as Exclude<ValorOrdenable, null | undefined>,
+      );
       return c !== 0 ? c * signo : x.indice - y.indice;
     })
     .map((x) => x.fila);
@@ -57,7 +67,11 @@ export function siguienteOrden(actual: Orden | null, clave: string): Orden | nul
 }
 
 /** Muestra u oculta una columna. Nunca deja la tabla sin columnas visibles. */
-export function alternarColumna(ocultas: readonly string[], clave: string, totalColumnas: number): string[] {
+export function alternarColumna(
+  ocultas: readonly string[],
+  clave: string,
+  totalColumnas: number,
+): string[] {
   if (ocultas.includes(clave)) return ocultas.filter((c) => c !== clave);
   if (ocultas.length + 1 >= totalColumnas) return [...ocultas];
   return [...ocultas, clave];
