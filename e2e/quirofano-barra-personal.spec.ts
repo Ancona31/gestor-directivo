@@ -89,7 +89,9 @@ test.describe("escritorio 1280", () => {
       "Mis solicitudes",
       "Vigencias",
     ]);
-    expect(enPiso.destinos).not.toContain("Configuración");
+    // Lo de la jefatura (concentrado de solicitudes, colegiada, configuración) no es suyo.
+    for (const ajeno of ["Solicitudes", "Colegiada", "Configuración"])
+      expect(enPiso.destinos).not.toContain(ajeno);
     // p3: la lista de pendientes es de todos.
     expect(enPiso.destinos).toContain("Pendientes");
     await sinEncimados(page);
@@ -133,7 +135,14 @@ test.describe("escritorio 1280", () => {
       .toEqual(["piso", "quirófano"]);
     const enPiso = await contenidoDeBarra(page);
     expect(enPiso.destinos.at(-1)).toBe("Mi servicio");
-    for (const ajeno of ["Solicitar cirugía", "Mis solicitudes", "Vigencias", "Configuración"])
+    for (const ajeno of [
+      "Solicitudes",
+      "Solicitar cirugía",
+      "Mis solicitudes",
+      "Vigencias",
+      "Colegiada",
+      "Configuración",
+    ])
       expect(enPiso.destinos).not.toContain(ajeno);
     // Sus pendientes siguen en Piso.
     expect(enPiso.destinos).toContain("Pendientes");
@@ -159,7 +168,9 @@ test.describe("escritorio 1280", () => {
     await expect(page).not.toHaveURL(/\/colegiada/);
   });
 
-  test("jefe: sin cambios (Piso en su barra y Quirófano en su selector)", async ({ page }) => {
+  test("jefe: Piso en su barra y Quirófano en su selector, con lo de la jefatura", async ({
+    page,
+  }) => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
     await page.goto("/hoy");
@@ -170,12 +181,20 @@ test.describe("escritorio 1280", () => {
       .getByRole("link", { name: "Quirófano" })
       .click();
     await expect(page).toHaveURL(/\/quirofano$/);
-    // Mientras carga, la barra aún no sabe quién mira: se espera a la definitiva.
+    // Mientras carga, la barra aún no sabe quién mira: se espera a la definitiva. Además de lo del
+    // médico de base, el jefe tiene el concentrado de solicitudes, la colegiada y la configuración.
     await expect
       .poll(() => contenidoDeBarra(page))
       .toEqual({
         secciones: ["quirófano"],
-        destinos: ["Mi servicio", "Solicitar cirugía", "Mis solicitudes", "Configuración"],
+        destinos: [
+          "Mi servicio",
+          "Solicitudes",
+          "Solicitar cirugía",
+          "Mis solicitudes",
+          "Colegiada",
+          "Configuración",
+        ],
       });
   });
 });
@@ -220,7 +239,7 @@ test.describe("teléfono 390", () => {
     }
   });
 
-  test("jefe: sin cambios en el teléfono", async ({ page }) => {
+  test("jefe: pestañas de Quirófano con el concentrado de solicitudes", async ({ page }) => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
     await page.goto("/quirofano");
@@ -229,6 +248,11 @@ test.describe("teléfono 390", () => {
         .getByRole("navigation", { name: "Secciones" })
         .filter({ visible: true })
         .getByRole("link"),
-    ).toHaveText(["Quirófano", "Configuración", "Más"]);
+    ).toHaveText(["Quirófano", "Solicitudes", "Configuración", "Más"]);
+    // Cuatro pestañas caben a 390 px sin recortar «Configuración» ni salirse, claro y oscuro.
+    for (const esquema of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: esquema });
+      expect(await colisiones(page, 'nav[aria-label="Secciones"][data-fijo-abajo]')).toEqual([]);
+    }
   });
 });
