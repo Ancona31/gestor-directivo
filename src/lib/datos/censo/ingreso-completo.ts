@@ -210,7 +210,8 @@ export async function confirmarIngresoCompleto(
   )
     return { ok: false, codigo: "dato", error: "El envío llegó incompleto. Intenta de nuevo." };
   // El complemento diagnóstico es obligatorio (el código CIE-10 puede quedar para después). La
-  // base aún acepta solo el código para no romper capturas viejas; la regla se cuida aquí.
+  // base también lo exige (1127: sin complemento rechaza el ingreso); aquí se valida antes para
+  // dar el mensaje sin ir a la base.
   if (!complementoOk({ complemento: String(datos.complemento ?? "") }))
     return { ok: false, codigo: "dato", error: "Falta el complemento diagnóstico." };
 
