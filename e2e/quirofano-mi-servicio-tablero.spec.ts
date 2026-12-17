@@ -584,6 +584,104 @@ test.describe("cero colisiones con datos pesados", () => {
   });
 });
 
+/**
+ * El detalle al tocar una cirugía, a cualquier hora del día (CI, 16-dic: la de las 14:00 abría su
+ * detalle ENCIMA de la barra y dejaba asomando «Mi servicio» bajo su borde). Una cirugía por hora
+ * en la vista Día de mañana (nada depende del día ni de la hora en que corre la prueba): su detalle
+ * nunca sube sobre la barra del título, la franja del día ni lo fijo del tablero, y no se encima
+ * nada a 1440, 1280 y 390, claro y oscuro.
+ */
+test.describe("el detalle de cada hora no tapa la barra", () => {
+  test.setTimeout(600_000);
+  const MINUTOS = [480, 720, 840, 1020, 1140, 1260, 1500];
+
+  test("una cirugía por hora del día: el detalle queda dentro del tablero, sin choques", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const medico = await dispositivoDe(e.servicioId, e.j.medicos[0]);
+    const jefe = await clienteJefe(e.j);
+    const hace = fecha(psql(`select '${e.hoy}'::date - 5`));
+    const nombres = MINUTOS.map((_, k) => `Paciente Prueba Hora ${k + 1} ${e.s.sufijo}`);
+    for (const [k, minuto] of MINUTOS.entries()) {
+      const { data, error } = await medico.schema("app").rpc("fn_solicitar_externa", {
+        p_paciente: {
+          nss: nssFicticio(),
+          agregado: "1M1980OR",
+          nombre: nombres[k],
+          edad: 40,
+        },
+        p_cirugia: {
+          diagnostico_cie10: "S52.5",
+          diagnostico_texto: "Fractura de radio distal",
+          procedimiento_cie9: "79.32",
+          procedimiento_texto: "RAFI de radio",
+          prioritaria: false,
+          ruta: "ambulatoria",
+        },
+        p_protocolo: {
+          laboratorios: { ok: true, fecha: hace },
+          vpo: { ok: true, fecha: hace },
+          vpa: { ok: true, fecha: hace },
+        },
+        p_incapacidad: { tiene: false },
+        p_material: { requiere: false },
+        p_clave: randomUUID(),
+      });
+      expect(error).toBeNull();
+      const cirugia = uuid(
+        psql(
+          `select cirugia_id from public.solicitudes_externa where id = '${uuid(String(data))}'`,
+        ),
+      );
+      const { data: inicio } = await jefe
+        .schema("app")
+        .rpc("instante_quirofano", { p_fecha: e.manana, p_minuto: minuto });
+      const { error: e2 } = await jefe.schema("app").rpc("fn_programar", {
+        p_cirugia: cirugia,
+        p_estancia: null as unknown as string,
+        p_sala: e.salaId,
+        p_inicio: String(inicio),
+        p_duracion_min: 60,
+        p_clave: randomUUID(),
+      });
+      expect(e2).toBeNull();
+    }
+
+    await entrarJefe(page, e.j);
+    const deja = await filtroMarco(page);
+    for (const ancho of [1440, 1280, 390]) {
+      await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto(`/quirofano?vista=dia&fecha=${e.manana}`);
+      await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
+      for (const [k, nombre] of nombres.entries()) {
+        const donde = `${MINUTOS[k] / 60} h · ${ancho}`;
+        await page.locator(".qx-cx[data-cirugia]", { hasText: nombre }).first().click();
+        const detalle = page.locator("[data-detalle]").filter({ visible: true }).first();
+        await expect(detalle, donde).toBeVisible();
+        await page.waitForTimeout(320);
+        if (ancho > 600) {
+          // Dentro del tablero, bajo su renglón fijo: nada de la barra ni de la franja queda debajo.
+          const caja = (await tablero(page).boundingBox())!;
+          const d = (await page.locator(".qx-pop").boundingBox())!;
+          expect(d.y, `${donde}: el detalle sube sobre la barra`).toBeGreaterThanOrEqual(
+            caja.y + 52 - 1,
+          );
+        }
+        for (const tema of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: tema });
+          await page.waitForTimeout(120);
+          expect((await colisiones(page)).filter(deja), `${donde} · ${tema}`).toEqual([]);
+        }
+        await page.emulateMedia({ colorScheme: "light" });
+        await page.keyboard.press("Escape");
+        await expect(page.locator(".qx-pop, dialog[open] [data-detalle]")).toHaveCount(0);
+      }
+    }
+  });
+});
+
 /* ── Capturas para el jefe (solo con CAPTURAS_QY=1) ────────────────────────────────────────────── */
 
 test.describe("capturas de QY", () => {

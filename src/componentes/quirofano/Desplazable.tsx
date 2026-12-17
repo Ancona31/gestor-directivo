@@ -190,6 +190,8 @@ export const Desplazable = forwardRef<HTMLDivElement, PropsDesplazable>(function
         ref={caja}
         className={["qx-dsl", claseInterior].filter(Boolean).join(" ")}
         data-desplazable=""
+        data-fija={fija || undefined}
+        data-fija-arriba={fijaArriba || undefined}
         style={altoMaximo ? { maxHeight: altoMaximo } : undefined}
         {...datos}
         {...resto}
