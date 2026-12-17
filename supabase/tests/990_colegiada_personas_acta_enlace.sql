@@ -434,6 +434,19 @@ begin
   insert into ids values ('cb', (c ->> 'id')::uuid);
 end $$;
 reset role;
+-- Sin depender de la hora: «Abrir la carga ahora» abre el ciclo cuya hora límite aún no pasa, y la
+-- junta de fábrica es el jueves de 12:00 a 15:00 (hora de cada unidad: A en Ciudad de México, B en
+-- Tijuana). Un jueves entre esas horas el ciclo nacía ya «en sesión» y no se podía iniciar la junta
+-- (falló en CI el jueves 17-dic-2026 a las 12:19 de Mérida). Ambos quedan en la carga alrededor de now().
+update public.colegiada_ciclos
+   set carga_desde = least(carga_desde, now() - interval '1 hour'), junta_en = now() + interval '1 hour',
+       limite_en = now() + interval '4 hours'
+ where id in (pg_temp.id('ca'), pg_temp.id('cb'));
+do $$
+begin
+  assert (select bool_and(app.fase_ciclo(carga_desde, junta_en, limite_en, cerrada_en, false, now()) = 'carga')
+            from public.colegiada_ciclos where id in (pg_temp.id('ca'), pg_temp.id('cb')));
+end $$;
 do $$
 declare
   x record;
