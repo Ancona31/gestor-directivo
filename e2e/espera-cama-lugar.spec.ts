@@ -190,7 +190,7 @@ test("censo por cama: los que esperan van hasta abajo; Resumen de piso con «Asi
     await expect(renglon.getByRole("link", { name: `Asignar cama: ${urg}` })).toBeVisible();
     await expect(renglon.getByRole("link", { name: `Asignar cama: ${rec}` })).toBeVisible();
     await expect(renglon).toContainText("REC");
-    const piso = page.getByRole("region", { name: "El piso ahora" });
+    const piso = page.locator('[data-seccion="piso"]');
     await expect(piso.getByRole("button", { name: "1 en urgencias" })).toBeVisible();
     await expect(piso.getByRole("button", { name: "1 en recuperación" })).toBeVisible();
     await renglon.scrollIntoViewIfNeeded();

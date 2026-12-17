@@ -185,7 +185,7 @@ test.describe("punto 4: Preparar para mañana", () => {
     // La página termina de cargar (y de pedir lo suyo) antes de abrir la sección plegada.
     await page.waitForLoadState("networkidle");
     await abrirSeccion(page, "manana");
-    const seccion = page.getByRole("region", { name: "Preparar para mañana" });
+    const seccion = page.locator('[data-seccion="manana"]');
     const ayuno = seccion.getByRole("checkbox", { name: "Ayuno" });
     await expect(ayuno).not.toBeChecked();
     await page.waitForLoadState("networkidle");
@@ -224,12 +224,12 @@ test.describe("punto 4: Preparar para mañana", () => {
     expect(cuadros.slice(desde).every(Boolean)).toBe(true);
     await expect(ayuno).toBeChecked();
     // Y al recargar sigue marcada (lo dice la base).
-    // (La sección sigue abierta: lo abierto se recuerda en el aparato.)
+    // (Tablero: tras recargar se vuelve a elegir la pestaña «Mañana».)
     await page.reload();
+    await page.waitForLoadState("networkidle");
+    await abrirSeccion(page, "manana");
     await expect(
-      page
-        .getByRole("region", { name: "Preparar para mañana" })
-        .getByRole("checkbox", { name: "Ayuno" }),
+      page.locator('[data-seccion="manana"]').getByRole("checkbox", { name: "Ayuno" }),
     ).toBeChecked();
   });
 });

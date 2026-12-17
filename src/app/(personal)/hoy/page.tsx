@@ -21,22 +21,18 @@ import { ErrorCarga } from "../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { HoyEnElPiso } from "./HoyEnElPiso";
 import { leerPaseDeVisita } from "@/lib/datos/pase";
-import { cifrasPaseGuardia, resumenPase } from "@/lib/dominio/pase/pase";
-import {
-  ContinuarPase,
-  EnlacePase,
-  EnlacePendientesDeHoy,
-  LineaPaseGuardia,
-} from "./pase/AccesoPase";
+import { cifrasPaseGuardia, ordenPase, resumenPase } from "@/lib/dominio/pase/pase";
+import { ContinuarPase, EnlacePase, EnlacePendientesDeHoy } from "./pase/AccesoPase";
 
 export const metadata: Metadata = { title: "Resumen de piso" };
 
 /**
- * Resumen de piso (antes «Hoy en el piso»; decisión 30 del 2 dic), opción B «Lo urgente primero»:
- * la pantalla de entrada del personal (y visible para el jefe). Tarjeta «Ahora», requiere atención,
- * listos para programar, les falta algo, el piso ahora, pendientes por tipo con los más antiguos,
- * cómo va la guardia, salidas, preparar para mañana y programados (`app.hoy_en_el_piso()`, el censo
- * del día y, aparte, `app.pendientes_antiguos()` para el renglón de los más antiguos).
+ * Resumen de piso (antes «Hoy en el piso»; decisión 30 del 2 dic), como tablero (propuesta A,
+ * aprobada el 16 dic): la pantalla de entrada del personal (y visible para el jefe). Arriba, cómo va
+ * la guardia y las cifras clave (ocupación, ingresos que entregó la guardia pasada, ingresos de hoy,
+ * programados, salidas y pendientes); abajo, requiere atención, quirófano en pestañas (mañana,
+ * programados, listos, les falta algo), salidas y pendientes por tipo con los más antiguos
+ * (`app.hoy_en_el_piso()`, el censo del día y, aparte, `app.pendientes_antiguos()`).
  */
 export default function PaginaHoy({ searchParams }: PageProps<"/hoy">) {
   return (
@@ -105,6 +101,19 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
     : [];
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   const pacientes = lectura.ok ? lectura.datos.censo.pacientes : [];
+  // Las cifras del pase para «Cómo va la guardia» (el jefe): vistos, pendientes nuevos y las camas
+  // que no se vieron ayer en pase (en el orden del pase).
+  const cifrasPase =
+    pase && quien.esJefe
+      ? {
+          ...cifrasPaseGuardia(pase, pacientes),
+          ayerSinVer: pase.hubo_pase_ayer
+            ? ordenPase(pacientes.filter((p) => pase.ayer_sin_ver.includes(p.estancia_id))).map(
+                (p) => p.cama ?? (p.espera_cama ? "Esp." : "s/c"),
+              )
+            : [],
+        }
+      : null;
   return (
     <MarcoPiso
       activo="/hoy"
@@ -141,20 +150,8 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
             continuar: pase ? (
               <ContinuarPase resumen={resumenPase(pacientes, pase)} lectura={pase} />
             ) : null,
-            guardia:
-              pase && quien.esJefe ? (
-                <LineaPaseGuardia lectura={pase} pacientes={pacientes} />
-              ) : null,
-            guardiaCifras: pase && quien.esJefe ? cifrasPaseGuardia(pase, pacientes) : null,
+            guardiaCifras: cifrasPase,
           }}
-          // Qué secciones deja abiertas, recordado en este aparato por persona (S1).
-          usuario={
-            captura.tipo === "jefe"
-              ? `jefe:${captura.jefe.id}`
-              : captura.personalId
-                ? `personal:${captura.personalId}`
-                : null
-          }
         />
       ) : (
         <Pantalla titulo="Resumen de piso">

@@ -172,10 +172,10 @@ test("Resumen de piso (residente): 1280 y 390, claro y oscuro; primera vista a 1
       primeraVista["resumen-1280-encabezado"] = await medirEncabezado(page);
       primeraVista["resumen-1280x800"] = Object.fromEntries(
         await page
-          .locator("section[data-seccion] > h2")
+          .locator("section[data-seccion] h2, section[data-bloque-tablero] h2")
           .evaluateAll((hs) =>
             hs.map((h) => [
-              h.parentElement!.getAttribute("aria-label"),
+              h.closest("section")!.getAttribute("data-seccion") ?? h.textContent,
               h.getBoundingClientRect().bottom <= window.innerHeight,
             ]),
           ),

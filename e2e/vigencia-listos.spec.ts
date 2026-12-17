@@ -280,10 +280,10 @@ test.describe("escritorio", () => {
     await expect(cifra).toContainText("2 de 4", { timeout: 30_000 });
     await expect(cifra).toContainText("2 les falta algo");
     await page.goto("/hoy");
-    // Secciones plegadas (S1): plegada, «Listos» ya dice cuántos en su cuenta; se abre de un toque.
-    await expect(page.locator('[data-seccion="listos"] [data-cuenta]')).toHaveText("2");
+    // Tablero (16 dic): la pestaña «Listos» de Quirófano ya dice cuántos; se elige de un toque.
+    await expect(page.locator('[data-pestana="listos"]')).toContainText("Listos2");
     await abrirSeccion(page, "listos");
-    const listos = page.getByRole("region", { name: "Listos para programar" });
+    const listos = page.locator('[data-seccion="listos"]');
     await expect(listos.locator("[data-listo]")).toHaveCount(2);
     await expect(listos).toContainText(e.listo.nombre);
     await expect(listos).toContainText(e.porVencer.nombre);
@@ -297,13 +297,11 @@ test.describe("escritorio", () => {
     ).toHaveCount(0);
     // Los que no están listos NO van en listos: el vencido (en la lectura) y el detenido.
     await expect(listos).not.toContainText(e.vencido.nombre);
-    // Empieza plegada en un renglón con su cuenta y su línea; se despliega al tocar el título.
-    const plegada = page.locator('[data-seccion="les-falta"]');
-    await expect(plegada).toHaveAttribute("data-abierta", "no");
-    await expect(plegada.locator("[data-cuenta]")).toHaveText("2");
-    await expect(plegada.locator("[data-linea]")).toContainText("1 pasa del límite");
+    // La pestaña «Les falta» dice su cuenta; elegida, su línea de resumen y sus renglones.
+    await expect(page.locator('[data-pestana="les-falta"]')).toContainText("Les falta2");
     await abrirSeccion(page, "les-falta");
-    const cond = page.getByRole("region", { name: "Les falta algo" });
+    const cond = page.locator('[data-seccion="les-falta"]');
+    await expect(cond.locator("[data-linea]")).toContainText("1 pasa del límite");
     const c1 = cond.locator(`[data-le-falta="${e.leFalta.estanciaId}"]`);
     // Entrega 6: el renglón dice quién tiene la pelota y, debajo, qué es.
     await expect(c1.locator("[data-pelota]")).toHaveText("Falta que pidamos");
@@ -325,9 +323,9 @@ test.describe("escritorio", () => {
 
     // Cada renglón abre la ficha en ese pendiente.
     await page.goto("/hoy");
-    // Lo que abrió se recuerda en el aparato: «Les falta algo» sigue abierta.
-    await expect(page.locator('[data-seccion="les-falta"]')).toHaveAttribute("data-abierta", "si");
-    const cond2 = page.getByRole("region", { name: "Les falta algo" });
+    // Tablero: nada se recuerda en el aparato; la pestaña «Les falta» se vuelve a elegir.
+    await abrirSeccion(page, "les-falta");
+    const cond2 = page.locator('[data-seccion="les-falta"]');
     await esperarHidratacion(cond2.locator("[data-le-falta]").first().getByRole("link"));
     await cond2.locator(`[data-le-falta="${e.leFalta.estanciaId}"]`).getByRole("link").click();
     await expect(page).toHaveURL(
@@ -356,10 +354,10 @@ test.describe("escritorio", () => {
     );
     await page.goto("/hoy");
     await page.waitForLoadState("load");
-    await expect(page.getByRole("region", { name: "Listos para programar" })).toContainText(
-      e.vencido.nombre,
-      { timeout: 30_000 },
-    );
+    await abrirSeccion(page, "listos");
+    await expect(page.locator('[data-seccion="listos"]')).toContainText(e.vencido.nombre, {
+      timeout: 30_000,
+    });
   });
 });
 
@@ -372,11 +370,12 @@ test.describe("teléfono del residente", () => {
     const e = await escenario();
     await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.residente)}`);
     await expect(page).toHaveURL(/\/hoy$/);
-    // En el teléfono «Les falta algo» va bajo «Listos para programar»; ambas se abren de un toque.
-    await abrirSeccion(page, "listos", "les-falta");
-    const cond = page.getByRole("region", { name: "Les falta algo" });
+    // Tablero (16 dic): «Les falta» y «Listos» son pestañas de Quirófano, a un toque cada una.
+    await abrirSeccion(page, "les-falta");
+    const cond = page.locator('[data-seccion="les-falta"]');
     await expect(cond.locator("[data-le-falta]")).toHaveCount(2, { timeout: 30_000 });
-    const listos = page.getByRole("region", { name: "Listos para programar" });
+    await abrirSeccion(page, "listos");
+    const listos = page.locator('[data-seccion="listos"]');
     await expect(listos.locator("[data-listo]")).toHaveCount(2);
     const r = listos.locator("[data-listo]").first();
     const id = await r.getAttribute("data-listo");

@@ -385,18 +385,14 @@ test("1280 jefe: lista y tarjeta grande con el teclado, asignar, deshacer el vis
   // Esc sale a Resumen de piso: la línea del jefe en «Cómo va la guardia».
   await page.locator("body").press("Escape");
   await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
-  // «Continuar en la X» queda a la vista, fuera de las secciones plegadas (S1).
+  // «Continuar en la X» queda a la vista, fuera de los bloques del tablero.
   await expect(page.locator("[data-continuar-pase]")).toBeVisible();
   await expect(page.locator("[data-seccion] [data-continuar-pase]")).toHaveCount(0);
-  // Plegada, la línea de «Cómo va la guardia» ya dice las mismas cifras que hay adentro.
-  await expect(page.locator('[data-seccion="guardia"] [data-linea]')).toHaveAttribute(
-    "title",
-    /pase 1 de 4 vistos/,
-  );
+  // Tablero (16 dic): la celda «Pase» de «Cómo va la guardia», a la vista, con sus cifras.
   await abrirSeccion(page, "guardia");
-  await expect(page.locator("[data-pase-guardia]:visible")).toContainText(
-    "Pase de hoy: 1 de 4 vistos",
-  );
+  const pase = page.locator("[data-pase-guardia]:visible");
+  await expect(pase.getByRole("link", { name: "Pase de hoy: 1 de 4 vistos" })).toBeVisible();
+  await expect(pase).toContainText("faltan 3");
   await foto(page, "1280-4-linea-del-jefe");
 
   // Y vuelve a entrar al pase por la barra lateral (sin recargar): empieza de nuevo, limpio.

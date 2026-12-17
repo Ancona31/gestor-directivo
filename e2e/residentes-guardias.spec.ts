@@ -188,10 +188,14 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   const quienCierra = entrega === "A" ? j.residente : residenteB;
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
   await expect(page).toHaveURL(/\/hoy$/);
-  // Hoy en el piso dice, sobrio, qué guardia cubre hoy y quiénes, y que la entrega está pendiente.
+  // Hoy en el piso dice, sobrio, qué guardia cubre hoy (tablero, 16 dic: la letra; un toque, los
+  // nombres) y que la entrega está pendiente.
+  await expect(page.locator("[data-chip-guardia]")).toContainText("Guardia A");
+  await esperarHidratacion(page.locator("[data-chip-guardia]"));
+  await page.locator("[data-chip-guardia]").click();
   await expect(page.locator("[data-guardia-hoy='A']").first()).toContainText(j.residente);
   await expect(page.locator("[data-entrega-estado='pendiente']").first()).toHaveText(
-    // «El piso ahora» (opción B): estado arriba y quién la cierra debajo.
+    // En «Cómo va la guardia»: el estado y, enseguida, quién la cierra.
     new RegExp(
       `^Entrega (?:de (?:hoy|mañana)|del \\d{1,2} [a-zñ]{3}): pendienteLa cierra la Guardia ${entrega}\\b`,
     ),
@@ -630,7 +634,10 @@ test("un residente de vacaciones no figura cubriendo su guardia: los demás leen
   // Un médico de base: sabe que falta, no por qué (0270).
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
   await expect(page).toHaveURL(/\/hoy$/);
-  // Hoy en el piso (opción B): la guardia en «El piso ahora» y quien falta en «Requiere atención».
+  // Hoy en el piso (tablero, 16 dic): la letra de la guardia despliega quién la cubre; quien falta,
+  // en «Requiere atención».
+  await esperarHidratacion(page.locator("[data-chip-guardia]"));
+  await page.locator("[data-chip-guardia]").click();
   const linea = page.locator("[data-guardia-hoy='A']").first();
   await expect(linea).toContainText(/nadie la cubre/i);
   const falta = page.locator("[data-atencion='falta']").first();
