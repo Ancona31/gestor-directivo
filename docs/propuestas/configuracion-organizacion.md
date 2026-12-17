@@ -1,0 +1,143 @@
+# Organización de la configuración — propuesta
+
+**Estado:** propuesta para revisión de Ángel. **No se ha construido nada.**
+**Fecha:** 17-dic-2026 · **Maqueta:** `docs/maquetas/configuracion-organizacion.html`
+
+## 1. El problema
+
+Ángel: la configuración «ya se hizo demasiado grande, está demasiado pesada y regada por todas partes… se va a perder fácilmente».
+
+Lo que confirma el inventario (hecho sobre `develop`, con lo que reportaron Piso, Acceso, Material y Telegram):
+
+1. Hay **dos «Configuración»** con el mismo engrane: la de Jefatura y la de Quirófano.
+2. **Dar de alta a una persona tiene tres puertas** (Médicos de base o Residentes › Alta; Accesos › Agregar personas; la colegiada), cada una con datos distintos. El acceso de una misma persona se ve en tres pantallas (ficha de plantilla, ficha de accesos, dispositivos).
+3. **La colegiada está en cinco lugares**; los moderadores solo se nombran en uno, y la lista de personas cambia de sitio según si el quirófano ya se estrenó.
+4. **«Servicio» es un cajón** con más de 20 bloques en una pantalla.
+5. **Lo del hospital está mezclado con lo del servicio**: tipo de hospital, dirección para entrar e identidad.
+6. **El logo** hoy lo cambia también el suplente, se guarda por servicio, y el acta de la colegiada sale con el logo de quien la imprime (o sin logo).
+7. **«Turnos» significa tres cosas** (atención de la jefatura, quirófano, turno laboral).
+8. Hay ajustes del servicio **fuera** de Configuración (columnas oficiales del censo) y la cuenta propia está partida («Mi acceso», «Tema», «PIN de la computadora»; el jefe no tiene «Mi acceso»).
+
+## 2. Decisiones de Ángel (17-dic, entrevista)
+
+| Decisión | Respuesta |
+|---|---|
+| ¿Una sola Configuración? | **Sí, una sola**, con un atajo desde Quirófano a su parte. |
+| ¿Cómo ver a las personas? | **Pestañas por tipo** dentro de «Personas y acceso». |
+| ¿Quién cambia logo y membrete? | **Solo el jefe titular**; los demás lo heredan (incluida el acta de la colegiada). |
+| ¿Qué ve el moderador que no es jefe? | **Solo lo de la colegiada.** |
+
+Dicho antes por Ángel y respetado aquí: «todo en un panel nada más… no tiene sentido la misma lista dos veces»; lista + editor (opción A) para personas y salas; Configuración «al fondo», un renglón con engrane; «el residente no configura nada»; el encargado «ya tiene demasiada sobrecarga de configuración».
+
+## 3. La propuesta: una Configuración, siete partes
+
+Un solo engrane. En computadora: lista de partes a la izquierda, contenido a la derecha y buscador. En teléfono: lista de partes; tocar abre la parte, con «‹ Configuración» para volver.
+
+### 3.1 Personas y acceso
+Pestañas: **Solicitudes · Médicos de base · Residentes · Colegiada · Proveedores · Equipos**.
+
+- **Solicitudes** — la bandeja del autorregistro (la diseña la sesión de Acceso; aquí solo se le reserva el lugar). Personas que se registraron con el enlace del servicio y esperan autorización: autorizar o no con un toque, filtro por categoría, «Invitar con un enlace». El aviso del tablero («N personas esperan tu autorización») lleva aquí.
+- **Médicos de base** y **Residentes** — lista + ficha. **Una sola alta** por pestaña (pide lo mínimo; lo demás se completa en la ficha).
+- **Ficha única por persona**: Datos · Acceso (PIN, código, teléfono, Telegram, «Acceso hasta») · Equipos · Papeles (suplente por fechas, moderador) · Ausencias · Baja. Sustituye a la ficha de plantilla, la de accesos y la lista de dispositivos por persona.
+- **Colegiada** — moderadores arriba (nombrar y quitar) y personas externas abajo, con su servicio de origen y su medio para el enlace semanal. Siempre en el mismo lugar, se haya estrenado o no el quirófano.
+- **Proveedores** — personas de las empresas con acceso. Contratos y precios siguen en Material.
+- **Equipos** — computadora del piso y equipos abiertos.
+
+### 3.2 Hospital e identidad
+Logo y membrete (**solo jefe titular**; uno para toda la aplicación) · dirección para entrar (solo titular) · tipo de hospital · horario de atención de la jefatura.
+
+### 3.3 Piso
+La pantalla «Servicio» se reparte en grupos: **Camas y censo · Guardias y rol · Alertas y umbrales · Laboratorios · Impresos y formatos · Archivo · Historial de cambios**. Ningún ajuste cambia de significado; solo de lugar.
+
+### 3.4 Quirófano
+Salas y turnos del quirófano · Servicios del hospital · Festivos · Vigencias del protocolo · Junta colegiada (ciclo, enlace público, actas).
+
+### 3.5 Material
+Catálogo de claves · Sistemas de osteosíntesis · Proveedores y contratos. Igual que hoy, como parte propia. (Ángel dijo que por ahora se queda en Jefatura y después valorará pasarlo a Administrativo.)
+
+### 3.6 Avisos
+Telegram y correo: grupos del servicio, qué avisos salen y a quién, estado del canal. **En planeación** por la sesión de Telegram; aquí solo se le reserva el lugar. El Telegram y el teléfono de cada persona van en su ficha.
+
+### 3.7 Mi cuenta
+Foto, PIN, huella o cara, mis equipos, tema, cerrar sesión. **La tienen todos**, también el jefe. Sustituye a «Mi acceso», «Tema» y «PIN de la computadora». El proveedor no tiene tema.
+
+### Nombres que cambian
+«Turnos» deja de usarse solo: **Horario de atención de la jefatura**, **Turnos del quirófano** y **Turno laboral** (en la ficha).
+
+## 4. Quién ve qué
+
+| Parte | Jefe titular | Suplente | Médico de base | Residente | Moderador (no jefe) | Externo de la colegiada | Proveedor |
+|---|---|---|---|---|---|---|---|
+| Personas y acceso | Todo | Todo, salvo nombrar suplente | — | — | Solo pestaña Colegiada | — | — |
+| Hospital e identidad | Todo | Solo ver logo, membrete y dirección | — | — | — (hereda el logo) | — | — |
+| Piso | Todo | Todo, salvo depurar censos | — | — | — | — | — |
+| Quirófano | Todo | Todo | — (Vigencias, solo lectura, desde Quirófano) | — | Solo Junta colegiada | — | — |
+| Material | Todo | Todo | — | — | — | — | — |
+| Avisos | Todo | Todo | — | — | — | — | — |
+| Mi cuenta | Sí | Sí | Sí | Sí | Sí | Sí | Sí, sin tema |
+
+Quien solo tiene «Mi cuenta» no ve la lista de partes: el engrane abre directo su cuenta.
+
+Nota: salas, servicios y festivos son del hospital y hoy solo los edita la jefatura del servicio anfitrión del quirófano; eso no cambia.
+
+## 5. Cómo se llega
+
+- **Computadora:** engrane al fondo de la barra (y ⌘,). Buscador arriba de la lista de partes.
+- **Teléfono:** «Configuración» en el menú; lista de partes → parte → detalle, siempre con regreso arriba.
+- **Atajos que se quedan** (llevan al mismo lugar, no son copias):
+  - Tablero: «N personas esperan tu autorización» → Solicitudes.
+  - Quirófano: «Ajustes de quirófano» → parte Quirófano.
+  - Censo: «Columnas» → Piso › Camas y censo.
+  - Fila de la persona en la barra → Mi cuenta.
+
+## 6. Qué se mueve
+
+| Hoy está en | Quedará en |
+|---|---|
+| Jefatura › Médicos de base | Personas y acceso › Médicos de base |
+| Jefatura › Residentes | Personas y acceso › Residentes |
+| Jefatura › Accesos (personal) | Personas y acceso (alta única + ficha) |
+| Jefatura › Accesos (proveedores) | Personas y acceso › Proveedores |
+| Jefatura › Dispositivos | Personas y acceso › Equipos y ficha |
+| Quirófano › Configuración › Personas; Colegiada › Personas | Personas y acceso › Colegiada |
+| Colegiada › Moderadores | Personas y acceso › Colegiada |
+| Jefatura › Accesos › Dirección para entrar | Hospital e identidad |
+| Jefatura › Identidad (logo, membrete) | Hospital e identidad |
+| Jefatura › Identidad (catálogos de formatos) | Piso › Impresos y formatos |
+| Jefatura › Servicio › Tipo de hospital | Hospital e identidad |
+| Jefatura › Servicio (camas, umbrales, laboratorios, impreso, archivo) | Piso, por grupos |
+| Jefatura › Guardias y Rol | Piso › Guardias y rol |
+| Jefatura › Turnos | Hospital e identidad › Horario de atención de la jefatura |
+| Censo › Columnas (orden oficial) | Piso › Camas y censo (con atajo desde el censo) |
+| Quirófano › Configuración (salas, servicios, festivos, vigencias, colegiada) | Quirófano |
+| Ciclo de la colegiada (hoy en dos pantallas) | Quirófano › Junta colegiada |
+| Jefatura › Material | Material |
+| Mi acceso, Tema, PIN de la computadora | Mi cuenta |
+
+Se corrige de paso: Vigencias dejará de mostrar a mano «Laboratorios · 30 días · no cambia aquí» y enlazará al valor real en Piso › Laboratorios.
+
+## 7. Decisiones que faltan (para Ángel)
+
+1. **¿Quién autoriza las solicitudes además del jefe titular?** Recomendado: también el suplente. (La decide con la sesión de Acceso; aquí solo se anota.)
+2. **¿Dónde va «Horario de atención de la jefatura»?** Recomendado: Hospital e identidad.
+3. **Tipo de hospital: ¿solo titular, como el logo?** Recomendado: sí; es un dato de todo el hospital.
+4. **¿Material se queda como parte de Configuración por ahora?** Recomendado: sí.
+
+## 8. Cosas que NO propone este documento
+
+- No cambia qué se puede configurar ni sus valores; solo dónde vive y cómo se llega.
+- No define las pantallas del autorregistro (Acceso) ni de avisos (Telegram).
+- Nada de lo marcado «Descartado» en `docs/especificacion/origen/` se revive.
+- El embudo de configuración inicial (se diseña al final) conserva su lugar: recorrería estas mismas partes en orden.
+
+## 9. Para quien construya (cuando Ángel lo apruebe)
+
+- Toca módulos de Piso, Acceso, Quirófano, Colegiada y Material: cada cambio en un módulo ajeno requiere autorización expresa de Ángel y coordinación con su sesión.
+- Material ya está construido en la rama `material` (integrada en `quirofano`), aún no en `develop`.
+- Pendientes técnicos que la propuesta deja a la vista:
+  - El logo y el membrete se guardan hoy por servicio; «uno para toda la aplicación» pide guardarlos por unidad (sin configuraciones de una sola fila) y restringir su edición al titular.
+  - El acta de la colegiada debe tomar la identidad de la unidad, no la del servicio de quien imprime.
+  - Tipo de hospital y dirección para entrar son datos de la unidad que hoy cambia el jefe de cualquier servicio.
+  - El suplente no ve hoy la fila «Colegiada» del engrane.
+  - Los parámetros de acceso (equipos por persona, bloqueos) no tienen pantalla; si se quiere, irían en Personas y acceso › Equipos.
+- Reglas de interfaz: cero colisiones ni texto recortado a 360 px; la página nunca se desplaza de lado; burbuja en todo icono sin texto; poco texto y detalle al tocar.
