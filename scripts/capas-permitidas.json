@@ -20,7 +20,6 @@
     "src/app/(personal)/jefatura/accesos/acciones-registro.ts": 6,
     "src/app/(personal)/jefatura/accesos/acciones.ts": 4,
     "src/app/(personal)/jefatura/accesos/datos.ts": 8,
-    "src/app/(personal)/jefatura/acciones.ts": 40,
     "src/app/(personal)/jefatura/censos/[anio]/[mes]/[dia]/page.tsx": 1,
     "src/app/(personal)/jefatura/censos/acciones.ts": 1,
     "src/app/(personal)/jefatura/datos-tablero.ts": 1,
