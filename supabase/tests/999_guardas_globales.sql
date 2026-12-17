@@ -1528,7 +1528,25 @@ begin
     -- nadie; solo la llama una función security definer de Acceso que ya comprobó sesión y unidad.
     ('app.colegiada_ficha_de_registro(uuid, uuid, uuid, text)', '{}'),
     -- La lista de servicios del hospital: solo el servidor de Acceso, tras validar el código del enlace.
-    ('app.colegiada_servicios_del_hospital(uuid)', '{service_role}');
+    ('app.colegiada_servicios_del_hospital(uuid)', '{service_role}'),
+    -- 1121 · Pendientes de programar de la colegiada (E4K): internas sin ejecución; las de la sesión
+    -- (médico de la colegiada de su servicio del hospital; el moderador solo lee), authenticated.
+    ('app.colegiada_pendientes_quien()', '{}'),
+    ('app.colegiada_pendiente_tomar(uuid, uuid, uuid, integer)', '{}'),
+    ('app.colegiada_pendiente_libre(public.colegiada_pendientes)', '{}'),
+    ('app.colegiada_pendiente_corta(public.colegiada_pendientes, integer)', '{}'),
+    ('app.colegiada_pendiente_json(public.colegiada_pendientes)', '{}'),
+    ('app.colegiada_pendiente_fija()', '{}'),  -- disparador
+    ('app.colegiada_pendiente_por_solicitud()', '{}'),  -- disparador
+    ('app.fn_anotar_pendiente(jsonb, uuid)', '{authenticated}'),
+    ('app.fn_editar_pendiente(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_pendiente(uuid, integer)', '{authenticated}'),
+    ('app.fn_restaurar_pendiente(uuid)', '{authenticated}'),
+    ('app.fn_programar_pendiente(uuid, uuid, timestamp with time zone, integer, integer, uuid)', '{authenticated}'),
+    ('app.fn_solicitar_pendiente(uuid, uuid, timestamp with time zone, integer, text, uuid)', '{authenticated}'),
+    ('app.fn_regresar_a_pendientes(uuid, integer)', '{authenticated}'),
+    ('app.colegiada_mis_pendientes()', '{authenticated}'),
+    ('app.colegiada_pendientes_de_todos()', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

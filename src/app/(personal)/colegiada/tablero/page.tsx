@@ -6,6 +6,7 @@ import type { VistaTablero } from "@/componentes/quirofano";
 import { RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
 import { exigirGrupo } from "@/lib/datos/acceso";
 import { cargarTableroColegiado } from "@/lib/datos/quirofano/colegiada-tablero";
+import { leerPendientesDelTablero } from "@/lib/datos/quirofano/colegiada-pendientes-operaciones";
 import { TableroColegiadoConectado } from "../../quirofano/colegiada/TableroColegiadoConectado";
 import "@/componentes/quirofano/colegiada.css";
 
@@ -36,14 +37,18 @@ async function Contenido({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ cliente }, busqueda] = await Promise.all([
+  const [{ cliente, contexto }, busqueda] = await Promise.all([
     exigirGrupo(["colegiada_medico", "colegiada_asistente", "moderador", "jefe"]),
     searchParams,
   ]);
   const fecha = typeof busqueda.fecha === "string" ? busqueda.fecha : null;
   const vista: VistaTablero | undefined =
     busqueda.vista === "dia" || busqueda.vista === "semana" ? busqueda.vista : undefined;
-  const carga = await cargarTableroColegiado(cliente, fecha);
+  const [carga, pendientes] = await Promise.all([
+    cargarTableroColegiado(cliente, fecha),
+    // E4K: las pendientes de su servicio (médico de la colegiada) o de todos (moderador, consulta).
+    leerPendientesDelTablero(cliente, contexto),
+  ]);
   if (!carga)
     return (
       <EstadoVacio
@@ -60,6 +65,9 @@ async function Contenido({
       huella={carga.huella}
       centro={carga.centro}
       vistaInicial={vista}
+      pendientes={pendientes}
+      pendienteInicial={typeof busqueda.pendiente === "string" ? busqueda.pendiente : null}
+      cajonPendientesInicial={busqueda.pendientes === "1"}
       titulo="Tablero colegiado"
       inicioBarra={
         <EnlaceTransicion

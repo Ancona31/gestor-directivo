@@ -19,21 +19,21 @@ export type ResultadoColegiada<T = object> =
   | ({ ok: true; avisos: string[] } & T)
   | { ok: false; mensaje: string; codigo: CodigoColegiada | null; pista?: string | null };
 
-const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
+export const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const esId = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
+export const esId = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
 const esMinuto = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 2880;
-const version = (v: unknown): number | undefined =>
+export const version = (v: unknown): number | undefined =>
   Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined;
-const DATOS = { ok: false as const, mensaje: "Revisa los datos.", codigo: "datos" as const };
-const texto = (v: unknown, max: number): string | null => {
+export const DATOS = { ok: false as const, mensaje: "Revisa los datos.", codigo: "datos" as const };
+export const texto = (v: unknown, max: number): string | null => {
   const t = typeof v === "string" ? v.trim() : "";
   return t ? t.slice(0, max) : null;
 };
 
-function fallo(error: { code?: string; message?: string; hint?: string } | null): {
+export function fallo(error: { code?: string; message?: string; hint?: string } | null): {
   ok: false;
   mensaje: string;
   codigo: CodigoColegiada | null;
@@ -63,7 +63,7 @@ function fallo(error: { code?: string; message?: string; hint?: string } | null)
   }
 }
 
-const avisosDe = (d: unknown): string[] => {
+export const avisosDe = (d: unknown): string[] => {
   const a = (d as { avisos?: unknown } | null)?.avisos;
   return Array.isArray(a)
     ? a
@@ -80,14 +80,14 @@ export interface LugarColegiado {
   inicioMin: number;
 }
 
-const lugarValido = (l: LugarColegiado | null | undefined): l is LugarColegiado =>
+export const lugarValido = (l: LugarColegiado | null | undefined): l is LugarColegiado =>
   !!l &&
   esId(l.salaId) &&
   typeof l.fecha === "string" &&
   FECHA.test(l.fecha) &&
   esMinuto(l.inicioMin);
 
-async function instante(cliente: ClienteSupabase, l: LugarColegiado) {
+export async function instante(cliente: ClienteSupabase, l: LugarColegiado) {
   const { data, error } = await cliente
     .schema("app")
     .rpc("instante_quirofano", { p_fecha: l.fecha, p_minuto: l.inicioMin });
@@ -111,7 +111,9 @@ export interface CirugiaCorta {
   sangre: { paquetes: number; tipo: string } | null;
 }
 
-function cortaParaLaBase(c: CirugiaCorta | null | undefined): Record<string, unknown> | null {
+export function cortaParaLaBase(
+  c: CirugiaCorta | null | undefined,
+): Record<string, unknown> | null {
   if (!c || typeof c !== "object") return null;
   if (!Number.isInteger(c.duracionMin)) return null;
   const sangre = c.sangre ?? null;

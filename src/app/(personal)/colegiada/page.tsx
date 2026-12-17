@@ -5,12 +5,14 @@ import { Suspense } from "react";
 import { CicloColegiada } from "@/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada";
 import { CicloVivo } from "@/componentes/quirofano/EncabezadoCiclo";
 import { EntradaTableroColegiado } from "@/componentes/quirofano/EntradaTableroColegiado";
+import { InicioMedicoColegiada } from "@/componentes/quirofano/pendientes/InicioMedicoColegiada";
 import { Esqueleto } from "@/componentes/ui";
 import { esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
 import { exigirGrupo, pantallaDelGrupo, type ContextoAcceso } from "@/lib/datos/acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerMisEquipos } from "@/lib/datos/mis-equipos";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
+import { leerMisPendientes } from "@/lib/datos/quirofano/colegiada-pendientes-operaciones";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { origenPublico } from "@/lib/servidor/origen";
 import { AccesosQuirofanoModerador } from "./_quirofano/MarcoQuirofanoColegiada";
@@ -72,6 +74,12 @@ async function DeLaPersona({
     // Quirófano (Q4A): el momento del ciclo de la colegiada; nulo si el quirófano no lo deja ver.
     leerEstadoColegiada(cliente).catch(() => null),
   ]);
+  // Quirófano (E4K): el médico de la colegiada con su servicio del hospital anota y programa sus
+  // cirugías pendientes; nulo para quien no las anota (asistente, sin servicio).
+  const pendientes =
+    ciclo?.estrenado && contexto.grupo === "colegiada_medico"
+      ? await leerMisPendientes(cliente).catch(() => null)
+      : null;
   const mios: Equipo[] = (equipos.data ?? []).map((d) => ({
     id: d.sesion_id,
     navegador: d.navegador,
@@ -103,7 +111,9 @@ async function DeLaPersona({
       tienePasskey={Boolean(fila?.tiene_passkey)}
       recordado={fila?.recordado !== false}
       quirofano={
-        ciclo?.estrenado ? (
+        ciclo?.estrenado && pendientes ? (
+          <InicioMedicoColegiada datos={pendientes} ciclo={ciclo} />
+        ) : ciclo?.estrenado ? (
           <>
             <CicloVivo inicial={ciclo} controles={false} />
             <EntradaTableroColegiado />

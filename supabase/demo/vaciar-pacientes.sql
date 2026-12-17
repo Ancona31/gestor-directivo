@@ -151,6 +151,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.colegiada_compromisos', 'vaciar', 'compromisos de la junta: a veces de una cirugía programada (Quirófano, 0985)'),
   ('public.colegiada_suspendidas_mano', 'vaciar', 'suspendidas de otros servicios anotadas a mano: pacientes (Quirófano, 0985)'),
   ('public.colegiada_solicitudes_cambio', 'vaciar', 'solicitudes de cambio tras el cierre: cirugías y pacientes (Quirófano, 0985)'),
+  -- 1121 · Quirófano: las cirugías pendientes de programar de cada servicio del hospital (E4K).
+  ('public.colegiada_pendientes', 'vaciar', 'cirugías pendientes de programar en la colegiada: pacientes (Quirófano, 1121)'),
   ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
   -- 0930 · Quirófano: publicar el día y sus impresos.

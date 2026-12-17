@@ -561,6 +561,9 @@ export type Database = {
 "colegiada_lugar_json":
 { Args: { "p_inicio": string,"p_sala": string,"p_unidad": string }; Returns: Json
                            },
+"colegiada_mis_pendientes":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "colegiada_moderador_unidad":
 { Args: Record<PropertyKey, never>; Returns: Record<string, unknown>
                            },
@@ -577,6 +580,31 @@ export type Database = {
                            },
 "colegiada_pausada":
 { Args: { "p_unidad": string }; Returns: boolean
+                           },
+"colegiada_pendiente_corta":
+{ Args: { "p_duracion": number,"x": Omit<Database["public"]['Tables']["colegiada_pendientes"]['Row'], Database["public"]['Tables']["colegiada_pendientes"]['ComputedFields']> }; Returns: Json
+                           },
+"colegiada_pendiente_json":
+{ Args: { "x": Omit<Database["public"]['Tables']["colegiada_pendientes"]['Row'], Database["public"]['Tables']["colegiada_pendientes"]['ComputedFields']> }; Returns: Json
+                           },
+"colegiada_pendiente_libre":
+{ Args: { "x": Omit<Database["public"]['Tables']["colegiada_pendientes"]['Row'], Database["public"]['Tables']["colegiada_pendientes"]['ComputedFields']> }; Returns: undefined
+                           },
+"colegiada_pendiente_tomar":
+{ Args: { "p_pendiente": string,"p_servicio_hospital": string,"p_unidad": string,"p_version": number }; Returns: Database["public"]['Tables']["colegiada_pendientes"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "colegiada_pendientes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"colegiada_pendientes_de_todos":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"colegiada_pendientes_quien":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "anfitrion": string,"personal_id": string,"servicio_hospital": string,"unidad": string
+            }[]
                            },
 "colegiada_permisos_de":
 { Args: { "p_fase": Database["public"]['Enums']["fase_ciclo"],"p_grupo": string,"p_moderador": boolean,"p_servicio": string }; Returns: Json
@@ -1176,6 +1204,9 @@ export type Database = {
 "fn_alta_residente":
 { Args: { "p_fin_rotacion"?: string,"p_grado": string,"p_guardia": string,"p_matricula"?: string,"p_nombre": string,"p_rotante"?: boolean }; Returns: string
                            },
+"fn_anotar_pendiente":
+{ Args: { "p_clave"?: string,"p_datos": Json }; Returns: Json
+                           },
 "fn_anotar_suspendida":
 { Args: { "p_ciclo": string,"p_clave"?: string,"p_datos": Json }; Returns: string
                            },
@@ -1577,6 +1608,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_editar_pendiente":
+{ Args: { "p_datos": Json,"p_pendiente": string,"p_version"?: number }; Returns: Json
+                           },
 "fn_egresar_cambio_servicio":
 { Args: { "p_cama"?: string,"p_decisiones"?: Json,"p_egreso_en"?: string,"p_estancia": string,"p_pendientes"?: string,"p_servicio": string }; Returns: Json
                            },
@@ -1932,6 +1966,9 @@ export type Database = {
 "fn_programar_con_labs_alterados":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
                            },
+"fn_programar_pendiente":
+{ Args: { "p_clave"?: string,"p_duracion_min"?: number,"p_inicio": string,"p_pendiente": string,"p_sala": string,"p_version"?: number }; Returns: Json
+                           },
 "fn_programar_sin_protocolo":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
                            },
@@ -1973,6 +2010,9 @@ export type Database = {
                            },
 "fn_quitar_moderador":
 { Args: { "p_id": string }; Returns: undefined
+                           },
+"fn_quitar_pendiente":
+{ Args: { "p_pendiente": string,"p_version"?: number }; Returns: Json
                            },
 "fn_quitar_persona_colegiada":
 { Args: { "p_personal": string }; Returns: undefined
@@ -2029,6 +2069,9 @@ export type Database = {
                            },
 "fn_regresa_ortopedia":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_estancia": string,"p_misma"?: boolean,"p_nota"?: string }; Returns: Json
+                           },
+"fn_regresar_a_pendientes":
+{ Args: { "p_programacion": string,"p_version"?: number }; Returns: Json
                            },
 "fn_regreso_a_unidad":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_en_espera"?: boolean,"p_estancia": string,"p_regreso_en"?: string }; Returns: Json
@@ -2100,6 +2143,9 @@ export type Database = {
 "fn_restablecer_pin":
 { Args: { "persona": string }; Returns: undefined
                            },
+"fn_restaurar_pendiente":
+{ Args: { "p_pendiente": string }; Returns: Json
+                           },
 "fn_restaurar_rangos_lab":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -2159,6 +2205,9 @@ export type Database = {
                            },
 "fn_solicitar_externa":
 { Args: { "p_cirugia": Json,"p_clave": string,"p_incapacidad": Json,"p_material": Json,"p_paciente": Json,"p_protocolo": Json }; Returns: string
+                           },
+"fn_solicitar_pendiente":
+{ Args: { "p_clave"?: string,"p_duracion_min": number,"p_inicio": string,"p_motivo": string,"p_pendiente": string,"p_sala": string }; Returns: Json
                            },
 "fn_solicitar_urgencia":
 { Args: { "p_clave": string,"p_datos": Json,"p_paciente": Json }; Returns: string
@@ -5585,6 +5634,98 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "colegiada_pausas_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"colegiada_pendientes": {
+                  Row: {
+                    "actualizado_en": string,"agregado": string,"anotada_por": string,"cirujano_nombre": string,"clave_idempotencia": string | null,"creado_en": string,"diagnostico_cie10": string,"diagnostico_texto": string,"duracion_min": number,"edad": number,"editada_por": string | null,"estado": string,"id": string,"material_texto": string | null,"nss": string,"paciente_nombre": string,"procedimiento_cie9": string,"procedimiento_texto": string,"programacion_id": string | null,"programada_en": string | null,"programada_por": string | null,"quitada_en": string | null,"quitada_por": string | null,"requiere_material": boolean,"sangre_paquetes": number | null,"sangre_tipo": string | null,"servicio_hospital_id": string,"servicio_id": string,"solicitud_id": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"agregado": string,"anotada_por": string,"cirujano_nombre": string,"clave_idempotencia"?: string | null,"creado_en"?: string,"diagnostico_cie10": string,"diagnostico_texto": string,"duracion_min": number,"edad": number,"editada_por"?: string | null,"estado"?: string,"id"?: string,"material_texto"?: string | null,"nss": string,"paciente_nombre": string,"procedimiento_cie9": string,"procedimiento_texto": string,"programacion_id"?: string | null,"programada_en"?: string | null,"programada_por"?: string | null,"quitada_en"?: string | null,"quitada_por"?: string | null,"requiere_material"?: boolean,"sangre_paquetes"?: number | null,"sangre_tipo"?: string | null,"servicio_hospital_id": string,"servicio_id": string,"solicitud_id"?: string | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"agregado"?: string,"anotada_por"?: string,"cirujano_nombre"?: string,"clave_idempotencia"?: string | null,"creado_en"?: string,"diagnostico_cie10"?: string,"diagnostico_texto"?: string,"duracion_min"?: number,"edad"?: number,"editada_por"?: string | null,"estado"?: string,"id"?: string,"material_texto"?: string | null,"nss"?: string,"paciente_nombre"?: string,"procedimiento_cie9"?: string,"procedimiento_texto"?: string,"programacion_id"?: string | null,"programada_en"?: string | null,"programada_por"?: string | null,"quitada_en"?: string | null,"quitada_por"?: string | null,"requiere_material"?: boolean,"sangre_paquetes"?: number | null,"sangre_tipo"?: string | null,"servicio_hospital_id"?: string,"servicio_id"?: string,"solicitud_id"?: string | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "colegiada_pendientes_anotada_por_fkey"
+      columns: ["anotada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_anotada_por_fkey"
+      columns: ["anotada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_editada_por_fkey"
+      columns: ["editada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_editada_por_fkey"
+      columns: ["editada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_programacion_id_unidad_id_fkey"
+      columns: ["programacion_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "programaciones_quirofano"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_programada_por_fkey"
+      columns: ["programada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_programada_por_fkey"
+      columns: ["programada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_quitada_por_fkey"
+      columns: ["quitada_por"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_quitada_por_fkey"
+      columns: ["quitada_por"]
+isOneToOne: false
+      referencedRelation: "personal_lista"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_servicio_hospital_id_unidad_id_fkey"
+      columns: ["servicio_hospital_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios_hospital"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_solicitud_id_unidad_id_fkey"
+      columns: ["solicitud_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "colegiada_solicitudes_cambio"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "colegiada_pendientes_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

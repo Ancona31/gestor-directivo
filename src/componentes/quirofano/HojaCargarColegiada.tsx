@@ -4,6 +4,14 @@ import { useCallback, useMemo, useState } from "react";
 import { Boton, Hoja, Interruptor } from "@/componentes/ui";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import {
+  agregadoValido,
+  limpiarAgregado,
+  limpiarNss,
+  nssCompleto,
+  pistaAgregado,
+  pistaNss,
+} from "@/lib/dominio/quirofano/colegiada/pendientes";
+import {
   DURACIONES_CORTO,
   huecosDeCelda,
   type TableroColegiado,
@@ -99,6 +107,10 @@ function Formulario({
   const [nss, setNss] = useState("");
   const [agregado, setAgregado] = useState("");
   const [edad, setEdad] = useState("");
+  // La edad sale sola del agregado (como en el ingreso de Piso); si se escribe a mano, se respeta.
+  const [edadAMano, setEdadAMano] = useState(false);
+  const pistaN = pistaNss(nss);
+  const pistaA = pistaAgregado(agregado, t.hoy);
   const [dx, setDx] = useState<{ codigo: OpcionCie | null; texto: string }>({
     codigo: null,
     texto: "",
@@ -135,9 +147,10 @@ function Formulario({
     !ocupado &&
     !!servicio &&
     paciente.trim().length >= 3 &&
-    nss.replace(/\D/g, "").length >= 10 &&
-    agregado.trim().length >= 6 &&
+    nssCompleto(nss) &&
+    agregadoValido(agregado, t.hoy) &&
     edad !== "" &&
+    Number(edad) <= 120 &&
     !!dx.codigo &&
     !!op.codigo &&
     cirujano.trim().length > 0 &&
@@ -151,7 +164,7 @@ function Formulario({
     const e = await alGuardar({
       cirugia: {
         paciente: paciente.trim(),
-        nss: nss.replace(/\D/g, ""),
+        nss,
         agregado: agregado.trim().toUpperCase(),
         edad: Number(edad),
         diagnosticoCie10: dx.codigo.codigo,
@@ -281,19 +294,27 @@ function Formulario({
             onChange={(e) => setPaciente(e.target.value)}
           />
         </label>
-        <label className="qx-set">
-          <span className="qx-k">NSS</span>
+        <label className="qx-set" data-columna="">
+          <span className="qx-k">
+            NSS <small>10 dígitos</small>
+          </span>
           <input
             className="qx-campo tabular-nums"
             aria-label="NSS"
             inputMode="numeric"
             autoComplete="off"
-            maxLength={14}
+            maxLength={10}
+            placeholder="0000000000"
             value={nss}
-            onChange={(e) => setNss(e.target.value)}
+            onChange={(e) => setNss(limpiarNss(e.target.value))}
           />
+          {pistaN.texto ? (
+            <small className="qx-pista-campo" data-tono={pistaN.tono ?? undefined}>
+              {pistaN.texto}
+            </small>
+          ) : null}
         </label>
-        <label className="qx-set">
+        <label className="qx-set" data-columna="">
           <span className="qx-k">Agregado</span>
           <input
             className="qx-campo uppercase"
@@ -302,18 +323,38 @@ function Formulario({
             placeholder="1M1985OR"
             maxLength={10}
             value={agregado}
-            onChange={(e) => setAgregado(e.target.value)}
+            aria-invalid={pistaA.tono === "error" || undefined}
+            onChange={(e) => {
+              const a = limpiarAgregado(e.target.value);
+              const p = pistaAgregado(a, t.hoy);
+              setAgregado(a);
+              if (p.edad !== null) {
+                setEdad(String(p.edad));
+                setEdadAMano(false);
+              } else if (!edadAMano) setEdad("");
+            }}
           />
+          {pistaA.texto ? (
+            <small className="qx-pista-campo" data-tono={pistaA.tono ?? undefined}>
+              {pistaA.texto}
+            </small>
+          ) : null}
         </label>
         <label className="qx-set">
-          <span className="qx-k">Edad</span>
+          <span className="qx-k">
+            Edad
+            {!edadAMano && pistaA.edad !== null ? <small>calculada del agregado</small> : null}
+          </span>
           <input
             className="qx-campo tabular-nums"
             aria-label="Edad"
             inputMode="numeric"
             maxLength={3}
             value={edad}
-            onChange={(e) => setEdad(e.target.value.replace(/\D/g, ""))}
+            onChange={(e) => {
+              setEdad(e.target.value.replace(/\D/g, ""));
+              setEdadAMano(true);
+            }}
           />
         </label>
       </div>

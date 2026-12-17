@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useTransition, type ReactNode } from "react";
 import type { VistaTablero } from "@/componentes/quirofano";
 import { TableroColegiado, type ListosDelServicio } from "@/componentes/quirofano/TableroColegiado";
+import type { PendientesTablero } from "@/componentes/quirofano/pendientes/CajonPendientes";
 import type { PanelColegiada } from "@/lib/dominio/quirofano/colegiada/panel";
 import type { TableroColegiado as DatosTablero } from "@/lib/dominio/quirofano/colegiada/tablero";
 import {
@@ -35,6 +36,9 @@ export function TableroColegiadoConectado({
   solicitadas,
   titulo,
   inicioBarra,
+  pendientes,
+  pendienteInicial,
+  cajonPendientesInicial,
 }: {
   tablero: DatosTablero;
   panel: PanelColegiada | null;
@@ -48,6 +52,10 @@ export function TableroColegiadoConectado({
   solicitadas?: string[] | null;
   titulo?: string;
   inicioBarra?: ReactNode;
+  /** E4K: las cirugías pendientes (las de su servicio, o las de todos para el moderador). */
+  pendientes?: PendientesTablero | null;
+  pendienteInicial?: string | null;
+  cajonPendientesInicial?: boolean;
 }) {
   const router = useRouter();
   const ruta = usePathname();
@@ -82,6 +90,9 @@ export function TableroColegiadoConectado({
       vistaInicial={vistaInicial}
       titulo={titulo}
       inicioBarra={inicioBarra}
+      pendientes={pendientes}
+      pendienteInicial={pendienteInicial}
+      cajonPendientesInicial={cajonPendientesInicial}
       alCambio={() => iniciar(() => router.refresh())}
       alIrA={(fecha, vista) => router.push(`${ruta}?fecha=${fecha}&vista=${vista}`)}
     />
