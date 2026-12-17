@@ -17,11 +17,24 @@
  */
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Boton, Campo, clases, Icono, Modal, type NombreIcono } from "@/componentes/ui";
+import {
+  Boton,
+  Campo,
+  clases,
+  clasesBoton,
+  EnlaceTransicion,
+  Icono,
+  Modal,
+  type NombreIcono,
+} from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   alCorriente,
+  ambulanciaPedida,
   avisoAlta,
+  esDemoraGuardada,
+  lineaDeDemora,
+  rutaYaSeFue,
   avisoDiferida,
   MOTIVOS_GRAVE,
   tituloDeAlta,
@@ -595,11 +608,16 @@ export function TarjetaDeAlta({ p }: { p: PacienteDelCenso }) {
   const piso = usePiso();
   const [cambiando, setCambiando] = useState(false);
   const alta = p.alta_iniciada ?? null;
+  // Alta demorada guardada (p20): causa, quién y cuándo, y un solo «Ya se fue» al egreso.
+  const detenida = esDemoraGuardada(p);
+  const ahora = new Date();
+  const pedida = detenida && p.demora ? ambulanciaPedida(p.demora, ahora) : null;
   return (
     <section
       aria-label={alta ? "Alta iniciada" : "De alta"}
       data-alta-iniciada={alta ? alta.dias : undefined}
       data-de-alta={p.estado}
+      data-demora={detenida ? "" : undefined}
       className="esquina-continua flex flex-col gap-2 rounded-grupo bg-verde-suave px-4 py-3"
     >
       <div className="flex items-start gap-3">
@@ -607,19 +625,41 @@ export function TarjetaDeAlta({ p }: { p: PacienteDelCenso }) {
         <div className="min-w-0 flex-1">
           <b className="block text-cuerpo font-semibold text-texto">{comoEstaDeAlta(p)}</b>
           <small className="block text-pie text-texto-secundario" suppressHydrationWarning>
-            {alta
-              ? [
-                  alta.dias <= 0 ? "Listo para alta" : "Prealta",
-                  alta.por ? `la inició ${alta.por}` : null,
-                  alta.iniciadaEn ? diaYHora(alta.iniciadaEn, new Date()) : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : (p.estado_motivo ?? "Si se complica, se difiere")}
+            {detenida
+              ? lineaDeDemora(p.demora?.motivo ?? p.estado_motivo, p.demora, ahora)
+              : alta
+                ? [
+                    alta.dias <= 0 ? "Listo para alta" : "Prealta",
+                    alta.por ? `la inició ${alta.por}` : null,
+                    alta.iniciadaEn ? diaYHora(alta.iniciadaEn, new Date()) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : (p.estado_motivo ?? "Si se complica, se difiere")}
           </small>
+          {pedida ? (
+            <small
+              className="block text-pie text-texto-secundario"
+              data-ambulancia-pedida=""
+              suppressHydrationWarning
+            >
+              {pedida}
+            </small>
+          ) : null}
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
+        {detenida ? (
+          <EnlaceTransicion
+            href={rutaYaSeFue(p.estancia_id)}
+            transicion="presentar"
+            data-ya-se-fue=""
+            className={clasesBoton({ variante: "primario", tamano: "compacto" })}
+          >
+            <Icono nombre="puerta" tamano={16} grosor={2.4} />
+            Ya se fue
+          </EnlaceTransicion>
+        ) : null}
         {alta ? (
           <Boton
             variante="gris"
