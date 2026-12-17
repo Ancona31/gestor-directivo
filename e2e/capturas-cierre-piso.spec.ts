@@ -170,7 +170,7 @@ for (const ancho of [1440, 390] as const) {
       escuchar(jefe, `${sufijo}-jefe`);
       for (const [n, ruta] of [
         ["tablero", "/jefatura"],
-        ["configuracion", "/jefatura/configuracion"],
+        ["configuracion", "/configuracion"],
         ["servicio", "/jefatura/servicio"],
         ["censo", "/censo"],
         ["hoy", "/hoy"],

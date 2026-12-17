@@ -31,6 +31,7 @@ import {
   type RespuestaPregunta,
 } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
+import { NOMBRE_HORARIO_JEFATURA } from "@/lib/navegacion/configuracion";
 
 const MOTIVOS: Record<MotivoTurno, string> = {
   fecha_cirugia: "Fecha de cirugía",
@@ -145,7 +146,7 @@ export function Turnos({
   }
 
   return (
-    <Pantalla titulo="Turnos" subtitulo="Atención de pacientes en la jefatura">
+    <Pantalla titulo={NOMBRE_HORARIO_JEFATURA} subtitulo="Atención de pacientes en la jefatura">
       <div className="flex flex-col gap-8 pb-8">
         {avisos}
 

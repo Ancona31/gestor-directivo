@@ -90,7 +90,7 @@ test.describe("escritorio 1280", () => {
       "Vigencias",
     ]);
     // Lo de la jefatura (concentrado de solicitudes, colegiada, configuración) no es suyo.
-    for (const ajeno of ["Solicitudes", "Colegiada", "Configuración"])
+    for (const ajeno of ["Solicitudes", "Colegiada", "Ajustes de quirófano", "Configuración"])
       expect(enPiso.destinos).not.toContain(ajeno);
     // p3: la lista de pendientes es de todos.
     expect(enPiso.destinos).toContain("Pendientes");
@@ -141,6 +141,7 @@ test.describe("escritorio 1280", () => {
       "Mis solicitudes",
       "Vigencias",
       "Colegiada",
+      "Ajustes de quirófano",
       "Configuración",
     ])
       expect(enPiso.destinos).not.toContain(ajeno);
@@ -193,7 +194,7 @@ test.describe("escritorio 1280", () => {
           "Solicitar cirugía",
           "Mis solicitudes",
           "Colegiada",
-          "Configuración",
+          "Ajustes de quirófano",
         ],
       });
   });
@@ -248,8 +249,8 @@ test.describe("teléfono 390", () => {
         .getByRole("navigation", { name: "Secciones" })
         .filter({ visible: true })
         .getByRole("link"),
-    ).toHaveText(["Quirófano", "Solicitudes", "Configuración", "Más"]);
-    // Cuatro pestañas caben a 390 px sin recortar «Configuración» ni salirse, claro y oscuro.
+    ).toHaveText(["Quirófano", "Solicitudes", "Ajustes", "Más"]);
+    // Cuatro pestañas caben a 390 px sin recortar «Ajustes» (nombre corto de la pestaña) ni salirse, claro y oscuro.
     for (const esquema of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: esquema });
       expect(await colisiones(page, 'nav[aria-label="Secciones"][data-fijo-abajo]')).toEqual([]);

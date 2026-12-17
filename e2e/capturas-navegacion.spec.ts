@@ -107,7 +107,7 @@ for (const tema of ["light", "dark"] as const) {
     for (const [n, r] of [
       ["tablero", "/jefatura"],
       ["piso", "/hoy"],
-      ["configuracion", "/jefatura/configuracion"],
+      ["configuracion", "/configuracion"],
       ["censo", "/censo"],
     ] as const) {
       await jefe.goto(r);

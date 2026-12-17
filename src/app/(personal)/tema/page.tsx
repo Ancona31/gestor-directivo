@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { deFilaBase } from "@/lib/apariencia/apariencia";
 import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
+import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { EditorTema } from "./EditorTema";
 
@@ -40,7 +41,7 @@ async function Contenido() {
   ]);
   const fila = data?.[0];
   const volver = quien.esJefe
-    ? { href: "/jefatura/configuracion", etiqueta: "Configuración" }
+    ? { href: RUTA_PARTE.cuenta, etiqueta: "Mi cuenta" }
     : quien.miAcceso
       ? { href: RUTA_MI_ACCESO, etiqueta: "Mi acceso" }
       : { href: "/hoy", etiqueta: "Resumen" };

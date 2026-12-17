@@ -467,7 +467,7 @@ test.describe("escritorio 1280", () => {
     await expect(
       page
         .getByRole("navigation", { name: "Secciones" })
-        .getByRole("link", { name: "Configuración" }),
+        .getByRole("link", { name: /Configuración|Ajustes de quirófano/ }),
     ).toHaveCount(0);
     await page.goto(`${RUTA}/festivos`);
     await expect(page).toHaveURL(/\/quirofano$/);

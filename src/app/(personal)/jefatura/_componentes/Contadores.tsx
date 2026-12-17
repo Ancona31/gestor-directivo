@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { DESTINOS_CONFIGURACION } from "@/lib/navegacion/bloques";
-import { leerAvisosAcceso, RUTA_DISPOSITIVOS } from "../datos";
+import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
+import { leerAvisosAcceso } from "../datos";
 
 /** Número de avisos de acceso junto al engrane (llega en streaming; sin avisos, nada). */
 async function Numero() {
@@ -25,18 +25,16 @@ export function ContadorEngrane() {
   );
 }
 
-async function Cuenta({ que }: { que: "pines" | "dispositivos" }) {
+/** PIN bloqueados y dispositivos nuevos, juntos: lo que espera en Personas y acceso. */
+async function Cuenta() {
   const a = await leerAvisosAcceso().catch(() => null);
-  // Accesos: PIN bloqueados más las personas que esperan autorización (registro con enlace).
-  const esperan = que === "pines" ? (a?.solicitudes.length ?? 0) : 0;
-  const n = que === "pines" ? (a?.pinesBloqueados ?? 0) + esperan : a?.dispositivosNuevos;
+  // PIN bloqueados, dispositivos nuevos y las personas que esperan autorización (registro con enlace).
+  const n = (a?.pinesBloqueados ?? 0) + (a?.dispositivosNuevos ?? 0) + (a?.solicitudes.length ?? 0);
   if (!n) return null;
   return (
     <span
-      data-cuenta-accesos={que === "pines" ? "" : undefined}
-      aria-label={
-        que === "pines" ? (esperan ? `${n} por revisar` : `${n} PIN bloqueado`) : `${n} por revisar`
-      }
+      data-cuenta-accesos=""
+      aria-label={`${n} por revisar`}
       className="text-[0.75rem] text-texto-secundario tabular-nums"
     >
       {n}
@@ -44,18 +42,12 @@ async function Cuenta({ que }: { que: "pines" | "dispositivos" }) {
   );
 }
 
-/** Cifras a la derecha de Accesos y Dispositivos en la barra de Configuración. */
+/** Cifra a la derecha de «Personas y acceso» en la barra de Configuración. */
 export function cuentasConfiguracion() {
-  const accesos = DESTINOS_CONFIGURACION.find((d) => d.etiqueta === "Accesos")!.href;
   return {
-    [accesos]: (
+    [RUTA_PARTE.personas]: (
       <Suspense fallback={null}>
-        <Cuenta que="pines" />
-      </Suspense>
-    ),
-    [RUTA_DISPOSITIVOS]: (
-      <Suspense fallback={null}>
-        <Cuenta que="dispositivos" />
+        <Cuenta />
       </Suspense>
     ),
   };

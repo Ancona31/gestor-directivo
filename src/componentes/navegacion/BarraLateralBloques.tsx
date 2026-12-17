@@ -1,7 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   Avatar,
   BotonPlegarBarra,
@@ -17,6 +24,7 @@ import {
 } from "@/componentes/ui";
 import {
   ATAJO_CONFIGURACION,
+  BLOQUE_DEL_PERSONAL,
   BLOQUES,
   BLOQUES_PRONTO,
   DESTINOS_CON_ATAJO,
@@ -31,6 +39,8 @@ import {
   vistaDeRuta,
 } from "@/lib/navegacion/bloques";
 import { NOMBRE_PRODUCTO } from "@/lib/marca";
+import { buscarAjustes, parte, parteDeRuta, PARTES } from "@/lib/navegacion/configuracion";
+import { MARCADOR_BUSCAR } from "./BuscadorConfiguracion";
 import { recordarUbicacion, useUbicacion } from "./ubicacion";
 import { useEntregaAbierta } from "./ventana-entrega";
 
@@ -169,6 +179,104 @@ function BloquesPronto() {
 }
 
 /**
+ * Las siete partes de Configuración con «Buscar en configuración» arriba (maqueta
+ * configuracion-organizacion.html, ventana de escritorio). Con algo escrito, la lista se vuelve los
+ * ajustes que coinciden: cada uno lleva a su parte. Plegada la barra, solo los íconos de las partes.
+ */
+function PartesConfiguracion({
+  marcado,
+  cuentas,
+  mando,
+}: {
+  marcado: string;
+  cuentas?: Partial<Record<string, ReactNode>>;
+  mando: string;
+}) {
+  const [consulta, setConsulta] = useState("");
+  const hallados = buscarAjustes(consulta, 10);
+  const actual = parteDeRuta(marcado);
+  const rotulos: Partial<Record<string, ReactNode>> = { ...cuentas };
+  for (const p of PARTES)
+    if (p.rotulo)
+      rotulos[p.href] = (
+        <small className="texto-sobre-vidrio text-[0.6875rem] font-semibold text-texto-terciario">
+          {p.rotulo}
+        </small>
+      );
+  return (
+    <>
+      <div role="search" className="px-1 pt-2.5 plegada:hidden">
+        <label className="relative flex h-8 items-center rounded-[9px] bg-relleno">
+          <span className="sr-only">{MARCADOR_BUSCAR}</span>
+          <Icono
+            nombre="lupa"
+            tamano={14}
+            grosor={2.4}
+            className="pointer-events-none absolute left-2 text-texto-secundario"
+          />
+          <input
+            type="search"
+            value={consulta}
+            placeholder={MARCADOR_BUSCAR}
+            autoComplete="off"
+            enterKeyHint="search"
+            onChange={(e) => setConsulta(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setConsulta("");
+            }}
+            className="h-full min-w-0 flex-1 appearance-none bg-transparent pr-2 pl-7 text-[0.8125rem] text-texto outline-none placeholder:text-texto-secundario [&::-webkit-search-cancel-button]:appearance-none"
+          />
+        </label>
+      </div>
+      {consulta.trim() ? (
+        <div className="flex flex-col plegada:hidden" aria-live="polite">
+          <p className={ROTULO}>Ajustes</p>
+          {hallados.length ? (
+            <ul role="list" className="flex list-none flex-col gap-px pl-0">
+              {hallados.map((a) => (
+                <li key={`${a.titulo}|${a.href}`}>
+                  <EnlaceTransicion
+                    href={a.href}
+                    transicion="pestana"
+                    onClick={() => setConsulta("")}
+                    className={clases(FILA, FILA_NORMAL, "items-start py-1.5")}
+                  >
+                    <IconoRecuadro
+                      icono={parte(a.parte).icono}
+                      color={parte(a.parte).color}
+                      className={clases(MOSAICO, "mt-px")}
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="line-clamp-2">{a.titulo}</span>
+                      <small className="truncate text-[0.6875rem] font-normal text-texto-secundario">
+                        {a.donde}
+                      </small>
+                    </span>
+                  </EnlaceTransicion>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="texto-sobre-vidrio px-2 py-1 text-[0.8125rem] text-texto-secundario">
+              Nada coincide con «{consulta.trim()}».
+            </p>
+          )}
+        </div>
+      ) : null}
+      <div className={consulta.trim() ? "hidden plegada:block" : undefined}>
+        <Seccion
+          titulo="Configuración"
+          destinos={DESTINOS_CONFIGURACION}
+          actual={actual ? parte(actual).href : null}
+          cuentas={rotulos}
+          mando={mando}
+        />
+      </div>
+    </>
+  );
+}
+
+/**
  * Barra lateral de vidrio de la navegación por bloques (escritorio y tableta). Arriba el servicio;
  * en medio los destinos de la vista activa (el bloque, Inicio o Configuración; quien no es jefe ve
  * una sección por bloque con lo que su rol tiene autorizado); al fondo el
@@ -249,7 +357,9 @@ export function BarraLateralBloques({
   }, []);
 
   let medio: ReactNode;
-  if (vista.tipo === "configuracion") {
+  // Configuración (siete partes): solo el jefe y su suplente. El resto del personal que abre
+  // /configuracion (su «Mi cuenta») conserva la barra de su bloque.
+  if (vista.tipo === "configuracion" && esJefe) {
     medio = (
       <>
         <EnlaceTransicion
@@ -261,13 +371,7 @@ export function BarraLateralBloques({
           <Icono nombre="chevron-derecha" tamano={15} grosor={2.4} className="rotate-180" />
           <span className={OCULTO_PLEGADA}>Volver a {volver.etiqueta}</span>
         </EnlaceTransicion>
-        <Seccion
-          titulo="Configuración"
-          destinos={DESTINOS_CONFIGURACION}
-          actual={destinoActivo(DESTINOS_CONFIGURACION, marcado)}
-          cuentas={cuentas}
-          mando={mando}
-        />
+        <PartesConfiguracion marcado={marcado} cuentas={cuentas} mando={mando} />
       </>
     );
   } else if (vista.tipo === "inicio") {
@@ -318,17 +422,19 @@ export function BarraLateralBloques({
       </>
     );
   } else {
+    // Mientras carga quien no es jefe, /configuracion (su «Mi cuenta») muestra la barra del Piso.
+    const bloque = vista.tipo === "bloque" ? vista.bloque : BLOQUE_DEL_PERSONAL;
     medio = (
       <Seccion
-        titulo={vista.bloque.etiqueta}
-        destinos={delPiso(vista.bloque.destinos)}
-        actual={destinoActivo(vista.bloque.destinos, marcado)}
+        titulo={bloque.etiqueta}
+        destinos={delPiso(bloque.destinos)}
+        actual={destinoActivo(bloque.destinos, marcado)}
         mando={mando}
       />
     );
   }
 
-  const enConfiguracion = vista.tipo === "configuracion";
+  const enConfiguracion = vista.tipo === "configuracion" && esJefe;
 
   return (
     <nav

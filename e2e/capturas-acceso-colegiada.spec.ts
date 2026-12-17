@@ -114,7 +114,7 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await p.goto("/entrar");
     await foto(p, tamano, "01-entrar");
     await entrarJefa(p, d);
-    await p.goto("/jefatura/configuracion");
+    await p.goto("/configuracion/personas");
     await foto(p, tamano, "02-configuracion-colegiada");
     await p.goto("/colegiada");
     await foto(p, tamano, "03-estrenar");

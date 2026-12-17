@@ -39,6 +39,9 @@ export const RUTAS_PERSONAL = [
   "/bienvenida",
   // Apariencia de cada persona (0130): tema del modo claro, intensidad y claro/oscuro.
   "/tema",
+  // Configuración en siete partes (el engrane): el jefe y su suplente ven las siete; el resto del
+  // personal, solo «Mi cuenta». La colegiada y el proveedor siguen confinados en su pantalla.
+  "/configuracion",
   // La colegiada y su moderador (0810): la única pantalla que abre una sesión de la colegiada.
   RUTA_COLEGIADA,
   // El proveedor de material (0819): su pantalla (la llena Quirófano).
@@ -90,7 +93,14 @@ export const LIMITE_ENTRADA_JEFE = { maximo: 8, ventanaSegundos: 15 * 60 } as co
  * Pantallas del piso que el jefe usa con su cuenta: si su confirmación vence ahí, vuelve ahí tras
  * confirmar (0603).
  */
-const PISO_DEL_JEFE = ["/hoy", "/censo", "/pendientes", "/tema", "/quirofano"] as const;
+const PISO_DEL_JEFE = [
+  "/hoy",
+  "/censo",
+  "/pendientes",
+  "/tema",
+  "/quirofano",
+  "/configuracion",
+] as const;
 
 /**
  * Destino seguro tras entrar: la jefatura o las pantallas del piso del jefe, nunca otro origen. El

@@ -10,6 +10,8 @@ import type { TipoTransicion } from "./navegacion-transicion";
 export interface DestinoNavegacion {
   href: string;
   etiqueta: string;
+  /** Nombre de una sola línea para la barra de pestañas del teléfono, si el largo no cabe. */
+  etiquetaCorta?: string;
   icono: NombreIcono;
   /** Cómo se anima al ir ahí. Por omisión "pestana"; "presentar" para pantallas completas. */
   transicion?: TipoTransicion;

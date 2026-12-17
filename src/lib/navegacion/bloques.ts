@@ -1,5 +1,13 @@
 import type { DestinoNavegacion, NombreIcono } from "@/componentes/ui";
 import { MESES, RUTA_CENSOS_ANTERIORES, rutaDelMes } from "@/lib/dominio/historial-censos";
+import {
+  esRutaConfiguracion,
+  padreEnConfiguracion,
+  PARTES,
+  RUTA_CONFIGURACION,
+} from "./configuracion";
+
+export { RUTA_CONFIGURACION } from "./configuracion";
 
 /**
  * Navegación por bloques (decisión del 30-nov, maqueta `docs/maquetas/navegacion-bloques.html`).
@@ -30,7 +38,8 @@ export interface Bloque {
 }
 
 export const RUTA_INICIO_JEFE = "/jefatura";
-export const RUTA_CONFIGURACION = "/jefatura/configuracion";
+/** La Configuración de antes: solo redirige a la nueva (/configuracion). */
+export const RUTA_CONFIGURACION_ANTERIOR = "/jefatura/configuracion";
 /** Resumen de piso (antes «Hoy en el piso»; decisión 30 del 2 dic). La ruta se queda: enlaces y PWA. */
 export const RUTA_RESUMEN_PISO = "/hoy";
 /**
@@ -131,7 +140,10 @@ const QUIROFANO_MI_SERVICIO: DestinoNavegacion = {
 export const RUTA_QUIROFANO_CONFIGURACION = "/quirofano/configuracion";
 const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
   href: RUTA_QUIROFANO_CONFIGURACION,
-  etiqueta: "Configuración",
+  // «Ajustes de quirófano»: que no se confunda con la Configuración del engrane (propuesta
+  // configuracion-organizacion §5). Solo cambia la etiqueta; la pantalla es la misma.
+  etiqueta: "Ajustes de quirófano",
+  etiquetaCorta: "Ajustes",
   icono: "engrane",
   color: "gris",
 };
@@ -321,36 +333,13 @@ export const DESTINOS_CON_ATAJO: DestinoNavegacion[] = BLOQUE_DEL_PERSONAL.desti
 /** Atajo de Configuración: ⌘, (convención de macOS para "Ajustes"). */
 export const ATAJO_CONFIGURACION = ",";
 
-/** Configuración: lo que se ajusta de vez en cuando (las pantallas de /jefatura/*). */
-export const DESTINOS_CONFIGURACION: DestinoNavegacion[] = [
-  {
-    href: RUTA_CONFIGURACION,
-    etiqueta: "Resumen",
-    icono: "deslizadores",
-    color: "gris",
-  },
-  // Dos plantillas separadas (residentes aparte, 30 nov) y su sistema de guardias.
-  {
-    href: "/jefatura/plantilla",
-    etiqueta: "Médicos de base",
-    icono: "estetoscopio",
-    color: "indigo",
-  },
-  { href: "/jefatura/residentes", etiqueta: "Residentes", icono: "personas", color: "indigo" },
-  { href: "/jefatura/guardias", etiqueta: "Guardias", icono: "reloj-arena", color: "indigo" },
-  { href: "/jefatura/rol", etiqueta: "Rol", icono: "calendario", color: "indigo" },
-  { href: "/jefatura/turnos", etiqueta: "Turnos", icono: "reloj", color: "indigo" },
-  { href: "/jefatura/servicio", etiqueta: "Servicio", icono: "cama", color: "turquesa" },
-  // Identidad de la unidad (0390): institución, unidad, logos, y catálogos de los formatos.
-  {
-    href: "/jefatura/identidad",
-    etiqueta: "Identidad y formatos",
-    icono: "sello",
-    color: "turquesa",
-  },
-  { href: "/jefatura/accesos", etiqueta: "Accesos", icono: "candado", color: "gris" },
-  { href: "/jefatura/dispositivos", etiqueta: "Dispositivos", icono: "telefono", color: "gris" },
-];
+/**
+ * Configuración (el engrane): las siete partes de `configuracion.ts`, en su orden. Las pantallas
+ * de antes (/jefatura/plantilla, /jefatura/servicio…) siguen en su ruta y marcan su parte.
+ */
+export const DESTINOS_CONFIGURACION: DestinoNavegacion[] = PARTES.map(
+  ({ href, etiqueta, icono, color }) => ({ href, etiqueta, icono, color }),
+);
 
 export type Vista =
   { tipo: "inicio" } | { tipo: "configuracion" } | { tipo: "bloque"; bloque: Bloque };
@@ -370,7 +359,7 @@ export function vistaDeRuta(ruta: string): Vista {
     dentro(r, RUTA_CENSOS_ANTERIORES)
   )
     return { tipo: "inicio" };
-  if (dentro(r, RUTA_INICIO_JEFE)) return { tipo: "configuracion" };
+  if (dentro(r, RUTA_INICIO_JEFE) || esRutaConfiguracion(r)) return { tipo: "configuracion" };
   const bloque = BLOQUES.find((b) => b.rutas.some((base) => dentro(r, base)));
   return bloque ? { tipo: "bloque", bloque } : { tipo: "bloque", bloque: BLOQUE_DEL_PERSONAL };
 }
@@ -416,13 +405,14 @@ export interface Padre {
  * null en las raíces de cada vista (Inicio, Configuración, Hoy, Censo, Más), que ya tienen sus
  * pestañas o la píldora de bloque.
  *
- * Los destinos de Configuración vuelven a Configuración (solo en el teléfono: en escritorio la
- * barra lateral ya los lista junto con «Volver a Inicio»); lo que cuelga de uno de ellos vuelve a
- * ese destino en todos los tamaños.
+ * Configuración (siete partes, `padreEnConfiguracion`): cada parte vuelve a Configuración y las
+ * pantallas de antes a su parte (solo en el teléfono: en escritorio la barra lateral ya lista las
+ * partes); lo que cuelga de ellas vuelve a su página de arriba en todos los tamaños.
  */
 export function padreDeRuta(ruta: string): Padre | null {
   const r = (ruta.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
-  if (r === RUTA_INICIO_JEFE || r === RUTA_CONFIGURACION) return null;
+  if (r === RUTA_INICIO_JEFE || r === RUTA_CONFIGURACION || r === RUTA_CONFIGURACION_ANTERIOR)
+    return null;
   // Lo que cuelga de Resumen de piso vuelve a él en todos los tamaños.
   if (dentro(r, RUTA_PENDIENTES_ANTIGUOS) || dentro(r, RUTA_ENTREGAS_ANTERIORES)) {
     return { href: RUTA_RESUMEN_PISO, etiqueta: "Resumen", soloTelefono: false };
@@ -440,17 +430,9 @@ export function padreDeRuta(ruta: string): Padre | null {
       soloTelefono: false,
     };
   }
-  // El destino de Configuración más largo que contiene la ruta (sin el Resumen).
-  let destino: DestinoNavegacion | null = null;
-  for (const d of DESTINOS_CONFIGURACION) {
-    if (d.href === RUTA_CONFIGURACION || !dentro(r, d.href)) continue;
-    if (!destino || d.href.length > destino.href.length) destino = d;
-  }
-  if (destino) {
-    return r === destino.href
-      ? { href: RUTA_CONFIGURACION, etiqueta: "Configuración", soloTelefono: true }
-      : { href: destino.href, etiqueta: destino.etiqueta, soloTelefono: false };
-  }
+  // Configuración en siete partes: la parte, su grupo y las pantallas de antes que le pertenecen.
+  const enConfiguracion = padreEnConfiguracion(r);
+  if (enConfiguracion) return enConfiguracion;
   if (dentro(r, RUTA_INICIO_JEFE)) {
     return { href: RUTA_CONFIGURACION, etiqueta: "Configuración", soloTelefono: true };
   }

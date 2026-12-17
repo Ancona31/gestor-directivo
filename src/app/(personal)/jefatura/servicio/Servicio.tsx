@@ -12,6 +12,7 @@ import {
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import type { CargaReal } from "@/lib/dominio/tablero";
 import { RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
+import type { ClaveGrupoPiso } from "@/lib/navegacion/configuracion";
 import { guardarConfiguracion } from "../acciones";
 import type { VersionConfig } from "../datos";
 import {
@@ -46,6 +47,7 @@ export function Servicio({
   censo,
   tipo,
   labs,
+  grupo,
 }: {
   config: { version: number; camas: number | null; umbrales: unknown };
   ocupacion: {
@@ -63,11 +65,18 @@ export function Servicio({
   tipo?: ReactNode;
   /** «Rangos de laboratorio» y los 5 de la tarjeta del pase (0710). */
   labs?: ReactNode;
+  /**
+   * Configuración › Piso (siete partes): solo ese grupo, sin la Pantalla (la pone la página del
+   * grupo). Sin él, la pantalla «Servicio» completa, como siempre. Las piezas recibidas (tipo,
+   * censo, labs) se pintan si llegan: la página decide cuáles manda.
+   */
+  grupo?: ClaveGrupoPiso;
 }) {
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const { guardar, ocupado, avisos, error } = useCambios();
   const grupos = [...new Set(UMBRALES_EDITABLES.map((u) => u.grupo))];
+  const ver = (g: ClaveGrupoPiso) => !grupo || grupo === g;
 
   type Cambio = Parameters<typeof guardarConfiguracion>[1];
   function cambiar(cambio: Cambio, mensaje: string) {
@@ -126,13 +135,13 @@ export function Servicio({
     });
   }
 
-  return (
-    <Pantalla titulo="Servicio" subtitulo={`Configuración · versión ${config.version}`}>
-      <div className="flex flex-col gap-8 pb-8">
-        {avisos}
+  const contenido = (
+    <div className="flex flex-col gap-8 pb-8">
+      {avisos}
 
-        {tipo}
+      {tipo}
 
+      {ver("camas") ? (
         <Lista
           titulo="Camas"
           pie="Carga real: todos los pacientes a cargo del servicio, en sus camas, en camas prestadas de otro servicio (o fuera del catálogo) y los que esperan cama (en urgencias o en recuperación), entre las camas censables; puede pasar de 100 %. Camas propias: las camas del servicio ocupadas. Quien salió de la unidad y liberó su cama no cuenta mientras está fuera."
@@ -207,31 +216,35 @@ export function Servicio({
             />
           )}
         </Lista>
+      ) : null}
 
-        {censo}
+      {censo}
 
-        {grupos.map((grupo) => (
-          <Lista
-            key={grupo}
-            titulo={grupo}
-            pie={grupo === "Clínicos" ? "Solo señalan en el censo; nunca bloquean." : undefined}
-          >
-            {UMBRALES_EDITABLES.filter((u) => u.grupo === grupo).map((def) => {
-              const actual = valorUmbral(config.umbrales, def.clave);
-              return (
-                <FilaLista
-                  key={def.clave}
-                  titulo={def.titulo}
-                  valor={actual === null ? "—" : formato(actual, def)}
-                  onClick={() => editarUmbral(def, actual)}
-                />
-              );
-            })}
-          </Lista>
-        ))}
+      {ver("alertas")
+        ? grupos.map((grupo) => (
+            <Lista
+              key={grupo}
+              titulo={grupo}
+              pie={grupo === "Clínicos" ? "Solo señalan en el censo; nunca bloquean." : undefined}
+            >
+              {UMBRALES_EDITABLES.filter((u) => u.grupo === grupo).map((def) => {
+                const actual = valorUmbral(config.umbrales, def.clave);
+                return (
+                  <FilaLista
+                    key={def.clave}
+                    titulo={def.titulo}
+                    valor={actual === null ? "—" : formato(actual, def)}
+                    onClick={() => editarUmbral(def, actual)}
+                  />
+                );
+              })}
+            </Lista>
+          ))
+        : null}
 
-        {labs}
+      {labs}
 
+      {!grupo ? (
         <Lista
           titulo="Quirófano"
           pie="Las salas, los turnos y los festivos son del hospital; las vigencias del protocolo, del servicio."
@@ -244,7 +257,9 @@ export function Servicio({
             transicion="pestana"
           />
         </Lista>
+      ) : null}
 
+      {ver("historial") ? (
         <Lista
           titulo="Versiones"
           pie="Cada cambio guarda una versión: así se sabe con qué valores se veía el censo de una fecha pasada."
@@ -260,19 +275,35 @@ export function Servicio({
             />
           ))}
         </Lista>
-      </div>
+      ) : null}
+    </div>
+  );
 
-      <Pregunta
-        abierta={edicion !== null}
-        titulo={edicion?.titulo ?? ""}
-        descripcion={edicion?.descripcion}
-        definicion={edicion?.definicion ?? null}
-        vaciable={edicion?.vaciable}
-        alCerrar={() => setEdicion(null)}
-        alGuardar={(v) => edicion?.guardar(v)}
-        guardando={ocupado}
-        error={aviso ?? error}
-      />
+  const pregunta = (
+    <Pregunta
+      abierta={edicion !== null}
+      titulo={edicion?.titulo ?? ""}
+      descripcion={edicion?.descripcion}
+      definicion={edicion?.definicion ?? null}
+      vaciable={edicion?.vaciable}
+      alCerrar={() => setEdicion(null)}
+      alGuardar={(v) => edicion?.guardar(v)}
+      guardando={ocupado}
+      error={aviso ?? error}
+    />
+  );
+
+  if (grupo)
+    return (
+      <>
+        {contenido}
+        {pregunta}
+      </>
+    );
+  return (
+    <Pantalla titulo="Servicio" subtitulo={`Configuración · versión ${config.version}`}>
+      {contenido}
+      {pregunta}
     </Pantalla>
   );
 }

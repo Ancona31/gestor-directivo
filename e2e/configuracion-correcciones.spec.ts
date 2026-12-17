@@ -98,25 +98,32 @@ test.describe("teléfono", () => {
     }
   });
 
-  test("34: las pantallas interiores tienen «‹ Configuración», también por enlace directo", async ({
+  test("34: las pantallas interiores tienen su «‹ volver», también por enlace directo", async ({
     page,
   }) => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
-    for (const ruta of ["/jefatura/accesos", "/jefatura/residentes", "/jefatura/guardias"]) {
+    // Configuración en siete partes: las pantallas de antes vuelven a su parte; cada parte, a
+    // Configuración.
+    for (const [ruta, padre, destino] of [
+      ["/jefatura/accesos", "Personas y acceso", /\/configuracion\/personas$/],
+      ["/jefatura/residentes", "Personas y acceso", /\/configuracion\/personas$/],
+      ["/jefatura/guardias", "Piso", /\/configuracion\/piso$/],
+      ["/configuracion/piso", "Configuración", /\/configuracion$/],
+    ] as const) {
       await page.goto(ruta);
-      const volver = page.getByRole("link", { name: "Configuración", exact: true });
+      const volver = page.getByRole("link", { name: padre, exact: true });
       await expect(volver).toBeVisible();
       // Área táctil de al menos 44 px (el botón mide 36 y su ::after lo agranda 4 px por lado).
-      // Se mide con espera: la pantalla de carga (Suspense) ya trae el mismo «‹ Configuración» y
+      // Se mide con espera: la pantalla de carga (Suspense) ya trae el mismo «‹ volver» y
       // React 19 revela el contenido un momento después de `load` (agrupa las revelaciones); si se
       // mide el enlace de la carga justo cuando se reemplaza, `boundingBox()` da null.
       await expect
         .poll(async () => ((await volver.boundingBox())?.height ?? 0) + 8)
         .toBeGreaterThanOrEqual(44);
       await volver.click();
-      await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
-      await expect(page.getByRole("heading", { level: 1, name: "Configuración" })).toBeVisible();
+      await expect(page).toHaveURL(destino);
+      await expect(page.getByRole("heading", { level: 1, name: padre })).toBeVisible();
     }
     // Las raíces no llevan volver: Configuración y el tablero tienen la píldora de bloque.
     await expect(page.getByRole("button", { name: /Bloque: Configuración/ })).toBeVisible();
@@ -184,11 +191,11 @@ test.describe("escritorio", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     expect(await tabla.evaluate((e) => e.scrollTop)).toBe(0);
 
-    // 34 en escritorio: los destinos de Configuración no repiten el volver (está la barra lateral).
+    // 34 en escritorio: las pantallas de una parte no repiten el volver (está la barra lateral).
     await page.goto("/jefatura/accesos");
     await expect(page.getByRole("heading", { level: 1, name: "Accesos" })).toBeVisible();
     await expect(
-      page.locator("#contenido").getByRole("link", { name: "Configuración", exact: true }),
+      page.locator("#contenido").getByRole("link", { name: "Personas y acceso", exact: true }),
     ).toBeHidden();
   });
 });
