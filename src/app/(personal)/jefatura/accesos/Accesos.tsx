@@ -45,6 +45,8 @@ import { ImprimirHojaCodigos, type TiraCodigo } from "../../_acceso/HojaCodigos"
 import { cambiarActivo, cambiarRotacion, cerrarDispositivosDe } from "../acciones";
 import { cambiarDireccionHospital } from "./acciones";
 import { AgregarPersonas } from "./AgregarPersonas";
+import { BandejaSolicitudes } from "./BandejaSolicitudes";
+import { InvitarConEnlace } from "./InvitarConEnlace";
 import { AgregarProveedores } from "./AgregarProveedores";
 import { FichaAcceso, type PedidoFicha, type VistaFicha } from "./FichaAcceso";
 import type { LecturaAccesos } from "./datos";
@@ -102,6 +104,8 @@ export function Accesos({
     telegram,
     faltan: faltasDelAcceso,
     titular,
+    invitacion,
+    solicitudes,
   } = lectura;
   const [cambiarDireccion, setCambiarDireccion] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("");
@@ -263,6 +267,23 @@ export function Accesos({
         ) : null}
         {arriba}
 
+        {invitacion ? (
+          <InvitarConEnlace
+            codigo={invitacion.codigo}
+            recibe={invitacion.recibe}
+            esperan={solicitudes.filter((x) => x.estado === "pendiente").length}
+            origen={origen}
+            servicio={direccion.servicio}
+            hospital={direccion.hospital}
+            titular={titular}
+            alAviso={avisar}
+            alError={(e) => {
+              setAviso(null);
+              setError(e);
+            }}
+          />
+        ) : null}
+
         <section
           aria-label="Cambio a PIN"
           className="esquina-continua flex flex-col gap-2 rounded-grupo bg-superficie px-4 py-3"
@@ -365,6 +386,18 @@ export function Accesos({
           <Aviso tono="error" anunciar="urgente">
             {error}
           </Aviso>
+        ) : null}
+
+        {solicitudes.length ? (
+          <BandejaSolicitudes
+            solicitudes={solicitudes}
+            servicio={direccion.servicio}
+            generadoEn={lectura.generadoEn}
+            alError={(e) => {
+              setAviso(null);
+              setError(e);
+            }}
+          />
         ) : null}
 
         <div className="flex flex-col gap-3 @container">

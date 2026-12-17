@@ -236,6 +236,9 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
   ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),
   ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
+  -- 1003 · Acceso: registro con un enlace o un QR y bandeja de autorización (personal, sin pacientes).
+  ('privado.invitaciones_registro', 'conservar', 'enlace de invitación de cada servicio, como la dirección del hospital (1003)'),
+  ('privado.solicitudes_acceso', 'conservar', 'solicitudes de acceso del personal por el enlace, sin pacientes; la tarea diaria las vence y limpia (1003)'),
   -- 0870 · Quirófano: festivos de la unidad.
   ('public.festivos', 'conservar', 'festivos de la unidad: cambios sobre los de fábrica (Quirófano, 0870)'),
   -- 0981 · Quirófano: el ciclo de la colegiada (sin pacientes: juntas, pausas y ciclos de la unidad).

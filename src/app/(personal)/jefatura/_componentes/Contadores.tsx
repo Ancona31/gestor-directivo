@@ -28,10 +28,13 @@ export function ContadorEngrane() {
 /** PIN bloqueados y dispositivos nuevos, juntos: lo que espera en Personas y acceso. */
 async function Cuenta() {
   const a = await leerAvisosAcceso().catch(() => null);
-  const n = (a?.pinesBloqueados ?? 0) + (a?.dispositivosNuevos ?? 0);
+  // PIN bloqueados, dispositivos nuevos y las personas que esperan autorización (registro con enlace).
+  const n =
+    (a?.pinesBloqueados ?? 0) + (a?.dispositivosNuevos ?? 0) + (a?.solicitudes.length ?? 0);
   if (!n) return null;
   return (
     <span
+      data-cuenta-accesos=""
       aria-label={`${n} por revisar`}
       className="text-[0.75rem] text-texto-secundario tabular-nums"
     >
