@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { abrirPorProgramar } from "./apoyo/mi-servicio";
 import { capturarPdfs } from "./apoyo/impresion";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
@@ -556,5 +557,96 @@ test.describe("«Mi servicio» con todo lo de la etapa 3, sin choques", () => {
     await entrarComo(page, e.j, e.j.residente);
     await revisar("residente", ["[data-boton-urgencias]", "[data-banda-del-dia]"]);
     await expect(page.locator("[data-acciones-externa]")).toHaveCount(0);
+  });
+});
+
+test.describe("Resumen de piso: la suspendida y la cancelada no se van sin rastro", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("programar → suspender o cancelar con motivo → su renglón y el aviso, a 390 y 1280, claro y oscuro", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const suf = e.s.sufijo;
+    const noche = (h: number) => `app.instante_en_unidad('${e.unidadId}', '${e.hoy}', ${h * 60})`;
+    // Hoy: una que sigue vigente, una que se suspende por falta de insumos (con una nota larga, que
+    // pasa a otro renglón sin cortarse) y una que se cancela por negativa del paciente.
+    programarEn(e, await pacienteListo(e, `Paciente Prueba Vigente ${suf}`, "421"), noche(19));
+    const sus = programarEn(
+      e,
+      await pacienteListo(e, `Paciente Prueba Suspendida ${suf}`, "422"),
+      noche(21),
+    );
+    const can = programarEn(
+      e,
+      await pacienteListo(e, `Paciente Prueba Cancelada ${suf}`, "423"),
+      noche(23),
+    );
+    const nota =
+      "El proveedor entrega la placa bloqueada hasta el lunes por la mañana y hay que reconfirmar";
+    const jefe = await clienteJefe(e.j);
+    for (const [cirugia, tipo, causa, detalle] of [
+      [sus.cirugia, "suspendida", "falta_insumos", nota],
+      [can.cirugia, "cancelada", "negativa_paciente", null],
+    ] as const) {
+      const { error } = await jefe.schema("app").rpc("fn_suspender", {
+        p_cirugia: cirugia,
+        p_tipo: tipo,
+        p_causa: causa,
+        ...(detalle ? { p_detalle: detalle } : {}),
+      });
+      expect(error).toBeNull();
+    }
+
+    await entrarComo(page, e.j, e.j.residente);
+    await page.goto("/hoy");
+    // El aviso en «Requiere atención»: uno por cirugía, con su motivo.
+    const atencion = page.getByRole("region", { name: "Requiere atención" });
+    const avisos = atencion.locator('[data-atencion="suspendidas"]');
+    await expect(avisos).toHaveCount(2);
+    await expect(atencion).toContainText("Se suspendió la cirugía de la 422 (hoy)");
+    await expect(atencion).toContainText("Material · falta de insumos");
+    await expect(atencion).toContainText("Se canceló la cirugía de la 423 (hoy)");
+    await expect(atencion).toContainText("Negativa del paciente");
+    // Lleva a «Programados», donde siguen en su día, aparte de la vigente.
+    await esperarHidratacion(avisos.first());
+    await avisos.first().click();
+    const prog = page.locator('[data-seccion="programados"]');
+    await expect(prog).toBeVisible();
+    const hoy = prog.locator(`[data-dia="${e.hoy}"]`);
+    await expect(hoy.locator("[data-dia-cuenta]")).toHaveText(
+      "1 programada · 1 suspendida · 1 cancelada",
+    );
+    await expect(hoy).toContainText(`Paciente Prueba Vigente ${suf}`);
+    const suspendida = hoy.locator('[data-suspendida="suspendida"]');
+    await expect(suspendida).toContainText(`Paciente Prueba Suspendida ${suf}`);
+    await expect(suspendida).toContainText("Suspendida");
+    await expect(suspendida.locator("[data-motivo]")).toHaveText(
+      `Material · falta de insumos · ${nota}`,
+    );
+    await expect(suspendida.locator("[data-reprogramada]")).toHaveCount(0);
+    const cancelada = hoy.locator('[data-suspendida="cancelada"]');
+    await expect(cancelada).toContainText("Cancelada");
+    await expect(cancelada.locator("[data-motivo]")).toHaveText("Negativa del paciente");
+    // La cifra de programados cuenta solo la vigente.
+    await expect(
+      page.locator("[data-programados]").getByRole("button", { name: "Programados con fecha: 1" }),
+    ).toBeVisible();
+
+    for (const ancho of [390, 1280])
+      for (const tema of ["light", "dark"] as const) {
+        await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+        await page.emulateMedia({ colorScheme: tema });
+        await page.waitForTimeout(300);
+        const donde = `${ancho} · ${tema}`;
+        expect(await colisiones(page, '[data-seccion="programados"]'), donde).toEqual([]);
+        expect(await colisiones(page, '[data-seccion="atencion"]'), donde).toEqual([]);
+      }
+
+    // El renglón abre la ficha del paciente, como los demás.
+    await suspendida.click();
+    await expect(
+      page.getByRole("complementary", { name: `Paciente Prueba Suspendida ${suf}` }),
+    ).toBeVisible();
   });
 });
