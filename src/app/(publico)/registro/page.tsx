@@ -33,10 +33,7 @@ export default function PaginaRegistro() {
 
 async function Contenido() {
   await connection();
-  const [pantalla, hospital] = await Promise.all([
-    pantallaDeRegistro(),
-    hospitalDeEsteEquipo(),
-  ]);
+  const [pantalla, hospital] = await Promise.all([pantallaDeRegistro(), hospitalDeEsteEquipo()]);
   return (
     <Registro
       invitacion={
