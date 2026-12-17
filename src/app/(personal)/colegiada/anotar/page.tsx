@@ -40,8 +40,7 @@ async function Contenido({
   if (idEditar && (!editar || editar.solicitada)) redirect(RUTA_COLEGIADA);
   return (
     <EmbudoPendiente
-      // Cada visita empieza en limpio (Next 16 conserva el estado de la pantalla al volver).
-      key={`${editar?.id ?? "nueva"}:${crypto.randomUUID()}`}
+      key={editar?.id ?? "nueva"}
       servicio={datos.servicio}
       hoy={datos.hoy}
       cirujanoInicial={contexto.nombre}

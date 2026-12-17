@@ -215,6 +215,17 @@ export function EmbudoPendiente({
   useEffect(() => {
     if (!clave.current) clave.current = crypto.randomUUID();
   }, []);
+  // Next 16 conserva la pantalla oculta al irse: al volver, el embudo empieza en limpio.
+  useEffect(
+    () => () => {
+      clave.current = "";
+      setF(editar ? dePendiente(editar) : vacio(cirujanoInicial));
+      setPaso(1);
+      setListo(null);
+      setError(null);
+    },
+    [editar, cirujanoInicial],
+  );
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [paso, listo]);
