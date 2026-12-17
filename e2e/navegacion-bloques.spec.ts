@@ -255,7 +255,7 @@ test.describe("teléfono", () => {
     await expect(page.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText([
       "Quirófano",
       "Solicitudes",
-      "Ajustes de quirófano",
+      "Ajustes",
       "Más",
     ]);
     await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();

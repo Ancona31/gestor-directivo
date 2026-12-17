@@ -143,6 +143,7 @@ const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
   // «Ajustes de quirófano»: que no se confunda con la Configuración del engrane (propuesta
   // configuracion-organizacion §5). Solo cambia la etiqueta; la pantalla es la misma.
   etiqueta: "Ajustes de quirófano",
+  etiquetaCorta: "Ajustes",
   icono: "engrane",
   color: "gris",
 };

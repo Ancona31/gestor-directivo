@@ -249,8 +249,8 @@ test.describe("teléfono 390", () => {
         .getByRole("navigation", { name: "Secciones" })
         .filter({ visible: true })
         .getByRole("link"),
-    ).toHaveText(["Quirófano", "Solicitudes", "Ajustes de quirófano", "Más"]);
-    // Cuatro pestañas caben a 390 px sin recortar «Ajustes de quirófano» ni salirse, claro y oscuro.
+    ).toHaveText(["Quirófano", "Solicitudes", "Ajustes", "Más"]);
+    // Cuatro pestañas caben a 390 px sin recortar «Ajustes» (nombre corto de la pestaña) ni salirse, claro y oscuro.
     for (const esquema of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: esquema });
       expect(await colisiones(page, 'nav[aria-label="Secciones"][data-fijo-abajo]')).toEqual([]);

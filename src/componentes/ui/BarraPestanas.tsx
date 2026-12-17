@@ -201,7 +201,7 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
                 )}
               >
                 <Icono nombre={d.icono} tamano={24} grosor={actual ? 2.1 : 1.9} />
-                {d.etiqueta}
+                {d.etiquetaCorta ?? d.etiqueta}
               </a>
             </li>
           );
