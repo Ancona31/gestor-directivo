@@ -1,4 +1,5 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import type { EstadoMaterial } from "@/lib/dominio/quirofano/tipos";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
@@ -46,8 +47,8 @@ function fallo(error: { code?: string; message?: string; hint?: string } | null)
   // Reglas de fecha (hint «hoy» o «pasado»): en llano, nunca «de mañana en adelante».
   const m =
     textoReglaDeFecha(error?.hint, error?.message) ?? (error?.message?.trim() || NO_SE_PUDO);
-  switch (error?.code) {
-    case "42501":
+  switch (codigoDeSqlstate(error?.code)) {
+    case "sin_permiso":
       return {
         ok: false,
         mensaje: m.startsWith("Pasaron más de 10 minutos")
@@ -55,17 +56,17 @@ function fallo(error: { code?: string; message?: string; hint?: string } | null)
           : "Solo el jefe del servicio y su suplente programan y mueven cirugías.",
         codigo: "sin_permiso",
       };
-    case "40001":
+    case "conflicto_version":
       return {
         ok: false,
         mensaje: "Alguien la cambió mientras tanto. Vuelve a intentarlo.",
         codigo: "conflicto",
       };
-    case "P0002":
+    case "no_encontrado":
       return { ok: false, mensaje: "Ya no está. Vuelve a cargar.", codigo: "no_existe" };
-    case "22023":
+    case "dato_invalido":
       return { ok: false, mensaje: m, codigo: "datos" };
-    case "P0001":
+    case "regla":
       return { ok: false, mensaje: m, codigo: "regla" };
     default:
       return { ok: false, mensaje: NO_SE_PUDO, codigo: null };

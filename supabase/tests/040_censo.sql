@@ -46,7 +46,7 @@ create or replace function pg_temp.ingresar(clave text, nss text, agregado text,
   detalle text default null) returns jsonb
 language sql as $$
   select app.fn_ingresar_paciente(p_clave_idempotencia => clave::uuid, p_nombre_completo => 'Paciente ' || right(clave, 3),
-    p_via_ingreso => via, p_nss => nss, p_agregado => agregado, p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho',
+    p_via_ingreso => via, p_nss => nss, p_agregado => agregado, p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'derecho',
     p_cama => cama, p_comorbilidades => comorb, p_via_ingreso_detalle => detalle, p_requiere_protocolo => true)
 $$;
 create or replace function pg_temp.est(n text) returns public.estancias
@@ -646,7 +646,7 @@ begin
   -- Su propio servicio: la cama 1 de B no choca con la cama 1 de A
   assert app.fn_ingresar_paciente(p_clave_idempotencia => '00000000-0000-0000-0000-00000000b001',
     p_nombre_completo => 'Paciente B', p_via_ingreso => 'urgencias', p_nss => '2000000001',
-    p_agregado => '1M1980OR', p_diagnostico_texto => 'Fx', p_cama => '1') ->> 'resultado' = 'creada';
+    p_agregado => '1M1980OR', p_diagnostico_texto => 'Fractura de prueba', p_cama => '1') ->> 'resultado' = 'creada';
 end $$;
 -- Jefe de B: tampoco
 select pg_temp.como('00000000-0000-0000-0000-0000000000f2');

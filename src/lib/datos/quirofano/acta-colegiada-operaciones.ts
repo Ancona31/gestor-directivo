@@ -6,6 +6,7 @@
  * acta y el enlace público usan la clave de servicio y se quedan en la acción.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 
 export type Fallo = { ok: false; error: string };
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
@@ -22,9 +23,10 @@ export async function generarAnexo(
     .schema("app")
     .rpc("fn_generar_anexo", { p_ciclo: cicloId, p_clave: clave });
   if (error) {
-    if (error.code === "42501") return { ok: false, error: "Solo el moderador genera el anexo." };
-    if (error.code === "P0001") return { ok: false, error: `${error.message}.` };
-    if (error.code === "P0002") return { ok: false, error: "Esa colegiada ya no existe." };
+    const codigo = codigoDeSqlstate(error.code);
+    if (codigo === "sin_permiso") return { ok: false, error: "Solo el moderador genera el anexo." };
+    if (codigo === "regla") return { ok: false, error: `${error.message}.` };
+    if (codigo === "no_encontrado") return { ok: false, error: "Esa colegiada ya no existe." };
     return { ok: false, error: NO_SE_PUDO };
   }
   const r = data as { id: string; numero: string };
@@ -38,7 +40,10 @@ export async function quitarFotoActa(
   if (!UUID.test(actaId)) return { ok: false, error: "Revisa los datos." };
   const { error } = await cliente.schema("app").rpc("fn_quitar_foto_acta", { p_acta: actaId });
   if (error)
-    return { ok: false, error: error.code === "42501" ? "Solo el moderador." : NO_SE_PUDO };
+    return {
+      ok: false,
+      error: codigoDeSqlstate(error.code) === "sin_permiso" ? "Solo el moderador." : NO_SE_PUDO,
+    };
   return { ok: true };
 }
 
@@ -51,6 +56,9 @@ export async function envioAutomatico(
     .schema("app")
     .rpc("fn_enlace_envio_automatico", { p_encendido: encendido === true });
   if (error)
-    return { ok: false, error: error.code === "42501" ? "Solo el moderador." : NO_SE_PUDO };
+    return {
+      ok: false,
+      error: codigoDeSqlstate(error.code) === "sin_permiso" ? "Solo el moderador." : NO_SE_PUDO,
+    };
   return { ok: true };
 }

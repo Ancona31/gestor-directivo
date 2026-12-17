@@ -7,6 +7,7 @@
  *                            para quien no ve la colegiada (médico de base, residente, proveedor…).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { estadoDeLaBase, type EstadoColegiada } from "@/lib/dominio/quirofano/ciclo";
 
 export async function leerEstadoColegiada(
@@ -14,7 +15,7 @@ export async function leerEstadoColegiada(
 ): Promise<EstadoColegiada | null> {
   const { data, error } = await cliente.schema("app").rpc("estado_colegiada");
   if (error) {
-    if (error.code === "42501") return null;
+    if (codigoDeSqlstate(error.code) === "sin_permiso") return null;
     throw new Error("No se pudo leer la colegiada.");
   }
   return estadoDeLaBase(data);

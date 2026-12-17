@@ -5,6 +5,7 @@
  * La base decide quién la registra, el servicio, la unidad y la guardia en la que cuenta.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
   urgenciaDeLaBase,
   type CargaUrgencia,
@@ -28,9 +29,10 @@ interface ErrorBase {
 /** El mensaje de la base ya viene en llano (22023, P0001); los demás, uno fijo. */
 function mensaje(error: ErrorBase | null): string {
   if (!error) return NO_SE_PUDO;
-  if (error.code === "42501") return "Solo el personal médico del servicio registra urgencias.";
-  if (error.code === "P0002") return "Ese paciente ya no está en el censo. Vuelve a cargar.";
-  if ((error.code === "22023" || error.code === "P0001") && error.message) return error.message;
+  const codigo = codigoDeSqlstate(error.code);
+  if (codigo === "sin_permiso") return "Solo el personal médico del servicio registra urgencias.";
+  if (codigo === "no_encontrado") return "Ese paciente ya no está en el censo. Vuelve a cargar.";
+  if ((codigo === "dato_invalido" || codigo === "regla") && error.message) return error.message;
   return NO_SE_PUDO;
 }
 

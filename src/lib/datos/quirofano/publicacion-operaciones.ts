@@ -5,6 +5,7 @@
  * La base decide quién puede (jefe y suplente) y toma el servicio y la unidad de la sesión.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
 
 export type ResultadoPublicarAccion =
@@ -20,12 +21,13 @@ export async function publicarDia(
     return { ok: false, mensaje: "Revisa el día." };
   const { data, error } = await cliente.schema("app").rpc("fn_publicar_dia", { p_fecha: fecha });
   if (error || !data) {
-    if (error?.code === "42501")
+    const codigo = codigoDeSqlstate(error?.code);
+    if (codigo === "sin_permiso")
       return {
         ok: false,
         mensaje: "Solo el jefe del servicio y su suplente publican la programación.",
       };
-    if (error?.code === "P0001" || error?.code === "22023")
+    if (error && (codigo === "regla" || codigo === "dato_invalido"))
       return {
         ok: false,
         mensaje:

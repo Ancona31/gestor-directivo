@@ -9,6 +9,7 @@
  *                                         suspendidas, solicitudes y resumen para cerrar.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { encabezadoCiclo, type EstadoColegiada } from "@/lib/dominio/quirofano/ciclo";
 import { diaSemana, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
@@ -25,7 +26,7 @@ export async function leerTableroColegiado(
     .schema("app")
     .rpc("tablero_colegiado", { p_desde: desde, p_hasta: hasta });
   if (error) {
-    if (error.code === "42501") return null;
+    if (codigoDeSqlstate(error.code) === "sin_permiso") return null;
     throw new Error("No se pudo leer el tablero de la colegiada.");
   }
   return tableroDeLaBase(data);
@@ -37,7 +38,8 @@ export async function leerPanelColegiada(
 ): Promise<PanelColegiada | null> {
   const { data, error } = await cliente.schema("app").rpc("panel_colegiada", { p_ciclo: ciclo });
   if (error) {
-    if (error.code === "42501" || error.code === "P0002") return null;
+    const codigo = codigoDeSqlstate(error.code);
+    if (codigo === "sin_permiso" || codigo === "no_encontrado") return null;
     throw new Error("No se pudo leer el panel de la colegiada.");
   }
   return panelDeLaBase(data);

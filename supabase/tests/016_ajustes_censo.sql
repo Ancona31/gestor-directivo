@@ -203,7 +203,7 @@ begin
   r := app.fn_ingresar_paciente(
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e001', p_nombre_completo => 'Ana Uno',
     p_via_ingreso => 'urgencias', p_nss => '1234-5678-903', p_agregado => '2f1960or',
-    p_diagnostico_cie10 => 'S72.0', p_lado => 'izquierdo', p_comorbilidades => array['diabetes', 'otra'],
+    p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'izquierdo', p_comorbilidades => array['diabetes', 'otra'],
     p_comorbilidad_otra => 'Artritis reumatoide', p_estudios_imagen => array['radiografia', 'tac'],
     p_alergias => array['penicilina'], p_anticoagulante => true, p_anticoagulante_detalle => 'Apixabán');
   assert r ->> 'resultado' = 'creada', r::text;
@@ -245,23 +245,28 @@ begin
     like '22023:%verificador%', 'NSS de 11 con verificador malo';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Sin Diagnóstico', p_via_ingreso => 'urgencias', p_nss => '4444444444',
-    p_agregado => '1M1980OR')$q$) like '22023:%diagnóstico%', 'sin diagnóstico';
+    p_agregado => '1M1980OR')$q$) like '22023:%complemento diagnóstico%', 'sin diagnóstico';
+  -- (1127) El código solo ya no basta: el complemento diagnóstico es obligatorio al ingresar.
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
-    p_nombre_completo => 'Sin Afiliación', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fx',
+    p_nombre_completo => 'Solo Código', p_via_ingreso => 'urgencias', p_nss => '4444444444',
+    p_agregado => '1M1980OR', p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho')$q$)
+    like '22023:%complemento diagnóstico%', 'solo el código';
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+    p_nombre_completo => 'Sin Afiliación', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura de prueba',
     p_edad_al_ingreso => 30, p_sin_afiliacion => true)$q$) like '42501:%jefe%', 'la excepción es del jefe';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
-    p_nombre_completo => 'Comorbilidad Libre', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fx',
+    p_nombre_completo => 'Comorbilidad Libre', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura de prueba',
     p_nss => '4444444444', p_agregado => '1M1980OR', p_comorbilidades => array['asma'])$q$) like '23514:%',
     'comorbilidad fuera de las opciones rápidas';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
-    p_nombre_completo => 'Estudio Raro', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fx',
+    p_nombre_completo => 'Estudio Raro', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura de prueba',
     p_nss => '4444444444', p_agregado => '1M1980OR', p_estudios_imagen => array['ultrasonido'])$q$) like '23514:%';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
-    p_nombre_completo => 'Detalle Sin Otro Servicio', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fx',
+    p_nombre_completo => 'Detalle Sin Otro Servicio', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura de prueba',
     p_nss => '4444444444', p_agregado => '1M1980OR', p_via_ingreso_detalle => 'Medicina interna, cama 3')$q$)
     like '23514:%', 'detalle solo para otro servicio';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
-    p_nombre_completo => 'Vía Vieja', p_via_ingreso => 'reingreso', p_diagnostico_texto => 'Fx',
+    p_nombre_completo => 'Vía Vieja', p_via_ingreso => 'reingreso', p_diagnostico_texto => 'Fractura de prueba',
     p_nss => '4444444444', p_agregado => '1M1980OR')$q$) like '22P02:%', 'reingreso ya no es una vía';
 
   -- Otro servicio con su detalle, envío a tercer nivel desde el ingreso
