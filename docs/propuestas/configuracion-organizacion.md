@@ -1,6 +1,6 @@
 # Organización de la configuración — propuesta
 
-**Estado:** propuesta para revisión de Ángel. **No se ha construido nada.**
+**Estado:** **aprobada por Ángel el 17-dic-2026** (las siete partes como en la maqueta y las cuatro recomendaciones de la sección 7). Construcción pendiente de coordinar con Quirófano y Piso.
 **Fecha:** 17-dic-2026 · **Maqueta:** `docs/maquetas/configuracion-organizacion.html`
 
 ## 1. El problema
@@ -116,7 +116,7 @@ Nota: salas, servicios y festivos son del hospital y hoy solo los edita la jefat
 
 Se corrige de paso: Vigencias dejará de mostrar a mano «Laboratorios · 30 días · no cambia aquí» y enlazará al valor real en Piso › Laboratorios.
 
-## 7. Decisiones que faltan (para Ángel)
+## 7. Decisiones finales (Ángel aceptó las cuatro recomendaciones, 17-dic)
 
 1. **¿Quién autoriza las solicitudes además del jefe titular?** Recomendado: también el suplente. (La decide con la sesión de Acceso; aquí solo se anota.)
 2. **¿Dónde va «Horario de atención de la jefatura»?** Recomendado: Hospital e identidad.
