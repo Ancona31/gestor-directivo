@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Registro con enlace o QR</title>
+<style>
+:root{--pagina:#e5e5ea;--fondo:#f2f2f7;--sup:#fff;--hund:#e9e9ee;--relleno:rgba(118,118,128,.12);--relleno-f:rgba(118,118,128,.22);--texto:#000;--t2:#5c5c61;--t3:#6b6b70;--sep:rgba(60,60,67,.18);--acento:#0066cc;--acento-sol:#0071e3;--acento-s:#dcebff;--verde-s:#dff6e4;--verde-t:#1b7a34;--verde-sol:#248a3d;--amar-s:#fff4cc;--amar-t:#7a5000;--nar-s:#ffeed6;--nar-t:#a82d00;--rojo-s:#ffe0de;--rojo-t:#c4140c;--gris-s:#ededee;--gris-t:#48484d;--morado-s:#efe3ff;--morado-t:#6b2fb3;--velo:rgba(0,0,0,.28);--material:rgba(242,242,247,.82);--alerta:rgba(242,242,247,.97);--toast:rgba(28,28,30,.94);--nuevo:#1f7a44;--sombra:0 0 0 .5px rgba(0,0,0,.08);--marco:#d1d1d6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pagina:#0b0b0d;--fondo:#000;--sup:#1c1c1e;--hund:#2c2c2e;--relleno:rgba(118,118,128,.24);--relleno-f:rgba(118,118,128,.36);--texto:#fff;--t2:#aeaeb2;--t3:#98989f;--sep:rgba(84,84,88,.6);--acento:#3b9bff;--acento-sol:#0071e3;--acento-s:#13314f;--verde-s:#16351f;--verde-t:#30d158;--verde-sol:#248a3d;--amar-s:#3a2f0c;--amar-t:#ffd60a;--nar-s:#43260e;--nar-t:#ffa23a;--rojo-s:#44201f;--rojo-t:#ff6961;--gris-s:#2c2c2e;--gris-t:#c7c7cc;--morado-s:#2e1f45;--morado-t:#d0a8ff;--velo:rgba(0,0,0,.55);--material:rgba(22,22,24,.82);--alerta:rgba(44,44,46,.98);--toast:rgba(72,72,74,.96);--nuevo:#7ee0a1;--sombra:0 0 0 .5px rgba(255,255,255,.1);--marco:#3a3a3c;color-scheme:dark}}
+:root[data-theme="dark"]{--pagina:#0b0b0d;--fondo:#000;--sup:#1c1c1e;--hund:#2c2c2e;--relleno:rgba(118,118,128,.24);--relleno-f:rgba(118,118,128,.36);--texto:#fff;--t2:#aeaeb2;--t3:#98989f;--sep:rgba(84,84,88,.6);--acento:#3b9bff;--acento-sol:#0071e3;--acento-s:#13314f;--verde-s:#16351f;--verde-t:#30d158;--verde-sol:#248a3d;--amar-s:#3a2f0c;--amar-t:#ffd60a;--nar-s:#43260e;--nar-t:#ffa23a;--rojo-s:#44201f;--rojo-t:#ff6961;--gris-s:#2c2c2e;--gris-t:#c7c7cc;--morado-s:#2e1f45;--morado-t:#d0a8ff;--velo:rgba(0,0,0,.55);--material:rgba(22,22,24,.82);--alerta:rgba(44,44,46,.98);--toast:rgba(72,72,74,.96);--nuevo:#7ee0a1;--sombra:0 0 0 .5px rgba(255,255,255,.1);--marco:#3a3a3c;color-scheme:dark}
+:root{--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",sans-serif;--red:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pagina);color:var(--texto);font:16px/1.4 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--acento-sol);outline-offset:2px}
+[hidden]{display:none!important}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ── Página de la maqueta ── */
+.pag{max-width:1180px;margin:0 auto;padding:26px 16px 72px}
+.op{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--acento);margin:0}
+h1{font-size:32px;line-height:1.08;letter-spacing:-.03em;margin:6px 0 10px}
+.idea{color:var(--t2);margin:0 0 8px;max-width:76ch;text-wrap:pretty}
+.barra{position:sticky;top:0;z-index:30;background:var(--material);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-bottom:.5px solid var(--sep)}
+.barra-in{max-width:1180px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:4px 16px;scrollbar-width:none}
+.barra-in::-webkit-scrollbar{display:none}
+.barra button{flex:none;display:flex;align-items:center;min-height:44px;padding:0 12px;border:0;background:none;border-radius:22px;font-size:14px;font-weight:600;color:var(--t2);white-space:nowrap}
+.barra button b{color:var(--acento);margin-right:6px}
+.barra button[aria-pressed="true"]{background:var(--relleno);color:var(--texto)}
+@media (prefers-reduced-transparency:reduce){.barra{background:var(--fondo);backdrop-filter:none}}
+.sec{padding-top:26px}
+.sec h2{font-size:24px;line-height:1.15;letter-spacing:-.025em;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+.letra{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--acento-sol);color:#fff;font:700 17px var(--red);flex:none}
+.estados{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
+.estados button{border:0;border-radius:18px;min-height:36px;padding:0 12px;background:var(--relleno);font-size:13px;font-weight:600}
+.estados button[aria-pressed="true"]{background:var(--texto);color:var(--fondo)}
+.explica{background:var(--sup);border-radius:14px;padding:12px 14px;box-shadow:var(--sombra);font-size:15px;color:var(--t2);text-wrap:pretty;margin:0 0 16px}
+.explica b{color:var(--texto)}
+.explica ul{margin:6px 0 0;padding-left:20px}
+.explica li+li{margin-top:3px}
+.toques{display:inline-block;font-size:12px;font-weight:700;color:var(--nuevo);border:1px solid currentColor;border-radius:6px;padding:0 6px;margin-left:4px;white-space:nowrap}
+
+/* ── Marco de Jefatura (como la app) ── */
+.app{display:grid;grid-template-columns:1fr;gap:16px;background:linear-gradient(160deg,#dfe7f3,#eef0f6 45%,#e9e6f2);border-radius:22px;padding:16px;overflow:hidden}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .app{background:linear-gradient(160deg,#10141b,#0c0c0f 50%,#13101a)}}
+:root[data-theme="dark"] .app{background:linear-gradient(160deg,#10141b,#0c0c0f 50%,#13101a)}
+.lateral{display:none}
+@media (min-width:960px){
+  .app{grid-template-columns:260px minmax(0,1fr);padding:18px}
+  .lateral{display:flex;flex-direction:column;background:var(--material);border-radius:18px;padding:16px 10px;gap:2px;align-self:start;box-shadow:var(--sombra)}
+  .volver{display:none!important}
+}
+.lateral .serv{display:flex;gap:10px;align-items:center;padding:0 6px 12px}
+.lateral .serv b{display:block;font-size:15px;line-height:1.2}
+.lateral .serv small{color:var(--t2);font-size:13px}
+.lateral h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--t2);margin:10px 8px 6px}
+.lateral a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 8px;border-radius:10px;color:var(--texto);text-decoration:none;font-size:15px}
+.lateral a.act{background:var(--acento-s);color:var(--acento);font-weight:600}
+.lateral a .cuenta{margin-left:auto;background:var(--rojo-t);color:#fff;font:700 12px/1 var(--red);border-radius:10px;padding:4px 7px}
+.mos{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;color:#fff;flex:none}
+.mos .i{width:15px;height:15px}
+.mos.azul{background:#0a84ff}.mos.gris{background:#8e8e93}.mos.morado{background:#7d5cf0}.mos.naranja{background:#ff9500}.mos.verde{background:#34c759}.mos.rojo{background:#ff3b30}
+.principal{min-width:0;display:flex;flex-direction:column;gap:20px}
+.volver{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px 0 10px;border-radius:20px;background:var(--material);color:var(--acento);font-size:16px;box-shadow:var(--sombra)}
+.titulo{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 14px}
+.titulo h3{font-size:34px;line-height:1.05;letter-spacing:-.03em;margin:0}
+.titulo p{margin:0 0 3px;color:var(--t2);flex:1 1 260px}
+.titulo .btn{margin-left:auto}
+@media (max-width:600px){.titulo .btn{margin-left:0}}
+
+/* ── Piezas ── */
+.rotulo{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--t2);margin:0 0 -12px;padding:0 16px}
+.grupo{background:var(--sup);border-radius:14px;box-shadow:var(--sombra);overflow:hidden}
+.pie{font-size:13px;color:var(--t2);padding:0 16px;margin:-12px 0 0;text-wrap:pretty}
+.fila{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px}
+.fila+.fila{border-top:.5px solid var(--sep)}
+.fila .txt{flex:1;display:flex;flex-direction:column;min-width:0}
+.fila .txt b{font-weight:500;overflow-wrap:anywhere}
+.fila .txt small{color:var(--t2);font-size:13px}
+.fila.accion{justify-content:center;color:var(--acento);min-height:44px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:22px;min-height:44px;padding:0 18px;font-size:16px;font-weight:600;white-space:nowrap;transition:transform .1s ease-out}
+.btn:active{transform:scale(.97)}
+.btn.lleno{background:var(--acento-sol);color:#fff}
+.btn.tinte{background:var(--acento-s);color:var(--acento)}
+.btn.verde{background:var(--verde-sol);color:#fff}
+.btn.gris{background:var(--relleno);color:var(--texto)}
+.btn.plano{background:none;color:var(--acento);padding:0 10px}
+.btn.rojo-t{background:none;color:var(--rojo-t);padding:0 10px}
+.btn.chico{min-height:36px;font-size:15px;padding:0 14px}
+.btn.ancho{width:100%}
+.btn .i{width:18px;height:18px}
+.ins{display:inline-flex;align-items:center;border-radius:7px;padding:2px 8px;font-size:13px;font-weight:600;white-space:nowrap}
+.ins.verde{background:var(--verde-s);color:var(--verde-t)}.ins.amar{background:var(--amar-s);color:var(--amar-t)}.ins.nar{background:var(--nar-s);color:var(--nar-t)}.ins.gris{background:var(--gris-s);color:var(--gris-t)}.ins.azul{background:var(--acento-s);color:var(--acento)}.ins.morado{background:var(--morado-s);color:var(--morado-t)}
+.av{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;font:600 14px var(--red);flex:none}
+.av.a1{background:#e7f0ff;color:#2457b8}.av.a2{background:#e6f6ea;color:#1f7a3a}.av.a3{background:#f3e8ff;color:#7134b5}.av.a4{background:#ffeedd;color:#a24b00}.av.a5{background:#ffe5ea;color:#b0233f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .av{filter:brightness(.85) saturate(1.2)}}
+.seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);background:var(--relleno);border-radius:10px;padding:2px;gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.seg button{border:0;background:none;border-radius:8px;min-height:34px;padding:0 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--sup);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+@media (max-width:480px){.seg{grid-auto-columns:auto}.seg button{padding:0 9px;font-size:13px}}
+.aviso{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:12px 14px;font-size:15px;text-wrap:pretty}
+.aviso.nar{background:var(--nar-s);color:var(--nar-t)}
+.aviso.azul{background:var(--acento-s);color:var(--acento)}
+.aviso.gris{background:var(--relleno);color:var(--t2)}
+.aviso .i{margin-top:1px}
+.aviso b{display:block}
+
+/* ── Invitar ── */
+.invitar{display:grid;gap:16px;padding:16px;grid-template-columns:1fr}
+@media (min-width:720px){.invitar{grid-template-columns:200px minmax(0,1fr);align-items:center}}
+.qr{width:200px;max-width:100%;aspect-ratio:1;background:#fff;border-radius:16px;padding:12px;justify-self:center;box-shadow:0 0 0 .5px rgba(0,0,0,.12)}
+.qr svg{display:block;width:100%;height:100%}
+.qr.apagado{opacity:.28;filter:grayscale(1)}
+.enlace{font:500 17px/1.35 var(--sans);overflow-wrap:anywhere;margin:0}
+.enlace span{white-space:nowrap}
+.acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.interruptor{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px}
+.interruptor .txt{flex:1}
+.sw{width:51px;height:31px;border-radius:16px;background:var(--relleno-f);position:relative;flex:none;border:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.sw[aria-checked="true"]{background:#34c759}
+.sw[aria-checked="true"]::after{transform:translateX(20px)}
+
+/* ── Hojas y alertas ── */
+.velo{position:relative;border-radius:18px;background:var(--velo);padding:40px 16px;display:grid;place-items:center}
+.alerta{width:min(300px,100%);background:var(--alerta);border-radius:14px;text-align:center;overflow:hidden;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.alerta .cuerpo{padding:18px 16px 14px}
+.alerta h4{margin:0 0 4px;font-size:17px}
+.alerta p{margin:0;font-size:13px;color:var(--t2);text-wrap:pretty}
+.alerta .bts{display:grid;grid-template-columns:1fr 1fr;border-top:.5px solid var(--sep)}
+.alerta .bts button{border:0;background:none;min-height:44px;font-size:17px;color:var(--acento)}
+.alerta .bts button+button{border-left:.5px solid var(--sep);font-weight:600}
+.toast{display:flex;align-items:center;gap:10px;background:var(--toast);color:#fff;border-radius:22px;padding:8px 8px 8px 16px;min-height:48px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:420px;margin:0 auto;width:100%}
+.toast .i{color:#30d158}
+.toast span{flex:1;font-size:15px}
+.toast button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:16px;min-height:34px;padding:0 14px;font-weight:600;font-size:15px}
+.cartel{background:#fff;color:#000;border-radius:6px;padding:28px 24px;max-width:430px;margin:0 auto;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.18);font-family:var(--sans)}
+.cartel h4{font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:4px 0 8px}
+.cartel .qr{width:230px;box-shadow:none;padding:0;margin:14px auto}
+.cartel ol{text-align:left;margin:10px auto 0;padding-left:22px;max-width:320px;font-size:15px}
+.cartel small{display:block;margin-top:14px;color:#555;font-size:12px}
+
+/* ── Teléfono ── */
+.telefonos{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start}
+.tel{width:390px;max-width:100%;min-height:760px;background:var(--fondo);border-radius:44px;border:10px solid var(--marco);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.tel .estatus{display:flex;justify-content:space-between;padding:12px 26px 4px;font:600 15px var(--sans)}
+.tel .dir{margin:2px 14px 8px;background:var(--relleno);border-radius:12px;min-height:36px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--t2);padding:0 10px;overflow:hidden;white-space:nowrap}
+.tel .cont{flex:1;display:flex;flex-direction:column;padding:12px 18px 24px;gap:18px}
+.tel .marca{text-align:center;font-size:12px;color:var(--t3);margin-top:auto;padding-top:12px}
+@media (max-width:480px){.tel{border:0;border-radius:18px;box-shadow:var(--sombra);min-height:0}.tel .estatus{display:none}}
+.cab{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.cab .logo{width:56px;height:56px;border-radius:14px;background:var(--acento-sol);color:#fff;display:grid;place-items:center}
+.cab .logo .i{width:30px;height:30px}
+.cab h4{font-size:26px;line-height:1.12;letter-spacing:-.025em;margin:4px 0 0;text-wrap:balance}
+.cab p{margin:0;color:var(--t2);text-wrap:pretty}
+.campo label{display:block;font-size:13px;color:var(--t2);padding:0 4px 6px}
+.campo .entrada{background:var(--sup);border-radius:12px;min-height:48px;display:flex;align-items:center;padding:0 14px;font-size:17px;box-shadow:var(--sombra)}
+.campo .entrada.vacio{color:var(--t3)}
+.campo .entrada.foco{box-shadow:0 0 0 2px var(--acento-sol)}
+.campo small{display:block;font-size:13px;color:var(--t2);padding:6px 4px 0}
+.opciones{background:var(--sup);border-radius:12px;box-shadow:var(--sombra);overflow:hidden}
+.op-fila{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;min-height:52px;padding:8px 14px}
+.op-fila+.op-fila,.op-extra+.op-fila{border-top:.5px solid var(--sep)}
+.op-fila .txt{flex:1;display:flex;flex-direction:column}
+.op-fila .txt span{font-size:16px;overflow-wrap:anywhere}
+.op-fila .txt small{font-size:13px;color:var(--t2)}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--relleno-f);flex:none;display:grid;place-items:center}
+.op-fila[aria-checked="true"] .radio{border-color:var(--acento-sol);background:var(--acento-sol)}
+.op-fila[aria-checked="true"] .radio::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+.op-extra{padding:4px 14px 14px 48px;display:flex;flex-direction:column;gap:8px}
+.op-extra>small{font-size:13px;color:var(--t2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:0;border-radius:17px;min-height:36px;min-width:48px;padding:0 12px;background:var(--relleno);font-size:15px;font-weight:600}
+.chips button[aria-pressed="true"]{background:var(--acento-sol);color:#fff}
+.lista-serv{background:var(--fondo);border-radius:10px;overflow:hidden}
+.lista-serv div{min-height:40px;display:flex;align-items:center;padding:0 12px;font-size:15px}
+.lista-serv div+div{border-top:.5px solid var(--sep)}
+.lista-serv div.sel{color:var(--acento);font-weight:600}
+.buscar{display:flex;align-items:center;gap:8px;background:var(--relleno);border-radius:10px;min-height:38px;padding:0 10px;color:var(--t2);font-size:15px}
+.buscar .i{width:16px;height:16px}
+.puntos{display:flex;justify-content:center;gap:12px}
+.puntos span{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--t3)}
+.puntos span.ll{background:var(--texto);border-color:var(--texto)}
+.puntos span.foco{border-color:var(--acento-sol);border-width:2px}
+@media (max-width:380px){.puntos{gap:8px}.puntos span{width:38px;height:38px}}
+.teclado{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto;width:100%}
+.teclado span{min-height:52px;border-radius:26px;background:var(--sup);display:grid;place-items:center;font:500 24px var(--red);box-shadow:var(--sombra)}
+.teclado span.v{background:none;box-shadow:none}
+.resumen-sol{background:var(--sup);border-radius:12px;box-shadow:var(--sombra);padding:12px 14px;display:flex;gap:12px;align-items:center}
+.resumen-sol .txt{display:flex;flex-direction:column}
+.resumen-sol small{color:var(--t2);font-size:13px}
+.grande-ic{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;margin:0 auto}
+.grande-ic .i{width:38px;height:38px;stroke-width:2.2}
+.grande-ic.azul{background:var(--acento-s);color:var(--acento)}
+.grande-ic.verde{background:var(--verde-s);color:var(--verde-t)}
+.grande-ic.gris{background:var(--relleno);color:var(--t2)}
+.pasos{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.pasos li{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--t2)}
+.pasos li b{color:var(--texto);font-weight:600}
+.pasos .n{display:grid;place-items:center;width:24px;height:24px;border-radius:12px;background:var(--relleno);color:var(--texto);font:700 13px var(--red);flex:none}
+.pasos .n.ok{background:var(--verde-sol);color:#fff}
+.ligas{display:flex;justify-content:center}
+
+/* ── Tablero ── */
+.tablero{display:grid;gap:16px;grid-template-columns:1fr}
+@media (min-width:900px){.tablero{grid-template-columns:1fr 1fr}}
+.bloque{background:var(--sup);border-radius:18px;box-shadow:var(--sombra);overflow:hidden}
+.bloque .cabeza{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
+.bloque .cabeza h4{flex:1;margin:0;font-size:19px;letter-spacing:-.025em}
+.puerta{display:inline-flex;align-items:center;gap:2px;min-height:34px;padding:0 12px;border-radius:17px;background:var(--acento-s);color:var(--acento);font-size:14px;font-weight:600;white-space:nowrap;border:0}
+.ren{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:.5px solid var(--sep)}
+.ren .txt{flex:1;display:flex;flex-direction:column}
+.ren .txt b{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.ren .txt small{color:var(--t2);font-size:13px;overflow-wrap:anywhere}
+.mini{border:0;border-radius:15px;min-height:32px;padding:0 12px;background:var(--acento-s);color:var(--acento);font-weight:600;font-size:14px;white-space:nowrap}
+.mini.lleno{background:var(--acento-sol);color:#fff}
+.ren.destacado{background:color-mix(in srgb,var(--acento-s) 55%,transparent)}
+.cifras{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--sep);border-top:.5px solid var(--sep)}
+.cifras div{background:var(--sup);padding:10px 14px}
+.cifras b{display:block;font:700 24px var(--red)}
+.cifras small{color:var(--t2);font-size:13px}
+
+/* ── Bandeja ── */
+.bandeja-cab{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;justify-content:space-between}
+.sol{display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 12px;padding:12px 16px;align-items:center}
+.sol+.sol{border-top:.5px solid var(--sep)}
+.sol .quien{display:flex;flex-direction:column}
+.sol .quien b{font-weight:600;overflow-wrap:anywhere}
+.sol .quien small{color:var(--t2);font-size:14px;overflow-wrap:anywhere}
+.sol .bts{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:6px}
+.sol .dup{grid-column:1/-1;margin-top:4px}
+.sol .dup .aviso{font-size:14px;padding:10px 12px}
+@container (min-width:640px){
+  .sol{grid-template-columns:36px minmax(0,1fr) auto}
+  .sol .bts{grid-column:auto;display:flex;padding-top:0}
+  .sol .dup{grid-column:2/-1}
+}
+.cont-band{container-type:inline-size}
+.sol.saliendo{opacity:.45}
+.sol.saliendo .bts{visibility:hidden}
+.plegado{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 16px;width:100%;border:0;background:none;text-align:left;font-size:16px}
+.plegado .txt{flex:1}
+.vacio{padding:34px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.vacio .i{width:34px;height:34px;color:var(--t3)}
+.vacio b{font-size:17px}
+.vacio p{margin:0;color:var(--t2);font-size:15px;max-width:40ch;text-wrap:pretty}
+
+/* ── Lista del personal ── */
+.per{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px 12px;padding:8px 6px 8px 16px;align-items:center;min-height:54px}
+.per+.per{border-top:.5px solid var(--sep)}
+.per .nom{display:flex;align-items:center;gap:10px}
+.per .nom>span:not(.av){display:flex;flex-direction:column}
+.per .nom small{color:var(--t2);font-size:13px}
+.per .est{grid-column:1;padding-left:46px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.per .est small{color:var(--t2);font-size:13px;width:100%}
+.per .mas{grid-column:2;grid-row:1/3;display:grid;place-items:center;width:44px;height:44px;color:var(--t2);font-weight:700;letter-spacing:1px}
+.per.nueva{background:color-mix(in srgb,var(--verde-s) 60%,transparent)}
+
+.dos{display:grid;gap:24px;grid-template-columns:1fr}
+@media (min-width:1000px){.dos{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></symbol>
+  <symbol id="i-compartir" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-imprimir" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></symbol>
+  <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-personas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.7"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/></symbol>
+  <symbol id="i-persona-mas" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.6-3.6 3.2-5.5 6.5-5.5 1.6 0 3 .4 4.1 1.2"/><path d="M19 14v6M16 17h6"/></symbol>
+  <symbol id="i-cheque" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-atencion" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/></symbol>
+  <symbol id="i-chev-izq" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-chev-der" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-chev-abajo" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="i-renovar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/></symbol>
+  <symbol id="i-huella" viewBox="0 0 24 24"><path d="M12 11v3a6 6 0 0 1-1.5 4M8.5 7.5A5 5 0 0 1 17 11v2.5M7 11a5 5 0 0 1 .4-2M7 14.5V11M17 16.5a9 9 0 0 1-.8 2.5M14.5 12v1.5a8 8 0 0 1-1.6 5M9.5 11a2.5 2.5 0 0 1 5 0"/></symbol>
+  <symbol id="i-hospital" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M9 21v-4h6v4"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-cama" viewBox="0 0 24 24"><path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.8"/></symbol>
+  <symbol id="i-telefono" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+</svg>
+
+<header class="pag" style="padding-bottom:8px">
+  <p class="op">Acceso · Maqueta para Ángel · No construido</p>
+  <h1>Registro con un enlace o un QR</h1>
+  <p class="idea">El jefe comparte <b>un solo enlace o QR</b> del servicio. Cada persona escribe su nombre, toca su categoría y crea su PIN de 6. La solicitud llega a <b>Jefatura › Accesos</b>, el tablero avisa, y el jefe autoriza con un toque. Al autorizar, la persona ya puede entrar con su nombre y su PIN: el jefe no entrega ningún código.</p>
+  <p class="idea" style="font-size:14px">Datos ficticios. Toca las pestañas de arriba y los botones grises de cada pantalla para ver sus estados.</p>
+</header>
+
+<nav class="barra" aria-label="Pantallas">
+  <div class="barra-in" id="barra">
+    <button data-p="1" aria-pressed="true"><b>1</b>Invitar con un enlace</button>
+    <button data-p="2" aria-pressed="false"><b>2</b>Quien abre el enlace</button>
+    <button data-p="3" aria-pressed="false"><b>3</b>Aviso en el tablero</button>
+    <button data-p="4" aria-pressed="false"><b>4</b>Bandeja de autorización</button>
+    <button data-p="5" aria-pressed="false"><b>5</b>Después de autorizar</button>
+  </div>
+</nav>
+
+<main class="pag" style="padding-top:0">
+
+<!-- ═════════ 1. Invitar ═════════ -->
+<section class="sec" data-pantalla="1">
+  <h2><span class="letra">1</span>Jefatura › Accesos: «Invitar con un enlace»</h2>
+  <div class="estados" data-estados="1">
+    <button data-e="encendido" aria-pressed="true">Encendido</button>
+    <button data-e="apagado" aria-pressed="false">Apagado</button>
+    <button data-e="renovar" aria-pressed="false">Renovar (si se filtró)</button>
+    <button data-e="cartel" aria-pressed="false">Cartel para imprimir</button>
+  </div>
+  <div class="explica">
+    <b>Qué cambia:</b> en Accesos aparece una tarjeta nueva arriba, con el QR y el enlace del servicio. «Agregar personas» se queda igual, para cuando el jefe prefiera dar de alta él mismo. El enlace no deja entrar a nadie: solo manda una solicitud que el jefe autoriza.
+    <span class="toques">Jefe: 1 toque para compartir</span>
+  </div>
+
+  <div class="app">
+    <aside class="lateral" aria-label="Configuración">
+      <div class="serv"><span class="av a1">TO</span><span><b>Traumatología y Ortopedia</b><small>Datos de prueba · Jefatura</small></span></div>
+      <h3>Configuración</h3>
+      <a href="#"><span class="mos gris"><svg class="i"><use href="#i-hospital"/></svg></span>Resumen</a>
+      <a href="#"><span class="mos morado"><svg class="i"><use href="#i-personas"/></svg></span>Médicos de base</a>
+      <a href="#"><span class="mos morado"><svg class="i"><use href="#i-personas"/></svg></span>Residentes</a>
+      <a href="#"><span class="mos azul"><svg class="i"><use href="#i-cama"/></svg></span>Servicio</a>
+      <a href="#" class="act"><span class="mos gris"><svg class="i"><use href="#i-candado"/></svg></span>Accesos<span class="cuenta" data-solo-con="1">3</span></a>
+      <a href="#"><span class="mos gris"><svg class="i"><use href="#i-telefono"/></svg></span>Dispositivos</a>
+    </aside>
+    <div class="principal">
+      <span class="volver"><svg class="i"><use href="#i-chev-izq"/></svg>Configuración</span>
+      <div class="titulo">
+        <h3>Accesos</h3>
+        <p>Traumatología y Ortopedia · Hospital General Regional (demo)</p>
+        <button class="btn lleno"><svg class="i"><use href="#i-persona-mas"/></svg>Agregar personas</button>
+      </div>
+
+      <!-- encendido -->
+      <div data-estado="encendido" style="display:contents">
+        <p class="rotulo">Invitar con un enlace</p>
+        <div class="grupo">
+          <div class="invitar">
+            <div class="qr" data-qr="k7qm-x2pd-9wtn"></div>
+            <div>
+              <p class="enlace"><span>entrar.ejemplo.mx/</span><wbr><span>r/k7qm-x2pd-9wtn</span></p>
+              <p style="margin:6px 0 0;color:var(--t2);font-size:15px;text-wrap:pretty">Quien lo abre escribe su nombre, elige su categoría y crea su PIN. Te llega aquí para que lo autorices; nadie entra sin tu «Autorizar».</p>
+              <div class="acciones">
+                <button class="btn lleno chico"><svg class="i"><use href="#i-compartir"/></svg>Compartir</button>
+                <button class="btn tinte chico"><svg class="i"><use href="#i-copiar"/></svg>Copiar</button>
+                <button class="btn tinte chico"><svg class="i"><use href="#i-imprimir"/></svg>Imprimir cartel</button>
+              </div>
+            </div>
+          </div>
+          <div class="interruptor" style="border-top:.5px solid var(--sep)">
+            <span class="txt">Recibir solicitudes</span>
+            <span class="sw" role="switch" aria-checked="true"></span>
+          </div>
+          <div class="fila accion">Cambiar enlace…</div>
+        </div>
+        <p class="pie">Si se filtra fuera del hospital, cámbialo: el anterior deja de servir. Las solicitudes que ya llegaron se quedan. Con 30 esperando, el enlace deja de recibir hasta que revises.</p>
+        <div class="aviso azul"><svg class="i"><use href="#i-personas"/></svg><span><b>3 personas esperan tu autorización</b>Están en «Esperan tu autorización», más abajo (pantalla 4).</span></div>
+      </div>
+
+      <!-- apagado -->
+      <div data-estado="apagado" style="display:contents" hidden>
+        <p class="rotulo">Invitar con un enlace</p>
+        <div class="grupo">
+          <div class="invitar">
+            <div class="qr apagado" data-qr="k7qm-x2pd-9wtn"></div>
+            <div>
+              <p class="enlace" style="color:var(--t2)"><span>entrar.ejemplo.mx/</span><wbr><span>r/k7qm-x2pd-9wtn</span></p>
+              <p style="margin:6px 0 0"><span class="ins gris">Apagado</span></p>
+              <p style="margin:8px 0 0;color:var(--t2);font-size:15px;text-wrap:pretty">Quien lo abra verá «Este enlace no está recibiendo solicitudes. Pídele a tu jefatura uno nuevo». Al encenderlo vuelve a servir el mismo enlace y el mismo cartel.</p>
+            </div>
+          </div>
+          <div class="interruptor" style="border-top:.5px solid var(--sep)">
+            <span class="txt">Recibir solicitudes</span>
+            <span class="sw" role="switch" aria-checked="false"></span>
+          </div>
+          <div class="fila accion">Cambiar enlace…</div>
+        </div>
+        <p class="pie">Apagarlo no afecta a nadie que ya entra, ni a «Agregar personas», ni a la dirección del hospital.</p>
+      </div>
+
+      <!-- renovar -->
+      <div data-estado="renovar" style="display:contents" hidden>
+        <div class="velo">
+          <div class="alerta" role="alertdialog" aria-label="Cambiar enlace">
+            <div class="cuerpo">
+              <svg class="i" style="width:30px;height:30px;color:var(--nar-t)"><use href="#i-renovar"/></svg>
+              <h4>¿Cambiar el enlace de invitación?</h4>
+              <p>El enlace y el cartel actuales dejan de servir; tendrás que compartir el nuevo. Las solicitudes que ya llegaron se quedan, y nadie que ya entra se ve afectado.</p>
+            </div>
+            <div class="bts"><button>Cancelar</button><button style="color:var(--rojo-t)">Cambiar</button></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- cartel -->
+      <div data-estado="cartel" style="display:contents" hidden>
+        <div class="cartel">
+          <div style="font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0066cc">Traumatología y Ortopedia · HGR</div>
+          <h4>Pide tu acceso a Argus</h4>
+          <div class="qr" data-qr="k7qm-x2pd-9wtn"></div>
+          <div style="font:600 16px var(--sans);overflow-wrap:anywhere">entrar.ejemplo.mx/r/k7qm-x2pd-9wtn</div>
+          <ol>
+            <li>Escanea el QR con la cámara de tu teléfono.</li>
+            <li>Escribe tu nombre completo y elige tu categoría.</li>
+            <li>Crea tu PIN de 6 números. Jefatura autoriza tu acceso.</li>
+          </ol>
+          <small>¿Ya tienes acceso? Este mismo QR te lleva a «Entrar».</small>
+        </div>
+      </div>
+
+      <p class="rotulo">Dirección para entrar</p>
+      <div class="grupo">
+        <div class="fila"><span class="mos azul" style="width:32px;height:32px;border-radius:8px"><svg class="i"><use href="#i-hospital"/></svg></span><span class="txt"><b><span>entrar.ejemplo.mx/</span><wbr>h/<wbr><span style="white-space:nowrap">srw4-cxny-8ptj</span></b><small>Hospital General Regional (demo)</small></span></div>
+        <div class="fila accion">Cambiar dirección…</div>
+      </div>
+      <p class="pie">Igual que hoy. Es la puerta para entrar; el enlace de invitación es solo para pedir acceso.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 2. Quien abre el enlace ═════════ -->
+<section class="sec" data-pantalla="2" hidden>
+  <h2><span class="letra">2</span>Lo que ve quien abre el enlace o el QR</h2>
+  <div class="estados" data-estados="2">
+    <button data-e="formulario" aria-pressed="true">Nombre y categoría</button>
+    <button data-e="residente" aria-pressed="false">Residente: su año</button>
+    <button data-e="otro" aria-pressed="false">Otra especialidad: su servicio</button>
+    <button data-e="pin" aria-pressed="false">Crea tu PIN</button>
+    <button data-e="enviada" aria-pressed="false">Solicitud enviada</button>
+    <button data-e="autorizada" aria-pressed="false">Al volver: autorizada</button>
+    <button data-e="rechazada" aria-pressed="false">Al volver: no autorizada</button>
+    <button data-e="apagado" aria-pressed="false">Enlace apagado</button>
+  </div>
+  <div class="explica" data-explica="formulario residente otro">
+    <b>Una sola pantalla:</b> nombre completo, un toque en su categoría y, si la categoría lo pide, un toque más (año de residencia o su servicio). Nunca se muestran nombres de otras personas ni se dice si un nombre ya existe.
+    <span class="toques">Persona: 3 toques + escribir nombre y PIN</span>
+  </div>
+  <div class="explica" data-explica="pin enviada" hidden>
+    <b>El PIN se crea aquí mismo</b> y queda guardado pero <b>sin servir</b> hasta que Jefatura autorice. Así, al autorizar, nadie tiene que entregarle un código. Al confirmar el PIN la solicitud se envía sola (sin otro botón).
+  </div>
+  <div class="explica" data-explica="autorizada rechazada apagado" hidden>
+    <b>Al volver a abrir el enlace, el QR o la app</b> en el mismo teléfono, ve cómo va su solicitud. Si ya lo autorizaron, entra como cualquiera en un equipo nuevo: su nombre ya está puesto y solo pone su PIN.
+  </div>
+
+  <div class="telefonos">
+    <div class="tel">
+      <div class="estatus"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="dir"><svg class="i" style="width:14px;height:14px"><use href="#i-candado"/></svg>entrar.ejemplo.mx</div>
+
+      <!-- formulario / residente / otro -->
+      <div class="cont" data-estado="formulario residente otro">
+        <div class="cab">
+          <span class="logo"><svg class="i"><use href="#i-persona-mas"/></svg></span>
+          <h4>Pide tu acceso</h4>
+          <p>Traumatología y Ortopedia<br>Hospital General Regional</p>
+        </div>
+        <div class="campo">
+          <label>Nombre completo</label>
+          <div class="entrada vacio foco" data-solo="formulario">Nombre y apellidos</div>
+          <div class="entrada" data-solo="residente">Mariana Euán Pech</div>
+          <div class="entrada" data-solo="otro">Andrea Poot Chan</div>
+          <small>Como aparece en tu gafete. Así te encontrará Jefatura.</small>
+        </div>
+        <div>
+          <div class="campo"><label>Tu categoría</label></div>
+          <div class="opciones" role="radiogroup">
+            <button class="op-fila" role="radio" data-cat="residente"><span class="radio"></span><span class="txt"><span>Residente</span><small>Del servicio o rotante</small></span></button>
+            <div class="op-extra" data-solo="residente">
+              <small>¿Qué año?</small>
+              <div class="chips"><button>R1</button><button aria-pressed="true">R2</button><button>R3</button><button>R4</button><button>Rotante</button></div>
+            </div>
+            <button class="op-fila" role="radio" data-cat="base"><span class="radio"></span><span class="txt"><span>Médico de base de Ortopedia</span></span></button>
+            <button class="op-fila" role="radio" data-cat="otro"><span class="radio"></span><span class="txt"><span>Médico de otra especialidad u otro servicio</span><small>Para la programación colegiada</small></span></button>
+            <div class="op-extra" data-solo="otro">
+              <small>¿De qué servicio?</small>
+              <div class="buscar"><svg class="i"><use href="#i-buscar"/></svg>Anes</div>
+              <div class="lista-serv"><div class="sel">Anestesiología ✓</div><div>Angiología</div></div>
+            </div>
+            <button class="op-fila" role="radio" data-cat="asistente"><span class="radio"></span><span class="txt"><span>Asistente de la colegiada</span><small>Enfermería, almacén, CEyE y otros</small></span></button>
+          </div>
+        </div>
+        <button class="btn lleno ancho" data-boton-continuar>Continuar</button>
+        <p class="marca" style="margin-top:0;padding-top:0">¿Ya tienes acceso? <a href="#" style="color:var(--acento)">Entrar</a></p>
+      </div>
+
+      <!-- pin -->
+      <div class="cont" data-estado="pin" hidden>
+        <div class="cab">
+          <span class="av a3" style="width:64px;height:64px;font-size:22px">ME</span>
+          <h4>Crea tu PIN, Mariana</h4>
+          <p>6 números. Con él entrarás cuando Jefatura autorice tu acceso.</p>
+        </div>
+        <div class="resumen-sol"><span class="txt"><b>Mariana Euán Pech</b><small>Residente R2 · Ortopedia</small></span><a href="#" style="margin-left:auto;color:var(--acento);font-size:15px">Cambiar</a></div>
+        <div>
+          <p style="text-align:center;font-weight:600;margin:0 0 10px">Repite tu PIN</p>
+          <div class="puntos"><span class="ll"></span><span class="ll"></span><span class="ll"></span><span class="foco"></span><span></span><span></span></div>
+          <p style="text-align:center;color:var(--t2);font-size:14px;margin:12px 0 0">Evita números seguidos o repetidos.</p>
+        </div>
+        <div class="teclado" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="v"></span><span>0</span><span class="v">⌫</span></div>
+      </div>
+
+      <!-- enviada -->
+      <div class="cont" data-estado="enviada" hidden>
+        <div class="cab" style="margin-top:28px">
+          <span class="grande-ic azul"><svg class="i"><use href="#i-reloj"/></svg></span>
+          <h4>Tu solicitud está con Jefatura</h4>
+          <p>En cuanto la autoricen podrás entrar con tu nombre y tu PIN.</p>
+        </div>
+        <div class="resumen-sol"><span class="av a3">ME</span><span class="txt"><b>Mariana Euán Pech</b><small>Residente R2 · enviada hoy 08:14</small></span></div>
+        <ul class="pasos">
+          <li><span class="n ok"><svg class="i" style="width:14px;height:14px"><use href="#i-cheque"/></svg></span><span><b>Solicitud enviada</b> con tu PIN guardado.</span></li>
+          <li><span class="n">2</span><span><b>Jefatura la autoriza.</b> No tienes que esperar en esta pantalla.</span></li>
+          <li><span class="n">3</span><span><b>Vuelve a abrir este enlace</b> (o el QR) en este teléfono para entrar.</span></li>
+        </ul>
+        <button class="btn gris ancho">Retirar mi solicitud</button>
+        <p class="marca">Argus · Hospital General Regional</p>
+      </div>
+
+      <!-- autorizada -->
+      <div class="cont" data-estado="autorizada" hidden>
+        <div class="cab" style="margin-top:28px">
+          <span class="grande-ic verde"><svg class="i"><use href="#i-cheque"/></svg></span>
+          <h4>Ya tienes acceso, Mariana</h4>
+          <p>Jefatura autorizó tu solicitud. Pon tu PIN para entrar en este teléfono.</p>
+        </div>
+        <div>
+          <div class="puntos"><span class="foco"></span><span></span><span></span><span></span><span></span><span></span></div>
+          <p style="text-align:center;margin:14px 0 0"><a href="#" style="color:var(--acento);font-size:15px">Olvidé mi PIN</a></p>
+        </div>
+        <ul class="pasos">
+          <li><span class="n">1</span><span>Tu PIN</span></li>
+          <li><span class="n">2</span><span>Tu foto <small style="color:var(--t3)">(residentes)</small></span></li>
+          <li><span class="n">3</span><span>Abrir con huella o cara</span></li>
+        </ul>
+        <p class="marca">En otro equipo: tu nombre y el mismo PIN, en la dirección del hospital.</p>
+      </div>
+
+      <!-- rechazada -->
+      <div class="cont" data-estado="rechazada" hidden>
+        <div class="cab" style="margin-top:28px">
+          <span class="grande-ic gris"><svg class="i"><use href="#i-x"/></svg></span>
+          <h4>Jefatura no autorizó esta solicitud</h4>
+          <p>Si crees que es un error, habla con tu jefatura. Tu PIN se borró.</p>
+        </div>
+        <div class="resumen-sol"><span class="av a4">JC</span><span class="txt"><b>Jorge Canché Dzul</b><small>Residente R1 · enviada ayer 19:02</small></span></div>
+        <button class="btn tinte ancho">Enviar otra solicitud</button>
+        <p style="margin:-6px 0 0;text-align:center;color:var(--t2);font-size:13px">Disponible mañana a las 19:02.</p>
+        <p class="marca">Argus · Hospital General Regional</p>
+      </div>
+
+      <!-- apagado -->
+      <div class="cont" data-estado="apagado" hidden>
+        <div class="cab" style="margin-top:40px">
+          <span class="grande-ic gris"><svg class="i"><use href="#i-candado"/></svg></span>
+          <h4>Este enlace no está recibiendo solicitudes</h4>
+          <p>Pídele a tu jefatura el enlace o el QR nuevo.</p>
+        </div>
+        <button class="btn tinte ancho">¿Ya tienes acceso? Entrar</button>
+        <p class="marca">Argus · Hospital General Regional</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 3. Aviso en el tablero ═════════ -->
+<section class="sec" data-pantalla="3" hidden>
+  <h2><span class="letra">3</span>Aviso en el tablero de Jefatura</h2>
+  <div class="estados" data-estados="3">
+    <button data-e="varias" aria-pressed="true">Varias personas</button>
+    <button data-e="una" aria-pressed="false">Una persona</button>
+  </div>
+  <div class="explica">
+    <b>Un solo renglón</b> en los avisos de acceso del tablero, arriba de los demás, mientras haya alguien esperando. Se quita solo cuando la bandeja queda vacía (no hay que marcarlo «Listo»). En el menú, «Accesos» lleva el número.
+    <span class="toques">Jefe: 1 toque para llegar a la bandeja</span>
+  </div>
+  <div class="app">
+    <aside class="lateral" aria-label="Configuración">
+      <div class="serv"><span class="av a1">TO</span><span><b>Traumatología y Ortopedia</b><small>Datos de prueba · Jefatura</small></span></div>
+      <h3>Configuración</h3>
+      <a href="#"><span class="mos gris"><svg class="i"><use href="#i-hospital"/></svg></span>Resumen</a>
+      <a href="#"><span class="mos azul"><svg class="i"><use href="#i-cama"/></svg></span>Servicio</a>
+      <a href="#"><span class="mos gris"><svg class="i"><use href="#i-candado"/></svg></span>Accesos<span class="cuenta" data-cuenta-tablero>3</span></a>
+      <a href="#"><span class="mos gris"><svg class="i"><use href="#i-telefono"/></svg></span>Dispositivos</a>
+    </aside>
+    <div class="principal">
+      <div class="titulo"><h3>Jefatura</h3><p>Jueves 17 dic · 08:26</p></div>
+      <div class="tablero">
+        <div class="bloque">
+          <div class="cabeza"><span class="mos gris"><svg class="i"><use href="#i-candado"/></svg></span><h4>Accesos</h4><button class="puerta">Accesos<svg class="i" style="width:13px;height:13px"><use href="#i-chev-der"/></svg></button></div>
+          <div class="ren destacado" data-estado="varias">
+            <span class="mos azul" style="width:30px;height:30px"><svg class="i"><use href="#i-persona-mas"/></svg></span>
+            <span class="txt"><b>3 personas esperan tu autorización</b><small>Mariana Euán Pech, Andrea Poot Chan y 1 más · la primera hace 12 min</small></span>
+            <button class="mini lleno">Revisar</button>
+          </div>
+          <div class="ren destacado" data-estado="una" hidden>
+            <span class="mos azul" style="width:30px;height:30px"><svg class="i"><use href="#i-persona-mas"/></svg></span>
+            <span class="txt"><b>Mariana Euán Pech espera tu autorización</b><small>Residente R2 · hace 12 min</small></span>
+            <button class="mini lleno">Revisar</button>
+          </div>
+          <div class="ren">
+            <span class="mos gris" style="width:30px;height:30px"><svg class="i"><use href="#i-telefono"/></svg></span>
+            <span class="txt"><b>Equipo nuevo</b><small>Dr. Ricardo Peniche Solís · hoy 07:12</small></span>
+            <button class="mini">Revisar</button>
+          </div>
+        </div>
+        <div class="bloque">
+          <div class="cabeza"><span class="mos azul"><svg class="i"><use href="#i-cama"/></svg></span><h4>Piso</h4><button class="puerta">Censo<svg class="i" style="width:13px;height:13px"><use href="#i-chev-der"/></svg></button></div>
+          <div class="cifras"><div><b>27</b><small>Pacientes</small></div><div><b>4</b><small>Para quirófano hoy</small></div><div><b>3</b><small>Altas probables</small></div><div><b>11</b><small>Pendientes</small></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 4. Bandeja ═════════ -->
+<section class="sec" data-pantalla="4" hidden>
+  <h2><span class="letra">4</span>Bandeja de autorización (Jefatura › Accesos)</h2>
+  <div class="estados" data-estados="4">
+    <button data-e="lista" aria-pressed="true">Con solicitudes</button>
+    <button data-e="filtro" aria-pressed="false">Filtro: Colegiada</button>
+    <button data-e="todos" aria-pressed="false">Autorizar a todos</button>
+    <button data-e="deshacer" aria-pressed="false">Autorizado · Deshacer</button>
+    <button data-e="rechazadas" aria-pressed="false">No autorizadas</button>
+    <button data-e="vacia" aria-pressed="false">Vacía</button>
+  </div>
+  <div class="explica">
+    <b>Arriba de «Personal»</b>, solo cuando hay alguien esperando. Cada renglón: nombre, categoría y hace cuánto. «Autorizar» o «No autorizar», un toque. Si el nombre se parece a alguien que ya está, lo avisa y «Autorizar a todos» se lo salta. Durante 5 segundos se puede deshacer.
+    <span class="toques">Jefe: 1 toque por persona · 2 para todos</span>
+  </div>
+  <div class="app">
+    <aside class="lateral" aria-label="Configuración">
+      <div class="serv"><span class="av a1">TO</span><span><b>Traumatología y Ortopedia</b><small>Datos de prueba · Jefatura</small></span></div>
+      <h3>Configuración</h3>
+      <a href="#"><span class="mos gris"><svg class="i"><use href="#i-hospital"/></svg></span>Resumen</a>
+      <a href="#"><span class="mos azul"><svg class="i"><use href="#i-cama"/></svg></span>Servicio</a>
+      <a href="#" class="act"><span class="mos gris"><svg class="i"><use href="#i-candado"/></svg></span>Accesos<span class="cuenta" data-cuenta-band>4</span></a>
+      <a href="#"><span class="mos gris"><svg class="i"><use href="#i-telefono"/></svg></span>Dispositivos</a>
+    </aside>
+    <div class="principal cont-band">
+      <span class="volver"><svg class="i"><use href="#i-chev-izq"/></svg>Configuración</span>
+      <div class="titulo">
+        <h3>Accesos</h3>
+        <p>Traumatología y Ortopedia · Hospital General Regional (demo)</p>
+        <button class="btn lleno"><svg class="i"><use href="#i-persona-mas"/></svg>Agregar personas</button>
+      </div>
+
+      <!-- confirmación de todos -->
+      <div data-estado="todos" hidden>
+        <div class="velo" style="margin-top:-6px">
+          <div class="alerta" role="alertdialog" aria-label="Autorizar a todos">
+            <div class="cuerpo">
+              <h4>¿Autorizar a 3 personas?</h4>
+              <p>Mariana Euán Pech, Andrea Poot Chan y Emilio Tun Cauich podrán entrar con su nombre y su PIN. Luis Cámara Ruiz no se incluye: se parece a alguien que ya está.</p>
+            </div>
+            <div class="bts"><button>Cancelar</button><button>Autorizar</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div data-estado="lista filtro todos deshacer rechazadas" style="display:contents">
+        <div class="bandeja-cab">
+          <p class="rotulo" style="margin:0;padding:0 16px">Esperan tu autorización <span data-cuantas>(4)</span></p>
+          <button class="btn tinte chico" data-solo="lista todos rechazadas"><svg class="i"><use href="#i-cheque"/></svg>Autorizar a todos (3)</button>
+        </div>
+        <div class="seg" role="group" aria-label="Categoría">
+          <button aria-pressed="true" data-segf="todas">Todas</button><button aria-pressed="false">Residentes</button><button aria-pressed="false">De base</button><button aria-pressed="false" data-segf="colegiada">Colegiada</button>
+        </div>
+        <div class="grupo">
+          <div class="sol" data-cat="residente" data-fila="mariana">
+            <span class="av a3">ME</span>
+            <span class="quien"><b>Mariana Euán Pech</b><small>Residente R2 · hace 12 min</small></span>
+            <span class="bts"><button class="btn gris chico">No autorizar</button><button class="btn verde chico">Autorizar</button></span>
+          </div>
+          <div class="sol" data-cat="colegiada">
+            <span class="av a2">AP</span>
+            <span class="quien"><b>Andrea Poot Chan</b><small>Médico · Anestesiología · hace 40 min</small></span>
+            <span class="bts"><button class="btn gris chico">No autorizar</button><button class="btn verde chico">Autorizar</button></span>
+          </div>
+          <div class="sol" data-cat="residente">
+            <span class="av a4">ET</span>
+            <span class="quien"><b>Emilio Tun Cauich</b><small>Residente rotante · hace 2 h</small></span>
+            <span class="bts"><button class="btn gris chico">No autorizar</button><button class="btn verde chico">Autorizar</button></span>
+          </div>
+          <div class="sol" data-cat="base">
+            <span class="av a1">LC</span>
+            <span class="quien"><b>Luis Cámara Ruiz</b><small>Médico de base de Ortopedia · ayer 21:40</small></span>
+            <span class="bts"><button class="btn gris chico">No autorizar</button><button class="btn verde chico">Autorizar</button></span>
+            <span class="dup"><span class="aviso nar"><svg class="i"><use href="#i-atencion"/></svg><span><b>Se parece a Dr. Luis Fernando Cámara Ruiz</b>Médico de base · ya entra desde el 11 dic. Si es él y olvidó su PIN, no lo autorices: mándale un código desde «⋯».</span></span></span>
+          </div>
+        </div>
+        <p class="pie">Las solicitudes sin respuesta caducan a los 14 días. Quien envía solicitudes no puede ver esta lista ni la del personal.</p>
+
+        <div class="grupo" data-solo="rechazadas lista filtro todos deshacer">
+          <button class="plegado" data-plegado><span class="txt">No autorizadas (2)</span><span style="color:var(--t2);font-size:14px">últimos 30 días</span><svg class="i" style="color:var(--t3)"><use href="#i-chev-abajo"/></svg></button>
+          <div data-solo="rechazadas">
+            <div class="sol" style="border-top:.5px solid var(--sep)">
+              <span class="av a4">JC</span>
+              <span class="quien"><b>Jorge Canché Dzul</b><small>Residente R1 · no autorizada ayer 20:15</small></span>
+              <span class="bts" style="grid-template-columns:1fr"><button class="btn tinte chico">Autorizar de todos modos</button></span>
+            </div>
+            <div class="sol">
+              <span class="av a5">XX</span>
+              <span class="quien"><b>asdf prueba</b><small>Médico de base de Ortopedia · no autorizada el 14 dic</small></span>
+              <span class="bts" style="grid-template-columns:1fr"><button class="btn tinte chico">Autorizar de todos modos</button></span>
+            </div>
+            <p class="pie" style="margin:0;padding:4px 16px 12px">Su PIN se borra al no autorizar. A los 30 días se limpia también el nombre y desaparecen de aquí.</p>
+          </div>
+        </div>
+      </div>
+
+      <div data-estado="deshacer" hidden>
+        <div class="toast" role="status"><svg class="i"><use href="#i-cheque"/></svg><span>Mariana Euán Pech autorizada</span><button>Deshacer</button></div>
+      </div>
+
+      <div data-estado="vacia" style="display:contents" hidden>
+        <p class="rotulo">Esperan tu autorización</p>
+        <div class="grupo"><div class="vacio"><svg class="i"><use href="#i-cheque"/></svg><b>Nadie espera autorización</b><p>Cuando alguien pida acceso con tu enlace o tu QR, aparecerá aquí y en el tablero.</p></div></div>
+        <p class="pie">En la app real esta sección no se muestra cuando está vacía: se ve aquí solo para la maqueta.</p>
+      </div>
+
+      <p class="rotulo">Personal</p>
+      <div class="grupo">
+        <div class="per"><span class="nom"><span class="av a1">LF</span><span><b>Dr. Luis Fernando Cámara Ruiz</b><small>Médico de base</small></span></span><span class="est"><span class="ins verde">Activo</span></span><span class="mas">•••</span></div>
+        <div class="per"><span class="nom"><span class="av a2">RP</span><span><b>Dr. Ricardo Peniche Solís</b><small>Médico de base</small></span></span><span class="est"><span class="ins verde">Activo</span></span><span class="mas">•••</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 5. Después de autorizar ═════════ -->
+<section class="sec" data-pantalla="5" hidden>
+  <h2><span class="letra">5</span>Después de autorizar</h2>
+  <div class="explica">
+    <b>La persona ya está en «Personal»</b>, como si la hubiera agregado el jefe, pero con su PIN ya creado: no aparece en «Faltan por entregar» ni necesita código. El jefe no le manda nada. Ella vuelve a abrir el enlace o la app en su teléfono, pone su PIN y sigue los pasos de siempre (foto si es residente, huella).
+    <span class="toques">Persona: PIN + foto + huella, como hoy</span>
+  </div>
+  <div class="dos">
+    <div class="app">
+      <div class="principal" style="grid-column:1/-1">
+        <div class="titulo"><h3>Accesos</h3><p>Traumatología y Ortopedia</p></div>
+        <div class="seg" role="group" aria-label="Grupo"><button aria-pressed="true">Todos</button><button aria-pressed="false">De base</button><button aria-pressed="false">Residentes</button><button aria-pressed="false">Colegiada</button></div>
+        <div class="grupo">
+          <div class="per nueva"><span class="nom"><span class="av a3">ME</span><span><b>Mariana Euán Pech</b><small>Residente R2</small></span></span><span class="est"><span class="ins azul">Autorizada · aún no entra</span><span class="ins amar">Falta su foto</span><small>Pidió acceso con el enlace · autorizada hoy 08:27</small></span><span class="mas">•••</span></div>
+          <div class="per nueva"><span class="nom"><span class="av a4">ET</span><span><b>Emilio Tun Cauich</b><small>Residente rotante</small></span></span><span class="est"><span class="ins verde">Activo</span><small>Entró hoy 08:41 · fecha de fin: ponla desde «⋯»</small></span><span class="mas">•••</span></div>
+          <div class="per"><span class="nom"><span class="av a1">LF</span><span><b>Dr. Luis Fernando Cámara Ruiz</b><small>Médico de base</small></span></span><span class="est"><span class="ins verde">Activo</span></span><span class="mas">•••</span></div>
+          <div class="per"><span class="nom"><span class="av a2">AP</span><span><b>Andrea Poot Chan</b><small>Colegiada · Anestesiología</small></span></span><span class="est"><span class="ins azul">Autorizada · aún no entra</span></span><span class="mas">•••</span></div>
+        </div>
+        <p class="pie">El renglón queda resaltado el primer día. En su ficha dice «Pidió acceso con el enlace» y quién lo autorizó. Matrícula, guardia y lo demás, después en Plantilla, como hoy.</p>
+      </div>
+    </div>
+    <div class="telefonos">
+      <div class="tel" style="min-height:700px">
+        <div class="estatus"><span>8:40</span><span>●●● ▮</span></div>
+        <div class="dir"><svg class="i" style="width:14px;height:14px"><use href="#i-candado"/></svg>entrar.ejemplo.mx</div>
+        <div class="cont">
+          <div class="cab" style="margin-top:20px">
+            <span class="grande-ic verde"><svg class="i"><use href="#i-cheque"/></svg></span>
+            <h4>Ya tienes acceso, Mariana</h4>
+            <p>Pon tu PIN para entrar en este teléfono.</p>
+          </div>
+          <div class="puntos"><span class="ll"></span><span class="ll"></span><span class="ll"></span><span class="ll"></span><span class="foco"></span><span></span></div>
+          <ul class="pasos">
+            <li><span class="n">1</span><span><b>Tu PIN</b> (el que creaste al pedir acceso)</span></li>
+            <li><span class="n">2</span><span><b>Tu foto</b>: obligatoria para residentes</span></li>
+            <li><span class="n">3</span><span><b>Abrir con huella o cara</b> en este teléfono</span></li>
+          </ul>
+          <div class="aviso gris" style="font-size:14px"><svg class="i"><use href="#i-hospital"/></svg><span>En la computadora del piso o en otro teléfono: la dirección del hospital, tu nombre y el mismo PIN.</span></div>
+          <p class="marca">Argus · Hospital General Regional</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+(function(){
+  // QR de muestra (no codifica nada): patrones de esquina y módulos al azar fijo.
+  function qr(semilla){
+    var n=29,m=[],s=0,i,j;
+    for(i=0;i<semilla.length;i++)s=(s*31+semilla.charCodeAt(i))>>>0;
+    function azar(){s=(s*1664525+1013904223)>>>0;return s/4294967296}
+    for(i=0;i<n;i++){m.push([]);for(j=0;j<n;j++)m[i].push(azar()<.47)}
+    function esquina(y,x){for(var a=-1;a<8;a++)for(var b=-1;b<8;b++){var yy=y+a,xx=x+b;if(yy<0||xx<0||yy>=n||xx>=n)continue;var dentro=a>=0&&a<7&&b>=0&&b<7;var borde=a==0||a==6||b==0||b==6;var centro=a>=2&&a<=4&&b>=2&&b<=4;m[yy][xx]=dentro&&(borde||centro)}}
+    esquina(0,0);esquina(0,n-7);esquina(n-7,0);
+    for(i=8;i<n-8;i++){m[6][i]=i%2==0;m[i][6]=i%2==0}
+    var r='<svg viewBox="0 0 '+n+' '+n+'" shape-rendering="crispEdges" aria-label="Código QR de muestra" role="img"><path fill="#000" d="';
+    for(i=0;i<n;i++)for(j=0;j<n;j++)if(m[i][j])r+='M'+j+' '+i+'h1v1h-1z';
+    return r+'"/></svg>';
+  }
+  document.querySelectorAll('[data-qr]').forEach(function(el){el.innerHTML=qr(el.dataset.qr)});
+
+  function lista(v){return (v||'').split(/\s+/).filter(Boolean)}
+  function estado(p,e){
+    var sec=document.querySelector('[data-pantalla="'+p+'"]');
+    if(!sec)return;
+    var bts=sec.querySelectorAll('[data-estados] button');
+    if(!e&&bts.length)e=bts[0].dataset.e;
+    bts.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.e===e))});
+    sec.querySelectorAll('[data-estado]').forEach(function(el){el.hidden=lista(el.dataset.estado).indexOf(e)<0});
+    sec.querySelectorAll('[data-solo]').forEach(function(el){el.hidden=lista(el.dataset.solo).indexOf(e)<0});
+    sec.querySelectorAll('[data-explica]').forEach(function(el){el.hidden=lista(el.dataset.explica).indexOf(e)<0});
+    if(p==='2'){
+      var cat={formulario:'',residente:'residente',otro:'otro'}[e];
+      sec.querySelectorAll('.op-fila').forEach(function(f){f.setAttribute('aria-checked',String(f.dataset.cat===cat))});
+      var c=sec.querySelector('[data-boton-continuar]');if(c){c.disabled=!cat;c.style.opacity=cat?'1':'.4'}
+    }
+    if(p==='4'){
+      var col=e==='filtro';
+      sec.querySelectorAll('[data-segf]').forEach(function(b){b.setAttribute('aria-pressed',String(col?b.dataset.segf==='colegiada':b.dataset.segf==='todas'))});
+      sec.querySelectorAll('.sol[data-cat]').forEach(function(f){f.hidden=col&&f.dataset.cat!=='colegiada'});
+      var mar=sec.querySelector('[data-fila="mariana"]');mar.classList.toggle('saliendo',e==='deshacer');
+      sec.querySelector('[data-cuantas]').textContent=col?'(1 de 4)':'(4)';
+    }
+  }
+  function pantalla(p,e){
+    document.querySelectorAll('[data-pantalla]').forEach(function(s){s.hidden=s.dataset.pantalla!==p});
+    document.querySelectorAll('#barra button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.p===p))});
+    estado(p,e);
+  }
+  window.mostrar=function(p,e){pantalla(String(p),e);window.scrollTo(0,0)};
+  document.getElementById('barra').addEventListener('click',function(ev){var b=ev.target.closest('button');if(b)mostrar(b.dataset.p)});
+  document.querySelectorAll('[data-estados]').forEach(function(g){g.addEventListener('click',function(ev){var b=ev.target.closest('button');if(b)estado(g.dataset.estados,b.dataset.e)})});
+  document.querySelectorAll('[data-pantalla="3"] [data-estados] button').forEach(function(b){b.addEventListener('click',function(){document.querySelector('[data-cuenta-tablero]').textContent=b.dataset.e==='una'?'1':'3'})});
+  var h=location.hash.match(/^#p(\d)(?:-(\w+))?$/);
+  pantalla(h?h[1]:'1',h?h[2]:undefined);
+})();
+</script>
+</body>
+</html>
