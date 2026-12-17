@@ -404,7 +404,7 @@ test("Pendientes: lo que pide otra residente aparece solo en la lista del jefe",
   expect(errores).toEqual([]);
 });
 
-test("Resumen de piso: la cuenta de pendientes sube sola, con la sección abierta", async ({
+test("Resumen de piso: la cuenta de pendientes sube sola, con el bloque a la vista", async ({
   browser,
 }) => {
   const e = await escenario();
@@ -421,11 +421,10 @@ test("Resumen de piso: la cuenta de pendientes sube sola, con la sección abiert
   await agregarDesdeLaFicha(otra, b.nombre, "Revisar el vendaje");
   await enLaBase(e, "Revisar el vendaje");
   await expect(res.getByRole("button", { name: /^Otros: 2\b/ })).toBeVisible(EN_VIVO);
-  // La sección sigue abierta: nada se reacomodó.
-  await expect(res.locator('[data-seccion="pendientes"] > h2 > button')).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  // Tablero (16 dic): nada se pliega; el bloque sigue a la vista y en su lugar, sin reacomodarse.
+  const bloque = res.locator('[data-seccion="pendientes"]');
+  await expect(bloque).toBeVisible();
+  await expect(bloque.getByRole("button", { name: /^Otros: 2\b/ })).toBeVisible();
   expect(await sinRecargar(res)).toBe(true);
   expect(errores).toEqual([]);
 });

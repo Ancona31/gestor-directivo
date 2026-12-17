@@ -2831,7 +2831,9 @@ function Contenido({
       </span>
       {g?.guardia ? (
         g.cubren.length || g.faltan?.length ? (
-          <span className="flex flex-wrap gap-1.5">
+          <span className="flex flex-wrap items-baseline gap-1.5">
+            {/* Si todos los de la guardia faltan, se dice que nadie la cubre (no solo quién falta). */}
+            {g.cubren.length ? null : <span className="text-texto-secundario">Nadie la cubre</span>}
             {g.cubren.map((c) => (
               <span
                 key={`${c.nombre}-${c.grado ?? ""}`}
