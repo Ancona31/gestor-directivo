@@ -49,8 +49,6 @@ export function BurbujaDetalle({
       return;
     }
     const r = ancla.getBoundingClientRect();
-    const w = p.offsetWidth;
-    const h = p.offsetHeight;
     const VW = document.documentElement.clientWidth;
     const VH = window.innerHeight;
     // Zona donde el ancla se ve: la ventana recortada por la caja que se desplaza que la contiene.
@@ -58,21 +56,36 @@ export function BurbujaDetalle({
     let cB = VH - MARGEN;
     let cL = 0;
     let cR = VW;
-    const caja = ancla.closest("[data-desplazable]");
+    // Límites del detalle: no sube sobre lo que está arriba de esa caja (la barra con el título, la
+    // franja del día) ni sobre su renglón fijo (salas o días), ni cubre su columna fija (turnos).
+    // Encima de ellos dejaba texto asomando bajo su borde, encimado con el suyo (CI, 16-dic: la
+    // cirugía de las 14:00, abajo en la ventana, abría su detalle sobre «Mi servicio»).
+    let tope = MARGEN;
+    let izquierda = MARGEN;
+    const caja = ancla.closest<HTMLElement>("[data-desplazable]");
     if (caja) {
       const b = caja.getBoundingClientRect();
       cT = Math.max(cT, b.top);
       cB = Math.min(cB, b.bottom);
       cL = Math.max(cL, b.left);
       cR = Math.min(cR, b.right);
+      tope = Math.max(MARGEN, b.top + Number(caja.dataset.fijaArriba ?? 0));
+      // Sin columna fija (la cola del cajón), el detalle sí puede ir a su izquierda.
+      const fija = Number(caja.dataset.fija ?? 0);
+      if (fija) izquierda = Math.max(MARGEN, b.left + fija);
     }
+    // Cabe entero bajo su tope (si la ventana es baja, se desplaza por dentro).
+    p.style.maxHeight = `min(72vh, 640px, ${Math.max(160, Math.round(VH - MARGEN - tope))}px)`;
+    const w = p.offsetWidth;
+    const h = p.offsetHeight;
     const cl = (v: number, a: number, b: number) => Math.max(a, Math.min(v, b));
     const aT = cl(r.top, cT, cB - 24);
     const aB = cl(r.bottom, cT + 24, cB);
     const aL = cl(r.left, cL, cR - 24);
     const aR = cl(r.right, cL + 24, cR);
     if (!lado.current)
-      lado.current = aR + 10 + w <= VW - MARGEN ? "der" : aL - 10 - w >= MARGEN ? "izq" : "abajo";
+      lado.current =
+        aR + 10 + w <= VW - MARGEN ? "der" : aL - 10 - w >= izquierda ? "izq" : "abajo";
     let x: number;
     let y: number;
     if (lado.current === "der") {
@@ -82,12 +95,12 @@ export function BurbujaDetalle({
       x = aL - 10 - w;
       y = aT - 8;
     } else {
-      x = cl(aL, MARGEN, VW - w - MARGEN);
+      x = cl(aL, izquierda, VW - w - MARGEN);
       y = aB + 8;
-      if (y + h > VH - MARGEN && aT - 8 - h >= MARGEN) y = aT - 8 - h;
+      if (y + h > VH - MARGEN && aT - 8 - h >= tope) y = aT - 8 - h;
     }
     x = cl(x, MARGEN, VW - w - MARGEN);
-    y = cl(y, MARGEN, Math.max(MARGEN, VH - h - MARGEN));
+    y = cl(y, tope, Math.max(tope, VH - h - MARGEN));
     p.style.left = `${Math.round(x)}px`;
     p.style.top = `${Math.round(y)}px`;
   }, [ancla]);
