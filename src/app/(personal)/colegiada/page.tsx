@@ -82,6 +82,8 @@ async function DeLaPersona({
       servicioOrigen={contexto.servicioOrigenNombre}
       {...acceso}
       compacto
+      // El inicio del médico (E4K) ya lleva su fila «Mi acceso»: una sola.
+      filaMiAcceso={!(ciclo?.estrenado && pendientes)}
       quirofano={
         ciclo?.estrenado && pendientes ? (
           <InicioMedicoColegiada datos={pendientes} ciclo={ciclo} />

@@ -40,7 +40,8 @@ export type { AvisoColegiada, Equipo };
  * corto; «Mi acceso» completo es del personal de Piso).
  *
  * `compacto` (/colegiada): sin saludo ni listas; sus avisos, lo de Quirófano y, al final, una sola
- * fila «Mi acceso» que abre el detalle (/colegiada/mi-acceso, esta misma vista sin `compacto`).
+ * fila «Mi acceso» que abre el detalle (/colegiada/mi-acceso, esta misma vista sin `compacto`). Si
+ * lo de Quirófano ya trae esa fila (`filaMiAcceso={false}`), solo sus avisos.
  */
 export function VistaColegiada({
   nombre,
@@ -53,6 +54,7 @@ export function VistaColegiada({
   recordado,
   quirofano,
   compacto = false,
+  filaMiAcceso = true,
 }: {
   nombre: string;
   grupo: GrupoColegiada;
@@ -70,6 +72,11 @@ export function VistaColegiada({
   quirofano?: ReactNode;
   /** Una sola fila «Mi acceso» al final en vez del saludo y las listas (aprobado por Ángel). */
   compacto?: boolean;
+  /**
+   * Con `compacto`: pinta la fila «Mi acceso». Apagada cuando lo de Quirófano ya trae la suya (el
+   * inicio del médico de la colegiada), para que quede una sola.
+   */
+  filaMiAcceso?: boolean;
 }) {
   const router = useRouter();
   const [ahora] = useState(() => new Date());
@@ -203,16 +210,18 @@ export function VistaColegiada({
       )}
 
       {compacto ? (
-        <Lista aria-label="Mi acceso">
-          <FilaLista
-            icono="candado"
-            colorIcono="gris"
-            titulo="Mi acceso"
-            detalle="PIN, huella y equipos"
-            href={RUTA_MI_ACCESO_COLEGIADA}
-            chevron
-          />
-        </Lista>
+        filaMiAcceso ? (
+          <Lista aria-label="Mi acceso">
+            <FilaLista
+              icono="candado"
+              colorIcono="gris"
+              titulo="Mi acceso"
+              detalle="PIN, huella y equipos"
+              href={RUTA_MI_ACCESO_COLEGIADA}
+              chevron
+            />
+          </Lista>
+        ) : null
       ) : (
         <>
           <Lista

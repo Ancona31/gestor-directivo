@@ -597,8 +597,11 @@ test.describe("la fila «Mi acceso» de la colegiada", () => {
         await page.goto("/colegiada");
         await expect(pendientes(page)).toBeVisible();
         await expect(page.getByRole("heading", { name: /^Hola, / })).toHaveCount(0);
+        // Una sola «Mi acceso»: la del inicio del médico (Quirófano); la de Acceso no se pinta.
         const fila = page.getByRole("link", { name: /^Mi acceso/ });
-        await expect(fila).toBeVisible();
+        await expect(fila).toHaveCount(1);
+        await expect(fila).toHaveAttribute("data-mi-acceso", "");
+        await expect(fila).toHaveAttribute("href", "/colegiada/mi-acceso");
         expect((await fila.boundingBox())!.height, donde).toBeGreaterThanOrEqual(44);
         expect(await colisiones(page), donde).toEqual([]);
         await page.waitForTimeout(400);
@@ -607,9 +610,20 @@ test.describe("la fila «Mi acceso» de la colegiada", () => {
           `${raiz}/app3-colegiada-${ancho}-${tema === "light" ? "claro" : "oscuro"}`,
         );
       }
+    // Lleva al detalle y se puede volver.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/colegiada");
     await page.getByRole("link", { name: /^Mi acceso/ }).click();
     await expect(page).toHaveURL(/\/colegiada\/mi-acceso$/);
     await expect(page.getByRole("button", { name: "Cambiar mi PIN" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Mis equipos · / })).toBeVisible();
+    expect(await colisiones(page), "detalle").toEqual([]);
+    await page.waitForTimeout(400);
+    await guardarCaptura(page, `${raiz}/app3-colegiada-detalle-390-claro`);
+    await page.getByRole("link", { name: "Colegiada", exact: true }).click();
+    await expect(page).toHaveURL(/\/colegiada$/);
+    await expect(pendientes(page)).toBeVisible();
     await ctx.close();
   });
 });
