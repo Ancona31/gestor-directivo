@@ -190,7 +190,7 @@ for (const [ancho, alto] of [
 test.describe("Pestañas de Personas y acceso a 390 px", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("las seis pestañas se desplazan de lado sin recortar texto ni mover la página", async ({
+  test("las seis pestañas se ven enteras, sin deslizar, sin recortar texto ni mover la página", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -209,6 +209,8 @@ test.describe("Pestañas de Personas y acceso a 390 px", () => {
             nombre: p.textContent ?? "",
             izquierda: r.left,
             derecha: r.right,
+            arriba: r.top,
+            abajo: r.bottom,
             recortado: p.scrollWidth > p.clientWidth + 0.5,
           };
         });
@@ -224,22 +226,27 @@ test.describe("Pestañas de Personas y acceso a 390 px", () => {
     expect(m.pagina, "la página no se desplaza de lado").toBeLessThanOrEqual(m.ventana);
     expect(m.caja.derecha).toBeLessThanOrEqual(m.ventana);
     expect(m.pestanas.filter((p) => p.recortado).map((p) => p.nombre)).toEqual([]);
-    for (let i = 1; i < m.pestanas.length; i++)
-      expect(
-        m.pestanas[i].izquierda,
-        `«${m.pestanas[i].nombre}» encimada con «${m.pestanas[i - 1].nombre}»`,
-      ).toBeGreaterThanOrEqual(m.pestanas[i - 1].derecha - 0.5);
-    // Si no caben, se desplaza la tira (no la página) y la última queda a la vista.
-    if (m.desborda) {
-      await barra.evaluate((nav) => nav.scrollTo({ left: nav.scrollWidth, behavior: "instant" }));
-      await expect
-        .poll(async () => {
-          const d = await medir();
-          return d.pestanas.at(-1)!.derecha - d.caja.derecha;
-        })
-        .toBeLessThanOrEqual(0.5);
-      expect(await barra.evaluate((nav) => nav.scrollLeft)).toBeGreaterThan(0);
-      expect(await page.evaluate(() => window.scrollX)).toBe(0);
+    // Todas dentro de la caja, a la vista y sin encimarse (dos renglones de tres).
+    expect(m.desborda, "no hay nada que deslizar").toBe(false);
+    for (const p of m.pestanas) {
+      expect(p.izquierda, `«${p.nombre}» se sale por la izquierda`).toBeGreaterThanOrEqual(
+        m.caja.izquierda - 0.5,
+      );
+      expect(p.derecha, `«${p.nombre}» se sale por la derecha`).toBeLessThanOrEqual(
+        m.caja.derecha + 0.5,
+      );
     }
+    for (let i = 0; i < m.pestanas.length; i++)
+      for (let k = i + 1; k < m.pestanas.length; k++) {
+        const a = m.pestanas[i];
+        const b = m.pestanas[k];
+        const cruzan =
+          a.izquierda < b.derecha - 0.5 &&
+          b.izquierda < a.derecha - 0.5 &&
+          a.arriba < b.abajo - 0.5 &&
+          b.arriba < a.abajo - 0.5;
+        expect(cruzan, `«${a.nombre}» encimada con «${b.nombre}»`).toBe(false);
+      }
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
   });
 });

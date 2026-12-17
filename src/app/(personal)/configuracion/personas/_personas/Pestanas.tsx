@@ -1,13 +1,11 @@
-"use client";
-
-import { useEffect, useRef } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { PESTANAS_PERSONAS, type ClavePestanaPersonas } from "@/lib/navegacion/configuracion";
 
 /**
- * Las pestañas de Personas y acceso (decisión de Ángel: una por tipo de persona). Una tira de
- * vidrio con scroll interno: en el teléfono se desliza de lado sin que la página se mueva, y la
- * pestaña actual queda a la vista. «Solicitudes» lleva el número de quienes esperan.
+ * Las pestañas de Personas y acceso (decisión de Ángel: una por tipo de persona). En el teléfono
+ * van en dos renglones de tres, todas enteras a la vista (una tira deslizable dejaba una a medias
+ * en el borde y parecía texto cortado); desde tableta, una sola tira. «Solicitudes» lleva el
+ * número de quienes esperan.
  */
 export function PestanasPersonas({
   actual,
@@ -19,23 +17,11 @@ export function PestanasPersonas({
   esperan: number;
   className?: string;
 }) {
-  const tira = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = tira.current?.querySelector<HTMLElement>("[aria-current='page']");
-    const caja = tira.current;
-    if (!el || !caja) return;
-    // Solo dentro de la tira (nunca desplaza la página): la actual, completa a la vista.
-    const izq = el.offsetLeft - 8;
-    const der = el.offsetLeft + el.offsetWidth + 8 - caja.clientWidth;
-    if (caja.scrollLeft > izq) caja.scrollLeft = izq;
-    else if (caja.scrollLeft < der) caja.scrollLeft = der;
-  }, [actual]);
   return (
     <nav aria-label="Tipos de persona" className={clases("min-w-0", className)}>
       <div
-        ref={tira}
         data-pestanas-personas=""
-        className="flex max-w-full gap-0.5 overflow-x-auto overscroll-x-contain rounded-[10px] bg-relleno p-0.5 [scrollbar-width:none] md:w-fit [&::-webkit-scrollbar]:hidden"
+        className="grid max-w-full grid-cols-3 gap-0.5 rounded-[10px] bg-relleno p-0.5 md:flex md:w-fit"
       >
         {PESTANAS_PERSONAS.map((p) => {
           const esta = p.clave === actual;
@@ -47,7 +33,7 @@ export function PestanasPersonas({
               aria-current={esta ? "page" : undefined}
               data-pestana={p.clave}
               className={clases(
-                "relative inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 text-subencabezado whitespace-nowrap text-texto transition-[background-color,box-shadow] duration-(--duracion-corta) active:opacity-60 motion-reduce:transition-none",
+                "relative inline-flex min-h-10 min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-lg px-1.5 py-1 text-center text-[0.8125rem]/[1.15] text-texto md:min-h-8 md:shrink-0 md:flex-nowrap md:px-3.5 md:py-0 md:text-subencabezado md:whitespace-nowrap transition-[background-color,box-shadow] duration-(--duracion-corta) active:opacity-60 motion-reduce:transition-none",
                 esta
                   ? "bg-superficie font-semibold shadow-[0_3px_8px_var(--sombra-1),0_0_0_0.5px_var(--vidrio-canto)]"
                   : "font-medium",

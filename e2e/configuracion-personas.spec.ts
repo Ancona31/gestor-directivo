@@ -259,7 +259,7 @@ test.describe("teléfono", () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test("pestañas con scroll interno y ficha del residente con «‹ Residentes»; nada encimado a 320, 360 y 390, claro y oscuro", async ({
+  test("pestañas en dos renglones y ficha del residente con «‹ Residentes»; nada encimado a 320, 360 y 390, claro y oscuro", async ({
     page,
   }) => {
     const j = await sembrarJefatura();
@@ -299,12 +299,20 @@ test.describe("teléfono", () => {
         }
       }
     }
-    // La tira de pestañas se desliza por dentro a 320.
+    // A 320 las seis pestañas caben enteras en dos renglones: nada que deslizar ni a medias.
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto("/configuracion/personas/equipos");
     const tira = page.locator("[data-pestanas-personas]");
-    await expect.poll(() => tira.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-    await expect(tira.locator("[data-pestana='equipos']")).toBeInViewport();
+    await expect.poll(() => tira.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    for (const clave of [
+      "solicitudes",
+      "medicos",
+      "residentes",
+      "colegiada",
+      "proveedores",
+      "equipos",
+    ])
+      await expect(tira.locator(`[data-pestana='${clave}']`)).toBeInViewport({ ratio: 1 });
   });
 });
 
