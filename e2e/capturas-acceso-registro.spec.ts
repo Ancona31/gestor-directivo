@@ -96,7 +96,7 @@ for (const ancho of ANCHOS) {
     }
 
     await jefe.page.goto("/jefatura");
-    await expect(jefe.page.locator('[data-celda-jefe="solicitudes"]')).toBeVisible();
+    await expect(jefe.page.locator('[data-decision="solicitudes"]')).toBeVisible();
     await captura(jefe.page, "05-aviso-tablero", ancho.ancho);
 
     await jefe.page.goto("/jefatura/accesos#solicitudes");

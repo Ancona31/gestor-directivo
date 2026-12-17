@@ -274,11 +274,11 @@ test.describe("escritorio", () => {
   }) => {
     const e = await escenario();
     await entrarJefe(page, e.j);
-    // El tablero ya no enlista la programación (2 dic, puntos 28–31): da la cifra con la MISMA
-    // definición de «listo» que Resumen de piso, y la lista vive allá.
-    const cifra = page.locator("[data-bloque='piso'] [data-cifra='por-programar']");
-    await expect(cifra).toContainText("2 de 4", { timeout: 30_000 });
-    await expect(cifra).toContainText("2 les falta algo");
+    // Tablero del servicio (17 dic): «Por programar» es una cifra de arriba (Piso, Externa,
+    // Suspendidas) que lleva a Quirófano; los listos y «les falta algo» viven en Resumen de piso.
+    await expect(page.locator("[data-kpi='por-programar']")).toContainText("Piso", {
+      timeout: 30_000,
+    });
     await page.goto("/hoy");
     // Tablero (16 dic): la pestaña «Listos» de Quirófano ya dice cuántos; se elige de un toque.
     await expect(page.locator('[data-pestana="listos"]')).toContainText("Listos2");

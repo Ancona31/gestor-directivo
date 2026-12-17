@@ -312,6 +312,21 @@
   --color-sistema-amarillo: #ffcc00;
   --color-sistema-gris: #8e8e93;
 
+  /* ── Estado de una cirugía en los tableros de Quirófano (QC1, Ángel 17-dic) ──
+     Barra y tinte del evento. Programada: de piso azul y de consulta externa turquesa (los de
+     siempre); en el tablero colegiado, «programada» pizarra y «propuesta» morada (el servicio va en
+     su chip). Operada verde; suspendida roja; cancelada roja y tachada. Texto sobre el tinte del 8 %:
+     ≥ 6:1 (AA). `-texto`: letra de las píldoras sobre su tinte del 16 % (≥ 5.7:1). */
+  --color-cirugia-piso: var(--color-acento-solido);
+  --color-cirugia-externa: var(--color-sistema-turquesa);
+  --color-cirugia-programada: #5f6b80;
+  --color-cirugia-programada-texto: #4b5567;
+  --color-cirugia-propuesta: #9542c8;
+  --color-cirugia-propuesta-texto: #7d2fae;
+  --color-cirugia-operada: #1e7f37;
+  --color-cirugia-suspendida: #d70015;
+  --color-cirugia-cancelada: #d70015;
+
   --color-interruptor: #34c759;
   /* Barras de "Carga por tratante" (tablero del jefe). En oscuro, las del tema. */
   --color-barra-carga: color-mix(
@@ -1149,6 +1164,14 @@
     --color-sistema-cafe: #ac8e68;
     --color-sistema-amarillo: #ffd60a;
     --color-sistema-gris: #8e8e93;
+
+    --color-cirugia-programada: #97a3b8;
+    --color-cirugia-programada-texto: #b7c1d3;
+    --color-cirugia-propuesta: #c58af9;
+    --color-cirugia-propuesta-texto: #d8adff;
+    --color-cirugia-operada: #30d158;
+    --color-cirugia-suspendida: #ff453a;
+    --color-cirugia-cancelada: #ff453a;
 
     --color-interruptor: #30d158;
     --color-velo: rgb(0 0 0 / 0.22);

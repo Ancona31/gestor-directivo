@@ -149,9 +149,25 @@ export function Popover({
   useEffect(() => {
     if (!abierto) return;
     const cerrar = () => alCerrar();
+    // Escape con el foco FUERA del panel (sigue en el ancla: el panel aún se anima, o no tiene
+    // nada enfocable, como la burbuja de un evento sin enlace). El onKeyDown de la capa solo oye
+    // lo de dentro. En captura y consumida: un popover abierto es lo de más arriba, así que ni un
+    // diálogo debajo ni los atajos de la página se llevan esta tecla.
+    const tecla = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.target instanceof Node && capa.current?.contains(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      alCerrar();
+      ancla.current?.focus();
+    };
     window.addEventListener("resize", cerrar);
-    return () => window.removeEventListener("resize", cerrar);
-  }, [abierto, alCerrar]);
+    document.addEventListener("keydown", tecla, { capture: true });
+    return () => {
+      window.removeEventListener("resize", cerrar);
+      document.removeEventListener("keydown", tecla, { capture: true });
+    };
+  }, [abierto, alCerrar, ancla]);
 
   useEffect(() => () => resorte.current?.detener(), []);
 
