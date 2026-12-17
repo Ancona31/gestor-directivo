@@ -36,8 +36,13 @@ export interface SalaTablero {
 /**
  * Estado que se ve de una cirugía. «programada» y «propuesta» vienen de `estado_programacion`;
  * «autorizada» (propuesta tras el cierre de la colegiada) y «realizada» los deriva la lectura.
+ * «suspendida» y «cancelada» (QC1): la tarjeta ya sabe pintarlas (rojo; la cancelada, tachada),
+ * pero HOY ninguna lectura de tablero las trae: suspender o cancelar libera la programación
+ * (`liberada_en`), el evento sale del tablero y su hueco queda libre. Qué hacer con ellas en el
+ * tablero lo decide Ángel.
  */
-export type EstadoCirugiaTablero = "programada" | "propuesta" | "autorizada" | "realizada";
+export type EstadoCirugiaTablero =
+  "programada" | "propuesta" | "autorizada" | "realizada" | "suspendida" | "cancelada";
 
 export type OrigenCirugia = "piso" | "externa";
 
