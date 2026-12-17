@@ -5,8 +5,8 @@ import { Esqueleto } from "@/componentes/ui";
 import { ProveedorEnVivo } from "../_piso/EnVivo";
 import { ErrorCarga } from "../_piso/Estados";
 import { MarcoJefatura } from "./_componentes/MarcoJefatura";
-import { leerTablero } from "./datos-tablero";
-import { Tablero } from "./Tablero";
+import { TableroDelServicio } from "./_tablero/TableroDelServicio";
+import { leerTableroDelServicio } from "./datos-tablero-servicio";
 
 export const metadata: Metadata = { title: "Tablero del servicio" };
 
@@ -26,9 +26,9 @@ export default function PaginaTablero() {
 }
 
 async function Contenido() {
-  let d: Awaited<ReturnType<typeof leerTablero>> | null = null;
+  let d: Awaited<ReturnType<typeof leerTableroDelServicio>> | null = null;
   try {
-    d = await leerTablero();
+    d = await leerTableroDelServicio();
   } catch (e) {
     unstable_rethrow(e); // la redirección a /entrar sigue su camino
   }
@@ -37,7 +37,7 @@ async function Contenido() {
     const { huellaEnVivo, ...tablero } = d;
     return (
       <ProveedorEnVivo huella={huellaEnVivo ?? null}>
-        <Tablero {...tablero} />
+        <TableroDelServicio d={tablero} />
       </ProveedorEnVivo>
     );
   }
