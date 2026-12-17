@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
-import { leerPaseDeVisita } from "@/lib/datos/pase";
+import { leerNovedadesDelPase, leerPaseDeVisita } from "@/lib/datos/pase";
 import { capturaDeLaPeticion, cargarCenso, cargarMisAsignados, leerQuien } from "../../_piso/datos";
 import { ErrorCarga } from "../../_piso/Estados";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
@@ -41,7 +41,11 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
     // Lo asignado a quien mira (0595): la marca «para ti» de la tarjeta.
     cargarMisAsignados(),
   ]);
-  const lectura = await leerPaseDeVisita(cliente).catch(() => null);
+  const [lectura, novedades] = await Promise.all([
+    leerPaseDeVisita(cliente).catch(() => null),
+    // Lo nuevo desde el último pase, por cama (1001); si falla, el riel sale sin el número.
+    leerNovedadesDelPase(cliente).catch(() => null),
+  ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   const filtro = typeof params.filtro === "string" ? params.filtro : null;
   const yo = lectura?.yo ?? (captura.tipo === "jefe" ? null : (captura.personalId ?? null));
@@ -59,6 +63,7 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
         <PaseDeVisita
           censo={censo.datos}
           lectura={lectura}
+          novedades={novedades}
           rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
           esJefe={quien.esJefe}
           yo={yo}

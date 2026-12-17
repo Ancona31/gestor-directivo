@@ -3282,7 +3282,7 @@ function ListaModal({
                 type="button"
                 // Las preguntas del ingreso se contestan en su hoja (D1), no se palomean. Una
                 // solicitud en su primer tiempo se imprime (0401); el jefe y el médico de base
-                // asignan (no completan).
+                // asignan primero (completar es su acción secundaria, 1000).
                 aria-label={`${accionDeRenglon(piso.rol, f.pendiente.tipo, solicitudDe(p, f.pendiente.id))}: ${f.pendiente.texto} de ${f.nombre}`}
                 data-accion-renglon={accionDeRenglon(
                   piso.rol,
