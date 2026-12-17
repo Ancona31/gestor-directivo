@@ -129,6 +129,9 @@ export function PideTuDecision({
                           type="button"
                           aria-expanded={activo}
                           aria-controls={`${id}-${d.clave}`}
+                          // «Revisar» solo no dice qué: el nombre lleva el renglón («Revisar:
+                          // 1 aviso de acceso»), empezando por el texto visible.
+                          aria-label={`${d.accion.texto}: ${d.titulo}`}
                           onClick={() => setAbierto(activo ? null : d.clave)}
                           className="boton-resorte inline-flex min-h-[30px] items-center gap-1 rounded-full bg-acento-suave px-3 text-[0.78125rem] font-semibold whitespace-nowrap text-acento"
                         >
