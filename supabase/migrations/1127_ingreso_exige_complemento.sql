@@ -10,6 +10,9 @@
 -- hecho sigue contestando lo mismo. No toca estancias existentes (las de antes sin complemento
 -- conservan su pendiente «Escribir complemento diagnóstico»).
 --
+-- El complemento se guarda como se mide, sin espacios de más (igual que fn_corregir_diagnostico):
+-- así un texto que cabe en 300 letras nunca choca con el tope de la columna.
+--
 -- La función se reescribe sobre su definición vigente (como en 0558) para no copiar su cuerpo.
 do $$
 declare
@@ -24,6 +27,8 @@ declare
   if length(regexp_replace(trim(coalesce(p_diagnostico_texto, '')), '\s+', ' ', 'g')) > 300 then
     raise exception 'El complemento diagnóstico es muy largo (máximo 300 caracteres)' using errcode = '22023';
   end if;$v$;
+  guarda_viejo constant text := $v$nullif(trim(p_diagnostico_texto), '')$v$;
+  guarda_nuevo constant text := $v$nullif(regexp_replace(trim(p_diagnostico_texto), '\s+', ' ', 'g'), '')$v$;
 begin
   select p.oid::regprocedure into strict f
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -32,5 +37,8 @@ begin
   if position(viejo in def) = 0 then
     raise exception 'app.fn_ingresar_paciente cambió: revisa la comprobación del diagnóstico';
   end if;
-  execute replace(def, viejo, nuevo);
+  if position(guarda_viejo in def) = 0 then
+    raise exception 'app.fn_ingresar_paciente cambió: revisa cómo guarda el complemento';
+  end if;
+  execute replace(replace(def, viejo, nuevo), guarda_viejo, guarda_nuevo);
 end $$;

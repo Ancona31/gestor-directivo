@@ -138,6 +138,11 @@ begin
   -- …y «a b» con espacios repetidos en medio mide 3.
   r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e04', '1127000014', 'S72.0', '  a     b  ');
   assert r ->> 'resultado' = 'creada', r::text;
+  assert (pg_temp.estancia((r ->> 'estancia_id')::uuid)).diagnostico_texto = 'a b', 'se guarda como se mide';
+  -- Muchos espacios en medio: cabe en 300 letras y no choca con el tope de la columna.
+  r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e06', '1127000016', 'S72.0', rtrim(repeat('ab      ', 80)));
+  assert r ->> 'resultado' = 'creada', r::text;
+  assert length((pg_temp.estancia((r ->> 'estancia_id')::uuid)).diagnostico_texto) = 239;
   -- El código sigue pudiendo quedar para después: solo el complemento.
   r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e05', '1127000015', null, 'Fractura de olécranon derecho');
   assert r ->> 'resultado' = 'creada', r::text;
