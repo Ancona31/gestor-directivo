@@ -161,12 +161,12 @@ declare r jsonb;
 begin
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Sin Lado', p_via_ingreso => 'urgencias', p_nss => '2000000010', p_agregado => '1M1970OR',
-    p_diagnostico_cie10 => 'S72.0')$q$) like '22023:%lado%';
+    p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura de prueba')$q$) like '22023:%lado%';
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Lumbago',
-    p_via_ingreso => 'urgencias', p_nss => '2000000011', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'M54.5');
+    p_via_ingreso => 'urgencias', p_nss => '2000000011', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'M54.5', p_diagnostico_texto => 'Fractura de prueba');
   assert r ->> 'resultado' = 'creada', 'sin lado si el diagnóstico no lo admite';
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Resumen',
-    p_via_ingreso => 'urgencias', p_nss => '2000000012', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'S82.6',
+    p_via_ingreso => 'urgencias', p_nss => '2000000012', p_agregado => '1M1970OR', p_diagnostico_cie10 => 'S82.6', p_diagnostico_texto => 'Fractura de prueba',
     p_lado => 'bilateral', p_sin_contestar => array['cronicas', 'alergias', 'anticoagulante'],
     p_manejo_inicial => 'Férula posterior', p_tratamiento_requerido => 'Analgesia');
   perform pg_temp.guardar('resumen', (r ->> 'estancia_id')::uuid);
@@ -174,7 +174,7 @@ begin
   assert pg_temp.abiertos('resumen') @> array['preguntar_alergias', 'preguntar_anticoagulante', 'preguntar_cronicas'];
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Raro', p_via_ingreso => 'urgencias', p_nss => '2000000013', p_agregado => '1M1970OR',
-    p_diagnostico_texto => 'Fx', p_sin_contestar => array['tipo_sangre'])$q$) like '22023:%';
+    p_diagnostico_texto => 'Fractura de prueba', p_sin_contestar => array['tipo_sangre'])$q$) like '22023:%';
 end $$;
 reset role;
 
@@ -206,10 +206,10 @@ begin
   antes := (select ultimo_orden from public.rol_tratante where servicio_id = '00000000-0000-0000-0000-0000000000b1');
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Operado', p_via_ingreso => 'posquirurgico', p_nss => '3000000001',
-    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S72.3', p_lado => 'derecho',
+    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S72.3', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'derecho',
     p_cirugia_id => '00000000-0000-0000-0000-00000000cc02')$q$) like '22023:%no es de este paciente%';
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Operado',
-    p_via_ingreso => 'posquirurgico', p_nss => '3000000001', p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S72.3',
+    p_via_ingreso => 'posquirurgico', p_nss => '3000000001', p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S72.3', p_diagnostico_texto => 'Fractura de prueba',
     p_lado => 'derecho', p_cirugia_id => '00000000-0000-0000-0000-00000000cc01', p_requiere_protocolo => true);
   perform pg_temp.guardar('posqx', (r ->> 'estancia_id')::uuid);
   e := pg_temp.est('posqx');
@@ -225,20 +225,20 @@ begin
   -- Suplencia: M2 operó en suplencia de M3 (ausente); el tratante es el titular
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Suplido', p_via_ingreso => 'posquirurgico', p_nss => '3000000002',
-    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_lado => 'izquierdo',
+    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'izquierdo',
     p_cirugia_id => '00000000-0000-0000-0000-00000000cc02', p_tratante_suplido => true)$q$) like '22023:%titular%';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Suplido', p_via_ingreso => 'posquirurgico', p_nss => '3000000002',
-    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_lado => 'izquierdo',
+    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'izquierdo',
     p_cirugia_id => '00000000-0000-0000-0000-00000000cc02', p_tratante_suplido => true,
     p_medico_tratante_id => '00000000-0000-0000-0000-000000000102')$q$) like '22023:%distintos%';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Suplido', p_via_ingreso => 'posquirurgico', p_nss => '3000000002',
-    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_lado => 'izquierdo',
+    p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_diagnostico_texto => 'Fractura de prueba', p_lado => 'izquierdo',
     p_cirugia_id => '00000000-0000-0000-0000-00000000cc02', p_tratante_suplido => true,
     p_medico_tratante_id => '00000000-0000-0000-0000-000000000104')$q$) like '22023:%activo%', 'titular inactivo';
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Suplido',
-    p_via_ingreso => 'posquirurgico', p_nss => '3000000002', p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0',
+    p_via_ingreso => 'posquirurgico', p_nss => '3000000002', p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S42.0', p_diagnostico_texto => 'Fractura de prueba',
     p_lado => 'izquierdo', p_cirugia_id => '00000000-0000-0000-0000-00000000cc02', p_tratante_suplido => true,
     p_medico_tratante_id => '00000000-0000-0000-0000-000000000103');
   perform pg_temp.guardar('suplido', (r ->> 'estancia_id')::uuid);
@@ -247,12 +247,12 @@ begin
      and e.suplente_cirujano_id = '00000000-0000-0000-0000-000000000102', 'titular ausente, suplido por M2';
   -- Sin registro de cirugía (urgencia sin programar): el cirujano indicado
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Sin Registro',
-    p_via_ingreso => 'posquirurgico', p_nss => '3000000003', p_agregado => '1M1960OR', p_diagnostico_texto => 'Fx',
+    p_via_ingreso => 'posquirurgico', p_nss => '3000000003', p_agregado => '1M1960OR', p_diagnostico_texto => 'Fractura de prueba',
     p_cirujano_id => '00000000-0000-0000-0000-000000000102');
   assert (r ->> 'medico_tratante_id')::uuid = '00000000-0000-0000-0000-000000000102';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'No Posqx', p_via_ingreso => 'urgencias', p_nss => '3000000004', p_agregado => '1M1960OR',
-    p_diagnostico_texto => 'Fx', p_cirujano_id => '00000000-0000-0000-0000-000000000102')$q$) like '22023:%posquirúrgico%';
+    p_diagnostico_texto => 'Fractura de prueba', p_cirujano_id => '00000000-0000-0000-0000-000000000102')$q$) like '22023:%posquirúrgico%';
   assert (select ultimo_orden from public.rol_tratante where servicio_id = '00000000-0000-0000-0000-0000000000b1')
          is not distinct from antes, 'el rol no avanza con posquirúrgicos';
   -- La lectura muestra la suplencia

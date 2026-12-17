@@ -218,10 +218,13 @@ insert into semilla_pacientes values
 -- se ve el código y su descripción y tiene el pendiente de escribirlo); el 23 dejó el código para
 -- "Después" (solo complemento, con el pendiente de anotar el código). El lado de la tabla de
 -- arriba (pares derecho, nones izquierdo) coincide con el que dice el texto.
+-- Desde 1127 la base exige el complemento al ingresar, así que el 2 también ingresa con uno y,
+-- ya ingresado, se le vacía (más abajo) para que quede como las estancias anteriores a la regla.
 drop table if exists pg_temp.semilla_complementos;
 create temp table semilla_complementos (n int primary key, complemento text);
 insert into semilla_complementos values
   (  1, 'Fractura subcapital de cadera izquierda, Garden IV'),
+  (  2, 'Fractura de peroné distal derecho'),
   (  3, 'Fractura de radio distal izquierdo tipo Colles'),
   (  4, 'Fractura de diáfisis de tibia derecha expuesta, Gustilo II'),
   (  5, 'Fractura de diáfisis femoral izquierda'),
@@ -326,6 +329,12 @@ declare p semilla_pacientes;
 begin
   for p in select * from semilla_pacientes where n <> 19 order by n loop
     perform pg_temp.semilla_ingresar(p);
+    -- El 2, paciente "de antes" de 1127: código sin complemento. Ya no se puede ingresar así; se
+    -- vacía aquí, directo y auditado (solo si lo tiene: otra corrida no escribe nada).
+    if p.n = 2 then
+      update public.estancias set diagnostico_texto = null
+       where id = pg_temp.semilla_estancia(2) and diagnostico_texto is not null;
+    end if;
     -- Lo que falte del diagnóstico (código o complemento) queda como pendiente, como en la app.
     perform app.fn_pendientes_diagnostico(pg_temp.semilla_estancia(p.n));
   end loop;
