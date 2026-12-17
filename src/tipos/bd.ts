@@ -171,6 +171,11 @@ export type Database = {
               "admite_lado": boolean,"cie10": string,"descripcion": string,"mayor": boolean
             }[]
                            },
+"buscar_diagnosticos_orden":
+{ Args: { "limite": number,"p_servicio": string,"texto": string }; Returns: {
+              "cie10": string,"descripcion": string,"region_anatomica": Database["public"]['Enums']["region_anatomica"],"relevancia": number
+            }[]
+                           },
 "buscar_en_piso":
 { Args: { "p_texto": string }; Returns: {
               "detalle": string,"grupo": string,"nombre": string,"ref": string
@@ -774,6 +779,11 @@ export type Database = {
                            },
 "dia_de_guardia_de":
 { Args: { "p_instante": string,"p_servicio": string }; Returns: string
+                           },
+"diagnosticos_frecuentes_ingreso":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "admite_lado": boolean,"cie10": string,"descripcion": string,"mayor": boolean
+            }[]
                            },
 "dias_de_incapacidad":
 { Args: { "p_hoy": string,"p_inicio": string }; Returns: number
@@ -2616,6 +2626,11 @@ export type Database = {
 "limite_entrega":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: string
                            },
+"lista_diagnosticos_frecuentes":
+{ Args: { "p_servicio": string }; Returns: {
+              "cie10": string,"orden": number
+            }[]
+                           },
 "lista_en_llano":
 { Args: { "p_partes": (string)[] }; Returns: string
                            },
@@ -3448,6 +3463,9 @@ export type Database = {
 "quirofano_version":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: string
                            },
+"raiz_busqueda":
+{ Args: { "p": string }; Returns: string
+                           },
 "rango_bandera_censo":
 { Args: { "clave": string }; Returns: unknown
                            },
@@ -3847,6 +3865,9 @@ export type Database = {
 "texto_pendiente_normalizado":
 { Args: { "t": string }; Returns: string
                            },
+"texto_raices":
+{ Args: { "q": string }; Returns: string
+                           },
 "texto_sin_cirugia":
 { Args: { "motivo": string }; Returns: string
                            },
@@ -3941,6 +3962,9 @@ export type Database = {
 "tratante_modo":
 { Args: { "servicio": string }; Returns: string
                            },
+"tsquery_diagnosticos":
+{ Args: { "p_raices": boolean,"q": string }; Returns: unknown
+                           },
 "tsquery_prefijos":
 { Args: { "q": string }; Returns: unknown
                            },
@@ -4013,6 +4037,11 @@ export type Database = {
                            },
 "uso_de_servicio_hospital":
 { Args: { "p_servicio": string,"p_unidad": string }; Returns: Json
+                           },
+"uso_diagnosticos_servicio":
+{ Args: { "p_servicio": string }; Returns: {
+              "cie10": string,"n": number
+            }[]
                            },
 "uso_servicio_hospital":
 { Args: { "p_servicio": string }; Returns: Json
@@ -4602,14 +4631,14 @@ isOneToOne: false
                   ]
                 },"cat_diagnosticos": {
                   Row: {
-                    "actualizado_en": string,"admite_lado": boolean,"busqueda": unknown,"busqueda_texto": string | null,"cie10": string,"creado_en": string,"descripcion": string,"descripcion_oficial": string | null,"region_anatomica": Database["public"]['Enums']["region_anatomica"] | null,"sinonimos": (string)[],"valido": boolean
+                    "actualizado_en": string,"admite_lado": boolean,"busqueda": unknown,"busqueda_raices": unknown,"busqueda_texto": string | null,"cie10": string,"creado_en": string,"descripcion": string,"descripcion_oficial": string | null,"region_anatomica": Database["public"]['Enums']["region_anatomica"] | null,"sinonimos": (string)[],"valido": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10": string,"creado_en"?: string,"descripcion": string,"descripcion_oficial"?: string | null,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[],"valido"?: boolean
+                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_raices"?: never,"busqueda_texto"?: never,"cie10": string,"creado_en"?: string,"descripcion": string,"descripcion_oficial"?: string | null,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[],"valido"?: boolean
                   }
                   Update: {
-                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_texto"?: never,"cie10"?: string,"creado_en"?: string,"descripcion"?: string,"descripcion_oficial"?: string | null,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[],"valido"?: boolean
+                    "actualizado_en"?: string,"admite_lado"?: boolean,"busqueda"?: never,"busqueda_raices"?: never,"busqueda_texto"?: never,"cie10"?: string,"creado_en"?: string,"descripcion"?: string,"descripcion_oficial"?: string | null,"region_anatomica"?: Database["public"]['Enums']["region_anatomica"] | null,"sinonimos"?: (string)[],"valido"?: boolean
                   }
                   Relationships: [
                     

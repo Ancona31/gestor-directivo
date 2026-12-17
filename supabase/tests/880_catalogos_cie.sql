@@ -482,7 +482,9 @@ insert into esperados values
   ('fx clavicula', 'S42.0'),
   ('fx clavícula', 'S42.0'),
   ('fx columna', 'S32.0'),
-  ('fx columna cervical', 'S12.2'),
+  -- 1005: la relevancia se mide por raíces; «Fracturas múltiples de columna cervical» trae las dos
+  -- palabras de «columna cervical» y queda arriba de «otras vértebras cervicales» (era S12.2).
+  ('fx columna cervical', 'S12.7'),
   ('fx columna lumbar', 'S32.0'),
   ('fx costal', 'S22.3'),
   ('fx coxis', 'S32.2'),

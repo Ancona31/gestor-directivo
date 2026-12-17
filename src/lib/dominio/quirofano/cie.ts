@@ -5,6 +5,8 @@
  * orden; eso lo hace la base), se elige el código y después se escribe el texto como se quiera.
  */
 
+import { consultaBuscable } from "@/lib/dominio/busqueda-cie";
+
 /** Catálogo del que se elige el código. */
 export type CatalogoCie = "cie10" | "cie9";
 
@@ -27,19 +29,14 @@ export interface OpcionCie {
   completa?: boolean;
 }
 
-/** Desde cuántas letras se busca (como en Piso). */
-export const MINIMO_BUSQUEDA = 2;
-/** Lo más que se manda a la base. */
-export const MAXIMO_BUSQUEDA = 120;
-/** Espera tras la última tecla antes de buscar (la misma de Piso). */
-export const ESPERA_BUSQUEDA_MS = 220;
+/** Desde cuántas letras se busca, lo más que se manda y la espera: los de Piso (busqueda-cie). */
+export { ESPERA_BUSQUEDA_MS, MAXIMO_BUSQUEDA } from "@/lib/dominio/busqueda-cie";
 /** Cuántas opciones se muestran (como en Piso). */
 export const OPCIONES_A_MOSTRAR = 8;
 
-/** Lo que se busca, o null si todavía es muy corto para buscar. */
+/** Lo que se busca, o null si todavía es muy corto para buscar (texto desde 3, código desde 2). */
 export function consultaCie(texto: string): string | null {
-  const q = texto.trim().slice(0, MAXIMO_BUSQUEDA);
-  return q.length >= MINIMO_BUSQUEDA ? q : null;
+  return consultaBuscable(texto);
 }
 
 /** Teclas que mueven la opción resaltada. */
