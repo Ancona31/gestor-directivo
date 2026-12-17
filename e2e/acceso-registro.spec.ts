@@ -106,10 +106,10 @@ test("enlace → registro con PIN → aviso del tablero → autorizar → entra 
 
   // El jefe: el aviso en el tablero y «Revisar» (1 toque) lleva a la bandeja.
   await page.goto("/jefatura");
-  const aviso = page.locator('[data-celda-jefe="solicitudes"]');
+  const aviso = page.locator('[data-decision="solicitudes"]');
   await expect(aviso).toContainText(`${nombre} espera tu autorización`);
   await expect(aviso).toContainText("Residente R2");
-  await aviso.click();
+  await aviso.getByRole("link", { name: "Revisar" }).click();
   // Lleva a Configuración › Personas y acceso › Solicitudes (entrega 2A).
   await expect(page).toHaveURL(/\/configuracion\/personas$/);
   const bandeja = page.locator("[data-bandeja-solicitudes]");

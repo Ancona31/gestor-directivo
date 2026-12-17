@@ -40,12 +40,18 @@ async function estrenar(page: Page, j: Jefatura): Promise<string> {
   await page.getByRole("button", { name: "Listo" }).click();
   await expect(page).toHaveURL(/\/servicios$/);
   const u = psql(`select unidad_id from public.servicios where id = '${j.servicioId}'`);
+  // La junta, fuera de hoy; y el ciclo que la tarea (cada minuto) alcanzó a abrir sola con la junta
+  // de fábrica (jueves de 12:00 a 15:00), fuera: con él, un jueves a mediodía la prueba nacía «en
+  // sesión». Con el candado de la tarea, para que no abra otro con la junta vieja mientras tanto.
   psql(
-    `update public.colegiada_juntas
+    `select pg_advisory_xact_lock(hashtextextended('colegiada_ciclos:${u}', 0));
+     update public.colegiada_juntas
         set dia_semana = (extract(isodow from app.hoy_de_la_unidad('${u}'))::int % 5) + 1,
             apertura = 'dia', apertura_hora = '08:00',
             apertura_dia = (extract(isodow from app.hoy_de_la_unidad('${u}'))::int % 5) + 1
-      where unidad_id = '${u}' and quitada_en is null`,
+      where unidad_id = '${u}' and quitada_en is null;
+     delete from public.colegiada_ciclos
+      where unidad_id = '${u}' and abierta_por is null and cerrada_en is null`,
   );
   return u;
 }

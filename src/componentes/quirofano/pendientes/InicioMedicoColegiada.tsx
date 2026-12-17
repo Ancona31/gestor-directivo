@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Boton, Hoja, Icono, Notificacion } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { RUTA_MI_ACCESO_COLEGIADA } from "@/lib/acceso/colegiada";
 import type { EstadoColegiada } from "@/lib/dominio/quirofano/ciclo";
 import {
   ORDENES_PENDIENTES,
@@ -99,13 +100,6 @@ export function InicioMedicoColegiada({
     setVerCirugia(null);
     refrescar();
     avisar({ titulo: "Regresó a tus pendientes, sin fecha", tono: "verde" });
-  };
-
-  const irAMiAcceso = () => {
-    const raiz = document.querySelector<HTMLElement>("[data-reservado-quirofano]");
-    const siguiente = raiz?.nextElementSibling as HTMLElement | null;
-    siguiente?.scrollIntoView({ behavior: "smooth", block: "start" });
-    siguiente?.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true });
   };
 
   return (
@@ -315,7 +309,7 @@ export function InicioMedicoColegiada({
             )}
           </section>
           <section className="qp-sec" aria-label="Mi acceso">
-            <button type="button" className="qp-fila" onClick={irAMiAcceso} data-mi-acceso="">
+            <EnlaceTransicion href={RUTA_MI_ACCESO_COLEGIADA} className="qp-fila" data-mi-acceso="">
               <span className="qp-fila-ic" aria-hidden="true">
                 <Icono nombre="candado" tamano={17} />
               </span>
@@ -324,7 +318,7 @@ export function InicioMedicoColegiada({
                 <small>PIN, huella o cara y mis equipos</small>
               </span>
               <Icono nombre="chevron-derecha" tamano={16} className="qp-chev" />
-            </button>
+            </EnlaceTransicion>
           </section>
         </div>
       </div>
@@ -455,7 +449,7 @@ function EstadoCirugia({ c }: { c: CirugiaEnTablero }) {
       Propuesta
     </span>
   ) : (
-    <span className="qp-pl" data-tono="verde" data-estado-cirugia="programada">
+    <span className="qp-pl" data-tono="programada" data-estado-cirugia="programada">
       Programada
     </span>
   );

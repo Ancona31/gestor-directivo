@@ -229,7 +229,12 @@ for (const ancho of ANCHOS) {
     await page.goto("/jefatura/residentes");
     await foto(page, ancho, "09-residentes", true);
     await page.goto("/jefatura");
-    await page.getByRole("region", { name: "Altas recientes" }).waitFor();
+    // «Pide tu decisión»: el renglón de las altas recientes, con su panel abierto.
+    await page
+      .locator("[data-decision='altas']:visible")
+      .getByRole("button", { name: /Enterado/ })
+      .click();
+    await page.locator("[data-panel-decision='altas']").waitFor();
     await foto(page, ancho, "10-tablero-altas-recientes", true);
     // Interior: un destino de Configuración. A 390 lleva «‹ Configuración»; a 1280 no (la barra
     // lateral ya lo lista): se comprueba que no se duplique ni tape el encabezado.

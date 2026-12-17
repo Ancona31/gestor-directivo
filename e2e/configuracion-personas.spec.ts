@@ -121,9 +121,9 @@ test.describe("escritorio 1280", () => {
 
     // El aviso del tablero (1 toque) lleva a Solicitudes, con la insignia.
     await page.goto("/jefatura");
-    const aviso = page.locator('[data-celda-jefe="solicitudes"]');
+    const aviso = page.locator('[data-decision="solicitudes"]');
     await expect(aviso).toContainText(`${nombre} espera tu autorización`);
-    await aviso.click();
+    await aviso.getByRole("link", { name: "Revisar" }).click();
     await expect(page).toHaveURL(/\/configuracion\/personas$/);
     await expect(page.locator("[data-insignia-solicitudes]")).toHaveText("1");
     // Autorizar: un toque en su renglón.

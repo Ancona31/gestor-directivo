@@ -197,7 +197,7 @@ function ChipColegiada({
   alTocar: PropsVistaTablero["alTocarCirugia"];
 }) {
   const estado =
-    c.estado === "autorizada" ? "Autorizada" : c.estado === "realizada" ? "Realizada" : "Propuesta";
+    c.estado === "autorizada" ? "Autorizada" : c.estado === "realizada" ? "Operada" : "Propuesta";
   return (
     <button
       type="button"
@@ -245,7 +245,7 @@ function ChipColegiada({
       <span
         className="qx-pl"
         data-tono={
-          c.estado === "autorizada" ? "verde" : c.estado === "realizada" ? "gris" : "linea"
+          c.estado === "realizada" ? "verde" : c.estado === "autorizada" ? "gris" : "linea"
         }
       >
         {estado}

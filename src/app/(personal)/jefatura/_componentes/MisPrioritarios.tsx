@@ -27,32 +27,6 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
  * no se pudo y por qué) y sus acciones (dirigir, reintentar, quitar prioridad); debajo, los hechos
  * del día con cuánto tardaron y el acumulado del mes (mediana de minutos a resolverse).
  */
-export function resumenMisPrioritarios(l: LecturaPrioritarios, ahora: string) {
-  const activos = l.activos;
-  const estados = activos.map((p) => estadoParaJefe(p, ahora, l.sinTomarMin));
-  const sinTomar = estados.filter((e) => e.sinTomar).length;
-  const noSePudo = activos.filter((p) => p.noSePudo).length;
-  const hechos = (l.delDia ?? []).filter((c) => c.estado === "resuelto").length;
-  return {
-    hay: activos.length > 0 || (l.delDia ?? []).length > 0,
-    titulo:
-      activos.length === 0
-        ? "Mis prioritarios · al corriente"
-        : activos.length === 1
-          ? "1 prioritario abierto"
-          : `${activos.length} prioritarios abiertos`,
-    detalle:
-      [
-        noSePudo ? `${noSePudo} no se pudo` : null,
-        sinTomar ? `${sinTomar} sin tomar` : null,
-        hechos ? `${hechos} ${hechos === 1 ? "hecho" : "hechos"} hoy` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ") || "en curso",
-    atencion: noSePudo > 0 || sinTomar > 0,
-  };
-}
-
 export function MisPrioritarios({
   lectura,
   ahora,
