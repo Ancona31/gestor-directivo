@@ -67,7 +67,7 @@ async function Contenido() {
       carga={ocupacion ? cargaRealDe(ocupacion as OcupacionCruda) : null}
       versiones={versiones}
       censo={<CensoServicio {...censo} esperaDelTipo={tipo.umbralUrgenciasHoras} />}
-      tipo={<TipoHospital actual={tipo} esperaHoras={censo.esperaHoras} />}
+      tipo={<TipoHospital actual={tipo} esperaHoras={censo.esperaHoras} titular={jefe.titular} />}
       labs={<RangosLaboratorio config={configLabs} />}
     />
   );
