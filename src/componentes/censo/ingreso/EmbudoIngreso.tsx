@@ -85,7 +85,7 @@ import {
   type ContenidoBorrador,
 } from "./borrador-ingreso";
 import { validarAgregado } from "@/lib/dominio/agregado";
-import { digitoVerificadorNss, validarNss } from "@/lib/dominio/nss";
+import { MENSAJE_VERIFICADOR_NSS, validarNss, validarNssCaptura } from "@/lib/dominio/nss";
 import {
   buscarCirugiasLigables,
   buscarPorNss,
@@ -3983,8 +3983,8 @@ export function pistaDeNss(d: Pick<DatosEmbudoIngreso, "nss" | "dudosos">): {
         </>
       ),
     };
-  const ok = digitoVerificadorNss(s.slice(0, 10)) === Number(s[10]);
-  return ok
+  // Con el 11.º dígito: la regla de captura (la de Quirófano) lo comprueba.
+  return validarNssCaptura(s).valido
     ? {
         tono: "ok",
         texto: (
@@ -3999,7 +3999,7 @@ export function pistaDeNss(d: Pick<DatosEmbudoIngreso, "nss" | "dudosos">): {
         texto: (
           <>
             <Icono nombre="atencion" tamano={15} />
-            El verificador no coincide; revisa los dígitos o escribe solo 10.
+            {MENSAJE_VERIFICADOR_NSS}
           </>
         ),
       };

@@ -272,7 +272,8 @@ for (const telefono of [true, false]) {
     for (const t of ["actualizar_labs", "rx_control", "curacion", "ecg"]) await e.b.crear(t);
     const ctx = await contexto(browser, telefono);
     const page = await entrarJefe(ctx, e.j);
-    await tocar(page, page.locator('[data-celda-jefe="prioritarios"]:visible'), telefono);
+    // Tablero del servicio: «Mis prioritarios» ya está abierto (sin celda que tocar).
+    await expect(page.locator("[data-prioritarios-tablero]:visible")).toBeVisible();
     const fila = page.locator(`[data-prioritario-jefe="${e.hemato}"]:visible`);
     await expect(fila).toBeVisible();
     await tocar(page, fila.getByRole("button", { name: "Dirigir" }), telefono);

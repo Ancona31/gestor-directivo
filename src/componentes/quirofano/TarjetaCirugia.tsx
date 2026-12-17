@@ -3,6 +3,12 @@
 import type { CSSProperties } from "react";
 import { Icono } from "@/componentes/ui";
 import { duracionCorta, horaDeMinuto } from "@/lib/dominio/quirofano/tiempo";
+import {
+  ETIQUETA_RESULTADO,
+  ICONO_RESULTADO,
+  resultadoDe,
+  tonoEvento,
+} from "@/lib/dominio/quirofano/tablero/estado-evento";
 import type { CirugiaTablero, PacienteCola } from "@/lib/dominio/quirofano/tablero/tipos";
 import { IconoConBurbuja, IconoMaterial, PildoraIncapacidad, SangreCorta } from "./Piezas";
 
@@ -77,6 +83,29 @@ export function IconosCirugia({
   );
 }
 
+/**
+ * El resultado de la cirugía con palabra (QC1: el estado no depende solo del color): operada,
+ * suspendida o cancelada, con su icono y su burbuja. Sin resultado, nada.
+ */
+export function MarcaResultado({ c }: { c: Pick<CirugiaTablero, "estado"> }) {
+  const r = resultadoDe(c);
+  if (!r) return null;
+  return (
+    <span className="qx-res-ev" data-resultado={r}>
+      <IconoConBurbuja titulo={ETIQUETA_RESULTADO[r]} tono={r === "operada" ? "verde" : "rojo"}>
+        <Icono nombre={ICONO_RESULTADO[r]} />
+      </IconoConBurbuja>
+    </span>
+  );
+}
+
+/** Estilo de una tarjeta: el tono de su estado y, en el colegiado, el color de su servicio (chip). */
+function estiloTarjeta(col: CirugiaTablero["colegiada"]): CSSProperties | undefined {
+  return col
+    ? ({ ["--qc-serv" as string]: `light-dark(${col.claro}, ${col.oscuro})` } as CSSProperties)
+    : undefined;
+}
+
 /** Marcas que solo lleva el tablero colegiado: compromiso, cambio posterior, cambio solicitado. */
 function MarcasColegiada({ c }: { c: CirugiaTablero }) {
   const col = c.colegiada;
@@ -124,10 +153,14 @@ export interface PropsTarjetaCirugia {
 }
 
 /**
- * Tarjeta compacta (Ángel, 10-dic): hora, nombre, diagnóstico y cirugía; barra de color (piso azul,
- * externa turquesa), iconos con burbuja y altura según la duración. Todo lo demás, al tocar. Nada se
- * recorta ni lleva «…» (QY, «cero colisiones»): el texto parte renglón y la columna tiene un ancho
- * mínimo en el que caben sus palabras.
+ * Tarjeta compacta (Ángel, 10-dic): hora, nombre, diagnóstico y cirugía; barra de color, iconos con
+ * burbuja y altura según la duración. Todo lo demás, al tocar. Nada se recorta ni lleva «…» (QY,
+ * «cero colisiones»): el texto parte renglón y la columna tiene un ancho mínimo en el que caben sus
+ * palabras.
+ *
+ * Color (QC1, `tonoEvento`): el del ESTADO. Programada de piso azul y de consulta externa turquesa
+ * («Mi servicio»); en el colegiado programada pizarra y propuesta morada, con el servicio en su chip
+ * (abreviatura sobre su color). Operada verde, suspendida roja, cancelada roja y tachada.
  */
 export function TarjetaCirugia({
   cirugia: c,
@@ -140,17 +173,24 @@ export function TarjetaCirugia({
 }: PropsTarjetaCirugia) {
   const hora = horaDeMinuto(c.inicioMin);
   const fin = horaDeMinuto(c.inicioMin + c.duracionMin);
-  // Tablero colegiado (E4B): el color del servicio (claro y oscuro) y su abreviatura, que identifica.
+  // Tablero colegiado (E4B): el color del servicio (claro y oscuro) va en el chip de su
+  // abreviatura, que identifica; el evento lleva el color de su estado (QC1).
   const col = c.colegiada ?? null;
+  const tono = tonoEvento(c, col ? "colegiado" : "servicio");
+  const resultado = resultadoDe(c);
+  const estadoTxt = resultado
+    ? `. ${ETIQUETA_RESULTADO[resultado]}`
+    : col && c.estado === "propuesta"
+      ? ". Propuesta"
+      : col && c.estado === "autorizada"
+        ? ". Autorizada"
+        : "";
   return (
     <button
       type="button"
       className="qx-cx"
-      style={
-        col
-          ? ({ ["--oc" as string]: `light-dark(${col.claro}, ${col.oscuro})` } as CSSProperties)
-          : undefined
-      }
+      style={estiloTarjeta(col)}
+      data-tono-evento={tono}
       data-servicio={col ? col.abreviatura : undefined}
       data-atenuada={col?.atenuada ? "" : undefined}
       data-gris={col?.gris ? "" : undefined}
@@ -162,13 +202,18 @@ export function TarjetaCirugia({
       data-cirugia={c.id}
       data-arrastre={movible ? `cirugia:${c.id}` : undefined}
       data-burbuja-fila=""
-      aria-label={`${hora} a ${fin}: ${col ? `${col.servicio}, ` : ""}${c.paciente}. ${c.diagnostico}. ${c.procedimiento}${col && c.estado === "propuesta" ? ". Propuesta" : ""}${col && c.estado === "autorizada" ? ". Autorizada" : ""}. Ver detalle`}
+      aria-label={`${hora} a ${fin}: ${col ? `${col.servicio}, ` : ""}${c.paciente}. ${c.diagnostico}. ${c.procedimiento}${estadoTxt}. Ver detalle`}
       onClick={(e) => alTocar(c, e.currentTarget)}
     >
       <span className="qx-cx-h">
         <span className="qx-cx-t">{conFin ? `${hora}–${fin}` : hora}</span>
-        {col ? <span className="qc-ab">{col.abreviatura}</span> : null}
+        {col ? (
+          <span className="qc-ab" data-chip-servicio={col.abreviatura}>
+            {col.abreviatura}
+          </span>
+        ) : null}
         <span className="qx-mis">
+          <MarcaResultado c={c} />
           {c.incapacidad && hoy ? (
             <PildoraIncapacidad incapacidad={c.incapacidad} hoy={hoy} umbral={prolongadaDias} />
           ) : null}
@@ -203,12 +248,9 @@ export function ContenidoCopia({
     <div
       className="qx-cx"
       data-origen={x.origen}
+      data-tono-evento={cirugia ? tonoEvento(cirugia, col ? "colegiado" : "servicio") : undefined}
       data-tam={cirugia ? tamanoDe(cirugia.duracionMin) : "s"}
-      style={
-        col
-          ? ({ ["--oc" as string]: `light-dark(${col.claro}, ${col.oscuro})` } as CSSProperties)
-          : undefined
-      }
+      style={estiloTarjeta(col)}
     >
       <span className="qx-cx-h">
         <span className="qx-cx-t">{cabeza}</span>

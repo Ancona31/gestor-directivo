@@ -82,11 +82,9 @@ async function serie(navegador: Browser, ancho: number, tema: Tema) {
   await jefe.goto("/hoy/entrega");
   await hastaElFinal(jefe);
   await foto(jefe, `${sufijo}-2-lectura-jefe`);
-  await jefe.goto("/jefatura");
-  // La tarjeta (escritorio) o el renglón (teléfono) de la entrega, al centro de la pantalla.
-  const entrega = jefe
-    .locator("[data-ultima-entrega]:visible, small:has-text('→ Guardia'):visible")
-    .first();
+  // Tablero del servicio (17 dic): la última entrega y su acuse viven en Entregas anteriores.
+  await jefe.goto("/hoy/entregas");
+  const entrega = jefe.locator("[data-acuse-entrega]:visible").first();
   await entrega.waitFor();
   await entrega.evaluate((n) => n.scrollIntoView({ block: "center" }));
   await foto(jefe, `${sufijo}-4-tablero`);

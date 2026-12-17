@@ -55,14 +55,20 @@ async function estrenar(page: Page, j: Jefatura): Promise<string> {
 /**
  * Las juntas de la unidad, en un día de lunes a viernes distinto de hoy (en la zona de la unidad):
  * su ventana de esta semana queda entera antes o después de ahora y la tarea no abre nada sola.
+ * Si la tarea (cada minuto) alcanzó a abrir sola el ciclo de la junta de fábrica (jueves de 12:00 a
+ * 15:00) entre el estreno y este cambio, se retira: con él, un jueves a mediodía la prueba nacía «en
+ * sesión». Con el candado de la tarea, para que no abra otro con la junta vieja mientras tanto.
  */
 function fueraDeHoy(u: string) {
   psql(
-    `update public.colegiada_juntas
+    `select pg_advisory_xact_lock(hashtextextended('colegiada_ciclos:${u}', 0));
+     update public.colegiada_juntas
         set dia_semana = (extract(isodow from app.hoy_de_la_unidad('${u}'))::int % 5) + 1,
             apertura = 'dia', apertura_hora = '08:00',
             apertura_dia = (extract(isodow from app.hoy_de_la_unidad('${u}'))::int % 5) + 1
-      where unidad_id = '${u}' and quitada_en is null`,
+      where unidad_id = '${u}' and quitada_en is null;
+     delete from public.colegiada_ciclos
+      where unidad_id = '${u}' and abierta_por is null and cerrada_en is null`,
   );
 }
 

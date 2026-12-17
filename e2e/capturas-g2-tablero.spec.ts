@@ -7,7 +7,7 @@ import { crearEnlacePersona, haySupabase, ipDePrueba, psql } from "./apoyo/supab
 /**
  * Capturas de g2 (tablero del servicio v2 y Resumen de piso) con la demo de datos ficticios
  * sembrada en un Supabase LOCAL (`scripts/demo.sh simular` + `sembrar`): el tablero del jefe a 1280
- * y 390 (claro; 390 también oscuro), con una celda de «Solo tú lo resuelves» abierta; Resumen de
+ * y 390 (claro; 390 también oscuro), con un evento del calendario abierto; Resumen de
  * piso como residente a 1280 y 390 (claro; 390 también oscuro), con «Les falta algo» desplegada y
  * la primera vista medida a 1280 × 800; la lista de pendientes más antiguos y las entregas
  * anteriores. Reloj del navegador fijo a las 14:30 del relevo (fuera de la ventana de la entrega).
@@ -136,11 +136,11 @@ test("tablero del servicio (jefe): 1280 y 390, claro y oscuro", async ({ browser
     await foto(page, `tablero-${sufijo}`);
     if (!oscuro) {
       await foto(page, `tablero-${sufijo}-completa`, true);
-      const celda = page.locator("[data-celda-jefe]:visible").first();
-      if (await celda.count()) {
-        await celda.click();
-        await page.locator("[data-panel-jefe]").waitFor();
-        await foto(page, `tablero-${sufijo}-celda-abierta`);
+      const pastilla = page.locator("[data-evento]:visible").first();
+      if (await pastilla.count()) {
+        await pastilla.click();
+        await page.locator("[data-burbuja-evento]:visible").first().waitFor();
+        await foto(page, `tablero-${sufijo}-evento-abierto`);
       }
     }
     await ctx.close();

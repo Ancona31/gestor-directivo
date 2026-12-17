@@ -9,8 +9,8 @@ import { InicioMedicoColegiada } from "@/componentes/quirofano/pendientes/Inicio
 import { Esqueleto } from "@/componentes/ui";
 import { esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
 import { exigirGrupo, pantallaDelGrupo, type ContextoAcceso } from "@/lib/datos/acceso";
+import { leerAccesoDeLaColegiada } from "@/lib/datos/colegiada-acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { leerMisEquipos } from "@/lib/datos/mis-equipos";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { leerMisPendientes } from "@/lib/datos/quirofano/colegiada-pendientes-operaciones";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
@@ -20,15 +20,15 @@ import { ModeradorConPersonas } from "./_quirofano/ModeradorConPersonas";
 import { leerModeracion } from "./datos";
 import { Estrenar } from "./Estrenar";
 import { Moderacion } from "./Moderacion";
-import { VistaColegiada, type AvisoColegiada, type Equipo } from "./VistaColegiada";
+import { VistaColegiada } from "./VistaColegiada";
 
 export const metadata: Metadata = { title: "Colegiada" };
 
 /**
  * La colegiada (0810; plan técnico de Acceso §8, especificación §1 y §9). Una sola dirección con
  * tres vistas, según quién entró (src/lib/datos/acceso.ts):
- *  - la persona de la colegiada (sesión de ámbito colegiada; nunca ve Piso): su bienvenida, sus
- *    avisos, su acceso y el lugar donde Quirófano pondrá su contenido;
+ *  - la persona de la colegiada (sesión de ámbito colegiada; nunca ve Piso): sus avisos, lo de
+ *    Quirófano y, al final, la fila «Mi acceso» que abre su detalle (/colegiada/mi-acceso);
  *  - el moderador (cuenta con su segundo factor; el jefe titular del anfitrión lo es de fábrica):
  *    la gente de la colegiada, sus códigos y los moderadores;
  *  - el jefe titular de un servicio cuando el hospital aún no tiene colegiada: estrenarla.
@@ -64,13 +64,8 @@ async function DeLaPersona({
   cliente: ClienteSupabase;
   contexto: ContextoAcceso;
 }) {
-  const app = cliente.schema("app");
-  const [avisos, equipos, estado, tope, ciclo] = await Promise.all([
-    app.rpc("avisos_de_la_colegiada"),
-    app.rpc("mis_dispositivos"),
-    app.rpc("fn_estado_sesion", { p_marcar: false }),
-    // Solo por su tope (dispositivos_por_persona del anfitrión, 0814).
-    leerMisEquipos(cliente),
+  const [acceso, ciclo] = await Promise.all([
+    leerAccesoDeLaColegiada(cliente),
     // Quirófano (Q4A): el momento del ciclo de la colegiada; nulo si el quirófano no lo deja ver.
     leerEstadoColegiada(cliente).catch(() => null),
   ]);
@@ -80,36 +75,15 @@ async function DeLaPersona({
     ciclo?.estrenado && contexto.grupo === "colegiada_medico"
       ? await leerMisPendientes(cliente).catch(() => null)
       : null;
-  const mios: Equipo[] = (equipos.data ?? []).map((d) => ({
-    id: d.sesion_id,
-    navegador: d.navegador,
-    creado: d.creado_en,
-    ultimoUso: d.ultimo_uso,
-    esEste: d.es_este,
-  }));
-  const este = mios.find((d) => d.esEste)?.id ?? null;
-  const lista: AvisoColegiada[] = (avisos.data ?? [])
-    // Sin leer, y nunca el de su propia entrada en este mismo equipo.
-    .filter((a) => !a.leida_en && !(a.tipo === "equipo_nuevo" && a.recurso_id === este))
-    .map((a) => ({
-      id: a.id,
-      tipo: a.tipo,
-      titulo: a.titulo,
-      cuerpo: a.cuerpo,
-      creado: a.creado_en,
-      sesionId: a.recurso_tipo === "sesion_dispositivo" ? a.recurso_id : null,
-    }));
-  const fila = estado.data?.[0];
   return (
     <VistaColegiada
       nombre={contexto.nombre}
       grupo={contexto.grupo as GrupoColegiada}
       servicioOrigen={contexto.servicioOrigenNombre}
-      avisos={lista}
-      equipos={mios}
-      maximoEquipos={tope.maximo}
-      tienePasskey={Boolean(fila?.tiene_passkey)}
-      recordado={fila?.recordado !== false}
+      {...acceso}
+      compacto
+      // El inicio del médico (E4K) ya lleva su fila «Mi acceso»: una sola.
+      filaMiAcceso={!(ciclo?.estrenado && pendientes)}
       quirofano={
         ciclo?.estrenado && pendientes ? (
           <InicioMedicoColegiada datos={pendientes} ciclo={ciclo} />
