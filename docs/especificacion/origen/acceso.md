@@ -181,4 +181,4 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
   2. A la gente de la colegiada la autoriza el jefe en su bandeja y también el moderador; vale lo que haga el primero.
   3. «Médico de otra especialidad o de otro servicio» entra como médico de la colegiada.
 - **Dicho por Ángel sobre quién ve qué (17 dic):** «El médico de la colegiada solamente ve colegiada, no ve piso ni nada más.» «La colegiada solamente la ven los que estén dentro de la colegiada, ni médicos de base ni residentes.» «Los médicos de base del servicio solamente pueden ver el tablero de programación del servicio. El tablero colegiado es aparte. Solamente lo puede ver el jefe, el moderador y los médicos o los usuarios que estén logueados como dentro de la colegiada.»
-- **Sin responder:** si la primera entrega lleva solo residentes y médicos de base (colegiada después, coordinada con Quirófano) o todo junto.
+- **Aceptado (17 dic, «Elijo A»):** se construye por partes. Primera entrega: enlace o QR, formulario y bandeja para residentes y médicos de base de Ortopedia. La colegiada va en una segunda entrega, coordinada con Quirófano.
