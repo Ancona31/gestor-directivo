@@ -17,7 +17,7 @@ import {
   type PresentacionImpreso,
 } from "@/lib/dominio/censo/vista";
 import { porTiempoDeEspera } from "@/lib/dominio/censo/espera";
-import { ordenarFilas } from "@/componentes/ui/tabla-orden";
+import { ordenarFilas } from "@/lib/dominio/tabla-orden";
 import { leerGuardiaEn, type GuardiaEn } from "@/lib/datos/guardias";
 import { leerEstiloImpreso } from "@/lib/datos/censo/estilo-impreso";
 import {
