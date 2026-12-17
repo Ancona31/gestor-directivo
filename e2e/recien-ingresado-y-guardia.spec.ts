@@ -162,10 +162,12 @@ for (const hora of [12, 23] as const)
     const ctxJefe = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await ctxJefe.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
     const jefe = await entrarJefe(ctxJefe, j);
-    // Los ingresos sembrados caen en la guardia de ayer solo a mediodía (hace 10 h = 02:xx).
-    if (hora === 12) await expect(nuevos(jefe)).toHaveAttribute("data-ingresos-nuevos", "1");
-    // «Solo tú lo resuelves»: la guardia sin entregar; un toque la abre.
-    await jefe.getByRole("button", { name: /^Guardia sin entregar/ }).click();
+    // Tablero del servicio (17 dic): los ingresos nuevos viven en Resumen de piso. En «Pide tu
+    // decisión», la guardia sin entregar; un toque abre su panel.
+    await jefe
+      .locator("[data-pide-decision] [data-decision='entrega']")
+      .getByRole("button", { name: /Pedir entrega|Cerrar/ })
+      .click();
     await expect(nota(jefe)).toContainText("No se ha entregado la guardia A");
     await foto(jefe, "1280-05-tablero-nota-e-ingresos");
 
