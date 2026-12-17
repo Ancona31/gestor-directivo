@@ -14,6 +14,7 @@ import {
 import {
   idsParaTodos,
   SEGUNDOS_DESHACER,
+  esDeColegiada,
   textoCategoria,
   unirNombres,
   type SolicitudBandeja,
@@ -23,9 +24,14 @@ import { fechaCorta, iniciales, TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { cuandoCorto } from "@/lib/dominio/tablero";
 import type { TipoPersonal } from "@/lib/dominio/plantilla";
-import { autorizarSolicitudes, rechazarSolicitudes } from "./acciones-registro";
+import {
+  autorizarSolicitudes,
+  autorizarSolicitudesColegiada,
+  rechazarSolicitudes,
+  rechazarSolicitudesColegiada,
+} from "./acciones-registro";
 
-type Filtro = "" | "residente" | "medico_base";
+type Filtro = "" | "residente" | "medico_base" | "colegiada";
 
 interface Pendiente {
   ids: string[];
@@ -45,11 +51,17 @@ export function BandejaSolicitudes({
   servicio,
   generadoEn,
   alError,
+  de = "jefatura",
 }: {
   solicitudes: SolicitudBandeja[];
   servicio: string;
   generadoEn: string;
   alError: (texto: string) => void;
+  /**
+   * Quién autoriza: la jefatura (jefe o suplente, su servicio) o el moderador de la colegiada (solo
+   * las de la colegiada de su unidad, 1101). Elige las acciones; nunca llega un servicio del cliente.
+   */
+  de?: "jefatura" | "colegiada";
 }) {
   const id = useId();
   const ahora = new Date(generadoEn);
@@ -69,13 +81,25 @@ export function BandejaSolicitudes({
 
   const pendientes = solicitudes.filter((s) => s.estado === "pendiente" && !enviadas.has(s.id));
   const rechazadas = solicitudes.filter((s) => s.estado === "rechazada" && !enviadas.has(s.id));
-  const visibles = filtro ? pendientes.filter((s) => s.categoria === filtro) : pendientes;
+  const hayColegiada = pendientes.some((s) => esDeColegiada(s.categoria));
+  const visibles = filtro
+    ? pendientes.filter((s) =>
+        filtro === "colegiada" ? esDeColegiada(s.categoria) : s.categoria === filtro,
+      )
+    : pendientes;
   const paraTodos = idsParaTodos(visibles);
   const nombresTodos = visibles.filter((s) => paraTodos.includes(s.id)).map((s) => s.nombre);
   const saltadas = visibles.filter((s) => s.parecido).map((s) => s.nombre);
 
   function mandar(p: Pendiente) {
-    const accion = p.accion === "autorizar" ? autorizarSolicitudes : rechazarSolicitudes;
+    const accion =
+      de === "colegiada"
+        ? p.accion === "autorizar"
+          ? autorizarSolicitudesColegiada
+          : rechazarSolicitudesColegiada
+        : p.accion === "autorizar"
+          ? autorizarSolicitudes
+          : rechazarSolicitudes;
     void accion(p.ids).then(
       (r) => {
         if (!r.ok) avisarError.current(r.error);
@@ -151,13 +175,14 @@ export function BandejaSolicitudes({
           </Boton>
         ) : null}
       </div>
-      {pendientes.length ? (
+      {pendientes.length && de === "jefatura" ? (
         <ControlSegmentado
           etiqueta="Categoría"
           opciones={[
             { valor: "", etiqueta: "Todas" },
             { valor: "residente", etiqueta: "Residentes" },
             { valor: "medico_base", etiqueta: "De base" },
+            ...(hayColegiada ? [{ valor: "colegiada", etiqueta: "Colegiada" }] : []),
           ]}
           valor={filtro}
           alCambiar={(v) => setFiltro(v as Filtro)}

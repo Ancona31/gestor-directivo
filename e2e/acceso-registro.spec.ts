@@ -181,3 +181,62 @@ test("«No autorizar»: la persona lo ve al volver y su PIN se borra", async ({ 
   ).toBeVisible();
   await telefono.contexto.close();
 });
+
+test("colegiada: médico de otro servicio elige su servicio de la lista, el jefe lo autoriza y entra a la colegiada", async ({
+  page,
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const sufijo = j.jefe.split(" ").at(-1)!;
+  const nombre = `Andrea Poot Chan ${sufijo}`;
+  // La colegiada del hospital (anfitrión: este servicio) y dos servicios del hospital (Quirófano):
+  // uno que opera y uno que solo asiste. Sembrados para la prueba.
+  psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id)
+          select unidad_id, id from public.servicios where id = '${j.servicioId}';
+        insert into public.servicios_hospital (unidad_id, servicio_id, nombre, abreviatura, color, opera)
+          select unidad_id, id, 'Anestesiología E2E', 'ZAE', 1, true from public.servicios where id = '${j.servicioId}'
+          union all
+          select unidad_id, id, 'CEyE E2E', 'ZCE', 2, false from public.servicios where id = '${j.servicioId}'`);
+  await entrarJefe(page, j);
+  const codigo = await enlaceDeAccesos(page);
+
+  const telefono = await equipoNuevo(browser);
+  const t = telefono.page;
+  await t.goto(`/r/${codigo}`);
+  await expect(t.getByRole("heading", { name: "Pide tu acceso" })).toBeVisible();
+  await t.getByLabel("Nombre completo").fill(nombre);
+  await t.getByRole("radio", { name: /^Médico de otra especialidad/ }).click();
+  // Lista cerrada de un toque: al médico solo los servicios que operan.
+  await expect(t.getByRole("radio", { name: "CEyE E2E" })).toHaveCount(0);
+  await t.getByRole("radio", { name: "Anestesiología E2E" }).click();
+  await t.getByRole("button", { name: "Continuar" }).click();
+  await expect(t.getByText("Médico · Anestesiología E2E · Colegiada")).toBeVisible();
+  await escribirPin(t, PIN);
+  await expect(t.getByText("Escríbelo otra vez", { exact: true })).toBeVisible();
+  await escribirPin(t, PIN);
+  await expect(t.getByRole("heading", { name: "Tu solicitud está con Jefatura" })).toBeVisible();
+
+  // El jefe: en su bandeja, con el filtro «Colegiada».
+  await page.goto("/configuracion/personas");
+  const bandeja = page.locator("[data-bandeja-solicitudes]");
+  await bandeja.getByText("Colegiada", { exact: true }).click();
+  const renglon = bandeja.locator("[data-solicitud]").filter({ hasText: nombre });
+  await expect(renglon).toContainText("Médico · Anestesiología E2E");
+  await renglon.getByRole("button", { name: `Autorizar a ${nombre}` }).click();
+  await expect.poll(() => estadoDe(nombre), { timeout: 15_000 }).toBe("autorizada");
+  // En la colegiada del hospital, con su ficha de Quirófano.
+  expect(
+    psql(`select p.tipo || ':' || (f.servicio_hospital_id is not null)
+            from public.personal p join public.colegiada_personas f on f.personal_id = p.id
+           where p.nombre_completo = '${nombre}'`),
+  ).toBe("colegiada_medico:true");
+
+  // En su teléfono: «Ya tienes acceso», su PIN y cae en la colegiada (nunca en Piso).
+  await t.goto(`/r/${codigo}`);
+  await expect(t.getByRole("heading", { name: "Ya tienes acceso, Andrea" })).toBeVisible();
+  await escribirPin(t, PIN);
+  await expect(t.getByRole("heading", { name: "Listo" })).toBeVisible();
+  await t.getByRole("button", { name: "Empezar" }).click();
+  await expect(t).toHaveURL(/\/colegiada/);
+  await telefono.contexto.close();
+});

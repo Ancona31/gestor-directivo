@@ -47,6 +47,7 @@ async function Contenido() {
             }
           : null
       }
+      servicios={pantalla.servicios}
       solicitud={pantalla.solicitud}
       hospitalRecordado={hospital?.nombre ?? null}
       generadoEn={new Date().toISOString()}

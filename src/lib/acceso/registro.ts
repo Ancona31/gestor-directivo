@@ -36,7 +36,31 @@ export function codigoDeInvitacion(texto: string | null | undefined): string | n
   return FORMA_CODIGO.test(codigo) ? codigo : null;
 }
 
-export type CategoriaSolicitud = "residente" | "medico_base";
+export type CategoriaSolicitud =
+  "residente" | "medico_base" | "colegiada_medico" | "colegiada_asistente";
+
+/** Las de la colegiada (segunda entrega, 1101): eligen su servicio del hospital. */
+export function esDeColegiada(categoria: string | null | undefined): boolean {
+  return categoria === "colegiada_medico" || categoria === "colegiada_asistente";
+}
+
+/** Un servicio del hospital de la lista cerrada del enlace (Quirófano, 1007). */
+export interface ServicioDelHospital {
+  id: string;
+  nombre: string;
+  /** Opera (admite médicos); si no, solo asiste (solo asistentes). */
+  opera: boolean;
+}
+
+/** La lista cerrada que se ofrece a cada categoría: un médico solo en servicios que operan. */
+export function serviciosPara(
+  categoria: CategoriaSolicitud | null,
+  servicios: readonly ServicioDelHospital[],
+): ServicioDelHospital[] {
+  if (categoria === "colegiada_medico") return servicios.filter((s) => s.opera);
+  if (categoria === "colegiada_asistente") return [...servicios];
+  return [];
+}
 export type GradoSolicitud = "R1" | "R2" | "R3" | "R4";
 
 /** El dato extra del residente: su año o «Rotante» (un toque). */
@@ -48,6 +72,8 @@ export interface DatosSolicitud {
   categoria: CategoriaSolicitud | null;
   /** Solo residentes: R1–R4 o «Rotante». */
   anio: OpcionAnio | null;
+  /** Solo la colegiada: su servicio del hospital (de la lista cerrada). */
+  servicioHospital?: string | null;
 }
 
 /** El nombre como se guarda: sin espacios de más. */
@@ -70,6 +96,7 @@ export function problemaSolicitud(d: DatosSolicitud): string | null {
   if (nombre.length > 200) return "El nombre es demasiado largo.";
   if (!d.categoria) return "Elige tu categoría.";
   if (d.categoria === "residente" && !d.anio) return "Elige tu año de residencia.";
+  if (esDeColegiada(d.categoria) && !d.servicioHospital) return "Elige tu servicio del hospital.";
   return null;
 }
 
@@ -84,9 +111,18 @@ export function gradoYRotante(d: Pick<DatosSolicitud, "categoria" | "anio">): {
 
 /** «Residente R2», «Residente rotante», «Médico de base de Ortopedia». */
 export function textoCategoria(
-  s: { categoria: string; grado: string | null; rotante: boolean },
+  s: {
+    categoria: string;
+    grado: string | null;
+    rotante: boolean;
+    servicioHospital?: string | null;
+  },
   servicio?: string | null,
 ): string {
+  if (s.categoria === "colegiada_medico")
+    return s.servicioHospital ? `Médico · ${s.servicioHospital}` : "Médico de la colegiada";
+  if (s.categoria === "colegiada_asistente")
+    return s.servicioHospital ? `Asistente · ${s.servicioHospital}` : "Asistente de la colegiada";
   if (s.categoria === "residente")
     return s.rotante ? "Residente rotante" : s.grado ? `Residente ${s.grado}` : "Residente";
   return servicio ? `Médico de base de ${servicio}` : "Médico de base";
@@ -105,6 +141,8 @@ export interface SolicitudBandeja {
   categoria: CategoriaSolicitud;
   grado: string | null;
   rotante: boolean;
+  /** Solo la colegiada: el nombre de su servicio del hospital. */
+  servicioHospital: string | null;
   estado: EstadoSolicitud;
   creadaEn: string;
   resueltaEn: string | null;
@@ -136,10 +174,11 @@ export function unirNombres(nombres: readonly string[], maximo = 3): string {
 
 /** Aviso del tablero: «3 personas esperan tu autorización» o «Mariana Euán Pech espera…». */
 export function avisoDeSolicitudes(
-  pendientes: readonly Pick<
+  pendientes: readonly (Pick<
     SolicitudBandeja,
     "nombre" | "categoria" | "grado" | "rotante" | "creadaEn"
-  >[],
+  > &
+    Partial<Pick<SolicitudBandeja, "servicioHospital">>)[],
   ahora: Date,
 ): { titulo: string; detalle: string } | null {
   if (!pendientes.length) return null;
@@ -172,13 +211,21 @@ export interface MiSolicitud {
 
 /** Lo que responde el servidor al mandar el formulario. */
 export type ResultadoRegistro =
-  "recibida" | "ya_pendiente" | "apagado" | "lleno" | "demasiadas" | "configuracion" | "error";
+  | "recibida"
+  | "ya_pendiente"
+  | "apagado"
+  | "lleno"
+  | "demasiadas"
+  | "servicio"
+  | "configuracion"
+  | "error";
 
 const MENSAJES: Record<Exclude<ResultadoRegistro, "recibida" | "ya_pendiente">, string> = {
   apagado: "Este enlace no está recibiendo solicitudes. Pídele a tu jefatura el enlace nuevo.",
   lleno: "Jefatura tiene muchas solicitudes por revisar. Inténtalo más tarde.",
   demasiadas:
     "Desde este teléfono ya se mandaron varias solicitudes hoy. Podrás mandar otra mañana.",
+  servicio: "Ese servicio no se puede elegir con esa categoría. Elige otro.",
   configuracion: "Por ahora no se pueden crear PIN. Avisa a tu jefatura.",
   error: "No se pudo enviar. Vuelve a intentarlo.",
 };
@@ -201,6 +248,7 @@ export interface FilaSolicitud {
   parecido_tipo: string | null;
   parecido_desde: string | null;
   parecido_es_solicitud: boolean | null;
+  servicio_hospital?: string | null;
 }
 
 const ESTADOS = new Set<EstadoSolicitud>([
@@ -215,9 +263,12 @@ export function solicitudDeFila(f: FilaSolicitud): SolicitudBandeja {
   return {
     id: f.id,
     nombre: f.nombre,
-    categoria: f.categoria === "medico_base" ? "medico_base" : "residente",
+    categoria: (["medico_base", "colegiada_medico", "colegiada_asistente"].includes(f.categoria)
+      ? f.categoria
+      : "residente") as CategoriaSolicitud,
     grado: f.grado ?? null,
     rotante: f.rotante === true,
+    servicioHospital: f.servicio_hospital ?? null,
     estado: ESTADOS.has(f.estado as EstadoSolicitud) ? (f.estado as EstadoSolicitud) : "pendiente",
     creadaEn: f.creada_en,
     resueltaEn: f.resuelta_en ?? null,
@@ -230,4 +281,24 @@ export function solicitudDeFila(f: FilaSolicitud): SolicitudBandeja {
         }
       : null,
   };
+}
+
+/**
+ * Los errores de la colegiada al autorizar (Quirófano 1007, Acceso 1101), en palabras llanas: la
+ * unidad ya no tiene colegiada, o su servicio del hospital ya no está o solo asiste.
+ */
+export function mensajeAlAutorizar(
+  error: { code?: string; message?: string },
+  sinSesion: string,
+): string {
+  if (error.code === "42501") return sinSesion;
+  const m = error.message ?? "";
+  if (error.code === "P0002" && /no tiene colegiada/.test(m))
+    return "El hospital ya no tiene programación colegiada: no se puede autorizar a esta persona.";
+  if (error.code === "P0002") return "Esa persona no quedó en la colegiada. Vuelve a intentarlo.";
+  if (error.code === "22023" && /solo asiste/.test(m))
+    return `${m}. No se puede autorizar como médico: que pida acceso como asistente.`;
+  if (error.code === "22023" && /servicio del hospital/.test(m))
+    return "Su servicio del hospital ya no está en la lista. No autorices esta solicitud y que pida otra.";
+  return "No se pudo autorizar. Vuelve a intentarlo.";
 }

@@ -7,7 +7,9 @@ import {
   gradoYRotante,
   limpiarNombre,
   problemaSolicitud,
+  esDeColegiada,
   type DatosSolicitud,
+  type ServicioDelHospital,
   type EstadoSolicitud,
   type MiSolicitud,
   type ResultadoRegistro,
@@ -131,7 +133,9 @@ async function estadoConCodigo(codigo: string, crear: boolean): Promise<MiSolici
   return {
     estado: f.estado as EstadoSolicitud,
     nombre: f.nombre,
-    categoria: f.categoria === "medico_base" ? "medico_base" : "residente",
+    categoria: (["medico_base", "colegiada_medico", "colegiada_asistente"].includes(f.categoria)
+      ? f.categoria
+      : "residente") as MiSolicitud["categoria"],
     grado: f.grado ?? null,
     rotante: f.rotante,
     creadaEn: f.creada_en,
@@ -151,17 +155,37 @@ async function estadoConCodigo(codigo: string, crear: boolean): Promise<MiSolici
 export interface PantallaRegistro {
   invitacion: Invitacion | null;
   solicitud: MiSolicitud | null;
+  /** La lista cerrada de servicios del hospital (vacía si la unidad no tiene colegiada). */
+  servicios: ServicioDelHospital[];
+}
+
+/**
+ * La lista cerrada de servicios del hospital del enlace (1101 → Quirófano 1007). La unidad la saca
+ * la base del código del enlace vigente; vacía si no hay colegiada (el formulario no ofrece esas
+ * categorías). Solo lee.
+ */
+async function serviciosDe(codigo: string): Promise<ServicioDelHospital[]> {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("servicios_de_registro", { p_codigo: codigo });
+  if (error) throw new Error(`servicios_de_registro falló: ${error.message}`);
+  return (data ?? []).map((f) => ({ id: f.id, nombre: f.nombre, opera: f.opera }));
 }
 
 /** Lo que ve /registro: el enlace de este teléfono y su última solicitud. Solo lee. */
 export async function pantallaRegistro(): Promise<PantallaRegistro> {
   const codigo = await codigoRecordado();
-  if (!codigo) return { invitacion: null, solicitud: null };
+  if (!codigo) return { invitacion: null, solicitud: null, servicios: [] };
   const [invitacion, solicitud] = await Promise.all([
     invitacionDe(codigo),
     estadoConCodigo(codigo, false),
   ]);
-  return { invitacion, solicitud };
+  // La lista solo con el enlace vigente y encendido, y tras el freno de cada apertura.
+  const servicios =
+    invitacion?.recibe && (await dentroDelFreno("registro_enlace").catch(() => false))
+      ? await serviciosDe(codigo).catch(() => [])
+      : [];
+  return { invitacion, solicitud, servicios };
 }
 
 /**
@@ -203,8 +227,12 @@ export async function registrarSolicitud(
       p_rotante: rotante,
       p_prehash: prehash,
       p_equipo: equipo,
+      p_servicio_hospital: esDeColegiada(datos.categoria)
+        ? (datos.servicioHospital ?? undefined)
+        : undefined,
     });
-  if (error) return "error";
+  // 22023 de la colegiada: un servicio que ya no está, de otra unidad o que solo asiste.
+  if (error) return error.code === "22023" && esDeColegiada(datos.categoria) ? "servicio" : "error";
   return (
     ["recibida", "ya_pendiente", "apagado", "lleno", "demasiadas"].includes(data ?? "")
       ? data

@@ -770,6 +770,9 @@ export type Database = {
 "curp_valida":
 { Args: { "t": string }; Returns: boolean
                            },
+"dar_alta_solicitud":
+{ Args: { "p_por": string,"s": unknown }; Returns: undefined
+                           },
 "datos_para_ingreso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1253,6 +1256,9 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_autorizar_solicitudes":
+{ Args: { "p_ids": (string)[] }; Returns: number
+                           },
+"fn_autorizar_solicitudes_colegiada":
 { Args: { "p_ids": (string)[] }; Returns: number
                            },
 "fn_baja_colegiada":
@@ -1991,6 +1997,9 @@ export type Database = {
 "fn_rechazar_solicitudes":
 { Args: { "p_ids": (string)[] }; Returns: number
                            },
+"fn_rechazar_solicitudes_colegiada":
+{ Args: { "p_ids": (string)[] }; Returns: number
+                           },
 "fn_reconstruir_fotos_ocupacion":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: number
                            },
@@ -2016,7 +2025,7 @@ export type Database = {
 { Args: { "p_ranura": string,"p_ruta": string }; Returns: Json
                            },
 "fn_registrar_solicitud":
-{ Args: { "p_categoria": string,"p_codigo": string,"p_equipo": string,"p_grado": string,"p_id": string,"p_nombre": string,"p_prehash": string,"p_rotante": boolean }; Returns: string
+{ Args: { "p_categoria": string,"p_codigo": string,"p_equipo": string,"p_grado": string,"p_id": string,"p_nombre": string,"p_prehash": string,"p_rotante": boolean,"p_servicio_hospital"?: string }; Returns: string
                            },
 "fn_regresa_ortopedia":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_estancia": string,"p_misma"?: boolean,"p_nota"?: string }; Returns: Json
@@ -3556,6 +3565,11 @@ export type Database = {
 "renglon_identidad_valido":
 { Args: { "maximo": number,"t": Json }; Returns: boolean
                            },
+"renglones_de_solicitudes":
+{ Args: { "p_servicio": string,"p_solo_colegiada": boolean,"p_unidad": string }; Returns: {
+              "categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean,"servicio_hospital": string
+            }[]
+                           },
 "reporte_del_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -3758,6 +3772,11 @@ export type Database = {
 "servicio_proveedor":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"servicios_de_registro":
+{ Args: { "p_codigo": string }; Returns: {
+              "id": string,"nombre": string,"opera": boolean
+            }[]
+                           },
 "servicios_hospital_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: {
               "abreviatura": string,"claves": (string)[],"nombre": string,"opera": boolean,"orden": number
@@ -3803,9 +3822,14 @@ export type Database = {
 "solicitud_ya_registrada_por_mi":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
+"solicitudes_de_mi_colegiada":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean,"servicio_hospital": string
+            }[]
+                           },
 "solicitudes_de_mi_servicio":
 { Args: Record<PropertyKey, never>; Returns: {
-              "categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean
+              "categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean,"servicio_hospital": string
             }[]
                            },
 "solicitudes_de_pendientes":

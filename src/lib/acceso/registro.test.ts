@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   avisoDeSolicitudes,
   codigoDeInvitacion,
+  esDeColegiada,
   gradoYRotante,
   idsParaTodos,
+  mensajeAlAutorizar,
   mensajeRegistro,
   nombreBuscable,
   primerNombre,
   problemaSolicitud,
+  serviciosPara,
   solicitudDeFila,
   textoCategoria,
   unirNombres,
@@ -21,6 +24,7 @@ const base: SolicitudBandeja = {
   categoria: "residente",
   grado: "R2",
   rotante: false,
+  servicioHospital: null,
   estado: "pendiente",
   creadaEn: "2026-12-17T14:00:00Z",
   resueltaEn: null,
@@ -151,5 +155,82 @@ describe("bandeja", () => {
     });
     expect(s.estado).toBe("pendiente");
     expect(s.parecido).toEqual({ nombre: "Otra Ana", tipo: null, desde: null, esSolicitud: true });
+  });
+});
+
+describe("colegiada (segunda entrega)", () => {
+  const servicios = [
+    { id: "a", nombre: "Anestesiología", opera: true },
+    { id: "b", nombre: "CEyE", opera: false },
+  ];
+
+  it("al médico solo se le ofrecen servicios que operan; al asistente, todos", () => {
+    expect(serviciosPara("colegiada_medico", servicios).map((s) => s.id)).toEqual(["a"]);
+    expect(serviciosPara("colegiada_asistente", servicios).map((s) => s.id)).toEqual(["a", "b"]);
+    expect(serviciosPara("residente", servicios)).toEqual([]);
+    expect(esDeColegiada("colegiada_medico")).toBe(true);
+    expect(esDeColegiada("medico_base")).toBe(false);
+  });
+
+  it("pide su servicio del hospital", () => {
+    const d = { nombre: "Andrea Poot", categoria: "colegiada_medico" as const, anio: null };
+    expect(problemaSolicitud(d)).toMatch(/servicio del hospital/);
+    expect(problemaSolicitud({ ...d, servicioHospital: "a" })).toBeNull();
+  });
+
+  it("textos de la categoría", () => {
+    const s = { categoria: "colegiada_medico", grado: null, rotante: false };
+    expect(textoCategoria({ ...s, servicioHospital: "Anestesiología" })).toBe(
+      "Médico · Anestesiología",
+    );
+    expect(textoCategoria(s)).toBe("Médico de la colegiada");
+    expect(
+      textoCategoria({
+        categoria: "colegiada_asistente",
+        grado: null,
+        rotante: false,
+        servicioHospital: "CEyE",
+      }),
+    ).toBe("Asistente · CEyE");
+  });
+
+  it("los errores de Quirófano al autorizar, en palabras llanas", () => {
+    expect(mensajeAlAutorizar({ code: "42501" }, "sin sesión")).toBe("sin sesión");
+    expect(
+      mensajeAlAutorizar({ code: "P0002", message: "Esa unidad no tiene colegiada" }, ""),
+    ).toMatch(/no tiene programación colegiada/);
+    expect(
+      mensajeAlAutorizar(
+        { code: "22023", message: "CEyE solo asiste: no tiene médicos que programen" },
+        "",
+      ),
+    ).toMatch(/como asistente/);
+    expect(
+      mensajeAlAutorizar(
+        { code: "22023", message: "Registro: elige su servicio del hospital" },
+        "",
+      ),
+    ).toMatch(/ya no está en la lista/);
+    expect(mensajeAlAutorizar({ code: "XX000" }, "")).toMatch(/Vuelve a intentarlo/);
+  });
+
+  it("lee el renglón de la colegiada con su servicio del hospital", () => {
+    const s = solicitudDeFila({
+      id: "x",
+      nombre: "Andrea",
+      categoria: "colegiada_asistente",
+      grado: null,
+      rotante: false,
+      estado: "pendiente",
+      creada_en: "2026-12-17T00:00:00Z",
+      resuelta_en: null,
+      parecido_nombre: null,
+      parecido_tipo: null,
+      parecido_desde: null,
+      parecido_es_solicitud: null,
+      servicio_hospital: "CEyE",
+    });
+    expect(s.categoria).toBe("colegiada_asistente");
+    expect(s.servicioHospital).toBe("CEyE");
   });
 });
