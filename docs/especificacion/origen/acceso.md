@@ -171,3 +171,14 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
   4. Un anónimo puede hacer crecer sin límite la tabla de cuentas de intentos sin conocer ninguna dirección de hospital.
 - **Menores de la misma auditoría, también pendientes:** el índice por prefijo de las cuentas de intentos no se usa; con cientos de redes un atacante llegaría a unos 264 000 intentos al mes contra un hospital de 400 (ruidoso, con avisos); una cuenta por pareja puede sobrevivir a un cambio de PIN simultáneo; direcciones IPv4 escritas como IPv6 caen todas en un mismo origen en la base; la clave del freno del servidor no lleva la unidad; `version_de_codigos_nuevos` no filtra por unidad.
 - **Propuesta del auditor (no aceptada ni descartada por Ángel):** tratar como «de confianza» la red desde la que varias personas distintas ya entraron bien, y poner tope diario por hospital solo a las demás.
+
+## Registro con un enlace o QR y bandeja de autorización (16–17 dic 2026)
+
+- **Dicho por Ángel:** quiere «una forma de que los usuarios se registren solos y que el jefe no tenga que mandar de manera manual cada enlace… con 10, 20 personas estaría imposible». «Se comparte un enlace o QR único, el usuario se loguea con su nombre completo, con su categoría… y entonces directamente a jefatura sale un anuncio de que están pendientes las autorizaciones… y uno con un clic autoriza o no autoriza.»
+- **Maqueta aprobada (17 dic):** `docs/especificacion/origen/maquetas/acceso-registro.html` («Me parece bien tu maqueta»). Plan: `docs/propuestas/acceso-registro-plan.md`.
+- **Aceptado (17 dic):**
+  1. La persona crea su PIN de 6 al registrarse; queda guardado sin servir hasta que Jefatura autorice. El jefe no entrega ningún código.
+  2. A la gente de la colegiada la autoriza el jefe en su bandeja y también el moderador; vale lo que haga el primero.
+  3. «Médico de otra especialidad o de otro servicio» entra como médico de la colegiada.
+- **Dicho por Ángel sobre quién ve qué (17 dic):** «El médico de la colegiada solamente ve colegiada, no ve piso ni nada más.» «La colegiada solamente la ven los que estén dentro de la colegiada, ni médicos de base ni residentes.» «Los médicos de base del servicio solamente pueden ver el tablero de programación del servicio. El tablero colegiado es aparte. Solamente lo puede ver el jefe, el moderador y los médicos o los usuarios que estén logueados como dentro de la colegiada.»
+- **Sin responder:** si la primera entrega lleva solo residentes y médicos de base (colegiada después, coordinada con Quirófano) o todo junto.
