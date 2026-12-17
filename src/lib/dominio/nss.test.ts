@@ -3,8 +3,12 @@ import {
   digitoVerificadorNss,
   generarNssDePrueba,
   normalizarNss,
+  limpiarNssCaptura,
+  MENSAJE_VERIFICADOR_NSS,
   nssCompleto,
+  nssParaGuardar,
   validarNss,
+  validarNssCaptura,
 } from "./nss";
 
 // Los mismos casos están en supabase/tests/016_ajustes_censo.sql (app.nss_canonico).
@@ -89,5 +93,50 @@ describe("NSS del IMSS", () => {
       const r = validarNss(nss);
       expect(r.valido && r.completo === nss && r.nss === nss.slice(0, 10)).toBe(true);
     }
+  });
+});
+
+// La regla de captura (Piso y Quirófano): 10 obligatorios; el 11.º, opcional y comprobado.
+describe("NSS al capturarlo", () => {
+  const DIEZ = "9700001234"; // ficticio
+  const BUENO = DIEZ + digitoVerificadorNss(DIEZ);
+  const MALO = DIEZ + ((digitoVerificadorNss(DIEZ) + 1) % 10);
+
+  it("10 dígitos: válido, se guardan los 10", () => {
+    expect(validarNssCaptura(DIEZ)).toEqual({ valido: true, nss: DIEZ, conVerificador: false });
+    expect(nssParaGuardar(DIEZ)).toBe(DIEZ);
+  });
+
+  it("11 con el verificador correcto: válido, se guardan solo los 10", () => {
+    expect(validarNssCaptura(BUENO)).toEqual({ valido: true, nss: DIEZ, conVerificador: true });
+    expect(nssParaGuardar(BUENO)).toBe(DIEZ);
+  });
+
+  it("11 con el verificador equivocado: el aviso exacto, y nada que guardar", () => {
+    expect(validarNssCaptura(MALO)).toEqual({
+      valido: false,
+      motivo: "verificador",
+      mensaje: "El dígito verificador no coincide; revisa el número.",
+    });
+    expect(MENSAJE_VERIFICADOR_NSS).toBe("El dígito verificador no coincide; revisa el número.");
+    expect(nssParaGuardar(MALO)).toBeNull();
+  });
+
+  it("menos de 10, más de 11, vacío o con letras: rechazado", () => {
+    expect(validarNssCaptura("970000123")).toMatchObject({ valido: false, motivo: "corto" });
+    expect(validarNssCaptura(BUENO + "1")).toMatchObject({ valido: false, motivo: "largo" });
+    expect(validarNssCaptura("   ")).toMatchObject({ valido: false, motivo: "vacio" });
+    expect(validarNssCaptura(null)).toMatchObject({ valido: false, motivo: "vacio" });
+    expect(validarNssCaptura("97000O1234")).toMatchObject({ valido: false, motivo: "caracteres" });
+  });
+
+  it("espacios, guiones y puntos no cuentan", () => {
+    expect(nssParaGuardar(" 97-0000 1234 ")).toBe(DIEZ);
+    expect(nssParaGuardar(`${DIEZ.slice(0, 4)}-${DIEZ.slice(4)}.${BUENO[10]}`)).toBe(DIEZ);
+    expect(validarNssCaptura(`${DIEZ.slice(0, 5)} ${DIEZ.slice(5)}-${MALO[10]}`)).toMatchObject({
+      valido: false,
+      motivo: "verificador",
+    });
+    expect(limpiarNssCaptura("97-0000-1234-5-6")).toBe("97000012345");
   });
 });
