@@ -15,8 +15,10 @@ const esperando = (page: Page) => page.locator(`${BLOQUE} [data-sugerencias="car
 for (const caso of [
   { nombre: "teléfono 390 claro", viewport: { width: 390, height: 844 }, tema: "light" },
   { nombre: "teléfono 390 oscuro", viewport: { width: 390, height: 844 }, tema: "dark" },
+  { nombre: "escritorio 1280 claro", viewport: { width: 1280, height: 800 }, tema: "light" },
   { nombre: "escritorio 1280 oscuro", viewport: { width: 1280, height: 800 }, tema: "dark" },
   { nombre: "escritorio 1440 claro", viewport: { width: 1440, height: 900 }, tema: "light" },
+  { nombre: "escritorio 1440 oscuro", viewport: { width: 1440, height: 900 }, tema: "dark" },
 ] as const) {
   test.describe(caso.nombre, () => {
     test.use({ viewport: caso.viewport, colorScheme: caso.tema });
@@ -48,6 +50,10 @@ for (const caso of [
       await expect(opciones(page).nth(1)).toHaveAttribute("data-confianza", "baja");
       const encabezados = page.locator(`${BLOQUE} [role="group"] > div`);
       await expect(encabezados).toHaveText(["Sugeridas", "Otras coincidencias"]);
+      // Los renglones bajo «Sugeridas» no repiten la palabra (pedido de Ángel, 17-dic); conservan
+      // la marca de confianza baja y la burbuja del motivo.
+      await expect(opciones(page).filter({ hasText: /sugerida/i })).toHaveCount(0);
+      await expect(page.locator(`${BLOQUE} [data-motivo="38.59"]`)).toHaveCount(1);
       // El código ya sugerido no se repite abajo.
       await expect(page.locator(`${BLOQUE} [data-codigo="38.59"]`)).toHaveCount(1);
       await expect(opciones(page)).toHaveCount(8);
