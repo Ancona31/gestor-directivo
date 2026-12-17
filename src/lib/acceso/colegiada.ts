@@ -9,6 +9,9 @@ import { RUTA_BIENVENIDA, RUTA_DESBLOQUEAR } from "./rutas-acceso";
  */
 export const RUTA_COLEGIADA = "/colegiada";
 
+/** El detalle de «Mi acceso» de la persona de la colegiada: PIN, huella y equipos (bajo /colegiada). */
+export const RUTA_MI_ACCESO_COLEGIADA = `${RUTA_COLEGIADA}/mi-acceso`;
+
 /**
  * Lo único que abre una sesión de la colegiada (ámbito 'colegiada'): su pantalla, crear su PIN en
  * el primer ingreso y desbloquear su teléfono. Ninguna pantalla de Piso (ni la jefatura).
