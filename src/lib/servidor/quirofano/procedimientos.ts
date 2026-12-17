@@ -37,7 +37,7 @@ export async function sugerirProcedimiento(texto: string): Promise<ResultadoSuge
     },
     frenar: (clave) =>
       registrarIntento(clave, FRENO_SUGERENCIAS.maximo, FRENO_SUGERENCIAS.ventanaSegundos),
-    candidatos: (t) => candidatosAmplios(s!.cliente, t),
+    candidatos: (t, pistas) => candidatosAmplios(s!.cliente, t, pistas),
     validar: (codigos) => validarCodigos(s!.cliente, codigos),
   });
 }
