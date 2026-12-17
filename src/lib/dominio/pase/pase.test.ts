@@ -4,6 +4,7 @@ import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import { normalizarConfigLabs } from "@/lib/dominio/historico-labs";
 import {
   accionDeRenglon,
+  completaEnPase,
   cuandoCorto,
   cupoPendientes,
   filtrarPase,
@@ -216,6 +217,26 @@ describe("pendientes de la tarjeta", () => {
       como: "embudo",
       ruta: "/censo/e9/programar",
     });
+  });
+
+  it("en el pase completan el jefe y el residente; el médico de base asigna (p16)", () => {
+    const simple = pendiente({ id: "s", tipo: "otro" });
+    expect(completaEnPase("jefe")).toBe(true);
+    expect(completaEnPase("residente")).toBe(true);
+    // La base aún no deja completar al médico de base (app.exigir_quien_completa, 0401).
+    expect(completaEnPase("medico_base")).toBe(false);
+    expect(accionDeRenglon(simple, "jefe", "e", { enPase: true })).toMatchObject({
+      etiqueta: "Hecho",
+      como: "resolver",
+    });
+    expect(accionDeRenglon(simple, "medico_base", "e", { enPase: true }).como).toBe("asignar");
+    expect(
+      accionDeRenglon(pendiente({ id: "p", tipo: "preguntar_alergias" }), "jefe", "e", {
+        enPase: true,
+      }).etiqueta,
+    ).toBe("Contestar");
+    // Fuera del pase no cambia: el jefe sigue asignando desde Pendientes.
+    expect(accionDeRenglon(simple, "jefe", "e").como).toBe("asignar");
   });
 });
 

@@ -26,9 +26,10 @@ import {
  *      (punto de «nuevo»); hasta 4 a la vista y «+N»; un toque abre el visor único de f1 y, en
  *      series, «Ver evolución», sin salir del pase. Solo la tarjeta visible abre sus fotos (y cada
  *      apertura queda en la bitácora de lecturas). Sin fotos, sin tira. Una foto nueva llega sola.
- *   B. Pendientes completos en un recuadro que se desplaza (sin «y N más · abrir ficha»):
- *      prioritarios arriba y luego lo más reciente; «Lo último» en 2 renglones en el teléfono y
- *      completo (con desplazamiento) en la computadora.
+ *   B. Pendientes completos (sin «y N más · abrir ficha»): prioritarios arriba y luego lo más
+ *      reciente. p16: en la pestaña «Pendientes» del teléfono (la tarjeta se desplaza por dentro y
+ *      las pestañas se quedan arriba); «Lo último» pasó a ser el historial completo del
+ *      internamiento (pestaña «Historial» en el teléfono, panel fijo en la computadora).
  * Las «fotos» son dibujos generados aquí. Las fechas se recorren con intervalos relativos a now():
  * nada depende de la hora del día. Con CAPTURAS_N2=1 deja capturas en
  * docs/estado/reportes/n2-capturas/ (teléfono e iPad, claro y oscuro).
@@ -293,7 +294,7 @@ async function escena(page: Page): Promise<Escena> {
     await crear(a, "otro", "Pendiente de hace tres horas"),
     await crear(a, "otro", "Pendiente de hace dos horas"),
   ];
-  // Hechos de más para «Lo último» (más de cinco en la computadora).
+  // Hechos de más para el historial (más de cinco).
   for (const t of ["Hablar con el familiar", "Pedir hoja de alta voluntaria"])
     await resolver(await crear(a, "otro", t));
   await crear(a, "otro", "Pendiente más reciente");
@@ -501,69 +502,64 @@ test("390: evidencia en orden, tope de 4 y «+N», falta la de hoy, nuevo desde 
   await ctx.close();
 });
 
-test("390: pendientes completos en un recuadro que se desplaza; prioritario arriba y luego lo reciente; «Lo último» en 2 renglones", async ({
+test("390: pendientes completos en su pestaña; prioritario arriba y luego lo reciente; el historial en la suya", async ({
   browser,
 }) => {
   const { ctx, page } = await entrar(browser, e.j, { ancho: 390, alto: 844 });
   const t = await alPase(page, e.a);
   await expect(t.locator("[data-mas-pendientes]")).toHaveCount(0);
   await expect(t).not.toContainText("abrir ficha");
-  // El enlace «Ficha» del encabezado se conserva.
-  await expect(
-    t.locator("[data-bloque-pendientes]").getByRole("button", { name: "Ficha" }),
-  ).toBeVisible();
+  // «Ficha» sigue a la vista, junto a las pestañas.
+  await expect(t.getByRole("button", { name: "Ficha" })).toBeVisible();
+  await expect(t.locator('[data-pestana="pendientes"]')).toHaveAttribute("aria-selected", "true");
   const recuadro = t.locator("[data-caja-pendientes]");
-  // El recuadro llena el alto libre de la tarjeta: no queda hueco en blanco entre la lista y
-  // «Lo último» (con «Sigue igual» a la vista, el mínimo es 1 renglón).
-  const sinHueco = async () => {
-    const [rc, ru] = [
-      (await recuadro.boundingBox())!,
-      (await t.locator("[data-bloque-ultimo]").boundingBox())!,
-    ];
-    return ru.y - (rc.y + rc.height);
-  };
   await expect(t.locator("[data-sigue-igual]")).toBeVisible();
-  const chico = await caja(recuadro);
-  expect(chico.total).toBe(7);
-  expect(chico.enteros).toBeGreaterThanOrEqual(1);
-  expect(chico.desplaza).toBe(true);
-  expect(await sinHueco()).toBeLessThanOrEqual(8);
   await t.getByRole("button", { name: /^Sigue igual:/ }).click();
   await expect(t.locator("[data-sigue-igual]")).toHaveCount(0, { timeout: 10_000 });
-  // Con la tira de evidencia, el mínimo es 2 renglones y el asomo; crece con el alto que sobre.
-  await expect.poll(async () => (await caja(recuadro)).enteros).toBeGreaterThanOrEqual(2);
-  expect(await sinHueco()).toBeLessThanOrEqual(8);
-  // La tarjeta no se desborda en un teléfono de 844: «Lo último» entero, sin desplazar la tarjeta.
-  expect(await t.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   const m = await caja(recuadro);
   expect(m.total).toBe(7);
-  expect(m.desplaza).toBe(true);
-  expect(m.abajo && !m.arriba).toBe(true);
   expect(m.textos[0]).toBe("Prioritario viejo del jefe");
   expect(m.textos[1]).toBe("Pendiente más reciente");
   expect(m.textos.at(-1)).toBe("Pendiente de hace seis días");
   expect(m.textos.indexOf("Pendiente de hace dos horas")).toBeLessThan(
     m.textos.indexOf("Pendiente de hace tres horas"),
   );
-  // Los botones de cada renglón siguen igual (el residente completa).
-  await expect(recuadro.locator("[data-renglon-accion]")).toHaveCount(7);
-  // Se desplaza por dentro sin mover la tarjeta; abajo, el difuminado cambia de lado.
-  const tarjetaAntes = await t.evaluate((el) => el.scrollTop);
-  const r = (await recuadro.boundingBox())!;
-  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
-  await page.mouse.wheel(0, 2000);
-  await expect.poll(async () => (await caja(recuadro)).arriba).toBe(true);
-  const fin = await caja(recuadro);
-  expect(fin.abajo).toBe(false);
-  expect(await t.evaluate((el) => el.scrollTop)).toBe(tarjetaAntes);
-  // «Lo último»: dos renglones en el teléfono (aunque haya más).
-  await expect(t.locator("[data-bloque-ultimo] > span")).toHaveCount(2);
-  await expect(t.locator("[data-caja-ultimo]")).toHaveCount(0);
-  await recuadro.evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
+  // El residente completa cada uno con un toque (el círculo).
+  await expect(recuadro.locator("[data-completar]")).toHaveCount(7);
+  // La tarjeta se desplaza por dentro; las pestañas se quedan arriba y la página no se mueve.
+  await t.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+  const [rt, rp] = [
+    (await t.boundingBox())!,
+    (await t.locator("[data-pestanas-pase]").boundingBox())!,
+  ];
+  expect(rp.y).toBeGreaterThanOrEqual(rt.y - 0.5);
+  expect(rp.y + rp.height).toBeLessThanOrEqual(rt.y + rt.height + 0.5);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe(
+    "hidden",
+  );
+  // «Historial»: todo el internamiento por día; lo hecho se abre con quién y cuándo.
+  await t.locator('[data-pestana="historial"]').click();
+  const historial = t.locator("[data-historial-pase]");
+  await expect(historial).toBeVisible({ timeout: 20_000 });
+  const hecho = historial
+    .locator("[data-entrada-historial]")
+    .filter({ hasText: "Pedir hoja de alta voluntaria" });
+  await expect(hecho).toBeVisible();
+  await expect(historial.locator("[data-entrada-historial]")).not.toHaveCount(0);
+  await hecho.click();
+  const detalle = page.getByRole("dialog", { name: "Pedir hoja de alta voluntaria" });
+  await expect(detalle).toBeVisible();
+  await expect(detalle).toContainText("Lo hizo");
+  await page.keyboard.press("Escape");
+  await expect(detalle).toBeHidden();
+  // Los filtros cuentan y filtran (Imagen y fotos: la Rx de la lesión y la TAC, sueltas).
+  await historial.locator('[data-filtro-historial="img"]').click();
+  await expect(hecho).toHaveCount(0);
+  await expect(historial.locator('[data-entrada-historial="img"]').first()).toBeVisible();
   await ctx.close();
 });
 
-test("1280: 5 pendientes y se desplaza; «Lo último» completo; la tira en la columna izquierda bajo los laboratorios; teclado", async ({
+test("1280: pendientes completos, la tira bajo los laboratorios, el historial completo en el panel; teclado", async ({
   browser,
 }) => {
   const { ctx, page } = await entrar(browser, e.j, { ancho: 1280, alto: 860 });
@@ -571,31 +567,34 @@ test("1280: 5 pendientes y se desplaza; «Lo último» completo; la tira en la c
   const recuadro = t.locator("[data-caja-pendientes]");
   const m = await caja(recuadro);
   expect(m.total).toBe(7);
-  expect(m.enteros).toBe(5);
-  const ultimo = t.locator("[data-caja-ultimo]");
-  const u = await caja(ultimo);
-  expect(u.total).toBeGreaterThan(5);
-  expect(u.enteros).toBe(5);
-  expect(u.desplaza).toBe(true);
-  // Columna izquierda, bajo los laboratorios; los pendientes, a la derecha.
+  // Variante 1: el historial va en el panel de la derecha, completo y con desplazamiento.
+  const panel = page.locator("[data-panel-historial]");
+  await expect(panel).toBeVisible();
+  const entradas = panel.locator("[data-entrada-historial]");
+  await expect.poll(() => entradas.count(), { timeout: 20_000 }).toBeGreaterThan(5);
+  await expect(panel).toContainText("Pedir hoja de alta voluntaria");
+  // La tira, bajo los laboratorios; los pendientes, a su derecha o debajo (nunca encima).
   const [labs, tira, pend] = await Promise.all([
     t.locator("[data-lab]").first().boundingBox(),
     t.locator("[data-evidencia]").boundingBox(),
     t.locator("[data-bloque-pendientes]").boundingBox(),
   ]);
   expect(tira!.y).toBeGreaterThan(labs!.y + labs!.height - 0.5);
-  expect(tira!.x + tira!.width).toBeLessThanOrEqual(pend!.x + 0.5);
-  // Ninguna miniatura (ni «+N») se sale de su columna hacia los pendientes.
-  for (const l of await t.locator("[data-evidencia-mini], [data-evidencia-todas]").all()) {
-    const r = (await l.boundingBox())!;
-    expect(r.x + r.width).toBeLessThanOrEqual(pend!.x + 0.5);
-  }
+  const aparte = (r: { x: number; y: number; width: number; height: number }) =>
+    r.x + r.width <= pend!.x + 0.5 || r.y + r.height <= pend!.y + 0.5;
+  expect(aparte(tira!)).toBe(true);
+  // Ninguna miniatura (ni «+N») se encima con los pendientes.
+  for (const l of await t.locator("[data-evidencia-mini], [data-evidencia-todas]").all())
+    expect(aparte((await l.boundingBox())!)).toBe(true);
   await captura(page, "05-computadora-claro");
-  // «Lo último» se enfoca con Tab y ↓ lo desplaza (no cambia de paciente).
-  await ultimo.focus();
+  // H enfoca el historial y ↓ lo desplaza (no cambia de paciente).
+  const desplaza = panel.locator("[data-desplaza-historial]");
+  await page.locator("body").press("h");
+  await expect(desplaza).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
-  await expect.poll(() => ultimo.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => desplaza.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", e.a);
   await ctx.close();
 });
@@ -609,17 +608,17 @@ test("en vivo: el paciente sin fotos no tiene tira y la foto que se sube durante
   // Le da tiempo a la lectura de la tarjeta visible: sin fotos, sin tira.
   await page.waitForTimeout(1500);
   await expect(t.locator("[data-evidencia]")).toHaveCount(0);
-  const alto = await t.evaluate((el) => el.scrollHeight);
   // Otra persona sube una radiografía de este paciente durante el pase.
   const otra = await dispositivoDe(e.j.servicioId, e.j.medicos[1]);
   const nueva = await subir(otra, e.b, Buffer.from(await dibujoEn(page)));
   await expect(t.locator("[data-evidencia]")).toBeVisible({ timeout: 20_000 });
   await expect(t.locator("[data-evidencia-mini]")).toHaveCount(1);
   await expect(t.locator("[data-punto-nuevo]")).toBeVisible();
-  // Sigue en el mismo paciente y la tira entra en el hueco libre: la tarjeta no se desborda.
+  // Sigue en el mismo paciente y en el mismo lugar de la tarjeta (no salta); la tira cabe a lo
+  // ancho.
   await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", e.b);
-  expect(await t.evaluate((el) => el.scrollHeight)).toBe(alto);
-  expect(await t.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  expect(await t.evaluate((el) => el.scrollTop)).toBe(0);
+  expect(await t.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await expect.poll(() => aperturas(nueva)).toBeGreaterThan(0);
   await ctx.close();
 });

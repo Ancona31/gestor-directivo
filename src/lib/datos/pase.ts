@@ -6,6 +6,9 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { errorCenso } from "@/lib/datos/censo/errores";
 import { leerLecturaPase, type LecturaPase } from "@/lib/dominio/pase/pase";
+import type { DatosHistorialPase } from "@/lib/dominio/pase/historial";
+import { leerAdjuntos, leerHistorialPendientes } from "@/lib/datos/censo/adjuntos";
+import { leerHistoricoLaboratorios } from "@/lib/datos/censo/baterias";
 
 /** Vistos de hoy, «Lo último» de cada paciente y lo de ayer (`app.pase_de_visita()`). */
 export async function leerPaseDeVisita(cliente: ClienteSupabase): Promise<LecturaPase> {
@@ -73,4 +76,45 @@ export async function leerVistosDe(
           : [],
       )
     : [];
+}
+
+/**
+ * Historial del internamiento para el pase (p16): lo que ya se lee en la ficha, junto. Pendientes
+ * cerrados con su resultado y fotos (`app.historial_pendientes`), estudios y documentos
+ * (`app.adjuntos_de_estancia`), tomas de laboratorio y cirugías (`app.historico_laboratorios`) y
+ * los cambios de estado (`estancia_estados`, con la RLS de la sesión). Sin funciones nuevas: si una
+ * parte no se puede leer, el historial sale con lo demás.
+ */
+export async function leerHistorialDelPase(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<DatosHistorialPase> {
+  const [historial, adjuntos, labs, estados] = await Promise.all([
+    leerHistorialPendientes(cliente, estanciaId),
+    leerAdjuntos(cliente, estanciaId).catch(() => null),
+    leerHistoricoLaboratorios(cliente, estanciaId).catch(() => null),
+    cliente
+      .from("estancia_estados")
+      .select("estado, desde, motivo, manual")
+      .eq("estancia_id", estanciaId)
+      .order("desde", { ascending: false })
+      .limit(200)
+      .then(
+        (r) => (r.error ? null : (r.data ?? [])),
+        () => null,
+      ),
+  ]);
+  return {
+    historial,
+    adjuntos,
+    labs,
+    estados: estados
+      ? estados.map((e) => ({
+          estado: String(e.estado),
+          desde: e.desde,
+          motivo: e.motivo ?? null,
+          manual: e.manual === true,
+        }))
+      : null,
+  };
 }
