@@ -184,12 +184,15 @@ async function sembrar(pesados = true): Promise<Escenario> {
                now() - interval '9 days', now() - interval '8 days', now() - interval '8 days' + interval '3 hours',
                now() - interval '8 days' + interval '1 hour', (select id from public.personal where servicio_id = '${servicioId}' and tipo = 'jefe' limit 1)
           from public.colegiada_juntas j where j.unidad_id = '${unidadId}' and j.quitada_en is null
-        on conflict do nothing;
+        on conflict (unidad_id, junta_id, semana) do update
+          set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en,
+              cerrada_en = excluded.cerrada_en, cerrada_por = excluded.cerrada_por;
         insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
         select '${unidadId}', '${servicioId}', j.id, '${lunes}'::date, daterange('${lunes}'::date, '${lunes}'::date + 7),
                now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
           from public.colegiada_juntas j where j.unidad_id = '${unidadId}' and j.quitada_en is null
-        on conflict do nothing;`);
+        on conflict (unidad_id, junta_id, semana) do update
+          set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en;`);
   const ciclo = uuid(
     psql(
       `select id from public.colegiada_ciclos where unidad_id = '${unidadId}' and rango @> '${lunes}'::date`,
@@ -434,7 +437,8 @@ function cicloEnCarga(e: Escenario) {
                daterange('${e.lunes}'::date, '${e.lunes}'::date + 7),
                now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
           from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
-        on conflict do nothing;`);
+        on conflict (unidad_id, junta_id, semana) do update
+          set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en;`);
 }
 
 /**
@@ -657,7 +661,9 @@ test.describe("tras el cierre: el jefe de otro servicio solicita agregar de su c
                  now() - interval '1 day' + interval '1 hour',
                  (select id from public.personal where servicio_id = '${uuid(e.j.servicioId)}' and tipo = 'jefe' limit 1)
             from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
-          on conflict do nothing;`);
+          on conflict (unidad_id, junta_id, semana) do update
+            set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en,
+                cerrada_en = excluded.cerrada_en, cerrada_por = excluded.cerrada_por;`);
     // Su cola de consulta externa: un paciente.
     const jefa = clienteAnonimo();
     const { error: eEntrar } = await jefa.auth.signInWithPassword({

@@ -110,7 +110,8 @@ async function sembrar(): Promise<Escenario> {
         select '${unidadId}', '${anfitrion}', j.id, '${lunes}'::date, daterange('${lunes}'::date, '${lunes}'::date + 7),
                now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
           from public.colegiada_juntas j where j.unidad_id = '${unidadId}' and j.quitada_en is null
-        on conflict do nothing;`);
+        on conflict (unidad_id, junta_id, semana) do update
+          set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en;`);
   return { j, unidadId, anfitrion, lunes, hoy, salas, uro, cg };
 }
 

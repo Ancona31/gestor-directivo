@@ -544,10 +544,10 @@ export function ListaOpcionesCie({
       >
         <span className="min-w-0 flex-1 text-cuerpo text-texto escritorio:text-subencabezado">
           {o.descripcion}
+          {/* Las sugeridas no repiten «sugerida» en cada renglón: ya van bajo su encabezado
+              («Sugeridas» o el del procedimiento), que también nombra al grupo para el lector. */}
           {o.delServicio ? (
             <span className="ml-2 text-pie text-texto-secundario">del servicio</span>
-          ) : o.origen === "sugerida" ? (
-            <span className="ml-2 text-pie text-texto-secundario">sugerida</span>
           ) : null}
           {o.origen === "sugerida" && o.motivo ? (
             <span className="sr-only">
@@ -614,6 +614,9 @@ export function ListaOpcionesCie({
             >
               <div id={`${id}-g${k}`} className={titulo}>
                 {t.titulo}
+                {t.tipo === "sugeridas" && t.titulo !== TITULO_SUGERIDAS ? (
+                  <span className="sr-only">: sugeridas</span>
+                ) : null}
               </div>
               <ul role="none">{t.filas.map(fila)}</ul>
             </li>
