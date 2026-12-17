@@ -250,6 +250,7 @@ const ICONO_ACCION: Record<AccionPrincipal, NombreIcono> = {
   resolver_pendientes: "cheque",
   al_corriente: "cheque",
   esperar_prealta: "reloj",
+  esperar_salida: "pausa",
   egresar: "salir",
 };
 

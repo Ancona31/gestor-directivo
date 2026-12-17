@@ -67,6 +67,8 @@ import {
   type TareaPreparacion,
   type TipoPendiente,
   type TipoPendienteConFoto,
+  lineaDeDemora,
+  rutaYaSeFue,
 } from "@/lib/dominio/censo";
 import {
   tarjetaAhora,
@@ -703,8 +705,13 @@ function Contenido({
               estanciaId: x.estancia_id,
               nombre: x.nombre,
               cama: x.cama,
-              detalle: `No se ha ido · ${x.causa ?? "sin causa"}`,
-              enlace: { etiqueta: "Egresar", href: `/censo/${x.estancia_id}/egreso` },
+              // Guardada (p20): causa, quién y cuándo, y «Ya se fue» sin volver a preguntar.
+              detalle: x.causa
+                ? `No se ha ido · ${lineaDeDemora(x.causa, x.demora, new Date(hoy.generado_en))}`
+                : "No se ha ido · sin causa",
+              enlace: x.causa
+                ? { etiqueta: "Ya se fue", href: rutaYaSeFue(x.estancia_id) }
+                : { etiqueta: "Egresar", href: `/censo/${x.estancia_id}/egreso` },
             })),
           ],
         };
@@ -872,12 +879,14 @@ function Contenido({
             nombre: s.nombre,
             cama: s.cama,
             detalle: [
-              s.causa ?? "Sin causa",
+              s.causa ? lineaDeDemora(s.causa, s.demora, new Date(hoy.generado_en)) : "Sin causa",
               s.dias_cama_perdidos ? `${s.dias_cama_perdidos} días-cama perdidos` : null,
             ]
               .filter(Boolean)
               .join(" · "),
-            enlace: { etiqueta: "Egresar", href: `/censo/${s.estancia_id}/egreso` },
+            enlace: s.causa
+              ? { etiqueta: "Ya se fue", href: rutaYaSeFue(s.estancia_id) }
+              : { etiqueta: "Egresar", href: `/censo/${s.estancia_id}/egreso` },
           })),
         };
       case "pre":

@@ -22,6 +22,7 @@ import { motivoManejoConjunto } from "./conjunto";
 import { camaAjena } from "./reglas";
 import { duracionCorta } from "./antiguedad";
 import { textoLaboratorio } from "./laboratorios";
+import { CAUSA_SIN_AMBULANCIA } from "./demora";
 
 export const OTRA = "__otra";
 export const DESPUES = "__despues";
@@ -235,7 +236,16 @@ export interface ContextoEgreso {
   camaActual?: string | null;
   /** Pasa a su cargo: el servicio ya elegido (el del manejo conjunto o el de la ruta). */
   servicioInicial?: string | null;
+  /**
+   * «Ya se fue» de una alta demorada guardada (p20, `?se_fue=1`): la ambulancia ya estuvo; no se
+   * vuelve a preguntar «¿Ya está la ambulancia?». El resto del embudo, incluida la hora, igual.
+   */
+  yaSeFue?: boolean;
 }
+
+/** ¿Se pregunta «¿Ya está la ambulancia?»? Solo si se va en ambulancia y no viene de «Ya se fue». */
+export const preguntaAmbulancia = (a: Respuestas, c: Pick<ContextoEgreso, "yaSeFue">) =>
+  a.medio === "ambulancia" && !c.yaSeFue;
 
 /**
  * Tipos de egreso que se abren ya elegidos desde otra acción. Defunción (y alta voluntaria y
@@ -464,7 +474,12 @@ export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
     tipo,
     sinCirugia: sinCirugiaDelEgreso(a, c) ?? undefined,
     medio: def ? undefined : (a.medio as MedioEgreso | undefined),
-    ambulancia: !def && a.medio === "ambulancia" ? (a.amb as PlanEgreso["ambulancia"]) : undefined,
+    ambulancia:
+      !def && a.medio === "ambulancia"
+        ? c.yaSeFue
+          ? "disponible"
+          : (a.amb as PlanEgreso["ambulancia"])
+        : undefined,
     pendientes: pendientes.length ? pend : undefined,
     decisiones:
       pend === "uno_por_uno"
@@ -497,7 +512,8 @@ export const textoMedio = (m: MedioEgreso) => ETIQUETA_MEDIO_EGRESO[m];
 
 // ── Alta demorada, actualizar hoy, grave, cama ─────────────────────────────────
 export const CAUSAS_ALTA_DEMORADA = [
-  { valor: "Sin ambulancia para traslado", titulo: "Sin ambulancia", icono: "ambulancia" },
+  // Un solo texto con el egreso (1126); lo guardado como «Sin ambulancia para traslado» se lee igual.
+  { valor: CAUSA_SIN_AMBULANCIA, titulo: "Sin ambulancia", icono: "ambulancia" },
   { valor: "Papeleo", titulo: "Papeleo", icono: "documento" },
   { valor: "Familiar no llega", titulo: "Familiar no llega", icono: "persona" },
   { valor: "Espera de material", titulo: "Espera de material", icono: "capas" },
