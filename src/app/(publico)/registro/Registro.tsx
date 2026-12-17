@@ -1,0 +1,512 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useId, useState, useTransition, type ReactNode } from "react";
+import {
+  Alerta,
+  Avatar,
+  Aviso,
+  Boton,
+  Campo,
+  clases,
+  clasesBoton,
+  Icono,
+  IconoRecuadro,
+  type ColorSistema,
+  type NombreIcono,
+} from "@/componentes/ui";
+import { FlujoCrearPin } from "@/app/(personal)/_acceso/FlujoCrearPin";
+import { RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
+import {
+  mensajeRegistro,
+  OPCIONES_ANIO,
+  primerNombre,
+  problemaSolicitud,
+  textoCategoria,
+  type CategoriaSolicitud,
+  type MiSolicitud,
+  type OpcionAnio,
+} from "@/lib/acceso/registro";
+import { cuandoCorto } from "@/lib/dominio/tablero";
+import { iniciales } from "@/lib/dominio/plantilla";
+import { enviarSolicitud, retirarMiSolicitud } from "@/lib/servidor/registro";
+import { Entrada } from "../entrada/Entrada";
+
+interface InvitacionVisible {
+  hospital: string;
+  servicio: string;
+  recibe: boolean;
+  lleno: boolean;
+}
+
+/** Encabezado centrado de cada pantalla (ícono o avatar, título y detalle). */
+function Cabecera({
+  icono,
+  color = "azul",
+  grande = false,
+  inicio,
+  titulo,
+  detalle,
+}: {
+  icono?: NombreIcono;
+  color?: ColorSistema;
+  /** Ícono redondo grande (las pantallas de estado). */
+  grande?: boolean;
+  inicio?: ReactNode;
+  titulo: ReactNode;
+  detalle?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 pt-2 text-center">
+      {inicio ??
+        (icono && grande ? (
+          <span
+            className={clases(
+              "grid size-[72px] place-items-center rounded-full",
+              color === "verde"
+                ? "bg-verde-suave text-verde-texto"
+                : color === "gris"
+                  ? "bg-relleno text-texto-secundario"
+                  : "bg-acento-suave text-acento",
+            )}
+          >
+            <Icono nombre={icono} tamano={38} grosor={2.2} />
+          </span>
+        ) : icono ? (
+          <IconoRecuadro icono={icono} color={color} className="size-14! rounded-[14px]!" />
+        ) : null)}
+      <div className="flex flex-col gap-1">
+        <h1 className="text-titulo-1 text-balance text-texto">{titulo}</h1>
+        {detalle ? (
+          <p className="text-subencabezado text-balance text-texto-secundario">{detalle}</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Tarjeta con quién pidió y qué (nunca otras personas). */
+function Resumen({
+  nombre,
+  detalle,
+  extremo,
+}: {
+  nombre: string;
+  detalle: string;
+  extremo?: ReactNode;
+}) {
+  return (
+    <div className="esquina-continua flex items-center gap-3 rounded-grupo bg-superficie px-4 py-3">
+      <Avatar texto={iniciales(nombre)} semilla={nombre} tamano="chico" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <b className="text-cuerpo font-semibold text-texto [overflow-wrap:anywhere]">{nombre}</b>
+        <small className="text-pie text-texto-secundario">{detalle}</small>
+      </span>
+      {extremo}
+    </div>
+  );
+}
+
+function Marca({ hospital }: { hospital: string | null }) {
+  return (
+    <p className="mt-auto pt-2 text-center text-pie text-texto-terciario">
+      Argus{hospital ? ` · ${hospital}` : ""}
+    </p>
+  );
+}
+
+function Paso({ n, hecho, children }: { n: number; hecho?: boolean; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-2.5 text-subencabezado text-texto-secundario">
+      <span
+        className={clases(
+          "grid size-6 shrink-0 place-items-center rounded-full font-redondeada text-[0.8125rem] font-bold",
+          hecho ? "bg-verde text-sobre-verde" : "bg-relleno text-texto",
+        )}
+        aria-hidden="true"
+      >
+        {hecho ? <Icono nombre="cheque" tamano={14} grosor={2.6} /> : n}
+      </span>
+      <span className="min-w-0 pt-0.5 text-pretty">{children}</span>
+    </li>
+  );
+}
+
+export function Registro({
+  invitacion,
+  solicitud,
+  hospitalRecordado,
+  generadoEn,
+}: {
+  /** El enlace que abrió este teléfono, si sigue vigente. */
+  invitacion: InvitacionVisible | null;
+  /** La última solicitud de este teléfono con ese enlace. */
+  solicitud: MiSolicitud | null;
+  /** Nombre del hospital que este equipo recuerda (para entrar). */
+  hospitalRecordado: string | null;
+  generadoEn: string;
+}) {
+  const router = useRouter();
+  const ahora = new Date(generadoEn);
+  const hospital = invitacion?.hospital ?? hospitalRecordado;
+  const [otra, setOtra] = useState(false);
+  const [retirar, setRetirar] = useState(false);
+  const [ocupado, iniciar] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const estado = solicitud?.estado ?? null;
+  const puedePedir = Boolean(invitacion?.recibe && !invitacion.lleno);
+
+  // Autorizada: la entrada de siempre, con su nombre ya puesto (solo su PIN).
+  if (estado === "autorizada" && solicitud?.persona) {
+    if (!hospitalRecordado)
+      return (
+        <EnlaceEntrar
+          titulo={`Ya tienes acceso, ${primerNombre(solicitud.nombre)}`}
+          detalle="Abre la dirección de tu hospital (la del QR de tu servicio) y entra con tu nombre y tu PIN."
+          hospital={hospital}
+        />
+      );
+    return <Entrada hospital={hospitalRecordado} inicial="nombre" autorizada={solicitud.persona} />;
+  }
+
+  if (estado === "pendiente" && solicitud) {
+    return (
+      <div className="flex flex-col gap-6 animate-paso-adelante" data-registro="enviada">
+        <Cabecera
+          icono="reloj"
+          grande
+          titulo="Tu solicitud está con Jefatura"
+          detalle="En cuanto la autoricen podrás entrar con tu nombre y tu PIN."
+        />
+        <Resumen
+          nombre={solicitud.nombre}
+          detalle={`${textoCategoria(solicitud)} · enviada ${cuandoCorto(solicitud.creadaEn, ahora)}`}
+        />
+        <ol className="flex list-none flex-col gap-2.5 pl-0">
+          <Paso n={1} hecho>
+            <b className="font-semibold text-texto">Solicitud enviada</b> con tu PIN guardado.
+          </Paso>
+          <Paso n={2}>
+            <b className="font-semibold text-texto">Jefatura la autoriza.</b> No tienes que esperar
+            en esta pantalla.
+          </Paso>
+          <Paso n={3}>
+            <b className="font-semibold text-texto">Vuelve a abrir este enlace</b> (o el QR) en este
+            teléfono para entrar.
+          </Paso>
+        </ol>
+        {error ? (
+          <Aviso tono="error" anunciar="urgente">
+            {error}
+          </Aviso>
+        ) : null}
+        <Boton variante="gris" ancho="completo" cargando={ocupado} onClick={() => setRetirar(true)}>
+          Retirar mi solicitud
+        </Boton>
+        <Marca hospital={hospital} />
+        <Alerta
+          abierto={retirar}
+          alCerrar={() => setRetirar(false)}
+          titulo="¿Retirar tu solicitud?"
+          mensaje="Tu PIN se borra. Podrás enviar otra con este mismo enlace."
+          acciones={[
+            { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setRetirar(false) },
+            {
+              etiqueta: "Retirar",
+              estilo: "destructiva",
+              alElegir: () => {
+                setRetirar(false);
+                iniciar(async () => {
+                  const ok = await retirarMiSolicitud();
+                  if (!ok) setError("No se pudo retirar. Vuelve a intentarlo.");
+                  else router.refresh();
+                });
+              },
+            },
+          ]}
+        />
+      </div>
+    );
+  }
+
+  if (estado === "rechazada" && solicitud && !otra) {
+    return (
+      <div className="flex flex-col gap-6 animate-paso-adelante" data-registro="no-autorizada">
+        <Cabecera
+          icono="cruz"
+          color="gris"
+          grande
+          titulo="Jefatura no autorizó esta solicitud"
+          detalle="Si crees que es un error, habla con tu jefatura. Tu PIN se borró."
+        />
+        <Resumen
+          nombre={solicitud.nombre}
+          detalle={`${textoCategoria(solicitud)} · enviada ${cuandoCorto(solicitud.creadaEn, ahora)}`}
+        />
+        {puedePedir ? (
+          <Boton variante="tintado" ancho="completo" onClick={() => setOtra(true)}>
+            Enviar otra solicitud
+          </Boton>
+        ) : null}
+        <Marca hospital={hospital} />
+      </div>
+    );
+  }
+
+  if (!invitacion || !invitacion.recibe || invitacion.lleno) {
+    return (
+      <div className="flex flex-col gap-6 animate-paso-adelante" data-registro="apagado">
+        <Cabecera
+          icono="candado"
+          color="gris"
+          grande
+          titulo={
+            invitacion?.lleno && invitacion.recibe
+              ? "Jefatura tiene muchas solicitudes por revisar"
+              : "Este enlace no está recibiendo solicitudes"
+          }
+          detalle={
+            invitacion?.lleno && invitacion.recibe
+              ? "Vuelve a abrir este enlace más tarde."
+              : "Pídele a tu jefatura el enlace o el QR nuevo."
+          }
+        />
+        <Link
+          href={RUTA_ENTRADA}
+          className={clasesBoton({ variante: "tintado", ancho: "completo" })}
+        >
+          ¿Ya tienes acceso? Entrar
+        </Link>
+        <Marca hospital={hospital} />
+      </div>
+    );
+  }
+
+  return (
+    <Formulario
+      invitacion={invitacion}
+      aviso={
+        estado === "vencida"
+          ? "Tu solicitud anterior caducó sin respuesta. Puedes enviar otra."
+          : null
+      }
+      alEnviar={() => router.refresh()}
+    />
+  );
+}
+
+function EnlaceEntrar({
+  titulo,
+  detalle,
+  hospital,
+}: {
+  titulo: string;
+  detalle: string;
+  hospital: string | null;
+}) {
+  return (
+    <div className="flex flex-col gap-6 animate-paso-adelante" data-registro="autorizada">
+      <Cabecera icono="cheque" color="verde" grande titulo={titulo} detalle={detalle} />
+      <Link href={RUTA_ENTRADA} className={clasesBoton({ ancho: "completo" })}>
+        Entrar
+      </Link>
+      <Marca hospital={hospital} />
+    </div>
+  );
+}
+
+/** «Pide tu acceso» y «Crea tu PIN»: tres toques más escribir su nombre y su PIN dos veces. */
+function Formulario({
+  invitacion,
+  aviso,
+  alEnviar,
+}: {
+  invitacion: InvitacionVisible;
+  aviso: string | null;
+  alEnviar: () => void;
+}) {
+  const id = useId();
+  const [paso, setPaso] = useState<"datos" | "pin">("datos");
+  const [nombre, setNombre] = useState("");
+  const [categoria, setCategoria] = useState<CategoriaSolicitud | null>(null);
+  const [anio, setAnio] = useState<OpcionAnio | null>(null);
+  const datos = { nombre, categoria, anio };
+  const listo = !problemaSolicitud(datos);
+  const resumenCategoria = textoCategoria({
+    categoria: categoria ?? "residente",
+    grado: anio && anio !== "Rotante" ? anio : null,
+    rotante: anio === "Rotante",
+  });
+
+  if (paso === "pin")
+    return (
+      <div className="flex flex-col gap-6 animate-paso-adelante" data-registro="pin">
+        <Cabecera
+          inicio={<Avatar texto={iniciales(nombre)} semilla={nombre} tamano="grande" />}
+          titulo={`Crea tu PIN, ${primerNombre(nombre)}`}
+          detalle="6 números. Con él entrarás cuando Jefatura autorice tu acceso."
+        />
+        <Resumen
+          nombre={nombre.replace(/\s+/g, " ").trim()}
+          detalle={
+            categoria === "medico_base"
+              ? textoCategoria({ categoria, grado: null, rotante: false }, invitacion.servicio)
+              : `${resumenCategoria} · ${invitacion.servicio}`
+          }
+          extremo={
+            <button
+              type="button"
+              onClick={() => setPaso("datos")}
+              className="shrink-0 rounded-md px-1 text-subencabezado text-acento active:opacity-50"
+            >
+              Cambiar
+            </button>
+          }
+        />
+        <FlujoCrearPin
+          alGuardar={async (pin) => {
+            const r = await enviarSolicitud(nombre, categoria ?? "", anio, pin);
+            const mensaje = mensajeRegistro(r);
+            if (mensaje) return mensaje;
+            alEnviar();
+            return null;
+          }}
+        />
+      </div>
+    );
+
+  return (
+    <form
+      className="flex flex-col gap-6 animate-paso-adelante"
+      data-registro="formulario"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (listo) setPaso("pin");
+      }}
+    >
+      <Cabecera
+        icono="persona-mas"
+        titulo="Pide tu acceso"
+        detalle={
+          <>
+            {invitacion.servicio}
+            <br />
+            {invitacion.hospital}
+          </>
+        }
+      />
+      {aviso ? <Aviso tono="info">{aviso}</Aviso> : null}
+      <Campo
+        etiqueta="Nombre completo"
+        placeholder="Nombre y apellidos"
+        autoComplete="name"
+        autoCapitalize="words"
+        maxLength={200}
+        value={nombre}
+        onChange={(e) => setNombre(e.target.value)}
+        ayuda="Como aparece en tu gafete. Así te encontrará Jefatura."
+      />
+      <div className="flex flex-col gap-1.5">
+        <span id={`${id}-categoria`} className="px-1 text-pie text-texto-secundario">
+          Tu categoría
+        </span>
+        <div
+          role="radiogroup"
+          aria-labelledby={`${id}-categoria`}
+          className="esquina-continua flex flex-col overflow-hidden rounded-grupo bg-superficie"
+        >
+          <OpcionCategoria
+            elegida={categoria === "residente"}
+            titulo="Residente"
+            detalle="Del servicio o rotante"
+            alElegir={() => setCategoria("residente")}
+          />
+          {categoria === "residente" ? (
+            <div className="flex flex-col gap-2 pr-3.5 pb-3.5 pl-12" data-dato-extra="anio">
+              <span id={`${id}-anio`} className="text-pie text-texto-secundario">
+                ¿Qué año?
+              </span>
+              <div role="group" aria-labelledby={`${id}-anio`} className="flex flex-wrap gap-1.5">
+                {OPCIONES_ANIO.map((o) => (
+                  <button
+                    key={o}
+                    type="button"
+                    aria-pressed={anio === o}
+                    onClick={() => setAnio(o)}
+                    className={clases(
+                      "min-h-9 min-w-12 rounded-full px-3 text-subencabezado font-semibold transition-colors duration-(--duracion-corta) motion-reduce:transition-none",
+                      anio === o ? "bg-acento-solido text-sobre-acento" : "bg-relleno text-texto",
+                    )}
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <OpcionCategoria
+            elegida={categoria === "medico_base"}
+            titulo={`Médico de base de ${invitacion.servicio}`}
+            alElegir={() => {
+              setCategoria("medico_base");
+              setAnio(null);
+            }}
+            separada
+          />
+        </div>
+      </div>
+      <Boton type="submit" ancho="completo" tamano="grande" disabled={!listo}>
+        Continuar
+      </Boton>
+      <p className="-mt-2 text-center text-pie text-texto-secundario">
+        ¿Ya tienes acceso?{" "}
+        <Link href={RUTA_ENTRADA} className="font-semibold text-acento">
+          Entrar
+        </Link>
+      </p>
+    </form>
+  );
+}
+
+function OpcionCategoria({
+  elegida,
+  titulo,
+  detalle,
+  alElegir,
+  separada = false,
+}: {
+  elegida: boolean;
+  titulo: string;
+  detalle?: string;
+  alElegir: () => void;
+  separada?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={elegida}
+      onClick={alElegir}
+      className={clases(
+        "flex min-h-[52px] w-full items-center gap-3 px-3.5 py-2 text-left active:bg-relleno",
+        separada && "shadow-[inset_0_0.5px_0_var(--color-separador)]",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={clases(
+          "grid size-[22px] shrink-0 place-items-center rounded-full border-2",
+          elegida ? "border-acento-solido bg-acento-solido" : "border-relleno-fuerte",
+        )}
+      >
+        {elegida ? <span className="size-2 rounded-full bg-sobre-acento" /> : null}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-cuerpo text-texto [overflow-wrap:anywhere]">{titulo}</span>
+        {detalle ? <small className="text-pie text-texto-secundario">{detalle}</small> : null}
+      </span>
+    </button>
+  );
+}

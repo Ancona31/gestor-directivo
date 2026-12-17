@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { solicitudDeFila, type SolicitudBandeja } from "@/lib/acceso/registro";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { diaDeGuardia, sumarDias } from "@/lib/dominio/guardias";
 import type {
@@ -559,6 +560,8 @@ export interface PinBloqueado {
 
 export interface AvisosAcceso {
   avisos: AvisoAcceso[];
+  /** Solicitudes del enlace que esperan autorización (1004): el aviso del tablero y el número. */
+  solicitudes: SolicitudBandeja[];
   /** Avisos que no son de acceso (alta de un paciente): en el tablero, nunca en Accesos. */
   otros: AvisoAcceso[];
   /** PIN bloqueados ahora sin aviso pendiente (ya leído o anterior). */
@@ -576,15 +579,27 @@ export const RUTA_DISPOSITIVOS = "/jefatura/dispositivos";
 const TIPOS_NO_ACCESO = new Set(["egreso_alta"]);
 
 /**
+ * La bandeja del registro con enlace (app.solicitudes_de_mi_servicio, 1004): pendientes y no
+ * autorizadas de los últimos 30 días del servicio de la sesión. Una lectura por petición.
+ */
+export const leerSolicitudesDeAcceso = cache(async (): Promise<SolicitudBandeja[]> => {
+  const { cliente } = await jefeDeLaPeticion();
+  const { data, error } = await cliente.schema("app").rpc("solicitudes_de_mi_servicio");
+  if (error) falla("las solicitudes de acceso", error);
+  return (data ?? []).map(solicitudDeFila);
+});
+
+/**
  * Avisos sin leer más los PIN bloqueados en este momento (app.pines_bloqueados). Una lectura por
  * petición: la usan el tablero, el contador del engrane y Configuración.
  */
 export const leerAvisosAcceso = cache(async (): Promise<AvisosAcceso> => {
   const { cliente } = await jefeDeLaPeticion();
-  const [todos, pines, personal] = await Promise.all([
+  const [todos, pines, personal, solicitudes] = await Promise.all([
     leerAvisos(),
     cliente.schema("app").rpc("pines_bloqueados"),
     cliente.from("personal").select("id, nombre_completo"),
+    leerSolicitudesDeAcceso().catch(() => [] as SolicitudBandeja[]),
   ]);
   if (pines.error) falla("los PIN bloqueados", pines.error);
   const avisos = todos.filter((a) => !TIPOS_NO_ACCESO.has(a.tipo));
@@ -620,11 +635,13 @@ export const leerAvisosAcceso = cache(async (): Promise<AvisosAcceso> => {
     else vistos.add(a.accion.personaId);
   }
   const pinesSinAviso = bloqueados.filter((b) => !vistos.has(b.personaId));
+  const esperan = solicitudes.filter((x) => x.estado === "pendiente");
   return {
     avisos: conAccion,
+    solicitudes: esperan,
     otros,
     pinesSinAviso,
-    total: conAccion.length + pinesSinAviso.length,
+    total: conAccion.length + pinesSinAviso.length + esperan.length,
     pinesBloqueados: bloqueados.length,
     dispositivosNuevos: avisos.filter((a) => a.tipo === "dispositivo_nuevo").length,
   };

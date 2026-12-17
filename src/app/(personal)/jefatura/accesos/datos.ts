@@ -6,7 +6,8 @@ import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
 import { origenPublico } from "@/lib/servidor/origen";
 import { faltasDelAcceso } from "@/lib/servidor/salud-acceso";
-import { jefeDeLaPeticion } from "../datos";
+import type { SolicitudBandeja } from "@/lib/acceso/registro";
+import { jefeDeLaPeticion, leerSolicitudesDeAcceso } from "../datos";
 
 /**
  * Lecturas de Jefatura › Accesos, con la sesión del jefe o del suplente: la base decide el servicio
@@ -54,6 +55,10 @@ export interface LecturaAccesos {
   generadoEn: string;
   /** ¿Está configurado el envío de códigos por Telegram? (si no, compartir o imprimir). */
   telegram: boolean;
+  /** El enlace de invitación del servicio (/r/<código>, 1003); null si no se pudo leer. */
+  invitacion: { codigo: string; recibe: boolean; esperan: number } | null;
+  /** La bandeja: pendientes y no autorizadas de los últimos 30 días. */
+  solicitudes: SolicitudBandeja[];
 }
 
 const ESTADOS = new Set<EstadoAcceso>([
@@ -90,17 +95,29 @@ function falla(que: string, error: { message: string } | null): never {
 
 export async function leerAccesos(): Promise<LecturaAccesos> {
   const { cliente, jefe } = await jefeDeLaPeticion();
-  const [filas, resumen, direccion, residentes, personal, colegiada, proveedores, cabeceras] =
-    await Promise.all([
-      cliente.schema("app").rpc("accesos_del_servicio"),
-      cliente.schema("app").rpc("resumen_accesos_del_servicio"),
-      cliente.schema("app").rpc("direccion_del_hospital"),
-      cliente.from("residentes").select("personal_id, grado"),
-      cliente.from("personal").select("id, version").eq("activo", true),
-      cliente.schema("app").rpc("personas_de_la_colegiada"),
-      cliente.schema("app").rpc("proveedores_del_servicio"),
-      headers(),
-    ]);
+  const [
+    filas,
+    resumen,
+    direccion,
+    residentes,
+    personal,
+    colegiada,
+    proveedores,
+    cabeceras,
+    invitacion,
+    solicitudes,
+  ] = await Promise.all([
+    cliente.schema("app").rpc("accesos_del_servicio"),
+    cliente.schema("app").rpc("resumen_accesos_del_servicio"),
+    cliente.schema("app").rpc("direccion_del_hospital"),
+    cliente.from("residentes").select("personal_id, grado"),
+    cliente.from("personal").select("id, version").eq("activo", true),
+    cliente.schema("app").rpc("personas_de_la_colegiada"),
+    cliente.schema("app").rpc("proveedores_del_servicio"),
+    headers(),
+    cliente.schema("app").rpc("invitacion_de_mi_servicio"),
+    leerSolicitudesDeAcceso().catch(() => [] as SolicitudBandeja[]),
+  ]);
   if (filas.error || !filas.data) falla("los accesos", filas.error);
   if (resumen.error) falla("el resumen de accesos", resumen.error);
   if (direccion.error) falla("la dirección del hospital", direccion.error);
@@ -201,5 +218,13 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
     fotos,
     generadoEn: new Date().toISOString(),
     telegram: await telegramDisponible(),
+    invitacion: invitacion.data?.[0]
+      ? {
+          codigo: invitacion.data[0].codigo,
+          recibe: invitacion.data[0].recibe,
+          esperan: invitacion.data[0].esperan,
+        }
+      : null,
+    solicitudes,
   };
 }

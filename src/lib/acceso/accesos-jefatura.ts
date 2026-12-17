@@ -323,6 +323,7 @@ export const TEXTO_EVENTO: Readonly<Record<string, string>> = {
   acceso_vencido: "Terminó su acceso",
   proveedor_alta: "Se le dio acceso como proveedor",
   proveedor_cambio: "Se cambiaron sus datos",
+  solicitud_autorizada: "Pidió acceso con el enlace y se autorizó",
 };
 
 /** «iPhone · Safari», «Mac · Chrome»…: lo justo para reconocer el aparato. */
