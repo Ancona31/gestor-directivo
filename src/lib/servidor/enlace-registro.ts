@@ -25,5 +25,5 @@ export async function recibirEnlaceDeRegistro(codigo: string): Promise<NextRespo
 
 /** Para /registro: el enlace de este teléfono y su última solicitud (solo lee). */
 export async function pantallaDeRegistro(): Promise<PantallaRegistro> {
-  return pantallaRegistro().catch(() => ({ invitacion: null, solicitud: null }));
+  return pantallaRegistro().catch(() => ({ invitacion: null, solicitud: null, servicios: [] }));
 }

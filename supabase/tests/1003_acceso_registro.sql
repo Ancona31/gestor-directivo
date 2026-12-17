@@ -116,7 +116,7 @@ declare
   f text;
 begin
   foreach f in array array['app.invitacion_de_codigo(text)',
-                           'app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea)',
+                           'app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea, uuid)',
                            'app.estado_de_mi_solicitud(text, bytea)', 'app.fn_retirar_solicitud(text, bytea)'] loop
     assert has_function_privilege('service_role', f, 'EXECUTE'), f;
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;

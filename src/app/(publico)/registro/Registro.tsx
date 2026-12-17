@@ -24,8 +24,12 @@ import {
   primerNombre,
   problemaSolicitud,
   textoCategoria,
+  esDeColegiada,
+  nombreBuscable,
+  serviciosPara,
   type CategoriaSolicitud,
   type MiSolicitud,
+  type ServicioDelHospital,
   type OpcionAnio,
 } from "@/lib/acceso/registro";
 import { cuandoCorto } from "@/lib/dominio/tablero";
@@ -135,12 +139,15 @@ function Paso({ n, hecho, children }: { n: number; hecho?: boolean; children: Re
 
 export function Registro({
   invitacion,
+  servicios = [],
   solicitud,
   hospitalRecordado,
   generadoEn,
 }: {
   /** El enlace que abrió este teléfono, si sigue vigente. */
   invitacion: InvitacionVisible | null;
+  /** La lista cerrada de servicios del hospital del enlace (vacía sin colegiada). */
+  servicios?: ServicioDelHospital[];
   /** La última solicitud de este teléfono con ese enlace. */
   solicitud: MiSolicitud | null;
   /** Nombre del hospital que este equipo recuerda (para entrar). */
@@ -287,6 +294,7 @@ export function Registro({
   return (
     <Formulario
       invitacion={invitacion}
+      servicios={servicios}
       aviso={
         estado === "vencida"
           ? "Tu solicitud anterior caducó sin respuesta. Puedes enviar otra."
@@ -320,10 +328,13 @@ function EnlaceEntrar({
 /** «Pide tu acceso» y «Crea tu PIN»: tres toques más escribir su nombre y su PIN dos veces. */
 function Formulario({
   invitacion,
+  servicios,
   aviso,
   alEnviar,
 }: {
   invitacion: InvitacionVisible;
+  /** La lista cerrada de servicios del hospital (vacía: la unidad no tiene colegiada). */
+  servicios: ServicioDelHospital[];
   aviso: string | null;
   alEnviar: () => void;
 }) {
@@ -332,13 +343,24 @@ function Formulario({
   const [nombre, setNombre] = useState("");
   const [categoria, setCategoria] = useState<CategoriaSolicitud | null>(null);
   const [anio, setAnio] = useState<OpcionAnio | null>(null);
-  const datos = { nombre, categoria, anio };
+  const [servicioHospital, setServicioHospital] = useState<string | null>(null);
+  const datos = { nombre, categoria, anio, servicioHospital };
   const listo = !problemaSolicitud(datos);
+  const elegido = servicios.find((x) => x.id === servicioHospital) ?? null;
   const resumenCategoria = textoCategoria({
     categoria: categoria ?? "residente",
     grado: anio && anio !== "Rotante" ? anio : null,
     rotante: anio === "Rotante",
+    servicioHospital: elegido?.nombre ?? null,
   });
+
+  function elegir(c: CategoriaSolicitud) {
+    setCategoria(c);
+    if (c !== "residente") setAnio(null);
+    // Un servicio que solo asiste no vale para un médico: se vuelve a elegir.
+    if (!serviciosPara(c, servicios).some((x) => x.id === servicioHospital))
+      setServicioHospital(null);
+  }
 
   if (paso === "pin")
     return (
@@ -353,7 +375,9 @@ function Formulario({
           detalle={
             categoria === "medico_base"
               ? textoCategoria({ categoria, grado: null, rotante: false }, invitacion.servicio)
-              : `${resumenCategoria} · ${invitacion.servicio}`
+              : esDeColegiada(categoria)
+                ? `${resumenCategoria} · Colegiada`
+                : `${resumenCategoria} · ${invitacion.servicio}`
           }
           extremo={
             <button
@@ -367,7 +391,7 @@ function Formulario({
         />
         <FlujoCrearPin
           alGuardar={async (pin) => {
-            const r = await enviarSolicitud(nombre, categoria ?? "", anio, pin);
+            const r = await enviarSolicitud(nombre, categoria ?? "", anio, pin, servicioHospital);
             const mensaje = mensajeRegistro(r);
             if (mensaje) return mensaje;
             alEnviar();
@@ -421,7 +445,7 @@ function Formulario({
             elegida={categoria === "residente"}
             titulo="Residente"
             detalle="Del servicio o rotante"
-            alElegir={() => setCategoria("residente")}
+            alElegir={() => elegir("residente")}
           />
           {categoria === "residente" ? (
             <div className="flex flex-col gap-2 pr-3.5 pb-3.5 pl-12" data-dato-extra="anio">
@@ -449,12 +473,41 @@ function Formulario({
           <OpcionCategoria
             elegida={categoria === "medico_base"}
             titulo={`Médico de base de ${invitacion.servicio}`}
-            alElegir={() => {
-              setCategoria("medico_base");
-              setAnio(null);
-            }}
+            alElegir={() => elegir("medico_base")}
             separada
           />
+          {servicios.length ? (
+            <>
+              <OpcionCategoria
+                elegida={categoria === "colegiada_medico"}
+                titulo="Médico de otra especialidad u otro servicio"
+                detalle="Para la programación colegiada"
+                alElegir={() => elegir("colegiada_medico")}
+                separada
+              />
+              {categoria === "colegiada_medico" ? (
+                <ListaServicios
+                  servicios={serviciosPara("colegiada_medico", servicios)}
+                  elegido={servicioHospital}
+                  alElegir={setServicioHospital}
+                />
+              ) : null}
+              <OpcionCategoria
+                elegida={categoria === "colegiada_asistente"}
+                titulo="Asistente de la colegiada"
+                detalle="Enfermería, almacén, CEyE y otros"
+                alElegir={() => elegir("colegiada_asistente")}
+                separada
+              />
+              {categoria === "colegiada_asistente" ? (
+                <ListaServicios
+                  servicios={serviciosPara("colegiada_asistente", servicios)}
+                  elegido={servicioHospital}
+                  alElegir={setServicioHospital}
+                />
+              ) : null}
+            </>
+          ) : null}
         </div>
       </div>
       <Boton type="submit" ancho="completo" tamano="grande" disabled={!listo}>
@@ -467,6 +520,76 @@ function Formulario({
         </Link>
       </p>
     </form>
+  );
+}
+
+/**
+ * «¿De qué servicio?» (maqueta, pantalla 2): la lista cerrada del hospital, de un toque; con muchos,
+ * un buscador que solo filtra la misma lista (nunca texto libre).
+ */
+function ListaServicios({
+  servicios,
+  elegido,
+  alElegir,
+}: {
+  servicios: ServicioDelHospital[];
+  elegido: string | null;
+  alElegir: (id: string) => void;
+}) {
+  const id = useId();
+  const [filtro, setFiltro] = useState("");
+  const buscado = nombreBuscable(filtro);
+  const visibles = buscado
+    ? servicios.filter((s) => nombreBuscable(s.nombre).includes(buscado))
+    : servicios;
+  return (
+    <div className="flex flex-col gap-2 pr-3.5 pb-3.5 pl-12" data-dato-extra="servicio">
+      <span id={`${id}-servicio`} className="text-pie text-texto-secundario">
+        ¿De qué servicio?
+      </span>
+      {servicios.length > 6 ? (
+        <label className="flex min-h-10 items-center gap-2 rounded-[10px] bg-relleno px-2.5 text-subencabezado text-texto-secundario">
+          <Icono nombre="lupa" tamano={16} grosor={2} />
+          <input
+            type="search"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+            placeholder="Buscar servicio"
+            aria-label="Buscar servicio"
+            className="min-w-0 flex-1 bg-transparent text-texto outline-none"
+          />
+        </label>
+      ) : null}
+      <div
+        role="radiogroup"
+        aria-labelledby={`${id}-servicio`}
+        className="flex max-h-64 flex-col overflow-y-auto rounded-[10px] bg-fondo"
+      >
+        {visibles.length ? (
+          visibles.map((s, i) => (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={elegido === s.id}
+              onClick={() => alElegir(s.id)}
+              className={clases(
+                "flex min-h-11 items-center justify-between gap-2 px-3 text-left text-subencabezado active:bg-relleno",
+                i > 0 && "shadow-[inset_0_0.5px_0_var(--color-separador)]",
+                elegido === s.id ? "font-semibold text-acento" : "text-texto",
+              )}
+            >
+              <span className="min-w-0 [overflow-wrap:anywhere]">{s.nombre}</span>
+              {elegido === s.id ? <Icono nombre="cheque" tamano={16} grosor={2.4} /> : null}
+            </button>
+          ))
+        ) : (
+          <p className="px-3 py-2.5 text-subencabezado text-texto-secundario">
+            Ningún servicio con ese nombre.
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

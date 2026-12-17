@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import {
   OPCIONES_ANIO,
+  type CategoriaSolicitud,
   type DatosSolicitud,
   type OpcionAnio,
   type ResultadoRegistro,
@@ -11,6 +12,14 @@ import {
   registrarSolicitud,
   retirarSolicitud as retirar,
 } from "@/lib/servidor/privilegiado/registro";
+
+const CATEGORIAS: readonly CategoriaSolicitud[] = [
+  "residente",
+  "medico_base",
+  "colegiada_medico",
+  "colegiada_asistente",
+];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Acciones del formulario público del enlace (/registro). Todo lo que usa la clave de servicio
@@ -23,11 +32,17 @@ export async function enviarSolicitud(
   categoria: string,
   anio: string | null,
   pin: string,
+  servicioHospital: string | null = null,
 ): Promise<ResultadoRegistro> {
   const datos: DatosSolicitud = {
     nombre: String(nombre ?? "").slice(0, 220),
-    categoria: categoria === "residente" || categoria === "medico_base" ? categoria : null,
+    categoria: CATEGORIAS.includes(categoria as CategoriaSolicitud)
+      ? (categoria as CategoriaSolicitud)
+      : null,
     anio: OPCIONES_ANIO.includes(anio as OpcionAnio) ? (anio as OpcionAnio) : null,
+    // Un id de la lista cerrada; la base comprueba que es de la unidad del enlace.
+    servicioHospital:
+      typeof servicioHospital === "string" && UUID.test(servicioHospital) ? servicioHospital : null,
   };
   try {
     const r = await registrarSolicitud(datos, String(pin ?? ""));

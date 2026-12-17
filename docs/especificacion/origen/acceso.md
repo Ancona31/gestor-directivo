@@ -183,3 +183,10 @@ dígitos creado desde el teléfono registrado. La especificación final irá en
 - **Dicho por Ángel sobre quién ve qué (17 dic):** «El médico de la colegiada solamente ve colegiada, no ve piso ni nada más.» «La colegiada solamente la ven los que estén dentro de la colegiada, ni médicos de base ni residentes.» «Los médicos de base del servicio solamente pueden ver el tablero de programación del servicio. El tablero colegiado es aparte. Solamente lo puede ver el jefe, el moderador y los médicos o los usuarios que estén logueados como dentro de la colegiada.»
 - **Aceptado (17 dic, «Elijo A»):** se construye por partes. Primera entrega: enlace o QR, formulario y bandeja para residentes y médicos de base de Ortopedia. La colegiada va en una segunda entrega, coordinada con Quirófano.
 - **Aceptado (17 dic):** el suplente del jefe también autoriza solicitudes de registro («Sí, está bien que el suplente autorice esas cosas»).
+- **Segunda entrega: la colegiada (17 dic).** Ángel se retiró y pidió terminarla sin él:
+  - Empezarla «solo si no choca con nada más».
+  - Categorías nuevas en el formulario: «Médico de otra especialidad u otro servicio» y «Asistente de la colegiada», como en la maqueta.
+  - La persona elige su servicio del hospital de una lista cerrada, de un toque (no texto libre). Sin cargo (la maqueta no lo muestra).
+  - Los autoriza el jefe o su suplente en su bandeja y también el moderador de la colegiada; vale lo que haga el primero.
+  - Quien entra por la colegiada solo ve colegiada. No se construye «pasarlo a Piso» desde el menú (dejado fuera a propósito).
+  - PIN creado al registrarse, inservible hasta la autorización, igual que la primera entrega.

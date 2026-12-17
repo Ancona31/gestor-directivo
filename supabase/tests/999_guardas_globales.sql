@@ -1169,7 +1169,7 @@ begin
     ('app.crear_invitacion_registro(uuid, uuid)', '{}'),
     ('app.invitacion_vigente_de_codigo(text)', '{}'),
     ('app.invitacion_de_codigo(text)', '{service_role}'),
-    ('app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea)', '{service_role}'),
+    ('app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea, uuid)', '{service_role}'),
     ('app.estado_de_mi_solicitud(text, bytea)', '{service_role}'),
     ('app.fn_retirar_solicitud(text, bytea)', '{service_role}'),
     ('app.jefatura_de_la_sesion()', '{}'),
@@ -1180,6 +1180,13 @@ begin
     ('app.fn_autorizar_solicitudes(uuid[])', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[])', '{authenticated}'),
     ('app.mantener_registro_servicio(uuid)', '{}'),
+    -- 1101 · Acceso: registro con enlace, la colegiada.
+    ('app.servicios_de_registro(text)', '{service_role}'),
+    ('app.renglones_de_solicitudes(uuid, uuid, boolean)', '{}'),
+    ('app.dar_alta_solicitud(privado.solicitudes_acceso, uuid)', '{}'),
+    ('app.solicitudes_de_mi_colegiada()', '{authenticated}'),
+    ('app.fn_autorizar_solicitudes_colegiada(uuid[])', '{authenticated}'),
+    ('app.fn_rechazar_solicitudes_colegiada(uuid[])', '{authenticated}'),
     -- 0850 · Quirófano, contrato: zona y «hoy» de la unidad (internas), contexto y tomar cirugía.
     ('app.zona_horaria_unidad(uuid)', '{}'),
     ('app.hoy_de_la_unidad(uuid)', '{}'),

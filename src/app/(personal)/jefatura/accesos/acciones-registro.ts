@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { TOPE_PENDIENTES } from "@/lib/acceso/registro";
+import { mensajeAlAutorizar, TOPE_PENDIENTES } from "@/lib/acceso/registro";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
 import { fechaHoraCorta } from "@/lib/dominio/tablero";
@@ -33,6 +33,38 @@ async function conJefatura() {
   return jefe ? { cliente, jefe } : null;
 }
 
+const SIN_MODERADOR = "Solo el moderador de la colegiada autoriza aquí. Vuelve a entrar.";
+
+/** El moderador: «Autorizar» solicitudes de la colegiada de su unidad (1101). */
+export async function autorizarSolicitudesColegiada(ids: string[]): Promise<Resultado<number>> {
+  const limpios = idsLimpios(ids);
+  if (!limpios) return { ok: false, error: "Solicitudes no válidas." };
+  const cliente = await clienteServidor();
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_autorizar_solicitudes_colegiada", { p_ids: limpios });
+  if (error) return { ok: false, error: mensajeAlAutorizar(error, SIN_MODERADOR) };
+  refresh();
+  return { ok: true, valor: data ?? 0 };
+}
+
+/** El moderador: «No autorizar» (su PIN se borra en ese momento). */
+export async function rechazarSolicitudesColegiada(ids: string[]): Promise<Resultado<number>> {
+  const limpios = idsLimpios(ids);
+  if (!limpios) return { ok: false, error: "Solicitudes no válidas." };
+  const cliente = await clienteServidor();
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_rechazar_solicitudes_colegiada", { p_ids: limpios });
+  if (error)
+    return {
+      ok: false,
+      error: error.code === "42501" ? SIN_MODERADOR : "No se pudo guardar. Vuelve a intentarlo.",
+    };
+  refresh();
+  return { ok: true, valor: data ?? 0 };
+}
+
 /** «Autorizar» (uno o varios): entran a Personal con su PIN ya creado. Devuelve cuántas. */
 export async function autorizarSolicitudes(ids: string[]): Promise<Resultado<number>> {
   const limpios = idsLimpios(ids);
@@ -42,11 +74,7 @@ export async function autorizarSolicitudes(ids: string[]): Promise<Resultado<num
   const { data, error } = await s.cliente
     .schema("app")
     .rpc("fn_autorizar_solicitudes", { p_ids: limpios });
-  if (error)
-    return {
-      ok: false,
-      error: error.code === "42501" ? SIN_SESION : "No se pudo autorizar. Vuelve a intentarlo.",
-    };
+  if (error) return { ok: false, error: mensajeAlAutorizar(error, SIN_SESION) };
   refresh();
   return { ok: true, valor: data ?? 0 };
 }
