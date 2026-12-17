@@ -5,12 +5,20 @@ import { formatearCodigo } from "@/lib/acceso/codigos";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { leerDirectorio } from "@/lib/datos/quirofano/colegiada-directorio";
+import * as casos from "@/lib/datos/quirofano/colegiada-personas-operaciones";
+import {
+  fallo,
+  NO_SE_PUDO,
+  SIN_MODERADOR,
+  type CambiosPersona,
+  type Fallo,
+  type HojaDeCodigos,
+  type PersonaNueva,
+} from "@/lib/datos/quirofano/colegiada-personas-operaciones";
 import {
   correoLimpio,
-  personaDeLaBase,
   telegramLimpio,
   type Directorio,
-  type Envio,
   type PersonaColegiada,
 } from "@/lib/dominio/quirofano/colegiada-personas";
 import { codigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
@@ -22,57 +30,23 @@ import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
  * la base comprueba al moderador y su unidad; nada de eso viaja desde el navegador. Consumen
  * Acceso sin tocarlo: el alta usa los códigos de `codigosParaModerador` y la base llama a
  * `app.fn_alta_colegiada_en_bloque`, `fn_cambiar_datos_colegiada` y `fn_baja_colegiada`.
+ *
+ * Guardar y quitar viven en `src/lib/datos/quirofano/colegiada-personas-operaciones.ts` (aquí solo
+ * se les pasa el cliente de la sesión), junto con los tipos y la traducción de errores. El alta en
+ * bloque intercala la clave de servicio (códigos) con la base y se queda aquí entera.
  */
 
-type Fallo = { ok: false; error: string };
-const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
-const SIN_MODERADOR = "Solo el moderador de la colegiada. Si tu sesión terminó, vuelve a entrar.";
+export type {
+  CambiosPersona,
+  HojaDeCodigos,
+  PersonaNueva,
+} from "@/lib/datos/quirofano/colegiada-personas-operaciones";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INTENTOS_23505 = 3;
 
-function fallo(error: { code?: string; message?: string } | null): Fallo {
-  const m = error?.message?.trim() ?? "";
-  switch (error?.code) {
-    case "42501":
-      return { ok: false, error: SIN_MODERADOR };
-    case "40001":
-      return {
-        ok: false,
-        error: "Alguien cambió a esta persona mientras la veías. Vuelve a cargar.",
-      };
-    case "P0002":
-      return { ok: false, error: "Esa persona ya no está en la colegiada." };
-    case "22023":
-    case "P0001":
-      return {
-        ok: false,
-        error: m
-          ? `${m.charAt(0).toUpperCase()}${m.slice(1)}${/[.!?]$/.test(m) ? "" : "."}`
-          : NO_SE_PUDO,
-      };
-    default:
-      return { ok: false, error: NO_SE_PUDO };
-  }
-}
-
 export async function leerDirectorioAccion(): Promise<Directorio | null> {
   return leerDirectorio(await clienteServidor());
-}
-
-export interface PersonaNueva {
-  nombre: string;
-  cargo: string | null;
-  servicioHospitalId: string;
-  papel?: "medico" | "asistente";
-  correo?: string | null;
-  telegram?: string | null;
-}
-
-export interface HojaDeCodigos {
-  personaId: string;
-  nombre: string;
-  codigo: string;
-  venceEn: string;
 }
 
 /**
@@ -155,54 +129,16 @@ export async function agregarPersonasAccion(
   return { ok: false, error: NO_SE_PUDO };
 }
 
-export interface CambiosPersona {
-  nombre?: string;
-  papel?: "medico" | "asistente";
-  cargo?: string | null;
-  servicioHospitalId?: string;
-  correo?: string | null;
-  telegram?: string | null;
-  envio?: Envio;
-}
-
 /** Guarda lo que cambió de una persona (cada campo al soltarlo). Devuelve la persona como quedó. */
 export async function guardarPersonaAccion(
   personalId: string,
   cambios: CambiosPersona,
   version: number | null,
 ): Promise<{ ok: true; persona: PersonaColegiada } | Fallo> {
-  if (!UUID.test(personalId)) return { ok: false, error: "Revisa los datos." };
-  const d: Record<string, string | null> = {};
-  if (cambios.nombre !== undefined) d.nombre = String(cambios.nombre).slice(0, 200);
-  if (cambios.papel !== undefined) d.papel = cambios.papel;
-  if (cambios.cargo !== undefined)
-    d.cargo = cambios.cargo ? String(cambios.cargo).slice(0, 200) : "";
-  if (cambios.servicioHospitalId !== undefined) {
-    if (!UUID.test(cambios.servicioHospitalId)) return { ok: false, error: "Elige su servicio." };
-    d.servicio_hospital_id = cambios.servicioHospitalId;
-  }
-  if (cambios.correo !== undefined)
-    d.correo = cambios.correo ? String(cambios.correo).slice(0, 260) : "";
-  if (cambios.telegram !== undefined)
-    d.telegram = cambios.telegram ? String(cambios.telegram).slice(0, 40) : "";
-  if (cambios.envio !== undefined) d.envio = cambios.envio;
-  const cliente = await clienteServidor();
-  const { data, error } = await cliente.schema("app").rpc("fn_guardar_persona_colegiada", {
-    p_personal: personalId,
-    p_datos: d,
-    p_version: version ?? undefined,
-  });
-  if (error || !data) return fallo(error);
-  return { ok: true, persona: personaDeLaBase(data) };
+  return casos.guardarPersona(await clienteServidor(), personalId, cambios, version);
 }
 
 /** «Quitar»: deja de entrar a la colegiada y de recibir el enlace. Lo que hizo queda. */
 export async function quitarPersonaAccion(personalId: string): Promise<{ ok: true } | Fallo> {
-  if (!UUID.test(personalId)) return { ok: false, error: "Revisa los datos." };
-  const cliente = await clienteServidor();
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_quitar_persona_colegiada", { p_personal: personalId });
-  if (error) return fallo(error);
-  return { ok: true };
+  return casos.quitarPersona(await clienteServidor(), personalId);
 }

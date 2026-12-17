@@ -2,6 +2,8 @@
 
 import { headers } from "next/headers";
 import { clienteServidor } from "@/lib/datos/servidor";
+import * as casos from "@/lib/datos/quirofano/acta-colegiada-operaciones";
+import type { Fallo } from "@/lib/datos/quirofano/acta-colegiada-operaciones";
 import { leerActas, type Actas } from "@/lib/datos/quirofano/colegiada-directorio";
 import {
   direccionFotoActa,
@@ -20,9 +22,12 @@ import { origenPublico } from "@/lib/servidor/origen";
  * base comprueba al moderador (o a quien ve la colegiada) y que el ciclo o el acta son de SU
  * unidad. Ningún id llega a la clave de servicio sin pasar antes por la sesión
  * (privilegiado/foto-acta.ts, privilegiado/enlace-colegiada.ts).
+ *
+ * El anexo, quitar la foto y el envío automático viven en
+ * `src/lib/datos/quirofano/acta-colegiada-operaciones.ts`; aquí solo se les pasa el cliente de la
+ * sesión. Lo que usa la clave de servicio (foto y enlace) se queda aquí.
  */
 
-type Fallo = { ok: false; error: string };
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIMES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
@@ -37,19 +42,7 @@ export async function generarAnexoAccion(
   cicloId: string,
   clave: string,
 ): Promise<{ ok: true; id: string; numero: string } | Fallo> {
-  if (!UUID.test(cicloId) || !UUID.test(clave)) return { ok: false, error: "Revisa los datos." };
-  const cliente = await clienteServidor();
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_generar_anexo", { p_ciclo: cicloId, p_clave: clave });
-  if (error) {
-    if (error.code === "42501") return { ok: false, error: "Solo el moderador genera el anexo." };
-    if (error.code === "P0001") return { ok: false, error: `${error.message}.` };
-    if (error.code === "P0002") return { ok: false, error: "Esa colegiada ya no existe." };
-    return { ok: false, error: NO_SE_PUDO };
-  }
-  const r = data as { id: string; numero: string };
-  return { ok: true, id: r.id, numero: r.numero };
+  return casos.generarAnexo(await clienteServidor(), cicloId, clave);
 }
 
 /** «Subir foto del acta firmada» (opcional; el papel sigue siendo el original). */
@@ -79,15 +72,7 @@ export async function subirFotoActaAccion(
 }
 
 export async function quitarFotoActaAccion(actaId: string): Promise<{ ok: true } | Fallo> {
-  if (!UUID.test(actaId)) return { ok: false, error: "Revisa los datos." };
-  const { error } = await (
-    await clienteServidor()
-  )
-    .schema("app")
-    .rpc("fn_quitar_foto_acta", { p_acta: actaId });
-  if (error)
-    return { ok: false, error: error.code === "42501" ? "Solo el moderador." : NO_SE_PUDO };
-  return { ok: true };
+  return casos.quitarFotoActa(await clienteServidor(), actaId);
 }
 
 /** Dirección de 60 segundos para ver la foto del acta firmada. */
@@ -123,12 +108,5 @@ export async function enlacePublicoAccion(
 
 /** «Enviar solo al cerrar la colegiada». */
 export async function envioAutomaticoAccion(encendido: boolean): Promise<{ ok: true } | Fallo> {
-  const { error } = await (
-    await clienteServidor()
-  )
-    .schema("app")
-    .rpc("fn_enlace_envio_automatico", { p_encendido: encendido === true });
-  if (error)
-    return { ok: false, error: error.code === "42501" ? "Solo el moderador." : NO_SE_PUDO };
-  return { ok: true };
+  return casos.envioAutomatico(await clienteServidor(), encendido);
 }

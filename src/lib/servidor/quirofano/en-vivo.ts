@@ -1,6 +1,7 @@
 "use server";
 
 import { clienteServidor } from "@/lib/datos/servidor";
+import { leerCanalQuirofano, leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import type { CanalEnVivo } from "@/lib/en-vivo/tipos";
 
 /**
@@ -13,33 +14,20 @@ import type { CanalEnVivo } from "@/lib/en-vivo/tipos";
  *    a lo más 62 días). La pantalla la compara al suscribirse, al volver a la pestaña y, sin canal,
  *    en el sondeo de respaldo.
  *
- * La unidad nunca viene del cliente. Ninguna escribe nada.
+ * La unidad nunca viene del cliente. Ninguna escribe nada. Aquí solo se toma el cliente de la
+ * sesión; la llamada vive en `src/lib/datos/quirofano/en-vivo.ts`.
  */
 export async function canalQuirofanoAccion(): Promise<CanalEnVivo | null> {
   try {
-    const cliente = await clienteServidor();
-    const [{ data: topico, error }, { data: sesion }] = await Promise.all([
-      cliente.schema("app").rpc("quirofano_canal"),
-      cliente.auth.getSession(),
-    ]);
-    const s = sesion.session;
-    if (error || typeof topico !== "string" || !topico || !s?.access_token) return null;
-    return { topico, token: s.access_token, expira: (s.expires_at ?? 0) * 1000 };
+    return await leerCanalQuirofano(await clienteServidor());
   } catch {
     return null;
   }
 }
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-
 export async function versionQuirofanoAccion(desde: string, hasta: string): Promise<string | null> {
-  if (!FECHA.test(desde) || !FECHA.test(hasta)) return null;
   try {
-    const cliente = await clienteServidor();
-    const { data, error } = await cliente
-      .schema("app")
-      .rpc("quirofano_version", { p_desde: desde, p_hasta: hasta });
-    return error || typeof data !== "string" ? null : data;
+    return await leerVersionQuirofano(await clienteServidor(), desde, hasta);
   } catch {
     return null;
   }

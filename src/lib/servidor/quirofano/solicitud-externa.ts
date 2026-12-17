@@ -8,12 +8,15 @@ import {
   leerArchivosDeSolicitud,
   type ArchivoDeSolicitud,
 } from "@/lib/datos/quirofano/solicitud-externa";
-import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
+import * as casos from "@/lib/datos/quirofano/solicitud-externa-operaciones";
 import {
-  BYTES_POR_ARCHIVO,
-  MOTIVO_RETIRO_MAX,
-  type CargaSolicitud,
-} from "@/lib/dominio/quirofano/solicitud-externa";
+  NO_SE_PUDO,
+  SESION_VENCIDA,
+  type Hecho,
+  type ValoresVigencias,
+} from "@/lib/datos/quirofano/solicitud-externa-operaciones";
+import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
+import type { CargaSolicitud } from "@/lib/dominio/quirofano/solicitud-externa";
 import type { PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
 import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
 
@@ -31,62 +34,24 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  *  - guardarVigenciasExterna(valores, version)      jefe y suplente.
  *  - retirarSolicitudExterna(cirugia, motivo, version)  quien la mandó (sin fecha) o la jefatura.
  * El archivo nunca pasa por aquí: el navegador lo sube directo a Storage.
+ *
+ * Aquí solo se comprueba la sesión y se refresca: validación, llamada a la base y mensajes viven en
+ * `src/lib/datos/quirofano/solicitud-externa-operaciones.ts`.
  */
 
-export type Hecho<T = undefined> =
-  | ({ ok: true } & (T extends undefined ? object : { valor: T }))
-  | { ok: false; error: string; faltas?: string[]; sesionVencida?: boolean };
+export type { Hecho, ValoresVigencias } from "@/lib/datos/quirofano/solicitud-externa-operaciones";
 
-const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
-const NO_SE_PUDO = "No se pudo. Revisa la conexión y vuelve a intentarlo.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PUNTOS: readonly PuntoProtocolo[] = ["laboratorios", "vpo", "vpa"];
-
-interface ErrorBase {
-  code?: string;
-  message?: string;
-  hint?: string | null;
-}
-
-/** El mensaje de la base ya viene en llano (22023, P0001); los demás, uno fijo. */
-function mensaje(error: ErrorBase | null): { error: string; faltas?: string[] } {
-  if (!error) return { error: NO_SE_PUDO };
-  if (error.code === "42501")
-    return { error: "Solo los médicos de base y la jefatura mandan pacientes de la consulta." };
-  if (error.code === "P0002") return { error: "Esa solicitud ya no está. Vuelve a cargar." };
-  if (error.code === "40001") return { error: "Alguien más lo cambió. Vuelve a cargar." };
-  if ((error.code === "22023" || error.code === "P0001") && error.message) {
-    if (error.hint === "protocolo") {
-      const cuerpo = error.message.replace(/^Todavía no se puede enviar\.\s*/, "");
-      const faltas = cuerpo
-        .split(/\.\s+(?=[A-ZÁÉÍÓÚ])/)
-        .map((x) => x.replace(/\.$/, "").trim())
-        .filter(Boolean);
-      return { error: "Todavía no se puede enviar.", faltas };
-    }
-    return { error: error.message };
-  }
-  return { error: NO_SE_PUDO };
-}
 
 export async function enviarSolicitudExterna(
   carga: CargaSolicitud,
   clave: string,
 ): Promise<Hecho<{ solicitudId: string }>> {
-  if (!UUID.test(clave)) return { ok: false, error: NO_SE_PUDO };
   const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
-  const { data, error } = await s.cliente.schema("app").rpc("fn_solicitar_externa", {
-    p_paciente: carga.p_paciente,
-    p_cirugia: carga.p_cirugia,
-    p_protocolo: carga.p_protocolo,
-    p_incapacidad: carga.p_incapacidad,
-    p_material: carga.p_material,
-    p_clave: clave,
-  });
-  if (error || !data) return { ok: false, ...mensaje(error) };
-  refresh();
-  return { ok: true, valor: { solicitudId: data } };
+  const r = await casos.enviarSolicitud(s.cliente, carga, clave);
+  if (r.ok) refresh();
+  return r;
 }
 
 export async function prepararArchivoExterna(
@@ -94,27 +59,9 @@ export async function prepararArchivoExterna(
   punto: PuntoProtocolo,
   bytes: number,
 ): Promise<Hecho<{ archivoId: string; urlFirmada: string }>> {
-  if (!UUID.test(solicitudId) || !PUNTOS.includes(punto)) return { ok: false, error: NO_SE_PUDO };
-  if (!Number.isInteger(bytes) || bytes <= 0 || bytes > BYTES_POR_ARCHIVO)
-    return { ok: false, error: "El archivo debe pesar menos de 10 MB." };
   const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
-  const { data, error } = await s.cliente.schema("app").rpc("fn_reservar_archivo_externa", {
-    p_solicitud: solicitudId,
-    p_punto: punto,
-    p_mime: "application/pdf",
-    p_bytes: bytes,
-  });
-  if (error || !data) return { ok: false, ...mensaje(error) };
-  const r = data as { archivo_id: string; bucket: string; ruta: string };
-  const { data: firmada, error: errorFirma } = await s.cliente.storage
-    .from(r.bucket)
-    .createSignedUploadUrl(r.ruta);
-  if (errorFirma || !firmada) {
-    console.error(`[externa] Storage no firmó la subida: ${errorFirma?.message ?? "sin URL"}`);
-    return { ok: false, error: NO_SE_PUDO };
-  }
-  return { ok: true, valor: { archivoId: r.archivo_id, urlFirmada: firmada.signedUrl } };
+  return casos.reservarArchivo(s.cliente, solicitudId, punto, bytes);
 }
 
 export async function confirmarArchivoExterna(archivoId: string): Promise<Hecho> {
@@ -170,38 +117,15 @@ export async function buscarOperacionExterna(texto: string): Promise<OpcionCie[]
   return buscarProcedimientosQuirofano(s.cliente, String(texto ?? "")).catch(() => null);
 }
 
-export interface ValoresVigencias {
-  vpo: number;
-  vpa: number;
-  laboratorios: number;
-  espera: number;
-}
-
 export async function guardarVigenciasExterna(
   v: ValoresVigencias,
   version: number | null,
 ): Promise<Hecho> {
-  const meses = [v.vpo, v.vpa, v.laboratorios];
-  if (meses.some((m) => !Number.isInteger(m) || m < 1 || m > 12))
-    return { ok: false, error: "Cada vigencia va de 1 a 12 meses." };
-  if (!Number.isInteger(v.espera) || v.espera < 5 || v.espera > 60)
-    return { ok: false, error: "El semáforo de espera va de 5 a 60 días hábiles." };
   const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
-  const { error } = await s.cliente.schema("app").rpc("fn_configurar_vigencias_externa", {
-    p_vpo: v.vpo,
-    p_vpa: v.vpa,
-    p_laboratorios: v.laboratorios,
-    p_espera: v.espera,
-    p_version: Number.isInteger(version) ? (version as number) : undefined,
-  });
-  if (error) {
-    if (error.code === "42501")
-      return { ok: false, error: "Solo la jefatura y su suplente cambian las vigencias." };
-    return { ok: false, ...mensaje(error) };
-  }
-  refresh();
-  return { ok: true };
+  const r = await casos.guardarVigencias(s.cliente, v, version);
+  if (r.ok) refresh();
+  return r;
 }
 
 /**
@@ -214,23 +138,9 @@ export async function retirarSolicitudExterna(
   motivo: string,
   version: number | null = null,
 ): Promise<Hecho> {
-  if (!UUID.test(cirugiaId)) return { ok: false, error: NO_SE_PUDO };
-  const m = typeof motivo === "string" ? motivo.trim() : "";
-  if (!m) return { ok: false, error: "Escribe el motivo." };
-  if (m.length > MOTIVO_RETIRO_MAX)
-    return { ok: false, error: `El motivo cabe en ${MOTIVO_RETIRO_MAX} letras.` };
   const s = await capturaConNombre();
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
-  const { error } = await s.cliente.schema("app").rpc("fn_retirar_externa", {
-    p_cirugia: cirugiaId,
-    p_motivo: m,
-    p_version: Number.isInteger(version) ? (version as number) : undefined,
-  });
-  if (error) {
-    if (error.code === "42501")
-      return { ok: false, error: "Solo quien la mandó o la jefatura la retiran." };
-    return { ok: false, ...mensaje(error) };
-  }
-  refresh();
-  return { ok: true };
+  const r = await casos.retirarSolicitud(s.cliente, cirugiaId, motivo, version);
+  if (r.ok) refresh();
+  return r;
 }
