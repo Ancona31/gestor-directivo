@@ -79,7 +79,13 @@ export function EnlaceYActas({
                 Enlace de esta colegiada
                 <small className="ea-url">
                   {enlace.url
-                    ? enlace.url
+                    ? // Cada tramo (hasta su «/») va entero: el enlace se corta en las diagonales, no a
+                      // media palabra.
+                      enlace.url.split(/(?<=\/)(?=[^/])/).map((tramo, i) => (
+                        <span key={i} className="ea-tramo">
+                          {tramo}
+                        </span>
+                      ))
                     : enlace.sinCopia
                       ? "Activo, pero ya no se puede volver a copiar: cámbialo para tener uno nuevo"
                       : "Apagado: nadie puede abrirlo"}

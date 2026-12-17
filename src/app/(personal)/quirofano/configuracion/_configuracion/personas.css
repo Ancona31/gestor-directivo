@@ -242,6 +242,10 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+.ea-tramo {
+  display: inline-block;
+  max-width: 100%;
+}
 .ea-tap {
   width: 100%;
   text-align: left;
