@@ -10,8 +10,6 @@ import { leerDetalleYaHecho, mensajeYaHecho, yaHechoDeHint } from "@/lib/dominio
 import {
   clasificarError,
   codigoDeSqlstate,
-  conError,
-  conValor,
   PISTAS_DE_REGLA,
   type CodigoError,
   type ErrorDeBase,
@@ -30,8 +28,8 @@ const CASOS: { caso: string; error: ErrorDeBase & { message: string }; codigo: C
     error: { code: "22023", message: "Falta el diagnóstico" },
     codigo: "dato_invalido",
   },
-  { caso: "23514", error: { code: "23514", message: "viola check" }, codigo: "dato_invalido" },
-  { caso: "22P02", error: { code: "22P02", message: "uuid inválido" }, codigo: "dato_invalido" },
+  { caso: "23514", error: { code: "23514", message: "viola check" }, codigo: "restriccion" },
+  { caso: "22P02", error: { code: "22P02", message: "uuid inválido" }, codigo: "formato" },
   {
     caso: "42501 propio",
     error: { code: "42501", message: "Solo el jefe reasigna" },
@@ -182,6 +180,9 @@ describe("clasificarError (pieza común)", () => {
     expect(codigoDeSqlstate("42501")).toBe("sin_permiso");
     expect(codigoDeSqlstate("40001")).toBe("conflicto_version");
     expect(codigoDeSqlstate("23505")).toBe("repetido");
+    expect(codigoDeSqlstate("22023")).toBe("dato_invalido");
+    expect(codigoDeSqlstate("23514")).toBe("restriccion");
+    expect(codigoDeSqlstate("22P02")).toBe("formato");
     expect(codigoDeSqlstate(undefined)).toBe("desconocido");
     expect(codigoDeSqlstate(null)).toBe("desconocido");
   });
@@ -190,15 +191,6 @@ describe("clasificarError (pieza común)", () => {
     for (const { error } of CASOS) {
       expect(["sesion", "red"]).not.toContain(clasificarError(error));
     }
-  });
-
-  it("conValor y conError arman el resultado común", () => {
-    expect(conValor(3)).toEqual({ ok: true, valor: 3 });
-    expect(conError("regla", "No se puede.")).toEqual({
-      ok: false,
-      codigo: "regla",
-      error: "No se puede.",
-    });
   });
 });
 

@@ -63,12 +63,16 @@ export function fallaCenso(e: ErrorCenso): { ok: false; error: string; yaHecho?:
 }
 
 /**
- * El código del censo a partir del común (src/lib/datos/errores.ts): 23505 sin pista es la cama
- * ocupada (el `unique` que la persona puede chocar en el censo); lo que el censo no distingue
- * (traslape, y sesión o red, que la base no da) es desconocido.
+ * El código del censo a partir del común (src/lib/datos/errores.ts): restricción (23514) y formato
+ * (22P02) son dato inválido, como 22023; 23505 sin pista es la cama ocupada (el `unique` que la
+ * persona puede chocar en el censo); lo que el censo no distingue (traslape, y sesión o red, que la
+ * base no da) es desconocido.
  */
 function codigoCenso(codigo: CodigoError): CodigoErrorCenso {
   switch (codigo) {
+    case "restriccion":
+    case "formato":
+      return "dato_invalido";
     case "repetido":
       return "cama_ocupada";
     case "traslape":

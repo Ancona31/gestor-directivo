@@ -7,13 +7,26 @@
  *
  * Dos niveles:
  *   - `codigoDeSqlstate(code)`: solo el SQLSTATE, sin mirar la pista. Para quien hoy decide con un
- *     `switch (error.code)`.
+ *     `switch (error.code)` (Quirófano).
  *   - `clasificarError(error)`: la pista (`hint`) primero y luego el SQLSTATE. Es la clasificación
  *     que usaba el censo (`errorCenso`), ahora común.
  *
- * Sin Next y sin pantallas (lo vigila scripts/verificar-capas.mjs).
+ * Los códigos comunes son finos a propósito (p. ej. `dato_invalido`, `restriccion` y `formato` por
+ * separado). Cada zona los mapea a los suyos con su propio mapeador, como `codigoCenso` en
+ * src/lib/datos/censo/errores.ts, que vuelve a juntar los tres en `dato_invalido`; así una zona
+ * puede distinguir lo que otra junta sin que la pieza común cambie.
+ *
+ * `Resultado` y `Fallo` son una forma disponible, no el destino obligado: el piso los usa (salidas e
+ * ingreso), pero Quirófano devuelve su propio `mensaje`/`campo`/`pista`/`codigo` y la jefatura no
+ * lleva `codigo`. Apoyarse en esta pieza no cambia lo que reciben sus pantallas.
+ *
+ * Sin Next y sin pantallas (lo vigila scripts/verificar-capas.mjs). Las pistas que comparte con el
+ * dominio (`PISTA_YA_CERRADO`, `PISTA_YA_AVANZADO`) viven en src/lib/dominio/pistas.ts, archivo
+ * neutro y puro: esta pieza no importa del dominio del censo.
  */
-import { yaHechoDeHint } from "@/lib/dominio/censo/ya-hecho";
+import { PISTA_YA_AVANZADO, PISTA_YA_CERRADO } from "@/lib/dominio/pistas";
+
+export { PISTA_YA_AVANZADO, PISTA_YA_CERRADO };
 
 /** El error tal como llega de supabase-js (PostgREST) o de una función de la base. */
 export interface ErrorDeBase {
@@ -26,6 +39,11 @@ export interface ErrorDeBase {
 /**
  * Códigos de dominio. Los nueve primeros son los del censo (`CodigoErrorCenso`); los demás se
  * agregaron para cubrir a Quirófano y a la jefatura sin que tengan que mirar el SQLSTATE:
+ *   - `restriccion`: 23514 (check_violation) y `formato`: 22P02 (invalid_text_representation, p.
+ *     ej. un uuid mal formado). Van aparte de `dato_invalido` (del censo), que queda solo para
+ *     22023 (invalid_parameter_value, el que lanzan las funciones de la base con su mensaje en
+ *     llano), porque varias zonas los contestan distinto: Quirófano deja 23514 y 22P02 en su «No se
+ *     pudo». El censo los vuelve a juntar en `dato_invalido` (`codigoCenso`).
  *   - `repetido`: 23505 (unique_violation) sin pista. Configuración de Quirófano lo contesta como
  *     «repetido» y la jefatura como «ya hay alguien con esa matrícula». El censo lo sigue llamando
  *     `cama_ocupada` (su único `unique` del mundo real que la persona puede chocar).
@@ -48,6 +66,8 @@ export type CodigoError =
   | "ya_hecho"
   | "repetido"
   | "traslape"
+  | "restriccion"
+  | "formato"
   | "sesion"
   | "red"
   | "desconocido";
@@ -70,16 +90,19 @@ export const PISTAS_DE_REGLA: ReadonlySet<string> = new Set([
 
 /**
  * Solo el SQLSTATE, sin pista:
- *   22023, 23514, 22P02 dato inválido · 42501 sin permiso · P0002 no encontrado · P0001 regla ·
- *   40001 conflicto de versión · 23505 repetido · 23P01 traslape · lo demás (o sin código)
- *   desconocido.
+ *   22023 dato inválido · 23514 restricción · 22P02 formato · 42501 sin permiso · P0002 no
+ *   encontrado · P0001 regla · 40001 conflicto de versión · 23505 repetido · 23P01 traslape · lo
+ *   demás (o sin código) desconocido. Cada SQLSTATE da un código distinto: decidir por el código
+ *   común es lo mismo que decidir por el SQLSTATE.
  */
 export function codigoDeSqlstate(code: string | null | undefined): CodigoError {
   switch (code) {
     case "22023":
-    case "23514":
-    case "22P02":
       return "dato_invalido";
+    case "23514":
+      return "restriccion";
+    case "22P02":
+      return "formato";
     case "42501":
       return "sin_permiso";
     case "P0002":
@@ -105,7 +128,7 @@ export function codigoDeSqlstate(code: string | null | undefined): CodigoError {
  */
 export function clasificarError(error: ErrorDeBase): CodigoError {
   const pista = error.hint;
-  if (yaHechoDeHint(pista)) return "ya_hecho";
+  if (pista === PISTA_YA_CERRADO || pista === PISTA_YA_AVANZADO) return "ya_hecho";
   if (pista === "cama_ocupada") return "cama_ocupada";
   if (pista === "conflicto_version" || error.code === "40001") return "conflicto_version";
   if (pista === "cuota_adjuntos") return "cuota_adjuntos";
@@ -130,13 +153,3 @@ export type Resultado<
   C extends string = CodigoError,
   Extra extends object = Record<never, never>,
 > = { ok: true; valor: T } | (Fallo<C> & Extra);
-
-/** Éxito con su valor. */
-export function conValor<T>(valor: T): { ok: true; valor: T } {
-  return { ok: true, valor };
-}
-
-/** Fallo con su código y su texto. */
-export function conError<C extends string>(codigo: C, error: string): Fallo<C> {
-  return { ok: false, codigo, error };
-}

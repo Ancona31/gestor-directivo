@@ -7,6 +7,7 @@
  *
  * Puro.
  */
+import { PISTA_YA_AVANZADO, PISTA_YA_CERRADO } from "@/lib/dominio/pistas";
 import { nombreCorto } from "./solicitud";
 
 export type YaHecho = "cerrado" | "avanzado";
@@ -21,7 +22,7 @@ const YA = new Set(["cerrado", "no_aplica", "anulado", "impresa", "sin_imprimir"
 
 /** El `hint` de la base, si es un rechazo por doble trabajo. */
 export function yaHechoDeHint(hint: string | null | undefined): YaHecho | null {
-  return hint === "ya_cerrado" ? "cerrado" : hint === "ya_avanzado" ? "avanzado" : null;
+  return hint === PISTA_YA_CERRADO ? "cerrado" : hint === PISTA_YA_AVANZADO ? "avanzado" : null;
 }
 
 /** El `detail` de la base (texto JSON); null si no se entiende. */
