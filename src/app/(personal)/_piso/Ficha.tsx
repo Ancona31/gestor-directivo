@@ -1718,10 +1718,13 @@ export function AgregarPendiente({
   abierto,
   alCerrar,
   p,
+  textoInicial,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   p: PacienteDelCenso;
+  /** Lo ya escrito en otro lado (el renglón de agregar del pase): la hoja abre con ello. */
+  textoInicial?: string;
 }) {
   const piso = usePiso();
   const [texto, setTexto] = useState("");
@@ -1750,7 +1753,7 @@ export function AgregarPendiente({
   if (abierto !== abiertoAntes) {
     setAbiertoAntes(abierto);
     if (abierto) {
-      setTexto("");
+      setTexto(textoInicial ?? "");
       setEscrito(ESCRITO_INICIAL);
       setError(null);
     }

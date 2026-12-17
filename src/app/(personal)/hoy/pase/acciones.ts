@@ -2,7 +2,13 @@
 
 import { ErrorCenso, fallaCenso } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
-import { anularVistoPase, marcarVistoPase, type VistoMarcado } from "@/lib/datos/pase";
+import {
+  anularVistoPase,
+  leerHistorialDelPase,
+  marcarVistoPase,
+  type VistoMarcado,
+} from "@/lib/datos/pase";
+import type { DatosHistorialPase } from "@/lib/dominio/pase/historial";
 import type { Resultado } from "../../_piso/acciones";
 
 /**
@@ -56,4 +62,15 @@ export async function anularVistoAccion(vistoId: string): Promise<Resultado<null
     await anularVistoPase(c, vistoId);
     return null;
   });
+}
+
+/**
+ * Historial del internamiento de un paciente (p16): solo lectura, con la sesión de quien mira (la
+ * RLS y las funciones de la base deciden qué ve). No cambia nada.
+ */
+export async function leerHistorialDelPaseAccion(
+  estanciaId: string,
+): Promise<Resultado<DatosHistorialPase>> {
+  if (!UUID.test(estanciaId)) return { ok: false, error: "No se encontró al paciente." };
+  return conSesion((c) => leerHistorialDelPase(c, estanciaId));
 }

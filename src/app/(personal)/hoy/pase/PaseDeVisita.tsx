@@ -6,9 +6,13 @@
  *    «Censo»), filtros, la tira (‹ 3 de 38 · faltan 12 ›, un punto por paciente), la galería que
  *    se desliza con el dedo (scroll-snap nativo: sigue al dedo, se acomoda sola, se interrumpe a
  *    medio camino y rebota en los extremos) y, fijos abajo, «＋ Pendiente» y «Visto ›».
- *  - computadora (≥ 768 px): la lista de camas y la tarjeta en grande, todo con el teclado.
- * Teclado: ← → (↑ ↓ en la lista) cambian de paciente; V visto; P pendiente; I sigue igual; Enter
- * abre el primer pendiente; Esc sale. Movimiento reducido: el cambio de tarjeta es instantáneo.
+ *  - iPad y computadora (≥ 768 px): el riel angosto de camas y la tarjeta en grande (p16). Con el
+ *    contenedor ancho (computadora, Variante 1), además el historial en un panel fijo a la derecha;
+ *    el corte sale del ancho REAL del contenedor (con la barra lateral abierta o plegada cambia),
+ *    no del ancho de la ventana.
+ * Teclado: ← → (↑ ↓ en el riel) cambian de paciente; V visto; P pendiente; I sigue igual; 1 2 3
+ * cambian de sección; H historial; Enter completa (o abre) el primer pendiente; Esc sale.
+ * Movimiento reducido: el cambio de tarjeta es instantáneo.
  * La dirección lleva al paciente actual (`?paciente=`): «atrás» o la pastilla regresan a él.
  *
  * En vivo (u4; Ángel, 4 dic): lo que otra persona del servicio cambia aparece solo en 1–2 s
@@ -22,6 +26,7 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -37,7 +42,6 @@ import {
   Icono,
   Pantalla,
 } from "@/componentes/ui";
-import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   iniciarProtocoloALaVista,
@@ -55,7 +59,6 @@ import {
   esMio,
   filtrarPase,
   filtroInicial,
-  ultimosDe,
   vistosPorPaciente,
   type FiltroPase,
   type LecturaPase,
@@ -71,13 +74,22 @@ import { SinConexionEnVivo } from "../../_piso/SinConexionEnVivo";
 import { useEnVivoDelPiso } from "../../_piso/EnVivo";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
 import { guardarRetorno, olvidarRetorno } from "./retorno";
-import { TarjetaPase, type VistoLocal } from "./TarjetaPase";
+import {
+  TarjetaPase,
+  type SeccionTarjeta,
+  type VarianteTarjeta,
+  type VistoLocal,
+} from "./TarjetaPase";
 import { ProveedorEvidencia } from "./Evidencia";
+import { ProveedorHistorialPase } from "./datos-historial";
+import { PanelHistorial } from "./HistorialDelPase";
+import { RielCamas, type MarcasCama } from "./RielCamas";
+import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
 import { fallaDeAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsPase {
   censo: CensoDelDia;
-  /** null si no se pudo leer: el pase sirve igual, sin vistos de otros ni «Lo último». */
+  /** null si no se pudo leer: el pase sirve igual, sin vistos de otros ni avance del riel. */
   lectura: LecturaPase | null;
   rol: RolPase;
   esJefe: boolean;
@@ -126,6 +138,13 @@ const cama = (p: PacienteDelCenso) =>
 /** Computadora o tableta: ancha y con alto. Las clases de abajo dicen lo mismo en CSS. */
 const CONSULTA_MESA = "(min-width: 768px) and (min-height: 500px)";
 
+/**
+ * Ancho del contenedor (px) desde el que va la Variante 1 de la computadora: riel, tarjeta e
+ * historial al lado. Por debajo (iPad, o la computadora con poco espacio), riel y tarjeta con
+ * pestañas.
+ */
+const ANCHO_VARIANTE_COMP = 900;
+
 function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedido }: PropsPase) {
   const piso = usePiso();
   const { lugarAviso } = piso;
@@ -136,13 +155,9 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   const ancho = useConsultaMedia(CONSULTA_MESA);
   const escritorio = useConsultaMedia("(min-width: 1024px)");
   const reducido = useConsultaMedia("(prefers-reduced-motion: reduce)") === true;
-  // Renglones de pendientes a la vista en el teléfono (n2, Ángel 8 dic): tres y un asomo del
-  // siguiente, en un recuadro que se desplaza; en pantallas bajas (iPhone con la barra de Safari,
-  // ~580 px útiles), uno menos. Antes los teléfonos altos mostraban hasta dos más: con la lista
-  // completa dentro del recuadro y la evidencia a la vista, se queda en tres.
-  const bajo = useConsultaMedia("(max-height: 640px)") === true;
   const acostado = useConsultaMedia("(max-height: 460px) and (min-width: 480px)") === true;
-  const cupoExtra = bajo ? -1 : 0;
+  // La pestaña de la tarjeta (Pendientes, Resultados, Historial): la misma al cambiar de cama.
+  const [seccion, setSeccion] = useState<SeccionTarjeta>("pendientes");
   const ahora = lectura?.generado_en || censo.generadoEn;
   const zona = lectura?.zona ?? null;
 
@@ -232,6 +247,12 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   const [fichaDe, setFichaDe] = useState<string | null>(null);
   const ficha = fichaDe ? (censo.pacientes.find((p) => p.estancia_id === fichaDe) ?? null) : null;
   const [agregando, setAgregando] = useState(false);
+  // Lo ya escrito en el renglón de agregar del pase, al pedir «más opciones».
+  const [textoAgregar, setTextoAgregar] = useState<string | undefined>(undefined);
+  const abrirAgregar = useCallback((texto?: string) => {
+    setTextoAgregar(texto);
+    setAgregando(true);
+  }, []);
   // «Dar de alta» (0530): a la vista solo con el paciente al corriente (Ángel, 4-dic).
   const [paraCuando, setParaCuando] = useState(false);
   const altaALaVista = !!actual && !alFinal && darDeAltaALaVista(actual, piso.oculto);
@@ -417,9 +438,9 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
       const siguiente = e.key === "ArrowRight" || (ancho && e.key === "ArrowDown");
       const anterior = e.key === "ArrowLeft" || (ancho && e.key === "ArrowUp");
       if (siguiente || anterior) {
-        // El control segmentado usa las flechas para sí; un recuadro que se desplaza (pendientes,
-        // «Lo último», n2), ↑ ↓ para desplazarse.
-        if (t?.closest("[role='radiogroup']")) return;
+        // El control segmentado y las pestañas usan las flechas para sí; un recuadro que se
+        // desplaza, ↑ ↓ para desplazarse.
+        if (t?.closest("[role='radiogroup'], [role='tablist'], [data-filtros-historial]")) return;
         if ((e.key === "ArrowUp" || e.key === "ArrowDown") && t?.closest("[data-caja-desplaza]"))
           return;
         e.preventDefault();
@@ -432,7 +453,15 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
         marcarVisto();
       } else if (tecla === "p" && actual) {
         e.preventDefault();
-        setAgregando(true);
+        abrirAgregar();
+      } else if ((tecla === "1" || tecla === "2" || tecla === "3") && actual) {
+        e.preventDefault();
+        setSeccion((["pendientes", "resultados", "historial"] as const)[Number(tecla) - 1]);
+      } else if (tecla === "h" && actual) {
+        e.preventDefault();
+        const panel = raiz.current?.querySelector<HTMLElement>("[data-desplaza-historial]");
+        if (panel) panel.focus({ preventScroll: true });
+        else setSeccion("historial");
       } else if (tecla === "i") {
         const b = tarjeta()?.querySelector<HTMLElement>("[data-sigue-igual] button");
         if (b) {
@@ -455,27 +484,49 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     return () => window.removeEventListener("keydown", alTeclear);
   });
 
-  const comunTarjeta = (p: PacienteDelCenso, i: number, variante: "telefono" | "mesa") => ({
+  const comunTarjeta = (p: PacienteDelCenso, i: number, variante: VarianteTarjeta) => ({
     p,
     vistos: vistos.get(p.estancia_id),
     mioLocal: locales.has(p.estancia_id) ? (locales.get(p.estancia_id) ?? null) : undefined,
     ahora,
     zona,
-    // «Lo último»: dos en el teléfono; completo (lo que trae la lectura) en el iPad (n2).
-    ultimos: ultimosDe(
-      lectura?.ultimos ?? [],
-      p.estancia_id,
-      ahora,
-      zona,
-      variante === "mesa" ? 10 : 2,
-    ),
     variante,
     actual: i === indice,
+    seccion,
+    alSeccion: setSeccion,
     alAbrirFicha: () => setFichaDe(p.estancia_id),
+    alAgregar: abrirAgregar,
     alDeshacerVisto: () => deshacerVisto(p),
-    cupoExtra,
     resaltados: cambios.renglones,
   });
+
+  // ── Marcas del riel: visto (tuyo o de otro) y lo cerrado hoy (de la lectura) ──
+  const hechosHoy = useMemo(() => {
+    const m = new Map<string, number>();
+    if (!lectura) return m;
+    for (const u of lectura.ultimos)
+      if (u.clase === "pendiente" && diaDeGuardiaEn(u.en, zona) === lectura.fecha)
+        m.set(u.estancia_id, (m.get(u.estancia_id) ?? 0) + 1);
+    return m;
+  }, [lectura, zona]);
+  const marcas = (p: PacienteDelCenso): MarcasCama => ({
+    vistoMio: vistoMio(p.estancia_id) !== null,
+    vistoOtro: (vistos.get(p.estancia_id)?.otros.length ?? 0) > 0,
+    hechosHoy: hechosHoy.get(p.estancia_id) ?? 0,
+  });
+
+  // ── Ancho real del contenedor de la mesa (la barra lateral abierta o plegada lo cambia) ──
+  const contenedor = useRef<HTMLDivElement>(null);
+  const [anchoMesa, setAnchoMesa] = useState(0);
+  useLayoutEffect(() => {
+    const c = contenedor.current;
+    if (!c || typeof ResizeObserver === "undefined") return;
+    setAnchoMesa(c.clientWidth);
+    const o = new ResizeObserver(([e]) => setAnchoMesa(Math.round(e.contentRect.width)));
+    o.observe(c);
+    return () => o.disconnect();
+  }, [ancho]);
+  const varianteMesa: VarianteTarjeta = anchoMesa >= ANCHO_VARIANTE_COMP ? "comp" : "ipad";
 
   const filtros = (
     <ControlSegmentado
@@ -508,7 +559,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     <Boton
       variante="gris"
       data-agregar-pase=""
-      onClick={() => setAgregando(true)}
+      onClick={() => abrirAgregar()}
       disabled={!actual}
       className={clase}
       aria-keyshortcuts="P"
@@ -675,46 +726,67 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
             </button>
           }
         >
-          <div className="grid gap-4 pb-8 md:grid-cols-[17rem_minmax(0,1fr)] lg:grid-cols-[19rem_minmax(0,1fr)]">
-            <div className="flex min-w-0 flex-col gap-3">
-              {filtros}
-              <ListaCamas
+          <div ref={contenedor} data-mesa-pase={varianteMesa} className="flex flex-col gap-3 pb-8">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="w-full max-w-md min-w-0">{filtros}</div>
+              <EnlaceTransicion
+                href={RUTA_PENDIENTES_DE_HOY}
+                transicion="presentar"
+                className="boton-resorte ml-auto inline-flex h-9 items-center gap-1 text-subencabezado font-semibold text-acento"
+              >
+                Pendientes de hoy
+                <Icono nombre="chevron-derecha" tamano={14} grosor={2.4} />
+              </EnlaceTransicion>
+            </div>
+            <div className="flex items-start gap-3 lg:gap-4">
+              <RielCamas
                 lista={lista}
                 indice={indice}
-                vistoMio={vistoMio}
+                marcas={marcas}
                 alElegir={(i) => setIndice(i)}
                 cambiados={cambios.estancias}
               />
-              <p className="px-1 text-leyenda text-texto-terciario">
-                ↑ ↓ cambian de paciente · V visto · P pendiente · I sigue igual · Enter abre el
-                primer pendiente · Esc sale
-              </p>
+              <div className="min-w-0 flex-1">
+                {actual ? (
+                  <TarjetaPase
+                    key={actual.estancia_id}
+                    {...comunTarjeta(actual, indice, varianteMesa)}
+                    pie={
+                      // Fijos abajo aunque la tarjeta sea más alta que la pantalla.
+                      <div
+                        data-pie-pase=""
+                        className="sticky bottom-0 z-[2] mt-auto grid grid-cols-[auto_1fr] gap-2 bg-superficie pt-2 pb-[max(0.25rem,env(safe-area-inset-bottom))]"
+                      >
+                        {filaArriba}
+                        {pendienteBoton("px-5")}
+                        {vistoBoton()}
+                      </div>
+                    }
+                  />
+                ) : (
+                  <div className="esquina-continua flex min-h-80 rounded-[20px] bg-superficie p-5">
+                    {fin}
+                  </div>
+                )}
+              </div>
+              {varianteMesa === "comp" && actual ? (
+                <PanelHistorial key={actual.estancia_id} p={actual} ahora={ahora} zona={zona} />
+              ) : null}
             </div>
-            <div className="min-w-0">
-              {actual ? (
-                <TarjetaPase
-                  key={actual.estancia_id}
-                  {...comunTarjeta(actual, indice, "mesa")}
-                  pie={
-                    <div className="mt-auto grid grid-cols-[auto_1fr] gap-2">
-                      {filaArriba}
-                      {pendienteBoton("px-5")}
-                      {vistoBoton()}
-                    </div>
-                  }
-                />
-              ) : (
-                <div className="esquina-continua flex min-h-80 rounded-[20px] bg-superficie p-5">
-                  {fin}
-                </div>
-              )}
-            </div>
+            <p className="px-1 text-leyenda text-texto-terciario">
+              ↑ ↓ cambian de paciente · V visto · P pendiente · I sigue igual ·{" "}
+              {varianteMesa === "comp" ? "H historial" : "1 2 3 secciones · H historial"} · Enter
+              completa el primer pendiente · Esc sale
+            </p>
           </div>
           {vivo}
         </Pantalla>
         <PanelFicha p={ficha} alCerrar={() => setFichaDe(null)} volverEtiqueta="Pase" />
       </div>
     );
+
+  // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno).
+  const firmaActual = actual ? actual.pendientes.map((x) => x.id).join(",") : "";
 
   const idsEvidencia = useMemo(
     () =>
@@ -727,13 +799,21 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
   return (
     // La evidencia (n2) se lee de la tarjeta visible y de sus dos vecinas (solo metadatos).
     <ProveedorEvidencia ids={idsEvidencia}>
-      {mesa}
-      {pantallaTelefono}
+      {/* Historial, resultados y estudios: solo del paciente actual (una lectura a la vez). */}
+      <ProveedorHistorialPase estanciaId={actual?.estancia_id ?? null} firma={firmaActual}>
+        {mesa}
+        {pantallaTelefono}
+      </ProveedorHistorialPase>
       {actual ? (
         // ENGANCHE a1: «＋ Pendiente» usa el diálogo de la ficha (con «¿Para un residente?» y
         // «Prioritario» del jefe, y la asignación del médico de base). Cuando el pendiente traiga
         // su origen, este lugar lo marca como «nació en el pase de visita».
-        <AgregarPendiente abierto={agregando} alCerrar={() => setAgregando(false)} p={actual} />
+        <AgregarPendiente
+          abierto={agregando}
+          alCerrar={() => setAgregando(false)}
+          p={actual}
+          textoInicial={textoAgregar}
+        />
       ) : null}
       {actual ? (
         <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={actual} />
@@ -811,77 +891,6 @@ function Tira({
           );
         })}
       </div>
-    </div>
-  );
-}
-
-function ListaCamas({
-  lista,
-  indice,
-  vistoMio,
-  alElegir,
-  cambiados,
-}: {
-  lista: PacienteDelCenso[];
-  indice: number;
-  vistoMio: (id: string) => VistoLocal | null;
-  alElegir: (i: number) => void;
-  /** Pacientes que otra persona acaba de cambiar (resalte de un instante). */
-  cambiados: ReadonlySet<string>;
-}) {
-  const piso = usePiso();
-  const elegido = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    elegido.current?.scrollIntoView({ block: "nearest" });
-  }, [indice]);
-  return (
-    <div
-      role="list"
-      aria-label="Camas del pase"
-      className="esquina-continua flex max-h-[calc(100dvh-16rem)] flex-col overflow-y-auto rounded-2xl bg-superficie"
-    >
-      {lista.map((p, i) => {
-        const visto = vistoMio(p.estancia_id) !== null;
-        const n = p.pendientes.filter((x) => !piso.oculto(x.id)).length;
-        return (
-          <div role="listitem" key={p.estancia_id}>
-            <button
-              ref={i === indice ? elegido : undefined}
-              type="button"
-              data-cama-lista={p.estancia_id}
-              aria-current={i === indice ? "true" : undefined}
-              onClick={() => alElegir(i)}
-              className={clases(
-                "grid w-full grid-cols-[8px_3rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 text-left text-subencabezado",
-                i > 0 && "border-t-[0.5px] border-separador",
-                i === indice ? "bg-acento-suave" : "active:bg-relleno",
-                i !== indice && cambiados.has(p.estancia_id) && "resalte-en-vivo rounded-none",
-              )}
-              data-en-vivo={cambiados.has(p.estancia_id) ? "" : undefined}
-            >
-              <i
-                aria-hidden="true"
-                className={clases(
-                  "size-2 rounded-full",
-                  visto ? "bg-verde" : p.grave ? "bg-rojo" : "bg-separador",
-                )}
-              />
-              <TextoCama
-                cama={p.cama ?? "Esp."}
-                className="font-[family-name:var(--font-redondeada)] font-bold tabular-nums"
-                tamanos={{ normal: "", media: "text-pie", chica: "text-[11px]" }}
-              />
-              <span className="truncate">
-                {p.paciente.nombre}
-                {visto ? <span className="sr-only">, visto</span> : null}
-              </span>
-              <em className="font-[family-name:var(--font-redondeada)] text-pie font-bold not-italic text-texto-secundario tabular-nums">
-                {n || ""}
-              </em>
-            </button>
-          </div>
-        );
-      })}
     </div>
   );
 }
