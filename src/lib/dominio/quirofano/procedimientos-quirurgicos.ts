@@ -213,9 +213,26 @@ export function sinRepetidos(opciones: OpcionCie[]): OpcionCie[] {
 
 // ── Cuándo pedir sugerencias (capa 2) ─────────────────────────────────────────────
 
+/**
+ * Un procedimiento de los varios que traía el texto («cole lap y plastia inguinal»): su nombre
+ * claro (el encabezado del grupo) y sus códigos sugeridos, en orden. Solo en la respuesta.
+ */
+export interface GrupoSugerencias {
+  interpretacion: string;
+  codigos: string[];
+}
+
 /** Respuesta de la capa de sugerencias (src/lib/servidor/quirofano/sugerencias-procedimiento.ts). */
 export type ResultadoSugerencias =
-  | { estado: "ok"; opciones: OpcionCie[] }
+  | {
+      estado: "ok";
+      opciones: OpcionCie[];
+      /**
+       * Solo si el texto traía dos procedimientos o más: las opciones agrupadas por procedimiento
+       * (cada código de `opciones` en un grupo a lo más). Se elige UNO como principal.
+       */
+      grupos?: GrupoSugerencias[];
+    }
   /** Sin llave, error o tardó: el buscador avisa en corto y sigue con la capa 1. */
   | { estado: "no_disponible" }
   /** Pasó el freno por persona. */
@@ -235,6 +252,30 @@ export function complementoTrasElegir(
   if (complementoActual.trim()) return complementoActual;
   const e = escrito.trim();
   return e && !pareceCodigo(e) ? e : opcion.descripcion;
+}
+
+/**
+ * Varios procedimientos en un texto: al elegir el principal, los demás («Plastia inguinal con
+ * malla (53.05)») se ofrecen para el Complemento con un toque. Vacío si no hay grupos o el elegido
+ * no está en ninguno.
+ */
+export function restoParaComplemento(
+  elegido: string,
+  grupos: readonly GrupoSugerencias[] | undefined,
+): string {
+  if (!grupos || grupos.length < 2) return "";
+  if (!grupos.some((g) => g.codigos.includes(elegido))) return "";
+  return grupos
+    .filter((g) => !g.codigos.includes(elegido))
+    .map((g) => (g.codigos[0] ? `${g.interpretacion} (${g.codigos[0]})` : g.interpretacion))
+    .join("; ");
+}
+
+/** El complemento con lo demás añadido al final, sin pasar del tope (nada se escribe solo). */
+export function complementoConResto(actual: string, resto: string, maximo: number): string {
+  const a = actual.trim();
+  if (!resto || a.includes(resto)) return actual;
+  return (a ? `${a}; ${resto}` : resto).slice(0, maximo);
 }
 
 /** Pausa extra (tras llegar lo local) antes de pedir sugerencias solas. */

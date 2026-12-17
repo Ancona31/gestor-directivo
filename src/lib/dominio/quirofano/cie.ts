@@ -27,7 +27,16 @@ export interface OpcionCie {
   origen?: "jerga" | "catalogo" | "sugerida";
   /** La descripción trae todas las palabras de lo que se escribió. */
   completa?: boolean;
+  /**
+   * Solo las «sugerida»: por qué corresponde (una frase, se ve al tocar la marca) y qué tan segura
+   * es. Viven en la respuesta a la pantalla; nunca se guardan.
+   */
+  motivo?: string;
+  confianza?: ConfianzaSugerencia;
 }
+
+/** Qué tan segura es una sugerencia; «baja» lleva una marca discreta. */
+export type ConfianzaSugerencia = "alta" | "media" | "baja";
 
 /** Desde cuántas letras se busca, lo más que se manda y la espera: los de Piso (busqueda-cie). */
 export { ESPERA_BUSQUEDA_MS, MAXIMO_BUSQUEDA } from "@/lib/dominio/busqueda-cie";

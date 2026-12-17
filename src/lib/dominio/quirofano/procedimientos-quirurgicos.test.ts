@@ -3,7 +3,9 @@ import type { OpcionCie } from "./cie";
 import { catalogoCie9DeLaMigracion } from "./pruebas-catalogo-cie9";
 import {
   BIOPSIAS_EN_QUIROFANO,
+  complementoConResto,
   complementoTrasElegir,
+  restoParaComplemento,
   normalizarCodigoCie9,
   EXCLUIDOS_PESE_A_Q,
   esDeOrtopedia,
@@ -183,5 +185,36 @@ describe("complemento y códigos", () => {
     expect(normalizarCodigoCie9("80.6x")).toBe("80.6X");
     expect(normalizarCodigoCie9("00a1")).toBe("00.A1");
     expect(normalizarCodigoCie9("RAFI")).toBeNull();
+  });
+});
+
+describe("varios procedimientos: lo demás para el Complemento", () => {
+  const grupos = [
+    { interpretacion: "Colecistectomía laparoscópica", codigos: ["51.23", "51.22"] },
+    { interpretacion: "Plastia umbilical", codigos: ["53.49"] },
+    { interpretacion: "Otras opciones", codigos: [] },
+  ];
+
+  it("al elegir el principal se ofrecen los otros procedimientos con su primer código", () => {
+    expect(restoParaComplemento("51.22", grupos)).toBe("Plastia umbilical (53.49); Otras opciones");
+    expect(restoParaComplemento("53.49", grupos.slice(0, 2))).toBe(
+      "Colecistectomía laparoscópica (51.23)",
+    );
+    // Sin grupos, o si se eligió algo fuera de ellos, nada.
+    expect(restoParaComplemento("51.23", undefined)).toBe("");
+    expect(restoParaComplemento("54.11", grupos)).toBe("");
+  });
+
+  it("se añade al final del complemento, una vez y sin pasar del tope", () => {
+    expect(complementoConResto("cole lap y plastia", "Plastia umbilical (53.49)", 300)).toBe(
+      "cole lap y plastia; Plastia umbilical (53.49)",
+    );
+    expect(complementoConResto("", "Plastia umbilical (53.49)", 300)).toBe(
+      "Plastia umbilical (53.49)",
+    );
+    expect(
+      complementoConResto("x; Plastia umbilical (53.49)", "Plastia umbilical (53.49)", 300),
+    ).toBe("x; Plastia umbilical (53.49)");
+    expect(complementoConResto("abc", "defgh", 6)).toBe("abc; d");
   });
 });
