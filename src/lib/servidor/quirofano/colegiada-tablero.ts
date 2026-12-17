@@ -227,7 +227,7 @@ export async function sugerirProcedimientoColegiadaAccion(
     },
     frenar: (clave) =>
       registrarIntento(clave, FRENO_SUGERENCIAS.maximo, FRENO_SUGERENCIAS.ventanaSegundos),
-    candidatos: (t) => candidatosAmplios(cliente, t),
+    candidatos: (t, pistas) => candidatosAmplios(cliente, t, pistas),
     validar: (codigos) => validarCodigos(cliente, codigos),
   });
 }

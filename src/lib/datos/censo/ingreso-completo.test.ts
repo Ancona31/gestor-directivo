@@ -1,0 +1,209 @@
+import { describe, expect, it } from "vitest";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { datosEnBlanco, type DatosEmbudoIngreso } from "@/lib/dominio/censo/ingreso";
+import { confirmarIngresoCompleto, type ClavesIngreso } from "./ingreso-completo";
+
+type ErrorBase = { code?: string; message: string; hint?: string };
+
+/** Cliente falso: anota cada llamada a la base en orden y responde lo que se le indique por RPC. */
+function clienteFalso(rpcs: Record<string, { data?: unknown; error?: ErrorBase }> = {}) {
+  const llamadas: string[] = [];
+  const args: Record<string, unknown> = {};
+  const consulta = (tabla: string) => {
+    llamadas.push(`from:${tabla}`);
+    const q: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "limit"]) q[m] = () => q;
+    q.maybeSingle = async () => ({ data: null, error: null });
+    return q;
+  };
+  const cliente = {
+    from: consulta,
+    schema: () => ({
+      rpc: async (nombre: string, a: unknown) => {
+        llamadas.push(`rpc:${nombre}`);
+        args[nombre] = a;
+        const r = rpcs[nombre] ?? {};
+        return { data: r.data ?? null, error: r.error ?? null };
+      },
+    }),
+  } as unknown as ClienteSupabase;
+  return { cliente, llamadas, args };
+}
+
+const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const claves: ClavesIngreso = {
+  ingreso: uuid(1),
+  bateria: uuid(2),
+  hbpq: uuid(3),
+  vpo: uuid(4),
+  vpa: uuid(5),
+};
+const ESTANCIA = uuid(9);
+const ingresoCreado = {
+  data: {
+    estancia_id: ESTANCIA,
+    paciente_id: uuid(8),
+    resultado: "creada",
+    medico_tratante_id: null,
+    reingreso_de_id: null,
+    reingreso_dias: null,
+    requiere_protocolo: false,
+    estado: "recien_ingresado",
+  },
+};
+
+const datos = (extra: Partial<DatosEmbudoIngreso> = {}): DatosEmbudoIngreso => ({
+  ...datosEnBlanco(
+    "urgencias",
+    { siguienteRol: { id: "m1", nombre: "Dr. Prueba Uno" }, yo: null },
+    new Date("2026-11-29T15:00:00Z"),
+  ),
+  nombre: "Paciente Prueba 20",
+  nss: "9900000012",
+  agregado: "2F1990OR",
+  dx: { cie10: "S72.0", texto: "Fractura del cuello del fémur", admiteLado: true, mayor: true },
+  lado: "derecho",
+  complemento: "Fractura de cuello femoral derecho",
+  ...extra,
+});
+
+/** Un ingreso por urgencias con dos cosas por hacer después: reasignar tratante y un pendiente. */
+const conPasos = () =>
+  datos({
+    dx: null,
+    lado: null,
+    medico: { id: "m2", nombre: "Dr. Prueba Dos", fuente: "manual" },
+  });
+const LLAMADAS_CON_PASOS = [
+  "rpc:config_censo",
+  "rpc:fn_ingresar_paciente",
+  "rpc:fn_pendientes_diagnostico",
+  "rpc:fn_reasignar_medico_tratante",
+  "from:estancias",
+];
+const HECHOS_CON_PASOS = ["pendientes_diagnostico", "reasignar"];
+
+describe("ingreso completo (sin pantalla)", () => {
+  it("sin complemento diagnóstico: rechaza sin llamar a la base", async () => {
+    const { cliente, llamadas } = clienteFalso();
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves,
+      datos: datos({ complemento: "  " }),
+    });
+    expect(r).toEqual({ ok: false, codigo: "dato", error: "Falta el complemento diagnóstico." });
+    expect(llamadas).toEqual([]);
+  });
+
+  it("claves incompletas: rechaza sin llamar a la base", async () => {
+    const { cliente, llamadas } = clienteFalso();
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves: { ...claves, vpo: "no-es-uuid" },
+      datos: datos(),
+    });
+    expect(r).toEqual({
+      ok: false,
+      codigo: "dato",
+      error: "El envío llegó incompleto. Intenta de nuevo.",
+    });
+    expect(llamadas).toEqual([]);
+  });
+
+  it("ingreso mínimo: configuración, ingreso y lectura del estado, en orden", async () => {
+    const { cliente, llamadas, args } = clienteFalso({ fn_ingresar_paciente: ingresoCreado });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", { claves, datos: datos() });
+    expect(llamadas).toEqual(["rpc:config_censo", "rpc:fn_ingresar_paciente", "from:estancias"]);
+    expect(args.config_censo).toEqual({ servicio: "servicio-1" });
+    expect(args.fn_ingresar_paciente).toMatchObject({
+      p_clave_idempotencia: claves.ingreso,
+      p_via_ingreso: "urgencias",
+      p_nss: "9900000012",
+    });
+    expect(r).toEqual({
+      ok: true,
+      valor: {
+        estanciaId: ESTANCIA,
+        resultado: "creada",
+        estado: "recien_ingresado",
+        hechos: [],
+        bateriaId: null,
+        avisos: [],
+      },
+    });
+  });
+
+  it("con pasos posteriores: los hace en el orden del plan y los devuelve como hechos", async () => {
+    const { cliente, llamadas, args } = clienteFalso({ fn_ingresar_paciente: ingresoCreado });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", { claves, datos: conPasos() });
+    expect(llamadas).toEqual(LLAMADAS_CON_PASOS);
+    expect(args.fn_pendientes_diagnostico).toEqual({ p_estancia: ESTANCIA });
+    expect(r.ok && r.valor.hechos).toEqual(HECHOS_CON_PASOS);
+  });
+
+  it("reintento: lo ya hecho se salta", async () => {
+    const { cliente, llamadas } = clienteFalso({ fn_ingresar_paciente: ingresoCreado });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves,
+      datos: conPasos(),
+      hechos: HECHOS_CON_PASOS,
+    });
+    expect(llamadas).toEqual(["rpc:config_censo", "rpc:fn_ingresar_paciente", "from:estancias"]);
+    expect(r.ok && r.valor.hechos).toEqual(HECHOS_CON_PASOS);
+  });
+
+  it("ya internado: no hace nada más", async () => {
+    const { cliente, llamadas } = clienteFalso({
+      fn_ingresar_paciente: { data: { ...ingresoCreado.data, resultado: "ya_internado" } },
+    });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", { claves, datos: datos() });
+    expect(llamadas).toEqual(["rpc:config_censo", "rpc:fn_ingresar_paciente"]);
+    expect(r).toEqual({
+      ok: true,
+      valor: {
+        estanciaId: ESTANCIA,
+        resultado: "ya_internado",
+        estado: "recien_ingresado",
+        hechos: [],
+      },
+    });
+  });
+
+  it("error de la base al ingresar: se traduce con su código y mensaje", async () => {
+    const con = (error: ErrorBase) =>
+      confirmarIngresoCompleto(clienteFalso({ fn_ingresar_paciente: { error } }).cliente, "s", {
+        claves,
+        datos: datos(),
+      });
+    expect(
+      await con({ code: "23505", message: "La cama 12 ya está ocupada.", hint: "cama_ocupada" }),
+    ).toEqual({
+      ok: false,
+      codigo: "dato",
+      error: "La cama 12 ya está ocupada.",
+      parcial: undefined,
+    });
+    expect(await con({ code: "P0001", message: "No se puede." })).toMatchObject({
+      ok: false,
+      codigo: "regla",
+      error: "No se puede.",
+    });
+    expect(await con({ code: "42501", message: "Sin permiso." })).toMatchObject({
+      ok: false,
+      codigo: "sesion",
+      error: expect.stringContaining("Tu sesión terminó."),
+    });
+  });
+
+  it("falla a medias: devuelve lo parcial para reintentar", async () => {
+    const { cliente } = clienteFalso({
+      fn_ingresar_paciente: ingresoCreado,
+      fn_reasignar_medico_tratante: { error: { code: "P0001", message: "Regla de prueba." } },
+    });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", { claves, datos: conPasos() });
+    expect(r).toMatchObject({
+      ok: false,
+      codigo: "regla",
+      error: "Regla de prueba.",
+      parcial: { estanciaId: ESTANCIA, hechos: ["pendientes_diagnostico"] },
+    });
+  });
+});
