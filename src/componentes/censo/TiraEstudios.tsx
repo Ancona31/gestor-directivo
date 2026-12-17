@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { clases, Icono, IndicadorActividad } from "@/componentes/ui";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
-import { leerAdjuntosEstancia } from "./adjuntos-acciones";
+import { leerAdjuntosEstancia } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import { VisorAdjuntos } from "./VisorAdjuntos";
 
 export interface PropsTiraEstudios {
