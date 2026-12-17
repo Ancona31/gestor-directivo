@@ -1,12 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
-import {
-  BuscadorCie,
-  ListaOpcionesCie,
-  opcionesConSugerencias,
-  RestoParaComplemento,
-} from "./BuscadorCie";
+import { opcionesConSugerencias } from "@/lib/dominio/quirofano/procedimientos-quirurgicos";
+import { BuscadorCie, ListaOpcionesCie, RestoParaComplemento } from "./BuscadorCie";
 
 const buscar = async () => [];
 const nada = () => {};
@@ -93,14 +89,15 @@ describe("BuscadorCie", () => {
       { interpretacion: "Plastia umbilical", codigos: ["53.49"] },
     ];
 
-    function lista(opciones: OpcionCie[], conGrupos = true) {
+    function lista(opciones: OpcionCie[], conGrupos = true, esperando = false) {
       return renderToStaticMarkup(
         <ListaOpcionesCie
           id="l"
           catalogo="cie9"
           opciones={opciones}
           grupos={conGrupos ? grupos : undefined}
-          abierta
+          abierta={opciones.length > 0}
+          esperandoSugerencias={esperando}
           resaltado={-1}
           alElegir={nada}
           alResaltar={nada}
@@ -108,22 +105,58 @@ describe("BuscadorCie", () => {
       );
     }
 
-    it("varios procedimientos: un grupo por procedimiento con su nombre de encabezado", () => {
-      const html = lista([local, cole, abierta, umbilical]);
-      expect(html.match(/role="group"/g)).toHaveLength(2);
-      expect(html).toContain('aria-labelledby="l-g1"');
-      expect(html).toMatch(/id="l-g1"[^>]*>Colecistectomía laparoscópica</);
-      expect(html).toMatch(/id="l-g2"[^>]*>Plastia umbilical</);
-      // Lo local va suelto, antes de los grupos; cada opción conserva su índice para el teclado.
-      expect(html.indexOf("54.11")).toBeLessThan(html.indexOf("Colecistectomía laparoscópica"));
-      expect(html).toContain('id="l-3"');
+    it("varios procedimientos: un grupo por procedimiento ARRIBA y el catálogo debajo", () => {
+      const html = lista(opcionesConSugerencias([local], [cole, abierta, umbilical], grupos));
+      expect(html.match(/role="group"/g)).toHaveLength(3);
+      expect(html).toMatch(/id="l-g0"[^>]*>Colecistectomía laparoscópica</);
+      expect(html).toMatch(/id="l-g1"[^>]*>Plastia umbilical</);
+      expect(html).toMatch(/id="l-g2"[^>]*>Otras coincidencias</);
+      // Lo del catálogo va al final; cada opción conserva su índice (su lugar) para el teclado.
+      expect(html.indexOf("Plastia umbilical")).toBeLessThan(html.indexOf("54.11"));
+      expect(html).toMatch(/id="l-3"[^>]*data-codigo="54.11"/);
       expect(html.match(/role="option"/g)).toHaveLength(4);
     });
 
-    it("sin grupos: la lista de siempre, sin encabezados", () => {
-      const html = lista([cole], false);
+    it("sin sugerencias: la lista de siempre (la de Piso), sin encabezados", () => {
+      const html = lista([local, { ...local, codigo: "54.12" }], false);
       expect(html).not.toContain('role="group"');
-      expect(html.match(/role="option"/g)).toHaveLength(1);
+      expect(html).not.toContain("Sugeridas");
+      expect(html.match(/role="option"/g)).toHaveLength(2);
+    });
+
+    it("«SAFENECTOMIA»: lo sugerido primero, lo que solo se parece debajo, sin repetir", () => {
+      const parecidas: OpcionCie[] = [
+        { codigo: "77.59", descripcion: "Otra bunionectomía", origen: "catalogo", completa: false },
+        { codigo: "83.42", descripcion: "Otra tendonectomía", origen: "catalogo", completa: false },
+        { codigo: "38.59", descripcion: "Ligadura y extirpación de venas", origen: "catalogo" },
+      ];
+      const safena: OpcionCie = {
+        codigo: "38.59",
+        descripcion: "Ligadura y extirpación de venas varicosas, venas de miembros inferiores",
+        origen: "sugerida",
+        motivo: "Safenectomía",
+        confianza: "alta",
+      };
+      const r = opcionesConSugerencias(parecidas, [safena], undefined);
+      expect(r.map((o) => o.codigo)).toEqual(["38.59", "77.59", "83.42"]);
+      expect(r[0]!.origen).toBe("sugerida");
+      const html = lista(r, false);
+      expect(html).toMatch(/id="l-g0"[^>]*>Sugeridas</);
+      expect(html).toMatch(/id="l-g1"[^>]*>Otras coincidencias</);
+      expect(html.indexOf('data-codigo="38.59"')).toBeLessThan(html.indexOf('data-codigo="77.59"'));
+      expect(html.match(/data-codigo="38.59"/g)).toHaveLength(1);
+      expect(html).toMatch(/id="l-0"[^>]*data-codigo="38.59"/);
+    });
+
+    it("mientras llegan: «Buscando sugerencias…» arriba de la lista, en el lugar del encabezado", () => {
+      const html = lista([local], false, true);
+      expect(html).toContain('data-sugerencias="cargando"');
+      expect(html.indexOf("Buscando sugerencias…")).toBeLessThan(html.indexOf('role="listbox"'));
+      // Sin nada del catálogo todavía, el aviso se ve igual (en el mismo lugar).
+      const vacia = lista([], false, true);
+      expect(vacia).toMatch(/<div[^>]*>\s*<div[^>]*data-sugerencias="cargando"/);
+      expect(vacia).not.toMatch(/^<div[^>]*hidden/);
+      expect(lista([], false, false)).toMatch(/^<div[^>]*hidden/);
     });
 
     it("motivo al tocar (burbuja) y una marca discreta en la confianza baja", () => {
@@ -143,16 +176,38 @@ describe("BuscadorCie", () => {
     it("lo local que también se sugirió se muestra en su grupo, una sola vez", () => {
       const r = opcionesConSugerencias(
         [{ ...cole, origen: "catalogo" }, local],
-        [cole, abierta, umbilical],
+        [umbilical, abierta, cole],
         grupos,
       );
-      expect(r.map((o) => o.codigo)).toEqual(["54.11", "51.23", "51.22", "53.49"]);
-      expect(r[1]!.origen).toBe("sugerida");
-      // Sin grupos, como siempre: lo local primero.
+      // En el orden de los grupos, y lo del catálogo al final.
+      expect(r.map((o) => o.codigo)).toEqual(["51.23", "51.22", "53.49", "54.11"]);
+      expect(r[0]!.origen).toBe("sugerida");
+      // Sin grupos: lo sugerido primero.
       expect(opcionesConSugerencias([local], [cole], undefined).map((o) => o.codigo)).toEqual([
-        "54.11",
         "51.23",
+        "54.11",
       ]);
+      // Sin sugerencias: lo del catálogo tal cual.
+      expect(opcionesConSugerencias([local], [], undefined)).toEqual([local]);
+    });
+
+    it("lo sugerido que es del servicio conserva su renglón y el motivo", () => {
+      const delServicio: OpcionCie = {
+        codigo: "51.23",
+        descripcion: "Colecistectomía laparoscópica (del servicio)",
+        delServicio: true,
+        procedimientoId: "p-1",
+        origen: "catalogo",
+      };
+      const [primera] = opcionesConSugerencias([local, delServicio], [cole], undefined);
+      expect(primera).toMatchObject({
+        codigo: "51.23",
+        delServicio: true,
+        procedimientoId: "p-1",
+        origen: "sugerida",
+        motivo: cole.motivo,
+        confianza: "alta",
+      });
     });
 
     it("pasar lo demás al complemento: a un toque, sin escribir nada solo", () => {

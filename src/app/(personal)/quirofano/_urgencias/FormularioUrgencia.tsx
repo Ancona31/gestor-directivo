@@ -20,6 +20,7 @@ import { Desplazable } from "@/componentes/quirofano/Desplazable";
 import "@/componentes/quirofano/quirofano.css";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { TIPOS_SANGRE, tipoVisible, type TipoSangre } from "@/lib/dominio/quirofano/sangre";
+import { limpiarNssCaptura, pistaNssQuirofano } from "@/lib/dominio/quirofano/nss";
 import {
   MATERIAL_MAX_URGENCIA,
   MOTIVOS_URGENCIA,
@@ -163,6 +164,7 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
   }
 
   const marca = (malo: boolean) => intentado && malo;
+  const pistaNss = pistaNssQuirofano(f.nss);
   const censoFiltrado = filtrarCenso(base.censo, busqueda);
 
   return (
@@ -327,8 +329,11 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
                   placeholder="10 dígitos"
                   value={f.nss}
                   aria-invalid={marca(faltas.includes("NSS válido")) || undefined}
+                  error={pistaNss.tono === "error" ? (pistaNss.texto ?? undefined) : undefined}
+                  ayuda={pistaNss.texto}
+                  tonoAyuda={pistaNss.tono === "ok" ? "ok" : null}
                   onChange={(e) => {
-                    const nss = e.target.value.replace(/[^\d]/g, "");
+                    const nss = limpiarNssCaptura(e.target.value);
                     cambiar((x) => ({ ...x, nss }));
                   }}
                   data-campo="nss"

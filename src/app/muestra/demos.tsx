@@ -1,6 +1,9 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
+import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
+import type { ResultadoSugerencias } from "@/lib/dominio/quirofano/procedimientos-quirurgicos";
 import {
   Alerta,
   AlertaClinica,
@@ -235,6 +238,76 @@ export function DemoCampos() {
         />
         <Campo variante="area" etiqueta="Nota ficticia" placeholder="Texto libre…" />
       </div>
+    </div>
+  );
+}
+
+const PARECIDAS_DEMO: OpcionCie[] = [
+  ["77.59", "Otra bunionectomía"],
+  ["83.42", "Otra tendonectomía"],
+  ["80.70", "Sinovectomía, sitio no especificado"],
+  ["83.39", "Escisión de lesión de otros tejidos blandos"],
+  ["80.76", "Sinovectomía, rodilla"],
+  ["77.58", "Otra escisión, fusión y reparación de dedos del pie"],
+  ["38.59", "Ligadura y extirpación de venas varicosas, venas de miembros inferiores"],
+].map(([codigo, descripcion]) => ({
+  codigo: codigo!,
+  descripcion: descripcion!,
+  origen: "catalogo" as const,
+  completa: false,
+}));
+
+/**
+ * El buscador de operaciones con sugerencias, con datos fijos (sin base ni API): lo del catálogo
+ * solo «se parece» y las sugerencias tardan un poco, como en la app. Para revisar el orden
+ * (sugeridas arriba), el aviso de espera y que la selección no brinque.
+ */
+export function DemoBuscadorOperacion() {
+  const [valor, setValor] = useState<{ codigo: OpcionCie | null; texto: string }>({
+    codigo: null,
+    texto: "",
+  });
+  const buscar = useCallback(async () => PARECIDAS_DEMO, []);
+  const sugerir = useCallback(
+    (): Promise<ResultadoSugerencias> =>
+      new Promise((listo) =>
+        window.setTimeout(
+          () =>
+            listo({
+              estado: "ok",
+              opciones: [
+                {
+                  codigo: "38.59",
+                  descripcion:
+                    "Ligadura y extirpación de venas varicosas, venas de miembros inferiores",
+                  origen: "sugerida",
+                  motivo: "La safenectomía es la extirpación de la vena safena.",
+                  confianza: "alta",
+                },
+                {
+                  codigo: "38.69",
+                  descripcion: "Otra escisión de vasos, venas de miembros inferiores",
+                  origen: "sugerida",
+                  motivo: "Si no fue por várices.",
+                  confianza: "baja",
+                },
+              ],
+            }),
+          1500,
+        ),
+      ),
+    [],
+  );
+  return (
+    <div className="max-w-xl" data-demo="buscador-operacion">
+      <BuscadorCie
+        catalogo="cie9"
+        buscar={buscar}
+        sugerir={sugerir}
+        codigo={valor.codigo}
+        texto={valor.texto}
+        alCambiar={setValor}
+      />
     </div>
   );
 }

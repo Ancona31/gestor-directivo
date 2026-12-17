@@ -272,10 +272,22 @@ export interface PropsFilaCampo extends Omit<InputHTMLAttributes<HTMLInputElemen
   /** Unidad a la derecha del valor (p. ej. "g/dL"). */
   sufijo?: string;
   error?: string;
+  /** Pista bajo el campo (p. ej. un contador «4 de 10 dígitos»); el error manda sobre ella. */
+  ayuda?: string | null;
+  /** «ok»: la pista va en verde con su marca («NSS completo»). */
+  tonoAyuda?: "ok" | null;
 }
 
 /** Campo dentro de una Lista, como en Ajustes: etiqueta a la izquierda, valor editable a la derecha. */
-export function FilaCampo({ etiqueta, sufijo, error, id: idDado, ...resto }: PropsFilaCampo) {
+export function FilaCampo({
+  etiqueta,
+  sufijo,
+  error,
+  ayuda,
+  tonoAyuda,
+  id: idDado,
+  ...resto
+}: PropsFilaCampo) {
   const idAuto = useId();
   const id = idDado ?? idAuto;
   return (
@@ -289,7 +301,7 @@ export function FilaCampo({ etiqueta, sufijo, error, id: idDado, ...resto }: Pro
           {...resto}
           id={id}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={error ? `${id}-error` : ayuda ? `${id}-ayuda` : undefined}
           className="min-w-0 flex-1 bg-transparent py-[11px] text-right text-cuerpo text-texto-secundario tabular-nums outline-none placeholder:text-texto-terciario focus:text-texto"
         />
         {sufijo ? (
@@ -303,6 +315,17 @@ export function FilaCampo({ etiqueta, sufijo, error, id: idDado, ...resto }: Pro
         >
           <Icono nombre="error" tamano={15} />
           {error}
+        </p>
+      ) : ayuda ? (
+        <p
+          id={`${id}-ayuda`}
+          className={clases(
+            "flex items-center gap-1.5 px-4 pb-2 text-pie",
+            tonoAyuda === "ok" ? "text-verde-texto" : "text-texto-secundario",
+          )}
+        >
+          {tonoAyuda === "ok" ? <Icono nombre="cheque" tamano={15} /> : null}
+          {ayuda}
         </p>
       ) : null}
     </li>

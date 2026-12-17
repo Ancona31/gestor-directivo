@@ -6,11 +6,14 @@ import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import {
   agregadoValido,
   limpiarAgregado,
-  limpiarNss,
-  nssCompleto,
   pistaAgregado,
-  pistaNss,
 } from "@/lib/dominio/quirofano/colegiada/pendientes";
+import {
+  limpiarNssCaptura,
+  nssParaGuardar,
+  pistaNssQuirofano,
+  validarNssQuirofano,
+} from "@/lib/dominio/quirofano/nss";
 import {
   DURACIONES_CORTO,
   huecosDeCelda,
@@ -109,7 +112,7 @@ function Formulario({
   const [edad, setEdad] = useState("");
   // La edad sale sola del agregado (como en el ingreso de Piso); si se escribe a mano, se respeta.
   const [edadAMano, setEdadAMano] = useState(false);
-  const pistaN = pistaNss(nss);
+  const pistaN = pistaNssQuirofano(nss);
   const pistaA = pistaAgregado(agregado, t.hoy);
   const [dx, setDx] = useState<{ codigo: OpcionCie | null; texto: string }>({
     codigo: null,
@@ -147,7 +150,7 @@ function Formulario({
     !ocupado &&
     !!servicio &&
     paciente.trim().length >= 3 &&
-    nssCompleto(nss) &&
+    validarNssQuirofano(nss).valido &&
     agregadoValido(agregado, t.hoy) &&
     edad !== "" &&
     Number(edad) <= 120 &&
@@ -164,7 +167,7 @@ function Formulario({
     const e = await alGuardar({
       cirugia: {
         paciente: paciente.trim(),
-        nss,
+        nss: nssParaGuardar(nss) ?? nss,
         agregado: agregado.trim().toUpperCase(),
         edad: Number(edad),
         diagnosticoCie10: dx.codigo.codigo,
@@ -303,10 +306,11 @@ function Formulario({
             aria-label="NSS"
             inputMode="numeric"
             autoComplete="off"
-            maxLength={10}
+            maxLength={11}
             placeholder="0000000000"
             value={nss}
-            onChange={(e) => setNss(limpiarNss(e.target.value))}
+            aria-invalid={pistaN.tono === "error" || undefined}
+            onChange={(e) => setNss(limpiarNssCaptura(e.target.value))}
           />
           {pistaN.texto ? (
             <small className="qx-pista-campo" data-tono={pistaN.tono ?? undefined}>

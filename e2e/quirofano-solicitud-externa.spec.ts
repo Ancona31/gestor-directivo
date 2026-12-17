@@ -151,7 +151,21 @@ for (const tamano of [
       await expect(faltas).toContainText("El NSS, de 10 dígitos");
       await expect(faltas).toContainText("Laboratorios: palomita y fecha");
 
-      await llenarSinProtocolo(page, "4316207758", "Paciente Prueba Externa Uno");
+      // NSS: 10 dígitos; el 11.º (verificador) es opcional y se comprueba: si no cuadra, se dice.
+      const nss = page.locator('[data-campo="nss"]');
+      await nss.fill("4316207");
+      await expect(page.getByText("7 de 10 dígitos")).toBeVisible();
+      await nss.fill("43162077581");
+      await expect(
+        page.getByText("El dígito verificador no coincide; revisa el número."),
+      ).toBeVisible();
+      await page.locator("[data-enviar]").click();
+      await expect(faltas).toContainText(
+        "El NSS: el dígito verificador no coincide; revisa el número",
+      );
+      // Con el verificador bueno se acepta y se guardan solo los 10.
+      await llenarSinProtocolo(page, "43162077580", "Paciente Prueba Externa Uno");
+      await expect(page.getByText("Verificador correcto")).toBeVisible();
       await palomear(page, "laboratorios", haceDias(20));
       await palomear(page, "vpo", haceDias(30));
       // La VPA de hace cuatro meses ya venció (3 meses de fábrica).
@@ -191,6 +205,12 @@ for (const tamano of [
                            left join public.solicitudes_material m on m.cirugia_id = c.id
                           where s.servicio_id = '${j.servicioId}'`);
       expect(fila).toBe("en_cola|externa|1|solicitado|2");
+      expect(
+        psql(`select p.nss from public.solicitudes_externa s
+                join public.cirugias c on c.id = s.cirugia_id
+                join public.pacientes p on p.id = c.paciente_id
+               where s.servicio_id = '${j.servicioId}'`),
+      ).toBe("4316207758");
 
       await enviada.locator("[data-ver-mis]").click();
       await expect(page).toHaveURL(/\/quirofano\/mis-solicitudes$/);

@@ -10,7 +10,7 @@
 
 import { validarAgregado } from "../agregado";
 import { paredEnZona } from "../fechas";
-import { validarNss } from "../nss";
+import { nssParaGuardar, validarNssQuirofano } from "./nss";
 import type { OpcionCie } from "./cie";
 import { DIAS_SEMANA, MESES, sumarDias } from "./dia";
 import type { TipoSangre } from "./sangre";
@@ -149,7 +149,7 @@ export function faltasUrgencia(f: FormularioUrgencia, anio: number): string[] {
     if (f.edad && (!/^\d{1,3}$/.test(f.edad) || Number(f.edad) > 120))
       faltas.push("edad (0 a 120)");
     if (!f.sinNss) {
-      if (!validarNss(f.nss).valido) faltas.push("NSS válido");
+      if (!validarNssQuirofano(f.nss).valido) faltas.push("NSS válido");
       if (f.agregado && !validarAgregado(f.agregado, anio).valido) faltas.push("agregado válido");
     }
   }
@@ -192,7 +192,6 @@ const limpio = (t: string) => t.replace(/\s+/g, " ").trim();
 
 /** La carga de `app.fn_solicitar_urgencia` (la base vuelve a revisar todo). */
 export function cargaUrgencia(f: FormularioUrgencia): CargaUrgencia {
-  const nss = validarNss(f.nss);
   return {
     p_paciente:
       f.modo === "censo"
@@ -201,7 +200,7 @@ export function cargaUrgencia(f: FormularioUrgencia): CargaUrgencia {
             nombre: limpio(f.nombre),
             edad: /^\d{1,3}$/.test(f.edad) ? Number(f.edad) : null,
             sexo: f.sexo,
-            nss: f.sinNss ? null : nss.valido ? nss.nss : f.nss.trim(),
+            nss: f.sinNss ? null : (nssParaGuardar(f.nss) ?? f.nss.trim()),
             agregado: f.sinNss ? null : f.agregado.replace(/[\s-]/g, "").toUpperCase() || null,
           },
     p_datos: {

@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { Boton, BurbujaIcono, Campo, Icono, clases, clasesControl } from "@/componentes/ui";
 import {
   ESPERA_BUSQUEDA_MS,
@@ -18,9 +26,9 @@ import {
   complementoConResto,
   complementoTrasElegir,
   ESPERA_SUGERENCIAS_MS,
+  opcionesConSugerencias,
   pideSugerencias,
   restoParaComplemento,
-  sinRepetidos,
   type GrupoSugerencias,
   type ResultadoSugerencias,
 } from "@/lib/dominio/quirofano/procedimientos-quirurgicos";
@@ -96,7 +104,9 @@ export function BuscadorCie({
   const [q, setQ] = useState("");
   const [resultados, setResultados] = useState<{ q: string; opciones: OpcionCie[] } | null>(null);
   const [fallo, setFallo] = useState(false);
-  const [resaltado, setResaltado] = useState(-1);
+  // La opción resaltada se recuerda por su clave, no por su lugar: al llegar las sugerencias
+  // (arriba) la selección con el teclado sigue en la misma opción.
+  const [resaltadoClave, setResaltadoClave] = useState<string | null>(null);
   const [enfocarTexto, setEnfocarTexto] = useState(false);
   const [sugeridas, setSugeridas] = useState<EstadoSugerencias | null>(null);
   // Varios procedimientos en lo escrito: tras elegir el principal, los demás para el Complemento.
@@ -115,7 +125,7 @@ export function BuscadorCie({
           if (!vigente) return;
           setFallo(r === null);
           setResultados({ q: consulta, opciones: r ?? [] });
-          setResaltado(-1);
+          setResaltadoClave(null);
         })
         .catch(() => {
           if (vigente) setFallo(true);
@@ -179,6 +189,13 @@ export function BuscadorCie({
   const propias = consulta ? (resultados?.opciones ?? []) : [];
   const opciones = sugerir ? opcionesConSugerencias(propias, sugerencias, grupos) : propias;
   const abierta = buscando && opciones.length > 0;
+  const resaltado = resaltadoClave
+    ? opciones.findIndex((o) => claveOpcion(o) === resaltadoClave)
+    : -1;
+  const setResaltado = (i: number) => {
+    const o = opciones[i];
+    setResaltadoClave(o ? claveOpcion(o) : null);
+  };
   // «Sin resultados» espera a las sugerencias solo si se están pidiendo o están por pedirse.
   const sugerenciasTerminadas =
     deEstaConsulta === null ? !autoSugerir : deEstaConsulta !== "cargando";
@@ -202,7 +219,7 @@ export function BuscadorCie({
     setResultados(null);
     setSugeridas(null);
     pedidaPara.current = null;
-    setResaltado(-1);
+    setResaltadoClave(null);
     // Con el complemento ya precargado no se abre el teclado: un toque menos (se edita si se quiere).
     setEnfocarTexto(!conComplemento);
   }
@@ -214,7 +231,7 @@ export function BuscadorCie({
       // Inicio y Fin mueven el cursor del campo si no hay una opción resaltada.
       if ((tecla === "Home" || tecla === "End") && resaltado < 0) return;
       e.preventDefault();
-      setResaltado((r) => siguienteResaltado(r, opciones.length, tecla));
+      setResaltado(siguienteResaltado(resaltado, opciones.length, tecla));
       return;
     }
     if (e.key === "Enter") {
@@ -233,7 +250,7 @@ export function BuscadorCie({
         setResultados(null);
         setSugeridas(null);
         pedidaPara.current = null;
-        setResaltado(-1);
+        setResaltadoClave(null);
       } else if (codigo) {
         e.preventDefault();
         e.stopPropagation();
@@ -289,6 +306,7 @@ export function BuscadorCie({
             opciones={opciones}
             grupos={grupos}
             abierta={abierta}
+            esperandoSugerencias={buscando && deEstaConsulta === "cargando"}
             resaltado={resaltado}
             alElegir={elegir}
             alResaltar={setResaltado}
@@ -302,15 +320,7 @@ export function BuscadorCie({
               {t.sinResultados}
             </p>
           ) : null}
-          {deEstaConsulta === "cargando" ? (
-            <p
-              className="px-1 text-pie text-texto-secundario motion-safe:animate-pulse"
-              role="status"
-              data-sugerencias="cargando"
-            >
-              Buscando sugerencias…
-            </p>
-          ) : deEstaConsulta && deEstaConsulta.estado !== "ok" ? (
+          {deEstaConsulta && deEstaConsulta !== "cargando" && deEstaConsulta.estado !== "ok" ? (
             <p className="px-1 text-pie text-texto-secundario" role="status" data-sugerencias="no">
               {deEstaConsulta.estado === "frenado"
                 ? "Espera un momento para pedir más sugerencias."
@@ -394,32 +404,49 @@ export function BuscadorCie({
   );
 }
 
-/**
- * Lo local primero y luego las sugerencias. Con grupos (varios procedimientos), las sugerencias
- * van en el orden de sus grupos y lo local que también se sugirió se muestra en su grupo.
- */
-export function opcionesConSugerencias(
-  propias: readonly OpcionCie[],
-  sugerencias: readonly OpcionCie[],
-  grupos: readonly GrupoSugerencias[] | undefined,
-): OpcionCie[] {
-  if (!grupos || grupos.length < 2) return sinRepetidos([...propias, ...sugerencias]);
-  const agrupadas = new Set(grupos.flatMap((g) => g.codigos));
-  return sinRepetidos([...propias.filter((o) => !agrupadas.has(o.codigo)), ...sugerencias]);
-}
+/** Encabezados de la lista cuando hay sugerencias (discretos, como los de grupo). */
+export const TITULO_SUGERIDAS = "Sugeridas";
+export const TITULO_OTRAS = "Otras coincidencias";
 
-/** Tramos de la lista: lo suelto (sin título) y un tramo por procedimiento. */
+type Tramo = {
+  titulo: string | null;
+  tipo: "sugeridas" | "catalogo";
+  filas: { o: OpcionCie; i: number }[];
+};
+
+/**
+ * Tramos de la lista. Sin sugerencias: una sola, sin título (como siempre, también en Piso). Con
+ * sugerencias: ellas primero (un tramo por procedimiento si el texto traía varios; si no, uno con
+ * «Sugeridas») y debajo «Otras coincidencias» del catálogo. Las opciones ya vienen en ese orden
+ * (opcionesConSugerencias), así que el índice de cada fila es su lugar para el teclado.
+ */
 function tramos(
   opciones: readonly OpcionCie[],
   grupos: readonly GrupoSugerencias[] | undefined,
-): { titulo: string | null; filas: { o: OpcionCie; i: number }[] }[] {
+): Tramo[] {
   const conIndice = opciones.map((o, i) => ({ o, i }));
-  if (!grupos || grupos.length < 2) return [{ titulo: null, filas: conIndice }];
-  const deGrupo = (g: GrupoSugerencias) => conIndice.filter((x) => g.codigos.includes(x.o.codigo));
-  const agrupadas = new Set(grupos.flatMap((g) => g.codigos));
+  const sugeridas = conIndice.filter((x) => x.o.origen === "sugerida");
+  if (sugeridas.length === 0) return [{ titulo: null, tipo: "catalogo", filas: conIndice }];
+  const agrupadas = new Set(grupos && grupos.length >= 2 ? grupos.flatMap((g) => g.codigos) : []);
+  const arriba: Tramo[] = [
+    ...(grupos && grupos.length >= 2 ? grupos : []).map((g) => ({
+      titulo: g.interpretacion,
+      tipo: "sugeridas" as const,
+      filas: sugeridas.filter((x) => g.codigos.includes(x.o.codigo)),
+    })),
+    {
+      titulo: TITULO_SUGERIDAS,
+      tipo: "sugeridas",
+      filas: sugeridas.filter((x) => !agrupadas.has(x.o.codigo)),
+    },
+  ];
   return [
-    { titulo: null, filas: conIndice.filter((x) => !agrupadas.has(x.o.codigo)) },
-    ...grupos.map((g) => ({ titulo: g.interpretacion, filas: deGrupo(g) })),
+    ...arriba,
+    {
+      titulo: TITULO_OTRAS,
+      tipo: "catalogo" as const,
+      filas: conIndice.filter((x) => x.o.origen !== "sugerida"),
+    },
   ].filter((t) => t.filas.length > 0);
 }
 
@@ -430,6 +457,8 @@ export interface PropsListaOpcionesCie {
   /** Varios procedimientos: un encabezado por cada uno (su nombre claro). */
   grupos?: readonly GrupoSugerencias[];
   abierta: boolean;
+  /** Se están pidiendo sugerencias: un aviso discreto ARRIBA de la lista, donde llegarán. */
+  esperandoSugerencias?: boolean;
   resaltado: number;
   alElegir: (o: OpcionCie) => void;
   alResaltar: (i: number) => void;
@@ -439,6 +468,9 @@ export interface PropsListaOpcionesCie {
  * La lista de opciones del buscador. Las sugeridas llevan una marca discreta: «i» con el motivo
  * en burbuja (se abre con un toque sin elegir la opción) o, si la confianza es baja, el signo de
  * atención con «Por confirmar». El motivo también va para el lector de pantalla.
+ *
+ * Lo que el usuario está mirando no se mueve cuando la lista cambia (llegan las sugerencias
+ * arriba): la opción resaltada, o la primera visible si ya se había desplazado, queda en su lugar.
  */
 export function ListaOpcionesCie({
   id,
@@ -446,11 +478,46 @@ export function ListaOpcionesCie({
   opciones,
   grupos,
   abierta,
+  esperandoSugerencias = false,
   resaltado,
   alElegir,
   alResaltar,
 }: PropsListaOpcionesCie) {
   const idOpcion = (i: number) => `${id}-${i}`;
+  const caja = useRef<HTMLDivElement>(null);
+  const ancla = useRef<{ clave: string; y: number } | null>(null);
+
+  // Qué opción se está mirando y a qué altura de la caja.
+  const recordarAncla = useCallback(() => {
+    const c = caja.current;
+    if (!c) return;
+    const arriba = c.getBoundingClientRect().top;
+    const filas = [...c.querySelectorAll<HTMLElement>("[data-clave]")];
+    const el =
+      filas.find((f) => f.getAttribute("aria-selected") === "true") ??
+      (c.scrollTop > 0
+        ? filas.find((f) => f.getBoundingClientRect().bottom > arriba + 1)
+        : undefined);
+    ancla.current = el
+      ? { clave: el.dataset.clave ?? "", y: el.getBoundingClientRect().top - arriba }
+      : null;
+  }, []);
+
+  useLayoutEffect(() => {
+    const c = caja.current;
+    const a = ancla.current;
+    if (c && a) {
+      const el = [...c.querySelectorAll<HTMLElement>("[data-clave]")].find(
+        (f) => f.dataset.clave === a.clave,
+      );
+      if (el) {
+        const d = el.getBoundingClientRect().top - c.getBoundingClientRect().top - a.y;
+        if (Math.abs(d) >= 1) c.scrollTop += d;
+      }
+    }
+    recordarAncla();
+  });
+
   const fila = ({ o, i }: { o: OpcionCie; i: number }) => {
     const baja = o.origen === "sugerida" && o.confianza === "baja";
     return (
@@ -460,6 +527,7 @@ export function ListaOpcionesCie({
         role="option"
         aria-selected={i === resaltado}
         data-codigo={o.codigo}
+        data-clave={claveOpcion(o)}
         data-confianza={o.origen === "sugerida" ? o.confianza : undefined}
         // El campo no pierde el foco al tocar; se elige al soltar (deslizar la lista con el dedo
         // no elige nada).
@@ -509,30 +577,50 @@ export function ListaOpcionesCie({
       </li>
     );
   };
+  const titulo = "px-4 pt-3 pb-1 text-pie font-semibold break-words text-texto-secundario";
   return (
-    <ul
-      id={id}
-      role="listbox"
-      aria-label={`Opciones ${catalogo === "cie10" ? "CIE-10" : "CIE-9"}`}
-      hidden={!abierta}
-      className="max-h-[min(22rem,50vh)] overflow-y-auto overscroll-contain rounded-lg bg-superficie [scrollbar-width:thin]"
+    <div
+      ref={caja}
+      hidden={!abierta && !esperandoSugerencias}
+      onScroll={recordarAncla}
+      className="relative max-h-[min(22rem,50vh)] overflow-y-auto overscroll-contain rounded-lg bg-superficie [scrollbar-width:thin]"
     >
-      {tramos(opciones, grupos).map((t, k) =>
-        t.titulo === null ? (
-          t.filas.map(fila)
-        ) : (
-          <li key={`grupo-${k}`} role="group" aria-labelledby={`${id}-g${k}`} data-grupo={k}>
-            <div
-              id={`${id}-g${k}`}
-              className="px-4 pt-3 pb-1 text-pie font-semibold break-words text-texto-secundario"
+      {esperandoSugerencias ? (
+        // Mismo alto y lugar que el encabezado «Sugeridas» que lo reemplaza: no brinca nada.
+        <div
+          className={clases(titulo, "motion-safe:animate-pulse")}
+          role="status"
+          data-sugerencias="cargando"
+        >
+          Buscando sugerencias…
+        </div>
+      ) : null}
+      <ul
+        id={id}
+        role="listbox"
+        aria-label={`Opciones ${catalogo === "cie10" ? "CIE-10" : "CIE-9"}`}
+        hidden={!abierta}
+      >
+        {tramos(opciones, grupos).map((t, k) =>
+          t.titulo === null ? (
+            t.filas.map(fila)
+          ) : (
+            <li
+              key={`grupo-${k}`}
+              role="group"
+              aria-labelledby={`${id}-g${k}`}
+              data-grupo={k}
+              data-tramo={t.tipo}
             >
-              {t.titulo}
-            </div>
-            <ul role="none">{t.filas.map(fila)}</ul>
-          </li>
-        ),
-      )}
-    </ul>
+              <div id={`${id}-g${k}`} className={titulo}>
+                {t.titulo}
+              </div>
+              <ul role="none">{t.filas.map(fila)}</ul>
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
   );
 }
 

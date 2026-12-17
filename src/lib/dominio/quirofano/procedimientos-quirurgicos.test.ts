@@ -167,6 +167,27 @@ describe("cuándo pedir sugerencias solas", () => {
     expect(pideSugerencias("79.3", [])).toBe(false);
     expect(pideSugerencias("ab", [])).toBe(false);
   });
+
+  it("desde tres letras: las siglas solas («OTB», «LUI», «LCA») sí piden", () => {
+    for (const sigla of ["OTB", "LUI", "LCA"]) expect(pideSugerencias(sigla, [])).toBe(true);
+    expect(pideSugerencias("o t", [])).toBe(false);
+  });
+
+  it("lo que solo se parece por letras no cuenta como buena opción («SAFENECTOMIA»)", () => {
+    const parecidas = [
+      op("77.59", "Otra bunionectomía", { completa: false }),
+      op("83.42", "Otra tendonectomía", { completa: false }),
+      op("80.70", "Sinovectomía, sitio no especificado", { completa: false }),
+    ];
+    expect(pideSugerencias("SAFENECTOMIA", parecidas)).toBe(true);
+    // Del servicio, pero solo parecido: tampoco cuenta.
+    expect(
+      pideSugerencias("SAFENECTOMIA", [
+        op("83.42", "Tendonectomía", { delServicio: true, completa: false }),
+        ...parecidas,
+      ]),
+    ).toBe(true);
+  });
 });
 
 describe("complemento y códigos", () => {

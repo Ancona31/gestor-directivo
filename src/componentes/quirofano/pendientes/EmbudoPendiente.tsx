@@ -8,13 +8,16 @@ import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import {
   agregadoValido,
   limpiarAgregado,
-  limpiarNss,
-  nssCompleto,
   pistaAgregado,
-  pistaNss,
   type PendienteColegiada,
   type ServicioDelHospital,
 } from "@/lib/dominio/quirofano/colegiada/pendientes";
+import {
+  limpiarNssCaptura,
+  nssParaGuardar,
+  pistaNssQuirofano,
+  validarNssQuirofano,
+} from "@/lib/dominio/quirofano/nss";
 import { DURACIONES_CORTO } from "@/lib/dominio/quirofano/colegiada/tablero";
 import { TIPOS_SANGRE, tipoVisible, type TipoSangre } from "@/lib/dominio/quirofano/sangre";
 import { duracionCorta } from "@/lib/dominio/quirofano/tiempo";
@@ -99,7 +102,8 @@ const dePendiente = (p: PendienteColegiada): Formulario => ({
 function falta(f: Formulario, paso: number, hoy: string): string {
   if (paso === 1) {
     if (f.paciente.trim().length < 3) return "Falta el nombre";
-    if (!nssCompleto(f.nss)) return "Falta el NSS";
+    const nss = validarNssQuirofano(f.nss);
+    if (!nss.valido) return nss.motivo === "verificador" ? nss.mensaje : "Falta el NSS";
     if (!agregadoValido(f.agregado, hoy)) return "Falta el agregado";
     const e = Number(f.edad);
     if (f.edad === "" || !Number.isInteger(e) || e < 0 || e > 120) return "Falta la edad";
@@ -120,7 +124,7 @@ function falta(f: Formulario, paso: number, hoy: string): string {
 function aDatos(f: Formulario): DatosPendiente {
   return {
     paciente: f.paciente.trim(),
-    nss: f.nss,
+    nss: nssParaGuardar(f.nss) ?? f.nss,
     agregado: f.agregado,
     edad: f.edad === "" ? null : Number(f.edad),
     diagnosticoCie10: f.dx.codigo?.codigo ?? "",
@@ -207,7 +211,7 @@ export function EmbudoPendiente({
   const primerCampo = useRef<HTMLTextAreaElement>(null);
   const cambiar = (x: Partial<Formulario>) => setF((v) => ({ ...v, ...x }));
   const faltaTxt = falta(f, paso, hoy);
-  const pistaN = pistaNss(f.nss);
+  const pistaN = pistaNssQuirofano(f.nss);
   const pistaA = pistaAgregado(f.agregado, hoy);
   const edadDelAgregado = !f.edadAMano && pistaA.edad !== null;
 
@@ -415,11 +419,12 @@ export function EmbudoPendiente({
                   className="qp-inp tabular-nums"
                   inputMode="numeric"
                   autoComplete="off"
-                  maxLength={10}
+                  maxLength={11}
                   placeholder="0000000000"
                   value={f.nss}
                   aria-describedby="qp-nss-pista"
-                  onChange={(e) => cambiar({ nss: limpiarNss(e.target.value) })}
+                  aria-invalid={pistaN.tono === "error" || undefined}
+                  onChange={(e) => cambiar({ nss: limpiarNssCaptura(e.target.value) })}
                 />
                 <div className="qp-msg" id="qp-nss-pista" data-tono={pistaN.tono ?? undefined}>
                   {pistaN.tono === "ok" ? <Icono nombre="cheque" tamano={15} /> : null}

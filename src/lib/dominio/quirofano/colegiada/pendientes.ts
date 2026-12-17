@@ -1,9 +1,9 @@
 /**
  * Las cirugías pendientes de programar del médico de la colegiada (E4K; maqueta aceptada por Ángel
  * el 17-dic-2026, «Mis cirugías, colegiada»; base 1121). Lógica pura: la forma que llega de la
- * base, el orden de la lista, el color de los días de espera y las pistas del NSS y del agregado
- * (las mismas reglas y mensajes que el ingreso de Piso: `validarNss`, `validarAgregado`,
- * `edadAproximada`; «Van 4 de 10.», «NSS completo.», «No coincide con el formato 1M1990OR.»).
+ * base, el orden de la lista, el color de los días de espera y la pista del agregado (las mismas
+ * reglas y mensajes que el ingreso de Piso: `validarAgregado`, `edadAproximada`; «No coincide con
+ * el formato 1M1990OR.»). El NSS sigue la regla única de Quirófano (`../nss.ts`).
  */
 
 import { edadAproximada, validarAgregado } from "../../agregado";
@@ -200,17 +200,7 @@ export const textoDias = (d: number) => `${d} ${d === 1 ? "día" : "días"}`;
 
 export type TonoPista = "ok" | "error" | null;
 
-/** Solo dígitos, a lo más 10 (Ángel, 17-dic: el NSS son exactamente 10). */
-export const limpiarNss = (s: string) => s.replace(/\D/g, "").slice(0, 10);
-
-export const nssCompleto = (s: string) => /^\d{10}$/.test(s);
-
-/** La pista del NSS de Piso: «Van 4 de 10.» → «NSS completo.». */
-export function pistaNss(nss: string): { tono: TonoPista; texto: string | null } {
-  if (!nss) return { tono: null, texto: null };
-  if (nss.length < 10) return { tono: null, texto: `Van ${nss.length} de 10.` };
-  return { tono: "ok", texto: "NSS completo." };
-}
+// El NSS sigue la regla única de Quirófano: lib/dominio/quirofano/nss.ts.
 
 /** Mayúsculas, sin espacios ni guiones; a lo más 8. */
 export const limpiarAgregado = (s: string) => s.replace(/[\s-]/g, "").toUpperCase().slice(0, 8);

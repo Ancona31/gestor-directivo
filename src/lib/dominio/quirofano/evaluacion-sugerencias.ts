@@ -92,7 +92,9 @@ export const CASOS_EVALUACION: readonly CasoEvaluacion[] = [
   { frase: "histerectomía total abdominal", especialidad: "ginecología", esperado: ["68.4"] },
   { frase: "OTB posparto", especialidad: "ginecología", esperado: ["66.2", "66.3"] },
   { frase: "cesárea tipo Kerr", especialidad: "ginecología", esperado: ["74.1X"] },
+  { frase: "OTB", especialidad: "ginecología", esperado: ["66.2", "66.3"] },
   { frase: "LUI por aborto incompleto", especialidad: "ginecología", esperado: ["69.0"] },
+  { frase: "LUI", especialidad: "ginecología", esperado: ["69.0"] },
   { frase: "HVAL", especialidad: "ginecología", esperado: ["68.51"] },
   // Vascular
   { frase: "safenectomía", especialidad: "vascular", esperado: ["38.59", "38.5"] },

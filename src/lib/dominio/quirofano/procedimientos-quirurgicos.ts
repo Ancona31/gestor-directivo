@@ -278,11 +278,41 @@ export function complementoConResto(actual: string, resto: string, maximo: numbe
   return (a ? `${a}; ${resto}` : resto).slice(0, maximo);
 }
 
+/**
+ * La lista del buscador cuando hay sugerencias (pedido del jefe, 17-dic: «que las sugerencias
+ * aparezcan al principio y no al final»): primero lo sugerido, en el orden de sus grupos si el
+ * texto traía varios procedimientos, y debajo lo que encontró el catálogo, sin repetir un código
+ * ya sugerido. Lo sugerido que también salió del catálogo del servicio conserva su renglón del
+ * servicio (nombre y procedimiento) con el motivo y la confianza de la sugerencia. Sin
+ * sugerencias, lo del catálogo tal cual.
+ */
+export function opcionesConSugerencias(
+  propias: readonly OpcionCie[],
+  sugerencias: readonly OpcionCie[],
+  grupos: readonly GrupoSugerencias[] | undefined,
+): OpcionCie[] {
+  if (sugerencias.length === 0) return [...propias];
+  const enGrupos =
+    grupos && grupos.length >= 2
+      ? grupos.flatMap((g) => g.codigos.flatMap((c) => sugerencias.filter((s) => s.codigo === c)))
+      : [];
+  const delServicio = new Map(propias.filter((o) => o.delServicio).map((o) => [o.codigo, o]));
+  const sugeridas = sinRepetidos([...enGrupos, ...sugerencias]).map((s): OpcionCie => {
+    const l = delServicio.get(s.codigo);
+    return l ? { ...l, origen: "sugerida", motivo: s.motivo, confianza: s.confianza } : s;
+  });
+  const ya = new Set(sugeridas.map((o) => o.codigo));
+  return [...sugeridas, ...sinRepetidos(propias.filter((o) => !ya.has(o.codigo)))];
+}
+
 /** Pausa extra (tras llegar lo local) antes de pedir sugerencias solas. */
 export const ESPERA_SUGERENCIAS_MS = 600;
 
-/** Desde cuántas letras tiene sentido pedir sugerencias. */
-export const MINIMO_SUGERENCIAS = 4;
+/**
+ * Desde cuántas letras tiene sentido pedir sugerencias: tres, para las siglas («OTB», «LUI»,
+ * «LCA»; pedido del jefe, 17-dic). La búsqueda normal tiene su propio mínimo (el de Piso).
+ */
+export const MINIMO_SUGERENCIAS = 3;
 
 /** ¿Vale la pena ofrecer el botón «Buscar con sugerencias» para esta consulta? */
 export function admiteSugerencias(consulta: string): boolean {
@@ -294,7 +324,10 @@ export function admiteSugerencias(consulta: string): boolean {
 /**
  * ¿Las opciones locales son pobres y conviene pedir sugerencias solas, sin que el médico toque
  * nada? Sí cuando el diccionario no reconoció nada y menos de dos opciones traen todas las
- * palabras de lo que escribió (ninguna coincidencia, o solo parecidas por letras).
+ * palabras de lo que escribió (ninguna coincidencia, o solo parecidas por letras). Lo que solo se
+ * parece por letras (trigramas: «SAFENECTOMIA» → «bunionectomía», «tendonectomía») nunca cuenta
+ * como buena opción, aunque sea del servicio; y cuando llegan las sugerencias, esas parecidas van
+ * debajo (opcionesConSugerencias).
  */
 export function pideSugerencias(consulta: string, opciones: readonly OpcionCie[]): boolean {
   if (!admiteSugerencias(consulta)) return false;

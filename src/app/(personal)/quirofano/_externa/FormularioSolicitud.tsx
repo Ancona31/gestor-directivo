@@ -20,6 +20,7 @@ import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
 import { validarAgregado } from "@/lib/dominio/agregado";
 import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";
+import { limpiarNssCaptura, pistaNssQuirofano } from "@/lib/dominio/quirofano/nss";
 import { NOMBRE_INCAPACIDAD, type TipoIncapacidad } from "@/lib/dominio/quirofano/incapacidad";
 import { TIPOS_SANGRE, tipoVisible, type TipoSangre } from "@/lib/dominio/quirofano/sangre";
 import {
@@ -182,6 +183,7 @@ export function FormularioSolicitud({
 
   const marca = (malo: boolean) => intentado && malo;
   const agregadoValido = validarAgregado(f.agregado, anio).valido;
+  const pistaNss = pistaNssQuirofano(f.nss);
   const diasInc = diasIncapacidadFormulario(f, hoy);
 
   return (
@@ -201,8 +203,11 @@ export function FormularioSolicitud({
           placeholder="10 dígitos"
           value={f.nss}
           aria-invalid={marca(faltas.some((x) => x.startsWith("El NSS"))) || undefined}
+          error={pistaNss.tono === "error" ? (pistaNss.texto ?? undefined) : undefined}
+          ayuda={pistaNss.texto}
+          tonoAyuda={pistaNss.tono === "ok" ? "ok" : null}
           onChange={(e) => {
-            const nss = e.target.value.replace(/[^\d]/g, "");
+            const nss = limpiarNssCaptura(e.target.value);
             cambiar((x) => ({ ...x, nss }));
           }}
           data-campo="nss"
