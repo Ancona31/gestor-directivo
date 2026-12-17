@@ -11,8 +11,7 @@
  *    y abre su hoja o su pantalla; al volver de un embudo, el pase sigue en la misma cama.
  *  - El clip agrega evidencia (cámara o galería) a cualquier pendiente.
  *  - Tocar el texto abre su detalle: quién lo pidió, desde cuándo, asignación, y ahí «Asignar».
- *  - El médico de base todavía asigna en lugar de completar: la base lo rechaza
- *    (`app.exigir_quien_completa`, 0401; ver `completaEnPase`).
+ *  - Los tres completan igual (la base lo permite al médico de base desde 1000).
  *  - «Agregar pendiente…» en línea: lo escrito queda como pendiente simple; «Tipo y opciones» abre
  *    la hoja completa con lo escrito.
  *  - «Hecho desde el último pase»: lo cerrado desde el pase anterior, con su resultado, para
@@ -33,12 +32,7 @@ import {
   type PendienteAbierto,
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
-import {
-  accionDeRenglon,
-  completaEnPase,
-  cuandoCorto,
-  ordenarPendientesDelPase,
-} from "@/lib/dominio/pase/pase";
+import { accionDeRenglon, cuandoCorto, ordenarPendientesDelPase } from "@/lib/dominio/pase/pase";
 import { crearPedidoAccion } from "../../_piso/acciones";
 import { lineaDelTiempo } from "../../_piso/CicloPendiente";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
@@ -137,11 +131,9 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
   const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
   const accion = accionDeRenglon(x, piso.rol, p.estancia_id, { enPase: true });
   const contexto = contextoPendiente(p, x);
-  const completa = completaEnPase(piso.rol);
   const destino = destinoDePendiente(x, p.estancia_id);
   // El círculo: lo que se da por hecho con un toque (sin trámite de por medio).
-  const circulo =
-    completa && accion.como === "resolver" && accion.etiqueta === "Hecho" && sePalomea(x);
+  const circulo = accion.como === "resolver" && accion.etiqueta === "Hecho" && sePalomea(x);
   const directo = circulo && !contexto.exigeFoto && !contexto.hilo;
   const resolver = (opciones?: { conEvidencia?: boolean }) =>
     piso.resolver(x.id, texto, contexto, { comoResidente: true, ...opciones });
@@ -168,7 +160,6 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
     texto,
     accion,
     contexto,
-    completa,
     destino,
     circulo,
     directo,
@@ -379,7 +370,7 @@ function AgregarEnLinea({
   function agregar() {
     if (!limpio || guardando) return;
     // El médico de base pide a su nombre y asigna: la hoja completa (con «Para»).
-    if (!completaEnPase(piso.rol)) {
+    if (piso.rol === "medico_base") {
       alMasOpciones(limpio);
       setTexto("");
       return;

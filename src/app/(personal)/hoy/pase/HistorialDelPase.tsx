@@ -8,9 +8,11 @@
  * lo recién hecho se deshace con las reglas de la base (quien lo cerró, 10 minutos).
  *
  * En la computadora va en un panel fijo a la derecha de la tarjeta (Variante 1); en el teléfono y el
- * iPad, en la pestaña «Historial». Se arma solo con lo que la base ya da (historial.ts).
+ * iPad, en la pestaña «Historial». La base lo da completo y por páginas (1001,
+ * `app.historial_de_estancia`): al llegar al final de lo cargado se pide la página que sigue. Lo
+ * ocurrido después del último pase lleva un punto azul.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Boton, clases, FilaLista, Icono, Lista, Modal, type NombreIcono } from "@/componentes/ui";
 import { VisorFotos } from "@/componentes/censo/fotos/Galeria";
 import { ProveedorImagenes } from "@/componentes/censo/fotos/imagenes";
@@ -32,7 +34,7 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import { usePiso } from "../../_piso/contexto";
 import { DetallePendiente } from "../../_piso/HistorialPendientes";
 import { HistoricoLaboratorios } from "../../_piso/HistoricoLaboratorios";
-import { useHistorialPase } from "./datos-historial";
+import { useHistorialCompleto } from "./datos-historial";
 import { EstadoLectura } from "./ResultadosDelPase";
 
 const ICONO: Record<TipoEntrada, NombreIcono> = {
@@ -89,14 +91,41 @@ export function SeccionHistorial({
   alGrafica: (clave: ClaveParametro | null) => void;
 }) {
   const piso = usePiso();
-  const { datos, error, cargando, releer } = useHistorialPase(estanciaId);
+  const { historial, cargando, releer, cargarMas } = useHistorialCompleto(estanciaId);
   const [filtro, setFiltro] = useState<FiltroHistorial>("todo");
   const [abierta, setAbierta] = useState<EntradaHistorial | null>(null);
   const [visor, setVisor] = useState<string | null>(null);
   const dias = useMemo(
-    () => (datos ? armarHistorialPase(datos, { ingresoEn, zona, hoy: diaPared }) : []),
-    [datos, ingresoEn, zona, diaPared],
+    () =>
+      historial
+        ? armarHistorialPase(historial.entradas, {
+            ingresoEn: historial.meta?.ingresoEn ?? ingresoEn,
+            zona,
+            hoy: diaPared,
+            config: historial.meta?.config,
+            ultimoPase: historial.meta?.ultimoPase,
+          })
+        : [],
+    [historial, ingresoEn, zona, diaPared],
   );
+  // «Cargar más» al desplazarse: cuando el final de lo cargado entra a la vista (también con un
+  // filtro que deja pocas entradas), se pide la página que sigue.
+  const fin = useRef<HTMLDivElement>(null);
+  const haySiguiente = Boolean(historial?.siguiente);
+  const cargandoMas = historial?.cargandoMas ?? false;
+  const conError = Boolean(historial?.error);
+  useEffect(() => {
+    const el = fin.current;
+    if (!el || !actual || !haySiguiente || cargandoMas || conError) return;
+    const o = new IntersectionObserver(
+      (xs) => {
+        if (xs.some((x) => x.isIntersecting)) cargarMas();
+      },
+      { rootMargin: "0px 0px 320px 0px" },
+    );
+    o.observe(el);
+    return () => o.disconnect();
+  }, [actual, haySiguiente, cargandoMas, conError, cargarMas]);
   const cuentas = useMemo(() => cuentasPorFiltro(dias), [dias]);
   const visibles = useMemo(() => filtrarHistorial(dias, filtro), [dias, filtro]);
   const sueltos = useMemo(
@@ -111,9 +140,14 @@ export function SeccionHistorial({
       })),
     [sueltos, hoy, zona],
   );
-  if (!datos)
+  if (!historial || (!historial.meta && historial.error))
     return (
-      <EstadoLectura cargando={cargando} error={error} alReintentar={releer} que="el historial" />
+      <EstadoLectura
+        cargando={cargando}
+        error={historial?.error ?? null}
+        alReintentar={releer}
+        que="el historial"
+      />
     );
   const total = cuentas.todo;
   const abrir = (e: EntradaHistorial) => {
@@ -229,13 +263,22 @@ export function SeccionHistorial({
                             .join(" · ")}
                         </small>
                       ) : null}
-                      {e.por ? (
+                      {e.por || e.pidio ? (
                         <small className="block truncate text-pie text-texto-terciario">
-                          {e.por}
+                          {[e.por, e.pidio && e.pidio !== e.por ? `pidió ${e.pidio}` : null]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </small>
                       ) : null}
                     </span>
-                    <span className="pt-0.5 text-pie text-texto-terciario tabular-nums">
+                    <span className="flex items-center gap-1 pt-0.5 text-pie text-texto-terciario tabular-nums">
+                      {e.nuevo ? (
+                        <i
+                          aria-label="Nuevo desde el último pase"
+                          data-entrada-nueva=""
+                          className="size-2 rounded-full bg-sistema-azul"
+                        />
+                      ) : null}
                       {e.hora}
                     </span>
                   </button>
@@ -244,11 +287,28 @@ export function SeccionHistorial({
             </ul>
           </section>
         ))}
-        <p className="mt-2 text-center text-pie text-texto-terciario">
-          {total} {total === 1 ? "registro" : "registros"} en {dias[0]?.numero ?? 1}{" "}
-          {(dias[0]?.numero ?? 1) === 1 ? "día" : "días"} de estancia
-          {cargando ? " · actualizando…" : ""}
-        </p>
+        <div ref={fin} data-fin-historial="" className="mt-2 flex flex-col items-center gap-1.5">
+          {haySiguiente ? (
+            <Boton
+              variante="plano"
+              tamano="compacto"
+              cargando={cargandoMas}
+              onClick={cargarMas}
+              data-cargar-mas-historial=""
+            >
+              {conError ? "Reintentar" : "Cargar más"}
+            </Boton>
+          ) : null}
+          {conError && historial.meta ? (
+            <p className="text-pie text-rojo-texto">{historial.error}</p>
+          ) : null}
+          <p className="text-center text-pie text-texto-terciario">
+            {total} {total === 1 ? "registro" : "registros"}
+            {haySiguiente ? " cargados" : ""} · {dias[0]?.numero ?? 1}{" "}
+            {(dias[0]?.numero ?? 1) === 1 ? "día" : "días"} de estancia
+            {cargando ? " · actualizando…" : ""}
+          </p>
+        </div>
       </div>
       <DetallePendiente
         r={abierta?.renglon ?? null}
@@ -327,7 +387,8 @@ function HojaEntrada({
               titulo="Cuándo"
               valor={`${e.dia.split("-").reverse().join("/")} ${e.hora}`}
             />
-            {e.por ? <FilaLista titulo="Quién" valor={e.por} /> : null}
+            {e.por ? <FilaLista titulo={e.toma ? "Capturó" : "Quién"} valor={e.por} /> : null}
+            {e.pidio ? <FilaLista titulo="Lo pidió" valor={e.pidio} /> : null}
             {e.detalle && !e.toma ? (
               <FilaLista
                 titulo="Detalle"

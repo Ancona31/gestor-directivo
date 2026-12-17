@@ -383,12 +383,19 @@ begin
   assert pg_temp.fase(pg_temp.madre(pg_temp.k('h'), 'vpa')) = 'revalorar';
 end $$;
 
--- ── 9. Un médico de base asigna, no contesta ─────────────────────────────────────
+-- ── 9. Un médico de base también contesta (1000; antes solo asignaba) ──────────────
 select app.declarar_personal('00000000-0000-0000-0000-0000000460c3');
 do $$
+declare r text;
 begin
-  assert pg_temp.error_de(format($q$select app.fn_valoracion_no_apta('%s', 'x', 'no_candidato')$q$,
-                                 pg_temp.madre(pg_temp.k('h'), 'vpa'))) like '42501:%médicos de base%';
+  -- Contesta; se deshace aquí mismo para que lo que sigue no cambie.
+  begin
+    perform app.fn_valoracion_no_apta(pg_temp.madre(pg_temp.k('h'), 'vpa'), 'x', 'no_candidato');
+    raise exception using errcode = 'P0099', message = 'contestó';
+  exception when sqlstate 'P0099' then
+    r := 'contestó';
+  end;
+  assert r = 'contestó';
 end $$;
 select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
 

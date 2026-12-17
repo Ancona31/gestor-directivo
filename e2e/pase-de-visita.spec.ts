@@ -26,9 +26,8 @@ import {
 
 /**
  * p2 · Pase de visita (docs/estado/reportes/p2-pase-de-visita.md): una tarjeta por paciente, cama
- * por cama; «Visto ›» deja el registro y avanza; el renglón completa (residente y jefe, p16) o
- * asigna (médico de base: la base aún no lo deja completar); el jefe asigna desde el detalle del
- * pendiente; «＋ Pendiente» con el diálogo de la ficha; ida y vuelta al censo con la pastilla;
+ * por cama; «Visto ›» deja el registro y avanza; el renglón completa (residente, jefe y médico de
+ * base: p16 y 1000); el jefe y el médico de base asignan desde el detalle del pendiente; «＋ Pendiente» con el diálogo de la ficha; ida y vuelta al censo con la pastilla;
  * «Continuar en la …» en Resumen de piso; computadora con teclado. Navega dentro de la app sin
  * recargar y vuelve a entrar al pase. Datos ficticios; nada depende de la hora.
  * Con CAPTURAS_P2=1 deja capturas en docs/capturas/p2-pase-de-visita/.
@@ -296,7 +295,7 @@ test("390 residente: tarjeta sin desplazar, completa, «Visto ›», censo y de 
   await ctx.close();
 });
 
-test("390 médico de base: abre en «Mis pacientes», asigna y no ve «Sigue igual»", async ({
+test("390 médico de base: abre en «Mis pacientes», completa, asigna desde el detalle y no ve «Sigue igual»", async ({
   browser,
 }) => {
   const e = await escenario();
@@ -314,14 +313,18 @@ test("390 médico de base: abre en «Mis pacientes», asigna y no ve «Sigue igu
   await expect(pase.locator("[data-cuenta-pase]")).toContainText(`1 de ${suyos}`);
   const t = tarjetaActual(page);
   await expect(t).toHaveAttribute("data-tarjeta-pase", a.estanciaId);
-  await expect(t.locator('[data-renglon-accion="asignar"]').first()).toHaveText("Asignar");
-  await expect(t.locator('[data-renglon-accion="resolver"]')).toHaveCount(0);
+  // Completa desde el pase como el jefe y el residente (1000): sin «Asignar» en el renglón.
+  await expect(t.locator('[data-renglon-accion="asignar"]')).toHaveCount(0);
+  await expect(t.locator('[data-renglon-accion="resolver"]').first()).toBeVisible();
   await expect(t.locator("[data-sigue-igual]")).toHaveCount(0);
   await sinDesplazar(page);
   await foto(page, "390-7-medico-de-base");
-  await tocar(page, t.locator('[data-renglon-accion="asignar"]').first(), true);
+  // «Asignar» queda en el detalle del pendiente.
+  await tocar(page, t.getByRole("button", { name: "Ver detalle: Hablar con el familiar" }), true);
+  await tocar(page, page.locator("[data-detalle-pendiente-pase] [data-asignar-detalle]"), true);
   await expect(page.locator("[data-hoja-asignar]")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.locator("[data-hoja-asignar]")).toBeHidden();
   // Un toque pasa a todo el piso.
   await tocar(page, pase.locator("label").filter({ hasText: "Todo el piso" }), true);
   await expect(pase.locator("[data-cuenta-pase]")).toContainText("1 de 4");

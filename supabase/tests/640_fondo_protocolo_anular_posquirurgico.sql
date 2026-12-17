@@ -6,7 +6,7 @@
 --     sin capturar sigue faltando, pero no renace (0643): se captura en «Completar protocolo».
 --  B. Anular y «No aplica» según el origen real: quien escribió cada uno de los 10 tipos lo anula en
 --     10 min; el jefe siempre; lo nacido por regla, «No aplica» con motivo de cualquiera (queda
---     quién y por qué); el médico de base no completa.
+--     quién y por qué); el médico de base también completa (1000).
 --  C. La Hb posquirúrgica solo en un operado (cirugía realizada o ingreso posquirúrgico).
 --  D. Con dos Hb posquirúrgicas abiertas, una captura cierra una sola.
 -- Dos unidades: la vecina no ve ni toca nada. Sin hora fija (todo relativo a now()).
@@ -429,15 +429,16 @@ begin
                      or true);
 end $$;
 set local role authenticated;
--- El médico de base no completa (ni «No aplica»).
+-- El médico de base también completa (1000): se le ofrece «No aplica» y lo da.
 select pg_temp.como('00000000-0000-0000-0000-0000000640d3');
 do $$
+declare x uuid := pg_temp.abierto(pg_temp.k('regla'), 'rx_torax');
 begin
-  assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)',
-                                 pg_temp.abierto(pg_temp.k('regla'), 'rx_torax'), 'no_aplica', 'x')) like '42501:%';
-  assert (select not (y ->> 'puede_no_aplica')::boolean
+  assert (select (y ->> 'puede_no_aplica')::boolean
             from public.estancias z, jsonb_array_elements(app.censo_fila(z) -> 'pendientes') y
            where z.id = pg_temp.k('regla') and y ->> 'tipo' = 'rx_torax');
+  perform app.fn_decidir_pendiente(x, 'no_aplica', 'Ya no se requiere');
+  assert (select estado from public.pendientes where id = x) = 'cancelado';
 end $$;
 -- El jefe anula siempre, también lo de otro y pasado el plazo.
 select pg_temp.como('00000000-0000-0000-0000-0000000640f1');

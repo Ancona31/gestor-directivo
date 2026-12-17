@@ -459,7 +459,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
     // La VPO/VPA viva en espera o en la jefatura no se imprime ni se palomea (0462).
     const tiempo = enEsperaDelHilo(x.hilo) ? null : tiempoDe(x);
-    // El médico de base no completa y el jefe asigna primero (decisiones 3 y 5 del 3 dic).
+    // El jefe y el médico de base asignan primero; completar es secundario (decisión 3 del 3 dic;
+    // 1000: los tres completan).
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
     // «Cerrar la cirugía»: tocarlo abre el cierre (cualquiera); el jefe o el médico de base además
     // lo asignan con su botón aparte (p2). Nunca «No aplica»: sale de Quirófano (0971).
@@ -982,7 +983,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
         <>
           <BotonSiguientePaso
             paso={
-              // El jefe y el médico de base no completan pendientes: los asignan (0401).
+              // El jefe y el médico de base asignan primero (completar es secundario, 1000).
               (piso.rol === "medico_base" || piso.rol === "jefe") &&
               paso.accion === "resolver_pendientes"
                 ? { ...paso, texto: paso.texto.replace(/^Resolver/, "Asignar") }

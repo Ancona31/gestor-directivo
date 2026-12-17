@@ -936,10 +936,9 @@ create function pg_temp.puede_no_aplica(x pendientes, e estancias)
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
+  -- 1000: quien completa, la regla única (también el médico de base).
   select app.puede_no_aplica_de(x, e, coalesce(app.es_jefe(), false), app.personal_actual(),
-                                coalesce(app.es_jefe(), false) or not exists (
-                                  select from public.personal m where m.id = app.personal_actual()
-                                     and m.servicio_id = app.servicio_id() and m.tipo = 'medico_base'))
+                                app.puedo_completar())
 $function$
 ;
 

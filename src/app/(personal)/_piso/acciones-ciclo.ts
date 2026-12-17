@@ -36,7 +36,7 @@ import type { Resultado } from "./acciones";
 /**
  * Pendientes que cierran su ciclo con un formato (0401): el primer tiempo sin hoja, el cierre del
  * segundo («Ya está», «Ya se transfundió», la valoración) y asignar (jefe y médico de base). Con la
- * sesión de quien toca; la base decide quién puede (los médicos de base no completan).
+ * sesión de quien toca; la base decide quién puede (completan el jefe, el médico de base y el residente).
  */
 
 const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";

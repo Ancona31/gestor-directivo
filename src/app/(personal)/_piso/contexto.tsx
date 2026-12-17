@@ -142,7 +142,7 @@ export interface ContextoPendiente {
   destino?: string;
 }
 
-/** Rol de quien mira: el jefe dirige, el médico de base asigna, el residente completa (0401). */
+/** Rol de quien mira: el jefe dirige y el médico de base asigna; los tres completan (0401, 1000). */
 export type RolPiso = "jefe" | "medico_base" | "residente" | null;
 
 interface ValorPiso {
@@ -171,9 +171,9 @@ interface ValorPiso {
    * mismo que `resolver`.
    */
   asignar: (pendienteId: string, texto: string, de?: ContextoPendiente) => void;
-  /** Rol de quien mira (0401): el médico de base no completa; el jefe asigna primero. */
+  /** Rol de quien mira (0401): el jefe y el médico de base asignan primero fuera del pase. */
   rol: RolPiso;
-  /** Quien mira completa pendientes (no es médico de base). */
+  /** Quien mira completa pendientes (1000: el jefe, el médico de base y el residente). */
   completa: boolean;
   /**
    * Contestar una pregunta del ingreso (alergias, crónicas, anticoagulante): abre la hoja de
@@ -573,10 +573,9 @@ export function ProveedorPiso({
       // «¿Qué se decide con este paciente?» (solo la jefatura) y «No se pudo: … ¿Qué hacemos?»
       // (el residente, o la jefatura si se le pasó): una pregunta por pantalla (0467).
       if (de && h?.madre && h.decision) {
+        // «No se pudo» lo decide quien completa (1000: también el médico de base).
         const decide =
-          h.decision.sobre === "no_candidato" || h.decision.aJefatura
-            ? rolEfectivo === "jefe"
-            : rolEfectivo !== "medico_base";
+          !(h.decision.sobre === "no_candidato" || h.decision.aJefatura) || rolEfectivo === "jefe";
         if (decide) {
           router.push(
             `/censo/${de.estanciaId}/valoracion?pendiente=${pendienteId}&modo=${h.decision.sobre === "no_candidato" ? "decidir" : "no_se_pudo"}`,
@@ -588,8 +587,8 @@ export function ProveedorPiso({
         setHiloAbierto({ pendienteId, estanciaId: de.estanciaId, paciente: de.paciente, hilo: h });
         return;
       }
-      // El médico de base no completa: asigna. El jefe asigna y dirige primero; completar es
-      // su acción secundaria («Completarlo yo») (decisiones 3 y 5 del 3 dic).
+      // Fuera del pase, el jefe y el médico de base asignan y dirigen primero; completar es su
+      // acción secundaria («Completarlo yo»; decisión 3 del 3 dic y 1000: los tres completan).
       if (
         de &&
         !opciones?.comoResidente &&
@@ -727,7 +726,7 @@ export function ProveedorPiso({
                 tipo: de.tipo,
                 texto,
                 paciente: de.paciente,
-                conNota: rolEfectivo !== "medico_base",
+                conNota: true,
               })
           : null;
         if (de?.enFicha) {
@@ -866,7 +865,8 @@ export function ProveedorPiso({
       resolver,
       asignar: (id, texto, de) => resolver(id, texto, de, { asignar: true }),
       rol: rolEfectivo,
-      completa: rolEfectivo !== "medico_base",
+      // 1000: el jefe, el médico de base y el residente completan (la base decide).
+      completa: true,
       contestar,
       tarea: (cirugiaId, t, servidor) => valorTarea(tareas, claveTarea(cirugiaId, t), servidor),
       marcarTarea,
