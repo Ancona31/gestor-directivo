@@ -97,10 +97,10 @@ test("integración de Piso con la demo: capturas", async ({ browser }) => {
         await page.evaluate(() => window.scrollTo(0, 0));
         primeraVista[`1280x800-${momento}`] = Object.fromEntries(
           await page
-            .locator("section[data-seccion] > h2")
+            .locator("section[data-seccion] h2, section[data-bloque-tablero] h2")
             .evaluateAll((hs) =>
               hs.map((h) => [
-                h.parentElement!.getAttribute("aria-label"),
+                h.closest("section")!.getAttribute("data-seccion") ?? h.textContent,
                 h.getBoundingClientRect().bottom <= window.innerHeight,
               ]),
             ),

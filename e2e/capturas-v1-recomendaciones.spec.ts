@@ -7,6 +7,7 @@ import { dispositivoDe, haySupabase, ipDePrueba, psql } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { relojEnVentanaEntrega } from "./apoyo/entrega";
 import { camasDelCatalogo, completarProtocolo, pacienteEn } from "./apoyo/salidas";
+import { abrirSeccion } from "./apoyo/secciones";
 
 /**
  * Capturas de las entregas 1 y 2 de docs/propuestas/flujo-valoraciones-preoperatorias.md
@@ -155,7 +156,9 @@ for (const [ancho, alto] of [
     // 3. Listos para programar: evidencia, recomendaciones y la leyenda del material.
     await page.goto("/hoy");
     await page.waitForLoadState("load");
-    const listos = page.getByRole("region", { name: "Listos para programar" });
+    // Tablero (16 dic): «Listos» es una pestaña de Quirófano.
+    await abrirSeccion(page, "listos");
+    const listos = page.locator('[data-seccion="listos"]');
     await expect(listos.locator("[data-listo]")).toHaveCount(2, { timeout: 20_000 });
     await expect(listos).toContainText("Espera material · 3 d");
     await listos.scrollIntoViewIfNeeded();

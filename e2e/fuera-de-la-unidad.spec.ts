@@ -227,14 +227,12 @@ test("Deshacer la salida; regresó a otra hora; Hoy en el piso con «Regresó» 
   await page.goto("/hoy");
   await page.waitForLoadState("load");
   await abrirSeccion(page, "atencion");
-  // «Requiere atención» (opción B) dice quién pasó del umbral; la lista se abre desde «El piso ahora».
+  // «Requiere atención» (opción B) dice quién pasó del umbral; la lista se abre desde el mosaico de Ocupación.
   await expect(page.locator('[data-atencion="fuera"]')).toContainText(
     "1 fuera de la unidad más de 8 h",
     { timeout: 20_000 },
   );
-  const cifra = page
-    .getByRole("region", { name: "El piso ahora" })
-    .getByRole("button", { name: /1 fuera de la unidad/ });
+  const cifra = page.locator('[data-seccion="piso"]').getByRole("button", { name: "1 fuera" });
   await cifra.click();
   const lista = page.getByRole("dialog", { name: /Fuera de la unidad/ });
   await expect(lista.getByText("Interconsulta en HGZ de prueba 2 · desde")).toBeVisible();

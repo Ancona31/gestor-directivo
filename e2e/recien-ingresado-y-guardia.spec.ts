@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { pacienteEn } from "./apoyo/salidas";
-import { abrirSeccion, tituloDeSeccion } from "./apoyo/secciones";
+import { abrirSeccion } from "./apoyo/secciones";
 import {
   haySupabase,
   horaLocalDelServicio,
@@ -75,6 +75,8 @@ async function sembrarTres(s: ServicioCenso) {
 }
 
 const nota = (page: Page) => page.locator("[data-guardia-sin-entregar]:visible");
+/** «Cómo va la guardia» (tablero, 16 dic): siempre a la vista, con la nota roja adentro. */
+const guardia = (page: Page) => page.locator('[data-seccion="guardia"]');
 const nuevos = (page: Page) => page.locator("[data-ingresos-nuevos]:visible").first();
 /** El renglón del nombre (tabla y teléfono): la marca va junto a él. */
 const renglon = (page: Page, nombre: string) =>
@@ -94,9 +96,10 @@ for (const ancho of [390, 1280] as const)
 
     await page.goto("/hoy");
     await expect(nuevos(page)).toHaveAttribute("data-ingresos-nuevos", "1");
-    await expect(nuevos(page)).toContainText("Ingresos nuevos");
-    // Plegado, el título del cuadro ya lo dice en rojo; adentro, la nota completa.
-    await expect(tituloDeSeccion(page, "guardia")).toContainText("No se ha entregado la guardia");
+    // El mosaico dice qué guardia los entregó (o «Ingresos nuevos» si no hay rol).
+    await expect(nuevos(page)).toContainText(/Entregó la Guardia|Ingresos nuevos/);
+    // Tablero (16 dic): «Cómo va la guardia» a la vista, con la nota roja completa.
+    await expect(guardia(page)).toContainText("No se ha entregado la guardia");
     await foto(page, `${ancho}-01-resumen-ingresos-nuevos`);
     await abrirSeccion(page, "guardia");
     await expect(nota(page)).toHaveAttribute("data-guardia-sin-entregar", "sin_entregar");
@@ -110,7 +113,7 @@ for (const ancho of [390, 1280] as const)
 
     // Un toque: la lista, solo con el de la guardia de ayer.
     await nuevos(page)
-      .getByRole("button", { name: /1\s*ingreso nuevo/ })
+      .getByRole("button", { name: /^Ingresos nuevos de la guardia del .*: 1$/ })
       .click();
     const hoja = page.getByRole("dialog");
     await expect(hoja.getByText(`Paciente Prueba Ayer ${s.sufijo}`)).toBeVisible();
@@ -230,7 +233,7 @@ test("20:xx: la guardia A sigue en rojo y el residente la entrega tarde desde la
   horaLocalDelServicio(s.servicioId, 20);
   await entrarComoResidente(page, s);
   await page.goto("/hoy");
-  await expect(tituloDeSeccion(page, "guardia")).toContainText("No se ha entregado la guardia A");
+  await expect(guardia(page)).toContainText("No se ha entregado la guardia A");
   await abrirSeccion(page, "guardia");
   await expect(nota(page)).toContainText(
     "No se ha entregado la guardia A · entregar guardia para actualizar",
@@ -264,7 +267,7 @@ test("20:xx: la guardia A sigue en rojo y el residente la entrega tarde desde la
 
   // Entregada (aunque tarde), la nota roja se va para todos y la guardia ya está al día.
   await page.goto("/hoy");
-  await expect(tituloDeSeccion(page, "guardia")).not.toContainText("No se ha entregado");
+  await expect(guardia(page)).not.toContainText("No se ha entregado");
   await abrirSeccion(page, "guardia");
   await expect(nota(page)).toHaveCount(0);
   // Cuenta como entrega no hecha, marcada como tardía.
@@ -288,7 +291,7 @@ test("06:xx sigue en rojo y todavía se entrega; a las 07:xx la debida pasa a la
   expect(antes).toBe(psql(`select app.dia_de_guardia_de('${s.servicioId}', now())`));
   await entrarComoResidente(page, s);
   await page.goto("/hoy");
-  await expect(tituloDeSeccion(page, "guardia")).toContainText("No se ha entregado la guardia A");
+  await expect(guardia(page)).toContainText("No se ha entregado la guardia A");
   await abrirSeccion(page, "guardia");
   await expect(nota(page)).toContainText("Ya pasó la hora de corte: se entrega como tardía.");
   await expect(page.locator("[data-entregar-desde-nota]:visible")).toBeVisible();
@@ -301,7 +304,7 @@ test("06:xx sigue en rojo y todavía se entrega; a las 07:xx la debida pasa a la
   // (El conteo de «Entregas no hechas» empieza con la primera entrega del servicio: 0222, 592.)
   await page.reload();
   // La nota sigue roja, ahora por la guardia que se debe hoy (y sin «tardía»: no ha pasado el corte).
-  await expect(tituloDeSeccion(page, "guardia")).toContainText("No se ha entregado la guardia A");
+  await expect(guardia(page)).toContainText("No se ha entregado la guardia A");
   await abrirSeccion(page, "guardia");
   await expect(nota(page)).toBeVisible();
   await expect(nota(page)).not.toContainText("tardía");

@@ -50,7 +50,7 @@ test("Hoy en el piso muestra las cifras de la semilla", async ({ page }) => {
 
   await entrarComo(page, SERVICIO_SEMILLA, "Residente Prueba Uno");
   await expect(page.getByRole("heading", { level: 1, name: "Resumen de piso" })).toBeVisible();
-  // Secciones plegadas (S1): se abren como lo haría la persona.
+  // Tablero (16 dic): todo a la vista; «Mañana» es una pestaña de Quirófano y se elige de un toque.
   await abrirSeccion(page, "atencion", "pendientes", "salidas", "manana");
   await expect(
     page.getByRole("button", { name: `Pacientes graves: ${hoy.graves.length}` }),
@@ -68,25 +68,22 @@ test("Hoy en el piso muestra las cifras de la semilla", async ({ page }) => {
   ] as const) {
     await expect(salidas.getByLabel(`${titulo}: ${n}`)).toBeVisible();
   }
-  const manana = page.getByRole("region", { name: "Preparar para mañana" });
+  const manana = page.locator('[data-seccion="manana"]');
   if (hoy.preparar_manana.length > 0) {
-    // Cuántos se operan: en la línea del título de la sección (y una tarjeta por cada uno).
-    await expect(page.locator('[data-seccion="manana"] [data-linea]')).toContainText(
-      `${hoy.preparar_manana.length} ${hoy.preparar_manana.length === 1 ? "se opera" : "se operan"} mañana`,
+    // Cuántos se operan: la cuenta en su pestaña (y una tarjeta por cada uno).
+    await expect(page.locator('[data-pestana="manana"]')).toContainText(
+      `Mañana${hoy.preparar_manana.length}`,
     );
     await expect(manana.locator("[data-manana]")).toHaveCount(hoy.preparar_manana.length);
   } else {
     await expect(manana.getByText("Nadie se opera mañana")).toBeVisible();
   }
-  // «El piso ahora»: la carga real sobre las camas censables (ocupación de la base, 0243).
+  // El mosaico de Ocupación: la carga real sobre las camas censables (ocupación de la base, 0243).
   if (hoy.ocupacion?.camas_censables) {
-    const piso = page.getByRole("region", { name: "El piso ahora" });
-    await expect(
-      piso.getByText(
-        `${hoy.ocupacion.carga_real ?? hoy.ocupacion.pacientes ?? hoy.ocupacion.estancias_activas}/${hoy.ocupacion.camas_censables} camas`,
-        { exact: false },
-      ),
-    ).toBeVisible();
+    const piso = page.locator('[data-seccion="piso"]');
+    await expect(piso).toContainText(
+      `${hoy.ocupacion.carga_real ?? hoy.ocupacion.pacientes ?? hoy.ocupacion.estancias_activas}/${hoy.ocupacion.camas_censables}`,
+    );
   }
 
   // Al tocar un grave, su lista; al tocar el nombre, la ficha con el siguiente paso.
