@@ -431,7 +431,8 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t?.closest("input, textarea, select, [contenteditable='true'], dialog")) return;
-      if (document.querySelector("dialog[open]")) return;
+      // Un diálogo que ya sale (inerte desde su primer cuadro de salida) no se traga el teclado.
+      if (document.querySelector("dialog[open]:not([inert]):not([data-cerrando])")) return;
       if (fichaDe) return;
       const tarjeta = () =>
         raiz.current?.querySelector<HTMLElement>("[data-actual][data-tarjeta-pase]") ?? null;
