@@ -1,0 +1,150 @@
+import { bien, FECHA, mal, mensajeDeBase, type Salida, type SesionJefe } from "./comun";
+
+/**
+ * Casos de uso del acceso (0080–0082): equipos y enlaces de las personas, rotantes, PIN,
+ * suplencias de jefatura y avisos del jefe. Las bajas son lógicas (revocada_en, anulado_en).
+ *
+ * La URL pública de un enlace no se arma aquí: depende de las cabeceras de la petición (Next),
+ * así que la acción la construye con el token que devuelve el caso de uso.
+ */
+
+/**
+ * Cierra los equipos de esa persona en el servicio (app.fn_cerrar_equipos_de, 0801): sus
+ * teléfonos se cierran; la computadora del piso solo se bloquea y queda sin nombre.
+ */
+export async function cerrarDispositivosDe(
+  s: SesionJefe,
+  personaId: string,
+): Promise<Salida<number>> {
+  const { data, error } = await s.cliente
+    .schema("app")
+    .rpc("fn_cerrar_equipos_de", { persona: personaId });
+  if (error) return mal(mensajeDeBase(error));
+  return bien(data ?? 0);
+}
+
+/** Texto del error al crear el enlace personal de alguien, según el código de la base. */
+export function mensajeDeEnlacePersona(code: string | undefined): string {
+  return code === "P0002"
+    ? "Esa persona no está activa en el servicio."
+    : code === "42501"
+      ? "No tienes permiso para este cambio."
+      : "No se pudo crear el enlace. Vuelve a intentarlo.";
+}
+
+/** Revoca el enlace personal de alguien: sus dispositivos de ese enlace quedan fuera. */
+export async function revocarEnlacePersona(
+  s: SesionJefe,
+  personaId: string,
+): Promise<Salida<number>> {
+  const { data, error } = await s.cliente
+    .schema("app")
+    .rpc("fn_revocar_enlace_persona", { persona: personaId });
+  if (error) return mal(mensajeDeBase(error));
+  return bien(data ?? 0);
+}
+
+/** Cierra un dispositivo (celular perdido, residente que rotó). */
+export async function revocarDispositivo(s: SesionJefe, sesionId: string): Promise<Salida> {
+  const { error } = await s.cliente
+    .from("sesiones_dispositivo")
+    .update({ revocada_en: new Date().toISOString() })
+    .eq("id", sesionId)
+    .is("revocada_en", null);
+  if (error) return mal(mensajeDeBase(error));
+  return bien(undefined);
+}
+
+/**
+ * Residente rotante y su fecha de fin: desde el día siguiente su acceso se apaga solo. Sin fecha
+ * sigue siendo rotante si `rotante` es true (fin opcional).
+ */
+export async function cambiarRotacion(
+  s: SesionJefe,
+  personaId: string,
+  rotante: boolean,
+  fin: string | null,
+): Promise<Salida<{ rotante: boolean; fin: string | null }>> {
+  if (fin !== null && !FECHA.test(fin)) return mal("Elige una fecha.");
+  const { data: antes } = await s.cliente
+    .from("residentes")
+    .select("rotante, fin_rotacion")
+    .eq("personal_id", personaId)
+    .maybeSingle();
+  if (!antes) return mal("No se encontró al residente.");
+  const { error } = await s.cliente
+    .from("residentes")
+    .update({ rotante: rotante || fin !== null, fin_rotacion: fin })
+    .eq("personal_id", personaId);
+  if (error) return mal(mensajeDeBase(error));
+  return bien({ rotante: antes.rotante, fin: antes.fin_rotacion });
+}
+
+/** Quita el bloqueo del PIN de alguien (5 intentos fallidos) al instante. */
+export async function desbloquearPin(s: SesionJefe, personaId: string): Promise<Salida> {
+  const { error } = await s.cliente.schema("app").rpc("fn_desbloquear_pin", { persona: personaId });
+  if (error) return mal(mensajeDeBase(error));
+  return bien(undefined);
+}
+
+/** Nombra suplente de jefatura a un médico de base por fechas (solo el titular). */
+export async function nombrarSuplente(
+  s: SesionJefe,
+  personaId: string,
+  desde: string,
+  hasta: string,
+): Promise<Salida<{ id: string }>> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || hasta < desde)
+    return mal("Elige las fechas (la final no puede ser antes de la inicial).");
+  const { data, error } = await s.cliente
+    .from("suplencias_jefatura")
+    .insert({
+      unidad_id: s.jefe.unidadId,
+      servicio_id: s.jefe.servicioId,
+      personal_id: personaId,
+      desde,
+      hasta,
+    })
+    .select("id")
+    .single();
+  if (error || !data)
+    return mal(
+      error?.code === "42501"
+        ? "Solo el jefe titular nombra suplentes."
+        : error?.code === "22023"
+          ? "El suplente debe ser un médico de base activo."
+          : "No se pudo guardar.",
+    );
+  return bien({ id: data.id });
+}
+
+/** Anula una suplencia (no se borra: queda en la bitácora). */
+export async function anularSuplencia(s: SesionJefe, id: string): Promise<Salida> {
+  const { error } = await s.cliente
+    .from("suplencias_jefatura")
+    .update({ anulado_en: new Date().toISOString() })
+    .eq("id", id)
+    .is("anulado_en", null);
+  if (error) return mal(mensajeDeBase(error));
+  return bien(undefined);
+}
+
+/**
+ * Enlace de la computadora compartida del piso (nombre + PIN). Saca a las computadoras
+ * anteriores. Devuelve el token en claro, una sola vez; la acción arma la URL pública.
+ */
+export async function crearEnlacePiso(s: SesionJefe): Promise<Salida<{ token: string }>> {
+  const { data, error } = await s.cliente.schema("app").rpc("fn_crear_enlace_piso");
+  if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo crear el enlace.");
+  return bien({ token: data });
+}
+
+/** Marca leído un aviso del jefe. */
+export async function marcarAvisoJefe(s: SesionJefe, id: string): Promise<Salida> {
+  const { error } = await s.cliente
+    .from("notificaciones")
+    .update({ leida_en: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return mal(mensajeDeBase(error));
+  return bien(undefined);
+}
