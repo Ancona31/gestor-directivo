@@ -4,7 +4,7 @@ import { Esqueleto } from "@/componentes/ui";
 import { leerMiAcceso } from "./datos";
 import { MiAcceso } from "./MiAcceso";
 
-export const metadata: Metadata = { title: "Mi acceso" };
+export const metadata: Metadata = { title: "Mi cuenta" };
 
 /**
  * «Mi acceso» (docs/especificacion/acceso.md §6 bis; maqueta H1): la foto, el PIN, la huella o cara
@@ -22,5 +22,6 @@ export default function PaginaMiAcceso() {
 }
 
 async function Contenido() {
-  return <MiAcceso {...await leerMiAcceso()} />;
+  // «Mi cuenta» (Configuración, entrega 2A): el proveedor sigue aquí, con el nombre nuevo.
+  return <MiAcceso {...await leerMiAcceso()} titulo="Mi cuenta" />;
 }

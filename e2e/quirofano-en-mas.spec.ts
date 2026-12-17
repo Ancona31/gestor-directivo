@@ -41,8 +41,9 @@ async function deMasAQuirofano(page: Page, telefono: boolean) {
   await expect(quirofano).toHaveAttribute("href", "/quirofano");
   // Va después de lo del piso (Pendientes, Modo pendientes, Entrega de guardia) y antes de lo personal.
   const titulos = (await renglonesDeMas(page).allInnerTexts()).map((t) => t.split("\n")[0]);
-  expect(titulos.indexOf("Quirófano")).toBeLessThan(titulos.indexOf("Tema"));
-  expect(titulos.indexOf("Quirófano")).toBeLessThan(titulos.indexOf("Mi acceso"));
+  // «Mi acceso» y «Tema» se reúnen en «Mi cuenta» (Configuración, entrega 2A).
+  expect(titulos.indexOf("Quirófano")).toBeLessThan(titulos.indexOf("Mi cuenta"));
+  expect(titulos).not.toContain("Tema");
   expect(titulos.indexOf("Quirófano")).toBeGreaterThan(titulos.indexOf("Pendientes"));
   if (titulos.includes("Modo pendientes"))
     expect(titulos.indexOf("Quirófano")).toBeGreaterThan(titulos.indexOf("Modo pendientes"));
@@ -113,7 +114,8 @@ for (const tamano of [
       await entrarJefe(page, j);
       await page.goto("/hoy");
       await abrirMas(page);
-      await expect(page.getByRole("link", { name: /Tema/ })).toBeVisible();
+      // «Mi cuenta» reúne Mi acceso y Tema (entrega 2A).
+      await expect(page.getByRole("link", { name: /Mi cuenta/ })).toBeVisible();
       await expect(renglonesDeMas(page).filter({ hasText: "Quirófano" })).toHaveCount(0);
       if (tamano.telefono) {
         await page.getByRole("button", { name: /Bloque: Piso/ }).click();

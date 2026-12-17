@@ -4,9 +4,14 @@ import {
   AJUSTES,
   buscarAjustes,
   GRUPOS_PISO,
+  GRUPOS_QUIROFANO,
+  padreEnConfiguracion,
   PARTES,
   parteDeRuta,
+  PESTANAS_PERSONAS,
   RUTA_CONFIGURACION,
+  RUTA_SOLICITUDES,
+  rutaFichaPersona,
 } from "./configuracion";
 
 describe("Configuración en siete partes", () => {
@@ -62,5 +67,63 @@ describe("Configuración en siete partes", () => {
   it("todo ajuste vive en una parte que existe", () => {
     const claves = new Set(PARTES.map((p) => p.clave));
     for (const a of AJUSTES) expect(claves.has(a.parte)).toBe(true);
+  });
+
+  it("Personas y acceso en seis pestañas; Solicitudes es la página de la parte (entrega 2A)", () => {
+    expect(PESTANAS_PERSONAS.map((p) => p.etiqueta)).toEqual([
+      "Solicitudes",
+      "Médicos de base",
+      "Residentes",
+      "Colegiada",
+      "Proveedores",
+      "Equipos",
+    ]);
+    expect(RUTA_SOLICITUDES).toBe("/configuracion/personas");
+    // Cada pestaña vuelve, como Solicitudes, a Configuración (solo en el teléfono).
+    for (const p of PESTANAS_PERSONAS)
+      expect(padreEnConfiguracion(p.href)).toEqual({
+        href: RUTA_CONFIGURACION,
+        etiqueta: "Configuración",
+        soloTelefono: true,
+      });
+    // La ficha de una persona vuelve a su pestaña, también en escritorio.
+    const ficha = rutaFichaPersona("residente", "abc");
+    expect(ficha).toBe("/configuracion/personas/residentes/abc");
+    expect(padreEnConfiguracion(ficha)).toEqual({
+      href: "/configuracion/personas/residentes",
+      etiqueta: "Residentes",
+      soloTelefono: false,
+    });
+    expect(parteDeRuta(ficha)).toBe("personas");
+  });
+
+  it("Quirófano dentro del marco: sus cinco grupos vuelven a la parte", () => {
+    expect(GRUPOS_QUIROFANO.map((g) => g.etiqueta)).toEqual([
+      "Salas y turnos del quirófano",
+      "Servicios del hospital",
+      "Festivos",
+      "Vigencias del protocolo",
+      "Junta colegiada",
+    ]);
+    for (const g of GRUPOS_QUIROFANO) {
+      expect(g.href.startsWith("/configuracion/quirofano/")).toBe(true);
+      expect(padreEnConfiguracion(g.href)).toEqual({
+        href: "/configuracion/quirofano",
+        etiqueta: "Quirófano",
+        soloTelefono: true,
+      });
+    }
+  });
+
+  it("el buscador lleva a las pestañas y grupos nuevos", () => {
+    expect(buscarAjustes("autoriz")[0]?.href).toBe(RUTA_SOLICITUDES);
+    expect(buscarAjustes("invitar")[0]?.donde).toBe("Personas y acceso › Solicitudes");
+    expect(buscarAjustes("moderadores")[0]?.href).toBe("/configuracion/personas/colegiada");
+    expect(buscarAjustes("computadora del piso")[0]?.href).toBe("/configuracion/personas/equipos");
+    expect(buscarAjustes("festivos")[0]?.href).toBe("/configuracion/quirofano/festivos");
+    expect(buscarAjustes("junta")[0]?.href).toBe("/configuracion/quirofano/colegiada");
+    expect(buscarAjustes("mi cuenta")[0]?.href).toBe("/configuracion/cuenta");
+    // Nada del buscador lleva ya a la configuración de antes del quirófano.
+    expect(AJUSTES.some((a) => a.href.startsWith("/quirofano/configuracion"))).toBe(false);
   });
 });

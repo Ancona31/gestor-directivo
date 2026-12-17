@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
-import { RUTA_MI_ACCESO, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import {
   quirofanoEnMas,
   RUTA_MODO_PENDIENTES,
   RUTA_MODO_UNO_POR_UNO,
 } from "@/lib/navegacion/bloques";
+import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { CerrarSesion } from "./CerrarSesion";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Más" };
 
 /**
  * "Más" del bloque Piso (cuarta pestaña del teléfono): Modo pendientes (residentes), Entrega de
- * guardia, Quirófano (quien no tiene selector de bloques), Mi acceso (dispositivo propio) y cerrar
+ * guardia, Quirófano (quien no tiene selector de bloques), Mi cuenta (su acceso y el tema) y cerrar
  * sesión. En escritorio lo de Piso ya está en la barra lateral.
  */
 export default function PaginaMas() {
@@ -71,21 +71,19 @@ async function Contenido() {
                 titulo={quirofano.etiqueta}
               />
             ) : null}
-            {quien.miAcceso ? (
-              <FilaLista
-                href={RUTA_MI_ACCESO}
-                icono="persona"
-                colorIcono="gris"
-                titulo="Mi acceso"
-                detalle="PIN y este teléfono"
-              />
-            ) : null}
+            {/* Mi cuenta (Configuración, entrega 2A): reúne «Mi acceso» y «Tema». */}
             <FilaLista
-              href={RUTA_TEMA}
-              icono="luna"
-              colorIcono="indigo"
-              titulo="Tema"
-              detalle="Color del modo claro y claro u oscuro"
+              href={RUTA_PARTE.cuenta}
+              icono="persona"
+              colorIcono="gris"
+              titulo="Mi cuenta"
+              detalle={
+                quien.esJefe
+                  ? "Tu PIN, tu tema y salir"
+                  : quien.miAcceso
+                    ? "Tu PIN, tus equipos y el tema"
+                    : "Tema y salir"
+              }
             />
             <CerrarSesion esJefe={quien.esJefe} />
           </Lista>

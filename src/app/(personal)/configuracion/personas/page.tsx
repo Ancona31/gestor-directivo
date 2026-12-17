@@ -1,122 +1,54 @@
 import type { Metadata } from "next";
-import { FilaLista, Lista } from "@/componentes/ui";
-import { RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
-import { contextoAcceso } from "@/lib/datos/acceso";
-import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
-import { plural } from "../../_piso/formato";
-import {
-  jefeDeLaPeticion,
-  leerAvisosAcceso,
-  leerDispositivos,
-  leerPlantilla,
-  RUTA_DISPOSITIVOS,
-} from "../../jefatura/datos";
-import { PaginaDelJefe, PantallaDeConfiguracion } from "../_comun/piezas";
+import { cuandoCorto } from "@/lib/dominio/tablero";
+import { RUTA_SOLICITUDES } from "@/lib/navegacion/configuracion";
+import { hora } from "../../_piso/formato";
+import { AvisosAcceso } from "../../jefatura/_componentes/AvisosAcceso";
+import { leerAvisosAcceso } from "../../jefatura/datos";
+import { leerAccesos } from "../../jefatura/accesos/datos";
+import { PaginaDelJefe } from "../_comun/piezas";
+import { PantallaPersonas } from "./_personas/PantallaPersonas";
+import { Solicitudes } from "./_personas/Solicitudes";
 
 export const metadata: Metadata = { title: "Personas y acceso · Configuración" };
 
 /**
- * Personas y acceso (entrega 1): índice de las pantallas de siempre. Las pestañas por tipo y la
- * ficha única de la propuesta llegan después; aquí cada renglón lleva a la pantalla actual.
+ * Personas y acceso › Solicitudes (entrega 2A; propuesta configuracion-organizacion §3.1): quienes
+ * se registraron con el enlace del servicio y esperan, con «Autorizar» de un toque, e «Invitar con
+ * un enlace». El aviso del tablero («N personas esperan tu autorización») y la barra llevan aquí.
+ * Autorizan el jefe titular y su suplente; «Cambiar enlace…» solo el titular (lo decide la pieza de
+ * Acceso y, de nuevo, la base).
  */
 export default function PaginaPersonas() {
   return (
-    <PaginaDelJefe activo={RUTA_PARTE.personas} titulo="Personas y acceso">
+    <PaginaDelJefe activo={RUTA_SOLICITUDES} titulo="Personas y acceso">
       <Contenido />
     </PaginaDelJefe>
   );
 }
 
-const ATENCION = "font-semibold text-naranja-texto";
-
 async function Contenido() {
-  const { cliente } = await jefeDeLaPeticion();
-  const [{ personas }, dispositivos, accesos, acceso] = await Promise.all([
-    leerPlantilla(),
-    leerDispositivos(),
-    leerAvisosAcceso(),
-    contextoAcceso(cliente).catch(() => null),
-  ]);
-  const activos = personas.filter((p) => p.activo && p.tipo !== "jefe");
-  const medicos = activos.filter((p) => p.tipo === "medico_base").length;
-  const residentes = activos.filter((p) => p.tipo === "residente").length;
-  const sinGuardia = activos.filter((p) => p.tipo === "residente" && !p.guardia).length;
+  const [lectura, accesos] = await Promise.all([leerAccesos(), leerAvisosAcceso()]);
+  const ahora = new Date();
+  const cuando: Record<string, string> = {};
+  for (const a of accesos.avisos) cuando[a.id] = cuandoCorto(a.creado, ahora);
+  for (const p of accesos.pinesSinAviso)
+    cuando[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
+  const esperan = lectura.solicitudes.filter((s) => s.estado === "pendiente").length;
   return (
-    <PantallaDeConfiguracion titulo="Personas y acceso">
-      <Lista titulo="Personas">
-        <FilaLista
-          href="/jefatura/plantilla"
-          icono="estetoscopio"
-          colorIcono="indigo"
-          titulo="Médicos de base"
-          detalle={medicos ? plural(medicos, "activo", "activos") : "Ninguno dado de alta"}
-        />
-        <FilaLista
-          href="/jefatura/residentes"
-          icono="personas"
-          colorIcono="indigo"
-          titulo="Residentes"
-          detalle={
-            sinGuardia ? (
-              <span className={ATENCION}>
-                {plural(sinGuardia, "residente", "residentes")} sin guardia
-              </span>
-            ) : residentes ? (
-              plural(residentes, "activo", "activos")
-            ) : (
-              "Ninguno dado de alta"
-            )
-          }
-        />
-        {/* Colegiada (0810): el jefe titular la estrena o, si la modera, la administra. El
-            suplente no la ve aquí (como antes en Configuración). */}
-        {acceso?.grupo === "jefe" || acceso?.esModerador ? (
-          <FilaLista
-            href={RUTA_COLEGIADA}
-            icono="personas"
-            colorIcono="indigo"
-            titulo="Colegiada"
-            detalle={
-              acceso.esModerador
-                ? "Médicos y asistentes de otros servicios del hospital"
-                : "Estrénala para los otros servicios del hospital"
-            }
-          />
-        ) : null}
-      </Lista>
-      <Lista titulo="Acceso">
-        <FilaLista
-          href="/jefatura/accesos"
-          icono="candado"
-          colorIcono="gris"
-          titulo="Accesos"
-          detalle={
-            accesos.pinesBloqueados ? (
-              <span className={ATENCION}>
-                {plural(accesos.pinesBloqueados, "PIN bloqueado", "PIN bloqueados")}
-              </span>
-            ) : (
-              "PIN, códigos, proveedores y dirección para entrar"
-            )
-          }
-        />
-        <FilaLista
-          href={RUTA_DISPOSITIVOS}
-          icono="telefono"
-          colorIcono="gris"
-          titulo="Dispositivos"
-          detalle={
-            accesos.dispositivosNuevos ? (
-              <span className={ATENCION}>
-                {plural(accesos.dispositivosNuevos, "dispositivo nuevo", "dispositivos nuevos")} por
-                revisar
-              </span>
-            ) : (
-              plural(dispositivos.length, "con acceso", "con acceso")
-            )
-          }
-        />
-      </Lista>
-    </PantallaDeConfiguracion>
+    <PantallaPersonas actual="solicitudes" esperan={esperan}>
+      <Solicitudes
+        lectura={lectura}
+        avisos={
+          accesos.avisos.length + accesos.pinesSinAviso.length ? (
+            <section
+              aria-label="Avisos de acceso"
+              className="esquina-continua overflow-hidden rounded-grupo bg-superficie py-1.5"
+            >
+              <AvisosAcceso avisos={accesos.avisos} pines={accesos.pinesSinAviso} cuando={cuando} />
+            </section>
+          ) : null
+        }
+      />
+    </PantallaPersonas>
   );
 }

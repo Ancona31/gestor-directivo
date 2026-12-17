@@ -140,7 +140,7 @@ test.describe("punto 3: el acceso a la entrega de las 05:00 a las 07:00 siguient
       await relojALas(page, s.servicioId, hora);
       await entrarComoResidente(page, s);
       await page.goto("/mas");
-      await expect(page.getByRole("link", { name: /Mi acceso|Tema/ }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: /Mi cuenta/ }).first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expect(page.getByRole("link", { name: "Entrega de guardia" })).toHaveCount(
         visible ? 1 : 0,

@@ -601,8 +601,9 @@
 }
 .cq-rejilla {
   display: grid;
-  grid-template-columns: 88px repeat(7, minmax(88px, 1fr));
-  min-width: calc(88px + 7 * 88px);
+  /* 96px por día: «Traumatología» cabe entera en su casilla (88px la partía a media palabra). */
+  grid-template-columns: 88px repeat(7, minmax(96px, 1fr));
+  min-width: calc(88px + 7 * 96px);
 }
 .cq-rejilla > .dh,
 .cq-rejilla > .th {

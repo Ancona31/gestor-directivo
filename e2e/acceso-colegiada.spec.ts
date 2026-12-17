@@ -160,11 +160,19 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   const zoe = `Enf. Zoe Ejemplo ${sufijo}`;
   const jefe = await entrarJefeConHuella(browser, j);
 
-  // Configuración › Personas y acceso lleva a la colegiada; el jefe titular la estrena.
+  // Configuración › Personas y acceso › Colegiada (entrega 2A): el jefe titular la estrena ahí y
+  // la lista de la colegiada aparece en la misma pestaña.
   await jefe.page.goto("/configuracion/personas");
-  await jefe.page.getByRole("link", { name: /Colegiada/ }).click();
-  await expect(jefe.page).toHaveURL(/\/colegiada$/);
+  await jefe.page
+    .getByRole("navigation", { name: "Tipos de persona" })
+    .getByRole("link", { name: "Colegiada" })
+    .click();
+  await expect(jefe.page).toHaveURL(/\/configuracion\/personas\/colegiada$/);
   await jefe.page.getByRole("button", { name: "Estrenar la colegiada" }).click();
+  await expect(jefe.page.getByRole("region", { name: "Moderadores" })).toBeVisible();
+  await expect(jefe.page.getByText("Aún no hay nadie en la colegiada")).toBeVisible();
+  // Y en /colegiada, como siempre.
+  await jefe.page.goto("/colegiada");
   await expect(jefe.page.getByRole("heading", { name: "Colegiada", exact: true })).toBeVisible();
   await expect(jefe.page.getByText("Aún no hay nadie en la colegiada")).toBeVisible();
 
