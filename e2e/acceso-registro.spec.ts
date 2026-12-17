@@ -219,7 +219,8 @@ test("colegiada: médico de otro servicio elige su servicio de la lista, el jefe
   // El jefe: en su bandeja, con el filtro «Colegiada».
   await page.goto("/configuracion/personas");
   const bandeja = page.locator("[data-bandeja-solicitudes]");
-  await bandeja.getByText("Colegiada", { exact: true }).click();
+  await bandeja.locator("label").filter({ hasText: /^Colegiada$/ }).click();
+  await expect(bandeja.getByRole("radio", { name: "Colegiada" })).toBeChecked();
   const renglon = bandeja.locator("[data-solicitud]").filter({ hasText: nombre });
   await expect(renglon).toContainText("Médico · Anestesiología E2E");
   await renglon.getByRole("button", { name: `Autorizar a ${nombre}` }).click();
