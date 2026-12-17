@@ -111,6 +111,10 @@ describe("BuscadorCie", () => {
       expect(html).toMatch(/id="l-g0"[^>]*>Colecistectomía laparoscópica</);
       expect(html).toMatch(/id="l-g1"[^>]*>Plastia umbilical</);
       expect(html).toMatch(/id="l-g2"[^>]*>Otras coincidencias</);
+      // El lector sabe que el grupo de un procedimiento es de sugerencias; el de «Otras», no.
+      expect(html.match(/<span class="sr-only">: sugeridas<\/span>/g)).toHaveLength(2);
+      // Ningún renglón repite «sugerida»: lo dice su encabezado.
+      expect(html).not.toMatch(/>sugerida</);
       // Lo del catálogo va al final; cada opción conserva su índice (su lugar) para el teclado.
       expect(html.indexOf("Plastia umbilical")).toBeLessThan(html.indexOf("54.11"));
       expect(html).toMatch(/id="l-3"[^>]*data-codigo="54.11"/);
@@ -143,6 +147,9 @@ describe("BuscadorCie", () => {
       const html = lista(r, false);
       expect(html).toMatch(/id="l-g0"[^>]*>Sugeridas</);
       expect(html).toMatch(/id="l-g1"[^>]*>Otras coincidencias</);
+      // Bajo «Sugeridas» el renglón no repite la palabra ni la marca de lector de procedimiento.
+      expect(html).not.toMatch(/>sugerida</);
+      expect(html).not.toContain(": sugeridas");
       expect(html.indexOf('data-codigo="38.59"')).toBeLessThan(html.indexOf('data-codigo="77.59"'));
       expect(html.match(/data-codigo="38.59"/g)).toHaveLength(1);
       expect(html).toMatch(/id="l-0"[^>]*data-codigo="38.59"/);
