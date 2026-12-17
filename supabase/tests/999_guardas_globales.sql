@@ -1490,7 +1490,9 @@ begin
     ('app.enlace_publico_de(uuid)', '{authenticated}'),
     ('app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', '{authenticated}'),
     ('app.fn_enlace_envio_automatico(boolean)', '{authenticated}'),
-    ('app.programacion_publica(bytea, text)', '{service_role}');
+    ('app.programacion_publica(bytea, text)', '{service_role}'),
+    -- 1002 · Identidad (logos) del acta de la colegiada: quien ve la colegiada, solo lectura (E4G).
+    ('app.identidad_de_la_colegiada()', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

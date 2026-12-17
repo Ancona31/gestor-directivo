@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { Alerta, Boton, copiarTexto, Icono, Interruptor } from "@/componentes/ui";
+import { Alerta, Boton, Icono, Interruptor } from "@/componentes/ui";
+import { BotonesEnlace } from "@/componentes/quirofano/CompartirEnlace";
 import type { Actas, ResumenActa } from "@/lib/datos/quirofano/colegiada-directorio";
 import {
   momentoLargo,
@@ -85,17 +86,10 @@ export function EnlaceYActas({
                 </small>
               </span>
               {enlace.url ? (
-                <Boton
-                  variante="tintado"
-                  tamano="compacto"
-                  icono="copiar"
-                  onClick={async () => {
-                    if (await copiarTexto(enlace.url as string))
-                      avisar({ titulo: "Enlace copiado" });
-                  }}
-                >
-                  Copiar enlace
-                </Boton>
+                <BotonesEnlace
+                  url={enlace.url}
+                  alAviso={(titulo, tono = "verde") => avisar({ titulo, tono })}
+                />
               ) : null}
             </div>
             <div className="cq-fila">

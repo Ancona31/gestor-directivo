@@ -102,6 +102,15 @@ async function cerrarConUnaCirugia(page: Page, u: string) {
   await ciclo(page).getByRole("button", { name: "Cerrar colegiada" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Cerrar", exact: true }).click();
   await expect(ciclo(page).locator(".qc-fase")).toHaveText("Cerrada");
+  // El resumen del cierre ofrece ahí mismo copiar y compartir el enlace (E4G), sin encimados.
+  const resumen = page.getByRole("dialog", { name: "Colegiada cerrada" });
+  await expect(resumen).toContainText("Quedó autorizada 1 cirugía.");
+  await expect(resumen.getByRole("button", { name: "Copiar enlace" })).toBeVisible();
+  await expect(resumen.getByRole("button", { name: "Compartir" })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await colisiones(page)).toEqual([]);
+  await resumen.getByRole("button", { name: "Listo" }).click();
+  await expect(resumen).toBeHidden();
 }
 
 test.describe("escritorio 1280", () => {
@@ -251,6 +260,9 @@ test.describe("escritorio 1280", () => {
     await expect(enlace).toContainText("/programacion/");
     const url = (await enlace.locator(".ea-url").textContent())!.trim();
     expect(psql(`select count(*) from public.colegiada_actas where unidad_id = '${u}'`)).toBe("1");
+    // «Compartir»: sin hoja de compartir (computadora) copia el enlace con su aviso.
+    await enlace.getByRole("button", { name: "Compartir" }).click();
+    await expect(aviso(page)).toContainText("Enlace copiado");
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/1280-colegiada.png`, fullPage: true });
 
     // El PDF del acta (estética del censo) sale con la sesión.
@@ -359,6 +371,9 @@ test("sin elementos encimados en personas, colegiada y enlace: 1440, 1280, 820 y
         });
       await page.goto("/quirofano/configuracion/colegiada");
       await expect(page.locator("[data-acta]")).toBeVisible();
+      await expect(
+        page.locator("[data-enlace-publico]").getByRole("button", { name: "Compartir" }),
+      ).toBeVisible();
       await page.waitForTimeout(300);
       for (const f of await colisiones(page)) fallas.push(`${marca} colegiada: ${f}`);
       const lado = await page.evaluate(

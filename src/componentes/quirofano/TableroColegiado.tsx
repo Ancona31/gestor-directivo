@@ -80,6 +80,8 @@ import { DetalleColegiada } from "./DetalleColegiada";
 import { ElegirAlSoltar, type SoltarEncima } from "./ElegirAlSoltar";
 import { HojaCargarColegiada, type ModoCarga } from "./HojaCargarColegiada";
 import { HojaProgramar } from "./HojaProgramar";
+import { HojaSolicitarAgregar } from "./HojaSolicitarAgregar";
+import { Resultado } from "./Piezas";
 import { PanelJunta, type PestanaJunta } from "./PanelJunta";
 import { TableroDia, TableroSemana, type PropsVistaTablero } from "./Tableros";
 import { ContenidoCopia } from "./TarjetaCirugia";
@@ -179,7 +181,14 @@ export function TableroColegiado({
     modo: ModoCarga;
     servicio: string | null;
   } | null>(null);
-  const [elegir, setElegir] = useState<{ lugar: LugarSala; servicio: string | null } | null>(null);
+  /** Elegir de la lista de listos; `solicitud`: tras el cierre, se pide (solo consulta externa). */
+  const [elegir, setElegir] = useState<{
+    lugar: LugarSala;
+    servicio: string | null;
+    solicitud?: boolean;
+  } | null>(null);
+  /** «Solicitar agregar» a un paciente de la cola de consulta externa (tras el cierre). */
+  const [pedir, setPedir] = useState<{ pacienteId: string; lugar: LugarSala } | null>(null);
   const [hoja, setHoja] = useState<{ pacienteId: string; lugar: LugarSala } | null>(null);
   const [moviendo, setMoviendo] = useState<string | null>(null);
   /** «Solicitar cambio · mover» (tras el cierre): el motivo, mientras se toca el lugar nuevo. */
@@ -479,7 +488,11 @@ export function TableroColegiado({
     const corto = t.sesion.moderador || t.sesion.grupo === "colegiada_medico";
     const p = permisoEn(t, tramo, servicio);
     const modo: ModoCarga = p.solicitud ? "solicitud" : p.trasCierre ? "posterior" : "cargar";
-    if (deLista) setElegir({ lugar, servicio });
+    // Tras el cierre, el jefe o su suplente de un servicio de Argus piden agregar de su cola de
+    // consulta externa (0988: fn_solicitar_cambio con cirugia_id); los de piso van a sus salas.
+    if (p.solicitud && !t.sesion.moderador && listos)
+      setElegir({ lugar, servicio, solicitud: true });
+    else if (deLista) setElegir({ lugar, servicio });
     else if (corto) setCargar({ lugar, modo, servicio });
   };
 
@@ -858,11 +871,47 @@ export function TableroColegiado({
       <Hoja
         abierto={!!elegir}
         alCerrar={() => setElegir(null)}
-        titulo="¿A quién programas aquí?"
+        titulo={elegir?.solicitud ? "¿A quién pides agregar?" : "¿A quién programas aquí?"}
         descripcion={elegir ? lugarTxt(elegir.lugar) : undefined}
       >
         <div className="qx" data-elegir-paciente="">
-          {listos && listos.piso.length + listos.externa.length ? (
+          {elegir?.solicitud ? (
+            <div data-elegir-solicitud="">
+              <Resultado tono="aviso" titulo="La colegiada ya se cerró">
+                Se pide al moderador.
+              </Resultado>
+              {listos?.externa.length ? (
+                <>
+                  <div className="qx-gt">Consulta externa</div>
+                  <div className="qx-grp">
+                    {listos.externa.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="qx-set"
+                        onClick={() => {
+                          setPedir({ pacienteId: p.id, lugar: elegir.lugar });
+                          setElegir(null);
+                        }}
+                      >
+                        <span className="qx-k">
+                          {p.paciente}
+                          <small>{p.procedimiento || "Consulta externa"}</small>
+                        </span>
+                        <Icono
+                          nombre="chevron-derecha"
+                          tamano={16}
+                          className="text-texto-cuaternario"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="qx-qempty">Tu cola de consulta externa está vacía.</div>
+              )}
+            </div>
+          ) : listos && listos.piso.length + listos.externa.length ? (
             <>
               <div className="qx-gt">Tu lista de listos</div>
               <div className="qx-grp">
@@ -920,6 +969,33 @@ export function TableroColegiado({
           ) : null}
         </div>
       </Hoja>
+
+      <HojaSolicitarAgregar
+        abierto={!!pedir}
+        tablero={t}
+        paciente={
+          pedir && listos ? (listos.externa.find((p) => p.id === pedir.pacienteId) ?? null) : null
+        }
+        lugar={pedir?.lugar ?? null}
+        alCancelar={() => setPedir(null)}
+        alSolicitar={async (d) => {
+          const ref = pedir ? listos?.referencias.get(pedir.pacienteId) : null;
+          if (!ref || ref.origen !== "externa") return "Ese paciente ya no está en tu cola.";
+          const r = await solicitarCambioAccion({
+            tipo: "agregar",
+            lugar: d.lugar,
+            cirugiaId: ref.cirugiaId,
+            duracionMin: d.duracionMin,
+            motivo: d.motivo,
+            clave: crypto.randomUUID(),
+          }).catch(fallaDeAccionCallada);
+          if (!r) return "No se pudo. Vuelve a intentarlo.";
+          if (!r.ok) return r.mensaje;
+          setPedir(null);
+          tras(r, "Solicitud enviada al moderador");
+          return null;
+        }}
+      />
 
       <HojaProgramar
         abierto={!!hoja}

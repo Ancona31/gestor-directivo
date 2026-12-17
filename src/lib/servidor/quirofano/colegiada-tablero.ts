@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { contextoAcceso } from "@/lib/datos/acceso";
@@ -12,6 +13,8 @@ import {
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import { registrarIntento } from "@/lib/servidor/privilegiado/acceso";
+import { origenPublico } from "@/lib/servidor/origen";
+import { trasCerrarColegiada } from "./envio-enlace";
 import {
   consultaConfigurada,
   FRENO_SUGERENCIAS,
@@ -401,17 +404,20 @@ export async function anularSuspendidaAccion(id: string): Promise<ResultadoColeg
 export async function cerrarJuntaAccion(
   cicloId: string,
   versionActual?: number | null,
-): Promise<ResultadoColegiada<{ autorizadas: number }>> {
+): Promise<ResultadoColegiada<{ autorizadas: number; enlace: string | null }>> {
   if (!esId(cicloId)) return DATOS;
   const cliente = await clienteServidor();
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_cerrar_colegiada", { p_ciclo: cicloId, p_version: version(versionActual) });
   if (error) return fallo(error);
+  // Como el cierre desde el encabezado (colegiada.ts): el enlace del ciclo y su envío encargado.
+  const enlace = await trasCerrarColegiada(cliente, cicloId, origenPublico(await headers()));
   return {
     ok: true,
     avisos: [],
     autorizadas: Number((data as { autorizadas?: number } | null)?.autorizadas ?? 0),
+    enlace,
   };
 }
 

@@ -46,3 +46,11 @@ export function ponerFotoActaEnLaBase(cliente: ClienteSupabase, actaId: string, 
 export function fotoActaEnLaBase(cliente: ClienteSupabase, actaId: string) {
   return cliente.schema("app").rpc("foto_acta", { p_acta: actaId });
 }
+
+/**
+ * La identidad (renglones y rutas de los logos) del servicio anfitrión de la colegiada de la
+ * sesión, para el acta (app.identidad_de_la_colegiada, 1002: quien ve la colegiada; solo lectura).
+ */
+export function identidadDeLaColegiadaEnLaBase(cliente: ClienteSupabase) {
+  return cliente.schema("app").rpc("identidad_de_la_colegiada");
+}

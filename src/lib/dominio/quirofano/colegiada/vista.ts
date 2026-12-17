@@ -113,16 +113,19 @@ export function vistaColegiado(t: TableroColegiado, f: FiltrosColegiado): VistaC
     servicio: "la colegiada",
     colegiado: {
       dueno: (salaId, fecha, turno) => duenoDe(t, tramoDe(salaId, fecha, turno)),
-      huecoActivo: ({ salaId, fecha, turno }) =>
-        puedeCargar &&
-        fecha >= t.hoy &&
-        permisoEn(
+      // Se toca donde se puede cargar y, tras el cierre, donde el servicio puede SOLICITAR agregar
+      // (§5.1: de mañana en adelante; la base lo vuelve a revisar).
+      huecoActivo: ({ salaId, fecha, turno }) => {
+        if (!puedeCargar || fecha < t.hoy) return false;
+        const p = permisoEn(
           t,
           tramoDe(salaId, fecha, turno),
           t.sesion.moderador
             ? (tramoDe(salaId, fecha, turno)?.servicioHospitalId ?? t.sesion.servicioHospitalId)
             : t.sesion.servicioHospitalId,
-        ).ok,
+        );
+        return p.ok || (!!p.solicitud && fecha > t.hoy);
+      },
     },
   };
   const salas: SalaTablero[] = t.salas

@@ -152,6 +152,7 @@ export function TableroConectado({
   vistaInicial,
   urgencias,
   extrasBarra,
+  colegiadaTelefono,
   solicitaExterna = false,
   programarInicial = null,
 }: {
@@ -165,6 +166,8 @@ export function TableroConectado({
   urgencias?: ReactNode;
   /** «Sin cierre» (jefe). */
   extrasBarra?: ReactNode;
+  /** «Colegiada» (jefe y suplente), solo en el teléfono. */
+  colegiadaTelefono?: ReactNode;
   /**
    * Manda pacientes de consulta externa (jefe y médico de base): en el teléfono, «Mis solicitudes»
    * y «Solicitar cirugía» van en el menú de la barra (en la computadora están en la barra lateral).
@@ -392,6 +395,7 @@ export function TableroConectado({
       }
       urgencias={urgencias}
       extrasBarra={extrasBarra}
+      colegiadaTelefono={colegiadaTelefono}
       opcionesMenu={opcionesMenu}
       programarInicial={programarInicial}
       bandaDelDia={(fecha) => (
