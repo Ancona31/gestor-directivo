@@ -8,6 +8,7 @@
  */
 
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
+import { RUTA_SOLICITUDES } from "@/lib/navegacion/configuracion";
 
 /** Cookie httpOnly con el código del enlace que abrió este teléfono (lo deja /r/<código>). */
 export const COOKIE_REGISTRO = "gd_registro";
@@ -15,8 +16,11 @@ export const COOKIE_REGISTRO = "gd_registro";
 /** Página del formulario (a la que lleva /r/<código>). */
 export const RUTA_REGISTRO = "/registro";
 
-/** Sección de la bandeja en Jefatura › Accesos (el «Revisar» del tablero lleva aquí). */
-export const RUTA_BANDEJA = "/jefatura/accesos#solicitudes";
+/**
+ * La bandeja: Configuración › Personas y acceso › Solicitudes (entrega 2A; el «Revisar» del tablero
+ * lleva aquí). En Jefatura › Accesos sigue también, en su sección #solicitudes.
+ */
+export const RUTA_BANDEJA = RUTA_SOLICITUDES;
 
 /** Pendientes por servicio: con estas, el enlace deja de recibir hasta que Jefatura revise. */
 export const TOPE_PENDIENTES = 30;

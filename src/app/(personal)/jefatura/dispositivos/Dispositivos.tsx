@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Alerta, EstadoVacio, FilaLista, Lista, Menu, Pantalla } from "@/componentes/ui";
 import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { aparato } from "@/lib/acceso/accesos-jefatura";
@@ -25,27 +25,41 @@ const AMBITOS: Record<string, string> = {
  * suelto y se crea el enlace de la computadora del piso. Lo de cada persona (códigos, sus equipos,
  * su foto) vive en Jefatura › Accesos.
  */
-export function Dispositivos({ dispositivos }: { dispositivos: Dispositivo[] }) {
+export function Dispositivos({
+  dispositivos,
+  incrustado = false,
+}: {
+  dispositivos: Dispositivo[];
+  /**
+   * Dentro de otra pantalla (Configuración › Personas y acceso › Equipos, entrega 2A): sin su
+   * propia Pantalla ni el renglón «Ir a Accesos» (lo de cada persona está en su ficha, al lado).
+   * Por omisión, la pantalla de siempre.
+   */
+  incrustado?: boolean;
+}) {
   const [revocar, setRevocar] = useState<Dispositivo | null>(null);
   const [piso, setPiso] = useState<"confirmar" | string | null>(null);
   const { guardar, avisos, ocupado } = useCambios();
   const compartidas = dispositivos.filter((d) => d.compartida).length;
+  const Envoltura = incrustado ? SinPantalla : PantallaDispositivos;
   return (
-    <Pantalla titulo="Dispositivos" subtitulo="Quién tiene acceso en este momento">
+    <Envoltura>
       <div className="flex flex-col gap-8 pb-8">
         {avisos}
 
-        <Lista
-          titulo="Personas"
-          pie="Cada quien entra con su nombre y su PIN. Los códigos, sus equipos y su foto se ven en Accesos."
-        >
-          <FilaLista
-            href="/jefatura/accesos"
-            icono="candado"
-            colorIcono="gris"
-            titulo="Ir a Accesos"
-          />
-        </Lista>
+        {incrustado ? null : (
+          <Lista
+            titulo="Personas"
+            pie="Cada quien entra con su nombre y su PIN. Los códigos, sus equipos y su foto se ven en Accesos."
+          >
+            <FilaLista
+              href="/jefatura/accesos"
+              icono="candado"
+              colorIcono="gris"
+              titulo="Ir a Accesos"
+            />
+          </Lista>
+        )}
 
         <Lista
           titulo="Computadora del piso"
@@ -182,6 +196,18 @@ export function Dispositivos({ dispositivos }: { dispositivos: Dispositivo[] }) 
           },
         ]}
       />
+    </Envoltura>
+  );
+}
+
+function PantallaDispositivos({ children }: { children: ReactNode }) {
+  return (
+    <Pantalla titulo="Dispositivos" subtitulo="Quién tiene acceso en este momento">
+      {children}
     </Pantalla>
   );
+}
+
+function SinPantalla({ children }: { children: ReactNode }) {
+  return <>{children}</>;
 }

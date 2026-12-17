@@ -33,6 +33,30 @@ const nextConfig: NextConfig = {
       // Configuración en siete partes (propuesta configuracion-organizacion, entrega 1): la de
       // antes lleva a la nueva. Las pantallas de /jefatura/* siguen en su ruta.
       { source: "/jefatura/configuracion", destination: "/configuracion", permanent: false },
+      // Entrega 2A: Dispositivos es la pestaña Equipos de Personas y acceso, y los ajustes del
+      // quirófano viven en Configuración › Quirófano (las personas de la colegiada, en Personas y
+      // acceso › Colegiada). Las demás pantallas de /jefatura/* siguen en su ruta; las vigencias de
+      // solo lectura del médico de base, también (su página manda al jefe a la nueva).
+      {
+        source: "/jefatura/dispositivos",
+        destination: "/configuracion/personas/equipos",
+        permanent: false,
+      },
+      {
+        source: "/quirofano/configuracion",
+        destination: "/configuracion/quirofano/salas",
+        permanent: false,
+      },
+      {
+        source: "/quirofano/configuracion/:grupo(servicios|festivos|colegiada)",
+        destination: "/configuracion/quirofano/:grupo",
+        permanent: false,
+      },
+      {
+        source: "/quirofano/configuracion/personas",
+        destination: "/configuracion/personas/colegiada",
+        permanent: false,
+      },
     ];
   },
   turbopack: {

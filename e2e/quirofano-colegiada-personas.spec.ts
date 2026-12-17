@@ -132,12 +132,14 @@ test.describe("escritorio 1280", () => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
     const u = await estrenar(page, j);
+    // La ruta de antes lleva a Configuración › Personas y acceso › Colegiada (entrega 2A).
     await page.goto("/quirofano/configuracion/personas");
-    const pestanas = page.getByRole("navigation", { name: "Secciones de la configuración" });
-    await expect(pestanas.getByRole("link", { name: "Personas" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(page).toHaveURL(/\/configuracion\/personas\/colegiada$/);
+    await expect(
+      page
+        .getByRole("navigation", { name: "Tipos de persona" })
+        .getByRole("link", { name: "Colegiada" }),
+    ).toHaveAttribute("aria-current", "page");
     const lista = page.getByRole("navigation", { name: "Personas de la colegiada" });
     // De fábrica: el jefe (moderador) ya está.
     await expect(page.locator(".pe-renglon")).toHaveCount(1);

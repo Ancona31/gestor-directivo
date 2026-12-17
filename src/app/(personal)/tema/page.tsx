@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { deFilaBase } from "@/lib/apariencia/apariencia";
-import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
 import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { EditorTema } from "./EditorTema";
@@ -42,9 +41,8 @@ async function Contenido() {
   const fila = data?.[0];
   const volver = quien.esJefe
     ? { href: RUTA_PARTE.cuenta, etiqueta: "Mi cuenta" }
-    : quien.miAcceso
-      ? { href: RUTA_MI_ACCESO, etiqueta: "Mi acceso" }
-      : { href: "/hoy", etiqueta: "Resumen" };
+    : // Mi cuenta (entrega 2A): ahí se llega al tema desde «Más».
+      { href: RUTA_PARTE.cuenta, etiqueta: "Mi cuenta" };
   return (
     <EditorTema inicial={deFilaBase(fila)} editable={Boolean(fila?.editable)} volver={volver} />
   );

@@ -12,6 +12,7 @@ import {
 import type { EntregaTablero } from "@/lib/dominio/tablero";
 import { RUTA_ENTREGAS_ANTERIORES } from "@/lib/navegacion/bloques";
 import { avisoDeSolicitudes, RUTA_BANDEJA } from "@/lib/acceso/registro";
+import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import type { AvisosAcceso as DatosAvisos } from "../datos";
 import { AvisosAcceso } from "./AvisosAcceso";
 import { FallaLectura } from "./FallaLectura";
@@ -193,7 +194,7 @@ export function ZonaJefe({
         panel: (
           <>
             <AvisosAcceso avisos={accesos.avisos} pines={accesos.pinesSinAviso} cuando={cuando} />
-            <PieEnlace href="/jefatura/accesos">Accesos en Configuración</PieEnlace>
+            <PieEnlace href={RUTA_PARTE.personas}>Personas y acceso en Configuración</PieEnlace>
           </>
         ),
       });

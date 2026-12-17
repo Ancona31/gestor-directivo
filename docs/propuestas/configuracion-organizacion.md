@@ -141,3 +141,29 @@ Se corrige de paso: Vigencias dejará de mostrar a mano «Laboratorios · 30 dí
   - El suplente no ve hoy la fila «Colegiada» del engrane.
   - Los parámetros de acceso (equipos por persona, bloqueos) no tienen pantalla; si se quiere, irían en Personas y acceso › Equipos.
 - Reglas de interfaz: cero colisiones ni texto recortado a 360 px; la página nunca se desplaza de lado; burbuja en todo icono sin texto; poco texto y detalle al tocar.
+
+## 10. Construcción
+
+### Entrega 2A (rama `configuracion-personas`)
+
+- **Personas y acceso** en seis pestañas (`/configuracion/personas`: Solicitudes; `/medicos`,
+  `/residentes`, `/colegiada`, `/proveedores`, `/equipos`). La ficha única de cada persona vive en
+  `/configuracion/personas/<medicos|residentes>/<id>` (teléfono); en escritorio, al lado de la
+  lista (`?persona=`). Monta las piezas y acciones de siempre (Acceso, Plantilla, Dispositivos,
+  Colegiada); ninguna regla de permisos cambia.
+- **Quirófano** dentro del marco: `/configuracion/quirofano/<salas|servicios|festivos|vigencias|colegiada>`.
+  «Ajustes de quirófano» lleva ahí.
+- **Rutas de antes:**
+  - Redirigen (next.config.ts): `/jefatura/dispositivos` → Equipos; `/quirofano/configuracion`,
+    `/servicios`, `/festivos`, `/colegiada` → Configuración › Quirófano; `/quirofano/configuracion/personas`
+    → Personas y acceso › Colegiada. `/quirofano/configuracion/vigencias` manda al jefe a la nueva y
+    sigue siendo la vista de solo lectura del médico de base.
+  - Siguen sirviendo, sin cambios: `/jefatura/accesos` (dirección para entrar, plazo de los enlaces,
+    hoja de códigos), `/jefatura/plantilla` y `/jefatura/residentes` (tabla densa, copiar, alta y
+    ausencias). La navegación ya no lleva a ellas; sus enlaces y avisos de siempre no se rompen.
+  - El aviso del tablero «N personas esperan tu autorización» lleva a Solicitudes.
+  - Sin cambios: `/colegiada`, `/colegiada/personas` y `/colegiada/actas` (moderador sin jefatura y
+    gente de la colegiada).
+- **Mi cuenta:** «Más» del teléfono tiene un solo renglón «Mi cuenta» (`/configuracion/cuenta`). El
+  proveedor sigue en `/mi-acceso`, ahora titulado «Mi cuenta». La colegiada y el moderador sin
+  jefatura siguen con su acceso dentro de `/colegiada` (no se amplía el aislamiento).

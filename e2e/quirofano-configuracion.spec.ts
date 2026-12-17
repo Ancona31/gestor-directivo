@@ -238,7 +238,7 @@ test.describe("escritorio 1280", () => {
     await agregarSala(page);
     await fijar(page, "oftal");
     await expect(casilla(page, 1, "matutino")).toContainText("OFTA");
-    await page.getByRole("link", { name: "Servicios" }).click();
+    await page.goto(`${RUTA}/servicios`);
     await page.getByRole("button", { name: "OFTA Oftalmología" }).click();
     await expect(editor.getByText("Sala 1", { exact: true })).toBeVisible();
     await editor.getByRole("button", { name: "Quitar Oftalmología" }).click();

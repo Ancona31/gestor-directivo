@@ -44,9 +44,15 @@ async function Partes() {
     leerAvisosAcceso().catch(() => null),
   ]);
   const porRevisar = (accesos?.pinesBloqueados ?? 0) + (accesos?.dispositivosNuevos ?? 0);
+  const esperan = accesos?.solicitudes.length ?? 0;
   // Lo que pide algo va en naranja en lugar de la descripción (poco texto; el detalle, al tocar).
+  // Primero quien espera autorización (la pestaña Solicitudes abre la parte).
   const atencion: Partial<Record<string, string>> = {
-    personas: porRevisar ? `${plural(porRevisar, "acceso", "accesos")} por revisar` : undefined,
+    personas: esperan
+      ? `${plural(esperan, "persona espera", "personas esperan")} tu autorización`
+      : porRevisar
+        ? `${plural(porRevisar, "acceso", "accesos")} por revisar`
+        : undefined,
     // Sin tipo de hospital, una invitación sobria a elegirlo (de él salen nivel e indicadores).
     hospital: tipo && !tipo.tipo ? "Falta elegir el tipo de hospital" : undefined,
   };

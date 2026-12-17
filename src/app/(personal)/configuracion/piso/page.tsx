@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { jefeDeLaPeticion } from "../../jefatura/datos";
-import { ListaGruposPiso, PaginaDelJefe, PantallaDeConfiguracion } from "../_comun/piezas";
+import { ListaGrupos, PaginaDelJefe, PantallaDeConfiguracion } from "../_comun/piezas";
 
 export const metadata: Metadata = { title: "Piso · Configuración" };
 
@@ -21,7 +21,7 @@ async function Contenido() {
   await jefeDeLaPeticion();
   return (
     <PantallaDeConfiguracion titulo="Piso">
-      <ListaGruposPiso />
+      <ListaGrupos />
     </PantallaDeConfiguracion>
   );
 }

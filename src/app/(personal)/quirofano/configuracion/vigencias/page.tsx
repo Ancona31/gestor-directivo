@@ -7,6 +7,7 @@ import {
   RUTA_QUIROFANO,
   RUTA_VIGENCIAS_EXTERNA,
 } from "@/lib/navegacion/bloques";
+import { grupoQuirofano } from "@/lib/navegacion/configuracion";
 import { capturaDeLaPeticion, leerQuien } from "../../../_piso/datos";
 import { MarcoPiso } from "../../../_piso/MarcoPiso";
 import { Vigencias } from "../../_externa/Vigencias";
@@ -17,7 +18,8 @@ import "../_configuracion/configuracion.css";
 export const metadata: Metadata = { title: "Vigencias · Quirófano" };
 
 /**
- * Quirófano › Configuración › Vigencias (Q2B en la pantalla de Q1P): cuánto vale cada estudio del
+ * Quirófano › Configuración › Vigencias (Q2B en la pantalla de Q1P; el jefe, desde la entrega 2A
+ * de la Configuración, en Configuración › Quirófano › Vigencias del protocolo): cuánto vale cada estudio del
  * protocolo de consulta externa y el semáforo de espera. Son del SERVICIO, así que no pasa por la
  * puerta del anfitrión: el jefe o su suplente de cualquier servicio las cambia aquí, con las demás
  * pestañas de Configuración; el médico de base las ve en solo lectura en esta misma ruta (sin
@@ -35,6 +37,9 @@ export default function Pagina() {
 async function Contenido() {
   const [{ cliente }, quien] = await Promise.all([capturaDeLaPeticion(), leerQuien()]);
   if (!quien.esJefe && !puedeSolicitarExterna(quien.tipo)) redirect(RUTA_QUIROFANO);
+  // El jefe y su suplente las cambian en Configuración › Quirófano (entrega 2A); aquí queda la
+  // vista de solo lectura del médico de base.
+  if (quien.esJefe) redirect(grupoQuirofano("vigencias").href);
   const v = await leerVigenciasExterna(cliente).catch(() => null);
   const cuerpo = v ? (
     <Vigencias

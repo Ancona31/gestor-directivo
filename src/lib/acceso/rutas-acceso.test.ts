@@ -14,6 +14,9 @@ describe("pantallas de acceso sin rastro (sin caché compartida ni Referer)", ()
       "/mi-acceso",
       "/enlace-apagado",
       "/jefatura/accesos",
+      // Configuración › Personas y acceso (entrega 2A): la bandeja, el enlace y los teléfonos.
+      "/configuracion/personas",
+      "/configuracion/personas/medicos/abc",
       "/jefatura/mi-pin",
       "/colegiada",
       "/sin-acceso",
@@ -28,6 +31,9 @@ describe("pantallas de acceso sin rastro (sin caché compartida ni Referer)", ()
       "/censo",
       "/jefatura",
       "/jefatura/plantilla",
+      "/configuracion",
+      "/configuracion/piso",
+      "/configuracion/personasx",
       "/entradas",
       "/hoja",
     ])

@@ -134,7 +134,7 @@ export function VistaProveedor({
           href={RUTA_MI_ACCESO}
           icono="candado"
           colorIcono="gris"
-          titulo="Mi acceso"
+          titulo="Mi cuenta"
           detalle="Tu PIN, tu huella o cara y tus equipos"
         />
       </Lista>

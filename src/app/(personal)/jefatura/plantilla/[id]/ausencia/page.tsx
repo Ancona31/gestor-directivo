@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { fechaMerida } from "@/lib/dominio/fechas";
+import { rutaFichaPersona } from "@/lib/navegacion/configuracion";
 import { jefeDeLaPeticion } from "../../../datos";
 import { RegistrarAusencia } from "./RegistrarAusencia";
 
@@ -48,6 +49,12 @@ async function Contenido({
       persona={{ id: data.id, nombre: data.nombre_completo, esBase: data.tipo === "medico_base" }}
       hoy={fechaMerida(new Date())}
       desdeGuardias={volver === "guardias"}
+      // Desde la ficha de Configuración › Personas y acceso: de vuelta a ella.
+      volverA={
+        volver === "configuracion"
+          ? rutaFichaPersona(data.tipo === "medico_base" ? "medico_base" : "residente", data.id)
+          : undefined
+      }
     />
   );
 }

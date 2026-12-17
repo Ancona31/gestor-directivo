@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
   Avatar,
@@ -126,6 +126,7 @@ export function Moderacion({
   moderadores,
   conCuentaPropia,
   telegram,
+  incrustada = false,
 }: {
   hospital: string | null;
   anfitrion: string | null;
@@ -139,6 +140,12 @@ export function Moderacion({
   conCuentaPropia: boolean;
   /** ¿Está configurado el envío de códigos por Telegram? */
   telegram: boolean;
+  /**
+   * Dentro de otra pantalla (Configuración › Personas y acceso › Colegiada, entrega 2A, cuando el
+   * quirófano aún no se estrena): sin Pantalla propia, sin los moderadores (allá van arriba) ni
+   * «Salir»; «Agregar personas» va arriba de la lista. Por omisión, la pantalla de siempre.
+   */
+  incrustada?: boolean;
 }) {
   const [ahora] = useState(() => new Date());
   const [filtro, setFiltro] = useState("");
@@ -233,18 +240,29 @@ export function Moderacion({
     return "Aún no entra";
   }
 
-  return (
-    <Pantalla
-      titulo="Colegiada"
-      subtitulo={[anfitrion, hospital].filter(Boolean).join(" · ") || undefined}
-      ancho="amplio"
-      acciones={
-        <Boton icono="mas" tamano="compacto" onClick={() => setAgregar(true)}>
-          Agregar personas
-        </Boton>
-      }
-    >
+  const botonAgregar = (
+    <Boton icono="mas" tamano="compacto" onClick={() => setAgregar(true)}>
+      Agregar personas
+    </Boton>
+  );
+  const envolver = (contenido: ReactNode) =>
+    incrustada ? (
+      <>{contenido}</>
+    ) : (
+      <Pantalla
+        titulo="Colegiada"
+        subtitulo={[anfitrion, hospital].filter(Boolean).join(" · ") || undefined}
+        ancho="amplio"
+        acciones={botonAgregar}
+      >
+        {contenido}
+      </Pantalla>
+    );
+
+  return envolver(
+    <>
       <div className="flex flex-col gap-8 pb-10">
+        {incrustada ? <div className="self-start">{botonAgregar}</div> : null}
         {error ? (
           <Aviso tono="error" anunciar="urgente">
             {error}
@@ -329,9 +347,9 @@ export function Moderacion({
           )}
         </div>
 
-        <Moderadores moderadores={moderadores} />
+        {incrustada ? null : <Moderadores moderadores={moderadores} />}
 
-        {conCuentaPropia ? (
+        {conCuentaPropia && !incrustada ? (
           <Boton variante="plano" ancho="completo" onClick={() => iniciar(() => salirJefe())}>
             Salir
           </Boton>
@@ -451,7 +469,7 @@ export function Moderacion({
         tono="verde"
         duracion={2600}
       />
-    </Pantalla>
+    </>,
   );
 }
 

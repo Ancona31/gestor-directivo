@@ -265,20 +265,14 @@ test("el jefe cambia las vigencias en Configuración y el médico las ve al soli
 }) => {
   const j = await sembrarJefatura();
   await entrarJefe(page, j);
-  // Una sola pantalla: la pestaña «Vigencias» de Configuración (Q1P), aunque el servicio no sea el
-  // anfitrión ni el quirófano esté estrenado (las vigencias son del servicio; esta pestaña no
-  // estrena nada, las otras sí: por eso se entra directo).
+  // Una sola pantalla: Configuración › Quirófano › Vigencias del protocolo (entrega 2A; la ruta de
+  // antes lleva ahí), aunque el servicio no sea el anfitrión ni el quirófano esté estrenado (las
+  // vigencias son del servicio; este grupo no estrena nada).
   await page.goto("/quirofano/configuracion/vigencias");
-  const pestanas = page.getByRole("navigation", { name: "Secciones de la configuración" });
-  await expect(pestanas.getByRole("link", { name: "Festivos" })).toHaveAttribute(
-    "href",
-    "/quirofano/configuracion/festivos",
-  );
-  await expect(page.getByRole("heading", { level: 1, name: "Configuración" })).toBeVisible();
-  await expect(pestanas.getByRole("link", { name: "Vigencias" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(page).toHaveURL(/\/configuracion\/quirofano\/vigencias$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Vigencias del protocolo" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Disminuir Laboratorios" }).click();
   await expect(page.getByText("Guardado.")).toBeVisible();
   expect(

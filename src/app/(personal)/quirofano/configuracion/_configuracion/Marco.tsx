@@ -101,6 +101,7 @@ export function MarcoConfiguracion({
   ctx,
   subtitulo,
   abierta = false,
+  marco,
   children,
 }: {
   seccion: ClaveSeccion;
@@ -111,6 +112,12 @@ export function MarcoConfiguracion({
    * suplente la ve una vez estrenado el quirófano.
    */
   abierta?: boolean;
+  /**
+   * Otro marco para la sección (Configuración › Quirófano, entrega 2A): recibe lo que se pinta
+   * (la sección o por qué no) ya dentro de `.qx .cq`. Sin él, el de siempre: Quirófano con sus
+   * pestañas.
+   */
+  marco?: (cuerpo: ReactNode) => ReactNode;
   children: (config: ConfiguracionQuirofano) => ReactNode;
 }) {
   const { quien, config } = ctx;
@@ -144,6 +151,7 @@ export function MarcoConfiguracion({
   } else {
     cuerpo = children(config);
   }
+  if (marco) return marco(<div className="qx cq pb-10">{cuerpo}</div>);
   return (
     <MarcoPiso activo={RUTA_QUIROFANO_CONFIGURACION} quien={quien}>
       <Pantalla

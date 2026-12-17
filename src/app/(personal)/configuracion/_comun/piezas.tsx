@@ -1,12 +1,20 @@
 import { Suspense, type ReactNode } from "react";
-import { BurbujaIcono, EstadoVacio, FilaLista, Icono, Lista, Pantalla } from "@/componentes/ui";
+import { EstadoVacio, FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import {
   GRUPOS_PISO,
   parte,
   type ClaveParte,
-  type GrupoPiso,
+  type GrupoDeParte,
 } from "@/lib/navegacion/configuracion";
-import { CargandoPantalla, MarcoJefatura } from "../../jefatura/_componentes/MarcoJefatura";
+import { redirect } from "next/navigation";
+import { leerQuien } from "../../_piso/datos";
+import {
+  CargandoPantalla,
+  EsperaDeRuta,
+  MarcoJefatura,
+} from "../../jefatura/_componentes/MarcoJefatura";
+
+export { CandadoTitular } from "./candado";
 
 /**
  * Página de Configuración del jefe (y su suplente): el marco de siempre (la barra lateral con las
@@ -15,18 +23,36 @@ import { CargandoPantalla, MarcoJefatura } from "../../jefatura/_componentes/Mar
 export function PaginaDelJefe({
   activo,
   titulo,
+  siNoEsJefe,
   children,
 }: {
   activo: string;
   /** Para la espera mientras llegan los datos. */
   titulo: string;
+  /**
+   * A dónde va quien no es jefe (p. ej. el médico que abre un enlace de antes de Quirófano: a «Mi
+   * servicio», como antes). Sin él, a la entrada del jefe, como el resto de Configuración.
+   */
+  siNoEsJefe?: string;
   children: ReactNode;
 }) {
-  return (
+  const pagina = (
     <MarcoJefatura activo={activo}>
       <Suspense fallback={<CargandoPantalla titulo={titulo} />}>{children}</Suspense>
     </MarcoJefatura>
   );
+  if (!siNoEsJefe) return pagina;
+  return (
+    <Suspense fallback={<EsperaDeRuta />}>
+      <SoloJefe destino={siNoEsJefe}>{pagina}</SoloJefe>
+    </Suspense>
+  );
+}
+
+async function SoloJefe({ destino, children }: { destino: string; children: ReactNode }) {
+  const quien = await leerQuien();
+  if (!quien.esJefe) redirect(destino);
+  return children;
 }
 
 /** Pantalla de una parte o un grupo: el título grande y, debajo, sus listas. */
@@ -46,21 +72,8 @@ export function PantallaDeConfiguracion({
   );
 }
 
-/** Lo que cambia solo el jefe titular: candado con su burbuja (al pasar el cursor o al tocarlo). */
-export function CandadoTitular() {
-  return (
-    <BurbujaIcono
-      titulo="Solo el jefe titular"
-      texto="Tú lo ves; lo cambia el jefe titular."
-      datos={{ "data-candado-titular": "" }}
-    >
-      <Icono nombre="candado" tamano={16} titulo="Solo el jefe titular" />
-    </BurbujaIcono>
-  );
-}
-
-/** Los grupos de la parte Piso, cada uno a su página. */
-export function ListaGruposPiso({ grupos = GRUPOS_PISO }: { grupos?: readonly GrupoPiso[] }) {
+/** Los grupos de una parte (Piso, Quirófano), cada uno a su página. */
+export function ListaGrupos({ grupos = GRUPOS_PISO }: { grupos?: readonly GrupoDeParte[] }) {
   return (
     <Lista>
       {grupos.map((g) => (

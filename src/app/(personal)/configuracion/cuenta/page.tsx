@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Avatar, FilaLista, Lista } from "@/componentes/ui";
 import { textoSinPin } from "@/lib/acceso/pin-jefe";
 import { RUTA_MI_PIN, RUTA_TEMA } from "@/lib/acceso/rutas-acceso";
 import { iniciales } from "@/lib/dominio/plantilla";
-import { RUTA_CONFIGURACION, RUTA_PARTE } from "@/lib/navegacion/configuracion";
+import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { leerPinCuentaConMotivo } from "@/lib/servidor/pin-cuenta-lectura";
 import { leerQuien } from "../../_piso/datos";
 import { EsperaDeRuta } from "../../jefatura/_componentes/MarcoJefatura";
 import { Salir } from "../../jefatura/_componentes/Salir";
 import { jefeDeLaPeticion, leerMiFotoDeJefe } from "../../jefatura/datos";
+import { MiCuentaDelPersonal } from "../_comun/MiCuentaDelPersonal";
 import { PaginaDelJefe, PantallaDeConfiguracion } from "../_comun/piezas";
 
 export const metadata: Metadata = { title: "Mi cuenta · Configuración" };
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Mi cuenta · Configuración" };
 /**
  * Mi cuenta del jefe (y su suplente): su PIN de la computadora, su tema y salir. Reúne lo que antes
  * estaba suelto en Configuración («Tu cuenta»); las pantallas siguen siendo las mismas. Quien no es
- * jefe tiene su «Mi cuenta» en /configuracion directo.
+ * jefe ve aquí su «Mi cuenta» (la misma de /configuracion): «Más» del teléfono lleva aquí.
  */
 export default function PaginaMiCuenta() {
   return (
@@ -30,7 +30,8 @@ export default function PaginaMiCuenta() {
 
 async function Contenido() {
   const quien = await leerQuien();
-  if (!quien.esJefe) redirect(RUTA_CONFIGURACION);
+  // Quien no es jefe: su «Mi cuenta» (la de /configuracion), aquí también («Más» lleva aquí).
+  if (!quien.esJefe) return <MiCuentaDelPersonal quien={quien} activo={RUTA_PARTE.cuenta} />;
   return (
     <PaginaDelJefe activo={RUTA_PARTE.cuenta} titulo="Mi cuenta">
       <Cuenta />
