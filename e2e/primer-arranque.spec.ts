@@ -116,7 +116,10 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
     ).toBeVisible();
-    await expect(page.locator("dt", { hasText: "Graves" }).locator("+ dd")).toHaveText("Ninguno");
+    // Tablero híbrido (17 dic): sin cifra, el valor va en gris («—») y el detalle dice «Ninguno».
+    await expect(page.locator("[data-bloque='piso'] [data-cifra='graves']")).toContainText(
+      "Ninguno",
+    );
     await expect(
       page.getByText("Sin rol de guardias: la guardia de hoy se ve cuando lo configures."),
     ).toBeVisible();
