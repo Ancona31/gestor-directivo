@@ -29,8 +29,7 @@ export function ContadorEngrane() {
 async function Cuenta() {
   const a = await leerAvisosAcceso().catch(() => null);
   // PIN bloqueados, dispositivos nuevos y las personas que esperan autorización (registro con enlace).
-  const n =
-    (a?.pinesBloqueados ?? 0) + (a?.dispositivosNuevos ?? 0) + (a?.solicitudes.length ?? 0);
+  const n = (a?.pinesBloqueados ?? 0) + (a?.dispositivosNuevos ?? 0) + (a?.solicitudes.length ?? 0);
   if (!n) return null;
   return (
     <span
