@@ -9,15 +9,21 @@ import { configurarIdentidad, ErrorIdentidad, quitarLogo } from "@/lib/servidor/
 import type { Resultado } from "../acciones";
 import { normalizarCatalogos, type CatalogosFormato } from "@/lib/dominio/formatos";
 
+const SESION_TERMINADA = "Tu sesión de jefe terminó. Vuelve a entrar.";
+/** El suplente ve la identidad pero no la cambia (1100). */
+const SOLO_TITULAR_IDENTIDAD = "Solo el jefe titular cambia el logo y el membrete.";
+
 /**
  * Identidad de la unidad (0390): renglones de la institución, unidad, delegación y ciudad. Solo el
- * jefe: la base (app.es_jefe) es la barrera; aquí se limpia el texto y se da un mensaje claro.
- * El logo se sube por /api/identidad/logo (archivo); quitarlo es esta acción.
+ * jefe titular (1100: la base lo exige en app.fn_configurar_identidad); aquí se limpia el texto y
+ * se da un mensaje claro. El logo se sube por /api/identidad/logo (archivo); quitarlo es esta
+ * acción.
  */
 export async function guardarIdentidadAccion(textos: unknown): Promise<Resultado<Identidad>> {
   const cliente = await clienteServidor();
-  if (!(await jefeVigente(cliente).catch(() => null)))
-    return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };
+  const j = await jefeVigente(cliente).catch(() => null);
+  if (!j) return { ok: false, error: SESION_TERMINADA };
+  if (!j.titular) return { ok: false, error: SOLO_TITULAR_IDENTIDAD };
   try {
     const valor = await configurarIdentidad(cliente, textos);
     refresh();
@@ -31,8 +37,9 @@ export async function quitarLogoAccion(ranura: unknown): Promise<Resultado<Ident
   if (typeof ranura !== "string" || !(RANURAS_LOGO as readonly string[]).includes(ranura))
     return { ok: false, error: "Logo desconocido." };
   const cliente = await clienteServidor();
-  if (!(await jefeVigente(cliente).catch(() => null)))
-    return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };
+  const j = await jefeVigente(cliente).catch(() => null);
+  if (!j) return { ok: false, error: SESION_TERMINADA };
+  if (!j.titular) return { ok: false, error: SOLO_TITULAR_IDENTIDAD };
   try {
     const valor = await quitarLogo(cliente, ranura as RanuraLogo);
     refresh();
@@ -47,13 +54,13 @@ export async function quitarLogoAccion(ranura: unknown): Promise<Resultado<Ident
 
 /**
  * Catálogos de los formatos del servicio (0391): lista corta de laboratorio, lo que abre marcado en
- * prequirúrgicos y el texto habitual de riesgos y beneficios. Solo el jefe (la base lo exige).
- * null = de fábrica.
+ * prequirúrgicos y el texto habitual de riesgos y beneficios. El jefe o su suplente (la base lo
+ * exige; 1100 no lo cambia). null = de fábrica.
  */
 export async function guardarCatalogosAccion(crudo: unknown): Promise<Resultado<CatalogosFormato>> {
   const cliente = await clienteServidor();
   if (!(await jefeVigente(cliente).catch(() => null)))
-    return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };
+    return { ok: false, error: SESION_TERMINADA };
   const c = crudo === null ? null : normalizarCatalogos(crudo);
   const { data, error } = await cliente.schema("app").rpc("fn_configurar_formatos", {
     p_config: c

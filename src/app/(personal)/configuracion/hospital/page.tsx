@@ -20,7 +20,8 @@ export const metadata: Metadata = { title: "Hospital e identidad · Configuraci�
 /**
  * Hospital e identidad: logo y membrete (la pantalla de Identidad), el tipo de hospital (la misma
  * pieza que estaba en Servicio), la dirección para entrar (vive en Accesos: aquí, el camino) y el
- * horario de atención de la jefatura (antes «Turnos»). Quién cambia cada cosa no cambia.
+ * horario de atención de la jefatura (antes «Turnos»). Logo, membrete y tipo de hospital: solo el
+ * jefe titular (1100); el suplente los ve con candado.
  */
 export default function PaginaHospital() {
   return (
@@ -56,7 +57,11 @@ async function Contenido() {
         />
       </Lista>
 
-      <TipoHospital actual={tipo} esperaHoras={umbralEsperaCama(normalizarConfig(censo))} />
+      <TipoHospital
+        actual={tipo}
+        esperaHoras={umbralEsperaCama(normalizarConfig(censo))}
+        titular={jefe.titular}
+      />
 
       <Lista titulo="Entrada">
         <FilaLista

@@ -174,7 +174,11 @@ test.describe("escritorio", () => {
     );
     // Hoy en el piso sigue a un clic con el selector de bloque.
     await expect(page.getByRole("navigation", { name: "Bloque" })).toBeVisible();
-    await lateral.getByRole("link", { name: "Volver a Piso" }).click();
+    // Tras una carga completa, «Volver a» sale primero con el destino de fábrica y toma el
+    // recordado al hidratar: se espera a que apunte al censo antes de tocarlo.
+    const volver = lateral.getByRole("link", { name: "Volver a Piso" });
+    await expect(volver).toHaveAttribute("href", /\/censo$/);
+    await volver.click();
     await expect(page).toHaveURL(/\/censo$/);
 
     // Accesos: la pantalla nueva, con el camino a Dispositivos (lo que antes vivía ahí).
