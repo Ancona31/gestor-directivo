@@ -18,18 +18,18 @@ import {
   Pantalla,
   type ElementoMenu,
 } from "@/componentes/ui";
-import { textoEnvio, type EnvioDeCodigo } from "@/lib/acceso/accesos-jefatura";
+import { textoEnvio } from "@/lib/acceso/accesos-jefatura";
 import {
   diaCorto,
   ESTADOS_COLEGIADA,
   etiquetaColegiada,
   NOMBRE_GRUPO_COLEGIADA,
-  type EstadoColegiada,
   type GrupoColegiada,
 } from "@/lib/acceso/colegiada";
 import type { TipoCodigo } from "@/lib/acceso/codigos";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { cuandoCorto } from "@/lib/dominio/tablero";
+import type { Moderador, PersonaColegiada } from "@/lib/datos/colegiada/moderacion";
 import {
   bajaColegiada,
   cambiarDatosColegiada,
@@ -44,37 +44,7 @@ import { GrupoAjustes, RenglonCampo, RenglonSegmentos } from "../_piso/AjustesDe
 import { AgregarPersonas } from "./AgregarPersonas";
 import { Moderadores } from "./Moderadores";
 
-export interface PersonaColegiada {
-  id: string;
-  nombre: string;
-  grupo: GrupoColegiada;
-  servicioOrigen: string | null;
-  estado: EstadoColegiada;
-  codigoVence: string | null;
-  /** Código vencido: cuándo venció su código de alta (0814). */
-  vencioEn: string | null;
-  ultimoIngreso: string | null;
-  equipos: number;
-  /** Tipo de su código vigente, si tiene. */
-  codigoTipo: TipoCodigo | null;
-  /** «···· 0177», o null sin teléfono (0816). */
-  telefonoTapado: string | null;
-  /** Último envío de su código vigente. */
-  envio: EnvioDeCodigo | null;
-}
-
-export interface Moderador {
-  /** Membresía (nulo: el jefe titular del anfitrión, de fábrica). */
-  id: string | null;
-  personaId: string;
-  nombre: string;
-  servicio: string;
-  desde: string | null;
-  deFabrica: boolean;
-  esYo: boolean;
-  /** Moderador sin cuenta en otro servicio: se le puede dar el enlace de su cuenta. */
-  conEnlace: boolean;
-}
+export type { Moderador, PersonaColegiada } from "@/lib/datos/colegiada/moderacion";
 
 const GRUPOS = [
   { valor: "colegiada_medico", titulo: "Médico" },
