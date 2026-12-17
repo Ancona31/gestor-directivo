@@ -167,3 +167,31 @@ Se corrige de paso: Vigencias dejará de mostrar a mano «Laboratorios · 30 dí
 - **Mi cuenta:** «Más» del teléfono tiene un solo renglón «Mi cuenta» (`/configuracion/cuenta`). El
   proveedor sigue en `/mi-acceso`, ahora titulado «Mi cuenta». La colegiada y el moderador sin
   jefatura siguen con su acceso dentro de `/colegiada` (no se amplía el aislamiento).
+
+## 11. Entrega 2B (rama `configuracion-titular`)
+
+Lo decidido en §2 («¿Quién cambia logo y membrete?») y §7.3 (tipo de hospital), construido.
+
+- **En la base** (`supabase/migrations/1100_identidad_y_tipo_de_hospital_solo_titular.sql`): escribir
+  la identidad de la unidad (renglones de la institución, unidad, delegación, ciudad y los dos
+  logos) y elegir el tipo de hospital exige al **jefe titular** del servicio de la sesión. Es la
+  misma regla que ya usaban «estrenar colegiada» (0810), «cambiar la dirección» (0822) y «depurar
+  censos» (0691): la fila de `app.jefe()` con `tipo = 'jefe'`, de ese servicio y esa unidad. Cambian
+  `app.fn_configurar_identidad`, `app.fn_registrar_logo`, `app.fn_quitar_logo`,
+  `app.fn_elegir_tipo_hospital` y `app.puede_subir_logo` (la política de subida del almacén
+  «identidad»). `app.fn_identidad` devuelve `editable` solo al titular. Prueba:
+  `supabase/tests/1100_identidad_y_tipo_de_hospital_solo_titular.sql` (dos unidades).
+- **Sin cambio:** los catálogos de los formatos (lista corta de laboratorio, prequirúrgicos, riesgos
+  y beneficios, plantillas en blanco; `app.fn_configurar_formatos`, otra columna) siguen para el jefe
+  y su suplente; leer la identidad y los logos, igual para todos; el acta de la colegiada
+  (`app.identidad_de_la_colegiada()`, 1002) no se tocó.
+- **En la app:** las acciones de identidad, logo y tipo de hospital responden «Solo el jefe titular…»
+  al suplente. El suplente ve logo, membrete y tipo de hospital en solo lectura con el candado «Solo
+  el jefe titular» (en `/configuracion/hospital`, `/configuracion/hospital/identidad`,
+  `/jefatura/identidad` y `/jefatura/servicio`), sin botones de guardar, subir ni elegir. E2E:
+  `e2e/configuracion-titular.spec.ts`.
+- **Pendiente (no se hace aquí):** la identidad se sigue guardando por servicio
+  (`configuracion_servicio.membrete`), no por unidad. Si dos servicios del mismo hospital usan
+  Argus, cada titular escribe la suya. Pasarla a la unidad es otra entrega (ver §9). El tipo de
+  hospital sí vive en la unidad: ahora lo cambia el titular de cualquier servicio de ella, ya no su
+  suplente.

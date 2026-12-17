@@ -21,7 +21,7 @@ export default function PaginaIdentidad() {
 }
 
 async function Contenido() {
-  const { cliente } = await jefeDeLaPeticion();
+  const { cliente, jefe } = await jefeDeLaPeticion();
   const [identidad, catalogos] = await Promise.all([
     leerIdentidad(cliente).then((i) => i ?? IDENTIDAD_VACIA),
     leerCatalogos(cliente),
@@ -29,6 +29,7 @@ async function Contenido() {
   return (
     <Identidad
       identidad={identidad}
+      titular={jefe.titular}
       catalogos={
         <CatalogosFormatos
           catalogos={{

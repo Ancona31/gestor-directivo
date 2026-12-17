@@ -9,8 +9,9 @@ import { esTipoHospital, type TipoDelServicio } from "@/lib/dominio/tipo-hospita
 import type { Resultado } from "../acciones";
 
 /**
- * Tipo de hospital (0205). Solo el jefe: la base (app.es_jefe y la unidad del servicio de la
- * sesión) es la barrera; aquí solo se da un mensaje claro. `null` lo quita (deshacer).
+ * Tipo de hospital (0205). Solo el jefe titular (1100): la base (app.fn_elegir_tipo_hospital y la
+ * unidad del servicio de la sesión) es la barrera; aquí solo se da un mensaje claro. `null` lo
+ * quita (deshacer).
  */
 export async function tipoHospitalAccion(tipo: string | null): Promise<Resultado<TipoDelServicio>> {
   if (tipo !== null && !esTipoHospital(tipo))
@@ -18,6 +19,7 @@ export async function tipoHospitalAccion(tipo: string | null): Promise<Resultado
   const cliente = await clienteServidor();
   const j = await jefeVigente(cliente).catch(() => null);
   if (!j) return { ok: false, error: "Tu sesión de jefe terminó. Vuelve a entrar." };
+  if (!j.titular) return { ok: false, error: "Solo el jefe titular cambia el tipo de hospital." };
   try {
     const valor = await elegirTipoHospital(cliente, tipo);
     refresh();
