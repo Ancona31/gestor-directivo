@@ -64,11 +64,7 @@ import {
   precargarLectorLocal,
   type RespuestaLectura,
 } from "@/lib/cartilla/cliente";
-import type {
-  DatosParaIngreso,
-  DiagnosticoIngreso,
-  PacientePorNss,
-} from "@/lib/datos/censo/ingreso";
+import type { DatosParaIngreso, PacientePorNss } from "@/lib/datos/censo/ingreso";
 import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import {
   COMPLEMENTO_MAX,
@@ -92,12 +88,12 @@ import { validarAgregado } from "@/lib/dominio/agregado";
 import { digitoVerificadorNss, validarNss } from "@/lib/dominio/nss";
 import {
   buscarCirugiasLigables,
-  buscarDiagnosticos,
   buscarPorNss,
   confirmarIngreso,
   type ClavesIngreso,
 } from "@/app/(personal)/censo/ingresar/acciones";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
+import { useBuscadorDiagnosticos } from "@/componentes/censo/useBuscadorDiagnosticos";
 import { buscarOperacionExterna } from "@/lib/servidor/quirofano/solicitud-externa";
 import { MOTIVOS_URGENCIA, nombreMotivo } from "@/lib/dominio/quirofano/urgencias";
 import {
@@ -359,8 +355,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   const [errorEnvio, setErrorEnvio] = useState<{ codigo: string; texto: string } | null>(null);
   const [errorLectura, setErrorLectura] = useState<string | null>(null);
   const [dxQ, setDxQ] = useState("");
-  const [dxRes, setDxRes] = useState<DiagnosticoIngreso[] | null>(null);
-  const [dxError, setDxError] = useState(false);
+  // Búsqueda en CIE-10 (texto desde 3 letras, código desde 2; la vieja se cancela al escribir).
+  const { consulta: dxConsulta, resultados: dxRes, error: dxError } = useBuscadorDiagnosticos(dxQ);
   /** Lo que el servicio ya tiene con ese NSS (y agregado): la respuesta, con las claves que pidió. */
   const [nssInfo, setNssInfo] = useState<
     (PacientePorNss & { nss: string; agregado: string }) | null
@@ -595,33 +591,6 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     paso === "agregado" && !d.conocido && agregadoOk(d.agregado) && !esperandoNss
       ? familiarParecido(d.agregado, familiares)
       : null;
-
-  // ── Diagnóstico: búsqueda en CIE-10 ──
-  useEffect(() => {
-    const q = dxQ.trim();
-    if (q.length < 2) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sin consulta: vuelven los frecuentes
-      setDxRes(null);
-      return;
-    }
-    let vigente = true;
-    const t = window.setTimeout(() => {
-      void buscarDiagnosticos(q)
-        .then((r) => {
-          if (!vigente) return;
-          setDxError(!r.ok);
-          if (r.ok) setDxRes(r.valor);
-        })
-        .catch((e: unknown) => {
-          fallaDeAccionCallada(e);
-          if (vigente) setDxError(true);
-        });
-    }, 220);
-    return () => {
-      vigente = false;
-      window.clearTimeout(t);
-    };
-  }, [dxQ]);
 
   // ── Cartilla ──
   const leer = useMemo(() => leerConLectorLocal(), []);
@@ -1460,7 +1429,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       }
       case "dx": {
         const q = dxQ.trim();
-        const lista = q.length >= 2 ? (dxRes ?? []) : datos.frecuentes;
+        const lista = dxConsulta ? (dxRes ?? []) : datos.frecuentes;
         // "Después" con una búsqueda en palabras (no un código): esas palabras empiezan el complemento.
         const deBusqueda = q.length >= 3 && !/^[a-z]\d/i.test(q) ? q : "";
         return {
@@ -1479,9 +1448,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 enterKeyHint="search"
                 alCambiar={setDxQ}
               />
-              <GrupoOpcionesEmbudo
-                titulo={q.length >= 2 ? "Resultados" : "Frecuentes en ortopedia"}
-              >
+              <GrupoOpcionesEmbudo titulo={dxConsulta ? "Resultados" : "Frecuentes en ortopedia"}>
                 {lista.map((c) => (
                   <OpcionEmbudo
                     key={c.cie10}
@@ -1508,7 +1475,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   />
                 ))}
               </GrupoOpcionesEmbudo>
-              {q.length >= 2 && dxRes && dxRes.length === 0 ? (
+              {dxConsulta && dxRes && dxRes.length === 0 ? (
                 <p className="m-1.5 text-subencabezado text-texto-secundario">
                   Sin resultados en CIE-10. Deja el código para después y escribe el diagnóstico en
                   el siguiente paso.

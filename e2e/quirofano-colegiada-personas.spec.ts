@@ -71,8 +71,12 @@ function sembrarConPin(servicioId: string, nombre: string, telefono: string): st
 const aviso = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ }).last();
 const ciclo = (page: Page) => page.getByRole("region", { name: "Ciclo de la colegiada" });
 
-/** Abre la carga, siembra una cirugía propuesta de Urología en su semana, inicia y cierra. */
-async function cerrarConUnaCirugia(page: Page, u: string) {
+/**
+ * Abre la carga, siembra una cirugía propuesta de Urología en su semana, inicia y cierra.
+ * `enlaceApagado`: antes de cerrar, el moderador ya apagó el enlace de esa colegiada; el cierre lo
+ * respeta (decidido por Ángel, 16-dic-2026) y el resumen se queda abierto para revisarlo.
+ */
+async function cerrarConUnaCirugia(page: Page, u: string, enlaceApagado = false) {
   await page.goto("/quirofano/configuracion/colegiada");
   await ciclo(page).getByRole("button", { name: "Abrir la carga ahora" }).click();
   await expect(ciclo(page).locator(".qc-fase")).toHaveText("Carga preliminar");
@@ -99,12 +103,20 @@ async function cerrarConUnaCirugia(page: Page, u: string) {
   await page.reload();
   await ciclo(page).getByRole("button", { name: "Iniciar la junta" }).click();
   await expect(ciclo(page).locator(".qc-fase")).toHaveText("En sesión");
+  if (enlaceApagado)
+    // El moderador lo tuvo y lo apagó (como el interruptor «Enlace activo»): apagar no borra.
+    psql(`insert into privado.colegiada_enlaces (id, unidad_id, servicio_id, ciclo_id, token_hash, version_clave,
+                                                creado_por, caduca_en, apagado_en, apagado_por)
+          select gen_random_uuid(), c.unidad_id, c.servicio_id, c.id, sha256(gen_random_uuid()::text::bytea), 1,
+                 c.cerrada_por, app.colegiada_enlace_caduca(c), now(), null
+            from public.colegiada_ciclos c where c.unidad_id = '${u}' and c.cerrada_en is null`);
   await ciclo(page).getByRole("button", { name: "Cerrar colegiada" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Cerrar", exact: true }).click();
   await expect(ciclo(page).locator(".qc-fase")).toHaveText("Cerrada");
   // El resumen del cierre ofrece ahí mismo copiar y compartir el enlace (E4G), sin encimados.
   const resumen = page.getByRole("dialog", { name: "Colegiada cerrada" });
   await expect(resumen).toContainText("Quedó autorizada 1 cirugía.");
+  if (enlaceApagado) return;
   await expect(resumen.getByRole("button", { name: "Copiar enlace" })).toBeVisible();
   await expect(resumen.getByRole("button", { name: "Compartir" })).toBeVisible();
   await page.waitForTimeout(300);
@@ -306,6 +318,52 @@ test.describe("escritorio 1280", () => {
     await expect(pub.getByRole("heading", { name: "Este enlace ya no está activo" })).toBeVisible();
     await anonimo.close();
   });
+});
+
+test("enlace apagado antes de cerrar: sigue apagado y se enciende desde el resumen, sin encimados", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await entrarJefe(page, j);
+  const u = await estrenar(page, j);
+  await cerrarConUnaCirugia(page, u, true);
+  const resumen = page.getByRole("dialog", { name: "Colegiada cerrada" });
+  const vigentes = () =>
+    psql(`select count(*) from privado.colegiada_enlaces e join public.colegiada_ciclos c on c.id = e.ciclo_id
+           where c.unidad_id = '${u}' and e.apagado_en is null`);
+  // Cerrar no lo encendió: lo dice en una línea y ofrece encenderlo.
+  await expect(resumen).toContainText("El enlace está apagado");
+  await expect(resumen.getByRole("button", { name: "Encender enlace" })).toBeVisible();
+  await expect(resumen.getByRole("button", { name: "Copiar enlace" })).toHaveCount(0);
+  expect(vigentes()).toBe("0");
+  const fallas: string[] = [];
+  const revisar = async (que: string) => {
+    for (const [ancho, alto] of [
+      [1440, 900],
+      [1280, 900],
+      [390, 844],
+    ] as const)
+      for (const tema of ["light", "dark"] as const) {
+        await page.setViewportSize({ width: ancho, height: alto });
+        await page.emulateMedia({ colorScheme: tema });
+        await page.waitForTimeout(300);
+        for (const f of await colisiones(page)) fallas.push(`${ancho} ${tema} ${que}: ${f}`);
+      }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.emulateMedia({ colorScheme: "light" });
+  };
+  await revisar("apagado");
+  // «Encender enlace»: aparecen «Copiar enlace» y «Compartir».
+  await resumen.getByRole("button", { name: "Encender enlace" }).click();
+  await expect(resumen.getByRole("button", { name: "Copiar enlace" })).toBeVisible();
+  await expect(resumen.getByRole("button", { name: "Compartir" })).toBeVisible();
+  await expect(resumen.getByRole("button", { name: "Encender enlace" })).toHaveCount(0);
+  expect(vigentes()).toBe("1");
+  await revisar("encendido");
+  expect(fallas).toEqual([]);
+  await resumen.getByRole("button", { name: "Listo" }).click();
+  await expect(resumen).toBeHidden();
 });
 
 async function contexto(browser: Browser, ancho: number, oscuro: boolean) {

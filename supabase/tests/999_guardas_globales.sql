@@ -385,6 +385,14 @@ begin
     ('app.lado_de_texto(text)', '{authenticated,service_role}'),
     ('app.datos_para_ingreso()', '{authenticated}'),
     ('app.buscar_diagnosticos_ingreso(text, integer)', '{authenticated}'),
+    -- Buscador de diagnósticos por raíces (1005): «Frecuentes» para Corregir diagnóstico; internas.
+    ('app.diagnosticos_frecuentes_ingreso()', '{authenticated}'),
+    ('app.raiz_busqueda(text)', '{}'),
+    ('app.tsquery_diagnosticos(text, boolean)', '{}'),
+    ('app.texto_raices(text)', '{}'),
+    ('app.uso_diagnosticos_servicio(uuid)', '{}'),
+    ('app.lista_diagnosticos_frecuentes(uuid)', '{}'),
+    ('app.buscar_diagnosticos_orden(text, integer, uuid)', '{}'),
     ('app.paciente_por_nss(text, text)', '{authenticated}'),
     ('app.fn_actualizar_agregado(uuid, text, text, text)', '{authenticated}'),
     -- Pantallas del censo (0070)
@@ -1507,7 +1515,13 @@ begin
     ('app.fn_enlace_envio_automatico(boolean)', '{authenticated}'),
     ('app.programacion_publica(bytea, text)', '{service_role}'),
     -- 1002 · Identidad (logos) del acta de la colegiada: quien ve la colegiada, solo lectura (E4G).
-    ('app.identidad_de_la_colegiada()', '{authenticated}');
+    ('app.identidad_de_la_colegiada()', '{authenticated}'),
+    -- 1007 · Autorregistro de la colegiada (piezas de Quirófano para Acceso). La ficha recibe la
+    -- unidad como parámetro (excepción a «la unidad nunca viene del cliente»): no se concede a
+    -- nadie; solo la llama una función security definer de Acceso que ya comprobó sesión y unidad.
+    ('app.colegiada_ficha_de_registro(uuid, uuid, uuid, text)', '{}'),
+    -- La lista de servicios del hospital: solo el servidor de Acceso, tras validar el código del enlace.
+    ('app.colegiada_servicios_del_hospital(uuid)', '{service_role}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

@@ -31,6 +31,7 @@ import {
   type ResultadoColegiada,
 } from "@/lib/servidor/quirofano/colegiada-tablero";
 import { Desplazable } from "./Desplazable";
+import type { EnlaceTrasCierre } from "@/lib/dominio/quirofano/acta-colegiada";
 import { ResumenCierre } from "./CompartirEnlace";
 import { Resultado } from "./Piezas";
 
@@ -78,9 +79,11 @@ export function PanelJunta({
   const fase = panel.ciclo.fase;
   const enJunta = fase === "en_sesion" || fase === "congelada";
   const [cerrando, setCerrando] = useState(false);
-  const [cerrada, setCerrada] = useState<{ autorizadas: number; enlace: string | null } | null>(
-    null,
-  );
+  const [cerrada, setCerrada] = useState<{
+    autorizadas: number;
+    enlace: EnlaceTrasCierre;
+    cicloId: string;
+  } | null>(null);
   const pendientes = panel.solicitudes.filter((s) => s.estado === "pendiente").length;
   const porRevisar = panel.revision.filter((k) => k.estado === "pendiente").length;
 
@@ -213,7 +216,12 @@ export function PanelJunta({
               setCerrando(false);
               void correr(async () => {
                 const r = await cerrarJuntaAccion(panel.ciclo.id, panel.ciclo.version);
-                if (r.ok) setCerrada({ autorizadas: r.autorizadas, enlace: r.enlace });
+                if (r.ok)
+                  setCerrada({
+                    autorizadas: r.autorizadas,
+                    enlace: r.enlace,
+                    cicloId: panel.ciclo.id,
+                  });
                 return r;
               });
             },
@@ -223,7 +231,8 @@ export function PanelJunta({
       <ResumenCierre
         abierto={!!cerrada}
         autorizadas={cerrada?.autorizadas ?? 0}
-        url={cerrada?.enlace ?? null}
+        cicloId={cerrada?.cicloId ?? null}
+        enlace={cerrada?.enlace ?? null}
         alCerrar={() => setCerrada(null)}
         alAviso={(titulo, tono = "verde") =>
           alAviso({ titulo, tono: tono === "verde" ? "verde" : "naranja" })

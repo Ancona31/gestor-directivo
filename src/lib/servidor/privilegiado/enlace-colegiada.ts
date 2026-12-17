@@ -50,7 +50,8 @@ export function urlDeEnlace(origen: string, token: string): string {
 
 export type { EstadoEnlace };
 
-export type AccionEnlace = "leer" | "crear" | "cambiar" | "apagar";
+/** «al_cerrar» (1007): lo que hace el cierre de la colegiada; respeta el enlace apagado. */
+export type AccionEnlace = "leer" | "crear" | "cambiar" | "apagar" | "al_cerrar";
 
 export type ResultadoEnlace =
   | { ok: true; enlace: EstadoEnlace }
@@ -67,6 +68,7 @@ interface FilaEnlace {
   caduca_en: string;
   envio_automatico: boolean;
   destinatarios: number;
+  apagado?: boolean;
   enlace: { id: string; version_clave: number } | null;
 }
 
@@ -91,6 +93,7 @@ function armar(fila: FilaEnlace, origen: string): EstadoEnlace {
     caducaEn: fila.caduca_en,
     envioAutomatico: fila.envio_automatico,
     destinatarios: fila.destinatarios,
+    apagado: fila.apagado === true && !fila.enlace,
     url,
     sinCopia,
   };

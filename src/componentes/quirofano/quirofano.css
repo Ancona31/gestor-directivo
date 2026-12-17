@@ -1327,6 +1327,13 @@
   flex: 1 1 140px;
   min-width: 0;
 }
+/* Ya solicitado (1007): se lee, no se toca. */
+.qx-set[data-solicitado] {
+  cursor: default;
+}
+.qx-set[data-solicitado] .qx-k {
+  color: var(--color-texto-secundario);
+}
 .qx-set .qx-k small {
   display: block;
   font-size: 12.5px;

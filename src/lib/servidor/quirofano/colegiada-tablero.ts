@@ -14,7 +14,7 @@ import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import { registrarIntento } from "@/lib/servidor/privilegiado/acceso";
 import { origenPublico } from "@/lib/servidor/origen";
-import { trasCerrarColegiada } from "./envio-enlace";
+import { trasCerrarColegiada, type EnlaceTrasCierre } from "./envio-enlace";
 import {
   consultaConfigurada,
   FRENO_SUGERENCIAS,
@@ -404,7 +404,7 @@ export async function anularSuspendidaAccion(id: string): Promise<ResultadoColeg
 export async function cerrarJuntaAccion(
   cicloId: string,
   versionActual?: number | null,
-): Promise<ResultadoColegiada<{ autorizadas: number; enlace: string | null }>> {
+): Promise<ResultadoColegiada<{ autorizadas: number; enlace: EnlaceTrasCierre }>> {
   if (!esId(cicloId)) return DATOS;
   const cliente = await clienteServidor();
   const { data, error } = await cliente

@@ -32,6 +32,7 @@ export function TableroColegiadoConectado({
   vistaInicial,
   piso,
   externa,
+  solicitadas,
   titulo,
   inicioBarra,
 }: {
@@ -43,6 +44,8 @@ export function TableroColegiadoConectado({
   vistaInicial?: VistaTablero;
   piso?: PacientePisoBd[] | null;
   externa?: FilaColaExterna[] | null;
+  /** Cirugías de su cola con una solicitud de «agregar» pendiente (1007). */
+  solicitadas?: string[] | null;
   titulo?: string;
   inicioBarra?: ReactNode;
 }) {
@@ -61,12 +64,14 @@ export function TableroColegiadoConectado({
         sinProtocolo: !!p.sin_protocolo || !!p.labs_alterados,
       });
     for (const p of externa ?? []) referencias.set(p.id, { origen: "externa", cirugiaId: p.id });
+    const pedidas = new Set(solicitadas ?? []);
     return {
       piso: (piso ?? []).map((p) => pacientePisoDeLaBase(p, zona)),
       externa: (externa ?? []).map(pacienteDeColaExterna),
       referencias,
+      solicitados: new Set((externa ?? []).filter((p) => pedidas.has(p.id)).map((p) => p.id)),
     };
-  }, [piso, externa, zona]);
+  }, [piso, externa, solicitadas, zona]);
   return (
     <TableroColegiado
       tablero={tablero}
