@@ -34,7 +34,8 @@ import {
   type OperacionSalida,
   type PlanEgreso,
 } from "@/lib/dominio/censo/salidas";
-import { ErrorCenso } from "./errores";
+import type { Resultado } from "@/lib/datos/errores";
+import { codigoFalla, ErrorCenso, type CodigoFalla } from "./errores";
 import { fijarEsperaCama } from "./espera";
 import {
   deshacerLiberarCama,
@@ -80,9 +81,9 @@ import {
 } from "./operaciones";
 import { sesionDeCaptura, type SesionDeCaptura } from "./sesion";
 
-export type CodigoFalla = "sesion" | "dato" | "regla" | "red" | "otro";
-export type RespuestaSalida<T = undefined> =
-  { ok: true; valor: T } | { ok: false; codigo: CodigoFalla; error: string };
+export type { CodigoFalla };
+/** El resultado común (src/lib/datos/errores.ts) con el código grueso del piso. */
+export type RespuestaSalida<T = undefined> = Resultado<T, CodigoFalla>;
 
 /**
  * Lo que devuelve un caso de uso: la respuesta tal cual va al navegador y si hay que pedir datos
@@ -126,17 +127,12 @@ export async function ejecutarSalida<T>(
     return { respuesta: { ok: true, valor }, refrescar: true };
   } catch (e) {
     if (e instanceof ErrorCenso) {
-      if (e.codigo === "sin_permiso") return sinRefresco("sesion", SIN_SESION);
-      if (e.codigo === "dato_invalido" || e.codigo === "cama_ocupada")
-        return sinRefresco("dato", e.message);
-      if (
-        e.codigo === "regla" ||
-        e.codigo === "no_encontrado" ||
-        e.codigo === "conflicto_version"
-      ) {
+      const codigo = codigoFalla(e);
+      if (codigo === "sesion") return sinRefresco("sesion", SIN_SESION);
+      if (codigo === "regla") {
         return { respuesta: { ok: false, codigo: "regla", error: e.message }, refrescar: true };
       }
-      return sinRefresco("otro", e.message);
+      return sinRefresco(codigo, e.message);
     }
     return sinRefresco(
       "red",
