@@ -6,6 +6,7 @@
  * el cliente de la sesión. La base decide quién puede y toma la unidad de la sesión.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import type { TurnoQuirurgico } from "@/lib/dominio/quirofano/tiempo";
 import type { AdmiteSala } from "@/lib/dominio/quirofano/tipos";
 import { casillasParaGuardar, type CasillaSemana } from "@/lib/dominio/quirofano/tramos";
@@ -23,26 +24,26 @@ function fallo(error: { code?: string; message?: string } | null): {
   codigo: CodigoError | null;
 } {
   const m = error?.message?.trim() || NO_SE_PUDO;
-  switch (error?.code) {
-    case "42501":
+  switch (codigoDeSqlstate(error?.code)) {
+    case "sin_permiso":
       return {
         ok: false,
         error: "Solo el jefe del servicio y su suplente configuran el quirófano.",
         codigo: "sin_permiso",
       };
-    case "40001":
+    case "conflicto_version":
       return {
         ok: false,
         error: "Alguien cambió esto mientras lo editabas. Vuelve a cargar.",
         codigo: "conflicto",
       };
-    case "P0002":
+    case "no_encontrado":
       return { ok: false, error: "Ya no existe. Vuelve a cargar.", codigo: "no_existe" };
-    case "22023":
+    case "dato_invalido":
       return { ok: false, error: m, codigo: "datos" };
-    case "23505":
+    case "repetido":
       return { ok: false, error: m, codigo: "repetido" };
-    case "P0001":
+    case "regla":
       return { ok: false, error: m, codigo: "regla" };
     default:
       return { ok: false, error: NO_SE_PUDO, codigo: null };

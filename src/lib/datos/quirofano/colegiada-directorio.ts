@@ -5,13 +5,14 @@
  * pantalla lo dice en llano).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { actaDeLaBase, type Acta } from "@/lib/dominio/quirofano/acta-colegiada";
 import { directorioDeLaBase, type Directorio } from "@/lib/dominio/quirofano/colegiada-personas";
 
 export async function leerDirectorio(cliente: ClienteSupabase): Promise<Directorio | null> {
   const { data, error } = await cliente.schema("app").rpc("directorio_colegiada");
   if (error) {
-    if (error.code === "42501") return null;
+    if (codigoDeSqlstate(error.code) === "sin_permiso") return null;
     throw new Error("No se pudo leer el directorio de la colegiada.");
   }
   return directorioDeLaBase(data);
@@ -74,7 +75,7 @@ export function actasDeLaBase(datos: unknown): Actas {
 export async function leerActas(cliente: ClienteSupabase): Promise<Actas | null> {
   const { data, error } = await cliente.schema("app").rpc("actas_colegiada");
   if (error) {
-    if (error.code === "42501") return null;
+    if (codigoDeSqlstate(error.code) === "sin_permiso") return null;
     throw new Error("No se pudieron leer las actas.");
   }
   return actasDeLaBase(data);
@@ -90,8 +91,9 @@ export async function leerActa(
     .schema("app")
     .rpc("acta_colegiada", { p_acta: id, p_accion: accion });
   if (error) {
-    if (error.code === "42501") return { error: "sin_permiso" };
-    if (error.code === "P0002") return { error: "no_existe" };
+    const codigo = codigoDeSqlstate(error.code);
+    if (codigo === "sin_permiso") return { error: "sin_permiso" };
+    if (codigo === "no_encontrado") return { error: "no_existe" };
     throw new Error("No se pudo leer el acta.");
   }
   return actaDeLaBase(data);

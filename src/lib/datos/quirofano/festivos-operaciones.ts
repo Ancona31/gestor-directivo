@@ -5,6 +5,7 @@
  * decide quién puede (jefe y suplente del servicio anfitrión) y toma la unidad de la sesión.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { esFecha } from "@/lib/dominio/quirofano/dia";
 import { festivoDeFabricaEn, NOMBRE_FESTIVO_MAX } from "@/lib/dominio/quirofano/festivos";
 
@@ -14,10 +15,11 @@ const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 
 function mensaje(error: { code?: string; message?: string } | null): string {
   if (!error) return NO_SE_PUDO;
-  if (error.code === "42501") return "Solo el jefe del servicio anfitrión o su suplente.";
-  if (error.code === "40001") return "Alguien más lo cambió. Vuelve a cargar.";
-  if (error.code === "P0002") return "Ese cambio ya no está. Vuelve a cargar.";
-  if (error.code === "22023") return "Revisa la fecha y el nombre.";
+  const codigo = codigoDeSqlstate(error.code);
+  if (codigo === "sin_permiso") return "Solo el jefe del servicio anfitrión o su suplente.";
+  if (codigo === "conflicto_version") return "Alguien más lo cambió. Vuelve a cargar.";
+  if (codigo === "no_encontrado") return "Ese cambio ya no está. Vuelve a cargar.";
+  if (codigo === "dato_invalido") return "Revisa la fecha y el nombre.";
   return NO_SE_PUDO;
 }
 

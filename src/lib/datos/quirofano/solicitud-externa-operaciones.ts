@@ -5,6 +5,7 @@
  * su cliente y refrescan. La base decide quién, el servicio y la unidad (nunca el llamador).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
   BYTES_POR_ARCHIVO,
   MOTIVO_RETIRO_MAX,
@@ -31,11 +32,12 @@ interface ErrorBase {
 /** El mensaje de la base ya viene en llano (22023, P0001); los demás, uno fijo. */
 function mensaje(error: ErrorBase | null): { error: string; faltas?: string[] } {
   if (!error) return { error: NO_SE_PUDO };
-  if (error.code === "42501")
+  const codigo = codigoDeSqlstate(error.code);
+  if (codigo === "sin_permiso")
     return { error: "Solo los médicos de base y la jefatura mandan pacientes de la consulta." };
-  if (error.code === "P0002") return { error: "Esa solicitud ya no está. Vuelve a cargar." };
-  if (error.code === "40001") return { error: "Alguien más lo cambió. Vuelve a cargar." };
-  if ((error.code === "22023" || error.code === "P0001") && error.message) {
+  if (codigo === "no_encontrado") return { error: "Esa solicitud ya no está. Vuelve a cargar." };
+  if (codigo === "conflicto_version") return { error: "Alguien más lo cambió. Vuelve a cargar." };
+  if ((codigo === "dato_invalido" || codigo === "regla") && error.message) {
     if (error.hint === "protocolo") {
       const cuerpo = error.message.replace(/^Todavía no se puede enviar\.\s*/, "");
       const faltas = cuerpo
@@ -124,7 +126,7 @@ export async function guardarVigencias(
     p_version: Number.isInteger(version) ? (version as number) : undefined,
   });
   if (error) {
-    if (error.code === "42501")
+    if (codigoDeSqlstate(error.code) === "sin_permiso")
       return { ok: false, error: "Solo la jefatura y su suplente cambian las vigencias." };
     return { ok: false, ...mensaje(error) };
   }
@@ -153,7 +155,7 @@ export async function retirarSolicitud(
     p_version: Number.isInteger(version) ? (version as number) : undefined,
   });
   if (error) {
-    if (error.code === "42501")
+    if (codigoDeSqlstate(error.code) === "sin_permiso")
       return { ok: false, error: "Solo quien la mandó o la jefatura la retiran." };
     return { ok: false, ...mensaje(error) };
   }
