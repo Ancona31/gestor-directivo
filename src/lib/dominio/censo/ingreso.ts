@@ -47,7 +47,7 @@ import { complementoValido } from "@/lib/dominio/censo/diagnostico";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { nivelGlucosa } from "@/lib/dominio/glucosa";
-import { validarNss } from "@/lib/dominio/nss";
+import { nssParaGuardar, validarNssCaptura } from "@/lib/dominio/nss";
 
 // ── Catálogos de un toque ──────────────────────────────────────────────────────
 export const VIAS: readonly {
@@ -647,7 +647,11 @@ export function datosEnBlanco(
 // ── Reglas del embudo ──────────────────────────────────────────────────────────
 export const nombreOk = (s: string) =>
   s.trim().replace(/\s+/g, " ").length >= 3 && !s.includes("?");
-export const nssOk = (s: string) => validarNss(s).valido;
+/**
+ * La regla de captura del NSS, la misma de Quirófano (`validarNssCaptura`): 10 dígitos
+ * obligatorios; el verificador, opcional y, si viene, comprobado. Se guardan solo los 10.
+ */
+export const nssOk = (s: string) => validarNssCaptura(s).valido;
 export const agregadoOk = (s: string) => validarAgregado(s).valido;
 export const identidadOk = (d: DatosEmbudoIngreso) =>
   nombreOk(nombreDe(d)) && nssOk(d.nss) && agregadoOk(d.agregado);
@@ -1449,7 +1453,7 @@ const LADOS: Record<string, LadoDiagnostico> = {
 
 /** Lo capturado → DatosIngreso (app.fn_ingresar_paciente + fn_completar_ingreso) y lo que sigue. */
 export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): PlanIngreso {
-  const nss = validarNss(d.nss);
+  const nss = nssParaGuardar(d.nss);
   const agr = validarAgregado(d.agregado);
   const posqx = d.via === "posquirurgico";
   const proto = conProtocolo(d);
@@ -1499,7 +1503,7 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     agregadoNuevo: agregadoDe(d) !== d.agregado ? agregadoDe(d) : undefined,
     fechaNacimiento: d.conocido?.fechaNacimiento ?? undefined,
     via: d.via,
-    nss: nss.valido ? nss.nss : d.nss,
+    nss: nss ?? d.nss,
     agregado: agr.valido ? agr.agregado : d.agregado,
     diagnosticoCie10: d.dx?.cie10 ?? undefined,
     // El complemento va en diagnostico_texto (la descripción del CIE-10 no se guarda aparte).
