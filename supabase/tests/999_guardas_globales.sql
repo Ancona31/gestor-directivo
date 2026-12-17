@@ -1281,6 +1281,8 @@ begin
     ('app.archivos_de_solicitud_externa(uuid)', '{authenticated}'),
     ('app.cola_externa()', '{authenticated}'),
     ('app.mis_solicitudes()', '{authenticated}'),
+    -- Concentrado de solicitudes de la jefatura (E4D, 0995).
+    ('app.solicitudes_del_servicio(date, date)', '{authenticated}'),
     -- 0930–0931 · Quirófano, publicar el día y sus impresos (Q3A): internas sin grant; publicar,
     -- emitir y leer con la sesión.
     ('app.candado_publicar(uuid, date)', '{}'),
@@ -1370,7 +1372,121 @@ begin
     -- 0972 · Quirófano: quitar la urgencia de un ingreso anulado (interna, la llamará Piso).
     ('app.quirofano_anular_urgencia_de_estancia(uuid)', '{}'),
     -- 0980 · Quirófano: el jefe o su suplente pide el material al programar (de la sesión).
-    ('app.fn_pedir_material_simple(uuid, text, uuid)', '{authenticated}');
+    ('app.fn_pedir_material_simple(uuid, text, uuid)', '{authenticated}'),
+    -- 0981–0983 · Quirófano, ciclo de la colegiada (Q4A): reglas puras e internas sin grant;
+    -- lo del moderador y la lectura, authenticated.
+    ('app.rango_dias_valido(smallint[])', '{authenticated,service_role}'),  -- restricción CHECK
+    ('app.ve_colegiada()', '{authenticated}'),  -- política
+    ('app.colegiada_fila_fija()', '{}'),  -- disparador
+    ('app.colegiada_al_estrenar()', '{}'),  -- disparador
+    ('app.colegiada_sembrar(uuid, uuid)', '{}'),
+    ('app.lunes_de(date)', '{}'),
+    ('app.minutos_de(time)', '{}'),
+    ('app.colegiada_pausada(uuid)', '{}'),
+    ('app.fase_ciclo(timestamptz, timestamptz, timestamptz, timestamptz, boolean, timestamptz)', '{}'),
+    ('app.colegiada_horario(uuid, public.colegiada_juntas, date)', '{}'),
+    ('app.colegiada_servicio_de_persona(uuid, uuid)', '{}'),
+    ('app.colegiada_exigir(uuid)', '{}'),
+    ('app.colegiada_junta_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_ciclo_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_abrir_interna(uuid, public.colegiada_juntas, date, timestamptz, uuid)', '{}'),
+    ('app.colegiada_proximo(uuid, uuid, timestamptz)', '{}'),
+    ('app.colegiada_motivo_fase(public.fase_ciclo)', '{}'),
+    ('app.colegiada_permisos_de(public.fase_ciclo, boolean, text, uuid)', '{}'),
+    ('app.colegiada_regla_carga(uuid, date, boolean)', '{}'),
+    ('app.colegiada_ciclo_json(public.colegiada_ciclos, boolean, timestamptz, boolean, text, uuid)', '{}'),
+    ('app.fn_guardar_junta(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_junta(uuid, integer)', '{authenticated}'),
+    ('app.fn_pausar_colegiada(boolean)', '{authenticated}'),
+    ('app.fn_abrir_ciclo(uuid)', '{authenticated}'),
+    ('app.fn_mover_junta(uuid, timestamptz, integer)', '{authenticated}'),
+    ('app.fn_iniciar_junta(uuid, integer)', '{authenticated}'),
+    ('app.fn_cerrar_colegiada(uuid, integer)', '{authenticated}'),
+    ('app.estado_colegiada()', '{authenticated}'),
+    ('app.colegiada_al_dia(uuid, timestamptz)', '{}'),
+    ('app.colegiada_al_dia_todas()', '{}'),
+    -- 0985–0989 · Quirófano, etapa 4 (E4B): tablero colegiado, junta y cambios después del cierre.
+    -- Internas sin ejecución (la unidad la toman de la sesión las de la app); la app, las de la
+    -- sesión (moderador, jefe y suplente, gente de la colegiada: lo comprueba cada función).
+    ('app.colegiada_directorio(uuid)', '{}'),
+    ('app.colegiada_sesion()', '{}'),
+    ('app.colegiada_lugar(uuid, uuid, timestamptz, uuid, boolean, boolean, text)', '{}'),
+    ('app.colegiada_tramo_de(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_tras_cierre(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_tomar(uuid, uuid, integer, boolean, uuid, uuid)', '{}'),
+    ('app.colegiada_puede_tocar(public.programaciones_quirofano, boolean)', '{}'),
+    ('app.colegiada_avisar_cambio(public.programaciones_quirofano, uuid, text, text, uuid)', '{}'),
+    ('app.colegiada_cirugia_corta(jsonb)', '{}'),
+    ('app.colegiada_crear_corta(uuid, uuid, uuid, jsonb, uuid, timestamptz, jsonb, uuid, text, uuid)', '{}'),
+    ('app.fn_cargar_colegiada(jsonb, uuid, timestamptz, text, uuid)', '{authenticated}'),
+    ('app.fn_mover_colegiada(uuid, uuid, timestamptz, integer, text)', '{authenticated}'),
+    ('app.fn_intercambiar_colegiada(uuid, uuid, integer, integer, text)', '{authenticated}'),
+    ('app.fn_recorrer_colegiada(uuid, uuid, timestamptz, integer, text)', '{authenticated}'),
+    ('app.fn_cancelar_colegiada(uuid, text, integer)', '{authenticated}'),
+    ('app.colegiada_en_directorio(uuid, uuid)', '{}'),
+    ('app.colegiada_compromiso_tomar(uuid, uuid, integer)', '{}'),
+    ('app.colegiada_resumen_cierre(public.colegiada_ciclos)', '{}'),
+    ('app.fn_guardar_compromiso(uuid, jsonb, integer, uuid)', '{authenticated}'),
+    ('app.fn_anular_compromiso(uuid, integer)', '{authenticated}'),
+    ('app.fn_revisar_compromiso(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_marcar_asistencia(uuid, uuid, boolean)', '{authenticated}'),
+    ('app.fn_anotar_suspendida(uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anular_suspendida(uuid)', '{authenticated}'),
+    ('app.colegiada_programar_cirugia(uuid, uuid, uuid, timestamptz, integer, uuid, text)', '{}'),
+    ('app.colegiada_avisar_solicitante(public.colegiada_solicitudes_cambio, text, text)', '{}'),
+    ('app.fn_solicitar_cambio(text, uuid, jsonb, text, uuid)', '{authenticated}'),
+    ('app.fn_resolver_cambio(uuid, boolean, text, text, integer)', '{authenticated}'),
+    ('app.colegiada_cirugia_vista(public.programaciones_quirofano, boolean, uuid, uuid, uuid)', '{}'),
+    ('app.colegiada_labs_de(public.cirugias, public.estancias)', '{}'),
+    ('app.tablero_colegiado(date, date)', '{authenticated}'),
+    ('app.colegiada_compromiso_json(public.colegiada_compromisos)', '{}'),
+    ('app.colegiada_lugar_json(uuid, uuid, timestamptz)', '{}'),
+    ('app.panel_colegiada(uuid)', '{authenticated}'),
+    -- 0990–0993 · Quirófano, personas, acta y enlace de la colegiada (E4C): internas sin grant; las
+    -- de la sesión, authenticated (moderador o quien ve la colegiada, lo decide la base); la página
+    -- pública, SOLO service_role (privilegiado/enlace-colegiada.ts, tras validar el token).
+    ('app.colegiada_persona_fija()', '{}'),  -- disparador
+    ('app.colegiada_servicio_por_texto(uuid, text)', '{}'),
+    ('app.colegiada_moderador_unidad()', '{}'),
+    ('app.envio_de(boolean, boolean)', '{}'),
+    ('app.correo_colegiada(text, text)', '{}'),
+    ('app.telegram_colegiada(text, text)', '{}'),
+    ('app.cargo_colegiada(text, text)', '{}'),
+    ('app.colegiada_servicio_hospital(uuid, uuid, text)', '{}'),
+    ('app.colegiada_moderadores_de(uuid)', '{}'),
+    ('app.colegiada_persona_del_panel(uuid, uuid)', '{}'),
+    ('app.colegiada_persona_json(uuid, public.personal, text, boolean, jsonb)', '{}'),
+    ('app.directorio_colegiada()', '{authenticated}'),
+    ('app.fn_agregar_personas_colegiada(jsonb)', '{authenticated}'),
+    ('app.fn_guardar_persona_colegiada(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_quitar_persona_colegiada(uuid)', '{authenticated}'),
+    ('app.colegiada_destinatarios_enlace(uuid)', '{}'),
+    ('app.colegiada_acta_fija()', '{}'),  -- disparador
+    ('app.colegiada_cirugia_json(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_tablero_semana(uuid, date, date, timestamptz)', '{}'),
+    ('app.colegiada_acta_datos(uuid)', '{}'),
+    ('app.colegiada_cambios_posteriores(uuid, uuid, timestamptz, timestamptz)', '{}'),
+    ('app.colegiada_numero_acta(uuid, timestamptz)', '{}'),
+    ('app.colegiada_encabezado_acta(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_acta_al_cerrar()', '{}'),  -- disparador
+    ('app.colegiada_generar_acta(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_anotar_lectura(uuid, text, uuid, text)', '{}'),
+    ('app.colegiada_unidad_que_ve()', '{}'),
+    ('app.actas_colegiada()', '{authenticated}'),
+    ('app.acta_colegiada(uuid, text)', '{authenticated}'),
+    ('app.fn_generar_anexo(uuid, uuid)', '{authenticated}'),
+    ('app.colegiada_acta_del_moderador(uuid)', '{}'),
+    ('app.fn_reservar_foto_acta(uuid, text, bigint)', '{authenticated}'),
+    ('app.fn_poner_foto_acta(uuid, uuid)', '{authenticated}'),
+    ('app.fn_quitar_foto_acta(uuid)', '{authenticated}'),
+    ('app.foto_acta(uuid)', '{authenticated}'),
+    ('app.colegiada_enlace_caduca(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_enlace_json(uuid, public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_clave_publica(bytea, uuid)', '{}'),
+    ('app.enlace_publico_de(uuid)', '{authenticated}'),
+    ('app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', '{authenticated}'),
+    ('app.fn_enlace_envio_automatico(boolean)', '{authenticated}'),
+    ('app.programacion_publica(bytea, text)', '{service_role}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

@@ -197,6 +197,65 @@ describe("adaptarTablero", () => {
     ]);
   });
 
+  it("«En sala colegiada» con datos reales (E4B): autorizada, cambio de la colegiada, compromisos y laboratorios", () => {
+    const a = adaptarTablero(
+      tablero({
+        zona: "UTC",
+        cirugias: [
+          cirugia({
+            id: "c1",
+            sala_propia: false,
+            sala: "Sala 5",
+            estado: "programada",
+            autorizada: true,
+            cambio_colegiada: {
+              de: "15 de diciembre 09:00",
+              a: "16 de diciembre 10:00",
+              quien: "Dra. Moderadora",
+              cuando: "2026-12-10T19:30:00Z",
+              posterior: true,
+            },
+            compromisos: [
+              { texto: "Material listo", para_fecha: "2026-12-16", responsable: "Almacén" },
+            ],
+          }),
+          cirugia({ id: "c2", origen: "piso", labs_alterados: ["Corregir Hb 9.5, menor de 10"] }),
+          cirugia({ id: "c3", labs_alterados: [] }),
+        ],
+      }),
+      [],
+      [],
+    );
+    const [c1, c2, c3] = a.cirugias;
+    expect(c1.estado).toBe("autorizada");
+    expect(c1.cambioEnColegiada).toMatchObject({
+      de: "15 de diciembre 09:00",
+      a: "16 de diciembre 10:00",
+      quien: "Dra. Moderadora",
+      posterior: true,
+    });
+    expect(c1.cambioEnColegiada?.cuando).toMatch(/10 dic/);
+    expect(c1.compromisos).toEqual([
+      { texto: "Material listo", paraFecha: "2026-12-16", responsable: "Almacén" },
+    ]);
+    expect(c2.labsAlterados).toEqual(["Corregir Hb 9.5, menor de 10"]);
+    expect(c3.labsAlterados).toBeNull();
+  });
+
+  it("la cola de Piso trae los laboratorios alterados y su programar lleva la confirmación (0960)", () => {
+    const a = adaptarTablero(
+      tablero(),
+      [piso({ estancia_id: "e9", labs_alterados: ["Glucosa 210 mg/dL, mayor de 190"] })],
+      [],
+    );
+    expect(a.colas.piso[0].labsAlterados).toEqual(["Glucosa 210 mg/dL, mayor de 190"]);
+    expect(a.referencias.get("e9")).toEqual({
+      origen: "piso",
+      estanciaId: "e9",
+      sinProtocolo: true,
+    });
+  });
+
   it("convierte el contexto: tramos del servicio, cerrados, festivos y ausencias", () => {
     const a = adaptarTablero(tablero(), [], []);
     expect(a.contexto.hoy).toBe("2026-12-11");

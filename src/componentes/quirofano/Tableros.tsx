@@ -97,12 +97,20 @@ function Hueco({
   fin: number;
   corto?: boolean;
 }) {
-  const largo = `Libre de ${horaDeMinuto(inicio)} a ${horaDeMinuto(fin)} (${duracionCorta(fin - inicio)})`;
+  // Tablero colegiado (E4B): «Libre», «Disponible» (lo ofrece otro servicio) o «Solo GIN», con el
+  // dueño del tramo en la semana.
+  const d = p.contexto.colegiado?.dueno(salaId, fecha, turno) ?? null;
+  const nombre = d?.hueco ?? "Libre";
+  const largo = `${nombre} de ${horaDeMinuto(inicio)} a ${horaDeMinuto(fin)} (${duracionCorta(fin - inicio)})${d ? ` · ${d.largo}` : ""}`;
   const texto = corto
-    ? `Libre ${duracionCorta(fin - inicio)}`
-    : `Libre ${horaDeMinuto(inicio)}–${horaDeMinuto(fin)}`;
+    ? `${nombre === "Disponible" ? "Disp." : nombre} ${duracionCorta(fin - inicio)}${d && d.clase !== "ajeno" ? ` · ${d.corto}` : ""}`
+    : `${nombre} ${horaDeMinuto(inicio)}–${horaDeMinuto(fin)}`;
   // Hoy también se programa (decisión del jefe, 11 dic); un día que ya pasó, no.
-  const activo = p.contexto.puedeProgramar && fecha >= p.contexto.hoy && p.alTocarHueco;
+  const activo =
+    p.contexto.puedeProgramar &&
+    fecha >= p.contexto.hoy &&
+    p.alTocarHueco &&
+    (p.contexto.colegiado?.huecoActivo({ salaId, fecha, turno, inicioMin: inicio }) ?? true);
   const datos = { "data-hueco": `${fecha}|${salaId}|${turno}|${inicio}` };
   if (!activo)
     return (
@@ -122,6 +130,24 @@ function Hueco({
       <span>{texto}</span>
     </button>
   );
+}
+
+/** Marcas de la celda del tablero colegiado: dueño del tramo y su color (E4B). */
+function marcasDueno(
+  ctx: ContextoTablero,
+  salaId: string,
+  fecha: string,
+  turno: TurnoQuirurgico,
+): { "data-dueno"?: string; style?: CSSProperties } {
+  const d = ctx.colegiado?.dueno(salaId, fecha, turno);
+  if (!d) return {};
+  return {
+    "data-dueno": d.clase,
+    style:
+      d.claro && d.oscuro
+        ? ({ ["--qc-dueno" as string]: `light-dark(${d.claro}, ${d.oscuro})` } as CSSProperties)
+        : undefined,
+  };
 }
 
 function Elemento({
@@ -185,11 +211,35 @@ function ChipColegiada({
         <span>
           {horaDeMinuto(c.inicioMin)} · {c.salaColegiada}
         </span>
-        {c.cambioEnColegiada ? (
-          <IconoConBurbuja titulo="Cambió en la colegiada" tono="naranja">
-            <Icono nombre="lapiz" />
-          </IconoConBurbuja>
-        ) : null}
+        <span className="qx-mis">
+          {c.labsAlterados?.length ? (
+            <IconoConBurbuja
+              titulo="Laboratorios alterados"
+              texto={c.labsAlterados.join(" · ")}
+              tono="rojo"
+            >
+              <Icono nombre="atencion" />
+            </IconoConBurbuja>
+          ) : null}
+          {c.compromisos?.length ? (
+            <IconoConBurbuja
+              titulo="Compromiso de la colegiada"
+              texto={c.compromisos.map((k) => `${k.responsable}: ${k.texto}`).join(" · ")}
+              tono="amarillo"
+            >
+              <Icono nombre="bandera" />
+            </IconoConBurbuja>
+          ) : null}
+          {c.cambioEnColegiada ? (
+            <IconoConBurbuja
+              titulo="Cambió en la colegiada"
+              texto={`De ${c.cambioEnColegiada.de} a ${c.cambioEnColegiada.a}`}
+              tono="naranja"
+            >
+              <Icono nombre="lapiz" />
+            </IconoConBurbuja>
+          ) : null}
+        </span>
       </span>
       <span className="qx-cl-p">{c.paciente}</span>
       <span
@@ -340,12 +390,14 @@ export function TableroSemana(props: PropsVistaTablero & { fecha: string }) {
         const L = elementosDelTurno(ctx, s, props.cirugias, k, t).filter(
           (e) => e.tipo === "cirugia" || k >= ctx.hoy,
         );
+        const md = marcasDueno(ctx, s.id, k, t);
         piezas.push(
           <div
             key={`${s.id}${t}${k}`}
             className="qy-celda"
-            style={pos}
+            style={{ ...pos, ...md.style }}
             data-celda={`${k}|${s.id}|${t}`}
+            data-dueno={md["data-dueno"]}
             {...marcasDia(ctx, k)}
           >
             {L.map((e) => (
@@ -364,6 +416,18 @@ export function TableroSemana(props: PropsVistaTablero & { fecha: string }) {
       });
     }
   }
+  // El tablero colegiado ya tiene todas las salas: no lleva el renglón «En sala colegiada».
+  if (ctx.colegiado)
+    return (
+      <div
+        className="qy-sem"
+        style={{ gridTemplateRows: filas.join(" ") }}
+        data-vista="semana"
+        data-colegiado=""
+      >
+        {piezas}
+      </div>
+    );
   filas.push("max-content");
   const rc = filas.length;
   piezas.push(
@@ -390,6 +454,23 @@ export function TableroSemana(props: PropsVistaTablero & { fecha: string }) {
     </div>
   );
 }
+
+/** « · Colegiada» o « · mañana Ortopedia, tarde Colegiada» (tablero colegiado, E4B). */
+function duenosDelDia(ctx: ContextoTablero, s: SalaTablero, fecha: string): string {
+  if (!ctx.colegiado) return "";
+  const l = ctx.turnos
+    .map((h) => ({ t: h.turno, d: ctx.colegiado!.dueno(s.id, fecha, h.turno) }))
+    .filter((x) => x.d);
+  if (!l.length) return " · sin turno";
+  const unicos = [...new Set(l.map((x) => x.d!.largo))];
+  if (unicos.length === 1) return ` · ${unicos[0]}`;
+  return ` · ${l.map((x) => `${CORTO_TURNO[x.t]} ${x.d!.corto}`).join(", ")}`;
+}
+const CORTO_TURNO: Record<TurnoQuirurgico, string> = {
+  matutino: "mañana",
+  vespertino: "tarde",
+  nocturno: "noche",
+};
 
 function descripcionSala(s: SalaTablero) {
   const t =
@@ -433,6 +514,7 @@ export function TableroDia(props: PropsVistaTablero & { fecha: string }) {
           <b>{s.nombre}</b>
           <small>
             {n ? `${n} cirugía${n === 1 ? "" : "s"}` : "Sin cirugías"}
+            {duenosDelDia(ctx, s, fecha)}
             {festivo ? ` · festivo, ${festivo}` : ""}
             {esFinDeSemana(fecha) && !festivo ? (
               <span className="qx-ja"> · jornada acumulada</span>
@@ -497,12 +579,14 @@ export function TableroDia(props: PropsVistaTablero & { fecha: string }) {
         );
         return;
       }
+      const md = marcasDueno(ctx, s.id, fecha, sec.turno);
       piezas.push(
         <div
           key={`c${sec.turno}${s.id}`}
           className="qy-pista"
-          style={pos}
+          style={{ ...pos, ...md.style }}
           data-celda={`${fecha}|${s.id}|${sec.turno}`}
+          data-dueno={md["data-dueno"]}
           {...marcas}
         >
           {enSala.grupos.map((g) => (
@@ -527,6 +611,18 @@ export function TableroDia(props: PropsVistaTablero & { fecha: string }) {
       );
     });
   }
+  if (ctx.colegiado)
+    return (
+      <div
+        className="qy-dia"
+        style={{ gridTemplateRows: filas.join(" "), ["--ns" as string]: salas.length }}
+        data-vista="dia"
+        data-colegiado=""
+        {...marcas}
+      >
+        {piezas}
+      </div>
+    );
   const colegiadas = colegiadasDe(props, fecha);
   filas.push("max-content");
   piezas.push(

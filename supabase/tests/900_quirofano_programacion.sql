@@ -229,6 +229,15 @@ begin
     'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'ORT')), null));
 end $$;
 reset role;
+-- E4B (0986): en salas colegiadas y huecos disponibles solo se carga en la carga preliminar de la
+-- colegiada (fuera de ella, solo el moderador). Las semanas de la prueba quedan en la carga de A
+-- (un ciclo por semana, armado alrededor de now()).
+insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
+select pg_temp.u('a1'), pg_temp.u('b1'), j.id, g::date, daterange(g::date, g::date + 7),
+       now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
+  from public.colegiada_juntas j
+ cross join generate_series(app.lunes_de(pg_temp.hoy('a1')) - 7, app.lunes_de(pg_temp.hoy('a1')) + 56, interval '7 days') g
+ where j.unidad_id = pg_temp.u('a1') and j.quitada_en is null;
 -- Cirugías de consulta externa en cola (A: dos de Ortopedia, una de Cirugía; B: una).
 insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, origen, estado, diagnostico_texto,
                              procedimiento_planeado_texto, requiere_material) values

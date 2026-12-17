@@ -1,0 +1,263 @@
+/*
+ * Configuración › Personas de la colegiada (E4C; maqueta quirofano-colegiada.html, `cfgPersonas`,
+ * opción A). Lista angosta y editor ancho con las piezas de Salas (`.cq-salas`, `.cq-lista`,
+ * `.cq-editor`); aquí solo lo propio: resumen, buscador, filtros, iconos del renglón y editor.
+ * Claro y oscuro salen de los tokens.
+ */
+
+.pe-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
+  font-size: 0.875rem;
+  color: var(--color-texto-secundario);
+  line-height: 1.35;
+}
+.pe-resumen b {
+  color: var(--color-texto);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pe-falta {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+  font-weight: 600;
+}
+
+.pe .cq-lista {
+  /* La lista angosta: buscador y filtros arriba; los renglones se desplazan por dentro. */
+  max-height: calc(100dvh - var(--alto-barra-superior, var(--zona-superior)) - 40px);
+}
+.pe-cab {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 4px;
+}
+.pe-buscar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--color-relleno-suave);
+  color: var(--color-texto-secundario);
+}
+.pe-buscar input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  font-size: 1rem;
+  color: var(--color-texto);
+}
+.pe-buscar input:focus {
+  outline: none;
+}
+.pe-buscar:focus-within {
+  outline: 3px solid var(--color-foco);
+}
+.pe-filtros {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.pe-filtros .cq-campo {
+  width: 100%;
+  font-size: 0.875rem;
+}
+.pe-sc {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Barra delgada que sigue el tema; solo se nota al desplazar. */
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.pe-sc:hover,
+.pe-sc:focus-within {
+  scrollbar-color: var(--cq-trazo) transparent;
+}
+.pe-vacio {
+  padding: 16px 14px;
+  font-size: 0.875rem;
+  color: var(--color-texto-secundario);
+}
+
+.pe-renglon {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.pe-renglon .n {
+  min-width: 0;
+}
+.pe-renglon .s {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+}
+.pe-marcas {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  grid-row: 1;
+  grid-column: 2;
+}
+.pe-canal {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  color: var(--color-texto-terciario);
+}
+.pe-canal[data-estado="si"] {
+  color: var(--color-acento);
+  background: var(--color-acento-suave);
+}
+.pe-canal[data-estado="falta"] {
+  color: var(--color-naranja-texto);
+  background: var(--color-naranja-suave);
+}
+.pe-canal[data-estado="no"] {
+  opacity: 0.55;
+}
+.pe-punto {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin: 0 3px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--color-naranja);
+}
+.pe-punto[data-estado="ok"] {
+  background: var(--color-verde);
+}
+.pe-punto[data-estado="cuenta"] {
+  background: var(--color-acento);
+}
+.pe-mod {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--color-morado-suave, var(--color-acento-suave));
+  color: var(--color-morado-texto, var(--color-acento));
+  white-space: nowrap;
+}
+
+.pe-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.pe-avatar {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  flex: none;
+  font-weight: 700;
+  background: var(--sc, var(--color-gris));
+  color: light-dark(#fff, #111);
+}
+.pe-cabeza-t {
+  min-width: 0;
+}
+.pe-cabeza-t h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.pe-cabeza-t p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  font-size: 0.875rem;
+  color: var(--color-texto-secundario);
+}
+.pe-campo {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 100%;
+}
+.pe-canal-fila .cq-k {
+  flex: 0 0 auto;
+}
+.pe-canal-k {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+  min-width: 112px;
+}
+.pe-form {
+  padding: 0 2px 8px;
+}
+.pe-pegar {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  margin-top: 10px;
+  padding: 10px;
+  resize: vertical;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.pe-previa .cq-k {
+  flex: 1 1 160px;
+}
+.pe-mal {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-rojo-texto);
+}
+
+@container cq-salas (max-width: 699px) {
+  .pe .cq-lista {
+    max-height: none;
+  }
+}
+
+/* ── Enlace público y actas (E4C) ────────────────────────────────────────── */
+.ea-url {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ea-tap {
+  width: 100%;
+  text-align: left;
+}
+.ea-tap:active {
+  background: var(--color-superficie-presionada);
+}
+.ea-tap:disabled {
+  opacity: 0.5;
+}
+.ea-tap > svg {
+  margin-left: auto;
+  color: var(--color-texto-terciario);
+}
+.ea-actas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

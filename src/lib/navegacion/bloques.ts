@@ -137,6 +137,20 @@ const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
 };
 
 /**
+ * La colegiada (E4B; quirofano-colegiada.md §1 y §6.1): todas las salas del hospital con lo que
+ * programaron todos los servicios, la junta y sus compromisos. La ven el jefe y su suplente de
+ * cualquier servicio de la unidad (y el moderador); los médicos de base y los residentes NO
+ * (decisión del 11-dic). La gente de la colegiada y el moderador sin jefatura entran por /colegiada.
+ */
+export const RUTA_QUIROFANO_COLEGIADA = `${RUTA_QUIROFANO}/colegiada`;
+const QUIROFANO_COLEGIADA: DestinoNavegacion = {
+  href: RUTA_QUIROFANO_COLEGIADA,
+  etiqueta: "Colegiada",
+  icono: "personas",
+  color: "indigo",
+};
+
+/**
  * Consulta externa (Q2B): el médico de base o el jefe manda pacientes a la cola («Solicitar
  * cirugía») y ve los suyos («Mis solicitudes»); los residentes no mandan y no ven estos destinos
  * (`destinosDe`). Desde «Mi servicio» se llega también (el teléfono del médico no tiene la barra).
@@ -167,6 +181,18 @@ const QUIROFANO_VIGENCIAS: DestinoNavegacion = {
   color: "gris",
 };
 const SOLO_QUIEN_SOLICITA = new Set([RUTA_SOLICITAR_EXTERNA, RUTA_MIS_SOLICITUDES]);
+
+/**
+ * Concentrado de solicitudes de cirugía (E4D): todas las del servicio en una tabla, con filtros. Solo
+ * el jefe y su suplente (`destinosDe` con `esJefe`; la base lo vuelve a decidir).
+ */
+export const RUTA_SOLICITUDES_SERVICIO = `${RUTA_QUIROFANO}/solicitudes`;
+const QUIROFANO_SOLICITUDES: DestinoNavegacion = {
+  href: RUTA_SOLICITUDES_SERVICIO,
+  etiqueta: "Solicitudes",
+  icono: "columnas",
+  color: "indigo",
+};
 
 /**
  * Cirugía de urgencia (Q3C): la registra cualquiera del servicio (residentes incluidos). Se entra
@@ -208,13 +234,16 @@ export const BLOQUES: readonly Bloque[] = [
     // pestañas del teléfono de un bloque solo las tiene el jefe.
     destinos: [
       QUIROFANO_MI_SERVICIO,
+      QUIROFANO_SOLICITUDES,
       QUIROFANO_SOLICITAR,
       QUIROFANO_MIS_SOLICITUDES,
       QUIROFANO_VIGENCIAS,
+      QUIROFANO_COLEGIADA,
       QUIROFANO_CONFIGURACION,
     ],
     pestanas: [
       { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" },
+      QUIROFANO_SOLICITUDES,
       QUIROFANO_CONFIGURACION,
       { href: RUTA_MAS, etiqueta: "Más", icono: "mas-opciones" },
     ],
@@ -238,6 +267,8 @@ export function destinosDe(
   return destinos.filter(
     (d) =>
       (d.href !== RUTA_QUIROFANO_CONFIGURACION || esJefe) &&
+      (d.href !== RUTA_QUIROFANO_COLEGIADA || esJefe) &&
+      (d.href !== RUTA_SOLICITUDES_SERVICIO || esJefe) &&
       (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
       (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),
   );
@@ -425,6 +456,10 @@ export function padreDeRuta(ruta: string): Padre | null {
   }
   // La consulta externa cuelga de «Mi servicio» (en escritorio la barra ya la muestra).
   if (dentro(r, RUTA_SOLICITAR_EXTERNA) || dentro(r, RUTA_MIS_SOLICITUDES)) {
+    return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
+  }
+  // La colegiada vuelve a «Mi servicio» en el teléfono (en escritorio la barra ya la muestra).
+  if (dentro(r, RUTA_QUIROFANO_COLEGIADA)) {
     return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
   }
   // El cierre de una cirugía y la urgencia (no están en la barra) vuelven a «Mi servicio» en todos

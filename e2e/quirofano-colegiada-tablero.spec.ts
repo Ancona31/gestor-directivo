@@ -1,0 +1,522 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { colisiones } from "./apoyo/colisiones";
+import {
+  clienteAnonimo,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * E4B · El tablero colegiado (quirofano-colegiada.md §4–§7; maqueta aprobada
+ * docs/maquetas/quirofano-colegiada.html; el jefe, 16 dic: el mismo lenguaje de «Mi servicio»).
+ *  1. Cero colisiones con datos pesados: siete salas (una con nombre largo), muchos servicios
+ *     distintos, nombres, diagnósticos y operaciones largos, sangre y material, varias cirugías por
+ *     turno, a 1440, 1280 y 390, claro y oscuro, Semana y Día, con el cajón de la junta abierto y
+ *     cerrado y los filtros; recorriendo TODO el tablero (de lado y hacia abajo).
+ *  2. El moderador suelta una cirugía encima de otra: «Intercambiar las dos» (lo hace la base, todo
+ *     o nada) y toca un hueco: «Agregar cirugía» con el formulario corto.
+ * Datos ficticios. Nada depende de la hora: todo es de la semana que viene.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(300_000);
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+const uuid = (v: string) => {
+  if (!/^[0-9a-f-]{36}$/.test(v)) throw new Error(`id inválido: ${v}`);
+  return v;
+};
+const fecha = (v: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error(`fecha inválida: ${v}`);
+  return v;
+};
+const nssFicticio = () => `98${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+
+interface Escenario {
+  j: Jefatura;
+  unidadId: string;
+  /** Lunes de la semana que viene. */
+  lunes: string;
+  salas: string[];
+  servicios: { id: string; abreviatura: string }[];
+}
+
+async function clienteJefe(j: Jefatura) {
+  const cliente = clienteAnonimo();
+  const { error } = await cliente.auth.signInWithPassword({
+    email: j.correo,
+    password: j.contrasena,
+  });
+  if (error) throw new Error(`entrar como jefe: ${error.message}`);
+  return cliente;
+}
+
+const NOMBRES = [
+  "María de los Ángeles Concepción Hernández Villanueva",
+  "José Guadalupe Bartolomé Chuc Canché Escalante",
+  "Ana Sofía Guadalupe Pech Tzuc de la Cruz Montalvo",
+  "Bartolomé Eustaquio Hernández de la Concepción",
+  "Luis Chan",
+  "Rosa May Kú",
+];
+const OPERACIONES = [
+  "Colecistectomía laparoscópica con exploración de vías biliares y colangiografía transoperatoria",
+  "Histerectomía total abdominal con salpingooforectomía bilateral",
+  "Nefrolitotomía percutánea",
+  "Facoemulsificación con implante de lente intraocular plegable",
+];
+
+/**
+ * El jefe (Ortopedia, anfitrión y moderador de fábrica) estrena el quirófano con siete salas: la 1
+ * fija de Ortopedia y las demás colegiadas; luego, como moderador, carga con el formulario corto
+ * muchas cirugías de muchos servicios (dos o tres por turno) en la semana que viene.
+ */
+async function sembrar(pesados = true): Promise<Escenario> {
+  const j = await sembrarJefatura();
+  const servicioId = uuid(j.servicioId);
+  const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
+  psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${unidadId}', '${servicioId}');
+        select app.quirofano_sembrar('${unidadId}', '${servicioId}');`);
+  const jefe = await clienteJefe(j);
+  const salas: string[] = [];
+  const nombres = [
+    "Sala 1",
+    "Sala 2",
+    "Sala 3",
+    "Sala 4",
+    "Sala 5",
+    "Sala 6",
+    "Quirófano de Cirugía Pediátrica Neonatal",
+  ];
+  for (const [i, nombre] of nombres.entries()) {
+    const ort = i === 0;
+    const { data, error } = await jefe.schema("app").rpc("fn_guardar_sala", {
+      p_sala: null as unknown as string,
+      p_datos: {
+        nombre,
+        turnos: ["matutino", "vespertino"],
+        ...(ort
+          ? {
+              fija: psql(`select id from public.servicios_hospital
+                           where unidad_id = '${unidadId}' and servicio_argus_id = '${servicioId}'`),
+            }
+          : {}),
+      },
+      p_version: null as unknown as number,
+    });
+    expect(error).toBeNull();
+    salas.push(uuid(String(data)));
+  }
+  const servicios = psql(
+    `select string_agg(id || ':' || abreviatura, ',' order by nombre) from public.servicios_hospital
+      where unidad_id = '${unidadId}' and quitado_en is null and opera and servicio_argus_id is null`,
+  )
+    .split(",")
+    .map((x) => {
+      const [id, abreviatura] = x.split(":");
+      return { id: uuid(id), abreviatura };
+    });
+  const hoy = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}')`));
+  const lunes = fecha(psql(`select app.lunes_de('${hoy}'::date) + 7`));
+  const e: Escenario = { j, unidadId, lunes, salas, servicios };
+  if (!pesados) return e;
+  let k = 0;
+  for (let d = 0; d < 5; d++) {
+    const dia = fecha(psql(`select '${lunes}'::date + ${d}`));
+    for (const [s, sala] of salas.slice(1).entries())
+      for (const [minuto, dur] of (s + d) % 2
+        ? [
+            [480, 90],
+            [600, 120],
+            [840, 150],
+          ]
+        : [
+            [480, 120],
+            [900, 90],
+          ]) {
+        const sv = e.servicios[k % e.servicios.length];
+        const n = k++;
+        const { data: inicio } = await jefe
+          .schema("app")
+          .rpc("instante_quirofano", { p_fecha: dia, p_minuto: minuto });
+        const { error } = await jefe.schema("app").rpc("fn_cargar_colegiada", {
+          p_cirugia: {
+            servicio_hospital_id: sv.id,
+            paciente: `${NOMBRES[n % NOMBRES.length]} ${n}`,
+            nss: nssFicticio(),
+            agregado: "1F1980OR",
+            edad: 30 + (n % 50),
+            diagnostico_cie10: "K80.2",
+            diagnostico: "Colecistitis crónica litiásica agudizada con datos de colangitis",
+            procedimiento_cie9: "51.23",
+            procedimiento: OPERACIONES[n % OPERACIONES.length],
+            cirujano: "Dr. Cirujano de Prueba Con Nombre Largo",
+            duracion_min: dur,
+            material: n % 3 === 0,
+            material_texto: n % 3 === 0 ? "Engrapadora lineal cortante y cargas" : null,
+            sangre: n % 2 ? { paquetes: 2, tipo: n % 4 ? "O-" : "sin_tipificar" } : null,
+          },
+          p_sala: sala,
+          p_inicio: String(inicio),
+          p_clave: randomUUID(),
+        });
+        expect(error).toBeNull();
+      }
+  }
+  // La junta con datos: el ciclo de la semana que viene (en la carga) y el de esta semana ya
+  // cerrado, con un compromiso por revisar; compromisos largos y una suspendida anotada a mano.
+  psql(`insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en,
+                                             limite_en, cerrada_en, cerrada_por)
+        select '${unidadId}', '${servicioId}', j.id, '${lunes}'::date - 7, daterange('${lunes}'::date - 7, '${lunes}'::date),
+               now() - interval '9 days', now() - interval '8 days', now() - interval '8 days' + interval '3 hours',
+               now() - interval '8 days' + interval '1 hour', (select id from public.personal where servicio_id = '${servicioId}' and tipo = 'jefe' limit 1)
+          from public.colegiada_juntas j where j.unidad_id = '${unidadId}' and j.quitada_en is null
+        on conflict do nothing;
+        insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
+        select '${unidadId}', '${servicioId}', j.id, '${lunes}'::date, daterange('${lunes}'::date, '${lunes}'::date + 7),
+               now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
+          from public.colegiada_juntas j where j.unidad_id = '${unidadId}' and j.quitada_en is null
+        on conflict do nothing;`);
+  const ciclo = uuid(
+    psql(
+      `select id from public.colegiada_ciclos where unidad_id = '${unidadId}' and rango @> '${lunes}'::date`,
+    ),
+  );
+  const anterior = psql(
+    `select id from public.colegiada_ciclos where unidad_id = '${unidadId}' and rango @> ('${lunes}'::date - 7)`,
+  );
+  if (anterior)
+    psql(`insert into public.colegiada_compromisos (unidad_id, servicio_id, ciclo_id, responsable_servicio_hospital_id, texto, para_fecha)
+          values ('${unidadId}', '${servicioId}', '${uuid(anterior)}', '${e.servicios[0].id}',
+                  'Tener lista la torre de laparoscopía con su segunda fuente de luz', '${lunes}'::date - 3)`);
+  const prog = psql(
+    `select id from public.programaciones_quirofano where unidad_id = '${unidadId}' and liberada_en is null order by inicio limit 1`,
+  );
+  for (const [i, texto] of [
+    "Material listo",
+    "Sangre disponible: dos paquetes O negativo cruzados el día anterior",
+    "Cama de terapia intensiva posquirúrgica reservada para el paciente",
+  ].entries()) {
+    const { error } = await jefe.schema("app").rpc("fn_guardar_compromiso", {
+      p_compromiso: null as unknown as string,
+      p_datos: {
+        ciclo_id: ciclo,
+        responsable_servicio_hospital_id: e.servicios[i + 1].id,
+        texto,
+        ...(i === 0 && prog ? { programacion_id: uuid(prog) } : { para_fecha: lunes }),
+      },
+      p_clave: randomUUID(),
+    });
+    expect(error).toBeNull();
+  }
+  const { error: eSus } = await jefe.schema("app").rpc("fn_anotar_suspendida", {
+    p_ciclo: ciclo,
+    p_datos: {
+      servicio_hospital_id: e.servicios[2].id,
+      paciente: "Bartolomé Eustaquio Hernández de la Concepción",
+      operacion: OPERACIONES[0],
+      causa: "Falta de tiempo quirúrgico",
+    },
+    p_clave: randomUUID(),
+  });
+  expect(eSus).toBeNull();
+  return e;
+}
+
+async function entrarJefe(page: Page, j: Jefatura) {
+  await page.context().clearCookies();
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
+}
+
+const tablero = (page: Page) => page.locator("[data-tablero]");
+const cajon = (page: Page) => page.locator("[data-cajon]");
+
+async function filtroMarco(page: Page) {
+  const marco =
+    (await page
+      .locator('nav[aria-label="Secciones"]')
+      .textContent()
+      .catch(() => null)) ?? "";
+  const sin = (x: string) => x.replace(/[\s·]+/g, "");
+  return (f: string) => {
+    const t = /«(.+)»/.exec(f)?.[1];
+    return !(t && !f.startsWith("encimados") && sin(marco).includes(sin(t)));
+  };
+}
+
+/** Recorre el tablero por dentro, una pantalla a la vez, y busca choques en lo que se ve. */
+async function sinChoques(page: Page, donde: string) {
+  const deja = await filtroMarco(page);
+  const pasos = await tablero(page).evaluate((el) => {
+    const out: [number, number][] = [];
+    const dx = Math.max(80, el.clientWidth - 60);
+    const dy = Math.max(80, el.clientHeight - 60);
+    for (let y = 0; ; y += dy) {
+      for (let x = 0; ; x += dx) {
+        out.push([
+          Math.min(x, el.scrollWidth - el.clientWidth),
+          Math.min(y, el.scrollHeight - el.clientHeight),
+        ]);
+        if (x >= el.scrollWidth - el.clientWidth) break;
+      }
+      if (y >= el.scrollHeight - el.clientHeight) break;
+    }
+    return out;
+  });
+  for (const [x, y] of pasos) {
+    await tablero(page).evaluate((el, [a, b]) => el.scrollTo(a, b), [x, y] as const);
+    await page.waitForTimeout(60);
+    const f = (await colisiones(page)).filter(deja);
+    expect(f, `${donde} · desplazado ${x},${y}`).toEqual([]);
+  }
+  await tablero(page).evaluate((el) => el.scrollTo(0, 0));
+  const fuera = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    const malos = [...document.querySelectorAll<HTMLElement>(".qy-barra button, .qy-barra a")]
+      .filter((x) => {
+        const r = x.getBoundingClientRect();
+        return r.width > 2 && (r.right > w + 1 || r.left < -1);
+      })
+      .map((x) => x.textContent?.trim().slice(0, 30));
+    return { ancho: document.documentElement.scrollWidth > w + 1, malos };
+  });
+  expect(fuera, donde).toEqual({ ancho: false, malos: [] });
+}
+
+test.describe("tablero colegiado: cero colisiones con datos pesados", () => {
+  test.setTimeout(900_000);
+
+  test("moderador: 1440, 1280 y 390, claro y oscuro, Semana y Día, junta y filtros", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    await entrarJefe(page, e.j);
+    for (const vista of ["semana", "dia"] as const) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/quirofano/colegiada?vista=${vista}&fecha=${e.lunes}`);
+      await expect(page.getByRole("heading", { level: 1, name: "Colegiada" })).toBeVisible();
+      await expect(tablero(page)).toBeVisible();
+      // Todas las salas del hospital, con lo de otros servicios (su abreviatura identifica).
+      await expect(page.locator("[data-servicio]").first()).toBeVisible();
+      for (const ancho of [1440, 1280, 390])
+        for (const tema of ["light", "dark"] as const) {
+          await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+          await page.emulateMedia({ colorScheme: tema });
+          await page.waitForTimeout(250);
+          const donde = `${vista} · ${ancho} · ${tema}`;
+          await sinChoques(page, `${donde} · cajón cerrado`);
+          // La junta en su cajón: cada pestaña sin choques.
+          await page.locator("[data-boton-junta]").filter({ visible: true }).first().click();
+          await expect(cajon(page)).toHaveAttribute("data-abierto", "");
+          await page.waitForTimeout(380);
+          // Las cuatro listas caben enteras en el cajón (nada recortado por su borde).
+          const sale = await page.evaluate(() => {
+            const c = document.querySelector("[data-cajon]")!.getBoundingClientRect();
+            return [...document.querySelectorAll("[data-panel-junta] .qx-tabs button")]
+              .map((b) => b.getBoundingClientRect())
+              .some((r) => r.right > c.right + 0.5 || r.left < c.left - 0.5);
+          });
+          expect(sale, `${donde} · pestañas de la junta`).toBe(false);
+          for (const pestana of [/^Compromisos/, /^Asistentes/, /^Pendientes/, /^Solicitudes/]) {
+            await cajon(page).getByRole("button", { name: pestana }).click();
+            expect(await colisiones(page, "[data-cajon]"), `${donde} · junta ${pestana}`).toEqual(
+              [],
+            );
+          }
+          await cajon(page).locator("[data-ocultar-cajon]").click();
+          await expect(cajon(page)).not.toHaveAttribute("data-abierto", "");
+          await page.waitForTimeout(380);
+        }
+      // Filtros: «Resaltar» no aplica al moderador sin servicio propio en la colegiada; servicio y
+      // sala sí. La hoja de filtros sin choques.
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.locator("[data-boton-filtros]").click();
+      await expect(page.locator("[data-filtros-colegiada]")).toBeVisible();
+      expect(await colisiones(page)).toEqual([]);
+      await page.getByLabel("Sala", { exact: true }).selectOption({ index: 7 });
+      await page.getByRole("button", { name: "Listo" }).click();
+      await expect(page.locator("[data-filtros-colegiada]")).toBeHidden();
+      await page.waitForTimeout(300);
+      await sinChoques(page, `${vista} · una sala`);
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+  });
+});
+
+test.describe("tablero colegiado: el moderador mueve y agrega", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("soltar encima de otra: «Intercambiar las dos»; tocar un hueco: formulario corto", async ({
+    page,
+  }) => {
+    const e = await sembrar(false);
+    const jefe = await clienteJefe(e.j);
+    const cargar = async (sala: string, minuto: number, paciente: string, sv: number) => {
+      const { data: inicio } = await jefe
+        .schema("app")
+        .rpc("instante_quirofano", { p_fecha: e.lunes, p_minuto: minuto });
+      const { data, error } = await jefe.schema("app").rpc("fn_cargar_colegiada", {
+        p_cirugia: {
+          servicio_hospital_id: e.servicios[sv].id,
+          paciente,
+          nss: nssFicticio(),
+          agregado: "1F1980OR",
+          edad: 40,
+          diagnostico_cie10: "K80.2",
+          diagnostico: "Colecistitis",
+          procedimiento_cie9: "51.23",
+          procedimiento: "Colecistectomía",
+          cirujano: "Dr. Prueba",
+          duracion_min: 90,
+        },
+        p_sala: sala,
+        p_inicio: String(inicio),
+        p_clave: randomUUID(),
+      });
+      expect(error).toBeNull();
+      return uuid(String((data as { programacion_id: string }).programacion_id));
+    };
+    const a = await cargar(e.salas[1], 480, "Paciente Prueba Uno", 0);
+    const b = await cargar(e.salas[2], 600, "Paciente Prueba Dos", 1);
+    await entrarJefe(page, e.j);
+    await page.goto(`/quirofano/colegiada?vista=dia&fecha=${e.lunes}`);
+    await expect(tablero(page)).toBeVisible();
+    // Arrastrar la de la Sala 2 encima de la de la Sala 3.
+    const desde = page.locator(`[data-cirugia="${a}"]`);
+    const hasta = page.locator(`[data-cirugia="${b}"]`);
+    await desde.scrollIntoViewIfNeeded();
+    const p0 = (await desde.boundingBox())!;
+    await page.mouse.move(p0.x + p0.width / 2, p0.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(p0.x + p0.width / 2 + 14, p0.y + 30, { steps: 4 });
+    await expect(page.locator(".qx-copia")).toBeVisible();
+    const p1 = (await hasta.boundingBox())!;
+    await page.mouse.move(p1.x + p1.width / 2, p1.y + p1.height / 2, { steps: 14 });
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Intercambiar las dos" }).click();
+    await expect
+      .poll(() =>
+        psql(`select (select sala_id from public.programaciones_quirofano where id = '${a}') = '${e.salas[2]}'
+                 and (select sala_id from public.programaciones_quirofano where id = '${b}') = '${e.salas[1]}'`),
+      )
+      .toBe("t");
+    // Tocar un hueco libre: «Agregar cirugía» con el formulario corto (el moderador elige servicio).
+    await page.reload();
+    await expect(tablero(page)).toBeVisible();
+    await page.locator("button[data-hueco]").first().click();
+    await expect(page.locator("[data-hoja-cargar]")).toBeVisible();
+    await expect(page.getByLabel("Servicio que opera")).toBeVisible();
+    expect(await colisiones(page)).toEqual([]);
+  });
+});
+
+test.describe("«Mi servicio»: el mismo control para el jefe", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("soltar encima de otra en su sala: «Recorrer las siguientes»", async ({ page }) => {
+    const e = await sembrar(false);
+    const jefe = await clienteJefe(e.j);
+    const servicioId = uuid(e.j.servicioId);
+    // Dos cirugías de consulta externa en cola, programadas en su Sala 1 (fija) el lunes.
+    const programar = async (minuto: number, paciente: string) => {
+      const pa = uuid(
+        psql(`insert into public.pacientes (unidad_id, servicio_id, nombre_completo, nss, agregado)
+              values ('${e.unidadId}', '${servicioId}', '${paciente}', '${nssFicticio()}', '1M1980OR') returning id`),
+      );
+      const c = uuid(
+        psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, estado, diagnostico_texto,
+                                           procedimiento_planeado_texto, requiere_material)
+              values ('${e.unidadId}', '${servicioId}', '${pa}', 'externa', 'en_cola', 'Fractura', 'RAFI', false)
+              returning id`),
+      );
+      const { data: inicio } = await jefe
+        .schema("app")
+        .rpc("instante_quirofano", { p_fecha: e.lunes, p_minuto: minuto });
+      const { data, error } = await jefe.schema("app").rpc("fn_programar", {
+        p_cirugia: c,
+        p_estancia: null as unknown as string,
+        p_sala: e.salas[0],
+        p_inicio: String(inicio),
+        p_duracion_min: 90,
+        p_clave: randomUUID(),
+      });
+      expect(error).toBeNull();
+      return uuid(String((data as { programacion_id: string }).programacion_id));
+    };
+    const a = await programar(480, "Paciente Prueba Primera");
+    const b = await programar(720, "Paciente Prueba Segunda");
+    await entrarJefe(page, e.j);
+    await page.goto(`/quirofano?vista=dia&fecha=${e.lunes}`);
+    await expect(tablero(page)).toBeVisible();
+    // La de las 12:00 encima de la de las 08:00: toma su lugar y la otra se recorre.
+    const desde = page.locator(`[data-cirugia="${b}"]`);
+    const hasta = page.locator(`[data-cirugia="${a}"]`);
+    await desde.scrollIntoViewIfNeeded();
+    const p0 = (await desde.boundingBox())!;
+    await page.mouse.move(p0.x + p0.width / 2, p0.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(p0.x + p0.width / 2 + 14, p0.y + 30, { steps: 4 });
+    await expect(page.locator(".qx-copia")).toBeVisible();
+    await hasta.scrollIntoViewIfNeeded();
+    const p1 = (await hasta.boundingBox())!;
+    await page.mouse.move(p1.x + p1.width / 2, p1.y + p1.height / 2, { steps: 14 });
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Recorrer las siguientes" }).click();
+    await expect
+      .poll(() =>
+        psql(`select string_agg(to_char(inicio at time zone app.zona_horaria_unidad(unidad_id), 'HH24:MI'), ' ' order by id = '${b}' desc)
+                from public.programaciones_quirofano where id in ('${a}', '${b}')`),
+      )
+      .toBe("08:00 09:30");
+  });
+});
+
+/* ── Capturas (solo con CAPTURAS_E4B=<carpeta>) ───────────────────────────────────────────────── */
+
+test.describe("capturas del tablero colegiado", () => {
+  test.skip(!process.env.CAPTURAS_E4B, "Solo con CAPTURAS_E4B=<carpeta>");
+  test.setTimeout(300_000);
+
+  test("Semana, Día, junta y teléfono con datos pesados", async ({ browser }) => {
+    const e = await sembrar();
+    const dir = process.env.CAPTURAS_E4B!;
+    for (const [ancho, alto, tema, vista, junta] of [
+      [1440, 900, "dark", "semana", false],
+      [1440, 900, "light", "dia", false],
+      [1280, 860, "light", "semana", true],
+      [390, 844, "dark", "dia", false],
+      [390, 844, "light", "semana", false],
+    ] as const) {
+      const ctx = await browser.newContext({
+        viewport: { width: ancho, height: alto },
+        colorScheme: tema,
+        hasTouch: ancho < 600,
+        isMobile: ancho < 600,
+        extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      });
+      const page = await ctx.newPage();
+      await entrarJefe(page, e.j);
+      await page.goto(`/quirofano/colegiada?vista=${vista}&fecha=${e.lunes}`);
+      await expect(tablero(page)).toBeVisible();
+      if (junta) {
+        await page.locator("[data-boton-junta]").filter({ visible: true }).first().click();
+        await page.waitForTimeout(450);
+      }
+      await page.waitForTimeout(400);
+      await page.screenshot({
+        path: `${dir}/${ancho}-${tema}-${vista}${junta ? "-junta" : ""}.png`,
+      });
+      await ctx.close();
+    }
+  });
+});

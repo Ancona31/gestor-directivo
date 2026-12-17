@@ -75,8 +75,26 @@ export interface CirugiaTablero {
   incapacidad?: Incapacidad | null;
   material?: MaterialVista | null;
   sangre?: Sangre | null;
-  /** Lo movió el moderador en la colegiada. */
-  cambioEnColegiada?: { de: string; a: string; quien: string; cuando: string } | null;
+  /** Lo movió el moderador en la colegiada (E4B: `posterior` si fue después del cierre). */
+  cambioEnColegiada?: {
+    de: string;
+    a: string;
+    quien: string;
+    cuando: string;
+    posterior?: boolean;
+  } | null;
+  /** Compromisos pendientes de la colegiada sobre esta cirugía (E4B). */
+  compromisos?: readonly CompromisoCirugia[];
+  /**
+   * Piso 0960: programado con laboratorios alterados («Programar de todos modos»): los textos para
+   * el letrero rojo («Corregir Hb 9.5, menor de 10»).
+   */
+  labsAlterados?: readonly string[] | null;
+  /**
+   * Tablero colegiado (E4B): el servicio del hospital que opera (abreviatura y color; la
+   * abreviatura identifica) y lo que solo se ve ahí.
+   */
+  colegiada?: CirugiaEnColegiada | null;
   /** Cambió después de publicar su día (Q3A): «Ahora 14:00 (antes 11:15)». */
   cambioTrasPublicar?: { texto: string } | null;
   /** Cerrada de un internado sin «¿Cómo sale?» (las de antes de 0964): se dice en su detalle. */
@@ -85,6 +103,32 @@ export interface CirugiaTablero {
   hojaImpresa?: boolean;
   notas?: string;
   version: number;
+}
+
+/** Un compromiso de la junta sobre una cirugía (E4B). */
+export interface CompromisoCirugia {
+  texto: string;
+  paraFecha: string;
+  responsable: string;
+}
+
+/** Lo que una cirugía lleva solo en el tablero colegiado (E4B). */
+export interface CirugiaEnColegiada {
+  servicioId: string;
+  abreviatura: string;
+  servicio: string;
+  /** Colores claro y oscuro del servicio ese día (sin choque con los de su sala). */
+  claro: string;
+  oscuro: string;
+  /** Atenuada por un filtro (otro servicio, «mis cirugías») o en gris por «Resaltar mi servicio». */
+  atenuada?: boolean;
+  gris?: boolean;
+  /** Cambio posterior al cierre. */
+  cambioPosterior?: boolean;
+  /** Compromisos pendientes (cuántos) y si alguno es de la sesión. */
+  compromisos?: number;
+  /** Hay una solicitud de cambio por resolver. */
+  solicitud?: boolean;
 }
 
 export type ColaPorProgramar = "piso" | "externa" | "suspendidas";
@@ -127,6 +171,11 @@ export interface PacienteCola {
   tipoSangreExpediente?: Sangre["tipo"] | null;
   /** Avisos del protocolo que no detienen (analíticas anormales). */
   avisos?: readonly string[];
+  /**
+   * Piso 0960: «Programar de todos modos» con laboratorios alterados: sus textos (letrero rojo de
+   * la hoja de programar; programar lleva la confirmación de quien programa).
+   */
+  labsAlterados?: readonly string[] | null;
   /** Pasó por «programar sin protocolo / de urgencia». */
   sinProtocolo?: { falta: readonly string[]; motivo: string; quien: string; cuando: string } | null;
   /** Detenido: no se programa por el camino normal. */
@@ -176,6 +225,32 @@ export interface ContextoTablero {
   hasta: string;
   /** «Ortopedia». */
   servicio: string;
+  /**
+   * Tablero colegiado (E4B): todas las salas del hospital. El dueño de cada tramo se ve en la celda
+   * y en el hueco; solo se tocan los huecos donde la sesión puede cargar. Sin él, «Mi servicio».
+   */
+  colegiado?: OpcionesColegiado;
+}
+
+/** El dueño de un tramo a la vista (E4B): «Col.» / «Colegiada», «GIN» / «Ginecología». */
+export interface DuenoTramo {
+  corto: string;
+  largo: string;
+  clase: "propio" | "colegiada" | "disponible" | "ajeno";
+  /** Cómo se llama el hueco: «Libre», «Disponible» o «Solo GIN». */
+  hueco: string;
+  claro?: string;
+  oscuro?: string;
+}
+
+export interface OpcionesColegiado {
+  dueno: (salaId: string, fecha: string, turno: TurnoQuirurgico) => DuenoTramo | null;
+  huecoActivo: (l: {
+    salaId: string;
+    fecha: string;
+    turno: TurnoQuirurgico;
+    inicioMin: number;
+  }) => boolean;
 }
 
 /** Un lugar en una sala del servicio. */

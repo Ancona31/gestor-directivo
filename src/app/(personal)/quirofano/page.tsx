@@ -37,7 +37,9 @@ const VISTAS: readonly VistaTablero[] = ["dia", "semana", "mes"];
  * (Piso, Consulta externa, Suspendidas) y el tablero Día | Semana | Mes con las salas y SOLO las
  * cirugías del servicio (las suyas en sala colegiada, aparte). Jefe y suplente programan y mueven;
  * médicos de base y residentes ven. `?vista=dia|semana|mes&fecha=AAAA-MM-DD` abre ahí.
- * `?programar=<estancia>` (el botón «Programar» del censo) abre con ese paciente de Piso tomado.
+ * `?programar=<estancia>` (el botón «Programar» del censo) abre con ese paciente de Piso tomado;
+ * `?programar=<cirugía>` («Programar» o «Reprogramar» en «Solicitudes», E4D), con esa cirugía de
+ * consulta externa en cola o suspendida tomada, en su pestaña.
  *
  * Día de quirófano (Q3A; quirofano-dia.md §1): la vista Día lleva su franja (tentativa o
  * publicada, «Publicar», hoja del día y hojas quirúrgicas). El tablero con arrastre sigue ahí: lo
@@ -77,7 +79,7 @@ async function Contenido({
     : undefined;
   const fechaPedida =
     typeof busqueda.fecha === "string" && FECHA.test(busqueda.fecha) ? busqueda.fecha : null;
-  // «Programar» desde el censo: el paciente de Piso llega tomado (su estancia).
+  // «Programar» desde el censo (la estancia) o desde «Solicitudes» (la cirugía): llega tomado.
   const programar =
     typeof busqueda.programar === "string" && UUID.test(busqueda.programar)
       ? busqueda.programar.toLowerCase()
