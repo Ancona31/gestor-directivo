@@ -1,4 +1,4 @@
--- 0829 · Acceso: registro con un enlace o un QR (primera entrega), las tablas.
+-- 1003 · Acceso: registro con un enlace o un QR (primera entrega), las tablas.
 -- Plan: docs/propuestas/acceso-registro-plan.md; maqueta aprobada el 17 dic 2026
 -- (docs/especificacion/origen/maquetas/acceso-registro.html); decisiones de Ángel en
 -- docs/especificacion/origen/acceso.md «Registro con un enlace o QR y bandeja de autorización».
@@ -22,7 +22,7 @@
 -- 3. Tipos de evento de acceso nuevos.
 --
 -- Las dos tablas viven en privado, con RLS activo y forzado y sin privilegios para nadie: solo
--- las leen y escriben las funciones de 0830 (security definer), que filtran por el servicio de la
+-- las leen y escriben las funciones de 1004 (security definer), que filtran por el servicio de la
 -- sesión (jefatura) o por el de la invitación (el formulario público, desde el servidor).
 
 -- ── 3. Tipos de evento ─────────────────────────────────────────────────────────

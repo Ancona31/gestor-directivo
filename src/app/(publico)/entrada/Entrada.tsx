@@ -188,7 +188,7 @@ export function Entrada({
   hospital: string | null;
   inicial: VistaInicial;
   /**
-   * Quien pidió acceso con el enlace de su servicio y Jefatura ya autorizó (/registro, 0829): la
+   * Quien pidió acceso con el enlace de su servicio y Jefatura ya autorizó (/registro, 1003): la
    * entrada de siempre con su nombre ya elegido; solo pone el PIN que creó al pedirlo.
    */
   autorizada?: PersonaBuscada;

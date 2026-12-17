@@ -55,7 +55,7 @@ export interface LecturaAccesos {
   generadoEn: string;
   /** ¿Está configurado el envío de códigos por Telegram? (si no, compartir o imprimir). */
   telegram: boolean;
-  /** El enlace de invitación del servicio (/r/<código>, 0829); null si no se pudo leer. */
+  /** El enlace de invitación del servicio (/r/<código>, 1003); null si no se pudo leer. */
   invitacion: { codigo: string; recibe: boolean; esperan: number } | null;
   /** La bandeja: pendientes y no autorizadas de los últimos 30 días. */
   solicitudes: SolicitudBandeja[];

@@ -7,7 +7,7 @@ import { jefeVigente } from "@/lib/datos/sesion";
 import { fechaHoraCorta } from "@/lib/dominio/tablero";
 
 /**
- * Jefatura › Accesos: el enlace de invitación y la bandeja de autorización (0830). Con la sesión
+ * Jefatura › Accesos: el enlace de invitación y la bandeja de autorización (1004). Con la sesión
  * del jefe o del suplente: la base toma el servicio y la unidad de la sesión y solo actúa sobre
  * sus propias solicitudes (un id ajeno se salta). Del cliente solo llegan ids de solicitudes.
  */

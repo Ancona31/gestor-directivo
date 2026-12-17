@@ -148,11 +148,11 @@ Reglas: `CLAUDE.md` (varias unidades, RLS activo y forzado, sin `delete` desde l
 servicio solo en `src/lib/servidor/privilegiado/`), especificación `docs/especificacion/acceso.md`.
 **Numeración:** rango de Acceso 0828–0849. La 0828 («orígenes de confianza») existe solo en la rama
 de respaldo `acceso-arranque` y **no se usa** (origen, 11 dic); para no chocar con ella, esta obra
-**numera desde 0829**.
+**numera desde 0829**. **Al construir (17 dic):** develop ya iba en 1002 y staging aplica en orden, así que quedaron como **1003** y **1004** (prueba `supabase/tests/1003_acceso_registro.sql`).
 
 ### Migraciones
 
-**0829_acceso_registro_invitacion.sql**
+**1003_acceso_registro_invitacion.sql** (planeada como 0829)
 
 - `privado.invitaciones_registro`: `id`, `unidad_id`, `servicio_id` (obligatorios, llave compuesta a
   `servicios`), `codigo` (al azar, 12 símbolos como la dirección del hospital de 0822, único global,
@@ -173,7 +173,7 @@ de respaldo `acceso-arranque` y **no se usa** (origen, 11 dic); para no chocar c
 - Tipos de `eventos_acceso` nuevos (agregados como en 0810 §2): `invitacion_cambiada`,
   `invitacion_apagada`, `solicitud_recibida`, `solicitud_autorizada`, `solicitud_rechazada`.
 
-**0830_acceso_registro_funciones.sql**
+**1004_acceso_registro_funciones.sql** (planeada como 0830)
 
 | Función | Quién | Qué hace |
 |---|---|---|
@@ -237,7 +237,7 @@ foto y huella. **Es el mismo flujo de todos;** no hay entrada especial.
 
 ### Pruebas previstas
 
-- `supabase/tests/829_acceso_registro.sql`: siembra **dos unidades**. La vecina no ve ni autoriza
+- `supabase/tests/1003_acceso_registro.sql`: siembra **dos unidades**. La vecina no ve ni autoriza
   solicitudes ajenas y su código no sirve en otra. Cubre también: el servicio sale siempre de la
   invitación, el tope de 30, una por teléfono, el código revocado o apagado, autorizar crea la
   persona con el PIN que sirve (`comprobar_pin` da `ok`), rechazar borra el PIN, la idempotencia,

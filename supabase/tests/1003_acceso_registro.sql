@@ -1,4 +1,4 @@
--- Pruebas de 0829–0830 (Acceso: registro con un enlace o un QR y bandeja de autorización). Dos
+-- Pruebas de 1003–1004 (Acceso: registro con un enlace o un QR y bandeja de autorización). Dos
 -- unidades: A (la que se prueba) y B (la vecina: su enlace no sirve en A, no ve ni autoriza nada
 -- de A, y nada de A le llega).
 -- · Todo servicio nace con su enlace vigente al azar; nunca queda sin uno.

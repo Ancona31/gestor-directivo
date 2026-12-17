@@ -560,7 +560,7 @@ export interface PinBloqueado {
 
 export interface AvisosAcceso {
   avisos: AvisoAcceso[];
-  /** Solicitudes del enlace que esperan autorización (0830): el aviso del tablero y el número. */
+  /** Solicitudes del enlace que esperan autorización (1004): el aviso del tablero y el número. */
   solicitudes: SolicitudBandeja[];
   /** Avisos que no son de acceso (alta de un paciente): en el tablero, nunca en Accesos. */
   otros: AvisoAcceso[];
@@ -579,7 +579,7 @@ export const RUTA_DISPOSITIVOS = "/jefatura/dispositivos";
 const TIPOS_NO_ACCESO = new Set(["egreso_alta"]);
 
 /**
- * La bandeja del registro con enlace (app.solicitudes_de_mi_servicio, 0830): pendientes y no
+ * La bandeja del registro con enlace (app.solicitudes_de_mi_servicio, 1004): pendientes y no
  * autorizadas de los últimos 30 días del servicio de la sesión. Una lectura por petición.
  */
 export const leerSolicitudesDeAcceso = cache(async (): Promise<SolicitudBandeja[]> => {

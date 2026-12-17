@@ -1157,7 +1157,7 @@ begin
     ('app.salud_acceso()', '{service_role}'),
     ('app.registrar_limite_anonimos(text, text)', '{service_role}'),
     ('app.salud_acceso_del_servicio()', '{authenticated}'),
-    -- 0829–0830 · Acceso: registro con un enlace o un QR y bandeja de autorización.
+    -- 1003–1004 · Acceso: registro con un enlace o un QR y bandeja de autorización.
     ('app.crear_invitacion_registro(uuid, uuid)', '{}'),
     ('app.invitacion_vigente_de_codigo(text)', '{}'),
     ('app.invitacion_de_codigo(text)', '{service_role}'),

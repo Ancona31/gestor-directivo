@@ -1,5 +1,5 @@
--- 0830 · Acceso: registro con un enlace o un QR (primera entrega), las funciones.
--- Plan: docs/propuestas/acceso-registro-plan.md (Parte técnica). Tablas en 0829.
+-- 1004 · Acceso: registro con un enlace o un QR (primera entrega), las funciones.
+-- Plan: docs/propuestas/acceso-registro-plan.md (Parte técnica). Tablas en 1003.
 --
 -- Del formulario público (solo el servidor, con la clave de servicio; ninguna recibe ids del
 -- cliente: el servicio y la unidad salen del código de la invitación en su primera línea):

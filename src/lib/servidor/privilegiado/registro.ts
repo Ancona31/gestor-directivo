@@ -20,7 +20,7 @@ import { cookiesDelHospital } from "./entrada";
 import { esFaltaDePimienta, prehashParaBase } from "./pimienta";
 
 /**
- * Registro con un enlace o un QR (0829–0830), con la clave de servicio: quien abre el enlace no
+ * Registro con un enlace o un QR (1003–1004), con la clave de servicio: quien abre el enlace no
  * tiene sesión. Sin ids libres: lo primero siempre es el código del enlace (de la URL o de la
  * cookie httpOnly gd_registro que deja /r/<código>), que la base canjea por su servicio; y el
  * teléfono (cookie gd_equipo, a la base solo su SHA-256). El servicio y la unidad nunca vienen

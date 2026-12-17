@@ -4,7 +4,7 @@ Fuente: `docs/especificacion/origen/acceso.md` (palabras y decisiones de Ángel)
 aprobadas `docs/especificacion/origen/maquetas/acceso.html` y `acceso-telegram.html` (esta manda en
 códigos, teléfono, envío y proveedores), que mandan en textos y pantallas. Sustituye lo del 30-nov en
 lo que choque (`docs/decisiones/2026-11-30-acceso.md`). Rama `acceso`; migraciones 0800–0849 (hoy
-hasta 0826). Detalle técnico: `docs/propuestas/acceso-plan-tecnico.md` §9.
+hasta 0826; el registro con enlace y la bandeja de autorización, 1003–1004). Detalle técnico: `docs/propuestas/acceso-plan-tecnico.md` §9.
 
 ## 1. Quién entra y cómo
 

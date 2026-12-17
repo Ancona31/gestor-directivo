@@ -93,7 +93,7 @@ export function ZonaJefe({
   const id = useId();
 
   const celdas: Celda[] = [];
-  // Registro con enlace (0830): «3 personas esperan tu autorización». Arriba de todo; «Revisar»
+  // Registro con enlace (1004): «3 personas esperan tu autorización». Arriba de todo; «Revisar»
   // lleva directo a la bandeja (un toque). Se quita sola cuando la bandeja queda vacía.
   const aviso = accesos
     ? avisoDeSolicitudes(accesos.solicitudes, ahora ? new Date(ahora) : new Date())

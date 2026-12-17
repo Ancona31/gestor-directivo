@@ -8,7 +8,7 @@ import {
 } from "@/lib/servidor/privilegiado/registro";
 
 /**
- * Enlace de invitación del servicio (/r/<código>, 0829): deja el enlace recordado en este teléfono
+ * Enlace de invitación del servicio (/r/<código>, 1003): deja el enlace recordado en este teléfono
  * (cookie httpOnly gd_registro) y, si está vigente, la dirección del hospital (como /h/), y lleva
  * a /registro. El código no se queda en la barra ni en el Referer. Un código que no es de ningún
  * servicio lleva a /registro sin recordar nada. Lo comprueba privilegiado/registro.ts.

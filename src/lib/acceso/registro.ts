@@ -1,5 +1,5 @@
 /**
- * Registro con un enlace o un QR y bandeja de autorización (Acceso, 0829–0830; plan
+ * Registro con un enlace o un QR y bandeja de autorización (Acceso, 1003–1004; plan
  * docs/propuestas/acceso-registro-plan.md; maqueta acceso-registro.html). Reglas puras que usan el
  * formulario público (/registro), el servidor que lo recibe y la bandeja de Jefatura › Accesos.
  * La base vuelve a revisar todo; aquí solo se decide qué se muestra y qué se manda.
@@ -183,7 +183,7 @@ export function mensajeRegistro(r: ResultadoRegistro): string | null {
   return r === "recibida" || r === "ya_pendiente" ? null : MENSAJES[r];
 }
 
-/** Un renglón de app.solicitudes_de_mi_servicio (0830) como lo usa la bandeja. */
+/** Un renglón de app.solicitudes_de_mi_servicio (1004) como lo usa la bandeja. */
 export interface FilaSolicitud {
   id: string;
   nombre: string;

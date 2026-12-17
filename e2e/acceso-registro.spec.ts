@@ -16,7 +16,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Registro con un enlace o un QR y bandeja de autorización (0829–0830; maqueta
+// Registro con un enlace o un QR y bandeja de autorización (1003–1004; maqueta
 // acceso-registro.html): el jefe ve su enlace → una persona se registra como residente con su
 // PIN → el jefe la ve en el tablero y la autoriza con un toque → la persona entra con nombre + PIN
 // en un equipo nuevo. Y «No autorizar». Datos ficticios.
