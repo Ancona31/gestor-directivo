@@ -385,6 +385,14 @@ begin
     ('app.lado_de_texto(text)', '{authenticated,service_role}'),
     ('app.datos_para_ingreso()', '{authenticated}'),
     ('app.buscar_diagnosticos_ingreso(text, integer)', '{authenticated}'),
+    -- Buscador de diagnósticos por raíces (1005): «Frecuentes» para Corregir diagnóstico; internas.
+    ('app.diagnosticos_frecuentes_ingreso()', '{authenticated}'),
+    ('app.raiz_busqueda(text)', '{}'),
+    ('app.tsquery_diagnosticos(text, boolean)', '{}'),
+    ('app.texto_raices(text)', '{}'),
+    ('app.uso_diagnosticos_servicio(uuid)', '{}'),
+    ('app.lista_diagnosticos_frecuentes(uuid)', '{}'),
+    ('app.buscar_diagnosticos_orden(text, integer, uuid)', '{}'),
     ('app.paciente_por_nss(text, text)', '{authenticated}'),
     ('app.fn_actualizar_agregado(uuid, text, text, text)', '{authenticated}'),
     -- Pantallas del censo (0070)

@@ -9,9 +9,13 @@ import {
 } from "./cie";
 
 describe("buscador CIE de Quirófano: lógica", () => {
-  it("busca desde dos letras, sin espacios sobrantes y con tope", () => {
+  it("busca texto desde tres letras y código desde dos, sin espacios sobrantes y con tope", () => {
     expect(consultaCie("")).toBeNull();
     expect(consultaCie(" f ")).toBeNull();
+    expect(consultaCie(" fx ")).toBeNull();
+    expect(consultaCie("fra")).toBe("fra");
+    expect(consultaCie(" S7 ")).toBe("S7");
+    expect(consultaCie("79")).toBe("79");
     expect(consultaCie("  fx cadera ")).toBe("fx cadera");
     expect(consultaCie("x".repeat(300))).toHaveLength(120);
   });

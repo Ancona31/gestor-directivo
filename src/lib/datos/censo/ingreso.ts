@@ -13,6 +13,7 @@ import {
   type LadoDiagnostico,
   type MotivoSalidaUnidad,
 } from "@/lib/dominio/censo";
+import { consultaBuscable } from "@/lib/dominio/busqueda-cie";
 import { errorCenso } from "./errores";
 
 export interface MedicoIngreso {
@@ -196,11 +197,28 @@ export async function buscarDiagnosticosIngreso(
   cliente: ClienteSupabase,
   texto: string,
 ): Promise<DiagnosticoIngreso[]> {
-  const q = texto.trim().slice(0, 120);
-  if (q.length < 2) return [];
+  const q = consultaBuscable(texto);
+  if (!q) return [];
   const { data, error } = await cliente
     .schema("app")
     .rpc("buscar_diagnosticos_ingreso", { texto: q, limite: 8 });
+  if (error) throw errorCenso(error);
+  return (data ?? []).map((d) => ({
+    cie10: d.cie10,
+    descripcion: d.descripcion,
+    admiteLado: d.admite_lado,
+    mayor: d.mayor,
+  }));
+}
+
+/**
+ * «Frecuentes» del servicio de la sesión sin escribir nada (1005): los mismos que trae
+ * `datosParaIngreso`, para «Corregir diagnóstico».
+ */
+export async function diagnosticosFrecuentes(
+  cliente: ClienteSupabase,
+): Promise<DiagnosticoIngreso[]> {
+  const { data, error } = await cliente.schema("app").rpc("diagnosticos_frecuentes_ingreso");
   if (error) throw errorCenso(error);
   return (data ?? []).map((d) => ({
     cie10: d.cie10,

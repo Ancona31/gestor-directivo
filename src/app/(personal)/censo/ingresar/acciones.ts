@@ -17,10 +17,8 @@ import {
   pendientesDeDiagnostico,
   resolverPendiente,
   sesionDeCaptura,
-  buscarDiagnosticosIngreso,
   pacientePorNss,
   urgenciaDelIngreso,
-  type DiagnosticoIngreso,
   type PacientePorNss,
 } from "@/lib/datos/censo";
 import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
@@ -97,15 +95,8 @@ function falla(e: unknown): { codigo: CodigoFalla; error: string } {
 }
 
 // ── Lecturas en vivo ───────────────────────────────────────────────────────────
-export async function buscarDiagnosticos(texto: string): Promise<Respuesta<DiagnosticoIngreso[]>> {
-  const c = await captura();
-  if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
-  try {
-    return { ok: true, valor: await buscarDiagnosticosIngreso(c.cliente, String(texto ?? "")) };
-  } catch (e) {
-    return { ok: false, ...falla(e) };
-  }
-}
+// La búsqueda de diagnóstico va por /api/censo/diagnosticos (una ruta, no una acción: las acciones
+// hacen fila por cliente y la búsqueda vieja retrasaba la nueva).
 
 export async function buscarPorNss(
   nss: string,
