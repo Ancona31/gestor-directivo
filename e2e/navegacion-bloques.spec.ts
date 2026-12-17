@@ -131,7 +131,7 @@ test.describe("escritorio", () => {
     await atajo("Control+2", /\/censo$/);
     await atajo("Control+1", /\/hoy$/);
     await expect(page.locator("[data-engrane]:visible")).toHaveCount(1); // el marco del jefe ya cargó
-    await atajo("Control+Comma", /\/jefatura\/configuracion$/);
+    await atajo("Control+Comma", /\/configuracion$/);
   });
 
   test("engrane → Configuración → volver al bloque", async ({ page }) => {
@@ -140,23 +140,29 @@ test.describe("escritorio", () => {
     await page.goto("/censo");
     const lateral = page.getByRole("navigation", { name: "Secciones" });
     await lateral.getByRole("link", { name: /^Configuración/ }).click();
-    await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
+    await expect(page).toHaveURL(/\/configuracion$/);
     await expect(page.getByRole("heading", { level: 1, name: "Configuración" })).toBeVisible();
+    // Las siete partes (propuesta configuracion-organizacion), en la barra lateral.
     for (const n of [
-      "Médicos de base",
-      "Residentes",
-      "Guardias",
-      "Rol",
-      "Turnos",
-      "Servicio",
-      "Accesos",
-      "Dispositivos",
+      "Personas y acceso",
+      "Hospital e identidad",
+      "Piso",
+      "Quirófano",
+      "Material",
+      "Avisos",
+      "Mi cuenta",
     ]) {
       await expect(lateral.getByRole("link", { name: new RegExp(`^${n}`) })).toBeVisible();
     }
-    await lateral.getByRole("link", { name: /^Médicos de base/ }).click();
+    await lateral.getByRole("link", { name: /^Personas y acceso/ }).click();
+    await expect(page).toHaveURL(/\/configuracion\/personas$/);
+    await page
+      .locator("#contenido")
+      .getByRole("link", { name: /^Médicos de base/ })
+      .click();
     await expect(page).toHaveURL(/\/jefatura\/plantilla$/);
-    await expect(lateral.getByRole("link", { name: /^Médicos de base/ })).toHaveAttribute(
+    // La pantalla de antes marca su parte.
+    await expect(lateral.getByRole("link", { name: /^Personas y acceso/ })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -186,11 +192,18 @@ test.describe("escritorio", () => {
     await expect(page.getByRole("navigation", { name: "Bloque" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Inicio" })).toHaveCount(0);
     await expect(page.locator("[data-engrane]")).toHaveCount(0);
-    // Las rutas de Configuración no le responden: van a la entrada del jefe.
-    for (const ruta of ["/jefatura", "/jefatura/configuracion", "/jefatura/accesos"]) {
+    // Las rutas de la jefatura no le responden: van a la entrada del jefe.
+    for (const ruta of ["/jefatura", "/jefatura/accesos", "/configuracion/piso"]) {
       await page.goto(ruta);
       await expect(page).toHaveURL(/\/entrar/);
       await expect(page.getByRole("heading", { name: "Configuración" })).toHaveCount(0);
+    }
+    // Su Configuración es solo «Mi cuenta», directo, sin lista de partes (también la ruta de antes).
+    for (const ruta of ["/configuracion", "/jefatura/configuracion"]) {
+      await page.goto(ruta);
+      await expect(page).toHaveURL(/\/configuracion$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Mi cuenta" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Personas y acceso/ })).toHaveCount(0);
     }
   });
 });
@@ -242,7 +255,7 @@ test.describe("teléfono", () => {
     await expect(page.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText([
       "Quirófano",
       "Solicitudes",
-      "Configuración",
+      "Ajustes de quirófano",
       "Más",
     ]);
     await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();
@@ -252,7 +265,7 @@ test.describe("teléfono", () => {
     await expect(pestanas.getByRole("link")).toHaveText(["Resumen", "Censo", "Ingresar", "Más"]);
     await page.getByRole("button", { name: /Bloque: Piso/ }).click();
     await page.getByRole("menuitem", { name: "Configuración" }).click();
-    await expect(page).toHaveURL(/\/jefatura\/configuracion$/);
+    await expect(page).toHaveURL(/\/configuracion$/);
     await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
   });
 

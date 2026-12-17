@@ -160,8 +160,8 @@ test("estrenar, alta en bloque, la persona entra con su código, no abre Piso, y
   const zoe = `Enf. Zoe Ejemplo ${sufijo}`;
   const jefe = await entrarJefeConHuella(browser, j);
 
-  // Jefatura › Configuración lleva a la colegiada; el jefe titular la estrena.
-  await jefe.page.goto("/jefatura/configuracion");
+  // Configuración › Personas y acceso lleva a la colegiada; el jefe titular la estrena.
+  await jefe.page.goto("/configuracion/personas");
   await jefe.page.getByRole("link", { name: /Colegiada/ }).click();
   await expect(jefe.page).toHaveURL(/\/colegiada$/);
   await jefe.page.getByRole("button", { name: "Estrenar la colegiada" }).click();

@@ -31,6 +31,7 @@ import { EspacioAdjuntos } from "./EspacioAdjuntos";
 import { LimiteCensos } from "./LimiteCensos";
 import { EstiloImpreso } from "./EstiloImpreso";
 import type { EstiloImpreso as TipoEstiloImpreso } from "@/lib/dominio/censo/opciones-impreso";
+import type { ClaveGrupoPiso } from "@/lib/navegacion/configuracion";
 
 const MODOS: { modo: ModoTratante; explicacion: string }[] = [
   {
@@ -73,6 +74,7 @@ export function CensoServicio({
   espacioArchivos,
   espacioMb,
   limiteCensosMb,
+  grupo,
 }: {
   camas: Cama[];
   carga: CargaPorMedico | null;
@@ -98,7 +100,12 @@ export function CensoServicio({
   espacioMb?: number;
   /** Límite del archivo de censos (m1, 0691). */
   limiteCensosMb?: number;
+  /**
+   * Configuración › Piso (siete partes): solo lo de ese grupo. Sin él, todo, como siempre.
+   */
+  grupo?: ClaveGrupoPiso;
 }) {
+  const ver = (g: ClaveGrupoPiso) => !grupo || grupo === g;
   const { guardar, ocupado, avisos } = useCambios();
   const [agregar, setAgregar] = useState(false);
   const [lista, setLista] = useState("");
@@ -172,271 +179,305 @@ export function CensoServicio({
     <div className="flex flex-col gap-8">
       {avisos}
 
-      <section className="flex flex-col" aria-labelledby="titulo-camas">
-        <h3 id="titulo-camas" className="px-4 pb-1.5 text-pie text-texto-secundario uppercase">
-          Camas del piso · {activas} {activas === 1 ? "activa" : "activas"}
-        </h3>
-        <div className="esquina-continua flex flex-col rounded-grupo bg-superficie">
-          {camas.length > 0 ? (
-            <ul role="list" className="flex list-none flex-wrap gap-2 p-3 pl-3">
-              {camas.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNuevoId(c.identificador);
-                      setEditando(c);
-                    }}
-                    aria-label={`Cama ${c.identificador}${c.activa ? "" : " (desactivada)"}`}
-                    className={clases(
-                      "boton-resorte inline-flex h-9 min-w-14 items-center justify-center rounded-[0.625rem] px-3 text-subencabezado font-semibold tabular-nums",
-                      c.activa
-                        ? "bg-relleno text-texto"
-                        : "bg-transparent text-texto-secundario line-through ring-1 ring-separador",
-                    )}
-                  >
-                    {c.identificador}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-4 py-3 text-subencabezado text-texto-secundario">
-              Sin catálogo: la carga real y las camas propias se calculan con el número de camas
-              censables.
+      {ver("camas") ? (
+        <>
+          <section className="flex flex-col" aria-labelledby="titulo-camas">
+            <h3 id="titulo-camas" className="px-4 pb-1.5 text-pie text-texto-secundario uppercase">
+              Camas del piso · {activas} {activas === 1 ? "activa" : "activas"}
+            </h3>
+            <div className="esquina-continua flex flex-col rounded-grupo bg-superficie">
+              {camas.length > 0 ? (
+                <ul role="list" className="flex list-none flex-wrap gap-2 p-3 pl-3">
+                  {camas.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNuevoId(c.identificador);
+                          setEditando(c);
+                        }}
+                        aria-label={`Cama ${c.identificador}${c.activa ? "" : " (desactivada)"}`}
+                        className={clases(
+                          "boton-resorte inline-flex h-9 min-w-14 items-center justify-center rounded-[0.625rem] px-3 text-subencabezado font-semibold tabular-nums",
+                          c.activa
+                            ? "bg-relleno text-texto"
+                            : "bg-transparent text-texto-secundario line-through ring-1 ring-separador",
+                        )}
+                      >
+                        {c.identificador}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-4 py-3 text-subencabezado text-texto-secundario">
+                  Sin catálogo: la carga real y las camas propias se calculan con el número de camas
+                  censables.
+                </p>
+              )}
+              <div className="border-t border-separador">
+                <button
+                  type="button"
+                  onClick={() => setAgregar(true)}
+                  className="flex min-h-fila w-full items-center justify-center text-cuerpo text-acento"
+                >
+                  Agregar camas…
+                </button>
+              </div>
+            </div>
+            <p className="px-4 pt-1.5 text-pie text-texto-secundario">
+              Teclea el identificador tal como se usa en el piso (p. ej. 253 o 305-B); no se valida
+              su lógica. Toca una cama para renombrarla o desactivarla: deja de ser cama censable
+              (quien esté en ella cuenta como en cama prestada), nunca se borra.
             </p>
-          )}
-          <div className="border-t border-separador">
-            <button
-              type="button"
-              onClick={() => setAgregar(true)}
-              className="flex min-h-fila w-full items-center justify-center text-cuerpo text-acento"
-            >
-              Agregar camas…
-            </button>
-          </div>
-        </div>
-        <p className="px-4 pt-1.5 text-pie text-texto-secundario">
-          Teclea el identificador tal como se usa en el piso (p. ej. 253 o 305-B); no se valida su
-          lógica. Toca una cama para renombrarla o desactivarla: deja de ser cama censable (quien
-          esté en ella cuenta como en cama prestada), nunca se borra.
-        </p>
-      </section>
+          </section>
+        </>
+      ) : null}
 
-      <Lista
-        titulo="Cómo se asigna el médico tratante"
-        pie="Aplica a urgencias y a pacientes de otro servicio, también si es reingreso. Consulta externa y posquirúrgicos conservan su regla. Reasignar a mano un paciente se hace desde su ficha."
-      >
-        {MODOS.map((m) => (
-          <FilaLista
-            key={m.modo}
-            titulo={ETIQUETA_TRATANTE_MODO[m.modo]}
-            detalle={m.explicacion}
-            seleccionada={modo === m.modo}
-            deshabilitada={ocupado}
-            chevron={false}
-            onClick={() =>
-              modo !== m.modo &&
-              guardar(
-                () => modoTratanteAccion(m.modo),
-                () => ({
-                  mensaje: `Médico tratante: ${ETIQUETA_TRATANTE_MODO[m.modo].toLowerCase()}.`,
-                  deshacer: () => modoTratanteAccion(modo),
-                }),
-              )
-            }
-          />
-        ))}
-      </Lista>
-
-      <Lista
-        titulo="Pendientes antiguos"
-        pie="Un pendiente que pasa de este tiempo sin resolverse se marca en la ficha y en Resumen de piso. Cuenta desde que se pidió: deshacer o volver a pedirlo no lo reinicia."
-      >
-        {[...new Set([...UMBRALES_ANTIGUEDAD, alertaHoras])]
-          .sort((a, b) => a - b)
-          .map((h) => (
-            <FilaLista
-              key={h}
-              titulo={`Más de ${textoUmbral(h)}`}
-              detalle={h === UMBRAL_ANTIGUEDAD_FABRICA ? "De fábrica" : undefined}
-              seleccionada={alertaHoras === h}
-              deshabilitada={ocupado}
-              chevron={false}
-              onClick={() =>
-                alertaHoras !== h &&
-                guardar(
-                  () => alertaPendientesAccion(h),
-                  () => ({
-                    mensaje: `Pendientes antiguos: más de ${textoUmbral(h)}.`,
-                    deshacer: () => alertaPendientesAccion(alertaHoras),
-                  }),
-                )
-              }
-            />
-          ))}
-      </Lista>
-
-      <UmbralFuera horas={fueraHoras} />
-
-      <UmbralEspera horas={esperaHoras} delTipo={esperaDelTipo} />
-
-      <CorteEntrega hora={corteEntrega} />
-
-      <EstiloImpreso estilo={estiloImpreso} />
-
-      <EspacioAdjuntos archivos={espacioArchivos} mb={espacioMb} />
-
-      <LimiteCensos mb={limiteCensosMb} />
-
-      <Lista
-        titulo="Vigencia de laboratorios prequirúrgicos"
-        pie="Desde el día de la toma. Al vencer, el protocolo deja de estar completo, «Programar cirugía» pasa a «Completar protocolo» y vuelve a nacer el pendiente de laboratorios. Solo cuentan los valores capturados, no la foto de la hoja."
-      >
-        {[...new Set([...VIGENCIAS_LABS, vigenciaDias])]
-          .sort((a, b) => a - b)
-          .map((d) => (
-            <FilaLista
-              key={d}
-              titulo={`${d} días`}
-              detalle={d === VIGENCIA_LABS_FABRICA ? "De fábrica" : undefined}
-              seleccionada={vigenciaDias === d}
-              deshabilitada={ocupado}
-              chevron={false}
-              onClick={() =>
-                vigenciaDias !== d &&
-                guardar(
-                  () => vigenciaLabsAccion(d),
-                  () => ({
-                    mensaje: `Laboratorios vigentes ${d} días.`,
-                    deshacer: () => vigenciaLabsAccion(vigenciaDias),
-                  }),
-                )
-              }
-            />
-          ))}
-      </Lista>
-
-      <Lista
-        titulo="Carga por médico"
-        pie={
-          carga && (carga.sin_tratante || carga.temporales_sin_base)
-            ? [
-                carga.sin_tratante ? `${carga.sin_tratante} sin médico tratante` : null,
-                carga.temporales_sin_base
-                  ? `${carga.temporales_sin_base} temporales sin médico de base`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "Pacientes internados que lleva cada médico de base hoy."
-        }
-      >
-        {carga && carga.medicos.length > 0 ? (
-          carga.medicos.map((m) => (
-            <FilaLista
-              key={m.id}
-              icono="persona"
-              colorIcono={m.ausente ? "gris" : "verde"}
-              titulo={m.nombre}
-              detalle={
-                [
-                  m.orden_rol ? `Rol ${m.orden_rol}` : "Fuera del rol",
-                  m.graves ? `${m.graves} ${m.graves === 1 ? "grave" : "graves"}` : null,
-                  m.en_evolucion ? `${m.en_evolucion} en evolución` : null,
-                  m.temporales ? `${m.temporales} temporales` : null,
-                  m.ausente ? "ausente hoy" : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || undefined
-              }
-              valor={`${m.pacientes} ${m.pacientes === 1 ? "paciente" : "pacientes"}`}
-            />
-          ))
-        ) : (
-          <FilaLista titulo={<span className="text-texto-secundario">Sin médicos de base</span>} />
-        )}
-      </Lista>
-
-      <Lista
-        titulo={`Unidades de destino · ${unidades.length}`}
-        pie="Se ofrecen al registrar un traslado a otra unidad o un egreso por traslado, siempre con «Otra» para escribirla. Quitar una no cambia los traslados ya registrados."
-      >
-        {unidades.map((u) => (
-          <FilaLista
-            key={u}
-            icono="edificio"
-            colorIcono="azul"
-            titulo={u}
-            accesorio={
-              <Boton
-                variante="gris"
-                tamano="compacto"
-                disabled={ocupado}
-                aria-label={`Quitar ${u}`}
+      {ver("camas") ? (
+        <>
+          <Lista
+            titulo="Cómo se asigna el médico tratante"
+            pie="Aplica a urgencias y a pacientes de otro servicio, también si es reingreso. Consulta externa y posquirúrgicos conservan su regla. Reasignar a mano un paciente se hace desde su ficha."
+          >
+            {MODOS.map((m) => (
+              <FilaLista
+                key={m.modo}
+                titulo={ETIQUETA_TRATANTE_MODO[m.modo]}
+                detalle={m.explicacion}
+                seleccionada={modo === m.modo}
+                deshabilitada={ocupado}
+                chevron={false}
                 onClick={() =>
-                  guardarUnidades(
-                    unidades.filter((x) => x !== u),
-                    `Se quitó ${u}.`,
+                  modo !== m.modo &&
+                  guardar(
+                    () => modoTratanteAccion(m.modo),
+                    () => ({
+                      mensaje: `Médico tratante: ${ETIQUETA_TRATANTE_MODO[m.modo].toLowerCase()}.`,
+                      deshacer: () => modoTratanteAccion(modo),
+                    }),
                   )
                 }
-              >
-                Quitar
-              </Boton>
-            }
-          />
-        ))}
-        {unidades.length === 0 ? (
-          <FilaLista
-            titulo={
-              <span className="text-texto-secundario">
-                Sin lista: al trasladar se escribe la unidad
-              </span>
-            }
-          />
-        ) : null}
-        <FilaLista accion titulo="Agregar unidades…" onClick={() => setAgregarUnidades(true)} />
-      </Lista>
+              />
+            ))}
+          </Lista>
+        </>
+      ) : null}
 
-      <Lista
-        titulo="Retirados por error y anulados"
-        pie="No cuentan en ninguna estadística. Restituir los devuelve al censo; si su cama ya está ocupada, vuelven a esperar cama."
-      >
-        {invalidadas.length === 0 ? (
-          <FilaLista titulo={<span className="text-texto-secundario">Ninguno</span>} />
-        ) : (
-          invalidadas.map((e) => (
-            <FilaLista
-              key={e.id}
-              icono="deshacer"
-              colorIcono="gris"
-              titulo={e.nombre}
-              detalle={[
-                e.tipo === "error" ? "Retirado por error" : "Ingreso anulado",
-                e.motivo,
-                fechaHoraMerida(new Date(e.invalidadaEn)),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              accesorio={
-                <Boton
-                  variante="tintado"
-                  tamano="compacto"
-                  disabled={ocupado}
+      {ver("alertas") ? (
+        <>
+          <Lista
+            titulo="Pendientes antiguos"
+            pie="Un pendiente que pasa de este tiempo sin resolverse se marca en la ficha y en Resumen de piso. Cuenta desde que se pidió: deshacer o volver a pedirlo no lo reinicia."
+          >
+            {[...new Set([...UMBRALES_ANTIGUEDAD, alertaHoras])]
+              .sort((a, b) => a - b)
+              .map((h) => (
+                <FilaLista
+                  key={h}
+                  titulo={`Más de ${textoUmbral(h)}`}
+                  detalle={h === UMBRAL_ANTIGUEDAD_FABRICA ? "De fábrica" : undefined}
+                  seleccionada={alertaHoras === h}
+                  deshabilitada={ocupado}
+                  chevron={false}
                   onClick={() =>
+                    alertaHoras !== h &&
                     guardar(
-                      () => restituirAccion(e.id),
-                      () => ({ mensaje: `${e.nombre} volvió al censo.` }),
+                      () => alertaPendientesAccion(h),
+                      () => ({
+                        mensaje: `Pendientes antiguos: más de ${textoUmbral(h)}.`,
+                        deshacer: () => alertaPendientesAccion(alertaHoras),
+                      }),
                     )
                   }
-                >
-                  Restituir
-                </Boton>
-              }
-            />
-          ))
-        )}
-      </Lista>
+                />
+              ))}
+          </Lista>
+
+          <UmbralFuera horas={fueraHoras} />
+
+          <UmbralEspera horas={esperaHoras} delTipo={esperaDelTipo} />
+        </>
+      ) : null}
+
+      {ver("guardias") ? (
+        <>
+          <CorteEntrega hora={corteEntrega} />
+        </>
+      ) : null}
+
+      {ver("impresos") ? (
+        <>
+          <EstiloImpreso estilo={estiloImpreso} />
+        </>
+      ) : null}
+
+      {ver("archivo") ? (
+        <>
+          <EspacioAdjuntos archivos={espacioArchivos} mb={espacioMb} />
+
+          <LimiteCensos mb={limiteCensosMb} />
+        </>
+      ) : null}
+
+      {ver("laboratorios") ? (
+        <>
+          <Lista
+            titulo="Vigencia de laboratorios prequirúrgicos"
+            pie="Desde el día de la toma. Al vencer, el protocolo deja de estar completo, «Programar cirugía» pasa a «Completar protocolo» y vuelve a nacer el pendiente de laboratorios. Solo cuentan los valores capturados, no la foto de la hoja."
+          >
+            {[...new Set([...VIGENCIAS_LABS, vigenciaDias])]
+              .sort((a, b) => a - b)
+              .map((d) => (
+                <FilaLista
+                  key={d}
+                  titulo={`${d} días`}
+                  detalle={d === VIGENCIA_LABS_FABRICA ? "De fábrica" : undefined}
+                  seleccionada={vigenciaDias === d}
+                  deshabilitada={ocupado}
+                  chevron={false}
+                  onClick={() =>
+                    vigenciaDias !== d &&
+                    guardar(
+                      () => vigenciaLabsAccion(d),
+                      () => ({
+                        mensaje: `Laboratorios vigentes ${d} días.`,
+                        deshacer: () => vigenciaLabsAccion(vigenciaDias),
+                      }),
+                    )
+                  }
+                />
+              ))}
+          </Lista>
+        </>
+      ) : null}
+
+      {ver("camas") ? (
+        <>
+          <Lista
+            titulo="Carga por médico"
+            pie={
+              carga && (carga.sin_tratante || carga.temporales_sin_base)
+                ? [
+                    carga.sin_tratante ? `${carga.sin_tratante} sin médico tratante` : null,
+                    carga.temporales_sin_base
+                      ? `${carga.temporales_sin_base} temporales sin médico de base`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : "Pacientes internados que lleva cada médico de base hoy."
+            }
+          >
+            {carga && carga.medicos.length > 0 ? (
+              carga.medicos.map((m) => (
+                <FilaLista
+                  key={m.id}
+                  icono="persona"
+                  colorIcono={m.ausente ? "gris" : "verde"}
+                  titulo={m.nombre}
+                  detalle={
+                    [
+                      m.orden_rol ? `Rol ${m.orden_rol}` : "Fuera del rol",
+                      m.graves ? `${m.graves} ${m.graves === 1 ? "grave" : "graves"}` : null,
+                      m.en_evolucion ? `${m.en_evolucion} en evolución` : null,
+                      m.temporales ? `${m.temporales} temporales` : null,
+                      m.ausente ? "ausente hoy" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || undefined
+                  }
+                  valor={`${m.pacientes} ${m.pacientes === 1 ? "paciente" : "pacientes"}`}
+                />
+              ))
+            ) : (
+              <FilaLista
+                titulo={<span className="text-texto-secundario">Sin médicos de base</span>}
+              />
+            )}
+          </Lista>
+
+          <Lista
+            titulo={`Unidades de destino · ${unidades.length}`}
+            pie="Se ofrecen al registrar un traslado a otra unidad o un egreso por traslado, siempre con «Otra» para escribirla. Quitar una no cambia los traslados ya registrados."
+          >
+            {unidades.map((u) => (
+              <FilaLista
+                key={u}
+                icono="edificio"
+                colorIcono="azul"
+                titulo={u}
+                accesorio={
+                  <Boton
+                    variante="gris"
+                    tamano="compacto"
+                    disabled={ocupado}
+                    aria-label={`Quitar ${u}`}
+                    onClick={() =>
+                      guardarUnidades(
+                        unidades.filter((x) => x !== u),
+                        `Se quitó ${u}.`,
+                      )
+                    }
+                  >
+                    Quitar
+                  </Boton>
+                }
+              />
+            ))}
+            {unidades.length === 0 ? (
+              <FilaLista
+                titulo={
+                  <span className="text-texto-secundario">
+                    Sin lista: al trasladar se escribe la unidad
+                  </span>
+                }
+              />
+            ) : null}
+            <FilaLista accion titulo="Agregar unidades…" onClick={() => setAgregarUnidades(true)} />
+          </Lista>
+
+          <Lista
+            titulo="Retirados por error y anulados"
+            pie="No cuentan en ninguna estadística. Restituir los devuelve al censo; si su cama ya está ocupada, vuelven a esperar cama."
+          >
+            {invalidadas.length === 0 ? (
+              <FilaLista titulo={<span className="text-texto-secundario">Ninguno</span>} />
+            ) : (
+              invalidadas.map((e) => (
+                <FilaLista
+                  key={e.id}
+                  icono="deshacer"
+                  colorIcono="gris"
+                  titulo={e.nombre}
+                  detalle={[
+                    e.tipo === "error" ? "Retirado por error" : "Ingreso anulado",
+                    e.motivo,
+                    fechaHoraMerida(new Date(e.invalidadaEn)),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  accesorio={
+                    <Boton
+                      variante="tintado"
+                      tamano="compacto"
+                      disabled={ocupado}
+                      onClick={() =>
+                        guardar(
+                          () => restituirAccion(e.id),
+                          () => ({ mensaje: `${e.nombre} volvió al censo.` }),
+                        )
+                      }
+                    >
+                      Restituir
+                    </Boton>
+                  }
+                />
+              ))
+            )}
+          </Lista>
+        </>
+      ) : null}
 
       <Modal
         abierto={agregar}

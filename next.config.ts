@@ -28,7 +28,12 @@ const nextConfig: NextConfig = {
   // «Pendientes más antiguos» se mudó del tablero del jefe a Resumen de piso (2 dic, punto 31):
   // la ruta anterior lleva a la nueva, con su filtro (la consulta pasa sola), sin romper enlaces.
   async redirects() {
-    return [{ source: "/jefatura/pendientes", destination: "/hoy/pendientes", permanent: false }];
+    return [
+      { source: "/jefatura/pendientes", destination: "/hoy/pendientes", permanent: false },
+      // Configuración en siete partes (propuesta configuracion-organizacion, entrega 1): la de
+      // antes lleva a la nueva. Las pantallas de /jefatura/* siguen en su ruta.
+      { source: "/jefatura/configuracion", destination: "/configuracion", permanent: false },
+    ];
   },
   turbopack: {
     // onnxruntime-web (motor opcional PaddleOCR): la variante sin el runtime empaquetado. Así el

@@ -311,13 +311,13 @@ test("la computadora compartida del piso usa el de fábrica, no el de quien desb
   await ctx.close();
 });
 
-test("el jefe elige el suyo desde Configuración", async ({ browser }) => {
+test("el jefe elige el suyo desde Configuración › Mi cuenta", async ({ browser }) => {
   const j = await sembrarJefatura();
   const ctx = await contexto(browser);
   const page = await ctx.newPage();
   await entrarJefe(page, j);
   await esperarTema(page, DE_FABRICA);
-  await page.goto("/jefatura/configuracion");
+  await page.goto("/configuracion/cuenta");
   await page.getByRole("link", { name: /^Tema/ }).click();
   await expect(page).toHaveURL(/\/tema$/);
   await page.getByRole("radio", { name: /^Azul acero/ }).click();

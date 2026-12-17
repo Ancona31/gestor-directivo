@@ -563,8 +563,8 @@ for (const motor of ["chromium", "webkit"] as const)
       const page = await ctx.newPage();
       await entrarJefe(page, j);
 
-      // Configuración invita a elegirlo.
-      await page.goto("/jefatura/configuracion");
+      // Configuración invita a elegirlo (en la parte Hospital e identidad).
+      await page.goto("/configuracion");
       await expect(page.getByText("Falta elegir el tipo de hospital")).toBeVisible();
 
       await page.goto("/jefatura/servicio");
@@ -611,9 +611,11 @@ for (const motor of ["chromium", "webkit"] as const)
       await expect(page.getByText("CAISN", { exact: true })).toBeVisible();
       await expect(page.getByText("Segundo nivel", { exact: true })).toBeVisible();
 
-      await page.goto("/jefatura/configuracion");
+      await page.goto("/configuracion");
       await expect(page.getByText("Falta elegir el tipo de hospital")).toHaveCount(0);
-      await expect(page.getByText(/HGZ · Camas, umbrales/)).toBeVisible();
+      // Su lugar nuevo: Hospital e identidad, con la misma pieza.
+      await page.goto("/configuracion/hospital");
+      await expect(page.getByRole("button", { name: /Tipo de hospital/ })).toContainText("HGZ");
     } finally {
       await navegador.close();
     }

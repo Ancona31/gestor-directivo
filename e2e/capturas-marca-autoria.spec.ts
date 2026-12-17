@@ -142,7 +142,7 @@ for (const tema of ["light", "dark"] as const) {
     const jefe = await entrarJefeSemilla(ctxJefe, SERVICIO);
     for (const [n, r] of [
       ["jefe-tablero", "/jefatura"],
-      ["jefe-configuracion", "/jefatura/configuracion"],
+      ["jefe-configuracion", "/configuracion"],
     ] as const) {
       await abrir(jefe, r);
       mediciones[`390-${t}-${n}`] = await medir(jefe);
@@ -162,7 +162,7 @@ for (const tema of ["light", "dark"] as const) {
     for (const [n, r] of [
       ["jefe-tablero", "/jefatura"],
       ["jefe-hoy", "/hoy"],
-      ["jefe-configuracion", "/jefatura/configuracion"],
+      ["jefe-configuracion", "/configuracion"],
     ] as const) {
       await abrir(jefe, r);
       await expect(

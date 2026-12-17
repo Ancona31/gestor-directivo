@@ -23,6 +23,7 @@ import {
   verAvisoPinJefe,
 } from "@/lib/servidor/pin-jefe";
 import { CampoPin } from "../../_acceso/CampoPin";
+import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 
 /**
  * PIN de la cuenta del jefe: crear, cambiar, quitar, intentos y desbloquear. `sinPin`: en esta
@@ -88,7 +89,7 @@ export function MiPin({
     <Pantalla
       titulo="PIN de la computadora"
       subtitulo="Para entrar sin sacar el teléfono"
-      volver={{ href: "/jefatura/configuracion", etiqueta: "Configuración", soloTelefono: true }}
+      volver={{ href: RUTA_PARTE.cuenta, etiqueta: "Mi cuenta", soloTelefono: true }}
     >
       <div className="flex flex-col gap-8 pb-8">
         {hecho ? (

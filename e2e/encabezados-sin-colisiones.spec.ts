@@ -32,6 +32,9 @@ const PANTALLAS = [
   "/jefatura",
   "/quirofano",
   "/quirofano/solicitudes",
+  // Configuración en siete partes (entrega 1): la raíz y un grupo de Piso.
+  "/configuracion",
+  "/configuracion/piso/camas",
 ] as const;
 
 async function entrarJefe(page: Page, j: Jefatura) {

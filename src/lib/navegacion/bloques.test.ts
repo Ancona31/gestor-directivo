@@ -65,6 +65,8 @@ describe("navegación por bloques", () => {
       "/jefatura/configuracion",
       "/jefatura/plantilla/alta",
       "/jefatura/dispositivos",
+      "/configuracion",
+      "/configuracion/piso/camas",
     ])
       expect(vistaDeRuta(r).tipo).toBe("configuracion");
     for (const r of [
@@ -116,14 +118,11 @@ describe("navegación por bloques", () => {
     expect(destinoActivo(piso, "/hoy/entrega")).toBe("/hoy/entrega");
     expect(destinoActivo(piso, "/hoy/pase")).toBe("/hoy/pase");
     expect(destinoActivo(piso, "/hoy")).toBe("/hoy");
-    expect(destinoActivo(DESTINOS_CONFIGURACION, "/jefatura/plantilla/alta")).toBe(
-      "/jefatura/plantilla",
+    // Configuración: las siete partes; lo de dentro de una parte la marca a ella.
+    expect(destinoActivo(DESTINOS_CONFIGURACION, "/configuracion/piso/camas")).toBe(
+      "/configuracion/piso",
     );
-    // Residentes y médicos de base son dos plantillas separadas, cada una con su alta.
-    expect(destinoActivo(DESTINOS_CONFIGURACION, "/jefatura/residentes/alta")).toBe(
-      "/jefatura/residentes",
-    );
-    expect(destinoActivo(DESTINOS_CONFIGURACION, "/jefatura/guardias")).toBe("/jefatura/guardias");
+    expect(destinoActivo(DESTINOS_CONFIGURACION, "/configuracion")).toBeNull();
     expect(destinoActivo(piso, "/mas")).toBeNull();
   });
 
@@ -140,12 +139,12 @@ describe("navegación por bloques", () => {
       "Mis solicitudes",
       "Vigencias",
       "Colegiada",
-      "Configuración",
+      "Ajustes de quirófano",
     ]);
     expect(qx.pestanas.map((d) => d.etiqueta)).toEqual([
       "Quirófano",
       "Solicitudes",
-      "Configuración",
+      "Ajustes de quirófano",
       "Más",
     ]);
   });
@@ -238,21 +237,50 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
   });
 
   it("las raíces de cada vista no tienen padre", () => {
-    for (const r of ["/jefatura", "/jefatura/configuracion", "/hoy", "/censo", "/mas", "/"])
+    for (const r of [
+      "/jefatura",
+      "/jefatura/configuracion",
+      "/configuracion",
+      "/hoy",
+      "/censo",
+      "/mas",
+      "/",
+    ])
       expect(padreDeRuta(r)).toBeNull();
   });
 
-  it("cada destino de Configuración vuelve a Configuración (solo en el teléfono)", () => {
-    for (const d of DESTINOS_CONFIGURACION.filter((x) => x.href !== "/jefatura/configuracion")) {
+  it("cada parte vuelve a Configuración y las pantallas de antes a su parte (solo en el teléfono)", () => {
+    for (const d of DESTINOS_CONFIGURACION) {
       expect(padreDeRuta(d.href)).toEqual({
-        href: "/jefatura/configuracion",
+        href: "/configuracion",
         etiqueta: "Configuración",
         soloTelefono: true,
       });
     }
-    // Con consulta, barra final o ancla: la misma ruta.
-    expect(padreDeRuta("/jefatura/residentes?persona=x")?.href).toBe("/jefatura/configuracion");
-    expect(padreDeRuta("/jefatura/accesos/")?.href).toBe("/jefatura/configuracion");
+    for (const [r, href, etiqueta] of [
+      ["/jefatura/plantilla", "/configuracion/personas", "Personas y acceso"],
+      ["/jefatura/residentes?persona=x", "/configuracion/personas", "Personas y acceso"],
+      ["/jefatura/accesos/", "/configuracion/personas", "Personas y acceso"],
+      ["/jefatura/servicio", "/configuracion/piso", "Piso"],
+      ["/jefatura/guardias", "/configuracion/piso", "Piso"],
+      ["/jefatura/turnos", "/configuracion/hospital", "Hospital e identidad"],
+      ["/jefatura/mi-pin", "/configuracion/cuenta", "Mi cuenta"],
+    ] as const)
+      expect(padreDeRuta(r)).toEqual({ href, etiqueta, soloTelefono: true });
+  });
+
+  it("lo de dentro de una parte vuelve a su página de arriba, también en escritorio", () => {
+    expect(padreDeRuta("/configuracion/piso/camas")).toEqual({
+      href: "/configuracion/piso",
+      etiqueta: "Piso",
+      soloTelefono: true,
+    });
+    expect(padreDeRuta("/configuracion/piso/guardias/rol")).toEqual({
+      href: "/configuracion/piso/guardias",
+      etiqueta: "Guardias y rol",
+      soloTelefono: false,
+    });
+    expect(padreDeRuta("/configuracion/hospital/horario")?.etiqueta).toBe("Hospital e identidad");
   });
 
   it("lo que cuelga de un destino vuelve a ese destino, también en escritorio", () => {
@@ -269,7 +297,7 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
       expect(padreDeRuta(r)).toEqual({ href: "/hoy", etiqueta: "Resumen", soloTelefono: false });
     expect(padreDeRuta("/hoy")).toBeNull();
     expect(padreDeRuta("/hoy/entrega")).toBeNull();
-    expect(padreDeRuta("/jefatura/otra-cosa")?.href).toBe("/jefatura/configuracion");
+    expect(padreDeRuta("/jefatura/otra-cosa")?.href).toBe("/configuracion");
   });
 });
 

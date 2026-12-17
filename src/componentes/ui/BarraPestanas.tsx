@@ -196,7 +196,7 @@ export function BarraPestanas({ destinos, activo }: PropsBarraPestanas) {
                   ir(j);
                 }}
                 className={clases(
-                  "texto-sobre-vidrio flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.65625rem]/[0.8125rem] font-semibold tracking-normal select-none",
+                  "texto-sobre-vidrio flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-center text-[0.65625rem]/[0.8125rem] font-semibold tracking-normal select-none",
                   actual ? "text-acento" : "text-texto",
                 )}
               >
