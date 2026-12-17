@@ -823,7 +823,13 @@ export function cirugiasMuestra(): CirugiaTablero[] {
       quien: "Dr. Efraín Cauich Novelo, moderador",
       cuando: "hoy 09:40",
     };
-  return [...semana, ...generar()];
+  const generadas = generar();
+  // QC1, solo para ver cómo se pintarían (rojo; la cancelada, tachada): en la app real una
+  // suspendida o cancelada sale del tablero al registrarse y su hueco queda libre (lo decide Ángel).
+  const ayer = generadas.filter((c) => c.fecha === sumarDias(HOY, -1));
+  if (ayer[0]) ayer[0].estado = "suspendida";
+  if (ayer[1]) ayer[1].estado = "cancelada";
+  return [...semana, ...generadas];
 }
 
 const P0 = { sangre: null, material: null } as const;

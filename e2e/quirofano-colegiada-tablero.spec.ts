@@ -794,6 +794,245 @@ test.describe("tras el cierre: el jefe de otro servicio solicita agregar de su c
   });
 });
 
+/* ── QC1 · El evento lleva el color de su estado; el servicio, su chip ────────────────────────── */
+
+test.describe("QC1 · color por estado y chip del servicio", () => {
+  test.setTimeout(600_000);
+  test.use({ actionTimeout: 20_000 });
+
+  test("propuesta, programada y operada por estado; suspendida y cancelada fuera; chip, leyenda y resaltar", async ({
+    page,
+  }) => {
+    const e = await sembrar(false);
+    const jefe = await clienteJefe(e.j);
+    const servicioId = uuid(e.j.servicioId);
+    const suf = randomUUID().slice(0, 6);
+    const n = {
+      propuesta: `Paciente Prueba Propuesta ${suf}`,
+      programada: `Paciente Prueba Programada ${suf}`,
+      operada: `Paciente Prueba Operada ${suf}`,
+      suspendida: `Paciente Prueba Suspendida ${suf}`,
+      cancelada: `Paciente Prueba Cancelada ${suf}`,
+    };
+    const instante = async (minuto: number) =>
+      String(
+        (await jefe.schema("app").rpc("instante_quirofano", { p_fecha: e.lunes, p_minuto: minuto }))
+          .data,
+      );
+    // De Ortopedia (Argus), de consulta externa, en su Sala 1 (fija) el lunes que viene.
+    const programar = async (minuto: number, paciente: string) => {
+      const pa = uuid(
+        psql(`insert into public.pacientes (unidad_id, servicio_id, nombre_completo, nss, agregado)
+              values ('${e.unidadId}', '${servicioId}', '${paciente}', '${nssFicticio()}', '1M1980OR') returning id`),
+      );
+      const c = uuid(
+        psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, estado, diagnostico_texto,
+                                           procedimiento_planeado_texto, requiere_material)
+              values ('${e.unidadId}', '${servicioId}', '${pa}', 'externa', 'en_cola', 'Fractura', 'RAFI', false)
+              returning id`),
+      );
+      const { error } = await jefe.schema("app").rpc("fn_programar", {
+        p_cirugia: c,
+        p_estancia: null as unknown as string,
+        p_sala: e.salas[0],
+        p_inicio: await instante(minuto),
+        p_duracion_min: 60,
+        p_clave: randomUUID(),
+      });
+      expect(error).toBeNull();
+      return c;
+    };
+    await programar(480, n.programada);
+    const operada = await programar(600, n.operada);
+    psql(`update public.cirugias set estado = 'realizada', cerrada_en = now(), cerrada_via = 'mano',
+                 entrada_quirofano = now() - interval '2 hours', salida_quirofano = now() - interval '1 hour'
+           where id = '${operada}'`);
+    for (const [tipo, minuto] of [
+      ["suspendida", 720],
+      ["cancelada", 900],
+    ] as const) {
+      const c = await programar(minuto, n[tipo]);
+      const { error } = await jefe.schema("app").rpc("fn_suspender", {
+        p_cirugia: c,
+        p_tipo: tipo,
+        p_causa: tipo === "suspendida" ? "falta_insumos" : "negativa_paciente",
+      });
+      expect(error).toBeNull();
+    }
+    // De otro servicio, en sala colegiada: nace propuesta.
+    const { error: eCarga } = await jefe.schema("app").rpc("fn_cargar_colegiada", {
+      p_cirugia: {
+        servicio_hospital_id: e.servicios[0].id,
+        paciente: n.propuesta,
+        nss: nssFicticio(),
+        agregado: "1F1980OR",
+        edad: 40,
+        diagnostico_cie10: "K80.2",
+        diagnostico: "Colecistitis",
+        procedimiento_cie9: "51.23",
+        procedimiento: "Colecistectomía",
+        cirujano: "Dr. Prueba",
+        duracion_min: 90,
+      },
+      p_sala: e.salas[1],
+      p_inicio: await instante(480),
+      p_clave: randomUUID(),
+    });
+    expect(eCarga).toBeNull();
+    const abOrt = psql(
+      `select abreviatura from public.servicios_hospital where unidad_id = '${e.unidadId}' and servicio_argus_id = '${servicioId}'`,
+    );
+
+    await entrarJefe(page, e.j);
+    for (const vista of ["semana", "dia"] as const) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto(`/quirofano/colegiada?vista=${vista}&fecha=${e.lunes}`);
+      await expect(tablero(page)).toBeVisible();
+      const tarjeta = (nombre: string) =>
+        tablero(page).locator(".qx-cx[data-cirugia]", { hasText: nombre });
+      for (const tema of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: tema });
+        for (const k of ["propuesta", "programada", "operada"] as const) {
+          const t = tarjeta(n[k]);
+          await expect(t, `${vista} · ${tema} · ${k}`).toHaveAttribute("data-tono-evento", k);
+          // El evento: el token de su estado. El chip: el color del servicio (otro color).
+          const c = await t.evaluate((el, token) => {
+            const chip = el.querySelector<HTMLElement>("[data-chip-servicio]")!;
+            const probar = document.createElement("i");
+            probar.style.color = getComputedStyle(el).getPropertyValue("--oc");
+            el.append(probar);
+            const evento = getComputedStyle(probar).color;
+            probar.remove();
+            return {
+              oc: getComputedStyle(el).getPropertyValue("--oc").trim(),
+              token: getComputedStyle(el).getPropertyValue(token).trim(),
+              evento,
+              chip: getComputedStyle(chip).backgroundColor,
+              chipTexto: chip.textContent,
+            };
+          }, `--color-cirugia-${k}`);
+          expect(c.oc, `${vista} · ${tema} · ${k}`).toBe(c.token);
+          expect(c.chip).not.toBe("rgba(0, 0, 0, 0)");
+          expect(c.chip, `${vista} · ${tema} · ${k}: chip ≠ evento`).not.toBe(c.evento);
+          if (k !== "propuesta") expect(c.chipTexto).toBe(abOrt);
+        }
+      }
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(tarjeta(n.operada)).toHaveAttribute("aria-label", /\. Operada\. Ver detalle$/);
+      await expect(
+        tarjeta(n.operada).locator('[data-resultado="operada"] [role="img"]'),
+      ).toHaveAttribute("aria-label", "Operada");
+      await expect(tarjeta(n.programada).locator("[data-resultado]")).toHaveCount(0);
+      // HOY la suspendida y la cancelada salen del tablero (QC1 no lo cambia).
+      await expect(tarjeta(n.suspendida)).toHaveCount(0);
+      await expect(tarjeta(n.cancelada)).toHaveCount(0);
+      // Cero colisiones donde cambió algo (cada evento con su chip y su marca), a 1440, 1280, 820
+      // y 390, claro y oscuro; la página nunca se desplaza de lado. (El recorrido completo del
+      // tablero con datos pesados es la prueba de arriba.)
+      const deja = await filtroMarco(page);
+      for (const ancho of [1440, 1280, 820, 390])
+        for (const tema of ["light", "dark"] as const) {
+          await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+          await page.emulateMedia({ colorScheme: tema });
+          await page.waitForTimeout(250);
+          const donde = `QC1 · ${vista} · ${ancho} · ${tema}`;
+          for (const k of ["propuesta", "programada", "operada"] as const) {
+            await tarjeta(n[k]).evaluate((el) =>
+              el.scrollIntoView({ block: "center", inline: "center" }),
+            );
+            await page.waitForTimeout(60);
+            expect((await colisiones(page)).filter(deja), `${donde} · ${k}`).toEqual([]);
+          }
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+            ),
+            `${donde}: la página se desplaza de lado`,
+          ).toBe(false);
+        }
+    }
+    // Filtros: la leyenda de colores, sin choques; «Resaltar mi servicio» sigue: lo demás en gris.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(`/quirofano/colegiada?vista=dia&fecha=${e.lunes}`);
+    await page.locator("[data-boton-filtros]").click();
+    const ley = page.locator("[data-leyenda-colores]");
+    await expect(ley).toBeVisible();
+    await expect(ley.locator("li")).toHaveText([
+      "Programada",
+      "Propuesta",
+      "Operada",
+      `${abOrt}El servicio que opera`,
+    ]);
+    for (const tema of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: tema });
+      expect(await colisiones(page), `filtros · ${tema}`).toEqual([]);
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.getByLabel("Resaltar mi servicio").check();
+    await page.getByRole("button", { name: "Listo" }).click();
+    const otra = tablero(page).locator(".qx-cx[data-cirugia]", { hasText: n.propuesta });
+    await expect(otra).toHaveAttribute("data-gris", "");
+    const gris = await otra.evaluate((el) => [
+      getComputedStyle(el).getPropertyValue("--oc").trim(),
+      getComputedStyle(el).getPropertyValue("--color-sistema-gris").trim(),
+    ]);
+    expect(gris[0]).toBe(gris[1]);
+    const mia = tablero(page).locator(".qx-cx[data-cirugia]", { hasText: n.operada });
+    await expect(mia).not.toHaveAttribute("data-gris", "");
+    await expect(mia).toHaveAttribute("data-tono-evento", "operada");
+    await page
+      .getByLabel("Resaltar mi servicio")
+      .uncheck()
+      .catch(() => {});
+    await capturasQc1(page, e.lunes);
+  });
+});
+
+/** Capturas para el jefe (solo con CAPTURAS_QC1=<carpeta fuera del repo>), a escala 2. */
+async function capturasQc1(page: Page, lunes: string) {
+  const dir = process.env.CAPTURAS_QC1;
+  if (!dir) return;
+  const cookies = await page.context().cookies();
+  for (const [ancho, alto] of [
+    [1440, 900],
+    [390, 844],
+  ] as const)
+    for (const tema of ["light", "dark"] as const) {
+      const ctx = await page
+        .context()
+        .browser()!
+        .newContext({
+          viewport: { width: ancho, height: alto },
+          deviceScaleFactor: 2,
+          colorScheme: tema,
+          hasTouch: ancho < 600,
+          isMobile: ancho < 600,
+          extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+        });
+      await ctx.addCookies(cookies);
+      const p = await ctx.newPage();
+      for (const vista of ["semana", "dia"] as const) {
+        await p.goto(`/quirofano/colegiada?vista=${vista}&fecha=${lunes}`);
+        await expect(tablero(p)).toBeVisible();
+        await p.waitForTimeout(600);
+        await p.screenshot({
+          path: `${dir}/colegiado-${vista}-${ancho}-${tema === "light" ? "claro" : "oscuro"}.png`,
+        });
+      }
+      if (ancho > 600) {
+        await p.locator("[data-boton-filtros]").click();
+        await expect(p.locator("[data-leyenda-colores]")).toBeVisible();
+        await p.waitForTimeout(400);
+        await p.screenshot({
+          path: `${dir}/colegiado-leyenda-${ancho}-${tema === "light" ? "claro" : "oscuro"}.png`,
+        });
+      }
+      await ctx.close();
+    }
+}
+
 /* ── Capturas (solo con CAPTURAS_E4B=<carpeta>) ───────────────────────────────────────────────── */
 
 test.describe("capturas del tablero colegiado", () => {

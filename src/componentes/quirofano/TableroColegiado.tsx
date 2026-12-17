@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -51,6 +52,7 @@ import {
 } from "@/lib/dominio/quirofano/dia";
 import type { FaseCiclo } from "@/lib/dominio/quirofano/tipos";
 import { NOMBRE_FASE } from "@/lib/dominio/quirofano/ciclo";
+import { colorDe } from "@/lib/dominio/quirofano/colores";
 import { evaluarSoltar, type ObjetivoSoltar } from "@/lib/dominio/quirofano/tablero/ocupacion";
 import type {
   CirugiaTablero,
@@ -1512,6 +1514,9 @@ export function TableroColegiado({
               </label>
             ) : null}
           </div>
+          <LeyendaColores
+            servicio={servicioDe(t, t.sesion.servicioHospitalId) ?? operan[0] ?? null}
+          />
           <div className="mt-3 flex justify-between gap-2">
             <Boton variante="gris" disabled={!nFiltros} onClick={() => setFiltros(SIN_FILTROS)}>
               Quitar filtros
@@ -1656,6 +1661,49 @@ export function TableroColegiado({
   );
 }
 
+/** El chip del servicio: su abreviatura sobre su color (claro y oscuro). */
+function estiloServicio(s: { color: number; opera?: boolean }): CSSProperties {
+  const c = colorDe({ color: s.color, opera: s.opera ?? true });
+  return { ["--qc-serv" as string]: `light-dark(${c.claro}, ${c.oscuro})` } as CSSProperties;
+}
+
+/**
+ * Qué significa cada color (QC1): el evento lleva el color de su ESTADO y el servicio va en su
+ * chip. Suspendida y cancelada no se listan: hoy salen del tablero al registrarse.
+ */
+function LeyendaColores({
+  servicio,
+}: {
+  servicio: { abreviatura: string; nombre: string; color: number; opera?: boolean } | null;
+}) {
+  const filas = [
+    ["programada", "Programada"],
+    ["propuesta", "Propuesta"],
+    ["operada", "Operada"],
+  ] as const;
+  return (
+    <section className="qc-ley" aria-label="Qué significa cada color" data-leyenda-colores="">
+      <div className="qx-gt">Colores</div>
+      <ul>
+        {filas.map(([tono, texto]) => (
+          <li key={tono}>
+            <span className="qc-ley-m" data-tono-evento={tono} aria-hidden="true" />
+            {texto}
+          </li>
+        ))}
+        {servicio ? (
+          <li>
+            <span className="qc-ab" style={estiloServicio(servicio)} aria-hidden="true">
+              {servicio.abreviatura}
+            </span>
+            El servicio que opera
+          </li>
+        ) : null}
+      </ul>
+    </section>
+  );
+}
+
 /** La tarjeta que se lleva en la mano al arrastrar una pendiente (sin hora todavía). */
 function CopiaPendiente({
   p,
@@ -1666,10 +1714,14 @@ function CopiaPendiente({
 }) {
   if (!p) return null;
   return (
-    <div className="qx-cx" data-origen="externa" data-tam="s">
+    <div className="qx-cx" data-origen="externa" data-tono-evento="propuesta" data-tam="s">
       <span className="qx-cx-h">
         <span className="qx-cx-t">Sin fecha · {duracionCorta(p.duracionMin)}</span>
-        {servicio ? <span className="qc-ab">{servicio.abreviatura}</span> : null}
+        {servicio ? (
+          <span className="qc-ab" style={estiloServicio(servicio)}>
+            {servicio.abreviatura}
+          </span>
+        ) : null}
       </span>
       <span className="qx-cx-n">{p.paciente}</span>
       <span className="qx-cx-d">{p.diagnostico}</span>

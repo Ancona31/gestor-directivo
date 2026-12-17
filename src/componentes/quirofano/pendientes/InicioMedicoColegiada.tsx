@@ -455,7 +455,7 @@ function EstadoCirugia({ c }: { c: CirugiaEnTablero }) {
       Propuesta
     </span>
   ) : (
-    <span className="qp-pl" data-tono="verde" data-estado-cirugia="programada">
+    <span className="qp-pl" data-tono="programada" data-estado-cirugia="programada">
       Programada
     </span>
   );

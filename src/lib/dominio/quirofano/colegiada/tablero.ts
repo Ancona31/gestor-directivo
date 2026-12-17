@@ -614,10 +614,11 @@ export function avisoHospitalizado(c: Pick<CirugiaColegiada, "hospitalizado">): 
 export function marcaEstado(
   c: Pick<CirugiaColegiada, "estado" | "autorizada" | "tramo" | "hospitalizado">,
 ): { texto: string; tono: "linea" | "verde" | "gris" } {
-  if (c.estado === "realizada") return { texto: "Realizada", tono: "gris" };
-  if (c.hospitalizado) return { texto: "Programado", tono: "verde" };
+  // QC1: el verde es de la operada (Ángel, 17-dic); programada y autorizada van en neutro.
+  if (c.estado === "realizada") return { texto: "Operada", tono: "verde" };
+  if (c.hospitalizado) return { texto: "Programado", tono: "gris" };
   if (c.estado === "propuesta") return { texto: "Propuesta", tono: "linea" };
-  if (c.autorizada) return { texto: "Autorizada", tono: "verde" };
+  if (c.autorizada) return { texto: "Autorizada", tono: "gris" };
   return { texto: c.tramo === "propio" ? "Sala propia" : "Programada", tono: "gris" };
 }
 

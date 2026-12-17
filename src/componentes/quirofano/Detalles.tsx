@@ -236,7 +236,19 @@ const ESTADO: Record<CirugiaTablero["estado"], string> = {
   programada: "Programada",
   propuesta: "Propuesta a la colegiada",
   autorizada: "Autorizada",
-  realizada: "Realizada",
+  realizada: "Operada",
+  suspendida: "Suspendida",
+  cancelada: "Cancelada",
+};
+
+/** Píldora del estado (QC1): el verde es de la operada; suspendida y cancelada en rojo. */
+const TONO_ESTADO: Record<CirugiaTablero["estado"], string> = {
+  programada: "gris",
+  propuesta: "linea",
+  autorizada: "gris",
+  realizada: "verde",
+  suspendida: "rojo",
+  cancelada: "rojo",
 };
 
 export function tituloCirugia(c: CirugiaTablero, salas: readonly SalaTablero[]) {
@@ -262,12 +274,7 @@ export function DetalleCirugia({
   return (
     <div>
       <div className="qx-gt" style={{ marginTop: 2 }}>
-        <span
-          className="qx-pl"
-          data-tono={
-            c.estado === "propuesta" ? "linea" : c.estado === "autorizada" ? "verde" : "gris"
-          }
-        >
+        <span className="qx-pl" data-tono={TONO_ESTADO[c.estado]} data-estado-detalle={c.estado}>
           {ESTADO[c.estado]}
         </span>{" "}
         <span data-nombre-cirugia="">{mayuscula(nombre)}</span>

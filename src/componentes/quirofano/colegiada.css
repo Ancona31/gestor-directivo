@@ -166,7 +166,8 @@
  * Tablero colegiado (E4B): el mismo lenguaje de «Mi servicio» (quirofano.css, `.qy-*`) con lo
  * propio de la colegiada: color y abreviatura de cada servicio (la abreviatura identifica; el color
  * solo ayuda), dueño de cada tramo en la semana, filtros y el cajón de la junta. Los colores de los
- * servicios llegan como `light-dark(claro, oscuro)` en `--oc` (tarjeta) y `--qc-dueno` (celda).
+ * servicios llegan como `light-dark(claro, oscuro)` en `--qc-serv` (chip de la tarjeta; el evento
+ * lleva el color de su estado, QC1) y `--qc-dueno` (celda).
  */
 .qc-ab {
   display: inline-flex;
@@ -180,10 +181,18 @@
   white-space: nowrap;
   flex: none;
   color: light-dark(#fff, #111);
-  background: var(--oc, var(--color-relleno));
+  /* El chip lleva el color del SERVICIO; el evento, el de su estado (QC1). */
+  background: var(--qc-serv, var(--oc, var(--color-relleno)));
 }
 .qx-cx[data-atenuada] {
   opacity: 0.35;
+}
+/* «Resaltar mi servicio»: lo propio a color y lo demás en gris (el chip ya va en gris). */
+.qx-cx[data-gris][data-tono-evento] {
+  --oc: var(--color-sistema-gris);
+}
+.qx-cx[data-gris]:not([data-atenuada], :hover, :focus-visible) {
+  opacity: 0.75;
 }
 .qx-cx[data-atenuada]:focus-visible,
 .qx-cx[data-atenuada]:hover {
@@ -319,4 +328,57 @@
 }
 .qc-tabs button {
   flex: 1 1 calc(50% - 2px);
+}
+
+/* Qué significa cada color (QC1), en la hoja de filtros: una muestra del evento por estado y el
+   chip del servicio. */
+.qc-ley {
+  margin-top: 14px;
+}
+.qc-ley ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-relleno-suave);
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--color-texto);
+}
+.qc-ley li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.qc-ley-m {
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--oc) 14%, var(--color-superficie));
+  box-shadow:
+    inset 3px 0 0 var(--oc),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--oc) 40%, transparent);
+}
+.qc-ley-m[data-tono-evento="programada"] {
+  --oc: var(--color-cirugia-programada);
+}
+.qc-ley-m[data-tono-evento="propuesta"] {
+  --oc: var(--color-cirugia-propuesta);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--oc) 22%, transparent) 4px 6px
+  );
+}
+.qc-ley-m[data-tono-evento="operada"] {
+  --oc: var(--color-cirugia-operada);
+}
+.qc-ley .qc-ab {
+  min-width: 28px;
+  justify-content: center;
 }
