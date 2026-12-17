@@ -6,7 +6,7 @@
  * Suspendida: no se realizó y se reprograma (19 causas en los cinco grupos de Ángel, para elegir en
  * dos toques: grupo y motivo). Cancelada: ya no se opera (5 causas, un toque).
  */
-import type { NombreIcono } from "@/componentes/ui";
+import type { NombreIcono } from "@/lib/dominio/iconos";
 
 export type TipoNoRealizada = "suspendida" | "cancelada";
 export type GrupoCausa = "material" | "paciente" | "valoracion" | "recursos" | "fuerza_mayor";
