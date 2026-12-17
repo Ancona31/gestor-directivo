@@ -2,7 +2,9 @@
 -- docs/decisiones/2026-11-30-entrevista-3.md):
 --  · los tipos de pendiente nuevos y su grupo de "Hoy en el piso";
 --  · sin código ("Después") queda el pendiente "Anotar código CIE-10"; con código y sin
---    complemento (pacientes de antes), "Escribir complemento diagnóstico";
+--    complemento (pacientes de antes), "Escribir complemento diagnóstico". Desde 1127 el ingreso
+--    exige el complemento: la estancia "de antes" se simula ingresando con complemento y
+--    vaciándolo después como dueño de la base (pg_temp.de_antes);
 --  · corregir el diagnóstico desde la ficha: complemento obligatorio, código del catálogo, el
 --    lado (escrito, leído del complemento o el que tenía), cierra los pendientes, deja auditoría,
 --    sin cambios no escribe; mismos permisos de captura (otro servicio no la ve; sin sesión no);
@@ -39,6 +41,14 @@ $$;
 create or replace function pg_temp.cambios_estancia(v uuid) returns setof auditoria.cambios
 language sql security definer as $$
   select * from auditoria.cambios where tabla = 'public.estancias' and registro_id = v order by id
+$$;
+
+-- Estancia "de antes" de 1127 (código sin complemento): ya no se puede ingresar así, así que se
+-- le vacía el complemento con los privilegios de quien corre la prueba (los disparadores siguen
+-- puestos: sube la versión y queda en la auditoría).
+create or replace function pg_temp.de_antes(v uuid) returns void
+language sql security definer as $$
+  update public.estancias set diagnostico_texto = null where id = v
 $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
@@ -116,8 +126,12 @@ declare r jsonb;
 begin
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 100 Dos',
     p_via_ingreso => 'urgencias', p_nss => '1000000002', p_agregado => '2F1950OR',
-    p_diagnostico_cie10 => 'S72.0', p_lado => 'izquierdo', p_cama => '102');
+    p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura de cadera', p_lado => 'izquierdo',
+    p_cama => '102');
   perform pg_temp.guardar('sin_complemento', (r ->> 'estancia_id')::uuid);
+  perform pg_temp.de_antes(pg_temp.k('sin_complemento'));
+  assert (select diagnostico_texto is null and diagnostico_cie10 = 'S72.0' from public.estancias
+           where id = pg_temp.k('sin_complemento')), 'quedó como las de antes: código sin complemento';
   perform app.fn_pendientes_diagnostico(pg_temp.k('sin_complemento'));
   assert pg_temp.abiertos('sin_complemento') = '{complemento_diagnostico}';
   -- Con ambas partes no hay nada pendiente.
@@ -131,8 +145,9 @@ begin
   -- Uno más con solo código, para egresarlo abajo.
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 100 Cuatro',
     p_via_ingreso => 'urgencias', p_nss => '1000000004', p_agregado => '1M1985OR',
-    p_diagnostico_cie10 => 'T81.4', p_cama => '104');
+    p_diagnostico_cie10 => 'T81.4', p_diagnostico_texto => 'Infección de herida quirúrgica', p_cama => '104');
   perform pg_temp.guardar('egresado', (r ->> 'estancia_id')::uuid);
+  perform pg_temp.de_antes(pg_temp.k('egresado'));
 end $$;
 
 -- ── 4. Corregir desde la ficha ─────────────────────────────────────────────────
