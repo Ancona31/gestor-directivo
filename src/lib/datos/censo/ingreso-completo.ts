@@ -31,6 +31,7 @@ import {
   type PacientePorNss,
 } from "@/lib/datos/censo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { sesionDeCaptura } from "./sesion";
 import {
   leerCirugiasLigables,
   ligarCirugia,
@@ -481,4 +482,17 @@ export async function anularIngresoReciente(
   } catch (e) {
     return { ok: false, ...falla(e) };
   }
+}
+
+/**
+ * El ingreso completo para quien solo tiene el cliente de la sesión (otro proceso, sin Next): el
+ * servicio sale de `sesionDeCaptura(cliente)`, nunca de quien llama.
+ */
+export async function ingresarCompleto(
+  cliente: ClienteSupabase,
+  entrada: Parameters<typeof confirmarIngresoCompleto>[2],
+): Promise<Respuesta<IngresoHecho>> {
+  const captura = await sesionDeCaptura(cliente).catch(() => null);
+  if (!captura) return { ok: false, codigo: "sesion", error: SIN_SESION };
+  return confirmarIngresoCompleto(cliente, captura.servicioId, entrada);
 }
