@@ -29,6 +29,7 @@ export function DetalleColegiada({
   alQuitar,
   alSolicitarCancelar,
   alSolicitarMover,
+  alRegresar,
 }: {
   cirugia: CirugiaColegiada;
   vista: CirugiaTablero;
@@ -39,6 +40,8 @@ export function DetalleColegiada({
   /** Devuelve el error en llano o null. */
   alSolicitarCancelar: (motivo: string) => Promise<string | null>;
   alSolicitarMover: (motivo: string) => void;
+  /** E4K: el médico de la colegiada regresa una de su servicio a sus pendientes (sin fecha). */
+  alRegresar?: () => void;
 }) {
   const [solicitar, setSolicitar] = useState<"mover" | "cancelar" | null>(null);
   const [motivo, setMotivo] = useState("");
@@ -197,6 +200,16 @@ export function DetalleColegiada({
                 Solicitar mover
               </Boton>
             </>
+          ) : null}
+          {quitable && alRegresar ? (
+            <Boton
+              variante="gris"
+              tamano="compacto"
+              onClick={alRegresar}
+              data-regresar-pendientes=""
+            >
+              Regresar a mis pendientes
+            </Boton>
           ) : null}
           {quitable ? (
             <Boton

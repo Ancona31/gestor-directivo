@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -72,6 +74,23 @@ import {
   type ResultadoColegiada,
 } from "@/lib/servidor/quirofano/colegiada-tablero";
 import { programarAccion } from "@/lib/servidor/quirofano/programar";
+import {
+  programarPendienteAccion,
+  quitarPendienteAccion,
+  regresarAPendientesAccion,
+  restaurarPendienteAccion,
+  solicitarPendienteAccion,
+} from "@/lib/servidor/quirofano/colegiada-pendientes";
+import type { PendienteColegiada } from "@/lib/dominio/quirofano/colegiada/pendientes";
+import { duracionCorta } from "@/lib/dominio/quirofano/tiempo";
+import {
+  CajonPendientes,
+  cuantasPendientes,
+  type PendientesTablero,
+} from "./pendientes/CajonPendientes";
+import { AlertaQuitarPendiente, HojaPendiente } from "./pendientes/HojaPendiente";
+import { HojaProgramarPendiente, type LugarPendiente } from "./pendientes/HojaProgramarPendiente";
+import "./pendientes/pendientes.css";
 import { objetivoDe, useArrastre, type Evaluacion, type Origen } from "./arrastre";
 import { useEsTelefono, type VistaTablero } from "./BarraCalendario";
 import { BurbujaDetalle } from "./BurbujaDetalle";
@@ -115,6 +134,15 @@ export interface PropsTableroColegiado {
   alIrA: (fecha: string, vista: VistaTablero) => void;
   titulo?: string;
   inicioBarra?: ReactNode;
+  /**
+   * E4K: las cirugías pendientes de programar: las de su servicio del hospital (médico de la
+   * colegiada, que las arrastra a un hueco) o las de todos los servicios (moderador, solo consulta).
+   */
+  pendientes?: PendientesTablero | null;
+  /** `?pendiente=<id>`: al abrir, elegir el hueco de esa pendiente. */
+  pendienteInicial?: string | null;
+  /** `?pendientes=1`: al abrir, el cajón de las pendientes. */
+  cajonPendientesInicial?: boolean;
 }
 
 type Aviso = {
@@ -123,7 +151,19 @@ type Aviso = {
   tono: "verde" | "naranja" | "rojo";
   icono: "exito" | "atencion" | "error";
   clave: number;
+  deshacer?: () => void;
 };
+
+/** La clase del tramo para el servicio de la sesión (ya revisado con `permisoEn`). */
+const claseParaMi = (
+  tramo: { asignacion: string; servicioHospitalId: string | null } | null,
+  servicio: string | null,
+): LugarPendiente["clase"] =>
+  tramo?.asignacion === "servicio" && tramo.servicioHospitalId === servicio
+    ? "propio"
+    : tramo?.asignacion === "colegiada"
+      ? "colegiada"
+      : "disponible";
 
 /** Lo que espera un motivo o la confirmación del hospitalizado antes de hacerse. */
 type Pendiente =
@@ -173,8 +213,12 @@ export function TableroColegiado({
   alIrA,
   titulo: tituloPantalla = "Colegiada",
   inicioBarra,
+  pendientes = null,
+  pendienteInicial = null,
+  cajonPendientesInicial = false,
 }: PropsTableroColegiado) {
   const telefono = useEsTelefono();
+  const router = useRouter();
   const [vistaElegida, setVista] = useState<VistaTablero | null>(vistaInicial ?? null);
   const vista: VistaTablero = vistaElegida ?? (telefono ? "dia" : "semana");
   const [fecha, setFecha] = useState(fechaInicial);
@@ -202,6 +246,26 @@ export function TableroColegiado({
   const [pendiente, setPendiente] = useState<Pendiente | null>(null);
   const [motivo, setMotivo] = useState("");
   const [cajon, setCajon] = useState(false);
+  /* ── E4K: las pendientes ── */
+  const misPendientes = pendientes?.modo === "mias" ? pendientes.lista : null;
+  const pendienteDe = useCallback(
+    (id: string | null) => (id && misPendientes?.find((p) => p.id === id)) || null,
+    [misPendientes],
+  );
+  const [cajonP, setCajonP] = useState(() => !!pendientes && cajonPendientesInicial);
+  /** Elegir el hueco de una pendiente tocando el tablero (teléfono, «Programar en el tablero»). */
+  const [eligiendoP, setEligiendoP] = useState<string | null>(() =>
+    pendienteInicial &&
+    pendientes?.modo === "mias" &&
+    pendientes.lista.some((p) => p.id === pendienteInicial && !p.solicitada)
+      ? pendienteInicial
+      : null,
+  );
+  const [tocadaP, setTocadaP] = useState<string | null>(null);
+  const [verP, setVerP] = useState<PendienteColegiada | null>(null);
+  const [quitarP, setQuitarP] = useState<PendienteColegiada | null>(null);
+  const [programarP, setProgramarP] = useState<{ id: string; lugar: LugarPendiente } | null>(null);
+  const sacadoDelCajon = useRef(false);
   const [pestana, setPestana] = useState<PestanaJunta>("compromisos");
   const [enMano, setEnMano] = useState<Origen | null>(null);
   const [nuevas, setNuevas] = useState<ReadonlySet<string>>(new Set());
@@ -364,7 +428,80 @@ export function TableroColegiado({
     const s = vistaDe(obj.sobre);
     return s && movible(s) ? s : null;
   };
+  /**
+   * ¿Cabe la pendiente ahí? La misma revisión que mover una cirugía (nada se encima, la primera
+   * hora libre del turno) y el permiso del tramo para su servicio (su tramo, colegiada o
+   * disponible según la fase; tras el cierre, en sala colegiada, se pide al moderador).
+   */
+  const lugarParaPendiente = (
+    p: PendienteColegiada,
+    obj: ObjetivoSoltar,
+  ): { ok: false; mensaje: string } | { ok: true; mensaje: string; lugar: LugarPendiente } => {
+    if (obj.tipo === "dia") return { ok: false, mensaje: "Suéltala en un turno de una sala" };
+    const fantasma = {
+      id: `pendiente:${p.id}`,
+      salaId: obj.salaId,
+      fecha: obj.fecha,
+      inicioMin: 0,
+      duracionMin: p.duracionMin,
+      estado: "propuesta",
+      origen: "externa",
+      paciente: p.paciente,
+      edad: p.edad,
+      nss: p.nss,
+      agregado: p.agregado,
+      diagnostico: p.diagnostico,
+      diagnosticoCie10: p.diagnosticoCie10,
+      procedimiento: p.procedimiento,
+      procedimientoCie9: p.procedimientoCie9,
+      cirujano: p.cirujano,
+      version: 1,
+    } as CirugiaTablero;
+    const tramo = indice.get(claveTramo(obj.salaId, obj.fecha, obj.turno)) ?? null;
+    const servicio = t.sesion.servicioHospitalId;
+    const perm = permisoEn(t, tramo, servicio);
+    if (!perm.ok && !perm.solicitud) {
+      const ajeno =
+        tramo?.asignacion === "servicio" &&
+        tramo.servicioHospitalId !== servicio &&
+        !tramo.ofrecido;
+      return {
+        ok: false,
+        mensaje: ajeno
+          ? `Ese tramo es de otro servicio (${servicioDe(t, tramo.servicioHospitalId)?.nombre ?? "otro"})`
+          : (perm.motivo ?? "Ahí no").replace(/\.$/, ""),
+      };
+    }
+    const r = evaluarSoltar(
+      ctx,
+      v.salas,
+      v.cirugias,
+      obj,
+      { tipo: "cirugia", cirugia: fantasma },
+      lugarTxt,
+    );
+    if (!r.ok || r.inicioMin === undefined) return { ok: false, mensaje: r.ok ? "" : r.mensaje };
+    return {
+      ok: true,
+      mensaje: `${perm.solicitud ? "Pedir" : "Suelta"}: ${horaDeMinuto(r.inicioMin)} a ${horaDeMinuto(r.inicioMin + p.duracionMin)}`,
+      lugar: {
+        fecha: obj.fecha,
+        salaId: obj.salaId,
+        turno: obj.turno,
+        // Soltar en un hueco con hora la pide; en el turno, el primer momento libre.
+        inicioMin: obj.tipo === "hueco" ? obj.inicioMin : null,
+        clase: claseParaMi(tramo, servicio),
+        solicitud: !!perm.solicitud,
+      },
+    };
+  };
   const evaluar = (o: Origen, obj: ObjetivoSoltar): Evaluacion => {
+    if (o.tipo === "paciente") {
+      const p = pendienteDe(o.id);
+      if (!p) return { ok: false, mensaje: "" };
+      const r = lugarParaPendiente(p, obj);
+      return { ok: r.ok, mensaje: r.mensaje };
+    }
     const c = o.tipo === "cirugia" ? vistaDe(o.id) : null;
     const x = c ? bd(c.id) : null;
     if (!c || !x) return { ok: false, mensaje: "" };
@@ -390,6 +527,12 @@ export function TableroColegiado({
     return { ok: true, mensaje: r.mensaje };
   };
   const alSoltar = (o: Origen, obj: ObjetivoSoltar) => {
+    if (o.tipo === "paciente") {
+      const p = pendienteDe(o.id);
+      const r = p ? lugarParaPendiente(p, obj) : null;
+      if (p && r?.ok) setProgramarP({ id: p.id, lugar: r.lugar });
+      return;
+    }
     const c = o.tipo === "cirugia" ? vistaDe(o.id) : null;
     const x = c ? bd(c.id) : null;
     if (!c || !x) return;
@@ -409,10 +552,10 @@ export function TableroColegiado({
     if (r.ok && r.salaId && r.inicioMin !== undefined)
       moverA(x, { fecha: r.fecha, salaId: r.salaId, inicioMin: r.inicioMin });
   };
-  const rechazar = (_o: Origen, e: Evaluacion) =>
+  const rechazar = (o: Origen, e: Evaluacion) =>
     avisar({
       titulo: e.mensaje
-        ? e.mensaje.startsWith("No alcanza")
+        ? e.mensaje.startsWith("No alcanza") || o.tipo === "paciente"
           ? e.mensaje
           : `${e.mensaje.replace(/\.$/, "")}. No se movió.`
         : "No se puede soltar ahí.",
@@ -425,6 +568,16 @@ export function TableroColegiado({
     alIniciar: (o) => {
       setDetalle(null);
       setMoviendo(null);
+      // Una pendiente: el cajón se quita en cuanto empieza el arrastre (deja libre el tablero).
+      if (o.tipo === "paciente") {
+        sacadoDelCajon.current = true;
+        setEligiendoP(null);
+        flushSync(() => {
+          setEnMano(o);
+          setCajonP(false);
+        });
+        return;
+      }
       flushSync(() => setEnMano(o));
     },
     evaluar,
@@ -432,8 +585,33 @@ export function TableroColegiado({
     alRechazar: rechazar,
     alReacomodar: () => {},
     alTerminar: () => setEnMano(null),
+    // Al sacar una pendiente del cajón, el cajón se quita solo; si no se soltó, vuelve.
+    alLevantarDeCola: () => {
+      sacadoDelCajon.current = true;
+      flushSync(() => setCajonP(false));
+    },
+    alFinalizar: (_o, soltado) => {
+      if (!soltado && sacadoDelCajon.current) setCajonP(true);
+      sacadoDelCajon.current = false;
+    },
   });
   const alClicLienzo = (ev: React.MouseEvent<HTMLDivElement>) => {
+    if (eligiendoP) {
+      const el = ev.target as Element;
+      if (guia.current?.contains(el)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const d = objetivoDe(el);
+      const p = pendienteDe(eligiendoP);
+      if (!d || !p) return;
+      const r = lugarParaPendiente(p, d.objetivo);
+      if (!r.ok) {
+        rechazar({ tipo: "paciente", id: p.id }, r);
+        return;
+      }
+      setProgramarP({ id: p.id, lugar: r.lugar });
+      return;
+    }
     if (!moviendo) return;
     const el = ev.target as Element;
     if (guia.current?.contains(el)) return;
@@ -482,6 +660,130 @@ export function TableroColegiado({
     alSoltar(o, d.objetivo);
   };
 
+  /* ── E4K: programar una pendiente, quitarla y regresarla ── */
+  const lugarDePendiente = (l: LugarPendiente, inicioMin: number) => ({
+    fecha: l.fecha,
+    salaId: l.salaId,
+    inicioMin,
+  });
+  const confirmarPendiente = async (d: {
+    inicioMin: number;
+    duracionMin: number;
+    motivo: string;
+  }): Promise<string | null> => {
+    const x = programarP;
+    const p = x ? pendienteDe(x.id) : null;
+    if (!x || !p) return "Esa cirugía ya no está en tus pendientes.";
+    const lugar = lugarDePendiente(x.lugar, d.inicioMin);
+    if (x.lugar.solicitud) {
+      const r = await solicitarPendienteAccion({
+        id: p.id,
+        lugar,
+        duracionMin: d.duracionMin,
+        motivo: d.motivo,
+        clave: crypto.randomUUID(),
+      }).catch(fallaDeAccionCallada);
+      if (!r) return "No se pudo. Vuelve a intentarlo.";
+      if (!r.ok) return r.mensaje;
+      setProgramarP(null);
+      setEligiendoP(null);
+      tras(r, "Solicitud enviada al moderador");
+      return null;
+    }
+    const r = await programarPendienteAccion({
+      id: p.id,
+      lugar,
+      duracionMin: d.duracionMin,
+      version: p.version,
+      clave: crypto.randomUUID(),
+    }).catch(fallaDeAccionCallada);
+    if (!r) return "No se pudo. Vuelve a intentarlo.";
+    if (!r.ok) return r.mensaje;
+    setProgramarP(null);
+    setEligiendoP(null);
+    setTocadaP(null);
+    marcarNueva(r.programacionId);
+    const dia = `${DIAS_SEMANA[diaSemana(lugar.fecha)].slice(0, 3)} ${Number(lugar.fecha.slice(8))}`;
+    const sala = t.salas.find((s) => s.id === lugar.salaId)?.nombre ?? "";
+    setAviso({
+      titulo: `${r.estado === "propuesta" ? "Propuesta" : "Programada"}: ${dia}, ${horaDeMinuto(d.inicioMin)} · ${sala}`,
+      mensaje: r.avisos.length ? r.avisos.join(" ") : undefined,
+      tono: r.avisos.length ? "naranja" : "verde",
+      icono: r.avisos.length ? "atencion" : "exito",
+      clave: Date.now(),
+      deshacer: () =>
+        void regresarAPendientesAccion(r.programacionId)
+          .catch(fallaDeAccionCallada)
+          .then((y) => {
+            if (y?.ok) alCambio();
+            else
+              avisar({
+                titulo: y?.mensaje ?? "No se pudo deshacer.",
+                tono: "naranja",
+                icono: "atencion",
+              });
+          }),
+    });
+    alCambio();
+    return null;
+  };
+  const quitarPendiente = (p: PendienteColegiada) => {
+    setQuitarP(null);
+    setVerP(null);
+    void quitarPendienteAccion(p.id, p.version)
+      .catch(fallaDeAccionCallada)
+      .then((r) => {
+        if (!r || !r.ok) {
+          avisar({
+            titulo: r?.mensaje ?? "No se pudo. Vuelve a intentarlo.",
+            tono: "naranja",
+            icono: "atencion",
+          });
+          return;
+        }
+        alCambio();
+        setAviso({
+          titulo: "Quitada de tus pendientes",
+          tono: "verde",
+          icono: "exito",
+          clave: Date.now(),
+          deshacer: () =>
+            void restaurarPendienteAccion(p.id)
+              .catch(fallaDeAccionCallada)
+              .then((y) => {
+                if (y?.ok) alCambio();
+              }),
+        });
+      });
+  };
+  const empezarElegir = (p: PendienteColegiada) => {
+    setVerP(null);
+    setTocadaP(null);
+    setCajonP(false);
+    setCajon(false);
+    setDetalle(null);
+    setMoviendo(null);
+    setEligiendoP(p.id);
+  };
+  // Mientras se elige el hueco de una pendiente, los destinos se iluminan como al arrastrar.
+  useEffect(() => {
+    const raiz = lienzo.current;
+    if (!raiz) return;
+    const marcas = [...raiz.querySelectorAll<HTMLElement>("[data-celda]")];
+    const p = eligiendoP ? pendienteDe(eligiendoP) : null;
+    if (!p) {
+      marcas.forEach((el) => el.removeAttribute("data-destino"));
+      return;
+    }
+    for (const el of marcas) {
+      const d = objetivoDe(el);
+      if (d) el.setAttribute("data-destino", lugarParaPendiente(p, d.objetivo).ok ? "ok" : "no");
+    }
+    return () => marcas.forEach((el) => el.removeAttribute("data-destino"));
+  });
+  // La pendiente que se eligía ya no está (se programó en otro equipo): se deja de elegir.
+  const eligiendoPC = eligiendoP ? pendienteDe(eligiendoP) : null;
+
   /* ── Tocar un hueco: agregar ── */
   const alTocarHueco: PropsVistaTablero["alTocarHueco"] = (l) => {
     const tramo = indice.get(claveTramo(l.salaId, l.fecha, l.turno)) ?? null;
@@ -517,8 +819,8 @@ export function TableroColegiado({
     alVerDia: verDia,
   };
 
-  // La capa fija (el cajón de la junta) sigue al lienzo del tablero.
-  const hayPanel = !!panel;
+  // La capa fija (el cajón de la junta y el de las pendientes) sigue al lienzo del tablero.
+  const hayPanel = !!panel || !!pendientes;
   useLayoutEffect(() => {
     const el = lienzo.current;
     if (!el || !enCliente) return;
@@ -587,7 +889,10 @@ export function TableroColegiado({
         className={flotante ? "qy-pill qy-flota" : "qy-pill"}
         aria-expanded={cajon}
         aria-controls="qc-cajon"
-        onClick={() => setCajon((x) => !x)}
+        onClick={() => {
+          setCajon((x) => !x);
+          setCajonP(false);
+        }}
         data-boton-junta=""
       >
         {t.sesion.moderador ? "Junta" : "Compromisos"}{" "}
@@ -597,6 +902,32 @@ export function TableroColegiado({
               panel.revision.filter((k) => k.estado === "pendiente").length
             : panel.compromisos.length}
         </b>
+      </button>
+    ) : null;
+
+  const botonPendientes = (flotante: boolean) =>
+    pendientes ? (
+      <button
+        type="button"
+        className={flotante ? "qy-pill qy-flota" : "qy-pill"}
+        aria-expanded={cajonP}
+        aria-controls="qc-cajon-pendientes"
+        onClick={() => {
+          setCajonP((x) => !x);
+          setCajon(false);
+          setTocadaP(null);
+        }}
+        data-boton-pendientes=""
+        data-pista={
+          flotante
+            ? undefined
+            : pendientes.modo === "mias"
+              ? "Tus cirugías sin fecha; arrástralas a tu tramo"
+              : "Lo que cada servicio anotó sin fecha"
+        }
+      >
+        {pendientes.modo === "mias" ? "Mis pendientes" : "Pendientes"}{" "}
+        <b className="qy-cuenta">{cuantasPendientes(pendientes)}</b>
       </button>
     ) : null;
 
@@ -699,6 +1030,7 @@ export function TableroColegiado({
             </button>
           ) : null}
           {telefono ? null : botonJunta(false)}
+          {telefono ? null : botonPendientes(false)}
           <Menu
             etiqueta="Más opciones de la colegiada"
             opciones={menu}
@@ -712,9 +1044,25 @@ export function TableroColegiado({
       <div
         ref={lienzo}
         className="qy-lienzo"
-        data-eligiendo={moviendo ? "" : undefined}
+        data-eligiendo={moviendo || eligiendoPC ? "" : undefined}
         onClickCapture={alClicLienzo}
       >
+        {eligiendoPC && !moviendoC ? (
+          <div ref={guia} className="qy-guia qp-banner" role="status" data-guia-pendiente="">
+            <span>
+              Toca un hueco de tu tramo para <b>{eligiendoPC.paciente}</b>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setEligiendoP(null);
+                setCajonP(true);
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        ) : null}
         {moviendoC ? (
           <div ref={guia} className="qy-guia" role="status">
             <span>
@@ -749,32 +1097,60 @@ export function TableroColegiado({
             <TableroSemana {...propsVista} fecha={fecha} />
           )}
         </Desplazable>
-        {telefono && panel ? <div className="qy-flotantes">{botonJunta(true)}</div> : null}
+        {telefono && (panel || pendientes) ? (
+          <div className="qy-flotantes">
+            {botonJunta(true)}
+            {botonPendientes(true)}
+          </div>
+        ) : null}
       </div>
 
-      {enCliente && panel
+      {enCliente && (panel || pendientes)
         ? createPortal(
             <div ref={capa} className="qx qy-capa" data-telefono={telefono ? "" : undefined}>
-              <section
-                id="qc-cajon"
-                className="qy-cajon"
-                data-abierto={cajon ? "" : undefined}
-                data-cajon=""
-                aria-label="Junta"
-                inert={!cajon}
-              >
-                <PanelJunta
-                  panel={panel}
-                  tablero={t}
-                  pestana={pestana}
-                  alCambiarPestana={setPestana}
-                  alCambio={alCambio}
-                  alAviso={(a) =>
-                    avisar({ ...a, icono: a.tono === "verde" ? "exito" : "atencion" })
-                  }
-                  alOcultar={() => setCajon(false)}
-                />
-              </section>
+              {pendientes ? (
+                <section
+                  id="qc-cajon-pendientes"
+                  className="qy-cajon"
+                  data-abierto={cajonP ? "" : undefined}
+                  data-cajon={pendientes.modo === "mias" ? "" : undefined}
+                  data-seccion-pendientes=""
+                  aria-label={pendientes.modo === "mias" ? "Mis pendientes" : "Pendientes"}
+                  inert={!cajonP}
+                >
+                  <CajonPendientes
+                    pendientes={pendientes}
+                    telefono={telefono}
+                    elegida={tocadaP}
+                    alElegir={setTocadaP}
+                    alVer={setVerP}
+                    alElegirHueco={empezarElegir}
+                    alOcultar={() => setCajonP(false)}
+                  />
+                </section>
+              ) : null}
+              {panel ? (
+                <section
+                  id="qc-cajon"
+                  className="qy-cajon"
+                  data-abierto={cajon ? "" : undefined}
+                  data-cajon=""
+                  aria-label="Junta"
+                  inert={!cajon}
+                >
+                  <PanelJunta
+                    panel={panel}
+                    tablero={t}
+                    pestana={pestana}
+                    alCambiarPestana={setPestana}
+                    alCambio={alCambio}
+                    alAviso={(a) =>
+                      avisar({ ...a, icono: a.tono === "verde" ? "exito" : "atencion" })
+                    }
+                    alOcultar={() => setCajon(false)}
+                  />
+                </section>
+              ) : null}
             </div>,
             document.body,
           )
@@ -829,6 +1205,18 @@ export function TableroColegiado({
               setMoviendo(detC.id);
               setSolicitando(m);
             }}
+            alRegresar={
+              pendientes?.modo === "mias" &&
+              detC.tipo === "otro" &&
+              detC.servicioHospitalId === t.sesion.servicioHospitalId
+                ? () => {
+                    setDetalle(null);
+                    void regresarAPendientesAccion(detC.id, detC.version)
+                      .catch(fallaDeAccionCallada)
+                      .then((r) => tras(r, "Regresó a tus pendientes, sin fecha"));
+                  }
+                : undefined
+            }
           />
         ) : null}
       </BurbujaDetalle>
@@ -1198,8 +1586,49 @@ export function TableroColegiado({
       </Hoja>
 
       <div ref={copia} className="qx qx-copia" aria-hidden="true" hidden>
-        <ContenidoCopia cirugia={enManoC} />
+        {enMano?.tipo === "paciente" ? (
+          <CopiaPendiente
+            p={pendienteDe(enMano.id)}
+            servicio={pendientes?.modo === "mias" ? pendientes.servicio : null}
+          />
+        ) : (
+          <ContenidoCopia cirugia={enManoC} />
+        )}
       </div>
+
+      <HojaPendiente
+        pendiente={verP}
+        alCerrar={() => setVerP(null)}
+        principal={
+          verP && pendientes?.modo === "mias"
+            ? { etiqueta: "Elegir hueco", alElegir: () => empezarElegir(verP) }
+            : null
+        }
+        alEditar={
+          verP && pendientes?.modo === "mias"
+            ? () => {
+                setVerP(null);
+                router.push(`/colegiada/anotar?editar=${verP.id}`);
+              }
+            : null
+        }
+        alQuitar={verP && pendientes?.modo === "mias" ? () => setQuitarP(verP) : null}
+      />
+      <AlertaQuitarPendiente
+        pendiente={quitarP}
+        alCancelar={() => setQuitarP(null)}
+        alQuitar={quitarPendiente}
+      />
+      <HojaProgramarPendiente
+        tablero={t}
+        pendiente={programarP ? pendienteDe(programarP.id) : null}
+        lugar={programarP?.lugar ?? null}
+        alCancelar={() => {
+          setProgramarP(null);
+          if (!eligiendoP) setCajonP(true);
+        }}
+        alConfirmar={confirmarPendiente}
+      />
       {aviso ? (
         <Notificacion
           key={aviso.clave}
@@ -1209,9 +1638,45 @@ export function TableroColegiado({
           mensaje={aviso.mensaje}
           icono={aviso.icono}
           tono={aviso.tono}
-          duracion={4200}
+          duracion={aviso.deshacer ? 6000 : 4200}
+          accion={
+            aviso.deshacer
+              ? {
+                  etiqueta: "Deshacer",
+                  alElegir: () => {
+                    aviso.deshacer?.();
+                    setAviso(null);
+                  },
+                }
+              : undefined
+          }
         />
       ) : null}
+    </div>
+  );
+}
+
+/** La tarjeta que se lleva en la mano al arrastrar una pendiente (sin hora todavía). */
+function CopiaPendiente({
+  p,
+  servicio,
+}: {
+  p: PendienteColegiada | null;
+  servicio: { abreviatura: string; color: number } | null;
+}) {
+  if (!p) return null;
+  return (
+    <div className="qx-cx" data-origen="externa" data-tam="s">
+      <span className="qx-cx-h">
+        <span className="qx-cx-t">Sin fecha · {duracionCorta(p.duracionMin)}</span>
+        {servicio ? <span className="qc-ab">{servicio.abreviatura}</span> : null}
+      </span>
+      <span className="qx-cx-n">{p.paciente}</span>
+      <span className="qx-cx-d">{p.diagnostico}</span>
+      <span className="qx-cx-o">{p.procedimiento}</span>
+      <span className="qx-copia-s" data-copia-estado="">
+        Suelta en un hueco de tu tramo
+      </span>
     </div>
   );
 }

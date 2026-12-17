@@ -153,6 +153,35 @@ semana; se puede configurar más de una, cada una con su rango.
 - Mover: arrastrar y soltar; «Mover a…» abre un mini tablero de salas y horas donde se toca el
   lugar, con los huecos sugeridos resaltados. No se limita a los sugeridos.
 
+### 6.2 bis Cirugías pendientes del médico de la colegiada (decidido por Ángel, 17-dic-2026)
+
+Maqueta aceptada «Mis cirugías, colegiada» (construida en E4K, migración 1121).
+
+- El médico de la colegiada entra a su **inicio** (en `/colegiada`): el ciclo, «Anotar cirugía»
+  (principal), «Abrir tablero colegiado», la tira «Anota · Arrastra · Elige la hora», sus
+  **«Pendientes de programar»** (ordenables: más días esperando, más recientes, más largas; los días
+  en naranja de 15 a 30 y en rojo de más), lo de su servicio **«Ya en el tablero»** y «Mi acceso».
+  Al tocar una pendiente: su detalle con «Programar en el tablero», «Editar» y «Quitar» (con
+  confirmación y «Deshacer»).
+- **«Anotar cirugía»**: embudo de tres pasos SIN fecha (paciente; diagnóstico y operación; detalles)
+  con los campos del formulario corto. Al guardar: «Anotada» con «Anotar otra» (conserva el
+  cirujano y cuenta las de hoy), «Ir al tablero» y «Volver al inicio». El mismo embudo edita.
+- **NSS de exactamente 10 dígitos y agregado que calcula la edad** (las reglas y los mensajes del
+  ingreso de Piso), también en el formulario corto del tablero; lo revisa también la base.
+- La lista es **por servicio del hospital**: todos sus médicos de la colegiada ven y editan las
+  mismas. El **moderador** ve las de todos los servicios, solo para consultar (cajón
+  «Pendientes» del tablero).
+- **Tablero**: cajón «Mis pendientes (n)», discreto como «Por programar» de «Mi servicio» (se quita
+  al empezar a arrastrar). Arrastrar a un hueco → hoja corta (lugar, hora de inicio que propone el
+  primer momento libre, duración, avisos) → queda en el tablero con «Deshacer». En teléfono: tocar
+  la pendiente → «Elegir hueco» → tocar el hueco. Su tramo propio queda programado; «Colegiada» y
+  «Disponible», propuesta según la fase (las mismas reglas que el formulario corto: nada se encima,
+  «No alcanza el tiempo quirúrgico para esta cirugía», «Ese tramo es de otro servicio»); después
+  del cierre, en sala colegiada, se pide al moderador con motivo.
+- Una cirugía de su servicio ya acomodada tiene **«Regresar a mis pendientes»** (vuelve sin fecha,
+  con sus días de espera). Una pendiente que no se programa se queda para la siguiente colegiada:
+  sin caducidad.
+
 ### 6.3 Panel del moderador (solo en sesión y después)
 
 - A un lado el tablero, con arrastrar y soltar; al otro tres listas: **Asistentes** (directorio con palomita de presente),

@@ -9,6 +9,7 @@ import {
   leerAgregarPendientes,
 } from "@/lib/datos/quirofano/colegiada-tablero";
 import { leerColaPiso } from "@/lib/datos/quirofano/programacion";
+import { leerPendientesDeTodos } from "@/lib/datos/quirofano/colegiada-pendientes-operaciones";
 import { leerColaExterna } from "@/lib/datos/quirofano/solicitud-externa";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
@@ -68,13 +69,19 @@ async function Contenido({
     );
   // La lista de listos: solo la de su servicio (el jefe o su suplente programan a los suyos).
   // Las de su cola ya solicitadas (tras el cierre) salen marcadas «Ya solicitado».
-  const [piso, externa, solicitadas] = carga.tablero.sesion.listos
-    ? await Promise.all([
-        leerColaPiso(cliente),
-        leerColaExterna(cliente).catch(() => []),
-        leerAgregarPendientes(cliente).catch(() => []),
-      ])
-    : [null, null, null];
+  const [[piso, externa, solicitadas], todas] = await Promise.all([
+    carga.tablero.sesion.listos
+      ? Promise.all([
+          leerColaPiso(cliente),
+          leerColaExterna(cliente).catch(() => []),
+          leerAgregarPendientes(cliente).catch(() => []),
+        ])
+      : Promise.resolve([null, null, null] as const),
+    // E4K: el moderador ve las pendientes de todos los servicios, solo para consultar.
+    carga.tablero.sesion.moderador
+      ? leerPendientesDeTodos(cliente).catch(() => null)
+      : Promise.resolve(null),
+  ]);
   return (
     <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{ yo: null }}>
       <div className="qy-pantalla">
@@ -88,6 +95,7 @@ async function Contenido({
           piso={piso}
           externa={externa}
           solicitadas={solicitadas}
+          pendientes={todas?.length ? { modo: "todos", grupos: todas } : null}
           inicioBarra={
             <span className="contents md:hidden">
               <PildoraDelMarco />
