@@ -18,6 +18,7 @@ import { renderizarPDF } from "@/lib/pdf/renderizar";
 import { leerActa } from "@/lib/datos/quirofano/colegiada-directorio";
 import { contarHojasPDF, LEYENDA_IMPRESO } from "../censo-impreso";
 import { leerIdentidad, logosParaImprimir } from "../identidad";
+import { identidadParaActa } from "../privilegiado/logos-colegiada";
 
 /**
  * Impresos de Quirófano (Q3A; plan técnico §4.2), con el cliente de quien los pide. La puerta y el
@@ -250,13 +251,11 @@ export async function generarActaColegiada(
     throw acta.error === "sin_permiso"
       ? new ErrorImpresoQuirofano(403, "Tu sesión no ve la colegiada de este hospital.")
       : new ErrorImpresoQuirofano(404, "Esa acta ya no está.");
-  const identidad = await leerIdentidad(cliente).catch(() => null);
-  const logos = identidad
-    ? await logosParaImprimir(cliente, identidad, false).catch(() => ({
-        logo: null,
-        logoSecundario: null,
-      }))
-    : { logo: null, logoSecundario: null };
+  // La identidad de la UNIDAD (la del anfitrión, que pone su jefe), sea quien sea el que imprime
+  // con derecho a ver el acta: el moderador sin jefatura la hereda (E4G, 1002). Solo lectura.
+  const deLaUnidad = await identidadParaActa(cliente).catch(() => null);
+  const identidad = deLaUnidad?.identidad ?? null;
+  const logos = deLaUnidad ?? { logo: null, logoSecundario: null };
   const m: MembreteQuirofano = {
     ...MEMBRETE_QUIROFANO_FABRICA,
     instituciones: identidad?.instituciones ?? [],

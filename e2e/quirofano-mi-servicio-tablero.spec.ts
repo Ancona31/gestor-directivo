@@ -338,6 +338,8 @@ test.describe("el tablero manda (computadora, el jefe)", () => {
     await page.goto("/quirofano");
     await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
     await expect(tablero(page)).toBeVisible();
+    // En la computadora la colegiada está en la barra lateral: sin botón repetido.
+    await expect(page.locator("[data-boton-colegiada]")).toHaveCount(0);
 
     // El tablero llena el panel: ocupa casi todo el alto de la ventana y la página no se desplaza.
     const caja = (await tablero(page).boundingBox())!;
@@ -434,6 +436,16 @@ test.describe("tocar al paciente y luego el turno (teléfono, el jefe)", () => {
     const flotantes = page.locator(".qy-flotantes");
     await expect(flotantes.locator("[data-boton-por-programar]")).toBeVisible();
     await expect(flotantes.locator("[data-boton-urgencias]")).toBeVisible();
+    // El jefe llega a la colegiada desde aquí (en el teléfono no hay otra entrada), en el mismo
+    // renglón que los otros dos.
+    const colegiada = flotantes.locator("[data-boton-colegiada]");
+    await expect(colegiada).toBeVisible();
+    await expect(colegiada).toHaveAttribute("href", "/quirofano/colegiada");
+    const renglones = await flotantes
+      .locator(".qy-pill")
+      .evaluateAll((xs) => new Set(xs.map((x) => Math.round(x.getBoundingClientRect().top))).size);
+    expect(renglones).toBe(1);
+    expect(await colisiones(page, ".qy-flotantes")).toEqual([]);
     // El tablero ocupa la pantalla (menos la barra de arriba y las pestañas).
     expect((await tablero(page).boundingBox())!.height).toBeGreaterThan(844 * 0.55);
     await flotantes.locator("[data-boton-por-programar]").tap();
@@ -448,6 +460,10 @@ test.describe("tocar al paciente y luego el turno (teléfono, el jefe)", () => {
     await hueco.first().scrollIntoViewIfNeeded();
     await hueco.first().tap();
     await expect(page.getByRole("dialog", { name: "Programar" })).toBeVisible();
+    await page.goto(`/quirofano?vista=dia&fecha=${e.manana}`);
+    await page.locator(".qy-flotantes [data-boton-colegiada]").tap();
+    await expect(page).toHaveURL(/\/quirofano\/colegiada/);
+    await expect(page.getByRole("heading", { level: 1, name: "Colegiada" })).toBeVisible();
   });
 });
 
@@ -574,6 +590,8 @@ test.describe("cero colisiones con datos pesados", () => {
     await sembrarPesados(e);
     await entrarComo(page, e.j, e.j.medicos[0]);
     await bateria(page, e, "médico de base");
+    // La colegiada es del jefe y su suplente: el médico de base no tiene su entrada.
+    await expect(page.locator("[data-boton-colegiada]")).toHaveCount(0);
   });
 
   test("residente: lo mismo", async ({ page }) => {

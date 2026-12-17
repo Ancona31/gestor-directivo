@@ -144,6 +144,11 @@ export interface PropsTableroServicio {
   urgencias?: ReactNode;
   /** Más botones compactos de la barra («Sin cierre»). */
   extrasBarra?: ReactNode;
+  /**
+   * Solo en el teléfono, junto a «Por programar» y «Urgencias»: la entrada a la colegiada del jefe
+   * y su suplente (en la computadora ya está en la barra lateral).
+   */
+  colegiadaTelefono?: ReactNode;
   /** Opciones del menú «Más» de la barra (p. ej. «Mis solicitudes» en el teléfono). */
   opcionesMenu?: ElementoMenu[];
   /**
@@ -292,6 +297,7 @@ export function TableroServicio({
   inicioBarra,
   urgencias,
   extrasBarra,
+  colegiadaTelefono,
   opcionesMenu = [],
   programarInicial,
 }: PropsTableroServicio) {
@@ -1089,6 +1095,7 @@ export function TableroServicio({
           <div className="qy-flotantes">
             {botonCola(true)}
             {urgencias}
+            {colegiadaTelefono}
           </div>
         ) : null}
       </div>

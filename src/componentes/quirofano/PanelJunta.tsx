@@ -31,6 +31,7 @@ import {
   type ResultadoColegiada,
 } from "@/lib/servidor/quirofano/colegiada-tablero";
 import { Desplazable } from "./Desplazable";
+import { ResumenCierre } from "./CompartirEnlace";
 import { Resultado } from "./Piezas";
 
 export type PestanaJunta = "compromisos" | "asistentes" | "pendientes" | "solicitudes";
@@ -77,6 +78,9 @@ export function PanelJunta({
   const fase = panel.ciclo.fase;
   const enJunta = fase === "en_sesion" || fase === "congelada";
   const [cerrando, setCerrando] = useState(false);
+  const [cerrada, setCerrada] = useState<{ autorizadas: number; enlace: string | null } | null>(
+    null,
+  );
   const pendientes = panel.solicitudes.filter((s) => s.estado === "pendiente").length;
   const porRevisar = panel.revision.filter((k) => k.estado === "pendiente").length;
 
@@ -207,13 +211,23 @@ export function PanelJunta({
             etiqueta: "Cerrar y autorizar",
             alElegir: () => {
               setCerrando(false);
-              void correr(
-                () => cerrarJuntaAccion(panel.ciclo.id, panel.ciclo.version),
-                "Colegiada cerrada: lo propuesto quedó autorizado",
-              );
+              void correr(async () => {
+                const r = await cerrarJuntaAccion(panel.ciclo.id, panel.ciclo.version);
+                if (r.ok) setCerrada({ autorizadas: r.autorizadas, enlace: r.enlace });
+                return r;
+              });
             },
           },
         ]}
+      />
+      <ResumenCierre
+        abierto={!!cerrada}
+        autorizadas={cerrada?.autorizadas ?? 0}
+        url={cerrada?.enlace ?? null}
+        alCerrar={() => setCerrada(null)}
+        alAviso={(titulo, tono = "verde") =>
+          alAviso({ titulo, tono: tono === "verde" ? "verde" : "naranja" })
+        }
       />
     </aside>
   );

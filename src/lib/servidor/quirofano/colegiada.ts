@@ -189,7 +189,7 @@ export async function moverJuntaAccion(
 export async function cerrarColegiadaAccion(
   cicloId: string,
   versionActual?: number | null,
-): Promise<Resultado<{ autorizadas: number }>> {
+): Promise<Resultado<{ autorizadas: number; enlace: string | null }>> {
   if (!esId(cicloId)) return DATO_NO_VALIDO;
   const cliente = await clienteServidor();
   const { data, error } = await cliente
@@ -198,9 +198,10 @@ export async function cerrarColegiadaAccion(
   if (error) return fallo(error);
   // E4C: el acta ya nació en la base (al cerrar); aquí el enlace público del ciclo y su envío
   // (envio-enlace.ts). Nunca tumba el cierre.
-  await trasCerrarColegiada(cliente, cicloId, origenPublico(await headers()));
+  const enlace = await trasCerrarColegiada(cliente, cicloId, origenPublico(await headers()));
   return {
     ok: true,
     autorizadas: Number((data as { autorizadas?: number } | null)?.autorizadas ?? 0),
+    enlace,
   };
 }
