@@ -114,7 +114,7 @@ describe("faltasSolicitud", () => {
     f.nss = "43162077581";
     f.agregado = "1X1985OR";
     const l = faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA);
-    expect(l[0]).toMatch(/^El NSS: /);
+    expect(l[0]).toBe("El NSS: el dígito verificador no coincide; revisa el número");
     expect(l[1]).toBe("El agregado: 8 caracteres, como 1M1985OR");
   });
 });

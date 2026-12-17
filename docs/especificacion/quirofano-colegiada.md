@@ -166,8 +166,11 @@ Maqueta aceptada «Mis cirugías, colegiada» (construida en E4K, migración 112
 - **«Anotar cirugía»**: embudo de tres pasos SIN fecha (paciente; diagnóstico y operación; detalles)
   con los campos del formulario corto. Al guardar: «Anotada» con «Anotar otra» (conserva el
   cirujano y cuenta las de hoy), «Ir al tablero» y «Volver al inicio». El mismo embudo edita.
-- **NSS de exactamente 10 dígitos y agregado que calcula la edad** (las reglas y los mensajes del
-  ingreso de Piso), también en el formulario corto del tablero; lo revisa también la base.
+- **NSS: 10 dígitos obligatorios; el 11.º (verificador) opcional y comprobado** (Ángel, 17-dic;
+  regla única de Quirófano en `lib/dominio/quirofano/nss.ts`: «n de 10 dígitos» → «NSS completo»
+  o «Verificador correcto»; si no cuadra, «El dígito verificador no coincide; revisa el número» y
+  no deja guardar; se guardan solo los 10). **El agregado calcula la edad** (reglas del ingreso de
+  Piso). También en el formulario corto del tablero; lo revisa también la base.
 - La lista es **por servicio del hospital**: todos sus médicos de la colegiada ven y editan las
   mismas. El **moderador** ve las de todos los servicios, solo para consultar (cajón
   «Pendientes» del tablero).

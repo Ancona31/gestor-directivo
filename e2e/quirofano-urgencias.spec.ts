@@ -109,8 +109,24 @@ test.describe("Urgencia en escritorio (1280)", () => {
       page.getByRole("heading", { level: 1, name: "Cirugía de urgencia" }),
     ).toBeVisible();
 
-    // Paciente nuevo: «Sin NSS por ahora» viene encendido (provisional).
+    // Paciente nuevo: «Sin NSS por ahora» viene encendido (provisional). Si se escribe el NSS,
+    // 10 dígitos; el 11.º (verificador) es opcional y se comprueba.
     await eleccion(page, "Paciente", "Nuevo");
+    const sinNss = page.getByRole("switch", { name: "Sin NSS por ahora" });
+    await expect(sinNss).toBeChecked();
+    await sinNss.click();
+    const nss = page.locator('[data-campo="nss"]');
+    await nss.fill("431620");
+    await expect(page.getByText("6 de 10 dígitos")).toBeVisible();
+    await nss.fill("43162077581");
+    await expect(
+      page.getByText("El dígito verificador no coincide; revisa el número."),
+    ).toBeVisible();
+    await expect(nss).toHaveAttribute("aria-invalid", "true");
+    await nss.fill("43162077580");
+    await expect(page.getByText("Verificador correcto")).toBeVisible();
+    await sinNss.click();
+    await expect(nss).toHaveCount(0);
     await page.locator('[data-campo="nombre"]').fill(nombre);
     await elegirCie(page, "CIE-10", "fractura tibia", "S82");
     await elegirCie(page, "CIE-9", "fijador externo", "78.1");

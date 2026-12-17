@@ -218,13 +218,24 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     await expect(page).toHaveURL(/\/colegiada\/anotar$/);
     const emb = page.locator("[data-embudo-pendiente]");
     const siguiente = emb.locator("[data-siguiente]");
-    // Paso 1: el NSS son 10 números (el 11.º no entra); el agregado mal se rechaza.
+    // Paso 1: el NSS son 10 números; el 11.º (verificador) es opcional y se comprueba; el agregado
+    // mal se rechaza.
     await emb.getByLabel("Nombre completo").fill("Paciente Prueba Anotada Uno");
     await emb.getByLabel(/^NSS/).fill("980012");
-    await expect(emb.locator("#qp-nss-pista")).toHaveText("Van 6 de 10.");
+    await expect(emb.locator("#qp-nss-pista")).toHaveText("6 de 10 dígitos");
+    await emb.getByLabel(/^NSS/).fill("9800123456");
+    await expect(emb.locator("#qp-nss-pista")).toHaveText("NSS completo");
+    // 9800123456 lleva verificador 0: con un 7 no cuadra y no deja seguir.
     await emb.getByLabel(/^NSS/).fill("98001234567");
-    await expect(emb.getByLabel(/^NSS/)).toHaveValue("9800123456");
-    await expect(emb.locator("#qp-nss-pista")).toHaveText("NSS completo.");
+    await expect(emb.locator("#qp-nss-pista")).toHaveText(
+      "El dígito verificador no coincide; revisa el número.",
+    );
+    await expect(siguiente).toBeDisabled();
+    await expect(emb.locator("[data-falta]")).toHaveText(
+      "El dígito verificador no coincide; revisa el número.",
+    );
+    await emb.getByLabel(/^NSS/).fill("98001234560");
+    await expect(emb.locator("#qp-nss-pista")).toHaveText("Verificador correcto");
     await emb.getByLabel("Agregado").fill("1X1990");
     await expect(emb.locator("[data-pista-agregado]")).toHaveText(
       "No coincide con el formato 1M1990OR.",
@@ -267,6 +278,11 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
       "Después le asignas día y hora en el tablero colegiado",
     );
     expect(await colisiones(page)).toEqual([]);
+    // Con el verificador bueno se guardan solo los 10.
+    expect(
+      psql(`select nss from public.colegiada_pendientes
+             where unidad_id = '${e.unidadId}' and paciente_nombre = 'Paciente Prueba Anotada Uno'`),
+    ).toBe("9800123456");
     // «Anotar otra»: conserva al cirujano y cuenta las de hoy.
     await page.locator("[data-anotar-otra]").click();
     await expect(emb.locator("[data-anotadas-hoy]")).toHaveText("Llevas 1 anotada hoy");

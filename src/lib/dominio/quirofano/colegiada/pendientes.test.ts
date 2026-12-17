@@ -4,13 +4,10 @@ import {
   horaPropuesta,
   horasPosibles,
   limpiarAgregado,
-  limpiarNss,
   misPendientesDeLaBase,
-  nssCompleto,
   ordenarPendientes,
   pendientesDeTodosDeLaBase,
   pistaAgregado,
-  pistaNss,
   tonoDias,
   type PendienteColegiada,
 } from "./pendientes";
@@ -115,16 +112,7 @@ describe("orden y días", () => {
   });
 });
 
-describe("NSS y agregado: las reglas de Piso", () => {
-  it("el NSS son 10 dígitos", () => {
-    expect(limpiarNss("98-000 0112 17")).toBe("9800001121");
-    expect(nssCompleto("9800001121")).toBe(true);
-    expect(nssCompleto("980000112")).toBe(false);
-    expect(pistaNss("98000")).toEqual({ tono: null, texto: "Van 5 de 10." });
-    expect(pistaNss("9800001121")).toEqual({ tono: "ok", texto: "NSS completo." });
-    expect(pistaNss("")).toEqual({ tono: null, texto: null });
-  });
-
+describe("agregado: las reglas de Piso", () => {
   it("el agregado valida al momento y calcula la edad", () => {
     expect(limpiarAgregado("1f 1990-or")).toBe("1F1990OR");
     const ok = pistaAgregado("1F1990OR", "2026-12-17");

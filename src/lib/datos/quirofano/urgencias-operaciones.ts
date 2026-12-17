@@ -10,6 +10,7 @@ import {
   type CargaUrgencia,
   type Urgencia,
 } from "@/lib/dominio/quirofano/urgencias";
+import { nssParaGuardar } from "@/lib/dominio/quirofano/nss";
 
 export type HechoUrgencia =
   { ok: true; urgencia: Urgencia } | { ok: false; error: string; sesionVencida?: boolean };
@@ -33,6 +34,12 @@ function mensaje(error: ErrorBase | null): string {
   return NO_SE_PUDO;
 }
 
+/** Regla única del NSS de Quirófano: a la base van siempre los 10 (sin el verificador). */
+function pacienteConNssDeDiez(p: CargaUrgencia["p_paciente"]): CargaUrgencia["p_paciente"] {
+  if (!p || typeof p !== "object" || !("nss" in p) || typeof p.nss !== "string") return p;
+  return { ...p, nss: nssParaGuardar(p.nss) ?? p.nss };
+}
+
 /** Registra la urgencia (la misma clave no duplica). Devuelve el id de su cirugía. */
 export async function registrarUrgencia(
   cliente: ClienteSupabase,
@@ -42,7 +49,7 @@ export async function registrarUrgencia(
   if (!UUID.test(clave) || !carga || typeof carga !== "object")
     return { ok: false, error: NO_SE_PUDO };
   const { data, error } = await cliente.schema("app").rpc("fn_solicitar_urgencia", {
-    p_paciente: carga.p_paciente,
+    p_paciente: pacienteConNssDeDiez(carga.p_paciente),
     p_datos: carga.p_datos,
     p_clave: clave,
   });

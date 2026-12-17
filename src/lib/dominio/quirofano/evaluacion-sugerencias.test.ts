@@ -11,8 +11,10 @@ describe("lista de evaluación de sugerencias", () => {
     expect(CASOS_EVALUACION.length).toBeGreaterThanOrEqual(40);
     expect(new Set(CASOS_EVALUACION.map((c) => c.especialidad)).size).toBe(9);
     expect(new Set(CASOS_EVALUACION.map((c) => c.frase)).size).toBe(CASOS_EVALUACION.length);
-    // Todas llegan a la capa 2 (desde cuatro letras y sin forma de código).
+    // Todas llegan a la capa 2 (desde tres letras y sin forma de código).
     expect(CASOS_EVALUACION.filter((c) => !admiteSugerencias(c.frase))).toEqual([]);
+    // Las siglas solas, de tres letras, también (pedido del jefe, 17-dic).
+    expect(CASOS_EVALUACION.map((c) => c.frase)).toEqual(expect.arrayContaining(["OTB", "LUI"]));
   });
 
   it("todo lo esperado existe en el catálogo y es quirúrgico", () => {

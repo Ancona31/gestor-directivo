@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { digitoVerificadorNss } from "../src/lib/dominio/nss";
 import { colisiones } from "./apoyo/colisiones";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
 import {
@@ -449,7 +450,10 @@ async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: s
   await expect(hoja).toBeVisible();
   await hoja.getByRole("group", { name: "Duración" }).getByRole("button").nth(3).click();
   await hoja.getByLabel("Nombre del paciente").fill(paciente);
-  await hoja.getByLabel("NSS").fill(nssFicticio());
+  // NSS con su verificador (opcional): se acepta y a la base van los 10.
+  const diez = nssFicticio();
+  await hoja.getByLabel("NSS").fill(diez + digitoVerificadorNss(diez));
+  await expect(hoja.getByText("Verificador correcto")).toBeVisible();
   await hoja.getByLabel("Agregado").fill("1F1980OR");
   await hoja.getByLabel("Edad").fill("44");
   const dx = hoja.locator('[data-buscador-cie="cie10"] input[role="combobox"]');

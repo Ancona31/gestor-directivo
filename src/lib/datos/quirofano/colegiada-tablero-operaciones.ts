@@ -11,6 +11,7 @@
  * Devuelven `{ ok: true, avisos, … }` o `{ ok: false, mensaje, codigo }`.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { nssParaGuardar } from "@/lib/dominio/quirofano/nss";
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 
 export type CodigoColegiada = "sin_permiso" | "conflicto" | "no_existe" | "datos" | "regla";
@@ -127,7 +128,8 @@ export function cortaParaLaBase(
     return null;
   return {
     paciente: texto(c.paciente, 120) ?? "",
-    nss: texto(c.nss, 20) ?? "",
+    // Regla única del NSS de Quirófano: con el verificador bueno, a la base van solo los 10.
+    nss: nssParaGuardar(c.nss) ?? texto(c.nss, 20) ?? "",
     agregado: texto(c.agregado, 12) ?? "",
     edad: Number.isInteger(c.edad) ? c.edad : null,
     diagnostico_cie10: texto(c.diagnosticoCie10, 12) ?? "",

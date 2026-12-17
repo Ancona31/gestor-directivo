@@ -10,7 +10,7 @@
  */
 
 import { validarAgregado } from "../agregado";
-import { validarNss } from "../nss";
+import { nssParaGuardar, validarNssQuirofano } from "./nss";
 import type { OpcionCie } from "./cie";
 import { diasEntre, fechaDiaMes } from "./dia";
 import type { Incapacidad, TipoIncapacidad } from "./incapacidad";
@@ -123,9 +123,14 @@ export function faltasSolicitud(
   vigencias: VigenciasMeses,
 ): string[] {
   const l: string[] = [];
-  const nss = validarNss(f.nss);
+  const nss = validarNssQuirofano(f.nss);
   if (!f.nss.trim()) l.push("El NSS, de 10 dígitos");
-  else if (!nss.valido) l.push(`El NSS: ${nss.mensaje.replace(/^El NSS /, "").replace(/\.$/, "")}`);
+  else if (!nss.valido)
+    l.push(
+      nss.motivo === "verificador"
+        ? "El NSS: el dígito verificador no coincide; revisa el número"
+        : "El NSS: 10 dígitos (11 con el verificador)",
+    );
   const agregado = validarAgregado(f.agregado, Number(hoy.slice(0, 4)));
   if (!agregado.valido) l.push("El agregado: 8 caracteres, como 1M1985OR");
   if (f.nombre.trim().length < 3) l.push("El nombre del paciente");
@@ -188,10 +193,9 @@ export interface CargaSolicitud {
 }
 
 export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
-  const nss = validarNss(f.nss);
   return {
     p_paciente: {
-      nss: nss.valido ? nss.nss : f.nss.trim(),
+      nss: nssParaGuardar(f.nss) ?? f.nss.trim(),
       agregado: f.agregado.replace(/[\s-]/g, "").toUpperCase(),
       nombre: f.nombre.replace(/\s+/g, " ").trim(),
       edad: Number(f.edad),

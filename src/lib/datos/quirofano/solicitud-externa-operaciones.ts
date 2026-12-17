@@ -10,6 +10,7 @@ import {
   MOTIVO_RETIRO_MAX,
   type CargaSolicitud,
 } from "@/lib/dominio/quirofano/solicitud-externa";
+import { nssParaGuardar } from "@/lib/dominio/quirofano/nss";
 import type { PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
 
 export type Hecho<T = undefined> =
@@ -55,7 +56,11 @@ export async function enviarSolicitud(
 ): Promise<Hecho<{ solicitudId: string }>> {
   if (!UUID.test(clave)) return { ok: false, error: NO_SE_PUDO };
   const { data, error } = await cliente.schema("app").rpc("fn_solicitar_externa", {
-    p_paciente: carga.p_paciente,
+    // Regla única del NSS de Quirófano: a la base van siempre los 10 (sin el verificador).
+    p_paciente: {
+      ...carga.p_paciente,
+      nss: nssParaGuardar(carga.p_paciente?.nss) ?? carga.p_paciente?.nss,
+    },
     p_cirugia: carga.p_cirugia,
     p_protocolo: carga.p_protocolo,
     p_incapacidad: carga.p_incapacidad,
