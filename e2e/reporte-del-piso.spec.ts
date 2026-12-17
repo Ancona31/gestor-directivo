@@ -130,8 +130,8 @@ test("el jefe imprime el reporte del piso: una hoja carta, las cifras del tabler
 
   // Lo que dice la pantalla.
   await expect(bloque.getByText("3 pacientes a cargo · 2 camas censables")).toBeVisible();
-  expect(await cifraDelTablero(page, "carga-real")).toMatch(/^150 %/);
-  expect(await cifraDelTablero(page, "camas-propias")).toMatch(/Camas propias 2\/2/);
+  // Tablero del servicio (17 dic): Piso da carga real, graves, esperan cama y salen hoy.
+  expect(await cifraDelTablero(page, "carga-real")).toMatch(/^Carga real 150 ?%/);
   expect(await cifraDelTablero(page, "graves")).toMatch(/Graves 1 cama 202/);
   await foto(page, "tablero");
 

@@ -94,6 +94,40 @@ describe("ingreso completo (sin pantalla)", () => {
     expect(llamadas).toEqual([]);
   });
 
+  it("NSS con el verificador equivocado: avisa sin llamar a la base", async () => {
+    const { cliente, llamadas } = clienteFalso();
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves,
+      datos: datos({ nss: "99000000120" }),
+    });
+    expect(r).toEqual({
+      ok: false,
+      codigo: "dato",
+      error: "El dígito verificador no coincide; revisa el número.",
+    });
+    expect(llamadas).toEqual([]);
+  });
+
+  it("NSS de menos de 10 dígitos: rechaza sin llamar a la base", async () => {
+    const { cliente, llamadas } = clienteFalso();
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves,
+      datos: datos({ nss: "990000001" }),
+    });
+    expect(r).toMatchObject({ ok: false, codigo: "dato", error: "El NSS lleva 10 dígitos." });
+    expect(llamadas).toEqual([]);
+  });
+
+  it("NSS de 11 con el verificador correcto (y con guiones): a la base van solo los 10", async () => {
+    const { cliente, args } = clienteFalso({ fn_ingresar_paciente: ingresoCreado });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves,
+      datos: datos({ nss: "9900-0000-12-7" }),
+    });
+    expect(r.ok).toBe(true);
+    expect(args.fn_ingresar_paciente).toMatchObject({ p_nss: "9900000012" });
+  });
+
   it("claves incompletas: rechaza sin llamar a la base", async () => {
     const { cliente, llamadas } = clienteFalso();
     const r = await confirmarIngresoCompleto(cliente, "servicio-1", {

@@ -93,6 +93,91 @@ export function validarNss(entrada: string, opciones: OpcionesNss = {}): Resulta
   };
 }
 
+// ── La regla de captura (Quirófano y Piso; Ángel 17-dic) ──────────────────────
+/*
+ * En todo formulario donde alguien teclea un NSS: 10 dígitos obligatorios; el undécimo, el dígito
+ * verificador, es OPCIONAL y, si se escribe, se comprueba con `validarNss`.
+ *
+ *   - 10 dígitos → válido.
+ *   - 11 dígitos → si el verificador no cuadra, no se deja guardar («El dígito verificador no
+ *     coincide; revisa el número.»); si cuadra, se acepta y se guardan solo los 10.
+ *   - Menos de 10, más de 11, o algo que no sea número (espacios, guiones y puntos pegados no
+ *     cuentan) → inválido.
+ *
+ * La forma que se guarda es siempre la de 10 (`nssParaGuardar`), en el cliente y otra vez en el
+ * servidor antes de llamar a la base.
+ */
+
+/** Los dígitos obligatorios. */
+export const NSS_DIGITOS = 10;
+/** Con el dígito verificador (opcional). */
+export const NSS_CON_VERIFICADOR = 11;
+
+export const MENSAJE_VERIFICADOR_NSS = "El dígito verificador no coincide; revisa el número.";
+
+export type MotivoNssCaptura = "vacio" | "caracteres" | "corto" | "largo" | "verificador";
+
+export type ResultadoNssCaptura =
+  | {
+      valido: true;
+      /** Los 10 dígitos que se guardan. */
+      nss: string;
+      /** Si se escribió también el verificador (y cuadró). */
+      conVerificador: boolean;
+    }
+  | { valido: false; motivo: MotivoNssCaptura; mensaje: string };
+
+const MENSAJES_CAPTURA: Record<MotivoNssCaptura, string> = {
+  vacio: "Falta el NSS.",
+  caracteres: "El NSS solo lleva números.",
+  corto: "El NSS lleva 10 dígitos.",
+  largo: "El NSS lleva 10 dígitos (11 con el verificador).",
+  verificador: MENSAJE_VERIFICADOR_NSS,
+};
+
+const invalidoCaptura = (motivo: MotivoNssCaptura): ResultadoNssCaptura => ({
+  valido: false,
+  motivo,
+  mensaje: MENSAJES_CAPTURA[motivo],
+});
+
+/** La regla de captura de arriba. */
+export function validarNssCaptura(entrada: string | null | undefined): ResultadoNssCaptura {
+  const limpio = normalizarNss(String(entrada ?? ""));
+  if (limpio === "") return invalidoCaptura("vacio");
+  if (!/^\d+$/.test(limpio)) return invalidoCaptura("caracteres");
+  if (limpio.length < NSS_DIGITOS) return invalidoCaptura("corto");
+  if (limpio.length > NSS_CON_VERIFICADOR) return invalidoCaptura("largo");
+  const r = validarNss(limpio);
+  if (!r.valido) return invalidoCaptura("verificador");
+  return { valido: true, nss: r.nss, conVerificador: r.conVerificador };
+}
+
+/** Los 10 dígitos que se guardan, o null si el NSS no es válido. */
+export function nssParaGuardar(entrada: string | null | undefined): string | null {
+  const r = validarNssCaptura(entrada);
+  return r.valido ? r.nss : null;
+}
+
+/** Lo que se deja escribir en el campo: solo dígitos, a lo más 11. */
+export const limpiarNssCaptura = (s: string) => s.replace(/\D/g, "").slice(0, NSS_CON_VERIFICADOR);
+
+export type TonoPistaNss = "ok" | "error" | null;
+
+/**
+ * El contador bajo el campo: «4 de 10 dígitos» → «NSS completo»; con el undécimo, «Verificador
+ * correcto» o, si no cuadra, el aviso en rojo.
+ */
+export function pistaNssCaptura(entrada: string): { tono: TonoPistaNss; texto: string | null } {
+  const limpio = normalizarNss(entrada ?? "");
+  if (!limpio) return { tono: null, texto: null };
+  const r = validarNssCaptura(limpio);
+  if (r.valido)
+    return { tono: "ok", texto: r.conVerificador ? "Verificador correcto" : "NSS completo" };
+  if (r.motivo === "corto") return { tono: null, texto: `${limpio.length} de 10 dígitos` };
+  return { tono: "error", texto: r.mensaje };
+}
+
 /** Generador pseudoaleatorio determinista (mulberry32). */
 function generador(semilla: number): () => number {
   let estado = semilla >>> 0;

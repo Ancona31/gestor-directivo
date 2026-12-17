@@ -169,9 +169,8 @@ async function capturas(ancho: number, j: Jefatura, paciente: string, estancia: 
     await jefe.getByLabel("Contraseña").fill(j.contrasena);
     await jefe.getByRole("button", { name: "Entrar" }).click();
     await jefe.waitForURL(/\/jefatura$/);
-    const celda = jefe.locator('[data-celda-jefe="prioritarios"]');
-    await esperarHidratacion(celda);
-    await celda.click();
+    const tarjeta = jefe.locator("[data-prioritarios-tablero]");
+    await expect(tarjeta).toBeVisible();
     await expect(jefe.locator("[data-mis-prioritarios]")).toBeVisible();
     await foto(jefe, `${sfx}-tablero-jefe`);
     await jefe.goto(`/censo?paciente=${estancia}`);

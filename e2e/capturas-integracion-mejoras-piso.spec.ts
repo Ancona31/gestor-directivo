@@ -295,7 +295,8 @@ test("integración de Piso con la demo: tablero del jefe con el acuse", async ({
     await page.getByLabel("Contraseña").fill(contrasena);
     await page.getByRole("button", { name: "Entrar" }).click();
     await page.waitForURL(/\/jefatura/, { timeout: 30_000 });
-    await page.goto("/jefatura");
+    // Tablero del servicio (17 dic): el acuse de la última entrega vive en Entregas anteriores.
+    await page.goto("/hoy/entregas");
     await page.locator("[data-acuse-entrega]:visible").first().waitFor({ timeout: 30_000 });
     await foto(page, `tablero-jefe-acuse-${ancho}`);
     await ctx.close();
