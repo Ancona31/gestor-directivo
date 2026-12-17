@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
 import {
   clienteAnonimo,
   clienteDePruebas,
+  darPin,
   haySupabase,
+  idDe,
   ipDePrueba,
   motivoSinSupabase,
+  PIN_DE_PRUEBA,
   psql,
   sembrarJefatura,
   sembrarPersonas,
@@ -419,6 +423,139 @@ test.describe("tablero colegiado: el moderador mueve y agrega", () => {
     await expect(page.locator("[data-hoja-cargar]")).toBeVisible();
     await expect(page.getByLabel("Servicio que opera")).toBeVisible();
     expect(await colisiones(page)).toEqual([]);
+  });
+});
+
+/** El ciclo de la semana que viene, en la carga (la gente de la colegiada agrega en ella). */
+function cicloEnCarga(e: Escenario) {
+  psql(`insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
+        select '${e.unidadId}', '${uuid(e.j.servicioId)}', j.id, '${e.lunes}'::date,
+               daterange('${e.lunes}'::date, '${e.lunes}'::date + 7),
+               now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
+          from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
+        on conflict do nothing;`);
+}
+
+/**
+ * «Agregar cirugía» con el formulario corto hasta guardar: el buscador CIE-9 da resultados por
+ * nombre («artroplastia») y por código («79.35»), se elige uno y la cirugía queda con él. Sin
+ * choques con los resultados abiertos.
+ */
+async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: string) {
+  const hueco = page.locator(`button[data-hueco^="${e.lunes}|${e.salas[2]}|matutino|"]`).first();
+  await hueco.scrollIntoViewIfNeeded();
+  await hueco.click();
+  const hoja = page.locator("[data-hoja-cargar]");
+  await expect(hoja).toBeVisible();
+  await hoja.getByRole("group", { name: "Duración" }).getByRole("button").nth(3).click();
+  await hoja.getByLabel("Nombre del paciente").fill(paciente);
+  await hoja.getByLabel("NSS").fill(nssFicticio());
+  await hoja.getByLabel("Agregado").fill("1F1980OR");
+  await hoja.getByLabel("Edad").fill("44");
+  const dx = hoja.locator('[data-buscador-cie="cie10"] input[role="combobox"]');
+  await dx.fill("S72");
+  await hoja.getByRole("listbox", { name: "Opciones CIE-10" }).getByRole("option").first().click();
+  // La operación: por nombre…
+  // Para mirar choques, el buscador arriba de la hoja: nada queda cortado a medias por el borde
+  // del cuerpo que se desplaza (eso no es un choque).
+  const buscadorArriba = () =>
+    hoja
+      .locator('[data-buscador-cie="cie9"]')
+      .evaluate((el) => el.scrollIntoView({ block: "start" }));
+  const op = hoja.locator('[data-buscador-cie="cie9"] input[role="combobox"]');
+  const opciones = hoja.getByRole("listbox", { name: "Opciones CIE-9" }).getByRole("option");
+  await op.fill("artroplastia");
+  await expect(opciones.first()).toBeVisible({ timeout: 15_000 });
+  await expect(hoja.getByText("Sin resultados en CIE-9.")).toHaveCount(0);
+  await buscadorArriba();
+  expect(await colisiones(page)).toEqual([]);
+  // …y por código; se elige ese.
+  await op.fill("79.35");
+  const rafi = hoja
+    .getByRole("listbox", { name: "Opciones CIE-9" })
+    .locator('[data-codigo="79.35"]');
+  await expect(rafi).toBeVisible({ timeout: 15_000 });
+  await buscadorArriba();
+  expect(await colisiones(page)).toEqual([]);
+  await rafi.click();
+  await hoja.getByLabel("Cirujano").fill("Dr. Cirujano de Prueba");
+  expect(await colisiones(page)).toEqual([]);
+  await hoja.locator("[data-cargar-colegiada]").click();
+  await expect(hoja).toBeHidden({ timeout: 15_000 });
+  await expect
+    .poll(() =>
+      psql(`select coalesce(max(o.procedimiento_cie9), '')
+              from public.cirugias_otros_servicios o
+              join public.programaciones_quirofano p on p.cirugia_otro_id = o.id and p.liberada_en is null
+             where o.unidad_id = '${e.unidadId}' and o.paciente_nombre = '${paciente}'`),
+    )
+    .toBe("79.35");
+}
+
+test.describe("formulario corto: el buscador de operaciones para quien no es jefe", () => {
+  test("el médico de la colegiada (PIN, 390) y el moderador sin jefatura (cuenta, 1440)", async ({
+    browser,
+  }) => {
+    const e = await sembrar(false);
+    cicloEnCarga(e);
+    const servicioId = uuid(e.j.servicioId);
+    // El médico de la colegiada, de un servicio del hospital que opera, con su PIN.
+    const origen = psql(
+      `select nombre from public.servicios_hospital where id = '${e.servicios[0].id}'`,
+    );
+    const nombre = `Dra. Colegiada Buscador ${randomUUID().slice(0, 6)}`;
+    const persona = uuid(
+      psql(`with p as (
+              insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
+              values ('${e.unidadId}', '${servicioId}', 'colegiada_medico', '${nombre}')
+              returning id, unidad_id, servicio_id, tipo)
+            insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
+            select id, unidad_id, servicio_id, tipo, '${origen.replace(/'/g, "''")}' from p
+            returning personal_id`),
+    );
+    darPin(persona, PIN_DE_PRUEBA);
+    const tel = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const pt = await tel.newPage();
+    await abrirHospital(pt, sembrarHospital(servicioId));
+    await elegirNombre(pt, nombre, "colegiada buscador");
+    await escribirPin(pt, PIN_DE_PRUEBA);
+    await pt.getByRole("button", { name: "Empezar" }).click();
+    await expect(pt).toHaveURL(/\/colegiada$/);
+    await pt.goto(`/colegiada/tablero?vista=dia&fecha=${e.lunes}`);
+    await expect(tablero(pt)).toBeVisible();
+    await agregarConElFormularioCorto(pt, e, "Paciente Buscador Colegiada");
+    await tel.close();
+
+    // El moderador sin jefatura: un médico de base del anfitrión con su cuenta, nombrado moderador.
+    const medico = await idDe(servicioId, e.j.medicos[0]!);
+    const correo = `moderador-${randomUUID().slice(0, 8)}@ejemplo.test`;
+    const contrasena = `Prueba-${randomUUID().slice(0, 12)}`;
+    const { data, error } = await clienteDePruebas().auth.admin.createUser({
+      email: correo,
+      password: contrasena,
+      email_confirm: true,
+    });
+    if (error || !data.user) throw new Error(`cuenta del moderador: ${error?.message}`);
+    psql(`update public.personal set auth_user_id = '${uuid(data.user.id)}' where id = '${medico}';
+          insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
+          values ('${e.unidadId}', '${servicioId}', '${medico}', '${servicioId}')`);
+    const esc = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const pm = await esc.newPage();
+    await pm.goto("/entrar");
+    await pm.getByLabel("Correo").fill(correo);
+    await pm.getByLabel("Contraseña").fill(contrasena);
+    await pm.getByRole("button", { name: "Entrar" }).click();
+    await expect(pm).toHaveURL(/\/colegiada$/);
+    await pm.goto(`/colegiada/tablero?vista=dia&fecha=${e.lunes}`);
+    await expect(tablero(pm)).toBeVisible();
+    await agregarConElFormularioCorto(pm, e, "Paciente Buscador Moderador");
+    await esc.close();
   });
 });
 
