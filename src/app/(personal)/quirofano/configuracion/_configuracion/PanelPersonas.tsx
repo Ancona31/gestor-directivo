@@ -39,6 +39,8 @@ import {
   type HojaDeCodigos,
   type PersonaNueva,
 } from "@/lib/servidor/quirofano/personas-colegiada";
+import { cerrarEquiposColegiada, quitarEsperaColegiada } from "@/lib/servidor/colegiada";
+import { CambiarTelefono } from "../../../_acceso/CambiarTelefono";
 import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "../../../_acceso/HojaCodigos";
 import { MandarCodigo } from "../../../_acceso/MandarCodigo";
 import { useAviso } from "./estado";
@@ -53,7 +55,10 @@ import "./personas.css";
  * su pantalla con «Atrás». Arriba el resumen. Cada dato se guarda al soltarlo.
  *
  * Consume Acceso sin tocarlo: el alta y sus códigos (la hoja de códigos y «Dar código» son sus
- * piezas), el nombre y el grupo. Los moderadores se nombran en la pantalla de Acceso.
+ * piezas), el nombre y el grupo, y las tres acciones que tenía su lista de /colegiada: cambiar el
+ * teléfono (`CambiarTelefono`), cerrar sus equipos y quitar la espera del PIN (sus acciones de
+ * servidor, con las mismas reglas: la base comprueba al moderador). Los moderadores se nombran en
+ * la pantalla de Acceso.
  */
 export function PanelPersonas({
   inicial,
@@ -79,6 +84,8 @@ export function PanelPersonas({
   const [agregar, setAgregar] = useState<"una" | "varias" | null>(null);
   const [quitar, setQuitar] = useState<PersonaColegiada | null>(null);
   const [codigo, setCodigo] = useState<PersonaColegiada | null>(null);
+  const [telefono, setTelefono] = useState<PersonaColegiada | null>(null);
+  const [cerrar, setCerrar] = useState<PersonaColegiada | null>(null);
   const [tiras, setTiras] = useState<TiraCodigo[] | null>(null);
   // La hoja se cierra animada con sus tiras: se olvidan después (como en Acceso).
   const [hojaAbierta, setHojaAbierta] = useState(false);
@@ -134,6 +141,22 @@ export function PanelPersonas({
       } finally {
         setOcupado(false);
       }
+    })();
+  }
+
+  /** Una acción de Acceso sobre la persona (cerrar equipos, quitar espera): avisa y recarga. */
+  function deAcceso(
+    accion: () => Promise<{ ok: true } | { ok: false; error: string }>,
+    bien: string,
+  ) {
+    setOcupado(true);
+    void (async () => {
+      const r = await accion().catch(fallaDeAccion);
+      setOcupado(false);
+      if (!r) return;
+      if (!r.ok) return avisar({ titulo: r.error, tono: "rojo" });
+      avisar({ titulo: bien });
+      await recargar();
     })();
   }
 
@@ -285,6 +308,12 @@ export function PanelPersonas({
               alGuardar={(c) => guardar(persona, c)}
               alAtras={() => setVista("lista")}
               alCodigo={() => setCodigo(persona)}
+              alTelefono={() => setTelefono(persona)}
+              alCerrarEquipos={() => setCerrar(persona)}
+              alQuitarEspera={() => {
+                const id = persona.personalId;
+                deAcceso(() => quitarEsperaColegiada(id), "Ya puede volver a intentar con su PIN.");
+              }}
               alQuitar={() => setQuitar(persona)}
             />
           ) : (
@@ -393,6 +422,54 @@ export function PanelPersonas({
           />
         ) : null}
       </Hoja>
+
+      {/* «Teléfono»: la pieza de Acceso (número completo solo aquí; guardar o quitar). */}
+      <Hoja
+        abierto={telefono !== null}
+        alCerrar={() => setTelefono(null)}
+        titulo={telefono?.nombre ?? ""}
+        tituloLargo
+        tamano="mediano"
+      >
+        {telefono ? (
+          <CambiarTelefono
+            key={telefono.personalId}
+            persona={{ id: telefono.personalId, nombre: telefono.nombre }}
+            tieneTelefono={Boolean(telefono.acceso?.telefonoTapado)}
+            alCancelar={() => setTelefono(null)}
+            alAviso={(t) => avisar({ titulo: t })}
+            alGuardado={() => {
+              setTelefono(null);
+              void recargar();
+            }}
+          />
+        ) : null}
+      </Hoja>
+
+      <Alerta
+        abierto={cerrar !== null}
+        alCerrar={() => setCerrar(null)}
+        icono="salir"
+        tonoIcono="rojo"
+        titulo={cerrar ? `¿Cerrar los equipos de ${cerrar.nombre}?` : ""}
+        mensaje="Tendrá que volver a entrar. Su PIN sigue sirviendo."
+        acciones={[
+          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setCerrar(null) },
+          {
+            etiqueta: "Cerrar equipos",
+            estilo: "destructiva",
+            alElegir: () => {
+              const p = cerrar;
+              setCerrar(null);
+              if (!p) return;
+              deAcceso(
+                () => cerrarEquiposColegiada(p.personalId),
+                "Sus equipos se cerraron. Su PIN sigue sirviendo.",
+              );
+            },
+          },
+        ]}
+      />
 
       <ImprimirHojaCodigos
         abierta={hojaAbierta}
@@ -584,6 +661,9 @@ function Editor({
   alGuardar,
   alAtras,
   alCodigo,
+  alTelefono,
+  alCerrarEquipos,
+  alQuitarEspera,
   alQuitar,
 }: {
   p: PersonaColegiada;
@@ -592,6 +672,9 @@ function Editor({
   alGuardar: (c: CambiosPersona) => void;
   alAtras: () => void;
   alCodigo: () => void;
+  alTelefono: () => void;
+  alCerrarEquipos: () => void;
+  alQuitarEspera: () => void;
   alQuitar: () => void;
 }) {
   const s = servicios.find((x) => x.id === p.servicioHospitalId);
@@ -795,6 +878,63 @@ function Editor({
             </Boton>
           ) : null}
         </div>
+        {/* Lo que tenía la lista de Acceso en /colegiada: teléfono, equipos y espera del PIN. */}
+        {p.acceso && p.acceso.estado !== "baja" ? (
+          <>
+            <div className="cq-fila">
+              <span className="cq-k">
+                Teléfono
+                <small className="pe-tel">{p.acceso.telefonoTapado ?? "Sin teléfono"}</small>
+              </span>
+              <Boton
+                variante="tintado"
+                tamano="compacto"
+                icono="telefono"
+                aria-label={p.acceso.telefonoTapado ? "Cambiar teléfono" : "Agregar teléfono"}
+                disabled={!editable}
+                onClick={alTelefono}
+              >
+                {p.acceso.telefonoTapado ? "Cambiar" : "Agregar"}
+              </Boton>
+            </div>
+            {p.acceso.estado === "activo" ? (
+              <>
+                <div className="cq-fila">
+                  <span className="cq-k">
+                    Sus equipos
+                    <small>Su PIN sigue sirviendo</small>
+                  </span>
+                  <Boton
+                    variante="peligro-tintado"
+                    tamano="compacto"
+                    icono="salir"
+                    aria-label="Cerrar sus equipos"
+                    disabled={!editable}
+                    onClick={alCerrarEquipos}
+                  >
+                    Cerrar
+                  </Boton>
+                </div>
+                <div className="cq-fila">
+                  <span className="cq-k">
+                    Espera del PIN
+                    <small>Tras varios intentos fallidos</small>
+                  </span>
+                  <Boton
+                    variante="tintado"
+                    tamano="compacto"
+                    icono="candado"
+                    aria-label="Quitar la espera del PIN"
+                    disabled={!editable}
+                    onClick={alQuitarEspera}
+                  >
+                    Quitar
+                  </Boton>
+                </div>
+              </>
+            ) : null}
+          </>
+        ) : null}
       </div>
 
       {esModerador ? null : (

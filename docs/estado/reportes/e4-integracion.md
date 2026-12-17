@@ -44,9 +44,11 @@ Material ni de la etapa 5.
 
 ## Pendientes
 
-- La lista de Acceso tenía tres acciones que Personas (E4C) no tiene: **cambiar teléfono, cerrar
-  sus equipos y quitar la espera del PIN**. Con el quirófano estrenado hoy no tienen botón: conviene
-  sumarlas al editor de Personas (o avisar a Acceso).
+- ~~La lista de Acceso tenía tres acciones que Personas (E4C) no tiene: cambiar teléfono, cerrar
+  sus equipos y quitar la espera del PIN.~~ Resuelto en `e4p-personas-acciones`: el editor de
+  Personas (sección «Acceso») las llama tal cual (`CambiarTelefono`, `cerrarEquiposColegiada` con
+  confirmación, `quitarEsperaColegiada`); equipos y espera solo con PIN vigente, como en Acceso. Sin
+  migración ni cambios en Acceso.
 - `Moderacion.tsx` y `AgregarPersonas.tsx` siguen en uso solo antes de estrenar el quirófano.
 - Envío del enlace (`encargarEnvioEnlace`) sigue sin enviar (sesión «Telegram»).
 - Solicitar «agregar» desde la cola externa de un servicio de Argus: sin botón (E4B).

@@ -261,3 +261,8 @@
   flex-direction: column;
   gap: 12px;
 }
+
+/* Teléfono tapado («···· 0177»): cifras parejas. */
+.pe-tel {
+  font-variant-numeric: tabular-nums;
+}

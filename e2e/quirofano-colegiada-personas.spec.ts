@@ -1,6 +1,7 @@
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import {
+  darPin,
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
@@ -47,6 +48,24 @@ async function estrenar(page: Page, j: Jefatura): Promise<string> {
       where unidad_id = '${u}' and quitada_en is null`,
   );
   return u;
+}
+
+/** Persona de la colegiada (alta de Acceso) en la unidad, con PIN y teléfono: «Con PIN». */
+function sembrarConPin(servicioId: string, nombre: string, telefono: string): string {
+  if (!/^[0-9a-f-]{36}$/.test(servicioId) || /'/.test(nombre) || !/^\d{10}$/.test(telefono))
+    throw new Error("dato");
+  const id = psql(`with p as (
+                     insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
+                     select unidad_id, id, 'colegiada_medico', '${nombre}' from public.servicios
+                      where id = '${servicioId}'
+                     returning id, unidad_id, servicio_id, tipo)
+                   insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
+                   select id, unidad_id, servicio_id, tipo, 'Urología' from p
+                   returning personal_id`);
+  psql(`insert into privado.telefonos_personal (personal_id, unidad_id, servicio_id, telefono, actualizado_por)
+        select id, unidad_id, servicio_id, '${telefono}', id from public.personal where id = '${id}'`);
+  darPin(id, "482615");
+  return id;
 }
 
 const aviso = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ }).last();
@@ -152,6 +171,52 @@ test.describe("escritorio 1280", () => {
     await expect(lista.getByText("Dra. Ana Prueba Pech")).toBeVisible();
     await lista.getByLabel("Buscar persona").fill("");
 
+    // Teléfono (pieza de Acceso): sin PIN todavía solo se ofrece el teléfono, no equipos ni espera.
+    const ana = psql(
+      `select id from public.personal where unidad_id = '${u}' and nombre_completo = 'Dra. Ana Prueba Pech'`,
+    );
+    await expect(editor.getByRole("button", { name: "Cerrar sus equipos" })).toHaveCount(0);
+    await editor.getByRole("button", { name: "Agregar teléfono" }).click();
+    const tel = page.getByRole("dialog", { name: "Dra. Ana Prueba Pech" });
+    await tel.getByRole("textbox").fill("9995550177");
+    await tel.getByRole("button", { name: "Guardar" }).click();
+    await expect(tel).toBeHidden();
+    await expect(editor).toContainText("0177");
+    expect(
+      psql(`select telefono from privado.telefonos_personal where personal_id = '${ana}'`),
+    ).toBe("9995550177");
+
+    // Con PIN y en espera por intentos fallidos: cerrar sus equipos (con confirmación) y quitar
+    // la espera, las acciones de Acceso.
+    darPin(ana, "482615");
+    psql(`insert into privado.pin_fallos (personal_id, unidad_id, servicio_id, clase, fallos_tanda, tandas, pausado_hasta)
+          select id, unidad_id, servicio_id, 'propio', 0, 1, now() + interval '10 minutes'
+            from public.personal where id = '${ana}'
+          on conflict (personal_id, clase) do update set pausado_hasta = excluded.pausado_hasta`);
+    await page.reload();
+    await lista.getByText("Dra. Ana Prueba Pech").click();
+    await expect(editor).toContainText("Con PIN");
+    await editor.getByRole("button", { name: "Cambiar teléfono" }).click();
+    await expect(tel.getByRole("textbox")).toHaveValue(/555 0177/);
+    await tel.getByRole("button", { name: "Cancelar" }).click();
+    await expect(tel).toBeHidden();
+
+    await editor.getByRole("button", { name: "Cerrar sus equipos" }).click();
+    const confirmar = page.getByRole("alertdialog");
+    await expect(confirmar).toContainText("Su PIN sigue sirviendo");
+    await confirmar.getByRole("button", { name: "Cerrar equipos" }).click();
+    await expect(aviso(page)).toContainText("Sus equipos se cerraron");
+
+    await editor.getByRole("button", { name: "Quitar la espera del PIN" }).click();
+    await expect(aviso(page)).toContainText("Ya puede volver a intentar");
+    await expect
+      .poll(() =>
+        psql(
+          `select count(*) from privado.pin_fallos where personal_id = '${ana}' and pausado_hasta is not null`,
+        ),
+      )
+      .toBe("0");
+
     expect(await colisiones(page)).toEqual([]);
 
     // Quitar: deja de entrar y de recibir el enlace.
@@ -250,6 +315,8 @@ test("sin elementos encimados en personas, colegiada y enlace: 1440, 1280, 820 y
   await entrarJefe(preparar, j);
   const u = await estrenar(preparar, j);
   await cerrarConUnaCirugia(preparar, u);
+  // Alguien con PIN y teléfono: su editor muestra teléfono, equipos y espera del PIN.
+  sembrarConPin(j.servicioId, "Dr. Luis Prueba Canul", "9995550188");
   await preparar.reload();
   const url = (await preparar.locator("[data-enlace-publico] .ea-url").textContent())!.trim();
   await preparar.context().close();
@@ -263,13 +330,28 @@ test("sin elementos encimados en personas, colegiada y enlace: 1440, 1280, 820 y
       await expect(page.getByLabel("Resumen de personas")).toBeVisible();
       await page.waitForTimeout(300);
       for (const f of await colisiones(page)) fallas.push(`${marca} personas: ${f}`);
-      if (ancho < 600) {
-        // Teléfono: tocar una persona abre su pantalla con «Atrás».
-        await page.locator(".pe-renglon").first().click();
-        await expect(page.getByRole("button", { name: "Personas" })).toBeVisible();
-        await page.waitForTimeout(250);
-        for (const f of await colisiones(page)) fallas.push(`${marca} persona: ${f}`);
-      }
+      // La persona con PIN (en teléfono, su pantalla con «Atrás»): teléfono, equipos y espera.
+      await page.locator(".pe-renglon", { hasText: "Dr. Luis Prueba Canul" }).click();
+      const luis = page.getByRole("region", { name: "Persona: Dr. Luis Prueba Canul" });
+      if (ancho < 600) await expect(page.getByRole("button", { name: "Personas" })).toBeVisible();
+      await expect(luis.getByRole("button", { name: "Quitar la espera del PIN" })).toBeVisible();
+      await expect(luis).toContainText("0188");
+      await page.waitForTimeout(250);
+      for (const f of await colisiones(page)) fallas.push(`${marca} persona: ${f}`);
+      // Lo que no se deshace pide confirmación breve; también sin encimados.
+      await luis.getByRole("button", { name: "Cerrar sus equipos" }).click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+      await page.waitForTimeout(300);
+      for (const f of await colisiones(page)) fallas.push(`${marca} cerrar equipos: ${f}`);
+      await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar" }).click();
+      await expect(page.getByRole("alertdialog")).toBeHidden();
+      await luis.getByRole("button", { name: "Cambiar teléfono" }).click();
+      const hojaTel = page.getByRole("dialog", { name: "Dr. Luis Prueba Canul" });
+      await expect(hojaTel.getByRole("textbox")).toHaveValue(/555 0188/);
+      await page.waitForTimeout(300);
+      for (const f of await colisiones(page)) fallas.push(`${marca} teléfono: ${f}`);
+      await hojaTel.getByRole("button", { name: "Cancelar" }).click();
+      await expect(hojaTel).toBeHidden();
       if (CAPTURAS)
         await page.screenshot({
           path: `${CAPTURAS}/${ancho}-${oscuro ? "o" : "c"}-personas.png`,
