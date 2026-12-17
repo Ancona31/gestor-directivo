@@ -1,3 +1,4 @@
+import { leerConfigLabsDeSesion } from "@/lib/datos/jefatura/lecturas";
 import { leerTipoHospital } from "@/lib/datos/tipo-hospital";
 import { UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
 import type { OcupacionCruda } from "@/lib/dominio/censo";
@@ -39,11 +40,5 @@ export async function leerServicioDelPiso() {
 /** Rangos de laboratorio (0710): del servicio de la sesión; si no se pueden leer, los de fábrica. */
 export async function leerConfigLabs() {
   const { cliente } = await jefeDeLaPeticion();
-  return cliente
-    .schema("app")
-    .rpc("config_labs_de_sesion")
-    .then(
-      (r) => (r.error ? null : r.data),
-      () => null,
-    );
+  return leerConfigLabsDeSesion(cliente);
 }

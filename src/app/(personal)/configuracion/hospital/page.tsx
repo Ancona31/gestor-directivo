@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { FilaLista, Lista } from "@/componentes/ui";
 import { RUTA_JEFATURA_ACCESOS } from "@/lib/acceso/rutas-acceso";
+import { leerConfigCenso } from "@/lib/datos/jefatura/lecturas";
 import { leerTipoHospital } from "@/lib/datos/tipo-hospital";
 import { normalizarConfig, umbralEsperaCama } from "@/lib/dominio/censo";
 import { leerTipoDelServicio } from "@/lib/dominio/tipo-hospital";
@@ -35,13 +36,10 @@ async function Contenido() {
   const { cliente, jefe } = await jefeDeLaPeticion();
   const [tipo, censo, config] = await Promise.all([
     leerTipoHospital(cliente, jefe.servicioId).catch(() => leerTipoDelServicio(null)),
-    cliente
-      .schema("app")
-      .rpc("config_censo", { servicio: jefe.servicioId })
-      .then(
-        (r) => r.data,
-        () => null,
-      ),
+    leerConfigCenso({ cliente, jefe }).then(
+      (datos) => datos,
+      () => null,
+    ),
     leerConfiguracion(),
   ]);
   const turnos = leerConfigTurnos(config?.turnos_atencion);
