@@ -14,8 +14,9 @@ export const metadata: Metadata = { title: "Pase de visita" };
  * Pase de visita (propuesta pase-de-visita-modo-pendientes-y-secciones §2, V1–V4): una tarjeta
  * por paciente, cama por cama, que se desliza como galería en el teléfono y es lista más tarjeta
  * grande en la computadora. Lee el censo del día (lo mismo que la ficha) y, aparte, los vistos de
- * hoy y «Lo último» (`app.pase_de_visita()`, 0480). Si esa segunda lectura falla, el pase sirve
- * igual: sin vistos de otros y sin «Lo último».
+ * hoy y lo cerrado en los últimos días (`app.pase_de_visita()`, 0480: el avance del riel). Si esa
+ * segunda lectura falla, el pase sirve igual: sin vistos de otros ni avance. El historial completo
+ * de cada paciente lo pide la tarjeta a la vista (acciones.ts, `leerHistorialDelPaseAccion`).
  */
 export default function PaginaPase({ searchParams }: PageProps<"/hoy/pase">) {
   return (

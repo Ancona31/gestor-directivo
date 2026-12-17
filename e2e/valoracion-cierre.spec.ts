@@ -177,13 +177,14 @@ for (const ancho of [390, 1280] as const) {
       { timeout: 20_000 },
     );
     await page.goto("/hoy");
-    // La línea plegada ya lo dice; adentro, el renglón va en su grupo.
+    // Tablero (16 dic): la pestaña «Les falta» de Quirófano; su línea de resumen ya lo dice y,
+    // abajo, el renglón va en su grupo.
+    await abrirSeccion(page, "les-falta");
     await expect(page.locator('[data-seccion="les-falta"] [data-linea]')).toContainText(
       "3 esperan decisión de jefatura",
       { timeout: 20_000 },
     );
-    await abrirSeccion(page, "les-falta");
-    const falta = page.getByRole("region", { name: "Les falta algo" });
+    const falta = page.locator('[data-seccion="les-falta"]');
     await expect(falta.locator(`[data-le-falta="${va}"] [data-pelota='jefatura']`)).toHaveText(
       "Decisión de jefatura",
       { timeout: 20_000 },
