@@ -219,7 +219,7 @@ test("el moderador sin jefatura autoriza y no autoriza desde /colegiada/personas
   await expect(t.getByRole("heading", { name: "Listo" })).toBeVisible();
   await t.getByRole("button", { name: "Empezar" }).click();
   await expect(t).toHaveURL(/\/colegiada/);
-  await expect(t.getByRole("heading", { name: /^Hola, / })).toBeVisible();
+  await expect(t.getByRole("link", { name: /^Mi acceso/ })).toBeVisible();
   await expect(t.locator("[data-bandeja-colegiada]")).toHaveCount(0);
   await t.goto("/colegiada/personas");
   await t.waitForLoadState("networkidle");

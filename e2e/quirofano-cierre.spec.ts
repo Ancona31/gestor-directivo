@@ -199,7 +199,7 @@ test.describe("cierre en el teléfono (390)", () => {
     const e = await sembrar();
     const estancia = await pacienteListo(e, `Paciente Prueba Cierre ${e.s.sufijo}`, "301");
     // Terminó hace una hora (2 h en sala): dentro del tope, horas reales precargadas.
-    const { cirugia } = programar(e, estancia, "now() - interval '3 hours'");
+    const { cirugia, fecha: dia } = programar(e, estancia, "now() - interval '3 hours'");
     psql(`insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado)
           values ('${e.unidadId}', '${e.servicioId}', 'piso', '${cirugia}', '${estancia}', 'DHS', 'solicitado')`);
     const token = psql(
@@ -265,6 +265,16 @@ test.describe("cierre en el teléfono (390)", () => {
     await foto(page, "q3b-cerrada-390");
 
     expect(estadoDe(cirugia)).toBe("realizada|contaminada|qr");
+    // QC1: en el tablero, cerrada por QR, el evento pasa a verde («Operada», con palabra e icono).
+    await page.goto(`/quirofano?vista=dia&fecha=${dia}`);
+    const evento = page.locator(".qx-cx[data-cirugia]", {
+      hasText: `Paciente Prueba Cierre ${e.s.sufijo}`,
+    });
+    await expect(evento).toHaveAttribute("data-tono-evento", "operada");
+    await expect(evento.locator('[data-resultado="operada"] [role="img"]')).toHaveAttribute(
+      "aria-label",
+      "Operada",
+    );
     expect(
       psql(`select p.nombre_completo from public.cirugias c join public.personal p on p.id = c.cerrada_por
              where c.id = '${cirugia}'`),
@@ -364,6 +374,10 @@ test.describe("el jefe en computadora (1280)", () => {
 
     // 2. «Cerrar a mano» desde el detalle → no se operó → se suspendió → grupo → motivo → Guardar.
     await page.goto(`/quirofano?vista=dia&fecha=${sus.fecha}`);
+    // QC1: programada de Piso, en su azul de siempre.
+    await expect(
+      page.locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Suspendida ${suf}` }),
+    ).toHaveAttribute("data-tono-evento", "piso");
     await page
       .locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Suspendida ${suf}` })
       .click();
@@ -393,6 +407,13 @@ test.describe("el jefe en computadora (1280)", () => {
     expect(psql(`select estado from public.estancias where id = '${pSus}'`)).toBe(
       "listo_para_programar",
     );
+
+    // QC1: HOY la suspendida sale del tablero de su día (su hueco queda libre; lo decide Ángel).
+    await page.goto(`/quirofano?vista=dia&fecha=${sus.fecha}`);
+    await expect(page.locator("[data-tablero]")).toBeVisible();
+    await expect(
+      page.locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Suspendida ${suf}` }),
+    ).toHaveCount(0);
 
     // 3. Vuelve a «Suspendidas» con su causa y se reprograma arrastrándola (la misma cirugía).
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
@@ -448,6 +469,12 @@ test.describe("el jefe en computadora (1280)", () => {
     expect(
       psql(`select estado || '|' || requiere_protocolo from public.estancias where id = '${pCan}'`),
     ).toBe("en_evolucion|false");
+    // QC1: HOY la cancelada también sale del tablero de su día.
+    await page.goto(`/quirofano?vista=dia&fecha=${can.fecha}`);
+    await expect(page.locator("[data-tablero]")).toBeVisible();
+    await expect(
+      page.locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Cancelada ${suf}` }),
+    ).toHaveCount(0);
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
     await abrirPorProgramar(page);
     await page.getByRole("button", { name: /^Suspendidas/ }).click();

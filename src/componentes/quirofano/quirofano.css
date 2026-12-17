@@ -204,6 +204,39 @@
 .qx-cx[data-origen="piso"] {
   --oc: var(--qx-piso);
 }
+/* Color de ESTADO del evento (QC1; `tonoEvento`, tokens `--color-cirugia-*` de globals.css). Las
+   marcas (RT/EG, material, labs, cama, sangre) van sobre su propio fondo y no pierden contraste. */
+.qx-cx[data-tono-evento="piso"] {
+  --oc: var(--color-cirugia-piso);
+}
+.qx-cx[data-tono-evento="externa"] {
+  --oc: var(--color-cirugia-externa);
+}
+.qx-cx[data-tono-evento="programada"] {
+  --oc: var(--color-cirugia-programada);
+}
+.qx-cx[data-tono-evento="propuesta"] {
+  --oc: var(--color-cirugia-propuesta);
+}
+.qx-cx[data-tono-evento="operada"] {
+  --oc: var(--color-cirugia-operada);
+}
+.qx-cx[data-tono-evento="suspendida"] {
+  --oc: var(--color-cirugia-suspendida);
+}
+.qx-cx[data-tono-evento="cancelada"] {
+  --oc: var(--color-cirugia-cancelada);
+}
+/* Cancelada: «rojo y con taches en el texto» (Ángel). La raya no tapa la letra. */
+.qx-cx[data-tono-evento="cancelada"] :is(.qx-cx-n, .qx-cx-d, .qx-cx-o) {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--color-cirugia-cancelada) 75%, transparent);
+}
+.qx-res-ev {
+  display: inline-flex;
+  flex: none;
+}
 .qx-cx[data-arrastre] {
   cursor: grab;
   touch-action: pan-x pan-y;
@@ -227,9 +260,6 @@
     transparent 0 7px,
     color-mix(in srgb, var(--oc) 8%, transparent) 7px 9px
   );
-}
-.qx-cx[data-estado="realizada"] {
-  opacity: 0.72;
 }
 .qx-cx[data-nuevo] {
   animation: qx-aparece 0.5s cubic-bezier(0.22, 1, 0.36, 1);

@@ -54,6 +54,7 @@ import {
   type DatosProtocolo,
   type FaltaProtocolo,
 } from "@/lib/dominio/censo/ingreso";
+import { validarNssCaptura } from "@/lib/dominio/nss";
 
 export type CodigoFalla = "sesion" | "dato" | "regla" | "red" | "otro";
 export type Respuesta<T> =
@@ -214,6 +215,10 @@ export async function confirmarIngresoCompleto(
   // dar el mensaje sin ir a la base.
   if (!complementoOk({ complemento: String(datos.complemento ?? "") }))
     return { ok: false, codigo: "dato", error: "Falta el complemento diagnóstico." };
+  // El NSS con la regla de captura (la de Quirófano): 10 dígitos; el verificador, si viene, debe
+  // cuadrar. A la base van solo los 10 (planDeIngreso).
+  const nssCapturado = validarNssCaptura(String(datos.nss ?? ""));
+  if (!nssCapturado.valido) return { ok: false, codigo: "dato", error: nssCapturado.mensaje };
 
   let estanciaId: string | null = null;
   const hechos = new Set((entrada.hechos ?? []).filter((h) => typeof h === "string"));

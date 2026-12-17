@@ -210,9 +210,8 @@ test("el jefe marca desde la ficha → aviso a todos con «Enterado» → «Voy 
 
   // El jefe: «Mis prioritarios» dice el hecho del día y cuánto tardó.
   await page.goto("/jefatura");
-  const celda = page.locator('[data-celda-jefe="prioritarios"]');
-  await expect(celda).toContainText("1 hecho hoy");
-  await celda.click();
+  const tarjeta = page.locator("[data-prioritarios-tablero]");
+  await expect(tarjeta.locator("[data-resumen-prioritarios]")).toContainText("1 hecho hoy");
   await expect(page.locator("[data-prioritarios-del-dia]")).toContainText(
     /Hecho por R1 \S+ en \d+ min/,
   );
@@ -314,9 +313,8 @@ test("«No se pudo» con motivo le llega al jefe; sigue fijo hasta que él decid
   );
 
   await entrarJefe(page, e.j);
-  const celda = page.locator('[data-celda-jefe="prioritarios"]');
-  await expect(celda).toContainText("1 no se pudo");
-  await celda.click();
+  const tarjeta = page.locator("[data-prioritarios-tablero]");
+  await expect(tarjeta.locator("[data-resumen-prioritarios]")).toContainText("1 no se pudo");
   const renglon = page.locator(`[data-prioritario-jefe="${e.pendienteId}"]`);
   await expect(renglon).toHaveAttribute("data-estado-jefe", "no-se-pudo");
   await expect(renglon).toContainText("No se pudo · R2");

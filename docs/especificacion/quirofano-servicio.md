@@ -96,6 +96,12 @@ Formulario corto, lista de ajustes:
 - Cada cirugía: hora y duración, origen (piso con cama, o externa), paciente, operación, cirujano,
   material (sin pedir · solicitado · confirmado · no hay; en rojo si no está confirmado), sangre,
   estado («Programada», «Propuesta a la colegiada del jueves 10», «Cambió en la colegiada»).
+- **Color de estado del evento (Ángel, 17-dic; QC1):** programada de piso azul y de consulta externa
+  turquesa (como siempre); **operada** (cerrada como realizada, por QR o a mano) **verde**;
+  **suspendida roja**; **cancelada roja y con el texto tachado**. El resultado se dice además con
+  icono y burbuja («Operada», «Suspendida», «Cancelada»). Tokens `--color-cirugia-*` (claro y
+  oscuro). **Sin decidir:** hoy suspender o cancelar libera la programación, el evento sale del
+  tablero y su hueco queda libre; si debe seguir viéndose en su hueco lo decide Ángel.
 - Nombre de la cirugía en toda la app: día + turno + orden u hora («3 de diciembre, turno matutino,
   primera hora»).
 

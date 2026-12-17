@@ -12,6 +12,7 @@ import {
   datosEnBlanco,
   edadDe,
   nombreDe,
+  nssOk,
   type PacienteConocido,
   obligatoriosOk,
   obligatoriosSalvoMaterial,
@@ -70,6 +71,18 @@ const base = (
   lado: "derecho" as const,
   complemento: "Fractura de cuello femoral derecho",
   ...extra,
+});
+
+describe("NSS del ingreso (la regla de Quirófano)", () => {
+  it("10 obligatorios; el verificador, opcional y comprobado; se guardan solo los 10", () => {
+    expect(nssOk("9900000012")).toBe(true);
+    expect(nssOk("99000000127")).toBe(true);
+    expect(nssOk("99000000120")).toBe(false);
+    expect(nssOk("990000001")).toBe(false);
+    expect(nssOk("99 0000-0012")).toBe(true);
+    expect(planDeIngreso(base("urgencias", { nss: "99000000127" })).ingreso.nss).toBe("9900000012");
+    expect(planDeIngreso(base("urgencias", { nss: "9900000012" })).ingreso.nss).toBe("9900000012");
+  });
 });
 
 describe("pasos del ingreso", () => {
