@@ -239,6 +239,14 @@ describe("Requiere atención", () => {
     expect(r.rojo).toBe(true);
     expect(lineaDe(r)).toBe("4 graves · 3 caderas pasan de 48 h · 2 faltan en la guardia");
   });
+  it("suspendidas o canceladas hoy: un renglón por cirugía, en gris (informa, no apura)", () => {
+    const filas = renglonesDeAtencion({ ...NADA, suspendidas: 2, faltan: 1 });
+    expect(filas.map((f) => f.clave)).toEqual(["suspendidas", "falta"]);
+    const r = resumenAtencion(filas);
+    expect(r.cuenta).toBe("3");
+    expect(r.rojo).toBe(false);
+    expect(lineaDe(r)).toBe("2 cirugías suspendidas o canceladas · 1 falta en la guardia");
+  });
   it("lo urgente va primero aunque en la lista esté abajo", () => {
     const r = resumenAtencion(
       renglonesDeAtencion({ ...NADA, sinActualizar: 5, nuevos: 2, fueraMucho: 1 }),

@@ -67,6 +67,8 @@ import {
   type TareaPreparacion,
   type TipoPendiente,
   type TipoPendienteConFoto,
+  lineaDeDemora,
+  rutaYaSeFue,
 } from "@/lib/dominio/censo";
 import {
   tarjetaAhora,
@@ -93,7 +95,11 @@ import {
   miPapelEnLaEntrega,
   veNoSeEntrego,
 } from "@/lib/dominio/hoy/piso";
-import { type DiaProgramado, type ListoParaProgramar } from "@/lib/dominio/hoy/programacion";
+import {
+  fechaDelDia,
+  type DiaProgramado,
+  type ListoParaProgramar,
+} from "@/lib/dominio/hoy/programacion";
 import {
   altaDetenidaEnRojo,
   cuantosMios,
@@ -163,17 +169,22 @@ import {
   type Pestana,
 } from "./tablero";
 import {
+  avisosDeSuspension,
   camasEnLinea,
+  cuentaDelDia,
   fraccionDeGuardia,
+  motivoDeSuspension,
   ocupacionCompacta,
   PESTANAS_QUIROFANO,
   pestanaInicial,
   type PestanaQuirofano,
+  type SuspensionDelPiso,
 } from "@/lib/dominio/hoy/tablero";
 import { RUTA_PASE_VISITA } from "@/lib/navegacion/bloques";
 import {
   BuscadorPaciente,
   RenglonAtencion,
+  RenglonSuspendida,
   TARJETA,
   TarjetaAhoraVista,
   useBorradorAMedias,
@@ -263,8 +274,16 @@ export interface PropsHoy {
   lesFalta?: RenglonProgramacion[];
   /** Pendientes más antiguos del servicio (0370); null si no se pudieron leer. */
   antiguos?: PendientesAntiguos | null;
-  /** Cirugías con fecha, por día (armado en el servidor). */
+  /**
+   * Cirugías con fecha, por día (armado en el servidor), con las de cada día que se suspendieron o
+   * cancelaron (`suspendidas` del día).
+   */
   programados?: { total: number; dias: DiaProgramado[] };
+  /**
+   * Las cirugías de Piso suspendidas o canceladas de hoy en adelante (Quirófano, 0940), con su
+   * motivo: los avisos de «Requiere atención» y el motivo en las listas de cirugías.
+   */
+  suspendidas?: SuspensionDelPiso[];
   /** Prioritarios del jefe activos, como los ve quien mira (0380). */
   prioritarios?: LecturaPrioritarios;
   /** Estado del modo pendientes (0491): la tarjeta «Ahora» usa su mismo cálculo. */
@@ -341,6 +360,7 @@ function Contenido({
   lesFalta = [],
   antiguos,
   programados = { total: 0, dias: [] },
+  suspendidas = [],
   prioritarios = SIN_PRIORITARIOS,
   modo = null,
   pase,
@@ -448,6 +468,15 @@ function Contenido({
     const e = esperaDe.get(estanciaId);
     return cama ?? (e ? abreviaturaEspera(e) : "—");
   };
+  // Cirugías suspendidas o canceladas (Quirófano, 0940): el día de la lectura, su motivo por
+  // cirugía (la más reciente) y los avisos de «Requiere atención» (las de hoy o mañana, de hoy).
+  const hoyFecha = fechaDelDia(new Date(hoy.generado_en));
+  const motivoPorCirugia = new Map(
+    [...suspendidas]
+      .sort((a, b) => a.registradaEn.localeCompare(b.registradaEn))
+      .map((x) => [x.cirugiaId, motivoDeSuspension(x)] as const),
+  );
+  const avisosSus = avisosDeSuspension(suspendidas, hoy.generado_en, hoy.guardia?.desde ?? null);
   const esperanMucho = enEspera.filter((p) =>
     esperaPasaDelUmbral(p.espera_cama, piso.umbralEspera),
   );
@@ -651,7 +680,13 @@ function Contenido({
       detalle: [
         c.procedimiento ?? "Procedimiento sin capturar",
         ESTADO_CX[c.estado] ?? c.estado,
-      ].join(" · "),
+        // Suspendida o cancelada: con su motivo (Quirófano, 0940).
+        c.estado === "suspendida" || c.estado === "cancelada"
+          ? (motivoPorCirugia.get(c.cirugia_id) ?? null)
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
     });
     switch (clave) {
       case "ingn":
@@ -703,8 +738,13 @@ function Contenido({
               estanciaId: x.estancia_id,
               nombre: x.nombre,
               cama: x.cama,
-              detalle: `No se ha ido · ${x.causa ?? "sin causa"}`,
-              enlace: { etiqueta: "Egresar", href: `/censo/${x.estancia_id}/egreso` },
+              // Guardada (p20): causa, quién y cuándo, y «Ya se fue» sin volver a preguntar.
+              detalle: x.causa
+                ? `No se ha ido · ${lineaDeDemora(x.causa, x.demora, new Date(hoy.generado_en))}`
+                : "No se ha ido · sin causa",
+              enlace: x.causa
+                ? { etiqueta: "Ya se fue", href: rutaYaSeFue(x.estancia_id) }
+                : { etiqueta: "Egresar", href: `/censo/${x.estancia_id}/egreso` },
             })),
           ],
         };
@@ -872,12 +912,14 @@ function Contenido({
             nombre: s.nombre,
             cama: s.cama,
             detalle: [
-              s.causa ?? "Sin causa",
+              s.causa ? lineaDeDemora(s.causa, s.demora, new Date(hoy.generado_en)) : "Sin causa",
               s.dias_cama_perdidos ? `${s.dias_cama_perdidos} días-cama perdidos` : null,
             ]
               .filter(Boolean)
               .join(" · "),
-            enlace: { etiqueta: "Egresar", href: `/censo/${s.estancia_id}/egreso` },
+            enlace: s.causa
+              ? { etiqueta: "Ya se fue", href: rutaYaSeFue(s.estancia_id) }
+              : { etiqueta: "Egresar", href: `/censo/${s.estancia_id}/egreso` },
           })),
         };
       case "pre":
@@ -1167,6 +1209,7 @@ function Contenido({
     umbralEspera: piso.umbralEspera,
     fueraMucho: fueraMucho.length,
     umbralFuera: piso.umbralFuera,
+    suspendidas: avisosSus.length,
     faltan: g?.faltan?.length ?? 0,
     sinAyuno: sinAyuno.length,
     nuevos: nuevosTotal,
@@ -1345,6 +1388,23 @@ function Contenido({
       />,
     );
   }
+  // Una por cirugía de hoy o mañana suspendida o cancelada hoy, con su motivo (no pide acción
+  // aquí: se reprograma en Quirófano). Lleva a su día en «Programados».
+  for (const a of hay("suspendidas") ? avisosSus : []) {
+    atencion.push(
+      <RenglonAtencion
+        key={`suspendida-${a.suspensionId}`}
+        clave="suspendidas"
+        urgente={urgenteAt("suspendidas")}
+        icono="tijeras"
+        color={a.tipo === "suspendida" ? "naranja" : "gris"}
+        titulo={a.titulo}
+        detalle={a.motivo}
+        alTocar={() => irAQuirofano("programados")}
+        etiqueta={a.texto}
+      />,
+    );
+  }
   for (const f of hay("falta") ? (g?.faltan ?? []) : []) {
     atencion.push(
       <RenglonAtencion
@@ -1444,6 +1504,7 @@ function Contenido({
       ...caderas.map((x) => x.estanciaId),
       ...esperanMucho.map((x) => x.estancia_id),
       ...fueraMucho.map((x) => x.estancia_id),
+      ...avisosSus.map((x) => x.estanciaId),
       ...sinAyuno.map((x) => x.estancia_id),
       ...pendientes.flatMap((x) =>
         x.pacientes
@@ -2316,7 +2377,22 @@ function Contenido({
   });
   // Hora de corte (18:00 de fábrica) de la lectura, no del reloj del aparato.
   const corteVencido = pasoElCorte(hoy.generado_en);
-  const contenidoManana =
+  // Las de mañana que se suspendieron o cancelaron: debajo de «Preparar para mañana», con su motivo.
+  const suspendidasManana = programados.dias.find((d) => d.enDias === 1)?.suspendidas ?? [];
+  const avisoManana = suspendidasManana.length ? (
+    <div data-suspendidas-manana="" className="flex flex-col gap-1.5 px-3.5 py-2.5 lg:px-3 lg:py-2">
+      {suspendidasManana.map((x) => (
+        <RenglonSuspendida
+          key={x.suspensionId}
+          s={x}
+          cama={camaCorta(x.cama, x.estanciaId)}
+          hoy={hoyFecha}
+          alAbrir={() => abrirFicha(x.estanciaId)}
+        />
+      ))}
+    </div>
+  ) : null;
+  const preparacionManana =
     hoy.preparar_manana.length === 0 ? (
       <p className="flex items-center gap-2.5 px-3.5 py-2.5 text-subencabezado text-texto-secundario lg:text-pie">
         <Icono nombre="calendario" tamano={16} grosor={2.2} className="text-texto-terciario" />
@@ -2408,6 +2484,15 @@ function Contenido({
       })
     );
 
+  const contenidoManana = avisoManana ? (
+    <>
+      {preparacionManana}
+      {avisoManana}
+    </>
+  ) : (
+    preparacionManana
+  );
+
   const contenidoProgramados = programados.dias.length ? (
     <div className={clases(TARJETA, "flex flex-col py-0.5")}>
       {programados.dias.map((d) => (
@@ -2423,7 +2508,15 @@ function Contenido({
             </span>
           </div>
           <div className="flex min-w-0 flex-col gap-1 lg:gap-0.5">
-            {d.remiteAManana ? (
+            {cuentaDelDia(d) ? (
+              <p
+                data-dia-cuenta=""
+                className="text-pie font-semibold text-texto-secundario lg:text-[11.5px]"
+              >
+                {cuentaDelDia(d)}
+              </p>
+            ) : null}
+            {d.pacientes.length === 0 ? null : d.remiteAManana ? (
               <button
                 type="button"
                 onClick={() => {
@@ -2467,6 +2560,16 @@ function Contenido({
                 </button>
               ))
             )}
+            {/* Las de ese día que se suspendieron o cancelaron: no se van sin rastro (0940). */}
+            {(d.suspendidas ?? []).map((x) => (
+              <RenglonSuspendida
+                key={x.suspensionId}
+                s={x}
+                cama={camaCorta(x.cama, x.estanciaId)}
+                hoy={hoyFecha}
+                alAbrir={() => abrirFicha(x.estanciaId)}
+              />
+            ))}
           </div>
         </div>
       ))}

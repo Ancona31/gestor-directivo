@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pantalla } from "@/componentes/ui";
-import { leerPendientesAntiguos } from "@/lib/datos/censo";
+import { leerPendientesAntiguos, leerSuspendidasDelPiso } from "@/lib/datos/censo";
 import { armarAntiguos } from "@/lib/dominio/censo";
 import {
   lesFaltaAlgo,
   listosParaProgramar,
   programadosPorDia,
 } from "@/lib/dominio/hoy/programacion";
+import { programadosConSuspendidas } from "@/lib/dominio/hoy/tablero";
 import {
   capturaDeLaPeticion,
   cargarGuardiaHoy,
@@ -60,6 +61,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
     modo,
     pase,
     asignados,
+    suspendidas,
   ] = await Promise.all([
     leerQuien(),
     cargarHoy(),
@@ -82,13 +84,22 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
       .catch(() => null),
     // Lo asignado a quien mira (0595): la franja «El jefe te asignó…».
     cargarMisAsignados(),
+    // Las cirugías suspendidas o canceladas (Quirófano, 0940), con su motivo: siguen a la vista en
+    // su día y avisan en «Requiere atención». Si falla, no se ven.
+    capturaDeLaPeticion()
+      .then(({ cliente }) => leerSuspendidasDelPiso(cliente))
+      .catch(() => []),
   ]);
   // Listos para programar (con los días que llevan listos) y programados por día: se arman aquí,
   // en la lectura del servidor, con los renglones del censo que ya recibe todo el personal.
   const ahora = lectura.ok ? lectura.datos.hoy.generado_en : "";
   const listos = lectura.ok ? listosParaProgramar(lectura.datos.censo.pacientes, ahora) : [];
   const programados = lectura.ok
-    ? programadosPorDia(lectura.datos.censo.pacientes, ahora)
+    ? programadosConSuspendidas(
+        programadosPorDia(lectura.datos.censo.pacientes, ahora),
+        suspendidas,
+        ahora,
+      )
     : { total: 0, dias: [] };
   // «Les falta algo» (a «Programar» le falta algo o algo lo detiene): la otra mitad de lo que espera fecha, con el
   // umbral de pendientes antiguos del servicio para el naranja.
@@ -138,6 +149,7 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
           lesFalta={lesFalta}
           antiguos={antiguos}
           programados={programados}
+          suspendidas={suspendidas}
           prioritarios={prioritarios}
           modo={modo}
           pase={{

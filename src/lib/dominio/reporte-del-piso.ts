@@ -29,6 +29,7 @@
 import type { CensoCrudo, FilaCenso, HoyEnElPisoCrudo } from "./censo/fila";
 import { normalizarConfig } from "./censo/config";
 import { lugarDe } from "./censo/espera";
+import { causaDeDemora } from "./censo/demora";
 import { estadoVisible } from "./censo/reglas";
 import { valoracionesDetenidas, valoracionesDetenidasConMotivo } from "./censo/valoraciones-jefe";
 import type { NodoHilo } from "./censo/hilo";
@@ -369,7 +370,7 @@ export function armarReporteDelPiso(e: EntradaReporte): ReporteDelPiso {
   const deAltaEnCama = ordenCamas(
     hoy.salidas.altas_detenidas.map((x) => ({
       cama: x.cama ?? SIN_CAMA,
-      detalle: x.causa?.trim() ? minusculaInicial(x.causa.trim()) : null,
+      detalle: causaDeDemora(x.causa) ? minusculaInicial(causaDeDemora(x.causa)!) : null,
     })),
   );
   const envio = pacientes.filter(esperaEnvio);

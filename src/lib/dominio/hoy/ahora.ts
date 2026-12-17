@@ -271,6 +271,9 @@ export function fraseDeMiPaciente(p: PacienteParaAhora): string {
         : `${a} le falta completar el protocolo`;
     case "egresar":
       return `${el} puede egresar`;
+    case "esperar_salida":
+      // Alta demorada guardada (p20): no necesita nada de nadie; se dice por qué sigue.
+      return `${el} no se ha ido: ${enMinuscula(s.texto.replace(/^En espera:\s*/, "") || "en espera")}`;
     case "marcar_salida":
       return `${a} le falta marcar su salida de quirófano`;
     case "actualizar_hoy":

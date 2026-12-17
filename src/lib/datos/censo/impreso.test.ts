@@ -573,6 +573,7 @@ describe("generar el censo impreso (servidor)", () => {
       "altas_iniciadas_vigentes",
       "asignaciones_de_pendientes",
       "censo_del_dia",
+      "demoras_de_alta",
       "estado_entrega",
       "fn_identidad",
       "fn_impreso_censo",

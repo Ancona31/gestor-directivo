@@ -32,6 +32,7 @@ export * from "./revaloracion";
 export * from "./valoraciones-jefe";
 export * from "./protocolo-inicio";
 export * from "./alta";
+export * from "./demora";
 export * from "./conjunto";
 export * from "./pedido";
 export * from "./agregar-pendiente";

@@ -167,6 +167,7 @@ export type ClaveAtencion =
   | "caderas"
   | "espera"
   | "fuera"
+  | "suspendidas"
   | "falta"
   | "ayuno"
   | "nuevos"
@@ -185,6 +186,11 @@ export interface EntradaAtencion {
   umbralEspera: number;
   fueraMucho: number;
   umbralFuera: number;
+  /**
+   * Cirugías de hoy o mañana que se suspendieron o cancelaron hoy (un renglón por cirugía, con su
+   * motivo; Quirófano, 0940). Informa: no pone el bloque en rojo.
+   */
+  suspendidas?: number;
   /** Quienes faltan en la guardia de hoy (un renglón por persona). */
   faltan: number;
   sinAyuno: number;
@@ -246,6 +252,17 @@ export function renglonesDeAtencion(e: EntradaAtencion): RenglonDeAtencion[] {
       renglones: 1,
       parte: `${e.fueraMucho} fuera de la unidad más de ${e.umbralFuera} h`,
       rojo: true,
+    });
+  if ((e.suspendidas ?? 0) > 0)
+    r.push({
+      clave: "suspendidas",
+      renglones: e.suspendidas!,
+      parte: plural(
+        e.suspendidas!,
+        "cirugía suspendida o cancelada",
+        "cirugías suspendidas o canceladas",
+      ),
+      rojo: false,
     });
   if (e.faltan > 0)
     r.push({

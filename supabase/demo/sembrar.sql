@@ -919,7 +919,8 @@ begin
         perform app.fn_resolver_pendiente(v_id);
         perform pg_temp.demo_fechar(p_e, now() - interval '70 hours', a);
       end if;
-      perform app.fn_cambiar_estado(p_e, 'alta_demorada', 'Sin ambulancia para el traslado a su domicilio');
+      -- La causa de ambulancia con el texto único del egreso y del embudo (1126).
+      perform app.fn_cambiar_estado(p_e, 'alta_demorada', 'Sin ambulancia');
       perform pg_temp.demo_fechar(p_e, now() - interval '50 hours', a);
       perform app.fn_crear_pendiente(p_e, 'solicitar_ambulancia');
       perform pg_temp.demo_fechar(p_e, now() - interval '49 hours', a);
