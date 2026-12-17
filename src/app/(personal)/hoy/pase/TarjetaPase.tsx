@@ -1,26 +1,22 @@
 "use client";
 
 /**
- * La tarjeta de un paciente en el pase de visita (propuesta §2.4; maqueta
- * docs/maquetas/pase-de-visita-y-modo-pendientes.html, `.tj` y `.tarjE`). La misma para residente,
- * médico de base y jefe: solo cambia el botón del renglón. «Le falta» se resume («… y 2 más»). Usa
- * las piezas de la ficha (chip de estado, «Sigue igual», `piso.resolver` con las hojas del ciclo,
- * corregir diagnóstico) para no divergir de ella.
+ * La tarjeta de un paciente en el pase de visita (propuesta §2.4; renovada en p16 con la maqueta
+ * aprobada de Ángel). La misma para residente, médico de base y jefe. Arriba, lo de siempre:
+ * cama, nombre, «Visto» (con Deshacer), chips, diagnóstico y plan, «Sin actualizar hoy», «Le
+ * falta», los laboratorios clave (cada uno abre su gráfica) y la evidencia reciente. Abajo, tres
+ * pestañas:
+ *  - Pendientes: se completan desde aquí (PendientesDelPase.tsx), se agregan en línea y abajo queda
+ *    «Hecho desde el último pase».
+ *  - Resultados: laboratorios por toma con su gráfica, estudios y valoraciones.
+ *  - Historial: todo el internamiento por día, con filtros (HistorialDelPase.tsx).
  *
- * n2 (Ángel, 8 dic; maqueta docs/especificacion/origen/maquetas/tarjeta-del-pase.html):
- *  - «Evidencia reciente» bajo los laboratorios (Evidencia.tsx): solo si hay fotos.
- *  - Los pendientes ya no se cortan con «y N más · abrir ficha»: la lista COMPLETA va en un
- *    recuadro que se desplaza por dentro (CajaDesplaza): en el teléfono, al menos 3 renglones y un
- *    asomo (menos con «Sigue igual», con la tira de evidencia o en pantallas bajas) y crece hasta
- *    ocupar el alto libre de la tarjeta; 5 en el iPad y la computadora. Prioritarios arriba y luego
- *    lo más reciente.
- *  - «Lo último» completo en el iPad y la computadora (recuadro de 5); en el teléfono, 2 renglones.
- *
- * En el teléfono la tarjeta tiene el alto que le deja la pantalla. Sus bloques NUNCA se encogen
- * (`shrink-0`): con alturas fijas y bloques encogibles, en un iPhone con la barra de Safari
- * (~580 px útiles) el diagnóstico quedaba cortado a media línea y los pendientes se dibujaban
- * encima de «Lo último» (4 dic). Si en una pantalla baja no cabe todo, la tarjeta se desplaza por
- * dentro; «＋ Pendiente» y «Visto» siguen fijos abajo y la barra, los filtros y la tira, arriba.
+ * Variantes (las decide PaseDeVisita por el ancho REAL del contenedor):
+ *  - `telefono`: una columna; la tarjeta se desplaza por dentro y las pestañas se quedan arriba.
+ *  - `ipad`: encabezado y, si la tarjeta es ancha, dos columnas (estado | laboratorios); pestañas
+ *    debajo.
+ *  - `comp` (Variante 1): sin pestañas; a la izquierda estado, laboratorios y la tabla por toma, a
+ *    la derecha los pendientes. El historial va en el panel fijo de la derecha de la pantalla.
  */
 import {
   BurbujaReprogramar,
@@ -39,29 +35,21 @@ import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   abreviaturaEspera,
-  ETIQUETA_PENDIENTE,
-  haceCuanto,
   nombreCorto,
   textoEsperaCama,
   textoManejoConjunto,
   textoVigencia,
-  type PendienteAbierto,
 } from "@/lib/dominio/censo";
 import {
-  accionDeRenglon,
   cuandoCorto,
-  cupoPendientes,
   franjaDe,
   labsClave,
-  marcaRenglon,
-  ordenarPendientesDelPase,
   resumirFalta,
   ultimaTomaLabs,
   type Franja,
   type VistosDe,
 } from "@/lib/dominio/pase/pase";
-import { contextoPendiente, usePiso } from "../../_piso/contexto";
-import { lineaDelTiempo } from "../../_piso/CicloPendiente";
+import { usePiso } from "../../_piso/contexto";
 import { HistoricoLaboratorios } from "../../_piso/HistoricoLaboratorios";
 import { FLECHA_TENDENCIA, type ClaveParametro } from "@/lib/dominio/historico-labs";
 import { CorregirDiagnostico } from "../../_piso/CorregirDiagnostico";
@@ -69,13 +57,25 @@ import { textoDiagnostico } from "../../_piso/Ficha";
 import { BotonSigueIgual } from "../../_piso/SigueIgual";
 import { textoSexo } from "../../_piso/piezas";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
-import { CajaDesplaza } from "./CajaDesplaza";
-import { TiraEvidencia, useEvidencia } from "./Evidencia";
+import { paredEnZona } from "@/lib/dominio/fechas";
+import { TiraEvidencia } from "./Evidencia";
+import { SeccionPendientes } from "./PendientesDelPase";
+import { SeccionResultados } from "./ResultadosDelPase";
+import { SeccionHistorial } from "./HistorialDelPase";
 
 export interface VistoLocal {
   id: string | null;
   visto_en: string;
 }
+
+export type SeccionTarjeta = "pendientes" | "resultados" | "historial";
+export type VarianteTarjeta = "telefono" | "ipad" | "comp";
+
+export const SECCIONES: { clave: SeccionTarjeta; etiqueta: string }[] = [
+  { clave: "pendientes", etiqueta: "Pendientes" },
+  { clave: "resultados", etiqueta: "Resultados" },
+  { clave: "historial", etiqueta: "Historial" },
+];
 
 export interface PropsTarjeta {
   p: PacienteDelCenso;
@@ -85,23 +85,23 @@ export interface PropsTarjeta {
   /** Cuándo se leyó (para «Hoy 08:12») y la zona de la unidad. */
   ahora: string;
   zona: string | null;
-  ultimos: string[];
-  variante: "telefono" | "mesa";
+  variante: VarianteTarjeta;
   /** Esta tarjeta es la de en medio (las de los lados no reciben atajos ni foco). */
   actual: boolean;
+  /** La pestaña abierta (la misma al cambiar de cama; la decide el pase). */
+  seccion: SeccionTarjeta;
+  alSeccion: (s: SeccionTarjeta) => void;
   alAbrirFicha: () => void;
+  /** «Tipo, para quién y más opciones…»: la hoja completa de agregar, con lo ya escrito. */
+  alAgregar: (texto: string) => void;
   alDeshacerVisto?: (() => void) | null;
-  /**
-   * Renglones de más (o de menos, si es negativo) que se ven en el recuadro de pendientes del
-   * teléfono: la regla de la propuesta (3, 2 o 1) está medida para 690 px de alto; con más alto se
-   * ven más y en una pantalla baja, uno menos (nunca menos de uno). El resto se desplaza.
-   */
-  cupoExtra?: number;
-  /** Botones fijos (solo en la mesa: en el teléfono van al pie de la pantalla). */
+  /** Botones fijos (en el iPad y la computadora; en el teléfono van al pie de la pantalla). */
   pie?: ReactNode;
   /** Pendientes que otra persona acaba de agregar o cambiar: se resaltan un instante (u4). */
   resaltados?: ReadonlySet<string>;
 }
+
+const DIEZ_MIN = 10 * 60_000;
 
 const TONO_FRANJA: Record<Franja["tono"], string> = {
   rojo: "bg-rojo-suave text-rojo-texto",
@@ -111,47 +111,37 @@ const TONO_FRANJA: Record<Franja["tono"], string> = {
   gris: "bg-relleno text-texto-secundario",
 };
 
-const DIEZ_MIN = 10 * 60_000;
-
 export function TarjetaPase({
   p,
   vistos,
   mioLocal,
   ahora,
   zona,
-  ultimos,
   variante,
   actual,
+  seccion,
+  alSeccion,
   alAbrirFicha,
+  alAgregar,
   alDeshacerVisto,
   pie,
-  cupoExtra = 0,
   resaltados,
 }: PropsTarjeta) {
   const piso = usePiso();
   const [dx, setDx] = useState(false);
   // Histórico de laboratorios (0710): se abre sobre el pase, sin salir de él.
   const [historico, setHistorico] = useState<ClaveParametro | null | false>(false);
-  const mesa = variante === "mesa";
+  const mesa = variante !== "telefono";
+  const comp = variante === "comp";
   const rol = piso.rol;
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
   const franja = franjaDe(p, ahora);
   const sinActualizar = p.siguientePaso.accion === "actualizar_hoy" && rol !== "medico_base";
-  const reloj = { hoy: diaDeGuardiaEn(ahora, zona), zona };
-  // La tira de evidencia ocupa ~1 renglón y medio: en el teléfono, el mínimo de la lista baja uno
-  // para que «Lo último» no quede fuera (si sobra alto, la lista crece igual: CajaDesplaza llenar).
-  const conEvidencia = useEvidencia(p.estancia_id, reloj).elementos.length > 0;
-  const cupo = mesa
-    ? 5
-    : Math.max(
-        1,
-        cupoPendientes({ conRecomendaciones: !!franja.recomendaciones, sinActualizar }) +
-          cupoExtra -
-          (conEvidencia ? 1 : 0),
-      );
+  const hoy = diaDeGuardiaEn(ahora, zona);
+  const reloj = { hoy, zona };
+  const diaPared = paredEnZona(new Date(ahora), zona).slice(0, 10);
   // Con «Sin actualizar hoy» a la vista, la franja diría lo mismo («Actualizar hoy»): no se repite.
   const conFranja = !(sinActualizar && p.siguientePaso.accion === "actualizar_hoy" && !p.grave);
-  const orden = ordenarPendientesDelPase(pendientes);
   const labs = labsClave(p, piso.configLabs);
   const toma = ultimaTomaLabs(p, piso.configLabs);
   const vigencia = p.vigencia_labs;
@@ -454,96 +444,6 @@ export function TarjetaPase({
     </div>
   );
 
-  const bloquePendientes = (
-    <div data-bloque-pendientes="" className={clases("flex flex-col", !mesa && "grow")}>
-      <div className="flex items-baseline justify-between text-leyenda-2 font-bold tracking-[0.05em] text-texto-terciario uppercase">
-        <span>Pendientes · {pendientes.length}</span>
-        <button
-          type="button"
-          tabIndex={actual ? 0 : -1}
-          onClick={alAbrirFicha}
-          className="boton-resorte text-pie font-semibold tracking-normal text-acento normal-case"
-        >
-          Ficha
-        </button>
-      </div>
-      {pendientes.length === 0 ? (
-        <Renglon
-          marca="vacio"
-          titulo="Sin pendientes abiertos"
-          detalle="Agrega lo que salga en el pase"
-        />
-      ) : (
-        // La lista completa, sin salir del pase (Ángel, 8 dic): se desplaza por dentro.
-        <CajaDesplaza
-          filas={cupo}
-          total={orden.length}
-          altoFila={44}
-          // En el teléfono, el cupo es el mínimo y la lista ocupa el alto libre de la tarjeta.
-          llenar={!mesa}
-          etiqueta={`Pendientes de ${p.paciente.nombre}, se desplaza`}
-          data-caja-pendientes=""
-          className="-mx-1.5 px-1.5"
-        >
-          {orden.map((x, i) => (
-            <RenglonPendiente
-              key={x.id}
-              primero={i === 0}
-              p={p}
-              x={x}
-              actual={actual}
-              alCorregir={() => setDx(true)}
-              resaltar={resaltados?.has(x.id) ?? false}
-            />
-          ))}
-        </CajaDesplaza>
-      )}
-    </div>
-  );
-
-  const bloqueUltimo = (
-    <div
-      data-bloque-ultimo=""
-      className={clases(
-        "border-t-[0.5px] border-separador pt-1.5 text-leyenda leading-[1.35] text-texto-secundario",
-        !mesa && "mt-auto",
-      )}
-    >
-      <b className="block text-leyenda-2 font-bold tracking-[0.05em] text-texto-terciario uppercase">
-        Lo último
-      </b>
-      {ultimos.length === 0 ? (
-        <span className="block truncate">Nada registrado en los últimos días</span>
-      ) : mesa ? (
-        // Completo en el iPad y la computadora (n2): cinco a la vista y se desplaza.
-        <CajaDesplaza
-          filas={5}
-          total={ultimos.length}
-          altoFila={16}
-          etiqueta={`Lo último de ${p.paciente.nombre}, se desplaza`}
-          enfocable={actual}
-          data-caja-ultimo=""
-        >
-          {ultimos.map((u) => (
-            <span key={u} className="block truncate">
-              {u}
-            </span>
-          ))}
-        </CajaDesplaza>
-      ) : (
-        // En el teléfono, dos renglones (el jefe, 8 dic: que la tarjeta no crezca de más).
-        ultimos.slice(0, 2).map((u, i) => (
-          <span
-            key={u}
-            className={clases("block truncate", i > 0 && "[@media(max-height:670px)]:hidden")}
-          >
-            {u}
-          </span>
-        ))
-      )}
-    </div>
-  );
-
   // Evidencia reciente (n2): solo aparece si hay fotos; solo la tarjeta visible abre las suyas.
   const evidencia = (
     <TiraEvidencia
@@ -556,52 +456,127 @@ export function TarjetaPase({
     />
   );
 
+  const seccionPendientes = (
+    <SeccionPendientes
+      p={p}
+      actual={actual}
+      conTitulo={comp}
+      alAbrirFicha={alAbrirFicha}
+      alAgregar={alAgregar}
+      alCorregir={() => setDx(true)}
+      resaltados={resaltados}
+      ahora={ahora}
+      hoy={hoy}
+      zona={zona}
+    />
+  );
+  const comunSecciones = {
+    estanciaId: p.estancia_id,
+    paciente: p.paciente.nombre,
+    actual,
+    hoy,
+    diaPared,
+    zona,
+    alGrafica: (k: ClaveParametro | null) => setHistorico(k),
+  };
+  const contenido =
+    seccion === "pendientes" ? (
+      seccionPendientes
+    ) : seccion === "resultados" ? (
+      <SeccionResultados {...comunSecciones} compacto={false} />
+    ) : (
+      <SeccionHistorial
+        {...comunSecciones}
+        cama={p.cama}
+        ingresoEn={p.ingreso_en}
+        enPanel={false}
+      />
+    );
+  const pestanas = (
+    <PestanasTarjeta
+      seccion={seccion}
+      alSeccion={alSeccion}
+      cuentaPendientes={pendientes.length}
+      actual={actual}
+      alAbrirFicha={alAbrirFicha}
+      fija={!mesa}
+    />
+  );
+  const panel = (
+    <div
+      role="tabpanel"
+      aria-label={SECCIONES.find((x) => x.clave === seccion)?.etiqueta}
+      data-panel-seccion={seccion}
+      className="min-w-0"
+    >
+      {contenido}
+    </div>
+  );
+  const estado = (
+    <>
+      <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
+      {chips}
+      {diagnostico}
+      {sigueIgual}
+      {conFranja ? bandaFranja : null}
+    </>
+  );
+
   return (
     <article
       aria-label={`${p.cama ? `Cama ${p.cama}` : espera ? textoEsperaCama(espera) : "Sin cama"}, ${p.paciente.nombre}`}
       aria-hidden={!mesa && !actual ? true : undefined}
       inert={!mesa && !actual ? true : undefined}
       data-tarjeta-pase={p.estancia_id}
+      data-variante={variante}
       data-actual={actual ? "" : undefined}
       className={clases(
-        "esquina-continua min-w-0 bg-superficie",
+        "esquina-continua @container/tarjeta min-w-0 bg-superficie",
         mesa
-          ? "grid grid-cols-1 content-start overflow-hidden gap-x-6 gap-y-3 rounded-[20px] p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+          ? "flex flex-col gap-3 rounded-[20px] p-5"
           : // Ningún bloque se encoge; si no cabe, se desplaza por dentro (sin arrastrar la página).
-            "flex flex-col gap-1.5 overflow-y-auto overscroll-y-contain rounded-[22px] px-3.5 py-3 *:shrink-0",
+            "flex flex-col gap-1.5 overflow-y-auto overscroll-y-contain rounded-[22px] px-3.5 pt-3 pb-4 *:shrink-0",
       )}
     >
-      {mesa ? (
+      {cabeza}
+      {variante === "telefono" ? (
         <>
-          <div className="xl:col-span-2">{cabeza}</div>
-          <div className="flex min-w-0 flex-col gap-2.5">
-            <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
-            {chips}
-            {diagnostico}
-            {sigueIgual}
-            {conFranja ? bandaFranja : null}
-            {bloqueLabs}
-            {evidencia}
-            {bloqueUltimo}
-          </div>
-          <div className="flex min-w-0 flex-col gap-3">
-            {bloquePendientes}
-            {pie}
-          </div>
-        </>
-      ) : (
-        <>
-          {cabeza}
-          <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
-          {chips}
-          {diagnostico}
-          {sigueIgual}
-          {conFranja ? bandaFranja : null}
+          {estado}
           {bloqueLabs}
           {evidencia}
-          {bloquePendientes}
-          {bloqueUltimo}
+          {pestanas}
+          {panel}
         </>
+      ) : variante === "ipad" ? (
+        <>
+          <div className="grid grid-cols-1 gap-x-5 gap-y-2.5 @min-[34rem]/tarjeta:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-2.5">{estado}</div>
+            <div className="flex min-w-0 flex-col gap-2.5">
+              {bloqueLabs}
+              {evidencia}
+            </div>
+          </div>
+          {pestanas}
+          {panel}
+          {pie}
+        </>
+      ) : (
+        // Dos columnas con la tarjeta ancha (estado y tabla | pendientes); angosta, una sola con
+        // los pendientes antes de la tabla por toma.
+        <div className="grid grid-cols-1 gap-x-6 gap-y-4 @min-[44rem]/tarjeta:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+          <div className="flex min-w-0 flex-col gap-2.5">
+            {estado}
+            {bloqueLabs}
+            {evidencia}
+          </div>
+          <div className="flex min-w-0 flex-col gap-3 @min-[44rem]/tarjeta:col-start-2 @min-[44rem]/tarjeta:row-span-2 @min-[44rem]/tarjeta:row-start-1">
+            {seccionPendientes}
+            {pie}
+          </div>
+          <div className="min-w-0 @min-[44rem]/tarjeta:col-start-1">
+            <SeccionResultados {...comunSecciones} compacto />
+          </div>
+        </div>
       )}
       {dx ? <CorregirDiagnostico abierto={dx} alCerrar={() => setDx(false)} p={p} /> : null}
       {historico !== false ? (
@@ -617,116 +592,87 @@ export function TarjetaPase({
   );
 }
 
-const PUNTO: Record<ReturnType<typeof marcaRenglon> | "vacio", string> = {
-  abierto: "bg-acento-solido",
-  en_curso: "border-2 border-naranja-texto",
-  prioritario: "bg-rojo",
-  vacio: "bg-verde",
-};
-
-function Renglon({
-  marca,
-  titulo,
-  detalle,
-  boton,
-  primero = true,
-  resaltar = false,
+/**
+ * Las tres pestañas, con el aspecto del control segmentado. Con flechas izquierda/derecha se pasa
+ * de una a otra (el pase deja las flechas al grupo, como con los filtros).
+ */
+function PestanasTarjeta({
+  seccion,
+  alSeccion,
+  cuentaPendientes,
+  actual,
+  alAbrirFicha,
+  fija,
 }: {
-  primero?: boolean;
-  marca: keyof typeof PUNTO;
-  titulo: string;
-  detalle: ReactNode;
-  boton?: ReactNode;
-  resaltar?: boolean;
+  seccion: SeccionTarjeta;
+  alSeccion: (s: SeccionTarjeta) => void;
+  cuentaPendientes: number;
+  actual: boolean;
+  alAbrirFicha: () => void;
+  /** En el teléfono se queda arriba al desplazar la tarjeta. */
+  fija: boolean;
 }) {
+  const mover = (d: number) => {
+    const i = SECCIONES.findIndex((x) => x.clave === seccion);
+    const s = SECCIONES[(i + d + SECCIONES.length) % SECCIONES.length].clave;
+    alSeccion(s);
+  };
   return (
     <div
-      data-en-vivo={resaltar ? "" : undefined}
       className={clases(
-        "grid min-h-[37px] grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2.5 py-1",
-        !primero && "border-t-[0.5px] border-separador",
-        // El tinte llega hasta el borde de la tarjeta sin mover el texto.
-        resaltar && "resalte-en-vivo -mx-1.5 px-1.5",
+        "flex items-center gap-2 bg-superficie",
+        fija && "sticky top-0 z-[2] -mx-3.5 px-3.5 py-1.5",
       )}
     >
-      <i aria-hidden="true" className={clases("size-[9px] rounded-full", PUNTO[marca])} />
-      <div className="min-w-0">
-        <b className="block truncate text-subencabezado leading-tight font-semibold text-texto">
-          {titulo}
-        </b>
-        <small
-          className="block truncate text-leyenda text-texto-secundario"
-          suppressHydrationWarning
-        >
-          {detalle}
-        </small>
+      <div
+        role="tablist"
+        aria-label="Secciones del paciente"
+        data-pestanas-pase=""
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            mover(e.key === "ArrowRight" ? 1 : -1);
+          }
+        }}
+        className="grid min-w-0 flex-1 grid-cols-3 gap-0.5 rounded-[10px] bg-relleno p-0.5"
+      >
+        {SECCIONES.map((x) => {
+          const sel = x.clave === seccion;
+          return (
+            <button
+              key={x.clave}
+              type="button"
+              role="tab"
+              aria-selected={sel}
+              tabIndex={actual && sel ? 0 : -1}
+              data-pestana={x.clave}
+              onClick={() => alSeccion(x.clave)}
+              className={clases(
+                "inline-flex min-h-8 min-w-0 items-center justify-center gap-1 truncate rounded-[8px] px-1.5 text-pie font-semibold transition-[background-color,box-shadow] duration-200",
+                sel
+                  ? "bg-superficie text-texto shadow-[0_1px_3px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.04)]"
+                  : "text-texto-secundario",
+              )}
+            >
+              {x.etiqueta}
+              {x.clave === "pendientes" && cuentaPendientes ? (
+                <span className="text-leyenda text-texto-terciario tabular-nums">
+                  {cuentaPendientes}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
       </div>
-      {boton ?? <span />}
-    </div>
-  );
-}
-
-const CLASE_BOTON =
-  "boton-resorte relative inline-flex min-h-[30px] items-center rounded-full bg-acento-suave px-3 text-pie font-bold whitespace-nowrap text-acento after:absolute after:-inset-1 after:content-['']";
-
-function RenglonPendiente({
-  p,
-  x,
-  actual,
-  alCorregir,
-  primero,
-  resaltar,
-}: {
-  primero: boolean;
-  p: PacienteDelCenso;
-  x: PendienteAbierto;
-  actual: boolean;
-  alCorregir: () => void;
-  resaltar: boolean;
-}) {
-  const piso = usePiso();
-  const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
-  const accion = accionDeRenglon(x, piso.rol, p.estancia_id);
-  const detalle = [
-    x.prioritario ? "Prioritario" : null,
-    lineaDelTiempo(x) ?? `Desde ${haceCuanto(x.nacio_en ?? x.creado_en)}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const comun = {
-    "data-renglon-accion": accion.como,
-    "aria-label": `${accion.etiqueta}: ${texto}`,
-    tabIndex: actual ? 0 : -1,
-    className: CLASE_BOTON,
-  };
-  const boton =
-    accion.como === "embudo" && accion.ruta ? (
-      <EnlaceTransicion href={accion.ruta} transicion="presentar" {...comun}>
-        {accion.etiqueta}
-      </EnlaceTransicion>
-    ) : (
       <button
         type="button"
-        {...comun}
-        onClick={() =>
-          accion.como === "diagnostico"
-            ? alCorregir()
-            : accion.como === "asignar"
-              ? piso.asignar(x.id, texto, contextoPendiente(p, x))
-              : piso.resolver(x.id, texto, contextoPendiente(p, x))
-        }
+        tabIndex={actual ? 0 : -1}
+        onClick={alAbrirFicha}
+        data-abrir-ficha=""
+        className="boton-resorte shrink-0 px-1 text-pie font-semibold text-acento"
       >
-        {accion.etiqueta}
+        Ficha
       </button>
-    );
-  return (
-    <Renglon
-      primero={primero}
-      marca={marcaRenglon(x)}
-      titulo={texto}
-      detalle={detalle}
-      boton={boton}
-      resaltar={resaltar}
-    />
+    </div>
   );
 }

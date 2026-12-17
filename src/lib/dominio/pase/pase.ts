@@ -311,10 +311,22 @@ export function cupoPendientes(o: { conRecomendaciones: boolean; sinActualizar: 
 export type RolPase = "jefe" | "medico_base" | "residente" | null;
 
 /**
+ * ¿Quien mira completa pendientes desde el pase? (p16; decisión de Ángel, 16 dic: «Jefe, médico de
+ * base y residente deben poder completar pendientes desde el pase. Todo lo pueden hacer.»). El jefe
+ * y el residente, sí. El médico de base, todavía no: la base lo rechaza
+ * (`app.exigir_quien_completa`, 0401: «Los médicos de base no completan pendientes»), así que en el
+ * pase sigue asignando hasta que una migración cambie esa regla.
+ */
+export function completaEnPase(rol: RolPase): boolean {
+  return rol !== "medico_base";
+}
+
+/**
  * El botón de un renglón (§2.2 y §2.5). `como`:
  * - "embudo": se resuelve en su pantalla (`ruta`), para todos.
  * - "asignar": el médico de base y el jefe asignan (decisiones 3 y 5 del 3 dic); la hoja es la
- *   de la ficha (`piso.resolver`).
+ *   de la ficha (`piso.resolver`). En el pase (`enPase`, p16) el jefe completa como el residente;
+ *   el médico de base sigue asignando (`completaEnPase`).
  * - "diagnostico": el residente lo resuelve corrigiendo el diagnóstico.
  * - "resolver": el ciclo del pendiente (imprimir, recabar, capturar, contestar, hecho).
  */
@@ -323,15 +335,16 @@ export function accionDeRenglon(
     Partial<Pick<PendienteAbierto, "origen" | "datos">>,
   rol: RolPase,
   estanciaId: string,
+  o: { enPase?: boolean } = {},
 ): { etiqueta: string; como: "embudo" | "asignar" | "diagnostico" | "resolver"; ruta?: string } {
+  const asigna = o.enPase ? !completaEnPase(rol) : rol === "jefe" || rol === "medico_base";
   // «Cerrar la cirugía»: el jefe y el médico de base lo asignan como los demás (p2); quien completa
   // abre el cierre de Quirófano (p1: se cierra haciendo).
-  if ((rol === "jefe" || rol === "medico_base") && cirugiaPorCerrar(x))
-    return { etiqueta: "Asignar", como: "asignar" };
+  if (asigna && cirugiaPorCerrar(x)) return { etiqueta: "Asignar", como: "asignar" };
   // Su embudo o el cierre de Quirófano.
   const embudo = destinoDePendiente(x, estanciaId);
   if (embudo) return { etiqueta: embudo.etiqueta, como: "embudo", ruta: embudo.href };
-  if (rol === "jefe" || rol === "medico_base") return { etiqueta: "Asignar", como: "asignar" };
+  if (asigna) return { etiqueta: "Asignar", como: "asignar" };
   if (esPendienteDeDiagnostico(x.tipo)) return { etiqueta: "Corregir", como: "diagnostico" };
   if (PREGUNTA_DE_PENDIENTE[x.tipo]) return { etiqueta: "Contestar", como: "resolver" };
   const tiempo = tiempoDe(x);

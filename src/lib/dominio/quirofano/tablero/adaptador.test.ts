@@ -268,6 +268,8 @@ describe("adaptarTablero", () => {
     expect(p2.avisos).toEqual(["Plaquetas 132 mil, menor de 150 mil"]);
     expect(p3.requiereMaterial).toBe(true);
     expect(p3.material).toBeNull();
+    // 0980: sin la respuesta de Piso es «sin contestar» (null).
+    expect(p2.materialRespuesta).toBeNull();
     expect(p3.detenido).toEqual({
       titulo: "Falta pedir el material",
       detalle: "Pídelo",
@@ -282,6 +284,21 @@ describe("adaptarTablero", () => {
     expect(a.acomodo.piso).toEqual(["e3"]);
     expect(a.acomodo.externa).toBeNull();
     expect(a.colas.suspendidas).toEqual([]);
+  });
+
+  it("la cola de Piso lleva lo que contestó «¿Requiere material?» (0980)", () => {
+    const a = adaptarTablero(
+      tablero(),
+      [
+        piso({ estancia_id: "n", material: null, material_respuesta: false }),
+        piso({ estancia_id: "s", material: null, material_respuesta: null }),
+      ],
+      [],
+    );
+    expect(a.colas.piso.map((p) => [p.id, p.materialRespuesta, p.requiereMaterial])).toEqual([
+      ["n", false, false],
+      ["s", null, false],
+    ]);
   });
 
   it("la cola de consulta externa (forma de app.cola_externa) usa el id de la cirugía", () => {

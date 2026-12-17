@@ -120,6 +120,8 @@ export interface PacienteCola {
   material?: MaterialVista | null;
   /** Requiere material y aún no se pide (va a «Detenidos»). */
   requiereMaterial?: boolean;
+  /** Piso: lo que contestó «¿Requiere material?» (true Sí, false No, null sin contestar). */
+  materialRespuesta?: boolean | null;
   sangre?: Sangre | null;
   /** Tipo de sangre del expediente: la hoja de programar lo precarga. */
   tipoSangreExpediente?: Sangre["tipo"] | null;
@@ -190,6 +192,11 @@ export interface DatosProgramar extends LugarSala {
   cirujano: string;
   sangre: Sangre | null;
   notas: string;
+  /**
+   * Piso: el material que se pide junto con programar (0980), si quien programa lo agregó o lo
+   * cambió en la hoja; «» es «Material a medida». Sin él, el material no se toca.
+   */
+  material?: string;
 }
 
 /** Respuesta de una acción del tablero (la conexión real la da Q2A). */

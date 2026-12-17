@@ -29,6 +29,7 @@ export const metadata: Metadata = { title: "Quirófano" };
 /** Lo que se lee de una vez: hasta 62 días (lo que admite la base), desde el lunes o el día 1. */
 const RANGO_DIAS = 62;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VISTAS: readonly VistaTablero[] = ["dia", "semana", "mes"];
 
 /**
@@ -36,6 +37,7 @@ const VISTAS: readonly VistaTablero[] = ["dia", "semana", "mes"];
  * (Piso, Consulta externa, Suspendidas) y el tablero Día | Semana | Mes con las salas y SOLO las
  * cirugías del servicio (las suyas en sala colegiada, aparte). Jefe y suplente programan y mueven;
  * médicos de base y residentes ven. `?vista=dia|semana|mes&fecha=AAAA-MM-DD` abre ahí.
+ * `?programar=<estancia>` (el botón «Programar» del censo) abre con ese paciente de Piso tomado.
  *
  * Día de quirófano (Q3A; quirofano-dia.md §1): la vista Día lleva su franja (tentativa o
  * publicada, «Publicar», hoja del día y hojas quirúrgicas). El tablero con arrastre sigue ahí: lo
@@ -75,6 +77,11 @@ async function Contenido({
     : undefined;
   const fechaPedida =
     typeof busqueda.fecha === "string" && FECHA.test(busqueda.fecha) ? busqueda.fecha : null;
+  // «Programar» desde el censo: el paciente de Piso llega tomado (su estancia).
+  const programar =
+    typeof busqueda.programar === "string" && UUID.test(busqueda.programar)
+      ? busqueda.programar.toLowerCase()
+      : null;
 
   // «Hoy» de la unidad lo da la base; primero una lectura corta para saberlo.
   const { data: hoyBd } = await cliente.schema("app").rpc("tablero_servicio", {
@@ -142,6 +149,7 @@ async function Contenido({
           fechaInicial={centro}
           vistaInicial={vista}
           solicitaExterna={puedeSolicitarExterna(quien.tipo)}
+          programarInicial={programar}
           urgencias={
             urgencias ? (
               <BotonUrgencias
