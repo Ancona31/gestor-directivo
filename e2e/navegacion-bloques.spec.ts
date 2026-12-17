@@ -34,7 +34,7 @@ test.describe("escritorio", () => {
   test("el jefe aterriza en el tablero del servicio, con estado vacío digno", async ({ page }) => {
     const j = await sembrarJefatura();
     // Nada que resolver: la guardia que se debe (0592: de 07:00 a 07:00, a cualquier hora) ya la
-    // entregó su residente, a tiempo; si no, sale en «Solo tú lo resuelves» (0581) y, entregada
+    // entregó su residente, a tiempo; si no, sale en «Pide tu decisión» (0581) y, entregada
     // tarde o por el jefe, cuenta en «Entregas no hechas» (0222, 0592).
     horaLocalDelServicio(j.servicioId, 3);
     psql(`insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde,
@@ -49,20 +49,20 @@ test.describe("escritorio", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
     ).toBeVisible();
-    // Tablero v2 (2 dic, puntos 28–31): «Solo tú lo resuelves» y los cuatro bloques.
-    await expect(page.getByRole("region", { name: "Solo tú lo resuelves" })).toContainText(
-      "Nada por resolver",
+    // Tablero del servicio (17 dic): «Pide tu decisión», el calendario, Piso, Administrativo e
+    // Indicadores.
+    await expect(page.getByRole("region", { name: "Pide tu decisión" })).toContainText(
+      "Nada espera tu decisión.",
     );
+    await expect(page.getByRole("region", { name: "Calendario del servicio" })).toBeVisible();
     const piso = page.getByRole("region", { name: "Piso", exact: true });
     await expect(piso).toBeVisible();
     await expect(piso.locator("[data-cifra='graves']")).toContainText("Ninguno");
     await expect(page.getByRole("region", { name: "Administrativo" })).toBeVisible();
-    // Los que aún no existen: punteados, «En construcción», sin una sola cifra.
-    for (const n of ["Quirófano", "Indicadores"]) {
-      const b = page.getByRole("region", { name: `${n}: en construcción` });
-      await expect(b).toContainText("En construcción");
-      await expect(b).not.toContainText(/\d/);
-    }
+    // Lo que aún no existe: punteado, «En construcción», sin una sola cifra.
+    const indicadores = page.getByRole("region", { name: "Indicadores: en construcción" });
+    await expect(indicadores).toContainText("En construcción");
+    await expect(indicadores).not.toContainText(/\d/);
     // Sin listas de pacientes ni pendientes en el tablero.
     await expect(page.getByRole("region", { name: "Pendientes del piso" })).toHaveCount(0);
     // Una sola puerta por bloque: Piso lleva a Resumen de piso.

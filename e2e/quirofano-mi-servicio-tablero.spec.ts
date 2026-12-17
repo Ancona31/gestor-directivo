@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { resolve } from "node:path";
 import { guardarCaptura } from "./apoyo/captura";
 import { colisiones } from "./apoyo/colisiones";
@@ -699,6 +699,232 @@ test.describe("el detalle de cada hora no tapa la barra", () => {
     }
   });
 });
+
+/* ── QC1 · El color del evento es el de su estado ─────────────────────────────────────────────── */
+
+/**
+ * Una cirugía en cada estado, todas de MAÑANA (nada depende del día ni de la hora): programada de
+ * Piso, programada de consulta externa, operada (cerrada como realizada), suspendida y cancelada
+ * (con app.fn_suspender, como el cierre). Las dos últimas liberan su programación.
+ */
+async function sembrarEstados(e: Escenario) {
+  const medico = await dispositivoDe(e.servicioId, e.j.medicos[0]);
+  const jefe = await clienteJefe(e.j);
+  const hace = fecha(psql(`select '${e.hoy}'::date - 5`));
+  const suf = e.s.sufijo;
+  const nombre = {
+    piso: `Paciente Prueba Piso ${suf}`,
+    externa: `Paciente Prueba Externa ${suf}`,
+    operada: `Paciente Prueba Operada ${suf}`,
+    suspendida: `Paciente Prueba Suspendida ${suf}`,
+    cancelada: `Paciente Prueba Cancelada ${suf}`,
+  };
+  const instante = async (minuto: number) =>
+    String(
+      (await jefe.schema("app").rpc("instante_quirofano", { p_fecha: e.manana, p_minuto: minuto }))
+        .data,
+    );
+  const externa = async (paciente: string, minuto: number) => {
+    const { data, error } = await medico.schema("app").rpc("fn_solicitar_externa", {
+      p_paciente: { nss: nssFicticio(), agregado: "1M1980OR", nombre: paciente, edad: 40 },
+      p_cirugia: {
+        diagnostico_cie10: "S52.5",
+        diagnostico_texto: "Fractura de radio distal",
+        procedimiento_cie9: "79.32",
+        procedimiento_texto: "RAFI de radio",
+        prioritaria: false,
+        ruta: "ambulatoria",
+      },
+      p_protocolo: {
+        laboratorios: { ok: true, fecha: hace },
+        vpo: { ok: true, fecha: hace },
+        vpa: { ok: true, fecha: hace },
+      },
+      p_incapacidad: { tiene: true, tipo: "riesgo_trabajo", inicio: hace },
+      p_material: { requiere: true, texto: "Placa bloqueada" },
+      p_clave: randomUUID(),
+    });
+    expect(error).toBeNull();
+    const cirugia = uuid(
+      psql(`select cirugia_id from public.solicitudes_externa where id = '${uuid(String(data))}'`),
+    );
+    const { error: e2 } = await jefe.schema("app").rpc("fn_programar", {
+      p_cirugia: cirugia,
+      p_estancia: null as unknown as string,
+      p_sala: e.salaId,
+      p_inicio: await instante(minuto),
+      p_duracion_min: 60,
+      p_sangre: { paquetes: 2, tipo: "O-" } as unknown as string,
+      p_clave: randomUUID(),
+    });
+    expect(e2).toBeNull();
+    return cirugia;
+  };
+  // Programada de Piso (cama, laboratorios en orden): por su estancia.
+  const estancia = await pacienteListo(e, nombre.piso, "431");
+  const { error: ePiso } = await jefe.schema("app").rpc("fn_programar", {
+    p_cirugia: null as unknown as string,
+    p_estancia: estancia,
+    p_sala: e.salaId,
+    p_inicio: await instante(480),
+    p_duracion_min: 60,
+    p_clave: randomUUID(),
+  });
+  expect(ePiso).toBeNull();
+  await externa(nombre.externa, 600);
+  const operada = await externa(nombre.operada, 720);
+  // Cerrada como realizada (lo que deja el cierre en la cirugía; su programación sigue viva).
+  psql(`update public.cirugias set estado = 'realizada', cerrada_en = now(), cerrada_via = 'mano',
+               entrada_quirofano = now() - interval '2 hours', salida_quirofano = now() - interval '1 hour'
+         where id = '${operada}'`);
+  for (const tipo of ["suspendida", "cancelada"] as const) {
+    const cirugia = await externa(nombre[tipo], tipo === "suspendida" ? 900 : 1020);
+    const { error } = await jefe.schema("app").rpc("fn_suspender", {
+      p_cirugia: cirugia,
+      p_tipo: tipo,
+      p_causa: tipo === "suspendida" ? "falta_insumos" : "negativa_paciente",
+    });
+    expect(error).toBeNull();
+  }
+  return nombre;
+}
+
+/** El color que de verdad pinta la tarjeta (su `--oc`) contra el token del sistema. */
+async function colorDe(tarjeta: Locator, token: string) {
+  return tarjeta.evaluate(
+    (el, t) => ({
+      oc: getComputedStyle(el).getPropertyValue("--oc").trim(),
+      token: getComputedStyle(el).getPropertyValue(t).trim(),
+    }),
+    token,
+  );
+}
+
+test.describe("QC1 · el color del evento es el de su estado", () => {
+  test.setTimeout(900_000);
+
+  test("programada (piso y externa), operada; suspendida y cancelada salen del tablero; sin choques", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const n = await sembrarEstados(e);
+    await entrarJefe(page, e.j);
+    for (const vista of ["semana", "dia"] as const) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto(`/quirofano?vista=${vista}&fecha=${e.manana}`);
+      await expect(tablero(page)).toBeVisible();
+      const tarjeta = (nombre: string) =>
+        tablero(page).locator(".qx-cx[data-cirugia]", { hasText: nombre });
+      for (const tema of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: tema });
+        for (const [k, tono] of [
+          ["piso", "piso"],
+          ["externa", "externa"],
+          ["operada", "operada"],
+        ] as const) {
+          const t = tarjeta(n[k]);
+          await expect(t, `${vista} · ${tema} · ${k}`).toHaveAttribute("data-tono-evento", tono);
+          const c = await colorDe(t, `--color-cirugia-${tono}`);
+          expect(c.oc, `${vista} · ${tema} · ${k}: --oc es el token`).toBe(c.token);
+          expect(c.oc).not.toBe("");
+        }
+        // Piso azul y externa turquesa, como siempre; operada verde: tres colores distintos.
+        const oc = await Promise.all(
+          (["piso", "externa", "operada"] as const).map((k) =>
+            tarjeta(n[k]).evaluate((el) => getComputedStyle(el).getPropertyValue("--oc").trim()),
+          ),
+        );
+        expect(new Set(oc).size).toBe(3);
+      }
+      await page.emulateMedia({ colorScheme: "light" });
+      // La operada lo dice con palabra e icono con burbuja (no solo con color), sin atenuarse.
+      const op = tarjeta(n.operada);
+      await expect(op).toHaveAttribute("aria-label", /\. Operada\. Ver detalle$/);
+      await expect(op.locator('[data-resultado="operada"] [role="img"]')).toHaveAttribute(
+        "aria-label",
+        "Operada",
+      );
+      expect(await op.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+      // Las programadas no llevan marca de resultado; las marcas de siempre siguen (cama, RT).
+      await expect(tarjeta(n.piso).locator("[data-resultado]")).toHaveCount(0);
+      await expect(tarjeta(n.piso).getByRole("img", { name: /^Hospitalizado/ })).toBeVisible();
+      await expect(tarjeta(n.externa).locator("[data-resultado]")).toHaveCount(0);
+      // HOY: la suspendida y la cancelada salen del tablero (su programación se libera) y su
+      // hueco queda libre. QC1 no lo cambia (lo decide Ángel).
+      await expect(tarjeta(n.suspendida)).toHaveCount(0);
+      await expect(tarjeta(n.cancelada)).toHaveCount(0);
+      await expect(tablero(page).locator('[data-tono-evento="suspendida"]')).toHaveCount(0);
+      await expect(tablero(page).locator('[data-tono-evento="cancelada"]')).toHaveCount(0);
+      // El detalle de la operada: «Operada» en verde.
+      await op.click();
+      const detalle = page.locator("[data-detalle]").filter({ visible: true }).first();
+      await expect(detalle.locator('[data-estado-detalle="realizada"]')).toHaveText("Operada");
+      await expect(detalle.locator('[data-estado-detalle="realizada"]')).toHaveAttribute(
+        "data-tono",
+        "verde",
+      );
+      await page.keyboard.press("Escape");
+      // Cero colisiones a 1440, 1280, 820 y 390, claro y oscuro.
+      for (const ancho of [1440, 1280, 820, 390])
+        for (const tema of ["light", "dark"] as const) {
+          await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+          await page.emulateMedia({ colorScheme: tema });
+          await page.waitForTimeout(250);
+          await sinChoques(page, `QC1 · ${vista} · ${ancho} · ${tema}`);
+        }
+    }
+    // La suspendida vuelve a su pestaña de la cola, como siempre; la cancelada a ninguna.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(`/quirofano?vista=semana&fecha=${e.manana}`);
+    await botonCola(page).click();
+    await cajon(page)
+      .getByRole("button", { name: /^Suspendidas/ })
+      .click();
+    await expect(cajon(page).locator("[data-fila-cola]", { hasText: n.suspendida })).toBeVisible();
+    await expect(cajon(page).getByText(n.cancelada)).toHaveCount(0);
+    await capturasQc1(page, e, "mi-servicio");
+  });
+});
+
+/**
+ * Capturas para el jefe (solo con CAPTURAS_QC1=<carpeta fuera del repo>): Semana y Día de mañana,
+ * escritorio y teléfono, claro y oscuro, a escala 2.
+ */
+async function capturasQc1(page: Page, e: Escenario, nombre: string) {
+  const dir = process.env.CAPTURAS_QC1;
+  if (!dir) return;
+  const cookies = await page.context().cookies();
+  for (const [ancho, alto] of [
+    [1440, 900],
+    [390, 844],
+  ] as const)
+    for (const tema of ["light", "dark"] as const) {
+      const ctx = await page
+        .context()
+        .browser()!
+        .newContext({
+          viewport: { width: ancho, height: alto },
+          deviceScaleFactor: 2,
+          colorScheme: tema,
+          hasTouch: ancho < 600,
+          isMobile: ancho < 600,
+          extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+        });
+      await ctx.addCookies(cookies);
+      const p = await ctx.newPage();
+      for (const vista of ["semana", "dia"] as const) {
+        await p.goto(`/quirofano?vista=${vista}&fecha=${e.manana}`);
+        await expect(tablero(p)).toBeVisible();
+        await p.waitForTimeout(600);
+        await p.screenshot({
+          path: `${dir}/${nombre}-${vista}-${ancho}-${tema === "light" ? "claro" : "oscuro"}.png`,
+        });
+      }
+      await ctx.close();
+    }
+}
 
 /* ── Capturas para el jefe (solo con CAPTURAS_QY=1) ────────────────────────────────────────────── */
 

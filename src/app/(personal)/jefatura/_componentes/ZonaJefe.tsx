@@ -16,8 +16,8 @@ import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import type { AvisosAcceso as DatosAvisos } from "../datos";
 import { AvisosAcceso } from "./AvisosAcceso";
 import { FallaLectura } from "./FallaLectura";
-import { MisPrioritarios, resumenMisPrioritarios } from "./MisPrioritarios";
-import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
+import { MisPrioritarios } from "./MisPrioritarios";
+import { resumenMisPrioritarios, type LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 import { duracionCorta, rutaDecision, type ValoracionDelJefe } from "@/lib/dominio/censo";
 
 /**

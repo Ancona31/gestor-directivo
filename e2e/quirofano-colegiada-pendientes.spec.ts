@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { guardarCaptura } from "./apoyo/captura";
 import { colisiones } from "./apoyo/colisiones";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
 import {
@@ -110,7 +112,8 @@ async function sembrar(): Promise<Escenario> {
         select '${unidadId}', '${anfitrion}', j.id, '${lunes}'::date, daterange('${lunes}'::date, '${lunes}'::date + 7),
                now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
           from public.colegiada_juntas j where j.unidad_id = '${unidadId}' and j.quitada_en is null
-        on conflict do nothing;`);
+        on conflict (unidad_id, junta_id, semana) do update
+          set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en;`);
   return { j, unidadId, anfitrion, lunes, hoy, salas, uro, cg };
 }
 
@@ -571,6 +574,57 @@ test.describe("cero colisiones con datos pesados", () => {
         });
         expect(barra, `barra · ${donde}`).toEqual([]);
       }
+    await ctx.close();
+  });
+});
+
+// Acceso: «Mi acceso» en una sola fila al final de /colegiada (sin el saludo ni las listas), y lo
+// que abre. Capturas a 390 y 1280, claro y oscuro, solo con CAPTURAS_ACCESO=1.
+test.describe("la fila «Mi acceso» de la colegiada", () => {
+  test.skip(!process.env.CAPTURAS_ACCESO, "Solo con CAPTURAS_ACCESO=1");
+
+  test("capturas de /colegiada a 390 y 1280, claro y oscuro", async ({ browser }) => {
+    const raiz = resolve("docs/especificacion/origen/capturas/acceso-registro");
+    const e = await sembrar();
+    const nombre = `Dra. Ximena Chablé Uicab ${randomUUID().slice(0, 4)}`;
+    const yo = medico(e, "Urología", nombre);
+    sembrarPendientes(e, e.uro, yo, 2);
+    const { ctx, page } = await entrarConPin(browser, e, nombre, 390);
+    for (const ancho of [390, 1280])
+      for (const tema of ["light", "dark"] as const) {
+        await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 860 });
+        await page.emulateMedia({ colorScheme: tema });
+        const donde = `${ancho} · ${tema}`;
+        await page.goto("/colegiada");
+        await expect(pendientes(page)).toBeVisible();
+        await expect(page.getByRole("heading", { name: /^Hola, / })).toHaveCount(0);
+        // Una sola «Mi acceso»: la del inicio del médico (Quirófano); la de Acceso no se pinta.
+        const fila = page.getByRole("link", { name: /^Mi acceso/ });
+        await expect(fila).toHaveCount(1);
+        await expect(fila).toHaveAttribute("data-mi-acceso", "");
+        await expect(fila).toHaveAttribute("href", "/colegiada/mi-acceso");
+        expect((await fila.boundingBox())!.height, donde).toBeGreaterThanOrEqual(44);
+        expect(await colisiones(page), donde).toEqual([]);
+        await page.waitForTimeout(400);
+        await guardarCaptura(
+          page,
+          `${raiz}/app3-colegiada-${ancho}-${tema === "light" ? "claro" : "oscuro"}`,
+        );
+      }
+    // Lleva al detalle y se puede volver.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/colegiada");
+    await page.getByRole("link", { name: /^Mi acceso/ }).click();
+    await expect(page).toHaveURL(/\/colegiada\/mi-acceso$/);
+    await expect(page.getByRole("button", { name: "Cambiar mi PIN" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Mis equipos · / })).toBeVisible();
+    expect(await colisiones(page), "detalle").toEqual([]);
+    await page.waitForTimeout(400);
+    await guardarCaptura(page, `${raiz}/app3-colegiada-detalle-390-claro`);
+    await page.getByRole("link", { name: "Colegiada", exact: true }).click();
+    await expect(page).toHaveURL(/\/colegiada$/);
+    await expect(pendientes(page)).toBeVisible();
     await ctx.close();
   });
 });

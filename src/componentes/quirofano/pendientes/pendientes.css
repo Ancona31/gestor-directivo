@@ -320,8 +320,13 @@
   color: var(--color-acento);
 }
 .qp-pl[data-tono="morado"] {
-  background: color-mix(in srgb, var(--color-sistema-morado) 16%, transparent);
-  color: var(--color-sistema-morado);
+  background: color-mix(in srgb, var(--color-cirugia-propuesta) 16%, transparent);
+  color: var(--color-cirugia-propuesta-texto);
+}
+/* QC1: «Programada» en el neutro del tablero colegiado (el verde es de la operada). */
+.qp-pl[data-tono="programada"] {
+  background: color-mix(in srgb, var(--color-cirugia-programada) 16%, transparent);
+  color: var(--color-cirugia-programada-texto);
 }
 .qp-acc {
   position: relative;
