@@ -83,6 +83,7 @@ const TIPOS_REGISTRO = [
   "acceso_vencido",
   "proveedor_alta",
   "proveedor_cambio",
+  "solicitud_autorizada",
 ];
 
 /** Ficha de una persona del servicio: sus equipos abiertos y lo último de su registro. */

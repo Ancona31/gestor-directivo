@@ -236,12 +236,14 @@ end $$;
 
 -- ── 7. La bandeja de A ─────────────────────────────────────────────────────────
 set local role authenticated;
-select pg_temp.como(pg_temp.u('f3'));  -- la suplente también
+select pg_temp.como(pg_temp.u('f3'));  -- la suplente también (decisión de Ángel, 17 dic)
 do $$
 declare
   r record;
 begin
   assert (select count(*) from app.solicitudes_de_mi_servicio()) = 3;
+  assert not exists (select from app.solicitudes_de_mi_servicio() where id = pg_temp.u('61')), 'la suplente de A no ve B';
+  assert app.fn_rechazar_solicitudes(array[pg_temp.u('61')]) = 0, 'la suplente de A no toca B';
   assert (select esperan from app.invitacion_de_mi_servicio()) = 3;
   select * into r from app.solicitudes_de_mi_servicio() where id = pg_temp.u('53');
   assert r.parecido_nombre = 'Luis Fernando Cámara Ruiz' and r.parecido_tipo = 'medico_base'

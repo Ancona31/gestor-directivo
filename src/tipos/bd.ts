@@ -718,6 +718,9 @@ export type Database = {
 "crear_instalacion_cuenta":
 { Args: { "persona": string }; Returns: string
                            },
+"crear_invitacion_registro":
+{ Args: { "p_por"?: string,"p_servicio": string }; Returns: string
+                           },
 "crear_pendiente_manual":
 { Args: { "p_clave"?: string,"p_datos": Json,"p_descripcion": string,"p_estancia": string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Database["public"]['Tables']["pendientes"]['Row']
                           SetofOptions: {
@@ -945,6 +948,11 @@ export type Database = {
                            },
 "estado_colegiada":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"estado_de_mi_solicitud":
+{ Args: { "p_codigo": string,"p_equipo": string }; Returns: {
+              "categoria": string,"creada_en": string,"estado": string,"grado": string,"nombre": string,"persona": string,"persona_detalle": string,"persona_tipo": string,"resuelta_en": string,"rotante": boolean
+            }[]
                            },
 "estado_de_sesion":
 { Args: { "s": Omit<Database["public"]['Tables']["sesiones_dispositivo"]['Row'], Database["public"]['Tables']["sesiones_dispositivo"]['ComputedFields']> }; Returns: string
@@ -1226,6 +1234,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_autorizar_solicitudes":
+{ Args: { "p_ids": (string)[] }; Returns: number
+                           },
 "fn_baja_colegiada":
 { Args: { "p_persona": string }; Returns: undefined
                            },
@@ -1257,6 +1268,9 @@ export type Database = {
       } },
 "fn_cambiar_fecha_alta":
 { Args: { "p_alta": string,"p_dias"?: number,"p_fecha"?: string }; Returns: Json
+                           },
+"fn_cambiar_invitacion":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "fn_cambiar_pin":
 { Args: { "p_actual": string,"p_nuevo": string }; Returns: Record<string, unknown>
@@ -1696,6 +1710,9 @@ export type Database = {
 "fn_intercambiar_colegiada":
 { Args: { "p_a": string,"p_b": string,"p_motivo"?: string,"p_version_a"?: number,"p_version_b"?: number }; Returns: Json
                            },
+"fn_invitacion_recibir":
+{ Args: { "p_recibe": boolean }; Returns: boolean
+                           },
 "fn_liberar_cama_fuera":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string }; Returns: Json
                            },
@@ -1953,6 +1970,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_rechazar_solicitudes":
+{ Args: { "p_ids": (string)[] }; Returns: number
+                           },
 "fn_reconstruir_fotos_ocupacion":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: number
                            },
@@ -1976,6 +1996,9 @@ export type Database = {
                            },
 "fn_registrar_logo":
 { Args: { "p_ranura": string,"p_ruta": string }; Returns: Json
+                           },
+"fn_registrar_solicitud":
+{ Args: { "p_categoria": string,"p_codigo": string,"p_equipo": string,"p_grado": string,"p_id": string,"p_nombre": string,"p_prehash": string,"p_rotante": boolean }; Returns: string
                            },
 "fn_regresa_ortopedia":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_estancia": string,"p_misma"?: boolean,"p_nota"?: string }; Returns: Json
@@ -2072,6 +2095,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_retirar_solicitud":
+{ Args: { "p_codigo": string,"p_equipo": string }; Returns: boolean
+                           },
 "fn_revisar_compromiso":
 { Args: { "p_compromiso": string,"p_estado": string,"p_version"?: number }; Returns: Json
                            },
@@ -2446,6 +2472,32 @@ export type Database = {
 "intento_de_codigo":
 { Args: { "p_equipo": string,"p_huella": string,"p_unidad": string }; Returns: undefined
                            },
+"invitacion_de_codigo":
+{ Args: { "p_codigo": string }; Returns: {
+              "hospital": string,"hospital_codigo": string,"lleno": boolean,"recibe": boolean,"servicio": string
+            }[]
+                           },
+"invitacion_de_mi_servicio":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "codigo": string,"esperan": number,"recibe": boolean
+            }[]
+                           },
+"invitacion_vigente_de_codigo":
+{ Args: { "p_codigo": string }; Returns: unknown
+                          SetofOptions: {
+        from: "*"
+        to: "invitaciones_registro"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"jefatura_de_la_sesion":
+{ Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "jefe":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -2594,6 +2646,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "mantener_accesos_servicio":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
+"mantener_registro_servicio":
 { Args: { "p_servicio": string }; Returns: number
                            },
 "marcar_enviado":
@@ -3718,6 +3773,11 @@ export type Database = {
       } },
 "solicitud_ya_registrada_por_mi":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
+"solicitudes_de_mi_servicio":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean
+            }[]
                            },
 "solicitudes_de_pendientes":
 { Args: Record<PropertyKey, never>; Returns: Json

@@ -11,6 +11,7 @@ import {
 } from "@/componentes/ui";
 import type { EntregaTablero } from "@/lib/dominio/tablero";
 import { RUTA_ENTREGAS_ANTERIORES } from "@/lib/navegacion/bloques";
+import { avisoDeSolicitudes, RUTA_BANDEJA } from "@/lib/acceso/registro";
 import type { AvisosAcceso as DatosAvisos } from "../datos";
 import { AvisosAcceso } from "./AvisosAcceso";
 import { FallaLectura } from "./FallaLectura";
@@ -30,7 +31,8 @@ import { duracionCorta, rutaDecision, type ValoracionDelJefe } from "@/lib/domin
  * entregas no hechas en el mes, con el acuse de la última). Una celda en cero no se pinta.
  */
 
-export type ClaveCelda = "prioritarios" | "decisiones" | "accesos" | "altas" | "entrega";
+export type ClaveCelda =
+  "solicitudes" | "prioritarios" | "decisiones" | "accesos" | "altas" | "entrega";
 
 export interface EntregaDeLaZona {
   /**
@@ -61,6 +63,8 @@ interface Celda {
   /** Título en el color de atención: algo ya pasó de su límite. */
   atencion?: boolean;
   panel: ReactNode;
+  /** La celda lleva directo a otra pantalla («Revisar», un toque) en vez de abrir su lista. */
+  href?: string;
 }
 
 export function ZonaJefe({
@@ -89,7 +93,22 @@ export function ZonaJefe({
   const id = useId();
 
   const celdas: Celda[] = [];
-  // Primero, «Mis prioritarios» (0380): solo si hay abiertos o hechos hoy.
+  // Registro con enlace (0830): «3 personas esperan tu autorización». Arriba de todo; «Revisar»
+  // lleva directo a la bandeja (un toque). Se quita sola cuando la bandeja queda vacía.
+  const aviso = accesos
+    ? avisoDeSolicitudes(accesos.solicitudes, ahora ? new Date(ahora) : new Date())
+    : null;
+  if (aviso)
+    celdas.push({
+      clave: "solicitudes",
+      icono: "persona-mas",
+      color: "azul",
+      titulo: aviso.titulo,
+      detalle: aviso.detalle,
+      panel: null,
+      href: RUTA_BANDEJA,
+    });
+  // Luego, «Mis prioritarios» (0380): solo si hay abiertos o hechos hoy.
   if (prioritarios) {
     const hora = ahora ?? prioritarios.generadoEn;
     const r = resumenMisPrioritarios(prioritarios, hora);
@@ -294,6 +313,42 @@ export function ZonaJefe({
           >
             {celdas.map((c, i) => {
               const activa = c.clave === abierta;
+              if (c.href)
+                return (
+                  <li
+                    key={c.clave}
+                    className={clases(
+                      "relative min-w-0 bg-acento-suave/55",
+                      i > 0 &&
+                        "shadow-[inset_0_0.5px_0_var(--color-separador)] md:shadow-[inset_0.5px_0_0_var(--color-separador)]",
+                    )}
+                  >
+                    <EnlaceTransicion
+                      href={c.href}
+                      transicion="avanzar"
+                      data-celda-jefe={c.clave}
+                      aria-label={`Revisar: ${c.titulo}`}
+                      className="flex min-h-[50px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left active:bg-relleno md:min-h-0 md:px-3 md:py-2"
+                    >
+                      <IconoRecuadro
+                        icono={c.icono}
+                        color={c.color}
+                        className="size-6! rounded-[7px]! [&_svg]:size-3.5 md:size-[22px]! md:rounded-[6px]!"
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-[0.96875rem] font-semibold text-pretty text-texto md:text-[0.84375rem]">
+                          {c.titulo}
+                        </span>
+                        <span className="line-clamp-2 text-[0.8125rem] text-texto-secundario md:text-[0.75rem]">
+                          {c.detalle}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-acento-solido px-3 py-1.5 text-[0.84375rem] font-semibold text-sobre-acento md:py-1 md:text-[0.78125rem]">
+                        Revisar
+                      </span>
+                    </EnlaceTransicion>
+                  </li>
+                );
               return (
                 <li
                   key={c.clave}

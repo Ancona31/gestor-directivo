@@ -44,7 +44,7 @@ async function Contenido() {
     <Accesos
       lectura={lectura}
       arriba={
-        accesos.total ? (
+        accesos.avisos.length + accesos.pinesSinAviso.length ? (
           <section
             aria-label="Avisos de acceso"
             className="esquina-continua overflow-hidden rounded-grupo bg-superficie py-1.5"

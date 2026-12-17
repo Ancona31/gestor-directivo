@@ -27,11 +27,16 @@ export function ContadorEngrane() {
 
 async function Cuenta({ que }: { que: "pines" | "dispositivos" }) {
   const a = await leerAvisosAcceso().catch(() => null);
-  const n = que === "pines" ? a?.pinesBloqueados : a?.dispositivosNuevos;
+  // Accesos: PIN bloqueados más las personas que esperan autorización (registro con enlace).
+  const esperan = que === "pines" ? (a?.solicitudes.length ?? 0) : 0;
+  const n = que === "pines" ? (a?.pinesBloqueados ?? 0) + esperan : a?.dispositivosNuevos;
   if (!n) return null;
   return (
     <span
-      aria-label={que === "pines" ? `${n} PIN bloqueado` : `${n} por revisar`}
+      data-cuenta-accesos={que === "pines" ? "" : undefined}
+      aria-label={
+        que === "pines" ? (esperan ? `${n} por revisar` : `${n} PIN bloqueado`) : `${n} por revisar`
+      }
       className="text-[0.75rem] text-texto-secundario tabular-nums"
     >
       {n}
