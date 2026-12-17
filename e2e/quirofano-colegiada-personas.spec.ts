@@ -241,7 +241,7 @@ async function contexto(browser: Browser, ancho: number, oscuro: boolean) {
   return ctx.newPage();
 }
 
-test("sin elementos encimados en personas, colegiada y enlace: 1280, 820 y 390, claro y oscuro", async ({
+test("sin elementos encimados en personas, colegiada y enlace: 1440, 1280, 820 y 390, claro y oscuro", async ({
   browser,
 }) => {
   test.setTimeout(420_000);
@@ -254,7 +254,7 @@ test("sin elementos encimados en personas, colegiada y enlace: 1280, 820 y 390, 
   const url = (await preparar.locator("[data-enlace-publico] .ea-url").textContent())!.trim();
   await preparar.context().close();
   const fallas: string[] = [];
-  for (const ancho of [1280, 820, 390])
+  for (const ancho of [1440, 1280, 820, 390])
     for (const oscuro of [false, true]) {
       const marca = `${ancho}${oscuro ? " oscuro" : ""}`;
       const page = await contexto(browser, ancho, oscuro);
@@ -288,6 +288,16 @@ test("sin elementos encimados en personas, colegiada y enlace: 1280, 820 y 390, 
           path: `${CAPTURAS}/${ancho}-${oscuro ? "o" : "c"}-colegiada.png`,
           fullPage: true,
         });
+      // /colegiada (Acceso) del moderador: sin su lista propia, con el acceso a Personas.
+      await page.goto("/colegiada");
+      await expect(page.getByRole("navigation", { name: "Colegiada en Quirófano" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Personas de la colegiada" })).toHaveCount(0);
+      await page.waitForTimeout(300);
+      for (const f of await colisiones(page)) fallas.push(`${marca} /colegiada: ${f}`);
+      const ladoAcceso = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      if (ladoAcceso > 1) fallas.push(`${marca} /colegiada: se sale ${ladoAcceso} px a lo ancho`);
       await page.context().close();
 
       const pub = await contexto(browser, ancho, oscuro);

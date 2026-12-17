@@ -300,7 +300,14 @@ export function PlantillaActaColegiada({
                 <Lineas key="c" partes={[k.paciente, k.servicio]} />,
                 mayuscula(queCambio(k)),
                 k.motivo ?? "—",
-                k.por ?? "—",
+                k.solicito ? (
+                  <Lineas
+                    key="q"
+                    partes={[`Pidió: ${k.solicito}`, k.por ? `Aprobó: ${k.por}` : null]}
+                  />
+                ) : (
+                  (k.por ?? "—")
+                ),
               ])}
             />
             <Seccion p={p}>2. Firmas</Seccion>

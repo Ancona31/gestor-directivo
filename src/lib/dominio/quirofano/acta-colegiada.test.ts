@@ -87,6 +87,7 @@ describe("acta", () => {
       en: "2026-12-15T16:30:00Z",
       motivo: "Acuerdo",
       por: null,
+      solicito: null,
       paciente: "P",
       servicio: "URO",
       antes: { sala: "Sala 1", fecha: "2026-12-15", horaInicio: "09:00", horaFin: "10:00" },

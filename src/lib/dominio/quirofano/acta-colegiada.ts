@@ -70,6 +70,8 @@ export interface CambioPosterior {
   en: string;
   motivo: string | null;
   por: string | null;
+  /** Quién lo pidió, si vino de una solicitud aprobada (el que lo hizo, `por`, es quien la aprobó). */
+  solicito: string | null;
   paciente: string;
   servicio: string | null;
   antes: Lugar | null;
@@ -203,6 +205,7 @@ export function cambioDeLaBase(x: unknown): CambioPosterior {
     en: String(k.en ?? ""),
     motivo: txt(k.motivo),
     por: txt(k.por),
+    solicito: txt(k.solicito),
     paciente: String(k.paciente ?? ""),
     servicio: txt(k.servicio),
     antes: lugarDeLaBase(k.antes),

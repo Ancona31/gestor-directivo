@@ -685,6 +685,41 @@ begin
                     and n.tipo = 'colegiada_cambio');
 end $$;
 
+-- Costuras E4B + E4C (0996): el acta que nació al cerrar trae la junta real (asistentes = firmas,
+-- compromisos, revisión, suspendidas a mano) y el tablero congelado con lo de E4B; los cambios
+-- posteriores dicen quién pidió y quién decidió. Nada de la vecina.
+do $$
+declare
+  a public.colegiada_actas;
+  k jsonb := app.colegiada_cambios_posteriores(pg_temp.u('a1'), pg_temp.u('a8'), '-infinity', null);
+begin
+  select * into a from public.colegiada_actas x
+   where x.unidad_id = pg_temp.u('a1') and x.ciclo_id = pg_temp.u('a8') and x.tipo = 'acta';
+  assert a.id is not null, 'el acta no nació al cerrar';
+  assert jsonb_array_length(a.contenido -> 'junta' -> 'asistentes') = 1
+     and a.contenido -> 'junta' -> 'asistentes' -> 0 ->> 'nombre' = 'Asistente Almacén'
+     and a.contenido -> 'junta' -> 'asistentes' -> 0 ->> 'cargo' = 'Asistente', a.contenido::text;
+  assert jsonb_array_length(a.contenido -> 'junta' -> 'compromisos') = 1, a.contenido::text;
+  assert jsonb_array_length(a.contenido -> 'junta' -> 'revision') = 1
+     and a.contenido -> 'junta' -> 'revision' -> 0 ->> 'resultado' = 'cumplido', a.contenido::text;
+  assert exists (select from jsonb_array_elements(a.contenido -> 'junta' -> 'suspendidas') x
+                  where (x ->> 'a_mano')::boolean), a.contenido::text;
+  assert jsonb_array_length(a.contenido -> 'tablero' -> 'cirugias') > 0
+     and (select bool_and(x ? 'autorizada' and x ? 'hora_inicio' and x -> 'servicio' ? 'abreviatura')
+            from jsonb_array_elements(a.contenido -> 'tablero' -> 'cirugias') x), a.contenido::text;
+  assert not exists (select from jsonb_array_elements(a.contenido -> 'tablero' -> 'cirugias') x
+                      where not exists (select from public.salas s where s.id = (x ->> 'sala_id')::uuid
+                                                                     and s.unidad_id = pg_temp.u('a1')));
+  assert exists (select from jsonb_array_elements(k) x
+                  where (x ->> 'programacion_id')::uuid = pg_temp.k('pu2') and x ->> 'solicito' = 'Colegiada Urología'
+                    and x ->> 'decidio' is not null), k::text;
+  assert exists (select from jsonb_array_elements(k) x
+                  where (x ->> 'programacion_id')::uuid = pg_temp.k('pu1') and x ->> 'solicito' is null
+                    and x ->> 'motivo' = 'Acuerdo con Urología'), k::text;
+  -- Con los ids de la vecina, nada.
+  assert app.colegiada_cambios_posteriores(pg_temp.u('a2'), pg_temp.u('a8'), '-infinity', null) = '[]';
+end $$;
+
 -- ── 5. La vecina ────────────────────────────────────────────────────────────────────────────────
 set local role authenticated;
 do $$

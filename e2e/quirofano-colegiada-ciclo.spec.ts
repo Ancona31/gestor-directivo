@@ -181,6 +181,15 @@ test.describe("escritorio 1280", () => {
     // y horas de la junta: el moderador que no es jefe los edita ahí (E4A).
     await page.goto("/colegiada");
     await expect(fase(page)).toHaveText("Cerrada");
+    // Con el quirófano estrenado la lista de personas es una sola (Personas): /colegiada ya no
+    // trae la suya, sino el acceso a esa lista; los moderadores siguen aquí.
+    await expect(page.getByRole("region", { name: "Personas de la colegiada" })).toHaveCount(0);
+    await expect(
+      page.getByRole("navigation", { name: "Colegiada en Quirófano" }).getByRole("link", {
+        name: /^Personas/,
+      }),
+    ).toHaveAttribute("href", "/colegiada/personas");
+    await expect(page.getByText("Moderadores", { exact: true })).toBeVisible();
     const plegado = page.getByRole("button", { name: /Días y horas de la junta/ });
     await expect(plegado).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByLabel("Hora de la junta")).toHaveCount(0);

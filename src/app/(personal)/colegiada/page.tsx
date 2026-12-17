@@ -14,6 +14,7 @@ import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { origenPublico } from "@/lib/servidor/origen";
 import { AccesosQuirofanoModerador } from "./_quirofano/MarcoQuirofanoColegiada";
+import { ModeradorConPersonas } from "./_quirofano/ModeradorConPersonas";
 import { Estrenar } from "./Estrenar";
 import { Moderacion, type Moderador, type PersonaColegiada } from "./Moderacion";
 import { VistaColegiada, type AvisoColegiada, type Equipo } from "./VistaColegiada";
@@ -182,16 +183,23 @@ async function DelModerador({
       telegram={await telegramDisponible()}
     />
   );
+  // Sin quirófano estrenado no hay lista única de Personas: queda la pantalla de Acceso completa.
   if (!ciclo?.estrenado) return moderacion;
+  // Con quirófano: la lista de personas (y sus códigos) vive solo en Personas (/colegiada/personas;
+  // la jefatura, Configuración › Personas). Aquí, el ciclo, los accesos y los moderadores.
   return (
-    <>
+    <ModeradorConPersonas
+      hospital={h?.hospital ?? null}
+      anfitrion={h?.anfitrion ?? null}
+      moderadores={lista}
+      conCuentaPropia={contexto.grupo === "moderador"}
+    >
       <div className="cq flex flex-col gap-3">
         <CicloColegiada inicial={ciclo} plegable />
         {/* E4C: personas, actas y enlace público de la colegiada. */}
         <AccesosQuirofanoModerador />
       </div>
       <EntradaTableroColegiado detalle="Todas las salas, la junta, los compromisos y el cierre" />
-      {moderacion}
-    </>
+    </ModeradorConPersonas>
   );
 }

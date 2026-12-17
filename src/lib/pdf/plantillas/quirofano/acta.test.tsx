@@ -122,6 +122,7 @@ describe("acta de la colegiada (PDF)", () => {
             en: "2026-12-11T15:30:00Z",
             motivo: "Acuerdo con el servicio",
             por: "Dr. Moderador de Prueba",
+            solicito: "Dra. Jefa de Prueba",
             paciente: "Paciente Prueba Once",
             servicio: "URO",
             antes: { sala: "Sala 1", fecha: "2026-12-15", hora_inicio: "09:00", hora_fin: "10:30" },
@@ -142,6 +143,8 @@ describe("acta de la colegiada (PDF)", () => {
     const t = texto(pdf);
     expect(t).toContain("51/2026-A1");
     expect(t).toContain("Acuerdo con el servicio");
+    expect(t).toContain("Pidió: Dra. Jefa de Prueba");
+    expect(t).toContain("Aprobó: Dr. Moderador de Prueba");
     expect(t).toContain("Paciente Prueba Once");
   }, 30_000);
 });

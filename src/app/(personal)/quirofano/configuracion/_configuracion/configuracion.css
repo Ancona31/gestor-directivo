@@ -1114,9 +1114,10 @@ button.cq-celda[aria-expanded="true"] {
   }
 }
 
-/* Con la pestaña «Colegiada» son cinco: en lo más angosto la barra se desplaza de lado (sin barra
-   visible en reposo) en lugar de apretar los nombres. */
-@media (max-width: 380px) {
+/* Son seis pestañas (Colegiada, Salas, Personas, Servicios, Festivos, Vigencias): en el teléfono
+   no caben a partes iguales, así que la barra se desplaza de lado dentro de su contenedor (sin
+   barra visible en reposo) en lugar de apretar o recortar los nombres. */
+@media (max-width: 560px) {
   .cq-pestanas {
     overflow-x: auto;
     scrollbar-width: none;
@@ -1126,7 +1127,8 @@ button.cq-celda[aria-expanded="true"] {
     display: none;
   }
   .cq-pestana {
-    flex: 0 0 auto;
+    /* Llenan el ancho si caben; si no, cada una con su nombre completo y la barra se desliza. */
+    flex: 1 0 auto;
     padding: 0 10px;
   }
 }

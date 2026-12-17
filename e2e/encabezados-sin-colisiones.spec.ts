@@ -178,3 +178,67 @@ for (const [ancho, alto] of [
     }
   });
 }
+
+// Configuración del quirófano en el teléfono (390 px): con seis pestañas (Colegiada, Salas,
+// Personas, Servicios, Festivos, Vigencias) la barra se desplaza de lado DENTRO de su contenedor:
+// ningún nombre recortado ni encimado y la página no se mueve de lado.
+test.describe("Configuración del quirófano a 390 px", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("las seis pestañas se desplazan de lado sin recortar texto ni mover la página", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const j = await sembrarJefatura();
+    await entrarJefe(page, j);
+    await page.goto("/quirofano/configuracion");
+    const barra = page.getByRole("navigation", { name: "Secciones de la configuración" });
+    await expect(barra).toBeVisible();
+    await expect(barra.locator(".cq-pestana")).toHaveCount(6);
+    const medir = () =>
+      barra.evaluate((nav) => {
+        const caja = nav.getBoundingClientRect();
+        const pestanas = [...nav.querySelectorAll<HTMLElement>(".cq-pestana")].map((p) => {
+          const r = p.getBoundingClientRect();
+          const texto = [...p.querySelectorAll<HTMLElement>(".cq-corta, .cq-larga")].find(
+            (x) => getComputedStyle(x).display !== "none",
+          )!;
+          const t = texto.getBoundingClientRect();
+          return {
+            nombre: texto.textContent ?? "",
+            izquierda: r.left,
+            derecha: r.right,
+            recortado: t.left < r.left - 0.5 || t.right > r.right + 0.5,
+          };
+        });
+        return {
+          caja: { izquierda: caja.left, derecha: caja.right },
+          desborda: nav.scrollWidth > nav.clientWidth,
+          pagina: document.documentElement.scrollWidth,
+          ventana: window.innerWidth,
+          pestanas,
+        };
+      });
+    const m = await medir();
+    expect(m.pagina, "la página no se desplaza de lado").toBeLessThanOrEqual(m.ventana);
+    expect(m.caja.derecha).toBeLessThanOrEqual(m.ventana);
+    expect(m.pestanas.filter((p) => p.recortado).map((p) => p.nombre)).toEqual([]);
+    for (let i = 1; i < m.pestanas.length; i++)
+      expect(
+        m.pestanas[i].izquierda,
+        `«${m.pestanas[i].nombre}» encimada con «${m.pestanas[i - 1].nombre}»`,
+      ).toBeGreaterThanOrEqual(m.pestanas[i - 1].derecha - 0.5);
+    // Si no caben, se desplaza la barra (no la página) y la última queda a la vista.
+    if (m.desborda) {
+      await barra.evaluate((nav) => nav.scrollTo({ left: nav.scrollWidth, behavior: "instant" }));
+      await expect
+        .poll(async () => {
+          const d = await medir();
+          return d.pestanas.at(-1)!.derecha - d.caja.derecha;
+        })
+        .toBeLessThanOrEqual(0.5);
+      expect(await barra.evaluate((nav) => nav.scrollLeft)).toBeGreaterThan(0);
+      expect(await page.evaluate(() => window.scrollX)).toBe(0);
+    }
+  });
+});

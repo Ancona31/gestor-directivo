@@ -37,7 +37,7 @@ export function AccesosQuirofanoModerador() {
     {
       href: `${RUTA_COLEGIADA}/personas`,
       texto: "Personas",
-      sub: "Quién programa, quién asiste y quién recibe el enlace",
+      sub: "La lista de la colegiada: sus códigos de acceso, quién programa y quién recibe el enlace",
       icono: "personas" as const,
     },
     {
