@@ -16,6 +16,7 @@ import {
   anularIngreso,
   reasignarTratante,
   cambiarEstado,
+  codigoFalla,
   contestarMaterial,
   crearPendiente,
   ErrorCenso,
@@ -28,9 +29,11 @@ import {
   resolverPendiente,
   pacientePorNss,
   urgenciaDelIngreso,
+  type CodigoFalla,
   type PacientePorNss,
 } from "@/lib/datos/censo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { Resultado } from "@/lib/datos/errores";
 import { sesionDeCaptura } from "./sesion";
 import {
   leerCirugiasLigables,
@@ -55,15 +58,13 @@ import {
   type FaltaProtocolo,
 } from "@/lib/dominio/censo/ingreso";
 
-export type CodigoFalla = "sesion" | "dato" | "regla" | "red" | "otro";
-export type Respuesta<T> =
-  | { ok: true; valor: T }
-  | {
-      ok: false;
-      codigo: CodigoFalla;
-      error: string;
-      parcial?: { estanciaId: string; hechos: string[] };
-    };
+export type { CodigoFalla };
+/** El resultado común (src/lib/datos/errores.ts) con el código grueso del piso y `parcial`. */
+export type Respuesta<T> = Resultado<
+  T,
+  CodigoFalla,
+  { parcial?: { estanciaId: string; hechos: string[] } }
+>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Lo que se responde cuando quien llama ya no tiene sesión de captura. */
@@ -72,12 +73,8 @@ export const SIN_SESION =
 
 function falla(e: unknown): { codigo: CodigoFalla; error: string } {
   if (e instanceof ErrorCenso) {
-    if (e.codigo === "sin_permiso") return { codigo: "sesion", error: SIN_SESION };
-    if (e.codigo === "dato_invalido" || e.codigo === "cama_ocupada")
-      return { codigo: "dato", error: e.message };
-    if (e.codigo === "regla" || e.codigo === "no_encontrado" || e.codigo === "conflicto_version")
-      return { codigo: "regla", error: e.message };
-    return { codigo: "otro", error: e.message };
+    const codigo = codigoFalla(e);
+    return { codigo, error: codigo === "sesion" ? SIN_SESION : e.message };
   }
   return {
     codigo: "red",
