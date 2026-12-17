@@ -556,10 +556,19 @@ export interface EstadoEnlace {
   caducaEn: string;
   envioAutomatico: boolean;
   destinatarios: number;
+  /** El moderador lo apagó (hubo enlace y ninguno sigue vigente; 1007). */
+  apagado: boolean;
   /** El enlace vigente (para copiar), o null si está apagado o no se ha creado. */
   url: string | null;
   /** Hay enlace pero esta pimienta ya no lo puede volver a armar: hay que cambiarlo. */
   sinCopia: boolean;
+}
+
+/** Lo que el resumen del cierre sabe del enlace: su dirección o que el moderador lo apagó. */
+export interface EnlaceTrasCierre {
+  url: string | null;
+  /** El moderador lo apagó para esta colegiada: cerrar no lo vuelve a encender (1007). */
+  apagado: boolean;
 }
 
 /** La página pública del enlace (sin sesión): `/programacion/<token>`. */

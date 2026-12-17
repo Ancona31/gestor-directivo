@@ -43,6 +43,27 @@ export async function leerPanelColegiada(
   return panelDeLaBase(data);
 }
 
+/**
+ * Las cirugías de la cola de consulta externa que ya tienen una solicitud de «agregar» pendiente
+ * (1007; decidido por Ángel, 16-dic-2026): la lista las marca «Ya solicitado» hasta que el
+ * moderador conteste. Lectura directa con la sesión: la política de la tabla deja ver solo lo de
+ * la unidad de quien ve la colegiada; la base es la que impide pedirlas dos veces.
+ */
+export async function leerAgregarPendientes(cliente: ClienteSupabase): Promise<string[]> {
+  const { data, error } = await cliente
+    .from("colegiada_solicitudes_cambio")
+    .select("propuesta")
+    .eq("tipo", "agregar")
+    .eq("estado", "pendiente");
+  if (error) throw new Error("No se pudieron leer las solicitudes pendientes.");
+  const ids: string[] = [];
+  for (const f of data ?? []) {
+    const p = f.propuesta as { cirugia_id?: unknown } | null;
+    if (p && typeof p.cirugia_id === "string") ids.push(p.cirugia_id);
+  }
+  return ids;
+}
+
 /** Todo lo que pinta la pantalla del tablero colegiado de una vez (las dos rutas que lo usan). */
 export interface CargaColegiado {
   tablero: TableroColegiado;

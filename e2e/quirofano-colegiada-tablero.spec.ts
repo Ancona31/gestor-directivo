@@ -558,8 +558,8 @@ test.describe("tras el cierre: el jefe de otro servicio solicita agregar de su c
 
     await entrarJefe(page, { ...e.j, correo, contrasena });
     for (const [ancho, alto] of [
-      [1440, 900],
       [390, 844],
+      [1440, 900],
     ] as const) {
       await page.setViewportSize({ width: ancho, height: alto });
       await page.goto(`/quirofano/colegiada?vista=dia&fecha=${e.lunes}`);
@@ -593,6 +593,63 @@ test.describe("tras el cierre: el jefe de otro servicio solicita agregar de su c
         )
         .toBe(`agregar pendiente ${cirugia} 90`);
     }
+
+    // Sin duplicadas (decidido por Ángel, 16-dic-2026): con su solicitud pendiente, el paciente sale
+    // «Ya solicitado» y no se toca, a 1440, 1280 y 390, claro y oscuro, sin encimados.
+    const fallas: string[] = [];
+    for (const [ancho, alto] of [
+      [1440, 900],
+      [1280, 900],
+      [390, 844],
+    ] as const)
+      for (const tema of ["light", "dark"] as const) {
+        await page.setViewportSize({ width: ancho, height: alto });
+        await page.emulateMedia({ colorScheme: tema });
+        await page.goto(`/quirofano/colegiada?vista=dia&fecha=${e.lunes}`);
+        await expect(tablero(page)).toBeVisible();
+        const hueco = page
+          .locator(`button[data-hueco^="${e.lunes}|${e.salas[1]}|matutino"]`)
+          .first();
+        await hueco.scrollIntoViewIfNeeded();
+        await hueco.click();
+        const elegir = page.getByRole("dialog", { name: "¿A quién pides agregar?" });
+        const ya = elegir.getByRole("button", { name: /Paciente Prueba Externa/ });
+        await expect(ya).toContainText("Ya solicitado");
+        await expect(ya).toBeDisabled();
+        await page.waitForTimeout(300);
+        for (const f of await colisiones(page)) fallas.push(`${ancho} ${tema} ya solicitado: ${f}`);
+      }
+    expect(fallas).toEqual([]);
+    await page.emulateMedia({ colorScheme: "light" });
+    // La base lo impide de verdad, con su mensaje en llano.
+    const { error: eOtra } = await jefa.schema("app").rpc("fn_solicitar_cambio", {
+      p_tipo: "agregar",
+      p_programacion: null as unknown as string,
+      p_propuesta: {
+        sala_id: e.salas[1],
+        inicio: psql(`select app.instante_en_unidad('${e.unidadId}', '${e.lunes}'::date + 1, 600)`),
+        cirugia_id: cirugia,
+        duracion_min: 60,
+      },
+      p_motivo: "Otra vez",
+      p_clave: randomUUID(),
+    });
+    expect(eOtra?.message).toBe("Esa cirugía ya tiene una solicitud por resolver");
+    // Rechazada, se vuelve a pedir: ya no sale marcada.
+    psql(`update public.colegiada_solicitudes_cambio
+             set estado = 'rechazada', rechazo = 'sin_hueco', resuelta_en = now(),
+                 resuelta_por = (select id from public.personal
+                                  where servicio_id = '${uuid(e.j.servicioId)}' and tipo = 'jefe' limit 1)
+           where unidad_id = '${e.unidadId}' and estado = 'pendiente'`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/quirofano/colegiada?vista=dia&fecha=${e.lunes}`);
+    await expect(tablero(page)).toBeVisible();
+    await page.locator(`button[data-hueco^="${e.lunes}|${e.salas[1]}|matutino"]`).first().click();
+    const otra = page
+      .getByRole("dialog", { name: "¿A quién pides agregar?" })
+      .getByRole("button", { name: /Paciente Prueba Externa/ });
+    await expect(otra).toBeEnabled();
+    await expect(otra).not.toContainText("Ya solicitado");
   });
 });
 

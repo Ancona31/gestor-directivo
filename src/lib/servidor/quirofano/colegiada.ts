@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { origenPublico } from "@/lib/servidor/origen";
-import { trasCerrarColegiada } from "./envio-enlace";
+import { trasCerrarColegiada, type EnlaceTrasCierre } from "./envio-enlace";
 import { rangoDiasValido, type EstadoColegiada, type Junta } from "@/lib/dominio/quirofano/ciclo";
 
 /**
@@ -189,7 +189,7 @@ export async function moverJuntaAccion(
 export async function cerrarColegiadaAccion(
   cicloId: string,
   versionActual?: number | null,
-): Promise<Resultado<{ autorizadas: number; enlace: string | null }>> {
+): Promise<Resultado<{ autorizadas: number; enlace: EnlaceTrasCierre }>> {
   if (!esId(cicloId)) return DATO_NO_VALIDO;
   const cliente = await clienteServidor();
   const { data, error } = await cliente

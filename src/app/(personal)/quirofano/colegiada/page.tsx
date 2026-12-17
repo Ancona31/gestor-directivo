@@ -4,7 +4,10 @@ import { Suspense } from "react";
 import { EstadoVacio, Pantalla, PildoraDelMarco } from "@/componentes/ui";
 import type { VistaTablero } from "@/componentes/quirofano";
 import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
-import { cargarTableroColegiado } from "@/lib/datos/quirofano/colegiada-tablero";
+import {
+  cargarTableroColegiado,
+  leerAgregarPendientes,
+} from "@/lib/datos/quirofano/colegiada-tablero";
 import { leerColaPiso } from "@/lib/datos/quirofano/programacion";
 import { leerColaExterna } from "@/lib/datos/quirofano/solicitud-externa";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
@@ -64,9 +67,14 @@ async function Contenido({
       </MarcoPiso>
     );
   // La lista de listos: solo la de su servicio (el jefe o su suplente programan a los suyos).
-  const [piso, externa] = carga.tablero.sesion.listos
-    ? await Promise.all([leerColaPiso(cliente), leerColaExterna(cliente).catch(() => [])])
-    : [null, null];
+  // Las de su cola ya solicitadas (tras el cierre) salen marcadas «Ya solicitado».
+  const [piso, externa, solicitadas] = carga.tablero.sesion.listos
+    ? await Promise.all([
+        leerColaPiso(cliente),
+        leerColaExterna(cliente).catch(() => []),
+        leerAgregarPendientes(cliente).catch(() => []),
+      ])
+    : [null, null, null];
   return (
     <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien} enVivo={{ yo: null }}>
       <div className="qy-pantalla">
@@ -79,6 +87,7 @@ async function Contenido({
           vistaInicial={vista}
           piso={piso}
           externa={externa}
+          solicitadas={solicitadas}
           inicioBarra={
             <span className="contents md:hidden">
               <PildoraDelMarco />

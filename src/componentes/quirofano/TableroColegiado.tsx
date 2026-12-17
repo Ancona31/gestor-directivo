@@ -93,6 +93,11 @@ export interface ListosDelServicio {
   piso: readonly PacienteCola[];
   externa: readonly PacienteCola[];
   referencias: ReadonlyMap<string, ReferenciaCola>;
+  /**
+   * Las de consulta externa con una solicitud de «agregar» pendiente: no se piden otra vez hasta
+   * que el moderador conteste (decidido por Ángel, 16-dic-2026; la base lo impide, 1007).
+   */
+  solicitados?: ReadonlySet<string>;
 }
 
 export interface PropsTableroColegiado {
@@ -884,27 +889,38 @@ export function TableroColegiado({
                 <>
                   <div className="qx-gt">Consulta externa</div>
                   <div className="qx-grp">
-                    {listos.externa.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className="qx-set"
-                        onClick={() => {
-                          setPedir({ pacienteId: p.id, lugar: elegir.lugar });
-                          setElegir(null);
-                        }}
-                      >
-                        <span className="qx-k">
-                          {p.paciente}
-                          <small>{p.procedimiento || "Consulta externa"}</small>
-                        </span>
-                        <Icono
-                          nombre="chevron-derecha"
-                          tamano={16}
-                          className="text-texto-cuaternario"
-                        />
-                      </button>
-                    ))}
+                    {listos.externa.map((p) => {
+                      const pedido = !!listos.solicitados?.has(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="qx-set"
+                          disabled={pedido}
+                          data-solicitado={pedido ? "" : undefined}
+                          onClick={() => {
+                            setPedir({ pacienteId: p.id, lugar: elegir.lugar });
+                            setElegir(null);
+                          }}
+                        >
+                          <span className="qx-k">
+                            {p.paciente}
+                            <small>{p.procedimiento || "Consulta externa"}</small>
+                          </span>
+                          {pedido ? (
+                            <span className="qx-pl" data-tono="gris">
+                              Ya solicitado
+                            </span>
+                          ) : (
+                            <Icono
+                              nombre="chevron-derecha"
+                              tamano={16}
+                              className="text-texto-cuaternario"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </>
               ) : (

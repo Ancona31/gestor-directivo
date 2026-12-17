@@ -1515,7 +1515,13 @@ begin
     ('app.fn_enlace_envio_automatico(boolean)', '{authenticated}'),
     ('app.programacion_publica(bytea, text)', '{service_role}'),
     -- 1002 · Identidad (logos) del acta de la colegiada: quien ve la colegiada, solo lectura (E4G).
-    ('app.identidad_de_la_colegiada()', '{authenticated}');
+    ('app.identidad_de_la_colegiada()', '{authenticated}'),
+    -- 1007 · Autorregistro de la colegiada (piezas de Quirófano para Acceso). La ficha recibe la
+    -- unidad como parámetro (excepción a «la unidad nunca viene del cliente»): no se concede a
+    -- nadie; solo la llama una función security definer de Acceso que ya comprobó sesión y unidad.
+    ('app.colegiada_ficha_de_registro(uuid, uuid, uuid, text)', '{}'),
+    -- La lista de servicios del hospital: solo el servidor de Acceso, tras validar el código del enlace.
+    ('app.colegiada_servicios_del_hospital(uuid)', '{service_role}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

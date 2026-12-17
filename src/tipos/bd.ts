@@ -533,6 +533,9 @@ export type Database = {
 "colegiada_exigir":
 { Args: { "p_unidad": string }; Returns: string
                            },
+"colegiada_ficha_de_registro":
+{ Args: { "p_cargo": string,"p_personal": string,"p_servicio_hospital_id": string,"p_unidad": string }; Returns: string
+                           },
 "colegiada_generar_acta":
 { Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']> }; Returns: string
                            },
@@ -622,6 +625,11 @@ export type Database = {
       } },
 "colegiada_servicio_por_texto":
 { Args: { "p_texto": string,"p_unidad": string }; Returns: string
+                           },
+"colegiada_servicios_del_hospital":
+{ Args: { "p_unidad": string }; Returns: {
+              "abreviatura": string,"id": string,"nombre": string
+            }[]
                            },
 "colegiada_sesion":
 { Args: Record<PropertyKey, never>; Returns: {
