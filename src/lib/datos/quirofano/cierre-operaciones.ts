@@ -1,4 +1,5 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { causasDe, type TipoNoRealizada } from "@/lib/dominio/quirofano/causas";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
 import {
@@ -38,15 +39,15 @@ function fallo(
   const m =
     textoReglaDeFecha(error?.hint, error?.message) ?? (error?.message?.trim() || NO_SE_PUDO);
   const campo = error?.hint ?? null;
-  switch (error?.code) {
-    case "42501":
+  switch (codigoDeSqlstate(error?.code)) {
+    case "sin_permiso":
       return { ok: false, mensaje: campo === "sin_nombre" ? m : sinPermiso, campo };
-    case "40001":
+    case "conflicto_version":
       return { ok: false, mensaje: "Alguien la cambió mientras tanto. Vuelve a cargar.", campo };
-    case "P0002":
+    case "no_encontrado":
       return { ok: false, mensaje: "Esa cirugía ya no está. Vuelve a cargar.", campo };
-    case "22023":
-    case "P0001":
+    case "dato_invalido":
+    case "regla":
       return { ok: false, mensaje: m, campo };
     default:
       return { ok: false, mensaje: NO_SE_PUDO, campo: null };

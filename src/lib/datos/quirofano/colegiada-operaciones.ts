@@ -7,6 +7,7 @@
  * Cada uno devuelve `{ ok: true, … }` o `{ ok: false, error, codigo }` con el mensaje en llano.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { rangoDiasValido, type Junta } from "@/lib/dominio/quirofano/ciclo";
 
 export type CodigoError = "sin_permiso" | "conflicto" | "no_existe" | "datos" | "regla";
@@ -22,20 +23,20 @@ function fallo(error: { code?: string; message?: string } | null): {
 } {
   const m = error?.message?.trim() || NO_SE_PUDO;
   const conPunto = /[.!?]$/.test(m) ? m : `${m}.`;
-  switch (error?.code) {
-    case "42501":
+  switch (codigoDeSqlstate(error?.code)) {
+    case "sin_permiso":
       return { ok: false, error: "Solo el moderador de la colegiada.", codigo: "sin_permiso" };
-    case "40001":
+    case "conflicto_version":
       return {
         ok: false,
         error: "Alguien cambió esto mientras lo veías. Vuelve a cargar.",
         codigo: "conflicto",
       };
-    case "P0002":
+    case "no_encontrado":
       return { ok: false, error: "Ya no existe. Vuelve a cargar.", codigo: "no_existe" };
-    case "22023":
+    case "dato_invalido":
       return { ok: false, error: conPunto, codigo: "datos" };
-    case "P0001":
+    case "regla":
       return { ok: false, error: conPunto, codigo: "regla" };
     default:
       return { ok: false, error: NO_SE_PUDO, codigo: null };

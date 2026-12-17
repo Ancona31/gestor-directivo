@@ -7,6 +7,7 @@
  * traducción de errores que comparte.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
   personaDeLaBase,
   type Envio,
@@ -21,18 +22,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function fallo(error: { code?: string; message?: string } | null): Fallo {
   const m = error?.message?.trim() ?? "";
-  switch (error?.code) {
-    case "42501":
+  switch (codigoDeSqlstate(error?.code)) {
+    case "sin_permiso":
       return { ok: false, error: SIN_MODERADOR };
-    case "40001":
+    case "conflicto_version":
       return {
         ok: false,
         error: "Alguien cambió a esta persona mientras la veías. Vuelve a cargar.",
       };
-    case "P0002":
+    case "no_encontrado":
       return { ok: false, error: "Esa persona ya no está en la colegiada." };
-    case "22023":
-    case "P0001":
+    case "dato_invalido":
+    case "regla":
       return {
         ok: false,
         error: m
