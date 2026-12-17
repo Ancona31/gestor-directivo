@@ -319,12 +319,12 @@ begin
   assert pg_temp.error_de(format('delete from public.pendiente_resultados_agregados where pendiente_id = %L',
                                  pg_temp.k('lab_p'))) like '42501:%';
 end $$;
--- El médico de base no completa: tampoco agrega el resultado.
+-- El médico de base también completa (1000): agrega el resultado como el residente.
 select pg_temp.como('00000000-0000-0000-0000-0000000670d3');
 do $$
 begin
-  assert pg_temp.error_de(format('select app.fn_agregar_resultado_pendiente(%L, %L)', pg_temp.k('lab_p'), 'x'))
-         like '42501:%';
+  assert app.fn_agregar_resultado_pendiente(pg_temp.k('lab_p'), 'Procalcitonina 0.3 (control)', null)
+         -> 'agregado' ->> 'texto' = 'Procalcitonina 0.3 (control)';
 end $$;
 -- Inmutable aun para el dueño.
 reset role;
@@ -366,7 +366,7 @@ do $$
 begin
   -- En A nada cambió por la vecina.
   assert (select count(*) from public.pendiente_resultados_agregados
-           where servicio_id = '00000000-0000-0000-0000-0000000670b1') = 4;  -- 3 + la curación (0979)
+           where servicio_id = '00000000-0000-0000-0000-0000000670b1') = 5;  -- 3 + la curación (0979) + la del médico de base (1000)
   assert not exists (select from public.pendiente_resultados_agregados
                       where servicio_id = '00000000-0000-0000-0000-0000000670b1'
                         and creado_por = '00000000-0000-0000-0000-0000000670c9');

@@ -227,7 +227,9 @@ jobs:
           # repositorio oficial de PostgreSQL (PGDG), que conserva todas las versiones vigentes.
           if ! test -x /usr/lib/postgresql/16/bin/initdb; then
             sudo apt-get install -y -q postgresql-common
-            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            # `|| true`: el script corre su propio `apt-get update`, que sale con 100 si un repositorio
+            # ajeno (packages.microsoft.com) responde 403; si falta el paquete, el install de abajo falla.
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y || true
             sudo apt-get install -y -q postgresql-16
           fi
           /usr/lib/postgresql/16/bin/initdb --version

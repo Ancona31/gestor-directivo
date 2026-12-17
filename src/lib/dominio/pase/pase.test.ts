@@ -4,7 +4,6 @@ import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import { normalizarConfigLabs } from "@/lib/dominio/historico-labs";
 import {
   accionDeRenglon,
-  completaEnPase,
   cuandoCorto,
   cupoPendientes,
   filtrarPase,
@@ -203,7 +202,7 @@ describe("pendientes de la tarjeta", () => {
       accionDeRenglon(pendiente({ id: "d", tipo: "preguntar_alergias" }), "residente", "e")
         .etiqueta,
     ).toBe("Contestar");
-    // El médico de base y el jefe asignan; no completan.
+    // Fuera del pase, el médico de base y el jefe asignan primero (completar es secundario).
     expect(accionDeRenglon(pedir, "medico_base", "e")).toEqual({
       etiqueta: "Asignar",
       como: "asignar",
@@ -219,17 +218,13 @@ describe("pendientes de la tarjeta", () => {
     });
   });
 
-  it("en el pase completan el jefe y el residente; el médico de base asigna (p16)", () => {
+  it("en el pase completan el jefe, el médico de base y el residente (p16, 1000)", () => {
     const simple = pendiente({ id: "s", tipo: "otro" });
-    expect(completaEnPase("jefe")).toBe(true);
-    expect(completaEnPase("residente")).toBe(true);
-    // La base aún no deja completar al médico de base (app.exigir_quien_completa, 0401).
-    expect(completaEnPase("medico_base")).toBe(false);
-    expect(accionDeRenglon(simple, "jefe", "e", { enPase: true })).toMatchObject({
-      etiqueta: "Hecho",
-      como: "resolver",
-    });
-    expect(accionDeRenglon(simple, "medico_base", "e", { enPase: true }).como).toBe("asignar");
+    for (const rol of ["jefe", "medico_base", "residente"] as const)
+      expect(accionDeRenglon(simple, rol, "e", { enPase: true })).toMatchObject({
+        etiqueta: "Hecho",
+        como: "resolver",
+      });
     expect(
       accionDeRenglon(pendiente({ id: "p", tipo: "preguntar_alergias" }), "jefe", "e", {
         enPase: true,

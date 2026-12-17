@@ -29,8 +29,8 @@ import {
 
 // Pendientes que cierran su ciclo con un formato (docs/decisiones/2026-12-03-pendientes-con-formato.md;
 // 0401): pedir → imprimir (o «Ya la entregué sin imprimir») → recabar → se cierra con su resultado;
-// rápidos ligados a su hoja; «Otro» con nota; el médico de base no completa (interfaz y base) pero
-// asigna; el jefe ve «Asignar» en primer plano y lo atorado en «Ahora». Con CAPTURAS_I1=1 deja
+// rápidos ligados a su hoja; «Otro» con nota; el médico de base completa (1000) y, fuera del pase,
+// asigna primero; el jefe ve «Asignar» en primer plano y lo atorado en «Ahora». Con CAPTURAS_I1=1 deja
 // capturas a 390 y 1280. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
@@ -353,30 +353,30 @@ test("pendiente simple: un toque (p9); con evidencia, «¿Quedó hecho?» con no
   await ctx.close();
 });
 
-test("médico de base: no completa (interfaz y base) pero asigna a un residente", async ({
+test("médico de base: completa (1000) y en la ficha asigna primero a un residente", async ({
   browser,
 }) => {
   const e = await escenario("Paciente Prueba Ciclo Base");
   const id = await e.crear("ecg");
+  const otro = await e.crear("rx_torax");
   const medico = e.j.medicos[0];
-  // La base lo rechaza con mensaje claro.
+  // La base lo deja completar como al residente.
   const d = await dispositivoDe(e.j.servicioId, medico);
-  const r1 = await d.schema("app").rpc("fn_resolver_pendiente", { p_pendiente: id });
-  expect(r1.error?.message).toMatch(/médicos de base no completan/);
-  const r2 = await d.schema("app").rpc("fn_pendiente_solicitar", { p_pendiente: id });
-  expect(r2.error?.message).toMatch(/médicos de base no completan/);
+  const r1 = await d.schema("app").rpc("fn_pendiente_solicitar", { p_pendiente: otro });
+  expect(r1.error).toBeNull();
+  expect(solicitud(otro)).not.toBe("ninguna");
   const ctx = await contexto(browser);
   const page = await entrarPersona(ctx, e.j, medico);
   const f = await ficha(page, e);
   const r = renglon(f, id);
-  // Ni casilla ni «Imprimir solicitud»: su toque es «Asignar».
+  // Fuera del pase su toque es «Asignar»; completar es la acción secundaria de la hoja.
   await expect(r).toHaveAccessibleName(/^Asignar: Electrocardiograma/);
   await expect(f.locator(`[id="pendiente-${id}"] [data-tiempo]`)).toHaveCount(0);
   await esperarHidratacion(r);
   await r.click();
   const hoja = page.getByRole("dialog", { name: /Electrocardiograma/ });
   await expect(hoja.locator("[data-hoja-asignar]")).toBeVisible();
-  await expect(hoja.getByRole("button", { name: "Completarlo yo" })).toHaveCount(0);
+  await expect(hoja.getByRole("button", { name: "Completarlo yo" })).toBeVisible();
   await expect(hoja.getByRole("button", { name: /Imprimir/ })).toHaveCount(0);
   await hoja.getByRole("radio", { name: /R2/ }).click();
   await hoja.getByRole("button", { name: "Asignar", exact: true }).click();

@@ -563,7 +563,10 @@ export function HojaAsignar({
    * nota; al guardar se marca para quien diga «Para». Aquí llega el aviso.
    */
   alPrioritario?: (p: PendienteDeHoja, para: ResidenteParaPedir | null, activos: number) => void;
-  /** Solo el jefe, secundaria: completarlo él (es administrador, aunque no es lo suyo). */
+  /**
+   * Secundaria: completarlo quien asigna (el jefe o el médico de base; 1000: «Todo lo pueden
+   * hacer»).
+   */
   alCompletar?: (p: PendienteDeHoja) => void;
 }) {
   const [residentes, setResidentes] = useState<ResidenteParaPedir[]>([]);
@@ -665,7 +668,7 @@ export function HojaAsignar({
           <Boton variante="gris" onClick={alCerrar}>
             Cerrar
           </Boton>
-          {esJefe && abierta && alCompletar ? (
+          {abierta && alCompletar ? (
             <Boton variante="plano" onClick={() => alCompletar(abierta)} data-completar-yo="">
               Completarlo yo
             </Boton>
@@ -714,11 +717,6 @@ export function HojaAsignar({
               />
             ) : null}
           </GrupoAjustes>
-        ) : null}
-        {!esJefe ? (
-          <p className="px-1 text-pie text-texto-secundario">
-            Los médicos de base agregan y asignan; lo completa el residente.
-          </p>
         ) : null}
         {error ? (
           <Aviso tono="error" anunciar="urgente">
