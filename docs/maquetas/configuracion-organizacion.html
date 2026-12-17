@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Organización de configuración</title>
+<meta name="claude:search" content="Maqueta de propuesta que ordena toda la configuración de una aplicación de servicio hospitalario en una sola pantalla de ajustes con siete partes: personas y acceso, hospital e identidad, piso, quirófano, material, avisos y mi cuenta. Muestra ventanas de escritorio tipo macOS y teléfonos, un selector para ver la configuración según cada papel, una tabla de qué se mueve y preguntas pendientes. Parece la app Ajustes de Apple. Datos ficticios.">
+<meta name="description" content="Propuesta de una sola Configuración para Argus (ortopedia): siete partes, personas por pestañas con ficha única, quién ve qué, qué se mueve y preguntas para decidir. Datos ficticios">
+<style>
+/* VOZ     institucional y sobria, tipo Ajustes de macOS / iOS (skill apple-design del repo)
+   IDEA    un solo engrane: toda la configuración en un lugar, lista de partes a la izquierda
+   IMAGEN  la ventana de Configuración misma, abierta, con datos ficticios
+   COLOR   grises de sistema, azul de acento; naranja solo para lo que pide algo; casi nada de rojo
+   LETRA   fuente del sistema, títulos con tracking negativo */
+:root{
+  --bg:#F2F2F7;--cell:#FFFFFF;--cell2:#FFFFFF;--sunk:#F2F2F7;--press:#E5E5EA;
+  --label:#000000;--label2:#58585d;--label3:#6e6e73;--label4:#b8b8bd;
+  --sep:rgba(60,60,67,.17);--fill:rgba(120,120,128,.20);--fill3:rgba(118,118,128,.12);--fill4:rgba(116,116,128,.08);
+  --blue:#007AFF;--blue-text:#0060c9;--blue-soft:#dcebff;--on-tint:#ffffff;
+  --green:#34C759;--green-text:#1b7a34;--green-soft:#dff6e4;
+  --orange:#FF9500;--orange-text:#a33f00;--orange-soft:#ffeed6;
+  --red:#FF3B30;--red-text:#c4140c;--indigo:#5856D6;--teal:#30B0C7;--purple:#AF52DE;
+  --glass-base:#FFFFFF;--glass-rim:rgba(255,255,255,.95);--glass-edge:rgba(0,0,0,.07);
+  --sh-1:rgba(0,0,0,.07);--sh-2:rgba(0,0,0,.14);--sh-3:rgba(0,0,0,.22);
+  --thumb:#FFFFFF;--thumb-line:rgba(0,0,0,.04);--desk:#E3E6EC;--bezel:#1C1C1E;
+  --amb1:rgba(16,70,150,.16);--amb2:rgba(40,120,200,.10);
+  --focus:rgba(0,113,227,.55);--tip-bg:#1d1d1f;--tip-ink:#ffffff;--paper:#ffffff;--paper-ink:#111;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#000000;--cell:#1C1C1E;--cell2:#2C2C2E;--sunk:#2C2C2E;--press:#3A3A3C;
+  --label:#FFFFFF;--label2:#b4b4b9;--label3:#9d9da3;--label4:#5a5a5f;
+  --sep:rgba(84,84,88,.6);--fill:rgba(120,120,128,.36);--fill3:rgba(118,118,128,.24);--fill4:rgba(118,118,128,.18);
+  --blue:#0A84FF;--blue-text:#5eaaff;--blue-soft:#13314f;--on-tint:#ffffff;
+  --green:#30D158;--green-text:#4fdc74;--green-soft:#1d3a25;
+  --orange:#FF9F0A;--orange-text:#ffb340;--orange-soft:#42301a;
+  --red:#FF453A;--red-text:#ff7a72;--indigo:#5E5CE6;--teal:#40C8E0;--purple:#BF5AF2;
+  --glass-base:#2B2B30;--glass-rim:rgba(255,255,255,.30);--glass-edge:rgba(255,255,255,.09);
+  --sh-1:rgba(0,0,0,.35);--sh-2:rgba(0,0,0,.5);--sh-3:rgba(0,0,0,.6);
+  --thumb:#636366;--thumb-line:rgba(255,255,255,.06);--desk:#101114;--bezel:#3A3A3C;
+  --amb1:rgba(20,80,170,.30);--amb2:rgba(30,100,190,.16);
+  --focus:rgba(59,155,255,.75);--tip-bg:#f2f2f7;--tip-ink:#000000;--paper:#f4f4f2;--paper-ink:#111;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#000000;--cell:#1C1C1E;--cell2:#2C2C2E;--sunk:#2C2C2E;--press:#3A3A3C;
+  --label:#FFFFFF;--label2:#b4b4b9;--label3:#9d9da3;--label4:#5a5a5f;
+  --sep:rgba(84,84,88,.6);--fill:rgba(120,120,128,.36);--fill3:rgba(118,118,128,.24);--fill4:rgba(118,118,128,.18);
+  --blue:#0A84FF;--blue-text:#5eaaff;--blue-soft:#13314f;--on-tint:#ffffff;
+  --green:#30D158;--green-text:#4fdc74;--green-soft:#1d3a25;
+  --orange:#FF9F0A;--orange-text:#ffb340;--orange-soft:#42301a;
+  --red:#FF453A;--red-text:#ff7a72;--indigo:#5E5CE6;--teal:#40C8E0;--purple:#BF5AF2;
+  --glass-base:#2B2B30;--glass-rim:rgba(255,255,255,.30);--glass-edge:rgba(255,255,255,.09);
+  --sh-1:rgba(0,0,0,.35);--sh-2:rgba(0,0,0,.5);--sh-3:rgba(0,0,0,.6);
+  --thumb:#636366;--thumb-line:rgba(255,255,255,.06);--desk:#101114;--bezel:#3A3A3C;
+  --amb1:rgba(20,80,170,.30);--amb2:rgba(30,100,190,.16);
+  --focus:rgba(59,155,255,.75);--tip-bg:#f2f2f7;--tip-ink:#000000;--paper:#f4f4f2;--paper-ink:#111;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:120px}
+body{background:var(--bg);color:var(--label);margin:0;overflow-x:clip;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",sans-serif;font-size:15px;line-height:1.4;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
+input{font:inherit;color:inherit;letter-spacing:inherit}
+input::placeholder{color:var(--label3);opacity:1}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+[hidden]{display:none!important}
+h1,h2,h3,h4,p{margin:0}
+.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ic.s{width:14px;height:14px;stroke-width:2.3}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- Página ---------- */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--desk)}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:color-mix(in srgb,var(--desk) 80%,transparent);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);box-shadow:0 .5px 0 var(--sep)}
+.bar1{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:8px}
+.brand{display:flex;align-items:center;gap:8px;margin-right:auto}
+.brand b{font-size:15px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.fict{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;color:var(--orange-text);background:var(--orange-soft);white-space:nowrap}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:10px;background:var(--fill3);max-width:100%}
+.seg button{min-height:32px;padding:0 11px;border-radius:8px;font-size:13px;font-weight:600;color:var(--label2);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--thumb);color:var(--label);box-shadow:0 1px 3px var(--sh-1),0 0 0 .5px var(--thumb-line)}
+.tema{display:flex;align-items:center;gap:8px}
+.tema>span{font-size:13px;color:var(--label2)}
+.jump{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:8px 0}
+.jump::-webkit-scrollbar{display:none}
+.jump a{flex:none;display:flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border-radius:10px;font-size:14px;font-weight:600;color:var(--label2);text-decoration:none;white-space:nowrap}
+.jump a i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:99px;background:var(--fill3);font-size:12px;font-weight:700}
+.jump a:hover{background:var(--fill4)}
+.jump a[aria-current="true"]{background:var(--thumb);color:var(--label);box-shadow:0 1px 3px var(--sh-1)}
+.jump a[aria-current="true"] i{background:var(--blue);color:var(--on-tint)}
+
+.hero{padding-block:26px 8px}
+.eyebrow{font-size:13px;font-weight:600;color:var(--label2)}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.06;font-weight:700;letter-spacing:-.035em;margin-top:4px;text-wrap:balance}
+.lede{margin-top:10px;font-size:17px;color:var(--label2);max-width:62ch}
+.decid{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.decid span{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 11px;border-radius:999px;background:var(--cell);box-shadow:0 0 0 .5px var(--sep);font-size:13px;font-weight:500}
+.decid .ic{color:var(--green-text)}
+
+.sec{padding-block:44px 8px}
+.sec-h{display:flex;align-items:baseline;gap:12px}
+.sec-h .L{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--blue);color:var(--on-tint);font-size:17px;font-weight:700;transform:translateY(-3px)}
+h2{font-size:clamp(24px,3.4vw,30px);line-height:1.12;font-weight:700;letter-spacing:-.03em}
+.idea{margin:10px 0 18px;font-size:16px;color:var(--label2);max-width:70ch}
+.idea b{color:var(--label);font-weight:600}
+.cap{font-size:13px;color:var(--label2);margin:10px 2px 0}
+
+/* ---------- Ventana de escritorio ---------- */
+.fit{overflow-x:auto;overflow-y:hidden;border-radius:14px;padding:2px;scrollbar-width:thin}
+.fs{position:relative}
+.fit-hint{display:none;font-size:12.5px;color:var(--label2);margin:6px 2px 0}
+.fit.scrolls+.fit-hint{display:block}
+.mac{position:absolute;left:0;top:0;width:1100px;height:690px;transform-origin:0 0;border-radius:14px;overflow:hidden;background:var(--bg);display:grid;grid-template-columns:62px 262px minmax(0,1fr);box-shadow:0 0 0 .5px var(--glass-edge),0 22px 60px -22px var(--sh-3),0 6px 16px -8px var(--sh-1)}
+.mac::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(50% 70% at 0% 0%,var(--amb1),transparent 70%),radial-gradient(45% 55% at 100% 0%,var(--amb2),transparent 70%)}
+.rail{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0 12px;background:color-mix(in srgb,var(--glass-base) 45%,transparent);box-shadow:inset -.5px 0 0 var(--sep)}
+.lights{display:flex;gap:5px;margin-bottom:12px}
+.lights i{width:9px;height:9px;border-radius:99px;background:var(--fill)}
+.rb{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;color:var(--label2)}
+.rb:hover{background:var(--fill4)}
+.rb[aria-current="page"]{background:color-mix(in srgb,var(--blue) 16%,transparent);color:var(--blue-text)}
+.rail .grow{flex:1}
+.side{position:relative;display:flex;flex-direction:column;padding:16px 10px 10px;background:color-mix(in srgb,var(--glass-base) 30%,transparent);box-shadow:inset -.5px 0 0 var(--sep);overflow:hidden}
+.side h3{font-size:20px;font-weight:700;letter-spacing:-.025em;padding:0 8px 10px}
+.srch{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:9px;background:var(--fill3);color:var(--label2);margin:0 2px 10px}
+.srch input{flex:1;border:0;background:none;outline:none;font-size:14px;min-width:0;height:100%}
+.srch:focus-within{box-shadow:0 0 0 3px var(--focus)}
+.sl{display:flex;flex-direction:column;gap:1px;overflow-y:auto}
+.si{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:5px 8px;border-radius:9px;font-size:14px;font-weight:500}
+.si:hover{background:var(--fill4)}
+.si[aria-current="page"]{background:var(--blue);color:var(--on-tint)}
+.si[aria-current="page"] .pin,.si[aria-current="page"] .tg{background:rgba(255,255,255,.22);color:var(--on-tint)}
+.si .t{flex:1}
+.pin{flex:none;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#fff}
+.pin .ic{width:15px;height:15px}
+.bdg{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--orange);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.tg{flex:none;font-size:11px;font-weight:600;color:var(--label2);background:var(--fill3);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.sl-empty{font-size:13px;color:var(--label2);padding:8px}
+.sl-note{margin-top:auto;font-size:12.5px;color:var(--label2);padding:10px 8px 2px;line-height:1.35}
+.main{position:relative;display:flex;flex-direction:column;overflow:hidden}
+.mtop{flex:none;display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 22px 6px}
+.mtop b{font-size:13px;color:var(--label2);font-weight:600}
+.mbody{flex:1;overflow-y:auto;padding:4px 22px 28px}
+
+/* ---------- Teléfonos ---------- */
+.phones{display:flex;flex-wrap:wrap;gap:28px 36px;justify-content:center;align-items:flex-start;margin-top:26px}
+.pcol{display:flex;flex-direction:column;align-items:center;gap:10px;width:390px;max-width:100%}
+.pcap{text-align:center}
+.pcap b{display:block;font-size:15px}
+.pcap span{font-size:13px;color:var(--label2)}
+.phone{width:100%;height:760px;border-radius:50px;padding:9px;background:var(--bezel);box-shadow:0 24px 60px -24px var(--sh-3),0 0 0 .5px var(--glass-edge)}
+.scr{position:relative;height:100%;border-radius:42px;overflow:hidden;background:var(--bg)}
+.sbar{position:absolute;top:0;left:0;right:0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;font-weight:600;z-index:4;background:color-mix(in srgb,var(--bg) 85%,transparent)}
+.sbar i{position:absolute;left:50%;top:11px;width:92px;height:26px;border-radius:99px;background:#000;transform:translateX(-50%)}
+.pscr{position:absolute;inset:0;overflow-y:auto;padding:52px 14px 40px;scrollbar-width:none}
+.pscr::-webkit-scrollbar{display:none}
+.pback{display:inline-flex;align-items:center;gap:2px;min-height:40px;margin-left:-6px;padding-right:8px;font-size:16px;color:var(--blue-text);font-weight:500}
+.pback .ic{width:22px;height:22px}
+.ptitle{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.03em;margin:2px 2px 12px}
+.pscr .srch{margin:0 0 14px;height:38px}
+.pscr .lst .si{min-height:48px;border-radius:0;font-size:16px;padding:6px 12px}
+.pscr .lst .si+.si{box-shadow:inset 0 .5px 0 var(--sep)}
+.pscr .lst .si .chev{color:var(--label4)}
+
+/* ---------- Ajustes: grupos y renglones ---------- */
+.phd{display:flex;align-items:center;gap:14px;margin:6px 0 18px}
+.phd .pin{width:44px;height:44px;border-radius:12px}
+.phd .pin .ic{width:24px;height:24px}
+.phd h3{font-size:24px;line-height:1.15;font-weight:700;letter-spacing:-.03em}
+.phd p{font-size:14px;color:var(--label2);margin-top:2px}
+.grp{margin-bottom:18px}
+.grp>h4{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px;font-weight:600;color:var(--label2);margin:0 12px 6px}
+.lst{background:var(--cell);border-radius:12px;box-shadow:0 0 0 .5px var(--sep);overflow:hidden}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;padding:8px 14px;font-size:14.5px}
+.row+.row,.lst>*+*{box-shadow:inset 0 .5px 0 var(--sep)}
+.rl{flex:1 1 140px;display:flex;flex-direction:column}
+.rl small{font-size:12.5px;color:var(--label2);margin-top:1px}
+.rv{flex:0 1 auto;margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--label2);text-align:right}
+.rv .chev{color:var(--label4)}
+.rv>span:first-child{white-space:nowrap}
+.row.att .rv{color:var(--orange-text);font-weight:600}
+.row.ro .rv{color:var(--label3)}
+.row.red{color:var(--red-text);font-weight:500}
+.row.act{color:var(--blue-text);font-weight:500}
+.lk{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--label2);margin-top:2px}
+.lk .ic{width:12px;height:12px}
+.lkb{display:grid;place-items:center;width:26px;height:26px;border-radius:99px;color:var(--label2)}
+.gn{font-size:12.5px;color:var(--label2);margin:6px 12px 0;line-height:1.4}
+.gn b{color:var(--label);font-weight:600}
+.sw{flex:none;position:relative;width:46px;height:28px;border-radius:99px;background:var(--fill);transition:background-color .2s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:99px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.3,.7,.3,1)}
+.sw[aria-checked="true"]{background:var(--green)}
+.sw[aria-checked="true"]::after{transform:translateX(18px)}
+.sw[disabled]{opacity:.5;cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 8px;border-radius:7px;font-size:12px;font-weight:600;background:var(--fill3);color:var(--label);white-space:nowrap}
+.chip.o{background:var(--orange-soft);color:var(--orange-text)}
+.chip.g{background:var(--green-soft);color:var(--green-text)}
+.chip.b{background:var(--blue-soft);color:var(--blue-text)}
+.dot{width:10px;height:10px;border-radius:3px;flex:none}
+.memb{display:flex;align-items:center;gap:14px;padding:14px;background:var(--paper);color:var(--paper-ink);border-radius:10px;margin:10px;box-shadow:0 0 0 .5px rgba(0,0,0,.12)}
+.memb .t{flex:1;font-size:12px;line-height:1.35;text-align:center}
+.memb .t b{display:block;font-size:13px}
+.logo{flex:none;width:52px;height:52px}
+.logo.sm{width:38px;height:38px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border-radius:10px;font-size:14px;font-weight:600;background:var(--fill3);color:var(--blue-text);white-space:nowrap}
+.btn.pri{background:var(--blue);color:var(--on-tint)}
+.btn.sm{min-height:32px;padding:0 11px;font-size:13px}
+.btn:active,.si:active,.tab:active{transform:scale(.97)}
+.btn.red{color:var(--red-text)}
+.note{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--blue-soft);color:var(--label);font-size:13px;line-height:1.4;margin-bottom:14px}
+.note .ic{color:var(--blue-text);margin-top:1px}
+.note.g{background:var(--fill3)}
+.note.g .ic{color:var(--label2)}
+
+/* ---------- Personas ---------- */
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:11px;background:var(--fill3);margin-bottom:14px}
+.tab{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--label2);white-space:nowrap}
+.tab[aria-selected="true"]{background:var(--thumb);color:var(--label);box-shadow:0 1px 3px var(--sh-1),0 0 0 .5px var(--thumb-line)}
+.pscr .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;border-radius:0;background:none;padding:2px 14px 4px;gap:6px}
+.pscr .tabs::-webkit-scrollbar{display:none}
+.pscr .tab{flex:none;background:var(--fill3);border-radius:99px;min-height:36px;font-size:14px}
+.pscr .tab[aria-selected="true"]{background:var(--label);color:var(--bg)}
+.thead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:12px}
+.thead .cnt{margin-right:auto;font-size:13.5px;color:var(--label2)}
+.thead .cnt b{color:var(--label);font-weight:600}
+.split{display:grid;grid-template-columns:262px minmax(0,1fr);gap:16px;align-items:start}
+.plist{background:var(--cell);border-radius:12px;box-shadow:0 0 0 .5px var(--sep);overflow:hidden;max-height:520px;overflow-y:auto}
+.pp{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:7px 12px;text-align:left}
+.pp+.pp{box-shadow:inset 0 .5px 0 var(--sep)}
+.pp:hover{background:var(--fill4)}
+.pp[aria-current="true"]{background:color-mix(in srgb,var(--blue) 14%,transparent)}
+.pp .tx{flex:1;display:flex;flex-direction:column}
+.pp .tx b{font-size:14.5px;font-weight:600}
+.pp .tx small{font-size:12.5px;color:var(--label2)}
+.av{flex:none;width:34px;height:34px;border-radius:99px;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:#fff;background:linear-gradient(180deg,#8e8e93,#6d6d72)}
+.av.a1{background:linear-gradient(180deg,#5b8def,#3a66c8)}.av.a2{background:linear-gradient(180deg,#9b7be8,#6e4fc4)}.av.a3{background:linear-gradient(180deg,#3fb8a7,#218878)}.av.a4{background:linear-gradient(180deg,#e88a5b,#c2622f)}
+.av.lg{width:58px;height:58px;font-size:20px}
+.ficha{background:var(--cell);border-radius:14px;box-shadow:0 0 0 .5px var(--sep);overflow:hidden}
+.fh{display:flex;align-items:center;gap:14px;padding:16px}
+.fh h4{font-size:20px;font-weight:700;letter-spacing:-.025em;line-height:1.2}
+.fh p{font-size:13.5px;color:var(--label2);margin:2px 0 6px}
+details{box-shadow:inset 0 .5px 0 var(--sep)}
+summary{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 16px;cursor:pointer;list-style:none;font-weight:600;font-size:14.5px}
+summary::-webkit-details-marker{display:none}
+summary .st{margin-left:auto;font-weight:500;font-size:13px;color:var(--label2);text-align:right}
+summary .st.o{color:var(--orange-text);font-weight:600}
+summary .cv{color:var(--label3);transition:transform .2s}
+details[open] summary .cv{transform:rotate(90deg)}
+.dbody{padding:0 16px 14px}
+.dbody .lst{background:var(--sunk);box-shadow:none}
+.dbody .row+.row{box-shadow:inset 0 .5px 0 var(--sep)}
+.dbody p.x{font-size:13px;color:var(--label2);margin:0 0 10px}
+.req{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px}
+.req+.req{box-shadow:inset 0 .5px 0 var(--sep)}
+.req .tx{flex:1 1 220px;display:flex;align-items:center;gap:10px}
+.req .tx div{display:flex;flex-direction:column}
+.req .tx b{font-size:14.5px;font-weight:600}
+.req .tx small{font-size:12.5px;color:var(--label2)}
+.req .bt{display:flex;gap:8px;margin-left:auto}
+.done{font-size:13px;font-weight:600;color:var(--green-text);display:inline-flex;align-items:center;gap:5px}
+.done.no{color:var(--label2)}
+.lnk{color:var(--blue-text);font-weight:600;font-size:13px;min-height:32px;padding:0 4px}
+.fchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pscr .fchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;padding:0 14px}
+.pscr .fchips::-webkit-scrollbar{display:none}
+.fc{flex:none;min-height:32px;padding:0 11px;border-radius:99px;font-size:13px;font-weight:600;background:var(--cell);box-shadow:0 0 0 .5px var(--sep);color:var(--label2);white-space:nowrap}
+.fc[aria-pressed="true"]{background:var(--blue-soft);color:var(--blue-text);box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 45%,transparent)}
+.inv{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px;background:var(--cell);border-radius:14px;box-shadow:0 0 0 .5px var(--sep);margin-bottom:14px}
+.inv svg.qr{flex:none;width:128px;height:128px;background:#fff;border-radius:10px;padding:8px}
+.inv .tx{flex:1 1 200px;display:flex;flex-direction:column;gap:6px}
+.inv .tx b{font-size:15px}
+.inv .tx p{font-size:13px;color:var(--label2)}
+.inv code{font:600 13.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--label);background:var(--fill3);padding:4px 8px;border-radius:7px;align-self:flex-start}
+.design{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--label2);border:1px dashed var(--label4);border-radius:7px;padding:2px 8px}
+.empty{padding:22px 14px;text-align:center;color:var(--label2);font-size:14px}
+
+/* ---------- Ver como / tablas ---------- */
+.vc{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:14px}
+.vc>b{font-size:14px}
+.vsum{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 2px 16px;font-size:14px;color:var(--label2)}
+.vsum b{color:var(--label)}
+.tw{overflow:auto;max-height:470px;border-radius:12px;background:var(--cell);box-shadow:0 0 0 .5px var(--sep);overscroll-behavior-x:contain}
+table{border-collapse:separate;border-spacing:0;font-size:13.5px;width:100%}
+th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:.5px solid var(--sep);background:var(--cell)}
+thead th{position:sticky;top:0;z-index:2;font-size:12.5px;font-weight:600;color:var(--label2);background:var(--cell2);white-space:nowrap}
+.tq th:first-child,.tq td:first-child{position:sticky;left:0;z-index:1;min-width:190px;box-shadow:inset -.5px 0 0 var(--sep)}
+.tq thead th:first-child{z-index:3}
+.tq td:not(:first-child),.tq th:not(:first-child){text-align:center;white-space:nowrap}
+.tq td.on,.tq th.on{background:color-mix(in srgb,var(--blue) 10%,var(--cell))}
+.tq thead th.on{color:var(--blue-text)}
+.ck{display:inline-grid;place-items:center;vertical-align:middle;color:var(--label)}
+.no{color:var(--label4)}
+.tm td:first-child{min-width:230px}
+.tm td:nth-child(2){min-width:220px;font-weight:600}
+.tm td:nth-child(3){min-width:240px;color:var(--label2)}
+.arrow{display:inline-block;color:var(--label3);margin:0 4px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--label2);margin:10px 2px 0}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:16px}
+.card{background:var(--cell);border-radius:14px;box-shadow:0 0 0 .5px var(--sep);padding:14px 16px}
+.card h4{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.card p{font-size:13.5px;color:var(--label2)}
+.card .ic{color:var(--blue-text)}
+.ren{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:12px}
+.ren div{background:var(--cell);border-radius:12px;padding:12px 14px;box-shadow:0 0 0 .5px var(--sep);font-size:14px}
+.ren s{color:var(--label3)}
+.ren b{display:block;font-size:15px;margin-top:2px}
+.ren small{color:var(--label2);font-size:12.5px}
+
+/* ---------- Preguntas ---------- */
+.qs{display:grid;gap:14px}
+.q{background:var(--cell);border-radius:16px;box-shadow:0 0 0 .5px var(--sep);padding:16px}
+.q h3{font-size:17px;font-weight:600;letter-spacing:-.02em;display:flex;gap:10px}
+.q h3 i{font-style:normal;flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:99px;background:var(--fill3);font-size:13px;font-weight:700}
+.q p{font-size:13.5px;color:var(--label2);margin:4px 0 0 36px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;margin-top:12px}
+.op{display:flex;flex-direction:column;gap:3px;padding:11px 13px;border-radius:12px;background:var(--sunk);box-shadow:0 0 0 .5px var(--sep);text-align:left;min-height:44px}
+.op b{font-size:14.5px;font-weight:600}
+.op small{font-size:12.5px;color:var(--label2)}
+.op .rec{align-self:flex-start;font-size:11.5px;font-weight:700;color:var(--blue-text);background:var(--blue-soft);border-radius:6px;padding:1px 7px;margin-bottom:2px}
+.op[aria-pressed="true"]{background:color-mix(in srgb,var(--blue) 12%,var(--cell));box-shadow:0 0 0 2px var(--blue)}
+.foot{padding-block:40px 60px;font-size:13px;color:var(--label2)}
+
+/* Burbuja */
+#tip{position:fixed;z-index:100;max-width:240px;padding:6px 10px;border-radius:8px;background:var(--tip-bg);color:var(--tip-ink);font-size:12.5px;font-weight:500;line-height:1.3;pointer-events:none;box-shadow:0 6px 18px var(--sh-2);opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+
+@media (max-width:640px){
+  .sec{padding-block:34px 4px}
+  .idea{font-size:15px}
+  .phone{height:720px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+  .btn:active,.si:active,.tab:active{transform:none}
+}
+@media (prefers-reduced-transparency:reduce){.bar{background:var(--desk);backdrop-filter:none;-webkit-backdrop-filter:none}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <div class="bar1">
+      <div class="brand"><b>Argus · Configuración</b><span class="fict">Datos ficticios</span></div>
+      <div class="tema"><span id="tema-l">Tema</span>
+        <div class="seg" role="group" aria-labelledby="tema-l">
+          <button id="t-light" data-t="light" aria-pressed="false">Claro</button>
+          <button id="t-dark" data-t="dark" aria-pressed="false">Oscuro</button>
+          <button id="t-auto" data-t="auto" aria-pressed="true">Automático</button>
+        </div>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Secciones">
+      <a href="#a"><i>A</i>El mapa</a>
+      <a href="#b"><i>B</i>Personas y acceso</a>
+      <a href="#c"><i>C</i>Hospital e identidad</a>
+      <a href="#d"><i>D</i>Quién ve qué</a>
+      <a href="#e"><i>E</i>Qué se mueve</a>
+      <a href="#f"><i>F</i>Lo que necesito saber</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Propuesta para el jefe del servicio · Ortopedia</p>
+    <h1>Una sola Configuración, con un solo engrane</h1>
+    <p class="lede">Hoy hay dos «Configuración» y los ajustes están regados. Aquí todo queda en siete partes, siempre en el mismo lugar, y cada quien ve solo lo que le toca.</p>
+    <div class="decid" aria-label="Lo que ya decidiste">
+      <span><svg class="ic s" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>Un solo engrane para todo</span>
+      <span><svg class="ic s" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>Logo y membrete: solo el jefe titular</span>
+      <span><svg class="ic s" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>Personas en pestañas por tipo</span>
+      <span><svg class="ic s" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>Moderador ve solo lo de la colegiada</span>
+    </div>
+  </section>
+
+  <section class="sec" id="a">
+    <div class="sec-h"><span class="L">A</span><h2>El mapa</h2></div>
+    <p class="idea">En computadora, el engrane está <b>al fondo de la barra</b>. Abre una lista de siete partes a la izquierda y el contenido a la derecha. Toca cualquier parte o escribe en «Buscar en configuración».</p>
+    <div class="fit"><div class="fs"><div class="mac" id="deskA"></div></div></div>
+    <p class="fit-hint">La ventana se muestra reducida; deslízala de lado para recorrerla.</p>
+    <div class="phones">
+      <div class="pcol"><div class="phone"><div class="scr" id="phA1"></div></div>
+        <div class="pcap"><b>Desde el menú, el engrane</b><span>Lista de partes. Toca una para entrar.</span></div></div>
+      <div class="pcol"><div class="phone"><div class="scr" id="phA2"></div></div>
+        <div class="pcap"><b>Dentro de una parte</b><span>«‹ Configuración» regresa a la lista.</span></div></div>
+    </div>
+  </section>
+
+  <section class="sec" id="b">
+    <div class="sec-h"><span class="L">B</span><h2>Personas y acceso</h2></div>
+    <p class="idea">Una pestaña por tipo de persona. <b>Solicitudes</b> junta a quien se registró solo con el enlace del servicio y espera tu visto bueno. Cada persona tiene <b>una sola ficha</b> con todo lo suyo, en secciones que se abren al tocarlas.</p>
+    <div class="fit"><div class="fs"><div class="mac" id="deskB"></div></div></div>
+    <p class="fit-hint">La ventana se muestra reducida; deslízala de lado para recorrerla.</p>
+    <div class="phones">
+      <div class="pcol"><div class="phone"><div class="scr" id="phB1"></div></div>
+        <div class="pcap"><b>Pestañas y bandeja</b><span>Las pestañas se deslizan de lado.</span></div></div>
+      <div class="pcol"><div class="phone"><div class="scr" id="phB2"></div></div>
+        <div class="pcap"><b>La ficha de una persona</b><span>«‹ Médicos de base» regresa a la lista.</span></div></div>
+    </div>
+  </section>
+
+  <section class="sec" id="c">
+    <div class="sec-h"><span class="L">C</span><h2>Hospital e identidad</h2></div>
+    <p class="idea">El logo y el membrete son <b>uno para toda la aplicación</b>. Solo el jefe titular los cambia; el suplente los ve con candado y el moderador de la colegiada ni siquiera ve esta parte: su acta simplemente los hereda.</p>
+    <div class="fit"><div class="fs"><div class="mac" id="deskC"></div></div></div>
+    <p class="fit-hint">La ventana se muestra reducida; deslízala de lado para recorrerla.</p>
+    <div class="phones">
+      <div class="pcol"><div class="phone"><div class="scr" id="phC1"></div></div>
+        <div class="pcap"><b>Así lo ve el suplente</b><span>Puede leer todo; lo del titular, con candado.</span></div></div>
+      <div class="pcol"><div class="phone"><div class="scr" id="phC2"></div></div>
+        <div class="pcap"><b>Así lo ve el moderador</b><span>No ve esta parte; el acta usa el mismo logo.</span></div></div>
+    </div>
+  </section>
+
+  <section class="sec" id="d">
+    <div class="sec-h"><span class="L">D</span><h2>Quién ve qué</h2></div>
+    <p class="idea">La misma Configuración se encoge según quién entra. Elige a alguien en «Ver como» y mira qué partes le aparecen.</p>
+    <div class="vc"><b id="vc-l">Ver como</b>
+      <div class="seg" role="group" aria-labelledby="vc-l" id="vcSeg"></div>
+    </div>
+    <p class="vsum" id="vsum"></p>
+    <div class="fit"><div class="fs"><div class="mac" id="deskD"></div></div></div>
+    <p class="fit-hint">La ventana se muestra reducida; deslízala de lado para recorrerla.</p>
+    <div class="phones">
+      <div class="pcol"><div class="phone"><div class="scr" id="phD"></div></div>
+        <div class="pcap"><b>Lo mismo en teléfono</b><span>Cambia con «Ver como».</span></div></div>
+    </div>
+    <h3 style="font-size:18px;font-weight:700;letter-spacing:-.02em;margin:30px 2px 10px">Todo junto</h3>
+    <div class="tw" tabindex="0" role="region" aria-label="Tabla de quién ve qué"><table class="tq" id="tq"></table></div>
+    <div class="leg">
+      <span><span class="ck"><svg class="ic s" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></span>Ve y cambia</span>
+      <span><span class="ck"><svg class="ic s" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>Lo ve con candado</span>
+      <span><span class="no">—</span>No lo ve</span>
+    </div>
+  </section>
+
+  <section class="sec" id="e">
+    <div class="sec-h"><span class="L">E</span><h2>Qué se mueve</h2></div>
+    <p class="idea">Nada se pierde: cada ajuste de hoy tiene un lugar nuevo. Y los atajos que ya usas se quedan.</p>
+    <div class="tw" tabindex="0" role="region" aria-label="Tabla de dónde queda cada cosa"><table class="tm" id="tm"></table></div>
+    <h3 style="font-size:18px;font-weight:700;letter-spacing:-.02em;margin:26px 2px 0">Tres «Turnos» con nombre propio</h3>
+    <div class="ren">
+      <div><s>Turnos</s> (en Jefatura)<b>Horario de atención de la jefatura</b><small>Hospital e identidad</small></div>
+      <div><s>Turnos</s> (en Quirófano)<b>Turnos del quirófano</b><small>Quirófano › Salas y turnos</small></div>
+      <div><s>Turno</s> (de cada médico)<b>Turno laboral</b><small>En la ficha de la persona</small></div>
+    </div>
+    <h3 style="font-size:18px;font-weight:700;letter-spacing:-.02em;margin:26px 2px 0">Atajos que se quedan</h3>
+    <div class="cards" id="atajos"></div>
+  </section>
+
+  <section class="sec" id="f">
+    <div class="sec-h"><span class="L">F</span><h2>Lo que necesito que me digas</h2></div>
+    <p class="idea">Cuatro dudas. Marqué la que recomiendo; toca la que prefieras (aquí solo se ve, no se guarda).</p>
+    <div class="qs" id="qs"></div>
+  </section>
+
+  <p class="foot">Maqueta de propuesta. Todos los nombres, cifras y direcciones son ficticios.</p>
+</main>
+
+<div id="tip" role="tooltip" aria-hidden="true"></div>
+
+<script>
+{
+/* ---------- Iconos ---------- */
+const P={
+gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+hosp:'<path d="M3 21h18"/><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M12 7v6M9 10h6"/><path d="M10 21v-4h4v4"/>',
+bed:'<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
+cut:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/>',
+box:'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/>',
+bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>',
+chr:'<path d="M9 18l6-6-6-6"/>',chl:'<path d="M15 18l-6-6 6-6"/>',
+lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M20 6L9 17l-5-5"/>',x:'<path d="M18 6L6 18M6 6l12 12"/>',
+link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+send:'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
+mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
+mon:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+mob:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+home:'<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+brief:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+qr:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4"/>',
+arrow:'<path d="M5 12h14M12 5l7 7-7 7"/>',
+doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>'
+};
+const I=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ini=n=>n.replace(/^(Dr\.|Dra\.|Ing\.|Lic\.|Sr\.)\s*/,'').split(' ').filter(w=>/^[A-ZÁÉÍÓÚ]/.test(w)).slice(0,2).map(w=>w[0]).join('');
+const LOGO=(c='')=>`<svg class="logo ${c}" viewBox="0 0 52 52" aria-hidden="true"><rect x="1" y="1" width="50" height="50" rx="12" fill="#1b4f9c"/><path d="M26 9l13 5v11c0 9-6 15-13 18-7-3-13-9-13-18V14z" fill="#fff" opacity=".95"/><path d="M26 17v18M18 26h16" stroke="#1b4f9c" stroke-width="4" stroke-linecap="round"/></svg>`;
+const LOGO2=()=>`<svg class="logo sm" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="none" stroke="#5a6b7a" stroke-width="3"/><path d="M17 34l9-18 9 18M20.5 28h11" stroke="#5a6b7a" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/* ---------- Datos ---------- */
+const ROLES=[['tit','Jefe titular'],['sup','Suplente'],['mb','Médico de base'],['res','Residente'],['mod','Moderador (no jefe)'],['ext','Externo de la colegiada'],['prov','Proveedor']];
+const QUIEN={tit:['Dr. Prueba Uno','Jefe titular del servicio'],sup:['Dra. Prueba Dos','Suplente de jefatura'],mb:['Dr. Prueba Tres','Médico de base'],res:['Residente Prueba R2','Residente de segundo año'],mod:['Dra. Prueba Seis','Moderadora de la colegiada'],ext:['Dra. Prueba Quince','Anestesiología · externa'],prov:['Ing. Prueba Ventas','Proveedora Ficticia S.A.']};
+const PARTS={
+ per:{n:'Personas y acceso',ic:'users',c:'#3a7bd5',d:'Quién entra, con qué papel y desde qué equipos.',b:3},
+ hos:{n:'Hospital e identidad',ic:'hosp',c:'#5b6b7c',d:'Logo, membrete, dirección y datos del hospital.'},
+ pis:{n:'Piso',ic:'bed',c:'#2e9e7b',d:'Camas, guardias, alertas, laboratorios e impresos.'},
+ qx:{n:'Quirófano',ic:'cut',c:'#8a5cd6',d:'Salas, servicios, festivos, protocolo y junta colegiada.'},
+ mat:{n:'Material',ic:'box',c:'#c27a2c',d:'Claves, sistemas de osteosíntesis y contratos.'},
+ avi:{n:'Avisos',ic:'bell',c:'#d9534f',d:'Telegram y correo: qué avisos salen y a quién.',tag:'En planeación'},
+ cta:{n:'Mi cuenta',ic:'user',c:'#8e8e93',d:'Tu foto, tu PIN, tus equipos y el tema.'},
+ colp:{n:'Personas de la colegiada',ic:'users',c:'#3a7bd5',d:'Moderadores y personas de otros servicios.'},
+ junta:{n:'Junta colegiada',ic:'cal',c:'#8a5cd6',d:'Día, hora, apertura, cierre y actas.'}
+};
+const vis=r=>r==='tit'||r==='sup'?['per','hos','pis','qx','mat','avi','cta']:r==='mod'?['colp','junta','cta']:['cta'];
+
+/* renglones */
+const SW={};
+function R(l,v,o={},cx={}){
+  const locked=o.lock&&cx.role!=='tit';
+  let val;
+  if(o.sw!==undefined){const k=o.k||l;const on=k in SW?SW[k]:o.sw;val=`<button class="sw" role="switch" aria-checked="${on}" aria-label="${esc(l)}" data-a="sw" data-v="${esc(k)}"${locked?' disabled':''}></button>`}
+  else val=`<span>${v}</span>${locked?`<span class="lkb" data-tip="Lo cambia solo el jefe titular" tabindex="0" aria-label="Con candado: lo cambia solo el jefe titular">${I('lock','s')}</span>`:(o.nochev?'':I('chr','s chev'))}`;
+  const lk=o.lock&&!locked&&!o.q?`<span class="lk">${I('lock')}${o.lock===true?'Solo el jefe titular':o.lock}</span>`:'';
+  const cls=['row',o.att&&'att',locked&&'ro',o.red&&'red'].filter(Boolean).join(' ');
+  if(o.btn)return `<div class="row act"><div class="rl"><span>${l}</span></div></div>`;
+  return `<div class="${cls}"><div class="rl"><span>${l}</span>${o.sub?`<small>${o.sub}</small>`:''}${lk}</div><div class="rv">${val}</div></div>`;
+}
+const G=(t,rows,note='',extra='')=>`<section class="grp"><h4>${t}${extra}</h4><div class="lst">${rows}</div>${note?`<p class="gn">${note}</p>`:''}</section>`;
+const head=id=>{const p=PARTS[id];return `<header class="phd"><span class="pin" style="background:${p.c}">${I(p.ic)}</span><div><h3>${p.n}</h3><p>${p.d}</p></div></header>`};
+
+function content(id,cx){
+  const r=(l,v,o)=>R(l,v,o,cx);
+  const sup=cx.role==='sup';
+  switch(id){
+  case 'per':return head(id)+(cx.phone?'':`<p class="note g">${I('info')}<span>Aquí se ve el resumen; la sección B muestra las pestañas y la ficha de cada persona.</span></p>`)+
+    G('Personas',r('Solicitudes','3 esperan',{att:1})+r('Médicos de base','12 · 9 con PIN')+r('Residentes','18 · 15 con PIN')+r('Colegiada','2 moderadores · 6 externos')+r('Proveedores','4 personas · 3 empresas')+r('Equipos','7 abiertos'))+
+    G('Entrar al servicio',r('Invitar con un enlace','Enlace y QR')+r('Quién autoriza solicitudes','Titular y suplente'),'Quien se registra con el enlace queda esperando en Solicitudes hasta que lo autorices.');
+  case 'hos':return head(id)+
+    G('Logo y membrete',`<div class="memb">${LOGO()}<div class="t"><b>Instituto de Prueba</b>Hospital de Prueba · Servicio de Ortopedia<br>Delegación Ficticia · Ciudad de Prueba</div>${LOGO2()}</div>`+
+      r('Logo principal','Cargado',{lock:true,q:1})+r('Logo secundario','Cargado',{lock:true,q:1})+r('Institución','Instituto de Prueba',{lock:true,q:1})+r('Unidad','Hospital de Prueba',{lock:true,q:1})+r('Delegación','Delegación Ficticia',{lock:true,q:1})+r('Ciudad','Ciudad de Prueba',{lock:true,q:1}),
+      '<b>El logo es uno para toda la aplicación:</b> impresos, hojas de quirófano y acta de la colegiada lo heredan.',`<span class="chip">${I('lock','s')}Solo el jefe titular</span>`)+
+    G('Entrada',r('Dirección para entrar','ortopedia.ejemplo.mx',{lock:true}))+
+    G('Hospital',r('Tipo de hospital','Hospital general',{lock:true}))+
+    G('Horario de atención de la jefatura',r('Días','Lunes a viernes')+r('Horario','9:00 a 13:00')+r('Cupo','8 citas por día'));
+  case 'pis':return head(id)+
+    G('Camas y censo',r('Camas del servicio','42 camas')+r('Cómo se asigna el médico tratante','Por cama')+r('Columnas oficiales del censo','14 columnas')+r('Unidades de destino','6 unidades')+r('Mostrar pacientes fuera de la unidad','',{sw:true})+r('Mostrar quién espera cama','',{sw:true}))+
+    G('Guardias y rol',r('Guardias y rotación','A · B · C · D')+r('Rol de médico tratante','Semanal')+r('Hora de corte de la entrega','7:30'))+
+    G('Alertas y umbrales',r('Hemoglobina mínima para operar','10 g/dL')+r('Transfundir por debajo de','8 g/dL')+r('Valoración preoperatoria desde','60 años')+r('Estancia prolongada','Más de 10 días')+r('Avisar «listo para alta»','',{sw:true})+r('Fractura de cadera: operar antes de','48 horas')+r('Interconsulta sin respuesta','Avisar a las 24 h'))+
+    G('Laboratorios',r('Rangos normales','32 estudios')+r('Cortes','Mañana y tarde')+r('Vigencia de prequirúrgicos','30 días')+r('Los 5 de la tarjeta del pase','Hb · Leu · Plaq · Cr · Glu')+r('Lista corta','12 estudios'))+
+    G('Impresos y formatos',r('Estilo del censo impreso','Del servicio')+r('Riesgos y beneficios','8 textos')+r('Plantillas en blanco','5 plantillas'))+
+    G('Archivo',r('Espacio de adjuntos','2.1 de 10 GB')+r('Límite por paciente','50 MB')+r('Depurar censos anteriores','Más de 2 años',{lock:true}))+
+    G('Historial de cambios',r('Quién cambió qué','Hoy, 3 cambios'));
+  case 'qx':return head(id)+(cx.phone?'':`<p class="note">${I('info')}<span>Desde Quirófano queda un atajo, <b>«Ajustes de quirófano»</b>, que abre justo aquí. Ya no hay otra Configuración.</span></p>`)+
+    G('Salas y turnos del quirófano',r('Salas','4 salas')+r('Turnos del quirófano','Matutino · Vespertino'))+
+    G('Servicios del hospital',`<div class="row"><div class="rl"><span>Abreviatura y color</span><span class="chips" style="margin-top:6px">${[['ORT','#1d5fd0'],['CG','#18793a'],['URO','#b8186a'],['GIN','#b54800'],['NCX','#7a3cc2']].map(([a,c])=>`<span class="chip"><span class="dot" style="background:${c}"></span>${a}</span>`).join('')}<span class="chip">+6</span></span></div><div class="rv">${I('chr','s chev')}</div></div>`)+
+    G('Festivos',r('Días sin cirugía programada','2027 · 9 días'))+
+    G('Vigencias del protocolo',r('Laboratorios','30 días')+r('Radiografías','90 días')+r('Valoración preoperatoria','6 meses'))+
+    content('junta',cx).replace(/^<header[\s\S]*?<\/header>/,'');
+  case 'junta':return (cx.role==='mod'?head(id):'')+G('Junta colegiada',r('Día y hora','Jueves, 8:00')+r('Apertura','Lunes 8:00')+r('Cierre','Miércoles 14:00')+r('Pausar la junta','',{sw:false})+r('Enlace público','Activo')+r('Actas','23 actas'));
+  case 'mat':return head(id)+
+    G('Catálogo',r('Catálogo de claves','312 claves')+r('Sistemas de osteosíntesis','18 sistemas'))+
+    G('Proveedores y contratos',r('Contratos','3 contratos')+r('Precios',sup?'Visibles':'Visibles',{lock:'Solo jefe y suplente'})+r('Personas de los proveedores','En Personas y acceso'),'Los precios no los ve nadie más que el jefe y su suplente.');
+  case 'avi':return head(id)+`<p class="note g">${I('info')}<span>Esta parte está en planeación; así se acomodaría.</span></p>`+
+    G('Telegram',r('Grupos del servicio','2 grupos')+r('Estado del canal','Sin conectar'))+
+    G('Qué avisos salen y a quién',r('Alguien pide entrar','',{sw:true,sub:'A jefe y suplente'})+r('Paciente sin médico tratante','',{sw:true,sub:'Al residente de guardia'})+r('Cirugía confirmada','',{sw:false,sub:'Al médico tratante'}))+
+    G('Correo',r('Enlace semanal de la colegiada','Correo o Telegram'));
+  case 'cta':{const [n,d]=QUIEN[cx.role||'tit'];
+    return head(id)+`<div class="lst" style="margin-bottom:18px"><div class="fh"><span class="av lg a1">${ini(n)}</span><div><h4>${n}</h4><p style="margin:2px 0 0">${d}</p></div></div></div>`+
+    G('Entrar',r('Foto','Agregar foto')+r('PIN','Creado')+r('Huella o cara','',{sw:true,k:'hc'+cx.role})+r('Mis equipos','2 de 2'))+
+    (cx.role==='prov'?'':G('Pantalla',r('Tema','Automático')))+
+    G('',`<div class="row act"><div class="rl"><span>Cerrar sesión</span></div></div>`);}
+  case 'colp':return head(id)+colegiada(cx);
+  }
+  return '';
+}
+
+/* ---------- Personas ---------- */
+const MB=['Dr. Prueba Uno','Dra. Prueba Dos','Dr. Prueba Tres','Dra. Prueba Cuatro','Dr. Prueba Cinco','Dra. Prueba Seis','Dr. Prueba Siete','Dra. Prueba Ocho','Dr. Prueba Nueve','Dra. Prueba Diez','Dr. Prueba Once','Dra. Prueba Doce'].map((n,i)=>({id:'m'+i,n,
+  pin:![4,7,10].includes(i),turno:['Matutino','Vespertino','Matutino','Nocturno','Jornada acumulada','Matutino','Vespertino','Matutino','Nocturno','Matutino','Vespertino','Matutino'][i],
+  papel:i===0?'Jefe titular':i===1?'Suplente de jefatura':i===5?'Moderadora de la colegiada':'',tel:['4821','1170','3392','5508','2261','7714','6093','1845','9027','4436','3318','8150'][i],tg:i%3!==2,mat:'99900'+(10+i)}));
+const GR=['R4','R4','R3','R3','R3','R2','R2','R2','R2','R1','R1','R1','R1','R1','R3','R2','R4','R1'];
+const RS=GR.map((g,i)=>({id:'r'+i,n:i===5?'Residente Prueba R2':'Residente Prueba '+['A','B','C','D','E','','F','G','H','I','J','K','L','M','N','O','P','Q'][i],
+  grado:g,guardia:'ABCD'[i%4],pin:![3,9,13].includes(i),tel:String(2000+i*137).slice(-4),tg:i%2===0,res:true}));
+const SOL=[
+ {id:'s1',n:'Dra. Prueba Trece',c:'mb',cl:'Médico de base de ortopedia',h:'hace 2 horas'},
+ {id:'s2',n:'Residente Prueba R1',c:'res',cl:'Residente',h:'hace 5 horas'},
+ {id:'s3',n:'Dr. Prueba Catorce',c:'otra',cl:'Médico de otra especialidad · Anestesiología',h:'ayer'}];
+const CATS=[['all','Todas'],['res','Residentes'],['mb','Médicos de base'],['otra','Otra especialidad'],['serv','Otro servicio'],['asis','Asistente de la colegiada']];
+const EXT=[['Dra. Prueba Quince','Anestesiología','Correo'],['Dr. Prueba Dieciséis','Medicina Interna','Telegram'],['Dr. Prueba Diecisiete','Cardiología','Telegram'],['Dra. Prueba Dieciocho','Rehabilitación','Correo'],['Asistente Prueba Uno','Asistente de la colegiada','Correo'],['Asistente Prueba Dos','Asistente de la colegiada','Telegram']];
+const PROV=[['Proveedora Ficticia S.A.',[['Ing. Prueba Ventas','Acceso hasta 31 mar 2027'],['Lic. Prueba Apoyo','Acceso hasta 31 mar 2027']]],['Implantes de Prueba S.A.',[['Ing. Prueba Técnica','Acceso hasta 30 jun 2027']]],['Ortopedia Ejemplo S.A.',[['Sr. Prueba Entregas','Acceso hasta 31 ene 2027']]]];
+const EQ=[['Dr. Prueba Uno','iPhone','ahora'],['Dra. Prueba Dos','Mac','hace 3 horas'],['Residente Prueba R2','Teléfono Android','hace 20 minutos'],['Dr. Prueba Tres','iPad','ayer'],['Residente Prueba A','iPhone','hace 1 hora'],['Dra. Prueba Seis','Computadora','hace 2 días']];
+const avc=n=>'a'+(1+[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%4);
+
+function colegiada(cx){
+  return G('Moderadores',
+    `<div class="pp" style="cursor:default"><span class="av a1">PU</span><span class="tx"><b>Dr. Prueba Uno</b><small>Jefe titular · moderador de fábrica</small></span></div>`+
+    `<div class="pp" style="cursor:default"><span class="av a2">PS</span><span class="tx"><b>Dra. Prueba Seis</b><small>Nombrada por el jefe</small></span></div>`,
+    '', cx.role==='mod'?'':` <button class="btn sm" style="margin-left:auto">${I('plus','s')}Nombrar moderador</button>`)+
+  G('Personas externas',EXT.map(([n,s,m])=>`<div class="pp" style="cursor:default"><span class="av ${avc(n)}">${ini(n)}</span><span class="tx"><b>${n}</b><small>${s}</small></span><span class="chip">${I(m==='Correo'?'mail':'send','s')}${m}</span></div>`).join(''),
+    'El enlace de cada semana les llega por correo o Telegram.',` <button class="btn sm" style="margin-left:auto">${I('plus','s')}Agregar</button>`);
+}
+
+function qrSVG(){let s=7,cells='';const N=25;
+  const fin=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7" fill="#000"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#000"/>`;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if((x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16))continue;s=(s*1103515245+12345)%2147483648;if(s%5<2)cells+=`M${x} ${y}h1v1h-1z`}
+  return `<svg class="qr" viewBox="0 0 ${N} ${N}" role="img" aria-label="Código QR ficticio del servicio" shape-rendering="crispEdges"><path d="${cells}" fill="#000"/>${fin(0,0)}${fin(18,0)}${fin(0,18)}</svg>`}
+const QR=qrSVG();
+
+function ficha(p,st,phone){
+  const res=!!p.res;
+  const sec=(t,stt,body,open,o)=>`<details${open?' open':''}><summary>${t}<span class="st${o?' o':''}">${stt}</span>${I('chr','s cv')}</summary><div class="dbody">${body}</div></details>`;
+  const cx={role:'tit'};
+  const eqs=p.id==='m0'?[['iPhone','ahora'],['Computadora del piso','hace 2 horas']]:p.pin?[['Teléfono','ayer']]:[];
+  return `<article class="ficha"><div class="fh"><span class="av lg ${avc(p.n)}">${ini(p.n)}</span><div><h4>${p.n}</h4><p>${res?'Residente · '+p.grado:'Médico de base · Ortopedia'}</p><div class="chips">${p.papel?`<span class="chip b">${p.papel}</span>`:''}${p.pin?'<span class="chip g">PIN creado</span>':'<span class="chip o">Sin PIN</span>'}</div></div></div>`+
+  sec('Datos',res?`Grado ${p.grado} · guardia ${p.guardia}`:p.turno,`<div class="lst">${R('Nombre',p.n,{},cx)}${R('Matrícula',res?'99800'+p.id.slice(1):p.mat,{},cx)}${res?R('Grado',p.grado,{},cx)+R('Guardia',p.guardia,{},cx):R('Turno laboral',p.turno,{},cx)}</div>`,!phone)+
+  sec('Acceso',p.pin?'PIN creado':'Falta su PIN',`<div class="lst">${R('Estado del PIN',p.pin?'Creado':'Aún no lo crea',{att:!p.pin,nochev:1},cx)}${R('Teléfono','••• '+p.tel,{},cx)}${R('Telegram',p.tg?'Vinculado':'Sin vincular',{},cx)}${R('Acceso hasta',res?'28 feb 2027':'Sin fecha',{},cx)}</div><div style="margin-top:10px"><button class="btn sm">${I('send','s')}Mandar código</button></div>`,true,!p.pin)+
+  sec('Equipos',eqs.length+' de 2',eqs.length?`<p class="x">Máximo 2 equipos por persona.</p><div class="lst">${eqs.map(([e,h])=>`<div class="row"><div class="rl"><span>${e}</span><small>Último uso: ${h}</small></div><div class="rv"><button class="btn sm">Cerrar</button></div></div>`).join('')}</div>`:'<p class="x">Todavía no abre la aplicación en ningún equipo. Máximo 2.</p>')+
+  sec('Papeles',p.papel||'Ninguno',`<div class="lst">${res?'':R('Suplente de jefatura',p.id==='m1'?'Del 20 dic al 3 ene':'No',{lock:'Solo lo nombra el jefe titular'},cx)}${R('Moderador de la colegiada','',{sw:p.id==='m5'||p.id==='m0',k:'mod'+p.id},cx)}</div>`)+
+  sec('Ausencias',p.id==='m1'?'1 próxima':'Ninguna',`${p.id==='m1'?`<div class="lst">${R('Vacaciones','20 dic – 3 ene',{},cx)}</div>`:'<p class="x">Sin ausencias registradas.</p>'}<div style="margin-top:10px"><button class="btn sm">${I('plus','s')}Agregar ausencia</button></div>`)+
+  sec('Dar de baja','',`<p class="x">Ya no podrá entrar. Su historial se conserva.</p><button class="btn sm red">Dar de baja</button>`)+
+  `</article>`;
+}
+
+function personas(st,phone){
+  const pend=SOL.filter(s=>!st.done[s.id]).length;
+  const T=[['sol','Solicitudes'],['mb','Médicos de base'],['res','Residentes'],['col','Colegiada'],['prov','Proveedores'],['eq','Equipos']];
+  const list=st.tab==='res'?RS:MB;
+  if(phone&&st.open&&(st.tab==='mb'||st.tab==='res')){
+    const p=list.find(x=>x.id===st.sel)||list[0];
+    return `<button class="pback" data-a="close">${I('chl')}${st.tab==='mb'?'Médicos de base':'Residentes'}</button>`+ficha(p,st,true);
+  }
+  let h=phone?`<button class="pback" data-a="noop">${I('chl')}Configuración</button><h3 class="ptitle">Personas y acceso</h3>`:head('per');
+  h+=`<div class="tabs" role="tablist" aria-label="Tipos de persona">${T.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${st.tab===k}" data-a="tab" data-v="${k}">${l}${k==='sol'&&pend?`<span class="bdg">${pend}</span>`:''}</button>`).join('')}</div>`;
+  if(st.tab==='sol'){
+    const rows=SOL.filter(s=>st.filt==='all'||s.c===st.filt);
+    h+=`<div class="thead"><span class="cnt"><b>${pend} ${pend===1?'persona espera':'personas esperan'}</b> tu autorización</span><span class="design">${I('info','s')}En diseño con Acceso</span><button class="btn sm${st.inv?'':' pri'}" data-a="inv">${I(st.inv?'x':'qr','s')}${st.inv?'Ocultar enlace':'Invitar con un enlace'}</button></div>`;
+    if(st.inv)h+=`<div class="inv">${QR}<div class="tx"><b>Enlace del servicio</b><p>Quien lo abra se registra y queda aquí esperando. Vence en 7 días.</p><code>ortopedia.ejemplo.mx/unirme</code><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn sm">${I('link','s')}Copiar enlace</button><button class="btn sm">Hacer uno nuevo</button></div></div></div>`;
+    h+=`<div class="fchips" role="group" aria-label="Filtrar por categoría">${CATS.map(([k,l])=>`<button class="fc" aria-pressed="${st.filt===k}" data-a="filt" data-v="${k}">${l}</button>`).join('')}</div>`;
+    h+=`<div class="lst">${rows.length?rows.map(s=>{const d=st.done[s.id];return `<div class="req"><div class="tx"><span class="av ${avc(s.n)}">${ini(s.n)}</span><div><b>${s.n}</b><small>${s.cl} · ${s.h}</small></div></div><div class="bt">${d?`<span class="done${d==='no'?' no':''}">${I(d==='ok'?'check':'x','s')}${d==='ok'?'Autorizado':'No autorizado'}</span><button class="lnk" data-a="undo" data-v="${s.id}">Deshacer</button>`:`<button class="btn sm" data-a="no" data-v="${s.id}">No autorizar</button><button class="btn sm pri" data-a="ok" data-v="${s.id}">Autorizar</button>`}</div></div>`}).join(''):'<p class="empty">Nadie espera en esta categoría.</p>'}</div>`;
+    return h;
+  }
+  if(st.tab==='mb'||st.tab==='res'){
+    const n=list.filter(x=>x.pin).length;
+    const lh=`<div class="plist" role="list">${list.map(p=>`<button class="pp" role="listitem" aria-current="${!phone&&st.sel===p.id}" data-a="per" data-v="${p.id}"><span class="av ${avc(p.n)}">${ini(p.n)}</span><span class="tx"><b>${p.n}</b><small>${p.res?p.grado+' · guardia '+p.guardia:(p.papel||p.turno)}</small></span>${p.pin?'':'<span class="chip o">Sin PIN</span>'}${phone?I('chr','s chev'):''}</button>`).join('')}</div>`;
+    h+=`<div class="thead"><span class="cnt"><b>${n} de ${list.length}</b> ya crearon su PIN</span><button class="btn sm pri">${I('plus','s')}Agregar</button></div>`;
+    if(phone)return h+lh;
+    const p=list.find(x=>x.id===st.sel)||list[0];
+    return h+`<div class="split">${lh}${ficha(p,st,false)}</div>`;
+  }
+  if(st.tab==='col')return h+colegiada({role:'tit'});
+  if(st.tab==='prov')return h+PROV.map(([e,ps])=>G(e,ps.map(([n,a])=>`<div class="pp" style="cursor:default"><span class="av ${avc(n)}">${ini(n)}</span><span class="tx"><b>${n}</b><small>${a}</small></span></div>`).join(''))).join('')+`<p class="note g">${I('box')}<span>Contratos y precios están en <b>Material</b>.</span></p>`;
+  if(st.tab==='eq')return h+G('Computadora del piso',`<div class="row"><div class="rl"><span>Jefatura · piso 3</span><small>Abierta por Residente Prueba R2 · hace 10 minutos</small></div><div class="rv"><button class="btn sm">Cerrar</button></div></div>`,'Es compartida: cada quien entra con su PIN.')+
+    G('Equipos abiertos',EQ.map(([n,e,t])=>`<div class="row"><div class="rl"><span>${n}</span><small>${e} · ${t}</small></div><div class="rv"><button class="btn sm">Cerrar</button></div></div>`).join(''));
+  return h;
+}
+
+/* ---------- Ventana y teléfono de Configuración ---------- */
+const RAIL=[['home','Inicio'],['bed','Piso'],['cut','Quirófano'],['brief','Administrativo']];
+const TXT={};
+function txt(id,role){const k=id+role;if(!TXT[k])TXT[k]=(PARTS[id].n+' '+content(id,{role,phone:1})).replace(/<[^>]+>/g,' ').toLowerCase();return TXT[k]}
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function sideList(st){
+  const q=norm(st.q||'');const ids=vis(st.role).filter(id=>!q||norm(txt(id,st.role)).includes(q));
+  return ids.length?ids.map(id=>{const p=PARTS[id];return `<button class="si" data-a="part" data-v="${id}" aria-current="${st.part===id?'page':'false'}"><span class="pin" style="background:${p.c}">${I(p.ic)}</span><span class="t">${p.n}</span>${p.b?`<span class="bdg">${p.b}</span>`:''}${p.tag?`<span class="tg">${p.tag}</span>`:''}</button>`}).join(''):`<p class="sl-empty">Nada coincide con «${esc(st.q)}».</p>`;
+}
+function desk(st){
+  const main=st.part==='per'&&st.full?personas(st.ps,false):content(st.part,{role:st.role});
+  return `<nav class="rail" aria-label="Barra de la aplicación"><div class="lights"><i></i><i></i><i></i></div>${RAIL.map(([i,l])=>`<span class="rb" data-tip="${l}" tabindex="0" aria-label="${l}">${I(i)}</span>`).join('')}<span class="grow"></span><span class="rb" aria-current="page" data-tip="Configuración" tabindex="0" aria-label="Configuración">${I('gear')}</span></nav>`+
+  `<aside class="side"><h3>Configuración</h3><label class="srch">${I('search','s')}<input type="search" placeholder="Buscar en configuración" aria-label="Buscar en configuración" value="${esc(st.q||'')}" data-s="1"></label><div class="sl">${sideList(st)}</div>${vis(st.role).length<4?`<p class="sl-note">${st.role==='mod'?'Como moderador ves solo lo de la colegiada y tu cuenta.':'Tu configuración es solo tu cuenta.'}</p>`:''}</aside>`+
+  `<section class="main"><div class="mtop"><b>Configuración › ${PARTS[st.part].n}</b></div><div class="mbody">${main}</div></section>`;
+}
+const SB='<div class="sbar"><span>9:41</span><i></i><span>100 %</span></div>';
+function phone(st){
+  let h;
+  if(st.kind==='per')h=personas(st.ps,true);
+  else if(!st.part){
+    h=`<button class="pback" data-a="noop">${I('chl')}Menú</button><h3 class="ptitle">Configuración</h3><label class="srch">${I('search','s')}<input type="search" placeholder="Buscar en configuración" aria-label="Buscar en configuración" value="${esc(st.q||'')}" data-s="1"></label><div class="lst sl">${sideList(st).replace(/<\/button>/g,I('chr','s chev')+'</button>')}</div>`;
+    if(st.role==='mod')h+=`<p class="gn" style="margin-top:8px">Como moderador ves solo lo de la colegiada y tu cuenta.</p>`+acta();
+    else if(vis(st.role).length===1)h+=`<p class="gn" style="margin-top:8px">${st.role==='prov'?'Para proveedores: Mi cuenta, sin Tema.':'Tu configuración es solo tu cuenta.'}</p>`;
+  } else h=`<button class="pback" data-a="part" data-v="">${I('chl')}Configuración</button>`+content(st.part,{role:st.role,phone:1});
+  return SB+`<div class="pscr">${h}</div>`;
+}
+function acta(){return `<section class="grp" style="margin-top:18px"><h4>El acta de la colegiada, impresa</h4><div class="lst"><div class="memb">${LOGO()}<div class="t"><b>Instituto de Prueba</b>Hospital de Prueba · Junta colegiada<br>Acta del jueves 17 de diciembre</div>${LOGO2()}</div><p class="gn" style="margin:0 12px 12px">El logo y el membrete vienen solos, del servicio. El moderador no los toca.</p></div></section>`}
+
+/* ---------- Montaje ---------- */
+const INST={};let nid=0;
+function mount(el,kind,st){const id='i'+(nid++);st.kind=st.kind||kind;INST[id]={el,st,f:kind==='desk'?desk:phone};el.dataset.inst=id;draw(id)}
+function draw(id){const {el,st,f}=INST[id];el.innerHTML=f(st)}
+const per0=()=>({tab:'sol',sel:'m0',open:false,filt:'all',inv:false,done:{}});
+const A=mount, $=id=>document.getElementById(id);
+A($('deskA'),'desk',{role:'tit',part:'per'});
+A($('phA1'),'phone',{role:'tit',part:null});
+A($('phA2'),'phone',{role:'tit',part:'pis'});
+A($('deskB'),'desk',{role:'tit',part:'per',full:1,ps:{...per0(),tab:'mb'}});
+A($('phB1'),'phone',{role:'tit',kind:'per',ps:per0()});
+A($('phB2'),'phone',{role:'tit',kind:'per',ps:{...per0(),tab:'mb',sel:'m1',open:true}});
+A($('deskC'),'desk',{role:'tit',part:'hos'});
+A($('phC1'),'phone',{role:'sup',part:'hos'});
+A($('phC2'),'phone',{role:'mod',part:null});
+const dD={role:'sup',part:'hos'},pD={role:'sup',part:null};
+A($('deskD'),'desk',dD);A($('phD'),'phone',pD);
+
+const ACT={
+ part:(s,v)=>{s.part=v||null;if(s.part==='per'&&s.full===undefined)s.full=0},
+ tab:(s,v)=>{s.ps.tab=v;s.ps.open=false;s.ps.sel=v==='res'?'r0':'m0'},
+ per:(s,v)=>{s.ps.sel=v;s.ps.open=true},
+ close:s=>{s.ps.open=false},
+ filt:(s,v)=>{s.ps.filt=v},
+ inv:s=>{s.ps.inv=!s.ps.inv},
+ ok:(s,v)=>{s.ps.done[v]='ok'},no:(s,v)=>{s.ps.done[v]='no'},undo:(s,v)=>{delete s.ps.done[v]},
+ sw:(s,v)=>{const b=document.querySelector(`[data-a="sw"][data-v="${CSS.escape(v)}"]`);SW[v]=!(b&&b.getAttribute('aria-checked')==='true');Object.keys(INST).forEach(draw);return 'all'},
+ noop:()=>'none'
+};
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
+  const host=t.closest('[data-inst]');if(!host)return;const I_=INST[host.dataset.inst];
+  const r=ACT[t.dataset.a](I_.st,t.dataset.v);if(r==='all'||r==='none')return;
+  const sc=[...host.querySelectorAll('.mbody,.pscr,.plist')].map(x=>x.scrollTop);
+  draw(host.dataset.inst);
+  if(t.dataset.a!=='part')[...host.querySelectorAll('.mbody,.pscr,.plist')].forEach((x,i)=>x.scrollTop=sc[i]||0);
+  else host.querySelectorAll('.mbody,.pscr').forEach(x=>x.scrollTop=0);
+  const k=t.dataset.a+'|'+(t.dataset.v||'');const back=[...host.querySelectorAll('[data-a]')].find(x=>x.dataset.a+'|'+(x.dataset.v||'')===k);back&&back.focus({preventScroll:true});
+});
+document.addEventListener('input',e=>{
+  if(!e.target.dataset.s)return;const host=e.target.closest('[data-inst]');const st=INST[host.dataset.inst].st;st.q=e.target.value;
+  const sl=host.querySelector('.sl');let h=sideList(st);if(INST[host.dataset.inst].f===phone)h=h.replace(/<\/button>/g,I('chr','s chev')+'</button>');sl.innerHTML=h;
+});
+
+/* ---------- D: Ver como ---------- */
+const NOTE={tit:'Ve y cambia todo.',sup:'Ve todo. Con candado: logo y membrete, dirección para entrar, nombrar suplente y depurar censos.',mb:'Solo Mi cuenta.',res:'Solo Mi cuenta.',mod:'Mi cuenta y lo de la colegiada: sus personas y la junta. Nada más.',ext:'Solo Mi cuenta.',prov:'Solo Mi cuenta, sin Tema.'};
+function setRole(r){dD.role=r;dD.part=r==='sup'?'hos':vis(r)[0];dD.q='';pD.role=r;pD.part=null;pD.q='';
+  $('vcSeg').innerHTML=ROLES.map(([k,l])=>`<button data-r="${k}" aria-pressed="${k===r}">${l}</button>`).join('');
+  $('vsum').innerHTML=`<span><b>${vis(r).length} ${vis(r).length===1?'parte':'partes'}</b> en su lista</span><span>${NOTE[r]}</span>`;
+  Object.keys(INST).forEach(id=>{if(INST[id].st===dD||INST[id].st===pD)draw(id)});
+  document.querySelectorAll('#tq [data-c]').forEach(c=>c.classList.toggle('on',c.dataset.c===r));fitAll();}
+$('vcSeg').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b)setRole(b.dataset.r)});
+
+const C='c',L='l',N='-';
+const TQ=[
+ ['Solicitudes de acceso',[C,C,N,N,N,N,N]],['Médicos de base y residentes',[C,C,N,N,N,N,N]],['Personas de la colegiada',[C,C,N,N,C,N,N]],['Proveedores (personas)',[C,C,N,N,N,N,N]],['Equipos de todos',[C,C,N,N,N,N,N]],['Nombrar suplente',[C,L,N,N,N,N,N]],
+ ['Logo y membrete',[C,L,N,N,N,N,N]],['Dirección para entrar',[C,L,N,N,N,N,N]],['Tipo de hospital',[C,L,N,N,N,N,N]],['Horario de atención de la jefatura',[C,C,N,N,N,N,N]],
+ ['Piso (todos sus grupos)',[C,C,N,N,N,N,N]],['Depurar censos anteriores',[C,L,N,N,N,N,N]],['Quirófano: salas, servicios, festivos',[C,C,N,N,N,N,N]],['Junta colegiada',[C,C,N,N,C,N,N]],
+ ['Material',[C,C,N,N,N,N,N]],['Precios de contratos',[C,C,N,N,N,N,N]],['Avisos',[C,C,N,N,N,N,N]],['Mi cuenta',[C,C,C,C,C,C,C]],['Tema',[C,C,C,C,C,C,N]]];
+const cell=v=>v===C?`<span class="ck" data-tip="Ve y cambia" tabindex="0" aria-label="Ve y cambia">${I('check','s')}</span>`:v===L?`<span class="ck" data-tip="Lo ve con candado" tabindex="0" aria-label="Lo ve con candado">${I('lock','s')}</span>`:`<span class="no" aria-label="No lo ve">—</span>`;
+$('tq').innerHTML=`<thead><tr><th scope="col">Ajuste</th>${ROLES.map(([k,l])=>`<th scope="col" data-c="${k}">${l}</th>`).join('')}</tr></thead><tbody>${TQ.map(([n,v])=>`<tr><th scope="row" style="font-weight:500;color:var(--label);font-size:13.5px;white-space:normal">${n}</th>${v.map((x,i)=>`<td data-c="${ROLES[i][0]}">${cell(x)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+
+/* ---------- E ---------- */
+const TM=[
+ ['Jefatura › Médicos de base','Personas y acceso','Pestaña Médicos de base'],
+ ['Jefatura › Residentes','Personas y acceso','Pestaña Residentes'],
+ ['Jefatura › Accesos','Personas y acceso','Pestaña Solicitudes y la ficha de cada quien'],
+ ['Jefatura › Dispositivos','Personas y acceso','Pestaña Equipos'],
+ ['Quirófano › Configuración › Personas','Personas y acceso › Colegiada','Con los moderadores arriba'],
+ ['Pantalla Colegiada › Personas y Moderadores','Personas y acceso › Colegiada','Un solo lugar para la gente de la junta'],
+ ['Jefatura › Identidad','Hospital e identidad','Logo y membrete, solo el jefe titular'],
+ ['Jefatura › Identidad › catálogos de formatos','Piso › Impresos y formatos',''],
+ ['Jefatura › Servicio (los 20 bloques)','Piso, repartido por grupos','Camas, alertas, laboratorios, archivo…'],
+ ['Jefatura › Servicio › tipo de hospital','Hospital e identidad',''],
+ ['Jefatura › Guardias y Rol','Piso › Guardias y rol',''],
+ ['Jefatura › Turnos','Hospital e identidad','Ahora se llama «Horario de atención de la jefatura»'],
+ ['Columnas oficiales del censo','Piso › Camas y censo','Con atajo desde el censo'],
+ ['Quirófano › Configuración (Salas, Servicios, Festivos, Vigencias, Colegiada)','Quirófano','Se va la Configuración aparte'],
+ ['Jefatura › Material','Material',''],
+ ['Mi acceso, Tema y PIN de la computadora','Mi cuenta','La tienen todos']];
+$('tm').innerHTML=`<thead><tr><th scope="col">Hoy está en</th><th scope="col">Quedará en</th><th scope="col">Nota</th></tr></thead><tbody>${TM.map(([a,b,c])=>`<tr><td>${a}</td><td><span class="arrow" aria-hidden="true">→</span>${b}</td><td>${c||'—'}</td></tr>`).join('')}</tbody>`;
+$('atajos').innerHTML=[['bell','«3 personas esperan tu autorización»','Aviso en el tablero. Lleva directo a Solicitudes.'],['cut','«Ajustes de quirófano»','Desde Quirófano. Abre la parte Quirófano de la Configuración.'],['bed','«Columnas»','Desde el censo. Abre las columnas oficiales en Piso.']].map(([i,t,d])=>`<div class="card"><h4>${I(i)}${t}</h4><p>${d}</p></div>`).join('');
+
+/* ---------- F ---------- */
+const QS=[
+ ['¿Quién autoriza las solicitudes además del jefe titular?','Las personas que se registran solas con el enlace.',[['Suplente también',1,'El suplente puede autorizar cuando el titular no está.'],['Solo el titular',0,'Todo pasa por ti.'],['Suplente, y el moderador para los de la colegiada',0,'El moderador autoriza solo a los externos.']]],
+ ['¿Dónde va «Horario de atención de la jefatura»?','Días, horario y cupo de la jefatura.',[['Hospital e identidad',1,'Junto a los datos del servicio.'],['Piso',0,'Junto a guardias y rol.']]],
+ ['Tipo de hospital: ¿solo el titular, como el logo?','',[['Sí, solo el titular',1,'El suplente lo ve con candado.'],['Titular y suplente',0,'Los dos pueden cambiarlo.']]],
+ ['¿Material se queda como parte de Configuración por ahora?','Catálogo, sistemas y contratos.',[['Sí, por ahora',1,'Se mueve cuando exista Administrativo.'],['Esperar a Administrativo',0,'No se toca hasta entonces.']]]];
+const QA=QS.map(()=>0);
+function drawQ(){$('qs').innerHTML=QS.map(([t,p,o],qi)=>`<div class="q"><h3><i>${qi+1}</i><span>${t}</span></h3>${p?`<p>${p}</p>`:''}<div class="opts" role="group" aria-label="Opciones de la pregunta ${qi+1}">${o.map(([l,rec,d],oi)=>`<button class="op" aria-pressed="${QA[qi]===oi}" data-q="${qi}" data-o="${oi}">${rec?'<span class="rec">Recomendada</span>':''}<b>${l}</b><small>${d}</small></button>`).join('')}</div></div>`).join('')}
+drawQ();$('qs').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;QA[+b.dataset.q]=+b.dataset.o;drawQ();$('qs').querySelector(`[data-q="${b.dataset.q}"][data-o="${b.dataset.o}"]`).focus({preventScroll:true})});
+
+/* ---------- Ajuste de ventanas ---------- */
+function fitAll(){document.querySelectorAll('.fit').forEach(f=>{const m=f.querySelector('.mac'),sz=f.querySelector('.fs');const W=1100,H=690,av=(f.clientWidth-4)||W;const sc=Math.max(.5,Math.min(1,av/W));m.style.transform=`scale(${sc})`;sz.style.width=W*sc+'px';sz.style.height=H*sc+'px';f.classList.toggle('scrolls',W*sc>av+1)})}
+const ro=new ResizeObserver(fitAll);ro.observe(document.body);
+setRole('sup');
+
+/* ---------- Tema ---------- */
+const root=document.documentElement;
+function setT(t){if(t==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',t);document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));try{localStorage.setItem('argus-tema',t)}catch(e){}}
+let t0='auto';try{t0=localStorage.getItem('argus-tema')||'auto'}catch(e){}
+if(root.hasAttribute('data-theme'))t0=root.getAttribute('data-theme');
+setT(t0);
+document.querySelector('.tema .seg').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)setT(b.dataset.t)});
+
+/* ---------- Burbujas ---------- */
+const tip=$('tip');let tipEl=null,tipT=0;
+function showTip(el){tipEl=el;tip.textContent=el.dataset.tip;tip.classList.add('on');tip.setAttribute('aria-hidden','false');
+  const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;let x=r.left+r.width/2-w/2;x=Math.max(8,Math.min(innerWidth-w-8,x));let y=r.top-h-8;if(y<8)y=r.bottom+8;tip.style.left=x+'px';tip.style.top=y+'px'}
+function hideTip(){tipEl=null;tip.classList.remove('on');tip.setAttribute('aria-hidden','true')}
+document.addEventListener('pointerover',e=>{if(e.pointerType==='touch')return;const t=e.target.closest('[data-tip]');if(t)showTip(t)});
+document.addEventListener('pointerout',e=>{const t=e.target.closest('[data-tip]');if(t&&!t.contains(e.relatedTarget))hideTip()});
+document.addEventListener('focusin',e=>{const t=e.target.closest('[data-tip]');if(t)showTip(t)});
+document.addEventListener('focusout',e=>{if(e.target.closest('[data-tip]'))hideTip()});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tip]');if(t){showTip(t);clearTimeout(tipT);tipT=setTimeout(hideTip,2200)}});
+addEventListener('scroll',hideTip,{passive:true,capture:true});
+
+/* ---------- Sección activa en la barra ---------- */
+const links=[...document.querySelectorAll('.jump a')];
+const io=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){links.forEach(a=>a.setAttribute('aria-current',String(a.getAttribute('href')==='#'+en.target.id)))}})},{rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('.sec').forEach(s=>io.observe(s));
+}
+</script>
+</body>
+</html>
