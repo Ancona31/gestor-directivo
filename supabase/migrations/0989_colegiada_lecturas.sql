@@ -321,11 +321,20 @@ grant execute on function app.panel_colegiada(uuid) to authenticated;
 -- app.buscar_cie9 (0880, parche en sitio) solo buscaba con un ámbito de servicio; el moderador sin
 -- servicio y la gente de la colegiada también capturan la operación del formulario corto. Se abre a
 -- quien ve la colegiada (app.ve_colegiada()); lo demás no cambia (lo del servicio solo con servicio).
+-- La función trae la cláusula «set pg_trgm.word_similarity_threshold». Si la biblioteca de pg_trgm
+-- aún no está cargada en la sesión, ese parámetro es un marcador sin definir y fijarlo exige
+-- superusuario (en el Supabase alojado: «permission denied to set parameter», 42501); cargada, es
+-- un parámetro de usuario común. Por eso primero se llama una función de pg_trgm (en su esquema,
+-- public en local y extensions en Supabase). 0880 no lo necesitó: antes creaba un índice trigrama.
 do $$
 declare
-  d text := pg_get_functiondef('app.buscar_cie9(text, integer)'::regprocedure);
+  d text;
   viejo text := $v$if q = '' or v_ambito is null or v_ambito not in ('jefe', 'personal', 'quirofano', 'colegiada') then$v$;
 begin
+  execute format('select %I.word_similarity(%L, %L)',
+                 (select n.nspname from pg_extension x join pg_namespace n on n.oid = x.extnamespace
+                   where x.extname = 'pg_trgm'), 'a', 'a');
+  d := pg_get_functiondef('app.buscar_cie9(text, integer)'::regprocedure);
   if (length(d) - length(replace(d, viejo, ''))) / length(viejo) <> 1 then
     raise exception '0989: app.buscar_cie9 cambió; revisa el parche de la colegiada';
   end if;
