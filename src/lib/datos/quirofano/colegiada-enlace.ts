@@ -11,10 +11,13 @@ export function enlaceEnLaBase(cliente: ClienteSupabase, cicloId: string) {
   return cliente.schema("app").rpc("enlace_publico_de", { p_ciclo: cicloId });
 }
 
-/** Crear, cambiar o apagar el enlace (app.fn_enlace_publico: moderador). */
+/**
+ * Crear, cambiar o apagar el enlace (app.fn_enlace_publico: moderador). «al_cerrar» (1007): crear
+ * solo si el ciclo nunca tuvo enlace; el que el moderador apagó sigue apagado.
+ */
 export function cambiarEnlaceEnLaBase(
   cliente: ClienteSupabase,
-  accion: "crear" | "cambiar" | "apagar",
+  accion: "crear" | "cambiar" | "apagar" | "al_cerrar",
   cicloId: string,
   nuevo?: { id: string; hash: string; version: number },
 ) {

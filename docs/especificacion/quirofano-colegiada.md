@@ -88,12 +88,16 @@ semana; se puede configurar más de una, cada una con su rango.
   tiempo indefinido** (las semanas en pausa no abren ciclo; las salas colegiadas quedan sin
   autorizar hasta reanudar).
 - Si el moderador no cierra: la carga queda congelada y la app le avisa; nada se autoriza solo.
+  - **Pendiente para la sesión de Telegram:** el aviso de junta sin cerrar irá también por Telegram
+    cuando se construya Telegram (hoy sale dentro de la aplicación).
 - Todo cambio queda registrado con quién, cuándo y de dónde a dónde, y se ve en vivo en todas las
   pantallas.
 - Al iniciar la junta, el primer paso del moderador es **«Revisar compromisos de la sesión pasada»**:
   marca cada uno cumplido o no cumplido. Nadie más los marca. Queda en el acta.
 - Suspendidas de la semana pasada: salen solas las del servicio dueño de la plataforma (las registra
   en la app); de los demás servicios, el moderador puede anotar una a mano.
+  - **Decidido por Ángel (16-dic-2026):** jefe y suplente pueden quitar del concentrado una cirugía
+    suspendida, no solo las que esperan fecha (ya construido).
 
 ### 5.1 Cambios después del cierre
 
@@ -101,6 +105,8 @@ semana; se puede configurar más de una, cada una con su rango.
 - Sala colegiada: el servicio toca **«Solicitar cambio»** (mover, cancelar o agregar en un hueco
   libre) con motivo. Al moderador le llega para **aprobar o rechazar con un toque**; el rechazo lleva
   motivo de un toque (sin hueco, afecta a otro servicio, falta material, otro).
+- **Decidido por Ángel (16-dic-2026):** con su «agregar» pendiente, el paciente de la cola sale «Ya
+  solicitado» y la base impide pedirlo otra vez hasta que el moderador conteste (rechazada → se pide).
 - El moderador también cambia directo, con motivo.
 - Todo queda marcado «cambio posterior», se avisa a los servicios afectados y se imprime un
   **«Anexo al acta»** con los cambios.
@@ -189,6 +195,8 @@ de cada día) y, opcional, la foto del acta firmada.
 - Al cerrar la colegiada el enlace se comparte solo, por correo o Telegram, a las personas del
   directorio. El moderador puede copiarlo, apagarlo o cambiarlo. Caduca solo al terminar la semana
   que cubre. No aparece en buscadores.
+- **Decidido por Ángel (16-dic-2026):** si el moderador apagó el enlace, cerrar no lo enciende: el
+  resumen dice «El enlace está apagado» y ofrece «Encender enlace». Si nunca se apagó, se crea.
 
 ### 6.6 Configuración (moderador)
 
