@@ -5,6 +5,7 @@ import {
   padreEnConfiguracion,
   PARTES,
   RUTA_CONFIGURACION,
+  RUTA_PARTE,
 } from "./configuracion";
 
 export { RUTA_CONFIGURACION } from "./configuracion";
@@ -138,10 +139,17 @@ const QUIROFANO_MI_SERVICIO: DestinoNavegacion = {
  * comprueba además que su servicio sea el anfitrión del quirófano.
  */
 export const RUTA_QUIROFANO_CONFIGURACION = "/quirofano/configuracion";
+/**
+ * «Ajustes de quirófano» (entrega 2A de la Configuración): un atajo a la parte Quirófano del
+ * engrane (/configuracion/quirofano), no otra Configuración (propuesta configuracion-organizacion
+ * §5). Las rutas de antes (/quirofano/configuracion/*) redirigen ahí, salvo las vigencias de solo
+ * lectura del médico de base.
+ */
+export const RUTA_AJUSTES_QUIROFANO = RUTA_PARTE.quirofano;
 const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
-  href: RUTA_QUIROFANO_CONFIGURACION,
+  href: RUTA_AJUSTES_QUIROFANO,
   // «Ajustes de quirófano»: que no se confunda con la Configuración del engrane (propuesta
-  // configuracion-organizacion §5). Solo cambia la etiqueta; la pantalla es la misma.
+  // configuracion-organizacion §5).
   etiqueta: "Ajustes de quirófano",
   etiquetaCorta: "Ajustes",
   icono: "engrane",
@@ -278,7 +286,7 @@ export function destinosDe(
 ): DestinoNavegacion[] {
   return destinos.filter(
     (d) =>
-      (d.href !== RUTA_QUIROFANO_CONFIGURACION || esJefe) &&
+      (d.href !== RUTA_AJUSTES_QUIROFANO || esJefe) &&
       (d.href !== RUTA_QUIROFANO_COLEGIADA || esJefe) &&
       (d.href !== RUTA_SOLICITUDES_SERVICIO || esJefe) &&
       (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&

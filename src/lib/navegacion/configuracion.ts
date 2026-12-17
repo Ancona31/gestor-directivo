@@ -4,8 +4,9 @@ import { UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
 /**
  * Configuración en siete partes (propuesta aprobada `docs/propuestas/configuracion-organizacion.md`;
  * maqueta `docs/maquetas/configuracion-organizacion.html`). Entrega 1: el marco, la parte Piso
- * repartida por grupos, Hospital e identidad y Mi cuenta montan las piezas de siempre; Personas y
- * acceso y Quirófano enlazan a sus pantallas actuales; Material y Avisos solo guardan su lugar.
+ * repartida por grupos, Hospital e identidad y Mi cuenta montan las piezas de siempre; Material y
+ * Avisos solo guardan su lugar. Entrega 2A: Personas y acceso en pestañas por tipo (con la ficha
+ * única de cada persona) y Quirófano dentro del marco.
  *
  * Reglas puras: sin React ni red. No decide permisos: quién ve qué lo decide la sesión (el jefe y
  * su suplente ven las siete; el resto del personal, solo Mi cuenta) y la base vuelve a decidirlo.
@@ -94,7 +95,7 @@ export const PARTES: readonly Parte[] = [
     etiqueta: "Mi cuenta",
     icono: "persona",
     color: "gris",
-    descripcion: "Tu PIN, tu tema y salir",
+    descripcion: "Tu PIN, tus equipos, tu tema y salir",
   },
 ];
 
@@ -106,14 +107,17 @@ export function parte(clave: ClaveParte): Parte {
 export type ClaveGrupoPiso =
   "camas" | "guardias" | "alertas" | "laboratorios" | "impresos" | "archivo" | "historial";
 
-export interface GrupoPiso {
-  clave: ClaveGrupoPiso;
+/** Un grupo de ajustes dentro de una parte (Piso, Quirófano): su página, con icono y una línea. */
+export interface GrupoDeParte<C extends string = string> {
+  clave: C;
   href: string;
   etiqueta: string;
   icono: NombreIcono;
   color: ColorSistema;
   descripcion: string;
 }
+
+export type GrupoPiso = GrupoDeParte<ClaveGrupoPiso>;
 
 const grupo = (clave: ClaveGrupoPiso) => `${RUTA_PARTE.piso}/${clave}`;
 
@@ -180,6 +184,94 @@ export function grupoPiso(clave: ClaveGrupoPiso): GrupoPiso {
   return GRUPOS_PISO.find((g) => g.clave === clave)!;
 }
 
+/**
+ * Pestañas de Personas y acceso (decisión de Ángel, 17-dic: pestañas por tipo, no una lista única).
+ * Solicitudes es la página de la parte: el aviso del tablero («N personas esperan tu autorización»)
+ * y la barra llevan ahí.
+ */
+export type ClavePestanaPersonas =
+  "solicitudes" | "medicos" | "residentes" | "colegiada" | "proveedores" | "equipos";
+
+export interface PestanaPersonas {
+  clave: ClavePestanaPersonas;
+  href: string;
+  etiqueta: string;
+}
+
+const pestana = (clave: Exclude<ClavePestanaPersonas, "solicitudes">) =>
+  `${RUTA_PARTE.personas}/${clave}`;
+
+export const PESTANAS_PERSONAS: readonly PestanaPersonas[] = [
+  { clave: "solicitudes", href: RUTA_PARTE.personas, etiqueta: "Solicitudes" },
+  { clave: "medicos", href: pestana("medicos"), etiqueta: "Médicos de base" },
+  { clave: "residentes", href: pestana("residentes"), etiqueta: "Residentes" },
+  { clave: "colegiada", href: pestana("colegiada"), etiqueta: "Colegiada" },
+  { clave: "proveedores", href: pestana("proveedores"), etiqueta: "Proveedores" },
+  { clave: "equipos", href: pestana("equipos"), etiqueta: "Equipos" },
+];
+
+export function pestanaPersonas(clave: ClavePestanaPersonas): PestanaPersonas {
+  return PESTANAS_PERSONAS.find((p) => p.clave === clave)!;
+}
+
+/** La bandeja del registro con enlace: la pestaña Solicitudes. */
+export const RUTA_SOLICITUDES = RUTA_PARTE.personas;
+
+/** Ficha única de una persona del servicio (médico de base o residente). */
+export function rutaFichaPersona(tipo: "medico_base" | "residente", id: string): string {
+  return `${pestanaPersonas(tipo === "residente" ? "residentes" : "medicos").href}/${id}`;
+}
+
+/** Grupos de la parte Quirófano (lo que antes era «Ajustes de quirófano», con sus pestañas). */
+export type ClaveGrupoQuirofano = "salas" | "servicios" | "festivos" | "vigencias" | "colegiada";
+
+export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
+  {
+    clave: "salas",
+    href: `${RUTA_PARTE.quirofano}/salas`,
+    etiqueta: "Salas y turnos del quirófano",
+    icono: "bisturi",
+    color: "rosa",
+    descripcion: "Salas, reparto de la semana y turnos",
+  },
+  {
+    clave: "servicios",
+    href: `${RUTA_PARTE.quirofano}/servicios`,
+    etiqueta: "Servicios del hospital",
+    icono: "edificio",
+    color: "azul",
+    descripcion: "Abreviatura, color y si operan o asisten",
+  },
+  {
+    clave: "festivos",
+    href: `${RUTA_PARTE.quirofano}/festivos`,
+    etiqueta: "Festivos",
+    icono: "calendario",
+    color: "rojo",
+    descripcion: "Días sin cirugía programada",
+  },
+  {
+    clave: "vigencias",
+    href: `${RUTA_PARTE.quirofano}/vigencias`,
+    etiqueta: "Vigencias del protocolo",
+    icono: "reloj",
+    color: "gris",
+    descripcion: "Cuánto vale cada estudio de consulta externa",
+  },
+  {
+    clave: "colegiada",
+    href: `${RUTA_PARTE.quirofano}/colegiada`,
+    etiqueta: "Junta colegiada",
+    icono: "personas",
+    color: "indigo",
+    descripcion: "Ciclo, enlace público y actas",
+  },
+];
+
+export function grupoQuirofano(clave: ClaveGrupoQuirofano): GrupoDeParte<ClaveGrupoQuirofano> {
+  return GRUPOS_QUIROFANO.find((g) => g.clave === clave)!;
+}
+
 /** Páginas dentro de una parte que no son un grupo de Piso. */
 export const RUTA_GUARDIAS_RESIDENTES = `${grupo("guardias")}/residentes`;
 export const RUTA_ROL_TRATANTE = `${grupo("guardias")}/rol`;
@@ -189,8 +281,10 @@ export const NOMBRE_HORARIO_JEFATURA = "Horario de atención de la jefatura";
 
 /**
  * Pantallas de antes que pertenecen a una parte: siguen en su ruta (enlaces, acciones y avisos
- * del tablero no se rompen) y la barra marca su parte. Las de Piso y Hospital además tienen su
- * lugar nuevo dentro de /configuracion; las de Personas y acceso y Mi cuenta, todavía no.
+ * del tablero no se rompen) y la barra marca su parte. Todas tienen ya su lugar nuevo dentro de
+ * /configuracion (Personas y acceso desde la entrega 2A); la navegación lleva ahí. Dispositivos y
+ * los ajustes del quirófano (salvo las vigencias de solo lectura del médico) redirigen
+ * (next.config.ts).
  */
 export const PANTALLAS_DE_PARTE: readonly { href: string; etiqueta: string; parte: ClaveParte }[] =
   [
@@ -231,7 +325,14 @@ export function parteDeRuta(ruta: string): ClaveParte | null {
 const NOMBRES: Record<string, string> = Object.fromEntries([
   ...PARTES.map((p) => [p.href, p.etiqueta]),
   ...GRUPOS_PISO.map((g) => [g.href, g.etiqueta]),
+  ...GRUPOS_QUIROFANO.map((g) => [g.href, g.etiqueta]),
+  ...PESTANAS_PERSONAS.map((p) => [p.href, p.etiqueta]),
 ]);
+
+/** ¿Es una pestaña de Personas y acceso (no Solicitudes, que es la página de la parte)? */
+function esPestanaPersonas(r: string): boolean {
+  return PESTANAS_PERSONAS.some((p) => p.clave !== "solicitudes" && p.href === r);
+}
 
 /**
  * Padre de una pantalla de Configuración (teléfono: «‹ Configuración», «‹ Piso»…). La raíz no
@@ -246,7 +347,9 @@ export function padreEnConfiguracion(
   if (r === RUTA_CONFIGURACION) return null;
   if (dentro(r, RUTA_CONFIGURACION)) {
     const arriba = r.slice(0, r.lastIndexOf("/"));
-    if (arriba === RUTA_CONFIGURACION)
+    // Las pestañas de Personas y acceso son la misma pantalla que Solicitudes: vuelven, como ella,
+    // a Configuración (solo en el teléfono).
+    if (arriba === RUTA_CONFIGURACION || esPestanaPersonas(r))
       return { href: RUTA_CONFIGURACION, etiqueta: "Configuración", soloTelefono: true };
     return {
       href: arriba,
@@ -282,33 +385,58 @@ function ajustes(
 }
 
 const PISO = (g: ClaveGrupoPiso) => `Piso › ${grupoPiso(g).etiqueta}`;
+const QUIROFANO = (g: ClaveGrupoQuirofano) => `Quirófano › ${grupoQuirofano(g).etiqueta}`;
+const PERSONAS = (p: ClavePestanaPersonas) => `Personas y acceso › ${pestanaPersonas(p).etiqueta}`;
 
 /** El índice del buscador: los nombres de los ajustes tal como se ven en su pantalla. */
 export const AJUSTES: readonly Ajuste[] = [
-  ...ajustes("personas", "Personas y acceso", "/jefatura/plantilla", [
-    "Médicos de base",
-    "Alta de médicos de base",
-    "Ausencias",
-    "Nombrar suplente de jefatura",
-    "Turno laboral",
+  ...ajustes("personas", PERSONAS("solicitudes"), RUTA_SOLICITUDES, [
+    "Solicitudes",
+    "Esperan tu autorización",
+    "Autorizar solicitudes",
+    "Invitar con un enlace",
+    "Enlace y QR del servicio",
+    "Avisos de acceso",
   ]),
-  ...ajustes("personas", "Personas y acceso", "/jefatura/residentes", [
+  ...ajustes("personas", PERSONAS("medicos"), pestanaPersonas("medicos").href, [
+    "Médicos de base",
+    "Agregar personas",
+    "Ya crearon su PIN",
+    "Mandar código",
+    "Turno laboral",
+    "Días de quirófano y consulta",
+    "Nombrar suplente de jefatura",
+    "Ausencias",
+    "Dar de baja",
+  ]),
+  ...ajustes("personas", PERSONAS("residentes"), pestanaPersonas("residentes").href, [
     "Residentes",
-    "Alta de residentes",
     "Grado de residencia",
+    "Guardia del residente",
+    "Rotación · acceso hasta",
+  ]),
+  ...ajustes("personas", PERSONAS("colegiada"), pestanaPersonas("colegiada").href, [
+    "Colegiada",
+    "Moderadores",
+    "Nombrar moderador",
+    "Personas de la colegiada",
+  ]),
+  ...ajustes("personas", PERSONAS("proveedores"), pestanaPersonas("proveedores").href, [
+    "Proveedores",
+    "Agregar proveedores",
+  ]),
+  ...ajustes("personas", PERSONAS("equipos"), pestanaPersonas("equipos").href, [
+    "Equipos",
+    "Dispositivos",
+    "Computadora del piso",
+    "Equipos abiertos",
   ]),
   ...ajustes("personas", "Personas y acceso", "/jefatura/accesos", [
     "Accesos",
     "PIN bloqueados",
     "Códigos de acceso",
-    "Proveedores",
-    "Agregar personas",
+    "Entregar códigos a los que faltan",
   ]),
-  ...ajustes("personas", "Personas y acceso", "/jefatura/dispositivos", [
-    "Dispositivos",
-    "Equipos abiertos",
-  ]),
-  ...ajustes("personas", "Personas y acceso", "/colegiada", ["Colegiada", "Moderadores"]),
   ...ajustes("hospital", "Hospital e identidad", RUTA_LOGO_MEMBRETE, [
     "Logo y membrete",
     "Logo principal",
@@ -371,24 +499,32 @@ export const AJUSTES: readonly Ajuste[] = [
     "Historial de cambios",
     "Versiones de la configuración",
   ]),
-  ...ajustes("quirofano", "Quirófano", "/quirofano/configuracion", [
+  ...ajustes("quirofano", QUIROFANO("salas"), grupoQuirofano("salas").href, [
     "Salas",
     "Turnos del quirófano",
+    "Semana tipo del quirófano",
+    "Preparación de sala",
   ]),
-  ...ajustes("quirofano", "Quirófano", "/quirofano/configuracion/servicios", [
+  ...ajustes("quirofano", QUIROFANO("servicios"), grupoQuirofano("servicios").href, [
     "Servicios del hospital",
   ]),
-  ...ajustes("quirofano", "Quirófano", "/quirofano/configuracion/festivos", ["Festivos"]),
-  ...ajustes("quirofano", "Quirófano", "/quirofano/configuracion/vigencias", [
+  ...ajustes("quirofano", QUIROFANO("festivos"), grupoQuirofano("festivos").href, ["Festivos"]),
+  ...ajustes("quirofano", QUIROFANO("vigencias"), grupoQuirofano("vigencias").href, [
     "Vigencias del protocolo",
   ]),
-  ...ajustes("quirofano", "Quirófano", "/quirofano/configuracion/colegiada", ["Junta colegiada"]),
+  ...ajustes("quirofano", QUIROFANO("colegiada"), grupoQuirofano("colegiada").href, [
+    "Junta colegiada",
+    "Ciclo de la colegiada",
+    "Actas de la colegiada",
+    "Enlace público de la programación",
+  ]),
   ...ajustes("material", "Material", RUTA_PARTE.material, [
     "Catálogo de claves",
     "Sistemas de osteosíntesis",
     "Contratos de proveedores",
   ]),
   ...ajustes("avisos", "Avisos", RUTA_PARTE.avisos, ["Telegram", "Correo"]),
+  ...ajustes("cuenta", "Mi cuenta", RUTA_PARTE.cuenta, ["Mi cuenta", "Mi acceso"]),
   ...ajustes("cuenta", "Mi cuenta", "/jefatura/mi-pin", ["PIN de la computadora"]),
   ...ajustes("cuenta", "Mi cuenta", "/tema", ["Tema"]),
   ...ajustes("cuenta", "Mi cuenta", RUTA_PARTE.cuenta, ["Salir de la jefatura"]),

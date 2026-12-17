@@ -83,13 +83,21 @@ export function Accesos({
   lectura,
   arriba,
   abajo,
+  vista = "todo",
 }: {
   lectura: LecturaAccesos;
   /** Avisos de acceso sin leer (los arma el servidor). */
   arriba?: ReactNode;
   /** Camino a Dispositivos. */
   abajo?: ReactNode;
+  /**
+   * «proveedores»: solo la lista de proveedores con su «⋯», su ficha y «Agregar proveedores», sin
+   * Pantalla propia (Configuración › Personas y acceso › Proveedores, entrega 2A). Por omisión,
+   * la pantalla completa de siempre.
+   */
+  vista?: "todo" | "proveedores";
 }) {
+  const todo = vista === "todo";
   const router = useRouter();
   const parametros = useSearchParams();
   const {
@@ -231,20 +239,29 @@ export function Accesos({
   const hostVisible = origen.replace(/^https?:\/\//, "");
   const subtitulo = [direccion.servicio, direccion.hospital].filter(Boolean).join(" · ");
 
-  return (
-    <Pantalla
-      titulo="Accesos"
-      subtitulo={subtitulo}
-      ancho="amplio"
-      compactoEscritorio
-      aLaDerecha={
-        <Boton icono="mas" onClick={() => setAgregar(true)} data-agregar-personas="">
-          Agregar personas
-        </Boton>
-      }
-    >
+  const envolver = (contenido: ReactNode) =>
+    todo ? (
+      <Pantalla
+        titulo="Accesos"
+        subtitulo={subtitulo}
+        ancho="amplio"
+        compactoEscritorio
+        aLaDerecha={
+          <Boton icono="mas" onClick={() => setAgregar(true)} data-agregar-personas="">
+            Agregar personas
+          </Boton>
+        }
+      >
+        {contenido}
+      </Pantalla>
+    ) : (
+      contenido
+    );
+
+  return envolver(
+    <>
       <div className="flex flex-col gap-6 pb-8">
-        {faltasDelAcceso.length ? (
+        {todo && faltasDelAcceso.length ? (
           <Aviso tono="error" titulo="Falta configurar el acceso" className="text-pretty">
             <ul className="flex list-none flex-col gap-1.5 pl-0" data-faltas-del-acceso="">
               {faltasDelAcceso.map((f) => (
@@ -265,9 +282,9 @@ export function Accesos({
             </ul>
           </Aviso>
         ) : null}
-        {arriba}
+        {todo ? arriba : null}
 
-        {invitacion ? (
+        {todo && invitacion ? (
           <InvitarConEnlace
             codigo={invitacion.codigo}
             recibe={invitacion.recibe}
@@ -284,89 +301,93 @@ export function Accesos({
           />
         ) : null}
 
-        <section
-          aria-label="Cambio a PIN"
-          className="esquina-continua flex flex-col gap-2 rounded-grupo bg-superficie px-4 py-3"
-        >
-          <span className="text-cuerpo text-texto">
-            <b className="font-redondeada text-titulo-3 tabular-nums">
-              {resumen.conPin} de {resumen.total}
-            </b>{" "}
-            ya crearon su PIN
-          </span>
-          <span
-            className="h-2 overflow-hidden rounded-full bg-relleno-fuerte"
-            role="progressbar"
-            aria-valuenow={porcentaje}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Ya crearon su PIN"
-          >
-            <span
-              className="block h-full rounded-full bg-verde transition-[width] duration-(--duracion-media) motion-reduce:transition-none"
-              style={{ width: `${porcentaje}%` }}
-            />
-          </span>
-          {plazo ? (
-            <small className="text-pie text-pretty text-texto-secundario" data-plazo-enlaces="">
-              {plazo}
-            </small>
-          ) : null}
-          {faltan.length ? (
-            <div className="pt-1">
-              <Boton
-                variante="tintado"
-                tamano="compacto"
-                icono="enviar"
-                onClick={() => setFaltantes(true)}
-                data-entregar-faltantes=""
-                className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
+        {todo ? (
+          <>
+            <section
+              aria-label="Cambio a PIN"
+              className="esquina-continua flex flex-col gap-2 rounded-grupo bg-superficie px-4 py-3"
+            >
+              <span className="text-cuerpo text-texto">
+                <b className="font-redondeada text-titulo-3 tabular-nums">
+                  {resumen.conPin} de {resumen.total}
+                </b>{" "}
+                ya crearon su PIN
+              </span>
+              <span
+                className="h-2 overflow-hidden rounded-full bg-relleno-fuerte"
+                role="progressbar"
+                aria-valuenow={porcentaje}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Ya crearon su PIN"
               >
-                {faltan.length === 1
-                  ? "Entregar código a la persona que falta"
-                  : `Entregar códigos a los ${faltan.length} que faltan`}
-              </Boton>
-            </div>
-          ) : null}
-        </section>
+                <span
+                  className="block h-full rounded-full bg-verde transition-[width] duration-(--duracion-media) motion-reduce:transition-none"
+                  style={{ width: `${porcentaje}%` }}
+                />
+              </span>
+              {plazo ? (
+                <small className="text-pie text-pretty text-texto-secundario" data-plazo-enlaces="">
+                  {plazo}
+                </small>
+              ) : null}
+              {faltan.length ? (
+                <div className="pt-1">
+                  <Boton
+                    variante="tintado"
+                    tamano="compacto"
+                    icono="enviar"
+                    onClick={() => setFaltantes(true)}
+                    data-entregar-faltantes=""
+                    className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
+                  >
+                    {faltan.length === 1
+                      ? "Entregar código a la persona que falta"
+                      : `Entregar códigos a los ${faltan.length} que faltan`}
+                  </Boton>
+                </div>
+              ) : null}
+            </section>
 
-        <Lista
-          titulo="Dirección para entrar"
-          pie={
-            titular
-              ? "Cada quien la abre una vez en su teléfono (o escanea el QR de su hoja). Si se filtra, cámbiala."
-              : "Cada quien la abre una vez en su teléfono (o escanea el QR de su hoja)."
-          }
-        >
-          <FilaLista
-            icono="edificio"
-            colorIcono="azul"
-            titulo={
-              direccion.codigo ? (
-                // Se parte solo después de una «/» (o dentro de un dominio muy largo); el código
-                // nunca se parte.
-                <span className="select-all" data-direccion="">
-                  <span className="[overflow-wrap:anywhere]">{hostVisible}/</span>
-                  <wbr />
-                  h/
-                  <wbr />
-                  <span className="whitespace-nowrap">{direccion.codigo}</span>
-                </span>
-              ) : (
-                "Sin dirección"
-              )
-            }
-            detalle={direccion.hospital || undefined}
-          />
-          {titular ? (
-            <FilaLista
-              titulo="Cambiar dirección…"
-              accion
-              onClick={() => setCambiarDireccion(true)}
-              deshabilitada={ocupado}
-            />
-          ) : null}
-        </Lista>
+            <Lista
+              titulo="Dirección para entrar"
+              pie={
+                titular
+                  ? "Cada quien la abre una vez en su teléfono (o escanea el QR de su hoja). Si se filtra, cámbiala."
+                  : "Cada quien la abre una vez en su teléfono (o escanea el QR de su hoja)."
+              }
+            >
+              <FilaLista
+                icono="edificio"
+                colorIcono="azul"
+                titulo={
+                  direccion.codigo ? (
+                    // Se parte solo después de una «/» (o dentro de un dominio muy largo); el código
+                    // nunca se parte.
+                    <span className="select-all" data-direccion="">
+                      <span className="[overflow-wrap:anywhere]">{hostVisible}/</span>
+                      <wbr />
+                      h/
+                      <wbr />
+                      <span className="whitespace-nowrap">{direccion.codigo}</span>
+                    </span>
+                  ) : (
+                    "Sin dirección"
+                  )
+                }
+                detalle={direccion.hospital || undefined}
+              />
+              {titular ? (
+                <FilaLista
+                  titulo="Cambiar dirección…"
+                  accion
+                  onClick={() => setCambiarDireccion(true)}
+                  deshabilitada={ocupado}
+                />
+              ) : null}
+            </Lista>
+          </>
+        ) : null}
 
         {pendientes.length && !hojaAbierta ? (
           <Aviso
@@ -388,7 +409,7 @@ export function Accesos({
           </Aviso>
         ) : null}
 
-        {solicitudes.length ? (
+        {todo && solicitudes.length ? (
           <BandejaSolicitudes
             solicitudes={solicitudes}
             servicio={direccion.servicio}
@@ -400,77 +421,79 @@ export function Accesos({
           />
         ) : null}
 
-        <div className="flex flex-col gap-3 @container">
-          <h2 className="-mb-1.5 px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
-            Personal
-          </h2>
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <ControlSegmentado
-              etiqueta="Grupo"
-              opciones={[
-                { valor: "", etiqueta: "Todos" },
-                {
-                  valor: "medico_base",
-                  // En el teléfono los segmentos miden lo mismo: «De base» cabe entero.
-                  etiqueta: (
-                    <>
-                      <span className="sm:hidden">De base</span>
-                      <span className="hidden sm:inline">Médicos de base</span>
-                    </>
-                  ),
-                  etiquetaAccesible: "Médicos de base",
-                },
-                { valor: "residente", etiqueta: "Residentes" },
-                ...(colegiada ? [{ valor: "colegiada", etiqueta: "Colegiada" }] : []),
-              ]}
-              valor={filtro}
-              alCambiar={(v) => setFiltro(v as Filtro)}
-              className="max-w-full overflow-x-auto"
-            />
-            <BarraBusqueda
-              valor={busqueda}
-              alCambiar={setBusqueda}
-              marcador="Buscar por nombre"
-              etiqueta="Buscar por nombre"
-              className="md:max-w-xs"
-            />
-          </div>
+        {todo ? (
+          <div className="flex flex-col gap-3 @container">
+            <h2 className="-mb-1.5 px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+              Personal
+            </h2>
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <ControlSegmentado
+                etiqueta="Grupo"
+                opciones={[
+                  { valor: "", etiqueta: "Todos" },
+                  {
+                    valor: "medico_base",
+                    // En el teléfono los segmentos miden lo mismo: «De base» cabe entero.
+                    etiqueta: (
+                      <>
+                        <span className="sm:hidden">De base</span>
+                        <span className="hidden sm:inline">Médicos de base</span>
+                      </>
+                    ),
+                    etiquetaAccesible: "Médicos de base",
+                  },
+                  { valor: "residente", etiqueta: "Residentes" },
+                  ...(colegiada ? [{ valor: "colegiada", etiqueta: "Colegiada" }] : []),
+                ]}
+                valor={filtro}
+                alCambiar={(v) => setFiltro(v as Filtro)}
+                className="max-w-full overflow-x-auto"
+              />
+              <BarraBusqueda
+                valor={busqueda}
+                alCambiar={setBusqueda}
+                marcador="Buscar por nombre"
+                etiqueta="Buscar por nombre"
+                className="md:max-w-xs"
+              />
+            </div>
 
-          <div className="esquina-continua @container overflow-visible rounded-grupo bg-superficie">
-            <Encabezados segunda="Grupo" />
-            {visibles.length === 0 ? (
-              <div className="px-4 py-8">
-                <EstadoVacio
-                  icono="personas"
-                  titulo={busqueda ? "Nadie con ese nombre" : "Nadie en este grupo"}
-                  descripcion={
-                    busqueda
-                      ? "Revisa cómo lo escribiste."
-                      : "Agrega personas pegando la lista de nombres."
-                  }
-                />
-              </div>
-            ) : (
-              <ul aria-label="Personas" className="divide-y divide-separador">
-                {visibles.map((p) => (
-                  <Renglon
-                    key={p.id}
-                    p={p}
-                    foto={fotos[p.id] ?? null}
-                    anio={anio}
-                    ahora={ahora}
-                    opciones={p.grupo === "colegiada" ? null : opciones(p)}
-                    alAbrir={() => setFicha({ id: p.id, vista: "ficha" })}
+            <div className="esquina-continua @container overflow-visible rounded-grupo bg-superficie">
+              <Encabezados segunda="Grupo" />
+              {visibles.length === 0 ? (
+                <div className="px-4 py-8">
+                  <EstadoVacio
+                    icono="personas"
+                    titulo={busqueda ? "Nadie con ese nombre" : "Nadie en este grupo"}
+                    descripcion={
+                      busqueda
+                        ? "Revisa cómo lo escribiste."
+                        : "Agrega personas pegando la lista de nombres."
+                    }
                   />
-                ))}
-              </ul>
-            )}
+                </div>
+              ) : (
+                <ul aria-label="Personas" className="divide-y divide-separador">
+                  {visibles.map((p) => (
+                    <Renglon
+                      key={p.id}
+                      p={p}
+                      foto={fotos[p.id] ?? null}
+                      anio={anio}
+                      ahora={ahora}
+                      opciones={p.grupo === "colegiada" ? null : opciones(p)}
+                      alAbrir={() => setFicha({ id: p.id, vista: "ficha" })}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+            <p className="px-4 text-pie text-texto-secundario">
+              Los PIN olvidados los resuelve cada quien con su huella. Solo si alguien no trae su
+              teléfono, le mandas un código desde «⋯».
+            </p>
           </div>
-          <p className="px-4 text-pie text-texto-secundario">
-            Los PIN olvidados los resuelve cada quien con su huella. Solo si alguien no trae su
-            teléfono, le mandas un código desde «⋯».
-          </p>
-        </div>
+        ) : null}
 
         <section
           aria-labelledby="titulo-proveedores"
@@ -523,7 +546,7 @@ export function Accesos({
           </div>
         </section>
 
-        {abajo}
+        {todo ? abajo : null}
       </div>
 
       <FichaAcceso
@@ -776,7 +799,7 @@ export function Accesos({
         tono="verde"
         duracion={2600}
       />
-    </Pantalla>
+    </>,
   );
 }
 

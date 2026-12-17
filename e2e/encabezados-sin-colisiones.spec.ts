@@ -182,10 +182,12 @@ for (const [ancho, alto] of [
   });
 }
 
-// Configuración del quirófano en el teléfono (390 px): con seis pestañas (Colegiada, Salas,
-// Personas, Servicios, Festivos, Vigencias) la barra se desplaza de lado DENTRO de su contenedor:
-// ningún nombre recortado ni encimado y la página no se mueve de lado.
-test.describe("Configuración del quirófano a 390 px", () => {
+// Configuración › Personas y acceso en el teléfono (390 px; entrega 2A): con seis pestañas
+// (Solicitudes, Médicos de base, Residentes, Colegiada, Proveedores, Equipos) la tira se desplaza de
+// lado DENTRO de su contenedor: ningún nombre recortado ni encimado y la página no se mueve de lado.
+// (Las pestañas de la configuración del quirófano de antes ya no existen: sus grupos están en
+// Configuración › Quirófano.)
+test.describe("Pestañas de Personas y acceso a 390 px", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   test("las seis pestañas se desplazan de lado sin recortar texto ni mover la página", async ({
@@ -194,24 +196,20 @@ test.describe("Configuración del quirófano a 390 px", () => {
     test.setTimeout(120_000);
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
-    await page.goto("/quirofano/configuracion");
-    const barra = page.getByRole("navigation", { name: "Secciones de la configuración" });
+    await page.goto("/configuracion/personas");
+    const barra = page.locator("[data-pestanas-personas]");
     await expect(barra).toBeVisible();
-    await expect(barra.locator(".cq-pestana")).toHaveCount(6);
+    await expect(barra.locator("[data-pestana]")).toHaveCount(6);
     const medir = () =>
       barra.evaluate((nav) => {
         const caja = nav.getBoundingClientRect();
-        const pestanas = [...nav.querySelectorAll<HTMLElement>(".cq-pestana")].map((p) => {
+        const pestanas = [...nav.querySelectorAll<HTMLElement>("[data-pestana]")].map((p) => {
           const r = p.getBoundingClientRect();
-          const texto = [...p.querySelectorAll<HTMLElement>(".cq-corta, .cq-larga")].find(
-            (x) => getComputedStyle(x).display !== "none",
-          )!;
-          const t = texto.getBoundingClientRect();
           return {
-            nombre: texto.textContent ?? "",
+            nombre: p.textContent ?? "",
             izquierda: r.left,
             derecha: r.right,
-            recortado: t.left < r.left - 0.5 || t.right > r.right + 0.5,
+            recortado: p.scrollWidth > p.clientWidth + 0.5,
           };
         });
         return {
@@ -231,7 +229,7 @@ test.describe("Configuración del quirófano a 390 px", () => {
         m.pestanas[i].izquierda,
         `«${m.pestanas[i].nombre}» encimada con «${m.pestanas[i - 1].nombre}»`,
       ).toBeGreaterThanOrEqual(m.pestanas[i - 1].derecha - 0.5);
-    // Si no caben, se desplaza la barra (no la página) y la última queda a la vista.
+    // Si no caben, se desplaza la tira (no la página) y la última queda a la vista.
     if (m.desborda) {
       await barra.evaluate((nav) => nav.scrollTo({ left: nav.scrollWidth, behavior: "instant" }));
       await expect

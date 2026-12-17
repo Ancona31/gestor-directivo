@@ -78,13 +78,9 @@ test.describe("escritorio 1280", () => {
     await entrarJefe(page, j);
     const u = await estrenar(page, j);
     await page.goto(RUTA);
-    // La pestaña «Colegiada» va primero y está elegida.
-    const pestanas = page.getByRole("navigation", { name: "Secciones de la configuración" });
-    await expect(pestanas.getByRole("link").first()).toHaveAccessibleName("Colegiada");
-    await expect(pestanas.getByRole("link", { name: "Colegiada" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    // La ruta de antes lleva a Configuración › Quirófano › Junta colegiada (entrega 2A).
+    await expect(page).toHaveURL(/\/configuracion\/quirofano\/colegiada$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Junta colegiada" })).toBeVisible();
     // De fábrica: una junta, sin ciclo abierto todavía.
     await expect(fase(page)).toHaveText("Por abrir");
     await expect(ciclo(page)).toContainText("La carga abre");

@@ -156,12 +156,18 @@ test.describe("escritorio", () => {
     }
     await lateral.getByRole("link", { name: /^Personas y acceso/ }).click();
     await expect(page).toHaveURL(/\/configuracion\/personas$/);
+    // Entrega 2A: Personas y acceso en pestañas (Solicitudes es la de entrada).
     await page
-      .locator("#contenido")
+      .getByRole("navigation", { name: "Tipos de persona" })
       .getByRole("link", { name: /^Médicos de base/ })
       .click();
-    await expect(page).toHaveURL(/\/jefatura\/plantilla$/);
-    // La pantalla de antes marca su parte.
+    await expect(page).toHaveURL(/\/configuracion\/personas\/medicos$/);
+    await expect(lateral.getByRole("link", { name: /^Personas y acceso/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // La pantalla de antes sigue en su ruta y marca su parte.
+    await page.goto("/jefatura/plantilla");
     await expect(lateral.getByRole("link", { name: /^Personas y acceso/ })).toHaveAttribute(
       "aria-current",
       "page",
@@ -174,9 +180,10 @@ test.describe("escritorio", () => {
     // Accesos: la pantalla nueva, con el camino a Dispositivos (lo que antes vivía ahí).
     await page.goto("/jefatura/accesos");
     await expect(page.getByRole("heading", { level: 1, name: "Accesos" })).toBeVisible();
+    // Dispositivos es la pestaña Equipos de Personas y acceso (la ruta de antes lleva ahí).
     await page.getByRole("link", { name: /Dispositivos con acceso/ }).click();
-    await expect(page).toHaveURL(/\/jefatura\/dispositivos$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Dispositivos" })).toBeVisible();
+    await expect(page).toHaveURL(/\/configuracion\/personas\/equipos$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Personas y acceso" })).toBeVisible();
   });
 
   test("médico: solo Piso, sin selector, sin Inicio ni Configuración", async ({ page }) => {
@@ -281,7 +288,8 @@ test.describe("teléfono", () => {
     await pestanas.getByRole("link", { name: "Más" }).click();
     await expect(page).toHaveURL(/\/mas$/);
     await expect(page.getByRole("link", { name: "Entrega de guardia" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Mi acceso/ })).toBeVisible();
+    // «Mi acceso» y «Tema» se reúnen en «Mi cuenta» (entrega 2A).
+    await expect(page.getByRole("link", { name: /Mi cuenta/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /Cerrar sesión/ })).toBeVisible();
     await expect(page.getByText("Configuración")).toHaveCount(0);
   });

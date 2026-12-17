@@ -13,6 +13,7 @@ import {
   puedeSolicitarExterna,
   RUTA_MIS_SOLICITUDES,
   RUTA_QUIROFANO_COLEGIADA,
+  RUTA_AJUSTES_QUIROFANO,
   RUTA_QUIROFANO_CONFIGURACION,
   RUTA_SOLICITUDES_SERVICIO,
   RUTA_SOLICITAR_EXTERNA,
@@ -152,20 +153,22 @@ describe("navegación por bloques", () => {
   it("la configuración del quirófano solo la ven el jefe y su suplente (Q1P)", () => {
     const qx = BLOQUES.find((b) => b.clave === "quirofano")!;
     // El jefe tiene las vigencias dentro de Configuración (su pestaña «Vigencias»).
+    // «Ajustes de quirófano» lleva a la parte Quirófano del engrane (entrega 2A).
     expect(destinosDe(qx.destinos, "jefe", true).map((d) => d.href)).toEqual([
       RUTA_QUIROFANO,
       RUTA_SOLICITUDES_SERVICIO,
       RUTA_SOLICITAR_EXTERNA,
       RUTA_MIS_SOLICITUDES,
       RUTA_QUIROFANO_COLEGIADA,
-      RUTA_QUIROFANO_CONFIGURACION,
+      RUTA_AJUSTES_QUIROFANO,
     ]);
+    expect(RUTA_AJUSTES_QUIROFANO).toBe("/configuracion/quirofano");
     // Un médico de base o residente (aun con tipo «jefe» en un dispositivo propio) no la ve; la
     // colegiada tampoco (E4B: «la colegiada no la ven ellos», 11-dic).
     for (const tipo of ["jefe", "medico_base", "residente", null] as const)
       expect(
         destinosDe(qx.destinos, tipo).some(
-          (d) => d.href === RUTA_QUIROFANO_CONFIGURACION || d.href === RUTA_QUIROFANO_COLEGIADA,
+          (d) => d.href === RUTA_AJUSTES_QUIROFANO || d.href === RUTA_QUIROFANO_COLEGIADA,
         ),
       ).toBe(false);
     // En el teléfono, la colegiada vuelve a «Mi servicio».
@@ -181,11 +184,13 @@ describe("navegación por bloques", () => {
       );
     expect(destinoActivo(qx.destinos, RUTA_SOLICITUDES_SERVICIO)).toBe(RUTA_SOLICITUDES_SERVICIO);
     expect(padreDeRuta(RUTA_SOLICITUDES_SERVICIO)).toBeNull();
-    const v = vistaDeRuta(`${RUTA_QUIROFANO_CONFIGURACION}/servicios`);
-    expect(v.tipo === "bloque" && v.bloque.clave).toBe("quirofano");
-    expect(destinoActivo(qx.destinos, `${RUTA_QUIROFANO_CONFIGURACION}/festivos`)).toBe(
-      RUTA_QUIROFANO_CONFIGURACION,
-    );
+    // Sus grupos son de Configuración (el engrane), no del bloque.
+    expect(vistaDeRuta(`${RUTA_AJUSTES_QUIROFANO}/servicios`).tipo).toBe("configuracion");
+    expect(padreDeRuta(`${RUTA_AJUSTES_QUIROFANO}/festivos`)).toEqual({
+      href: RUTA_AJUSTES_QUIROFANO,
+      etiqueta: "Quirófano",
+      soloTelefono: true,
+    });
   });
 });
 
@@ -331,8 +336,9 @@ describe("consulta externa (Q2B) dentro del bloque Quirófano", () => {
     expect(destinoActivo(destinosDe(qx.destinos, "medico_base"), RUTA_VIGENCIAS_EXTERNA)).toBe(
       RUTA_VIGENCIAS_EXTERNA,
     );
+    // El jefe las tiene en Configuración › Quirófano (su página de antes lo manda ahí).
     expect(destinoActivo(destinosDe(qx.destinos, "jefe", true), RUTA_VIGENCIAS_EXTERNA)).toBe(
-      RUTA_QUIROFANO_CONFIGURACION,
+      RUTA_QUIROFANO,
     );
   });
 
@@ -377,7 +383,7 @@ describe("«Quirófano» en la barra lateral del personal (decisión del jefe, 1
   it("nadie que no sea jefe ve Configuración, ni otros bloques; Piso no cambia", () => {
     for (const tipo of ["medico_base", "residente", null] as const) {
       const todas = seccionesDelPersonal(tipo).flatMap((s) => s.destinos.map((d) => d.href));
-      expect(todas).not.toContain(RUTA_QUIROFANO_CONFIGURACION);
+      expect(todas).not.toContain(RUTA_AJUSTES_QUIROFANO);
       expect(todas.some((h) => h.startsWith("/jefatura") || h.startsWith("/colegiada"))).toBe(
         false,
       );

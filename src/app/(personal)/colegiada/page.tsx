@@ -6,7 +6,7 @@ import { CicloColegiada } from "@/app/(personal)/quirofano/configuracion/_config
 import { CicloVivo } from "@/componentes/quirofano/EncabezadoCiclo";
 import { EntradaTableroColegiado } from "@/componentes/quirofano/EntradaTableroColegiado";
 import { Esqueleto } from "@/componentes/ui";
-import { comoEstadoColegiada, esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
+import { esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
 import { exigirGrupo, pantallaDelGrupo, type ContextoAcceso } from "@/lib/datos/acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerMisEquipos } from "@/lib/datos/mis-equipos";
@@ -15,8 +15,9 @@ import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { origenPublico } from "@/lib/servidor/origen";
 import { AccesosQuirofanoModerador } from "./_quirofano/MarcoQuirofanoColegiada";
 import { ModeradorConPersonas } from "./_quirofano/ModeradorConPersonas";
+import { leerModeracion } from "./datos";
 import { Estrenar } from "./Estrenar";
-import { Moderacion, type Moderador, type PersonaColegiada } from "./Moderacion";
+import { Moderacion } from "./Moderacion";
 import { VistaColegiada, type AvisoColegiada, type Equipo } from "./VistaColegiada";
 
 export const metadata: Metadata = { title: "Colegiada" };
@@ -120,55 +121,12 @@ async function DelModerador({
   cliente: ClienteSupabase;
   contexto: ContextoAcceso;
 }) {
-  const app = cliente.schema("app");
-  const [personas, moderadores, hospital, ciclo] = await Promise.all([
-    app.rpc("personas_de_la_colegiada"),
-    app.rpc("moderadores_de_la_colegiada"),
-    app.rpc("hospital_de_la_colegiada"),
+  const [{ personas: gente, moderadores: lista, hospital: h }, ciclo] = await Promise.all([
+    leerModeracion(cliente, contexto),
     // Quirófano (Q4A, E4A): el ciclo de la colegiada con los controles del moderador y, plegados,
     // los días y horas de la junta (el moderador que no es jefe no llega a la configuración).
     leerEstadoColegiada(cliente).catch(() => null),
   ]);
-  if (personas.error || moderadores.error)
-    throw new Error("No se pudo leer la colegiada. Vuelve a intentarlo.");
-  // Quién puede recibir el enlace de su cuenta: el moderador sin cuenta en otro servicio (lo decide
-  // la base, app.fn_puede_instalar_cuenta). Son pocos: una pregunta por cada uno.
-  const lista: Moderador[] = await Promise.all(
-    (moderadores.data ?? []).map(async (m) => ({
-      id: m.id,
-      personaId: m.personal_id,
-      nombre: m.nombre,
-      servicio: m.servicio_nombre,
-      desde: m.desde,
-      deFabrica: m.de_fabrica,
-      esYo: m.personal_id === contexto.personalId,
-      conEnlace:
-        !m.de_fabrica &&
-        (await app.rpc("fn_puede_instalar_cuenta", { persona: m.personal_id })).data === true,
-    })),
-  );
-  const gente: PersonaColegiada[] = (personas.data ?? []).map((p) => ({
-    id: p.personal_id,
-    nombre: p.nombre,
-    grupo: p.grupo as GrupoColegiada,
-    servicioOrigen: p.servicio_origen_nombre,
-    estado: comoEstadoColegiada(p.estado),
-    codigoVence: p.codigo_vence_en,
-    vencioEn: p.codigo_vencio_en ?? null,
-    ultimoIngreso: p.ultimo_ingreso,
-    equipos: p.equipos ?? 0,
-    codigoTipo: p.codigo_tipo === "alta" || p.codigo_tipo === "pin" ? p.codigo_tipo : null,
-    telefonoTapado: p.telefono_tapado ?? null,
-    envio:
-      (p.envio_canal === "telegram" ||
-        p.envio_canal === "compartido" ||
-        p.envio_canal === "hoja") &&
-      p.envio_estado &&
-      p.envio_en
-        ? { canal: p.envio_canal, estado: p.envio_estado, en: p.envio_en }
-        : null,
-  }));
-  const h = hospital.data?.[0];
   // Dirección fija del hospital (la del QR del servicio): la hoja de códigos la imprime.
   const origen = origenPublico(await headers());
   const moderacion = (

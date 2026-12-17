@@ -110,7 +110,8 @@ test("enlace → registro con PIN → aviso del tablero → autorizar → entra 
   await expect(aviso).toContainText(`${nombre} espera tu autorización`);
   await expect(aviso).toContainText("Residente R2");
   await aviso.click();
-  await expect(page).toHaveURL(/\/jefatura\/accesos#solicitudes$/);
+  // Lleva a Configuración › Personas y acceso › Solicitudes (entrega 2A).
+  await expect(page).toHaveURL(/\/configuracion\/personas$/);
   const bandeja = page.locator("[data-bandeja-solicitudes]");
   await expect(bandeja.getByText(nombre)).toBeVisible();
   // «Autorizar» (1 toque); 5 s para deshacer y se manda.
@@ -118,6 +119,11 @@ test("enlace → registro con PIN → aviso del tablero → autorizar → entra 
   await expect(page.getByText(`${nombre} autorizada`)).toBeVisible();
   await expect.poll(() => estadoDe(nombre), { timeout: 15_000 }).toBe("autorizada");
   await page.reload();
+  await expect(page.getByText("Nadie espera autorización")).toBeVisible();
+  // Ya está entre los residentes (y en Jefatura › Accesos, como siempre).
+  await page.goto("/configuracion/personas/residentes");
+  await expect(page.locator("[data-persona]").filter({ hasText: nombre })).toBeVisible();
+  await page.goto("/jefatura/accesos");
   await expect(page.locator("[data-bandeja-solicitudes]")).toHaveCount(0);
   await expect(page.locator("[data-persona]").filter({ hasText: nombre })).toBeVisible();
 
