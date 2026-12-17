@@ -21,7 +21,7 @@ import {
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { TableroConectado } from "./TableroConectado";
-import { BotonSinCierre, BotonUrgencias } from "./_mi-servicio/BotonesBarra";
+import { BotonColegiada, BotonSinCierre, BotonUrgencias } from "./_mi-servicio/BotonesBarra";
 import { UrgenciasDeLaGuardia } from "./_urgencias/UrgenciasDeLaGuardia";
 
 export const metadata: Metadata = { title: "Quirófano" };
@@ -163,6 +163,7 @@ async function Contenido({
             ) : null
           }
           extrasBarra={<BotonSinCierre lista={sinCierre} zona={tablero.zona} />}
+          colegiadaTelefono={quien.esJefe ? <BotonColegiada /> : null}
         />
       </div>
     </MarcoPiso>

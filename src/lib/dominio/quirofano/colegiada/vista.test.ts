@@ -229,6 +229,26 @@ describe("vistaColegiado: el tablero colegiado con las piezas de «Mi servicio»
     expect(duenoDe(t, null)).toBeNull();
   });
 
+  it("tras el cierre, el hueco de una sala colegiada se toca para solicitar (de mañana en adelante)", () => {
+    const cerrada = tableroDeLaBase({
+      ...base,
+      ciclos: [{ ...base.ciclos[0], fase: "cerrada" }],
+    });
+    const col = vistaColegiado(cerrada, SIN_FILTROS).contexto.colegiado!;
+    expect(col.huecoActivo({ salaId: "s2", fecha: L, turno: "matutino", inicioMin: 750 })).toBe(
+      true,
+    );
+    // Una sala de otro servicio no se pide.
+    expect(col.huecoActivo({ salaId: "s3", fecha: L, turno: "matutino", inicioMin: 480 })).toBe(
+      false,
+    );
+    // Hoy ya no se pide nada.
+    const hoy = vistaColegiado({ ...cerrada, hoy: L }, SIN_FILTROS).contexto.colegiado!;
+    expect(hoy.huecoActivo({ salaId: "s2", fecha: L, turno: "matutino", inicioMin: 750 })).toBe(
+      false,
+    );
+  });
+
   it("filtros: servicio y «mis cirugías» atenúan; «resaltar» pone lo ajeno en gris; sala recorta", () => {
     const v1 = vistaColegiado(t, { ...SIN_FILTROS, servicio: "uro" });
     expect(v1.cirugias.find((c) => c.id === "b")!.colegiada!.atenuada).toBe(true);

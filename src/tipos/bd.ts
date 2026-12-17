@@ -2414,6 +2414,9 @@ export type Database = {
 "huella_partes":
 { Args: { "p_huella": string }; Returns: Record<string, unknown>
                            },
+"identidad_de_la_colegiada":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "identidad_textos_validos":
 { Args: { "p": Json }; Returns: boolean
                            },

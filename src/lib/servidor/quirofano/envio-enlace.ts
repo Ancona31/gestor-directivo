@@ -33,24 +33,28 @@ export async function encargarEnvioEnlace(
 }
 
 /**
- * Tras «Cerrar colegiada» (lo llama la acción del cierre): el enlace del ciclo queda creado (para
- * copiarlo) y, con el envío automático encendido, se encarga su envío. Nunca tumba el cierre: si
- * algo falla, el moderador lo hace a mano en Configuración › Colegiada.
+ * Tras «Cerrar colegiada» (lo llaman las dos acciones del cierre): el enlace del ciclo queda creado
+ * y, con el envío automático encendido, se encarga su envío. Devuelve la dirección para que el
+ * resumen del cierre ofrezca «Copiar enlace» y «Compartir» (null si no se pudo armar). Nunca tumba
+ * el cierre: si algo falla, el moderador lo hace a mano en Configuración › Colegiada.
  */
 export async function trasCerrarColegiada(
   cliente: ClienteSupabase,
   cicloId: string,
   origen: string,
-): Promise<void> {
+): Promise<string | null> {
   try {
     const r = await enlaceDelModerador(cliente, cicloId, "crear", origen);
-    if (!r.ok || !r.enlace.url || !r.enlace.envioAutomatico) return;
-    await encargarEnvioEnlace({
-      cicloId,
-      url: r.enlace.url,
-      destinatarios: r.enlace.destinatarios,
-    });
+    if (!r.ok || !r.enlace.url) return null;
+    if (r.enlace.envioAutomatico)
+      await encargarEnvioEnlace({
+        cicloId,
+        url: r.enlace.url,
+        destinatarios: r.enlace.destinatarios,
+      });
+    return r.enlace.url;
   } catch {
     // El cierre ya quedó; el enlace se puede crear después.
+    return null;
   }
 }

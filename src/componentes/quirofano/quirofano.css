@@ -2669,6 +2669,13 @@
 .qy-flotantes .qy-pill[aria-expanded="true"] {
   background: var(--color-acento-suave);
 }
+/* Con «Colegiada» (jefe y suplente) son tres: más juntos, para caber en un renglón a 390. */
+.qy-flotantes:has([data-boton-colegiada]) {
+  gap: 6px;
+}
+.qy-flotantes:has([data-boton-colegiada]) .qy-pill {
+  padding: 0 12px;
+}
 @media (prefers-reduced-motion: reduce) {
   .qy-cajon,
   .qy-cajon[data-abierto] {

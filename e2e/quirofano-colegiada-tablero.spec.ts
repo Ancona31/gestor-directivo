@@ -3,11 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import {
   clienteAnonimo,
+  clienteDePruebas,
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
   psql,
   sembrarJefatura,
+  sembrarPersonas,
   type Jefatura,
 } from "./apoyo/supabase";
 
@@ -478,6 +480,119 @@ test.describe("«Mi servicio»: el mismo control para el jefe", () => {
                 from public.programaciones_quirofano where id in ('${a}', '${b}')`),
       )
       .toBe("08:00 09:30");
+  });
+});
+
+test.describe("tras el cierre: el jefe de otro servicio solicita agregar de su consulta externa", () => {
+  test("toca un hueco de una sala colegiada, elige de su cola, pone duración y motivo", async ({
+    page,
+  }) => {
+    const e = await sembrar(false);
+    // Otro servicio de Argus en el mismo hospital (no es el anfitrión: su jefe no modera), ligado
+    // a su servicio del hospital, con su jefe con cuenta.
+    const otro = randomUUID();
+    psql(`insert into public.servicios (id, unidad_id, nombre, clave)
+            values ('${otro}', '${e.unidadId}', 'Cirugía General E2E', 'cirugia-general');
+          insert into public.configuracion_servicio (servicio_id, unidad_id, banderas)
+            values ('${otro}', '${e.unidadId}', '{}');
+          select app.quirofano_ligar_servicios('${e.unidadId}', '${uuid(e.j.servicioId)}');`);
+    const correo = `jefe-cg-${randomUUID().slice(0, 6)}@ejemplo.test`;
+    const contrasena = `Prueba-${randomUUID().slice(0, 12)}`;
+    const { data: cuenta, error: eCuenta } = await clienteDePruebas().auth.admin.createUser({
+      email: correo,
+      password: contrasena,
+      email_confirm: true,
+    });
+    expect(eCuenta).toBeNull();
+    sembrarPersonas(e.unidadId, otro, [
+      { tipo: "jefe", nombre: "Jefa Cirugía General E2E", authUserId: cuenta.user!.id },
+    ]);
+    // La colegiada de la semana que viene, ya cerrada.
+    psql(`insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en,
+                                               limite_en, cerrada_en, cerrada_por)
+          select '${e.unidadId}', '${uuid(e.j.servicioId)}', j.id, '${e.lunes}'::date,
+                 daterange('${e.lunes}'::date, '${e.lunes}'::date + 7), now() - interval '2 days',
+                 now() - interval '1 day', now() - interval '1 day' + interval '3 hours',
+                 now() - interval '1 day' + interval '1 hour',
+                 (select id from public.personal where servicio_id = '${uuid(e.j.servicioId)}' and tipo = 'jefe' limit 1)
+            from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
+          on conflict do nothing;`);
+    // Su cola de consulta externa: un paciente.
+    const jefa = clienteAnonimo();
+    const { error: eEntrar } = await jefa.auth.signInWithPassword({
+      email: correo,
+      password: contrasena,
+    });
+    expect(eEntrar).toBeNull();
+    const hace = fecha(psql(`select app.hoy_de_la_unidad('${e.unidadId}') - 5`));
+    const { error: eSol } = await jefa.schema("app").rpc("fn_solicitar_externa", {
+      p_paciente: {
+        nss: nssFicticio(),
+        agregado: "1F1980OR",
+        nombre: "Paciente Prueba Externa Larga de la Concepción",
+        edad: 52,
+      },
+      p_cirugia: {
+        diagnostico_cie10: "K80.2",
+        diagnostico_texto: "Colecistitis crónica litiásica",
+        procedimiento_cie9: "51.23",
+        procedimiento_texto: "Colecistectomía laparoscópica",
+        prioritaria: false,
+        ruta: "ambulatoria",
+      },
+      p_protocolo: {
+        laboratorios: { ok: true, fecha: hace },
+        vpo: { ok: true, fecha: hace },
+        vpa: { ok: true, fecha: hace },
+      },
+      p_incapacidad: { tiene: false },
+      p_material: { requiere: false },
+      p_clave: randomUUID(),
+    });
+    expect(eSol).toBeNull();
+    const cirugia = uuid(
+      psql(
+        `select c.id from public.cirugias c where c.servicio_id = '${otro}' and c.estado = 'en_cola'`,
+      ),
+    );
+
+    await entrarJefe(page, { ...e.j, correo, contrasena });
+    for (const [ancho, alto] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await page.goto(`/quirofano/colegiada?vista=dia&fecha=${e.lunes}`);
+      await expect(tablero(page)).toBeVisible();
+      // Un hueco de la Sala 2 (colegiada), ya cerrada: se toca para solicitar.
+      const hueco = page.locator(`button[data-hueco^="${e.lunes}|${e.salas[1]}|matutino"]`).first();
+      await hueco.scrollIntoViewIfNeeded();
+      await hueco.click();
+      const elegir = page.getByRole("dialog", { name: "¿A quién pides agregar?" });
+      await expect(elegir).toContainText("La colegiada ya se cerró");
+      await page.waitForTimeout(300);
+      expect(await colisiones(page), `${ancho} · elegir`).toEqual([]);
+      await elegir.getByRole("button", { name: /Paciente Prueba Externa/ }).click();
+      const hoja = page.locator("[data-hoja-solicitar-agregar]");
+      await expect(hoja).toBeVisible();
+      await page.waitForTimeout(300);
+      expect(await colisiones(page), `${ancho} · solicitar`).toEqual([]);
+      if (ancho < 600) {
+        await page.getByRole("button", { name: "Cancelar" }).click();
+        await expect(hoja).toBeHidden();
+        continue;
+      }
+      await hoja.getByRole("group", { name: "Duración" }).getByRole("button").nth(3).click();
+      await hoja.getByLabel("Motivo").fill("Paciente con dolor que no cede; hay hueco libre");
+      await hoja.getByRole("button", { name: "Solicitar" }).click();
+      await expect(hoja).toBeHidden();
+      await expect
+        .poll(() =>
+          psql(`select tipo || ' ' || estado || ' ' || (propuesta ->> 'cirugia_id') || ' ' || (propuesta ->> 'duracion_min')
+                  from public.colegiada_solicitudes_cambio where unidad_id = '${e.unidadId}'`),
+        )
+        .toBe(`agregar pendiente ${cirugia} 90`);
+    }
   });
 });
 

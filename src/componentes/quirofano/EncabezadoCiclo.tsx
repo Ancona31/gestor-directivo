@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alerta, Boton, BurbujaIcono, Icono, Modal } from "@/componentes/ui";
+import { Alerta, Boton, BurbujaIcono, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { useEnVivoQuirofano } from "@/app/(personal)/quirofano/configuracion/_configuracion/en-vivo";
 import {
   cuando,
@@ -20,6 +20,7 @@ import {
   moverJuntaAccion,
   pausarColegiadaAccion,
 } from "@/lib/servidor/quirofano/colegiada";
+import { ResumenCierre } from "./CompartirEnlace";
 import "./colegiada.css";
 
 /** Lo más que se espera para volver a leer a la hora en que cambia sola la fase. */
@@ -80,6 +81,13 @@ export function EncabezadoCiclo({
   const [error, setError] = useState<string | null>(null);
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const [mover, setMover] = useState(false);
+  /** El resumen tras cerrar: autorizadas y, si el enlace está encendido, copiarlo o compartirlo. */
+  const [cerrada, setCerrada] = useState<{ autorizadas: number; enlace: string | null } | null>(
+    null,
+  );
+  const [aviso, setAviso] = useState<{ titulo: string; tono: "verde" | "rojo"; n: number } | null>(
+    null,
+  );
 
   async function hacer(accion: () => Promise<{ ok: boolean; error?: string }>) {
     setOcupado(true);
@@ -203,10 +211,32 @@ export function EncabezadoCiclo({
               etiqueta: "Cerrar",
               alElegir: () => {
                 setConfirmarCierre(false);
-                void hacer(() => cerrarColegiadaAccion(c.id, c.version));
+                void hacer(async () => {
+                  const r = await cerrarColegiadaAccion(c.id, c.version);
+                  if (r.ok) setCerrada({ autorizadas: r.autorizadas, enlace: r.enlace });
+                  return r;
+                });
               },
             },
           ]}
+        />
+      ) : null}
+      <ResumenCierre
+        abierto={!!cerrada}
+        autorizadas={cerrada?.autorizadas ?? 0}
+        url={cerrada?.enlace ?? null}
+        alCerrar={() => setCerrada(null)}
+        alAviso={(titulo, tono = "verde") => setAviso({ titulo, tono, n: Date.now() })}
+      />
+      {aviso ? (
+        <Notificacion
+          key={aviso.n}
+          visible
+          alCerrar={() => setAviso(null)}
+          titulo={aviso.titulo}
+          icono={aviso.tono === "verde" ? "exito" : "error"}
+          tono={aviso.tono}
+          duracion={3200}
         />
       ) : null}
       {c && mover ? (
