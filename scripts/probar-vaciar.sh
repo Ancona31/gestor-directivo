@@ -117,11 +117,13 @@ begin
     p_clave_idempotencia => '5e3d0000-0000-4000-8000-0000000db101', p_nombre_completo => 'Paciente Vecino Uno',
     p_via_ingreso => 'urgencias', p_nss => '8811223344', p_agregado => '1M1970OR', p_cama => '1',
     p_ingreso_en => now() - interval '2 hours', p_diagnostico_cie10 => 'S72.0', p_lado => 'izquierdo',
+    p_diagnostico_texto => 'Fractura de cuello femoral izquierdo',
     p_sin_alergias_conocidas => true) ->> 'estancia_id')::uuid;
   perform app.fn_ingresar_paciente(
     p_clave_idempotencia => '5e3d0000-0000-4000-8000-0000000db102', p_nombre_completo => 'Paciente Vecino Dos',
     p_via_ingreso => 'urgencias', p_nss => '8811223355', p_agregado => '1F1975OR', p_cama => '2',
     p_ingreso_en => now() - interval '1 hour', p_diagnostico_cie10 => 'S82.6', p_lado => 'derecho',
+    p_diagnostico_texto => 'Fractura de tobillo derecho',
     p_sin_alergias_conocidas => true);
   perform app.fn_crear_pendiente(v_estancia, 'otro', 'Revisar la herida');
   perform app.registrar_lectura('censo_impreso', '5e3d0000-0000-4000-8000-0000000dbb01', 'exportar');
@@ -148,6 +150,7 @@ begin
     p_clave_idempotencia => '5e3d0000-0000-4000-8000-0000000da103', p_nombre_completo => 'Paciente Otro A Mano',
     p_via_ingreso => 'urgencias', p_nss => '9911223355', p_agregado => '1F1985OR',
     p_ingreso_en => now() - interval '3 hours', p_diagnostico_cie10 => 'S82.6', p_lado => 'izquierdo',
+    p_diagnostico_texto => 'Fractura de tobillo izquierdo',
     p_sin_alergias_conocidas => true);
   perform app.registrar_lectura('pendientes_de_hoy_impreso', (select id from public.servicios
                                 where id <> '5e3d0000-0000-4000-8000-0000000dbb01'), 'exportar');
@@ -288,7 +291,8 @@ begin
   v_r := app.fn_ingresar_paciente(
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Nuevo Tras Vaciar',
     p_via_ingreso => 'urgencias', p_nss => '8811229999', p_agregado => '1M1990OR', p_cama => '1',
-    p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho', p_sin_alergias_conocidas => true);
+    p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho',
+    p_diagnostico_texto => 'Fractura de cuello femoral derecho', p_sin_alergias_conocidas => true);
   assert (select count(*) from public.estancias) = 1, 'ingreso tras vaciar';
 end $$;
 rollback;
