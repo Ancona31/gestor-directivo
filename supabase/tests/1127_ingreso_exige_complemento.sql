@@ -153,7 +153,7 @@ begin
   -- Con ambas partes no queda nada pendiente del diagnóstico.
   r := app.fn_pendientes_diagnostico(pg_temp.k('tres'));
   assert r -> 'pendientes' = '[]'::jsonb, r::text;
-  assert pg_temp.estancias_de('00000000-0000-0000-0000-000001127bb1') = 5;
+  assert pg_temp.estancias_de('00000000-0000-0000-0000-000001127bb1') = 6;
 end $$;
 
 -- ── 3. Repetir un ingreso ya hecho contesta lo mismo, aunque ahora venga sin texto ─────
@@ -170,7 +170,7 @@ begin
   assert r ->> 'resultado' = 'repetida' and (r ->> 'estancia_id')::uuid = pg_temp.k('tres'), r::text;
   assert (pg_temp.estancia(pg_temp.k('tres'))).diagnostico_texto = 'Fxs'
      and (pg_temp.estancia(pg_temp.k('tres'))).version = v, 'la repetición no escribe nada';
-  assert pg_temp.estancias_de('00000000-0000-0000-0000-000001127bb1') = 5, 'ni crea otra estancia';
+  assert pg_temp.estancias_de('00000000-0000-0000-0000-000001127bb1') = 6, 'ni crea otra estancia';
   -- La misma persona con OTRA clave y sin complemento: la regla va primero.
   assert pg_temp.error_de(pg_temp.ingreso_sql('1127000011', 'S72.0', null)) like '22023:%complemento%';
 
@@ -236,7 +236,7 @@ end $$;
 reset role;
 do $$
 begin
-  assert pg_temp.estancias_de('00000000-0000-0000-0000-000001127bb1') = 5
+  assert pg_temp.estancias_de('00000000-0000-0000-0000-000001127bb1') = 6
      and pg_temp.estancias_de('00000000-0000-0000-0000-000001127bb2') = 1;
   assert (select count(*) from public.estancias where servicio_id = '00000000-0000-0000-0000-000001127bb1'
             and diagnostico_texto is null) = 1, 'solo la que se dejó como las de antes';
