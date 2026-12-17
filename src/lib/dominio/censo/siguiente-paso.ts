@@ -4,7 +4,9 @@
  *
  * 1. Operado sin salida marcada (cirugía realizada; aún no alta/prealta/en evolución) → marcar
  *    salida (§12).
- * 2. Listo para alta (incluida la prealta cumplida) o alta demorada → egresar.
+ * 2. Listo para alta (incluida la prealta cumplida y la alta demorada AUTOMÁTICA, que se guarda
+ *    como listo para alta) → egresar. La alta demorada GUARDADA (con su causa: sin ambulancia,
+ *    familiar no llega…) no: está en espera (7) y la tarea es lo que la detiene (p20, 1126).
  * 3. A cargo de otro servicio sin la actualización de hoy → actualizar hoy (§7, a diario).
  * 4. En evolución sin la actualización de hoy → actualizar hoy.
  * 5. Prequirúrgico (recién ingresado o listo para programar):
@@ -14,7 +16,8 @@
  *      con lo que falta; listo → «Listo para programar» (sin pregunta: espera la fecha);
  *    - listo para programar en verde (aún sin el pendiente) → programar.
  * 6. Con pendientes abiertos → resolverlos ("Resolver: X" o "Resolver pendientes · n").
- * 7. Nada que tocar: se informa (cirugía programada, prealta corriendo o "Al corriente").
+ * 7. Nada que tocar: se informa (cirugía programada, prealta corriendo, alta demorada en espera
+ *    con su causa, quién y cuándo, o "Al corriente").
  *
  * Paciente GRAVE: nunca se le ofrece egresar, marcar salida ni programar como paso principal.
  * Solo actualizar hoy (3–4) o resolver sus pendientes (6); si no hay nada, "Al corriente".
@@ -26,6 +29,7 @@ import { estadoProgramar, recomendacionesDeFila } from "./recomendaciones";
 import { estadoEfectivo } from "./reglas";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { esPendienteDeDiagnostico } from "./diagnostico";
+import { quienYCuandoDemora, textoEnEspera } from "./demora";
 import type { FilaCenso } from "./fila";
 import type { OrigenPendiente, TipoPendiente } from "./tipos";
 
@@ -37,6 +41,7 @@ export type AccionPrincipal =
   | "programar"
   | "esperar_cirugia"
   | "esperar_prealta"
+  | "esperar_salida"
   | "egresar"
   | "resolver_pendientes"
   | "al_corriente";
@@ -182,7 +187,7 @@ type Entrada = Pick<
   | "grave"
   | "pendientes"
 > &
-  Partial<Pick<FilaCenso, "actualizacion" | "programar" | "valoraciones">>;
+  Partial<Pick<FilaCenso, "actualizacion" | "programar" | "valoraciones" | "demora">>;
 
 export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
   const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
@@ -207,14 +212,9 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
     };
   }
 
-  // 2. Puede irse.
-  if (!grave && (estado === "listo_para_alta" || estado === "alta_demorada")) {
-    return {
-      accion: "egresar",
-      texto: "Egresar",
-      detalle: estado === "alta_demorada" ? f.estado_motivo : "Listo para alta",
-      accionable: true,
-    };
+  // 2. Puede irse. La alta demorada guardada espera lo que la detiene (7).
+  if (!grave && estado === "listo_para_alta") {
+    return { accion: "egresar", texto: "Egresar", detalle: "Listo para alta", accionable: true };
   }
 
   // 3–4. Actualización diaria.
@@ -305,6 +305,16 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
       // Con su fecha (Ángel, 3 dic): «Cirugía programada · jueves 3 de diciembre».
       texto: textoCirugiaProgramada(f.cirugia?.fecha_programada, ahora),
       detalle: null,
+      accionable: false,
+    };
+  }
+  if (estado === "alta_demorada") {
+    // «En espera: sin ambulancia · la marcó R2 Fulano a las 10:40» (p20): no se le propone egresar;
+    // «Ya se fue» está donde se ve la detenida (ficha, Resumen de piso).
+    return {
+      accion: "esperar_salida",
+      texto: textoEnEspera(f.demora?.motivo ?? f.estado_motivo),
+      detalle: f.demora ? quienYCuandoDemora(f.demora, ahora) : null,
       accionable: false,
     };
   }

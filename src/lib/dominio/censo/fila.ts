@@ -31,6 +31,7 @@ import type { AsignacionPendiente } from "./solicitud";
 import type { SolicitudPendiente } from "./ciclo";
 import type { DecisionReciente, NodoHilo, RecomendacionServicio, ValoracionAnterior } from "./hilo";
 import type { AltaIniciada } from "./alta";
+import type { DemoraDeAlta } from "./demora";
 import type { ManejoConjunto } from "./conjunto";
 
 /**
@@ -374,6 +375,8 @@ export interface FilaCenso {
   decisiones_recientes?: DecisionReciente[];
   /** «Dar de alta» iniciado y vigente (0530): el día tentativo. La lectura lo junta aparte. */
   alta_iniciada?: AltaIniciada | null;
+  /** Alta demorada guardada (1126): causa, quién la marcó y cuándo. La lectura la junta aparte. */
+  demora?: DemoraDeAlta | null;
   /** Reingreso: la valoración vigente de la estancia anterior (referencia; 0469). */
   valoraciones_anteriores?: ValoracionAnterior[];
   /** "Programar cirugía" abierto (0152): condición, faltantes e historial; null si no hay. */
@@ -605,6 +608,11 @@ export interface HoyEnElPisoCrudo {
     altas_detenidas: (PacienteBreve & {
       causa: string | null;
       dias_cama_perdidos: number | null;
+      /**
+       * Alta demorada guardada (con causa; 1126): quién la marcó y cuándo. La lectura la junta
+       * aparte; la automática (sin causa) no la tiene.
+       */
+      demora?: DemoraDeAlta | null;
     })[];
     prealtas: (PacienteBreve & { prealta_hasta: string })[];
   };

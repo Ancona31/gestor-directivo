@@ -205,14 +205,25 @@ describe("siguiente paso: una sola acción principal (orden de nextStep de la ma
     ).toMatchObject({ accion: "esperar_prealta", detalle: "Listo para alta en 6 h" });
     expect(paso({ estado: "prealta", prealta_hasta: horasAntes(1) }).accion).toBe("egresar");
   });
-  it("listo para alta y alta demorada → egresar (con la causa), aunque tenga pendientes", () => {
+  it("listo para alta (y la alta demorada automática) → egresar, aunque tenga pendientes", () => {
     expect(paso({ estado: "listo_para_alta", pendientes: [pendiente("rx_control")] }).accion).toBe(
       "egresar",
     );
+  });
+  it("alta demorada guardada → en espera con su causa, no egresar (p20)", () => {
     expect(paso({ estado: "alta_demorada", estado_motivo: "Sin ambulancia" })).toMatchObject({
-      accion: "egresar",
-      detalle: "Sin ambulancia",
+      accion: "esperar_salida",
+      texto: "En espera: sin ambulancia",
+      accionable: false,
     });
+    // Lo que la detiene sí es tarea: el pendiente va primero.
+    expect(
+      paso({
+        estado: "alta_demorada",
+        estado_motivo: "Sin ambulancia",
+        pendientes: [pendiente("solicitar_ambulancia")],
+      }),
+    ).toMatchObject({ accion: "resolver_pendientes", accionable: true });
   });
   it("manejo conjunto o en evolución sin la actualización de hoy → actualizar hoy", () => {
     expect(paso({ estado: "en_evolucion", manejo_conjunto: conjunto })).toMatchObject({

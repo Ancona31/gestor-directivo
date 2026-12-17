@@ -38,7 +38,9 @@ import {
   motivoDelEstado,
   SIN_HILOS,
   altasDesdeBase,
+  demorasDesdeBase,
   type AltaIniciada,
+  type DemoraDeAlta,
   type HilosDeValoracion,
   ETIQUETA_ESTADO,
   type SolicitudPendiente,
@@ -238,7 +240,7 @@ export async function leerCensoDelDia(
     (c) => leerQuirofanoEnPiso(cliente, c.pacientes),
     () => new Map<string, QuirofanoEnPiso>(),
   );
-  const [crudo, asignaciones, prioritarios, solicitudes, hilos, altas, quirofano] =
+  const [crudo, asignaciones, prioritarios, solicitudes, hilos, altas, quirofano, demoras] =
     await Promise.all([
       crudoP,
       leerAsignaciones(cliente),
@@ -247,6 +249,7 @@ export async function leerCensoDelDia(
       leerHilos(cliente),
       leerAltasIniciadas(cliente),
       quirofanoP,
+      leerDemoras(cliente),
     ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
@@ -263,6 +266,7 @@ export async function leerCensoDelDia(
     hilos,
     altas,
     quirofano,
+    demoras,
   );
 }
 
@@ -276,6 +280,19 @@ export async function leerAltasIniciadas(
   try {
     const { data, error } = await cliente.schema("app").rpc("altas_iniciadas_vigentes");
     return error ? new Map() : altasDesdeBase(data);
+  } catch {
+    return new Map();
+  }
+}
+
+/**
+ * Altas demoradas guardadas (1126): causa, quién la marcó y cuándo. Lectura pequeña aparte, en
+ * paralelo. Si falla, la espera se ve sin quién ni cuándo.
+ */
+export async function leerDemoras(cliente: ClienteSupabase): Promise<Map<string, DemoraDeAlta>> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("demoras_de_alta");
+    return error ? new Map() : demorasDesdeBase(data);
   } catch {
     return new Map();
   }
@@ -297,6 +314,7 @@ export function armarCenso(
   hilos: HilosDeValoracion = SIN_HILOS,
   altas: ReadonlyMap<string, AltaIniciada> = new Map(),
   quirofano: ReadonlyMap<string, QuirofanoEnPiso> = new Map(),
+  demoras: ReadonlyMap<string, DemoraDeAlta> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const pacientes = c.pacientes.map((crudo, i): PacienteDelCenso => {
@@ -310,6 +328,8 @@ export function armarCenso(
     const anteriores = hilos.anteriores?.get(crudo.estancia_id);
     // Y el alta iniciada (0530), si la tiene.
     const alta = altas.get(crudo.estancia_id);
+    // Y su alta demorada guardada con quién y cuándo (1126).
+    const demora = crudo.estado === "alta_demorada" ? demoras.get(crudo.estancia_id) : undefined;
     const f =
       asignaciones.size ||
       prioritarios.size ||
@@ -318,10 +338,12 @@ export function armarCenso(
       recomendacionesServicios ||
       decisionesRecientes ||
       anteriores ||
-      alta
+      alta ||
+      demora
         ? {
             ...crudo,
             ...(alta ? { alta_iniciada: alta } : {}),
+            ...(demora ? { demora } : {}),
             ...(recomendacionesServicios
               ? { recomendaciones_servicios: recomendacionesServicios }
               : {}),
@@ -460,9 +482,30 @@ export function armarCenso(
  * salidas, preparación para mañana y ocupación. Respeta la RLS.
  */
 export async function leerHoyEnElPiso(cliente: ClienteSupabase): Promise<HoyEnElPisoCrudo> {
-  const { data, error } = await cliente.schema("app").rpc("hoy_en_el_piso");
+  const [{ data, error }, demoras] = await Promise.all([
+    cliente.schema("app").rpc("hoy_en_el_piso"),
+    leerDemoras(cliente),
+  ]);
   if (error) throw errorCenso(error);
-  return data as unknown as HoyEnElPisoCrudo;
+  return conDemoras(data as unknown as HoyEnElPisoCrudo, demoras);
+}
+
+/** Las altas detenidas con causa guardada llevan quién la marcó y cuándo (1126). */
+export function conDemoras(
+  hoy: HoyEnElPisoCrudo,
+  demoras: ReadonlyMap<string, DemoraDeAlta>,
+): HoyEnElPisoCrudo {
+  if (!demoras.size || !hoy?.salidas?.altas_detenidas?.length) return hoy;
+  return {
+    ...hoy,
+    salidas: {
+      ...hoy.salidas,
+      altas_detenidas: hoy.salidas.altas_detenidas.map((x) => {
+        const demora = x.causa ? demoras.get(x.estancia_id) : undefined;
+        return demora ? { ...x, demora } : x;
+      }),
+    },
+  };
 }
 
 /**

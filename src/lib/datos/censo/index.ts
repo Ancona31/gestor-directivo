@@ -11,3 +11,4 @@ export * from "./fuera";
 export * from "./espera";
 export * from "./columnas";
 export * from "./egresos";
+export * from "./suspendidas";

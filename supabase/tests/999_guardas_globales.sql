@@ -343,6 +343,9 @@ begin
     ('app.fn_cambiar_fecha_alta(uuid, integer, date)', '{authenticated}'),
     ('app.fn_cancelar_alta(uuid)', '{authenticated}'),
     ('app.altas_iniciadas_vigentes()', '{authenticated}'),
+    -- 1126: alta demorada guardada, con quién y cuándo.
+    ('app.es_sin_ambulancia(text)', '{}'),
+    ('app.demoras_de_alta()', '{authenticated}'),
     -- 0550: «Diferir alta».
     ('app.estados_de_alta()', '{}'),
     ('app.fn_diferir_alta(uuid, boolean, text, uuid, uuid)', '{authenticated}'),

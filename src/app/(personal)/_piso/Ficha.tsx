@@ -50,6 +50,8 @@ import {
   esPendienteDeDiagnostico,
   nacimiento,
   siguientePaso,
+  causaDeDemora,
+  esDemoraGuardada,
   textoVigencia,
   textoEstadoConFecha,
   tiempoDe,
@@ -784,7 +786,7 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
               )}
             </span>
             {p.estado_motivo && (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
-              ? ` · ${p.estado_motivo}`
+              ? ` · ${p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo}`
               : ""}
           </span>
         </p>
@@ -1023,7 +1025,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
           {p.manejo_conjunto ? <TarjetaManejoConjunto p={p} conjunto={p.manejo_conjunto} /> : null}
           <AccionesFicha
             p={p}
-            egresarEsPrincipal={paso.accion === "egresar"}
+            // La alta demorada guardada egresa con «Ya se fue» de su tarjeta (un solo botón, p20).
+            egresarEsPrincipal={paso.accion === "egresar" || esDemoraGuardada(p)}
             alAgregar={() => setModalAgregar(true)}
             alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
             alAgregarPrioritario={
@@ -1522,7 +1525,12 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                     titulo="Estado"
                     valor={ETIQUETA_ESTADO[p.estadoEfectivo]}
                     detalle={
-                      [p.estado_motivo, `desde ${fechaCorta(p.estado_desde)}`]
+                      [
+                        p.estado === "alta_demorada"
+                          ? causaDeDemora(p.estado_motivo)
+                          : p.estado_motivo,
+                        `desde ${fechaCorta(p.estado_desde)}`,
+                      ]
                         .filter(Boolean)
                         .join(" · ") || undefined
                     }

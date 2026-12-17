@@ -202,7 +202,7 @@ insert into semilla_pacientes values
   (12, '9900000012', '1M1963PE', 63, 'urgencias', null, '307-B', 3, '17:50', 'S52.5', '{diabetes}', null, null, null, 'prealta', null, null, null, 12.9, '{radiografia}'),
   (13, '9900000013', '1M1990OR', 36, 'urgencias', null, '308-A', 2, '19:40', 'S83.2', '{}', null, null, null, 'listo_para_alta', 'Operado ayer; buenas condiciones', null, null, 13.5, '{radiografia,rm}'),
   (14, '9900000014', '2F1971OR', 55, 'urgencias', null, '308-B', 5, '10:00', 'S42.0', '{}', '{aine}', null, null, 'listo_para_alta', null, null, null, 12.2, '{radiografia}'),
-  (15, '9900000015', '2F1938ES', 88, 'urgencias', null, '309-A', 12, '07:30', 'S72.0', '{hipertension,tiroides}', null, null, null, 'alta_demorada', 'Sin ambulancia para el traslado a su domicilio', null, null, 10.1, '{radiografia}'),
+  (15, '9900000015', '2F1938ES', 88, 'urgencias', null, '309-A', 12, '07:30', 'S72.0', '{hipertension,tiroides}', null, null, null, 'alta_demorada', 'Sin ambulancia', null, null, 10.1, '{radiografia}'),
   (16, '9900000016', '1M1947OR', 79, 'urgencias', null, '309-B', 8, '14:45', 'S72.1', '{diabetes,hipertension}', null, 'Apixabán', null, 'alta_demorada', 'Familiar no ha acudido por el paciente', null, null, 10.8, '{radiografia}'),
   (17, '9900000017', '1M1977OR', 49, 'urgencias', null, '310-A', 4, '15:20', 'S32.0', '{}', null, null, null, 'en_evolucion', 'Espera de envío a tercer nivel (columna)', 'ENVIO-PRUEBA-0001', null, 13.1, '{radiografia,tac,rm}'),
   (18, '9900000018', '2F1960OR', 66, 'consulta_externa', null, '310-B', 1, '12:00', 'M16.1', '{hipertension}', null, null, null, 'listo_para_programar', null, null, '5e3d0000-0000-4000-8000-000000000212', 13.0, '{radiografia}'),

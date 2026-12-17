@@ -405,6 +405,12 @@ export function resumirFalta(titulo: string, maximo = 2): { texto: string; mas: 
   return { texto: partes.slice(0, maximo).join(", "), mas: partes.length - maximo };
 }
 
+/** «En espera: sin ambulancia» → «Sin ambulancia». */
+function causaEnEspera(texto: string): string {
+  const t = texto.replace(/^En espera:\s*/, "");
+  return t ? t[0].toUpperCase() + t.slice(1) : "En espera";
+}
+
 export function franjaDe(p: PacientePase, ahora: string | Date = new Date()): Franja {
   // El grave manda sobre la pelota: es lo primero que hay que ver en el pase.
   const pelota = p.grave ? null : pelotaDe(p, ahora);
@@ -470,6 +476,15 @@ export function franjaDe(p: PacientePase, ahora: string | Date = new Date()): Fr
         tono: "verde",
         rotulo: "Sigue",
         titulo: paso.texto,
+        detalle: paso.detalle,
+        recomendaciones: null,
+      };
+    case "esperar_salida":
+      // Alta demorada guardada (p20): la causa, y quién la marcó y cuándo.
+      return {
+        tono: "gris",
+        rotulo: "No se ha ido",
+        titulo: causaEnEspera(paso.texto),
         detalle: paso.detalle,
         recomendaciones: null,
       };

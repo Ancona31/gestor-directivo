@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
 import type { CensoCrudo } from "@/lib/dominio/censo";
-import { textoPendiente } from "@/lib/dominio/censo";
+import { demorasDesdeBase, textoPendiente } from "@/lib/dominio/censo";
 import { ErrorCenso, errorCenso, fallaCenso } from "./errores";
-import { armarCenso, leerCensoDelDia, leerEntregaDeGuardia, leerHoyEnElPiso } from "./lectura";
+import {
+  armarCenso,
+  conDemoras,
+  leerCensoDelDia,
+  leerEntregaDeGuardia,
+  leerHoyEnElPiso,
+} from "./lectura";
 import {
   cambiarCama,
   capturarLaboratorios,
@@ -388,6 +395,8 @@ describe("censo del día armado", () => {
       { esquema: "app", nombre: "hilos_de_valoracion", args: {} },
       // «Dar de alta» (0530): las altas iniciadas vigentes.
       { esquema: "app", nombre: "altas_iniciadas_vigentes", args: {} },
+      // Alta demorada guardada (1126): quién la marcó y cuándo.
+      { esquema: "app", nombre: "demoras_de_alta", args: {} },
     ]);
     expect(c.config.glucosa_no_operable).toBe(180);
     expect(c.contadores).toMatchObject({
@@ -577,6 +586,7 @@ describe("decisiones del 29-nov en la lectura", () => {
     // La entrega lee aparte, en paralelo, a quién asignó el médico de base cada pendiente (0352).
     expect(llamadas.map((l) => l.nombre)).toEqual([
       "hoy_en_el_piso",
+      "demoras_de_alta",
       "entrega_de_guardia",
       "asignaciones_de_pendientes",
       "solicitudes_de_pendientes",
@@ -806,5 +816,67 @@ describe("ronda 3: laboratorios personalizados y adjuntos", () => {
         hint: "fuera_de_hora",
       }).codigo,
     ).toBe("regla");
+  });
+});
+
+describe("alta demorada guardada con quién y cuándo (1126)", () => {
+  const demoras = demorasDesdeBase([
+    {
+      estancia_id: "d",
+      motivo: "Sin ambulancia",
+      marcada_en: "2026-11-29T16:40:00Z",
+      por: { id: "r", nombre: "Ana Prueba", grado: "R2" },
+      zona: ZONA_HORARIA,
+    },
+  ]);
+  it("el censo la junta a su paciente y el paso dice la espera", () => {
+    const c = armarCenso(
+      crudo([
+        filaPrueba({
+          estancia_id: "d",
+          estado: "alta_demorada",
+          estado_motivo: "Sin ambulancia",
+          pendientes: [],
+        }),
+        filaPrueba({ estancia_id: "l", estado: "listo_para_alta", pendientes: [] }),
+      ]),
+      AHORA,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      demoras,
+    );
+    const [d, l] = c.pacientes;
+    expect(d.demora?.por?.nombre).toBe("Ana Prueba");
+    expect(d.siguientePaso).toMatchObject({
+      accion: "esperar_salida",
+      detalle: "la marcó R2 Ana Prueba a las 10:40",
+    });
+    expect(l.demora).toBeUndefined();
+    expect(l.siguientePaso.accion).toBe("egresar");
+  });
+  it("«Resumen de piso»: solo las detenidas con causa llevan el rastro", () => {
+    const hoy = {
+      salidas: {
+        por_egresar: [],
+        prealtas: [],
+        altas_detenidas: [
+          {
+            estancia_id: "d",
+            nombre: "D",
+            cama: "302",
+            causa: "Sin ambulancia",
+            dias_cama_perdidos: 1,
+          },
+          { estancia_id: "x", nombre: "X", cama: "303", causa: null, dias_cama_perdidos: 2 },
+        ],
+      },
+    } as never;
+    const r = conDemoras(hoy, demoras);
+    expect(r.salidas.altas_detenidas[0].demora?.por?.grado).toBe("R2");
+    expect(r.salidas.altas_detenidas[1].demora).toBeUndefined();
   });
 });

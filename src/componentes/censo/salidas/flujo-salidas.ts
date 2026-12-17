@@ -55,6 +55,7 @@ import {
   VER_PENDIENTES,
   MISMA,
   preguntaMaterial,
+  preguntaAmbulancia,
 } from "@/lib/dominio/censo/salidas";
 
 // Lo que no depende de la pantalla vive en src/lib/dominio/censo/salidas.ts; aquí se reexporta.
@@ -94,6 +95,7 @@ export {
   camaDestinoElegida,
   planEgreso,
   egresaDeVerdad,
+  preguntaAmbulancia,
   textoConfirmarEgreso,
   textoMedio,
   CAUSAS_ALTA_DEMORADA,
@@ -951,7 +953,7 @@ export function pasosEgreso(
           ? { texto: "Egresó antes: cambiar la hora", paso: "hora" }
           : undefined,
     });
-    if (a.medio === "ambulancia")
+    if (preguntaAmbulancia(a, c))
       pasos.push({
         id: "amb",
         pregunta: "¿Ya está la ambulancia?",
