@@ -854,6 +854,11 @@ export type Database = {
 "entero_en_rango":
 { Args: { "p_defecto": number,"p_max": number,"p_min": number,"p_valor": Json }; Returns: number
                            },
+"entradas_de_estancia":
+{ Args: { "p_contar"?: boolean,"p_desde"?: string,"p_estancia": string }; Returns: {
+              "clave": string,"dato": Json,"en": string
+            }[]
+                           },
 "entrar_con_passkey":
 { Args: { "p_contador": number,"p_credencial": string,"p_equipo": string,"p_hospital": string,"p_ip": unknown,"p_navegador": string }; Returns: Record<string, unknown>
                            },
@@ -2328,6 +2333,9 @@ export type Database = {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
             }[]
                            },
+"historial_de_estancia":
+{ Args: { "p_antes"?: string,"p_estancia": string,"p_limite"?: number }; Returns: Json
+                           },
 "historial_pendientes":
 { Args: { "p_estancia": string }; Returns: Json
                            },
@@ -2749,6 +2757,9 @@ export type Database = {
                            },
 "normalizar_nss":
 { Args: { "t": string }; Returns: string
+                           },
+"novedades_del_pase":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "nss_canonico":
 { Args: { "t": string }; Returns: string
@@ -3262,6 +3273,9 @@ export type Database = {
                            },
 "puede_subir_objeto":
 { Args: { "p_bucket": string,"p_ruta": string }; Returns: boolean
+                           },
+"puedo_completar":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "quirofano_anular_urgencia_de_estancia":
 { Args: { "p_estancia": string }; Returns: number

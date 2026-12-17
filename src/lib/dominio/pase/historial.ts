@@ -4,27 +4,33 @@
  * pendientes que se realizaron y revisar la evidencia… para ver cómo se ha mantenido el histórico del
  * paciente durante su internamiento».
  *
- * Se arma SOLO con lo que la base ya da con la sesión de quien mira (sin funciones nuevas):
- *  - los pendientes cerrados con su resultado, sus fotos y quién/cuándo (`app.historial_pendientes`);
- *  - los estudios y documentos sueltos (`app.adjuntos_de_estancia`);
- *  - las tomas de laboratorio y las cirugías (`app.historico_laboratorios`);
- *  - los cambios de estado de la estancia (`estancia_estados`, con la RLS).
- * Una toma de laboratorio que ya cuenta como resultado de un pendiente no se repite: la dice ese
- * pendiente. Lo anulado no entra (solo el jefe lo recibe y es un error, no historia).
+ * Desde 1001 lo da la base completo y por páginas (`app.historial_de_estancia`, lo más reciente
+ * primero): los pendientes cerrados (también los que renacieron) con quién lo pidió, quién lo
+ * cerró, la nota, el resultado, la guardia y sus fotos; los estudios y documentos sueltos; las tomas
+ * de laboratorio que no son el resultado de un pendiente; las valoraciones sin pendiente; las
+ * cirugías, su cierre y sus suspensiones; y los movimientos (ingreso, estados, otro servicio,
+ * salidas de la unidad, alta iniciada, egreso). Aquí solo se traduce cada entrada a su renglón y se
+ * agrupa por día. Lo anulado no llega (solo el jefe lo ve en la ficha y es un error, no historia).
  * Puro: los instantes entran como ISO; el día y la hora salen con la zona de la unidad.
+ *
+ * `DatosHistorialPase` (las cuatro lecturas de antes) sigue sirviendo a «Hecho desde el último
+ * pase» y a «Resultados».
  */
 import {
   cierreDe,
+  ETIQUETA_EGRESO,
   ETIQUETA_ESTADO,
+  ETIQUETA_VIA,
   estadoRenglon,
-  leerResultado,
   resumenResultado,
   textoPendiente,
   type Adjunto,
   type EstadoVisible,
   type HistorialPendientes,
   type RenglonHistorial,
+  type TipoEgreso,
   type TipoPendiente,
+  type ViaIngreso,
 } from "@/lib/dominio/censo";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import {
@@ -73,8 +79,12 @@ export interface EntradaHistorial {
   detalle: string | null;
   /** Algo fuera de rango (el resultado va en rojo). */
   fuera: boolean;
-  /** Quién lo hizo (o lo cerró). */
+  /** Quién lo hizo (o lo cerró; en una toma suelta, quién la capturó). */
   por: string | null;
+  /** Quién lo pidió (pendientes). */
+  pidio?: string | null;
+  /** Pasó después del último pase de visita. */
+  nuevo?: boolean;
   /** Se cerró sin hacerse (no aplica): apagado. */
   noAplica: boolean;
   /** Fotos vivas ligadas. */
@@ -192,14 +202,6 @@ function entradaDeRenglon(
   };
 }
 
-/** Las baterías que ya son el resultado de un pendiente (no se repiten como toma suelta). */
-function bateriasDePendientes(renglones: readonly RenglonHistorial[]): Set<string> {
-  const s = new Set<string>();
-  for (const r of renglones)
-    for (const b of leerResultado(r.resultado)?.labs ?? []) s.add(b.bateria_id);
-  return s;
-}
-
 function valoresDeToma(h: Historico, tomaId: string): ValorDeToma[] {
   const salida: ValorDeToma[] = [];
   for (const f of h.filas) {
@@ -214,123 +216,291 @@ function valoresDeToma(h: Historico, tomaId: string): ValorDeToma[] {
   return salida;
 }
 
-/**
- * El historial completo, por día (lo más reciente arriba) y, dentro del día, lo más reciente
- * primero. `hoy` es el día de pared de hoy en la zona de la unidad.
- */
-export function armarHistorialPase(
-  d: DatosHistorialPase,
-  o: { ingresoEn: string; zona: string | null; hoy: string },
-): DiaHistorial[] {
-  const pared = (iso: string) => {
-    const t = paredEnZona(new Date(iso), o.zona);
-    return { dia: t.slice(0, 10), hora: t.slice(11, 16) };
+// ── Lectura de la base (app.historial_de_estancia, 1001) ─────────────────────────────
+/** Una entrada tal como llega: `clase`, `clave`, `en` y lo suyo. */
+export type EntradaCruda = { clase: string; clave: string; en: string } & Record<string, unknown>;
+
+export interface PaginaHistorial {
+  entradas: EntradaCruda[];
+  /** El `antes` de la página que sigue; null si ya no hay más. */
+  siguiente: string | null;
+  ingresoEn: string | null;
+  egresoEn: string | null;
+  zona: string | null;
+  /** Rangos de laboratorio del servicio (para lo fuera de rango). */
+  config: unknown;
+  /** Desde cuándo cuenta «nuevo desde el último pase» (app.ultimo_pase_de). */
+  ultimoPase: string | null;
+}
+
+const texto = (x: unknown): string | null => (typeof x === "string" && x ? x : null);
+const objeto = (x: unknown): Record<string, unknown> | null =>
+  x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null;
+
+/** El jsonb de `app.historial_de_estancia` con sus vacíos rellenos. */
+export function leerPaginaHistorial(crudo: unknown): PaginaHistorial {
+  const c = objeto(crudo) ?? {};
+  const entradas = Array.isArray(c.entradas)
+    ? c.entradas.flatMap((x): EntradaCruda[] => {
+        const o = objeto(x);
+        const clase = texto(o?.clase);
+        const clave = texto(o?.clave);
+        const en = texto(o?.en);
+        return o && clase && clave && en ? [{ ...o, clase, clave, en }] : [];
+      })
+    : [];
+  return {
+    entradas,
+    siguiente: texto(c.siguiente),
+    ingresoEn: texto(c.ingreso_en),
+    egresoEn: texto(c.egreso_en),
+    zona: texto(c.zona),
+    config: c.config ?? null,
+    ultimoPase: texto(objeto(c.ultimo_pase)?.desde),
   };
-  const entradas: EntradaHistorial[] = [];
-  const renglones = [...(d.historial?.protocolo ?? []), ...(d.historial?.otros ?? [])];
-  const vistos = new Set<string>();
-  for (const r of renglones) {
-    if (vistos.has(r.id)) continue;
-    vistos.add(r.id);
-    const e = entradaDeRenglon(r, pared);
-    if (e) entradas.push(e);
-  }
+}
 
-  // Estudios y documentos sueltos (los ligados a un pendiente o a una batería ya van con ellos).
-  for (const a of d.adjuntos ?? []) {
-    if (a.anulado_en || a.pendiente_id || a.bateria_id) continue;
-    const en = a.subido_en ?? a.creado_en;
-    const descripcion = a.descripcion?.trim() || a.titulo?.trim() || null;
-    entradas.push({
-      clave: `a:${a.id}`,
-      tipo: "img",
-      en,
-      ...pared(en),
-      titulo:
-        a.tipo === "estudio" ? (descripcion ?? "Estudio de imagen") : (descripcion ?? "Documento"),
-      detalle: a.tipo === "estudio" ? "Estudio" : "Documento",
-      fuera: false,
-      por: a.creado_por?.nombre ?? null,
-      noAplica: false,
-      fotos: 1,
-      adjunto: a,
-    });
+/**
+ * Junta una página nueva con lo ya cargado. `nueva` es la primera (relectura en vivo): sustituye
+ * lo cargado desde su última entrada y deja lo más viejo que ya estaba; si no, se agrega al final.
+ * Sin repetir claves, lo más reciente primero.
+ */
+export function unirPaginas(
+  cargadas: readonly EntradaCruda[],
+  nueva: readonly EntradaCruda[],
+  o: { primera: boolean },
+): EntradaCruda[] {
+  let base: readonly EntradaCruda[] = cargadas;
+  if (o.primera) {
+    const ultima = nueva.at(-1);
+    base = ultima ? cargadas.filter((e) => Date.parse(e.en) < Date.parse(ultima.en)) : [];
   }
+  const vistas = new Set<string>();
+  const salida: EntradaCruda[] = [];
+  for (const e of o.primera ? [...nueva, ...base] : [...base, ...nueva]) {
+    if (vistas.has(e.clave)) continue;
+    vistas.add(e.clave);
+    salida.push(e);
+  }
+  return salida.sort((a, b) => Date.parse(b.en) - Date.parse(a.en));
+}
 
-  // Tomas de laboratorio y cirugías.
-  if (d.labs) {
-    const h = armarHistorico(d.labs);
-    const ligadas = bateriasDePendientes(renglones);
-    for (const t of h.tomas) {
-      if (ligadas.has(t.id)) continue;
+const VALORACION: Record<string, string> = { vpo: "VPO", vpa: "VPA" };
+const RESULTADO_VALORACION: Record<string, string> = {
+  apto: "Apto",
+  no_apto: "No apto",
+  apto_con_recomendaciones: "Apto con recomendaciones",
+};
+const SALIDA: Record<string, string> = {
+  estudio: "a un estudio",
+  interconsulta: "a interconsulta",
+  procedimiento: "a un procedimiento",
+  otro: "de la unidad",
+};
+
+/** Título y detalle de un movimiento. */
+function movimiento(c: EntradaCruda): { titulo: string; detalle: string | null } {
+  const unir = (...xs: unknown[]) => xs.map(texto).filter(Boolean).join(" · ") || null;
+  switch (c.que) {
+    case "ingreso":
+      return {
+        titulo: "Ingreso a piso",
+        detalle: unir(
+          c.cama ? `Cama ${String(c.cama)}` : null,
+          ETIQUETA_VIA[c.via as ViaIngreso] ?? null,
+        ),
+      };
+    case "estado":
+      return {
+        titulo: `Pasa a ${ETIQUETA_ESTADO[c.estado as EstadoVisible] ?? String(c.estado)}`,
+        detalle: unir(c.motivo, c.manual === true ? "a mano" : null),
+      };
+    case "otro_servicio":
+      return {
+        titulo: `Pasa a ${texto(c.servicio) ?? "otro servicio"}`,
+        detalle: unir(c.motivo, c.cama_nueva ? `cama ${String(c.cama_nueva)}` : null),
+      };
+    case "regresa":
+      return {
+        titulo: "Regresa al servicio",
+        detalle: unir(c.cama_nueva ? `cama ${String(c.cama_nueva)}` : null),
+      };
+    case "salida":
+      return {
+        titulo: `Sale ${SALIDA[String(c.motivo)] ?? "de la unidad"}`,
+        detalle: unir(c.destino, c.detalle),
+      };
+    case "regreso":
+      return { titulo: "Regresa a la unidad", detalle: unir(c.destino) };
+    case "alta_iniciada":
+      return {
+        titulo: "Alta iniciada",
+        detalle: unir(c.fecha ? `para el ${String(c.fecha)}` : null),
+      };
+    case "alta_cancelada":
+      return { titulo: "Se canceló el alta", detalle: null };
+    case "egreso":
+      return {
+        titulo: `Egreso: ${ETIQUETA_EGRESO[c.tipo as TipoEgreso] ?? "egreso"}`,
+        detalle: unir(c.destino),
+      };
+    default:
+      return { titulo: "Movimiento", detalle: null };
+  }
+}
+
+/** Una entrada cruda a su renglón (null si no se sabe decir). */
+function entradaDe(
+  c: EntradaCruda,
+  pared: (iso: string) => { dia: string; hora: string },
+  o: { zona: string | null; config: unknown; ingresoEn: string },
+): EntradaHistorial | null {
+  const comun = {
+    clave: c.clave,
+    en: c.en,
+    ...pared(c.en),
+    fuera: false,
+    noAplica: false,
+    fotos: 0,
+  };
+  const por = texto(c.por);
+  switch (c.clase) {
+    case "pendiente": {
+      const r = objeto(c.renglon) as RenglonHistorial | null;
+      if (!r) return null;
+      const e = entradaDeRenglon(r, pared);
+      return e ? { ...e, clave: c.clave, pidio: r.creado_por?.nombre ?? null } : null;
+    }
+    case "adjunto": {
+      const a = objeto(c.adjunto) as Adjunto | null;
+      if (!a || a.anulado_en) return null;
+      const descripcion = a.descripcion?.trim() || a.titulo?.trim() || null;
+      return {
+        ...comun,
+        tipo: "img",
+        titulo:
+          a.tipo === "estudio"
+            ? (descripcion ?? "Estudio de imagen")
+            : (descripcion ?? "Documento"),
+        detalle: a.tipo === "estudio" ? "Estudio" : "Documento",
+        por: a.creado_por?.nombre ?? null,
+        fotos: 1,
+        adjunto: a,
+      };
+    }
+    case "toma": {
+      const crudo: HistoricoCrudo = {
+        estancia_id: "",
+        ingreso_en: o.ingresoEn,
+        egreso_en: null,
+        zona: o.zona,
+        config: o.config,
+        fijos: Array.isArray(c.fijos) ? (c.fijos as HistoricoCrudo["fijos"]) : [],
+        otros: Array.isArray(c.otros) ? (c.otros as HistoricoCrudo["otros"]) : [],
+        cirugias: [],
+      };
+      const h = armarHistorico(crudo);
+      const t = h.tomas[0];
+      if (!t) return null;
       const valores = valoresDeToma(h, t.id);
-      if (!valores.length) continue;
-      entradas.push({
-        clave: `l:${t.id}`,
+      if (!valores.length) return null;
+      return {
+        ...comun,
         tipo: "lab",
-        en: t.tomadoEn,
-        ...pared(t.tomadoEn),
         titulo: "Laboratorios",
         detalle: valores
           .slice(0, 4)
           .map((v) => `${v.nombre} ${v.texto}`)
           .join(" · "),
         fuera: valores.some((v) => v.fuera),
-        por: null,
-        noAplica: false,
-        fotos: 0,
+        por,
         toma: { id: t.id, valores },
-      });
+      };
     }
-    for (const c of h.cirugias) {
-      entradas.push({
-        clave: `q:${c.id}`,
+    case "valoracion": {
+      const resultado = RESULTADO_VALORACION[String(c.resultado)] ?? null;
+      return {
+        ...comun,
+        tipo: "val",
+        titulo: VALORACION[String(c.tipo)] ?? "Valoración",
+        detalle:
+          [resultado, texto(c.riesgo), texto(c.valoro), texto(c.nota)]
+            .filter(Boolean)
+            .join(" · ") || null,
+        fuera: c.resultado === "no_apto",
+        por,
+      };
+    }
+    case "cirugia":
+      return {
+        ...comun,
         tipo: "qx",
-        en: c.en,
-        ...pared(c.en),
-        titulo: c.texto ? `Cirugía: ${c.texto}` : "Cirugía",
-        detalle: null,
-        fuera: false,
-        por: null,
-        noAplica: false,
-        fotos: 0,
-      });
-    }
+        titulo: texto(c.texto) ? `Cirugía: ${String(c.texto)}` : "Cirugía",
+        detalle:
+          [
+            texto(c.cirujano) ? `Operó ${String(c.cirujano)}` : null,
+            c.fue_la_planeada === false ? "No fue la planeada" : null,
+            texto(c.notas),
+          ]
+            .filter(Boolean)
+            .join(" · ") || null,
+        por,
+      };
+    case "suspension":
+      return {
+        ...comun,
+        tipo: "qx",
+        titulo: texto(c.texto) ? `Se suspendió: ${String(c.texto)}` : "Cirugía suspendida",
+        detalle: [texto(c.causa), texto(c.detalle)].filter(Boolean).join(" · ") || null,
+        fuera: true,
+        por,
+      };
+    case "movimiento":
+      return { ...comun, tipo: "mov", ...movimiento(c), por };
+    default:
+      return null;
   }
+}
 
-  // El ingreso y los cambios de estado.
-  entradas.push({
-    clave: "m:ingreso",
-    tipo: "mov",
-    en: o.ingresoEn,
-    ...pared(o.ingresoEn),
-    titulo: "Ingreso a piso",
-    detalle: null,
-    fuera: false,
-    por: null,
-    noAplica: false,
-    fotos: 0,
-  });
-  for (const [i, s] of (d.estados ?? []).entries()) {
-    // El estado con que nace la estancia ya lo dice «Ingreso a piso».
-    if (Math.abs(Date.parse(s.desde) - Date.parse(o.ingresoEn)) < 60_000) continue;
-    entradas.push({
-      clave: `m:${i}:${s.desde}`,
-      tipo: "mov",
-      en: s.desde,
-      ...pared(s.desde),
-      titulo: `Pasa a ${ETIQUETA_ESTADO[s.estado as EstadoVisible] ?? s.estado}`,
-      detalle: [s.motivo, s.manual ? "a mano" : null].filter(Boolean).join(" · ") || null,
-      fuera: false,
-      por: null,
-      noAplica: false,
-      fotos: 0,
+/**
+ * El historial cargado, por día (lo más reciente arriba) y, dentro del día, lo más reciente
+ * primero. `hoy` es el día de pared de hoy en la zona de la unidad; `ultimoPase`, desde cuándo una
+ * entrada es «nueva».
+ */
+export function armarHistorialPase(
+  entradasCrudas: readonly EntradaCruda[],
+  o: {
+    ingresoEn: string;
+    zona: string | null;
+    hoy: string;
+    config?: unknown;
+    ultimoPase?: string | null;
+  },
+): DiaHistorial[] {
+  const pared = (iso: string) => {
+    const t = paredEnZona(new Date(iso), o.zona);
+    return { dia: t.slice(0, 10), hora: t.slice(11, 16) };
+  };
+  const desde = o.ultimoPase ? Date.parse(o.ultimoPase) : null;
+  const vistas = new Set<string>();
+  const entradas: EntradaHistorial[] = [];
+  for (const c of entradasCrudas) {
+    if (vistas.has(c.clave)) continue;
+    vistas.add(c.clave);
+    const e = entradaDe(c, pared, {
+      zona: o.zona,
+      config: o.config ?? null,
+      ingresoEn: o.ingresoEn,
     });
+    if (!e) continue;
+    if (desde !== null && Date.parse(e.en) > desde) e.nuevo = true;
+    entradas.push(e);
   }
-
   entradas.sort((a, b) => Date.parse(b.en) - Date.parse(a.en));
   const diaIngreso = pared(o.ingresoEn).dia;
-  const diasCirugia = new Set(entradas.filter((e) => e.tipo === "qx").map((e) => e.dia));
+  const diasCirugia = new Set(
+    entradas.filter((e) => e.tipo === "qx" && e.clave.startsWith("q:")).map((e) => e.dia),
+  );
   const porDia = new Map<string, EntradaHistorial[]>();
   for (const e of entradas) {
     const g = porDia.get(e.dia);

@@ -4,7 +4,7 @@
  * Riel angosto de camas del pase (p16; maqueta aprobada; el mismo riel de Pendientes en el iPad):
  * solo el número de cama con sus marcas, para que la tarjeta gane el ancho. Marcas: palomita verde
  * (visto por ti; gris, lo vio otra persona), número y raya en rojo (grave), punto azul (recién
- * ingresado o algo nuevo), «QX» (programado) y una barrita con el avance de los pendientes de hoy.
+ * ingresado o algo nuevo; con número, lo registrado en su historial desde el último pase, 1001), «QX» (programado) y una barrita con el avance de los pendientes de hoy.
  * Se desplaza por dentro; la cama elegida queda a la vista. El nombre completo va en su
  * `aria-label`.
  */
@@ -20,6 +20,8 @@ export interface MarcasCama {
   vistoOtro: boolean;
   /** Pendientes cerrados hoy (de «Lo último» de la lectura). */
   hechosHoy: number;
+  /** Entradas del historial desde el último pase de visita (1001). */
+  nuevosDesdePase: number;
 }
 
 export function RielCamas({
@@ -63,7 +65,8 @@ export function RielCamas({
           const total = abiertos + m.hechosHoy;
           const avance = total ? m.hechosHoy / total : 1;
           const actual = i === indice;
-          const nuevo = p.recienIngresado || p.pendientes.some((x) => x.nuevo);
+          const nuevo =
+            p.recienIngresado || p.pendientes.some((x) => x.nuevo) || m.nuevosDesdePase > 0;
           const qx = p.estadoEfectivo === "programado";
           const lugar = p.cama ?? (p.espera_cama ? textoEsperaCama(p.espera_cama) : "Sin cama");
           return (
@@ -77,7 +80,11 @@ export function RielCamas({
                   p.paciente.nombre,
                   p.grave ? "grave" : null,
                   m.vistoMio ? "visto" : m.vistoOtro ? "lo vio otra persona" : null,
-                  nuevo ? "con algo nuevo" : null,
+                  m.nuevosDesdePase > 0
+                    ? `${m.nuevosDesdePase} ${m.nuevosDesdePase === 1 ? "registro nuevo" : "registros nuevos"} desde el último pase`
+                    : nuevo
+                      ? "con algo nuevo"
+                      : null,
                   qx ? "programado" : null,
                   `${m.hechosHoy} de ${total} pendientes de hoy`,
                 ]
@@ -103,7 +110,19 @@ export function RielCamas({
                     className="absolute top-2.5 bottom-2.5 left-[3px] w-[3px] rounded-full bg-rojo"
                   />
                 ) : null}
-                {nuevo ? (
+                {m.nuevosDesdePase > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    data-marca-nuevo=""
+                    data-nuevos-desde-pase={m.nuevosDesdePase}
+                    className={clases(
+                      "absolute top-[3px] left-1 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] leading-none font-extrabold",
+                      actual ? "bg-white text-acento" : "bg-sistema-azul text-white",
+                    )}
+                  >
+                    {m.nuevosDesdePase > 9 ? "9+" : m.nuevosDesdePase}
+                  </span>
+                ) : nuevo ? (
                   <i
                     aria-hidden="true"
                     data-marca-nuevo=""
@@ -180,7 +199,10 @@ export function RielCamas({
           {[
             ["Palomita verde", "La viste tú hoy (gris: la vio otra persona)."],
             ["Número en rojo", "Grave."],
-            ["Punto azul", "Recién ingresado o algo nuevo."],
+            [
+              "Punto azul",
+              "Recién ingresado o algo nuevo; con número, lo registrado desde el último pase.",
+            ],
             ["QX", "Programado para cirugía."],
             ["Barrita", "Avance de los pendientes de hoy (verde: todo hecho)."],
           ].map(([a, b]) => (

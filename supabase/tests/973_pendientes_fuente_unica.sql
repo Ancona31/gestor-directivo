@@ -172,15 +172,22 @@ begin
                   where x ->> 'tipo' = 'labs_prequirurgicos' and x ->> 'origen' = 'regla');
   insert into ids_residente select x ->> 'id' from jsonb_array_elements(l -> 'pedidos') x;
 end $$;
--- El médico de base (en la misma computadora del piso) ve exactamente la misma lista; completar no le toca.
+-- El médico de base (en la misma computadora del piso) ve exactamente la misma lista y también
+-- completa (1000).
 select app.declarar_personal('00000000-0000-0000-0000-0000000973c2');
 do $$
-declare l jsonb := app.pendientes_del_servicio();
+declare l jsonb := app.pendientes_del_servicio(); r text;
 begin
   assert (select array_agg(x ->> 'id' order by x ->> 'id') from jsonb_array_elements(l -> 'pedidos') x)
        = (select array_agg(id order by id) from ids_residente), 'la misma lista';
-  assert pg_temp.error_de(format('select app.fn_marcar_preparacion(%L, %L)', pg_temp.k('cx_anti'), 'cruzar_paquetes'))
-         like '42501:%asígnalo%';
+  -- Lo palomea; se deshace aquí mismo para que lo que sigue no cambie.
+  begin
+    perform app.fn_marcar_preparacion(pg_temp.k('cx_anti'), 'cruzar_paquetes');
+    raise exception using errcode = 'P0099', message = 'palomeó';
+  exception when sqlstate 'P0099' then
+    r := 'palomeó';
+  end;
+  assert r = 'palomeó';
 end $$;
 select app.declarar_personal('00000000-0000-0000-0000-0000000973c1');
 reset role;

@@ -6,7 +6,11 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { errorCenso } from "@/lib/datos/censo/errores";
 import { leerLecturaPase, type LecturaPase } from "@/lib/dominio/pase/pase";
-import type { DatosHistorialPase } from "@/lib/dominio/pase/historial";
+import {
+  leerPaginaHistorial,
+  type DatosHistorialPase,
+  type PaginaHistorial,
+} from "@/lib/dominio/pase/historial";
 import { leerAdjuntos, leerHistorialPendientes } from "@/lib/datos/censo/adjuntos";
 import { leerHistoricoLaboratorios } from "@/lib/datos/censo/baterias";
 
@@ -117,4 +121,40 @@ export async function leerHistorialDelPase(
         }))
       : null,
   };
+}
+
+/**
+ * Una página del historial completo del internamiento (1001: `app.historial_de_estancia`), lo más
+ * reciente primero. `antes`: el `siguiente` de la página anterior (null: la primera). La base toma
+ * el servicio de la sesión y busca la estancia dentro de él.
+ */
+export async function leerHistorialDeEstancia(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  antes: string | null,
+  limite = 50,
+): Promise<PaginaHistorial> {
+  const { data, error } = await cliente.schema("app").rpc("historial_de_estancia", {
+    p_estancia: estanciaId,
+    ...(antes ? { p_antes: antes } : {}),
+    p_limite: limite,
+  });
+  if (error) throw errorCenso(error);
+  return leerPaginaHistorial(data);
+}
+
+/**
+ * Por cama, cuántas entradas del historial hay desde el último pase de visita (1001:
+ * `app.novedades_del_pase`). Solo las camas con algo nuevo.
+ */
+export async function leerNovedadesDelPase(
+  cliente: ClienteSupabase,
+): Promise<Record<string, number>> {
+  const { data, error } = await cliente.schema("app").rpc("novedades_del_pase");
+  if (error) throw errorCenso(error);
+  const salida: Record<string, number> = {};
+  if (data && typeof data === "object" && !Array.isArray(data))
+    for (const [k, v] of Object.entries(data as Record<string, unknown>))
+      if (typeof v === "number" && v > 0) salida[k] = v;
+  return salida;
 }

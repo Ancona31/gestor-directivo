@@ -4,11 +4,12 @@ import { ErrorCenso, fallaCenso } from "@/lib/datos/censo";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
 import {
   anularVistoPase,
+  leerHistorialDeEstancia,
   leerHistorialDelPase,
   marcarVistoPase,
   type VistoMarcado,
 } from "@/lib/datos/pase";
-import type { DatosHistorialPase } from "@/lib/dominio/pase/historial";
+import type { DatosHistorialPase, PaginaHistorial } from "@/lib/dominio/pase/historial";
 import type { Resultado } from "../../_piso/acciones";
 
 /**
@@ -73,4 +74,18 @@ export async function leerHistorialDelPaseAccion(
 ): Promise<Resultado<DatosHistorialPase>> {
   if (!UUID.test(estanciaId)) return { ok: false, error: "No se encontró al paciente." };
   return conSesion((c) => leerHistorialDelPase(c, estanciaId));
+}
+
+/**
+ * Una página del historial completo del internamiento (1001), lo más reciente primero. `antes`: el
+ * `siguiente` de la página anterior (null para la primera). Solo lectura.
+ */
+export async function leerPaginaHistorialAccion(
+  estanciaId: string,
+  antes: string | null,
+): Promise<Resultado<PaginaHistorial>> {
+  if (!UUID.test(estanciaId)) return { ok: false, error: "No se encontró al paciente." };
+  if (antes !== null && (typeof antes !== "string" || !Number.isFinite(Date.parse(antes))))
+    return { ok: false, error: "No se entendió hasta dónde leer." };
+  return conSesion((c) => leerHistorialDeEstancia(c, estanciaId, antes));
 }

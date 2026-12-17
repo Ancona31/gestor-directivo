@@ -85,8 +85,8 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
             error.hint === "solo_residentes" ||
               error.hint === "otra_guardia" ||
               error.hint === "sin_nombre" ||
-              // 0401: el médico de base no completa pendientes (asigna).
-              error.hint === "medico_base_no_completa" ||
+              // 0401/1000: completan el jefe, el médico de base y el residente; nadie más.
+              error.hint === "no_completa" ||
               // 0599: ya se repite ese pendiente / la vuelta pide foto / la serie ya terminó.
               error.hint === "serie_repetida" ||
               error.hint === "falta_foto" ||

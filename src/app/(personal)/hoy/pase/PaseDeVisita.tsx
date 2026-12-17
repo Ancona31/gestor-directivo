@@ -91,6 +91,8 @@ export interface PropsPase {
   censo: CensoDelDia;
   /** null si no se pudo leer: el pase sirve igual, sin vistos de otros ni avance del riel. */
   lectura: LecturaPase | null;
+  /** Por cama, lo nuevo desde el último pase (1001); null si no se pudo leer. */
+  novedades?: Readonly<Record<string, number>> | null;
   rol: RolPase;
   esJefe: boolean;
   yo: string | null;
@@ -145,7 +147,15 @@ const CONSULTA_MESA = "(min-width: 768px) and (min-height: 500px)";
  */
 const ANCHO_VARIANTE_COMP = 900;
 
-function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedido }: PropsPase) {
+function PaseDeEstaVisita({
+  censo,
+  lectura,
+  novedades,
+  rol,
+  yo,
+  pacienteInicial,
+  filtroPedido,
+}: PropsPase) {
   const piso = usePiso();
   const { lugarAviso } = piso;
   const router = useRouter();
@@ -514,6 +524,7 @@ function PaseDeEstaVisita({ censo, lectura, rol, yo, pacienteInicial, filtroPedi
     vistoMio: vistoMio(p.estancia_id) !== null,
     vistoOtro: (vistos.get(p.estancia_id)?.otros.length ?? 0) > 0,
     hechosHoy: hechosHoy.get(p.estancia_id) ?? 0,
+    nuevosDesdePase: novedades?.[p.estancia_id] ?? 0,
   });
 
   // ── Ancho real del contenedor de la mesa (la barra lateral abierta o plegada lo cambia) ──

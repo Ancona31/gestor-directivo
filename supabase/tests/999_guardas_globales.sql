@@ -446,6 +446,9 @@ begin
     ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid)', '{authenticated}'),
     ('app.fotos_de_pendientes(uuid)', '{authenticated}'),
     ('app.historial_pendientes(uuid)', '{authenticated}'),
+    ('app.historial_de_estancia(uuid, timestamptz, integer)', '{authenticated}'),
+    ('app.entradas_de_estancia(uuid, timestamptz, boolean)', '{}'),
+    ('app.novedades_del_pase()', '{authenticated}'),
     ('app.pendiente_historial_json(public.pendientes)', '{authenticated}'),
     -- Antigüedad sin falseo y alerta de pendientes antiguos (0141–0142)
     ('app.pendiente_nace_solo(public.pendientes)', '{authenticated}'),
@@ -970,6 +973,7 @@ begin
     ('app.pendiente_de_solicitud(public.tipo_pendiente)', '{authenticated,service_role}'),
     ('app.tipos_de_laboratorio_con_resultado()', '{authenticated,service_role}'),
     ('app.exigir_quien_completa()', '{}'),
+    ('app.puedo_completar()', '{authenticated}'),
     ('app.registrar_solicitud(public.pendientes, text, uuid, integer, uuid)', '{}'),
     ('app.fn_pendiente_solicitar(uuid, uuid)', '{authenticated}'),
     -- La solicitud cuenta como impresa cuando la hoja salió (0540).

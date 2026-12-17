@@ -17,7 +17,7 @@
  *   5. Al corriente.
  *
  * El médico de base no recibe sugerencias del piso: su tarjeta es «Tus pacientes» (entrevista,
- * punto 17), después de los escalones 1 y 2; sin acciones de completar (0401: no completa).
+ * punto 17), después de los escalones 1 y 2 (completa desde su ficha o el pase, 1000).
  *
  * El jefe (decisión 3 del 3 dic) no recibe una tarea: su tarjeta muestra LO ATORADO (solicitudes
  * impresas hace más de N horas sin recabar, prioritarios sin tomar) para asignar y dirigir.
