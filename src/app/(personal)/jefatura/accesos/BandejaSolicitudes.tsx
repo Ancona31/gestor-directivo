@@ -186,7 +186,12 @@ export function BandejaSolicitudes({
           ]}
           valor={filtro}
           alCambiar={(v) => setFiltro(v as Filtro)}
-          className="max-w-full self-start overflow-x-auto"
+          // Con «Colegiada» son cuatro: en el teléfono, a todo lo ancho y con menos relleno para
+          // que ningún texto se corte a 390 px.
+          className={clases(
+            "max-w-full self-start overflow-x-auto",
+            hayColegiada && "max-sm:w-full max-sm:[&_label]:px-1",
+          )}
         />
       ) : null}
 
