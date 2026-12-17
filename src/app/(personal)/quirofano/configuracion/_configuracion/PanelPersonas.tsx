@@ -75,6 +75,13 @@ export function PanelPersonas({
   editable: boolean;
 }) {
   const [dir, setDir] = useState(inicial);
+  // Si la página se vuelve a leer (p. ej. el moderador autorizó una solicitud en la bandeja de
+  // arriba y la acción hizo `refresh()`), la lista toma el directorio nuevo sin recargar a mano.
+  const [leido, setLeido] = useState(inicial);
+  if (inicial !== leido) {
+    setLeido(inicial);
+    setDir(inicial);
+  }
   const { avisar, aviso } = useAviso();
   const [q, setQ] = useState("");
   const [fsv, setFsv] = useState("");
