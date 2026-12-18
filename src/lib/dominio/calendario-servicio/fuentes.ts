@@ -31,7 +31,25 @@ export const RUTA_GUARDIAS_JEFE = "/jefatura/guardias";
 export const RUTA_PERSONAS = RUTA_PARTE.personas;
 
 export const rutaDiaQuirofano = (fecha: string) => `${RUTA_QUIROFANO}?vista=dia&fecha=${fecha}`;
-const rutaFicha = (estanciaId: string) => `/censo/${estanciaId}`;
+/** Lo que dice la burbuja de una cirugía que no tiene procedimiento anotado en ningún lado. */
+export const SIN_PROCEDIMIENTO = "Procedimiento sin anotar";
+
+/** La ficha del paciente en Piso. */
+export const rutaFicha = (estanciaId: string) => `/censo/${estanciaId}`;
+
+/**
+ * El nombre del procedimiento como lo arma Quirófano (app.quirofano_cirugia_vista): el texto
+ * (complemento) si lo hay; si no, el nombre del catálogo del servicio; si no, la descripción del
+ * CIE-9-MC. Vacío si no hay nada.
+ */
+export function nombreProcedimiento(p: {
+  texto?: string | null;
+  catalogo?: string | null;
+  cie9?: string | null;
+}): string {
+  for (const x of [p.texto, p.catalogo, p.cie9]) if (x && x.trim()) return x.trim();
+  return "";
+}
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
@@ -123,13 +141,13 @@ export function eventosDeCirugias(e: {
       hora: { inicio: c.inicio_min, fin },
       estado,
       etiqueta: `${textoHora(c.inicio_min)} ${cama}`,
-      rotulo: `${textoHora(c.inicio_min)} · ${c.procedimiento} · ${ESTADO_CIRUGIA[estado]} · ${quien(c)}`,
+      rotulo: `${textoHora(c.inicio_min)} · ${c.procedimiento || SIN_PROCEDIMIENTO} · ${ESTADO_CIRUGIA[estado]} · ${quien(c)}`,
       carril: c.sala_propia ? "sala" : "colegiada",
       sala: c.sala,
       burbuja: {
         rotulo: ESTADO_CIRUGIA[estado],
         lugar,
-        titulo: c.procedimiento || "Cirugía",
+        titulo: c.procedimiento || SIN_PROCEDIMIENTO,
         lineas: [quien(c), c.cirujano].filter(Boolean),
         nota:
           c.material && c.material.estado === "sin_existencia"
@@ -175,12 +193,20 @@ export function eventosDeCirugias(e: {
         rotulo,
         lugar: [nombreDia(fecha, hoy), ...[...salas].map(([s, k]) => `${s}: ${k}`)].join(" · "),
         titulo: plural(n, "cirugía", "cirugías"),
-        lineas:
-          estado === "sin_publicar"
+        // Qué se opera ese día, una por renglón y en orden de hora (Ángel, 18 dic).
+        lineas: [
+          ...[...lista]
+            .sort((a, b) => a.inicio_min - b.inicio_min)
+            .map(
+              (c) =>
+                `${textoHora(c.inicio_min)} · ${c.procedimiento || SIN_PROCEDIMIENTO} · ${quien(c)}`,
+            ),
+          ...(estado === "sin_publicar"
             ? ["Toca publicar hoy para que las hojas lleguen a anestesia"]
             : estado === "tentativa"
               ? ["Se publica el día anterior"]
-              : [],
+              : []),
+        ],
       },
       enlace: { href: rutaDiaQuirofano(fecha), texto: "Abrir en Quirófano" },
     });
@@ -319,7 +345,7 @@ export function eventosDeSuspensiones(
         estado: s.tipo,
         tachado: true,
         etiqueta: `${hora ? textoHora(hora.inicio) : ""} ${s.cama ?? ""}`.trim() || nombre,
-        rotulo: `${nombre}: ${s.procedimiento} · ${quien({ ...s, origen: "piso" })}`,
+        rotulo: `${nombre}: ${s.procedimiento || SIN_PROCEDIMIENTO} · ${quien({ ...s, origen: "piso" })}`,
         carril: hora && s.sala ? ("sala" as const) : ("todo_el_dia" as const),
         sala: s.sala ?? undefined,
         burbuja: {
@@ -327,7 +353,7 @@ export function eventosDeSuspensiones(
           lugar: [s.sala, hora ? `${textoHora(hora.inicio)}–${textoHora(hora.fin)}` : null]
             .filter(Boolean)
             .join(" · "),
-          titulo: s.procedimiento || "Cirugía",
+          titulo: s.procedimiento || SIN_PROCEDIMIENTO,
           lineas: [quien({ ...s, origen: "piso" })],
           nota: { rotulo: "Motivo", texto: [s.causa, s.detalle].filter(Boolean).join(" · ") },
         },

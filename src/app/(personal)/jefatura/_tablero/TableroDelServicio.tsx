@@ -30,6 +30,7 @@ import { resumenMisPrioritarios } from "@/lib/dominio/prioritarios";
 import { cuandoCorto } from "@/lib/dominio/tablero";
 import type { DatosTableroServicio } from "../datos-tablero-servicio";
 import { Calendario } from "./Calendario";
+import { IngresosDeLaGuardia } from "./IngresosDeLaGuardia";
 import { PideTuDecision } from "./PideTuDecision";
 
 const TARJETA =
@@ -37,7 +38,7 @@ const TARJETA =
 
 /**
  * Tablero del servicio, acomodo «Híbrido» (maqueta aprobada por el jefe, 17 dic): arriba cuatro
- * cifras; luego el Calendario del servicio (hoy por hora y los próximos 14 días, todo como
+ * cifras (la cuarta, los ingresos de la guardia previa y de la actual); luego el Calendario del servicio (hoy por hora y los próximos 14 días, todo como
  * «eventos»); debajo, a la izquierda «Pide tu decisión» y Mis prioritarios, y a la derecha Piso,
  * Administrativo e Indicadores (en construcción). En el teléfono, una sola columna en ese orden.
  * Sin datos, cada parte dice poco y en gris.
@@ -125,7 +126,6 @@ function Cifras({ d }: { d: Omit<DatosTableroServicio, "huellaEnVivo"> }) {
   const c = d.cifras;
   const cx = c.cirugiasHoy;
   const pp = c.porProgramar;
-  const u = c.urgencias;
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-cifras-tablero="">
       <Mosaico
@@ -177,23 +177,8 @@ function Cifras({ d }: { d: Omit<DatosTableroServicio, "huellaEnVivo"> }) {
             : "No se pudo leer"
         }
       />
-      <Mosaico
-        clave="urgencias"
-        href={RUTA_QUIROFANO}
-        rotulo="Urgencias de la guardia"
-        color="var(--color-sistema-rosa)"
-        valor={u?.total ?? null}
-        naranja={Boolean(u?.sinCerrar)}
-        detalle={
-          !u
-            ? "No se pudo leer"
-            : u.sinCerrar
-              ? `${u.sinCerrar} sin cerrar`
-              : u.total
-                ? "todas cerradas"
-                : "ninguna"
-        }
-      />
+      {/* «Urgencias de la guardia» salió del tablero (Ángel, 18 dic): importan los ingresos. */}
+      <IngresosDeLaGuardia ingresos={c.ingresos} />
     </div>
   );
 }

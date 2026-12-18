@@ -30,7 +30,7 @@ export const LEYENDA: { color: string; texto: string; grupo: "cx" | "ev" }[] = [
   { color: "var(--color-sistema-verde)", texto: "Realizada", grupo: "cx" },
   { color: "var(--color-sistema-azul)", texto: "Por operar o publicada", grupo: "cx" },
   { color: "var(--color-sistema-rojo)", texto: "Suspendida", grupo: "cx" },
-  { color: "var(--color-sistema-naranja)", texto: "Urgencia o sin publicar", grupo: "cx" },
+  { color: "var(--color-sistema-naranja)", texto: "Sin publicar", grupo: "cx" },
   { color: "var(--color-texto-cuaternario)", texto: "Tentativa", grupo: "cx" },
   { color: "var(--color-sistema-indigo)", texto: "Guardia", grupo: "ev" },
   { color: "var(--color-sistema-turquesa)", texto: "Ausencia o rotación", grupo: "ev" },

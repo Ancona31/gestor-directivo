@@ -20,8 +20,8 @@ import { COLOR_PASTILLA, LEYENDA } from "./estilos";
 
 /**
  * «Calendario del servicio» (acomodo «Híbrido»): arriba, hoy por hora (07:00–17:00, con la línea
- * de «Ahora»), con la franja «Todo el día», el carril «Servicio», sala por sala, la colegiada, las
- * urgencias y «Salen hoy»; abajo, la tira de los próximos 14 días (una columna por día, fines de
+ * de «Ahora»), con la franja «Todo el día», el carril «Servicio», sala por sala, la colegiada y
+ * «Salen hoy»; abajo, la tira de los próximos 14 días (una columna por día, fines de
  * semana angostos). Todo es una pastilla «evento» y un toque abre su burbuja. En el teléfono la
  * línea y la tira se deslizan de lado dentro de la tarjeta (la página no).
  */
