@@ -1554,6 +1554,9 @@ begin
     ('app.momento_de_estudio(public.pendientes)', '{authenticated}'),
     ('app.fn_preparar_estudio_de_imagen(public.tipo_pendiente, uuid, uuid)', '{authenticated}'),
     ('app.fn_cerrar_estudio_de_imagen(uuid, text, text, text)', '{authenticated}'),
+    -- 1133 · Piso pinta el procedimiento y el diagnóstico de la cirugía desde el catálogo.
+    ('app.procedimiento_de_cirugia(text, uuid, text)', '{authenticated}'),
+    ('app.diagnostico_de_cirugia(text, text)', '{authenticated}'),
     -- 1134 · Código y complemento: la regla pura que usa el disparador app.complemento_aparte
     -- (corre con el rol de quien escribe).
     ('app.complemento_limpio(text, text[])', '{authenticated,service_role}');
