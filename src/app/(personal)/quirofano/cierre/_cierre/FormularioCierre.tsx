@@ -17,9 +17,12 @@ import {
 import {
   AYUDA_HERIDA,
   HERIDAS,
+  PREGUNTA_CUAL_SE_HIZO,
+  PREGUNTA_PLANEADA,
   PASO_MINUTOS,
   SALIDAS_OPERADO,
   SANGRADO_RAPIDO,
+  conCodigo,
   datosCierre,
   datosNoRealizada,
   errorComplementoRealizada,
@@ -28,6 +31,7 @@ import {
   faltan,
   pideHb,
   sangradoMl,
+  textoFalta,
   todoLoPedido,
   type EstadoCierre,
 } from "@/lib/dominio/quirofano/cierre";
@@ -40,6 +44,7 @@ import {
   type ResultadoCerrar,
 } from "@/lib/servidor/quirofano/cierre";
 import { PreguntasSale } from "./ComoSale";
+import { FilasCirugia, TarjetaPlaneada } from "./Planeada";
 import { Pregunta } from "./Pregunta";
 import {
   BloqueResultado,
@@ -65,6 +70,8 @@ type Fin =
       tipo: "cerrada";
       r: ResultadoCerrar;
       sangrado: number;
+      /** Lo que se hizo, con su código y complemento; null si fue la planeada. */
+      realizada: string | null;
       /** 1129: cómo quedó el estudio de imagen del resultado (solo internado). */
       resultado: DesenlaceResultado | null;
     }
@@ -169,6 +176,8 @@ export function FormularioCierre({
     );
 
   const cirujano = c.cirujanos.find((x) => x.id === e.cirujanoId)?.nombre ?? "Sin asignar";
+  const planeada = conCodigo(c.procedimiento_cie9, c.procedimiento);
+  const diagnostico = conCodigo(c.diagnostico_cie10, c.diagnostico);
   const sangrado = sangradoMl(e);
 
   async function guardar() {
@@ -193,7 +202,16 @@ export function FormularioCierre({
       // 1129: la cirugía ya quedó cerrada; las fotos del resultado van después y nunca la deshacen.
       const d = e.internado ? await resultado.guardar(c.cirugia_id) : null;
       setGuardando(false);
-      setFin({ tipo: "cerrada", r, sangrado: sangrado ?? 0, resultado: d });
+      setFin({
+        tipo: "cerrada",
+        r,
+        sangrado: sangrado ?? 0,
+        realizada:
+          e.planeada === false && e.realizadaCie9
+            ? conCodigo(e.realizadaCie9.codigo, e.realizadaCie9.texto)
+            : null,
+        resultado: d,
+      });
     } else {
       const d = datosNoRealizada(e);
       const r = await noRealizadaAccion(
@@ -223,7 +241,6 @@ export function FormularioCierre({
           {[
             c.origen === "urgencia" ? "Urgencia" : c.sala,
             c.inicio ? hora(Date.parse(c.inicio), c.zona) : null,
-            c.procedimiento,
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -254,8 +271,7 @@ export function FormularioCierre({
       {e.realizada ? (
         <>
           <Pregunta
-            titulo="¿Fue la planeada?"
-            nota={c.procedimiento}
+            titulo={PREGUNTA_PLANEADA}
             pendiente={
               e.planeada === null ||
               (e.planeada === false && (!e.realizadaCie9 || !!errorComplementoRealizada(e)))
@@ -264,54 +280,63 @@ export function FormularioCierre({
               marca("cirugía realizada")
                 ? e.planeada === false
                   ? "Falta buscar la cirugía que se hizo."
-                  : "Falta decir si fue la planeada."
+                  : "Falta decir si se hizo la planeada."
                 : marca("complemento de la cirugía realizada")
                   ? errorComplementoRealizada(e)
                   : null
             }
             id="planeada"
           >
+            <TarjetaPlaneada
+              procedimiento={planeada}
+              diagnostico={c.diagnostico || c.diagnostico_cie10 ? `Dx ${diagnostico}` : ""}
+            />
             <SiNo
-              etiqueta="¿Fue la planeada?"
+              etiqueta={PREGUNTA_PLANEADA}
+              si="Sí, esa"
+              no="No, fue otra"
               valor={e.planeada}
               alElegir={(v) =>
                 cambiar((x) => ({ ...x, planeada: v, realizadaCie9: v ? null : x.realizadaCie9 }))
               }
             />
             {e.planeada === false ? (
-              <div className="cz-grp mt-2 p-3">
-                <BuscadorProcedimiento
-                  precargarComplemento={false}
-                  buscar={buscarCie9Cierre}
-                  codigo={
-                    e.realizadaCie9
-                      ? {
-                          codigo: e.realizadaCie9.codigo,
-                          descripcion: e.realizadaCie9.descripcion ?? "",
-                        }
-                      : null
-                  }
-                  texto={e.realizadaCie9?.texto ?? ""}
-                  maxTexto={300}
-                  error={
-                    (marca("complemento de la cirugía realizada") &&
-                      errorComplementoRealizada(e)) ||
-                    undefined
-                  }
-                  autoFocus
-                  alCambiar={(v) =>
-                    cambiar((x) => ({
-                      ...x,
-                      realizadaCie9: v.codigo
+              <div className="cz-otra" data-cual-se-hizo="">
+                <h4 className="cz-qt">{PREGUNTA_CUAL_SE_HIZO}</h4>
+                <div className="cz-grp p-3">
+                  <BuscadorProcedimiento
+                    precargarComplemento={false}
+                    buscar={buscarCie9Cierre}
+                    codigo={
+                      e.realizadaCie9
                         ? {
-                            codigo: v.codigo.codigo,
-                            texto: v.texto,
-                            descripcion: nombreDelCatalogo(v.codigo),
+                            codigo: e.realizadaCie9.codigo,
+                            descripcion: e.realizadaCie9.descripcion ?? "",
                           }
-                        : null,
-                    }))
-                  }
-                />
+                        : null
+                    }
+                    texto={e.realizadaCie9?.texto ?? ""}
+                    maxTexto={300}
+                    error={
+                      (marca("complemento de la cirugía realizada") &&
+                        errorComplementoRealizada(e)) ||
+                      undefined
+                    }
+                    autoFocus
+                    alCambiar={(v) =>
+                      cambiar((x) => ({
+                        ...x,
+                        realizadaCie9: v.codigo
+                          ? {
+                              codigo: v.codigo.codigo,
+                              texto: v.texto,
+                              descripcion: nombreDelCatalogo(v.codigo),
+                            }
+                          : null,
+                      }))
+                    }
+                  />
+                </div>
               </div>
             ) : null}
           </Pregunta>
@@ -775,7 +800,7 @@ export function FormularioCierre({
           {resultado.subiendo
             ? `Guardando las fotos del resultado… ${Math.round(resultado.progreso * 100)}%`
             : lista.length && e.realizada !== null
-              ? `Falta: ${lista.join(", ")}`
+              ? textoFalta(e)
               : nombre
                 ? `Queda a nombre de ${nombre}`
                 : "Queda a tu nombre"}
@@ -889,6 +914,14 @@ function Terminado({
           {nombre ? ` · a nombre de ${nombre}` : ""}
         </p>
       </div>
+      {ok ? (
+        <div className="cz-grp mt-3" data-cirugia-registrada="">
+          <FilasCirugia
+            planeada={conCodigo(c.procedimiento_cie9, c.procedimiento)}
+            realizada={fin.realizada}
+          />
+        </div>
+      ) : null}
       <div className="cz-grp mt-3">
         {renglones.map((r, i) => (
           <div className="cz-set" key={i}>

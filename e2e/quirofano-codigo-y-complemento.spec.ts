@@ -561,7 +561,7 @@ test.describe("cierre: no fue la planeada (390)", () => {
     await expect(page.getByRole("heading", { level: 1, name: "¿Cómo terminó?" })).toBeVisible();
 
     const pregunta = (id: string) => page.locator(`[data-pregunta="${id}"]`);
-    await pregunta("planeada").getByRole("button", { name: "No", exact: true }).click();
+    await pregunta("planeada").getByRole("button", { name: "No, fue otra", exact: true }).click();
     const op = bloque(page, "cie9");
     // Por jerga: «RAFI de fémur» → 79.35 no; se hizo otra: «retiro de clavo centromedular de fémur».
     await elegir(op, "retiro de clavo centromedular de fémur", "78.65");

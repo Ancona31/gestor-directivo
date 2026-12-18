@@ -107,7 +107,19 @@ export function Pantalla({
   }, []);
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div
+      className={clases(
+        "flex flex-1 flex-col",
+        // Hasta dónde llega lo fijo de arriba (la franja del sistema y esta barra; en escritorio del
+        // jefe, su barra superior): lo pegajoso del contenido se pega justo debajo, no detrás.
+        "[--alto-barra-pantalla:calc(var(--zona-superior)+3.5rem)]",
+        conBarraSuperior
+          ? "md:[--alto-barra-pantalla:var(--alto-barra-superior)]"
+          : compactoEscritorio
+            ? "md:[--alto-barra-pantalla:calc(var(--zona-superior)+3.25rem)] lg:[--alto-barra-pantalla:var(--alto-barra-superior)]"
+            : "md:[--alto-barra-pantalla:calc(var(--zona-superior)+3.25rem)]",
+      )}
+    >
       <header
         className={clases(
           "sticky top-0 z-20 pt-[var(--zona-superior)]",

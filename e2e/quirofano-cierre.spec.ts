@@ -97,6 +97,15 @@ async function sembrar(): Promise<Escenario> {
   return { j, servicioId, unidadId, salaId, lunes, s };
 }
 
+/** Lo planeado de una cirugía: códigos y complementos (null = sin él, como una cirugía vieja). */
+interface Planeada {
+  diagnostico_cie10: string | null;
+  diagnostico_texto: string | null;
+  procedimiento_planeado_cie9: string | null;
+  procedimiento_planeado_texto: string | null;
+}
+const lit = (v: string | null) => (v === null ? "null" : `'${v.replace(/'/g, "''")}'`);
+
 /** Un paciente de Piso listo para programar. */
 async function pacienteListo(e: Escenario, nombre: string, cama: string): Promise<string> {
   const { estanciaId } = await pacienteEn(e.s, {
@@ -117,12 +126,21 @@ function programar(
   e: Escenario,
   estanciaId: string,
   inicio: string,
+  cx: Planeada = {
+    diagnostico_cie10: null,
+    diagnostico_texto: "Fractura de prueba",
+    procedimiento_planeado_cie9: null,
+    procedimiento_planeado_texto: "Osteosíntesis de prueba",
+  },
 ): { cirugia: string; fecha: string } {
   const cirugia = uuid(
     psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
-                                       diagnostico_texto, procedimiento_planeado_texto, cirujano_id, modalidad)
-          select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'programada', 'Fractura de prueba',
-                 'Osteosíntesis de prueba', e.medico_tratante_id, 'hospitalizacion'
+                                       diagnostico_cie10, diagnostico_texto, procedimiento_planeado_cie9,
+                                       procedimiento_planeado_texto, cirujano_id, modalidad)
+          select e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'programada',
+                 ${lit(cx.diagnostico_cie10)}, ${lit(cx.diagnostico_texto)},
+                 ${lit(cx.procedimiento_planeado_cie9)}, ${lit(cx.procedimiento_planeado_texto)},
+                 e.medico_tratante_id, 'hospitalizacion'
             from public.estancias e where e.id = '${uuid(estanciaId)}'
           returning id`),
   );
@@ -226,7 +244,7 @@ test.describe("cierre en el teléfono (390)", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     // La herida nunca viene marcada.
     await expect(pregunta(page, "herida").locator('button[aria-pressed="true"]')).toHaveCount(0);
-    await t.toca(pregunta(page, "planeada").getByRole("button", { name: "Sí", exact: true }));
+    await t.toca(pregunta(page, "planeada").getByRole("button", { name: "Sí, esa", exact: true }));
     await t.toca(pregunta(page, "complicaciones").getByRole("button", { name: "No", exact: true }));
     await t.toca(pregunta(page, "sangrado").getByRole("button", { name: "200 ml" }));
     // Sin herida no se guarda: lo dice y no cuenta como cierre.
@@ -234,7 +252,10 @@ test.describe("cierre en el teléfono (390)", () => {
     await expect(pregunta(page, "herida").getByRole("alert")).toHaveText(
       "Falta elegir el tipo de herida.",
     );
-    await expect(page.getByText("Falta: tipo de herida, material usado, cómo sale")).toBeVisible();
+    // «Falta:» nombra cada pregunta tal como se lee en la pantalla.
+    await expect(
+      page.getByText("Falta: Tipo de herida · Material usado · ¿Cómo sale?"),
+    ).toBeVisible();
     expect(estadoDe(cirugia)).toBe("programada|-|-");
     await t.toca(
       pregunta(page, "herida").getByRole("button", { name: "Contaminada", exact: true }),
@@ -317,7 +338,9 @@ test.describe("cierre en el teléfono (390)", () => {
       await expect(page).toHaveURL(/\/hoy$/);
       await page.goto(`/q/${token}`);
       await expect(page).toHaveURL(new RegExp(`/quirofano/cierre/${cirugia}\\?via=qr$`));
-      await pregunta(page, "planeada").getByRole("button", { name: "Sí", exact: true }).click();
+      await pregunta(page, "planeada")
+        .getByRole("button", { name: "Sí, esa", exact: true })
+        .click();
       await pregunta(page, "complicaciones")
         .getByRole("button", { name: "No", exact: true })
         .click();
@@ -604,3 +627,304 @@ async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
   await page.mouse.move(b.x, b.y, { steps: 12 });
   await page.mouse.up();
 }
+
+/**
+ * «¿Se hizo la cirugía planeada?» (Ángel, 18-dic: el médico que cierra tiene que ver cuál era la
+ * planeada para contestar): un recuadro con «Planeada», el procedimiento con su código y
+ * complemento, y el diagnóstico con el suyo; texto largo en dos renglones con «Ver todo»; la
+ * cirugía vieja sin complemento muestra el nombre oficial. «No, fue otra» deja la planeada a la
+ * vista y pide código y complemento de lo que se hizo. Al terminar y ya registrada: «Planeada» y
+ * «Realizada». El encabezado corto (paciente · sala · hora) se queda pegado arriba al desplazar.
+ * Las horas se siembran relativas a «ahora» (terminó hace una hora): no dependen del día ni la hora.
+ */
+const PLANEADA: Planeada = {
+  diagnostico_cie10: "S52.5",
+  diagnostico_texto: "Fractura de radio distal derecho",
+  procedimiento_planeado_cie9: "79.32",
+  procedimiento_planeado_texto: "RAFI de radio distal derecho con placa volar",
+};
+const LARGO =
+  "RAFI de radio distal derecho con placa volar de ángulo fijo de 2.4 mm por abordaje de Henry modificado, " +
+  "injerto óseo de cresta ilíaca ipsilateral, reparación del pronador cuadrado, revisión del túnel del carpo " +
+  "con liberación del ligamento transverso y férula antebraquial en posición funcional";
+const cat9 = (c: string) => psql(`select descripcion from public.cat_cie9 where codigo = '${c}'`);
+const cat10 = (c: string) =>
+  psql(`select descripcion from public.cat_diagnosticos where cie10 = '${c}'`);
+
+/** Foto de lo que se ve (no de la página entera): CAPTURAS_DIR=<carpeta>. */
+async function fotoVista(page: Page, nombre: string) {
+  const dir = process.env.CAPTURAS_DIR;
+  if (!dir) return;
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${dir}/${nombre}.png` });
+}
+
+/** Sin colisiones a 1440, 1280, 820 y 390, claro y oscuro, con `enfoque` a la vista. */
+async function revisar(page: Page, nombre: string, donde: string, enfoque?: Locator) {
+  const tam = page.viewportSize()!;
+  for (const ancho of [1440, 1280, 820, 390] as const)
+    for (const tema of ["light", "dark"] as const) {
+      await page.setViewportSize({ width: ancho, height: tam.height });
+      await page.emulateMedia({ colorScheme: tema });
+      if (enfoque)
+        await enfoque.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await page.waitForTimeout(150);
+      expect(await colisiones(page, donde), `${nombre} · ${ancho} · ${tema}`).toEqual([]);
+      if (ancho === 390 || ancho === 1280) await fotoVista(page, `${nombre}-${ancho}-${tema}`);
+    }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize(tam);
+}
+
+/** El residente abre el cierre con el QR de la hoja, en su teléfono ya registrado. */
+async function abrirPorQr(page: Page, e: Escenario, cirugia: string) {
+  const token = psql(
+    `select app.token_cierre_nuevo(c.id, c.servicio_id, c.unidad_id) from public.cirugias c where c.id = '${cirugia}'`,
+  );
+  await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.residente)}`);
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.goto(`/q/${token}`);
+  await expect(page).toHaveURL(new RegExp(`/quirofano/cierre/${cirugia}\\?via=qr$`));
+}
+
+/** El encabezado se ve entero, debajo de la barra de arriba, y nada lo tapa. */
+async function encabezadoALaVista(page: Page) {
+  return page.locator(".cz-top").evaluate((cab) => {
+    const r = cab.getBoundingClientRect();
+    const arriba = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const barra = [...document.querySelectorAll("header")]
+      .filter((h) => h !== cab && getComputedStyle(h).position === "sticky")
+      .map((h) => h.getBoundingClientRect())
+      .filter((b) => b.height > 0)
+      .reduce((m, b) => Math.max(m, b.bottom), 0);
+    return {
+      scrollY: Math.round(window.scrollY),
+      tapado: !arriba || !cab.contains(arriba),
+      debajoDeLaBarra: r.top >= barra - 1,
+      top: Math.round(r.top),
+      alto: Math.round(r.height),
+    };
+  });
+}
+
+test.describe("la planeada a la vista, por QR (390)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 });
+
+  test("código, complemento y diagnóstico; «No, fue otra» pide código y complemento; Planeada y Realizada al final", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const nombre = `Paciente Prueba Planeada ${e.s.sufijo}`;
+    const estancia = await pacienteListo(e, nombre, "306");
+    const { cirugia } = programar(e, estancia, "now() - interval '3 hours'", PLANEADA);
+    await abrirPorQr(page, e, cirugia);
+
+    // Encabezado corto: paciente · sala · hora; el procedimiento ya no va ahí.
+    await expect(page.locator(".cz-top")).toContainText(nombre);
+    await expect(page.locator(".cz-top small")).toHaveText(/^Sala 1 · \d{2}:\d{2}$/);
+    const p = pregunta(page, "planeada");
+    await expect(p.locator("h3")).toHaveText("¿Se hizo la cirugía planeada?");
+    const tarjeta = p.locator("[data-planeada]");
+    await expect(tarjeta.locator(".cz-plan-k")).toHaveText("Planeada");
+    await expect(tarjeta.locator("[data-procedimiento-planeado]")).toHaveText(
+      "79.32 · RAFI de radio distal derecho con placa volar",
+    );
+    await expect(tarjeta.locator("[data-diagnostico-planeado]")).toHaveText(
+      "Dx S52.5 · Fractura de radio distal derecho",
+    );
+    await expect(tarjeta.getByRole("button", { name: "Ver todo" })).toHaveCount(0);
+    await expect(p.getByRole("button", { name: "Sí, esa", exact: true })).toBeVisible();
+    await expect(p.getByRole("button", { name: "No, fue otra", exact: true })).toBeVisible();
+    await revisar(page, "qk1-pregunta", "[data-cierre]", p);
+
+    // «No, fue otra»: la planeada se queda a la vista; debajo, «¿Cuál se hizo?» con el buscador.
+    await p.getByRole("button", { name: "No, fue otra", exact: true }).click();
+    await expect(tarjeta).toBeVisible();
+    await expect(p.locator("[data-cual-se-hizo] h4")).toHaveText("¿Cuál se hizo?");
+    const op = p.locator('[data-buscador-cie="cie9"]');
+    await expect(op.getByRole("combobox")).toBeVisible();
+    await pregunta(page, "complicaciones").getByRole("button", { name: "No", exact: true }).click();
+    await pregunta(page, "sangrado").getByRole("button", { name: "100 ml" }).click();
+    await pregunta(page, "herida").getByRole("button", { name: "Limpia", exact: true }).click();
+    await pregunta(page, "sale")
+      .getByRole("button", { name: /^Prealta/ })
+      .click();
+    // Sin código no se guarda; «Falta:» dice el nombre de la pregunta.
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.locator(".cz-g small")).toHaveText("Falta: ¿Cuál se hizo?");
+    await expect(p.getByRole("alert")).toHaveText("Falta buscar la cirugía que se hizo.");
+    await op.getByRole("combobox").fill("79.35");
+    await op.getByRole("option").filter({ hasText: "79.35" }).first().click();
+    await expect(op.getByRole("combobox")).toHaveCount(0);
+    // Con código y sin complemento, tampoco.
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.locator(".cz-g small")).toHaveText("Falta: ¿Cuál se hizo? (complemento)");
+    await expect(p).toContainText("Falta el complemento de la operación");
+    await expect(tarjeta).toBeVisible();
+    await revisar(page, "qk1-no-fue-otra", "[data-cierre]", tarjeta);
+    await op.getByLabel("Complemento").fill("Clavo centromedular de fémur derecho");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("heading", { name: "Cirugía cerrada" })).toBeVisible();
+
+    // Al terminar: lo que quedó registrado, planeada y realizada.
+    const fin = page.locator("[data-cirugia-registrada]");
+    await expect(fin.locator('[data-cirugia-fila="Planeada"]')).toHaveText(
+      "Planeada79.32 · RAFI de radio distal derecho con placa volar",
+    );
+    await expect(fin.locator('[data-cirugia-fila="Realizada"]')).toHaveText(
+      "Realizada79.35 · Clavo centromedular de fémur derecho",
+    );
+    await revisar(page, "qk1-cerrada", "[data-cierre-terminado]");
+    expect(
+      psql(`select fue_la_planeada || '|' || procedimiento_realizado_cie9 || '|' || procedimiento_realizado_texto
+              from public.cirugias where id = '${cirugia}'`),
+    ).toBe("false|79.35|Clavo centromedular de fémur derecho");
+
+    // Ya registrada: lo mismo.
+    await page.goto(`/quirofano/cierre/${cirugia}`);
+    const reg = page.locator("[data-cierre-registrado='realizada']");
+    await expect(reg.locator('[data-cirugia-fila="Planeada"]')).toContainText(
+      "79.32 · RAFI de radio distal derecho con placa volar",
+    );
+    await expect(reg.locator('[data-cirugia-fila="Realizada"]')).toContainText(
+      "79.35 · Clavo centromedular de fémur derecho",
+    );
+    await expect(reg.locator(".cz-top")).not.toContainText("RAFI");
+    await revisar(page, "qk1-registrada", "[data-cierre-registrado]");
+  });
+
+  test("complemento largo: dos renglones y «Ver todo»; el encabezado se queda arriba y no tapa lo enfocado", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const nombre = `Paciente Prueba Largo ${e.s.sufijo}`;
+    const estancia = await pacienteListo(e, nombre, "307");
+    const { cirugia } = programar(e, estancia, "now() - interval '3 hours'", {
+      ...PLANEADA,
+      procedimiento_planeado_texto: LARGO,
+    });
+    psql(`insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado)
+          values ('${e.unidadId}', '${e.servicioId}', 'piso', '${cirugia}', '${estancia}', 'Placa volar 2.4 mm', 'solicitado')`);
+    await abrirPorQr(page, e, cirugia);
+    const p = pregunta(page, "planeada");
+    const tarjeta = p.locator("[data-planeada]");
+    const texto = tarjeta.locator(".cz-plan-p");
+    // Dos renglones (21 px cada uno) con «…»; el texto completo está en la página.
+    await expect(tarjeta.locator("[data-procedimiento-planeado]")).toHaveText(`79.32 · ${LARGO}`);
+    const ver = tarjeta.getByRole("button", { name: "Ver todo" });
+    await expect(ver).toBeVisible();
+    await expect(ver).toHaveAttribute("aria-expanded", "false");
+    expect(await texto.evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBe(42);
+    await revisar(page, "qk1-largo", "[data-cierre]", p);
+    await ver.click();
+    await expect(tarjeta.getByRole("button", { name: "Ver menos" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(
+      await texto.evaluate(
+        (el) => el.getBoundingClientRect().height > 42 && el.scrollHeight <= el.clientHeight + 1,
+      ),
+    ).toBe(true);
+    await revisar(page, "qk1-largo-abierto", "[data-cierre]", p);
+    await tarjeta.getByRole("button", { name: "Ver menos" }).click();
+    await expect(ver).toBeVisible();
+
+    // Encabezado fijo: al bajar hasta «Material usado» sigue arriba, debajo de la barra, sin taparse.
+    for (const tema of ["light", "dark"] as const) {
+      await page.setViewportSize({ width: 390, height: 700 });
+      await page.emulateMedia({ colorScheme: tema });
+      await pregunta(page, "material").evaluate((el) =>
+        el.scrollIntoView({ block: "start", behavior: "instant" }),
+      );
+      await page.waitForTimeout(200);
+      const cab = await encabezadoALaVista(page);
+      expect(cab.scrollY, tema).toBeGreaterThan(400);
+      expect(cab.tapado, tema).toBe(false);
+      expect(cab.debajoDeLaBarra, tema).toBe(true);
+      // Y no tapa la pregunta que se trajo a la vista.
+      const tituloMaterial = await pregunta(page, "material")
+        .locator("h3")
+        .evaluate((el) => el.getBoundingClientRect().top);
+      expect(tituloMaterial, tema).toBeGreaterThanOrEqual(cab.top + cab.alto);
+      await expect(page.locator(".cz-top")).toContainText(nombre);
+      expect(await colisiones(page, "[data-cierre]"), `encabezado fijo · ${tema}`).toEqual([]);
+      await fotoVista(page, `qk1-encabezado-fijo-390-${tema}`);
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+
+    // Con el teclado abierto (la ventana se encoge): lo enfocado queda entre el encabezado y «Guardar».
+    await pregunta(page, "complicaciones").getByRole("button", { name: "Sí", exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 420 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByLabel("Cuál complicación").focus();
+    await page.waitForTimeout(200);
+    const caja = await page.getByLabel("Cuál complicación").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const cab = document.querySelector(".cz-top")!.getBoundingClientRect();
+      const pie = document.querySelector(".cz-g")!.getBoundingClientRect();
+      return { arriba: r.top >= cab.bottom - 1, abajo: r.bottom <= pie.top + 1 };
+    });
+    expect(caja).toEqual({ arriba: true, abajo: true });
+    expect((await encabezadoALaVista(page)).tapado).toBe(false);
+    await fotoVista(page, "qk1-teclado-390-light");
+  });
+});
+
+test.describe("la planeada a la vista, a mano (1280)", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+
+  test("cirugía vieja sin complemento: el nombre oficial; complemento largo con «Ver todo»; encabezado fijo", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const suf = e.s.sufijo;
+    const pVieja = await pacienteListo(e, `Paciente Prueba Vieja ${suf}`, "308");
+    const pLarga = await pacienteListo(e, `Paciente Prueba Larga ${suf}`, "309");
+    const vieja = programar(e, pVieja, "now() - interval '3 hours'", {
+      diagnostico_cie10: "S72.3",
+      diagnostico_texto: null,
+      procedimiento_planeado_cie9: "79.35",
+      procedimiento_planeado_texto: null,
+    });
+    const larga = programar(e, pLarga, "now() - interval '6 hours'", {
+      ...PLANEADA,
+      procedimiento_planeado_texto: LARGO,
+    });
+    await entrarJefe(page, e.j);
+
+    await page.goto(`/quirofano/cierre/${vieja.cirugia}`);
+    const p = pregunta(page, "planeada");
+    const tarjeta = p.locator("[data-planeada]");
+    await expect(tarjeta.locator("[data-procedimiento-planeado]")).toHaveText(
+      `79.35 · ${cat9("79.35")}`,
+    );
+    await expect(tarjeta.locator("[data-diagnostico-planeado]")).toHaveText(
+      `Dx S72.3 · ${cat10("S72.3")}`,
+    );
+    await revisar(page, "qk1-sin-complemento", "[data-cierre]", p);
+
+    await page.goto(`/quirofano/cierre/${larga.cirugia}`);
+    await expect(tarjeta.getByRole("button", { name: "Ver todo" })).toBeVisible();
+    expect(
+      await tarjeta
+        .locator(".cz-plan-p")
+        .evaluate((el) => Math.round(el.getBoundingClientRect().height)),
+    ).toBe(42);
+    await revisar(page, "qk1-largo-mano", "[data-cierre]", p);
+
+    // El encabezado se queda debajo de la barra superior del jefe al desplazar.
+    await pregunta(page, "material").evaluate((el) =>
+      el.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+    await page.waitForTimeout(200);
+    const cab = await encabezadoALaVista(page);
+    expect(cab.scrollY).toBeGreaterThan(200);
+    expect(cab.tapado).toBe(false);
+    expect(cab.debajoDeLaBarra).toBe(true);
+    for (const tema of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: tema });
+      await fotoVista(page, `qk1-encabezado-fijo-1280-${tema}`);
+    }
+  });
+});

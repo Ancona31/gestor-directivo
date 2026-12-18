@@ -12,31 +12,154 @@
   min-width: 0;
 }
 
-/* Encabezado: paciente y cirugía (fijo arriba al desplazar). */
+/*
+ * Encabezado corto: paciente · sala (o «Urgencia») · hora, fijo arriba al desplazar. Se pega justo
+ * debajo de la barra de la Pantalla (`--alto-barra-pantalla`, que ya incluye la franja del sistema
+ * y, en escritorio del jefe, su barra superior). Antes se pegaba en `--alto-barra-superior`, que en
+ * el teléfono es solo la franja: quedaba detrás de la barra de la Pantalla (z-index 20) y parecía
+ * que desaparecía. El procedimiento ya no va aquí: está en «¿Se hizo la cirugía planeada?».
+ * De orilla a orilla de la columna (lo que pasa por debajo no asoma a los lados).
+ */
 .cz-top {
   position: sticky;
-  /* Por debajo de la franja del sistema y de la barra superior del jefe. */
-  top: var(--alto-barra-superior, var(--zona-superior));
+  top: var(--alto-barra-pantalla, var(--alto-barra-superior, var(--zona-superior)));
   z-index: 3;
-  margin: 0 -4px 4px;
-  padding: 8px 4px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: 0 -16px 4px;
+  padding: 8px 16px 9px;
   background: color-mix(in srgb, var(--color-fondo) 88%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(180%);
   backdrop-filter: blur(16px) saturate(180%);
   box-shadow: 0 0.5px 0 var(--color-separador);
 }
+@media (min-width: 640px) {
+  .cz-top {
+    margin-inline: -24px;
+    padding-inline: 24px;
+  }
+}
 .cz-top b {
-  display: block;
-  font-size: 17px;
-  letter-spacing: -0.02em;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
 .cz-top small {
-  display: block;
-  margin-top: 2px;
+  flex: none;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 22px;
   color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .cz-top,
+  .cz-g {
+    background: var(--color-fondo);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Lo que se enfoca o se señala («Falta…») no queda tapado por el encabezado ni por «Guardar». */
+.cz-qb,
+.cz :is(input, textarea) {
+  scroll-margin-top: calc(var(--alto-barra-pantalla, var(--zona-superior)) + 56px);
+  scroll-margin-bottom: 140px;
+}
+
+/* «¿Se hizo la cirugía planeada?»: la planeada, en un recuadro de lista de ajustes. */
+.cz-plan {
+  margin-bottom: 8px;
+}
+.cz-plan-in {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px 11px;
+  min-width: 0;
+}
+.cz-plan-k {
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+.cz-plan-p,
+.cz-plan-dx {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cz-plan-in[data-abierta] .cz-plan-p,
+.cz-plan-in[data-abierta] .cz-plan-dx {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+  overflow: visible;
+}
+.cz-plan-p {
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-texto);
+}
+.cz-plan-dx {
+  margin-top: 1px;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--color-texto-secundario);
+}
+.cz-plan-ver {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-acento);
+  text-align: left;
+  box-shadow: inset 0 0.5px 0 var(--color-separador);
+}
+.cz-plan-ver:active {
+  background: var(--color-relleno);
+}
+
+/* «No, fue otra»: «¿Cuál se hizo?» debajo de la planeada, que se queda a la vista. */
+.cz-otra {
+  margin-top: 14px;
+}
+.cz-otra > .cz-qt {
+  font-size: 14px;
+}
+
+/* La cirugía que quedó registrada (al terminar y ya registrada): etiqueta arriba, texto abajo. */
+.cz-set.cz-cx {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+}
+.cz-cx-k {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--color-texto-secundario);
+}
+.cz-cx-v {
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
   overflow-wrap: anywhere;
 }
 
