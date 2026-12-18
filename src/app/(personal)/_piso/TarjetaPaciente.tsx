@@ -41,6 +41,19 @@ import { usePiso } from "./contexto";
 import { Ficha, textoCopia } from "./Ficha";
 import { LimiteFicha } from "./LimiteFicha";
 import { CajaCama } from "./piezas";
+import { anunciarTarjeta, retirarTarjeta } from "./tarjeta-abierta";
+
+/** Lo que dura el doble clic de la fila que la abrió: su segundo clic no toca la tarjeta. */
+const GRACIA_APERTURA = 450;
+
+/**
+ * El instante del evento, en el mismo reloj que `performance.now()` (todos los navegadores
+ * actuales); si el navegador lo diera en otro reloj, el de ahora.
+ */
+function instanteDe(e: { timeStamp: number }): number {
+  const ahora = performance.now();
+  return Math.abs(ahora - e.timeStamp) < 60_000 ? e.timeStamp : ahora;
+}
 
 const enfocables =
   'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -86,7 +99,8 @@ export function TarjetaPaciente({
   const resorte = useRef<ResorteCompositor | null>(null);
   const abiertoRef = useRef(abierto);
   const quienAbrio = useRef<HTMLElement | null>(null);
-  // Cuándo se abrió: el segundo clic de un doble clic en la fila cae en el velo y no la cierra.
+  // Cuándo se abrió: el segundo clic de un doble clic en la fila cae sobre la tarjeta (en el velo
+  // o en su contenido) y no la cierra ni pulsa lo que quede debajo.
   const abiertaEn = useRef(0);
   const [montado, setMontado] = useState(abierto);
   if (abierto && !montado) setMontado(true);
@@ -141,12 +155,14 @@ export function TarjetaPaciente({
       d.inert = false;
       d.showModal();
       abiertaEn.current = performance.now();
+      anunciarTarjeta(d);
       r.ir(1, RESORTES.modal);
     } else if (!abierto && d.open && !saliendo) {
       // Sale fuera de la capa modal (sin modal, inerte): la pantalla de atrás responde desde el
       // primer cuadro de la salida (abrir otro paciente a media salida no se pierde).
       d.setAttribute("data-cerrando", "");
       d.inert = true;
+      retirarTarjeta(d);
       d.close();
       d.show();
       // El foco vuelve a quien abrió la tarjeta (la fila del censo, el botón «Ficha»).
@@ -161,8 +177,30 @@ export function TarjetaPaciente({
           setMontado(false);
         },
       });
+    } else if (!abierto && !d.open) {
+      // Ya cerrada sin terminar de salir (la ruta se ocultó a media salida y su limpieza detuvo
+      // el resorte y cerró el <dialog>): se desmonta, que no quede pintada ni tapando nada.
+      d.removeAttribute("data-cerrando");
+      setMontado(false);
     }
   }, [abierto, montado]);
+
+  // El doble clic en la fila: el primer clic abre la tarjeta y el segundo cae sobre ella. Se lo
+  // traga entero (no pulsa el botón o enlace que quedó debajo, no cierra), solo en ese instante.
+  useEffect(() => {
+    const d = dialogo.current;
+    if (!d || !montado) return;
+    const tragar = (e: MouseEvent) => {
+      if (e.detail < 2 || instanteDe(e) - abiertaEn.current > GRACIA_APERTURA) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const tipos = ["mousedown", "mouseup", "click", "dblclick"] as const;
+    for (const t of tipos) d.addEventListener(t, tragar, true);
+    return () => {
+      for (const t of tipos) d.removeEventListener(t, tragar, true);
+    };
+  }, [montado]);
 
   useEffect(() => () => resorte.current?.detener(), []);
   // Una ruta oculta (<Activity> de Next) corre estas limpiezas: un <dialog> modal que se queda
@@ -170,6 +208,7 @@ export function TarjetaPaciente({
   useLayoutEffect(
     () => () => {
       const d = dialogo.current;
+      retirarTarjeta(d);
       if (d?.open) d.close();
     },
     [],
@@ -182,7 +221,7 @@ export function TarjetaPaciente({
       aria-label={visible.paciente.nombre}
       aria-modal="true"
       data-tarjeta-paciente={visible.estancia_id}
-      className="fixed inset-0 z-[90] m-0 grid h-full max-h-none w-full max-w-none place-items-center overflow-hidden bg-transparent p-0 text-texto backdrop:bg-transparent sm:p-5 lg:p-7"
+      className="fixed inset-0 z-[90] m-0 grid h-full not-open:hidden max-h-none w-full max-w-none place-items-center overflow-hidden bg-transparent p-0 text-texto backdrop:bg-transparent sm:p-5 lg:p-7"
       onCancel={(e) => {
         e.preventDefault();
         if (!abiertoRef.current) return;
@@ -198,8 +237,8 @@ export function TarjetaPaciente({
       <div
         ref={velo}
         aria-hidden="true"
-        onClick={() => {
-          if (performance.now() - abiertaEn.current > 450) alCerrar();
+        onClick={(e) => {
+          if (instanteDe(e) - abiertaEn.current > GRACIA_APERTURA) alCerrar();
         }}
         style={{ opacity: 0 }}
         className="velo-desenfocado absolute inset-0 will-change-[opacity]"

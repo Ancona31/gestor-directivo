@@ -230,8 +230,9 @@ async function recorrerVias(page: Page, e: Escenario) {
   await esperarReposo(tabla(page), reposo);
 
   await abrir(page, UNO);
+  // Atrás: a donde se salió con Ctrl 1 (antes se salía con «Inicio», al tablero).
   await page.goBack();
-  await expect(page).toHaveURL(/\/jefatura$/);
+  await expect(page).toHaveURL(/\/hoy$/);
   await page.goForward();
   await expect(page).toHaveURL(/\/censo$/);
   await esperarHidratacion(fila(page, OTRO));

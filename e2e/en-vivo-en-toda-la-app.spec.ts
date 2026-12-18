@@ -168,12 +168,20 @@ const tablaCenso = (page: Page) =>
 async function abrirFicha(page: Page, nombre: string): Promise<Locator> {
   if (!/\/censo(\?|$)/.test(page.url())) await page.goto("/censo");
   await sinAviso(page);
+  const ficha = page.getByRole("dialog", { name: nombre, exact: true });
+  // La tarjeta es modal: si ya está abierta la de este paciente, es esa; si es la de otro, se
+  // cierra antes de tocar su fila (con la ficha lateral de antes bastaba tocar la otra fila).
+  const abierta = page.locator("dialog[data-tarjeta-paciente][open]:not([data-cerrando])");
+  if (await ficha.isVisible()) return ficha;
+  if (await abierta.count()) {
+    await page.keyboard.press("Escape");
+    await expect(abierta).toHaveCount(0);
+  }
   const celda = tablaCenso(page)
     .locator("tr[data-clave]", { hasText: nombre })
     .locator('td[data-columna="edad"]');
   await esperarHidratacion(celda);
   await celda.click();
-  const ficha = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(ficha).toBeVisible();
   return ficha;
 }

@@ -361,7 +361,9 @@ test("la serie con foto: ficha, un renglón en completados, tira con hueco, viso
 
   // 3. La evolución: en orden, «Día N», el día sin foto como hueco y la de hoy «Falta».
   await renglonSerie.click();
-  const hoja = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+  const hoja = page
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
+    .filter({ has: page.locator("[data-evolucion]") });
   await expect(hoja).toBeVisible();
   const tira = hoja.locator("[data-tira-fotos] button");
   await expect(tira).toHaveCount(6);
@@ -503,7 +505,9 @@ test("capturas a 390 px y en escritorio, claro y oscuro", async ({ browser }) =>
     });
     await captura(page, `02-completados-${sufijo}`);
     await renglonSerie.click();
-    const hoja = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+    const hoja = page
+      .locator("dialog[open]:not([data-tarjeta-paciente])")
+      .filter({ has: page.locator("[data-evolucion]") });
     await expect(hoja.locator("[data-tira-fotos] [data-miniatura='lista']").last()).toBeVisible({
       timeout: 20_000,
     });

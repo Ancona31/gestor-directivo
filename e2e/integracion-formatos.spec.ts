@@ -251,7 +251,10 @@ test("prioritario de pedir estudios desde la ficha: «Hecho» → «Ya la entreg
   await expect(bloque).toContainText("Recabar Hb posquirúrgica", { timeout: 20_000 });
   // Nada suma un relleno: en la ficha sigue solo el azul de «qué sigue» (la barra de
   // herramientas del censo tiene el suyo, «Ingresar», antes y después).
-  await expect(f.locator(":is(button, a).bg-acento-solido:visible")).toHaveCount(1);
+  // (En la ficha: la fila del paciente en la lista de la tarjeta también va en azul sólido.)
+  await expect(
+    f.locator("[data-ficha-tarjeta] :is(button, a).bg-acento-solido:not(.sr-only):visible"),
+  ).toHaveCount(1);
   await expect(rellenos(page)).toHaveCount(antes);
   await f.getByRole("button", { name: "Abrir todo" }).click();
   await expect(f.getByRole("button", { name: /^Formatos/ })).toBeVisible();

@@ -231,7 +231,9 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
 
   // Con texto.
   await renglon(f, /Ferritina sérica/).click();
-  let hoja = page.locator("dialog[open]").filter({ has: page.locator("[data-hoja-especial]") });
+  let hoja = page
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
+    .filter({ has: page.locator("[data-hoja-especial]") });
   await expect(hoja).toBeVisible();
   await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
   await expect(hoja.locator("[data-falta-resultado]")).toBeVisible();
@@ -248,7 +250,9 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
   // Con solo la foto del reporte.
   f = await ficha(page, e);
   await renglon(f, /Procalcitonina/).click();
-  hoja = page.locator("dialog[open]").filter({ has: page.locator("[data-hoja-especial]") });
+  hoja = page
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
+    .filter({ has: page.locator("[data-hoja-especial]") });
   await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
   await tomarFoto(page, hoja.locator("[data-foto-reporte]"), "reporte.jpg", false);
   await expect(hoja.locator("[data-foto-reporte]")).toHaveAttribute("data-foto-guardada", "", {
@@ -302,7 +306,7 @@ for (const { nombre, ancho, alto } of [
       // La hoja del laboratorio especial: vacía (botón apagado) y con el resultado escrito.
       await renglon(f, /Ferritina sérica/).click();
       const hoja = page
-        .locator("dialog[open]")
+        .locator("dialog[open]:not([data-tarjeta-paciente])")
         .filter({ has: page.locator("[data-hoja-especial]") });
       await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
       await captura(page, `01-especial-vacia-${sufijo}`);
