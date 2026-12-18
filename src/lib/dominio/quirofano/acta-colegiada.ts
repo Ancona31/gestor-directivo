@@ -12,6 +12,30 @@ import { DIAS_SEMANA, diaSemana, fechaLarga, mayuscula, sumarDias, MESES } from 
 import { esTipoSangre, tipoVisible, type Sangre } from "./sangre";
 import { duracionLarga, NOMBRE_TURNO, type TurnoQuirurgico } from "./tiempo";
 
+/**
+ * La foto (o PDF) del acta firmada: tipos y tamaño que admite la base (app.fn_reservar_foto_acta,
+ * bucket «evidencia»: 20 MB). Aquí solo para avisar antes de subir; la regla que manda es la base.
+ */
+export const MIMES_FOTO_ACTA = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+] as const;
+export const BYTES_MAXIMOS_FOTO_ACTA = 20 * 1024 * 1024;
+
+/** El aviso cuando la foto o el PDF del acta pesa de más (o nada). */
+export function problemaFotoActa(mime: string, bytes: number): string | null {
+  if (!(MIMES_FOTO_ACTA as readonly string[]).includes(mime))
+    return "La foto va en JPG, PNG, WEBP o PDF.";
+  if (bytes < 1) return "El archivo está vacío. Elige otro.";
+  if (bytes > BYTES_MAXIMOS_FOTO_ACTA) {
+    const mb = (bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, "");
+    return `${mime === "application/pdf" ? "El PDF" : "La foto"} pesa ${mb} MB y el máximo es 20 MB.`;
+  }
+  return null;
+}
+
 export interface ServicioCirugia {
   abreviatura: string;
   nombre: string;

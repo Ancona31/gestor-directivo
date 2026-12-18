@@ -9,9 +9,9 @@ import {
   Icono,
   Insignia,
   Notificacion,
-  clases,
   type Tono,
 } from "@/componentes/ui";
+import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
@@ -301,7 +301,9 @@ function DetalleSolicitud({
                   className="flex flex-wrap items-center gap-2 rounded-xl bg-relleno/60 px-3 py-2"
                   data-archivos-punto={k}
                 >
-                  <span className="min-w-0 flex-1 text-subencabezado text-texto">
+                  {/* Con ancho mínimo: si el nombre y los botones no caben juntos, los botones bajan
+                      al siguiente renglón en vez de encimarse sobre el nombre. */}
+                  <span className="min-w-40 flex-1 text-subencabezado text-texto">
                     {NOMBRE_PUNTO[k]}
                   </span>
                   {delPunto.map((a, i) => (
@@ -319,28 +321,25 @@ function DetalleSolicitud({
                   (s.estado === "en_cola" ||
                     s.estado === "programada" ||
                     s.estado === "suspendida") ? (
-                    <label
-                      className={clases(
-                        "inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full px-2.5 text-pie font-semibold text-acento has-focus-visible:outline-2 has-focus-visible:outline-foco",
-                        subiendo && "pointer-events-none opacity-50",
-                      )}
-                    >
-                      <Icono nombre="clip" tamano={14} />
-                      {subiendo === k ? "Subiendo…" : "Subir"}
-                      <input
-                        type="file"
-                        accept="application/pdf,image/*"
-                        className="sr-only"
+                    subiendo === k ? (
+                      <span
+                        className="inline-flex min-h-[32px] items-center px-2.5 text-pie text-texto-secundario"
+                        aria-live="polite"
+                      >
+                        Subiendo…
+                      </span>
+                    ) : (
+                      // Como en Piso: «Tomar foto» y «Galería» pasan por el recorte; «PDF», directo.
+                      <ElegirFotoOPdf
+                        etiqueta={`Subir ${NOMBRE_PUNTO[k].toLowerCase()}`}
+                        deshabilitado={subiendo !== null}
                         data-subir-despues={k}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          e.target.value = "";
-                          if (!f) return;
+                        alElegir={([f]) => {
                           if (f.type.startsWith("image/")) setRecortar({ punto: k, original: f });
                           else void subir(k, f);
                         }}
                       />
-                    </label>
+                    )
                   ) : null}
                 </div>
               );

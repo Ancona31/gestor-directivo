@@ -5,6 +5,7 @@ import {
   datosParaCopiar,
   estadoCaptura,
   huellaCaptura,
+  problemaFotoActa,
   programacionPublicaDeLaBase,
   tableroPorDia,
   textoCambio,
@@ -184,5 +185,24 @@ describe("programación pública", () => {
     expect(TOKEN_ENLACE.test("a".repeat(43))).toBe(true);
     expect(TOKEN_ENLACE.test("a".repeat(42))).toBe(false);
     expect(TOKEN_ENLACE.test(`${"a".repeat(42)}/`)).toBe(false);
+  });
+});
+
+describe("problemaFotoActa", () => {
+  const MB = 1024 * 1024;
+  it("un PDF de 2 MB pasa (ya no topa con el límite de 1 MB de una acción de servidor)", () => {
+    expect(problemaFotoActa("application/pdf", 2 * MB)).toBeNull();
+    expect(problemaFotoActa("image/jpeg", 300_000)).toBeNull();
+  });
+  it("más de 20 MB: dice cuánto pesa y el máximo", () => {
+    expect(problemaFotoActa("application/pdf", 21.5 * MB)).toBe(
+      "El PDF pesa 21.5 MB y el máximo es 20 MB.",
+    );
+    expect(problemaFotoActa("image/png", 25 * MB)).toBe("La foto pesa 25 MB y el máximo es 20 MB.");
+    expect(problemaFotoActa("application/pdf", 20 * MB)).toBeNull();
+  });
+  it("otro tipo o vacío", () => {
+    expect(problemaFotoActa("image/heic", 1000)).toBe("La foto va en JPG, PNG, WEBP o PDF.");
+    expect(problemaFotoActa("application/pdf", 0)).toBe("El archivo está vacío. Elige otro.");
   });
 });
