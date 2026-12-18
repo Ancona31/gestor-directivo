@@ -5,7 +5,9 @@ import type { TipoPendiente } from "./tipos";
  * Con qué modo abre el recorte de una foto (Ángel, 18 dic: «papel con los cuatro puntos como hoy,
  * estudios con marco recto»; y que se ajuste igual en todos lados):
  *  - "hoja": cuatro puntos con la hoja detectada al abrir (documentos en papel).
- *  - "marco": marco recto (estudios de imagen y fotos que no son un papel, como una herida).
+ *  - "marco": marco recto (estudios de imagen y toda evidencia que no es un documento en papel).
+ * Ángel, 18 dic: la evidencia que no es un documento abre en el marco recto («es lo más fácil y
+ * rápido»); los cuatro puntos siguen a un toque con «Enderezar hoja».
  * La regla vive solo aquí; cada lugar que toma una foto dice QUÉ fotografía y la usa.
  */
 export type ModoRecorte = "marco" | "hoja";
@@ -17,8 +19,8 @@ export type FotoSinPendiente = TipoAdjunto | "hoja_laboratorio" | "formato_egres
 export type QueSeFotografia = TipoPendiente | FotoSinPendiente;
 
 /**
- * Por tipo de pendiente. Marco: los estudios de imagen y la curación (foto de la herida). Todo lo
- * demás es (o puede ser) un papel y se queda en la hoja; los dudosos también (abajo, «dudoso»).
+ * Por tipo de pendiente. Hoja: solo los documentos en papel (valoraciones, ECG, laboratorios,
+ * formatos impresos). Todo lo demás abre en el marco recto.
  */
 const POR_PENDIENTE: Record<TipoPendiente, ModoRecorte> = {
   // Estudios de imagen: la foto de la placa o de la pantalla.
@@ -43,22 +45,22 @@ const POR_PENDIENTE: Record<TipoPendiente, ModoRecorte> = {
   material_osteosintesis: "hoja",
   envio_tercer_nivel: "hoja",
   otra_unidad: "hoja",
-  // Dudosos: la evidencia puede ser un papel o no; se quedan en la hoja.
-  estudio_gabinete: "hoja",
-  donadores: "hoja",
-  transfundir: "hoja",
-  solicitar_ambulancia: "hoja",
-  a_cargo_otro_servicio: "hoja",
-  anotar_cama: "hoja",
-  programar_cirugia: "hoja",
-  en_condiciones: "hoja",
-  otro: "hoja",
-  preguntar_cronicas: "hoja",
-  preguntar_alergias: "hoja",
-  preguntar_anticoagulante: "hoja",
-  preguntar_cirugia: "hoja",
-  codigo_cie10: "hoja",
-  complemento_diagnostico: "hoja",
+  // Evidencia que no es un documento: marco recto (Ángel, 18 dic).
+  estudio_gabinete: "marco",
+  donadores: "marco",
+  transfundir: "marco",
+  solicitar_ambulancia: "marco",
+  a_cargo_otro_servicio: "marco",
+  anotar_cama: "marco",
+  programar_cirugia: "marco",
+  en_condiciones: "marco",
+  otro: "marco",
+  preguntar_cronicas: "marco",
+  preguntar_alergias: "marco",
+  preguntar_anticoagulante: "marco",
+  preguntar_cirugia: "marco",
+  codigo_cie10: "marco",
+  complemento_diagnostico: "marco",
 };
 
 const SIN_PENDIENTE: Record<FotoSinPendiente, ModoRecorte> = {
