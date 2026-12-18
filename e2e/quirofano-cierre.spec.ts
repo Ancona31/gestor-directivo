@@ -9,6 +9,7 @@ import {
   escribirPin,
   sembrarHospital,
 } from "./apoyo/entrada";
+import { FOTO_ESTUDIO } from "./apoyo/censo";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
   crearEnlacePersona,
@@ -294,6 +295,85 @@ test.describe("cierre en el teléfono (390)", () => {
     await expect(page.getByRole("heading", { name: "Esta cirugía ya se cerró" })).toBeVisible();
     expect(await colisiones(page)).toEqual([]);
   });
+
+  /**
+   * «Resultado posquirúrgico · AP y lateral» (1129): entre «Material usado» y «¿Cómo sale?», no
+   * detiene Guardar. Con fotos cierra su «Estudio de imagen»; «Aún no hay» lo deja abierto.
+   */
+  for (const como of ["fotos", "en_espera"] as const)
+    test(`cierre con el resultado posquirúrgico: ${como === "fotos" ? "AP y lateral" : "en espera"}`, async ({
+      page,
+    }) => {
+      const e = await sembrar();
+      const nombre = `Paciente Prueba Resultado ${e.s.sufijo}`;
+      const estancia = await pacienteListo(e, nombre, "303");
+      const { cirugia } = programar(e, estancia, "now() - interval '3 hours'");
+      const token = psql(
+        `select app.token_cierre_nuevo(c.id, c.servicio_id, c.unidad_id) from public.cirugias c where c.id = '${cirugia}'`,
+      );
+      await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.residente)}`);
+      await expect(page).toHaveURL(/\/hoy$/);
+      await page.goto(`/q/${token}`);
+      await expect(page).toHaveURL(new RegExp(`/quirofano/cierre/${cirugia}\\?via=qr$`));
+      await pregunta(page, "planeada").getByRole("button", { name: "Sí", exact: true }).click();
+      await pregunta(page, "complicaciones")
+        .getByRole("button", { name: "No", exact: true })
+        .click();
+      await pregunta(page, "sangrado").getByRole("button", { name: "50 ml" }).click();
+      await pregunta(page, "herida").getByRole("button", { name: "Limpia", exact: true }).click();
+      // El bloque va entre «Material usado» y «¿Cómo sale?».
+      const orden = await page
+        .locator("[data-pregunta]")
+        .evaluateAll((xs) => xs.map((x) => x.getAttribute("data-pregunta")));
+      expect(orden.indexOf("resultado")).toBe(orden.indexOf("material") + 1);
+      expect(orden.indexOf("sale")).toBe(orden.indexOf("resultado") + 1);
+      const bloque = pregunta(page, "resultado");
+      await expect(bloque.locator("h3")).toContainText("Resultado posquirúrgico · AP y lateral");
+      if (como === "fotos") {
+        for (const v of ["ap", "lateral"]) {
+          const elegir = page.waitForEvent("filechooser");
+          await bloque.locator(`#resultado-${v}`).click();
+          await (await elegir).setFiles(FOTO_ESTUDIO);
+          await expect(bloque.locator(`#resultado-${v}`)).toHaveAccessibleName(/Repetir foto/, {
+            timeout: 15_000,
+          });
+        }
+        await sinColisiones(page, "cierre-resultado");
+        await page.setViewportSize({ width: 390, height: 844 });
+      } else {
+        await bloque.locator("#resultado-en-espera").click();
+        await expect(bloque.locator("#resultado-en-espera")).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+      }
+      await pregunta(page, "sale")
+        .getByRole("button", { name: /^Prealta/ })
+        .click();
+      await page.getByRole("button", { name: "Guardar" }).click();
+      await expect(page.getByRole("heading", { name: "Cirugía cerrada" })).toBeVisible({
+        timeout: 30_000,
+      });
+      expect(estadoDe(cirugia)).toBe("realizada|limpia|qr");
+      const clave = cirugia.replace(/-/g, "");
+      const rx = () =>
+        psql(`select estado || '|' || (datos ? 'en_espera')::text from public.pendientes
+               where estancia_id = '${estancia}' and regla_clave = 'rxc_${clave}'`);
+      if (como === "fotos") {
+        await expect(page.getByText("Resultado posquirúrgico: Rx AP y lateral")).toBeVisible();
+        await expect(page.getByText("Se cerró «Estudio de imagen» con sus fotos")).toBeVisible();
+        expect(rx()).toBe("resuelto|false");
+        expect(
+          psql(`select string_agg(a.vista, ',' order by a.vista) from public.adjuntos a
+                  join public.pendientes p on p.id = a.pendiente_id
+                 where p.regla_clave = 'rxc_${clave}' and a.estancia_id = '${estancia}'`),
+        ).toBe("ap,lateral");
+      } else {
+        await expect(page.getByText("Resultado posquirúrgico en espera")).toBeVisible();
+        await expect(page.getByText("Se pidió radiografía de control")).toBeVisible();
+        expect(rx()).toBe("abierto|true");
+      }
+    });
 
   test("teléfono sin registrar: pide nombre y PIN y abre el cierre", async ({ browser }) => {
     const e = await sembrar();

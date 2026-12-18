@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba } from "./apoyo/supabase";
-import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
+import { entrarComoResidente, sembrarCensoIngreso, estudioDeImagen } from "./apoyo/censo";
 import { camasDelCatalogo, completarProtocolo, pacienteEn } from "./apoyo/salidas";
 
 /**
@@ -121,6 +121,7 @@ for (const [ancho, alto, tema] of [
       .fill("Fractura de diáfisis tibial");
     await boton(page, "Continuar").click();
     await boton(page, /Izquierdo/).click();
+    await estudioDeImagen(page);
     await boton(page, /Medicina Interna/).click();
     await page.getByRole("dialog").getByLabel("Cama del otro servicio").fill("214-B");
     await boton(page, "Continuar").click();

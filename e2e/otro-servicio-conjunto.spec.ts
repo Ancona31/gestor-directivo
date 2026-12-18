@@ -10,6 +10,7 @@ import {
   nssFicticio,
   sembrarCensoIngreso,
   type ServicioCenso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn, pendientesAbiertos } from "./apoyo/salidas";
 
@@ -261,6 +262,7 @@ async function ingresoDeOtroServicioHastaCargo(page: Page, nss: string, nombre: 
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué servicio está internado?");
   await opcion(page, /^Medicina Interna/).click();
   await embudo(page).getByLabel("Cama del otro servicio").fill("mi-214");
@@ -377,6 +379,7 @@ for (const ancho of [390, 1280] as const) {
         .getByLabel("Complemento diagnóstico")
         .fill("Fractura de radio distal izquierdo");
       await opcion(page, "Continuar").click();
+      await estudioDeImagen(page);
       // Servicio y cama ya están: la siguiente pregunta es quién lo lleva.
       await expect(pregunta(page)).toHaveText("¿Quién lo lleva?");
       await opcion(page, /^Pasa a cargo de Ortopedia/).click();

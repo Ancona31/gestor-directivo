@@ -161,8 +161,72 @@ describe("ingreso completo (sin pantalla)", () => {
         hechos: [],
         bateriaId: null,
         avisos: [],
+        estudios: {},
       },
     });
+  });
+
+  it("1129: con fotos deja listo el pendiente de la lesión y lo devuelve; no lo marca hecho", async () => {
+    const PEND = uuid(7);
+    const { cliente, llamadas, args } = clienteFalso({
+      fn_ingresar_paciente: ingresoCreado,
+      fn_preparar_estudio_de_imagen: {
+        data: { pendiente_id: PEND, estado: "abierto", estancia_id: ESTANCIA, momento: "lesion" },
+      },
+    });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves,
+      datos: datos({
+        estudioLesion: { decision: "fotos", vistas: [{ vista: "ap", modalidad: "rx" }] },
+      }),
+    });
+    expect(llamadas).toContain("rpc:fn_preparar_estudio_de_imagen");
+    expect(llamadas).not.toContain("rpc:fn_cerrar_estudio_de_imagen");
+    expect(args.fn_preparar_estudio_de_imagen).toEqual({
+      p_tipo: "rx_lesion",
+      p_estancia: ESTANCIA,
+    });
+    expect(r.ok && r.valor.estudios).toEqual({ lesion: PEND });
+    // El reintento lo vuelve a pedir (es el mismo pendiente) para subir las fotos.
+    expect(r.ok && r.valor.hechos).not.toContain("estudio:lesion");
+  });
+
+  it("1129: sin estudio lo decide en la base con su motivo; si falla, el ingreso queda y avisa", async () => {
+    const PEND = uuid(7);
+    const ok = clienteFalso({
+      fn_ingresar_paciente: ingresoCreado,
+      fn_preparar_estudio_de_imagen: {
+        data: { pendiente_id: PEND, estado: "abierto", estancia_id: ESTANCIA },
+      },
+      fn_cerrar_estudio_de_imagen: { data: { pendiente_id: PEND, estado: "abierto" } },
+    });
+    const sinEstudio = datos({
+      estudioLesion: { decision: "sin_estudio", motivo: "otro", texto: "Se fue la luz" },
+    });
+    const r = await confirmarIngresoCompleto(ok.cliente, "servicio-1", {
+      claves,
+      datos: sinEstudio,
+    });
+    expect(ok.args.fn_cerrar_estudio_de_imagen).toEqual({
+      p_pendiente: PEND,
+      p_decision: "sin_estudio",
+      p_motivo: "otro",
+      p_texto: "Se fue la luz",
+    });
+    expect(r.ok && r.valor.hechos).toContain("estudio:lesion");
+
+    const falla = clienteFalso({
+      fn_ingresar_paciente: ingresoCreado,
+      fn_preparar_estudio_de_imagen: {
+        error: { code: "P0001", message: "El paciente ya egresó del censo" },
+      },
+    });
+    const r2 = await confirmarIngresoCompleto(falla.cliente, "servicio-1", {
+      claves,
+      datos: sinEstudio,
+    });
+    expect(r2.ok).toBe(true);
+    expect(r2.ok && r2.valor.avisos?.[0]).toMatch(/estudio de la lesión/);
   });
 
   it("con pasos posteriores: los hace en el orden del plan y los devuelve como hechos", async () => {

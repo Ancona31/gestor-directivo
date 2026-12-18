@@ -10,6 +10,7 @@ import {
   pendientesDe,
   prepararCirugia,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { camasDelCatalogo } from "./apoyo/salidas";
 
@@ -89,6 +90,9 @@ test("urgencias: cama primero, sin cama con la hora, labs de tres meses y radiog
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
+  // 21 (1129) · La radiografía de la lesión la cierra su foto: solo la AP basta (sin lateral no
+  // queda pendiente).
+  await estudioDeImagen(page, "ap");
 
   // 22 · Escríbela y las libres primero; lo de sin cama, al final y en un solo botón.
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
@@ -137,8 +141,8 @@ test("urgencias: cama primero, sin cama con la hora, labs de tres meses y radiog
   await expect(actual(page).getByRole("alert")).toHaveCount(0);
   await expect(pregunta(page)).toHaveText("¿Qué estudios ya tiene?");
 
-  // 21 · Radiografía de la lesión marcada: ni el resumen ni la base la dejan pendiente.
-  await opcion(page, /^Radiografía/).click();
+  // 21 · Con la foto de la lesión, ni el resumen ni la base la dejan pendiente.
+  await expect(opcion(page, /^Radiografía/)).toHaveCount(0);
   await opcion(page, /^Electrocardiograma/).click();
   // Desde 0598 la VPO y la VPA son casillas de esta pantalla: sin marcar, «Listo» lleva al resumen.
   await opcion(page, "Listo").click();
@@ -183,6 +187,8 @@ test("posquirúrgico: cirugía mayor explicada y «Pedir Hb posquirúrgica» con
   await page.goto("/censo/ingresar?via=posquirurgico");
   await page.waitForLoadState("load");
   await opcion(page, new RegExp(cx.nombre)).click();
+  await estudioDeImagen(page);
+  await estudioDeImagen(page, "en_espera", "resultado");
   await embudo(page).locator('[data-cama="305-A"]').click();
 
   // 24 · Cada opción con su explicación breve.

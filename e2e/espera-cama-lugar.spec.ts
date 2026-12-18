@@ -9,6 +9,7 @@ import {
   irAlCensoTrasIngresar,
   prepararCirugia,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { camasDelCatalogo, pacienteEn } from "./apoyo/salidas";
 
@@ -89,6 +90,7 @@ for (const ancho of [390, 1280] as const) {
       await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
       await opcion(page, "Continuar").click();
       await opcion(page, /Izquierdo/).click();
+      await estudioDeImagen(page);
       await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
       await actual(page).locator("#o-cama-espera").scrollIntoViewIfNeeded();
       await captura(page, `${ancho}-01-cama-urgencias`);
@@ -102,6 +104,8 @@ for (const ancho of [390, 1280] as const) {
     await page.goto("/censo/ingresar?via=posquirurgico");
     await page.waitForLoadState("load");
     await opcion(page, new RegExp(cx.nombre)).click();
+    await estudioDeImagen(page);
+    await estudioDeImagen(page, "en_espera", "resultado");
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?", { timeout: 20_000 });
     // Posquirúrgico: recuperación primero (punto 9).
     const primera = actual(page).locator("#o-cama-espera");
