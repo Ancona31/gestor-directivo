@@ -34,9 +34,7 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const ficha = (page: Page, nombre: string) =>
-  page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  page.getByRole("dialog", { name: nombre, exact: true });
 
 const uuid = (x: string) => {
   if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
@@ -335,7 +333,7 @@ test("cadera: el reloj corre desde la llegada a urgencias y no se reinicia al su
   await page.reload();
   await expect(ficha(page, nombre)).toBeVisible({ timeout: 20_000 });
   await expect(ficha(page, nombre).locator("[data-tarjeta-espera]")).toHaveCount(0);
-  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await page.getByRole("button", { name: "Abrir todo" }).first().click();
   await expect(page.getByText(/Desde la llegada a urgencias/)).toBeVisible();
   expect(espera(estanciaId)).toMatchObject({ cierre: "cama", cama: "MI-30" });
 });

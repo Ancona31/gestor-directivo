@@ -134,9 +134,7 @@ async function entrarJefe(ctx: BrowserContext, j: Jefatura): Promise<Page> {
 
 async function ficha(page: Page, p: Paciente) {
   await page.goto(`/censo?paciente=${p.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: p.nombre })
-    .or(page.getByRole("region", { name: p.nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: p.nombre, exact: true });
   await page.waitForLoadState("load");
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;

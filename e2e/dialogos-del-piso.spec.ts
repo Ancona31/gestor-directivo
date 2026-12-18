@@ -22,6 +22,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * Los diálogos chicos del piso, ordenados (m3; docs/especificacion/dialogos-del-piso.md):
@@ -125,9 +126,7 @@ async function entrarJefe(ctx: BrowserContext, j: Jefatura): Promise<Page> {
 
 async function ficha(page: Page, e: Escenario): Promise<Locator> {
   await page.goto(`/censo?paciente=${e.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -384,8 +383,7 @@ test.describe("capturas m3", () => {
         // Corregir laboratorio: pestaña de estudios y un lab agregado a mano (Escape pudo cerrar
         // la ficha en el teléfono: se vuelve a abrir).
         f = await ficha(pr, e);
-        const pestana = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-        await pestana.evaluate((x: HTMLInputElement) => x.click());
+        await abrirBloque(f, "laboratorios");
         await f
           .getByRole("region", { name: "Laboratorios" })
           .getByRole("button", { name: /^Troponina I/ })

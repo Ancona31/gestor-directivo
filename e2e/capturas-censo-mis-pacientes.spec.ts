@@ -132,7 +132,7 @@ test("el médico de base pide un pendiente y lo asigna; el residente lo ve «par
   const m = await entrar(navegador, 1280, MEDICA);
   const fila = m.page.getByRole("table").locator("tbody tr[data-clave]").first();
   await fila.locator('td[data-columna="diagnostico"]').click();
-  const ficha = m.page.getByRole("complementary").first();
+  const ficha = m.page.locator("dialog[data-tarjeta-paciente]");
   await ficha.getByRole("button", { name: "Agregar pendiente" }).click();
   const dialogo = m.page.getByRole("dialog", { name: "Agregar pendiente" });
   await dialogo.locator('[data-renglon="para"] > button').click();

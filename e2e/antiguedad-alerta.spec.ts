@@ -83,9 +83,7 @@ async function entrarJefe(page: Page, j: Jefatura) {
 
 async function ficha(page: Page, ruta: string, nombre: string) {
   await page.goto(ruta);
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   // La ficha se pinta en el cliente al hidratar (portal): se espera la carga y su aparición.
   await page.waitForLoadState("load");
   await expect(f).toBeVisible({ timeout: 20_000 });
@@ -264,9 +262,7 @@ test.describe("jefe", () => {
     await expect(page).toHaveURL(
       new RegExp(`/censo\\?paciente=${e.estanciaId}&pendiente=${e.viejoId}`),
     );
-    const f = page
-      .getByRole("complementary", { name: e.nombre })
-      .or(page.getByRole("region", { name: e.nombre, exact: true }));
+    const f = page.getByRole("dialog", { name: e.nombre, exact: true });
     await expect(f).toBeVisible({ timeout: 20_000 });
     // Para el jefe, el toque del renglón es «Asignar» (0401: asignar y dirigir).
     await expect(f.getByRole("button", { name: `Asignar: ${e.viejo}` })).toBeFocused({

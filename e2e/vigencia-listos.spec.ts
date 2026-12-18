@@ -24,6 +24,7 @@ import {
 import { pacienteEn } from "./apoyo/salidas";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * Vigencia de los laboratorios prequirúrgicos (30 días desde la toma), "Listos para programar" y
@@ -197,18 +198,13 @@ async function entrarJefe(page: Page, j: Jefatura) {
 async function ficha(page: Page, ruta: string, nombre: string) {
   await page.goto(ruta);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
 
 async function estudios(f: Locator) {
-  const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await esperarHidratacion(r);
-  await r.evaluate((x: HTMLInputElement) => x.click());
-  await expect(r).toBeChecked();
+  await abrirBloque(f, "laboratorios");
   await expect(f.locator("[data-baterias]")).toBeVisible();
 }
 
@@ -331,9 +327,7 @@ test.describe("escritorio", () => {
     await expect(page).toHaveURL(
       new RegExp(`/censo\\?paciente=${e.leFalta.estanciaId}&pendiente=${e.leFalta.programarId}`),
     );
-    const f = page
-      .getByRole("complementary", { name: e.leFalta.nombre })
-      .or(page.getByRole("region", { name: e.leFalta.nombre, exact: true }));
+    const f = page.getByRole("dialog", { name: e.leFalta.nombre, exact: true });
     await expect(f).toBeVisible({ timeout: 20_000 });
     await expect(f.getByRole("link", { name: /^Abrir: Programar cirugía/ })).toBeFocused({
       timeout: 10_000,

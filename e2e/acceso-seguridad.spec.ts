@@ -409,8 +409,8 @@ async function accionesDeJefe(page: Page, servicioId: string, cama: string, paci
     .locator("tr[data-clave]", { hasText: paciente })
     .locator('td[data-columna="edad"]')
     .click();
-  const ficha = page.getByRole("complementary", { name: paciente });
-  const mas = ficha.getByRole("button", { name: /^Más/ });
+  const ficha = page.getByRole("dialog", { name: paciente, exact: true });
+  const mas = ficha.getByRole("button", { name: "Abrir todo" });
   if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
   await ficha.getByRole("button", { name: /^Reasignar médico tratante/ }).click();
   await page

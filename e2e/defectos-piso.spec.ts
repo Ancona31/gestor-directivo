@@ -99,7 +99,7 @@ const pendienteAbierto = (estanciaId: string, tipo: string) =>
 async function ficha(page: Page, estanciaId: string, nombre: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page.getByRole("region", { name: nombre, exact: true });
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }

@@ -91,9 +91,7 @@ test("1280 dos curaciones al mismo paciente: ambas quedan, se ven y se cierra un
   const ctx = await contexto(browser);
   const page = await entrar(ctx, j);
   await page.goto(`/censo?paciente=${p.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: p.paciente })
-    .or(page.getByRole("region", { name: p.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: p.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
 
   const abrir = async () => {

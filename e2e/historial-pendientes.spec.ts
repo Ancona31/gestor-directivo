@@ -89,9 +89,7 @@ async function entrar(ctx: BrowserContext, j: Jefatura) {
 
 async function ficha(page: Page, estanciaId: string, nombre: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   // La ficha (inspector en escritorio, hoja empujada en el teléfono) se pinta en el cliente, al
   // hidratar: el servidor entrega el censo y la ficha entra después. En CI, WebKit con 2 vCPU y
   // tres trabajadores puede tardar más de los 5 s por omisión en hidratar la página (la prueba

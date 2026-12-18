@@ -37,7 +37,7 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
-const masDeLaFicha = (page: Page) => page.getByRole("button", { name: /^Más/ }).first();
+const masDeLaFicha = (page: Page) => page.getByRole("button", { name: "Abrir todo" }).first();
 /** Lo demás del ingreso (crónicas, alergias…) se deja para el resumen: «Ir al resumen». */
 async function alResumen(page: Page, anterior: string) {
   await expect(pregunta(page)).not.toHaveText(anterior);
@@ -65,9 +65,7 @@ class Medidor {
 }
 
 const ficha = (page: Page, nombre: string) =>
-  page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  page.getByRole("dialog", { name: nombre, exact: true });
 
 async function telefonoO(browser: Browser, ancho: 390 | 1280) {
   const ctx = await browser.newContext({

@@ -36,11 +36,9 @@ class Medidor {
   async fila(estanciaId: string, nombre: string) {
     await this.page.goto(`/censo?paciente=${estanciaId}`);
     await this.page.waitForLoadState("load");
-    await expect(
-      this.page
-        .getByRole("complementary", { name: nombre })
-        .or(this.page.getByRole("region", { name: nombre, exact: true })),
-    ).toBeVisible({ timeout: 20_000 });
+    await expect(this.page.getByRole("dialog", { name: nombre, exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
     this.toques++;
   }
   async toca(l: Locator) {
@@ -60,7 +58,7 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
-const masDeLaFicha = (page: Page) => page.getByRole("button", { name: /^Más/ }).first();
+const masDeLaFicha = (page: Page) => page.getByRole("button", { name: "Abrir todo" }).first();
 
 function ocupacion(servicioId: string) {
   if (!/^[0-9a-f-]{36}$/.test(servicioId)) throw new Error("id inválido");

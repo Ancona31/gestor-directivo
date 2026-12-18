@@ -116,9 +116,7 @@ async function entrarJefe(ctx: BrowserContext, j: Jefatura): Promise<Page> {
 
 async function ficha(page: Page, e: Escenario): Promise<Locator> {
   await page.goto(`/censo?paciente=${e.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -424,7 +422,7 @@ test("jefe: «Asignar» en primer plano (completar es secundario) y «Ahora» mu
   // estado se lee en la ficha y «Más» ya no lo ofrece (sí «Alta voluntaria»).
   await expect(page.locator("[data-cambiar-estado]")).toHaveCount(0);
   await expect(page.locator("[data-estado-ficha]:visible").first()).toBeVisible();
-  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await page.getByRole("button", { name: "Abrir todo" }).first().click();
   await expect(page.getByText("Cambiar estado a mano")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^Alta voluntaria/ }).first()).toBeVisible();
   // De nuevo la ficha, sin el menú abierto.

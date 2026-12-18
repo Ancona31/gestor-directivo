@@ -46,7 +46,7 @@ import { useAccionesDeArchivo } from "./acciones-de-archivo";
 import { useBlobDe, useImagen, useVisible, useYaAbierto } from "./imagenes";
 
 /** Resolución de la foto en grande (las fotos de pendiente son PDF de una hoja). */
-const PPP_GRANDE = 160;
+export const PPP_GRANDE = 160;
 const PPP_MINIATURA = 96;
 
 // ── Miniatura ───────────────────────────────────────────────────────────────────
@@ -190,7 +190,7 @@ export function FotoGrande({ adjunto, alAbrir }: { adjunto: Adjunto; alAbrir: ()
 }
 
 // ── Capa a pantalla completa (visor y comparar) ─────────────────────────────────
-function CapaNegra({
+export function CapaNegra({
   abierta,
   alCerrar,
   etiqueta,
@@ -226,7 +226,7 @@ function CapaNegra({
   );
 }
 
-function BotonRedondo({
+export function BotonRedondo({
   etiqueta,
   onClick,
   disabled,

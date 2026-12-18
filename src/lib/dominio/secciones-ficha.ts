@@ -1,6 +1,6 @@
 /**
  * Secciones que se pliegan en la ficha del paciente: «Protocolo prequirúrgico», «Pendientes» y
- * «Más» (Ángel, 11 dic). Las tres con el mismo gesto; lo que cada quien deja plegado se recuerda en
+ * «Más» (Ángel, 11 dic); desde la tarjeta del paciente (18 dic), cada bloque. Las tres con el mismo gesto; lo que cada quien deja plegado se recuerda en
  * ESE aparato y para todos los pacientes (no paciente por paciente). De fábrica, protocolo y
  * pendientes salen abiertas y «Más» plegada, como antes.
  *
@@ -9,15 +9,52 @@
  */
 import type { TipoPendiente } from "./censo/tipos";
 
-export type SeccionFicha = "protocolo" | "pendientes" | "mas";
+export type SeccionFicha =
+  | "protocolo"
+  | "pendientes"
+  | "mas"
+  | "resultado"
+  | "laboratorios"
+  | "estudios"
+  | "acciones"
+  | "valoraciones"
+  | "datos"
+  | "registro";
 
-export const SECCIONES_FICHA: readonly SeccionFicha[] = ["protocolo", "pendientes", "mas"];
+/**
+ * Los bloques de la tarjeta del paciente (Ángel, 18 dic: «bloques ordenados y plegables»), en el
+ * orden en que se acomodan en la retícula. «Más» ya no existe en la tarjeta (sus partes son
+ * bloques propios); se conserva solo para leer lo que un aparato guardó antes.
+ */
+export const BLOQUES_TARJETA: readonly SeccionFicha[] = [
+  "pendientes",
+  "resultado",
+  "protocolo",
+  "laboratorios",
+  "estudios",
+  "acciones",
+  "valoraciones",
+  "datos",
+  "registro",
+];
 
-/** Como viene de fábrica: protocolo y pendientes abiertas, «Más» plegada. */
+export const SECCIONES_FICHA: readonly SeccionFicha[] = [...BLOQUES_TARJETA, "mas"];
+
+/**
+ * Como viene de fábrica: todo abierto salvo valoraciones, datos y registro (maqueta aprobada de la
+ * tarjeta) y «Más» (la ficha de antes).
+ */
 export const ABIERTA_DE_FABRICA: Readonly<Record<SeccionFicha, boolean>> = {
   protocolo: true,
   pendientes: true,
   mas: false,
+  resultado: true,
+  laboratorios: true,
+  estudios: true,
+  acciones: true,
+  valoraciones: false,
+  datos: false,
+  registro: false,
 };
 
 /** Llave en `localStorage`: del aparato, no de la persona ni del paciente. */
@@ -69,6 +106,17 @@ export function cambiarSeccion(
   const nueva = { ...p };
   if (abierta === ABIERTA_DE_FABRICA[s]) delete nueva[s];
   else nueva[s] = abierta;
+  return nueva;
+}
+
+/** «Plegar todo» / «Abrir todo»: los bloques dados quedan todos plegados o todos abiertos. */
+export function cambiarTodas(
+  p: PreferenciaFicha,
+  secciones: readonly SeccionFicha[],
+  abierta: boolean,
+): PreferenciaFicha {
+  let nueva = p;
+  for (const s of secciones) nueva = cambiarSeccion(nueva, s, abierta);
   return nueva;
 }
 

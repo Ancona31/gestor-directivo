@@ -109,9 +109,7 @@ async function entrar(ctx: BrowserContext, j: Jefatura): Promise<Page> {
 
 async function ficha(page: Page, e: Escenario): Promise<Locator> {
   await page.goto(`/censo?paciente=${e.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -209,7 +207,7 @@ test("«Volver a pedir el protocolo» desde «Más»: lo ya pedido no se duplica
   const page = await entrar(ctx, e.j);
   const f = await ficha(page, e);
   await expect(f.locator('[data-accion-ficha="iniciar-protocolo"]')).toHaveCount(0);
-  const mas = f.getByRole("button", { name: /^Más/ });
+  const mas = f.getByRole("button", { name: "Abrir todo" });
   await esperarHidratacion(mas);
   await mas.click();
   await f.getByRole("link", { name: /^Volver a pedir el protocolo/ }).click();
