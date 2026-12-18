@@ -149,8 +149,11 @@ test("tarjeta: la lesión con AP y lateral junto al resultado posquirúrgico, y 
   // «Ir al censo» abre la tarjeta del paciente recién ingresado.
   const estanciaId = new URL(page.url()).searchParams.get("paciente")!;
   // El resultado posquirúrgico con AP y lateral, como lo deja el cierre de Quirófano (foto ficticia).
+  // Ese «celular» del residente nace con un enlace nuevo, y un enlace nuevo revoca el anterior
+  // con sus sesiones (0004, revocar_sesiones): el navegador vuelve a entrar con el suyo.
   await resultadoFicticio(s, estanciaId, readFileSync(FOTO_ESTUDIO));
-  await page.reload();
+  await entrarComoResidente(page, s);
+  await page.goto(`/censo?paciente=${estanciaId}`);
 
   const t = tarjetaPaciente(page, nombre);
   await expect(t).toBeVisible({ timeout: 20_000 });
@@ -186,7 +189,7 @@ test("tarjeta: la lesión con AP y lateral junto al resultado posquirúrgico, y 
   const abrir = placas.locator("[data-abrir-comparativa]");
   await expect(abrir).toHaveText(/Antes \/ después/);
   await abrir.click();
-  const comparativa = page.getByRole("dialog", { name: "Antes y después" });
+  const comparativa = page.getByRole("dialog", { name: "Antes y después", exact: true });
   await expect(comparativa).toBeVisible();
   await expect(
     comparativa.getByRole("group", { name: "Vista o foto" }).locator('[aria-pressed="true"]'),
@@ -200,7 +203,8 @@ test("tarjeta: la lesión con AP y lateral junto al resultado posquirúrgico, y 
 test("tarjeta: con solo AP, «Agregar Lateral» la sube al mismo estudio sin dejar pendiente", async ({
   page,
 }) => {
-  const nombre = `Paciente Prueba Agregar Lateral ${s.sufijo}`;
+  // El nombre no lleva el texto de ningún botón ni hoja: la tarjeta es un diálogo con ese nombre.
+  const nombre = `Paciente Prueba Solo Ap ${s.sufijo}`;
   const nss = await hastaLasFotos(page, nombre);
   await estudioDeImagen(page, "ap");
   await terminar(page);
@@ -217,7 +221,7 @@ test("tarjeta: con solo AP, «Agregar Lateral» la sube al mismo estudio sin dej
   await expect(agregar).toHaveText("Agregar Lateral");
   await esperarHidratacion(agregar);
   await agregar.click();
-  const hoja = page.getByRole("dialog", { name: "Agregar Lateral" });
+  const hoja = page.getByRole("dialog", { name: "Agregar Lateral", exact: true });
   await expect(hoja).toBeVisible();
   const elegir = page.waitForEvent("filechooser");
   await hoja.locator("#tarjeta-lateral").click();
