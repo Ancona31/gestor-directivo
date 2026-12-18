@@ -9,6 +9,7 @@
  * tramo, nada se encima); tras el cierre, en sala colegiada, se pide al moderador.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
   misPendientesDeLaBase,
   pendientesDeTodosDeLaBase,
@@ -44,7 +45,8 @@ const duracionValida = (d: unknown): d is number =>
 export async function leerMisPendientes(cliente: ClienteSupabase): Promise<MisPendientes | null> {
   const { data, error } = await cliente.schema("app").rpc("colegiada_mis_pendientes");
   if (error) {
-    if (error.code === "42501" || error.code === "P0001") return null;
+    const codigo = codigoDeSqlstate(error.code);
+    if (codigo === "sin_permiso" || codigo === "regla") return null;
     throw new Error("No se pudieron leer tus cirugías pendientes.");
   }
   return misPendientesDeLaBase(data);
@@ -56,7 +58,8 @@ export async function leerPendientesDeTodos(
 ): Promise<PendientesDeServicio[] | null> {
   const { data, error } = await cliente.schema("app").rpc("colegiada_pendientes_de_todos");
   if (error) {
-    if (error.code === "42501" || error.code === "P0001") return null;
+    const codigo = codigoDeSqlstate(error.code);
+    if (codigo === "sin_permiso" || codigo === "regla") return null;
     throw new Error("No se pudieron leer las cirugías pendientes de los servicios.");
   }
   return pendientesDeTodosDeLaBase(data);

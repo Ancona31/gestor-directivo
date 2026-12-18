@@ -1,4 +1,7 @@
-import type { SVGProps } from "react";
+import type { ReactNode, SVGProps } from "react";
+import type { NombreIcono } from "@/lib/dominio/iconos";
+
+export type { NombreIcono };
 
 /**
  * Íconos de línea en SVG, 24×24, trazo 2. Heredan el color del texto.
@@ -331,9 +334,7 @@ const trazos = {
       <path d="M8 20h8M12 16v4" />
     </>
   ),
-} as const;
-
-export type NombreIcono = keyof typeof trazos;
+} as const satisfies Record<NombreIcono, ReactNode>;
 
 export interface PropsIcono extends Omit<SVGProps<SVGSVGElement>, "children"> {
   nombre: NombreIcono;

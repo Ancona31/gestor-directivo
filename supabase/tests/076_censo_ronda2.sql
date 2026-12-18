@@ -192,7 +192,7 @@ begin
   assert ((app.fn_anular_ingreso(pg_temp.k('concama'))) ->> 'repetida')::boolean;
   -- La cama B8 quedó libre: el siguiente toma el turno devuelto y no es reingreso
   r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ConCama',
-    p_via_ingreso => 'urgencias', p_nss => '7600000004', p_agregado => '1M1970OR', p_diagnostico_texto => 'Fx',
+    p_via_ingreso => 'urgencias', p_nss => '7600000004', p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura de prueba',
     p_cama => 'B8');
   assert r ->> 'reingreso_de_id' is null, 'un ingreso anulado no es estancia previa';
   assert pg_temp.puntero() = 3;

@@ -1,3 +1,4 @@
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { bien, FECHA, mal, mensajeDeBase, type Salida, type SesionJefe } from "./comun";
 
 /**
@@ -25,9 +26,10 @@ export async function cerrarDispositivosDe(
 
 /** Texto del error al crear el enlace personal de alguien, según el código de la base. */
 export function mensajeDeEnlacePersona(code: string | undefined): string {
-  return code === "P0002"
+  const codigo = codigoDeSqlstate(code);
+  return codigo === "no_encontrado"
     ? "Esa persona no está activa en el servicio."
-    : code === "42501"
+    : codigo === "sin_permiso"
       ? "No tienes permiso para este cambio."
       : "No se pudo crear el enlace. Vuelve a intentarlo.";
 }
@@ -107,14 +109,16 @@ export async function nombrarSuplente(
     })
     .select("id")
     .single();
-  if (error || !data)
+  if (error || !data) {
+    const codigo = codigoDeSqlstate(error?.code);
     return mal(
-      error?.code === "42501"
+      codigo === "sin_permiso"
         ? "Solo el jefe titular nombra suplentes."
-        : error?.code === "22023"
+        : codigo === "dato_invalido"
           ? "El suplente debe ser un médico de base activo."
           : "No se pudo guardar.",
     );
+  }
   return bien({ id: data.id });
 }
 

@@ -1,3 +1,4 @@
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { bien, FECHA, mal, mensajeDeBase, type Salida, type SesionJefe } from "./comun";
 
 /**
@@ -7,9 +8,10 @@ import { bien, FECHA, mal, mensajeDeBase, type Salida, type SesionJefe } from ".
  */
 
 function malGuardia(error: { code?: string; message: string }): Salida<never> {
-  if (error.code === "23505") return mal("Ya hay una guardia con ese nombre.");
-  if (error.code === "23514") return mal("El nombre lleva de 1 a 20 caracteres.");
-  if (error.code === "22023") return mal(error.message);
+  const codigo = codigoDeSqlstate(error.code);
+  if (codigo === "repetido") return mal("Ya hay una guardia con ese nombre.");
+  if (codigo === "restriccion") return mal("El nombre lleva de 1 a 20 caracteres.");
+  if (codigo === "dato_invalido") return mal(error.message);
   return mal(mensajeDeBase(error));
 }
 

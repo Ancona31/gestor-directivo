@@ -36,7 +36,11 @@ describe("ordenarFilas", () => {
 
   it("ordena camas con número de forma natural", () => {
     const camas = ["Cama 10", "Cama 2", "Cama 1"].map((nombre, i) => ({ id: String(i), nombre }));
-    expect(ordenarFilas(camas, (f) => f.nombre, "asc").map((f) => f.nombre)).toEqual(["Cama 1", "Cama 2", "Cama 10"]);
+    expect(ordenarFilas(camas, (f) => f.nombre, "asc").map((f) => f.nombre)).toEqual([
+      "Cama 1",
+      "Cama 2",
+      "Cama 10",
+    ]);
   });
 
   it("ordena fechas y booleanos", () => {
@@ -75,7 +79,10 @@ describe("siguienteOrden", () => {
   });
 
   it("otra columna empieza en asc", () => {
-    expect(siguienteOrden({ clave: "edad", direccion: "desc" }, "nombre")).toEqual({ clave: "nombre", direccion: "asc" });
+    expect(siguienteOrden({ clave: "edad", direccion: "desc" }, "nombre")).toEqual({
+      clave: "nombre",
+      direccion: "asc",
+    });
   });
 });
 

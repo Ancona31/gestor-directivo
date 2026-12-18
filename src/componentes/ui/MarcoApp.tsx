@@ -3,25 +3,9 @@ import { ActivadorToque } from "./ActivadorToque";
 import { BarraLateral } from "./BarraLateral";
 import { BarraPestanas } from "./BarraPestanas";
 import { clases } from "./clases";
-import type { NombreIcono } from "./Icono";
-import type { ColorSistema } from "./Lista";
-import type { TipoTransicion } from "./navegacion-transicion";
+import type { DestinoNavegacion } from "@/lib/navegacion/destino";
 
-export interface DestinoNavegacion {
-  href: string;
-  etiqueta: string;
-  /** Nombre de una sola línea para la barra de pestañas del teléfono, si el largo no cabe. */
-  etiquetaCorta?: string;
-  icono: NombreIcono;
-  /** Cómo se anima al ir ahí. Por omisión "pestana"; "presentar" para pantallas completas. */
-  transicion?: TipoTransicion;
-  /** Sección de la barra lateral de escritorio (p. ej. "Servicio", "Ajustes"). */
-  seccion?: string;
-  /** Color del recuadro del ícono en la barra lateral. Por omisión azul. */
-  color?: ColorSistema;
-  /** Número del atajo ⌘1…⌘9 (se asigna solo por orden si se omite). */
-  atajo?: number;
-}
+export type { DestinoNavegacion };
 
 export type Ambiente = "clinico" | "quirurgico" | "administrativo" | "neutro";
 

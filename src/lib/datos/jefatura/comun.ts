@@ -1,4 +1,5 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { jefeVigente } from "@/lib/datos/sesion";
 
 /**
@@ -47,10 +48,15 @@ export function malRefrescando(error: string): Salida<never> {
   return { resultado: { ok: false, error }, refrescar: true };
 }
 
+/**
+ * Texto de la jefatura para un error de la base. Clasifica la pieza común (src/lib/datos/errores.ts,
+ * `codigoDeSqlstate`); el texto es de la jefatura.
+ */
 export function mensajeDeBase(error: { code?: string; message: string }): string {
-  if (error.code === "23505" && error.message.includes("matricula"))
+  const codigo = codigoDeSqlstate(error.code);
+  if (codigo === "repetido" && error.message.includes("matricula"))
     return "Ya hay alguien con esa matrícula en la unidad.";
-  if (error.code === "23P01") return "Ya tiene una ausencia en esas fechas.";
-  if (error.code === "42501") return "No tienes permiso para este cambio.";
+  if (codigo === "traslape") return "Ya tiene una ausencia en esas fechas.";
+  if (codigo === "sin_permiso") return "No tienes permiso para este cambio.";
   return "No se pudo guardar. Vuelve a intentarlo.";
 }

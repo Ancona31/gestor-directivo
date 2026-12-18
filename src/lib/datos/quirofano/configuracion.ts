@@ -11,6 +11,7 @@
  *    configura).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import type { HorarioTurno, TurnoQuirurgico } from "@/lib/dominio/quirofano/tiempo";
 import { turnosDeLaBase, type TurnoBd } from "@/lib/dominio/quirofano/turnos";
 import {
@@ -86,7 +87,7 @@ export async function leerConfiguracionQuirofano(
 ): Promise<ConfiguracionQuirofano | null> {
   const { data, error } = await cliente.schema("app").rpc("configuracion_quirofano");
   if (error) {
-    if (error.code === "42501") return null;
+    if (codigoDeSqlstate(error.code) === "sin_permiso") return null;
     throw new Error("No se pudo leer la configuración del quirófano.");
   }
   return configuracionDeLaBase(data as unknown as ConfiguracionBd);
@@ -126,7 +127,7 @@ export async function leerDuenoDelTramo(
     .schema("app")
     .rpc("dueno_del_tramo", { p_sala: salaId, p_fecha: fecha, p_turno: turno });
   if (error) {
-    if (error.code === "P0002") return null;
+    if (codigoDeSqlstate(error.code) === "no_encontrado") return null;
     throw new Error("No se pudo leer el dueño del tramo.");
   }
   const d = (data ?? [])[0];
@@ -159,7 +160,8 @@ export async function leerUsoServicioHospital(
     .schema("app")
     .rpc("uso_servicio_hospital", { p_servicio: servicioId });
   if (error) {
-    if (error.code === "P0002" || error.code === "42501") return null;
+    const codigo = codigoDeSqlstate(error.code);
+    if (codigo === "no_encontrado" || codigo === "sin_permiso") return null;
     throw new Error("No se pudo revisar el servicio.");
   }
   const u = data as unknown as {
@@ -186,7 +188,8 @@ export async function leerCirugiasFuturasEnSala(
     .schema("app")
     .rpc("cirugias_futuras_en_sala", { p_sala: salaId });
   if (error) {
-    if (error.code === "P0002" || error.code === "42501") return null;
+    const codigo = codigoDeSqlstate(error.code);
+    if (codigo === "no_encontrado" || codigo === "sin_permiso") return null;
     throw new Error("No se pudo revisar la sala.");
   }
   return data ?? 0;

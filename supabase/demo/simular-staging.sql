@@ -39,6 +39,7 @@ begin
     p_clave_idempotencia => '5e3d0000-0000-4000-8000-0000000de101', p_nombre_completo => 'Paciente Capturado A Mano',
     p_via_ingreso => 'urgencias', p_nss => '9911223344', p_agregado => '1M1980OR', p_cama => '302',
     p_ingreso_en => now() - interval '1 day', p_diagnostico_cie10 => 'S82.6', p_lado => 'derecho',
+    p_diagnostico_texto => 'Fractura de tobillo derecho',
     p_sin_alergias_conocidas => true);
 
   delete from privado.segundo_factor_sesiones where sesion_auth = v_sesion;

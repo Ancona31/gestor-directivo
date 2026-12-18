@@ -11,6 +11,7 @@
  * Devuelven `{ ok: true, avisos, … }` o `{ ok: false, mensaje, codigo }`.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { nssParaGuardar } from "@/lib/dominio/quirofano/nss";
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 
@@ -43,21 +44,21 @@ export function fallo(error: { code?: string; message?: string; hint?: string } 
   const m = error?.message?.trim() || NO_SE_PUDO;
   const conPunto = /[.!?»]$/.test(m) ? m : `${m}.`;
   const pista = error?.hint ?? null;
-  switch (error?.code) {
-    case "42501":
+  switch (codigoDeSqlstate(error?.code)) {
+    case "sin_permiso":
       return { ok: false, mensaje: conPunto, codigo: "sin_permiso", pista };
-    case "40001":
+    case "conflicto_version":
       return {
         ok: false,
         mensaje: "Alguien la cambió mientras tanto. Vuelve a intentarlo.",
         codigo: "conflicto",
         pista,
       };
-    case "P0002":
+    case "no_encontrado":
       return { ok: false, mensaje: "Ya no está. Vuelve a cargar.", codigo: "no_existe", pista };
-    case "22023":
+    case "dato_invalido":
       return { ok: false, mensaje: conPunto, codigo: "datos", pista };
-    case "P0001":
+    case "regla":
       return { ok: false, mensaje: conPunto, codigo: "regla", pista };
     default:
       return { ok: false, mensaje: NO_SE_PUDO, codigo: null, pista };

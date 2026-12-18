@@ -1,3 +1,4 @@
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
   diferenciaDias,
   GRADOS,
@@ -90,7 +91,7 @@ export async function altaResidente(
   });
   if (error || !data)
     return mal(
-      error?.code === "22023"
+      error && codigoDeSqlstate(error.code) === "dato_invalido"
         ? error.message.includes("guardia")
           ? "Elige una guardia activa."
           : "La fecha de fin ya pasó."
@@ -342,7 +343,7 @@ export async function ordenarRol(
   const { error } = await s.cliente.schema("app").rpc("fn_ordenar_rol", { orden });
   if (error)
     return malRefrescando(
-      error.code === "22023"
+      codigoDeSqlstate(error.code) === "dato_invalido"
         ? "El rol cambió mientras lo editabas. Se recargó: vuelve a intentarlo."
         : mensajeDeBase(error),
     );

@@ -21,7 +21,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { urlAdjunto } from "@/componentes/censo/adjuntos-acciones";
+import { urlAdjunto } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import type { Adjunto } from "@/lib/dominio/censo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 

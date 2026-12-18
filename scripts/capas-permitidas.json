@@ -19,13 +19,7 @@
     "src/app/api/actividad/route.ts": 2,
     "src/app/api/salud/route.ts": 1
   },
-  "pantallas": {
-    "src/lib/dominio/censo/vista.ts": 2,
-    "src/lib/dominio/quirofano/causas.ts": 1,
-    "src/lib/navegacion/bloques.ts": 1,
-    "src/lib/navegacion/configuracion.ts": 1,
-    "src/lib/servidor/censo-impreso.ts": 1
-  },
+  "pantallas": {},
   "next": {
     "src/lib/datos/acceso.ts": 2,
     "src/lib/datos/censo/exigir-captura.ts": 2,
