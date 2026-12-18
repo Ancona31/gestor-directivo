@@ -75,6 +75,8 @@ import {
   type FiltroIncapacidad,
 } from "./ColaPorProgramar";
 import { DetalleCirugia, DetallePaciente, tituloCirugia, tituloPaciente } from "./Detalles";
+import { LeyendaColores } from "./LeyendaColores";
+import { DetalleNoRealizadas, tituloNoRealizadas } from "./NoRealizadas";
 import { ElegirAlSoltar, type SoltarEncima } from "./ElegirAlSoltar";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { HojaProgramar } from "./HojaProgramar";
@@ -123,6 +125,11 @@ export interface PropsTableroServicio {
   contexto: ContextoTablero;
   salas: readonly SalaTablero[];
   cirugias: readonly CirugiaTablero[];
+  /**
+   * 1141: suspendidas y canceladas de hoy y de días pasados, en su lugar (solo informativas: no
+   * ocupan nada). Van aparte de `cirugias`.
+   */
+  noRealizadas?: readonly CirugiaTablero[];
   colas: ColasTablero;
   acciones: AccionesTablero;
   /** Día que se abre (la semana que se programa). */
@@ -242,6 +249,8 @@ function llegadaDe(
 type Detalle =
   | { tipo: "cirugia"; id: string; ancla: HTMLElement }
   | { tipo: "paciente"; id: string; ancla: HTMLElement }
+  /** 1141: las suspendidas o canceladas de una franja. */
+  | { tipo: "no_realizadas"; ids: string[]; ancla: HTMLElement }
   | null;
 
 type Aviso = {
@@ -287,6 +296,7 @@ export function TableroServicio({
   contexto: ctx,
   salas,
   cirugias,
+  noRealizadas = [],
   colas,
   acciones,
   fechaInicial,
@@ -320,6 +330,8 @@ export function TableroServicio({
   const [filtro, setFiltro] = useState<FiltroIncapacidad>({ RT: false, EG: false });
   const [resaltado, setResaltado] = useState<string | null>(llegada.resaltado);
   const [detalle, setDetalle] = useState<Detalle>(null);
+  /** «Qué significa cada color» (1141): la leyenda, en una hoja. */
+  const [verColores, setVerColores] = useState(false);
   const [hoja, setHoja] = useState<{ pacienteId: string; lugar: LugarSala } | null>(null);
   const [elegir, setElegir] = useState<LugarSala | null>(null);
   /** «Toca al paciente y luego el turno»: el paciente elegido en el cajón. */
@@ -750,8 +762,25 @@ export function TableroServicio({
   const reimprimible = (c: CirugiaTablero) => c.salaId !== null && c.estado !== "realizada";
   const detCirugia = detalle?.tipo === "cirugia" ? cirugiaDe(detalle.id) : null;
   const detPaciente = detalle?.tipo === "paciente" ? pacienteDe(detalle.id) : null;
+  const detNoRealizadas =
+    detalle?.tipo === "no_realizadas" ? noRealizadas.filter((c) => detalle.ids.includes(c.id)) : [];
   const lugaresDe = (p: PacienteCola): LugarPropuesto[] =>
     pacienteMovible(p, ctx) ? proponerLugares(ctx, salas, cirugias, { cuantos: 3 }) : [];
+  /**
+   * «Reprogramar» de una suspendida que se ve en su lugar (1141): queda tomada para tocar el turno,
+   * como al llegar de «Solicitudes»; si todavía no se puede, se abre «Suspendidas» con ella.
+   */
+  function reprogramarSuspendida(p: PacienteCola) {
+    setDetalle(null);
+    if (pacienteMovible(p, ctx)) {
+      setEligiendo(p.id);
+      setCajon(false);
+    } else {
+      setPestana("suspendidas");
+      setResaltado(p.id);
+      setCajon(true);
+    }
+  }
   let det: { titulo: string; subtitulo?: string; cuerpo: ReactNode } | null = null;
   if (detCirugia)
     det = {
@@ -815,6 +844,34 @@ export function TableroServicio({
               </div>
             ) : null
           }
+        />
+      ),
+    };
+  else if (detNoRealizadas.length)
+    det = {
+      ...tituloNoRealizadas(detNoRealizadas),
+      cuerpo: (
+        <DetalleNoRealizadas
+          lista={detNoRealizadas}
+          salas={salas}
+          accion={(c) => {
+            // Reprogramar la suspendida: la misma cirugía, tomada de «Suspendidas» (sin recapturar).
+            const id = c.noRealizada?.reprogramable ? c.noRealizada.cirugiaId : null;
+            const p = id && ctx.puedeProgramar ? colas.suspendidas.find((x) => x.id === id) : null;
+            if (!p) return null;
+            return (
+              <div className="mt-2 flex justify-end px-2">
+                <Boton
+                  variante="relleno"
+                  tamano="compacto"
+                  data-reprogramar-no-realizada=""
+                  onClick={() => reprogramarSuspendida(p)}
+                >
+                  Reprogramar
+                </Boton>
+              </div>
+            );
+          }}
         />
       ),
     };
@@ -904,6 +961,9 @@ export function TableroServicio({
     movible,
     nuevas,
     alTocarCirugia: (c, ancla) => setDetalle({ tipo: "cirugia", id: c.id, ancla }),
+    noRealizadas,
+    alTocarNoRealizadas: (l, ancla) =>
+      setDetalle({ tipo: "no_realizadas", ids: l.map((c) => c.id), ancla }),
     alTocarHueco: (l) => setElegir({ fecha: l.fecha, salaId: l.salaId, inicioMin: l.inicioMin }),
     alVerDia: verDia,
   };
@@ -949,6 +1009,17 @@ export function TableroServicio({
       : []),
     ...(atajosDia && opcionesMenu.length ? (["separador"] as const) : []),
     ...opcionesMenu,
+    // La leyenda de colores (1141), al final del menú de siempre (la muestra no lo lleva).
+    ...(atajosDia || opcionesMenu.length
+      ? [
+          "separador" as const,
+          {
+            etiqueta: "Qué significa cada color",
+            icono: "info" as const,
+            alElegir: () => setVerColores(true),
+          },
+        ]
+      : []),
   ];
 
   const vistas: { v: VistaTablero; t: string }[] = [
@@ -1178,6 +1249,17 @@ export function TableroServicio({
       >
         {det?.cuerpo}
       </BurbujaDetalle>
+
+      <Hoja
+        abierto={verColores}
+        alCerrar={() => setVerColores(false)}
+        titulo="Colores del tablero"
+        tamano="chico"
+      >
+        <div className="qx px-1 pb-3">
+          <LeyendaColores modo="servicio" />
+        </div>
+      </Hoja>
 
       <HojaProgramar
         abierto={!!hoja}

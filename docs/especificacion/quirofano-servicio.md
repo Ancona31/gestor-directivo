@@ -101,8 +101,16 @@ Formulario corto, lista de ajustes:
   turquesa (como siempre); **operada** (cerrada como realizada, por QR o a mano) **verde**;
   **suspendida roja**; **cancelada roja y con el texto tachado**. El resultado se dice además con
   icono y burbuja («Operada», «Suspendida», «Cancelada»). Tokens `--color-cirugia-*` (claro y
-  oscuro). **Sin decidir:** hoy suspender o cancelar libera la programación, el evento sale del
-  tablero y su hueco queda libre; si debe seguir viéndose en su hueco lo decide Ángel.
+  oscuro).
+- **Suspendidas y canceladas en su lugar (Ángel, 18-dic; QT1, migración 1141):** suspender o
+  cancelar libera el hueco (se puede programar otra ahí), pero **hoy y en días pasados** se siguen
+  viendo **atenuadas en su lugar**: franja compacta en el borde de abajo de lo que haya ahí (la
+  cirugía real manda y se ve completa; el «Libre» sigue tocable), o sola en su hora si su lugar ya
+  no se dibuja. Suspendida roja con pausa; cancelada roja, tachada y con tache; «+N» si caen varias
+  sobre una real. Al tocar: causa, qué falta, quién y cuándo, y «Reprogramar» (la suspendida). En
+  días futuros no se ven. No cuentan para nada (encimarse, arrastre, hoja del día, publicación).
+- **«Libre» azul grisáceo (Ángel, 18-dic):** token `--color-hueco-libre` (el verde es solo
+  «operada»). Leyenda en «Más» → «Qué significa cada color».
 - Nombre de la cirugía en toda la app: día + turno + orden u hora («3 de diciembre, turno matutino,
   primera hora»).
 

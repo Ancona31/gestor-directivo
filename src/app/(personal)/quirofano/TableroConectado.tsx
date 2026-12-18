@@ -385,6 +385,7 @@ export function TableroConectado({
       contexto={datos.contexto}
       salas={datos.salas}
       cirugias={datos.cirugias}
+      noRealizadas={datos.noRealizadas}
       colas={datos.colas}
       acciones={acciones}
       fechaInicial={fechaInicial}

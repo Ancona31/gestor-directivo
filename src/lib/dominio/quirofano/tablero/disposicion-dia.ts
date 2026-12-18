@@ -1,5 +1,6 @@
 import { ventanaDeTurno, type Intervalo, type TurnoQuirurgico } from "../tiempo";
-import { elementosDelTurno, ventanaEnSala, type ElementoTurno } from "./ocupacion";
+import { noRealizadasDelTurno, piezasDeLaCelda, type PiezaCelda } from "./no-realizadas";
+import { elementosDelTurno, ventanaEnSala } from "./ocupacion";
 import type { CirugiaTablero, ContextoTablero, SalaTablero } from "./tipos";
 
 /**
@@ -9,13 +10,16 @@ import type { CirugiaTablero, ContextoTablero, SalaTablero } from "./tipos";
  * duración; si su contenido pide más alto, el renglón crece (nunca se encima con la siguiente ni se
  * recorta: regla del jefe, «cero colisiones»). Dos piezas que se cruzan en una misma sala (no debería
  * pasar: la base no lo deja) se apilan juntas en un solo grupo.
+ *
+ * Suspendidas y canceladas (1141): van ancladas a la pieza en cuyo lugar caen (`piezasDeLaCelda`);
+ * solo si no hay ninguna (un día que ya pasó) son pieza propia en su hora. No mueven nada más.
  */
 
 export interface GrupoDia {
   /** Índices de corte (de `cortes`) donde empieza y donde acaba. */
   desde: number;
   hasta: number;
-  elementos: ElementoTurno[];
+  elementos: PiezaCelda[];
 }
 
 export interface SalaEnSeccion {
@@ -38,8 +42,6 @@ export interface SeccionDia {
 /** Minutos de un renglón para dibujar 1 minuto ≈ `PX_POR_MINUTO` px (lo mínimo; crece si hace falta). */
 export const PX_POR_MINUTO = 1;
 
-const fin = (e: ElementoTurno) => (e.tipo === "cirugia" ? e.inicio + e.cirugia.duracionMin : e.fin);
-
 export function disposicionDia(
   ctx: Pick<
     ContextoTablero,
@@ -48,6 +50,7 @@ export function disposicionDia(
   salas: readonly SalaTablero[],
   cirugias: readonly CirugiaTablero[],
   fecha: string,
+  noRealizadas: readonly CirugiaTablero[] = [],
 ): SeccionDia[] {
   const out: SeccionDia[] = [];
   for (const h of ctx.turnos) {
@@ -63,15 +66,18 @@ export function disposicionDia(
         return {
           salaId: s.id,
           ventana: null,
-          piezas: [] as { a: number; b: number; e: ElementoTurno }[],
+          piezas: [] as { a: number; b: number; e: PiezaCelda }[],
         };
       // Lo de un día que ya pasó: solo las cirugías (los huecos ya no sirven).
-      const L = elementosDelTurno(ctx, s, cirugias, fecha, h.turno).filter(
-        (e) => e.tipo === "cirugia" || fecha >= ctx.hoy,
+      const L = piezasDeLaCelda(
+        elementosDelTurno(ctx, s, cirugias, fecha, h.turno).filter(
+          (e) => e.tipo === "cirugia" || fecha >= ctx.hoy,
+        ),
+        noRealizadasDelTurno(ctx, noRealizadas, s.id, fecha, h.turno),
       );
       const piezas = L.map((e) => {
         const a = recorte(e.inicio);
-        let b = recorte(fin(e));
+        let b = recorte(e.fin);
         if (b <= a) b = Math.min(W.fin, a + 15);
         return { a: b <= a ? a - 15 : a, b, e };
       });
@@ -94,7 +100,7 @@ export function disposicionDia(
       horas,
       salas: porSala.map(({ salaId, ventana, piezas }) => {
         const grupos: GrupoDia[] = [];
-        let actual: { a: number; b: number; elementos: ElementoTurno[] } | null = null;
+        let actual: { a: number; b: number; elementos: PiezaCelda[] } | null = null;
         for (const p of [...piezas].sort((x, y) => x.a - y.a || x.b - y.b)) {
           if (actual && p.a < actual.b) {
             actual.b = Math.max(actual.b, p.b);

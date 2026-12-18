@@ -531,12 +531,16 @@ test.describe("el jefe en computadora (1280)", () => {
       "listo_para_programar",
     );
 
-    // QC1: HOY la suspendida sale del tablero de su día (su hueco queda libre; lo decide Ángel).
+    // 1141 (Ángel, 18-dic): la suspendida libera su hueco (ya no es una cirugía del tablero), pero
+    // en su día se sigue viendo ATENUADA en su lugar, en rojo y con su palabra.
     await page.goto(`/quirofano?vista=dia&fecha=${sus.fecha}`);
     await expect(page.locator("[data-tablero]")).toBeVisible();
     await expect(
       page.locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Suspendida ${suf}` }),
     ).toHaveCount(0);
+    await expect(
+      page.locator(".qx-nr", { hasText: `Paciente Prueba Suspendida ${suf}` }),
+    ).toHaveAttribute("data-tipo-primera", "suspendida");
 
     // 3. Vuelve a «Suspendidas» con su causa y se reprograma arrastrándola (la misma cirugía).
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
@@ -592,12 +596,15 @@ test.describe("el jefe en computadora (1280)", () => {
     expect(
       psql(`select estado || '|' || requiere_protocolo from public.estancias where id = '${pCan}'`),
     ).toBe("en_evolucion|false");
-    // QC1: HOY la cancelada también sale del tablero de su día.
+    // 1141: la cancelada tampoco ocupa su hueco; en su día se ve atenuada y tachada en su lugar.
     await page.goto(`/quirofano?vista=dia&fecha=${can.fecha}`);
     await expect(page.locator("[data-tablero]")).toBeVisible();
     await expect(
       page.locator(".qx-cx[data-cirugia]", { hasText: `Paciente Prueba Cancelada ${suf}` }),
     ).toHaveCount(0);
+    await expect(
+      page.locator(".qx-nr", { hasText: `Paciente Prueba Cancelada ${suf}` }),
+    ).toHaveAttribute("data-tipo-primera", "cancelada");
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
     await abrirPorProgramar(page);
     await page.getByRole("button", { name: /^Suspendidas/ }).click();

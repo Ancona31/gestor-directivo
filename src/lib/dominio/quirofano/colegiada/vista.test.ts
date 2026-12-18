@@ -277,3 +277,57 @@ describe("vistaColegiado: el tablero colegiado con las piezas de «Mi servicio»
     if (r.ok) expect(r.inicioMin).not.toBe(660);
   });
 });
+
+describe("1141 · suspendidas y canceladas en el tablero colegiado", () => {
+  const conNr = tableroDeLaBase({
+    ...base,
+    no_realizadas: [
+      {
+        ...base.cirugias[1],
+        id: "nr",
+        inicio_min: 900,
+        estado: "suspendida",
+        movible: true,
+        no_realizada: {
+          tipo: "suspendida",
+          causa: "falta_insumos",
+          causa_texto: "Material · falta de insumos",
+          detalle: null,
+          que_falta: null,
+          quien: "Jefe Ortopedia",
+          cuando: "2026-12-14T15:40:00Z",
+          cirugia_id: "c-nr",
+          reprogramable: true,
+          del_servicio: false,
+        },
+      },
+      // Sin su causa no se muestra.
+      { ...base.cirugias[0], id: "sin", estado: "cancelada", no_realizada: null },
+    ],
+  });
+
+  it("van aparte de las cirugías, nunca movibles, con su servicio y su causa", () => {
+    expect(conNr.cirugias.map((c) => c.id)).toEqual(["a", "b"]);
+    expect(conNr.noRealizadas?.map((n) => n.cirugia.id)).toEqual(["nr"]);
+    expect(conNr.noRealizadas?.[0].cirugia.movible).toBe(false);
+    const v = vistaColegiado(conNr, SIN_FILTROS);
+    expect(v.cirugias.map((c) => c.id)).toEqual(["a", "b"]);
+    const [nr] = v.noRealizadas;
+    expect(nr).toMatchObject({
+      id: "nr",
+      estado: "suspendida",
+      noRealizada: { causa: "Material · falta de insumos", delServicio: false, cirugiaId: "c-nr" },
+      colegiada: { abreviatura: "ORT", servicio: "Ortopedia" },
+    });
+  });
+
+  it("los filtros también las alcanzan (sala recorta; servicio atenúa)", () => {
+    expect(vistaColegiado(conNr, { ...SIN_FILTROS, sala: "s3" }).noRealizadas).toHaveLength(0);
+    const v = vistaColegiado(conNr, { ...SIN_FILTROS, servicio: "uro" });
+    expect(v.noRealizadas[0].colegiada?.atenuada).toBe(true);
+  });
+
+  it("sin el campo (una lectura de antes), ninguna", () => {
+    expect(vistaColegiado(t, SIN_FILTROS).noRealizadas).toEqual([]);
+  });
+});

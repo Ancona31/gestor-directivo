@@ -36,10 +36,10 @@ export interface SalaTablero {
 /**
  * Estado que se ve de una cirugía. «programada» y «propuesta» vienen de `estado_programacion`;
  * «autorizada» (propuesta tras el cierre de la colegiada) y «realizada» los deriva la lectura.
- * «suspendida» y «cancelada» (QC1): la tarjeta ya sabe pintarlas (rojo; la cancelada, tachada),
- * pero HOY ninguna lectura de tablero las trae: suspender o cancelar libera la programación
- * (`liberada_en`), el evento sale del tablero y su hueco queda libre. Qué hacer con ellas en el
- * tablero lo decide Ángel.
+ * «suspendida» y «cancelada» (QC1; 1141, Ángel 18-dic: «Atenuadas en su hueco»): suspender o
+ * cancelar libera la programación y su hueco queda libre; las lecturas las traen APARTE
+ * (`no_realizadas`), solo de hoy y de días pasados, con el lugar que tenían. Nunca van en la lista de
+ * cirugías del tablero (no ocupan nada): se dibujan atenuadas junto a lo que hay en su lugar.
  */
 export type EstadoCirugiaTablero =
   "programada" | "propuesta" | "autorizada" | "realizada" | "suspendida" | "cancelada";
@@ -108,6 +108,29 @@ export interface CirugiaTablero {
   hojaImpresa?: boolean;
   notas?: string;
   version: number;
+  /**
+   * 1141: suspendida o cancelada que se ve atenuada en su lugar (solo hoy y días pasados). Solo
+   * informativa: no ocupa el hueco ni cuenta para nada.
+   */
+  noRealizada?: NoRealizada | null;
+}
+
+/** Lo que se dice de una cirugía suspendida o cancelada en el tablero (1141). */
+export interface NoRealizada {
+  tipo: "suspendida" | "cancelada";
+  /** «Material · falta de insumos». */
+  causa: string;
+  detalle: string | null;
+  queFalta: string | null;
+  /** Quién la registró y cuándo («18 dic 09:40»). */
+  quien: string;
+  cuando: string;
+  /** La cirugía (para reprogramarla: es la misma, sin recapturar). */
+  cirugiaId: string;
+  /** Suspendida que todavía espera fecha. */
+  reprogramable: boolean;
+  /** Tablero colegiado: es del servicio de Argus de la sesión. En «Mi servicio», siempre. */
+  delServicio: boolean;
 }
 
 /** Un compromiso de la junta sobre una cirugía (E4B). */

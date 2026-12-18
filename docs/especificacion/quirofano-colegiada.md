@@ -131,8 +131,10 @@ semana; se puede configurar más de una, cada una con su rango.
   marcas (propuesta / autorizada, material, sangre, compromiso pendiente, cambio posterior).
   - **Ángel, 17-dic (QC1):** «el evento tiene un chip de un color del servicio, pero el evento global
     debe ser del color del estado». El evento: programada (también autorizada o en sala propia)
-    pizarra, propuesta morada, operada verde (suspendida roja y cancelada roja tachada, si un día se
-    muestran); el servicio, un chip con su abreviatura sobre su color. Leyenda «Colores» en Filtros.
+    pizarra, propuesta morada, operada verde; el servicio, un chip con su abreviatura sobre su
+    color. Leyenda «Colores» en Filtros (con suspendida, cancelada y «Libre»).
+  - **Ángel, 18-dic (QT1, 1141):** suspendidas y canceladas de hoy y días pasados atenuadas en su
+    lugar, con el chip del servicio, igual que en «Mi servicio»; «Libre» azul grisáceo.
 - Dueño de cada tramo a la vista («Ortopedia», «Colegiada», «Disponible», «No se ofrece»).
 - Filtros: servicio, usuario («mis cirugías»), sala, día. Huecos libres resaltados.
 - Encabezado con el momento del ciclo («Carga preliminar · la junta es el jueves 12:00»).
