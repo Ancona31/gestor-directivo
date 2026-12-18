@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
+import { esperarHidratacion } from "./reposo";
 
 /**
  * Apoyo del paso de recorte (src/componentes/fotos/RecorteDocumento.tsx): imágenes SINTÉTICAS
@@ -119,6 +120,21 @@ export async function fotoDeHoja(
 
 /** El paso de recorte abierto. */
 export const pasoRecorte = (page: Page) => page.locator("dialog[data-recorte][open]");
+
+/**
+ * Estudio de imagen: el recorte abre en el marco recto (Ángel, 18 dic). Toca «Enderezar hoja» y
+ * espera los cuatro puntos (la hoja se busca en ese toque).
+ */
+export async function enderezarHoja(page: Page) {
+  const paso = pasoRecorte(page);
+  await expect(paso).toHaveAttribute("data-modo-recorte", "marco", { timeout: 20_000 });
+  const boton = paso.getByRole("button", { name: "Enderezar hoja" });
+  await expect(boton).toBeEnabled({ timeout: 20_000 });
+  await esperarHidratacion(boton);
+  await boton.click();
+  await expect(paso).toHaveAttribute("data-modo-recorte", "hoja");
+  await expect(paso.locator("[data-esquina]")).toHaveCount(4);
+}
 
 /** Espera el recorte con la hoja detectada (o no) y toca "Usar así". */
 export async function usarRecorte(

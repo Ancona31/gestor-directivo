@@ -26,6 +26,7 @@ import {
 import {
   HOJA_EN_PERSPECTIVA,
   elegirCamara,
+  enderezarHoja,
   fotoDeHoja,
   jpegDePdf,
   pasoRecorte,
@@ -33,6 +34,7 @@ import {
   revisarDocumento,
   usarRecorte,
 } from "./apoyo/recorte";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { abrirBloque } from "./apoyo/tarjeta";
 
 // Recorte del documento después de la foto y foto al completar VPO, VPA y ECG
@@ -210,9 +212,13 @@ test("estudio: propone las esquinas de la hoja, endereza y guarda solo el docume
   });
   // Por omisión la foto completa (radiografía en pantalla); "Recortar" está a un toque.
   await recortarEstudio(page);
-  // Paso de recorte: la hoja se encontró y las esquinas están sobre ella (< 2.5 %).
+  // Estudio de imagen: abre en el marco recto, sin buscar la hoja (Ángel, 18 dic).
   const paso = pasoRecorte(page);
   await expect(paso.getByRole("heading", { name: "Recortar el estudio" })).toBeVisible();
+  await expect(paso.locator("[data-marco]")).toBeVisible({ timeout: 20_000 });
+  await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toHaveCount(0);
+  // «Enderezar hoja»: la hoja se encontró y las esquinas están sobre ella (< 2.5 %).
+  await enderezarHoja(page);
   await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible();
   const { r } = await esquinas(page);
   r.forEach((p, i) => {
@@ -255,6 +261,8 @@ test("gestos del recorte: arrastre 1:1 con lupa, flechas, toda la foto y tomar o
   });
   await recortarEstudio(page);
   const paso = pasoRecorte(page);
+  // Estudio: abre en el marco; los cuatro puntos, con «Enderezar hoja».
+  await enderezarHoja(page);
   await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible();
   const antes = await esquinas(page);
   const b = await paso.locator('[data-esquina="0"]').boundingBox();
@@ -289,7 +297,8 @@ test("gestos del recorte: arrastre 1:1 con lupa, flechas, toda la foto y tomar o
   await paso.getByRole("button", { name: "Ajustar a la hoja" }).click();
   await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible();
 
-  // Tomar otra: la cámara se abre desde el mismo paso; una foto sin hoja arranca en el margen.
+  // Tomar otra: la cámara se abre desde el mismo paso y sigue en «Enderezar hoja»; una foto sin
+  // hoja arranca en el margen.
   const [selector] = await Promise.all([
     page.waitForEvent("filechooser"),
     paso.getByRole("button", { name: "Tomar otra" }).click(),
@@ -317,6 +326,153 @@ test("gestos del recorte: arrastre 1:1 con lupa, flechas, toda la foto y tomar o
   await expect(paso).toHaveCount(0);
   await expect(tarjeta.getByText("Foto completa.", { exact: false })).toBeVisible();
   expect(await adjuntosDe(estanciaId)).toHaveLength(0);
+  await ctx.close();
+});
+
+/** El marco recto en px de pantalla, relativo a la foto mostrada (y la foto). */
+async function marco(page: Page) {
+  const caja = (await pasoRecorte(page).locator("canvas[data-vista-recorte]").boundingBox())!;
+  const m = (await pasoRecorte(page).locator("[data-marco]").boundingBox())!;
+  return { x: m.x - caja.x, y: m.y - caja.y, ancho: m.width, alto: m.height, caja };
+}
+
+test("estudio en marco recto: mover, estirar, teclado, Cuadrado 1:1, Enderezar hoja ↔ Volver al marco y Usar así guarda el recorte", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Recorte Marco";
+  const { j, estanciaId } = await servicio(nombre);
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, estanciaId, nombre, "estudios");
+  await f.getByRole("button", { name: "Agregar estudio" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
+  await tarjeta.locator('input[data-entrada="camara"]').setInputFiles({
+    name: "foto.jpg",
+    mimeType: "image/jpeg",
+    buffer: await fotoDeHoja(page),
+  });
+  await recortarEstudio(page);
+  const paso = pasoRecorte(page);
+
+  // Abre en el marco recto con el margen de siempre (8 %), forma Libre y sin puntos ni lupa.
+  await expect(paso).toHaveAttribute("data-modo-recorte", "marco");
+  await expect(paso.locator("[data-marco]")).toBeVisible({ timeout: 20_000 });
+  await expect(paso.getByText("Arrastra el marco para moverlo", { exact: false })).toBeVisible();
+  await expect(paso.locator("[data-esquina]")).toHaveCount(0);
+  await expect(paso.getByRole("button", { name: "Libre" })).toHaveAttribute("aria-pressed", "true");
+  await esperarHidratacion(paso.locator("[data-marco]"));
+  const m0 = await marco(page);
+  expect(m0.x / m0.caja.width).toBeCloseTo(0.08, 2);
+  expect(m0.y / m0.caja.height).toBeCloseTo(0.08, 2);
+  expect(m0.ancho / m0.caja.width).toBeCloseTo(0.84, 2);
+
+  // Mover: se arrastra desde dentro y sigue al dedo 1:1, sin cambiar de tamaño; tercios a la vista.
+  const cx = m0.caja.x + m0.x + m0.ancho / 2;
+  const cy = m0.caja.y + m0.y + m0.alto / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 15, cy + 10, { steps: 4 });
+  await page.mouse.move(cx + 30, cy + 20, { steps: 4 });
+  await page.mouse.up();
+  const m1 = await marco(page);
+  expect(m1.x - m0.x).toBeCloseTo(30, -0.5);
+  expect(m1.y - m0.y).toBeCloseTo(20, -0.5);
+  expect(m1.ancho).toBeCloseTo(m0.ancho, 0);
+  expect(m1.alto).toBeCloseTo(m0.alto, 0);
+
+  // Estirar desde la esquina inferior derecha: la superior izquierda queda fija.
+  const se = (await paso.locator('[data-esquina-marco="2"]').boundingBox())!;
+  const sx = se.x + se.width / 2;
+  const sy = se.y + se.height / 2;
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  await page.mouse.move(sx - 40, sy - 30, { steps: 6 });
+  await page.mouse.up();
+  const m2 = await marco(page);
+  expect(m2.x).toBeCloseTo(m1.x, 0);
+  expect(m2.y).toBeCloseTo(m1.y, 0);
+  expect(m1.ancho - m2.ancho).toBeCloseTo(40, -0.5);
+  expect(m1.alto - m2.alto).toBeCloseTo(30, -0.5);
+
+  // Teclado: el marco se mueve con las flechas y una esquina lo estira.
+  await paso.getByRole("button", { name: "Marco de recorte" }).focus();
+  for (let k = 0; k < 5; k++) await page.keyboard.press("ArrowLeft");
+  const m3 = await marco(page);
+  expect(m3.x).toBeLessThan(m2.x - 5);
+  expect(m3.ancho).toBeCloseTo(m2.ancho, 0);
+  await paso.getByRole("button", { name: "Esquina superior izquierda del marco" }).focus();
+  for (let k = 0; k < 5; k++) await page.keyboard.press("ArrowUp");
+  const m4 = await marco(page);
+  expect(m4.alto).toBeGreaterThan(m3.alto + 5);
+
+  // Toda la foto ↔ Restablecer (regresa al marco de antes).
+  await paso.getByRole("button", { name: "Toda la foto" }).click();
+  await expect(paso.getByText("Se usará la foto completa.")).toBeVisible();
+  const toda = await marco(page);
+  expect(toda.x).toBeCloseTo(0, 0);
+  expect(toda.ancho).toBeCloseTo(toda.caja.width, 0);
+  await paso.getByRole("button", { name: "Restablecer" }).click();
+  await expect(paso.getByText("Arrastra el marco", { exact: false })).toBeVisible();
+  expect((await marco(page)).ancho).toBeCloseTo(m4.ancho, 0);
+
+  // Cuadrado: el más grande que cabe en el marco, centrado, y sigue 1:1 al estirar.
+  await paso.getByRole("button", { name: "Cuadrado" }).click();
+  await expect(paso.getByRole("button", { name: "Cuadrado" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(paso.getByText("Arrastra el cuadro para moverlo", { exact: false })).toBeVisible();
+  const c0 = await marco(page);
+  expect(c0.ancho).toBeCloseTo(c0.alto, 0);
+  expect(c0.ancho).toBeCloseTo(Math.min(m4.ancho, m4.alto), 0);
+  const ne = (await paso.locator('[data-esquina-marco="1"]').boundingBox())!;
+  await page.mouse.move(ne.x + ne.width / 2, ne.y + ne.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(ne.x + ne.width / 2 - 30, ne.y + ne.height / 2 + 30, { steps: 6 });
+  await page.mouse.up();
+  const c1 = await marco(page);
+  expect(c1.ancho).toBeCloseTo(c1.alto, 0);
+  expect(c0.ancho - c1.ancho).toBeCloseTo(30, -0.5);
+
+  // «Enderezar hoja»: los cuatro puntos con la hoja encontrada; «Volver al marco» lo deja igual.
+  await enderezarHoja(page);
+  await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible();
+  await expect(paso.locator("[data-marco]")).toHaveCount(0);
+  await expect(paso.getByRole("button", { name: "Cuadrado" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await paso.getByRole("button", { name: "Volver al marco" }).click();
+  await expect(paso).toHaveAttribute("data-modo-recorte", "marco");
+  await expect(paso.getByRole("button", { name: "Cuadrado" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const c2 = await marco(page);
+  expect(c2.ancho).toBeCloseTo(c1.ancho, 0);
+  // Tocar Libre o Cuadrado desde la hoja también regresa al marco.
+  await paso.getByRole("button", { name: "Enderezar hoja" }).click();
+  await expect(paso).toHaveAttribute("data-modo-recorte", "hoja");
+  await paso.getByRole("button", { name: "Cuadrado" }).click();
+  await expect(paso).toHaveAttribute("data-modo-recorte", "marco");
+  await expect(paso.locator("[data-marco]")).toBeVisible();
+
+  // «Usar así»: guarda el recorte recto, cuadrado (sin perspectiva).
+  await usarRecorte(page);
+  await expect(tarjeta.getByText("Recortada.", { exact: false })).toBeVisible();
+  await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
+  await expect(tarjeta).toBeHidden({ timeout: 20_000 });
+  await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(1);
+  const { bytes, mime } = await descargar((await adjuntosDe(estanciaId))[0].archivo_id);
+  expect(mime).toBe("image/jpeg");
+  const r = await revisarDocumento(page, bytes);
+  expect(Math.abs(r.ancho - r.alto), JSON.stringify(r)).toBeLessThanOrEqual(2);
+  expect(Math.max(r.ancho, r.alto)).toBeLessThanOrEqual(2000);
+  // Del tamaño del cuadro en la foto (1500 × 2000), no de la foto entera.
+  expect(r.ancho / 1500).toBeCloseTo(c2.ancho / c2.caja.width, 1);
   await ctx.close();
 });
 
@@ -676,6 +832,7 @@ test("teléfono (Chromium, toque real): arrastrar una esquina no desplaza la pá
   });
   await recortarEstudio(page);
   const paso = pasoRecorte(page);
+  await enderezarHoja(page);
   await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible();
   const antes = await esquinas(page);
   const b = await paso.locator('[data-esquina="2"]').boundingBox();
@@ -745,6 +902,8 @@ test("iPhone (WebKit, 390 px): estudio, documento y VPA con foto → recorte →
       await captura(page, `00-estudio-foto-completa-${sufijo}`);
       await tarjeta.getByRole("button", { name: "Recortar" }).click();
       const paso = pasoRecorte(page);
+      await captura(page, `01-recorte-estudio-marco-${sufijo}`);
+      await enderezarHoja(page);
       await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toBeVisible({
         timeout: 20_000,
       });

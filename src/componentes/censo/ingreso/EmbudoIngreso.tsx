@@ -70,6 +70,7 @@ import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import {
   COMPLEMENTO_MAX,
   ETIQUETA_LADO,
+  repiteDescripcionOficial,
   formatoDiagnostico,
   ladoDeTexto,
   ETIQUETA_RESULTADO_VALORACION,
@@ -125,6 +126,7 @@ import {
   datosEnBlanco,
   definicionIngreso,
   definicionesLabs,
+  flujoAlRetomar,
   edadDe,
   estadoPrevisto,
   formatoLab,
@@ -145,6 +147,7 @@ import {
   nssOk,
   obligatoriosOk,
   obligatoriosSalvoMaterial,
+  operacionOk,
   materialOk,
   pedidoHbPosqx,
   pendientesPrevistos,
@@ -730,11 +733,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     // Las fotos no se guardan en el borrador: al retomar se toman otra vez (datosDeBorrador).
     setFotosLesion([]);
     setFotosResultado([]);
+    const dRetomado = datosDeBorrador(c.d);
     enviar({
       tipo: "reiniciar",
       estado: {
-        d: datosDeBorrador(c.d),
-        flujo: c.flujo,
+        d: dRetomado,
+        // Borradores de antes del complemento obligatorio de la cirugía: se vuelve a preguntar.
+        flujo: flujoAlRetomar(def, dRetomado, c.flujo),
         dir: 0,
         kp: "",
         ocupado: false,
@@ -1588,30 +1593,44 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           pregunta: "¿Qué cirugía se le hizo?",
           ayuda: "Queda registrada como cirugía de urgencia de la guardia en Quirófano.",
           contenido: (
-            // El buscador de procedimientos de Quirófano (solo cirugías, jerga del cirujano y
-            // sugerencias), el mismo de «Solicitar cirugía de urgencia».
-            <BuscadorProcedimiento
-              buscar={buscarOperacionExterna}
-              codigo={
-                d.operacion
-                  ? { codigo: d.operacion.cie9, descripcion: d.operacion.descripcion }
-                  : null
-              }
-              texto={d.operacionTexto ?? ""}
-              alCambiar={({ codigo, texto }) =>
-                cambiar((x) => ({
-                  ...x,
-                  operacion: codigo
-                    ? { cie9: codigo.codigo, descripcion: codigo.descripcion }
-                    : null,
-                  operacionTexto: texto,
-                }))
-              }
-              autoFocus
-            />
+            <>
+              {/* El buscador de procedimientos de Quirófano (solo cirugías, jerga del cirujano y
+                  sugerencias), el mismo de «Solicitar cirugía de urgencia». */}
+              <BuscadorProcedimiento
+                buscar={buscarOperacionExterna}
+                codigo={
+                  d.operacion
+                    ? { codigo: d.operacion.cie9, descripcion: d.operacion.descripcion }
+                    : null
+                }
+                texto={d.operacionTexto ?? ""}
+                alCambiar={({ codigo, texto }) =>
+                  cambiar((x) => ({
+                    ...x,
+                    operacion: codigo
+                      ? { cie9: codigo.codigo, descripcion: codigo.descripcion }
+                      : null,
+                    operacionTexto: texto,
+                  }))
+                }
+                autoFocus
+              />
+              {/* El aviso es del embudo (el buscador es de Quirófano): por qué no se continúa. */}
+              {d.operacion && !operacionOk(d) ? (
+                <p
+                  className="mx-1.5 text-subencabezado text-texto-secundario"
+                  data-falta="complemento-operacion"
+                >
+                  {repiteDescripcionOficial(d.operacionTexto, d.operacion.descripcion)
+                    ? "El complemento no puede ser solo el nombre del código: escribe la cirugía como la dices tú (técnica, niveles, lado)."
+                    : "Complemento obligatorio: escribe la cirugía como la dices tú (técnica, niveles, lado)."}
+                </p>
+              ) : null}
+            </>
           ),
+          // El complemento es obligatorio (decisión de Ángel): sin él no se continúa.
           pie: (
-            <BotonPie id="f-operacion" disabled={!d.operacion} onClick={() => listo()}>
+            <BotonPie id="f-operacion" disabled={!operacionOk(d)} onClick={() => listo()}>
               Continuar
             </BotonPie>
           ),
@@ -3444,7 +3463,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                           : "—"
                       }
                       detalle={d.operacion ? `CIE-9 ${d.operacion.cie9}` : undefined}
-                      etiqueta={etiquetaObligatorio(!!d.operacion)}
+                      etiqueta={etiquetaObligatorio(operacionOk(d))}
                       onClick={editar("operacion")}
                     />
                     <FilaResumen

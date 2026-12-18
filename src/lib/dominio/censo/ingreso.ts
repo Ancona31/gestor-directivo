@@ -49,7 +49,7 @@ import {
   type CargoOtroServicio,
   type VueltaDeOtroServicio,
 } from "@/lib/dominio/censo";
-import { complementoValido } from "@/lib/dominio/censo/diagnostico";
+import { complementoDeCodigoValido, complementoValido } from "@/lib/dominio/censo/diagnostico";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { nivelGlucosa } from "@/lib/dominio/glucosa";
@@ -729,13 +729,23 @@ export function pideMaterial(d: DatosEmbudoIngreso): boolean {
 export const materialOk = (d: DatosEmbudoIngreso) =>
   !pideMaterial(d) || d.material === "si" || d.material === "no";
 
-/** La urgencia sin registrar necesita cirujano, diagnóstico (CIE-10), operación (CIE-9) y motivo. */
+/**
+ * La operación de la urgencia sin registrar: su código CIE-9 y el complemento del médico,
+ * obligatorio (decisión de Ángel): de 3 a 300 letras y no solo el nombre oficial del código.
+ */
+export const operacionOk = (d: Pick<DatosEmbudoIngreso, "operacion" | "operacionTexto">) =>
+  !!d.operacion && complementoDeCodigoValido(d.operacionTexto, d.operacion.descripcion);
+
+/**
+ * La urgencia sin registrar necesita cirujano, diagnóstico (CIE-10), operación (CIE-9 con su
+ * complemento) y motivo.
+ */
 export function urgenciaOk(d: DatosEmbudoIngreso): boolean {
   if (!urgenciaSinRegistro(d) || urgenciaRegistrada(d)) return true;
   return (
     !!d.cirujano &&
     !!d.dx &&
-    !!d.operacion &&
+    operacionOk(d) &&
     !!d.motivoUrg &&
     (d.motivoUrg !== "otro" || (d.motivoUrgTexto ?? "").trim().length >= 3)
   );
@@ -1706,8 +1716,9 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
               diagnosticoCie10: d.dx.cie10,
               diagnosticoTexto: d.complemento.trim().replace(/\s+/g, " ") || undefined,
               procedimientoCie9: op.cie9,
-              procedimientoTexto:
-                (d.operacionTexto ?? "").trim().replace(/\s+/g, " ") || op.descripcion,
+              // Solo lo que escribió el médico (obligatorio): nunca se rellena con el nombre
+              // oficial del código.
+              procedimientoTexto: (d.operacionTexto ?? "").trim().replace(/\s+/g, " ") || undefined,
               motivo: d.motivoUrg,
               motivoTexto:
                 d.motivoUrg === "otro" ? (d.motivoUrgTexto ?? "").trim() || undefined : undefined,
