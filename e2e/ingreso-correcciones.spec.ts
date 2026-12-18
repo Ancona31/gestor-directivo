@@ -166,13 +166,19 @@ test("urgencias: cama primero, sin cama con la hora, labs de tres meses y radiog
   expect(b).toHaveLength(1);
   expect(Date.now() - Date.parse(b[0].tomado_en)).toBeGreaterThan(90 * 86_400_000);
 
-  // 15 · En la ficha, «Agregar pendiente» a la vista y a un toque.
+  // 15 · En la ficha, «Agregar pendiente» a la vista y a un toque. En el teléfono la placa va
+  // arriba (Ángel, 18 dic: identificación, placas y luego el botón azul con las acciones) y aun
+  // así, al abrir, el botón se ve entero sin desplazar.
   await page.goto(`/censo?paciente=${e.id}`);
   await page.waitForLoadState("load");
   const ficha = page.getByRole("dialog", { name: nombre, exact: true });
   const agregar = ficha.getByRole("button", { name: "Agregar pendiente" });
   await expect(agregar).toHaveCount(1);
-  await expect(agregar).toBeInViewport();
+  await expect(agregar).toBeInViewport({ ratio: 1 });
+  await expect(ficha.locator("[data-cuerpo-tarjeta]")).toHaveJSProperty("scrollTop", 0);
+  const placas = ficha.locator("[data-placas-tarjeta]");
+  await expect(placas).toBeInViewport();
+  expect((await placas.boundingBox())!.y).toBeLessThan((await agregar.boundingBox())!.y);
   await captura(page, "05-ficha-agregar-pendiente-390");
   await agregar.click();
   await expect(page.getByRole("dialog", { name: "Agregar pendiente" })).toBeVisible();

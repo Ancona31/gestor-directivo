@@ -27,7 +27,15 @@ interface Avance {
   confirmada?: boolean;
 }
 
-export function useFotosDeEstudio() {
+export function useFotosDeEstudio({
+  refrescar = true,
+}: {
+  /**
+   * Refrescar la ruta al confirmar cada foto (por omisión, sí). El cierre de la cirugía no: su
+   * ruta ya cerrada mostraría «Cerrada» en lugar de la pantalla final del cierre.
+   */
+  refrescar?: boolean;
+} = {}) {
   const [fase, setFase] = useState<FaseFotosEstudio>("idle");
   const [progreso, setProgreso] = useState(0);
   const [error, setError] = useState<{ texto: string; reintentable: boolean } | null>(null);
@@ -91,7 +99,7 @@ export function useFotosDeEstudio() {
             a.subida = true;
           }
           if (!a.confirmada) {
-            const c = await confirmarAdjuntoAccion(a.archivoId);
+            const c = await confirmarAdjuntoAccion(a.archivoId, refrescar);
             if (!c.ok) {
               const conRef = /\(ref\.:/.test(c.error) ? c.error : `${c.error} (ref.: confirmacion)`;
               return fallar(conRef, !c.sesionVencida);
@@ -119,7 +127,7 @@ export function useFotosDeEstudio() {
       setFase("listo");
       return true;
     },
-    [fallar],
+    [fallar, refrescar],
   );
 
   const reiniciar = useCallback(() => {

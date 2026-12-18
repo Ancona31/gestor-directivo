@@ -1317,11 +1317,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
 
   return (
     <div className="flex flex-col" data-ficha-tarjeta={p.estancia_id}>
-      {/* Arriba: quién es, qué tiene y su placa (maqueta: «Antes/después arriba»). En lo angosto,
-          lo que sigue y las acciones antes que las placas: «Agregar pendiente» a la vista y a un
-          toque al abrir (ronda de ingreso, punto 15). */}
+      {/* Arriba: quién es, qué tiene y su placa (maqueta: «Antes/después arriba»). En lo angosto
+          (Ángel, 18 dic, maqueta «A · Placa arriba»): identificación, placas y luego el botón azul
+          con las acciones rápidas; todo cabe en la primera pantalla del teléfono, así que
+          «Agregar pendiente» sigue a la vista y a un toque al abrir (ronda de ingreso, punto 15). */}
       <div className="@container border-b border-separador bg-superficie px-4 py-4 sm:px-5">
-        <div className="grid gap-4 [grid-template-areas:'ident'_'paso'_'placas'] @min-[46rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] @min-[46rem]:gap-x-5 @min-[46rem]:[grid-template-areas:'ident_placas'_'paso_placas']">
+        <div className="grid gap-4 [grid-template-areas:'ident'_'placas'_'paso'] @min-[46rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] @min-[46rem]:gap-x-5 @min-[46rem]:[grid-template-areas:'ident_placas'_'paso_placas']">
           <div className="flex min-w-0 flex-col gap-2.5 [grid-area:ident]">
             <div className="flex items-center gap-3">
               <CajaCama

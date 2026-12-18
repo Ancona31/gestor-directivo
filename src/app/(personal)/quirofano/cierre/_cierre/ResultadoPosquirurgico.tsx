@@ -35,7 +35,9 @@ const SIN_RESPUESTA = "No hubo respuesta del servidor.";
 export function useResultadoPosquirurgico() {
   const [eleccion, setEleccion] = useState<EleccionResultado>(null);
   const [fotos, setFotos] = useState<FotoTomada[]>([]);
-  const subida = useFotosDeEstudio();
+  // Sin refrescar la ruta: la cirugía ya está cerrada y el refresco cambiaría el formulario (con
+  // su pantalla final) por la vista de «Cerrada».
+  const subida = useFotosDeEstudio({ refrescar: false });
   const destino = useRef<{ pendienteId: string; estanciaId: string } | null>(null);
 
   const guardar = useCallback(

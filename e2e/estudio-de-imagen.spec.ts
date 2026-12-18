@@ -7,6 +7,7 @@ import {
   estudioDeImagen,
   FOTO_ESTUDIO,
   irAlCensoTrasIngresar,
+  materialSiLoPide,
   nssFicticio,
   sembrarCensoIngreso,
   type ServicioCenso,
@@ -36,6 +37,7 @@ const embudo = (page: Page) => page.getByRole("dialog");
 const actual = (page: Page) => embudo(page).locator("[data-paso]:not([data-saliente])");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
+const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 
 let s: ServicioCenso;
 test.beforeAll(async () => {
@@ -66,9 +68,14 @@ async function hastaLasFotos(page: Page, nombre: string) {
 async function terminar(page: Page) {
   await opcion(page, /^Espera cama en urgencias/).click();
   await opcion(page, /^Acaba de llegar/).click();
+  // El toque avanza a los 170 ms y, mientras, el embudo está ocupado: «Ir al resumen» antes de
+  // que llegue la siguiente pregunta no hace nada (como en espera-cama.spec).
+  await expect(pregunta(page)).not.toHaveText("¿Desde qué hora está en urgencias?");
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
     .click();
+  await materialSiLoPide(page);
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await opcion(page, "Ingresar al censo").click();
   await irAlCensoTrasIngresar(page);
 }
