@@ -23,7 +23,8 @@
  *    mientras se arrastra); forma Libre o Cuadrado (1:1). Sin lupa ni detección: la hoja se
  *    busca solo al tocar «Enderezar hoja». Con teclado: el marco y cada esquina son botones que
  *    se mueven con las flechas (Mayús: pasos grandes). La geometría es pura (recorte.ts).
- *  Quien llama elige con qué modo abre (`modoInicial`); los documentos en papel, en la hoja.
+ *  Quien llama elige con qué modo abre (`modoInicial`) con `modoDeRecorte` (src/lib/dominio/censo/
+ *  recorte-fotos.ts): los documentos en papel, en la hoja; estudios y curación, en el marco.
  */
 import {
   useCallback,
@@ -69,6 +70,7 @@ import {
   type FotoPreparada,
 } from "@/lib/archivos/recortar";
 import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
+import type { ModoRecorte } from "@/lib/dominio/censo/recorte-fotos";
 
 const NOMBRES = [
   "superior izquierda",
@@ -100,7 +102,7 @@ const CURSOR_ZONA: Record<ZonaMarco, string> = {
 };
 
 /** Con qué abre: el marco recto (estudios de imagen) o los cuatro puntos de la hoja (papel). */
-export type ModoRecorte = "marco" | "hoja";
+export type { ModoRecorte };
 
 export interface PropsRecorte {
   /** La foto recién tomada o elegida; con foto, el paso está abierto. */

@@ -370,6 +370,10 @@ for (const ancho of [390, 1440] as const) {
     await (
       await elegir
     ).setFiles({ name: "hoja.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) });
+    // Papel: el recorte abre en la hoja (cuatro puntos), no en el marco de los estudios.
+    await expect(pasoRecorte(page)).toHaveAttribute("data-modo-recorte", "hoja", {
+      timeout: 20_000,
+    });
     await expect(pasoRecorte(page).getByText("Se encontró la hoja.", { exact: false })).toBeVisible(
       {
         timeout: 20_000,

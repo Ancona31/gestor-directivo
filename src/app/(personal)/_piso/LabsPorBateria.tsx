@@ -17,6 +17,7 @@ import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { CapturaBateria } from "@/componentes/censo/bateria/CapturaBateria";
 import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
@@ -362,6 +363,7 @@ function HojaDeBateria({
       <RecorteDocumento
         foto={foto}
         titulo="Recortar · Hoja de laboratorio"
+        modoInicial={modoDeRecorte("hoja_laboratorio")}
         ladoSalida={1600}
         alUsar={(b) => {
           setFoto(null);
@@ -670,6 +672,7 @@ export function CapturarLabs({
       <RecorteDocumento
         foto={tomada}
         titulo="Recortar · Hoja de laboratorio"
+        modoInicial={modoDeRecorte("hoja_laboratorio")}
         ladoSalida={1600}
         alUsar={(r) => {
           setTomada(null);

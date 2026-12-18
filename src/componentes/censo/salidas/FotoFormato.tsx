@@ -11,6 +11,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { Boton, TarjetaNota } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 
 export const TITULO_FORMATO_ALTA_VOLUNTARIA = "Formato de alta voluntaria firmado";
@@ -110,6 +111,7 @@ export function FotoFormato({ estanciaId }: { estanciaId: string }) {
       <RecorteDocumento
         foto={recortar}
         titulo="Recortar el formato"
+        modoInicial={modoDeRecorte("formato_egreso")}
         ladoSalida={1600}
         alUsar={(b) => {
           setRecortar(null);
