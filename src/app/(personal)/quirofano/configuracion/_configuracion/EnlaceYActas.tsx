@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { Alerta, Boton, Icono, Interruptor } from "@/componentes/ui";
+import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { BotonesEnlace } from "@/componentes/quirofano/CompartirEnlace";
 import type { Actas, ResumenActa } from "@/lib/datos/quirofano/colegiada-directorio";
 import {
@@ -10,6 +11,8 @@ import {
   textoSemana,
   type EstadoEnlace,
 } from "@/lib/dominio/quirofano/acta-colegiada";
+import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
+import { comprimirFoto } from "@/lib/archivos/comprimir";
 import {
   enlacePublicoAccion,
   envioAutomaticoAccion,
@@ -34,6 +37,9 @@ import "./personas.css";
  *  - Actas: cada una se guardó tal como se generó al cerrar; se imprime y se firma a mano. El
  *    moderador genera el anexo con los cambios posteriores y sube (opcional) la foto del acta
  *    firmada. Quien ve la colegiada las imprime.
+ *  - La foto del acta pasa por el mismo recorte de Piso (RecorteDocumento): abre en los cuatro
+ *    puntos para enderezar la hoja, con el marco recto (libre o cuadrado) a un toque; «Usar así»
+ *    la comprime como una página de documento de Piso y la sube. Un PDF se sube tal cual.
  */
 export function EnlaceYActas({
   enlace: enlaceInicial,
@@ -267,7 +273,35 @@ function TarjetaActa({
 }) {
   const [ocupado, setOcupado] = useState(false);
   const archivo = useRef<HTMLInputElement>(null);
+  // Foto recién elegida, en el paso de recorte: lo que se sube es solo el acta, enderezada.
+  const [recortar, setRecortar] = useState<File | null>(null);
   const semana = textoSemana(a.desde, a.hasta);
+
+  async function subir(f: File) {
+    setOcupado(true);
+    let foto = f;
+    if (f.type !== "application/pdf") {
+      // Como una página de documento de Piso (Adjuntos.tsx, SubirDocumento).
+      const jpeg = await comprimirFoto(f, { ladoMaximo: 1600, calidad: 0.72 }).catch(() => null);
+      if (!jpeg) {
+        setOcupado(false);
+        return avisar({ titulo: "No se pudo preparar la foto. Tómala de nuevo.", tono: "rojo" });
+      }
+      foto = new File([jpeg], "acta-firmada.jpg", { type: "image/jpeg" });
+    }
+    const datos = new FormData();
+    datos.set("acta", a.id);
+    datos.set("foto", foto);
+    const r = await subirFotoActaAccion(datos).catch(fallaDeAccion);
+    setOcupado(false);
+    if (!r?.ok)
+      return avisar({
+        titulo: r?.error ?? "No se pudo subir la foto.",
+        tono: "rojo",
+      });
+    avisar({ titulo: "Foto del acta guardada." });
+    await alCambiar();
+  }
   return (
     <div className="cq-grupo ea-acta" data-acta={a.numero}>
       <div className="cq-fila">
@@ -387,23 +421,13 @@ function TarjetaActa({
                 accept="image/jpeg,image/png,image/webp,application/pdf"
                 className="sr-only"
                 aria-label="Foto del acta firmada"
-                onChange={async (e) => {
+                onChange={(e) => {
                   const f = e.currentTarget.files?.[0];
                   e.currentTarget.value = "";
                   if (!f) return;
-                  const datos = new FormData();
-                  datos.set("acta", a.id);
-                  datos.set("foto", f);
-                  setOcupado(true);
-                  const r = await subirFotoActaAccion(datos).catch(fallaDeAccion);
-                  setOcupado(false);
-                  if (!r?.ok)
-                    return avisar({
-                      titulo: r?.error ?? "No se pudo subir la foto.",
-                      tono: "rojo",
-                    });
-                  avisar({ titulo: "Foto del acta guardada." });
-                  await alCambiar();
+                  // La foto pasa por el recorte; el PDF, tal cual.
+                  if (f.type.startsWith("image/")) setRecortar(f);
+                  else void subir(f);
                 }}
               />
               <Boton
@@ -415,6 +439,17 @@ function TarjetaActa({
               >
                 Subir foto
               </Boton>
+              <RecorteDocumento
+                foto={recortar}
+                titulo={TITULO_RECORTE.acta_colegiada}
+                modoInicial={modoDeRecorteQuirofano("acta_colegiada")}
+                ladoSalida={1600}
+                alUsar={(b) => {
+                  setRecortar(null);
+                  void subir(new File([b], "acta-firmada.jpg", { type: "image/jpeg" }));
+                }}
+                alCancelar={() => setRecortar(null)}
+              />
             </>
           )
         ) : null}

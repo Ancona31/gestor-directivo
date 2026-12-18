@@ -1,5 +1,14 @@
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { fotoDeHoja, pasoRecorte, usarRecorte } from "./apoyo/recorte";
+import {
+  cancelarRecorte,
+  cambiarDeModo,
+  descargarArchivo,
+  esLaHojaRecortada,
+  recorteSinColisiones,
+} from "./apoyo/recorte-quirofano";
+import { esperarHidratacion } from "./apoyo/reposo";
 import {
   darPin,
   haySupabase,
@@ -21,6 +30,17 @@ test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(240_000);
 
 const CAPTURAS = process.env.E4C_CAPTURAS;
+/** Capturas del recorte del acta (390 y 1280), solo con QR1_CAPTURAS=<carpeta>; nunca en el repo. */
+const CAPTURAS_RECORTE = process.env.QR1_CAPTURAS;
+/** Un PDF mínimo (su contenido no importa: Storage lo guarda tal cual). */
+const PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+);
+/** El archivo de la foto del acta de la unidad («» si no tiene). */
+const fotoDelActa = (u: string) =>
+  psql(
+    `select coalesce(foto_archivo_id::text, '') from public.colegiada_actas where unidad_id = '${u}'`,
+  );
 
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
@@ -326,6 +346,98 @@ test.describe("escritorio 1280", () => {
   });
 });
 
+test.describe("foto del acta firmada · escritorio 1280", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  // Ángel, 18 dic: «quiero todo como lo tiene Piso». La foto del acta pasa por el mismo recorte:
+  // abre en los cuatro puntos (es papel), se cambia al marco recto y de vuelta; foto sintética.
+  test("el recorte de Piso: cuatro puntos ↔ marco, cancelar no sube, «Usar así» sube la hoja recortada y el PDF pasa directo", async ({
+    page,
+  }) => {
+    const j = await sembrarJefatura();
+    await entrarJefe(page, j);
+    const u = await estrenar(page, j);
+    await cerrarConUnaCirugia(page, u);
+    await page.reload();
+    const acta = page.locator("[data-acta]");
+    await expect(acta).toContainText("Acta núm.");
+    const entrada = acta.getByLabel("Foto del acta firmada");
+    await esperarHidratacion(entrada);
+    const foto = { name: "acta.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) };
+
+    await entrada.setInputFiles(foto);
+    await cambiarDeModo(page, "hoja");
+    await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar el acta");
+    await cancelarRecorte(page);
+    await page.waitForTimeout(1500);
+    expect(fotoDelActa(u)).toBe("");
+
+    await entrada.setInputFiles(foto);
+    await usarRecorte(page, { detectada: true });
+    await expect(acta.getByRole("button", { name: "Ver foto" })).toBeVisible({ timeout: 20_000 });
+    const id = fotoDelActa(u);
+    const subida = await descargarArchivo(id);
+    expect(subida.mime).toBe("image/jpeg");
+    await esLaHojaRecortada(page, subida.bytes);
+
+    // Un PDF se sube tal cual, sin recorte.
+    await acta.getByRole("button", { name: "Quitar", exact: true }).click();
+    await expect(acta.getByRole("button", { name: "Subir foto" })).toBeVisible();
+    await esperarHidratacion(acta.getByLabel("Foto del acta firmada"));
+    await acta
+      .getByLabel("Foto del acta firmada")
+      .setInputFiles({ name: "acta.pdf", mimeType: "application/pdf", buffer: PDF });
+    await expect(pasoRecorte(page)).toHaveCount(0);
+    await expect(acta.getByRole("button", { name: "Ver foto" })).toBeVisible({ timeout: 20_000 });
+    const pdf = await descargarArchivo(fotoDelActa(u));
+    expect(pdf.mime).toBe("application/pdf");
+    expect(pdf.bytes.equals(PDF)).toBe(true);
+  });
+});
+
+test("el recorte del acta sin encimados: 1440, 1280, 820 y 390, claro y oscuro", async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const j = await sembrarJefatura();
+  const preparar = await contexto(browser, 1280, false);
+  await entrarJefe(preparar, j);
+  const u = await estrenar(preparar, j);
+  await cerrarConUnaCirugia(preparar, u);
+  await preparar.context().close();
+  const fallas: string[] = [];
+  for (const ancho of [1440, 1280, 820, 390])
+    for (const oscuro of [false, true]) {
+      const marca = `${ancho}${oscuro ? " oscuro" : " claro"}`;
+      const page = await contexto(browser, ancho, oscuro, 2);
+      await entrarJefe(page, j);
+      await page.goto("/quirofano/configuracion/colegiada");
+      const entrada = page.locator("[data-acta]").getByLabel("Foto del acta firmada");
+      await esperarHidratacion(entrada);
+      await entrada.setInputFiles({
+        name: "acta.jpg",
+        mimeType: "image/jpeg",
+        buffer: await fotoDeHoja(page),
+      });
+      fallas.push(...(await recorteSinColisiones(page, `${marca} acta`)));
+      if (CAPTURAS_RECORTE && (ancho === 390 || ancho === 1280))
+        await page.screenshot({
+          path: `${CAPTURAS_RECORTE}/acta-${ancho}-${oscuro ? "oscuro" : "claro"}.png`,
+        });
+      // Al marco recto: también sin encimados.
+      await pasoRecorte(page).locator("[data-alternar-modo]").click();
+      await expect(pasoRecorte(page)).toHaveAttribute("data-modo-recorte", "marco");
+      fallas.push(...(await recorteSinColisiones(page, `${marca} acta en marco`)));
+      if (CAPTURAS_RECORTE && (ancho === 390 || ancho === 1280))
+        await page.screenshot({
+          path: `${CAPTURAS_RECORTE}/acta-marco-${ancho}-${oscuro ? "oscuro" : "claro"}.png`,
+        });
+      await cancelarRecorte(page);
+      await page.context().close();
+    }
+  expect(fallas).toEqual([]);
+});
+
 test("enlace apagado antes de cerrar: sigue apagado y se enciende desde el resumen, sin encimados", async ({
   page,
 }) => {
@@ -372,7 +484,8 @@ test("enlace apagado antes de cerrar: sigue apagado y se enciende desde el resum
   await expect(resumen).toBeHidden();
 });
 
-async function contexto(browser: Browser, ancho: number, oscuro: boolean) {
+/** `escala`: densidad de pantalla también en escritorio (capturas nítidas del recorte). */
+async function contexto(browser: Browser, ancho: number, oscuro: boolean, escala?: number) {
   const telefono = ancho < 600;
   const { userAgent } = devices["iPhone 15"];
   const ctx = await browser.newContext({
@@ -380,6 +493,7 @@ async function contexto(browser: Browser, ancho: number, oscuro: boolean) {
     colorScheme: oscuro ? "dark" : "light",
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
     ...(telefono ? { userAgent, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
+    ...(escala ? { deviceScaleFactor: escala } : {}),
   });
   return ctx.newPage();
 }

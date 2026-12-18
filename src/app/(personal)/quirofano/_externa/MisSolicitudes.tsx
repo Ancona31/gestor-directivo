@@ -12,6 +12,7 @@ import {
   clases,
   type Tono,
 } from "@/componentes/ui";
+import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import { RetirarSolicitud } from "@/componentes/quirofano/RetirarSolicitud";
@@ -31,6 +32,7 @@ import {
   textoRetiro,
   type EstadoVisibleSolicitud,
 } from "@/lib/dominio/quirofano/solicitud-externa";
+import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
 import { ETIQUETA_TURNO } from "@/lib/dominio/quirofano/tipos";
 import {
   NOMBRE_PUNTO,
@@ -42,7 +44,7 @@ import {
   archivosDeSolicitudAccion,
   retirarSolicitudExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
-import { esArchivoAdmitido, subirArchivoDePunto } from "./archivos";
+import { archivoRecortado, esArchivoAdmitido, subirArchivoDePunto } from "./archivos";
 
 const TONO: Record<EstadoVisibleSolicitud, Tono> = {
   en_cola: "acento",
@@ -228,6 +230,8 @@ function DetalleSolicitud({
   const [error, setError] = useState<string | null>(null);
   const [subiendo, setSubiendo] = useState<PuntoProtocolo | null>(null);
   const [recarga, setRecarga] = useState(0);
+  // Foto recién elegida, en el paso de recorte (el mismo de Piso); el PDF se sube tal cual.
+  const [recortar, setRecortar] = useState<{ punto: PuntoProtocolo; original: File } | null>(null);
 
   useEffect(() => {
     let vigente = true;
@@ -331,7 +335,9 @@ function DetalleSolicitud({
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           e.target.value = "";
-                          if (f) void subir(k, f);
+                          if (!f) return;
+                          if (f.type.startsWith("image/")) setRecortar({ punto: k, original: f });
+                          else void subir(k, f);
                         }}
                       />
                     </label>
@@ -341,6 +347,18 @@ function DetalleSolicitud({
             })
           : null}
         <p className="text-pie text-texto-secundario">{MENSAJE_ARCHIVOS}</p>
+        <RecorteDocumento
+          foto={recortar?.original ?? null}
+          titulo={recortar ? TITULO_RECORTE[recortar.punto] : undefined}
+          modoInicial={recortar ? modoDeRecorteQuirofano(recortar.punto) : undefined}
+          ladoSalida={2000}
+          alUsar={(recortada) => {
+            setRecortar(null);
+            if (recortar)
+              void subir(recortar.punto, archivoRecortado(recortada, recortar.original.name));
+          }}
+          alCancelar={() => setRecortar(null)}
+        />
         {error ? (
           <Aviso tono="error" anunciar="urgente">
             {error}
