@@ -276,11 +276,9 @@ test("escritorio, «Formatos» de la ficha (4-30-200, sin pendiente): «Imprimir
   const ctx = await contexto(browser, ESCRITORIO, [simularImpresora]);
   const page = await entrar(ctx, e.j.servicioId, e.j.residente);
   await page.goto(`/censo?paciente=${e.estancias["306"]}`);
-  const f = page
-    .getByRole("complementary", { name: /Paciente Prueba Impresion 306/ })
-    .or(page.getByRole("region", { name: /Paciente Prueba Impresion 306/ }));
+  const f = page.getByRole("dialog", { name: /Paciente Prueba Impresion 306/ });
   await expect(f).toBeVisible({ timeout: 20_000 });
-  const mas = f.getByRole("button", { name: /^Más/ });
+  const mas = f.getByRole("button", { name: "Abrir todo" });
   await esperarHidratacion(mas);
   await mas.click();
   await f.getByRole("button", { name: /^Formatos/ }).click();
@@ -891,10 +889,10 @@ for (const motor of motoresIPad) {
     const page = await entrar(ctx, e.j.servicioId, e.j.residente);
     await page.goto(`/censo?paciente=${e.estancias["313"]}`);
     const f = page
-      .getByRole("complementary", { name: /Paciente Prueba Impresion 313/ })
+      .getByRole("dialog", { name: /Paciente Prueba Impresion 313/, exact: true })
       .or(page.getByRole("region", { name: /Paciente Prueba Impresion 313/ }));
     await expect(f).toBeVisible({ timeout: 20_000 });
-    const mas = f.getByRole("button", { name: /^Más/ });
+    const mas = f.getByRole("button", { name: "Abrir todo" });
     await esperarHidratacion(mas);
     await mas.click();
     await f.getByRole("button", { name: /^Formatos/ }).click();

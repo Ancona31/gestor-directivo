@@ -454,7 +454,7 @@ begin
     ('app.censo_labs_personalizados(uuid)', '{authenticated}'),
     ('app.sugerencias_laboratorio(text)', '{authenticated}'),
     ('app.adjuntos_ocupacion(uuid)', '{}'),
-    ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid)', '{authenticated}'),
+    ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid, text)', '{authenticated}'),
     ('app.fotos_de_pendientes(uuid)', '{authenticated}'),
     ('app.historial_pendientes(uuid)', '{authenticated}'),
     ('app.historial_de_estancia(uuid, timestamptz, integer)', '{authenticated}'),
@@ -1549,7 +1549,11 @@ begin
     ('app.fn_solicitar_pendiente(uuid, uuid, timestamp with time zone, integer, text, uuid)', '{authenticated}'),
     ('app.fn_regresar_a_pendientes(uuid, integer)', '{authenticated}'),
     ('app.colegiada_mis_pendientes()', '{authenticated}'),
-    ('app.colegiada_pendientes_de_todos()', '{authenticated}');
+    ('app.colegiada_pendientes_de_todos()', '{authenticated}'),
+    -- 1129 · Fotos del estudio de imagen con su vista: el pendiente al que se ligan y cómo queda.
+    ('app.momento_de_estudio(public.pendientes)', '{authenticated}'),
+    ('app.fn_preparar_estudio_de_imagen(public.tipo_pendiente, uuid, uuid)', '{authenticated}'),
+    ('app.fn_cerrar_estudio_de_imagen(uuid, text, text, text)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

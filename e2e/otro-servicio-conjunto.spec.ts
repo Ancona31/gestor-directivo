@@ -10,6 +10,7 @@ import {
   nssFicticio,
   sembrarCensoIngreso,
   type ServicioCenso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn, pendientesAbiertos } from "./apoyo/salidas";
 
@@ -37,7 +38,7 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
-const masDeLaFicha = (page: Page) => page.getByRole("button", { name: /^Más/ }).first();
+const masDeLaFicha = (page: Page) => page.getByRole("button", { name: "Abrir todo" }).first();
 /** Lo demás del ingreso (crónicas, alergias…) se deja para el resumen: «Ir al resumen». */
 async function alResumen(page: Page, anterior: string) {
   await expect(pregunta(page)).not.toHaveText(anterior);
@@ -65,9 +66,7 @@ class Medidor {
 }
 
 const ficha = (page: Page, nombre: string) =>
-  page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  page.getByRole("dialog", { name: nombre, exact: true });
 
 async function telefonoO(browser: Browser, ancho: 390 | 1280) {
   const ctx = await browser.newContext({
@@ -263,6 +262,7 @@ async function ingresoDeOtroServicioHastaCargo(page: Page, nss: string, nombre: 
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué servicio está internado?");
   await opcion(page, /^Medicina Interna/).click();
   await embudo(page).getByLabel("Cama del otro servicio").fill("mi-214");
@@ -379,6 +379,7 @@ for (const ancho of [390, 1280] as const) {
         .getByLabel("Complemento diagnóstico")
         .fill("Fractura de radio distal izquierdo");
       await opcion(page, "Continuar").click();
+      await estudioDeImagen(page);
       // Servicio y cama ya están: la siguiente pregunta es quién lo lleva.
       await expect(pregunta(page)).toHaveText("¿Quién lo lleva?");
       await opcion(page, /^Pasa a cargo de Ortopedia/).click();

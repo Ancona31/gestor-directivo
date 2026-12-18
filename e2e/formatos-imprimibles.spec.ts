@@ -105,9 +105,7 @@ async function entrarJefe(page: Page, j: Jefatura) {
 async function ficha(page: Page, estanciaId: string, nombre: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -249,7 +247,7 @@ test("«Formatos» de la ficha: emitir un 4-30-200 sin pendiente y reimprimirlo 
   });
   const page = await entrarResidente(ctx, j);
   const f = await ficha(page, estanciaId, nombre);
-  await f.getByRole("button", { name: /^Más/ }).click();
+  await f.getByRole("button", { name: "Abrir todo" }).click();
   await f.getByRole("button", { name: /^Formatos/ }).click();
   const lista = page.getByRole("dialog", { name: "Formatos" });
   await expect(lista.getByText("Aún no se ha impreso ninguna.")).toBeVisible({ timeout: 15_000 });

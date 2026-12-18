@@ -134,9 +134,7 @@ async function entrarJefe(ctx: BrowserContext, j: Jefatura): Promise<Page> {
 
 async function ficha(page: Page, p: Paciente) {
   await page.goto(`/censo?paciente=${p.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: p.nombre })
-    .or(page.getByRole("region", { name: p.nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: p.nombre, exact: true });
   await page.waitForLoadState("load");
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
@@ -254,14 +252,20 @@ test("el jefe anula una Hb escrita a mano pasado el plazo, desde la hoja «Asign
   const renglon = f.locator(`[id="pendiente-${hb}"] > button`);
   await esperarHidratacion(renglon);
   await renglon.click();
-  const asignar = page.getByRole("dialog").filter({ has: page.locator("[data-hoja-asignar]") });
+  const asignar = page
+    .getByRole("dialog")
+    .filter({ has: page.locator("[data-hoja-asignar]") })
+    .last();
   await expect(asignar).toBeVisible();
   await expect(asignar.getByRole("button", { name: "Cancelar", exact: true })).toHaveCount(0);
   // El botón de texto (además de la ✕ de la hoja, que también se llama «Cerrar»).
   await expect(asignar.getByText("Cerrar", { exact: true })).toBeVisible();
   await asignar.getByRole("button", { name: "No aplica o anular…" }).click();
   await expect(asignar).toBeHidden();
-  const quitar = page.getByRole("dialog").filter({ has: page.locator("[data-anular-pendiente]") });
+  const quitar = page
+    .getByRole("dialog")
+    .filter({ has: page.locator("[data-anular-pendiente]") })
+    .last();
   await expect(quitar.getByRole("button", { name: "No aplica", exact: true })).toBeVisible();
   await quitar.getByRole("button", { name: "Anular pendiente", exact: true }).click();
   const motivo = page.getByRole("dialog", { name: "¿Por qué se anula?" });
@@ -293,7 +297,10 @@ test("un residente marca «No aplica» con motivo en un pendiente nacido por reg
   const opciones = f.locator(`[data-opciones-pendiente="${ecg}"]`);
   await esperarHidratacion(opciones);
   await opciones.tap();
-  const hoja = page.getByRole("dialog").filter({ has: page.locator("[data-no-aplica-pendiente]") });
+  const hoja = page
+    .getByRole("dialog")
+    .filter({ has: page.locator("[data-no-aplica-pendiente]") })
+    .last();
   // Nació por regla: no se anula, «No aplica».
   await expect(hoja.getByRole("button", { name: /^Anular pendiente/ })).toHaveCount(0);
   await hoja.getByRole("button", { name: "No aplica", exact: true }).tap();

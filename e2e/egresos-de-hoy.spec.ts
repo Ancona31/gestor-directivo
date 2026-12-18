@@ -204,7 +204,7 @@ test("escritorio: «Egresos» lista los de hoy con su hora real; el pie cuenta l
 
   // Solo lectura: la fila no abre nada.
   await primera.locator("td").nth(1).click();
-  await expect(page.locator("[data-inspector]")).toHaveCount(0);
+  await expect(page.locator("dialog[data-tarjeta-paciente]")).toHaveCount(0);
   // La búsqueda del censo filtra también los egresos.
   await page.getByRole("searchbox", { name: /Buscar en el censo/ }).fill(e.tarde.nss);
   await expect(filas).toHaveCount(1);

@@ -3,10 +3,14 @@
 /**
  * Pastilla flotante «Pase de visita · cama 305 · Volver» (propuesta §2.1 y §2.7): al salir del
  * pase hacia el censo, un embudo o cualquier pantalla del piso, un toque regresa a la misma
- * tarjeta. Vive en el marco del personal; no se ve dentro del pase ni fuera del piso.
+ * tarjeta. Vive en el marco del personal; no se ve dentro del pase ni fuera del piso. Con la
+ * tarjeta del paciente abierta (el censo abre en ella al paciente del pase) se pinta dentro de
+ * ella: el modal deja inerte todo lo de atrás.
  */
 import { usePathname } from "next/navigation";
+import { createPortal } from "react-dom";
 import { EnlaceTransicion, Icono } from "@/componentes/ui";
+import { useTarjetaAbierta } from "@/app/(personal)/_piso/tarjeta-abierta";
 import { olvidarRetorno, useRetorno } from "./retorno";
 
 const DEL_PISO = /^\/(hoy|censo)(\/|$)/;
@@ -14,8 +18,9 @@ const DEL_PISO = /^\/(hoy|censo)(\/|$)/;
 export function PastillaPase() {
   const ruta = usePathname();
   const r = useRetorno();
+  const tarjeta = useTarjetaAbierta();
   if (!r || !ruta || ruta.startsWith("/hoy/pase") || !DEL_PISO.test(ruta)) return null;
-  return (
+  const pastilla = (
     <div
       data-pastilla-pase=""
       data-fijo-abajo=""
@@ -42,4 +47,5 @@ export function PastillaPase() {
       </div>
     </div>
   );
+  return tarjeta ? createPortal(pastilla, tarjeta) : pastilla;
 }

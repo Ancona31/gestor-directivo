@@ -260,7 +260,7 @@ test("el médico de base pide un pendiente a su nombre y lo asigna a un resident
     .locator("tr[data-clave]", { hasText: nombres[0] })
     .locator('td[data-columna="diagnostico"]')
     .click();
-  const ficha = page.getByRole("complementary", { name: nombres[0] });
+  const ficha = page.getByRole("dialog", { name: nombres[0], exact: true });
   await expect(ficha).toBeVisible();
   await ficha.getByRole("button", { name: "Agregar pendiente" }).click();
   const dialogo = page.getByRole("dialog", { name: "Agregar pendiente" });

@@ -20,8 +20,9 @@
  * página real. Sin datos de pacientes: solo cuenta cosas.
  *
  * El «en vivo» (l1, 6 dic) usa la MISMA definición para no mover la pantalla con datos frescos,
- * con dos matices que pasa en `OpcionesSenales` (OPCIONES_EN_VIVO): la ficha en el inspector del
- * escritorio no cuenta como diálogo (es la pantalla misma: se pone al día con ella), y el texto
+ * con dos matices que pasa en `OpcionesSenales` (OPCIONES_EN_VIVO): la ficha del paciente (la
+ * tarjeta flotante del censo, el pase y el resumen; antes, el inspector del escritorio) no cuenta
+ * como diálogo (es la pantalla misma: se pone al día con ella), y el texto
  * cuenta mientras se escribe (el campo tiene el foco o se tecleó hace un momento): un dato fresco no
  * borra lo escrito (nada se desmonta), así que un borrador olvidado no congela la pantalla.
  */
@@ -161,9 +162,14 @@ export interface OpcionesSenales {
   textoSoloMientrasSeEscribe?: number;
 }
 
-/** Para el «en vivo»: la ficha del inspector es la pantalla; el texto, mientras se escribe. */
+/**
+ * Para el «en vivo»: la ficha del paciente es la pantalla; el texto, mientras se escribe. La
+ * tarjeta flotante es un <dialog> modal, pero lo que se abre ENCIMA de ella (una hoja, un menú)
+ * sí cuenta: es otro elemento.
+ */
+const SELECTOR_FICHA_PANTALLA = "[data-inspector], dialog[data-tarjeta-paciente]";
 export const OPCIONES_EN_VIVO: OpcionesSenales = {
-  noCuentaComoDialogo: "[data-inspector]",
+  noCuentaComoDialogo: SELECTOR_FICHA_PANTALLA,
   textoSoloMientrasSeEscribe: 3_000,
 };
 

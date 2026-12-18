@@ -95,9 +95,7 @@ async function entrar(
 
 async function abrirModal(page: Page, estanciaId: string, paciente: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: paciente })
-    .or(page.getByRole("region", { name: paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 30_000 });
   const boton = f.getByRole("button", { name: "Agregar pendiente", exact: true });
   await esperarHidratacion(boton);

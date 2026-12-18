@@ -13,6 +13,13 @@ import {
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { comoSaleAccion } from "@/lib/servidor/quirofano/cierre";
 import { Pregunta } from "./Pregunta";
+import {
+  BloqueResultado,
+  ReintentarResultado,
+  renglonResultado,
+  useResultadoPosquirurgico,
+  type DesenlaceResultado,
+} from "./ResultadoPosquirurgico";
 import "./cierre.css";
 
 /**
@@ -113,7 +120,12 @@ export function ComoSale({ c, nombre }: { c: CierreBd; nombre: string | null }) 
   const [intento, setIntento] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [listo, setListo] = useState<{ sale: string; motivo: string | null } | null>(null);
+  const [listo, setListo] = useState<{
+    sale: string;
+    motivo: string | null;
+    resultado: DesenlaceResultado;
+  } | null>(null);
+  const resultado = useResultadoPosquirurgico();
   const falta = faltaSale(e);
 
   async function guardar() {
@@ -124,30 +136,58 @@ export function ComoSale({ c, nombre }: { c: CierreBd; nombre: string | null }) 
     setGuardando(true);
     setError(null);
     const r = await comoSaleAccion(c.cirugia_id, e).catch(fallaDeAccionCallada);
+    if (!r || !r.ok) {
+      setGuardando(false);
+      return setError(r ? r.mensaje : "No se pudo guardar. Vuelve a intentarlo.");
+    }
+    // 1129: el resultado posquirúrgico, después de la salida y sin deshacerla.
+    const d = await resultado.guardar(c.cirugia_id);
     setGuardando(false);
-    if (!r) return setError("No se pudo guardar. Vuelve a intentarlo.");
-    if (!r.ok) return setError(r.mensaje);
-    setListo({ sale: r.sale, motivo: r.motivo });
-    iniciar(() => router.refresh());
+    setListo({ sale: r.sale, motivo: r.motivo, resultado: d });
+    // Si las fotos fallaron, sin refrescar: el aviso y «Reintentar las fotos» se quedan a la vista.
+    if (d.tipo !== "fallo") iniciar(() => router.refresh());
   }
 
-  if (listo)
+  if (listo) {
+    const rr = renglonResultado(listo.resultado);
     return (
-      <div className="cz-grp mt-3" data-como-sale-listo="">
-        <div className="cz-set">
-          <span className="cz-mi" aria-hidden="true">
-            <Icono nombre="cheque" tamano={16} />
-          </span>
-          <span className="cz-k">
-            Sale: {SALIDAS_OPERADO.find((o) => o.clave === listo.sale)?.texto ?? listo.sale}
-            <small>{listo.motivo ?? "Queda registrado en Piso"}</small>
-          </span>
+      <>
+        <div className="cz-grp mt-3" data-como-sale-listo="">
+          <div className="cz-set">
+            <span className="cz-mi" aria-hidden="true">
+              <Icono nombre="cheque" tamano={16} />
+            </span>
+            <span className="cz-k">
+              Sale: {SALIDAS_OPERADO.find((o) => o.clave === listo.sale)?.texto ?? listo.sale}
+              <small>{listo.motivo ?? "Queda registrado en Piso"}</small>
+            </span>
+          </div>
+          <div className="cz-set" data-resultado-listo={listo.resultado.tipo}>
+            <span className="cz-mi" data-tono={rr.icono === "error" ? "rojo" : undefined}>
+              <Icono nombre={rr.icono} tamano={16} />
+            </span>
+            <span className="cz-k">
+              {rr.texto}
+              {rr.detalle ? <small>{rr.detalle}</small> : null}
+            </span>
+          </div>
         </div>
-      </div>
+        <ReintentarResultado
+          r={resultado}
+          desenlace={listo.resultado}
+          alTerminar={(d) => {
+            setListo((x) => (x ? { ...x, resultado: d } : x));
+            if (d.tipo !== "fallo") iniciar(() => router.refresh());
+          }}
+          cirugiaId={c.cirugia_id}
+        />
+      </>
     );
+  }
 
   return (
     <div data-como-sale="">
+      <BloqueResultado r={resultado} />
       <PreguntasSale
         valor={e}
         marca={intento ? falta : null}

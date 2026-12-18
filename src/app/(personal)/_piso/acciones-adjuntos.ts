@@ -18,6 +18,7 @@ import {
   leerUltimoPase,
 } from "@/lib/datos/censo";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
+import { cerrarEstudioDeImagen } from "@/lib/datos/censo/estudios-de-imagen";
 import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import type {
   Adjunto,
@@ -263,6 +264,8 @@ export type DatosAdjunto =
       descripcion?: string;
       /** Foto de un pendiente de imagen (tele de tórax, Rx de control): el pendiente (0135). */
       pendienteId?: string;
+      /** Foto del estudio de la lesión o del resultado: su vista (1129). */
+      vista?: "ap" | "lateral" | "corte";
     }
   | {
       tipo: "documento";
@@ -292,6 +295,7 @@ export async function prepararAdjuntoAccion(
               modalidad: datos.modalidad,
               descripcion: datos.descripcion?.trim() || undefined,
               pendienteId: datos.pendienteId,
+              vista: datos.vista,
             }
           : {
               tipo: "documento",
@@ -310,12 +314,38 @@ export async function prepararAdjuntoAccion(
   );
 }
 
-/** Tras el PUT: el servidor calcula el SHA-256 y la base confirma tamaño y tipo. */
-export async function confirmarAdjuntoAccion(archivoId: string): Promise<Resultado> {
+/**
+ * Tras el PUT: el servidor calcula el SHA-256 y la base confirma tamaño y tipo. Refresca la ruta
+ * (las listas de adjuntos del piso), salvo `refrescar: false`: el cierre de la cirugía sube las
+ * fotos del resultado ya cerrada, y refrescar su ruta cambiaría el formulario por la vista de
+ * «Cerrada» antes de mostrar su pantalla final.
+ */
+export async function confirmarAdjuntoAccion(
+  archivoId: string,
+  refrescar = true,
+): Promise<Resultado> {
   return conSesion(
     async (c) => {
       await confirmarSubidaAdjunto(c, archivoId);
       return undefined;
+    },
+    refrescar !== false,
+    "confirmacion",
+  );
+}
+
+// ── Estudio de imagen con fotos (1129) ─────────────────────────────────────────
+/**
+ * Cierra el estudio de imagen (rx_lesion o rx_control) con sus fotos ya confirmadas: el embudo
+ * de ingreso lo llama tras subirlas. La base comprueba que haya al menos una con vista.
+ */
+export async function cerrarEstudioConFotosAccion(
+  pendienteId: string,
+): Promise<Resultado<{ estado: string; nota: string | null }>> {
+  return conSesion(
+    async (c) => {
+      const r = await cerrarEstudioDeImagen(c, pendienteId, "fotos");
+      return { estado: r.estado, nota: r.nota };
     },
     true,
     "confirmacion",

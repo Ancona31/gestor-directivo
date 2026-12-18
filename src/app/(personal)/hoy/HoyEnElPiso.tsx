@@ -142,7 +142,7 @@ import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { textoDiagnostico } from "../_piso/Ficha";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
 import { BotonSigueIgual } from "../_piso/SigueIgual";
-import { ANCHO_INSPECTOR, PanelFicha } from "../_piso/PanelFicha";
+import { TarjetaPaciente, type ListaTarjeta } from "../_piso/TarjetaPaciente";
 import { cuentaLista, tituloListaPendientes } from "../_piso/formato";
 import {
   AlertasEnLinea,
@@ -218,6 +218,12 @@ interface FilaPaciente {
   fuera?: SalidaDeUnidad;
   /** Esperando cama (0193): cuánto lleva (umbral propio). */
   espera?: EsperaCama;
+}
+
+/** La lista de donde se abrió la tarjeta (sus ids en orden; repetidos o sin paciente se omiten). */
+interface OrigenTarjeta {
+  titulo: string;
+  ids: readonly (string | null)[];
 }
 
 interface DefLista {
@@ -387,6 +393,8 @@ function Contenido({
   // «Les falta algo»: 4 y «y N más».
   const [todosLesFalta, setTodosLesFalta] = useState(false);
   const [activa, setActiva] = useState<string | null>(pacienteInicial);
+  // De qué lista se abrió la tarjeta (para pasar de paciente en ese orden); sin lista, el censo.
+  const [origen, setOrigen] = useState<OrigenTarjeta | null>(null);
   const porId = useMemo(
     () => new Map(censo.pacientes.map((p) => [p.estancia_id, p])),
     [censo.pacientes],
@@ -1157,7 +1165,7 @@ function Contenido({
   const def = lista ? definir(lista) : null;
   // La ficha se abre en el pendiente que se tocó (a1-ver-y-asignar).
   const llevarAlPendiente = useLlevarAlPendiente();
-  const abrirFicha = (id: string | null, pendienteId?: string) => {
+  const abrirFicha = (id: string | null, pendienteId?: string, desde?: OrigenTarjeta) => {
     if (!id) return;
     if (!porId.has(id)) {
       // Nunca un toque sin respuesta: si el paciente ya no está en lo leído, se dice y se piden
@@ -1172,9 +1180,24 @@ function Contenido({
       return;
     }
     setLista(null);
+    setOrigen(desde ?? null);
     setActiva(id);
     llevarAlPendiente(pendienteId ?? null);
   };
+  const listaTarjeta: ListaTarjeta = (() => {
+    if (origen) {
+      const pacientes = origen.ids.flatMap((x) => {
+        const p = x ? porId.get(x) : undefined;
+        return p ? [p] : [];
+      });
+      return { titulo: origen.titulo, pacientes };
+    }
+    return {
+      titulo: "Censo",
+      subtitulo: `Todo el piso · ${censo.pacientes.length}`,
+      pacientes: censo.pacientes,
+    };
+  })();
   // «Ver» del aviso de lo asignado (0595): la ficha en el pendiente, aquí mismo.
   useAbrirAsignado(abrirFicha);
 
@@ -1326,7 +1349,12 @@ function Contenido({
               <li key={p.estancia_id} className="flex min-w-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => abrirFicha(p.estancia_id)}
+                  onClick={() =>
+                    abrirFicha(p.estancia_id, undefined, {
+                      titulo: "Esperando cama",
+                      ids: esperanMucho.map((x) => x.estancia_id),
+                    })
+                  }
                   className="min-w-0 flex-1 truncate text-left text-subencabezado text-texto-secundario lg:text-pie"
                 >
                   <b className="font-semibold text-texto">{lugarEspera(p.espera_cama!)}</b> ·{" "}
@@ -2423,7 +2451,12 @@ function Contenido({
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2">
                   <button
                     type="button"
-                    onClick={() => abrirFicha(m.estancia_id)}
+                    onClick={() =>
+                      abrirFicha(m.estancia_id, undefined, {
+                        titulo: "Preparar para mañana",
+                        ids: hoy.preparar_manana.map((x) => x.estancia_id),
+                      })
+                    }
                     className="text-left text-encabezado font-semibold text-texto hover:underline lg:text-subencabezado"
                   >
                     {m.nombre}
@@ -2540,7 +2573,12 @@ function Contenido({
                 <button
                   key={p.estanciaId}
                   type="button"
-                  onClick={() => abrirFicha(p.estanciaId)}
+                  onClick={() =>
+                    abrirFicha(p.estanciaId, undefined, {
+                      titulo: `Programados · ${d.etiqueta}`,
+                      ids: d.pacientes.map((x) => x.estanciaId),
+                    })
+                  }
                   className="text-left text-subencabezado text-texto lg:text-pie"
                 >
                   <b className="mr-1.5 font-bold tabular-nums">{camaCorta(p.cama, p.estanciaId)}</b>
@@ -2971,11 +3009,7 @@ function Contenido({
   // plegada y con la ficha abierta a la derecha.
   return (
     <>
-      <div
-        data-reserva-inspector={elegido ? "si" : "no"}
-        style={{ paddingRight: elegido ? ANCHO_INSPECTOR + 8 : undefined }}
-        className="flex flex-1 flex-col max-lg:pr-0!"
-      >
+      <div className="flex flex-1 flex-col max-lg:pr-0!">
         <Pantalla
           titulo="Resumen de piso"
           ancho="amplio"
@@ -3090,7 +3124,13 @@ function Contenido({
         {def ? <ListaModal def={def} porId={porId} alAbrir={abrirFicha} /> : null}
       </Modal>
 
-      <PanelFicha p={elegido} alCerrar={() => setActiva(null)} volverEtiqueta="Resumen" />
+      <TarjetaPaciente
+        p={elegido}
+        lista={listaTarjeta}
+        alElegir={setActiva}
+        alCerrar={() => setActiva(null)}
+        volverEtiqueta="Resumen"
+      />
     </>
   );
 }
@@ -3278,7 +3318,7 @@ function ListaModal({
 }: {
   def: DefLista;
   porId: Map<string, PacienteDelCenso>;
-  alAbrir: (id: string | null, pendienteId?: string) => void;
+  alAbrir: (id: string | null, pendienteId?: string, desde?: OrigenTarjeta) => void;
 }) {
   const piso = usePiso();
   const { regresar, ocupado } = useRegresar();
@@ -3309,7 +3349,12 @@ function ListaModal({
             <button
               type="button"
               disabled={!f.estanciaId}
-              onClick={() => alAbrir(f.estanciaId, f.pendiente?.id)}
+              onClick={() =>
+                alAbrir(f.estanciaId, f.pendiente?.id, {
+                  titulo: def.titulo,
+                  ids: filas.map((x) => x.estanciaId),
+                })
+              }
               className="flex min-w-0 flex-1 flex-col text-left disabled:cursor-default"
             >
               {/* El nombre no compite con la alergia por el ancho (6 dic): si no caben juntos,

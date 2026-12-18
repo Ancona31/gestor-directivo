@@ -83,13 +83,10 @@ async function ir(page: Page, ruta: string) {
 async function fichas(page: Page, idFicha: string, base: string) {
   await ir(page, `/censo?paciente=${idFicha}`);
   await foto(page, `${base}-ficha-resumen`);
-  const r = page.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await page.locator("label:visible").filter({ has: r }).first().click();
+  await page.locator('[data-seccion-ficha="estudios"]').scrollIntoViewIfNeeded();
   await page.waitForLoadState("networkidle");
   await foto(page, `${base}-ficha-estudios`);
-  const resumen = page.getByRole("radio", { name: "Resumen" });
-  await page.locator("label:visible").filter({ has: resumen }).first().click();
-  const mas = page.getByRole("button", { name: /^Más/ });
+  const mas = page.getByRole("button", { name: "Abrir todo" });
   await mas.click();
   await mas.scrollIntoViewIfNeeded();
   await foto(page, `${base}-ficha-mas`);

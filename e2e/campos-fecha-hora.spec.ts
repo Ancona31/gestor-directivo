@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { devices, expect, test, webkit, type Locator, type Page } from "@playwright/test";
 import { crearEnlacePersona, haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 import { prepararRecienIngresado, sembrarCensoIngreso } from "./apoyo/censo";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * Campos de fecha y hora en WebKit (iPhone y plegable abierto): defecto visto en un iPhone
@@ -165,12 +166,9 @@ for (const tema of ["dark", "light"] as const)
         const nombre = `Paciente Prueba Protocolo ${s.sufijo}`;
         await page.goto(`/censo?paciente=${estanciaId}`);
         await page.waitForLoadState("load");
-        const f = page
-          .getByRole("complementary", { name: nombre })
-          .or(page.getByRole("region", { name: nombre, exact: true }));
+        const f = page.getByRole("dialog", { name: nombre, exact: true });
         await expect(f).toBeVisible({ timeout: 20_000 });
-        const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-        await r.evaluate((x: HTMLInputElement) => x.click());
+        await abrirBloque(f, "laboratorios");
         await expect(f.locator("[data-baterias]")).toBeVisible();
         const sufijo = `${a.nombre}-${tema === "dark" ? "oscuro" : "claro"}`;
 

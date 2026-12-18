@@ -7,6 +7,7 @@ import {
   estanciaDe,
   nssFicticio,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 import { enLaEntrega } from "./apoyo/entrega";
@@ -34,9 +35,7 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const ficha = (page: Page, nombre: string) =>
-  page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  page.getByRole("dialog", { name: nombre, exact: true });
 
 const uuid = (x: string) => {
   if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
@@ -83,6 +82,7 @@ test("ingreso sin cama: un botón y «Acaba de llegar» (2 toques), con dónde e
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   // Primero escribirla y las camas libres; lo de sin cama va al final, en un solo botón.
   await expect(actual(page).locator("[data-cama='101']")).toBeVisible();
@@ -139,6 +139,7 @@ test("ingreso sin cama, llegó antes: la hora anotada (nunca futura) es el inici
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await opcion(page, /^Espera cama en urgencias/).click();
   await expect(pregunta(page)).toHaveText("¿Desde qué hora está en urgencias?");
@@ -182,6 +183,7 @@ test("ingreso sin cama, no se sabe cuándo llegó: cuenta desde el ingreso, marc
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   // La aproximada vive dentro de «Poner la hora» (lo discreto): no se sabe la hora.
   await opcion(page, /^Espera cama en urgencias/).click();
@@ -335,7 +337,7 @@ test("cadera: el reloj corre desde la llegada a urgencias y no se reinicia al su
   await page.reload();
   await expect(ficha(page, nombre)).toBeVisible({ timeout: 20_000 });
   await expect(ficha(page, nombre).locator("[data-tarjeta-espera]")).toHaveCount(0);
-  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await page.getByRole("button", { name: "Abrir todo" }).first().click();
   await expect(page.getByText(/Desde la llegada a urgencias/)).toBeVisible();
   expect(espera(estanciaId)).toMatchObject({ cierre: "cama", cama: "MI-30" });
 });

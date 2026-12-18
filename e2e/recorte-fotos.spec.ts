@@ -33,6 +33,7 @@ import {
   revisarDocumento,
   usarRecorte,
 } from "./apoyo/recorte";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 // Recorte del documento después de la foto y foto al completar VPO, VPA y ECG
 // (docs/decisiones/2026-11-30-fotos-recorte-y-valoraciones.md), contra el Storage REAL del
@@ -97,9 +98,7 @@ async function entrar(ctx: BrowserContext, j: Jefatura) {
 /** La ficha del paciente (panel en escritorio, hoja en el teléfono). */
 async function ficha(page: Page, estanciaId: string, nombre: string, pestana?: "estudios") {
   await page.goto(`/censo?paciente=${estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   // La ficha (inspector en escritorio, hoja empujada en el teléfono) se pinta en el cliente, al
   // hidratar: el servidor entrega el censo y la ficha entra después. En CI, WebKit con 2 vCPU y
   // tres trabajadores puede tardar más de los 5 s por omisión en hidratar la página (la prueba
@@ -108,9 +107,7 @@ async function ficha(page: Page, estanciaId: string, nombre: string, pestana?: "
   await page.waitForLoadState("load");
   await expect(f).toBeVisible({ timeout: 20_000 });
   if (pestana) {
-    const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-    await r.evaluate((x: HTMLInputElement) => x.click());
-    await expect(r).toBeChecked();
+    await abrirBloque(f, "estudios");
   }
   return f;
 }
@@ -511,9 +508,13 @@ test("sin foto: resolver VPO sigue siendo un toque y no crea nada", async ({ bro
   const hojaVpo = page.getByRole("dialog", { name: "Revisar si ya valoró Medicina interna (VPO)" });
   await hojaVpo.getByRole("button", { name: "Apto", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "VPO: apto" })).toBeVisible();
-  // Se ofrece la foto, pero no hace falta: el aviso se va solo y no queda nada.
+  // Se ofrece la foto, pero no hace falta: el aviso se va solo y no queda nada. (En el aviso: la
+  // tarjeta ya muestra también «Tomar foto» en su sección de fotos de valoraciones y estudios.)
   await expect(
-    page.getByRole("button", { name: "Tomar foto: Valoración preoperatoria (VPO)" }),
+    page
+      .getByRole("status")
+      .filter({ hasText: "VPO: apto" })
+      .getByRole("button", { name: "Tomar foto: Valoración preoperatoria (VPO)" }),
   ).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "VPO: apto" })).toBeHidden({
     timeout: 15_000,
@@ -585,12 +586,13 @@ test("lugar fijo: la VPA ya resuelta (sin aviso) se fotografía desde Estudios y
 
   // La tarjeta de valoraciones (en "Más") ya no es un lugar de la foto (f1-fotos-ajustes): solo
   // quedan el renglón del protocolo (y su detalle) y "Estudios y labs".
-  const resumen = f.getByRole("radio", { name: "Resumen" });
-  await resumen.evaluate((x: HTMLInputElement) => x.click());
-  await f.getByRole("button", { name: /^Más/ }).click();
-  await expect(f.getByRole("region", { name: "Valoraciones" })).toBeVisible();
+  await f.getByRole("button", { name: "Abrir todo" }).click();
+  // exact: «Fotos de valoraciones y estudios» también contiene «Valoraciones».
+  await expect(f.getByRole("region", { name: "Valoraciones", exact: true })).toBeVisible();
   await expect(
-    f.getByRole("region", { name: "Valoraciones" }).getByRole("button", { name: /foto/i }),
+    f
+      .getByRole("region", { name: "Valoraciones", exact: true })
+      .getByRole("button", { name: /foto/i }),
   ).toHaveCount(0);
   await ctx.close();
 });

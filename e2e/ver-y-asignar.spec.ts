@@ -166,9 +166,7 @@ async function tocar(page: Page, l: Locator, telefono: boolean) {
 }
 
 const fichaDe = (page: Page, nombre: string) =>
-  page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  page.getByRole("dialog", { name: nombre, exact: true });
 
 async function foto(page: Page, nombre: string) {
   if (!CAPTURAS) return;

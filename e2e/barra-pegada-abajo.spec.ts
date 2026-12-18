@@ -136,32 +136,6 @@ async function escenaQuieta(page: Page, cuando: string) {
     .toEqual({ transform: "none", moviendo: 0, vivas: 0 });
 }
 
-/** Con la ficha encima: la escena empujada y el resorte ya en reposo. */
-async function escenaEmpujada(page: Page, cuando: string) {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const escena = [...document.querySelectorAll<HTMLElement>("[data-escena]")].find(
-            (e) => e.getClientRects().length > 0,
-          );
-          const t = escena ? getComputedStyle(escena).transform : "none";
-          const vivas = document
-            .getAnimations()
-            .filter(
-              (a) =>
-                a.playState !== "finished" &&
-                a.playState !== "idle" &&
-                !(typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation) &&
-                !(typeof CSSTransition !== "undefined" && a instanceof CSSTransition),
-            ).length;
-          return t !== "none" && vivas === 0 && !document.querySelector("[data-moviendo]");
-        }),
-      { message: `${cuando}: la ficha terminó de entrar y empujó la escena`, timeout: 15_000 },
-    )
-    .toBe(true);
-}
-
 async function alFondoSinTapar(page: Page, cuando: string) {
   await contenidoCompleto(page, cuando);
   // Al llegar a una pantalla, la navegación puede devolver el scroll arriba un momento después:
@@ -216,6 +190,8 @@ async function fijosAtrapados(page: Page): Promise<string[]> {
     for (const el of document.querySelectorAll<HTMLElement>("body *")) {
       if (el.getClientRects().length === 0) continue;
       if (getComputedStyle(el).position !== "fixed") continue;
+      // Un <dialog> modal vive en la capa superior: los ancestros no le cambian el bloque.
+      if (el.tagName === "DIALOG" && el.matches(":modal")) continue;
       for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
         // Dentro de un <dialog> modal (capa superior) lo fijo es del diálogo, a propósito.
         if (a.tagName === "DIALOG") break;
@@ -313,16 +289,15 @@ for (const motor of ["chromium", "webkit"] as const) {
           .locator("[data-resultados-busqueda]")
           .getByRole("button", { name: new RegExp(`Barra 3 ${s.sufijo}`) })
           .click();
-        // Teléfono: pantalla empujada (mueve la escena con transform); más ancho: inspector.
-        const ficha = page
-          .locator('[role="region"], [role="complementary"]')
-          .filter({ hasText: `Paciente Prueba Barra 3 ${s.sufijo}` })
-          .filter({ visible: true })
-          .first();
+        // La tarjeta flotante del paciente (modal; en el teléfono, a pantalla completa).
+        const ficha = page.getByRole("dialog", {
+          name: `Paciente Prueba Barra 3 ${s.sufijo}`,
+          exact: true,
+        });
         await expect(ficha).toBeVisible();
-        // Con la escena empujada (transform), ningún fijo de la app puede vivir dentro de ella: se
-        // movería y encogería con la lista (o1: el aviso «Sin conexión en vivo» de l1 vivía ahí).
-        await escenaEmpujada(page, `${t} ficha abierta`);
+        // La tarjeta no empuja la escena (no la transforma): ningún fijo de la app queda
+        // atrapado en ella (o1: el aviso «Sin conexión en vivo» de l1 vivía ahí).
+        await escenaQuieta(page, `${t} ficha abierta`);
         expect(await fijosAtrapados(page), `${t}: fijos atrapados con la ficha abierta`).toEqual(
           [],
         );

@@ -147,7 +147,7 @@ for (const [ancho, alto, tema] of [
     await foto(page, n("14-regreso-hecho"));
     // Historial en la ficha (Más).
     await abrir(page, `/censo?paciente=${fuera.estanciaId}`);
-    await page.getByRole("button", { name: /^Más/ }).first().click();
+    await page.getByRole("button", { name: "Abrir todo" }).first().click();
     await page
       .getByText(/Salidas de la unidad · 1/)
       .first()

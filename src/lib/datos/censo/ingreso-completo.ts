@@ -58,6 +58,7 @@ import {
   type FaltaProtocolo,
 } from "@/lib/dominio/censo/ingreso";
 import { validarNssCaptura } from "@/lib/dominio/nss";
+import { cerrarEstudioDeImagen, prepararEstudioDeImagen } from "./estudios-de-imagen";
 
 export type { CodigoFalla };
 /** El resultado común (src/lib/datos/errores.ts) con el código grueso del piso y `parcial`. */
@@ -150,6 +151,11 @@ export interface IngresoHecho {
    * quedó hecho y se avisa (encargo E3: «si ligar falla, el ingreso queda hecho y se avisa»).
    */
   avisos?: string[];
+  /**
+   * Con fotos del estudio (1129): el pendiente al que el embudo sube cada foto con su vista y que
+   * luego cierra. Si no se pudo dejar listo, falta y se avisa (el ingreso ya quedó).
+   */
+  estudios?: { lesion?: string; resultado?: string };
 }
 
 /** Clave estable de una acción posterior al ingreso (para no repetirla al reintentar). */
@@ -159,6 +165,8 @@ function claveAccion(a: AccionDespues): string {
       return `pendiente:${a.pendiente}:${a.descripcion ?? ""}`;
     case "valoracion":
       return `valoracion:${a.valoracion}`;
+    case "estudio_imagen":
+      return `estudio:${a.momento}`;
     default:
       return a.tipo;
   }
@@ -220,6 +228,7 @@ export async function confirmarIngresoCompleto(
   let estanciaId: string | null = null;
   const hechos = new Set((entrada.hechos ?? []).filter((h) => typeof h === "string"));
   const avisos: string[] = [];
+  const estudios: NonNullable<IngresoHecho["estudios"]> = {};
   try {
     const { data: cfgCruda } = await cliente
       .schema("app")
@@ -349,6 +358,39 @@ export async function confirmarIngresoCompleto(
             );
           }
           break;
+        case "estudio_imagen": {
+          // 1129: el pendiente del estudio (con o sin protocolo). Con fotos se devuelve para que el
+          // embudo las suba (se vuelve a pedir en cada intento: es el mismo); sin estudio o no
+          // aplica, se decide aquí. Si falla, el ingreso queda y se avisa.
+          const nombre = a.momento === "lesion" ? "la lesión" : "el resultado posquirúrgico";
+          try {
+            const p = await prepararEstudioDeImagen(cliente, {
+              tipo: a.momento === "lesion" ? "rx_lesion" : "rx_control",
+              estanciaId,
+              cirugiaId: a.cirugiaId,
+            });
+            if (a.decision === "fotos") {
+              estudios[a.momento] = p.pendienteId;
+              continue;
+            }
+            await cerrarEstudioDeImagen(
+              cliente,
+              p.pendienteId,
+              a.decision,
+              a.decision === "sin_estudio" && a.motivo
+                ? { motivo: a.motivo, texto: a.texto }
+                : undefined,
+            );
+          } catch (e) {
+            if (!(e instanceof ErrorCenso)) throw e;
+            avisos.push(
+              a.decision === "fotos"
+                ? `No se pudieron guardar las fotos del estudio de ${nombre}: ${e.message} Súbelas desde su pendiente en la ficha.`
+                : `No se registró el estudio de ${nombre}: ${e.message}`,
+            );
+          }
+          break;
+        }
       }
       hechos.add(k);
     }
@@ -376,6 +418,7 @@ export async function confirmarIngresoCompleto(
         hechos: [...hechos],
         bateriaId,
         avisos,
+        estudios,
       },
     };
   } catch (e) {
