@@ -42,6 +42,7 @@ import {
   soltarLienzo,
   type FotoPreparada,
 } from "@/lib/archivos/recortar";
+import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
 
 const NOMBRES = [
   "superior izquierda",
@@ -340,6 +341,7 @@ export function RecorteDocumento({
       aria-describedby={idAyuda}
       onKeyDown={alTeclear}
       onCancel={(e) => {
+        if (!cancelPropio(e)) return;
         e.preventDefault();
         if (!aplicando) alCancelar();
       }}
