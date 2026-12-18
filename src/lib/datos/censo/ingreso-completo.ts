@@ -50,8 +50,11 @@ import {
 } from "@/lib/dominio/censo";
 import {
   complementoOk,
+  operacionOk,
   planDeIngreso,
   renglonesProtocolo,
+  urgenciaRegistrada,
+  urgenciaSinRegistro,
   type AccionDespues,
   type DatosEmbudoIngreso,
   type DatosProtocolo,
@@ -220,6 +223,27 @@ export async function confirmarIngresoCompleto(
   // dar el mensaje sin ir a la base.
   if (!complementoOk({ complemento: String(datos.complemento ?? "") }))
     return { ok: false, codigo: "dato", error: "Falta el complemento diagnóstico." };
+  // La urgencia sin programar que se registra en Quirófano lleva el complemento del procedimiento
+  // (obligatorio; no el nombre oficial del código). Se valida antes de ingresar para no dejar el
+  // ingreso hecho y la urgencia sin registrar; la regla que manda es la de app.fn_solicitar_urgencia.
+  if (
+    urgenciaSinRegistro(datos) &&
+    !urgenciaRegistrada(datos) &&
+    datos.operacion &&
+    !operacionOk({
+      operacion: {
+        cie9: String(datos.operacion.cie9 ?? ""),
+        descripcion: String(datos.operacion.descripcion ?? ""),
+      },
+      operacionTexto: String(datos.operacionTexto ?? ""),
+    })
+  )
+    return {
+      ok: false,
+      codigo: "dato",
+      error:
+        "Falta el complemento de la cirugía: escríbela como la dices tú (técnica, niveles, lado), no solo el nombre del código.",
+    };
   // El NSS con la regla de captura (la de Quirófano): 10 dígitos; el verificador, si viene, debe
   // cuadrar. A la base van solo los 10 (planDeIngreso).
   const nssCapturado = validarNssCaptura(String(datos.nss ?? ""));

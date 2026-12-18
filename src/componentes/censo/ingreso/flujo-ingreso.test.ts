@@ -18,6 +18,9 @@ import {
   obligatoriosSalvoMaterial,
   pideMaterial,
   urgenciaOk,
+  operacionOk,
+  flujoAlRetomar,
+  definicionIngreso,
   cirugiaALigar,
   pasosProtocolo as pasosProt,
   textoFuente,
@@ -42,6 +45,7 @@ import {
   valoracionesDelIngreso,
 } from "./flujo-ingreso";
 import { bateriaEnBlanco, type FijoBateria } from "@/lib/dominio/censo";
+import { iniciarFlujo } from "@/componentes/ui/embudo-flujo";
 
 /** Batería con fecha elegida (ayer respecto del ingreso de prueba) y los valores tecleados. */
 const bateria = (
@@ -1094,10 +1098,14 @@ describe("posquirúrgico de urgencia sin programar (0967)", () => {
     const d = urg();
     expect(pasosIngreso(d)).toEqual(expect.arrayContaining(["operacion", "motivoUrg"]));
     expect(urgenciaOk(d)).toBe(false);
-    const listo = urg({
+    // Solo el código, sin complemento: no basta (el complemento es obligatorio).
+    const sinTexto = urg({
       operacion: { cie9: "78.17", descripcion: "Fijación externa de tibia" },
       motivoUrg: "fractura_expuesta",
     } as Partial<DatosEmbudoIngreso>);
+    expect(urgenciaOk(sinTexto)).toBe(false);
+    expect(obligatoriosSalvoMaterial(sinTexto)).toBe(false);
+    const listo = { ...sinTexto, operacionTexto: "  Tutor externo   en tibia derecha " };
     expect(urgenciaOk(listo)).toBe(true);
     expect(urgenciaOk({ ...listo, motivoUrg: "otro", motivoUrgTexto: "x" })).toBe(false);
     expect(planDeIngreso(listo).despues).toContainEqual({
@@ -1105,10 +1113,40 @@ describe("posquirúrgico de urgencia sin programar (0967)", () => {
       datos: expect.objectContaining({
         diagnosticoCie10: "S72.0",
         procedimientoCie9: "78.17",
+        procedimientoTexto: "Tutor externo en tibia derecha",
         motivo: "fractura_expuesta",
         cirujanoId: "m1",
       }),
     });
+  });
+  it("el complemento de la operación: 3 a 300 letras y no solo el nombre oficial del código", () => {
+    const d = urg({
+      operacion: { cie9: "78.17", descripcion: "Fijación externa de tibia" },
+      motivoUrg: "fractura_expuesta",
+    } as Partial<DatosEmbudoIngreso>);
+    expect(operacionOk({ ...d, operacionTexto: "Tx" })).toBe(false);
+    expect(operacionOk({ ...d, operacionTexto: "FIJACION externa  de tibia" })).toBe(false);
+    expect(operacionOk({ ...d, operacionTexto: "Fijación externa de tibia derecha" })).toBe(true);
+    // Lo que va a Quirófano es solo lo que escribió el médico: nunca el nombre oficial de relleno.
+    const plan = planDeIngreso(d).despues.find((a) => a.tipo === "urgencia");
+    expect(plan).toMatchObject({ tipo: "urgencia", datos: { procedimientoCie9: "78.17" } });
+    expect(plan && plan.tipo === "urgencia" ? plan.datos?.procedimientoTexto : "—").toBeUndefined();
+  });
+  it("un borrador en el resumen sin el complemento de la operación vuelve a preguntarla", () => {
+    const def = definicionIngreso();
+    const d = urg({
+      operacion: { cie9: "78.17", descripcion: "Fijación externa de tibia" },
+      motivoUrg: "fractura_expuesta",
+    } as Partial<DatosEmbudoIngreso>);
+    const enResumen = { ...iniciarFlujo("qx"), actual: "resumen" };
+    const f = flujoAlRetomar(def, d, enResumen);
+    expect(f.actual).toBe("operacion");
+    expect(f.regreso).toEqual({ raiz: "operacion" });
+    // Con complemento, o a la mitad del embudo, el borrador sigue donde quedó.
+    const conTexto = { ...d, operacionTexto: "Tutor externo en tibia derecha" };
+    expect(flujoAlRetomar(def, conTexto, enResumen)).toBe(enResumen);
+    const aMedias = { ...iniciarFlujo("qx"), actual: "cama" };
+    expect(flujoAlRetomar(def, d, aMedias)).toBe(aMedias);
   });
   it("si Quirófano ya la registró, no pregunta y solo la liga", () => {
     const d = urg({ ligables: [ligable("u1", "operarse", "urgencia")] });
