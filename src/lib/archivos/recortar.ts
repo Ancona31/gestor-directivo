@@ -14,13 +14,17 @@
 import { fotoOrientada } from "./comprimir";
 import {
   LADO_DETECCION,
+  cuadrilateroDeMarco,
   detectarHoja,
   enderezar,
   escalaDeFuente,
   grisDeRgba,
+  recorteRecto,
   tamanoEnderezado,
   type Cuadrilatero,
   type Deteccion,
+  type Lienzo,
+  type Marco,
 } from "./recorte";
 
 /** Lado mayor de la versión de pantalla: nítida en un iPhone (3×) y ligera. */
@@ -34,7 +38,8 @@ export interface FotoPreparada {
   alto: number;
   /** Versión de pantalla (también la usa la lupa). */
   vista: HTMLCanvasElement;
-  deteccion: Deteccion;
+  /** La hoja propuesta; null si se preparó sin buscarla (abre en el marco recto). */
+  deteccion: Deteccion | null;
 }
 
 function lienzo(ancho: number, alto: number) {
@@ -72,8 +77,30 @@ async function orientada(original: Blob) {
   }
 }
 
-/** Versión de pantalla y propuesta de esquinas. */
-export async function prepararFoto(original: Blob): Promise<FotoPreparada> {
+/**
+ * Propone las esquinas de la hoja sobre la versión de pantalla (ya reducida), no sobre la foto
+ * completa: se lleva a ≤ LADO_DETECCION y se suelta enseguida.
+ */
+export function detectarEnVista(vista: HTMLCanvasElement): Deteccion {
+  const ed = Math.min(1, LADO_DETECCION / Math.max(vista.width, vista.height));
+  const det = lienzo(vista.width * ed, vista.height * ed);
+  try {
+    det.ctx.drawImage(vista, 0, 0, det.c.width, det.c.height);
+    const rgba = det.ctx.getImageData(0, 0, det.c.width, det.c.height).data;
+    return detectarHoja(grisDeRgba(rgba, det.c.width, det.c.height));
+  } finally {
+    soltarLienzo(det.c);
+  }
+}
+
+/**
+ * Versión de pantalla y, con `detectar` (por omisión, como siempre), propuesta de esquinas. El
+ * marco recto no la necesita al abrir: se busca al tocar «Enderezar hoja» (detectarEnVista).
+ */
+export async function prepararFoto(
+  original: Blob,
+  { detectar = true }: { detectar?: boolean } = {},
+): Promise<FotoPreparada> {
   const foto = await orientada(original);
   try {
     const ev = Math.min(1, LADO_VISTA / Math.max(foto.ancho, foto.alto));
@@ -85,13 +112,7 @@ export async function prepararFoto(original: Blob): Promise<FotoPreparada> {
     vista.c.style.display = "block";
     vista.c.setAttribute("aria-hidden", "true");
     vista.c.dataset.vistaRecorte = "";
-    // La detección sale de la versión de pantalla (ya reducida), no de la foto completa.
-    const ed = Math.min(1, LADO_DETECCION / Math.max(vista.c.width, vista.c.height));
-    const det = lienzo(vista.c.width * ed, vista.c.height * ed);
-    det.ctx.drawImage(vista.c, 0, 0, det.c.width, det.c.height);
-    const rgba = det.ctx.getImageData(0, 0, det.c.width, det.c.height).data;
-    const deteccion = detectarHoja(grisDeRgba(rgba, det.c.width, det.c.height));
-    soltarLienzo(det.c);
+    const deteccion = detectar ? detectarEnVista(vista.c) : null;
     return { ancho: foto.ancho, alto: foto.alto, vista: vista.c, deteccion };
   } finally {
     foto.cerrar();
@@ -144,6 +165,46 @@ export async function aplicarRecorte(
     );
     const blob = await new Promise<Blob | null>((r) =>
       s.c.toBlob(r, "image/jpeg", CALIDAD_RECORTE),
+    );
+    if (!blob) throw new ErrorRecorte("codificar", "No se pudo guardar el recorte");
+    return blob;
+  } finally {
+    foto.cerrar();
+    if (fuente) soltarLienzo(fuente);
+    if (salida) soltarLienzo(salida);
+  }
+}
+
+/**
+ * Recorte recto (el marco): `marco` en unidades de `lienzoMarco` (los píxeles de la foto orientada
+ * completa). Lee la foto a la escala justa (escalaDeFuente, ≤ 3200 px) y copia el rectángulo a un
+ * JPEG de lado mayor ≤ `ladoSalida` con el suavizado del navegador: sin perspectiva ni muestreo
+ * propio, así no pierde nitidez.
+ */
+export async function aplicarRecorteRecto(
+  original: Blob,
+  marco: Marco,
+  lienzoMarco: Lienzo,
+  ladoSalida: number,
+): Promise<Blob> {
+  const foto = await orientada(original);
+  let fuente: HTMLCanvasElement | null = null;
+  let salida: HTMLCanvasElement | null = null;
+  try {
+    const esquinas = cuadrilateroDeMarco(marco, lienzoMarco);
+    const e = escalaDeFuente(foto, esquinas, ladoSalida);
+    const f = lienzo(foto.ancho * e, foto.alto * e);
+    fuente = f.c;
+    foto.pintar(f.ctx, f.c.width, f.c.height);
+    foto.cerrar();
+    const r = recorteRecto(marco, lienzoMarco, { ancho: f.c.width, alto: f.c.height }, ladoSalida);
+    const s = lienzo(r.ancho, r.alto);
+    salida = s.c;
+    s.ctx.drawImage(f.c, r.sx, r.sy, r.sw, r.sh, 0, 0, r.ancho, r.alto);
+    soltarLienzo(f.c);
+    fuente = null;
+    const blob = await new Promise<Blob | null>((ok) =>
+      s.c.toBlob(ok, "image/jpeg", CALIDAD_RECORTE),
     );
     if (!blob) throw new ErrorRecorte("codificar", "No se pudo guardar el recorte");
     return blob;

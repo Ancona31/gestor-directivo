@@ -706,6 +706,8 @@ export function SubirEstudio({
       <RecorteDocumento
         foto={recortar}
         titulo="Recortar el estudio"
+        // Estudio de imagen (Rx, TAC, RM): abre en el marco recto (Ángel, 18 dic).
+        modoInicial="marco"
         ladoSalida={OBJETIVO_ESTUDIO.ladoMaximo}
         alUsar={(b) => void comprimir(b, true)}
         alCancelar={() => setRecortar(null)}
