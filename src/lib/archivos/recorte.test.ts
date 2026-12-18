@@ -9,10 +9,21 @@ import {
   enderezar,
   envolventeConvexa,
   esConvexo,
+  cuadrilateroDeMarco,
   escalaDeFuente,
+  esMarcoCompleto,
+  estirarMarco,
   grisDeRgba,
   homografia,
+  marcoCompleto,
+  marcoConMargen,
+  marcoConTecla,
+  marcoCuadrado,
   moverEsquina,
+  moverMarco,
+  recorteRecto,
+  zonaDelMarco,
+  type Marco,
   ordenarEsquinas,
   tamanoEnderezado,
   umbralOtsu,
@@ -416,5 +427,153 @@ describe("enderezar", () => {
       }
     }
     expect(fondo).toBe(0);
+  });
+});
+
+describe("marco recto", () => {
+  const foto = { ancho: 3000, alto: 4000 };
+  const cerca = (a: Marco, b: Marco) => {
+    for (const k of ["x", "y", "ancho", "alto"] as const) expect(a[k]).toBeCloseTo(b[k], 6);
+  };
+
+  it("arranca con el margen de hoy y «toda la foto» lo cubre entero", () => {
+    cerca(marcoConMargen(foto), {
+      x: 3000 * MARGEN_SIN_DETECCION,
+      y: 4000 * MARGEN_SIN_DETECCION,
+      ancho: 3000 * (1 - 2 * MARGEN_SIN_DETECCION),
+      alto: 4000 * (1 - 2 * MARGEN_SIN_DETECCION),
+    });
+    expect(esMarcoCompleto(marcoConMargen(foto), foto)).toBe(false);
+    expect(esMarcoCompleto(marcoCompleto(foto), foto)).toBe(true);
+    expect(cuadrilateroDeMarco(marcoCompleto(foto), foto)).toEqual(CUADRILATERO_COMPLETO);
+  });
+
+  it("mover: sigue al dedo y se detiene en la orilla sin cambiar de tamaño", () => {
+    const m = { x: 500, y: 600, ancho: 1000, alto: 1200 };
+    cerca(moverMarco(m, 100, -50, foto), { x: 600, y: 550, ancho: 1000, alto: 1200 });
+    cerca(moverMarco(m, -9999, 9999, foto), { x: 0, y: 2800, ancho: 1000, alto: 1200 });
+  });
+
+  it("estirar libre desde un borde y una esquina: lo opuesto queda fijo, con mínimo y sin salir", () => {
+    const m = { x: 500, y: 600, ancho: 1000, alto: 1200 };
+    cerca(estirarMarco(m, "e", 300, 999, foto), { x: 500, y: 600, ancho: 1300, alto: 1200 });
+    cerca(estirarMarco(m, "no", -100, -200, foto), { x: 400, y: 400, ancho: 1100, alto: 1400 });
+    // Sale de la foto: se detiene en la orilla.
+    cerca(estirarMarco(m, "se", 99999, 99999, foto), {
+      x: 500,
+      y: 600,
+      ancho: 2500,
+      alto: 3400,
+    });
+    // Cruza el lado opuesto: se queda en el mínimo, no se voltea.
+    cerca(estirarMarco(m, "o", 5000, 0, foto, { minimo: 200 }), {
+      x: 1300,
+      y: 600,
+      ancho: 200,
+      alto: 1200,
+    });
+  });
+
+  it("cuadrado: el más grande que cabe en el marco, centrado; y siempre 1:1 al estirar", () => {
+    const m = { x: 500, y: 600, ancho: 1000, alto: 2000 };
+    cerca(marcoCuadrado(m, foto), { x: 500, y: 1100, ancho: 1000, alto: 1000 });
+    const c = marcoCuadrado(m, foto);
+    for (const [zona, dx, dy] of [
+      ["se", 300, 50],
+      ["no", -80, -400],
+      ["e", 250, 0],
+      ["n", 0, -300],
+      ["so", 9999, 9999],
+      ["ne", 99999, -99999],
+    ] as const) {
+      const r = estirarMarco(c, zona, dx, dy, foto, { forma: "cuadrado", minimo: 150 });
+      expect(r.ancho, zona).toBeCloseTo(r.alto, 6);
+      expect(r.ancho, zona).toBeGreaterThanOrEqual(150 - 1e-6);
+      expect(r.x, zona).toBeGreaterThanOrEqual(-1e-6);
+      expect(r.y, zona).toBeGreaterThanOrEqual(-1e-6);
+      expect(r.x + r.ancho, zona).toBeLessThanOrEqual(foto.ancho + 1e-6);
+      expect(r.y + r.alto, zona).toBeLessThanOrEqual(foto.alto + 1e-6);
+    }
+    // Esquina: manda el eje que más se movió y la esquina opuesta queda fija.
+    cerca(estirarMarco(c, "se", 300, 50, foto, { forma: "cuadrado" }), {
+      x: 500,
+      y: 1100,
+      ancho: 1300,
+      alto: 1300,
+    });
+    // Borde derecho: crece parejo hacia arriba y abajo, alrededor del centro.
+    cerca(estirarMarco(c, "e", 200, 0, foto, { forma: "cuadrado" }), {
+      x: 500,
+      y: 1000,
+      ancho: 1200,
+      alto: 1200,
+    });
+    // Se detiene en la primera orilla que toca (arriba: 2100 desde la esquina fija).
+    const tope = estirarMarco(c, "ne", 99999, -99999, foto, { forma: "cuadrado" });
+    cerca(tope, { x: 500, y: 0, ancho: 2100, alto: 2100 });
+  });
+
+  it("el cuadrado de una foto más chica que el mínimo no se sale", () => {
+    const chica = { ancho: 40, alto: 30 };
+    const r = marcoCuadrado({ x: 0, y: 0, ancho: 40, alto: 30 }, chica, 100);
+    expect(r).toEqual({ x: 5, y: 0, ancho: 30, alto: 30 });
+  });
+
+  it("zona bajo el dedo: esquinas primero, luego bordes, dentro mueve y fuera nada", () => {
+    const m = { x: 100, y: 100, ancho: 200, alto: 300 };
+    const radios = { radioEsquina: 30, radioBorde: 20 };
+    expect(zonaDelMarco(m, { x: 92, y: 95 }, radios)).toBe("no");
+    expect(zonaDelMarco(m, { x: 305, y: 405 }, radios)).toBe("se");
+    expect(zonaDelMarco(m, { x: 200, y: 110 }, radios)).toBe("n");
+    expect(zonaDelMarco(m, { x: 290, y: 250 }, radios)).toBe("e");
+    expect(zonaDelMarco(m, { x: 95, y: 250 }, radios)).toBe("o");
+    expect(zonaDelMarco(m, { x: 200, y: 250 }, radios)).toBe("mover");
+    expect(zonaDelMarco(m, { x: 20, y: 250 }, radios)).toBeNull();
+  });
+
+  it("teclado: flechas mueven el marco o estiran una esquina; en cuadrado sigue 1:1", () => {
+    const m = { x: 500, y: 600, ancho: 1000, alto: 1000 };
+    expect(marcoConTecla(m, "mover", "Enter", 10, foto)).toBeNull();
+    cerca(marcoConTecla(m, "mover", "ArrowLeft", 10, foto)!, { ...m, x: 490 });
+    cerca(marcoConTecla(m, "ne", "ArrowUp", 10, foto)!, { ...m, y: 590, alto: 1010 });
+    // Cuadrado: hacia fuera crece y hacia dentro encoge, en los dos lados.
+    cerca(marcoConTecla(m, "se", "ArrowRight", 10, foto, { forma: "cuadrado" })!, {
+      ...m,
+      ancho: 1010,
+      alto: 1010,
+    });
+    cerca(marcoConTecla(m, "se", "ArrowUp", 10, foto, { forma: "cuadrado" })!, {
+      ...m,
+      ancho: 990,
+      alto: 990,
+    });
+    cerca(marcoConTecla(m, "no", "ArrowLeft", 10, foto, { forma: "cuadrado" })!, {
+      x: 490,
+      y: 590,
+      ancho: 1010,
+      alto: 1010,
+    });
+  });
+
+  it("recorte recto: rectángulo de píxeles dentro de la fuente, sin agrandar y con la proporción del marco", () => {
+    // Marco en píxeles de la foto completa; la fuente se leyó a la mitad.
+    const m = { x: 300, y: 400, ancho: 1200, alto: 1600 };
+    const r = recorteRecto(m, foto, { ancho: 1500, alto: 2000 }, 2000);
+    expect(r).toEqual({ sx: 150, sy: 200, sw: 600, sh: 800, ancho: 600, alto: 800 });
+    // Lado mayor topado a ladoSalida.
+    const t = recorteRecto(m, foto, foto, 800);
+    expect(t).toMatchObject({ sx: 300, sy: 400, sw: 1200, sh: 1600, ancho: 600, alto: 800 });
+    // Cuadrado: sale cuadrado aunque la fuente tenga redondeo distinto por eje.
+    const c = recorteRecto(
+      { x: 0, y: 0, ancho: 1001, alto: 1001 },
+      foto,
+      { ancho: 1501, alto: 2000 },
+      300,
+    );
+    expect(c.ancho).toBe(c.alto);
+    // Nunca sale de la fuente, aun con un marco en la orilla.
+    const o = recorteRecto(marcoCompleto(foto), foto, { ancho: 1499, alto: 1999 }, 4000);
+    expect(o.sx + o.sw).toBeLessThanOrEqual(1499);
+    expect(o.sy + o.sh).toBeLessThanOrEqual(1999);
   });
 });
