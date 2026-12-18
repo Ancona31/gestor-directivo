@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Adjunto } from "./laboratorios";
 import {
+  decisionDelResultado,
   estudioContestado,
   estudiosImagenDe,
   fotosDeEstudio,
@@ -113,5 +114,12 @@ describe("fotos del estudio de imagen (1129)", () => {
       }),
     ).toEqual(["radiografia", "rm"]);
     expect(estudiosImagenDe({ decision: "no_aplica" })).toEqual([]);
+  });
+
+  it("resultado del cierre: lo elegido manda, si no las fotos, y sin nada no se toca", () => {
+    expect(decisionDelResultado(null, 0)).toBeNull();
+    expect(decisionDelResultado(null, 1)).toBe("fotos");
+    expect(decisionDelResultado("en_espera", 2)).toBe("en_espera");
+    expect(decisionDelResultado("no_aplica", 0)).toBe("no_aplica");
   });
 });

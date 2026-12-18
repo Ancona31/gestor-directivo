@@ -33,10 +33,13 @@ export function useFotosDeEstudio() {
   const [error, setError] = useState<{ texto: string; reintentable: boolean } | null>(null);
   /** Por foto (su clave) y pendiente: lo ya hecho. */
   const avance = useRef(new Map<string, Avance>());
+  /** El último error, para quien lo necesita en cuanto `subir` responde (el estado llega después). */
+  const ultimo = useRef<{ texto: string; reintentable: boolean } | null>(null);
 
   const fallar = useCallback((texto: string, reintentable = true) => {
     setFase("error");
-    setError({ texto, reintentable });
+    ultimo.current = { texto, reintentable };
+    setError(ultimo.current);
     return false;
   }, []);
 
@@ -51,6 +54,7 @@ export function useFotosDeEstudio() {
       cerrar: () => Promise<{ ok: true } | { ok: false; error: string }>,
     ): Promise<boolean> => {
       setError(null);
+      ultimo.current = null;
       if (fotos.length === 0) return fallar("No hay fotos que guardar.", false);
       if (typeof navigator !== "undefined" && !navigator.onLine)
         return fallar(
@@ -125,5 +129,7 @@ export function useFotosDeEstudio() {
     setError(null);
   }, []);
 
-  return { fase, progreso, error, subir, reiniciar };
+  const ultimoError = useCallback(() => ultimo.current, []);
+
+  return { fase, progreso, error, subir, reiniciar, ultimoError };
 }

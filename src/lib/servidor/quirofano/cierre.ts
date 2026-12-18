@@ -18,6 +18,7 @@ import type { ComoSale, datosCierre } from "@/lib/dominio/quirofano/cierre";
 
 export type {
   DatosNoRealizada,
+  DecisionResultado,
   DatosReprogramar,
   ResultadoCerrar,
   ResultadoCierre,
@@ -52,6 +53,23 @@ export async function comoSaleAccion(
   d: ComoSale,
 ): Promise<Resultado<{ sale: string; motivo: string | null }>> {
   return conSesion((cliente) => casos.comoSale(cliente, cirugiaId, d));
+}
+
+/**
+ * El resultado posquirúrgico de una cirugía ya cerrada (1129): su «Estudio de imagen» (para subirle
+ * las fotos) y cómo queda. Nunca deshace el cierre.
+ */
+export async function prepararResultadoAccion(
+  cirugiaId: string,
+): Promise<Resultado<{ pendienteId: string; estanciaId: string }>> {
+  return conSesion((cliente) => casos.prepararResultado(cliente, cirugiaId));
+}
+
+export async function decidirResultadoAccion(
+  pendienteId: string,
+  decision: casos.DecisionResultado,
+): Promise<Resultado<{ estado: string; nota: string | null }>> {
+  return conSesion((cliente) => casos.decidirResultado(cliente, pendienteId, decision));
 }
 
 /** Registra que no se realizó: suspendida (se reprograma) o cancelada (`app.fn_suspender`). */

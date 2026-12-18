@@ -1,4 +1,9 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { ErrorCenso } from "@/lib/datos/censo/errores";
+import {
+  cerrarEstudioDeImagen,
+  prepararEstudioDeImagen,
+} from "@/lib/datos/censo/estudios-de-imagen";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { causasDe, type TipoNoRealizada } from "@/lib/dominio/quirofano/causas";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
@@ -256,4 +261,46 @@ export async function reprogramar(
   } catch {
     return fallo(null);
   }
+}
+
+/** Cómo queda el resultado posquirúrgico al cerrar (1129). */
+export type DecisionResultado = "fotos" | "en_espera" | "no_aplica";
+
+/**
+ * El «Estudio de imagen» del resultado posquirúrgico de una cirugía ya cerrada (1129): el que nació
+ * al operarla (`rxc_<cirugía>`), o uno nuevo si no había. Va después de `cerrarCirugia` y nunca lo
+ * deshace: si esto falla, la cirugía ya quedó cerrada y el pendiente sigue abierto en Piso.
+ */
+export async function prepararResultado(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+): Promise<ResultadoCierre<{ pendienteId: string; estanciaId: string }>> {
+  if (!esId(cirugiaId)) return DATOS;
+  try {
+    const r = await prepararEstudioDeImagen(cliente, { tipo: "rx_control", cirugiaId });
+    return { ok: true, pendienteId: r.pendienteId, estanciaId: r.estanciaId };
+  } catch (e) {
+    return falloEstudio(e);
+  }
+}
+
+/** Cierra el resultado con sus fotos ya subidas, lo deja en espera o lo marca «No aplica». */
+export async function decidirResultado(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  decision: DecisionResultado,
+): Promise<ResultadoCierre<{ estado: string; nota: string | null }>> {
+  if (!esId(pendienteId) || !["fotos", "en_espera", "no_aplica"].includes(decision)) return DATOS;
+  try {
+    const r = await cerrarEstudioDeImagen(cliente, pendienteId, decision);
+    return { ok: true, estado: r.estado, nota: r.nota };
+  } catch (e) {
+    return falloEstudio(e);
+  }
+}
+
+function falloEstudio(e: unknown): { ok: false; mensaje: string; campo: string | null } {
+  if (e instanceof ErrorCenso)
+    return { ok: false, mensaje: e.message || NO_SE_PUDO, campo: e.codigo };
+  return fallo(null);
 }

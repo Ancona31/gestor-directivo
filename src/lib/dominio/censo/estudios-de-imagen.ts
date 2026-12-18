@@ -196,3 +196,19 @@ export function estudiosImagenDe(e: EstudioCapturado | null | undefined): string
   if (v.some((x) => x.modalidad === "rm")) r.push("rm");
   return r;
 }
+
+/** Lo que se elige en el bloque «Resultado posquirúrgico» del cierre de la cirugía. */
+export type EleccionResultado = "en_espera" | "no_aplica" | null;
+
+/**
+ * Cómo queda el resultado al cerrar la cirugía: lo elegido con un toque manda («Aún no hay» o «No
+ * aplica»); si no, con alguna foto se cierra con ellas; sin nada, null: no se toca el pendiente
+ * (queda abierto, como antes de 1129). Nunca detiene el guardado.
+ */
+export function decisionDelResultado(
+  eleccion: EleccionResultado,
+  fotos: number,
+): "fotos" | "en_espera" | "no_aplica" | null {
+  if (eleccion) return eleccion;
+  return fotos > 0 ? "fotos" : null;
+}
