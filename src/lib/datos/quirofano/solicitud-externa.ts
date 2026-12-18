@@ -74,8 +74,11 @@ export interface MiSolicitud {
   edad: number;
   nss: string;
   agregado: string;
+  /** Lo que se muestra: el complemento o, sin él, el nombre de respaldo (1136). */
   diagnostico: string;
+  diagnosticoCie10: string;
   procedimiento: string;
+  procedimientoCie9: string;
   estado: EstadoSolicitud;
   enviadaEl: string;
   esperaDiasHabiles: number | null;
@@ -120,7 +123,9 @@ export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSo
       nss: r.nss,
       agregado: r.agregado ?? "",
       diagnostico: r.diagnostico ?? "",
+      diagnosticoCie10: r.diagnostico_cie10 ?? "",
       procedimiento: r.procedimiento ?? "",
+      procedimientoCie9: r.procedimiento_cie9 ?? "",
       estado: r.estado as EstadoSolicitud,
       enviadaEl: r.enviada_el,
       esperaDiasHabiles: r.espera_dias_habiles ?? null,

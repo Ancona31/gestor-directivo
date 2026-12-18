@@ -22,6 +22,7 @@ import {
   avisosDe,
   cortaParaLaBase,
   DATOS,
+  faltaComplementoCorta,
   esId,
   fallo,
   instante,
@@ -98,6 +99,8 @@ export async function anotarPendiente(
 ): Promise<ResultadoColegiada<{ id: string }>> {
   const corta = cortaParaLaBase(d?.datos);
   if (!corta || !esId(d.clave)) return DATOS;
+  const sinComplemento = faltaComplementoCorta(d.datos);
+  if (sinComplemento) return { ok: false, mensaje: sinComplemento, codigo: "datos" };
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_anotar_pendiente", { p_datos: corta as never, p_clave: d.clave });
@@ -113,6 +116,8 @@ export async function editarPendiente(
 ): Promise<ResultadoColegiada> {
   const corta = cortaParaLaBase(datos);
   if (!esId(id) || !corta) return DATOS;
+  const sinComplemento = faltaComplementoCorta(datos);
+  if (sinComplemento) return { ok: false, mensaje: sinComplemento, codigo: "datos" };
   const { error } = await cliente.schema("app").rpc("fn_editar_pendiente", {
     p_pendiente: id,
     p_datos: corta as never,

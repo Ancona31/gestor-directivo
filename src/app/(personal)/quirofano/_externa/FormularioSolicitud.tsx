@@ -19,6 +19,7 @@ import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimi
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
 import { validarAgregado } from "@/lib/dominio/agregado";
+import { errorComplementoDe } from "@/lib/dominio/quirofano/cie";
 import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";
 import { limpiarNssCaptura, pistaNssQuirofano } from "@/lib/dominio/quirofano/nss";
 import { NOMBRE_INCAPACIDAD, type TipoIncapacidad } from "@/lib/dominio/quirofano/incapacidad";
@@ -268,8 +269,12 @@ export function FormularioSolicitud({
             buscar={buscarDiagnosticoExterna}
             codigo={f.diagnostico.codigo}
             texto={f.diagnostico.texto}
-            maxTexto={500}
-            error={marca(!f.diagnostico.codigo) ? "Búscalo y elígelo del catálogo." : undefined}
+            maxTexto={300}
+            error={
+              marca(!f.diagnostico.codigo)
+                ? "Búscalo y elígelo del catálogo."
+                : (intentado && errorComplementoDe("cie10", f.diagnostico)) || undefined
+            }
             alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
           />
           <BuscadorProcedimiento
@@ -277,7 +282,11 @@ export function FormularioSolicitud({
             buscar={buscarOperacionExterna}
             codigo={f.operacion.codigo}
             texto={f.operacion.texto}
-            error={marca(!f.operacion.codigo) ? "Búscala y elígela del catálogo." : undefined}
+            error={
+              marca(!f.operacion.codigo)
+                ? "Búscala y elígela del catálogo."
+                : (intentado && errorComplementoDe("cie9", f.operacion)) || undefined
+            }
             alCambiar={(v) => cambiar((x) => ({ ...x, operacion: v }))}
           />
         </div>

@@ -60,6 +60,26 @@ describe("faltasSolicitud", () => {
     expect(faltasSolicitud(completo(), HOY, VIGENCIAS_DE_FABRICA)).toEqual([]);
   });
 
+  it("1136: el complemento es obligatorio y no puede ser solo el nombre oficial", () => {
+    const f = completo();
+    const sin = { ...f, diagnostico: { ...f.diagnostico, texto: " " } };
+    expect(faltasSolicitud(sin, HOY, VIGENCIAS_DE_FABRICA)).toEqual([
+      expect.stringMatching(/^Falta el complemento del diagnóstico/),
+    ]);
+    // Opción de la lista del servicio: su nombre oficial es nombreCatalogo; su nombre común sí vale.
+    const op = { codigo: { ...f.operacion.codigo!, nombreCatalogo: "Reducción abierta radio" } };
+    expect(
+      faltasSolicitud(
+        { ...f, operacion: { ...op, texto: "reduccion abierta radio" } },
+        HOY,
+        VIGENCIAS_DE_FABRICA,
+      ),
+    ).toEqual([expect.stringMatching(/^El complemento de la operación no puede ser solo/)]);
+    expect(
+      faltasSolicitud({ ...f, operacion: { ...op, texto: "RAFI" } }, HOY, VIGENCIAS_DE_FABRICA),
+    ).toEqual([]);
+  });
+
   it("vencida: dice cuándo venció, como la base", () => {
     const f = completo();
     f.protocolo.vpa = { ok: true, fecha: "2026-09-02" };

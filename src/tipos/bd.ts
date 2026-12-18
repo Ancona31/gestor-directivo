@@ -479,6 +479,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"colegiada_cirugia_capturada":
+{ Args: { "p": Json }; Returns: Json
+                           },
 "colegiada_cirugia_corta":
 { Args: { "p": Json }; Returns: Json
                            },
@@ -1056,6 +1059,9 @@ export type Database = {
                            },
 "exigir_captura":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"exigir_complemento":
+{ Args: { "p_catalogo": string,"p_codigo": string,"p_hint"?: string,"p_texto": string }; Returns: undefined
                            },
 "exigir_jefatura_de_proveedores":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
@@ -2819,7 +2825,7 @@ export type Database = {
                            },
 "mis_solicitudes":
 { Args: Record<PropertyKey, never>; Returns: {
-              "agregado": string,"archivos": number,"cirugia_id": string,"diagnostico": string,"edad": number,"enviada_el": string,"espera_dias_habiles": number,"estado": Database["public"]['Enums']["estado_cirugia"],"incapacidad_inicio": string,"incapacidad_tipo": string,"nss": string,"paciente": string,"prioritaria": boolean,"procedimiento": string,"programada": Json,"prolongada": boolean,"retiro": Json,"ruta": string,"solicitud_id": string,"suspension": Json
+              "agregado": string,"archivos": number,"cirugia_id": string,"diagnostico": string,"diagnostico_cie10": string,"edad": number,"enviada_el": string,"espera_dias_habiles": number,"estado": Database["public"]['Enums']["estado_cirugia"],"incapacidad_inicio": string,"incapacidad_tipo": string,"nss": string,"paciente": string,"prioritaria": boolean,"procedimiento": string,"procedimiento_cie9": string,"programada": Json,"prolongada": boolean,"retiro": Json,"ruta": string,"solicitud_id": string,"suspension": Json
             }[]
                            },
 "moderador":
@@ -2894,6 +2900,12 @@ export type Database = {
                            },
 "nombre_normalizado":
 { Args: { "p_nombre": string }; Returns: string
+                           },
+"nombre_oficial_cie10":
+{ Args: { "p_cie10": string }; Returns: string
+                           },
+"nombre_oficial_cie9":
+{ Args: { "p_cie9": string }; Returns: string
                            },
 "nombres_de_proveedores_con_equipo":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -3507,6 +3519,9 @@ export type Database = {
       } },
 "quirofano_mes":
 { Args: { "p_mes": string }; Returns: Json
+                           },
+"quirofano_nombre_cie9":
+{ Args: { "p_cie9": string,"p_texto": string }; Returns: string
                            },
 "quirofano_pendiente_sin_cierre":
 { Args: { "p_cirugia": string }; Returns: string

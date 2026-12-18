@@ -1,12 +1,13 @@
 -- Pruebas de 1134–1135 (Quirófano: código y complemento; decisión de Ángel, 18-dic-2026). De cada
 -- cirugía se guardan el CÓDIGO (CIE-10 del diagnóstico, CIE-9 de la operación) y el COMPLEMENTO del
--- médico (opcional); el nombre del catálogo NO se copia: sale por el código. Dos unidades: A
+-- médico; el nombre del catálogo NO se copia: sale por el código. Desde 1136 el complemento es
+-- obligatorio al capturar (las pruebas de eso, en 1136): aquí, las cirugías «sin complemento» son
+-- datos de antes (se capturan con complemento y se vacían como superusuario). Dos unidades: A
 -- (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina, en otra zona horaria).
 -- 0. Forma: disparador en las tres tablas; el complemento de las pendientes ya no es obligatorio;
 --    la función nueva es pura y sin tablas.
--- 1. Solicitud de consulta externa: sin complemento se guarda vacío (antes, el nombre del
---    catálogo); con complemento, tal cual; igual al catálogo (sin acentos ni mayúsculas), vacío;
---    código inválido o sin código, rechazado. Lo que se lee: código, complemento y nombre del
+-- 1. Solicitud de consulta externa: con complemento, tal cual; vacío o igual al catálogo (sin
+--    acentos ni mayúsculas), rechazado (1136); código inválido o sin código, rechazado. Lo que se lee: código, complemento y nombre del
 --    catálogo por separado; lo que se muestra, el complemento o, sin él, el nombre del catálogo.
 -- 2. Urgencia: igual.
 -- 3. Cierre (1135): «no fue la planeada» exige el código; el complemento vacío no se rellena.
@@ -16,9 +17,9 @@
 --    se conserva (lo que hace la migración, fila por fila).
 -- 6. La vecina no ve nada de A.
 -- 7. Con 1133 (Piso pinta desde el catálogo): una cirugía SIN complemento se lee en Piso con el
---    nombre del catálogo, nunca vacía (auxiliares de Piso y el ingreso posquirúrgico), y la
---    tarjeta del paso de consulta externa a Piso dice lo mismo que Piso (catálogo del servicio por
---    id antes que el CIE-9). La vecina no lee el nombre del catálogo de A.
+--    nombre del catálogo, nunca vacía (auxiliares de Piso y el ingreso posquirúrgico, como Piso
+--    las tenga). La tarjeta del paso de consulta externa a Piso (Quirófano, 1136) dice el nombre
+--    OFICIAL CIE-9, nunca el de la lista del servicio. La vecina no lee el nombre de la lista de A.
 -- Sin depender de la hora: lo «de hoy» es el hoy de cada unidad y lo demás es relativo a now().
 begin;
 set constraints all immediate;
@@ -55,6 +56,11 @@ create or replace function pg_temp.cat10(c text) returns text
 language sql stable security definer as $$ select descripcion from public.cat_diagnosticos where cie10 = c $$;
 create or replace function pg_temp.cat9(c text) returns text
 language sql stable security definer as $$ select descripcion from public.cat_cie9 where codigo = c $$;
+-- Una cirugía «de antes», sin complemento (desde 1136 no se puede capturar así).
+create or replace function pg_temp.vaciar(cirugia uuid) returns void
+language sql security definer as $$
+  update public.cirugias set diagnostico_texto = null, procedimiento_planeado_texto = null where id = cirugia
+$$;
 create or replace function pg_temp.cx(id uuid) returns public.cirugias
 language sql security definer as $$ select * from public.cirugias c where c.id = cx.id $$;
 create or replace function pg_temp.cirugia_de(solicitud uuid) returns uuid
@@ -141,8 +147,10 @@ begin
   assert (select bool_and(not a.attnotnull) from pg_attribute a
            where a.attrelid = 'public.colegiada_pendientes'::regclass
              and a.attname in ('diagnostico_texto', 'procedimiento_texto'));
-  -- Pura: el mismo texto, sin acentos ni mayúsculas ni signos, es el nombre (no un complemento).
-  assert app.complemento_limpio('ESTENOSIS  espinal.', array['Estenosis espinal']) is null;
+  -- Pura: el mismo texto, sin acentos, mayúsculas ni espacios de sobra, es el nombre (no un
+  -- complemento). 1136: la comparación es la de Piso (complementoDeCodigoValido): los signos cuentan.
+  assert app.complemento_limpio(' ESTENÓSIS  espinal ', array['Estenosis espinal']) is null;
+  assert app.complemento_limpio('Estenosis espinal.', array['Estenosis espinal']) = 'Estenosis espinal.';
   assert app.complemento_limpio('  ', array['Estenosis espinal']) is null;
   assert app.complemento_limpio('Estenosis L4-L5 Schizas C', array['Estenosis espinal'])
          = 'Estenosis L4-L5 Schizas C';
@@ -160,9 +168,10 @@ declare
   s uuid;
   c public.cirugias;
 begin
-  -- Sin complemento: código, y el texto VACÍO (antes se guardaba el nombre del catálogo).
-  s := pg_temp.externa('4316207758', '', '');
+  -- Sin complemento (dato de antes): código, y el texto VACÍO.
+  s := pg_temp.externa('4316207758', 'Fractura de radio provisional', 'RAFI provisional');
   insert into ids values ('sin', s);
+  perform pg_temp.vaciar(pg_temp.cirugia_de(s));
   c := pg_temp.cx(pg_temp.cirugia_de(s));
   assert c.diagnostico_cie10 = 'S52.3' and c.diagnostico_texto is null, row(c.diagnostico_cie10, c.diagnostico_texto)::text;
   assert c.procedimiento_planeado_cie9 = '79.32' and c.procedimiento_planeado_texto is null,
@@ -173,12 +182,13 @@ begin
   c := pg_temp.cx(pg_temp.cirugia_de(s));
   assert c.diagnostico_texto = 'Fractura de radio distal derecho, AO 23-C2', c.diagnostico_texto;
   assert c.procedimiento_planeado_texto = 'RAFI de radio con placa volar', c.procedimiento_planeado_texto;
-  -- Lo mismo que el nombre del catálogo (con otras mayúsculas y sin acentos): no es complemento.
-  s := pg_temp.externa('4316207774', upper(pg_temp.cat10('S52.3')),
-                       translate(pg_temp.cat9('79.32'), 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU'));
-  c := pg_temp.cx(pg_temp.cirugia_de(s));
-  assert c.diagnostico_texto is null and c.procedimiento_planeado_texto is null,
-         row(c.diagnostico_texto, c.procedimiento_planeado_texto)::text;
+  -- Lo mismo que el nombre del catálogo (con otras mayúsculas y sin acentos): no es complemento
+  -- y, desde 1136, se rechaza (antes se guardaba vacío).
+  assert pg_temp.error_de(format('select pg_temp.externa(%L, %L, %L)', '4316207774', upper(pg_temp.cat10('S52.3')),
+                                 'RAFI de radio')) like '22023:%complemento del diagnóstico%';
+  assert pg_temp.error_de(format('select pg_temp.externa(%L, %L, %L)', '4316207774', 'Fx de radio',
+                                 translate(pg_temp.cat9('79.32'), 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')))
+         like '22023:%complemento de la operación%';
   -- Código obligatorio: inválido o ausente, rechazado.
   assert pg_temp.error_de(format('select pg_temp.externa(%L, %L, %L, %L, %L)', '4316207782', '', 'RAFI', 'S52.3', '79.9Z'))
          like '22023:%';
@@ -242,8 +252,9 @@ declare
   c uuid;
   x public.cirugias;
 begin
-  c := pg_temp.urgencia('', '');
+  c := pg_temp.urgencia('Expuesta provisional', 'Lavado provisional');
   insert into ids values ('urg_sin', c);
+  perform pg_temp.vaciar(c);
   x := pg_temp.cx(c);
   assert x.diagnostico_cie10 = 'S82.2' and x.diagnostico_texto is null, row(x.diagnostico_texto)::text;
   assert x.procedimiento_planeado_cie9 = '78.17' and x.procedimiento_planeado_texto is null,
@@ -391,9 +402,9 @@ do $$
 begin
   assert not exists (select from app.mis_solicitudes() m
                       where m.solicitud_id in (select id from ids where k in ('sin', 'con')));
-  -- Lo suyo, igual: código y complemento vacío.
-  perform pg_temp.externa('4316207790', '', '');
-  assert (select count(*) from app.mis_solicitudes() m where m.procedimiento = pg_temp.cat9('79.32')) = 1;
+  -- Lo suyo, igual: código y complemento.
+  perform pg_temp.externa('4316207790', 'Fractura vecina', 'RAFI vecina');
+  assert (select count(*) from app.mis_solicitudes() m where m.procedimiento = 'RAFI vecina') = 1;
 end $$;
 reset role;
 
@@ -408,8 +419,9 @@ do $$
 declare s uuid;
 begin
   -- Sin complemento, con el procedimiento del catálogo del servicio.
-  s := pg_temp.externa('4316207808', '', '', 'S52.3', '79.32', pg_temp.u('ee'));
+  s := pg_temp.externa('4316207808', 'Fractura provisional', 'RAFI provisional', 'S52.3', '79.32', pg_temp.u('ee'));
   insert into ids values ('piso', s);
+  perform pg_temp.vaciar(pg_temp.cirugia_de(s));
 end $$;
 reset role;
 do $$
@@ -446,11 +458,12 @@ begin
   assert f is not null, ing::text;
   assert f ->> 'procedimiento' = 'RAFI de radio distal ficticia 1134', f::text;
   assert f #>> '{diagnostico,descripcion}' = pg_temp.cat10('S52.3') and f #> '{diagnostico,texto}' = 'null', f::text;
-  -- La tarjeta del paso a Piso dice lo mismo que el ingreso.
+  -- La tarjeta del paso a Piso (1136): el nombre oficial CIE-9, nunca el de la lista del servicio.
   j := pg_temp.ligable(x.id);
-  assert j #>> '{procedimiento,texto}' = f ->> 'procedimiento'
-         and j #>> '{procedimiento,catalogo}' = 'RAFI de radio distal ficticia 1134'
+  assert j #>> '{procedimiento,texto}' = pg_temp.cat9('79.32')
+         and j #>> '{procedimiento,catalogo}' = pg_temp.cat9('79.32')
          and j #> '{procedimiento,complemento}' = 'null', j::text;
+  assert j::text not like '%ficticia 1134%', j::text;
   assert j #>> '{diagnostico,texto}' = f #>> '{diagnostico,descripcion}', j::text;
 end $$;
 -- La vecina: ni la cirugía en su ingreso ni el nombre del catálogo de A.

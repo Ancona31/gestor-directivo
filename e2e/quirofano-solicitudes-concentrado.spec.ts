@@ -202,9 +202,10 @@ async function sembrar(): Promise<Sembrado> {
       p_paciente: { nss: nssFicticio(), agregado: "2F1963OR", nombre: p.paciente, edad: 30 + i },
       p_cirugia: {
         diagnostico_cie10: p.dx[0],
-        diagnostico_texto: p.dx[1],
+        // 1136: el complemento es obligatorio y no puede ser solo el nombre oficial del código.
+        diagnostico_texto: `${p.dx[1]} derecha`,
         procedimiento_cie9: p.cx[0],
-        procedimiento_texto: p.cx[1],
+        procedimiento_texto: `${p.cx[1]} derecha`,
         prioritaria: !!p.prioritaria,
         ruta: i % 3 ? "ambulatoria" : "con_ingreso",
       },

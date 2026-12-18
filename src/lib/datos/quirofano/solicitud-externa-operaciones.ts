@@ -6,6 +6,7 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { errorComplemento } from "@/lib/dominio/complemento";
 import {
   BYTES_POR_ARCHIVO,
   MOTIVO_RETIRO_MAX,
@@ -57,6 +58,11 @@ export async function enviarSolicitud(
   clave: string,
 ): Promise<Hecho<{ solicitudId: string }>> {
   if (!UUID.test(clave)) return { ok: false, error: NO_SE_PUDO };
+  // 1136: los complementos son obligatorios (la base además rechaza el que es solo el nombre oficial).
+  const sinComplemento =
+    errorComplemento("cie10", carga?.p_cirugia?.diagnostico_texto) ??
+    errorComplemento("cie9", carga?.p_cirugia?.procedimiento_texto);
+  if (sinComplemento) return { ok: false, error: sinComplemento };
   const { data, error } = await cliente.schema("app").rpc("fn_solicitar_externa", {
     // Regla única del NSS de Quirófano: a la base van siempre los 10 (sin el verificador).
     p_paciente: {

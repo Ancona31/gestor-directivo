@@ -11,7 +11,7 @@
 import { validarAgregado } from "../agregado";
 import { paredEnZona } from "../fechas";
 import { nssParaGuardar, validarNssQuirofano } from "./nss";
-import type { OpcionCie } from "./cie";
+import { errorComplementoDe, type OpcionCie } from "./cie";
 import { DIAS_SEMANA, MESES, sumarDias } from "./dia";
 import type { TipoSangre } from "./sangre";
 
@@ -154,7 +154,9 @@ export function faltasUrgencia(f: FormularioUrgencia, anio: number): string[] {
     }
   }
   if (!f.diagnostico.codigo) faltas.push("diagnóstico");
+  else if (errorComplementoDe("cie10", f.diagnostico)) faltas.push("complemento del diagnóstico");
   if (!f.operacion.codigo) faltas.push("cirugía");
+  else if (errorComplementoDe("cie9", f.operacion)) faltas.push("complemento de la cirugía");
   if (!f.motivo) faltas.push("motivo");
   else if (f.motivo === "otro" && f.motivoTexto.trim().length < 3) faltas.push("cuál motivo");
   if (!f.cirujanoId) faltas.push("cirujano");

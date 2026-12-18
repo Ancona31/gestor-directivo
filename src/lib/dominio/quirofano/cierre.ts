@@ -13,6 +13,7 @@
  * «¿Cómo sale?» (el jefe, 15-dic: lo decide quien operó, no Piso; 0964): un toque más, y en
  * evolución, por qué (las razones de Piso más «Por petición del médico de base», con su razón).
  */
+import { errorComplemento } from "../complemento";
 import type { GrupoCausa, TipoNoRealizada } from "./causas";
 import { causasDe } from "./causas";
 
@@ -159,6 +160,15 @@ export function sangradoMl(e: EstadoCierre): number | null {
 export const todoLoPedido = (e: EstadoCierre) =>
   e.material.length > 0 && e.material.every((m) => m.usado && m.cantidad === m.pedido);
 
+/**
+ * Si no fue la planeada, el complemento de lo que se hizo es obligatorio (1136: es lo que se ve);
+ * con «sí, fue la planeada» no se vuelve a capturar nada.
+ */
+export function errorComplementoRealizada(e: EstadoCierre): string | null {
+  if (e.planeada !== false || !e.realizadaCie9) return null;
+  return errorComplemento("cie9", e.realizadaCie9.texto, [e.realizadaCie9.descripcion]);
+}
+
 /** Lo que falta para guardar, en el orden del formulario (texto llano). */
 export function faltan(e: EstadoCierre): string[] {
   if (e.realizada === null) return ["si se operó"];
@@ -166,6 +176,8 @@ export function faltan(e: EstadoCierre): string[] {
   if (e.realizada) {
     if (e.planeada === null || (e.planeada === false && !e.realizadaCie9))
       f.push("cirugía realizada");
+    else if (e.planeada === false && errorComplementoRealizada(e))
+      f.push("complemento de la cirugía realizada");
     if (e.complicaciones === null || (e.complicaciones && !e.complicacionesTexto.trim()))
       f.push("complicaciones");
     if (sangradoMl(e) === null) f.push("sangrado");

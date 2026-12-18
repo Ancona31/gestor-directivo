@@ -463,6 +463,11 @@ async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: s
   const dx = hoja.locator('[data-buscador-cie="cie10"] input[role="combobox"]');
   await dx.fill("S72");
   await hoja.getByRole("listbox", { name: "Opciones CIE-10" }).getByRole("option").first().click();
+  // 1136: el complemento es obligatorio.
+  await hoja
+    .locator('[data-buscador-cie="cie10"]')
+    .getByLabel("Complemento")
+    .fill("Fractura de cadera izquierda de prueba");
   // La operación: por nombre…
   // Para mirar choques, el buscador arriba de la hoja: nada queda cortado a medias por el borde
   // del cuerpo que se desplaza (eso no es un choque).
@@ -494,7 +499,10 @@ async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: s
   );
   await expect(bloqueOp.getByLabel("Complemento")).toHaveValue("");
   await expect(bloqueOp.locator("[data-resto-complemento]")).toHaveCount(0);
+  // Sin complemento no se carga (1136); con él, sí.
   await hoja.getByLabel("Cirujano").fill("Dr. Cirujano de Prueba");
+  await expect(hoja.locator("[data-cargar-colegiada]")).toBeDisabled();
+  await bloqueOp.getByLabel("Complemento").fill("RAFI de fémur con placa de prueba");
   expect(await colisiones(page)).toEqual([]);
   await hoja.locator("[data-cargar-colegiada]").click();
   await expect(hoja).toBeHidden({ timeout: 15_000 });
@@ -506,12 +514,12 @@ async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: s
              where o.unidad_id = '${e.unidadId}' and o.paciente_nombre = '${paciente}'`),
     )
     .toBe("79.35");
-  // En la base: código y complemento vacío (el nombre del catálogo no se copia).
+  // En la base: código y complemento (el nombre del catálogo no se copia).
   expect(
     psql(`select coalesce(o.diagnostico_texto, '∅') || '|' || coalesce(o.procedimiento_texto, '∅')
             from public.cirugias_otros_servicios o
            where o.unidad_id = '${e.unidadId}' and o.paciente_nombre = '${paciente}'`),
-  ).toBe("∅|∅");
+  ).toBe("Fractura de cadera izquierda de prueba|RAFI de fémur con placa de prueba");
 }
 
 test.describe("formulario corto: el buscador de operaciones para quien no es jefe", () => {
@@ -697,7 +705,7 @@ test.describe("tras el cierre: el jefe de otro servicio solicita agregar de su c
         diagnostico_cie10: "K80.2",
         diagnostico_texto: "Colecistitis crónica litiásica",
         procedimiento_cie9: "51.23",
-        procedimiento_texto: "Colecistectomía laparoscópica",
+        procedimiento_texto: "Colecistectomía laparoscópica de cuatro puertos",
         prioritaria: false,
         ruta: "ambulatoria",
       },

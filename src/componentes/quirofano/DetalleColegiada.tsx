@@ -11,9 +11,8 @@ import {
 import { textoSangre } from "@/lib/dominio/quirofano/sangre";
 import type { CirugiaTablero } from "@/lib/dominio/quirofano/tablero/tipos";
 import { duracionLarga, horaDeMinuto } from "@/lib/dominio/quirofano/tiempo";
+import { CodigoYTexto } from "./CodigoYTexto";
 import { Fila, PildoraMaterial, Resultado } from "./Piezas";
-
-const Cie = ({ c }: { c: string }) => (c ? <span className="qx-cie">{c}</span> : null);
 
 /**
  * El detalle de una cirugía del tablero colegiado (todos ven todo de cada cirugía: paciente, NSS,
@@ -105,10 +104,10 @@ export function DetalleColegiada({
         </Fila>
         {c.edad !== null ? <Fila k="Edad">{c.edad} años</Fila> : null}
         <Fila k="Diagnóstico">
-          {c.diagnostico} <Cie c={c.diagnosticoCie10} />
+          <CodigoYTexto codigo={c.diagnosticoCie10} texto={c.diagnostico} />
         </Fila>
         <Fila k="Operación">
-          {c.procedimiento} <Cie c={c.procedimientoCie9} />
+          <CodigoYTexto codigo={c.procedimientoCie9} texto={c.procedimiento} />
         </Fila>
         <Fila k="Cirujano">{c.cirujano || "—"}</Fila>
       </div>

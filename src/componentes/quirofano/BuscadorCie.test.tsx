@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { opcionesConSugerencias } from "@/lib/dominio/quirofano/procedimientos-quirurgicos";
 import { BuscadorCie, ListaOpcionesCie, RestoParaComplemento } from "./BuscadorCie";
+import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
 
 const buscar = async () => [];
 const nada = () => {};
@@ -39,13 +40,37 @@ describe("BuscadorCie", () => {
       /data-nombre-catalogo="">Reducción abierta de fractura con fijación interna, fémur</,
     );
     expect(html).toContain("Cambiar");
+    // 1136: obligatorio, con su paréntesis de qué es y por qué, y la nota bajo el código.
     expect(html).toContain("Complemento");
-    expect(html).toContain("Opcional");
-    expect(html).toMatch(/<textarea[^>]*>RAFI de fémur con placa<\/textarea>/);
+    expect(html).toContain(EXPLICACION_COMPLEMENTO.cie9);
+    expect(html).not.toContain("Opcional");
+    expect(html).toContain("El código es para la estadística.");
+    expect(html).toMatch(
+      /<textarea[^>]*aria-required="true"[^>]*>RAFI de fémur con placa<\/textarea>/,
+    );
     expect(html).not.toContain('role="combobox"');
   });
 
-  it("CIE-10 y CIE-9 igual: código, nombre del catálogo y complemento opcional", () => {
+  it("el ingreso de Piso (precarga el complemento) usa el mismo campo obligatorio", () => {
+    const html = renderToStaticMarkup(
+      <BuscadorCie
+        catalogo="cie9"
+        buscar={buscar}
+        codigo={{
+          codigo: "79.35",
+          descripcion: "Reducción abierta de fractura con fijación interna, fémur",
+        }}
+        texto=""
+        precargarComplemento
+        alCambiar={nada}
+      />,
+    );
+    expect(html).not.toContain("Opcional");
+    expect(html).toContain(EXPLICACION_COMPLEMENTO.cie9);
+    expect(html).toContain("El código es para la estadística.");
+  });
+
+  it("CIE-10 y CIE-9 igual: código, nombre del catálogo y complemento obligatorio", () => {
     const html = renderToStaticMarkup(
       <BuscadorCie
         catalogo="cie10"

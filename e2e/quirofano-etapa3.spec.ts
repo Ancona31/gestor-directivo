@@ -379,6 +379,11 @@ test.describe("urgencia → paquete → cierre (el residente)", () => {
       const opcion = page.getByRole("option").filter({ hasText: codigo }).first();
       await expect(opcion).toBeVisible();
       await opcion.click();
+      // 1136: el complemento es obligatorio.
+      await page
+        .locator(`[data-buscador-cie="${cat === "CIE-10" ? "cie10" : "cie9"}"]`)
+        .getByLabel("Complemento")
+        .fill(`${texto} de prueba`);
     }
     await page
       .getByRole("group", { name: "Motivo de la urgencia" })

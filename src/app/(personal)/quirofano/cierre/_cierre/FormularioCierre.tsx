@@ -22,6 +22,7 @@ import {
   SANGRADO_RAPIDO,
   datosCierre,
   datosNoRealizada,
+  errorComplementoRealizada,
   estadoInicial,
   faltaSale,
   faltan,
@@ -255,13 +256,18 @@ export function FormularioCierre({
           <Pregunta
             titulo="¿Fue la planeada?"
             nota={c.procedimiento}
-            pendiente={e.planeada === null || (e.planeada === false && !e.realizadaCie9)}
+            pendiente={
+              e.planeada === null ||
+              (e.planeada === false && (!e.realizadaCie9 || !!errorComplementoRealizada(e)))
+            }
             falta={
               marca("cirugía realizada")
                 ? e.planeada === false
                   ? "Falta buscar la cirugía que se hizo."
                   : "Falta decir si fue la planeada."
-                : null
+                : marca("complemento de la cirugía realizada")
+                  ? errorComplementoRealizada(e)
+                  : null
             }
             id="planeada"
           >
@@ -287,6 +293,11 @@ export function FormularioCierre({
                   }
                   texto={e.realizadaCie9?.texto ?? ""}
                   maxTexto={300}
+                  error={
+                    (marca("complemento de la cirugía realizada") &&
+                      errorComplementoRealizada(e)) ||
+                    undefined
+                  }
                   autoFocus
                   alCambiar={(v) =>
                     cambiar((x) => ({

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { EXPLICACION_COMPLEMENTO, NOTA_CODIGO } from "../src/lib/dominio/complemento";
 import { colisiones } from "./apoyo/colisiones";
 import { textoDePdf } from "./apoyo/impresion";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
@@ -24,8 +25,10 @@ import {
  * catálogo no se copia. En el buscador: al elegir se ve el código con su nombre OFICIAL; el
  * complemento empieza vacío y lo tecleado se ofrece con un toque; «Cambiar» reemplaza código y
  * nombre sin tocar lo que escribió el médico. Se comprueba en la BASE y en lo que se ve: el
- * concentrado, el tablero y la hoja quirúrgica (código + complemento; sin complemento, código +
- * nombre del catálogo). Contra el Supabase local, con datos ficticios; nada depende de la hora.
+ * concentrado, el tablero y la hoja quirúrgica (código + complemento; sin complemento —datos de
+ * antes—, código + nombre OFICIAL). 1136: el complemento es OBLIGATORIO (la etiqueta dice qué es
+ * y por qué); el nombre común de la lista del servicio solo sirve para encontrar el código y nunca
+ * es el nombre que se ve. Contra el Supabase local, con datos ficticios; nada depende de la hora.
  *
  * Capturas opcionales: CAPTURAS_DIR=<carpeta> (deviceScaleFactor 2).
  */
@@ -128,6 +131,11 @@ async function enviar(page: Page, nombre: string) {
   );
 }
 
+/** Deja la cirugía de ese paciente sin complemento (como los datos de antes de 1136). */
+const vaciarComplemento = (nombre: string) =>
+  psql(`update public.cirugias c set diagnostico_texto = null, procedimiento_planeado_texto = null
+          from public.pacientes p where p.id = c.paciente_id and p.nombre_completo = '${nombre}'`);
+
 /** Código y complemento guardados de la cirugía de ese paciente («∅» = vacío). */
 const guardado = (nombre: string) =>
   psql(`select c.diagnostico_cie10 || '|' || coalesce(c.diagnostico_texto, '∅') || '|'
@@ -185,6 +193,11 @@ test.describe("solicitud de consulta externa (1280)", () => {
     await expect(dx.getByLabel("Complemento")).toHaveValue("");
     await expect(dx.getByLabel("Complemento")).toBeFocused();
     await expect(dx.locator("[data-resto-complemento]")).toHaveCount(0);
+    // 1136: obligatorio, con su paréntesis de qué es y por qué; bajo el código, la nota.
+    await expect(dx.locator("[data-explicacion-complemento]")).toHaveText(
+      EXPLICACION_COMPLEMENTO.cie10,
+    );
+    await expect(dx.locator("[data-nota-codigo]")).toHaveText(NOTA_CODIGO.cie10);
     await page.keyboard.type("Estenosis L4-L5 Schizas C");
 
     // La jerga: «RAFI de radio» → 79.32 con el nombre oficial (NO «RAFI de radio»).
@@ -223,7 +236,7 @@ test.describe("solicitud de consulta externa (1280)", () => {
       "M48.0|Estenosis L4-L5 Schizas C|81.08|Instrumentación transpedicular L4-L5 con resección del arco posterior",
     );
 
-    // ── 2. Sin complemento: por código (CIE-10) y por texto (CIE-9) ─────────────────────────────
+    // ── 2. Sin complemento no se envía; el ofrecimiento lo llena con un toque ───────────────────
     await page.goto("/quirofano/solicitar");
     await elegir(bloque(page, "cie10"), "S52.5", "S52.5");
     await elegir(bloque(page, "cie9"), "reduccion abierta femur", "79.35");
@@ -231,8 +244,36 @@ test.describe("solicitud de consulta externa (1280)", () => {
       "reduccion abierta femur",
     );
     await llenarResto(page, "4316207766", sinComplemento);
+    await expect(page.getByText("Todo completo y vigente.")).toHaveCount(0);
+    await page.locator("[data-enviar]").click();
+    await expect(page.getByText(/Falta el complemento del diagnóstico/).first()).toBeVisible();
+    await expect(page.getByText(/Falta el complemento de la operación/).first()).toBeVisible();
+    // Solo el nombre oficial tampoco es complemento.
+    await bloque(page, "cie10").getByLabel("Complemento").fill(cat10("S52.5").toUpperCase());
+    await expect(
+      page
+        .getByText(/El complemento del diagnóstico no puede ser solo el nombre del código/)
+        .first(),
+    ).toBeVisible();
+    await bloque(page, "cie10").getByLabel("Complemento").fill("Fractura de radio distal derecho");
+    await bloque(page, "cie9")
+      .locator("[data-resto-complemento]")
+      .getByRole("button", { name: "Añadir al complemento" })
+      .click();
+    await expect(bloque(page, "cie9").getByLabel("Complemento")).toHaveValue(
+      "reduccion abierta femur",
+    );
+    await sinColisiones(
+      page,
+      "formulario con los avisos del complemento",
+      'section[aria-label="Cirugía"]',
+    );
     await enviar(page, sinComplemento);
-    // En la base: el código y el complemento VACÍO (nada de lo tecleado ni del catálogo).
+    expect(guardado(sinComplemento)).toBe(
+      "S52.5|Fractura de radio distal derecho|79.35|reduccion abierta femur",
+    );
+    // Un registro de antes, sin complemento: se ve con el nombre oficial.
+    vaciarComplemento(sinComplemento);
     expect(guardado(sinComplemento)).toBe("S52.5|∅|79.35|∅");
 
     // ── 3. Lo que se ve: concentrado (lista y detalle) ─────────────────────────────────────────
@@ -259,9 +300,15 @@ test.describe("solicitud de consulta externa (1280)", () => {
       "Instrumentación transpedicular L4-L5 con resección del arco posterior",
     );
     await expect(detalle).toContainText("Estenosis L4-L5 Schizas C");
+    await expect(detalle.locator("[data-sin-complemento]")).toHaveCount(0);
     await page.waitForTimeout(450);
     expect(await colisiones(page, "[data-detalle]")).toEqual([]);
     await foto(page, "04-concentrado-detalle", detalle);
+    await detalle.getByRole("button", { name: "Cerrar" }).click();
+    // El de antes, sin complemento: la marca discreta en el detalle del jefe.
+    await fSin.locator(".cs-nom").click();
+    await expect(detalle).toHaveAttribute("data-abierto", "");
+    await expect(detalle.locator("[data-sin-complemento]")).toHaveCount(2);
     await detalle.getByRole("button", { name: "Cerrar" }).click();
 
     // ── 4. Programadas mañana: el tablero y la hoja quirúrgica ─────────────────────────────────
@@ -353,10 +400,113 @@ test.describe("solicitud de consulta externa (1280)", () => {
   });
 });
 
+test.describe("Mis solicitudes (1280)", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+
+  // 1136: «Mis solicitudes» pinta código + complemento o, sin complemento (datos de antes), código
+  // + el nombre OFICIAL, nunca el de la lista del servicio. Elegir una opción «del servicio» en el
+  // buscador fija el código con su nombre oficial.
+  test("código y complemento; sin complemento, el oficial (nunca el de la lista del servicio)", async ({
+    page,
+  }) => {
+    const j = await sembrarJefatura();
+    const q = estrenarQuirofano(j);
+    const sufijo = randomUUID().slice(0, 5);
+    const conComplemento = `Paciente Prueba Mis Con ${sufijo}`;
+    const sinComplemento = `Paciente Prueba Mis Sin ${sufijo}`;
+    await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
+    await expect(page).toHaveURL(/\/hoy$/);
+
+    await page.goto("/quirofano/solicitar");
+    await elegir(bloque(page, "cie10"), "M48.0", "M48.0");
+    await bloque(page, "cie10").getByLabel("Complemento").fill("Estenosis L4-L5 Schizas C");
+    await elegir(bloque(page, "cie9"), "81.08", "81.08");
+    await bloque(page, "cie9").getByLabel("Complemento").fill("Artrodesis L4-L5 con TLIF");
+    await llenarResto(page, "4316207774", conComplemento);
+    await enviar(page, conComplemento);
+    // Una opción de la lista del servicio («nombre común»): se encuentra por ese nombre, pero al
+    // elegir queda el código con su nombre OFICIAL.
+    const propio = `Clavo de fémur ficticio ${sufijo}`;
+    psql(`insert into public.cat_procedimientos (unidad_id, servicio_id, nombre, cie9mc, region_anatomica, complejidad)
+          values ('${q.unidadId}', '${q.servicioId}', '${propio}', '79.35', 'femur', 'mayor')`);
+    await page.goto("/quirofano/solicitar");
+    await elegir(bloque(page, "cie10"), "S52.5", "S52.5");
+    const op = bloque(page, "cie9");
+    await op.getByRole("combobox").fill(propio);
+    const delServicio = op.getByRole("option").filter({ hasText: "del servicio" }).first();
+    await expect(delServicio).toContainText(propio);
+    await delServicio.click();
+    await expect(op.locator("[data-nombre-catalogo]")).toHaveText(cat9("79.35"));
+    await expect(op.getByText(propio, { exact: true })).toHaveCount(0);
+    // Su nombre común se ofrece como complemento (es como lo dice el médico).
+    await expect(op.locator("[data-resto-complemento]")).toContainText(propio);
+    await bloque(page, "cie10").getByLabel("Complemento").fill("Fractura de radio provisional");
+    await op.getByLabel("Complemento").fill("Provisional");
+    await llenarResto(page, "4316207782", sinComplemento);
+    await enviar(page, sinComplemento);
+    vaciarComplemento(sinComplemento);
+    expect(guardado(sinComplemento)).toBe("S52.5|∅|79.35|∅");
+    // Elegido de la lista del servicio: su id y el código oficial.
+    expect(
+      psql(`select c.procedimiento_planeado_id is not null from public.cirugias c
+              join public.pacientes x on x.id = c.paciente_id where x.nombre_completo = '${sinComplemento}'`),
+    ).toBe("t");
+
+    const fila = (nombre: string) => page.locator("[data-solicitud]", { hasText: nombre });
+    const detalle = page.locator("[data-detalle-solicitud]");
+    async function abrir(nombre: string) {
+      await fila(nombre).click();
+      await expect(detalle).toBeVisible();
+    }
+    async function cerrar() {
+      await page.keyboard.press("Escape");
+      await expect(detalle).toHaveCount(0);
+    }
+
+    // ── Con complemento: código + complemento (lista y detalle) ─────────────────────────────────
+    await page.goto("/quirofano/mis-solicitudes");
+    await expect(page.locator("[data-mis-solicitudes]")).toBeVisible();
+    await expect(fila(conComplemento).locator("[data-procedimiento]")).toHaveText(
+      /^81\.08\s+Artrodesis L4-L5 con TLIF$/,
+    );
+    await expect(fila(conComplemento).locator("[data-codigo-cie]")).toHaveText("81.08");
+    await abrir(conComplemento);
+    await expect(detalle.locator("[data-diagnostico]")).toHaveText(
+      /^M48\.0\s+Estenosis L4-L5 Schizas C$/,
+    );
+    await expect(detalle.locator("[data-procedimiento]")).toHaveText(
+      /^81\.08\s+Artrodesis L4-L5 con TLIF$/,
+    );
+    await foto(page, "07-mis-solicitudes-detalle-con-complemento");
+    await sinColisiones(page, "mis solicitudes · detalle con complemento");
+    await cerrar();
+
+    // ── Sin complemento (elegido de la lista del servicio): el nombre OFICIAL, nunca el de la lista ─
+    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(fila(sinComplemento).locator("[data-procedimiento]")).toHaveText(
+      new RegExp(`^79\\.35\\s+${esc(cat9("79.35"))}$`),
+    );
+    await expect(fila(sinComplemento)).not.toContainText(propio);
+    await abrir(sinComplemento);
+    await expect(detalle.locator("[data-diagnostico]")).toHaveText(
+      new RegExp(`^S52\\.5\\s+${esc(cat10("S52.5"))}$`),
+    );
+    await expect(detalle.locator("[data-procedimiento]")).toHaveText(
+      new RegExp(`^79\\.35\\s+${esc(cat9("79.35"))}$`),
+    );
+    await expect(detalle).not.toContainText(propio);
+    await foto(page, "08-mis-solicitudes-detalle-sin-complemento");
+    await sinColisiones(page, "mis solicitudes · detalle sin complemento");
+    await cerrar();
+    await foto(page, "09-mis-solicitudes");
+    await sinColisiones(page, "mis solicitudes · lista");
+  });
+});
+
 test.describe("cierre: no fue la planeada (390)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 });
 
-  test("otra operación: código del catálogo y complemento vacío; cambiar no deja el anterior", async ({
+  test("otra operación: código del catálogo y complemento obligatorio; cambiar no deja el anterior", async ({
     page,
   }) => {
     const j = await sembrarJefatura();
@@ -434,14 +584,22 @@ test.describe("cierre: no fue la planeada (390)", () => {
     await pregunta("sale")
       .getByRole("button", { name: /^Prealta/ })
       .click();
+    // 1136: sin el complemento de lo que se hizo no se guarda.
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(pregunta("planeada")).toContainText("Falta el complemento de la operación");
+    await expect(op.locator("[data-explicacion-complemento]")).toHaveText(
+      EXPLICACION_COMPLEMENTO.cie9,
+    );
+    expect(await colisiones(page, "[data-cierre]")).toEqual([]);
+    await op.getByLabel("Complemento").fill("RAFI de platillo tibial con placa en L");
     await page.getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByRole("heading", { name: "Cirugía cerrada" })).toBeVisible();
-    // En la base: lo realizado con SU código y el complemento vacío; lo planeado, intacto.
+    // En la base: lo realizado con SU código y su complemento; lo planeado, intacto.
     expect(
       psql(`select fue_la_planeada || '|' || procedimiento_realizado_cie9 || '|'
                    || coalesce(procedimiento_realizado_texto, '∅') || '|' || procedimiento_planeado_cie9 || '|'
                    || procedimiento_planeado_texto
               from public.cirugias where id = '${cirugia}'`),
-    ).toBe("false|79.36|∅|79.35|Clavo centromedular de fémur");
+    ).toBe("false|79.36|RAFI de platillo tibial con placa en L|79.35|Clavo centromedular de fémur");
   });
 });

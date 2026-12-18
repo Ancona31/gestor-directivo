@@ -1,5 +1,6 @@
 "use client";
 
+import { SIN_COMPLEMENTO } from "@/lib/dominio/complemento";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BurbujaIcono, Icono, Notificacion, Pantalla, clases } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
@@ -1235,7 +1236,12 @@ function Detalle({
               <b>Complemento del médico</b>
               {s.diagnosticoComplemento}
             </div>
-          ) : null}
+          ) : (
+            // 1136: registro de antes sin complemento (se muestra el nombre oficial).
+            <div className="cs-comp" data-sin-complemento="">
+              <b>{SIN_COMPLEMENTO}</b>
+            </div>
+          )}
         </div>
         <div className="cs-sec">
           <h3>Cirugía propuesta</h3>
@@ -1248,7 +1254,12 @@ function Detalle({
               <b>Complemento del médico</b>
               {s.procedimientoComplemento}
             </div>
-          ) : null}
+          ) : (
+            // 1136: registro de antes sin complemento (se muestra el nombre oficial).
+            <div className="cs-comp" data-sin-complemento="">
+              <b>{SIN_COMPLEMENTO}</b>
+            </div>
+          )}
         </div>
         <div className="cs-sec">
           <h3>Protocolo (declarado por el médico)</h3>

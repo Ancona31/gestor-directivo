@@ -357,9 +357,14 @@ begin
   assert pg_temp.mensaje_de(format('select app.fn_solicitar_externa(%L, %L, %L, %L, %L, %L)',
     pg_temp.paciente('43162077580', '1M1985OR'), pg_temp.cirugia(), pg_temp.protocolo(h),
     pg_temp.sin_incapacidad(), pg_temp.sin_material(), gen_random_uuid())) like 'P0001 Este paciente ya está en la cola%';
+  -- 1136: sin complemento del diagnóstico no entra (es lo que verán todos).
+  assert pg_temp.mensaje_de(format('select app.fn_solicitar_externa(%L, %L, %L, %L, %L, %L)',
+    pg_temp.paciente('1234567890', '2F1990OR', 'Paciente Prueba Dos'),
+    pg_temp.cirugia('{"diagnostico_texto": ""}'), pg_temp.protocolo(h),
+    pg_temp.sin_incapacidad(), pg_temp.sin_material(), gen_random_uuid())) like '22023 Falta el complemento del diagnóstico%';
   -- EG de 100 días (todavía no prolongada), puede esperar, con ingreso.
   insert into ids values ('s2', app.fn_solicitar_externa(pg_temp.paciente('1234567890', '2F1990OR', 'Paciente Prueba Dos'),
-         pg_temp.cirugia('{"prioritaria": false, "ruta": "con_ingreso", "diagnostico_texto": ""}'),
+         pg_temp.cirugia('{"prioritaria": false, "ruta": "con_ingreso"}'),
          pg_temp.protocolo(h, jsonb_build_object('vpa', jsonb_build_object('ok', true, 'fecha', h - 80))),
          jsonb_build_object('tiene', true, 'tipo', 'enfermedad_general', 'inicio', h - 100),
          pg_temp.sin_material(), gen_random_uuid()));
@@ -419,13 +424,12 @@ begin
   assert (select count(*) from public.incapacidades i where i.cirugia_id = cx.id and i.tipo = 'riesgo_trabajo') = 1;
   assert (select nombre from public.solicitudes_material m where m.cirugia_id = cx.id and m.origen = 'externa'
             and m.estado = 'solicitado' and m.solicitada_por = pg_temp.u('c5')) = 'Placa de compresión de radio';
-  -- Una sola solicitud con esa clave; el diagnóstico sin complemento se guarda vacío (1134: el
-  -- nombre del catálogo no se copia, sale por el código).
+  -- Una sola solicitud con esa clave; el diagnóstico, con su complemento (1136: obligatorio).
   assert (select count(*) from public.solicitudes_externa where clave_idempotencia = (select id from ids where k = 'k1')) = 2;
   assert (select count(*) from public.solicitudes_externa where clave_idempotencia = (select id from ids where k = 'k1')
             and servicio_id = pg_temp.u('b3')) = 1;
   assert (select c.diagnostico_texto from public.cirugias c join public.solicitudes_externa s on s.cirugia_id = c.id
-           where s.id = (select id from ids where k = 's2')) is null;
+           where s.id = (select id from ids where k = 's2')) = 'Fractura de radio derecho';
   -- El NSS + agregado de la vecina no se encontró: cada unidad tiene a su paciente.
   assert (select count(*) from public.pacientes where nss = '4316207758' and agregado = '1M1985OR'
             and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'))) = 2;

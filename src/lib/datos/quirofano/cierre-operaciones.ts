@@ -5,6 +5,7 @@ import {
   prepararEstudioDeImagen,
 } from "@/lib/datos/censo/estudios-de-imagen";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { errorComplemento } from "@/lib/dominio/complemento";
 import { causasDe, type TipoNoRealizada } from "@/lib/dominio/quirofano/causas";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
 import {
@@ -83,6 +84,12 @@ export async function cerrarCirugia(
   if (!esId(cirugiaId) || !esId(clave) || (via !== "qr" && via !== "mano")) return DATOS;
   if (!datos || typeof datos !== "object" || !Array.isArray(datos.material)) return DATOS;
   if (datos.material.length > 60) return DATOS;
+  // 1136: si no fue la planeada, el complemento de lo que se hizo es obligatorio (la base además
+  // rechaza el que es solo el nombre oficial del código).
+  if (datos.fue_la_planeada === false) {
+    const sinComplemento = errorComplemento("cie9", datos.procedimiento_texto);
+    if (sinComplemento) return { ok: false, mensaje: sinComplemento, campo: "planeada" };
+  }
   try {
     const { data, error } = await cliente.schema("app").rpc("fn_cerrar_cirugia", {
       p_cirugia: cirugiaId,
