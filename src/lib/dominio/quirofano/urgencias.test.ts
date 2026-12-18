@@ -86,6 +86,15 @@ describe("formulario", () => {
       "cirujano",
     ]);
   });
+  it("1136: con código y sin complemento, falta el complemento", () => {
+    const f = completo();
+    expect(faltasUrgencia({ ...f, operacion: { ...f.operacion, texto: "" } }, 2026)).toEqual([
+      "complemento de la cirugía",
+    ]);
+    expect(faltasUrgencia({ ...f, diagnostico: { ...f.diagnostico, texto: "" } }, 2026)).toEqual([
+      "complemento del diagnóstico",
+    ]);
+  });
   it("paciente nuevo sin NSS: provisional, nada más que pedir", () => {
     const f = completo();
     expect(faltasUrgencia(f, 2026)).toEqual([]);

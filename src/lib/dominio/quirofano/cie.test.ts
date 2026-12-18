@@ -86,6 +86,17 @@ describe("código y complemento (decisión de Ángel, 18-dic)", () => {
     expect(escritoParaOfrecer(estenosis, "m480", "")).toBe("");
     // Lo mismo que el nombre del catálogo (sin acentos ni mayúsculas) tampoco.
     expect(escritoParaOfrecer(estenosis, "estenosis ESPINAL", "")).toBe("");
+    // 1136: el nombre común de la lista del servicio SÍ se ofrece (solo el oficial no).
+    const deLista: OpcionCie = {
+      codigo: "81.54",
+      descripcion: "Artroplastia total de rodilla",
+      nombreCatalogo: "Reemplazo total de rodilla",
+      delServicio: true,
+    };
+    expect(escritoParaOfrecer(deLista, "artroplastia total de rodilla", "")).toBe(
+      "artroplastia total de rodilla",
+    );
+    expect(escritoParaOfrecer(deLista, "reemplazo total de rodilla", "")).toBe("");
     // Lo que ya está en el complemento no se vuelve a ofrecer.
     expect(escritoParaOfrecer(rafiRadio, "rafi de radio", "RAFI de radio distal izquierdo")).toBe(
       "",

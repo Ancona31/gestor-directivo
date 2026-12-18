@@ -10,6 +10,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Boton, BurbujaIcono, Campo, Icono, clases, clasesControl } from "@/componentes/ui";
+import { CampoComplemento } from "@/componentes/ui/CampoComplemento";
+import { NOTA_CODIGO } from "@/lib/dominio/complemento";
 import {
   ESPERA_BUSQUEDA_MS,
   claveOpcion,
@@ -78,6 +80,12 @@ export interface PropsBuscadorCie {
    * vacío y lo tecleado solo se ofrece con un toque (decisión de Ángel, 18-dic).
    */
   precargarComplemento?: boolean;
+  /**
+   * El complemento es obligatorio (decisión de Ángel, 18-dic): etiqueta con su paréntesis de qué
+   * es y por qué (CampoComplemento) y, bajo el código, «El código es para la estadística». Por
+   * omisión, sí cuando no se precarga (Quirófano); el ingreso de Piso conserva su campo.
+   */
+  complementoObligatorio?: boolean;
 }
 
 /** Lo que pasa con las sugerencias de la consulta en curso. */
@@ -102,6 +110,7 @@ export function BuscadorCie({
   autoFocus,
   sugerir,
   precargarComplemento = false,
+  complementoObligatorio = !precargarComplemento,
 }: PropsBuscadorCie) {
   const t = TEXTOS[catalogo];
   const idLista = useId();
@@ -369,31 +378,47 @@ export function BuscadorCie({
           ) : null}
         </div>
       ) : codigo ? (
-        <div className="flex min-h-fila items-center gap-3 rounded-lg bg-superficie px-4 py-2">
-          <span className="shrink-0 font-mono text-cuerpo font-semibold text-texto tabular-nums">
-            {codigo.codigo}
-          </span>
-          <span
-            className="min-w-0 flex-1 text-subencabezado break-words text-texto-secundario"
-            data-nombre-catalogo=""
-          >
-            {nombreDelCatalogo(codigo)}
-          </span>
-          <Boton
-            variante="tintado"
-            tamano="compacto"
-            onClick={() => {
-              setResto("");
-              setBuscando(true);
-              window.requestAnimationFrame(() => refBuscar.current?.focus());
-            }}
-          >
-            Cambiar
-          </Boton>
+        <div className="flex flex-col gap-1">
+          <div className="flex min-h-fila items-center gap-3 rounded-lg bg-superficie px-4 py-2">
+            <span className="shrink-0 font-mono text-cuerpo font-semibold text-texto tabular-nums">
+              {codigo.codigo}
+            </span>
+            <span
+              className="min-w-0 flex-1 text-subencabezado break-words text-texto-secundario"
+              data-nombre-catalogo=""
+            >
+              {nombreDelCatalogo(codigo)}
+            </span>
+            <Boton
+              variante="tintado"
+              tamano="compacto"
+              onClick={() => {
+                setResto("");
+                setBuscando(true);
+                window.requestAnimationFrame(() => refBuscar.current?.focus());
+              }}
+            >
+              Cambiar
+            </Boton>
+          </div>
+          {complementoObligatorio ? (
+            <p className="px-1 text-pie text-texto-secundario" data-nota-codigo="">
+              {NOTA_CODIGO[catalogo]}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
-      {codigo ? (
+      {codigo && complementoObligatorio ? (
+        <CampoComplemento
+          id={idTexto}
+          catalogo={catalogo}
+          value={texto}
+          maxLength={maxTexto}
+          error={error}
+          alCambiar={(t) => alCambiar({ codigo, texto: t })}
+        />
+      ) : codigo ? (
         <Campo
           // Varias líneas que crecen con lo escrito: un diagnóstico largo nunca se corta (regla
           // de colisiones del teléfono).

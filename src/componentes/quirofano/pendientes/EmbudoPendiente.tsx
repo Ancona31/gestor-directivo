@@ -4,7 +4,12 @@ import { useRouter } from "next/navigation";
 import { forwardRef, useEffect, useRef, useState, type FormEvent } from "react";
 import { Boton, Icono, Interruptor, Notificacion } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
-import { nombreDelCatalogo, textoParaMostrar, type OpcionCie } from "@/lib/dominio/quirofano/cie";
+import {
+  errorComplementoDe,
+  nombreDelCatalogo,
+  textoParaMostrar,
+  type OpcionCie,
+} from "@/lib/dominio/quirofano/cie";
 import {
   agregadoValido,
   limpiarAgregado,
@@ -113,7 +118,8 @@ function falta(f: Formulario, paso: number, hoy: string): string {
   if (paso === 2) {
     if (!f.dx.codigo) return "Falta elegir el diagnóstico";
     if (!f.op.codigo) return "Falta elegir la operación";
-    return "";
+    // 1136: el complemento es obligatorio (también al editar una anotada que no lo tenía).
+    return errorComplementoDe("cie10", f.dx) ?? errorComplementoDe("cie9", f.op) ?? "";
   }
   if (!f.cirujano.trim()) return "Falta el cirujano";
   if (!f.duracion) return "Falta la duración";
@@ -129,7 +135,7 @@ function aDatos(f: Formulario): DatosPendiente {
     agregado: f.agregado,
     edad: f.edad === "" ? null : Number(f.edad),
     diagnosticoCie10: f.dx.codigo?.codigo ?? "",
-    // Solo el complemento del médico (vacío si no escribió): el nombre del catálogo no se copia.
+    // Solo el complemento del médico (obligatorio): el nombre del catálogo no se copia.
     diagnostico: f.dx.texto.trim(),
     procedimientoCie9: f.op.codigo?.codigo ?? "",
     procedimiento: f.op.texto.trim(),

@@ -11,7 +11,7 @@
 
 import { validarAgregado } from "../agregado";
 import { nssParaGuardar, validarNssQuirofano } from "./nss";
-import type { OpcionCie } from "./cie";
+import { errorComplementoDe, type OpcionCie } from "./cie";
 import { diasEntre, fechaDiaMes } from "./dia";
 import type { Incapacidad, TipoIncapacidad } from "./incapacidad";
 import type { Sangre, TipoSangre } from "./sangre";
@@ -137,7 +137,11 @@ export function faltasSolicitud(
   const edad = Number(f.edad);
   if (!/^\d{1,3}$/.test(f.edad.trim()) || edad > 120) l.push("La edad");
   if (!f.diagnostico.codigo) l.push("El diagnóstico: búscalo y elígelo del catálogo");
+  const dx = errorComplementoDe("cie10", f.diagnostico);
+  if (dx) l.push(dx);
   if (!f.operacion.codigo) l.push("La operación planeada: búscala y elígela del catálogo");
+  const op = errorComplementoDe("cie9", f.operacion);
+  if (op) l.push(op);
   if (f.sangre.requiere && !f.sangre.paquetes) l.push("Los paquetes de sangre");
   if (f.sangre.requiere && !f.sangre.tipo)
     l.push("El tipo de sangre (si no se sabe, «Sin tipificar»)");

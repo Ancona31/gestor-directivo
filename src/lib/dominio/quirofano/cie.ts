@@ -13,6 +13,8 @@
  * Lo que se muestra: código + complemento; sin complemento, código + nombre del catálogo.
  */
 
+import { errorComplemento } from "../complemento";
+
 import { consultaBuscable } from "@/lib/dominio/busqueda-cie";
 
 /** Catálogo del que se elige el código. */
@@ -140,8 +142,10 @@ export function trasElegir(actual: CodigoYComplemento, opcion: OpcionCie): Codig
 
 /**
  * Lo que se OFRECE para el complemento tras elegir: lo que se tecleó en la búsqueda («RAFI de
- * radio distal»), salvo que sea un código, que diga lo mismo que el nombre del catálogo o que ya
- * esté en el complemento. Vacío = nada que ofrecer. Nunca se escribe solo: se añade con un toque.
+ * radio distal»), salvo que sea un código, que diga lo mismo que el nombre OFICIAL del código o
+ * que ya esté en el complemento. Vacío = nada que ofrecer. Nunca se escribe solo: se añade con un
+ * toque. El nombre común de la lista del servicio («Artroplastia total de rodilla») SÍ se ofrece:
+ * es como lo dice el médico (1136: la lista solo ayuda a encontrar el código).
  */
 export function escritoParaOfrecer(
   opcion: OpcionCie,
@@ -151,11 +155,7 @@ export function escritoParaOfrecer(
   const e = escrito.replace(/\s+/g, " ").trim();
   const ce = textoComparable(e);
   if (!ce || pareceCodigoCie(e)) return "";
-  if (
-    ce === textoComparable(nombreDelCatalogo(opcion)) ||
-    ce === textoComparable(opcion.descripcion)
-  )
-    return "";
+  if (ce === textoComparable(nombreDelCatalogo(opcion))) return "";
   if (textoComparable(complemento).includes(ce)) return "";
   return e;
 }
@@ -192,4 +192,16 @@ export function codigoConTexto(
 /** Clave estable de una opción (un código puede venir del servicio y del catálogo global). */
 export function claveOpcion(o: OpcionCie): string {
   return `${o.delServicio ? (o.procedimientoId ?? "s") : "g"}:${o.codigo}`;
+}
+
+/**
+ * El complemento de un código elegido, con la regla común (src/lib/dominio/complemento.ts):
+ * obligatorio y no igual al nombre oficial del código. Sin código, null (lo que falta es el código).
+ */
+export function errorComplementoDe(
+  catalogo: CatalogoCie,
+  valor: { codigo: OpcionCie | null; texto: string },
+): string | null {
+  if (!valor.codigo) return null;
+  return errorComplemento(catalogo, valor.texto, [nombreDelCatalogo(valor.codigo)]);
 }

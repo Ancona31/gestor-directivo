@@ -479,6 +479,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"colegiada_cirugia_capturada":
+{ Args: { "p": Json }; Returns: Json
+                           },
 "colegiada_cirugia_corta":
 { Args: { "p": Json }; Returns: Json
                            },
@@ -1056,6 +1059,9 @@ export type Database = {
                            },
 "exigir_captura":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"exigir_complemento":
+{ Args: { "p_catalogo": string,"p_codigo": string,"p_hint"?: string,"p_texto": string }; Returns: undefined
                            },
 "exigir_jefatura_de_proveedores":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
@@ -2895,6 +2901,12 @@ export type Database = {
 "nombre_normalizado":
 { Args: { "p_nombre": string }; Returns: string
                            },
+"nombre_oficial_cie10":
+{ Args: { "p_cie10": string }; Returns: string
+                           },
+"nombre_oficial_cie9":
+{ Args: { "p_cie9": string }; Returns: string
+                           },
 "nombres_de_proveedores_con_equipo":
 { Args: Record<PropertyKey, never>; Returns: {
               "empresa_nombre": string,"nombre": string,"personal_id": string
@@ -3508,14 +3520,14 @@ export type Database = {
 "quirofano_mes":
 { Args: { "p_mes": string }; Returns: Json
                            },
+"quirofano_nombre_cie9":
+{ Args: { "p_cie9": string,"p_texto": string }; Returns: string
+                           },
 "quirofano_pendiente_sin_cierre":
 { Args: { "p_cirugia": string }; Returns: string
                            },
 "quirofano_pendientes_sin_cierre_todos":
 { Args: Record<PropertyKey, never>; Returns: number
-                           },
-"quirofano_procedimiento_de":
-{ Args: { "p_cie9": string,"p_procedimiento_id": string,"p_servicio": string,"p_texto": string }; Returns: string
                            },
 "quirofano_puede_mover":
 { Args: { "p_fecha_antes": string,"p_fecha_nueva": string,"p_unidad": string }; Returns: undefined

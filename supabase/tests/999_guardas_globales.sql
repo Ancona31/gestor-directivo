@@ -1560,8 +1560,16 @@ begin
     -- 1134 · Código y complemento: la regla pura que usa el disparador app.complemento_aparte
     -- (corre con el rol de quien escribe).
     ('app.complemento_limpio(text, text[])', '{authenticated,service_role}'),
-    -- 1136 · Un solo nombre de respaldo: el envoltorio con el catálogo del servicio dueño (interno).
-    ('app.quirofano_procedimiento_de(uuid, text, uuid, text)', '{}');
+    -- 1136 · El nombre oficial CIE-9 de Quirófano y el disparador que pone el código desde la lista
+    -- del servicio (internos).
+    ('app.quirofano_nombre_cie9(text, text)', '{}'),
+    ('app.codigo_desde_la_lista()', '{}'),
+    -- 1136 · Comunes (Quirófano y Piso): nombre oficial por código y el complemento obligatorio.
+    ('app.nombre_oficial_cie9(text)', '{authenticated}'),
+    ('app.nombre_oficial_cie10(text)', '{authenticated}'),
+    ('app.exigir_complemento(text, text, text, text)', '{authenticated}'),
+    -- 1136 · El formulario corto de la colegiada cuando captura (interna).
+    ('app.colegiada_cirugia_capturada(jsonb)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

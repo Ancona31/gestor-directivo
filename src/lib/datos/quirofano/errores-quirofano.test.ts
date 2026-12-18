@@ -397,7 +397,13 @@ describe("Quirófano sobre codigoDeSqlstate = traductores de antes", () => {
       () =>
         registrarUrgencia(
           cliente,
-          { p_paciente: { estancia_id: ID }, p_datos: {} } as never,
+          {
+            p_paciente: { estancia_id: ID },
+            p_datos: {
+              diagnostico_texto: "Fractura ficticia",
+              procedimiento_texto: "RAFI ficticia",
+            },
+          } as never,
           CLAVE,
         ),
       (e) => ({ ok: false, error: mensajeUrgenciasAntes(e) }),
@@ -412,6 +418,7 @@ describe("Quirófano sobre codigoDeSqlstate = traductores de antes", () => {
         nombre: "Paciente Ficticio",
         edad: 40,
       },
+      p_cirugia: { diagnostico_texto: "Fractura ficticia", procedimiento_texto: "RAFI ficticia" },
     } as never;
     await comparar(
       CON_NULO,

@@ -58,7 +58,7 @@ describe("NSS de 11 → 10 antes de la base", () => {
     const { cliente, rpc } = clienteFalso();
     const carga = {
       p_paciente: { nss: ONCE, agregado: "1F1980OR", nombre: "Paciente Ficticio", edad: 46 },
-      p_cirugia: {},
+      p_cirugia: { diagnostico_texto: "Fractura ficticia", procedimiento_texto: "RAFI ficticia" },
       p_protocolo: {},
     } as unknown as CargaSolicitud;
     await enviarSolicitud(cliente, carga, ID);
@@ -70,7 +70,7 @@ describe("NSS de 11 → 10 antes de la base", () => {
     const nuevo = clienteFalso();
     const carga = {
       p_paciente: { nombre: "Paciente Ficticio", edad: 46, sexo: "F", nss: ONCE, agregado: null },
-      p_datos: {},
+      p_datos: { diagnostico_texto: "Fractura ficticia", procedimiento_texto: "RAFI ficticia" },
     } as unknown as CargaUrgencia;
     await registrarUrgencia(nuevo.cliente, carga, ID);
     expect(nuevo.rpc.mock.calls[0]?.[0]).toBe("fn_solicitar_urgencia");
@@ -79,7 +79,10 @@ describe("NSS de 11 → 10 antes de la base", () => {
     );
 
     const censo = clienteFalso();
-    const delCenso = { p_paciente: { estancia_id: ID }, p_datos: {} } as unknown as CargaUrgencia;
+    const delCenso = {
+      p_paciente: { estancia_id: ID },
+      p_datos: { diagnostico_texto: "Fractura ficticia", procedimiento_texto: "RAFI ficticia" },
+    } as unknown as CargaUrgencia;
     await registrarUrgencia(censo.cliente, delCenso, ID);
     expect((censo.rpc.mock.calls[0]?.[1] as { p_paciente: unknown }).p_paciente).toEqual({
       estancia_id: ID,

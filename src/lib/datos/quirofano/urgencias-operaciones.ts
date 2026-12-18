@@ -6,6 +6,7 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { errorComplemento } from "@/lib/dominio/complemento";
 import {
   urgenciaDeLaBase,
   type CargaUrgencia,
@@ -50,6 +51,11 @@ export async function registrarUrgencia(
 ): Promise<{ ok: true; cirugiaId: string } | { ok: false; error: string }> {
   if (!UUID.test(clave) || !carga || typeof carga !== "object")
     return { ok: false, error: NO_SE_PUDO };
+  // 1136: los complementos son obligatorios (la base además rechaza el que es solo el nombre oficial).
+  const sinComplemento =
+    errorComplemento("cie10", carga.p_datos?.diagnostico_texto) ??
+    errorComplemento("cie9", carga.p_datos?.procedimiento_texto);
+  if (sinComplemento) return { ok: false, error: sinComplemento };
   const { data, error } = await cliente.schema("app").rpc("fn_solicitar_urgencia", {
     p_paciente: pacienteConNssDeDiez(carga.p_paciente),
     p_datos: carga.p_datos,

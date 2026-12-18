@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { Boton, Hoja, Interruptor } from "@/componentes/ui";
-import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
+import { errorComplementoDe, type OpcionCie } from "@/lib/dominio/quirofano/cie";
 import {
   agregadoValido,
   limpiarAgregado,
@@ -156,6 +156,9 @@ function Formulario({
     Number(edad) <= 120 &&
     !!dx.codigo &&
     !!op.codigo &&
+    // 1136: el complemento es obligatorio (es lo que se ve en el tablero y en la hoja).
+    !errorComplementoDe("cie10", dx) &&
+    !errorComplementoDe("cie9", op) &&
     cirujano.trim().length > 0 &&
     !!duracion &&
     (!material || materialTexto.trim().length > 0) &&
@@ -171,7 +174,7 @@ function Formulario({
         agregado: agregado.trim().toUpperCase(),
         edad: Number(edad),
         diagnosticoCie10: dx.codigo.codigo,
-        // Código y complemento (vacío si no escribió): el nombre del catálogo no se copia.
+        // Código y complemento (obligatorio): el nombre del catálogo no se copia.
         diagnostico: dx.texto.trim(),
         procedimientoCie9: op.codigo.codigo,
         procedimiento: op.texto.trim(),
@@ -374,6 +377,7 @@ function Formulario({
             texto={dx.texto}
             alCambiar={setDx}
             maxTexto={500}
+            error={(dx.texto.trim() && errorComplementoDe("cie10", dx)) || undefined}
           />
         </div>
         <div className="qx-set" data-columna="">
@@ -384,6 +388,7 @@ function Formulario({
             codigo={op.codigo}
             texto={op.texto}
             alCambiar={setOp}
+            error={(op.texto.trim() && errorComplementoDe("cie9", op)) || undefined}
           />
         </div>
         <label className="qx-set">

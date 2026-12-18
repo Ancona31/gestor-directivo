@@ -11,6 +11,7 @@
  * Devuelven `{ ok: true, avisos, … }` o `{ ok: false, mensaje, codigo }`.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { errorComplemento } from "@/lib/dominio/complemento";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { nssParaGuardar } from "@/lib/dominio/quirofano/nss";
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
@@ -113,6 +114,15 @@ export interface CirugiaCorta {
   sangre: { paquetes: number; tipo: string } | null;
 }
 
+/**
+ * 1136: el complemento del diagnóstico y el de la operación son obligatorios al capturar (la base
+ * además rechaza el que es solo el nombre oficial del código). null = están.
+ */
+export function faltaComplementoCorta(c: CirugiaCorta | null | undefined): string | null {
+  if (!c || typeof c !== "object") return null;
+  return errorComplemento("cie10", c.diagnostico) ?? errorComplemento("cie9", c.procedimiento);
+}
+
 export function cortaParaLaBase(
   c: CirugiaCorta | null | undefined,
 ): Record<string, unknown> | null {
@@ -160,6 +170,8 @@ export async function cargarColegiada(
 ): Promise<ResultadoColegiada<{ programacionId: string; estado: string }>> {
   const corta = cortaParaLaBase(d?.cirugia);
   if (!d || !corta || !lugarValido(d.lugar) || !esId(d.clave)) return DATOS;
+  const sinComplemento = faltaComplementoCorta(d.cirugia);
+  if (sinComplemento) return { ok: false, mensaje: sinComplemento, codigo: "datos" };
   if (d.servicioHospitalId != null && !esId(d.servicioHospitalId)) return DATOS;
   const t = await instante(cliente, d.lugar);
   if (!t.instante) return fallo(t.error);

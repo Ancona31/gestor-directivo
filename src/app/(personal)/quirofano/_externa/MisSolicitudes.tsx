@@ -162,7 +162,7 @@ export function MisSolicitudes({
                     </span>
                   ) : null}
                 </span>
-                <span className="truncate text-pie text-texto-secundario" data-procedimiento="">
+                <span className="text-pie break-words text-texto-secundario" data-procedimiento="">
                   <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
                 </span>
                 <span className="text-pie text-texto" data-estado-texto="">
