@@ -5,10 +5,12 @@ import { clienteServidor } from "@/lib/datos/servidor";
 import * as casos from "@/lib/datos/quirofano/acta-colegiada-operaciones";
 import type { Fallo } from "@/lib/datos/quirofano/acta-colegiada-operaciones";
 import { leerActas, type Actas } from "@/lib/datos/quirofano/colegiada-directorio";
+import { problemaFotoActa } from "@/lib/dominio/quirofano/acta-colegiada";
 import {
   direccionFotoActa,
   ErrorFotoActa,
-  subirFotoActa,
+  ponerFotoActaSubida,
+  reservarSubidaFotoActa,
 } from "@/lib/servidor/privilegiado/foto-acta";
 import {
   enlaceDelModerador,
@@ -30,8 +32,6 @@ import { origenPublico } from "@/lib/servidor/origen";
 
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MIMES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
-const MAXIMO_FOTO = 20 * 1024 * 1024;
 
 export async function leerActasAccion(): Promise<Actas | null> {
   return leerActas(await clienteServidor());
@@ -45,26 +45,37 @@ export async function generarAnexoAccion(
   return casos.generarAnexo(await clienteServidor(), cicloId, clave);
 }
 
-/** «Subir foto del acta firmada» (opcional; el papel sigue siendo el original). */
-export async function subirFotoActaAccion(
-  datos: FormData,
-): Promise<{ ok: true; subidaEn: string; por: string } | Fallo> {
-  const actaId = String(datos.get("acta") ?? "");
-  const archivo = datos.get("foto");
-  if (!UUID.test(actaId) || !(archivo instanceof File))
-    return { ok: false, error: "Elige la foto." };
-  if (!(MIMES as readonly string[]).includes(archivo.type))
-    return { ok: false, error: "La foto va en JPG, PNG, WEBP o PDF." };
-  if (archivo.size < 1 || archivo.size > MAXIMO_FOTO)
-    return { ok: false, error: "La foto pesa más de 20 MB." };
+/**
+ * «Subir foto del acta firmada» (opcional; el papel sigue siendo el original), paso 1: reserva y
+ * URL firmada. El archivo no pasa por aquí (una acción de servidor admite 1 MB): el navegador lo
+ * sube directo a Storage y luego llama a `confirmarFotoActaAccion` con la ficha.
+ */
+export async function prepararFotoActaAccion(
+  actaId: string,
+  mime: string,
+  bytes: number,
+): Promise<{ ok: true; ficha: string; urlFirmada: string } | Fallo> {
+  if (!UUID.test(actaId) || !Number.isInteger(bytes)) return { ok: false, error: "Elige la foto." };
+  const problema = problemaFotoActa(mime, bytes);
+  if (problema) return { ok: false, error: problema };
   try {
-    const r = await subirFotoActa(
-      await clienteServidor(),
-      actaId,
-      new Uint8Array(await archivo.arrayBuffer()),
-      archivo.type,
-    );
+    const r = await reservarSubidaFotoActa(await clienteServidor(), actaId, mime, bytes);
     return { ok: true, ...r };
+  } catch (e) {
+    if (e instanceof ErrorFotoActa) return { ok: false, error: e.message };
+    return { ok: false, error: "No se pudo subir la foto. Vuelve a intentarlo." };
+  }
+}
+
+/** Paso 2, ya subida: se confirma y se pone en el acta. */
+export async function confirmarFotoActaAccion(
+  actaId: string,
+  ficha: string,
+): Promise<{ ok: true; subidaEn: string; por: string } | Fallo> {
+  if (!UUID.test(actaId) || typeof ficha !== "string" || ficha.length > 200)
+    return { ok: false, error: NO_SE_PUDO };
+  try {
+    return { ok: true, ...(await ponerFotoActaSubida(await clienteServidor(), actaId, ficha)) };
   } catch (e) {
     if (e instanceof ErrorFotoActa) return { ok: false, error: e.message };
     return { ok: false, error: "No se pudo subir la foto. Vuelve a intentarlo." };
