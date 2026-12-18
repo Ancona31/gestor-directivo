@@ -1,4 +1,5 @@
-import type { ColorSistema, DestinoNavegacion, NombreIcono } from "@/componentes/ui";
+import type { ColorSistema, NombreIcono } from "@/lib/dominio/iconos";
+import type { DestinoNavegacion } from "@/lib/navegacion/destino";
 import { UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
 
 /**

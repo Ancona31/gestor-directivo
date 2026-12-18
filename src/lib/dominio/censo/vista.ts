@@ -13,8 +13,8 @@
  */
 import type { PacienteDelCenso } from "@/lib/datos/censo/lectura";
 import { fechaMerida } from "@/lib/dominio/fechas";
-import type { ValorOrdenable } from "@/componentes/ui/tabla-orden";
-import { ordenarFilas } from "@/componentes/ui/tabla-orden";
+import type { ValorOrdenable } from "@/lib/dominio/tabla-orden";
+import { ordenarFilas } from "@/lib/dominio/tabla-orden";
 import {
   COLUMNAS_ORDENABLES,
   esOrdenable,

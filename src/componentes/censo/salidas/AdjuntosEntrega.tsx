@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { clases, Icono, IndicadorActividad, type NombreIcono } from "@/componentes/ui";
-import { leerAdjuntosEstancia } from "@/componentes/censo/adjuntos-acciones";
+import { leerAdjuntosEstancia } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import type { Adjunto } from "@/lib/dominio/censo";
 import { gruposDeAdjuntos, type ClaveGrupoAdjuntos } from "@/lib/dominio/entrega";

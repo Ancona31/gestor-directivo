@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Aviso, Boton, clases, Esqueleto, Icono, Modal } from "@/componentes/ui";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { urlAdjunto } from "./adjuntos-acciones";
+import { urlAdjunto } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import { nombreNeutro, useAccionesDeArchivo } from "./fotos/acciones-de-archivo";
 
 export { nombreNeutro };

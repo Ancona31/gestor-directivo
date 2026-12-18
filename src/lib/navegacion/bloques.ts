@@ -1,4 +1,5 @@
-import type { DestinoNavegacion, NombreIcono } from "@/componentes/ui";
+import type { NombreIcono } from "@/lib/dominio/iconos";
+import type { DestinoNavegacion } from "@/lib/navegacion/destino";
 import { MESES, RUTA_CENSOS_ANTERIORES, rutaDelMes } from "@/lib/dominio/historial-censos";
 import {
   esRutaConfiguracion,

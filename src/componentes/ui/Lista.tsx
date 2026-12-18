@@ -8,18 +8,9 @@ import {
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 import { EnlaceTransicion, type TipoTransicion } from "./navegacion-transicion";
+import type { ColorSistema } from "@/lib/dominio/iconos";
 
-export type ColorSistema =
-  | "azul"
-  | "verde"
-  | "indigo"
-  | "naranja"
-  | "rosa"
-  | "morado"
-  | "rojo"
-  | "turquesa"
-  | "amarillo"
-  | "gris";
+export type { ColorSistema };
 
 /** Recuadro de color con ícono blanco, como en Ajustes (.mosaico: degradado y canto de luz). Decorativo. */
 export function IconoRecuadro({
