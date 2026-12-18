@@ -450,7 +450,7 @@ async function revisarHoja(
       const dir = process.env.CAPTURAS_DIR;
       // La foto, desde arriba de la hoja (donde va la operación).
       await hoja.locator("[data-hoja-programar]").evaluate((el) => {
-        for (let x: HTMLElement | null = el; x; x = x.parentElement)
+        for (let x: Element | null = el; x; x = x.parentElement)
           if (x.scrollHeight > x.clientHeight + 1) x.scrollTop = 0;
       });
       await page.waitForTimeout(300);
