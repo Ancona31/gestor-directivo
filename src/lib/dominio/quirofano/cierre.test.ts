@@ -101,7 +101,7 @@ describe("formulario de cierre", () => {
       faltan({
         ...e,
         planeada: false,
-        realizadaCie9: { codigo: "79.35", texto: "rafi femur", descripcion: "RAFI, fémur" },
+        realizadaCie9: { codigo: "79.35", texto: "rafi femur", descripcion: "RAFI fémur" },
       }),
     ).toEqual(["complemento de la cirugía realizada"]);
     expect(faltan({ ...e, complicaciones: true })).toEqual(["complicaciones"]);

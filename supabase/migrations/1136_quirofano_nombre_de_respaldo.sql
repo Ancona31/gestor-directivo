@@ -1304,6 +1304,25 @@ comment on function app.solicitudes_del_servicio(date, date) is
 --     marcan app.complemento_heredado solo durante esa llamada.
 -- Se recrean desde su última definición vigente, añadiendo solo la comprobación.
 
+-- La regla de Piso (src/lib/dominio/censo/diagnostico.ts: complementoDeCodigoValido), en la base:
+-- 3 a 300 letras y distinto del nombre oficial, comparando sin mayúsculas, acentos ni espacios de
+-- sobra. app.complemento_limpio (1134, la del disparador) se iguala a esa comparación para que la
+-- red de seguridad no vacíe en silencio lo que esta regla acepta.
+create or replace function app.complemento_limpio(p_texto text, p_nombres text[]) returns text
+language sql immutable parallel safe
+set search_path = pg_catalog, pg_temp
+as $$
+  select case
+           when nullif(btrim(p_texto), '') is null then null
+           when exists (select from unnest(p_nombres) n
+                         where n is not null
+                           and lower(app.sin_acentos(regexp_replace(btrim(n), '\s+', ' ', 'g')))
+                             = lower(app.sin_acentos(regexp_replace(btrim(p_texto), '\s+', ' ', 'g'))))
+             then null
+           else p_texto
+         end
+$$;
+
 create or replace function app.exigir_complemento(p_texto text, p_catalogo text, p_codigo text,
                                                   p_hint text default null)
 returns void
@@ -1315,12 +1334,21 @@ declare
   v_que text := case p_catalogo when 'cie10' then 'del diagnóstico' else 'de la operación' end;
   v_como text := case p_catalogo when 'cie10' then 'lado, grado, nivel o clasificación'
                                  else 'técnica, niveles o lado' end;
+  v text := regexp_replace(btrim(coalesce(p_texto, '')), '\s+', ' ', 'g');
 begin
-  if nullif(btrim(coalesce(p_texto, '')), '') is null then
+  if v = '' then
     raise exception 'Falta el complemento %: escríbelo como lo dices tú (%); es lo que verán todos', v_que, v_como
       using errcode = '22023', hint = coalesce(p_hint, 'complemento');
   end if;
-  if app.complemento_limpio(p_texto, case p_catalogo
+  if length(v) < 3 then
+    raise exception 'El complemento % es muy corto: escribe al menos 3 letras (%)', v_que, v_como
+      using errcode = '22023', hint = coalesce(p_hint, 'complemento');
+  end if;
+  if length(v) > 300 then
+    raise exception 'El complemento % es muy largo: 300 letras como máximo', v_que
+      using errcode = '22023', hint = coalesce(p_hint, 'complemento');
+  end if;
+  if app.complemento_limpio(v, case p_catalogo
        when 'cie10' then array(select x from public.cat_diagnosticos d, unnest(array[d.descripcion, d.descripcion_oficial]) x
                                 where d.cie10 = p_codigo)
        else array[app.nombre_oficial_cie9(p_codigo)] end) is null then
@@ -1374,13 +1402,14 @@ begin
     select x from public.cat_diagnosticos d, unnest(array[d.descripcion, d.descripcion_oficial]) x
      where d.cie10 = new.diagnostico_cie10));
   if tg_table_name = 'cirugias' then
-    new.procedimiento_planeado_texto := app.complemento_limpio(new.procedimiento_planeado_texto,
-      array[app.nombre_oficial_cie9(new.procedimiento_planeado_cie9)]);
-    new.procedimiento_realizado_texto := app.complemento_limpio(new.procedimiento_realizado_texto,
-      array[app.nombre_oficial_cie9(new.procedimiento_realizado_cie9)]);
+    -- Sin funciones auxiliares: corre con el rol de quien escribe (también service_role).
+    new.procedimiento_planeado_texto := app.complemento_limpio(new.procedimiento_planeado_texto, array(
+      select x.descripcion from public.cat_cie9 x where x.codigo = new.procedimiento_planeado_cie9));
+    new.procedimiento_realizado_texto := app.complemento_limpio(new.procedimiento_realizado_texto, array(
+      select x.descripcion from public.cat_cie9 x where x.codigo = new.procedimiento_realizado_cie9));
   else
-    new.procedimiento_texto := app.complemento_limpio(new.procedimiento_texto,
-      array[app.nombre_oficial_cie9(new.procedimiento_cie9)]);
+    new.procedimiento_texto := app.complemento_limpio(new.procedimiento_texto, array(
+      select x.descripcion from public.cat_cie9 x where x.codigo = new.procedimiento_cie9));
   end if;
   return new;
 end $$;

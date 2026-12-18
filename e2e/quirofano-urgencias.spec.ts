@@ -49,6 +49,11 @@ async function elegirCie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string
   await expect(page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) })).toHaveCount(
     0,
   );
+  // 1136: el complemento es obligatorio; si no se ofreció nada, se escribe uno.
+  const complemento = page
+    .locator(`[data-buscador-cie="${catalogo === "CIE-10" ? "cie10" : "cie9"}"]`)
+    .getByLabel("Complemento");
+  if (!(await complemento.inputValue()).trim()) await complemento.fill(`${texto} de prueba`);
 }
 
 async function eleccion(page: Page, grupo: string, opcion: string) {
@@ -161,13 +166,13 @@ test.describe("Urgencia en escritorio (1280)", () => {
                          join public.personal pe on pe.id = u.solicitada_por
                         where p.nombre_completo = '${nombre}'`);
     expect(fila).toBe("true|-|residente|2O+|true");
-    // 1134: código y complemento; sin complemento se guarda vacío (el nombre sale del catálogo).
+    // 1134: código y complemento (1136: el complemento es obligatorio).
     expect(
       psql(`select left(c.diagnostico_cie10, 3) || '|' || coalesce(c.diagnostico_texto, '∅') || '|'
                    || left(c.procedimiento_planeado_cie9, 4) || '|' || coalesce(c.procedimiento_planeado_texto, '∅')
               from public.cirugias c join public.pacientes p on p.id = c.paciente_id
              where p.nombre_completo = '${nombre}'`),
-    ).toBe("S82|∅|78.1|∅");
+    ).toBe("S82|fractura tibia de prueba|78.1|fijador externo de prueba");
 
     const pdf = await paqueteServido(page, () => page.locator("[data-imprimir-paquete]").click());
     expect(hojasDe(pdf)).toBe(3);

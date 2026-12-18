@@ -269,7 +269,7 @@ export function FormularioSolicitud({
             buscar={buscarDiagnosticoExterna}
             codigo={f.diagnostico.codigo}
             texto={f.diagnostico.texto}
-            maxTexto={500}
+            maxTexto={300}
             error={
               marca(!f.diagnostico.codigo)
                 ? "Búscalo y elígelo del catálogo."

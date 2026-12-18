@@ -62,6 +62,11 @@ async function elegirCie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string
   await expect(page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) })).toHaveCount(
     0,
   );
+  // 1136: el complemento es obligatorio; si no se ofreció nada, se escribe uno.
+  const complemento = page
+    .locator(`[data-buscador-cie="${catalogo === "CIE-10" ? "cie10" : "cie9"}"]`)
+    .getByLabel("Complemento");
+  if (!(await complemento.inputValue()).trim()) await complemento.fill(`${texto} de prueba`);
 }
 
 async function eleccion(page: Page, grupo: string, opcion: string) {

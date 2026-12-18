@@ -262,6 +262,17 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
       .getByRole("listbox", { name: "Opciones CIE-9" })
       .locator('[data-codigo="55.04"]')
       .click({ timeout: 15_000 });
+    // 1136: sin complemento no sigue; con él, sí.
+    await expect(siguiente).toBeDisabled();
+    await expect(emb.locator("[data-falta]")).toContainText("Falta el complemento del diagnóstico");
+    await emb
+      .locator('[data-buscador-cie="cie10"]')
+      .getByLabel("Complemento")
+      .fill("Lito renal izquierdo de prueba");
+    await emb
+      .locator('[data-buscador-cie="cie9"]')
+      .getByLabel("Complemento")
+      .fill("NLPC izquierda");
     await siguiente.click();
     // Paso 3: el cirujano es él; duración, material y sangre.
     await expect(emb.getByLabel("Cirujano")).toHaveValue(nombre);
@@ -281,13 +292,13 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
       "Después le asignas día y hora en el tablero colegiado",
     );
     expect(await colisiones(page)).toEqual([]);
-    // Con el verificador bueno se guardan solo los 10; código y complemento vacío (1134).
+    // Con el verificador bueno se guardan solo los 10; código y complemento (1136: obligatorio).
     expect(
       psql(`select nss || '|' || procedimiento_cie9 || '|' || coalesce(diagnostico_texto, '∅') || '|'
                    || coalesce(procedimiento_texto, '∅')
               from public.colegiada_pendientes
              where unidad_id = '${e.unidadId}' and paciente_nombre = 'Paciente Prueba Anotada Uno'`),
-    ).toBe("9800123456|55.04|∅|∅");
+    ).toBe("9800123456|55.04|Lito renal izquierdo de prueba|NLPC izquierda");
     // «Anotar otra»: conserva al cirujano y cuenta las de hoy.
     await page.locator("[data-anotar-otra]").click();
     await expect(emb.locator("[data-anotadas-hoy]")).toHaveText("Llevas 1 anotada hoy");
@@ -305,6 +316,14 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     await page.getByRole("listbox", { name: "Opciones CIE-9" }).getByRole("option").first().click({
       timeout: 15_000,
     });
+    await emb
+      .locator('[data-buscador-cie="cie10"]')
+      .getByLabel("Complemento")
+      .fill("Lito renal derecho de prueba");
+    await emb
+      .locator('[data-buscador-cie="cie9"]')
+      .getByLabel("Complemento")
+      .fill("Ureterolitotomía de prueba");
     await siguiente.click();
     await expect(emb.getByLabel("Cirujano")).toHaveValue(nombre);
     await emb

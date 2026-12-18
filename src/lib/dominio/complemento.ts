@@ -6,9 +6,15 @@
  * estadística; el buscador solo sirve para encontrarlo. Por eso el complemento es OBLIGATORIO al
  * capturar, y no puede ser solo el nombre oficial del código (eso no es complemento).
  *
- * Común a Quirófano y Piso: sin dependencias de ningún módulo. La misma regla vive en la base
+ * Común a Quirófano y Piso: los TEXTOS de la etiqueta y de la nota, y los mensajes. La regla de
+ * validación es la de Piso (censo/diagnostico.ts), que se usa tal cual; la base aplica la misma
  * (app.exigir_complemento, migración 1136) con los mismos mensajes.
  */
+import {
+  complementoDeCodigoValido,
+  complementoValido,
+  repiteDescripcionOficial,
+} from "./censo/diagnostico";
 
 /** Qué catálogo acompaña el complemento: CIE-10 (diagnóstico) o CIE-9 (operación). */
 export type CatalogoComplemento = "cie10" | "cie9";
@@ -55,34 +61,29 @@ const COMO: Record<CatalogoComplemento, string> = {
   cie9: "técnica, niveles o lado",
 };
 
-/** Para comparar como la base (app.complemento_limpio): sin acentos ni mayúsculas, solo letras y números. */
-function comparable(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
 /**
- * Por qué el complemento no sirve, o null si sirve. Reglas (las de la base): no vacío y no igual
- * (sin acentos, mayúsculas ni signos) a un nombre oficial de su código.
+ * Por qué el complemento no sirve, o null si sirve. La regla es la de Piso, sin duplicarla
+ * (src/lib/dominio/censo/diagnostico.ts: `complementoValido` —3 a 300 letras— y
+ * `repiteDescripcionOficial`), y la misma que aplica la base (app.exigir_complemento).
  */
 export function errorComplemento(
   catalogo: CatalogoComplemento,
   texto: string | null | undefined,
   nombresOficiales: readonly (string | null | undefined)[] = [],
 ): string | null {
-  const t = (texto ?? "").trim();
-  if (!t) {
+  if (
+    complementoDeCodigoValido(texto, null) &&
+    !nombresOficiales.some((n) => repiteDescripcionOficial(texto, n))
+  )
+    return null;
+  const t = (texto ?? "").trim().replace(/\s+/g, " ");
+  if (!t)
     return `Falta el complemento ${QUE[catalogo]}: escríbelo como lo dices tú (${COMO[catalogo]}); es lo que verán todos`;
-  }
-  const c = comparable(t);
-  if (nombresOficiales.some((n) => n && comparable(n) === c)) {
-    return `El complemento ${QUE[catalogo]} no puede ser solo el nombre del código: escríbelo con tus palabras (${COMO[catalogo]})`;
-  }
-  return null;
+  if (!complementoValido(t))
+    return t.length < 3
+      ? `El complemento ${QUE[catalogo]} es muy corto: escribe al menos 3 letras (${COMO[catalogo]})`
+      : `El complemento ${QUE[catalogo]} es muy largo: 300 letras como máximo`;
+  return `El complemento ${QUE[catalogo]} no puede ser solo el nombre del código: escríbelo con tus palabras (${COMO[catalogo]})`;
 }
 
 /** ¿El complemento sirve? */

@@ -17,7 +17,7 @@ describe("complemento obligatorio (común a Quirófano y Piso)", () => {
   });
 
   it("igual al nombre oficial (sin acentos, mayúsculas ni signos) no es complemento", () => {
-    const oficial = "Gonartrosis primaria, bilateral";
+    const oficial = "Gonartrosis primaria bilateral";
     expect(errorComplemento("cie10", "GONARTROSIS PRIMARIA BILATERAL", [oficial])).toMatch(
       /^El complemento del diagnóstico no puede ser solo el nombre del código/,
     );

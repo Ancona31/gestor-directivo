@@ -453,6 +453,12 @@ begin
   e := pg_temp.error_de(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', 'Fx radio',
                                translate(pg_temp.cat9('79.32'), 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')));
   assert e like '22023: El complemento de la operación no puede ser solo el nombre del código%', e;
+  -- La regla de Piso (complementoDeCodigoValido): de 3 a 300 letras.
+  e := pg_temp.error_de(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', 'Fx', 'RAFI de radio'));
+  assert e like '22023: El complemento del diagnóstico es muy corto%', e;
+  -- (la operación ya tiene tope de 300 en su función; el diagnóstico, 500: aquí manda el de 300)
+  e := pg_temp.error_de(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', repeat('x', 301), 'RAFI de radio'));
+  assert e like '22023: El complemento del diagnóstico es muy largo%', e;
   -- El nombre común de la lista del servicio SÍ es un complemento (como lo dice el médico).
   insert into ids values ('lista', pg_temp.externa_con('4316211366', 'Fx radio', 'RAFI de radio ficticia 1136', pg_temp.u('ee')));
   -- Urgencia: igual.

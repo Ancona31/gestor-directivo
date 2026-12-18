@@ -147,8 +147,10 @@ begin
   assert (select bool_and(not a.attnotnull) from pg_attribute a
            where a.attrelid = 'public.colegiada_pendientes'::regclass
              and a.attname in ('diagnostico_texto', 'procedimiento_texto'));
-  -- Pura: el mismo texto, sin acentos ni mayúsculas ni signos, es el nombre (no un complemento).
-  assert app.complemento_limpio('ESTENOSIS  espinal.', array['Estenosis espinal']) is null;
+  -- Pura: el mismo texto, sin acentos, mayúsculas ni espacios de sobra, es el nombre (no un
+  -- complemento). 1136: la comparación es la de Piso (complementoDeCodigoValido): los signos cuentan.
+  assert app.complemento_limpio(' ESTENÓSIS  espinal ', array['Estenosis espinal']) is null;
+  assert app.complemento_limpio('Estenosis espinal.', array['Estenosis espinal']) = 'Estenosis espinal.';
   assert app.complemento_limpio('  ', array['Estenosis espinal']) is null;
   assert app.complemento_limpio('Estenosis L4-L5 Schizas C', array['Estenosis espinal'])
          = 'Estenosis L4-L5 Schizas C';

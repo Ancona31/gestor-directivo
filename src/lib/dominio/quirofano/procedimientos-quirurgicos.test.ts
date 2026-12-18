@@ -199,7 +199,9 @@ describe("complemento y códigos", () => {
     expect(complementoTrasElegir(o, "", "instrumentación transpedicular de T9 a T11")).toBe(
       "instrumentación transpedicular de T9 a T11",
     );
-    expect(complementoTrasElegir(o, "", "81.05")).toBe(o.descripcion);
+    // 1136: nunca la descripción oficial (no es complemento): por código, o tecleado igual, vacío.
+    expect(complementoTrasElegir(o, "", "81.05")).toBe("");
+    expect(complementoTrasElegir(o, "", o.descripcion.toUpperCase())).toBe("");
     expect(complementoTrasElegir(o, "lo que ya escribió", "otra cosa")).toBe("lo que ya escribió");
   });
 

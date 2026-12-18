@@ -9,7 +9,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { Boton, BurbujaIcono, Campo, Icono, clases, clasesControl } from "@/componentes/ui";
+import { Boton, BurbujaIcono, Icono, clases, clasesControl } from "@/componentes/ui";
 import { CampoComplemento } from "@/componentes/ui/CampoComplemento";
 import { NOTA_CODIGO } from "@/lib/dominio/complemento";
 import {
@@ -37,20 +37,15 @@ import {
   type ResultadoSugerencias,
 } from "@/lib/dominio/quirofano/procedimientos-quirurgicos";
 
-const TEXTOS: Record<
-  CatalogoCie,
-  { buscar: string; ejemplo: string; ayudaComplemento: string; sinResultados: string }
-> = {
+const TEXTOS: Record<CatalogoCie, { buscar: string; ejemplo: string; sinResultados: string }> = {
   cie10: {
     buscar: "Diagnóstico",
     ejemplo: "Buscar: fractura húmero, S72…",
-    ayudaComplemento: "Opcional. Como lo dices tú: lado, nivel, clasificación.",
     sinResultados: "Sin resultados en CIE-10.",
   },
   cie9: {
     buscar: "Operación",
     ejemplo: "Buscar: RAFI fémur, 79.35…",
-    ayudaComplemento: "Opcional. Como la dices tú: técnica, niveles, lado.",
     sinResultados: "Sin resultados en CIE-9.",
   },
 };
@@ -61,7 +56,7 @@ export interface PropsBuscadorCie {
   buscar: (texto: string) => Promise<OpcionCie[] | null>;
   /** Código elegido (null = todavía ninguno). */
   codigo: OpcionCie | null;
-  /** El complemento: texto del médico que acompaña al código (opcional). */
+  /** El complemento: texto del médico que acompaña al código (obligatorio, 1136). */
   texto: string;
   alCambiar: (valor: { codigo: OpcionCie | null; texto: string }) => void;
   /** Tope del texto libre. */
@@ -80,12 +75,6 @@ export interface PropsBuscadorCie {
    * vacío y lo tecleado solo se ofrece con un toque (decisión de Ángel, 18-dic).
    */
   precargarComplemento?: boolean;
-  /**
-   * El complemento es obligatorio (decisión de Ángel, 18-dic): etiqueta con su paréntesis de qué
-   * es y por qué (CampoComplemento) y, bajo el código, «El código es para la estadística». Por
-   * omisión, sí cuando no se precarga (Quirófano); el ingreso de Piso conserva su campo.
-   */
-  complementoObligatorio?: boolean;
 }
 
 /** Lo que pasa con las sugerencias de la consulta en curso. */
@@ -95,7 +84,7 @@ type EstadoSugerencias = { q: string; r: ResultadoSugerencias | "cargando" };
  * Buscador de código CIE-10 o CIE-9 con el comportamiento del de Piso: se escribe («fractura
  * húmero»), salen al instante las opciones con todas esas palabras (sin importar acentos ni
  * orden) y se elige el código (toque, o flechas y Enter). El código elegido queda a la vista con
- * su nombre del catálogo y «Cambiar»; debajo, el «Complemento» (opcional, del médico), que empieza
+ * su nombre del catálogo y «Cambiar»; debajo, el «Complemento» (obligatorio, del médico), que empieza
  * vacío: lo tecleado en la búsqueda se ofrece con un toque, nunca se escribe solo. Cambiar de
  * código reemplaza código y nombre; el complemento del médico se queda.
  */
@@ -110,7 +99,6 @@ export function BuscadorCie({
   autoFocus,
   sugerir,
   precargarComplemento = false,
-  complementoObligatorio = !precargarComplemento,
 }: PropsBuscadorCie) {
   const t = TEXTOS[catalogo];
   const idLista = useId();
@@ -401,15 +389,14 @@ export function BuscadorCie({
               Cambiar
             </Boton>
           </div>
-          {complementoObligatorio ? (
-            <p className="px-1 text-pie text-texto-secundario" data-nota-codigo="">
-              {NOTA_CODIGO[catalogo]}
-            </p>
-          ) : null}
+          <p className="px-1 text-pie text-texto-secundario" data-nota-codigo="">
+            {NOTA_CODIGO[catalogo]}
+          </p>
         </div>
       ) : null}
 
-      {codigo && complementoObligatorio ? (
+      {codigo ? (
+        // 1136: obligatorio, con su paréntesis de qué es y por qué (también en el ingreso de Piso).
         <CampoComplemento
           id={idTexto}
           catalogo={catalogo}
@@ -417,22 +404,6 @@ export function BuscadorCie({
           maxLength={maxTexto}
           error={error}
           alCambiar={(t) => alCambiar({ codigo, texto: t })}
-        />
-      ) : codigo ? (
-        <Campo
-          // Varias líneas que crecen con lo escrito: un diagnóstico largo nunca se corta (regla
-          // de colisiones del teléfono).
-          variante="area"
-          rows={2}
-          className="[&_textarea]:[field-sizing:content] [&_textarea]:resize-none"
-          id={idTexto}
-          etiqueta="Complemento"
-          ayuda={t.ayudaComplemento}
-          value={texto}
-          maxLength={maxTexto}
-          autoComplete="off"
-          error={error}
-          onChange={(e) => alCambiar({ codigo, texto: e.target.value.replace(/\n/g, " ") })}
         />
       ) : null}
       {codigo && !buscando && resto ? (

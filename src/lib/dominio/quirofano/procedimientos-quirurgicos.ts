@@ -24,7 +24,8 @@
  * La regla vale para todas las especialidades (la colegiada usará el mismo buscador); ortopedia
  * solo sale primero (`ordenarParaQuirofano`).
  */
-import type { OpcionCie } from "./cie";
+import { repiteDescripcionOficial } from "../censo/diagnostico";
+import { nombreDelCatalogo, type OpcionCie } from "./cie";
 
 /** Lo que se necesita saber de un código del catálogo para decidir. */
 export interface FilaCie9 {
@@ -242,7 +243,8 @@ export type ResultadoSugerencias =
 /**
  * El complemento tras elegir una opción: si ya se había escrito algo, se respeta; si no, se
  * precarga con lo que el médico tecleó en el buscador («instrumentación transpedicular de T9 a
- * T11»: los niveles y el lado viven aquí); si tecleó un código, con la descripción del catálogo.
+ * T11»: los niveles y el lado viven aquí). Nunca con la descripción oficial (1136: no es un
+ * complemento): si tecleó un código, o lo tecleado es ese nombre, queda vacío para que lo escriba.
  */
 export function complementoTrasElegir(
   opcion: OpcionCie,
@@ -251,7 +253,8 @@ export function complementoTrasElegir(
 ): string {
   if (complementoActual.trim()) return complementoActual;
   const e = escrito.trim();
-  return e && !pareceCodigo(e) ? e : opcion.descripcion;
+  if (!e || pareceCodigo(e) || repiteDescripcionOficial(e, nombreDelCatalogo(opcion))) return "";
+  return e;
 }
 
 /**

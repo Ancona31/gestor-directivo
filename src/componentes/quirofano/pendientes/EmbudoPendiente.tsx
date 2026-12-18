@@ -524,7 +524,7 @@ export function EmbudoPendiente({
                 codigo={f.dx.codigo}
                 texto={f.dx.texto}
                 alCambiar={(dx) => cambiar({ dx })}
-                maxTexto={500}
+                maxTexto={300}
                 autoFocus={!f.dx.codigo}
               />
             </div>

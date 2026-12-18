@@ -376,7 +376,7 @@ function Formulario({
             codigo={dx.codigo}
             texto={dx.texto}
             alCambiar={setDx}
-            maxTexto={500}
+            maxTexto={300}
             error={(dx.texto.trim() && errorComplementoDe("cie10", dx)) || undefined}
           />
         </div>

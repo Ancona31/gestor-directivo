@@ -67,7 +67,7 @@ describe("faltasSolicitud", () => {
       expect.stringMatching(/^Falta el complemento del diagnóstico/),
     ]);
     // Opción de la lista del servicio: su nombre oficial es nombreCatalogo; su nombre común sí vale.
-    const op = { codigo: { ...f.operacion.codigo!, nombreCatalogo: "Reducción abierta, radio" } };
+    const op = { codigo: { ...f.operacion.codigo!, nombreCatalogo: "Reducción abierta radio" } };
     expect(
       faltasSolicitud(
         { ...f, operacion: { ...op, texto: "reduccion abierta radio" } },

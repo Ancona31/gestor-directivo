@@ -51,7 +51,7 @@ describe("BuscadorCie", () => {
     expect(html).not.toContain('role="combobox"');
   });
 
-  it("el ingreso de Piso (precarga el complemento) conserva su campo de siempre", () => {
+  it("el ingreso de Piso (precarga el complemento) usa el mismo campo obligatorio", () => {
     const html = renderToStaticMarkup(
       <BuscadorCie
         catalogo="cie9"
@@ -65,12 +65,12 @@ describe("BuscadorCie", () => {
         alCambiar={nada}
       />,
     );
-    expect(html).toContain("Opcional");
-    expect(html).not.toContain(EXPLICACION_COMPLEMENTO.cie9);
-    expect(html).not.toContain("El código es para la estadística.");
+    expect(html).not.toContain("Opcional");
+    expect(html).toContain(EXPLICACION_COMPLEMENTO.cie9);
+    expect(html).toContain("El código es para la estadística.");
   });
 
-  it("CIE-10 y CIE-9 igual: código, nombre del catálogo y complemento opcional", () => {
+  it("CIE-10 y CIE-9 igual: código, nombre del catálogo y complemento obligatorio", () => {
     const html = renderToStaticMarkup(
       <BuscadorCie
         catalogo="cie10"
