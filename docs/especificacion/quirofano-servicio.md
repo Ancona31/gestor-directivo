@@ -120,6 +120,12 @@ Formulario corto, lista de ajustes:
   la cirugía»).
 - Piso: reglas del 6-dic (bloquean protocolo incompleto o vencido, «no apto» y grave; única salida,
   «programar sin protocolo / de urgencia»). El paciente pasa a «Programado» de inmediato.
+- **Código al programar (Ángel, 18-dic: «Pedirlo al programar»; 1138).** Si a la cirugía de un
+  paciente de Piso le falta el código CIE-9 de la operación (o la estancia no tiene CIE-10), la hoja
+  lo pide arriba, antes de la fecha, con su complemento obligatorio; el texto de Piso es la búsqueda
+  inicial y se ofrece al complemento con un toque. Sin ellos no se programa (lo impone la base). Si
+  no falta nada, la hoja es la de siempre. Lo programado antes sin código no se inventa: el jefe lo
+  ve en «N sin código» y lo completa ahí; no impide moverlo ni publicar.
 - Sala propia: queda programada. Sala colegiada o hueco disponible de otro servicio: entra como
   propuesta al ciclo de la colegiada de esa semana (los hospitalizados quedan programados directo).
 - Al terminar se ofrece el paquete de hojas (hoja quirúrgica, consentimiento, vale de material,

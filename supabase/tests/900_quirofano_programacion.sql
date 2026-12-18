@@ -323,7 +323,9 @@ begin
            pg_temp.k('p1'), pg_temp.k('s2'), pg_temp.t('a1', d, 1320))) = 'P0001: La sala no opera en ese turno';
   -- Programa P1: Sala 1, día d, 08:00, 2 h, con sangre (tipo del expediente: sin tipificar).
   r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 120, null,
-                        '{"paquetes": 2}', 'Llevar arco en C', false, pg_temp.u('91'));
+                        '{"paquetes": 2}', 'Llevar arco en C', false, pg_temp.u('91'),
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert r ->> 'estado' = 'programada' and r ->> 'fecha' = d::text and r ->> 'turno' = 'matutino', r::text;
   assert r ->> 'estado_paciente' = 'programado', r::text;
   assert r -> 'nombre' ->> 'texto' = app.fecha_dia_mes(d) || ', turno matutino, primera hora', r::text;
@@ -418,7 +420,9 @@ begin
            pg_temp.u('83'), pg_temp.k('s1'), pg_temp.t('a1', d + 1, 480))) like 'P0001: %';
   -- Otra unidad: las mismas horas en su sala no chocan.
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  assert app.fn_programar(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2') + 3, 480), 120)
+  assert app.fn_programar(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2') + 3, 480), 120,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba')
            ->> 'estado' = 'programada';
   perform pg_temp.guardar('prb', (select id from public.programaciones_quirofano limit 1));
 end $$;
@@ -586,7 +590,9 @@ declare
 begin
   -- Se vuelve a programar con la misma cirugía.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 20, 480), 90);
+  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 20, 480), 90,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert (r ->> 'cirugia_id')::uuid = pg_temp.k('cx1') and r ->> 'estado_paciente' = 'programado', r::text;
   assert not (r -> 'avisos' @> '[{"clave": "vence_antes"}]'), r::text;
   perform pg_temp.guardar('pr1b', (r ->> 'programacion_id')::uuid);

@@ -1,5 +1,6 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { errorComplemento } from "@/lib/dominio/complemento";
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import type { EstadoMaterial } from "@/lib/dominio/quirofano/tipos";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
@@ -121,6 +122,42 @@ export interface DatosProgramar extends Lugar {
   sinProtocolo?: boolean;
   /** Clave de idempotencia (un doble toque no programa dos veces). */
   clave: string;
+  /**
+   * Piso (1138): el código CIE-9 de la operación y su complemento, cuando el paciente no lo trae
+   * (la hoja lo pide antes de dar fecha). Si ya lo trae, la base ignora lo que llegue.
+   */
+  operacion?: CodigoCapturado | null;
+  /** Piso (1138): el CIE-10 del diagnóstico y su complemento, si la estancia no tiene código. */
+  diagnostico?: CodigoCapturado | null;
+}
+
+/** Un código del catálogo con el complemento del médico (lo que se guarda, 1134–1136). */
+export interface CodigoCapturado {
+  codigo: string;
+  complemento: string;
+}
+
+const CIE9 = /^\d{2}(\.?[0-9a-z]{1,2})?$/i;
+const CIE10 = /^[a-z]\d{2}(\.?[0-9a-z]{1,4})?$/i;
+const limpio = (t: string) => t.replace(/\s+/g, " ").trim();
+
+/**
+ * La forma de un código capturado: código con forma de CIE y complemento con la regla común
+ * (cortesía: la base exige además que exista, que sea cirugía y que no sea el nombre oficial).
+ * Devuelve el error en llano o null.
+ */
+function errorCodigoCapturado(
+  catalogo: "cie9" | "cie10",
+  c: CodigoCapturado | null | undefined,
+): string | null {
+  if (c == null) return null;
+  if (typeof c !== "object" || typeof c.codigo !== "string" || typeof c.complemento !== "string")
+    return "Revisa los datos.";
+  if (!(catalogo === "cie9" ? CIE9 : CIE10).test(c.codigo.trim()))
+    return catalogo === "cie9"
+      ? "Falta la operación: búscala y elígela del catálogo CIE-9."
+      : "Falta el diagnóstico: búscalo y elígelo del catálogo CIE-10.";
+  return errorComplemento(catalogo, c.complemento);
 }
 
 export async function programar(
@@ -147,6 +184,24 @@ export async function programar(
   const notas = (d.notas ?? "").trim();
   if (notas.length > 500)
     return { ok: false, mensaje: "Las notas caben en 500 letras.", codigo: "datos" };
+  const malCodigo =
+    errorCodigoCapturado("cie9", d.operacion) ?? errorCodigoCapturado("cie10", d.diagnostico);
+  if (malCodigo) return { ok: false, mensaje: malCodigo, codigo: "datos" };
+  // Solo lo que llegó (sin llaves de más para quien no las manda).
+  const codigos = {
+    ...(d.operacion
+      ? {
+          p_procedimiento_cie9: d.operacion.codigo.trim(),
+          p_procedimiento_texto: limpio(d.operacion.complemento),
+        }
+      : {}),
+    ...(d.diagnostico
+      ? {
+          p_diagnostico_cie10: d.diagnostico.codigo.trim(),
+          p_diagnostico_texto: limpio(d.diagnostico.complemento),
+        }
+      : {}),
+  };
   try {
     const t = await instante(cliente, d.fecha, d.inicioMin);
     if (!t.instante) return fallo(t.error as { code?: string; message?: string } | null);
@@ -163,6 +218,7 @@ export async function programar(
       p_notas: (notas || null) as string,
       p_sin_protocolo: !!d.sinProtocolo,
       p_clave: d.clave,
+      ...codigos,
     });
     if (error) return fallo(error);
     const r = data as { programacion_id?: string; nombre?: { texto?: string } | null } | null;
@@ -373,5 +429,75 @@ export async function puedeProgramar(cliente: ClienteSupabase): Promise<boolean 
     return data === true;
   } catch {
     return null;
+  }
+}
+
+/** Una cirugía de Piso ya programada sin código (las de antes de 1138: `app.cirugias_sin_codigo`). */
+export interface CirugiaSinCodigo {
+  cirugiaId: string;
+  paciente: string;
+  cama: string | null;
+  fecha: string;
+  /** «3 de diciembre, turno matutino, primera hora». */
+  nombre: string;
+  /** Lo que se ve hoy de la operación (el texto de Piso) y su código ("" = falta). */
+  procedimiento: string;
+  procedimientoCie9: string;
+  diagnostico: string;
+  diagnosticoCie10: string;
+}
+
+/**
+ * Las cirugías de Piso programadas (de hoy en adelante) sin código de operación o de diagnóstico:
+ * no se inventa ninguno; el jefe o su suplente las completa. [] si no se pudo leer.
+ */
+export async function leerCirugiasSinCodigo(cliente: ClienteSupabase): Promise<CirugiaSinCodigo[]> {
+  const { data, error } = await cliente.schema("app").rpc("cirugias_sin_codigo");
+  if (error || !Array.isArray(data)) return [];
+  return (data as Record<string, unknown>[]).flatMap((x) => {
+    const texto = (k: string) => (typeof x[k] === "string" ? (x[k] as string) : "");
+    return esId(x.cirugia_id)
+      ? [
+          {
+            cirugiaId: x.cirugia_id,
+            paciente: texto("paciente"),
+            cama: texto("cama") || null,
+            fecha: texto("fecha"),
+            nombre: texto("nombre"),
+            procedimiento: texto("procedimiento"),
+            procedimientoCie9: texto("procedimiento_cie9"),
+            diagnostico: texto("diagnostico"),
+            diagnosticoCie10: texto("diagnostico_cie10"),
+          },
+        ]
+      : [];
+  });
+}
+
+/**
+ * Completa el código (y su complemento) de una cirugía viva que no lo tiene (1138). Solo lo que
+ * falta: lo que ya tiene código no cambia. Jefe o suplente (lo comprueba la base).
+ */
+export async function completarCodigo(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  d: { operacion?: CodigoCapturado | null; diagnostico?: CodigoCapturado | null },
+): Promise<ResultadoProgramar<{ cambio: boolean }>> {
+  if (!esId(cirugiaId) || !d || (!d.operacion && !d.diagnostico)) return DATOS;
+  const mal =
+    errorCodigoCapturado("cie9", d.operacion) ?? errorCodigoCapturado("cie10", d.diagnostico);
+  if (mal) return { ok: false, mensaje: mal, codigo: "datos" };
+  try {
+    const { data, error } = await cliente.schema("app").rpc("fn_completar_codigo", {
+      p_cirugia: cirugiaId,
+      p_procedimiento_cie9: (d.operacion?.codigo.trim() ?? null) as string,
+      p_procedimiento_texto: (d.operacion ? limpio(d.operacion.complemento) : null) as string,
+      p_diagnostico_cie10: (d.diagnostico?.codigo.trim() ?? null) as string,
+      p_diagnostico_texto: (d.diagnostico ? limpio(d.diagnostico.complemento) : null) as string,
+    });
+    if (error) return fallo(error);
+    return { ok: true, cambio: !!(data as { cambio?: boolean } | null)?.cambio, avisos: [] };
+  } catch {
+    return fallo(null);
   }
 }

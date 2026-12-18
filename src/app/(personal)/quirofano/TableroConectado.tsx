@@ -293,6 +293,9 @@ export function TableroConectado({
         sangre: d.sangre,
         notas: d.notas,
         sinProtocolo: ref.origen === "piso" && ref.sinProtocolo,
+        // 1138: el código que la hoja pidió (solo si le faltaba al paciente de Piso).
+        operacion: ref.origen === "piso" ? (d.operacion ?? null) : null,
+        diagnostico: ref.origen === "piso" ? (d.diagnostico ?? null) : null,
         clave: crypto.randomUUID(),
       }).catch(fallaDeAccionCallada);
       if (!r) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo." };

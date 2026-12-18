@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { abrirPorProgramar, salirDelCajon } from "./apoyo/mi-servicio";
+import { abrirPorProgramar, elegirOperacionEnLaHoja, salirDelCajon } from "./apoyo/mi-servicio";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
@@ -163,6 +163,10 @@ test.describe("Mi servicio en computadora (1280)", () => {
     toques++;
     const hoja = page.getByRole("dialog", { name: "Programar" });
     await expect(hoja).toBeVisible();
+    // 1138: el paciente aún no tiene el código de su operación: la hoja lo pide (con su
+    // complemento) antes de dar fecha. Con código, la hoja es la de siempre (ver
+    // quirofano-codigo-al-programar.spec.ts).
+    await elegirOperacionEnLaHoja(hoja);
     await hoja
       .getByRole("group", { name: "Duración" })
       .getByRole("button", { name: "2 h", exact: true })

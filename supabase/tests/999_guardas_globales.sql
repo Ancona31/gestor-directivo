@@ -1284,7 +1284,7 @@ begin
     ('app.quirofano_puede_mover(uuid, date, date)', '{}'),
     ('app.quirofano_tomar_propia(uuid, integer, uuid)', '{}'),
     ('app.quirofano_es_piso(public.programaciones_quirofano)', '{}'),
-    ('app.fn_programar(uuid, uuid, uuid, timestamptz, integer, uuid, jsonb, text, boolean, uuid)', '{authenticated}'),
+    ('app.fn_programar(uuid, uuid, uuid, timestamptz, integer, uuid, jsonb, text, boolean, uuid, text, text, text, text)', '{authenticated}'),
     ('app.fn_mover_programacion(uuid, uuid, timestamptz, integer)', '{authenticated}'),
     ('app.fn_intercambiar(uuid, uuid, integer, integer)', '{authenticated}'),
     ('app.fn_recorrer(uuid, uuid, timestamptz, integer)', '{authenticated}'),
@@ -1295,6 +1295,13 @@ begin
     ('app.quirofano_edad(uuid, date, smallint)', '{}'),
     ('app.quirofano_exigir_servicio()', '{}'),
     ('app.cola_piso()', '{authenticated}'),
+    -- 1138 · El código se pide al programar: la regla de cirugía y la captura (internas), lo
+    -- programado sin código y su completar (jefe o suplente, lo comprueba la función).
+    ('app.cie9_quirurgico(text)', '{}'),
+    ('app.operacion_capturada(text, text)', '{}'),
+    ('app.diagnostico_capturado(text, text)', '{}'),
+    ('app.cirugias_sin_codigo()', '{authenticated}'),
+    ('app.fn_completar_codigo(uuid, text, text, text, text)', '{authenticated}'),
     ('app.quirofano_cirugia_vista(public.programaciones_quirofano, uuid)', '{}'),
     ('app.tablero_servicio(date, date)', '{authenticated}'),
     ('app.quirofano_mes(date)', '{authenticated}'),
