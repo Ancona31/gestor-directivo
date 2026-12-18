@@ -6,6 +6,7 @@ vi.mock("@/lib/datos/servidor", () => ({
 }));
 
 const {
+  completarCodigoAccion,
   deshacerAccion,
   desprogramarAccion,
   marcarMaterialAccion,
@@ -91,6 +92,79 @@ describe("programar (0902)", () => {
       programacionId: ID,
       nombre: "15 de diciembre, turno matutino, primera hora",
       avisos: [{ clave: "cirujano_ausente", texto: "Dr. Uno tiene vacaciones ese día." }],
+    });
+  });
+
+  it("1138: manda el código y el complemento que pidió la hoja (y nada si no los hay)", async () => {
+    const base = {
+      salaId: SALA,
+      fecha: "2026-12-15",
+      inicioMin: 480,
+      duracionMin: 60,
+      estanciaId: ID,
+      clave: CLAVE,
+    };
+    // La cortesía antes de la base: sin forma de código o con complemento que no sirve.
+    for (const malo of [
+      { operacion: { codigo: "cadera", complemento: "Bipolar derecha" } },
+      { operacion: { codigo: "81.52", complemento: "  " } },
+      { diagnostico: { codigo: "S72.0", complemento: "ab" } },
+    ])
+      expect((await programarAccion({ ...base, ...malo })).ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+    rpc
+      .mockResolvedValueOnce({ data: INSTANTE, error: null })
+      .mockResolvedValueOnce({ data: { programacion_id: ID, avisos: [] }, error: null });
+    await programarAccion({
+      ...base,
+      operacion: { codigo: " 81.52 ", complemento: "  Bipolar   derecha " },
+      diagnostico: { codigo: "S72.0", complemento: "Subcapital derecha" },
+    });
+    expect(rpc).toHaveBeenNthCalledWith(
+      2,
+      "fn_programar",
+      expect.objectContaining({
+        p_procedimiento_cie9: "81.52",
+        p_procedimiento_texto: "Bipolar derecha",
+        p_diagnostico_cie10: "S72.0",
+        p_diagnostico_texto: "Subcapital derecha",
+      }),
+    );
+    // Lo que manda la base al faltar el código llega en llano.
+    rpc.mockResolvedValueOnce({ data: INSTANTE, error: null }).mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "22023",
+        message: "Falta la operación: búscala en el catálogo CIE-9 y escribe su complemento",
+        hint: "procedimiento",
+      },
+    });
+    expect(await programarAccion(base)).toEqual({
+      ok: false,
+      mensaje: "Falta la operación: búscala en el catálogo CIE-9 y escribe su complemento",
+      codigo: "datos",
+    });
+  });
+
+  it("1138: completar el código de una ya programada", async () => {
+    expect((await completarCodigoAccion(ID, {})).ok).toBe(false);
+    expect(
+      (await completarCodigoAccion("x", { operacion: { codigo: "81.52", complemento: "Bipolar" } }))
+        .ok,
+    ).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValueOnce({ data: { cirugia_id: ID, cambio: true }, error: null });
+    expect(
+      await completarCodigoAccion(ID, {
+        operacion: { codigo: "81.52", complemento: " Bipolar  izquierda" },
+      }),
+    ).toEqual({ ok: true, cambio: true, avisos: [] });
+    expect(rpc).toHaveBeenCalledWith("fn_completar_codigo", {
+      p_cirugia: ID,
+      p_procedimiento_cie9: "81.52",
+      p_procedimiento_texto: "Bipolar izquierda",
+      p_diagnostico_cie10: null,
+      p_diagnostico_texto: null,
     });
   });
 

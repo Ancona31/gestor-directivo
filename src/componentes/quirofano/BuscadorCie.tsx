@@ -75,6 +75,12 @@ export interface PropsBuscadorCie {
    * vacío y lo tecleado solo se ofrece con un toque (decisión de Ángel, 18-dic).
    */
   precargarComplemento?: boolean;
+  /**
+   * Lo que ya se busca al aparecer (la hoja de programar, 1138: el texto de Piso). Es solo la
+   * búsqueda: el código lo elige el médico y, al elegir, ese texto se OFRECE al complemento con un
+   * toque; nunca se escribe solo.
+   */
+  busquedaInicial?: string;
 }
 
 /** Lo que pasa con las sugerencias de la consulta en curso. */
@@ -99,6 +105,7 @@ export function BuscadorCie({
   autoFocus,
   sugerir,
   precargarComplemento = false,
+  busquedaInicial = "",
 }: PropsBuscadorCie) {
   const t = TEXTOS[catalogo];
   const idLista = useId();
@@ -106,7 +113,7 @@ export function BuscadorCie({
   const idTexto = useId();
   const refBuscar = useRef<HTMLInputElement>(null);
   const [buscando, setBuscando] = useState(codigo === null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(codigo === null ? busquedaInicial.replace(/\s+/g, " ").trim() : "");
   const [resultados, setResultados] = useState<{ q: string; opciones: OpcionCie[] } | null>(null);
   const [fallo, setFallo] = useState(false);
   // La opción resaltada se recuerda por su clave, no por su lugar: al llegar las sugerencias

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { resolve } from "node:path";
 import { guardarCaptura } from "./apoyo/captura";
 import { colisiones } from "./apoyo/colisiones";
+import { elegirOperacionEnLaHoja } from "./apoyo/mi-servicio";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
   clienteAnonimo,
@@ -383,6 +384,8 @@ test.describe("el tablero manda (computadora, el jefe)", () => {
     );
     const hoja = page.getByRole("dialog", { name: "Programar" });
     await expect(hoja).toBeVisible();
+    // 1138: aún sin el código de su operación: la hoja lo pide antes de dar fecha.
+    await elegirOperacionEnLaHoja(hoja);
     await hoja
       .getByRole("group", { name: "Duración" })
       .getByRole("button", { name: "1 h", exact: true })
@@ -769,6 +772,9 @@ async function sembrarEstados(e: Escenario) {
     p_inicio: await instante(480),
     p_duracion_min: 60,
     p_clave: randomUUID(),
+    // 1138: sin código de la operación no se programa a un paciente de Piso.
+    p_procedimiento_cie9: "79.35",
+    p_procedimiento_texto: "RAFI de prueba con placa",
   });
   expect(ePiso).toBeNull();
   await externa(nombre.externa, 600);

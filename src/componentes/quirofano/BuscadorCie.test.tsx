@@ -22,6 +22,21 @@ describe("BuscadorCie", () => {
     expect(html).not.toContain("Complemento");
   });
 
+  it("1138: la búsqueda inicial ya va escrita (solo búsqueda: ni código ni complemento)", () => {
+    const html = renderToStaticMarkup(
+      <BuscadorCie
+        catalogo="cie9"
+        buscar={buscar}
+        codigo={null}
+        texto=""
+        busquedaInicial="  Hemiartroplastia   de cadera "
+        alCambiar={nada}
+      />,
+    );
+    expect(html).toContain('value="Hemiartroplastia de cadera"');
+    expect(html).not.toContain("Complemento");
+  });
+
   it("con código: queda a la vista con su nombre del catálogo, «Cambiar» y el complemento aparte", () => {
     const html = renderToStaticMarkup(
       <BuscadorCie

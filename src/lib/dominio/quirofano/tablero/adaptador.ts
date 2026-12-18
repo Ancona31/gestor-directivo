@@ -293,7 +293,20 @@ export function pacientePisoDeLaBase(p: PacientePisoBd, zona: string): PacienteC
           porMaterial: p.detenido.por_material,
         }
       : null,
+    faltaCodigo: faltaCodigoDePiso(p),
   };
+}
+
+/**
+ * 1138: qué código le falta a la cirugía de un paciente de Piso al programarlo (la cola trae ""
+ * cuando no hay código: la operación de su cirugía en cola, el diagnóstico de su estancia).
+ */
+export function faltaCodigoDePiso(
+  p: Pick<PacientePisoBd, "procedimiento_cie9" | "diagnostico_cie10">,
+): { operacion: boolean; diagnostico: boolean } | null {
+  const operacion = !(p.procedimiento_cie9 ?? "").trim();
+  const diagnostico = !(p.diagnostico_cie10 ?? "").trim();
+  return operacion || diagnostico ? { operacion, diagnostico } : null;
 }
 
 /** Un renglón de «Suspendidas» (`app.cola_suspendidas`, Q3B 0941). */

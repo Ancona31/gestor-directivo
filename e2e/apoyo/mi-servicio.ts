@@ -28,3 +28,22 @@ export async function detalleDelPaciente(page: Page, fila: Locator) {
   await expect(page.getByText(/Toca un turno para/)).toBeVisible();
   await page.getByRole("button", { name: "Detalle", exact: true }).click();
 }
+
+/**
+ * 1138: la hoja de programar de un paciente de Piso sin código pide la operación (CIE-9 y su
+ * complemento) antes de dar fecha. Busca el código, lo elige y escribe el complemento.
+ */
+export async function elegirOperacionEnLaHoja(
+  hoja: Locator,
+  o: { buscar?: string; codigo?: string; complemento?: string } = {},
+) {
+  const codigo = o.codigo ?? "79.35";
+  const bloque = hoja.locator("[data-codigo-operacion]");
+  await expect(bloque).toBeVisible();
+  await expect(hoja.getByRole("button", { name: "Programar", exact: true })).toBeDisabled();
+  await bloque.getByRole("combobox").fill(o.buscar ?? codigo);
+  await bloque.locator(`[role="option"][data-codigo="${codigo}"]`).first().click();
+  await bloque
+    .getByRole("textbox", { name: /Complemento/ })
+    .fill(o.complemento ?? "RAFI de prueba con placa");
+}

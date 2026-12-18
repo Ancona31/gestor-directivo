@@ -11,6 +11,8 @@ import {
 } from "@/lib/navegacion/bloques";
 import { diaSemana, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { leerColaPiso, leerTableroServicio } from "@/lib/datos/quirofano/programacion";
+import { leerCirugiasSinCodigo } from "@/lib/datos/quirofano/programar";
+import { BotonSinCodigo } from "@/componentes/quirofano/SinCodigo";
 import { leerHojasImpresas, leerPublicaciones } from "@/lib/datos/quirofano/publicacion";
 import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
 import { leerColaSuspendidas, leerSinCierre, leerSinComoSale } from "@/lib/datos/quirofano/cierre";
@@ -101,7 +103,7 @@ async function Contenido({
   const { data: huella } = await cliente
     .schema("app")
     .rpc("quirofano_version", { p_desde: desde, p_hasta: hasta });
-  const [tablero, piso, externa, vigencias, publicaciones, suspendidas, sinCierre] =
+  const [tablero, piso, externa, vigencias, publicaciones, suspendidas, sinCierre, sinCodigo] =
     await Promise.all([
       leerTableroServicio(cliente, desde, hasta),
       leerColaPiso(cliente),
@@ -112,6 +114,8 @@ async function Contenido({
       leerColaSuspendidas(cliente).catch(() => []),
       // «Sin cierre registrado» (Q3B): la lista es del jefe y su suplente.
       quien.esJefe ? leerSinCierre(cliente).catch(() => []) : Promise.resolve([]),
+      // 1138: lo programado antes de pedir el código (jefe y suplente lo completan).
+      quien.esJefe ? leerCirugiasSinCodigo(cliente).catch(() => []) : Promise.resolve([]),
     ]);
   if (!tablero || !tablero.servicio_hospital)
     return <SinQuirofano quien={quien} urgencias={urgencias} />;
@@ -162,7 +166,12 @@ async function Contenido({
               />
             ) : null
           }
-          extrasBarra={<BotonSinCierre lista={sinCierre} zona={tablero.zona} />}
+          extrasBarra={
+            <>
+              <BotonSinCierre lista={sinCierre} zona={tablero.zona} />
+              <BotonSinCodigo lista={sinCodigo} />
+            </>
+          }
           colegiadaTelefono={quien.esJefe ? <BotonColegiada /> : null}
         />
       </div>

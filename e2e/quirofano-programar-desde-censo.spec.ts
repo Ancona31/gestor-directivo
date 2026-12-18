@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { elegirOperacionEnLaHoja } from "./apoyo/mi-servicio";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
   dispositivoDe,
@@ -104,6 +105,8 @@ async function tocarTurnoLibre(page: Page) {
 async function programarEnLaHoja(page: Page, material?: string) {
   const hoja = page.getByRole("dialog", { name: "Programar" });
   await expect(hoja).toBeVisible();
+  // 1138: el paciente aún no tiene el código de su operación: la hoja lo pide primero.
+  await elegirOperacionEnLaHoja(hoja);
   await hoja
     .getByRole("group", { name: "Duración" })
     .getByRole("button", { name: "2 h", exact: true })

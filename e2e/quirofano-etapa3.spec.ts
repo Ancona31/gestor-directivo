@@ -136,6 +136,9 @@ async function programar(e: Escenario, estancia: string, dia: string, minuto: nu
     p_inicio: String(inicio),
     p_duracion_min: 120,
     p_clave: randomUUID(),
+    // 1138: sin código de la operación no se programa a un paciente de Piso.
+    p_procedimiento_cie9: "79.35",
+    p_procedimiento_texto: "RAFI de prueba con placa",
   });
   expect(error).toBeNull();
   const r = data as { cirugia_id: string; programacion_id: string };
