@@ -27,6 +27,7 @@ import {
   desdeDelTiempo,
   detalleSolicitud,
   haceCuanto,
+  modoDeRecorte,
   residenteCorto,
   tiempoDe,
   type AsignacionPendiente,
@@ -530,6 +531,8 @@ export function HojaOtro({
         <RecorteDocumento
           foto={tomada}
           titulo="Recortar · evidencia"
+          // Por su tipo: la herida de una curación, en el marco recto; un papel, en la hoja.
+          modoInicial={abierta ? modoDeRecorte(abierta.tipo) : undefined}
           ladoSalida={1600}
           alUsar={(b) => void guardarFoto(b)}
           alCancelar={() => setTomada(null)}

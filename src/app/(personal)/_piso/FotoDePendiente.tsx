@@ -35,6 +35,7 @@ import {
   ETIQUETA_PENDIENTE,
   esPendienteConFoto,
   fotoEsEstudio,
+  modoDeRecorte,
   type TipoPendiente,
   type TipoPendienteConFoto,
 } from "@/lib/dominio/censo";
@@ -259,6 +260,8 @@ function GuardarFoto({
       <RecorteDocumento
         foto={foto}
         titulo={`Recortar · ${cortoPendiente(objetivo.tipo)}`}
+        // Papel (VPO, VPA, ECG…) en la hoja; la curación (la herida), en el marco recto.
+        modoInicial={modoDeRecorte(objetivo.tipo)}
         ladoSalida={1600}
         alUsar={(b) => {
           setFoto(null);

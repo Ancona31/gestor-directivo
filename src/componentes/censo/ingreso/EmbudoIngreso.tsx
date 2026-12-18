@@ -193,6 +193,7 @@ import {
 } from "@/lib/dominio/censo";
 import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDeEstudio";
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
@@ -4111,6 +4112,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       <RecorteDocumento
         foto={hojaTomada}
         titulo="Recortar · Hoja de laboratorio"
+        modoInicial={modoDeRecorte("hoja_laboratorio")}
         ladoSalida={1600}
         alUsar={(r) => {
           setHojaTomada(null);

@@ -9,11 +9,17 @@
  *    con la radiografía.
  * Cada foto se comprime al elegirla (como «Agregar estudio») y vive solo en memoria: nunca en el
  * borrador ni en el almacenamiento del navegador. Quien la usa guarda la lista (`fotos`).
+ * Como en «Agregar estudio», se guarda la foto COMPLETA; «Recortar» bajo cada foto abre el recorte
+ * en el marco recto (`modoDeRecorte("estudio")`), siempre desde la foto original, y el recorte
+ * reemplaza a la foto en su ranura antes de subirse (igual que «Repetir»). Sin tocarlo, nada cambia.
  */
 import { useEffect, useRef, useState } from "react";
 import { Aviso, Icono } from "@/componentes/ui";
 import { clases } from "@/componentes/ui/clases";
+import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { comprimirEstudio } from "@/lib/archivos/comprimir";
+import { OBJETIVO_ESTUDIO } from "@/lib/archivos/reglas";
+import { modoDeRecorte } from "@/lib/dominio/censo/recorte-fotos";
 import {
   ETIQUETA_VISTA,
   TIPOS_ESTUDIO_IMAGEN,
@@ -30,6 +36,10 @@ export interface FotoTomada {
   modalidad: TipoEstudioImagen;
   blob: Blob;
   url: string;
+  /** La foto tal como se tomó: de ella parte siempre «Recortar». */
+  original?: Blob;
+  /** Ya se recortó (la ranura lo marca con `data-recortada`). */
+  recortada?: boolean;
 }
 
 /** Cortes por tipo de estudio, como máximo (el internamiento tiene su propio tope de archivos). */
@@ -77,9 +87,11 @@ export function RanurasDeEstudio({
   const cortes = (m: TipoEstudioImagen) =>
     fotos.filter((f) => f.vista === "corte" && f.modalidad === m);
 
-  async function preparar(archivos: readonly File[]): Promise<{ blob: Blob; url: string }[]> {
+  async function preparar(
+    archivos: readonly File[],
+  ): Promise<{ blob: Blob; url: string; original: Blob }[]> {
     setProblema(null);
-    const r: { blob: Blob; url: string }[] = [];
+    const r: { blob: Blob; url: string; original: Blob }[] = [];
     setPreparando(true);
     try {
       for (const a of archivos) {
@@ -93,7 +105,7 @@ export function RanurasDeEstudio({
         }
         try {
           const blob = await comprimirEstudio(a);
-          r.push({ blob, url: URL.createObjectURL(blob) });
+          r.push({ blob, url: URL.createObjectURL(blob), original: a });
         } catch {
           setProblema(
             "La foto pesa demasiado aun comprimida. Tómala de nuevo, más cerca y con menos fondo.",
@@ -181,6 +193,54 @@ export function RanurasDeEstudio({
     );
   }
 
+  // «Recortar»: la foto (por su clave) cuyo original está en el recorte.
+  const [recortando, setRecortando] = useState<FotoTomada | null>(null);
+
+  /** «Usar así»: el recorte comprimido toma el lugar de la foto, con su vista (como «Repetir»). */
+  async function usarRecorte(de: FotoTomada, recortado: Blob) {
+    setRecortando(null);
+    setProblema(null);
+    setPreparando(true);
+    let blob: Blob;
+    try {
+      blob = await comprimirEstudio(recortado);
+    } catch {
+      setProblema(
+        "La foto pesa demasiado aun comprimida. Tómala de nuevo, más cerca y con menos fondo.",
+      );
+      return;
+    } finally {
+      setPreparando(false);
+    }
+    const antes = vigentes.current;
+    const i = antes.findIndex((f) => f.clave === de.clave);
+    if (i < 0) return;
+    URL.revokeObjectURL(antes[i].url);
+    const nueva: FotoTomada = {
+      ...antes[i],
+      clave: nuevaClave(),
+      blob,
+      url: URL.createObjectURL(blob),
+      recortada: true,
+    };
+    alCambiar(antes.map((f, j) => (j === i ? nueva : f)));
+  }
+
+  /** «Recortar» bajo una foto (solo si se conserva su original). */
+  const botonRecortar = (f: FotoTomada, nombre: string) =>
+    f.original ? (
+      <button
+        type="button"
+        data-recortar-ranura={nombre}
+        disabled={preparando}
+        aria-label={`Recortar · ${nombre}`}
+        onClick={() => setRecortando(f)}
+        className="inline-flex min-h-11 items-center justify-center gap-1 self-center text-subencabezado text-acento disabled:opacity-40"
+      >
+        Recortar
+      </button>
+    ) : null;
+
   const cuenta = (m: TipoEstudioImagen) =>
     m === "rx" ? fotos.filter((f) => f.modalidad === "rx").length : cortes(m).length;
 
@@ -222,64 +282,74 @@ export function RanurasDeEstudio({
           {(["ap", "lateral"] as const).map((v) => {
             const f = v === "ap" ? ap : lat;
             return (
-              <button
-                key={v}
-                type="button"
-                id={`${prefijo}-${v}`}
-                disabled={preparando}
-                aria-label={`${ETIQUETA_VISTA[v]} · ${f ? "Repetir foto" : "Tomar foto"}`}
-                onClick={() => abrirCamara((a) => void ponerVista(v, a))}
-                className={clases(
-                  "relative flex aspect-[3/4] flex-col items-center justify-center gap-1 overflow-hidden rounded-[14px] border",
-                  f
-                    ? "border-verde-borde bg-black"
-                    : "border-dashed border-borde bg-relleno-suave text-acento",
-                )}
-              >
-                {f ? (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob) */}
-                    <img src={f.url} alt="" className="absolute inset-0 size-full object-contain" />
-                    <span className="absolute top-2 left-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-pie font-semibold text-white">
-                      <Icono nombre="cheque" tamano={12} /> {ETIQUETA_VISTA[v]}
-                    </span>
-                    <span className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 text-pie text-white">
-                      Repetir
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Icono nombre="camara" tamano={26} />
-                    <span className="text-subencabezado font-semibold text-texto">
-                      {ETIQUETA_VISTA[v]}
-                    </span>
-                    <span className="text-pie">Tomar foto</span>
-                  </>
-                )}
-              </button>
+              <div key={v} className="flex flex-col">
+                <button
+                  type="button"
+                  id={`${prefijo}-${v}`}
+                  data-recortada={f?.recortada ? "" : undefined}
+                  disabled={preparando}
+                  aria-label={`${ETIQUETA_VISTA[v]} · ${f ? "Repetir foto" : "Tomar foto"}`}
+                  onClick={() => abrirCamara((a) => void ponerVista(v, a))}
+                  className={clases(
+                    "relative flex aspect-[3/4] flex-col items-center justify-center gap-1 overflow-hidden rounded-[14px] border",
+                    f
+                      ? "border-verde-borde bg-black"
+                      : "border-dashed border-borde bg-relleno-suave text-acento",
+                  )}
+                >
+                  {f ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob) */}
+                      <img
+                        src={f.url}
+                        alt=""
+                        className="absolute inset-0 size-full object-contain"
+                      />
+                      <span className="absolute top-2 left-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-pie font-semibold text-white">
+                        <Icono nombre="cheque" tamano={12} /> {ETIQUETA_VISTA[v]}
+                      </span>
+                      <span className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 text-pie text-white">
+                        Repetir
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Icono nombre="camara" tamano={26} />
+                      <span className="text-subencabezado font-semibold text-texto">
+                        {ETIQUETA_VISTA[v]}
+                      </span>
+                      <span className="text-pie">Tomar foto</span>
+                    </>
+                  )}
+                </button>
+                {f ? botonRecortar(f, ETIQUETA_VISTA[v]) : null}
+              </div>
             );
           })}
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-2">
           {cortes(tipo).map((f, i) => (
-            <div
-              key={f.clave}
-              className="relative aspect-square overflow-hidden rounded-[12px] bg-black"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob) */}
-              <img src={f.url} alt="" className="size-full object-contain" />
-              <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-1.5 text-pie text-white">
-                Corte {i + 1}
-              </span>
-              <button
-                type="button"
-                aria-label={`Quitar el corte ${i + 1}`}
-                onClick={() => quitar(f.clave)}
-                className="absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-black/60 text-white"
+            <div key={f.clave} className="flex flex-col">
+              <div
+                data-recortada={f.recortada ? "" : undefined}
+                className="relative aspect-square overflow-hidden rounded-[12px] bg-black"
               >
-                <Icono nombre="cruz" tamano={12} />
-              </button>
+                {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob) */}
+                <img src={f.url} alt="" className="size-full object-contain" />
+                <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-1.5 text-pie text-white">
+                  Corte {i + 1}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Quitar el corte ${i + 1}`}
+                  onClick={() => quitar(f.clave)}
+                  className="absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-black/60 text-white"
+                >
+                  <Icono nombre="cruz" tamano={12} />
+                </button>
+              </div>
+              {botonRecortar(f, `Corte ${i + 1}`)}
             </div>
           ))}
           {cortes(tipo).length < MAX_CORTES ? (
@@ -325,6 +395,17 @@ export function RanurasDeEstudio({
         {preparando ? "Preparando la foto…" : estadoDeFotos(fotos)}
       </p>
       {problema ? <Aviso tono="atencion">{problema}</Aviso> : null}
+      <RecorteDocumento
+        foto={recortando?.original ?? null}
+        titulo="Recortar el estudio"
+        // Estudio de imagen (Rx, TAC, RM): abre en el marco recto (Ángel, 18 dic).
+        modoInicial={modoDeRecorte("estudio")}
+        ladoSalida={OBJETIVO_ESTUDIO.ladoMaximo}
+        alUsar={(b) => {
+          if (recortando) void usarRecorte(recortando, b);
+        }}
+        alCancelar={() => setRecortando(null)}
+      />
     </div>
   );
 }

@@ -20,6 +20,7 @@ import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   ETIQUETA_MODALIDAD,
   ETIQUETA_PENDIENTE,
+  modoDeRecorte,
   type TipoPendiente,
   textoAdjunto,
   type Adjunto,
@@ -707,7 +708,7 @@ export function SubirEstudio({
         foto={recortar}
         titulo="Recortar el estudio"
         // Estudio de imagen (Rx, TAC, RM): abre en el marco recto (Ángel, 18 dic).
-        modoInicial="marco"
+        modoInicial={modoDeRecorte("estudio")}
         ladoSalida={OBJETIVO_ESTUDIO.ladoMaximo}
         alUsar={(b) => void comprimir(b, true)}
         alCancelar={() => setRecortar(null)}
@@ -1020,6 +1021,7 @@ function SubirDocumento({
       <RecorteDocumento
         foto={cola[0] ?? null}
         titulo={`Recortar la página ${paginas.length + (preparando ? 1 : 0) + 1}`}
+        modoInicial={modoDeRecorte("documento")}
         ladoSalida={1600}
         alUsar={(b) => void agregarPagina(b)}
         alCancelar={() => setCola([])}

@@ -10,6 +10,8 @@ import {
   sembrarHospital,
 } from "./apoyo/entrada";
 import { FOTO_ESTUDIO } from "./apoyo/censo";
+import { pasoRecorte, usarRecorte } from "./apoyo/recorte";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
   crearEnlacePersona,
@@ -338,6 +340,24 @@ test.describe("cierre en el teléfono (390)", () => {
             timeout: 15_000,
           });
         }
+        // Completas por omisión; «Recortar» bajo cada una abre el recorte en el marco recto (el
+        // mismo de «Agregar estudio» en Piso). Se recorta la AP; la lateral va completa.
+        await expect(bloque.locator("[data-recortada]")).toHaveCount(0);
+        await expect(bloque.getByRole("button", { name: "Recortar · Lateral" })).toBeVisible();
+        const recortarAp = bloque.getByRole("button", { name: "Recortar · AP" });
+        await esperarHidratacion(recortarAp);
+        await recortarAp.click();
+        const paso = pasoRecorte(page);
+        await expect(paso).toHaveAttribute("data-modo-recorte", "marco", { timeout: 20_000 });
+        await expect(paso.getByRole("heading", { name: "Recortar el estudio" })).toBeVisible();
+        await usarRecorte(page);
+        await expect(bloque.locator("#resultado-ap")).toHaveAttribute("data-recortada", "", {
+          timeout: 15_000,
+        });
+        await expect(bloque.locator("#resultado-lateral")).not.toHaveAttribute(
+          "data-recortada",
+          "",
+        );
         await sinColisiones(page, "cierre-resultado");
         await page.setViewportSize({ width: 390, height: 844 });
       } else {
