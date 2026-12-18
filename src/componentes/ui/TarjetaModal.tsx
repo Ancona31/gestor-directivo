@@ -19,6 +19,7 @@ import {
   velocidadDeMuestras,
 } from "./resorte";
 import { ResorteCompositor } from "./resorte-compositor";
+import { cancelPropio } from "./cancelar-dialogo";
 
 const enfocables =
   'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -267,6 +268,7 @@ export function TarjetaModal({
       aria-labelledby={aria["aria-labelledby"]}
       aria-describedby={aria["aria-describedby"]}
       onCancel={(e) => {
+        if (!cancelPropio(e)) return;
         e.preventDefault();
         pedirCierre();
       }}
