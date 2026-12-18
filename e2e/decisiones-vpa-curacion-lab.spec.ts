@@ -168,7 +168,9 @@ test("la VPA se cierra solo con su resultado; la curación sin foto dice «Hecho
 
   // La hoja de la VPA: su resultado, sin «Ya está».
   await f.getByRole("button", { name: /VPA/ }).first().click();
-  const hojaVpa = page.locator("dialog[open]").filter({ has: page.locator("[data-hoja-cierre]") });
+  const hojaVpa = page
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
+    .filter({ has: page.locator("[data-hoja-cierre]") });
   await expect(hojaVpa.locator("[data-hoja-cierre='valoracion']")).toBeVisible();
   await expect(hojaVpa.getByRole("button", { name: "Apto", exact: true })).toBeVisible();
   await expect(hojaVpa.getByRole("button", { name: "Ya está" })).toHaveCount(0);
@@ -207,7 +209,7 @@ test("la VPA se cierra solo con su resultado; la curación sin foto dice «Hecho
   detalle = page.getByRole("dialog").filter({ hasText: "Lo pidió" }).last();
   await detalle.locator("[data-agregar-resultado]").click();
   const hoja = page
-    .locator("dialog[open]")
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
     .filter({ has: page.locator("[data-hoja-especial='agregar']") });
   await expect(hoja).toBeVisible();
   await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();

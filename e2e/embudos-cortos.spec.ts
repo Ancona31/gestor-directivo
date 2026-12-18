@@ -128,7 +128,11 @@ test("acciones de la ficha a la mano: Sale de la unidad y Egresar bajo el botón
   await expect(grupo.getByRole("link", { name: "Sale de la unidad" })).toBeInViewport();
   await expect(grupo.getByRole("link", { name: "Egresar" })).toBeInViewport();
   // Una sola acción principal (relleno azul): la de «qué sigue». Las de la fila son secundarias.
-  await expect(f.locator("[data-ficha-tarjeta] [class*=bg-acento-solido]")).toHaveCount(1);
+  // Se cuentan botones y enlaces: la tarjeta muestra todos sus bloques y el azul sólido también
+  // pinta marcas que no son acciones (medidores, casillas palomeadas).
+  await expect(
+    f.locator("[data-ficha-tarjeta] :is(button, a).bg-acento-solido:not(.sr-only):visible"),
+  ).toHaveCount(1);
   // Ya no se repiten dentro de «Más».
   await f.getByRole("button", { name: "Abrir todo" }).click();
   await expect(f.getByRole("link", { name: "Sale de la unidad" })).toHaveCount(1);

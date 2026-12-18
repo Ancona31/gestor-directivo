@@ -165,7 +165,7 @@ test("pedir con un toque, recabar, cerrar y deshacer (0401)", async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/censo");
   await page.getByRole("button", { name: /Paciente Prueba E2E Pantallas/ }).click();
-  const ficha = page.getByRole("region", { name: "Paciente Prueba E2E Pantallas" });
+  const ficha = page.getByRole("dialog", { name: "Paciente Prueba E2E Pantallas", exact: true });
   await expect(ficha.getByRole("link", { name: /Completar protocolo/ })).toBeVisible();
   await ficha.getByRole("button", { name: "Imprimir solicitud: Electrocardiograma" }).click();
   const hojaEcg = page.getByRole("dialog", { name: /Imprimir solicitud · 4-30-200/ });

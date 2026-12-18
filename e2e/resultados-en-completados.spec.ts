@@ -287,7 +287,9 @@ test("cada completado dice su resultado: Hb en rojo, foto, sin resultado y «Des
   // La curación de la serie: su evolución y la foto en grande (URL firmada de vida corta, sin
   // caché) en el visor de fotos (f1).
   await curacion.click();
-  const evolucion = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+  const evolucion = page
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
+    .filter({ has: page.locator("[data-evolucion]") });
   await evolucion.getByRole("button", { name: "Ver en grande" }).click();
   const visorFoto = page.locator("dialog[data-visor-fotos][open]");
   await expect(visorFoto.locator("img[data-foto-visor='lista']")).toBeVisible({ timeout: 20_000 });
@@ -339,7 +341,9 @@ for (const { nombre, ancho, alto } of [
         .last()
         .click();
       // f1: la serie con foto abre su evolución (la foto en grande, en el visor de fotos).
-      const foto = page.locator("dialog[open]").filter({ has: page.locator("[data-evolucion]") });
+      const foto = page
+        .locator("dialog[open]:not([data-tarjeta-paciente])")
+        .filter({ has: page.locator("[data-evolucion]") });
       await expect(foto.locator("[data-tira-fotos] [data-miniatura='lista']").first()).toBeVisible({
         timeout: 20_000,
       });

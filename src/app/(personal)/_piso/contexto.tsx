@@ -87,6 +87,7 @@ import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-la
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { tarjetaAbierta } from "./tarjeta-abierta";
 
 interface AvisoPiso {
   titulo: string;
@@ -97,7 +98,8 @@ interface AvisoPiso {
   accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
   /**
    * Siempre en la página, aunque haya un diálogo abierto: para avisos que se dan al cerrar una
-   * hoja que puede desmontarse con los datos nuevos (p. ej. anular un pendiente).
+   * hoja que puede desmontarse con los datos nuevos (p. ej. anular un pendiente). Con la tarjeta
+   * del paciente abierta, «la página» es la tarjeta: detrás del modal no se podría tocar.
    */
   enPagina?: boolean;
 }
@@ -358,7 +360,7 @@ export function ProveedorPiso({
     if (a) {
       // Uno que ya se está cerrando (data-cerrando, useDialogo) no cuenta: el aviso se iría con él.
       // El de más arriba: una hoja abierta dentro de la tarjeta del paciente va después de ella.
-      const dialogo = a.enPagina ? null : dialogoDeArriba();
+      const dialogo = a.enPagina ? tarjetaAbierta() : dialogoDeArriba();
       const l = lugar.current;
       setDestino(dialogo ?? (l?.isConnected && l.getClientRects().length > 0 ? l : null));
     }
