@@ -23,6 +23,7 @@ import {
   velocidadDeMuestras,
 } from "./resorte";
 import { ResorteCompositor, type EstiloCompositor } from "./resorte-compositor";
+import { cancelPropio } from "./cancelar-dialogo";
 
 export type Detente = "media" | "completa";
 
@@ -478,6 +479,7 @@ export function Hoja({
       aria-labelledby={idTitulo}
       aria-describedby={descripcion ? idDescripcion : undefined}
       onCancel={(e) => {
+        if (!cancelPropio(e)) return;
         e.preventDefault();
         pedirCierre();
       }}

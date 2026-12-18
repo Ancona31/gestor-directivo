@@ -49,6 +49,7 @@ import {
 } from "./coreografia";
 import { prefiereMenosMovimiento, RESORTES } from "./resorte";
 import { ResorteCompositor, type ObjetivoCompositor } from "./resorte-compositor";
+import { cancelPropio } from "./cancelar-dialogo";
 
 const ESCRITORIO = "(min-width: 1024px)";
 const esEscritorio = () =>
@@ -372,6 +373,7 @@ export function EmbudoGuiado({
         ref={dialogo}
         aria-labelledby={`${id}-titulo ${idTitulo}`}
         onCancel={(e) => {
+          if (!cancelPropio(e)) return;
           e.preventDefault();
           if (!ocupado) alCerrar();
         }}
