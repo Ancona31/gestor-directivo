@@ -1,5 +1,14 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { fotoDeHoja, jpegDePdf, pasoRecorte, usarRecorte } from "./apoyo/recorte";
+import { esperarHidratacion } from "./apoyo/reposo";
+import {
+  cancelarRecorte,
+  cambiarDeModo,
+  descargarArchivo,
+  esLaHojaRecortada,
+  recorteSinColisiones,
+} from "./apoyo/recorte-quirofano";
 import {
   crearEnlacePersona,
   haySupabase,
@@ -26,11 +35,8 @@ test.beforeEach(async ({ context }) => {
 const PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
 );
-/** Una captura (PNG de 2×2) que el navegador vuelve PDF antes de subirla. */
-const PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJgYGBAQAm4AMBFbS0XwAAAABJRU5ErkJggg==",
-  "base64",
-);
+/** Capturas del recorte (390 y 1280), solo con QR1_CAPTURAS=<carpeta>; nunca en el repo. */
+const CAPTURAS = process.env.QR1_CAPTURAS;
 
 /** «AAAA-MM-DD» de hace `dias` días (la base revisa con el día de la unidad: margen amplio). */
 function haceDias(dias: number): string {
@@ -181,13 +187,16 @@ for (const tamano of [
       );
       await expect(faltas.getByRole("listitem")).toHaveCount(1);
       await page.locator('[data-fecha="vpa"]').fill(haceDias(10));
-      // Archivos: un PDF en laboratorios y una captura en la VPA.
+      // Archivos: un PDF en laboratorios y una foto en la VPA (pasa por el recorte de Piso).
       await page
         .locator('[data-subir="laboratorios"]')
         .setInputFiles({ name: "laboratorios.pdf", mimeType: "application/pdf", buffer: PDF });
-      await page
-        .locator('[data-subir="vpa"]')
-        .setInputFiles({ name: "captura-vpa.png", mimeType: "image/png", buffer: PNG });
+      await page.locator('[data-subir="vpa"]').setInputFiles({
+        name: "foto-vpa.jpg",
+        mimeType: "image/jpeg",
+        buffer: await fotoDeHoja(page),
+      });
+      await usarRecorte(page, { detectada: true });
       await expect(page.locator("[data-archivo]")).toHaveCount(2);
       await expect(page.getByText("Todo completo y vigente.")).toBeVisible();
       if (tamano.telefono) expect(await colisiones(page)).toEqual([]);
@@ -317,4 +326,175 @@ test("el jefe cambia las vigencias en Configuración y el médico las ve al soli
   await expect(page.getByRole("button", { name: "Disminuir Laboratorios" })).toHaveCount(0);
   await page.goto("/quirofano/solicitar");
   await expect(page.getByText(/laboratorios 2 meses/)).toBeVisible();
+});
+
+// ── Recorte de las fotos del protocolo (Ángel, 18 dic: «quiero todo como lo tiene Piso») ──────────
+// La foto pasa por el mismo recorte de Piso: abre en los cuatro puntos (es papel), se cambia al
+// marco recto (libre o cuadrado) y de vuelta; «Usar así» deja la hoja enderezada, «Cancelar» no
+// agrega nada y el PDF pasa sin recorte. Foto sintética (fotoDeHoja), nunca real.
+
+/** Ids de los archivos subidos de un punto de la solicitud del servicio, en orden. */
+function archivosDelPunto(servicioId: string, punto: "laboratorios" | "vpo" | "vpa"): string[] {
+  const r = psql(`select a.id || '|' || a.mime from public.archivos a
+                    join public.solicitudes_externa s on s.id = a.recurso_id
+                   where s.servicio_id = '${servicioId}' and a.subido_en is not null
+                     and a.recurso_tipo = 'solicitud_externa_${punto}'
+                   order by a.subido_en`);
+  return r ? r.split("\n") : [];
+}
+
+async function captura(page: Page, nombre: string) {
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
+}
+
+test.describe("recorte de las fotos · escritorio 1280", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("solicitud y «Mis solicitudes»: la foto abre el recorte en cuatro puntos, cambia de modo, cancelar no sube, «Recortar» rehace, el PDF pasa directo y se sube la hoja recortada", async ({
+    page,
+  }) => {
+    const j = await sembrarJefatura();
+    await entrarComo(page, j, j.medicos[0]);
+    await page.goto("/quirofano/solicitar");
+    await llenarSinProtocolo(page, "3216549870", "Paciente Prueba Recorte");
+    for (const k of ["laboratorios", "vpo", "vpa"] as const) await palomear(page, k, haceDias(5));
+    const foto = await fotoDeHoja(page);
+    const jpg = (name: string) => ({ name, mimeType: "image/jpeg", buffer: foto });
+
+    // VPA: al elegir la foto se abre el recorte (papel: cuatro puntos), se cambia de modo y se usa.
+    await page.locator('[data-subir="vpa"]').setInputFiles(jpg("vpa.jpg"));
+    await cambiarDeModo(page, "hoja");
+    await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar la VPA");
+    await usarRecorte(page);
+    const chipVpa = page.locator('[data-archivo="vpa"]');
+    await expect(chipVpa).toHaveCount(1);
+    await expect(chipVpa.locator("img[data-vista-recorte]")).toBeVisible();
+
+    // Laboratorios: cancelar el recorte no agrega nada.
+    await page.locator('[data-subir="laboratorios"]').setInputFiles(jpg("labs.jpg"));
+    await expect(pasoRecorte(page)).toHaveAttribute("data-modo-recorte", "hoja");
+    await cancelarRecorte(page);
+    await expect(page.locator('[data-archivo="laboratorios"]')).toHaveCount(0);
+    // El PDF pasa sin recorte.
+    await page
+      .locator('[data-subir="laboratorios"]')
+      .setInputFiles({ name: "laboratorios.pdf", mimeType: "application/pdf", buffer: PDF });
+    await expect(page.locator('[data-archivo="laboratorios"]')).toHaveCount(1);
+    await expect(pasoRecorte(page)).toHaveCount(0);
+    await expect(page.locator('[data-recortar-archivo="laboratorios"]')).toHaveCount(0);
+
+    // «Recortar» sobre la foto ya elegida: el recorte vuelve a abrir desde la original.
+    await chipVpa.getByRole("button", { name: "Recortar la foto 1" }).click();
+    await expect(pasoRecorte(page)).toHaveAttribute("data-modo-recorte", "hoja");
+    await usarRecorte(page, { detectada: true });
+    await expect(chipVpa).toHaveCount(1);
+    expect(await colisiones(page)).toEqual([]);
+
+    await page.locator("[data-enviar]").click();
+    const enviada = page.locator("[data-solicitud-enviada]");
+    await expect(enviada).toBeVisible({ timeout: 30_000 });
+    await expect(enviada).not.toContainText("no se subieron");
+
+    // Lo subido: la VPA es la hoja recortada y enderezada (otras medidas que la foto); el PDF, tal
+    // cual.
+    const [vpa] = archivosDelPunto(j.servicioId, "vpa");
+    expect(vpa).toMatch(/\|application\/pdf$/);
+    await esLaHojaRecortada(page, jpegDePdf((await descargarArchivo(vpa.split("|")[0])).bytes));
+    const [labs] = archivosDelPunto(j.servicioId, "laboratorios");
+    expect((await descargarArchivo(labs.split("|")[0])).bytes.equals(PDF)).toBe(true);
+    expect(archivosDelPunto(j.servicioId, "vpo")).toEqual([]);
+
+    // «Mis solicitudes»: «Subir» de la VPO pasa por el mismo recorte.
+    await page.goto("/quirofano/mis-solicitudes");
+    await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+    const detalle = page.locator("[data-detalle-solicitud]");
+    await detalle.locator('[data-subir-despues="vpo"]').setInputFiles(jpg("vpo.jpg"));
+    await cambiarDeModo(page, "hoja");
+    await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar la VPO");
+    await cancelarRecorte(page);
+    await expect(detalle.locator('[data-archivos-punto="vpo"]')).not.toContainText("Ver");
+    await page.waitForTimeout(1500);
+    expect(archivosDelPunto(j.servicioId, "vpo")).toEqual([]);
+    await detalle.locator('[data-subir-despues="vpo"]').setInputFiles(jpg("vpo.jpg"));
+    await usarRecorte(page, { detectada: true });
+    await expect(detalle.locator('[data-archivos-punto="vpo"]')).toContainText("Ver", {
+      timeout: 20_000,
+    });
+    const [vpo] = archivosDelPunto(j.servicioId, "vpo");
+    await esLaHojaRecortada(page, jpegDePdf((await descargarArchivo(vpo.split("|")[0])).bytes));
+    // El PDF, sin recorte.
+    await detalle
+      .locator('[data-subir-despues="vpa"]')
+      .setInputFiles({ name: "vpa.pdf", mimeType: "application/pdf", buffer: PDF });
+    await expect(pasoRecorte(page)).toHaveCount(0);
+    await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver 2", {
+      timeout: 20_000,
+    });
+    expect(archivosDelPunto(j.servicioId, "vpa")).toHaveLength(2);
+  });
+});
+
+test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440, 1280, 820 y 390, claro y oscuro", async ({
+  browser,
+}) => {
+  test.setTimeout(480_000);
+  const j = await sembrarJefatura();
+  const fallas: string[] = [];
+  let enviada = false;
+  for (const ancho of [1440, 1280, 820, 390] as const)
+    for (const tema of ["light", "dark"] as const) {
+      const marca = `${ancho} ${tema === "light" ? "claro" : "oscuro"}`;
+      const telefono = ancho < 600;
+      const { userAgent } = devices["iPhone 15"];
+      const contexto = await browser.newContext({
+        viewport: { width: ancho, height: telefono ? 844 : 900 },
+        deviceScaleFactor: 2,
+        colorScheme: tema,
+        ...(telefono ? { userAgent, isMobile: true, hasTouch: true } : {}),
+        extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      });
+      const page = await contexto.newPage();
+      await entrarComo(page, j, j.medicos[0]);
+      await page.goto("/quirofano/solicitar");
+      if (!enviada) await llenarSinProtocolo(page, "4567890123", "Paciente Prueba Recorte Dos");
+      const foto = await fotoDeHoja(page);
+      await esperarHidratacion(page.locator('[data-subir="vpo"]'));
+      await page.locator('[data-subir="vpo"]').setInputFiles({
+        name: "valoracion-preoperatoria.jpg",
+        mimeType: "image/jpeg",
+        buffer: foto,
+      });
+      fallas.push(...(await recorteSinColisiones(page, `${marca} solicitud`)));
+      if (ancho === 390 || ancho === 1280)
+        await captura(page, `solicitud-${ancho}-${tema === "light" ? "claro" : "oscuro"}`);
+      await usarRecorte(page);
+      await expect(page.locator('[data-archivo="vpo"]')).toHaveCount(1);
+      await page.waitForTimeout(250);
+      for (const f of await colisiones(page)) fallas.push(`${marca} solicitud con la foto: ${f}`);
+      if (!enviada) {
+        // Una solicitud para «Mis solicitudes» (sin archivos: lo de arriba fue solo para mirar).
+        for (const k of ["laboratorios", "vpo", "vpa"] as const)
+          await palomear(page, k, haceDias(5));
+        await page
+          .locator('[data-archivo="vpo"]')
+          .getByRole("button", { name: /^Quitar/ })
+          .click();
+        await page.locator("[data-enviar]").click();
+        await expect(page.locator("[data-solicitud-enviada]")).toBeVisible({ timeout: 30_000 });
+        enviada = true;
+      }
+      await page.goto("/quirofano/mis-solicitudes");
+      await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+      const detalle = page.locator("[data-detalle-solicitud]");
+      await esperarHidratacion(detalle.locator('[data-subir-despues="vpa"]'));
+      await detalle
+        .locator('[data-subir-despues="vpa"]')
+        .setInputFiles({ name: "vpa.jpg", mimeType: "image/jpeg", buffer: foto });
+      fallas.push(...(await recorteSinColisiones(page, `${marca} mis solicitudes`)));
+      if (ancho === 390 || ancho === 1280)
+        await captura(page, `mis-solicitudes-${ancho}-${tema === "light" ? "claro" : "oscuro"}`);
+      await cancelarRecorte(page);
+      await contexto.close();
+    }
+  expect(fallas).toEqual([]);
 });

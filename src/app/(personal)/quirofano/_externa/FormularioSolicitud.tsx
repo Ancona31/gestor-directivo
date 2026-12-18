@@ -13,6 +13,7 @@ import {
   clasesBoton,
 } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { RUTA_MIS_SOLICITUDES } from "@/lib/navegacion/bloques";
 import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
@@ -44,16 +45,36 @@ import {
   type PuntoProtocolo,
   type VigenciasMeses,
 } from "@/lib/dominio/quirofano/vigencias";
+import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
 import {
   buscarDiagnosticoExterna,
   buscarOperacionExterna,
   enviarSolicitudExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
-import { esArchivoAdmitido, subirArchivoDePunto, type ArchivoElegido } from "./archivos";
+import {
+  archivoRecortado,
+  esArchivoAdmitido,
+  subirArchivoDePunto,
+  type ArchivoElegido,
+} from "./archivos";
 import { Eleccion } from "./Eleccion";
 
 type Archivos = Record<PuntoProtocolo, ArchivoElegido[]>;
 const SIN_ARCHIVOS = (): Archivos => ({ laboratorios: [], vpo: [], vpa: [] });
+
+/**
+ * Una foto en el paso de recorte (el mismo de Piso): nueva (`indice` null) o la que ya estaba en la
+ * lista y se vuelve a recortar desde su original («Recortar»).
+ */
+interface PorRecortar {
+  punto: PuntoProtocolo;
+  original: File;
+  indice: number | null;
+}
+
+function soltarVistas(a: Archivos) {
+  for (const k of PUNTOS_PROTOCOLO) for (const x of a[k]) if (x.vista) URL.revokeObjectURL(x.vista);
+}
 
 const PUNTO_MESES: Record<PuntoProtocolo, string> = {
   laboratorios: "laboratorios",
@@ -92,6 +113,8 @@ export function FormularioSolicitud({
   );
   const [enviada, setEnviada] = useState<Enviada | null>(null);
   const [avisoArchivo, setAvisoArchivo] = useState<string | null>(null);
+  // Fotos por recortar, en orden: cada una pasa por el recorte al elegirla (como en Piso).
+  const [cola, setCola] = useState<PorRecortar[]>([]);
   const clave = useRef<string>("");
   const refFaltas = useRef<HTMLDivElement>(null);
 
@@ -105,7 +128,9 @@ export function FormularioSolicitud({
 
   function nueva() {
     setF(formularioVacio());
+    soltarVistas(archivos);
     setArchivos(SIN_ARCHIVOS());
+    setCola([]);
     setIntentado(false);
     setErrorServidor(null);
     setEnviada(null);
@@ -505,16 +530,32 @@ export function FormularioSolicitud({
                 const admitidos = fs.filter(esArchivoAdmitido);
                 if (admitidos.length < fs.length) setAvisoArchivo("Sube un PDF o una imagen.");
                 else setAvisoArchivo(null);
-                setArchivos((a) => ({
-                  ...a,
-                  [k]: [
-                    ...a[k],
-                    ...admitidos.map((archivo) => ({ nombre: archivo.name, archivo })),
-                  ].slice(0, ARCHIVOS_POR_PUNTO),
-                }));
+                // El PDF entra tal cual; cada foto, al recorte (sin pasarse del tope del punto).
+                const libres = ARCHIVOS_POR_PUNTO - archivos[k].length;
+                const caben = admitidos.slice(0, Math.max(0, libres));
+                const pdfs = caben.filter((x) => x.type === "application/pdf");
+                const fotos = caben.filter((x) => x.type !== "application/pdf");
+                if (pdfs.length)
+                  setArchivos((a) => ({
+                    ...a,
+                    [k]: [...a[k], ...pdfs.map((archivo) => ({ nombre: archivo.name, archivo }))],
+                  }));
+                if (fotos.length)
+                  setCola((c) => [
+                    ...c,
+                    ...fotos.map((original) => ({ punto: k, original, indice: null })),
+                  ]);
+              }}
+              alRecortar={(i) => {
+                const original = archivos[k][i]?.original;
+                if (original) setCola([{ punto: k, original, indice: i }]);
               }}
               alQuitarArchivo={(i) =>
-                setArchivos((a) => ({ ...a, [k]: a[k].filter((_, j) => j !== i) }))
+                setArchivos((a) => {
+                  const vista = a[k][i]?.vista;
+                  if (vista) URL.revokeObjectURL(vista);
+                  return { ...a, [k]: a[k].filter((_, j) => j !== i) };
+                })
               }
             />
           ))}
@@ -527,6 +568,33 @@ export function FormularioSolicitud({
           <span>{MENSAJE_ARCHIVOS}</span>
         </div>
         {avisoArchivo ? <p className="px-4 text-pie text-rojo-texto">{avisoArchivo}</p> : null}
+        <RecorteDocumento
+          foto={cola[0]?.original ?? null}
+          titulo={cola[0] ? TITULO_RECORTE[cola[0].punto] : undefined}
+          modoInicial={cola[0] ? modoDeRecorteQuirofano(cola[0].punto) : undefined}
+          ladoSalida={2000}
+          alUsar={(recortada) => {
+            const p = cola[0];
+            setCola((c) => c.slice(1));
+            if (!p) return;
+            const elegido: ArchivoElegido = {
+              nombre: p.original.name,
+              archivo: archivoRecortado(recortada, p.original.name),
+              original: p.original,
+              vista: URL.createObjectURL(recortada),
+            };
+            setArchivos((a) => {
+              const lista = [...a[p.punto]];
+              if (p.indice !== null && lista[p.indice]) {
+                const vieja = lista[p.indice].vista;
+                if (vieja) URL.revokeObjectURL(vieja);
+                lista[p.indice] = elegido;
+              } else lista.push(elegido);
+              return { ...a, [p.punto]: lista.slice(0, ARCHIVOS_POR_PUNTO) };
+            });
+          }}
+          alCancelar={() => setCola([])}
+        />
         <p className="px-4 pt-1 text-pie text-texto-secundario">
           Al enviar queda registrado que tú lo declaraste completo. Vigencias: valoración
           preoperatoria {vigencias.vpo} meses, preanestésica {vigencias.vpa} meses y laboratorios{" "}
@@ -669,6 +737,7 @@ function PuntoDelProtocolo({
   archivos,
   alCambiar,
   alAgregarArchivos,
+  alRecortar,
   alQuitarArchivo,
 }: {
   punto: PuntoProtocolo;
@@ -679,6 +748,8 @@ function PuntoDelProtocolo({
   archivos: ArchivoElegido[];
   alCambiar: (v: { ok: boolean; fecha: string }) => void;
   alAgregarArchivos: (fs: File[]) => void;
+  /** Vuelve a abrir el recorte de una foto de la lista, desde su original. */
+  alRecortar: (i: number) => void;
   alQuitarArchivo: (i: number) => void;
 }) {
   const nombre = NOMBRE_PUNTO[punto];
@@ -743,24 +814,52 @@ function PuntoDelProtocolo({
         />
       </div>
       <div className="flex flex-wrap items-center gap-2 pl-[38px]">
-        {archivos.map((a, i) => (
-          <span
-            key={`${a.nombre}-${i}`}
-            className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-relleno py-1 pr-1 pl-2.5 text-pie text-texto"
-            data-archivo={punto}
-          >
-            <Icono nombre="clip" tamano={13} className="shrink-0" />
-            <span className="max-w-[14rem] truncate">{a.nombre}</span>
-            <button
-              type="button"
-              aria-label={`Quitar ${a.nombre}`}
-              onClick={() => alQuitarArchivo(i)}
-              className="relative flex size-6 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-2.5 after:content-[''] [@media(hover:hover)]:hover:bg-relleno-fuerte"
+        {archivos.map((a, i) => {
+          // La foto se nombra por su lugar (como las páginas de Piso), no por el nombre que le
+          // puso la cámara; el PDF, por su nombre.
+          const nombre = a.original
+            ? `Foto ${archivos.slice(0, i + 1).filter((x) => x.original).length}`
+            : a.nombre;
+          return (
+            <span
+              key={`${a.nombre}-${i}`}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-relleno py-1 pr-1 pl-2.5 text-pie text-texto"
+              data-archivo={punto}
             >
-              <Icono nombre="cruz" tamano={13} grosor={2.6} />
-            </button>
-          </span>
-        ))}
+              {a.vista ? (
+                // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:)
+                <img
+                  src={a.vista}
+                  alt=""
+                  className="-ml-1 size-6 shrink-0 rounded-[5px] bg-relleno-fuerte object-cover"
+                  data-vista-recorte=""
+                />
+              ) : (
+                <Icono nombre="clip" tamano={13} className="shrink-0" />
+              )}
+              <span className="max-w-[14rem] min-w-0 truncate">{nombre}</span>
+              {a.original ? (
+                <button
+                  type="button"
+                  onClick={() => alRecortar(i)}
+                  aria-label={`Recortar la ${nombre.toLowerCase()}`}
+                  className="relative shrink-0 rounded-full px-1.5 text-pie font-semibold text-acento after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] [@media(hover:hover)]:hover:bg-relleno-fuerte"
+                  data-recortar-archivo={punto}
+                >
+                  Recortar
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-label={`Quitar ${a.original ? `la ${nombre.toLowerCase()}` : a.nombre}`}
+                onClick={() => alQuitarArchivo(i)}
+                className="relative flex size-6 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-2.5 after:content-[''] [@media(hover:hover)]:hover:bg-relleno-fuerte"
+              >
+                <Icono nombre="cruz" tamano={13} grosor={2.6} />
+              </button>
+            </span>
+          );
+        })}
         {archivos.length < ARCHIVOS_POR_PUNTO ? (
           <label className="relative inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-pie font-semibold text-acento has-focus-visible:outline-2 has-focus-visible:outline-foco [@media(hover:hover)]:hover:bg-acento-suave">
             <Icono nombre="clip" tamano={14} />

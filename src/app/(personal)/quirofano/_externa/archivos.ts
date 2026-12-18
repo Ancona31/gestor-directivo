@@ -19,8 +19,20 @@ import { subirConProgreso } from "@/app/(personal)/_piso/subida";
 export type ArchivoElegido = {
   /** Para la lista (nombre del archivo que eligió el médico). */
   nombre: string;
+  /** Lo que se sube: el PDF tal cual o la foto ya recortada (JPEG). */
   archivo: File;
+  /**
+   * Solo fotos: la foto tal como se eligió (de ella parte siempre «Recortar») y la vista previa
+   * del recorte (URL local `blob:`, se suelta al quitarla).
+   */
+  original?: File;
+  vista?: string;
 };
+
+/** La foto recortada (JPEG) como archivo, con el nombre que eligió el médico. */
+export function archivoRecortado(recortada: Blob, nombre: string): File {
+  return new File([recortada], nombre.replace(/\.[^./]*$/, "") + ".jpg", { type: "image/jpeg" });
+}
 
 export function esArchivoAdmitido(f: File): boolean {
   return f.type === "application/pdf" || f.type.startsWith("image/");
