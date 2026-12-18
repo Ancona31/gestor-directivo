@@ -229,3 +229,65 @@ export async function materialSiLoPide(page: Page, respuesta: "si" | "no" = "no"
   if ((await pregunta.textContent()) === "¿Requiere material de osteosíntesis?")
     await actual.locator(`#o-material-${respuesta}`).click();
 }
+
+/** Foto ficticia (no es de ningún paciente) para las ranuras del estudio de imagen. */
+export const FOTO_ESTUDIO = "e2e/apoyo/fotos/orientacion-6.jpg";
+
+/**
+ * «Fotos del estudio de la lesión» (1129), obligatorio en todo ingreso justo después del
+ * diagnóstico (y, en el posquirúrgico, «Resultado posquirúrgico · AP y lateral» enseguida):
+ *  - "no_aplica" (por omisión, un toque): la lesión no requiere estudio; no queda pendiente.
+ *  - "sin_estudio" (dos toques): «Sin estudio › El estudio se está tomando»; queda «Radiografía
+ *    de la lesión» abierto (lo que antes era «Ninguno todavía» con protocolo).
+ *  - "en_espera" (solo el resultado): «Aún no hay»; queda el estudio de imagen abierto.
+ *  - "ap" o "ap_lateral": toma la(s) foto(s) con la cámara y «Listo».
+ *  - "tac": elige TAC y toma un corte con la cámara y «Listo».
+ * Espera a que el paso sea el actual antes de tocar.
+ */
+export async function estudioDeImagen(
+  page: Page,
+  como: "no_aplica" | "sin_estudio" | "en_espera" | "ap" | "ap_lateral" | "tac" = "no_aplica",
+  momento: "lesion" | "resultado" = "lesion",
+) {
+  const paso = momento === "lesion" ? "imagenLesion" : "imagenResultado";
+  const actual = page.locator(`[data-paso="${paso}"]:not([data-saliente])`);
+  await expect(actual.locator("[data-pregunta]")).toHaveText(
+    momento === "lesion"
+      ? "Fotos del estudio de la lesión"
+      : "Resultado posquirúrgico · AP y lateral",
+    { timeout: 15_000 },
+  );
+  if (como === "no_aplica") {
+    await actual.locator(`#o-${momento}-no-aplica`).click();
+  } else if (como === "sin_estudio") {
+    await actual.locator("#f-sin-estudio").click();
+    await page
+      .getByRole("dialog", { name: "¿Ingresa sin estudio?" })
+      .getByRole("button", { name: "El estudio se está tomando" })
+      .click();
+  } else if (como === "en_espera") {
+    await actual.locator("#f-en-espera").click();
+  } else if (como === "tac") {
+    await actual.locator(`#${momento}-tipo-tac`).click();
+    const elegir = page.waitForEvent("filechooser");
+    await actual.locator(`#${momento}-corte`).click();
+    await (await elegir).setFiles(FOTO_ESTUDIO);
+    await expect(actual.getByRole("button", { name: "Quitar el corte 1" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await actual.locator("#f-ok").click();
+  } else {
+    for (const v of como === "ap" ? ["ap"] : ["ap", "lateral"]) {
+      const elegir = page.waitForEvent("filechooser");
+      await actual.locator(`#${momento}-${v}`).click();
+      await (await elegir).setFiles(FOTO_ESTUDIO);
+      await expect(actual.locator(`#${momento}-${v}`)).toHaveAccessibleName(/Repetir foto/, {
+        timeout: 15_000,
+      });
+    }
+    await actual.locator("#f-ok").click();
+  }
+  await expect(
+    page.locator(`[data-paso="${paso}"]:not([data-saliente]) [data-pregunta]`),
+  ).toHaveCount(0, { timeout: 15_000 });
+}

@@ -7,7 +7,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { irAlCensoTrasIngresar, materialSiLoPide } from "./censo";
+import { estudioDeImagen, irAlCensoTrasIngresar, materialSiLoPide } from "./censo";
 import { crearPin } from "./mi-acceso";
 import { ipDePrueba, psql, clienteDePruebas } from "./supabase";
 import { usarRecorte } from "./recorte";
@@ -102,6 +102,7 @@ async function telefono(
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })

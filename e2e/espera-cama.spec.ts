@@ -7,6 +7,7 @@ import {
   estanciaDe,
   nssFicticio,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 import { enLaEntrega } from "./apoyo/entrega";
@@ -83,6 +84,7 @@ test("ingreso sin cama: un botón y «Acaba de llegar» (2 toques), con dónde e
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   // Primero escribirla y las camas libres; lo de sin cama va al final, en un solo botón.
   await expect(actual(page).locator("[data-cama='101']")).toBeVisible();
@@ -139,6 +141,7 @@ test("ingreso sin cama, llegó antes: la hora anotada (nunca futura) es el inici
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await opcion(page, /^Espera cama en urgencias/).click();
   await expect(pregunta(page)).toHaveText("¿Desde qué hora está en urgencias?");
@@ -182,6 +185,7 @@ test("ingreso sin cama, no se sabe cuándo llegó: cuenta desde el ingreso, marc
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   // La aproximada vive dentro de «Poner la hora» (lo discreto): no se sabe la hora.
   await opcion(page, /^Espera cama en urgencias/).click();

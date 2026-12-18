@@ -7,6 +7,7 @@ import {
   nssFicticio,
   pendientesDe,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 
 /**
@@ -47,6 +48,7 @@ async function hastaEstudios(page: Page, agregado: string, nombre: string) {
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
+  await estudioDeImagen(page, "sin_estudio");
   await opcion(page, /^Espera cama en urgencias/).click();
   await opcion(page, /^Acaba de llegar/).click();
   await opcion(page, /No, ninguna/).click();

@@ -18,6 +18,7 @@ import {
   prepararCirugia,
   prepararRecienIngresado,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { fotoDeHoja, jpegDePdf, pasoRecorte, revisarPdf, usarRecorte } from "./apoyo/recorte";
 
@@ -111,6 +112,7 @@ async function hastaElProtocolo(page: Page, nss: string, nombre: string) {
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
+  await estudioDeImagen(page, "sin_estudio");
   await opcion(page, /^Espera cama en urgencias/).click();
   await opcion(page, /^Acaba de llegar/).click();
   await opcion(page, /No, ninguna/).click();
@@ -252,6 +254,8 @@ test("posquirúrgico: la Hb de control es una batería de un renglón con su fec
   await page.goto("/censo/ingresar?via=posquirurgico");
   await page.waitForLoadState("load");
   await opcion(page, new RegExp(cx.nombre)).click();
+  await estudioDeImagen(page);
+  await estudioDeImagen(page, "en_espera", "resultado");
   await embudo(page).locator('[data-cama="305-A"]').click();
   await opcion(page, /Sí, cirugía mayor/).click();
   await expect(pregunta(page)).toHaveText("Hemoglobina posquirúrgica");

@@ -9,6 +9,7 @@ import {
   irAlCensoTrasIngresar,
   pendientesDe,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 
 /**
@@ -71,6 +72,7 @@ test("código para después: con el complemento ingresa, queda el pendiente y se
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de olécranon derecho");
   await captura(page, "390-ingreso-complemento");
   await toca(opcion(page, "Continuar"));
+  await estudioDeImagen(page);
   // Sin código no hay lado que preguntar.
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await toca(embudo(page).getByRole("button", { name: /Ir al resumen/ }));

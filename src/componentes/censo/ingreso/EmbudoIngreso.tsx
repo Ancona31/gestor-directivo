@@ -13,6 +13,7 @@ import {
   AlertaEnLinea,
   Aviso,
   BloqueRiesgo,
+  HojaAcciones,
   Boton,
   BotonPie,
   CampoEmbudo,
@@ -98,7 +99,6 @@ import { buscarOperacionExterna } from "@/lib/servidor/quirofano/solicitud-exter
 import { MOTIVOS_URGENCIA, nombreMotivo } from "@/lib/dominio/quirofano/urgencias";
 import {
   CRONICAS,
-  ESTUDIOS_LESION,
   ESTUDIOS_PROTOCOLO,
   LABS_ESPECIALES_OPCIONES,
   MOTIVOS_EVOLUCION_POSQX,
@@ -191,6 +191,17 @@ import {
 import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
+import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDeEstudio";
+import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
+import { cerrarEstudioConFotosAccion } from "@/app/(personal)/_piso/acciones-adjuntos";
+import {
+  MOTIVOS_SIN_ESTUDIO,
+  MAX_MOTIVO_SIN_ESTUDIO,
+  estudioContestado,
+  lineaDeEstudio,
+  motivoOtroValido,
+  type EstudioCapturado,
+} from "@/lib/dominio/censo/estudios-de-imagen";
 import { abrirCamara, abrirGaleria } from "@/app/(personal)/_piso/FotoDePendiente";
 import { liberarCamaFueraAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { CamasApartadas } from "@/componentes/censo/salidas/CamasApartadas";
@@ -349,6 +360,19 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   const [hoja, setHoja] = useState<Blob | null>(null);
   const subidaHoja = useFotoComoPdf("");
   const [fallaHoja, setFallaHoja] = useState<{ ir: () => void } | null>(null);
+  // Fotos del estudio de la lesión y del resultado (1129): solo en memoria, nunca en el borrador.
+  // Se suben al confirmar, al pendiente que deja listo el ingreso, y lo cierran.
+  const [fotosLesion, setFotosLesion] = useState<FotoTomada[]>([]);
+  const [fotosResultado, setFotosResultado] = useState<FotoTomada[]>([]);
+  const subidaLesion = useFotosDeEstudio();
+  const subidaResultado = useFotosDeEstudio();
+  const [hojaSinEstudio, setHojaSinEstudio] = useState(false);
+  const [subiendoEstudio, setSubiendoEstudio] = useState(false);
+  const [fallaEstudio, setFallaEstudio] = useState<{
+    reintentar: () => void;
+    seguir: () => void;
+    error: string | null;
+  } | null>(null);
   const [hechos, setHechos] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
   const enviandoRef = useRef(false);
@@ -688,6 +712,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setVerHb(false);
     setLlegoAntes(false);
     setHoraLlego("");
+    setFotosLesion([]);
+    setFotosResultado([]);
     enviar({ tipo: "reiniciar", estado: estadoInicial(via) });
     setAbierto(true);
   }
@@ -701,6 +727,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setHechos(c.hechos ?? []);
     setErrorEnvio(null);
     setDxQ("");
+    // Las fotos no se guardan en el borrador: al retomar se toman otra vez (datosDeBorrador).
+    setFotosLesion([]);
+    setFotosResultado([]);
     enviar({
       tipo: "reiniciar",
       estado: {
@@ -767,10 +796,58 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           marcarConfirmado(espacio, b, r.valor.estanciaId);
         else quitarBorrador(espacio, idBorrador);
         const aviso = r.valor.avisos?.[0];
-        const ir = () =>
+        const ir = (otroAviso?: string) => {
+          const a = aviso ?? otroAviso;
           router.replace(
-            `/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}&b=${idBorrador}${aviso ? `&aviso=${encodeURIComponent(aviso)}` : ""}`,
+            `/censo/ingresar/listo?e=${r.valor.estanciaId}&r=${r.valor.resultado}&b=${idBorrador}${a ? `&aviso=${encodeURIComponent(a)}` : ""}`,
           );
+        };
+        // 1129: las fotos del estudio, a su pendiente (con su vista), y lo cierran. Si falla, el
+        // ingreso ya quedó y el pendiente sigue abierto: se ofrece reintentar o seguir.
+        const estudios = r.valor.estudios ?? {};
+        const porSubir = (
+          [
+            ["lesion", fotosLesion, subidaLesion, d.estudioLesion],
+            ["resultado", fotosResultado, subidaResultado, d.estudioResultado],
+          ] as const
+        ).filter(([m, f, , est]) => est?.decision === "fotos" && f.length > 0 && !!estudios[m]);
+        const subirEstudios = async () => {
+          setFallaEstudio(null);
+          setSubiendoEstudio(true);
+          try {
+            for (const [m, f, subida] of porSubir) {
+              const pendienteId = estudios[m] as string;
+              const ok = await subida.subir(
+                { estanciaId: r.valor.estanciaId, pendienteId },
+                f,
+                async () => {
+                  const c = await cerrarEstudioConFotosAccion(pendienteId);
+                  return c.ok ? { ok: true } : { ok: false, error: c.error };
+                },
+              );
+              if (!ok) return false;
+            }
+            return true;
+          } finally {
+            setSubiendoEstudio(false);
+          }
+        };
+        const seguirConEstudios = async () => {
+          setFallaHoja(null);
+          if (porSubir.length && !(await subirEstudios())) {
+            const fallida = porSubir.find(([, , s]) => s.fase === "error") ?? porSubir[0];
+            setFallaEstudio({
+              error: null,
+              reintentar: () => void seguirConEstudios(),
+              seguir: () =>
+                ir(
+                  `No se guardaron las fotos del estudio de ${fallida[0] === "lesion" ? "la lesión" : "el resultado posquirúrgico"}: su pendiente quedó abierto para subirlas.`,
+                ),
+            });
+            return;
+          }
+          ir();
+        };
         // La hoja va junto a la batería ya guardada (con valores). Si falla, el paciente y los
         // laboratorios ya quedaron: se ofrece reintentar la foto o seguir sin ella.
         if (hoja && r.valor.bateriaId && bateriaTieneValores(d.bateria)) {
@@ -780,11 +857,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             estanciaId: r.valor.estanciaId,
           });
           if (!ok) {
-            setFallaHoja({ ir });
+            setFallaHoja({ ir: () => void seguirConEstudios() });
             return;
           }
         }
-        ir();
+        await seguirConEstudios();
         return;
       }
       if (r.parcial) setHechos(r.parcial.hechos);
@@ -1724,6 +1801,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             </GrupoOpcionesEmbudo>
           ),
         };
+      case "imagenLesion":
+      case "imagenResultado":
+        return pantallaEstudio(paso === "imagenLesion" ? "lesion" : "resultado");
       case "servicio":
         return {
           seccion: "Otro servicio",
@@ -2525,10 +2605,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         );
         return {
           seccion: "Estudios",
-          pregunta: proto ? "¿Qué estudios ya tiene?" : "¿Qué estudios de imagen ya tiene?",
-          ayuda: proto
-            ? "Marca lo que ya está hecho. Radiografía, TAC o RM cuentan como imagen de la lesión. Lo que falte del protocolo queda pendiente; de la valoración marcada se anota el resultado."
-            : "De la lesión. Sin protocolo no se crean pendientes.",
+          pregunta: "¿Qué estudios ya tiene?",
+          ayuda:
+            "Marca lo que ya está hecho. Lo que falte del protocolo queda pendiente; de la valoración marcada se anota el resultado.",
           contenido: (
             <>
               <GrupoOpcionesEmbudo etiqueta="Ninguno">
@@ -2541,17 +2620,6 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   seleccionada={d.estudios !== null && d.estudios.length === 0}
                   onClick={() => elegir((x) => ({ ...x, estudios: [] }))}
                 />
-              </GrupoOpcionesEmbudo>
-              <GrupoOpcionesEmbudo titulo="De la lesión">
-                {ESTUDIOS_LESION.map((o) => (
-                  <CasillaEmbudo
-                    key={o.valor}
-                    id={`o-estudios-${o.valor}`}
-                    titulo={o.titulo}
-                    marcada={marcadas.includes(o.valor)}
-                    onClick={() => alternar(o.valor)}
-                  />
-                ))}
               </GrupoOpcionesEmbudo>
               {proto ? (
                 <GrupoOpcionesEmbudo titulo="Del protocolo">
@@ -2981,6 +3049,135 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
    * (biometría hemática marcada de entrada); «Ya tiene resultados» es lo discreto y abre la captura
    * de siempre. Nunca bloquea: «Pedir Hb posquirúrgica» siempre avanza.
    */
+  /**
+   * «Fotos del estudio de la lesión» y, ya operado, «Resultado posquirúrgico · AP y lateral»
+   * (1129). Obligatorio: con fotos (una proyección basta), sin estudio (con motivo; solo la
+   * lesión), aún no hay (solo el resultado) o no aplica.
+   */
+  function pantallaEstudio(momento: "lesion" | "resultado") {
+    const lesion = momento === "lesion";
+    const est = lesion ? d.estudioLesion : d.estudioResultado;
+    const fotos = lesion ? fotosLesion : fotosResultado;
+    const poner =
+      (v: EstudioCapturado | null) =>
+      (x: DatosEmbudoIngreso): DatosEmbudoIngreso =>
+        lesion ? { ...x, estudioLesion: v } : { ...x, estudioResultado: v };
+    const conFotos = (f: readonly FotoTomada[]): EstudioCapturado | null =>
+      f.length
+        ? { decision: "fotos", vistas: f.map((x) => ({ vista: x.vista, modalidad: x.modalidad })) }
+        : null;
+    const alCambiarFotos = (f: FotoTomada[]) => {
+      if (lesion) setFotosLesion(f);
+      else setFotosResultado(f);
+      // Ya se había contestado con fotos: lo contestado sigue a las fotos.
+      if (est?.decision === "fotos") cambiar(poner(conFotos(f)));
+    };
+    const escribiendoOtro = est?.decision === "sin_estudio" && est.motivo === "otro";
+    return {
+      seccion: lesion ? "Estudio de la lesión" : "Resultado posquirúrgico",
+      pregunta: lesion
+        ? "Fotos del estudio de la lesión"
+        : "Resultado posquirúrgico · AP y lateral",
+      ayuda: lesion
+        ? "Para ingresar hace falta. Toma la foto de la placa o de la pantalla."
+        : "La foto del fluoroscopio o de la placa. Si todavía no hay, queda pendiente en Piso.",
+      contenido: (
+        <div className="flex flex-col gap-4">
+          <RanurasDeEstudio
+            prefijo={momento}
+            fotos={fotos}
+            alCambiar={alCambiarFotos}
+            tipos={lesion ? ["rx", "tac", "rm"] : ["rx"]}
+          />
+          {escribiendoOtro ? (
+            <CampoEmbudo
+              etiqueta="Por qué ingresa sin estudio"
+              etiquetaVisible
+              nombreCampo="motivo-sin-estudio"
+              enfocar
+              valor={est.texto ?? ""}
+              maxLength={MAX_MOTIVO_SIN_ESTUDIO}
+              enterKeyHint="done"
+              alEnter={() => motivoOtroValido(est.texto) && listo()}
+              alCambiar={(v) => cambiar(poner({ ...est, texto: v }))}
+            />
+          ) : est && est.decision !== "fotos" ? (
+            <p className="text-pie text-texto-secundario" data-decision-estudio={momento}>
+              {lineaDeEstudio(est)}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            id={`o-${momento}-no-aplica`}
+            onClick={() => elegir(poner({ decision: "no_aplica" }))}
+            className="inline-flex min-h-11 items-center self-start text-subencabezado text-acento"
+          >
+            {lesion
+              ? "No aplica: la lesión no requiere estudio de imagen"
+              : "No aplica: no requiere radiografía de control"}
+          </button>
+          {lesion ? (
+            <HojaAcciones
+              abierto={hojaSinEstudio}
+              alCerrar={() => setHojaSinEstudio(false)}
+              titulo="¿Ingresa sin estudio?"
+              mensaje="Es excepcional. Queda el pendiente «Radiografía de la lesión», ligado a este ingreso."
+              textoCancelar="Mejor tomo la foto"
+              acciones={MOTIVOS_SIN_ESTUDIO.map((m) => ({
+                etiqueta: m.titulo,
+                alElegir: () => {
+                  setHojaSinEstudio(false);
+                  if (m.clave === "otro")
+                    cambiar(poner({ decision: "sin_estudio", motivo: "otro", texto: "" }));
+                  else elegir(poner({ decision: "sin_estudio", motivo: m.clave }));
+                },
+              }))}
+            />
+          ) : null}
+        </div>
+      ),
+      pie: escribiendoOtro ? (
+        <>
+          <BotonPie variante="despues" id="f-tomar-foto" onClick={() => cambiar(poner(null))}>
+            Tomar foto
+          </BotonPie>
+          <BotonPie id="f-ok" disabled={!motivoOtroValido(est.texto)} onClick={() => listo()}>
+            Listo
+          </BotonPie>
+        </>
+      ) : (
+        <>
+          {lesion ? (
+            <BotonPie
+              variante="despues"
+              id="f-sin-estudio"
+              icono="reloj"
+              onClick={() => !ocupado && setHojaSinEstudio(true)}
+            >
+              Sin estudio
+            </BotonPie>
+          ) : (
+            <BotonPie
+              variante="despues"
+              id="f-en-espera"
+              icono="reloj"
+              onClick={() => elegir(poner({ decision: "en_espera" }))}
+            >
+              Aún no hay
+            </BotonPie>
+          )}
+          <BotonPie
+            id="f-ok"
+            disabled={!fotos.length}
+            onClick={() => listo(poner(conFotos(fotos)))}
+          >
+            Listo
+          </BotonPie>
+        </>
+      ),
+    };
+  }
+
   function pantallaPedirHb() {
     const marcados = d.hbpqPedido ?? PEDIDO_HB_POSQX_FABRICA;
     const alternar = (v: string) =>
@@ -3391,6 +3588,22 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               onClick={editar("lado")}
             />
           ) : null}
+          <FilaResumen
+            id="s-imagen-lesion"
+            clave="Estudio de la lesión"
+            valor={d.estudioLesion ? lineaDeEstudio(d.estudioLesion) : "—"}
+            etiqueta={etiquetaObligatorio(estudioContestado(d.estudioLesion))}
+            onClick={editar("imagenLesion")}
+          />
+          {d.via === "posquirurgico" ? (
+            <FilaResumen
+              id="s-imagen-resultado"
+              clave="Resultado posquirúrgico"
+              valor={d.estudioResultado ? lineaDeEstudio(d.estudioResultado) : "—"}
+              etiqueta={etiquetaObligatorio(estudioContestado(d.estudioResultado))}
+              onClick={editar("imagenResultado")}
+            />
+          ) : null}
           {d.via === "otro_servicio" ? (
             <>
               <FilaResumen
@@ -3582,27 +3795,25 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 onClick={editar("labs")}
               />
             ) : null}
-            <FilaResumen
-              id="s-estudios"
-              clave={proto ? "Estudios" : "Imagen"}
-              valor={
-                d.estudios === null
-                  ? "—"
-                  : d.estudios.some((x) => x !== "vpo" && x !== "vpa")
-                    ? d.estudios
-                        // Las valoraciones van en su renglón, con su resultado.
-                        .filter((x) => x !== "vpo" && x !== "vpa")
-                        .map(
-                          (x) =>
-                            [...ESTUDIOS_LESION, ...ESTUDIOS_PROTOCOLO].find((y) => y.valor === x)
-                              ?.titulo ?? x,
-                        )
-                        .join(", ")
-                    : "Ninguno todavía"
-              }
-              etiqueta={pendiente(d.estudios === null)}
-              onClick={editar("estudios")}
-            />
+            {proto ? (
+              <FilaResumen
+                id="s-estudios"
+                clave="Estudios"
+                valor={
+                  d.estudios === null
+                    ? "—"
+                    : d.estudios.some((x) => x !== "vpo" && x !== "vpa")
+                      ? d.estudios
+                          // Las valoraciones van en su renglón, con su resultado.
+                          .filter((x) => x !== "vpo" && x !== "vpa")
+                          .map((x) => ESTUDIOS_PROTOCOLO.find((y) => y.valor === x)?.titulo ?? x)
+                          .join(", ")
+                      : "Ninguno todavía"
+                }
+                etiqueta={pendiente(d.estudios === null)}
+                onClick={editar("estudios")}
+              />
+            ) : null}
             {proto ? (
               <>
                 {valoracionesDelIngreso(d, cfg).map((k) => {
@@ -3769,7 +3980,42 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         alCerrado={alCerrado}
         ocupado={enviando}
         superposicion={
-          fallaHoja ? (
+          subiendoEstudio ? (
+            <CapaProceso
+              texto="Guardando las fotos del estudio…"
+              detalle="El paciente ya ingresó."
+              progreso={Math.round(
+                ((subidaLesion.fase === "listo" ? 1 : subidaLesion.progreso) +
+                  (fotosResultado.length && d.estudioResultado?.decision === "fotos"
+                    ? subidaResultado.progreso
+                    : 0)) *
+                  (fotosResultado.length && d.estudioResultado?.decision === "fotos" ? 50 : 100),
+              )}
+            />
+          ) : fallaEstudio ? (
+            <CapaProceso
+              texto="No se guardaron las fotos del estudio"
+              detalle={`El paciente ya ingresó; su pendiente del estudio queda abierto hasta subirlas. ${subidaLesion.error?.texto ?? subidaResultado.error?.texto ?? ""}`}
+              acciones={
+                <>
+                  {subidaLesion.error?.reintentable !== false &&
+                  subidaResultado.error?.reintentable !== false ? (
+                    <Boton variante="vidrio" ancho="completo" onClick={fallaEstudio.reintentar}>
+                      Reintentar las fotos
+                    </Boton>
+                  ) : null}
+                  <Boton
+                    variante="plano"
+                    ancho="completo"
+                    className="text-white"
+                    onClick={fallaEstudio.seguir}
+                  >
+                    Seguir: queda pendiente subirlas
+                  </Boton>
+                </>
+              }
+            />
+          ) : fallaHoja ? (
             <CapaProceso
               texto="No se guardó la foto de la hoja"
               detalle={`El paciente ya ingresó y sus laboratorios quedaron guardados; solo falta la foto. ${subidaHoja.error?.texto ?? ""}`}

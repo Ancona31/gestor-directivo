@@ -13,6 +13,7 @@ import {
   nssFicticio,
   sembrarCensoIngreso,
   irAlCensoTrasIngresar,
+  estudioDeImagen,
 } from "./apoyo/censo";
 
 /** Estados reales del embudo de ingreso: borrador, red, doble toque, sesión vencida, teclado. */
@@ -40,6 +41,7 @@ async function hastaElResumenAMano(page: Page, nss: string) {
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })

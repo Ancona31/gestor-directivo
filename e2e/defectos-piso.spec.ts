@@ -10,6 +10,7 @@ import {
   nssFicticio,
   sembrarCensoIngreso,
   type ServicioCenso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import {
   cierreAbiertoEnBD,
@@ -282,6 +283,7 @@ test.describe("ingreso (D4, D8, D9, D10)", () => {
       .getByLabel("Complemento diagnóstico")
       .fill("Fractura de radio distal izquierdo");
     await opcion(page, "Continuar").click();
+    await estudioDeImagen(page, "sin_estudio");
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await medir();
     await captura(page, "390-D4-ingreso-sin-contador");
