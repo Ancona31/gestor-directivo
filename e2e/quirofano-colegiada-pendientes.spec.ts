@@ -187,9 +187,35 @@ function sembrarPendientes(
 const pendientes = (page: Page) => page.locator("[data-pendientes]");
 const cajonP = (page: Page) => page.locator("[data-seccion-pendientes]");
 
+/**
+ * Espera a que ya no se anime nada que mueva al elemento (él o un contenedor suyo: el cajón que
+ * entra o sale de lado). Medirlo antes da una caja a medio camino: con el cajón recién abierto
+ * (0.32 s de deslizamiento), `boundingBox()` llegó a dar x = −108 en vez de 202 y el ratón se
+ * apretaba fuera del renglón: el arrastre no empezaba (la falla intermitente de la CI, 18-dic).
+ */
+async function quieto(el: Locator) {
+  await expect
+    .poll(() =>
+      el.evaluate(
+        (x) =>
+          document
+            .getAnimations()
+            .filter(
+              (a) =>
+                a.playState !== "finished" &&
+                a.effect instanceof KeyframeEffect &&
+                a.effect.target instanceof Element &&
+                a.effect.target.contains(x),
+            ).length,
+      ),
+    )
+    .toBe(0);
+}
+
 /** Arrastra con el ratón de un elemento a otro (el arrastre de siempre: la copia en la mano). */
 async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
   await desde.scrollIntoViewIfNeeded();
+  await quieto(desde);
   const a = (await desde.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + 16);
   await page.mouse.down();
@@ -200,8 +226,10 @@ async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
   const x = b.x + b.width / 2;
   const y = b.y + Math.min(40, b.height / 2);
   await page.mouse.move(x, y, { steps: 14 });
-  // El cajón se quita al sacar la tarjeta: se espera a que termine de irse.
-  await page.waitForTimeout(400);
+  // El cajón se quita al sacar la tarjeta y puede estar encima del destino: se espera a que
+  // termine de irse.
+  await expect(cajonP(page)).not.toHaveAttribute("data-abierto", "");
+  await quieto(cajonP(page));
   await page.mouse.move(x + 2, y + 2, { steps: 2 });
   await page.mouse.up();
 }
