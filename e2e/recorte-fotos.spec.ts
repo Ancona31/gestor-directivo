@@ -497,6 +497,7 @@ test("documento: cada página se recorta al tomarla y el PDF lleva solo el docum
       buffer: foto,
     });
     await expect(pasoRecorte(page).getByRole("heading")).toHaveText(`Recortar la página ${n}`);
+    await expect(pasoRecorte(page)).toHaveAttribute("data-modo-recorte", "hoja");
     await usarRecorte(page, { detectada: true });
     await expect(
       tarjeta.getByRole("list", { name: "Páginas" }).getByText(/^Página \d$/),
@@ -548,6 +549,8 @@ test("VPA desde la ficha: ✓ → Foto → recorte → PDF ligado al pendiente, 
   ]);
   await selector.setFiles({ name: "vpa.jpg", mimeType: "image/jpeg", buffer: foto });
   await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar · VPA");
+  // Papel: abre en la hoja (cuatro puntos), como siempre.
+  await expect(pasoRecorte(page)).toHaveAttribute("data-modo-recorte", "hoja");
   await usarRecorte(page, { detectada: true });
   await expect(page.getByRole("status").filter({ hasText: "Foto guardada" })).toBeVisible({
     timeout: 20_000,
@@ -643,6 +646,55 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
   const pdfEcg = (await descargar(adj.archivo_id)).bytes;
   await soloDocumento(page, jpegDePdf(pdfEcg));
   await pdfSinMargen(page, pdfEcg);
+  await ctx.close();
+});
+
+test("curación: la foto de la herida abre el recorte en el marco recto y se guarda ligada al pendiente", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Recorte Curacion";
+  const { j, dispositivo, estanciaId } = await servicio(nombre);
+  // Antes de entrar: al entrar el residente, la sesión del dispositivo deja de valer.
+  const { data, error } = await dispositivo.schema("app").rpc("fn_crear_pendiente", {
+    p_estancia: estanciaId,
+    p_tipo: "curacion",
+    p_descripcion: "Curación de la herida",
+    p_datos: { escrito: true },
+  } as never);
+  if (error) throw new Error(`curación: ${error.message}`);
+  const curacion = (data as { id: string }).id;
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await entrar(ctx, j);
+  const f = await ficha(page, estanciaId, nombre);
+  // Se cierra con un toque y la barra «Sigue» ofrece la foto (opcional).
+  const renglon = f.getByRole("button", { name: /Curación de la herida/ }).first();
+  await esperarHidratacion(renglon);
+  await renglon.click();
+  const tomar = page.getByRole("button", { name: "Tomar foto: Curación" });
+  await expect(tomar).toBeVisible({ timeout: 15_000 });
+  const espera = page.waitForEvent("filechooser");
+  await tomar.click();
+  await elegirCamara(page);
+  await (
+    await espera
+  ).setFiles({ name: "curacion.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) });
+  // La herida no es un papel: abre en el marco recto, sin buscar la hoja.
+  const paso = pasoRecorte(page);
+  await expect(paso.getByRole("heading")).toHaveText("Recortar · Curación");
+  await expect(paso).toHaveAttribute("data-modo-recorte", "marco");
+  await expect(paso.locator("[data-marco]")).toBeVisible({ timeout: 20_000 });
+  await expect(paso.locator("[data-esquina]")).toHaveCount(0);
+  await expect(paso.getByText("Se encontró la hoja.", { exact: false })).toHaveCount(0);
+  await usarRecorte(page);
+  await expect
+    .poll(
+      async () => (await adjuntosDe(estanciaId)).filter((a) => a.pendiente_id === curacion).length,
+      { timeout: 30_000 },
+    )
+    .toBe(1);
   await ctx.close();
 });
 

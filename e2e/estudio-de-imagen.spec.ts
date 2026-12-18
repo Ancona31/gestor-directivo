@@ -12,6 +12,7 @@ import {
   sembrarCensoIngreso,
   type ServicioCenso,
 } from "./apoyo/censo";
+import { pasoRecorte, usarRecorte } from "./apoyo/recorte";
 import { esperarHidratacion, esperarTarjetaVisible } from "./apoyo/reposo";
 import { resultadoFicticio } from "./apoyo/salidas";
 import { tarjetaPaciente } from "./apoyo/tarjeta";
@@ -25,6 +26,8 @@ import { tarjetaPaciente } from "./apoyo/tarjeta";
  *   · no aplica: sin pendiente de imagen.
  * Tarjeta: la lesión con AP y lateral junto al resultado posquirúrgico, «AP / Lateral» (AP con AP,
  *   lateral con lateral) y el antes y después.
+ * Recorte (Ángel, 18 dic: «estudios con marco recto», parejo en todos lados): bajo cada foto de las
+ *   ranuras hay «Recortar», que abre el recorte en el marco recto; sin tocarlo se guarda completa.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.use({ viewport: { width: 390, height: 844 } });
@@ -116,6 +119,68 @@ test("ingreso con solo AP: se cierra y la lateral no deja pendiente", async ({ p
   const { pend, fotos } = await estudiosDe(nss);
   expect(pend.map((p) => p.estado)).toEqual(["resuelto"]);
   expect(fotos.map((f) => f.vista)).toEqual(["ap"]);
+});
+
+test("ingreso: «Recortar» bajo la foto abre el marco recto; la recortada y la completa se guardan", async ({
+  page,
+}) => {
+  const nss = await hastaLasFotos(page, `Paciente Prueba Foto Recorte ${s.sufijo}`);
+  const actual = page.locator('[data-paso="imagenLesion"]:not([data-saliente])');
+  await expect(actual.locator("[data-pregunta]")).toHaveText("Fotos del estudio de la lesión", {
+    timeout: 15_000,
+  });
+  // Antes de la foto no hay nada que recortar.
+  await expect(actual.locator("[data-recortar-ranura]")).toHaveCount(0);
+  for (const v of ["ap", "lateral"]) {
+    const elegir = page.waitForEvent("filechooser");
+    await actual.locator(`#lesion-${v}`).click();
+    await (await elegir).setFiles(FOTO_ESTUDIO);
+    await expect(actual.locator(`#lesion-${v}`)).toHaveAccessibleName(/Repetir foto/, {
+      timeout: 15_000,
+    });
+  }
+  // Las dos se guardan completas por omisión; «Recortar» bajo cada una (cero toques si no se usa).
+  await expect(actual.locator("[data-recortada]")).toHaveCount(0);
+  const recortarAp = actual.getByRole("button", { name: "Recortar · AP" });
+  await expect(recortarAp).toBeVisible();
+  await expect(actual.getByRole("button", { name: "Recortar · Lateral" })).toBeVisible();
+
+  // «Recortar» en la AP: el mismo recorte que «Agregar estudio», en el marco recto.
+  await esperarHidratacion(recortarAp);
+  await recortarAp.click();
+  const paso = pasoRecorte(page);
+  await expect(paso).toHaveAttribute("data-modo-recorte", "marco", { timeout: 20_000 });
+  await expect(paso.getByRole("heading", { name: "Recortar el estudio" })).toBeVisible();
+  await expect(paso.locator("[data-marco]")).toBeVisible({ timeout: 20_000 });
+  await expect(paso.locator("[data-esquina]")).toHaveCount(0);
+  await usarRecorte(page);
+  // La AP queda recortada en su ranura; la lateral, completa.
+  await expect(actual.locator("#lesion-ap")).toHaveAttribute("data-recortada", "", {
+    timeout: 15_000,
+  });
+  await expect(actual.locator("#lesion-ap")).toHaveAccessibleName(/^AP · Repetir foto/);
+  await expect(actual.locator("#lesion-lateral")).not.toHaveAttribute("data-recortada", "");
+
+  // «Cancelar» en el recorte no cambia nada.
+  const recortarLat = actual.getByRole("button", { name: "Recortar · Lateral" });
+  await esperarHidratacion(recortarLat);
+  await recortarLat.click();
+  await expect(paso).toHaveAttribute("data-modo-recorte", "marco", { timeout: 20_000 });
+  await paso.getByRole("button", { name: "Cancelar" }).click();
+  await expect(paso).toHaveCount(0, { timeout: 20_000 });
+  await expect(actual.locator("#lesion-lateral")).not.toHaveAttribute("data-recortada", "");
+
+  await actual.locator("#f-ok").click();
+  await expect(
+    page.locator('[data-paso="imagenLesion"]:not([data-saliente]) [data-pregunta]'),
+  ).toHaveCount(0, { timeout: 15_000 });
+  await terminar(page);
+  // Igual que sin recortar: el estudio se cierra con sus dos fotos, una por vista.
+  const { pend, fotos } = await estudiosDe(nss);
+  expect(pend).toHaveLength(1);
+  expect(pend[0].estado).toBe("resuelto");
+  expect(fotos.map((f) => f.vista).sort()).toEqual(["ap", "lateral"]);
+  expect(fotos.every((f) => f.pendiente_id === pend[0].id)).toBe(true);
 });
 
 test("ingreso sin estudio: «Estudio de imagen» queda abierto con su motivo", async ({ page }) => {
