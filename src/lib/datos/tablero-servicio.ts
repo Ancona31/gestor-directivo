@@ -8,10 +8,18 @@
  *                                procedimiento. Tablas: cirugia_suspensiones, cirugias, pacientes,
  *                                estancias, programaciones_quirofano (todas «L-S» del servicio).
  *  - leerLetrasDeGuardia         la guardia de cada día de un rango (app.calendario_guardias).
+ *  - leerProcedimientos          el procedimiento planeado y el realizado de unas cirugías, con el
+ *                                mismo orden que Quirófano (texto, catálogo, CIE-9-MC). Tablas:
+ *                                cirugias, cat_procedimientos, cat_cie9.
+ *  - leerDiagnosticos            el diagnóstico (CIE-10, complemento, lado) de unas estancias.
  */
 import { causaConGrupo } from "@/lib/dominio/quirofano/causas";
 import { paredEnZona } from "@/lib/dominio/fechas";
-import type { SuspensionFuente } from "@/lib/dominio/calendario-servicio/fuentes";
+import type { PartesDiagnostico } from "@/lib/dominio/censo/diagnostico";
+import {
+  nombreProcedimiento,
+  type SuspensionFuente,
+} from "@/lib/dominio/calendario-servicio/fuentes";
 import type { ClienteSupabase } from "./cookies";
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -45,11 +53,8 @@ export async function leerSuspensionesRecientes(
   if (error || !data?.length) return [];
   const cirugiaIds = [...new Set(data.map((s) => s.cirugia_id))];
   const progIds = [...new Set(data.map((s) => s.programacion_id).filter((x): x is string => !!x))];
-  const [cirugias, programaciones] = await Promise.all([
-    cliente
-      .from("cirugias")
-      .select("id, paciente_id, estancia_id, procedimiento_planeado_texto")
-      .in("id", cirugiaIds),
+  const [cirugias, programaciones, procedimientos] = await Promise.all([
+    cliente.from("cirugias").select("id, paciente_id, estancia_id").in("id", cirugiaIds),
     progIds.length
       ? cliente
           .from("programaciones_quirofano")
@@ -58,6 +63,7 @@ export async function leerSuspensionesRecientes(
       : Promise.resolve({
           data: [] as { id: string; sala_id: string; fecha: string; inicio: string; fin: string }[],
         }),
+    leerProcedimientos(cliente, cirugiaIds),
   ]);
   const cx = new Map((cirugias.data ?? []).map((c) => [c.id, c]));
   const prog = new Map((programaciones.data ?? []).map((p) => [p.id, p]));
@@ -91,7 +97,7 @@ export async function leerSuspensionesRecientes(
       fin: p ? pared(p.fin).slice(11, 16) : null,
       sala: p ? (salas.get(p.sala_id) ?? null) : null,
       paciente: (c && nombre.get(c.paciente_id)) || "Paciente",
-      procedimiento: c?.procedimiento_planeado_texto ?? "",
+      procedimiento: procedimientos.get(s.cirugia_id)?.planeado ?? "",
       cama: (c?.estancia_id && cama.get(c.estancia_id)) || null,
       registrada_en: s.registrada_en,
       registro,
@@ -114,4 +120,108 @@ export async function leerLetrasDeGuardia(
     if (typeof d.dia === "string")
       out[d.dia] = typeof d.guardia?.nombre === "string" ? d.guardia.nombre : null;
   return out;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface ProcedimientoLeido {
+  /** Nombre del planeado (texto, catálogo o CIE-9-MC); "" si no hay. */
+  planeado: string;
+  /** Nombre del realizado (al cerrarla); "" si no hay. */
+  realizado: string;
+}
+
+/**
+ * Cirugía → nombre de su procedimiento planeado y realizado, armado como Quirófano (texto, luego el
+ * catálogo del servicio, luego la descripción del CIE-9-MC). La RLS deja ver solo las del servicio
+ * de la sesión. Si algo falla, el mapa sale vacío (o sin los nombres de catálogo).
+ */
+export async function leerProcedimientos(
+  cliente: ClienteSupabase,
+  cirugiaIds: readonly string[],
+): Promise<Map<string, ProcedimientoLeido>> {
+  const ids = [...new Set(cirugiaIds.filter((x) => UUID.test(x)))];
+  if (!ids.length) return new Map();
+  const { data, error } = await cliente
+    .from("cirugias")
+    .select(
+      "id, procedimiento_planeado_texto, procedimiento_planeado_id, procedimiento_planeado_cie9, " +
+        "procedimiento_realizado_texto, procedimiento_realizado_id, procedimiento_realizado_cie9",
+    )
+    .in("id", ids);
+  if (error || !data) return new Map();
+  const filas = data as unknown as {
+    id: string;
+    procedimiento_planeado_texto: string | null;
+    procedimiento_planeado_id: string | null;
+    procedimiento_planeado_cie9: string | null;
+    procedimiento_realizado_texto: string | null;
+    procedimiento_realizado_id: string | null;
+    procedimiento_realizado_cie9: string | null;
+  }[];
+  const codigos = [
+    ...new Set(
+      filas.flatMap((f) => [f.procedimiento_planeado_cie9, f.procedimiento_realizado_cie9]),
+    ),
+  ].filter((x): x is string => !!x);
+  const catalogo = [
+    ...new Set(filas.flatMap((f) => [f.procedimiento_planeado_id, f.procedimiento_realizado_id])),
+  ].filter((x): x is string => !!x);
+  const [a, b] = await Promise.all([
+    codigos.length
+      ? cliente.from("cat_cie9").select("codigo, descripcion").in("codigo", codigos)
+      : null,
+    catalogo.length
+      ? cliente.from("cat_procedimientos").select("id, nombre").in("id", catalogo)
+      : null,
+  ]);
+  const cie9 = new Map((a?.data ?? []).map((x) => [x.codigo, x.descripcion]));
+  const nombre = new Map((b?.data ?? []).map((x) => [x.id, x.nombre]));
+  const de = (texto: string | null, id: string | null, codigo: string | null) =>
+    nombreProcedimiento({
+      texto,
+      catalogo: id ? nombre.get(id) : null,
+      cie9: codigo ? cie9.get(codigo) : null,
+    });
+  return new Map(
+    filas.map((f) => [
+      f.id,
+      {
+        planeado: de(
+          f.procedimiento_planeado_texto,
+          f.procedimiento_planeado_id,
+          f.procedimiento_planeado_cie9,
+        ),
+        realizado: de(
+          f.procedimiento_realizado_texto,
+          f.procedimiento_realizado_id,
+          f.procedimiento_realizado_cie9,
+        ),
+      },
+    ]),
+  );
+}
+
+/** Estancia → su diagnóstico (CIE-10, complemento y lado). Si falla, vacío. */
+export async function leerDiagnosticos(
+  cliente: ClienteSupabase,
+  estanciaIds: readonly string[],
+): Promise<Map<string, PartesDiagnostico>> {
+  const ids = [...new Set(estanciaIds.filter((x) => UUID.test(x)))];
+  if (!ids.length) return new Map();
+  const { data, error } = await cliente
+    .from("estancias")
+    .select("id, diagnostico_cie10, diagnostico_texto, lado")
+    .in("id", ids);
+  if (error || !data) return new Map();
+  return new Map(
+    data.map((e) => [
+      e.id,
+      {
+        cie10: e.diagnostico_cie10,
+        complemento: e.diagnostico_texto,
+        lado: e.lado ?? null,
+      },
+    ]),
+  );
 }

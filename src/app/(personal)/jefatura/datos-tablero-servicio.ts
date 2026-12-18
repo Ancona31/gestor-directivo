@@ -9,8 +9,12 @@ import { leerFestivos } from "@/lib/datos/quirofano/festivos";
 import { leerColaPiso, leerTableroServicio } from "@/lib/datos/quirofano/programacion";
 import { leerPublicaciones } from "@/lib/datos/quirofano/publicacion";
 import { leerColaExterna, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
-import { leerUrgenciasDeLaGuardia } from "@/lib/datos/quirofano/urgencias";
-import { leerLetrasDeGuardia, leerSuspensionesRecientes } from "@/lib/datos/tablero-servicio";
+import {
+  leerDiagnosticos,
+  leerLetrasDeGuardia,
+  leerProcedimientos,
+  leerSuspensionesRecientes,
+} from "@/lib/datos/tablero-servicio";
 import { decisionesDeCirugia, valoracionesDetenidas, rutaDecision } from "@/lib/dominio/censo";
 import {
   DIAS_AVISO_FIN_ROTACION,
@@ -32,7 +36,6 @@ import {
   eventosDePlazos,
   eventosDeSalidas,
   eventosDeSuspensiones,
-  eventosDeUrgencias,
   type PersonaFuente,
 } from "@/lib/dominio/calendario-servicio/fuentes";
 import {
@@ -48,6 +51,10 @@ import {
   ordenarDecisiones,
   type ItemDecision,
 } from "@/lib/dominio/calendario-servicio/decision";
+import {
+  ingresosDeLaGuardia,
+  type IngresosDeLaGuardia,
+} from "@/lib/dominio/calendario-servicio/ingresos";
 import { cuadroDeLaGuardia } from "@/lib/dominio/corte-guardia";
 import { fechaMerida, paredEnZona } from "@/lib/dominio/fechas";
 import { textoAusencia } from "@/lib/dominio/plantilla";
@@ -84,7 +91,11 @@ export interface DatosTableroServicio {
     decision: { total: number; vencidas: number };
     cirugiasHoy: { total: number; realizadas: number; suspendidas: number } | null;
     porProgramar: { piso: number; externa: number; suspendidas: number } | null;
-    urgencias: { total: number; sinCerrar: number } | null;
+    /**
+     * Ingresos de la guardia previa (la que se entregó en el último cambio de guardia) y de la
+     * actual (desde ese cambio). null si no se pudo leer.
+     */
+    ingresos: IngresosDeLaGuardia | null;
   };
   calendario: {
     eventos: EventoCalendario[];
@@ -164,7 +175,6 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
     colaExterna,
     suspendidas,
     sinCierre,
-    urgencias,
     vigencias,
     colegiada,
     letras,
@@ -186,10 +196,10 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
     leerColaExterna(cliente).catch(() => null),
     leerColaSuspendidas(cliente).catch(() => null),
     leerSinCierre(cliente).catch(() => []),
-    leerUrgenciasDeLaGuardia(cliente).catch(() => null),
     leerVigenciasExterna(cliente).catch(() => null),
     leerEstadoColegiada(cliente).catch(() => null),
-    leerLetrasDeGuardia(cliente, estimado, sumarDias(estimado, DIAS_TIRA + 1)),
+    // Desde dos días antes: la letra de la guardia previa (de madrugada, la de antier).
+    leerLetrasDeGuardia(cliente, sumarDias(estimado, -2), sumarDias(estimado, DIAS_TIRA + 1)),
   ]);
 
   const zona = tablero?.zona || vigencias?.zona || colegiada?.zona || "";
@@ -199,16 +209,37 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
   const hoy = tablero?.hoy || vigencias?.hoy || colegiada?.hoy || estimado;
   const ahoraMin = minutoDe(paredEnZona(ahora, zona)) ?? 0;
   const salasPorId = new Map((tablero?.salas ?? []).map((s) => [s.id, s.nombre]));
-  const cirugias = tablero?.cirugias ?? [];
+  const leidas = tablero?.cirugias ?? [];
   const publicados = new Set(Object.keys(publicaciones?.dias ?? {}));
 
-  // Suspendidas y canceladas recientes: las de hoy y ayer (con un día de holgura por la zona).
-  const suspensiones = await leerSuspensionesRecientes(
-    cliente,
-    new Date(Date.parse(`${sumarDias(hoy, -DIAS_SUSPENDIDAS_VISIBLES)}T00:00:00Z`)).toISOString(),
-    zona,
-    salasPorId,
-  ).catch(() => []);
+  // Ingresos de la guardia previa y de la actual (app.hoy_en_el_piso trae las dos listas).
+  const listaIngresos = hoyPiso
+    ? [...(hoyPiso.guardia_anterior?.ingresos.lista ?? []), ...hoyPiso.ingresos.lista]
+    : [];
+
+  // Suspendidas y canceladas recientes: las de hoy y ayer (con un día de holgura por la zona). El
+  // procedimiento realizado de las cerradas (el que dice su cierre) y el diagnóstico de los ingresos.
+  const [suspensiones, procedimientos, diagnosticos] = await Promise.all([
+    leerSuspensionesRecientes(
+      cliente,
+      new Date(Date.parse(`${sumarDias(hoy, -DIAS_SUSPENDIDAS_VISIBLES)}T00:00:00Z`)).toISOString(),
+      zona,
+      salasPorId,
+    ).catch(() => []),
+    leerProcedimientos(
+      cliente,
+      leidas.filter((c) => c.estado === "realizada").map((c) => c.cirugia_id),
+    ).catch(() => new Map<string, { planeado: string; realizado: string }>()),
+    leerDiagnosticos(
+      cliente,
+      listaIngresos.map((i) => i.estancia_id),
+    ).catch(() => new Map()),
+  ]);
+  // Qué cirugía es: la de Quirófano (texto, catálogo o CIE-9-MC); la realizada, la de su cierre.
+  const cirugias = leidas.map((c) => {
+    const realizado = c.estado === "realizada" ? procedimientos.get(c.cirugia_id)?.realizado : "";
+    return realizado ? { ...c, procedimiento: realizado } : c;
+  });
 
   // Festivos para los plazos de la consulta externa (desde la solicitud más antigua).
   const umbral = vigencias?.espera ?? ESPERA_DIAS_HABILES_DE_FABRICA;
@@ -251,20 +282,8 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
     eventosDeGuardia({ hoy, guardia: guardiaHoy, sinEntregar }),
     eventosDeCirugias({ cirugias, hoy, publicados }),
     eventosDeSuspensiones(suspensiones, hoy),
-    eventosDeUrgencias(
-      (urgencias?.urgencias ?? []).map((u) => ({
-        id: u.id,
-        cirugiaId: u.cirugiaId,
-        estado: u.estado,
-        entrada: pared(u.entradaEn),
-        cierre: u.cerradaEn ? pared(u.cerradaEn) : null,
-        paciente: u.paciente.nombre,
-        cama: u.paciente.cama,
-        procedimiento: u.procedimiento.texto,
-        cirujano: u.cirujano?.nombre ?? null,
-      })),
-      hoy,
-    ),
+    // «Urgencias de la guardia» ya no se pinta aquí (Ángel, 18 dic): se ven en la entrega de
+    // guardia y en Quirófano.
     eventosDeSalidas(hoyPiso?.salidas ?? null, hoy),
     eventosDeAusencias({ personas, hoy, cirugias }),
     eventosDeFinRotacion({ personas, hoy }),
@@ -432,8 +451,20 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
               suspendidas: suspendidas?.length ?? 0,
             }
           : null,
-      urgencias: urgencias
-        ? { total: urgencias.urgencias.length, sinCerrar: urgencias.sinCerrar.length }
+      ingresos: hoyPiso
+        ? ingresosDeLaGuardia({
+            ingresos: listaIngresos.map((i) => ({
+              estancia_id: i.estancia_id,
+              nombre: i.nombre,
+              cama: i.cama,
+              ingreso_en: i.ingreso_en,
+              egresado: i.egresado,
+              diagnostico: diagnosticos.get(i.estancia_id) ?? null,
+            })),
+            ahora,
+            zona,
+            guardias: letras,
+          })
         : null,
     },
     calendario: {

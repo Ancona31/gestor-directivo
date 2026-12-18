@@ -11,6 +11,8 @@ import {
   eventosDeAusencias,
   eventosDeCirugias,
   eventosDeSuspensiones,
+  nombreProcedimiento,
+  SIN_PROCEDIMIENTO,
   type CirugiaFuente,
 } from "./fuentes";
 
@@ -126,7 +128,7 @@ describe("eventosDeHoy", () => {
     expect(porClave["sala:Sala 4"]).toEqual([]);
     expect(porClave["colegiada:Sala 9"]).toEqual(["cx:2"]);
     expect(h.carriles[0].clave).toBe("servicio");
-    expect(h.carriles.at(-1)?.clave).toBe("urgencias");
+    expect(h.carriles.map((c) => c.clave)).not.toContain("urgencias");
     expect(eventos.find((e) => e.id === "cx:1")?.estado).toBe("programada");
   });
 });
@@ -148,6 +150,49 @@ describe("eventosDeCirugias, próximos días", () => {
     expect(dia("2026-12-18")?.etiqueta).toBe("2 cx");
     expect(dia("2026-12-21")?.estado).toBe("publicada");
     expect(dia("2026-12-22")?.estado).toBe("tentativa");
+  });
+
+  it("la burbuja del día dice qué se opera, en orden de hora", () => {
+    const l = eventosDeCirugias({
+      cirugias: [
+        cirugia({ id: "b", fecha: "2026-12-18", inicio_min: 600, procedimiento: "Apendicectomía" }),
+        cirugia({ id: "a", fecha: "2026-12-18", procedimiento: "RAFI de radio distal" }),
+        cirugia({ id: "c", fecha: "2026-12-18", inicio_min: 720, procedimiento: "" }),
+      ],
+      hoy: HOY,
+      publicados: new Set(["2026-12-18"]),
+    });
+    expect(l[0].burbuja.lineas).toEqual([
+      "08:00 · RAFI de radio distal · Cama 12 · Paciente Prueba",
+      "10:00 · Apendicectomía · Cama 12 · Paciente Prueba",
+      `12:00 · ${SIN_PROCEDIMIENTO} · Cama 12 · Paciente Prueba`,
+    ]);
+  });
+});
+
+describe("qué cirugía es", () => {
+  it("la de hoy lleva su procedimiento de título; sin ninguno, lo dice", () => {
+    const [con, sin] = eventosDeCirugias({
+      cirugias: [cirugia({ id: "1" }), cirugia({ id: "2", inicio_min: 600, procedimiento: "" })],
+      hoy: HOY,
+      publicados: new Set([HOY]),
+    });
+    expect(con.burbuja.titulo).toBe("Artroplastia de cadera");
+    expect(con.rotulo).toContain("Artroplastia de cadera");
+    expect(sin.burbuja.titulo).toBe(SIN_PROCEDIMIENTO);
+  });
+
+  it("como Quirófano: texto, luego catálogo, luego CIE-9-MC", () => {
+    expect(nombreProcedimiento({ texto: " RAFI de tibia ", catalogo: "X", cie9: "Y" })).toBe(
+      "RAFI de tibia",
+    );
+    expect(
+      nombreProcedimiento({ texto: "  ", catalogo: "Artroscopia de rodilla", cie9: "Y" }),
+    ).toBe("Artroscopia de rodilla");
+    expect(
+      nombreProcedimiento({ cie9: "Reducción abierta de fractura con fijación interna" }),
+    ).toBe("Reducción abierta de fractura con fijación interna");
+    expect(nombreProcedimiento({})).toBe("");
   });
 });
 

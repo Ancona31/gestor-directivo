@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DatosTableroServicio } from "../datos-tablero-servicio";
+import { eventosDeCirugias } from "@/lib/dominio/calendario-servicio/fuentes";
+import { ingresosDeLaGuardia } from "@/lib/dominio/calendario-servicio/ingresos";
 
 /**
  * El tablero del servicio es un componente de SERVIDOR. Un módulo "use client" solo le presta
@@ -44,6 +46,7 @@ vi.mock("../_componentes/FallaLectura", comoLoVeElServidor);
 vi.mock("../_componentes/ImprimirReporteDelPiso", comoLoVeElServidor);
 vi.mock("../_componentes/MisPrioritarios", comoLoVeElServidor);
 vi.mock("./Calendario", comoLoVeElServidor);
+vi.mock("./IngresosDeLaGuardia", comoLoVeElServidor);
 vi.mock("./PideTuDecision", comoLoVeElServidor);
 const SIMULADOS = [
   "../../_piso/AvisoDatosPrueba",
@@ -54,6 +57,7 @@ const SIMULADOS = [
   "../_componentes/ImprimirReporteDelPiso",
   "../_componentes/MisPrioritarios",
   "./Calendario",
+  "./IngresosDeLaGuardia",
   "./PideTuDecision",
 ];
 
@@ -72,7 +76,7 @@ function vacio(): Omit<DatosTableroServicio, "huellaEnVivo"> {
       decision: { total: 0, vencidas: 0 },
       cirugiasHoy: null,
       porProgramar: { piso: 0, externa: 0, suspendidas: 0 },
-      urgencias: { total: 0, sinCerrar: 0 },
+      ingresos: ingresosDeLaGuardia({ ingresos: [], ahora: AHORA }),
     },
     calendario: { eventos: [], salas: [], guardias: {}, resumenHoy: "" },
     decisiones: [],
@@ -136,6 +140,75 @@ describe("TableroDelServicio del lado del servidor", () => {
     expect(html).toMatch(/data-cifra="graves"[^]*?Ninguno/);
     expect(html).toContain("Sin rol de guardias: la guardia de hoy se ve cuando lo configures.");
     expect(html).toMatch(/data-resumen-prioritarios=""[^>]*>al corriente</);
+  });
+
+  it("ingresos de la guardia previa y de la actual, y una cirugía que dice qué se opera", () => {
+    // 10:00 del 17 en la zona de fábrica (UTC−6): previa = 16 07:00 → 17 07:00; actual = desde 17 07:00.
+    const ingresos = ingresosDeLaGuardia({
+      ahora: AHORA,
+      guardias: { "2026-12-16": "B", "2026-12-17": "C" },
+      ingresos: [
+        {
+          estancia_id: "e1",
+          nombre: "Paciente Prueba Uno",
+          cama: "301",
+          ingreso_en: "2026-12-16T20:00:00Z",
+        },
+        {
+          estancia_id: "e2",
+          nombre: "Paciente Prueba Dos",
+          cama: null,
+          ingreso_en: "2026-12-17T08:30:00Z",
+        },
+        {
+          estancia_id: "e3",
+          nombre: "Paciente Prueba Tres",
+          cama: "305",
+          ingreso_en: "2026-12-17T14:00:00Z",
+        },
+      ],
+    });
+    const eventos = eventosDeCirugias({
+      hoy: "2026-12-17",
+      publicados: new Set(["2026-12-17"]),
+      cirugias: [
+        {
+          id: "p1",
+          cirugia_id: "c1",
+          sala: "Sala 3",
+          sala_propia: true,
+          fecha: "2026-12-17",
+          inicio_min: 480,
+          duracion_min: 90,
+          estado: "programada",
+          origen: "piso",
+          paciente: "Paciente Prueba Uno",
+          procedimiento: "RAFI de tobillo derecho",
+          cirujano_id: null,
+          cirujano: "Dr. Prueba",
+          cama: "301",
+          material: null,
+        },
+      ],
+    });
+    const d = vacio();
+    const html = renderToStaticMarkup(
+      <TableroDelServicio
+        d={{
+          ...d,
+          cifras: { ...d.cifras, ingresos },
+          calendario: { ...d.calendario, eventos, salas: ["Sala 3"] },
+        }}
+      />,
+    );
+    expect(html).not.toContain('data-kpi="urgencias"');
+    expect(html).not.toContain("Urgencias de la guardia");
+    expect(html).not.toContain('data-carril="urgencias"');
+    expect(html).toMatch(/data-kpi="ingresos"[^]*?Ingresos de la guardia/);
+    expect(html).toMatch(/>2<\/span><span[^>]*>B · previa</);
+    expect(html).toMatch(/>1<\/span><span[^>]*>C · actual</);
+    expect(html).toContain("Guardia B (previa) 2, Guardia C (actual) 1");
+    expect(html).toContain("08:00 · RAFI de tobillo derecho · Por operar · Cama 301");
   });
 
   it("sin la lectura de prioritarios: dice que no se pudo, sin resumen", () => {
