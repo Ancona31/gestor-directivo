@@ -21,6 +21,7 @@
 import { useState, useTransition } from "react";
 import { Aviso, Boton, Icono, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { agregarResultadoAccion, cerrarPendienteAccion } from "./acciones-ciclo";
@@ -251,6 +252,7 @@ export function HojaLabEspecial({
         <RecorteDocumento
           foto={tomada}
           titulo="Recortar · reporte"
+          modoInicial={modoDeRecorte("lab_especial")}
           ladoSalida={1600}
           alUsar={(b) => void guardarFoto(b)}
           alCancelar={() => setTomada(null)}
