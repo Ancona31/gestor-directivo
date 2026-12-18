@@ -1549,7 +1549,10 @@ begin
     ('app.fn_solicitar_pendiente(uuid, uuid, timestamp with time zone, integer, text, uuid)', '{authenticated}'),
     ('app.fn_regresar_a_pendientes(uuid, integer)', '{authenticated}'),
     ('app.colegiada_mis_pendientes()', '{authenticated}'),
-    ('app.colegiada_pendientes_de_todos()', '{authenticated}');
+    ('app.colegiada_pendientes_de_todos()', '{authenticated}'),
+    -- 1131 · Código y complemento: la regla pura que usa el disparador app.complemento_aparte
+    -- (corre con el rol de quien escribe).
+    ('app.complemento_limpio(text, text[])', '{authenticated,service_role}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

@@ -419,13 +419,13 @@ begin
   assert (select count(*) from public.incapacidades i where i.cirugia_id = cx.id and i.tipo = 'riesgo_trabajo') = 1;
   assert (select nombre from public.solicitudes_material m where m.cirugia_id = cx.id and m.origen = 'externa'
             and m.estado = 'solicitado' and m.solicitada_por = pg_temp.u('c5')) = 'Placa de compresión de radio';
-  -- Una sola solicitud con esa clave; el diagnóstico vacío toma el texto del catálogo.
+  -- Una sola solicitud con esa clave; el diagnóstico sin complemento se guarda vacío (1131: el
+  -- nombre del catálogo no se copia, sale por el código).
   assert (select count(*) from public.solicitudes_externa where clave_idempotencia = (select id from ids where k = 'k1')) = 2;
   assert (select count(*) from public.solicitudes_externa where clave_idempotencia = (select id from ids where k = 'k1')
             and servicio_id = pg_temp.u('b3')) = 1;
   assert (select c.diagnostico_texto from public.cirugias c join public.solicitudes_externa s on s.cirugia_id = c.id
-           where s.id = (select id from ids where k = 's2'))
-         = (select descripcion from public.cat_diagnosticos where cie10 = 'S52.3');
+           where s.id = (select id from ids where k = 's2')) is null;
   -- El NSS + agregado de la vecina no se encontró: cada unidad tiene a su paciente.
   assert (select count(*) from public.pacientes where nss = '4316207758' and agregado = '1M1985OR'
             and unidad_id in (pg_temp.u('a1'), pg_temp.u('a2'))) = 2;
