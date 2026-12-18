@@ -126,7 +126,10 @@ async function entrarResidente(ctx: BrowserContext, j: Jefatura): Promise<Page> 
 /** Resumen de piso con el aviso respondido («Enterado»). */
 async function hoyEnterado(page: Page) {
   await page.goto("/hoy");
-  const hoja = page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+  const hoja = page
+    .getByRole("dialog")
+    .filter({ has: page.locator("[data-aviso-prioritario]") })
+    .last();
   await expect(hoja).toBeVisible({ timeout: 20_000 });
   const enterado = hoja.getByRole("button", { name: "Enterado" });
   await esperarHidratacion(enterado);

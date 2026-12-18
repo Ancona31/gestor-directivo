@@ -489,7 +489,10 @@ test("nombre largo: tarjeta del pase (390), modo pendientes (390 y 1280) y censo
       } finally {
         await soltar();
       }
-      const modal = page.getByRole("dialog").filter({ has: page.locator("[data-vista-previa]") });
+      const modal = page
+        .getByRole("dialog")
+        .filter({ has: page.locator("[data-vista-previa]") })
+        .last();
       await expect(modal.locator("[data-vista-previa]")).not.toHaveAttribute("aria-busy", "true", {
         timeout: 45_000,
       });

@@ -359,13 +359,19 @@ test.describe("capturas m3", () => {
         f = await ficha(pr, e);
         await esperarHidratacion(renglon(f, transfundir));
         await renglon(f, transfundir).click();
-        const cierreT = pr.getByRole("dialog").filter({ has: pr.locator("[data-hoja-cierre]") });
+        const cierreT = pr
+          .getByRole("dialog")
+          .filter({ has: pr.locator("[data-hoja-cierre]") })
+          .last();
         await cierreT.getByRole("button", { name: "2", exact: true }).click();
         await sinDesborde(pr);
         await foto(pr, "09-cierre-transfusion");
         await salir(pr);
         await renglon(f, vpo).click();
-        const cierreV = pr.getByRole("dialog").filter({ has: pr.locator("[data-hoja-cierre]") });
+        const cierreV = pr
+          .getByRole("dialog")
+          .filter({ has: pr.locator("[data-hoja-cierre]") })
+          .last();
         await cierreV.getByRole("button", { name: "Apto con recomendaciones" }).click();
         await cierreV
           .locator("[data-recomendaciones-texto]")

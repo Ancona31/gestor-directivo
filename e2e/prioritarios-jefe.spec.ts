@@ -111,7 +111,10 @@ async function entrarJefe(page: Page, j: Jefatura) {
 }
 
 const aviso = (page: Page) =>
-  page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+  page
+    .getByRole("dialog")
+    .filter({ has: page.locator("[data-aviso-prioritario]") })
+    .last();
 
 /** Hoy con el aviso respondido («Enterado»), si lo hay. */
 async function hoyEnterado(page: Page, titulo: RegExp) {

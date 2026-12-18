@@ -187,7 +187,8 @@ test("la curación suelta se cierra con un toque, con o sin foto, y la foto sale
   // Sin foto: un toque y listo, sin hoja de por medio.
   await renglon(f, /Curación de la herida/).click();
   await expect.poll(() => estado(sin), { timeout: 15_000 }).toMatch(/^resuelto/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Ninguna hoja abierta (la tarjeta del paciente sí).
+  await expect(page.locator("dialog[open]:not([data-tarjeta-paciente])")).toHaveCount(0);
   // La barra «Sigue» ofrece «Foto» (opcional): no se toca.
   await expect(page.getByRole("button", { name: "Tomar foto: Curación" })).toBeVisible();
   expect(fotos(sin)).toBe("0");
