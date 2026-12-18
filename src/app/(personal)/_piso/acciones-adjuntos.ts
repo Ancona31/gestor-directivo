@@ -18,6 +18,7 @@ import {
   leerUltimoPase,
 } from "@/lib/datos/censo";
 import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
+import { cerrarEstudioDeImagen } from "@/lib/datos/censo/estudios-de-imagen";
 import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import type {
   Adjunto,
@@ -263,6 +264,8 @@ export type DatosAdjunto =
       descripcion?: string;
       /** Foto de un pendiente de imagen (tele de tórax, Rx de control): el pendiente (0135). */
       pendienteId?: string;
+      /** Foto del estudio de la lesión o del resultado: su vista (1129). */
+      vista?: "ap" | "lateral" | "corte";
     }
   | {
       tipo: "documento";
@@ -292,6 +295,7 @@ export async function prepararAdjuntoAccion(
               modalidad: datos.modalidad,
               descripcion: datos.descripcion?.trim() || undefined,
               pendienteId: datos.pendienteId,
+              vista: datos.vista,
             }
           : {
               tipo: "documento",
@@ -316,6 +320,24 @@ export async function confirmarAdjuntoAccion(archivoId: string): Promise<Resulta
     async (c) => {
       await confirmarSubidaAdjunto(c, archivoId);
       return undefined;
+    },
+    true,
+    "confirmacion",
+  );
+}
+
+// ── Estudio de imagen con fotos (1129) ─────────────────────────────────────────
+/**
+ * Cierra el estudio de imagen (rx_lesion o rx_control) con sus fotos ya confirmadas: el embudo
+ * de ingreso lo llama tras subirlas. La base comprueba que haya al menos una con vista.
+ */
+export async function cerrarEstudioConFotosAccion(
+  pendienteId: string,
+): Promise<Resultado<{ estado: string; nota: string | null }>> {
+  return conSesion(
+    async (c) => {
+      const r = await cerrarEstudioDeImagen(c, pendienteId, "fotos");
+      return { estado: r.estado, nota: r.nota };
     },
     true,
     "confirmacion",

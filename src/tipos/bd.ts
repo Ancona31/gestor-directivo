@@ -1376,6 +1376,9 @@ export type Database = {
 "fn_cerrar_equipos_de":
 { Args: { "persona": string }; Returns: number
                            },
+"fn_cerrar_estudio_de_imagen":
+{ Args: { "p_decision": string,"p_motivo"?: string,"p_pendiente": string,"p_texto"?: string }; Returns: Json
+                           },
 "fn_cerrar_mi_dispositivo":
 { Args: { "sesion": string }; Returns: boolean
                            },
@@ -1945,6 +1948,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_preparar_estudio_de_imagen":
+{ Args: { "p_cirugia"?: string,"p_estancia"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
+                           },
 "fn_prioridad_dirigir":
 { Args: { "p_para"?: string,"p_prioridad": string }; Returns: Json
                            },
@@ -2105,7 +2111,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_reservar_adjunto":
-{ Args: { "p_bytes": number,"p_descripcion"?: string,"p_estancia": string,"p_fecha"?: string,"p_mime": string,"p_modalidad"?: Database["public"]['Enums']["modalidad_estudio"],"p_paginas"?: number,"p_pendiente"?: string,"p_tipo": Database["public"]['Enums']["tipo_archivo"],"p_titulo"?: string }; Returns: Json
+{ Args: { "p_bytes": number,"p_descripcion"?: string,"p_estancia": string,"p_fecha"?: string,"p_mime": string,"p_modalidad"?: Database["public"]['Enums']["modalidad_estudio"],"p_paginas"?: number,"p_pendiente"?: string,"p_tipo": Database["public"]['Enums']["tipo_archivo"],"p_titulo"?: string,"p_vista"?: string }; Returns: Json
                            },
 "fn_reservar_archivo":
 { Args: { "p_bytes": number,"p_mime": string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_tipo": Database["public"]['Enums']["tipo_archivo"] }; Returns: Database["public"]['Tables']["archivos"]['Row']
@@ -2843,6 +2849,9 @@ export type Database = {
                            },
 "modo_version":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"momento_de_estudio":
+{ Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
 "motivo_ausencia_visible":
 { Args: { "persona": string }; Returns: boolean
@@ -4254,14 +4263,14 @@ isOneToOne: false
                   ]
                 },"adjuntos": {
                   Row: {
-                    "actualizado_en": string,"archivo_id": string,"bateria_id": string | null,"creado_en": string,"creado_por": string | null,"descripcion": string | null,"estancia_id": string,"fecha": string | null,"id": string,"modalidad": Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id": string,"paginas": number | null,"pendiente_id": string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_archivo"],"titulo": string | null,"unidad_id": string,"version": number
+                    "actualizado_en": string,"archivo_id": string,"bateria_id": string | null,"cirugia_id": string | null,"creado_en": string,"creado_por": string | null,"descripcion": string | null,"estancia_id": string,"fecha": string | null,"id": string,"modalidad": Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id": string,"paginas": number | null,"pendiente_id": string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_archivo"],"titulo": string | null,"unidad_id": string,"version": number,"vista": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"archivo_id": string,"bateria_id"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"descripcion"?: string | null,"estancia_id": string,"fecha"?: string | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id": string,"paginas"?: number | null,"pendiente_id"?: string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_archivo"],"titulo"?: string | null,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"archivo_id": string,"bateria_id"?: string | null,"cirugia_id"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"descripcion"?: string | null,"estancia_id": string,"fecha"?: string | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id": string,"paginas"?: number | null,"pendiente_id"?: string | null,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_archivo"],"titulo"?: string | null,"unidad_id": string,"version"?: number,"vista"?: string | null
                   }
                   Update: {
-                    "actualizado_en"?: string,"archivo_id"?: string,"bateria_id"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"descripcion"?: string | null,"estancia_id"?: string,"fecha"?: string | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id"?: string,"paginas"?: number | null,"pendiente_id"?: string | null,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_archivo"],"titulo"?: string | null,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"archivo_id"?: string,"bateria_id"?: string | null,"cirugia_id"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"descripcion"?: string | null,"estancia_id"?: string,"fecha"?: string | null,"id"?: string,"modalidad"?: Database["public"]['Enums']["modalidad_estudio"] | null,"paciente_id"?: string,"paginas"?: number | null,"pendiente_id"?: string | null,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_archivo"],"titulo"?: string | null,"unidad_id"?: string,"version"?: number,"vista"?: string | null
                   }
                   Relationships: [
                     {
@@ -4276,6 +4285,12 @@ isOneToOne: true
 isOneToOne: false
       referencedRelation: "baterias_laboratorio"
       referencedColumns: ["id","estancia_id"]
+    },{
+      foreignKeyName: "adjuntos_cirugia_del_servicio"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "adjuntos_creado_por_servicio_id_fkey"
       columns: ["creado_por","servicio_id"]
