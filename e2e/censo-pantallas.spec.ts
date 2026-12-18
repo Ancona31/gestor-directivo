@@ -91,7 +91,7 @@ test("Hoy en el piso muestra las cifras de la semilla", async ({ page }) => {
   const lista = page.getByRole("dialog", { name: /Pacientes graves/ });
   await expect(lista.getByText(hoy.graves[0].nombre)).toBeVisible();
   await lista.getByText(hoy.graves[0].nombre).click();
-  const ficha = page.getByRole("complementary", { name: hoy.graves[0].nombre });
+  const ficha = page.getByRole("dialog", { name: hoy.graves[0].nombre, exact: true });
   await expect(ficha).toBeVisible();
   await expect(ficha.getByText(/^Grave/).first()).toBeVisible();
 });

@@ -140,7 +140,10 @@ async function capturas(ancho: number, j: Jefatura, paciente: string, estancia: 
     await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
     await page.waitForURL(/\/(hoy|inicio)$/, { timeout: 30_000 });
     await page.goto("/hoy");
-    const hoja = page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+    const hoja = page
+      .getByRole("dialog")
+      .filter({ has: page.locator("[data-aviso-prioritario]") })
+      .last();
     await expect(hoja).toBeVisible();
     await foto(page, `${sfx}-aviso`);
     await esperarHidratacion(hoja.getByRole("button", { name: "Enterado" }));

@@ -15,6 +15,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * r3 · Histórico de laboratorios (docs/estado/reportes/r3-historico-de-laboratorios.md) contra el
@@ -191,13 +192,9 @@ async function captura(page: Page, nombre: string) {
 async function fichaEstudios(page: Page, e: Escenario) {
   await page.goto(`/censo?paciente=${e.estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: e.nombre })
-    .or(page.getByRole("region", { name: e.nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: e.nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
-  const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await r.evaluate((x: HTMLInputElement) => x.click());
-  await expect(r).toBeChecked();
+  await abrirBloque(f, "laboratorios");
   await expect(f.locator("[data-baterias]")).toBeVisible();
   return f;
 }

@@ -646,7 +646,7 @@ test.describe("Resumen de piso: la suspendida y la cancelada no se van sin rastr
     // El renglón abre la ficha del paciente, como los demás.
     await suspendida.click();
     await expect(
-      page.getByRole("complementary", { name: `Paciente Prueba Suspendida ${suf}` }),
+      page.getByRole("dialog", { name: `Paciente Prueba Suspendida ${suf}`, exact: true }),
     ).toBeVisible();
   });
 });

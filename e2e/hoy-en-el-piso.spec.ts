@@ -53,7 +53,7 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   const resultados = page.locator("[data-resultados-busqueda]");
   await expect(resultados.getByRole("button")).toHaveCount(1);
   await resultados.getByRole("button", { name: new RegExp(nombre) }).click();
-  await expect(page.getByRole("complementary", { name: nombre })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: nombre, exact: true })).toBeVisible();
 
   // «Entrar a modo pendientes» lleva al modo, que propone lo mismo que la tarjeta.
   await page.goto("/hoy");

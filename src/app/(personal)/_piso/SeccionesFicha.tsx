@@ -10,9 +10,16 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { clases, Icono } from "@/componentes/ui";
+import {
+  clases,
+  Icono,
+  IconoRecuadro,
+  type ColorSistema,
+  type NombreIcono,
+} from "@/componentes/ui";
 import {
   cambiarSeccion,
+  cambiarTodas,
   CLAVE_ALMACEN_FICHA,
   escribirPreferenciaFicha,
   leerPreferenciaFicha,
@@ -68,6 +75,8 @@ export interface SeccionesFicha {
   alternar: (s: SeccionFicha) => void;
   /** Abre para ver algo de adentro sin cambiar lo recordado (la siguiente ficha sale como estaba). */
   abrirDeMomento: (s: SeccionFicha) => void;
+  /** «Plegar todo» (false) o «Abrir todo» (true) de los bloques dados; se recuerda. */
+  todas: (abierta: boolean, lista: readonly SeccionFicha[]) => void;
 }
 
 /**
@@ -94,6 +103,13 @@ export function useSeccionesFicha(estanciaId: string): SeccionesFicha {
     alternar: (s) => {
       const nueva = cambiarSeccion(pref, s, !abierta(s));
       setAnimadas((a) => new Set(a).add(s));
+      setDeMomento({ estancia: estanciaId, s: new Set() });
+      setLocal(nueva);
+      guardar(nueva);
+    },
+    todas: (abiertaTodas, lista) => {
+      const nueva = cambiarTodas(pref, lista, abiertaTodas);
+      setAnimadas((a) => new Set([...a, ...lista]));
       setDeMomento({ estancia: estanciaId, s: new Set() });
       setLocal(nueva);
       guardar(nueva);
@@ -194,9 +210,11 @@ function CuerpoPlegable({
 }
 
 /**
- * «Protocolo prequirúrgico» y «Pendientes»: una tarjeta cuyo encabezado (título, resumen y flecha)
- * es el botón que abre o cierra, y debajo los renglones de siempre. La región conserva su nombre
- * (`etiqueta`) abierta o plegada; el resumen se lee como descripción del botón.
+ * Un bloque de la tarjeta del paciente (antes solo «Protocolo prequirúrgico» y «Pendientes»): todos
+ * con la misma forma (icono, título y su resumen, flecha), y el encabezado es el botón que abre o
+ * cierra. Debajo, los renglones de siempre (`cuerpo="lista"`) o lo que el bloque traiga
+ * (`cuerpo="libre"`). La región conserva su nombre (`etiqueta`) abierta o plegada; el resumen se lee
+ * como descripción del botón.
  */
 export function SeccionPlegableFicha({
   seccion,
@@ -205,6 +223,12 @@ export function SeccionPlegableFicha({
   etiqueta,
   resumen,
   textoResumen,
+  icono,
+  color = "gris",
+  cuerpo = "lista",
+  montarAlAbrir = false,
+  pie,
+  className,
   children,
 }: {
   seccion: Exclude<SeccionFicha, "mas">;
@@ -212,10 +236,19 @@ export function SeccionPlegableFicha({
   titulo: ReactNode;
   /** Nombre de la región (el de siempre: «Protocolo prequirúrgico», «Pendientes · 3»). */
   etiqueta: string;
-  /** Lo que dice a la derecha del título (abierta o plegada, según quien llama). */
+  /** Lo que dice debajo del título (abierta o plegada, según quien llama). */
   resumen: ReactNode;
   /** El resumen en texto, para el `title` (cuando no cabe a lo ancho). */
   textoResumen?: string;
+  icono?: NombreIcono;
+  color?: ColorSistema;
+  /** «lista»: renglones (`<li>`); «libre»: lo que traiga el bloque, con su margen. */
+  cuerpo?: "lista" | "libre";
+  /** Lo de adentro se monta la primera vez que se abre (lo que lee datos al montarse). */
+  montarAlAbrir?: boolean;
+  /** Bajo los renglones (con su margen): p. ej. «Se repite» al pie de «Pendientes». */
+  pie?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   const abierta = secciones.abierta(seccion);
@@ -224,13 +257,19 @@ export function SeccionPlegableFicha({
   const idCuerpo = `cuerpo-${seccion}-${id}`;
   const idResumen = `resumen-${seccion}-${id}`;
   const ref = useAlPedirAbrir(() => secciones.abrirDeMomento(seccion));
+  // Una vez abierto, se queda montado (se pliega con su resorte sin perder lo leído).
+  const [montado, setMontado] = useState(abierta || !montarAlAbrir);
+  if (abierta && !montado) setMontado(true);
   return (
     <section
       ref={ref}
       aria-label={etiqueta}
       data-seccion-ficha={seccion}
       data-abierta={abierta ? "si" : "no"}
-      className="esquina-continua flex min-w-0 scroll-mt-4 flex-col overflow-hidden rounded-grupo bg-superficie"
+      className={clases(
+        "esquina-continua flex min-w-0 scroll-mt-4 flex-col overflow-hidden rounded-[1.125rem] bg-superficie shadow-[0_0_0_0.5px_var(--separador),0_1px_3px_-1px_var(--sombra-1)]",
+        className,
+      )}
     >
       <h3 className="min-w-0">
         <button
@@ -239,8 +278,11 @@ export function SeccionPlegableFicha({
           aria-controls={idCuerpo}
           aria-describedby={resumen ? idResumen : undefined}
           onClick={() => secciones.alternar(seccion)}
-          className="flex min-h-fila w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left transition-colors duration-(--duracion-instante) active:bg-relleno [@media(hover:hover)]:hover:bg-relleno-suave"
+          className="flex min-h-[3.625rem] w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left transition-colors duration-(--duracion-instante) active:bg-relleno [@media(hover:hover)]:hover:bg-relleno-suave"
         >
+          {icono ? (
+            <IconoRecuadro icono={icono} color={color} className="size-[1.875rem]!" />
+          ) : null}
           {/* El resumen va debajo del título: en el teléfono cabe entero (qué falta no se corta). */}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-encabezado font-semibold text-texto">{titulo}</span>
@@ -250,7 +292,7 @@ export function SeccionPlegableFicha({
                 aria-hidden="true"
                 data-resumen-seccion={seccion}
                 title={textoResumen}
-                className="text-pie text-texto-secundario"
+                className="truncate text-pie text-texto-secundario"
               >
                 {resumen}
               </span>
@@ -260,9 +302,20 @@ export function SeccionPlegableFicha({
         </button>
       </h3>
       <CuerpoPlegable id={idCuerpo} abierta={abierta} animar={animar}>
-        <ul role="list" className="flex list-none flex-col border-t border-separador pl-0">
-          {children}
-        </ul>
+        {!montado ? null : cuerpo === "lista" ? (
+          <>
+            <ul role="list" className="flex list-none flex-col border-t border-separador pl-0">
+              {children}
+            </ul>
+            {pie ? (
+              <div className="flex flex-col gap-4 px-1 pt-1 pb-3 empty:hidden">{pie}</div>
+            ) : null}
+          </>
+        ) : (
+          <div className="flex flex-col gap-4 border-t border-separador px-1 pt-3 pb-3">
+            {children}
+          </div>
+        )}
       </CuerpoPlegable>
     </section>
   );

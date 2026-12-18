@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Aserciones reutilizables de "pantalla en reposo" para las pantallas con ficha o inspector
@@ -135,6 +135,45 @@ export async function esperarInspectorVisible(contenedor: Locator) {
       inspectores: [{ estado: "abierto", visibilidad: "visible", opacidad: "1", dentro: true }],
       animacionesDeScript: 0,
       moviendo: 0,
+    });
+}
+
+/**
+ * La tarjeta flotante del paciente (censo, pase y resumen; 18 dic) abierta de verdad y quieta:
+ * un solo <dialog> modal abierto (no a media salida), su tarjeta visible, opaca, dentro de la
+ * ventana y sin resortes vivos.
+ */
+export async function esperarTarjetaVisible(page: Page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const dialogos = [
+            ...document.querySelectorAll<HTMLDialogElement>("dialog[data-tarjeta-paciente]"),
+          ];
+          const abiertos = dialogos.filter((d) => d.open && !d.hasAttribute("data-cerrando"));
+          const d = abiertos[0];
+          const t = d?.children[1] as HTMLElement | undefined;
+          const e = t ? getComputedStyle(t) : null;
+          const r = t?.getBoundingClientRect();
+          return {
+            abiertas: abiertos.length,
+            modal: d ? d.matches(":modal") : false,
+            visibilidad: e?.visibility ?? null,
+            opacidad: e?.opacity ?? null,
+            dentro: r ? r.width > 0 && r.left >= -0.5 && r.right <= window.innerWidth + 0.5 : false,
+            animaciones: t ? t.getAnimations().length : -1,
+          };
+        }),
+      { timeout: 10_000, message: "la tarjeta del paciente no se ve" },
+    )
+    .toEqual({
+      abiertas: 1,
+      modal: true,
+      visibilidad: "visible",
+      opacidad: "1",
+      dentro: true,
+      animaciones: 0,
     });
 }
 

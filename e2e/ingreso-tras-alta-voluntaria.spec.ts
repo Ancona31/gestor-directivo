@@ -63,7 +63,7 @@ async function alCenso(page: Page, s: ServicioCenso) {
 /** Ficha → «Más» → «Alta voluntaria», llenando lo que pida, y de regreso al censo. */
 async function altaVoluntaria(page: Page, nombre: string) {
   await page.getByText(nombre).filter({ visible: true }).first().click();
-  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await page.getByRole("button", { name: "Abrir todo" }).first().click();
   await page
     .getByRole("link", { name: /^Alta voluntaria/ })
     .first()

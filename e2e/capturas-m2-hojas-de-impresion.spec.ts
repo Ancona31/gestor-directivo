@@ -83,9 +83,7 @@ async function entrar(browser: Browser, j: Jefatura, w: number, h: number, tema:
 
 async function ficha(page: Page, estanciaId: string, nombre: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -126,7 +124,7 @@ test("las 8 hojas de imprimir, ordenadas", async ({ browser }) => {
       for (const [clave, nombreFormato] of FORMATOS) {
         const f = await ficha(page, estanciaId, nombre);
         // «Más» se recuerda abierta en el aparato (u1): solo se toca si está plegada.
-        const mas = f.getByRole("button", { name: /^Más/ });
+        const mas = f.getByRole("button", { name: "Abrir todo" });
         if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
         await f.getByRole("button", { name: /^Formatos/ }).click();
         const lista = page.getByRole("dialog", { name: "Formatos" });

@@ -173,7 +173,7 @@ async function abrirFicha(page: Page, nombre: string): Promise<Locator> {
     .locator('td[data-columna="edad"]');
   await esperarHidratacion(celda);
   await celda.click();
-  const ficha = page.getByRole("complementary", { name: nombre });
+  const ficha = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(ficha).toBeVisible();
   return ficha;
 }
@@ -191,7 +191,7 @@ async function agregarDesdeLaFicha(page: Page, nombre: string, texto: string) {
 /** «Marcar grave» con un motivo sugerido, desde la ficha (en el navegador de quien cambia). */
 async function marcarGrave(page: Page, nombre: string) {
   const ficha = await abrirFicha(page, nombre);
-  const mas = ficha.getByRole("button", { name: /^Más/ });
+  const mas = ficha.getByRole("button", { name: "Abrir todo" });
   if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
   await ficha.getByRole("link", { name: /^Marcar grave/ }).click();
   const tarjeta = page.getByRole("dialog", { name: /^Marcar grave/ });

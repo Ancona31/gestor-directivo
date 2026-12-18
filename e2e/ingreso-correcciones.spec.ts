@@ -165,9 +165,7 @@ test("urgencias: cama primero, sin cama con la hora, labs de tres meses y radiog
   // 15 · En la ficha, «Agregar pendiente» a la vista y a un toque.
   await page.goto(`/censo?paciente=${e.id}`);
   await page.waitForLoadState("load");
-  const ficha = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const ficha = page.getByRole("dialog", { name: nombre, exact: true });
   const agregar = ficha.getByRole("button", { name: "Agregar pendiente" });
   await expect(agregar).toHaveCount(1);
   await expect(agregar).toBeInViewport();

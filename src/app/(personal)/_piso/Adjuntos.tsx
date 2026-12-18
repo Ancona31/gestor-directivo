@@ -161,7 +161,8 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
   });
 
   return (
-    <section className="flex flex-col gap-2" aria-label="Estudios y documentos">
+    // La región «Estudios y documentos» es el bloque de la tarjeta que la contiene.
+    <div className="flex flex-col gap-2">
       <Lista titulo={`Estudios y documentos${adjuntos ? ` · ${vivos.length}` : ""}`}>
         {error ? (
           <FilaLista
@@ -252,7 +253,7 @@ export function SeccionAdjuntos({ p }: { p: PacienteDelCenso }) {
           });
         }}
       />
-    </section>
+    </div>
   );
 }
 

@@ -126,7 +126,10 @@ async function entrarResidente(ctx: BrowserContext, j: Jefatura): Promise<Page> 
 /** Resumen de piso con el aviso respondido («Enterado»). */
 async function hoyEnterado(page: Page) {
   await page.goto("/hoy");
-  const hoja = page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+  const hoja = page
+    .getByRole("dialog")
+    .filter({ has: page.locator("[data-aviso-prioritario]") })
+    .last();
   await expect(hoja).toBeVisible({ timeout: 20_000 });
   const enterado = hoja.getByRole("button", { name: "Enterado" });
   await esperarHidratacion(enterado);
@@ -222,9 +225,7 @@ test("prioritario de pedir estudios desde la ficha: «Hecho» → «Ya la entreg
   const page = await entrarResidente(ctx, e.j);
   await hoyEnterado(page);
   await page.goto(`/censo?paciente=${e.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   const bloque = f.locator(`[data-prioritario-ficha="${e.pendienteId}"]`);
   // «Formatos» (h2) y el bloque del prioritario (h1) conviven en la ficha.
@@ -252,7 +253,7 @@ test("prioritario de pedir estudios desde la ficha: «Hecho» → «Ya la entreg
   // herramientas del censo tiene el suyo, «Ingresar», antes y después).
   await expect(f.locator(":is(button, a).bg-acento-solido:visible")).toHaveCount(1);
   await expect(rellenos(page)).toHaveCount(antes);
-  await f.getByRole("button", { name: /^Más/ }).click();
+  await f.getByRole("button", { name: "Abrir todo" }).click();
   await expect(f.getByRole("button", { name: /^Formatos/ })).toBeVisible();
   await ctx.close();
 });
@@ -306,9 +307,7 @@ test("capturas: costura «Hecho → Imprimir» y censo impreso con logo y un pri
     const page = await entrarResidente(ctx, e.j);
     await hoyEnterado(page);
     await page.goto(`/censo?paciente=${e.estanciaId}`);
-    const f = page
-      .getByRole("complementary", { name: e.paciente })
-      .or(page.getByRole("region", { name: e.paciente, exact: true }));
+    const f = page.getByRole("dialog", { name: e.paciente, exact: true });
     await expect(f).toBeVisible({ timeout: 20_000 });
     const bloque = f.locator(`[data-prioritario-ficha="${e.pendienteId}"]`);
     const voy = bloque.getByRole("button", { name: "Voy yo" });

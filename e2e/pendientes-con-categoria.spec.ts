@@ -105,9 +105,7 @@ async function entrar(ctx: BrowserContext, j: Jefatura, nombre = j.residente): P
 
 async function ficha(page: Page, p: Paciente): Promise<Locator> {
   await page.goto(`/censo?paciente=${p.estanciaId}`);
-  const f = page
-    .getByRole("complementary", { name: p.paciente })
-    .or(page.getByRole("region", { name: p.paciente, exact: true }));
+  const f = page.getByRole("dialog", { name: p.paciente, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -491,7 +489,10 @@ test("nombre largo: tarjeta del pase (390), modo pendientes (390 y 1280) y censo
       } finally {
         await soltar();
       }
-      const modal = page.getByRole("dialog").filter({ has: page.locator("[data-vista-previa]") });
+      const modal = page
+        .getByRole("dialog")
+        .filter({ has: page.locator("[data-vista-previa]") })
+        .last();
       await expect(modal.locator("[data-vista-previa]")).not.toHaveAttribute("aria-busy", "true", {
         timeout: 45_000,
       });

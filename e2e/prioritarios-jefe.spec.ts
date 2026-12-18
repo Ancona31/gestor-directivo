@@ -111,7 +111,10 @@ async function entrarJefe(page: Page, j: Jefatura) {
 }
 
 const aviso = (page: Page) =>
-  page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+  page
+    .getByRole("dialog")
+    .filter({ has: page.locator("[data-aviso-prioritario]") })
+    .last();
 
 /** Hoy con el aviso respondido («Enterado»), si lo hay. */
 async function hoyEnterado(page: Page, titulo: RegExp) {
@@ -152,9 +155,7 @@ test("el jefe marca desde la ficha → aviso a todos con «Enterado» → «Voy 
   // El jefe marca desde la ficha (bandera del renglón), «a quien lo tome», con nota.
   await entrarJefe(page, e.j);
   await page.goto(`/censo?paciente=${e.estanciaId}`);
-  const ficha = page
-    .getByRole("complementary", { name: e.paciente })
-    .or(page.getByRole("region", { name: e.paciente, exact: true }));
+  const ficha = page.getByRole("dialog", { name: e.paciente, exact: true });
   await expect(ficha).toBeVisible({ timeout: 20_000 });
   const bandera = ficha.locator(`[data-marcar-prioritario="${e.pendienteId}"]`);
   await esperarHidratacion(bandera);

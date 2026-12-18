@@ -14,6 +14,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * El caso de Ángel (11 dic; docs/especificacion/origen/labs-por-pendiente-y-listo.md), de punta a
@@ -124,9 +125,7 @@ async function entrar(ctx: BrowserContext, j: Jefatura, persona: string): Promis
 async function ficha(page: Page, p: Paciente) {
   await page.goto(`/censo?paciente=${p.estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: p.nombre })
-    .or(page.getByRole("region", { name: p.nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: p.nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
 }
@@ -273,8 +272,7 @@ test("el caso de Ángel: Laboratorio con Hb y glucosa, Hb baja saca del listo, u
   // ── 6. Llega la glucosa y una Hb de 10 (el borde no detiene): la marca se quita sola ──
   // Desde «Estudios y laboratorios» de la ficha (al médico de base el renglón le abre «Asignar»):
   // lo tomado después de pedirlo también cuenta para el pendiente.
-  const estudiosYLabs = pj.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await pj.locator("label:visible").filter({ has: estudiosYLabs }).first().click();
+  await abrirBloque(fj2, "laboratorios");
   await fj2.getByRole("button", { name: "Capturar laboratorios" }).first().click();
   const modalLabs = pj.getByRole("dialog", { name: "Capturar laboratorios" });
   await expect(modalLabs).toBeVisible();

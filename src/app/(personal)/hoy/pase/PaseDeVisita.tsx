@@ -31,7 +31,6 @@ import {
   useRef,
   useState,
   useTransition,
-  type ReactNode,
 } from "react";
 import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import {
@@ -66,10 +65,9 @@ import {
 } from "@/lib/dominio/pase/pase";
 import { RUTA_PENDIENTES_DE_HOY, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../../_piso/contexto";
-import { AgregarPendiente, Ficha } from "../../_piso/Ficha";
+import { AgregarPendiente } from "../../_piso/Ficha";
 import { BotonDarDeAlta, darDeAltaALaVista, HojaParaCuando } from "../../_piso/DarDeAlta";
-import { LimiteFicha } from "../../_piso/LimiteFicha";
-import { ANCHO_INSPECTOR, PanelFicha } from "../../_piso/PanelFicha";
+import { TarjetaPaciente } from "../../_piso/TarjetaPaciente";
 import { SinConexionEnVivo } from "../../_piso/SinConexionEnVivo";
 import { useEnVivoDelPiso } from "../../_piso/EnVivo";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
@@ -163,7 +161,6 @@ function PaseDeEstaVisita({
   // pero bajo, y con la de computadora la tarjeta y sus botones quedaban fuera de la pantalla.
   // Va con la del teléfono (barra arriba, tarjeta que se desplaza por dentro, botones abajo).
   const ancho = useConsultaMedia(CONSULTA_MESA);
-  const escritorio = useConsultaMedia("(min-width: 1024px)");
   const reducido = useConsultaMedia("(prefers-reduced-motion: reduce)") === true;
   const acostado = useConsultaMedia("(max-height: 460px) and (min-width: 480px)") === true;
   // La pestaña de la tarjeta (Pendientes, Resultados, Historial): la misma al cambiar de cama.
@@ -697,8 +694,6 @@ function PaseDeEstaVisita({
           {vistoBoton()}
         </div>
         {vivo}
-        {/* La ficha se abre encima del pase y al cerrarla sigue en el mismo paciente. */}
-        <FichaEncima p={ficha} alCerrar={() => setFichaDe(null)} reducido={reducido} />
       </div>
     );
 
@@ -708,7 +703,6 @@ function PaseDeEstaVisita({
       <div
         ref={ancho === true ? raiz : undefined}
         className="hidden [@media(min-width:768px)_and_(min-height:500px)]:block"
-        style={ficha && escritorio ? { paddingRight: ANCHO_INSPECTOR + 8 } : undefined}
       >
         <Pantalla
           titulo="Pase de visita"
@@ -793,12 +787,29 @@ function PaseDeEstaVisita({
           </div>
           {vivo}
         </Pantalla>
-        <PanelFicha p={ficha} alCerrar={() => setFichaDe(null)} volverEtiqueta="Pase" />
       </div>
     );
 
   // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno).
   const firmaActual = actual ? actual.pendientes.map((x) => x.id).join(",") : "";
+
+  const listaTarjeta = useMemo(
+    () => ({
+      titulo: "Pase de visita",
+      subtitulo: `${lista.length - faltan} de ${lista.length} vistos`,
+      pacientes: lista,
+      visto: (id: string) => vistoMio(id) !== null,
+    }),
+    [lista, faltan, vistoMio],
+  );
+  const elegirEnTarjeta = useCallback(
+    (id: string) => {
+      setFichaDe(id);
+      const i = lista.findIndex((p) => p.estancia_id === id);
+      if (i >= 0) irA(i, true);
+    },
+    [lista, irA],
+  );
 
   const idsEvidencia = useMemo(
     () =>
@@ -816,6 +827,15 @@ function PaseDeEstaVisita({
         {mesa}
         {pantallaTelefono}
       </ProveedorHistorialPase>
+      {/* La tarjeta del paciente encima del pase: se pasa de paciente con la lista del pase (y
+          el pase la sigue); al cerrarla, el pase queda en ese paciente. */}
+      <TarjetaPaciente
+        p={ficha}
+        lista={listaTarjeta}
+        alElegir={elegirEnTarjeta}
+        alCerrar={() => setFichaDe(null)}
+        volverEtiqueta="Pase"
+      />
       {actual ? (
         // ENGANCHE a1: «＋ Pendiente» usa el diálogo de la ficha (con «¿Para un residente?» y
         // «Prioritario» del jefe, y la asignación del médico de base). Cuando el pendiente traiga
@@ -971,75 +991,5 @@ function FinDelPase({
         </EnlaceTransicion>
       ) : null}
     </div>
-  );
-}
-
-/**
- * La ficha encima del pase en el teléfono: entra de lado (sin animar con movimiento reducido) y
- * al cerrarla se sigue en el mismo paciente. Es la misma ficha de siempre.
- */
-function FichaEncima({
-  p,
-  alCerrar,
-  reducido,
-}: {
-  p: PacienteDelCenso | null;
-  alCerrar: () => void;
-  reducido: boolean;
-}): ReactNode {
-  const volver = useRef<HTMLButtonElement>(null);
-  const hoja = useRef<HTMLElement>(null);
-  const abierta = p !== null;
-  useEffect(() => {
-    if (!abierta) return;
-    volver.current?.focus({ preventScroll: true });
-    // Entra de lado con la curva de la app; con movimiento reducido, aparece.
-    if (!reducido)
-      hoja.current?.animate([{ transform: "translateX(100%)" }, { transform: "none" }], {
-        duration: 320,
-        easing: "cubic-bezier(0.2, 0.9, 0.3, 1)",
-      });
-  }, [abierta, reducido]);
-  useEffect(() => {
-    if (!p) return;
-    const alTeclear = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
-        e.preventDefault();
-        alCerrar();
-      }
-    };
-    window.addEventListener("keydown", alTeclear);
-    return () => window.removeEventListener("keydown", alTeclear);
-  }, [p, alCerrar]);
-  if (!p) return null;
-  return (
-    <section
-      ref={hoja}
-      role="dialog"
-      aria-label={`Ficha de ${p.paciente.nombre}`}
-      data-ficha-pase=""
-      className="absolute inset-0 z-10 flex flex-col bg-fondo pt-[var(--zona-superior)]"
-    >
-      <div className="vidrio vidrio-barra flex h-11 shrink-0 items-center gap-2 px-2">
-        <button
-          ref={volver}
-          type="button"
-          onClick={alCerrar}
-          className="boton-resorte inline-flex h-11 items-center gap-0.5 px-1 text-cuerpo text-acento"
-        >
-          <Icono nombre="chevron-derecha" tamano={18} grosor={2.6} className="rotate-180" />
-          Pase
-        </button>
-        <span className="min-w-0 flex-1 truncate text-center text-encabezado text-texto">
-          {p.paciente.nombre}
-        </span>
-        <span className="w-16" />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <LimiteFicha clave={p.estancia_id}>
-          <Ficha p={p} />
-        </LimiteFicha>
-      </div>
-    </section>
   );
 }

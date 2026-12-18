@@ -20,6 +20,7 @@ import {
   sembrarCensoIngreso,
 } from "./apoyo/censo";
 import { fotoDeHoja, jpegDePdf, pasoRecorte, revisarPdf, usarRecorte } from "./apoyo/recorte";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
  * Laboratorios por batería (docs/decisiones/2026-11-30-prueba-jefe-otro-servicio-labs-programar.md,
@@ -324,13 +325,9 @@ test("completar protocolo: «Hoy» abre la batería con lo que falta marcado", a
 async function fichaEstudios(page: Page, estanciaId: string, nombre: string) {
   await page.goto(`/censo?paciente=${estanciaId}`);
   await page.waitForLoadState("load");
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(f).toBeVisible({ timeout: 20_000 });
-  const r = f.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await r.evaluate((x: HTMLInputElement) => x.click());
-  await expect(r).toBeChecked();
+  await abrirBloque(f, "laboratorios");
   await expect(f.locator("[data-baterias]")).toBeVisible();
   return f;
 }

@@ -94,7 +94,7 @@ test("capturas de la integración de estados con la demo", async ({ browser }) =
     await sinAviso(page);
     await page.locator("[data-estado-ficha]:visible").first().waitFor();
     await foto(page, `${ancho}-02-ficha-completar-protocolo`);
-    await page.getByRole("button", { name: /^Más/ }).first().click();
+    await page.getByRole("button", { name: "Abrir todo" }).first().click();
     const voluntaria = page.getByRole("link", { name: /^Alta voluntaria/ }).first();
     await voluntaria.waitFor();
     await voluntaria.scrollIntoViewIfNeeded();
