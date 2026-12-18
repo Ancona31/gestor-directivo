@@ -67,21 +67,25 @@ const datos = (extra: Partial<DatosEmbudoIngreso> = {}): DatosEmbudoIngreso => (
   ...extra,
 });
 
-/** Un ingreso por urgencias con dos cosas por hacer después: reasignar tratante y un pendiente. */
+/** Un ingreso por urgencias con algo por hacer después: reasignar el tratante. */
 const conPasos = () =>
   datos({
-    dx: null,
+    dx: {
+      cie10: "T14.2",
+      texto: "Fractura de región no especificada del cuerpo",
+      admiteLado: false,
+      mayor: false,
+    },
     lado: null,
     medico: { id: "m2", nombre: "Dr. Prueba Dos", fuente: "manual" },
   });
 const LLAMADAS_CON_PASOS = [
   "rpc:config_censo",
   "rpc:fn_ingresar_paciente",
-  "rpc:fn_pendientes_diagnostico",
   "rpc:fn_reasignar_medico_tratante",
   "from:estancias",
 ];
-const HECHOS_CON_PASOS = ["pendientes_diagnostico", "reasignar"];
+const HECHOS_CON_PASOS = ["reasignar"];
 
 describe("ingreso completo (sin pantalla)", () => {
   it("sin complemento diagnóstico: rechaza sin llamar a la base", async () => {
@@ -91,6 +95,20 @@ describe("ingreso completo (sin pantalla)", () => {
       datos: datos({ complemento: "  " }),
     });
     expect(r).toEqual({ ok: false, codigo: "dato", error: "Falta el complemento diagnóstico." });
+    expect(llamadas).toEqual([]);
+  });
+
+  it("1137: sin código CIE-10 rechaza sin llamar a la base", async () => {
+    const { cliente, llamadas } = clienteFalso();
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves,
+      datos: datos({ dx: null, lado: null }),
+    });
+    expect(r).toEqual({
+      ok: false,
+      codigo: "dato",
+      error: "Falta el código CIE-10 del diagnóstico: búscalo y elígelo.",
+    });
     expect(llamadas).toEqual([]);
   });
 
@@ -233,7 +251,7 @@ describe("ingreso completo (sin pantalla)", () => {
     const { cliente, llamadas, args } = clienteFalso({ fn_ingresar_paciente: ingresoCreado });
     const r = await confirmarIngresoCompleto(cliente, "servicio-1", { claves, datos: conPasos() });
     expect(llamadas).toEqual(LLAMADAS_CON_PASOS);
-    expect(args.fn_pendientes_diagnostico).toEqual({ p_estancia: ESTANCIA });
+    expect(args.fn_reasignar_medico_tratante).toBeDefined();
     expect(r.ok && r.valor.hechos).toEqual(HECHOS_CON_PASOS);
   });
 
@@ -301,7 +319,7 @@ describe("ingreso completo (sin pantalla)", () => {
       ok: false,
       codigo: "regla",
       error: "Regla de prueba.",
-      parcial: { estanciaId: ESTANCIA, hechos: ["pendientes_diagnostico"] },
+      parcial: { estanciaId: ESTANCIA, hechos: [] },
     });
   });
 });

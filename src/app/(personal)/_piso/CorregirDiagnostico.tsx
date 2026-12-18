@@ -6,6 +6,7 @@ import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   COMPLEMENTO_MAX,
   ETIQUETA_LADO,
+  complementoDeCodigoValido,
   complementoValido,
   formatoDiagnostico,
   ladoDeTexto,
@@ -15,6 +16,7 @@ import {
   useBuscadorDiagnosticos,
   useDiagnosticosFrecuentes,
 } from "@/componentes/censo/useBuscadorDiagnosticos";
+import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
 import { corregirDiagnosticoAccion } from "./acciones";
 import { usePiso } from "./contexto";
 
@@ -28,8 +30,8 @@ interface Codigo {
 }
 
 /**
- * Corregir el diagnóstico desde la ficha (decisión del 30-nov): el complemento (obligatorio) y el
- * código CIE-10 del catálogo. El lado se pide solo si el código lo admite y el texto no lo dice.
+ * Corregir el diagnóstico desde la ficha (decisión del 30-nov): el complemento y el código CIE-10
+ * del catálogo, los dos obligatorios (1137: ningún diagnóstico queda sin código). El lado se pide solo si el código lo admite y el texto no lo dice.
  * La base lo deja en la auditoría y cierra los pendientes "Anotar código CIE-10" y "Escribir
  * complemento diagnóstico".
  */
@@ -83,7 +85,16 @@ export function CorregirDiagnostico({
   const ladoEfectivo: LadoDiagnostico | null =
     lado ?? ladoDeTexto(complemento) ?? (mismoCodigo ? (p.diagnostico.lado ?? null) : null);
   const pideLado = Boolean(codigo?.admiteLado);
-  const listo = complementoValido(complemento) && (!pideLado || ladoEfectivo !== null);
+  // La regla de la base (app.fn_corregir_diagnostico, 1137): con código y con un complemento que
+  // no sea solo el nombre oficial de ese código.
+  const repiteOficial =
+    complementoValido(complemento) &&
+    !complementoDeCodigoValido(complemento, codigo?.descripcion ?? null);
+  const listo =
+    Boolean(codigo) &&
+    complementoValido(complemento) &&
+    !repiteOficial &&
+    (!pideLado || ladoEfectivo !== null);
   const vista = formatoDiagnostico({
     cie10: codigo?.cie10,
     complemento,
@@ -135,8 +146,19 @@ export function CorregirDiagnostico({
     >
       <div className="flex flex-col gap-4">
         <Campo
-          etiqueta="Complemento diagnóstico"
-          ayuda="Como lo maneja el servicio, p. ej. «Fractura de olécranon derecho»."
+          etiqueta={
+            <>
+              Complemento diagnóstico{" "}
+              <span className="font-normal" data-explicacion-complemento="">
+                {EXPLICACION_COMPLEMENTO.cie10}
+              </span>
+            </>
+          }
+          ayuda={
+            repiteOficial
+              ? "No puede ser solo el nombre del código: escríbelo con tus palabras (lado, grado, nivel o clasificación)."
+              : "Como lo maneja el servicio, p. ej. «Fractura de olécranon derecho»."
+          }
           value={complemento}
           onChange={(e) => {
             setComplemento(e.target.value);
@@ -157,7 +179,7 @@ export function CorregirDiagnostico({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               autoComplete="off"
-              ayuda={codigo ? undefined : "Opcional por ahora: sin código queda como pendiente."}
+              ayuda={codigo ? undefined : "Obligatorio: búscalo y elígelo."}
             />
             {lista.length > 0 ? (
               <Lista titulo={consulta ? undefined : "Frecuentes en ortopedia"}>

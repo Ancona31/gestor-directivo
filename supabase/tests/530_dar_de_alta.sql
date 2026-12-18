@@ -133,7 +133,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_dar_de_alta(%L, 31)$q$, e)) like '22023:%';
   assert pg_temp.error_de(format($q$select app.fn_dar_de_alta(%L, 0)$q$, gen_random_uuid())) like 'P0002:%';
   -- Un paciente con protocolo (no está en evolución): no.
-  e := pg_temp.guardar('protocolo', (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  e := pg_temp.guardar('protocolo', (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Protocolo', p_via_ingreso => 'urgencias', p_nss => '5300000002',
     p_agregado => '1M1980OR', p_diagnostico_texto => 'Fractura de tobillo', p_cama => '102',
     p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false,
@@ -266,7 +266,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_cancelar_alta(%L)$q$, pg_temp.k('a_alta2'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_cambiar_fecha_alta(%L, 1)$q$, pg_temp.k('a_alta2'))) like 'P0002:%';
   -- Su propia alta, con la misma clave que usó A: la clave es por servicio.
-  b := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Vecina',
+  b := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Vecina',
          p_via_ingreso => 'urgencias', p_nss => '5300000009', p_agregado => '1M1960OR',
          p_diagnostico_texto => 'Fractura de C6 estable', p_cama => '201', p_comorbilidades => '{}',
          p_sin_alergias_conocidas => true, p_anticoagulante => false, p_requiere_protocolo => false) ->> 'estancia_id')::uuid;

@@ -8,6 +8,7 @@
  * Resumen se ve como antes, sin esta parte.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerResolverProcedimiento } from "@/lib/datos/procedimiento-oficial";
 import { fechaDelDia } from "@/lib/dominio/hoy/programacion";
 import type { SuspensionDelPiso } from "@/lib/dominio/hoy/tablero";
 
@@ -95,9 +96,12 @@ export async function leerSuspendidasDelPiso(
     );
     if (!cirugias.size) return [];
     const lista = [...cirugias.values()];
-    const codigos = unicos(lista.map((c) => c.procedimiento_planeado_cie9));
-    const catalogo = unicos(lista.map((c) => c.procedimiento_planeado_id));
-    const [estancias, pacientes, cie9, procs] = await Promise.all([
+    const planeado = (c: FilaCirugia) => ({
+      texto: c.procedimiento_planeado_texto,
+      id: c.procedimiento_planeado_id,
+      cie9: c.procedimiento_planeado_cie9,
+    });
+    const [estancias, pacientes, resolver] = await Promise.all([
       cliente
         .from("estancias")
         .select("id, cama")
@@ -106,12 +110,7 @@ export async function leerSuspendidasDelPiso(
         .from("pacientes")
         .select("id, nombre_completo")
         .in("id", unicos(lista.map((c) => c.paciente_id))),
-      codigos.length
-        ? cliente.from("cat_cie9").select("codigo, descripcion").in("codigo", codigos)
-        : null,
-      catalogo.length
-        ? cliente.from("cat_procedimientos").select("id, nombre").in("id", catalogo)
-        : null,
+      leerResolverProcedimiento(cliente, lista.map(planeado)),
     ]);
     const camaDe = new Map(
       ((estancias.data ?? []) as { id: string; cama: string | null }[]).map((e) => [e.id, e.cama]),
@@ -134,15 +133,6 @@ export async function leerSuspendidasDelPiso(
         p.fecha.slice(0, 10),
       ]),
     );
-    const cie9De = new Map(
-      ((cie9?.data ?? []) as { codigo: string; descripcion: string }[]).map((x) => [
-        x.codigo,
-        x.descripcion,
-      ]),
-    );
-    const procDe = new Map(
-      ((procs?.data ?? []) as { id: string; nombre: string }[]).map((x) => [x.id, x.nombre]),
-    );
     const out: SuspensionDelPiso[] = [];
     for (const s of suspensiones) {
       const c = cirugias.get(s.cirugia_id);
@@ -156,12 +146,8 @@ export async function leerSuspendidasDelPiso(
         fecha,
         cama: camaDe.get(c.estancia_id) ?? null,
         nombre: nombreDe.get(c.paciente_id) ?? "Paciente",
-        // Como el censo: lo escrito; si no, el catálogo del servicio; si no, la CIE-9.
-        procedimiento:
-          texto(c.procedimiento_planeado_texto) ??
-          (c.procedimiento_planeado_id ? procDe.get(c.procedimiento_planeado_id) : null) ??
-          (c.procedimiento_planeado_cie9 ? cie9De.get(c.procedimiento_planeado_cie9) : null) ??
-          null,
+        // Como el censo (1137): lo escrito; si no, el nombre oficial de su código.
+        procedimiento: resolver(planeado(c)).nombre || null,
         causa: s.causa,
         detalle: texto(s.detalle),
         queFalta: texto(s.que_falta),

@@ -56,6 +56,7 @@ async function servicio(nombre: string) {
   const j = await sembrarJefatura();
   const dispositivo = await dispositivoDe(j.servicioId, j.residente);
   const { data, error } = await dispositivo.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: crypto.randomUUID(),
     p_nombre_completo: nombre,
     p_via_ingreso: "urgencias",

@@ -49,6 +49,7 @@ async function escenario(): Promise<{ j: Jefatura; estanciaId: string; paciente:
   const d = await dispositivoDe(j.servicioId, j.residente);
   const paciente = `Paciente Prueba Ajustes ${sufijo}`;
   const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: randomUUID(),
     p_nombre_completo: paciente,
     p_via_ingreso: "urgencias",

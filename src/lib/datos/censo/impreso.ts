@@ -14,6 +14,7 @@
  */
 import type { PacienteDelCenso, CensoDelDia } from "./lectura";
 import { ETIQUETA_PENDIENTE } from "@/lib/dominio/censo/etiquetas";
+import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import {
   estadoProgramar,
   leyendasDeListo,
@@ -173,7 +174,9 @@ export function textoCirugia(p: PacienteDelCenso): string | null {
   if (!c) return null;
   const dia = (iso: string | null | undefined) =>
     iso ? fechaMerida(new Date(iso)).slice(5).split("-").reverse().join("/") : null;
-  const que = c.procedimiento?.trim() || null;
+  // Con su código (1137), como el diagnóstico.
+  const que =
+    formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento }) || null;
   if (c.estado === "realizada") {
     const cuando = dia(c.entrada_quirofano ?? c.salida_quirofano);
     return [cuando ? `Operado ${cuando}` : "Operado", que].filter(Boolean).join(": ");
@@ -299,9 +302,16 @@ function cirugiaPrevia(c: CensoDelDia["cirugiasDiaPrevio"][number]): CirugiaDiaP
     id: c.cirugia_id,
     cama: c.cama,
     paciente: c.paciente,
-    planeada: c.planeada ?? c.realizada ?? "Sin registrar",
+    // Con su código (1137), como el diagnóstico.
+    planeada: c.planeada
+      ? formatoProcedimiento({ cie9: c.planeada_cie9, texto: c.planeada })
+      : c.realizada
+        ? formatoProcedimiento({ cie9: c.realizada_cie9, texto: c.realizada })
+        : "Sin registrar",
     fueLaPlaneada: c.fue_la_planeada ?? c.realizada === null,
-    realizada: c.realizada,
+    realizada: c.realizada
+      ? formatoProcedimiento({ cie9: c.realizada_cie9, texto: c.realizada })
+      : c.realizada,
     cirujano: c.cirujano ?? null,
     sangradoMl: c.sangrado_ml,
     // El modelo aún no guarda complicaciones ni material: la columna no se imprime.

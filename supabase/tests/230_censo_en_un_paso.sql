@@ -36,6 +36,10 @@
 -- 0960 (Ángel, 11 dic) también: Hb menor del corte de transfusión y glucosa no operable son rojo con
 -- su número y detienen «Programar» (primero); el programado trae `labs_alterados`. Marcado «0960».
 --
+-- 1137 (el código CIE-9 junto al procedimiento) también: el renglón y el censo del día traen
+-- `procedimiento_cie9`, `planeada_cie9` y `realizada_cie9`, y el procedimiento sin complemento sale
+-- con el nombre oficial de su código antes que el de la lista. Las copias lo llevan (marcado «1137»).
+--
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
 -- esperada…) en su versión VIGENTE: si alguien cambia una sin la otra, esta prueba falla.
@@ -185,10 +189,14 @@ AS $function$
                'id', c.id, 'estado', c.estado, 'entrada_quirofano', c.entrada_quirofano,
                'salida_quirofano', c.salida_quirofano, 'sangrado_ml', c.sangrado_ml,
                'mayor', pg_temp.cirugia_hb_control(c),
-               'procedimiento', coalesce(c.procedimiento_realizado_texto,
-                                         (select p.nombre from public.cat_procedimientos p where p.id = c.procedimiento_realizado_id),
-                                         c.procedimiento_planeado_texto,
-                                         (select p.nombre from public.cat_procedimientos p where p.id = c.procedimiento_planeado_id)),
+               -- 1137: sin complemento, el nombre oficial del código va antes que el de la lista.
+               'procedimiento', coalesce(app.procedimiento_de_cirugia(c.procedimiento_realizado_texto, c.procedimiento_realizado_id,
+                                                                      c.procedimiento_realizado_cie9),
+                                         app.procedimiento_de_cirugia(c.procedimiento_planeado_texto, c.procedimiento_planeado_id,
+                                                                      c.procedimiento_planeado_cie9)),
+               -- 1137: el código del procedimiento mostrado.
+               'procedimiento_cie9', app.cie9_de_cirugia_mostrada(c.procedimiento_realizado_texto, c.procedimiento_realizado_id,
+                                       c.procedimiento_realizado_cie9, c.procedimiento_planeado_cie9, c.procedimiento_planeado_id),
                'fecha_programada', (select cp.fecha_cirugia from public.cirugia_preparacion cp where cp.cirugia_id = c.id),
                'salida', (select jsonb_build_object('salida', so.salida, 'motivo', so.motivo, 'creado_en', so.creado_en)
                             from public.salidas_operado so where so.cirugia_id = c.id
@@ -263,9 +271,15 @@ select jsonb_build_object(
              'cirugia_id', c.id, 'estancia_id', c.estancia_id, 'paciente', pa.nombre_completo,
              'cama', e.cama, 'estancia_activa', e.id is not null and e.egreso_en is null,
              'estado_paciente', e.estado,
-             'planeada', coalesce(c.procedimiento_planeado_texto, pp.nombre),
+             -- 1137: sin complemento, el nombre oficial del código va antes que el de la lista.
+             'planeada', app.procedimiento_de_cirugia(c.procedimiento_planeado_texto, c.procedimiento_planeado_id,
+                                                      c.procedimiento_planeado_cie9),
              'fue_la_planeada', c.fue_la_planeada,
-             'realizada', coalesce(c.procedimiento_realizado_texto, pr.nombre),
+             'realizada', app.procedimiento_de_cirugia(c.procedimiento_realizado_texto, c.procedimiento_realizado_id,
+                                                       c.procedimiento_realizado_cie9),
+             -- 1137: los códigos de lo planeado y lo realizado.
+             'planeada_cie9', app.cie9_de_cirugia(c.procedimiento_planeado_cie9, c.procedimiento_planeado_id),
+             'realizada_cie9', app.cie9_de_cirugia(c.procedimiento_realizado_cie9, c.procedimiento_realizado_id),
              'mayor', pg_temp.cirugia_hb_control(c),
              'sangrado_ml', c.sangrado_ml, 'sangrado', c.sangrado, 'paciente_estable', c.paciente_estable,
              'entrada_quirofano', c.entrada_quirofano, 'salida_quirofano', c.salida_quirofano,

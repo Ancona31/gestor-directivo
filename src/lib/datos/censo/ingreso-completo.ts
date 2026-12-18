@@ -25,7 +25,6 @@ import {
   iniciarManejoConjunto,
   marcarCirugiaMayor,
   marcarSalidaOperado,
-  pendientesDeDiagnostico,
   resolverPendiente,
   pacientePorNss,
   urgenciaDelIngreso,
@@ -218,11 +217,17 @@ export async function confirmarIngresoCompleto(
     !["urgencias", "posquirurgico", "otro_servicio", "consulta_externa"].includes(datos.via)
   )
     return { ok: false, codigo: "dato", error: "El envío llegó incompleto. Intenta de nuevo." };
-  // El complemento diagnóstico es obligatorio (el código CIE-10 puede quedar para después). La
-  // base también lo exige (1127: sin complemento rechaza el ingreso); aquí se valida antes para
-  // dar el mensaje sin ir a la base.
+  // El complemento diagnóstico y el código CIE-10 son obligatorios (1127 y 1137: «el código es
+  // obligatorio en todos lados»). La base también los exige (app.fn_ingresar_paciente rechaza el
+  // ingreso sin ellos); aquí se valida antes para dar el mensaje sin ir a la base.
   if (!complementoOk({ complemento: String(datos.complemento ?? "") }))
     return { ok: false, codigo: "dato", error: "Falta el complemento diagnóstico." };
+  if (!datos.dx || typeof datos.dx.cie10 !== "string" || !datos.dx.cie10.trim())
+    return {
+      ok: false,
+      codigo: "dato",
+      error: "Falta el código CIE-10 del diagnóstico: búscalo y elígelo.",
+    };
   // La urgencia sin programar que se registra en Quirófano lleva el complemento del procedimiento
   // (obligatorio; no el nombre oficial del código). Se valida antes de ingresar para no dejar el
   // ingreso hecho y la urgencia sin registrar; la regla que manda es la de app.fn_solicitar_urgencia.
@@ -306,9 +311,6 @@ export async function confirmarIngresoCompleto(
               ? { pedido: a.datos.pedido.map((x) => String(x).slice(0, 60)).slice(0, 8) }
               : undefined,
           });
-          break;
-        case "pendientes_diagnostico":
-          await pendientesDeDiagnostico(cliente, estanciaId);
           break;
         case "cirugia_mayor":
           await marcarCirugiaMayor(cliente, a.cirugiaId, a.mayor);

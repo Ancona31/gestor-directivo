@@ -102,11 +102,11 @@ select app.declarar_personal('00000000-0000-0000-0000-0000000060c3');
 do $$
 declare v jsonb;
 begin
-  v := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 60',
+  v := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 60',
     p_via_ingreso => 'urgencias', p_nss => '6000000001', p_agregado => '1M1970OR',
     p_diagnostico_texto => 'Fractura', p_cama => '301-A');
   insert into k values ('internado', (v ->> 'estancia_id')::uuid);
-  v := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 61',
+  v := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 61',
     p_via_ingreso => 'urgencias', p_nss => '6000000002', p_agregado => '2F1960OR',
     p_diagnostico_texto => 'Fractura', p_cama => '302-B', p_comorbilidades => array['hipertension'],
     p_anticoagulante => true, p_anticoagulante_detalle => 'Enoxaparina');
@@ -169,7 +169,7 @@ declare
   antes uuid := (app.datos_para_ingreso() -> 'siguiente_rol' ->> 'id')::uuid;
   v jsonb;
 begin
-  v := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 62',
+  v := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 62',
     p_via_ingreso => 'urgencias', p_nss => '6000000003', p_agregado => '1M1980OR', p_diagnostico_texto => 'Fractura');
   assert (v ->> 'medico_tratante_id')::uuid = antes, 'el anunciado es el que asignó el rol';
   assert (app.datos_para_ingreso() -> 'siguiente_rol' ->> 'id')::uuid <> antes, 'y el rol avanzó';

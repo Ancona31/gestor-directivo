@@ -197,7 +197,7 @@ begin
   perform pg_temp.guardar('e_titular', (r ->> 'estancia_id')::uuid);
 
   -- Doble envío (misma clave): misma estancia, nada nuevo.
-  r2 := app.fn_ingresar_paciente(
+  r2 := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e001',
     p_nombre_completo => 'José Pérez Ñúñez', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_nss => '12345678903', p_agregado => '1M1980OR', p_edad_al_ingreso => 70);
@@ -206,7 +206,7 @@ begin
   assert (select count(*) from public.pacientes) = 1;
 
   -- Otro envío (clave perdida) del mismo paciente: devuelve su estancia activa.
-  r2 := app.fn_ingresar_paciente(
+  r2 := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e002',
     p_nombre_completo => 'José Pérez', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_nss => '12345678903', p_agregado => '1M1980OR', p_edad_al_ingreso => 70);
@@ -221,7 +221,7 @@ begin
   assert (select nombre_completo from public.pacientes) = 'José Pérez Ñúñez', 'el nombre registrado manda';
 
   -- Beneficiaria: mismo NSS, otro agregado → otra persona.
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e003',
     p_nombre_completo => 'María López', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'consulta_externa',
     p_nss => '12345678903', p_agregado => '2F1985OR', p_edad_al_ingreso => 40);
@@ -231,13 +231,13 @@ begin
   perform pg_temp.guardar('e_beneficiaria', (r ->> 'estancia_id')::uuid);
 
   -- Provisional (sin NSS): desde 0016 solo el jefe, con p_sin_afiliacion (ver abajo).
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Desconocido Urgencias',
     p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias', p_edad_al_ingreso => 30,
     p_sin_afiliacion => true)$q$) like '42501:%jefe%', 'el residente no ingresa sin afiliación';
 
   -- CURP: edad, sexo y fecha de nacimiento salen de ella.
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e005',
     p_nombre_completo => 'Gloria Hernández', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_nss => '00000000000', p_agregado => '1F1956OR', p_curp => 'hegg560427mvzrrl04', p_ingreso_en => timestamptz '2026-04-27 12:00-06');
@@ -252,7 +252,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
 declare r jsonb;
 begin
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e004',
     p_nombre_completo => 'Desconocido Urgencias', p_diagnostico_texto => 'Politrauma',
     p_via_ingreso => 'urgencias', p_edad_al_ingreso => 30, p_sin_afiliacion => true,
@@ -267,24 +267,24 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 -- Rechazos con mensaje
 do $$
 begin
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'NSS Malo', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_nss => '12345678904', p_agregado => '1M1990OR', p_edad_al_ingreso => 30)$q$) like '22023:%verificador%', 'NSS inválido';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Sin Afiliación', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias')$q$)
     like '22023:%NSS y el agregado%', 'sin NSS ni agregado';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => null, p_nombre_completo => 'Sin Clave', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_edad_al_ingreso => 30)$q$) like '22023:%', 'sin clave de idempotencia';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Grave Sin Motivo',
     p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias', p_edad_al_ingreso => 30, p_nss => '5555555555', p_agregado => '1M1990OR', p_grave => true)$q$) like '22023:%', 'grave sin motivo';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Futuro', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_edad_al_ingreso => 30, p_nss => '5555555555', p_agregado => '1M1990OR', p_ingreso_en => now() + interval '1 day')$q$) like '22023:%', 'ingreso futuro';
   assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Dx Inexistente', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
-    p_edad_al_ingreso => 30, p_nss => '5555555555', p_agregado => '1M1990OR', p_diagnostico_cie10 => 'A00.5')$q$) like '23503:%', 'diagnóstico fuera del catálogo';
+    p_edad_al_ingreso => 30, p_nss => '5555555555', p_agregado => '1M1990OR', p_diagnostico_cie10 => 'A00.5')$q$) like '22023:%catálogo%', 'diagnóstico fuera del catálogo (desde 1137 lo dice la regla, antes que la llave)';
 end $$;
 
 -- El personal no escribe directo lo delicado
@@ -429,7 +429,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 declare r jsonb;
 begin
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e101', p_nombre_completo => 'Ramón Reingreso',
     p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias', p_nss => '22222222220', p_agregado => '1M1946OR', p_edad_al_ingreso => 80,
     p_ingreso_en => now() - interval '100 days');
@@ -446,7 +446,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 declare r jsonb;
 begin
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e102', p_nombre_completo => 'Ramón Reingreso',
     p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias', p_nss => '22222222220', p_agregado => '1M1946OR', p_edad_al_ingreso => 80,
     p_ingreso_en => now() - interval '70 days');
@@ -465,7 +465,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 declare r jsonb;
 begin
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e103', p_nombre_completo => 'Ramón Reingreso',
     p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias', p_nss => '22222222220', p_agregado => '1M1946OR', p_edad_al_ingreso => 80,
     p_ingreso_en => now() - interval '20 days');
@@ -700,11 +700,11 @@ begin
   assert (select count(*) from public.pacientes) = 0, 'b3 no ve pacientes de A';
   assert (select count(*) from public.estancias) = 0;
   -- El titular está internado en A: b3 no puede abrirle otra estancia
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'José Pérez', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_nss => '12345678903', p_agregado => '1M1980OR', p_edad_al_ingreso => 70)$q$) like 'P0001:%otro servicio%';
   -- Gloria (egresada de A) ingresa a b3: misma persona, sin reingreso contra A
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e201', p_nombre_completo => 'Gloria H.',
     p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias', p_nss => '00000000000', p_agregado => '1F1956OR', p_edad_al_ingreso => 70);
   assert r ->> 'resultado' = 'creada', r::text;
@@ -723,7 +723,7 @@ begin
   assert (select count(*) from public.incapacidades) = 0, 'quirófano no ve incapacidades';
   assert pg_temp.error_de($q$update public.estancias set cama = 'Q'$q$) like '42501:%';
   assert pg_temp.error_de($q$update public.cirugias set consumo_por_enfermeria = true$q$) like '42501:%';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Quirófano', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
     p_edad_al_ingreso => 30)$q$) like '42501:%';
   assert pg_temp.error_de(format('select pg_temp.egresar(%L, %L)', pg_temp.k('r3'), 'alta')) like '42501:%';
@@ -743,7 +743,7 @@ begin
     assert (select count(*) from public.incapacidades) = 0;
     assert (select count(*) from public.v_incapacidades_dias) = 0;
     assert pg_temp.error_de($q$update public.estancias set cama = 'K'$q$) like '42501:%';
-    assert pg_temp.error_de($q$select app.fn_ingresar_paciente(
+    assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
       p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Intruso', p_diagnostico_texto => 'Fractura', p_via_ingreso => 'urgencias',
       p_edad_al_ingreso => 30)$q$) like '42501:%', 'ingreso: ' || coalesce(quien::text, 'sin sesión');
     assert pg_temp.error_de(format('select app.fn_deshacer_egreso(%L)', pg_temp.k('e_beneficiaria')))

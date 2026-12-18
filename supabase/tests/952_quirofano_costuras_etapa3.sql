@@ -82,7 +82,7 @@ language sql security definer as $$ select * from public.estancias where id = es
 create or replace function pg_temp.ingresar(nombre text, nss text, agregado text, via public.via_ingreso,
                                             protocolo boolean default true) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => nombre,
     p_via_ingreso => via, p_nss => nss, p_agregado => agregado, p_diagnostico_texto => 'Fractura de prueba',
     p_ingreso_en => now() - interval '1 hour', p_comorbilidades => '{}', p_sin_alergias_conocidas => true,
     p_anticoagulante => false, p_requiere_protocolo => protocolo) ->> 'estancia_id')::uuid

@@ -484,7 +484,11 @@ begin
     p_nss => v_nss,
     p_agregado => (1 + p.n % 4)::text || p.sexo::text || v_anio::text || (array['OR', 'ES', 'PE'])[1 + p.n % 3],
     p_edad_al_ingreso => p.edad, p_sexo => p.sexo, p_cama => v_cama, p_ingreso_en => p_ingreso,
-    p_diagnostico_cie10 => p.cie10, p_lado => p.lado, p_diagnostico_texto => p.complemento,
+    -- Desde 1137 la base exige el código al ingresar: el paciente «sin código» (8) ingresa con uno
+    -- de paso (S62.4, varios metacarpianos, derecho) y, ya ingresado, se le quita (más abajo).
+    p_diagnostico_cie10 => coalesce(p.cie10, 'S62.4'),
+    p_lado => case when p.cie10 is null then 'derecho'::public.lado_diagnostico else p.lado end,
+    p_diagnostico_texto => p.complemento,
     p_comorbilidades => coalesce(p.cronicas, '{}'),
     p_comorbilidad_otra => case when 'otra' = any (p.cronicas) then 'Enfermedad renal crónica' end,
     p_alergias => coalesce(p.alergias, '{}'), p_sin_alergias_conocidas => p.alergias is null,
@@ -502,6 +506,12 @@ begin
     p_envio_tercer_nivel_folio => case when p.escenario = 'tercer_nivel' then 'REF-DEMO-' || lpad(p.n::text, 4, '0') end,
     p_sin_contestar => case when p.escenario = 'recien_sin_contestar' then array['alergias'] else '{}'::text[] end);
   estancia := (r ->> 'estancia_id')::uuid;
+  -- Sin código en la tabla: queda como las estancias anteriores a 1137 (complemento sin código ni
+  -- lado), igual que el 23 de supabase/seed/semilla.sql; así se ve el pendiente del código.
+  if p.cie10 is null then
+    update public.estancias set diagnostico_cie10 = null, lado = null
+     where id = estancia and diagnostico_cie10 is not null;
+  end if;
   -- Lo que falte del diagnóstico (código o complemento) queda como pendiente, como en la app.
   perform app.fn_pendientes_diagnostico(estancia);
   -- Reparto desigual de la carga por tratante (lo hace el jefe en la app).

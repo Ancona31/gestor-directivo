@@ -108,7 +108,7 @@ declare
   e uuid;
   fila jsonb;
 begin
-  e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Confirmados',
+  e := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Confirmados',
          p_via_ingreso => 'urgencias', p_nss => '2230000001', p_agregado => '1M2000OR',
          p_diagnostico_texto => 'Fractura de radio', p_requiere_protocolo => false,
          p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false) ->> 'estancia_id')::uuid;

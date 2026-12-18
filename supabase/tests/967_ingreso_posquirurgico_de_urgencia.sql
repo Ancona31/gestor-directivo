@@ -196,7 +196,7 @@ declare
   e uuid;
 begin
   perform pg_temp.como(pg_temp.u('d6'));
-  e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente De Urgencias',
+  e := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente De Urgencias',
           p_via_ingreso => 'urgencias', p_nss => '9670000037', p_agregado => '1M1985OR',
           p_diagnostico_texto => 'Fractura de prueba', p_comorbilidades => '{}', p_sin_alergias_conocidas => true,
           p_anticoagulante => false, p_requiere_protocolo => true) ->> 'estancia_id')::uuid;

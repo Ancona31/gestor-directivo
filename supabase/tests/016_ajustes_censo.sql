@@ -52,7 +52,7 @@ $$;
 create or replace function pg_temp.ingresar(clave text, nss text, agregado text,
   via public.via_ingreso default 'urgencias', medico uuid default null) returns jsonb
 language sql as $$
-  select app.fn_ingresar_paciente(p_clave_idempotencia => clave::uuid, p_nombre_completo => 'Paciente ' || clave,
+  select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => clave::uuid, p_nombre_completo => 'Paciente ' || clave,
     p_via_ingreso => via, p_nss => nss, p_agregado => agregado, p_diagnostico_texto => 'Fractura',
     p_medico_tratante_id => medico)
 $$;
@@ -243,7 +243,7 @@ begin
     extract(year from app.fecha_merida(now()))::int + 1)) like '22023:%año%', 'año del agregado en el futuro';
   assert pg_temp.error_de($q$select pg_temp.ingresar(gen_random_uuid()::text, '44444444441', '1M1980OR')$q$)
     like '22023:%verificador%', 'NSS de 11 con verificador malo';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Sin Diagnóstico', p_via_ingreso => 'urgencias', p_nss => '4444444444',
     p_agregado => '1M1980OR')$q$) like '22023:%complemento diagnóstico%', 'sin diagnóstico';
   -- (1127) El código solo ya no basta: el complemento diagnóstico es obligatorio al ingresar.
@@ -251,26 +251,26 @@ begin
     p_nombre_completo => 'Solo Código', p_via_ingreso => 'urgencias', p_nss => '4444444444',
     p_agregado => '1M1980OR', p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho')$q$)
     like '22023:%complemento diagnóstico%', 'solo el código';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Sin Afiliación', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura de prueba',
     p_edad_al_ingreso => 30, p_sin_afiliacion => true)$q$) like '42501:%jefe%', 'la excepción es del jefe';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Comorbilidad Libre', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura de prueba',
     p_nss => '4444444444', p_agregado => '1M1980OR', p_comorbilidades => array['asma'])$q$) like '23514:%',
     'comorbilidad fuera de las opciones rápidas';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Estudio Raro', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura de prueba',
     p_nss => '4444444444', p_agregado => '1M1980OR', p_estudios_imagen => array['ultrasonido'])$q$) like '23514:%';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Detalle Sin Otro Servicio', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura de prueba',
     p_nss => '4444444444', p_agregado => '1M1980OR', p_via_ingreso_detalle => 'Medicina interna, cama 3')$q$)
     like '23514:%', 'detalle solo para otro servicio';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Vía Vieja', p_via_ingreso => 'reingreso', p_diagnostico_texto => 'Fractura de prueba',
     p_nss => '4444444444', p_agregado => '1M1980OR')$q$) like '22P02:%', 'reingreso ya no es una vía';
 
   -- Otro servicio con su detalle, envío a tercer nivel desde el ingreso
-  r := app.fn_ingresar_paciente(
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', 
     p_clave_idempotencia => '00000000-0000-0000-0000-00000000e006', p_nombre_completo => 'Luis Seis',
     p_via_ingreso => 'otro_servicio', p_via_ingreso_detalle => 'Medicina interna, cama 3',
     p_nss => '6666666666', p_agregado => '1M1950OR', p_diagnostico_texto => 'Fx de radio distal',
@@ -415,7 +415,7 @@ end $$;
 do $$
 declare r jsonb;
 begin
-  r := app.fn_ingresar_paciente(p_clave_idempotencia => '00000000-0000-0000-0000-00000000e015',
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => '00000000-0000-0000-0000-00000000e015',
     p_nombre_completo => 'Desconocido', p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Politrauma',
     p_edad_al_ingreso => 40, p_sin_afiliacion => true);
   assert (select provisional and nss is null and agregado is null from public.pacientes
@@ -589,7 +589,7 @@ do $$
 declare o record; ocupan integer; acargo integer; r jsonb;
 begin
   -- Un paciente a cargo, en cama de otro servicio
-  r := app.fn_ingresar_paciente(p_clave_idempotencia => '00000000-0000-0000-0000-00000000e050',
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => '00000000-0000-0000-0000-00000000e050',
     p_nombre_completo => 'Cama Ajena', p_via_ingreso => 'otro_servicio', p_via_ingreso_detalle => 'Interna, cama 9',
     p_nss => '5050505050', p_agregado => '1M1960OR', p_diagnostico_texto => 'Fx de tobillo');
   -- (0243) Ocupadas = camas propias: con cama y no ajena; el que espera cama no ocupa una. La

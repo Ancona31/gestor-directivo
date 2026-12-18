@@ -69,6 +69,7 @@ import {
   type TipoPendienteConFoto,
   lineaDeDemora,
   rutaYaSeFue,
+  formatoProcedimiento,
 } from "@/lib/dominio/censo";
 import {
   tarjetaAhora,
@@ -686,7 +687,9 @@ function Contenido({
       nombre: c.nombre,
       cama: c.cama,
       detalle: [
-        c.procedimiento ?? "Procedimiento sin capturar",
+        c.procedimiento
+          ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
+          : "Procedimiento sin capturar",
         ESTADO_CX[c.estado] ?? c.estado,
         // Suspendida o cancelada: con su motivo (Quirófano, 0940).
         c.estado === "suspendida" || c.estado === "cancelada"
@@ -1460,7 +1463,9 @@ function Contenido({
             [
               camaCorta(m.cama, m.estancia_id),
               m.nombre,
-              m.procedimiento,
+              m.procedimiento
+                ? formatoProcedimiento({ cie9: m.procedimiento_cie9, texto: m.procedimiento })
+                : null,
               m.anticoagulante ? `toma ${m.anticoagulante_detalle ?? "anticoagulante"}` : null,
             ]
               .filter(Boolean)
@@ -2470,7 +2475,10 @@ function Contenido({
                   ) : null}
                 </span>
                 <span className="text-pie text-texto-secundario">
-                  {m.procedimiento ?? "Procedimiento por definir"} · {fechaCorta(m.fecha_cirugia)}
+                  {m.procedimiento
+                    ? formatoProcedimiento({ cie9: m.procedimiento_cie9, texto: m.procedimiento })
+                    : "Procedimiento por definir"}{" "}
+                  · {fechaCorta(m.fecha_cirugia)}
                 </span>
               </div>
               <span

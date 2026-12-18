@@ -15,6 +15,7 @@
  *    son largos: «Medicina Interna · valoración preoperatoria», «6. Tratamiento especializado»).
  *  - `RenglonLista` (uno, se cierra al elegir) y `RenglonVarios` (varios, queda abierta).
  *  - `RenglonCampo` y `RenglonFecha`: campos con su etiqueta visible dentro del renglón.
+ *  - `RenglonFijo`: un dato fijo del paciente (diagnóstico, procedimiento proyectado), no editable.
  */
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { clases, Icono } from "@/componentes/ui";
@@ -452,6 +453,46 @@ export function RenglonCampo({
           className={clases(comunes.className, "min-h-7")}
         />
       )}
+      {ayuda ? (
+        <p id={`${id}-ayuda`} className="text-pie text-texto-secundario">
+          {ayuda}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Dato FIJO del paciente en su renglón (1137): la etiqueta arriba, chica, y el valor debajo, sin
+ * poder editarlo (no es texto libre: sale del expediente). Un campo de solo lectura, para que los
+ * lectores de pantalla lo anuncien con su etiqueta. La ayuda dice de dónde sale.
+ */
+export function RenglonFijo({
+  etiqueta,
+  valor,
+  ayuda,
+  vacio = "—",
+}: {
+  etiqueta: string;
+  valor: string;
+  ayuda?: ReactNode;
+  vacio?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-2 pb-2.5" data-fijo="">
+      <label htmlFor={id} className="text-pie text-texto-secundario">
+        {etiqueta}
+      </label>
+      <textarea
+        id={id}
+        readOnly
+        aria-readonly="true"
+        rows={1}
+        value={valor || vacio}
+        aria-describedby={ayuda ? `${id}-ayuda` : undefined}
+        className="w-full min-w-0 resize-none border-0 bg-transparent p-0 text-cuerpo text-texto outline-none [field-sizing:content]"
+      />
       {ayuda ? (
         <p id={`${id}-ayuda`} className="text-pie text-texto-secundario">
           {ayuda}

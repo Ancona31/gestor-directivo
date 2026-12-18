@@ -8,19 +8,19 @@
  *                                procedimiento. Tablas: cirugia_suspensiones, cirugias, pacientes,
  *                                estancias, programaciones_quirofano (todas «L-S» del servicio).
  *  - leerLetrasDeGuardia         la guardia de cada día de un rango (app.calendario_guardias).
- *  - leerProcedimientos          el procedimiento planeado y el realizado de unas cirugías, con el
- *                                mismo orden que Quirófano (texto, catálogo, CIE-9-MC). Tablas:
- *                                cirugias, cat_procedimientos, cat_cie9.
- *  - leerDiagnosticos            el diagnóstico (CIE-10, complemento, lado) de unas estancias.
+ *  - leerProcedimientos          el procedimiento planeado y el realizado de unas cirugías, con la
+ *                                regla de la base (texto, nombre oficial CIE-9-MC; la lista del
+ *                                servicio solo sin código) y su código. Tablas: cirugias,
+ *                                cat_procedimientos, cat_cie9.
+ *  - leerDiagnosticos            el diagnóstico (CIE-10, complemento, descripción oficial, lado)
+ *                                de unas estancias.
  */
 import { causaConGrupo } from "@/lib/dominio/quirofano/causas";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import type { PartesDiagnostico } from "@/lib/dominio/censo/diagnostico";
-import {
-  nombreProcedimiento,
-  type SuspensionFuente,
-} from "@/lib/dominio/calendario-servicio/fuentes";
+import type { SuspensionFuente } from "@/lib/dominio/calendario-servicio/fuentes";
 import type { ClienteSupabase } from "./cookies";
+import { leerResolverProcedimiento } from "./procedimiento-oficial";
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -125,16 +125,20 @@ export async function leerLetrasDeGuardia(
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface ProcedimientoLeido {
-  /** Nombre del planeado (texto, catálogo o CIE-9-MC); "" si no hay. */
+  /** Nombre del planeado (complemento o nombre oficial CIE-9-MC); "" si no hay. */
   planeado: string;
   /** Nombre del realizado (al cerrarla); "" si no hay. */
   realizado: string;
+  /** Código CIE-9-MC del planeado y del realizado (1137); null si no hay. */
+  planeadoCie9?: string | null;
+  realizadoCie9?: string | null;
 }
 
 /**
- * Cirugía → nombre de su procedimiento planeado y realizado, armado como Quirófano (texto, luego el
- * catálogo del servicio, luego la descripción del CIE-9-MC). La RLS deja ver solo las del servicio
- * de la sesión. Si algo falla, el mapa sale vacío (o sin los nombres de catálogo).
+ * Cirugía → nombre de su procedimiento planeado y realizado con la regla de la base (1137): el
+ * complemento; si no, el nombre OFICIAL de su código (nunca el de la lista del servicio, salvo una
+ * entrada sin código). La RLS deja ver solo las del servicio de la sesión. Si algo falla, el mapa
+ * sale vacío (o sin los nombres oficiales).
  */
 export async function leerProcedimientos(
   cliente: ClienteSupabase,
@@ -159,46 +163,34 @@ export async function leerProcedimientos(
     procedimiento_realizado_id: string | null;
     procedimiento_realizado_cie9: string | null;
   }[];
-  const codigos = [
-    ...new Set(
-      filas.flatMap((f) => [f.procedimiento_planeado_cie9, f.procedimiento_realizado_cie9]),
-    ),
-  ].filter((x): x is string => !!x);
-  const catalogo = [
-    ...new Set(filas.flatMap((f) => [f.procedimiento_planeado_id, f.procedimiento_realizado_id])),
-  ].filter((x): x is string => !!x);
-  const [a, b] = await Promise.all([
-    codigos.length
-      ? cliente.from("cat_cie9").select("codigo, descripcion").in("codigo", codigos)
-      : null,
-    catalogo.length
-      ? cliente.from("cat_procedimientos").select("id, nombre").in("id", catalogo)
-      : null,
-  ]);
-  const cie9 = new Map((a?.data ?? []).map((x) => [x.codigo, x.descripcion]));
-  const nombre = new Map((b?.data ?? []).map((x) => [x.id, x.nombre]));
-  const de = (texto: string | null, id: string | null, codigo: string | null) =>
-    nombreProcedimiento({
-      texto,
-      catalogo: id ? nombre.get(id) : null,
-      cie9: codigo ? cie9.get(codigo) : null,
-    });
+  const planeado = (f: (typeof filas)[number]) => ({
+    texto: f.procedimiento_planeado_texto,
+    id: f.procedimiento_planeado_id,
+    cie9: f.procedimiento_planeado_cie9,
+  });
+  const realizado = (f: (typeof filas)[number]) => ({
+    texto: f.procedimiento_realizado_texto,
+    id: f.procedimiento_realizado_id,
+    cie9: f.procedimiento_realizado_cie9,
+  });
+  const resolver = await leerResolverProcedimiento(
+    cliente,
+    filas.flatMap((f) => [planeado(f), realizado(f)]),
+  );
   return new Map(
-    filas.map((f) => [
-      f.id,
-      {
-        planeado: de(
-          f.procedimiento_planeado_texto,
-          f.procedimiento_planeado_id,
-          f.procedimiento_planeado_cie9,
-        ),
-        realizado: de(
-          f.procedimiento_realizado_texto,
-          f.procedimiento_realizado_id,
-          f.procedimiento_realizado_cie9,
-        ),
-      },
-    ]),
+    filas.map((f) => {
+      const p = resolver(planeado(f));
+      const r = resolver(realizado(f));
+      return [
+        f.id,
+        {
+          planeado: p.nombre,
+          realizado: r.nombre,
+          planeadoCie9: p.cie9,
+          realizadoCie9: r.nombre ? r.cie9 : null,
+        },
+      ];
+    }),
   );
 }
 
@@ -214,12 +206,22 @@ export async function leerDiagnosticos(
     .select("id, diagnostico_cie10, diagnostico_texto, lado")
     .in("id", ids);
   if (error || !data) return new Map();
+  // La descripción oficial del CIE-10: el respaldo de un paciente de antes sin complemento (para no
+  // pintar solo el código).
+  const codigos = [...new Set(data.map((e) => e.diagnostico_cie10))].filter(
+    (x): x is string => !!x,
+  );
+  const oficiales = codigos.length
+    ? await cliente.from("cat_diagnosticos").select("cie10, descripcion").in("cie10", codigos)
+    : null;
+  const descripcion = new Map((oficiales?.data ?? []).map((d) => [d.cie10, d.descripcion]));
   return new Map(
     data.map((e) => [
       e.id,
       {
         cie10: e.diagnostico_cie10,
         complemento: e.diagnostico_texto,
+        descripcion: e.diagnostico_cie10 ? (descripcion.get(e.diagnostico_cie10) ?? null) : null,
         lado: e.lado ?? null,
       },
     ]),

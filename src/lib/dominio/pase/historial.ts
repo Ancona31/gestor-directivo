@@ -22,6 +22,7 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_VIA,
   estadoRenglon,
+  formatoProcedimiento,
   resumenResultado,
   textoPendiente,
   type Adjunto,
@@ -435,7 +436,10 @@ function entradaDe(
       return {
         ...comun,
         tipo: "qx",
-        titulo: texto(c.texto) ? `Cirugía: ${String(c.texto)}` : "Cirugía",
+        // Con su código (1137), como el diagnóstico.
+        titulo: texto(c.texto)
+          ? `Cirugía: ${formatoProcedimiento({ cie9: texto(c.procedimiento_cie9), texto: String(c.texto) })}`
+          : "Cirugía",
         detalle:
           [
             texto(c.cirujano) ? `Operó ${String(c.cirujano)}` : null,
@@ -450,7 +454,9 @@ function entradaDe(
       return {
         ...comun,
         tipo: "qx",
-        titulo: texto(c.texto) ? `Se suspendió: ${String(c.texto)}` : "Cirugía suspendida",
+        titulo: texto(c.texto)
+          ? `Se suspendió: ${formatoProcedimiento({ cie9: texto(c.procedimiento_cie9), texto: String(c.texto) })}`
+          : "Cirugía suspendida",
         detalle: [texto(c.causa), texto(c.detalle)].filter(Boolean).join(" · ") || null,
         fuera: true,
         por,
