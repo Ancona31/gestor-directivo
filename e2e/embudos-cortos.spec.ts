@@ -10,6 +10,7 @@ import {
   pendientesDe,
   sembrarCensoIngreso,
   type ServicioCenso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { estancia, pacienteEn, pendientesAbiertos } from "./apoyo/salidas";
 
@@ -374,6 +375,8 @@ test("ingreso: «Ir al resumen» claro, TAC cierra la radiografía y un solo bot
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
+  // Tomografía de la lesión (sin radiografía): un corte en «Fotos del estudio de la lesión» (1129).
+  await estudioDeImagen(page, "tac");
   await opcion(page, /^Espera cama en urgencias/).click();
   await opcion(page, /^Acaba de llegar/).click();
   // «Ir al resumen»: botón claro (con fondo), sin «Pregunta N de M».
@@ -392,9 +395,9 @@ test("ingreso: «Ir al resumen» claro, TAC cierra la radiografía y un solo bot
   await opcion(page, /^No requiere material/).click();
   await opcion(page, /^No, pedirlos/).click();
   await expect(pregunta(page)).toHaveText("¿Qué estudios ya tiene?");
-  // Tomografía de la lesión (sin radiografía).
-  await opcion(page, /^Tomografía/).click();
-  await opcion(page, "Listo").click();
+  // La imagen de la lesión ya no está aquí (tiene su paso de fotos).
+  await expect(opcion(page, /^Tomografía/)).toHaveCount(0);
+  await opcion(page, /Ninguno todavía/).click();
   // 36 años sin crónicas: no pide valoraciones; lo que sigue es el resumen.
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(actual(page).getByText(/radiografía de la lesión/i)).toHaveCount(0);

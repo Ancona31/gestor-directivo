@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { haySupabase, ipDePrueba, psql } from "./apoyo/supabase";
-import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
+import { entrarComoResidente, sembrarCensoIngreso, estudioDeImagen } from "./apoyo/censo";
 import { camasDelCatalogo, pacienteEn } from "./apoyo/salidas";
 
 /**
@@ -75,6 +75,7 @@ for (const [ancho, alto, tema] of [
     await page.getByRole("dialog").getByLabel("Complemento diagnóstico").fill("Fractura de radio");
     await boton(page, "Continuar").click();
     await boton(page, /Izquierdo/).click();
+    await estudioDeImagen(page);
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await page.getByRole("dialog").getByLabel("¿Dónde espera? (opcional)").fill("Camilla 4");
     await foto(page, n("01-ingreso-sin-cama"));

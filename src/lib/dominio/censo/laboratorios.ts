@@ -216,6 +216,12 @@ export interface Adjunto {
   pendiente_tipo?: TipoPendienteConFoto | null;
   /** Foto de la hoja de laboratorio: la batería a la que quedó ligada (0145). */
   bateria_id?: string | null;
+  /** Foto del estudio de imagen (1129): su vista; null en las de antes. Ver estudios-de-imagen.ts. */
+  vista?: "ap" | "lateral" | "corte" | null;
+  /** Resultado posquirúrgico: la cirugía de la que es (1129). */
+  cirugia_id?: string | null;
+  /** Lesión, resultado posquirúrgico o control (1129, derivado del pendiente). */
+  momento?: "lesion" | "resultado" | "control" | null;
 }
 
 /**

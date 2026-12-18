@@ -71,10 +71,10 @@ begin
   assert not has_table_privilege('authenticated', 'public.adjuntos', 'INSERT, UPDATE, DELETE');
   assert not has_any_column_privilege('anon', 'public.adjuntos', 'SELECT');
   assert has_function_privilege('authenticated',
-    'app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid)',
+    'app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid, text)',
     'EXECUTE');
   assert not has_function_privilege('anon',
-    'app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid)',
+    'app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid, text)',
     'EXECUTE');
   assert to_regprocedure('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer)')
          is null, 'la firma anterior ya no existe';

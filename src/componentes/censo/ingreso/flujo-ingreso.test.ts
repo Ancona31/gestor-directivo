@@ -23,7 +23,6 @@ import {
   textoFuente,
   tratanteMostrado,
   estadoPrevisto,
-  tieneImagenDeLesion,
   faltaDelProtocolo,
   lugarEsperaDe,
   pasosIngreso,
@@ -59,6 +58,14 @@ const ctx = {
   siguienteRol: { id: "m1", nombre: "Dr. Prueba Uno" },
   yo: { id: "r1", nombre: "Residente", esMedico: false },
 };
+const RX_AP_LAT = {
+  decision: "fotos" as const,
+  vistas: [
+    { vista: "ap" as const, modalidad: "rx" as const },
+    { vista: "lateral" as const, modalidad: "rx" as const },
+  ],
+};
+
 const base = (
   via: Parameters<typeof datosEnBlanco>[0],
   extra: Partial<DatosEmbudoIngreso> = {},
@@ -70,6 +77,9 @@ const base = (
   dx: { cie10: "S72.0", texto: "Fractura del cuello del fémur", admiteLado: true, mayor: true },
   lado: "derecho" as const,
   complemento: "Fractura de cuello femoral derecho",
+  // 1129: el estudio de la lesión (y del resultado) contestado con fotos AP y lateral.
+  estudioLesion: RX_AP_LAT,
+  estudioResultado: via === "posquirurgico" ? RX_AP_LAT : null,
   ...extra,
 });
 
@@ -217,17 +227,16 @@ describe("previsión y plan", () => {
       vpa: "apto",
     });
     expect(estadoPrevisto(t).color).toBe("amarillo");
-    // Con TSH normal y la radiografía de la lesión marcada en el embudo, el protocolo queda
-    // completo (ronda del 2-dic, punto 21: marcarla aquí es marcarla).
+    // Con TSH normal y la foto del estudio de la lesión (1129), el protocolo queda completo.
     const tshNormal = estadoPrevisto({
       ...t,
       bateria: { ...t.bateria, valores: { ...t.bateria.valores, tsh: "2" } },
     });
     expect(tshNormal.color).toBe("verde");
-    // Sin marcarla, falta.
+    // Sin estudio (con su motivo), falta.
     const sinRx = estadoPrevisto({
       ...t,
-      estudios: ["ecg", "tele"],
+      estudioLesion: { decision: "sin_estudio", motivo: "tomando" },
       bateria: { ...t.bateria, valores: { ...t.bateria.valores, tsh: "2" } },
     });
     expect(sinRx.color).toBe("amarillo");
@@ -638,59 +647,88 @@ describe("ronda de correcciones del 2-dic (ingreso)", () => {
     });
   const textos = (d: DatosEmbudoIngreso) => pendientesPrevistos(d).map((p) => p.texto);
 
-  it("21: con la radiografía de la lesión marcada, ni el resumen la anuncia ni nace pendiente", () => {
-    const con = conProto({ estudios: ["rx"] });
+  it("1129: la imagen de la lesión ya no se marca; la cierra su foto (con o sin protocolo)", () => {
+    // Con fotos: ni el resumen la anuncia ni va como «ya la tenía»; la cierra la foto al subirla.
+    const con = conProto({ estudios: ["ecg", "tele"] });
     expect(textos(con)).not.toContain("Radiografía de la lesión");
-    expect(planDeIngreso(con).ingreso.protocolo).toEqual(["rx_lesion"]);
-    // Sin marcarla: el resumen la anuncia y no se manda como hecha.
-    const sin = conProto({ estudios: [] });
-    expect(textos(sin)).toContain("Radiografía de la lesión");
-    expect(planDeIngreso(sin).ingreso.protocolo).toBeUndefined();
+    expect(planDeIngreso(con).ingreso.protocolo).toEqual(["ecg", "rx_torax"]);
+    expect(planDeIngreso(con).ingreso.estudiosImagen).toEqual(["radiografia"]);
+    expect(planDeIngreso(con).despues).toContainEqual({
+      tipo: "estudio_imagen",
+      momento: "lesion",
+      decision: "fotos",
+    });
+    // Las casillas viejas de imagen (borradores de antes) no mandan nada.
+    expect(planDeIngreso(conProto({ estudios: ["rx", "tac"] })).ingreso.protocolo).toBeUndefined();
+    // TAC y resonancia se registran como estudios de imagen.
+    const tac = conProto({
+      estudioLesion: {
+        decision: "fotos",
+        vistas: [
+          { vista: "ap", modalidad: "rx" },
+          { vista: "corte", modalidad: "tac" },
+          { vista: "corte", modalidad: "rm" },
+        ],
+      },
+    });
+    expect(planDeIngreso(tac).ingreso.estudiosImagen).toEqual(["radiografia", "tac", "rm"]);
   });
-  it("21: cada estudio marcado coincide entre lo que anuncia el resumen y lo que se manda", () => {
-    const todos = conProto({ estudios: ["rx", "ecg", "tele", "tac", "rm"] });
-    const t = textos(todos);
-    for (const x of ["Radiografía de la lesión", "Electrocardiograma", "Tele de tórax"])
-      expect(t.some((y) => y.startsWith(x))).toBe(false);
-    expect(planDeIngreso(todos).ingreso.protocolo).toEqual(["ecg", "rx_lesion", "rx_torax"]);
-    expect(planDeIngreso(todos).ingreso.estudiosImagen).toEqual(["radiografia", "tac", "rm"]);
-    // Sin protocolo, marcar la radiografía no manda nada del protocolo.
-    expect(
-      planDeIngreso(base("consulta_externa", { preq: "no", estudios: ["rx"] })).ingreso.protocolo,
-    ).toBeUndefined();
-  });
-  it("entrevista 2-dic, 21: TAC o RM de la lesión también cierran «Radiografía de la lesión»", () => {
-    // Para cada combinación de imagen de la lesión: lo que anuncia el resumen, el estado previsto
-    // y lo que se manda a la base coinciden.
-    const casos: { estudios: string[]; cierra: boolean }[] = [
-      { estudios: [], cierra: false },
-      { estudios: ["ecg"], cierra: false },
-      { estudios: ["rx"], cierra: true },
-      { estudios: ["tac"], cierra: true },
-      { estudios: ["rm"], cierra: true },
-      { estudios: ["tac", "rm"], cierra: true },
-      { estudios: ["rm", "tele"], cierra: true },
-    ];
-    for (const c of casos) {
-      const d = conProto({ estudios: c.estudios });
-      const anuncia = textos(d).includes("Radiografía de la lesión");
-      const manda = planDeIngreso(d).ingreso.protocolo?.includes("rx_lesion") ?? false;
-      expect({ estudios: c.estudios, anuncia, manda }).toEqual({
-        estudios: c.estudios,
-        anuncia: !c.cierra,
-        manda: c.cierra,
-      });
-      // El estado previsto la trata igual que si se hubiera marcado la radiografía.
-      const conRx = conProto({
-        estudios: [...c.estudios.filter((x) => x !== "tac" && x !== "rm"), "rx"],
-      });
-      if (c.cierra) expect(estadoPrevisto(d)).toEqual(estadoPrevisto(conRx));
+  it("1129: sin estudio deja «Radiografía de la lesión» con su motivo, también sin protocolo", () => {
+    for (const d of [
+      conProto({ estudioLesion: { decision: "sin_estudio", motivo: "urgencia" } }),
+      base("consulta_externa", {
+        preq: "no",
+        estudioLesion: { decision: "sin_estudio", motivo: "otro", texto: "  Se fue  la luz " },
+      }),
+    ]) {
+      expect(textos(d)).toContain("Radiografía de la lesión");
+      const a = planDeIngreso(d).despues.find((x) => x.tipo === "estudio_imagen");
+      expect(a).toMatchObject({ momento: "lesion", decision: "sin_estudio" });
     }
-    // Lo que se guarda como estudios de imagen no cambia: cada uno con su nombre.
-    expect(planDeIngreso(conProto({ estudios: ["tac"] })).ingreso.estudiosImagen).toEqual(["tac"]);
-    expect(tieneImagenDeLesion(["rm"])).toBe(true);
-    expect(tieneImagenDeLesion(["ecg", "tele"])).toBe(false);
-    expect(tieneImagenDeLesion(null)).toBe(false);
+    const otro = planDeIngreso(
+      base("urgencias", {
+        estudioLesion: { decision: "sin_estudio", motivo: "otro", texto: "  Se fue  la luz " },
+      }),
+    ).despues.find((x) => x.tipo === "estudio_imagen");
+    expect(otro).toEqual({
+      tipo: "estudio_imagen",
+      momento: "lesion",
+      decision: "sin_estudio",
+      motivo: "otro",
+      texto: "Se fue la luz",
+    });
+    // «Otro» sin texto no contesta el paso: no se puede ingresar.
+    const sinTexto = base("urgencias", {
+      estudioLesion: { decision: "sin_estudio", motivo: "otro", texto: "" },
+    });
+    expect(obligatoriosOk(sinTexto)).toBe(false);
+  });
+  it("1129: el estudio de imagen es obligatorio y va justo después del diagnóstico", () => {
+    const sin = base("urgencias", { estudioLesion: null });
+    expect(obligatoriosOk(sin)).toBe(false);
+    const pasos = pasosIngreso(sin);
+    expect(pasos.indexOf("imagenLesion")).toBe(pasos.indexOf("lado") + 1);
+    expect(pasos).not.toContain("imagenResultado");
+    // No aplica (p. ej. tendinosa): contesta y no deja pendiente.
+    const na = base("urgencias", { estudioLesion: { decision: "no_aplica" } });
+    expect(obligatoriosSalvoMaterial(na)).toBe(true);
+    expect(textos(na)).not.toContain("Radiografía de la lesión");
+    // Posquirúrgico: también el resultado, con la cirugía de Quirófano si la hay.
+    const posqx = base("posquirurgico", {
+      cirugia: "00000000-0000-0000-0000-00000000c001",
+      estudioResultado: null,
+    });
+    expect(pasosIngreso(posqx)).toContain("imagenResultado");
+    expect(obligatoriosOk(posqx)).toBe(false);
+    const enEspera = { ...posqx, estudioResultado: { decision: "en_espera" as const } };
+    expect(planDeIngreso(enEspera).despues).toContainEqual({
+      tipo: "estudio_imagen",
+      momento: "resultado",
+      decision: "en_espera",
+      cirugiaId: "00000000-0000-0000-0000-00000000c001",
+    });
+    // Sin protocolo: «¿Qué estudios ya tiene?» ya no sale (solo era la lesión).
+    expect(pasosIngreso(base("consulta_externa", { preq: "no" }))).not.toContain("estudios");
   });
   it("todo el que entra con protocolo nace con la VPA pendiente (Ángel, 5 dic)", () => {
     // Joven sano: la VPA sí, la VPO no; ni se le pregunta «¿Ya tiene valoraciones?».
@@ -750,12 +788,8 @@ describe("ronda de correcciones del 2-dic (ingreso)", () => {
     expect(pasosIngreso(d)).not.toContain("vpa");
     expect(textos(d)).toContain("Valoración preanestésica (VPA)");
     expect(textos(d).some((t) => t.includes("VPO"))).toBe(false);
-    expect(textoNingunoTodavia(d)).toBe(
-      "Radiografía de la lesión, ECG, tele de tórax, VPO y VPA quedan pendientes",
-    );
-    expect(textoNingunoTodavia(conProto())).toBe(
-      "Radiografía de la lesión, ECG, tele de tórax y VPA quedan pendientes",
-    );
+    expect(textoNingunoTodavia(d)).toBe("ECG, tele de tórax, VPO y VPA quedan pendientes");
+    expect(textoNingunoTodavia(conProto())).toBe("ECG, tele de tórax y VPA quedan pendientes");
   });
   it("protocolo completo con la VPA apta: entra como listo para programar", () => {
     const d = conProto({

@@ -1,0 +1,234 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { clienteDePruebas, haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import {
+  entrarComoResidente,
+  estanciaDe,
+  estudioDeImagen,
+  FOTO_ESTUDIO,
+  irAlCensoTrasIngresar,
+  nssFicticio,
+  sembrarCensoIngreso,
+  type ServicioCenso,
+} from "./apoyo/censo";
+import { esperarHidratacion, esperarTarjetaVisible } from "./apoyo/reposo";
+import { resultadoFicticio } from "./apoyo/salidas";
+import { tarjetaPaciente } from "./apoyo/tarjeta";
+
+/**
+ * Fotos del estudio de imagen (1129), contra el Supabase local con datos ficticios, a 390 px.
+ * Ingreso: el paso obligatorio «Fotos del estudio de la lesión» justo después del diagnóstico.
+ *   · AP y lateral: «Estudio de imagen» (rx_lesion) resuelto con sus dos fotos (vista ap/lateral).
+ *   · solo AP: también se resuelve; la lateral no deja pendiente.
+ *   · sin estudio: el pendiente queda abierto (también sin protocolo) con su motivo.
+ *   · no aplica: sin pendiente de imagen.
+ * Tarjeta: la lesión con AP y lateral junto al resultado posquirúrgico, «AP / Lateral» (AP con AP,
+ *   lateral con lateral) y el antes y después.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.use({ viewport: { width: 390, height: 844 } });
+test.describe.configure({ timeout: 150_000 });
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+const embudo = (page: Page) => page.getByRole("dialog");
+const actual = (page: Page) => embudo(page).locator("[data-paso]:not([data-saliente])");
+const opcion = (page: Page, n: string | RegExp) =>
+  actual(page).getByRole("button", { name: n }).first();
+
+let s: ServicioCenso;
+test.beforeAll(async () => {
+  s = await sembrarCensoIngreso();
+});
+
+/** Urgencias hasta el paso de las fotos; devuelve el NSS. */
+async function hastaLasFotos(page: Page, nombre: string) {
+  await entrarComoResidente(page, s);
+  const nss = nssFicticio();
+  await page.goto("/censo/ingresar?via=urgencias");
+  await page.waitForLoadState("load");
+  await embudo(page).getByLabel("NSS").fill(nss);
+  await opcion(page, "Continuar").click();
+  await embudo(page).getByLabel("Agregado").fill("1M1990OR");
+  await opcion(page, "Continuar").click();
+  await page.getByLabel("Nombre completo").fill(nombre);
+  await opcion(page, "Continuar").click();
+  await opcion(page, /Fractura de la epífisis inferior del radio/).click();
+  await embudo(page)
+    .getByLabel("Complemento diagnóstico")
+    .fill("Fractura de radio distal izquierdo");
+  await opcion(page, "Continuar").click();
+  return nss;
+}
+
+/** De la cama al censo por «Ir al resumen». */
+async function terminar(page: Page) {
+  await opcion(page, /^Espera cama en urgencias/).click();
+  await opcion(page, /^Acaba de llegar/).click();
+  await embudo(page)
+    .getByRole("button", { name: /Ir al resumen/ })
+    .click();
+  await opcion(page, "Ingresar al censo").click();
+  await irAlCensoTrasIngresar(page);
+}
+
+async function estudiosDe(nss: string) {
+  const e = (await estanciaDe(nss, s.unidadId))!.estancias![0] as { id: string };
+  const bd = clienteDePruebas();
+  const { data: pend } = await bd
+    .from("pendientes")
+    .select("id, tipo, estado, datos")
+    .eq("estancia_id", e.id)
+    .eq("tipo", "rx_lesion");
+  const { data: fotos } = await bd
+    .from("adjuntos")
+    .select("vista, pendiente_id")
+    .eq("estancia_id", e.id)
+    .eq("tipo", "estudio");
+  return { pend: pend ?? [], fotos: fotos ?? [] };
+}
+
+test("ingreso con AP y lateral: el estudio de la lesión se cierra con sus dos fotos", async ({
+  page,
+}) => {
+  const nss = await hastaLasFotos(page, `Paciente Prueba Foto Ap Lat ${s.sufijo}`);
+  await estudioDeImagen(page, "ap_lateral");
+  await terminar(page);
+  const { pend, fotos } = await estudiosDe(nss);
+  expect(pend).toHaveLength(1);
+  expect(pend[0].estado).toBe("resuelto");
+  expect(fotos.map((f) => f.vista).sort()).toEqual(["ap", "lateral"]);
+  expect(fotos.every((f) => f.pendiente_id === pend[0].id)).toBe(true);
+});
+
+test("ingreso con solo AP: se cierra y la lateral no deja pendiente", async ({ page }) => {
+  const nss = await hastaLasFotos(page, `Paciente Prueba Foto Ap ${s.sufijo}`);
+  await estudioDeImagen(page, "ap");
+  await terminar(page);
+  const { pend, fotos } = await estudiosDe(nss);
+  expect(pend.map((p) => p.estado)).toEqual(["resuelto"]);
+  expect(fotos.map((f) => f.vista)).toEqual(["ap"]);
+});
+
+test("ingreso sin estudio: «Estudio de imagen» queda abierto con su motivo", async ({ page }) => {
+  const nss = await hastaLasFotos(page, `Paciente Prueba Sin Estudio ${s.sufijo}`);
+  await estudioDeImagen(page, "sin_estudio");
+  await terminar(page);
+  const { pend, fotos } = await estudiosDe(nss);
+  expect(pend).toHaveLength(1);
+  expect(pend[0].estado).toBe("abierto");
+  expect((pend[0].datos as { sin_estudio?: { motivo?: string } }).sin_estudio?.motivo).toBe(
+    "tomando",
+  );
+  expect(fotos).toHaveLength(0);
+});
+
+test("ingreso con «No aplica»: sin pendiente de imagen de la lesión", async ({ page }) => {
+  const nss = await hastaLasFotos(page, `Paciente Prueba No Aplica ${s.sufijo}`);
+  await estudioDeImagen(page, "no_aplica");
+  await terminar(page);
+  const { pend } = await estudiosDe(nss);
+  expect(pend.filter((p) => p.estado === "abierto")).toHaveLength(0);
+});
+
+test("tarjeta: la lesión con AP y lateral junto al resultado posquirúrgico, y el antes y después", async ({
+  page,
+}) => {
+  const nombre = `Paciente Prueba Placas ${s.sufijo}`;
+  await hastaLasFotos(page, nombre);
+  await estudioDeImagen(page, "ap_lateral");
+  await terminar(page);
+  // «Ir al censo» abre la tarjeta del paciente recién ingresado.
+  const estanciaId = new URL(page.url()).searchParams.get("paciente")!;
+  // El resultado posquirúrgico con AP y lateral, como lo deja el cierre de Quirófano (foto ficticia).
+  await resultadoFicticio(s, estanciaId, readFileSync(FOTO_ESTUDIO));
+  await page.reload();
+
+  const t = tarjetaPaciente(page, nombre);
+  await expect(t).toBeVisible({ timeout: 20_000 });
+  await esperarTarjetaVisible(page);
+  const placas = t.locator("[data-placas-tarjeta]");
+  // Con vista: «AP / Lateral»; por omisión, la AP de la lesión con la AP del resultado.
+  const vistas = placas.locator("[data-vista-placa]");
+  await expect(vistas.locator("[data-segmento]")).toHaveText(["AP", "Lateral"], {
+    timeout: 20_000,
+  });
+  await expect(placas.locator('[data-placa="lesion"]')).toHaveAccessibleName(/^Lesión · AP · /);
+  await expect(placas.locator('[data-placa="control"]')).toHaveAccessibleName(
+    /^Resultado posquirúrgico · AP · /,
+  );
+  // Ambas proyecciones: no se ofrece agregar ninguna.
+  await expect(
+    placas.locator('[data-agregar-proyeccion="ap"], [data-agregar-proyeccion="lateral"]'),
+  ).toHaveCount(0);
+
+  // Lateral con lateral.
+  const lateral = vistas.locator('[data-segmento="lateral"]');
+  await esperarHidratacion(lateral);
+  await lateral.click();
+  await expect(lateral).toHaveAttribute("aria-pressed", "true");
+  await expect(placas.locator('[data-placa="lesion"]')).toHaveAccessibleName(
+    /^Lesión · Lateral · /,
+  );
+  await expect(placas.locator('[data-placa="control"]')).toHaveAccessibleName(
+    /^Resultado posquirúrgico · Lateral · /,
+  );
+
+  // El antes y después se abre sobre la tarjeta, en la vista elegida.
+  const abrir = placas.locator("[data-abrir-comparativa]");
+  await expect(abrir).toHaveText(/Antes \/ después/);
+  await abrir.click();
+  const comparativa = page.getByRole("dialog", { name: "Antes y después" });
+  await expect(comparativa).toBeVisible();
+  await expect(
+    comparativa.getByRole("group", { name: "Vista o foto" }).locator('[aria-pressed="true"]'),
+  ).toHaveText("Lateral");
+  await expect(comparativa.getByText(/Resultado/).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(comparativa).toBeHidden();
+  await expect(t).toBeVisible();
+});
+
+test("tarjeta: con solo AP, «Agregar Lateral» la sube al mismo estudio sin dejar pendiente", async ({
+  page,
+}) => {
+  const nombre = `Paciente Prueba Agregar Lateral ${s.sufijo}`;
+  const nss = await hastaLasFotos(page, nombre);
+  await estudioDeImagen(page, "ap");
+  await terminar(page);
+
+  const t = tarjetaPaciente(page, nombre);
+  await expect(t).toBeVisible({ timeout: 20_000 });
+  await esperarTarjetaVisible(page);
+  const placas = t.locator("[data-placas-tarjeta]");
+  await expect(placas.locator('[data-placa="lesion"]')).toHaveAccessibleName(/^Lesión · AP · /, {
+    timeout: 20_000,
+  });
+  // Una sola proyección es válida: se ofrece la que falta.
+  const agregar = placas.locator('[data-agregar-proyeccion="lateral"]');
+  await expect(agregar).toHaveText("Agregar Lateral");
+  await esperarHidratacion(agregar);
+  await agregar.click();
+  const hoja = page.getByRole("dialog", { name: "Agregar Lateral" });
+  await expect(hoja).toBeVisible();
+  const elegir = page.waitForEvent("filechooser");
+  await hoja.locator("#tarjeta-lateral").click();
+  await (await elegir).setFiles(FOTO_ESTUDIO);
+  await expect(hoja.locator("#tarjeta-lateral")).toHaveAccessibleName(/Repetir foto/, {
+    timeout: 15_000,
+  });
+  await hoja.locator("[data-guardar-estudio]").click();
+  await expect(hoja).toBeHidden({ timeout: 20_000 });
+
+  // Ya hay AP y lateral en la tarjeta, y nada que agregar.
+  await expect(placas.locator("[data-vista-placa] [data-segmento]")).toHaveText(["AP", "Lateral"], {
+    timeout: 20_000,
+  });
+  await expect(placas.locator('[data-agregar-proyeccion="lateral"]')).toHaveCount(0);
+  // En la base: el mismo estudio, cerrado, con las dos vistas; ningún pendiente nuevo.
+  const { pend, fotos } = await estudiosDe(nss);
+  expect(pend.map((p) => p.estado)).toEqual(["resuelto"]);
+  expect(fotos.map((f) => f.vista).sort()).toEqual(["ap", "lateral"]);
+  expect(fotos.every((f) => f.pendiente_id === pend[0].id)).toBe(true);
+});

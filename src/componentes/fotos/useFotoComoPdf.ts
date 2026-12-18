@@ -64,7 +64,8 @@ export function useFotoComoPdf(estanciaId: string) {
   const guardar = useCallback(
     async (recortada?: Blob | readonly Blob[], d?: DatosFotoPdf): Promise<boolean> => {
       setError(null);
-      const fotos = recortada === undefined ? [] : Array.isArray(recortada) ? recortada : [recortada];
+      const fotos =
+        recortada === undefined ? [] : Array.isArray(recortada) ? recortada : [recortada];
       if (fotos.length) {
         pdf.current = null;
         preparada.current = null;

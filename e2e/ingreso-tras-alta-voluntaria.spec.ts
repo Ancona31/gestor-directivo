@@ -7,6 +7,7 @@ import {
   nssFicticio,
   sembrarCensoIngreso,
   type ServicioCenso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { pacienteEn } from "./apoyo/salidas";
 
@@ -145,6 +146,7 @@ test("ingresó por la app; alta voluntaria; «Ingresar» otra vez empieza de cer
       .getByLabel("Complemento diagnóstico")
       .fill("Fractura de radio distal izquierdo");
     await opcion(page, "Continuar").click();
+    await estudioDeImagen(page);
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await embudo(page)
       .getByRole("button", { name: /Ir al resumen/ })

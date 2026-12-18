@@ -70,6 +70,7 @@ import {
   textoManejoConjunto,
   deAlta,
 } from "@/lib/dominio/censo";
+import { huecoDeLesion } from "@/lib/dominio/censo/estudios-de-imagen";
 import {
   crearPedidoAccion,
   leerCargaAccion,
@@ -429,11 +430,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     abiertosOtros.length,
     abiertosOtros.filter((x) => x.prioritario).length,
   );
-  // La radiografía de la lesión cerrada como «No aplica» (lesiones que no requieren estudio).
-  const rxLesion = (historial?.protocolo ?? []).filter((r) => r.tipo === "rx_lesion");
-  const lesionNoAplica =
-    rxLesion.length > 0 &&
-    rxLesion.every((r) => r.cierre_decision === "no_aplica" || r.estado === "cancelado");
+  // Sin foto de la lesión (1129): «No aplica» (lesiones que no requieren estudio) o «Ingresó sin
+  // estudio · motivo» (su radiografía sigue abierta con el motivo que se dio al ingresar).
+  const huecoLesion = huecoDeLesion(p.pendientes, historial?.protocolo ?? []);
   const renglonDetalle =
     detalle === null
       ? null
@@ -1513,7 +1512,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               fotos={fotosPendientes}
               error={errorFotos}
               alReintentar={recargarFotos}
-              lesionNoAplica={lesionNoAplica}
+              huecoLesion={huecoLesion}
               alIrAEstudios={() => abrirBloque("estudios")}
               pedidoComparar={pedidoComparar}
             />

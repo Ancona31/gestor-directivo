@@ -6,6 +6,7 @@ import {
   estanciaDe,
   nssFicticio,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./apoyo/salidas";
 
@@ -297,6 +298,7 @@ test("ingreso: la apartada se libera y se usa; regresó sin camas libres queda e
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   const fila = actual(page).locator("[data-cama-apartada='401']");
   await expect(fila).toContainText(`Apartada · ${nombreFuera}`);
