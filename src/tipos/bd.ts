@@ -352,6 +352,9 @@ export type Database = {
 "cie10_en_lista":
 { Args: { "cie10": string,"lista": Json }; Returns: boolean
                            },
+"cie9_quirurgico":
+{ Args: { "p_codigo": string }; Returns: boolean
+                           },
 "cierre_de_cirugia":
 { Args: { "p_cirugia": string }; Returns: Json
                            },
@@ -408,6 +411,9 @@ export type Database = {
                            },
 "cirugias_ligables":
 { Args: { "p_agregado"?: string,"p_nss": string }; Returns: Json
+                           },
+"cirugias_sin_codigo":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "cobertura_censos":
 { Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: {
@@ -827,6 +833,9 @@ export type Database = {
                            },
 "dia_de_guardia_de":
 { Args: { "p_instante": string,"p_servicio": string }; Returns: string
+                           },
+"diagnostico_capturado":
+{ Args: { "p_cie10": string,"p_texto": string }; Returns: Json
                            },
 "diagnostico_de_cirugia":
 { Args: { "p_cie10": string,"p_texto": string }; Returns: string
@@ -1399,6 +1408,9 @@ export type Database = {
                            },
 "fn_cerrar_todos_mis_accesos":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"fn_completar_codigo":
+{ Args: { "p_cirugia": string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string }; Returns: Json
                            },
 "fn_completar_ingreso":
 { Args: { "p_estancia": string,"p_glucosa"?: number,"p_hb"?: number,"p_impedimentos"?: (string)[],"p_labs_especiales"?: (string)[],"p_labs_tomados_en"?: string,"p_pedir_hb_posquirurgica"?: boolean,"p_plaquetas"?: number,"p_protocolo"?: (string)[],"p_tp_seg"?: number,"p_tsh"?: number }; Returns: Json
@@ -1985,7 +1997,7 @@ export type Database = {
 { Args: { "p_prioridad": string }; Returns: Json
                            },
 "fn_programar":
-{ Args: { "p_cirugia": string,"p_cirujano"?: string,"p_clave"?: string,"p_duracion_min": number,"p_estancia": string,"p_inicio": string,"p_notas"?: string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean }; Returns: Json
+{ Args: { "p_cirugia": string,"p_cirujano"?: string,"p_clave"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_duracion_min": number,"p_estancia": string,"p_inicio": string,"p_notas"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean }; Returns: Json
                            },
 "fn_programar_con_labs_alterados":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
@@ -2957,6 +2969,9 @@ export type Database = {
 { Args: { "servicio": string }; Returns: {
               "a_cargo_de_otro": number,"a_cargo_de_otro_conserva_cama": number,"camas_censables": number,"camas_fuente": string,"camas_propias_ocupadas": number,"camas_propias_pct": number,"carga_real": number,"carga_real_pct": number,"en_cama_ajena": number,"en_cama_propia": number,"en_espera_cama": number,"en_espera_otro_lugar": number,"en_espera_recuperacion": number,"estancias_activas": number,"fuera_cama_guardada": number,"fuera_de_catalogo": number,"fuera_sin_cama": number,"pacientes": number,"porcentaje": number,"prestadas": number,"sobreocupacion": number
             }[]
+                           },
+"operacion_capturada":
+{ Args: { "p_cie9": string,"p_texto": string }; Returns: Json
                            },
 "orden_rol":
 { Args: { "persona": string }; Returns: number

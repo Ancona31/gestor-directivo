@@ -30,8 +30,15 @@ import {
   type TurnoQuirurgico,
 } from "@/lib/dominio/quirofano/tiempo";
 import { vencenAntesDeLaCirugia } from "@/lib/dominio/quirofano/vigencias";
+import {
+  CAPTURA_VACIA,
+  codigosParaProgramar,
+  faltaParaProgramar,
+  type CapturaCodigos,
+} from "@/lib/dominio/quirofano/codigo-al-programar";
 import { PildoraMaterial, Resultado } from "./Piezas";
 import { CodigoYTexto } from "./CodigoYTexto";
+import { PedirCodigo } from "./PedirCodigo";
 
 export interface PropsHojaProgramar {
   abierto: boolean;
@@ -106,6 +113,10 @@ function Contenido({
     p.sangre?.tipo ?? p.tipoSangreExpediente ?? null,
   );
   const [notas, setNotas] = useState("");
+  // 1138: lo que falta de código (solo Piso, sin cirugía con código) y lo que el médico elige.
+  const falta = p.origen === "piso" && !p.suspension ? (p.faltaCodigo ?? null) : null;
+  const [codigos, setCodigos] = useState<CapturaCodigos>(CAPTURA_VACIA);
+  const faltaCodigo = faltaParaProgramar(falta, codigos);
   // Piso (0980): el material se puede pedir aquí mismo; nunca bloquea por «no requiere».
   const conPregunta = p.origen === "piso" && !p.suspension;
   const [pedirMaterial, setPedirMaterial] = useState(false);
@@ -195,7 +206,7 @@ function Contenido({
         provisional(p, sala.id, fecha, inicio, duracion),
       )
     : "";
-  const listo = !!duracion && !bloqueo && !guardando;
+  const listo = !!duracion && !bloqueo && !guardando && !faltaCodigo;
 
   return (
     <div className="qx pb-2" data-hoja-programar="">
@@ -213,6 +224,16 @@ function Contenido({
             {p.labsAlterados.join(" · ")}. Lo dejaron programar de todos modos.
           </Resultado>
         </div>
+      ) : null}
+
+      {falta ? (
+        <PedirCodigo
+          falta={falta}
+          textoOperacion={p.procedimiento}
+          textoDiagnostico={p.diagnostico}
+          valor={codigos}
+          alCambiar={setCodigos}
+        />
       ) : null}
 
       <div className="qx-gt">Lugar</div>
@@ -488,6 +509,15 @@ function Contenido({
           />
         </div>
       </div>
+      {faltaCodigo ? (
+        <p
+          className="mx-1 mt-3 text-pie break-words text-texto-secundario"
+          role="status"
+          data-falta-codigo=""
+        >
+          {faltaCodigo}
+        </p>
+      ) : null}
       <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Boton variante="gris" onClick={alCancelar}>
           Cancelar
@@ -507,6 +537,7 @@ function Contenido({
               sangre: conSangre ? { paquetes, tipo: tipo ?? "sin_tipificar" } : null,
               notas,
               ...(materialAlProgramar !== undefined ? { material: materialAlProgramar } : {}),
+              ...codigosParaProgramar(falta, codigos),
             })
           }
         >

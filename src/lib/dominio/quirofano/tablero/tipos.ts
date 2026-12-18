@@ -208,6 +208,11 @@ export interface PacienteCola {
   sinProtocolo?: { falta: readonly string[]; motivo: string; quien: string; cuando: string } | null;
   /** Detenido: no se programa por el camino normal. */
   detenido?: { titulo: string; detalle: string; porMaterial?: boolean } | null;
+  /**
+   * Piso (1138): a la cirugía que se va a crear le falta el código de la operación o del
+   * diagnóstico; la hoja de programar lo pide (con su complemento) antes de dar fecha.
+   */
+  faltaCodigo?: { operacion: boolean; diagnostico: boolean } | null;
   /** Suspendida por reprogramar. */
   suspension?: {
     fecha: string;
@@ -300,6 +305,10 @@ export interface DatosProgramar extends LugarSala {
    * cambió en la hoja; «» es «Material a medida». Sin él, el material no se toca.
    */
   material?: string;
+  /** Piso (1138): el CIE-9 y su complemento, si al paciente le faltaba (la hoja lo pidió). */
+  operacion?: { codigo: string; complemento: string };
+  /** Piso (1138): el CIE-10 y su complemento, si la estancia no tenía código. */
+  diagnostico?: { codigo: string; complemento: string };
 }
 
 /** Respuesta de una acción del tablero (la conexión real la da Q2A). */

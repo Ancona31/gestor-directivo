@@ -1,8 +1,11 @@
 "use server";
 
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { buscarCie10 } from "@/lib/datos/quirofano/cie";
+import { buscarProcedimientosQuirofano } from "@/lib/datos/quirofano/procedimientos";
 import * as casos from "@/lib/datos/quirofano/programar";
 import { clienteServidor } from "@/lib/datos/servidor";
+import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import type { EstadoMaterial } from "@/lib/dominio/quirofano/tipos";
 
 /**
@@ -15,6 +18,8 @@ import type { EstadoMaterial } from "@/lib/dominio/quirofano/tipos";
 
 export type {
   AvisoProgramar,
+  CirugiaSinCodigo,
+  CodigoCapturado,
   CodigoProgramar,
   DatosProgramar as DatosProgramarAccion,
   Lugar as LugarAccion,
@@ -102,6 +107,37 @@ export async function pedirMaterialAccion(
 export async function puedoProgramarAccion(): Promise<boolean | null> {
   try {
     return await casos.puedeProgramar(await clienteServidor());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 1138: completa el código (y su complemento) de una cirugía de Piso ya programada sin él. Solo el
+ * jefe o su suplente (lo comprueba la base).
+ */
+export async function completarCodigoAccion(
+  cirugiaId: string,
+  d: { operacion?: casos.CodigoCapturado | null; diagnostico?: casos.CodigoCapturado | null },
+): Promise<Resultado<{ cambio: boolean }>> {
+  return conSesion((cliente) => casos.completarCodigo(cliente, cirugiaId, d));
+}
+
+/** Hoja de programar (1138): el diagnóstico con la búsqueda CIE-10 de siempre. */
+export async function buscarDiagnosticoAlProgramarAccion(
+  texto: string,
+): Promise<OpcionCie[] | null> {
+  try {
+    return await buscarCie10(await clienteServidor(), String(texto ?? ""));
+  } catch {
+    return null;
+  }
+}
+
+/** Hoja de programar (1138): la operación con el buscador de procedimientos de Quirófano. */
+export async function buscarOperacionAlProgramarAccion(texto: string): Promise<OpcionCie[] | null> {
+  try {
+    return await buscarProcedimientosQuirofano(await clienteServidor(), String(texto ?? ""));
   } catch {
     return null;
   }
