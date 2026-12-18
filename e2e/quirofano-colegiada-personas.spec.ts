@@ -5,8 +5,10 @@ import {
   cancelarRecorte,
   cambiarDeModo,
   descargarArchivo,
+  elegirCon,
   esLaHojaRecortada,
   recorteSinColisiones,
+  tresBotonesEnOrden,
 } from "./apoyo/recorte-quirofano";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -36,6 +38,17 @@ const CAPTURAS_RECORTE = process.env.QR1_CAPTURAS;
 const PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
 );
+/**
+ * Un PDF sintético de ~2 MB (relleno en un comentario): más que el límite de 1 MB de una acción de
+ * servidor, para comprobar que la subida del acta va directo a Storage.
+ */
+const PDF_2MB = Buffer.concat([
+  Buffer.from("%PDF-1.4\n%"),
+  Buffer.alloc(2 * 1024 * 1024, "x"),
+  Buffer.from(
+    "\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+  ),
+]);
 /** El archivo de la foto del acta de la unidad («» si no tiene). */
 const fotoDelActa = (u: string) =>
   psql(
@@ -361,18 +374,22 @@ test.describe("foto del acta firmada · escritorio 1280", () => {
     await page.reload();
     const acta = page.locator("[data-acta]");
     await expect(acta).toContainText("Acta núm.");
-    const entrada = acta.getByLabel("Foto del acta firmada");
-    await esperarHidratacion(entrada);
+    const grupo = acta.locator("[data-foto-acta]");
+    await expect(grupo).toHaveAttribute("aria-label", "Foto del acta firmada");
+    // Como en Piso: «Tomar foto» (cámara), «Galería» y «PDF», separados.
+    expect(await tresBotonesEnOrden(grupo, "acta 1280")).toEqual([]);
     const foto = { name: "acta.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) };
 
-    await entrada.setInputFiles(foto);
+    // «Tomar foto»: al recorte; cancelar no sube nada.
+    await elegirCon(grupo, "camara", foto);
     await cambiarDeModo(page, "hoja");
     await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar el acta");
     await cancelarRecorte(page);
     await page.waitForTimeout(1500);
     expect(fotoDelActa(u)).toBe("");
 
-    await entrada.setInputFiles(foto);
+    // «Galería»: también al recorte; «Usar así» sube la hoja recortada.
+    await elegirCon(grupo, "galeria", foto);
     await usarRecorte(page, { detectada: true });
     await expect(acta.getByRole("button", { name: "Ver foto" })).toBeVisible({ timeout: 20_000 });
     const id = fotoDelActa(u);
@@ -380,18 +397,30 @@ test.describe("foto del acta firmada · escritorio 1280", () => {
     expect(subida.mime).toBe("image/jpeg");
     await esLaHojaRecortada(page, subida.bytes);
 
-    // Un PDF se sube tal cual, sin recorte.
+    // «PDF» se sube tal cual, sin recorte, aunque pase de 1 MB (va directo a Storage).
     await acta.getByRole("button", { name: "Quitar", exact: true }).click();
-    await expect(acta.getByRole("button", { name: "Subir foto" })).toBeVisible();
-    await esperarHidratacion(acta.getByLabel("Foto del acta firmada"));
-    await acta
-      .getByLabel("Foto del acta firmada")
-      .setInputFiles({ name: "acta.pdf", mimeType: "application/pdf", buffer: PDF });
+    await expect(grupo.locator('[data-elegir="pdf"]')).toBeVisible();
+    await elegirCon(grupo, "pdf", {
+      name: "acta.pdf",
+      mimeType: "application/pdf",
+      buffer: PDF_2MB,
+    });
     await expect(pasoRecorte(page)).toHaveCount(0);
-    await expect(acta.getByRole("button", { name: "Ver foto" })).toBeVisible({ timeout: 20_000 });
+    await expect(acta.getByRole("button", { name: "Ver foto" })).toBeVisible({ timeout: 30_000 });
     const pdf = await descargarArchivo(fotoDelActa(u));
     expect(pdf.mime).toBe("application/pdf");
-    expect(pdf.bytes.equals(PDF)).toBe(true);
+    expect(pdf.bytes.equals(PDF_2MB)).toBe(true);
+
+    // Más de 20 MB: un aviso claro con el peso, y no se sube nada.
+    await acta.getByRole("button", { name: "Quitar", exact: true }).click();
+    await elegirCon(grupo, "pdf", {
+      name: "acta-enorme.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.concat([PDF, Buffer.alloc(21 * 1024 * 1024, "x")]),
+    });
+    await expect(page.getByText("El PDF pesa 21 MB y el máximo es 20 MB.")).toBeVisible();
+    await page.waitForTimeout(1000);
+    expect(fotoDelActa(u)).toBe("");
   });
 });
 
@@ -412,9 +441,18 @@ test("el recorte del acta sin encimados: 1440, 1280, 820 y 390, claro y oscuro",
       const page = await contexto(browser, ancho, oscuro, 2);
       await entrarJefe(page, j);
       await page.goto("/quirofano/configuracion/colegiada");
-      const entrada = page.locator("[data-acta]").getByLabel("Foto del acta firmada");
-      await esperarHidratacion(entrada);
-      await entrada.setInputFiles({
+      const grupo = page.locator("[data-acta] [data-foto-acta]");
+      await esperarHidratacion(grupo.locator("[data-elegir]").first());
+      // Los tres botones, completos y sin encimarse, antes de elegir nada.
+      fallas.push(...(await tresBotonesEnOrden(grupo, `${marca} acta`)));
+      for (const f of await colisiones(page)) fallas.push(`${marca} acta: ${f}`);
+      if (CAPTURAS_RECORTE && (ancho === 390 || ancho === 1280)) {
+        await grupo.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: `${CAPTURAS_RECORTE}/botones-acta-${ancho}-${oscuro ? "oscuro" : "claro"}.png`,
+        });
+      }
+      await grupo.locator('[data-entrada="camara"]').setInputFiles({
         name: "acta.jpg",
         mimeType: "image/jpeg",
         buffer: await fotoDeHoja(page),

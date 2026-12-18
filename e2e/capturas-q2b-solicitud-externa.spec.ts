@@ -63,7 +63,7 @@ async function llenar(page: Page) {
     await fila.getByRole("checkbox").click();
     await fila.locator(`[data-fecha="${k}"]`).fill(haceDias(d));
   }
-  await page.locator('[data-subir="laboratorios"]').setInputFiles({
+  await page.locator('[data-subir="laboratorios"] [data-entrada="pdf"]').setInputFiles({
     name: "laboratorios-noviembre.pdf",
     mimeType: "application/pdf",
     buffer: PDF,
