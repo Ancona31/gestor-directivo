@@ -283,30 +283,44 @@ declare
   r jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', h, 480), 120);
+  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', h, 480), 120,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c1', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr1', (r ->> 'programacion_id')::uuid);
-  r := app.fn_programar(null, pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.t('a1', h, 630), 120);
+  r := app.fn_programar(null, pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.t('a1', h, 630), 120,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c2', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr2', (r ->> 'programacion_id')::uuid);
   r := app.fn_programar(pg_temp.k('x1'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 780), 90);
   perform pg_temp.guardar('prx1', (r ->> 'programacion_id')::uuid);
-  r := app.fn_programar(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', h, 900), 90);
+  r := app.fn_programar(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', h, 900), 90,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c3', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr3', (r ->> 'programacion_id')::uuid);
   r := app.fn_programar(pg_temp.k('x2'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 1020), 90);
   perform pg_temp.guardar('prx2', (r ->> 'programacion_id')::uuid);
-  r := app.fn_programar(null, pg_temp.k('p4'), pg_temp.k('s2'), pg_temp.t('a1', h, 480), 120);
+  r := app.fn_programar(null, pg_temp.k('p4'), pg_temp.k('s2'), pg_temp.t('a1', h, 480), 120,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c4', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr4', (r ->> 'programacion_id')::uuid);
   -- P5 y P6, mañana en la Sala 2 (no se operan por causas del paciente).
-  r := app.fn_programar(null, pg_temp.k('p5'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 480), 120);
+  r := app.fn_programar(null, pg_temp.k('p5'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 480), 120,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c5', (r ->> 'cirugia_id')::uuid);
-  r := app.fn_programar(null, pg_temp.k('p6'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 630), 120);
+  r := app.fn_programar(null, pg_temp.k('p6'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 630), 120,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c6', (r ->> 'cirugia_id')::uuid);
   assert pg_temp.estado(pg_temp.k('p1')) = 'programado';
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  r := app.fn_programar(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 120);
+  r := app.fn_programar(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 120,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('cb', (r ->> 'cirugia_id')::uuid);
 end $$;
 reset role;

@@ -264,7 +264,9 @@ begin
     like 'P0002:%';
 
   -- Se programa con el material solicitado; la solicitud queda en su cirugía.
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 120);
+  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 120,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert r ->> 'estado' = 'programada', r::text;
   assert exists (select from jsonb_array_elements(r -> 'avisos') a where a ->> 'clave' = 'material_sin_confirmar'
                    and a ->> 'texto' like '%DHS 130°%'), r::text;
@@ -293,7 +295,9 @@ begin
   x := pg_temp.en_cola(pg_temp.k('p3'));
   assert x -> 'detenido' = 'null'::jsonb and (x -> 'material' ->> 'solicitado')::boolean
          and x -> 'material' ->> 'nombre' = 'Placa bloqueada 3.5', x::text;
-  r := app.fn_programar(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 90);
+  r := app.fn_programar(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 90,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert r ->> 'estado' = 'programada', r::text;
 end $$;
 
