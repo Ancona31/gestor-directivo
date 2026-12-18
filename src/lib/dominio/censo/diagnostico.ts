@@ -85,6 +85,30 @@ export function complementoValido(t: string | null | undefined): boolean {
   return x.length >= 3 && x.length <= COMPLEMENTO_MAX;
 }
 
+/** Para comparar textos: sin mayúsculas, acentos ni espacios de sobra. */
+const comparable = (t: string | null | undefined) => sinAcentos(limpio(t)).toLowerCase();
+
+/** ¿El complemento es solo el nombre oficial del código elegido (sin contar mayúsculas ni acentos)? */
+export function repiteDescripcionOficial(
+  texto: string | null | undefined,
+  descripcionOficial: string | null | undefined,
+): boolean {
+  const x = comparable(texto);
+  return x !== "" && x === comparable(descripcionOficial);
+}
+
+/**
+ * Complemento obligatorio de un código (p. ej. el procedimiento CIE-9): la misma regla que el
+ * complemento diagnóstico (3 a 300 letras) y, además, no puede ser solo el nombre oficial del
+ * código: es lo que escribe el médico, no la copia del catálogo.
+ */
+export function complementoDeCodigoValido(
+  texto: string | null | undefined,
+  descripcionOficial: string | null | undefined,
+): boolean {
+  return complementoValido(texto) && !repiteDescripcionOficial(texto, descripcionOficial);
+}
+
 /**
  * Pendientes que se resuelven corrigiendo el diagnóstico (no con un toque): la ficha abre
  * "Corregir diagnóstico" y la base los cierra al guardar (app.fn_corregir_diagnostico).

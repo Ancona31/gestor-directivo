@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  complementoDeCodigoValido,
   complementoValido,
   faltaComplemento,
   formatoDiagnostico,
   ladoDeTexto,
+  repiteDescripcionOficial,
 } from "./diagnostico";
 
 describe("formatoDiagnostico", () => {
@@ -97,5 +99,25 @@ describe("complemento", () => {
     expect(complementoValido("Fx")).toBe(false);
     expect(complementoValido("Fractura de olécranon")).toBe(true);
     expect(complementoValido("x".repeat(301))).toBe(false);
+  });
+});
+
+describe("complementoDeCodigoValido (complemento obligatorio de un código)", () => {
+  const oficial = "Fijación externa de tibia";
+  it("pide de 3 a 300 letras, como el complemento diagnóstico", () => {
+    expect(complementoDeCodigoValido("", oficial)).toBe(false);
+    expect(complementoDeCodigoValido("   ", oficial)).toBe(false);
+    expect(complementoDeCodigoValido("Fx", oficial)).toBe(false);
+    expect(complementoDeCodigoValido("x".repeat(301), oficial)).toBe(false);
+    expect(complementoDeCodigoValido("Tutor externo en tibia derecha", oficial)).toBe(true);
+  });
+  it("no acepta solo el nombre oficial, sin importar mayúsculas, acentos ni espacios", () => {
+    expect(repiteDescripcionOficial("  FIJACION   externa de TIBIA ", oficial)).toBe(true);
+    expect(complementoDeCodigoValido("fijación externa de tibia", oficial)).toBe(false);
+    expect(complementoDeCodigoValido("Fijación externa de tibia derecha", oficial)).toBe(true);
+  });
+  it("sin nombre oficial solo cuenta el largo", () => {
+    expect(repiteDescripcionOficial("", "")).toBe(false);
+    expect(complementoDeCodigoValido("Lavado quirúrgico", null)).toBe(true);
   });
 });
