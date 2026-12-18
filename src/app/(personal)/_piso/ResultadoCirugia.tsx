@@ -13,6 +13,7 @@ import { useState, type ReactNode } from "react";
 import { FilaLista } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { textoAdjunto, type FotosDePendiente, type RenglonHistorial } from "@/lib/dominio/censo";
+import { momentoDeFoto } from "@/lib/dominio/censo/estudios-de-imagen";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { usePiso } from "./contexto";
 import { FilaHecha } from "./HistorialPendientes";
@@ -68,6 +69,8 @@ export function ResultadoCirugia({
         {filas.map((x) => {
           const id = x.tipo === "abierto" ? x.p.id : x.r.id;
           const lista = fotosDe(id);
+          // El del cierre de la cirugía se distingue del control pedido después (1129).
+          const resultado = lista.some((a) => momentoDeFoto(a) === "resultado");
           return [
             x.tipo === "abierto" ? (
               filaAbierta(x.p)
@@ -84,7 +87,11 @@ export function ResultadoCirugia({
               icono="camara"
               colorIcono="gris"
               titulo={
-                <span className="text-texto-secundario">Foto de la radiografía de control</span>
+                <span className="text-texto-secundario">
+                  {resultado
+                    ? "Foto del resultado posquirúrgico"
+                    : "Foto de la radiografía de control"}
+                </span>
               }
               detalle={
                 lista.length

@@ -8,12 +8,15 @@
  *    (por omisión, el más reciente). Solo las del paciente abierto; las vecinas no se piden.
  *    Cada apertura queda en la bitácora de lecturas por el mecanismo de siempre (URL firmada de
  *    60 s); dentro de la tarjeta y su comparativa, cada foto se abre UNA vez (ProveedorImagenes).
- *  - La «lesión» son las fotos del pendiente `rx_lesion` y el «control» las de `rx_control`. Varias
- *    fotos de un estudio: con el dato de vista, «AP / Lateral»; sin él, «Foto 1 / Foto 2» por orden
- *    de subida (`opcionesDePlaca`).
- *  - Sin foto de la lesión, el hueco invita a subirla con el flujo de siempre (la foto de su
- *    pendiente). Si el estudio se marcó «No aplica», lo dice sin invitar a subir.
- *  - Una sola proyección es válida: queda a la vista «Agregar …» para subir la que falta.
+ *  - La «lesión» son las fotos del pendiente `rx_lesion`; a su lado, el resultado posquirúrgico
+ *    (el del cierre de la cirugía) o el control (`rx_control`), cada uno con su nombre. Varias
+ *    fotos de un estudio: con el dato de vista (1129), «AP / Lateral»; sin él, «Foto 1 / Foto 2»
+ *    por orden de subida; los cortes de TAC o resonancia junto a la radiografía de control. Las
+ *    reglas, en `censo/estudios-de-imagen.ts` (las mismas del ingreso y del cierre).
+ *  - Sin foto de la lesión, el hueco invita a subirla con su vista. Si el estudio se marcó «No
+ *    aplica», lo dice sin invitar; si ingresó sin estudio, dice el motivo e invita a subirlo.
+ *  - Una sola proyección es válida: queda a la vista «Agregar …» para subir la que falta al mismo
+ *    estudio ya cerrado, sin que nazca un pendiente.
  */
 import { useState } from "react";
 import { clases, Icono } from "@/componentes/ui";
@@ -21,19 +24,22 @@ import { PPP_GRANDE, VisorFotos } from "@/componentes/censo/fotos/Galeria";
 import { ProveedorImagenes, useImagen } from "@/componentes/censo/fotos/imagenes";
 import { formatoDiagnostico, textoAdjunto, type FotosDePendiente } from "@/lib/dominio/censo";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
+import type { Adjunto } from "@/lib/dominio/censo";
 import { cuadrosDeFotos } from "@/lib/dominio/evolucion-fotos";
 import {
   controlElegido,
   ETIQUETA_VISTA,
+  NOMBRE_MOMENTO,
   opcionesDePlaca,
   placasDelPaciente,
   proyeccionQueFalta,
-  type FotoDeEstudio,
+  type HuecoDeLesion,
   type OpcionPlaca,
-} from "@/lib/dominio/tarjeta-paciente";
+} from "@/lib/dominio/censo/estudios-de-imagen";
 import { ComparativaPlacas, etiquetaControl, Segmentos } from "./ComparativaPlacas";
 import { usePiso } from "./contexto";
 import { ErrorDeLectura } from "./HistorialPendientes";
+import { HojaEstudioDeImagen } from "./HojaEstudioDeImagen";
 import { fechaCorta, hora } from "./piezas";
 
 export function PlacasDelPaciente(props: {
@@ -42,8 +48,8 @@ export function PlacasDelPaciente(props: {
   fotos: FotosDePendiente[] | null;
   error: string | null;
   alReintentar: () => void;
-  /** El pendiente de la radiografía de la lesión se cerró como «No aplica». */
-  lesionNoAplica: boolean;
+  /** Sin foto de la lesión: «No aplica» o «Ingresó sin estudio · motivo» (1129). */
+  huecoLesion: HuecoDeLesion;
   /** Sin pendiente de la lesión: lleva a «Estudios y documentos». */
   alIrAEstudios: () => void;
   /** «Comparar» desde «Resultado de la cirugía»: ese control, y la comparativa abierta. */
@@ -62,7 +68,7 @@ function Placas({
   fotos,
   error,
   alReintentar,
-  lesionNoAplica,
+  huecoLesion,
   alIrAEstudios,
   pedidoComparar = null,
 }: Parameters<typeof PlacasDelPaciente>[0]) {
@@ -83,13 +89,19 @@ function Placas({
   const [visor, setVisor] = useState<string | null>(null);
   const lesion = placas.lesion;
   const falta = proyeccionQueFalta(lesion?.fotos ?? []);
+  // La foto de la lesión va con su vista, al pendiente de sus fotos (o al más reciente): también
+  // la proyección que falta, al estudio ya cerrado.
+  const [hoja, setHoja] = useState<{
+    estanciaId: string;
+    pendienteId: string;
+    falta: "ap" | "lateral" | null;
+  } | null>(null);
   const subirLesion = placas.pendienteLesion
     ? () =>
-        piso.tomarFoto({
-          pendienteId: placas.pendienteLesion!,
+        setHoja({
           estanciaId: p.estancia_id,
-          tipo: "rx_lesion",
-          paciente: p.paciente.nombre,
+          pendienteId: placas.pendienteLesion!,
+          falta: lesion ? falta : null,
         })
     : null;
   const cuadrosLesion = cuadrosDeFotos(lesion?.fotos ?? [], {});
@@ -151,12 +163,21 @@ function Placas({
               alAbrir={abrir}
               lado="lesion"
             />
-          ) : lesionNoAplica ? (
+          ) : huecoLesion?.tipo === "no_aplica" ? (
             <Hueco
               datos="no-aplica"
               icono="radiografia"
-              titulo="Radiografía de la lesión: no aplica"
+              titulo="No aplica"
               texto="Se marcó que esta lesión no requiere estudio de imagen."
+            />
+          ) : huecoLesion?.tipo === "sin_estudio" && subirLesion ? (
+            <Hueco
+              datos="sin-estudio"
+              icono="camara"
+              titulo={`Ingresó sin estudio · ${huecoLesion.motivo}`}
+              texto="Toca para subir la foto del estudio."
+              alTocar={subirLesion}
+              invita
             />
           ) : subirLesion ? (
             <Hueco
@@ -189,7 +210,7 @@ function Placas({
           ) : opcion?.control ? (
             <Placa
               foto={opcion.control}
-              que={`Rx de control${opcion.vista ? ` · ${ETIQUETA_VISTA[opcion.vista]}` : ""}`}
+              que={`${NOMBRE_MOMENTO[control?.momento ?? "control"].largo}${opcion.vista ? ` · ${ETIQUETA_VISTA[opcion.vista]}` : ""}`}
               alAbrir={abrir}
               lado="control"
             />
@@ -253,6 +274,21 @@ function Placas({
         control={control}
         alElegirControl={setElegido}
       />
+      <HojaEstudioDeImagen
+        destino={hoja}
+        paciente={p.paciente.nombre}
+        alCerrar={() => setHoja(null)}
+        alGuardar={(resumen) => {
+          setHoja(null);
+          alReintentar();
+          piso.avisar({
+            titulo: "Estudio guardado",
+            mensaje: resumen || "Foto del estudio de la lesión",
+            icono: "cheque",
+            tono: "verde",
+          });
+        }}
+      />
       <VisorFotos
         cuadros={cuadrosLesion}
         abierto={visor}
@@ -281,7 +317,7 @@ function Placa({
   alAbrir,
   lado,
 }: {
-  foto: FotoDeEstudio;
+  foto: Adjunto;
   que: string;
   alAbrir: () => void;
   lado: "lesion" | "control";

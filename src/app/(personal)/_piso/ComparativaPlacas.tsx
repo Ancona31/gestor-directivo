@@ -11,12 +11,13 @@ import { useState } from "react";
 import { clases, Icono } from "@/componentes/ui";
 import { BotonRedondo, CapaNegra, PPP_GRANDE } from "@/componentes/censo/fotos/Galeria";
 import { useImagen } from "@/componentes/censo/fotos/imagenes";
-import type {
-  EstudioDeImagen,
-  FotoDeEstudio,
-  ModoComparar,
-  OpcionPlaca,
-} from "@/lib/dominio/tarjeta-paciente";
+import type { Adjunto } from "@/lib/dominio/censo";
+import {
+  NOMBRE_MOMENTO,
+  type EstudioDeImagen,
+  type OpcionPlaca,
+} from "@/lib/dominio/censo/estudios-de-imagen";
+import type { ModoComparar } from "@/lib/dominio/tarjeta-paciente";
 import { fechaCorta, hora } from "./piezas";
 
 const MODOS: { valor: ModoComparar; etiqueta: string }[] = [
@@ -25,14 +26,14 @@ const MODOS: { valor: ModoComparar; etiqueta: string }[] = [
   { valor: "alternar", etiqueta: "Alternar" },
 ];
 
-const cuando = (a: FotoDeEstudio) => {
+const cuando = (a: Adjunto) => {
   const t = a.subido_en ?? a.creado_en;
   return `${fechaCorta(t)}, ${hora(t)}`;
 };
 
-/** «Control 15 dic» (o «· más reciente» en el último). */
+/** «Resultado 15 dic» o «Control 17 dic» (y «· más reciente» en el último). */
 export function etiquetaControl(c: EstudioDeImagen, i: number, total: number): string {
-  return `Control ${fechaCorta(c.fecha)}${i === total - 1 && total > 1 ? " · más reciente" : ""}`;
+  return `${NOMBRE_MOMENTO[c.momento].corto} ${fechaCorta(c.fecha)}${i === total - 1 && total > 1 ? " · más reciente" : ""}`;
 }
 
 /** Segmentado sobre negro (o sobre la tarjeta): botones con aria-pressed, como la maqueta. */
@@ -94,7 +95,7 @@ function Imagen({
   alt,
   className,
 }: {
-  foto: FotoDeEstudio | null;
+  foto: Adjunto | null;
   alt: string;
   className?: string;
 }) {
@@ -116,7 +117,7 @@ function Imagen({
   );
 }
 
-function Pie({ que, foto, lesion }: { que: string; foto: FotoDeEstudio; lesion: boolean }) {
+function Pie({ que, foto, lesion }: { que: string; foto: Adjunto; lesion: boolean }) {
   return (
     <p className="truncate px-0.5 pb-1.5 text-pie text-white/75">
       <b className={lesion ? "text-sistema-naranja" : "text-sistema-verde"}>{que}</b> ·{" "}
@@ -153,6 +154,8 @@ export function ComparativaPlacas({
   const [verDespues, setVerDespues] = useState(false);
   const L = opcion?.lesion ?? null;
   const C = opcion?.control ?? null;
+  // «Resultado» (el del cierre de la cirugía) o «Control»: el después, con su nombre.
+  const despues = NOMBRE_MOMENTO[control?.momento ?? "control"].corto;
   const hayAmbas = L !== null && C !== null;
   const forma: ModoComparar = hayAmbas ? modo : "lado";
 
@@ -210,7 +213,7 @@ export function ComparativaPlacas({
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
               {[
                 { foto: L, que: "Lesión", lesion: true },
-                { foto: C, que: "Control", lesion: false },
+                { foto: C, que: despues, lesion: false },
               ].map((lado) => (
                 <figure
                   key={lado.que}
@@ -250,7 +253,7 @@ export function ComparativaPlacas({
                   <b className="text-sistema-naranja">Lesión</b> · {cuando(L)}
                 </span>
                 <span className="truncate text-right">
-                  <b className="text-sistema-verde">Control</b> · {cuando(C)}
+                  <b className="text-sistema-verde">{despues}</b> · {cuando(C)}
                 </span>
               </p>
               <div
@@ -261,7 +264,7 @@ export function ComparativaPlacas({
                   <Imagen foto={L} alt={`Lesión · ${opcion.etiqueta} · ${cuando(L)}`} />
                 </div>
                 <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${x}%)` }}>
-                  <Imagen foto={C} alt={`Control · ${opcion.etiqueta} · ${cuando(C)}`} />
+                  <Imagen foto={C} alt={`${despues} · ${opcion.etiqueta} · ${cuando(C)}`} />
                 </div>
                 <span className="absolute top-2 left-3 text-pie font-semibold text-sistema-naranja">
                   Antes
@@ -303,7 +306,7 @@ export function ComparativaPlacas({
           ) : L && C ? (
             <div className="flex min-h-0 flex-1 flex-col">
               <Pie
-                que={verDespues ? "Control" : "Lesión"}
+                que={verDespues ? despues : "Lesión"}
                 foto={verDespues ? C : L}
                 lesion={!verDespues}
               />
@@ -319,7 +322,7 @@ export function ComparativaPlacas({
                   <Imagen foto={L} alt={`Lesión · ${opcion.etiqueta}`} />
                 </span>
                 <span className={clases("absolute inset-0", !verDespues && "invisible")}>
-                  <Imagen foto={C} alt={`Control · ${opcion.etiqueta}`} />
+                  <Imagen foto={C} alt={`${despues} · ${opcion.etiqueta}`} />
                 </span>
                 <span
                   className={clases(
