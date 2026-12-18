@@ -23,6 +23,7 @@ import {
   restaurarPendienteAccion,
 } from "@/lib/servidor/quirofano/colegiada-pendientes";
 import { CicloVivo } from "../EncabezadoCiclo";
+import { CodigoYTexto } from "../CodigoYTexto";
 import { AlertaQuitarPendiente, HojaPendiente } from "./HojaPendiente";
 import { estiloServicio, MarcasPendiente } from "./PiezasPendiente";
 import "../quirofano.css";
@@ -197,7 +198,8 @@ export function InicioMedicoColegiada({
                         {p.paciente} <span>{p.edad} años</span>
                       </span>
                       <span className="qp-dx">
-                        {p.diagnostico} · {p.procedimiento}
+                        <CodigoYTexto codigo={p.diagnosticoCie10} texto={p.diagnostico} /> ·{" "}
+                        <CodigoYTexto codigo={p.procedimientoCie9} texto={p.procedimiento} />
                       </span>
                       <MarcasPendiente p={p} />
                     </div>
@@ -291,7 +293,9 @@ export function InicioMedicoColegiada({
                   </span>
                   <span className="qp-prog-t">
                     <b>{c.paciente}</b>
-                    <span>{c.procedimiento}</span>
+                    <span>
+                      <CodigoYTexto codigo={c.procedimientoCie9} texto={c.procedimiento} />
+                    </span>
                     <span>
                       {c.sala} · {horaDeMinuto(c.inicioMin)} a{" "}
                       {horaDeMinuto(c.inicioMin + c.duracionMin)}
@@ -398,9 +402,13 @@ export function InicioMedicoColegiada({
                 {duracionLarga(cir.duracionMin)})
               </dd>
               <dt>Diagnóstico</dt>
-              <dd>{cir.diagnostico}</dd>
+              <dd>
+                <CodigoYTexto codigo={cir.diagnosticoCie10} texto={cir.diagnostico} />
+              </dd>
               <dt>Operación</dt>
-              <dd>{cir.procedimiento}</dd>
+              <dd>
+                <CodigoYTexto codigo={cir.procedimientoCie9} texto={cir.procedimiento} />
+              </dd>
               <dt>Estado</dt>
               <dd>
                 {cir.estado === "propuesta"

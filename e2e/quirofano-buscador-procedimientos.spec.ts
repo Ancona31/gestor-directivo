@@ -9,8 +9,9 @@ import {
 } from "./apoyo/supabase";
 
 // QB · Buscador de procedimientos que entiende al cirujano, SIN llave de la API (capa 1): se
-// escribe como habla el cirujano y sale el código del diccionario; solo cirugías; al elegir, el
-// «Complemento» queda con lo escrito; sin llave las sugerencias avisan en corto y nada se rompe.
+// escribe como habla el cirujano y sale el código del diccionario; solo cirugías; al elegir queda
+// el código con su nombre del catálogo y el «Complemento» VACÍO, con lo escrito ofrecido a un toque
+// (1134, decisión de Ángel 18-dic); sin llave las sugerencias avisan en corto y nada se rompe.
 // En la solicitud de consulta externa (el mismo componente de urgencias y del cierre). Contra el
 // Supabase local, con datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
@@ -47,7 +48,7 @@ for (const caso of [
         : { viewport: caso.viewport }),
     });
 
-    test("jerga del cirujano → código, solo cirugías, complemento con lo escrito", async ({
+    test("jerga del cirujano → código, solo cirugías, lo escrito se ofrece al complemento", async ({
       page,
     }) => {
       const j = await sembrarJefatura();
@@ -86,8 +87,22 @@ for (const caso of [
 
       await opciones(page).first().click();
       await expect(campo(page)).toHaveCount(0);
-      await expect(page.getByText("81.05", { exact: true })).toBeVisible();
-      await expect(page.getByLabel("Complemento")).toHaveValue(escrito);
+      const bloque = page.locator('[data-buscador-cie="cie9"]');
+      await expect(bloque.getByText("81.05", { exact: true })).toBeVisible();
+      // El nombre del catálogo, no lo tecleado; el complemento vacío y con el cursor.
+      const nombre = bloque.locator("[data-nombre-catalogo]");
+      await expect(nombre).not.toHaveText(escrito);
+      await expect(nombre).toHaveText(/fusi[oó]n/i);
+      const complemento = bloque.getByLabel("Complemento");
+      await expect(complemento).toHaveValue("");
+      await expect(complemento).toBeFocused();
+      // Lo escrito se ofrece; con un toque pasa al complemento (y el ofrecimiento se va).
+      const ofrecido = bloque.locator("[data-resto-complemento]");
+      await expect(ofrecido).toContainText(`También escribiste: ${escrito}`);
+      expect(await colisiones(page)).toEqual([]);
+      await ofrecido.getByRole("button", { name: "Añadir al complemento" }).click();
+      await expect(complemento).toHaveValue(escrito);
+      await expect(ofrecido).toHaveCount(0);
       expect(await colisiones(page)).toEqual([]);
     });
   });

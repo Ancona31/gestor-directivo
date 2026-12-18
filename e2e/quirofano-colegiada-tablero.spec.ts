@@ -486,6 +486,14 @@ async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: s
   await buscadorArriba();
   expect(await colisiones(page)).toEqual([]);
   await rafi.click();
+  // 1134: el código con su nombre del catálogo y el complemento vacío (lo tecleado era un código:
+  // no se ofrece).
+  const bloqueOp = hoja.locator('[data-buscador-cie="cie9"]');
+  await expect(bloqueOp.locator("[data-nombre-catalogo]")).toHaveText(
+    "Reducción abierta de fractura con fijación interna, fémur",
+  );
+  await expect(bloqueOp.getByLabel("Complemento")).toHaveValue("");
+  await expect(bloqueOp.locator("[data-resto-complemento]")).toHaveCount(0);
   await hoja.getByLabel("Cirujano").fill("Dr. Cirujano de Prueba");
   expect(await colisiones(page)).toEqual([]);
   await hoja.locator("[data-cargar-colegiada]").click();
@@ -498,6 +506,12 @@ async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: s
              where o.unidad_id = '${e.unidadId}' and o.paciente_nombre = '${paciente}'`),
     )
     .toBe("79.35");
+  // En la base: código y complemento vacío (el nombre del catálogo no se copia).
+  expect(
+    psql(`select coalesce(o.diagnostico_texto, '∅') || '|' || coalesce(o.procedimiento_texto, '∅')
+            from public.cirugias_otros_servicios o
+           where o.unidad_id = '${e.unidadId}' and o.paciente_nombre = '${paciente}'`),
+  ).toBe("∅|∅");
 }
 
 test.describe("formulario corto: el buscador de operaciones para quien no es jefe", () => {

@@ -161,6 +161,13 @@ test.describe("Urgencia en escritorio (1280)", () => {
                          join public.personal pe on pe.id = u.solicitada_por
                         where p.nombre_completo = '${nombre}'`);
     expect(fila).toBe("true|-|residente|2O+|true");
+    // 1134: código y complemento; sin complemento se guarda vacío (el nombre sale del catálogo).
+    expect(
+      psql(`select left(c.diagnostico_cie10, 3) || '|' || coalesce(c.diagnostico_texto, '∅') || '|'
+                   || left(c.procedimiento_planeado_cie9, 4) || '|' || coalesce(c.procedimiento_planeado_texto, '∅')
+              from public.cirugias c join public.pacientes p on p.id = c.paciente_id
+             where p.nombre_completo = '${nombre}'`),
+    ).toBe("S82|∅|78.1|∅");
 
     const pdf = await paqueteServido(page, () => page.locator("[data-imprimir-paquete]").click());
     expect(hojasDe(pdf)).toBe(3);
@@ -172,6 +179,8 @@ test.describe("Urgencia en escritorio (1280)", () => {
     await expect(page).toHaveURL(/\/quirofano$/);
     const lista = page.locator("[data-lista-urgencias]");
     await expect(lista).toContainText(nombre);
+    // Código + nombre del catálogo (no hay complemento).
+    await expect(lista).toContainText(/78\.1\d · \S/);
     await expect(page.locator("[data-urgencias-guardia] > header h2")).toContainText("· 1");
   });
 });

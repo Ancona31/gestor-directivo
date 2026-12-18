@@ -11,6 +11,7 @@ import {
 } from "@/lib/dominio/quirofano/colegiada/pendientes";
 import { Desplazable } from "../Desplazable";
 import { estiloServicio, MarcasPendiente } from "./PiezasPendiente";
+import { CodigoYTexto } from "../CodigoYTexto";
 
 /** Lo que el tablero sabe de las pendientes: las de su servicio (médico) o las de todos (moderador). */
 export type PendientesTablero =
@@ -79,8 +80,12 @@ export function CajonPendientes({
         <span className="qp-cc-n">
           {p.paciente} <span>{p.edad} años</span>
         </span>
-        <span className="qp-cc-d">{p.diagnostico}</span>
-        <span className="qp-cc-d">{p.procedimiento}</span>
+        <span className="qp-cc-d">
+          <CodigoYTexto codigo={p.diagnosticoCie10} texto={p.diagnostico} />
+        </span>
+        <span className="qp-cc-d">
+          <CodigoYTexto codigo={p.procedimientoCie9} texto={p.procedimiento} />
+        </span>
         <MarcasPendiente p={p} />
         {tocada ? (
           <span className="qp-cc-acc">

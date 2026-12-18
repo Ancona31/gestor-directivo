@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Aviso, Boton, BurbujaIcono, Icono, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
+import { nombreDelCatalogo } from "@/lib/dominio/quirofano/cie";
 import type { CierreBd } from "@/lib/datos/quirofano/cierre";
 import {
   CAUSAS_CANCELACION,
@@ -274,12 +275,13 @@ export function FormularioCierre({
             {e.planeada === false ? (
               <div className="cz-grp mt-2 p-3">
                 <BuscadorProcedimiento
+                  precargarComplemento={false}
                   buscar={buscarCie9Cierre}
                   codigo={
                     e.realizadaCie9
                       ? {
                           codigo: e.realizadaCie9.codigo,
-                          descripcion: e.realizadaCie9.descripcion ?? e.realizadaCie9.texto,
+                          descripcion: e.realizadaCie9.descripcion ?? "",
                         }
                       : null
                   }
@@ -292,8 +294,8 @@ export function FormularioCierre({
                       realizadaCie9: v.codigo
                         ? {
                             codigo: v.codigo.codigo,
-                            texto: v.texto || v.codigo.descripcion,
-                            descripcion: v.codigo.descripcion,
+                            texto: v.texto,
+                            descripcion: nombreDelCatalogo(v.codigo),
                           }
                         : null,
                     }))

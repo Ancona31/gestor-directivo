@@ -25,6 +25,7 @@ import type {
 } from "@/lib/dominio/quirofano/tablero/tipos";
 import { proximaAVencer, textoVigencia } from "@/lib/dominio/quirofano/vigencias";
 import { Desplazable } from "./Desplazable";
+import { CodigoYTexto } from "./CodigoYTexto";
 import {
   IconoCaja,
   IconoConBurbuja,
@@ -296,7 +297,8 @@ function Renglon({
           <span>{p.edad} años</span>
         </div>
         <div className="qx-fila-x">
-          {p.diagnostico} · {p.procedimiento}
+          <CodigoYTexto codigo={p.diagnosticoCie10} texto={p.diagnostico} /> ·{" "}
+          <CodigoYTexto codigo={p.procedimientoCie9} texto={p.procedimiento} />
         </div>
         <div className="qx-fila-m">
           <span className="qx-fila-p">

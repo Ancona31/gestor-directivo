@@ -17,11 +17,11 @@ describe("BuscadorCie", () => {
     expect(html).toContain('role="listbox"');
     expect(html).toContain("CIE-10");
     expect(html).toContain("fractura húmero");
-    // Hasta elegir el código no se pide el texto.
-    expect(html).not.toContain("como quieres que aparezca");
+    // Hasta elegir el código no se pide el complemento.
+    expect(html).not.toContain("Complemento");
   });
 
-  it("con código: queda a la vista con «Cambiar» y el texto libre para escribir", () => {
+  it("con código: queda a la vista con su nombre del catálogo, «Cambiar» y el complemento aparte", () => {
     const html = renderToStaticMarkup(
       <BuscadorCie
         catalogo="cie9"
@@ -35,10 +35,52 @@ describe("BuscadorCie", () => {
       />,
     );
     expect(html).toContain("79.35");
+    expect(html).toMatch(
+      /data-nombre-catalogo="">Reducción abierta de fractura con fijación interna, fémur</,
+    );
     expect(html).toContain("Cambiar");
-    expect(html).toContain("Operación como quieres que aparezca");
+    expect(html).toContain("Complemento");
+    expect(html).toContain("Opcional");
     expect(html).toMatch(/<textarea[^>]*>RAFI de fémur con placa<\/textarea>/);
     expect(html).not.toContain('role="combobox"');
+  });
+
+  it("CIE-10 y CIE-9 igual: código, nombre del catálogo y complemento opcional", () => {
+    const html = renderToStaticMarkup(
+      <BuscadorCie
+        catalogo="cie10"
+        buscar={buscar}
+        codigo={{ codigo: "M48.0", descripcion: "Estenosis espinal" }}
+        texto=""
+        alCambiar={nada}
+      />,
+    );
+    expect(html).toContain("M48.0");
+    expect(html).toMatch(/data-nombre-catalogo="">Estenosis espinal</);
+    expect(html).toContain("Complemento");
+    // Vacío: nada se escribió solo.
+    expect(html).toMatch(/<textarea[^>]*><\/textarea>/);
+  });
+
+  it("del servicio: al elegir se ve el nombre OFICIAL del catálogo, no el del renglón", () => {
+    const html = renderToStaticMarkup(
+      <BuscadorCie
+        catalogo="cie9"
+        buscar={buscar}
+        codigo={{
+          codigo: "79.32",
+          descripcion: "RAFI de antebrazo con placa",
+          nombreCatalogo: "Reducción abierta de fractura con fijación interna, radio y cúbito",
+          delServicio: true,
+        }}
+        texto=""
+        alCambiar={nada}
+      />,
+    );
+    expect(html).toMatch(
+      /data-nombre-catalogo="">Reducción abierta de fractura con fijación interna, radio y cúbito</,
+    );
+    expect(html).not.toContain("RAFI de antebrazo con placa");
   });
 
   it("procedimientos de Quirófano: el texto libre es el «Complemento»", () => {
@@ -53,7 +95,6 @@ describe("BuscadorCie", () => {
       />,
     );
     expect(html).toContain("Complemento");
-    expect(html).not.toContain("como quieres que aparezca");
     expect(html).toMatch(/<textarea[^>]*>Instrumentación transpedicular de T9 a T11<\/textarea>/);
   });
 

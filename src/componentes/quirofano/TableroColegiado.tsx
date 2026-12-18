@@ -106,6 +106,7 @@ import { Resultado } from "./Piezas";
 import { PanelJunta, type PestanaJunta } from "./PanelJunta";
 import { TableroDia, TableroSemana, type PropsVistaTablero } from "./Tableros";
 import { ContenidoCopia } from "./TarjetaCirugia";
+import { CodigoYTexto } from "./CodigoYTexto";
 import "./quirofano.css";
 import "./colegiada.css";
 
@@ -1336,7 +1337,7 @@ export function TableroColegiado({
                       {p.paciente}
                       <small>
                         {p.origen === "piso" ? `Piso · cama ${p.cama}` : "Consulta externa"} ·{" "}
-                        {p.procedimiento}
+                        <CodigoYTexto codigo={p.procedimientoCie9} texto={p.procedimiento} />
                       </small>
                     </span>
                     <Icono
@@ -1724,8 +1725,12 @@ function CopiaPendiente({
         ) : null}
       </span>
       <span className="qx-cx-n">{p.paciente}</span>
-      <span className="qx-cx-d">{p.diagnostico}</span>
-      <span className="qx-cx-o">{p.procedimiento}</span>
+      <span className="qx-cx-d">
+        <CodigoYTexto codigo={p.diagnosticoCie10} texto={p.diagnostico} />
+      </span>
+      <span className="qx-cx-o">
+        <CodigoYTexto codigo={p.procedimientoCie9} texto={p.procedimiento} />
+      </span>
       <span className="qx-copia-s" data-copia-estado="">
         Suelta en un hueco de tu tramo
       </span>

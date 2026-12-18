@@ -15,15 +15,17 @@ import {
   claveOpcion,
   consultaCie,
   esTeclaResaltado,
+  complementoConOfrecido,
+  escritoParaOfrecer,
+  nombreDelCatalogo,
   opcionConEnter,
   siguienteResaltado,
-  textoTrasElegir,
+  trasElegir,
   type CatalogoCie,
   type OpcionCie,
 } from "@/lib/dominio/quirofano/cie";
 import {
   admiteSugerencias,
-  complementoConResto,
   complementoTrasElegir,
   ESPERA_SUGERENCIAS_MS,
   opcionesConSugerencias,
@@ -35,20 +37,18 @@ import {
 
 const TEXTOS: Record<
   CatalogoCie,
-  { buscar: string; ejemplo: string; texto: string; ayudaTexto: string; sinResultados: string }
+  { buscar: string; ejemplo: string; ayudaComplemento: string; sinResultados: string }
 > = {
   cie10: {
     buscar: "Diagnóstico",
     ejemplo: "Buscar: fractura húmero, S72…",
-    texto: "Diagnóstico como quieres que aparezca",
-    ayudaTexto: "Por ejemplo «Fractura de olécranon derecho».",
+    ayudaComplemento: "Opcional. Como lo dices tú: lado, nivel, clasificación.",
     sinResultados: "Sin resultados en CIE-10.",
   },
   cie9: {
     buscar: "Operación",
     ejemplo: "Buscar: RAFI fémur, 79.35…",
-    texto: "Operación como quieres que aparezca",
-    ayudaTexto: "Por ejemplo «RAFI de fémur con placa bloqueada».",
+    ayudaComplemento: "Opcional. Como la dices tú: técnica, niveles, lado.",
     sinResultados: "Sin resultados en CIE-9.",
   },
 };
@@ -59,7 +59,7 @@ export interface PropsBuscadorCie {
   buscar: (texto: string) => Promise<OpcionCie[] | null>;
   /** Código elegido (null = todavía ninguno). */
   codigo: OpcionCie | null;
-  /** Texto libre que acompaña al código. */
+  /** El complemento: texto del médico que acompaña al código (opcional). */
   texto: string;
   alCambiar: (valor: { codigo: OpcionCie | null; texto: string }) => void;
   /** Tope del texto libre. */
@@ -68,10 +68,16 @@ export interface PropsBuscadorCie {
   /** Enfoca la búsqueda al aparecer. */
   autoFocus?: boolean;
   /**
-   * Quirófano (procedimientos, ver BuscadorProcedimiento): sugerencias cuando lo encontrado no
-   * basta, y el texto libre pasa a ser el «Complemento», precargado con lo que se escribió.
+   * Procedimientos de Quirófano (ver BuscadorProcedimiento): sugerencias cuando lo encontrado no
+   * basta.
    */
   sugerir?: (texto: string) => Promise<ResultadoSugerencias>;
+  /**
+   * Solo para quien todavía lo pide (el ingreso de Piso, por BuscadorProcedimiento): al elegir, el
+   * complemento vacío se llena con lo tecleado. Quirófano NO lo usa: ahí el complemento empieza
+   * vacío y lo tecleado solo se ofrece con un toque (decisión de Ángel, 18-dic).
+   */
+  precargarComplemento?: boolean;
 }
 
 /** Lo que pasa con las sugerencias de la consulta en curso. */
@@ -80,8 +86,10 @@ type EstadoSugerencias = { q: string; r: ResultadoSugerencias | "cargando" };
 /**
  * Buscador de código CIE-10 o CIE-9 con el comportamiento del de Piso: se escribe («fractura
  * húmero»), salen al instante las opciones con todas esas palabras (sin importar acentos ni
- * orden), se elige el código (toque, o flechas y Enter) y en seguida se escribe el texto como se
- * quiera que aparezca. El código elegido queda a la vista con «Cambiar».
+ * orden) y se elige el código (toque, o flechas y Enter). El código elegido queda a la vista con
+ * su nombre del catálogo y «Cambiar»; debajo, el «Complemento» (opcional, del médico), que empieza
+ * vacío: lo tecleado en la búsqueda se ofrece con un toque, nunca se escribe solo. Cambiar de
+ * código reemplaza código y nombre; el complemento del médico se queda.
  */
 export function BuscadorCie({
   catalogo,
@@ -93,9 +101,9 @@ export function BuscadorCie({
   error,
   autoFocus,
   sugerir,
+  precargarComplemento = false,
 }: PropsBuscadorCie) {
   const t = TEXTOS[catalogo];
-  const conComplemento = !!sugerir;
   const idLista = useId();
   const idBuscar = useId();
   const idTexto = useId();
@@ -109,7 +117,8 @@ export function BuscadorCie({
   const [resaltadoClave, setResaltadoClave] = useState<string | null>(null);
   const [enfocarTexto, setEnfocarTexto] = useState(false);
   const [sugeridas, setSugeridas] = useState<EstadoSugerencias | null>(null);
-  // Varios procedimientos en lo escrito: tras elegir el principal, los demás para el Complemento.
+  // Lo que se ofrece para el Complemento con un toque tras elegir: lo tecleado en la búsqueda o,
+  // si el texto traía varios procedimientos, los demás.
   const [resto, setResto] = useState("");
   // Lo ya respondido no se vuelve a pedir (ni cuesta otra consulta) mientras el buscador viva.
   const respondidas = useRef(new Map<string, ResultadoSugerencias>());
@@ -137,13 +146,15 @@ export function BuscadorCie({
     };
   }, [consulta, buscar]);
 
-  // Tras elegir, el cursor pasa al texto (seleccionado: lo que se escriba lo reemplaza).
+  // Tras elegir, el cursor pasa al complemento, al final de lo que ya tenga (no se selecciona:
+  // lo escrito por el médico no se pierde con la siguiente tecla).
   useEffect(() => {
     if (!enfocarTexto || buscando) return;
     const campo = document.getElementById(idTexto);
-    if (campo instanceof HTMLInputElement) {
+    if (campo instanceof HTMLTextAreaElement || campo instanceof HTMLInputElement) {
       campo.focus();
-      campo.select();
+      const fin = campo.value.length;
+      campo.setSelectionRange(fin, fin);
     }
     setEnfocarTexto(false); // eslint-disable-line react-hooks/set-state-in-effect -- una sola vez
   }, [enfocarTexto, buscando, idTexto]);
@@ -209,19 +220,24 @@ export function BuscadorCie({
   const idOpcion = (i: number) => `${idLista}-${i}`;
 
   function elegir(o: OpcionCie) {
-    setResto(conComplemento ? restoParaComplemento(o.codigo, grupos) : "");
-    alCambiar({
-      codigo: o,
-      texto: conComplemento ? complementoTrasElegir(o, texto, q) : textoTrasElegir(o, texto),
-    });
+    const otros = sugerir ? restoParaComplemento(o.codigo, grupos) : "";
+    if (precargarComplemento) {
+      setResto(otros);
+      alCambiar({ codigo: o, texto: complementoTrasElegir(o, texto, q) });
+    } else {
+      const siguiente = trasElegir({ codigo, texto }, o);
+      setResto(otros || escritoParaOfrecer(o, q, siguiente.texto));
+      alCambiar(siguiente);
+    }
     setBuscando(false);
     setQ("");
     setResultados(null);
     setSugeridas(null);
     pedidaPara.current = null;
     setResaltadoClave(null);
-    // Con el complemento ya precargado no se abre el teclado: un toque menos (se edita si se quiere).
-    setEnfocarTexto(!conComplemento);
+    // El cursor sigue en el mismo lugar lógico: el complemento, justo debajo. Con el complemento
+    // precargado (Piso) no se abre el teclado: un toque menos.
+    setEnfocarTexto(!precargarComplemento);
   }
 
   function alTeclear(e: KeyboardEvent<HTMLInputElement>) {
@@ -357,8 +373,11 @@ export function BuscadorCie({
           <span className="shrink-0 font-mono text-cuerpo font-semibold text-texto tabular-nums">
             {codigo.codigo}
           </span>
-          <span className="min-w-0 flex-1 text-subencabezado break-words text-texto-secundario">
-            {codigo.descripcion}
+          <span
+            className="min-w-0 flex-1 text-subencabezado break-words text-texto-secundario"
+            data-nombre-catalogo=""
+          >
+            {nombreDelCatalogo(codigo)}
           </span>
           <Boton
             variante="tintado"
@@ -382,8 +401,8 @@ export function BuscadorCie({
           rows={2}
           className="[&_textarea]:[field-sizing:content] [&_textarea]:resize-none"
           id={idTexto}
-          etiqueta={conComplemento ? "Complemento" : t.texto}
-          ayuda={conComplemento ? "Como la dices tú: técnica, niveles, lado." : t.ayudaTexto}
+          etiqueta="Complemento"
+          ayuda={t.ayudaComplemento}
           value={texto}
           maxLength={maxTexto}
           autoComplete="off"
@@ -395,7 +414,7 @@ export function BuscadorCie({
         <RestoParaComplemento
           resto={resto}
           alAnadir={() => {
-            alCambiar({ codigo, texto: complementoConResto(texto, resto, maxTexto) });
+            alCambiar({ codigo, texto: complementoConOfrecido(texto, resto, maxTexto) });
             setResto("");
           }}
         />
@@ -627,7 +646,10 @@ export function ListaOpcionesCie({
   );
 }
 
-/** Lo demás que traía el texto (otros procedimientos), para el Complemento con un toque. */
+/**
+ * Lo que se ofrece para el Complemento con un toque: lo tecleado en la búsqueda o los otros
+ * procedimientos que traía el texto. Nunca se añade solo.
+ */
 export function RestoParaComplemento({ resto, alAnadir }: { resto: string; alAnadir: () => void }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-1.5 px-1" data-resto-complemento="">

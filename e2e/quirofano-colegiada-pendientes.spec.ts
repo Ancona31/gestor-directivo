@@ -281,11 +281,13 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
       "Después le asignas día y hora en el tablero colegiado",
     );
     expect(await colisiones(page)).toEqual([]);
-    // Con el verificador bueno se guardan solo los 10.
+    // Con el verificador bueno se guardan solo los 10; código y complemento vacío (1134).
     expect(
-      psql(`select nss from public.colegiada_pendientes
+      psql(`select nss || '|' || procedimiento_cie9 || '|' || coalesce(diagnostico_texto, '∅') || '|'
+                   || coalesce(procedimiento_texto, '∅')
+              from public.colegiada_pendientes
              where unidad_id = '${e.unidadId}' and paciente_nombre = 'Paciente Prueba Anotada Uno'`),
-    ).toBe("9800123456");
+    ).toBe("9800123456|55.04|∅|∅");
     // «Anotar otra»: conserva al cirujano y cuenta las de hoy.
     await page.locator("[data-anotar-otra]").click();
     await expect(emb.locator("[data-anotadas-hoy]")).toHaveText("Llevas 1 anotada hoy");

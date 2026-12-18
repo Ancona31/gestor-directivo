@@ -31,6 +31,7 @@ import {
 } from "@/lib/dominio/quirofano/tiempo";
 import { vencenAntesDeLaCirugia } from "@/lib/dominio/quirofano/vigencias";
 import { PildoraMaterial, Resultado } from "./Piezas";
+import { CodigoYTexto } from "./CodigoYTexto";
 
 export interface PropsHojaProgramar {
   abierto: boolean;
@@ -200,8 +201,9 @@ function Contenido({
     <div className="qx pb-2" data-hoja-programar="">
       <p className="mx-1 mb-2 text-pie text-texto-secundario">
         <b className="text-texto">{p.paciente}</b> · {p.edad} años · NSS {p.nss} · {p.agregado} ·{" "}
-        {p.origen === "piso" ? `piso, cama ${p.cama}` : "consulta externa"} · {p.diagnostico} ·{" "}
-        {p.procedimiento}
+        {p.origen === "piso" ? `piso, cama ${p.cama}` : "consulta externa"} ·{" "}
+        <CodigoYTexto codigo={p.diagnosticoCie10} texto={p.diagnostico} /> ·{" "}
+        <CodigoYTexto codigo={p.procedimientoCie9} texto={p.procedimiento} />
       </p>
       {p.labsAlterados?.length ? (
         // Piso 0960: lo dejaron «Programar de todos modos» con laboratorios alterados. Al programar

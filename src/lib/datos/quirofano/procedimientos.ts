@@ -97,6 +97,8 @@ export async function buscarProcedimientosQuirofano(
     .map((d) => ({
       codigo: d.codigo,
       descripcion: d.descripcion,
+      // Del servicio, el renglón trae su nombre de siempre; al elegir se ve el oficial.
+      ...(d.del_servicio ? { nombreCatalogo: filas.get(d.codigo)?.descripcion } : {}),
       delServicio: d.del_servicio,
       procedimientoId: d.procedimiento_id,
       origen: "catalogo" as const,

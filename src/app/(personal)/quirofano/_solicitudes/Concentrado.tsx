@@ -1075,6 +1075,7 @@ function Tarjeta({
         {s.nss} · {s.agregado}
       </span>
       <span className="cs-tj-dx" style={{ display: "block" }}>
+        {s.procedimientoCie9 ? <span className="cs-cod">{s.procedimientoCie9}</span> : null}
         {s.procedimiento}
       </span>
       <span className="cs-tj-l3">
@@ -1146,14 +1147,9 @@ function Detalle({
           : s.motivo
             ? s.motivo
             : "Sin fecha";
-  const textoCatalogoCx =
-    s.procedimientoCatalogo && enOracion(s.procedimientoCatalogo) !== s.procedimiento
-      ? enOracion(s.procedimientoCatalogo)
-      : null;
-  const textoCatalogoDx =
-    s.diagnosticoCatalogo && enOracion(s.diagnosticoCatalogo) !== s.diagnostico
-      ? enOracion(s.diagnosticoCatalogo)
-      : null;
+  // Código con su nombre del catálogo y, aparte, el complemento del médico (si escribió).
+  const catalogoCx = s.procedimientoCatalogo ? enOracion(s.procedimientoCatalogo) : s.procedimiento;
+  const catalogoDx = s.diagnosticoCatalogo ? enOracion(s.diagnosticoCatalogo) : s.diagnostico;
   const sinFecha = s.estado === "en_cola" || s.estado === "suspendida";
 
   return (
@@ -1232,22 +1228,25 @@ function Detalle({
           <h3>Diagnóstico</h3>
           <div className="cs-bloque">
             <span className="cs-cod">CIE-10 {s.diagnosticoCie10}</span>
-            {s.diagnostico}
-            {textoCatalogoDx ? (
-              <div className="cs-nota">En el catálogo: {textoCatalogoDx}</div>
-            ) : null}
+            {catalogoDx}
           </div>
+          {s.diagnosticoComplemento ? (
+            <div className="cs-comp">
+              <b>Complemento del médico</b>
+              {s.diagnosticoComplemento}
+            </div>
+          ) : null}
         </div>
         <div className="cs-sec">
           <h3>Cirugía propuesta</h3>
           <div className="cs-bloque">
             <span className="cs-cod">CIE-9 {s.procedimientoCie9}</span>
-            {textoCatalogoCx ?? s.procedimiento}
+            {catalogoCx}
           </div>
-          {textoCatalogoCx ? (
+          {s.procedimientoComplemento ? (
             <div className="cs-comp">
               <b>Complemento del médico</b>
-              {s.procedimiento}
+              {s.procedimientoComplemento}
             </div>
           ) : null}
         </div>

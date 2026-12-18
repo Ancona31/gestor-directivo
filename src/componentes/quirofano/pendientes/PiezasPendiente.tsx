@@ -85,7 +85,7 @@ export function CuerpoPendiente({ p }: { p: PendienteColegiada }) {
           CIE-10 {p.diagnosticoCie10}
           {p.diagnosticoCatalogo ? ` · ${p.diagnosticoCatalogo}` : ""}
         </span>
-        <p>{p.diagnostico}</p>
+        {p.diagnosticoComplemento ? <p>{p.diagnosticoComplemento}</p> : null}
       </div>
       <div className="qp-bl">
         <h3>Operación</h3>
@@ -93,7 +93,7 @@ export function CuerpoPendiente({ p }: { p: PendienteColegiada }) {
           CIE-9 {p.procedimientoCie9}
           {p.procedimientoCatalogo ? ` · ${p.procedimientoCatalogo}` : ""}
         </span>
-        <p>{p.procedimiento}</p>
+        {p.procedimientoComplemento ? <p>{p.procedimientoComplemento}</p> : null}
       </div>
       <div className="qp-bl">
         <dl className="qp-kv">

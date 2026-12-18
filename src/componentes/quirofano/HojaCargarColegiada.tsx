@@ -171,9 +171,10 @@ function Formulario({
         agregado: agregado.trim().toUpperCase(),
         edad: Number(edad),
         diagnosticoCie10: dx.codigo.codigo,
-        diagnostico: dx.texto.trim() || dx.codigo.descripcion,
+        // Código y complemento (vacío si no escribió): el nombre del catálogo no se copia.
+        diagnostico: dx.texto.trim(),
         procedimientoCie9: op.codigo.codigo,
-        procedimiento: op.texto.trim() || op.codigo.descripcion,
+        procedimiento: op.texto.trim(),
         cirujano: cirujano.trim(),
         duracionMin: duracion,
         material,

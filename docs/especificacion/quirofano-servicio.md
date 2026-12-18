@@ -47,7 +47,8 @@ Dos colas separadas, en pestañas, más las suspendidas:
 Formulario corto, lista de ajustes:
 
 - Paciente: NSS y **agregado** (obligatorios), nombre, edad.
-- Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9), con texto libre.
+- Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9): código del catálogo y
+  complemento opcional del médico (ver quirofano.md, «Código y complemento», 18-dic).
 - Material de osteosíntesis: sí/no; si sí, se elige una **plantilla por cirugía** (p. ej. «DHS») que
   trae sus renglones con clave del catálogo y cantidad, ajustables; o se arma a mano buscando en el
   catálogo. Sangre: paquetes y tipo.

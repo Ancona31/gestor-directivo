@@ -2,7 +2,15 @@
  * Buscador de códigos CIE-10 (diagnóstico) y CIE-9 (operación) de Quirófano: la lógica sin
  * pantalla. Se comporta como el buscador de diagnósticos de Piso (pedido de Ángel, 9-dic): se
  * escribe, salen al instante las opciones que traen todas las palabras (sin importar acentos ni
- * orden; eso lo hace la base), se elige el código y después se escribe el texto como se quiera.
+ * orden; eso lo hace la base) y se elige el código.
+ *
+ * Lo que se guarda (decidido por Ángel, 18-dic): dos datos por cada uno, diagnóstico y operación.
+ *   - El CÓDIGO del catálogo: es lo que estandariza la estadística (qué se opera, quién opera).
+ *     Su nombre oficial vive UNA vez en el catálogo y se obtiene por el código; no se copia.
+ *   - El COMPLEMENTO: lo que escribe el médico para identificarlo («Estenosis L4-L5 Schizas C»).
+ *     Opcional; empieza vacío y nada se escribe solo en él. Lo que se tecleó en la búsqueda se
+ *     OFRECE con un toque («También escribiste: …»).
+ * Lo que se muestra: código + complemento; sin complemento, código + nombre del catálogo.
  */
 
 import { consultaBuscable } from "@/lib/dominio/busqueda-cie";
@@ -14,8 +22,16 @@ export type CatalogoCie = "cie10" | "cie9";
 export interface OpcionCie {
   /** Código canónico: «S72.0» (CIE-10) o «79.35» (CIE-9). */
   codigo: string;
-  /** Texto del catálogo: solo para reconocer el código al elegirlo. */
+  /**
+   * Lo que dice el renglón de la lista: el nombre del catálogo o, en los procedimientos del
+   * servicio, su nombre de siempre.
+   */
   descripcion: string;
+  /**
+   * El nombre oficial del catálogo (cat_cie9 / cat_diagnosticos) cuando `descripcion` no lo es
+   * (procedimientos del servicio). Es lo que se ve al elegir, para confirmar el código.
+   */
+  nombreCatalogo?: string;
   /** CIE-9: viene del catálogo de procedimientos del servicio (con su nombre de siempre). */
   delServicio?: boolean;
   /** CIE-9 del servicio: su renglón en el catálogo de procedimientos. */
@@ -79,12 +95,98 @@ export function opcionConEnter<T>(opciones: readonly T[], resaltado: number): T 
   return opciones[resaltado >= 0 && resaltado < opciones.length ? resaltado : 0] ?? null;
 }
 
+/** El nombre oficial del catálogo de una opción (el que se ve junto al código elegido). */
+export function nombreDelCatalogo(o: Pick<OpcionCie, "descripcion" | "nombreCatalogo">): string {
+  return o.nombreCatalogo ?? o.descripcion;
+}
+
+/** Para comparar textos: minúsculas, sin acentos, solo letras y números con un espacio. */
+export function textoComparable(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** ¿El texto parece un código CIE («S72.0», «S720», «79.35», «7935»)? Entonces no es complemento. */
+export function pareceCodigoCie(texto: string): boolean {
+  return /^\s*([a-z]\d{2}|\d{2})(\.?[0-9a-z]{0,2})?\s*$/i.test(texto);
+}
+
+/** Un código con su complemento (el campo del formulario). */
+export interface CodigoYComplemento {
+  codigo: OpcionCie | null;
+  texto: string;
+}
+
 /**
- * El texto tras elegir un código: si ya se había escrito algo, se respeta; si no, se parte del
- * texto del catálogo para que solo haya que corregirlo («después se escribe como se quiera»).
+ * Elegir (o cambiar) el código: el código y su nombre pasan a ser los de la opción, siempre. El
+ * complemento es del médico y se queda como está (también al cambiar de código), con UNA
+ * excepción: si es idéntico al nombre del catálogo del código anterior, era ese nombre y no un
+ * complemento, y se vacía; así nunca queda un código con el nombre de otro.
  */
-export function textoTrasElegir(opcion: OpcionCie, textoActual: string): string {
-  return textoActual.trim() ? textoActual : opcion.descripcion;
+export function trasElegir(actual: CodigoYComplemento, opcion: OpcionCie): CodigoYComplemento {
+  const anterior = actual.codigo;
+  const era =
+    anterior &&
+    anterior.codigo !== opcion.codigo &&
+    textoComparable(actual.texto) !== "" &&
+    (textoComparable(actual.texto) === textoComparable(nombreDelCatalogo(anterior)) ||
+      textoComparable(actual.texto) === textoComparable(anterior.descripcion));
+  return { codigo: opcion, texto: era ? "" : actual.texto };
+}
+
+/**
+ * Lo que se OFRECE para el complemento tras elegir: lo que se tecleó en la búsqueda («RAFI de
+ * radio distal»), salvo que sea un código, que diga lo mismo que el nombre del catálogo o que ya
+ * esté en el complemento. Vacío = nada que ofrecer. Nunca se escribe solo: se añade con un toque.
+ */
+export function escritoParaOfrecer(
+  opcion: OpcionCie,
+  escrito: string,
+  complemento: string,
+): string {
+  const e = escrito.replace(/\s+/g, " ").trim();
+  const ce = textoComparable(e);
+  if (!ce || pareceCodigoCie(e)) return "";
+  if (
+    ce === textoComparable(nombreDelCatalogo(opcion)) ||
+    ce === textoComparable(opcion.descripcion)
+  )
+    return "";
+  if (textoComparable(complemento).includes(ce)) return "";
+  return e;
+}
+
+/** El complemento con lo ofrecido añadido al final (una vez y sin pasar del tope). */
+export function complementoConOfrecido(actual: string, ofrecido: string, maximo: number): string {
+  const a = actual.trim();
+  if (!ofrecido || textoComparable(a).includes(textoComparable(ofrecido))) return actual;
+  return (a ? `${a}; ${ofrecido}` : ofrecido).slice(0, maximo);
+}
+
+/**
+ * Lo que se muestra de un código guardado: el complemento o, si no hay, el nombre del catálogo
+ * (nunca un código solo). El código va aparte (se pinta en su propia letra).
+ */
+export function textoParaMostrar(
+  complemento: string | null | undefined,
+  catalogo: string | null | undefined,
+): string {
+  return (complemento ?? "").trim() || (catalogo ?? "").trim();
+}
+
+/** «79.35 · RAFI de radio distal» (o con el nombre del catálogo si no hay complemento). */
+export function codigoConTexto(
+  codigo: string | null | undefined,
+  complemento: string | null | undefined,
+  catalogo: string | null | undefined,
+): string {
+  const t = textoParaMostrar(complemento, catalogo);
+  const c = (codigo ?? "").trim();
+  return c && t ? `${c} · ${t}` : c || t;
 }
 
 /** Clave estable de una opción (un código puede venir del servicio y del catálogo global). */

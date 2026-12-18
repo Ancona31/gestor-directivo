@@ -76,12 +76,16 @@ export interface SolicitudServicio {
   semaforo: "verde" | "naranja" | "rojo" | null;
   incapacidad: { tipo: TipoIncapacidad; inicio: string; dias: number; prolongada: boolean } | null;
   diagnosticoCie10: string;
+  /** Lo que se muestra junto al código: el complemento o, sin él, el nombre del catálogo. */
   diagnostico: string;
+  /** El complemento del médico tal cual (vacío si no escribió). */
+  diagnosticoComplemento: string;
   diagnosticoCatalogo: string;
   diagnosticoGrupo: string;
   diagnosticoGrupoTexto: string;
   procedimientoCie9: string;
   procedimiento: string;
+  procedimientoComplemento: string;
   procedimientoCatalogo: string;
   prioritaria: boolean;
   ruta: "ambulatoria" | "con_ingreso";

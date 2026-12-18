@@ -7,6 +7,7 @@
  */
 
 import { edadAproximada, validarAgregado } from "../../agregado";
+import { textoParaMostrar } from "../cie";
 import { esTipoSangre, type Sangre } from "../sangre";
 import type { TurnoQuirurgico } from "../tiempo";
 import { ocupadasDe, ventanaDe, type TableroColegiado } from "./tablero";
@@ -20,10 +21,15 @@ export interface PendienteColegiada {
   agregado: string;
   edad: number;
   diagnosticoCie10: string;
+  /** Nombre del catálogo del código (se obtiene por el código; no se guarda en la pendiente). */
   diagnosticoCatalogo: string;
+  /** El complemento del médico (lo guardado; puede ir vacío). */
+  diagnosticoComplemento: string;
+  /** Lo que se muestra junto al código: el complemento o, sin él, el nombre del catálogo. */
   diagnostico: string;
   procedimientoCie9: string;
   procedimientoCatalogo: string;
+  procedimientoComplemento: string;
   procedimiento: string;
   cirujano: string;
   duracionMin: number;
@@ -50,7 +56,10 @@ export interface CirugiaEnTablero {
   tramo: "propio" | "colegiada" | "disponible" | "ajeno" | "sin_turno" | string;
   paciente: string;
   edad: number | null;
+  diagnosticoCie10: string;
+  /** El complemento o, sin él, el nombre del catálogo (la base lo resuelve). */
   diagnostico: string;
+  procedimientoCie9: string;
   procedimiento: string;
   pendienteId: string | null;
 }
@@ -107,10 +116,14 @@ export function pendienteDeLaBase(v: unknown): PendienteColegiada | null {
     edad: num(p.edad),
     diagnosticoCie10: txt(p.diagnostico_cie10),
     diagnosticoCatalogo: txt(p.diagnostico_catalogo),
-    diagnostico: txt(p.diagnostico),
+    // La base manda el complemento en «diagnostico»/«procedimiento» (1121) y el nombre del
+    // catálogo aparte.
+    diagnosticoComplemento: txt(p.diagnostico),
+    diagnostico: textoParaMostrar(txt(p.diagnostico), txt(p.diagnostico_catalogo)),
     procedimientoCie9: txt(p.procedimiento_cie9),
     procedimientoCatalogo: txt(p.procedimiento_catalogo),
-    procedimiento: txt(p.procedimiento),
+    procedimientoComplemento: txt(p.procedimiento),
+    procedimiento: textoParaMostrar(txt(p.procedimiento), txt(p.procedimiento_catalogo)),
     cirujano: txt(p.cirujano),
     duracionMin: num(p.duracion_min),
     material: p.material === true,
@@ -138,7 +151,9 @@ function cirugiaEnTableroDeLaBase(v: unknown): CirugiaEnTablero | null {
     tramo: txt(c.tramo),
     paciente: txt(c.paciente),
     edad: typeof c.edad === "number" ? c.edad : null,
+    diagnosticoCie10: txt(c.diagnostico_cie10),
     diagnostico: txt(c.diagnostico),
+    procedimientoCie9: txt(c.procedimiento_cie9),
     procedimiento: txt(c.procedimiento),
     pendienteId: txt(c.pendiente_id) || null,
   };
