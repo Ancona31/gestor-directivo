@@ -470,11 +470,30 @@ async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: s
     .fill("Fractura de cadera izquierda de prueba");
   // La operación: por nombre…
   // Para mirar choques, el buscador arriba de la hoja: nada queda cortado a medias por el borde
-  // del cuerpo que se desplaza (eso no es un choque).
+  // del cuerpo que se desplaza (eso no es un choque). Si el cuerpo ya no baja más (pocos resultados
+  // debajo), el buscador no llega arriba y el borde cae donde caiga según el ancho de la fuente:
+  // con la del CI cortaba por la mitad el título «Diagnóstico y operación», que por un par de
+  // píxeles contaba como visible y «encimado» con la fecha del encabezado de la hoja (en pantalla
+  // no se tocan: el cuerpo recorta). Ahí se sube lo justo para que esa línea se vea entera.
   const buscadorArriba = () =>
-    hoja
-      .locator('[data-buscador-cie="cie9"]')
-      .evaluate((el) => el.scrollIntoView({ block: "start" }));
+    hoja.locator('[data-buscador-cie="cie9"]').evaluate((el) => {
+      el.scrollIntoView({ block: "start" });
+      let cuerpo = el.parentElement;
+      while (cuerpo && !/auto|scroll/.test(getComputedStyle(cuerpo).overflowY))
+        cuerpo = cuerpo.parentElement;
+      if (!cuerpo) return;
+      const borde = cuerpo.getBoundingClientRect().top;
+      let arriba = borde;
+      for (const x of cuerpo.querySelectorAll<HTMLElement>("*")) {
+        const conTexto = [...x.childNodes].some(
+          (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+        );
+        if (!conTexto) continue;
+        const r = x.getBoundingClientRect();
+        if (r.top < borde && r.bottom > borde) arriba = Math.min(arriba, r.top);
+      }
+      cuerpo.scrollTop -= Math.ceil(borde - arriba);
+    });
   const op = hoja.locator('[data-buscador-cie="cie9"] input[role="combobox"]');
   const opciones = hoja.getByRole("listbox", { name: "Opciones CIE-9" }).getByRole("option");
   await op.fill("artroplastia");
