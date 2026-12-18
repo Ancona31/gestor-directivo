@@ -221,6 +221,7 @@ test("el jefe anula una Hb escrita a mano pasado el plazo, desde la hoja «Asign
   const s = Math.random().toString(16).slice(2, 6);
   const nombre = `Paciente Prueba Hb Escrita ${s}`;
   const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: randomUUID(),
     p_nombre_completo: nombre,
     p_via_ingreso: "urgencias",

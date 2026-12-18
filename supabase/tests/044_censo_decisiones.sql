@@ -52,7 +52,7 @@ $$;
 create or replace function pg_temp.ingresar(nombre text, nss text, via public.via_ingreso,
   protocolo boolean default null, cama text default null) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => via, p_nss => nss, p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura',
     p_requiere_protocolo => protocolo, p_cama => cama) ->> 'estancia_id')::uuid
 $$;
@@ -172,7 +172,7 @@ begin
   perform pg_temp.guardar('resumen', (r ->> 'estancia_id')::uuid);
   assert (pg_temp.est('resumen')).lado = 'bilateral' and (pg_temp.est('resumen')).manejo_inicial = 'Férula posterior';
   assert pg_temp.abiertos('resumen') @> array['preguntar_alergias', 'preguntar_anticoagulante', 'preguntar_cronicas'];
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Raro', p_via_ingreso => 'urgencias', p_nss => '2000000013', p_agregado => '1M1970OR',
     p_diagnostico_texto => 'Fractura de prueba', p_sin_contestar => array['tipo_sangre'])$q$) like '22023:%';
 end $$;
@@ -246,11 +246,11 @@ begin
   assert e.medico_tratante_id = '00000000-0000-0000-0000-000000000103' and e.suplente_de_id = e.medico_tratante_id
      and e.suplente_cirujano_id = '00000000-0000-0000-0000-000000000102', 'titular ausente, suplido por M2';
   -- Sin registro de cirugía (urgencia sin programar): el cirujano indicado
-  r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Sin Registro',
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Sin Registro',
     p_via_ingreso => 'posquirurgico', p_nss => '3000000003', p_agregado => '1M1960OR', p_diagnostico_texto => 'Fractura de prueba',
     p_cirujano_id => '00000000-0000-0000-0000-000000000102');
   assert (r ->> 'medico_tratante_id')::uuid = '00000000-0000-0000-0000-000000000102';
-  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'No Posqx', p_via_ingreso => 'urgencias', p_nss => '3000000004', p_agregado => '1M1960OR',
     p_diagnostico_texto => 'Fractura de prueba', p_cirujano_id => '00000000-0000-0000-0000-000000000102')$q$) like '22023:%posquirúrgico%';
   assert (select ultimo_orden from public.rol_tratante where servicio_id = '00000000-0000-0000-0000-0000000000b1')

@@ -13,6 +13,7 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import {
   ErrorContenido,
   AVISO_HOJA_QUIRURGICA,
+  conCamposFijos,
   contenidoInicial,
   esFormato,
   esFormatoRetirado,
@@ -287,6 +288,10 @@ export async function generarFormato(
   }
 
   const datos = await leerDatosFormato(cliente, estanciaId);
+  // Lo fijo del paciente (diagnóstico y procedimiento proyectado; camposFijos) no se toma del
+  // navegador: se pone aquí, antes de dibujar y de emitir. Lo emitido guarda el texto ya resuelto
+  // (la reimpresión usa el guardado, no lo vuelve a calcular).
+  if (!reimpresion) contenido = conCamposFijos(formato, contenido, datos);
 
   if (pedido.modo === "emitir") {
     if (!pedido.clave) throw new ErrorFormato(400, "Falta la clave de la impresión.");

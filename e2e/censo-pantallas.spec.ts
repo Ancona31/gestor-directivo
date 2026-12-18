@@ -101,6 +101,7 @@ async function servicioConIngreso() {
   const j = await sembrarJefatura();
   const dispositivo = await dispositivoDe(j.servicioId, j.residente);
   const { data, error } = await dispositivo.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: crypto.randomUUID(),
     p_nombre_completo: "Paciente Prueba E2E Pantallas",
     p_via_ingreso: "urgencias",

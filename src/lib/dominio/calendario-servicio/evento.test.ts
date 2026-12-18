@@ -182,16 +182,22 @@ describe("qué cirugía es", () => {
     expect(sin.burbuja.titulo).toBe(SIN_PROCEDIMIENTO);
   });
 
-  it("como Quirófano: texto, luego catálogo, luego CIE-9-MC", () => {
+  it("texto, luego el nombre oficial del código; la lista del servicio solo como último recurso", () => {
     expect(nombreProcedimiento({ texto: " RAFI de tibia ", catalogo: "X", cie9: "Y" })).toBe(
       "RAFI de tibia",
     );
+    // Con código, el oficial: nunca el nombre de la lista del servicio.
     expect(
-      nombreProcedimiento({ texto: "  ", catalogo: "Artroscopia de rodilla", cie9: "Y" }),
-    ).toBe("Artroscopia de rodilla");
+      nombreProcedimiento({ texto: "  ", catalogo: "ATR", cie9: "Reemplazo total de rodilla" }),
+    ).toBe("Reemplazo total de rodilla");
+    // Solo la entrada de la lista: el oficial del código de esa entrada.
     expect(
-      nombreProcedimiento({ cie9: "Reducción abierta de fractura con fijación interna" }),
-    ).toBe("Reducción abierta de fractura con fijación interna");
+      nombreProcedimiento({ catalogo: "ATR", cie9Lista: "Reemplazo total de rodilla" }),
+    ).toBe("Reemplazo total de rodilla");
+    // La entrada sin código: su nombre, como último recurso.
+    expect(nombreProcedimiento({ catalogo: "Artroscopia de rodilla" })).toBe(
+      "Artroscopia de rodilla",
+    );
     expect(nombreProcedimiento({})).toBe("");
   });
 });

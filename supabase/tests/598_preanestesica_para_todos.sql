@@ -252,7 +252,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_capturar_valoracion(%L, 'vpa', 'apto')$q$, pg_temp.k('viejo')))
     like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_protocolo_propuesto(%L)$q$, pg_temp.k('evol'))) like 'P0002:%';
-  b := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Vecina',
+  b := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Vecina',
          p_via_ingreso => 'urgencias', p_nss => '5980000099', p_agregado => '1F2003OR',
          p_diagnostico_texto => 'Fractura de prueba', p_cama => '201', p_comorbilidades => '{}',
          p_sin_alergias_conocidas => true, p_anticoagulante => false, p_requiere_protocolo => true) ->> 'estancia_id')::uuid;

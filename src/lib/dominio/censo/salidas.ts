@@ -16,7 +16,7 @@ import { paredMerida, instanteDesdeParedMerida } from "../fechas";
 import { ETIQUETA_EGRESO, ETIQUETA_MEDIO_EGRESO, textoPendiente, ETIQUETA_VIA } from "./etiquetas";
 import type { MotivoDetencion, FilaCenso, SeccionEntrega } from "./fila";
 import { type SalidaDeUnidad, horaCorta, queYDonde, fueraSinCama } from "./fuera";
-import { formatoDiagnostico } from "./diagnostico";
+import { formatoDiagnostico, formatoProcedimiento } from "./diagnostico";
 import { dondeEspera, tiempoEsperaDe } from "./espera";
 import { motivoManejoConjunto } from "./conjunto";
 import { camaAjena } from "./reglas";
@@ -600,6 +600,7 @@ type FilaEntrega = FilaCenso & {
   laboratorios_guardia?: { nombre: string; valor: string; unidad: string | null }[];
   cirugia_guardia?: {
     procedimiento: string | null;
+    procedimiento_cie9?: string | null;
     fue_la_planeada: boolean | null;
     sangrado_ml: number | null;
     paciente_estable: boolean | null;
@@ -750,7 +751,12 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     if (otros.length) p.push(`Pendiente: ${otros.join(", ")}.`);
   } else if (seccion === "posoperados") {
     const c = f.cirugia_guardia;
-    const proc = c?.procedimiento ?? f.cirugia?.procedimiento ?? "cirugía";
+    // El procedimiento con su código (1137), como el diagnóstico.
+    const proc = c?.procedimiento
+      ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
+      : f.cirugia?.procedimiento
+        ? formatoProcedimiento({ cie9: f.cirugia.procedimiento_cie9, texto: f.cirugia.procedimiento })
+        : "cirugía";
     p.push(`Se operó ayer: ${minusculaInicial(proc)}${c?.cirujano ? ` (${c.cirujano})` : ""}.`);
     const sangro = c?.sangrado_ml ?? f.cirugia?.sangrado_ml;
     p.push(
@@ -768,7 +774,7 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
   } else if (seccion === "programados") {
     p.push(`${diagnosticoDe(f)}.`);
     p.push(
-      `Se opera hoy${f.cirugia?.procedimiento ? `: ${minusculaInicial(f.cirugia.procedimiento)}` : ""}.`,
+      `Se opera hoy${f.cirugia?.procedimiento ? `: ${minusculaInicial(formatoProcedimiento({ cie9: f.cirugia.procedimiento_cie9, texto: f.cirugia.procedimiento }))}` : ""}.`,
     );
     if (pend.length)
       p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);

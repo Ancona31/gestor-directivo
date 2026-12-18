@@ -1,6 +1,7 @@
 -- Pruebas de 1133: las lecturas de Piso pintan el procedimiento y el diagnóstico de una cirugía
 -- desde el catálogo cuando el complemento escrito viene vacío o nulo. Tres cirugías por lectura:
--- (a) texto lleno → el texto; (b) texto nulo con id de catálogo → el nombre del catálogo;
+-- (a) texto lleno → el texto; (b) texto nulo con id de catálogo sin CIE-9 → el nombre del catálogo
+-- (desde 1137, solo como último recurso: el nombre oficial del código va antes);
 -- (c) texto vacío con CIE-9 → la descripción CIE-9 (y CIE-10 para el diagnóstico). Dos unidades:
 -- la vecina no ve ninguna de esas cirugías ni el nombre del catálogo ajeno. Datos ficticios.
 begin;
@@ -25,7 +26,7 @@ create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
 create or replace function pg_temp.ingresar(nombre text, nss text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M2000OR', p_diagnostico_texto => 'Fractura') ->> 'estancia_id')::uuid
 $$;
 -- Lo que se espera de cada caso.
@@ -166,7 +167,9 @@ select pg_temp.como('00000000-0000-0000-0000-000001133dd1');
 do $$
 begin
   assert app.procedimiento_de_cirugia('  Texto del médico ', '00000000-0000-0000-0000-000001133ee1', '79.35') = 'Texto del médico';
-  assert app.procedimiento_de_cirugia(null, '00000000-0000-0000-0000-000001133ee1', '79.35') = 'Procedimiento ficticio 1133';
+  -- Desde 1137 el nombre oficial del código va antes que el de la lista del servicio.
+  assert app.procedimiento_de_cirugia(null, '00000000-0000-0000-0000-000001133ee1', '79.35') = pg_temp.r('c');
+  assert app.procedimiento_de_cirugia(null, '00000000-0000-0000-0000-000001133ee1', null) = 'Procedimiento ficticio 1133';
   assert app.procedimiento_de_cirugia(' ', null, '79.35') = pg_temp.r('c');
   assert app.procedimiento_de_cirugia('', null, null) is null;
   assert app.diagnostico_de_cirugia('Complemento', 'S82.2') = 'Complemento';

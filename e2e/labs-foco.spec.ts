@@ -29,6 +29,7 @@ test("con los temporizadores atrasados, el valor no salta al nombre ni a otro re
   const j = await sembrarJefatura();
   const d = await dispositivoDe(j.servicioId, j.residente);
   const { error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: crypto.randomUUID(),
     p_nombre_completo: PACIENTE,
     p_via_ingreso: "urgencias",

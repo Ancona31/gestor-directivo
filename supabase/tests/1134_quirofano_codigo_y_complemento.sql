@@ -445,18 +445,18 @@ declare
   f jsonb;
   j jsonb;
 begin
-  -- Las auxiliares de Piso: el nombre del catálogo, no vacío.
+  -- Las auxiliares de Piso: desde 1137, el nombre oficial del código (nunca el de la lista), no vacío.
   assert app.procedimiento_de_cirugia(x.procedimiento_planeado_texto, x.procedimiento_planeado_id,
-                                      x.procedimiento_planeado_cie9) = 'RAFI de radio distal ficticia 1134';
+                                      x.procedimiento_planeado_cie9) = pg_temp.cat9('79.32');
   assert app.procedimiento_de_cirugia(x.procedimiento_planeado_texto, null, x.procedimiento_planeado_cie9)
          = pg_temp.cat9('79.32');
   assert app.diagnostico_de_cirugia(x.diagnostico_texto, x.diagnostico_cie10) = pg_temp.cat10('S52.3');
-  -- El ingreso posquirúrgico de Piso: procedimiento del catálogo; diagnóstico con su descripción
+  -- El ingreso posquirúrgico de Piso: el nombre oficial del código (1137); diagnóstico con su descripción
   -- y el complemento vacío (el embudo lo pregunta).
   ing := app.datos_para_ingreso();
   select c into f from jsonb_array_elements(ing -> 'cirugias') c where c ->> 'id' = x.id::text;
   assert f is not null, ing::text;
-  assert f ->> 'procedimiento' = 'RAFI de radio distal ficticia 1134', f::text;
+  assert f ->> 'procedimiento' = pg_temp.cat9('79.32') and f ->> 'procedimiento_cie9' = '79.32', f::text;
   assert f #>> '{diagnostico,descripcion}' = pg_temp.cat10('S52.3') and f #> '{diagnostico,texto}' = 'null', f::text;
   -- La tarjeta del paso a Piso (1136): el nombre oficial CIE-9, nunca el de la lista del servicio.
   j := pg_temp.ligable(x.id);

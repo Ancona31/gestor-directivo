@@ -29,7 +29,7 @@ create or replace function pg_temp.ingresar(nombre text, nss text, via public.vi
                                             cama text default null, detalle text default null,
                                             protocolo boolean default null) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => via, p_nss => nss, p_agregado => '1M2000OR', p_diagnostico_texto => 'Fractura',
     p_cama => cama, p_via_ingreso_detalle => detalle, p_requiere_protocolo => protocolo,
     p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false) ->> 'estancia_id')::uuid

@@ -392,6 +392,8 @@ export interface FilaCenso {
     salida_quirofano: string | null;
     sangrado_ml: number | null;
     procedimiento: string | null;
+    /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+    procedimiento_cie9?: string | null;
     /** Cirugía mayor (Hb de control). */
     mayor?: boolean;
     fecha_programada?: string | null;
@@ -429,8 +431,11 @@ export interface CirugiaDiaPrevio {
   estancia_activa: boolean;
   estado_paciente: EstadoEstancia | null;
   planeada: string | null;
+  /** Código CIE-9-MC de la planeada y de la realizada (1137). */
+  planeada_cie9?: string | null;
   fue_la_planeada: boolean | null;
   realizada: string | null;
+  realizada_cie9?: string | null;
   mayor?: boolean;
   cirujano?: string | null;
   sangrado_ml: number | null;
@@ -535,6 +540,8 @@ export interface CirugiasDeGuardia {
     cama: string | null;
     estado: EstadoCirugia;
     procedimiento: string | null;
+    /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+    procedimiento_cie9?: string | null;
   }[];
 }
 
@@ -623,6 +630,8 @@ export interface HoyEnElPisoCrudo {
     cama: string | null;
     fecha_cirugia: string;
     procedimiento: string | null;
+    /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+    procedimiento_cie9?: string | null;
     anticoagulante: boolean;
     anticoagulante_detalle: string | null;
     /**
@@ -681,6 +690,8 @@ export interface EntregaDeGuardiaCrudo {
       cirugia_guardia?: {
         cirugia_id: string;
         procedimiento: string | null;
+        /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+        procedimiento_cie9?: string | null;
         fue_la_planeada: boolean | null;
         sangrado_ml: number | null;
         paciente_estable: boolean | null;

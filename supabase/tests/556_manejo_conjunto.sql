@@ -32,7 +32,7 @@ create or replace function pg_temp.ingresar(nombre text, nss text, cama text, vi
                                             detalle text default null, propia boolean default false,
                                             hace interval default '2 days') returns jsonb
 language sql as $$
-  select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => via, p_nss => nss, p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura de prueba',
     p_cama => cama, p_via_ingreso_detalle => detalle, p_ingreso_en => now() - hace,
     p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false,

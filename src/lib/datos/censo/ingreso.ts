@@ -39,6 +39,8 @@ export interface CirugiaParaIngreso {
     admiteLado: boolean;
   };
   procedimiento: string | null;
+  /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+  procedimientoCie9?: string | null;
   /** Leído del texto del procedimiento; null si no lo dice o es ambiguo. */
   lado: LadoDiagnostico | null;
   fin: string | null;
@@ -113,6 +115,7 @@ interface Crudo {
       admite_lado: boolean;
     };
     procedimiento: string | null;
+    procedimiento_cie9?: string | null;
     lado: LadoDiagnostico | null;
     fin: string | null;
     sangrado_ml: number | null;
@@ -164,6 +167,7 @@ export function armarDatosParaIngreso(c: Crudo): DatosParaIngreso {
         admiteLado: x.diagnostico.admite_lado,
       },
       procedimiento: x.procedimiento,
+      procedimientoCie9: x.procedimiento_cie9 ?? null,
       lado: x.lado,
       fin: x.fin,
       sangradoMl: x.sangrado_ml,

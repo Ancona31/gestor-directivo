@@ -539,6 +539,11 @@ export interface DatosFormato {
     esperaDetalle: string | null;
     diagnosticoTexto: string | null;
     diagnosticoCie10: string | null;
+    /**
+     * Descripción oficial del CIE-10 (1137): el respaldo de un paciente de antes sin complemento,
+     * para no imprimir solo el código.
+     */
+    diagnosticoDescripcion?: string | null;
     lado: string | null;
     fechaIngreso: string | null;
     comorbilidades: string[];
@@ -554,6 +559,8 @@ export interface DatosFormato {
     diagnosticoTexto: string | null;
     diagnosticoCie10: string | null;
     procedimiento: string | null;
+    /** Código CIE-9-MC del procedimiento planeado (1137). */
+    procedimientoCie9?: string | null;
     requiereMaterial: boolean;
     fecha: string | null;
     duracionMin: number | null;
@@ -614,6 +621,7 @@ export function normalizarDatosFormato(crudo: unknown): DatosFormato {
       esperaDetalle: texto(e.espera_detalle),
       diagnosticoTexto: texto(e.diagnostico_texto),
       diagnosticoCie10: texto(e.diagnostico_cie10),
+      diagnosticoDescripcion: texto(e.diagnostico_descripcion),
       lado: texto(e.lado),
       fechaIngreso: texto(e.fecha_ingreso),
       comorbilidades: Array.isArray(e.comorbilidades)
@@ -638,6 +646,7 @@ export function normalizarDatosFormato(crudo: unknown): DatosFormato {
           diagnosticoTexto: texto(c.diagnostico_texto),
           diagnosticoCie10: texto(c.diagnostico_cie10),
           procedimiento: texto(c.procedimiento),
+          procedimientoCie9: texto(c.procedimiento_cie9),
           requiereMaterial: c.requiere_material === true,
           fecha: fechaISO(c.fecha) ?? null,
           duracionMin: numero(c.duracion_min),
@@ -656,11 +665,15 @@ const LADO: Record<string, string> = {
   bilateral: "bilateral",
 };
 
-/** «Fractura de radio distal derecho (S52.5)»: complemento, lado si no lo dice, y el código. */
+/**
+ * «Fractura de radio distal derecho (S52.5)»: complemento, lado si no lo dice, y el código. Sin
+ * complemento (paciente de antes), la descripción oficial del código (1137), no solo el código.
+ */
 export function diagnosticoImpreso(
-  d: Pick<DatosFormato["estancia"], "diagnosticoTexto" | "diagnosticoCie10" | "lado">,
+  d: Pick<DatosFormato["estancia"], "diagnosticoTexto" | "diagnosticoCie10" | "lado"> &
+    Partial<Pick<DatosFormato["estancia"], "diagnosticoDescripcion">>,
 ): string {
-  const t = (d.diagnosticoTexto ?? "").trim();
+  const t = (d.diagnosticoTexto ?? "").trim() || (d.diagnosticoDescripcion ?? "").trim();
   const lado =
     d.lado && LADO[d.lado] && !/\b(derech|izquierd|bilateral)/i.test(t) ? ` ${LADO[d.lado]}` : "";
   const cie = d.diagnosticoCie10 ? ` (${d.diagnosticoCie10.toUpperCase()})` : "";
@@ -676,6 +689,61 @@ export function diagnosticoCirugia(datos: DatosFormato): string {
       lado: datos.estancia.lado,
     });
   return diagnosticoImpreso(datos.estancia);
+}
+
+/**
+ * El procedimiento proyectado impreso: el de la cirugía vigente del paciente (programada, en cola o
+ * suspendida; app.fn_datos_formato), con su código como el diagnóstico: «ATR derecha (81.54)». ""
+ * si el paciente no tiene cirugía de la cual tomarlo.
+ */
+export function procedimientoImpreso(datos: DatosFormato): string {
+  const c = datos.cirugia;
+  const t = (c?.procedimiento ?? "").trim();
+  const cie = c?.procedimientoCie9 ? ` (${c.procedimientoCie9})` : "";
+  return t ? `${t}${cie}` : (c?.procedimientoCie9 ?? "");
+}
+
+/**
+ * Lo que la hoja toma FIJO del paciente y el médico no reescribe (decisión de Ángel, 18-dic-2026:
+ * «deben quedar con diagnóstico fijo y no como texto libre; al hacerlas habría que escribir el
+ * diagnóstico de nuevo y eso es redundante»):
+ *  - 4-30-8 (referencia): «Diagnóstico(s) de envío» = el diagnóstico del internamiento.
+ *  - Consentimiento: «Diagnóstico previo» = el de la cirugía (o, sin él, el del internamiento) y
+ *    «Procedimiento proyectado» = el de su cirugía vigente. Sin cirugía de la cual tomarlo, el
+ *    procedimiento NO es fijo: se escribe como antes.
+ * Un campo ausente no es fijo (se captura). Lo emitido guarda el texto ya resuelto: una hoja ya
+ * emitida no cambia aunque después cambie el diagnóstico.
+ */
+export function camposFijos(
+  formato: Formato,
+  datos: DatosFormato,
+): { diagnostico?: string; procedimiento?: string } {
+  if (formato === "referencia") return { diagnostico: diagnosticoImpreso(datos.estancia) };
+  if (formato === "consentimiento") {
+    const procedimiento = procedimientoImpreso(datos);
+    return {
+      diagnostico: diagnosticoCirugia(datos),
+      ...(procedimiento ? { procedimiento } : {}),
+    };
+  }
+  return {};
+}
+
+/**
+ * Pone en lo capturado lo que es fijo del paciente (`camposFijos`), pase lo que pase en el
+ * navegador: el servidor lo aplica antes de dibujar y de emitir.
+ */
+export function conCamposFijos<F extends Formato>(
+  formato: F,
+  contenido: ContenidoPorFormato[F],
+  datos: DatosFormato,
+): ContenidoPorFormato[F] {
+  const f = camposFijos(formato, datos);
+  const c = { ...contenido } as Record<string, unknown>;
+  if ("diagnostico" in f) c.diagnostico = textoLimpio(f.diagnostico, LIMITE.diagnostico, true);
+  if ("procedimiento" in f)
+    c.procedimiento = textoLimpio(f.procedimiento, LIMITE.diagnostico);
+  return sinIndefinidos(c) as unknown as ContenidoPorFormato[F];
 }
 
 /** «DD/MM/AAAA» de una fecha ISO (sin zona: ya es fecha de calendario de la unidad). */
@@ -1023,7 +1091,8 @@ export function contenidoInicial<F extends Formato>(
       } as ContenidoPorFormato[F];
     }
     case "referencia": {
-      // Interconsulta fuera de la unidad (u2): su servicio es la especialidad. Envío a otra unidad:
+      // El diagnóstico de envío es fijo (camposFijos). Interconsulta fuera de la unidad (u2): su
+      // servicio es la especialidad. Envío a otra unidad:
       // lo que se pidió (del valorador o escrito a mano).
       const especialidad =
         textoLimpio(inter?.servicio, 120) ??
@@ -1076,8 +1145,9 @@ export function contenidoInicial<F extends Formato>(
             ? "urgencia"
             : "electiva"
           : undefined,
+        // Fijos del paciente (camposFijos): el diagnóstico y, con cirugía, el procedimiento.
         diagnostico: diagnosticoCirugia(datos) || undefined,
-        procedimiento: datos.cirugia?.procedimiento ?? undefined,
+        procedimiento: procedimientoImpreso(datos) || undefined,
         riesgos: catalogos.riesgos,
         beneficios: catalogos.beneficios,
       }) as ContenidoPorFormato[F];

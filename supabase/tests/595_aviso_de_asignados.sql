@@ -25,7 +25,7 @@ create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
 create or replace function pg_temp.ingresar(nombre text, nss text, cama text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1990OR', p_cama => cama,
     p_diagnostico_texto => 'Fractura de prueba') ->> 'estancia_id')::uuid
 $$;
@@ -125,7 +125,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000595d8');
 do $$
 declare e uuid;
 begin
-  e := (select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  e := (select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
           p_nombre_completo => 'Paciente Vecino', p_via_ingreso => 'urgencias', p_nss => '5950000009',
           p_agregado => '1M1990OR', p_diagnostico_texto => 'Fractura de prueba') ->> 'estancia_id')::uuid);
   perform app.fn_pedir_pendiente(e, 'otro', 'Pendiente vecino', '00000000-0000-0000-0000-0000000595c9');

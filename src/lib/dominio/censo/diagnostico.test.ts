@@ -4,9 +4,26 @@ import {
   complementoValido,
   faltaComplemento,
   formatoDiagnostico,
+  formatoProcedimiento,
   ladoDeTexto,
   repiteDescripcionOficial,
 } from "./diagnostico";
+
+describe("formatoProcedimiento", () => {
+  it("código y texto: CÓDIGO - texto, como el diagnóstico", () => {
+    expect(formatoProcedimiento({ cie9: " 81.54 ", texto: "ATR  derecha" })).toBe(
+      "81.54 - ATR derecha",
+    );
+  });
+  it("sin código, el texto; sin texto, el código; sin nada, lo que se pida", () => {
+    expect(formatoProcedimiento({ cie9: null, texto: "Artroscopia de rodilla" })).toBe(
+      "Artroscopia de rodilla",
+    );
+    expect(formatoProcedimiento({ cie9: "81.54", texto: "  " })).toBe("81.54");
+    expect(formatoProcedimiento({})).toBe("");
+    expect(formatoProcedimiento({}, "Cirugía")).toBe("Cirugía");
+  });
+});
 
 describe("formatoDiagnostico", () => {
   it("código y complemento: CÓDIGO - Complemento, sin la descripción oficial", () => {

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
+import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import {
@@ -374,7 +375,10 @@ async function Cuerpo({
         <EmbudoSalida
           p={p}
           cirugiaId={c.id}
-          procedimiento={c.procedimiento ?? "Cirugía"}
+          procedimiento={formatoProcedimiento(
+            { cie9: c.procedimiento_cie9, texto: c.procedimiento },
+            "Cirugía",
+          )}
           contexto={{
             sugerirHb: f.sugerirHbPosquirurgica,
             sangradoMl: c.sangrado_ml,

@@ -72,6 +72,7 @@ import {
   ETIQUETA_LADO,
   repiteDescripcionOficial,
   formatoDiagnostico,
+  formatoProcedimiento,
   ladoDeTexto,
   ETIQUETA_RESULTADO_VALORACION,
   MOTIVOS_GRAVE,
@@ -95,6 +96,8 @@ import {
   type ClavesIngreso,
 } from "@/app/(personal)/censo/ingresar/acciones";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
+import { nombreDelCatalogo } from "@/lib/dominio/quirofano/cie";
+import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
 import { useBuscadorDiagnosticos } from "@/componentes/censo/useBuscadorDiagnosticos";
 import { buscarOperacionExterna } from "@/lib/servidor/quirofano/solicitud-externa";
 import { MOTIVOS_URGENCIA, nombreMotivo } from "@/lib/dominio/quirofano/urgencias";
@@ -113,6 +116,7 @@ import {
   agregadoNuevoOk,
   agregadoOk,
   complementoOk,
+  complementoDxOk,
   conciliarConocido,
   familiarParecido,
   conocerPaciente,
@@ -694,7 +698,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
    * queda resuelto y no se pregunta (un toque menos).
    */
   function terminarComplemento() {
-    if (ocupado || !complementoOk(e.d)) return;
+    if (ocupado || !complementoDxOk(e.d)) return;
     const leido = e.d.dx?.admiteLado ? ladoDeTexto(e.d.complemento) : null;
     if (leido)
       enviar({
@@ -999,7 +1003,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     data-cirugia={c.id}
                     titulo={c.paciente.nombre}
                     descripcion={[
-                      c.procedimiento,
+                      // Con su código (1137), como el diagnóstico.
+                      formatoProcedimiento({ cie9: c.procedimientoCie9, texto: c.procedimiento }),
                       c.fin ? `terminó ${hora(c.fin)}` : null,
                       c.cirujano?.nombre,
                     ]
@@ -1511,14 +1516,12 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         };
       }
       case "dx": {
-        const q = dxQ.trim();
         const lista = dxConsulta ? (dxRes ?? []) : datos.frecuentes;
-        // "Después" con una búsqueda en palabras (no un código): esas palabras empiezan el complemento.
-        const deBusqueda = q.length >= 3 && !/^[a-z]\d/i.test(q) ? q : "";
         return {
           seccion: "Diagnóstico",
           pregunta: "¿Cuál es el diagnóstico?",
-          ayuda: "Código CIE-10: toca uno frecuente o búscalo. En seguida escribes el complemento.",
+          ayuda:
+            "Código CIE-10 (obligatorio): toca uno frecuente o búscalo. En seguida escribes el complemento.",
           contenido: (
             <>
               <CampoEmbudo
@@ -1560,32 +1563,18 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               </GrupoOpcionesEmbudo>
               {dxConsulta && dxRes && dxRes.length === 0 ? (
                 <p className="m-1.5 text-subencabezado text-texto-secundario">
-                  Sin resultados en CIE-10. Deja el código para después y escribe el diagnóstico en
-                  el siguiente paso.
+                  Sin resultados en CIE-10. Prueba con otra palabra o con el código (p. ej. S72).
                 </p>
               ) : null}
               {dxError ? (
                 <p className="m-1.5 text-subencabezado text-texto-secundario">
-                  No se pudo buscar ahora. Deja el código para después.
+                  No se pudo buscar ahora. Vuelve a intentarlo o elige uno frecuente.
                 </p>
               ) : null}
             </>
           ),
-          // La urgencia sin programar se registra en Quirófano con su código (0967): no se deja
-          // para después.
-          pie:
-            urgenciaSinRegistro(d) && !urgenciaRegistrada(d) ? undefined : (
-              <Despues
-                onClick={() =>
-                  despues((x) => ({
-                    ...x,
-                    dx: null,
-                    lado: null,
-                    complemento: x.complemento.trim() ? x.complemento : deBusqueda,
-                  }))
-                }
-              />
-            ),
+          // El código es obligatorio (1137: «el código es obligatorio en todos lados»): ya no hay
+          // «Después»; se avanza al elegir uno.
         };
       }
       case "operacion":
@@ -1608,23 +1597,28 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 alCambiar={({ codigo, texto }) =>
                   cambiar((x) => ({
                     ...x,
+                    // El nombre OFICIAL del código (1137), no el nombre común de la lista del
+                    // servicio: es el respaldo que se muestra y contra el que se compara el
+                    // complemento.
                     operacion: codigo
-                      ? { cie9: codigo.codigo, descripcion: codigo.descripcion }
+                      ? { cie9: codigo.codigo, descripcion: nombreDelCatalogo(codigo) }
                       : null,
                     operacionTexto: texto,
                   }))
                 }
                 autoFocus
               />
-              {/* El aviso es del embudo (el buscador es de Quirófano): por qué no se continúa. */}
-              {d.operacion && !operacionOk(d) ? (
+              {/* El aviso es del embudo (el buscador es de Quirófano). Que es obligatorio ya lo dice
+                  la etiqueta del complemento (1136); aquí queda solo lo que la etiqueta no dice. */}
+              {d.operacion &&
+              !operacionOk(d) &&
+              repiteDescripcionOficial(d.operacionTexto, d.operacion.descripcion) ? (
                 <p
                   className="mx-1.5 text-subencabezado text-texto-secundario"
                   data-falta="complemento-operacion"
                 >
-                  {repiteDescripcionOficial(d.operacionTexto, d.operacion.descripcion)
-                    ? "El complemento no puede ser solo el nombre del código: escribe la cirugía como la dices tú (técnica, niveles, lado)."
-                    : "Complemento obligatorio: escribe la cirugía como la dices tú (técnica, niveles, lado)."}
+                  El complemento no puede ser solo el nombre del código: escribe la cirugía como la
+                  dices tú (técnica, niveles, lado).
                 </p>
               ) : null}
             </>
@@ -1701,7 +1695,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 <OpcionEmbudo
                   key={c.cirugiaId}
                   data-ligable={c.cirugiaId}
-                  titulo={c.procedimiento.texto ?? c.diagnostico.texto ?? "Cirugía"}
+                  titulo={
+                    formatoProcedimiento(c.procedimiento) || (c.diagnostico.texto ?? "Cirugía")
+                  }
                   descripcion={[c.programada?.texto, c.cirujano?.nombre]
                     .filter(Boolean)
                     .join(" · ")}
@@ -1770,11 +1766,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           pregunta: "Complemento diagnóstico",
           ayuda: d.dx
             ? `${d.dx.cie10} · escribe el diagnóstico como lo maneja el servicio.`
-            : "Sin código por ahora: escribe el diagnóstico como lo maneja el servicio.",
+            : "Escribe el diagnóstico como lo maneja el servicio.",
           contenido: (
             <>
+              {/* La etiqueta lleva el paréntesis común de qué es y por qué es obligatorio
+                  (src/lib/dominio/complemento.ts, el mismo de Quirófano). */}
               <CampoEmbudo
-                etiqueta="Complemento diagnóstico"
+                etiqueta={`Complemento diagnóstico ${EXPLICACION_COMPLEMENTO.cie10}`}
+                etiquetaVisible
                 nombreCampo="complemento"
                 enfocar
                 valor={d.complemento}
@@ -1785,15 +1784,24 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 alEnter={terminarComplemento}
                 alCambiar={(v) => cambiar((x) => ({ ...x, complemento: v }))}
               />
-              {complementoOk(d) ? (
+              {complementoDxOk(d) ? (
                 <p className="mx-1.5 text-subencabezado text-texto-secundario">
                   En el censo: <span className="text-texto">{vista}</span>
+                </p>
+              ) : complementoOk(d) ? (
+                // La regla de la base (app.exigir_complemento): no solo el nombre del código.
+                <p
+                  className="mx-1.5 text-subencabezado text-texto-secundario"
+                  data-falta="complemento-diagnostico"
+                >
+                  El complemento no puede ser solo el nombre del código: escríbelo con tus palabras
+                  (lado, grado, nivel o clasificación).
                 </p>
               ) : null}
             </>
           ),
           pie: (
-            <BotonPie id="f-ok" disabled={!complementoOk(d)} onClick={terminarComplemento}>
+            <BotonPie id="f-ok" disabled={!complementoDxOk(d)} onClick={terminarComplemento}>
               Continuar
             </BotonPie>
           ),
@@ -3057,7 +3065,12 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     )
       pre.push("nss", "revisar", "agregado", "nombre");
     if (c.diagnostico.cie10) pre.push("dx");
-    if (complementoOk({ complemento: c.diagnostico.texto ?? "" })) pre.push("complemento");
+    // El complemento que acepta la base (1137): no solo el nombre oficial del código.
+    if (
+      complementoOk({ complemento: c.diagnostico.texto ?? "" }) &&
+      !repiteDescripcionOficial(c.diagnostico.texto, c.diagnostico.descripcion)
+    )
+      pre.push("complemento");
     if (c.lado || !c.diagnostico.admiteLado || ladoDeTexto(c.diagnostico.texto)) pre.push("lado");
     if (c.antecedentes) pre.push("cronicas", "anticoag");
     if (c.paciente.alergias.length || c.paciente.sinAlergiasConocidas) pre.push("alergias");
@@ -3430,7 +3443,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 clave="Cirugía"
                 valor={
                   cirugia
-                    ? (cirugia.procedimiento ?? "Cirugía registrada")
+                    ? formatoProcedimiento(
+                        { cie9: cirugia.procedimientoCie9, texto: cirugia.procedimiento },
+                        "Cirugía registrada",
+                      )
                     : d.cirugia === "urgencia"
                       ? "De urgencia, sin programar"
                       : "—"
@@ -3449,7 +3465,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     id="s-urgencia"
                     clave="En Quirófano"
                     valor="Ya registrada: se liga"
-                    detalle={urgenciaRegistrada(d)?.procedimiento.texto ?? undefined}
+                    detalle={
+                      formatoProcedimiento(
+                        urgenciaRegistrada(d)?.procedimiento ?? { cie9: null, texto: null },
+                      ) || undefined
+                    }
                     disabled
                     aria-disabled="true"
                   />
@@ -3584,19 +3604,15 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   })
                 : "—"
             }
-            etiqueta={etiquetaObligatorio(complementoOk(d))}
+            etiqueta={etiquetaObligatorio(complementoDxOk(d))}
             onClick={editar("complemento")}
           />
           <FilaResumen
             id="s-cie"
             clave="Código CIE-10"
-            valor={d.dx?.cie10 ?? "Después"}
-            tono={d.dx ? undefined : "apagado"}
-            etiqueta={
-              urgenciaSinRegistro(d) && !urgenciaRegistrada(d)
-                ? etiquetaObligatorio(!!d.dx)
-                : pendiente(!d.dx)
-            }
+            valor={d.dx?.cie10 ?? "—"}
+            // Obligatorio en todas las vías (1137).
+            etiqueta={etiquetaObligatorio(!!d.dx)}
             onClick={editar("dx")}
           />
           {d.dx?.admiteLado ? (
@@ -3684,7 +3700,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               valor={d.proposito ? TRATAMIENTO_DE_PROPOSITO[d.proposito] : "—"}
               detalle={
                 cirugiaALigar(d)
-                  ? `Se liga: ${cirugiaALigar(d)?.programada?.texto ?? cirugiaALigar(d)?.procedimiento.texto ?? "su cirugía de Quirófano"}`
+                  ? `Se liga: ${cirugiaALigar(d)?.programada?.texto ?? (formatoProcedimiento(cirugiaALigar(d)?.procedimiento ?? { cie9: null, texto: null }) ||
+                      "su cirugía de Quirófano")}`
                   : undefined
               }
               onClick={editar(ligablesDelProposito(d).length ? "ligar" : "proposito")}

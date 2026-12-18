@@ -65,6 +65,7 @@ async function escenario(): Promise<Escenario> {
   const ids: Record<string, string> = {};
   for (const p of pacientes) {
     const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_diagnostico_cie10: "T14.2",
       p_clave_idempotencia: crypto.randomUUID(),
       p_nombre_completo: p.nombre,
       p_via_ingreso: p.via,

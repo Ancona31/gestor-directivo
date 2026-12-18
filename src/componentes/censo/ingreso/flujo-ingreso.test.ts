@@ -15,6 +15,7 @@ import {
   nssOk,
   type PacienteConocido,
   obligatoriosOk,
+  complementoDxOk,
   obligatoriosSalvoMaterial,
   pideMaterial,
   urgenciaOk,
@@ -183,27 +184,47 @@ describe("diagnóstico: código CIE-10 más complemento", () => {
     expect(p.slice(p.indexOf("dx"), p.indexOf("dx") + 3)).toEqual(["dx", "complemento", "lado"]);
     expect(pasosIngreso(base("urgencias", { dx: null, lado: null }))).not.toContain("lado");
   });
-  it("el complemento es obligatorio; el código puede quedar para después", () => {
+  it("el complemento y el código CIE-10 son obligatorios (1137): ya no hay «Después»", () => {
     expect(obligatoriosOk(base("urgencias", { complemento: "  " }))).toBe(false);
     expect(obligatoriosOk(base("urgencias", { complemento: "Fx" }))).toBe(false);
     const sinCodigo = base("urgencias", { dx: null, lado: null, material: "no" });
-    expect(obligatoriosOk(sinCodigo)).toBe(true);
-    expect(pendientesPrevistos(sinCodigo).map((x) => x.texto)).toContain("Anotar código CIE-10");
-    expect(pendientesPrevistos(base("urgencias")).map((x) => x.texto)).not.toContain(
+    expect(obligatoriosOk(sinCodigo)).toBe(false);
+    expect(obligatoriosOk(base("urgencias", { material: "no" }))).toBe(true);
+    // Ya no se prevé «Anotar código CIE-10»: el código se elige al ingresar.
+    expect(pendientesPrevistos(sinCodigo).map((x) => x.texto)).not.toContain(
       "Anotar código CIE-10",
     );
   });
-  it("viaja: código en diagnostico_cie10, complemento en diagnostico_texto; sin código, su pendiente", () => {
+  it("el complemento no puede ser solo el nombre oficial del código (la regla de la base)", () => {
+    const oficial = base("urgencias", { complemento: "FRACTURA del cuello del  fémur" });
+    expect(complementoDxOk(oficial)).toBe(false);
+    expect(obligatoriosOk({ ...oficial, material: "no" })).toBe(false);
+    expect(complementoDxOk(base("urgencias"))).toBe(true);
+  });
+  it("viaja: código en diagnostico_cie10 y complemento en diagnostico_texto", () => {
     const plan = planDeIngreso(
       base("urgencias", { complemento: "  Fractura de   olécranon derecho " }),
     );
     expect(plan.ingreso.diagnosticoCie10).toBe("S72.0");
     expect(plan.ingreso.diagnosticoTexto).toBe("Fractura de olécranon derecho");
-    expect(plan.despues).not.toContainEqual({ tipo: "pendientes_diagnostico" });
-    const sin = planDeIngreso(base("urgencias", { dx: null, lado: null }));
-    expect(sin.ingreso.diagnosticoCie10).toBeUndefined();
-    expect(sin.ingreso.diagnosticoTexto).toBe("Fractura de cuello femoral derecho");
-    expect(sin.despues).toContainEqual({ tipo: "pendientes_diagnostico" });
+  });
+  it("un borrador de antes sin código vuelve a preguntar el diagnóstico", () => {
+    const def = definicionIngreso();
+    const d = base("urgencias", { dx: null, lado: null });
+    const enResumen = { ...iniciarFlujo("nss"), actual: "resumen", marcas: { dx: "despues" as const } };
+    const f = flujoAlRetomar(def, d, enResumen);
+    expect(f.actual).toBe("dx");
+    expect(f.regreso).toEqual({ raiz: "dx" });
+    expect(f.marcas.dx).toBeUndefined();
+    // A la mitad del embudo, ya pasado el diagnóstico: vuelve al diagnóstico y sigue de ahí.
+    const aMedias = { ...iniciarFlujo("nss"), actual: "cama", marcas: { dx: "despues" as const } };
+    const g = flujoAlRetomar(def, d, aMedias);
+    expect(g.actual).toBe("dx");
+    expect(g.regreso).toBeNull();
+    // Antes del diagnóstico, o con código: sigue donde quedó.
+    const antes = { ...iniciarFlujo("nss"), actual: "agregado" };
+    expect(flujoAlRetomar(def, d, antes)).toBe(antes);
+    expect(flujoAlRetomar(def, base("urgencias"), enResumen)).toBe(enResumen);
   });
 });
 

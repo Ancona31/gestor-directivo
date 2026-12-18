@@ -13,7 +13,7 @@
  *  - Programados: las cirugías con fecha que aún no se operan, por día. Sin hora, sala ni cirujano
  *    (eso es de Quirófano, en espera).
  */
-import { formatoDiagnostico } from "../censo/diagnostico";
+import { formatoDiagnostico, formatoProcedimiento } from "../censo/diagnostico";
 import type { FilaCenso, ProgramarCirugia } from "../censo/fila";
 import { pasaDelUmbral, UMBRAL_ANTIGUEDAD_FABRICA } from "../censo/antiguedad";
 import { rutaProgramar, type RenglonProgramacion } from "../censo/programacion";
@@ -344,7 +344,13 @@ export function programadosPorDia(
       estanciaId: f.estancia_id,
       cama: f.cama,
       nombre: f.paciente.nombre,
-      procedimiento: f.cirugia!.procedimiento,
+      // Con su código (1137), como el diagnóstico.
+      procedimiento: f.cirugia!.procedimiento
+        ? formatoProcedimiento({
+            cie9: f.cirugia!.procedimiento_cie9,
+            texto: f.cirugia!.procedimiento,
+          })
+        : f.cirugia!.procedimiento,
       labsVencidos: Boolean(f.vigencia_labs?.aplica && f.vigencia_labs.vencidos.length > 0),
       conRecomendaciones: recomendacionesDeFila(f).length > 0,
     });
