@@ -198,14 +198,14 @@ export interface CarrilDeHoy {
 
 export interface Hoy {
   todoElDia: EventoCalendario[];
-  /** «Servicio», las salas, la colegiada (una por sala) y «Urgencias», en ese orden. */
+  /** «Servicio», las salas y la colegiada (una por sala), en ese orden. */
   carriles: CarrilDeHoy[];
   salen: EventoCalendario[];
 }
 
 /**
  * Lo de hoy, por carril. `salas` da el orden y los carriles fijos de las salas del servicio (aunque
- * estén vacías); «Servicio» y «Urgencias» siempre salen; la colegiada, solo si hay algo en ella.
+ * estén vacías); «Servicio» siempre sale; la colegiada, solo si hay algo en ella.
  */
 export function eventosDeHoy(
   eventos: readonly EventoCalendario[],
@@ -244,13 +244,8 @@ export function eventosDeHoy(
       subtitulo: s || undefined,
       eventos: deHoy.filter((e) => e.carril === "colegiada" && (e.sala ?? "") === s),
     });
-  carriles.push({
-    clave: "urgencias",
-    carril: "urgencias",
-    titulo: "Urgencias",
-    subtitulo: "de la guardia",
-    eventos: deHoy.filter((e) => e.carril === "urgencias"),
-  });
+  // «Urgencias de la guardia» ya no se pinta en el tablero (Ángel, 18 dic): son pocas y se ven en
+  // la entrega de guardia y en Quirófano. Sus eventos (carril «urgencias») no entran a ningún carril.
   return { todoElDia, carriles, salen };
 }
 

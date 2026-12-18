@@ -9,7 +9,8 @@ import {
 } from "./apoyo/supabase";
 
 // Tablero del servicio (acomodo «Híbrido», 17 dic) contra el Supabase local, con datos ficticios:
-// las cuatro cifras, el calendario (hoy por hora y los próximos 14 días), «Pide tu decisión»,
+// las cuatro cifras (la cuarta, los ingresos de la guardia previa y de la actual; «Urgencias de la
+// guardia» ya no sale), el calendario (hoy por hora y los próximos 14 días), «Pide tu decisión»,
 // Piso, Administrativo e Indicadores; un toque en una pastilla abre su burbuja y Escape la cierra.
 test.skip(!haySupabase, motivoSinSupabase);
 
@@ -42,11 +43,25 @@ for (const [ancho, alto] of [
     await expect(
       page.getByRole("heading", { level: 1, name: "Tablero del servicio" }),
     ).toBeVisible();
-    for (const k of ["decision", "cirugias-hoy", "por-programar", "urgencias"])
+    for (const k of ["decision", "cirugias-hoy", "por-programar", "ingresos"])
       await expect(page.locator(`[data-kpi="${k}"]`)).toBeVisible();
+    await expect(page.locator('[data-kpi="urgencias"]')).toHaveCount(0);
     const calendario = page.getByRole("region", { name: "Calendario del servicio" });
     await expect(calendario).toBeVisible();
     await expect(calendario).toContainText("Ahora");
+    await expect(calendario.locator('[data-carril="urgencias"]')).toHaveCount(0);
+
+    // «Ingresos de la guardia»: un toque abre la lista de la guardia previa y la de la actual.
+    const ingresos = page.locator('[data-kpi="ingresos"]');
+    await expect(ingresos).toContainText("previa");
+    await expect(ingresos).toContainText("actual");
+    await ingresos.click();
+    const lista = page.locator("[data-ingresos-guardia]:visible");
+    await expect(lista).toBeVisible();
+    await expect(lista.locator('[data-grupo-ingresos="previa"]')).toBeVisible();
+    await expect(lista.locator('[data-grupo-ingresos="actual"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(lista).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Pide tu decisión" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Mis prioritarios" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Piso", exact: true })).toBeVisible();
