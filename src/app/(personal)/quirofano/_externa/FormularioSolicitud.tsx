@@ -13,6 +13,7 @@ import {
   clasesBoton,
 } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { RUTA_MIS_SOLICITUDES } from "@/lib/navegacion/bloques";
 import { BuscadorCie } from "@/componentes/quirofano/BuscadorCie";
@@ -27,6 +28,7 @@ import { NOMBRE_INCAPACIDAD, type TipoIncapacidad } from "@/lib/dominio/quirofan
 import { TIPOS_SANGRE, tipoVisible, type TipoSangre } from "@/lib/dominio/quirofano/sangre";
 import {
   ARCHIVOS_POR_PUNTO,
+  BYTES_POR_ARCHIVO,
   MATERIAL_MAX,
   MENSAJE_ARCHIVOS,
   NOMBRE_MAX,
@@ -527,8 +529,16 @@ export function FormularioSolicitud({
               archivos={archivos[k]}
               alCambiar={(v) => cambiar((x) => ({ ...x, protocolo: { ...x.protocolo, [k]: v } }))}
               alAgregarArchivos={(fs) => {
-                const admitidos = fs.filter(esArchivoAdmitido);
-                if (admitidos.length < fs.length) setAvisoArchivo("Sube un PDF o una imagen.");
+                // Un PDF de más de 10 MB se avisa al elegirlo, no hasta enviar.
+                const pesado = fs.find(
+                  (x) => x.type === "application/pdf" && x.size > BYTES_POR_ARCHIVO,
+                );
+                const admitidos = fs.filter((x) => esArchivoAdmitido(x) && x !== pesado);
+                if (pesado)
+                  setAvisoArchivo(
+                    `El PDF pesa ${(pesado.size / 1024 / 1024).toFixed(1)} MB y el máximo es 10 MB.`,
+                  );
+                else if (admitidos.length < fs.length) setAvisoArchivo("Sube un PDF o una imagen.");
                 else setAvisoArchivo(null);
                 // El PDF entra tal cual; cada foto, al recorte (sin pasarse del tope del punto).
                 const libres = ARCHIVOS_POR_PUNTO - archivos[k].length;
@@ -861,21 +871,12 @@ function PuntoDelProtocolo({
           );
         })}
         {archivos.length < ARCHIVOS_POR_PUNTO ? (
-          <label className="relative inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-pie font-semibold text-acento has-focus-visible:outline-2 has-focus-visible:outline-foco [@media(hover:hover)]:hover:bg-acento-suave">
-            <Icono nombre="clip" tamano={14} />
-            Subir PDF o captura
-            <input
-              type="file"
-              accept="application/pdf,image/*"
-              className="sr-only"
-              data-subir={punto}
-              onChange={(e) => {
-                const fs = Array.from(e.target.files ?? []);
-                e.target.value = "";
-                if (fs.length) alAgregarArchivos(fs);
-              }}
-            />
-          </label>
+          // Como en Piso: «Tomar foto» y «Galería» pasan por el recorte; «PDF», directo.
+          <ElegirFotoOPdf
+            etiqueta={`Subir ${PUNTO_MESES[punto]}`}
+            data-subir={punto}
+            alElegir={(fs) => alAgregarArchivos(fs)}
+          />
         ) : null}
       </div>
     </li>
