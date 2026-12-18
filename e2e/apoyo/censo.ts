@@ -261,10 +261,11 @@ export async function estudioDeImagen(
     await actual.locator(`#o-${momento}-no-aplica`).click();
   } else if (como === "sin_estudio") {
     await actual.locator("#f-sin-estudio").click();
-    await page
-      .getByRole("dialog", { name: "¿Ingresa sin estudio?" })
-      .getByRole("button", { name: "El estudio se está tomando" })
-      .click();
+    const hoja = page.getByRole("dialog", { name: "¿Ingresa sin estudio?" });
+    await hoja.getByRole("button", { name: "El estudio se está tomando" }).click();
+    // Que la hoja termine de irse: los `getByRole("dialog")` sin nombre de las pruebas del embudo
+    // encontrarían dos diálogos mientras baja.
+    await expect(hoja).toHaveCount(0, { timeout: 15_000 });
   } else if (como === "en_espera") {
     await actual.locator("#f-en-espera").click();
   } else if (como === "tac") {
