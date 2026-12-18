@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -129,6 +130,7 @@ async function entrarJefe(browser: Browser, p: Piso, viewport = ESCRITORIO) {
 async function sinAviso(page: Page) {
   const enterado = page.getByRole("button", { name: "Enterado" });
   if (await enterado.isVisible().catch(() => false)) {
+    await esperarHidratacion(enterado);
     await enterado.click();
     await expect(enterado).toBeHidden();
   }
@@ -137,6 +139,20 @@ async function sinAviso(page: Page) {
 async function tocar(l: Locator) {
   await expect(l).toBeVisible();
   await l.click();
+}
+
+/**
+ * Elige un filtro (Todos, Míos, Prioritarios): vive en el estado del cliente. Un clic que llega
+ * antes de que React hidrate el botón se pierde (el botón toma el foco, pero el filtro no cambia),
+ * así que se espera la hidratación y se confirma con `aria-pressed`; si aun así no tomó, se repite.
+ */
+async function elegirFiltro(page: Page, valor: "todos" | "mios" | "prioritarios") {
+  const boton = page.locator(`[data-filtro="${valor}"]`);
+  await esperarHidratacion(boton);
+  await expect(async () => {
+    if ((await boton.getAttribute("aria-pressed")) !== "true") await boton.click();
+    await expect(boton).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 async function foto(page: Page, nombre: string) {
@@ -178,6 +194,8 @@ test("residente: desde Resumen, la lista por cama, hecho palomeado, cancelado ap
   await expect(renglon(page, "Hablar con la familia")).toContainText("Pidió");
   const tarjeta = (cama: string) =>
     page.locator(`[data-tarjeta-cama][data-grupo-hoy="${p.estancias[cama]}"]`);
+  // Plegar y desplegar es estado del cliente: antes de hidratar, el toque se pierde.
+  await esperarHidratacion(tarjeta("303").locator("[data-plegados]"));
   await tocar(tarjeta("303").locator("[data-plegados]"));
   await expect(renglon(page, "Curación de herida")).toHaveAttribute("data-situacion", "no_aplica");
   // La tarjeta lleva a la ficha del paciente.
@@ -204,6 +222,7 @@ test("residente: desde Resumen, la lista por cama, hecho palomeado, cancelado ap
   await page.reload();
   // La 301 quedó completa: lo hecho, plegado en «1 hecho».
   await expect(tarjeta("301").locator("[data-todo-hecho]")).toContainText("Todo hecho");
+  await esperarHidratacion(tarjeta("301").locator("[data-plegados]"));
   await tocar(tarjeta("301").locator("[data-plegados]"));
   await expect(renglon(page, "Hablar con la familia")).toHaveAttribute("data-situacion", "hecho");
   await expect(renglon(page, "Hablar con la familia").locator("[data-cierre-hoy]")).toContainText(
@@ -269,6 +288,7 @@ test("celular: se desliza a la siguiente cama y se completa con un toque", async
   const page = await entrar(browser, p, p.j.residente);
   await page.goto("/pendientes");
   await expect(page.locator("[data-donde]")).toContainText("1 de 2");
+  await esperarHidratacion(page.locator("[data-cama-siguiente]"));
   await tocar(page.locator("[data-cama-siguiente]"));
   await expect(page.locator("[data-donde]")).toContainText("302");
   const curacion = page
@@ -296,6 +316,7 @@ test("un toque desde el final del pase de visita", async ({ browser }) => {
   await pedir(p, "301", "Revisar herida");
   const page = await entrar(browser, p, p.j.residente);
   await page.goto("/hoy/pase");
+  await esperarHidratacion(page.getByRole("button", { name: "Paciente siguiente" }));
   await tocar(page.getByRole("button", { name: "Paciente siguiente" }));
   const fin = page.locator("[data-fin-pase]:visible");
   await expect(fin).toBeVisible();
@@ -334,8 +355,9 @@ test("médico de base y jefe ven la misma lista en /pendientes; vacía dice «No
   await base.goto("/pendientes");
   await expect(base.getByRole("heading", { name: "Pendientes", exact: true })).toBeVisible();
   // El médico de base con pacientes propios abre en «Míos»; el resto, a un toque («Todos»).
+  await expect(base.locator('[data-filtro="mios"]')).toHaveAttribute("aria-pressed", "true");
   await expect(base.locator("[data-pedido-hoy]")).toHaveCount(1);
-  await base.locator('[data-filtro="todos"]').click();
+  await elegirFiltro(base, "todos");
   await expect(base.locator("[data-pedido-hoy]")).toHaveCount(2);
   await expect(base.locator("[data-volver-modo]")).toHaveCount(0);
   await foto(base, "1280-1-medico-base");
@@ -349,6 +371,7 @@ test("médico de base y jefe ven la misma lista en /pendientes; vacía dice «No
   await expect(jefe.locator("[data-pedido-hoy]")).toHaveCount(2);
   await foto(jefe, "1280-2-jefe");
   // En escritorio, los tres botones a la vista: «Compartir PDF» → «Imprimir» (los pendientes).
+  await esperarHidratacion(jefe.locator('[data-documento="compartir"]'));
   await tocar(jefe.locator('[data-documento="compartir"]'));
   await tocar(jefe.locator("[data-imprimir-hoy]"));
   await expect(jefe.locator("[data-imprimir-modal]")).toBeEnabled({ timeout: 20_000 });
