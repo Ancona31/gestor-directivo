@@ -822,6 +822,9 @@ export type Database = {
 "dia_de_guardia_de":
 { Args: { "p_instante": string,"p_servicio": string }; Returns: string
                            },
+"diagnostico_de_cirugia":
+{ Args: { "p_cie10": string,"p_texto": string }; Returns: string
+                           },
 "diagnosticos_frecuentes_ingreso":
 { Args: Record<PropertyKey, never>; Returns: {
               "admite_lado": boolean,"cie10": string,"descripcion": string,"mayor": boolean
@@ -3264,6 +3267,9 @@ export type Database = {
                            },
 "prioritarios_version":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"procedimiento_de_cirugia":
+{ Args: { "p_cie9": string,"p_procedimiento_id": string,"p_texto": string }; Returns: string
                            },
 "programacion_foto":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
