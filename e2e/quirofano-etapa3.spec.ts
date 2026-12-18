@@ -190,7 +190,7 @@ async function cerrarRealizada(page: Page) {
   await expect(
     pregunta(page, "realizada").getByRole("button", { name: "Sí", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await pregunta(page, "planeada").getByRole("button", { name: "Sí", exact: true }).click();
+  await pregunta(page, "planeada").getByRole("button", { name: "Sí, esa", exact: true }).click();
   await pregunta(page, "complicaciones").getByRole("button", { name: "No", exact: true }).click();
   await pregunta(page, "sangrado").getByRole("button", { name: "200 ml" }).click();
   await pregunta(page, "herida").getByRole("button", { name: "Limpia", exact: true }).click();

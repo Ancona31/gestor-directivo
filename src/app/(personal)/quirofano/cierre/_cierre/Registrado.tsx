@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import type { CierreBd } from "@/lib/datos/quirofano/cierre";
-import { HERIDAS, SALIDAS_OPERADO } from "@/lib/dominio/quirofano/cierre";
+import { HERIDAS, SALIDAS_OPERADO, conCodigo } from "@/lib/dominio/quirofano/cierre";
+import { FilasCirugia } from "./Planeada";
 import "./cierre.css";
 
 const fechaHora = (iso: string | null, zona: string) =>
@@ -53,7 +54,11 @@ export function Registrado({ c, antes }: { c: CierreBd; antes?: ReactNode }) {
     <div className="cz" data-cierre-registrado={c.estado}>
       <header className="cz-top">
         <b>{c.paciente}</b>
-        <small>{[c.sala, c.procedimiento].filter(Boolean).join(" · ")}</small>
+        <small>
+          {[c.origen === "urgencia" ? "Urgencia" : c.sala, c.inicio ? hora(c.inicio, c.zona) : null]
+            .filter(Boolean)
+            .join(" · ")}
+        </small>
       </header>
       <div className="cz-fin">
         <span
@@ -82,9 +87,13 @@ export function Registrado({ c, antes }: { c: CierreBd; antes?: ReactNode }) {
       {antes}
       {x ? (
         <div className="cz-grp mt-3">
-          <Fila
-            k="Cirugía"
-            v={x.fue_la_planeada ? "La planeada" : (x.procedimiento_realizado ?? "Otra")}
+          <FilasCirugia
+            planeada={conCodigo(c.procedimiento_cie9, c.procedimiento)}
+            realizada={
+              x.fue_la_planeada
+                ? null
+                : conCodigo(x.procedimiento_realizado_cie9, x.procedimiento_realizado)
+            }
           />
           <Fila
             k="Complicaciones"

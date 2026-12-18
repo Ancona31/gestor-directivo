@@ -187,7 +187,7 @@ test.describe("cierre sin trabajo doble (1280)", () => {
     ).toHaveAttribute("aria-pressed", "true");
     await expect(pregunta(page, "herida").locator('button[aria-pressed="true"]')).toHaveCount(0);
     const t = contador();
-    await t.toca(pregunta(page, "planeada").getByRole("button", { name: "Sí", exact: true }));
+    await t.toca(pregunta(page, "planeada").getByRole("button", { name: "Sí, esa", exact: true }));
     await t.toca(pregunta(page, "complicaciones").getByRole("button", { name: "No", exact: true }));
     await t.toca(pregunta(page, "sangrado").getByRole("button", { name: "50 ml" }));
     await t.toca(pregunta(page, "herida").getByRole("button", { name: "Limpia", exact: true }));
@@ -220,7 +220,7 @@ test.describe("cierre sin trabajo doble (1280)", () => {
 
     await entrarJefe(page, e.j);
     await page.goto(`/quirofano/cierre/${cirugia}`);
-    await pregunta(page, "planeada").getByRole("button", { name: "Sí", exact: true }).click();
+    await pregunta(page, "planeada").getByRole("button", { name: "Sí, esa", exact: true }).click();
     await pregunta(page, "complicaciones").getByRole("button", { name: "No", exact: true }).click();
     await pregunta(page, "sangrado").getByRole("button", { name: "100 ml" }).click();
     await pregunta(page, "herida").getByRole("button", { name: "Limpia", exact: true }).click();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  conCodigo,
   datosCierre,
   datosNoRealizada,
   estadoInicial,
@@ -8,6 +9,7 @@ import {
   motivoDeSalida,
   pideHb,
   sangradoMl,
+  textoFalta,
   todoLoPedido,
   type EstadoCierre,
 } from "./cierre";
@@ -201,5 +203,48 @@ describe("formulario de cierre", () => {
       herida: "contaminada",
       material: [{ clave: null, descripcion: "DHS", cantidad: 1, de_solicitud: true }],
     });
+  });
+});
+
+describe("«Falta:» con el nombre de cada pregunta (18-dic)", () => {
+  it("nombra la pregunta tal como se lee en la pantalla", () => {
+    const e = normal();
+    expect(textoFalta({ ...e, planeada: null, herida: null })).toBe(
+      "Falta: ¿Se hizo la cirugía planeada?\u00a0· Tipo de herida",
+    );
+    expect(textoFalta({ ...e, planeada: false })).toBe("Falta: ¿Cuál se hizo?");
+    expect(
+      textoFalta({ ...e, planeada: false, realizadaCie9: { codigo: "79.35", texto: "" } }),
+    ).toBe("Falta: ¿Cuál se hizo? (complemento)");
+    expect(
+      textoFalta({
+        ...e,
+        complicaciones: null,
+        sangrado: null,
+        salida: e.entrada,
+        material: e.material.map((m) => ({ ...m, usado: false })),
+        internado: true,
+      }),
+    ).toBe(
+      "Falta: Complicaciones\u00a0· Sangrado\u00a0· Entrada y salida de quirófano\u00a0· Material usado\u00a0· ¿Cómo sale?",
+    );
+    expect(textoFalta({ ...e, internado: true, sale: "en_evolucion" })).toBe(
+      "Falta: ¿Por qué sigue en evolución?",
+    );
+    expect(textoFalta(base())).toBe("Falta: ¿Se operó?");
+    const no = { ...base(), realizada: false };
+    expect(textoFalta(no)).toBe("Falta: ¿Qué pasó?");
+    expect(textoFalta({ ...no, tipo: "suspendida" })).toBe("Falta: Causa");
+    expect(textoFalta({ ...no, tipo: "suspendida", grupo: "recursos" })).toBe("Falta: Motivo");
+    expect(textoFalta({ ...no, tipo: "cancelada" })).toBe("Falta: Motivo");
+  });
+
+  it("código y texto juntos; sin uno de los dos, el otro solo", () => {
+    expect(conCodigo("79.32", "RAFI de radio distal derecho")).toBe(
+      "79.32 · RAFI de radio distal derecho",
+    );
+    expect(conCodigo("", "Osteosíntesis")).toBe("Osteosíntesis");
+    expect(conCodigo("79.32", " ")).toBe("79.32");
+    expect(conCodigo(null, null)).toBe("");
   });
 });

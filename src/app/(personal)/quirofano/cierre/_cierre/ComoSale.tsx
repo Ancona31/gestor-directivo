@@ -8,6 +8,7 @@ import {
   RAZONES_EVOLUCION,
   SALIDAS_OPERADO,
   faltaSale,
+  nombreDeLoQueFalta,
   type ComoSale as ValorComoSale,
 } from "@/lib/dominio/quirofano/cierre";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
@@ -215,7 +216,7 @@ export function ComoSale({ c, nombre }: { c: CierreBd; nombre: string | null }) 
         </Boton>
         <small>
           {intento && falta
-            ? `Falta: ${falta}`
+            ? `Falta: ${nombreDeLoQueFalta(falta)}`
             : nombre
               ? `Queda a nombre de ${nombre}`
               : "Queda a tu nombre"}

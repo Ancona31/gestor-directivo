@@ -196,6 +196,68 @@ export function faltan(e: EstadoCierre): string[] {
   return f;
 }
 
+/** El título de la pregunta de la cirugía planeada (el mismo en «Falta:»). */
+export const PREGUNTA_PLANEADA = "¿Se hizo la cirugía planeada?";
+/** El título de la búsqueda de lo que se hizo, cuando no fue la planeada. */
+export const PREGUNTA_CUAL_SE_HIZO = "¿Cuál se hizo?";
+
+/**
+ * Cómo se lee en «Falta:» cada cosa de `faltan`: el nombre de su pregunta tal como está en la
+ * pantalla (Ángel, 18-dic: «cirugía realizada» no decía qué pregunta faltaba).
+ */
+export function nombreDeLoQueFalta(
+  k: string,
+  e: Partial<Pick<EstadoCierre, "planeada" | "tipo" | "grupo">> = {},
+): string {
+  switch (k) {
+    case "si se operó":
+      return "¿Se operó?";
+    case "cirugía realizada":
+      return e.planeada === false ? PREGUNTA_CUAL_SE_HIZO : PREGUNTA_PLANEADA;
+    case "complemento de la cirugía realizada":
+      return `${PREGUNTA_CUAL_SE_HIZO} (complemento)`;
+    case "complicaciones":
+      return "Complicaciones";
+    case "sangrado":
+      return "Sangrado";
+    case "horas":
+      return "Entrada y salida de quirófano";
+    case "tipo de herida":
+      return "Tipo de herida";
+    case "material usado":
+      return "Material usado";
+    case "cómo sale":
+      return "¿Cómo sale?";
+    case "por qué sigue en evolución":
+      return "¿Por qué sigue en evolución?";
+    case "suspendida o cancelada":
+      return "¿Qué pasó?";
+    case "la causa":
+      return e.tipo === "suspendida" && !e.grupo ? "Causa" : "Motivo";
+    default:
+      return k;
+  }
+}
+
+/** Entre pregunta y pregunta; el espacio duro evita que un renglón empiece con «·». */
+const SEPARADOR_FALTA = "\u00a0· ";
+
+/** El texto de «Falta:» del pie: las preguntas que faltan, con su nombre en pantalla. */
+export function textoFalta(e: EstadoCierre): string {
+  return `Falta: ${faltan(e)
+    .map((k) => nombreDeLoQueFalta(k, e))
+    .join(SEPARADOR_FALTA)}`;
+}
+
+/**
+ * Un procedimiento o diagnóstico con su código: «79.32 · RAFI de radio distal derecho». El texto es
+ * el complemento o, en una cirugía vieja sin él, el nombre oficial del código (la base ya da uno u
+ * otro, 1136). Sin código, solo el texto; sin texto, solo el código.
+ */
+export function conCodigo(codigo: string | null | undefined, texto: string | null | undefined) {
+  return [codigo?.trim(), texto?.trim()].filter(Boolean).join(" · ");
+}
+
 /** «¿Cómo sale?» del internado: lo mismo en el cierre y en una cirugía ya cerrada sin salida. */
 export interface ComoSale {
   sale: SaleOperado | null;
