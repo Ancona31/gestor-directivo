@@ -15,6 +15,10 @@
 -- 5. Datos existentes: el texto igual al nombre del catálogo de su código queda vacío; el distinto
 --    se conserva (lo que hace la migración, fila por fila).
 -- 6. La vecina no ve nada de A.
+-- 7. Con 1133 (Piso pinta desde el catálogo): una cirugía SIN complemento se lee en Piso con el
+--    nombre del catálogo, nunca vacía (auxiliares de Piso y el ingreso posquirúrgico), y la
+--    tarjeta del paso de consulta externa a Piso dice lo mismo que Piso (catálogo del servicio por
+--    id antes que el CIE-9). La vecina no lee el nombre del catálogo de A.
 -- Sin depender de la hora: lo «de hoy» es el hoy de cada unidad y lo demás es relativo a now().
 begin;
 set constraints all immediate;
@@ -57,12 +61,13 @@ create or replace function pg_temp.cirugia_de(solicitud uuid) returns uuid
 language sql security definer as $$ select cirugia_id from public.solicitudes_externa where id = solicitud $$;
 -- Una solicitud de consulta externa completa y vigente con el diagnóstico y la operación dados.
 create or replace function pg_temp.externa(nss text, dx_texto text, op_texto text,
-                                           dx text default 'S52.3', op text default '79.32') returns uuid
+                                           dx text default 'S52.3', op text default '79.32',
+                                           op_id uuid default null) returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
     jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente Código ' || nss, 'edad', 41),
     jsonb_build_object('diagnostico_cie10', dx, 'diagnostico_texto', dx_texto,
-                       'procedimiento_cie9', op, 'procedimiento_texto', op_texto,
+                       'procedimiento_cie9', op, 'procedimiento_texto', op_texto, 'procedimiento_id', op_id,
                        'prioritaria', false, 'ruta', 'ambulatoria'),
     jsonb_build_object('laboratorios', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy('a1') - 20),
                        'vpo', jsonb_build_object('ok', true, 'fecha', pg_temp.hoy('a1') - 30),
@@ -389,6 +394,71 @@ begin
   -- Lo suyo, igual: código y complemento vacío.
   perform pg_temp.externa('4316207790', '', '');
   assert (select count(*) from app.mis_solicitudes() m where m.procedimiento = pg_temp.cat9('79.32')) = 1;
+end $$;
+reset role;
+
+-- ── 7. Lo que lee Piso (1133) de una cirugía sin complemento ──────────────────────────────────
+-- Un procedimiento del catálogo propio de A con el código 79.32 (su nombre no es el del CIE-9).
+insert into public.cat_procedimientos (id, unidad_id, servicio_id, nombre, cie9mc, region_anatomica, complejidad)
+values (pg_temp.u('ee'), pg_temp.u('a1'), pg_temp.u('b3'), 'RAFI de radio distal ficticia 1134', '79.32',
+        'antebrazo', 'mayor');
+set local role authenticated;
+select pg_temp.como(pg_temp.u('d5'));
+do $$
+declare s uuid;
+begin
+  -- Sin complemento, con el procedimiento del catálogo del servicio.
+  s := pg_temp.externa('4316207808', '', '', 'S52.3', '79.32', pg_temp.u('ee'));
+  insert into ids values ('piso', s);
+end $$;
+reset role;
+do $$
+declare x public.cirugias := pg_temp.cx(pg_temp.cirugia_de((select id from ids where k = 'piso')));
+begin
+  assert x.procedimiento_planeado_id = pg_temp.u('ee') and x.procedimiento_planeado_texto is null
+         and x.diagnostico_texto is null, row(x.procedimiento_planeado_id, x.procedimiento_planeado_texto)::text;
+  -- Pasa por el quirófano y queda realizada sin internamiento (lo que elige el ingreso de Piso).
+  alter table public.cirugias disable trigger user;
+  update public.cirugias set estado = 'realizada', entrada_quirofano = now() - interval '3 hours',
+                             salida_quirofano = now() - interval '2 hours', cerrada_en = now() - interval '2 hours'
+   where id = x.id;
+  alter table public.cirugias enable trigger user;
+end $$;
+set local role authenticated;
+select pg_temp.como(pg_temp.u('d5'));
+do $$
+declare
+  x public.cirugias := pg_temp.cx(pg_temp.cirugia_de((select id from ids where k = 'piso')));
+  ing jsonb;
+  f jsonb;
+  j jsonb;
+begin
+  -- Las auxiliares de Piso: el nombre del catálogo, no vacío.
+  assert app.procedimiento_de_cirugia(x.procedimiento_planeado_texto, x.procedimiento_planeado_id,
+                                      x.procedimiento_planeado_cie9) = 'RAFI de radio distal ficticia 1134';
+  assert app.procedimiento_de_cirugia(x.procedimiento_planeado_texto, null, x.procedimiento_planeado_cie9)
+         = pg_temp.cat9('79.32');
+  assert app.diagnostico_de_cirugia(x.diagnostico_texto, x.diagnostico_cie10) = pg_temp.cat10('S52.3');
+  -- El ingreso posquirúrgico de Piso: procedimiento del catálogo; diagnóstico con su descripción
+  -- y el complemento vacío (el embudo lo pregunta).
+  ing := app.datos_para_ingreso();
+  select c into f from jsonb_array_elements(ing -> 'cirugias') c where c ->> 'id' = x.id::text;
+  assert f is not null, ing::text;
+  assert f ->> 'procedimiento' = 'RAFI de radio distal ficticia 1134', f::text;
+  assert f #>> '{diagnostico,descripcion}' = pg_temp.cat10('S52.3') and f #> '{diagnostico,texto}' = 'null', f::text;
+  -- La tarjeta del paso a Piso dice lo mismo que el ingreso.
+  j := pg_temp.ligable(x.id);
+  assert j #>> '{procedimiento,texto}' = f ->> 'procedimiento'
+         and j #>> '{procedimiento,catalogo}' = 'RAFI de radio distal ficticia 1134'
+         and j #> '{procedimiento,complemento}' = 'null', j::text;
+  assert j #>> '{diagnostico,texto}' = f #>> '{diagnostico,descripcion}', j::text;
+end $$;
+-- La vecina: ni la cirugía en su ingreso ni el nombre del catálogo de A.
+select pg_temp.como(pg_temp.u('d8'));
+do $$
+begin
+  assert app.datos_para_ingreso()::text not like '%ficticia 1134%';
+  assert app.procedimiento_de_cirugia(null, pg_temp.u('ee'), '79.32') = pg_temp.cat9('79.32');
 end $$;
 reset role;
 

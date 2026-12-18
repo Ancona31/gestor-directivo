@@ -1117,14 +1117,20 @@ AS $function$
     -- el nombre del catálogo.
     'diagnostico', jsonb_build_object('cie10', c.diagnostico_cie10, 'texto', coalesce(nullif(btrim(c.diagnostico_texto), ''), (select d.descripcion from public.cat_diagnosticos d where d.cie10 = c.diagnostico_cie10)),
                                      'complemento', nullif(btrim(c.diagnostico_texto), ''), 'catalogo', (select d.descripcion from public.cat_diagnosticos d where d.cie10 = c.diagnostico_cie10)),
+    -- El nombre del catálogo, con la misma regla que las lecturas de Piso (1133,
+    -- app.procedimiento_de_cirugia): el del catálogo del servicio por id y, si no, el CIE-9-MC. Así
+    -- la tarjeta del paso y la fila del censo, ya ligada, dicen lo mismo.
     'procedimiento', (select jsonb_build_object(
-      'cie9', x.cie9, 'texto', coalesce(x.complemento, x.catalogo), 'complemento', x.complemento, 'catalogo', x.catalogo)
-      from (select r.cie9, r.complemento, (select x.descripcion from public.cat_cie9 x where x.codigo = r.cie9) as catalogo
-              from (select coalesce(c.procedimiento_realizado_cie9, c.procedimiento_planeado_cie9) as cie9,
-                           case when c.procedimiento_realizado_cie9 is not null
-                                then nullif(btrim(c.procedimiento_realizado_texto), '')
-                                else nullif(btrim(coalesce(c.procedimiento_realizado_texto, c.procedimiento_planeado_texto)), '')
-                           end as complemento) r) x),
+      'cie9', r.cie9, 'texto', coalesce(r.complemento, r.catalogo), 'complemento', r.complemento, 'catalogo', r.catalogo)
+      from (select coalesce(c.procedimiento_realizado_cie9, c.procedimiento_planeado_cie9) as cie9,
+                   case when c.procedimiento_realizado_cie9 is not null
+                        then nullif(btrim(c.procedimiento_realizado_texto), '')
+                        else nullif(btrim(coalesce(c.procedimiento_realizado_texto, c.procedimiento_planeado_texto)), '')
+                   end as complemento,
+                   case when c.procedimiento_realizado_cie9 is not null
+                        then app.procedimiento_de_cirugia(null, c.procedimiento_realizado_id, c.procedimiento_realizado_cie9)
+                        else app.procedimiento_de_cirugia(null, c.procedimiento_planeado_id, c.procedimiento_planeado_cie9)
+                   end as catalogo) r),
     'cirujano', (select jsonb_build_object('id', p.id, 'nombre', p.nombre_completo)
                    from public.personal p where p.id = c.cirujano_id and p.servicio_id = c.servicio_id),
     'programada', (select app.nombre_de_programacion(pq) from public.programaciones_quirofano pq
