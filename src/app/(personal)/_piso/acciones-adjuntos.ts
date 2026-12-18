@@ -314,14 +314,22 @@ export async function prepararAdjuntoAccion(
   );
 }
 
-/** Tras el PUT: el servidor calcula el SHA-256 y la base confirma tamaño y tipo. */
-export async function confirmarAdjuntoAccion(archivoId: string): Promise<Resultado> {
+/**
+ * Tras el PUT: el servidor calcula el SHA-256 y la base confirma tamaño y tipo. Refresca la ruta
+ * (las listas de adjuntos del piso), salvo `refrescar: false`: el cierre de la cirugía sube las
+ * fotos del resultado ya cerrada, y refrescar su ruta cambiaría el formulario por la vista de
+ * «Cerrada» antes de mostrar su pantalla final.
+ */
+export async function confirmarAdjuntoAccion(
+  archivoId: string,
+  refrescar = true,
+): Promise<Resultado> {
   return conSesion(
     async (c) => {
       await confirmarSubidaAdjunto(c, archivoId);
       return undefined;
     },
-    true,
+    refrescar !== false,
     "confirmacion",
   );
 }

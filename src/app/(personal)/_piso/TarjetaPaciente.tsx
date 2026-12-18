@@ -153,7 +153,14 @@ export function TarjetaPaciente({
       if (d.open) d.close();
       d.removeAttribute("data-cerrando");
       d.inert = false;
+      // showModal() enfoca lo primero enfocable que se vea. Con la tarjeta aún oculta
+      // (visibility) solo se veía lo que pinta `visible` por su cuenta (un bloque plegable
+      // abierto, como Laboratorios): el foco caía ahí y el cuerpo se desplazaba hasta él; en el
+      // teléfono la cabecera, la placa y «Agregar pendiente» quedaban fuera de la vista. Visible
+      // ya (con opacidad 0, la del resorte en 0) y el foco, a propósito, en el cierre de la barra.
+      if (tarjeta.current) tarjeta.current.style.visibility = "visible";
       d.showModal();
+      enfocarInicio(d);
       abiertaEn.current = performance.now();
       anunciarTarjeta(d);
       r.ir(1, RESORTES.modal);
@@ -259,6 +266,19 @@ export function TarjetaPaciente({
       </div>
     </dialog>
   );
+}
+
+/**
+ * Al abrir: el foco en «Cerrar» (o «‹ Volver» en el teléfono) sin desplazar nada, y el cuerpo
+ * desde arriba (identificación, placas, botón azul y acciones a la vista).
+ */
+function enfocarInicio(d: HTMLDialogElement) {
+  const inicio = Array.from(
+    d.querySelectorAll<HTMLElement>("[data-cerrar-tarjeta], [data-volver-tarjeta]"),
+  ).find((x) => x.getClientRects().length > 0);
+  inicio?.focus({ preventScroll: true });
+  const cuerpo = d.querySelector<HTMLElement>("[data-cuerpo-tarjeta]");
+  if (cuerpo) cuerpo.scrollTop = 0;
 }
 
 function atraparFoco(e: KeyboardEvent<HTMLDialogElement>, d: HTMLDialogElement | null) {
@@ -556,6 +576,7 @@ function Contenido({
             type="button"
             onClick={alCerrar}
             aria-label={`Volver a ${volverEtiqueta} (Escape)`}
+            data-volver-tarjeta=""
             className="boton-resorte inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-relleno pr-3 pl-1.5 text-subencabezado font-semibold text-acento sm:hidden"
           >
             <Icono nombre="chevron-derecha" tamano={18} grosor={2.6} className="rotate-180" />

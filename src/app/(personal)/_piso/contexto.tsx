@@ -368,14 +368,28 @@ export function ProveedorPiso({
   }, []);
   const avisar = useCallback((a: AvisoPiso) => mostrar(a), [mostrar]);
   // Si el diálogo donde se pintó el aviso se cierra (p. ej. la hoja desde la que se actuó), el
-  // aviso pasa a la página: no se va con él.
+  // aviso pasa a la página: no se va con él. Desde que EMPIEZA a salir (la hoja se vuelve inerte,
+  // useDialogo pone data-cerrando), no solo al final: el aviso se da justo antes de que la hoja
+  // se cierre y, si se quedaba en ella, dependía de que el «close» llegara después de este efecto.
   useEffect(() => {
-    if (!destino) return;
+    if (!(destino instanceof HTMLDialogElement)) return;
     // Si queda otro abierto debajo (la tarjeta del paciente bajo su hoja), el aviso pasa a él:
     // en la página quedaría detrás del modal.
-    const alCerrarDialogo = () => setDestino(dialogoDeArriba());
-    destino.addEventListener("close", alCerrarDialogo);
-    return () => destino.removeEventListener("close", alCerrarDialogo);
+    const revisarDestino = () => {
+      if (!destino.open || destino.inert || destino.hasAttribute("data-cerrando"))
+        setDestino(dialogoDeArriba());
+    };
+    revisarDestino();
+    const observador = new MutationObserver(revisarDestino);
+    observador.observe(destino, {
+      attributes: true,
+      attributeFilter: ["open", "inert", "data-cerrando"],
+    });
+    destino.addEventListener("close", revisarDestino);
+    return () => {
+      observador.disconnect();
+      destino.removeEventListener("close", revisarDestino);
+    };
   }, [destino]);
 
   const revisar = useCallback(
@@ -1298,6 +1312,7 @@ export function contextoPendiente(
 
 /** El último <dialog> abierto que no se está cerrando (el de más arriba), o nada. */
 function dialogoDeArriba(): Element | null {
-  const abiertos = document.querySelectorAll("dialog[open]:not([data-cerrando])");
+  // Ni uno que ya se está cerrando: con data-cerrando (useDialogo, la tarjeta) o inerte (Hoja).
+  const abiertos = document.querySelectorAll("dialog[open]:not([data-cerrando]):not([inert])");
   return abiertos.length ? abiertos[abiertos.length - 1] : null;
 }
