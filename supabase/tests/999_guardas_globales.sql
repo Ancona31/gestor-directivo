@@ -1568,6 +1568,9 @@ begin
     ('app.nombre_oficial_cie9(text)', '{authenticated}'),
     ('app.nombre_oficial_cie10(text)', '{authenticated}'),
     ('app.exigir_complemento(text, text, text, text)', '{authenticated}'),
+    -- 1137 · El código CIE-9 del procedimiento que leen las lecturas de Piso (invoker).
+    ('app.cie9_de_cirugia(text, uuid)', '{authenticated}'),
+    ('app.cie9_de_cirugia_mostrada(text, uuid, text, text, uuid)', '{authenticated}'),
     -- 1136 · El formulario corto de la colegiada cuando captura (interna).
     ('app.colegiada_cirugia_capturada(jsonb)', '{}');
 

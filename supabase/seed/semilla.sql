@@ -220,6 +220,8 @@ insert into semilla_pacientes values
 -- arriba (pares derecho, nones izquierdo) coincide con el que dice el texto.
 -- Desde 1127 la base exige el complemento al ingresar, así que el 2 también ingresa con uno y,
 -- ya ingresado, se le vacía (más abajo) para que quede como las estancias anteriores a la regla.
+-- Desde 1137 la base también exige el código, así que el 23 ingresa con uno de paso (T14.2) y,
+-- ya ingresado, se le quita (más abajo): queda como las estancias anteriores a esa regla.
 drop table if exists pg_temp.semilla_complementos;
 create temp table semilla_complementos (n int primary key, complemento text);
 insert into semilla_complementos values
@@ -296,7 +298,7 @@ begin
       p_via_ingreso => p.via, p_via_ingreso_detalle => p.via_detalle,
       p_nss => p.nss, p_agregado => p.agregado, p_edad_al_ingreso => p.edad,
       p_cama => p.cama, p_ingreso_en => pg_temp.semilla_hora(p.dias, p.hora),
-      p_diagnostico_cie10 => p.cie10,
+      p_diagnostico_cie10 => coalesce(p.cie10, 'T14.2'),
       p_diagnostico_texto => (select c.complemento from semilla_complementos c where c.n = p.n),
       p_comorbilidades => p.comorbilidades,
       p_comorbilidad_otra => case when 'otra' = any (p.comorbilidades) then 'Enfermedad renal crónica' end,
@@ -334,6 +336,11 @@ begin
     if p.n = 2 then
       update public.estancias set diagnostico_texto = null
        where id = pg_temp.semilla_estancia(2) and diagnostico_texto is not null;
+    end if;
+    -- El 23, paciente "de antes" de 1137: complemento sin código (igual, solo si lo tiene).
+    if p.n = 23 then
+      update public.estancias set diagnostico_cie10 = null, lado = null
+       where id = pg_temp.semilla_estancia(23) and diagnostico_cie10 is not null;
     end if;
     -- Lo que falte del diagnóstico (código o complemento) queda como pendiente, como en la app.
     perform app.fn_pendientes_diagnostico(pg_temp.semilla_estancia(p.n));
@@ -505,7 +512,8 @@ begin
   perform app.fn_ingresar_paciente(
     p_clave_idempotencia => pg_temp.semilla_clave(126), p_nombre_completo => 'Paciente Prueba 26',
     p_via_ingreso => 'urgencias', p_nss => '9900000026', p_agregado => '1M1975OR', p_edad_al_ingreso => 51,
-    p_diagnostico_texto => 'Captura duplicada (prueba)', p_sin_alergias_conocidas => true);
+    p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Captura duplicada (prueba)',
+    p_sin_alergias_conocidas => true);
   if exists (select from public.estancias where id = pg_temp.semilla_estancia(126) and invalidada_en is null) then
     perform app.fn_retirar_por_error(pg_temp.semilla_estancia(126), 'Captura duplicada del paciente 2 (prueba)');
   end if;

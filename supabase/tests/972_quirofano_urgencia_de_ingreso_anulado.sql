@@ -145,7 +145,7 @@ begin
   r := app.fn_urgencia_del_ingreso(pg_temp.k('e3'), pg_temp.datos(pg_temp.u('c5')), gen_random_uuid());
   perform pg_temp.guardar('cx3', (r ->> 'cirugia_id')::uuid);
   -- e4: ingreso de urgencias, sin cirugía.
-  perform pg_temp.guardar('e4', (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  perform pg_temp.guardar('e4', (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Paciente Sin Cirugia', p_via_ingreso => 'urgencias', p_nss => '9720000045',
     p_agregado => '1M1985OR', p_diagnostico_texto => 'Fractura de prueba', p_comorbilidades => '{}',
     p_sin_alergias_conocidas => true, p_anticoagulante => false, p_requiere_protocolo => true) ->> 'estancia_id')::uuid);

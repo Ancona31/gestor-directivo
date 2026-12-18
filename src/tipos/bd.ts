@@ -352,6 +352,12 @@ export type Database = {
 "cie10_en_lista":
 { Args: { "cie10": string,"lista": Json }; Returns: boolean
                            },
+"cie9_de_cirugia":
+{ Args: { "p_cie9": string,"p_procedimiento_id": string }; Returns: string
+                           },
+"cie9_de_cirugia_mostrada":
+{ Args: { "p_plan_cie9": string,"p_plan_id": string,"p_real_cie9": string,"p_real_id": string,"p_real_texto": string }; Returns: string
+                           },
 "cierre_de_cirugia":
 { Args: { "p_cirugia": string }; Returns: Json
                            },

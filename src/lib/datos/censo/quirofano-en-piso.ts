@@ -6,6 +6,7 @@
  * falla, el censo se ve igual, sin esta parte.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerResolverProcedimiento } from "@/lib/datos/procedimiento-oficial";
 import {
   armarQuirofanoEnPiso,
   type CirugiaLeida,
@@ -35,31 +36,6 @@ interface FilaCirugia {
   procedimiento_planeado_id: string | null;
 }
 
-const texto = (x: string | null | undefined) => (x && x.trim() ? x.trim() : null);
-
-async function nombres(
-  cliente: ClienteSupabase,
-  filas: readonly FilaCirugia[],
-): Promise<{ cie9: Map<string, string>; catalogo: Map<string, string> }> {
-  const codigos = [
-    ...new Set(
-      filas.flatMap((f) => [f.procedimiento_realizado_cie9, f.procedimiento_planeado_cie9]),
-    ),
-  ].filter((x): x is string => !!x);
-  const ids = [
-    ...new Set(filas.flatMap((f) => [f.procedimiento_realizado_id, f.procedimiento_planeado_id])),
-  ].filter((x): x is string => !!x);
-  const [a, b] = await Promise.all([
-    codigos.length
-      ? cliente.from("cat_cie9").select("codigo, descripcion").in("codigo", codigos)
-      : null,
-    ids.length ? cliente.from("cat_procedimientos").select("id, nombre").in("id", ids) : null,
-  ]);
-  return {
-    cie9: new Map((a?.data ?? []).map((x) => [x.codigo, x.descripcion])),
-    catalogo: new Map((b?.data ?? []).map((x) => [x.id, x.nombre])),
-  };
-}
 
 export async function leerQuirofanoEnPiso(
   cliente: ClienteSupabase,
@@ -100,8 +76,21 @@ export async function leerQuirofanoEnPiso(
       vivas,
     );
     const noRealizadas = filas.filter((f) => f.estado !== "realizada").map((f) => f.id);
-    const [n, sus] = await Promise.all([
-      nombres(cliente, filas),
+    const realizado = (f: FilaCirugia) => ({
+      texto: f.procedimiento_realizado_texto,
+      id: f.procedimiento_realizado_id,
+      cie9: f.procedimiento_realizado_cie9,
+    });
+    const planeado = (f: FilaCirugia) => ({
+      texto: f.procedimiento_planeado_texto,
+      id: f.procedimiento_planeado_id,
+      cie9: f.procedimiento_planeado_cie9,
+    });
+    const [resolver, sus] = await Promise.all([
+      leerResolverProcedimiento(
+        cliente,
+        filas.flatMap((f) => [realizado(f), planeado(f)]),
+      ),
       noRealizadas.length
         ? cliente
             .from("cirugia_suspensiones")
@@ -120,14 +109,8 @@ export async function leerQuirofanoEnPiso(
       salida_quirofano: f.salida_quirofano,
       cerrada_en: f.cerrada_en,
       // Lo realizado (el cierre copia lo planeado si «fue la planeada»); si no hay, lo planeado.
-      procedimiento:
-        texto(f.procedimiento_realizado_texto) ??
-        (f.procedimiento_realizado_cie9 ? n.cie9.get(f.procedimiento_realizado_cie9) : null) ??
-        (f.procedimiento_realizado_id ? n.catalogo.get(f.procedimiento_realizado_id) : null) ??
-        texto(f.procedimiento_planeado_texto) ??
-        (f.procedimiento_planeado_id ? n.catalogo.get(f.procedimiento_planeado_id) : null) ??
-        (f.procedimiento_planeado_cie9 ? n.cie9.get(f.procedimiento_planeado_cie9) : null) ??
-        null,
+      // Sin complemento, el nombre oficial de su código (1137), nunca la lista del servicio.
+      procedimiento: resolver(realizado(f)).nombre || resolver(planeado(f)).nombre || null,
     }));
     return armarQuirofanoEnPiso(
       cirugias,

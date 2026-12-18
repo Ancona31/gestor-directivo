@@ -38,7 +38,7 @@ create or replace function pg_temp.fila(n text) returns jsonb
 language sql as $$ select app.censo_fila(e) from public.estancias e where e.id = pg_temp.k(n) $$;
 create or replace function pg_temp.ingresar(nombre text, nss text, cama text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => nombre,
             p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M1970OR',
             p_diagnostico_texto => 'Fractura', p_cama => cama) ->> 'estancia_id')::uuid
 $$;

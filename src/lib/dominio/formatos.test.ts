@@ -5,8 +5,11 @@ import { datosDemo } from "@/lib/pdf/plantillas/formatos/demo";
 import {
   borradorRayos,
   borradorResumen,
+  camposFijos,
   CATALOGOS_FABRICA,
+  conCamposFijos,
   contenidoInicial,
+  diagnosticoImpreso,
   ErrorContenido,
   FORMATOS,
   FORMATOS_DE_PENDIENTE,
@@ -192,6 +195,62 @@ describe("lo que llega marcado", () => {
         rayos: { regiones: ["huesos"] },
       }),
     ).toBe("Laboratorio: Biometría hemática · Rayos X: Huesos");
+  });
+});
+
+describe("diagnóstico y procedimiento fijos (1137)", () => {
+  const d = datosDemo();
+  it("4-30-8: el diagnóstico de envío es el del internamiento, aunque el navegador mande otro", () => {
+    expect(camposFijos("referencia", d)).toEqual({
+      diagnostico: "Fractura transtrocantérica de fémur derecho (S72.1)",
+    });
+    const c = conCamposFijos(
+      "referencia",
+      { prioridad: "ordinario", diagnostico: "Otra cosa escrita a mano" },
+      d,
+    );
+    expect(c.diagnostico).toBe("Fractura transtrocantérica de fémur derecho (S72.1)");
+    expect(contenidoInicial("referencia", d, CATALOGOS_FABRICA, null).diagnostico).toBe(
+      c.diagnostico,
+    );
+  });
+  it("consentimiento: diagnóstico previo y procedimiento proyectado de su cirugía, con su código", () => {
+    const f = camposFijos("consentimiento", d);
+    expect(f).toEqual({
+      diagnostico: "Fractura transtrocantérica de fémur derecho (S72.1)",
+      procedimiento: "Osteosíntesis con clavo centromedular de fémur derecho (79.35)",
+    });
+    const c = conCamposFijos("consentimiento", { diagnostico: "x", procedimiento: "y" }, d);
+    expect(c).toMatchObject(f);
+    expect(contenidoInicial("consentimiento", d, CATALOGOS_FABRICA, null)).toMatchObject(f);
+  });
+  it("consentimiento sin cirugía: el procedimiento no es fijo y se queda lo escrito", () => {
+    const sinCx = { ...d, cirugia: null };
+    expect(camposFijos("consentimiento", sinCx)).toEqual({
+      diagnostico: "Fractura transtrocantérica de fémur derecho (S72.1)",
+    });
+    const c = conCamposFijos("consentimiento", { procedimiento: "Artroscopia de rodilla" }, sinCx);
+    expect(c.procedimiento).toBe("Artroscopia de rodilla");
+  });
+  it("otros formatos no tienen nada fijo", () => {
+    expect(camposFijos("servicios", d)).toEqual({});
+    expect(conCamposFijos("servicios", { para: "Cardiología", diagnostico: "z" }, d)).toEqual({
+      para: "Cardiología",
+      diagnostico: "z",
+    });
+  });
+  it("paciente de antes sin complemento: la descripción oficial, no solo el código", () => {
+    expect(
+      diagnosticoImpreso({
+        diagnosticoTexto: null,
+        diagnosticoCie10: "S72.1",
+        diagnosticoDescripcion: "Fractura pertrocanteriana",
+        lado: "derecho",
+      }),
+    ).toBe("Fractura pertrocanteriana derecho (S72.1)");
+    expect(
+      diagnosticoImpreso({ diagnosticoTexto: null, diagnosticoCie10: "S72.1", lado: null }),
+    ).toBe("S72.1");
   });
 });
 

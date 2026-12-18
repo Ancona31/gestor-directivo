@@ -24,6 +24,7 @@ import {
   MarcaSinProtocolo,
 } from "@/componentes/censo/MarcaReprogramar";
 import { leyendaLabsAlterados, leyendaSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
+import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import { useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
@@ -172,15 +173,16 @@ export function TarjetaPase({
   // Operado tal día, tal procedimiento; programado con día, turno y hora (E1).
   const operado = p.quirofano?.operaciones[0];
   const programacion = p.estadoEfectivo === "programado" ? p.quirofano?.programacion : null;
+  // El procedimiento con su código (1137), como el diagnóstico.
+  const procedimiento = p.cirugia?.procedimiento
+    ? formatoProcedimiento({ cie9: p.cirugia.procedimiento_cie9, texto: p.cirugia.procedimiento })
+    : null;
   const plan = operado
     ? lineaOperado(operado, p.quirofano?.zona ?? zona)
     : programacion
-      ? [
-          p.cirugia?.procedimiento ? `Cirugía: ${p.cirugia.procedimiento}` : "Cirugía",
-          programacion.texto,
-        ].join(" · ")
-      : p.cirugia?.procedimiento
-        ? `${p.cirugia.estado === "realizada" ? "Operado" : "Cirugía"}: ${p.cirugia.procedimiento}`
+      ? [procedimiento ? `Cirugía: ${procedimiento}` : "Cirugía", programacion.texto].join(" · ")
+      : procedimiento && p.cirugia
+        ? `${p.cirugia.estado === "realizada" ? "Operado" : "Cirugía"}: ${procedimiento}`
         : p.tratamiento_requerido
           ? `Plan: ${p.tratamiento_requerido}`
           : null;

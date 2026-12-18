@@ -3,6 +3,7 @@
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
 import {
   AVISO_HOJA_QUIRURGICA,
+  camposFijos,
   contenidoInicial,
   esFormato,
   esFormatoRetirado,
@@ -35,6 +36,11 @@ export interface Preparado {
   paciente: { nombre: string; cama: string | null; edad: number | null; diagnostico: string };
   /** Hay cirugía en curso (consentimiento, hoja quirúrgica, vale). */
   conCirugia: boolean;
+  /**
+   * Lo que la hoja toma fijo del paciente y no se edita (`camposFijos`, 1137): el diagnóstico y,
+   * con cirugía, el procedimiento proyectado. El servidor lo vuelve a poner al dibujar y al emitir.
+   */
+  fijos: { diagnostico?: string; procedimiento?: string };
 }
 
 /**
@@ -75,6 +81,7 @@ export async function prepararFormatoAccion(
           diagnostico: datos.estancia.diagnosticoTexto ?? "",
         },
         conCirugia: Boolean(datos.cirugia),
+        fijos: camposFijos(formato, datos),
       },
     };
   } catch (e) {

@@ -1,7 +1,9 @@
 -- Pruebas de 0100–0101 (diagnóstico en dos partes: código CIE-10 más complemento diagnóstico,
 -- docs/decisiones/2026-11-30-entrevista-3.md):
 --  · los tipos de pendiente nuevos y su grupo de "Hoy en el piso";
---  · sin código ("Después") queda el pendiente "Anotar código CIE-10"; con código y sin
+--  · sin código (pacientes de antes de 1137, cuando cabía "Después") queda el pendiente "Anotar
+--    código CIE-10"; desde 1137 el ingreso exige el código, así que esa estancia se simula
+--    ingresando con código y quitándoselo como dueño de la base (pg_temp.sin_codigo_de_antes); con código y sin
 --    complemento (pacientes de antes), "Escribir complemento diagnóstico". Desde 1127 el ingreso
 --    exige el complemento: la estancia "de antes" se simula ingresando con complemento y
 --    vaciándolo después como dueño de la base (pg_temp.de_antes);
@@ -51,6 +53,12 @@ language sql security definer as $$
   update public.estancias set diagnostico_texto = null where id = v
 $$;
 
+-- Estancia "de antes" de 1137 (complemento sin código), igual que la de arriba.
+create or replace function pg_temp.sin_codigo_de_antes(v uuid) returns void
+language sql security definer as $$
+  update public.estancias set diagnostico_cie10 = null, lado = null where id = v
+$$;
+
 -- ── Datos ──────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre) values
   ('00000000-0000-0000-0000-0000000100a1', 'Hospital de prueba 100A'),
@@ -97,14 +105,20 @@ begin
   assert app.grupo_pendiente('otro') = 'otros', 'lo demás no cambia';
 end $$;
 
--- ── 2. Ingreso con complemento y el código para "Después" ─────────────────────
+-- ── 2. Paciente de antes de 1137: complemento sin código ──────────────────────
 do $$
 declare r jsonb;
 begin
-  r := app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 100',
+  -- Desde 1137 ya no se puede ingresar sin código.
+  assert pg_temp.error_de($q$select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+    p_nombre_completo => 'Paciente Prueba 100', p_via_ingreso => 'urgencias', p_nss => '1000000001',
+    p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura de olécranon derecho', p_cama => '101')$q$)
+    like '22023:%código CIE-10%';
+  r := app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Prueba 100',
     p_via_ingreso => 'urgencias', p_nss => '1000000001', p_agregado => '1M1970OR',
     p_diagnostico_texto => 'Fractura de olécranon derecho', p_cama => '101');
   perform pg_temp.guardar('sin_codigo', (r ->> 'estancia_id')::uuid);
+  perform pg_temp.sin_codigo_de_antes(pg_temp.k('sin_codigo'));
   assert pg_temp.abiertos('sin_codigo') = '{}', 'el ingreso no crea el pendiente por sí solo';
   r := app.fn_pendientes_diagnostico(pg_temp.k('sin_codigo'));
   assert r -> 'pendientes' = '["codigo_cie10"]'::jsonb, r::text;

@@ -430,6 +430,7 @@ test("titular con segundo factor y suplente: Servicio y acciones del jefe en la 
   const paciente = "Paciente Prueba Acceso Jefe";
   const residente = await dispositivoDe(j.servicioId, j.residente);
   const ingreso = await residente.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
     p_clave_idempotencia: crypto.randomUUID(),
     p_nombre_completo: paciente,
     p_via_ingreso: "urgencias",

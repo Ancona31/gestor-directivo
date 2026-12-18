@@ -644,7 +644,7 @@ begin
     (select id from k where nombre = 'joven'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_cambiar_cama(%L, '3')$q$, pg_temp.k('joven'))) like 'P0002:%';
   -- Su propio servicio: la cama 1 de B no choca con la cama 1 de A
-  assert app.fn_ingresar_paciente(p_clave_idempotencia => '00000000-0000-0000-0000-00000000b001',
+  assert app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => '00000000-0000-0000-0000-00000000b001',
     p_nombre_completo => 'Paciente B', p_via_ingreso => 'urgencias', p_nss => '2000000001',
     p_agregado => '1M1980OR', p_diagnostico_texto => 'Fractura de prueba', p_cama => '1') ->> 'resultado' = 'creada';
 end $$;

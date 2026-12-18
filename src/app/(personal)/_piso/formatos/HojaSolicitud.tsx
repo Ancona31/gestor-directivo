@@ -50,6 +50,7 @@ import {
   CasillaRejilla,
   RejillaCasillas,
   RenglonCampo,
+  RenglonFijo,
   RenglonFecha,
   RenglonLista,
   RenglonSegmentado,
@@ -715,7 +716,11 @@ function Captura({
       );
     case "referencia":
       return (
-        <CapturaReferencia c={contenido as ContenidoPorFormato["referencia"]} cambiar={alCambiar} />
+        <CapturaReferencia
+          c={contenido as ContenidoPorFormato["referencia"]}
+          fijos={preparado.fijos}
+          cambiar={alCambiar}
+        />
       );
     case "hoja_quirurgica":
       // Retirada de Piso (Q3A): la única es la de Quirófano; la acción ya no la prepara.
@@ -724,6 +729,7 @@ function Captura({
       return (
         <CapturaConsentimiento
           c={contenido as ContenidoPorFormato["consentimiento"]}
+          fijos={preparado.fijos}
           cambiar={alCambiar}
         />
       );
@@ -942,11 +948,16 @@ function CapturaServicios({
   );
 }
 
+/** De dónde sale lo fijo (1137): del expediente, no se reescribe en la hoja. */
+const AYUDA_FIJO = "Del expediente del paciente. Si no es correcto, corrígelo en su ficha.";
+
 function CapturaReferencia({
   c,
+  fijos,
   cambiar,
 }: {
   c: ContenidoPorFormato["referencia"];
+  fijos: Preparado["fijos"];
   cambiar: Cambiar;
 }) {
   const renglones = useRenglonAbierto(true);
@@ -997,12 +1008,11 @@ function CapturaReferencia({
         />
       </SeccionHoja>
       <SeccionHoja titulo="Clínico">
-        <RenglonCampo
+        {/* Fijo del paciente (decisión de Ángel, 18 dic): no se vuelve a escribir. */}
+        <RenglonFijo
           etiqueta="Diagnóstico(s) de envío"
-          filas={2}
-          valor={c.diagnostico ?? ""}
-          maxLength={LIMITE.diagnostico}
-          alCambiar={(v) => cambiar({ ...c, diagnostico: v })}
+          valor={fijos.diagnostico ?? c.diagnostico ?? ""}
+          ayuda={AYUDA_FIJO}
         />
         <RenglonCampo
           etiqueta="Resumen clínico"
@@ -1019,9 +1029,11 @@ function CapturaReferencia({
 
 function CapturaConsentimiento({
   c,
+  fijos,
   cambiar,
 }: {
   c: ContenidoPorFormato["consentimiento"];
+  fijos: Preparado["fijos"];
   cambiar: Cambiar;
 }) {
   return (
@@ -1033,18 +1045,27 @@ function CapturaConsentimiento({
           valor={c.tipo}
           alCambiar={(v) => cambiar({ ...c, tipo: v as "electiva" | "urgencia" })}
         />
-        <RenglonCampo
+        {/* Fijos del paciente (decisión de Ángel, 18 dic). Sin cirugía de la cual tomar el
+            procedimiento proyectado, ese se escribe como antes. */}
+        <RenglonFijo
           etiqueta="Diagnóstico previo"
-          valor={c.diagnostico ?? ""}
-          maxLength={LIMITE.diagnostico}
-          alCambiar={(v) => cambiar({ ...c, diagnostico: v })}
+          valor={fijos.diagnostico ?? c.diagnostico ?? ""}
+          ayuda={fijos.procedimiento !== undefined ? undefined : AYUDA_FIJO}
         />
-        <RenglonCampo
-          etiqueta="Procedimiento proyectado"
-          valor={c.procedimiento ?? ""}
-          maxLength={LIMITE.diagnostico}
-          alCambiar={(v) => cambiar({ ...c, procedimiento: v })}
-        />
+        {fijos.procedimiento !== undefined ? (
+          <RenglonFijo
+            etiqueta="Procedimiento proyectado"
+            valor={fijos.procedimiento}
+            ayuda={AYUDA_FIJO}
+          />
+        ) : (
+          <RenglonCampo
+            etiqueta="Procedimiento proyectado"
+            valor={c.procedimiento ?? ""}
+            maxLength={LIMITE.diagnostico}
+            alCambiar={(v) => cambiar({ ...c, procedimiento: v })}
+          />
+        )}
       </SeccionHoja>
       <SeccionHoja titulo="Riesgos y beneficios">
         <RenglonCampo

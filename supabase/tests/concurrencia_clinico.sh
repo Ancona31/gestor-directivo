@@ -121,7 +121,7 @@ ingreso_sql() {
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '$1', true) is null;
-select app.fn_ingresar_paciente(p_clave_idempotencia => '$2', p_nombre_completo => 'Paciente Concurrente',
+select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => '$2', p_nombre_completo => 'Paciente Concurrente',
   p_via_ingreso => 'urgencias', p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 60 $nss_arg) ->> 'estancia_id';
 ${4:-}
 commit;
@@ -179,12 +179,12 @@ bloqueos() { cat "$@" | grep -c 'deadlock detected' || true; }
 
 echo "d) ingresos cruzados entre dos servicios sobre personas del otro ($CICLOS ciclos c/u)"
 NSS_D1="2222222222"; NSS_D2="3333333333"
-{ como "${D[0]}"; echo "select app.fn_egresar_censo((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S1', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D1', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta', 'propios_medios', p_pendientes => 'no_aplican') is null;"; } | q >/dev/null
-{ como "${D[6]}"; echo "select app.fn_egresar_censo((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S2', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta', 'propios_medios', p_pendientes => 'no_aplican') is null;"; } | q >/dev/null
+{ como "${D[0]}"; echo "select app.fn_egresar_censo((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S1', 'urgencias', p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D1', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta', 'propios_medios', p_pendientes => 'no_aplican') is null;"; } | q >/dev/null
+{ como "${D[6]}"; echo "select app.fn_egresar_censo((app.fn_ingresar_paciente(gen_random_uuid(), 'Persona de S2', 'urgencias', p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Fractura', p_nss => '$NSS_D2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50) ->> 'estancia_id')::uuid, 'alta', 'propios_medios', p_pendientes => 'no_aplican') is null;"; } | q >/dev/null
 cruzado() { # $1 dispositivo, $2 NSS de la persona del otro servicio, $3 etiqueta
   como "$1"
   for i in $(seq "$CICLOS"); do
-    echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', p_diagnostico_texto => 'Fractura', p_nss => '$2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50, p_alergias => array['$3$i'], p_telefono => '9990000000') ->> 'estancia_id' as e \\gset"
+    echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Fractura', p_nss => '$2', p_agregado => '1M1966OR', p_edad_al_ingreso => 50, p_alergias => array['$3$i'], p_telefono => '9990000000') ->> 'estancia_id' as e \\gset"
     echo "select app.fn_egresar_censo(:'e', 'alta', 'propios_medios', p_pendientes => 'no_aplican') is null;"
   done
 }
@@ -203,7 +203,7 @@ rafaga() { # $1 dispositivo, $2 NSS (vacío = persona nueva en cada ciclo)
   local nss="p_nss => lpad(floor(random() * 1e10)::bigint::text, 10, '0'),"; [[ -n "$2" ]] && nss="p_nss => '$2',"
   como "$1"
   for i in $(seq "$CICLOS"); do
-    echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', $nss p_agregado => '1M1966OR', p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 50) ->> 'estancia_id' as e \\gset"
+    echo "select app.fn_ingresar_paciente(gen_random_uuid(), 'Persona', 'urgencias', $nss p_diagnostico_cie10 => 'T14.2', p_agregado => '1M1966OR', p_diagnostico_texto => 'Fractura', p_edad_al_ingreso => 50) ->> 'estancia_id' as e \\gset"
     # 0250: el cambio de estado va por su función (ya no hay update directo).
     echo "select app.fn_cambiar_estado(:'e', 'en_evolucion', 'Vigilancia') is null;"
     echo "select app.fn_egresar_censo(:'e', 'alta', 'propios_medios', p_pendientes => 'no_aplican') is null;"
@@ -258,7 +258,7 @@ rafaga_rol() { # $1 = cuántos ingresos simultáneos, $2 = etiqueta
 set role authenticated;
 select set_config('request.jwt.claim.sub', '$d', false) is null;
 select app.fn_ingresar_paciente(gen_random_uuid(), 'Rol $2 $i', 'urgencias',
-  p_nss => lpad(floor(random() * 1e10)::bigint::text, 10, '0'), p_agregado => '1M1970OR',
+  p_diagnostico_cie10 => 'T14.2', p_nss => lpad(floor(random() * 1e10)::bigint::text, 10, '0'), p_agregado => '1M1970OR',
   p_diagnostico_texto => 'Fractura') ->> 'medico_tratante_id';
 SQL
     } | q_tolerante > "$TMP/f_$2_$i.out" &

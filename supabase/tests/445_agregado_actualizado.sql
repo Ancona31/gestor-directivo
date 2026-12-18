@@ -14,7 +14,7 @@ create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$ select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true) $$;
 create or replace function pg_temp.ingresar(nombre text, nss text, agregado text) returns jsonb
 language sql as $$
-  select app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => nombre,
+  select app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => agregado, p_diagnostico_texto => 'Fractura',
     p_requiere_protocolo => false, p_comorbilidades => '{}', p_sin_alergias_conocidas => true,
     p_anticoagulante => false)

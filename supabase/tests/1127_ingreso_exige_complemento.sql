@@ -4,7 +4,8 @@
 -- letras, sin contar espacios de más.
 --  · sin texto y con código, texto de 2 letras o de solo espacios: 22023 «complemento»;
 --  · 301 letras: 22023 «muy largo»; de 3 y de 300 letras: crea; los espacios repetidos no cuentan;
---  · el código sigue pudiendo quedar para después;
+--  · desde 1137 el código también es obligatorio: sin él no hay ingreso; una estancia «de antes» sin
+--    código conserva su pendiente;
 --  · repetir con la misma clave de idempotencia un ingreso ya hecho contesta lo mismo aunque ahora
 --    se mande sin texto (también el de una estancia «de antes», sin complemento);
 --  · dos unidades: la vecina tiene la misma regla y no ve ni toca las estancias de la otra.
@@ -52,6 +53,12 @@ language sql security definer as $$ select * from public.estancias where id = v 
 create or replace function pg_temp.de_antes(v uuid) returns void
 language sql security definer as $$
   update public.estancias set diagnostico_texto = null where id = v
+$$;
+
+-- Estancia «de antes» de 1137 (complemento sin código): se le quita el código igual.
+create or replace function pg_temp.sin_codigo_de_antes(v uuid) returns void
+language sql security definer as $$
+  update public.estancias set diagnostico_cie10 = null, lado = null where id = v
 $$;
 
 -- ── Datos: dos unidades, cada una con su servicio y su residente ───────────────────────
@@ -143,10 +150,14 @@ begin
   r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e06', '1127000016', 'S72.0', rtrim(repeat('ab      ', 80)));
   assert r ->> 'resultado' = 'creada', r::text;
   assert length((pg_temp.estancia((r ->> 'estancia_id')::uuid)).diagnostico_texto) = 239;
-  -- El código sigue pudiendo quedar para después: solo el complemento.
-  r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e05', '1127000015', null, 'Fractura de olécranon derecho');
+  -- Desde 1137 el código ya no puede quedar para después: solo el complemento no basta.
+  assert pg_temp.error_de(pg_temp.ingreso_sql('1127000015', null, 'Fractura de olécranon derecho'))
+    like '22023:%código CIE-10%';
+  -- Una estancia «de antes» sin código conserva su pendiente de escribirlo.
+  r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e05', '1127000015', 'S72.0', 'Fractura de olécranon derecho');
   assert r ->> 'resultado' = 'creada', r::text;
   perform pg_temp.guardar('sin_codigo', (r ->> 'estancia_id')::uuid);
+  perform pg_temp.sin_codigo_de_antes(pg_temp.k('sin_codigo'));
   assert (pg_temp.estancia(pg_temp.k('sin_codigo'))).diagnostico_cie10 is null;
   r := app.fn_pendientes_diagnostico(pg_temp.k('sin_codigo'));
   assert r -> 'pendientes' = '["codigo_cie10"]'::jsonb, r::text;

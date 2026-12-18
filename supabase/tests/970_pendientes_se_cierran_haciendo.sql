@@ -27,7 +27,7 @@ create or replace function pg_temp.guardar(n text, v uuid) returns uuid
 language sql as $$ insert into k values (n, v) on conflict (nombre) do update set id = excluded.id returning id $$;
 create or replace function pg_temp.ingresar(nombre text, nss text) returns uuid
 language sql as $$
-  select (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
+  select (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || nombre,
     p_via_ingreso => 'urgencias', p_nss => nss, p_agregado => '1M2000OR', p_diagnostico_texto => 'Fractura de prueba',
     p_ingreso_en => now() - interval '1 day', p_comorbilidades => '{}', p_sin_contestar => '{alergias}',
     p_anticoagulante => false, p_requiere_protocolo => true) ->> 'estancia_id')::uuid
@@ -148,7 +148,7 @@ begin
   assert (pg_temp.p(t)).estado = 'cancelado';
   -- Otro servicio (pendiente de antes de 0556): «Hecho» rechazado; la actualización de hoy lo cumple.
   -- (en otro paciente, sin protocolo: «Ya puede irse» no pide por qué se va sin operarse)
-  e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Dos',
+  e := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente Dos',
     p_via_ingreso => 'urgencias', p_nss => '9700000002', p_agregado => '1M2000OR', p_diagnostico_texto => 'Esguince de prueba',
     p_ingreso_en => now() - interval '1 day', p_comorbilidades => '{}', p_sin_contestar => '{}',
     p_anticoagulante => false, p_alergias => '{}', p_requiere_protocolo => false) ->> 'estancia_id')::uuid;

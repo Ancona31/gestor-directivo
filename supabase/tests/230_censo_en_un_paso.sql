@@ -36,6 +36,9 @@
 -- 0960 (Ángel, 11 dic) también: Hb menor del corte de transfusión y glucosa no operable son rojo con
 -- su número y detienen «Programar» (primero); el programado trae `labs_alterados`. Marcado «0960».
 --
+-- 1137 (el código CIE-9 junto al procedimiento) también: el renglón y el censo del día traen
+-- `procedimiento_cie9`, `planeada_cie9` y `realizada_cie9`. Las copias lo llevan (marcado «1137»).
+--
 -- Las copias anteriores llaman a las funciones de una sola consulta que app.censo_filas repite por
 -- dentro (espera de cama, salidas, labs vigentes, valoraciones, metas, estancia
 -- esperada…) en su versión VIGENTE: si alguien cambia una sin la otra, esta prueba falla.
@@ -189,6 +192,9 @@ AS $function$
                                          (select p.nombre from public.cat_procedimientos p where p.id = c.procedimiento_realizado_id),
                                          c.procedimiento_planeado_texto,
                                          (select p.nombre from public.cat_procedimientos p where p.id = c.procedimiento_planeado_id)),
+               -- 1137: el código del procedimiento mostrado.
+               'procedimiento_cie9', app.cie9_de_cirugia_mostrada(c.procedimiento_realizado_texto, c.procedimiento_realizado_id,
+                                       c.procedimiento_realizado_cie9, c.procedimiento_planeado_cie9, c.procedimiento_planeado_id),
                'fecha_programada', (select cp.fecha_cirugia from public.cirugia_preparacion cp where cp.cirugia_id = c.id),
                'salida', (select jsonb_build_object('salida', so.salida, 'motivo', so.motivo, 'creado_en', so.creado_en)
                             from public.salidas_operado so where so.cirugia_id = c.id
@@ -266,6 +272,9 @@ select jsonb_build_object(
              'planeada', coalesce(c.procedimiento_planeado_texto, pp.nombre),
              'fue_la_planeada', c.fue_la_planeada,
              'realizada', coalesce(c.procedimiento_realizado_texto, pr.nombre),
+             -- 1137: los códigos de lo planeado y lo realizado.
+             'planeada_cie9', app.cie9_de_cirugia(c.procedimiento_planeado_cie9, c.procedimiento_planeado_id),
+             'realizada_cie9', app.cie9_de_cirugia(c.procedimiento_realizado_cie9, c.procedimiento_realizado_id),
              'mayor', pg_temp.cirugia_hb_control(c),
              'sangrado_ml', c.sangrado_ml, 'sangrado', c.sangrado, 'paciente_estable', c.paciente_estable,
              'entrada_quirofano', c.entrada_quirofano, 'salida_quirofano', c.salida_quirofano,

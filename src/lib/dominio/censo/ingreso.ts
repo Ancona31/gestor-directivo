@@ -414,7 +414,10 @@ export interface DatosEmbudoIngreso {
   nombre: string;
   nss: string;
   agregado: string;
-  /** Código CIE-10; null sin elegir o dejado para "Después" (queda como pendiente). */
+  /**
+   * Código CIE-10; null sin elegir. Obligatorio (1137: «el código es obligatorio en todos lados»):
+   * ya no hay «Después»; un borrador de antes sin código vuelve a preguntarlo (flujoAlRetomar).
+   */
   dx: Diagnostico | null;
   lado: LadoDiagnostico | null;
   /** Complemento diagnóstico: el diagnóstico como lo maneja el servicio (obligatorio). */
@@ -660,6 +663,14 @@ export const identidadOk = (d: DatosEmbudoIngreso) =>
 export const ladoOk = (d: DatosEmbudoIngreso) => !d.dx?.admiteLado || d.lado !== null;
 export const complementoOk = (d: Pick<DatosEmbudoIngreso, "complemento">) =>
   complementoValido(d.complemento);
+/** El código CIE-10 elegido (obligatorio, 1137). */
+export const dxOk = (d: Pick<DatosEmbudoIngreso, "dx">) => !!d.dx;
+/**
+ * El complemento diagnóstico que acepta la base (app.exigir_complemento, 1137): de 3 a 300 letras y
+ * no solo el nombre oficial del código elegido.
+ */
+export const complementoDxOk = (d: Pick<DatosEmbudoIngreso, "complemento" | "dx">) =>
+  complementoDeCodigoValido(d.complemento, d.dx?.texto);
 /**
  * El estudio de imagen contestado (1129): la lesión siempre; en el posquirúrgico, también el
  * resultado. Con fotos, al menos una; sin estudio, con su motivo; o no aplica.
@@ -670,8 +681,8 @@ export const estudiosDeImagenOk = (
   estudioContestado(d.estudioLesion) &&
   (d.via !== "posquirurgico" || estudioContestado(d.estudioResultado));
 /**
- * Los cuatro obligatorios (nombre, NSS, agregado y el complemento diagnóstico; el código CIE-10
- * puede quedar para después), el lado si el CIE lo admite y, si se marcó grave, su motivo.
+ * Los obligatorios (nombre, NSS, agregado, el código CIE-10 —1137— y el complemento diagnóstico),
+ * el lado si el CIE lo admite y, si se marcó grave, su motivo.
  */
 export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
   obligatoriosSalvoMaterial(d) && materialOk(d);
@@ -681,7 +692,8 @@ export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
  */
 export const obligatoriosSalvoMaterial = (d: DatosEmbudoIngreso) =>
   identidadOk(d) &&
-  complementoOk(d) &&
+  dxOk(d) &&
+  complementoDxOk(d) &&
   ladoOk(d) &&
   estudiosDeImagenOk(d) &&
   (!d.grave || d.graveMotivo.trim() !== "") &&
@@ -1228,7 +1240,6 @@ export function pendientesPrevistos(
 ): PendientePrevisto[] {
   const p: PendientePrevisto[] = [];
   const P = (texto: string, icono: PendientePrevisto["icono"]) => p.push({ texto, icono });
-  if (!d.dx) P(ETIQUETA_PENDIENTE.codigo_cie10, "documento");
   if (d.cronicas === null) P(ETIQUETA_PENDIENTE.preguntar_cronicas, "documento");
   if (d.alergias === null) P(ETIQUETA_PENDIENTE.preguntar_alergias, "escudo");
   else if (d.alergias.includes("Otra")) P("Especificar la alergia «otra»", "escudo");
@@ -1439,8 +1450,6 @@ export type AccionDespues =
       resultado: ResultadoValoracion;
       nota: string | null;
     }
-  /** El código CIE-10 quedó para después: la base abre su pendiente (app.fn_pendientes_diagnostico). */
-  | { tipo: "pendientes_diagnostico" }
   /** Cambio del tratante hecho por el jefe en urgencias o de otro servicio (la base lo asigna sola). */
   | { tipo: "reasignar"; medicoId: string }
   /** Espera cama (0193, 0410): dónde (si no es urgencias sin detalle) y desde cuándo (si no es ahora). */
@@ -1592,7 +1601,6 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   // `undefined` y la base aplica app.protocolo_sugerido.
 
   const despues: AccionDespues[] = [];
-  if (!d.dx) despues.push({ tipo: "pendientes_diagnostico" });
   if (bateria) despues.push({ tipo: "bateria", entrada: bateria });
   if ((d.via === "urgencias" || d.via === "otro_servicio") && d.medico?.fuente === "manual")
     despues.push({ tipo: "reasignar", medicoId: d.medico.id });

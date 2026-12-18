@@ -69,6 +69,7 @@ async function escenario() {
   const ids: { estancia: string; prioridad: string }[] = [];
   for (const [nombre, cama, texto] of pacientes) {
     const r = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_diagnostico_cie10: "T14.2",
       p_clave_idempotencia: crypto.randomUUID(),
       p_nombre_completo: `${nombre} ${s}`,
       p_via_ingreso: "urgencias",

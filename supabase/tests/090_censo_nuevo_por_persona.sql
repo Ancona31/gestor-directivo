@@ -88,7 +88,7 @@ select app.declarar_personal('00000000-0000-0000-0000-0000000090c2');
 -- Residente Uno ingresa y crea un pendiente libre: para él no es nuevo.
 do $$
 begin
-  perform pg_temp.guardar('e', (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
+  perform pg_temp.guardar('e', (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
          p_nombre_completo => 'Paciente Prueba 90', p_via_ingreso => 'urgencias', p_nss => '9000000901',
          p_agregado => '1M1970OR', p_diagnostico_texto => 'Fractura', p_cama => '901') ->> 'estancia_id')::uuid);
   perform pg_temp.guardar('p', (app.fn_crear_pendiente(pg_temp.k('e'), 'otro', 'Interconsulta a Hematología')).id);

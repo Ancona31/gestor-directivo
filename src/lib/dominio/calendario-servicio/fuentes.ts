@@ -38,16 +38,22 @@ export const SIN_PROCEDIMIENTO = "Procedimiento sin anotar";
 export const rutaFicha = (estanciaId: string) => `/censo/${estanciaId}`;
 
 /**
- * El nombre del procedimiento como lo arma Quirófano (app.quirofano_cirugia_vista): el texto
- * (complemento) si lo hay; si no, el nombre del catálogo del servicio; si no, la descripción del
- * CIE-9-MC. Vacío si no hay nada.
+ * El nombre del procedimiento (1137, decisión de Ángel: «el respaldo es el nombre oficial del
+ * código, nunca la lista del servicio»): el texto (complemento) si lo hay; si no, el nombre oficial
+ * CIE-9-MC de su código; si solo tiene la entrada de la lista del servicio, el oficial del código de
+ * esa entrada y, solo si la entrada no tiene código, su nombre como último recurso. La misma regla
+ * que app.procedimiento_de_cirugia. Vacío si no hay nada.
  */
 export function nombreProcedimiento(p: {
   texto?: string | null;
-  catalogo?: string | null;
+  /** Nombre oficial CIE-9-MC del código guardado. */
   cie9?: string | null;
+  /** Nombre oficial CIE-9-MC del código de su entrada de la lista del servicio. */
+  cie9Lista?: string | null;
+  /** Nombre de la entrada de la lista del servicio (último recurso). */
+  catalogo?: string | null;
 }): string {
-  for (const x of [p.texto, p.catalogo, p.cie9]) if (x && x.trim()) return x.trim();
+  for (const x of [p.texto, p.cie9, p.cie9Lista, p.catalogo]) if (x && x.trim()) return x.trim();
   return "";
 }
 
