@@ -24,6 +24,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { clases, copiarTexto, EnlaceTransicion, Icono } from "@/componentes/ui";
+import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
 import {
   elastico,
   prefiereMenosMovimiento,
@@ -230,6 +231,8 @@ export function TarjetaPaciente({
       data-tarjeta-paciente={visible.estancia_id}
       className="fixed inset-0 z-[90] m-0 grid h-full not-open:hidden max-h-none w-full max-w-none place-items-center overflow-hidden bg-transparent p-0 text-texto backdrop:bg-transparent sm:p-5 lg:p-7"
       onCancel={(e) => {
+        // El Escape de una capa abierta encima (antes y después, visor, hoja) es solo de esa capa.
+        if (!cancelPropio(e)) return;
         e.preventDefault();
         if (!abiertoRef.current) return;
         // Esc: primero la lista de pacientes si está abierta; si no, la tarjeta.

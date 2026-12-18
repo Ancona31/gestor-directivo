@@ -30,6 +30,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { clases, Icono } from "@/componentes/ui";
+import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
 import { useDialogo } from "@/componentes/ui/useDialogo";
 import {
   elastico,
@@ -211,6 +212,7 @@ export function CapaNegra({
       ref={ref}
       aria-label={etiqueta}
       onCancel={(e) => {
+        if (!cancelPropio(e)) return;
         e.preventDefault();
         alCerrar();
       }}
