@@ -18,6 +18,7 @@ import {
 import { fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
 import { duracionCorta } from "@/lib/dominio/quirofano/tiempo";
 import { PALETA_SERVICIOS } from "@/lib/dominio/quirofano/colores";
+import { codigoConTexto } from "@/lib/dominio/quirofano/cie";
 
 type Publicada = Extract<Datos, { estado: "publicada" }>;
 
@@ -382,7 +383,9 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
                             ) : null}
                           </span>
                           <span className="pp-nm">{c.paciente}</span>
-                          <small>{c.procedimiento}</small>
+                          <small>
+                            {codigoConTexto(c.procedimientoCie9, c.procedimiento, null)}
+                          </small>
                         </button>
                       </div>
                     );

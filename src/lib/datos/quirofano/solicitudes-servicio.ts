@@ -14,6 +14,7 @@ import type {
   SolicitudServicio,
 } from "@/lib/dominio/quirofano/concentrado";
 import type { Json } from "@/tipos/bd";
+import { textoParaMostrar } from "@/lib/dominio/quirofano/cie";
 
 const ESTADOS: readonly EstadoConcentrado[] = [
   "en_cola",
@@ -117,12 +118,15 @@ export async function leerSolicitudesDelServicio(
               }
             : null,
         diagnosticoCie10: r.diagnostico_cie10 ?? "",
-        diagnostico: r.diagnostico ?? "",
+        // La base manda el complemento en «diagnostico» y el nombre del catálogo aparte (1131).
+        diagnostico: textoParaMostrar(r.diagnostico, r.diagnostico_catalogo),
+        diagnosticoComplemento: (r.diagnostico ?? "").trim(),
         diagnosticoCatalogo: r.diagnostico_catalogo ?? "",
         diagnosticoGrupo: r.diagnostico_grupo ?? "",
         diagnosticoGrupoTexto: r.diagnostico_grupo_texto ?? "",
         procedimientoCie9: r.procedimiento_cie9 ?? "",
-        procedimiento: r.procedimiento ?? "",
+        procedimiento: textoParaMostrar(r.procedimiento, r.procedimiento_catalogo),
+        procedimientoComplemento: (r.procedimiento ?? "").trim(),
         procedimientoCatalogo: r.procedimiento_catalogo ?? "",
         prioritaria: r.prioritaria === true,
         ruta: r.ruta === "con_ingreso" ? "con_ingreso" : "ambulatoria",

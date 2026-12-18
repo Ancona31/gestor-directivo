@@ -2741,3 +2741,11 @@
 .qx-set .qx-campo::placeholder {
   color: var(--color-texto-terciario);
 }
+
+/* Código CIE junto al texto en tarjetas y listas (1131: código + complemento). */
+.qx-codigo {
+  margin-right: 0.35em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

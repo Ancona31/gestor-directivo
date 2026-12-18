@@ -10,6 +10,7 @@ import {
   tonoEvento,
 } from "@/lib/dominio/quirofano/tablero/estado-evento";
 import type { CirugiaTablero, PacienteCola } from "@/lib/dominio/quirofano/tablero/tipos";
+import { CodigoYTexto } from "./CodigoYTexto";
 import { IconoConBurbuja, IconoMaterial, PildoraIncapacidad, SangreCorta } from "./Piezas";
 
 /** Altura según la duración: corta (≤ 1 h 30), media (≤ 2 h 30) o larga. */
@@ -222,8 +223,12 @@ export function TarjetaCirugia({
         </span>
       </span>
       <span className="qx-cx-n">{c.paciente}</span>
-      <span className="qx-cx-d">{c.diagnostico}</span>
-      <span className="qx-cx-o">{c.procedimiento}</span>
+      <span className="qx-cx-d">
+        <CodigoYTexto codigo={c.diagnosticoCie10} texto={c.diagnostico} />
+      </span>
+      <span className="qx-cx-o">
+        <CodigoYTexto codigo={c.procedimientoCie9} texto={c.procedimiento} />
+      </span>
     </button>
   );
 }
@@ -257,8 +262,12 @@ export function ContenidoCopia({
         {col ? <span className="qc-ab">{col.abreviatura}</span> : null}
       </span>
       <span className="qx-cx-n">{x.paciente}</span>
-      <span className="qx-cx-d">{x.diagnostico}</span>
-      <span className="qx-cx-o">{x.procedimiento}</span>
+      <span className="qx-cx-d">
+        <CodigoYTexto codigo={x.diagnosticoCie10} texto={x.diagnostico} />
+      </span>
+      <span className="qx-cx-o">
+        <CodigoYTexto codigo={x.procedimientoCie9} texto={x.procedimiento} />
+      </span>
       <span className="qx-copia-s" data-copia-estado="">
         Suelta en un turno con espacio
       </span>

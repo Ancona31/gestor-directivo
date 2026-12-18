@@ -10,6 +10,7 @@ import {
   type Urgencia,
 } from "@/lib/dominio/quirofano/urgencias";
 import { tipoVisible } from "@/lib/dominio/quirofano/sangre";
+import { codigoConTexto } from "@/lib/dominio/quirofano/cie";
 import { ImprimirPaquete } from "./ImprimirPaquete";
 
 /**
@@ -131,7 +132,7 @@ function Renglon({
   const hora = horaEnZona(u.entradaEn, zona);
   const abierta = u.estado === "programada";
   const detalle = [
-    u.diagnostico.texto,
+    codigoConTexto(u.diagnostico.cie10, u.diagnostico.texto, null),
     u.cirujano ? `Cirujano: ${u.cirujano.nombre}` : null,
     u.sangre ? `Sangre: ${u.sangre.paquetes} · ${tipoVisible(u.sangre.tipo)}` : "Sin sangre",
     u.material ? `Material: ${u.material.nombre}` : null,
@@ -156,7 +157,7 @@ function Renglon({
           {u.paciente.nombre}
         </span>
         <span className="text-pie break-words text-texto-secundario">
-          {u.procedimiento.texto ?? "—"}
+          {codigoConTexto(u.procedimiento.cie9, u.procedimiento.texto, null) || "—"}
         </span>
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-2">

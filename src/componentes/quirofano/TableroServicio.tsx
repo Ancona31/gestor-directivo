@@ -81,6 +81,7 @@ import { HojaProgramar } from "./HojaProgramar";
 import { RetirarSolicitud } from "./RetirarSolicitud";
 import { TableroDia, TableroMes, TableroSemana, type PropsVistaTablero } from "./Tableros";
 import { ContenidoCopia } from "./TarjetaCirugia";
+import { CodigoYTexto } from "./CodigoYTexto";
 import "./quirofano.css";
 
 export interface AccionesTablero {
@@ -1213,7 +1214,7 @@ export function TableroServicio({
                   {p.paciente}
                   <small>
                     {p.origen === "piso" ? `Piso · cama ${p.cama}` : "Consulta externa"} ·{" "}
-                    {p.procedimiento}
+                    <CodigoYTexto codigo={p.procedimientoCie9} texto={p.procedimiento} />
                   </small>
                 </span>
                 <Icono nombre="chevron-derecha" tamano={16} className="text-texto-cuaternario" />

@@ -149,7 +149,8 @@ semana; se puede configurar más de una, cada una con su rango.
   («Sangre 2 · O−»), en el detalle, en el acta y en el enlace público (con su botón de copiar).
 - Diagnóstico y operación con el buscador de Piso, sin cambios: se escribe («fractura húmero»), salen
   al instante las opciones que traen esas palabras, se elige el código (CIE-10 para el diagnóstico,
-  CIE-9 para la operación) y después se escribe el texto como se quiera que aparezca. Catálogos
+  CIE-9 para la operación) y aparte, si se quiere, el complemento (decisión de Ángel, 18-dic: se
+  guardan código y complemento; ver quirofano.md, «Código y complemento»). Catálogos
   CIE-10 y CIE-9 completos, uno solo para toda la app (Piso incluido), con los sinónimos de
   ortopedia que ya existen.
 - La app propone el primer horario libre del tramo; se puede cambiar la hora. El día se muestra en

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { forwardRef, useEffect, useRef, useState, type FormEvent } from "react";
 import { Boton, Icono, Interruptor, Notificacion } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
-import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
+import { nombreDelCatalogo, textoParaMostrar, type OpcionCie } from "@/lib/dominio/quirofano/cie";
 import {
   agregadoValido,
   limpiarAgregado,
@@ -33,6 +33,7 @@ import {
   type DatosPendiente,
 } from "@/lib/servidor/quirofano/colegiada-pendientes";
 import { BuscadorCie } from "../BuscadorCie";
+import { CodigoYTexto } from "../CodigoYTexto";
 import { estiloServicio, MarcasPendiente } from "./PiezasPendiente";
 import "../quirofano.css";
 import "./pendientes.css";
@@ -84,11 +85,11 @@ const dePendiente = (p: PendienteColegiada): Formulario => ({
   edadAMano: true,
   dx: {
     codigo: { codigo: p.diagnosticoCie10, descripcion: p.diagnosticoCatalogo },
-    texto: p.diagnostico,
+    texto: p.diagnosticoComplemento,
   },
   op: {
     codigo: { codigo: p.procedimientoCie9, descripcion: p.procedimientoCatalogo },
-    texto: p.procedimiento,
+    texto: p.procedimientoComplemento,
   },
   cirujano: p.cirujano,
   duracion: p.duracionMin,
@@ -128,9 +129,10 @@ function aDatos(f: Formulario): DatosPendiente {
     agregado: f.agregado,
     edad: f.edad === "" ? null : Number(f.edad),
     diagnosticoCie10: f.dx.codigo?.codigo ?? "",
-    diagnostico: f.dx.texto.trim() || (f.dx.codigo?.descripcion ?? ""),
+    // Solo el complemento del médico (vacío si no escribió): el nombre del catálogo no se copia.
+    diagnostico: f.dx.texto.trim(),
     procedimientoCie9: f.op.codigo?.codigo ?? "",
-    procedimiento: f.op.texto.trim() || (f.op.codigo?.descripcion ?? ""),
+    procedimiento: f.op.texto.trim(),
     cirujano: f.cirujano.trim(),
     duracionMin: f.duracion ?? 0,
     material: f.material,
@@ -151,11 +153,16 @@ function vistaPrevia(f: Formulario, id: string): PendienteColegiada {
     agregado: d.agregado,
     edad: d.edad ?? 0,
     diagnosticoCie10: d.diagnosticoCie10,
-    diagnosticoCatalogo: f.dx.codigo?.descripcion ?? "",
-    diagnostico: d.diagnostico,
+    diagnosticoCatalogo: f.dx.codigo ? nombreDelCatalogo(f.dx.codigo) : "",
+    diagnosticoComplemento: d.diagnostico,
+    diagnostico: textoParaMostrar(d.diagnostico, f.dx.codigo ? nombreDelCatalogo(f.dx.codigo) : ""),
     procedimientoCie9: d.procedimientoCie9,
-    procedimientoCatalogo: f.op.codigo?.descripcion ?? "",
-    procedimiento: d.procedimiento,
+    procedimientoCatalogo: f.op.codigo ? nombreDelCatalogo(f.op.codigo) : "",
+    procedimientoComplemento: d.procedimiento,
+    procedimiento: textoParaMostrar(
+      d.procedimiento,
+      f.op.codigo ? nombreDelCatalogo(f.op.codigo) : "",
+    ),
     cirujano: d.cirujano,
     duracionMin: d.duracionMin,
     material: d.material,
@@ -298,7 +305,8 @@ export function EmbudoPendiente({
                   {listo.paciente} <span>{listo.edad} años</span>
                 </span>
                 <span className="qp-dx">
-                  {listo.diagnostico} · {listo.procedimiento}
+                  <CodigoYTexto codigo={listo.diagnosticoCie10} texto={listo.diagnostico} /> ·{" "}
+                  <CodigoYTexto codigo={listo.procedimientoCie9} texto={listo.procedimiento} />
                 </span>
                 <MarcasPendiente p={listo} conDias={false} />
               </div>

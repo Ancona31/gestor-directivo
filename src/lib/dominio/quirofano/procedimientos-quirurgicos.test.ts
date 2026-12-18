@@ -193,7 +193,9 @@ describe("cuándo pedir sugerencias solas", () => {
 describe("complemento y códigos", () => {
   const o = { codigo: "81.05", descripcion: "Fusión dorsal y dorsolumbar, técnica posterior" };
 
-  it("se precarga con lo que escribió el médico; si tecleó un código, con la descripción", () => {
+  // Solo el ingreso de Piso precarga todavía (BuscadorProcedimiento por omisión); Quirófano ya no:
+  // ahí el complemento empieza vacío y lo tecleado se ofrece (cie.test.ts, «código y complemento»).
+  it("Piso: se precarga con lo que escribió el médico; si tecleó un código, con la descripción", () => {
     expect(complementoTrasElegir(o, "", "instrumentación transpedicular de T9 a T11")).toBe(
       "instrumentación transpedicular de T9 a T11",
     );

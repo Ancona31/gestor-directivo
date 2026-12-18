@@ -377,6 +377,7 @@ export function FormularioUrgencia({ base }: { base: FormularioUrgenciaBase }) {
             alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
           />
           <BuscadorProcedimiento
+            precargarComplemento={false}
             buscar={buscarOperacionExterna}
             codigo={f.operacion.codigo}
             texto={f.operacion.texto}
