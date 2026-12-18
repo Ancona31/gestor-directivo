@@ -32,15 +32,49 @@ describe("modoDeRecorte", () => {
       expect(modoDeRecorte(t), t).toBe("hoja");
   });
 
-  it("los dudosos (pendiente simple, estudio de gabinete) se quedan en la hoja", () => {
-    expect(modoDeRecorte("otro")).toBe("hoja");
-    expect(modoDeRecorte("estudio_gabinete")).toBe("hoja");
+  it("la evidencia que no es un documento abre en el marco recto", () => {
+    for (const t of [
+      "estudio_gabinete",
+      "donadores",
+      "transfundir",
+      "solicitar_ambulancia",
+      "a_cargo_otro_servicio",
+      "anotar_cama",
+      "programar_cirugia",
+      "en_condiciones",
+      "otro",
+      "preguntar_cronicas",
+      "preguntar_alergias",
+      "preguntar_anticoagulante",
+      "preguntar_cirugia",
+      "codigo_cie10",
+      "complemento_diagnostico",
+    ] as const)
+      expect(modoDeRecorte(t), t).toBe("marco");
   });
 
-  it("solo los estudios de imagen y la curación abren en el marco", () => {
-    const enMarco = (Object.keys(ETIQUETA_PENDIENTE) as TipoPendiente[])
-      .filter((t) => modoDeRecorte(t) === "marco")
+  it("solo los documentos en papel abren en la hoja", () => {
+    const enHoja = (Object.keys(ETIQUETA_PENDIENTE) as TipoPendiente[])
+      .filter((t) => modoDeRecorte(t) === "hoja")
       .sort();
-    expect(enMarco).toEqual(["curacion", "rx_control", "rx_lesion", "rx_torax"]);
+    expect(enHoja).toEqual(
+      [
+        "actualizar_labs",
+        "consentimiento",
+        "ecg",
+        "envio_tercer_nivel",
+        "hb_posquirurgica",
+        "hoja_quirurgica",
+        "interconsulta",
+        "lab_especial",
+        "labs_prequirurgicos",
+        "labs_tomados",
+        "material_osteosintesis",
+        "otra_unidad",
+        "tomar_tsh",
+        "vpa",
+        "vpo",
+      ].sort(),
+    );
   });
 });
