@@ -442,7 +442,9 @@ begin
   perform pg_temp.guardar('pg1', (r ->> 'programacion_id')::uuid);
   -- El hospitalizado de Piso: el jefe lo programa en la sala colegiada y queda programado (no propuesta).
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s2'), pg_temp.t('a1', l + 1, 480), 120);
+  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s2'), pg_temp.t('a1', l + 1, 480), 120,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert r ->> 'estado' = 'programada' and r ->> 'estado_paciente' = 'programado', r::text;
   perform pg_temp.guardar('pp1', (r ->> 'programacion_id')::uuid);
   assert (pg_temp.prog(pg_temp.k('pp1'))).ciclo_id = pg_temp.u('a8');
@@ -832,7 +834,9 @@ begin
   assert c -> 'labs_alterados' = '["Corregir Hb 9.5, menor de 10"]'::jsonb, c::text;
   assert pg_temp.error_de(format('select app.fn_programar(null, %L, %L, %L, 60)', pg_temp.k('p2'), pg_temp.k('s4'),
            pg_temp.t('a1', l + 4, 600))) like 'P0001: Tiene laboratorios alterados%';
-  r := app.fn_programar(null, pg_temp.k('p2'), pg_temp.k('s4'), pg_temp.t('a1', l + 4, 600), 60, null, null, null, true);
+  r := app.fn_programar(null, pg_temp.k('p2'), pg_temp.k('s4'), pg_temp.t('a1', l + 4, 600), 60, null, null, null, true,
+                        p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
+                        p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert r ->> 'estado' = 'programada', r::text;
   perform pg_temp.guardar('pp2', (r ->> 'programacion_id')::uuid);
   t := app.tablero_servicio(l, l + 6);
