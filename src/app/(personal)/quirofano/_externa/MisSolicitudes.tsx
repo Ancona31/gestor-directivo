@@ -12,6 +12,7 @@ import {
   clases,
   type Tono,
 } from "@/componentes/ui";
+import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import { RetirarSolicitud } from "@/componentes/quirofano/RetirarSolicitud";
 import "@/componentes/quirofano/quirofano.css";
@@ -161,7 +162,9 @@ export function MisSolicitudes({
                     </span>
                   ) : null}
                 </span>
-                <span className="truncate text-pie text-texto-secundario">{s.procedimiento}</span>
+                <span className="truncate text-pie text-texto-secundario" data-procedimiento="">
+                  <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
+                </span>
                 <span className="text-pie text-texto" data-estado-texto="">
                   {textoEstado(s, espera, zona)}
                 </span>
@@ -263,9 +266,13 @@ function DetalleSolicitud({
         <dt className="text-texto-secundario">Estado</dt>
         <dd className="text-texto">{textoEstado(s, espera, zona)}</dd>
         <dt className="text-texto-secundario">Diagnóstico</dt>
-        <dd className="text-texto">{s.diagnostico}</dd>
+        <dd className="text-texto" data-diagnostico="">
+          <CodigoYTexto codigo={s.diagnosticoCie10} texto={s.diagnostico} />
+        </dd>
         <dt className="text-texto-secundario">Operación</dt>
-        <dd className="text-texto">{s.procedimiento}</dd>
+        <dd className="text-texto" data-procedimiento="">
+          <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
+        </dd>
         <dt className="text-texto-secundario">Prioridad</dt>
         <dd className="text-texto">{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
         <dt className="text-texto-secundario">Ruta</dt>

@@ -21,6 +21,7 @@ import {
   turnoDelMinuto,
 } from "@/lib/dominio/quirofano/tiempo";
 import { NOMBRE_PUNTO, vigenciasProtocolo } from "@/lib/dominio/quirofano/vigencias";
+import { CodigoYTexto } from "./CodigoYTexto";
 import { Fila, PildoraIncapacidad, PildoraMaterial, Resultado } from "./Piezas";
 
 function LineaMaterial({ m, requiere }: { m?: MaterialVista | null; requiere?: boolean }) {
@@ -40,8 +41,6 @@ function LineaMaterial({ m, requiere }: { m?: MaterialVista | null; requiere?: b
     </span>
   );
 }
-
-const Cie = ({ c }: { c: string }) => <span className="qx-cie">{c}</span>;
 
 export interface PropsDetallePaciente {
   paciente: PacienteCola;
@@ -151,10 +150,10 @@ export function DetallePaciente({
           </>
         )}
         <Fila k="Diagnóstico">
-          {p.diagnostico} <Cie c={p.diagnosticoCie10} />
+          <CodigoYTexto codigo={p.diagnosticoCie10} texto={p.diagnostico} />
         </Fila>
         <Fila k="Operación planeada">
-          {p.procedimiento} <Cie c={p.procedimientoCie9} />
+          <CodigoYTexto codigo={p.procedimientoCie9} texto={p.procedimiento} />
         </Fila>
         <Fila k={p.origen === "piso" ? "Tratante" : "Cirujano"}>{p.cirujano}</Fila>
         <Fila k="Material">
@@ -363,10 +362,10 @@ export function DetalleCirugia({
           </span>
         </Fila>
         <Fila k="Diagnóstico">
-          {c.diagnostico} <Cie c={c.diagnosticoCie10} />
+          <CodigoYTexto codigo={c.diagnosticoCie10} texto={c.diagnostico} />
         </Fila>
         <Fila k="Operación">
-          {c.procedimiento} <Cie c={c.procedimientoCie9} />
+          <CodigoYTexto codigo={c.procedimientoCie9} texto={c.procedimiento} />
         </Fila>
         <Fila k="Cirujano">{c.cirujano}</Fila>
       </div>

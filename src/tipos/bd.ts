@@ -2819,7 +2819,7 @@ export type Database = {
                            },
 "mis_solicitudes":
 { Args: Record<PropertyKey, never>; Returns: {
-              "agregado": string,"archivos": number,"cirugia_id": string,"diagnostico": string,"edad": number,"enviada_el": string,"espera_dias_habiles": number,"estado": Database["public"]['Enums']["estado_cirugia"],"incapacidad_inicio": string,"incapacidad_tipo": string,"nss": string,"paciente": string,"prioritaria": boolean,"procedimiento": string,"programada": Json,"prolongada": boolean,"retiro": Json,"ruta": string,"solicitud_id": string,"suspension": Json
+              "agregado": string,"archivos": number,"cirugia_id": string,"diagnostico": string,"diagnostico_cie10": string,"edad": number,"enviada_el": string,"espera_dias_habiles": number,"estado": Database["public"]['Enums']["estado_cirugia"],"incapacidad_inicio": string,"incapacidad_tipo": string,"nss": string,"paciente": string,"prioritaria": boolean,"procedimiento": string,"procedimiento_cie9": string,"programada": Json,"prolongada": boolean,"retiro": Json,"ruta": string,"solicitud_id": string,"suspension": Json
             }[]
                            },
 "moderador":
@@ -3513,6 +3513,9 @@ export type Database = {
                            },
 "quirofano_pendientes_sin_cierre_todos":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"quirofano_procedimiento_de":
+{ Args: { "p_cie9": string,"p_procedimiento_id": string,"p_servicio": string,"p_texto": string }; Returns: string
                            },
 "quirofano_puede_mover":
 { Args: { "p_fecha_antes": string,"p_fecha_nueva": string,"p_unidad": string }; Returns: undefined

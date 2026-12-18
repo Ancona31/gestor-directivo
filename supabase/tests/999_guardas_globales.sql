@@ -1559,7 +1559,9 @@ begin
     ('app.diagnostico_de_cirugia(text, text)', '{authenticated}'),
     -- 1134 · Código y complemento: la regla pura que usa el disparador app.complemento_aparte
     -- (corre con el rol de quien escribe).
-    ('app.complemento_limpio(text, text[])', '{authenticated,service_role}');
+    ('app.complemento_limpio(text, text[])', '{authenticated,service_role}'),
+    -- 1136 · Un solo nombre de respaldo: el envoltorio con el catálogo del servicio dueño (interno).
+    ('app.quirofano_procedimiento_de(uuid, text, uuid, text)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

@@ -25,7 +25,9 @@ import {
  * complemento empieza vacío y lo tecleado se ofrece con un toque; «Cambiar» reemplaza código y
  * nombre sin tocar lo que escribió el médico. Se comprueba en la BASE y en lo que se ve: el
  * concentrado, el tablero y la hoja quirúrgica (código + complemento; sin complemento, código +
- * nombre del catálogo). Contra el Supabase local, con datos ficticios; nada depende de la hora.
+ * nombre del catálogo). «Mis solicitudes» (1136): código + complemento o, sin complemento, código +
+ * el nombre de respaldo (el del catálogo del servicio y, si no, el oficial). Contra el Supabase
+ * local, con datos ficticios; nada depende de la hora.
  *
  * Capturas opcionales: CAPTURAS_DIR=<carpeta> (deviceScaleFactor 2).
  */
@@ -350,6 +352,105 @@ test.describe("solicitud de consulta externa (1280)", () => {
         path.join(process.env.CAPTURAS_DIR, "06-hoja-quirurgica"),
       ]);
     }
+  });
+});
+
+test.describe("Mis solicitudes (1280)", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+
+  // 1136: «Mis solicitudes» pinta código + complemento o, sin complemento, código + el nombre de
+  // respaldo (el del catálogo del servicio y, si no, el oficial), como el resto de Quirófano.
+  test("código y complemento; sin complemento, el del catálogo del servicio y si no el oficial", async ({
+    page,
+  }) => {
+    const j = await sembrarJefatura();
+    const q = estrenarQuirofano(j);
+    const sufijo = randomUUID().slice(0, 5);
+    const conComplemento = `Paciente Prueba Mis Con ${sufijo}`;
+    const sinComplemento = `Paciente Prueba Mis Sin ${sufijo}`;
+    await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
+    await expect(page).toHaveURL(/\/hoy$/);
+
+    await page.goto("/quirofano/solicitar");
+    await elegir(bloque(page, "cie10"), "M48.0", "M48.0");
+    await bloque(page, "cie10").getByLabel("Complemento").fill("Estenosis L4-L5 Schizas C");
+    await elegir(bloque(page, "cie9"), "81.08", "81.08");
+    await bloque(page, "cie9").getByLabel("Complemento").fill("Artrodesis L4-L5 con TLIF");
+    await llenarResto(page, "4316207774", conComplemento);
+    await enviar(page, conComplemento);
+    await page.goto("/quirofano/solicitar");
+    await elegir(bloque(page, "cie10"), "S52.5", "S52.5");
+    await elegir(bloque(page, "cie9"), "reduccion abierta femur", "79.35");
+    await llenarResto(page, "4316207782", sinComplemento);
+    await enviar(page, sinComplemento);
+    expect(guardado(sinComplemento)).toBe("S52.5|∅|79.35|∅");
+    // Elegido del catálogo oficial (sin procedimiento del catálogo del servicio).
+    expect(
+      psql(`select c.procedimiento_planeado_id is null from public.cirugias c
+              join public.pacientes x on x.id = c.paciente_id where x.nombre_completo = '${sinComplemento}'`),
+    ).toBe("t");
+
+    const fila = (nombre: string) => page.locator("[data-solicitud]", { hasText: nombre });
+    const detalle = page.locator("[data-detalle-solicitud]");
+    async function abrir(nombre: string) {
+      await fila(nombre).click();
+      await expect(detalle).toBeVisible();
+    }
+    async function cerrar() {
+      await page.keyboard.press("Escape");
+      await expect(detalle).toHaveCount(0);
+    }
+
+    // ── Con complemento: código + complemento (lista y detalle) ─────────────────────────────────
+    await page.goto("/quirofano/mis-solicitudes");
+    await expect(page.locator("[data-mis-solicitudes]")).toBeVisible();
+    await expect(fila(conComplemento).locator("[data-procedimiento]")).toHaveText(
+      /^81\.08\s+Artrodesis L4-L5 con TLIF$/,
+    );
+    await expect(fila(conComplemento).locator("[data-codigo-cie]")).toHaveText("81.08");
+    await abrir(conComplemento);
+    await expect(detalle.locator("[data-diagnostico]")).toHaveText(
+      /^M48\.0\s+Estenosis L4-L5 Schizas C$/,
+    );
+    await expect(detalle.locator("[data-procedimiento]")).toHaveText(
+      /^81\.08\s+Artrodesis L4-L5 con TLIF$/,
+    );
+    await foto(page, "07-mis-solicitudes-detalle-con-complemento");
+    await sinColisiones(page, "mis solicitudes · detalle con complemento");
+    await cerrar();
+
+    // ── Sin complemento ni procedimiento del catálogo del servicio: el nombre oficial ──────────
+    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(fila(sinComplemento).locator("[data-procedimiento]")).toHaveText(
+      new RegExp(`^79\\.35\\s+${esc(cat9("79.35"))}$`),
+    );
+    await abrir(sinComplemento);
+    await expect(detalle.locator("[data-diagnostico]")).toHaveText(
+      new RegExp(`^S52\\.5\\s+${esc(cat10("S52.5"))}$`),
+    );
+    await cerrar();
+
+    // ── Con el procedimiento del catálogo del servicio: el nombre del servicio ─────────────────
+    const propio = `Clavo de fémur ficticio ${sufijo}`;
+    psql(`with p as (insert into public.cat_procedimientos (unidad_id, servicio_id, nombre, cie9mc,
+                                                          region_anatomica, complejidad)
+                     values ('${q.unidadId}', '${q.servicioId}', '${propio}', '79.35', 'femur', 'mayor')
+                     returning id)
+          update public.cirugias c set procedimiento_planeado_id = p.id from p, public.pacientes x
+           where x.id = c.paciente_id and x.nombre_completo = '${sinComplemento}'`);
+    await page.reload();
+    await expect(fila(sinComplemento).locator("[data-procedimiento]")).toHaveText(
+      new RegExp(`^79\\.35\\s+${esc(propio)}$`),
+    );
+    await abrir(sinComplemento);
+    await expect(detalle.locator("[data-procedimiento]")).toHaveText(
+      new RegExp(`^79\\.35\\s+${esc(propio)}$`),
+    );
+    await foto(page, "08-mis-solicitudes-detalle-sin-complemento");
+    await sinColisiones(page, "mis solicitudes · detalle sin complemento");
+    await cerrar();
+    await foto(page, "09-mis-solicitudes");
+    await sinColisiones(page, "mis solicitudes · lista");
   });
 });
 
