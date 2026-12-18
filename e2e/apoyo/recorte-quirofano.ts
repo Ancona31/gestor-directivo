@@ -1,6 +1,7 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./colisiones";
 import { pasoRecorte, revisarDocumento } from "./recorte";
+import { esperarHidratacion } from "./reposo";
 import { clienteDePruebas, psql } from "./supabase";
 
 /**
@@ -115,4 +116,68 @@ export async function recorteSinColisiones(page: Page, marca: string): Promise<s
   if (medidas.lado > 1) fallas.push(`${marca}: la página se sale ${medidas.lado} px a lo ancho`);
   for (const f of medidas.fuera) fallas.push(`${marca}: «${f}» queda fuera de la pantalla`);
   return fallas;
+}
+
+export type OrigenArchivo = "camara" | "galeria" | "pdf";
+const TEXTO_BOTON: Record<OrigenArchivo, string> = {
+  camara: "Tomar foto",
+  galeria: "Galería",
+  pdf: "PDF",
+};
+
+/**
+ * Elige un archivo con «Tomar foto», «Galería» o «PDF» como la persona: el toque abre el selector
+ * del sistema y se le da el archivo. Comprueba que cada botón abre lo suyo, como en Piso: la
+ * cámara trasera directo (`capture`), la galería de imágenes sin cámara, y solo PDF.
+ */
+export async function elegirCon(
+  grupo: Locator,
+  origen: OrigenArchivo,
+  archivo: { name: string; mimeType: string; buffer: Buffer },
+) {
+  const page = grupo.page();
+  const boton = grupo.locator(`[data-elegir="${origen}"]`);
+  await expect(boton).toHaveText(TEXTO_BOTON[origen]);
+  await esperarHidratacion(boton);
+  const [selector] = await Promise.all([page.waitForEvent("filechooser"), boton.click()]);
+  const entrada = selector.element();
+  expect(await entrada.getAttribute("data-entrada")).toBe(origen);
+  expect(await entrada.getAttribute("capture")).toBe(origen === "camara" ? "environment" : null);
+  expect(await entrada.getAttribute("accept")).toBe(
+    origen === "pdf" ? "application/pdf" : "image/*",
+  );
+  expect(selector.isMultiple()).toBe(false);
+  await selector.setFiles(archivo);
+}
+
+/**
+ * Los tres botones de un grupo se ven completos, en orden («Tomar foto», «Galería», «PDF»), dentro
+ * de la pantalla y sin encimarse entre sí (si no caben en una fila, bajan al siguiente renglón).
+ */
+export async function tresBotonesEnOrden(grupo: Locator, marca: string): Promise<string[]> {
+  return grupo.first().evaluate((g, marca) => {
+    const fallas: string[] = [];
+    const botones = [...g.querySelectorAll<HTMLElement>("[data-elegir]")];
+    const textos = botones.map((b) => b.textContent?.trim());
+    if (textos.join("|") !== "Tomar foto|Galería|PDF")
+      fallas.push(`${marca}: botones ${JSON.stringify(textos)}`);
+    const cajas = botones.map((b) => b.getBoundingClientRect());
+    cajas.forEach((r, i) => {
+      if (r.left < -0.5 || r.right > innerWidth + 0.5)
+        fallas.push(`${marca}: «${textos[i]}» se sale de la pantalla`);
+      if (botones[i].scrollWidth > botones[i].clientWidth + 1)
+        fallas.push(`${marca}: «${textos[i]}» recortado`);
+      for (let j = 0; j < i; j++) {
+        const o = cajas[j];
+        if (
+          r.left < o.right - 0.5 &&
+          o.left < r.right - 0.5 &&
+          r.top < o.bottom - 0.5 &&
+          o.top < r.bottom - 0.5
+        )
+          fallas.push(`${marca}: «${textos[i]}» se encima con «${textos[j]}»`);
+      }
+    });
+    return fallas;
+  }, marca);
 }
