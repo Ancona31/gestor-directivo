@@ -102,7 +102,7 @@ Formulario corto, lista de ajustes:
   **suspendida roja**; **cancelada roja y con el texto tachado**. El resultado se dice además con
   icono y burbuja («Operada», «Suspendida», «Cancelada»). Tokens `--color-cirugia-*` (claro y
   oscuro).
-- **Suspendidas y canceladas en su lugar (Ángel, 18-dic; QT1, migración 1139):** suspender o
+- **Suspendidas y canceladas en su lugar (Ángel, 18-dic; QT1, migración 1141):** suspender o
   cancelar libera el hueco (se puede programar otra ahí), pero **hoy y en días pasados** se siguen
   viendo **atenuadas en su lugar**: franja compacta en el borde de abajo de lo que haya ahí (la
   cirugía real manda y se ve completa; el «Libre» sigue tocable), o sola en su hora si su lugar ya

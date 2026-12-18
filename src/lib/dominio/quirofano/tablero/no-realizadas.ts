@@ -1,5 +1,5 @@
 /**
- * Suspendidas y canceladas en el tablero (1139; Ángel, 18-dic-2026: «Atenuadas en su hueco»).
+ * Suspendidas y canceladas en el tablero (1141; Ángel, 18-dic-2026: «Atenuadas en su hueco»).
  *
  * Se ven atenuadas en el lugar que tenían, solo hoy y en días pasados (la lectura ya no trae las de
  * días futuros), y son SOLO informativas: no ocupan el hueco, no cuentan para «nada se encima», ni

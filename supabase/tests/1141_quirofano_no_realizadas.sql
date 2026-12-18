@@ -1,4 +1,4 @@
--- Pruebas de 1139 (Quirófano: suspendidas y canceladas atenuadas en su lugar; Ángel, 18-dic-2026).
+-- Pruebas de 1141 (Quirófano: suspendidas y canceladas atenuadas en su lugar; Ángel, 18-dic-2026).
 -- Dos unidades: A (a1) con Ortopedia A (b1, anfitrión) y Cirugía A (b3, otro servicio de Argus);
 -- B (a2) con Ortopedia B (b2), la vecina.
 -- 1. Forma: misma firma y permisos; ningún parámetro de unidad ni servicio; sin delete.
@@ -26,7 +26,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001139' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001141' || n)::uuid $$;
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),

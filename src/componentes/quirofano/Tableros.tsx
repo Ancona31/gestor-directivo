@@ -59,7 +59,7 @@ export interface PropsVistaTablero {
   /** Abrir un día en la vista Día. */
   alVerDia: (fecha: string) => void;
   /**
-   * 1139: suspendidas y canceladas de hoy y de días pasados (solo informativas: no ocupan nada; se
+   * 1141: suspendidas y canceladas de hoy y de días pasados (solo informativas: no ocupan nada; se
    * dibujan atenuadas en el borde de lo que hay en su lugar) y qué pasa al tocarlas.
    */
   noRealizadas?: readonly CirugiaTablero[];
@@ -123,7 +123,7 @@ function Hueco({
     fecha >= p.contexto.hoy &&
     p.alTocarHueco &&
     (p.contexto.colegiado?.huecoActivo({ salaId, fecha, turno, inicioMin: inicio }) ?? true);
-  // «Libre» lleva el azul grisáceo (1139) también cuando solo se ve.
+  // «Libre» lleva el azul grisáceo (1141) también cuando solo se ve.
   const datos = {
     "data-hueco": `${fecha}|${salaId}|${turno}|${inicio}`,
     "data-libre": nombre === "Libre" ? "" : undefined,
@@ -174,7 +174,7 @@ const clavePieza = (e: PiezaCelda) =>
       ? `h${e.inicio}`
       : `n${e.noRealizadas[0]?.id ?? e.inicio}`;
 
-/** Una pieza y, en su borde de abajo, la franja de las no realizadas que caen en ella (1139). */
+/** Una pieza y, en su borde de abajo, la franja de las no realizadas que caen en ella (1141). */
 function Elemento(props: {
   p: PropsVistaTablero;
   e: PiezaCelda;
@@ -312,7 +312,7 @@ const colegiadasDe = (p: PropsVistaTablero, fecha: string) =>
     .filter((c) => c.salaId === null && c.fecha === fecha)
     .sort((a, b) => a.inicioMin - b.inicioMin);
 
-/** Las propias suspendidas o canceladas en sala colegiada ese día (1139), cada una en su franja. */
+/** Las propias suspendidas o canceladas en sala colegiada ese día (1141), cada una en su franja. */
 function NoRealizadasColegiada({ p, fecha }: { p: PropsVistaTablero; fecha: string }) {
   if (!p.alTocarNoRealizadas) return null;
   return (

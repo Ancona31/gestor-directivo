@@ -971,7 +971,7 @@ test.describe("QC1 · color por estado y chip del servicio", () => {
         tarjeta(n.operada).locator('[data-resultado="operada"] [role="img"]'),
       ).toHaveAttribute("aria-label", "Operada");
       await expect(tarjeta(n.programada).locator("[data-resultado]")).toHaveCount(0);
-      // La suspendida y la cancelada de un día FUTURO no se ven (1139: atenuadas en su lugar solo
+      // La suspendida y la cancelada de un día FUTURO no se ven (1141: atenuadas en su lugar solo
       // hoy y en días pasados; en el futuro su hueco queda libre para reprogramar).
       await expect(tarjeta(n.suspendida)).toHaveCount(0);
       await expect(tarjeta(n.cancelada)).toHaveCount(0);
@@ -1042,9 +1042,9 @@ test.describe("QC1 · color por estado y chip del servicio", () => {
   });
 });
 
-/* ── 1139 · Suspendidas y canceladas atenuadas en su lugar; «Libre» azul grisáceo ───────────────── */
+/* ── 1141 · Suspendidas y canceladas atenuadas en su lugar; «Libre» azul grisáceo ───────────────── */
 
-test.describe("1139 · suspendidas y canceladas atenuadas en su lugar (colegiado)", () => {
+test.describe("1141 · suspendidas y canceladas atenuadas en su lugar (colegiado)", () => {
   test.setTimeout(900_000);
   test.use({ actionTimeout: 20_000 });
 
@@ -1152,12 +1152,27 @@ test.describe("1139 · suspendidas y canceladas atenuadas en su lugar (colegiado
         tablero(page).locator(".qx-nr[data-arrastre], .qx-nr[data-cirugia]"),
       ).toHaveCount(0);
       await expect(franja(n.manana)).toHaveCount(0);
+      // «Libre» en azul grisáceo (su token, claro y oscuro), no en verde.
+      const libre = tablero(page).locator(".qx-lx[data-libre]").first();
+      await expect(libre).toBeVisible();
+      for (const tema of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: tema });
+        const [cl, token] = await libre.evaluate((el) => {
+          const i = document.createElement("i");
+          i.style.color = "var(--color-hueco-libre-texto)";
+          el.parentElement!.append(i);
+          const t = getComputedStyle(i).color;
+          i.remove();
+          return [getComputedStyle(el).color, t];
+        });
+        expect(cl, `«Libre» · ${vista} · ${tema}`).toBe(token);
+      }
       for (const ancho of [1440, 1280, 820, 390])
         for (const tema of ["light", "dark"] as const) {
           await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
           await page.emulateMedia({ colorScheme: tema });
           await page.waitForTimeout(250);
-          const donde = `1139 · ${vista} · ${ancho} · ${tema}`;
+          const donde = `1141 · ${vista} · ${ancho} · ${tema}`;
           for (const nombre of [n.hoySusp, n.hoyCanc, n.enSuHueco]) {
             await tablero(page)
               .locator(".qx-nr, .qx-cx[data-cirugia]", { hasText: nombre })
@@ -1189,12 +1204,12 @@ test.describe("1139 · suspendidas y canceladas atenuadas en su lugar (colegiado
     await det.locator("[data-reprogramar-no-realizada]").click();
     await expect(page).toHaveURL(/\/quirofano(\?|$)/);
     await expect(page.getByText(/Toca un turno para/)).toBeVisible();
-    await capturas1139Colegiado(page, hoy, ayer);
+    await capturas1141Colegiado(page, hoy, ayer);
   });
 });
 
 /** Capturas para el jefe (solo con CAPTURAS_QT1=<carpeta fuera del repo>), a escala 2. */
-async function capturas1139Colegiado(page: Page, hoy: string, ayer: string) {
+async function capturas1141Colegiado(page: Page, hoy: string, ayer: string) {
   const dir = process.env.CAPTURAS_QT1;
   if (!dir) return;
   const cookies = await page.context().cookies();

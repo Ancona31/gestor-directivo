@@ -10,7 +10,7 @@ import { CodigoYTexto } from "./CodigoYTexto";
 import { Fila, IconoConBurbuja, Resultado } from "./Piezas";
 
 /**
- * Suspendidas y canceladas en el tablero (1139; Ángel, 18-dic: «Atenuadas en su hueco»). Solo
+ * Suspendidas y canceladas en el tablero (1141; Ángel, 18-dic: «Atenuadas en su hueco»). Solo
  * informativas: nunca se arrastran ni reciben nada. Se dibujan como una FRANJA compacta en el borde
  * de lo que hay en su lugar (la cirugía real manda y se ve completa; el hueco «Libre» sigue
  * tocable), o sola en su hora si su lugar ya no se dibuja (un día que ya pasó). La franja dice la

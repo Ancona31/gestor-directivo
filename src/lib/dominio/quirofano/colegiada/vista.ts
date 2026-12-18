@@ -52,7 +52,7 @@ export interface VistaColegiado {
   contexto: ContextoTablero;
   salas: SalaTablero[];
   cirugias: CirugiaTablero[];
-  /** 1139: suspendidas y canceladas (solo informativas), con su servicio y los mismos filtros. */
+  /** 1141: suspendidas y canceladas (solo informativas), con su servicio y los mismos filtros. */
   noRealizadas: CirugiaTablero[];
 }
 

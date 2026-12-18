@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
 
 /**
- * Qué significa cada color de los tableros (QC1; 1139). El evento lleva el color de su ESTADO:
+ * Qué significa cada color de los tableros (QC1; 1141). El evento lleva el color de su ESTADO:
  * en «Mi servicio» programada de piso azul y de consulta externa turquesa; en el colegiado
  * programada pizarra y propuesta morada, con el servicio en su chip. Operada verde. Suspendida y
  * cancelada (atenuadas en su lugar, hoy y días pasados) en rojo; la cancelada, tachada. «Libre»,

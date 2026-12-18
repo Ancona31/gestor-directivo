@@ -11,7 +11,7 @@ import type { CirugiaTablero, ContextoTablero, SalaTablero } from "./tipos";
  * recorta: regla del jefe, «cero colisiones»). Dos piezas que se cruzan en una misma sala (no debería
  * pasar: la base no lo deja) se apilan juntas en un solo grupo.
  *
- * Suspendidas y canceladas (1139): van ancladas a la pieza en cuyo lugar caen (`piezasDeLaCelda`);
+ * Suspendidas y canceladas (1141): van ancladas a la pieza en cuyo lugar caen (`piezasDeLaCelda`);
  * solo si no hay ninguna (un día que ya pasó) son pieza propia en su hora. No mueven nada más.
  */
 

@@ -278,7 +278,7 @@ describe("vistaColegiado: el tablero colegiado con las piezas de «Mi servicio»
   });
 });
 
-describe("1139 · suspendidas y canceladas en el tablero colegiado", () => {
+describe("1141 · suspendidas y canceladas en el tablero colegiado", () => {
   const conNr = tableroDeLaBase({
     ...base,
     no_realizadas: [

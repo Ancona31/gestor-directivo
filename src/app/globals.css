@@ -326,7 +326,7 @@
   --color-cirugia-operada: #1e7f37;
   --color-cirugia-suspendida: #d70015;
   --color-cirugia-cancelada: #d70015;
-  /* Hueco «Libre» de los tableros (1139, Ángel 18-dic: «azul grisáceo, no solo gris»; el verde es
+  /* Hueco «Libre» de los tableros (1141, Ángel 18-dic: «azul grisáceo, no solo gris»; el verde es
      solo «operada»). Borde y tinte; `-texto` sobre su tinte del 8 % ≥ 6:1 (AA). Más azul que la
      pizarra de «programada», más gris que el azul de piso. */
   --color-hueco-libre: #6f93bd;

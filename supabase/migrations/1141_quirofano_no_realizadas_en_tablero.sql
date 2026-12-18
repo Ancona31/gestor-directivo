@@ -1,4 +1,4 @@
--- 1139 · Quirófano: las cirugías suspendidas y canceladas se ven en su lugar, atenuadas
+-- 1141 · Quirófano: las cirugías suspendidas y canceladas se ven en su lugar, atenuadas
 -- (decisión de Ángel, 18-dic-2026: «Atenuadas en su hueco»).
 --
 -- Hasta hoy, suspender o cancelar (app.fn_suspender, 0953) libera la programación (`liberada_en`,
@@ -82,7 +82,7 @@ begin
                           group by e.fecha) x),
     'festivos', (select coalesce(jsonb_object_agg(f.fecha, f.nombre), '{}')
                    from app.festivos_de_unidad(v_unidad, p_desde, p_hasta) f),
-    -- 1139: las suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían
+    -- 1141: las suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían
     -- (la programación liberada guarda sala, fecha, inicio y duración). Solo informativas: aparte
     -- de 'cirugias', no ocupan el hueco y la app no las cuenta para nada.
     'no_realizadas', (select coalesce(jsonb_agg(app.quirofano_cirugia_vista(p, v_propio) || jsonb_build_object(
@@ -178,7 +178,7 @@ begin
                   'version', c.version) order by c.semana, c.junta_en), '[]')
                  from public.colegiada_ciclos c
                 where c.unidad_id = ses.unidad and c.rango && daterange(p_desde, p_hasta + 1, '[)')),
-    -- 1139: las suspendidas y canceladas de hoy y de días pasados de los servicios de Argus de la
+    -- 1141: las suspendidas y canceladas de hoy y de días pasados de los servicios de Argus de la
     -- unidad, en el lugar que tenían; lo mismo que se ve de cualquier cirugía del tablero, más su
     -- causa. Solo informativas (aparte de 'cirugias'; nunca movibles).
     'no_realizadas', (select coalesce(jsonb_agg(app.colegiada_cirugia_vista(p, ses.moderador, ses.servicio_hospital,

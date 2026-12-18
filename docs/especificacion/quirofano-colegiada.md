@@ -133,7 +133,7 @@ semana; se puede configurar más de una, cada una con su rango.
     debe ser del color del estado». El evento: programada (también autorizada o en sala propia)
     pizarra, propuesta morada, operada verde; el servicio, un chip con su abreviatura sobre su
     color. Leyenda «Colores» en Filtros (con suspendida, cancelada y «Libre»).
-  - **Ángel, 18-dic (QT1, 1139):** suspendidas y canceladas de hoy y días pasados atenuadas en su
+  - **Ángel, 18-dic (QT1, 1141):** suspendidas y canceladas de hoy y días pasados atenuadas en su
     lugar, con el chip del servicio, igual que en «Mi servicio»; «Libre» azul grisáceo.
 - Dueño de cada tramo a la vista («Ortopedia», «Colegiada», «Disponible», «No se ofrece»).
 - Filtros: servicio, usuario («mis cirugías»), sala, día. Huecos libres resaltados.

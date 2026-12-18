@@ -345,7 +345,7 @@
   border-radius: 9px;
   font-size: 12px;
   font-weight: 600;
-  /* Azul grisáceo (1139): el verde es solo «operada». */
+  /* Azul grisáceo (1141): el verde es solo «operada». */
   color: var(--color-hueco-libre-texto);
   background: color-mix(in srgb, var(--color-hueco-libre) 8%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-hueco-libre) 55%, transparent);
@@ -2749,7 +2749,7 @@
   white-space: nowrap;
 }
 
-/* ── Suspendidas y canceladas en su lugar (1139; Ángel, 18-dic: «Atenuadas en su hueco») ──────
+/* ── Suspendidas y canceladas en su lugar (1141; Ángel, 18-dic: «Atenuadas en su hueco») ──────
    Franja compacta en el borde de abajo de lo que hay en su lugar (la cirugía real manda y se ve
    completa; el hueco «Libre» sigue tocable), o sola en su hora. Atenuada: tinte rojo muy suave,
    borde punteado y barra delgada; el texto es el secundario del sistema (AA) y no se atenúa con el
@@ -2837,7 +2837,7 @@
   color: var(--color-texto-secundario);
 }
 
-/* Qué significa cada color (QC1; 1139): una muestra del evento por estado, la no realizada, el
+/* Qué significa cada color (QC1; 1141): una muestra del evento por estado, la no realizada, el
    hueco «Libre» y, en el colegiado, el chip del servicio. En la hoja de filtros del colegiado y en
    «Qué significa cada color» de «Mi servicio». */
 .qc-ley {

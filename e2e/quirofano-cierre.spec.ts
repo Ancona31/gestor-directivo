@@ -531,7 +531,7 @@ test.describe("el jefe en computadora (1280)", () => {
       "listo_para_programar",
     );
 
-    // 1139 (Ángel, 18-dic): la suspendida libera su hueco (ya no es una cirugía del tablero), pero
+    // 1141 (Ángel, 18-dic): la suspendida libera su hueco (ya no es una cirugía del tablero), pero
     // en su día se sigue viendo ATENUADA en su lugar, en rojo y con su palabra.
     await page.goto(`/quirofano?vista=dia&fecha=${sus.fecha}`);
     await expect(page.locator("[data-tablero]")).toBeVisible();
@@ -596,7 +596,7 @@ test.describe("el jefe en computadora (1280)", () => {
     expect(
       psql(`select estado || '|' || requiere_protocolo from public.estancias where id = '${pCan}'`),
     ).toBe("en_evolucion|false");
-    // 1139: la cancelada tampoco ocupa su hueco; en su día se ve atenuada y tachada en su lugar.
+    // 1141: la cancelada tampoco ocupa su hueco; en su día se ve atenuada y tachada en su lugar.
     await page.goto(`/quirofano?vista=dia&fecha=${can.fecha}`);
     await expect(page.locator("[data-tablero]")).toBeVisible();
     await expect(

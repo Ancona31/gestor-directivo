@@ -709,7 +709,7 @@ test.describe("el detalle de cada hora no tapa la barra", () => {
  * Una cirugía en cada estado, todas de MAÑANA (nada depende del día ni de la hora): programada de
  * Piso, programada de consulta externa, operada (cerrada como realizada), suspendida y cancelada
  * (con app.fn_suspender, como el cierre). Las dos últimas liberan su programación y, por ser de un
- * día futuro, no se ven (1139: atenuadas en su lugar solo hoy y días pasados; ver abajo).
+ * día futuro, no se ven (1141: atenuadas en su lugar solo hoy y días pasados; ver abajo).
  */
 async function sembrarEstados(e: Escenario) {
   const medico = await dispositivoDe(e.servicioId, e.j.medicos[0]);
@@ -857,7 +857,7 @@ test.describe("QC1 · el color del evento es el de su estado", () => {
       await expect(tarjeta(n.piso).locator("[data-resultado]")).toHaveCount(0);
       await expect(tarjeta(n.piso).getByRole("img", { name: /^Hospitalizado/ })).toBeVisible();
       await expect(tarjeta(n.externa).locator("[data-resultado]")).toHaveCount(0);
-      // De MAÑANA, la suspendida y la cancelada no se ven (1139: solo hoy y días pasados; en un día
+      // De MAÑANA, la suspendida y la cancelada no se ven (1141: solo hoy y días pasados; en un día
       // futuro su hueco queda libre para reprogramar). Ni como tarjeta ni atenuadas.
       await expect(tarjeta(n.suspendida)).toHaveCount(0);
       await expect(tarjeta(n.cancelada)).toHaveCount(0);
@@ -896,7 +896,7 @@ test.describe("QC1 · el color del evento es el de su estado", () => {
   });
 });
 
-/* ── 1139 · Suspendidas y canceladas atenuadas en su lugar; «Libre» azul grisáceo ───────────────── */
+/* ── 1141 · Suspendidas y canceladas atenuadas en su lugar; «Libre» azul grisáceo ───────────────── */
 
 /**
  * Hoy: una suspendida a las 08:00 con otra cirugía programada después en su MISMO lugar; una
@@ -1025,7 +1025,7 @@ async function contraste(texto: Locator, fondo: Locator) {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-test.describe("1139 · suspendidas y canceladas atenuadas en su lugar; «Libre» azul grisáceo", () => {
+test.describe("1141 · suspendidas y canceladas atenuadas en su lugar; «Libre» azul grisáceo", () => {
   test.setTimeout(900_000);
 
   test("hoy y ayer se ven en su lugar (rojo; la cancelada tachada), mañana no; conviven; leyenda", async ({
@@ -1107,7 +1107,7 @@ test.describe("1139 · suspendidas y canceladas atenuadas en su lugar; «Libre»
           await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
           await page.emulateMedia({ colorScheme: tema });
           await page.waitForTimeout(250);
-          await sinChoques(page, `1139 · hoy · ${vista} · ${ancho} · ${tema}`);
+          await sinChoques(page, `1141 · hoy · ${vista} · ${ancho} · ${tema}`);
         }
       // AYER: las dos, solas en su hora (su lugar ya no se dibuja), con su color.
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -1121,7 +1121,7 @@ test.describe("1139 · suspendidas y canceladas atenuadas en su lugar; «Libre»
           await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
           await page.emulateMedia({ colorScheme: tema });
           await page.waitForTimeout(250);
-          await sinChoques(page, `1139 · ayer · ${vista} · ${ancho} · ${tema}`);
+          await sinChoques(page, `1141 · ayer · ${vista} · ${ancho} · ${tema}`);
         }
     }
     // Mañana, en Día: tampoco.
@@ -1174,7 +1174,7 @@ test.describe("1139 · suspendidas y canceladas atenuadas en su lugar; «Libre»
       await page.keyboard.press("Escape");
       await expect(ley).toBeHidden();
     }
-    await capturas1139(page, e, "mi-servicio", "/quirofano");
+    await capturas1141(page, e, "mi-servicio", "/quirofano");
   });
 });
 
@@ -1182,7 +1182,7 @@ test.describe("1139 · suspendidas y canceladas atenuadas en su lugar; «Libre»
  * Capturas para el jefe (solo con CAPTURAS_QT1=<carpeta fuera del repo>): Semana y Día de hoy (y
  * ayer), 1440 y 390, claro y oscuro, a escala 2.
  */
-async function capturas1139(page: Page, e: Escenario, nombre: string, ruta: string) {
+async function capturas1141(page: Page, e: Escenario, nombre: string, ruta: string) {
   const dir = process.env.CAPTURAS_QT1;
   if (!dir) return;
   const cookies = await page.context().cookies();

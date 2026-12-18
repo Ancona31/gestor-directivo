@@ -90,13 +90,13 @@ export interface CirugiaBd {
   labs_alterados?: string[] | null;
 }
 
-/** 1139: un renglón de `no_realizadas`: la cirugía como se ve, con su estado y su causa. */
+/** 1141: un renglón de `no_realizadas`: la cirugía como se ve, con su estado y su causa. */
 export type NoRealizadaFilaBd = Omit<CirugiaBd, "estado"> & {
   estado: "suspendida" | "cancelada";
   no_realizada: NoRealizadaBd | null;
 };
 
-/** 1139: lo que dicen las lecturas de una suspendida o cancelada en su lugar. */
+/** 1141: lo que dicen las lecturas de una suspendida o cancelada en su lugar. */
 export interface NoRealizadaBd {
   tipo: "suspendida" | "cancelada";
   causa: string;
@@ -133,7 +133,7 @@ export interface TableroBd {
   cerrados: Record<string, string>;
   festivos: Record<string, string>;
   cirugias: CirugiaBd[];
-  /** 1139: suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían. */
+  /** 1141: suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían. */
   no_realizadas?: NoRealizadaFilaBd[];
   cirujanos: { id: string; nombre: string }[];
   ausencias: { personal_id: string; desde: string; hasta: string; tipo: string }[];
@@ -214,7 +214,7 @@ function fechaHoraCorta(iso: string | null | undefined, zona: string): string {
   }
 }
 
-/** 1139: la suspendida o cancelada (del renglón de `no_realizadas`), o null. */
+/** 1141: la suspendida o cancelada (del renglón de `no_realizadas`), o null. */
 export function noRealizadaDeLaBase(
   n: NoRealizadaBd | null | undefined,
   zona: string,
@@ -235,7 +235,7 @@ export function noRealizadaDeLaBase(
 }
 
 /**
- * Las suspendidas y canceladas de la lectura (1139), con su estado: van APARTE de las cirugías del
+ * Las suspendidas y canceladas de la lectura (1141), con su estado: van APARTE de las cirugías del
  * tablero (no ocupan nada). Las que no traen su causa no se muestran.
  */
 export function noRealizadasDeLaBase(
@@ -443,7 +443,7 @@ export interface TableroAdaptado {
   contexto: ContextoTablero;
   salas: SalaTablero[];
   cirugias: CirugiaTablero[];
-  /** 1139: suspendidas y canceladas de hoy y días pasados (solo informativas). */
+  /** 1141: suspendidas y canceladas de hoy y días pasados (solo informativas). */
   noRealizadas: CirugiaTablero[];
   colas: ColasTablero;
   /** Acomodo a mano guardado (ids en orden) o null (vale el sugerido). */

@@ -126,7 +126,7 @@ export interface PropsTableroServicio {
   salas: readonly SalaTablero[];
   cirugias: readonly CirugiaTablero[];
   /**
-   * 1139: suspendidas y canceladas de hoy y de días pasados, en su lugar (solo informativas: no
+   * 1141: suspendidas y canceladas de hoy y de días pasados, en su lugar (solo informativas: no
    * ocupan nada). Van aparte de `cirugias`.
    */
   noRealizadas?: readonly CirugiaTablero[];
@@ -249,7 +249,7 @@ function llegadaDe(
 type Detalle =
   | { tipo: "cirugia"; id: string; ancla: HTMLElement }
   | { tipo: "paciente"; id: string; ancla: HTMLElement }
-  /** 1139: las suspendidas o canceladas de una franja. */
+  /** 1141: las suspendidas o canceladas de una franja. */
   | { tipo: "no_realizadas"; ids: string[]; ancla: HTMLElement }
   | null;
 
@@ -330,7 +330,7 @@ export function TableroServicio({
   const [filtro, setFiltro] = useState<FiltroIncapacidad>({ RT: false, EG: false });
   const [resaltado, setResaltado] = useState<string | null>(llegada.resaltado);
   const [detalle, setDetalle] = useState<Detalle>(null);
-  /** «Qué significa cada color» (1139): la leyenda, en una hoja. */
+  /** «Qué significa cada color» (1141): la leyenda, en una hoja. */
   const [verColores, setVerColores] = useState(false);
   const [hoja, setHoja] = useState<{ pacienteId: string; lugar: LugarSala } | null>(null);
   const [elegir, setElegir] = useState<LugarSala | null>(null);
@@ -767,7 +767,7 @@ export function TableroServicio({
   const lugaresDe = (p: PacienteCola): LugarPropuesto[] =>
     pacienteMovible(p, ctx) ? proponerLugares(ctx, salas, cirugias, { cuantos: 3 }) : [];
   /**
-   * «Reprogramar» de una suspendida que se ve en su lugar (1139): queda tomada para tocar el turno,
+   * «Reprogramar» de una suspendida que se ve en su lugar (1141): queda tomada para tocar el turno,
    * como al llegar de «Solicitudes»; si todavía no se puede, se abre «Suspendidas» con ella.
    */
   function reprogramarSuspendida(p: PacienteCola) {
@@ -1009,7 +1009,7 @@ export function TableroServicio({
       : []),
     ...(atajosDia && opcionesMenu.length ? (["separador"] as const) : []),
     ...opcionesMenu,
-    // La leyenda de colores (1139), al final del menú de siempre (la muestra no lo lleva).
+    // La leyenda de colores (1141), al final del menú de siempre (la muestra no lo lleva).
     ...(atajosDia || opcionesMenu.length
       ? [
           "separador" as const,

@@ -231,7 +231,7 @@ export function TableroColegiado({
   const [filtros, setFiltros] = useState<FiltrosColegiado>(SIN_FILTROS);
   const [verFiltros, setVerFiltros] = useState(false);
   const [detalle, setDetalle] = useState<{ id: string; ancla: HTMLElement } | null>(null);
-  /** 1139: las suspendidas o canceladas de una franja que se tocó. */
+  /** 1141: las suspendidas o canceladas de una franja que se tocó. */
   const [detalleNr, setDetalleNr] = useState<{ ids: string[]; ancla: HTMLElement } | null>(null);
   const [cargar, setCargar] = useState<{
     lugar: LugarSala;

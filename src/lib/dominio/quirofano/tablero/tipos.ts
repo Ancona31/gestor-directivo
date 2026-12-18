@@ -36,7 +36,7 @@ export interface SalaTablero {
 /**
  * Estado que se ve de una cirugía. «programada» y «propuesta» vienen de `estado_programacion`;
  * «autorizada» (propuesta tras el cierre de la colegiada) y «realizada» los deriva la lectura.
- * «suspendida» y «cancelada» (QC1; 1139, Ángel 18-dic: «Atenuadas en su hueco»): suspender o
+ * «suspendida» y «cancelada» (QC1; 1141, Ángel 18-dic: «Atenuadas en su hueco»): suspender o
  * cancelar libera la programación y su hueco queda libre; las lecturas las traen APARTE
  * (`no_realizadas`), solo de hoy y de días pasados, con el lugar que tenían. Nunca van en la lista de
  * cirugías del tablero (no ocupan nada): se dibujan atenuadas junto a lo que hay en su lugar.
@@ -109,13 +109,13 @@ export interface CirugiaTablero {
   notas?: string;
   version: number;
   /**
-   * 1139: suspendida o cancelada que se ve atenuada en su lugar (solo hoy y días pasados). Solo
+   * 1141: suspendida o cancelada que se ve atenuada en su lugar (solo hoy y días pasados). Solo
    * informativa: no ocupa el hueco ni cuenta para nada.
    */
   noRealizada?: NoRealizada | null;
 }
 
-/** Lo que se dice de una cirugía suspendida o cancelada en el tablero (1139). */
+/** Lo que se dice de una cirugía suspendida o cancelada en el tablero (1141). */
 export interface NoRealizada {
   tipo: "suspendida" | "cancelada";
   /** «Material · falta de insumos». */

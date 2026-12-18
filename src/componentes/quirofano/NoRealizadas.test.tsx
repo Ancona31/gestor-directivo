@@ -36,7 +36,7 @@ const base = (id: string, tipo: "suspendida" | "cancelada", inicioMin = 480): Ci
 });
 const nada = () => {};
 
-describe("FranjaNoRealizadas (1139: atenuadas en su lugar)", () => {
+describe("FranjaNoRealizadas (1141: atenuadas en su lugar)", () => {
   it("suspendida: su tipo, icono de pausa con su palabra y la palabra en la etiqueta", () => {
     const h = renderToStaticMarkup(
       <FranjaNoRealizadas lista={[base("a", "suspendida")]} alTocar={nada} />,

@@ -342,7 +342,18 @@ test.describe("suspender y cancelar (el jefe, 1280)", () => {
     await page.getByRole("button", { name: /^Suspendidas/ }).click();
     await expect(page.locator(`[data-fila-cola="${aje.cirugia}"]`)).toBeVisible();
     await expect(page.locator(`[data-fila-cola="${can.cirugia}"]`)).toHaveCount(0);
-    await expect(page.getByText(`Paciente Prueba Defuncion ${suf}`)).toHaveCount(0);
+    await expect(
+      page.locator("[data-fila-cola]", { hasText: `Paciente Prueba Defuncion ${suf}` }),
+    ).toHaveCount(0);
+    // 1141: en el tablero de hoy solo se ve atenuada y tachada en su lugar (no ocupa nada).
+    await expect(
+      page.locator("[data-tablero] .qx-cx[data-cirugia]", {
+        hasText: `Paciente Prueba Defuncion ${suf}`,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator("[data-tablero] .qx-nr", { hasText: `Paciente Prueba Defuncion ${suf}` }),
+    ).toHaveAttribute("data-tipo-primera", "cancelada");
   });
 });
 

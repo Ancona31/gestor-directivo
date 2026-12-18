@@ -146,13 +146,13 @@ export interface TableroColegiado {
   ciclos: CicloVista[];
   cirugias: CirugiaColegiada[];
   /**
-   * 1139: suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían (solo
+   * 1141: suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían (solo
    * informativas: nunca están en `cirugias` ni se mueven).
    */
   noRealizadas?: NoRealizadaColegiada[];
 }
 
-/** Una suspendida o cancelada del tablero colegiado (1139): la cirugía como se ve y su causa. */
+/** Una suspendida o cancelada del tablero colegiado (1141): la cirugía como se ve y su causa. */
 export interface NoRealizadaColegiada {
   cirugia: CirugiaColegiada;
   datos: NoRealizada;

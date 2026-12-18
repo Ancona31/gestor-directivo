@@ -78,7 +78,7 @@ const cir = (
 const HOY = "2026-12-18";
 const AYER = "2026-12-17";
 
-describe("1139 · dónde se dibujan las suspendidas y canceladas", () => {
+describe("1141 · dónde se dibujan las suspendidas y canceladas", () => {
   it("con una cirugía real en su lugar: van en su borde; la real manda y no cambia nada", () => {
     const real = cir(HOY, "08:00", 120);
     const susp = cir(HOY, "08:00", 120, "suspendida");
@@ -200,7 +200,7 @@ function filaBase(o: Partial<NoRealizadaFilaBd> = {}): NoRealizadaFilaBd {
   };
 }
 
-describe("1139 · lectura de la base", () => {
+describe("1141 · lectura de la base", () => {
   const fila = filaBase;
 
   it("trae su estado, su causa, quién y cuándo (en la zona de la unidad)", () => {
@@ -243,7 +243,7 @@ describe("1139 · lectura de la base", () => {
   });
 });
 
-describe("1139 · regla de oro intacta: no ocupan el hueco", () => {
+describe("1141 · regla de oro intacta: no ocupan el hueco", () => {
   it("el adaptador las deja fuera de las cirugías; su lugar sigue libre para programar y soltar", () => {
     const t: TableroBd = {
       hoy: HOY,
