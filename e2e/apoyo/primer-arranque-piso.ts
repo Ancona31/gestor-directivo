@@ -7,10 +7,11 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { irAlCensoTrasIngresar, materialSiLoPide } from "./censo";
+import { estudioDeImagen, irAlCensoTrasIngresar, materialSiLoPide } from "./censo";
 import { crearPin } from "./mi-acceso";
 import { ipDePrueba, psql, clienteDePruebas } from "./supabase";
 import { usarRecorte } from "./recorte";
+import { abrirBloque } from "./tarjeta";
 
 /**
  * El piso en una base instalada con /instalar (0091) y SIN semilla, como staging: el jefe arma
@@ -102,6 +103,7 @@ async function telefono(
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   await embudo(page)
     .getByRole("button", { name: /Ir al resumen/ })
@@ -111,12 +113,10 @@ async function telefono(
   await opcion(page, "Ingresar al censo").click();
   await irAlCensoTrasIngresar(page);
 
-  // En el teléfono la ficha es una hoja (región); en escritorio, un panel lateral.
-  const ficha = page.getByRole("region", { name: paciente, exact: true });
+  // La tarjeta flotante del paciente (un diálogo modal con su nombre).
+  const ficha = page.getByRole("dialog", { name: paciente, exact: true });
   await expect(ficha).toBeVisible();
-  const pestana = ficha.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await pestana.evaluate((r: HTMLInputElement) => r.click());
-  await expect(pestana).toBeChecked();
+  await abrirBloque(ficha, "estudios");
   await ficha
     .getByRole("region", { name: "Estudios y documentos" })
     .getByRole("button", { name: "Agregar estudio" })

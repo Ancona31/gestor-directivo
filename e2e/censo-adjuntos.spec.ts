@@ -15,6 +15,7 @@ import {
   clienteDePruebas,
 } from "./apoyo/supabase";
 import { usarRecorte } from "./apoyo/recorte";
+import { abrirBloque } from "./apoyo/tarjeta";
 
 // Ficha, ronda 3 (docs/decisiones/2026-11-30-salidas-labs-adjuntos.md): laboratorios
 // personalizados y estudios/documentos contra el Storage REAL del Supabase local. Las imágenes
@@ -107,12 +108,10 @@ async function abrirEstudios(page: Page) {
     .locator("tr[data-clave]", { hasText: PACIENTE })
     .locator('td[data-columna="edad"]')
     .click();
-  const ficha = page.getByRole("complementary", { name: PACIENTE });
+  const ficha = page.getByRole("dialog", { name: PACIENTE, exact: true });
   await expect(ficha).toBeVisible();
-  // Pestaña "Estudios y labs" de la ficha (radio del control segmentado).
-  const pestana = ficha.getByRole("radio", { name: /^Estudios y laboratorios/ });
-  await pestana.evaluate((r: HTMLInputElement) => r.click());
-  await expect(pestana).toBeChecked();
+  // El bloque «Estudios y documentos» de la tarjeta.
+  await abrirBloque(ficha, "estudios");
   return ficha;
 }
 
@@ -232,11 +231,6 @@ test("estudio: foto comprimida, vista previa, subida con corte y reintento, viso
   expect(archivo?.mime).toBe("image/jpeg");
   expect(archivo?.sha256).not.toBeNull();
 
-  // La pestaña lleva el contador.
-  await expect(
-    ficha.getByRole("radio", { name: "Estudios y laboratorios, 1 adjunto" }),
-  ).toBeAttached();
-
   // Ver: imagen desde memoria, con zoom.
   await seccion.getByRole("button", { name: /^Abrir TAC · Cráneo simple/ }).click();
   const visor = page.getByRole("dialog", { name: "TAC · Cráneo simple" });
@@ -248,12 +242,10 @@ test("estudio: foto comprimida, vista previa, subida con corte y reintento, viso
   await visor.getByRole("button", { name: "Acercar" }).click();
   await expect(visor.getByText("200 %")).toBeVisible();
 
-  // Desde "Resumen", la tira de estudios abre el mismo visor sin haber descargado nada antes.
+  // Cerrar y volver a abrir: el mismo visor, sin volver a descargar nada.
   await visor.getByRole("button", { name: "Cerrar" }).first().click();
   await expect(visor).toBeHidden();
-  const resumen = ficha.getByRole("radio", { name: "Resumen" });
-  await resumen.evaluate((r: HTMLInputElement) => r.click());
-  await ficha.getByRole("button", { name: "Ver estudios y documentos (1)" }).click();
+  await seccion.getByRole("button", { name: /^Abrir TAC · Cráneo simple/ }).click();
   await expect(visor.getByRole("img", { name: "TAC · Cráneo simple" })).toBeVisible();
 
   // Descargar (escritorio): aviso de privacidad con un solo botón; nombre neutro.

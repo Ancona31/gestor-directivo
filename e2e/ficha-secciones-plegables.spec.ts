@@ -15,8 +15,8 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * u1 · Secciones plegables de la ficha (Ángel, 11 dic): «Protocolo prequirúrgico» y «Pendientes»
- * se pliegan como «Más»; plegadas dicen en el encabezado qué falta y cuántos pendientes quedan
+ * u1 · Secciones plegables de la ficha (Ángel, 11 dic; hoy, bloques de la tarjeta flotante):
+ * «Protocolo prequirúrgico» y «Pendientes» se pliegan como los demás bloques; plegadas dicen en el encabezado qué falta y cuántos pendientes quedan
  * (con los prioritarios aparte); quedan como se dejaron en el aparato y para todos los pacientes;
  * el «en vivo» cambia la cuenta sin abrirlas, y un enlace a un pendiente abre su sección. En el
  * teléfono y en la computadora. Datos ficticios; nada depende de la hora del día.
@@ -211,9 +211,7 @@ async function entrar(
 
 async function ficha(page: Page, estanciaId: string, nombre: string, extra = "") {
   await page.goto(`/censo?paciente=${estanciaId}${extra}`);
-  const f = page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  const f = page.getByRole("dialog", { name: nombre, exact: true });
   await page.waitForLoadState("load");
   await expect(f).toBeVisible({ timeout: 20_000 });
   return f;
@@ -223,7 +221,8 @@ const encabezado = (f: Locator, s: "protocolo" | "pendientes") =>
   f.locator(`[data-seccion-ficha="${s}"] > h3 > button`);
 const resumen = (f: Locator, s: "protocolo" | "pendientes") =>
   f.locator(`[data-resumen-seccion="${s}"]`);
-const mas = (f: Locator) => f.getByRole("button", { name: /^Más/ });
+/** «Datos del paciente»: un bloque de la tarjeta que viene plegado de fábrica (antes, «Más»). */
+const datos = (f: Locator) => f.locator('[data-seccion-ficha="datos"] > h3 > button');
 
 async function foto(page: Page, nombre: string) {
   if (!CAPTURAS) return;
@@ -244,14 +243,14 @@ for (const [pantalla, viewport] of [
     const e = await escenario();
     const { ctx, page } = await entrar(browser, e.j, viewport);
 
-    // De fábrica, las dos abiertas (y «Más» plegada).
+    // De fábrica, las dos abiertas (y «Datos del paciente» plegado).
     let f = await ficha(page, e.a.id, e.a.nombre);
     const protocolo = encabezado(f, "protocolo");
     const pendientes = encabezado(f, "pendientes");
     await esperarHidratacion(protocolo);
     await expect(protocolo).toHaveAttribute("aria-expanded", "true");
     await expect(pendientes).toHaveAttribute("aria-expanded", "true");
-    await expect(mas(f)).toHaveAttribute("aria-expanded", "false");
+    await expect(datos(f)).toHaveAttribute("aria-expanded", "false");
     const filaEcg = f.locator(`[id="pendiente-${e.a.ecg}"] > button`);
     await expect(filaEcg).toBeVisible();
     // Abierta, el protocolo dice la cuenta (los nombres están a la vista).
@@ -328,14 +327,14 @@ for (const [pantalla, viewport] of [
     await expect(encabezado(f, "protocolo")).toHaveAttribute("aria-expanded", "false");
     await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "false");
 
-    // «Más» también se recuerda, para todos los pacientes.
-    await esperarHidratacion(mas(f));
-    await mas(f).click();
-    await expect(mas(f)).toHaveAttribute("aria-expanded", "true");
+    // Los demás bloques también se recuerdan, para todos los pacientes.
+    await esperarHidratacion(datos(f));
+    await datos(f).click();
+    await expect(datos(f)).toHaveAttribute("aria-expanded", "true");
     f = await ficha(page, e.d.id, e.d.nombre);
-    await esperarHidratacion(mas(f));
-    await expect(mas(f)).toHaveAttribute("aria-expanded", "true");
-    await expect(f.getByRole("button", { name: /^Formatos/ })).toBeVisible();
+    await esperarHidratacion(datos(f));
+    await expect(datos(f)).toHaveAttribute("aria-expanded", "true");
+    await expect(f.locator('[data-seccion-ficha="datos"]')).toHaveAttribute("data-abierta", "si");
 
     // Con el teclado: Enter abre; de vuelta a como viene de fábrica.
     await encabezado(f, "protocolo").focus();
@@ -344,8 +343,8 @@ for (const [pantalla, viewport] of [
     await encabezado(f, "pendientes").focus();
     await page.keyboard.press("Space");
     await expect(encabezado(f, "pendientes")).toHaveAttribute("aria-expanded", "true");
-    await mas(f).click();
-    await expect(mas(f)).toHaveAttribute("aria-expanded", "false");
+    await datos(f).click();
+    await expect(datos(f)).toHaveAttribute("aria-expanded", "false");
     expect(await page.evaluate(() => localStorage.getItem("gd:ficha-secciones"))).toBeNull();
     await ctx.close();
   });

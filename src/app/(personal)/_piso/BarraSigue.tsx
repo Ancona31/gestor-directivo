@@ -24,6 +24,9 @@ import {
   type Mostrado,
 } from "./barra-sigue";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { useTarjetaAbierta } from "./tarjeta-abierta";
+
+const DIALOGO_ABIERTO = "dialog[open]:not([data-cerrando])";
 
 /** Cuánto se queda a la vista (la pendientera pide no menos de 10 s). */
 const DURACION_MS = 10_000;
@@ -48,12 +51,14 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   const [deshaciendo, iniciar] = useTransition();
   const [destino, setDestino] = useState<Element | null>(null);
   const [abajo, setAbajo] = useState(0);
+  // La tarjeta del paciente se abre y se cierra sin cambiar de ruta: también se vuelve a medir.
+  const tarjeta = useTarjetaAbierta();
 
   // Dentro del diálogo abierto (si lo hay) y sobre la barra de pestañas (si se ve y no la tapa
   // otra pantalla, como la ficha empujada del teléfono).
   useLayoutEffect(() => {
     const medir = () => {
-      const d = document.querySelector("dialog[open]:not([data-cerrando])");
+      const d = document.querySelector(DIALOGO_ABIERTO);
       setDestino(d);
       const x = window.innerWidth / 2;
       const y = window.innerHeight - 24;
@@ -77,10 +82,11 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
       window.removeEventListener("orientationchange", medir);
       vv?.removeEventListener("resize", medir);
     };
-  }, [ruta]);
+  }, [ruta, tarjeta]);
   useEffect(() => {
     if (!destino) return;
-    const alCerrar = () => setDestino(null);
+    // Si queda otro abierto (la tarjeta bajo la hoja que se cerró), pasa a él.
+    const alCerrar = () => setDestino(document.querySelector(DIALOGO_ABIERTO));
     destino.addEventListener("close", alCerrar);
     return () => destino.removeEventListener("close", alCerrar);
   }, [destino]);

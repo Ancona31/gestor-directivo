@@ -36,3 +36,27 @@ describe("borradores de antes de 0598 («¿Ya tiene valoraciones?»)", () => {
     expect(datosDeBorrador(d)).toBe(d);
   });
 });
+
+describe("fotos del estudio de imagen (1129)", () => {
+  it("no viajan en el borrador: lo contestado con fotos vuelve a preguntarse; lo demás se conserva", () => {
+    const conFotos = {
+      ...blanco(),
+      estudios: ["rx", "ecg"],
+      estudioLesion: {
+        decision: "fotos" as const,
+        vistas: [{ vista: "ap" as const, modalidad: "rx" as const }],
+      },
+      estudioResultado: { decision: "en_espera" as const },
+    };
+    const r = datosDeBorrador(conFotos);
+    expect(r.estudioLesion).toBeNull();
+    expect(r.estudioResultado).toEqual({ decision: "en_espera" });
+    // La imagen de la lesión marcada en casillas (borradores de antes) ya no cuenta.
+    expect(r.estudios).toEqual(["ecg"]);
+    const sinEstudio = {
+      ...blanco(),
+      estudioLesion: { decision: "sin_estudio" as const, motivo: "urgencia" as const },
+    };
+    expect(datosDeBorrador(sinEstudio).estudioLesion).toEqual(sinEstudio.estudioLesion);
+  });
+});

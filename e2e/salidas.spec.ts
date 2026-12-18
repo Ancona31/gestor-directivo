@@ -58,7 +58,7 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
-const masDeLaFicha = (page: Page) => page.getByRole("button", { name: /^Más/ }).first();
+const masDeLaFicha = (page: Page) => page.getByRole("button", { name: "Abrir todo" }).first();
 
 const preparar = () => sembrarCensoIngreso();
 async function entrar(page: Page, s: ServicioCenso) {

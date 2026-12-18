@@ -36,11 +36,9 @@ class Medidor {
   async fila(estanciaId: string, nombre: string) {
     await this.page.goto(`/censo?paciente=${estanciaId}`);
     await this.page.waitForLoadState("load");
-    await expect(
-      this.page
-        .getByRole("complementary", { name: nombre })
-        .or(this.page.getByRole("region", { name: nombre, exact: true })),
-    ).toBeVisible({ timeout: 20_000 });
+    await expect(this.page.getByRole("dialog", { name: nombre, exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
     this.toques++;
   }
   async toca(l: Locator) {
@@ -60,7 +58,7 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
-const masDeLaFicha = (page: Page) => page.getByRole("button", { name: /^Más/ }).first();
+const masDeLaFicha = (page: Page) => page.getByRole("button", { name: "Abrir todo" }).first();
 
 function ocupacion(servicioId: string) {
   if (!/^[0-9a-f-]{36}$/.test(servicioId)) throw new Error("id inválido");
@@ -187,8 +185,13 @@ test("manejo conjunto en una cama de otro servicio: libera la suya (9 toques, 1 
   // Regresa a Ortopedia: elige una cama libre en un toque (la 101 ya no se ofrece).
   const r = new Medidor(page);
   await r.fila(estanciaId, nombre);
-  // «Más» quedó abierta en este aparato desde la primera vez (u1): ya no hay que tocarla.
-  await expect(masDeLaFicha(page)).toHaveAttribute("aria-expanded", "true");
+  // «Abrir todo» quedó recordado en este aparato desde la primera vez (u1): ya no hay que tocarlo.
+  // (Antes era el desplegable «Más» con aria-expanded; en la tarjeta es «Abrir todo», que no se
+  // queda «presionado»: lo que se recuerda son los bloques abiertos, también los que de fábrica
+  // vienen plegados.)
+  const bloque = (s: string) => page.locator(`[data-ficha-tarjeta] [data-seccion-ficha="${s}"]`);
+  await expect(bloque("acciones")).toHaveAttribute("data-abierta", "si");
+  await expect(bloque("datos")).toHaveAttribute("data-abierta", "si");
   await r.toca(page.getByRole("link", { name: /^Regresa a Ortopedia/ }).first());
   await expect(pregunta(page)).toHaveText("¿A qué cama regresa?");
   await expect(actual(page).getByRole("button", { name: "101", exact: true })).toHaveCount(0);

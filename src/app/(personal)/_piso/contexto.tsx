@@ -87,6 +87,7 @@ import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-la
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { tarjetaAbierta } from "./tarjeta-abierta";
 
 interface AvisoPiso {
   titulo: string;
@@ -97,7 +98,8 @@ interface AvisoPiso {
   accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
   /**
    * Siempre en la página, aunque haya un diálogo abierto: para avisos que se dan al cerrar una
-   * hoja que puede desmontarse con los datos nuevos (p. ej. anular un pendiente).
+   * hoja que puede desmontarse con los datos nuevos (p. ej. anular un pendiente). Con la tarjeta
+   * del paciente abierta, «la página» es la tarjeta: detrás del modal no se podría tocar.
    */
   enPagina?: boolean;
 }
@@ -351,18 +353,14 @@ export function ProveedorPiso({
     o: ObjetivoEvidencia;
     abierto: boolean;
   } | null>(null);
-  const evidencia = useCallback(
-    (o: ObjetivoEvidencia) => setEvidenciaDe({ o, abierto: true }),
-    [],
-  );
+  const evidencia = useCallback((o: ObjetivoEvidencia) => setEvidenciaDe({ o, abierto: true }), []);
   const tomarFoto = useCallback((o: ObjetivoFoto) => evidencia(o), [evidencia]);
   const mostrar = useCallback((a: AvisoPiso | null) => {
     // Al cerrarse se queda donde está, para irse con su animación.
     if (a) {
       // Uno que ya se está cerrando (data-cerrando, useDialogo) no cuenta: el aviso se iría con él.
-      const dialogo = a.enPagina
-        ? null
-        : document.querySelector("dialog[open]:not([data-cerrando])");
+      // El de más arriba: una hoja abierta dentro de la tarjeta del paciente va después de ella.
+      const dialogo = a.enPagina ? tarjetaAbierta() : dialogoDeArriba();
       const l = lugar.current;
       setDestino(dialogo ?? (l?.isConnected && l.getClientRects().length > 0 ? l : null));
     }
@@ -370,12 +368,28 @@ export function ProveedorPiso({
   }, []);
   const avisar = useCallback((a: AvisoPiso) => mostrar(a), [mostrar]);
   // Si el diálogo donde se pintó el aviso se cierra (p. ej. la hoja desde la que se actuó), el
-  // aviso pasa a la página: no se va con él.
+  // aviso pasa a la página: no se va con él. Desde que EMPIEZA a salir (la hoja se vuelve inerte,
+  // useDialogo pone data-cerrando), no solo al final: el aviso se da justo antes de que la hoja
+  // se cierre y, si se quedaba en ella, dependía de que el «close» llegara después de este efecto.
   useEffect(() => {
-    if (!destino) return;
-    const alCerrarDialogo = () => setDestino(null);
-    destino.addEventListener("close", alCerrarDialogo);
-    return () => destino.removeEventListener("close", alCerrarDialogo);
+    if (!(destino instanceof HTMLDialogElement)) return;
+    // Si queda otro abierto debajo (la tarjeta del paciente bajo su hoja), el aviso pasa a él:
+    // en la página quedaría detrás del modal.
+    const revisarDestino = () => {
+      if (!destino.open || destino.inert || destino.hasAttribute("data-cerrando"))
+        setDestino(dialogoDeArriba());
+    };
+    revisarDestino();
+    const observador = new MutationObserver(revisarDestino);
+    observador.observe(destino, {
+      attributes: true,
+      attributeFilter: ["open", "inert", "data-cerrando"],
+    });
+    destino.addEventListener("close", revisarDestino);
+    return () => {
+      observador.disconnect();
+      destino.removeEventListener("close", revisarDestino);
+    };
   }, [destino]);
 
   const revisar = useCallback(
@@ -1294,4 +1308,11 @@ export function contextoPendiente(
       cirugiaPorCerrar(x),
     ),
   };
+}
+
+/** El último <dialog> abierto que no se está cerrando (el de más arriba), o nada. */
+function dialogoDeArriba(): Element | null {
+  // Ni uno que ya se está cerrando: con data-cerrando (useDialogo, la tarjeta) o inerte (Hoja).
+  const abiertos = document.querySelectorAll("dialog[open]:not([data-cerrando]):not([inert])");
+  return abiertos.length ? abiertos[abiertos.length - 1] : null;
 }

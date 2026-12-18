@@ -6,6 +6,7 @@ import {
   estanciaDe,
   nssFicticio,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, fijarUnidadesDestino, pacienteEn } from "./apoyo/salidas";
 
@@ -41,16 +42,14 @@ class Medidor {
 }
 
 const ficha = (page: Page, nombre: string) =>
-  page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  page.getByRole("dialog", { name: nombre, exact: true });
 const embudo = (page: Page) => page.getByRole("dialog");
 const actual = (page: Page) => embudo(page).locator("[data-paso]:not([data-saliente])");
 const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const opcion = (page: Page, n: string | RegExp) =>
   actual(page).getByRole("button", { name: n }).first();
 const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
-const masDeLaFicha = (page: Page) => page.getByRole("button", { name: /^Más/ }).first();
+const masDeLaFicha = (page: Page) => page.getByRole("button", { name: "Abrir todo" }).first();
 
 const uuid = (x: string) => {
   if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
@@ -299,6 +298,7 @@ test("ingreso: la apartada se libera y se usa; regresó sin camas libres queda e
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de radio distal");
   await opcion(page, "Continuar").click();
   await opcion(page, /Izquierdo/).click();
+  await estudioDeImagen(page);
   await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
   const fila = actual(page).locator("[data-cama-apartada='401']");
   await expect(fila).toContainText(`Apartada · ${nombreFuera}`);

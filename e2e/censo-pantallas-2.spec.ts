@@ -78,13 +78,13 @@ async function abrirFicha(page: Page, nombre: string) {
     .locator("tr[data-clave]", { hasText: nombre })
     .locator('td[data-columna="edad"]')
     .click();
-  const ficha = page.getByRole("complementary", { name: nombre });
+  const ficha = page.getByRole("dialog", { name: nombre, exact: true });
   await expect(ficha).toBeVisible();
   return ficha;
 }
 
 async function abrirMas(ficha: ReturnType<Page["getByRole"]>) {
-  const mas = ficha.getByRole("button", { name: /^Más/ });
+  const mas = ficha.getByRole("button", { name: "Abrir todo" });
   if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
 }
 

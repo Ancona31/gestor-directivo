@@ -23,7 +23,7 @@ test("la ficha dice quién ingresó, con su grado y su guardia", async ({ page }
   });
   await entrarComoResidente(page, s);
   await page.goto(`/censo?paciente=${estanciaId}`);
-  await page.getByRole("button", { name: /^Más/ }).click();
+  await page.getByRole("button", { name: "Abrir todo" }).click();
   const ingreso = page.getByRole("listitem").filter({ hasText: /^Ingresó/ });
   await expect(ingreso).toContainText(s.residente);
   await expect(ingreso).toContainText("R2 · Guardia A");

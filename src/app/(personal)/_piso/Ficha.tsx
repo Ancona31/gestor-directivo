@@ -13,7 +13,6 @@ import {
   Esqueleto,
   FilaLista,
   Icono,
-  ControlSegmentado,
   IconoRecuadro,
   Lista,
   Modal,
@@ -71,6 +70,7 @@ import {
   textoManejoConjunto,
   deAlta,
 } from "@/lib/dominio/censo";
+import { huecoDeLesion } from "@/lib/dominio/censo/estudios-de-imagen";
 import {
   crearPedidoAccion,
   leerCargaAccion,
@@ -80,7 +80,6 @@ import {
   reasignarAccion,
   retirarPorErrorAccion,
 } from "./acciones";
-import { TiraEstudios } from "@/componentes/censo/TiraEstudios";
 import { AnularIngreso } from "@/componentes/censo/ingreso/AnularIngreso";
 import { SeccionFotosDePendientes, useFotosDePendientes } from "./FotosDePendientes";
 import { SeccionAdjuntos } from "./Adjuntos";
@@ -137,14 +136,11 @@ import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acci
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
+import { PlacasDelPaciente } from "./PlacasDelPaciente";
+import { ReticulaPareja } from "./ReticulaPareja";
+import { abrirSeccionQueContiene, SeccionPlegableFicha, useSeccionesFicha } from "./SeccionesFicha";
 import {
-  abrirSeccionQueContiene,
-  clasesCuerpoPlegable,
-  FlechaPlegable,
-  SeccionPlegableFicha,
-  useSeccionesFicha,
-} from "./SeccionesFicha";
-import {
+  type SeccionFicha,
   lineaPendientes,
   resumenPendientes,
   resumenProtocolo,
@@ -246,16 +242,15 @@ const LABS: { clave: EstudioLab; nombre: string; unidad: string; fmt: (v: number
  * que se resuelven con un toque → lo demás plegado en "Más". La misma en la pantalla empujada
  * (teléfono) y en el inspector (escritorio).
  */
-export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspector?: boolean }) {
+export function Ficha({ p }: { p: PacienteDelCenso }) {
   const piso = usePiso();
   const router = useRouter();
   const detalles = useDetallesPersonal();
-  // Protocolo, Pendientes y «Más» se pliegan y quedan como se dejaron, en este aparato y para
-  // todos los pacientes (Ángel, 11 dic).
+  // Cada bloque se pliega y queda como se dejó, en este aparato y para todos los pacientes
+  // (Ángel, 11 dic; en la tarjeta, 18 dic: todos los bloques).
   const secciones = useSeccionesFicha(p.estancia_id);
-  const mas = secciones.abierta("mas");
-  // Pestañas de la ficha: lo aprobado ("Resumen") y "Estudios y labs" (decisión del dueño).
-  const [pestana, setPestana] = useState<"resumen" | "estudios">("resumen");
+  // «Comparar» desde «Resultado de la cirugía»: abre la comparativa de las placas con ese control.
+  const [pedidoComparar, setPedidoComparar] = useState<{ control: string; n: number } | null>(null);
   const [ocupado, iniciar] = useTransition();
   const [modalAgregar, setModalAgregar] = useState(false);
   const [modalReasignar, setModalReasignar] = useState(false);
@@ -271,25 +266,18 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
   const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(
     () => new Set(p.pendientes.filter((x) => x.nuevo).map((x) => x.id)),
   );
-  const idMas = useId();
   const idPendientes = useId();
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
   // Hora en que se abrió la ficha: «desde hace…» y el siguiente paso con lo palomeado aquí.
   const [abiertaEn] = useState(() => new Date());
 
-  // «Más» monta su contenido la primera vez que se abre (registro de cambios, etc.) y lo conserva
-  // mientras se pliega con el resorte.
-  const [masMontado, setMasMontado] = useState(false);
-  // Al cambiar de paciente (flechas en el inspector), la ficha vuelve al «Resumen». «Más» queda
-  // como se dejó (antes se volvía a plegar; ahora se recuerda como protocolo y pendientes).
+  // Al pasar a otro paciente sin cerrar la tarjeta: lo nuevo es lo de ese paciente.
   const [visto, setVisto] = useState(p.estancia_id);
   if (visto !== p.estancia_id) {
     setVisto(p.estancia_id);
-    setMasMontado(false);
-    setPestana("resumen");
+    setPedidoComparar(null);
     setNuevosAlAbrir(new Set(p.pendientes.filter((x) => x.nuevo).map((x) => x.id)));
   }
-  if (mas && !masMontado && visto === p.estancia_id) setMasMontado(true);
 
   // Al abrir la ficha, los pendientes nuevos (puestos por otra persona) quedan vistos.
   const vistosDe = useRef<string | null>(null);
@@ -374,7 +362,8 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     }, 100);
     return soltar;
   }, [p.pendientes]);
-  const { lista: fotosPendientes } = useFotosDePendientes(p.estancia_id);
+  const lecturaFotos = useFotosDePendientes(p.estancia_id);
+  const { lista: fotosPendientes, error: errorFotos, recargar: recargarFotos } = lecturaFotos;
   const rxControl: RenglonProtocolo[] = [
     ...(historial?.otros ?? [])
       .filter((r) => r.tipo === "rx_control")
@@ -441,6 +430,9 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     abiertosOtros.length,
     abiertosOtros.filter((x) => x.prioritario).length,
   );
+  // Sin foto de la lesión (1129): «No aplica» (lesiones que no requieren estudio) o «Ingresó sin
+  // estudio · motivo» (su radiografía sigue abierta con el motivo que se dio al ingresar).
+  const huecoLesion = huecoDeLesion(p.pendientes, historial?.protocolo ?? []);
   const renglonDetalle =
     detalle === null
       ? null
@@ -751,334 +743,163 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
     });
   }
 
-  return (
-    <div className={clases("flex flex-col", enInspector ? "gap-3.5" : "gap-4 pb-4")}>
-      {!enInspector ? (
-        <div className="flex items-center gap-3 px-1 pt-1">
-          <CajaCama cama={p.cama} ajena={camaAjena(p)} fuera={!!p.fuera} espera={p.espera_cama} />
-          <div className="flex min-w-0 flex-col">
-            <h2 className="truncate text-titulo-2 font-bold text-texto select-text">
-              {p.paciente.nombre}
-            </h2>
-            <p className="truncate text-subencabezado text-texto-secundario">{lineaIdentidad(p)}</p>
-          </div>
-        </div>
-      ) : null}
+  // Bloques de la tarjeta: el de estudios se abre «de momento» desde la placa o el detalle.
+  function abrirBloque(s: "estudios") {
+    secciones.abrirDeMomento(s);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document
+          .querySelector(`[data-ficha-tarjeta="${p.estancia_id}"] [data-seccion-ficha="${s}"]`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      ),
+    );
+  }
 
-      <div className="flex flex-col gap-1 px-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">{alergiasLinea}</div>
-        {/* El estado a la vista. Ya no se cambia a mano (Ángel, 3 dic, 0422): cambia solo. */}
-        <p
-          data-estado-ficha=""
-          className="flex min-w-0 items-center gap-2 text-subencabezado text-texto-secundario"
-        >
-          {/* «Recién ingresado» es una marca que convive con el estado (Ángel, 4 dic). */}
-          {p.recienIngresado ? <MarcaRecienIngresado /> : null}
-          <span className="min-w-0 truncate">
-            <span className="font-semibold text-texto" suppressHydrationWarning>
-              {textoEstadoProgramado(
-                ETIQUETA_ESTADO[p.estadoEfectivo],
-                p.estadoEfectivo,
-                p.quirofano,
-                p.cirugia?.fecha_programada,
-                abiertaEn,
-                false,
-              )}
-            </span>
-            {p.estado_motivo && (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
-              ? ` · ${p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo}`
-              : ""}
-          </span>
-        </p>
-        {/* Operado tal día, tal procedimiento; y la suspensión vigente (E1, Q3B). */}
-        <QuirofanoEnFicha q={p.quirofano} pendientes={p.pendientes} />
-        {/* Programado al que le salió algo serio: sigue programado; la burbuja se cierra (0640). */}
-        <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
-        {/* Programado con Hb para transfundir o glucosa no operable (0960): letrero rojo, sin desprogramar. */}
-        <LetreroLabsAlterados
-          motivos={p.labs_alterados?.alterado ? p.labs_alterados.motivos.map((m) => m.texto) : null}
-        />
-        {/* «Programar de todos modos» vigente (0960): quién, por qué y con qué valor. */}
-        {leyendaLabsAlterados(p.protocolo) ? (
-          <EnlaceTransicion
-            href={`/censo/${p.estancia_id}/sin-protocolo`}
-            transicion="presentar"
-            data-marca-labs-alterados=""
-            className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
-          >
-            <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
-            <span className="min-w-0">{leyendaLabsAlterados(p.protocolo)}</span>
-          </EnlaceTransicion>
-        ) : null}
-        {/* Camino 2 (0641): la marca visible, o la salida discreta para jefe y médicos de base. */}
-        {leyendaSinProtocolo(p.protocolo) ? (
-          <EnlaceTransicion
-            href={`/censo/${p.estancia_id}/sin-protocolo`}
-            transicion="presentar"
-            data-marca-sin-protocolo=""
-            className="flex items-start gap-1.5 text-subencabezado font-semibold text-naranja-texto"
-          >
-            <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
-            <span className="min-w-0">
-              {leyendaSinProtocolo(p.protocolo)}
-              <span className="block font-normal text-texto-secundario">
-                Le falta:{" "}
-                {(p.protocolo?.sin_protocolo_completo?.faltan ?? []).map((m) => m.texto).join(", ")}
-              </span>
-            </span>
-          </EnlaceTransicion>
-        ) : null}
-        {ofrecerSinProtocolo(p.protocolo, piso.rol) ? (
-          <EnlaceTransicion
-            href={`/censo/${p.estancia_id}/sin-protocolo`}
-            transicion="presentar"
-            data-programar-sin-protocolo=""
-            className="self-start text-pie font-semibold text-acento"
-          >
-            {accionSinProtocolo(p.protocolo)}…
-          </EnlaceTransicion>
-        ) : null}
-        {p.grave ? (
-          <p className="flex items-center gap-1.5 text-subencabezado font-semibold text-rojo-texto">
-            <Icono nombre="atencion" tamano={15} grosor={2.4} />
-            <span className="min-w-0">Grave{p.grave_motivo ? ` · ${p.grave_motivo}` : ""}</span>
-          </p>
-        ) : null}
-        {(["vpo", "vpa"] as const).map((k) => {
-          const v = p.valoraciones[k];
-          if (v?.resultado !== "no_apto") return null;
-          return (
-            <p
-              key={k}
-              className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
-            >
-              <Icono nombre="estetoscopio" tamano={15} grosor={2.2} className="mt-0.5 shrink-0" />
-              <span className="min-w-0">
-                {k.toUpperCase()} no apto{v.nota ? `: ${v.nota}` : " (sin motivo escrito)"}
-              </span>
-            </p>
-          );
-        })}
-        {/* «Se opera aceptando el riesgo»: entra como urgencia, con la nota del jefe. */}
-        {urgencia ? (
-          <p
-            data-urgencia-ficha=""
-            className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
-          >
-            <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
-            <span className="min-w-0">
-              Urgencia · se opera aceptando el riesgo: {urgencia.nota}
-            </span>
-          </p>
-        ) : null}
-        {pelota ? (
-          <p data-pelota-ficha={pelota.pelota} className="text-subencabezado text-texto-secundario">
-            <span className="font-semibold text-texto" suppressHydrationWarning>
-              {pelota.texto}
-            </span>
-            <span suppressHydrationWarning>
-              {` · ${pelota.detalle}`}
-              {totalPelota ? ` · ${totalPelota}` : ""}
-            </span>
-          </p>
-        ) : null}
-        {antiguas.map((a) => (
-          <p
-            key={a.tipo}
-            data-valoracion-antigua-ficha={a.tipo}
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 text-subencabezado text-amarillo-texto"
-          >
-            <span className="flex min-w-0 items-center gap-1.5">
-              <Icono nombre="estetoscopio" tamano={15} grosor={2.2} className="shrink-0" />
-              {a.texto}
-            </span>
-            {piso.rol ? (
-              <button
-                type="button"
-                disabled={ocupado}
-                onClick={() => pedirRevaloracion(a.tipo)}
-                className="min-h-11 font-semibold text-acento active:opacity-60 disabled:opacity-40"
-              >
-                Pedir revaloración
-              </button>
-            ) : null}
-          </p>
-        ))}
-      </div>
+  const botonPaso = (
+    <BotonSiguientePaso
+      paso={
+        // El jefe y el médico de base asignan primero (completar es secundario, 1000).
+        (piso.rol === "medico_base" || piso.rol === "jefe") && paso.accion === "resolver_pendientes"
+          ? { ...paso, texto: paso.texto.replace(/^Resolver/, "Asignar") }
+          : paso
+      }
+      estanciaId={p.estancia_id}
+      alTocar={paso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
+      ocupado={ocupado}
+    />
+  );
 
-      {/* Arriba de todo lo demás: lo que dejó la valoración, escrito a mano (entrega 1). */}
-      <Recomendaciones
-        recomendaciones={recomendaciones}
-        acciones={
-          piso.rol
-            ? recomendaciones.map((r) => (
-                <EditarRecomendaciones
-                  key={r.valoracionId}
-                  recomendacion={r}
-                  paciente={p.paciente.nombre}
-                />
-              ))
-            : null
-        }
-      />
+  const labsResumen = [
+    p.labs.hb ? `Hb ${p.labs.hb.valor.toFixed(1)}` : null,
+    p.labs.tp ? `TP ${p.labs.tp.valor.toFixed(1)}` : null,
+    p.labs.hb ? fechaCorta(p.labs.hb.tomado_en) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const resumenValoracion = (["vpo", "vpa"] as const)
+    .map((k) => {
+      const v = p.valoraciones[k];
+      return `${k.toUpperCase()} ${v ? ETIQUETA_RESULTADO_VALORACION[v.resultado].toLowerCase() : "sin valoración"}`;
+    })
+    .join(" · ");
 
-      {p.fuera ? (
-        <TarjetaFuera
-          f={p.fuera}
-          estanciaId={p.estancia_id}
-          nombre={p.paciente.nombre}
-          cama={p.cama}
-        />
-      ) : null}
-      {p.espera_cama ? (
-        <TarjetaEspera
-          e={p.espera_cama}
-          estanciaId={p.estancia_id}
-          nombre={p.paciente.nombre}
-          reloj={
-            p.relojMeta && p.meta_tiempo
-              ? {
-                  nombre: p.relojMeta.nombre,
-                  horas: p.relojMeta.horas,
-                  meta: Number(p.meta_tiempo.horas_rojo),
-                  nivel: p.relojMeta.nivel,
-                }
-              : null
+  // Lo que se repite (0599): su tira, las omisiones y sus controles, al pie de «Pendientes».
+  const series = (
+    <SeccionSeries
+      estanciaId={p.estancia_id}
+      version={p.pendientes.map((x) => x.id).join(",")}
+      alVerEvolucion={setSerieAbierta}
+    />
+  );
+
+  const bloques: { clave: string; nodo: ReactNode }[] = [
+    {
+      clave: "pendientes",
+      nodo: (
+        <SeccionPlegableFicha
+          seccion="pendientes"
+          icono="lista"
+          color="naranja"
+          pie={series}
+          secciones={secciones}
+          // Abierta, la cuenta en el título y cómo se usa; plegada, cuántos y cuántos
+          // prioritarios (en rojo, como su marca), sin repetir la cuenta.
+          titulo={
+            secciones.abierta("pendientes") ? `Pendientes · ${abiertosOtros.length}` : "Pendientes"
           }
-        />
-      ) : null}
-
-      <ControlSegmentado
-        etiqueta="Secciones de la ficha"
-        valor={pestana}
-        alCambiar={(v) => setPestana(v as "resumen" | "estudios")}
-        anchoCompleto
-        opciones={[
-          { valor: "resumen", etiqueta: "Resumen" },
-          {
-            valor: "estudios",
-            etiqueta: (
-              <span className="inline-flex items-center gap-1.5">
-                Estudios y labs
-                {totalAdjuntos(p) > 0 ? (
-                  <span className="inline-flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-relleno-fuerte px-1 text-leyenda-2 font-semibold tabular-nums">
-                    {totalAdjuntos(p)}
+          etiqueta={`Pendientes · ${abiertosOtros.length}`}
+          resumen={
+            !secciones.abierta("pendientes") ? (
+              <>
+                {resumenDePendientes.texto}
+                {resumenDePendientes.prioritarios ? (
+                  <span data-resumen-prioritarios="" className="font-semibold text-rojo-texto">
+                    {` · ${resumenDePendientes.prioritarios}`}
                   </span>
                 ) : null}
-              </span>
-            ),
-            etiquetaAccesible:
-              totalAdjuntos(p) > 0
-                ? `Estudios y laboratorios, ${totalAdjuntos(p)} ${totalAdjuntos(p) === 1 ? "adjunto" : "adjuntos"}`
-                : "Estudios y laboratorios",
-          },
-        ]}
-      />
-
-      {pestana === "estudios" ? (
-        <div className="flex flex-col gap-6">
-          <Laboratorios p={p} />
-          <SeccionFotosDePendientes estanciaId={p.estancia_id} paciente={p.paciente.nombre} />
-          <SeccionAdjuntos p={p} />
-        </div>
-      ) : (
-        <>
-          <BotonSiguientePaso
-            paso={
-              // El jefe y el médico de base asignan primero (completar es secundario, 1000).
-              (piso.rol === "medico_base" || piso.rol === "jefe") &&
-              paso.accion === "resolver_pendientes"
-                ? { ...paso, texto: paso.texto.replace(/^Resolver/, "Asignar") }
-                : paso
-            }
-            estanciaId={p.estancia_id}
-            alTocar={paso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
-            ocupado={ocupado}
+              </>
+            ) : abiertosOtros.length > 0 ? (
+              // El jefe y el médico de base asignan (a1-ver-y-asignar).
+              piso.rol === "jefe" || piso.rol === "medico_base" ? (
+                "Toca para asignar"
+              ) : (
+                "Toca para resolver"
+              )
+            ) : null
+          }
+          textoResumen={lineaPendientes(resumenDePendientes)}
+        >
+          {abiertosOtros.length === 0 ? (
+            <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
+          ) : (
+            abiertosOtros.map((x) => {
+              const s = serieDePendiente(evolucion, x.id);
+              if (!s || !evolucion) return filaAbierta(x);
+              return [
+                filaAbierta(x, "after:hidden"),
+                <LineaDeSerie
+                  key={`serie-${x.id}`}
+                  serie={s}
+                  reloj={evolucion}
+                  alAbrir={() => setSerieAbierta(s.id)}
+                />,
+              ];
+            })
+          )}
+          <FilaDesdeElPase
+            historial={historial}
+            alAbrir={() => setVerOtros(true)}
+            agrupar={agruparCompletados}
           />
-          {paso.accion === "egresar" ? (
-            // Ya puede irse (0422): la causa de que siga se anota aparte (la alta demorada llega
-            // sola a las 24 h) y, si empeoró, «Actualizar hoy» lo regresa a en evolución.
-            <div className="-mt-2 flex flex-wrap items-center justify-center">
-              {p.estado !== "alta_demorada" ? (
-                <EnlaceTransicion
-                  href={`/censo/${p.estancia_id}/alta-demorada`}
-                  transicion="presentar"
-                  data-por-que-no-se-ha-ido=""
-                  className="px-3 py-2.5 text-subencabezado font-semibold text-acento"
-                >
-                  {p.estadoEfectivo === "alta_demorada"
-                    ? "¿Por qué no se ha ido?"
-                    : "¿No puede irse aún?"}
-                </EnlaceTransicion>
-              ) : null}
-              <EnlaceTransicion
-                href={`/censo/${p.estancia_id}/actualizar`}
-                transicion="presentar"
-                data-empeoro=""
-                className="px-3 py-2.5 text-subencabezado font-semibold text-acento"
-              >
-                ¿Empeoró? Actualizar hoy
-              </EnlaceTransicion>
-            </div>
-          ) : null}
-          {deAlta(p) ? <TarjetaDeAlta p={p} /> : null}
-          {p.manejo_conjunto ? <TarjetaManejoConjunto p={p} conjunto={p.manejo_conjunto} /> : null}
-          <AccionesFicha
-            p={p}
-            // La alta demorada guardada egresa con «Ya se fue» de su tarjeta (un solo botón, p20).
-            egresarEsPrincipal={paso.accion === "egresar" || esDemoraGuardada(p)}
-            alAgregar={() => setModalAgregar(true)}
-            alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
-            alAgregarPrioritario={
-              piso.esJefe
-                ? () =>
-                    setHojaPrioritario({
-                      tipo: "crear",
-                      estanciaId: p.estancia_id,
-                      p,
-                      operado: p.operado,
-                    })
-                : undefined
-            }
-          />
-          <BloquePrioritarioFicha
-            prioritarios={pendientes.flatMap((x) => (x.prioritario ? [x.prioritario] : []))}
-            soyResidente={pendientes.some((x) => x.prioritario?.soyResidente)}
-            ahora={abiertaEn.toISOString()}
-            extremo={
-              piso.esJefe
-                ? (x) => <QuitarPrioridad prioridadId={x.id} texto={textoDe(x)} />
-                : undefined
-            }
-          />
-          {p.anulableHasta ? (
-            <AnularIngreso
-              estanciaId={p.estancia_id}
-              anulableHasta={p.anulableHasta}
-              alAnular={() => {
-                piso.avisar({
-                  titulo: "Ingreso anulado",
-                  mensaje: `${p.paciente.nombre} · no cuenta en el censo ni en ninguna estadística`,
-                  icono: "deshacer",
-                  tono: "acento",
-                });
-                router.refresh();
-              }}
+          {otrosCompletados.length > 0 ? (
+            <FilaLista
+              icono="reloj"
+              colorIcono="gris"
+              titulo="Otros pendientes completados"
+              valor={String(completadosJuntos.length)}
+              onClick={() => setVerOtros(true)}
             />
           ) : null}
-
-          <div id={idPendientes} className="flex flex-col gap-4">
-            {errorHistorial && !historial ? (
-              // Lo abierto sigue a la vista (viene con el censo); falta lo ya hecho.
-              <ErrorDeLectura
-                que="lo ya hecho de sus pendientes"
-                error={errorHistorial}
-                alReintentar={recargarHistorial}
+          {anulados.length > 0 ? (
+            <FilaLista
+              icono="basura"
+              colorIcono="gris"
+              titulo={<span className="text-texto-secundario">Anulados</span>}
+              valor={String(anulados.length)}
+              onClick={() => setVerAnulados(true)}
+            />
+          ) : null}
+        </SeccionPlegableFicha>
+      ),
+    },
+    ...(rxControl.length > 0
+      ? [
+          {
+            clave: "resultado",
+            nodo: (
+              <ResultadoCirugia
+                secciones={secciones}
+                alComparar={(id) => setPedidoComparar((x) => ({ control: id, n: (x?.n ?? 0) + 1 }))}
+                filas={rxControl}
+                fotos={fotosPendientes ?? []}
+                filaAbierta={filaAbierta}
+                alAbrir={setDetalle}
+                estanciaId={p.estancia_id}
+                paciente={p.paciente.nombre}
               />
-            ) : null}
-            {protocolo.length > 0 ? (
+            ),
+          },
+        ]
+      : []),
+    ...(protocolo.length > 0
+      ? [
+          {
+            clave: "protocolo",
+            nodo: (
               <SeccionPlegableFicha
                 seccion="protocolo"
+                icono="portapapeles"
+                color="morado"
                 secciones={secciones}
                 titulo="Protocolo prequirúrgico"
                 etiqueta="Protocolo prequirúrgico"
@@ -1105,471 +926,800 @@ export function Ficha({ p, enInspector = false }: { p: PacienteDelCenso; enInspe
                   ),
                 )}
               </SeccionPlegableFicha>
-            ) : null}
-            {rxControl.length > 0 ? (
-              <ResultadoCirugia
-                filas={rxControl}
-                fotos={fotosPendientes ?? []}
-                filaAbierta={filaAbierta}
-                alAbrir={setDetalle}
-                estanciaId={p.estancia_id}
-                paciente={p.paciente.nombre}
+            ),
+          },
+        ]
+      : []),
+    {
+      clave: "laboratorios",
+      nodo: (
+        <SeccionPlegableFicha
+          seccion="laboratorios"
+          secciones={secciones}
+          titulo="Laboratorios"
+          etiqueta="Laboratorios"
+          icono="matraz"
+          color="rojo"
+          cuerpo="libre"
+          resumen={secciones.abierta("laboratorios") ? null : labsResumen || "Sin laboratorios"}
+        >
+          <Laboratorios p={p} />
+        </SeccionPlegableFicha>
+      ),
+    },
+    {
+      clave: "estudios",
+      nodo: (
+        <SeccionPlegableFicha
+          seccion="estudios"
+          secciones={secciones}
+          titulo="Estudios y documentos"
+          etiqueta="Estudios y documentos"
+          icono="camara"
+          color="azul"
+          cuerpo="libre"
+          resumen={
+            secciones.abierta("estudios")
+              ? null
+              : totalAdjuntos(p) > 0
+                ? `${totalAdjuntos(p)} ${totalAdjuntos(p) === 1 ? "estudio o documento" : "estudios y documentos"}`
+                : "Fotos de valoraciones y estudios"
+          }
+        >
+          <SeccionFotosDePendientes
+            estanciaId={p.estancia_id}
+            paciente={p.paciente.nombre}
+            fotos={lecturaFotos}
+          />
+          <SeccionAdjuntos p={p} />
+        </SeccionPlegableFicha>
+      ),
+    },
+    {
+      clave: "acciones",
+      nodo: (
+        <SeccionPlegableFicha
+          seccion="acciones"
+          secciones={secciones}
+          titulo="Acciones"
+          etiqueta="Acciones"
+          icono="mas"
+          color="gris"
+          cuerpo="libre"
+          resumen={
+            secciones.abierta("acciones")
+              ? null
+              : "Protocolo, formatos, corregir diagnóstico, grave, cama y más"
+          }
+        >
+          <Lista>
+            {/* «Iniciar protocolo quirúrgico» o «Volver a pedir el protocolo» (0510): lo que
+                falta o venció; lo ya pedido no se duplica. */}
+            <FilaAccion
+              href={`/censo/${p.estancia_id}/iniciar-protocolo`}
+              icono="tijeras"
+              color="azul"
+              titulo={TITULO_ACCION_PROTOCOLO[accionProtocolo(p)]}
+              detalle={
+                accionProtocolo(p) === "iniciar"
+                  ? "Laboratorios, ECG, tele de tórax, radiografía y valoraciones"
+                  : "Lo que falta o venció · sin duplicar lo pedido"
+              }
+            />
+            {/* Formatos imprimibles (0391): emitir sin pendiente o reimprimir. */}
+            <FilaLista
+              icono="imprimir"
+              colorIcono="azul"
+              titulo="Formatos"
+              detalle="Solicitudes, consentimiento, vale de material y hemoderivados"
+              chevron
+              onClick={() =>
+                piso.abrirFormatos({ estanciaId: p.estancia_id, paciente: p.paciente.nombre })
+              }
+            />
+            <FilaLista
+              icono="lapiz"
+              colorIcono="gris"
+              titulo="Corregir diagnóstico"
+              detalle={textoDiagnostico(p)}
+              onClick={() => setModalDx(true)}
+            />
+            {/* Alta voluntaria a la vista (Ángel, 3 dic): el egreso con ese tipo ya elegido;
+                si debe protocolo, se cierra como «ya no aplica» al egresar (0421). */}
+            <FilaAccion
+              href={`/censo/${p.estancia_id}/egreso?tipo=alta_voluntaria`}
+              icono="lapiz"
+              color="gris"
+              titulo="Alta voluntaria"
+              detalle="A petición del paciente o familiar · egreso"
+            />
+            {p.grave ? (
+              <FilaLista
+                icono="atencion"
+                colorIcono="gris"
+                titulo="Quitar grave"
+                detalle="Queda registrado a tu nombre"
+                onClick={quitarGrave}
+                deshabilitada={ocupado}
+              />
+            ) : (
+              // Un solo camino para marcar grave: el embudo (motivos de un toque u otro escrito).
+              <FilaAccion
+                href={`/censo/${p.estancia_id}/grave`}
+                icono="atencion"
+                color="rojo"
+                titulo="Marcar grave"
+                detalle="Con motivo"
+              />
+            )}
+            <FilaAccion
+              href={`/censo/${p.estancia_id}/cama`}
+              icono="cama"
+              color="azul"
+              titulo="Cambiar de cama"
+              detalle={textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)}
+            />
+            <FilaAccion
+              href={`/censo/${p.estancia_id}/tercer-nivel`}
+              icono="ambulancia"
+              color="naranja"
+              titulo="Traslado a otra unidad"
+              detalle={
+                p.envio_tercer_nivel
+                  ? `En curso${p.envio_tercer_nivel.destino ? ` · ${p.envio_tercer_nivel.destino}` : ""}${p.envio_tercer_nivel.folio ? ` · folio ${p.envio_tercer_nivel.folio}` : ""}`
+                  : "Fecha, hora y folio"
+              }
+            />
+            <FilaAccion
+              href={`/censo/${p.estancia_id}/otro-servicio`}
+              icono="edificio"
+              color="morado"
+              titulo="Otro servicio"
+              detalle={
+                p.manejo_conjunto
+                  ? `Ahora: ${textoManejoConjunto(p.manejo_conjunto)}`
+                  : "¿Manejo conjunto o pasa a su cargo?"
+              }
+            />
+            {p.manejo_conjunto || camaAjena(p) ? (
+              <FilaAccion
+                href={`/censo/${p.estancia_id}/regresa`}
+                icono="entrar"
+                color="azul"
+                titulo="Regresa a Ortopedia"
+                detalle={
+                  camaAjena(p)
+                    ? `Elige su cama de Ortopedia · ahora ${p.cama ?? "sin cama"}`
+                    : `Se queda en la ${p.cama ?? "misma"} o elige otra`
+                }
               />
             ) : null}
-            <SeccionPlegableFicha
-              seccion="pendientes"
-              secciones={secciones}
-              // Abierta, la cuenta en el título y cómo se usa; plegada, cuántos y cuántos
-              // prioritarios (en rojo, como su marca), sin repetir la cuenta.
-              titulo={
-                secciones.abierta("pendientes")
-                  ? `Pendientes · ${abiertosOtros.length}`
-                  : "Pendientes"
-              }
-              etiqueta={`Pendientes · ${abiertosOtros.length}`}
-              resumen={
-                !secciones.abierta("pendientes") ? (
-                  <>
-                    {resumenDePendientes.texto}
-                    {resumenDePendientes.prioritarios ? (
-                      <span data-resumen-prioritarios="" className="font-semibold text-rojo-texto">
-                        {` · ${resumenDePendientes.prioritarios}`}
-                      </span>
-                    ) : null}
-                  </>
-                ) : abiertosOtros.length > 0 ? (
-                  // El jefe y el médico de base asignan (a1-ver-y-asignar).
-                  piso.rol === "jefe" || piso.rol === "medico_base" ? (
-                    "Toca para asignar"
-                  ) : (
-                    "Toca para resolver"
-                  )
-                ) : null
-              }
-              textoResumen={lineaPendientes(resumenDePendientes)}
+          </Lista>
+          {piso.esJefe ? (
+            <Lista titulo="Solo el jefe">
+              <FilaLista
+                icono="persona"
+                colorIcono="indigo"
+                titulo="Reasignar médico tratante"
+                detalle={`Ahora: ${p.medico_tratante?.nombre ?? "sin asignar"}${p.tratanteTemporal ? " (temporal)" : ""}`}
+                onClick={() => setModalReasignar(true)}
+              />
+              <FilaLista
+                icono="deshacer"
+                colorIcono="gris"
+                titulo="Retirar por error"
+                detalle="Sale del censo sin egreso; se puede restituir"
+                onClick={() => setModalRetirar(true)}
+              />
+            </Lista>
+          ) : null}
+          <div className="px-2">
+            <Boton
+              icono="copiar"
+              variante="tintado"
+              ancho="completo"
+              onClick={() => void copiar(textoCopia(p), "Datos del paciente copiados")}
             >
-              {abiertosOtros.length === 0 ? (
-                <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
-              ) : (
-                abiertosOtros.map((x) => {
-                  const s = serieDePendiente(evolucion, x.id);
-                  if (!s || !evolucion) return filaAbierta(x);
-                  return [
-                    filaAbierta(x, "after:hidden"),
-                    <LineaDeSerie
-                      key={`serie-${x.id}`}
-                      serie={s}
-                      reloj={evolucion}
-                      alAbrir={() => setSerieAbierta(s.id)}
-                    />,
-                  ];
-                })
-              )}
-              <FilaDesdeElPase
-                historial={historial}
-                alAbrir={() => setVerOtros(true)}
-                agrupar={agruparCompletados}
-              />
-              {otrosCompletados.length > 0 ? (
-                <FilaLista
-                  icono="reloj"
-                  colorIcono="gris"
-                  titulo="Otros pendientes completados"
-                  valor={String(completadosJuntos.length)}
-                  onClick={() => setVerOtros(true)}
-                />
-              ) : null}
-              {anulados.length > 0 ? (
-                <FilaLista
-                  icono="basura"
-                  colorIcono="gris"
-                  titulo={<span className="text-texto-secundario">Anulados</span>}
-                  valor={String(anulados.length)}
-                  onClick={() => setVerAnulados(true)}
-                />
-              ) : null}
-            </SeccionPlegableFicha>
-            {/* Lo que se repite (0599): su tira, las omisiones y sus controles. */}
-            <SeccionSeries
-              estanciaId={p.estancia_id}
-              version={p.pendientes.map((x) => x.id).join(",")}
-              alVerEvolucion={setSerieAbierta}
-            />
+              Copiar datos
+            </Boton>
           </div>
-          {/* Las hojas de fotos comparten lo abierto (una apertura por foto); al cerrarse todas,
-              se libera la memoria. */}
-          <ProveedorImagenes
-            activo={verOtros || verAnulados || detalle !== null || serieAbierta !== null}
-          >
-            <OtrosCompletados
-              abierto={verOtros}
-              alCerrar={() => setVerOtros(false)}
-              otros={otrosCompletados}
-              alElegir={(r) => setDetalle(r.id)}
-              paciente={p.paciente.nombre}
-              historial={historial}
-              evolucion={evolucion}
-              alVerSerie={setSerieAbierta}
+        </SeccionPlegableFicha>
+      ),
+    },
+    {
+      clave: "valoraciones",
+      nodo: (
+        <SeccionPlegableFicha
+          seccion="valoraciones"
+          secciones={secciones}
+          titulo="Valoraciones"
+          etiqueta="Valoraciones"
+          icono="estetoscopio"
+          color="indigo"
+          cuerpo="libre"
+          resumen={secciones.abierta("valoraciones") ? null : resumenValoracion}
+        >
+          <Valoraciones p={p} />
+          {p.relojMeta && p.meta_tiempo ? (
+            <div className="esquina-continua mx-2 flex items-center gap-4 rounded-grupo bg-relleno-suave p-4">
+              <RelojFractura
+                horas={Math.round(p.relojMeta.horas)}
+                amarillo={Number(p.meta_tiempo.horas_amarillo)}
+                rojo={Number(p.meta_tiempo.horas_rojo)}
+                tamano={56}
+              />
+              <div className="min-w-0">
+                <p className="text-encabezado text-texto">{p.relojMeta.nombre}</p>
+                <p className="text-pie text-texto-secundario">
+                  {p.relojMeta.detenido
+                    ? "Hasta la entrada a quirófano"
+                    : inicioRelojMeta(p) !== p.ingreso_en
+                      ? `Desde la llegada a urgencias (${horaCorta(inicioRelojMeta(p))})`
+                      : p.llegada_aproximada
+                        ? "Desde el ingreso (no se supo la llegada a urgencias)"
+                        : "Desde el ingreso"}{" "}
+                  · meta: cirugía antes de {Number(p.meta_tiempo.horas_rojo)} h
+                </p>
+              </div>
+            </div>
+          ) : null}
+        </SeccionPlegableFicha>
+      ),
+    },
+    {
+      clave: "datos",
+      nodo: (
+        <SeccionPlegableFicha
+          seccion="datos"
+          secciones={secciones}
+          titulo="Datos del paciente"
+          etiqueta="Datos del paciente"
+          icono="persona"
+          color="gris"
+          cuerpo="libre"
+          resumen={
+            secciones.abierta("datos")
+              ? null
+              : [
+                  p.paciente.tipo_sangre,
+                  `Ingreso ${fechaCorta(p.ingreso_en)}`,
+                  ETIQUETA_VIA[p.via_ingreso],
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+          }
+        >
+          <Lista>
+            <FilaLista
+              titulo="NSS"
+              valor={
+                <span className="select-text">
+                  {p.paciente.nss_completo ?? p.paciente.nss ?? "Provisional"}
+                </span>
+              }
+              accesorio={
+                p.paciente.nss ? (
+                  <button
+                    type="button"
+                    aria-label={`Copiar NSS ${p.paciente.nss}`}
+                    onClick={() =>
+                      void copiar(p.paciente.nss_completo ?? p.paciente.nss!, "NSS copiado")
+                    }
+                    className="boton-resorte relative -mr-1 inline-flex size-8 items-center justify-center rounded-full text-acento after:absolute after:-inset-1.5 after:content-[''] hover:bg-relleno"
+                  >
+                    <Icono nombre="copiar" tamano={16} />
+                  </button>
+                ) : undefined
+              }
             />
-            <OtrosCompletados
-              abierto={verAnulados}
-              alCerrar={() => setVerAnulados(false)}
-              otros={anulados}
-              alElegir={(r) => setDetalle(r.id)}
-              paciente={p.paciente.nombre}
-              titulo="Anulados"
+            <FilaLista titulo="Agregado" valor={p.paciente.agregado ?? "—"} />
+            <FilaLista
+              titulo="Cama"
+              valor={textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)}
             />
-            <DetallePendiente
-              r={renglonDetalle}
-              alCerrar={() => setDetalle(null)}
-              estanciaId={p.estancia_id}
-              paciente={p.paciente.nombre}
-              alCambiar={() => {
-                recargarHistorial();
-                router.refresh();
-              }}
-              alVerEstudios={() => {
-                setDetalle(null);
-                setVerOtros(false);
-                setPestana("estudios");
-              }}
-              reloj={evolucion}
+            <FilaLista
+              titulo="Ingreso"
+              valor={`${fechaCorta(p.ingreso_en)} ${hora(p.ingreso_en)} · ${ETIQUETA_VIA[p.via_ingreso]}`}
             />
-            <HojaEvolucion
-              serie={evolucion?.series.find((s) => s.id === serieAbierta) ?? null}
-              reloj={evolucion}
-              alCerrar={() => setSerieAbierta(null)}
-              alAnular={() => {
-                recargarEvolucion();
-                recargarHistorial();
-              }}
+            {p.ingreso?.por?.nombre ? (
+              // Quién lo ingresó; si es residente, con su grado y guardia ("R2 · Guardia A").
+              <FilaLista
+                titulo="Ingresó"
+                valor={p.ingreso.por.nombre}
+                detalle={detalles[p.ingreso.por.id]}
+              />
+            ) : null}
+            <FilaLista
+              titulo="Médico tratante"
+              valor={p.medico_tratante?.nombre ?? "Sin asignar"}
+              detalle={
+                p.suplenciaTexto ??
+                (p.tratanteTemporal && p.medico_tratante
+                  ? [detalles[p.medico_tratante.id], "temporal"].filter(Boolean).join(" · ")
+                  : undefined)
+              }
             />
-          </ProveedorImagenes>
+            <FilaLista
+              titulo="Estado"
+              valor={ETIQUETA_ESTADO[p.estadoEfectivo]}
+              detalle={
+                [
+                  p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo,
+                  `desde ${fechaCorta(p.estado_desde)}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || undefined
+              }
+            />
+            {p.comorbilidades.length > 0 ? (
+              <FilaLista
+                titulo="Crónicas"
+                valor={[...p.comorbilidades, p.comorbilidad_otra].filter(Boolean).join(", ")}
+              />
+            ) : null}
+            {p.estudios_imagen.length > 0 ? (
+              <FilaLista titulo="Imagen" valor={p.estudios_imagen.join(", ")} />
+            ) : null}
+            {p.paciente.tipo_sangre ? (
+              <FilaLista titulo="Tipo de sangre" valor={p.paciente.tipo_sangre} />
+            ) : null}
+            {p.manejo_inicial ? (
+              <FilaLista titulo="Manejo inicial" detalle={p.manejo_inicial} />
+            ) : null}
+            {p.tratamiento_requerido ? (
+              <FilaLista titulo="Requiere" detalle={p.tratamiento_requerido} />
+            ) : null}
+          </Lista>
+          {p.salidas_unidad?.length ? (
+            <Lista titulo={`Salidas de la unidad · ${p.salidas_unidad.length}`}>
+              {p.salidas_unidad.map((x) => (
+                <FilaLista
+                  key={x.id}
+                  icono="salir"
+                  colorIcono="gris"
+                  titulo={queYDonde(x)}
+                  detalle={[
+                    textoHistorialSalida(x),
+                    x.creado_por?.nombre ? `salida: ${x.creado_por.nombre}` : null,
+                    x.cierre === "regreso" && x.cerrada_por?.nombre
+                      ? `regreso: ${x.cerrada_por.nombre}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
+              ))}
+            </Lista>
+          ) : null}
+        </SeccionPlegableFicha>
+      ),
+    },
+    {
+      clave: "registro",
+      nodo: (
+        <SeccionPlegableFicha
+          seccion="registro"
+          secciones={secciones}
+          titulo="Registro de cambios"
+          etiqueta="Registro de cambios"
+          icono="reloj"
+          color="gris"
+          cuerpo="libre"
+          montarAlAbrir
+          resumen={secciones.abierta("registro") ? null : "Lo que ha cambiado en el internamiento"}
+        >
+          <Registro estanciaId={p.estancia_id} />
+        </SeccionPlegableFicha>
+      ),
+    },
+  ];
+  const clavesBloques = bloques.map((b) => b.clave as SeccionFicha);
 
-          <p className="px-1 text-subencabezado text-texto-secundario">
+  return (
+    <div className="flex flex-col" data-ficha-tarjeta={p.estancia_id}>
+      {/* Arriba: quién es, qué tiene y su placa (maqueta: «Antes/después arriba»). En lo angosto
+          (Ángel, 18 dic, maqueta «A · Placa arriba»): identificación, placas y luego el botón azul
+          con las acciones rápidas; todo cabe en la primera pantalla del teléfono, así que
+          «Agregar pendiente» sigue a la vista y a un toque al abrir (ronda de ingreso, punto 15). */}
+      <div className="@container border-b border-separador bg-superficie px-4 py-4 sm:px-5">
+        <div className="grid gap-4 [grid-template-areas:'ident'_'placas'_'paso'] @min-[46rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] @min-[46rem]:gap-x-5 @min-[46rem]:[grid-template-areas:'ident_placas'_'paso_placas']">
+          <div className="flex min-w-0 flex-col gap-2.5 [grid-area:ident]">
+            <div className="flex items-center gap-3">
+              <CajaCama
+                cama={p.cama}
+                ajena={camaAjena(p)}
+                fuera={!!p.fuera}
+                espera={p.espera_cama}
+              />
+              <div className="flex min-w-0 flex-col">
+                <h2 className="text-titulo-2 leading-tight font-bold text-texto select-text">
+                  {p.paciente.nombre}
+                </h2>
+                <p className="text-subencabezado text-texto-secundario">{lineaIdentidad(p)}</p>
+              </div>
+            </div>
             <button
               type="button"
               aria-label={`Corregir diagnóstico: ${textoDiagnostico(p)}`}
               onClick={() => setModalDx(true)}
-              className="inline text-left select-text hover:text-texto"
+              className="text-left text-titulo-3 leading-snug font-semibold text-texto select-text hover:text-acento"
               data-diagnostico=""
             >
               {textoDiagnostico(p)}
             </button>
-            {p.medico_tratante?.nombre ? ` · ${p.medico_tratante.nombre}` : ""}
-          </p>
-
-          {totalAdjuntos(p) > 0 ? (
-            // Acceso rápido sin cambiar de pestaña; no descarga nada hasta que se toca.
-            <TiraEstudios
-              key={p.estancia_id}
-              estanciaId={p.estancia_id}
-              conteo={p.adjuntos}
-              esJefe={piso.esJefe}
-              className="px-1"
-            />
-          ) : null}
-
-          <button
-            type="button"
-            aria-expanded={mas}
-            aria-controls={idMas}
-            onClick={() => secciones.alternar("mas")}
-            className="esquina-continua boton-resorte flex min-h-fila w-full items-center gap-3 rounded-grupo bg-superficie px-4 text-left"
-          >
-            <span className="flex-1 text-encabezado font-semibold text-texto">Más</span>
-            <span className="truncate text-pie text-texto-secundario">
-              protocolo, alta voluntaria, grave, cama, valoraciones, datos
-            </span>
-            <FlechaPlegable abierta={mas} animar={secciones.animar("mas")} />
-          </button>
-
-          {/* Crece en su lugar con el mismo resorte que protocolo y pendientes. Plegado no ocupa el
-              hueco de la columna (margen negativo; el primer grupo lo devuelve al abrir). */}
-          <div
-            id={idMas}
-            className={clases(
-              clasesCuerpoPlegable(mas, secciones.animar("mas")),
-              enInspector ? "-mt-3.5" : "-mt-4",
-            )}
-          >
-            {masMontado ? (
-              <div
-                className={clases(
-                  "flex min-h-0 flex-col gap-6 overflow-hidden",
-                  enInspector ? "[&>:first-child]:mt-3.5" : "[&>:first-child]:mt-4",
-                )}
+            <div className="flex flex-col gap-1">
+              {/* El estado a la vista. Ya no se cambia a mano (Ángel, 3 dic, 0422): cambia solo. */}
+              <p
+                data-estado-ficha=""
+                className="flex min-w-0 items-center gap-2 text-subencabezado text-texto-secundario"
               >
-                <Lista titulo="Acciones">
-                  {/* «Iniciar protocolo quirúrgico» o «Volver a pedir el protocolo» (0510): lo que
-                      falta o venció; lo ya pedido no se duplica. */}
-                  <FilaAccion
-                    href={`/censo/${p.estancia_id}/iniciar-protocolo`}
-                    icono="tijeras"
-                    color="azul"
-                    titulo={TITULO_ACCION_PROTOCOLO[accionProtocolo(p)]}
-                    detalle={
-                      accionProtocolo(p) === "iniciar"
-                        ? "Laboratorios, ECG, tele de tórax, radiografía y valoraciones"
-                        : "Lo que falta o venció · sin duplicar lo pedido"
-                    }
-                  />
-                  {/* Formatos imprimibles (0391): emitir sin pendiente o reimprimir. */}
-                  <FilaLista
-                    icono="imprimir"
-                    colorIcono="azul"
-                    titulo="Formatos"
-                    detalle="Solicitudes, consentimiento, vale de material y hemoderivados"
-                    chevron
-                    onClick={() =>
-                      piso.abrirFormatos({ estanciaId: p.estancia_id, paciente: p.paciente.nombre })
-                    }
-                  />
-                  <FilaLista
-                    icono="lapiz"
-                    colorIcono="gris"
-                    titulo="Corregir diagnóstico"
-                    detalle={textoDiagnostico(p)}
-                    onClick={() => setModalDx(true)}
-                  />
-                  {/* Alta voluntaria a la vista (Ángel, 3 dic): el egreso con ese tipo ya elegido;
-                      si debe protocolo, se cierra como «ya no aplica» al egresar (0421). */}
-                  <FilaAccion
-                    href={`/censo/${p.estancia_id}/egreso?tipo=alta_voluntaria`}
-                    icono="lapiz"
-                    color="gris"
-                    titulo="Alta voluntaria"
-                    detalle="A petición del paciente o familiar · egreso"
-                  />
-                  {p.grave ? (
-                    <FilaLista
-                      icono="atencion"
-                      colorIcono="gris"
-                      titulo="Quitar grave"
-                      detalle="Queda registrado a tu nombre"
-                      onClick={quitarGrave}
-                      deshabilitada={ocupado}
-                    />
-                  ) : (
-                    // Un solo camino para marcar grave: el embudo (motivos de un toque u otro escrito).
-                    <FilaAccion
-                      href={`/censo/${p.estancia_id}/grave`}
-                      icono="atencion"
-                      color="rojo"
-                      titulo="Marcar grave"
-                      detalle="Con motivo"
-                    />
-                  )}
-                  <FilaAccion
-                    href={`/censo/${p.estancia_id}/cama`}
-                    icono="cama"
-                    color="azul"
-                    titulo="Cambiar de cama"
-                    detalle={textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)}
-                  />
-                  <FilaAccion
-                    href={`/censo/${p.estancia_id}/tercer-nivel`}
-                    icono="ambulancia"
-                    color="naranja"
-                    titulo="Traslado a otra unidad"
-                    detalle={
-                      p.envio_tercer_nivel
-                        ? `En curso${p.envio_tercer_nivel.destino ? ` · ${p.envio_tercer_nivel.destino}` : ""}${p.envio_tercer_nivel.folio ? ` · folio ${p.envio_tercer_nivel.folio}` : ""}`
-                        : "Fecha, hora y folio"
-                    }
-                  />
-                  <FilaAccion
-                    href={`/censo/${p.estancia_id}/otro-servicio`}
-                    icono="edificio"
-                    color="morado"
-                    titulo="Otro servicio"
-                    detalle={
-                      p.manejo_conjunto
-                        ? `Ahora: ${textoManejoConjunto(p.manejo_conjunto)}`
-                        : "¿Manejo conjunto o pasa a su cargo?"
-                    }
-                  />
-                  {p.manejo_conjunto || camaAjena(p) ? (
-                    <FilaAccion
-                      href={`/censo/${p.estancia_id}/regresa`}
-                      icono="entrar"
-                      color="azul"
-                      titulo="Regresa a Ortopedia"
-                      detalle={
-                        camaAjena(p)
-                          ? `Elige su cama de Ortopedia · ahora ${p.cama ?? "sin cama"}`
-                          : `Se queda en la ${p.cama ?? "misma"} o elige otra`
-                      }
-                    />
-                  ) : null}
-                </Lista>
-
-                {piso.esJefe ? (
-                  <Lista titulo="Solo el jefe">
-                    <FilaLista
-                      icono="persona"
-                      colorIcono="indigo"
-                      titulo="Reasignar médico tratante"
-                      detalle={`Ahora: ${p.medico_tratante?.nombre ?? "sin asignar"}${p.tratanteTemporal ? " (temporal)" : ""}`}
-                      onClick={() => setModalReasignar(true)}
-                    />
-                    <FilaLista
-                      icono="deshacer"
-                      colorIcono="gris"
-                      titulo="Retirar por error"
-                      detalle="Sale del censo sin egreso; se puede restituir"
-                      onClick={() => setModalRetirar(true)}
-                    />
-                  </Lista>
-                ) : null}
-
-                <Valoraciones p={p} />
-
-                {p.relojMeta && p.meta_tiempo ? (
-                  <div className="esquina-continua flex items-center gap-4 rounded-grupo bg-superficie p-4">
-                    <RelojFractura
-                      horas={Math.round(p.relojMeta.horas)}
-                      amarillo={Number(p.meta_tiempo.horas_amarillo)}
-                      rojo={Number(p.meta_tiempo.horas_rojo)}
-                      tamano={56}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-encabezado text-texto">{p.relojMeta.nombre}</p>
-                      <p className="text-pie text-texto-secundario">
-                        {p.relojMeta.detenido
-                          ? "Hasta la entrada a quirófano"
-                          : inicioRelojMeta(p) !== p.ingreso_en
-                            ? `Desde la llegada a urgencias (${horaCorta(inicioRelojMeta(p))})`
-                            : p.llegada_aproximada
-                              ? "Desde el ingreso (no se supo la llegada a urgencias)"
-                              : "Desde el ingreso"}{" "}
-                        · meta: cirugía antes de {Number(p.meta_tiempo.horas_rojo)} h
-                      </p>
-                    </div>
-                  </div>
-                ) : null}
-
-                {p.salidas_unidad?.length ? (
-                  <Lista titulo={`Salidas de la unidad · ${p.salidas_unidad.length}`}>
-                    {p.salidas_unidad.map((x) => (
-                      <FilaLista
-                        key={x.id}
-                        icono="salir"
-                        colorIcono="gris"
-                        titulo={queYDonde(x)}
-                        detalle={[
-                          textoHistorialSalida(x),
-                          x.creado_por?.nombre ? `salida: ${x.creado_por.nombre}` : null,
-                          x.cierre === "regreso" && x.cerrada_por?.nombre
-                            ? `regreso: ${x.cerrada_por.nombre}`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      />
-                    ))}
-                  </Lista>
-                ) : null}
-
-                <Lista titulo="Datos">
-                  <FilaLista
-                    titulo="NSS"
-                    valor={
-                      <span className="select-text">
-                        {p.paciente.nss_completo ?? p.paciente.nss ?? "Provisional"}
-                      </span>
-                    }
-                    accesorio={
-                      p.paciente.nss ? (
-                        <button
-                          type="button"
-                          aria-label={`Copiar NSS ${p.paciente.nss}`}
-                          onClick={() =>
-                            void copiar(p.paciente.nss_completo ?? p.paciente.nss!, "NSS copiado")
-                          }
-                          className="boton-resorte relative -mr-1 inline-flex size-8 items-center justify-center rounded-full text-acento after:absolute after:-inset-1.5 after:content-[''] hover:bg-relleno"
-                        >
-                          <Icono nombre="copiar" tamano={16} />
-                        </button>
-                      ) : undefined
-                    }
-                  />
-                  <FilaLista titulo="Agregado" valor={p.paciente.agregado ?? "—"} />
-                  <FilaLista
-                    titulo="Cama"
-                    valor={textoCama(p.cama, camaAjena(p), p.espera_cama, !!p.fuera)}
-                  />
-                  <FilaLista
-                    titulo="Ingreso"
-                    valor={`${fechaCorta(p.ingreso_en)} ${hora(p.ingreso_en)} · ${ETIQUETA_VIA[p.via_ingreso]}`}
-                  />
-                  {p.ingreso?.por?.nombre ? (
-                    // Quién lo ingresó; si es residente, con su grado y guardia ("R2 · Guardia A").
-                    <FilaLista
-                      titulo="Ingresó"
-                      valor={p.ingreso.por.nombre}
-                      detalle={detalles[p.ingreso.por.id]}
-                    />
-                  ) : null}
-                  <FilaLista
-                    titulo="Médico tratante"
-                    valor={p.medico_tratante?.nombre ?? "Sin asignar"}
-                    detalle={
-                      p.suplenciaTexto ??
-                      (p.tratanteTemporal && p.medico_tratante
-                        ? [detalles[p.medico_tratante.id], "temporal"].filter(Boolean).join(" · ")
-                        : undefined)
-                    }
-                  />
-                  <FilaLista
-                    titulo="Estado"
-                    valor={ETIQUETA_ESTADO[p.estadoEfectivo]}
-                    detalle={
-                      [
-                        p.estado === "alta_demorada"
-                          ? causaDeDemora(p.estado_motivo)
-                          : p.estado_motivo,
-                        `desde ${fechaCorta(p.estado_desde)}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ") || undefined
-                    }
-                  />
-                  {p.comorbilidades.length > 0 ? (
-                    <FilaLista
-                      titulo="Crónicas"
-                      valor={[...p.comorbilidades, p.comorbilidad_otra].filter(Boolean).join(", ")}
-                    />
-                  ) : null}
-                  {p.estudios_imagen.length > 0 ? (
-                    <FilaLista titulo="Imagen" valor={p.estudios_imagen.join(", ")} />
-                  ) : null}
-                  {p.paciente.tipo_sangre ? (
-                    <FilaLista titulo="Tipo de sangre" valor={p.paciente.tipo_sangre} />
-                  ) : null}
-                  {p.manejo_inicial ? (
-                    <FilaLista titulo="Manejo inicial" detalle={p.manejo_inicial} />
-                  ) : null}
-                  {p.tratamiento_requerido ? (
-                    <FilaLista titulo="Requiere" detalle={p.tratamiento_requerido} />
-                  ) : null}
-                </Lista>
-
-                <Registro estanciaId={p.estancia_id} />
-
-                <Boton
-                  icono="copiar"
-                  variante="tintado"
-                  ancho="completo"
-                  onClick={() => void copiar(textoCopia(p), "Datos del paciente copiados")}
+                {/* «Recién ingresado» es una marca que convive con el estado (Ángel, 4 dic). */}
+                {p.recienIngresado ? <MarcaRecienIngresado /> : null}
+                <span className="min-w-0 truncate">
+                  <span className="font-semibold text-texto" suppressHydrationWarning>
+                    {textoEstadoProgramado(
+                      ETIQUETA_ESTADO[p.estadoEfectivo],
+                      p.estadoEfectivo,
+                      p.quirofano,
+                      p.cirugia?.fecha_programada,
+                      abiertaEn,
+                      false,
+                    )}
+                  </span>
+                  {p.estado_motivo &&
+                  (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
+                    ? ` · ${p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo}`
+                    : ""}
+                </span>
+              </p>
+              {/* Operado tal día, tal procedimiento; y la suspensión vigente (E1, Q3B). */}
+              <QuirofanoEnFicha q={p.quirofano} pendientes={p.pendientes} />
+              {/* Programado al que le salió algo serio: sigue programado; la burbuja se cierra (0640). */}
+              <BurbujaReprogramar estanciaId={p.estancia_id} texto={p.sugerirReprogramar} />
+              {/* Programado con Hb para transfundir o glucosa no operable (0960): letrero rojo, sin desprogramar. */}
+              <LetreroLabsAlterados
+                motivos={
+                  p.labs_alterados?.alterado ? p.labs_alterados.motivos.map((m) => m.texto) : null
+                }
+              />
+              {/* «Programar de todos modos» vigente (0960): quién, por qué y con qué valor. */}
+              {leyendaLabsAlterados(p.protocolo) ? (
+                <EnlaceTransicion
+                  href={`/censo/${p.estancia_id}/sin-protocolo`}
+                  transicion="presentar"
+                  data-marca-labs-alterados=""
+                  className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
                 >
-                  Copiar datos
-                </Boton>
+                  <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
+                  <span className="min-w-0">{leyendaLabsAlterados(p.protocolo)}</span>
+                </EnlaceTransicion>
+              ) : null}
+              {/* Camino 2 (0641): la marca visible, o la salida discreta para jefe y médicos de base. */}
+              {leyendaSinProtocolo(p.protocolo) ? (
+                <EnlaceTransicion
+                  href={`/censo/${p.estancia_id}/sin-protocolo`}
+                  transicion="presentar"
+                  data-marca-sin-protocolo=""
+                  className="flex items-start gap-1.5 text-subencabezado font-semibold text-naranja-texto"
+                >
+                  <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
+                  <span className="min-w-0">
+                    {leyendaSinProtocolo(p.protocolo)}
+                    <span className="block font-normal text-texto-secundario">
+                      Le falta:{" "}
+                      {(p.protocolo?.sin_protocolo_completo?.faltan ?? [])
+                        .map((m) => m.texto)
+                        .join(", ")}
+                    </span>
+                  </span>
+                </EnlaceTransicion>
+              ) : null}
+              {ofrecerSinProtocolo(p.protocolo, piso.rol) ? (
+                <EnlaceTransicion
+                  href={`/censo/${p.estancia_id}/sin-protocolo`}
+                  transicion="presentar"
+                  data-programar-sin-protocolo=""
+                  className="self-start text-pie font-semibold text-acento"
+                >
+                  {accionSinProtocolo(p.protocolo)}…
+                </EnlaceTransicion>
+              ) : null}
+              {p.grave ? (
+                <p className="flex items-center gap-1.5 text-subencabezado font-semibold text-rojo-texto">
+                  <Icono nombre="atencion" tamano={15} grosor={2.4} />
+                  <span className="min-w-0">
+                    Grave{p.grave_motivo ? ` · ${p.grave_motivo}` : ""}
+                  </span>
+                </p>
+              ) : null}
+              {(["vpo", "vpa"] as const).map((k) => {
+                const v = p.valoraciones[k];
+                if (v?.resultado !== "no_apto") return null;
+                return (
+                  <p
+                    key={k}
+                    className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
+                  >
+                    <Icono
+                      nombre="estetoscopio"
+                      tamano={15}
+                      grosor={2.2}
+                      className="mt-0.5 shrink-0"
+                    />
+                    <span className="min-w-0">
+                      {k.toUpperCase()} no apto{v.nota ? `: ${v.nota}` : " (sin motivo escrito)"}
+                    </span>
+                  </p>
+                );
+              })}
+              {/* «Se opera aceptando el riesgo»: entra como urgencia, con la nota del jefe. */}
+              {urgencia ? (
+                <p
+                  data-urgencia-ficha=""
+                  className="flex items-start gap-1.5 text-subencabezado font-semibold text-rojo-texto"
+                >
+                  <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
+                  <span className="min-w-0">
+                    Urgencia · se opera aceptando el riesgo: {urgencia.nota}
+                  </span>
+                </p>
+              ) : null}
+              {pelota ? (
+                <p
+                  data-pelota-ficha={pelota.pelota}
+                  className="text-subencabezado text-texto-secundario"
+                >
+                  <span className="font-semibold text-texto" suppressHydrationWarning>
+                    {pelota.texto}
+                  </span>
+                  <span suppressHydrationWarning>
+                    {` · ${pelota.detalle}`}
+                    {totalPelota ? ` · ${totalPelota}` : ""}
+                  </span>
+                </p>
+              ) : null}
+              {antiguas.map((a) => (
+                <p
+                  key={a.tipo}
+                  data-valoracion-antigua-ficha={a.tipo}
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 text-subencabezado text-amarillo-texto"
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Icono nombre="estetoscopio" tamano={15} grosor={2.2} className="shrink-0" />
+                    {a.texto}
+                  </span>
+                  {piso.rol ? (
+                    <button
+                      type="button"
+                      disabled={ocupado}
+                      onClick={() => pedirRevaloracion(a.tipo)}
+                      className="min-h-11 font-semibold text-acento active:opacity-60 disabled:opacity-40"
+                    >
+                      Pedir revaloración
+                    </button>
+                  ) : null}
+                </p>
+              ))}
+              <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-subencabezado text-texto-secundario">
+                {p.medico_tratante?.nombre ? <span>{p.medico_tratante.nombre} ·</span> : null}
+                {alergiasLinea}
+              </p>
+            </div>
+          </div>
+          <div className="min-w-0 [grid-area:placas]">
+            <PlacasDelPaciente
+              key={p.estancia_id}
+              p={p}
+              fotos={fotosPendientes}
+              error={errorFotos}
+              alReintentar={recargarFotos}
+              huecoLesion={huecoLesion}
+              alIrAEstudios={() => abrirBloque("estudios")}
+              pedidoComparar={pedidoComparar}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2 self-end [grid-area:paso]">
+            {botonPaso}
+            {paso.accion === "egresar" ? (
+              // Ya puede irse (0422): la causa de que siga se anota aparte (la alta demorada llega
+              // sola a las 24 h) y, si empeoró, «Actualizar hoy» lo regresa a en evolución.
+              <div className="-mt-2 flex flex-wrap items-center justify-center">
+                {p.estado !== "alta_demorada" ? (
+                  <EnlaceTransicion
+                    href={`/censo/${p.estancia_id}/alta-demorada`}
+                    transicion="presentar"
+                    data-por-que-no-se-ha-ido=""
+                    className="px-3 py-2.5 text-subencabezado font-semibold text-acento"
+                  >
+                    {p.estadoEfectivo === "alta_demorada"
+                      ? "¿Por qué no se ha ido?"
+                      : "¿No puede irse aún?"}
+                  </EnlaceTransicion>
+                ) : null}
+                <EnlaceTransicion
+                  href={`/censo/${p.estancia_id}/actualizar`}
+                  transicion="presentar"
+                  data-empeoro=""
+                  className="px-3 py-2.5 text-subencabezado font-semibold text-acento"
+                >
+                  ¿Empeoró? Actualizar hoy
+                </EnlaceTransicion>
               </div>
             ) : null}
+            {/* Las acciones a la mano, bajo el botón azul (como en la ficha de antes). */}
+            <AccionesFicha
+              p={p}
+              // La alta demorada guardada egresa con «Ya se fue» de su tarjeta (un solo botón, p20).
+              egresarEsPrincipal={paso.accion === "egresar" || esDemoraGuardada(p)}
+              alAgregar={() => setModalAgregar(true)}
+              alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
+              alAgregarPrioritario={
+                piso.esJefe
+                  ? () =>
+                      setHojaPrioritario({
+                        tipo: "crear",
+                        estanciaId: p.estancia_id,
+                        p,
+                        operado: p.operado,
+                      })
+                  : undefined
+              }
+            />
           </div>
-        </>
-      )}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3 px-3 pt-3 pb-8 sm:px-5">
+        {/* Lo que dejó la valoración, escrito a mano (entrega 1). */}
+        <Recomendaciones
+          recomendaciones={recomendaciones}
+          acciones={
+            piso.rol
+              ? recomendaciones.map((r) => (
+                  <EditarRecomendaciones
+                    key={r.valoracionId}
+                    recomendacion={r}
+                    paciente={p.paciente.nombre}
+                  />
+                ))
+              : null
+          }
+        />
+        {p.fuera ? (
+          <TarjetaFuera
+            f={p.fuera}
+            estanciaId={p.estancia_id}
+            nombre={p.paciente.nombre}
+            cama={p.cama}
+          />
+        ) : null}
+        {p.espera_cama ? (
+          <TarjetaEspera
+            e={p.espera_cama}
+            estanciaId={p.estancia_id}
+            nombre={p.paciente.nombre}
+            reloj={
+              p.relojMeta && p.meta_tiempo
+                ? {
+                    nombre: p.relojMeta.nombre,
+                    horas: p.relojMeta.horas,
+                    meta: Number(p.meta_tiempo.horas_rojo),
+                    nivel: p.relojMeta.nivel,
+                  }
+                : null
+            }
+          />
+        ) : null}
+        {deAlta(p) ? <TarjetaDeAlta p={p} /> : null}
+        {p.manejo_conjunto ? <TarjetaManejoConjunto p={p} conjunto={p.manejo_conjunto} /> : null}
+        <BloquePrioritarioFicha
+          prioritarios={pendientes.flatMap((x) => (x.prioritario ? [x.prioritario] : []))}
+          soyResidente={pendientes.some((x) => x.prioritario?.soyResidente)}
+          ahora={abiertaEn.toISOString()}
+          extremo={
+            piso.esJefe
+              ? (x) => <QuitarPrioridad prioridadId={x.id} texto={textoDe(x)} />
+              : undefined
+          }
+        />
+        {p.anulableHasta ? (
+          <AnularIngreso
+            estanciaId={p.estancia_id}
+            anulableHasta={p.anulableHasta}
+            alAnular={() => {
+              piso.avisar({
+                titulo: "Ingreso anulado",
+                mensaje: `${p.paciente.nombre} · no cuenta en el censo ni en ninguna estadística`,
+                icono: "deshacer",
+                tono: "acento",
+              });
+              router.refresh();
+            }}
+          />
+        ) : null}
+        {errorHistorial && !historial ? (
+          // Lo abierto sigue a la vista (viene con el censo); falta lo ya hecho.
+          <ErrorDeLectura
+            que="lo ya hecho de sus pendientes"
+            error={errorHistorial}
+            alReintentar={recargarHistorial}
+          />
+        ) : null}
+
+        <div className="flex items-center gap-2 px-1">
+          <span className="min-w-0 flex-1 truncate text-pie text-texto-secundario max-sm:hidden">
+            Toca un título para plegarlo o abrirlo
+          </span>
+          <span className="flex-1 sm:hidden" />
+          <button
+            type="button"
+            data-plegar-todo=""
+            onClick={() => secciones.todas(false, clavesBloques)}
+            className="boton-resorte h-8 rounded-full bg-acento-suave px-3 text-pie font-semibold text-acento"
+          >
+            Plegar todo
+          </button>
+          <button
+            type="button"
+            data-abrir-todo=""
+            onClick={() => secciones.todas(true, clavesBloques)}
+            className="boton-resorte h-8 rounded-full bg-acento-suave px-3 text-pie font-semibold text-acento"
+          >
+            Abrir todo
+          </button>
+        </div>
+        <div id={idPendientes}>
+          <ReticulaPareja bloques={bloques} />
+        </div>
+      </div>
+
+      <ProveedorImagenes
+        activo={verOtros || verAnulados || detalle !== null || serieAbierta !== null}
+      >
+        <OtrosCompletados
+          abierto={verOtros}
+          alCerrar={() => setVerOtros(false)}
+          otros={otrosCompletados}
+          alElegir={(r) => setDetalle(r.id)}
+          paciente={p.paciente.nombre}
+          historial={historial}
+          evolucion={evolucion}
+          alVerSerie={setSerieAbierta}
+        />
+        <OtrosCompletados
+          abierto={verAnulados}
+          alCerrar={() => setVerAnulados(false)}
+          otros={anulados}
+          alElegir={(r) => setDetalle(r.id)}
+          paciente={p.paciente.nombre}
+          titulo="Anulados"
+        />
+        <DetallePendiente
+          r={renglonDetalle}
+          alCerrar={() => setDetalle(null)}
+          estanciaId={p.estancia_id}
+          paciente={p.paciente.nombre}
+          alCambiar={() => {
+            recargarHistorial();
+            router.refresh();
+          }}
+          alVerEstudios={() => {
+            setDetalle(null);
+            setVerOtros(false);
+            abrirBloque("estudios");
+          }}
+          reloj={evolucion}
+        />
+        <HojaEvolucion
+          serie={evolucion?.series.find((s) => s.id === serieAbierta) ?? null}
+          reloj={evolucion}
+          alCerrar={() => setSerieAbierta(null)}
+          alAnular={() => {
+            recargarEvolucion();
+            recargarHistorial();
+          }}
+        />
+      </ProveedorImagenes>
 
       <HojaPrioritario
         objetivo={hojaPrioritario}
@@ -2264,8 +2414,8 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
   const mosaico =
     "boton-resorte esquina-continua flex flex-col rounded-[0.875rem] px-3 py-2.5 text-left";
   return (
-    <section className="flex flex-col gap-2" aria-label="Laboratorios">
-      <h3 className="px-4 text-pie text-texto-secundario uppercase">Laboratorios</h3>
+    // La región «Laboratorios» es el bloque que la contiene (SeccionPlegableFicha).
+    <div className="flex flex-col gap-2 px-2">
       <div className="grid grid-cols-3 gap-2">
         {LABS.map((l) => {
           const m = p.labs[l.clave];
@@ -2284,7 +2434,7 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
                   ? "bg-rojo-suave text-rojo-texto"
                   : nivel === "amarillo"
                     ? "bg-amarillo-suave text-amarillo-texto"
-                    : "bg-superficie text-texto",
+                    : "bg-relleno-suave text-texto",
               )}
             >
               <span className="flex items-center justify-between text-pie font-semibold">
@@ -2329,7 +2479,7 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
               aria-label={`${PARAMETROS[u.clave].corto} ${formatoValor(u.clave, u.valor, cfg)} ${unidad}${fuera ? ", fuera del normal" : ""}. Ver su gráfica`}
               className={clases(
                 mosaico,
-                fuera ? "bg-rojo-suave text-rojo-texto" : "bg-superficie text-texto",
+                fuera ? "bg-rojo-suave text-rojo-texto" : "bg-relleno-suave text-texto",
               )}
             >
               <span className="flex items-center justify-between text-pie font-semibold">
@@ -2364,7 +2514,7 @@ function Laboratorios({ p }: { p: PacienteDelCenso }) {
         inicial={historico?.clave ?? null}
         paciente={{ nombre: p.paciente.nombre, cama: p.cama }}
       />
-    </section>
+    </div>
   );
 }
 
@@ -2374,14 +2524,14 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
     { clave: "VPA", v: p.valoraciones.vpa },
   ];
   return (
-    <section className="flex flex-col gap-2" aria-label="Valoraciones">
-      <h3 className="px-4 text-pie text-texto-secundario uppercase">Valoraciones</h3>
+    // La región «Valoraciones» es el bloque que la contiene (SeccionPlegableFicha).
+    <div className="flex flex-col gap-2 px-2">
       {/* Reingreso (entrega 7): la valoración del internamiento anterior, como referencia. */}
       {(p.valoraciones_anteriores ?? []).map((a) => (
         <p
           key={`${a.tipo}-${a.estanciaAnteriorId}`}
           data-valoracion-anterior={a.tipo}
-          className="px-4 text-pie text-texto-secundario"
+          className="px-2 text-pie text-texto-secundario"
         >
           Internamiento anterior: {a.tipo.toUpperCase()}{" "}
           {(ETIQUETA_RESULTADO_VALORACION as Record<string, string>)[a.resultado] ?? a.resultado}{" "}
@@ -2394,7 +2544,7 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
         {items.map(({ clave, v }) => (
           <div
             key={clave}
-            className="esquina-continua flex flex-col gap-0.5 rounded-[0.875rem] bg-superficie px-3 py-2.5"
+            className="esquina-continua flex flex-col gap-0.5 rounded-[0.875rem] bg-relleno-suave px-3 py-2.5"
           >
             <span className="flex items-center gap-2 text-encabezado text-texto">
               <IconoRecuadro
@@ -2434,7 +2584,7 @@ function Valoraciones({ p }: { p: PacienteDelCenso }) {
           </div>
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -2463,7 +2613,7 @@ function Registro({ estanciaId }: { estanciaId: string }) {
   }, [estanciaId, vivo]);
 
   return (
-    <Lista titulo="Registro de cambios">
+    <Lista aria-label="Registro de cambios">
       {cargando && !cambios ? (
         <li className="px-4 py-3">
           <Esqueleto forma="linea" lineas={3} etiqueta="Cargando el registro" />

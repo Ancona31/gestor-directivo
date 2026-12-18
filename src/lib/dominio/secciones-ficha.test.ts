@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   ABIERTA_DE_FABRICA,
+  BLOQUES_TARJETA,
   cambiarSeccion,
+  cambiarTodas,
   escribirPreferenciaFicha,
   leerPreferenciaFicha,
   lineaPendientes,
@@ -62,10 +64,34 @@ describe("resumen de pendientes plegados", () => {
 });
 
 describe("lo que se recuerda", () => {
-  it("de fábrica: protocolo y pendientes abiertas, «Más» plegada", () => {
-    expect(ABIERTA_DE_FABRICA).toEqual({ protocolo: true, pendientes: true, mas: false });
+  it("de fábrica: todo abierto salvo valoraciones, datos, registro y «Más»", () => {
+    expect(ABIERTA_DE_FABRICA).toEqual({
+      protocolo: true,
+      pendientes: true,
+      mas: false,
+      resultado: true,
+      laboratorios: true,
+      estudios: true,
+      acciones: true,
+      valoraciones: false,
+      datos: false,
+      registro: false,
+    });
     expect(seccionAbierta({}, "protocolo")).toBe(true);
     expect(seccionAbierta({}, "mas")).toBe(false);
+    expect(seccionAbierta({}, "datos")).toBe(false);
+  });
+  it("plegar todo y abrir todo: solo guarda lo que difiere de fábrica", () => {
+    const plegado = cambiarTodas({}, BLOQUES_TARJETA, false);
+    expect(BLOQUES_TARJETA.every((s) => !seccionAbierta(plegado, s))).toBe(true);
+    expect(plegado.datos).toBeUndefined();
+    const abierto = cambiarTodas(plegado, BLOQUES_TARJETA, true);
+    expect(BLOQUES_TARJETA.every((s) => seccionAbierta(abierto, s))).toBe(true);
+    expect(leerPreferenciaFicha(escribirPreferenciaFicha(abierto))).toEqual({
+      valoraciones: true,
+      datos: true,
+      registro: true,
+    });
   });
   it("ida y vuelta; igual a fábrica no guarda nada", () => {
     const p = cambiarSeccion(cambiarSeccion({}, "pendientes", false), "mas", true);

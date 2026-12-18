@@ -13,6 +13,12 @@ import type { DatosIngreso } from "@/lib/datos/censo/operaciones";
 import type { CirugiaLigable } from "@/lib/datos/quirofano/paso-externa";
 import type { MotivoUrgencia } from "@/lib/dominio/quirofano/urgencias";
 import {
+  estudioContestado,
+  estudiosImagenDe,
+  type EstudioCapturado,
+  type MotivoSinEstudio,
+} from "./estudios-de-imagen";
+import {
   CONFIG_CENSO_FABRICA,
   limitesGlucosa,
   ETIQUETA_PENDIENTE,
@@ -112,18 +118,10 @@ export const ANTICOAGULANTES = [
   "Otro",
 ] as const;
 
-export const ESTUDIOS_LESION = [
-  { valor: "rx", titulo: "Radiografía" },
-  { valor: "tac", titulo: "Tomografía (TAC)" },
-  { valor: "rm", titulo: "Resonancia (RM)" },
-] as const;
 /**
- * ¿Ya tiene imagen de la lesión? Radiografía, TAC o RM: cualquiera cierra «Radiografía de la
- * lesión» (entrevista del 2-dic, punto 21). El pendiente conserva su nombre.
+ * La imagen de la lesión ya no se marca en «¿Qué estudios ya tiene?»: se toma su foto en «Fotos
+ * del estudio de la lesión» (1129), y solo la foto cierra «Radiografía de la lesión».
  */
-export function tieneImagenDeLesion(estudios: readonly string[] | null | undefined): boolean {
-  return ESTUDIOS_LESION.some((e) => estudios?.includes(e.valor));
-}
 export const ESTUDIOS_PROTOCOLO = [
   { valor: "ecg", titulo: "Electrocardiograma" },
   { valor: "tele", titulo: "Tele de tórax" },
@@ -153,13 +151,7 @@ export function alternarEstudio(d: DatosEmbudoIngreso, v: string): DatosEmbudoIn
 /** Lo que queda pendiente con «Ninguno todavía» (con protocolo). */
 export function textoNingunoTodavia(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): string {
   const v = valoracionesDelIngreso(d, cfg);
-  const partes = [
-    "Radiografía de la lesión",
-    "ECG",
-    "tele de tórax",
-    ...(v.includes("vpo") ? ["VPO"] : []),
-    "VPA",
-  ];
+  const partes = ["ECG", "tele de tórax", ...(v.includes("vpo") ? ["VPO"] : []), "VPA"];
   return `${yLista(partes)} quedan pendientes`;
 }
 
@@ -518,11 +510,19 @@ export interface DatosEmbudoIngreso {
    */
   bateria: BorradorBateria;
   /**
-   * Lo que ya tiene, en casillas: imagen de la lesión (rx, tac, rm) y, con protocolo, «ecg»,
-   * «tele», «vpa» y «vpo» (esta solo si la regla la pide). Una valoración marcada pregunta su
-   * resultado; sin marcar nace pendiente (0598: la VPA, para todo el que entra a protocolo).
+   * Lo que ya tiene del protocolo, en casillas: «ecg», «tele», «vpa» y «vpo» (esta solo si la
+   * regla la pide). Una valoración marcada pregunta su resultado; sin marcar nace pendiente (0598:
+   * la VPA, para todo el que entra a protocolo). La imagen de la lesión va en `estudioLesion`.
    */
   estudios: string[] | null;
+  /**
+   * «Fotos del estudio de la lesión» (1129), obligatorio: con fotos (las fotos viven solo en la
+   * pantalla, nunca en el borrador), sin estudio (con motivo: queda «Radiografía de la lesión»
+   * abierto) o no aplica. null = sin contestar.
+   */
+  estudioLesion: EstudioCapturado | null;
+  /** Posquirúrgico: «Resultado posquirúrgico · AP y lateral», igual que la lesión. */
+  estudioResultado: EstudioCapturado | null;
   /** Resultado de la VPO/VPA marcada en `estudios` (sin marcar no cuenta: `resultadoValoracion`). */
   vpo: ResultadoValoracion | null;
   vpa: ResultadoValoracion | null;
@@ -635,6 +635,8 @@ export function datosEnBlanco(
     labs: {},
     bateria: bateriaEnBlanco(),
     estudios: null,
+    estudioLesion: null,
+    estudioResultado: null,
     vpo: null,
     vpa: null,
     vpoNota: null,
@@ -659,6 +661,15 @@ export const ladoOk = (d: DatosEmbudoIngreso) => !d.dx?.admiteLado || d.lado !==
 export const complementoOk = (d: Pick<DatosEmbudoIngreso, "complemento">) =>
   complementoValido(d.complemento);
 /**
+ * El estudio de imagen contestado (1129): la lesión siempre; en el posquirúrgico, también el
+ * resultado. Con fotos, al menos una; sin estudio, con su motivo; o no aplica.
+ */
+export const estudiosDeImagenOk = (
+  d: Pick<DatosEmbudoIngreso, "via" | "estudioLesion" | "estudioResultado">,
+) =>
+  estudioContestado(d.estudioLesion) &&
+  (d.via !== "posquirurgico" || estudioContestado(d.estudioResultado));
+/**
  * Los cuatro obligatorios (nombre, NSS, agregado y el complemento diagnóstico; el código CIE-10
  * puede quedar para después), el lado si el CIE lo admite y, si se marcó grave, su motivo.
  */
@@ -672,6 +683,7 @@ export const obligatoriosSalvoMaterial = (d: DatosEmbudoIngreso) =>
   identidadOk(d) &&
   complementoOk(d) &&
   ladoOk(d) &&
+  estudiosDeImagenOk(d) &&
   (!d.grave || d.graveMotivo.trim() !== "") &&
   urgenciaOk(d);
 
@@ -1048,6 +1060,8 @@ export const SIN_IR_AL_RESUMEN = new Set<string>([
   "dx",
   "complemento",
   "lado",
+  "imagenLesion",
+  "imagenResultado",
   "qx",
   "cirujano",
   "titular",
@@ -1069,6 +1083,9 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
   else s.push("agregado", "nombre");
   s.push("dx", "complemento");
   if (d.dx?.admiteLado) s.push("lado");
+  // 1129: las fotos del estudio de la lesión (y, ya operado, las del resultado), obligatorias.
+  s.push("imagenLesion");
+  if (d.via === "posquirurgico") s.push("imagenResultado");
   // Urgencia sin programar (0967): la operación y el motivo, salvo que Quirófano ya la registró.
   if (urgenciaSinRegistro(d) && !urgenciaRegistrada(d)) s.push("operacion", "motivoUrg");
   // Otro servicio: de qué servicio y su cama; «¿Quién lo lleva?» (pasa a cargo de Ortopedia, en su
@@ -1107,7 +1124,8 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
       s.push("labs");
       if (d.labsModo === "capt") s.push("bateria");
     }
-    s.push("estudios");
+    // Con protocolo: ECG, tele y valoraciones ya hechas (la lesión ya tiene su paso de fotos).
+    if (conProtocolo(d)) s.push("estudios");
     // Las valoraciones son casillas de «¿Qué estudios ya tiene?» (0598): solo la marcada pregunta
     // su resultado (y su texto si no es «Apto»); la que no, nace pendiente sin preguntar nada.
     for (const k of valoracionesDelIngreso(d, cfg)) {
@@ -1205,6 +1223,13 @@ export function pendientesPrevistos(
   if (d.alergias === null) P(ETIQUETA_PENDIENTE.preguntar_alergias, "escudo");
   else if (d.alergias.includes("Otra")) P("Especificar la alergia «otra»", "escudo");
   if (d.anticoag === null) P(ETIQUETA_PENDIENTE.preguntar_anticoagulante, "pastilla");
+  // 1129: sin estudio (o con fotos que aún no suben) queda el de la lesión, con o sin protocolo.
+  if (d.estudioLesion?.decision === "sin_estudio") P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
+  if (
+    d.via === "posquirurgico" &&
+    (d.estudioResultado?.decision === "sin_estudio" || d.estudioResultado?.decision === "en_espera")
+  )
+    P(`${ETIQUETA_PENDIENTE.rx_control}: resultado posquirúrgico`, "radiografia");
   if (d.via === "posquirurgico") {
     if (pideHbPosqx(d, cfg)) {
       const pedido = textoPedidoHbPosqx(d);
@@ -1227,10 +1252,7 @@ export function pendientesPrevistos(
       );
     if (tiroides(d) && !conValor(labs.tsh)) P(ETIQUETA_PENDIENTE.tomar_tsh, "matraz");
     if (!d.estudios?.includes("ecg")) P(ETIQUETA_PENDIENTE.ecg, "ecg");
-    // La radiografía de la lesión queda pendiente salvo que aquí se marque que ya tiene imagen de
-    // la lesión: radiografía, TAC o RM (ronda del 2-dic, punto 21, y entrevista de la tarde,
-    // punto 21: marcarla en el embudo es marcarla; la base la cierra con p_protocolo).
-    if (!tieneImagenDeLesion(d.estudios)) P(ETIQUETA_PENDIENTE.rx_lesion, "radiografia");
+    // La imagen de la lesión ya no se marca aquí: la cierra su foto (1129, paso imagenLesion).
     if (!d.estudios?.includes("tele")) P(ETIQUETA_PENDIENTE.rx_torax, "radiografia");
     // VPA siempre (0598); VPO si la regla la pide. Sin su casilla y su resultado, nace pendiente.
     for (const k of valoracionesDelIngreso(d, cfg))
@@ -1315,7 +1337,7 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
     };
   const abiertos: TipoPendiente[] = [];
   if (!d.estudios?.includes("ecg")) abiertos.push("ecg");
-  if (!tieneImagenDeLesion(d.estudios)) abiertos.push("rx_lesion");
+  if (d.estudioLesion?.decision === "sin_estudio") abiertos.push("rx_lesion");
   if (!d.estudios?.includes("tele")) abiertos.push("rx_torax");
   for (const k of valoracionesDelIngreso(d, cfg))
     if (!resultadoValoracion(d, k, cfg)) abiertos.push(k);
@@ -1437,7 +1459,21 @@ export type AccionDespues =
   /** Consulta externa: liga su cirugía de Quirófano (app.fn_ligar_cirugia, 0951). */
   | { tipo: "ligar"; cirugiaId: string; version: number }
   /** ¿Requiere material de osteosíntesis? (0968). */
-  | { tipo: "material"; requiere: boolean };
+  | { tipo: "material"; requiere: boolean }
+  /**
+   * El estudio de imagen (1129): la lesión o el resultado posquirúrgico. Deja listo su pendiente
+   * (con o sin protocolo) y, sin estudio o no aplica, lo decide; con fotos, el embudo las sube
+   * al pendiente que se devuelve y lo cierra.
+   */
+  | {
+      tipo: "estudio_imagen";
+      momento: "lesion" | "resultado";
+      decision: "fotos" | "sin_estudio" | "no_aplica" | "en_espera";
+      motivo?: MotivoSinEstudio;
+      texto?: string;
+      /** Resultado de la cirugía registrada que se liga al ingreso. */
+      cirugiaId?: string;
+    };
 
 export interface PlanIngreso {
   ingreso: Omit<DatosIngreso, "clave">;
@@ -1474,9 +1510,7 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
   const protocolo: ("labs" | "ecg" | "rx_lesion" | "rx_torax")[] = [];
   if (proto) {
     if (d.estudios?.includes("ecg")) protocolo.push("ecg");
-    // Imagen de la lesión marcada (radiografía, TAC o RM): ya la tiene (antes nacía abierta y el
-    // resumen mentía; la TAC o la RM no la cerraban).
-    if (tieneImagenDeLesion(d.estudios)) protocolo.push("rx_lesion");
+    // La radiografía de la lesión ya no se marca: la cierra su foto (1129, estudio_imagen abajo).
     if (d.estudios?.includes("tele")) protocolo.push("rx_torax");
   }
   const otroServicio = d.via === "otro_servicio";
@@ -1525,9 +1559,7 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     sinAlergiasConocidas: d.alergias === null ? undefined : d.alergias.length === 0,
     anticoagulante: d.anticoag === null ? undefined : d.anticoag !== "no",
     anticoagulanteDetalle: d.anticoag && d.anticoag !== "no" ? d.anticoag : undefined,
-    estudiosImagen: (d.estudios ?? [])
-      .map((e) => ({ rx: "radiografia", tac: "tac", rm: "rm" })[e as "rx" | "tac" | "rm"])
-      .filter((x): x is "radiografia" | "tac" | "rm" => !!x),
+    estudiosImagen: estudiosImagenDe(d.estudioLesion) as ("radiografia" | "tac" | "rm")[],
     requiereProtocolo: posqx
       ? undefined
       : otroServicio || posoperadoDeExterna(d)
@@ -1694,6 +1726,31 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
         estado: "en_evolucion",
         motivo: "Vigilancia posquirúrgica",
       });
+  }
+  // 1129: los estudios de imagen, al último (la urgencia de Quirófano ya hizo nacer su «Estudio de
+  // imagen», que es el del resultado).
+  const estudios: [EstudioCapturado | null, "lesion" | "resultado"][] = [
+    [d.estudioLesion, "lesion"],
+  ];
+  if (posqx) estudios.push([d.estudioResultado, "resultado"]);
+  for (const [e, momento] of estudios) {
+    if (!e || !estudioContestado(e)) continue;
+    despues.push({
+      tipo: "estudio_imagen",
+      momento,
+      decision: e.decision,
+      ...(e.decision === "sin_estudio" && e.motivo
+        ? {
+            motivo: e.motivo,
+            ...(e.motivo === "otro" && e.texto
+              ? { texto: e.texto.trim().replace(/\s+/g, " ") }
+              : {}),
+          }
+        : {}),
+      ...(momento === "resultado" && d.cirugia && d.cirugia !== "urgencia"
+        ? { cirugiaId: d.cirugia }
+        : {}),
+    });
   }
   return { ingreso, despues };
 }

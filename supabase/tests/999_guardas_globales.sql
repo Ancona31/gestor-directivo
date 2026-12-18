@@ -454,7 +454,7 @@ begin
     ('app.censo_labs_personalizados(uuid)', '{authenticated}'),
     ('app.sugerencias_laboratorio(text)', '{authenticated}'),
     ('app.adjuntos_ocupacion(uuid)', '{}'),
-    ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid)', '{authenticated}'),
+    ('app.fn_reservar_adjunto(uuid, public.tipo_archivo, text, bigint, public.modalidad_estudio, text, text, date, integer, uuid, text)', '{authenticated}'),
     ('app.fotos_de_pendientes(uuid)', '{authenticated}'),
     ('app.historial_pendientes(uuid)', '{authenticated}'),
     ('app.historial_de_estancia(uuid, timestamptz, integer)', '{authenticated}'),
@@ -1550,6 +1550,10 @@ begin
     ('app.fn_regresar_a_pendientes(uuid, integer)', '{authenticated}'),
     ('app.colegiada_mis_pendientes()', '{authenticated}'),
     ('app.colegiada_pendientes_de_todos()', '{authenticated}'),
+    -- 1129 · Fotos del estudio de imagen con su vista: el pendiente al que se ligan y cómo queda.
+    ('app.momento_de_estudio(public.pendientes)', '{authenticated}'),
+    ('app.fn_preparar_estudio_de_imagen(public.tipo_pendiente, uuid, uuid)', '{authenticated}'),
+    ('app.fn_cerrar_estudio_de_imagen(uuid, text, text, text)', '{authenticated}'),
     -- 1131 · Código y complemento: la regla pura que usa el disparador app.complemento_aparte
     -- (corre con el rol de quien escribe).
     ('app.complemento_limpio(text, text[])', '{authenticated,service_role}');

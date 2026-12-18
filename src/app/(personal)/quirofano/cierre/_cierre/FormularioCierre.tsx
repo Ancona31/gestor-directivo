@@ -40,6 +40,14 @@ import {
 } from "@/lib/servidor/quirofano/cierre";
 import { PreguntasSale } from "./ComoSale";
 import { Pregunta } from "./Pregunta";
+import {
+  BloqueResultado,
+  ReintentarResultado,
+  renglonResultado,
+  useResultadoPosquirurgico,
+  type DesenlaceResultado,
+  type ResultadoPosquirurgicoEstado,
+} from "./ResultadoPosquirurgico";
 import "./cierre.css";
 
 /**
@@ -52,7 +60,13 @@ import "./cierre.css";
  */
 
 type Fin =
-  | { tipo: "cerrada"; r: ResultadoCerrar; sangrado: number }
+  | {
+      tipo: "cerrada";
+      r: ResultadoCerrar;
+      sangrado: number;
+      /** 1129: cómo quedó el estudio de imagen del resultado (solo internado). */
+      resultado: DesenlaceResultado | null;
+    }
   | { tipo: "suspendida" | "cancelada"; causa: string; inherente: boolean };
 
 const hora = (ms: number, zona: string) =>
@@ -132,6 +146,7 @@ export function FormularioCierre({
   const [error, setError] = useState<string | null>(null);
   const [cambiarCirujano, setCambiarCirujano] = useState(false);
   const [fin, setFin] = useState<Fin | null>(null);
+  const resultado = useResultadoPosquirurgico();
   const clave = useRef<string | null>(null);
   const cambiar = (f: (x: EstadoCierre) => EstadoCierre) => {
     setError(null);
@@ -140,7 +155,17 @@ export function FormularioCierre({
   const lista = faltan(e);
   const marca = (k: string) => intento && lista.includes(k);
 
-  if (fin) return <Terminado c={c} fin={fin} via={via} nombre={nombre} />;
+  if (fin)
+    return (
+      <Terminado
+        c={c}
+        fin={fin}
+        via={via}
+        nombre={nombre}
+        resultado={resultado}
+        alReintentar={(d) => setFin((f) => (f?.tipo === "cerrada" ? { ...f, resultado: d } : f))}
+      />
+    );
 
   const cirujano = c.cirujanos.find((x) => x.id === e.cirujanoId)?.nombre ?? "Sin asignar";
   const sangrado = sangradoMl(e);
@@ -160,10 +185,14 @@ export function FormularioCierre({
       const r = await cerrarCirugiaAccion(c.cirugia_id, datosCierre(e), via, clave.current).catch(
         fallaDeAccionCallada,
       );
+      if (!r || !r.ok) {
+        setGuardando(false);
+        return setError(r ? r.mensaje : "No se pudo guardar. Vuelve a intentarlo.");
+      }
+      // 1129: la cirugía ya quedó cerrada; las fotos del resultado van después y nunca la deshacen.
+      const d = e.internado ? await resultado.guardar(c.cirugia_id) : null;
       setGuardando(false);
-      if (!r) return setError("No se pudo guardar. Vuelve a intentarlo.");
-      if (!r.ok) return setError(r.mensaje);
-      setFin({ tipo: "cerrada", r, sangrado: sangrado ?? 0 });
+      setFin({ tipo: "cerrada", r, sangrado: sangrado ?? 0, resultado: d });
     } else {
       const d = datosNoRealizada(e);
       const r = await noRealizadaAccion(
@@ -575,6 +604,8 @@ export function FormularioCierre({
             )}
           </Pregunta>
 
+          {e.internado ? <BloqueResultado r={resultado} /> : null}
+
           {e.internado ? (
             <PreguntasSale
               valor={e}
@@ -730,11 +761,13 @@ export function FormularioCierre({
           Guardar
         </Boton>
         <small>
-          {lista.length && e.realizada !== null
-            ? `Falta: ${lista.join(", ")}`
-            : nombre
-              ? `Queda a nombre de ${nombre}`
-              : "Queda a tu nombre"}
+          {resultado.subiendo
+            ? `Guardando las fotos del resultado… ${Math.round(resultado.progreso * 100)}%`
+            : lista.length && e.realizada !== null
+              ? `Falta: ${lista.join(", ")}`
+              : nombre
+                ? `Queda a nombre de ${nombre}`
+                : "Queda a tu nombre"}
         </small>
       </footer>
     </div>
@@ -746,20 +779,32 @@ function Terminado({
   fin,
   via,
   nombre,
+  resultado,
+  alReintentar,
 }: {
   c: CierreBd;
   fin: Fin;
   via: "qr" | "mano";
   nombre: string | null;
+  resultado: ResultadoPosquirurgicoEstado;
+  alReintentar: (d: DesenlaceResultado) => void;
 }) {
   const ok = fin.tipo === "cerrada";
-  const renglones: { icono: "cheque" | "candado"; texto: string; detalle?: string }[] = ok
+  // 1129: con las fotos o «No aplica», la radiografía de control ya no queda pedida.
+  const rxCerrada = ok && (fin.resultado?.tipo === "fotos" || fin.resultado?.tipo === "no_aplica");
+  const renglones: {
+    icono: "cheque" | "candado" | "error";
+    texto: string;
+    detalle?: string;
+  }[] = ok
     ? [
         {
           icono: "cheque",
           texto: fin.r.hbControl
-            ? "Se pidió radiografía de control y Hb de control"
-            : fin.r.rxControl
+            ? rxCerrada
+              ? "Se pidió Hb de control"
+              : "Se pidió radiografía de control y Hb de control"
+            : fin.r.rxControl && !rxCerrada
               ? "Se pidió radiografía de control"
               : "Cirugía registrada",
           detalle: fin.r.hbControl
@@ -777,6 +822,7 @@ function Terminado({
               },
             ]
           : []),
+        ...(fin.resultado ? [renglonResultado(fin.resultado)] : []),
         ...(fin.r.material
           ? [{ icono: "cheque" as const, texto: `Material registrado: ${fin.r.material}` }]
           : []),
@@ -835,7 +881,10 @@ function Terminado({
       <div className="cz-grp mt-3">
         {renglones.map((r, i) => (
           <div className="cz-set" key={i}>
-            <span className="cz-mi" data-tono={r.icono === "candado" ? "gris" : undefined}>
+            <span
+              className="cz-mi"
+              data-tono={r.icono === "candado" ? "gris" : r.icono === "error" ? "rojo" : undefined}
+            >
               <Icono nombre={r.icono} tamano={16} />
             </span>
             <span className="cz-k">
@@ -845,6 +894,14 @@ function Terminado({
           </div>
         ))}
       </div>
+      {ok && fin.resultado ? (
+        <ReintentarResultado
+          r={resultado}
+          desenlace={fin.resultado}
+          alTerminar={alReintentar}
+          cirugiaId={c.cirugia_id}
+        />
+      ) : null}
       <div className="mt-5 grid">
         <EnlaceTransicion
           href={RUTA_QUIROFANO}

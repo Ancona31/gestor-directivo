@@ -8,6 +8,7 @@ import {
   nssFicticio,
   prepararRecienIngresado,
   sembrarCensoIngreso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 
 /** Capturas de la ronda nocturna (docs/capturas/f1-ingreso-2/). Solo con CAPTURAS_INGRESO=1. */
@@ -67,6 +68,7 @@ for (const [ancho, alto, tema] of [
       .fill("Fractura subcapital de cadera");
     await boton(page, "Continuar").click();
     await boton(page, /Derecho/).click();
+    await estudioDeImagen(page);
     await expect(pregunta(page)).toHaveText("¿En qué cama queda?");
     await foto(page, n("01-cama-catalogo"));
     await boton(page, /^Espera cama en urgencias/).click();

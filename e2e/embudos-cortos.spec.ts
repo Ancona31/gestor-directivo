@@ -10,6 +10,7 @@ import {
   pendientesDe,
   sembrarCensoIngreso,
   type ServicioCenso,
+  estudioDeImagen,
 } from "./apoyo/censo";
 import { estancia, pacienteEn, pendientesAbiertos } from "./apoyo/salidas";
 
@@ -51,9 +52,7 @@ const opcion = (page: Page, n: string | RegExp) =>
 const barra = (page: Page) => page.locator("[data-barra-sigue]:visible");
 const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
 const ficha = (page: Page, nombre: string) =>
-  page
-    .getByRole("complementary", { name: nombre })
-    .or(page.getByRole("region", { name: nombre, exact: true }));
+  page.getByRole("dialog", { name: nombre, exact: true });
 
 /** Cuenta los toques del camino y vigila que no aparezca «Revisa y confirma». */
 class Medidor {
@@ -130,12 +129,16 @@ test("acciones de la ficha a la mano: Sale de la unidad y Egresar bajo el botón
   await expect(grupo.getByRole("link", { name: "Sale de la unidad" })).toBeInViewport();
   await expect(grupo.getByRole("link", { name: "Egresar" })).toBeInViewport();
   // Una sola acción principal (relleno azul): la de «qué sigue». Las de la fila son secundarias.
-  await expect(f.locator("[class*=bg-acento-solido]")).toHaveCount(1);
+  // Se cuentan botones y enlaces: la tarjeta muestra todos sus bloques y el azul sólido también
+  // pinta marcas que no son acciones (medidores, casillas palomeadas).
+  await expect(
+    f.locator("[data-ficha-tarjeta] :is(button, a).bg-acento-solido:not(.sr-only):visible"),
+  ).toHaveCount(1);
   // Ya no se repiten dentro de «Más».
-  await f.getByRole("button", { name: /^Más/ }).click();
+  await f.getByRole("button", { name: "Abrir todo" }).click();
   await expect(f.getByRole("link", { name: "Sale de la unidad" })).toHaveCount(1);
   await expect(f.getByRole("link", { name: "Egresar" })).toHaveCount(1);
-  await page.getByRole("button", { name: /^Más/ }).first().click();
+  await page.getByRole("button", { name: "Abrir todo" }).first().click();
   await captura(page, "01-ficha-acciones-390");
 });
 
@@ -372,6 +375,8 @@ test("ingreso: «Ir al resumen» claro, TAC cierra la radiografía y un solo bot
     .getByLabel("Complemento diagnóstico")
     .fill("Fractura de radio distal izquierdo");
   await opcion(page, "Continuar").click();
+  // Tomografía de la lesión (sin radiografía): un corte en «Fotos del estudio de la lesión» (1129).
+  await estudioDeImagen(page, "tac");
   await opcion(page, /^Espera cama en urgencias/).click();
   await opcion(page, /^Acaba de llegar/).click();
   // «Ir al resumen»: botón claro (con fondo), sin «Pregunta N de M».
@@ -390,9 +395,9 @@ test("ingreso: «Ir al resumen» claro, TAC cierra la radiografía y un solo bot
   await opcion(page, /^No requiere material/).click();
   await opcion(page, /^No, pedirlos/).click();
   await expect(pregunta(page)).toHaveText("¿Qué estudios ya tiene?");
-  // Tomografía de la lesión (sin radiografía).
-  await opcion(page, /^Tomografía/).click();
-  await opcion(page, "Listo").click();
+  // La imagen de la lesión ya no está aquí (tiene su paso de fotos).
+  await expect(opcion(page, /^Tomografía/)).toHaveCount(0);
+  await opcion(page, /Ninguno todavía/).click();
   // 36 años sin crónicas: no pide valoraciones; lo que sigue es el resumen.
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
   await expect(actual(page).getByText(/radiografía de la lesión/i)).toHaveCount(0);
