@@ -14,10 +14,15 @@ import {
 } from "@/lib/dominio/quirofano/dia";
 import { disposicionDia, PX_POR_MINUTO } from "@/lib/dominio/quirofano/tablero/disposicion-dia";
 import {
+  franjasDeLaPieza,
+  noRealizadasDelTurno,
+  piezasDeLaCelda,
+  type PiezaCelda,
+} from "@/lib/dominio/quirofano/tablero/no-realizadas";
+import {
   elementosDelTurno,
   estadisticasDia,
   ventanaEnSala,
-  type ElementoTurno,
 } from "@/lib/dominio/quirofano/tablero/ocupacion";
 import type {
   CirugiaTablero,
@@ -32,6 +37,7 @@ import {
   type TurnoQuirurgico,
 } from "@/lib/dominio/quirofano/tiempo";
 import { TarjetaCirugia } from "./TarjetaCirugia";
+import { FranjaNoRealizadas } from "./NoRealizadas";
 import { IconoConBurbuja } from "./Piezas";
 
 /** Lo que comparten las tres vistas. */
@@ -52,6 +58,12 @@ export interface PropsVistaTablero {
   }) => void;
   /** Abrir un día en la vista Día. */
   alVerDia: (fecha: string) => void;
+  /**
+   * 1139: suspendidas y canceladas de hoy y de días pasados (solo informativas: no ocupan nada; se
+   * dibujan atenuadas en el borde de lo que hay en su lugar) y qué pasa al tocarlas.
+   */
+  noRealizadas?: readonly CirugiaTablero[];
+  alTocarNoRealizadas?: (lista: CirugiaTablero[], ancla: HTMLElement) => void;
 }
 
 const horarioDe = (ctx: ContextoTablero, t: TurnoQuirurgico) =>
@@ -111,7 +123,11 @@ function Hueco({
     fecha >= p.contexto.hoy &&
     p.alTocarHueco &&
     (p.contexto.colegiado?.huecoActivo({ salaId, fecha, turno, inicioMin: inicio }) ?? true);
-  const datos = { "data-hueco": `${fecha}|${salaId}|${turno}|${inicio}` };
+  // «Libre» lleva el azul grisáceo (1139) también cuando solo se ve.
+  const datos = {
+    "data-hueco": `${fecha}|${salaId}|${turno}|${inicio}`,
+    "data-libre": nombre === "Libre" ? "" : undefined,
+  };
   if (!activo)
     return (
       <div className="qx-lx" data-solo-lectura="" {...datos} aria-label={largo}>
@@ -150,7 +166,44 @@ function marcasDueno(
   };
 }
 
-function Elemento({
+/** La clave de una pieza de la celda (cirugía, hueco o no realizadas solas). */
+const clavePieza = (e: PiezaCelda) =>
+  e.tipo === "cirugia"
+    ? e.cirugia.id
+    : e.tipo === "hueco"
+      ? `h${e.inicio}`
+      : `n${e.noRealizadas[0]?.id ?? e.inicio}`;
+
+/** Una pieza y, en su borde de abajo, la franja de las no realizadas que caen en ella (1139). */
+function Elemento(props: {
+  p: PropsVistaTablero;
+  e: PiezaCelda;
+  sala: SalaTablero;
+  fecha: string;
+  turno: TurnoQuirurgico;
+  corto?: boolean;
+}) {
+  const { p, e } = props;
+  const franja = p.alTocarNoRealizadas
+    ? franjasDeLaPieza(e).map((l) => (
+        <FranjaNoRealizadas
+          key={l[0].id}
+          lista={l}
+          sola={e.tipo === "no_realizada"}
+          alTocar={p.alTocarNoRealizadas!}
+        />
+      ))
+    : null;
+  if (e.tipo === "no_realizada") return <>{franja}</>;
+  return (
+    <>
+      <Principal {...props} e={e} />
+      {franja}
+    </>
+  );
+}
+
+function Principal({
   p,
   e,
   sala,
@@ -159,7 +212,7 @@ function Elemento({
   corto,
 }: {
   p: PropsVistaTablero;
-  e: ElementoTurno;
+  e: Exclude<PiezaCelda, { tipo: "no_realizada" }>;
   sala: SalaTablero;
   fecha: string;
   turno: TurnoQuirurgico;
@@ -258,6 +311,21 @@ const colegiadasDe = (p: PropsVistaTablero, fecha: string) =>
   p.cirugias
     .filter((c) => c.salaId === null && c.fecha === fecha)
     .sort((a, b) => a.inicioMin - b.inicioMin);
+
+/** Las propias suspendidas o canceladas en sala colegiada ese día (1139), cada una en su franja. */
+function NoRealizadasColegiada({ p, fecha }: { p: PropsVistaTablero; fecha: string }) {
+  if (!p.alTocarNoRealizadas) return null;
+  return (
+    <>
+      {(p.noRealizadas ?? [])
+        .filter((c) => c.salaId === null && c.fecha === fecha)
+        .sort((a, b) => a.inicioMin - b.inicioMin)
+        .map((c) => (
+          <FranjaNoRealizadas key={c.id} lista={[c]} alTocar={p.alTocarNoRealizadas!} />
+        ))}
+    </>
+  );
+}
 
 /** Renglón aparte «En sala colegiada»: solo las propias, con su estado (fuera del tablero). */
 export function RenglonColegiada({
@@ -387,8 +455,11 @@ export function TableroSemana(props: PropsVistaTablero & { fecha: string }) {
           );
           return;
         }
-        const L = elementosDelTurno(ctx, s, props.cirugias, k, t).filter(
-          (e) => e.tipo === "cirugia" || k >= ctx.hoy,
+        const L = piezasDeLaCelda(
+          elementosDelTurno(ctx, s, props.cirugias, k, t).filter(
+            (e) => e.tipo === "cirugia" || k >= ctx.hoy,
+          ),
+          noRealizadasDelTurno(ctx, props.noRealizadas, s.id, k, t),
         );
         const md = marcasDueno(ctx, s.id, k, t);
         piezas.push(
@@ -401,15 +472,7 @@ export function TableroSemana(props: PropsVistaTablero & { fecha: string }) {
             {...marcasDia(ctx, k)}
           >
             {L.map((e) => (
-              <Elemento
-                key={e.tipo === "cirugia" ? e.cirugia.id : `h${e.inicio}`}
-                p={props}
-                e={e}
-                sala={s}
-                fecha={k}
-                turno={t}
-                corto
-              />
+              <Elemento key={clavePieza(e)} p={props} e={e} sala={s} fecha={k} turno={t} corto />
             ))}
           </div>,
         );
@@ -445,6 +508,7 @@ export function TableroSemana(props: PropsVistaTablero & { fecha: string }) {
         {colegiadasDe(props, k).map((c) => (
           <ChipColegiada key={c.id} c={c} alTocar={props.alTocarCirugia} />
         ))}
+        <NoRealizadasColegiada p={props} fecha={k} />
       </div>
     )),
   );
@@ -486,7 +550,7 @@ function descripcionSala(s: SalaTablero) {
 
 export function TableroDia(props: PropsVistaTablero & { fecha: string }) {
   const { contexto: ctx, salas, fecha } = props;
-  const secciones = disposicionDia(ctx, salas, props.cirugias, fecha);
+  const secciones = disposicionDia(ctx, salas, props.cirugias, fecha, props.noRealizadas);
   const festivo = ctx.festivos[fecha];
   const marcas = marcasDia(ctx, fecha);
   if (!secciones.length)
@@ -597,7 +661,7 @@ export function TableroDia(props: PropsVistaTablero & { fecha: string }) {
             >
               {g.elementos.map((e) => (
                 <Elemento
-                  key={e.tipo === "cirugia" ? e.cirugia.id : `h${e.inicio}`}
+                  key={clavePieza(e)}
                   p={props}
                   e={e}
                   sala={s}
@@ -624,6 +688,9 @@ export function TableroDia(props: PropsVistaTablero & { fecha: string }) {
       </div>
     );
   const colegiadas = colegiadasDe(props, fecha);
+  const nrColegiada = (props.noRealizadas ?? []).some(
+    (c) => c.salaId === null && c.fecha === fecha,
+  );
   filas.push("max-content");
   piezas.push(
     <div
@@ -638,11 +705,11 @@ export function TableroDia(props: PropsVistaTablero & { fecha: string }) {
       className="qy-celda qy-celda-col qy-colb"
       style={{ gridRow: filas.length, gridColumn: "2 / -1" }}
     >
-      {colegiadas.length ? (
-        colegiadas.map((c) => <ChipColegiada key={c.id} c={c} alTocar={props.alTocarCirugia} />)
-      ) : (
-        <span className="qy-nada">Ninguna</span>
-      )}
+      {colegiadas.map((c) => (
+        <ChipColegiada key={c.id} c={c} alTocar={props.alTocarCirugia} />
+      ))}
+      <NoRealizadasColegiada p={props} fecha={fecha} />
+      {colegiadas.length || nrColegiada ? null : <span className="qy-nada">Ninguna</span>}
     </div>,
   );
   return (

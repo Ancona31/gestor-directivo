@@ -345,9 +345,10 @@
   border-radius: 9px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-verde-texto);
-  background: color-mix(in srgb, var(--color-verde) 8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-verde) 50%, transparent);
+  /* Azul grisáceo (1139): el verde es solo «operada». */
+  color: var(--color-hueco-libre-texto);
+  background: color-mix(in srgb, var(--color-hueco-libre) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-hueco-libre) 55%, transparent);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -363,6 +364,10 @@
   color: var(--color-texto-secundario);
   background: none;
   box-shadow: inset 0 0 0 1px var(--qx-trazo);
+}
+.qx-lx[data-solo-lectura][data-libre] {
+  color: var(--color-hueco-libre-texto);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-hueco-libre) 45%, transparent);
 }
 
 /* Cirugía del servicio en sala colegiada */
@@ -2324,8 +2329,9 @@
 .qy-pista[data-pasado] {
   background-image: repeating-linear-gradient(135deg, transparent 0 7px, var(--qx-rayado) 7px 8px);
 }
-.qy-celda[data-pasado] > *,
-.qy-pista[data-pasado] > * {
+.qy-celda[data-pasado] > :not(.qx-nr),
+.qy-pista[data-pasado] > :not(.qy-grupo),
+.qy-pista[data-pasado] > .qy-grupo > :not(.qx-nr) {
   opacity: 0.55;
 }
 .qy-celda-col {
@@ -2741,4 +2747,175 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* ── Suspendidas y canceladas en su lugar (1139; Ángel, 18-dic: «Atenuadas en su hueco») ──────
+   Franja compacta en el borde de abajo de lo que hay en su lugar (la cirugía real manda y se ve
+   completa; el hueco «Libre» sigue tocable), o sola en su hora. Atenuada: tinte rojo muy suave,
+   borde punteado y barra delgada; el texto es el secundario del sistema (AA) y no se atenúa con el
+   día que ya pasó. Cancelada: el nombre tachado. */
+.qx-nr {
+  --nr: var(--color-cirugia-suspendida);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 8px 3px 8px;
+  border: 1px dashed color-mix(in srgb, var(--nr) 42%, transparent);
+  border-radius: 8px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--color-texto-secundario);
+  background: color-mix(in srgb, var(--nr) 5%, var(--qx-celda));
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--nr) 60%, transparent);
+  transition: transform var(--duracion-instante, 100ms) ease-out;
+}
+.qx-nr[data-tipo-primera="cancelada"] {
+  --nr: var(--color-cirugia-cancelada);
+}
+.qx-nr:active {
+  transform: scale(0.98);
+}
+.qx-nr:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 1px;
+}
+.qx-nr .qx-mi {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+.qx-nr .qx-mi svg {
+  width: 11px;
+  height: 11px;
+}
+.qx-nr-t {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.qx-nr-n {
+  flex: 1 1 6em;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.qx-nr[data-tipo-primera="cancelada"] .qx-nr-n,
+.qx-tachado {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--color-cirugia-cancelada) 75%, transparent);
+}
+.qx-nr-mas {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-rojo-texto);
+  background: var(--color-rojo-suave);
+}
+.qx-nr .qc-ab {
+  font-size: 10.5px;
+}
+/* Día: sola en su hora, ocupa el alto de su lugar (sin tapar nada). */
+.qy-grupo > .qx-nr {
+  flex: none;
+}
+.qy-grupo > .qx-nr[data-sola] {
+  flex: 1 0 auto;
+  align-items: flex-start;
+  align-content: flex-start;
+}
+.qx-nr-nota {
+  margin: 8px 8px 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-texto-secundario);
+}
+
+/* Qué significa cada color (QC1; 1139): una muestra del evento por estado, la no realizada, el
+   hueco «Libre» y, en el colegiado, el chip del servicio. En la hoja de filtros del colegiado y en
+   «Qué significa cada color» de «Mi servicio». */
+.qc-ley {
+  margin-top: 14px;
+}
+.qc-ley ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-relleno-suave);
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--color-texto);
+}
+.qc-ley li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.qc-ley-m {
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--oc) 14%, var(--color-superficie));
+  box-shadow:
+    inset 3px 0 0 var(--oc),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--oc) 40%, transparent);
+}
+.qc-ley-m[data-tono-evento="programada"] {
+  --oc: var(--color-cirugia-programada);
+}
+.qc-ley-m[data-tono-evento="propuesta"] {
+  --oc: var(--color-cirugia-propuesta);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--oc) 22%, transparent) 4px 6px
+  );
+}
+.qc-ley-m[data-tono-evento="operada"] {
+  --oc: var(--color-cirugia-operada);
+}
+.qc-ley .qc-ab {
+  min-width: 28px;
+  justify-content: center;
+}
+.qc-ley-m[data-tono-evento="piso"] {
+  --oc: var(--color-cirugia-piso);
+}
+.qc-ley-m[data-tono-evento="externa"] {
+  --oc: var(--color-cirugia-externa);
+}
+.qc-ley-m.qc-ley-nr {
+  background: color-mix(in srgb, var(--oc) 6%, var(--color-superficie));
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--oc) 60%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--oc) 45%, transparent);
+}
+.qc-ley-m[data-tono-evento="suspendida"] {
+  --oc: var(--color-cirugia-suspendida);
+}
+.qc-ley-m[data-tono-evento="cancelada"] {
+  --oc: var(--color-cirugia-cancelada);
+}
+.qc-ley-m.qc-ley-libre {
+  background: color-mix(in srgb, var(--color-hueco-libre) 8%, var(--color-superficie));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-hueco-libre) 55%, transparent);
+}
+.qc-ley small {
+  color: var(--color-texto-secundario);
+  font-size: 0.8125rem;
+}
+.qc-ley s {
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--color-cirugia-cancelada) 75%, transparent);
 }

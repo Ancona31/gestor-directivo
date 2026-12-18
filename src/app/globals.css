@@ -326,6 +326,11 @@
   --color-cirugia-operada: #1e7f37;
   --color-cirugia-suspendida: #d70015;
   --color-cirugia-cancelada: #d70015;
+  /* Hueco «Libre» de los tableros (1139, Ángel 18-dic: «azul grisáceo, no solo gris»; el verde es
+     solo «operada»). Borde y tinte; `-texto` sobre su tinte del 8 % ≥ 6:1 (AA). Más azul que la
+     pizarra de «programada», más gris que el azul de piso. */
+  --color-hueco-libre: #6f93bd;
+  --color-hueco-libre-texto: #3a5c85;
 
   --color-interruptor: #34c759;
   /* Barras de "Carga por tratante" (tablero del jefe). En oscuro, las del tema. */
@@ -1172,6 +1177,8 @@
     --color-cirugia-operada: #30d158;
     --color-cirugia-suspendida: #ff453a;
     --color-cirugia-cancelada: #ff453a;
+    --color-hueco-libre: #8aabd3;
+    --color-hueco-libre-texto: #aac6e8;
 
     --color-interruptor: #30d158;
     --color-velo: rgb(0 0 0 / 0.22);

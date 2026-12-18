@@ -25,6 +25,8 @@ import {
 } from "../tiempo";
 import type { EstadoMaterial, FaseCiclo } from "../tipos";
 import { MOTIVO_FASE, type GrupoSesion } from "../ciclo";
+import { noRealizadaDeLaBase, type NoRealizadaBd } from "../tablero/adaptador";
+import type { NoRealizada } from "../tablero/tipos";
 
 /* ── Tipos ─────────────────────────────────────────────────────────────── */
 
@@ -143,6 +145,17 @@ export interface TableroColegiado {
   pausada: boolean;
   ciclos: CicloVista[];
   cirugias: CirugiaColegiada[];
+  /**
+   * 1139: suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían (solo
+   * informativas: nunca están en `cirugias` ni se mueven).
+   */
+  noRealizadas?: NoRealizadaColegiada[];
+}
+
+/** Una suspendida o cancelada del tablero colegiado (1139): la cirugía como se ve y su causa. */
+export interface NoRealizadaColegiada {
+  cirugia: CirugiaColegiada;
+  datos: NoRealizada;
 }
 
 /* ── Lectura de la base ────────────────────────────────────────────────── */
@@ -306,6 +319,14 @@ export function tableroDeLaBase(crudo: unknown): TableroColegiado {
         version: num(x.version, 1),
       })),
     cirugias: lista(t.cirugias).map(cirugiaDeLaBase),
+    noRealizadas: lista(t.no_realizadas).flatMap((v) => {
+      const datos = noRealizadaDeLaBase(
+        obj(v).no_realizada as NoRealizadaBd | null,
+        txt(t.zona, "UTC"),
+        false,
+      );
+      return datos ? [{ cirugia: { ...cirugiaDeLaBase(v), movible: false }, datos }] : [];
+    }),
   };
 }
 

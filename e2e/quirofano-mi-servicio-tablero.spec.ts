@@ -705,7 +705,8 @@ test.describe("el detalle de cada hora no tapa la barra", () => {
 /**
  * Una cirugía en cada estado, todas de MAÑANA (nada depende del día ni de la hora): programada de
  * Piso, programada de consulta externa, operada (cerrada como realizada), suspendida y cancelada
- * (con app.fn_suspender, como el cierre). Las dos últimas liberan su programación.
+ * (con app.fn_suspender, como el cierre). Las dos últimas liberan su programación y, por ser de un
+ * día futuro, no se ven (1139: atenuadas en su lugar solo hoy y días pasados; ver abajo).
  */
 async function sembrarEstados(e: Escenario) {
   const medico = await dispositivoDe(e.servicioId, e.j.medicos[0]);
@@ -803,7 +804,7 @@ async function colorDe(tarjeta: Locator, token: string) {
 test.describe("QC1 · el color del evento es el de su estado", () => {
   test.setTimeout(900_000);
 
-  test("programada (piso y externa), operada; suspendida y cancelada salen del tablero; sin choques", async ({
+  test("programada (piso y externa), operada; suspendida y cancelada de mañana no se ven; sin choques", async ({
     page,
   }) => {
     const e = await sembrar();
@@ -850,12 +851,13 @@ test.describe("QC1 · el color del evento es el de su estado", () => {
       await expect(tarjeta(n.piso).locator("[data-resultado]")).toHaveCount(0);
       await expect(tarjeta(n.piso).getByRole("img", { name: /^Hospitalizado/ })).toBeVisible();
       await expect(tarjeta(n.externa).locator("[data-resultado]")).toHaveCount(0);
-      // HOY: la suspendida y la cancelada salen del tablero (su programación se libera) y su
-      // hueco queda libre. QC1 no lo cambia (lo decide Ángel).
+      // De MAÑANA, la suspendida y la cancelada no se ven (1139: solo hoy y días pasados; en un día
+      // futuro su hueco queda libre para reprogramar). Ni como tarjeta ni atenuadas.
       await expect(tarjeta(n.suspendida)).toHaveCount(0);
       await expect(tarjeta(n.cancelada)).toHaveCount(0);
       await expect(tablero(page).locator('[data-tono-evento="suspendida"]')).toHaveCount(0);
       await expect(tablero(page).locator('[data-tono-evento="cancelada"]')).toHaveCount(0);
+      await expect(tablero(page).locator(".qx-nr")).toHaveCount(0);
       // El detalle de la operada: «Operada» en verde.
       await op.click();
       const detalle = page.locator("[data-detalle]").filter({ visible: true }).first();
@@ -887,6 +889,342 @@ test.describe("QC1 · el color del evento es el de su estado", () => {
     await capturasQc1(page, e, "mi-servicio");
   });
 });
+
+/* ── 1139 · Suspendidas y canceladas atenuadas en su lugar; «Libre» azul grisáceo ───────────────── */
+
+/**
+ * Hoy: una suspendida a las 08:00 con otra cirugía programada después en su MISMO lugar; una
+ * cancelada a las 11:00 (su lugar queda libre); una operada y una programada en la tarde. Ayer: una
+ * suspendida y una cancelada (se programan para pasado mañana, se registran y su lugar se lleva a
+ * ayer, como si hubiera pasado entonces). Mañana: una suspendida (no se ve). Nada depende de la
+ * hora del día: los lugares son fijos y «hoy» es el de la unidad.
+ */
+async function sembrarNoRealizadas(e: Escenario) {
+  const medico = await dispositivoDe(e.servicioId, e.j.medicos[0]);
+  const jefe = await clienteJefe(e.j);
+  const hace = fecha(psql(`select '${e.hoy}'::date - 5`));
+  const pasado = fecha(psql(`select '${e.hoy}'::date + 2`));
+  const suf = e.s.sufijo;
+  const n = {
+    hoySusp: `Paciente Prueba Suspendida Hoy ${suf}`,
+    enSuHueco: `Paciente Prueba En Su Hueco ${suf}`,
+    hoyCanc: `Paciente Prueba Cancelada Hoy ${suf}`,
+    operada: `Paciente Prueba Operada Hoy ${suf}`,
+    programada: `Paciente Prueba Programada Hoy ${suf}`,
+    ayerSusp: `Paciente Prueba Suspendida Ayer ${suf}`,
+    ayerCanc: `Paciente Prueba Cancelada Ayer ${suf}`,
+    manana: `Paciente Prueba Suspendida Mañana ${suf}`,
+  };
+  const externa = async (paciente: string, dia: string, minuto: number, dur = 60) => {
+    const { data, error } = await medico.schema("app").rpc("fn_solicitar_externa", {
+      p_paciente: { nss: nssFicticio(), agregado: "1M1980OR", nombre: paciente, edad: 40 },
+      p_cirugia: {
+        diagnostico_cie10: "S52.5",
+        diagnostico_texto: "Fractura de radio distal",
+        procedimiento_cie9: "79.32",
+        procedimiento_texto: "RAFI de radio",
+        prioritaria: false,
+        ruta: "ambulatoria",
+      },
+      p_protocolo: {
+        laboratorios: { ok: true, fecha: hace },
+        vpo: { ok: true, fecha: hace },
+        vpa: { ok: true, fecha: hace },
+      },
+      p_incapacidad: { tiene: false },
+      p_material: { requiere: false },
+      p_clave: randomUUID(),
+    });
+    expect(error).toBeNull();
+    const cirugia = uuid(
+      psql(`select cirugia_id from public.solicitudes_externa where id = '${uuid(String(data))}'`),
+    );
+    const { data: inicio } = await jefe
+      .schema("app")
+      .rpc("instante_quirofano", { p_fecha: dia, p_minuto: minuto });
+    const { error: e2 } = await jefe.schema("app").rpc("fn_programar", {
+      p_cirugia: cirugia,
+      p_estancia: null as unknown as string,
+      p_sala: e.salaId,
+      p_inicio: String(inicio),
+      p_duracion_min: dur,
+      p_clave: randomUUID(),
+    });
+    expect(e2).toBeNull();
+    return cirugia;
+  };
+  const registrar = async (cirugia: string, tipo: "suspendida" | "cancelada") => {
+    const { error } = await jefe.schema("app").rpc("fn_suspender", {
+      p_cirugia: cirugia,
+      p_tipo: tipo,
+      p_causa: tipo === "suspendida" ? "falta_insumos" : "negativa_paciente",
+      ...(tipo === "suspendida" ? { p_detalle: "Sin gasas en CEyE", p_que_falta: "Gasas" } : {}),
+    });
+    expect(error).toBeNull();
+  };
+  await registrar(await externa(n.hoySusp, e.hoy, 480, 120), "suspendida");
+  // En su mismo lugar se programa otra: no la estorba (no ocupa el hueco).
+  await externa(n.enSuHueco, e.hoy, 480, 120);
+  await registrar(await externa(n.hoyCanc, e.hoy, 660, 60), "cancelada");
+  const op = await externa(n.operada, e.hoy, 840, 60);
+  psql(`update public.cirugias set estado = 'realizada', cerrada_en = now(), cerrada_via = 'mano',
+               entrada_quirofano = now() - interval '2 hours', salida_quirofano = now() - interval '1 hour'
+         where id = '${uuid(op)}'`);
+  await externa(n.programada, e.hoy, 960, 60);
+  const sAyer = await externa(n.ayerSusp, pasado, 480, 90);
+  const cAyer = await externa(n.ayerCanc, pasado, 660, 60);
+  await registrar(sAyer, "suspendida");
+  await registrar(cAyer, "cancelada");
+  // Su lugar se lleva a ayer (lo que dejaría haberlas registrado ayer).
+  psql(`alter table public.programaciones_quirofano disable trigger fija;
+        update public.programaciones_quirofano
+           set fecha = fecha - 3, inicio = inicio - interval '3 days', fin = fin - interval '3 days'
+         where cirugia_id in ('${uuid(sAyer)}', '${uuid(cAyer)}') and liberada_en is not null;
+        alter table public.programaciones_quirofano enable trigger fija;`);
+  await registrar(await externa(n.manana, e.manana, 480, 60), "suspendida");
+  return n;
+}
+
+/** El color de un token del sistema, resuelto como lo pinta el navegador. */
+async function colorDelToken(page: Page, token: string) {
+  return page.evaluate((t) => {
+    const i = document.createElement("i");
+    i.style.color = `var(${t})`;
+    document.querySelector(".qx")!.append(i);
+    const c = getComputedStyle(i).color;
+    i.remove();
+    return c;
+  }, token);
+}
+
+/** Contraste WCAG del texto de un elemento sobre el fondo (opaco) de otro. */
+async function contraste(texto: Locator, fondo: Locator) {
+  const [a, b] = [
+    await texto.evaluate((el) => getComputedStyle(el).color),
+    await fondo.evaluate((el) => getComputedStyle(el).backgroundColor),
+  ];
+  const rgb = (c: string) => {
+    // «rgb(…)», «rgba(…)» o «color(srgb r g b)» (color-mix): a 0–255.
+    const m = c.match(/[\d.]+/g)!.map(Number);
+    return c.startsWith("color(") ? m.slice(0, 3).map((x) => x * 255) : m.slice(0, 3);
+  };
+  const l = (c: number[]) => {
+    const [r, g, bb] = c.map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bb;
+  };
+  const [la, lb] = [l(rgb(a)), l(rgb(b))];
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+test.describe("1139 · suspendidas y canceladas atenuadas en su lugar; «Libre» azul grisáceo", () => {
+  test.setTimeout(900_000);
+
+  test("hoy y ayer se ven en su lugar (rojo; la cancelada tachada), mañana no; conviven; leyenda", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const n = await sembrarNoRealizadas(e);
+    await entrarJefe(page, e.j);
+    const franja = (nombre: string) => tablero(page).locator(".qx-nr", { hasText: nombre });
+    const tarjeta = (nombre: string) =>
+      tablero(page).locator(".qx-cx[data-cirugia]", { hasText: nombre });
+    for (const vista of ["semana", "dia"] as const) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto(`/quirofano?vista=${vista}&fecha=${e.hoy}`);
+      await expect(tablero(page)).toBeVisible();
+      // HOY · suspendida: en su lugar, atenuada, con su palabra; la que tomó su lugar manda y se ve
+      // completa (la franja va debajo, en su borde, dentro del mismo lugar).
+      const s = franja(n.hoySusp);
+      await expect(s, vista).toBeVisible();
+      await expect(s).toHaveAttribute("data-tipo-primera", "suspendida");
+      await expect(s).toHaveAttribute("aria-label", /^Suspendida: 08:00 a 10:00, /);
+      await expect(s.getByRole("img", { name: "Suspendida" })).toBeVisible();
+      const real = tarjeta(n.enSuHueco);
+      await expect(real).toBeVisible();
+      await expect(real).toHaveAttribute("data-tono-evento", "externa");
+      const [rb, sb] = [(await real.boundingBox())!, (await s.boundingBox())!];
+      expect(sb.y, `${vista}: la franja va debajo de la real`).toBeGreaterThanOrEqual(
+        rb.y + rb.height - 1,
+      );
+      // Nunca se arrastra ni recibe: no es una cirugía del tablero.
+      await expect(
+        tablero(page).locator(".qx-nr[data-arrastre], .qx-nr[data-cirugia]"),
+      ).toHaveCount(0);
+      // HOY · cancelada: rojo y su nombre tachado; su lugar sigue «Libre» y se puede tocar.
+      const c = franja(n.hoyCanc);
+      await expect(c).toBeVisible();
+      await expect(c).toHaveAttribute("data-tipo-primera", "cancelada");
+      await expect(c).toHaveAttribute("aria-label", /^Cancelada: 11:00 a 12:00, /);
+      expect(
+        await c.locator(".qx-nr-n").evaluate((el) => getComputedStyle(el).textDecorationLine),
+      ).toContain("line-through");
+      // Las otras, como siempre: operada verde, programada turquesa.
+      await expect(tarjeta(n.operada)).toHaveAttribute("data-tono-evento", "operada");
+      await expect(tarjeta(n.programada)).toHaveAttribute("data-tono-evento", "externa");
+      for (const tema of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: tema });
+        // Atenuado no es ilegible: el texto de la franja es AA sobre su fondo.
+        for (const f of [s, c])
+          expect(await contraste(f.locator(".qx-nr-n"), f), `${vista} · ${tema}`).toBeGreaterThan(
+            4.5,
+          );
+        // El rojo de la franja es el token de su estado.
+        const rojo = await s.evaluate((el) => {
+          const i = document.createElement("i");
+          i.style.color = getComputedStyle(el).getPropertyValue("--nr");
+          el.append(i);
+          const x = getComputedStyle(i).color;
+          i.remove();
+          return x;
+        });
+        expect(rojo).toBe(await colorDelToken(page, "--color-cirugia-suspendida"));
+        // «Libre» en azul grisáceo (su token), no en verde; AA.
+        const libre = tablero(page).locator("button.qx-lx[data-libre]").first();
+        await expect(libre).toBeVisible();
+        const cl = await libre.evaluate((el) => getComputedStyle(el).color);
+        expect(cl, `${vista} · ${tema}`).toBe(
+          await colorDelToken(page, "--color-hueco-libre-texto"),
+        );
+        expect(cl).not.toBe(await colorDelToken(page, "--color-verde-texto"));
+        expect(cl).not.toBe(await colorDelToken(page, "--color-cirugia-operada"));
+      }
+      await page.emulateMedia({ colorScheme: "light" });
+      // MAÑANA: la suspendida no se ve (su hueco queda libre para reprogramar).
+      await expect(franja(n.manana)).toHaveCount(0);
+      // Cero colisiones a 1440, 1280, 820 y 390, claro y oscuro.
+      for (const ancho of [1440, 1280, 820, 390])
+        for (const tema of ["light", "dark"] as const) {
+          await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+          await page.emulateMedia({ colorScheme: tema });
+          await page.waitForTimeout(250);
+          await sinChoques(page, `1139 · hoy · ${vista} · ${ancho} · ${tema}`);
+        }
+      // AYER: las dos, solas en su hora (su lugar ya no se dibuja), con su color.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto(`/quirofano?vista=${vista}&fecha=${e.ayer}`);
+      await expect(franja(n.ayerSusp)).toHaveAttribute("data-tipo-primera", "suspendida");
+      await expect(franja(n.ayerCanc)).toHaveAttribute("data-tipo-primera", "cancelada");
+      await expect(franja(n.ayerSusp)).toHaveAttribute("data-sola", "");
+      for (const ancho of [1440, 390])
+        for (const tema of ["light", "dark"] as const) {
+          await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+          await page.emulateMedia({ colorScheme: tema });
+          await page.waitForTimeout(250);
+          await sinChoques(page, `1139 · ayer · ${vista} · ${ancho} · ${tema}`);
+        }
+    }
+    // Mañana, en Día: tampoco.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(`/quirofano?vista=dia&fecha=${e.manana}`);
+    await expect(tablero(page)).toBeVisible();
+    await expect(franja(n.manana)).toHaveCount(0);
+
+    // Al tocarla: su causa, qué falta, quién y cuándo; «Reprogramar» la toma para tocar el turno.
+    await page.goto(`/quirofano?vista=dia&fecha=${e.hoy}`);
+    await franja(n.hoySusp).click();
+    const det = page.locator("[data-detalle-no-realizadas]").filter({ visible: true }).first();
+    await expect(det).toContainText("Suspendida · Material · falta de insumos");
+    await expect(det).toContainText("Sin gasas en CEyE. Falta: Gasas");
+    await expect(det).toContainText("Lo registró");
+    expect(await colisiones(page)).toEqual([]);
+    await det.locator("[data-reprogramar-no-realizada]").click();
+    await expect(page.getByText(/Toca un turno para/)).toBeVisible();
+    await expect(page.locator(".qy-guia")).toContainText(n.hoySusp);
+    await page.keyboard.press("Escape");
+    // La cancelada no se reprograma.
+    await franja(n.hoyCanc).click();
+    const detC = page.locator("[data-detalle-no-realizadas]").filter({ visible: true }).first();
+    await expect(detC).toContainText("Cancelada · Negativa del paciente");
+    await expect(detC.locator("[data-reprogramar-no-realizada]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    // La leyenda: «Qué significa cada color», con suspendida, cancelada y libre; sin choques.
+    for (const [ancho, tema] of [
+      [1440, "light"],
+      [390, "dark"],
+    ] as const) {
+      await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+      await page.emulateMedia({ colorScheme: tema });
+      await page.getByRole("button", { name: "Más opciones de Mi servicio" }).click();
+      await page.getByRole("menuitem", { name: "Qué significa cada color" }).click();
+      const ley = page.locator('[data-leyenda-colores="servicio"]');
+      await expect(ley).toBeVisible();
+      await expect(ley.locator("li")).toHaveText([
+        "Programada de piso",
+        "Programada de consulta externa",
+        "Operada",
+        "Suspendida (atenuada en su lugar)",
+        "Cancelada (tachada, en su lugar)",
+        "Libre",
+      ]);
+      await page.waitForTimeout(400);
+      expect(await colisiones(page), `leyenda · ${ancho} · ${tema}`).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(ley).toBeHidden();
+    }
+    await capturas1139(page, e, "mi-servicio", "/quirofano");
+  });
+});
+
+/**
+ * Capturas para el jefe (solo con CAPTURAS_QT1=<carpeta fuera del repo>): Semana y Día de hoy (y
+ * ayer), 1440 y 390, claro y oscuro, a escala 2.
+ */
+async function capturas1139(page: Page, e: Escenario, nombre: string, ruta: string) {
+  const dir = process.env.CAPTURAS_QT1;
+  if (!dir) return;
+  const cookies = await page.context().cookies();
+  for (const [ancho, alto] of [
+    [1440, 900],
+    [390, 844],
+  ] as const)
+    for (const tema of ["light", "dark"] as const) {
+      const ctx = await page
+        .context()
+        .browser()!
+        .newContext({
+          viewport: { width: ancho, height: alto },
+          deviceScaleFactor: 2,
+          colorScheme: tema,
+          hasTouch: ancho < 600,
+          isMobile: ancho < 600,
+          extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+        });
+      await ctx.addCookies(cookies);
+      const p = await ctx.newPage();
+      const t = tema === "light" ? "claro" : "oscuro";
+      for (const [dia, cual] of [
+        [e.hoy, "hoy"],
+        [e.ayer, "ayer"],
+      ] as const)
+        for (const vista of ["semana", "dia"] as const) {
+          if (cual === "ayer" && vista === "semana" && ancho > 600) continue;
+          await p.goto(`${ruta}?vista=${vista}&fecha=${dia}`);
+          await expect(tablero(p)).toBeVisible();
+          await p.waitForTimeout(600);
+          // A la vista lo de las 08:00 (la franja y la que tomó su lugar).
+          await tablero(p).evaluate((el) => {
+            const f = el.querySelector(".qx-nr");
+            if (f) f.scrollIntoView({ block: "center", inline: "center" });
+          });
+          await p.waitForTimeout(300);
+          await p.screenshot({ path: `${dir}/${nombre}-${cual}-${vista}-${ancho}-${t}.png` });
+        }
+      if (ancho > 600) {
+        await p.goto(`${ruta}?vista=dia&fecha=${e.hoy}`);
+        await tablero(p).locator(".qx-nr").first().click();
+        await p.waitForTimeout(500);
+        await p.screenshot({ path: `${dir}/${nombre}-detalle-${ancho}-${t}.png` });
+      }
+      await ctx.close();
+    }
+}
 
 /**
  * Capturas para el jefe (solo con CAPTURAS_QC1=<carpeta fuera del repo>): Semana y Día de mañana,

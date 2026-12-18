@@ -24,6 +24,7 @@ import type {
   ContextoTablero,
   EstadoCirugiaTablero,
   MaterialVista,
+  NoRealizada,
   PacienteCola,
   SalaTablero,
 } from "./tipos";
@@ -89,6 +90,27 @@ export interface CirugiaBd {
   labs_alterados?: string[] | null;
 }
 
+/** 1139: un renglón de `no_realizadas`: la cirugía como se ve, con su estado y su causa. */
+export type NoRealizadaFilaBd = Omit<CirugiaBd, "estado"> & {
+  estado: "suspendida" | "cancelada";
+  no_realizada: NoRealizadaBd | null;
+};
+
+/** 1139: lo que dicen las lecturas de una suspendida o cancelada en su lugar. */
+export interface NoRealizadaBd {
+  tipo: "suspendida" | "cancelada";
+  causa: string;
+  causa_texto: string;
+  detalle: string | null;
+  que_falta: string | null;
+  quien: string | null;
+  cuando: string;
+  cirugia_id: string;
+  reprogramable: boolean;
+  /** Solo el tablero colegiado: es del servicio de Argus de la sesión. */
+  del_servicio?: boolean;
+}
+
 export interface TableroBd {
   hoy: string;
   zona: string;
@@ -111,6 +133,8 @@ export interface TableroBd {
   cerrados: Record<string, string>;
   festivos: Record<string, string>;
   cirugias: CirugiaBd[];
+  /** 1139: suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían. */
+  no_realizadas?: NoRealizadaFilaBd[];
   cirujanos: { id: string; nombre: string }[];
   ausencias: { personal_id: string; desde: string; hasta: string; tipo: string }[];
 }
@@ -188,6 +212,47 @@ function fechaHoraCorta(iso: string | null | undefined, zona: string): string {
   } catch {
     return "";
   }
+}
+
+/** 1139: la suspendida o cancelada (del renglón de `no_realizadas`), o null. */
+export function noRealizadaDeLaBase(
+  n: NoRealizadaBd | null | undefined,
+  zona: string,
+  delServicio = true,
+): NoRealizada | null {
+  if (!n || (n.tipo !== "suspendida" && n.tipo !== "cancelada")) return null;
+  return {
+    tipo: n.tipo,
+    causa: n.causa_texto || n.causa,
+    detalle: n.detalle || null,
+    queFalta: n.que_falta || null,
+    quien: n.quien ?? "",
+    cuando: fechaHoraCorta(n.cuando, zona),
+    cirugiaId: n.cirugia_id,
+    reprogramable: n.tipo === "suspendida" && !!n.reprogramable,
+    delServicio: n.del_servicio ?? delServicio,
+  };
+}
+
+/**
+ * Las suspendidas y canceladas de la lectura (1139), con su estado: van APARTE de las cirugías del
+ * tablero (no ocupan nada). Las que no traen su causa no se muestran.
+ */
+export function noRealizadasDeLaBase(
+  l: readonly NoRealizadaFilaBd[] | undefined,
+  zona: string,
+): CirugiaTablero[] {
+  const out: CirugiaTablero[] = [];
+  for (const c of l ?? []) {
+    const n = noRealizadaDeLaBase(c.no_realizada, zona);
+    if (n)
+      out.push({
+        ...cirugiaDeLaBase({ ...c, estado: "programada" }, zona),
+        estado: n.tipo,
+        noRealizada: n,
+      });
+  }
+  return out;
 }
 
 export function cirugiaDeLaBase(c: CirugiaBd, zona = "UTC"): CirugiaTablero {
@@ -365,6 +430,8 @@ export interface TableroAdaptado {
   contexto: ContextoTablero;
   salas: SalaTablero[];
   cirugias: CirugiaTablero[];
+  /** 1139: suspendidas y canceladas de hoy y días pasados (solo informativas). */
+  noRealizadas: CirugiaTablero[];
   colas: ColasTablero;
   /** Acomodo a mano guardado (ids en orden) o null (vale el sugerido). */
   acomodo: { piso: string[] | null; externa: string[] | null };
@@ -450,6 +517,7 @@ export function adaptarTablero(
       finDeSemana: s.fin_de_semana,
     })),
     cirugias: (t.cirugias ?? []).map((c) => cirugiaDeLaBase(c, t.zona)),
+    noRealizadas: noRealizadasDeLaBase(t.no_realizadas, t.zona),
     colas: {
       piso: piso.map((p) => pacientePisoDeLaBase(p, t.zona)),
       externa: externa.map(pacienteDeColaExterna),

@@ -96,6 +96,9 @@ import "./pendientes/pendientes.css";
 import { objetivoDe, useArrastre, type Evaluacion, type Origen } from "./arrastre";
 import { useEsTelefono, type VistaTablero } from "./BarraCalendario";
 import { BurbujaDetalle } from "./BurbujaDetalle";
+import { LeyendaColores } from "./LeyendaColores";
+import { DetalleNoRealizadas, tituloNoRealizadas } from "./NoRealizadas";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { Desplazable } from "./Desplazable";
 import { DetalleColegiada } from "./DetalleColegiada";
 import { ElegirAlSoltar, type SoltarEncima } from "./ElegirAlSoltar";
@@ -228,6 +231,8 @@ export function TableroColegiado({
   const [filtros, setFiltros] = useState<FiltrosColegiado>(SIN_FILTROS);
   const [verFiltros, setVerFiltros] = useState(false);
   const [detalle, setDetalle] = useState<{ id: string; ancla: HTMLElement } | null>(null);
+  /** 1139: las suspendidas o canceladas de una franja que se tocó. */
+  const [detalleNr, setDetalleNr] = useState<{ ids: string[]; ancla: HTMLElement } | null>(null);
   const [cargar, setCargar] = useState<{
     lugar: LugarSala;
     modo: ModoCarga;
@@ -810,6 +815,7 @@ export function TableroColegiado({
   const detC = detalle ? bd(detalle.id) : null;
   const detV = detalle ? vistaDe(detalle.id) : null;
   const cerrarDetalle = () => setDetalle(null);
+  const nrDetalle = detalleNr ? v.noRealizadas.filter((c) => detalleNr.ids.includes(c.id)) : [];
 
   const propsVista: PropsVistaTablero = {
     contexto: ctx,
@@ -817,8 +823,16 @@ export function TableroColegiado({
     cirugias: v.cirugias,
     movible,
     nuevas,
-    alTocarCirugia: (c, ancla) => setDetalle({ id: c.id, ancla }),
+    alTocarCirugia: (c, ancla) => {
+      setDetalleNr(null);
+      setDetalle({ id: c.id, ancla });
+    },
     alTocarHueco,
+    noRealizadas: v.noRealizadas,
+    alTocarNoRealizadas: (l, ancla) => {
+      setDetalle(null);
+      setDetalleNr({ ids: l.map((c) => c.id), ancla });
+    },
     alVerDia: verDia,
   };
 
@@ -1224,6 +1238,41 @@ export function TableroColegiado({
         ) : null}
       </BurbujaDetalle>
 
+      <BurbujaDetalle
+        abierto={!!nrDetalle.length}
+        ancla={detalleNr?.ancla ?? null}
+        titulo={nrDetalle.length ? tituloNoRealizadas(nrDetalle).titulo : ""}
+        subtitulo={nrDetalle.length ? tituloNoRealizadas(nrDetalle).subtitulo : undefined}
+        alCerrar={() => setDetalleNr(null)}
+        telefono={telefono}
+      >
+        {nrDetalle.length ? (
+          <DetalleNoRealizadas
+            lista={nrDetalle}
+            salas={v.salas}
+            accion={(c) =>
+              // Reprogramar: el jefe o su suplente, la suspendida de SU servicio, en «Mi servicio»
+              // con la cirugía tomada (la misma, sin recapturar).
+              t.sesion.listos && c.noRealizada?.delServicio && c.noRealizada.reprogramable ? (
+                <div className="mt-2 flex justify-end px-2">
+                  <Boton
+                    variante="relleno"
+                    tamano="compacto"
+                    data-reprogramar-no-realizada=""
+                    onClick={() => {
+                      setDetalleNr(null);
+                      router.push(`${RUTA_QUIROFANO}?programar=${c.noRealizada!.cirugiaId}`);
+                    }}
+                  >
+                    Reprogramar en Mi servicio
+                  </Boton>
+                </div>
+              ) : null
+            }
+          />
+        ) : null}
+      </BurbujaDetalle>
+
       <HojaCargarColegiada
         abierto={!!cargar}
         tablero={t}
@@ -1516,6 +1565,7 @@ export function TableroColegiado({
             ) : null}
           </div>
           <LeyendaColores
+            modo="colegiado"
             servicio={servicioDe(t, t.sesion.servicioHospitalId) ?? operan[0] ?? null}
           />
           <div className="mt-3 flex justify-between gap-2">
@@ -1666,43 +1716,6 @@ export function TableroColegiado({
 function estiloServicio(s: { color: number; opera?: boolean }): CSSProperties {
   const c = colorDe({ color: s.color, opera: s.opera ?? true });
   return { ["--qc-serv" as string]: `light-dark(${c.claro}, ${c.oscuro})` } as CSSProperties;
-}
-
-/**
- * Qué significa cada color (QC1): el evento lleva el color de su ESTADO y el servicio va en su
- * chip. Suspendida y cancelada no se listan: hoy salen del tablero al registrarse.
- */
-function LeyendaColores({
-  servicio,
-}: {
-  servicio: { abreviatura: string; nombre: string; color: number; opera?: boolean } | null;
-}) {
-  const filas = [
-    ["programada", "Programada"],
-    ["propuesta", "Propuesta"],
-    ["operada", "Operada"],
-  ] as const;
-  return (
-    <section className="qc-ley" aria-label="Qué significa cada color" data-leyenda-colores="">
-      <div className="qx-gt">Colores</div>
-      <ul>
-        {filas.map(([tono, texto]) => (
-          <li key={tono}>
-            <span className="qc-ley-m" data-tono-evento={tono} aria-hidden="true" />
-            {texto}
-          </li>
-        ))}
-        {servicio ? (
-          <li>
-            <span className="qc-ab" style={estiloServicio(servicio)} aria-hidden="true">
-              {servicio.abreviatura}
-            </span>
-            El servicio que opera
-          </li>
-        ) : null}
-      </ul>
-    </section>
-  );
 }
 
 /** La tarjeta que se lleva en la mano al arrastrar una pendiente (sin hora todavía). */

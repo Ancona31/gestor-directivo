@@ -52,6 +52,8 @@ export interface VistaColegiado {
   contexto: ContextoTablero;
   salas: SalaTablero[];
   cirugias: CirugiaTablero[];
+  /** 1139: suspendidas y canceladas (solo informativas), con su servicio y los mismos filtros. */
+  noRealizadas: CirugiaTablero[];
 }
 
 /** ¿Es de la sesión (su servicio) o tiene un compromiso suyo? */
@@ -140,7 +142,14 @@ export function vistaColegiado(t: TableroColegiado, f: FiltrosColegiado): VistaC
   const cirugias = t.cirugias
     .filter((c) => !f.sala || c.salaId === f.sala)
     .map((c) => cirugiaVista(t, c, f, coloresDe(c.fecha)));
-  return { contexto, salas, cirugias };
+  const noRealizadas = (t.noRealizadas ?? [])
+    .filter((n) => !f.sala || n.cirugia.salaId === f.sala)
+    .map(({ cirugia, datos }) => ({
+      ...cirugiaVista(t, cirugia, f, coloresDe(cirugia.fecha)),
+      estado: datos.tipo,
+      noRealizada: datos,
+    }));
+  return { contexto, salas, cirugias, noRealizadas };
 }
 
 /** Una cirugía del tablero colegiado como tarjeta del tablero. */
