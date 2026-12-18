@@ -73,7 +73,7 @@ for (const caso of [
       await expect(page.locator(BLOQUE).getByText("83.42", { exact: true })).toBeVisible();
       expect(await colisiones(page, BLOQUE)).toEqual([]);
 
-      // 1131 (código y complemento): queda el código con su nombre del catálogo; el complemento,
+      // 1134 (código y complemento): queda el código con su nombre del catálogo; el complemento,
       // vacío y con el cursor (se sigue tecleando ahí); lo escrito se ofrece, no se mete solo.
       const bloque = page.locator(BLOQUE);
       const nombre = bloque.locator("[data-nombre-catalogo]");

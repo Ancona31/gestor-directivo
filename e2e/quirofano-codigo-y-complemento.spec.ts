@@ -19,7 +19,7 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * Código y complemento (1131–1132; decisión de Ángel, 18-dic-2026). De cada cirugía se guardan el
+ * Código y complemento (1134–1135; decisión de Ángel, 18-dic-2026). De cada cirugía se guardan el
  * CÓDIGO (CIE-10 del diagnóstico, CIE-9 de la operación) y el COMPLEMENTO del médico; el nombre del
  * catálogo no se copia. En el buscador: al elegir se ve el código con su nombre OFICIAL; el
  * complemento empieza vacío y lo tecleado se ofrece con un toque; «Cambiar» reemplaza código y

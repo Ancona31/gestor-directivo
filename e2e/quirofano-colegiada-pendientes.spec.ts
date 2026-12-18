@@ -281,7 +281,7 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
       "Después le asignas día y hora en el tablero colegiado",
     );
     expect(await colisiones(page)).toEqual([]);
-    // Con el verificador bueno se guardan solo los 10; código y complemento vacío (1131).
+    // Con el verificador bueno se guardan solo los 10; código y complemento vacío (1134).
     expect(
       psql(`select nss || '|' || procedimiento_cie9 || '|' || coalesce(diagnostico_texto, '∅') || '|'
                    || coalesce(procedimiento_texto, '∅')

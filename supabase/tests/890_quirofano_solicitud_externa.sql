@@ -419,7 +419,7 @@ begin
   assert (select count(*) from public.incapacidades i where i.cirugia_id = cx.id and i.tipo = 'riesgo_trabajo') = 1;
   assert (select nombre from public.solicitudes_material m where m.cirugia_id = cx.id and m.origen = 'externa'
             and m.estado = 'solicitado' and m.solicitada_por = pg_temp.u('c5')) = 'Placa de compresión de radio';
-  -- Una sola solicitud con esa clave; el diagnóstico sin complemento se guarda vacío (1131: el
+  -- Una sola solicitud con esa clave; el diagnóstico sin complemento se guarda vacío (1134: el
   -- nombre del catálogo no se copia, sale por el código).
   assert (select count(*) from public.solicitudes_externa where clave_idempotencia = (select id from ids where k = 'k1')) = 2;
   assert (select count(*) from public.solicitudes_externa where clave_idempotencia = (select id from ids where k = 'k1')

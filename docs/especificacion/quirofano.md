@@ -95,5 +95,5 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
   reemplaza código y nombre; lo que escribió el médico se queda (lo puede borrar él).
 - Se muestra código + complemento; sin complemento, código + nombre del catálogo (pantallas e
   impresos: hoja quirúrgica, hoja del día, paquete de urgencia, acta).
-- Construcción: migraciones 1131–1132 (las columnas `*_texto` conservan su nombre porque Piso las
+- Construcción: migraciones 1134–1135 (las columnas `*_texto` conservan su nombre porque Piso las
   lee, y significan el complemento).

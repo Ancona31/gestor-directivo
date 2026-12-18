@@ -1,4 +1,4 @@
--- Pruebas de 1131–1132 (Quirófano: código y complemento; decisión de Ángel, 18-dic-2026). De cada
+-- Pruebas de 1134–1135 (Quirófano: código y complemento; decisión de Ángel, 18-dic-2026). De cada
 -- cirugía se guardan el CÓDIGO (CIE-10 del diagnóstico, CIE-9 de la operación) y el COMPLEMENTO del
 -- médico (opcional); el nombre del catálogo NO se copia: sale por el código. Dos unidades: A
 -- (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina, en otra zona horaria).
@@ -9,7 +9,7 @@
 --    código inválido o sin código, rechazado. Lo que se lee: código, complemento y nombre del
 --    catálogo por separado; lo que se muestra, el complemento o, sin él, el nombre del catálogo.
 -- 2. Urgencia: igual.
--- 3. Cierre (1132): «no fue la planeada» exige el código; el complemento vacío no se rellena.
+-- 3. Cierre (1135): «no fue la planeada» exige el código; el complemento vacío no se rellena.
 -- 4. Colegiada: el formulario corto ya no rellena; pendientes y cirugías de otros servicios
 --    guardan el complemento vacío.
 -- 5. Datos existentes: el texto igual al nombre del catálogo de su código queda vacío; el distinto
@@ -262,7 +262,7 @@ begin
          and j -> 'procedimiento' ->> 'complemento' = 'Lavado y fijación externa de tibia', j::text;
 end $$;
 
--- ── 3. Cierre (1132) ───────────────────────────────────────────────────────────────────────────
+-- ── 3. Cierre (1135) ───────────────────────────────────────────────────────────────────────────
 -- La regla del cuerpo: «no fue la planeada» exige el código y ya no rellena el complemento.
 do $$
 declare d text := pg_get_functiondef('app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)'::regprocedure);
@@ -355,7 +355,7 @@ declare x public.cirugias;
 begin
   x := pg_temp.cx(pg_temp.cirugia_de((select id from ids where k = 'sin')));
   assert x.diagnostico_texto = pg_temp.cat10('S52.3'), 'la fila vieja trae el nombre copiado';
-  -- Lo mismo que hace 1131 (el disparador limpia fila por fila).
+  -- Lo mismo que hace 1134 (el disparador limpia fila por fila).
   update public.cirugias c set diagnostico_texto = c.diagnostico_texto
    where c.id in (pg_temp.cirugia_de((select id from ids where k = 'sin')),
                   pg_temp.cirugia_de((select id from ids where k = 'con')));

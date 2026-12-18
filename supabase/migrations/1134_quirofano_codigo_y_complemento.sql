@@ -227,7 +227,7 @@ begin
     raise exception 'Falta el diagnóstico: búscalo y elígelo del catálogo' using errcode = '22023';
   end if;
   v_dx_texto := nullif(regexp_replace(btrim(coalesce(p_cirugia ->> 'diagnostico_texto', '')), '\s+', ' ', 'g'), '');
-  -- 1131: el complemento vacío se queda vacío (el nombre del catálogo se obtiene por el código).
+  -- 1134: el complemento vacío se queda vacío (el nombre del catálogo se obtiene por el código).
   if length(v_dx_texto) > 500 then
     raise exception 'El diagnóstico es demasiado largo (500 letras)' using errcode = '22023';
   end if;
@@ -480,7 +480,7 @@ begin
     raise exception 'Falta el diagnóstico: búscalo y elígelo del catálogo' using errcode = '22023';
   end if;
   v_dx_texto := nullif(regexp_replace(btrim(coalesce(p_datos ->> 'diagnostico_texto', '')), '\s+', ' ', 'g'), '');
-  -- 1131: el complemento vacío se queda vacío (el nombre del catálogo se obtiene por el código).
+  -- 1134: el complemento vacío se queda vacío (el nombre del catálogo se obtiene por el código).
   if length(v_dx_texto) > 500 then
     raise exception 'El diagnóstico es demasiado largo (500 letras)' using errcode = '22023';
   end if;
@@ -1113,7 +1113,7 @@ AS $function$
     -- Para qué se liga: «operarse» (caso 2) o «posoperado» (caso 1).
     'para', case when c.estado = 'realizada' then 'posoperado' else 'operarse' end,
     'paciente_id', c.paciente_id,
-    -- 1131: «texto» sigue siendo lo que se muestra (lo que Piso ya lee); aparte, el complemento y
+    -- 1134: «texto» sigue siendo lo que se muestra (lo que Piso ya lee); aparte, el complemento y
     -- el nombre del catálogo.
     'diagnostico', jsonb_build_object('cie10', c.diagnostico_cie10, 'texto', coalesce(nullif(btrim(c.diagnostico_texto), ''), (select d.descripcion from public.cat_diagnosticos d where d.cie10 = c.diagnostico_cie10)),
                                      'complemento', nullif(btrim(c.diagnostico_texto), ''), 'catalogo', (select d.descripcion from public.cat_diagnosticos d where d.cie10 = c.diagnostico_cie10)),
@@ -1303,7 +1303,7 @@ begin
           -- Las que registraron en la app los servicios de Argus, de la semana que repartió la junta anterior.
           select false as mano, p.fecha, p.inicio as orden, jsonb_build_object(
                    'paciente', pa.nombre_completo,
-                   -- 1131: código y complemento (o el nombre del catálogo).
+                   -- 1134: código y complemento (o el nombre del catálogo).
                    'operacion', nullif(concat_ws(' · ', ci.procedimiento_planeado_cie9,
                                                   nullif(coalesce(nullif(btrim(ci.procedimiento_planeado_texto), ''), (select x.descripcion from public.cat_cie9 x where x.codigo = ci.procedimiento_planeado_cie9), ''), '')), ''),
                    'servicio', (select h.abreviatura from public.servicios_hospital h
@@ -1486,7 +1486,7 @@ begin
                                   and k.estado = 'pendiente'), '[]'::jsonb),
       -- Piso 0960: el programado con laboratorios alterados lleva su letrero rojo (los textos).
       'labs_alterados', app.colegiada_labs_de(c, e))
-    -- 1131: código, complemento y nombre del catálogo por separado (para estadística y edición).
+    -- 1134: código, complemento y nombre del catálogo por separado (para estadística y edición).
     || jsonb_build_object(
       'diagnostico_complemento', nullif(btrim(c.diagnostico_texto), ''),
       'diagnostico_catalogo', (select d.descripcion from public.cat_diagnosticos d where d.cie10 = c.diagnostico_cie10),
@@ -1576,7 +1576,7 @@ begin
     'solicitud', (select jsonb_build_object('id', s.id, 'tipo', s.tipo) from public.colegiada_solicitudes_cambio s
                    where s.unidad_id = p.unidad_id and s.programacion_id = p.id and s.estado = 'pendiente'),
     'movible', v_movible)
-    -- 1131: código, complemento y nombre del catálogo por separado.
+    -- 1134: código, complemento y nombre del catálogo por separado.
     || jsonb_build_object(
       'diagnostico_complemento', nullif(btrim(coalesce(c.diagnostico_texto, o.diagnostico_texto)), ''),
       'diagnostico_catalogo', (select d.descripcion from public.cat_diagnosticos d where d.cie10 = coalesce(c.diagnostico_cie10, o.diagnostico_cie10)),
@@ -1592,4 +1592,4 @@ comment on function app.solicitudes_del_servicio(date, date) is
   'Concentrado de solicitudes del servicio. Por cirugía: diagnostico_cie10 (código), diagnostico '
   '(complemento del médico, puede ir vacío), diagnostico_catalogo (nombre del catálogo por el código), '
   'diagnostico_grupo/_texto (categoría de tres caracteres); procedimiento_cie9 (código), procedimiento '
-  '(complemento), procedimiento_catalogo (nombre del catálogo). Ver 1131.';
+  '(complemento), procedimiento_catalogo (nombre del catálogo). Ver 1134.';

@@ -161,7 +161,7 @@ test.describe("Urgencia en escritorio (1280)", () => {
                          join public.personal pe on pe.id = u.solicitada_por
                         where p.nombre_completo = '${nombre}'`);
     expect(fila).toBe("true|-|residente|2O+|true");
-    // 1131: código y complemento; sin complemento se guarda vacío (el nombre sale del catálogo).
+    // 1134: código y complemento; sin complemento se guarda vacío (el nombre sale del catálogo).
     expect(
       psql(`select left(c.diagnostico_cie10, 3) || '|' || coalesce(c.diagnostico_texto, '∅') || '|'
                    || left(c.procedimiento_planeado_cie9, 4) || '|' || coalesce(c.procedimiento_planeado_texto, '∅')

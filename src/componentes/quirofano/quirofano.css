@@ -2742,7 +2742,7 @@
   color: var(--color-texto-terciario);
 }
 
-/* Código CIE junto al texto en tarjetas y listas (1131: código + complemento). */
+/* Código CIE junto al texto en tarjetas y listas (1134: código + complemento). */
 .qx-codigo {
   font-weight: 600;
   font-variant-numeric: tabular-nums;

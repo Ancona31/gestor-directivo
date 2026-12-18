@@ -11,7 +11,7 @@ import {
 // QB · Buscador de procedimientos que entiende al cirujano, SIN llave de la API (capa 1): se
 // escribe como habla el cirujano y sale el código del diccionario; solo cirugías; al elegir queda
 // el código con su nombre del catálogo y el «Complemento» VACÍO, con lo escrito ofrecido a un toque
-// (1131, decisión de Ángel 18-dic); sin llave las sugerencias avisan en corto y nada se rompe.
+// (1134, decisión de Ángel 18-dic); sin llave las sugerencias avisan en corto y nada se rompe.
 // En la solicitud de consulta externa (el mismo componente de urgencias y del cierre). Contra el
 // Supabase local, con datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);

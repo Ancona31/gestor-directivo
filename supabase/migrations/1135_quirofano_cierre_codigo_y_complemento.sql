@@ -1,12 +1,12 @@
--- Quirófano · código y complemento en el cierre (ver 1131).
+-- Quirófano · código y complemento en el cierre (ver 1134).
 --
--- Aparte de 1131 para poder reordenarla si el cierre cambia en otra rama: recrea
+-- Aparte de 1134 para poder reordenarla si el cierre cambia en otra rama: recrea
 -- app.fn_cerrar_cirugia desde su última definición (0964; Piso no la modificó en 1129–1130) con el
 -- cuerpo íntegro salvo dos cosas de «¿Fue la planeada? No»:
 --   - la cirugía que se hizo exige su código CIE-9 (antes bastaba un texto sin código);
 --   - el complemento vacío ya no se rellena con el nombre del catálogo.
 -- Lo realizado cuando «fue la planeada» sigue copiando código y complemento de lo planeado. El
--- disparador app.complemento_aparte (1131) cuida además que ningún complemento repita el nombre
+-- disparador app.complemento_aparte (1134) cuida además que ningún complemento repita el nombre
 -- del catálogo de su código.
 
 CREATE OR REPLACE FUNCTION app.fn_cerrar_cirugia(p_cirugia uuid, p_datos jsonb, p_via text DEFAULT 'mano'::text, p_clave uuid DEFAULT NULL::uuid)
@@ -77,7 +77,7 @@ begin
     if v_cie9 is not null and not exists (select from public.cat_cie9 x where x.codigo = v_cie9) then
       raise exception 'Esa clave CIE-9 no está en el catálogo' using errcode = '22023', hint = 'planeada';
     end if;
-    -- 1132: el código es obligatorio (es lo que cuenta en la estadística); el complemento es
+    -- 1135: el código es obligatorio (es lo que cuenta en la estadística); el complemento es
     -- opcional y, vacío, se queda vacío (el nombre sale del catálogo por el código).
     if v_cie9 is null then
       raise exception 'Falta buscar la cirugía que se hizo' using errcode = '22023', hint = 'planeada';

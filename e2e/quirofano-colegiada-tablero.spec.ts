@@ -486,7 +486,7 @@ async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: s
   await buscadorArriba();
   expect(await colisiones(page)).toEqual([]);
   await rafi.click();
-  // 1131: el código con su nombre del catálogo y el complemento vacío (lo tecleado era un código:
+  // 1134: el código con su nombre del catálogo y el complemento vacío (lo tecleado era un código:
   // no se ofrece).
   const bloqueOp = hoja.locator('[data-buscador-cie="cie9"]');
   await expect(bloqueOp.locator("[data-nombre-catalogo]")).toHaveText(

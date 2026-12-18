@@ -118,7 +118,7 @@ export async function leerSolicitudesDelServicio(
               }
             : null,
         diagnosticoCie10: r.diagnostico_cie10 ?? "",
-        // La base manda el complemento en «diagnostico» y el nombre del catálogo aparte (1131).
+        // La base manda el complemento en «diagnostico» y el nombre del catálogo aparte (1134).
         diagnostico: textoParaMostrar(r.diagnostico, r.diagnostico_catalogo),
         diagnosticoComplemento: (r.diagnostico ?? "").trim(),
         diagnosticoCatalogo: r.diagnostico_catalogo ?? "",
