@@ -1,4 +1,5 @@
 import type { PersonaAcceso } from "@/lib/acceso/accesos-jefatura";
+import { leerIdsDeModeradores } from "@/lib/datos/jefatura/lecturas";
 import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
 import type { DatosHoja } from "../../../_acceso/HojaCodigos";
 import {
@@ -48,13 +49,7 @@ export async function leerPersonas(clase: ClaseLista): Promise<LecturaPersonas> 
     clase === "residentes"
       ? leerGuardias(1).then((g) => g.catalogo)
       : Promise.resolve([] as GuardiaCatalogo[]),
-    cliente
-      .schema("app")
-      .rpc("moderadores_de_la_colegiada")
-      .then(
-        (r) => (r.error ? null : (r.data ?? []).map((m) => m.personal_id)),
-        () => null,
-      ),
+    leerIdsDeModeradores(cliente),
   ]);
   const suyas = personas.filter((p) => p.tipo === tipo);
   const fotos = await fotosDelServicio(

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { EstadoVacio, Pantalla } from "@/componentes/ui";
 import { UMBRALES_EDITABLES } from "@/lib/dominio/configuracion";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
+import { leerConfigLabsDeSesion } from "@/lib/datos/jefatura/lecturas";
 import { leerTipoHospital } from "@/lib/datos/tipo-hospital";
 import { leerTipoDelServicio } from "@/lib/dominio/tipo-hospital";
 import type { OcupacionCruda } from "@/lib/dominio/censo";
@@ -37,13 +38,7 @@ async function Contenido() {
     leerTipoHospital(cliente, jefe.servicioId).catch(() => leerTipoDelServicio(null)),
   ]);
   // Rangos de laboratorio (0710): del servicio de la sesión; si no se pueden leer, los de fábrica.
-  const configLabs = await cliente
-    .schema("app")
-    .rpc("config_labs_de_sesion")
-    .then(
-      (r) => (r.error ? null : r.data),
-      () => null,
-    );
+  const configLabs = await leerConfigLabsDeSesion(cliente);
   if (!config) {
     return (
       <Pantalla titulo="Servicio">

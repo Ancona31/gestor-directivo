@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { EstadoVacio, Esqueleto, MarcaAutoria } from "@/componentes/ui";
 import { exigirSesion } from "@/lib/datos/exigir-sesion";
+import { leerListaDePersonal } from "@/lib/datos/personal-lista";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import { EligeNombre } from "./EligeNombre";
 
@@ -32,13 +33,9 @@ async function Lista() {
   const { cliente, sesion } = await exigirSesion({ conNombre: true });
   // El dispositivo de una persona (enlace personal, 0050) no elige nombre: ya es suyo.
   if (sesion.nombre_fijo) redirect("/inicio");
-  const { data, error } = await cliente
-    .from("personal_lista")
-    .select("id, nombre_completo, tipo, grado, guardia")
-    .order("nombre_completo");
-  if (error) throw new Error(`No se pudo leer la lista de personal: ${error.message}`);
+  const lista = await leerListaDePersonal(cliente);
 
-  const opciones = (data ?? []).flatMap((p) =>
+  const opciones = lista.flatMap((p) =>
     p.id && p.nombre_completo
       ? [
           {
