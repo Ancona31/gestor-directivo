@@ -78,7 +78,7 @@
 }
 .rq-k b {
   font-weight: 500;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .rq-k small {
   font-size: 12.5px;
@@ -159,7 +159,7 @@
   font-size: 13px;
   line-height: 18px;
   color: var(--color-texto-secundario);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .rq-error {
   margin: 0;

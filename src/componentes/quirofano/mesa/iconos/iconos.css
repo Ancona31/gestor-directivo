@@ -62,7 +62,7 @@
 .sel-nombre {
   font-size: 12.5px;
   line-height: 15px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   hyphens: auto;
 }
 .sel-sin {

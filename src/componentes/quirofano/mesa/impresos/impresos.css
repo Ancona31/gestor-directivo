@@ -52,7 +52,7 @@
   padding-left: 1.1rem;
   list-style: disc;
   font-size: 0.9375rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-papel .cod {
   margin-right: 4px;
@@ -79,7 +79,7 @@
 }
 .mesa-of-fila > * {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 /* El nombre de la sala se corta entre palabras, nunca a media palabra («Quirófano de Cirugía…»). */
 .mesa-of-fila > [data-col="sala"] {
@@ -154,7 +154,7 @@
   min-height: 16px;
 }
 .mesa-acta-turno > span {
-  width: 1.9rem;
+  min-width: 1.9rem;
   color: var(--color-texto-terciario);
   line-height: 16px;
 }
@@ -191,7 +191,7 @@
   padding-top: 4px;
   border-top: 1px solid var(--color-texto);
   font-size: 0.8125rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Paso 5: resumen en mosaicos. */
@@ -235,5 +235,5 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }

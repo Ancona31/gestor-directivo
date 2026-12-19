@@ -47,7 +47,7 @@ export function FiltroCapsula({
           : "bg-superficie text-texto shadow-[inset_0_0_0_0.5px_var(--color-separador)]",
       )}
     >
-      <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">{children}</span>
+      <span className="flex min-w-0 items-center gap-1.5 break-words">{children}</span>
       {cuenta !== undefined ? (
         <b
           className={clases(
@@ -81,7 +81,7 @@ export function ServicioApoyo({
         etiqueta={servicio.nombre}
         className="shrink-0"
       />
-      <span className="[overflow-wrap:anywhere]">{servicio.nombre}</span>
+      <span className="break-words">{servicio.nombre}</span>
     </span>
   );
 }
@@ -114,7 +114,7 @@ export function CirugiaCompromiso({
         {c.paciente.iniciales}
         {c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}
       </b>
-      <span className="min-w-0 [overflow-wrap:anywhere]">
+      <span className="min-w-0 break-words">
         {c.codigo ? <b className="mr-1 font-semibold tabular-nums">{c.codigo}</b> : null}
         {c.complemento}
       </span>
@@ -160,16 +160,12 @@ export function FilaCompromiso({
             className="rounded-full bg-relleno px-2 py-0.5 text-leyenda font-semibold text-texto"
           />
         ) : null}
-        <b className="min-w-0 text-subencabezado font-semibold [overflow-wrap:anywhere]">
-          {k.texto}
-        </b>
+        <b className="min-w-0 text-subencabezado font-semibold break-words">{k.texto}</b>
       </span>
       <span className="text-pie text-texto-secundario">
         <CirugiaCompromiso k={k} servicios={servicios} />
       </span>
-      <span className="text-leyenda text-texto-terciario [overflow-wrap:anywhere]">
-        {detalleCompromiso(k)}
-      </span>
+      <span className="text-leyenda text-texto-terciario break-words">{detalleCompromiso(k)}</span>
     </>
   );
   return (

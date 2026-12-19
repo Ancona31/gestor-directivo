@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { recortes } from "./apoyo/recortes";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
 import {
   clienteAnonimo,
@@ -139,6 +140,9 @@ const OPERACIONES = [
   "Histerectomía total abdominal con salpingooforectomía bilateral",
   "Facoemulsificación con lente intraocular",
 ];
+/** Complemento largo para la cola: se ve completo, sin «…» ni renglones limitados. */
+const OPERACION_LARGA =
+  "Nefrolitotomía percutánea izquierda en decúbito prono con fragmentación por láser de holmio, colocación de catéter doble J y nefrostomía de protección temporal";
 
 /** Una cirugía pendiente de la colegiada de un servicio, con protocolo completo (o no). */
 function pendiente(
@@ -146,7 +150,11 @@ function pendiente(
   abreviatura: string,
   duracion: number,
   n: number,
-  { listo = true, edad = 30 + (n % 50) }: { listo?: boolean; edad?: number } = {},
+  {
+    listo = true,
+    edad = 30 + (n % 50),
+    operacion = OPERACIONES[n % OPERACIONES.length],
+  }: { listo?: boolean; edad?: number; operacion?: string } = {},
 ): string {
   const sh = e.sh(abreviatura);
   const id = uuid(
@@ -155,7 +163,7 @@ function pendiente(
             procedimiento_texto, cirujano_nombre, duracion_min)
           values ('${e.unidadId}', '${e.anfitrion}', '${sh}', '${e.jefePersonal}',
             '${sql(`${NOMBRES[n % NOMBRES.length]} ${n}`)}', '${nssFicticio()}', '1F1980OR', ${edad},
-            'N20.0', 'Diagnóstico ficticio de prueba', '55.04', '${sql(OPERACIONES[n % OPERACIONES.length])}',
+            'N20.0', 'Diagnóstico ficticio de prueba', '55.04', '${sql(operacion)}',
             'Dr. Cirujano de Prueba', ${duracion})
           returning id`),
   );
@@ -226,7 +234,7 @@ async function sembrarSemana(e: Escenario) {
   });
   // En la cola de cada servicio.
   for (const ab of ["URO", "URO", "CG", "GyO", "NCX", "OFT", "ORL"])
-    pendiente(e, ab, 90 + (n % 4) * 30, n++);
+    pendiente(e, ab, 90 + (n % 4) * 30, n++, { operacion: OPERACION_LARGA });
   pendiente(e, "URO", 120, n++, { listo: false });
 }
 
@@ -303,6 +311,9 @@ async function sinDesborde(page: Page, donde: string) {
     expect(await colisiones(page, "[data-mesa]"), `${donde} · desplazado ${x},${y}`).toEqual([]);
   }
   await lienzo(page).evaluate((el) => el.scrollTo(0, 0));
+  // Cero texto recortado: ni «…», ni renglones limitados, ni texto escondido por su caja (la sala
+  // de nombre largo y el complemento largo de la cola se ven completos).
+  expect(await recortes(page, "[data-mesa]"), `${donde}: texto recortado`).toEqual([]);
   const ancho = await page.evaluate(
     () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
   );
@@ -345,11 +356,13 @@ test.describe("mesa de la colegiada", () => {
         await page.setViewportSize({ width: ancho, height: ancho > 1500 ? 1080 : 800 });
         await page.emulateMedia({ colorScheme: tema });
         await sinDesborde(page, `semana · ${ancho} · ${tema}`);
+        if (ancho === 1920) await capturar(page, `semana-1920-${tema}`);
       }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.emulateMedia({ colorScheme: "dark" });
-    await capturar(page, "semana-1440-oscuro");
-    await page.emulateMedia({ colorScheme: "light" });
+    for (const tema of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: tema });
+      await capturar(page, `semana-1440-${tema}`);
+    }
 
     // Día: tocar el encabezado de un día lo abre.
     await page.locator("button.mesa-hd").first().click();
@@ -359,7 +372,10 @@ test.describe("mesa de la colegiada", () => {
       await sinDesborde(page, `día · ${ancho}`);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await capturar(page, "dia-1440-claro");
+    for (const tema of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: tema });
+      await capturar(page, `dia-1440-${tema}`);
+    }
 
     // Mes.
     await page.getByRole("group", { name: "Vista" }).getByRole("button", { name: "Mes" }).click();
@@ -392,6 +408,7 @@ test.describe("mesa de la colegiada", () => {
     await expect(ficha.getByText(/\d\d:\d9$/).first()).toBeVisible();
     await quieto(page);
     expect(await colisiones(page)).toEqual([]);
+    expect(await recortes(page, "[data-mesa]")).toEqual([]);
     await capturar(page, "ficha");
     await ctx.close();
   });
@@ -404,7 +421,7 @@ test.describe("mesa de la colegiada", () => {
     const [, s2, s3] = e.salas;
     const larga = pendiente(e, "URO", 400, 1);
     pendiente(e, "URO", 60, 2);
-    pendiente(e, "URO", 60, 3);
+    pendiente(e, "URO", 60, 3, { operacion: OPERACION_LARGA });
     pendiente(e, "URO", 300, 4);
     pendiente(e, "URO", 90, 5, { listo: false });
     void larga;
@@ -420,6 +437,7 @@ test.describe("mesa de la colegiada", () => {
     await expect(hoja.getByText(/Protocolo incompleto: falta/)).toBeVisible();
     await quieto(page);
     expect(await colisiones(page)).toEqual([]);
+    expect(await recortes(page, "[data-mesa]"), "cola: texto recortado").toEqual([]);
     await capturar(page, "jefe-bloqueado");
     await capturar(page, "apartar");
     // Un paso: tocar la cirugía la pone.

@@ -259,7 +259,7 @@
 .cm-sala-usan {
   font-size: 13px;
   color: var(--color-texto-secundario);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   min-width: 0;
 }
 .cm-segmento {
@@ -356,10 +356,8 @@
 .cm-celda-siglas {
   font-size: 12px;
   font-weight: 700;
-  overflow: hidden;
-  text-overflow: clip;
+  /* 2 a 4 letras (validadas al guardar): caben completas en la celda. */
   white-space: nowrap;
-  max-width: 100%;
   padding: 0 2px;
 }
 .cm-celda-n {
@@ -479,7 +477,7 @@ button.cm-icono-boton:focus-visible {
 }
 .cm-servicio-k b {
   font-weight: 500;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .cm-servicio-k small {
   font-size: 13px;
@@ -540,7 +538,7 @@ button.cm-icono-boton:focus-visible {
   font-size: 13px;
   line-height: 17px;
   color: var(--color-texto-secundario);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 @container cm (max-width: 479px) {
   .cm-tarjeta,

@@ -24,8 +24,8 @@
   flex: none;
 }
 .mesa-chip-siglas {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Siglas de 2 a 4 letras (validadas en Configuración y en la base): caben siempre, sin recorte. */
+  flex: none;
 }
 .mesa-chip[data-estado="apartado"] {
   box-shadow: inset 0 0 0 2px light-dark(rgb(255 255 255 / 0.65), rgb(0 0 0 / 0.45));
@@ -286,7 +286,7 @@
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-ph small {
   display: block;
@@ -318,7 +318,7 @@
 .mesa-sub-t {
   flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-sub .mesa-cnt {
   margin-left: auto;
@@ -481,7 +481,7 @@
 .mesa-qi-n2 {
   font-size: 14px;
   color: var(--color-texto-secundario);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-qi-n3 {
   display: flex;
@@ -577,7 +577,7 @@
 .mesa-tarj-l3 {
   font-size: 13.5px;
   color: var(--color-texto-secundario);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-tarj-mv {
   display: flex;
@@ -732,7 +732,7 @@
 .mesa-banda-t {
   flex: 1 1 260px;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-banda-t .mesa-chip {
   font-size: 12.5px;
@@ -760,7 +760,7 @@
 
 /* ── rejilla ── */
 .mesa-rej {
-  --mesa-sw: 128px;
+  --mesa-sw: 152px;
   --mesa-tw: 124px;
   --mesa-bh: 36px;
   --mesa-gb: 6px;
@@ -778,7 +778,7 @@
 }
 .mesa-rej[data-grande] {
   /* Día: cabe completo a 1440 con el panel abierto (tres turnos de ≥ 200 px); crece hasta 1400. */
-  --mesa-sw: 168px;
+  --mesa-sw: 188px;
   --mesa-tw: 196px;
   --mesa-bh: 58px;
   --mesa-cp: 14px;
@@ -971,11 +971,9 @@
   min-width: 0;
 }
 .mesa-rl b {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+  /* Nombre completo: salta por palabra y la franja de la sala crece; los espacios siguen arriba. */
+  display: block;
+  max-width: 100%;
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.015em;
@@ -1514,7 +1512,7 @@ button.mesa-mdia:active {
   font-size: 17px;
   font-weight: 650;
   letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-tcol h3 .mesa-chip {
   font-size: 13px;
@@ -1832,7 +1830,7 @@ button.mesa-mdia:active {
 .mesa-eli-n2 {
   font-size: 14.5px;
   color: var(--color-texto-secundario);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-eli-n3 {
   display: flex;
@@ -1919,7 +1917,7 @@ button.mesa-mdia:active {
 }
 .mesa-dl dd {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-dd-nota {
   display: block;
@@ -2084,16 +2082,6 @@ button.mesa-mdia:active {
 }
 .mesa-codigo .qx-grp {
   margin: 0;
-}
-
-/* Renglones de las listas de la mesa: el complemento en dos líneas como máximo. */
-.mesa-qi-n2,
-.mesa-eli-n2 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
 }
 
 /* Día en una columna angosta (1440 con el panel abierto): sin el cuadro del icono, para que

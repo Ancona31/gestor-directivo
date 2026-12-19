@@ -358,13 +358,11 @@ function FilaPersona({
       <Avatar texto={inicialesDe(p.nombre)} semilla={p.personalId} />
       <span className={`flex min-w-0 flex-1 flex-col gap-0.5 ${tenue ? "opacity-60" : ""}`}>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <b className="min-w-0 text-subencabezado font-semibold [overflow-wrap:anywhere]">
-            {p.nombre}
-          </b>
+          <b className="min-w-0 text-subencabezado font-semibold break-words">{p.nombre}</b>
           {etiqueta}
         </span>
         {linea ? (
-          <small className="text-pie text-texto-secundario [overflow-wrap:anywhere]">{linea}</small>
+          <small className="text-pie text-texto-secundario break-words">{linea}</small>
         ) : null}
       </span>
       <span className="shrink-0">{accion}</span>

@@ -45,7 +45,7 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mt-cab-t small {
   font-size: 13px;
@@ -215,17 +215,17 @@ button.mt-tarj:active {
   font-size: 15px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mt-l2 {
   font-size: 14px;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mt-l3 {
   font-size: 13px;
   color: var(--color-texto-secundario);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mt-cod {
   font-variant-numeric: tabular-nums;
@@ -854,7 +854,7 @@ button.mt-celda:active {
 .mt-dato > :last-child {
   text-align: right;
   font-weight: 550;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mt-dur {
   display: inline-flex;

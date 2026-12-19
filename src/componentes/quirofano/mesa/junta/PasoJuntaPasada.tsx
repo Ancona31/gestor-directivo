@@ -185,7 +185,7 @@ export function PasoJuntaPasada({ lectura }: PropsPasoJuntaPasada) {
                         {c.paciente.iniciales}
                         {c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}
                       </b>
-                      <span className="min-w-0 text-texto-secundario [overflow-wrap:anywhere]">
+                      <span className="min-w-0 text-texto-secundario break-words">
                         {c.codigo ? <b className="mr-1 font-semibold">{c.codigo}</b> : null}
                         {c.complemento}
                       </span>

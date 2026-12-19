@@ -132,7 +132,7 @@ export function BandejaPorAutorizar({ lectura, alAbrirCirugia }: PropsBandejaPor
                 ) : null}
               </div>
               {c ? (
-                <p className="text-subencabezado text-texto-secundario [overflow-wrap:anywhere]">
+                <p className="text-subencabezado text-texto-secundario break-words">
                   {c.codigo ? <span className="tabular-nums">{c.codigo} </span> : null}
                   {c.complemento}
                 </p>

@@ -158,13 +158,13 @@ export function HojaCompromiso({ cirugia, lectura, alCerrar }: PropsHojaCompromi
               <ChipServicio servicio={servicioQx} tamano="dia" />
             </span>
             <span className="flex min-w-0 flex-col gap-0.5">
-              <b className="text-subencabezado font-semibold [overflow-wrap:anywhere]">
+              <b className="text-subencabezado font-semibold break-words">
                 {cirugia.codigo ? (
                   <span className="mr-1 tabular-nums">{cirugia.codigo}</span>
                 ) : null}
                 {cirugia.complemento}
               </b>
-              <small className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
+              <small className="text-pie text-texto-secundario break-words">
                 {[
                   cirugia.paciente.iniciales,
                   cirugia.turno
@@ -211,7 +211,7 @@ export function HojaCompromiso({ cirugia, lectura, alCerrar }: PropsHojaCompromi
                     etiqueta={s.nombre}
                     className="shrink-0"
                   />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{s.nombre}</span>
+                  <span className="min-w-0 break-words">{s.nombre}</span>
                 </button>
               ))}
             </div>
@@ -238,7 +238,7 @@ export function HojaCompromiso({ cirugia, lectura, alCerrar }: PropsHojaCompromi
                     aria-pressed={persona === p.personalId}
                     onClick={() => setPersona((x) => (x === p.personalId ? null : p.personalId))}
                     className={clases(
-                      "min-h-9 max-w-full rounded-full px-3 py-1.5 text-left text-pie font-medium [overflow-wrap:anywhere]",
+                      "min-h-9 max-w-full rounded-full px-3 py-1.5 text-left text-pie font-medium break-words",
                       persona === p.personalId
                         ? "bg-acento-solido text-sobre-acento"
                         : "bg-relleno-suave text-texto",
