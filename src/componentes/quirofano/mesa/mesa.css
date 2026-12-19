@@ -1,0 +1,45 @@
+/*
+ * Mesa de la colegiada: estilos compartidos (P1 los completa; P2–P5 agregan su propio *.css en su
+ * carpeta). Tokens y movimiento según .claude/skills/apple-design/. P0 deja el chip del servicio.
+ */
+.mesa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--mesa-serv);
+  color: light-dark(#fff, #1c1c1e);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mesa-chip[data-tamano="dia"] {
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.mesa-chip svg {
+  flex: none;
+}
+.mesa-chip-siglas {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mesa-chip[data-estado="apartado"] {
+  box-shadow: inset 0 0 0 2px light-dark(rgb(255 255 255 / 0.65), rgb(0 0 0 / 0.45));
+}
+.mesa-chip[data-estado="propuesto"] {
+  background: transparent;
+  color: var(--mesa-serv);
+  outline: 2px dashed var(--mesa-serv);
+  outline-offset: -2px;
+}
+.mesa-chip[data-estado="por_autorizar"] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.3) 0 4px,
+    transparent 4px 8px
+  );
+}

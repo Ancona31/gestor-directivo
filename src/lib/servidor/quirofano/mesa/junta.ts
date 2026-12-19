@@ -1,0 +1,30 @@
+"use server";
+
+import { clienteServidor } from "@/lib/datos/servidor";
+import * as lecturas from "@/lib/datos/quirofano/mesa/lecturas";
+import * as casos from "@/lib/datos/quirofano/mesa/operaciones";
+
+/**
+ * Acciones de la junta en la mesa (P3: presentes, compromisos y revisión de la junta pasada). Solo
+ * obtienen el cliente de la sesión; las reglas están en la base. «Agregar persona nueva» reutiliza
+ * `agregarPersonasAccion` (personas-colegiada.ts) y luego `marcarPresenteAccion` con
+ * origen «alta_en_junta».
+ */
+
+type Datos<F extends (...a: never[]) => unknown> = Parameters<F>[1];
+
+export async function leerPresentesAccion(d: Datos<typeof lecturas.leerPresentesMesa>) {
+  return lecturas.leerPresentesMesa(await clienteServidor(), d);
+}
+export async function leerCompromisosAccion(d: Datos<typeof lecturas.leerCompromisosMesa>) {
+  return lecturas.leerCompromisosMesa(await clienteServidor(), d);
+}
+export async function marcarPresenteAccion(d: Datos<typeof casos.marcarPresente>) {
+  return casos.marcarPresente(await clienteServidor(), d);
+}
+export async function guardarCompromisoAccion(d: Datos<typeof casos.guardarCompromiso>) {
+  return casos.guardarCompromiso(await clienteServidor(), d);
+}
+export async function revisarCompromisoAccion(d: Datos<typeof casos.revisarCompromiso>) {
+  return casos.revisarCompromiso(await clienteServidor(), d);
+}
