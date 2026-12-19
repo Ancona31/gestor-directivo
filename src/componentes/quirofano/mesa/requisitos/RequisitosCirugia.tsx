@@ -1,17 +1,328 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { BurbujaIcono, Icono, clases } from "@/componentes/ui";
+import {
+  protocoloTras,
+  requisitosDe,
+  textoFaltaParaApartar,
+  type Requisito,
+} from "@/lib/dominio/quirofano/mesa/configuracion";
 import type { ProtocoloMesa, RefCirugia } from "@/lib/dominio/quirofano/mesa/tipos";
+import { palomearRequisitosAccion } from "@/lib/servidor/quirofano/mesa/configuracion";
+import "./requisitos.css";
 
 export interface PropsRequisitosCirugia {
-  ref: RefCirugia;
+  /**
+   * La cirugía (en el contrato P0 se llamaba `ref`; React 19 trata `ref` como referencia del DOM y
+   * el compilador no deja leerla al pintar: se renombró, ver «CAMBIOS AL CONTRATO · P5»).
+   */
+  cirugia: RefCirugia;
   protocolo: ProtocoloMesa;
+  /**
+   * Versión de la cirugía en la cola o la ficha (contrato §3.8). No se manda al palomear: cada
+   * palomita es independiente y la base guarda los requisitos aparte de la cirugía.
+   */
   version: number;
+  /** Una línea para la cola: las palomitas como pastillas. Sin él, la lista de la ficha. */
   compacto?: boolean;
+  /**
+   * Qué puede palomear quien mira (`edicionRequisitos` de `dominio/quirofano/mesa/configuracion`):
+   * el protocolo, solo el servicio dueño en pendientes sin Piso; los donadores, el dueño o el
+   * moderador. Sin él, solo se lee. La base lo vuelve a decidir.
+   */
+  edicion?: { protocolo: boolean; donadores: boolean };
+  /** El protocolo ya guardado (para que la cola o la ficha se pongan al día sin recargar). */
+  alCambiar?(protocolo: ProtocoloMesa): void;
 }
 
+type Cambio = { vpo?: boolean; vpa?: boolean; labs?: boolean; donadores?: 0 | 1 | 2 };
+
 /**
- * Requisitos de una cirugía: VPO, VPA, laboratorios (palomeables en servicios sin Piso), material y donación de hemocomponentes (Donadores 0 · 1 · 2, no bloquea).
- * Pendiente de P5 (mesa-plan.md §3.8): P0 deja el contrato de props compilando.
+ * Requisitos de una cirugía de la mesa (mesa-decisiones §6): valoración preoperatoria, de anestesia y
+ * laboratorios (los tres sin los que no se aparta), material (solo aviso) y la donación de
+ * hemocomponentes (donadores 0 · 1 · 2; cumplida con 1; NO impide apartar ni cuenta para el
+ * protocolo). Dice con claridad qué falta para poder apartar. Lo de Piso y de consulta externa se lee
+ * de su origen (Piso no se toca desde aquí).
  */
-export function RequisitosCirugia(props: PropsRequisitosCirugia) {
-  void props;
-  return null;
+export function RequisitosCirugia({
+  cirugia,
+  protocolo,
+  version,
+  compacto = false,
+  edicion,
+  alCambiar,
+}: PropsRequisitosCirugia) {
+  void version;
+  const [p, setP] = useState(protocolo);
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, iniciar] = useTransition();
+  // La cola o la ficha traen otro protocolo (tiempo real): manda el suyo.
+  const [base, setBase] = useState(protocolo);
+  if (base !== protocolo) {
+    setBase(protocolo);
+    setP(protocolo);
+  }
+
+  const lista = requisitosDe(cirugia, p);
+  const falta = textoFaltaParaApartar(p);
+  const puedeProtocolo = !!edicion?.protocolo && p.editable;
+  const puedeDonadores = !!edicion?.donadores;
+
+  function palomear(cambio: Cambio) {
+    const antes = p;
+    setP(protocoloTras(p, cambio));
+    setError(null);
+    iniciar(async () => {
+      const r = await palomearRequisitosAccion({ ref: cirugia, datos: cambio });
+      if (!r.ok) {
+        setP(antes);
+        setError(r.mensaje);
+        return;
+      }
+      setP(r.protocolo);
+      alCambiar?.(r.protocolo);
+    });
+  }
+
+  const estado = (
+    <p
+      className="rq-estado"
+      data-listo={p.completo ? "" : undefined}
+      role="status"
+      aria-live="polite"
+    >
+      <Icono nombre={p.completo ? "exito" : "atencion"} tamano={16} grosor={2.2} />
+      <span>{p.completo ? "Lista para apartar" : `Para apartar ${falta?.replace(/^F/, "f")}`}</span>
+    </p>
+  );
+
+  if (compacto)
+    return (
+      <div className="rq rq-compacto" data-requisitos="" aria-busy={guardando || undefined}>
+        <div className="rq-pastillas" role="group" aria-label="Requisitos">
+          {lista
+            .filter((r) => r.bloquea)
+            .map((r) => (
+              <Pastilla
+                key={r.clave}
+                r={r}
+                editable={puedeProtocolo}
+                alTocar={() => palomear({ [r.clave as "vpo"]: !r.cumplido })}
+              />
+            ))}
+          <Donadores
+            valor={p.donadores}
+            editable={puedeDonadores}
+            compacto
+            alCambiar={(n) => palomear({ donadores: n as 0 | 1 | 2 })}
+          />
+        </div>
+        {p.completo ? null : <p className="rq-falta">{falta}</p>}
+        {error ? (
+          <p className="rq-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+
+  return (
+    <section
+      className="rq"
+      aria-label="Requisitos"
+      data-requisitos=""
+      aria-busy={guardando || undefined}
+    >
+      {estado}
+      <ul className="rq-lista">
+        {lista.map((r) =>
+          r.clave === "donacion" ? (
+            <li key={r.clave} className="rq-fila" data-requisito={r.clave}>
+              <Marca r={r} />
+              <span className="rq-k">
+                <b>{r.nombre}</b>
+                <small>No impide apartar</small>
+              </span>
+              <Ayuda r={r} />
+              <Donadores
+                valor={p.donadores}
+                editable={puedeDonadores}
+                alCambiar={(n) => palomear({ donadores: n as 0 | 1 | 2 })}
+              />
+            </li>
+          ) : r.clave === "material" ? (
+            <li key={r.clave} className="rq-fila" data-requisito={r.clave}>
+              <Marca r={r} aviso />
+              <span className="rq-k">
+                <b>{r.nombre}</b>
+                <small>
+                  {p.material === "no_requiere"
+                    ? "No pide"
+                    : p.material === "confirmado"
+                      ? "Confirmado"
+                      : "Sin confirmar · no impide apartar"}
+                </small>
+              </span>
+              <Ayuda r={r} />
+            </li>
+          ) : (
+            <li key={r.clave} className="rq-fila" data-requisito={r.clave}>
+              {puedeProtocolo ? (
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={r.cumplido === true}
+                  className="rq-palomita"
+                  onClick={() => palomear({ [r.clave as "vpo"]: !r.cumplido })}
+                >
+                  <Marca r={r} />
+                  <span className="rq-k">
+                    <b>{r.nombre}</b>
+                  </span>
+                </button>
+              ) : (
+                <>
+                  <Marca r={r} />
+                  <span className="rq-k">
+                    <b>{r.nombre}</b>
+                    <small>
+                      {cirugia.tipo === "estancia"
+                        ? "Se ve en Piso"
+                        : cirugia.tipo === "cirugia"
+                          ? "De la solicitud de consulta externa"
+                          : "Lo palomea su servicio"}
+                    </small>
+                  </span>
+                </>
+              )}
+              <Ayuda r={r} />
+            </li>
+          ),
+        )}
+      </ul>
+      {error ? (
+        <p className="rq-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function Marca({ r, aviso = false }: { r: Requisito; aviso?: boolean }) {
+  const tono =
+    r.cumplido === true
+      ? "si"
+      : r.cumplido === null
+        ? "nose"
+        : aviso || !r.bloquea
+          ? "aviso"
+          : "no";
+  return (
+    <span className="rq-marca" data-tono={tono} aria-hidden="true">
+      {r.cumplido === true ? (
+        <Icono nombre="cheque" tamano={14} grosor={2.8} />
+      ) : r.cumplido === null ? (
+        <Icono nombre="menos" tamano={14} grosor={2.6} />
+      ) : null}
+    </span>
+  );
+}
+
+function Ayuda({ r }: { r: Requisito }) {
+  return (
+    <BurbujaIcono titulo={r.nombre} texto={r.fuente} className="rq-ayuda">
+      <Icono nombre="info" tamano={16} />
+    </BurbujaIcono>
+  );
+}
+
+function Pastilla({ r, editable, alTocar }: { r: Requisito; editable: boolean; alTocar(): void }) {
+  const corto = {
+    vpo: "VPO",
+    vpa: "VPA",
+    labs: "Labs",
+    material: "Material",
+    donacion: "Donación",
+  }[r.clave];
+  const contenido = (
+    <>
+      {r.cumplido === true ? <Icono nombre="cheque" tamano={12} grosor={3} /> : null}
+      {corto}
+    </>
+  );
+  const datos = { "data-tono": r.cumplido === true ? "si" : r.cumplido === null ? "nose" : "no" };
+  return editable ? (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={r.cumplido === true}
+      aria-label={r.nombre}
+      className="rq-pastilla"
+      onClick={alTocar}
+      {...datos}
+    >
+      {contenido}
+    </button>
+  ) : (
+    <span
+      className="rq-pastilla"
+      {...datos}
+      aria-label={`${r.nombre}: ${r.cumplido === true ? "sí" : r.cumplido === null ? "lo dice Piso" : "falta"}`}
+    >
+      {contenido}
+    </span>
+  );
+}
+
+function Donadores({
+  valor,
+  editable,
+  compacto = false,
+  alCambiar,
+}: {
+  valor: number;
+  editable: boolean;
+  compacto?: boolean;
+  alCambiar(n: number): void;
+}) {
+  if (!editable)
+    return (
+      <span
+        className={clases("rq-don-lectura", compacto && "rq-pastilla")}
+        data-tono={valor >= 1 ? "si" : "aviso"}
+      >
+        {compacto ? "Donadores " : ""}
+        <b>{valor}</b>
+        {compacto ? "" : valor === 1 ? " donador" : " donadores"}
+      </span>
+    );
+  return (
+    <span
+      className={clases("rq-donadores", compacto && "rq-donadores-compacto")}
+      role="radiogroup"
+      aria-label="Donadores de hemocomponentes"
+    >
+      {compacto ? (
+        <span className="rq-don-k" aria-hidden="true">
+          Donadores
+        </span>
+      ) : null}
+      {[0, 1, 2].map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={valor === n}
+          aria-label={n === 1 ? "1 donador" : `${n} donadores`}
+          onClick={() => {
+            if (valor !== n) alCambiar(n);
+          }}
+        >
+          {n}
+        </button>
+      ))}
+    </span>
+  );
 }

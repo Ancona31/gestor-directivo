@@ -305,7 +305,7 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     // Paso 3: el cirujano es él; duración, material y sangre.
     await expect(emb.getByLabel("Cirujano")).toHaveValue(nombre);
     await emb
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "1 h 30" })
       .click();
     await emb.getByText("Requiere sangre").click();
@@ -355,7 +355,7 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     await siguiente.click();
     await expect(emb.getByLabel("Cirujano")).toHaveValue(nombre);
     await emb
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "1 h", exact: true })
       .click();
     await siguiente.click();

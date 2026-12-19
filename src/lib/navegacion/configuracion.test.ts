@@ -97,13 +97,14 @@ describe("Configuración en siete partes", () => {
     expect(parteDeRuta(ficha)).toBe("personas");
   });
 
-  it("Quirófano dentro del marco: sus cinco grupos vuelven a la parte", () => {
+  it("Quirófano dentro del marco: sus seis grupos vuelven a la parte", () => {
     expect(GRUPOS_QUIROFANO.map((g) => g.etiqueta)).toEqual([
       "Salas y turnos del quirófano",
       "Servicios del hospital",
       "Festivos",
       "Vigencias del protocolo",
       "Junta colegiada",
+      "Mesa de la colegiada",
     ]);
     for (const g of GRUPOS_QUIROFANO) {
       expect(g.href.startsWith("/configuracion/quirofano/")).toBe(true);
@@ -122,6 +123,8 @@ describe("Configuración en siete partes", () => {
     expect(buscarAjustes("computadora del piso")[0]?.href).toBe("/configuracion/personas/equipos");
     expect(buscarAjustes("festivos")[0]?.href).toBe("/configuracion/quirofano/festivos");
     expect(buscarAjustes("junta")[0]?.href).toBe("/configuracion/quirofano/colegiada");
+    expect(buscarAjustes("espacios por turno")[0]?.href).toBe("/configuracion/quirofano/mesa");
+    expect(buscarAjustes("iconos")[0]?.href).toBe("/configuracion/quirofano/mesa");
     expect(buscarAjustes("mi cuenta")[0]?.href).toBe("/configuracion/cuenta");
     // Nada del buscador lleva ya a la configuración de antes del quirófano.
     expect(AJUSTES.some((a) => a.href.startsWith("/quirofano/configuracion"))).toBe(false);

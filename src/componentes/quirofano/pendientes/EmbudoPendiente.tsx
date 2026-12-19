@@ -1,5 +1,6 @@
 "use client";
 
+import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { useRouter } from "next/navigation";
 import { forwardRef, useEffect, useRef, useState, type FormEvent } from "react";
 import { Boton, Icono, Interruptor, Notificacion } from "@/componentes/ui";
@@ -575,8 +576,11 @@ export function EmbudoPendiente({
               ) : null}
             </div>
             <div className="qp-campo">
-              <span className="qp-k">Duración estimada</span>
-              <div className="qp-quick" role="group" aria-label="Duración">
+              <span className="qp-k">
+                {ETIQUETA_TIEMPO_SALA}
+                <small>{AYUDA_TIEMPO_SALA}</small>
+              </span>
+              <div className="qp-quick" role="group" aria-label={ETIQUETA_TIEMPO_SALA}>
                 {DURACIONES_CORTO.map((d) => (
                   <button
                     key={d}

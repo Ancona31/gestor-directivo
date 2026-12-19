@@ -101,7 +101,7 @@ test.describe("tablero del servicio en computadora (1280)", () => {
     await expect(programar).toBeDisabled();
     await expect(hoja.getByText("Elige la duración")).toBeVisible();
     await hoja
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "2 h", exact: true })
       .click();
     await expect(hoja.getByText("Cabe: 14:00 a 16:00, sin encimarse")).toBeVisible();
@@ -128,7 +128,7 @@ test.describe("tablero del servicio en computadora (1280)", () => {
     await expect(hoja).toBeVisible();
     await hoja.getByLabel("Hora de inicio").selectOption(String(14 * 60));
     await hoja
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "1 h", exact: true })
       .click();
     await expect(hoja.getByText("No se puede: se encima.")).toBeVisible();
@@ -154,7 +154,7 @@ test.describe("tablero del servicio en computadora (1280)", () => {
     await expect(hoja).toBeVisible();
     await expect(hoja.getByText(/Es día festivo \(Navidad\)/)).toBeVisible();
     await hoja
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "1 h", exact: true })
       .click();
     const programar = hoja.getByRole("button", { name: "Programar", exact: true });
@@ -374,7 +374,7 @@ test.describe("tablero del servicio en teléfono (390)", () => {
     const hoja = page.getByRole("dialog", { name: "Programar" });
     await expect(hoja).toBeVisible();
     await hoja
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "1 h", exact: true })
       .click();
     await hoja.getByRole("button", { name: "Programar", exact: true }).click();

@@ -1,5 +1,6 @@
 "use client";
 
+import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { useMemo, useState } from "react";
 import { Boton, Hoja, Icono } from "@/componentes/ui";
 import {
@@ -161,14 +162,14 @@ function Cuerpo({
       </label>
       <div className="qp-hf">
         <span className="qp-k">
-          Duración
+          {ETIQUETA_TIEMPO_SALA}
           {inicio !== null ? (
             <small>
               {horaDeMinuto(inicio)} a {horaDeMinuto(inicio + duracion)}
             </small>
           ) : null}
         </span>
-        <div className="qp-quick" role="group" aria-label="Duración">
+        <div className="qp-quick" role="group" aria-label={ETIQUETA_TIEMPO_SALA}>
           {duraciones.map((d) => (
             <button
               key={d}

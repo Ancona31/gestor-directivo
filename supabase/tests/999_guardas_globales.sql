@@ -1664,7 +1664,15 @@ begin
     ('app.mesa_tomar(jsonb,uuid,integer)', '{}'),
     ('app.mesa_turno_abierto(uuid,uuid,date,turno_quirurgico)', '{}'),
     ('app.mesa_turno_json(jsonb,uuid,date,turno_quirurgico)', '{}'),
-    ('app.mesa_ve_nombre(jsonb,uuid)', '{}');
+    ('app.mesa_ve_nombre(jsonb,uuid)', '{}'),
+    -- 1180 · Mesa (P5): salas y servicios de apoyo desde la configuración de la colegiada.
+    ('app.mesa_configuracion_salas()', '{authenticated}'),
+    ('app.fn_mesa_guardar_dias_sala(uuid,jsonb,integer)', '{authenticated}'),
+    ('app.fn_mesa_guardar_permitidos(uuid,boolean,jsonb,integer)', '{authenticated}'),
+    ('app.fn_mesa_agregar_apoyo(text,text,text)', '{authenticated}'),
+    ('app.mesa_casilla_abierta(salas,integer,turno_quirurgico,asignacion_tramo)', '{}'),
+    ('app.mesa_cirugias_casilla(uuid,uuid,integer,turno_quirurgico,date)', '{}'),
+    ('app.mesa_rotulo_turno(turno_quirurgico,integer)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

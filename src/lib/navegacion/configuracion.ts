@@ -224,7 +224,8 @@ export function rutaFichaPersona(tipo: "medico_base" | "residente", id: string):
 }
 
 /** Grupos de la parte Quirófano (lo que antes era «Ajustes de quirófano», con sus pestañas). */
-export type ClaveGrupoQuirofano = "salas" | "servicios" | "festivos" | "vigencias" | "colegiada";
+export type ClaveGrupoQuirofano =
+  "salas" | "servicios" | "festivos" | "vigencias" | "colegiada" | "mesa";
 
 export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
   {
@@ -267,7 +268,22 @@ export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
     color: "indigo",
     descripcion: "Ciclo, enlace público y actas",
   },
+  {
+    clave: "mesa",
+    href: `${RUTA_PARTE.quirofano}/mesa`,
+    etiqueta: "Mesa de la colegiada",
+    icono: "cuadricula",
+    color: "verde",
+    descripcion: "Horarios, espacios por turno, salas, apoyo e iconos",
+  },
 ];
+
+/**
+ * La configuración de la mesa de la colegiada (P5) para quien entra por /colegiada (el moderador
+ * sin jefatura): la misma pantalla que Configuración › Quirófano › Mesa de la colegiada. Punto de
+ * enganche de la mesa (su botón de ajustes lleva aquí).
+ */
+export const RUTA_CONFIGURACION_MESA_COLEGIADA = "/colegiada/configuracion";
 
 export function grupoQuirofano(clave: ClaveGrupoQuirofano): GrupoDeParte<ClaveGrupoQuirofano> {
   return GRUPOS_QUIROFANO.find((g) => g.clave === clave)!;
@@ -518,6 +534,15 @@ export const AJUSTES: readonly Ajuste[] = [
     "Ciclo de la colegiada",
     "Actas de la colegiada",
     "Enlace público de la programación",
+  ]),
+  ...ajustes("quirofano", QUIROFANO("mesa"), grupoQuirofano("mesa").href, [
+    "Mesa de la colegiada",
+    "Horario de los turnos de la mesa",
+    "Espacios por turno",
+    "Espacio extra",
+    "Horario propio de una sala",
+    "Servicios de apoyo",
+    "Iconos de los servicios",
   ]),
   ...ajustes("material", "Material", RUTA_PARTE.material, [
     "Catálogo de claves",

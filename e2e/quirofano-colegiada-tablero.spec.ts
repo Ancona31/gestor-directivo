@@ -452,7 +452,7 @@ async function agregarConElFormularioCorto(page: Page, e: Escenario, paciente: s
   await hueco.click();
   const hoja = page.locator("[data-hoja-cargar]");
   await expect(hoja).toBeVisible();
-  await hoja.getByRole("group", { name: "Duración" }).getByRole("button").nth(3).click();
+  await hoja.getByRole("group", { name: "Tiempo de sala" }).getByRole("button").nth(3).click();
   await hoja.getByLabel("Nombre del paciente").fill(paciente);
   // NSS con su verificador (opcional): se acepta y a la base van los 10.
   const diez = nssFicticio();
@@ -770,7 +770,7 @@ test.describe("tras el cierre: el jefe de otro servicio solicita agregar de su c
         await expect(hoja).toBeHidden();
         continue;
       }
-      await hoja.getByRole("group", { name: "Duración" }).getByRole("button").nth(3).click();
+      await hoja.getByRole("group", { name: "Tiempo de sala" }).getByRole("button").nth(3).click();
       await hoja.getByLabel("Motivo").fill("Paciente con dolor que no cede; hay hueco libre");
       await hoja.getByRole("button", { name: "Solicitar" }).click();
       await expect(hoja).toBeHidden();

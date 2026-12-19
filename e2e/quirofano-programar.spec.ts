@@ -168,7 +168,7 @@ test.describe("Mi servicio en computadora (1280)", () => {
     // quirofano-codigo-al-programar.spec.ts).
     await elegirOperacionEnLaHoja(hoja);
     await hoja
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "2 h", exact: true })
       .click();
     await hoja.getByRole("button", { name: "Programar", exact: true }).click();
