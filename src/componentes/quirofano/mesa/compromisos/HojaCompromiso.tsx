@@ -15,10 +15,8 @@ import { abrevTurno, jornadaDe } from "@/lib/dominio/quirofano/mesa/horario";
 import { diaCorto, lugarTexto } from "@/lib/dominio/quirofano/mesa/textos";
 import type { CirugiaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import {
-  guardarCompromisoAccion,
-  leerDirectorioJuntaAccion,
-} from "@/lib/servidor/quirofano/mesa/junta";
+import { guardarCompromisoAccion } from "@/lib/servidor/quirofano/mesa/junta";
+import { leerDirectorioJuntaAccion } from "@/lib/servidor/quirofano/colegiada";
 import { ChipServicio } from "../ChipServicio";
 import { IconoServicio } from "../iconos/IconoServicio";
 import { useCompromisosMesa } from "./contexto";

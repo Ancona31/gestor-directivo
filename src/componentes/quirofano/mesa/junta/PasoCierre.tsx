@@ -6,7 +6,8 @@ import { Aviso, Boton, Esqueleto, Icono } from "@/componentes/ui";
 import { porResponsable, resumenCierre } from "@/lib/dominio/quirofano/mesa/acta";
 import type { ActaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccion, fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { cerrarJuntaAccion, leerActaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
+import { cerrarJuntaMesaAccion } from "@/lib/servidor/quirofano/colegiada";
+import { leerActaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
 import { useLectura } from "../autorizar/usar-lectura";
 import { BotonOficial } from "../impresos/BotonOficial";
 import { VistaPreviaActa } from "../impresos/VistaPreviaActa";
@@ -50,7 +51,7 @@ export function PasoCierre({ lectura }: PropsPasoCierre) {
   async function cerrarJunta() {
     if (!ciclo) return;
     setCerrando(true);
-    const r = await cerrarJuntaAccion({ cicloId: ciclo.id, version: ciclo.version }).catch(
+    const r = await cerrarJuntaMesaAccion({ cicloId: ciclo.id, version: ciclo.version }).catch(
       fallaDeAccion,
     );
     setCerrando(false);

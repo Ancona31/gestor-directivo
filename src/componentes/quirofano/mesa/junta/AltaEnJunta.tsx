@@ -9,11 +9,8 @@ import type { Directorio } from "@/lib/dominio/quirofano/colegiada-personas";
 import { diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import {
-  leerDirectorioJuntaAccion,
-  marcarPresenteAccion,
-  servicioOtroAccion,
-} from "@/lib/servidor/quirofano/mesa/junta";
+import { marcarPresenteAccion, servicioOtroAccion } from "@/lib/servidor/quirofano/mesa/junta";
+import { leerDirectorioJuntaAccion } from "@/lib/servidor/quirofano/colegiada";
 import { agregarPersonasAccion } from "@/lib/servidor/quirofano/personas-colegiada";
 
 /** Los datos de la hoja de códigos de Acceso (los mismos de «Agregar personas»). */

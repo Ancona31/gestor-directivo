@@ -43,7 +43,6 @@
     "src/lib/servidor/privilegiado/registro.ts": 1,
     "src/lib/servidor/proveedores.ts": 1,
     "src/lib/servidor/quirofano/acta-colegiada.ts": 1,
-    "src/lib/servidor/quirofano/colegiada-tablero.ts": 1,
     "src/lib/servidor/quirofano/colegiada.ts": 1,
     "src/lib/servidor/quirofano/festivos.ts": 1,
     "src/lib/servidor/quirofano/solicitud-externa.ts": 1,

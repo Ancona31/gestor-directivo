@@ -12,11 +12,8 @@ import {
 } from "@/lib/dominio/quirofano/mesa/junta";
 import type { PresenteMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import {
-  leerDirectorioJuntaAccion,
-  leerPresentesAccion,
-  marcarPresenteAccion,
-} from "@/lib/servidor/quirofano/mesa/junta";
+import { leerPresentesAccion, marcarPresenteAccion } from "@/lib/servidor/quirofano/mesa/junta";
+import { leerDirectorioJuntaAccion } from "@/lib/servidor/quirofano/colegiada";
 import { AltaEnJunta, type DatosHojaRegistro } from "./AltaEnJunta";
 
 export interface PropsHojaPresentes {
