@@ -42,11 +42,12 @@ export async function colisiones(page: Page, selector?: string): Promise<string[
         fallas.push(`con puntos suspensivos: «${el.textContent?.trim().slice(0, 50)}»`);
     }
     // Una palabra tapada por una barra fija o pegada (la barra de pestañas, el encabezado al
-    // desplazar) no se ve: no cuenta como encimada.
+    // desplazar) o por una capa que se abre encima (`data-capa-encima`: el cajón de la cola de la
+    // mesa y su velo) no se ve: no cuenta como encimada.
     const fija = (el: Element | null) => {
       for (let x = el; x; x = x.parentElement) {
         const p = getComputedStyle(x).position;
-        if (p === "fixed" || p === "sticky") return x;
+        if (p === "fixed" || p === "sticky" || x.hasAttribute("data-capa-encima")) return x;
       }
       return null;
     };

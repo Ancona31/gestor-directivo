@@ -3,6 +3,7 @@
 import { Boton } from "@/componentes/ui";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
+import { CabezaPanel } from "./PanelColas";
 import { Equilibrio } from "./Equilibrio";
 import { FilaPuesta } from "./Filas";
 import { puestasDeLaSemana } from "./VistaTodos";
@@ -21,12 +22,17 @@ export function PasoApartado({ alSeguir }: { alSeguir(): void }) {
     .filter((x) => x.lista.length > 0);
   return (
     <div className="mesa-panel">
-      <div className="mesa-ph">
-        <h2>Lo apartado</h2>
-        <small>Antes de la junta · toca un servicio para resaltarlo</small>
-      </div>
+      <CabezaPanel
+        titulo="Lo apartado"
+        ayuda="Antes de la junta · toca un servicio para resaltarlo"
+      />
       <div className="mesa-pb mesa-scroll">
-        <Equilibrio compacto alTocar={(sh) => m.resaltarServicio(m.resaltar === sh ? null : sh)} />
+        <Equilibrio
+          compacto
+          plegable
+          abiertoInicial
+          alTocar={(sh) => m.resaltarServicio(m.resaltar === sh ? null : sh)}
+        />
         {porServicio.length === 0 ? (
           <p className="mesa-calma">Nadie apartó lugar antes de la junta.</p>
         ) : null}

@@ -114,19 +114,24 @@ export function EncabezadoMesa({
   );
 }
 
-/** La barra del centro: periodo, flechas, libres, vistas y leyenda. */
+/**
+ * La barra del centro, en un renglón: flechas, periodo, libres, vistas y leyenda (en anchos chicos
+ * el selector de vistas pasa al segundo). `inicio`: el botón de la cola en el plegable o tableta.
+ */
 export function BarraMesa({
   vista,
   dia,
   mesInicio,
   alVista,
   alMover,
+  inicio,
 }: {
   vista: VistaMesaUi;
   dia: string;
   mesInicio: string;
   alVista(v: VistaMesaUi): void;
   alMover(sentido: -1 | 1): void;
+  inicio?: ReactNode;
 }) {
   const m = useMesa();
   const { lectura } = m;
@@ -137,7 +142,7 @@ export function BarraMesa({
       ? tituloDelMes(mesInicio)
       : vista === "compromisos"
         ? "Compromisos"
-        : `Semana ${rangoSemana(lectura.lunes, domingo)}`;
+        : rangoSemana(lectura.lunes, domingo);
   const enDia = vista === "dia";
   const libres = enDia
     ? libresDelDia(m, dia)
@@ -160,73 +165,82 @@ export function BarraMesa({
   const conLibres = vista === "semana" || vista === "dia";
   return (
     <div className="mesa-ct">
-      <h2 className="mesa-ct-t">{titulo}</h2>
-      {vista !== "compromisos" ? (
-        <div className="mesa-nav">
-          <button
-            type="button"
-            className="mesa-ib"
-            onClick={() => alMover(-1)}
-            aria-label={vista === "mes" ? "Mes anterior" : "Semana anterior"}
-            data-mesa-pista={vista === "mes" ? "Mes anterior" : "Semana anterior"}
-          >
-            <Icono nombre="chevron-derecha" tamano={18} className="rotate-180" />
-          </button>
-          <button
-            type="button"
-            className="mesa-ib"
-            onClick={() => alMover(1)}
-            aria-label={vista === "mes" ? "Mes siguiente" : "Semana siguiente"}
-            data-mesa-pista={vista === "mes" ? "Mes siguiente" : "Semana siguiente"}
-          >
-            <Icono nombre="chevron-derecha" tamano={18} />
-          </button>
-        </div>
-      ) : null}
-      {conLibres ? (
-        <>
-          <span
-            className="mesa-libres"
-            data-mesa-pista={`Espacios libres ${enDia ? `el ${fechaTitulo(dia).toLowerCase()}` : "en la semana"}`}
-            data-mesa-libres
-          >
-            <b>{libres}</b> {plural(libres, "espacio libre", "espacios libres")}
-          </span>
-          <span className="mesa-porturno">
-            {porTurno.map(({ t, n: k }) => (
-              <span
-                key={t}
-                data-mesa-pista={`${rotuloTurno(t, "entre_semana")} (en fin de semana, ${rotuloTurno(t, "acumulada").toLowerCase()})`}
-              >
-                {abrevTurno(t, "entre_semana")} <b>{k}</b>
-              </span>
-            ))}
-          </span>
-        </>
-      ) : null}
-      <span className="mesa-gap" />
-      <div className="mesa-seg" role="group" aria-label="Vista">
-        {opciones.map((o) => (
-          <button
-            key={o.v}
-            type="button"
-            aria-pressed={vista === o.v}
-            onClick={() => alVista(o.v)}
-            data-mesa-pista={o.pista}
-          >
-            {o.t}
-          </button>
-        ))}
+      <div className="mesa-ct-a">
+        {inicio}
+        {vista !== "compromisos" ? (
+          <div className="mesa-nav">
+            <button
+              type="button"
+              className="mesa-ib"
+              onClick={() => alMover(-1)}
+              aria-label={vista === "mes" ? "Mes anterior" : "Semana anterior"}
+              data-mesa-pista={vista === "mes" ? "Mes anterior" : "Semana anterior"}
+            >
+              <Icono nombre="chevron-derecha" tamano={18} className="rotate-180" />
+            </button>
+            <button
+              type="button"
+              className="mesa-ib"
+              onClick={() => alMover(1)}
+              aria-label={vista === "mes" ? "Mes siguiente" : "Semana siguiente"}
+              data-mesa-pista={vista === "mes" ? "Mes siguiente" : "Semana siguiente"}
+            >
+              <Icono nombre="chevron-derecha" tamano={18} />
+            </button>
+          </div>
+        ) : null}
+        <h2 className="mesa-ct-t">
+          {vista === "semana" || vista === "dia" || vista === "todos" ? (
+            <span className="sr-only">Semana </span>
+          ) : null}
+          {titulo}
+        </h2>
+        {conLibres ? (
+          <>
+            <span
+              className="mesa-libres"
+              data-mesa-pista={`Espacios libres ${enDia ? `el ${fechaTitulo(dia).toLowerCase()}` : "en la semana"}`}
+              data-mesa-libres
+            >
+              <b>{libres}</b> {plural(libres, "libre", "libres")}
+            </span>
+            <span className="mesa-porturno">
+              {porTurno.map(({ t, n: k }) => (
+                <span
+                  key={t}
+                  data-mesa-pista={`${rotuloTurno(t, "entre_semana")} (en fin de semana, ${rotuloTurno(t, "acumulada").toLowerCase()})`}
+                >
+                  {abrevTurno(t, "entre_semana")} <b>{k}</b>
+                </span>
+              ))}
+            </span>
+          </>
+        ) : null}
       </div>
-      <button
-        type="button"
-        className="mesa-ib"
-        onClick={() => m.abrir({ tipo: "leyenda" })}
-        aria-label="Leyenda"
-        data-mesa-pista="Leyenda"
-      >
-        <Icono nombre="info" tamano={19} />
-      </button>
+      <div className="mesa-ct-b">
+        <div className="mesa-seg" role="group" aria-label="Vista">
+          {opciones.map((o) => (
+            <button
+              key={o.v}
+              type="button"
+              aria-pressed={vista === o.v}
+              onClick={() => alVista(o.v)}
+              data-mesa-pista={o.pista}
+            >
+              {o.t}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="mesa-ib"
+          onClick={() => m.abrir({ tipo: "leyenda" })}
+          aria-label="Leyenda"
+          data-mesa-pista="Leyenda"
+        >
+          <Icono nombre="info" tamano={19} />
+        </button>
+      </div>
     </div>
   );
 }

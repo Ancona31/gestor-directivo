@@ -370,10 +370,14 @@ test.describe("la mesa: apartar las pendientes", () => {
     protocoloListo(e, [a, b], e.uro);
     const { ctx, page } = await entrarConPin(browser, e, nombre, 1440);
     await page.goto(`/colegiada/tablero?vista=dia&dia=${e.lunes}`);
+    // A 1440 «Mi cola» va en la tira: se abre encima de la mesa.
+    await page.locator("[data-mesa-abrir-cola]").click();
     await expect(page.getByRole("heading", { name: "Mi cola" })).toBeVisible();
     // Sin protocolo: en su cola dice qué falta.
     await expect(page.locator(".mesa-izq [data-falta]").first()).toContainText("Falta:");
     expect(await colisiones(page, "[data-mesa]")).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-mesa-cajon][data-abierto]")).toHaveCount(0);
     const mas = (sala: string) =>
       page.locator(`button[data-libre][aria-label^="${sala}, "]`).first();
     // La Sala 5 es de Cirugía general (no se ofrece): no hay «+» que tocar.

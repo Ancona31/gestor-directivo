@@ -2,6 +2,7 @@
 
 import { Boton } from "@/componentes/ui";
 import { useMesa } from "./contexto";
+import { CabezaPanel } from "./PanelColas";
 import { BotonOficial } from "./impresos/BotonOficial";
 import { PasoCierre } from "./junta/PasoCierre";
 import { PasoCompromisos } from "./junta/PasoCompromisos";
@@ -46,10 +47,7 @@ export function PanelModerador({ paso, alPaso }: { paso: number; alPaso(n: numbe
   if (paso === 1)
     return (
       <div className="mesa-panel" data-paso="1">
-        <div className="mesa-ph">
-          <h2>Junta pasada</h2>
-          <small>Compromisos de la junta anterior</small>
-        </div>
+        <CabezaPanel titulo="Junta pasada" sub="Compromisos de la junta anterior" />
         <div className="mesa-pb mesa-scroll">
           <PasoJuntaPasada lectura={m.lectura} />
         </div>
@@ -59,10 +57,7 @@ export function PanelModerador({ paso, alPaso }: { paso: number; alPaso(n: numbe
   if (paso === 4)
     return (
       <div className="mesa-panel" data-paso="4">
-        <div className="mesa-ph">
-          <h2>Compromisos</h2>
-          <small>Los de esta junta, por servicio responsable</small>
-        </div>
+        <CabezaPanel titulo="Compromisos" sub="Los de esta junta, por servicio responsable" />
         <div className="mesa-pb mesa-scroll">
           <PasoCompromisos lectura={m.lectura} />
         </div>
@@ -71,17 +66,17 @@ export function PanelModerador({ paso, alPaso }: { paso: number; alPaso(n: numbe
   if (paso === 5)
     return (
       <div className="mesa-panel" data-paso="5">
-        <div className="mesa-ph" data-con-boton={cerrada || undefined}>
-          <span>
-            <h2>Cierre y acta</h2>
-            <small>{cerrada ? "La junta quedó cerrada" : "Resumen y cierre de la junta"}</small>
-          </span>
-          {cerrada ? (
-            <Boton tamano="compacto" variante="gris" onClick={() => alPaso(2)}>
-              Ver colas
-            </Boton>
-          ) : null}
-        </div>
+        <CabezaPanel
+          titulo="Cierre y acta"
+          sub={cerrada ? "La junta quedó cerrada" : "Resumen y cierre de la junta"}
+          extra={
+            cerrada ? (
+              <Boton tamano="compacto" variante="gris" onClick={() => alPaso(2)}>
+                Ver colas
+              </Boton>
+            ) : null
+          }
+        />
         <div className="mesa-pb mesa-scroll">
           <PasoCierre lectura={m.lectura} />
         </div>

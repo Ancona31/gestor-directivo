@@ -110,9 +110,9 @@
 .mesa-tb {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  padding: 8px 16px;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 12px;
   background: var(--color-superficie);
   border-bottom: 0.5px solid var(--mesa-sepa);
   flex: none;
@@ -120,7 +120,7 @@
   flex-wrap: wrap;
 }
 .mesa-tb h1 {
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.025em;
   white-space: nowrap;
@@ -133,13 +133,13 @@
 .mesa-fase {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 12px;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
   background: var(--color-relleno);
   color: var(--color-texto-secundario);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -161,13 +161,13 @@
 .mesa-paso-b {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 4px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 3px;
   border-radius: 999px;
   color: var(--color-texto-secundario);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
   white-space: nowrap;
   transition:
     background-color var(--duracion-rapida),
@@ -179,11 +179,11 @@
 .mesa-paso-n {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--color-relleno);
-  font-size: 14px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .mesa-paso-b[data-estado="on"] {
@@ -207,36 +207,41 @@
   padding: 8px 16px 0;
 }
 
-/* ── cuerpo: panel izquierdo · centro · riel derecho ── */
+/* ── cuerpo: panel izquierdo (fijo, tira con cajón u hoja) · centro; los cajones van encima ── */
 .mesa-cuerpo {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
-.mesa-cuerpo[data-izq] {
-  grid-template-columns: clamp(296px, 22vw, 380px) minmax(0, 1fr) 56px;
+.mesa-cuerpo[data-izq][data-modo="fijo"] {
+  grid-template-columns: clamp(280px, 20vw, 316px) minmax(0, 1fr);
 }
-.mesa-cuerpo[data-der] {
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 22vw, 360px);
-}
-.mesa-cuerpo[data-izq][data-der] {
-  grid-template-columns: clamp(296px, 22vw, 380px) minmax(0, 1fr) clamp(300px, 22vw, 360px);
-}
-.mesa-izq,
-.mesa-der {
-  min-height: 0;
-  min-width: 0;
-  background: var(--color-superficie);
-  display: flex;
-  flex-direction: column;
+.mesa-cuerpo[data-izq][data-modo="tira"] {
+  grid-template-columns: 72px minmax(0, 1fr);
 }
 .mesa-izq {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-superficie);
   border-right: 0.5px solid var(--mesa-sepa);
 }
-.mesa-der {
-  border-left: 0.5px solid var(--mesa-sepa);
+.mesa-cuerpo[data-modo="tira"] > .mesa-izq {
+  position: relative;
+  z-index: 21;
+}
+.mesa-cuerpo[data-modo="hoja"] > .mesa-izq {
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  pointer-events: none;
+  background: none;
+  border: 0;
 }
 .mesa-cen {
   min-width: 0;
@@ -245,21 +250,221 @@
   flex-direction: column;
   container: mesa-cen / inline-size;
 }
-.mesa-riel {
+
+/* El cajón: fijo, dentro de su columna; plegado, una capa de material encima de la mesa. */
+.mesa-cajon {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.mesa-cuerpo[data-modo="tira"] .mesa-cajon,
+.mesa-cajon[data-lado="der"],
+.mesa-cuerpo[data-modo="hoja"] .mesa-cajon {
+  position: absolute;
+  z-index: 22;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--color-superficie) 84%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  box-shadow:
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12)),
+    0 18px 48px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5));
+  overflow: hidden;
+  transition:
+    transform var(--duracion-media) var(--mesa-salida),
+    opacity var(--duracion-rapida) ease-out,
+    visibility 0s linear var(--duracion-media);
+}
+.mesa-cuerpo[data-modo="tira"] .mesa-cajon[data-lado="izq"] {
+  top: 6px;
+  bottom: 6px;
+  left: calc(100% + 6px);
+  width: 340px;
+  border-radius: 18px;
+  transform-origin: left center;
+  transform: translateX(-14px) scale(0.98);
+}
+.mesa-cajon[data-lado="der"] {
+  top: 6px;
+  bottom: 6px;
+  right: 6px;
+  width: min(360px, calc(100% - 24px));
+  border-radius: 18px;
+  transform-origin: right center;
+  transform: translateX(14px) scale(0.98);
+}
+.mesa-cuerpo[data-modo="hoja"] .mesa-cajon {
+  top: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: 680px;
+  height: min(78%, 760px);
+  margin: 0 auto;
+  border-radius: 22px 22px 0 0;
+  transform-origin: center bottom;
+  transform: translateY(28px);
+}
+.mesa-cuerpo[data-modo="hoja"] .mesa-cajon::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 36px;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--color-relleno-fuerte);
+}
+.mesa-cuerpo .mesa-cajon:not([data-abierto]) {
+  opacity: 0;
+  visibility: hidden;
+}
+.mesa-cuerpo[data-modo="fijo"] .mesa-cajon[data-lado="izq"]:not([data-abierto]) {
+  opacity: 1;
+  visibility: visible;
+}
+.mesa-cuerpo .mesa-cajon[data-abierto] {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform var(--duracion-media) var(--mesa-salida),
+    opacity var(--duracion-rapida) ease-out,
+    visibility 0s;
+}
+.mesa-cuerpo[data-modo="fijo"] .mesa-cajon[data-lado="izq"] {
+  transition: none;
+}
+/* Fuera de lo que está encima: tocar cierra (en la hoja, además, atenúa la mesa). */
+.mesa-velo {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  animation: mesa-pista var(--duracion-rapida) ease-out both;
+}
+.mesa-velo[data-modo="hoja"] {
+  background: light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.42));
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mesa-cuerpo .mesa-cajon {
+    background: var(--color-superficie) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+@media (prefers-contrast: more) {
+  .mesa-cuerpo .mesa-cajon {
+    background: var(--color-superficie) !important;
+    box-shadow: 0 0 0 1px var(--color-texto-secundario) !important;
+  }
+}
+/* En la tira, los servicios ya están a la izquierda: el cajón no los repite. */
+.mesa-cuerpo[data-modo="tira"] .mesa-izq .mesa-stabs {
+  display: none;
+}
+
+/* La tira angosta: abrir el panel y un chip por servicio con su cola. */
+.mesa-tira {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 5px;
+}
+.mesa-tira-b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--color-texto-secundario);
+  transition:
+    background-color var(--duracion-rapida),
+    transform var(--duracion-instante) var(--mesa-salida);
+}
+.mesa-tira-b[aria-expanded="true"] {
+  background: var(--color-relleno);
+  color: var(--color-texto);
+}
+.mesa-tira-b[data-primario] {
+  margin-top: auto;
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.mesa-tira-s {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mesa-tira-c {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding-top: 14px;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  transition:
+    background-color var(--duracion-rapida),
+    transform var(--duracion-instante) var(--mesa-salida);
 }
-.mesa-riel-n {
-  font-size: 18px;
+.mesa-tira-c .mesa-chip {
+  font-size: 12.5px;
+  padding: 2px 6px;
+}
+.mesa-tira-c .mesa-cnt {
+  min-width: 22px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 12px;
+}
+.mesa-tira-c .mesa-cnt[data-hay] {
+  color: var(--color-texto);
+}
+.mesa-tira-c[aria-pressed="true"] {
+  background: var(--color-relleno-suave);
+  box-shadow: inset 0 0 0 1.5px var(--color-texto-secundario);
+}
+.mesa-tira-b:active,
+.mesa-tira-c:active {
+  transform: scale(0.95);
+}
+@media (hover: hover) {
+  .mesa-tira-b:not([data-primario]):hover,
+  .mesa-tira-c:hover {
+    background: var(--color-relleno-suave);
+  }
+}
+
+/* La bandeja (por autorizar, me piden) en la barra de arriba, con su número o ✓. */
+.mesa-bandeja-b {
+  position: relative;
+}
+.mesa-bandeja-n {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--mesa-verde);
+  color: light-dark(#fff, #000);
+  font-size: 10.5px;
   font-weight: 700;
-  color: var(--color-verde-texto);
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--color-superficie);
 }
-.mesa-riel-n[data-hay] {
-  color: var(--color-acento);
+.mesa-bandeja-n[data-hay] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
 }
 
 /* ── paneles ── */
@@ -270,11 +475,23 @@
   flex: 1 1 auto;
 }
 .mesa-ph {
-  padding: 16px 18px 10px;
+  padding: 8px 8px 6px 14px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   flex: none;
+}
+.mesa-ph-l {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 34px;
+}
+.mesa-ph-ayuda {
+  margin: 2px 6px 2px 0;
+  font-size: 13px;
+  color: var(--color-texto-secundario);
 }
 .mesa-ph[data-con-boton] {
   flex-direction: row;
@@ -282,15 +499,16 @@
   justify-content: space-between;
 }
 .mesa-ph h2 {
-  font-size: 21px;
+  min-width: 0;
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
   overflow-wrap: break-word;
 }
 .mesa-ph small {
   display: block;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--color-texto-secundario);
 }
 .mesa-pb {
@@ -545,6 +763,10 @@
 .mesa-ib:active {
   transform: scale(0.94);
 }
+.mesa-ib[data-chico] {
+  width: 32px;
+  height: 32px;
+}
 
 /* tarjetas del panel derecho */
 .mesa-tarj {
@@ -597,47 +819,62 @@
   justify-content: flex-end;
 }
 
-/* ── barra del centro ── */
+/* ── barra del centro: un renglón (el selector de vistas baja solo en anchos chicos) ── */
 .mesa-ct {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px 12px;
-  padding: 14px 16px 10px;
+  gap: 6px 12px;
+  padding: 6px 12px;
   flex: none;
   min-width: 0;
 }
+.mesa-ct-a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.mesa-ct-b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  min-width: 0;
+}
 .mesa-ct-t {
-  font-size: 26px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.022em;
   white-space: nowrap;
 }
 .mesa-nav {
   display: flex;
-  gap: 2px;
+  gap: 0;
 }
 .mesa-libres {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
   background: var(--mesa-verde-suave2);
   color: var(--mesa-verde);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .mesa-libres b {
-  font-size: 17px;
+  font-size: 14.5px;
   font-variant-numeric: tabular-nums;
 }
 .mesa-porturno {
   display: inline-flex;
-  gap: 12px;
-  font-size: 13px;
+  gap: 10px;
+  font-size: 12.5px;
   color: var(--color-texto-terciario);
   white-space: nowrap;
 }
@@ -646,10 +883,34 @@
   font-variant-numeric: tabular-nums;
   margin-left: 2px;
 }
-@container mesa-cen (max-width: 980px) {
+@container mesa-cen (max-width: 1100px) {
   .mesa-porturno {
     display: none;
   }
+}
+/* Plegable o tableta: la cola se abre desde aquí, como hoja desde abajo. */
+.mesa-colas-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px;
+  background: var(--color-relleno);
+  color: var(--color-acento);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform var(--duracion-instante) var(--mesa-salida);
+}
+.mesa-colas-b:active {
+  transform: scale(0.96);
+}
+.mesa-colas-b .mesa-cnt {
+  min-width: 22px;
+  height: 22px;
+  font-size: 12px;
+  background: var(--color-superficie);
 }
 .mesa-seg {
   display: inline-flex;
@@ -661,10 +922,10 @@
   flex-wrap: wrap;
 }
 .mesa-seg button {
-  min-height: 34px;
-  padding: 0 14px;
+  min-height: 30px;
+  padding: 0 11px;
   border-radius: 9px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--color-texto-secundario);
   white-space: nowrap;
@@ -683,16 +944,16 @@
   flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   border-radius: 12px;
   background: var(--color-relleno);
   max-width: 100%;
 }
 .mesa-dias button {
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 30px;
+  padding: 0 11px;
   border-radius: 9px;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--color-texto-secundario);
   white-space: nowrap;
 }
@@ -716,13 +977,13 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 10px;
-  margin: 0 16px 10px;
-  padding: 8px 10px 8px 14px;
-  border-radius: 14px;
+  gap: 4px 8px;
+  margin: 0 12px 6px;
+  padding: 3px 4px 3px 12px;
+  border-radius: 12px;
   background: var(--color-acento-suave);
   color: var(--color-texto);
-  font-size: 14.5px;
+  font-size: 14px;
   flex: none;
   animation: mesa-entra var(--duracion-media) var(--mesa-salida) both;
 }
@@ -730,7 +991,7 @@
   background: var(--color-naranja-suave);
 }
 .mesa-banda-t {
-  flex: 1 1 260px;
+  flex: 1 1 220px;
   min-width: 0;
   overflow-wrap: break-word;
 }
@@ -752,22 +1013,36 @@
 
 /* ── lienzo: desplazamiento propio (la página no se mueve de lado) ── */
 .mesa-lienzo {
+  /* Canal a la izquierda y columna de salas de Semana (la rejilla y el desplazamiento por días). */
+  --mesa-g: 8px;
+  --mesa-sw: 108px;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
-  padding: 0 16px 16px;
+  padding: 0 12px 12px;
+}
+.mesa[data-modo-panel="hoja"] .mesa-lienzo {
+  --mesa-sw: 100px;
+}
+/* Semana: se desplaza de lado por días enteros (se detiene al inicio de cada día). */
+.mesa-lienzo[data-vista="semana"] {
+  padding-left: 0;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: calc(var(--mesa-g) + var(--mesa-sw));
 }
 
 /* ── rejilla ── */
 .mesa-rej {
-  --mesa-sw: 152px;
-  --mesa-tw: 124px;
+  /* --mesa-tw sale del ancho visible (días enteros); este es el de antes de medir. */
+  --mesa-tw: 112px;
+  --mesa-tw-min: 94px;
+  --mesa-tw-max: 170px;
   --mesa-bh: 36px;
   --mesa-gb: 6px;
-  --mesa-cp: 10px;
-  --mesa-dg: 14px;
-  --mesa-h1: 62px;
-  --mesa-h2: 32px;
+  --mesa-cp: 8px;
+  --mesa-dg: 10px;
+  --mesa-h1: 46px;
+  --mesa-h2: 28px;
   --mesa-fs: 13px;
   display: grid;
   width: max-content;
@@ -777,14 +1052,15 @@
   isolation: isolate;
 }
 .mesa-rej[data-grande] {
-  /* Día: cabe completo a 1440 con el panel abierto (tres turnos de ≥ 200 px); crece hasta 1400. */
-  --mesa-sw: 188px;
-  --mesa-tw: 196px;
-  --mesa-bh: 58px;
-  --mesa-cp: 14px;
-  --mesa-gb: 10px;
-  --mesa-h1: 96px;
-  --mesa-h2: 58px;
+  /* Día: tres turnos de ≥ 160 px que crecen con el ancho, hasta 1400. */
+  --mesa-g: 0px;
+  --mesa-sw: 132px;
+  --mesa-tw: 160px;
+  --mesa-bh: 56px;
+  --mesa-cp: 12px;
+  --mesa-gb: 8px;
+  --mesa-h1: 64px;
+  --mesa-h2: 48px;
   --mesa-fs: 16px;
   width: 100%;
   min-width: min-content;
@@ -803,6 +1079,24 @@
   position: sticky;
   left: 0;
   z-index: 3;
+}
+/* Semana: la columna de salas deja un canal a su izquierda (lo que pasa por debajo no asoma) y
+   cada día se detiene al inicio al desplazar. */
+.mesa-rej:not([data-grande]) :is(.mesa-tarjeta[data-salas], .mesa-esq, .mesa-rl) {
+  margin-left: var(--mesa-g);
+  left: var(--mesa-g);
+}
+.mesa-canal {
+  position: sticky;
+  left: 0;
+  z-index: 9;
+  width: var(--mesa-g);
+  justify-self: start;
+  background: var(--color-fondo);
+}
+.mesa-rej:not([data-grande]) .mesa-tarjeta:not([data-salas]) {
+  scroll-snap-align: start;
+  scroll-margin-left: var(--mesa-dg);
 }
 .mesa-rej[data-grande] .mesa-tarjeta {
   display: none;
@@ -828,7 +1122,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  padding: 0 16px;
+  padding: 0 12px;
   background: var(--color-superficie);
   border-radius: 22px 22px 0 0;
   border-bottom: 0.5px solid var(--mesa-sepa2);
@@ -848,10 +1142,36 @@
   justify-content: space-between;
   gap: 8px;
 }
+button.mesa-hd {
+  container-type: inline-size;
+}
+/* Encabezado de día de Semana: día, jornada y libres en una línea si cabe; si no, en dos. */
+.mesa-hd-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "dn lb" "sb sb";
+  align-items: baseline;
+  gap: 0 8px;
+}
+.mesa-hd-in .mesa-hd-dn {
+  grid-area: dn;
+}
+.mesa-hd-in .mesa-hd-sb {
+  grid-area: sb;
+}
+.mesa-hd-in .mesa-hd-lb {
+  grid-area: lb;
+}
+@container (min-width: 290px) {
+  .mesa-hd-in {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "dn sb lb";
+  }
+}
 .mesa-hd-dn {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 650;
-  letter-spacing: -0.022em;
+  letter-spacing: -0.02em;
 }
 .mesa-hd[data-hoy] .mesa-hd-dn {
   color: var(--color-acento);
@@ -866,26 +1186,27 @@
   color: var(--color-texto-terciario);
 }
 .mesa-hd-sb {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--color-texto-terciario);
+  white-space: nowrap;
 }
 .mesa-hd[data-grande] {
   z-index: 8;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding: 0 26px;
+  padding: 0 18px;
   border-radius: 22px 22px 0 0;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 6px 14px;
 }
 .mesa-hd[data-grande] .mesa-hd-l1 {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
 }
 .mesa-hd[data-grande] .mesa-hd-dn {
-  font-size: 30px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
@@ -894,15 +1215,15 @@
   gap: 10px;
 }
 .mesa-pildora {
-  padding: 7px 14px;
+  padding: 4px 11px;
   border-radius: 999px;
   background: var(--color-relleno);
   color: var(--color-texto-secundario);
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .mesa-pildora b {
-  font-size: 17px;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .mesa-pildora[data-verde] {
@@ -919,7 +1240,7 @@
   padding: 0 var(--mesa-cp);
   background: var(--color-superficie);
   border-bottom: 0.5px solid var(--mesa-sepa);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--color-texto-terciario);
   white-space: nowrap;
   min-width: 0;
@@ -966,7 +1287,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
-  padding: calc(var(--mesa-cp) + 6px) 10px 10px 14px;
+  padding: calc(var(--mesa-cp) + 6px) 8px 8px 12px;
   background: var(--color-superficie);
   min-width: 0;
 }
@@ -974,9 +1295,9 @@
   /* Nombre completo: salta por palabra y la franja de la sala crece; los espacios siguen arriba. */
   display: block;
   max-width: 100%;
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.012em;
   overflow-wrap: break-word;
   hyphens: manual;
   line-height: 1.25;
@@ -993,7 +1314,7 @@
   color: var(--color-texto-terciario);
 }
 .mesa-rl-solo {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--color-texto-terciario);
 }
 .mesa-rl[data-grande] .mesa-rl-solo {
@@ -1006,7 +1327,7 @@
 }
 .mesa-rl[data-grande] b {
   display: block;
-  font-size: 19px;
+  font-size: 17px;
 }
 .mesa-tu {
   display: grid;
@@ -1326,11 +1647,11 @@ button.mesa-bl:active {
 /* ── mes ── */
 .mesa-mes {
   display: grid;
-  grid-template-columns: minmax(120px, 160px) repeat(7, minmax(0, 1fr));
+  grid-template-columns: minmax(96px, 140px) repeat(7, minmax(0, 1fr));
   background: var(--color-superficie);
   border-radius: 22px;
   box-shadow: var(--mesa-canto);
-  min-width: 760px;
+  min-width: 600px;
 }
 .mesa-mes-h:first-child {
   border-top-left-radius: 22px;
@@ -1342,8 +1663,8 @@ button.mesa-bl:active {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 12px 14px 10px;
-  font-size: 13px;
+  padding: 8px 12px 6px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--color-texto-terciario);
   background: var(--color-superficie);
@@ -1354,13 +1675,13 @@ button.mesa-bl:active {
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
-  padding: 14px 14px 12px 18px;
+  padding: 10px 10px 10px 14px;
   text-align: left;
   border-top: 0.5px solid var(--mesa-sepa2);
   min-width: 0;
 }
 .mesa-msem > b {
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 .mesa-msem span {
@@ -1387,10 +1708,10 @@ button.mesa-bl:active {
 .mesa-mdia {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-height: 118px;
+  gap: 4px;
+  min-height: 88px;
   min-width: 0;
-  padding: 12px 14px 14px;
+  padding: 8px 10px 10px;
   text-align: left;
   border-top: 0.5px solid var(--mesa-sepa2);
   box-shadow: inset 0.5px 0 0 var(--mesa-sepa2);
@@ -1439,7 +1760,7 @@ button.mesa-mdia:active {
   gap: 5px;
 }
 .mesa-mdia-nb b {
-  font-size: 28px;
+  font-size: 23px;
   line-height: 1;
   font-weight: 700;
   letter-spacing: -0.035em;
@@ -2046,9 +2367,10 @@ button.mesa-mdia:active {
   font-size: 15px;
 }
 .mesa-equi[data-compacto] .mesa-equi-ley {
-  flex-wrap: nowrap;
-  gap: 12px;
+  gap: 2px 12px;
   font-size: 12px;
+}
+.mesa-equi[data-compacto] .mesa-equi-ley span {
   white-space: nowrap;
 }
 .mesa-equi[data-compacto] .mesa-equi-f {
@@ -2105,4 +2427,53 @@ button.mesa-mdia:active {
 /* Todos: aire al final, para que la última fila no quede pegada al borde al desplazar. */
 .mesa-todos-marco {
   padding-bottom: 40px;
+}
+
+/* Equilibrio en el panel: plegado, un renglón con el resumen; desplegado, la tabla compacta. */
+.mesa-equi[data-plegado] {
+  padding: 0;
+}
+.mesa-equi-pl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--color-texto-secundario);
+}
+.mesa-equi[data-plegado] .mesa-equi-pl {
+  width: 100%;
+}
+.mesa-equi-pl b {
+  color: var(--color-texto);
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.mesa-equi-pl span {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-panel .mesa-equi[data-plegado] {
+  margin-bottom: 4px;
+}
+
+/* Táctil: objetivos de al menos 44 px. */
+@media (pointer: coarse) {
+  .mesa-ib,
+  .mesa-ib[data-chico] {
+    width: 44px;
+    height: 44px;
+  }
+  .mesa-seg button,
+  .mesa-dias button,
+  .mesa-colas-b,
+  .mesa-paso-b,
+  .mesa-equi-pl {
+    min-height: 44px;
+  }
 }

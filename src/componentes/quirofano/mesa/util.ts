@@ -242,3 +242,19 @@ export function momentoCorto(iso: string, zona: string | null): string {
   const p = paredEnZona(d, zona);
   return `${diaCortoTitulo(p.slice(0, 10)).toLowerCase()} · ${p.slice(11, 16)}`;
 }
+
+/**
+ * El ancho de cada turno en Semana: con el ancho visible del lienzo, cuántos días enteros caben
+ * (al menos uno, a lo más los de la semana) y cuánto mide cada turno para llenarlo sin cortar el
+ * siguiente. `g`: canal a la izquierda; `sw`: columna de salas; `dg`: hueco entre días.
+ */
+export function anchoDeTurno(
+  visible: number,
+  dias: number,
+  { g, sw, dg, min, max }: { g: number; sw: number; dg: number; min: number; max: number },
+): number {
+  const disp = visible - g - sw - 2;
+  const n = Math.max(1, Math.min(dias, Math.floor(disp / (3 * min + dg))));
+  const t = (disp / n - dg) / 3;
+  return Math.max(min, Math.min(max, Math.floor(t * 100) / 100));
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { libresDeTurno } from "@/lib/dominio/quirofano/mesa/contadores";
 import {
   HORARIO_DE_FABRICA,
@@ -13,6 +13,7 @@ import { useMesa, type ContextoMesa } from "./contexto";
 import { Turno } from "./Turno";
 import {
   TURNOS_MESA,
+  anchoDeTurno,
   claveTurno,
   diaCortoTitulo,
   esFinDeSemana,
@@ -73,13 +74,42 @@ function soloDe(m: ContextoMesa, salaId: string, dias: string[]): string | null 
  * La rejilla de la mesa: una columna de salas fija a la izquierda y, por día, sus tres turnos. En
  * Semana cada día es una tarjeta; en Día, una sola tarjeta más ancha. Los renglones de cada sala
  * miden lo del turno con más espacios: las franjas coinciden entre días y nada se encima.
+ *
+ * En Semana el ancho de cada día sale del ancho disponible: caben N días ENTEROS (nunca uno cortado),
+ * todos de la misma medida y con un mínimo legible por turno; el resto se alcanza desplazando de
+ * lado, que se detiene al inicio de cada día.
  */
 export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
   const m = useMesa();
+  const ref = useRef<HTMLDivElement>(null);
+  const [tw, setTw] = useState<number | null>(null);
+  const nDias = dias.length;
+  useLayoutEffect(() => {
+    const rej = ref.current;
+    const lienzo = rej?.parentElement;
+    if (grande || !rej || !lienzo) return;
+    const calcular = () => {
+      const cs = getComputedStyle(rej);
+      const v = (k: string) => parseFloat(cs.getPropertyValue(k)) || 0;
+      setTw(
+        anchoDeTurno(lienzo.clientWidth, nDias, {
+          g: v("--mesa-g"),
+          sw: v("--mesa-sw"),
+          dg: v("--mesa-dg"),
+          min: v("--mesa-tw-min"),
+          max: v("--mesa-tw-max"),
+        }),
+      );
+    };
+    const ro = new ResizeObserver(calcular);
+    ro.observe(lienzo);
+    ro.observe(rej);
+    return () => ro.disconnect();
+  }, [grande, nDias]);
   const salas = [...m.lectura.salas].sort(
     (a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre),
   );
-  const cols = ["var(--mesa-sw)"];
+  const cols = [grande ? "var(--mesa-sw)" : "calc(var(--mesa-g) + var(--mesa-sw))"];
   for (let i = 0; i < dias.length; i++) {
     if (!grande) cols.push("var(--mesa-dg)");
     for (let k = 0; k < 3; k++)
@@ -102,6 +132,15 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
     <div key="esq" className="mesa-esq" style={en(1, 1)} aria-hidden="true" />,
     <div key="esq2" className="mesa-esq" data-dos style={en(1, 2)} aria-hidden="true" />,
   );
+  if (!grande)
+    celdas.push(
+      <div
+        key="canal"
+        className="mesa-canal"
+        style={en(1, `1 / span ${filas}`)}
+        aria-hidden="true"
+      />,
+    );
   let c = 2;
   const columnas: { fecha: string; turno: TurnoNombre; col: number; ti: number }[] = [];
   for (const fecha of dias) {
@@ -129,13 +168,13 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
           aria-label={`${fechaTitulo(fecha)}, ${jornada.toLowerCase()}, ${libres} ${plural(libres, "libre", "libres")}: ver el día`}
           data-mesa-pista={`Ver el ${fechaTitulo(fecha).toLowerCase()}`}
         >
-          <span className="mesa-hd-l1">
+          <span className="mesa-hd-in">
             <span className="mesa-hd-dn">{diaCortoTitulo(fecha)}</span>
+            <span className="mesa-hd-sb">{jornada}</span>
             <span className="mesa-hd-lb" data-cero={libres === 0 || undefined}>
               {libres} {plural(libres, "libre", "libres")}
             </span>
           </span>
-          <span className="mesa-hd-sb">{jornada}</span>
         </button>,
       );
     } else {
@@ -247,7 +286,11 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
     <div
       className="mesa-rej"
       data-grande={grande || undefined}
-      style={{ gridTemplateColumns: cols.join(" ") }}
+      ref={ref}
+      style={{
+        gridTemplateColumns: cols.join(" "),
+        ...(tw && !grande ? { ["--mesa-tw" as string]: `${tw}px` } : {}),
+      }}
       data-mesa-rejilla
     >
       {celdas}
