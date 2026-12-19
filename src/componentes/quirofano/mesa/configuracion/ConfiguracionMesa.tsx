@@ -5,6 +5,7 @@ import {
   Boton,
   BurbujaIcono,
   Campo,
+  EnlaceTransicion,
   EstadoVacio,
   Hoja,
   Icono,
@@ -53,7 +54,19 @@ interface Aviso {
   titulo: string;
   mensaje?: string;
   tono: "verde" | "rojo" | "naranja";
+  deshacer?: () => void;
 }
+
+/**
+ * Aviso breve de la configuración de la colegiada; con `deshacer`, lleva la acción «Deshacer» (el
+ * mismo patrón que el resto del producto: `useAviso` de Configuración del quirófano).
+ */
+export type AvisarMesa = (
+  titulo: string,
+  tono?: Aviso["tono"],
+  mensaje?: string,
+  deshacer?: () => void,
+) => void;
 
 /**
  * Configuración de la colegiada (mesa-decisiones §2, §4.1, §9, §15; maqueta v9 «Configuración de la
@@ -81,9 +94,9 @@ export function ConfiguracionMesa({
     const d = await leerConfiguracionCompletaAccion().catch(fallaDeAccionCallada);
     if (d?.config && mio === turno.current) setDatos(d);
   }, []);
-  const avisar = useCallback((titulo: string, tono: Aviso["tono"] = "verde", mensaje?: string) => {
+  const avisar = useCallback<AvisarMesa>((titulo, tono = "verde", mensaje, deshacer) => {
     n.current += 1;
-    setAviso({ n: n.current, titulo, mensaje, tono });
+    setAviso({ n: n.current, titulo, mensaje, tono, deshacer });
     setVisible(true);
   }, []);
 
@@ -119,7 +132,17 @@ export function ConfiguracionMesa({
           />
         </div>
         {datos.salas.length === 0 ? (
-          <p className="cm-nota">Aún no hay salas. Se agregan en Salas y turnos del quirófano.</p>
+          <p className="cm-nota">
+            Aún no hay salas. Se agregan en{" "}
+            {rutaSalas ? (
+              <EnlaceTransicion href={rutaSalas} transicion="avanzar" className="cm-enlace">
+                Salas y turnos del quirófano
+              </EnlaceTransicion>
+            ) : (
+              "Salas y turnos del quirófano"
+            )}
+            .
+          </p>
         ) : (
           datos.salas.map((s) => (
             <SalaMesa
@@ -145,7 +168,18 @@ export function ConfiguracionMesa({
           mensaje={aviso.mensaje}
           tono={aviso.tono}
           icono={aviso.tono === "verde" ? "cheque" : "atencion"}
-          duracion={aviso.tono === "verde" ? 3500 : 6000}
+          duracion={aviso.deshacer ? 7000 : aviso.tono === "verde" ? 3500 : 6000}
+          accion={
+            aviso.deshacer
+              ? {
+                  etiqueta: "Deshacer",
+                  alElegir: () => {
+                    setVisible(false);
+                    aviso.deshacer?.();
+                  },
+                }
+              : undefined
+          }
         />
       ) : null}
     </div>
@@ -156,7 +190,7 @@ interface PropsSeccion {
   config: Config;
   editable: boolean;
   alGuardar(): Promise<void>;
-  avisar(titulo: string, tono?: Aviso["tono"], mensaje?: string): void;
+  avisar: AvisarMesa;
 }
 
 function Ayuda({ titulo, texto }: { titulo: string; texto: string }) {
@@ -341,7 +375,13 @@ function Apoyo({ config, editable, alGuardar, avisar }: PropsSeccion) {
     if (!r) return;
     if (!r.ok) return avisar("No se guardó", "rojo", r.mensaje);
     await alGuardar();
-    avisar(si ? `${s.nombre} responde compromisos` : `${s.nombre} ya no responde compromisos`);
+    avisar(
+      si ? `${s.nombre} responde compromisos` : `${s.nombre} ya no responde compromisos`,
+      "verde",
+      undefined,
+      // Quitar uno avisa con «Deshacer»: vuelve a responder compromisos.
+      si ? undefined : () => void responde({ ...s, version: undefined }, true),
+    );
   }
 
   async function nuevo() {

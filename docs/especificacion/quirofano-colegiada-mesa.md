@@ -1,6 +1,6 @@
 # Especificación · Mesa de la colegiada (19-dic-2026)
 
-**Estado: construida (migraciones 1150–1186, piezas P0–P7 y correcciones del 19-dic).** Reemplaza, para la colegiada, a
+**Estado: construida (migraciones 1150–1187, piezas P0–P7 y correcciones del 19-dic).** Reemplaza, para la colegiada, a
 `quirofano-colegiada.md` §3–§6 (reparto por horas, «propuesto» por horas, arrastre e intercambio en
 el tablero colegiado, panel de la junta). El ciclo semanal, la configuración de juntas, las personas
 de la colegiada, el enlace público y Acceso siguen como dice ese documento. Lo marcado «Descartado» en
@@ -159,7 +159,9 @@ Configuración › Quirófano › Colegiada (`/configuracion/quirofano/colegiada
 junta y las actas; el engrane de la mesa lleva ahí; `/configuracion/quirofano/mesa` redirige). El
 moderador sin jefatura entra por `/colegiada/configuracion` (misma pieza, «‹ Colegiada»):
 horario del hospital por jornada y turno, horario propio por sala, espacios por turno (1–6), umbral del
-espacio extra (0–720 min), días y turnos de cada sala, servicios permitidos por sala, servicios de apoyo
+espacio extra (0–720 min), días y turnos de cada sala (el ÚNICO lugar donde se abre o cierra un turno
+de una sala, también la fija, 1187; Salas y turnos solo lo muestra), servicios permitidos por sala
+(cerrar un turno, quitar un servicio de la sala y quitar uno de apoyo avisan con «Deshacer»), servicios de apoyo
 que responden compromisos e icono y siglas de cada servicio (catálogo por categorías o «Sin icono»;
 siglas de 2 a 4 letras con las minúsculas del dueño: TyO, GyO, URO, CG, NCX, OFT, ORL…, que son las de
 fábrica desde 1185). Los iconos

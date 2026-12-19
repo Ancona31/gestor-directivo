@@ -143,9 +143,8 @@ export async function elegirServiciosHospital(
 export interface DatosSala {
   nombre?: string;
   orden?: number;
-  turnos?: TurnoQuirurgico[];
-  /** Sábado y domingo (jornada acumulada). */
-  operaFinDeSemana?: boolean;
+  // Sin turnos ni sábado y domingo: abrir o cerrar un turno de la sala es de la rejilla de
+  // Configuración › Quirófano › Colegiada (fn_mesa_guardar_dias_sala, 1187: un solo lugar).
   /** «Ofrecer los huecos libres a otros servicios». */
   ofreceHuecos?: boolean;
   /** «¿Esta sala es fija de un solo servicio?»: el servicio del hospital, o null (No). */
@@ -159,8 +158,6 @@ function datosSalaParaBase(d: DatosSala): Record<string, unknown> | null {
   const p: Record<string, unknown> = {};
   if (d.nombre !== undefined) p.nombre = String(d.nombre);
   if (d.orden !== undefined) p.orden = d.orden;
-  if (d.turnos !== undefined) p.turnos = d.turnos;
-  if (d.operaFinDeSemana !== undefined) p.opera_fin_de_semana = d.operaFinDeSemana;
   if (d.ofreceHuecos !== undefined) p.ofrece_huecos = d.ofreceHuecos;
   if (d.fija !== undefined) {
     if (d.fija !== null && !esId(d.fija)) return null;
@@ -203,7 +200,10 @@ export async function quitarSala(cliente: ClienteSupabase, salaId: string): Prom
   return error ? fallo(error) : { ok: true };
 }
 
-/** Casillas de la semana tipo (solo las que cambian). Devuelve la nueva versión de la sala. */
+/**
+ * Casillas de la semana tipo (solo las que cambian): de quién es cada turno abierto en «Mi
+ * servicio». «Sin turno» no: cerrar un turno se hace en Colegiada (1187). Devuelve la nueva versión.
+ */
 export async function guardarSemanaTipo(
   cliente: ClienteSupabase,
   salaId: string,
@@ -211,6 +211,7 @@ export async function guardarSemanaTipo(
   version: number | null,
 ): Promise<Resultado<{ version: number }>> {
   if (!esId(salaId) || !Array.isArray(casillas) || casillas.length === 0) return DATO_NO_VALIDO;
+  if (casillas.some((c) => c?.asignacion === "sin_turno")) return DATO_NO_VALIDO;
   const { data, error } = await cliente.schema("app").rpc("fn_guardar_semana_tipo", {
     p_sala: salaId,
     p_casillas: casillasParaGuardar(casillas) as never,

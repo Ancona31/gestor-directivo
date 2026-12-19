@@ -1896,6 +1896,9 @@ export type Database = {
 "fn_mesa_decidir":
 { Args: { "p_programacion": string,"p_texto"?: string }; Returns: Json
                            },
+"fn_mesa_devolver_tramos":
+{ Args: { "p_devolver": Json,"p_sala": string }; Returns: Json
+                           },
 "fn_mesa_duracion":
 { Args: { "p_duracion_min": number,"p_forzar"?: boolean,"p_programacion": string,"p_version": number }; Returns: Json
                            },

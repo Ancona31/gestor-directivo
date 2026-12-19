@@ -20,15 +20,28 @@ export async function leerSalasMesa(cliente: ClienteSupabase): Promise<SalaConfi
   return error || !Array.isArray(data) ? [] : (data as unknown as SalaConfigurada[]);
 }
 
+/**
+ * Abre o cierra días × turnos de una sala: el ÚNICO lugar para eso (1187). `abiertas` son todas las
+ * que quedan abiertas; `servicio` (para «Deshacer» un cierre) dice de quién vuelve a ser la casilla.
+ */
 export async function guardarDiasSala(
   cliente: ClienteSupabase,
-  d: { salaId: string; abiertas: { dia: number; turno: Turno }[]; version?: number },
+  d: {
+    salaId: string;
+    abiertas: { dia: number; turno: Turno; servicio?: string | null }[];
+    version?: number;
+  },
 ): Promise<ResultadoMesa<{ version: number }>> {
   if (!esId(d?.salaId) || !Array.isArray(d.abiertas) || d.abiertas.length > 21) return DATOS;
   if (d.abiertas.some((c) => !enteroEntre(c?.dia, 1, 7) || !esTurno(c?.turno))) return DATOS;
+  if (d.abiertas.some((c) => c.servicio != null && !esId(c.servicio))) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_dias_sala", {
     p_sala: d.salaId,
-    p_abiertos: d.abiertas.map((c) => ({ dia: c.dia, turno: c.turno })) as never,
+    p_abiertos: d.abiertas.map((c) =>
+      c.servicio
+        ? { dia: c.dia, turno: c.turno, servicio: c.servicio }
+        : { dia: c.dia, turno: c.turno },
+    ) as never,
     p_version: version(d.version),
   });
   if (error) return fallo(error);
@@ -39,10 +52,16 @@ export async function guardarDiasSala(
   };
 }
 
+/** Lo que soltó a «Colegiada» sacar servicios de la lista de una sala (para «Deshacer»). */
+export interface Soltados {
+  casillas: { dia: number; turno: Turno; servicio: string }[];
+  excepciones: { id: string; servicio: string }[];
+}
+
 export async function guardarPermitidos(
   cliente: ClienteSupabase,
   d: { salaId: string; todos: boolean; servicios: string[]; version?: number },
-): Promise<ResultadoMesa<{ version: number }>> {
+): Promise<ResultadoMesa<{ version: number; soltados: Soltados }>> {
   if (!esId(d?.salaId) || typeof d.todos !== "boolean" || !Array.isArray(d.servicios)) return DATOS;
   if (!d.todos && (d.servicios.length === 0 || !d.servicios.every(esId)))
     return { ok: false, mensaje: "Elige al menos un servicio (o «Todos»).", codigo: "datos" };
@@ -53,10 +72,50 @@ export async function guardarPermitidos(
     p_version: version(d.version),
   });
   if (error) return fallo(error);
+  const r = data as { version?: number; soltados?: Partial<Soltados> } | null;
   return {
     ok: true,
     avisos: [],
-    version: Number((data as { version?: number } | null)?.version ?? 0),
+    version: Number(r?.version ?? 0),
+    soltados: {
+      casillas: Array.isArray(r?.soltados?.casillas) ? r.soltados.casillas : [],
+      excepciones: Array.isArray(r?.soltados?.excepciones) ? r.soltados.excepciones : [],
+    },
+  };
+}
+
+/**
+ * «Deshacer» de sacar un servicio de la lista: regresa a su servicio las casillas y excepciones que
+ * se soltaron, solo si siguen en «Colegiada» (lo decide la base). Devuelve cuántas regresaron.
+ */
+export async function devolverTramos(
+  cliente: ClienteSupabase,
+  d: { salaId: string; soltados: Soltados },
+): Promise<ResultadoMesa<{ casillas: number; excepciones: number }>> {
+  const s = d?.soltados;
+  if (!esId(d?.salaId) || !s || !Array.isArray(s.casillas) || !Array.isArray(s.excepciones))
+    return DATOS;
+  if (
+    s.casillas.some(
+      (c) => !enteroEntre(c?.dia, 1, 7) || !esTurno(c?.turno) || !esId(c?.servicio),
+    ) ||
+    s.excepciones.some((e) => !esId(e?.id) || !esId(e?.servicio))
+  )
+    return DATOS;
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_devolver_tramos", {
+    p_sala: d.salaId,
+    p_devolver: {
+      casillas: s.casillas.map((c) => ({ dia: c.dia, turno: c.turno, servicio: c.servicio })),
+      excepciones: s.excepciones.map((e) => ({ id: e.id, servicio: e.servicio })),
+    } as never,
+  });
+  if (error) return fallo(error);
+  const r = data as { casillas?: number; excepciones?: number } | null;
+  return {
+    ok: true,
+    avisos: [],
+    casillas: Number(r?.casillas ?? 0),
+    excepciones: Number(r?.excepciones ?? 0),
   };
 }
 

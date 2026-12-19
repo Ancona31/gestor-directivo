@@ -6,12 +6,12 @@ import { grupoQuirofano } from "@/lib/navegacion/configuracion";
 import type { ConfiguracionQuirofano } from "@/lib/datos/quirofano/configuracion";
 import {
   semanaIgualAlLunes,
+  semanaVista,
   semanaYaIgual,
   serviciosDeLaSala,
   serviciosQueOperan,
   valoresEnSemana,
 } from "@/lib/dominio/quirofano/pantalla-configuracion";
-import { NOMBRE_TURNO, ORDEN_TURNOS, type TurnoQuirurgico } from "@/lib/dominio/quirofano/tiempo";
 import {
   fijarSala,
   resumenSala,
@@ -39,8 +39,9 @@ type Resultado = { ok: true } | { ok: false; error: string };
  * Editor ancho de una sala (maqueta `cfgSalas`, opción A que eligió Ángel). Lo PRIMERO: «¿Esta
  * sala es fija de un solo servicio?». Sí → el servicio (toda la semana tipo suya, también sábado y
  * domingo; «Ofrecer los huecos libres a otros servicios» arranca apagado). No → «Todos
- * (colegiada)» o «Solo estos» con buscador. Después: turnos que opera, semana tipo, excepciones
- * por fecha y «Quitar sala».
+ * (colegiada)» o «Solo estos» con buscador. Después: semana tipo (de quién es cada turno abierto),
+ * excepciones por fecha y «Quitar sala». Qué días y turnos abre la sala y quién la usa en la mesa
+ * se ven aquí en lectura y se cambian en Colegiada (un solo lugar por regla, 1186–1187).
  *
  * Cada cambio se ve al instante (la sala cambia en pantalla con la misma regla que aplica la base,
  * `tramos.ts`), se guarda y se vuelve a leer lo guardado.
@@ -135,11 +136,6 @@ export function EditorSala({
     cambiar(soltarSalaFija(sala), guardar({ fija: null }));
   }
 
-  function turno(t: TurnoQuirurgico, si: boolean) {
-    const turnos = ORDEN_TURNOS.filter((x) => (x === t ? si : sala.turnos.includes(x)));
-    cambiar({ ...sala, turnos }, guardar({ turnos }));
-  }
-
   function casilla(c: CasillaSemana) {
     const semana = sala.semana.filter((x) => !(x.dia === c.dia && x.turno === c.turno)).concat(c);
     cambiar({ ...sala, semana }, () => guardarSemanaTipoAccion(sala.id, [c], null));
@@ -147,8 +143,13 @@ export function EditorSala({
 
   function semanaIgual() {
     const copia = semanaIgualAlLunes(sala);
-    const antes = sala.semana.filter((c) => c.dia !== 1);
-    const semana = sala.semana.filter((c) => c.dia === 1).concat(copia);
+    // Para deshacer: lo que tenían las mismas casillas (todas abiertas; ninguna «sin turno»).
+    const antes = sala.semana.filter((c) =>
+      copia.some((x) => x.dia === c.dia && x.turno === c.turno),
+    );
+    const semana = sala.semana
+      .filter((c) => !copia.some((x) => x.dia === c.dia && x.turno === c.turno))
+      .concat(copia);
     cambiar({ ...sala, semana }, async () => {
       const r = await guardarSemanaTipoAccion(sala.id, copia, null);
       if (r.ok)
@@ -192,6 +193,10 @@ export function EditorSala({
           .filter(Boolean)
           .join(" · ") || "Ningún servicio";
   const resumen = resumenSala(sala, porId);
+  const abiertos = semanaVista(sala)
+    .flat()
+    .filter((c) => !c.apagada).length;
+  const abre = abiertos ? `Abre ${abiertos} de 21 turnos de la semana` : "No abre ningún turno";
   const elegibles = serviciosDeLaSala(sala, servicios);
 
   return (
@@ -329,80 +334,57 @@ export function EditorSala({
         )}
       </div>
       <Pie>
-        Decide en qué salas y turnos programa cada servicio por horas en «Mi servicio». Quién aparta
-        en la mesa de la colegiada se elige en Colegiada.
+        Decide de qué servicio es cada turno abierto en «Mi servicio», donde se programa por horas.
+        Qué días y turnos abre la sala y quién aparta en la mesa se cambian en Colegiada.
       </Pie>
-      <div className="cq-grupo" data-usan-mesa="">
-        <EnlaceTransicion
-          href={`${grupoQuirofano("colegiada").href}#salas`}
-          transicion="avanzar"
-          className="cq-fila"
-        >
-          <span className="cq-k">
-            <b>Servicios que pueden usarla en la mesa</b>
-            <small>{usanMesa}</small>
-          </span>
-          <span className="ml-auto inline-flex items-center gap-1 text-acento">
-            Colegiada
-            <Icono nombre="chevron-derecha" tamano={15} />
-          </span>
-        </EnlaceTransicion>
+      <div className="cq-grupo">
+        <div data-abre-sala="">
+          <EnlaceTransicion
+            href={`${grupoQuirofano("colegiada").href}#salas`}
+            transicion="avanzar"
+            className="cq-fila"
+          >
+            <span className="cq-k">
+              <b>Días y turnos que abre</b>
+              <small>{abre}</small>
+            </span>
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-acento">
+              Se cambia en Colegiada
+              <Icono nombre="chevron-derecha" tamano={15} />
+            </span>
+          </EnlaceTransicion>
+        </div>
+        <div data-usan-mesa="">
+          <EnlaceTransicion
+            href={`${grupoQuirofano("colegiada").href}#salas`}
+            transicion="avanzar"
+            className="cq-fila"
+          >
+            <span className="cq-k">
+              <b>Servicios que pueden usarla en la mesa</b>
+              <small>{usanMesa}</small>
+            </span>
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-acento">
+              Se cambia en Colegiada
+              <Icono nombre="chevron-derecha" tamano={15} />
+            </span>
+          </EnlaceTransicion>
+        </div>
       </div>
-
-      <Titulo>Turnos que opera</Titulo>
-      <div className="cq-tgs">
-        {ORDEN_TURNOS.map((t) => {
-          const h = config.turnos.find((x) => x.turno === t);
-          return (
-            <label key={t} className="cq-tg">
-              <span>
-                {NOMBRE_TURNO[t]}
-                {h ? (
-                  <small>
-                    {h.inicio}–{h.fin}
-                  </small>
-                ) : null}
-              </span>
-              <Interruptor
-                etiquetaAccesible={`${sala.nombre} opera el turno ${NOMBRE_TURNO[t].toLowerCase()}`}
-                checked={sala.turnos.includes(t)}
-                disabled={ocupado}
-                onChange={(e) => turno(t, e.target.checked)}
-              />
-            </label>
-          );
-        })}
-        <label className="cq-tg">
-          <span>
-            Sábado y domingo
-            <small>con los mismos turnos</small>
-          </span>
-          <Interruptor
-            etiquetaAccesible={`${sala.nombre} opera sábado y domingo`}
-            checked={sala.operaFinDeSemana}
-            disabled={ocupado}
-            onChange={(e) => {
-              const v = e.target.checked;
-              cambiar({ ...sala, operaFinDeSemana: v }, guardar({ operaFinDeSemana: v }));
-            }}
-          />
-        </label>
-      </div>
-      <Pie>Un turno apagado sale «Sin turno».</Pie>
 
       <div className="cq-semana-h">
         <span>
           <b>Semana tipo</b>
           <small>
             {fija
-              ? `Toda de ${fija.nombre}. Para dejar un turno libre, apágalo o agrega una excepción.`
-              : `Toca una casilla: ${
+              ? `Lo que abre es todo de ${fija.nombre}. Para prestarla un día, agrega una excepción.`
+              : `Toca un turno abierto: ${
                   sala.admite === "lista"
                     ? elegibles.length
                       ? yLista(elegibles.map((s) => s.abreviatura))
-                      : "elige servicios arriba"
+                      : "elige servicios en Colegiada"
                     : "un servicio"
-                }, «Colegiada» o «Sin turno».`}
+                } o «Colegiada». «Sin turno» se abre en Colegiada.`}
           </small>
         </span>
         {fija ? null : (

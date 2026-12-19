@@ -104,6 +104,18 @@ describe("duenoDelTramo (espejo de app.dueno_del_tramo)", () => {
     expect(duenoDelTramo(sinFinde, LUNES, "matutino").asignacion).toBe("servicio");
   });
 
+  it("sala fija: una casilla «sin turno» (cerrada en Colegiada) no abre (1187)", () => {
+    const fija = conCasillas(fijarSala(sala({ id: "s3" }), "gin"), [
+      { dia: 1, turno: "matutino", asignacion: "sin_turno", servicioHospitalId: null },
+    ]);
+    expect(duenoDelTramo(fija, LUNES, "matutino")).toMatchObject({
+      asignacion: "sin_turno",
+      servicioHospitalId: null,
+      ofrecido: false,
+    });
+    expect(duenoDelTramo(fija, LUNES, "vespertino").servicioHospitalId).toBe("gin");
+  });
+
   it("la excepción manda; la del turno sobre la del día completo; abre un turno no operado", () => {
     const ex: ExcepcionSala[] = [
       {
