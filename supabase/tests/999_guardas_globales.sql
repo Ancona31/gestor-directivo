@@ -1664,7 +1664,10 @@ begin
     ('app.mesa_tomar(jsonb,uuid,integer)', '{}'),
     ('app.mesa_turno_abierto(uuid,uuid,date,turno_quirurgico)', '{}'),
     ('app.mesa_turno_json(jsonb,uuid,date,turno_quirurgico)', '{}'),
-    ('app.mesa_ve_nombre(jsonb,uuid)', '{}');
+    ('app.mesa_ve_nombre(jsonb,uuid)', '{}'),
+    -- 1170 · Mesa (P3): junta pasada y «Otro» servicio al dar de alta en la junta.
+    ('app.mesa_junta_pasada(uuid)', '{authenticated}'),
+    ('app.fn_mesa_servicio_otro(text)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

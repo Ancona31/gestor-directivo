@@ -1932,6 +1932,9 @@ export type Database = {
 "fn_mesa_responder_propuesta":
 { Args: { "p_acepta": boolean,"p_programacion": string }; Returns: Json
                            },
+"fn_mesa_servicio_otro":
+{ Args: { "p_nombre": string }; Returns: Json
+                           },
 "fn_mesa_subir":
 { Args: { "p_ref_id": string,"p_ref_tipo": string,"p_subir": boolean }; Returns: Json
                            },
@@ -2966,6 +2969,9 @@ export type Database = {
                            },
 "mesa_jornada":
 { Args: { "p_fecha": string }; Returns: Database["public"]['Enums']["jornada_quirofano"]
+                           },
+"mesa_junta_pasada":
+{ Args: { "p_ciclo"?: string }; Returns: Json
                            },
 "mesa_liberar_interno":
 { Args: { "antes": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_motivo": string,"p_quien": string,"p_unidad": string }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
