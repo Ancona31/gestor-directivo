@@ -1,0 +1,223 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Icono } from "@/componentes/ui";
+import { libresDeTurno } from "@/lib/dominio/quirofano/mesa/contadores";
+import { abrevTurno, rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
+import type { FaseMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import { useMesa } from "./contexto";
+import { PASOS_JUNTA, enJunta } from "./PanelModerador";
+import { libresDelDia } from "./VistaSemana";
+import { TURNOS_MESA, fechaTitulo, momentoCorto, plural, rangoSemana, tituloDelMes } from "./util";
+
+export type VistaMesaUi = "semana" | "dia" | "mes" | "todos" | "compromisos";
+
+function textoFase(fase: FaseMesa, junta: string | null): string {
+  switch (fase) {
+    case "carga":
+      return junta ? `Carga · junta ${junta}` : "Carga";
+    case "en_sesion":
+      return "En junta";
+    case "congelada":
+      return "Junta por cerrar";
+    case "cerrada":
+      return "Junta cerrada";
+    case "pausada":
+      return "Colegiada en pausa";
+    case "por_abrir":
+      return "Carga por abrir";
+    default:
+      return "Sin colegiada esta semana";
+  }
+}
+
+/** La barra de arriba: «Colegiada», el momento del ciclo, los pasos de la junta y los presentes. */
+export function EncabezadoMesa({
+  paso,
+  alPaso,
+  alPresentes,
+  inicio,
+  fin,
+}: {
+  paso: number;
+  alPaso(n: number): void;
+  alPresentes(): void;
+  inicio?: ReactNode;
+  fin?: ReactNode;
+}) {
+  const m = useMesa();
+  const { fase, ciclo } = m.lectura;
+  const junta = ciclo ? momentoCorto(ciclo.juntaEn, m.zona) : null;
+  const viva = fase === "carga" || fase === "en_sesion";
+  const mi = m.lectura.miServicioHospitalId
+    ? m.servicios.get(m.lectura.miServicioHospitalId)
+    : null;
+  return (
+    <header className="mesa-tb">
+      {inicio}
+      <h1>Colegiada</h1>
+      <span className="mesa-fase" data-viva={viva || undefined} data-mesa-fase={fase}>
+        <i aria-hidden="true" />
+        {textoFase(fase, junta)}
+      </span>
+      {m.lectura.rol === "jefe" && mi ? <span className="mesa-tb-quien">{mi.nombre}</span> : null}
+      {m.moderador && enJunta(fase) ? (
+        <nav className="mesa-pasos" aria-label="Orden del día">
+          {PASOS_JUNTA.map((nombre, i) => {
+            const n = i + 1;
+            const estado = paso === n ? "on" : paso > n ? "ok" : undefined;
+            return (
+              <button
+                key={nombre}
+                type="button"
+                className="mesa-paso-b"
+                data-estado={estado}
+                aria-current={paso === n ? "step" : undefined}
+                onClick={() => alPaso(n)}
+                aria-label={`Paso ${n}: ${nombre}`}
+                data-mesa-pista={`${n}. ${nombre}`}
+              >
+                <span className="mesa-paso-n">
+                  {paso > n ? <Icono nombre="cheque" tamano={13} grosor={2.6} /> : n}
+                </span>
+                {paso === n ? <span className="mesa-paso-t">{nombre}</span> : null}
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
+      <span className="mesa-gap" />
+      {m.moderador && ciclo ? (
+        <button
+          type="button"
+          className="mesa-presentes"
+          onClick={alPresentes}
+          aria-label={`${m.lectura.presentes} presentes: ver y ajustar`}
+          data-mesa-pista="Presentes: ver y ajustar"
+          data-mesa-presentes
+        >
+          <Icono nombre="personas" tamano={18} />
+          <b>{m.lectura.presentes}</b>
+        </button>
+      ) : null}
+      {fin}
+    </header>
+  );
+}
+
+/** La barra del centro: periodo, flechas, libres, vistas y leyenda. */
+export function BarraMesa({
+  vista,
+  dia,
+  mesInicio,
+  alVista,
+  alMover,
+}: {
+  vista: VistaMesaUi;
+  dia: string;
+  mesInicio: string;
+  alVista(v: VistaMesaUi): void;
+  alMover(sentido: -1 | 1): void;
+}) {
+  const m = useMesa();
+  const { lectura } = m;
+  const n = lectura.reglas.espaciosPorTurno;
+  const domingo = lectura.dias[6] ?? lectura.lunes;
+  const titulo =
+    vista === "mes"
+      ? tituloDelMes(mesInicio)
+      : vista === "compromisos"
+        ? "Compromisos"
+        : `Semana ${rangoSemana(lectura.lunes, domingo)}`;
+  const enDia = vista === "dia";
+  const libres = enDia
+    ? libresDelDia(m, dia)
+    : lectura.turnos.reduce((a, t) => a + libresDeTurno(t, n), 0);
+  const porTurno = TURNOS_MESA.map((t) => ({
+    t,
+    n: enDia
+      ? libresDelDia(m, dia, t)
+      : lectura.turnos.filter((x) => x.turno === t).reduce((a, x) => a + libresDeTurno(x, n), 0),
+  }));
+  const opciones: { v: VistaMesaUi; t: string; pista: string }[] = [
+    ...(m.moderador
+      ? [{ v: "todos" as const, t: "Todos", pista: "Los servicios lado a lado" }]
+      : []),
+    { v: "dia", t: "Día", pista: "Un día, salas y turnos en grande" },
+    { v: "semana", t: "Semana", pista: "Lunes a domingo lado a lado" },
+    { v: "mes", t: "Mes", pista: "Espacios libres de cada día" },
+    { v: "compromisos", t: "Compromisos", pista: "Compromisos de la semana" },
+  ];
+  const conLibres = vista === "semana" || vista === "dia";
+  return (
+    <div className="mesa-ct">
+      <h2 className="mesa-ct-t">{titulo}</h2>
+      {vista !== "compromisos" ? (
+        <div className="mesa-nav">
+          <button
+            type="button"
+            className="mesa-ib"
+            onClick={() => alMover(-1)}
+            aria-label={vista === "mes" ? "Mes anterior" : "Semana anterior"}
+            data-mesa-pista={vista === "mes" ? "Mes anterior" : "Semana anterior"}
+          >
+            <Icono nombre="chevron-derecha" tamano={18} className="rotate-180" />
+          </button>
+          <button
+            type="button"
+            className="mesa-ib"
+            onClick={() => alMover(1)}
+            aria-label={vista === "mes" ? "Mes siguiente" : "Semana siguiente"}
+            data-mesa-pista={vista === "mes" ? "Mes siguiente" : "Semana siguiente"}
+          >
+            <Icono nombre="chevron-derecha" tamano={18} />
+          </button>
+        </div>
+      ) : null}
+      {conLibres ? (
+        <>
+          <span
+            className="mesa-libres"
+            data-mesa-pista={`Espacios libres ${enDia ? `el ${fechaTitulo(dia).toLowerCase()}` : "en la semana"}`}
+            data-mesa-libres
+          >
+            <b>{libres}</b> {plural(libres, "espacio libre", "espacios libres")}
+          </span>
+          <span className="mesa-porturno">
+            {porTurno.map(({ t, n: k }) => (
+              <span
+                key={t}
+                data-mesa-pista={`${rotuloTurno(t, "entre_semana")} (en fin de semana, ${rotuloTurno(t, "acumulada").toLowerCase()})`}
+              >
+                {abrevTurno(t, "entre_semana")} <b>{k}</b>
+              </span>
+            ))}
+          </span>
+        </>
+      ) : null}
+      <span className="mesa-gap" />
+      <div className="mesa-seg" role="group" aria-label="Vista">
+        {opciones.map((o) => (
+          <button
+            key={o.v}
+            type="button"
+            aria-pressed={vista === o.v}
+            onClick={() => alVista(o.v)}
+            data-mesa-pista={o.pista}
+          >
+            {o.t}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="mesa-ib"
+        onClick={() => m.abrir({ tipo: "leyenda" })}
+        aria-label="Leyenda"
+        data-mesa-pista="Leyenda"
+      >
+        <Icono nombre="info" tamano={19} />
+      </button>
+    </div>
+  );
+}
