@@ -84,12 +84,27 @@ describe("semana tipo en pantalla", () => {
     });
   });
 
+  it("«sin turno» en la semana tipo cierra la casilla, también en la sala fija (1187)", () => {
+    const semana = semanaDeSalaNueva().map((c) =>
+      c.dia === 2 && c.turno === "matutino" ? { ...c, asignacion: "sin_turno" as const } : c,
+    );
+    expect(casillaVista(sala({ semana }), 2, "matutino")).toMatchObject({ apagada: true });
+    expect(casillaVista(sala({ semana, fija: "ort" }), 2, "matutino")).toMatchObject({
+      apagada: true,
+      asignacion: "sin_turno",
+    });
+    expect(casillaVista(sala({ semana, fija: "ort" }), 3, "matutino")).toMatchObject({
+      apagada: false,
+      servicioHospitalId: "ort",
+    });
+  });
+
   it("el menú de la casilla solo ofrece los servicios que admite la sala", () => {
     const todos = opcionesDeCasilla(sala(), SERVICIOS);
-    // Colegiada, Sin turno y los que operan y siguen marcados (sin Anestesiología ni Urología).
+    // Colegiada y los que operan y siguen marcados (sin Anestesiología ni Urología). Sin «Sin
+    // turno»: abrir o cerrar un turno se hace en Colegiada (1187).
     expect(todos.map((o) => ("servicioHospitalId" in o ? o.servicioHospitalId : o.valor))).toEqual([
       "colegiada",
-      "sin_turno",
       "ort",
       "gin",
       "oft",
@@ -100,7 +115,6 @@ describe("semana tipo en pantalla", () => {
     );
     expect(lista.map((o) => ("servicioHospitalId" in o ? o.servicioHospitalId : o.valor))).toEqual([
       "colegiada",
-      "sin_turno",
       "oft",
       "gin",
     ]);
@@ -132,12 +146,23 @@ describe("semana tipo en pantalla", () => {
     const s = sala({ semana });
     expect(semanaYaIgual(s)).toBe(false);
     const copia = semanaIgualAlLunes(s);
-    expect(copia).toHaveLength(18);
+    // Matutino y vespertino abiertos: 2 × 6 días (el nocturno, cerrado, ni se abre ni se copia).
+    expect(copia).toHaveLength(12);
     expect(
       copia.filter((c) => c.turno === "matutino").every((c) => c.servicioHospitalId === "gin"),
     ).toBe(true);
     expect(copia.some((c) => c.dia === 1)).toBe(false);
     expect(semanaYaIgual(sala())).toBe(true);
+    // Lo cerrado ni se abre ni se cierra al copiar.
+    const conCerrada = sala({
+      semana: semana.map((c) =>
+        c.dia === 3 && c.turno === "matutino" ? { ...c, asignacion: "sin_turno" as const } : c,
+      ),
+    });
+    const otra = semanaIgualAlLunes(conCerrada);
+    expect(otra).toHaveLength(11);
+    expect(otra.some((c) => c.dia === 3 && c.turno === "matutino")).toBe(false);
+    expect(otra.every((c) => c.asignacion !== "sin_turno")).toBe(true);
   });
 
   it("valores, casillas y salas de un servicio", () => {

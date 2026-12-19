@@ -107,17 +107,21 @@ export function duenoDelTramo(
   if (ex) {
     asignacion = ex.asignacion;
     servicioHospitalId = ex.servicioHospitalId;
-  } else if (!operaElTramo(sala, fecha, turno)) {
-    asignacion = "sin_turno";
-    servicioHospitalId = null;
-  } else if (sala.fija) {
-    asignacion = "servicio";
-    servicioHospitalId = sala.fija;
   } else {
     const dia = diaSemanaIso(fecha);
     const c = sala.semana.find((x) => x.dia === dia && x.turno === turno);
-    asignacion = c?.asignacion ?? "sin_turno";
-    servicioHospitalId = c?.servicioHospitalId ?? null;
+    // «Sin turno» en la semana tipo cierra también la sala fija (1187: un solo lugar para abrir y
+    // cerrar turnos, la rejilla de Colegiada).
+    if (!operaElTramo(sala, fecha, turno) || c?.asignacion === "sin_turno") {
+      asignacion = "sin_turno";
+      servicioHospitalId = null;
+    } else if (sala.fija) {
+      asignacion = "servicio";
+      servicioHospitalId = sala.fija;
+    } else {
+      asignacion = c?.asignacion ?? "sin_turno";
+      servicioHospitalId = c?.servicioHospitalId ?? null;
+    }
   }
   return {
     asignacion,

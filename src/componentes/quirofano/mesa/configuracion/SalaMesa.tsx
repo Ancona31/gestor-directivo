@@ -21,10 +21,12 @@ import { rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import type { ConfiguracionMesa, ServicioMesa, Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
+  devolverTramosAccion,
   guardarDiasSalaAccion,
   guardarHorarioAccion,
   guardarPermitidosAccion,
 } from "@/lib/servidor/quirofano/mesa/configuracion";
+import type { AvisarMesa } from "./ConfiguracionMesa";
 import { EditorHorario } from "./EditorHorario";
 
 const CORTO: Record<Turno, string> = { matutino: "TM", vespertino: "TV", nocturno: "TN" };
@@ -36,8 +38,10 @@ export function estiloServicio(s: Pick<ServicioMesa, "color" | "opera">): CSSPro
 
 /**
  * Una sala en la configuración de la colegiada: «Igual que el hospital» u «Horario propio» (con
- * «Restablecer al del hospital»), sus días × turnos abiertos (no deja cerrar uno con cirugías) y
- * qué servicios pueden usarla. Cada cambio se guarda al momento.
+ * «Restablecer al del hospital»), sus días × turnos abiertos y qué servicios pueden usarla. Cada
+ * cambio se guarda al momento. La rejilla es el ÚNICO lugar donde se abre o cierra un turno de una
+ * sala (1187), también de la fija: vale para la mesa, «Mi servicio» y lo que se publica. Cerrar un
+ * turno y quitar un servicio de la lista avisan con «Deshacer».
  */
 export function SalaMesa({
   config,
@@ -53,7 +57,7 @@ export function SalaMesa({
   /** Salas y turnos del quirófano (solo quien entra a Configuración): ahí se cambia la sala fija. */
   rutaSalas?: string;
   alGuardar(): Promise<void>;
-  avisar(titulo: string, tono?: "verde" | "rojo" | "naranja", mensaje?: string): void;
+  avisar: AvisarMesa;
 }) {
   const horarioSala = config.salas.find((s) => s.salaId === sala.salaId);
   const propioGuardado = !!horarioSala?.propio;
@@ -119,6 +123,14 @@ export function SalaMesa({
     const c = celdaDe(sala.celdas, dia, turno);
     const no = porQueNoCierra(c);
     if (no) return avisar("No se puede cerrar ese turno", "naranja", no);
+    // Para deshacer un cierre: las mismas abiertas de antes, y la cerrada vuelve a ser de quien era.
+    const antes = sala.celdas
+      .filter((x) => x.abierto)
+      .map((x) => ({
+        dia: x.dia,
+        turno: x.turno,
+        servicio: sala.fijaServicioHospitalId ? null : x.servicioHospitalId,
+      }));
     const r = await guardarDiasSalaAccion({
       salaId: sala.salaId,
       abiertas: abiertasTrasAlternar(sala.celdas, dia, turno),
@@ -135,9 +147,22 @@ export function SalaMesa({
       return;
     }
     await alGuardar();
+    if (!c?.abierto) return;
+    const nombre = `${DIAS_SEMANA.find((d) => d.dia === dia)?.nombre ?? ""} ${rotuloTurno(
+      turno,
+      dia >= 6 ? "acumulada" : "entre_semana",
+    ).toLowerCase()}`;
+    avisar(`${sala.nombre}: se cerró el ${nombre}`, "verde", undefined, async () => {
+      const d = await guardarDiasSalaAccion({ salaId: sala.salaId, abiertas: antes }).catch(
+        fallaDeAccionCallada,
+      );
+      if (d && !d.ok) avisar("No se pudo deshacer", "naranja", d.mensaje);
+      await alGuardar();
+    });
   }
 
-  async function usar(todos: boolean, ids: string[]) {
+  async function usar(todos: boolean, ids: string[], quitado?: string) {
+    const antes = { todos: sala.admite === "todos", servicios: [...sala.permitidos] };
     const r = await guardarPermitidosAccion({
       salaId: sala.salaId,
       todos,
@@ -145,8 +170,43 @@ export function SalaMesa({
       version: sala.version,
     }).catch(fallaDeAccionCallada);
     if (!r) return;
-    if (!r.ok) avisar("No se guardó", "naranja", r.mensaje);
+    if (!r.ok) {
+      avisar("No se guardó", "naranja", r.mensaje);
+      await alGuardar();
+      return;
+    }
     await alGuardar();
+    // Deshacer al quitar un servicio (o al pasar de «Todos» a una lista): la lista como estaba y lo
+    // que se soltó a «Colegiada» de vuelta a su servicio.
+    const angosta = quitado || (antes.todos && !todos);
+    if (!angosta) return;
+    const nombreQuitado = servicios.find((s) => s.id === quitado)?.abreviatura;
+    const n = r.soltados.casillas.length + r.soltados.excepciones.length;
+    avisar(
+      quitado
+        ? `${nombreQuitado ?? "El servicio"} ya no usa la ${sala.nombre}`
+        : `La ${sala.nombre} ya no es de todos`,
+      "verde",
+      n
+        ? `${n === 1 ? "Su turno pasó" : `Sus ${n} turnos pasaron`} a «Colegiada» en «Mi servicio».`
+        : undefined,
+      async () => {
+        const a = await guardarPermitidosAccion({
+          salaId: sala.salaId,
+          todos: antes.todos,
+          servicios: antes.servicios,
+        }).catch(fallaDeAccionCallada);
+        if (a && !a.ok) avisar("No se pudo deshacer", "naranja", a.mensaje);
+        else if (a && n) {
+          const b = await devolverTramosAccion({
+            salaId: sala.salaId,
+            soltados: r.soltados,
+          }).catch(fallaDeAccionCallada);
+          if (b && !b.ok) avisar("No se pudo deshacer", "naranja", b.mensaje);
+        }
+        await alGuardar();
+      },
+    );
   }
 
   function alternarServicio(id: string) {
@@ -154,7 +214,7 @@ export function SalaMesa({
     const ya = sala.permitidos.includes(id);
     const nuevos = ya ? sala.permitidos.filter((x) => x !== id) : [...sala.permitidos, id];
     // Sin ninguno, vuelve a «Todos» (una sala sin servicios no tendría quién la use).
-    void usar(nuevos.length === 0, nuevos);
+    void usar(nuevos.length === 0, nuevos, ya && nuevos.length > 0 ? id : undefined);
   }
 
   return (
@@ -230,7 +290,7 @@ export function SalaMesa({
         <span>Días y turnos que abre</span>
         <BurbujaIcono
           titulo="Días y turnos"
-          texto="Toca un cuadro para abrir o cerrar ese turno en la mesa. Un turno con cirugías no se cierra: primero muévelas o libéralas."
+          texto="Es el único lugar donde se abre o se cierra un turno de la sala: vale para la mesa y para «Mi servicio». Toca un cuadro para cambiarlo. Un turno con cirugías no se cierra: primero muévelas o libéralas."
           className="cm-ayuda"
         >
           <Icono nombre="info" tamano={14} />
@@ -238,7 +298,7 @@ export function SalaMesa({
       </div>
       {fija ? (
         <p className="cm-nota">
-          En «Mi servicio» es la sala de {fija.nombre}: sus días se cambian en{" "}
+          En «Mi servicio» es la sala de {fija.nombre}; eso se cambia en{" "}
           {rutaSalas ? (
             <EnlaceTransicion href={rutaSalas} transicion="avanzar" className="cm-enlace">
               Salas y turnos del quirófano
@@ -246,14 +306,14 @@ export function SalaMesa({
           ) : (
             "Salas y turnos del quirófano"
           )}
-          . Quién aparta en ella en la mesa lo deciden los servicios de abajo.
+          . Lo que abre aquí es de {fija.abreviatura}.
         </p>
       ) : null}
       <div
         className="cm-dias"
         role="grid"
         aria-label={`Días y turnos de la ${sala.nombre}`}
-        aria-readonly={!editable || !!fija || undefined}
+        aria-readonly={!editable || undefined}
       >
         <div role="row" className="cm-dias-fila">
           <span role="columnheader" className="cm-dias-k" aria-label="Turno" />
@@ -283,12 +343,12 @@ export function SalaMesa({
                     aria-label={`${nombre}: ${c?.abierto ? "abierto" : "cerrado"}${
                       c?.cirugias ? ` · ${c.cirugias} cirugías` : ""
                     }`}
-                    disabled={!editable || !!fija}
+                    disabled={!editable}
                     data-dia={d.dia}
                     data-turno={t}
                     onClick={() => void alternar(d.dia, t)}
                   >
-                    {/* Solo si abre: de quién es el tramo en «Mi servicio» no se repite aquí
+                    {/* Solo si abre: de quién es el turno en «Mi servicio» no se repite aquí
                         (Salas y turnos); quién aparta lo dicen los chips de abajo (1186). */}
                     {c?.abierto ? <Icono nombre="cheque" tamano={16} grosor={2.6} /> : null}
                     {c?.cirugias ? (

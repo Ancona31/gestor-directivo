@@ -22,9 +22,10 @@ const DIA_CORTO = (iso: number) => mayuscula(DIAS_SEMANA_CORTOS[iso % 7]);
 /**
  * Semana tipo de una sala (maqueta `sa-rg`): turnos en renglones, lunes a domingo en columnas con
  * ancho seguro (no se comprimen: si no caben, la rejilla se desplaza de lado por dentro, con la
- * columna de turnos fija y la barra visible solo al desplazar). Tocar una casilla abre su menú:
- * «Colegiada», «Sin turno» o un servicio de los que admite la sala. La sala fija no tiene menú
- * (es toda de su servicio); lo rayado es un turno que la sala no opera.
+ * columna de turnos fija y la barra visible solo al desplazar). Tocar un turno abierto abre su
+ * menú: «Colegiada» o un servicio de los que admite la sala. La sala fija no tiene menú (es toda de
+ * su servicio); lo rayado («Sin turno») es un turno que la sala no abre: se abre o se cierra en la
+ * rejilla de Colegiada, no aquí (un solo lugar por regla, 1187).
  */
 export function SemanaTipo({
   sala,
@@ -93,7 +94,7 @@ export function SemanaTipo({
                 const sv = c.servicioHospitalId ? porId.get(c.servicioHospitalId) : null;
                 const nombre = c.apagada ? "Sin turno" : nombreTramo(c.asignacion, sv);
                 const etiqueta = `${DIA(c.dia)}, ${NOMBRE_TURNO[c.turno].toLowerCase()}: ${nombre}${
-                  c.apagada ? " (la sala no opera este turno)" : ""
+                  c.apagada ? " (la sala no abre este turno; se abre en Colegiada)" : ""
                 }`;
                 const dentro = (
                   <>

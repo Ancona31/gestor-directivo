@@ -155,8 +155,14 @@ test.describe("escritorio 1280", () => {
       psql(`select asignacion from app.tramos_de_la_unidad('${e.unidadId}', '${e.lunes}', '${e.lunes}', '${e.salaId}')
              where turno = 'nocturno'`),
     ).toBe("sin_turno");
-    await sala.getByRole("button", { name: /^lunes nocturno: cerrado/ }).click();
+    // «Deshacer» del aviso lo vuelve a abrir.
+    const aviso = page.getByRole("status").filter({ hasText: "se cerró el lunes nocturno" });
+    await aviso.getByRole("button", { name: "Deshacer" }).click();
     await expect(sala.getByRole("button", { name: /^lunes nocturno: abierto/ })).toBeVisible();
+    expect(
+      psql(`select asignacion from app.tramos_de_la_unidad('${e.unidadId}', '${e.lunes}', '${e.lunes}', '${e.salaId}')
+             where turno = 'nocturno'`),
+    ).not.toBe("sin_turno");
 
     // Solo dos servicios pueden usarla.
     await sala.getByRole("button", { name: /^URO \(/ }).click();
@@ -220,6 +226,15 @@ test.describe("escritorio 1280", () => {
     await agregar.getByLabel("Siglas (opcional)").fill("Lav");
     await agregar.getByRole("button", { name: `Agregar ${nombre}` }).click();
     const fila = page.locator('[data-apoyo="Lav"]');
+    await expect(fila).toContainText(nombre);
+    // Quitar avisa con «Deshacer»; deshacer lo regresa.
+    await fila.getByRole("button", { name: "Quitar" }).click();
+    await expect(fila).toHaveCount(0);
+    await page
+      .getByRole("status")
+      .filter({ hasText: "ya no responde compromisos" })
+      .getByRole("button", { name: "Deshacer" })
+      .click();
     await expect(fila).toContainText(nombre);
     await fila.getByRole("button", { name: "Quitar" }).click();
     await expect(fila).toHaveCount(0);

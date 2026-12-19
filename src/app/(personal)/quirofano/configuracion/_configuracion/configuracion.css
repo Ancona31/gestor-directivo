@@ -538,37 +538,6 @@
   overflow-wrap: break-word;
 }
 
-/* Turnos que opera */
-.cq-tgs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
-  gap: 8px;
-}
-.cq-tg {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 56px;
-  padding: 6px 12px 6px 14px;
-  border-radius: 12px;
-  background: var(--color-superficie);
-  box-shadow: 0 0 0 0.5px var(--color-separador);
-}
-.cq-tg span {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-weight: 600;
-  font-size: 0.9375rem;
-}
-.cq-tg small {
-  font-weight: 400;
-  font-size: 0.8125rem;
-  color: var(--color-texto-secundario);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Semana tipo: día × turno, con ancho seguro de columna */
 .cq-semana-h {
   display: flex;

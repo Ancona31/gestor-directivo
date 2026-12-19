@@ -215,3 +215,9 @@ regla nueva de «servicios que pueden usar la sala» como la única.
   semana tipo, ofrecer huecos: lo que programa cada servicio por horas) y enseña en un renglón los
   servicios de la mesa con enlace a Colegiada › Salas. En la base (1186) la sala fija y la casilla de
   un servicio ya no cierran la mesa a los demás; solo cuentan los chips.
+- **Un solo lugar para abrir y cerrar turnos (rama `colegiada-correcciones-2`, 1187):** «Turnos que
+  opera» y la opción «Sin turno» de la semana tipo salieron de Salas y turnos (editaban el mismo dato
+  que la rejilla días × turnos: `salas.turnos` + «sin turno» de `sala_semana_tipo`, que leen la mesa,
+  «Mi servicio», su tablero y lo que se publica). Ahí queda en lectura «Días y turnos que abre · Se
+  cambia en Colegiada»; la rejilla de Colegiada abre y cierra también la sala fija, y cerrar un turno,
+  quitar un servicio de una sala y quitar un servicio de apoyo avisan con «Deshacer».

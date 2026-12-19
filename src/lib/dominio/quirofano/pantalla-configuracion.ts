@@ -16,7 +16,10 @@ import type { ServicioHospital } from "./servicios-hospital";
 export interface CasillaVista {
   dia: number;
   turno: TurnoQuirurgico;
-  /** La sala no opera ese turno (o ese fin de semana): «Sin turno», rayada y sin menú. */
+  /**
+   * La sala no abre ese día y turno: «Sin turno», rayada y sin menú. Se abre o se cierra en un solo
+   * lugar, la rejilla de días × turnos de Configuración › Quirófano › Colegiada (1187).
+   */
   apagada: boolean;
   asignacion: CasillaSemana["asignacion"];
   servicioHospitalId: string | null;
@@ -31,19 +34,30 @@ export function operaCasilla(
   return sala.turnos.includes(turno) && (dia < 6 || sala.operaFinDeSemana);
 }
 
-/** Una casilla tal como se ve (la sala fija es toda de su servicio en lo que opera). */
+/**
+ * Una casilla tal como se ve (espejo de `app.tramos_de_la_unidad` sin excepciones): cerrada si la
+ * sala no opera ese turno o la casilla dice «sin turno» (también en la fija, 1187); abierta, de su
+ * servicio en la fija o de quien diga la semana tipo.
+ */
 export function casillaVista(sala: SalaConfig, dia: number, turno: TurnoQuirurgico): CasillaVista {
-  const apagada = !operaCasilla(sala, dia, turno);
-  if (apagada) return { dia, turno, apagada, asignacion: "sin_turno", servicioHospitalId: null };
-  if (sala.fija)
-    return { dia, turno, apagada, asignacion: "servicio", servicioHospitalId: sala.fija };
   const c = sala.semana.find((x) => x.dia === dia && x.turno === turno);
+  const cerrada: CasillaVista = {
+    dia,
+    turno,
+    apagada: true,
+    asignacion: "sin_turno",
+    servicioHospitalId: null,
+  };
+  if (!operaCasilla(sala, dia, turno) || c?.asignacion === "sin_turno") return cerrada;
+  if (sala.fija)
+    return { dia, turno, apagada: false, asignacion: "servicio", servicioHospitalId: sala.fija };
+  if (!c) return cerrada;
   return {
     dia,
     turno,
-    apagada,
-    asignacion: c?.asignacion ?? "sin_turno",
-    servicioHospitalId: c?.asignacion === "servicio" ? (c.servicioHospitalId ?? null) : null,
+    apagada: false,
+    asignacion: c.asignacion,
+    servicioHospitalId: c.asignacion === "servicio" ? (c.servicioHospitalId ?? null) : null,
   };
 }
 
@@ -81,14 +95,16 @@ export function serviciosDeLaSala(
     .filter((s): s is ServicioHospital => Boolean(s));
 }
 
-/** Menú de una casilla: «Colegiada», «Sin turno» y los servicios que admite la sala. */
+/**
+ * Menú de una casilla abierta: «Colegiada» y los servicios que admite la sala. Sin «Sin turno»:
+ * abrir o cerrar un turno es de la rejilla de Colegiada (un solo lugar por regla, 1187).
+ */
 export function opcionesDeCasilla(
   sala: Pick<SalaConfig, "admite" | "permitidos">,
   servicios: readonly ServicioHospital[],
 ): OpcionTramo[] {
   return [
     { valor: "colegiada" },
-    { valor: "sin_turno" },
     ...serviciosDeLaSala(sala, servicios).map((s) => ({
       valor: "servicio" as const,
       servicioHospitalId: s.id,
@@ -115,21 +131,27 @@ export function opcionesDeExcepcion(
   ];
 }
 
-/** «Toda la semana igual»: el lunes se copia a los demás días, sábado y domingo incluidos. */
+/**
+ * «Toda la semana igual»: lo del lunes se copia a los demás días, sábado y domingo incluidos, solo
+ * entre turnos abiertos (no abre ni cierra ninguno: eso es de Colegiada).
+ */
 export function semanaIgualAlLunes(sala: SalaConfig): CasillaSemana[] {
   const out: CasillaSemana[] = [];
   for (const turno of ORDEN_TURNOS) {
-    const lunes = sala.semana.find((c) => c.dia === 1 && c.turno === turno);
-    const asignacion = lunes?.asignacion ?? "sin_turno";
-    const servicioHospitalId =
-      asignacion === "servicio" ? (lunes?.servicioHospitalId ?? null) : null;
+    const lunes = casillaVista(sala, 1, turno);
+    if (lunes.apagada) continue;
     for (const dia of DIAS_SEMANA_TIPO)
-      if (dia !== 1) out.push({ dia, turno, asignacion, servicioHospitalId });
+      if (dia !== 1 && !casillaVista(sala, dia, turno).apagada)
+        out.push({
+          dia,
+          turno,
+          asignacion: lunes.asignacion,
+          servicioHospitalId: lunes.servicioHospitalId,
+        });
   }
   return out;
 }
 
-/** ¿Cambia algo «Toda la semana igual»? (si no, el botón no hace nada). */
 export function semanaYaIgual(sala: SalaConfig): boolean {
   return semanaIgualAlLunes(sala).every((c) => {
     const actual = sala.semana.find((x) => x.dia === c.dia && x.turno === c.turno);

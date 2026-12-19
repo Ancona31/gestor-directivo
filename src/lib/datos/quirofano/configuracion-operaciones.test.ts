@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { guardarSala, quitarSala } from "./configuracion-operaciones";
+import { guardarSala, guardarSemanaTipo, quitarSala } from "./configuracion-operaciones";
 import { agregarFestivo } from "./festivos-operaciones";
 import { publicarDia } from "./publicacion-operaciones";
 
@@ -18,6 +18,17 @@ describe("casos de uso de configuración, festivos y publicación (sin Next)", (
       codigo: "datos",
     });
     expect((await guardarSala(cliente, null, { fija: "x" }, null)).ok).toBe(false);
+    // Cerrar un turno es de Colegiada (1187): la semana tipo no manda «sin turno».
+    expect(
+      (
+        await guardarSemanaTipo(
+          cliente,
+          ID,
+          [{ dia: 1, turno: "matutino", asignacion: "sin_turno", servicioHospitalId: null }],
+          null,
+        )
+      ).ok,
+    ).toBe(false);
     expect(await agregarFestivo(cliente, "2027-02-30", "Fumigación")).toEqual({
       ok: false,
       error: "La fecha no es válida.",
@@ -28,12 +39,13 @@ describe("casos de uso de configuración, festivos y publicación (sin Next)", (
 
   it("guardarSala: manda a la base los nombres de columna y devuelve el id", async () => {
     rpc.mockResolvedValue({ data: ID, error: null });
-    expect(
-      await guardarSala(cliente, ID, { nombre: "Sala 3", operaFinDeSemana: false }, 4),
-    ).toEqual({ ok: true, id: ID });
+    expect(await guardarSala(cliente, ID, { nombre: "Sala 3", ofreceHuecos: false }, 4)).toEqual({
+      ok: true,
+      id: ID,
+    });
     expect(rpc).toHaveBeenCalledWith("fn_guardar_sala", {
       p_sala: ID,
-      p_datos: { nombre: "Sala 3", opera_fin_de_semana: false },
+      p_datos: { nombre: "Sala 3", ofrece_huecos: false },
       p_version: 4,
     });
   });

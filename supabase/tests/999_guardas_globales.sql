@@ -1674,6 +1674,8 @@ begin
     ('app.mesa_casilla_abierta(salas,integer,turno_quirurgico,asignacion_tramo)', '{}'),
     ('app.mesa_cirugias_casilla(uuid,uuid,integer,turno_quirurgico,date)', '{}'),
     ('app.mesa_rotulo_turno(turno_quirurgico,integer)', '{}'),
+    -- 1187 · Colegiada: deshacer lo que soltó quitar un servicio de la lista de una sala.
+    ('app.fn_mesa_devolver_tramos(uuid,jsonb)', '{authenticated}'),
     -- 1170 · Mesa (P3): junta pasada y «Otro» servicio al dar de alta en la junta.
     ('app.mesa_junta_pasada(uuid)', '{authenticated}'),
     ('app.fn_mesa_servicio_otro(text)', '{authenticated}'),

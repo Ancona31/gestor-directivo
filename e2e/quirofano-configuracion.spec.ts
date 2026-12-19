@@ -297,9 +297,9 @@ test.describe("escritorio 1280", () => {
     // De varios servicios: «Solo estos» (chips de la colegiada). La casilla solo ofrece los elegidos.
     await soloEstos(page, ["GyO", "OFT"]);
     await page.locator('button[data-casilla="1-matutino"]').click();
+    // Sin «Sin turno»: abrir o cerrar un turno es de Colegiada (un solo lugar).
     await expect(page.getByRole("menu").getByRole("menuitemradio")).toHaveText([
       "ColColegiada",
-      "—Sin turno",
       "GyOGinecología y obstetricia",
       "OFTOftalmología",
     ]);
@@ -311,9 +311,22 @@ test.describe("escritorio 1280", () => {
     // Toda la semana igual: el lunes a los demás días, sábado y domingo incluidos.
     await page.getByRole("button", { name: "Toda la semana igual" }).click();
     for (const d of [2, 5, 6, 7]) await expect(casilla(page, d, "matutino")).toContainText("GyO");
-    // Quitar de los chips un servicio con casillas: sus casillas pasan a colegiada.
+    // Quitar de los chips un servicio con casillas: sus casillas pasan a colegiada, con
+    // «Deshacer» (regresa la lista y sus casillas).
     await page.goto("/configuracion/quirofano/colegiada");
     const chipGyO = page.locator('[data-sala="Sala 2"]').getByRole("button", { name: /^GyO \(/ });
+    await chipGyO.click();
+    await expect(chipGyO).toHaveAttribute("aria-pressed", "false");
+    await expect(aviso(page)).toContainText("GyO ya no usa la Sala 2");
+    await expect(aviso(page)).toContainText("pasaron a «Colegiada»");
+    await aviso(page).getByRole("button", { name: "Deshacer" }).click();
+    await expect(chipGyO).toHaveAttribute("aria-pressed", "true");
+    await page.goto(RUTA);
+    await listaSalas(page)
+      .getByRole("button", { name: /Sala 2/ })
+      .click();
+    await expect(casilla(page, 3, "matutino")).toContainText("GyO");
+    await page.goto("/configuracion/quirofano/colegiada");
     await chipGyO.click();
     await expect(chipGyO).toHaveAttribute("aria-pressed", "false");
     await page.goto(RUTA);
@@ -324,8 +337,22 @@ test.describe("escritorio 1280", () => {
     await expect(page.locator("[data-usan-mesa]")).toContainText("OFT");
     await elegirCasilla(page, 1, "matutino", "Oftalmología");
     await expect(casilla(page, 1, "matutino")).toContainText("OFT");
-    // Turnos que opera: el nocturno se enciende y ya se puede repartir.
-    await page.getByRole("switch", { name: "Sala 2 opera el turno nocturno" }).click();
+    // Abrir un turno se hace en un solo lugar, la rejilla de Colegiada: aquí se ve en lectura.
+    await expect(page.getByText("Turnos que opera")).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: /opera el turno/ })).toHaveCount(0);
+    await expect(casilla(page, 4, "nocturno")).toHaveJSProperty("tagName", "DIV");
+    const abre = page.locator("[data-abre-sala]");
+    await expect(abre).toContainText("Abre 14 de 21 turnos de la semana");
+    await abre.getByRole("link", { name: /Se cambia en Colegiada/ }).click();
+    await expect(page).toHaveURL(/\/configuracion\/quirofano\/colegiada#salas$/);
+    const sala2 = page.locator('[data-sala="Sala 2"]');
+    await sala2.getByRole("button", { name: /^jueves nocturno: cerrado/ }).click();
+    await expect(sala2.getByRole("button", { name: /^jueves nocturno: abierto/ })).toBeVisible();
+    await page.goto(RUTA);
+    await listaSalas(page)
+      .getByRole("button", { name: /Sala 2/ })
+      .click();
+    await expect(page.locator("[data-abre-sala]")).toContainText("Abre 15 de 21 turnos");
     await expect(casilla(page, 4, "nocturno")).toHaveJSProperty("tagName", "BUTTON");
     await elegirCasilla(page, 4, "nocturno", "Oftalmología");
     await expect(casilla(page, 4, "nocturno")).toContainText("OFT");

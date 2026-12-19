@@ -170,9 +170,10 @@ begin
   -- Y otra vez todo abierto.
   perform app.fn_mesa_guardar_dias_sala(s1, pg_temp.abiertas_menos('{}'));
   assert pg_temp.tramo(s1, pg_temp.d(2), 'vespertino') = 'colegiada' and pg_temp.tramo(s1, pg_temp.d(0), 'nocturno') = 'colegiada';
-  -- La fija no se cambia aquí.
-  assert pg_temp.error_de(format('select app.fn_mesa_guardar_dias_sala(%L, %L)', pg_temp.k('s3'), pg_temp.abiertas_menos('{}')))
-         like 'P0001: La Sala 3 es fija de un solo servicio%';
+  -- La fija también se abre y se cierra aquí (1187: un solo lugar); lo que abre es de su servicio.
+  perform app.fn_mesa_guardar_dias_sala(pg_temp.k('s3'), pg_temp.abiertas_menos(array['1:matutino']));
+  assert pg_temp.tramo(pg_temp.k('s3'), pg_temp.d(0), 'matutino') = 'sin_turno';
+  assert pg_temp.tramo(pg_temp.k('s3'), pg_temp.d(0), 'nocturno') = 'servicio';
   -- Datos malos.
   assert pg_temp.error_de(format('select app.fn_mesa_guardar_dias_sala(%L, %L)', s1, '[{"dia": 8, "turno": "matutino"}]'))
          like '22023:%';

@@ -233,7 +233,7 @@ export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
     etiqueta: "Salas y turnos del quirófano",
     icono: "bisturi",
     color: "rosa",
-    descripcion: "Salas, sus turnos y de qué servicio es cada tramo en Mi servicio",
+    descripcion: "Salas, horario de los turnos y de qué servicio es cada turno en Mi servicio",
   },
   {
     clave: "servicios",
@@ -261,7 +261,8 @@ export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
   },
   // Correcciones de Ángel (19-dic): toda la configuración de la colegiada en UN grupo (antes «Junta
   // colegiada» y «Mesa de la colegiada»). /configuracion/quirofano/mesa redirige aquí
-  // (next.config.ts). Sus chips «Servicios que pueden usarla» son la única regla de la mesa (1186).
+  // (next.config.ts). Sus chips «Servicios que pueden usarla» son la única regla de la mesa (1186) y
+  // su rejilla de días × turnos, el único lugar donde se abre o cierra un turno de una sala (1187).
   {
     clave: "colegiada",
     href: `${RUTA_PARTE.quirofano}/colegiada`,
@@ -512,7 +513,7 @@ export const AJUSTES: readonly Ajuste[] = [
   ]),
   ...ajustes("quirofano", QUIROFANO("salas"), grupoQuirofano("salas").href, [
     "Salas",
-    "Turnos del quirófano",
+    "Horario de los turnos del quirófano",
     "Semana tipo del quirófano",
     "Sala fija de un servicio",
     "Preparación de sala",
@@ -534,6 +535,7 @@ export const AJUSTES: readonly Ajuste[] = [
     "Espacio extra",
     "Horario propio de una sala",
     "Días y turnos de una sala",
+    "Abrir o cerrar turnos de una sala",
     "Servicios que pueden usar una sala",
     "Servicios de apoyo",
     "Iconos de los servicios",
