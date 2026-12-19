@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Boton } from "@/componentes/ui";
 import { ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
@@ -14,7 +15,7 @@ import { puestasDeLaSemana } from "./VistaTodos";
  * cola (tomar una → se resalta dónde cabe → tocar el «+»), lo que ya tiene espacio y, en la junta,
  * «Proponer espacios» (borrador que se manda con «Enviar al jefe» desde la banda de la mesa).
  */
-export function PasoAcomodo({ junta }: { junta: boolean }) {
+export function PasoAcomodo({ junta, arriba }: { junta: boolean; arriba?: ReactNode }) {
   const m = useMesa();
   const operan = m.lectura.servicios.filter((s) => s.opera);
   const conAlgo = operan.filter(
@@ -65,6 +66,7 @@ export function PasoAcomodo({ junta }: { junta: boolean }) {
         })}
       </div>
       <div className="mesa-pb mesa-scroll">
+        {arriba}
         {!junta ? <Equilibrio alTocar={(x) => m.ponerEnTurno(x)} /> : null}
         {s ? (
           <div className="mesa-carga">

@@ -21,7 +21,9 @@ import {
  * desplazamiento lateral a 1440 y 390, claro y oscuro. Datos ficticios (pacientes con iniciales).
  *
  * El jefe de Urología (médico de la colegiada con nombre y PIN) actúa por la base con su sesión
- * (como en las pruebas SQL): lo que se mira aquí es la pantalla del moderador.
+ * (como en las pruebas SQL): lo que se mira aquí es la pantalla del moderador, la mesa
+ * (/quirofano/colegiada): paso 5 del orden del día, avisos bajo la barra, la bandeja del panel
+ * derecho y, con la junta cerrada, el acta y la oficial arriba de las colas.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(300_000);
@@ -177,10 +179,11 @@ test.describe("escritorio 1440", () => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
     const e = await escena(page, j);
-    const pantalla = `/colegiada/autorizar?semana=${e.lunes}`;
+    const pantalla = `/quirofano/colegiada?semana=${e.lunes}`;
 
     // ── Paso 5: resumen y cierre ──
     await page.goto(pantalla);
+    await page.locator('.mesa-pasos button[aria-label^="Paso 5:"]').click();
     const paso = page.locator("[data-paso-cierre]");
     await expect(paso.getByRole("heading", { name: "Cierre y acta" })).toBeVisible();
     const resumen = paso.locator("[data-resumen-cierre]");
@@ -232,6 +235,7 @@ test.describe("escritorio 1440", () => {
 
     await page.goto(pantalla);
     const avisos = page.locator("[data-avisos-mesa]");
+    await page.getByRole("button", { name: "Abrir pendientes" }).click();
     await expect(avisos).toContainText("URO pide mover una cirugía después del cierre");
     await expect(avisos).toContainText("URO pide liberar un lugar después del cierre");
     const bandeja = page.locator("[data-bandeja-por-autorizar]");
@@ -269,6 +273,7 @@ test.describe("escritorio 1440", () => {
     expect(respuestas).toBe("2");
     await page.reload();
     await expect(page.locator("[data-avisos-mesa]")).toHaveCount(0);
+    await expect(page.locator("[data-paso='cerrada'] [data-paso-cierre]")).toBeVisible();
 
     // ── Programación oficial ──
     const tarjeta = page.locator("[data-tarjeta-oficial]");
@@ -341,7 +346,10 @@ test.describe("teléfono 390", () => {
       `select app.fn_mesa_mover('${e.q1}', null, '${sala}', '${e.lunes}'::date + 2, 'vespertino', 1::smallint)`,
     );
     como(e.uro, `select app.fn_mesa_liberar('${e.q2}')`);
-    await page.goto(`/colegiada/autorizar?semana=${e.lunes}`);
+    // En el teléfono, el moderador sin jefatura usa la misma mesa (/colegiada/tablero) con la
+    // bandeja «Por autorizar» y el acta en «Por autorizar».
+    await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
+    await page.getByRole("tab", { name: /Por autorizar/ }).click();
     await expect(page.locator("[data-bandeja-por-autorizar] [data-solicitud]")).toHaveCount(2);
     await sinEncimados(page, "390-bandeja");
     await page.locator("[data-tarjeta-oficial]").click();

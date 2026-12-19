@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { guardarCaptura } from "./apoyo/captura";
 import { colisiones } from "./apoyo/colisiones";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
@@ -21,9 +21,10 @@ import {
  * 17-dic-2026, «Mis cirugías, colegiada»; base 1121).
  *  1. Inicio vacío con la guía; «Anotar cirugía» dos veces seguidas con «Anotar otra» (NSS de 10 y
  *     agregado que se rechazan; la edad sale sola); verlas; editar; quitar y «Deshacer».
- *  2. Tablero: arrastrar una a su tramo (programada) y otra a «Disponible» (propuesta); rechazos en
- *     tramo ajeno y donde no alcanza; «Regresar a mis pendientes».
- *  3. Teléfono: tocar una, «Elegir hueco» y tocar el hueco.
+ *  2. La mesa de la colegiada (sustituye al tablero por horas): tocar un «+» de su sala y elegir la
+ *     pendiente la aparta; en la sala de otro servicio no hay «+»; sin protocolo no se aparta;
+ *     «Liberar espacio» la regresa a sus pendientes.
+ *  3. Teléfono: «Espacios» → «+» → su cola → tocarla la aparta.
  *  4. Otro médico del mismo servicio ve la misma lista; uno de otro servicio no; el moderador las
  *     ve sin poder editar.
  *  5. Cero colisiones en 390, 820, 1280 y 1440, claro y oscuro, en las tres pantallas, con datos
@@ -185,54 +186,6 @@ function sembrarPendientes(
 }
 
 const pendientes = (page: Page) => page.locator("[data-pendientes]");
-const cajonP = (page: Page) => page.locator("[data-seccion-pendientes]");
-
-/**
- * Espera a que ya no se anime nada que mueva al elemento (él o un contenedor suyo: el cajón que
- * entra o sale de lado). Medirlo antes da una caja a medio camino: con el cajón recién abierto
- * (0.32 s de deslizamiento), `boundingBox()` llegó a dar x = −108 en vez de 202 y el ratón se
- * apretaba fuera del renglón: el arrastre no empezaba (la falla intermitente de la CI, 18-dic).
- */
-async function quieto(el: Locator) {
-  await expect
-    .poll(() =>
-      el.evaluate(
-        (x) =>
-          document
-            .getAnimations()
-            .filter(
-              (a) =>
-                a.playState !== "finished" &&
-                a.effect instanceof KeyframeEffect &&
-                a.effect.target instanceof Element &&
-                a.effect.target.contains(x),
-            ).length,
-      ),
-    )
-    .toBe(0);
-}
-
-/** Arrastra con el ratón de un elemento a otro (el arrastre de siempre: la copia en la mano). */
-async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
-  await desde.scrollIntoViewIfNeeded();
-  await quieto(desde);
-  const a = (await desde.boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2, a.y + 16);
-  await page.mouse.down();
-  await page.mouse.move(a.x + a.width / 2 + 14, a.y + 30, { steps: 4 });
-  await expect(page.locator(".qx-copia")).toBeVisible();
-  await hasta.scrollIntoViewIfNeeded();
-  const b = (await hasta.boundingBox())!;
-  const x = b.x + b.width / 2;
-  const y = b.y + Math.min(40, b.height / 2);
-  await page.mouse.move(x, y, { steps: 14 });
-  // El cajón se quita al sacar la tarjeta y puede estar encima del destino: se espera a que
-  // termine de irse.
-  await expect(cajonP(page)).not.toHaveAttribute("data-abierto", "");
-  await quieto(cajonP(page));
-  await page.mouse.move(x + 2, y + 2, { steps: 2 });
-  await page.mouse.up();
-}
 
 test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => {
   test("inicio vacío, anotar dos seguidas, editar, quitar y deshacer", async ({ browser }) => {
@@ -242,7 +195,9 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     const { ctx, page } = await entrarConPin(browser, e, nombre, 1280);
     // Vacío: la guía de tres pasos y «Anotar cirugía».
     await expect(page.locator("[data-vacio-pendientes]")).toBeVisible();
-    await expect(page.locator("[data-inicio-colegiada]")).toContainText("Abrir tablero colegiado");
+    await expect(page.locator("[data-inicio-colegiada]")).toContainText(
+      "Abrir la mesa de la colegiada",
+    );
     expect(await colisiones(page)).toEqual([]);
 
     await page.locator("[data-anotar-cirugia]").first().click();
@@ -317,7 +272,7 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     await siguiente.click();
     await expect(page.locator("[data-embudo-listo]")).toContainText("Anotada");
     await expect(page.locator("[data-embudo-listo]")).toContainText(
-      "Después le asignas día y hora en el tablero colegiado",
+      "Después le apartas un espacio en la mesa de la colegiada",
     );
     expect(await colisiones(page)).toEqual([]);
     // Con el verificador bueno se guardan solo los 10; código y complemento (1136: obligatorio).
@@ -392,114 +347,79 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
   });
 });
 
-test.describe("el tablero: arrastrar las pendientes", () => {
-  test("su tramo (programada), disponible (propuesta), ajeno y no alcanza, regresar", async ({
+/** Protocolo palomeado (servicio sin Piso): sin él, la pendiente no se aparta. */
+function protocoloListo(e: Escenario, ids: string[], servicio: string) {
+  for (const id of ids)
+    psql(`insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id, servicio_hospital_id, vpo, vpa, labs)
+          values ('${e.unidadId}', '${e.anfitrion}', 'pendiente', '${id}', '${servicio}', true, true, true)`);
+}
+
+const estadoPendiente = (id: string) =>
+  psql(`select c.estado || coalesce(':' || p.estado, '') from public.colegiada_pendientes c
+          left join public.programaciones_quirofano p on p.id = c.programacion_id and p.liberada_en is null
+         where c.id = '${id}'`);
+
+test.describe("la mesa: apartar las pendientes", () => {
+  test("su sala (un toque), sala de otro servicio sin «+», sin protocolo no, liberar", async ({
     browser,
   }) => {
     const e = await sembrar();
-    const nombre = `Dr. Urólogo Arrastra ${randomUUID().slice(0, 6)}`;
+    const nombre = `Dr. Urólogo Aparta ${randomUUID().slice(0, 6)}`;
     const yo = medico(e, "Urología", nombre);
     const [a, b, c] = sembrarPendientes(e, e.uro, yo, 3, 90);
-    // La Sala 3 (colegiada) del lunes, llena toda la mañana: ahí no alcanza.
-    const jefe = await clienteJefe(e.j);
-    const { data: inicio } = await jefe
-      .schema("app")
-      .rpc("instante_quirofano", { p_fecha: e.lunes, p_minuto: 480 });
-    const { error } = await jefe.schema("app").rpc("fn_cargar_colegiada", {
-      p_cirugia: {
-        servicio_hospital_id: e.cg,
-        paciente: "Paciente Prueba Llena La Mañana",
-        nss: nssFicticio(),
-        agregado: "1F1980OR",
-        diagnostico_cie10: "K80.2",
-        diagnostico: "Colecistitis",
-        procedimiento_cie9: "51.23",
-        procedimiento: "Colecistectomía",
-        cirujano: "Dr. Prueba",
-        duracion_min: 360,
-      },
-      p_sala: e.salas[2],
-      p_inicio: String(inicio),
-      p_clave: randomUUID(),
-    });
-    expect(error).toBeNull();
+    protocoloListo(e, [a, b], e.uro);
     const { ctx, page } = await entrarConPin(browser, e, nombre, 1440);
-    await page.goto(`/colegiada/tablero?vista=semana&fecha=${e.lunes}&pendientes=1`);
-    await expect(cajonP(page)).toHaveAttribute("data-abierto", "");
-    await expect(page.locator("[data-boton-pendientes]")).toContainText("3");
-    expect(await colisiones(page, "[data-seccion-pendientes]")).toEqual([]);
-    const celda = (sala: number, turno = "matutino") =>
-      page.locator(`[data-celda="${e.lunes}|${e.salas[sala]}|${turno}"]`);
-    const fila = (id: string) => page.locator(`[data-pendiente-cajon="${id}"]`);
-    const estado = (id: string) =>
-      psql(`select c.estado || coalesce(':' || p.estado, '') from public.colegiada_pendientes c
-              left join public.programaciones_quirofano p on p.id = c.programacion_id where c.id = '${id}'`);
-
-    // A su tramo (Sala 2, fija de Urología): la hoja corta y queda programada.
-    await arrastrar(page, fila(a), celda(1));
-    const hoja = page.locator("[data-hoja-programar-pendiente]");
-    await expect(hoja).toBeVisible();
-    await expect(hoja).toContainText("Es tu tramo: queda programada sin pasar por la junta.");
-    expect(await colisiones(page)).toEqual([]);
-    await hoja.locator("[data-confirmar-programar]").click();
-    await expect.poll(() => estado(a)).toBe("programada:programada");
-    await expect(page.locator("[data-boton-pendientes]")).toContainText("2");
-
-    // Al hueco disponible de Ginecología (Sala 4): propuesta.
-    await page.locator("[data-boton-pendientes]").click();
-    await expect(cajonP(page)).toHaveAttribute("data-abierto", "");
-    await arrastrar(page, fila(b), celda(3));
-    await expect(hoja).toContainText("queda propuesta");
-    await hoja.locator("[data-confirmar-programar]").click();
-    await expect.poll(() => estado(b)).toBe("programada:propuesta");
-
-    // Al tramo de Cirugía general (no se ofrece): no.
-    await page.locator("[data-boton-pendientes]").click();
-    await arrastrar(page, fila(c), celda(4));
-    await expect(page.getByText(/Ese tramo es de otro servicio \(Cirugía general\)/)).toBeVisible();
-    await expect.poll(() => estado(c)).toBe("pendiente");
-    // La mañana de la Sala 3 ya está llena: no alcanza (nada se encima).
-    await expect(cajonP(page)).toHaveAttribute("data-abierto", "");
-    await arrastrar(page, fila(c), celda(2));
+    await page.goto(`/colegiada/tablero?vista=dia&dia=${e.lunes}`);
+    await expect(page.getByRole("heading", { name: "Mi cola" })).toBeVisible();
+    // Sin protocolo: en su cola dice qué falta.
+    await expect(page.locator(".mesa-izq [data-falta]").first()).toContainText("Falta:");
+    expect(await colisiones(page, "[data-mesa]")).toEqual([]);
+    const mas = (sala: string) =>
+      page.locator(`button[data-libre][aria-label^="${sala}, "]`).first();
+    // La Sala 5 es de Cirugía general (no se ofrece): no hay «+» que tocar.
     await expect(
-      page.getByText("No alcanza el tiempo quirúrgico para esta cirugía").first(),
+      page.locator(`[data-libre][data-tenue][aria-label^="Sala 5, "]`).first(),
     ).toBeVisible();
-    await expect.poll(() => estado(c)).toBe("pendiente");
-
-    // «Regresar a mis pendientes» desde la cirugía ya acomodada.
-    const prog = uuid(
-      psql(`select programacion_id from public.colegiada_pendientes where id = '${a}'`),
-    );
-    await page.goto(`/colegiada/tablero?vista=dia&fecha=${e.lunes}`);
-    await page.locator(`[data-cirugia="${prog}"]`).click();
-    await page.locator("[data-regresar-pendientes]").click();
-    await expect.poll(() => estado(a)).toBe("pendiente");
+    // Su Sala 2 (fija de Urología): tocar el «+» y la pendiente, un paso.
+    await mas("Sala 2").click();
+    const hoja = page.getByRole("dialog");
+    await expect(hoja.getByText(/Protocolo incompleto: falta/)).toBeVisible();
+    await hoja.locator("li[data-tono='ok'] button.mesa-eli-t").first().click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator('[data-chip][data-servicio="URO"]')).toHaveCount(1);
+    // La que eligió (la primera lista de su cola) queda con lugar; la sin protocolo, no.
+    const apartadas = () =>
+      [a, b].filter((x) => estadoPendiente(x).startsWith("programada:")).join(",");
+    await expect.poll(apartadas).not.toBe("");
+    const elegida = apartadas();
+    expect(elegida.split(",")).toHaveLength(1);
+    expect(estadoPendiente(c)).toBe("pendiente");
+    // «Liberar espacio» desde su ficha: regresa a sus pendientes.
+    await page.locator('[data-chip][data-servicio="URO"]').first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Liberar espacio" }).click();
+    await page.getByRole("button", { name: "Liberar", exact: true }).click();
+    await expect.poll(() => estadoPendiente(elegida)).toBe("pendiente");
+    await expect(page.locator('[data-chip][data-servicio="URO"]')).toHaveCount(0);
     await ctx.close();
   });
 
-  test("teléfono: tocar, «Elegir hueco» y tocar el hueco", async ({ browser }) => {
+  test("teléfono: «Espacios», tocar el «+» y la pendiente", async ({ browser }) => {
     const e = await sembrar();
     const nombre = `Dra. Uróloga Toca ${randomUUID().slice(0, 6)}`;
     const yo = medico(e, "Urología", nombre);
     const [a] = sembrarPendientes(e, e.uro, yo, 1, 60);
+    protocoloListo(e, [a], e.uro);
     const { ctx, page } = await entrarConPin(browser, e, nombre, 390);
-    await page.goto(`/colegiada/tablero?vista=dia&fecha=${e.lunes}`);
-    await page.locator("[data-boton-pendientes]").filter({ visible: true }).click();
-    await expect(cajonP(page)).toHaveAttribute("data-abierto", "");
-    await page.locator(`[data-pendiente-cajon="${a}"]`).click();
-    await page.locator("[data-elegir-hueco]").click();
-    await expect(page.locator("[data-guia-pendiente]")).toBeVisible();
-    await expect(cajonP(page)).not.toHaveAttribute("data-abierto", "");
-    const hueco = page.locator(`[data-celda="${e.lunes}|${e.salas[1]}|matutino"]`);
-    await hueco.scrollIntoViewIfNeeded();
-    await hueco.click();
-    const hoja = page.locator("[data-hoja-programar-pendiente]");
+    await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
+    await page.getByRole("tab", { name: /^Espacios/ }).click();
+    const sala2 = page.locator('[data-sala="Sala 2"]');
+    await sala2.locator('[data-turno="matutino"] [data-tipo="mas"]').first().click();
+    const hoja = page.locator("[data-hoja-cola]");
     await expect(hoja).toBeVisible();
     expect(await colisiones(page)).toEqual([]);
-    await hoja.locator("[data-confirmar-programar]").click();
-    await expect
-      .poll(() => psql(`select estado from public.colegiada_pendientes where id = '${a}'`))
-      .toBe("programada");
+    await hoja.locator(`[data-item-cola="${a}"]`).click();
+    await expect(hoja).toBeHidden();
+    await expect.poll(() => estadoPendiente(a)).toMatch(/^programada:/);
     await ctx.close();
   });
 });
@@ -528,7 +448,7 @@ test.describe("quién ve qué", () => {
     const s3 = await entrarConPin(browser, e, n3, 1280);
     await expect(s3.page.locator("[data-vacio-pendientes]")).toBeVisible();
     await s3.ctx.close();
-    // El moderador (el jefe del anfitrión) las ve en su tablero, sin editar ni arrastrar.
+    // El moderador (el jefe del anfitrión) las ve en la cola de Urología de la mesa, sin editar.
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
@@ -539,13 +459,11 @@ test.describe("quién ve qué", () => {
     await page.getByLabel("Contraseña").fill(e.j.contrasena);
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page).toHaveURL(/\/jefatura$/, { timeout: 20_000 });
-    await page.goto(`/quirofano/colegiada?vista=semana&fecha=${e.lunes}`);
-    await page.locator("[data-boton-pendientes]").click();
-    await expect(cajonP(page)).toHaveAttribute("data-abierto", "");
-    await expect(cajonP(page)).toContainText("Urología · 2");
-    await expect(cajonP(page).locator("[data-arrastre]")).toHaveCount(0);
-    await cajonP(page).locator("[data-pendiente-cajon]").first().click();
-    await expect(page.locator("[data-detalle-pendiente]")).toBeVisible();
+    await page.goto(`/quirofano/colegiada?vista=semana&semana=${e.lunes}`);
+    await page.getByRole("button", { name: "Urología: 2 en cola" }).click();
+    await expect(page.locator(".mesa-izq .mesa-qi")).toHaveCount(2);
+    await page.getByRole("button", { name: "Detalle y requisitos" }).first().click();
+    await expect(page.locator("[data-mesa-hoja='detalle']")).toBeVisible();
     await expect(page.locator("[data-editar-pendiente]")).toHaveCount(0);
     await expect(page.locator("[data-quitar-pendiente]")).toHaveCount(0);
     expect(await colisiones(page)).toEqual([]);
@@ -556,13 +474,13 @@ test.describe("quién ve qué", () => {
 test.describe("cero colisiones con datos pesados", () => {
   test.setTimeout(900_000);
 
-  test("inicio, embudo y tablero: 390, 820, 1280 y 1440, claro y oscuro", async ({ browser }) => {
+  test("inicio, embudo y mesa: 390, 820, 1280 y 1440, claro y oscuro", async ({ browser }) => {
     const e = await sembrar();
     const nombre = `Dr. Bartolomé Eustaquio Hernández de la Concepción ${randomUUID().slice(0, 4)}`;
     const yo = medico(e, "Urología", nombre);
     sembrarPendientes(e, e.uro, yo, 9);
     const { ctx, page } = await entrarConPin(browser, e, nombre, 1440);
-    // Algo de Urología ya en el tablero (su tramo y una propuesta), cargado por el moderador.
+    // Algo de Urología ya en la mesa (su sala y una colegiada), cargado por el moderador.
     const jefe = await clienteJefe(e.j);
     for (const [sala, minuto, paciente] of [
       [e.salas[1], 480, NOMBRES[0]],
@@ -608,20 +526,14 @@ test.describe("cero colisiones con datos pesados", () => {
         await page.getByLabel(/^NSS/).fill("9800123456");
         await page.getByLabel("Agregado").fill("1F19");
         expect(await colisiones(page), `embudo · ${donde}`).toEqual([]);
-        await page.goto(`/colegiada/tablero?vista=semana&fecha=${e.lunes}&pendientes=1`);
-        await expect(cajonP(page)).toHaveAttribute("data-abierto", "");
+        await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
+        await expect(page.locator("[data-mesa], [data-mesa-telefono]").first()).toBeVisible();
         await page.waitForTimeout(380);
-        expect(await colisiones(page, "[data-seccion-pendientes]"), `cajón · ${donde}`).toEqual([]);
-        const barra = await page.evaluate(() => {
-          const w = document.documentElement.clientWidth;
-          return [...document.querySelectorAll<HTMLElement>(".qy-barra button, .qy-barra a")]
-            .filter((x) => {
-              const r = x.getBoundingClientRect();
-              return r.width > 2 && (r.right > w + 1 || r.left < -1);
-            })
-            .map((x) => x.textContent?.trim().slice(0, 30));
-        });
-        expect(barra, `barra · ${donde}`).toEqual([]);
+        expect(await colisiones(page), `mesa · ${donde}`).toEqual([]);
+        const lado = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        );
+        expect(lado, `mesa a lo ancho · ${donde}`).toBe(false);
       }
     await ctx.close();
   });

@@ -5,8 +5,10 @@ import { colisiones } from "./apoyo/colisiones";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
 import {
   clienteAnonimo,
+  clienteDePruebas,
   darPin,
   haySupabase,
+  idDe,
   ipDePrueba,
   motivoSinSupabase,
   PIN_DE_PRUEBA,
@@ -24,6 +26,10 @@ import {
  *     bloqueado, turno completo, y el espacio extra aparece cuando sobra más del umbral.
  *  3. El moderador se pasa del turno con aviso; propone espacios en la junta y el jefe acepta.
  *  4. «Pedir este lugar»: otro jefe lo pide y el dueño acepta.
+ *  5. Integración (P6): una sola entrada por rol (médico con PIN desde su inicio, moderador sin
+ *     jefatura desde /colegiada); el jefe palomea requisitos y donación en la mesa. Sustituye a la
+ *     prueba del tablero colegiado por horas (lo de «Mi servicio» está en
+ *     quirofano-codigo-al-programar y quirofano-mi-servicio-recorrer).
  * Datos ficticios. Nada depende de la hora: todo es de la semana que viene.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -528,5 +534,93 @@ test.describe("mesa de la colegiada", () => {
     ).toBeVisible();
     await cg.ctx.close();
     await uroJefe.ctx.close();
+  });
+});
+
+test.describe("integración: entradas y requisitos", () => {
+  test("médico con PIN (390) entra por su inicio; palomea requisitos y donación (1440)", async ({
+    browser,
+  }) => {
+    const e = await sembrar();
+    medico(e, "Urología", "Dra. Fátima Canul Ek");
+    const incompleta = pendiente(e, "URO", 90, 1, { listo: false });
+    // Teléfono: su única entrada a la mesa está en su inicio.
+    const tel = await entrarConPin(browser, e, "Dra. Fátima Canul Ek", 390);
+    await tel.page.locator("[data-entrada-mesa]").first().click();
+    await expect(tel.page).toHaveURL(/\/colegiada\/tablero/);
+    await expect(tel.page.locator("[data-mesa-telefono]")).toBeVisible();
+    await tel.ctx.close();
+
+    // Escritorio: Mi cola → detalle → palomea VPO, VPA y laboratorios, y un donador.
+    const pc = await entrarConPin(browser, e, "Dra. Fátima Canul Ek", 1440);
+    await pc.page.goto(`/colegiada/tablero?semana=${e.lunes}`);
+    await pc.page.getByRole("button", { name: "Detalle y requisitos" }).first().click();
+    const detalle = pc.page.locator("[data-mesa-hoja='detalle']");
+    const req = detalle.locator("[data-requisitos]");
+    await expect(req).toBeVisible();
+    for (const clave of ["vpo", "vpa", "labs"]) {
+      const caja = req.locator(`[data-requisito='${clave}'] [role='checkbox']`);
+      await caja.click();
+      await expect(caja).toHaveAttribute("aria-checked", "true");
+    }
+    await req.getByRole("radio", { name: "1 donador" }).click();
+    await expect(req.getByRole("radio", { name: "1 donador" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expect
+      .poll(() =>
+        psql(`select vpo::text || vpa::text || labs::text || ':' || donadores
+                from public.mesa_cirugia_datos where ref_id = '${incompleta}'`),
+      )
+      .toBe("truetruetrue:1");
+    await quieto(pc.page);
+    expect(await colisiones(pc.page)).toEqual([]);
+    await pc.page.keyboard.press("Escape");
+    // Ya se puede apartar: tocar un «+» de la Sala 2 y elegirla.
+    await masEn(pc.page, "Sala 2").first().click();
+    await pc.page
+      .getByRole("dialog")
+      .locator("li[data-tono='ok'] button.mesa-eli-t")
+      .first()
+      .click();
+    await expect(pc.page.locator('[data-chip][data-servicio="URO"]')).toHaveCount(1);
+    await pc.ctx.close();
+  });
+
+  test("moderador sin jefatura: su única entrada lleva a la mesa con lo del moderador", async ({
+    browser,
+  }) => {
+    const e = await sembrar();
+    // El moderador sin jefatura (médico de base con cuenta, nombrado moderador): una sola entrada.
+    const medicoId = uuid(await idDe(e.anfitrion, e.j.medicos[0]!));
+    const correo = `moderador-${randomUUID().slice(0, 8)}@ejemplo.test`;
+    const contrasena = `Prueba-${randomUUID().slice(0, 12)}`;
+    const { data: u, error: eu } = await clienteDePruebas().auth.admin.createUser({
+      email: correo,
+      password: contrasena,
+      email_confirm: true,
+    });
+    if (eu || !u.user) throw new Error(`cuenta del moderador: ${eu?.message}`);
+    psql(`update public.personal set auth_user_id = '${uuid(u.user.id)}' where id = '${medicoId}';
+          insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
+          values ('${e.unidadId}', '${e.anfitrion}', '${medicoId}', '${e.anfitrion}')`);
+    const ctx = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const pm = await ctx.newPage();
+    await pm.goto("/entrar");
+    await pm.getByLabel("Correo").fill(correo);
+    await pm.getByLabel("Contraseña").fill(contrasena);
+    await pm.getByRole("button", { name: "Entrar" }).click();
+    await expect(pm).toHaveURL(/\/colegiada$/);
+    await expect(pm.locator("[data-entrada-mesa]")).toHaveCount(1);
+    await pm.locator("[data-entrada-mesa]").click();
+    await expect(pm).toHaveURL(/\/colegiada\/tablero/);
+    await expect(pm.locator('[data-mesa][data-rol="moderador"]')).toBeVisible();
+    await expect(pm.locator("[data-mesa-configuracion]")).toBeVisible();
+    await expect(pm.locator("[data-boton-oficial]")).toBeVisible();
+    await ctx.close();
   });
 });

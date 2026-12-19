@@ -42,7 +42,7 @@
 -- Bloques independientes: 0 guardas · 1 contexto y ayudantes · 2 camas · 3 médicos de base ·
 -- 4 guardias y residentes · 5 corridas anteriores · 6 pacientes por grupo · 7 pendiente de otra
 -- rama (vacío) · 7c prioritarios · 7d pendientes en sus dos tiempos (0401) · 7e pase de visita
--- (0480) · 8 cierre.
+-- (0480) · 7f mesa de la colegiada (1150–1180) · 8 cierre.
 
 -- ── 0. Guardas ─────────────────────────────────────────────────────────────────
 -- Parámetros de la corrida (variables de psql que pasa scripts/demo.sh; sin ellas, error de sintaxis
@@ -1368,6 +1368,10 @@ begin
     alter table public.pase_vistos enable trigger inmutable;
   end loop;
 end $$;
+
+-- ── 7f. Mesa de la colegiada (1150–1180) ───────────────────────────────────────
+-- Lo mismo que siembra `accion=mesa` (solo la mesa): ver supabase/demo/mesa-colegiada.sql.
+\ir mesa-colegiada.sql
 
 -- ── 8. Cierre ──────────────────────────────────────────────────────────────────
 -- Estadísticas al día de lo sembrado: sin ellas, recién sembrado, el planificador elige mal y la

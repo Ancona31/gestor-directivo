@@ -23,7 +23,11 @@ import {
   responderPeticionAccion,
   responderPropuestaAccion,
 } from "@/lib/servidor/quirofano/mesa/mesa";
+import { AvisosMesa } from "../autorizar/AvisosMesa";
+import { BandejaPorAutorizar } from "../autorizar/BandejaPorAutorizar";
 import { ChipServicio } from "../ChipServicio";
+import { BotonOficial } from "../impresos/BotonOficial";
+import { PasoCierre } from "../junta/PasoCierre";
 import { EspaciosTelefono } from "./EspaciosTelefono";
 import { FichaTelefono, type AccionFicha } from "./FichaTelefono";
 import { HojaColaTelefono, type DestinoCola } from "./HojaColaTelefono";
@@ -52,6 +56,10 @@ const PESTANAS: { clave: Pestana; texto: string; icono: NombreIcono }[] = [
   { clave: "piden", texto: "Me piden", icono: "bandeja" },
   { clave: "espacios", texto: "Espacios", icono: "columnas" },
 ];
+/** El moderador no tiene «Me piden»: en su lugar, «Por autorizar» (bandeja, avisos, acta, oficial). */
+const PESTANAS_MODERADOR = PESTANAS.map((p) =>
+  p.clave === "piden" ? { ...p, texto: "Por autorizar" } : p,
+);
 
 /** «Carga · junta jue 7 · 12:00», «En junta», «Junta cerrada»… */
 export function textoMomento(lectura: LecturaMesa, zona?: string | null): string {
@@ -292,6 +300,8 @@ export function MesaTelefono({
     });
 
   const mi = servicioDe(lectura, lectura.miServicioHospitalId);
+  const moderador = rol === "moderador";
+  const pestanas = moderador ? PESTANAS_MODERADOR : PESTANAS;
   const mePiden = (
     bandeja?.mePiden ??
     lectura.peticiones.filter((p) => p.aServicioHospitalId === lectura.miServicioHospitalId)
@@ -311,7 +321,7 @@ export function MesaTelefono({
         ref={cuerpo}
         className="mt-cuerpo"
         role={escribe ? "tabpanel" : undefined}
-        aria-label={PESTANAS.find((p) => p.clave === pestana)?.texto}
+        aria-label={pestanas.find((p) => p.clave === pestana)?.texto}
       >
         {pestana === "mio" ? (
           <LoMio
@@ -326,6 +336,13 @@ export function MesaTelefono({
             }}
             alResponder={responderPropuesta}
           />
+        ) : pestana === "piden" && moderador ? (
+          <div className="mt-moderador" data-mt-moderador="">
+            <AvisosMesa lectura={lectura} />
+            <BandejaPorAutorizar lectura={lectura} alAbrirCirugia={(id) => setFichaId(id)} />
+            <PasoCierre lectura={lectura} />
+            <BotonOficial lunes={lectura.lunes} variante="tarjeta" />
+          </div>
         ) : pestana === "piden" ? (
           <MePiden
             lectura={lectura}
@@ -359,8 +376,8 @@ export function MesaTelefono({
       </div>
       {escribe ? (
         <nav className="mt-pestanas" role="tablist" aria-label="Secciones">
-          {PESTANAS.map((p) => {
-            const n = p.clave === "piden" ? mePiden.length : 0;
+          {pestanas.map((p) => {
+            const n = p.clave === "piden" ? (moderador ? lectura.porAutorizar : mePiden.length) : 0;
             return (
               <button
                 key={p.clave}

@@ -15,14 +15,16 @@ import {
 
 /**
  * Mesa de la colegiada · P3 (mesa-decisiones.md §9–§11; maqueta v6 y v10): compromisos, junta pasada
- * y presentes, con las piezas montadas en /quirofano/colegiada/junta y /compromisos.
+ * y presentes, dentro de la mesa (/quirofano/colegiada): pasos 1 y 4 del orden del día, la vista
+ * «Compromisos» del selector y el botón de presentes de la barra.
  *  1. El moderador levanta un compromiso ligado a una cirugía (un toque en «Sangre disponible»),
  *     el contador de la cirugía sube y la vista Compromisos lo filtra por responsable y servicio.
  *  2. Junta pasada: «Cumplido» de un toque queda en la base; lo que quedó fuera se lista.
  *  3. Presentes: el moderador queda «En la app» al entrar a la junta; «Quitar» lo pasa a Quitados
  *     y no vuelve solo; «Volver a agregar»; del directorio; «Agregar persona nueva» (con «Otro»
  *     servicio) queda «Alta en la junta» y ofrece su QR de registro.
- *  Sin recortes ni encimados ni desplazamiento de lado, a 1440 y 390, claro y oscuro.
+ *  Sin recortes ni encimados ni desplazamiento de lado, a 1920 y 1440 (la junta se proyecta; en el
+ *  teléfono la mesa es la de P2), claro y oscuro.
  * Datos ficticios. Nada depende de la hora: la junta es de la semana que viene.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -200,6 +202,12 @@ async function sinChoques(page: Page, donde: string, selector?: string) {
   expect(ancho, `${donde}: sin desplazamiento de lado`).toBe(false);
 }
 
+/** El paso del orden del día del moderador (la barra de la mesa durante la junta). */
+async function irAlPaso(page: Page, n: number) {
+  await page.locator(`.mesa-pasos button[aria-label^="Paso ${n}:"]`).click();
+  await expect(page.locator(`.mesa-izq [data-paso="${n}"]`)).toBeVisible();
+}
+
 async function captura(page: Page, nombre: string) {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
@@ -210,11 +218,13 @@ test("compromisos, junta pasada y presentes del moderador", async ({ page }) => 
   const e = await sembrar();
   await entrarJefe(page, e.j);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/quirofano/colegiada/junta?semana=${e.lunes}`);
+  await page.goto(`/quirofano/colegiada?semana=${e.lunes}`);
   const pasada = page.locator("[data-paso-junta-pasada]");
   const paso4 = page.locator("[data-paso-compromisos]");
-  await expect(pasada.getByText("Dos paquetes de sangre O+")).toBeVisible();
+  await irAlPaso(page, 4);
   await expect(paso4.locator("[data-cirugia]")).toHaveCount(3);
+  await irAlPaso(page, 1);
+  await expect(pasada.getByText("Dos paquetes de sangre O+")).toBeVisible();
 
   // ── Presente solo al entrar durante la junta ─────────────────────────────────
   await expect
@@ -239,6 +249,7 @@ test("compromisos, junta pasada y presentes del moderador", async ({ page }) => 
   await captura(page, "junta-1440-claro");
 
   // ── 1. Compromiso ligado: un toque en un rápido lo guarda ───────────────────
+  await irAlPaso(page, 4);
   const primera = paso4.locator("[data-cirugia]").first();
   const progId = uuid((await primera.getAttribute("data-cirugia")) ?? "");
   await primera.locator("[data-mas-compromiso]").click();
@@ -270,7 +281,7 @@ test("compromisos, junta pasada y presentes del moderador", async ({ page }) => 
   await expect(primera.locator("[data-contador-compromisos]")).toHaveText("4");
 
   // ── Vista Compromisos: filtros con contador ─────────────────────────────────
-  await page.goto(`/quirofano/colegiada/compromisos?semana=${e.lunes}`);
+  await page.goto(`/quirofano/colegiada?vista=compromisos&semana=${e.lunes}`);
   const vista = page.locator("[data-vista-compromisos]");
   await expect(vista.locator("[data-compromiso]")).toHaveCount(2);
   await vista.locator('[data-filtro-responsable="BS"]').click();
@@ -280,9 +291,9 @@ test("compromisos, junta pasada y presentes del moderador", async ({ page }) => 
   await vista.locator('[data-filtro-responsable="BS"]').click();
   await expect(vista.locator('[data-filtro-quirurgico="CG"]')).toBeVisible();
   for (const tema of ["light", "dark"] as const)
-    for (const ancho of [1440, 390]) {
+    for (const ancho of [1920, 1440]) {
       await page.emulateMedia({ colorScheme: tema });
-      await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+      await page.setViewportSize({ width: ancho, height: ancho > 1600 ? 1080 : 900 });
       await sinChoques(page, `compromisos ${ancho} ${tema}`);
       await captura(page, `compromisos-${ancho}-${tema === "light" ? "claro" : "oscuro"}`);
     }
@@ -301,7 +312,7 @@ test("compromisos, junta pasada y presentes del moderador", async ({ page }) => 
   ).toBe("1");
 
   // ── 3. Presentes ────────────────────────────────────────────────────────────
-  await page.goto(`/quirofano/colegiada/junta?semana=${e.lunes}`);
+  await page.goto(`/quirofano/colegiada?semana=${e.lunes}`);
   await page.locator("[data-boton-presentes]").click();
   const presentes = page.locator("[data-hoja-presentes]");
   const enApp = presentes.locator('[data-grupo-presentes="en-app"]');
@@ -354,9 +365,9 @@ test("compromisos, junta pasada y presentes del moderador", async ({ page }) => 
   await expect(agregados.locator("[data-persona]")).toHaveCount(2);
   await expect(agregados.getByText("Alta en la junta")).toBeVisible();
   for (const tema of ["light", "dark"] as const)
-    for (const ancho of [1440, 390]) {
+    for (const ancho of [1920, 1440]) {
       await page.emulateMedia({ colorScheme: tema });
-      await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+      await page.setViewportSize({ width: ancho, height: ancho > 1600 ? 1080 : 900 });
       await sinChoques(page, `presentes ${ancho} ${tema}`);
       await captura(page, `presentes-${ancho}-${tema === "light" ? "claro" : "oscuro"}`);
     }
@@ -365,9 +376,9 @@ test("compromisos, junta pasada y presentes del moderador", async ({ page }) => 
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await expect(page.locator("[data-boton-presentes]")).toHaveAttribute("data-boton-presentes", "3");
   for (const tema of ["light", "dark"] as const)
-    for (const ancho of [1440, 390]) {
+    for (const ancho of [1920, 1440]) {
       await page.emulateMedia({ colorScheme: tema });
-      await page.setViewportSize({ width: ancho, height: ancho < 600 ? 844 : 900 });
+      await page.setViewportSize({ width: ancho, height: ancho > 1600 ? 1080 : 900 });
       await sinChoques(page, `junta ${ancho} ${tema}`);
       await captura(page, `junta-${ancho}-${tema === "light" ? "claro" : "oscuro"}`);
     }

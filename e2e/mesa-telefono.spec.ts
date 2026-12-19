@@ -282,7 +282,7 @@ for (const oscuro of [false, true]) {
     const tema = oscuro ? "oscuro" : "claro";
     // La entrada desde su pantalla de la colegiada.
     await expect(page.locator("[data-entrada-mesa]")).toBeVisible();
-    await page.goto(`/colegiada/mesa?semana=${e.lunes}`);
+    await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
     await expect(mesa(page)).toBeVisible();
     await expect(page.locator("[data-momento]")).toContainText("Carga");
 
@@ -403,7 +403,7 @@ test("me piden: aceptar o no con un toque", async ({ browser }) => {
           returning id`),
   );
   const { ctx, page } = await entrarConPin(browser, `Dra. Urología ${e.anfitrion.slice(0, 4)}`);
-  await page.goto(`/colegiada/mesa?semana=${e.lunes}`);
+  await page.goto(`/colegiada/tablero?semana=${e.lunes}`);
   await expect(pestana(page, /^Me piden: 1/)).toBeVisible();
   await pestana(page, /^Me piden/).click();
   const tarjeta = page.locator(`[data-peticion="${peticion}"]`);

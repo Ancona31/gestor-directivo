@@ -1011,3 +1011,12 @@ button.mt-celda:active {
 .mt-entrada .mt-cab-t {
   min-width: 0;
 }
+
+/* El moderador en el teléfono: «Por autorizar», el acta y la oficial (P4), uno bajo otro. */
+.mt-moderador {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 4px 0 16px;
+}
