@@ -1672,7 +1672,10 @@ begin
     ('app.fn_mesa_agregar_apoyo(text,text,text)', '{authenticated}'),
     ('app.mesa_casilla_abierta(salas,integer,turno_quirurgico,asignacion_tramo)', '{}'),
     ('app.mesa_cirugias_casilla(uuid,uuid,integer,turno_quirurgico,date)', '{}'),
-    ('app.mesa_rotulo_turno(turno_quirurgico,integer)', '{}');
+    ('app.mesa_rotulo_turno(turno_quirurgico,integer)', '{}'),
+    -- 1170 · Mesa (P3): junta pasada y «Otro» servicio al dar de alta en la junta.
+    ('app.mesa_junta_pasada(uuid)', '{authenticated}'),
+    ('app.fn_mesa_servicio_otro(text)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
