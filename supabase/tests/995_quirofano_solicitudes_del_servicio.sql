@@ -170,7 +170,7 @@ begin
   assert app.fn_estrenar_quirofano() = pg_temp.u('b1');
   perform pg_temp.guardar('s1', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala 1', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'TyO')), null));
   -- El jefe también manda (la suya es «mía» para él).
   perform pg_temp.guardar('so', pg_temp.solicitar('a1', '4316299501', 'Paciente Operada A', 'M16.1', 'enfermedad_general', 5));
   perform pg_temp.cuenta(pg_temp.u('f2'));

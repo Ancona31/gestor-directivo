@@ -171,6 +171,7 @@ function Fila({
               style={
                 {
                   ["--mesa-serv" as string]: `light-dark(${color.claro}, ${color.oscuro})`,
+                  ["--mesa-solido" as string]: color.claro,
                 } as CSSProperties
               }
             >

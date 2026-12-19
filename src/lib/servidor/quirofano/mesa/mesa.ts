@@ -28,6 +28,9 @@ export async function leerBandejaMesaAccion() {
 export async function apartarAccion(d: Datos<typeof casos.apartar>) {
   return casos.apartar(await clienteServidor(), d);
 }
+export async function completarCodigoAccion(d: Datos<typeof casos.completarCodigo>) {
+  return casos.completarCodigo(await clienteServidor(), d);
+}
 export async function apartarLoteAccion(d: Datos<typeof casos.apartarLote>) {
   return casos.apartarLote(await clienteServidor(), d);
 }

@@ -1890,6 +1890,9 @@ export type Database = {
 "fn_mesa_avisos_vistos":
 { Args: { "p_avisos": (string)[] }; Returns: number
                            },
+"fn_mesa_completar_codigo":
+{ Args: { "p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_ref_id": string,"p_ref_tipo": string }; Returns: Json
+                           },
 "fn_mesa_decidir":
 { Args: { "p_programacion": string,"p_texto"?: string }; Returns: Json
                            },

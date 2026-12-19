@@ -188,8 +188,8 @@ test.describe("escritorio 1280", () => {
   test("iconos y servicios de apoyo", async ({ page }) => {
     const e = await sembrar();
     await entrar(page, e.j);
-    // TyO (ORT) nace con el hueso roto; se cambia por la llama buscando «quemados» sin acentos.
-    const ort = page.locator('[data-servicio-icono="ORT"]');
+    // TyO nace con el hueso roto; se cambia por la llama buscando «quemados» sin acentos.
+    const ort = page.locator('[data-servicio-icono="TyO"]');
     await expect(ort.locator('svg[data-icono="fractura"]')).toBeVisible();
     await ort.click();
     const hoja = page.getByRole("dialog", { name: /Icono de Traumatología/ });
@@ -201,7 +201,7 @@ test.describe("escritorio 1280", () => {
     await expect(ort.locator('svg[data-icono="llama"]')).toBeVisible();
     expect(
       psql(
-        `select icono from public.servicios_hospital where unidad_id = '${e.unidadId}' and abreviatura = 'ORT'`,
+        `select icono from public.servicios_hospital where unidad_id = '${e.unidadId}' and abreviatura = 'TyO'`,
       ),
     ).toBe("llama");
     // «Sin icono»: quedan las siglas.
@@ -240,7 +240,7 @@ for (const tema of ["light", "dark"] as const) {
       await sinDesplazamientoLateral(page);
       expect(await colisiones(page, "[data-configuracion-mesa]")).toEqual([]);
       await capturar(page, `configuracion-390-${tema === "light" ? "claro" : "oscuro"}`);
-      await page.locator('[data-servicio-icono="ORT"]').click();
+      await page.locator('[data-servicio-icono="TyO"]').click();
       const hoja = page.getByRole("dialog", { name: /Icono de Traumatología/ });
       await expect(hoja).toBeVisible();
       await sinDesplazamientoLateral(page);

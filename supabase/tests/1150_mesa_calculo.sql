@@ -145,7 +145,7 @@ begin
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;
   end loop;
   -- Iconos de fábrica y servicios de apoyo.
-  assert (select icono from public.servicios_hospital where id = pg_temp.sh('a1', 'ORT')) = 'fractura';
+  assert (select icono from public.servicios_hospital where id = pg_temp.sh('a1', 'TyO')) = 'fractura';
   assert (select icono from public.servicios_hospital where id = pg_temp.sh('a1', 'BS')) = 'bolsa';
   assert (select responde_compromisos from public.servicios_hospital where id = pg_temp.sh('a1', 'BS'));
   assert not (select responde_compromisos from public.servicios_hospital where id = pg_temp.sh('a1', 'URO'));
@@ -153,7 +153,7 @@ begin
   assert (select espacios_por_turno = 2 and extra_si_sobran_min = 180 from public.quirofano_unidad
            where unidad_id = pg_temp.u('a1'));
   -- La abreviatura admite «TyO» y es única sin distinguir mayúsculas.
-  update public.servicios_hospital set abreviatura = 'TyO' where id = pg_temp.sh('a1', 'ORT');
+  update public.servicios_hospital set abreviatura = 'TyO' where id = pg_temp.sh('a1', 'TyO');
   assert pg_temp.error_de(format('update public.servicios_hospital set abreviatura = %L where id = %L', 'TYO',
                                  pg_temp.sh('a1', 'CG'))) like '23505:%';
   assert pg_temp.error_de(format('update public.servicios_hospital set abreviatura = %L where id = %L', 'tyo',

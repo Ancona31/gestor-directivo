@@ -18,7 +18,7 @@ const ROTULO: Record<EstadoLugar, string> = {
 };
 
 /**
- * El chip del servicio en la mesa: sólido del color del servicio, siglas en blanco (casi negro en
+ * El chip del servicio en la mesa: sólido del color del servicio, siglas en blanco (también en
  * oscuro) y su icono a la izquierda (pequeño en Semana, grande en Día). El estado lo dibuja el CSS
  * de la mesa (P1) con `data-estado`.
  */
@@ -26,6 +26,7 @@ export function ChipServicio({ servicio, estado = "confirmado", tamano }: PropsC
   const c = colorDe({ color: servicio.color, opera: servicio.opera });
   const estilo = {
     ["--mesa-serv" as string]: `light-dark(${c.claro}, ${c.oscuro})`,
+    ["--mesa-solido" as string]: c.claro,
   } as CSSProperties;
   return (
     <span

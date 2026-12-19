@@ -70,53 +70,66 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 14px 16px 24px;
+  /* Abajo, el aire de la barra de la app (flota encima): lo último no queda tapado. */
+  padding: 14px 16px calc(24px + 5.25rem + env(safe-area-inset-bottom, 0px));
   scrollbar-width: thin;
 }
 
-/* Pestañas de abajo */
+/* Secciones: control segmentado arriba (la navegación de abajo es la de la app). Cada segmento
+   mide 44 px de alto (para el dedo); el dibujo es el de iOS. */
 .mt-pestanas {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(var(--mt-n, 3), minmax(0, 1fr));
-  padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  background: color-mix(in srgb, var(--color-superficie) 88%, transparent);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-top: 0.5px solid var(--mt-borde);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  margin: 10px 16px 0;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--color-relleno);
 }
 .mt-pestana {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 50px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-texto-terciario);
-  transition: transform 0.1s var(--ease-salida);
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: var(--color-texto);
+  transition:
+    background-color var(--duracion-rapida, 0.15s),
+    transform 0.1s var(--ease-salida);
 }
 .mt-pestana:active {
-  transform: scale(0.95);
+  transform: scale(0.97);
 }
 .mt-pestana[aria-selected="true"] {
-  color: var(--color-acento);
+  background: light-dark(var(--color-superficie), #636366);
+  font-weight: 600;
+  box-shadow:
+    0 3px 8px var(--sombra-1, rgb(0 0 0 / 0.08)),
+    0 0 0 0.5px var(--vidrio-canto, rgb(0 0 0 / 0.04));
+}
+.mt-pestana:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 1px;
 }
 .mt-pestana-bd {
-  position: absolute;
-  top: 2px;
-  left: calc(50% + 6px);
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
   background: var(--color-naranja);
   color: var(--color-sobre-naranja);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 18px;
+  line-height: 20px;
   text-align: center;
 }
 
@@ -469,6 +482,25 @@ button.mt-celda:active {
 .mt-celda[data-tipo="mas"][data-no-cabe] {
   opacity: 0.45;
 }
+.mt-celda[data-tipo="libre"] {
+  cursor: default;
+  background: color-mix(in srgb, var(--color-verde) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-verde) 38%, transparent);
+}
+.mt-celda[data-tipo="libre"]:active {
+  transform: none;
+}
+.mt-celda[data-tipo="libre"][data-pasado] {
+  opacity: 0.55;
+}
+.mt-celda-motivo {
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--color-texto-secundario);
+}
 .mt-celda[data-tipo="vacio"] {
   background: color-mix(in srgb, var(--color-texto) 4%, transparent);
 }
@@ -488,8 +520,8 @@ button.mt-celda:active {
   color: var(--color-texto-secundario);
 }
 .mt-celda[data-tipo="chip"] {
-  background: var(--mesa-serv);
-  color: light-dark(#fff, #1c1c1e);
+  background: var(--mesa-solido, var(--mesa-serv));
+  color: #fff;
 }
 .mt-celda[data-tipo="chip"][data-completo] {
   flex: 1;
@@ -507,8 +539,8 @@ button.mt-celda:active {
 .mt-celda[data-estado="por_autorizar"] {
   background: repeating-linear-gradient(
     -45deg,
-    var(--mesa-serv) 0 7px,
-    color-mix(in srgb, var(--mesa-serv) 70%, light-dark(#fff, #000)) 7px 10px
+    var(--mesa-solido, var(--mesa-serv)) 0 7px,
+    color-mix(in srgb, var(--mesa-solido, var(--mesa-serv)) 70%, light-dark(#fff, #000)) 7px 10px
   );
   box-shadow:
     0 0 0 2px var(--color-superficie),
@@ -928,8 +960,8 @@ button.mt-celda:active {
   gap: 3px;
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--mesa-serv);
-  color: light-dark(#fff, #1c1c1e);
+  background: var(--mesa-solido, var(--mesa-serv));
+  color: #fff;
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -968,7 +1000,6 @@ button.mt-celda:active {
 }
 @media (prefers-reduced-transparency: reduce) {
   .mt-cab,
-  .mt-pestanas,
   .mt-tomada {
     background: var(--color-superficie);
     backdrop-filter: none;

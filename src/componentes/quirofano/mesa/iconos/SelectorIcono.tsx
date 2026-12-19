@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { BarraBusqueda, Hoja } from "@/componentes/ui";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
 import { buscarIconos } from "./catalogo";
@@ -20,6 +20,8 @@ export interface PropsSelectorIcono {
   };
   /** Se elige con un toque; null = «Sin icono» (quedan las siglas). */
   alElegir(icono: string | null): void;
+  /** Arriba de la rejilla (p. ej. las siglas del servicio, junto al icono). */
+  cabecera?: ReactNode;
 }
 
 /**
@@ -27,7 +29,13 @@ export interface PropsSelectorIcono {
  * «quemados»), «Sin icono» y la rejilla por categorías. Un toque elige y cierra; el elegido se ve
  * en el color del servicio, como en su chip.
  */
-export function SelectorIcono({ abierto, alCerrar, servicio, alElegir }: PropsSelectorIcono) {
+export function SelectorIcono({
+  abierto,
+  alCerrar,
+  servicio,
+  alElegir,
+  cabecera,
+}: PropsSelectorIcono) {
   const [q, setQ] = useState("");
   const categorias = useMemo(() => buscarIconos(q), [q]);
   const c = colorDe(servicio);
@@ -50,6 +58,7 @@ export function SelectorIcono({ abierto, alCerrar, servicio, alElegir }: PropsSe
       detentes={["completa"]}
     >
       <div className="sel-icono" style={estilo} data-selector-icono="">
+        {cabecera}
         <div className="sel-cabeza">
           <BarraBusqueda
             valor={q}

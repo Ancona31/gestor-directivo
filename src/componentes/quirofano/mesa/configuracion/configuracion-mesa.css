@@ -554,3 +554,22 @@ button.cm-icono-boton:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* Siglas del servicio, arriba del selector de icono. */
+.cm-siglas-caja {
+  margin-bottom: 14px;
+}
+.cm-siglas {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.cm-siglas-ayuda {
+  margin: 6px 2px 0;
+  font-size: 13px;
+  color: var(--color-texto-secundario);
+}
+.cm-siglas > :first-child {
+  flex: 1;
+  min-width: 0;
+}

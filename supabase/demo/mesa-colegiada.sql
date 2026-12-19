@@ -37,8 +37,8 @@ declare
     ["CG", "Andrés Couoh May", 52, "K40.9", "Hernia inguinal derecha", "53.00", "Plastía inguinal con malla", 90, true],
     ["CG", "Teresa Ek Cauich", 61, "K57.3", "Diverticulosis de colon", "45.73", "Hemicolectomía derecha", 240, true],
     ["CG", "Hugo Chablé Tec", 9, "K35.8", "Apendicitis", "47.01", "Apendicectomía laparoscópica", 75, true],
-    ["GIN", "Leticia Chi Huchim", 45, "D25.9", "Miomatosis uterina", "68.49", "Histerectomía total abdominal", 150, true],
-    ["GIN", "Sandra Kú Dzib", 33, "N83.2", "Quiste de ovario", "65.29", "Quistectomía laparoscópica", 90, false],
+    ["GyO", "Leticia Chi Huchim", 45, "D25.9", "Miomatosis uterina", "68.49", "Histerectomía total abdominal", 150, true],
+    ["GyO", "Sandra Kú Dzib", 33, "N83.2", "Quiste de ovario", "65.29", "Quistectomía laparoscópica", 90, false],
     ["NCX", "Ramiro Pat Canul", 55, "D32.0", "Meningioma frontal", "01.51", "Resección de meningioma", 300, true],
     ["NCX", "Elsa Cauich Puc", 48, "M51.1", "Hernia discal L4-L5", "80.51", "Discectomía lumbar", 150, true],
     ["OFT", "Josefina May Balam", 72, "H25.9", "Catarata senil", "13.41", "Facoemulsificación con lente", 30, true],
@@ -75,7 +75,7 @@ begin
       (2, 'Sala demo 2', jsonb_build_object('turnos', '["matutino","vespertino","nocturno"]'::jsonb)),
       (3, 'Sala demo 3', jsonb_build_object('turnos', '["matutino","vespertino"]'::jsonb, 'admite', 'lista',
           'permitidos', (select jsonb_agg(h.id) from public.servicios_hospital h where h.unidad_id = c.unidad
-                          and h.quitado_en is null and h.abreviatura in ('CG', 'GIN')))),
+                          and h.quitado_en is null and h.abreviatura in ('CG', 'GyO')))),
       (4, 'Sala demo 4', jsonb_build_object('turnos', '["matutino"]'::jsonb))
     ) as t(orden, nombre, datos)
     order by orden

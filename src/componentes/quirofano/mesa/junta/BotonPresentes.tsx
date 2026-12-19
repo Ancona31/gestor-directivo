@@ -39,8 +39,8 @@ export function BolitasPresentes({
 }) {
   if (!presentes)
     return (
-      <span className="inline-flex h-8 items-center rounded-full bg-relleno px-3 text-pie font-semibold tabular-nums">
-        {total}
+      <span className="inline-flex h-8 items-center rounded-full bg-relleno px-3 text-pie font-semibold whitespace-nowrap tabular-nums">
+        {total} {total === 1 ? "presente" : "presentes"}
       </span>
     );
   const vistos = presentes.slice(0, maximo);
@@ -70,8 +70,8 @@ export function BolitasPresentes({
         </span>
       ) : null}
       {!vistos.length && !resto ? (
-        <span className="grid size-8 place-items-center rounded-full bg-relleno text-pie font-semibold text-texto-secundario">
-          0
+        <span className="inline-flex h-8 items-center rounded-full bg-relleno px-3 text-pie font-semibold text-texto-secundario">
+          Presentes
         </span>
       ) : null}
     </span>

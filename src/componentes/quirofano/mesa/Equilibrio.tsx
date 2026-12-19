@@ -32,14 +32,25 @@ export function totalesSemana(lectura: LecturaMesa) {
  * la semana frente a su parte de las pendientes. Informativa: sin topes ni cuotas. Tocar un servicio
  * lo resalta en la mesa.
  */
-export function Equilibrio({ alTocar }: { alTocar?(servicioHospitalId: string): void }) {
+export function Equilibrio({
+  alTocar,
+  compacto = false,
+}: {
+  alTocar?(servicioHospitalId: string): void;
+  /** En el panel del paso 2: renglones bajos y la leyenda en una línea. */
+  compacto?: boolean;
+}) {
   const m = useMesa();
   const [orden, setOrden] = useState<"espacios" | "pendientes">("espacios");
   const filas = ordenarEquilibrio(equilibrio(m.lectura, colasPorServicio(m.cola)), orden);
   const { ocupados, libres } = totalesSemana(m.lectura);
   const max = Math.max(1, ...filas.map((f) => Math.max(f.pctEspacios, f.pctPendientes)));
   return (
-    <section className="mesa-equi" aria-label="Equilibrio de cirugías">
+    <section
+      className="mesa-equi"
+      data-compacto={compacto || undefined}
+      aria-label="Equilibrio de cirugías"
+    >
       <div className="mesa-equi-h">
         <b>Equilibrio de cirugías</b>
         <div className="mesa-seg" role="group" aria-label="Ordenar">

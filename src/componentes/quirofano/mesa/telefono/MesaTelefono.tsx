@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { Alerta, Icono, Notificacion, type NombreIcono } from "@/componentes/ui";
+import { Alerta, Modal, Notificacion } from "@/componentes/ui";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { fallaDeAccionCallada, llamarAccion } from "@/lib/navegacion/acciones";
 import { lugarTexto, diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
@@ -25,6 +25,7 @@ import {
 } from "@/lib/servidor/quirofano/mesa/mesa";
 import { AvisosMesa } from "../autorizar/AvisosMesa";
 import { BandejaPorAutorizar } from "../autorizar/BandejaPorAutorizar";
+import { CapturaCodigo, faltaCodigoDe } from "../CapturaCodigo";
 import { ChipServicio } from "../ChipServicio";
 import { BotonOficial } from "../impresos/BotonOficial";
 import { PasoCierre } from "../junta/PasoCierre";
@@ -51,10 +52,10 @@ export interface PropsMesaTelefono {
 
 export type Pestana = "mio" | "piden" | "espacios";
 
-const PESTANAS: { clave: Pestana; texto: string; icono: NombreIcono }[] = [
-  { clave: "mio", texto: "Lo mío", icono: "lista" },
-  { clave: "piden", texto: "Me piden", icono: "bandeja" },
-  { clave: "espacios", texto: "Espacios", icono: "columnas" },
+const PESTANAS: { clave: Pestana; texto: string }[] = [
+  { clave: "mio", texto: "Lo mío" },
+  { clave: "piden", texto: "Me piden" },
+  { clave: "espacios", texto: "Espacios" },
 ];
 /** El moderador no tiene «Me piden»: en su lugar, «Por autorizar» (bandeja, avisos, acta, oficial). */
 const PESTANAS_MODERADOR = PESTANAS.map((p) =>
@@ -118,6 +119,14 @@ export function MesaTelefono({
   const [notif, setNotif] = useState<Notif | null>(null);
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null);
   const [bandeja, setBandeja] = useState<BandejaMesa | null>(null);
+  // 1185: el código que le falta a la elegida, antes de apartarla.
+  const [codigoPara, setCodigoPara] = useState<{
+    item: ItemCola;
+    t: TurnoMesa;
+    e: EspacioMesa;
+    completo: boolean;
+  } | null>(null);
+  const conCodigo = useRef(new Set<string>());
   const [ocupado, iniciar] = useTransition();
   const cuerpo = useRef<HTMLDivElement>(null);
 
@@ -157,6 +166,10 @@ export function MesaTelefono({
     forzar = false,
   ) {
     setError(null);
+    if (!forzar && !conCodigo.current.has(item.ref.id) && faltaCodigoDe(item)) {
+      setCodigoPara({ item, t, e, completo });
+      return;
+    }
     iniciar(async () => {
       const r = await llamarAccion(
         apartarAccion({
@@ -317,6 +330,32 @@ export function MesaTelefono({
           <small data-momento="">{textoMomento(inicial, zona)}</small>
         </span>
       </header>
+      {escribe ? (
+        <nav className="mt-pestanas" role="tablist" aria-label="Secciones">
+          {pestanas.map((p) => {
+            const n = p.clave === "piden" ? (moderador ? lectura.porAutorizar : mePiden.length) : 0;
+            return (
+              <button
+                key={p.clave}
+                type="button"
+                role="tab"
+                className="mt-pestana"
+                aria-selected={pestana === p.clave}
+                aria-label={n ? `${p.texto}: ${n}` : p.texto}
+                onClick={() => cambiarPestana(p.clave)}
+                data-pestana={p.clave}
+              >
+                <span aria-hidden="true">{p.texto}</span>
+                {n ? (
+                  <span className="mt-pestana-bd" aria-hidden="true">
+                    {n}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
       <div
         ref={cuerpo}
         className="mt-cuerpo"
@@ -374,33 +413,6 @@ export function MesaTelefono({
           />
         )}
       </div>
-      {escribe ? (
-        <nav className="mt-pestanas" role="tablist" aria-label="Secciones">
-          {pestanas.map((p) => {
-            const n = p.clave === "piden" ? (moderador ? lectura.porAutorizar : mePiden.length) : 0;
-            return (
-              <button
-                key={p.clave}
-                type="button"
-                role="tab"
-                className="mt-pestana"
-                aria-selected={pestana === p.clave}
-                aria-label={n ? `${p.texto}: ${n}` : p.texto}
-                onClick={() => cambiarPestana(p.clave)}
-                data-pestana={p.clave}
-              >
-                <Icono nombre={p.icono} tamano={23} />
-                <span aria-hidden="true">{p.texto}</span>
-                {n ? (
-                  <span className="mt-pestana-bd" aria-hidden="true">
-                    {n}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
-      ) : null}
       <HojaColaTelefono
         lectura={lectura}
         cola={cola}
@@ -421,6 +433,26 @@ export function MesaTelefono({
           setError(null);
         }}
       />
+      {codigoPara ? (
+        <Modal
+          abierto
+          alCerrar={() => setCodigoPara(null)}
+          titulo="Falta el código"
+          descripcion={codigoPara.item.complemento || "Cirugía"}
+        >
+          <CapturaCodigo
+            item={codigoPara.item}
+            falta={faltaCodigoDe(codigoPara.item) ?? { operacion: true, diagnostico: false }}
+            alCancelar={() => setCodigoPara(null)}
+            alListo={() => {
+              const x = codigoPara;
+              conCodigo.current.add(x.item.ref.id);
+              setCodigoPara(null);
+              apartar(x.item, x.t, x.e, x.completo);
+            }}
+          />
+        </Modal>
+      ) : null}
       <Alerta
         abierto={!!confirmar}
         alCerrar={() => setConfirmar(null)}

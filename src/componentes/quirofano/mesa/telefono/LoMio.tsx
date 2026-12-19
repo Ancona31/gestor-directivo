@@ -82,7 +82,7 @@ export function LoMio({
                 {lugarCorto(lectura, c)} · {horasDe(c)}
               </div>
               <div className="mt-l2">
-                {c.paciente.nombre ?? c.paciente.iniciales}
+                {c.paciente.iniciales}
                 {c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}
               </div>
               <div className="mt-l3">
@@ -131,7 +131,7 @@ export function LoMio({
               {lugarCorto(lectura, c)} · {horasDe(c)}
             </span>
             <span className="mt-l2">
-              {c.paciente.nombre ?? c.paciente.iniciales}
+              {c.paciente.iniciales}
               {c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}
             </span>
             <span className="mt-l3">
@@ -166,7 +166,7 @@ export function LoMio({
               <span className="mt-item-du">{textoDuracion(duracionDe(i))}</span>
             </span>
             <span className="mt-l2">
-              {i.paciente.nombre ?? i.paciente.iniciales}
+              {i.paciente.iniciales}
               {i.paciente.edad !== null ? ` · ${i.paciente.edad} a` : ""}
             </span>
             <span className="mt-l3">

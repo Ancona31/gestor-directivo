@@ -131,10 +131,10 @@ export function HojaPedirLugar({
                       disabled={!cabe || m.ocupado}
                       onClick={() => void pedir(i.ref)}
                     >
-                      <span className="mesa-eli-n1">{pacienteCorto(i.paciente, true)}</span>
+                      <span className="mesa-eli-n1">{pacienteCorto(i.paciente)}</span>
                       <span className="mesa-eli-n2">
                         {i.codigo ? <span className="mesa-cod">{i.codigo}</span> : null}
-                        {i.complemento}
+                        <span className="mesa-n2-t">{i.complemento}</span>
                       </span>
                       <span className="mesa-eli-n3" data-tono={cabe ? "ok" : "no"}>
                         {cabe ? "Cabe en ese lugar" : (r?.motivo ?? "No cabe en ese lugar")}

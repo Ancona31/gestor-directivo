@@ -178,7 +178,7 @@ begin
             'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno')), null));
   perform pg_temp.guardar('s2', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 2',
             'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno')), null));
-  perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'GIN')), null));
+  perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'GyO')), null));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala B'), null));
@@ -382,11 +382,11 @@ begin
    where x ->> 'salaId' = pg_temp.k('s1')::text and x ->> 'fecha' = pg_temp.d(0)::text and x ->> 'turno' = 'matutino';
   assert jsonb_array_length(t -> 'espacios') = 2 and (t ->> 'abierto')::boolean, t::text;
   ch := t -> 'espacios' -> 0 -> 'cirugia';
-  assert ch ->> 'estado' = 'apartado' and ch -> 'paciente' ->> 'nombre' = 'Paciente Dos' and ch -> 'paciente' ->> 'iniciales' = 'PD', ch::text;
+  assert ch ->> 'estado' = 'apartado' and ch -> 'paciente' ->> 'nombre' = 'Paciente Dos' and ch -> 'paciente' ->> 'iniciales' = 'P.D.', ch::text;
   -- Lo de Cirugía general: sin nombre ni NSS, con iniciales.
   select x -> 'espacios' -> 0 -> 'cirugia' into ch from jsonb_array_elements(r -> 'turnos') x
    where x ->> 'salaId' = pg_temp.k('s2')::text and x ->> 'fecha' = pg_temp.d(2)::text and x ->> 'turno' = 'matutino';
-  assert ch -> 'paciente' ->> 'nombre' is null and ch -> 'paciente' ->> 'nss' is null and ch -> 'paciente' ->> 'iniciales' = 'EFU', ch::text;
+  assert ch -> 'paciente' ->> 'nombre' is null and ch -> 'paciente' ->> 'nss' is null and ch -> 'paciente' ->> 'iniciales' = 'E.F.U.', ch::text;
   -- El extra: el vespertino del día 0 de la Sala 1 está lleno (forzado) → sin extra; la Sala 3 está cerrada en el nocturno.
   select x into t from jsonb_array_elements(r -> 'turnos') x
    where x ->> 'salaId' = pg_temp.k('s3')::text and x ->> 'fecha' = pg_temp.d(0)::text and x ->> 'turno' = 'nocturno';

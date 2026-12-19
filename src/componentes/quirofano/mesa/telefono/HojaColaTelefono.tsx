@@ -140,6 +140,7 @@ export function HojaColaTelefono({
                         style={
                           {
                             ["--mesa-serv" as string]: `light-dark(${c.claro}, ${c.oscuro})`,
+                            ["--mesa-solido" as string]: c.claro,
                           } as CSSProperties
                         }
                       >
@@ -147,7 +148,7 @@ export function HojaColaTelefono({
                         {s.abreviatura}
                       </span>
                     ) : null}{" "}
-                    {i.paciente.nombre ?? i.paciente.iniciales}
+                    {i.paciente.iniciales}
                     {i.paciente.edad !== null ? ` · ${i.paciente.edad} a` : ""}{" "}
                     {i.pediatrico ? (
                       <span className="mt-p" role="img" aria-label="Pediátrico">

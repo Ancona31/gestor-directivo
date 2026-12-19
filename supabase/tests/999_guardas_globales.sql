@@ -1584,6 +1584,7 @@ begin
     ('app.fn_mesa_adelantar(text,uuid,boolean)', '{authenticated}'),
     ('app.fn_mesa_apartar(text,uuid,uuid,date,turno_quirurgico,smallint,boolean,integer,boolean,uuid)', '{authenticated}'),
     ('app.fn_mesa_apartar_lote(jsonb,uuid)', '{authenticated}'),
+    ('app.fn_mesa_completar_codigo(text,uuid,text,text,text,text)', '{authenticated}'),
     ('app.fn_mesa_autorizar(uuid,boolean,text)', '{authenticated}'),
     ('app.fn_mesa_decidir(uuid,text)', '{authenticated}'),
     ('app.fn_mesa_duracion(uuid,integer,integer,boolean)', '{authenticated}'),

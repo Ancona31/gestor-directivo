@@ -553,7 +553,7 @@ function EditorServicio({
             aria-invalid={err("abreviatura") ? true : undefined}
             aria-describedby={err("abreviatura") ? "cq-abrev-error" : undefined}
             onChange={(e) => {
-              setAbrev(e.target.value.toUpperCase());
+              setAbrev(e.target.value);
               setError(null);
             }}
             onBlur={guardarAbreviatura}

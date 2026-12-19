@@ -495,6 +495,17 @@ function Apoyo({ config, editable, alGuardar, avisar }: PropsSeccion) {
           alCerrar={() => setIcono(null)}
           servicio={icono}
           alElegir={(clave) => void guardarIcono(icono, clave, alGuardar, avisar)}
+          cabecera={
+            <CampoSiglas
+              key={icono.id}
+              servicio={icono}
+              alGuardado={async (abreviatura) => {
+                setIcono((x) => (x ? { ...x, abreviatura, version: (x.version ?? 0) + 1 } : x));
+                await alGuardar();
+              }}
+              avisar={avisar}
+            />
+          }
         />
       ) : null}
     </section>
@@ -519,6 +530,72 @@ async function guardarIcono(
   avisar(clave ? `Icono de ${s.nombre} guardado` : `${s.nombre} queda sin icono`);
 }
 
+/**
+ * Las siglas del servicio (las que se ven en el chip de la mesa y en lo impreso): 2 a 4 letras, la
+ * primera mayúscula; se respetan las minúsculas del dueño («TyO», «GyO»).
+ */
+function CampoSiglas({
+  servicio: s,
+  alGuardado,
+  avisar,
+}: {
+  servicio: ServicioMesa;
+  alGuardado(abreviatura: string): Promise<void>;
+  avisar: PropsSeccion["avisar"];
+}) {
+  const [siglas, setSiglas] = useState(s.abreviatura);
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const limpia = siglas.trim();
+  const valida = /^[A-Za-zÁÉÍÓÚáéíóúÑñ][A-Za-zÁÉÍÓÚáéíóúÑñ]{1,3}$/.test(limpia);
+  const guardar = async () => {
+    if (!valida || limpia === s.abreviatura) return;
+    setGuardando(true);
+    setError(null);
+    const r = await guardarServicioMesaAccion({
+      servicioHospitalId: s.id,
+      datos: { abreviatura: limpia },
+      version: s.version,
+    }).catch(fallaDeAccionCallada);
+    setGuardando(false);
+    if (!r) return setError("No se pudo. Vuelve a intentarlo.");
+    if (!r.ok) return setError(r.mensaje);
+    const nueva = limpia.charAt(0).toUpperCase() + limpia.slice(1);
+    setSiglas(nueva);
+    await alGuardado(nueva);
+    avisar(`Siglas de ${s.nombre}: ${nueva}`);
+  };
+  return (
+    <div className="cm-siglas-caja" data-campo-siglas="">
+      <div className="cm-siglas">
+        <Campo
+          etiqueta="Siglas"
+          error={error ?? undefined}
+          value={siglas}
+          maxLength={4}
+          autoCapitalize="off"
+          spellCheck={false}
+          onChange={(e) => {
+            setError(null);
+            setSiglas(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void guardar();
+          }}
+        />
+        <Boton
+          disabled={!valida || limpia === s.abreviatura || guardando}
+          onClick={() => void guardar()}
+          data-guardar-siglas=""
+        >
+          Guardar
+        </Boton>
+      </div>
+      <p className="cm-siglas-ayuda">2 a 4 letras; la primera, mayúscula (TyO, GyO, URO).</p>
+    </div>
+  );
+}
+
 // ── E. Icono por servicio quirúrgico ───────────────────────────────────────────
 function IconosQuirurgicos({ config, editable, alGuardar, avisar }: PropsSeccion) {
   const [icono, setIcono] = useState<ServicioMesa | null>(null);
@@ -527,11 +604,11 @@ function IconosQuirurgicos({ config, editable, alGuardar, avisar }: PropsSeccion
     <section className="cm-seccion cm-tarjeta" aria-labelledby="cm-iconos">
       <div className="cm-titulo-fila">
         <h2 id="cm-iconos" className="cm-titulo">
-          Iconos de los servicios
+          Iconos y siglas de los servicios
         </h2>
         <Ayuda
           titulo="Iconos"
-          texto="Se ven junto a las siglas en la mesa, la cola y el equilibrio. En lo impreso van solo las siglas. Toca un servicio para cambiar el suyo."
+          texto="Se ven junto a las siglas en la mesa, la cola y el equilibrio. En lo impreso van solo las siglas. Toca un servicio para cambiar su icono o sus siglas."
         />
       </div>
       <div className="cm-iconos">
@@ -556,6 +633,17 @@ function IconosQuirurgicos({ config, editable, alGuardar, avisar }: PropsSeccion
           alCerrar={() => setIcono(null)}
           servicio={icono}
           alElegir={(clave) => void guardarIcono(icono, clave, alGuardar, avisar)}
+          cabecera={
+            <CampoSiglas
+              key={icono.id}
+              servicio={icono}
+              alGuardado={async (abreviatura) => {
+                setIcono((x) => (x ? { ...x, abreviatura, version: (x.version ?? 0) + 1 } : x));
+                await alGuardar();
+              }}
+              avisar={avisar}
+            />
+          }
         />
       ) : null}
     </section>

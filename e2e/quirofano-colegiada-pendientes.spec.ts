@@ -89,7 +89,7 @@ async function sembrar(): Promise<Escenario> {
   );
   const uro = sh("URO");
   const cg = sh("CG");
-  const gin = sh("GIN");
+  const gin = sh("GyO");
   const jefe = await clienteJefe(j);
   const salas: string[] = [];
   for (const [nombre, extra] of [

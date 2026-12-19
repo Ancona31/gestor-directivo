@@ -189,6 +189,8 @@ export interface ItemCola {
   subidaEn: string;
   /** A la vista del moderador (pendientes siempre; Argus cuando su jefe la sube). */
   subida?: boolean;
+  /** 1185: lo que le falta para apartarse (se pide en la mesa antes de apartar). */
+  faltaCodigo?: { operacion: boolean; diagnostico: boolean };
 }
 export interface FilaEquilibrio {
   servicioHospitalId: string;

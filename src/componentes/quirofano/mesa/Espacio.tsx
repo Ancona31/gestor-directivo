@@ -14,6 +14,7 @@ import {
   duracionTexto,
   marcasDe,
   pacienteCorto,
+  porQueNoAparta,
   puedePonerEn,
   revisarLugar,
   type Tomada,
@@ -28,7 +29,10 @@ const ESTADO: Record<CirugiaMesa["estado"], string> = {
 
 export function estiloServicio(s: { color: number; opera: boolean } | undefined): CSSProperties {
   const c = colorDe(s ?? { color: -1, opera: false });
-  return { ["--mesa-serv" as string]: `light-dark(${c.claro}, ${c.oscuro})` } as CSSProperties;
+  return {
+    ["--mesa-serv" as string]: `light-dark(${c.claro}, ${c.oscuro})`,
+    ["--mesa-solido" as string]: c.claro,
+  } as CSSProperties;
 }
 
 export interface PropsEspacio {
@@ -174,12 +178,14 @@ function Libre({
   const permiso = puedePonerEn(m.lectura, turno, m.hoy);
   const t: Tomada | null = m.tomada;
   if (!permiso.ok) {
-    const pista = `${e.extra ? "Espacio extra libre" : "Libre"} · ${permiso.motivo ?? "No disponible"}`;
+    // Libre aunque quien mira no aparte aquí: contorno verde fino, sin «+», con el porqué.
+    const pista = `${e.extra ? "Espacio extra libre" : "Libre"} · ${porQueNoAparta(m.lectura, permiso.motivo)}`;
     return (
       <span
         className="mesa-bl"
         data-libre
         data-tenue
+        data-pasado={turno.fecha < m.hoy || undefined}
         data-grande={grande || undefined}
         role="img"
         aria-label={`${lugar}, ${nombre}: ${pista}`}
@@ -293,8 +299,11 @@ export function Chip({ c, grande, lugar }: { c: CirugiaMesa; grande: boolean; lu
           {s?.abreviatura ?? "—"}
         </span>
         {grande ? (
-          <span className="mesa-bl-sub">
-            {c.turnoCompleto ? "Completo" : pacienteCorto({ ...c.paciente, edad: null })} · {horas}
+          <span className="mesa-bl-sub" data-partible="">
+            <span>
+              {c.turnoCompleto ? "Completo" : pacienteCorto({ ...c.paciente, edad: null })} ·
+            </span>
+            <span>{horas}</span>
           </span>
         ) : null}
       </span>

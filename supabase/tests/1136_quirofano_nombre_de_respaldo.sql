@@ -184,7 +184,7 @@ begin
   perform app.fn_estrenar_quirofano();
   insert into ids values ('s1', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala 1', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'TyO')), null));
   -- El médico de base manda tres solicitudes.
   perform pg_temp.como(pg_temp.u('d5'));
   insert into ids values ('cat', pg_temp.externa('4316211361', '', pg_temp.u('ee'))),

@@ -248,7 +248,7 @@ begin
          = 'matutino 08:00-14:00, vespertino 14:00-20:30, nocturno 20:30-07:00';
   assert (select count(*) from public.servicios_hospital where unidad_id = pg_temp.u('a1') and de_fabrica and quitado_en is null) = 27;
   assert (select count(*) from public.servicios_hospital where unidad_id = pg_temp.u('a1') and de_fabrica and opera) = 15;
-  assert (select servicio_argus_id from public.servicios_hospital where id = pg_temp.sh('a1', 'ORT')) = pg_temp.u('b1');
+  assert (select servicio_argus_id from public.servicios_hospital where id = pg_temp.sh('a1', 'TyO')) = pg_temp.u('b1');
   assert (select nombre || '|' || opera || '|' || de_fabrica from public.servicios_hospital
            where unidad_id = pg_temp.u('a1') and servicio_argus_id = pg_temp.u('b3')) = 'Cirugía A|true|false';
   assert pg_temp.sh('a1', 'CA') is not null, 'abreviatura de Cirugía A: iniciales';
@@ -264,7 +264,7 @@ begin
   assert app.abreviatura_libre(pg_temp.u('a1'), 'Cirugía bariátrica') = 'CB';
   -- B tiene lo suyo, aparte.
   assert (select count(*) from public.servicios_hospital where unidad_id = pg_temp.u('a2')) = 27;
-  assert (select servicio_argus_id from public.servicios_hospital where id = pg_temp.sh('a2', 'ORT')) = pg_temp.u('b2');
+  assert (select servicio_argus_id from public.servicios_hospital where id = pg_temp.sh('a2', 'TyO')) = pg_temp.u('b2');
   assert (select count(*) from public.quirofano_turnos where unidad_id = pg_temp.u('a2')) = 3;
 end $$;
 
@@ -340,7 +340,7 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   -- Agregar: la abreviatura se escribe (o se propone) y es única en el hospital.
-  v_qx := app.fn_guardar_servicio_hospital(null, '{"nombre": "Jefatura de Quirófano", "abreviatura": "qx", "opera": false}', null);
+  v_qx := app.fn_guardar_servicio_hospital(null, '{"nombre": "Jefatura de Quirófano", "abreviatura": "QX", "opera": false}', null);
   insert into ids values ('qx', v_qx);
   assert pg_temp.error_de($q$select app.fn_guardar_servicio_hospital(null, '{"nombre": "Quirófano central", "abreviatura": "QX"}', null)$q$) = '23505';
   m := pg_temp.mensaje_de($q$select app.fn_guardar_servicio_hospital(null, '{"nombre": "Quirófano central", "abreviatura": "QX"}', null)$q$);
@@ -361,13 +361,13 @@ begin
   assert v_qxb <> v_qx;
   -- Editar (versión, abreviatura de otro).
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de(format($q$select app.fn_guardar_servicio_hospital(%L, '{"abreviatura": "ORT"}', null)$q$, v_qx)) = '23505';
+  assert pg_temp.error_de(format($q$select app.fn_guardar_servicio_hospital(%L, '{"abreviatura": "TYO"}', null)$q$, v_qx)) = '23505';
   assert pg_temp.error_de(format($q$select app.fn_guardar_servicio_hospital(%L, '{"color": 5}', 99)$q$, v_qx)) = '40001';
   perform app.fn_guardar_servicio_hospital(v_qx, '{"nombre": "Jefatura de quirófano", "color": 5}', 1);
   assert (select nombre || ' ' || color || ' ' || abreviatura from public.servicios_hospital where id = v_qx)
          = 'Jefatura de quirófano 5 QX';
   -- El que usa la plataforma (el anfitrión, dueño de la plataforma, y Cirugía A) no se quita.
-  m := pg_temp.mensaje_de(format('select app.fn_quitar_servicio_hospital(%L)', pg_temp.sh('a1', 'ORT')));
+  m := pg_temp.mensaje_de(format('select app.fn_quitar_servicio_hospital(%L)', pg_temp.sh('a1', 'TyO')));
   assert m = 'Traumatología y Ortopedia usa la plataforma: no se quita.', m;
   assert pg_temp.error_de(format('select app.fn_quitar_servicio_hospital(%L)', pg_temp.sh('a1', 'CA'))) = 'P0001';
   -- Quitar y volver a marcar (las casillas del catálogo).
@@ -424,10 +424,10 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_guardar_sala(%L, '{"nombre": "%s"}', null)$q$, s1, repeat('x', 41))) = '22023';
 
   -- Sala fija: toda la semana tipo es de ese servicio (fin de semana incluido) y no ofrece sus huecos.
-  s3 := app.fn_guardar_sala(null, format('{"nombre": "Sala Gineco", "fija": "%s"}', pg_temp.sh('a1', 'GIN'))::jsonb, null);
+  s3 := app.fn_guardar_sala(null, format('{"nombre": "Sala Gineco", "fija": "%s"}', pg_temp.sh('a1', 'GyO'))::jsonb, null);
   insert into ids values ('s1', s1), ('s2', s2), ('s3', s3);
   assert (select count(*) from public.sala_semana_tipo
-           where sala_id = s3 and asignacion = 'servicio' and servicio_hospital_id = pg_temp.sh('a1', 'GIN')) = 21;
+           where sala_id = s3 and asignacion = 'servicio' and servicio_hospital_id = pg_temp.sh('a1', 'GyO')) = 21;
   assert not (select ofrece_huecos from public.salas where id = s3);
   -- Encender «ofrecer los huecos libres» (no es bloqueante).
   perform app.fn_guardar_sala(s3, '{"ofrece_huecos": true}', null);
@@ -446,7 +446,7 @@ begin
   assert (select fija_servicio_hospital_id is null from public.salas where id = s3);
   assert (select count(*) from public.sala_semana_tipo where sala_id = s3 and servicio_hospital_id = pg_temp.sh('a1', 'URO')) = 21;
   -- Y vuelve a ser fija de Ginecología (para las pruebas de abajo), con huecos apagados.
-  perform app.fn_guardar_sala(s3, format('{"fija": "%s", "ofrece_huecos": false}', pg_temp.sh('a1', 'GIN'))::jsonb, null);
+  perform app.fn_guardar_sala(s3, format('{"fija": "%s", "ofrece_huecos": false}', pg_temp.sh('a1', 'GyO'))::jsonb, null);
 
   -- Semana tipo de una sala de todos: cualquier servicio que opera, colegiada o sin turno.
   v := (select version from public.salas where id = s2);
@@ -536,7 +536,7 @@ begin
   assert d.asignacion = 'sin_turno' and d.servicio_hospital_id is null;
   -- Sala fija: su servicio también en fin de semana; no se ofrece.
   select * into d from app.dueno_del_tramo(pg_temp.id('s3'), sabado, 'matutino');
-  assert d.asignacion = 'servicio' and d.servicio_hospital_id = pg_temp.sh('a1', 'GIN') and not d.ofrecido;
+  assert d.asignacion = 'servicio' and d.servicio_hospital_id = pg_temp.sh('a1', 'GyO') and not d.ofrecido;
   -- Sin jornada acumulada: sábado y domingo sin turno.
   perform app.fn_guardar_sala(pg_temp.id('s3'), '{"opera_fin_de_semana": false}', null);
   select * into d from app.dueno_del_tramo(pg_temp.id('s3'), sabado + 1, 'matutino');
@@ -659,7 +659,7 @@ begin
   end loop;
   -- Su servicio propio: Ortopedia A para el jefe; Cirugía A para su jefa.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert app.servicio_hospital_propio() = pg_temp.sh('a1', 'ORT');
+  assert app.servicio_hospital_propio() = pg_temp.sh('a1', 'TyO');
   assert (select count(*) from jsonb_array_elements(app.configuracion_quirofano() -> 'servicios') s
            where (s ->> 'propio')::boolean and (s ->> 'anfitrion')::boolean) = 1;
   perform pg_temp.cuenta(pg_temp.u('f3'));

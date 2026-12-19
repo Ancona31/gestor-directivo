@@ -1,6 +1,6 @@
 # Especificación · Mesa de la colegiada (19-dic-2026)
 
-**Estado: construida (migraciones 1150–1180, piezas P0–P6).** Reemplaza, para la colegiada, a
+**Estado: construida (migraciones 1150–1185, piezas P0–P7).** Reemplaza, para la colegiada, a
 `quirofano-colegiada.md` §3–§6 (reparto por horas, «propuesto» por horas, arrastre e intercambio en
 el tablero colegiado, panel de la junta). El ciclo semanal, la configuración de juntas, las personas
 de la colegiada, el enlace público y Acceso siguen como dice ese documento. Lo marcado «Descartado» en
@@ -55,6 +55,15 @@ Acceso no cambian.
 - **Dónde se aparta:** la sala abre ese día y turno, admite al servicio (todos o su lista), y un tramo de
   sala fija es solo de su servicio. El protocolo completo es requisito duro para todos.
 - El primero que toca un «+» gana; el otro ve «Ese espacio se acaba de ocupar».
+- **Código obligatorio (1185):** sin el código CIE-9 de la operación (y el CIE-10 si la estancia no lo
+  trae) no se aparta. Al elegir una cirugía de Piso sin código, la mesa lo pide ahí mismo con la pieza
+  de 1138 (código del catálogo y complemento) y luego la aparta; «Proponer espacios» la deja en la cola.
+- La mesa no muestra operadas aparte (siguen sólidas en su lugar), ni suspendidas ni canceladas (su
+  espacio queda libre).
+- En la pantalla compartida el paciente va con iniciales y edad («M.E.T. · 82 a»); el nombre completo
+  solo en la ficha (al tocar) y en la programación oficial impresa.
+- Quien mira y no puede apartar (jefe durante la junta, lectura, apoyo) ve los libres como libres
+  (contorno verde, sin «+») con el porqué en una burbuja.
 
 ## 4. Apartar, proponer y pedir lugar
 
@@ -124,7 +133,9 @@ servicio de apoyo ve solo los suyos.
 Desde el botón de ajustes de la mesa (`/colegiada/configuracion`) o Configuración › Quirófano › Mesa:
 horario del hospital por jornada y turno, horario propio por sala, espacios por turno (1–6), umbral del
 espacio extra (0–720 min), días y turnos de cada sala, servicios permitidos por sala, servicios de apoyo
-que responden compromisos e icono de cada servicio (catálogo por categorías o «Sin icono»). Los iconos
+que responden compromisos e icono y siglas de cada servicio (catálogo por categorías o «Sin icono»;
+siglas de 2 a 4 letras con las minúsculas del dueño: TyO, GyO, URO, CG, NCX, OFT, ORL…, que son las de
+fábrica desde 1185). Los iconos
 se ven en los chips (Semana, Día), la cola, el Equilibrio, Todos y los compromisos; en lo impreso solo
 siglas.
 
@@ -149,7 +160,8 @@ turno **(supuesto)**.
 9. Encimado entre turnos por un forzado del moderador: la base lo rechaza.
 10. Días fuera del rango del ciclo: se ven, no se apartan.
 11. «No autorizar» con motivo opcional de un toque; reimpresión sin cambios no cuenta como nueva.
-12. Abreviaturas con minúsculas (TyO): `^[A-Z][A-Za-z]{1,3}$`, únicas sin distinguir mayúsculas.
+12. Abreviaturas con minúsculas (TyO): `^[A-Z][A-Za-z]{1,3}$`, únicas sin distinguir mayúsculas; las
+    de fábrica son TyO y GyO (1185), también en Ajustes de quirófano.
 13. El enlace público se conserva y muestra lo confirmado.
 14. El moderador en el teléfono: «Lo mío», «Por autorizar» (bandeja, avisos, acta y oficial) y
     «Espacios»; la junta (pasos, presentes, compromisos) se lleva en pantalla grande.

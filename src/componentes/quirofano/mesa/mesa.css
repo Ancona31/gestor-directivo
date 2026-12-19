@@ -9,8 +9,8 @@
   min-width: 0;
   padding: 2px 6px;
   border-radius: 6px;
-  background: var(--mesa-serv);
-  color: light-dark(#fff, #1c1c1e);
+  background: var(--mesa-solido, var(--mesa-serv));
+  color: #fff;
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -70,6 +70,12 @@
   height: calc(100dvh - var(--alto-barra-superior, var(--zona-superior, 0px)) - 1rem);
   min-height: 480px;
   min-width: 0;
+}
+/* En escritorio el marco deja 2 rem abajo (md:pb-8): la mesa cabe sin que la página se desplace. */
+@media (min-width: 768px) {
+  .mesa-pantalla {
+    height: calc(100dvh - var(--alto-barra-superior, var(--zona-superior, 0px)) - 2rem);
+  }
 }
 .mesa-pantalla-completa {
   height: 100dvh;
@@ -771,8 +777,9 @@
   isolation: isolate;
 }
 .mesa-rej[data-grande] {
-  --mesa-sw: 150px;
-  --mesa-tw: 260px;
+  /* Día: cabe completo a 1440 con el panel abierto (tres turnos de ≥ 200 px); crece hasta 1400. */
+  --mesa-sw: 168px;
+  --mesa-tw: 196px;
   --mesa-bh: 58px;
   --mesa-cp: 14px;
   --mesa-gb: 10px;
@@ -964,6 +971,11 @@
   min-width: 0;
 }
 .mesa-rl b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.015em;
@@ -995,6 +1007,7 @@
   color: var(--color-texto-secundario);
 }
 .mesa-rl[data-grande] b {
+  display: block;
   font-size: 19px;
 }
 .mesa-tu {
@@ -1073,10 +1086,15 @@ button.mesa-bl:active {
     box-shadow: inset 0 0 0 1.25px var(--mesa-verde);
   }
 }
+/* Libre que quien mira no toma (junta, lectura, apoyo): sigue viéndose libre, sin «+». */
 .mesa-bl[data-libre][data-tenue] {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--mesa-sepa2);
-  color: var(--color-texto-terciario);
+  background: color-mix(in srgb, var(--mesa-verde-suave) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--mesa-verde-linea);
+  color: var(--mesa-verde);
+  cursor: default;
+}
+.mesa-bl[data-libre][data-tenue][data-pasado] {
+  opacity: 0.55;
 }
 .mesa-bl[data-sin] {
   background: light-dark(rgb(0 0 0 / 0.035), rgb(255 255 255 / 0.045));
@@ -1086,6 +1104,7 @@ button.mesa-bl:active {
 }
 .mesa-bl[data-sin][data-grande] {
   place-items: center;
+  justify-content: center;
   font-size: 14px;
 }
 .mesa-bl[data-bloqueo] {
@@ -1101,8 +1120,8 @@ button.mesa-bl:active {
 .mesa-bl[data-bloqueo][data-con-servicio] {
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--mesa-serv) 55%, var(--color-superficie));
-  color: light-dark(#fff, #1c1c1e);
+  background: color-mix(in srgb, var(--mesa-solido, var(--mesa-serv)) 55%, var(--color-superficie));
+  color: #fff;
   box-shadow:
     0 0 0 2px var(--color-superficie),
     0 0 0 3.5px var(--mesa-ambar, #f59e0b);
@@ -1122,8 +1141,8 @@ button.mesa-bl:active {
 }
 .mesa-bl[data-chip],
 .mesa-bl[data-estado="borrador"] {
-  background: var(--mesa-serv);
-  color: light-dark(#fff, #1c1c1e);
+  background: var(--mesa-solido, var(--mesa-serv));
+  color: #fff;
 }
 .mesa-bl[data-estado="apartado"] {
   box-shadow:
@@ -1137,8 +1156,8 @@ button.mesa-bl:active {
 .mesa-bl[data-estado="por_autorizar"] {
   background: repeating-linear-gradient(
     -45deg,
-    var(--mesa-serv) 0 7px,
-    color-mix(in srgb, var(--mesa-serv) 70%, light-dark(#fff, #000)) 7px 10px
+    var(--mesa-solido, var(--mesa-serv)) 0 7px,
+    color-mix(in srgb, var(--mesa-solido, var(--mesa-serv)) 70%, light-dark(#fff, #000)) 7px 10px
   );
   box-shadow:
     0 0 0 2px var(--color-superficie),
@@ -1147,8 +1166,8 @@ button.mesa-bl:active {
 .mesa-bl[data-estado="borrador"] {
   background: repeating-linear-gradient(
     135deg,
-    var(--mesa-serv) 0 6px,
-    color-mix(in srgb, var(--mesa-serv) 78%, #000) 6px 8px
+    var(--mesa-solido, var(--mesa-serv)) 0 6px,
+    color-mix(in srgb, var(--mesa-solido, var(--mesa-serv)) 78%, #000) 6px 8px
   );
   outline: 1.5px dashed color-mix(in srgb, var(--mesa-serv) 60%, var(--color-superficie));
   outline-offset: 1.5px;
@@ -1180,6 +1199,12 @@ button.mesa-bl:active {
   white-space: nowrap;
   font-weight: 700;
 }
+.mesa-bl-sub[data-partible] {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
+  line-height: 1.15;
+}
 .mesa-bl-sub {
   font-size: 13.5px;
   font-weight: 500;
@@ -1197,8 +1222,8 @@ button.mesa-bl:active {
 .mesa-bl-ic {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: 10px;
   background: light-dark(rgb(255 255 255 / 0.18), rgb(0 0 0 / 0.12));
 }
@@ -1294,8 +1319,8 @@ button.mesa-bl:active {
 .mesa-chip-mini {
   padding: 2px 8px;
   border-radius: 6px;
-  background: var(--mesa-serv);
-  color: light-dark(#fff, #1c1c1e);
+  background: var(--mesa-solido, var(--mesa-serv));
+  color: #fff;
   font-weight: 700;
   font-size: 12.5px;
 }
@@ -1457,7 +1482,7 @@ button.mesa-mdia:active {
 .mesa-todos-marco {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 .mesa-todos-equi {
   max-width: 1000px;
@@ -2016,4 +2041,80 @@ button.mesa-mdia:active {
   border-radius: 14px;
   background: var(--color-superficie);
   box-shadow: 0 0 0 1px var(--mesa-sepa);
+}
+
+/* Equilibrio compacto (panel del paso 2): renglones bajos, la leyenda en una línea. */
+.mesa-equi[data-compacto] .mesa-equi-h > b {
+  font-size: 15px;
+}
+.mesa-equi[data-compacto] .mesa-equi-ley {
+  flex-wrap: nowrap;
+  gap: 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mesa-equi[data-compacto] .mesa-equi-f {
+  padding: 6px 8px;
+  gap: 8px;
+}
+.mesa-equi[data-compacto] .mesa-equi-b {
+  gap: 3px;
+}
+.mesa-equi[data-compacto] .mesa-equi-b b {
+  font-size: 13px;
+}
+.mesa-equi[data-compacto] .mesa-equi-n b {
+  font-size: 15px;
+}
+.mesa-equi[data-compacto] .mesa-equi-n small {
+  font-size: 12px;
+}
+.mesa-equi[data-compacto] .mesa-equi-pie {
+  font-size: 13px;
+  padding-top: 8px;
+}
+
+/* Sin código (1185): se pide antes de apartar. */
+.mesa-cod[data-sin-codigo] {
+  padding: 0 5px;
+  border-radius: 5px;
+  font-weight: 600;
+  color: var(--color-naranja-texto);
+  background: var(--color-naranja-suave);
+}
+.mesa-codigo .qx-grp {
+  margin: 0;
+}
+
+/* Renglones de las listas de la mesa: el complemento en dos líneas como máximo. */
+.mesa-qi-n2,
+.mesa-eli-n2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Día en una columna angosta (1440 con el panel abierto): sin el cuadro del icono, para que
+   iniciales y horario quepan en una línea; con más ancho vuelve el icono grande. */
+.mesa-cel:has(> .mesa-bl[data-grande]) {
+  container-type: inline-size;
+}
+@container (max-width: 205px) {
+  .mesa-bl[data-grande] .mesa-bl-ic {
+    display: none;
+  }
+  .mesa-bl[data-grande]:has(.mesa-bl-ic) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 4px;
+  }
+  .mesa-bl[data-grande] .mesa-bl-sub {
+    font-size: 13px;
+  }
+}
+
+/* Todos: aire al final, para que la última fila no quede pegada al borde al desplazar. */
+.mesa-todos-marco {
+  padding-bottom: 40px;
 }

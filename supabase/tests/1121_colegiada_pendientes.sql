@@ -157,8 +157,8 @@ begin
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('s2', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 2'), null));
   perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'URO')), null));
-  perform pg_temp.guardar('s4', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 4', 'fija', pg_temp.sh('a1', 'ORT')), null));
-  perform pg_temp.guardar('s5', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 5', 'fija', pg_temp.sh('a1', 'GIN'),
+  perform pg_temp.guardar('s4', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 4', 'fija', pg_temp.sh('a1', 'TyO')), null));
+  perform pg_temp.guardar('s5', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 5', 'fija', pg_temp.sh('a1', 'GyO'),
                                                                            'ofrece_huecos', true), null));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   perform app.fn_estrenar_quirofano();

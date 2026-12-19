@@ -460,6 +460,7 @@ export const ICONO_DE_FABRICA: Record<string, string> = {
   TYO: "fractura",
   CG: "bisturi",
   GIN: "utero",
+  GYO: "utero",
   URO: "rinon",
   OFT: "ojo",
   ORL: "oido",

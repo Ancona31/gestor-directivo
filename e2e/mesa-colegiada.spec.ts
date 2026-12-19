@@ -204,15 +204,15 @@ async function sembrarSemana(e: Escenario) {
     ["CG", s2, 0, "matutino", 2, 90],
     ["URO", s2, 1, "matutino", 1, 150],
     ["URO", s2, 1, "matutino", 2, 120],
-    ["GIN", s3, 0, "matutino", 1, 120],
-    ["GIN", s3, 0, "matutino", 2, 120],
+    ["GyO", s3, 0, "matutino", 1, 120],
+    ["GyO", s3, 0, "matutino", 2, 120],
     ["NCX", s4, 0, "matutino", 1, 150],
     ["OFT", s2, 4, "matutino", 1, 30],
     ["OFT", s2, 4, "matutino", 2, 30],
     ["CG", s2, 2, "vespertino", 1, 120],
     ["CG", s2, 2, "vespertino", 2, 120],
     ["URO", s3, 3, "vespertino", 1, 90],
-    ["GIN", s3, 3, "vespertino", 2, 120],
+    ["GyO", s3, 3, "vespertino", 2, 120],
   ];
   for (const [ab, sala, dia, turno, espacio, dur] of lugares)
     await apartar(e, pendiente(e, ab, dur, n++), sala, dia, turno, espacio);
@@ -225,7 +225,7 @@ async function sembrarSemana(e: Escenario) {
     forzar: true,
   });
   // En la cola de cada servicio.
-  for (const ab of ["URO", "URO", "CG", "GIN", "NCX", "OFT", "ORL"])
+  for (const ab of ["URO", "URO", "CG", "GyO", "NCX", "OFT", "ORL"])
     pendiente(e, ab, 90 + (n % 4) * 30, n++);
   pendiente(e, "URO", 120, n++, { listo: false });
 }

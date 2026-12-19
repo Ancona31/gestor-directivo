@@ -26,7 +26,7 @@ export function PasoApartado({ alSeguir }: { alSeguir(): void }) {
         <small>Antes de la junta · toca un servicio para resaltarlo</small>
       </div>
       <div className="mesa-pb mesa-scroll">
-        <Equilibrio alTocar={(sh) => m.resaltarServicio(m.resaltar === sh ? null : sh)} />
+        <Equilibrio compacto alTocar={(sh) => m.resaltarServicio(m.resaltar === sh ? null : sh)} />
         {porServicio.length === 0 ? (
           <p className="mesa-calma">Nadie apartó lugar antes de la junta.</p>
         ) : null}

@@ -20,7 +20,8 @@ import {
  * complemento) ANTES de dar fecha, con el texto de Piso como búsqueda inicial y ofrecido al
  * complemento con un toque; sin ellos no deja programar; al programar, la base guarda los dos y el
  * tablero los pinta. Por arrastre y por toque en «Mi servicio». Lo que se aparta en la mesa de la
- * colegiada se ve en «Mi servicio» a la hora que calculó la mesa.
+ * colegiada (pidiendo ahí mismo el código que le falte, 1185) se ve en «Mi servicio» a la hora que
+ * calculó la mesa.
  * Con código, la hoja es la de siempre. Lo ya programado sin código se completa desde «Sin código».
  * Cero colisiones en 390, 820, 1280 y 1440, claro y oscuro. Datos ficticios; las fechas son de la
  * semana siguiente (no dependen del día ni de la hora).
@@ -364,11 +365,29 @@ test.describe("el código se pide al programar (1138)", () => {
     await mas.scrollIntoViewIfNeeded();
     await mas.click();
     const hoja = page.getByRole("dialog");
-    await hoja
-      .locator("li[data-tono='ok'] button.mesa-eli-t", { hasText: "Colegiada" })
-      .first()
-      .click();
+    // En la mesa el paciente va con iniciales; sin código no se aparta: se pide ahí mismo (1185).
+    await expect(hoja.locator(`li[data-ref="${colegiada.estancia}"]`)).not.toContainText(
+      colegiada.nombre,
+    );
+    await hoja.locator(`li[data-ref="${colegiada.estancia}"] button.mesa-eli-t`).click();
+    const captura = hoja.locator("[data-mesa-codigo]");
+    await expect(captura).toBeVisible();
+    const guardar = captura.locator("[data-guardar-codigo]");
+    await expect(guardar).toBeDisabled();
+    const bloque = captura.locator("[data-codigo-operacion]");
+    await bloque.getByRole("combobox").fill("79.32");
+    await bloque.locator('[role="option"][data-codigo="79.32"]').first().click();
+    await bloque
+      .getByRole("textbox", { name: /Complemento/ })
+      .fill("RAFI de radio distal derecho con placa");
+    await guardar.click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect
+      .poll(() =>
+        psql(`select coalesce(max(c.procedimiento_planeado_cie9 || '|' || c.procedimiento_planeado_texto), '')
+                from public.cirugias c where c.estancia_id = '${uuid(colegiada.estancia)}' and c.estado = 'programada'`),
+      )
+      .toBe("79.32|RAFI de radio distal derecho con placa");
     const progDe = () =>
       psql(`select coalesce(max(p.id::text), '') from public.programaciones_quirofano p
               join public.cirugias c on c.id = p.cirugia_id

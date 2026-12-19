@@ -107,7 +107,7 @@ begin
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('s1', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 1',
             'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno')), null));
-  perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'GIN')), null));
+  perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'GyO')), null));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala B'), null));
@@ -133,11 +133,11 @@ begin
   assert jsonb_array_length((select s -> 'celdas' from jsonb_array_elements(r) s where s ->> 'salaId' = s1::text)) = 21;
   assert (pg_temp.celda(r, s1, 6, 'nocturno') ->> 'abierto')::boolean, 'la sala 1 abre los tres turnos, toda la semana';
   assert (pg_temp.celda(r, s3, 2, 'matutino') ->> 'abierto')::boolean
-         and pg_temp.celda(r, s3, 2, 'matutino') ->> 'servicioHospitalId' = pg_temp.sh('a1', 'GIN')::text;
+         and pg_temp.celda(r, s3, 2, 'matutino') ->> 'servicioHospitalId' = pg_temp.sh('a1', 'GyO')::text;
   assert not (pg_temp.celda(r, s3, 2, 'nocturno') ->> 'abierto')::boolean, 'la fija abre matutino y vespertino';
   assert (select s ->> 'admite' from jsonb_array_elements(r) s where s ->> 'salaId' = s1::text) = 'todos';
   assert (select s ->> 'fijaServicioHospitalId' from jsonb_array_elements(r) s where s ->> 'salaId' = s3::text)
-         = pg_temp.sh('a1', 'GIN')::text;
+         = pg_temp.sh('a1', 'GyO')::text;
 end $$;
 
 -- ── 2. Abrir y cerrar días × turnos ───────────────────────────────────────────────────────────────

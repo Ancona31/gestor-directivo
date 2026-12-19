@@ -5,6 +5,7 @@ import { duracionDe } from "@/lib/dominio/quirofano/mesa/cola";
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { abrevTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { CirugiaMesa, ItemCola } from "@/lib/dominio/quirofano/mesa/tipos";
+import { faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
 import { diaCortoTitulo, duracionTexto, jornadaDeFecha, momentoCorto, pacienteCorto } from "./util";
@@ -33,7 +34,7 @@ export function FilaCola({
     <>
       <span className="mesa-qi-n1">
         {conChip && s ? <ChipServicio servicio={s} tamano="semana" /> : null}
-        <span>{pacienteCorto(i.paciente, true)}</span>
+        <span>{pacienteCorto(i.paciente)}</span>
         {i.urgente ? (
           <i className="mesa-glifo" data-negro data-mesa-pista="Urgente">
             U
@@ -46,8 +47,14 @@ export function FilaCola({
         ) : null}
       </span>
       <span className="mesa-qi-n2">
-        {i.codigo ? <span className="mesa-cod">{i.codigo}</span> : null}
-        {i.complemento}
+        {i.codigo ? (
+          <span className="mesa-cod">{i.codigo}</span>
+        ) : i.ref.tipo !== "pendiente" ? (
+          <span className="mesa-cod" data-sin-codigo="">
+            Sin código
+          </span>
+        ) : null}
+        <span className="mesa-n2-t">{i.complemento}</span>
       </span>
       <span className="mesa-qi-n3">
         {listo ? (
@@ -67,11 +74,13 @@ export function FilaCola({
           className="mesa-qi-t"
           aria-pressed={tomada}
           onClick={() =>
-            m.tomar(
-              tomada
-                ? null
-                : { tipo: "cola", item: i, duracionMin: duracionDe(i), completo: false },
-            )
+            !tomada && faltaCodigoDe(i)
+              ? m.abrir({ tipo: "codigo", item: i })
+              : m.tomar(
+                  tomada
+                    ? null
+                    : { tipo: "cola", item: i, duracionMin: duracionDe(i), completo: false },
+                )
           }
           aria-label={`Tomar ${pacienteCorto(i.paciente)}, ${i.complemento}: luego toca un espacio resaltado`}
         >
@@ -117,18 +126,18 @@ export function FilaPuesta({ c, conChip = false }: { c: CirugiaMesa; conChip?: b
       <button type="button" className="mesa-qi-t" onClick={() => m.abrirFicha(c)}>
         <span className="mesa-qi-n1">
           {conChip && s ? <ChipServicio servicio={s} estado={c.estado} tamano="semana" /> : null}
-          <span>{pacienteCorto(c.paciente, true)}</span>
+          <span>{pacienteCorto(c.paciente)}</span>
           {c.pediatrico ? <i className="mesa-glifo">P</i> : null}
         </span>
         <span className="mesa-qi-n2">
           {c.codigo ? <span className="mesa-cod">{c.codigo}</span> : null}
-          {c.complemento}
+          <span className="mesa-n2-t">{c.complemento}</span>
         </span>
         <span className="mesa-qi-n3">
           <span>
             {sala} · {diaCortoTitulo(c.fecha).toLowerCase()}
             {c.turno ? ` · ${abrevTurno(c.turno, jornadaDeFecha(c.fecha))}` : ""} ·{" "}
-            {textoHoras(c.inicioMin, c.finMin)}
+            <span className="whitespace-nowrap">{textoHoras(c.inicioMin, c.finMin)}</span>
           </span>
         </span>
       </button>

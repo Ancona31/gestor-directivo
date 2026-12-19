@@ -260,9 +260,9 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('s2', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 2'), null));
-  perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'GIN'),
+  perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'GyO'),
                                                                            'ofrece_huecos', true), null));
-  perform pg_temp.guardar('s4', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 4', 'fija', pg_temp.sh('a1', 'ORT')), null));
+  perform pg_temp.guardar('s4', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 4', 'fija', pg_temp.sh('a1', 'TyO')), null));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala B'), null));
@@ -436,7 +436,7 @@ begin
   assert pg_temp.error_de(format('select app.fn_cargar_colegiada(%L, %L, %L)', pg_temp.corta('Paciente Tres', '9800000070', 60),
            pg_temp.k('s4'), pg_temp.t('a1', l + 2, 480))) like '22023: Elige el servicio%';
   r := app.fn_cargar_colegiada(pg_temp.corta('Paciente Ginecología', '9800000070', 90)
-                               || jsonb_build_object('servicio_hospital_id', pg_temp.sh('a1', 'GIN')),
+                               || jsonb_build_object('servicio_hospital_id', pg_temp.sh('a1', 'GyO')),
                                pg_temp.k('s4'), pg_temp.t('a1', l + 2, 480));
   assert r ->> 'estado' = 'propuesta' and r -> 'avisos' @> '[{"clave": "tramo_moderador"}]', r::text;
   perform pg_temp.guardar('pg1', (r ->> 'programacion_id')::uuid);
@@ -540,7 +540,7 @@ begin
                                                              'texto', 'Material listo'), null, pg_temp.u('92')) ->> 'repetido')::boolean;
   -- Un servicio como responsable (general, sin cirugía).
   r := app.fn_guardar_compromiso(null, jsonb_build_object('ciclo_id', pg_temp.u('a8'), 'responsable_servicio_hospital_id',
-                                                          pg_temp.sh('a1', 'GIN'), 'texto', 'Cama de terapia', 'para_fecha', l + 3));
+                                                          pg_temp.sh('a1', 'GyO'), 'texto', 'Cama de terapia', 'para_fecha', l + 3));
   perform pg_temp.guardar('k3', (r ->> 'id')::uuid);
   assert pg_temp.error_de(format('select app.fn_guardar_compromiso(null, %L)',
            jsonb_build_object('ciclo_id', pg_temp.u('a8'), 'responsable_personal_id', pg_temp.u('c5'), 'texto', 'Equipo',
@@ -557,10 +557,10 @@ begin
   assert pg_temp.error_de(format('select app.fn_marcar_asistencia(%L, %L, true)', pg_temp.u('a8'), pg_temp.u('c5'))) like 'P0002:%';
   -- Suspendidas a mano: solo de servicios que no usan la app.
   perform pg_temp.guardar('sm1', app.fn_anotar_suspendida(pg_temp.u('a8'), jsonb_build_object(
-    'servicio_hospital_id', pg_temp.sh('a1', 'GIN'), 'paciente', 'Paciente Suspendida', 'operacion', 'Histerectomía',
+    'servicio_hospital_id', pg_temp.sh('a1', 'GyO'), 'paciente', 'Paciente Suspendida', 'operacion', 'Histerectomía',
     'causa', 'Falta de tiempo quirúrgico')));
   assert pg_temp.error_de(format('select app.fn_anotar_suspendida(%L, %L)', pg_temp.u('a8'), jsonb_build_object(
-    'servicio_hospital_id', pg_temp.sh('a1', 'ORT'), 'paciente', 'Paciente X', 'causa', 'Otra')))
+    'servicio_hospital_id', pg_temp.sh('a1', 'TyO'), 'paciente', 'Paciente X', 'causa', 'Otra')))
     = 'P0001: Las suspendidas de ese servicio salen solas: las registra en la app';
   -- Revisión de la sesión pasada: el de A1 (cerrada) sí; el de esta junta no.
   r := app.fn_revisar_compromiso(pg_temp.u('ac'), 'cumplido');
@@ -757,7 +757,7 @@ begin
       format('select app.fn_anular_compromiso(%L)', pg_temp.k('k2')),
       format('select app.fn_revisar_compromiso(%L, %L)', pg_temp.u('ac'), 'pendiente'),
       format('select app.fn_marcar_asistencia(%L, %L, true)', pg_temp.u('a8'), pg_temp.u('e2')),
-      format('select app.fn_anotar_suspendida(%L, %L)', pg_temp.u('a8'), jsonb_build_object('servicio_hospital_id', pg_temp.sh('a2', 'GIN'), 'paciente', 'Paciente X', 'causa', 'Otra')),
+      format('select app.fn_anotar_suspendida(%L, %L)', pg_temp.u('a8'), jsonb_build_object('servicio_hospital_id', pg_temp.sh('a2', 'GyO'), 'paciente', 'Paciente X', 'causa', 'Otra')),
       format('select app.fn_anular_suspendida(%L)', pg_temp.k('sm1')),
       format('select app.fn_resolver_cambio(%L, true)', pg_temp.k('so2')),
       format('select app.fn_cerrar_colegiada(%L)', pg_temp.u('a8'))] loop

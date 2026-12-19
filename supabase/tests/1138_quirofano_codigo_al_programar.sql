@@ -157,12 +157,12 @@ begin
   assert app.fn_estrenar_quirofano() = pg_temp.u('b1');
   perform pg_temp.guardar('s1', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala 1', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'TyO')), null));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert app.fn_estrenar_quirofano() = pg_temp.u('b2');
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala B', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'TyO')), null));
 
   perform pg_temp.como(pg_temp.u('d6'));
   perform pg_temp.guardar('p1', pg_temp.ingresar('Uno', '1138000011'));

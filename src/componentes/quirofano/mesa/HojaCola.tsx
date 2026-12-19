@@ -7,6 +7,7 @@ import { duracionDe, ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { CirugiaMesa, ItemCola, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { apartarAccion, decidirNoListoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
+import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
 import {
@@ -72,6 +73,8 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
   const [sh, setSh] = useState<string | null>(inicial);
   const [completo, setCompleto] = useState(false);
   const [duraciones, setDuraciones] = useState<Record<string, number>>({});
+  // 1185: la elegida no trae código: se pide antes de apartar.
+  const [pidiendo, setPidiendo] = useState<ItemCola | null>(null);
   const servicio = sh ? m.servicios.get(sh) : undefined;
   const items = ordenarCola(m.cola.filter((i) => i.servicioHospitalId === sh));
   const dur = (i: ItemCola) => duraciones[i.ref.id] ?? duracionDe(i);
@@ -105,7 +108,11 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
     .map((i) => ({ i, j: juicio(i) }))
     .sort((a, b) => Number(a.j.tono === "no") - Number(b.j.tono === "no"));
 
-  const elegir = async (i: ItemCola) => {
+  const elegir = async (i: ItemCola, conCodigo = false) => {
+    if (!conCodigo && faltaCodigoDe(i)) {
+      setPidiendo(i);
+      return;
+    }
     if (cambiar) {
       const ok = await m.ejecutar(
         () =>
@@ -150,7 +157,21 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
       descripcion={`${sala} · ${fechaNumerica(turno.fecha)} · ${rotuloTurno(turno.turno, turno.jornada)} · ${lugarTxt}`}
     >
       <div className="mesa-hoja" data-mesa-hoja="cola">
-        {opcionesServicio.length > 1 ? (
+        {pidiendo ? (
+          <CapturaCodigo
+            item={pidiendo}
+            falta={faltaCodigoDe(pidiendo) ?? { operacion: true, diagnostico: false }}
+            textoBoton={cambiar ? "Guardar y cambiar" : "Guardar y apartar"}
+            alCancelar={() => setPidiendo(null)}
+            alListo={() => {
+              const i = pidiendo;
+              setPidiendo(null);
+              m.refrescar();
+              void elegir(i, true);
+            }}
+          />
+        ) : null}
+        {!pidiendo && opcionesServicio.length > 1 ? (
           <div className="mesa-stabs" role="group" aria-label="Servicio">
             {opcionesServicio.map((x) => {
               const s = m.servicios.get(x);
@@ -173,7 +194,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
             })}
           </div>
         ) : null}
-        {!cambiar && !extra ? (
+        {!pidiendo && !cambiar && !extra ? (
           vacio ? (
             <div className="mesa-opfull">
               <span className="mesa-prev" data-completo={completo || undefined} aria-hidden="true">
@@ -199,14 +220,14 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
             </p>
           )
         ) : null}
-        <p className="mesa-quedan">
+        <p className="mesa-quedan" hidden={!!pidiendo}>
           <Icono nombre="reloj" tamano={16} />
           <span>
             Quedan <b>{duracionTexto(turno.quedanMin)}</b> en este turno · aprovechable{" "}
             {horasLargas(turno.horario)}
           </span>
         </p>
-        {filas.length === 0 ? (
+        {!pidiendo && filas.length === 0 ? (
           <p className="mesa-calma">
             <Icono nombre="cheque" tamano={16} />
             {servicio
@@ -214,9 +235,9 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
               : "No hay cirugías pendientes."}
           </p>
         ) : null}
-        <ul className="mesa-eli-lista">
+        <ul className="mesa-eli-lista" hidden={!!pidiendo}>
           {filas.map(({ i, j }) => (
-            <li key={i.ref.id} className="mesa-eli" data-tono={j.tono}>
+            <li key={i.ref.id} className="mesa-eli" data-tono={j.tono} data-ref={i.ref.id}>
               <button
                 type="button"
                 className="mesa-eli-t"
@@ -225,7 +246,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
                 onClick={() => void elegir(i)}
               >
                 <span className="mesa-eli-n1">
-                  {pacienteCorto(i.paciente, true)}
+                  {pacienteCorto(i.paciente)}
                   {i.urgente ? (
                     <i className="mesa-glifo" data-mesa-pista="Urgente">
                       U
@@ -238,8 +259,14 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
                   ) : null}
                 </span>
                 <span className="mesa-eli-n2">
-                  {i.codigo ? <span className="mesa-cod">{i.codigo}</span> : null}
-                  {i.complemento}
+                  {i.codigo ? (
+                    <span className="mesa-cod">{i.codigo}</span>
+                  ) : (
+                    <span className="mesa-cod" data-sin-codigo="">
+                      Sin código
+                    </span>
+                  )}
+                  <span className="mesa-n2-t">{i.complemento}</span>
                 </span>
                 <span className="mesa-eli-n3" data-tono={j.tono}>
                   <Icono

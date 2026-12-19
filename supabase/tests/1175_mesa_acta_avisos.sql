@@ -173,7 +173,7 @@ begin
             'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno')), null));
   perform pg_temp.guardar('s2', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 2',
             'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno')), null));
-  perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'GIN')), null));
+  perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'GyO')), null));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala B'), null));
@@ -239,13 +239,13 @@ begin
   -- Cirugías por servicio: Urología con 2, iniciales, código + complemento y horario (minuto 59).
   x := (select z from jsonb_array_elements(r -> 'cirugias') z where z ->> 'servicio' = 'URO');
   assert (x ->> 'conteo')::int = 2, r -> 'cirugias';
-  assert x -> 'lista' -> 0 ->> 'iniciales' = 'PU' and x -> 'lista' -> 0 ->> 'horario' = '08:00–08:59'
+  assert x -> 'lista' -> 0 ->> 'iniciales' = 'P.U.' and x -> 'lista' -> 0 ->> 'horario' = '08:00–08:59'
      and x -> 'lista' -> 0 ->> 'codigo' = '55.04' and (x -> 'lista' -> 0 ->> 'duracionMin')::int = 60, x::text;
   assert x -> 'lista' -> 1 ->> 'horario' = '09:00–10:59', x::text;
   -- La semana como quedó (bloques) y lo que quedó fuera (la lista, por servicio).
   assert jsonb_array_length(r -> 'semana') = 2 and r -> 'semana' -> 0 ->> 'servicio' = 'URO', r -> 'semana';
   x := (select z from jsonb_array_elements(r -> 'fuera') z where z ->> 'servicio' = 'URO');
-  assert (x ->> 'conteo')::int = 1 and x -> 'lista' -> 0 ->> 'iniciales' = 'PT', r -> 'fuera';
+  assert (x ->> 'conteo')::int = 1 and x -> 'lista' -> 0 ->> 'iniciales' = 'P.T.', r -> 'fuera';
   -- Compromisos nuevos con su cirugía; sin suspendidas.
   assert jsonb_array_length(r -> 'compromisosNuevos') = 1
      and r -> 'compromisosNuevos' -> 0 ->> 'responsableServicioHospitalId' = pg_temp.sh('a1', 'BS')::text

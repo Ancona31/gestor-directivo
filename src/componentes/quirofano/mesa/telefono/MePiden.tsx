@@ -13,7 +13,12 @@ function MiniChip({ s }: { s: ServicioMesa | null }) {
   return (
     <span
       className="mt-mini-chip"
-      style={{ ["--mesa-serv" as string]: `light-dark(${c.claro}, ${c.oscuro})` } as CSSProperties}
+      style={
+        {
+          ["--mesa-serv" as string]: `light-dark(${c.claro}, ${c.oscuro})`,
+          ["--mesa-solido" as string]: c.claro,
+        } as CSSProperties
+      }
     >
       <IconoServicio icono={s.icono} tamano={12} etiqueta={s.nombre} />
       {s.abreviatura}

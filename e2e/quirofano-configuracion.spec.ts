@@ -110,13 +110,13 @@ async function prepararHospital(page: Page, alEstrenar?: () => Promise<void>) {
   await page.goto(RUTA);
   await agregarSala(page);
   await fijar(page, "orto");
-  await expect(casilla(page, 7, "matutino")).toContainText("ORT");
+  await expect(casilla(page, 7, "matutino")).toContainText("TyO");
   await agregarSala(page);
   await soloEstos(page, ["gine", "oftal"]);
   await elegirCasilla(page, 1, "matutino", "Ginecología y obstetricia");
-  await expect(casilla(page, 1, "matutino")).toContainText("GIN");
+  await expect(casilla(page, 1, "matutino")).toContainText("GyO");
   await page.getByRole("button", { name: "Toda la semana igual" }).click();
-  await expect(casilla(page, 5, "matutino")).toContainText("GIN");
+  await expect(casilla(page, 5, "matutino")).toContainText("GyO");
   await elegirCasilla(page, 2, "vespertino", "Oftalmología");
   await expect(casilla(page, 2, "vespertino")).toContainText("OFT");
   await agregarSala(page);
@@ -164,10 +164,10 @@ test.describe("escritorio 1280", () => {
     await operan.getByRole("button", { name: "Agregar otro" }).click();
     await operan.getByLabel("Nombre del servicio").fill("Cirugía de mano");
     await expect(operan.getByLabel("Abreviatura (2 a 4 letras)")).toHaveValue("CM");
-    await operan.getByLabel("Abreviatura (2 a 4 letras)").fill("ort");
+    await operan.getByLabel("Abreviatura (2 a 4 letras)").fill("tyo");
     await operan.getByRole("button", { name: "Agregar", exact: true }).click();
     await expect(operan.getByRole("alert")).toHaveText(
-      "La abreviatura ORT ya es de Traumatología y Ortopedia.",
+      "La abreviatura Tyo ya es de Traumatología y Ortopedia.",
     );
     await operan.getByLabel("Abreviatura (2 a 4 letras)").fill("MANO");
     await operan.getByRole("button", { name: "Agregar", exact: true }).click();
@@ -200,10 +200,10 @@ test.describe("escritorio 1280", () => {
     await page.getByRole("button", { name: "OFT Oftalmología" }).click();
     await expect(editor.getByRole("heading", { name: "Oftalmología" })).toBeVisible();
     const abrev = editor.getByLabel(/Abreviatura/);
-    await abrev.fill("gin");
+    await abrev.fill("gyo");
     await abrev.press("Enter");
     await expect(editor.getByRole("alert")).toContainText(
-      "La abreviatura GIN ya es de Ginecología",
+      "La abreviatura Gyo ya es de Ginecología",
     );
     await abrev.fill("OFTA");
     await abrev.press("Enter");
@@ -270,7 +270,7 @@ test.describe("escritorio 1280", () => {
       [6, "matutino"],
       [7, "vespertino"],
     ] as const)
-      await expect(casilla(page, d, t)).toContainText("ORT");
+      await expect(casilla(page, d, t)).toContainText("TyO");
     await expect(casilla(page, 1, "nocturno")).toContainText("Sin turno");
     const ofrecer = page.getByRole("switch", {
       name: "Ofrecer los huecos libres a otros servicios",
@@ -279,7 +279,7 @@ test.describe("escritorio 1280", () => {
     await ofrecer.click();
     await expect(ofrecer).toBeChecked();
     await expect(listaSalas(page).getByRole("button", { name: /Sala Trauma/ })).toContainText(
-      "Fija · ORT · ofrece huecos",
+      "Fija · TyO · ofrece huecos",
     );
     // Segunda sala: el nombre repetido no se deja.
     await agregarSala(page);
@@ -294,23 +294,23 @@ test.describe("escritorio 1280", () => {
     await expect(page.getByRole("menu").getByRole("menuitemradio")).toHaveText([
       "ColColegiada",
       "—Sin turno",
-      "GINGinecología y obstetricia",
+      "GyOGinecología y obstetricia",
       "OFTOftalmología",
     ]);
     await page
       .getByRole("menu")
       .getByRole("menuitemradio", { name: "Ginecología y obstetricia" })
       .click();
-    await expect(casilla(page, 1, "matutino")).toContainText("GIN");
+    await expect(casilla(page, 1, "matutino")).toContainText("GyO");
     // Toda la semana igual: el lunes a los demás días, sábado y domingo incluidos.
     await page.getByRole("button", { name: "Toda la semana igual" }).click();
-    for (const d of [2, 5, 6, 7]) await expect(casilla(page, d, "matutino")).toContainText("GIN");
+    for (const d of [2, 5, 6, 7]) await expect(casilla(page, d, "matutino")).toContainText("GyO");
     // Quitar de la lista un servicio con casillas: avisa, pasan a colegiada, y se deshace.
     await page.getByRole("button", { name: "Quitar Ginecología y obstetricia" }).click();
     await expect(aviso(page)).toContainText("Sus 7 casillas pasaron a «Colegiada».");
     await expect(casilla(page, 3, "matutino")).toContainText("Colegiada");
     await aviso(page).getByRole("button", { name: "Deshacer" }).click();
-    await expect(casilla(page, 3, "matutino")).toContainText("GIN");
+    await expect(casilla(page, 3, "matutino")).toContainText("GyO");
     await expect(page.locator(".cq-chips")).toContainText("Ginecología y obstetricia");
     // Turnos que opera: el nocturno se enciende y ya se puede repartir.
     await page.getByRole("switch", { name: "Sala 2 opera el turno nocturno" }).click();
@@ -322,7 +322,7 @@ test.describe("escritorio 1280", () => {
     expect(
       psql(
         `select count(*) from public.sala_semana_tipo t join public.servicios_hospital h on h.id = t.servicio_hospital_id
-          where t.unidad_id = '${u}' and h.abreviatura = 'GIN'`,
+          where t.unidad_id = '${u}' and h.abreviatura = 'GyO'`,
       ),
     ).toBe("7");
   });
@@ -495,7 +495,7 @@ test.describe("escritorio 1280", () => {
       timeout: 15_000,
     });
     await fijar(page, "gine");
-    await expect(casilla(b, 1, "matutino")).toContainText("GIN", { timeout: 15_000 });
+    await expect(casilla(b, 1, "matutino")).toContainText("GyO", { timeout: 15_000 });
     await otro.close();
   });
 });
@@ -540,7 +540,7 @@ test("sin elementos encimados ni recortados en ningún tamaño, claro y oscuro",
       await listaSalas(page)
         .getByRole("button", { name: /Sala 2/ })
         .click();
-      await expect(casilla(page, 1, "matutino")).toContainText("GIN");
+      await expect(casilla(page, 1, "matutino")).toContainText("GyO");
       if (ancho < 900) {
         await expect(listaSalas(page)).toBeHidden();
         await expect(page.getByRole("button", { name: "Salas", exact: true })).toBeVisible();
@@ -594,7 +594,7 @@ test("capturas 1280 y 390, claro y oscuro", async ({ browser }) => {
       await listaSalas(page)
         .getByRole("button", { name: /Sala 2/ })
         .click();
-      await expect(casilla(page, 1, "matutino")).toContainText("GIN");
+      await expect(casilla(page, 1, "matutino")).toContainText("GyO");
       if (ancho < 600) {
         await page.getByRole("button", { name: "Salas", exact: true }).click();
         await foto("salas-lista");
@@ -607,7 +607,7 @@ test("capturas 1280 y 390, claro y oscuro", async ({ browser }) => {
       await foto("salas-casilla");
       await page.keyboard.press("Escape");
       await page.goto(`${RUTA}/servicios`);
-      await page.getByRole("button", { name: "GIN Ginecología y obstetricia" }).click();
+      await page.getByRole("button", { name: "GyO Ginecología y obstetricia" }).click();
       await foto("servicios");
       await page.goto(`${RUTA}/festivos?anio=2027`);
       await foto("festivos");

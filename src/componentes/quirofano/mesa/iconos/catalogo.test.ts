@@ -20,6 +20,7 @@ describe("catálogo de iconos de los servicios", () => {
   it("todo icono de fábrica existe en el catálogo", () => {
     for (const clave of Object.values(ICONO_DE_FABRICA)) expect(iconoDe(clave)).not.toBeNull();
     expect(ICONO_DE_FABRICA.TYO).toBe("fractura");
+    expect(ICONO_DE_FABRICA.GYO).toBe("utero");
     expect(ICONO_DE_FABRICA.BS).toBe("bolsa");
     expect(ICONO_DE_FABRICA.CEYE).toBe("instrumental");
     expect(ICONO_DE_FABRICA.ALM).toBe("paquete");

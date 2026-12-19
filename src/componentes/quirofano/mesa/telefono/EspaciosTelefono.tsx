@@ -27,6 +27,7 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerMesaMesAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { senalDeCirugia } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import { datosExtemporaneos } from "../autorizar/MarcaExtemporanea";
+import { porQueNoAparta, puedePonerEn } from "../util";
 import { ContadorCompromisos } from "../compromisos/ContadorCompromisos";
 import { IconoServicio } from "../iconos/IconoServicio";
 import {
@@ -354,9 +355,14 @@ function Celdas({
       continue;
     }
     if (!puede) {
+      // Libre aunque quien mira no aparte aquí (junta, lectura, apoyo): se ve libre, sin «+».
       if (!e.extra)
         nodos.push(
-          <span key={e.espacio} className="mt-celda" data-tipo="vacio" aria-hidden="true" />,
+          <LibreFijo
+            key={e.espacio}
+            motivo={porQueNoAparta(lectura, puedePonerEn(lectura, t, hoy).motivo)}
+            pasado={t.fecha < hoy}
+          />,
         );
       continue;
     }
@@ -391,6 +397,30 @@ function Celdas({
   return <>{nodos}</>;
 }
 
+/** Un libre que no se toma: tocarlo muestra un momento, dentro de la celda, por qué. */
+function LibreFijo({ motivo, pasado }: { motivo: string; pasado: boolean }) {
+  const [ver, setVer] = useState(false);
+  useEffect(() => {
+    if (!ver) return;
+    const t = window.setTimeout(() => setVer(false), 2400);
+    return () => window.clearTimeout(t);
+  }, [ver]);
+  return (
+    <button
+      type="button"
+      className="mt-celda"
+      data-tipo="libre"
+      data-pasado={pasado || undefined}
+      data-ver={ver || undefined}
+      aria-disabled="true"
+      aria-label={`Libre · ${motivo}`}
+      onClick={() => setVer(true)}
+    >
+      {ver ? <span className="mt-celda-motivo">{motivo}</span> : null}
+    </button>
+  );
+}
+
 function Chip({
   c,
   servicio,
@@ -407,6 +437,7 @@ function Chip({
   const color = colorDe({ color: servicio?.color ?? 0, opera: servicio?.opera ?? true });
   const estilo = {
     ["--mesa-serv" as string]: `light-dark(${color.claro}, ${color.oscuro})`,
+    ["--mesa-solido" as string]: color.claro,
     minHeight: alto,
   } as CSSProperties;
   const avisos = avisosNaranjas(c);
@@ -645,6 +676,7 @@ function VistaMes({
                         style={
                           {
                             ["--mesa-serv" as string]: `light-dark(${c.claro}, ${c.oscuro})`,
+                            ["--mesa-solido" as string]: c.claro,
                           } as CSSProperties
                         }
                       />

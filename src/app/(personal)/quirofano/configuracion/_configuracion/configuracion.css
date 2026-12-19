@@ -872,7 +872,6 @@ button.cq-celda[aria-expanded="true"] {
   }
 }
 .cq-abrev {
-  text-transform: uppercase;
   letter-spacing: 0.06em;
   font-weight: 600;
 }

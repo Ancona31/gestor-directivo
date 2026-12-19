@@ -397,6 +397,39 @@ export async function subirAColegiada(
   return { ok: true, avisos: [] };
 }
 
+/**
+ * 1185: el código que le falta a una cirugía de la cola (Piso o consulta externa vieja) antes de
+ * apartarla: el CIE-9 de la operación con su complemento y, si la estancia no lo trae, el CIE-10.
+ * La base aplica la misma captura de 1138 (catálogo, que sea cirugía, complemento obligatorio).
+ */
+export async function completarCodigo(
+  cliente: ClienteSupabase,
+  d: {
+    ref: RefCirugia;
+    operacion?: { codigo: string; complemento: string };
+    diagnostico?: { codigo: string; complemento: string };
+  },
+): Promise<ResultadoMesa> {
+  if (!esRef(d?.ref) || d.ref.tipo === "pendiente") return DATOS;
+  const texto = (x: { codigo: string; complemento: string } | undefined) =>
+    !x ||
+    (typeof x.codigo === "string" &&
+      x.codigo.length <= 12 &&
+      typeof x.complemento === "string" &&
+      x.complemento.length <= 500);
+  if (!texto(d.operacion) || !texto(d.diagnostico)) return DATOS;
+  const { error } = await cliente.schema("app").rpc("fn_mesa_completar_codigo", {
+    p_ref_tipo: d.ref.tipo,
+    p_ref_id: d.ref.id,
+    p_procedimiento_cie9: d.operacion?.codigo,
+    p_procedimiento_texto: d.operacion?.complemento,
+    p_diagnostico_cie10: d.diagnostico?.codigo,
+    p_diagnostico_texto: d.diagnostico?.complemento,
+  });
+  if (error) return fallo(error);
+  return { ok: true, avisos: [] };
+}
+
 // ── Presentes ─────────────────────────────────────────────────────────────────
 
 /** Auto-presente: al abrir la mesa durante la junta (no hace nada fuera de ella o si lo quitaron). */

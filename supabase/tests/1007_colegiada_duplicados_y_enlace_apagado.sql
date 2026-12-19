@@ -323,9 +323,9 @@ begin
   select * into r from public.colegiada_personas x where x.id = v;
   assert r.unidad_id = pg_temp.u('a1') and r.personal_id = pg_temp.u('ca') and r.cargo = 'Urólogo adscrito'
      and r.servicio_hospital_id = pg_temp.sh('a1', 'URO') and r.servicio_id = app.anfitrion_de(pg_temp.u('a1')), r::text;
-  assert app.colegiada_ficha_de_registro(pg_temp.u('a1'), pg_temp.u('ca'), pg_temp.sh('a1', 'GIN'), null) = v;
+  assert app.colegiada_ficha_de_registro(pg_temp.u('a1'), pg_temp.u('ca'), pg_temp.sh('a1', 'GyO'), null) = v;
   select * into r from public.colegiada_personas x where x.id = v;
-  assert r.servicio_hospital_id = pg_temp.sh('a1', 'GIN') and r.cargo is null and r.version = 2, r::text;
+  assert r.servicio_hospital_id = pg_temp.sh('a1', 'GyO') and r.cargo is null and r.version = 2, r::text;
   -- La asistente sí va a un servicio que solo asiste; el médico no.
   perform app.colegiada_ficha_de_registro(pg_temp.u('a1'), pg_temp.u('ce'), pg_temp.sh('a1', 'ALM'), 'Almacenista');
   assert pg_temp.error_de(format('select app.colegiada_ficha_de_registro(%L, %L, %L, null)', pg_temp.u('a1'),
@@ -362,8 +362,8 @@ begin
        = (select array_agg(h.nombre order by h.nombre, h.id) from public.servicios_hospital h
            where h.unidad_id = pg_temp.u('a1') and h.quitado_en is null);
   -- Un servicio quitado ya no sale.
-  update public.servicios_hospital set quitado_en = now() where id = pg_temp.sh('a1', 'GIN');
-  assert not exists (select from app.colegiada_servicios_del_hospital(pg_temp.u('a1')) s where s.abreviatura = 'GIN');
+  update public.servicios_hospital set quitado_en = now() where id = pg_temp.sh('a1', 'GyO');
+  assert not exists (select from app.colegiada_servicios_del_hospital(pg_temp.u('a1')) s where s.abreviatura = 'GyO');
   assert (select count(*) from app.colegiada_servicios_del_hospital(gen_random_uuid())) = 0;
 end $$;
 -- authenticated y anon no ejecutan ninguna de las dos.

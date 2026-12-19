@@ -22,6 +22,8 @@ export type HojaMesa =
   | { tipo: "cambiar"; cirugia: CirugiaMesa }
   | { tipo: "ficha"; programacionId: string }
   | { tipo: "detalle"; item: ItemCola }
+  /** 1185: el código que le falta antes de tomarla para apartar. */
+  | { tipo: "codigo"; item: ItemCola }
   | { tipo: "pedir"; cirugia: CirugiaMesa }
   | { tipo: "compromiso"; cirugia: CirugiaMesa }
   | { tipo: "leyenda" };

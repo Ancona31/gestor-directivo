@@ -152,6 +152,16 @@ export function puedePonerEn(
   return { ok: true, motivo: null };
 }
 
+/** El porqué breve de un libre que quien mira no puede tomar (burbuja). */
+export function porQueNoAparta(lectura: LecturaMesa, motivo: string | null): string {
+  if (lectura.rol === "apoyo" || lectura.rol === "lector") return "Solo lectura";
+  if (lectura.fase === "en_sesion" || lectura.fase === "congelada")
+    return lectura.rol === "moderador"
+      ? (motivo ?? "No disponible")
+      : "En la junta acomoda el moderador";
+  return (motivo ?? "No disponible").replace(/\.$/, "");
+}
+
 /** ¿El servicio puede ir en este turno (sala fija y lista de la sala)? */
 export const servicioPermitido = (t: TurnoMesa, sh: string) =>
   t.abierto &&

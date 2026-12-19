@@ -71,7 +71,8 @@ export function BotonOficial({
         </button>
       ) : (
         <Boton
-          variante="relleno"
+          variante="gris"
+          tamano="compacto"
           icono="documento"
           onClick={() => setAbierta(true)}
           data-boton-oficial=""

@@ -34,6 +34,7 @@ import {
 } from "@/lib/servidor/quirofano/mesa/mesa";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { BarraMesa, EncabezadoMesa, type VistaMesaUi } from "./BarraMesa";
+import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
 import { AvisosMesa } from "./autorizar/AvisosMesa";
 import { ProveedorCompromisos } from "./compromisos/contexto";
@@ -387,7 +388,9 @@ function MesaEscritorio({
 
   const proponer = useCallback(
     (sh: string) => {
-      const propuestas = proponerEspacios(lectura, cola, sh).filter((p) => p.fecha >= hoy);
+      // Sin código no se aparta (1185): «Proponer espacios» las deja en la cola.
+      const conCodigo = cola.filter((i) => !faltaCodigoDe(i));
+      const propuestas = proponerEspacios(lectura, conCodigo, sh).filter((p) => p.fecha >= hoy);
       if (!propuestas.length) {
         avisar("No cupo ninguna sin pasarse del turno");
         return;
@@ -502,6 +505,8 @@ function MesaEscritorio({
             setTomada(null);
             setResaltar(null);
             if ((n === 1 || n === 5) && moderador) setVista("todos");
+            // Paso 2: el Equilibrio va en el panel; al centro, el calendario (Semana si venía de Todos).
+            if (n === 2 && vista === "todos") setVista("semana");
           }}
           inicio={inicioBarra}
           fin={moderador ? <BotonOficial lunes={lectura.lunes} /> : null}
@@ -753,6 +758,36 @@ function Hojas({
       return <HojaDetalle item={hoja.item} alCerrar={alCerrar} />;
     case "leyenda":
       return <HojaLeyenda alCerrar={alCerrar} />;
+    case "codigo": {
+      const i = hoja.item;
+      return (
+        <Modal
+          abierto
+          alCerrar={alCerrar}
+          titulo="Falta el código"
+          descripcion={`${pacienteCorto(i.paciente)} · ${i.complemento || "Cirugía"}`}
+        >
+          <div className="mesa-hoja" data-mesa-hoja="codigo">
+            <CapturaCodigo
+              item={i}
+              falta={faltaCodigoDe(i) ?? { operacion: true, diagnostico: false }}
+              textoBoton="Guardar"
+              alCancelar={alCerrar}
+              alListo={() => {
+                m.refrescar();
+                m.tomar({
+                  tipo: "cola",
+                  item: { ...i, faltaCodigo: { operacion: false, diagnostico: false } },
+                  duracionMin: i.duracionMin ?? i.duracionSugeridaMin,
+                  completo: false,
+                });
+                m.avisar("Código guardado · toca un espacio resaltado");
+              }}
+            />
+          </div>
+        </Modal>
+      );
+    }
   }
 }
 
