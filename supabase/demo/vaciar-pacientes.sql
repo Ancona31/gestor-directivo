@@ -153,6 +153,11 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.colegiada_solicitudes_cambio', 'vaciar', 'solicitudes de cambio tras el cierre: cirugías y pacientes (Quirófano, 0985)'),
   -- 1121 · Quirófano: las cirugías pendientes de programar de cada servicio del hospital (E4K).
   ('public.colegiada_pendientes', 'vaciar', 'cirugías pendientes de programar en la colegiada: pacientes (Quirófano, 1121)'),
+  -- 1150 · Quirófano: la mesa de la colegiada (bloques).
+  ('public.mesa_bloqueos', 'vaciar', 'lugares bloqueados por un movimiento por autorizar: cirugías (Quirófano, 1150)'),
+  ('public.mesa_cirugia_datos', 'vaciar', 'requisitos, donadores y duración de cada cirugía de la cola: pacientes (Quirófano, 1150)'),
+  ('public.mesa_peticiones', 'vaciar', '«Pedir este lugar» entre servicios: cirugías (Quirófano, 1150)'),
+  ('public.mesa_registro', 'vaciar', 'registro de la mesa (acta y programación oficial): cirugías (Quirófano, 1150)'),
   ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
   -- 0930 · Quirófano: publicar el día y sus impresos.
@@ -204,6 +209,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.sala_servicios_permitidos', 'conservar', 'servicios que pueden usar cada sala'),
   ('public.sala_semana_tipo', 'conservar', 'semana tipo de cada sala'),
   ('public.sala_excepciones', 'conservar', 'excepciones por fecha al reparto de las salas'),
+  ('public.mesa_horarios', 'conservar', 'horarios de la mesa de la colegiada por hospital y sala (1150)'),
+  ('public.mesa_impresiones', 'conservar', 'impresiones de la programación oficial: quién y cuándo, sin pacientes (1150)'),
   ('public.cat_procedimientos', 'conservar', 'catálogo de procedimientos'),
   ('public.cat_servicios_interconsulta', 'conservar', 'catálogo de interconsultas'),
   ('public.estancia_esperada', 'conservar', 'días esperados por diagnóstico (catálogo)'),

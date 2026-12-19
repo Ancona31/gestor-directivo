@@ -14,6 +14,10 @@ import {
   type MembreteQuirofano,
 } from "@/lib/pdf/plantillas/quirofano/hojas";
 import { PlantillaActaColegiada } from "@/lib/pdf/plantillas/quirofano/acta";
+import { PlantillaActaMesa } from "@/lib/pdf/plantillas/quirofano/acta-mesa";
+import { PlantillaProgramacionOficial } from "@/lib/pdf/plantillas/quirofano/programacion-oficial";
+import { leerOficialMesa } from "@/lib/datos/quirofano/mesa/lecturas";
+import { archivoOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { renderizarPDF } from "@/lib/pdf/renderizar";
 import { leerActa } from "@/lib/datos/quirofano/colegiada-directorio";
 import { contarHojasPDF, LEYENDA_IMPRESO } from "../censo-impreso";
@@ -175,6 +179,7 @@ export const TIPOS_IMPRESO_QUIROFANO = [
   "hoja_quirurgica",
   "paquete_urgencia",
   "acta",
+  "programacion_oficial",
 ] as const;
 export type TipoImpresoQuirofano = (typeof TIPOS_IMPRESO_QUIROFANO)[number];
 
@@ -194,7 +199,9 @@ export type PedidoImpresoQuirofano =
   /** `{ tipo: "hoja_quirurgica", cirugia }`: reimprimir la hoja de una cirugía (0966). */
   | { tipo: "hoja_de_cirugia"; cirugia: string }
   /** E4C: el acta o un anexo de la colegiada, tal como se guardó (su id). */
-  | { tipo: "acta"; acta: string };
+  | { tipo: "acta"; acta: string }
+  /** Mesa de la colegiada (P4): la programación oficial de la semana (su lunes); solo moderadores. */
+  | { tipo: "programacion_oficial"; semana: string };
 
 export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofano | null {
   if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) return null;
@@ -203,6 +210,11 @@ export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofa
   if (c.tipo === "acta") {
     if (typeof c.acta !== "string" || !UUID.test(c.acta)) return null;
     return { tipo: "acta", acta: c.acta };
+  }
+  if (c.tipo === "programacion_oficial") {
+    if (typeof c.semana !== "string" || !FECHA.test(c.semana)) return null;
+    if (new Date(`${c.semana}T12:00:00Z`).getUTCDay() !== 1) return null;
+    return { tipo: "programacion_oficial", semana: c.semana };
   }
   if (c.tipo === "paquete_urgencia") {
     if (typeof c.cirugia !== "string" || !UUID.test(c.cirugia)) return null;
@@ -237,8 +249,9 @@ export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofa
 
 /**
  * Acta de la colegiada o su anexo (E4C, 0992): el contenido CONGELADO que guardó la base al cerrar
- * (o al generar el anexo), impreso con la estética del censo. Quien ve la colegiada lo imprime (lo
- * decide la base, app.acta_colegiada, que anota la lectura como «exportar»). La identidad y los
+ * (o al generar el anexo), impreso con la estética del censo. Solo lo imprimen los moderadores (P4;
+ * lo decide la base, app.acta_colegiada, que anota la lectura como «exportar»). Desde la mesa (1175),
+ * el acta nueva (`contenido.mesa`) sale con su plantilla propia; las viejas, como siempre. La identidad y los
  * logos salen de Jefatura › Identidad si la sesión la ve; si no (moderador sin jefatura, gente de
  * la colegiada), el nombre de la unidad del acta.
  */
@@ -249,27 +262,91 @@ export async function generarActaColegiada(
   const acta = await leerActa(cliente, actaId, "exportar");
   if ("error" in acta)
     throw acta.error === "sin_permiso"
-      ? new ErrorImpresoQuirofano(403, "Tu sesión no ve la colegiada de este hospital.")
+      ? new ErrorImpresoQuirofano(403, "Solo los moderadores imprimen el acta.")
       : new ErrorImpresoQuirofano(404, "Esa acta ya no está.");
-  // La identidad de la UNIDAD (la del anfitrión, que pone su jefe), sea quien sea el que imprime
-  // con derecho a ver el acta: el moderador sin jefatura la hereda (E4G, 1002). Solo lectura.
+  const m = await membreteColegiada(cliente, acta.encabezado.unidad, acta.encabezado.zona);
+  const pdf = await renderizarPDF(
+    acta.mesa
+      ? createElement(PlantillaActaMesa, {
+          acta: acta.mesa,
+          numero: acta.numero,
+          generadaEn: acta.generadaEn,
+          membrete: m,
+        })
+      : createElement(PlantillaActaColegiada, { acta, membrete: m }),
+  );
+  const archivo = `${acta.tipo === "anexo" ? "anexo-acta" : "acta-colegiada"}-${acta.numero.replace(/[^0-9A-Za-z-]+/g, "-")}.pdf`;
+  return { pdf, archivo, hojas: contarHojasPDF(pdf) };
+}
+
+/**
+ * La identidad de la UNIDAD (la del anfitrión, que pone su jefe), sea quien sea el que imprime lo
+ * de la colegiada: el moderador sin jefatura la hereda (E4G, 1002). Solo lectura.
+ */
+async function membreteColegiada(
+  cliente: ClienteSupabase,
+  unidad: string | null,
+  zona: string | null,
+): Promise<MembreteQuirofano> {
   const deLaUnidad = await identidadParaActa(cliente).catch(() => null);
   const identidad = deLaUnidad?.identidad ?? null;
   const logos = deLaUnidad ?? { logo: null, logoSecundario: null };
-  const m: MembreteQuirofano = {
+  return {
     ...MEMBRETE_QUIROFANO_FABRICA,
     instituciones: identidad?.instituciones ?? [],
-    unidad:
-      acta.encabezado.unidad ||
-      (identidad ? unidadImpresa(identidad) : MEMBRETE_QUIROFANO_FABRICA.unidad),
+    unidad: unidad || (identidad ? unidadImpresa(identidad) : MEMBRETE_QUIROFANO_FABRICA.unidad),
     servicio: "Quirófano · Colegiada",
     logo: logos.logo,
     logoSecundario: logos.logoSecundario,
     color: COLOR_CABECERA_CENSO,
     leyenda: LEYENDA_IMPRESO,
-    zona: acta.encabezado.zona,
+    zona,
   };
-  const pdf = await renderizarPDF(createElement(PlantillaActaColegiada, { acta, membrete: m }));
-  const archivo = `${acta.tipo === "anexo" ? "anexo-acta" : "acta-colegiada"}-${acta.numero.replace(/[^0-9A-Za-z-]+/g, "-")}.pdf`;
-  return { pdf, archivo, hojas: contarHojasPDF(pdf) };
+}
+
+/**
+ * Programación oficial de la semana (mesa de la colegiada, P4; mesa-decisiones §13): solo
+ * moderadores (lo decide la base: `app.fn_mesa_imprimir_oficial` y `app.mesa_oficial` piden al
+ * moderador; si no, 403). Cada impresión queda registrada; sin cambios desde la última, es la misma
+ * (no cuenta como nueva). Solo lo confirmado y lo extemporáneo autorizado.
+ */
+export async function generarProgramacionOficial(
+  cliente: ClienteSupabase,
+  semana: string,
+): Promise<ImpresoQuirofano> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_mesa_imprimir_oficial", { p_semana: semana });
+  if (error) {
+    if (error.code === "42501")
+      throw new ErrorImpresoQuirofano(
+        403,
+        "Solo los moderadores imprimen la programación oficial.",
+      );
+    if (error.code === "22023") throw new ErrorImpresoQuirofano(400, "Revisa la semana.");
+    throw new ErrorImpresoQuirofano(
+      500,
+      "No se pudo generar la programación. Vuelve a intentarlo.",
+    );
+  }
+  const oficial = await leerOficialMesa(cliente, { lunes: semana });
+  if (!oficial)
+    throw new ErrorImpresoQuirofano(
+      500,
+      "No se pudo generar la programación. Vuelve a intentarlo.",
+    );
+  const impresion = (data ?? {}) as { impresa_en?: string; nueva?: boolean };
+  const m = await membreteColegiada(cliente, oficial.hospital, oficial.zona ?? null);
+  const pdf = await renderizarPDF(
+    createElement(PlantillaProgramacionOficial, {
+      oficial,
+      membrete: m,
+      impresa: {
+        en: String(impresion.impresa_en ?? oficial.ultimaImpresion?.en ?? ""),
+        por: oficial.ultimaImpresion?.por ?? null,
+        nueva: impresion.nueva === true,
+      },
+    }),
+  );
+  return { pdf, archivo: archivoOficial(semana), hojas: contarHojasPDF(pdf) };
 }

@@ -57,14 +57,16 @@ export function servicioDeLaBase(s: ServicioHospitalBd): ServicioHospital {
   };
 }
 
-export const PATRON_ABREVIATURA = /^[A-Z]{2,4}$/;
+/** 2 a 4 letras, la primera mayúscula; se respetan las minúsculas del dueño («TyO», «GyO»; 1185). */
+export const PATRON_ABREVIATURA = /^[A-Z][A-Za-z]{1,3}$/;
 export const NOMBRE_SERVICIO_MAX = 80;
 
 const sinAcentos = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "");
 
-/** «qx» → «QX»; «Gín» → «GIN». Solo quita espacios, acentos y pasa a mayúsculas. */
+/** «qx» → «Qx»; «tyO» → «TyO»; «gín» → «Gin». Quita espacios y acentos; la primera, mayúscula. */
 export function normalizarAbreviatura(texto: string): string {
-  return sinAcentos(texto.trim()).toUpperCase();
+  const t = sinAcentos(texto.trim());
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 export function abreviaturaValida(texto: string): boolean {
@@ -116,7 +118,9 @@ export function choqueDeAbreviatura(
 ): string | null {
   const a = normalizarAbreviatura(abreviatura);
   return (
-    servicios.find((s) => !s.quitado && s.id !== propioId && s.abreviatura === a)?.nombre ?? null
+    servicios.find(
+      (s) => !s.quitado && s.id !== propioId && s.abreviatura.toUpperCase() === a.toUpperCase(),
+    )?.nombre ?? null
   );
 }
 

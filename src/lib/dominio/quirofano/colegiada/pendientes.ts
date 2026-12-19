@@ -9,8 +9,6 @@
 import { edadAproximada, validarAgregado } from "../../agregado";
 import { textoParaMostrar } from "../cie";
 import { esTipoSangre, type Sangre } from "../sangre";
-import type { TurnoQuirurgico } from "../tiempo";
-import { ocupadasDe, ventanaDe, type TableroColegiado } from "./tablero";
 
 export interface PendienteColegiada {
   id: string;
@@ -262,63 +260,5 @@ export function pistaAgregado(
 export const agregadoValido = (agregado: string, hoy: string) =>
   validarAgregado(agregado, Number(hoy.slice(0, 4))).valido;
 
-/* ── Elegir la hora al programar ─────────────────────────────────────────── */
-
-export interface HoraPosible {
-  inicio: number;
-  /** Menos tiempo de preparación de sala antes o después; termina después del turno. */
-  avisos: ("preparacion" | "turno")[];
-}
-
-/**
- * Las horas de inicio (cada 15 minutos, dentro del turno) en que esa duración cabe sin encimarse
- * con nada de la sala (de cualquier servicio). Poca preparación y pasarse del turno solo avisan,
- * como en la base (regla de oro: lo único que bloquea es encimarse).
- */
-export function horasPosibles(
-  t: Pick<TableroColegiado, "cirugias" | "turnos" | "preparacionMin">,
-  salaId: string,
-  fecha: string,
-  turno: TurnoQuirurgico,
-  duracionMin: number,
-): HoraPosible[] {
-  const v = ventanaDe(t, turno);
-  if (!v || duracionMin <= 0) return [];
-  const ocupadas = ocupadasDe(t, salaId, fecha);
-  const out: HoraPosible[] = [];
-  for (let m = v.inicio; m < v.fin; m += 15) {
-    const fin = m + duracionMin;
-    if (ocupadas.some((o) => m < o.fin && o.inicio < fin)) continue;
-    const avisos: HoraPosible["avisos"] = [];
-    const cerca = ocupadas.some(
-      (o) =>
-        (o.fin <= m && m - o.fin < t.preparacionMin) ||
-        (o.inicio >= fin && o.inicio - fin < t.preparacionMin),
-    );
-    if (cerca) avisos.push("preparacion");
-    if (fin > v.fin) avisos.push("turno");
-    out.push({ inicio: m, avisos });
-  }
-  return out;
-}
-
-/**
- * La hora que se propone: la pedida (donde se soltó) si cabe sin avisos; si no, la primera sin
- * avisos desde ahí; si no, la primera sin avisos del turno (el primer momento libre con su
- * preparación); si no, la pedida o la primera que cabe.
- */
-export function horaPropuesta(
-  horas: readonly HoraPosible[],
-  pedida?: number | null,
-): number | null {
-  if (!horas.length) return null;
-  const limpia = (h: HoraPosible) => !h.avisos.length;
-  if (pedida != null) {
-    const despues = horas.find((h) => h.inicio >= pedida && limpia(h));
-    if (despues) return despues.inicio;
-  }
-  const primera = horas.find(limpia);
-  if (primera) return primera.inicio;
-  if (pedida != null && horas.some((h) => h.inicio === pedida)) return pedida;
-  return horas[0].inicio;
-}
+/** Tiempos de sala del formulario corto («Anotar cirugía»), en minutos. */
+export const DURACIONES_CORTO = [30, 45, 60, 90, 120, 150, 180, 240] as const;

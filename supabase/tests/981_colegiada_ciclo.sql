@@ -503,7 +503,7 @@ declare
   lb date := pg_temp.lunes('a2') + 14;
   x record;
 begin
-  for x in select * from (values ('11', '21', 'a1', 'b1', 'sa', l + 1, 'URO'), ('12', '22', 'a1', 'b1', 'sa', l + 2, 'GIN'),
+  for x in select * from (values ('11', '21', 'a1', 'b1', 'sa', l + 1, 'URO'), ('12', '22', 'a1', 'b1', 'sa', l + 2, 'GyO'),
                                  ('13', '23', 'a1', 'b1', 'sa', l + 8, 'URO'), ('14', '24', 'a2', 'b2', 'sb', lb + 1, 'URO'))
                     v (k, p, un, sv, sala, fecha, ab) loop
     insert into public.cirugias_otros_servicios (id, unidad_id, servicio_id, servicio_hospital_id, paciente_nombre)

@@ -15,6 +15,13 @@ import { describe, expect, it } from "vitest";
 const RAIZ = fileURLToPath(new URL("../..", import.meta.url));
 
 /** Acciones concedidas a authenticated que src/ todavía no llama, con su razón. */
+// El tablero colegiado por horas (0985–0988) se retiró con la mesa de la colegiada (1150–1180,
+// docs/especificacion/quirofano-colegiada-mesa.md): sus escrituras quedan en la base, sin pantalla,
+// hasta retirarlas en una migración (las pruebas SQL de 985 y 990 aún las usan).
+const MESA_RETIRO =
+  "tablero colegiado por horas retirado con la mesa de la colegiada (1150–1180); la función queda " +
+  "concedida y probada (supabase/tests/985_*, 990_*) hasta retirarla en una migración";
+
 const SIN_LLAMADA_EN_SRC = {
   fn_tomar_turno: "kiosko de turnos de atención (0031): el bloque aún no tiene pantalla",
   fn_reconstruir_fotos_ocupacion:
@@ -26,6 +33,17 @@ const SIN_LLAMADA_EN_SRC = {
   fn_restablecer_pin:
     "«Restablecer PIN» ya no existe (especificación de Acceso §7): Jefatura › Accesos lo retiró de " +
     "la interfaz; la función sigue concedida hasta que la transición retire las de 0802",
+  fn_cargar_colegiada: MESA_RETIRO,
+  fn_mover_colegiada: MESA_RETIRO,
+  fn_intercambiar_colegiada: MESA_RETIRO,
+  fn_recorrer_colegiada: MESA_RETIRO,
+  fn_cancelar_colegiada: MESA_RETIRO,
+  fn_guardar_compromiso: MESA_RETIRO,
+  fn_marcar_asistencia: MESA_RETIRO,
+  fn_anotar_suspendida: MESA_RETIRO,
+  fn_anular_suspendida: MESA_RETIRO,
+  fn_solicitar_cambio: MESA_RETIRO,
+  fn_resolver_cambio: MESA_RETIRO,
 };
 
 function listaBlanca() {

@@ -163,7 +163,7 @@ test.describe("Cola de consulta externa en «Mi servicio» (1280)", () => {
     const hoja = page.getByRole("dialog", { name: "Programar" });
     await expect(hoja).toBeVisible();
     await hoja
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "2 h", exact: true })
       .click();
     await hoja.getByRole("button", { name: "Programar", exact: true }).click();

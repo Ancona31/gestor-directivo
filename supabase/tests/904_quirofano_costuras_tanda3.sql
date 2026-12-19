@@ -151,14 +151,14 @@ begin
   assert app.fn_estrenar_quirofano() = pg_temp.u('b1');
   perform pg_temp.guardar('s1', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala 1', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'TyO')), null));
   perform app.fn_configurar_vigencias_externa(6, 1, 3, 20, null);
   assert (app.vigencias_externa() ->> 'vpa')::integer = 1;
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert app.fn_estrenar_quirofano() = pg_temp.u('b2');
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala B', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'TyO')), null));
   assert (app.vigencias_externa() ->> 'vpa')::integer = 3;
 end $$;
 

@@ -1,0 +1,251 @@
+import { randomBytes } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { colisiones } from "./apoyo/colisiones";
+import {
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * P5 · Configuración de la colegiada (Configuración › Quirófano › Mesa de la colegiada), contra el
+ * Supabase local con datos ficticios. El jefe titular del anfitrión es moderador de fábrica. Cada
+ * prueba siembra su propio hospital. Sin depender de la hora: las fechas que se revisan son de la
+ * semana siguiente.
+ *  - Cambiar «2.º no antes de» del hospital cambia el horario con que la mesa calcula los espacios.
+ *  - Una sala con horario propio (y «Restablecer al del hospital»); abrir y cerrar días × turnos.
+ *  - El icono elegido aparece en el chip del servicio; servicios de apoyo nuevos y quitados.
+ *  - Reglas: espacios por turno.
+ *  - 1280 y 390 px, claro y oscuro, sin desplazamiento de lado ni textos encimados.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(180_000);
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+const RUTA = "/configuracion/quirofano/mesa";
+const CAPTURAS = process.env.MESA_CAPTURAS;
+
+const uuid = (v: string) => {
+  if (!/^[0-9a-f-]{36}$/.test(v)) throw new Error(`id inválido: ${v}`);
+  return v;
+};
+
+interface Escenario {
+  j: Jefatura;
+  unidadId: string;
+  salaId: string;
+  lunes: string;
+}
+
+/** Jefe (moderador de fábrica), el quirófano estrenado y una sala de la colegiada (tres turnos). */
+async function sembrar(): Promise<Escenario> {
+  const j = await sembrarJefatura();
+  const servicioId = uuid(j.servicioId);
+  const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
+  psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${unidadId}', '${servicioId}');
+        select app.quirofano_sembrar('${unidadId}', '${servicioId}');`);
+  const salaId = uuid(
+    psql(`with s as (
+            insert into public.salas (unidad_id, servicio_id, nombre, turnos, opera_fin_de_semana)
+            values ('${unidadId}', '${servicioId}', 'Sala 1', '{matutino,vespertino,nocturno}', true)
+            returning id)
+          insert into public.sala_semana_tipo (unidad_id, servicio_id, sala_id, dia_semana, turno, asignacion)
+          select '${unidadId}', '${servicioId}', s.id, d, t, 'colegiada'
+            from s, generate_series(1, 7) d, unnest(enum_range(null::public.turno_quirurgico)) t
+          returning sala_id`).split("\n")[0],
+  );
+  const lunes = psql(
+    `select app.hoy_de_la_unidad('${unidadId}') + (8 - extract(isodow from app.hoy_de_la_unidad('${unidadId}'))::int)`,
+  );
+  return { j, unidadId, salaId, lunes };
+}
+
+async function entrar(page: Page, j: Jefatura) {
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+  await page.goto(RUTA);
+  await expect(page.getByRole("heading", { name: "Horario del hospital" })).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+async function sinDesplazamientoLateral(page: Page) {
+  const ancho = await page.evaluate(() => ({
+    doc: document.documentElement.scrollWidth,
+    vista: document.documentElement.clientWidth,
+  }));
+  expect(ancho.doc).toBeLessThanOrEqual(ancho.vista);
+}
+
+async function capturar(page: Page, nombre: string, completa = true) {
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/${nombre}.png`, fullPage: completa });
+}
+
+test.describe("escritorio 1280", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("horario del hospital, sala con horario propio, días y reglas", async ({ page }) => {
+    const e = await sembrar();
+    await entrar(page, e.j);
+    await sinDesplazamientoLateral(page);
+    await capturar(page, "configuracion-1280-claro");
+
+    // «2.º no antes de» del matutino entre semana: 10:00 → 09:30.
+    await page
+      .getByRole("combobox", { name: "Matutino: 2.º no antes de", exact: true })
+      .selectOption("09:30");
+    await page.getByRole("button", { name: "Guardar horario" }).click();
+    await expect(page.getByText("Horario del hospital guardado")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Guardar horario" })).toHaveCount(0);
+    // La mesa ya calcula con él: el espacio 2 del matutino de un martes empieza a las 09:30.
+    expect(
+      psql(
+        `select s from app.mesa_horario('${e.unidadId}', '${e.salaId}', '${e.lunes}'::date + 1, 'matutino')`,
+      ),
+    ).toBe("570");
+    // Un horario que no vale no se guarda: dice por qué.
+    await page
+      .getByRole("combobox", { name: "Vespertino: fin aprovechable", exact: true })
+      .selectOption("15:30");
+    await expect(
+      page.getByRole("alert").filter({ hasText: "va después de la primera cirugía" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Guardar horario" })).toBeVisible();
+    await page.getByRole("button", { name: "Descartar" }).click();
+
+    // Sala 1 con horario propio: primera cirugía a las 07:30 (al abrir el turno en papel).
+    const sala = page.getByRole("article", { name: "Sala 1" });
+    // El radio va bajo su etiqueta (control segmentado): se marca directo.
+    await sala.getByRole("radio", { name: "Horario propio" }).check({ force: true });
+    await sala
+      .getByRole("combobox", { name: "Sala 1 · Matutino: primera cirugía" })
+      .selectOption("07:30");
+    await sala
+      .getByRole("combobox", { name: "Sala 1 · Matutino: 2.º no antes de" })
+      .selectOption("09:00");
+    await sala.getByRole("button", { name: "Guardar horario propio" }).click();
+    await expect(sala.locator(".cm-insignia")).toHaveText("Horario propio");
+    expect(
+      psql(
+        `select p || ':' || s from app.mesa_horario('${e.unidadId}', '${e.salaId}', '${e.lunes}'::date + 1, 'matutino')`,
+      ),
+    ).toBe("450:540");
+    await capturar(page, "configuracion-sala-propia");
+    await sala.getByRole("button", { name: "Restablecer al del hospital" }).click();
+    await expect(sala.locator(".cm-insignia")).toHaveText("Igual que el hospital");
+    expect(
+      psql(
+        `select count(*) from public.mesa_horarios where sala_id = '${e.salaId}' and anulado_en is null`,
+      ),
+    ).toBe("0");
+
+    // Cerrar el lunes nocturno y volverlo a abrir.
+    const lunNoche = sala.getByRole("button", { name: /^lunes nocturno: abierto/ });
+    await lunNoche.click();
+    await expect(sala.getByRole("button", { name: /^lunes nocturno: cerrado/ })).toBeVisible();
+    expect(
+      psql(`select asignacion from app.tramos_de_la_unidad('${e.unidadId}', '${e.lunes}', '${e.lunes}', '${e.salaId}')
+             where turno = 'nocturno'`),
+    ).toBe("sin_turno");
+    await sala.getByRole("button", { name: /^lunes nocturno: cerrado/ }).click();
+    await expect(sala.getByRole("button", { name: /^lunes nocturno: abierto/ })).toBeVisible();
+
+    // Solo dos servicios pueden usarla.
+    await sala.getByRole("button", { name: /^URO \(/ }).click();
+    await expect(sala.getByRole("button", { name: /^URO \(/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(sala.getByRole("button", { name: "Todos" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await sala.getByRole("button", { name: "Todos" }).click();
+    await expect(sala.getByRole("button", { name: "Todos" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // Reglas: 3 espacios por turno.
+    await page.getByRole("button", { name: "Aumentar Espacios por turno" }).click();
+    await expect
+      .poll(() =>
+        psql(
+          `select espacios_por_turno from public.quirofano_unidad where unidad_id = '${e.unidadId}'`,
+        ),
+      )
+      .toBe("3");
+  });
+
+  test("iconos y servicios de apoyo", async ({ page }) => {
+    const e = await sembrar();
+    await entrar(page, e.j);
+    // TyO nace con el hueso roto; se cambia por la llama buscando «quemados» sin acentos.
+    const ort = page.locator('[data-servicio-icono="TyO"]');
+    await expect(ort.locator('svg[data-icono="fractura"]')).toBeVisible();
+    await ort.click();
+    const hoja = page.getByRole("dialog", { name: /Icono de Traumatología/ });
+    await expect(hoja).toBeVisible();
+    await hoja.getByRole("searchbox", { name: "Buscar icono" }).fill("QUEMADOS");
+    await expect(hoja.locator("[data-icono-opcion]")).toHaveCount(1);
+    await capturar(page, "selector-icono-busqueda", false);
+    await hoja.getByRole("button", { name: "Llama (quemados)" }).click();
+    await expect(ort.locator('svg[data-icono="llama"]')).toBeVisible();
+    expect(
+      psql(
+        `select icono from public.servicios_hospital where unidad_id = '${e.unidadId}' and abreviatura = 'TyO'`,
+      ),
+    ).toBe("llama");
+    // «Sin icono»: quedan las siglas.
+    await ort.click();
+    await page
+      .getByRole("dialog", { name: /Icono de Traumatología/ })
+      .getByRole("button", { name: /Sin icono/ })
+      .click();
+    await expect(ort.locator("svg[data-icono]")).toHaveCount(0);
+
+    // Servicio de apoyo nuevo y quitarlo (no se borra: deja de responder compromisos).
+    const nombre = `Lavandería ${randomBytes(2).toString("hex")}`;
+    await page.getByRole("button", { name: "Agregar servicio de apoyo" }).click();
+    const agregar = page.getByRole("dialog", { name: "Agregar servicio de apoyo" });
+    await agregar.getByLabel("Nombre").fill(nombre);
+    await agregar.getByLabel("Siglas (opcional)").fill("Lav");
+    await agregar.getByRole("button", { name: `Agregar ${nombre}` }).click();
+    const fila = page.locator('[data-apoyo="Lav"]');
+    await expect(fila).toContainText(nombre);
+    await fila.getByRole("button", { name: "Quitar" }).click();
+    await expect(fila).toHaveCount(0);
+    expect(
+      psql(`select responde_compromisos::text || (quitado_en is null)::text from public.servicios_hospital
+             where unidad_id = '${e.unidadId}' and abreviatura = 'Lav'`),
+    ).toBe("falsetrue");
+  });
+});
+
+for (const tema of ["light", "dark"] as const) {
+  test.describe(`teléfono 390 · ${tema === "light" ? "claro" : "oscuro"}`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, colorScheme: tema });
+
+    test("sin desplazamiento de lado ni encimados", async ({ page }) => {
+      const e = await sembrar();
+      await entrar(page, e.j);
+      await sinDesplazamientoLateral(page);
+      expect(await colisiones(page, "[data-configuracion-mesa]")).toEqual([]);
+      await capturar(page, `configuracion-390-${tema === "light" ? "claro" : "oscuro"}`);
+      await page.locator('[data-servicio-icono="TyO"]').click();
+      const hoja = page.getByRole("dialog", { name: /Icono de Traumatología/ });
+      await expect(hoja).toBeVisible();
+      await sinDesplazamientoLateral(page);
+      expect(await colisiones(page)).toEqual([]);
+      await capturar(page, `selector-icono-390-${tema === "light" ? "claro" : "oscuro"}`, false);
+    });
+  });
+}

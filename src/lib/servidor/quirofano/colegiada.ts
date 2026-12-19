@@ -6,6 +6,8 @@ import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { origenPublico } from "@/lib/servidor/origen";
 import { trasCerrarColegiada, type EnlaceTrasCierre } from "./envio-enlace";
 import * as casos from "@/lib/datos/quirofano/colegiada-operaciones";
+import { leerPanelPersonas } from "@/lib/datos/quirofano/colegiada-directorio";
+import { cerrarJunta as cerrarJuntaMesa } from "@/lib/datos/quirofano/mesa/operaciones";
 import type { CambiosJunta, Resultado } from "@/lib/datos/quirofano/colegiada-operaciones";
 import type { EstadoColegiada } from "@/lib/dominio/quirofano/ciclo";
 
@@ -88,4 +90,28 @@ export async function cerrarColegiadaAccion(
   // (envio-enlace.ts). Nunca tumba el cierre.
   const enlace = await trasCerrarColegiada(cliente, cicloId, origenPublico(await headers()));
   return { ok: true, autorizadas: r.autorizadas, enlace };
+}
+
+/* ── Mesa de la colegiada: lo que necesita la dirección pública de la app ──────────────────────── */
+
+/**
+ * Cerrar la junta desde la mesa (paso 5): lo apartado y propuesto queda confirmado y se congela el
+ * acta; como el cierre del ciclo, deja creado el enlace público con su envío encargado (si el
+ * moderador no lo apagó). El enlace nunca tumba el cierre.
+ */
+export async function cerrarJuntaMesaAccion(d: Parameters<typeof cerrarJuntaMesa>[1]) {
+  const cliente = await clienteServidor();
+  const r = await cerrarJuntaMesa(cliente, d);
+  if (r.ok) await trasCerrarColegiada(cliente, d.cicloId, origenPublico(await headers()));
+  return r;
+}
+
+/**
+ * El directorio de la colegiada y los datos de la hoja de códigos de Acceso (hospital y su dirección
+ * fija) para la junta: «Agregar del directorio», «Agregar persona nueva» (su QR abre en el teléfono
+ * de la persona con la dirección pública) y la persona de un compromiso. Solo el moderador.
+ */
+export async function leerDirectorioJuntaAccion() {
+  const origen = origenPublico(await headers());
+  return leerPanelPersonas(await clienteServidor(), origen).catch(() => null);
 }

@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   agregadoValido,
-  horaPropuesta,
-  horasPosibles,
   limpiarAgregado,
   misPendientesDeLaBase,
   ordenarPendientes,
@@ -127,28 +125,5 @@ describe("agregado: las reglas de Piso", () => {
     expect(pistaAgregado("1F2030OR", "2026-12-17").tono).toBe("error");
     expect(agregadoValido("1F2030OR", "2026-12-17")).toBe(false);
     expect(agregadoValido("1F1990OR", "2026-12-17")).toBe(true);
-  });
-});
-
-describe("la hora al programar", () => {
-  const t = {
-    preparacionMin: 45,
-    turnos: [{ turno: "matutino", inicio: "08:00", fin: "14:00" }],
-    cirugias: [{ id: "x", salaId: "s1", fecha: "2026-12-21", inicioMin: 600, duracionMin: 120 }],
-  } as unknown as Parameters<typeof horasPosibles>[0];
-  it("solo las horas en que cabe sin encimarse, con sus avisos", () => {
-    const h = horasPosibles(t, "s1", "2026-12-21", "matutino", 90);
-    expect(h.map((x) => x.inicio)).not.toContain(540); // 09:00 a 10:30 se encima
-    expect(h.find((x) => x.inicio === 480)?.avisos).toEqual(["preparacion"]);
-    expect(h.find((x) => x.inicio === 765)?.avisos).toEqual(["turno"]);
-  });
-  it("propone la hora pedida o el primer momento libre con su preparación", () => {
-    const h = horasPosibles(t, "s1", "2026-12-21", "matutino", 60);
-    expect(horaPropuesta(h, null)).toBe(480);
-    expect(horaPropuesta(h, 540)).toBe(765); // 09:00 deja la sala sin preparar
-    // Sin ninguna limpia: la pedida si cabe.
-    const sucias = horasPosibles(t, "s1", "2026-12-21", "matutino", 90);
-    expect(horaPropuesta(sucias, 765)).toBe(765);
-    expect(horaPropuesta([], null)).toBeNull();
   });
 });

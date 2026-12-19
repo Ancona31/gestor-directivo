@@ -12,8 +12,8 @@ export const metadata: Metadata = { title: "Actas y enlace de la colegiada" };
 
 /**
  * Actas y enlace público de la colegiada (E4C) para quien no llega a la configuración del
- * quirófano (el moderador sin jefatura y la gente de la colegiada): imprimir el acta y sus anexos;
- * el moderador además genera el anexo, sube la foto del acta firmada y maneja el enlace público.
+ * quirófano (el moderador sin jefatura): imprimir el acta y sus anexos, generar el anexo, subir la
+ * foto del acta firmada y manejar el enlace público. Desde P4 (mesa) solo los moderadores.
  */
 export default function Pagina() {
   return (
@@ -35,7 +35,13 @@ async function Contenido() {
   const estado = await leerEstadoColegiada(cliente).catch(() => null);
   return (
     <MarcoQuirofanoColegiada titulo="Actas y enlace" actual="actas">
-      {estado?.estrenado ? (
+      {estado?.estrenado && !estado.moderador ? (
+        <EstadoVacio
+          icono="candado"
+          titulo="Solo para moderadores"
+          descripcion="El acta de la junta la imprimen los moderadores."
+        />
+      ) : estado?.estrenado ? (
         <ActasYEnlace cliente={cliente} estado={estado} />
       ) : (
         <EstadoVacio

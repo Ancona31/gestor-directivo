@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CicloColegiada } from "@/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada";
 import { CicloVivo } from "@/componentes/quirofano/EncabezadoCiclo";
-import { EntradaTableroColegiado } from "@/componentes/quirofano/EntradaTableroColegiado";
+import { MisCompromisos } from "@/componentes/quirofano/mesa/apoyo/MisCompromisos";
+import { EntradaMesa } from "@/componentes/quirofano/mesa/EntradaMesa";
 import { InicioMedicoColegiada } from "@/componentes/quirofano/pendientes/InicioMedicoColegiada";
 import { Esqueleto } from "@/componentes/ui";
 import { esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
@@ -13,6 +14,8 @@ import { leerAccesoDeLaColegiada } from "@/lib/datos/colegiada-acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { leerMisPendientes } from "@/lib/datos/quirofano/colegiada-pendientes-operaciones";
+import { leerCompromisosMesa, leerMesaSemana } from "@/lib/datos/quirofano/mesa/lecturas";
+import { lunesDe } from "@/lib/dominio/quirofano/dia";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { origenPublico } from "@/lib/servidor/origen";
 import { AccesosQuirofanoModerador } from "./_quirofano/MarcoQuirofanoColegiada";
@@ -75,6 +78,16 @@ async function DeLaPersona({
     ciclo?.estrenado && contexto.grupo === "colegiada_medico"
       ? await leerMisPendientes(cliente).catch(() => null)
       : null;
+  // Mesa (P2): el servicio de apoyo ve solo sus compromisos de la semana y la mesa en lectura.
+  const apoyo =
+    ciclo?.estrenado && contexto.grupo === "colegiada_asistente"
+      ? await Promise.all([
+          leerMesaSemana(cliente, { lunes: ciclo.vigente?.semana ?? lunesDe(ciclo.hoy) }).catch(
+            () => null,
+          ),
+          leerCompromisosMesa(cliente).catch(() => null),
+        ])
+      : null;
   return (
     <VistaColegiada
       nombre={contexto.nombre}
@@ -86,11 +99,21 @@ async function DeLaPersona({
       filaMiAcceso={!(ciclo?.estrenado && pendientes)}
       quirofano={
         ciclo?.estrenado && pendientes ? (
+          // Su entrada a la mesa va dentro de su inicio («Abrir la mesa»): una sola.
           <InicioMedicoColegiada datos={pendientes} ciclo={ciclo} />
+        ) : apoyo ? (
+          <>
+            <CicloVivo inicial={ciclo!} controles={false} />
+            <MisCompromisos
+              lectura={apoyo[0]}
+              compromisos={apoyo[1]?.actuales ?? []}
+              zona={ciclo!.zona}
+            />
+          </>
         ) : ciclo?.estrenado ? (
           <>
             <CicloVivo inicial={ciclo} controles={false} />
-            <EntradaTableroColegiado />
+            <EntradaMesa />
           </>
         ) : undefined
       }
@@ -141,7 +164,7 @@ async function DelModerador({
         {/* E4C: personas, actas y enlace público de la colegiada. */}
         <AccesosQuirofanoModerador />
       </div>
-      <EntradaTableroColegiado detalle="Todas las salas, la junta, los compromisos y el cierre" />
+      <EntradaMesa detalle="Todas las salas, la junta, por autorizar, la oficial y el acta" />
     </ModeradorConPersonas>
   );
 }

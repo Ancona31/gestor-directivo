@@ -108,7 +108,7 @@ async function programarEnLaHoja(page: Page, material?: string) {
   // 1138: el paciente aún no tiene el código de su operación: la hoja lo pide primero.
   await elegirOperacionEnLaHoja(hoja);
   await hoja
-    .getByRole("group", { name: "Duración" })
+    .getByRole("group", { name: "Tiempo de sala" })
     .getByRole("button", { name: "2 h", exact: true })
     .click();
   if (material !== undefined) {

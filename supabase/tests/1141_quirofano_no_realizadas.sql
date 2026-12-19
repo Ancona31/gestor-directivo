@@ -164,12 +164,12 @@ begin
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('s1', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala 1', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'TyO')), null));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala B', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'TyO')), null));
   -- A: hoy 08:00 (2 h) se suspende; hoy 11:00 (1 h) se cancela; pasado mañana 08:00 se suspende (y
   -- se lleva a ayer); mañana 08:00 se suspende.
   perform pg_temp.cuenta(pg_temp.u('f1'));
@@ -281,7 +281,7 @@ begin
   x := pg_temp.de(t, 'no_realizadas', pg_temp.k('p1'));
   assert x ->> 'estado' = 'suspendida' and x ->> 'fecha' = h::text and (x ->> 'inicio_min')::integer = 480
          and (x ->> 'sala_id')::uuid = pg_temp.k('s1') and (x ->> 'duracion_min')::integer = 120
-         and (x ->> 'servicio_hospital_id')::uuid = pg_temp.sh('a1', 'ORT')
+         and (x ->> 'servicio_hospital_id')::uuid = pg_temp.sh('a1', 'TyO')
          and not (x ->> 'movible')::boolean
          and (x -> 'no_realizada' ->> 'del_servicio')::boolean
          and x -> 'no_realizada' ->> 'causa_texto' = 'Material · falta de insumos', x::text;

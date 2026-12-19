@@ -1,5 +1,6 @@
 "use client";
 
+import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { useRouter } from "next/navigation";
 import { forwardRef, useEffect, useRef, useState, type FormEvent } from "react";
 import { Boton, Icono, Interruptor, Notificacion } from "@/componentes/ui";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/dominio/quirofano/cie";
 import {
   agregadoValido,
+  DURACIONES_CORTO,
   limpiarAgregado,
   pistaAgregado,
   type PendienteColegiada,
@@ -23,7 +25,6 @@ import {
   pistaNssQuirofano,
   validarNssQuirofano,
 } from "@/lib/dominio/quirofano/nss";
-import { DURACIONES_CORTO } from "@/lib/dominio/quirofano/colegiada/tablero";
 import { TIPOS_SANGRE, tipoVisible, type TipoSangre } from "@/lib/dominio/quirofano/sangre";
 import { duracionCorta } from "@/lib/dominio/quirofano/tiempo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
@@ -31,7 +32,7 @@ import {
   buscarCie10ColegiadaAccion,
   buscarCie9ColegiadaAccion,
   sugerirProcedimientoColegiadaAccion,
-} from "@/lib/servidor/quirofano/colegiada-tablero";
+} from "@/lib/servidor/quirofano/colegiada-buscadores";
 import {
   anotarPendienteAccion,
   editarPendienteAccion,
@@ -186,7 +187,7 @@ function vistaPrevia(f: Formulario, id: string): PendienteColegiada {
  * tres pasos SIN fecha con los campos del formulario corto (paciente con NSS de 10 dígitos y el
  * agregado que calcula la edad, como el ingreso de Piso; diagnóstico CIE-10 y operación CIE-9 con
  * los buscadores de siempre y su «Complemento»; cirujano, duración, material y sangre). Al guardar,
- * «Anotada» con «Anotar otra» (conserva el cirujano), «Ir al tablero» y «Volver al inicio». El
+ * «Anotada» con «Anotar otra» (conserva el cirujano), «Ir a la mesa» y «Volver al inicio». El
  * mismo embudo edita.
  */
 export function EmbudoPendiente({
@@ -303,7 +304,7 @@ export function EmbudoPendiente({
             <Icono nombre="cheque" tamano={32} grosor={2.6} />
           </div>
           <h2>Anotada</h2>
-          <p>Después le asignas día y hora en el tablero colegiado.</p>
+          <p>Después le apartas un espacio en la mesa de la colegiada.</p>
           <div className="qp-sec">
             <div className="qp-pend" style={{ paddingRight: 16 }}>
               <div className="qp-cp">
@@ -330,11 +331,11 @@ export function EmbudoPendiente({
             <Boton
               ancho="completo"
               variante="gris"
-              onClick={() => router.push(`${RUTA_TABLERO}?pendientes=1`)}
+              onClick={() => router.push(RUTA_TABLERO)}
               data-ir-tablero=""
             >
               <Icono nombre="columnas" tamano={18} />
-              Ir al tablero
+              Ir a la mesa
             </Boton>
           </div>
           <EnlaceTransicion
@@ -378,8 +379,8 @@ export function EmbudoPendiente({
         <div className="qp-guia">
           <Icono nombre="info" tamano={18} />
           <span>
-            <b>Anota tu cirugía aquí.</b> No lleva fecha: después le asignas día y hora en el
-            tablero colegiado.
+            <b>Anota tu cirugía aquí.</b> No lleva fecha: después le apartas un espacio en la mesa
+            de la colegiada.
           </span>
         </div>
       )}
@@ -575,8 +576,11 @@ export function EmbudoPendiente({
               ) : null}
             </div>
             <div className="qp-campo">
-              <span className="qp-k">Duración estimada</span>
-              <div className="qp-quick" role="group" aria-label="Duración">
+              <span className="qp-k">
+                {ETIQUETA_TIEMPO_SALA}
+                <small>{AYUDA_TIEMPO_SALA}</small>
+              </span>
+              <div className="qp-quick" role="group" aria-label={ETIQUETA_TIEMPO_SALA}>
                 {DURACIONES_CORTO.map((d) => (
                   <button
                     key={d}

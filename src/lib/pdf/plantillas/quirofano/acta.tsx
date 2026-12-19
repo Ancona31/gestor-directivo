@@ -35,7 +35,7 @@ type Estilo = Styles[string];
 const REJ = 0.35;
 const t = (x: Estilo): Estilo => ({ fontFamily: FUENTE, lineHeight: 1.25, ...x });
 
-function Seccion({ p, children }: { p: Paleta; children: ReactNode }) {
+export function Seccion({ p, children }: { p: Paleta; children: ReactNode }) {
   return (
     <Text
       minPresenceAhead={40}
@@ -52,12 +52,12 @@ function Seccion({ p, children }: { p: Paleta; children: ReactNode }) {
   );
 }
 
-interface Columna {
+export interface Columna {
   titulo: string;
   ancho: number;
 }
 
-function Tabla({
+export function Tabla({
   p,
   columnas,
   filas,
@@ -126,7 +126,7 @@ function Tabla({
   );
 }
 
-function Lineas({ partes }: { partes: (string | null | false)[] }) {
+export function Lineas({ partes }: { partes: (string | null | false)[] }) {
   const l = partes.filter(Boolean) as string[];
   return (
     <View>
@@ -171,7 +171,7 @@ function filaCirugia(c: CirugiaColegiada): ReactNode[] {
   ];
 }
 
-function Firmas({
+export function Firmas({
   p,
   nombres,
 }: {

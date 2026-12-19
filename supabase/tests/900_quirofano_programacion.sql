@@ -220,13 +220,13 @@ begin
   assert app.fn_estrenar_quirofano() = pg_temp.u('b1');
   perform pg_temp.guardar('s1', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala 1', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'TyO')), null));
   perform pg_temp.guardar('s2', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 2'), null));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert app.fn_estrenar_quirofano() = pg_temp.u('b2');
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala B', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'TyO')), null));
 end $$;
 reset role;
 -- E4B (0986): en salas colegiadas y huecos disponibles solo se carga en la carga preliminar de la
@@ -369,7 +369,7 @@ begin
   assert pg_temp.error_de(format($q$insert into public.programaciones_quirofano (unidad_id, servicio_id,
       servicio_hospital_id, sala_id, fecha, turno, inicio, fin, cirugia_id, estado)
       values (%L, %L, %L, %L, %L, 'matutino', %L, %L, %L, 'programada')$q$,
-      pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.sh('a1', 'ORT'), pg_temp.k('s1'), d,
+      pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.sh('a1', 'TyO'), pg_temp.k('s1'), d,
       pg_temp.t('a1', d, 540), pg_temp.t('a1', d, 600), pg_temp.u('81'))) like '23P01:%';
 end $$;
 set local role authenticated;
@@ -472,9 +472,9 @@ insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, origen, es
   (pg_temp.u('85'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('72'), 'externa', 'programada');
 insert into public.programaciones_quirofano (id, unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno,
                                              inicio, fin, cirugia_id, estado) values
-  (pg_temp.u('61'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.sh('a1', 'ORT'), pg_temp.k('s1'), pg_temp.hoy('a1'),
+  (pg_temp.u('61'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.sh('a1', 'TyO'), pg_temp.k('s1'), pg_temp.hoy('a1'),
    'nocturno', pg_temp.t('a1', pg_temp.hoy('a1'), 1380), pg_temp.t('a1', pg_temp.hoy('a1'), 1410), pg_temp.u('84'), 'programada'),
-  (pg_temp.u('62'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.sh('a1', 'ORT'), pg_temp.k('s1'), pg_temp.hoy('a1') - 2,
+  (pg_temp.u('62'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.sh('a1', 'TyO'), pg_temp.k('s1'), pg_temp.hoy('a1') - 2,
    'matutino', pg_temp.t('a1', pg_temp.hoy('a1') - 2, 480), pg_temp.t('a1', pg_temp.hoy('a1') - 2, 540), pg_temp.u('85'), 'programada');
 update public.cirugias set programacion_actual_id = pg_temp.u('61') where id = pg_temp.u('84');
 update public.cirugias set programacion_actual_id = pg_temp.u('62') where id = pg_temp.u('85');

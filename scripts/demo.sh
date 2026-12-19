@@ -2,6 +2,7 @@
 # Corre la demo de datos ficticios (supabase/demo/) contra una base.
 #
 #   scripts/demo.sh sembrar   siembra (o completa) la demo; idempotente
+#   scripts/demo.sh mesa      siembra (o completa) SOLO la mesa de la colegiada; idempotente
 #   scripts/demo.sh retirar   deja fuera de la vista lo sembrado (ver supabase/demo/retirar.sql)
 #   scripts/demo.sh vaciar    borra TODOS los pacientes y lo que cuelga de ellos, en todas las
 #                             unidades; conserva personal, camas, guardias y configuración (ver
@@ -73,9 +74,10 @@ case "$ACCION" in
     exit 0
     ;;
   sembrar) GUION="$RAIZ/supabase/demo/sembrar.sql" ;;
+  mesa) GUION="$RAIZ/supabase/demo/mesa.sql" ;;
   retirar) GUION="$RAIZ/supabase/demo/retirar.sql" ;;
   vaciar) GUION="$RAIZ/supabase/demo/vaciar-pacientes.sql" ;;
-  *) echo "uso: $0 sembrar|retirar|vaciar|simular|lecturas" >&2; exit 2 ;;
+  *) echo "uso: $0 sembrar|mesa|retirar|vaciar|simular|lecturas" >&2; exit 2 ;;
 esac
 
 # Objetos de los buckets clínicos que ya no tienen fila en public.archivos (tras vaciar: todos).

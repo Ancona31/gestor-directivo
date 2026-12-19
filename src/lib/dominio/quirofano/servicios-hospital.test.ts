@@ -10,8 +10,10 @@ import {
 
 describe("abreviatura (única en el hospital, 2 a 4 letras)", () => {
   it("se normaliza y se valida", () => {
-    expect(normalizarAbreviatura(" qx ")).toBe("QX");
-    expect(normalizarAbreviatura("gín")).toBe("GIN");
+    expect(normalizarAbreviatura(" QX ")).toBe("QX");
+    expect(normalizarAbreviatura("tyO")).toBe("TyO");
+    expect(normalizarAbreviatura("gín")).toBe("Gin");
+    expect(abreviaturaValida("TyO")).toBe(true);
     expect(abreviaturaValida("CEYE")).toBe(true);
     expect(abreviaturaValida("Q")).toBe(false);
     expect(abreviaturaValida("QUIRO")).toBe(false);

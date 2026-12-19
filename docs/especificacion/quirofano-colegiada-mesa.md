@@ -1,0 +1,169 @@
+# Especificación · Mesa de la colegiada (19-dic-2026)
+
+**Estado: construida (migraciones 1150–1185, piezas P0–P7).** Reemplaza, para la colegiada, a
+`quirofano-colegiada.md` §3–§6 (reparto por horas, «propuesto» por horas, arrastre e intercambio en
+el tablero colegiado, panel de la junta). El ciclo semanal, la configuración de juntas, las personas
+de la colegiada, el enlace público y Acceso siguen como dice ese documento. Lo marcado «Descartado» en
+`origen/colegiada.md` sigue sin construirse (firma en pantalla, ocultar el paciente entre servicios,
+clave en el enlace público, «por autorizar» como marca aparte del paciente de piso, la rejilla que se
+pinta). Maqueta aprobada: `scratchpad/maqueta-mesa-colegiada` v10 (capturas v8–v10). Lo que no venía
+decidido por Ángel va marcado **(supuesto)**.
+
+## 1. Qué es
+
+La colegiada se reparte en **espacios** en lugar de horas: una rejilla de salas × días × turnos. Cada
+turno nace con N espacios (2 de fábrica). Un jefe **aparta** un espacio con una cirugía de su cola; la
+hora sale sola por su lugar. En la junta el moderador acomoda, propone y cierra; lo apartado queda
+confirmado. Después del cierre, lo que cambie un jefe queda **por autorizar**.
+
+| Término | Significado |
+|---|---|
+| Turno | Matutino / Vespertino / Nocturno; sábado y domingo (jornada acumulada) se rotulan Mañana / Tarde / Noche. |
+| Espacio extra | El N+1 (N+2…) que aparece cuando los N están llenos y sobra **más** del umbral (180 min de fábrica). |
+| Turno completo | Una cirugía ocupa todo el turno; solo con el turno vacío. |
+| Tiempo de sala | Desde que entra el paciente hasta que la sala queda limpia (anestesia, cirugía, salida y aseo). |
+| Estados | Apartado (aro interior) · Propuesto (contorno punteado) · Confirmado (sólido) · Por autorizar (rayado y aro ámbar) · Lugar guardado (color del servicio atenuado, candado y flecha «pidió moverse a…»). |
+
+## 2. Quién entra por dónde (una entrada por rol)
+
+| Rol | Entrada | Qué ve |
+|---|---|---|
+| Jefe o suplente con cuenta (Argus) | Quirófano › Colegiada (`/quirofano/colegiada`) | La mesa con «Mi cola», «Me piden» y su contador. |
+| Moderador (jefe del anfitrión de fábrica, jefe de quirófano o de anestesiología) | Con jefatura: Quirófano › Colegiada. Sin jefatura: `/colegiada` › «Mesa de la colegiada» (`/colegiada/tablero`) | La mesa con el orden del día, presentes, por autorizar, oficial y ajustes. |
+| Médico de la colegiada (nombre y PIN) | `/colegiada` › «Abrir la mesa de la colegiada» (dentro de su inicio) | La misma mesa para su servicio; «Subir cirugía» lleva a «Anotar cirugía» (`/colegiada/anotar`). |
+| Servicio de apoyo (Banco de Sangre, CEyE, Almacén…) | `/colegiada` | «Mis compromisos» por fecha y «Ver la mesa» en lectura. |
+| Médico de base y residente | Quirófano › Mi servicio | No entran a la mesa; ven lo de su servicio (también lo apartado) en «Mi servicio». |
+
+Bajo 768 px la misma dirección monta la mesa de teléfono. Las direcciones de prueba de cada pieza
+(`/colegiada/mesa`, `/colegiada/autorizar`, `/quirofano/colegiada/junta`,
+`/quirofano/colegiada/compromisos`) llevan a la mesa. «Mi acceso» (`/colegiada/mi-acceso`) y lo de
+Acceso no cambian.
+
+## 3. Reglas de cálculo
+
+- **Horario por sala:** el del hospital o el «horario propio» de la sala, por jornada y turno: horario en
+  papel, primera cirugía, fin aprovechable y «2.º no antes de». Fábrica: M 07:30–14:00 (08:00 / 13:30 /
+  10:00), V 14:00–20:30 (15:00 / 20:30 / 17:00), N 20:30–07:00 (21:00 / 07:00 / 23:00). Solo sábado y
+  domingo son jornada acumulada **(supuesto: los festivos no cambian la jornada)**.
+- **Cadena:** el espacio 1 empieza a la primera cirugía; cada uno sigue al anterior; si el 1 está vacío,
+  el 2 empieza no antes de su hora. Lo que «Mi servicio» puso con hora queda fijo (relojito). Las horas se
+  muestran con minuto 59 (08:00–09:59) y se recalculan solas en cada cambio.
+- **Regla de la suma:** lo puesto debe terminar a más tardar en el fin aprovechable. El jefe no puede
+  pasarse («No cabe: terminaría a las…»); el moderador sí, con aviso naranja; «Proponer espacios» nunca
+  se pasa. Nunca se encima con el turno siguiente (la base lo rechaza).
+- **Espacio extra:** con los N llenos y sobrando más del umbral (estricto), aparece un «+» al final.
+- **Dónde se aparta:** la sala abre ese día y turno, admite al servicio (todos o su lista), y un tramo de
+  sala fija es solo de su servicio. El protocolo completo es requisito duro para todos.
+- El primero que toca un «+» gana; el otro ve «Ese espacio se acaba de ocupar».
+- **Código obligatorio (1185):** sin el código CIE-9 de la operación (y el CIE-10 si la estancia no lo
+  trae) no se aparta. Al elegir una cirugía de Piso sin código, la mesa lo pide ahí mismo con la pieza
+  de 1138 (código del catálogo y complemento) y luego la aparta; «Proponer espacios» la deja en la cola.
+- La mesa no muestra operadas aparte (siguen sólidas en su lugar), ni suspendidas ni canceladas (su
+  espacio queda libre).
+- En la pantalla compartida el paciente va con iniciales y edad («M.E.T. · 82 a»); el nombre completo
+  solo en la ficha (al tocar) y en la programación oficial impresa.
+- Quien mira y no puede apartar (jefe durante la junta, lectura, apoyo) ve los libres como libres
+  (contorno verde, sin «+») con el porqué en una burbuja.
+
+## 4. Apartar, proponer y pedir lugar
+
+- **Carga:** el jefe toca «+» → «Elige la cirugía» con su cola (qué cabe, qué falta, interruptor «Turno
+  completo» si el turno está vacío); un toque la aparta. El tiempo de sala viene de la cirugía; las de
+  Argus sin duración se prellenan del catálogo o 120 min y se ajustan con «− / +» de 15 min.
+- **Junta:** los jefes no apartan; el moderador toca «+» y elige de la cola del servicio en turno, o
+  «Proponer espacios» (borrador que se manda con «Enviar al jefe»). El jefe acepta o dice «Prefiero
+  otro»; si no acepta, decide el moderador y el acta lo registra; sin respuesta, se confirma al cerrar.
+- **Pedir este lugar** (carga): un jefe toca el chip de otro servicio y elige cuál de las suyas iría
+  ahí; se ve a dónde pasaría la del otro. El dueño acepta o no; aceptar mueve la suya al primer lugar
+  donde cabe. Una petición pendiente por cirugía **(supuesto: caduca al iniciar la junta)**.
+
+## 5. Requisitos
+
+Se ven y se palomean en la ficha y en el detalle de la cola:
+
+| Requisito | Bloquea apartar | Quién lo palomea |
+|---|---|---|
+| Valoración preoperatoria, de anestesia, laboratorios | Sí | Argus: se leen de Piso o de la solicitud de consulta externa. Otros servicios: el jefe de ese servicio **(supuesto: el moderador no palomea el protocolo de otro servicio)**. |
+| Material | No (aviso naranja si no está confirmado) | Su origen (solicitud de material). |
+| Donación de hemocomponentes | **No**; cumplida con 1 donador | El jefe del servicio y el moderador (Donadores 0 · 1 · 2). |
+
+Un apartado que deja de estar listo conserva su lugar con aviso; el moderador decide «Se queda»,
+«Cambiar por otra» o «Liberar».
+
+## 6. La junta (moderador)
+
+Orden del día en el panel izquierdo, con los pasos en la barra: 1 Junta pasada (compromisos de la junta
+anterior: Cumplido / No cumplido, y lo que quedó fuera) · 2 Lo apartado (por servicio y Equilibrio) ·
+3 Acomodo (servicio en turno, su cola, Proponer espacios) · 4 Compromisos (de esta junta por responsable)
+· 5 Cierre y acta (resumen, vista previa del acta y «Cerrar y generar el acta»). Al cerrar, lo apartado
+y propuesto queda confirmado, las aceptaciones pendientes se dan por aceptadas, se genera el acta y se
+crea el enlace público (con su envío encargado, si está encendido). Fuera de la junta el panel es
+«Turnos abiertos» (Equilibrio y colas); con la junta cerrada, arriba van el acta y la programación
+oficial.
+
+**Presentes:** quien abre la mesa durante la junta queda presente («En la app · HH:MM»); el moderador
+quita (no vuelve solo), vuelve a agregar, agrega del directorio o da de alta a una persona nueva (nombre,
+servicio —o uno nuevo «solo asiste»— y cargo): entra al directorio de la colegiada, queda «Alta en la
+junta» y se le muestra su QR y código de la hoja de códigos de Acceso para crear su PIN en su teléfono.
+
+**Compromisos:** solo el moderador los levanta, desde la ficha de la cirugía (o «General» desde la vista
+Compromisos). Responsable: un servicio de apoyo; persona opcional; rápidos («Sangre disponible»,
+«Material listo», «Cama de terapia», «Equipo», «Personal») o texto; para el día de la cirugía. El chip
+muestra cuántos tiene. La vista Compromisos filtra por responsable y por servicio quirúrgico. El
+servicio de apoyo ve solo los suyos.
+
+## 7. Después del cierre
+
+- Lo que un jefe aparta, mueve o libera queda **por autorizar**; al mover, su lugar anterior se guarda
+  (nadie lo toma) hasta que el moderador decide. El jefe no cambia la duración (el moderador sí). Lo
+  que hace un moderador entra directo y queda registrado. **(Supuesto:** en un turno de su sala fija el
+  jefe cambia directo).
+- Bandeja «Por autorizar» (panel derecho; en el teléfono del moderador, su pestaña): Autorizar / No
+  autorizar con motivo de un toque. Avisos dentro de la app al moderador y al jefe cuando se resuelve
+  (Telegram pausado).
+- **Programación oficial** (solo moderadores): PDF por día, sala y turno con horario, servicio,
+  paciente, código + complemento, cirujano y tiempo de sala; «Última impresión… · N cambios autorizados
+  desde entonces»; sin cambios se reimprime la misma.
+- **Acta** (solo moderadores la imprimen): asistentes con cómo se registraron, revisión de compromisos,
+  cirugías por servicio, la semana como quedó, cesiones, desacuerdos, compromisos nuevos, lo que quedó
+  fuera y firmas (en papel).
+
+## 8. Configuración (moderadores y la jefatura del anfitrión)
+
+Desde el botón de ajustes de la mesa (`/colegiada/configuracion`) o Configuración › Quirófano › Mesa:
+horario del hospital por jornada y turno, horario propio por sala, espacios por turno (1–6), umbral del
+espacio extra (0–720 min), días y turnos de cada sala, servicios permitidos por sala, servicios de apoyo
+que responden compromisos e icono y siglas de cada servicio (catálogo por categorías o «Sin icono»;
+siglas de 2 a 4 letras con las minúsculas del dueño: TyO, GyO, URO, CG, NCX, OFT, ORL…, que son las de
+fábrica desde 1185). Los iconos
+se ven en los chips (Semana, Día), la cola, el Equilibrio, Todos y los compromisos; en lo impreso solo
+siglas.
+
+## 9. «Mi servicio»
+
+Sigue por horas, con su arrastre. Lo apartado en la mesa aparece ahí a la hora que calculó la mesa. Lo
+que «Mi servicio» programa en una sala de la mesa entra como hora fija en el siguiente espacio libre del
+turno **(supuesto)**.
+
+## 10. Supuestos que conviene confirmar con Ángel
+
+1. Festivos: no cambian la jornada (solo sábado y domingo son acumulada).
+2. Duración de cirugías de Argus sin tiempo guardado: catálogo o 120 min, ajustable.
+3. Configura la mesa: moderadores y jefe/suplente del anfitrión.
+4. Sala fija después del cierre: su jefe cambia directo, sin autorizar.
+5. Cola de otro servicio vista por el moderador: iniciales, código + complemento, duración y protocolo
+   (sin nombre completo ni NSS).
+6. Jefes en la junta: no apartan; aceptan o no lo propuesto.
+7. Pedir lugar: solo en carga; una petición pendiente por cirugía; caduca al iniciar la junta.
+8. Donación: cumplida con 1 donador; la palomean el jefe del servicio y el moderador. Los donadores del
+   pendiente de Piso no se leen para esto.
+9. Encimado entre turnos por un forzado del moderador: la base lo rechaza.
+10. Días fuera del rango del ciclo: se ven, no se apartan.
+11. «No autorizar» con motivo opcional de un toque; reimpresión sin cambios no cuenta como nueva.
+12. Abreviaturas con minúsculas (TyO): `^[A-Z][A-Za-z]{1,3}$`, únicas sin distinguir mayúsculas; las
+    de fábrica son TyO y GyO (1185), también en Ajustes de quirófano.
+13. El enlace público se conserva y muestra lo confirmado.
+14. El moderador en el teléfono: «Lo mío», «Por autorizar» (bandeja, avisos, acta y oficial) y
+    «Espacios»; la junta (pasos, presentes, compromisos) se lleva en pantalla grande.
+15. Un tramo de sala fija que «ofrece sus huecos» lo usan también los demás; mover no exige protocolo
+    (apartar sí).

@@ -19,7 +19,9 @@ import {
  * Piso cuya cirugía aún no tiene código CIE-9: la hoja de programar pide la operación (código y
  * complemento) ANTES de dar fecha, con el texto de Piso como búsqueda inicial y ofrecido al
  * complemento con un toque; sin ellos no deja programar; al programar, la base guarda los dos y el
- * tablero los pinta. Por arrastre y por toque en «Mi servicio» y por toque en el tablero colegiado.
+ * tablero los pinta. Por arrastre y por toque en «Mi servicio». Lo que se aparta en la mesa de la
+ * colegiada (pidiendo ahí mismo el código que le falte, 1185) se ve en «Mi servicio» a la hora que
+ * calculó la mesa.
  * Con código, la hoja es la de siempre. Lo ya programado sin código se completa desde «Sin código».
  * Cero colisiones en 390, 820, 1280 y 1440, claro y oscuro. Datos ficticios; las fechas son de la
  * semana siguiente (no dependen del día ni de la hora).
@@ -218,7 +220,7 @@ async function pedirOperacion(page: Page, hoja: Locator): Promise<string> {
   await expect(bloque).toBeVisible();
   await expect(bloque.getByRole("combobox")).toHaveValue(TRATAMIENTO);
   await hoja
-    .getByRole("group", { name: "Duración" })
+    .getByRole("group", { name: "Tiempo de sala" })
     .getByRole("button", { name: "1 h", exact: true })
     .click();
   const programar = hoja.getByRole("button", { name: "Programar", exact: true });
@@ -295,7 +297,7 @@ test.describe("el código se pide al programar (1138)", () => {
     await expect(hoja.locator("[data-pedir-codigo]")).toHaveCount(0);
     await expect(hoja.locator("[data-falta-codigo]")).toHaveCount(0);
     await hoja
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "1 h", exact: true })
       .click();
     await hoja.getByRole("button", { name: "Programar", exact: true }).click();
@@ -351,27 +353,56 @@ test.describe("el código se pide al programar (1138)", () => {
     await expect.poll(() => operacionDe(toque.estancia)).toBe(`${codigo2}|${TRATAMIENTO}`);
   });
 
-  test("tablero colegiado: por toque, la hoja pide la operación", async ({ page }) => {
+  test("mesa de la colegiada: lo apartado se ve en «Mi servicio» a su hora", async ({ page }) => {
     const e = await sembrar();
     const colegiada = e.sinCodigo[2];
     await page.setViewportSize({ width: 1440, height: 900 });
     await entrarJefe(page, e.j);
-    await page.goto(`/quirofano/colegiada?vista=dia&fecha=${e.lunes}`);
-    await expect(page.locator("[data-tablero]")).toBeVisible();
-    const hueco = page.locator(`button[data-hueco^="${e.lunes}|${e.sala1}|matutino"]`).first();
-    await hueco.scrollIntoViewIfNeeded();
-    await hueco.click();
-    const elegir = page.getByRole("dialog", { name: "¿A quién programas aquí?" });
-    await expect(elegir).toBeVisible();
-    await elegir.getByRole("button", { name: new RegExp(colegiada.nombre) }).click();
-    const hoja = page.getByRole("dialog", { name: "Programar" });
-    await expect(hoja).toBeVisible();
-    const codigo = await pedirOperacion(page, hoja);
-    await page.waitForTimeout(300);
-    expect(await colisiones(page), "1440 · colegiada · hoja").toEqual([]);
-    await hoja.getByRole("button", { name: "Programar", exact: true }).click();
-    await expect(hoja).toBeHidden();
-    await expect.poll(() => operacionDe(colegiada.estancia)).toBe(`${codigo}|${TRATAMIENTO}`);
+    await page.goto(`/quirofano/colegiada?vista=dia&dia=${e.lunes}`);
+    await expect(page.locator("[data-mesa]")).toBeVisible();
+    // Espacio 1 del matutino de la Sala 2: la cola de Ortopedia, tocar al paciente lo aparta.
+    const mas = page.locator('button[data-libre][aria-label^="Sala 2, "]').first();
+    await mas.scrollIntoViewIfNeeded();
+    await mas.click();
+    const hoja = page.getByRole("dialog");
+    // En la mesa el paciente va con iniciales; sin código no se aparta: se pide ahí mismo (1185).
+    await expect(hoja.locator(`li[data-ref="${colegiada.estancia}"]`)).not.toContainText(
+      colegiada.nombre,
+    );
+    await hoja.locator(`li[data-ref="${colegiada.estancia}"] button.mesa-eli-t`).click();
+    const captura = hoja.locator("[data-mesa-codigo]");
+    await expect(captura).toBeVisible();
+    const guardar = captura.locator("[data-guardar-codigo]");
+    await expect(guardar).toBeDisabled();
+    const bloque = captura.locator("[data-codigo-operacion]");
+    await bloque.getByRole("combobox").fill("79.32");
+    await bloque.locator('[role="option"][data-codigo="79.32"]').first().click();
+    await bloque
+      .getByRole("textbox", { name: /Complemento/ })
+      .fill("RAFI de radio distal derecho con placa");
+    await guardar.click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect
+      .poll(() =>
+        psql(`select coalesce(max(c.procedimiento_planeado_cie9 || '|' || c.procedimiento_planeado_texto), '')
+                from public.cirugias c where c.estancia_id = '${uuid(colegiada.estancia)}' and c.estado = 'programada'`),
+      )
+      .toBe("79.32|RAFI de radio distal derecho con placa");
+    const progDe = () =>
+      psql(`select coalesce(max(p.id::text), '') from public.programaciones_quirofano p
+              join public.cirugias c on c.id = p.cirugia_id
+             where c.estancia_id = '${uuid(colegiada.estancia)}' and p.liberada_en is null`);
+    await expect.poll(progDe).not.toBe("");
+    const prog = uuid(progDe());
+    const hora =
+      psql(`select to_char(inicio at time zone app.zona_horaria_unidad(unidad_id), 'HH24:MI')
+                         from public.programaciones_quirofano where id = '${prog}'`);
+    // «Mi servicio» la pinta en su sala, a la hora que calculó la mesa.
+    await page.goto(`/quirofano?vista=dia&fecha=${e.lunes}`);
+    const tarjeta = page.locator(`[data-cirugia="${prog}"]`).first();
+    await tarjeta.scrollIntoViewIfNeeded();
+    await expect(tarjeta).toBeVisible();
+    await expect(tarjeta).toContainText(hora);
   });
 
   test("cero colisiones de la hoja con y sin el bloque: 390, 820, 1280 y 1440, claro y oscuro", async ({
@@ -427,7 +458,7 @@ async function revisarHoja(
       const hoja = page.getByRole("dialog", { name: "Programar" });
       await expect(hoja).toBeVisible();
       await hoja
-        .getByRole("group", { name: "Duración" })
+        .getByRole("group", { name: "Tiempo de sala" })
         .getByRole("button", { name: "1 h", exact: true })
         .click();
       if (nombre === "con-operacion") {

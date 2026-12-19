@@ -1,6 +1,8 @@
 # Especificación · Modo colegiado de Quirófano (borrador 5, 9-dic-2026)
 
-**Estado: aprobado por Ángel para construir (11-dic-2026); ver `quirofano.md`.** El origen de cada punto está
+**Estado: aprobado por Ángel para construir (11-dic-2026); ver `quirofano.md`.** Desde el 19-dic-2026 el
+reparto (§3–§6: horas, «propuesto» por horas, arrastre en el tablero colegiado, panel de la junta) lo
+reemplaza la **mesa de la colegiada** por espacios: `quirofano-colegiada-mesa.md`. El origen de cada punto está
 en `docs/especificacion/origen/colegiada.md` (etiquetas [Ángel], [Aceptada], [Claude], [No se habló]).
 Aquí, lo que no salió de Ángel va marcado **(por confirmar)**.
 

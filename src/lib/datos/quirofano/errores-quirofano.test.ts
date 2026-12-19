@@ -16,7 +16,6 @@ import { guardarJunta } from "./colegiada-operaciones";
 import { leerMisPendientes, leerPendientesDeTodos } from "./colegiada-pendientes-operaciones";
 import { fallo as falloPersonas, SIN_MODERADOR } from "./colegiada-personas-operaciones";
 import { leerEstadoColegiada } from "./colegiada";
-import { leerPanelColegiada, leerTableroColegiado } from "./colegiada-tablero";
 import { fallo as falloTablero } from "./colegiada-tablero-operaciones";
 import {
   leerCirugiasFuturasEnSala,
@@ -503,16 +502,6 @@ describe("Lecturas de Quirófano sobre codigoDeSqlstate = las de antes", () => {
       nombre: "leerEstadoColegiada",
       nuevo: () => leerEstadoColegiada(cliente),
       antes: lectura(["42501"], "No se pudo leer la colegiada."),
-    },
-    {
-      nombre: "leerTableroColegiado",
-      nuevo: () => leerTableroColegiado(cliente, "2026-12-14", "2026-12-18"),
-      antes: lectura(["42501"], "No se pudo leer el tablero de la colegiada."),
-    },
-    {
-      nombre: "leerPanelColegiada",
-      nuevo: () => leerPanelColegiada(cliente, ID),
-      antes: lectura(["42501", "P0002"], "No se pudo leer el panel de la colegiada."),
     },
     {
       nombre: "leerConfiguracionQuirofano",

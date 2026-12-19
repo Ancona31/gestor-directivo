@@ -204,12 +204,12 @@ begin
   assert app.fn_estrenar_quirofano() = pg_temp.u('b1');
   perform pg_temp.guardar('s1', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala 1', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a1', 'TyO')), null));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert app.fn_estrenar_quirofano() = pg_temp.u('b2');
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object(
     'nombre', 'Sala B', 'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'),
-    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'ORT')), null));
+    'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'TyO')), null));
   perform pg_temp.como(pg_temp.u('d5'));
   perform pg_temp.guardar('sa1', pg_temp.solicitar('a1', '4316207758', 'Paciente Publicar Uno'));
   perform pg_temp.guardar('sa2', pg_temp.solicitar('a1', '4108236517', 'Paciente Publicar Dos'));
@@ -275,7 +275,7 @@ begin
          and jsonb_array_length(b -> 'dias' -> d::text -> 'cambios') = 0, b::text;
   -- Lo publicado guarda la hoja ya resuelta (folio, horas locales, sin días de estancia).
   assert (select count(*) from public.publicaciones_dia x, jsonb_array_elements(x.contenido -> 'cirugias') e
-           where x.id = pg_temp.k('v1') and e ->> 'folio_texto' like 'ORT-00000_'
+           where x.id = pg_temp.k('v1') and e ->> 'folio_texto' like 'TyO-00000_'
              and e ->> 'hora_inicio' in ('08:00', '11:00') and not e ? 'dias_estancia') = 2;
 
   -- Se mueve una cirugía (11:00 → 14:00): queda marcada, su historial también, y la banda lo dice.
@@ -318,7 +318,7 @@ begin
   perform pg_temp.como(pg_temp.u('d5'));
   h := app.fn_emitir_hoja_del_dia(d, clave);
   assert jsonb_array_length(h -> 'cirugias') = 3 and (h -> 'publicacion' ->> 'version')::integer = 2
-         and h ->> 'servicio' = 'Ortopedia A' and h ->> 'servicio_hospital' = 'ORT'
+         and h ->> 'servicio' = 'Ortopedia A' and h ->> 'servicio_hospital' = 'TyO'
          and jsonb_array_length(h -> 'salas') = 1 and jsonb_array_length(h -> 'turnos') = 3, h::text;
   assert (select count(*) from jsonb_array_elements(h -> 'cambios') x where x ->> 'tipo' = 'nueva') = 1, h::text;
   -- La misma clave no duplica el impreso.
@@ -365,7 +365,7 @@ begin
   assert pg_temp.tokens() = 0, 'ya no se crea un token por impresión';
   hoja := (select x from jsonb_array_elements(h -> 'hojas') x where (x ->> 'id')::uuid = pg_temp.k('p1'));
   perform pg_temp.guardar('tok1', null, hoja ->> 'token');
-  assert hoja ->> 'folio_texto' = 'ORT-000001' and hoja -> 'cambio' = 'null'::jsonb, hoja::text;
+  assert hoja ->> 'folio_texto' = 'TyO-000001' and hoja -> 'cambio' = 'null'::jsonb, hoja::text;
   hoja := (select x from jsonb_array_elements(h -> 'hojas') x where (x ->> 'id')::uuid = pg_temp.k('p3'));
   assert hoja -> 'cambio' ->> 'tipo' = 'nueva', hoja::text;
   -- Abre su cirugía con la sesión del servicio (jefe, médico o residente).

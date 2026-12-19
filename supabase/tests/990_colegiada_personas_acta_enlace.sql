@@ -224,7 +224,7 @@ begin
   assert d -> 'personas' -> 0 ->> 'nombre' = 'Jefe Ortopedia A' and (d -> 'personas' -> 0 ->> 'de_fabrica')::boolean, d::text;
   -- El servicio que se adivina para el moderador: el de su servicio de Argus.
   assert (select x ->> 'servicio_hospital_id' from jsonb_array_elements(d -> 'personas') x
-           where x ->> 'personal_id' = pg_temp.u('e1')::text) = pg_temp.sh('a1', 'ORT')::text, d::text;
+           where x ->> 'personal_id' = pg_temp.u('e1')::text) = pg_temp.sh('a1', 'TyO')::text, d::text;
   assert (select count(*) from jsonb_array_elements(d -> 'servicios') x where x ->> 'abreviatura' = 'ALM'
              and not (x ->> 'opera')::boolean) = 1, 'Almacén solo asiste';
 
@@ -401,7 +401,7 @@ begin
                        'servicio_origen_nombre', 'Servicio que no existe', 'huella', pg_temp.hx('54'))));
   d := app.directorio_colegiada();
   select x into p from jsonb_array_elements(d -> 'personas') x where x ->> 'nombre' = 'Dra. Rosa Uc Tun';
-  assert not (p ->> 'con_ficha')::boolean and p ->> 'servicio_hospital_id' = pg_temp.sh('a1', 'GIN')::text, p::text;
+  assert not (p ->> 'con_ficha')::boolean and p ->> 'servicio_hospital_id' = pg_temp.sh('a1', 'GyO')::text, p::text;
   insert into ids select 'pr', (p ->> 'personal_id')::uuid;
   select x into p from jsonb_array_elements(d -> 'personas') x where x ->> 'nombre' = 'Dr. Raúl Poot May';
   insert into ids select 'pp', (p ->> 'personal_id')::uuid;
@@ -409,11 +409,11 @@ end $$;
 reset role;
 do $$
 begin
-  assert app.colegiada_servicio_de_persona(pg_temp.u('a1'), pg_temp.id('pr')) = pg_temp.sh('a1', 'GIN');
+  assert app.colegiada_servicio_de_persona(pg_temp.u('a1'), pg_temp.id('pr')) = pg_temp.sh('a1', 'GyO');
   assert app.colegiada_servicio_de_persona(pg_temp.u('a1'), pg_temp.id('pp')) is null;
   assert app.colegiada_servicio_de_persona(pg_temp.u('a2'), pg_temp.id('pr')) is null, 'otra unidad';
   -- Sin ficha no cuenta para el servicio ni recibe el enlace.
-  assert app.personas_de_servicio_hospital(pg_temp.u('a1'), pg_temp.sh('a1', 'GIN')) = 0;
+  assert app.personas_de_servicio_hospital(pg_temp.u('a1'), pg_temp.sh('a1', 'GyO')) = 0;
   assert jsonb_array_length(app.colegiada_destinatarios_enlace(pg_temp.u('a1'))) = 3;
 end $$;
 
@@ -453,7 +453,7 @@ declare
   l date;
 begin
   for x in select * from (values ('11', '21', 'a1', 'b1', 'sa', 'ca', 1, 'URO', '12345678903', 'N60', '81.54'),
-                                 ('12', '22', 'a1', 'b1', 'sa', 'ca', 2, 'GIN', '22345678902', null, null),
+                                 ('12', '22', 'a1', 'b1', 'sa', 'ca', 2, 'GyO', '22345678902', null, null),
                                  ('14', '24', 'a2', 'b2', 'sb', 'cb', 1, 'URO', '32345678901', null, null))
                     v (k, p, un, sv, sala, ciclo, dia, ab, nss, cie10, cie9) loop
     l := (select lower(rango) from public.colegiada_ciclos where id = pg_temp.id(x.ciclo));

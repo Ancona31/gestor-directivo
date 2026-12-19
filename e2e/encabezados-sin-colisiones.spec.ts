@@ -32,6 +32,8 @@ const PANTALLAS = [
   "/jefatura",
   "/quirofano",
   "/quirofano/solicitudes",
+  // La mesa de la colegiada (sin ciclo: su barra, el selector de vistas y la rejilla vacía).
+  "/quirofano/colegiada",
   // Configuración en siete partes (entrega 1): la raíz y un grupo de Piso.
   "/configuracion",
   "/configuracion/piso/camas",
