@@ -268,9 +268,38 @@ export interface OficialMesa {
   hospital: string;
   ultimaImpresion: { id: string; en: string; por: string | null } | null;
   cambiosDesde: number;
+  /** Zona de la unidad (1175). */
+  zona?: string | null;
   filas: FilaOficial[];
 }
+/** Una cirugía en el acta (con su lugar y su hora). */
+export interface CirugiaActa {
+  fecha: string;
+  sala: string;
+  turno: Turno;
+  horario: string;
+  duracionMin?: number;
+  paciente: string | null;
+  iniciales?: string;
+  codigo: string | null;
+  complemento: string;
+}
+/** Lo que quedó en la cola, sin lugar. */
+export interface FueraActa {
+  iniciales: string;
+  codigo: string | null;
+  complemento: string;
+  subidaEn: string | null;
+}
+/**
+ * El acta de la junta (1155 en vivo; 1175: congelada al cerrar en `colegiada_actas.contenido.mesa`).
+ * Sin suspendidas ni operadas.
+ */
 export interface ActaMesa {
+  /** El acta guardada (tras el cierre); null antes de cerrar. */
+  actaId?: string | null;
+  /** true: lo congelado al cerrar; false: la vista previa en vivo. */
+  congelada?: boolean;
   encabezado: {
     hospital: string;
     numero: string | null;
@@ -280,7 +309,10 @@ export interface ActaMesa {
     juntaEn: string;
     cerradaEn: string | null;
     zona: string;
+    moderador?: string | null;
   };
+  servicios?: { id: string; abreviatura: string; nombre: string; opera: boolean }[];
+  salas?: { id: string; nombre: string }[];
   asistentes: {
     nombre: string;
     cargo: string | null;
@@ -291,16 +323,9 @@ export interface ActaMesa {
   cirugias: {
     servicioHospitalId: string;
     servicio: string;
+    nombre?: string;
     conteo: number;
-    lista: {
-      fecha: string;
-      sala: string;
-      turno: Turno;
-      horario: string;
-      paciente: string | null;
-      codigo: string | null;
-      complemento: string;
-    }[];
+    lista: CirugiaActa[];
   }[];
   semana: {
     fecha: string;
@@ -314,8 +339,25 @@ export interface ActaMesa {
   cesiones: string[];
   desacuerdos: string[];
   compromisosNuevos: CompromisoMesa[];
-  fuera: { servicioHospitalId: string; servicio: string; conteo: number }[];
+  fuera: {
+    servicioHospitalId: string;
+    servicio: string;
+    nombre?: string;
+    conteo: number;
+    lista?: FueraActa[];
+  }[];
   firmas: string[];
+}
+/** Un aviso de la mesa dentro de la app (1175, `app.mesa_avisos`). */
+export interface AvisoMesa {
+  id: string;
+  tipo: string;
+  titulo: string;
+  cuerpo: string | null;
+  creadoEn: string;
+  solicitudId: string | null;
+  /** Al moderador: piden algo después del cierre y aún espera. */
+  porAutorizar: boolean;
 }
 export interface HorarioConfigurado {
   jornada: Jornada;

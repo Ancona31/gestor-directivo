@@ -15,6 +15,7 @@ import type {
   OficialMesa,
   PresenteMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import { actaMesaDeLaBase } from "@/lib/dominio/quirofano/mesa/acta";
 import { esFecha, esId } from "./comun";
 
 const esObjeto = (v: unknown): v is Record<string, unknown> =>
@@ -94,7 +95,7 @@ export async function leerActaMesa(
   const { data, error } = await cliente
     .schema("app")
     .rpc("mesa_acta_datos", { p_ciclo: d.cicloId });
-  return error || !esObjeto(data) ? null : (data as unknown as ActaMesa);
+  return error || !esObjeto(data) ? null : actaMesaDeLaBase(data);
 }
 
 export async function leerConfiguracionMesa(

@@ -9,7 +9,9 @@ import { actaDeLaBase } from "@/lib/dominio/quirofano/acta-colegiada";
 import { logoDePrueba } from "../../logoDePrueba";
 import { renderizarPDF } from "../../renderizar";
 import { COLOR_CABECERA_CENSO } from "../censo-estilos";
+import { ACTA_MESA_DE_PRUEBA } from "@/lib/dominio/quirofano/mesa/acta-de-prueba";
 import { PlantillaActaColegiada } from "./acta";
+import { PlantillaActaMesa } from "./acta-mesa";
 import { MEMBRETE_QUIROFANO_FABRICA, type MembreteQuirofano } from "./hojas";
 
 /*
@@ -146,5 +148,52 @@ describe("acta de la colegiada (PDF)", () => {
     expect(t).toContain("Pidió: Dra. Jefa de Prueba");
     expect(t).toContain("Aprobó: Dr. Moderador de Prueba");
     expect(t).toContain("Paciente Prueba Once");
+  }, 30_000);
+
+  it("el acta de la mesa (P4): asistentes y cómo se registraron, cirugías, semana, compromisos por responsable, fuera; sin suspendidas", async () => {
+    const acta = actaDeLaBase({
+      id: "a2",
+      tipo: "acta",
+      numero: "2/2027",
+      generada_en: "2027-01-07T19:40:00Z",
+      contenido: {
+        ...ENCABEZADO,
+        tablero: null,
+        junta: {
+          asistentes: [],
+          revision: [],
+          compromisos: [],
+          suspendidas: [{ paciente: "No debe salir" }],
+        },
+        formato: "mesa",
+        mesa: ACTA_MESA_DE_PRUEBA,
+      },
+    });
+    expect(acta.mesa).not.toBeNull();
+    const pdf = await renderizarPDF(
+      createElement(PlantillaActaMesa, {
+        acta: acta.mesa!,
+        numero: acta.numero,
+        generadaEn: acta.generadaEn,
+        membrete: MEMBRETE,
+      }),
+    );
+    const t = texto(pdf);
+    expect(t).toContain("2/2027");
+    expect(t).toContain("Alta en la junta");
+    expect(t).toContain("En la app");
+    expect(t).toContain("No cumplido");
+    expect(t).toContain("Urología (URO) · 2");
+    expect(t).toContain("55.04 Nefrolitotomía ficticia");
+    expect(t).toContain("URO cedió a CG");
+    expect(t).toContain("Desacuerdo: URO prefería otro lugar; decidió el moderador");
+    expect(t).toContain("Banco de Sangre · 1");
+    expect(t).toContain("Sangre disponible");
+    expect(t).toContain("Almacén · 1");
+    expect(t).toContain("PT · 55.04");
+    expect(t).toContain("URO (completo)");
+    expect(t).toContain("Firmas");
+    expect(t).not.toContain("No debe salir");
+    expect(t).not.toContain("Paciente Uno");
   }, 30_000);
 });

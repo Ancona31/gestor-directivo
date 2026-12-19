@@ -1664,7 +1664,12 @@ begin
     ('app.mesa_tomar(jsonb,uuid,integer)', '{}'),
     ('app.mesa_turno_abierto(uuid,uuid,date,turno_quirurgico)', '{}'),
     ('app.mesa_turno_json(jsonb,uuid,date,turno_quirurgico)', '{}'),
-    ('app.mesa_ve_nombre(jsonb,uuid)', '{}');
+    ('app.mesa_ve_nombre(jsonb,uuid)', '{}'),
+    -- 1175 · Mesa (P4): contenido del acta (interna) y avisos de la mesa en la app.
+    ('app.mesa_acta_contenido(uuid,uuid,text)', '{}'),
+    ('app.mesa_aviso_mio(jsonb,notificaciones)', '{}'),
+    ('app.mesa_avisos()', '{authenticated}'),
+    ('app.fn_mesa_avisos_vistos(uuid[])', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

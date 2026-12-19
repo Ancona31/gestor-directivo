@@ -1884,6 +1884,9 @@ export type Database = {
 "fn_mesa_autorizar":
 { Args: { "p_autorizar": boolean,"p_rechazo"?: string,"p_solicitud": string }; Returns: Json
                            },
+"fn_mesa_avisos_vistos":
+{ Args: { "p_avisos": (string)[] }; Returns: number
+                           },
 "fn_mesa_decidir":
 { Args: { "p_programacion": string,"p_texto"?: string }; Returns: Json
                            },
@@ -2864,6 +2867,9 @@ export type Database = {
 "mensajes_max_intentos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"mesa_acta_contenido":
+{ Args: { "p_ciclo": string,"p_numero": string,"p_unidad": string }; Returns: Json
+                           },
 "mesa_acta_datos":
 { Args: { "p_ciclo": string }; Returns: Json
                            },
@@ -2872,6 +2878,12 @@ export type Database = {
                            },
 "mesa_avisar_moderadores":
 { Args: { "p_cuerpo": string,"p_recurso": string,"p_titulo": string,"p_unidad": string }; Returns: undefined
+                           },
+"mesa_aviso_mio":
+{ Args: { "n": Omit<Database["public"]['Tables']["notificaciones"]['Row'], Database["public"]['Tables']["notificaciones"]['ComputedFields']>,"s": Json }; Returns: boolean
+                           },
+"mesa_avisos":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "mesa_bandeja":
 { Args: Record<PropertyKey, never>; Returns: Json

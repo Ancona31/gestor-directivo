@@ -1,19 +1,33 @@
 "use server";
 
 import { clienteServidor } from "@/lib/datos/servidor";
+import * as avisos from "@/lib/datos/quirofano/mesa/avisos";
 import * as lecturas from "@/lib/datos/quirofano/mesa/lecturas";
 import * as casos from "@/lib/datos/quirofano/mesa/operaciones";
 
 /**
- * Acciones de lo extemporáneo, el cierre y lo impreso (P4): autorizar / no autorizar, cerrar la
- * junta, imprimir la programación oficial y leer la oficial y el acta (solo moderadores: lo decide
- * la base).
+ * Acciones de lo extemporáneo, el cierre y lo impreso (P4): autorizar / no autorizar, liberar
+ * después del cierre, la bandeja «Por autorizar», los avisos de la mesa, cerrar la junta, imprimir
+ * la programación oficial y leer la oficial y el acta. Solo obtienen el cliente de la sesión: quién
+ * puede qué lo decide la base (moderadores para autorizar, la oficial y el acta).
  */
 
 type Datos<F extends (...a: never[]) => unknown> = Parameters<F>[1];
 
 export async function autorizarAccion(d: Datos<typeof casos.autorizar>) {
   return casos.autorizar(await clienteServidor(), d);
+}
+export async function liberarExtemporaneoAccion(d: Datos<typeof casos.liberar>) {
+  return casos.liberar(await clienteServidor(), d);
+}
+export async function leerPorAutorizarAccion() {
+  return (await lecturas.leerBandejaMesa(await clienteServidor())).porAutorizar;
+}
+export async function leerAvisosMesaAccion() {
+  return avisos.leerAvisosMesa(await clienteServidor());
+}
+export async function marcarAvisosMesaAccion(d: Datos<typeof avisos.marcarAvisosMesa>) {
+  return avisos.marcarAvisosMesa(await clienteServidor(), d);
 }
 export async function cerrarJuntaAccion(d: Datos<typeof casos.cerrarJunta>) {
   return casos.cerrarJunta(await clienteServidor(), d);

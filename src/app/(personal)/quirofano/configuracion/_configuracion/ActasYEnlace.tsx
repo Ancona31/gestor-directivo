@@ -9,7 +9,8 @@ import { EnlaceYActas } from "./EnlaceYActas";
 /**
  * Lo de E4C bajo el ciclo de la colegiada (Configuración › Colegiada y /colegiada): el enlace
  * público de la colegiada vigente (solo el moderador; a los demás `enlaceDelModerador` les dice que
- * no y no se pinta) y las actas (quien ve la colegiada).
+ * no y no se pinta) y las actas (solo moderadores: P4 cerró el permiso de cualquiera que vea la
+ * colegiada).
  */
 export async function ActasYEnlace({
   cliente,
@@ -26,6 +27,11 @@ export async function ActasYEnlace({
       : null,
   ]);
   return (
-    <EnlaceYActas enlace={enlace?.ok ? enlace.enlace : null} actas={actas} zona={estado.zona} />
+    <EnlaceYActas
+      enlace={enlace?.ok ? enlace.enlace : null}
+      // P4: el acta solo la imprimen (y la ven listada) los moderadores; la base lo vuelve a decir.
+      actas={actas?.moderador ? actas : null}
+      zona={estado.zona}
+    />
   );
 }

@@ -9,6 +9,7 @@ import {
   generarHojaDeCirugia,
   generarHojaDelDia,
   generarHojasQuirurgicas,
+  generarProgramacionOficial,
   normalizarPedidoQuirofano,
 } from "@/lib/servidor/quirofano/impresos";
 import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/paquete-urgencia";
@@ -24,7 +25,9 @@ import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/p
  * su suplente (la base responde 403 con su mensaje en llano). Todo se normaliza contra
  * listas cerradas; el servicio y la unidad salen de la sesión (la base), nunca del cuerpo. Nada se
  * guarda en caché (`no-store`). `{ tipo: "acta", acta: uuid }` (E4C): el acta o un anexo de la
- * colegiada, tal como se guardó. Vale y concentrado llegan con sus paquetes.
+ * colegiada, tal como se guardó; `{ tipo: "programacion_oficial", semana: "AAAA-MM-DD" }` (mesa,
+ * P4): la programación oficial de la semana (su lunes). Los dos, SOLO moderadores: lo comprueba la
+ * base con la sesión (403 si no). Vale y concentrado llegan con sus paquetes.
  *
  * FRONTERA: hojas en papel que se entregan en mano. Nada se envía a ningún sistema.
  */
@@ -57,20 +60,27 @@ export async function GET(peticion: Request) {
     clave: q.get("clave"),
     cirugia: q.get("cirugia"),
     acta: q.get("acta"),
+    semana: q.get("semana"),
   });
 }
 
 async function imprimir(cuerpo: unknown): Promise<Response> {
   const pedido = normalizarPedidoQuirofano(cuerpo);
   if (!pedido) return fallo(400, "No se entendió qué imprimir.");
-  // E4C: el acta de la colegiada la imprimen también el moderador sin jefatura y la gente de la
-  // colegiada (sin captura de Piso): la base decide con la sesión (app.acta_colegiada).
-  if (pedido.tipo === "acta") {
+  // E4C / P4: el acta y la programación oficial de la colegiada las imprimen SOLO los moderadores
+  // (con o sin jefatura, sin captura de Piso): la base decide con la sesión (app.acta_colegiada
+  // con «exportar», app.fn_mesa_imprimir_oficial) y responde 403 a los demás.
+  if (pedido.tipo === "acta" || pedido.tipo === "programacion_oficial") {
     try {
-      return pdfDe(await generarActaColegiada(await clienteServidor(), pedido.acta));
+      const cliente = await clienteServidor();
+      return pdfDe(
+        pedido.tipo === "acta"
+          ? await generarActaColegiada(cliente, pedido.acta)
+          : await generarProgramacionOficial(cliente, pedido.semana),
+      );
     } catch (e) {
       if (e instanceof ErrorImpresoQuirofano) return fallo(e.estado, e.message);
-      return fallo(500, "No se pudo generar el acta. Vuelve a intentarlo.");
+      return fallo(500, "No se pudo generar el documento. Vuelve a intentarlo.");
     }
   }
   const quien = await capturaVigente();

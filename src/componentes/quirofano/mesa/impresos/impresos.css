@@ -1,0 +1,234 @@
+/*
+ * Mesa de la colegiada · vista previa de la programación oficial y del acta (P4). La hoja
+ * («papel») imita el impreso: tipografía de lectura, rejilla fina, nada se recorta (los textos
+ * largos dan vuelta) y en el teléfono cada renglón se apila. Claro y oscuro con los tokens.
+ */
+.mesa-papel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 1px var(--color-separador);
+  color: var(--color-texto);
+}
+@media (max-width: 639px) {
+  .mesa-papel {
+    padding: 14px 12px;
+  }
+}
+.mesa-papel-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--color-texto);
+}
+.mesa-papel-encabezado > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mesa-papel h4 {
+  margin-top: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--color-separador);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.mesa-papel .gr {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.mesa-papel ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 1.1rem;
+  list-style: disc;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.mesa-papel .cod {
+  margin-right: 4px;
+  color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Renglones de la oficial: tabla en pantallas anchas; bloque apilado en el teléfono. */
+.mesa-of-tabla {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mesa-of-fila {
+  display: grid;
+  grid-template-columns:
+    3.6rem 4.4rem 6.6rem 4.4rem 3.6rem minmax(0, 1.2fr) minmax(0, 1.6fr)
+    minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: baseline;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--color-separador);
+  font-size: 0.9375rem;
+}
+.mesa-of-fila > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mesa-of-fila[data-cabeza] {
+  color: var(--color-texto-secundario);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.mesa-of-fila .num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 899px) {
+  .mesa-of-fila {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 10px;
+  }
+  .mesa-of-fila[data-cabeza] {
+    display: none;
+  }
+  .mesa-of-fila > [data-col="lugar"] {
+    grid-column: 1;
+    font-weight: 600;
+  }
+  .mesa-of-fila > [data-col="horario"] {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .mesa-of-fila > [data-col]:not([data-col="lugar"], [data-col="horario"]) {
+    grid-column: 1 / -1;
+  }
+  .mesa-of-fila > [data-col="sala"],
+  .mesa-of-fila > [data-col="turno"],
+  .mesa-of-fila > [data-col="tsala"],
+  .mesa-of-fila > [data-col="servicio"] {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .mesa-of-fila > [data-col="lugar"] {
+    display: none;
+  }
+}
+
+/* La semana del acta en bloques. */
+.mesa-acta-semana {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-separador);
+  overflow: hidden;
+  font-size: 0.75rem;
+}
+.mesa-acta-semana > * {
+  min-width: 0;
+  padding: 4px;
+  background: var(--color-superficie);
+}
+.mesa-acta-semana [data-cabeza] {
+  color: var(--color-texto-secundario);
+  font-weight: 600;
+}
+.mesa-acta-turno {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-height: 16px;
+}
+.mesa-acta-turno > span {
+  width: 1.9rem;
+  color: var(--color-texto-terciario);
+  line-height: 16px;
+}
+.mesa-acta-turno i {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--color-relleno);
+  font-style: normal;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+@media (max-width: 899px) {
+  .mesa-acta-semana-envoltura {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .mesa-papel .mesa-acta-semana-lista {
+    display: none;
+  }
+}
+
+.mesa-firmas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 28px 18px;
+  padding-top: 18px;
+}
+.mesa-firmas > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-texto);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+/* Paso 5: resumen en mosaicos. */
+.mesa-mosaicos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.mesa-mosaicos > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-relleno-suave);
+}
+.mesa-mosaicos b {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-tarjeta-oficial {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-superficie);
+  box-shadow: 0 0 0 1px var(--color-separador);
+  text-align: left;
+  transition: transform var(--duracion-instante) ease-out;
+}
+.mesa-tarjeta-oficial:active {
+  transform: scale(0.98);
+}
+.mesa-tarjeta-oficial > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
