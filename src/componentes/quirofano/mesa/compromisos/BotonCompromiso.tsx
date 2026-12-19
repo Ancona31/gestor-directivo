@@ -84,14 +84,12 @@ export function CompromisosDeCirugia({
                   tamano={14}
                   className="rounded-full bg-relleno px-2 py-0.5 text-leyenda font-semibold"
                 />
-                <b className="min-w-0 flex-1 text-pie font-semibold [overflow-wrap:anywhere]">
-                  {k.texto}
-                </b>
+                <b className="min-w-0 flex-1 text-pie font-semibold break-words">{k.texto}</b>
                 <span className="text-leyenda font-semibold text-texto-terciario">
                   {ESTADO_COMPROMISO[k.estado]}
                 </span>
               </span>
-              <span className="text-leyenda text-texto-terciario [overflow-wrap:anywhere]">
+              <span className="text-leyenda text-texto-terciario break-words">
                 para {diaCorto(k.paraFecha)}
                 {k.responsablePersona ? ` · ${k.responsablePersona}` : ""}
               </span>

@@ -220,7 +220,7 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
         data-grande={grande || undefined}
         style={en(1, fila)}
       >
-        <b data-mesa-pista={sala.nombre}>{sala.nombre}</b>
+        <b>{sala.nombre}</b>
         {grande ? (
           <span className="mesa-rl-lb" data-cero={libres === 0 || undefined}>
             {libres} {plural(libres, "libre", "libres")}

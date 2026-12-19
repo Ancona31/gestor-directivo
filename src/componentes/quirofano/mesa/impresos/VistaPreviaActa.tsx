@@ -208,9 +208,7 @@ export function VistaPreviaActa({
                               className="mesa-acta-turno"
                               aria-label={`${abrevTurno(t, jornadaDe(d))}: ${b.map((x) => x.servicio).join(", ") || "libre"}`}
                             >
-                              <span aria-hidden="true">
-                                {abrevTurno(t, jornadaDe(d)).slice(0, 3)}
-                              </span>
+                              <span aria-hidden="true">{abrevTurno(t, jornadaDe(d))}</span>
                               {b.map((x, i) => (
                                 <i key={i}>{x.completo ? `${x.servicio} ▬` : x.servicio}</i>
                               ))}

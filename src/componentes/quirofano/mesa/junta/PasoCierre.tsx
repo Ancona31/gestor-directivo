@@ -115,9 +115,7 @@ export function PasoCierre({ lectura }: PropsPasoCierre) {
                     key={g.servicioHospitalId}
                     className="flex min-h-11 items-center gap-2 border-b border-separador px-3 last:border-b-0"
                   >
-                    <span className="min-w-0 flex-1 text-cuerpo [overflow-wrap:anywhere]">
-                      {g.servicio}
-                    </span>
+                    <span className="min-w-0 flex-1 text-cuerpo break-words">{g.servicio}</span>
                     <b className="tabular-nums">{g.compromisos.length}</b>
                   </li>
                 ))}

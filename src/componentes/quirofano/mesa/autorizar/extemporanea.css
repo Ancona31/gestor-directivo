@@ -93,7 +93,7 @@
 }
 .mesa-sol-lugar {
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-sol-acciones {
   display: flex;
@@ -144,7 +144,7 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-avapp-acciones {
   display: flex;
@@ -170,7 +170,7 @@
   background: var(--mesa-ambar-suave);
   color: var(--mesa-ambar-texto);
   font-size: 0.9375rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mesa-ext-botones {
   display: flex;

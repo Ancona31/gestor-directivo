@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { recortes } from "./apoyo/recortes";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
 import {
   ampliarDispositivos,
@@ -235,6 +236,10 @@ async function quieta(page: Page) {
 async function sinChoques(page: Page, nombre: string, selector?: string) {
   await quieta(page);
   expect(await colisiones(page, selector), nombre).toEqual([]);
+  expect(
+    await recortes(page, selector ?? "[data-mesa], [data-mesa-telefono]"),
+    `${nombre}: texto recortado`,
+  ).toEqual([]);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     `${nombre}: la página no se desplaza de lado`,

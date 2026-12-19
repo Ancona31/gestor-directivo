@@ -333,7 +333,7 @@ function QrRegistro({ listo, hoja }: { listo: Listo; hoja: DatosHojaRegistro }) 
       </svg>
       <span className="flex min-w-[12rem] flex-1 flex-col gap-1">
         <b className="text-subencabezado font-semibold">Escanea para crear tu cuenta</b>
-        <span className="text-pie text-acento [overflow-wrap:anywhere]">{visible}</span>
+        <span className="text-pie text-acento break-words">{visible}</span>
         <span className="text-pie text-texto-secundario">
           Código <b className="font-mono tracking-wider text-texto">{listo.codigo}</b>
           {listo.venceEn ? ` · vale hasta el ${diaCorto(listo.venceEn.slice(0, 10))}` : ""}

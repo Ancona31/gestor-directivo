@@ -141,7 +141,7 @@ export function PasoCompromisos({ lectura }: PropsPasoCompromisos) {
                         variante="lista"
                       />
                     </span>
-                    <span className="text-leyenda text-texto-secundario [overflow-wrap:anywhere]">
+                    <span className="text-leyenda text-texto-secundario break-words">
                       {c.codigo ? <b className="mr-1 font-semibold">{c.codigo}</b> : null}
                       {c.complemento}
                     </span>
