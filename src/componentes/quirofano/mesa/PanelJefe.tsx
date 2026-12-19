@@ -7,6 +7,7 @@ import { espaciosDeServicio } from "@/lib/dominio/quirofano/mesa/contadores";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
+import { CabezaPanel } from "./PanelColas";
 import { FilaCola, FilaPuesta } from "./Filas";
 import { plural } from "./util";
 import { puestasDeLaSemana } from "./VistaTodos";
@@ -22,9 +23,7 @@ export function PanelJefe({ enlaceSubir }: { enlaceSubir?: string | null }) {
   if (!mi || !s)
     return (
       <div className="mesa-panel">
-        <div className="mesa-ph">
-          <h2>Mi cola</h2>
-        </div>
+        <CabezaPanel titulo="Mi cola" />
         <p className="mesa-calma">Tu servicio no aparta lugares en la colegiada.</p>
       </div>
     );
@@ -36,10 +35,11 @@ export function PanelJefe({ enlaceSubir }: { enlaceSubir?: string | null }) {
   const p = permisosMesa(m.lectura.fase, "jefe", { esSuyo: false, turnoDeSuServicio: false });
   return (
     <div className="mesa-panel">
-      <div className="mesa-ph">
-        <h2>Mi cola</h2>
-        <small>{s.nombre}</small>
-      </div>
+      <CabezaPanel
+        titulo="Mi cola"
+        sub={s.nombre}
+        ayuda="Toca una cirugía de tu cola y luego un «+» resaltado"
+      />
       <div className="mesa-pb mesa-scroll">
         <div className="mesa-cuenta" data-mesa-contador>
           <ChipServicio servicio={s} tamano="semana" />

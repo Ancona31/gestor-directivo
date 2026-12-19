@@ -273,6 +273,8 @@ test.describe("escritorio 1440", () => {
     expect(respuestas).toBe("2");
     await page.reload();
     await expect(page.locator("[data-avisos-mesa]")).toHaveCount(0);
+    // Con la junta cerrada, el acta y la oficial van arriba del panel (plegado a 1440: se abre).
+    await page.locator("[data-mesa-abrir-cola]").click();
     await expect(page.locator("[data-paso='cerrada'] [data-paso-cierre]")).toBeVisible();
 
     // ── Programación oficial ──

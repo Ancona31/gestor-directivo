@@ -6,6 +6,7 @@ import { ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
+import { CabezaPanel, serviciosDeColas } from "./PanelColas";
 import { Equilibrio } from "./Equilibrio";
 import { FilaCola, FilaPuesta } from "./Filas";
 import { puestasDeLaSemana } from "./VistaTodos";
@@ -17,13 +18,7 @@ import { puestasDeLaSemana } from "./VistaTodos";
  */
 export function PasoAcomodo({ junta, arriba }: { junta: boolean; arriba?: ReactNode }) {
   const m = useMesa();
-  const operan = m.lectura.servicios.filter((s) => s.opera);
-  const conAlgo = operan.filter(
-    (s) =>
-      m.cola.some((i) => i.servicioHospitalId === s.id) ||
-      puestasDeLaSemana(m).some((c) => c.servicioHospitalId === s.id),
-  );
-  const lista = conAlgo.length ? conAlgo : operan;
+  const lista = serviciosDeColas(m);
   const sh = m.servicioEnTurno ?? lista[0]?.id ?? null;
   const s = sh ? m.servicios.get(sh) : undefined;
   const cola = ordenarCola(m.cola.filter((i) => i.servicioHospitalId === sh));
@@ -38,14 +33,15 @@ export function PasoAcomodo({ junta, arriba }: { junta: boolean; arriba?: ReactN
   const listas = cola.filter((i) => i.protocolo.completo).length;
   return (
     <div className="mesa-panel">
-      <div className="mesa-ph">
-        <h2>{junta ? `En turno: ${s?.nombre ?? "—"}` : "Turnos abiertos"}</h2>
-        <small>
-          {junta
+      <CabezaPanel
+        titulo={junta ? `En turno: ${s?.nombre ?? "—"}` : "Turnos abiertos"}
+        sub={!junta && p.motivo ? p.motivo : undefined}
+        ayuda={
+          junta
             ? "Toma una de la cola y toca un «+»"
-            : (p.motivo ?? "Toma una de la cola de cualquier servicio y toca un «+»")}
-        </small>
-      </div>
+            : "Toma una de la cola de cualquier servicio y toca un «+»"
+        }
+      />
       <div className="mesa-stabs" role="group" aria-label="Servicios">
         {lista.map((x) => {
           const n = m.cola.filter((i) => i.servicioHospitalId === x.id).length;
@@ -67,7 +63,7 @@ export function PasoAcomodo({ junta, arriba }: { junta: boolean; arriba?: ReactN
       </div>
       <div className="mesa-pb mesa-scroll">
         {arriba}
-        {!junta ? <Equilibrio alTocar={(x) => m.ponerEnTurno(x)} /> : null}
+        {!junta ? <Equilibrio plegable alTocar={(x) => m.ponerEnTurno(x)} /> : null}
         {s ? (
           <div className="mesa-carga">
             <div>

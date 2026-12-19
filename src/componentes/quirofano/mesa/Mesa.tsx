@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -44,6 +45,7 @@ import {
   Contexto,
   type ContextoMesa,
   type HojaMesa,
+  type ModoPanel,
   type OpcionesEjecutar,
   type PropuestaMesa,
 } from "./contexto";
@@ -53,7 +55,9 @@ import { HojaPedirLugar } from "./HojaPedirLugar";
 import { BotonOficial } from "./impresos/BotonOficial";
 import { PanelBandeja, pendientesDeBandeja } from "./PanelBandeja";
 import { PanelJefe } from "./PanelJefe";
-import { PanelModerador } from "./PanelModerador";
+import { TiraColas } from "./PanelColas";
+import { PanelModerador, enJunta } from "./PanelModerador";
+import { PREF_PANEL, usePreferencia } from "./preferencias";
 import { RanuraRequisitos } from "./RanuraRequisitos";
 import { MesaTelefono } from "./telefono/MesaTelefono";
 import {
@@ -96,18 +100,29 @@ export interface PropsMesa {
 const BANDEJA_VACIA: BandejaMesa = { porAutorizar: [], mePiden: [], propuestas: [] };
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 
+/** Teléfono: bajo 700 px (un plegable abierto o una tableta ya llevan la mesa de escritorio). */
+const TELEFONO = "(max-width: 699px)";
 const suscribirAncho = (cb: () => void) => {
-  const q = window.matchMedia("(max-width: 767px)");
+  const q = window.matchMedia(TELEFONO);
   q.addEventListener("change", cb);
   return () => q.removeEventListener("change", cb);
 };
-const esAngosto = () => window.matchMedia("(max-width: 767px)").matches;
+const esAngosto = () => window.matchMedia(TELEFONO).matches;
+
+/** Bajo este ancho de la mesa (plegable abierto, tableta) el panel va como hoja desde abajo. */
+const ANCHO_HOJA = 1000;
+/** Desde este ancho de la mesa el panel va fijo (proyector, monitor grande). */
+const ANCHO_FIJO = 1500;
+/** En la junta el moderador lo lleva fijo desde aquí (laptop amplia o proyector). */
+const ANCHO_FIJO_JUNTA = 1300;
 
 /**
  * La mesa de la colegiada (P1): barra con el momento del ciclo y los pasos de la junta; panel
  * izquierdo (jefe: Mi cola; moderador: el orden del día); al centro la mesa en Semana, Día, Mes o
- * Todos con desplazamiento propio (encabezados y salas fijos); a la derecha, lo que espera
- * respuesta. Bajo 768 px se monta la versión de teléfono (P2).
+ * Todos con desplazamiento propio (encabezados y salas fijos); lo que espera respuesta se abre desde
+ * la barra de arriba. El calendario manda: el panel va fijo solo con ancho de sobra (o en la junta);
+ * si no, una tira angosta con un cajón encima de la mesa, y en un plegable o tableta, una hoja
+ * desde abajo. Bajo 700 px se monta la versión de teléfono (P2).
  */
 export function Mesa(props: PropsMesa) {
   const angosto = useSyncExternalStore(suscribirAncho, esAngosto, () => false);
@@ -145,6 +160,7 @@ function MesaEscritorio({
   const [, iniciar] = useTransition();
   const hoy = hoyDado ?? lectura.generadoEn.slice(0, 10);
   const moderador = lectura.rol === "moderador";
+  const juntaViva = moderador && enJunta(lectura.fase);
   const [vista, setVista] = useState<VistaMesaUi>(
     vistaInicial === "todos" && !moderador ? "semana" : vistaInicial,
   );
@@ -160,6 +176,19 @@ function MesaEscritorio({
     null,
   );
   const [derecha, setDerecha] = useState(false);
+  const [cajon, setCajon] = useState(false);
+  /** Se plegó solo al tomar una cirugía: «Cancelar» lo vuelve a abrir. */
+  const [reabrir, setReabrir] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+  const [ancho, setAncho] = useState(0);
+  useLayoutEffect(() => {
+    const el = raiz.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setAncho(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const [prefPanel, ponerPrefPanel] = usePreferencia(PREF_PANEL);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
   const [forzar, setForzar] = useState<{ mensaje: string; resolver(v: boolean): void } | null>(
@@ -275,15 +304,30 @@ function MesaEscritorio({
     void llegueAccion({ cicloId: ciclo.id }).catch(fallaDeAccionCallada);
   }, [lectura.fase, ciclo]);
 
-  // Esc suelta lo que se está colocando.
+  const modo: ModoPanel =
+    ancho > 0 && ancho < ANCHO_HOJA
+      ? "hoja"
+      : prefPanel === "fijo" || prefPanel === "tira"
+        ? prefPanel
+        : ancho >= ANCHO_FIJO || (juntaViva && ancho >= ANCHO_FIJO_JUNTA)
+          ? "fijo"
+          : "tira";
+  const encima = modo !== "fijo" && cajon;
+
+  // Esc suelta lo que se está colocando; si no, cierra lo que está encima de la mesa.
   useEffect(() => {
-    if (!tomada) return;
+    if (!tomada && !encima && !derecha) return;
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setTomada(null);
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (tomada) setTomada(null);
+      else {
+        setCajon(false);
+        setDerecha(false);
+      }
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [tomada]);
+  }, [tomada, encima, derecha]);
 
   const url = useCallback(
     (q: Record<string, string>) => `${ruta}?${new URLSearchParams(q).toString()}`,
@@ -380,7 +424,10 @@ function MesaEscritorio({
                 forzar,
               });
       void ejecutar(() => correr(false), { exito, conForzar: correr }).then((ok) => {
-        if (ok) setTomada(null);
+        if (ok) {
+          setTomada(null);
+          setReabrir(false);
+        }
       });
     },
     [tomada, lectura, moderador, servicios, salas, avisar, ejecutar],
@@ -396,6 +443,8 @@ function MesaEscritorio({
         return;
       }
       setTomada(null);
+      // El borrador se ve en la mesa: el cajón se pliega.
+      setCajon(false);
       setBorrador({ sh, propuestas: propuestas.map((p) => ({ ...p, servicioHospitalId: sh })) });
       avisar(`Propuesta: ${propuestas.length} ${plural(propuestas.length, "cirugía", "cirugías")}`);
     },
@@ -456,12 +505,32 @@ function MesaEscritorio({
       setTomada(x);
       if (x) {
         setHoja(null);
+        // El cajón se pliega solo para dejar ver los «+» resaltados.
+        if (encima) {
+          setCajon(false);
+          setReabrir(true);
+        }
         if (vista === "mes" || vista === "todos" || vista === "compromisos") setVista("semana");
       }
     },
     avisar,
     refrescar,
     ejecutar,
+    modoPanel: modo,
+    controlesPanel: (
+      <ControlesPanel
+        modo={modo}
+        alFijar={() => {
+          ponerPrefPanel("fijo");
+          setCajon(false);
+        }}
+        alPlegar={() => {
+          ponerPrefPanel("tira");
+          setCajon(false);
+        }}
+        alCerrar={() => setCajon(false)}
+      />
+    ),
   };
 
   const pendientes = pendientesDeBandeja(contexto);
@@ -490,43 +559,116 @@ function MesaEscritorio({
     );
   else cuerpo = <VistaSemana />;
 
+  const totalCola = moderador
+    ? cola.length
+    : cola.filter((i) => i.servicioHospitalId === lectura.miServicioHospitalId).length;
+  const nombrePanel = moderador ? (juntaViva ? "Orden del día" : "Colas") : "Mi cola";
+  const abrirServicio = (sh: string) => {
+    if (moderador) {
+      setServicioEnTurno(sh);
+      setResaltar(sh);
+      if (juntaViva && paso !== 3) setPaso(3);
+    }
+    setDerecha(false);
+    setCajon(true);
+  };
+  const panelAbierto = modo === "fijo" || cajon;
+  const textoBandeja = moderador
+    ? "Por autorizar y solicitudes de lugar"
+    : "Lo que te piden y te proponen";
+
   return (
     <Contexto.Provider value={contexto}>
       <div
+        ref={raiz}
         className="mesa"
         data-sosteniendo={tomada ? "" : undefined}
         data-mesa
         data-rol={lectura.rol}
+        data-modo-panel={ancho > 0 ? modo : undefined}
       >
         <EncabezadoMesa
           paso={paso}
           alPaso={(n) => {
             setPaso(n);
             setTomada(null);
+            // Elegir un paso muestra su panel (en la tira o la hoja, abre el cajón).
+            setDerecha(false);
+            setCajon(true);
             setResaltar(null);
             if ((n === 1 || n === 5) && moderador) setVista("todos");
             // Paso 2: el Equilibrio va en el panel; al centro, el calendario (Semana si venía de Todos).
             if (n === 2 && vista === "todos") setVista("semana");
           }}
           inicio={inicioBarra}
-          fin={moderador ? <BotonOficial lunes={lectura.lunes} /> : null}
+          fin={
+            <>
+              {moderador ? <BotonOficial lunes={lectura.lunes} /> : null}
+              <button
+                type="button"
+                className="mesa-ib mesa-bandeja-b"
+                aria-expanded={derecha}
+                onClick={() => {
+                  setCajon(false);
+                  setDerecha((d) => !d);
+                }}
+                aria-label={`${moderador ? "Abrir pendientes" : "Abrir lo que te piden"}${pendientes ? ` (${pendientes})` : ""}`}
+                data-mesa-pista={`${textoBandeja} · ${pendientes ? `${pendientes} por contestar` : "nada pendiente"}`}
+                data-mesa-bandeja
+              >
+                <Icono nombre="bandeja" tamano={20} />
+                <span
+                  className="mesa-bandeja-n"
+                  data-hay={pendientes > 0 || undefined}
+                  aria-hidden="true"
+                >
+                  {pendientes || <Icono nombre="cheque" tamano={10} grosor={3} />}
+                </span>
+              </button>
+            </>
+          }
         />
         <AvisosMesa
           lectura={lectura}
-          alAbrirBandeja={moderador ? () => setDerecha(true) : undefined}
+          alAbrirBandeja={
+            moderador
+              ? () => {
+                  setCajon(false);
+                  setDerecha(true);
+                }
+              : undefined
+          }
         />
-        <div
-          className="mesa-cuerpo"
-          data-izq={tieneIzq || undefined}
-          data-der={derecha || undefined}
-        >
+        <div className="mesa-cuerpo" data-izq={tieneIzq || undefined} data-modo={modo}>
           {tieneIzq ? (
-            <aside className="mesa-izq" aria-label={moderador ? "Orden del día" : "Mi cola"}>
-              {moderador ? (
-                <PanelModerador paso={paso} alPaso={setPaso} />
-              ) : (
-                <PanelJefe enlaceSubir={enlaceSubir} />
-              )}
+            <aside className="mesa-izq" aria-label={nombrePanel}>
+              {modo === "tira" ? (
+                <TiraColas
+                  abierto={cajon}
+                  alAbrir={() => {
+                    setDerecha(false);
+                    setCajon((c) => !c);
+                  }}
+                  alServicio={abrirServicio}
+                  enlaceSubir={enlaceSubir}
+                />
+              ) : null}
+              <div
+                // Al cambiar de modo (fijo, tira, hoja) se monta de nuevo: sin animar el cambio.
+                key={modo}
+                className="mesa-cajon"
+                data-lado="izq"
+                data-abierto={panelAbierto || undefined}
+                data-capa-encima={(modo !== "fijo" && cajon) || undefined}
+                inert={!panelAbierto || undefined}
+                data-mesa-cajon
+              >
+                {moderador ? (
+                  <PanelModerador paso={paso} alPaso={setPaso} />
+                ) : (
+                  <PanelJefe enlaceSubir={enlaceSubir} />
+                )}
+              </div>
             </aside>
           ) : null}
           <section className="mesa-cen" aria-label="Mesa">
@@ -536,10 +678,33 @@ function MesaEscritorio({
               mesInicio={mesVisto}
               alVista={cambiarVista}
               alMover={mover}
+              inicio={
+                tieneIzq && modo === "hoja" ? (
+                  <button
+                    type="button"
+                    className="mesa-colas-b"
+                    data-mesa-abrir-cola
+                    aria-expanded={cajon}
+                    onClick={() => {
+                      setDerecha(false);
+                      setCajon((c) => !c);
+                    }}
+                    aria-label={`${nombrePanel}: ${totalCola} en cola`}
+                  >
+                    <Icono nombre="lista" tamano={18} />
+                    <span>{nombrePanel}</span>
+                    <span className="mesa-cnt">{totalCola}</span>
+                  </button>
+                ) : null
+              }
             />
             <Banda
               tomada={tomada}
-              alSoltar={() => setTomada(null)}
+              alSoltar={() => {
+                setTomada(null);
+                if (reabrir) setCajon(true);
+                setReabrir(false);
+              }}
               alCompleto={() => setTomada((t) => (t ? { ...t, completo: !t.completo } : t))}
               borrador={borrador}
               alDescartar={() => setBorrador(null)}
@@ -550,35 +715,30 @@ function MesaEscritorio({
               {cuerpo}
             </div>
           </section>
-          <aside className="mesa-der" aria-label={moderador ? "Pendientes" : "Me piden"}>
-            {derecha ? (
-              <PanelBandeja alPlegar={() => setDerecha(false)} />
-            ) : (
-              <div className="mesa-riel">
-                <button
-                  type="button"
-                  className="mesa-ib"
-                  onClick={() => setDerecha(true)}
-                  aria-label={moderador ? "Abrir pendientes" : "Abrir lo que te piden"}
-                  data-mesa-pista={
-                    moderador
-                      ? "Por autorizar y solicitudes de lugar"
-                      : "Lo que te piden y te proponen"
-                  }
-                >
-                  <Icono nombre="bandeja" tamano={20} />
-                </button>
-                <span
-                  className="mesa-riel-n"
-                  data-hay={pendientes > 0 || undefined}
-                  aria-label={pendientes ? `${pendientes} pendientes` : "Nada pendiente"}
-                  data-mesa-pista={pendientes ? `${pendientes} por contestar` : "Nada pendiente"}
-                >
-                  {pendientes || <Icono nombre="cheque" tamano={16} />}
-                </span>
-              </div>
-            )}
-          </aside>
+          {encima || derecha ? (
+            <div
+              className="mesa-velo"
+              data-modo={modo}
+              data-capa-encima
+              aria-hidden="true"
+              onClick={() => {
+                setCajon(false);
+                setDerecha(false);
+              }}
+            />
+          ) : null}
+          <div
+            key={modo}
+            className="mesa-cajon"
+            data-lado="der"
+            data-abierto={derecha || undefined}
+            data-capa-encima={derecha || undefined}
+            inert={!derecha || undefined}
+            role="region"
+            aria-label={moderador ? "Pendientes" : "Me piden"}
+          >
+            <PanelBandeja alPlegar={() => setDerecha(false)} />
+          </div>
         </div>
         <Hojas
           hoja={hoja}
@@ -626,6 +786,61 @@ function MesaEscritorio({
         <Pistas />
       </div>
     </Contexto.Provider>
+  );
+}
+
+/** Fijar, plegar o cerrar el panel de la izquierda (van en el encabezado de cada panel). */
+function ControlesPanel({
+  modo,
+  alFijar,
+  alPlegar,
+  alCerrar,
+}: {
+  modo: ModoPanel;
+  alFijar(): void;
+  alPlegar(): void;
+  alCerrar(): void;
+}) {
+  if (modo === "fijo")
+    return (
+      <button
+        type="button"
+        className="mesa-ib"
+        data-chico
+        onClick={alPlegar}
+        aria-label="Plegar el panel"
+        data-mesa-pista="Plegar el panel: más espacio para la mesa"
+        data-mesa-plegar
+      >
+        <Icono nombre="barra-lateral" tamano={18} />
+      </button>
+    );
+  return (
+    <>
+      {modo === "tira" ? (
+        <button
+          type="button"
+          className="mesa-ib"
+          data-chico
+          onClick={alFijar}
+          aria-label="Fijar el panel"
+          data-mesa-pista="Fijar el panel a la izquierda"
+          data-mesa-fijar
+        >
+          <Icono nombre="barra-lateral" tamano={18} />
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className="mesa-ib"
+        data-chico
+        onClick={alCerrar}
+        aria-label="Cerrar el panel"
+        data-mesa-pista="Cerrar el panel"
+      >
+        <Icono nombre="cruz" tamano={17} />
+      </button>
+    </>
   );
 }
 

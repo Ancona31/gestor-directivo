@@ -389,7 +389,9 @@ test.describe("mesa de la colegiada", () => {
 
     // Todos con el Equilibrio.
     await page.getByRole("group", { name: "Vista" }).getByRole("button", { name: "Todos" }).click();
-    await expect(page.getByLabel("Equilibrio de cirugías").first()).toBeVisible();
+    await expect(
+      page.locator(".mesa-todos-equi").getByLabel("Equilibrio de cirugías"),
+    ).toBeVisible();
     for (const ancho of [1920, 1280]) {
       await page.setViewportSize({ width: ancho, height: 900 });
       await sinDesborde(page, `todos · ${ancho}`);
@@ -413,6 +415,117 @@ test.describe("mesa de la colegiada", () => {
     await ctx.close();
   });
 
+  test("el calendario manda: días enteros y ≥ 80 % del ancho a 1280, 1440, 1100, 820 y 1920", async ({
+    browser,
+  }) => {
+    test.setTimeout(600_000);
+    const e = await sembrar();
+    await sembrarSemana(e);
+    const ANCHOS: [number, number][] = [
+      [1280, 800],
+      [1440, 900],
+      [1100, 700],
+      [820, 1100],
+      [1920, 1080],
+    ];
+    for (const [w, h] of ANCHOS) {
+      const ctx = await browser.newContext({
+        viewport: { width: w, height: h },
+        deviceScaleFactor: CAPTURAS ? 2 : 1,
+        extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      });
+      // La barra lateral de la app plegada (como en la laptop del dueño) y el panel de la mesa plegado.
+      await ctx.addInitScript(() => {
+        try {
+          localStorage.setItem("gd_barra_amplia", "plegada");
+          localStorage.setItem("gd_mesa_panel", "tira");
+        } catch {
+          // Sin almacenamiento: lo de fábrica.
+        }
+      });
+      const page = await ctx.newPage();
+      await entrarJefe(page, e.j);
+      await page.goto(`/quirofano/colegiada?semana=${e.lunes}`);
+      await expect(page.locator("[data-mesa-rejilla]")).toBeVisible();
+      await expect(page.locator("[data-mesa]")).toHaveAttribute(
+        "data-modo-panel",
+        w < 1024 ? "hoja" : "tira",
+      );
+      await quieto(page);
+      const medida = await page.evaluate(() => {
+        const l = document.querySelector("[data-mesa-lienzo]")!.getBoundingClientRect();
+        const m = document.querySelector("[data-mesa]")!.getBoundingClientRect();
+        const dias = [...document.querySelectorAll(".mesa-tarjeta:not([data-salas])")].map((t) =>
+          t.getBoundingClientRect(),
+        );
+        const vistos = dias.filter((r) => r.right > l.left + 1 && r.left < l.right - 1);
+        return {
+          parte: l.width / m.width,
+          completos: vistos.filter((r) => r.left >= l.left - 1 && r.right <= l.right + 1).length,
+          cortados: vistos.filter((r) => r.left < l.left - 1 || r.right > l.right + 1).length,
+          anchos: [...new Set(dias.map((r) => Math.round(r.width)))],
+          vertical:
+            document.documentElement.scrollHeight <= document.documentElement.clientHeight + 1,
+        };
+      });
+      expect(medida.parte, `${w}: el calendario ocupa ≥ 80 %`).toBeGreaterThanOrEqual(0.8);
+      expect(medida.cortados, `${w}: ningún día cortado`).toBe(0);
+      // Laptop ≈ 3 días, plegable o laptop con zoom ≈ 2, proyector ≈ 5.
+      const esperados: Record<number, number> = { 820: 2, 1100: 2, 1280: 3, 1440: 3, 1920: 5 };
+      expect(medida.completos, `${w}: días enteros`).toBeGreaterThanOrEqual(esperados[w] ?? 2);
+      expect(medida.anchos, `${w}: todos los días miden igual`).toHaveLength(1);
+      expect(medida.vertical, `${w}: la página no se desplaza a lo alto`).toBe(true);
+      // Al desplazar de lado se detiene al inicio de un día: tampoco queda uno cortado.
+      await lienzo(page).evaluate((el) => el.scrollBy({ left: 140 }));
+      await page.waitForTimeout(500);
+      const trasDesplazar = await page.evaluate(() => {
+        const l = document.querySelector("[data-mesa-lienzo]")!;
+        const r0 = l.getBoundingClientRect();
+        const salas = document.querySelector(".mesa-tarjeta[data-salas]")!.getBoundingClientRect();
+        return [...document.querySelectorAll(".mesa-tarjeta:not([data-salas])")]
+          .map((t) => t.getBoundingClientRect())
+          .filter((r) => r.right > salas.right + 1 && r.left < r0.right - 1)
+          .filter((r) => r.left < salas.right - 1 || r.right > r0.right + 1).length;
+      });
+      expect(trasDesplazar, `${w}: desplazado, ningún día cortado`).toBe(0);
+      await lienzo(page).evaluate((el) => el.scrollTo({ left: 0 }));
+      for (const tema of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: tema });
+        await sinDesborde(page, `protagonismo · ${w} · ${tema}`);
+        await capturar(page, `protagonismo-${w}-${tema}`);
+      }
+      // La cola: cajón encima de la mesa (o la hoja desde abajo), sin empujar el calendario.
+      const antes = await lienzo(page).evaluate((el) => el.getBoundingClientRect().width);
+      await page.locator("[data-mesa-abrir-cola]").first().click();
+      await expect(page.locator("[data-mesa-cajon][data-abierto]")).toBeVisible();
+      await quieto(page);
+      expect(await lienzo(page).evaluate((el) => el.getBoundingClientRect().width)).toBe(antes);
+      expect(await recortes(page, "[data-mesa-cajon]"), `${w}: cajón recortado`).toEqual([]);
+      // El Equilibrio va plegado (un renglón) y se despliega.
+      const equi = page.locator("[data-mesa-cajon] [data-mesa-equi-plegable]");
+      await expect(equi).toHaveAttribute("data-plegado");
+      await equi.locator(".mesa-equi-pl").click();
+      await expect(equi.locator(".mesa-equi-f").first()).toBeVisible();
+      await quieto(page);
+      expect(await recortes(page, "[data-mesa-cajon]"), `${w}: Equilibrio recortado`).toEqual([]);
+      await capturar(page, `protagonismo-${w}-cajon`);
+      await equi.locator(".mesa-equi-pl").click();
+      // Tomar una cirugía pliega el cajón y deja ver los «+»; «Cancelar» lo vuelve a abrir.
+      await page.locator("[data-mesa-cajon] button.mesa-qi-t[aria-pressed]").first().click();
+      await expect(page.locator("[data-mesa-banda='tomada']")).toBeVisible();
+      await expect(page.locator("[data-mesa-cajon][data-abierto]")).toHaveCount(0);
+      await expect(page.locator("button[data-libre][data-cabe='si']").first()).toBeVisible();
+      await page
+        .locator("[data-mesa-banda='tomada']")
+        .getByRole("button", { name: "Cancelar" })
+        .click();
+      await expect(page.locator("[data-mesa-cajon][data-abierto]")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-mesa-cajon][data-abierto]")).toHaveCount(0);
+      await ctx.close();
+    }
+  });
+
   test("jefe: aparta en un paso, el primero gana, no cabe, turno completo y extra", async ({
     browser,
   }) => {
@@ -427,7 +540,11 @@ test.describe("mesa de la colegiada", () => {
     void larga;
     const { ctx, page } = await entrarConPin(browser, e, "Dra. Rosa Pech Uc");
     await page.goto(`/colegiada/tablero?semana=${e.lunes}&vista=dia&dia=${e.lunes}`);
+    // A 1440 el panel va plegado (tira): «Mi cola» se abre encima de la mesa y Esc lo cierra.
+    await page.locator("[data-mesa-abrir-cola]").click();
     await expect(page.getByRole("heading", { name: "Mi cola" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-mesa-cajon][data-abierto]")).toHaveCount(0);
     // Tocar el «+» del espacio 1 de la Sala 2 abre la cola de Urología.
     await masEn(page, "Sala 2").first().click();
     const hoja = page.getByRole("dialog");
@@ -572,6 +689,7 @@ test.describe("integración: entradas y requisitos", () => {
     // Escritorio: Mi cola → detalle → palomea VPO, VPA y laboratorios, y un donador.
     const pc = await entrarConPin(browser, e, "Dra. Fátima Canul Ek", 1440);
     await pc.page.goto(`/colegiada/tablero?semana=${e.lunes}`);
+    await pc.page.getByRole("button", { name: "Urología: 1 en cola" }).click();
     await pc.page.getByRole("button", { name: "Detalle y requisitos" }).first().click();
     const detalle = pc.page.locator("[data-mesa-hoja='detalle']");
     const req = detalle.locator("[data-requisitos]");
@@ -595,6 +713,10 @@ test.describe("integración: entradas y requisitos", () => {
     await quieto(pc.page);
     expect(await colisiones(pc.page)).toEqual([]);
     await pc.page.keyboard.press("Escape");
+    await expect(detalle).toHaveCount(0);
+    // Esc otra vez cierra el cajón de la cola.
+    await pc.page.keyboard.press("Escape");
+    await expect(pc.page.locator("[data-mesa-cajon][data-abierto]")).toHaveCount(0);
     // Ya se puede apartar: tocar un «+» de la Sala 2 y elegirla.
     await masEn(pc.page, "Sala 2").first().click();
     await pc.page

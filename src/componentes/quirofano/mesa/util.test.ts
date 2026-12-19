@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HORARIO_DE_FABRICA, aMinutos } from "@/lib/dominio/quirofano/mesa/horario";
 import type { ItemCola, LecturaMesa, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
-import { horasCortas, puedePonerEn, rangoSemana, revisarLugar } from "./util";
+import { anchoDeTurno, horasCortas, puedePonerEn, rangoSemana, revisarLugar } from "./util";
 
 const h = aMinutos(HORARIO_DE_FABRICA.matutino);
 const turno = (espacios: TurnoMesa["espacios"] = []): TurnoMesa => ({
@@ -90,5 +90,33 @@ describe("textos", () => {
   it("horas cortas y rango de la semana", () => {
     expect(horasCortas(h)).toBe("08–13:30");
     expect(rangoSemana("2026-12-28", "2027-01-03")).toBe("28 dic–3 ene");
+  });
+});
+
+describe("anchoDeTurno: días enteros en Semana", () => {
+  const medidas = { g: 8, sw: 108, dg: 10, min: 94, max: 170 };
+  const dias = (visible: number) => {
+    const tw = anchoDeTurno(visible, 7, medidas);
+    const d = 3 * tw + medidas.dg;
+    return { tw, n: Math.floor((visible - medidas.g - medidas.sw - 2) / d), d };
+  };
+  it("reparte el ancho en días enteros con la misma medida", () => {
+    for (const visible of [600, 729, 1000, 1150, 1290, 1460, 1800]) {
+      const { tw, n, d } = dias(visible);
+      expect(tw).toBeGreaterThanOrEqual(medidas.min);
+      // Los n días llenan lo visible: el siguiente no asoma (sobra menos que el hueco entre días).
+      const sobra = visible - medidas.g - medidas.sw - n * d;
+      if (n < 7) expect(sobra).toBeLessThan(medidas.dg + 3);
+      expect(sobra).toBeGreaterThanOrEqual(0);
+    }
+  });
+  it("laptop ≈ 3 días, plegable ≈ 2, proyector ≈ 5", () => {
+    expect(dias(1277).n).toBe(3);
+    expect(dias(729).n).toBe(2);
+    expect(dias(1585).n).toBe(5);
+  });
+  it("nunca menos del mínimo legible ni más del máximo", () => {
+    expect(anchoDeTurno(300, 7, medidas)).toBe(94);
+    expect(anchoDeTurno(5000, 7, medidas)).toBe(170);
   });
 });

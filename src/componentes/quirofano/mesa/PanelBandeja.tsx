@@ -48,16 +48,17 @@ export function PanelBandeja({ alPlegar }: { alPlegar(): void }) {
       <div className="mesa-ph" data-con-boton>
         <span>
           <h2>{m.moderador ? "Pendientes" : "Me piden"}</h2>
-          <small>Con un toque</small>
+          <small>{m.moderador ? "Por autorizar y solicitudes de lugar" : "Con un toque"}</small>
         </span>
         <button
           type="button"
           className="mesa-ib"
           onClick={alPlegar}
-          aria-label="Plegar"
-          data-mesa-pista="Plegar"
+          data-chico
+          aria-label="Cerrar"
+          data-mesa-pista="Cerrar"
         >
-          <Icono nombre="chevron-derecha" tamano={18} />
+          <Icono nombre="cruz" tamano={17} />
         </button>
       </div>
       <div className="mesa-pb mesa-scroll">

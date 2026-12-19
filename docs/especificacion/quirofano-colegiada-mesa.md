@@ -34,7 +34,16 @@ confirmado. Después del cierre, lo que cambie un jefe queda **por autorizar**.
 | Servicio de apoyo (Banco de Sangre, CEyE, Almacén…) | `/colegiada` | «Mis compromisos» por fecha y «Ver la mesa» en lectura. |
 | Médico de base y residente | Quirófano › Mi servicio | No entran a la mesa; ven lo de su servicio (también lo apartado) en «Mi servicio». |
 
-Bajo 768 px la misma dirección monta la mesa de teléfono. Las direcciones de prueba de cada pieza
+Bajo 700 px la misma dirección monta la mesa de teléfono. En pantalla grande el calendario manda
+(19-dic, fotos del dueño en laptop y plegable): Semana muestra solo días enteros, todos de la misma
+medida (laptop ≈ 3, plegable ≈ 2, proyector ≈ 5) y se desplaza de lado por días; el encabezado de la
+mesa va en un renglón y la bandeja (por autorizar, me piden) es un botón de la barra de arriba. El
+panel de las colas va fijo (≈ 300 px) con ancho de mesa ≥ 1500 px o en la junta desde 1300 px; si
+no, es una tira angosta con un chip por servicio que abre su cola en un cajón encima de la mesa (se
+pliega solo al tomar una cirugía; «Cancelar» lo regresa). Bajo 1000 px de mesa (plegable abierto,
+tableta) la cola es una hoja desde abajo. Quien mira puede fijarlo o plegarlo (se recuerda en su
+navegador). El Equilibrio del panel va plegado en un renglón («N de M ocupados»); en el paso 2 abre
+desplegado y en la vista Todos va completo. Las direcciones de prueba de cada pieza
 (`/colegiada/mesa`, `/colegiada/autorizar`, `/quirofano/colegiada/junta`,
 `/quirofano/colegiada/compromisos`) llevan a la mesa. «Mi acceso» (`/colegiada/mi-acceso`) y lo de
 Acceso no cambian.

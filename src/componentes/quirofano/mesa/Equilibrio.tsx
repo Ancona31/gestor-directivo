@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { Icono } from "@/componentes/ui";
 import { libresDeTurno, ocupadosDeTurno } from "@/lib/dominio/quirofano/mesa/contadores";
 import { equilibrio, ordenarEquilibrio } from "@/lib/dominio/quirofano/mesa/equilibrio";
 import type { ItemCola, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
 import { estiloServicio } from "./Espacio";
+import { PREF_EQUILIBRIO, usePreferencia } from "./preferencias";
 import { plural } from "./util";
 
 /** Cuántas cirugías hay en la cola de cada servicio. */
@@ -35,24 +37,58 @@ export function totalesSemana(lectura: LecturaMesa) {
 export function Equilibrio({
   alTocar,
   compacto = false,
+  plegable = false,
+  abiertoInicial,
 }: {
   alTocar?(servicioHospitalId: string): void;
   /** En el panel del paso 2: renglones bajos y la leyenda en una línea. */
   compacto?: boolean;
+  /** En el panel: un renglón con el resumen; la tabla al desplegarlo (se recuerda). */
+  plegable?: boolean;
+  /** Paso 2 de la junta: abre desplegado. */
+  abiertoInicial?: boolean;
 }) {
   const m = useMesa();
+  const [pref, ponerPref] = usePreferencia(PREF_EQUILIBRIO);
+  const [propio, setPropio] = useState<boolean | null>(abiertoInicial ?? null);
   const [orden, setOrden] = useState<"espacios" | "pendientes">("espacios");
+  const abierto = !plegable || (propio ?? pref === "1");
+  if (plegable && !abierto)
+    return (
+      <EquilibrioPlegado
+        alAbrir={() => {
+          setPropio(true);
+          ponerPref("1");
+        }}
+      />
+    );
   const filas = ordenarEquilibrio(equilibrio(m.lectura, colasPorServicio(m.cola)), orden);
   const { ocupados, libres } = totalesSemana(m.lectura);
   const max = Math.max(1, ...filas.map((f) => Math.max(f.pctEspacios, f.pctPendientes)));
   return (
     <section
       className="mesa-equi"
-      data-compacto={compacto || undefined}
+      data-compacto={compacto || plegable || undefined}
+      data-mesa-equi-plegable={plegable || undefined}
       aria-label="Equilibrio de cirugías"
     >
       <div className="mesa-equi-h">
-        <b>Equilibrio de cirugías</b>
+        {plegable ? (
+          <button
+            type="button"
+            className="mesa-equi-pl"
+            aria-expanded
+            onClick={() => {
+              setPropio(false);
+              ponerPref("0");
+            }}
+          >
+            <b>Equilibrio</b>
+            <Icono nombre="chevron-arriba" tamano={15} />
+          </button>
+        ) : (
+          <b>Equilibrio de cirugías</b>
+        )}
         <div className="mesa-seg" role="group" aria-label="Ordenar">
           <button
             type="button"
@@ -123,6 +159,28 @@ export function Equilibrio({
           <b data-verde>{libres}</b> {plural(libres, "libre", "libres")}
         </span>
       </div>
+    </section>
+  );
+}
+
+/** El Equilibrio plegado: un renglón con el resumen de la semana. */
+function EquilibrioPlegado({ alAbrir }: { alAbrir(): void }) {
+  const m = useMesa();
+  const { ocupados, libres } = totalesSemana(m.lectura);
+  return (
+    <section
+      className="mesa-equi"
+      data-plegado
+      data-mesa-equi-plegable
+      aria-label="Equilibrio de cirugías"
+    >
+      <button type="button" className="mesa-equi-pl" aria-expanded={false} onClick={alAbrir}>
+        <b>Equilibrio</b>
+        <span>
+          {ocupados} de {ocupados + libres} ocupados
+        </span>
+        <Icono nombre="chevron-abajo" tamano={15} />
+      </button>
     </section>
   );
 }

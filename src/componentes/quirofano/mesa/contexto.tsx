@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { Propuesta } from "@/lib/dominio/quirofano/mesa/acomodo";
 import type {
   BandejaMesa,
@@ -13,6 +13,9 @@ import type {
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { Tomada } from "./util";
+
+/** Cómo va el panel de las colas: fijo a la izquierda, tira angosta con cajón, u hoja desde abajo. */
+export type ModoPanel = "fijo" | "tira" | "hoja";
 
 export type PropuestaMesa = Propuesta & { servicioHospitalId: string };
 
@@ -70,6 +73,10 @@ export interface ContextoMesa {
   /** Volver a leer la mesa (lo que cambió fuera de `ejecutar`: requisitos, compromisos…). */
   refrescar(): void;
   ejecutar(f: () => Promise<ResultadoMesa<object>>, opciones?: OpcionesEjecutar): Promise<boolean>;
+  /** Cómo va el panel de la izquierda (escritorio). */
+  modoPanel: ModoPanel;
+  /** Fijar, plegar o cerrar el panel: van en el encabezado de cada panel. */
+  controlesPanel?: ReactNode;
 }
 
 export const Contexto = createContext<ContextoMesa | null>(null);
