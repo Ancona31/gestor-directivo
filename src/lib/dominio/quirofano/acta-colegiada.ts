@@ -11,6 +11,8 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import { DIAS_SEMANA, diaSemana, fechaLarga, mayuscula, sumarDias, MESES } from "./dia";
 import { esTipoSangre, tipoVisible, type Sangre } from "./sangre";
 import { duracionLarga, NOMBRE_TURNO, type TurnoQuirurgico } from "./tiempo";
+import { actaMesaDeLaBase } from "./mesa/acta";
+import type { ActaMesa } from "./mesa/tipos";
 
 /**
  * La foto (o PDF) del acta firmada: tipos y tamaño que admite la base (app.fn_reservar_foto_acta,
@@ -162,6 +164,8 @@ export interface Acta {
   cambios: CambioPosterior[];
   actaNumero: string | null;
   generadoPor: { nombre: string; cargo: string | null } | null;
+  /** Acta de la mesa (1175): lo que se imprime desde que la colegiada se acomoda por bloques. */
+  mesa: ActaMesa | null;
 }
 
 const txt = (v: unknown): string | null =>
@@ -324,6 +328,7 @@ export function actaDeLaBase(datos: unknown): Acta {
     cambios: lista(c.cambios).map(cambioDeLaBase),
     actaNumero: txt(c.acta_numero),
     generadoPor: g ? { nombre: String(g.nombre ?? ""), cargo: txt(g.cargo) } : null,
+    mesa: a.tipo !== "anexo" && c.mesa ? actaMesaDeLaBase(c.mesa) : null,
   };
 }
 

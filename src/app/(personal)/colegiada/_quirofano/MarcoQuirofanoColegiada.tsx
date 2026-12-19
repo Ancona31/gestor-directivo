@@ -12,7 +12,7 @@ export function MarcoQuirofanoColegiada({
   children,
 }: {
   titulo: string;
-  actual: "personas" | "actas" | "configuracion";
+  actual: "personas" | "actas" | "configuracion" | "autorizar";
   children: ReactNode;
 }) {
   return (
@@ -39,6 +39,12 @@ export function AccesosQuirofanoModerador() {
       texto: "Personas",
       sub: "La lista de la colegiada: sus códigos de acceso, quién programa y quién recibe el enlace",
       icono: "personas" as const,
+    },
+    {
+      href: `${RUTA_COLEGIADA}/autorizar`,
+      texto: "Por autorizar y programación oficial",
+      sub: "Lo que piden después del cierre, el cierre de la junta y la oficial de la semana",
+      icono: "bandeja" as const,
     },
     {
       href: `${RUTA_COLEGIADA}/actas`,

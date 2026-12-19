@@ -21,6 +21,13 @@ describe("pedido de api/quirofano/pdf (listas cerradas)", () => {
       }),
     ).toEqual({ tipo: "hoja_quirurgica", fecha: "2026-12-11", programaciones: [ID], clave: ID });
   });
+  it("programación oficial de la mesa: solo con el lunes de la semana", () => {
+    expect(
+      normalizarPedidoQuirofano({ tipo: "programacion_oficial", semana: "2027-01-11" }),
+    ).toEqual({ tipo: "programacion_oficial", semana: "2027-01-11" });
+    for (const semana of ["2027-01-12", "11/01/2027", null, ID])
+      expect(normalizarPedidoQuirofano({ tipo: "programacion_oficial", semana })).toBeNull();
+  });
   it("rechaza lo que no está en la lista (tipo, fecha, ids, servicio)", () => {
     for (const x of [
       null,

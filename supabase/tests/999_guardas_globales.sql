@@ -1675,7 +1675,12 @@ begin
     ('app.mesa_rotulo_turno(turno_quirurgico,integer)', '{}'),
     -- 1170 · Mesa (P3): junta pasada y «Otro» servicio al dar de alta en la junta.
     ('app.mesa_junta_pasada(uuid)', '{authenticated}'),
-    ('app.fn_mesa_servicio_otro(text)', '{authenticated}');
+    ('app.fn_mesa_servicio_otro(text)', '{authenticated}'),
+    -- 1175 · Mesa (P4): contenido del acta (interna) y avisos de la mesa en la app.
+    ('app.mesa_acta_contenido(uuid,uuid,text)', '{}'),
+    ('app.mesa_aviso_mio(jsonb,notificaciones)', '{}'),
+    ('app.mesa_avisos()', '{authenticated}'),
+    ('app.fn_mesa_avisos_vistos(uuid[])', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
