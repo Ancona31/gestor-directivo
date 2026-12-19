@@ -1,5 +1,6 @@
 "use client";
 
+import { servicioUnicoDeSala } from "@/lib/dominio/quirofano/mesa/salas";
 import { useEffect, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { ControlSegmentado, Icono } from "@/componentes/ui";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
@@ -258,7 +259,7 @@ function VistaDia({
         const libres = libresDeSala(lectura, s.id, dia);
         const turnos = TURNOS.map((t) => turnoDe(lectura, s.id, dia, t));
         if (turnos.every((t) => !t)) return null;
-        const solo = turnos.find((t) => t?.soloServicioHospitalId)?.soloServicioHospitalId ?? null;
+        const solo = servicioUnicoDeSala(turnos);
         const servSolo = servicioDe(lectura, solo);
         return (
           <section key={s.id} className="mt-sala" aria-label={s.nombre} data-sala={s.nombre}>
@@ -560,9 +561,7 @@ function SalaSemana({
   lectura,
   ...resto
 }: Omit<PropsVista, "lectura"> & { lectura: LecturaMesa; sala: { id: string; nombre: string } }) {
-  const solo = lectura.turnos.find(
-    (t) => t.salaId === sala.id && t.soloServicioHospitalId,
-  )?.soloServicioHospitalId;
+  const solo = servicioUnicoDeSala(lectura.turnos.filter((t) => t.salaId === sala.id));
   const servSolo = servicioDe(lectura, solo ?? null);
   return (
     <>

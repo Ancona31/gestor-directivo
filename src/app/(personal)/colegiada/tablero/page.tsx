@@ -5,7 +5,10 @@ import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
 import { exigirGrupo } from "@/lib/datos/acceso";
 import { cargarMesa } from "@/lib/datos/quirofano/mesa/carga";
+import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
+import { redirect } from "next/navigation";
 import { MesaConectada } from "../../quirofano/colegiada/MesaConectada";
+import { conJefatura } from "../_quirofano/MarcoQuirofanoColegiada";
 import "@/componentes/quirofano/mesa/mesa.css";
 
 export const metadata: Metadata = { title: "Mesa de la colegiada" };
@@ -39,6 +42,15 @@ async function Contenido({
     exigirGrupo(["colegiada_medico", "colegiada_asistente", "moderador", "jefe"]),
     searchParams,
   ]);
+  // Con jefatura, la misma mesa dentro de la app (Inicio y bloques arriba): un solo camino.
+  if (conJefatura(contexto)) {
+    const q = new URLSearchParams();
+    for (const k of ["vista", "semana", "fecha", "dia", "mes"]) {
+      const v = texto(busqueda[k]);
+      if (v) q.set(k, v);
+    }
+    redirect(q.size ? `${RUTA_QUIROFANO_COLEGIADA}?${q}` : RUTA_QUIROFANO_COLEGIADA);
+  }
   const carga = await cargarMesa(cliente, {
     vista: texto(busqueda.vista),
     semana: texto(busqueda.semana) ?? texto(busqueda.fecha),

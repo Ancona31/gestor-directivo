@@ -1,6 +1,6 @@
 # Especificación · Mesa de la colegiada (19-dic-2026)
 
-**Estado: construida (migraciones 1150–1185, piezas P0–P7).** Reemplaza, para la colegiada, a
+**Estado: construida (migraciones 1150–1186, piezas P0–P7 y correcciones del 19-dic).** Reemplaza, para la colegiada, a
 `quirofano-colegiada.md` §3–§6 (reparto por horas, «propuesto» por horas, arrastre e intercambio en
 el tablero colegiado, panel de la junta). El ciclo semanal, la configuración de juntas, las personas
 de la colegiada, el enlace público y Acceso siguen como dice ese documento. Lo marcado «Descartado» en
@@ -34,6 +34,13 @@ confirmado. Después del cierre, lo que cambie un jefe queda **por autorizar**.
 | Servicio de apoyo (Banco de Sangre, CEyE, Almacén…) | `/colegiada` | «Mis compromisos» por fecha y «Ver la mesa» en lectura. |
 | Médico de base y residente | Quirófano › Mi servicio | No entran a la mesa; ven lo de su servicio (también lo apartado) en «Mi servicio». |
 
+**Regreso (19-dic):** quien tiene jefatura ve `/colegiada` y sus sub-pantallas dentro de la app (barra
+de arriba con Inicio y los bloques, «Colegiada» marcada en la barra lateral; en el teléfono, la
+píldora del bloque): `/colegiada` lleva «‹ Mesa», cada sub-pantalla «‹ Colegiada», y
+`/colegiada/tablero` y `/colegiada/configuracion` lo mandan a la mesa del bloque y a Configuración ›
+Quirófano › Colegiada. La gente de la colegiada y el moderador sin jefatura no tienen más app que
+`/colegiada`: cada sub-pantalla lleva «‹ Colegiada» con el encabezado estándar.
+
 Bajo 700 px la misma dirección monta la mesa de teléfono. En pantalla grande el calendario manda
 (19-dic, fotos del dueño en laptop y plegable): Semana muestra solo días enteros, todos de la misma
 medida (laptop ≈ 3, plegable ≈ 2, proyector ≈ 5) y se desplaza de lado por días; el encabezado de la
@@ -61,8 +68,11 @@ Acceso no cambian.
   pasarse («No cabe: terminaría a las…»); el moderador sí, con aviso naranja; «Proponer espacios» nunca
   se pasa. Nunca se encima con el turno siguiente (la base lo rechaza).
 - **Espacio extra:** con los N llenos y sobrando más del umbral (estricto), aparece un «+» al final.
-- **Dónde se aparta:** la sala abre ese día y turno, admite al servicio (todos o su lista), y un tramo de
-  sala fija es solo de su servicio. El protocolo completo es requisito duro para todos.
+- **Dónde se aparta (una sola regla, 1186, correcciones de Ángel del 19-dic):** la sala abre ese día y
+  turno, y sus chips «Servicios que pueden usarla» admiten al servicio (Todos o su lista). La sala fija
+  o la casilla de un servicio de «Salas y turnos» solo dicen de quién es el tramo en «Mi servicio»
+  (y que ahí su jefe cambia directo después del cierre); ya no cierran la mesa a los demás. El
+  protocolo completo es requisito duro para todos.
 - El primero que toca un «+» gana; el otro ve «Ese espacio se acaba de ocupar».
 - **Código obligatorio (1185):** sin el código CIE-9 de la operación (y el CIE-10 si la estancia no lo
   trae) no se aparta. Al elegir una cirugía de Piso sin código, la mesa lo pide ahí mismo con la pieza
@@ -77,7 +87,13 @@ Acceso no cambian.
 ## 4. Apartar, proponer y pedir lugar
 
 - **Carga:** el jefe toca «+» → «Elige la cirugía» con su cola (qué cabe, qué falta, interruptor «Turno
-  completo» si el turno está vacío); un toque la aparta. El tiempo de sala viene de la cirugía; las de
+  completo» si el turno está vacío); un toque la aparta. Si nadie de la cola puede ir ahí, la hoja dice
+  por qué (cola vacía, o la sala no admite a esos servicios).
+- **Turno completo junto al tiempo de sala (19-dic):** la misma opción, con el icono de los cuadros
+  que se funden, en la hoja del «+», en el detalle de una de la cola («Colocar en un turno vacío») y en
+  el aviso de arriba al tomarla (tiempo de sala con «− / +» al lado), y en la ficha de una ya colocada
+  (la convierte a turno completo si es la única del turno, o la regresa a un espacio; es mover al
+  mismo turno). Con turno completo solo se resaltan los turnos vacíos; los demás dicen por qué. El tiempo de sala viene de la cirugía; las de
   Argus sin duración se prellenan del catálogo o 120 min y se ajustan con «− / +» de 15 min.
 - **Junta:** los jefes no apartan; el moderador toca «+» y elige de la cola del servicio en turno, o
   «Proponer espacios» (borrador que se manda con «Enviar al jefe»). El jefe acepta o dice «Prefiero
@@ -139,7 +155,9 @@ servicio de apoyo ve solo los suyos.
 
 ## 8. Configuración (moderadores y la jefatura del anfitrión)
 
-Desde el botón de ajustes de la mesa (`/colegiada/configuracion`) o Configuración › Quirófano › Mesa:
+Configuración › Quirófano › Colegiada (`/configuracion/quirofano/colegiada`, un solo grupo con la
+junta y las actas; el engrane de la mesa lleva ahí; `/configuracion/quirofano/mesa` redirige). El
+moderador sin jefatura entra por `/colegiada/configuracion` (misma pieza, «‹ Colegiada»):
 horario del hospital por jornada y turno, horario propio por sala, espacios por turno (1–6), umbral del
 espacio extra (0–720 min), días y turnos de cada sala, servicios permitidos por sala, servicios de apoyo
 que responden compromisos e icono y siglas de cada servicio (catálogo por categorías o «Sin icono»;

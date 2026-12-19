@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { CicloColegiada } from "@/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada";
 import { CicloVivo } from "@/componentes/quirofano/EncabezadoCiclo";
 import { MisCompromisos } from "@/componentes/quirofano/mesa/apoyo/MisCompromisos";
 import { EntradaMesa } from "@/componentes/quirofano/mesa/EntradaMesa";
 import { InicioMedicoColegiada } from "@/componentes/quirofano/pendientes/InicioMedicoColegiada";
-import { Esqueleto } from "@/componentes/ui";
+import { EnlaceTransicion, Esqueleto, Icono } from "@/componentes/ui";
 import { esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
 import { exigirGrupo, pantallaDelGrupo, type ContextoAcceso } from "@/lib/datos/acceso";
 import { leerAccesoDeLaColegiada } from "@/lib/datos/colegiada-acceso";
@@ -18,7 +18,12 @@ import { leerCompromisosMesa, leerMesaSemana } from "@/lib/datos/quirofano/mesa/
 import { lunesDe } from "@/lib/dominio/quirofano/dia";
 import { telegramDisponible } from "@/lib/servidor/envio-codigos";
 import { origenPublico } from "@/lib/servidor/origen";
-import { AccesosQuirofanoModerador } from "./_quirofano/MarcoQuirofanoColegiada";
+import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
+import {
+  AccesosQuirofanoModerador,
+  conJefatura,
+  MarcoDeLaColegiada,
+} from "./_quirofano/MarcoQuirofanoColegiada";
 import { ModeradorConPersonas } from "./_quirofano/ModeradorConPersonas";
 import { leerModeracion } from "./datos";
 import { Estrenar } from "./Estrenar";
@@ -39,10 +44,23 @@ export const metadata: Metadata = { title: "Colegiada" };
  */
 export default function PaginaColegiada() {
   return (
+    <Suspense
+      fallback={
+        <SoloContenido>
+          <Esqueleto forma="bloque" className="h-64 w-full" />
+        </SoloContenido>
+      }
+    >
+      <Contenido />
+    </Suspense>
+  );
+}
+
+/** La pantalla sin la app alrededor (la persona de la colegiada, el estreno). */
+function SoloContenido({ children }: { children: ReactNode }) {
+  return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-gutter py-8">
-      <Suspense fallback={<Esqueleto forma="bloque" className="h-64 w-full" />}>
-        <Contenido />
-      </Suspense>
+      {children}
     </main>
   );
 }
@@ -54,9 +72,25 @@ async function Contenido() {
     "moderador",
     "jefe",
   ]);
-  if (esDeLaColegiada(contexto.grupo)) return <DeLaPersona cliente={cliente} contexto={contexto} />;
-  if (contexto.esModerador) return <DelModerador cliente={cliente} contexto={contexto} />;
-  if (contexto.grupo === "jefe") return <Estrenar nombre={contexto.nombre} />;
+  if (esDeLaColegiada(contexto.grupo))
+    return (
+      <SoloContenido>
+        <DeLaPersona cliente={cliente} contexto={contexto} />
+      </SoloContenido>
+    );
+  // El moderador: con jefatura, dentro de la app (Inicio, bloques, «‹ Mesa»); sin ella, su pantalla.
+  if (contexto.esModerador)
+    return (
+      <MarcoDeLaColegiada contexto={contexto}>
+        <DelModerador cliente={cliente} contexto={contexto} />
+      </MarcoDeLaColegiada>
+    );
+  if (contexto.grupo === "jefe")
+    return (
+      <SoloContenido>
+        <Estrenar nombre={contexto.nombre} />
+      </SoloContenido>
+    );
   redirect(pantallaDelGrupo(contexto));
 }
 
@@ -121,6 +155,20 @@ async function DeLaPersona({
   );
 }
 
+/** «‹ Mesa»: el mismo botón de volver del encabezado de la app. */
+function VolverALaMesa() {
+  return (
+    <EnlaceTransicion
+      href={RUTA_QUIROFANO_COLEGIADA}
+      transicion="volver"
+      className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 max-w-full items-center gap-0.5 rounded-full pr-3.5 pl-2 text-cuerpo text-acento after:absolute after:-inset-1 after:content-['']"
+    >
+      <Icono nombre="chevron-derecha" tamano={20} grosor={2.6} className="rotate-180" />
+      <span className="truncate">Mesa</span>
+    </EnlaceTransicion>
+  );
+}
+
 async function DelModerador({
   cliente,
   contexto,
@@ -149,7 +197,7 @@ async function DelModerador({
     />
   );
   // Sin quirófano estrenado no hay lista única de Personas: queda la pantalla de Acceso completa.
-  if (!ciclo?.estrenado) return moderacion;
+  if (!ciclo?.estrenado) return <div className="p-gutter">{moderacion}</div>;
   // Con quirófano: la lista de personas (y sus códigos) vive solo en Personas (/colegiada/personas;
   // la jefatura, Configuración › Personas). Aquí, el ciclo, los accesos y los moderadores.
   return (
@@ -158,13 +206,18 @@ async function DelModerador({
       anfitrion={h?.anfitrion ?? null}
       moderadores={lista}
       conCuentaPropia={contexto.grupo === "moderador"}
+      // Con jefatura, «‹ Mesa» vuelve a la mesa de Quirófano (arriba, Inicio y los bloques).
+      izquierda={conJefatura(contexto) ? <VolverALaMesa /> : undefined}
     >
       <div className="cq flex flex-col gap-3">
         <CicloColegiada inicial={ciclo} plegable />
         {/* E4C: personas, actas y enlace público de la colegiada. */}
-        <AccesosQuirofanoModerador />
+        <AccesosQuirofanoModerador jefatura={conJefatura(contexto)} />
       </div>
-      <EntradaMesa detalle="Todas las salas, la junta, por autorizar, la oficial y el acta" />
+      <EntradaMesa
+        detalle="Todas las salas, la junta, por autorizar, la oficial y el acta"
+        href={conJefatura(contexto) ? RUTA_QUIROFANO_COLEGIADA : undefined}
+      />
     </ModeradorConPersonas>
   );
 }

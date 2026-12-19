@@ -2094,6 +2094,63 @@ button.mesa-mdia:active {
 .mesa-prev[data-completo] i:last-child {
   border-radius: 0 0 6px 6px;
 }
+/* El icono chico (botón «Turno completo»): los cuadros del turno que se funden. */
+.mesa-prev[data-chico] {
+  width: 18px;
+  height: 16px;
+  gap: 2px;
+}
+.mesa-prev[data-chico] i {
+  border-radius: 3px;
+}
+.mesa-prev[data-chico][data-completo] {
+  gap: 0;
+}
+.mesa-prev[data-chico][data-completo] i:first-child {
+  border-radius: 4px 4px 0 0;
+}
+.mesa-prev[data-chico][data-completo] i:last-child {
+  border-radius: 0 0 4px 4px;
+}
+/* «Turno completo» compacto: una píldora que se prende (mismo lugar en hoja, detalle, aviso y ficha). */
+.mesa-tc {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 12px 0 9px;
+  border-radius: 999px;
+  background: var(--color-relleno);
+  color: var(--color-texto);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+  transition:
+    background-color var(--duracion-rapida),
+    transform var(--duracion-rapida) var(--ease-resorte);
+}
+.mesa-tc[aria-checked="true"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+.mesa-tc:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.mesa-tc:disabled {
+  opacity: 0.5;
+}
+.mesa-tc:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}
+.mesa-ts {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
 .mesa-quedan {
   display: flex;
   align-items: center;

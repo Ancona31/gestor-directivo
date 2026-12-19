@@ -121,7 +121,13 @@ export interface TurnoMesa {
   turno: Turno;
   jornada: Jornada;
   abierto: boolean;
+  /**
+   * El dueño del tramo en «Mi servicio» (sala fija o casilla de un servicio que no ofrece sus
+   * huecos). Desde 1186 ya NO limita quién aparta: solo marca el propio tramo de un jefe (cambia
+   * directo después del cierre). Quién aparta lo deciden `permitidos`.
+   */
   soloServicioHospitalId: string | null;
+  /** Los chips «Servicios que pueden usarla» de la sala; null = todos (1186: la única regla). */
   permitidos: string[] | null;
   horario: HorarioMin;
   espacios: EspacioMesa[];

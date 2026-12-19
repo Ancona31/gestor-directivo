@@ -74,7 +74,9 @@ function fueraDeHoy(u: string) {
 
 const ciclo = (page: Page) => page.getByRole("region", { name: "Ciclo de la colegiada" });
 const fase = (page: Page) => ciclo(page).locator(".qc-fase");
-const aviso = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ }).last();
+// El aviso (no los contadores de la configuración de la mesa, que también son «status»).
+const aviso = (page: Page) =>
+  page.getByRole("status").and(page.locator(":not(output)")).filter({ hasText: /\S/ }).last();
 
 test.describe("escritorio 1280", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
@@ -84,9 +86,10 @@ test.describe("escritorio 1280", () => {
     await entrarJefe(page, j);
     const u = await estrenar(page, j);
     await page.goto(RUTA);
-    // La ruta de antes lleva a Configuración › Quirófano › Junta colegiada (entrega 2A).
+    // La ruta de antes lleva a Configuración › Quirófano › Colegiada (entrega 2A; desde el 19-dic,
+    // un solo grupo con la mesa).
     await expect(page).toHaveURL(/\/configuracion\/quirofano\/colegiada$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Junta colegiada" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Colegiada" })).toBeVisible();
     // De fábrica: una junta, sin ciclo abierto todavía.
     await expect(fase(page)).toHaveText("Por abrir");
     await expect(ciclo(page)).toContainText("La carga abre");

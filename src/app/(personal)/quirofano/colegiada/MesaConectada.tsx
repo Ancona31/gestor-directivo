@@ -14,10 +14,13 @@ export function MesaConectada({
   carga,
   enlaceSubir = null,
   inicioBarra,
+  rutaConfiguracion,
 }: {
   carga: CargaMesa;
   enlaceSubir?: string | null;
   inicioBarra?: ReactNode;
+  /** A dónde lleva el engrane del moderador (con jefatura, Configuración › Quirófano › Colegiada). */
+  rutaConfiguracion?: string;
 }) {
   useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta);
   return (
@@ -33,6 +36,7 @@ export function MesaConectada({
       zona={carga.zona}
       enlaceSubir={enlaceSubir}
       inicioBarra={inicioBarra}
+      rutaConfiguracion={rutaConfiguracion}
     />
   );
 }

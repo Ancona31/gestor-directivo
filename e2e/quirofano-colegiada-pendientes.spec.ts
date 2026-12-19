@@ -107,6 +107,11 @@ async function sembrar(): Promise<Escenario> {
     expect(error).toBeNull();
     salas.push(uuid(String(data)));
   }
+  // Desde 1186 la sala fija ya no cierra la mesa a los demás: la Sala 5 es solo de Cirugía general
+  // por sus chips («Servicios que pueden usarla»), como la guardaría la configuración.
+  psql(`update public.salas set admite = 'lista' where id = '${salas[4]}';
+        insert into public.sala_servicios_permitidos (unidad_id, servicio_id, sala_id, servicio_hospital_id)
+        values ('${unidadId}', '${anfitrion}', '${salas[4]}', '${cg}');`);
   const hoy = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}')`));
   const lunes = fecha(psql(`select app.lunes_de('${hoy}'::date) + 7`));
   psql(`insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
@@ -380,7 +385,7 @@ test.describe("la mesa: apartar las pendientes", () => {
     await expect(page.locator("[data-mesa-cajon][data-abierto]")).toHaveCount(0);
     const mas = (sala: string) =>
       page.locator(`button[data-libre][aria-label^="${sala}, "]`).first();
-    // La Sala 5 es de Cirugía general (no se ofrece): no hay «+» que tocar.
+    // La Sala 5 solo la usa Cirugía general (sus chips): no hay «+» que tocar.
     await expect(
       page.locator(`[data-libre][data-tenue][aria-label^="Sala 5, "]`).first(),
     ).toBeVisible();

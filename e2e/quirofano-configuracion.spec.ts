@@ -77,18 +77,24 @@ async function fijar(page: Page, busqueda: string) {
   await buscador.press("Enter");
 }
 
-async function soloEstos(page: Page, busquedas: string[]) {
-  await page
-    .getByRole("radiogroup", { name: "¿Qué servicios pueden usarla?" })
-    .getByRole("radio", { name: "Solo estos" })
-    .click();
-  const buscador = page.getByLabel("Agregar servicio: escribe para buscar");
-  for (const b of busquedas) {
-    await expect(buscador).toBeEnabled();
-    await buscador.fill(b);
-    await buscador.press("Enter");
-    await expect(buscador).toHaveValue("");
+/**
+ * «Solo estos» servicios en la sala que se está editando: desde 1186 se eligen con los chips de
+ * Configuración › Quirófano › Colegiada (la única regla); Salas y turnos solo los enseña.
+ */
+async function soloEstos(page: Page, siglas: string[]) {
+  const nombre = await page.getByLabel("Nombre de la sala").inputValue();
+  await page.goto("/configuracion/quirofano/colegiada");
+  const sala = page.locator(`[data-sala="${nombre}"]`);
+  for (const s of siglas) {
+    const chip = sala.getByRole("button", { name: new RegExp(`^${s} \\(`) });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
   }
+  await page.goto(RUTA);
+  await listaSalas(page)
+    .getByRole("button", { name: new RegExp(nombre) })
+    .click();
+  await expect(page.locator("[data-usan-mesa]")).toContainText(siglas.join(" · "));
 }
 
 async function elegirCasilla(page: Page, dia: number, turno: string, opcion: string) {
@@ -112,7 +118,7 @@ async function prepararHospital(page: Page, alEstrenar?: () => Promise<void>) {
   await fijar(page, "orto");
   await expect(casilla(page, 7, "matutino")).toContainText("TyO");
   await agregarSala(page);
-  await soloEstos(page, ["gine", "oftal"]);
+  await soloEstos(page, ["GyO", "OFT"]);
   await elegirCasilla(page, 1, "matutino", "Ginecología y obstetricia");
   await expect(casilla(page, 1, "matutino")).toContainText("GyO");
   await page.getByRole("button", { name: "Toda la semana igual" }).click();
@@ -288,8 +294,8 @@ test.describe("escritorio 1280", () => {
       "Ya hay una sala que se llama «sala trauma».",
     );
     await expect(page.getByLabel("Nombre de la sala")).toHaveValue("Sala 2");
-    // De varios servicios: «Solo estos». La casilla solo ofrece los elegidos.
-    await soloEstos(page, ["gine", "oftal"]);
+    // De varios servicios: «Solo estos» (chips de la colegiada). La casilla solo ofrece los elegidos.
+    await soloEstos(page, ["GyO", "OFT"]);
     await page.locator('button[data-casilla="1-matutino"]').click();
     await expect(page.getByRole("menu").getByRole("menuitemradio")).toHaveText([
       "ColColegiada",
@@ -305,26 +311,33 @@ test.describe("escritorio 1280", () => {
     // Toda la semana igual: el lunes a los demás días, sábado y domingo incluidos.
     await page.getByRole("button", { name: "Toda la semana igual" }).click();
     for (const d of [2, 5, 6, 7]) await expect(casilla(page, d, "matutino")).toContainText("GyO");
-    // Quitar de la lista un servicio con casillas: avisa, pasan a colegiada, y se deshace.
-    await page.getByRole("button", { name: "Quitar Ginecología y obstetricia" }).click();
-    await expect(aviso(page)).toContainText("Sus 7 casillas pasaron a «Colegiada».");
+    // Quitar de los chips un servicio con casillas: sus casillas pasan a colegiada.
+    await page.goto("/configuracion/quirofano/colegiada");
+    const chipGyO = page.locator('[data-sala="Sala 2"]').getByRole("button", { name: /^GyO \(/ });
+    await chipGyO.click();
+    await expect(chipGyO).toHaveAttribute("aria-pressed", "false");
+    await page.goto(RUTA);
+    await listaSalas(page)
+      .getByRole("button", { name: /Sala 2/ })
+      .click();
     await expect(casilla(page, 3, "matutino")).toContainText("Colegiada");
-    await aviso(page).getByRole("button", { name: "Deshacer" }).click();
-    await expect(casilla(page, 3, "matutino")).toContainText("GyO");
-    await expect(page.locator(".cq-chips")).toContainText("Ginecología y obstetricia");
+    await expect(page.locator("[data-usan-mesa]")).toContainText("OFT");
+    await elegirCasilla(page, 1, "matutino", "Oftalmología");
+    await expect(casilla(page, 1, "matutino")).toContainText("OFT");
     // Turnos que opera: el nocturno se enciende y ya se puede repartir.
     await page.getByRole("switch", { name: "Sala 2 opera el turno nocturno" }).click();
     await expect(casilla(page, 4, "nocturno")).toHaveJSProperty("tagName", "BUTTON");
     await elegirCasilla(page, 4, "nocturno", "Oftalmología");
     await expect(casilla(page, 4, "nocturno")).toContainText("OFT");
-    // La base guardó lo mismo que se ve.
+    // La base guardó lo mismo que se ve: GyO salió de la sala y OFT tiene sus dos casillas.
     const u = unidadDe(j.servicioId);
-    expect(
+    const casillasDe = (ab: string) =>
       psql(
         `select count(*) from public.sala_semana_tipo t join public.servicios_hospital h on h.id = t.servicio_hospital_id
-          where t.unidad_id = '${u}' and h.abreviatura = 'GyO'`,
-      ),
-    ).toBe("7");
+          where t.unidad_id = '${u}' and h.abreviatura = '${ab}'`,
+      );
+    expect(casillasDe("GyO")).toBe("0");
+    expect(casillasDe("OFT")).toBe("2");
   });
 
   test("turnos y preparación en 0, excepción por fecha, quitar sala sin y con cirugías futuras", async ({

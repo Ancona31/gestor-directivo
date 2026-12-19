@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icono, Interruptor, Modal } from "@/componentes/ui";
+import { yLista } from "@/lib/dominio/quirofano/tramos";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { duracionDe, ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
@@ -19,6 +20,9 @@ import {
   servicioPermitido,
 } from "./util";
 import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { IconoTurnoCompleto, PasoDuracion } from "./TiempoDeSala";
+
+export { PasoDuracion } from "./TiempoDeSala";
 
 export interface PropsHojaCola {
   turno: TurnoMesa;
@@ -70,7 +74,11 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
     conCola[0] ||
     opcionesServicio[0] ||
     null;
-  const [sh, setSh] = useState<string | null>(inicial);
+  const [elegido, setSh] = useState<string | null>(inicial);
+  // Lo elegido solo vale mientras siga entre las opciones (la cola cambia en vivo): si no, el de
+  // inicio. Antes podía quedarse en nada y la hoja decía «No hay cirugías pendientes» aunque las
+  // hubiera (correcciones de Ángel, 19-dic).
+  const sh = elegido && opcionesServicio.includes(elegido) ? elegido : inicial;
   const [completo, setCompleto] = useState(false);
   const [duraciones, setDuraciones] = useState<Record<string, number>>({});
   // 1185: la elegida no trae código: se pide antes de apartar.
@@ -144,6 +152,23 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
     if (ok) alCerrar();
   };
 
+  // Sin ninguna cola que pueda ir aquí: por qué (nunca un «no hay» mudo).
+  const colasDeTodos = m.lectura.servicios.filter(
+    (s) => s.opera && m.cola.some((i) => i.servicioHospitalId === s.id),
+  );
+  const porQueVacia = !m.moderador
+    ? m.lectura.miServicioHospitalId
+      ? "No hay cirugías pendientes de tu servicio."
+      : "Tu servicio no está ligado a uno del hospital; pídelo al moderador."
+    : colasDeTodos.length === 0
+      ? "No hay cirugías en la cola de ningún servicio."
+      : `Esta sala no la usa ${yLista(colasDeTodos.map((s) => s.abreviatura))} ese turno: solo ${
+          turno.permitidos
+            ? yLista(
+                turno.permitidos.map((x) => m.servicios.get(x)?.abreviatura ?? "").filter(Boolean),
+              )
+            : "los de su lista"
+        }. Se cambia en la configuración de la colegiada.`;
   const lugarTxt = completo
     ? "turno completo"
     : extra
@@ -197,11 +222,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
         {!pidiendo && !cambiar && !extra ? (
           vacio ? (
             <div className="mesa-opfull">
-              <span className="mesa-prev" data-completo={completo || undefined} aria-hidden="true">
-                {Array.from({ length: n }, (_, k) => (
-                  <i key={k} />
-                ))}
-              </span>
+              <IconoTurnoCompleto activo={completo} n={n} />
               <Interruptor
                 checked={completo}
                 onChange={(e) => setCompleto(e.currentTarget.checked)}
@@ -228,11 +249,9 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
           </span>
         </p>
         {!pidiendo && filas.length === 0 ? (
-          <p className="mesa-calma">
-            <Icono nombre="cheque" tamano={16} />
-            {servicio
-              ? `No hay cirugías pendientes de ${servicio.nombre}.`
-              : "No hay cirugías pendientes."}
+          <p className="mesa-calma" data-cola-vacia="">
+            <Icono nombre={servicio ? "cheque" : "info"} tamano={16} />
+            {servicio ? `No hay cirugías pendientes de ${servicio.nombre}.` : porQueVacia}
           </p>
         ) : null}
         <ul className="mesa-eli-lista" hidden={!!pidiendo}>
@@ -305,32 +324,5 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
         </ul>
       </div>
     </Modal>
-  );
-}
-
-/** «− 2 h +» de 15 en 15 (10 a 960 min). */
-export function PasoDuracion({ valor, alCambiar }: { valor: number; alCambiar(v: number): void }) {
-  return (
-    <span className="mesa-paso" role="group" aria-label={ETIQUETA_TIEMPO_SALA}>
-      <button
-        type="button"
-        aria-label="Quitar 15 minutos"
-        data-mesa-pista="Quitar 15 minutos"
-        disabled={valor <= 15}
-        onClick={() => alCambiar(Math.max(15, valor - 15))}
-      >
-        <Icono nombre="menos" tamano={14} />
-      </button>
-      <b>{duracionTexto(valor)}</b>
-      <button
-        type="button"
-        aria-label="Agregar 15 minutos"
-        data-mesa-pista="Agregar 15 minutos"
-        disabled={valor >= 960}
-        onClick={() => alCambiar(Math.min(960, valor + 15))}
-      >
-        <Icono nombre="mas" tamano={14} />
-      </button>
-    </span>
   );
 }

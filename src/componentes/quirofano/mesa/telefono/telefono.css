@@ -778,8 +778,9 @@ button.mt-celda:active {
   border-radius: 14px;
   background: var(--color-relleno-suave, color-mix(in srgb, var(--color-texto) 5%, transparent));
 }
-.mt-op > :first-child {
+.mt-op > :last-child {
   flex: 1;
+  min-width: 0;
 }
 .mt-quedan {
   display: flex;

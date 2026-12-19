@@ -6,6 +6,7 @@ import { Boton, Hoja, Icono } from "@/componentes/ui";
 import { edicionRequisitos } from "@/lib/dominio/quirofano/mesa/configuracion";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { BotonTurnoCompleto } from "../TiempoDeSala";
 import { CompromisosDeCirugia } from "../compromisos/BotonCompromiso";
 import { RequisitosCirugia } from "../requisitos/RequisitosCirugia";
 import type { CirugiaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -22,7 +23,9 @@ import {
 export type AccionFicha =
   | { tipo: "aceptar"; acepta: boolean }
   | { tipo: "liberar" }
-  | { tipo: "duracion"; duracionMin: number };
+  | { tipo: "duracion"; duracionMin: number }
+  /** Correcciones (19-dic): la ya colocada pasa a turno completo o regresa a un espacio. */
+  | { tipo: "completo"; completo: boolean };
 
 /**
  * La ficha de una cirugía en el teléfono: dónde y a qué hora, el paciente (completo solo para su
@@ -61,6 +64,13 @@ export function FichaTelefono({
   const minutos = c && dur?.id === c.programacionId ? dur.min : (c?.duracionMin ?? 0);
   const avisos = c ? avisosNaranjas(c) : [];
   const proponer = !!c && suya && c.aceptacion === "pendiente";
+  // «Turno completo» junto al tiempo de sala, como en escritorio (solo antes del cierre).
+  const conCompleto = editable && !!t && lectura.fase !== "cerrada";
+  const otraEnElTurno =
+    !!c &&
+    !!t?.espacios.some(
+      (e) => e.bloqueo || (e.cirugia && e.cirugia.programacionId !== c.programacionId),
+    );
   return (
     <Hoja
       abierto={!!c}
@@ -166,6 +176,22 @@ export function FichaTelefono({
                 <span>{textoDuracion(c.duracionMin)}</span>
               )}
             </div>
+            {conCompleto ? (
+              <div className="mt-dato" data-ficha-completo="">
+                <span />
+                <BotonTurnoCompleto
+                  activo={c.turnoCompleto}
+                  n={lectura.reglas.espaciosPorTurno}
+                  deshabilitado={ocupado}
+                  motivo={
+                    !c.turnoCompleto && otraEnElTurno
+                      ? "Solo con el turno vacío: hay otra cirugía en él"
+                      : null
+                  }
+                  alCambiar={(v) => alAccion(c, { tipo: "completo", completo: v })}
+                />
+              </div>
+            ) : null}
           </div>
           <RequisitosCirugia
             cirugia={c.ref}

@@ -75,6 +75,60 @@ describe("revisarLugar (la suma y el espacio, como la base)", () => {
   });
 });
 
+describe("turno completo (correcciones de Ángel, 19-dic)", () => {
+  const cg = {
+    espacio: 1,
+    extra: false,
+    cirugia: {
+      programacionId: "p1",
+      servicioHospitalId: "cg",
+      duracionMin: 60,
+      inicioMin: 480,
+      finMin: 540,
+      turnoCompleto: false,
+      espacio: 1,
+    },
+    bloqueo: null,
+    inicioMin: 480,
+    finMin: 540,
+  } as unknown as TurnoMesa["espacios"][number];
+  it("en un turno vacío ocupa todo el turno desde la primera cirugía", () => {
+    const r = revisarLugar(lectura("jefe"), turno(), 2, {
+      tipo: "cola",
+      item,
+      duracionMin: 210,
+      completo: true,
+    });
+    expect(r).toMatchObject({ valido: true, cabe: true, inicioMin: 480, terminaMin: 690 });
+  });
+  it("con otra cirugía en el turno no se ofrece y dice por qué", () => {
+    const r = revisarLugar(lectura("moderador"), turno([cg]), 2, {
+      tipo: "cola",
+      item,
+      duracionMin: 210,
+      completo: true,
+    });
+    expect(r).toMatchObject({ valido: false, motivo: "Turno completo: solo con el turno vacío" });
+  });
+  it("1186: la sala fija de otro servicio con chips en «Todos» sí admite el turno completo", () => {
+    const t = { ...turno(), soloServicioHospitalId: "tyo" };
+    expect(
+      revisarLugar(lectura("jefe"), t, 1, { tipo: "cola", item, duracionMin: 210, completo: true })
+        .valido,
+    ).toBe(true);
+    expect(puedePonerEn(lectura("jefe"), t, "2027-01-01").ok).toBe(true);
+  });
+  it("convertir la ya colocada: ella misma no cuenta como «otra del turno»", () => {
+    const suya = { ...cg, cirugia: { ...cg.cirugia!, servicioHospitalId: "uro" } };
+    const r = revisarLugar(lectura("jefe"), turno([suya]), 1, {
+      tipo: "mover",
+      cirugia: suya.cirugia!,
+      completo: true,
+    });
+    expect(r.valido).toBe(true);
+  });
+});
+
 describe("puedePonerEn", () => {
   it("el jefe aparta en la carga; durante la junta acomoda el moderador", () => {
     expect(puedePonerEn(lectura("jefe"), turno(), "2027-01-01").ok).toBe(true);

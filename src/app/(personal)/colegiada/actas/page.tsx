@@ -4,7 +4,7 @@ import { ActasYEnlace } from "@/app/(personal)/quirofano/configuracion/_configur
 import { EstadoVacio, Esqueleto } from "@/componentes/ui";
 import { exigirGrupo } from "@/lib/datos/acceso";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
-import { MarcoQuirofanoColegiada } from "../_quirofano/MarcoQuirofanoColegiada";
+import { MarcoDeLaColegiada, MarcoQuirofanoColegiada } from "../_quirofano/MarcoQuirofanoColegiada";
 import "@/componentes/quirofano/quirofano.css";
 import "@/app/(personal)/quirofano/configuracion/_configuracion/configuracion.css";
 
@@ -17,16 +17,14 @@ export const metadata: Metadata = { title: "Actas y enlace de la colegiada" };
  */
 export default function Pagina() {
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-gutter py-6">
-      <Suspense fallback={<Esqueleto forma="bloque" className="h-64 w-full" />}>
-        <Contenido />
-      </Suspense>
-    </main>
+    <Suspense fallback={<Esqueleto forma="bloque" className="m-gutter h-64" />}>
+      <Contenido />
+    </Suspense>
   );
 }
 
 async function Contenido() {
-  const { cliente } = await exigirGrupo([
+  const { cliente, contexto } = await exigirGrupo([
     "colegiada_medico",
     "colegiada_asistente",
     "moderador",
@@ -34,22 +32,24 @@ async function Contenido() {
   ]);
   const estado = await leerEstadoColegiada(cliente).catch(() => null);
   return (
-    <MarcoQuirofanoColegiada titulo="Actas y enlace" actual="actas">
-      {estado?.estrenado && !estado.moderador ? (
-        <EstadoVacio
-          icono="candado"
-          titulo="Solo para moderadores"
-          descripcion="El acta de la junta la imprimen los moderadores."
-        />
-      ) : estado?.estrenado ? (
-        <ActasYEnlace cliente={cliente} estado={estado} />
-      ) : (
-        <EstadoVacio
-          icono="candado"
-          titulo="No se pudo abrir la colegiada"
-          descripcion="Tu sesión no ve la colegiada del hospital."
-        />
-      )}
-    </MarcoQuirofanoColegiada>
+    <MarcoDeLaColegiada contexto={contexto} ancho="max-w-4xl">
+      <MarcoQuirofanoColegiada titulo="Actas y enlace" actual="actas">
+        {estado?.estrenado && !estado.moderador ? (
+          <EstadoVacio
+            icono="candado"
+            titulo="Solo para moderadores"
+            descripcion="El acta de la junta la imprimen los moderadores."
+          />
+        ) : estado?.estrenado ? (
+          <ActasYEnlace cliente={cliente} estado={estado} />
+        ) : (
+          <EstadoVacio
+            icono="candado"
+            titulo="No se pudo abrir la colegiada"
+            descripcion="Tu sesión no ve la colegiada del hospital."
+          />
+        )}
+      </MarcoQuirofanoColegiada>
+    </MarcoDeLaColegiada>
   );
 }

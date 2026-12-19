@@ -35,6 +35,9 @@ import {
 } from "@/lib/servidor/quirofano/mesa/mesa";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { BarraMesa, EncabezadoMesa, type VistaMesaUi } from "./BarraMesa";
+import { ControlTiempoSala } from "./TiempoDeSala";
+import { duracionDe } from "@/lib/dominio/quirofano/mesa/cola";
+import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
 import { AvisosMesa } from "./autorizar/AvisosMesa";
@@ -95,6 +98,8 @@ export interface PropsMesa {
   enlaceSubir?: string | null;
   /** Lo que va al inicio de la barra (volver, píldora del marco). */
   inicioBarra?: ReactNode;
+  /** A dónde lleva el engrane del moderador (por omisión, /colegiada/configuracion). */
+  rutaConfiguracion?: string;
 }
 
 const BANDEJA_VACIA: BandejaMesa = { porAutorizar: [], mePiden: [], propuestas: [] };
@@ -154,6 +159,7 @@ function MesaEscritorio({
   zona = null,
   enlaceSubir = null,
   inicioBarra,
+  rutaConfiguracion,
 }: PropsMesa) {
   const router = useRouter();
   const ruta = usePathname();
@@ -601,6 +607,7 @@ function MesaEscritorio({
             if (n === 2 && vista === "todos") setVista("semana");
           }}
           inicio={inicioBarra}
+          rutaConfiguracion={rutaConfiguracion}
           fin={
             <>
               {moderador ? <BotonOficial lunes={lectura.lunes} /> : null}
@@ -706,6 +713,9 @@ function MesaEscritorio({
                 setReabrir(false);
               }}
               alCompleto={() => setTomada((t) => (t ? { ...t, completo: !t.completo } : t))}
+              alDuracion={(v) =>
+                setTomada((t) => (t && t.tipo === "cola" ? { ...t, duracionMin: v } : t))
+              }
               borrador={borrador}
               alDescartar={() => setBorrador(null)}
               alEnviar={() => void enviarBorrador()}
@@ -849,6 +859,7 @@ function Banda({
   tomada,
   alSoltar,
   alCompleto,
+  alDuracion,
   borrador,
   alDescartar,
   alEnviar,
@@ -857,6 +868,7 @@ function Banda({
   tomada: Tomada | null;
   alSoltar(): void;
   alCompleto(): void;
+  alDuracion(v: number): void;
   borrador: { sh: string; propuestas: PropuestaMesa[] } | null;
   alDescartar(): void;
   alEnviar(): void;
@@ -875,17 +887,17 @@ function Banda({
           {tomada.tipo === "mover"
             ? "Toca el espacio a donde la mueves"
             : "Toca un espacio resaltado"}{" "}
-          · {s ? <ChipServicio servicio={s} tamano="semana" /> : null} {quien} ·{" "}
-          {duracionTexto(duracionDeTomada(tomada))} de sala
+          · {s ? <ChipServicio servicio={s} tamano="semana" /> : null} {quien}
+          {tomada.completo ? " · solo turnos vacíos" : ""}
         </span>
-        <Boton
-          tamano="compacto"
-          variante={tomada.completo ? "primario" : "gris"}
-          aria-pressed={tomada.completo}
-          onClick={alCompleto}
-        >
-          Turno completo
-        </Boton>
+        {/* Tiempo de sala y «Turno completo» juntos, como en el detalle y la ficha. */}
+        <ControlTiempoSala
+          duracion={duracionDeTomada(tomada)}
+          alDuracion={tomada.tipo === "cola" ? alDuracion : undefined}
+          completo={tomada.completo}
+          alCompleto={alCompleto}
+          n={m.lectura.reglas.espaciosPorTurno}
+        />
         <Boton tamano="compacto" variante="gris" onClick={alSoltar}>
           Cancelar
         </Boton>
@@ -970,7 +982,7 @@ function Hojas({
     case "compromiso":
       return <HojaCompromiso cirugia={hoja.cirugia} lectura={m.lectura} alCerrar={alCerrar} />;
     case "detalle":
-      return <HojaDetalle item={hoja.item} alCerrar={alCerrar} />;
+      return <HojaDetalle item={hoja.item} alCerrar={alCerrar} contexto={m} />;
     case "leyenda":
       return <HojaLeyenda alCerrar={alCerrar} />;
     case "codigo": {
@@ -1006,10 +1018,45 @@ function Hojas({
   }
 }
 
-/** El detalle de una cirugía de la cola: datos y requisitos (los palomea P5). */
-function HojaDetalle({ item: i, alCerrar }: { item: ItemCola; alCerrar(): void }) {
+/**
+ * El detalle de una cirugía de la cola: datos, requisitos (los palomea P5) y, si se puede colocar,
+ * su tiempo de sala con «− / +» y «Turno completo» (correcciones de Ángel, 19-dic): «Colocar en la
+ * mesa» la toma así y resalta solo donde cabe (con turno completo, solo los turnos vacíos).
+ */
+function HojaDetalle({
+  item: i,
+  alCerrar,
+  contexto: m,
+}: {
+  item: ItemCola;
+  alCerrar(): void;
+  contexto: ContextoMesa;
+}) {
+  const [duracion, setDuracion] = useState(duracionDe(i));
+  const [completo, setCompleto] = useState(false);
+  const mi = m.lectura.miServicioHospitalId;
+  const puedeTomar =
+    i.protocolo.completo &&
+    (m.moderador || (!!mi && i.servicioHospitalId === mi)) &&
+    permisosMesa(m.lectura.fase, m.lectura.rol, { esSuyo: true, turnoDeSuServicio: false }).apartar;
+  const colocar = () => {
+    if (faltaCodigoDe(i)) return m.abrir({ tipo: "codigo", item: i });
+    m.tomar({ tipo: "cola", item: i, duracionMin: duracion, completo });
+  };
   return (
-    <Modal abierto alCerrar={alCerrar} titulo={i.complemento || "Cirugía"} descripcion="En la cola">
+    <Modal
+      abierto
+      alCerrar={alCerrar}
+      titulo={i.complemento || "Cirugía"}
+      descripcion="En la cola"
+      acciones={
+        puedeTomar ? (
+          <Boton ancho="completo" icono="asa" onClick={colocar} data-colocar="">
+            {completo ? "Colocar en un turno vacío" : "Colocar en la mesa"}
+          </Boton>
+        ) : undefined
+      }
+    >
       <div className="mesa-hoja" data-mesa-hoja="detalle">
         <dl className="mesa-dl">
           <dt>Paciente</dt>
@@ -1025,9 +1072,23 @@ function HojaDetalle({ item: i, alCerrar }: { item: ItemCola; alCerrar(): void }
           </dd>
           <dt>{ETIQUETA_TIEMPO_SALA}</dt>
           <dd>
-            <b>{duracionTexto(i.duracionMin ?? i.duracionSugeridaMin)}</b>
+            {puedeTomar ? (
+              <ControlTiempoSala
+                duracion={duracion}
+                alDuracion={setDuracion}
+                completo={completo}
+                alCompleto={setCompleto}
+                n={m.lectura.reglas.espaciosPorTurno}
+              />
+            ) : (
+              <b>{duracionTexto(i.duracionMin ?? i.duracionSugeridaMin)}</b>
+            )}
             {i.duracionMin === null ? (
               <small className="mesa-dd-nota">Sugerido; se ajusta al apartar</small>
+            ) : completo ? (
+              <small className="mesa-dd-nota">
+                Ocupará los {m.lectura.reglas.espaciosPorTurno} espacios de un turno vacío
+              </small>
             ) : null}
           </dd>
           {i.cirujano ? (

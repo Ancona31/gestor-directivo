@@ -62,7 +62,14 @@ interface Aviso {
  * anfitrión); la base lo vuelve a comprobar en cada guardado. Quien no edita la ve sin controles.
  * La mesa se recalcula sola al guardar un horario.
  */
-export function ConfiguracionMesa({ inicial }: { inicial: DatosConfiguracionMesa }) {
+export function ConfiguracionMesa({
+  inicial,
+  rutaSalas,
+}: {
+  inicial: DatosConfiguracionMesa;
+  /** Salas y turnos del quirófano, para quien entra a Configuración (agregar salas, sala fija). */
+  rutaSalas?: string;
+}) {
   const [datos, setDatos] = useState(inicial);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [visible, setVisible] = useState(false);
@@ -101,10 +108,16 @@ export function ConfiguracionMesa({ inicial }: { inicial: DatosConfiguracionMesa
       )}
       <HorarioHospital config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
       <Reglas config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
-      <section className="cm-seccion" aria-labelledby="cm-salas">
-        <h2 id="cm-salas" className="cm-titulo">
-          Salas
-        </h2>
+      <section className="cm-seccion" aria-labelledby="cm-salas" id="salas">
+        <div className="cm-titulo-fila">
+          <h2 id="cm-salas" className="cm-titulo">
+            Salas
+          </h2>
+          <Ayuda
+            titulo="Salas"
+            texto="Por sala: su horario, los días y turnos que abre y los servicios que pueden usarla en la mesa. Las salas se agregan o quitan en Salas y turnos del quirófano."
+          />
+        </div>
         {datos.salas.length === 0 ? (
           <p className="cm-nota">Aún no hay salas. Se agregan en Salas y turnos del quirófano.</p>
         ) : (
@@ -114,6 +127,7 @@ export function ConfiguracionMesa({ inicial }: { inicial: DatosConfiguracionMesa
               config={config}
               sala={s}
               editable={editable}
+              rutaSalas={rutaSalas}
               alGuardar={recargar}
               avisar={avisar}
             />
@@ -188,7 +202,7 @@ function HorarioHospital({ config, editable, alGuardar, avisar }: PropsSeccion) 
   }
 
   return (
-    <section className="cm-seccion cm-tarjeta" aria-labelledby="cm-horario">
+    <section className="cm-seccion" aria-labelledby="cm-horario">
       <div className="cm-titulo-fila">
         <h2 id="cm-horario" className="cm-titulo">
           Horario del hospital
@@ -198,36 +212,38 @@ function HorarioHospital({ config, editable, alGuardar, avisar }: PropsSeccion) 
           texto="Vale para todas las salas salvo las que tengan horario propio. Las horas de cada espacio y el espacio extra salen de aquí."
         />
       </div>
-      <EditorHorario
-        valor={borrador}
-        alCambiar={(h) => {
-          setError(null);
-          setBorrador(h);
-        }}
-        soloLectura={!editable}
-      />
-      {error ? (
-        <p className="cm-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {editable && sucio ? (
-        <div className="cm-acciones">
-          <Boton
-            variante="gris"
-            tamano="compacto"
-            onClick={() => {
-              setError(null);
-              setBorrador(guardado);
-            }}
-          >
-            Descartar
-          </Boton>
-          <Boton tamano="compacto" cargando={guardando} onClick={guardar}>
-            Guardar horario
-          </Boton>
-        </div>
-      ) : null}
+      <div className="cm-tarjeta">
+        <EditorHorario
+          valor={borrador}
+          alCambiar={(h) => {
+            setError(null);
+            setBorrador(h);
+          }}
+          soloLectura={!editable}
+        />
+        {error ? (
+          <p className="cm-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {editable && sucio ? (
+          <div className="cm-acciones">
+            <Boton
+              variante="gris"
+              tamano="compacto"
+              onClick={() => {
+                setError(null);
+                setBorrador(guardado);
+              }}
+            >
+              Descartar
+            </Boton>
+            <Boton tamano="compacto" cargando={guardando} onClick={guardar}>
+              Guardar horario
+            </Boton>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -253,49 +269,53 @@ function Reglas({ config, editable, alGuardar, avisar }: PropsSeccion) {
   }
 
   return (
-    <section className="cm-seccion cm-tarjeta" aria-labelledby="cm-reglas">
+    <section className="cm-seccion" aria-labelledby="cm-reglas">
       <h2 id="cm-reglas" className="cm-titulo">
         Reglas
       </h2>
-      <div className="cm-regla">
-        <span className="cm-regla-k">
-          Espacios por turno
-          <Ayuda
-            titulo="Espacios por turno"
-            texto="Cuántos cuadros nace cada turno en la mesa. De fábrica, 2."
+      <div className="cm-tarjeta">
+        <div className="cm-regla">
+          <span className="cm-regla-k">
+            Espacios por turno
+            <Ayuda
+              titulo="Espacios por turno"
+              texto="Cuántos cuadros nace cada turno en la mesa. De fábrica, 2."
+            />
+          </span>
+          <Stepper
+            etiqueta="Espacios por turno"
+            valor={reglas.espaciosPorTurno}
+            minimo={ESPACIOS_MIN}
+            maximo={ESPACIOS_MAX}
+            alCambiar={(v) =>
+              editable &&
+              cambiar({ espaciosPorTurno: v, extraSiSobranMin: reglas.extraSiSobranMin })
+            }
+            className={editable ? undefined : "cm-apagado"}
           />
-        </span>
-        <Stepper
-          etiqueta="Espacios por turno"
-          valor={reglas.espaciosPorTurno}
-          minimo={ESPACIOS_MIN}
-          maximo={ESPACIOS_MAX}
-          alCambiar={(v) =>
-            editable && cambiar({ espaciosPorTurno: v, extraSiSobranMin: reglas.extraSiSobranMin })
-          }
-          className={editable ? undefined : "cm-apagado"}
-        />
-      </div>
-      <div className="cm-regla">
-        <span className="cm-regla-k">
-          Ofrecer espacio extra si sobran más de
-          <Ayuda
-            titulo="Espacio extra"
-            texto="Con los espacios del turno llenos, aparece un cuadro extra si al turno le sobra más de este tiempo. De fábrica, 3 h."
+        </div>
+        <div className="cm-regla">
+          <span className="cm-regla-k">
+            Ofrecer espacio extra si sobran más de
+            <Ayuda
+              titulo="Espacio extra"
+              texto="Con los espacios del turno llenos, aparece un cuadro extra si al turno le sobra más de este tiempo. De fábrica, 3 h."
+            />
+          </span>
+          <Stepper
+            etiqueta="Ofrecer espacio extra si sobran más de"
+            valor={reglas.extraSiSobranMin}
+            minimo={EXTRA_MIN}
+            maximo={EXTRA_MAX}
+            paso={EXTRA_PASO}
+            formato={textoExtra}
+            alCambiar={(v) =>
+              editable &&
+              cambiar({ espaciosPorTurno: reglas.espaciosPorTurno, extraSiSobranMin: v })
+            }
+            className={editable ? undefined : "cm-apagado"}
           />
-        </span>
-        <Stepper
-          etiqueta="Ofrecer espacio extra si sobran más de"
-          valor={reglas.extraSiSobranMin}
-          minimo={EXTRA_MIN}
-          maximo={EXTRA_MAX}
-          paso={EXTRA_PASO}
-          formato={textoExtra}
-          alCambiar={(v) =>
-            editable && cambiar({ espaciosPorTurno: reglas.espaciosPorTurno, extraSiSobranMin: v })
-          }
-          className={editable ? undefined : "cm-apagado"}
-        />
+        </div>
       </div>
     </section>
   );
@@ -341,7 +361,7 @@ function Apoyo({ config, editable, alGuardar, avisar }: PropsSeccion) {
   }
 
   return (
-    <section className="cm-seccion cm-tarjeta" aria-labelledby="cm-apoyo">
+    <section className="cm-seccion" aria-labelledby="cm-apoyo">
       <div className="cm-titulo-fila">
         <h2 id="cm-apoyo" className="cm-titulo">
           Servicios de apoyo
@@ -351,55 +371,59 @@ function Apoyo({ config, editable, alGuardar, avisar }: PropsSeccion) {
           texto="Los que responden compromisos de la junta: Banco de Sangre, CEyE, Almacén… Quitar uno no lo borra: deja de salir como responsable."
         />
       </div>
-      {apoyo.length === 0 ? <p className="cm-nota">Ningún servicio responde compromisos.</p> : null}
-      <ul className="cm-lista">
-        {apoyo.map((s) => (
-          <li key={s.id} className="cm-servicio" data-apoyo={s.abreviatura}>
-            <button
-              type="button"
-              className="cm-icono-boton"
-              disabled={!editable}
-              onClick={() => setIcono(s)}
-              aria-label={`Icono de ${s.nombre}`}
-            >
-              {s.icono ? (
-                <IconoServicio
-                  icono={s.icono}
-                  tamano={22}
-                  etiqueta={s.nombre}
-                  enColor={s}
-                  decorativo
-                />
-              ) : (
-                <span className="cm-sin-icono">{s.abreviatura}</span>
-              )}
-            </button>
-            <span className="cm-servicio-k">
-              <b>{s.nombre}</b>
-              <small>{s.abreviatura}</small>
-            </span>
-            {editable ? (
-              <Boton variante="sutil" tamano="compacto" onClick={() => void responde(s, false)}>
-                Quitar
-              </Boton>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      {editable ? (
-        <Boton
-          variante="tintado"
-          tamano="compacto"
-          onClick={() => {
-            setError(null);
-            setAgregar(true);
-          }}
-          className="cm-agregar"
-        >
-          <Icono nombre="mas" tamano={16} grosor={2.4} />
-          Agregar servicio de apoyo
-        </Boton>
-      ) : null}
+      <div className="cm-tarjeta">
+        {apoyo.length === 0 ? (
+          <p className="cm-nota">Ningún servicio responde compromisos.</p>
+        ) : null}
+        <ul className="cm-lista">
+          {apoyo.map((s) => (
+            <li key={s.id} className="cm-servicio" data-apoyo={s.abreviatura}>
+              <button
+                type="button"
+                className="cm-icono-boton"
+                disabled={!editable}
+                onClick={() => setIcono(s)}
+                aria-label={`Icono de ${s.nombre}`}
+              >
+                {s.icono ? (
+                  <IconoServicio
+                    icono={s.icono}
+                    tamano={22}
+                    etiqueta={s.nombre}
+                    enColor={s}
+                    decorativo
+                  />
+                ) : (
+                  <span className="cm-sin-icono">{s.abreviatura}</span>
+                )}
+              </button>
+              <span className="cm-servicio-k">
+                <b>{s.nombre}</b>
+                <small>{s.abreviatura}</small>
+              </span>
+              {editable ? (
+                <Boton variante="sutil" tamano="compacto" onClick={() => void responde(s, false)}>
+                  Quitar
+                </Boton>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {editable ? (
+          <Boton
+            variante="tintado"
+            tamano="compacto"
+            onClick={() => {
+              setError(null);
+              setAgregar(true);
+            }}
+            className="cm-agregar"
+          >
+            <Icono nombre="mas" tamano={16} grosor={2.4} />
+            Agregar servicio de apoyo
+          </Boton>
+        ) : null}
+      </div>
 
       <Hoja
         abierto={agregar}
@@ -601,7 +625,7 @@ function IconosQuirurgicos({ config, editable, alGuardar, avisar }: PropsSeccion
   const [icono, setIcono] = useState<ServicioMesa | null>(null);
   const quirurgicos = config.servicios.filter((s) => s.opera);
   return (
-    <section className="cm-seccion cm-tarjeta" aria-labelledby="cm-iconos">
+    <section className="cm-seccion" aria-labelledby="cm-iconos">
       <div className="cm-titulo-fila">
         <h2 id="cm-iconos" className="cm-titulo">
           Iconos y siglas de los servicios
@@ -611,7 +635,7 @@ function IconosQuirurgicos({ config, editable, alGuardar, avisar }: PropsSeccion
           texto="Se ven junto a las siglas en la mesa, la cola y el equilibrio. En lo impreso van solo las siglas. Toca un servicio para cambiar su icono o sus siglas."
         />
       </div>
-      <div className="cm-iconos">
+      <div className="cm-iconos cm-tarjeta">
         {quirurgicos.map((s) => (
           <button
             key={s.id}

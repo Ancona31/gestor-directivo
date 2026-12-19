@@ -1,38 +1,46 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ConfiguracionMesa } from "@/componentes/quirofano/mesa/configuracion/ConfiguracionMesa";
 import { Esqueleto } from "@/componentes/ui";
 import { exigirGrupo } from "@/lib/datos/acceso";
 import { leerSalasMesa } from "@/lib/datos/quirofano/mesa/configuracion";
 import { leerConfiguracionMesa } from "@/lib/datos/quirofano/mesa/lecturas";
-import { MarcoQuirofanoColegiada } from "../_quirofano/MarcoQuirofanoColegiada";
+import { grupoQuirofano } from "@/lib/navegacion/configuracion";
+import {
+  conJefatura,
+  MarcoDeLaColegiada,
+  MarcoQuirofanoColegiada,
+} from "../_quirofano/MarcoQuirofanoColegiada";
 
 export const metadata: Metadata = { title: "Configuración de la colegiada" };
 
 /**
- * Configuración de la mesa de la colegiada (P5) para el moderador que entra por /colegiada (con o
- * sin jefatura): la misma pantalla que Configuración › Quirófano › Mesa de la colegiada. Solo
- * moderadores llegan aquí (la sesión lo comprueba); cada guardado lo vuelve a decidir la base.
+ * Configuración de la colegiada para el moderador SIN jefatura (no abre /configuracion: el
+ * aislamiento del proxy): la misma pieza que Configuración › Quirófano › Colegiada, con «‹ Colegiada».
+ * Quien tiene jefatura va a ese grupo (un solo lugar; desde la mesa el engrane ya lleva directo).
+ * Solo moderadores llegan aquí (la sesión lo comprueba); cada guardado lo vuelve a decidir la base.
  */
 export default function Pagina() {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-gutter py-6">
-      <Suspense fallback={<Esqueleto forma="bloque" className="h-64 w-full" />}>
-        <Contenido />
-      </Suspense>
-    </main>
+    <Suspense fallback={<Esqueleto forma="bloque" className="m-gutter h-64" />}>
+      <Contenido />
+    </Suspense>
   );
 }
 
 async function Contenido() {
-  const { cliente } = await exigirGrupo(["moderador"]);
+  const { cliente, contexto } = await exigirGrupo(["moderador"]);
+  if (conJefatura(contexto)) redirect(grupoQuirofano("colegiada").href);
   const [config, salas] = await Promise.all([
     leerConfiguracionMesa(cliente),
     leerSalasMesa(cliente),
   ]);
   return (
-    <MarcoQuirofanoColegiada titulo="Configuración de la colegiada" actual="configuracion">
-      <ConfiguracionMesa inicial={{ config, salas }} />
-    </MarcoQuirofanoColegiada>
+    <MarcoDeLaColegiada contexto={contexto}>
+      <MarcoQuirofanoColegiada titulo="Configuración de la colegiada" actual="configuracion">
+        <ConfiguracionMesa inicial={{ config, salas }} />
+      </MarcoQuirofanoColegiada>
+    </MarcoDeLaColegiada>
   );
 }

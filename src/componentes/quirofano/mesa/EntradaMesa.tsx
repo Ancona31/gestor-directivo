@@ -11,10 +11,15 @@ export const RUTA_MESA_COLEGIADA = "/colegiada/tablero";
 /**
  * La entrada a la mesa desde la pantalla de la colegiada: un renglón grande, un toque. Una sola por
  * rol (moderador junto al ciclo; persona de la colegiada en el lugar de Quirófano de su pantalla).
+ * `href`: el moderador con jefatura va a la mesa del bloque Quirófano (dentro de la app).
  */
-export function EntradaMesa({ detalle }: { detalle?: string }) {
+export function EntradaMesa({ detalle, href }: { detalle?: string; href?: string }) {
   return (
-    <EnlaceTransicion href={RUTA_MESA_COLEGIADA} className="qc-entrada" data-entrada-mesa="">
+    <EnlaceTransicion
+      href={href ?? RUTA_MESA_COLEGIADA}
+      className="qc-entrada"
+      data-entrada-mesa=""
+    >
       <span className="qc-entrada-ic" aria-hidden="true">
         <Icono nombre="columnas" tamano={20} />
       </span>

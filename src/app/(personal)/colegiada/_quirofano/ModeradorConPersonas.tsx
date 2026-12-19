@@ -19,6 +19,7 @@ export function ModeradorConPersonas({
   anfitrion,
   moderadores,
   conCuentaPropia,
+  izquierda,
   children,
 }: {
   hospital: string | null;
@@ -26,6 +27,11 @@ export function ModeradorConPersonas({
   moderadores: Moderador[];
   /** Moderador sin jefatura: esta es su única pantalla, aquí sale «Salir». */
   conCuentaPropia: boolean;
+  /**
+   * Con jefatura (la pantalla va dentro de la app): «‹ Mesa» en escritorio; en el teléfono, la
+   * píldora del bloque (Inicio en dos toques). Sin jefatura, esta es su inicio.
+   */
+  izquierda?: ReactNode;
   /** Lo de Quirófano: ciclo, accesos (Personas, actas) y tablero colegiado. */
   children: ReactNode;
 }) {
@@ -35,6 +41,7 @@ export function ModeradorConPersonas({
       titulo="Colegiada"
       subtitulo={[anfitrion, hospital].filter(Boolean).join(" · ") || undefined}
       ancho="amplio"
+      izquierda={izquierda}
     >
       <div className="flex flex-col gap-8 pb-10">
         {children}

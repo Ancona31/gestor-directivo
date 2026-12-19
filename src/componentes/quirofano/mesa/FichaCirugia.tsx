@@ -11,6 +11,7 @@ import {
   decidirDesacuerdoAccion,
   decidirNoListoAccion,
   liberarAccion,
+  moverAccion,
   responderPropuestaAccion,
 } from "@/lib/servidor/quirofano/mesa/mesa";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
@@ -18,7 +19,7 @@ import { AccionesExtemporaneas } from "./autorizar/AccionesExtemporaneas";
 import { ChipServicio } from "./ChipServicio";
 import { CompromisosDeCirugia } from "./compromisos/BotonCompromiso";
 import { useMesaOpcional } from "./contexto";
-import { PasoDuracion } from "./HojaCola";
+import { BotonTurnoCompleto, PasoDuracion } from "./TiempoDeSala";
 import { RanuraRequisitos } from "./RanuraRequisitos";
 import { claveTurno, duracionTexto, fechaNumerica, pacienteCorto } from "./util";
 
@@ -221,6 +222,30 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
   const puedeDuracion =
     m && puedeEditar && (esSuyo || moderador) && permisos.mover && (!cerrada || moderador);
 
+  // «Turno completo» junto al tiempo de sala (correcciones de Ángel, 19-dic): convierte la ya
+  // colocada en turno completo (solo si es la única del turno) o la regresa a un espacio. Es mover
+  // al mismo turno: la base vuelve a revisar todo (y después del cierre va por las extemporáneas).
+  const puedeCompleto =
+    !!m && puedeEditar && (esSuyo || moderador) && permisos.mover && !cerrada && !!c.turno && !!t;
+  const otraEnElTurno = !!t?.espacios.some(
+    (e) => e.bloqueo || (e.cirugia && e.cirugia.programacionId !== c.programacionId),
+  );
+  const motivoCompleto =
+    !c.turnoCompleto && otraEnElTurno ? "Solo con el turno vacío: hay otra cirugía en él" : null;
+  const cambiarCompleto = async (v: boolean) => {
+    if (!ejecutar || !c.turno) return;
+    const lugar = { salaId: c.salaId, fecha: c.fecha, turno: c.turno, espacio: 1, completo: v };
+    const ok = await ejecutar(
+      () => moverAccion({ programacionId: c.programacionId, version: c.version, lugar }),
+      {
+        exito: v ? "Ocupa el turno completo" : "Vuelve a un espacio",
+        conForzar: (forzar) =>
+          moverAccion({ programacionId: c.programacionId, version: c.version, lugar, forzar }),
+      },
+    );
+    if (ok) alCerrar();
+  };
+
   const guardarDuracion = async () => {
     if (!ejecutar || duracion === c.duracionMin) return;
     const ok = await ejecutar(
@@ -293,22 +318,31 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             ) : null}
             <dt>{ETIQUETA_TIEMPO_SALA}</dt>
             <dd>
-              {puedeDuracion ? (
-                <span className="mesa-dur-edita">
+              <span className="mesa-dur-edita">
+                {puedeDuracion ? (
                   <PasoDuracion valor={duracion} alCambiar={setDuracion} />
-                  {duracion !== c.duracionMin ? (
-                    <Boton
-                      tamano="compacto"
-                      onClick={() => void guardarDuracion()}
-                      disabled={m?.ocupado}
-                    >
-                      Guardar
-                    </Boton>
-                  ) : null}
-                </span>
-              ) : (
-                <b>{duracionTexto(c.duracionMin)}</b>
-              )}
+                ) : (
+                  <b>{duracionTexto(c.duracionMin)}</b>
+                )}
+                {puedeDuracion && duracion !== c.duracionMin ? (
+                  <Boton
+                    tamano="compacto"
+                    onClick={() => void guardarDuracion()}
+                    disabled={m?.ocupado}
+                  >
+                    Guardar
+                  </Boton>
+                ) : null}
+                {puedeCompleto ? (
+                  <BotonTurnoCompleto
+                    activo={c.turnoCompleto}
+                    alCambiar={(v) => void cambiarCompleto(v)}
+                    n={n}
+                    motivo={motivoCompleto}
+                    deshabilitado={m?.ocupado}
+                  />
+                ) : null}
+              </span>
               <small className="mesa-dd-nota">Entrada, anestesia, cirugía, salida y aseo</small>
             </dd>
             <dt>Horario</dt>
