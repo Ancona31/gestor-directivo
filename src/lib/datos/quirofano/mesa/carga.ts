@@ -1,0 +1,109 @@
+/**
+ * Todo lo que pinta la pantalla de la mesa de la colegiada (P1) de una vez, con el cliente de la
+ * sesión: la semana (o el día) que se pide, la cola de quien mira, su bandeja, el mes si se ve el
+ * mes y la huella de Quirófano en vivo (leída ANTES que los datos). La unidad y el rol los pone la
+ * base; aquí solo se elige qué semana abrir. Nulo para quien no ve la colegiada.
+ */
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
+import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
+import { diaSemana, esFecha, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
+import type {
+  BandejaMesa,
+  DiaMes,
+  ItemCola,
+  LecturaMesa,
+} from "@/lib/dominio/quirofano/mesa/tipos";
+import { leerBandejaMesa, leerColaMesa, leerMesaMes, leerMesaSemana } from "./lecturas";
+
+export type VistaMesa = "semana" | "dia" | "mes" | "todos" | "compromisos";
+export const VISTAS_MESA: readonly VistaMesa[] = ["semana", "dia", "mes", "todos", "compromisos"];
+
+export interface PedidoMesa {
+  vista?: string | null;
+  /** Cualquier día de la semana que se quiere ver («AAAA-MM-DD»). */
+  semana?: string | null;
+  /** El día abierto en la vista Día. */
+  dia?: string | null;
+  /** Cualquier día del mes que se quiere ver en la vista Mes. */
+  mes?: string | null;
+}
+
+export interface CargaMesa {
+  lectura: LecturaMesa;
+  cola: ItemCola[];
+  bandeja: BandejaMesa;
+  /** Solo en la vista Mes. */
+  mes: DiaMes[] | null;
+  /** Primer día del mes que se ve (vista Mes). */
+  mesInicio: string;
+  vista: VistaMesa;
+  dia: string;
+  hoy: string;
+  /** Zona horaria de la unidad (la manda la base). */
+  zona: string | null;
+  huella: string | null;
+  /** El rango que vigila la huella en vivo. */
+  desde: string;
+  hasta: string;
+}
+
+const BANDEJA_VACIA: BandejaMesa = { porAutorizar: [], mePiden: [], propuestas: [] };
+
+/**
+ * La semana con que abre: la que se pidió; si no, la que reparte la colegiada vigente (si aún no
+ * terminó); si no, la de hoy (en domingo, la que empieza mañana).
+ */
+export function semanaInicial(
+  pedida: string | null | undefined,
+  hoy: string,
+  vigente: { desde: string; hasta: string } | null,
+): string {
+  if (pedida && esFecha(pedida)) return lunesDe(pedida);
+  if (vigente && vigente.hasta >= hoy) return lunesDe(vigente.desde > hoy ? vigente.desde : hoy);
+  return lunesDe(diaSemana(hoy) === 0 ? sumarDias(hoy, 1) : hoy);
+}
+
+export async function cargarMesa(
+  cliente: ClienteSupabase,
+  pedido: PedidoMesa,
+): Promise<CargaMesa | null> {
+  const estado = await leerEstadoColegiada(cliente).catch(() => null);
+  if (!estado || !estado.estrenado) return null;
+  const hoy = estado.hoy;
+  const vista: VistaMesa = VISTAS_MESA.includes(pedido.vista as VistaMesa)
+    ? (pedido.vista as VistaMesa)
+    : "semana";
+  const lunes = semanaInicial(pedido.semana ?? pedido.dia, hoy, estado.vigente);
+  const dia =
+    pedido.dia && esFecha(pedido.dia) && lunesDe(pedido.dia) === lunes
+      ? pedido.dia
+      : hoy >= lunes && hoy <= sumarDias(lunes, 6)
+        ? hoy
+        : lunes;
+  const mesInicio = inicioDeMes(pedido.mes && esFecha(pedido.mes) ? pedido.mes : dia);
+  const desde = vista === "mes" ? lunesDe(mesInicio) : lunes;
+  const hasta = vista === "mes" ? sumarDias(desde, 41) : sumarDias(lunes, 6);
+  const huella = await leerVersionQuirofano(cliente, desde, hasta);
+  const [lectura, cola, bandeja, mes] = await Promise.all([
+    leerMesaSemana(cliente, { lunes }),
+    leerColaMesa(cliente, {}).catch(() => [] as ItemCola[]),
+    leerBandejaMesa(cliente).catch(() => BANDEJA_VACIA),
+    vista === "mes" ? leerMesaMes(cliente, { mes: mesInicio }) : Promise.resolve(null),
+  ]);
+  if (!lectura) return null;
+  return {
+    lectura,
+    cola,
+    bandeja,
+    mes,
+    mesInicio,
+    vista,
+    dia,
+    hoy,
+    zona: estado.zona || null,
+    huella,
+    desde,
+    hasta,
+  };
+}
