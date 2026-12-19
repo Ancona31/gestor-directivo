@@ -47,7 +47,15 @@ declare
   v_futuras text[] := array['public.estancias.prealta_hasta', 'public.archivos.caduca_en',
     'public.mensajes_salientes.proximo_intento_en', 'public.configuracion_historial.vigente_hasta',
     'public.ausentismos.hasta', 'public.guardia_asignaciones.hasta', 'public.suplencias_jefatura.hasta',
-    'public.cirugia_preparacion.fecha_cirugia', 'public.residentes.fin_rotacion'];
+    'public.cirugia_preparacion.fecha_cirugia', 'public.residentes.fin_rotacion',
+    -- Calendario: los festivos se declaran por adelantado (de fábrica, la jornada electoral 2027).
+    'public.festivos.fecha',
+    -- La mesa de la colegiada (1150–1185) programa la semana que viene: la carga abierta (su semana,
+    -- su junta y su límite), lo apartado en ella y el día del que habla cada registro de la mesa
+    -- (mesa_registro.en, cuándo pasó, sí se revisa). Acotado abajo: solo dentro de una carga abierta.
+    'public.colegiada_ciclos.semana', 'public.colegiada_ciclos.junta_en', 'public.colegiada_ciclos.limite_en',
+    'public.programaciones_quirofano.fecha', 'public.programaciones_quirofano.inicio',
+    'public.programaciones_quirofano.fin', 'public.mesa_registro.fecha'];
   -- Fechas que sí pueden ser anteriores al ingreso: la toma de laboratorios traídos de su unidad.
   v_previas text[] := array['laboratorios.tomado_en', 'baterias_laboratorio.tomado_en',
     'laboratorios_personalizados.tomado_en', 'estancias.hb_ultima_en'];
@@ -66,6 +74,21 @@ begin
     if v_n > 0 then v_malas := v_malas || format('%s.%s.%s (%s)', r.s, r.t, r.col, v_n); end if;
   end loop;
   assert cardinality(v_malas) = 0, 'fechas sembradas en el futuro: ' || array_to_string(v_malas, ', ');
+  -- La excepción de la mesa, acotada: lo futuro de la mesa vive solo en una carga ABIERTA (la semana
+  -- que se programa), nunca en una cerrada ni fuera de toda carga.
+  select count(*) into v_n from public.colegiada_ciclos k
+   where k.cerrada_en is not null and (k.semana > app.fecha_merida(now()) or k.junta_en > now() or k.limite_en > now());
+  assert v_n = 0, 'cargas de la colegiada cerradas con fechas en el futuro: ' || v_n;
+  select count(*) into v_n from public.programaciones_quirofano p
+   where (p.fecha > app.fecha_merida(now()) or p.inicio > now())
+     and not exists (select from public.colegiada_ciclos k where k.id = p.ciclo_id and k.unidad_id = p.unidad_id
+                       and k.cerrada_en is null and p.fecha <@ k.rango);
+  assert v_n = 0, 'programaciones sembradas en el futuro fuera de una carga abierta: ' || v_n;
+  select count(*) into v_n from public.mesa_registro m
+   where m.fecha > app.fecha_merida(now())
+     and not exists (select from public.colegiada_ciclos k where k.id = m.ciclo_id and k.unidad_id = m.unidad_id
+                       and k.cerrada_en is null and m.fecha <@ k.rango);
+  assert v_n = 0, 'registros de la mesa sembrados en el futuro fuera de una carga abierta: ' || v_n;
 
   for r in select c.table_name t, c.column_name col
              from information_schema.columns c

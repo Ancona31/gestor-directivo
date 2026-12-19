@@ -307,7 +307,9 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     ])
       expect(tHq).toContain(x);
     expect(tHq).not.toMatch(/Anotaciones/i);
-    expect(tHq).toMatch(/[A-Z]{2,4}-0000\d\d/);
+    // Folio: sigla del servicio + número. La sigla sigue la regla de 1150 (servicios_hospital:
+    // ^[A-Z][A-Za-z]{1,3}$), no solo mayúsculas: la de fábrica de Ortopedia es «TyO» (1185).
+    expect(tHq).toMatch(/Folio [A-Z][A-Za-z]{1,3}-0000\d\d/);
     guardarPdf("pdf-hojas-quirurgicas", hq);
 
     // El QR: con la sesión del servicio abre su cirugía; con la de la unidad vecina, no.
