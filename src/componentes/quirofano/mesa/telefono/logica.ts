@@ -3,6 +3,7 @@
  * lectura de la base, sin otra lógica de negocio. La regla que manda (fase, protocolo, suma, «el
  * primero gana») es la de la base; esto solo decide qué se pinta y qué cabe, con el dominio de P0.
  */
+import { admiteServicio } from "@/lib/dominio/quirofano/mesa/salas";
 import {
   horasDelTurno,
   textoHoras,
@@ -99,10 +100,8 @@ export function puedeApartarEn(lectura: LecturaMesa, t: TurnoMesa, hoy: string):
   const suyo = !!mi && t.soloServicioHospitalId === mi;
   const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: false, turnoDeSuServicio: suyo });
   if (!p.apartar) return false;
-  if (!moderador) {
-    if (t.soloServicioHospitalId && t.soloServicioHospitalId !== mi) return false;
-    if (t.permitidos && !t.permitidos.includes(mi!)) return false;
-  }
+  // 1186: solo los chips de la sala deciden (la sala fija ya no cierra a los demás).
+  if (!moderador && !admiteServicio(t, mi!)) return false;
   const c = lectura.ciclo;
   if (!suyo && c && (t.fecha < c.desde || t.fecha > c.hasta)) return false;
   return true;
@@ -228,9 +227,7 @@ export function colaPara(lectura: LecturaMesa, cola: ItemCola[], t: TurnoMesa | 
     cola.filter((i) => {
       if (!moderador) return i.servicioHospitalId === mi;
       if (!t) return true;
-      if (t.soloServicioHospitalId && t.soloServicioHospitalId !== i.servicioHospitalId)
-        return false;
-      return !t.permitidos || t.permitidos.includes(i.servicioHospitalId);
+      return admiteServicio(t, i.servicioHospitalId);
     }),
   );
 }

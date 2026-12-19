@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { Boton, BurbujaIcono, ControlSegmentado, Icono } from "@/componentes/ui";
+import { Boton, BurbujaIcono, ControlSegmentado, EnlaceTransicion, Icono } from "@/componentes/ui";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
 import {
   abiertasTrasAlternar,
@@ -43,12 +43,15 @@ export function SalaMesa({
   config,
   sala,
   editable,
+  rutaSalas,
   alGuardar,
   avisar,
 }: {
   config: ConfiguracionMesa;
   sala: SalaConfigurada;
   editable: boolean;
+  /** Salas y turnos del quirófano (solo quien entra a Configuración): ahí se cambia la sala fija. */
+  rutaSalas?: string;
   alGuardar(): Promise<void>;
   avisar(titulo: string, tono?: "verde" | "rojo" | "naranja", mensaje?: string): void;
 }) {
@@ -161,7 +164,9 @@ export function SalaMesa({
         <span className="cm-insignia" data-propio={propioGuardado ? "" : undefined}>
           {propioGuardado ? "Horario propio" : "Igual que el hospital"}
         </span>
-        <span className="cm-sala-usan">{fija ? `Fija de ${fija.abreviatura}` : usanTexto}</span>
+        <span className="cm-sala-usan" data-sala-usan="">
+          {usanTexto}
+        </span>
       </header>
 
       <ControlSegmentado
@@ -233,7 +238,15 @@ export function SalaMesa({
       </div>
       {fija ? (
         <p className="cm-nota">
-          Es fija de {fija.nombre}: sus días se cambian en Salas y turnos del quirófano.
+          En «Mi servicio» es la sala de {fija.nombre}: sus días se cambian en{" "}
+          {rutaSalas ? (
+            <EnlaceTransicion href={rutaSalas} transicion="avanzar" className="cm-enlace">
+              Salas y turnos del quirófano
+            </EnlaceTransicion>
+          ) : (
+            "Salas y turnos del quirófano"
+          )}
+          . Quién aparta en ella en la mesa lo deciden los servicios de abajo.
         </p>
       ) : null}
       <div
@@ -260,9 +273,6 @@ export function SalaMesa({
             </span>
             {DIAS_SEMANA.map((d) => {
               const c = celdaDe(sala.celdas, d.dia, t);
-              const s = c?.servicioHospitalId
-                ? config.servicios.find((x) => x.id === c.servicioHospitalId)
-                : null;
               const nombre = `${d.nombre} ${rotuloTurno(t, d.dia >= 6 ? "acumulada" : "entre_semana").toLowerCase()}`;
               return (
                 <span key={d.dia} role="gridcell" className="cm-celda-caja">
@@ -271,22 +281,16 @@ export function SalaMesa({
                     className="cm-celda"
                     aria-pressed={!!c?.abierto}
                     aria-label={`${nombre}: ${c?.abierto ? "abierto" : "cerrado"}${
-                      s ? ` · ${s.nombre}` : ""
-                    }${c?.cirugias ? ` · ${c.cirugias} cirugías` : ""}`}
+                      c?.cirugias ? ` · ${c.cirugias} cirugías` : ""
+                    }`}
                     disabled={!editable || !!fija}
                     data-dia={d.dia}
                     data-turno={t}
-                    style={s && c?.abierto ? estiloServicio(s) : undefined}
-                    data-servicio={s && c?.abierto ? "" : undefined}
                     onClick={() => void alternar(d.dia, t)}
                   >
-                    {c?.abierto ? (
-                      s ? (
-                        <span className="cm-celda-siglas">{s.abreviatura}</span>
-                      ) : (
-                        <Icono nombre="cheque" tamano={16} grosor={2.6} />
-                      )
-                    ) : null}
+                    {/* Solo si abre: de quién es el tramo en «Mi servicio» no se repite aquí
+                        (Salas y turnos); quién aparta lo dicen los chips de abajo (1186). */}
+                    {c?.abierto ? <Icono nombre="cheque" tamano={16} grosor={2.6} /> : null}
                     {c?.cirugias ? (
                       <span className="cm-celda-n" aria-hidden="true">
                         {c.cirugias}
@@ -304,7 +308,7 @@ export function SalaMesa({
         <span>Servicios que pueden usarla</span>
         <BurbujaIcono
           titulo="Servicios de la sala"
-          texto="«Todos»: cualquier servicio aparta en ella. Si eliges algunos, solo esos. Quien sale de la lista suelta sus turnos a la colegiada."
+          texto="Es la regla de la mesa: «Todos», cualquier servicio aparta en ella; si eliges algunos, solo esos. Cambia al momento quién puede apartar. Quien sale de la lista suelta sus turnos a la colegiada."
           className="cm-ayuda"
         >
           <Icono nombre="info" tamano={14} />

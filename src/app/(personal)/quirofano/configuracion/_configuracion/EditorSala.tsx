@@ -1,22 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Alerta, Boton, Icono, Interruptor } from "@/componentes/ui";
+import { Alerta, Boton, EnlaceTransicion, Icono, Interruptor } from "@/componentes/ui";
+import { grupoQuirofano } from "@/lib/navegacion/configuracion";
 import type { ConfiguracionQuirofano } from "@/lib/datos/quirofano/configuracion";
 import {
-  casillasDelServicio,
   semanaIgualAlLunes,
   semanaYaIgual,
   serviciosDeLaSala,
   serviciosQueOperan,
   valoresEnSemana,
 } from "@/lib/dominio/quirofano/pantalla-configuracion";
-import type { ServicioHospital } from "@/lib/dominio/quirofano/servicios-hospital";
 import { NOMBRE_TURNO, ORDEN_TURNOS, type TurnoQuirurgico } from "@/lib/dominio/quirofano/tiempo";
 import {
   fijarSala,
-  pasarALista,
-  quitarPermitido,
   resumenSala,
   soltarSalaFija,
   yLista,
@@ -25,7 +22,6 @@ import {
 } from "@/lib/dominio/quirofano/tramos";
 import {
   cirugiasFuturasEnSalaAccion,
-  guardarExcepcionAccion,
   guardarSalaAccion,
   guardarSemanaTipoAccion,
   quitarSalaAccion,
@@ -139,53 +135,6 @@ export function EditorSala({
     cambiar(soltarSalaFija(sala), guardar({ fija: null }));
   }
 
-  function quitarDeLaLista(id: string) {
-    const antes = sala;
-    const { sala: nueva, casillas } = quitarPermitido(sala, id);
-    const devolverCasillas = casillasDelServicio(antes, id).filter((c) =>
-      antes.turnos.includes(c.turno),
-    );
-    const exs = config.excepciones.filter(
-      (e) => e.salaId === sala.id && e.servicioHospitalId === id && e.asignacion === "servicio",
-    );
-    cambiar(nueva, async () => {
-      const r = await guardarSalaAccion(sala.id, { permitidos: [...nueva.permitidos] }, null);
-      if (!r.ok) return r;
-      const n = casillas + exs.length;
-      avisar({
-        titulo: n
-          ? `Se quitó ${sv(id)}. ${n === 1 ? "Su casilla pasó" : `Sus ${n} casillas pasaron`} a «Colegiada».`
-          : `Se quitó ${sv(id)} de la ${sala.nombre}.`,
-        tono: n ? "naranja" : "verde",
-        deshacer: () =>
-          cambiar(antes, async () => {
-            const a = await guardarSalaAccion(sala.id, { permitidos: [...antes.permitidos] }, null);
-            if (!a.ok) return a;
-            if (devolverCasillas.length) {
-              const b = await guardarSemanaTipoAccion(sala.id, devolverCasillas, null);
-              if (!b.ok) return b;
-            }
-            for (const e of exs)
-              await guardarExcepcionAccion(sala.id, {
-                fecha: e.fecha,
-                turno: e.turno,
-                asignacion: "servicio",
-                servicioHospitalId: id,
-                motivo: e.motivo,
-              });
-            return { ok: true };
-          }),
-      });
-      return r;
-    });
-  }
-
-  function agregarALaLista(id: string) {
-    if (sala.permitidos.includes(id)) return;
-    const permitidos = [...sala.permitidos, id];
-    cambiar({ ...sala, permitidos }, guardar({ permitidos }));
-  }
-
   function turno(t: TurnoQuirurgico, si: boolean) {
     const turnos = ORDEN_TURNOS.filter((x) => (x === t ? si : sala.turnos.includes(x)));
     cambiar({ ...sala, turnos }, guardar({ turnos }));
@@ -234,9 +183,14 @@ export function EditorSala({
   }
 
   const conServicio = valoresEnSemana(sala).some((v) => v !== "colegiada");
-  const permitidos = sala.permitidos
-    .map((id) => porId.get(id))
-    .filter((s): s is ServicioHospital => Boolean(s));
+  // 1186: quién aparta en la mesa = los chips de la configuración de la colegiada (un solo lugar).
+  const usanMesa =
+    sala.admite === "todos"
+      ? "Todos los servicios"
+      : sala.permitidos
+          .map((id) => porId.get(id)?.abreviatura)
+          .filter(Boolean)
+          .join(" · ") || "Ningún servicio";
   const resumen = resumenSala(sala, porId);
   const elegibles = serviciosDeLaSala(sala, servicios);
 
@@ -275,7 +229,7 @@ export function EditorSala({
         ) : null}
       </div>
 
-      <Titulo>Quién la usa</Titulo>
+      <Titulo>De quién es en «Mi servicio»</Titulo>
       <div className="cq-grupo">
         <div className="cq-fila">
           <span className="cq-k">
@@ -337,7 +291,7 @@ export function EditorSala({
                   <small>
                     {sala.ofreceHuecos
                       ? `Lo que ${fija.nombre} no llene sale «Disponible».`
-                      : `Apagado: solo ${fija.nombre} programa aquí.`}
+                      : `Apagado: en «Mi servicio» solo ${fija.nombre} programa aquí.`}
                   </small>
                 </span>
                 <Interruptor
@@ -354,64 +308,6 @@ export function EditorSala({
           </>
         ) : (
           <>
-            <div className="cq-fila">
-              <span className="cq-k">
-                <b>¿Qué servicios pueden usarla?</b>
-                <small>
-                  {sala.admite === "todos"
-                    ? "Cualquier servicio carga en lo que sea colegiada."
-                    : "Solo estos cargan o piden huecos aquí."}
-                </small>
-              </span>
-              <Segmentos
-                etiqueta="¿Qué servicios pueden usarla?"
-                opciones={[
-                  { valor: "todos", texto: "Todos (colegiada)" },
-                  { valor: "lista", texto: "Solo estos" },
-                ]}
-                valor={sala.admite}
-                deshabilitado={ocupado}
-                alCambiar={(v) =>
-                  v === "lista"
-                    ? cambiar(pasarALista(sala), guardar({ admite: "lista" }))
-                    : cambiar({ ...sala, admite: "todos" }, guardar({ admite: "todos" }))
-                }
-              />
-            </div>
-            {sala.admite === "lista" ? (
-              <>
-                <div className="cq-chips" aria-label="Servicios elegidos">
-                  {permitidos.length ? (
-                    permitidos.map((s) => (
-                      <span key={s.id} className="cq-chip">
-                        <Abreviatura servicio={s} />
-                        <span>{s.nombre}</span>
-                        <button
-                          type="button"
-                          className="cq-x"
-                          aria-label={`Quitar ${s.nombre}`}
-                          title={`Quitar ${s.nombre}`}
-                          disabled={ocupado}
-                          onClick={() => quitarDeLaLista(s.id)}
-                        >
-                          <Icono nombre="cruz" tamano={13} grosor={2.6} />
-                        </button>
-                      </span>
-                    ))
-                  ) : (
-                    <small className="cq-pie" style={{ margin: 0 }}>
-                      Elige al menos un servicio.
-                    </small>
-                  )}
-                </div>
-                <BuscadorServicio
-                  servicios={operan.filter((s) => !sala.permitidos.includes(s.id))}
-                  marcador="Agregar servicio: escribe para buscar"
-                  alElegir={agregarALaLista}
-                  deshabilitado={ocupado}
-                />
-              </>
-            ) : null}
             {conServicio ? (
               <div className="cq-fila">
                 <span className="cq-k">
@@ -431,6 +327,26 @@ export function EditorSala({
             ) : null}
           </>
         )}
+      </div>
+      <Pie>
+        Decide en qué salas y turnos programa cada servicio por horas en «Mi servicio». Quién aparta
+        en la mesa de la colegiada se elige en Colegiada.
+      </Pie>
+      <div className="cq-grupo" data-usan-mesa="">
+        <EnlaceTransicion
+          href={`${grupoQuirofano("colegiada").href}#salas`}
+          transicion="avanzar"
+          className="cq-fila"
+        >
+          <span className="cq-k">
+            <b>Servicios que pueden usarla en la mesa</b>
+            <small>{usanMesa}</small>
+          </span>
+          <span className="ml-auto inline-flex items-center gap-1 text-acento">
+            Colegiada
+            <Icono nombre="chevron-derecha" tamano={15} />
+          </span>
+        </EnlaceTransicion>
       </div>
 
       <Titulo>Turnos que opera</Titulo>

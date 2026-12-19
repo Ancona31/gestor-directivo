@@ -44,11 +44,14 @@ export function EncabezadoMesa({
   alPaso,
   inicio,
   fin,
+  rutaConfiguracion = RUTA_CONFIGURACION_MESA_COLEGIADA,
 }: {
   paso: number;
   alPaso(n: number): void;
   inicio?: ReactNode;
   fin?: ReactNode;
+  /** A dónde lleva el engrane (con jefatura, Configuración › Quirófano › Colegiada). */
+  rutaConfiguracion?: string;
 }) {
   const m = useMesa();
   const { fase, ciclo } = m.lectura;
@@ -100,14 +103,15 @@ export function EncabezadoMesa({
       {fin}
       {m.moderador ? (
         <EnlaceTransicion
-          href={RUTA_CONFIGURACION_MESA_COLEGIADA}
+          href={rutaConfiguracion}
           transicion="avanzar"
           className="mesa-ib"
-          aria-label="Configuración de la mesa"
-          data-mesa-pista="Configuración de la mesa"
+          aria-label="Configuración de la colegiada"
+          data-mesa-pista="Configuración de la colegiada"
           data-mesa-configuracion
         >
-          <Icono nombre="ajustes" tamano={19} />
+          {/* El engrane de ajustes de toda la app (antes un sol: «ajustes» no se leía como tal). */}
+          <Icono nombre="engrane" tamano={19} />
         </EnlaceTransicion>
       ) : null}
     </header>

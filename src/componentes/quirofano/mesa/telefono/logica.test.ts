@@ -184,17 +184,21 @@ describe("mesa en el teléfono · dónde se puede tocar «+»", () => {
   it("el jefe en la carga, en un turno abierto del ciclo", () => {
     expect(puedeApartarEn(lectura([t]), t, "2027-01-05")).toBe(true);
   });
-  it("no en la junta, ni en días pasados, ni en la sala fija de otro, ni sin lista", () => {
+  it("no en la junta, ni en días pasados, ni si los chips de la sala no lo admiten", () => {
     expect(puedeApartarEn(lectura([t], { fase: "en_sesion" }), t, "2027-01-05")).toBe(false);
     expect(puedeApartarEn(lectura([t]), t, "2027-01-12")).toBe(false);
-    const fija = { ...t, soloServicioHospitalId: "cg" };
-    expect(puedeApartarEn(lectura([fija]), fija, "2027-01-05")).toBe(false);
     const lista = { ...t, permitidos: ["cg"] };
     expect(puedeApartarEn(lectura([lista]), lista, "2027-01-05")).toBe(false);
   });
   it("apoyo y lector nunca", () => {
     expect(puedeApartarEn(lectura([t], { rol: "apoyo" }), t, "2027-01-05")).toBe(false);
     expect(puedeApartarEn(lectura([t], { rol: "lector" }), t, "2027-01-05")).toBe(false);
+  });
+  it("1186: la sala fija de otro servicio ya no lo cierra; mandan los chips (Todos)", () => {
+    const fija = { ...t, soloServicioHospitalId: "cg" };
+    expect(puedeApartarEn(lectura([fija]), fija, "2027-01-05")).toBe(true);
+    const fijaSoloCg = { ...fija, permitidos: ["cg"] };
+    expect(puedeApartarEn(lectura([fijaSoloCg]), fijaSoloCg, "2027-01-05")).toBe(false);
   });
   it("su sala fija aunque el ciclo no esté en carga", () => {
     const suya = { ...t, soloServicioHospitalId: "uro" };

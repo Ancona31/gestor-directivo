@@ -52,6 +52,12 @@ const nextConfig: NextConfig = {
         destination: "/configuracion/quirofano/:grupo",
         permanent: false,
       },
+      // Correcciones (19-dic): «Mesa de la colegiada» y «Junta colegiada» son un solo grupo.
+      {
+        source: "/configuracion/quirofano/mesa",
+        destination: "/configuracion/quirofano/colegiada",
+        permanent: false,
+      },
       {
         source: "/quirofano/configuracion/personas",
         destination: "/configuracion/personas/colegiada",

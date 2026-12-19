@@ -179,6 +179,8 @@ begin
   perform pg_temp.guardar('s2', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 2',
             'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno')), null));
   perform pg_temp.guardar('s3', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 3', 'fija', pg_temp.sh('a1', 'GyO')), null));
+  -- 1186: la sala fija ya no cierra la mesa a los demás; la cierran sus chips (solo GyO).
+  perform app.fn_mesa_guardar_permitidos(pg_temp.k('s3'), false, jsonb_build_array(pg_temp.sh('a1', 'GyO')));
   perform pg_temp.cuenta(pg_temp.u('f2'));
   perform app.fn_estrenar_quirofano();
   perform pg_temp.guardar('sb', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala B'), null));
@@ -281,9 +283,9 @@ begin
   assert (pg_temp.prog(pg_temp.k('q6'))).turno_completo and pg_temp.horas(pg_temp.k('q6')) = '15:00–15:59';
   assert pg_temp.error_de(format('select app.fn_mesa_apartar(%L, %L, %L, %L, %L, 2::smallint)', 'pendiente',
                                  pg_temp.k('p7'), s1, pg_temp.d(1), 'vespertino')) = 'P0001: Ese espacio se acaba de ocupar';
-  -- Sala fija de otro servicio (Ginecología): no.
+  -- Sala que solo usa Ginecología (sus chips): no.
   assert pg_temp.error_de(format('select app.fn_mesa_apartar(%L, %L, %L, %L, %L, 1::smallint)', 'pendiente',
-                                 pg_temp.k('p7'), pg_temp.k('s3'), pg_temp.d(0), 'matutino')) = 'P0001: Ese turno es de otro servicio';
+                                 pg_temp.k('p7'), pg_temp.k('s3'), pg_temp.d(0), 'matutino')) = 'P0001: Esa sala no la usa ese servicio';
   -- Fecha pasada: no.
   assert pg_temp.error_de(format('select app.fn_mesa_apartar(%L, %L, %L, %L, %L, 1::smallint)', 'pendiente',
                                  pg_temp.k('p7'), s1, pg_temp.d(-20), 'matutino')) = 'P0001: Esa fecha ya pasó';

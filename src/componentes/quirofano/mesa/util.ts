@@ -3,6 +3,7 @@
  * apartar dónde. Cortesía para la pantalla: lo que manda es la base (fase, protocolo, suma y «el
  * primero gana» se vuelven a revisar al escribir).
  */
+import { admiteServicio } from "@/lib/dominio/quirofano/mesa/salas";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { hhmm, horasDelTurno } from "@/lib/dominio/quirofano/mesa/cadena";
 import { filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
@@ -139,10 +140,8 @@ export function puedePonerEn(
   const suyo = !!mi && t.soloServicioHospitalId === mi;
   if (lectura.rol === "jefe") {
     if (!mi) return { ok: false, motivo: "Ves la mesa; no apartas lugares" };
-    if (t.soloServicioHospitalId && t.soloServicioHospitalId !== mi)
-      return { ok: false, motivo: "Turno de otro servicio" };
-    if (t.permitidos && !t.permitidos.includes(mi))
-      return { ok: false, motivo: "La sala no admite tu servicio" };
+    // 1186: solo los chips de la sala deciden (la sala fija ya no cierra a los demás).
+    if (!admiteServicio(t, mi)) return { ok: false, motivo: "La sala no admite tu servicio" };
   }
   const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: false, turnoDeSuServicio: suyo });
   if (!p.apartar) return { ok: false, motivo: p.motivo };
@@ -162,11 +161,8 @@ export function porQueNoAparta(lectura: LecturaMesa, motivo: string | null): str
   return (motivo ?? "No disponible").replace(/\.$/, "");
 }
 
-/** ¿El servicio puede ir en este turno (sala fija y lista de la sala)? */
-export const servicioPermitido = (t: TurnoMesa, sh: string) =>
-  t.abierto &&
-  (t.soloServicioHospitalId === null || t.soloServicioHospitalId === sh) &&
-  (t.permitidos === null || t.permitidos.includes(sh));
+/** ¿El servicio puede ir en este turno? Los chips de la sala (1186). */
+export const servicioPermitido = (t: TurnoMesa, sh: string) => admiteServicio(t, sh);
 
 /** Lo que se está colocando: una cirugía de la cola o una que ya tiene lugar (mover). */
 export type Tomada =

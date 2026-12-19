@@ -1,5 +1,6 @@
 "use client";
 
+import { servicioUnicoDeSala } from "@/lib/dominio/quirofano/mesa/salas";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { libresDeTurno } from "@/lib/dominio/quirofano/mesa/contadores";
 import {
@@ -57,16 +58,11 @@ function horarioDe(m: ContextoMesa, fecha: string, turno: TurnoNombre): HorarioM
   return aMinutos(HORARIO_DE_FABRICA[turno]);
 }
 
-/** «solo TyO» si todos los turnos abiertos de la sala son de un mismo servicio. */
+/** «solo TyO» si los chips de la sala admiten a un solo servicio (1186). */
 function soloDe(m: ContextoMesa, salaId: string, dias: string[]): string | null {
-  const solos = new Set<string | null>();
-  for (const f of dias)
-    for (const t of TURNOS_MESA) {
-      const x = m.turnos.get(claveTurno(salaId, f, t));
-      if (x?.abierto) solos.add(x.soloServicioHospitalId);
-    }
-  if (solos.size !== 1) return null;
-  const sh = [...solos][0];
+  const sh = servicioUnicoDeSala(
+    dias.flatMap((f) => TURNOS_MESA.map((t) => m.turnos.get(claveTurno(salaId, f, t)))),
+  );
   return sh ? (m.servicios.get(sh)?.abreviatura ?? null) : null;
 }
 

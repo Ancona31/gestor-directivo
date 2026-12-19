@@ -195,3 +195,23 @@ Lo decidido en §2 («¿Quién cambia logo y membrete?») y §7.3 (tipo de hospi
   Argus, cada titular escribe la suya. Pasarla a la unidad es otra entrega (ver §9). El tipo de
   hospital sí vive en la unidad: ahora lo cambia el titular de cualquier servicio de ella, ya no su
   suplente.
+
+## 12. Colegiada: un solo grupo y una sola regla de salas (rama `colegiada-correcciones-1`, 19-dic)
+
+Pedido de Ángel: toda la configuración de la colegiada dentro de Configuración, con su formato, y la
+regla nueva de «servicios que pueden usar la sala» como la única.
+
+- **Grupo que quedó:** Quirófano › **Colegiada** (`/configuracion/quirofano/colegiada`), que funde
+  los dos de antes («Junta colegiada» y «Mesa de la colegiada»). De arriba abajo: la junta (días,
+  horas y ciclo), horario del hospital, reglas de los espacios, salas (horario propio, días y turnos
+  que abre y servicios que pueden usarla), servicios de apoyo, iconos y siglas, y actas con el enlace
+  público. `/configuracion/quirofano/mesa` redirige aquí (`next.config.ts`); el buscador reúne sus
+  ajustes bajo «Quirófano › Colegiada». Son cinco grupos en la parte Quirófano.
+- **El moderador sin jefatura** no entra a `/configuracion`: sigue en `/colegiada/configuracion`, con
+  la misma pieza y «‹ Colegiada». Con jefatura esa ruta lleva al grupo, y el engrane de la mesa ya
+  apunta directo a él.
+- **Regla vieja que se retiró:** en «Salas y turnos del quirófano» ya no se elige «¿Qué servicios
+  pueden usarla? Todos / Solo estos»; esa sección se llama «De quién es en "Mi servicio"» (sala fija,
+  semana tipo, ofrecer huecos: lo que programa cada servicio por horas) y enseña en un renglón los
+  servicios de la mesa con enlace a Colegiada › Salas. En la base (1186) la sala fija y la casilla de
+  un servicio ya no cierran la mesa a los demás; solo cuentan los chips.

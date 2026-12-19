@@ -20,6 +20,7 @@ import {
   leerBandejaMesaAccion,
   liberarAccion,
   llegueAccion,
+  moverAccion,
   responderPeticionAccion,
   responderPropuestaAccion,
 } from "@/lib/servidor/quirofano/mesa/mesa";
@@ -262,6 +263,38 @@ export function MesaTelefono({
         avisar({
           titulo: r.porAutorizar ? "Liberación por autorizar" : "Lugar liberado",
           tono: r.porAutorizar ? "naranja" : "verde",
+        });
+      } else if (a.tipo === "completo") {
+        if (!c.turno) return;
+        const r = await llamarAccion(
+          moverAccion({
+            programacionId: c.programacionId,
+            version: c.version,
+            lugar: {
+              salaId: c.salaId,
+              fecha: c.fecha,
+              turno: c.turno,
+              espacio: 1,
+              completo: a.completo,
+            },
+            forzar,
+          }),
+        );
+        if (!r) return;
+        if (!r.ok) {
+          if (r.codigo === "confirmar_forzar")
+            return setConfirmar({
+              titulo: "Se pasa del turno",
+              mensaje: `${r.mensaje}. ¿Lo dejas así?`,
+              etiqueta: "Dejar",
+              hacer: () => accionFicha(c, a, true),
+            });
+          return setError(r.mensaje);
+        }
+        setFichaId(null);
+        avisar({
+          titulo: a.completo ? "Ocupa el turno completo" : "Vuelve a un espacio",
+          tono: "verde",
         });
       } else {
         const r = await llamarAccion(

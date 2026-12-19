@@ -29,24 +29,44 @@
   gap: 12px;
   min-width: 0;
 }
+/* Lista agrupada como el resto de Configuración (.cq-grupo): radio 12, separador de medio punto. */
 .cm-tarjeta {
-  padding: 16px;
-  border-radius: 16px;
+  padding: 14px;
+  border-radius: 12px;
   background: var(--color-superficie);
-  border: 1px solid var(--color-separador);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
 }
 .cm-titulo-fila {
   display: flex;
   align-items: center;
   gap: 6px;
 }
+/* Título de sección como el resto de Configuración (.cq-titulo): versalitas grises sobre el grupo. */
 .cm-titulo {
-  margin: 0;
-  font-size: 20px;
-  line-height: 25px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--color-texto);
+  margin: 0 4px;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-texto-secundario);
+}
+/* Dentro de la tarjeta, el contenido de la sección en columna (como antes). */
+.cm-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.cm-seccion {
+  gap: 7px;
+}
+.cm-seccion > .cm-sala + .cm-sala {
+  margin-top: 5px;
+}
+.cm-enlace {
+  color: var(--color-acento);
+  font-weight: 500;
 }
 .cm-ayuda {
   color: var(--color-texto-terciario);
@@ -227,10 +247,10 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px;
-  border-radius: 16px;
+  padding: 14px;
+  border-radius: 12px;
   background: var(--color-superficie);
-  border: 1px solid var(--color-separador);
+  box-shadow: 0 0 0 0.5px var(--color-separador);
   min-width: 0;
 }
 .cm-sala-cabeza {

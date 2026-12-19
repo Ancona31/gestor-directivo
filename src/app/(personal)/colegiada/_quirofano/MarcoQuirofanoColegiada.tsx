@@ -1,10 +1,50 @@
 import type { ReactNode } from "react";
-import { EnlaceTransicion, Icono } from "@/componentes/ui";
+import { EnlaceTransicion, Icono, Pantalla } from "@/componentes/ui";
 import { RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
+import type { ContextoAcceso } from "@/lib/datos/acceso";
+import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
+import { grupoQuirofano, RUTA_CONFIGURACION_MESA_COLEGIADA } from "@/lib/navegacion/configuracion";
+import { leerQuien } from "../../_piso/datos";
+import { MarcoPiso } from "../../_piso/MarcoPiso";
+
+/** ¿Quien mira tiene jefatura (jefe o suplente con su cuenta)? Entonces tiene la app completa. */
+export const conJefatura = (contexto: Pick<ContextoAcceso, "grupo">) =>
+  contexto.grupo === "jefe" || contexto.grupo === "suplente";
 
 /**
- * Marco de las pantallas de Quirófano dentro de /colegiada (E4C): «Colegiada» para volver, el título
- * en su propio renglón y el contenido con las piezas de la configuración del quirófano (`.cq`).
+ * El marco de las pantallas de /colegiada (correcciones de Ángel, 19-dic: «no tengo manera de
+ * regresar a la aplicación»). Quien tiene jefatura (el jefe que además modera) las ve dentro de la
+ * app, como cualquier pantalla de Quirófano: barra de arriba con Inicio y los bloques, la barra
+ * lateral con «Colegiada» marcada y, en el teléfono, la píldora del bloque. La gente de la colegiada
+ * (nombre y PIN) y el moderador sin jefatura no tienen más app que /colegiada: su pantalla va sola y
+ * cada sub-pantalla lleva «‹ Colegiada».
+ */
+export async function MarcoDeLaColegiada({
+  contexto,
+  ancho = "max-w-5xl",
+  children,
+}: {
+  contexto: Pick<ContextoAcceso, "grupo">;
+  ancho?: "max-w-3xl" | "max-w-4xl" | "max-w-5xl" | "max-w-6xl";
+  children: ReactNode;
+}) {
+  if (conJefatura(contexto)) {
+    const quien = await leerQuien();
+    return (
+      <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={quien}>
+        {children}
+      </MarcoPiso>
+    );
+  }
+  return (
+    <main className={`mx-auto flex w-full ${ancho} flex-1 flex-col gap-6 py-2`}>{children}</main>
+  );
+}
+
+/**
+ * Una sub-pantalla de la colegiada (personas, actas, configuración): el encabezado estándar de la
+ * app (`Pantalla`: «‹ Colegiada» y el título grande que se pliega al desplazar) y el contenido con
+ * las piezas de la configuración del quirófano (`.cq`).
  */
 export function MarcoQuirofanoColegiada({
   titulo,
@@ -16,23 +56,20 @@ export function MarcoQuirofanoColegiada({
   children: ReactNode;
 }) {
   return (
-    <div className="qx cq flex flex-col gap-3" data-colegiada-quirofano={actual}>
-      <EnlaceTransicion
-        href={RUTA_COLEGIADA}
-        transicion="volver"
-        className="inline-flex min-h-9 items-center gap-1 self-start rounded-full pr-3 text-cuerpo text-acento"
-      >
-        <Icono nombre="chevron-derecha" tamano={20} grosor={2.6} className="rotate-180" />
-        Colegiada
-      </EnlaceTransicion>
-      <h1 className="text-titulo-1 text-balance text-texto">{titulo}</h1>
-      <div className="pb-10">{children}</div>
-    </div>
+    <Pantalla
+      titulo={titulo}
+      ancho="amplio"
+      volver={{ href: RUTA_COLEGIADA, etiqueta: "Colegiada" }}
+    >
+      <div className="qx cq flex flex-col gap-3 pb-10" data-colegiada-quirofano={actual}>
+        {children}
+      </div>
+    </Pantalla>
   );
 }
 
 /** Los accesos de Quirófano en la pantalla del moderador de /colegiada (E4C). */
-export function AccesosQuirofanoModerador() {
+export function AccesosQuirofanoModerador({ jefatura = false }: { jefatura?: boolean }) {
   const enlaces = [
     {
       href: `${RUTA_COLEGIADA}/personas`,
@@ -47,10 +84,11 @@ export function AccesosQuirofanoModerador() {
       icono: "documento" as const,
     },
     {
-      href: `${RUTA_COLEGIADA}/configuracion`,
+      // Con jefatura, directo a Configuración › Quirófano › Colegiada (un solo lugar).
+      href: jefatura ? grupoQuirofano("colegiada").href : RUTA_CONFIGURACION_MESA_COLEGIADA,
       texto: "Configuración de la colegiada",
-      sub: "Horarios de los turnos, espacios por turno, salas, servicios de apoyo e iconos",
-      icono: "ajustes" as const,
+      sub: "Horarios de los turnos, espacios por turno, salas y quién las usa, apoyo e iconos",
+      icono: "engrane" as const,
     },
   ];
   return (

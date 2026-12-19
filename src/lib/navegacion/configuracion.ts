@@ -224,8 +224,7 @@ export function rutaFichaPersona(tipo: "medico_base" | "residente", id: string):
 }
 
 /** Grupos de la parte Quirófano (lo que antes era «Ajustes de quirófano», con sus pestañas). */
-export type ClaveGrupoQuirofano =
-  "salas" | "servicios" | "festivos" | "vigencias" | "colegiada" | "mesa";
+export type ClaveGrupoQuirofano = "salas" | "servicios" | "festivos" | "vigencias" | "colegiada";
 
 export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
   {
@@ -234,7 +233,7 @@ export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
     etiqueta: "Salas y turnos del quirófano",
     icono: "bisturi",
     color: "rosa",
-    descripcion: "Salas, reparto de la semana y turnos",
+    descripcion: "Salas, sus turnos y de qué servicio es cada tramo en Mi servicio",
   },
   {
     clave: "servicios",
@@ -260,28 +259,23 @@ export const GRUPOS_QUIROFANO: readonly GrupoDeParte<ClaveGrupoQuirofano>[] = [
     color: "gris",
     descripcion: "Cuánto vale cada estudio de consulta externa",
   },
+  // Correcciones de Ángel (19-dic): toda la configuración de la colegiada en UN grupo (antes «Junta
+  // colegiada» y «Mesa de la colegiada»). /configuracion/quirofano/mesa redirige aquí
+  // (next.config.ts). Sus chips «Servicios que pueden usarla» son la única regla de la mesa (1186).
   {
     clave: "colegiada",
     href: `${RUTA_PARTE.quirofano}/colegiada`,
-    etiqueta: "Junta colegiada",
+    etiqueta: "Colegiada",
     icono: "personas",
     color: "indigo",
-    descripcion: "Ciclo, enlace público y actas",
-  },
-  {
-    clave: "mesa",
-    href: `${RUTA_PARTE.quirofano}/mesa`,
-    etiqueta: "Mesa de la colegiada",
-    icono: "cuadricula",
-    color: "verde",
-    descripcion: "Horarios, espacios por turno, salas, apoyo e iconos",
+    descripcion: "Junta, horarios, salas y quién las usa, apoyo, iconos y actas",
   },
 ];
 
 /**
- * La configuración de la mesa de la colegiada (P5) para quien entra por /colegiada (el moderador
- * sin jefatura): la misma pantalla que Configuración › Quirófano › Mesa de la colegiada. Punto de
- * enganche de la mesa (su botón de ajustes lleva aquí).
+ * La configuración de la colegiada para quien entra por /colegiada (el moderador sin jefatura, que
+ * no abre /configuracion): la misma pieza que Configuración › Quirófano › Colegiada. Punto de
+ * enganche de la mesa (su engrane lleva aquí); a la jefatura la página la manda al grupo.
  */
 export const RUTA_CONFIGURACION_MESA_COLEGIADA = "/colegiada/configuracion";
 
@@ -520,6 +514,7 @@ export const AJUSTES: readonly Ajuste[] = [
     "Salas",
     "Turnos del quirófano",
     "Semana tipo del quirófano",
+    "Sala fija de un servicio",
     "Preparación de sala",
   ]),
   ...ajustes("quirofano", QUIROFANO("servicios"), grupoQuirofano("servicios").href, [
@@ -530,19 +525,20 @@ export const AJUSTES: readonly Ajuste[] = [
     "Vigencias del protocolo",
   ]),
   ...ajustes("quirofano", QUIROFANO("colegiada"), grupoQuirofano("colegiada").href, [
+    "Configuración de la colegiada",
     "Junta colegiada",
     "Ciclo de la colegiada",
-    "Actas de la colegiada",
-    "Enlace público de la programación",
-  ]),
-  ...ajustes("quirofano", QUIROFANO("mesa"), grupoQuirofano("mesa").href, [
     "Mesa de la colegiada",
     "Horario de los turnos de la mesa",
     "Espacios por turno",
     "Espacio extra",
     "Horario propio de una sala",
+    "Días y turnos de una sala",
+    "Servicios que pueden usar una sala",
     "Servicios de apoyo",
     "Iconos de los servicios",
+    "Actas de la colegiada",
+    "Enlace público de la programación",
   ]),
   ...ajustes("material", "Material", RUTA_PARTE.material, [
     "Catálogo de claves",

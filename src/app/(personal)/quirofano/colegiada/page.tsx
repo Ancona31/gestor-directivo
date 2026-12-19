@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { EstadoVacio, Pantalla, PildoraDelMarco } from "@/componentes/ui";
 import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import { cargarMesa } from "@/lib/datos/quirofano/mesa/carga";
+import { grupoQuirofano } from "@/lib/navegacion/configuracion";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
 import { MesaConectada } from "./MesaConectada";
@@ -69,6 +70,7 @@ async function Contenido({
       <div className="mesa-pantalla">
         <MesaConectada
           carga={carga}
+          rutaConfiguracion={grupoQuirofano("colegiada").href}
           inicioBarra={
             <span className="contents md:hidden">
               <PildoraDelMarco />
