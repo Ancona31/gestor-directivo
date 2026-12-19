@@ -1,5 +1,6 @@
 "use client";
 
+import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import type { CSSProperties } from "react";
 import { Icono } from "@/componentes/ui";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
@@ -33,7 +34,10 @@ export function MarcasPendiente({
 }) {
   return (
     <span className="qp-marcas">
-      <span className="qp-pl" aria-label={`Duración estimada: ${duracionLarga(p.duracionMin)}`}>
+      <span
+        className="qp-pl"
+        aria-label={`${ETIQUETA_TIEMPO_SALA}: ${duracionLarga(p.duracionMin)}`}
+      >
         <Icono nombre="reloj" />
         {duracionCorta(p.duracionMin)}
       </span>
@@ -99,7 +103,7 @@ export function CuerpoPendiente({ p }: { p: PendienteColegiada }) {
         <dl className="qp-kv">
           <dt>Cirujano</dt>
           <dd>{p.cirujano}</dd>
-          <dt>Duración</dt>
+          <dt>{ETIQUETA_TIEMPO_SALA}</dt>
           <dd>{duracionLarga(p.duracionMin)}</dd>
           <dt>Material</dt>
           <dd>{p.material ? p.materialTexto : "No pide"}</dd>

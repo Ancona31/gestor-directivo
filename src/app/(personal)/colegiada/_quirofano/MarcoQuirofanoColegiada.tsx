@@ -12,7 +12,7 @@ export function MarcoQuirofanoColegiada({
   children,
 }: {
   titulo: string;
-  actual: "personas" | "actas";
+  actual: "personas" | "actas" | "configuracion";
   children: ReactNode;
 }) {
   return (
@@ -45,6 +45,12 @@ export function AccesosQuirofanoModerador() {
       texto: "Actas y enlace público",
       sub: "Imprimir el acta, el anexo y compartir la programación",
       icono: "documento" as const,
+    },
+    {
+      href: `${RUTA_COLEGIADA}/configuracion`,
+      texto: "Configuración de la colegiada",
+      sub: "Horarios de los turnos, espacios por turno, salas, servicios de apoyo e iconos",
+      icono: "ajustes" as const,
     },
   ];
   return (

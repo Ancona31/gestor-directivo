@@ -1,5 +1,6 @@
 "use client";
 
+import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { useMemo, useState } from "react";
 import { Boton, Hoja } from "@/componentes/ui";
 import {
@@ -146,14 +147,16 @@ function Formulario({
         </label>
         <div className="qx-set" data-columna="">
           <span className="qx-k">
-            Duración<span className="qx-obl">obligatoria</span>
+            {ETIQUETA_TIEMPO_SALA}
+            <span className="qx-obl">obligatoria</span>
+            <small>{AYUDA_TIEMPO_SALA}</small>
             {duracion ? (
               <small>
                 {horaDeMinuto(inicio)} a {horaDeMinuto(inicio + duracion)}
               </small>
             ) : null}
           </span>
-          <div className="qx-quick" role="group" aria-label="Duración">
+          <div className="qx-quick" role="group" aria-label={ETIQUETA_TIEMPO_SALA}>
             {DURACIONES_CORTO.map((d) => (
               <button
                 key={d}

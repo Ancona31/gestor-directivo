@@ -1,5 +1,6 @@
 "use client";
 
+import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { useMemo, useState } from "react";
 import { Boton, Hoja, Interruptor } from "@/componentes/ui";
 import { esFinDeSemana, fechaCorta, mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
@@ -311,14 +312,16 @@ function Contenido({
         </label>
         <div className="qx-set" data-columna="">
           <span className="qx-k">
-            Duración<span className="qx-obl">obligatoria</span>
+            {ETIQUETA_TIEMPO_SALA}
+            <span className="qx-obl">obligatoria</span>
+            <small>{AYUDA_TIEMPO_SALA}</small>
             <small>
               {duracion
                 ? `${horaDeMinuto(inicio)} a ${horaDeMinuto(inicio + duracion)} · ${duracionLarga(duracion)}`
                 : "La pone quien programa"}
             </small>
           </span>
-          <div className="qx-quick" role="group" aria-label="Duración">
+          <div className="qx-quick" role="group" aria-label={ETIQUETA_TIEMPO_SALA}>
             {DURACIONES_RAPIDAS.map((d) => (
               <button
                 key={d}

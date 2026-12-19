@@ -218,7 +218,7 @@ async function pedirOperacion(page: Page, hoja: Locator): Promise<string> {
   await expect(bloque).toBeVisible();
   await expect(bloque.getByRole("combobox")).toHaveValue(TRATAMIENTO);
   await hoja
-    .getByRole("group", { name: "Duración" })
+    .getByRole("group", { name: "Tiempo de sala" })
     .getByRole("button", { name: "1 h", exact: true })
     .click();
   const programar = hoja.getByRole("button", { name: "Programar", exact: true });
@@ -295,7 +295,7 @@ test.describe("el código se pide al programar (1138)", () => {
     await expect(hoja.locator("[data-pedir-codigo]")).toHaveCount(0);
     await expect(hoja.locator("[data-falta-codigo]")).toHaveCount(0);
     await hoja
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "1 h", exact: true })
       .click();
     await hoja.getByRole("button", { name: "Programar", exact: true }).click();
@@ -427,7 +427,7 @@ async function revisarHoja(
       const hoja = page.getByRole("dialog", { name: "Programar" });
       await expect(hoja).toBeVisible();
       await hoja
-        .getByRole("group", { name: "Duración" })
+        .getByRole("group", { name: "Tiempo de sala" })
         .getByRole("button", { name: "1 h", exact: true })
         .click();
       if (nombre === "con-operacion") {

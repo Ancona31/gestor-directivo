@@ -1,0 +1,115 @@
+/**
+ * Configuración de la colegiada (P5) y palomitas de los requisitos: lo que la capa común de la mesa
+ * (`lecturas.ts`, `operaciones.ts`) no trae. Salas (días × turnos y servicios permitidos) y
+ * servicios de apoyo nuevos (1180), y los requisitos devolviendo el protocolo recalculado. Funciones
+ * `(cliente, datos)` sin Next; quién puede qué lo decide la base con la sesión.
+ */
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { SalaConfigurada } from "@/lib/dominio/quirofano/mesa/configuracion";
+import type {
+  ProtocoloMesa,
+  RefCirugia,
+  ResultadoMesa,
+  Turno,
+} from "@/lib/dominio/quirofano/mesa/tipos";
+import { DATOS, enteroEntre, esId, esRef, esTurno, fallo, version } from "./comun";
+
+/** Salas de la unidad con sus días y turnos abiertos y su lista de servicios. [] si no se puede. */
+export async function leerSalasMesa(cliente: ClienteSupabase): Promise<SalaConfigurada[]> {
+  const { data, error } = await cliente.schema("app").rpc("mesa_configuracion_salas");
+  return error || !Array.isArray(data) ? [] : (data as unknown as SalaConfigurada[]);
+}
+
+export async function guardarDiasSala(
+  cliente: ClienteSupabase,
+  d: { salaId: string; abiertas: { dia: number; turno: Turno }[]; version?: number },
+): Promise<ResultadoMesa<{ version: number }>> {
+  if (!esId(d?.salaId) || !Array.isArray(d.abiertas) || d.abiertas.length > 21) return DATOS;
+  if (d.abiertas.some((c) => !enteroEntre(c?.dia, 1, 7) || !esTurno(c?.turno))) return DATOS;
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_dias_sala", {
+    p_sala: d.salaId,
+    p_abiertos: d.abiertas.map((c) => ({ dia: c.dia, turno: c.turno })) as never,
+    p_version: version(d.version),
+  });
+  if (error) return fallo(error);
+  return {
+    ok: true,
+    avisos: [],
+    version: Number((data as { version?: number } | null)?.version ?? 0),
+  };
+}
+
+export async function guardarPermitidos(
+  cliente: ClienteSupabase,
+  d: { salaId: string; todos: boolean; servicios: string[]; version?: number },
+): Promise<ResultadoMesa<{ version: number }>> {
+  if (!esId(d?.salaId) || typeof d.todos !== "boolean" || !Array.isArray(d.servicios)) return DATOS;
+  if (!d.todos && (d.servicios.length === 0 || !d.servicios.every(esId)))
+    return { ok: false, mensaje: "Elige al menos un servicio (o «Todos»).", codigo: "datos" };
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_permitidos", {
+    p_sala: d.salaId,
+    p_todos: d.todos,
+    p_servicios: (d.todos ? null : d.servicios) as never,
+    p_version: version(d.version),
+  });
+  if (error) return fallo(error);
+  return {
+    ok: true,
+    avisos: [],
+    version: Number((data as { version?: number } | null)?.version ?? 0),
+  };
+}
+
+export async function agregarApoyo(
+  cliente: ClienteSupabase,
+  d: { nombre: string; abreviatura?: string | null; icono?: string | null },
+): Promise<ResultadoMesa<{ id: string }>> {
+  const nombre = typeof d?.nombre === "string" ? d.nombre.trim() : "";
+  if (!nombre || nombre.length > 80)
+    return { ok: false, mensaje: "Escribe el nombre del servicio.", codigo: "datos" };
+  const abreviatura = typeof d.abreviatura === "string" ? d.abreviatura.trim() : "";
+  if (d.icono != null && !/^[a-z0-9-]{1,40}$/.test(d.icono)) return DATOS;
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_agregar_apoyo", {
+    p_nombre: nombre,
+    p_abreviatura: abreviatura || undefined,
+    p_icono: d.icono ?? undefined,
+  });
+  if (error) return fallo(error);
+  return { ok: true, avisos: [], id: String((data as { id?: string } | null)?.id ?? "") };
+}
+
+/**
+ * Palomitas de una cirugía (VPO/VPA/labs de las pendientes sin Piso; donadores 0–2 de cualquiera).
+ * Devuelve el protocolo ya recalculado por la base. Sin versión: cada palomita es independiente y la
+ * versión que traen la cola y la ficha es la de la cirugía, no la de sus requisitos.
+ */
+export async function palomearRequisitos(
+  cliente: ClienteSupabase,
+  d: {
+    ref: RefCirugia;
+    datos: { vpo?: boolean; vpa?: boolean; labs?: boolean; donadores?: number };
+  },
+): Promise<ResultadoMesa<{ protocolo: ProtocoloMesa }>> {
+  if (!esRef(d?.ref) || !d.datos || typeof d.datos !== "object") return DATOS;
+  const p: Record<string, unknown> = {};
+  for (const k of ["vpo", "vpa", "labs"] as const) {
+    if (d.datos[k] !== undefined) {
+      if (typeof d.datos[k] !== "boolean") return DATOS;
+      p[k] = d.datos[k];
+    }
+  }
+  if (d.datos.donadores !== undefined) {
+    if (!enteroEntre(d.datos.donadores, 0, 2)) return DATOS;
+    p.donadores = d.datos.donadores;
+  }
+  if (!Object.keys(p).length) return DATOS;
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_requisitos", {
+    p_ref_tipo: d.ref.tipo,
+    p_ref_id: d.ref.id,
+    p_datos: p as never,
+  });
+  if (error) return fallo(error);
+  const protocolo = (data as { protocolo?: ProtocoloMesa } | null)?.protocolo;
+  if (!protocolo) return { ok: false, mensaje: "No se pudo. Vuelve a intentarlo.", codigo: null };
+  return { ok: true, avisos: [], protocolo };
+}

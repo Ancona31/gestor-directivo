@@ -387,7 +387,7 @@ test.describe("el tablero manda (computadora, el jefe)", () => {
     // 1138: aún sin el código de su operación: la hoja lo pide antes de dar fecha.
     await elegirOperacionEnLaHoja(hoja);
     await hoja
-      .getByRole("group", { name: "Duración" })
+      .getByRole("group", { name: "Tiempo de sala" })
       .getByRole("button", { name: "1 h", exact: true })
       .click();
     await hoja.getByRole("button", { name: "Programar", exact: true }).click();

@@ -1875,6 +1875,9 @@ export type Database = {
 "fn_mesa_adelantar":
 { Args: { "p_adelantar": boolean,"p_ref_id": string,"p_ref_tipo": string }; Returns: Json
                            },
+"fn_mesa_agregar_apoyo":
+{ Args: { "p_abreviatura"?: string,"p_icono"?: string,"p_nombre": string }; Returns: Json
+                           },
 "fn_mesa_apartar":
 { Args: { "p_clave"?: string,"p_completo"?: boolean,"p_duracion_min"?: number,"p_espacio": number,"p_fecha": string,"p_forzar"?: boolean,"p_ref_id": string,"p_ref_tipo": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
@@ -1893,8 +1896,14 @@ export type Database = {
 "fn_mesa_guardar_compromiso":
 { Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number }; Returns: Json
                            },
+"fn_mesa_guardar_dias_sala":
+{ Args: { "p_abiertos": Json,"p_sala": string,"p_version"?: number }; Returns: Json
+                           },
 "fn_mesa_guardar_horario":
 { Args: { "p_horarios": Json,"p_sala": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_mesa_guardar_permitidos":
+{ Args: { "p_sala": string,"p_servicios": Json,"p_todos": boolean,"p_version"?: number }; Returns: Json
                            },
 "fn_mesa_guardar_reglas":
 { Args: { "p_espacios": number,"p_extra_min": number,"p_version"?: number }; Returns: Json
@@ -2879,11 +2888,17 @@ export type Database = {
 "mesa_bloquear_turno":
 { Args: { "p_fecha": string,"p_fecha2"?: string,"p_sala": string,"p_sala2"?: string }; Returns: undefined
                            },
+"mesa_casilla_abierta":
+{ Args: { "p_asignacion": Database["public"]['Enums']["asignacion_tramo"],"p_dia": number,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"sa": Omit<Database["public"]['Tables']["salas"]['Row'], Database["public"]['Tables']["salas"]['ComputedFields']> }; Returns: boolean
+                           },
 "mesa_ciclo_json":
 { Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']> }; Returns: Json
                            },
 "mesa_cirugia_json":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_ver": boolean }; Returns: Json
+                           },
+"mesa_cirugias_casilla":
+{ Args: { "p_dia": number,"p_hoy": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: number
                            },
 "mesa_cola":
 { Args: { "p_servicio_hospital"?: string }; Returns: Json
@@ -2895,6 +2910,9 @@ export type Database = {
 { Args: { "p_ciclo"?: string }; Returns: Json
                            },
 "mesa_configuracion":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"mesa_configuracion_salas":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "mesa_contexto":
@@ -3043,6 +3061,9 @@ export type Database = {
                            },
 "mesa_rol":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"mesa_rotulo_turno":
+{ Args: { "p_dia": number,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: string
                            },
 "mesa_semana":
 { Args: { "p_lunes": string }; Returns: Json
