@@ -25,6 +25,9 @@ import type {
 } from "@/lib/dominio/quirofano/mesa/tipos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerMesaMesAccion } from "@/lib/servidor/quirofano/mesa/mesa";
+import { senalDeCirugia } from "@/lib/dominio/quirofano/mesa/extemporanea";
+import { datosExtemporaneos } from "../autorizar/MarcaExtemporanea";
+import { ContadorCompromisos } from "../compromisos/ContadorCompromisos";
 import { IconoServicio } from "../iconos/IconoServicio";
 import {
   avisosNaranjas,
@@ -424,6 +427,7 @@ function Chip({
       type="button"
       className="mt-celda"
       data-tipo="chip"
+      {...datosExtemporaneos(senalDeCirugia(c))}
       data-estado={c.estado}
       data-completo={c.turnoCompleto ? "" : undefined}
       data-pediatrico={c.pediatrico ? "" : undefined}
@@ -444,6 +448,7 @@ function Chip({
           P
         </span>
       ) : null}
+      <ContadorCompromisos programacionId={c.programacionId} className="mt-comp" />
     </button>
   );
 }

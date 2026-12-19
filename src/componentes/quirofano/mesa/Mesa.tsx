@@ -14,6 +14,7 @@ import {
 import { Alerta, Boton, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { inicioDeMes, lunesDe, sumarDias, sumarMeses } from "@/lib/dominio/quirofano/dia";
 import { proponerEspacios } from "@/lib/dominio/quirofano/mesa/acomodo";
+import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { hhmm } from "@/lib/dominio/quirofano/mesa/cadena";
 import { armarEspacios, filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
 import type {
@@ -34,6 +35,8 @@ import {
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { BarraMesa, EncabezadoMesa, type VistaMesaUi } from "./BarraMesa";
 import { ChipServicio } from "./ChipServicio";
+import { AvisosMesa } from "./autorizar/AvisosMesa";
+import { ProveedorCompromisos } from "./compromisos/contexto";
 import { HojaCompromiso } from "./compromisos/HojaCompromiso";
 import { VistaCompromisos } from "./compromisos/VistaCompromisos";
 import {
@@ -47,7 +50,6 @@ import { FichaCirugia } from "./FichaCirugia";
 import { HojaCola } from "./HojaCola";
 import { HojaPedirLugar } from "./HojaPedirLugar";
 import { BotonOficial } from "./impresos/BotonOficial";
-import { HojaPresentes } from "./junta/HojaPresentes";
 import { PanelBandeja, pendientesDeBandeja } from "./PanelBandeja";
 import { PanelJefe } from "./PanelJefe";
 import { PanelModerador } from "./PanelModerador";
@@ -108,8 +110,20 @@ const esAngosto = () => window.matchMedia("(max-width: 767px)").matches;
  */
 export function Mesa(props: PropsMesa) {
   const angosto = useSyncExternalStore(suscribirAncho, esAngosto, () => false);
-  if (angosto) return <MesaTelefono lectura={props.lectura} cola={props.cola} />;
-  return <MesaEscritorio {...props} />;
+  return (
+    <ProveedorCompromisos lectura={props.lectura}>
+      {angosto ? (
+        <MesaTelefono
+          lectura={props.lectura}
+          cola={props.cola}
+          zona={props.zona ?? null}
+          inicio={props.inicioBarra}
+        />
+      ) : (
+        <MesaEscritorio {...props} />
+      )}
+    </ProveedorCompromisos>
+  );
 }
 
 function MesaEscritorio({
@@ -138,7 +152,6 @@ function MesaEscritorio({
   );
   const [tomada, setTomada] = useState<Tomada | null>(null);
   const [hoja, setHoja] = useState<HojaMesa | null>(null);
-  const [presentes, setPresentes] = useState(false);
   const [paso, setPaso] = useState(2);
   const [servicioEnTurno, setServicioEnTurno] = useState<string | null>(null);
   const [resaltar, setResaltar] = useState<string | null>(null);
@@ -444,6 +457,7 @@ function MesaEscritorio({
       }
     },
     avisar,
+    refrescar,
     ejecutar,
   };
 
@@ -464,7 +478,13 @@ function MesaEscritorio({
       <p className="mesa-calma">Cargando el mes…</p>
     );
   else if (vista === "todos") cuerpo = <VistaTodos />;
-  else if (vista === "compromisos") cuerpo = <VistaCompromisos lectura={lectura} />;
+  else if (vista === "compromisos")
+    cuerpo = (
+      <VistaCompromisos
+        lectura={lectura}
+        alAbrirCirugia={(id) => setHoja({ tipo: "ficha", programacionId: id })}
+      />
+    );
   else cuerpo = <VistaSemana />;
 
   return (
@@ -483,9 +503,12 @@ function MesaEscritorio({
             setResaltar(null);
             if ((n === 1 || n === 5) && moderador) setVista("todos");
           }}
-          alPresentes={() => setPresentes(true)}
           inicio={inicioBarra}
           fin={moderador ? <BotonOficial lunes={lectura.lunes} /> : null}
+        />
+        <AvisosMesa
+          lectura={lectura}
+          alAbrirBandeja={moderador ? () => setDerecha(true) : undefined}
         />
         <div
           className="mesa-cuerpo"
@@ -558,13 +581,6 @@ function MesaEscritorio({
           alCerrar={() => setHoja(null)}
           contexto={contexto}
         />
-        {ciclo && moderador ? (
-          <HojaPresentes
-            cicloId={ciclo.id}
-            abierta={presentes}
-            alCerrar={() => setPresentes(false)}
-          />
-        ) : null}
         <Alerta
           abierto={!!forzar}
           alCerrar={() => {
@@ -757,7 +773,7 @@ function HojaDetalle({ item: i, alCerrar }: { item: ItemCola; alCerrar(): void }
             {i.codigo ? <span className="mesa-cod">{i.codigo}</span> : null}
             {i.complemento}
           </dd>
-          <dt>Tiempo de sala</dt>
+          <dt>{ETIQUETA_TIEMPO_SALA}</dt>
           <dd>
             <b>{duracionTexto(i.duracionMin ?? i.duracionSugeridaMin)}</b>
             {i.duracionMin === null ? (
@@ -780,7 +796,12 @@ function HojaDetalle({ item: i, alCerrar }: { item: ItemCola; alCerrar(): void }
             </>
           ) : null}
         </dl>
-        <RanuraRequisitos cirugia={i.ref} protocolo={i.protocolo} version={i.version} />
+        <RanuraRequisitos
+          cirugia={i.ref}
+          servicioHospitalId={i.servicioHospitalId}
+          protocolo={i.protocolo}
+          version={i.version}
+        />
       </div>
     </Modal>
   );

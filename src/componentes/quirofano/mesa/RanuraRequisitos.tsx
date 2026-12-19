@@ -1,24 +1,42 @@
 "use client";
 
+import { edicionRequisitos } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type { ProtocoloMesa, RefCirugia } from "@/lib/dominio/quirofano/mesa/tipos";
-import { RequisitosCirugia, type PropsRequisitosCirugia } from "./requisitos/RequisitosCirugia";
+import { useMesaOpcional } from "./contexto";
+import { RequisitosCirugia } from "./requisitos/RequisitosCirugia";
 
 /**
- * El hueco de los requisitos (P5) en la ficha y en el detalle de la cola. El contrato de P0 llama
- * `ref` a la cirugía; React 19 lo pasa como una prop más, pero el lint de React lo confunde con una
- * referencia del DOM si se escribe en el JSX: aquí se arma el objeto y se pasa extendido.
+ * Los requisitos (P5) en la ficha y en el detalle de la cola: qué puede palomear quien mira lo decide
+ * `edicionRequisitos` (el protocolo, el servicio dueño en pendientes sin Piso; la donación, el dueño o
+ * el moderador). Fuera de la mesa, o en fecha pasada, solo se leen. Al guardar, la mesa se vuelve a
+ * leer para que la cola, el chip y la ficha queden al día.
  */
 export function RanuraRequisitos({
   cirugia,
+  servicioHospitalId,
   protocolo,
   version,
   compacto,
+  soloLectura = false,
 }: {
   cirugia: RefCirugia;
+  servicioHospitalId: string;
   protocolo: ProtocoloMesa;
   version: number;
   compacto?: boolean;
+  soloLectura?: boolean;
 }) {
-  const props: PropsRequisitosCirugia = { ref: cirugia, protocolo, version, compacto };
-  return <RequisitosCirugia {...props} />;
+  const m = useMesaOpcional();
+  const edicion =
+    m && !soloLectura ? edicionRequisitos(m.lectura, servicioHospitalId, protocolo) : undefined;
+  return (
+    <RequisitosCirugia
+      cirugia={cirugia}
+      protocolo={protocolo}
+      version={version}
+      compacto={compacto}
+      edicion={edicion}
+      alCambiar={m ? () => m.refrescar() : undefined}
+    />
+  );
 }

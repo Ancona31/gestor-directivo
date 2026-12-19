@@ -65,6 +65,8 @@ export interface ContextoMesa {
   abrir(h: HojaMesa | null): void;
   tomar(x: Tomada | null): void;
   avisar(texto: string): void;
+  /** Volver a leer la mesa (lo que cambió fuera de `ejecutar`: requisitos, compromisos…). */
+  refrescar(): void;
   ejecutar(f: () => Promise<ResultadoMesa<object>>, opciones?: OpcionesEjecutar): Promise<boolean>;
 }
 

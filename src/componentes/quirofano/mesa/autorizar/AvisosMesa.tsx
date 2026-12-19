@@ -42,11 +42,11 @@ export function AvisosMesa({ lectura, alAbrirBandeja }: PropsAvisosMesa) {
 
   if (!avisos.length) return null;
   return (
-    <section className="mesa-avisos" aria-label="Avisos de la mesa" data-avisos-mesa="">
+    <section className="mesa-avapp" aria-label="Avisos de la mesa" data-avisos-mesa="">
       {avisos.map((a) => (
         <div
           key={a.id}
-          className="mesa-aviso"
+          className="mesa-avapp-f"
           role="status"
           data-aviso-mesa=""
           {...(a.porAutorizar ? { "data-por-autorizar": "" } : {})}
@@ -56,11 +56,11 @@ export function AvisosMesa({ lectura, alAbrirBandeja }: PropsAvisosMesa) {
             tamano={20}
             className="mt-0.5 flex-none text-texto-secundario"
           />
-          <span className="mesa-aviso-texto">
+          <span className="mesa-avapp-texto">
             <b className="text-subencabezado">{a.titulo}</b>
             {a.cuerpo ? <span className="text-pie text-texto-secundario">{a.cuerpo}</span> : null}
           </span>
-          <span className="mesa-aviso-acciones">
+          <span className="mesa-avapp-acciones">
             {a.porAutorizar && alAbrirBandeja ? (
               <Boton variante="plano" tamano="compacto" onClick={alAbrirBandeja}>
                 Ver

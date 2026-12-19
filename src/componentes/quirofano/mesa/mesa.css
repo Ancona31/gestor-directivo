@@ -192,13 +192,13 @@
 .mesa-presentes {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--color-relleno);
-  font-size: 15px;
+  flex: none;
   white-space: nowrap;
+}
+/* Avisos de la mesa dentro de la app (P4): una franja corta bajo la barra superior. */
+.mesa > .mesa-avapp {
+  flex: none;
+  padding: 8px 16px 0;
 }
 
 /* ── cuerpo: panel izquierdo · centro · riel derecho ── */
@@ -1096,6 +1096,29 @@ button.mesa-bl:active {
   background: repeating-linear-gradient(135deg, var(--color-relleno) 0 6px, transparent 6px 10px);
   box-shadow: inset 0 0 0 1px var(--color-gris-borde);
   color: var(--color-texto-secundario);
+}
+/* El lugar que dejó un movimiento por autorizar: color de su servicio, atenuado, aro ámbar, candado. */
+.mesa-bl[data-bloqueo][data-con-servicio] {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--mesa-serv) 55%, var(--color-superficie));
+  color: light-dark(#fff, #1c1c1e);
+  box-shadow:
+    0 0 0 2px var(--color-superficie),
+    0 0 0 3.5px var(--mesa-ambar, #f59e0b);
+}
+.mesa-bl[data-bloqueo] .mesa-bl-ab {
+  gap: 4px;
+}
+/* El número de compromisos de la cirugía: abajo a la derecha del chip. */
+.mesa-bl-comp {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+}
+.mesa-bl[data-grande] .mesa-bl-comp {
+  right: 9px;
+  bottom: 8px;
 }
 .mesa-bl[data-chip],
 .mesa-bl[data-estado="borrador"] {

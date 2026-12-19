@@ -13,7 +13,10 @@ import {
   liberarAccion,
   responderPropuestaAccion,
 } from "@/lib/servidor/quirofano/mesa/mesa";
+import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { AccionesExtemporaneas } from "./autorizar/AccionesExtemporaneas";
 import { ChipServicio } from "./ChipServicio";
+import { CompromisosDeCirugia } from "./compromisos/BotonCompromiso";
 import { useMesaOpcional } from "./contexto";
 import { PasoDuracion } from "./HojaCola";
 import { RanuraRequisitos } from "./RanuraRequisitos";
@@ -32,14 +35,12 @@ const ESTADO: Record<CirugiaMesa["estado"], string> = {
   por_autorizar: "Por autorizar",
 };
 
-export const TIEMPO_DE_SALA =
-  "Tiempo de sala: desde que entra el paciente hasta que la sala queda limpia (anestesia, cirugía, salida y aseo)";
-
 /**
  * La ficha de una cirugía de la mesa: paciente (iniciales, o nombre y NSS para el moderador y su
  * servicio), código + complemento, lugar, tiempo de sala, horario con minuto 59, requisitos, avisos
- * y lo que se puede hacer con ella según la fase y quién mira. Monta los requisitos (P5) y el botón
- * «Compromiso» del moderador (P3).
+ * y lo que se puede hacer con ella según la fase y quién mira. Monta los requisitos (P5), los
+ * compromisos de la cirugía (P3) y, con la junta cerrada, las acciones extemporáneas (P4: lo que el
+ * jefe cambie queda por autorizar; el lugar anterior se guarda).
  */
 export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugia) {
   const m = useMesaOpcional();
@@ -59,6 +60,8 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
   const pasado = !!m && c.fecha < m.hoy;
   const puedeEditar = !!m && !pasado && c.estado !== "por_autorizar";
   const ejecutar = m?.ejecutar;
+  // Con la junta cerrada, mover y liberar van por las acciones extemporáneas (P4).
+  const cerrada = lectura.fase === "cerrada";
 
   const lugar = c.turno
     ? `${sala} · ${fechaNumerica(c.fecha)} · ${rotuloTurno(c.turno, t?.jornada ?? "entre_semana")} · ${
@@ -192,13 +195,13 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             Pedir este lugar
           </Boton>,
         );
-      if ((esSuyo || moderador) && permisos.liberar)
+      if ((esSuyo || moderador) && permisos.liberar && !cerrada)
         acciones.push(
           <Boton key="liberar" variante="gris" onClick={() => setConfirmarLiberar(true)}>
             Liberar espacio
           </Boton>,
         );
-      if ((esSuyo || moderador) && permisos.mover && c.turno)
+      if ((esSuyo || moderador) && permisos.mover && c.turno && !cerrada)
         acciones.push(
           <Boton
             key="mover"
@@ -211,12 +214,12 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             Mover
           </Boton>,
         );
-      if (permisos.extemporaneo && (esSuyo || moderador) && !nota)
-        nota = "Lo que cambies queda por autorizar";
     }
   }
-  if (c.estado === "por_autorizar") nota = "Por autorizar: lo decide el moderador";
-  const puedeDuracion = m && puedeEditar && (esSuyo || moderador) && permisos.mover;
+  if (c.estado === "por_autorizar" && !cerrada) nota = "Por autorizar: lo decide el moderador";
+  // Después del cierre el jefe no cambia la duración (P0); el moderador sí.
+  const puedeDuracion =
+    m && puedeEditar && (esSuyo || moderador) && permisos.mover && (!cerrada || moderador);
 
   const guardarDuracion = async () => {
     if (!ejecutar || duracion === c.duracionMin) return;
@@ -288,7 +291,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
                 <dd>El moderador la programó aunque se pasa del aprovechable</dd>
               </>
             ) : null}
-            <dt>Tiempo de sala</dt>
+            <dt>{ETIQUETA_TIEMPO_SALA}</dt>
             <dd>
               {puedeDuracion ? (
                 <span className="mesa-dur-edita">
@@ -322,7 +325,13 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
               </>
             ) : null}
           </dl>
-          <RanuraRequisitos cirugia={c.ref} protocolo={c.protocolo} version={0} />
+          <RanuraRequisitos
+            cirugia={c.ref}
+            servicioHospitalId={c.servicioHospitalId}
+            protocolo={c.protocolo}
+            version={c.version}
+            soloLectura={pasado}
+          />
           {avisos.length ? (
             <section className="mesa-avisos" aria-label="Avisos">
               <h3>Avisos</h3>
@@ -337,18 +346,22 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
               ))}
             </section>
           ) : null}
-          {m && moderador ? (
-            <section className="mesa-ficha-comp" aria-label="Compromisos">
-              <h3>Compromisos</h3>
-              <Boton
-                tamano="compacto"
-                icono="mas"
-                onClick={() => m.abrir({ tipo: "compromiso", cirugia: c })}
-              >
-                Compromiso
-              </Boton>
-            </section>
+          {m && cerrada && !pasado ? (
+            <AccionesExtemporaneas
+              cirugia={c}
+              lectura={lectura}
+              alMover={
+                c.turno
+                  ? () => {
+                      m.tomar({ tipo: "mover", cirugia: c, completo: false });
+                      alCerrar();
+                    }
+                  : undefined
+              }
+              alTerminar={alCerrar}
+            />
           ) : null}
+          <CompromisosDeCirugia cirugia={c} lectura={lectura} />
         </div>
       </Modal>
       <Alerta

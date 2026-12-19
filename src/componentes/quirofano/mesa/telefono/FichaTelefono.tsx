@@ -1,8 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Boton, Hoja, Icono } from "@/componentes/ui";
+import { edicionRequisitos } from "@/lib/dominio/quirofano/mesa/configuracion";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { CompromisosDeCirugia } from "../compromisos/BotonCompromiso";
+import { RequisitosCirugia } from "../requisitos/RequisitosCirugia";
 import type { CirugiaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   avisosNaranjas,
@@ -39,6 +44,7 @@ export function FichaTelefono({
   alAccion: (c: CirugiaMesa, a: AccionFicha) => void;
   alCerrar: () => void;
 }) {
+  const router = useRouter();
   const [dur, setDur] = useState<{ id: string; min: number } | null>(null);
   const c = cirugia;
   const s = c ? servicioDe(lectura, c.servicioHospitalId) : null;
@@ -127,7 +133,7 @@ export function FichaTelefono({
               </p>
             ) : null}
             <div className="mt-dato">
-              <span>Tiempo de sala</span>
+              <span>{ETIQUETA_TIEMPO_SALA}</span>
               {editable ? (
                 <span className="mt-dur">
                   <button
@@ -160,27 +166,19 @@ export function FichaTelefono({
                 <span>{textoDuracion(c.duracionMin)}</span>
               )}
             </div>
-            <p className="mt-dato">
-              <span>Protocolo</span>
-              <span>
-                {c.protocolo.completo
-                  ? "Completo"
-                  : `Falta: ${c.protocolo.falta.join(", ") || "protocolo"}`}
-              </span>
-            </p>
-            <p className="mt-dato">
-              <span>Donadores</span>
-              <span>{c.protocolo.donadores}</span>
-            </p>
-            {c.protocolo.material !== "no_requiere" ? (
-              <p className="mt-dato">
-                <span>Material</span>
-                <span>
-                  {c.protocolo.material === "confirmado" ? "Confirmado" : "Sin confirmar"}
-                </span>
-              </p>
-            ) : null}
           </div>
+          <RequisitosCirugia
+            cirugia={c.ref}
+            protocolo={c.protocolo}
+            version={c.version}
+            edicion={
+              lectura.rol === "apoyo" || lectura.rol === "lector"
+                ? undefined
+                : edicionRequisitos(lectura, c.servicioHospitalId, c.protocolo)
+            }
+            alCambiar={() => router.refresh()}
+          />
+          <CompromisosDeCirugia cirugia={c} lectura={lectura} />
           <div className="mt-acs">
             {editable && minutos !== c.duracionMin ? (
               <Boton

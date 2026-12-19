@@ -2,10 +2,13 @@
 
 import type { ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
+import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { RUTA_CONFIGURACION_MESA_COLEGIADA } from "@/lib/navegacion/configuracion";
 import { libresDeTurno } from "@/lib/dominio/quirofano/mesa/contadores";
 import { abrevTurno, rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { FaseMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { useMesa } from "./contexto";
+import { BotonPresentes } from "./junta/BotonPresentes";
 import { PASOS_JUNTA, enJunta } from "./PanelModerador";
 import { libresDelDia } from "./VistaSemana";
 import { TURNOS_MESA, fechaTitulo, momentoCorto, plural, rangoSemana, tituloDelMes } from "./util";
@@ -31,17 +34,19 @@ function textoFase(fase: FaseMesa, junta: string | null): string {
   }
 }
 
-/** La barra de arriba: «Colegiada», el momento del ciclo, los pasos de la junta y los presentes. */
+/**
+ * La barra de arriba: «Colegiada», el momento del ciclo, los pasos de la junta, los presentes (P3:
+ * bolitas y su hoja, solo el moderador la abre), la programación oficial (P4, moderadores) y el
+ * acceso a la configuración de la mesa (P5, moderadores).
+ */
 export function EncabezadoMesa({
   paso,
   alPaso,
-  alPresentes,
   inicio,
   fin,
 }: {
   paso: number;
   alPaso(n: number): void;
-  alPresentes(): void;
   inicio?: ReactNode;
   fin?: ReactNode;
 }) {
@@ -87,20 +92,24 @@ export function EncabezadoMesa({
         </nav>
       ) : null}
       <span className="mesa-gap" />
-      {m.moderador && ciclo ? (
-        <button
-          type="button"
-          className="mesa-presentes"
-          onClick={alPresentes}
-          aria-label={`${m.lectura.presentes} presentes: ver y ajustar`}
-          data-mesa-pista="Presentes: ver y ajustar"
-          data-mesa-presentes
-        >
-          <Icono nombre="personas" tamano={18} />
-          <b>{m.lectura.presentes}</b>
-        </button>
+      {ciclo && (m.moderador || enJunta(fase)) ? (
+        <span className="mesa-presentes" data-mesa-presentes>
+          <BotonPresentes lectura={m.lectura} />
+        </span>
       ) : null}
       {fin}
+      {m.moderador ? (
+        <EnlaceTransicion
+          href={RUTA_CONFIGURACION_MESA_COLEGIADA}
+          transicion="avanzar"
+          className="mesa-ib"
+          aria-label="Configuración de la mesa"
+          data-mesa-pista="Configuración de la mesa"
+          data-mesa-configuracion
+        >
+          <Icono nombre="ajustes" tamano={19} />
+        </EnlaceTransicion>
+      ) : null}
     </header>
   );
 }

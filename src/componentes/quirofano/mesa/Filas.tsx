@@ -8,6 +8,7 @@ import type { CirugiaMesa, ItemCola } from "@/lib/dominio/quirofano/mesa/tipos";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
 import { diaCortoTitulo, duracionTexto, jornadaDeFecha, momentoCorto, pacienteCorto } from "./util";
+import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 
 /**
  * Una cirugía de la cola en un panel: tocarla la toma para ponerla en un «+» resaltado (si puede
@@ -88,7 +89,7 @@ export function FilaCola({
       )}
       <span
         className="mesa-qi-du"
-        data-mesa-pista="Tiempo de sala: desde que entra el paciente hasta que la sala queda limpia"
+        data-mesa-pista={`${ETIQUETA_TIEMPO_SALA}: ${AYUDA_TIEMPO_SALA.toLowerCase()}`}
       >
         {duracionTexto(duracionDe(i))}
       </span>

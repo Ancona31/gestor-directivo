@@ -30,7 +30,7 @@ import "../quirofano.css";
 import "../colegiada.css";
 import "./pendientes.css";
 
-/** La dirección del embudo «Anotar cirugía» y del tablero de la gente de la colegiada. */
+/** La dirección del embudo «Anotar cirugía» y de la mesa de la gente de la colegiada. */
 export const RUTA_ANOTAR = "/colegiada/anotar";
 const RUTA_TABLERO = "/colegiada/tablero";
 
@@ -38,9 +38,9 @@ type Aviso = { titulo: string; tono: "verde" | "naranja"; deshacer?: () => void;
 
 /**
  * El inicio del médico de la colegiada (E4K; maqueta aceptada por Ángel el 17-dic-2026): el ciclo,
- * «Anotar cirugía» (principal) y «Abrir tablero colegiado», la tira de tres pasos, sus
+ * «Anotar cirugía» (principal) y «Abrir la mesa», la tira de tres pasos, sus
  * «Pendientes de programar» (las de todo su servicio del hospital) con su detalle al tocar, lo de
- * su servicio «Ya en el tablero» y «Mi acceso». Va en el lugar de Quirófano de la vista de Acceso
+ * su servicio «Ya en la mesa» y «Mi acceso». Va en el lugar de Quirófano de la vista de Acceso
  * (sin tocarla): «Mi acceso» lleva a sus piezas, que siguen debajo.
  */
 export function InicioMedicoColegiada({
@@ -120,21 +120,17 @@ export function InicioMedicoColegiada({
               </span>
               <span className="qp-act-t">
                 <b>Anotar cirugía</b>
-                <small>Sin fecha. La programas después en el tablero.</small>
+                <small>Sin fecha. Después le apartas un espacio en la mesa.</small>
               </span>
               <Icono nombre="chevron-derecha" tamano={17} className="qp-chev" />
             </EnlaceTransicion>
-            <EnlaceTransicion
-              href={RUTA_TABLERO}
-              className="qp-act"
-              data-entrada-tablero-colegiado=""
-            >
+            <EnlaceTransicion href={RUTA_TABLERO} className="qp-act" data-entrada-mesa="">
               <span className="qp-act-ic" aria-hidden="true">
                 <Icono nombre="columnas" tamano={22} />
               </span>
               <span className="qp-act-t">
-                <b>Abrir tablero colegiado</b>
-                <small>Arrastra tus pendientes a tu tramo.</small>
+                <b>Abrir la mesa de la colegiada</b>
+                <small>Aparta un espacio «+» para tus pendientes.</small>
               </span>
               <Icono nombre="chevron-derecha" tamano={17} className="qp-chev" />
             </EnlaceTransicion>
@@ -150,13 +146,13 @@ export function InicioMedicoColegiada({
               <div className="qp-paso" role="listitem">
                 <span className="qp-n">2</span>
                 <span>
-                  <b>Arrastra</b>Al tablero, en tu tramo
+                  <b>Aparta</b>Un «+» libre en la mesa
                 </span>
               </div>
               <div className="qp-paso" role="listitem">
                 <span className="qp-n">3</span>
                 <span>
-                  <b>Elige la hora</b>Y queda para la junta
+                  <b>La junta</b>La confirma el moderador
                 </span>
               </div>
             </div>
@@ -252,12 +248,12 @@ export function InicioMedicoColegiada({
                   <li>
                     <span className="qp-n">2</span>
                     <span>
-                      Abre el <b>tablero colegiado</b> y arrástrala a tu tramo de sala.
+                      Abre la <b>mesa de la colegiada</b> y toca un «+» libre: eliges la cirugía.
                     </span>
                   </li>
                   <li>
                     <span className="qp-n">3</span>
-                    <span>Eliges la hora y queda en el tablero para la junta.</span>
+                    <span>La hora sale sola por su lugar; la junta la confirma.</span>
                   </li>
                 </ol>
                 <EnlaceTransicion
@@ -273,9 +269,9 @@ export function InicioMedicoColegiada({
         </div>
 
         <div className="qp-col">
-          <section className="qp-sec" aria-label="Ya en el tablero" data-ya-en-tablero="">
+          <section className="qp-sec" aria-label="Ya en la mesa" data-ya-en-tablero="">
             <div className="qp-sec-h">
-              <h2>Ya en el tablero</h2>
+              <h2>Ya en la mesa</h2>
               <span className="qp-cuenta">{datos.enTablero.length}</span>
             </div>
             {datos.enTablero.length ? (
@@ -308,7 +304,7 @@ export function InicioMedicoColegiada({
               ))
             ) : (
               <div className="qp-vacio" style={{ padding: 18 }}>
-                <p>Nada todavía. Lo que acomodes en el tablero aparece aquí.</p>
+                <p>Nada todavía. Lo que apartes en la mesa aparece aquí.</p>
               </div>
             )}
           </section>
@@ -333,11 +329,11 @@ export function InicioMedicoColegiada({
         principal={
           ver
             ? {
-                etiqueta: "Programar en el tablero",
+                etiqueta: "Apartar en la mesa",
                 alElegir: () => {
                   // La pantalla se conserva al volver (Next 16): la hoja se cierra antes de irse.
                   setVerId(null);
-                  router.push(`${RUTA_TABLERO}?pendiente=${ver.id}`);
+                  router.push(RUTA_TABLERO);
                 },
               }
             : null
@@ -368,11 +364,11 @@ export function InicioMedicoColegiada({
                 variante="gris"
                 onClick={() => {
                   setVerCirugia(null);
-                  router.push(`${RUTA_TABLERO}?vista=dia&fecha=${cir.fecha}`);
+                  router.push(`${RUTA_TABLERO}?vista=dia&dia=${cir.fecha}`);
                 }}
               >
                 <Icono nombre="columnas" tamano={18} />
-                Ver en el tablero
+                Ver en la mesa
               </Boton>
               {cir.fecha > datos.hoy ? (
                 <Boton

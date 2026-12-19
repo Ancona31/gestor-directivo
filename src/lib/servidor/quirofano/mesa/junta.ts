@@ -1,6 +1,8 @@
 "use server";
 
+import { headers } from "next/headers";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { origenPublico } from "@/lib/servidor/origen";
 import { leerPanelPersonas } from "@/lib/datos/quirofano/colegiada-directorio";
 import * as lecturas from "@/lib/datos/quirofano/mesa/lecturas";
 import * as junta from "@/lib/datos/quirofano/mesa/junta";
@@ -30,10 +32,12 @@ export async function leerJuntaPasadaAccion(d: Datos<typeof junta.leerJuntaPasad
 /**
  * El directorio de la colegiada y los datos de la hoja de códigos de Acceso (hospital y su dirección
  * fija), para «Agregar del directorio», «Agregar persona nueva» y la persona de un compromiso. Solo
- * el moderador (nulo para los demás). El origen público lo pone la pantalla.
+ * el moderador (nulo para los demás). El origen es la dirección pública de la app (la misma con que
+ * Acceso imprime la hoja), para que el QR del alta abra en el teléfono de la persona.
  */
 export async function leerDirectorioJuntaAccion() {
-  return leerPanelPersonas(await clienteServidor(), "").catch(() => null);
+  const origen = origenPublico(await headers());
+  return leerPanelPersonas(await clienteServidor(), origen).catch(() => null);
 }
 export async function marcarPresenteAccion(d: Datos<typeof casos.marcarPresente>) {
   return casos.marcarPresente(await clienteServidor(), d);

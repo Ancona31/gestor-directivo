@@ -120,13 +120,13 @@
 }
 
 /* ── Avisos de la mesa ──────────────────────────────────────────────────────────────────────── */
-.mesa-avisos {
+.mesa-avapp {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
 }
-.mesa-aviso {
+.mesa-avapp-f {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -136,17 +136,17 @@
   background: var(--color-acento-suave);
   color: var(--color-texto);
 }
-.mesa-aviso[data-por-autorizar] {
+.mesa-avapp-f[data-por-autorizar] {
   background: var(--mesa-ambar-suave);
 }
-.mesa-aviso-texto {
+.mesa-avapp-texto {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.mesa-aviso-acciones {
+.mesa-avapp-acciones {
   display: flex;
   flex: none;
   flex-wrap: wrap;

@@ -4,8 +4,11 @@ import type { CSSProperties, ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
+import { senalDeBloqueo, senalDeCirugia } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { CirugiaMesa, EspacioMesa, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
-import { useMesa } from "./contexto";
+import { datosExtemporaneos, FlechaPorAutorizar } from "./autorizar/MarcaExtemporanea";
+import { ContadorCompromisos } from "./compromisos/ContadorCompromisos";
+import { useMesa, type ContextoMesa } from "./contexto";
 import { IconoServicio } from "./iconos/IconoServicio";
 import {
   duracionTexto,
@@ -75,23 +78,76 @@ export function Espacio({ turno, e, grande, lugar, completo = false }: PropsEspa
     );
   }
   if (e.cirugia) return <Chip c={e.cirugia} grande={grande} lugar={`${lugar}, ${nombre}`} />;
-  if (e.bloqueo) {
-    const texto = `Lugar guardado mientras el moderador decide un cambio · ${duracionTexto(e.bloqueo.duracionMin)}`;
+  if (e.bloqueo) return <Bloqueo e={e} grande={grande} lugar={`${lugar}, ${nombre}`} />;
+  return <Libre turno={turno} e={e} grande={grande} lugar={lugar} nombre={nombre} />;
+}
+
+/** La cirugía de la semana con esa programación (para el lugar bloqueado: a dónde pidió ir). */
+function buscarCirugia(m: ContextoMesa, id: string): CirugiaMesa | null {
+  for (const t of m.lectura.turnos)
+    for (const x of t.espacios) if (x.cirugia?.programacionId === id) return x.cirugia;
+  return m.lectura.fueraDeTurno.find((c) => c.programacionId === id) ?? null;
+}
+
+/**
+ * El lugar que dejó una cirugía al moverse después del cierre (mesa-decisiones §4.7): sigue siendo
+ * suyo mientras el moderador decide, con el color de su servicio, aro ámbar, candado y la flecha
+ * «Pidió moverse a …». Nadie lo toma; tocarlo abre la ficha de la cirugía movida.
+ */
+function Bloqueo({ e, grande, lugar }: { e: EspacioMesa; grande: boolean; lugar: string }) {
+  const m = useMesa();
+  const destino = e.bloqueo ? buscarCirugia(m, e.bloqueo.programacionId) : null;
+  const s = destino ? m.servicios.get(destino.servicioHospitalId) : undefined;
+  const senal = senalDeBloqueo(
+    e,
+    destino ? { ...destino, sala: m.salas.get(destino.salaId)?.nombre ?? null } : undefined,
+  );
+  const texto = `${senal?.texto ?? "Lugar guardado mientras el moderador decide un cambio"} · ${duracionTexto(e.bloqueo?.duracionMin ?? 0)}`;
+  const contenido = (
+    <>
+      {senal ? (
+        <span className="mesa-mk" data-mesa-ext>
+          <FlechaPorAutorizar senal={senal} dentroDeControl={!!destino} />
+        </span>
+      ) : null}
+      <span className="mesa-bl-ctr">
+        <span className="mesa-bl-ab">
+          <Icono nombre="candado" tamano={grande ? 16 : 13} />
+          {s?.abreviatura ?? null}
+        </span>
+        {grande ? <span className="mesa-bl-sub">Se guarda mientras se autoriza</span> : null}
+      </span>
+    </>
+  );
+  if (!destino)
     return (
       <span
         className="mesa-bl"
         data-bloqueo
         data-grande={grande || undefined}
         role="img"
-        aria-label={`${lugar}, ${nombre}: ${texto}`}
+        aria-label={`${lugar}: ${texto}`}
         data-mesa-pista={texto}
       >
-        <Icono nombre="candado" tamano={grande ? 18 : 14} />
-        {grande ? <span className="mesa-bl-lt">Por autorizar</span> : null}
+        {contenido}
       </span>
     );
-  }
-  return <Libre turno={turno} e={e} grande={grande} lugar={lugar} nombre={nombre} />;
+  return (
+    <button
+      type="button"
+      className="mesa-bl"
+      data-bloqueo
+      data-con-servicio
+      data-grande={grande || undefined}
+      style={estiloServicio(s)}
+      {...datosExtemporaneos(senal)}
+      aria-label={`${lugar}: ${texto}`}
+      data-mesa-pista={texto}
+      onClick={() => m.abrirFicha(destino)}
+    >
+      {contenido}
+    </button>
+  );
 }
 
 function Libre({
@@ -200,11 +256,13 @@ export function Chip({ c, grande, lugar }: { c: CirugiaMesa; grande: boolean; lu
       ),
     });
   const atenuado = (m.resaltar && m.resaltar !== c.servicioHospitalId) || !!m.tomada;
+  const senal = senalDeCirugia(c);
   return (
     <button
       type="button"
       className="mesa-bl"
       data-chip
+      {...datosExtemporaneos(senal)}
       data-estado={c.estado}
       data-desacuerdo={c.aceptacion === "desacuerdo" || undefined}
       data-grande={grande || undefined}
@@ -240,6 +298,7 @@ export function Chip({ c, grande, lugar }: { c: CirugiaMesa; grande: boolean; lu
           </span>
         ) : null}
       </span>
+      <ContadorCompromisos programacionId={c.programacionId} className="mesa-bl-comp" />
     </button>
   );
 }

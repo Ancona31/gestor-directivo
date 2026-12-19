@@ -57,6 +57,20 @@ const nextConfig: NextConfig = {
         destination: "/configuracion/personas/colegiada",
         permanent: false,
       },
+      // Mesa de la colegiada (integración): todo vive dentro de la mesa. Las direcciones de prueba
+      // de cada pieza llevan a ella (la consulta, p. ej. ?semana=, pasa sola).
+      { source: "/colegiada/mesa", destination: "/colegiada/tablero", permanent: false },
+      { source: "/colegiada/autorizar", destination: "/colegiada/tablero", permanent: false },
+      {
+        source: "/quirofano/colegiada/junta",
+        destination: "/quirofano/colegiada",
+        permanent: false,
+      },
+      {
+        source: "/quirofano/colegiada/compromisos",
+        destination: "/quirofano/colegiada?vista=compromisos",
+        permanent: false,
+      },
     ];
   },
   turbopack: {

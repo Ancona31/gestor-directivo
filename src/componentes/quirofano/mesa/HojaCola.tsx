@@ -17,6 +17,7 @@ import {
   revisarLugar,
   servicioPermitido,
 } from "./util";
+import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 
 export interface PropsHojaCola {
   turno: TurnoMesa;
@@ -256,7 +257,9 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
                     alCambiar={(v) => setDuraciones((x) => ({ ...x, [i.ref.id]: v }))}
                   />
                 ) : (
-                  <span data-mesa-pista="Tiempo de sala: desde que entra el paciente hasta que la sala queda limpia">
+                  <span
+                    data-mesa-pista={`${ETIQUETA_TIEMPO_SALA}: ${AYUDA_TIEMPO_SALA.toLowerCase()}`}
+                  >
                     {duracionTexto(dur(i))}
                   </span>
                 )}
@@ -281,7 +284,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
 /** «− 2 h +» de 15 en 15 (10 a 960 min). */
 export function PasoDuracion({ valor, alCambiar }: { valor: number; alCambiar(v: number): void }) {
   return (
-    <span className="mesa-paso" role="group" aria-label="Tiempo de sala">
+    <span className="mesa-paso" role="group" aria-label={ETIQUETA_TIEMPO_SALA}>
       <button
         type="button"
         aria-label="Quitar 15 minutos"

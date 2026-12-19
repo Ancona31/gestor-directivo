@@ -4,9 +4,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CicloColegiada } from "@/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada";
 import { CicloVivo } from "@/componentes/quirofano/EncabezadoCiclo";
-import { EntradaTableroColegiado } from "@/componentes/quirofano/EntradaTableroColegiado";
 import { MisCompromisos } from "@/componentes/quirofano/mesa/apoyo/MisCompromisos";
-import { EntradaMesaTelefono } from "@/componentes/quirofano/mesa/telefono/EntradaMesaTelefono";
+import { EntradaMesa } from "@/componentes/quirofano/mesa/EntradaMesa";
 import { InicioMedicoColegiada } from "@/componentes/quirofano/pendientes/InicioMedicoColegiada";
 import { Esqueleto } from "@/componentes/ui";
 import { esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
@@ -100,10 +99,8 @@ async function DeLaPersona({
       filaMiAcceso={!(ciclo?.estrenado && pendientes)}
       quirofano={
         ciclo?.estrenado && pendientes ? (
-          <>
-            <InicioMedicoColegiada datos={pendientes} ciclo={ciclo} />
-            <EntradaMesaTelefono />
-          </>
+          // Su entrada a la mesa va dentro de su inicio («Abrir la mesa»): una sola.
+          <InicioMedicoColegiada datos={pendientes} ciclo={ciclo} />
         ) : apoyo ? (
           <>
             <CicloVivo inicial={ciclo!} controles={false} />
@@ -116,7 +113,7 @@ async function DeLaPersona({
         ) : ciclo?.estrenado ? (
           <>
             <CicloVivo inicial={ciclo} controles={false} />
-            <EntradaTableroColegiado />
+            <EntradaMesa />
           </>
         ) : undefined
       }
@@ -167,7 +164,7 @@ async function DelModerador({
         {/* E4C: personas, actas y enlace público de la colegiada. */}
         <AccesosQuirofanoModerador />
       </div>
-      <EntradaTableroColegiado detalle="Todas las salas, la junta, los compromisos y el cierre" />
+      <EntradaMesa detalle="Todas las salas, la junta, por autorizar, la oficial y el acta" />
     </ModeradorConPersonas>
   );
 }

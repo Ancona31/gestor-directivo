@@ -223,20 +223,6 @@
 .qc .qy-barra-t .qc-fase:empty {
   padding: 0 8px;
 }
-.qc-fila {
-  align-items: center;
-}
-.qc-check {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  accent-color: var(--color-acento);
-}
-.qc-pie {
-  flex: none;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  border-top: 0.5px solid var(--color-separador);
-}
 /* «Mi servicio», renglón «En sala colegiada»: sus iconos con burbuja. */
 .qx-cl .qx-mi {
   width: 16px;
@@ -321,11 +307,4 @@
   font-size: 0.8125rem;
   color: var(--color-texto-secundario);
   overflow-wrap: break-word;
-}
-/* Las cuatro listas de la junta en dos renglones: ninguna se recorta en el cajón angosto. */
-.qc-tabs {
-  flex-wrap: wrap;
-}
-.qc-tabs button {
-  flex: 1 1 calc(50% - 2px);
 }

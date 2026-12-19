@@ -31,7 +31,7 @@ function lugarDe(
 
 /**
  * Panel derecho plegable. Jefe: «Me piden» (Aceptar / No aceptar con un toque) y lo que el
- * moderador le propone (Aceptar / Prefiero otro). Moderador: «Por autorizar» (lo monta P4) y las
+ * moderador le propone (Aceptar / Prefiero otro). Moderador: «Por autorizar» (P4) y las
  * solicitudes de lugar entre servicios de la semana.
  */
 export function PanelBandeja({ alPlegar }: { alPlegar(): void }) {
@@ -63,7 +63,10 @@ export function PanelBandeja({ alPlegar }: { alPlegar(): void }) {
       <div className="mesa-pb mesa-scroll">
         {m.moderador ? (
           <>
-            <BandejaPorAutorizar lectura={m.lectura} />
+            <BandejaPorAutorizar
+              lectura={m.lectura}
+              alAbrirCirugia={(id) => m.abrir({ tipo: "ficha", programacionId: id })}
+            />
             <h3 className="mesa-sub">Solicitudes de lugar</h3>
             {m.lectura.peticiones.length === 0 ? (
               <p className="mesa-calma">Nadie ha pedido un lugar esta semana.</p>
