@@ -69,7 +69,7 @@
 .mesa-of-fila {
   display: grid;
   grid-template-columns:
-    3.6rem 4.4rem 6.6rem 4.4rem 3.6rem minmax(0, 1.2fr) minmax(0, 1.6fr)
+    minmax(6.4rem, 0.9fr) 3rem 6.6rem 4.4rem 3.6rem minmax(0, 1.2fr) minmax(0, 1.6fr)
     minmax(0, 1fr);
   gap: 0 10px;
   align-items: baseline;
@@ -80,6 +80,11 @@
 .mesa-of-fila > * {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* El nombre de la sala se corta entre palabras, nunca a media palabra («Quirófano de Cirugía…»). */
+.mesa-of-fila > [data-col="sala"] {
+  overflow-wrap: break-word;
+  hyphens: manual;
 }
 .mesa-of-fila[data-cabeza] {
   color: var(--color-texto-secundario);
