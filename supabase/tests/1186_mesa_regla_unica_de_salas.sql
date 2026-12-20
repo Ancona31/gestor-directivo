@@ -144,8 +144,9 @@ begin
   perform pg_temp.como(pg_temp.u('da'));
   t := pg_temp.turno(s3, pg_temp.d(1), 'matutino');
   assert (t ->> 'abierto')::boolean and t -> 'permitidos' = 'null'::jsonb, t::text;
-  -- El dueño en «Mi servicio» sigue siendo GyO (decide lo de su propio tramo), pero no cierra la sala.
-  assert t ->> 'soloServicioHospitalId' = pg_temp.sh('a1', 'GyO')::text, t::text;
+  -- 1201 (Mi servicio por bloques): la sala propia sale de los chips; con «Todos» es de la colegiada
+  -- (antes: el dueño del tramo, GyO). La regla de quién aparta no cambia: la usa cualquiera.
+  assert t -> 'soloServicioHospitalId' = 'null'::jsonb, t::text;
   perform app.fn_mesa_apartar('pendiente', pg_temp.lista('Paciente Uno'), s3, pg_temp.d(1), 'matutino', 1::smallint);
   assert pg_temp.turno(s3, pg_temp.d(1), 'matutino') -> 'espacios' -> 0 -> 'cirugia' ->> 'estado' = 'apartado';
   -- El tramo de la semana tipo sigue de GyO (lo que «Mi servicio» de GyO ve como suyo).
@@ -159,11 +160,17 @@ declare
   v uuid;
   e text;
 begin
-  -- Solo GyO: Urología ya no aparta ahí (ni la pantalla se lo ofrece).
+  -- 1205 (supuesto 2 de Mi servicio por bloques): dejarla solo de GyO la haría sala propia con una
+  -- cirugía futura de Urología (la de arriba): se niega.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_mesa_guardar_permitidos(s3, false, jsonb_build_array(pg_temp.sh('a1', 'GyO')));
+  e := pg_temp.error_de(format('select app.fn_mesa_guardar_permitidos(%L, false, %L)', s3,
+                               jsonb_build_array(pg_temp.sh('a1', 'GyO'))));
+  assert e like 'P0001: Esa sala tiene 1 cirugía(s) de otros servicios%', e;
+  -- GyO y CG (sala de la colegiada, sin Urología): Urología ya no aparta ahí (ni la pantalla se lo ofrece).
+  perform app.fn_mesa_guardar_permitidos(s3, false, jsonb_build_array(pg_temp.sh('a1', 'GyO'), pg_temp.sh('a1', 'CG')));
   perform pg_temp.como(pg_temp.u('da'));
-  assert pg_temp.turno(s3, pg_temp.d(2), 'matutino') -> 'permitidos' = jsonb_build_array(pg_temp.sh('a1', 'GyO'));
+  assert pg_temp.turno(s3, pg_temp.d(2), 'matutino') -> 'permitidos' @> jsonb_build_array(pg_temp.sh('a1', 'GyO'), pg_temp.sh('a1', 'CG'))
+     and jsonb_array_length(pg_temp.turno(s3, pg_temp.d(2), 'matutino') -> 'permitidos') = 2;
   v := pg_temp.lista('Paciente Dos');
   e := pg_temp.error_de(format('select app.fn_mesa_apartar(%L, %L, %L, %L, %L, 1::smallint)', 'pendiente', v, s3,
                                pg_temp.d(2), 'matutino'));

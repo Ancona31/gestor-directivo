@@ -102,6 +102,19 @@ export interface CirugiaMesa {
   fecha: string;
   turno: Turno | null;
   espacio: number | null;
+  /** 1204: cuándo entró a la cola de su servicio (Mi servicio por bloques). */
+  subidaEn?: string | null;
+  /** 1204: la última vez que recibió lugar (apartar, programar, mover) y quién (nombre). */
+  colocadaEn?: string | null;
+  colocadaPor?: string | null;
+}
+/** 1204: el préstamo de un espacio de una sala propia (lo presta su dueño a la mesa). */
+export interface PrestamoEspacioMesa {
+  id: string;
+  /** El dueño (quien presta). */
+  servicioHospitalId: string;
+  completo: boolean;
+  tomado: boolean;
 }
 export interface BloqueoMesa {
   programacionId: string;
@@ -114,6 +127,8 @@ export interface EspacioMesa {
   bloqueo: BloqueoMesa | null;
   inicioMin: number | null;
   finMin: number | null;
+  /** 1204: prestado por el dueño de la sala propia (libre o tomado). */
+  prestamo?: PrestamoEspacioMesa | null;
 }
 export interface TurnoMesa {
   salaId: string;
@@ -134,6 +149,14 @@ export interface TurnoMesa {
   extraLibre: number | null;
   turnoCompleto: boolean;
   quedanMin: number;
+  /** 1204: el servicio dueño si es sala propia (chips de un solo servicio); null = colegiada. */
+  propiaDe?: string | null;
+  /** 1204: la sala propia ofrece sus espacios libres. */
+  ofrecido?: boolean;
+  /** 1204: … y la fase ya los abre en la mesa (en sesión, congelada o cerrada). */
+  ofrecidoAbierto?: boolean;
+  /** 1204: los préstamos vivos del turno. */
+  prestados?: { espacio: number; completo: boolean; tomado: boolean }[];
 }
 export interface PeticionMesa {
   id: string;
@@ -197,6 +220,9 @@ export interface ItemCola {
   subida?: boolean;
   /** 1185: lo que le falta para apartarse (se pide en la mesa antes de apartar). */
   faltaCodigo?: { operacion: boolean; diagnostico: boolean };
+  /** 1204: la última vez que recibió lugar y quién (si ya lo tuvo). */
+  colocadaEn?: string | null;
+  colocadaPor?: string | null;
 }
 export interface FilaEquilibrio {
   servicioHospitalId: string;

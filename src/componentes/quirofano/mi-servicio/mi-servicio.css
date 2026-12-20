@@ -1,0 +1,5 @@
+/* «Mi servicio» por bloques (contrato S0). S1 pone aquí los estilos con los tokens de apple-design;
+   S2–S4 agregan su CSS en sus carpetas. */
+[data-ms="tablero"] {
+  min-width: 0;
+}
