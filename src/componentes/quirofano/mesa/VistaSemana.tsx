@@ -2,7 +2,7 @@
 
 import { servicioUnicoDeSala } from "@/lib/dominio/quirofano/mesa/salas";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { libresDeTurno } from "@/lib/dominio/quirofano/mesa/contadores";
+import { libresEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import {
   HORARIO_DE_FABRICA,
   aMinutos,
@@ -33,7 +33,7 @@ export function libresDelDia(m: ContextoMesa, fecha: string, turno?: TurnoNombre
   for (const s of m.lectura.salas)
     for (const t of turno ? [turno] : TURNOS_MESA) {
       const x = m.turnos.get(claveTurno(s.id, fecha, t));
-      if (x) total += libresDeTurno(x, n);
+      if (x) total += libresEnLaMesa(x, n);
     }
   return total;
 }
@@ -58,7 +58,7 @@ function horarioDe(m: ContextoMesa, fecha: string, turno: TurnoNombre): HorarioM
   return aMinutos(HORARIO_DE_FABRICA[turno]);
 }
 
-/** «solo TyO» si los chips de la sala admiten a un solo servicio (1186). */
+/** «propia de TyO» si los chips de la sala admiten a un solo servicio (sala propia, S4). */
 function soloDe(m: ContextoMesa, salaId: string, dias: string[]): string | null {
   const sh = servicioUnicoDeSala(
     dias.flatMap((f) => TURNOS_MESA.map((t) => m.turnos.get(claveTurno(salaId, f, t)))),
@@ -245,7 +245,7 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
       for (const f of dias)
         for (const t of TURNOS_MESA) {
           const x = m.turnos.get(claveTurno(sala.id, f, t));
-          if (x) libres += libresDeTurno(x, m.lectura.reglas.espaciosPorTurno);
+          if (x) libres += libresEnLaMesa(x, m.lectura.reglas.espaciosPorTurno);
         }
     celdas.push(
       <div
@@ -261,7 +261,7 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
             {libres} {plural(libres, "libre", "libres")}
           </span>
         ) : null}
-        {solo ? <small className="mesa-rl-solo">solo {solo}</small> : null}
+        {solo ? <small className="mesa-rl-solo">propia de {solo}</small> : null}
       </div>,
     );
     for (const o of columnas)

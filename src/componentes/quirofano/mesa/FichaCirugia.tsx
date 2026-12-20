@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Alerta, Boton, Icono, Modal } from "@/componentes/ui";
+import { Alerta, Boton, clasesBoton, Icono, Modal } from "@/componentes/ui";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
@@ -21,7 +22,16 @@ import { CompromisosDeCirugia } from "./compromisos/BotonCompromiso";
 import { useMesaOpcional } from "./contexto";
 import { BotonTurnoCompleto, PasoDuracion } from "./TiempoDeSala";
 import { RanuraRequisitos } from "./RanuraRequisitos";
-import { claveTurno, duracionTexto, fechaNumerica, pacienteCorto } from "./util";
+import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import {
+  claveTurno,
+  duracionTexto,
+  enlaceMiServicio,
+  fechaNumerica,
+  MOTIVO_JUNTA,
+  pacienteCorto,
+  siglasDueno,
+} from "./util";
 
 export interface PropsFichaCirugia {
   cirugia: CirugiaMesa;
@@ -54,12 +64,18 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
   const mi = lectura.miServicioHospitalId;
   const esSuyo = !!mi && mi === c.servicioHospitalId;
   const moderador = lectura.rol === "moderador";
+  // S4: ya no hay «propio tramo» en la mesa (lo propio se hace en «Mi servicio»).
   const permisos = permisosMesa(lectura.fase, lectura.rol, {
     esSuyo: esSuyo || moderador,
-    turnoDeSuServicio: !!mi && t?.soloServicioHospitalId === mi,
+    turnoDeSuServicio: false,
   });
   const pasado = !!m && c.fecha < m.hoy;
-  const puedeEditar = !!m && !pasado && c.estado !== "por_autorizar";
+  // S4: la cirugía de un servicio en SU sala propia es de solo lectura en la mesa.
+  const dueno = t ? siglasDueno(lectura, t) : null;
+  const deSalaPropia = !!t?.propiaDe && t.propiaDe === c.servicioHospitalId;
+  const enPrestado = !!dueno && !deSalaPropia;
+  const junta = lectura.fase === "en_sesion" || lectura.fase === "congelada";
+  const puedeEditar = !!m && !pasado && c.estado !== "por_autorizar" && !deSalaPropia;
   const ejecutar = m?.ejecutar;
   // Con la junta cerrada, mover y liberar van por las acciones extemporáneas (P4).
   const cerrada = lectura.fase === "cerrada";
@@ -218,6 +234,22 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
     }
   }
   if (c.estado === "por_autorizar" && !cerrada) nota = "Por autorizar: lo decide el moderador";
+  // Junta abierta: el jefe ve lo suyo congelado, con el motivo (S4).
+  if (!nota && m && !pasado && !moderador && esSuyo && junta && !deSalaPropia) nota = MOTIVO_JUNTA;
+  if (deSalaPropia && !pasado) {
+    nota =
+      esSuyo || mi === t?.propiaDe
+        ? "Tu sala propia: esta cirugía se cambia en Mi servicio"
+        : `Sala propia de ${dueno}: solo lectura`;
+    if (esSuyo)
+      acciones.push(
+        <Link key="ms" className={clasesBoton({})} href={enlaceMiServicio(c.fecha)}>
+          Abrir en Mi servicio
+        </Link>,
+      );
+  }
+  const subida = textoMarca(c.subidaEn, m?.zona);
+  const colocada = textoMarca(c.colocadaEn, m?.zona);
   // Después del cierre el jefe no cambia la duración (P0); el moderador sí.
   const puedeDuracion =
     m && puedeEditar && (esSuyo || moderador) && permisos.mover && (!cerrada || moderador);
@@ -309,7 +341,29 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
               {c.complemento}
             </dd>
             <dt>Lugar</dt>
-            <dd>{lugar}</dd>
+            <dd>
+              {lugar}
+              {enPrestado ? (
+                <small className="mesa-dd-nota" data-ficha-prestado="">
+                  Espacio de {dueno}, prestado a la mesa
+                </small>
+              ) : null}
+            </dd>
+            {subida ? (
+              <>
+                <dt>Subida</dt>
+                <dd data-ficha-subida="">{subida}</dd>
+              </>
+            ) : null}
+            {colocada ? (
+              <>
+                <dt>{c.origen === "mi_servicio" ? "Programada" : "Apartada"}</dt>
+                <dd data-ficha-colocada="">
+                  {colocada}
+                  {c.colocadaPor ? ` por ${c.colocadaPor}` : ""}
+                </dd>
+              </>
+            ) : null}
             {c.forzada ? (
               <>
                 <dt>Nota</dt>
@@ -380,7 +434,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
               ))}
             </section>
           ) : null}
-          {m && cerrada && !pasado ? (
+          {m && cerrada && !pasado && !deSalaPropia ? (
             <AccionesExtemporaneas
               cirugia={c}
               lectura={lectura}

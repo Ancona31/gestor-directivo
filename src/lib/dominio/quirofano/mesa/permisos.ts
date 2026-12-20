@@ -33,7 +33,8 @@ const MOTIVO: Partial<Record<FaseMesa, string>> = {
   por_abrir: "La carga de la colegiada aún no abre.",
   sin_ciclo: "Esa semana todavía no se reparte en la colegiada.",
   pausada: "La colegiada está en pausa.",
-  en_sesion: "Durante la junta acomoda el moderador; tú aceptas o no lo que te propone.",
+  en_sesion:
+    "Junta abierta: solo los moderadores programan o mueven en la colegiada y en lo prestado u ofrecido; tú aceptas o no lo que te propone.",
   congelada: "La junta terminó su hora: espera a que el moderador la cierre.",
 };
 

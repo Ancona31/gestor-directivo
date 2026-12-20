@@ -115,6 +115,8 @@ export interface PrestamoEspacioMesa {
   servicioHospitalId: string;
   completo: boolean;
   tomado: boolean;
+  /** 1220: lo que reserva en la cadena mientras nadie lo toma (el tiempo de sala de fábrica). */
+  reservaMin?: number | null;
 }
 export interface BloqueoMesa {
   programacionId: string;

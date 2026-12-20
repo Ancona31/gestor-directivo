@@ -9,6 +9,7 @@
 --    una «cirugía» vacía (todas sus llaves nulas) porque la lectura de 1155 buscaba una programación con
 --    el id del préstamo; ahora sale sin cirugía. Cada préstamo de la mesa gana `reservaMin` (lo que
 --    reserva en la cadena mientras nadie lo tome), para que la pantalla calcule igual que la base.
+--  · app.ms_prestamo_json (misma firma, 1204): lo tomado gana `abreviatura` («Prestado a CG»).
 --
 -- La junta abierta (en_sesion / congelada) ya congela a los jefes en la base para apartar, mover,
 -- liberar, cambiar el tiempo de sala y el turno completo (todas pasan por app.mesa_lugar, 1201); estas
@@ -90,3 +91,35 @@ begin
                                                           from jsonb_array_elements(ab -> 'prestados') x), '[]'::jsonb));
 end $$;
 revoke all on function app.mesa_turno_json(jsonb, uuid, date, public.turno_quirurgico) from public, anon, authenticated, service_role;
+
+-- ── 3. «Prestado a CG» en Mi servicio ───────────────────────────────────────────────────────────
+-- Misma firma y forma que 1204 (PrestamoMs); lo tomado gana `abreviatura` (las siglas del servicio
+-- que lo apartó), para decir «Prestado a CG» sin leer los servicios del hospital aparte.
+create or replace function app.ms_prestamo_json(k public.mesa_prestamos, p_sh uuid) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  p public.programaciones_quirofano;
+  j jsonb;
+begin
+  if k.id is null then
+    return null;
+  end if;
+  if k.tomado_programacion_id is not null then
+    select * into p from public.programaciones_quirofano x where x.id = k.tomado_programacion_id and x.unidad_id = k.unidad_id;
+    j := app.mesa_cirugia_json(p, p.servicio_hospital_id is not distinct from p_sh);
+  end if;
+  return jsonb_build_object(
+    'id', k.id, 'version', k.version, 'salaId', k.sala_id, 'fecha', k.fecha, 'turno', k.turno, 'espacio', k.espacio,
+    'turnoCompleto', k.turno_completo, 'prestadoEn', k.prestado_en,
+    'prestadoPor', (select x.nombre_completo from public.personal x where x.id = k.prestado_por and x.unidad_id = k.unidad_id),
+    'tomado', case when p.id is not null then jsonb_build_object(
+                'servicioHospitalId', p.servicio_hospital_id,
+                'abreviatura', (select h.abreviatura from public.servicios_hospital h
+                                 where h.id = p.servicio_hospital_id and h.unidad_id = k.unidad_id),
+                'cirugia', jsonb_build_object('paciente', j -> 'paciente', 'codigo', j -> 'codigo',
+                                              'complemento', j -> 'complemento', 'inicio', p.inicio, 'fin', p.fin),
+                'apartadoEn', p.colocada_en,
+                'apartadoPor', (select x.nombre_completo from public.personal x where x.id = p.colocada_por and x.unidad_id = p.unidad_id))
+              end);
+end $$;
+revoke all on function app.ms_prestamo_json(public.mesa_prestamos, uuid) from public, anon, authenticated, service_role;

@@ -266,6 +266,19 @@ begin
   assert pg_temp.horas(pg_temp.k('p1')) = '08:00–09:29', pg_temp.horas(pg_temp.k('p1'));
 end $$;
 
+-- En Mi servicio de CG: «Prestado a URO» (con sus siglas) y la cirugía ajena en lectura.
+do $$
+declare
+  t jsonb;
+begin
+  perform pg_temp.cuenta(pg_temp.u('f3'));
+  t := (select x from jsonb_array_elements(app.ms_semana(pg_temp.d('LK')) -> 'turnos') x
+         where (x ->> 'salaId')::uuid = pg_temp.k('s1') and x ->> 'fecha' = pg_temp.d('K')::text and x ->> 'turno' = 'matutino');
+  assert t -> 'espacios' -> 0 -> 'prestamo' -> 'tomado' ->> 'abreviatura' = 'URO', t::text;
+  assert t -> 'espacios' -> 0 -> 'prestamo' -> 'tomado' -> 'cirugia' -> 'paciente' ->> 'nombre' is null, t::text;
+  assert t -> 'espacios' -> 0 -> 'prestamo' -> 'tomado' ->> 'apartadoEn' is not null, t::text;
+end $$;
+
 -- ── 3. Tomar un préstamo al MOVER (carga) y soltarlo al irse; luego el dueño lo recupera ────────
 do $$
 declare

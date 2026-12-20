@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { HORARIO_DE_FABRICA, aMinutos } from "@/lib/dominio/quirofano/mesa/horario";
 import type { ItemCola, LecturaMesa, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
-import { anchoDeTurno, horasCortas, puedePonerEn, rangoSemana, revisarLugar } from "./util";
+import {
+  anchoDeTurno,
+  horasCortas,
+  MOTIVO_JUNTA,
+  MOTIVO_SALA_PROPIA,
+  porQueNoAparta,
+  puedePonerEn,
+  rangoSemana,
+  revisarLugar,
+} from "./util";
 
 const h = aMinutos(HORARIO_DE_FABRICA.matutino);
 const turno = (espacios: TurnoMesa["espacios"] = []): TurnoMesa => ({
@@ -137,6 +146,92 @@ describe("puedePonerEn", () => {
   });
   it("lo que ya pasó no se aparta", () => {
     expect(puedePonerEn(lectura("moderador"), turno(), "2027-01-12").ok).toBe(false);
+  });
+});
+
+describe("S4 · sala propia, prestado, ofrecido y junta (puedePonerEn por espacio)", () => {
+  const prestado = (espacio: number) =>
+    ({
+      espacio,
+      extra: false,
+      cirugia: null,
+      bloqueo: null,
+      inicioMin: null,
+      finMin: null,
+      prestamo: {
+        id: "k",
+        servicioHospitalId: "tyo",
+        completo: false,
+        tomado: false,
+        reservaMin: 120,
+      },
+    }) as unknown as TurnoMesa["espacios"][number];
+  const propia = (extra: Partial<TurnoMesa> = {}) =>
+    ({
+      ...turno(),
+      permitidos: ["tyo"],
+      propiaDe: "tyo",
+      espacios: [
+        { espacio: 1, extra: false, cirugia: null, bloqueo: null, inicioMin: null, finMin: null },
+        prestado(2),
+      ],
+      ...extra,
+    }) as TurnoMesa;
+  const conServicios = (l: ReturnType<typeof lectura>, mi: string | null = "cg") => ({
+    ...l,
+    miServicioHospitalId: mi,
+    servicios: [
+      {
+        id: "tyo",
+        abreviatura: "TyO",
+        nombre: "Ortopedia",
+        color: 1,
+        icono: null,
+        opera: true,
+        respondeCompromisos: false,
+      },
+    ],
+  });
+  it("lo prestado: «+» para cualquier servicio; lo no prestado, candado de su dueño", () => {
+    const l = conServicios(lectura("jefe"));
+    expect(puedePonerEn(l, propia(), "2027-01-01", 2)).toMatchObject({
+      ok: true,
+      clase: "prestado",
+    });
+    expect(puedePonerEn(l, propia(), "2027-01-01", 1)).toMatchObject({
+      ok: false,
+      clase: "propia",
+      motivo: "Sala propia de TyO: solo la usa TyO",
+    });
+  });
+  it("el dueño no aparta ahí: va a Mi servicio", () => {
+    const l = conServicios(lectura("jefe"), "tyo");
+    expect(puedePonerEn(l, propia(), "2027-01-01", 2).motivo).toBe(MOTIVO_SALA_PROPIA);
+  });
+  it("ofrecido: candado antes de la junta; en la junta, solo el moderador", () => {
+    const antes = propia({ ofrecido: true, ofrecidoAbierto: false });
+    expect(puedePonerEn(conServicios(lectura("jefe")), antes, "2027-01-01", 1).motivo).toBe(
+      "TyO lo ofrece: aparece con «+» al iniciar la junta",
+    );
+    const junta = propia({ ofrecido: true, ofrecidoAbierto: true });
+    const jefe = conServicios(lectura("jefe", "en_sesion"));
+    const r = puedePonerEn(jefe, junta, "2027-01-01", 1);
+    expect(r.ok).toBe(false);
+    expect(porQueNoAparta(jefe, r.motivo)).toBe(MOTIVO_JUNTA);
+    expect(
+      puedePonerEn(conServicios(lectura("moderador", "en_sesion")), junta, "2027-01-01", 1).ok,
+    ).toBe(true);
+  });
+  it("lo prestado de otro espacio reserva su tiempo de sala en la suma", () => {
+    const t = propia({ ofrecidoAbierto: true });
+    const r = revisarLugar(conServicios(lectura("jefe")), t, 1, {
+      tipo: "cola",
+      item,
+      duracionMin: 240,
+      completo: false,
+    });
+    // 240 + 120 reservados = 360 > 330 aprovechables.
+    expect(r.cabe).toBe(false);
   });
 });
 

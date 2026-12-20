@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Icono } from "@/componentes/ui";
-import { libresDeTurno, ocupadosDeTurno } from "@/lib/dominio/quirofano/mesa/contadores";
+import { libresEnLaMesa, ocupadosEnLaMesa } from "@/lib/dominio/quirofano/mesa/contadores";
 import { equilibrio, ordenarEquilibrio } from "@/lib/dominio/quirofano/mesa/equilibrio";
 import type { ItemCola, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { ChipServicio } from "./ChipServicio";
@@ -23,8 +23,8 @@ export function totalesSemana(lectura: LecturaMesa) {
   let ocupados = 0;
   let libres = 0;
   for (const t of lectura.turnos) {
-    ocupados += ocupadosDeTurno(t, n);
-    libres += libresDeTurno(t, n);
+    ocupados += ocupadosEnLaMesa(t, n);
+    libres += libresEnLaMesa(t, n);
   }
   return { ocupados, libres };
 }
