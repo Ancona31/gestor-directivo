@@ -1734,7 +1734,11 @@ begin
     ('app.mesa_configuracion_salas_1180()', '{}'),
     -- 1225 · Configuración única de salas (S5): tiempo de sala en la lectura y «Deshacer» de quitar.
     ('app.mesa_configuracion_1155()', '{}'),
-    ('app.fn_ms_restaurar_sala(uuid)', '{authenticated}');
+    ('app.fn_ms_restaurar_sala(uuid)', '{authenticated}'),
+    -- 1230 · Mi servicio (S6): lo que ya estaba en las salas y los datos de la ficha.
+    ('app.ms_heredar_ajenas(uuid)', '{}'),
+    ('app.ms_cirugia_json_1204(programaciones_quirofano,boolean)', '{}'),
+    ('app.fn_ms_datos(uuid,integer,uuid,jsonb,text)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
