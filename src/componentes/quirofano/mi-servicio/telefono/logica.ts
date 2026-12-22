@@ -154,6 +154,8 @@ export function porQueNoSeToma(i: ItemColaMs): string | null {
 /** Marcas cortas de un renglón de la cola (para su burbuja y su lectura en voz). */
 export function marcasDeItem(i: ItemColaMs): { clave: string; texto: string }[] {
   const out: { clave: string; texto: string }[] = [];
+  if (i.relojHoras)
+    out.push({ clave: "reloj", texto: `Reloj de cadera ${Math.round(i.relojHoras)} h` });
   if (i.urgente) out.push({ clave: "urgente", texto: "Urgente" });
   if (i.sinCodigo) out.push({ clave: "codigo", texto: "Sin código: se pide al colocarla" });
   if (i.material === "falta_pedir")

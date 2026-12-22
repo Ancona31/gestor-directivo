@@ -48,6 +48,7 @@ import type {
   ResultadoMs,
   TurnoMs as DatosTurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   RUTA_MIS_SOLICITUDES,
@@ -80,7 +81,9 @@ import {
   type OrigenArrastreMs,
 } from "./arrastre/useArrastreMs";
 import { BarraMiServicio } from "./BarraMiServicio";
-import { ColaMs } from "./ColaMs";
+import { ColaMs, ORDENES_INICIALES } from "./ColaMs";
+import { PendientesMs } from "./PendientesMs";
+import { useAcomodo } from "./useAcomodo";
 import {
   ContextoMs,
   type ContextoMiServicio,
@@ -96,7 +99,14 @@ import { AvisoJuntaMs } from "./prestamos/Etiquetas";
 import { FichaPrestado } from "./prestamos/FichaPrestado";
 import { RetirarMs } from "./RetirarMs";
 import { MiServicioTelefono } from "./telefono/MiServicioTelefono";
-import { claveTurnoMs, duracionCorta, mapaTurnos, porQueNoSeToma, type PestanaCola } from "./util";
+import {
+  claveTurnoMs,
+  duracionCorta,
+  mapaTurnos,
+  ordenarCola,
+  porQueNoSeToma,
+  type PestanaCola,
+} from "./util";
 import { VistaDiaMs } from "./VistaDiaMs";
 import { VistaMesMs } from "./VistaMesMs";
 import { VistaSemanaMs } from "./VistaSemanaMs";
@@ -138,12 +148,10 @@ export interface ExtrasMiServicio {
 export function MiServicio({
   carga,
   urgencias,
-  extrasBarra,
   ...extras
 }: {
   carga: CargaMiServicio;
   urgencias: ReactNode;
-  extrasBarra: ReactNode;
 } & ExtrasMiServicio) {
   const angosto = useSyncExternalStore(suscribirAncho, esAngosto, () => false);
   if (angosto)
@@ -151,20 +159,12 @@ export function MiServicio({
       <MiServicioTelefono
         carga={carga}
         urgencias={urgencias}
-        extrasBarra={extrasBarra}
         programar={extras.programarInicial}
         solicitaExterna={extras.solicitaExterna}
         rutaAjustes={extras.rutaAjustes}
       />
     );
-  return (
-    <MiServicioEscritorio
-      carga={carga}
-      urgencias={urgencias}
-      extrasBarra={extrasBarra}
-      {...extras}
-    />
-  );
+  return <MiServicioEscritorio carga={carga} urgencias={urgencias} {...extras} />;
 }
 
 type Confirmar = { titulo: string; mensaje: string; boton: string; resolver(v: boolean): void };
@@ -177,7 +177,6 @@ type PedirCodigoMs = {
 function MiServicioEscritorio({
   carga,
   urgencias,
-  extrasBarra,
   solicitaExterna = false,
   programarInicial = null,
   inicioBarra,
@@ -186,7 +185,6 @@ function MiServicioEscritorio({
 }: {
   carga: CargaMiServicio;
   urgencias: ReactNode;
-  extrasBarra: ReactNode;
 } & ExtrasMiServicio) {
   const router = useRouter();
   const ruta = usePathname();
@@ -276,6 +274,8 @@ function MiServicioEscritorio({
     (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
     [],
   );
+  const { cola, acomodar } = useAcomodo(carga.cola, refrescar, avisar);
+  const [ordenes, setOrdenes] = useState(ORDENES_INICIALES);
   const preguntar = (c: Omit<Confirmar, "resolver">) =>
     new Promise<boolean>((resolver) => setConfirmar({ ...c, resolver }));
   const capturarCodigo = (item: PedirCodigoMs["item"], falta: FaltaCodigo) =>
@@ -288,10 +288,8 @@ function MiServicioEscritorio({
   );
   const itemDe = useCallback(
     (refId: string) =>
-      [...carga.cola.piso, ...carga.cola.externa, ...carga.cola.suspendidas].find(
-        (i) => i.ref.id === refId,
-      ) ?? null,
-    [carga.cola],
+      [...cola.piso, ...cola.externa, ...cola.suspendidas].find((i) => i.ref.id === refId) ?? null,
+    [cola],
   );
 
   /** Guarda el código de una cirugía sin él; si la base pide también el diagnóstico, lo captura. */
@@ -686,6 +684,10 @@ function MiServicioEscritorio({
           ? a.destinos
           : a.completo
         : destinosValidos(lectura, dur, modo, excluir);
+    if (d.tipo === "cola") {
+      const misma = o.tipo === "cola" && itemDe(o.refId)?.cola === d.cola;
+      return { ok: misma, mensaje: misma ? "Acomodar aquí" : "Solo se acomoda en su cola" };
+    }
     if (d.tipo === "orden") {
       if (o.tipo !== "chip") return { ok: false, mensaje: "Ese espacio ya está ocupado" };
       const t = turnoDeChip(o.programacionId);
@@ -715,6 +717,13 @@ function MiServicioEscritorio({
 
   async function soltar(o: OrigenArrastreMs, d: DestinoArrastreMs) {
     if (!lectura) return;
+    if (d.tipo === "cola") {
+      if (o.tipo !== "cola") return;
+      const ids = ordenarCola(cola[d.cola], ordenes[d.cola]).map((i) => i.ref.id);
+      setOrdenes((x) => ({ ...x, [d.cola]: { modo: "sugerido" } }));
+      acomodar(d.cola, reacomodar(ids, o.refId, d.refId, d.despues));
+      return;
+    }
     if (d.tipo === "orden" && o.tipo === "chip") {
       const t = turnoDeChip(o.programacionId);
       if (!t) return;
@@ -853,7 +862,7 @@ function MiServicioEscritorio({
 
   const contexto: ContextoMiServicio = {
     lectura,
-    cola: carga.cola,
+    cola,
     carga,
     vista,
     dia,
@@ -1074,7 +1083,7 @@ function MiServicioEscritorio({
             <>
               <AvisoJuntaMs fase={lectura.faseJunta} />
               {urgencias}
-              {extrasBarra}
+              <PendientesMs avisos={carga} zona={zona} />
             </>
           }
           puedeDeshacer={!!ultimo && !ocupado}
@@ -1091,6 +1100,9 @@ function MiServicioEscritorio({
             alPestana={setPestana}
             alAbrir={setCajon}
             controles={controles}
+            ordenes={ordenes}
+            alOrdenes={setOrdenes}
+            alSugerido={(p) => acomodar(p, [])}
           />
           <section className="mesa-cen" aria-label="Calendario">
             {tomada ? (

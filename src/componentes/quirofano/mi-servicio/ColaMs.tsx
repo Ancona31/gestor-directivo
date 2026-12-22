@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { textoSubida } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import { aMano, type ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import type { ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import type { ModoPanel } from "../mesa/contexto";
 import { useMiServicio } from "./contexto";
@@ -14,6 +15,7 @@ import {
   marcasItem,
   ordenarCola,
   porQueNoSeToma,
+  textoSuspension,
   type OrdenColaMs,
   type PestanaCola,
 } from "./util";
@@ -35,7 +37,18 @@ export interface PropsColaMs {
   alAbrir(abierto: boolean): void;
   /** Fijar, plegar o cerrar el panel (los pone la pantalla según el modo). */
   controles: ReactNode;
+  ordenes: OrdenesCola;
+  alOrdenes(o: OrdenesCola): void;
+  /** Volver al orden sugerido (quita el acomodo a mano). */
+  alSugerido(p: ColaAcomodable): void;
 }
+
+export type OrdenesCola = Record<PestanaCola, OrdenColaMs>;
+export const ORDENES_INICIALES: OrdenesCola = {
+  piso: { modo: "sugerido" },
+  externa: { modo: "sugerido" },
+  suspendidas: { modo: "sugerido" },
+};
 
 /**
  * La cola «Por programar» (Piso · Externa · Suspendidas) con sus órdenes y filtros de siempre: fija
@@ -48,6 +61,8 @@ export function ColaMs(p: PropsColaMs) {
   const m = useMiServicio();
   const cuenta = (x: PestanaCola) => m.cola[x].length;
   const abierto = p.modo === "fijo" || p.abierto;
+  const [acomodar, setAcomodando] = useState(false);
+  const acomodando = acomodar && p.modo !== "fijo" && p.abierto && p.pestana !== "suspendidas";
   return (
     <aside className="mesa-izq" aria-label="Por programar" data-ms-cola-panel={p.modo}>
       {p.modo === "tira" ? (
@@ -85,31 +100,29 @@ export function ColaMs(p: PropsColaMs) {
         data-capa-encima={(p.modo !== "fijo" && p.abierto) || undefined}
         inert={!abierto || undefined}
         data-ms-cajon=""
+        data-ms-acomodar={acomodando || undefined}
         data-ms-cola-abierta={abierto ? p.pestana : undefined}
       >
-        <PanelCola {...p} />
+        <PanelCola {...p} acomodando={acomodando} alAcomodando={setAcomodando} />
       </div>
     </aside>
   );
 }
 
-function PanelCola(p: PropsColaMs) {
+function PanelCola(p: PropsColaMs & { acomodando: boolean; alAcomodando(v: boolean): void }) {
   const m = useMiServicio();
-  const [ordenes, setOrdenes] = useState<Record<PestanaCola, OrdenColaMs>>({
-    piso: { modo: "sugerido" },
-    externa: { modo: "sugerido" },
-    suspendidas: { modo: "sugerido" },
-  });
   const [filtro, setFiltro] = useState({ RT: false, EG: false });
   const x = p.pestana;
-  const orden = ordenes[x];
+  const orden = p.ordenes[x];
+  const acomodada = x !== "suspendidas" && aMano(m.cola[x]);
   const lista = ordenarCola(m.cola[x], orden, x === "externa" ? filtro : undefined);
   const elegir = (modo: OrdenColaMs["modo"]) =>
-    setOrdenes((o) => {
-      const prev = o[x];
-      if (modo === "sugerido") return { ...o, [x]: { modo } };
-      const sentido = prev.modo === modo && prev.sentido === 1 ? -1 : 1;
-      return { ...o, [x]: { modo, sentido } };
+    p.alOrdenes({
+      ...p.ordenes,
+      [x]:
+        modo === "sugerido"
+          ? { modo }
+          : { modo, sentido: orden.modo === modo && orden.sentido === 1 ? -1 : 1 },
     });
   const opciones: { modo: OrdenColaMs["modo"]; texto: string }[] =
     x === "piso"
@@ -158,7 +171,7 @@ function PanelCola(p: PropsColaMs) {
               onClick={() => elegir(o.modo)}
               data-ms-orden={o.modo}
             >
-              {o.texto}
+              {o.modo === "sugerido" && acomodada ? "A mano" : o.texto}
               {orden.modo === o.modo && orden.modo !== "sugerido" ? (
                 <Icono
                   nombre={orden.sentido === 1 ? "chevron-abajo" : "chevron-arriba"}
@@ -182,6 +195,29 @@ function PanelCola(p: PropsColaMs) {
                 </button>
               ))
             : null}
+          {m.puede && p.modo !== "fijo" && lista.length > 1 ? (
+            <button
+              type="button"
+              aria-pressed={p.acomodando}
+              onClick={() => p.alAcomodando(!p.acomodando)}
+              data-ms-acomodar-boton=""
+              data-mesa-pista="Arrastra las cirugías para cambiar su orden en la cola"
+            >
+              Acomodar
+            </button>
+          ) : null}
+          {m.puede && x !== "suspendidas" && acomodada ? (
+            <button
+              type="button"
+              data-ms-volver-sugerido=""
+              onClick={() => {
+                elegir("sugerido");
+                p.alSugerido(x);
+              }}
+            >
+              Volver al sugerido
+            </button>
+          ) : null}
         </div>
       ) : null}
       <div className="mesa-pb mesa-scroll ms-lista" data-ms-desplaza="" data-ms-cola={x}>
@@ -198,6 +234,12 @@ function PanelCola(p: PropsColaMs) {
 function RenglonCola({ item: i }: { item: ItemColaMs }) {
   const m = useMiServicio();
   const no = porQueNoSeToma(i);
+  const suspension = textoSuspension(i);
+  // Soltar otra de la misma cola encima: acomodar a mano.
+  const acomoda =
+    m.arrastrando?.tipo === "cola" && m.arrastrando.refId !== i.ref.id && i.cola !== "suspendidas"
+      ? `cola|${i.cola}|${i.ref.id}`
+      : undefined;
   const marcas = marcasItem(i);
   const subida = textoSubida(i.subidaEn, m.zona);
   const nombre = i.paciente.nombre ?? i.paciente.iniciales;
@@ -243,6 +285,11 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
             ))}
           </span>
         ) : null}
+        {suspension ? (
+          <span className="ms-qi-susp" data-ms-suspension="">
+            {suspension}
+          </span>
+        ) : null}
         {no ? <span className="ms-qi-no">{no}</span> : null}
         {subida ? <small className="ms-qi-s">{subida}</small> : null}
       </span>
@@ -251,7 +298,12 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
   );
   if (!toma)
     return (
-      <div className="ms-qi" data-ms-cola-item={i.ref.id} data-detenido={no ? "" : undefined}>
+      <div
+        className="ms-qi"
+        data-ms-cola-item={i.ref.id}
+        data-detenido={no ? "" : undefined}
+        data-ms-soltar={acomoda}
+      >
         {contenido}
         {m.puede && i.material === "falta_pedir" && i.ref.tipo === "estancia" ? (
           <span className="ms-qi-pedir">
@@ -270,6 +322,7 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
       className="ms-qi"
       data-ms-cola-item={i.ref.id}
       data-ms-arrastrable={`cola:${i.ref.id}`}
+      data-ms-soltar={acomoda}
       aria-current={actual || undefined}
       aria-label={`${nombre}${i.complemento ? `, ${i.complemento}` : ""}, ${duracionCorta(duracionDeItem(i))}: tócalo y luego toca un lugar, o arrástralo`}
       onClick={() =>

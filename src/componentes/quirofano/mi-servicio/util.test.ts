@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ItemColaMs, TurnoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import {
+  conAcomodo,
+  compararPisoSugerido,
+  reacomodar,
+} from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { origenDe, destinoDe } from "./arrastre/useArrastreMs";
 import {
   anchoDeDia,
@@ -128,5 +133,39 @@ describe("Mi servicio · tablero", () => {
       programacionId: "p",
     });
     expect(destinoDe("completo|s|f")).toBeNull();
+  });
+});
+
+describe("orden de la cola", () => {
+  const p = (id: string, x: Partial<ItemColaMs>) =>
+    item(id, { cola: "piso", posicion: null, ...x });
+  const ids = (l: ItemColaMs[]) => l.map((i) => i.ref.id);
+
+  it("Piso, sugerido: reloj de cadera, estancia, vulnerables y detenidos al final", () => {
+    const l = [
+      p("det", { diasEstancia: 30, detenido: { titulo: "Detenido", detalle: "" } }),
+      p("tres", { diasEstancia: 3 }),
+      p("nueve", { diasEstancia: 9 }),
+      p("viejo", { diasEstancia: 3, paciente: { ...item("x").paciente, edad: 80 } }),
+      p("cadera", { diasEstancia: 1, relojHoras: 20 }),
+    ];
+    expect(ids(l.sort(compararPisoSugerido))).toEqual(["cadera", "nueve", "viejo", "tres", "det"]);
+  });
+
+  it("el acomodo a mano manda y los recién llegados van después", () => {
+    const l = [p("nuevo", {}), p("b", { posicion: 2 }), p("a", { posicion: 1 })];
+    expect(ids(conAcomodo(l))).toEqual(["a", "b", "nuevo"]);
+    expect(reacomodar(["a", "b", "c"], "c", "a", false)).toEqual(["c", "a", "b"]);
+    expect(reacomodar(["a", "b", "c"], "a", "b", true)).toEqual(["b", "a", "c"]);
+  });
+
+  it("soltar sobre un renglón de la cola", () => {
+    expect(destinoDe("cola|piso|x")).toEqual({
+      tipo: "cola",
+      cola: "piso",
+      refId: "x",
+      despues: false,
+    });
+    expect(destinoDe("cola|suspendidas|x")).toBeNull();
   });
 });

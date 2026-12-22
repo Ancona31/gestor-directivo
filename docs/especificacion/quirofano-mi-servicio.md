@@ -19,6 +19,10 @@
 
 - Tocar un «+» y elegir, tomar una de la cola y tocar un «+», o **arrastrar** (ratón, o el dedo con
   pulsación larga de 350 ms). Mover, reordenar y «Turno completo», igual. **Deshacer** hasta 10 pasos.
+- **Orden de la cola:** Piso, sugerido: cadera con reloj, mayor estancia, niños y mayores; los detenidos al
+  final. «Acomodar» (o arrastrar, con la cola fija) la ordena a mano y se guarda para el servicio («A mano»);
+  «Volver al sugerido» lo quita. Suspendidas: fecha, causa y qué falta.
+- **Cambió después de publicar:** lápiz en la cirugía (con su burbuja), además del aviso del Día.
 - Es directo: sin junta ni autorización, también con la junta abierta. No se pasa del fin aprovechable.
 - El código se pide en el mismo paso. Festivo, «sin protocolo completo» y laboratorios alterados piden
   confirmar. Lo que falte de VPO, VPA o laboratorios de la mesa **avisa y no bloquea** en sala propia.

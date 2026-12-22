@@ -47,6 +47,18 @@ export interface CargaMiServicio {
   sinComoSale: string[];
 }
 
+/** «Sin cierre» y «sin código» (las pastillas de la barra). */
+export type AvisosMs = Pick<CargaMiServicio, "sinCierre" | "sinCodigo">;
+
+/** Los pendientes de la barra, para quien programa (los demás, nada). */
+export async function leerAvisosMs(cliente: ClienteSupabase): Promise<AvisosMs> {
+  const [sinCierre, sinCodigo] = await Promise.all([
+    leerSinCierre(cliente).catch(() => []),
+    leerCirugiasSinCodigo(cliente).catch(() => []),
+  ]);
+  return { sinCierre, sinCodigo };
+}
+
 const VISTAS: readonly VistaMs[] = ["dia", "semana", "mes"];
 
 /** Todas las cirugías del servicio en la lectura (lo prestado a otro no; turnos, no realizadas y fuera de turno). */
@@ -111,10 +123,9 @@ export async function cargarMiServicio(
   ]);
   // Sin quirófano estrenado (el servicio aún no está en el hospital) no hay tablero que mostrar.
   if (!lectura || !lectura.servicio) return vacia(dia);
-  const [sinCierre, sinCodigo] = await Promise.all([
-    lectura.puedeProgramar ? leerSinCierre(cliente).catch(() => []) : Promise.resolve([]),
-    lectura.puedeProgramar ? leerCirugiasSinCodigo(cliente).catch(() => []) : Promise.resolve([]),
-  ]);
+  const { sinCierre, sinCodigo } = lectura.puedeProgramar
+    ? await leerAvisosMs(cliente)
+    : { sinCierre: [], sinCodigo: [] };
   const cirugias = cirugiasDeLectura(lectura);
   const operadas = cirugias
     .filter((c) => c.estadoChip === "operada")

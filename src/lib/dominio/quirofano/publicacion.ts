@@ -324,6 +324,9 @@ export function textoCambio(c: CambioTrasPublicar): string {
       : "Ya no está programada: su hoja impresa ya no aplica";
   if (c.tipo === "datos") return "Cambiaron sus datos: su hoja impresa ya no coincide";
   if (!c.antes || !c.ahora) return "Cambió de lugar";
+  // Misma sala y misma hora: lo que cambió es cuánto dura.
+  if (c.antes.sala === c.ahora.sala && c.antes.horaInicio === c.ahora.horaInicio)
+    return `Ahora hasta ${c.ahora.horaFin} (antes hasta ${c.antes.horaFin})`;
   return `Ahora ${textoLugar(c.ahora, c.antes)} (antes ${textoLugar(c.antes, c.ahora)})`;
 }
 

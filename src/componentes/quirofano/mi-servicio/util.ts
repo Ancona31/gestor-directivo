@@ -2,7 +2,9 @@
  * Piezas puras del tablero «Mi servicio» por bloques (S1): renglones de la rejilla, conteos del día,
  * órdenes de la cola y textos cortos. Cortesía para la pantalla: lo que manda es la base.
  */
+import { fechaCorta } from "@/lib/dominio/quirofano/dia";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import { porReimprimir, textoCambio } from "@/lib/dominio/quirofano/publicacion";
 import type {
   CirugiaMs,
   ItemColaMs,
@@ -143,6 +145,31 @@ export function ordenarCola(
   );
 }
 
+/** «Suspendida dom 21 dic · causa. Falta: …» (null si no está suspendida). */
+export function textoSuspension(i: ItemColaMs): string | null {
+  const s = i.suspension;
+  if (!s) return null;
+  return [
+    s.fecha ? `Suspendida ${fechaCorta(s.fecha)}` : "Suspendida",
+    s.causa,
+    s.falta ? `Falta: ${s.falta}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Lo que cambió de una programada después de publicar su día (null si nada, o ya se reimprimió). */
+export function cambioTrasPublicar(l: LecturaMiServicio | null, c: CirugiaMs): string | null {
+  if (c.estadoChip !== "programada") return null;
+  const x = porReimprimir(l?.publicaciones?.[c.fecha]?.cambios ?? []).find(
+    (y) => y.programacionId === c.programacionId,
+  );
+  if (!x) return null;
+  return x.tipo === "nueva"
+    ? "Se agregó después de publicar"
+    : `Cambió después de publicar: ${textoCambio(x)}`;
+}
+
 /** Lo que impide tomar una de la cola (null si se puede). */
 export function porQueNoSeToma(i: ItemColaMs): string | null {
   if (i.detenido)
@@ -154,6 +181,7 @@ export function porQueNoSeToma(i: ItemColaMs): string | null {
 /** Marcas cortas de una de la cola (para el renglón y su burbuja). */
 export function marcasItem(i: ItemColaMs): string[] {
   const out: string[] = [];
+  if (i.relojHoras) out.push(`Reloj de cadera ${Math.round(i.relojHoras)} h`);
   if (i.sinCodigo) out.push("Sin código");
   if (!i.protocolo.completo && i.protocolo.falta.length)
     out.push(`Falta ${i.protocolo.falta.join(", ")}`);
