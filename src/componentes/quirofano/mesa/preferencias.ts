@@ -51,3 +51,4 @@ export function usePreferencia(clave: string): [string | null, (v: string) => vo
 
 export const PREF_PANEL = "gd_mesa_panel";
 export const PREF_EQUILIBRIO = "gd_mesa_equilibrio";
+export const PREF_PANEL_MS = "gd_mi_servicio_panel";
