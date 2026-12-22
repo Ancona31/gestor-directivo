@@ -153,9 +153,20 @@ async function enTurno(page: Page, turno: string, nombre: string) {
   ).toBeVisible();
 }
 
+/** Quita el aviso breve de arriba (se cierra al tocarlo) para que no tape la barra. */
+async function sinAviso(page: Page) {
+  const aviso = page.locator("[role='status'].vidrio");
+  if (await aviso.isVisible().catch(() => false)) await aviso.click().catch(() => undefined);
+  await expect(aviso).toBeHidden();
+}
+
 /** Cambia de vista con el control segmentado (el radio va oculto: se toca su etiqueta). */
 async function vista(page: Page, nombre: "Día" | "Semana" | "Mes") {
-  await page.getByRole("radiogroup", { name: "Vista" }).getByText(nombre, { exact: true }).click();
+  await sinAviso(page);
+  await page
+    .getByRole("radiogroup", { name: "Vista" })
+    .getByRole("radio", { name: nombre, exact: true })
+    .dispatchEvent("click");
 }
 
 /** El código que le falta a una de Piso (CIE-9 del catálogo y complemento). */
@@ -210,6 +221,7 @@ for (const tema of ["claro", "oscuro"] as const) {
     // Su ficha: subida, colocada, tiempo de sala; «Mover a…» al vespertino y «Deshacer».
     const chipA = page.locator("[data-ms-chip]", { hasText: e.a.nombre });
     await expect(chipA).toBeVisible();
+    await sinAviso(page);
     await chipA.click();
     const ficha = page.getByRole("dialog", { name: new RegExp(e.a.nombre) });
     await expect(ficha).toBeVisible();
@@ -227,6 +239,7 @@ for (const tema of ["claro", "oscuro"] as const) {
       .click();
     await expect.poll(() => programacion(e.a.estancia)).toBe("vespertino|1|mi_servicio|false");
     await enTurno(page, "vespertino", e.a.nombre);
+    await sinAviso(page);
     await page.locator("[data-ms-deshacer]").click();
     await expect.poll(() => programacion(e.a.estancia)).toBe("matutino|1|mi_servicio|false");
     await enTurno(page, "matutino", e.a.nombre);
@@ -242,6 +255,7 @@ for (const tema of ["claro", "oscuro"] as const) {
     await enTurno(page, "matutino", e.b.nombre);
 
     // «Subir» en el turno: la segunda pasa al primer espacio y la otra se recorre.
+    await sinAviso(page);
     await page.locator("[data-ms-chip]", { hasText: e.b.nombre }).click();
     const fichaB = page.getByRole("dialog", { name: new RegExp(e.b.nombre) });
     await fichaB.getByRole("button", { name: "Subir en el turno" }).click();
@@ -259,6 +273,7 @@ for (const tema of ["claro", "oscuro"] as const) {
     await expect(ms).toHaveAttribute("data-ms-vista", "dia");
 
     // «Desprogramar» (de mañana en adelante): vuelve a «Por programar».
+    await sinAviso(page);
     await page.locator("[data-ms-chip]", { hasText: e.a.nombre }).click();
     await page
       .getByRole("dialog", { name: new RegExp(e.a.nombre) })
