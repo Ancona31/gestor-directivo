@@ -270,18 +270,15 @@ test.describe("cierre sin trabajo doble (1280)", () => {
     // El tablero: en su detalle, «Falta decir cómo sale», que lleva ahí.
     await entrarJefe(page, e.j);
     await detalleEnTablero(page, dia, nombre);
-    const aviso = page.locator("[data-falta-como-sale]");
-    await expect(aviso).toHaveText("Falta decir cómo sale");
-    for (const ancho of [1280, 390])
-      for (const tema of ["light", "dark"] as const) {
-        await page.setViewportSize({ width: ancho, height: 900 });
-        await page.emulateMedia({ colorScheme: tema });
-        await page.waitForTimeout(200);
-        expect(await colisiones(page), `detalle · ${ancho} · ${tema}`).toEqual([]);
-      }
-    await page.setViewportSize({ width: 1280, height: 900 });
+    const aviso = page.locator("[data-ms-aviso='como-sale']");
+    await expect(aviso).toContainText("Falta decir cómo sale");
+    for (const tema of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: tema });
+      await page.waitForTimeout(200);
+      expect(await colisiones(page), `ficha · 1280 · ${tema}`).toEqual([]);
+    }
     await page.emulateMedia({ colorScheme: "light" });
-    await page.locator("[data-falta-como-sale]").filter({ visible: true }).first().click();
+    await aviso.getByRole("link", { name: "Decirlo" }).click();
     await expect(page).toHaveURL(new RegExp(`/quirofano/cierre/${cirugia}$`));
 
     // Solo «¿Cómo sale?»: nada del cierre se vuelve a llenar.

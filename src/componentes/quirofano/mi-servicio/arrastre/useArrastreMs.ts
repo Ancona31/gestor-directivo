@@ -15,7 +15,7 @@
  * Marcas que lee en el DOM: `data-ms-arrastrable="cola:<ref>|chip:<programación>"` (lo que se toma),
  * `data-ms-soltar="espacio|<clave>" | "completo|<clave>" | "orden|<clave>|<programación>"`
  * (destinos), `data-ms-desplaza` (cajas que se desplazan solas) y `data-ms-cajon` (el cajón de la
- * cola: al salir de él se pliega solo).
+ * cola: se pliega solo al levantar algo).
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
 
@@ -45,7 +45,7 @@ export interface OpcionesArrastreMs {
   alRechazar: (o: OrigenArrastreMs, e: EvaluacionMs) => void;
   /** Terminó (soltado o no): la pantalla quita los destinos. */
   alTerminar: () => void;
-  /** Salió del cajón de la cola: se pliega para dejar libre el calendario. */
+  /** Se levantó algo del cajón de la cola: se pliega para dejar libre el calendario. */
   alSalirDeCajon?: () => void;
 }
 
@@ -138,10 +138,6 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       e.lx = x;
       e.ly = y;
       posicionar(x, y);
-      if (e.cajon && !e.salio) {
-        const b = e.cajon.getBoundingClientRect();
-        if (x < b.left || x > b.right || y < b.top || y > b.bottom) salirDeCajon();
-      }
       const h = destinoEn(x, y);
       if (!h) {
         limpiarMarca();
@@ -210,8 +206,8 @@ export function useArrastreMs(op: OpcionesArrastreMs): ArrastreMs {
       } catch {
         /* sin vibración */
       }
-      // La cola en una hoja (teléfono): se quita de en medio al levantar, para ver el calendario.
-      if (e.cajon?.closest("dialog")) salirDeCajon();
+      // El cajón (o la hoja) de la cola se quita de en medio al levantar: lo que tapaba también es destino.
+      if (e.cajon) salirDeCajon();
       mover(e.x, e.y);
       e.cuadro = requestAnimationFrame(bucle);
     };

@@ -221,7 +221,7 @@ export function DatosFichaMs({
       />
     );
   return (
-    <section className="msd" data-ms-datos="" aria-label="Cirujano, material, sangre y notas">
+    <section className="msd" data-ms-datos="" aria-label="Datos de la cirugía">
       {c.diagnostico?.texto || c.diagnostico?.codigo ? (
         <Fila k="Diagnóstico">
           {c.diagnostico.codigo ? <b>{c.diagnostico.codigo} </b> : null}
@@ -314,7 +314,7 @@ function EditarDatos({
   };
   const fuera = c.cirujanoId && !cirujanos.some((x) => x.id === c.cirujanoId);
   return (
-    <section className="msd" data-ms-datos="editar" aria-label="Cambiar cirujano, sangre y notas">
+    <section className="msd" data-ms-datos="editar" aria-label="Cambiar los datos de la cirugía">
       <label className="msd-fila">
         <span>Cirujano</span>
         <select

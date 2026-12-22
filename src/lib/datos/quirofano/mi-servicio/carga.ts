@@ -109,7 +109,8 @@ export async function cargarMiServicio(
     leerColaMiServicio(cliente),
     vista === "mes" ? leerMiServicioMes(cliente, { mes: dia }) : Promise.resolve(undefined),
   ]);
-  if (!lectura) return vacia(dia);
+  // Sin quirófano estrenado (el servicio aún no está en el hospital) no hay tablero que mostrar.
+  if (!lectura || !lectura.servicio) return vacia(dia);
   const [sinCierre, sinCodigo] = await Promise.all([
     lectura.puedeProgramar ? leerSinCierre(cliente).catch(() => []) : Promise.resolve([]),
     lectura.puedeProgramar ? leerCirugiasSinCodigo(cliente).catch(() => []) : Promise.resolve([]),

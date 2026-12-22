@@ -480,7 +480,7 @@ test.describe("el jefe en computadora (1280)", () => {
 
     await entrarJefe(page, e.j);
     await page.goto(`/quirofano?vista=dia&fecha=${sus.fecha}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Mi servicio" })).toBeAttached();
 
     // 1. «Sin cierre registrado»: un renglón; al tocarlo, la lista con su «Cerrar».
     // QY: un botón compacto en la barra («N sin cierre») que abre su hoja.

@@ -29,7 +29,17 @@ const SALAS_RETIRO =
   "pantalla «Salas y turnos del quirófano» retirada por «Salas y horario» (S5); la función queda " +
   "concedida y probada (supabase/tests/) hasta retirarla en una migración";
 
+const TABLERO_POR_HORAS =
+  "tablero por horas de «Mi servicio» (0902), retirado al pasar a bloques (S6): la app usa fn_ms_*; " +
+  "queda en la base por sus pruebas y para lo programado antes";
 const SIN_LLAMADA_EN_SRC = {
+  fn_programar: TABLERO_POR_HORAS,
+  fn_mover_programacion: TABLERO_POR_HORAS,
+  fn_intercambiar: TABLERO_POR_HORAS,
+  fn_recorrer: TABLERO_POR_HORAS,
+  fn_desprogramar: TABLERO_POR_HORAS,
+  fn_deshacer_cambio: TABLERO_POR_HORAS,
+  fn_ordenar_cola: TABLERO_POR_HORAS,
   fn_guardar_turnos: SALAS_RETIRO,
   fn_guardar_semana_tipo: SALAS_RETIRO,
   fn_guardar_excepcion: SALAS_RETIRO,

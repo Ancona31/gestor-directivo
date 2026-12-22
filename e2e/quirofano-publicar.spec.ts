@@ -326,7 +326,9 @@ test.describe("Publicar mañana y sus hojas (1280)", () => {
     await page.goto(`/quirofano?vista=dia&fecha=${e.manana}`);
     await expect(banda(page)).toContainText("Publicada");
     await soltarEn(page, chipDe(page, e.pacientes[1]), `${e.salaId}|${e.manana}|vespertino|1`);
-    await expect(turnoDe(page, e.salaId, e.manana, "vespertino")).toContainText(e.pacientes[1]);
+    await expect(
+      turnoDe(page, e.salaId, e.manana, "vespertino").locator("[data-ms-chip]"),
+    ).toContainText(e.pacientes[1]);
     // Lo que cambió después de publicar se dice en el día, con «Reimprimir su hoja».
     await expect(page.locator(`[data-cambio-publicado="${e.programaciones[1]}"]`)).toBeVisible({
       timeout: 15_000,

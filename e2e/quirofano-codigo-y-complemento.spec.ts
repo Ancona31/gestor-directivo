@@ -354,6 +354,7 @@ test.describe("solicitud de consulta externa (1280)", () => {
       /M48\.0\s*Estenosis L4-L5 Schizas C/,
     );
     await page.keyboard.press("Escape");
+    await page.mouse.move(1, 1);
     await foto(page, "05-tablero-dia");
     for (const ancho of [1440, 1280, 820, 390])
       for (const tema of ["light", "dark"] as const) {

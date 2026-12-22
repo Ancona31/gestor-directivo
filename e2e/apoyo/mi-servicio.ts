@@ -41,9 +41,13 @@ export const turnoDe = (page: Page, salaId: string, fecha: string, turno: string
 
 /** Arrastra con el ratón a un espacio libre («sala|fecha|turno|espacio»). */
 export async function soltarEn(page: Page, desde: Locator, clave: string) {
-  const { soltar } = await arrastrarRaton(page, desde, () =>
-    page.locator(`[data-ms-soltar="espacio|${clave}"]`),
-  );
+  const destino = page.locator(`[data-ms-soltar="espacio|${clave}"]`);
+  const { soltar } = await arrastrarRaton(page, desde, () => destino);
+  // El cajón de la cola termina de quitarse de encima (con el ratón quieto no se vuelve a mirar).
+  await page.waitForTimeout(400);
+  const b = (await destino.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2 + 2, b.y + b.height / 2 + 1);
+  await expect(destino).toHaveAttribute("data-ms-encima", "ok");
   await soltar();
 }
 

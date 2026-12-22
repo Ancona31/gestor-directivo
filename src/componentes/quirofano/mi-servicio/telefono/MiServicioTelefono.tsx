@@ -934,6 +934,7 @@ export function MiServicioTelefono({
   };
 
   const menu: ElementoMenu[] = [
+    { etiqueta: "Ver mañana", icono: "calendario" as const, alElegir: () => verDia(manana) },
     ...(puede
       ? [
           {

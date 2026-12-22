@@ -283,6 +283,8 @@ export const espacio = (page: Page, k: string) => page.locator(`[data-ms-soltar=
 
 /** Arrastra con el ratón de `desde` a `hasta`, con pasos (1:1) y esperando el pintado de destinos. */
 export async function arrastrarRaton(page: Page, desde: Locator, hasta: () => Locator) {
+  await expect(desde).toBeVisible({ timeout: 15_000 });
+  await quieto(page);
   const a = (await desde.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
