@@ -294,17 +294,53 @@ function MiServicioEscritorio({
     [carga.cola],
   );
 
+  /** Guarda el código de una cirugía sin él; si la base pide también el diagnóstico, lo captura. */
+  const guardarCodigo = async (
+    cirugiaId: string,
+    item: PedirCodigoMs["item"],
+    c0: CodigosMs,
+  ): Promise<string | null> => {
+    let c = c0;
+    for (let vuelta = 0; vuelta < 2; vuelta++) {
+      const r = await completarCodigoAccion(cirugiaId, {
+        operacion: c.procedimientoCie9
+          ? { codigo: c.procedimientoCie9, complemento: c.procedimientoTexto ?? "" }
+          : null,
+        diagnostico: c.diagnosticoCie10
+          ? { codigo: c.diagnosticoCie10, complemento: c.diagnosticoTexto ?? "" }
+          : null,
+      }).catch(fallaDeAccionCallada);
+      if (!r) return NO_SE_PUDO;
+      if (r.ok) return null;
+      if (vuelta || c.diagnosticoCie10 || !/diagn[oó]stico/i.test(r.mensaje)) return r.mensaje;
+      const mas = await capturarCodigo(item, { operacion: false, diagnostico: true });
+      if (!mas) return "Sin código";
+      c = { ...c, ...mas };
+    }
+    return NO_SE_PUDO;
+  };
+
   const ejecutar = async (
     op0: OpMs,
     opciones: OpcionesEjecutarMs = {},
   ): Promise<ResultadoMs<object>> => {
     let op = op0;
     const clave = crypto.randomUUID();
-    // El código que falta se pide en el mismo paso (1138).
+    // El código que falta se pide en el mismo paso (1138). A una que ya es cirugía (suspendida o de
+    // consulta externa) se le guarda antes de darle lugar; a la de Piso lo guarda programar.
     if (op.op === "programar" && op.item?.sinCodigo && !op.codigos) {
-      const codigos = await capturarCodigo(op.item, { operacion: true, diagnostico: false });
+      const codigos = await capturarCodigo(op.item, {
+        operacion: op.ref.tipo === "estancia" || !op.item.codigo,
+        diagnostico: op.ref.tipo === "cirugia" && !!op.item.codigo,
+      });
       if (!codigos) return { ok: false, mensaje: "Sin código", codigo: null };
-      op = { ...op, codigos };
+      if (op.ref.tipo === "cirugia") {
+        const falta = await guardarCodigo(op.ref.id, op.item, codigos);
+        if (falta) {
+          avisar(falta);
+          return { ok: false, mensaje: falta, codigo: null };
+        }
+      } else op = { ...op, codigos };
     }
     const correr = async (o: OpMs): Promise<ResultadoMs<object> | null> => {
       setOcupado(true);
@@ -372,7 +408,6 @@ function MiServicioEscritorio({
         setOcupado(false);
       }
     };
-    const avisos: string[] = [];
     let r = await correr(op);
     // Confirmaciones de la base: festivo, Piso sin protocolo o labs alterados, código.
     for (let vuelta = 0; r && !r.ok && vuelta < 3; vuelta++) {
@@ -429,16 +464,6 @@ function MiServicioEscritorio({
         refrescar();
       return r;
     }
-    // Reprogramar no lleva el código: el que se capturó de una suspendida se guarda ya con lugar.
-    if (op.op === "programar" && op.item?.cola === "suspendidas" && op.codigos?.procedimientoCie9) {
-      const c = await completarCodigoAccion(op.ref.id, {
-        operacion: {
-          codigo: op.codigos.procedimientoCie9,
-          complemento: op.codigos.procedimientoTexto ?? "",
-        },
-      }).catch(fallaDeAccionCallada);
-      if (!c?.ok) avisos.push("Quedó sin código: ponlo desde su ficha");
-    }
     refrescar();
     let paso = opciones.deshacer && completarPaso(opciones.deshacer, r);
     if (
@@ -455,7 +480,7 @@ function MiServicioEscritorio({
         duracionMin: op.duracionMin,
       };
     if (paso && !opciones.esDeshacer) setPila((p) => apilar(p, paso));
-    const textos = [opciones.exito, ...r.avisos, ...avisos].filter(Boolean) as string[];
+    const textos = [opciones.exito, ...r.avisos].filter(Boolean) as string[];
     if (textos.length || (paso && !opciones.esDeshacer))
       avisar(textos.join(" · ") || "Listo", !!paso && !opciones.esDeshacer);
     return r;

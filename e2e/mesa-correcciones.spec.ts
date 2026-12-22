@@ -250,8 +250,9 @@ test.describe("mesa · correcciones de Ángel", () => {
     pendiente(e, "URO", 210, 1);
     pendiente(e, "CG", 90, 2);
     pendiente(e, e.abOrt, 120, 3);
-    // La Sala 2 solo la usa Ginecología (que no tiene nada en cola).
-    soloEstos(e, e.salas[1], [e.sh("GyO")]);
+    // La Sala 2 solo la usan Ginecología y Oftalmología (sin nada en cola). Con un solo servicio
+    // sería su sala propia y ya no se reparte en la mesa.
+    soloEstos(e, e.salas[1], [e.sh("GyO"), e.sh("OFT")]);
     await moderadorEnLaMesa(page, e);
     // Sala 1 es fija de Ortopedia con los chips en «Todos»: la cola de cualquier servicio.
     await masEn(page, "Sala 1").first().click();
@@ -271,7 +272,7 @@ test.describe("mesa · correcciones de Ángel", () => {
     // Sala 2: nadie de la cola puede ir; la hoja lo dice (no un «no hay» mudo).
     await masEn(page, "Sala 2").first().click();
     await expect(page.getByRole("dialog").locator("[data-cola-vacia]")).toContainText(
-      /Esta sala no la usa .* solo GyO/,
+      /Esta sala no la usa .* solo .*GyO/,
     );
     await page.keyboard.press("Escape");
   });

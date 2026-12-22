@@ -307,6 +307,9 @@ test.describe("mesa · préstamos, sala propia y junta abierta (S4)", () => {
     await orto.page.reload();
     await expect(orto.page.locator("[data-ms-junta]")).toContainText("Junta abierta");
     await expect(orto.page.locator("[data-ms-libre]").first()).toBeVisible();
+    await quieto(orto.page);
+    expect(await colisiones(orto.page)).toEqual([]);
+    await capturar(orto.page, "8-junta-mi-servicio");
     // El moderador (jefe de Ortopedia): su sala propia lleva a «Mi servicio»; lo de Urología sí lo mueve.
     await orto.page.goto(`/quirofano/colegiada?semana=${e.lunes}&vista=dia&dia=${e.dia}`);
     await expect(orto.page.locator("[data-mesa-rejilla]")).toBeVisible({ timeout: 30_000 });

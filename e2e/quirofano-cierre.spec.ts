@@ -553,6 +553,11 @@ test.describe("el jefe en computadora (1280)", () => {
     // Se sembró sin código (como las de antes de 1138): se pide en el mismo paso.
     await elegirOperacion(page.locator("[data-ms-hoja='codigo']"));
     await page.locator("[data-ms-guardar-codigo]").click();
+    const dx = page.locator("[data-ms-hoja='codigo'] [data-codigo-diagnostico]");
+    await dx.getByRole("combobox").fill("S52.5");
+    await dx.locator('[role="option"][data-codigo="S52.5"]').first().click();
+    await dx.getByRole("textbox", { name: /Complemento/ }).fill("Fractura de radio de prueba");
+    await page.locator("[data-ms-guardar-codigo]").click();
     await expect
       .poll(() =>
         psql(`select c.estado || '|' || p.fecha from public.cirugias c

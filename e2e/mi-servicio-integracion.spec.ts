@@ -193,8 +193,10 @@ test("Teléfono 390: el dedo programa, mueve y reordena; la lista se desplaza; p
     `[data-ms-soltar^='orden|']:has-text("Pedro Ek")`,
   );
   await expect.poll(() => vivo(e.cx.karla)).toBe(`${mar}|matutino|1`);
+  await expect(page.locator("[data-ms-chip]").first()).toContainText("Karla Puc");
   await page.locator("[data-ms-deshacer]").click();
   await expect.poll(() => vivo(e.cx.karla)).toBe(`${mar}|matutino|2`);
+  await expect(page.locator("[data-ms-chip]").nth(1)).toContainText("Karla Puc");
   // Mover a la tarde.
   await dedo(
     page,
