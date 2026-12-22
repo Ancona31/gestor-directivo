@@ -383,9 +383,7 @@ test.describe("mesa · correcciones de Ángel", () => {
     );
     // Solo Ortopedia: sala propia; al volver a la mesa, Cirugía general ya no va ahí.
     await sala1.getByRole("button", { name: new RegExp(`^${e.abOrt} `) }).click();
-    await expect(sala1.locator("[data-etiqueta-sala]")).toContainText(
-      `Sala propia de ${e.abOrt}`,
-    );
+    await expect(sala1.locator("[data-etiqueta-sala]")).toContainText(`Sala propia de ${e.abOrt}`);
     await page.goBack();
     await page.goBack();
     await expect(page.locator("[data-mesa-rejilla]")).toBeVisible();
