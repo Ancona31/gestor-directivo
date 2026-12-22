@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { ConfiguracionMesa } from "@/componentes/quirofano/mesa/configuracion/ConfiguracionMesa";
 import { EstadoVacio } from "@/componentes/ui";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
-import { leerSalasMesa } from "@/lib/datos/quirofano/mesa/configuracion";
 import { leerConfiguracionMesa } from "@/lib/datos/quirofano/mesa/lecturas";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { grupoQuirofano } from "@/lib/navegacion/configuracion";
@@ -19,14 +18,12 @@ const GRUPO = grupoQuirofano("colegiada");
 export const metadata: Metadata = { title: `${GRUPO.etiqueta} · Configuración` };
 
 /**
- * Quirófano › Colegiada (correcciones de Ángel, 19-dic): TODA la configuración de la colegiada en un
- * solo lugar. Antes eran dos grupos («Junta colegiada» y «Mesa de la colegiada»; la ruta
- * /configuracion/quirofano/mesa redirige aquí). De arriba abajo: la junta (días y horas, ciclo), la
- * mesa (horario del hospital, reglas de los espacios, salas con su horario propio, sus días y turnos
- * y los servicios que pueden usarlas —la única regla de la mesa, 1186—, servicios de apoyo e iconos)
- * y las actas con el enlace público. Todo jefe o suplente la ve; la editan los moderadores y la
- * jefatura del anfitrión (lo decide la base en cada guardado). El moderador sin jefatura llega a la
- * misma pieza por /colegiada/configuracion.
+ * Quirófano › Colegiada: lo de la junta en un solo lugar. De arriba abajo: la junta (días, horas y
+ * ciclo), un renglón que lleva a «Salas y horario» (el horario del hospital, las reglas de los
+ * espacios y las salas ya no se repiten aquí: S5, una sola configuración de salas), los servicios de
+ * apoyo, los iconos y siglas, y las actas con el enlace público. Todo jefe o suplente la ve; la
+ * editan los moderadores y la jefatura del anfitrión (lo decide la base en cada guardado). El
+ * moderador sin jefatura llega a lo mismo por /colegiada/configuracion.
  */
 export default function Pagina() {
   return (
@@ -41,7 +38,7 @@ async function Contenido() {
   const [estado, mesa] = ctx.config?.estrenado
     ? await Promise.all([
         leerEstadoColegiada(ctx.cliente).catch(() => null),
-        Promise.all([leerConfiguracionMesa(ctx.cliente), leerSalasMesa(ctx.cliente)]),
+        Promise.all([leerConfiguracionMesa(ctx.cliente)]),
       ])
     : [null, null];
   return (
@@ -64,7 +61,7 @@ async function Contenido() {
             />
           )}
           <ConfiguracionMesa
-            inicial={{ config: mesa?.[0] ?? null, salas: mesa?.[1] ?? [] }}
+            inicial={{ config: mesa?.[0] ?? null, salas: [] }}
             rutaSalas={grupoQuirofano("salas").href}
           />
           {estado ? <ActasYEnlace cliente={ctx.cliente} estado={estado} /> : null}

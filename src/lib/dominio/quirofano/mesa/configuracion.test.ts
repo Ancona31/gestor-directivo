@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   abiertasTrasAlternar,
+  chipsTrasTocar,
   edicionRequisitos,
+  etiquetaDeSala,
   errorDeHorarios,
   HORAS_MEDIA_HORA,
   horariosCompletos,
@@ -13,7 +15,9 @@ import {
   requisitosDe,
   resumenHorario,
   textoAprovechable,
+  textoCierre,
   textoExtra,
+  textoTiempoSala,
   textoFaltaParaApartar,
   versionDeHorarios,
   type CeldaSala,
@@ -200,5 +204,60 @@ describe("requisitos de la cirugía", () => {
       protocolo: false,
       donadores: false,
     });
+  });
+});
+
+describe("Salas y horario (S5): sala propia o de la colegiada", () => {
+  const siglas: Record<string, string> = { t: "TyO", c: "CG", u: "URO" };
+  const de = (id: string) => siglas[id];
+
+  it("un solo servicio en los chips es su sala propia; varios o «Todos», de la colegiada", () => {
+    const propia = etiquetaDeSala({ admite: "lista", permitidos: ["t"] }, de);
+    expect(propia.propia).toBe("t");
+    expect(propia.titulo).toBe("Sala propia de TyO");
+    expect(propia.texto).toBe(
+      "Se programa directo en «Mi servicio» de TyO, sin junta. En la mesa sale ocupada, en lectura.",
+    );
+    const varios = etiquetaDeSala({ admite: "lista", permitidos: ["c", "u"] }, de);
+    expect(varios.propia).toBeNull();
+    expect(varios.titulo).toBe("Sala de la colegiada");
+    expect(varios.texto).toContain("entre CG, URO");
+    const todos = etiquetaDeSala({ admite: "todos", permitidos: [] }, de);
+    expect(todos.propia).toBeNull();
+    expect(todos.texto).toContain("entre todos los servicios");
+  });
+
+  it("tocar chips: de «Todos» a uno, agregar, quitar y sin ninguno vuelve a «Todos»", () => {
+    expect(chipsTrasTocar({ admite: "todos", permitidos: [] }, "t")).toEqual({
+      todos: false,
+      servicios: ["t"],
+      quitado: null,
+    });
+    expect(chipsTrasTocar({ admite: "lista", permitidos: ["t"] }, "c")).toEqual({
+      todos: false,
+      servicios: ["t", "c"],
+      quitado: null,
+    });
+    expect(chipsTrasTocar({ admite: "lista", permitidos: ["t", "c"] }, "c")).toEqual({
+      todos: false,
+      servicios: ["t"],
+      quitado: "c",
+    });
+    expect(chipsTrasTocar({ admite: "lista", permitidos: ["t"] }, "t")).toEqual({
+      todos: true,
+      servicios: [],
+      quitado: null,
+    });
+    expect(chipsTrasTocar({ admite: "lista", permitidos: ["t"] }, "todos").todos).toBe(true);
+  });
+
+  it("cierres por fecha y tiempo de sala en llano", () => {
+    expect(textoCierre({ fecha: "2026-12-25", turno: "vespertino" })).toBe(
+      "vie 25 dic · Vespertino",
+    );
+    expect(textoCierre({ fecha: "2027-01-04", turno: null })).toBe("lun 4 ene · Todo el día");
+    expect(textoCierre({ fecha: "2026-12-26", turno: "matutino" })).toBe("sáb 26 dic · Mañana");
+    expect(textoTiempoSala(120)).toBe("2 h");
+    expect(textoTiempoSala(135)).toBe("2 h 15");
   });
 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { guardarSala, guardarSemanaTipo, quitarSala } from "./configuracion-operaciones";
+import { guardarServicioHospital, quitarServicioHospital } from "./configuracion-operaciones";
 import { agregarFestivo } from "./festivos-operaciones";
 import { publicarDia } from "./publicacion-operaciones";
 
@@ -12,23 +12,12 @@ beforeEach(() => rpc.mockReset());
 
 describe("casos de uso de configuración, festivos y publicación (sin Next)", () => {
   it("validan la forma antes de ir a la base", async () => {
-    expect(await quitarSala(cliente, "no-es-id")).toEqual({
+    expect(await quitarServicioHospital(cliente, "no-es-id")).toEqual({
       ok: false,
       error: "Revisa los datos.",
       codigo: "datos",
     });
-    expect((await guardarSala(cliente, null, { fija: "x" }, null)).ok).toBe(false);
-    // Cerrar un turno es de Colegiada (1187): la semana tipo no manda «sin turno».
-    expect(
-      (
-        await guardarSemanaTipo(
-          cliente,
-          ID,
-          [{ dia: 1, turno: "matutino", asignacion: "sin_turno", servicioHospitalId: null }],
-          null,
-        )
-      ).ok,
-    ).toBe(false);
+    expect((await guardarServicioHospital(cliente, "x", { nombre: "Uro" }, null)).ok).toBe(false);
     expect(await agregarFestivo(cliente, "2027-02-30", "Fumigación")).toEqual({
       ok: false,
       error: "La fecha no es válida.",
@@ -37,28 +26,27 @@ describe("casos de uso de configuración, festivos y publicación (sin Next)", (
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("guardarSala: manda a la base los nombres de columna y devuelve el id", async () => {
+  it("guardarServicioHospital: manda a la base los nombres de columna y devuelve el id", async () => {
     rpc.mockResolvedValue({ data: ID, error: null });
-    expect(await guardarSala(cliente, ID, { nombre: "Sala 3", ofreceHuecos: false }, 4)).toEqual({
-      ok: true,
-      id: ID,
-    });
-    expect(rpc).toHaveBeenCalledWith("fn_guardar_sala", {
-      p_sala: ID,
-      p_datos: { nombre: "Sala 3", ofrece_huecos: false },
+    expect(
+      await guardarServicioHospital(cliente, ID, { abreviatura: "URO", opera: true }, 4),
+    ).toEqual({ ok: true, id: ID });
+    expect(rpc).toHaveBeenCalledWith("fn_guardar_servicio_hospital", {
+      p_servicio: ID,
+      p_datos: { abreviatura: "URO", opera: true },
       p_version: 4,
     });
   });
 
   it("traducen el error de la base", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { code: "40001", message: "x" } });
-    expect(await quitarSala(cliente, ID)).toEqual({
+    expect(await quitarServicioHospital(cliente, ID)).toEqual({
       ok: false,
       error: "Alguien cambió esto mientras lo editabas. Vuelve a cargar.",
       codigo: "conflicto",
     });
     rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "Tiene cirugías." } });
-    expect(await quitarSala(cliente, ID)).toEqual({
+    expect(await quitarServicioHospital(cliente, ID)).toEqual({
       ok: false,
       error: "Tiene cirugías.",
       codigo: "regla",

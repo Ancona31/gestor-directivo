@@ -14,8 +14,10 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * Q1P · Configuración del quirófano del hospital (Salas y turnos, Servicios y Festivos), contra el
- * Supabase local con datos ficticios. Maquetas: quirofano-colegiada.html (Configuración) y
+ * Q1P · Configuración del quirófano del hospital (Salas y horario —S5, una sola configuración de
+ * salas—, Servicios y Festivos), contra el Supabase local con datos ficticios. Lo de la pantalla
+ * de Salas y horario con más detalle (chips, cerrar por fecha, horario único, moderador) está en
+ * quirofano-salas-y-horario.spec.ts. Maquetas: quirofano-colegiada.html (Configuración) y
  * quirofano-dia-y-hojas.html (Festivos). Cada prueba siembra su propio hospital (unidad nueva).
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -50,57 +52,34 @@ async function listo(page: Page) {
   await expect(page).toHaveURL(/\/servicios$/);
 }
 
-const listaSalas = (page: Page) => page.getByRole("navigation", { name: "Salas del hospital" });
-const casilla = (page: Page, dia: number, turno: string) =>
-  page.locator(`[data-casilla="${dia}-${turno}"]`);
+const salas = (page: Page) => page.locator("article[data-sala]");
+const sala = (page: Page, nombre: string) => page.locator(`article[data-sala="${nombre}"]`);
 const aviso = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ }).last();
 
+/** «Agregar sala» en Salas y horario (S5): aparece una tarjeta más. */
 async function agregarSala(page: Page) {
-  const antes = await listaSalas(page).locator(".cq-sala").count();
+  const antes = await salas(page).count();
   await page.getByRole("button", { name: "Agregar sala" }).click();
-  await expect(listaSalas(page).locator(".cq-sala")).toHaveCount(antes + 1);
+  await expect(salas(page)).toHaveCount(antes + 1);
 }
 
-async function renombrar(page: Page, nombre: string) {
-  const campo = page.getByLabel("Nombre de la sala");
-  await campo.fill(nombre);
-  await campo.press("Enter");
-}
-
-async function fijar(page: Page, busqueda: string) {
-  await page
-    .getByRole("radiogroup", { name: "¿Esta sala es fija de un solo servicio?" })
-    .getByRole("radio", { name: "Sí" })
+/** Cambia el nombre de una sala con el lápiz (hoja «Nombre de la sala»). */
+async function renombrar(page: Page, de: string, a: string) {
+  await sala(page, de)
+    .getByRole("button", { name: `Cambiar el nombre de la ${de}` })
     .click();
-  const buscador = page.getByLabel("Busca el servicio: orto, gine, ORL…");
-  await buscador.fill(busqueda);
-  await buscador.press("Enter");
+  const hoja = page.getByRole("dialog", { name: "Nombre de la sala" });
+  await hoja.getByLabel("Nombre de la sala").fill(a);
+  await hoja.getByRole("button", { name: "Guardar" }).click();
 }
 
-/**
- * «Solo estos» servicios en la sala que se está editando: desde 1186 se eligen con los chips de
- * Configuración › Quirófano › Colegiada (la única regla); Salas y turnos solo los enseña.
- */
-async function soloEstos(page: Page, siglas: string[]) {
-  const nombre = await page.getByLabel("Nombre de la sala").inputValue();
-  await page.goto("/configuracion/quirofano/colegiada");
-  const sala = page.locator(`[data-sala="${nombre}"]`);
+/** Toca los chips «Servicios que pueden usarla» de una sala (desde «Todos»). */
+async function soloEstos(page: Page, nombre: string, siglas: string[]) {
   for (const s of siglas) {
-    const chip = sala.getByRole("button", { name: new RegExp(`^${s} \\(`) });
+    const chip = sala(page, nombre).getByRole("button", { name: new RegExp(`^${s} \\(`) });
     await chip.click();
     await expect(chip).toHaveAttribute("aria-pressed", "true");
   }
-  await page.goto(RUTA);
-  await listaSalas(page)
-    .getByRole("button", { name: new RegExp(nombre) })
-    .click();
-  await expect(page.locator("[data-usan-mesa]")).toContainText(siglas.join(" · "));
-}
-
-async function elegirCasilla(page: Page, dia: number, turno: string, opcion: string) {
-  // Mientras se guarda el cambio anterior la casilla no se toca (no es botón): se espera.
-  await page.locator(`button[data-casilla="${dia}-${turno}"]`).click();
-  await page.getByRole("menu").getByRole("menuitemradio", { name: opcion }).click();
 }
 
 /** Lo de la unidad del servicio sembrado. */
@@ -108,25 +87,30 @@ function unidadDe(servicioId: string): string {
   return psql(`select unidad_id from public.servicios where id = '${servicioId}'`);
 }
 
-/** Hospital listo para mirar: estrenado, tres salas (fija, de lista y colegiada), una excepción. */
+/**
+ * Hospital listo para mirar (S5): estrenado, tres salas —propia de TyO (con un cierre por fecha),
+ * de GyO y OFT, y de todos—.
+ */
 async function prepararHospital(page: Page, alEstrenar?: () => Promise<void>) {
   await estrenar(page);
   await alEstrenar?.();
   await listo(page);
   await page.goto(RUTA);
   await agregarSala(page);
-  await fijar(page, "orto");
-  await expect(casilla(page, 7, "matutino")).toContainText("TyO");
+  await soloEstos(page, "Sala 1", ["TyO"]);
+  await expect(sala(page, "Sala 1").locator("[data-etiqueta-sala]")).toContainText(
+    "Sala propia de TyO",
+  );
   await agregarSala(page);
-  await soloEstos(page, ["GyO", "OFT"]);
-  await elegirCasilla(page, 1, "matutino", "Ginecología y obstetricia");
-  await expect(casilla(page, 1, "matutino")).toContainText("GyO");
-  await page.getByRole("button", { name: "Toda la semana igual" }).click();
-  await expect(casilla(page, 5, "matutino")).toContainText("GyO");
-  await elegirCasilla(page, 2, "vespertino", "Oftalmología");
-  await expect(casilla(page, 2, "vespertino")).toContainText("OFT");
+  await soloEstos(page, "Sala 2", ["GyO", "OFT"]);
   await agregarSala(page);
-  await expect(listaSalas(page).locator(".cq-sala")).toHaveCount(3);
+  await expect(salas(page)).toHaveCount(3);
+  await sala(page, "Sala 1").getByRole("button", { name: "Cerrar un día" }).click();
+  const hoja = page.getByRole("dialog", { name: "Cerrar por fecha" });
+  await hoja.getByLabel("Fecha").fill(psql("select (current_date + 30)::text"));
+  await hoja.getByLabel("Motivo").fill("Mantenimiento");
+  await hoja.getByRole("button", { name: "Cerrar ese día" }).click();
+  await expect(sala(page, "Sala 1").locator("[data-cierre]")).toHaveCount(1);
 }
 
 test.describe("escritorio 1280", () => {
@@ -242,8 +226,10 @@ test.describe("escritorio 1280", () => {
     // Con una sala no se puede: dice qué tiene.
     await page.goto(RUTA);
     await agregarSala(page);
-    await fijar(page, "oftal");
-    await expect(casilla(page, 1, "matutino")).toContainText("OFTA");
+    await soloEstos(page, "Sala 1", ["OFTA"]);
+    await expect(sala(page, "Sala 1").locator("[data-etiqueta-sala]")).toContainText(
+      "Sala propia de OFTA",
+    );
     await page.goto(`${RUTA}/servicios`);
     await page.getByRole("button", { name: "OFTA Oftalmología" }).click();
     await expect(editor.getByText("Sala 1", { exact: true })).toBeVisible();
@@ -255,7 +241,7 @@ test.describe("escritorio 1280", () => {
     await expect(page.getByRole("button", { name: "OFTA Oftalmología" })).toBeVisible();
   });
 
-  test("salas: agregar, renombrar (y repetido), fija con toda su semana, de varios con su lista, semana tipo, quitar de la lista con deshacer", async ({
+  test("salas (S5): agregar, renombrar (y repetido), quitar con «Deshacer» y negado con cirugías futuras", async ({
     page,
   }) => {
     const j = await sembrarJefatura();
@@ -263,160 +249,50 @@ test.describe("escritorio 1280", () => {
     await estrenar(page);
     await listo(page);
     await page.goto(RUTA);
-    await expect(page.getByText("No hay salas")).toBeVisible();
+    await expect(page).toHaveURL(/\/configuracion\/quirofano\/salas$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Salas y horario" })).toBeVisible();
+    await expect(page.getByText("Aún no hay salas.")).toBeVisible();
+    // Lo de la pantalla vieja ya no está.
+    await expect(page.getByText("De quién es en «Mi servicio»")).toHaveCount(0);
+    await expect(
+      page.getByRole("radiogroup", { name: "¿Esta sala es fija de un solo servicio?" }),
+    ).toHaveCount(0);
     await agregarSala(page);
-    await renombrar(page, "Sala Trauma");
-    await expect(listaSalas(page).getByRole("button", { name: /Sala Trauma/ })).toBeVisible();
-    // Fija de un solo servicio: toda la semana tipo suya, sábado y domingo incluidos, y sus
-    // huecos libres no se ofrecen (se pueden ofrecer).
-    await fijar(page, "orto");
-    await expect(aviso(page)).toContainText("queda fija de Traumatología y Ortopedia");
-    for (const [d, t] of [
-      [1, "matutino"],
-      [6, "matutino"],
-      [7, "vespertino"],
-    ] as const)
-      await expect(casilla(page, d, t)).toContainText("TyO");
-    await expect(casilla(page, 1, "nocturno")).toContainText("Sin turno");
-    const ofrecer = page.getByRole("switch", {
-      name: "Ofrecer los huecos libres a otros servicios",
-    });
-    await expect(ofrecer).not.toBeChecked();
-    await ofrecer.click();
-    await expect(ofrecer).toBeChecked();
-    await expect(listaSalas(page).getByRole("button", { name: /Sala Trauma/ })).toContainText(
-      "Fija · TyO · ofrece huecos",
+    await renombrar(page, "Sala 1", "Sala Trauma");
+    await expect(sala(page, "Sala Trauma")).toBeVisible();
+    // Nueva: de todos los servicios (sala de la colegiada).
+    await expect(sala(page, "Sala Trauma").locator("[data-etiqueta-sala]")).toContainText(
+      "Sala de la colegiada",
     );
-    // Segunda sala: el nombre repetido no se deja.
+    // Segunda sala: el nombre repetido no se deja (lo dice en la hoja).
     await agregarSala(page);
-    await renombrar(page, "sala trauma");
-    await expect(page.locator("#cq-nombre-error")).toHaveText(
-      "Ya hay una sala que se llama «sala trauma».",
-    );
-    await expect(page.getByLabel("Nombre de la sala")).toHaveValue("Sala 2");
-    // De varios servicios: «Solo estos» (chips de la colegiada). La casilla solo ofrece los elegidos.
-    await soloEstos(page, ["GyO", "OFT"]);
-    await page.locator('button[data-casilla="1-matutino"]').click();
-    // Sin «Sin turno»: abrir o cerrar un turno es de Colegiada (un solo lugar).
-    await expect(page.getByRole("menu").getByRole("menuitemradio")).toHaveText([
-      "ColColegiada",
-      "GyOGinecología y obstetricia",
-      "OFTOftalmología",
-    ]);
-    await page
-      .getByRole("menu")
-      .getByRole("menuitemradio", { name: "Ginecología y obstetricia" })
+    await sala(page, "Sala 2")
+      .getByRole("button", { name: "Cambiar el nombre de la Sala 2" })
       .click();
-    await expect(casilla(page, 1, "matutino")).toContainText("GyO");
-    // Toda la semana igual: el lunes a los demás días, sábado y domingo incluidos.
-    await page.getByRole("button", { name: "Toda la semana igual" }).click();
-    for (const d of [2, 5, 6, 7]) await expect(casilla(page, d, "matutino")).toContainText("GyO");
-    // Quitar de los chips un servicio con casillas: sus casillas pasan a colegiada, con
-    // «Deshacer» (regresa la lista y sus casillas).
-    await page.goto("/configuracion/quirofano/colegiada");
-    const chipGyO = page.locator('[data-sala="Sala 2"]').getByRole("button", { name: /^GyO \(/ });
-    await chipGyO.click();
-    await expect(chipGyO).toHaveAttribute("aria-pressed", "false");
-    await expect(aviso(page)).toContainText("GyO ya no usa la Sala 2");
-    await expect(aviso(page)).toContainText("pasaron a «Colegiada»");
+    const hoja = page.getByRole("dialog", { name: "Nombre de la sala" });
+    await hoja.getByLabel("Nombre de la sala").fill("sala trauma");
+    await hoja.getByRole("button", { name: "Guardar" }).click();
+    await expect(hoja).toContainText("Ya hay una sala que se llama así");
+    await hoja.getByRole("button", { name: "Cancelar" }).click();
+    await expect(sala(page, "Sala 2")).toBeVisible();
+
+    // Quitar una sala sin cirugías: desaparece (se desactiva) y «Deshacer» la regresa.
+    await sala(page, "Sala 2").getByRole("button", { name: "Quitar la sala" }).click();
+    await expect(aviso(page)).toContainText("Se quitó la Sala 2");
+    await expect(salas(page)).toHaveCount(1);
     await aviso(page).getByRole("button", { name: "Deshacer" }).click();
-    await expect(chipGyO).toHaveAttribute("aria-pressed", "true");
-    await page.goto(RUTA);
-    await listaSalas(page)
-      .getByRole("button", { name: /Sala 2/ })
-      .click();
-    await expect(casilla(page, 3, "matutino")).toContainText("GyO");
-    await page.goto("/configuracion/quirofano/colegiada");
-    await chipGyO.click();
-    await expect(chipGyO).toHaveAttribute("aria-pressed", "false");
-    await page.goto(RUTA);
-    await listaSalas(page)
-      .getByRole("button", { name: /Sala 2/ })
-      .click();
-    await expect(casilla(page, 3, "matutino")).toContainText("Colegiada");
-    await expect(page.locator("[data-usan-mesa]")).toContainText("OFT");
-    await elegirCasilla(page, 1, "matutino", "Oftalmología");
-    await expect(casilla(page, 1, "matutino")).toContainText("OFT");
-    // Abrir un turno se hace en un solo lugar, la rejilla de Colegiada: aquí se ve en lectura.
-    await expect(page.getByText("Turnos que opera")).toHaveCount(0);
-    await expect(page.getByRole("switch", { name: /opera el turno/ })).toHaveCount(0);
-    await expect(casilla(page, 4, "nocturno")).toHaveJSProperty("tagName", "DIV");
-    const abre = page.locator("[data-abre-sala]");
-    await expect(abre).toContainText("Abre 14 de 21 turnos de la semana");
-    await abre.getByRole("link", { name: /Se cambia en Colegiada/ }).click();
-    await expect(page).toHaveURL(/\/configuracion\/quirofano\/colegiada#salas$/);
-    const sala2 = page.locator('[data-sala="Sala 2"]');
-    await sala2.getByRole("button", { name: /^jueves nocturno: cerrado/ }).click();
-    await expect(sala2.getByRole("button", { name: /^jueves nocturno: abierto/ })).toBeVisible();
-    await page.goto(RUTA);
-    await listaSalas(page)
-      .getByRole("button", { name: /Sala 2/ })
-      .click();
-    await expect(page.locator("[data-abre-sala]")).toContainText("Abre 15 de 21 turnos");
-    await expect(casilla(page, 4, "nocturno")).toHaveJSProperty("tagName", "BUTTON");
-    await elegirCasilla(page, 4, "nocturno", "Oftalmología");
-    await expect(casilla(page, 4, "nocturno")).toContainText("OFT");
-    // La base guardó lo mismo que se ve: GyO salió de la sala y OFT tiene sus dos casillas.
+    await expect(sala(page, "Sala 2")).toBeVisible();
     const u = unidadDe(j.servicioId);
-    const casillasDe = (ab: string) =>
-      psql(
-        `select count(*) from public.sala_semana_tipo t join public.servicios_hospital h on h.id = t.servicio_hospital_id
-          where t.unidad_id = '${u}' and h.abreviatura = '${ab}'`,
-      );
-    expect(casillasDe("GyO")).toBe("0");
-    expect(casillasDe("OFT")).toBe("2");
-  });
-
-  test("turnos y preparación en 0, excepción por fecha, quitar sala sin y con cirugías futuras", async ({
-    page,
-  }) => {
-    const j = await sembrarJefatura();
-    await entrarJefe(page, j);
-    await estrenar(page);
-    await listo(page);
-    await page.goto(RUTA);
-    const turnos = page.getByRole("region", { name: "Turnos del hospital" });
-    await turnos.getByRole("button", { name: "Cambiar" }).click();
-    await turnos.getByLabel("Matutino: empieza").fill("07:00");
-    await turnos.getByLabel("Preparación de sala").selectOption("0");
-    await expect(turnos.getByText("No se recomienda dejarlo en 0.")).toBeVisible();
-    await turnos.getByRole("button", { name: "Guardar turnos" }).click();
-    await expect(turnos).toContainText("Matutino 07:00–14:00");
-    await expect(turnos).toContainText("Preparación 0 min");
-    await expect(turnos).toContainText("No se recomienda dejarlo en 0");
-    // Encimados no se dejan.
-    await turnos.getByRole("button", { name: "Cambiar" }).click();
-    await turnos.getByLabel("Vespertino: empieza").fill("13:00");
-    await turnos.getByRole("button", { name: "Guardar turnos" }).click();
-    await expect(turnos.getByRole("alert")).toContainText("Los turnos se enciman");
-    await turnos.getByRole("button", { name: "Cancelar" }).click();
-
-    // Excepción por fecha: cerrada por mantenimiento; se quita.
-    await agregarSala(page);
-    const nueva = page.getByRole("group", { name: "Agregar una excepción" });
-    await nueva.getByLabel("Motivo").fill("Mantenimiento");
-    await nueva.getByRole("button", { name: "Agregar" }).click();
-    const fila = page.locator("[data-excepcion]", { hasText: "Mantenimiento" });
-    await expect(fila).toContainText("todo el día");
-    await expect(fila).toContainText("Cerrada");
-    await fila.getByRole("button", { name: /Quitar la excepción/ }).click();
-    await expect(fila).toHaveCount(0);
-
-    // Quitar una sala sin cirugías: desaparece.
-    await agregarSala(page);
-    await expect(page.getByLabel("Nombre de la sala")).toHaveValue("Sala 2");
-    await page.getByRole("button", { name: "Quitar Sala 2" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Quitar sala" }).click();
-    await expect(listaSalas(page).getByRole("button", { name: /Sala 2/ })).toHaveCount(0);
-    await expect(listaSalas(page).locator(".cq-sala")).toHaveCount(1);
+    expect(
+      psql(`select count(*) from public.salas where unidad_id = '${u}' and quitada_en is null`),
+    ).toBe("2");
 
     // Con una cirugía programada a futuro no se puede, y dice cuántas. Se siembra en la tabla real
     // de la programación (Q2A, 0900): paciente y cirugía de consulta externa con su programación.
-    const u = unidadDe(j.servicioId);
-    const sala = psql(
-      `select id from public.salas where unidad_id = '${u}' and quitada_en is null`,
+    const salaId = psql(
+      `select id from public.salas where unidad_id = '${u}' and nombre = 'Sala Trauma' and quitada_en is null`,
     );
-    expect(sala).toMatch(UUID);
+    expect(salaId).toMatch(UUID);
     const nss = nssFicticio();
     const prog = psql(`with pa as (
                          insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo)
@@ -432,20 +308,18 @@ test.describe("escritorio 1280", () => {
                        select '${u}', '${j.servicioId}',
                               (select min(h.id::text)::uuid from public.servicios_hospital h
                                 where h.unidad_id = '${u}'),
-                              '${sala}', current_date + 3, 'matutino', now() + interval '3 days',
+                              '${salaId}', current_date + 3, 'matutino', now() + interval '3 days',
                               now() + interval '3 days 2 hours', cx.id, 'programada'
                          from cx
                        returning id`);
     expect(prog).toMatch(UUID);
     try {
-      await page.getByRole("button", { name: "Quitar Sala 1" }).click();
-      const alerta = page.getByRole("alertdialog");
-      await expect(alerta).toContainText("No se puede quitar");
-      await expect(alerta).toContainText(
-        "La Sala 1 tiene 1 cirugía programada; muévela o cancélala primero.",
+      await sala(page, "Sala Trauma").getByRole("button", { name: "Quitar la sala" }).click();
+      await expect(aviso(page)).toContainText("No se puede quitar la sala");
+      await expect(aviso(page)).toContainText(
+        "La Sala Trauma tiene 1 cirugía programada; muévela o cancélala primero.",
       );
-      await alerta.getByRole("button", { name: "Entendido" }).click();
-      await expect(listaSalas(page).getByRole("button", { name: /Sala 1/ })).toBeVisible();
+      await expect(sala(page, "Sala Trauma")).toBeVisible();
     } finally {
       // Nada se borra: se libera (como desprogramar).
       psql(`update public.programaciones_quirofano
@@ -527,15 +401,16 @@ test.describe("escritorio 1280", () => {
     const b = await otro.newPage();
     await entrarJefe(b, j);
     await b.goto(RUTA);
-    await expect(listaSalas(b).getByRole("button", { name: /Sala 1/ })).toBeVisible();
+    await expect(sala(b, "Sala 1")).toBeVisible();
     // Se nota que la otra sesión ya oye el canal antes de cambiar nada.
     await b.waitForTimeout(1500);
-    await renombrar(page, "Sala Híbrida");
-    await expect(listaSalas(b).getByRole("button", { name: /Sala Híbrida/ })).toBeVisible({
-      timeout: 15_000,
-    });
-    await fijar(page, "gine");
-    await expect(casilla(b, 1, "matutino")).toContainText("GyO", { timeout: 15_000 });
+    await renombrar(page, "Sala 1", "Sala Híbrida");
+    await expect(sala(b, "Sala Híbrida")).toBeVisible({ timeout: 15_000 });
+    await soloEstos(page, "Sala Híbrida", ["GyO"]);
+    await expect(sala(b, "Sala Híbrida").locator("[data-etiqueta-sala]")).toContainText(
+      "Sala propia de GyO",
+      { timeout: 15_000 },
+    );
     await otro.close();
   });
 });
@@ -574,27 +449,24 @@ test("sin elementos encimados ni recortados en ningún tamaño, claro y oscuro",
           fallas.push(`${ancho}${oscuro ? " oscuro" : ""} ${donde}: ${f}`);
       };
       await page.goto(RUTA);
-      await expect(listaSalas(page).locator(".cq-sala")).toHaveCount(3);
-      await revisar("salas");
-      // La sala de lista (en angosto, tocar la sala abre su pantalla con «Atrás»).
-      await listaSalas(page)
-        .getByRole("button", { name: /Sala 2/ })
-        .click();
-      await expect(casilla(page, 1, "matutino")).toContainText("GyO");
-      if (ancho < 900) {
-        await expect(listaSalas(page)).toBeHidden();
-        await expect(page.getByRole("button", { name: "Salas", exact: true })).toBeVisible();
-      }
-      await revisar("sala 2");
-      await page
-        .getByRole("region", { name: "Turnos del hospital" })
-        .getByRole("button", { name: "Cambiar" })
-        .click();
-      await revisar("turnos");
-      if (ancho < 900) {
-        await page.getByRole("button", { name: "Salas", exact: true }).click();
-        await expect(listaSalas(page)).toBeVisible();
-      }
+      await expect(salas(page)).toHaveCount(3);
+      await expect(sala(page, "Sala 2").locator("[data-etiqueta-sala]")).toContainText(
+        "Sala de la colegiada",
+      );
+      await revisar("salas y horario");
+      // Horario propio de la Sala 2 (el editor de seis horarios dentro de la tarjeta).
+      await sala(page, "Sala 2")
+        .getByRole("radio", { name: "Horario propio" })
+        .check({ force: true });
+      await expect(
+        sala(page, "Sala 2").getByRole("button", { name: "Guardar horario propio" }),
+      ).toBeVisible();
+      await revisar("sala 2 con horario propio");
+      // La hoja de «Cerrar por fecha».
+      await sala(page, "Sala 3").getByRole("button", { name: "Cerrar un día" }).click();
+      await expect(page.getByRole("dialog", { name: "Cerrar por fecha" })).toBeVisible();
+      await revisar("cerrar por fecha");
+      await page.keyboard.press("Escape");
       await page.goto(`${RUTA}/servicios`);
       await expect(page.getByRole("region", { name: "Especialidades que operan" })).toBeVisible();
       await revisar("servicios");
@@ -630,21 +502,10 @@ test("capturas 1280 y 390, claro y oscuro", async ({ browser }) => {
         await guardarCaptura(page, `${raiz}/${nombre}-${ancho}-${tema}`, { completa: true });
       };
       await page.goto(RUTA);
-      await expect(listaSalas(page).locator(".cq-sala")).toHaveCount(3);
-      await listaSalas(page)
-        .getByRole("button", { name: /Sala 2/ })
-        .click();
-      await expect(casilla(page, 1, "matutino")).toContainText("GyO");
-      if (ancho < 600) {
-        await page.getByRole("button", { name: "Salas", exact: true }).click();
-        await foto("salas-lista");
-        await listaSalas(page)
-          .getByRole("button", { name: /Sala 2/ })
-          .click();
-      }
+      await expect(salas(page)).toHaveCount(3);
       await foto("salas");
-      await casilla(page, 3, "vespertino").click();
-      await foto("salas-casilla");
+      await sala(page, "Sala 1").getByRole("button", { name: "Cerrar un día" }).click();
+      await foto("salas-cerrar-por-fecha");
       await page.keyboard.press("Escape");
       await page.goto(`${RUTA}/servicios`);
       await page.getByRole("button", { name: "GyO Ginecología y obstetricia" }).click();

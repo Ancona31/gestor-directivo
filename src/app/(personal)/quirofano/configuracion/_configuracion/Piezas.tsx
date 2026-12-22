@@ -30,33 +30,6 @@ export function Abreviatura({
   );
 }
 
-/** «Col», «—» o la abreviatura: lo que ocupa un tramo. */
-export function MarcaTramo({
-  asignacion,
-  servicio,
-}: {
-  asignacion: "servicio" | "colegiada" | "sin_turno" | "cerrada";
-  servicio?: Pick<ServicioHospital, "abreviatura" | "color" | "opera"> | null;
-}) {
-  if (asignacion === "servicio") return <Abreviatura servicio={servicio} />;
-  return (
-    <span className="cq-ab" data-tipo={asignacion} aria-hidden="true">
-      {asignacion === "colegiada" ? "Col" : "—"}
-    </span>
-  );
-}
-
-/** Nombre en llano de lo que ocupa un tramo. */
-export function nombreTramo(
-  asignacion: "servicio" | "colegiada" | "sin_turno" | "cerrada",
-  servicio?: Pick<ServicioHospital, "nombre"> | null,
-): string {
-  if (asignacion === "colegiada") return "Colegiada";
-  if (asignacion === "sin_turno") return "Sin turno";
-  if (asignacion === "cerrada") return "Cerrada";
-  return servicio?.nombre ?? "Servicio";
-}
-
 export function Titulo({ children }: { children: ReactNode }) {
   return <h3 className="cq-titulo">{children}</h3>;
 }

@@ -1731,7 +1731,10 @@ begin
     ('app.fn_ms_cerrar_fecha(uuid,date,turno_quirurgico,text)', '{authenticated}'),
     ('app.fn_ms_quitar_cierre(uuid,integer)', '{authenticated}'),
     ('app.fn_mesa_guardar_permitidos_1187(uuid,boolean,jsonb,integer)', '{}'),
-    ('app.mesa_configuracion_salas_1180()', '{}');
+    ('app.mesa_configuracion_salas_1180()', '{}'),
+    -- 1225 · Configuración única de salas (S5): tiempo de sala en la lectura y «Deshacer» de quitar.
+    ('app.mesa_configuracion_1155()', '{}'),
+    ('app.fn_ms_restaurar_sala(uuid)', '{authenticated}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;

@@ -7,8 +7,7 @@
  *    semana tipo y lista, excepciones de hoy en adelante, y si quien mira configura o estrena).
  *  - leerTramos: de quién es cada tramo (sala × día × turno) en un rango de hasta 62 días.
  *  - leerDuenoDelTramo: lo mismo para un tramo.
- *  - leerUsoServicioHospital / leerCirugiasFuturasEnSala: para avisar antes de quitar (solo quien
- *    configura).
+ *  - leerUsoServicioHospital: para avisar antes de quitar un servicio (solo quien configura).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
@@ -178,19 +177,4 @@ export async function leerUsoServicioHospital(
     sePuedeQuitar: u.se_puede_quitar,
     porque: u.porque,
   };
-}
-
-export async function leerCirugiasFuturasEnSala(
-  cliente: ClienteSupabase,
-  salaId: string,
-): Promise<number | null> {
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("cirugias_futuras_en_sala", { p_sala: salaId });
-  if (error) {
-    const codigo = codigoDeSqlstate(error.code);
-    if (codigo === "no_encontrado" || codigo === "sin_permiso") return null;
-    throw new Error("No se pudo revisar la sala.");
-  }
-  return data ?? 0;
 }

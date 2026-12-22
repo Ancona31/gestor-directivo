@@ -402,7 +402,8 @@ export interface HorarioConfigurado {
 }
 export interface ConfiguracionMesa {
   puedeEditar: boolean;
-  reglas: ReglasMesa & { version: number | null };
+  /** `tiempoSalaMin`: tiempo de sala de fábrica (1225; falta en lecturas viejas → 120). */
+  reglas: ReglasMesa & { version: number | null; tiempoSalaMin?: number };
   servicios: ServicioMesa[];
   hospital: HorarioConfigurado[];
   salas: { salaId: string; nombre: string; propio: boolean; horarios: HorarioConfigurado[] }[];

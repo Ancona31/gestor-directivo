@@ -2024,6 +2024,9 @@ export type Database = {
 "fn_ms_reprogramar":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_completo"?: boolean,"p_duracion_min"?: number,"p_espacio": number,"p_fecha": string,"p_festivo_ok"?: boolean,"p_sala": string,"p_sin_protocolo"?: boolean,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
+"fn_ms_restaurar_sala":
+{ Args: { "p_sala": string }; Returns: Json
+                           },
 "fn_nombrar_moderador":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: string
                            },
@@ -2970,6 +2973,9 @@ export type Database = {
 { Args: { "p_ciclo"?: string }; Returns: Json
                            },
 "mesa_configuracion":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"mesa_configuracion_1155":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "mesa_configuracion_salas":
